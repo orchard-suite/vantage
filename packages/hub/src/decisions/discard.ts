@@ -67,7 +67,7 @@ async function pointersTo(ctx: AppContext, db: Db, p: Principal, row: PlacedRow)
 
   // Citations in documents and in other records' prose. Related is read from the records themselves, below.
   const cites = await db.query<{ document_id: string | null; source_decision_id: string | null; place_kind: string; place_id: string }>(
-    "select document_id, source_decision_id, place_kind, place_id from decision_citations where decision_id = $1 and place_kind <> 'related' and (source_decision_id is null or source_decision_id <> $1)",
+    `select document_id, source_decision_id, place_kind, place_id from (select case when source_kind = 'document' then source_id end as document_id, case when source_kind = 'record' then source_id end as source_decision_id, version_id, place_kind, place_id, written_as as cited_as, target_id as decision_id, org_id from links where rel = 'cites') c where decision_id = $1 and place_kind <> 'related' and (source_decision_id is null or source_decision_id <> $1)`,
     [row.id],
   );
   for (const c of cites) {

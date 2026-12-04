@@ -104,7 +104,7 @@ export async function staleRefs(db: Db, orgId: string, recordId?: string): Promi
   const cites = await db.query<{ id: string; prefix: string; number: number; scope: string | null; cited_as: string; place_kind: string; place_id: string; status: string; next_prefix: string | null; next_number: number | null }>(
     `select s.id, sr.prefix, s.number, ${RECORD_SCOPE} as scope, case when c.place_kind = 'related' then tr.prefix || '-' || lpad(t.number::text, 4, '0') else c.cited_as end as cited_as,
             c.place_kind, c.place_id, t.status, nr.prefix as next_prefix, n.number as next_number
-       from decision_citations c join decisions s on s.id = c.source_decision_id join decision_registries sr on sr.id = s.registry_id
+       from (select case when source_kind = 'document' then source_id end as document_id, case when source_kind = 'record' then source_id end as source_decision_id, version_id, place_kind, place_id, written_as as cited_as, target_id as decision_id, org_id from links where rel = 'cites') c join decisions s on s.id = c.source_decision_id join decision_registries sr on sr.id = s.registry_id
        join decisions t on t.id = c.decision_id join decision_registries tr on tr.id = t.registry_id
        left join decisions n on n.id = t.superseded_by_id left join decision_registries nr on nr.id = n.registry_id
       where c.org_id = $1 and s.status = 'accepted' and ($2::text is null or s.id = $2)

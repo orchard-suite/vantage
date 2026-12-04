@@ -1,6 +1,6 @@
 /**
- * The link index (VAN-3040): what each document's pages and decks name in
- * the other documents of its workspace. A save of the document that names
+ * What each document's pages and decks name in the other documents of its
+ * workspace (VAN-3040), kept in the one link index (`links`, VAN-3045). A save of the document that names
  * rewrites its rows. A save of the document named reads them, to warn of
  * each page it breaks and to draw again every document that reads it. It
  * never refuses: one document's owner is never held by another's pages.
@@ -24,7 +24,7 @@ export interface BrokenLink {
 
 /** Writes what a document's head names in other documents of its workspace, in place of what it named before. */
 export async function indexLinks(tx: Db, orgId: string, workspaceId: string, documentId: string, links: readonly AwayLink[]): Promise<void> {
-  await tx.query('delete from document_links where document_id = $1', [documentId]);
+  await tx.query("delete from links where source_id = $1 and rel in ('box', 'link', 'figure', 'beside')", [documentId]);
   const ids = new Map<string, string | undefined>();
   const idOf = async (slug: string): Promise<string | undefined> => {
     if (!ids.has(slug)) {
@@ -33,17 +33,17 @@ export async function indexLinks(tx: Db, orgId: string, workspaceId: string, doc
     }
     return ids.get(slug);
   };
-  const rows: { target: string; view: string; kind: string; ref: string }[] = [];
+  const rows: { target: string; view: string; kind: string; ref: string; written: string }[] = [];
   for (const l of links) {
     const target = await idOf(l.document);
-    if (target !== undefined && target !== documentId) rows.push({ target, view: l.view, kind: l.kind, ref: l.ref });
+    if (target !== undefined && target !== documentId) rows.push({ target, view: l.view, kind: l.kind, ref: l.ref, written: `${l.document}>${l.ref}` });
   }
   if (!rows.length) return;
+  const version = (await tx.query<{ head_version_id: string | null }>('select head_version_id from documents where id = $1', [documentId]))[0]?.head_version_id ?? null;
   await tx.query(
-    `insert into document_links (document_id, target_document_id, view_id, kind, ref)
-       select $1, r.target, r.view, r.kind, r.ref from jsonb_to_recordset($2::jsonb) as r(target text, view text, kind text, ref text)
-       on conflict do nothing`,
-    [documentId, JSON.stringify(rows)],
+    `insert into links (org_id, source_kind, source_id, version_id, place_kind, place_id, rel, target_id, target_ref, written_as)
+       select distinct $1, 'document', $2, $3, 'view', r.view, r.kind, r.target, r.ref, r.written from jsonb_to_recordset($4::jsonb) as r(target text, view text, kind text, ref text, written text)`,
+    [orgId, documentId, version, JSON.stringify(rows)],
   );
 }
 
@@ -59,9 +59,9 @@ function stillThere(kind: string, ref: string, holds: ReadonlySet<string>): bool
 /** The pages in other documents that name what this document no longer holds. */
 export async function brokenLinks(tx: Db, documentId: string, holds: readonly string[]): Promise<BrokenLink[]> {
   const rows = await tx.query<{ ws: string; slug: string; view_id: string; kind: string; ref: string }>(
-    `select w.slug as ws, d.slug, l.view_id, l.kind, l.ref from document_links l
-       join documents d on d.id = l.document_id join workspaces w on w.id = d.workspace_id
-       where l.target_document_id = $1 order by d.slug, l.view_id, l.ref`,
+    `select w.slug as ws, d.slug, l.place_id as view_id, l.rel as kind, l.target_ref as ref from links l
+       join documents d on d.id = l.source_id join workspaces w on w.id = d.workspace_id
+       where l.target_id = $1 and l.rel in ('box', 'link', 'figure', 'beside') order by d.slug, l.place_id, l.target_ref`,
     [documentId],
   );
   const held = new Set(holds);
@@ -70,12 +70,12 @@ export async function brokenLinks(tx: Db, documentId: string, holds: readonly st
 
 /** The documents whose pages or decks name this one. */
 export async function linkingDocuments(db: Db, documentId: string): Promise<string[]> {
-  return (await db.query<{ document_id: string }>('select distinct document_id from document_links where target_document_id = $1', [documentId])).map((r) => r.document_id);
+  return (await db.query<{ source_id: string }>("select distinct source_id from links where target_id = $1 and rel in ('box', 'link', 'figure', 'beside')", [documentId])).map((r) => r.source_id);
 }
 
 /** The documents this one's pages or decks name: a diagram's docs contract counts those pages (VAN-3110). */
 export async function linkedDocuments(db: Db, documentId: string): Promise<string[]> {
-  return (await db.query<{ id: string }>('select distinct target_document_id as id from document_links where document_id = $1 and target_document_id <> $1', [documentId])).map((r) => r.id);
+  return (await db.query<{ id: string }>("select distinct target_id as id from links where source_id = $1 and source_kind = 'document' and rel <> 'cites' and target_id is not null and target_id <> $1", [documentId])).map((r) => r.id);
 }
 
 /** A page of another document that is read beside a picture of this one (VAN-3110): the picture's Story. */
@@ -90,9 +90,9 @@ export interface Story {
 /** The Stories of a document's pictures, by the name of the document that holds each. */
 export async function storiesOf(db: Db, documentId: string): Promise<Story[]> {
   return db.query<Story>(
-    `select l.ref as view, d.slug as document, l.view_id as page, d.name as title from document_links l
-       join documents d on d.id = l.document_id
-       where l.target_document_id = $1 and l.kind = 'beside' order by d.name, l.view_id`,
+    `select l.target_ref as view, d.slug as document, l.place_id as page, d.name as title from links l
+       join documents d on d.id = l.source_id
+       where l.target_id = $1 and l.rel = 'beside' order by d.name, l.place_id`,
     [documentId],
   );
 }

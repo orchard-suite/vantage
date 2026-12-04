@@ -1,5 +1,6 @@
 /**
- * The citation index: where each record is cited from. A document's head
+ * The citation index: where each record is cited from, in the one link
+ * index (`links`, VAN-3045). A document's head
  * version is read on every save (each box's `decisions:` and each page's
  * citations), and a record on every write (its body and its Related). A
  * row names its target by id, so a record that moves keeps every row; a
@@ -102,14 +103,14 @@ async function insertRows(db: Db, orgId: string, source: { documentId: string; v
   if (!unique.length) return;
   // Every row in one statement: a document that cites a record from fifty boxes is one round trip.
   await db.query(
-    `insert into decision_citations (org_id, decision_id, cited_ref, cited_as, document_id, version_id, source_decision_id, place_kind, place_id)
-       select $1, t.decision_id, t.cited_ref, t.cited_as, $2, $3, $4, t.place_kind, t.place_id
-       from unnest($5::text[], $6::text[], $7::text[], $8::text[], $9::text[]) as t(decision_id, cited_ref, cited_as, place_kind, place_id)`,
+    `insert into links (org_id, source_kind, source_id, version_id, rel, target_id, target_ref, written_as, place_kind, place_id)
+       select $1, $2, $3, $4, 'cites', t.target_id, t.target_ref, t.written_as, t.place_kind, t.place_id
+       from unnest($5::text[], $6::text[], $7::text[], $8::text[], $9::text[]) as t(target_id, target_ref, written_as, place_kind, place_id)`,
     [
       orgId,
-      'documentId' in source ? source.documentId : null,
+      'documentId' in source ? 'document' : 'record',
+      'documentId' in source ? source.documentId : source.decisionId,
       'documentId' in source ? source.versionId : null,
-      'decisionId' in source ? source.decisionId : null,
       unique.map((r) => r.target?.id ?? null),
       unique.map((r) => r.ref),
       unique.map((r) => r.cite.text),
@@ -127,7 +128,7 @@ export async function pageBytes(ctx: Pick<AppContext, 'blob' | 'log'>, orgId: st
 /** Indexes a document's head version in place of what it held before; answers the citations that name a moved record by an old number. */
 export async function indexDocument(db: Db, orgId: string, documentId: string, versionId: string, cites: readonly Cite[]): Promise<MovedCitation[]> {
   const rows = await resolveAll(db, orgId, cites);
-  await db.query('delete from decision_citations where document_id = $1', [documentId]);
+  await db.query("delete from links where source_id = $1 and rel = 'cites'", [documentId]);
   await insertRows(db, orgId, { documentId, versionId }, rows);
   await db.query('update documents set cites_version_id = $2 where id = $1', [documentId, versionId]);
   return moved(rows);
@@ -151,20 +152,20 @@ export async function indexRecord(db: Db, orgId: string, decisionId: string): Pr
   });
   const related: Cite[] = row.related.map((id) => ({ kind: 'related', id: 'related', text: machineRef(id) }));
   const rows = (await resolveAll(db, orgId, [...body, ...related], row.prefix)).filter((r) => r.target?.id !== decisionId);
-  await db.query('delete from decision_citations where source_decision_id = $1', [decisionId]);
+  await db.query("delete from links where source_id = $1 and rel = 'cites'", [decisionId]);
   await insertRows(db, orgId, { decisionId }, rows);
   await db.query('update decisions set cites_indexed = true where id = $1', [decisionId]);
 }
 
 /** Points the citations that waited for a record's number at the record, now that it holds it. */
 export async function resolvePending(db: Db, orgId: string, ref: string, decisionId: string): Promise<void> {
-  await db.query('update decision_citations set decision_id = $3 where org_id = $1 and decision_id is null and cited_ref = $2', [orgId, ref, decisionId]);
+  await db.query("update links set target_id = $3 where org_id = $1 and target_id is null and rel = 'cites' and target_ref = $2", [orgId, ref, decisionId]);
 }
 
 /** The citations a document's index names a moved record by, with what the record is cited as now. */
 export async function movedCitationsOf(db: Db, documentId: string): Promise<MovedCitation[]> {
   const rows = await db.query<{ cited_as: string; prefix: string; number: number }>(
-    `select distinct c.cited_as, r.prefix, d.number from decision_citations c join decisions d on d.id = c.decision_id join decision_registries r on r.id = d.registry_id where c.document_id = $1 order by c.cited_as`,
+    `select distinct c.written_as as cited_as, r.prefix, d.number from links c join decisions d on d.id = c.target_id join decision_registries r on r.id = d.registry_id where c.source_id = $1 and c.rel = 'cites' order by 1`,
     [documentId],
   );
   return rows.filter((r) => !r.cited_as.toLowerCase().startsWith('adr:') && r.cited_as !== refOf(r)).map((r) => ({ cited: r.cited_as, ref: refOf(r) }));

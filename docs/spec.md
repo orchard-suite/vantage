@@ -93,8 +93,10 @@ that were made for the operator to confirm or overturn.
 These are built in the first phase they can apply to and never deferred.
 
 1. **Exit and backup.** Every workspace exports as a folder of YAML plus
-   artifacts and imports from the same. Postgres holds versions and indexes
-   of git-shaped truth, never the only copy.
+   artifacts, its records, its items with their history, and the identity
+   of every thing in it, and imports from the same, into the same hub or
+   another, with its ids kept. Postgres holds versions and indexes of
+   git-shaped truth, never the only copy.
 2. **Audit log.** Every write records who, what, when, from which surface
    (browser, MCP, CLI, worker). Every publication run and every guest-link
    open is recorded.
@@ -1230,6 +1232,70 @@ export interface IndexTarget {
   every answer to them (VAN-2012, today a workspace at the restricted
   level; `hiddenFrom` in `identity/reach.ts` is where a thing that narrows
   its own access answers too); and an id no thing ever had.
+- **One link index.** Every link between things sits in one index, kept
+  by the target's id: `links` holds what the hub reads from text (a
+  document's box `decisions:` and page citations, a record's prose and
+  Related, and what a document's pages and decks name in other documents
+  of its workspace: a box, a view, a heading, a figure), and the view
+  `link_index` reads it with the two link stores of record, an item's
+  links (`item_links`) and a record's governs links (`decision_links`). It
+  replaced `decision_citations` and `document_links`; the migration
+  carries their rows. A link to a part of a document is kept by the
+  document's id and the part's name there. A source that is deleted takes
+  its links with it; a link to a thing that is deleted waits, as a
+  citation that names nothing yet.
+- **What links to a thing.** Every thing shows what links to it: its
+  outline (documents, pages, records, items) ends with its permanent
+  address (`id: x/<id>`) and `linked from:` with each source the reader
+  may open and how it links, and `/api/v1/things` answers the same as
+  `linkedFrom`. A source in a workspace the reader cannot open is a
+  count, never a name.
+- **Reorganize at any size, in one act.** A reorganization is a plan of
+  many steps, each a thing by any address it had and its new place: a
+  record to a number, a category, or a registry in the same scope; a
+  document to a workspace, a slug, or both (`POST /api/v1/reorganizations`,
+  or `vantage_move` with `plan`). A dry run reports every move, every
+  source it rewrites, every source the mover cannot write, and the
+  inverse plan. Applied, it moves every thing (records in one
+  transaction under their registries' locks), rewrites every link the
+  index knows once per source (a page that cites ten moved records and
+  names a renamed document saves one version), keeps every old address as
+  an alias, writes one audit entry (`reorganize`) for the act, and keeps
+  the plan, its inverse, and its report (`reorganizations`). Each thing it
+  rewrote keeps its own new version or revision. It undoes by applying its
+  inverse as an act of its own, which the first names. An agent drafts
+  and dry-runs a plan; a person applies and undoes it. A record that
+  would move to another scope is a promotion (VAN-3073) and moves alone.
+  A page names only documents of its own workspace, so one that names a
+  document the plan moves to another workspace is reported, not
+  rewritten; the moved one's old address still resolves for tools and
+  links. The move of one record (`vantage_decision_move`) and of one
+  document (`vantage_move`) use the same moves and rewrites.
+- **Identity travels.** A whole workspace's export carries, under `_hub/`,
+  the identity manifest (`identity.json`): every thing in the workspace
+  with its id, kind, place, and every place it held before, each place
+  written against what travels with it (the workspace, a thing in the
+  export, a registry or a kind by prefix, or another workspace by id and
+  slug). Beside it: each registry and each record, as its text form
+  (`records/SHOP/SHOP-2001.md`) and as its row with its revisions and what
+  it governs (`.json`, which the import reads); each item of every kind the
+  workspace defines, with its whole event log, its bodies, and its files
+  (`items/REQ/REQ-1.json`); the comments on its documents and records; and
+  the people those rows name, by email (`people.json`). An import into
+  another hub keeps every id: a document is made with its exported id, its
+  parts wait in place as gone things that its first save names back with
+  their ids; a registry keeps its prefix (and its id when free), a record
+  its id, number, and category; an item its id, key, and number, its
+  events appended as they were (id, time, actor) through the store's
+  `restore`, which folds them with the one fold and writes the state once,
+  telling neither the broker nor the routines, since history arriving is no
+  change; a comment its id. Then every old place is put back as an alias of
+  the same id. A person is named by the user here with the same email, or
+  by no one. A thing whose id this hub already gives to another thing, a
+  registry prefix another workspace holds, or a key another item holds is
+  refused with a line that says why; a document whose id is taken comes in
+  as a copy with an id of its own, and its result says so. An import into
+  the workspace it came from finds each thing already there.
 
 ### Documents and versions
 
@@ -1368,8 +1434,10 @@ export interface IndexTarget {
 - History shows versions with scores per view (a version a burst of saves
   passed over is scored once something draws it); diff shows YAML and the visual
   diff.
-- Export: a workspace or a set as a zip of YAML and artifacts. Import: the
-  same zip, or any `.vantage.yaml`.
+- Export: a workspace or a set as a zip of YAML and artifacts; a whole
+  workspace adds its records, items, comments, and identity manifest under
+  `_hub/` (VAN-3045). Import: the same zip, or any `.vantage.yaml`; a
+  whole-workspace zip answers a line for each thing besides the documents.
 
 ### Collaboration
 
@@ -1625,7 +1693,7 @@ the systems they decide about (VAN-3001).
   `[[decision:SHOP-2001]]`; a save refuses a citation that names no
   record in the organization.
 - **Citation index.** The hub keeps where each record is cited from
-  (`decision_citations`, VAN-3002): every document save
+  (the link index `links`, VAN-3002, VAN-3045): every document save
   indexes the boxes and pages of the head it writes, every record write
   indexes the record's prose and Related, and each row names its target
   by ULID. A record's citation of a number nobody holds yet waits until a

@@ -80,7 +80,7 @@ describe('references across a workspace (VAN-3040)', () => {
     await worker.drain();
     const entry = JSON.parse(await entryOf(t, me.headers, `/w/${slug}/story/api`, 'story')) as { beside?: string };
     expect(entry.beside).toBe('map>seam');
-    const links = await t.ctx.db.query<{ kind: string; ref: string }>("select l.kind, l.ref from document_links l join documents d on d.id = l.document_id where d.slug = 'story' order by l.kind");
+    const links = await t.ctx.db.query<{ kind: string; ref: string }>("select l.rel as kind, l.target_ref as ref from links l join documents d on d.id = l.source_id where d.slug = 'story' order by l.rel");
     expect(links).toEqual([{ kind: 'beside', ref: 'seam' }, { kind: 'box', ref: 'catalog' }]);
     // The diagram's readers hear of the page as the picture's Story.
     const res = await t.app.request(`/w/${slug}/map/api/bundle`, { headers: me.headers });
@@ -142,7 +142,9 @@ describe('references across a workspace (VAN-3040)', () => {
     await worker.drain();
     expect(await entryOf(t, me.headers, `/w/${slug}/guide/api`, 'guide')).toContain('v-away-broken');
     // Each document's outline says what it links to and what links to it.
-    expect(await outline(t.ctx, me.principal, parseAddress(`${slug}/map`))).toContain(`linked from: ${slug}/guide (3)`);
+    const map = await outline(t.ctx, me.principal, parseAddress(`${slug}/map`));
+    expect(map).toContain('linked from: 1 thing');
+    expect(map).toContain(`  ${slug}/guide: view guide box, view guide figure, view guide link`);
     expect(await outline(t.ctx, me.principal, parseAddress(`${slug}/guide`))).toContain(`links to: ${slug}/map (3)`);
   });
 

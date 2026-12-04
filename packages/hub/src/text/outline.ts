@@ -7,6 +7,8 @@ import { FOLDER_SEP, folderPaths, foldersOf } from '../documents/folders.ts';
 import { timeOutline, timeSetting } from '../time/settings.ts';
 import { sheetOutline, timesheetThing } from '../time/text.ts';
 import { glossaryAddress, glossaryOutline } from '../glossary/text.ts';
+import { resolve } from '../identity/resolve.ts';
+import { linkedFrom, linkedLines } from '../identity/linked.ts';
 import { parseDocumentText } from '@vantage/model';
 import { STALE, staleOf } from './stale.ts';
 import type { AppContext } from '../context.ts';
@@ -162,12 +164,10 @@ async function document(ctx: AppContext, p: Principal, a: { workspace: string; d
   return fit([...lines, ...yamlOutline(head.yaml, room), ...tail], `vantage_find with in: ${address}`);
 }
 
-/** The documents of the workspace this one names, and those that name it (VAN-3040), one line each with how many references. */
+/** The documents of the workspace this one names (VAN-3040), with how many references; what names it is the outline's last part, from the link index (VAN-3045). */
 async function linkLines(ctx: AppContext, documentId: string): Promise<string[]> {
   const rows = await ctx.db.query<{ way: string; ws: string; slug: string; n: number }>(
-    `select 'to' as way, w.slug as ws, d.slug, count(*)::int as n from document_links l join documents d on d.id = l.target_document_id join workspaces w on w.id = d.workspace_id where l.document_id = $1 and w.disabled_at is null group by w.slug, d.slug
-     union all
-     select 'from', w.slug, d.slug, count(*)::int from document_links l join documents d on d.id = l.document_id join workspaces w on w.id = d.workspace_id where l.target_document_id = $1 and w.disabled_at is null group by w.slug, d.slug
+    `select 'to' as way, w.slug as ws, d.slug, count(*)::int as n from links l join documents d on d.id = l.target_id join workspaces w on w.id = d.workspace_id where l.source_id = $1 and l.rel in ('box', 'link', 'figure') and w.disabled_at is null group by w.slug, d.slug
      order by 1, 2, 3`,
     [documentId],
   );
@@ -175,7 +175,7 @@ async function linkLines(ctx: AppContext, documentId: string): Promise<string[]>
     const hits = rows.filter((r) => r.way === way);
     return hits.length ? [`${label}: ${hits.map((r) => `${r.ws}/${r.slug} (${r.n})`).join(', ')}`] : [];
   };
-  const out = [...line('to', 'links to'), ...line('from', 'linked from')];
+  const out = line('to', 'links to');
   return out.length ? ['', ...out] : [];
 }
 
@@ -246,13 +246,20 @@ async function registry(ctx: AppContext, p: Principal, prefix: string, part: str
   return fit(lines, `vantage_outline ${row.prefix}#<category digit or status>, or vantage_find with in: ${row.prefix}`);
 }
 
+/** An outline of a thing ends with its permanent address and what links to it (VAN-3045). */
+async function withLinks(ctx: AppContext, p: Principal, address: string, out: string): Promise<string> {
+  const found = await resolve(ctx.db, p.orgId, address);
+  if (!found || found.thing.deleted_at || found.part !== undefined) return out;
+  return [out.trimEnd(), `id: x/${found.thing.id}`, ...linkedLines(await linkedFrom(ctx, p, found.thing))].join('\n');
+}
+
 export async function outline(ctx: AppContext, p: Principal, given: Address): Promise<string> {
   const a = await placeAddress(ctx, p, given);
   switch (a.kind) {
     case 'kind':
       return fit((await kindOutline(ctx, p, a.prefix, a.part)).split('\n'), `vantage_outline ${a.prefix}#<state>`);
     case 'item':
-      return fit((await itemOutline(ctx, p, a.key)).split('\n'), `vantage_read ${a.key}`);
+      return withLinks(ctx, p, a.key, fit((await itemOutline(ctx, p, a.key)).split('\n'), `vantage_read ${a.key}`));
     case 'root':
       return root(ctx, p);
     case 'guide':
@@ -334,15 +341,15 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
     case 'workspace':
       return a.part ? fit((await workspaceGoalsText(ctx, p, a.workspace, a.part)).split('\n'), `vantage_outline "?workspace: ${a.workspace} base: goal"`) : workspace(ctx, p, a.workspace);
     case 'document':
-      return document(ctx, p, a);
+      return withLinks(ctx, p, `${thingAddress(a)}${a.part !== undefined ? `#${a.part}` : ''}`, await document(ctx, p, a));
     case 'page':
-      return page(ctx, p, a);
+      return withLinks(ctx, p, `${thingAddress(a)}${a.part !== undefined ? `#${a.part}` : ''}`, await page(ctx, p, a));
     case 'journal':
       return journalOutline(ctx, p, a.workspace, a.part);
     case 'journal-day':
       return fit((await dayOutline(ctx, p, a.workspace, a.day)).split('\n'), `vantage_read ${a.workspace}/${JOURNAL}/${a.day}#L1-200`);
     case 'record':
-      return record(ctx, p, a.ref);
+      return withLinks(ctx, p, a.ref, await record(ctx, p, a.ref));
     case 'registry':
       return registry(ctx, p, a.prefix, a.part);
   }

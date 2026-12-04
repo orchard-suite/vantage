@@ -36,6 +36,8 @@ export interface MoveActor {
   readonly surface: Surface;
   /** Whether the mover acts in a person's own session (VAN-2023). */
   readonly inSession: boolean;
+  /** A move inside a reorganization writes no audit entry of its own: the act writes one for all its moves (VAN-3045). */
+  readonly quiet?: boolean;
 }
 
 export interface MoveTarget {
@@ -85,8 +87,8 @@ export async function moveDocument(ctx: AppContext, actor: MoveActor, document: 
     const kinds = await tx.query<{ id: string }>('update item_kinds set workspace_id = $2 where document_id = $1 returning id', [document.id, to.id]);
     const items = kinds.length ? await tx.query('update item_rows set workspace_id = $2 where kind_id = any($1::text[]) returning id', [kinds.map((k) => k.id), to.id]) : [];
     const details = { documentId: document.id, slug: document.slug, newSlug: slug, name: document.name, from: document.workspace_id, to: to.id, icons: named.length, items: items.length };
-    await audit(tx, ctx.log, { orgId: actor.orgId, who: actor.who, what: 'document.move', surface: actor.surface, target: `workspace:${document.workspace_id}`, details });
-    if (across) await audit(tx, ctx.log, { orgId: actor.orgId, who: actor.who, what: 'document.move', surface: actor.surface, target: `workspace:${to.id}`, details });
+    if (!actor.quiet) await audit(tx, ctx.log, { orgId: actor.orgId, who: actor.who, what: 'document.move', surface: actor.surface, target: `workspace:${document.workspace_id}`, details });
+    if (across && !actor.quiet) await audit(tx, ctx.log, { orgId: actor.orgId, who: actor.who, what: 'document.move', surface: actor.surface, target: `workspace:${to.id}`, details });
     return rows[0]!;
   });
   // Live data comes from the workspace's connectors, so only a new workspace draws it again.

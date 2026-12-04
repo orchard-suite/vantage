@@ -63,7 +63,7 @@ export async function decisionCitations(ctx: AppContext, p: Principal, ref: stri
   const { row } = await requireDecision(ctx, p, ref, 'viewer');
   const seen = await reach(ctx, p);
   const rows = await ctx.db.query<CitationRow>(
-    'select document_id, version_id, source_decision_id, place_kind, place_id, cited_as from decision_citations where decision_id = $1 and (source_decision_id is null or source_decision_id <> $1) order by place_kind, place_id, cited_as',
+    `select document_id, version_id, source_decision_id, place_kind, place_id, cited_as from (select case when source_kind = 'document' then source_id end as document_id, case when source_kind = 'record' then source_id end as source_decision_id, version_id, place_kind, place_id, written_as as cited_as, target_id as decision_id, org_id from links where rel = 'cites') c where decision_id = $1 and (source_decision_id is null or source_decision_id <> $1) order by place_kind, place_id, cited_as`,
     [row.id],
   );
   const links = await linksOf(ctx.db, [row.id]);

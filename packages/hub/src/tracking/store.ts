@@ -380,3 +380,69 @@ export async function backfillGrades(db: Db): Promise<number> {
   }
   return ids.length;
 }
+
+/** An event as the hub that made it keeps it: its id, its time, who made it, and the line it answered. */
+export interface KeptEvent {
+  readonly id: string;
+  readonly v: number;
+  readonly at: string;
+  readonly data: EventData;
+  readonly actorId: string | null;
+  readonly actorKind: ActorKind;
+  readonly surface: string;
+  readonly agentId: string | null;
+  readonly run: string | null;
+  readonly under: string | null;
+  readonly proposal: string | null;
+  readonly key: string | null;
+  readonly answer: string;
+}
+
+interface KeptRow {
+  readonly id: string;
+  readonly v: number;
+  readonly at: Date;
+  readonly data: EventData;
+  readonly actor_id: string | null;
+  readonly actor_kind: ActorKind;
+  readonly surface: string;
+  readonly agent_id: string | null;
+  readonly run: string | null;
+  readonly under_delegation: string | null;
+  readonly proposal: string | null;
+  readonly idempotency_key: string | null;
+  readonly answer: string;
+}
+
+/** Every event of one item in order, whole, for an export that carries its history to another hub. */
+export async function keptLog(db: Db, itemId: string): Promise<KeptEvent[]> {
+  const rows = await db.query<KeptRow>('select id, v, at, data, actor_id, actor_kind, surface, agent_id, run, under_delegation, proposal, idempotency_key, answer from item_events where item_id = $1 order by position', [itemId]);
+  return rows.map((r) => ({ id: r.id, v: Number(r.v), at: iso(r.at), data: r.data, actorId: r.actor_id, actorKind: r.actor_kind, surface: r.surface, agentId: r.agent_id, run: r.run, under: r.under_delegation, proposal: r.proposal, key: r.idempotency_key, answer: r.answer }));
+}
+
+/**
+ * Brings an item in from another hub with its whole history (VAN-3045):
+ * each event is appended as it was, with its id, its time, and who made
+ * it, and the one fold turns them into the state, written once. It is
+ * history arriving, not a change, so the broker and the routines hear
+ * nothing of it. Call inside a transaction that holds the feed lock.
+ */
+export async function restore(tx: Db, orgId: string, itemId: string, events: readonly KeptEvent[], named: (after: ItemState) => readonly Named[]): Promise<ItemState> {
+  let state: ItemState | undefined;
+  for (const e of events) {
+    const kindId = e.data.type === 'created' ? e.data.kindId : state?.kindId;
+    if (!kindId) throw new Error(`event ${e.id} comes before item ${itemId} was created`);
+    const row = (
+      await tx.query<{ position: string | number; at: Date }>(
+        'insert into item_events (id, org_id, item_id, kind_id, type, v, actor_id, actor_kind, surface, at, data, idempotency_key, answer, agent_id, under_delegation, proposal, run) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) returning position, at',
+        [e.id, orgId, itemId, kindId, e.data.type, e.v, e.actorId, e.actorKind, e.surface, e.at, JSON.stringify(e.data), e.key, e.answer, e.agentId, e.under, e.proposal, e.run],
+      )
+    )[0]!;
+    state = fold(state, { position: Number(row.position), id: e.id, itemId, at: iso(row.at), data: e.data, by: e.actorKind }, orgId);
+  }
+  if (!state) throw new Error(`item ${itemId} has no events`);
+  await writeState(tx, state, true);
+  await writeNamed(tx, state.id, named(state));
+  await tx.notify(channelName(KIND_CHANNEL_PREFIX, state.kindId), '{"items":true}');
+  return state;
+}

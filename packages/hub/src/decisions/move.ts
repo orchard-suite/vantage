@@ -84,7 +84,7 @@ export interface MoveReport {
   readonly waits: boolean;
 }
 
-interface Plan {
+export interface Plan {
   readonly docs: { id: string; place: MovePlace }[];
   readonly records: { row: PlacedRow; place: MovePlace }[];
   readonly cannot: MovePlace[];
@@ -92,11 +92,11 @@ interface Plan {
   readonly followed: number;
 }
 
-/** The number the record takes, checked against everything the registry ever handed out but the record's own old numbers. */
-async function targetNumber(db: Db, row: PlacedRow, to: RegistryRow, input: { readonly number?: number | undefined; readonly category?: number | undefined }): Promise<number> {
+/** The number the record takes, checked against everything the registry ever handed out but the record's own old numbers, and the numbers `reserved` by other moves of the same plan. */
+export async function targetNumber(db: Db, row: PlacedRow, to: RegistryRow, input: { readonly number?: number | undefined; readonly category?: number | undefined }, reserved: ReadonlySet<number> = new Set()): Promise<number> {
   const own = new Set((await aliasesOf(db, [row.id])).filter((a) => a.registry_id === to.id).map((a) => a.number));
   if (to.id === row.registry_id) own.add(row.number);
-  const taken = (await takenNumbers(db, to.id)).filter((n) => !own.has(n));
+  const taken = [...(await takenNumbers(db, to.id)).filter((n) => !own.has(n)), ...reserved];
   if (input.number !== undefined) {
     if (input.category !== undefined && categoryOf(input.number) !== input.category) throw badRequest(`${formatNumber(input.number)} is not in category ${input.category}; send the number or the category`);
     const problem = numberProblem(to.categories, input.number, taken);
@@ -112,9 +112,10 @@ async function targetNumber(db: Db, row: PlacedRow, to: RegistryRow, input: { re
   }
 }
 
-async function plan(ctx: AppContext, p: Principal, row: PlacedRow): Promise<Plan> {
+/** Every source that cites the record: the documents and records the caller may rewrite, those they cannot, and a count of the rest. */
+export async function citingSources(ctx: AppContext, p: Principal, row: PlacedRow): Promise<Plan> {
   const rows = await ctx.db.query<{ document_id: string | null; source_decision_id: string | null; place_kind: string; place_id: string; cited_as: string }>(
-    'select document_id, source_decision_id, place_kind, place_id, cited_as from decision_citations where decision_id = $1 and (source_decision_id is null or source_decision_id <> $1)',
+    `select document_id, source_decision_id, place_kind, place_id, cited_as from (select case when source_kind = 'document' then source_id end as document_id, case when source_kind = 'record' then source_id end as source_decision_id, version_id, place_kind, place_id, written_as as cited_as, target_id as decision_id, org_id from links where rel = 'cites') c where decision_id = $1 and (source_decision_id is null or source_decision_id <> $1)`,
     [row.id],
   );
   const machine = (r: { cited_as: string }): boolean => r.cited_as.toLowerCase().startsWith('adr:');
@@ -170,18 +171,31 @@ function rewriteFields(row: PlacedRow, m: Move, w: Writer): ReturnType<typeof fi
 
 const changed = (a: ReturnType<typeof fieldsOf>, b: ReturnType<typeof fieldsOf>): boolean => JSON.stringify(a) !== JSON.stringify(b);
 
-/** Rewrites one document's head; answers why not when it cannot. */
-async function rewriteDocument(ctx: AppContext, p: Principal, documentId: string, m: Move, message: string): Promise<string | undefined> {
+/** A document a plan renames in its own workspace, which pages there name by slug (`[[map>box]]`). */
+export interface Rename {
+  readonly from: string;
+  readonly to: string;
+}
+
+/** A source's text with every move and rename of a plan applied: each record's citation, and each renamed document's slug where a page names it. */
+function rewriteText(text: string, moves: readonly Move[], renames: readonly Rename[]): string {
+  let out = moves.reduce((t, m) => rewriteDocumentText(t, m), text);
+  for (const r of renames) out = out.replace(new RegExp(`(?<![A-Za-z0-9-])${r.from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}>`, 'g'), `${r.to}>`);
+  return out;
+}
+
+/** Rewrites one document's head for every move and rename of a plan, as one version; answers why not when it cannot. */
+export async function rewriteSource(ctx: AppContext, p: Principal, documentId: string, moves: readonly Move[], renames: readonly Rename[], message: string): Promise<string | undefined> {
   for (let attempt = 0; attempt < 2; attempt++) {
     const doc = await documentById(ctx.db, documentId);
     const head = doc ? await headVersion(ctx.db, doc) : undefined;
     if (!doc || !head) return 'the document has no version';
-    const yaml = rewriteDocumentText(head.yaml, m);
-    const imports = Object.fromEntries(Object.entries(head.imports).map(([k, v]) => [k, rewriteDocumentText(v, m)]));
+    const yaml = rewriteText(head.yaml, moves, renames);
+    const imports = Object.fromEntries(Object.entries(head.imports).map(([k, v]) => [k, rewriteText(v, moves, renames)]));
     const files: Record<string, Uint8Array> = {};
     for (const [path, bytes] of Object.entries(await pageBytes(ctx, p.orgId, head.attachments))) {
       const text = new TextDecoder().decode(bytes);
-      const next = rewriteDocumentText(text, m);
+      const next = rewriteText(text, moves, renames);
       if (next !== text) files[path] = new TextEncoder().encode(next);
     }
     if (yaml === head.yaml && JSON.stringify(imports) === JSON.stringify(head.imports) && !Object.keys(files).length) return undefined;
@@ -226,7 +240,7 @@ export async function moveDecision(ctx: AppContext, p: Principal, ref: string, i
   // A record holds one pending change at a time (VAN-3087).
   if (waits && row.revision) throw new HttpError(409, `${refOf(row)} has a revision waiting on its rulers; it moves to another scope once that is ruled`);
   const m: Move = { fromRegistry: from.id, fromPrefix: from.prefix, fromNumber: row.number, toRegistry: to.id, toPrefix: to.prefix, toNumber: number };
-  const planned = await plan(ctx, p, row);
+  const planned = await citingSources(ctx, p, row);
   const base = { dryRun, id: row.id, from: fromRef(m), to: toRef(m), url: recordUrl(toWorkspace, toRef(m)), hidden: planned.hidden, followed: planned.followed, owner, waits };
   ctx.log.info('decision.move.start', { id: row.id, from: base.from, to: base.to, dryRun, waits, documents: planned.docs.length, records: planned.records.length, cannot: planned.cannot.length, hidden: planned.hidden });
   if (dryRun) return { ...base, rewritten: [...planned.docs, ...planned.records].map((x) => x.place), cannot: planned.cannot };
@@ -249,36 +263,60 @@ async function forOwnerNote(ctx: AppContext, p: Principal, owner: string | null)
   return ` (by an admin, for ${owner})`;
 }
 
+/** One record a plan moves, and what it sets on it: its owner, and with `acceptedBy`, the person whose approval it now carries. */
+export interface RecordMove {
+  readonly row: PlacedRow;
+  readonly m: Move;
+  readonly set?: { readonly owner: string | null; readonly acceptedBy?: string };
+}
+
+/**
+ * Moves records in one transaction, each under its registries' locks, and rewrites the records that
+ * cite any of them once each; answers the ids of the citing records it rewrote. A number taken while
+ * the plan was read refuses the whole move.
+ */
+export async function moveRecords(ctx: AppContext, p: Principal, moves: readonly RecordMove[], citing: readonly string[], message: string): Promise<string[]> {
+  const all = moves.map((x) => x.m);
+  const rewritten: string[] = [];
+  await ctx.db.transaction(async (tx) => {
+    for (const id of [...new Set(all.flatMap((m) => [m.fromRegistry, m.toRegistry]))].sort()) await lockRegistry(tx, id);
+    for (const { row, m, set } of moves) {
+      const to = (await maybe<RegistryRow>(tx, 'select * from decision_registries where id = $1', [m.toRegistry]))!;
+      // The lock is held now; a number taken since the plan was read refuses the move.
+      if ((await targetNumber(tx, row, to, { number: m.toNumber })) !== m.toNumber) throw badRequest(`${toRef(m)} was taken while the move ran; try again`);
+      await moveRow(tx, row, { registryId: m.toRegistry, number: m.toNumber });
+      const self = (await placedById(tx, p.orgId, row.id))!;
+      let fields = rewriteFields(self, m, { registry: m.fromRegistry, self: true });
+      for (const other of all) if (other !== m) fields = rewriteFields({ ...self, ...fields }, other, { registry: m.toRegistry, self: false });
+      await updateDecisionRow(tx, row.id, { ...fields, owner: set ? set.owner : self.owner }, true);
+      await setPromotion(tx, row.id, null);
+      if (set?.acceptedBy) await tx.query('update decisions set accepted_by = $2, accepted_via = null, accepted_at = now() where id = $1', [row.id, set.acceptedBy]);
+      await remember(ctx, tx, p, row.id, message, 'decision.move', { from: fromRef(m), to: toRef(m) });
+    }
+    for (const id of citing) {
+      const fresh = (await placedById(tx, p.orgId, id))!;
+      let next = fieldsOf(fresh);
+      for (const m of all) next = rewriteFields({ ...fresh, ...next }, m, { registry: fresh.registry_id, self: false });
+      if (!changed(fieldsOf(fresh), next)) continue;
+      // A rewritten citation is wording: what the record decides is the same.
+      await updateDecisionRow(tx, id, next, true);
+      await remember(ctx, tx, p, id, `cites ${all.map(toRef).join(', ')}, which ${all.length === 1 ? 'was' : 'were'} ${all.map(fromRef).join(', ')}`, 'decision.update');
+      rewritten.push(id);
+    }
+  });
+  return rewritten;
+}
+
 /** Moves the record, rewrites what cites it, and sets its owner; with `acceptedBy`, the person whose approval it now carries. */
 async function applyMove(ctx: AppContext, p: Principal, row: PlacedRow, m: Move, planned: Plan, message: string, set: { readonly owner: string | null; readonly acceptedBy?: string }): Promise<{ rewritten: MovePlace[]; cannot: MovePlace[] }> {
   const from = fromRef(m);
   const toCitation = toRef(m);
-  const rewritten: MovePlace[] = [];
-  await ctx.db.transaction(async (tx) => {
-    for (const id of [...new Set([m.fromRegistry, m.toRegistry])].sort()) await lockRegistry(tx, id);
-    const to = (await maybe<RegistryRow>(tx, 'select * from decision_registries where id = $1', [m.toRegistry]))!;
-    // The lock is held now; a number taken since the plan was read refuses the move.
-    if ((await targetNumber(tx, row, to, { number: m.toNumber })) !== m.toNumber) throw badRequest(`${toCitation} was taken while the move ran; try again`);
-    await moveRow(tx, row, { registryId: m.toRegistry, number: m.toNumber });
-    const self = (await placedById(tx, p.orgId, row.id))!;
-    await updateDecisionRow(tx, row.id, { ...rewriteFields(self, m, { registry: m.fromRegistry, self: true }), owner: set.owner }, true);
-    await setPromotion(tx, row.id, null);
-    if (set.acceptedBy) await tx.query('update decisions set accepted_by = $2, accepted_via = null, accepted_at = now() where id = $1', [row.id, set.acceptedBy]);
-    await remember(ctx, tx, p, row.id, message, 'decision.move', { from, to: toCitation });
-    for (const { row: src, place } of planned.records) {
-      const fresh = (await placedById(tx, p.orgId, src.id))!;
-      const next = rewriteFields(fresh, m, { registry: fresh.registry_id, self: false });
-      if (!changed(fieldsOf(fresh), next)) continue;
-      // A rewritten citation is wording: what the record decides is the same.
-      await updateDecisionRow(tx, src.id, next, true);
-      await remember(ctx, tx, p, src.id, `cites ${toCitation}, which was ${from}`, 'decision.update');
-      rewritten.push(place);
-    }
-  });
+  const done = new Set(await moveRecords(ctx, p, [{ row, m, set }], planned.records.map((x) => x.row.id), message));
+  const rewritten: MovePlace[] = planned.records.filter((x) => done.has(x.row.id)).map((x) => x.place);
   const cannot = [...planned.cannot];
   for (const { id, place } of planned.docs) {
     try {
-      const why = await rewriteDocument(ctx, p, id, m, message);
+      const why = await rewriteSource(ctx, p, id, [m], [], message);
       if (why) cannot.push({ ...place, reason: why });
       else rewritten.push(place);
     } catch (err) {
@@ -309,7 +347,7 @@ export async function rulePromotion(ctx: AppContext, p: Principal, row: PlacedRo
     if (row.inherits.length) throw new HttpError(409, `${refOf(row)} marks inherited lines read for the scope it would leave; its writer takes them off (inherits: []) before the move`);
     const number = await targetNumber(ctx.db, row, to, promo);
     const m: Move = { fromRegistry: row.registry_id, fromPrefix: row.prefix, fromNumber: row.number, toRegistry: to.id, toPrefix: to.prefix, toNumber: number };
-    const planned = await plan(ctx, p, row);
+    const planned = await citingSources(ctx, p, row);
     await applyMove(ctx, p, row, m, planned, `promoted to ${toRef(m)}, accepted by its owner${ruling.note ? `: ${ruling.note}` : ''}${helped}`, { owner: promo.owner, acceptedBy: p.userId });
     ctx.log.info('decision.promoted', { id: row.id, to: toRef(m), forOwner: helped !== '' });
   }

@@ -58,8 +58,8 @@ const CONTRACT = /^docs:/m;
 export async function readerSlugs(ctx: AppContext, scope: { workspaceId: string; self?: string | undefined; yaml: string }): Promise<string[]> {
   if (scope.self === undefined) return [];
   const rows = await ctx.db.query<{ slug: string }>(
-    `select distinct r.slug from document_links l join documents d on d.id = l.target_document_id join documents r on r.id = l.document_id
-       where d.workspace_id = $1 and d.slug = $2 and r.workspace_id = $1 and ($3 or l.kind = 'beside') order by r.slug`,
+    `select distinct r.slug from links l join documents d on d.id = l.target_id join documents r on r.id = l.source_id
+       where l.source_kind = 'document' and l.rel <> 'cites' and d.workspace_id = $1 and d.slug = $2 and r.workspace_id = $1 and ($3 or l.rel = 'beside') order by r.slug`,
     [scope.workspaceId, scope.self, CONTRACT.test(scope.yaml)],
   );
   return rows.map((r) => r.slug);
