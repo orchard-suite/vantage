@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.142.0](https://github.com/orchard-suite/vantage/compare/v4.141.2...v4.142.0) (2026-12-04)
+
+### Features
+
+* **vantage:** page walks another doc's picture ([ed574e8](https://github.com/orchard-suite/vantage/commit/ed574e886c87c17df655c678b246ac6347b2a0d3))
+* **vantage:** picture or story switch ([dc09c9a](https://github.com/orchard-suite/vantage/commit/dc09c9aeab871119e8e793734f1217111f7378b2))
+* **vantage:** docs contract counts pages elsewhere ([196c17c](https://github.com/orchard-suite/vantage/commit/196c17c4ee422f26d568674dcc3c8ee1d2d345de))
+* **vantage:** move mixed documents to one form ([e1d4e87](https://github.com/orchard-suite/vantage/commit/e1d4e87d0951bed833c6cf7fbc1ef2f0c05515ac))
+* **vantage:** a copy carries picture and story ([cf7981f](https://github.com/orchard-suite/vantage/commit/cf7981f755a5ebd4b18380a9baea423c42f0a2e5))
+* **vantage:** one form on disk and in pptx ([f4c31de](https://github.com/orchard-suite/vantage/commit/f4c31de55a9c26ccddf4d4c07befe70ff3ca874f))
+
+### Bug Fixes
+
+* **vantage:** a saved page redraws its diagram ([9014a19](https://github.com/orchard-suite/vantage/commit/9014a1914cdc509bf7feac87028104f948d8c2e5))
+
 ## [4.141.2](https://github.com/orchard-suite/vantage/compare/v4.141.1...v4.141.2) (2026-12-03)
 
 ### Bug Fixes
