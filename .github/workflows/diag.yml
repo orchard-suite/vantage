@@ -12,28 +12,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        leg: [1, 2, 3, 4]
+        leg: [start-1, start-2, start-3, read-1, read-2, read-3]
     steps:
-      - name: cold, warm, and two at once
+      - name: warm one way, then draw
         run: |
-          C=/usr/local/share/chromium/chrome-linux/chrome
-          D=$(dirname $C)
-          echo "chromium folder: $(du -sh $D | cut -f1)"
+          C=$(readlink -f /usr/bin/chromium); D=$(dirname $C)
           draw() {
             dir=$(mktemp -d); echo '<h1>A garden</h1>' > $dir/a.html
-            HOME=$dir /usr/bin/time -f "$1: %e s wall, %F major faults, %I fs inputs (512B), %O fs outputs" $C --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage --disable-extensions --no-first-run --no-default-browser-check --use-mock-keychain --password-store=basic --no-zygote --disable-crash-reporter --disable-breakpad --user-data-dir=$dir/profile --crash-dumps-dir=$dir/crash --window-size=1920,1080 --force-device-scale-factor=2 --screenshot=$dir/s.png file://$dir/a.html 2>&1 >/dev/null | grep -E "^(cold|warm|pair|after)"
+            HOME=$dir /usr/bin/time -f "$1: %e s wall, %F major faults, %I fs inputs (512B)" $C --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage --disable-extensions --no-first-run --no-default-browser-check --use-mock-keychain --password-store=basic --no-zygote --disable-crash-reporter --disable-breakpad --user-data-dir=$dir/profile --crash-dumps-dir=$dir/crash --window-size=1920,1080 --force-device-scale-factor=2 --screenshot=$dir/s.png file://$dir/a.html 2>&1 >/dev/null | grep -E "^draw"
           }
-          echo "page cache holds of chromium before: $(fincore $D/* 2>/dev/null | awk 'NR>1{s+=$1} END{print s" pages"}')"
-          grep -E "^(some|full)" /proc/pressure/io
-          draw cold
-          grep -E "^(some|full)" /proc/pressure/io
-          draw warm
-          draw warm
-          draw pair & draw pair & wait
-          echo "--- drop the page cache, then once more"
-          sync; echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null
-          draw cold
-          echo "--- read the folder ahead into the page cache, then a draw"
-          sync; echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null
-          /usr/bin/time -f "read ahead: %e s" sh -c "cat $D/* > /dev/null 2>&1" 2>&1 | tail -1
-          draw after
+          case "${{ matrix.leg }}" in
+            start-*) /usr/bin/time -f "warm by one start: %e s" sh -c "$C --headless=new --no-sandbox --disable-gpu --user-data-dir=$RUNNER_TEMP/warm --screenshot=$RUNNER_TEMP/warm.png about:blank >/dev/null 2>&1" 2>&1 | tail -1 ;;
+            read-*) /usr/bin/time -f "warm by reading the folder: %e s" sh -c "find $D -type f -exec cat {} + > /dev/null" 2>&1 | tail -1 ;;
+          esac
+          draw draw
+          draw draw
