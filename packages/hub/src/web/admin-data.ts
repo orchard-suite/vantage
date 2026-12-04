@@ -176,12 +176,12 @@ async function diskByWorkspace(db: Db, orgId: string): Promise<Map<string, Disk>
   return out;
 }
 
-/** Every workspace and person in the organization, with what each holds and who reaches what. */
+/** Every workspace and person in the organization, with what each holds and who reaches what. A kind's file is setup, so it counts as bytes and never as a diagram. */
 export async function adminFootprint(db: Db, orgId: string): Promise<Footprint> {
   const [users, teams, members, grantRows, wsRows, disk] = await Promise.all([
     db.query<{ id: string; subject: string; email: string | null; display_name: string | null; is_admin: boolean; is_reader: boolean; can_create_workspaces: boolean; disabled_at: Date | null; created_at: Date; made: number; area: boolean }>(
       `select u.id, u.subject, u.email, u.display_name, u.is_admin, u.is_reader, u.can_create_workspaces, u.disabled_at, u.created_at,
-              (select count(*) from documents d where d.created_by = u.id)::int as made,
+              (select count(*) from documents d where d.created_by = u.id and not exists (select 1 from item_kinds k where k.document_id = d.id))::int as made,
               exists (select 1 from workspaces a join workspaces h on h.id = a.area_of where h.owner_user_id = u.id and a.disabled_at is null) as area
          from users u where u.org_id = $1 order by u.disabled_at nulls first, coalesce(u.display_name, u.email, u.subject)`,
       [orgId],
@@ -192,7 +192,7 @@ export async function adminFootprint(db: Db, orgId: string): Promise<Footprint> 
     db.query<{ id: string; slug: string; name: string; kind: WorkspaceKind; owner_user_id: string | null; settings: Record<string, unknown>; disabled_at: Date | null; purge_after: Date | null; created_at: Date; changed_at: Date | null; diagrams: number; views: number; versions: number; items: number; connectors: number; publications: number; waiting: number }>(
       `select w.id, w.slug, w.name, w.kind, w.owner_user_id, w.settings, w.disabled_at, w.purge_after, w.created_at,
               (select max(d.updated_at) from documents d where d.workspace_id = w.id) as changed_at,
-              (select count(*) from documents d where d.workspace_id = w.id)::int as diagrams,
+              (select count(*) from documents d where d.workspace_id = w.id and not exists (select 1 from item_kinds k where k.document_id = d.id))::int as diagrams,
               (select coalesce(sum((select count(*) from jsonb_object_keys(v.scores))), 0) from documents d join versions v on v.id = d.head_version_id where d.workspace_id = w.id)::int as views,
               (select count(*) from versions v join documents d on d.id = v.document_id where d.workspace_id = w.id)::int as versions,
               (select count(*) from items i where i.workspace_id = w.id)::int as items,

@@ -1,0 +1,99 @@
+/** A project in one act (VAN-0007): a personal space has a task list from its first day, a task goes in from any page in one line, and New project writes the kinds behind it; nobody meets a kind file. */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { testApp, type TestApp } from '../testing.ts';
+import { backfillTaskLists, stemOf, taskListFor } from './projects.ts';
+import { kindByPrefix } from './kinds.ts';
+
+const opened: TestApp[] = [];
+afterEach(async () => {
+  for (const t of opened.splice(0)) await t.ctx.db.close();
+});
+
+async function world() {
+  const t = await testApp();
+  opened.push(t);
+  const ada = await t.bearer('ada');
+  const own = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { id: string; slug: string; kind: string }[]).find((w) => w.kind === 'personal')!;
+  const send = (method: string, path: string, body: unknown, key?: string) => t.json(path, { method, headers: { ...ada.headers, ...(key ? { 'idempotency-key': key } : {}) }, body: JSON.stringify(body) });
+  const page = async (path: string) => (await t.app.request(path, { headers: ada.headers })).text();
+  /** The worker's task-list jobs, run as the worker runs them. */
+  const work = async () => {
+    const jobs = await t.ctx.db.query<{ payload: { workspace: string } }>("select payload from jobs where kind = 'task-list' and state = 'queued'");
+    for (const j of jobs) await taskListFor(t.ctx, j.payload.workspace);
+    return jobs.length;
+  };
+  return { t, ada, own, send, page, work };
+}
+
+/** The create dialog's data on a page: the spaces it offers, each with its kinds in the order it offers them. */
+function createData(html: string): { spaces: { slug: string; kinds: { prefix: string }[] }[]; starters: { id: string }[] } {
+  const m = /<script type="application\/json" id="create-data">([\s\S]*?)<\/script>/.exec(html);
+  if (!m) throw new Error('no create dialog');
+  return JSON.parse(m[1]!);
+}
+
+describe('a task list', () => {
+  test('a new personal space has one from its first day, offered first when a task goes in from any page in one line', async () => {
+    const { t, ada, own, send, page, work } = await world();
+    expect(await work()).toBe(1);
+    // The list the hub gave the space is not the person's own work, so they still meet the Welcome.
+    expect(await page('/')).toContain('<title>Welcome');
+    const kind = (await kindByPrefix(t.ctx.db, ada.principal.orgId, 'ADAT'))!;
+    expect([kind.name, kind.workspace_id, kind.definition.root]).toEqual(['Tasks', own.id, 'task']);
+    // A second pass, or the backfill after a migration, makes nothing more.
+    expect(await taskListFor(t.ctx, own.id)).toBeUndefined();
+    expect(await backfillTaskLists(t.ctx.db)).toBe(0);
+
+    // Any page's create dialog offers the task list first; its one line is this write.
+    const offered = createData(await page('/')).spaces.find((s) => s.slug === own.slug)!;
+    expect(offered.kinds[0]!.prefix).toBe('ADAT');
+    const made = await send('PUT', '/api/v1/items', { kind: 'ADAT', title: 'Call the bank', owner: 'me', labels: { due: '2026-12-11' } }, 'k1');
+    expect(made.body['key']).toBe('ADAT-1');
+    for (const to of ['doing', 'done']) expect((await send('POST', '/api/v1/items/ADAT-1/move', { to }, `m-${to}`)).status).toBe(200);
+
+    // The kind's file stays out of the library.
+    expect(await page(`/library?space=${own.slug}`)).not.toContain(`href="/w/${own.slug}/tasks"`);
+  });
+});
+
+describe('New project', () => {
+  test('from the Desk, a plan in a new space: outcomes with tasks under them, and unknowns, with no file written by hand', async () => {
+    const { t, ada, send, page, work } = await world();
+    await work();
+    expect(await page('/')).toContain('<button type="button" class="btn" data-create data-create-as="project">New project</button>');
+    await send('PUT', '/api/v1/me/prefs', { 'welcome.seen': true });
+    // An empty Desk, and one with work on it, offer it too.
+    expect(await page('/')).toContain('data-create="" data-create-as="project"');
+    await send('PUT', '/api/v1/items', { kind: 'ADAT', title: 'Call the bank', owner: 'me' }, 'k0');
+    const desk = await page('/');
+    expect(desk).toContain('<title>Desk');
+    expect(desk).toContain('data-create="" data-create-as="project"');
+    expect(createData(desk).starters.map((s) => s.id)).toEqual(['tasks', 'plan']);
+
+    const r = await send('POST', '/api/v1/projects', { name: 'Store opening', starter: 'plan' });
+    expect(r.status).toBe(201);
+    expect(r.body['kinds']).toEqual([{ prefix: 'SO', name: 'Store opening' }, { prefix: 'SOT', name: 'Store opening tasks' }, { prefix: 'SOU', name: 'Unknowns' }]);
+    const space = String(r.body['space']);
+    expect(space).toBe('store-opening');
+    expect((await kindByPrefix(t.ctx.db, ada.principal.orgId, 'SO'))!.definition.parts).toEqual(['SOT']);
+    await send('PUT', '/api/v1/items', { kind: 'SO', title: 'The store opens on the first of the month', owner: 'me' }, 'o1');
+    expect((await send('PUT', '/api/v1/items', { kind: 'SOT', title: 'Sign the lease', owner: 'me', parent: 'SO-1' }, 't1')).body['key']).toBe('SOT-1');
+    // The space page offers New project in it.
+    expect(await page(`/w/${space}`)).toContain(`data-create-as="project" data-create-space="${space}"`);
+  });
+
+  test('blank, in a space the person writes, is one task list named for it; a space they only read refuses it', async () => {
+    const { t, own, send } = await world();
+    const r = await send('POST', '/api/v1/projects', { name: 'Errands', starter: 'tasks', space: own.slug });
+    expect([r.status, r.body['kinds']]).toEqual([201, [{ prefix: 'ERRA', name: 'Errands' }]]);
+    // A second project with the same letters takes the next free prefix.
+    expect((await send('POST', '/api/v1/projects', { name: 'Errands', starter: 'tasks', space: own.slug })).body['kinds']).toEqual([{ prefix: 'ERRA2', name: 'Errands' }]);
+    const ben = await t.bearer('ben');
+    const refused = await t.json('/api/v1/projects', { method: 'POST', headers: ben.headers, body: JSON.stringify({ name: 'Mine', starter: 'tasks', space: own.slug }) });
+    expect(refused.status).toBe(403);
+  });
+
+  test('a prefix grows from the name', () => {
+    expect([stemOf('Store opening'), stemOf('Errands'), stemOf('Q4 close'), stemOf('A'), stemOf('Économie')]).toEqual(['SO', 'ERRA', 'QC', 'APRO', 'CONO']);
+  });
+});

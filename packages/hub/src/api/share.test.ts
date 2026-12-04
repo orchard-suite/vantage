@@ -70,18 +70,20 @@ describe('export, share, and import', () => {
   test('a drawing previews without saving, then imports as a document the viewer opens', async () => {
     const { t, me, ws } = await seeded();
     const bytes = readFileSync(join(FIXTURES, 'containers.drawio'));
+    const docs = async () => (await t.ctx.db.query('select id from documents')).length;
+    const before = await docs();
     const preview = await t.json(`/api/v1/workspaces/${ws.slug}/drawings?filename=containers.drawio&preview=true`, { method: 'POST', headers: { ...me.headers, 'content-type': 'application/octet-stream' }, body: bytes });
     expect(preview.status).toBe(200);
     const report = preview.body['report'] as { format: string; counts: { nodes: number }; pages: unknown[] };
     expect(report.format).toBe('drawio');
     expect(report.counts.nodes).toBeGreaterThan(0);
     expect(report.pages.length).toBeGreaterThan(0);
-    expect((await t.ctx.db.query('select id from documents')).length).toBe(1);
+    expect(await docs()).toBe(before);
 
     const made = await t.json(`/api/v1/workspaces/${ws.slug}/drawings?filename=containers.drawio`, { method: 'POST', headers: { ...me.headers, 'content-type': 'application/octet-stream' }, body: bytes });
     expect(made.status).toBe(201);
     expect(String(made.body['url'])).toStartWith(`/w/${ws.slug}/`);
-    expect((await t.ctx.db.query('select id from documents')).length).toBe(2);
+    expect(await docs()).toBe(before + 1);
 
     const junk = await t.json(`/api/v1/workspaces/${ws.slug}/drawings?filename=nope.drawio`, { method: 'POST', headers: { ...me.headers, 'content-type': 'application/octet-stream' }, body: 'not a drawing' });
     expect(junk.status).toBe(400);

@@ -1,0 +1,25 @@
+vantage: 1
+title: Task
+description: The kind of task the hub ships (VAN-0007). A task is a thing a person does, with no shaping and no proof behind it. It moves to do, doing, done, and has a due date. Every personal space keeps a task list built on it from its first day, and New project makes one for each project. A space may keep several, one for each list. The hub reads its due date like any other, so a late one shows by itself.
+kind:
+  prefix: TASK
+  name: Task
+  labels:
+    - { name: due, type: date, title: Due }
+  lifecycle: lifecycle
+views:
+  - id: lifecycle
+    kind: lifecycle
+    title: How a task moves
+    question: How does a task get done, and how does it come back?
+    direction: right
+    states:
+      - { id: todo, text: To do, class: not-started, description: "Not started" }
+      - { id: doing, text: Doing, class: in-progress, description: "Someone is on it" }
+      - { id: done, text: Done, class: done, description: "Finished" }
+    moves:
+      - { from: todo, to: doing, label: start, who: [author, owner] }
+      - { from: todo, to: done, label: done, who: [author, owner] }
+      - { from: doing, to: done, label: done, who: [author, owner] }
+      - { from: doing, to: todo, label: stop, who: [author, owner] }
+      - { from: done, to: todo, label: reopen, who: [author, owner] }

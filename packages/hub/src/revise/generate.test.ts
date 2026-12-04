@@ -77,7 +77,8 @@ describe('diagrams from a description', () => {
     const done = await t.json(`/api/v1/generations/${asked.body['id'] as string}`, { headers });
     expect(done.body).toMatchObject({ state: 'ready', model: 'claude-test', yaml: GOOD, tokens: { input: 2000, output: 400 } });
     expect(String(done.body['summary'])).toContain('A checkout.');
-    expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { headers })).body['documents']).toEqual([]);
+    // Nothing was saved: the space holds only the task list the hub gave it.
+    expect(((await t.json(`/api/v1/workspaces/${ws}/documents`, { headers })).body['documents'] as { slug: string }[]).map((d) => d.slug)).toEqual(['tasks']);
 
     const other = await t.bearer('other');
     expect((await t.json(`/api/v1/generations/${asked.body['id'] as string}`, { headers: other.headers })).status).toBe(404);

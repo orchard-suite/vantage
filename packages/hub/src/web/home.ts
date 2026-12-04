@@ -3,6 +3,7 @@
  * first diagram in. Home is the Desk (desk-page.ts); every document is the
  * Library's (library-page.ts); search is its own page (search-page.ts).
  */
+import { NEW_PROJECT } from './create.ts';
 import type { Viewing } from './view-as-banner.ts';
 import type { ShellNav } from './shell-data.ts';
 import type { ReaderTheme } from '../theme.ts';
@@ -92,7 +93,7 @@ export function homeHtml(m: HomeModel): string {
   const toast = '<div class="toast toast-float" id="toast" role="status" hidden><span></span></div>';
   body = `${body}${toast}`;
   return appPage(
-    { title, nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: m.place, agents: m.agents, body },
+    { title, nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: m.place, agents: m.agents, ...(m.place.kind === 'home' ? { actions: [NEW_PROJECT] } : {}), body },
     LIBRARY_SCRIPT,
   );
 }

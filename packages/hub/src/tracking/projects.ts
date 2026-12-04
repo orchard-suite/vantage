@@ -1,0 +1,138 @@
+/**
+ * A project in one act (VAN-0007): a person names it and picks a starter,
+ * and the hub writes the kinds it needs behind it, so nobody meets a kind
+ * file. Every personal space gets its task list the same way, from the
+ * worker, as soon as the space is made.
+ */
+import { slug as slugOf } from '@vantage/model';
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import type { Surface } from '../audit.ts';
+import { requireWorkspace } from '../authz.ts';
+import { maybe, type Db } from '../db/db.ts';
+import { saveDocument } from '../documents/save.ts';
+import { badRequest } from '../http.ts';
+import { enqueue } from '../worker/jobs.ts';
+import { createTeamWorkspace } from '../workspace-create.ts';
+import { kindsIn, prefixTaken, rootOf, type KindRow } from './kinds.ts';
+
+/** What a new project can start from: a task list, or a plan whose outcomes hold tasks and wait on what nobody knows yet. */
+export const PROJECT_STARTERS = [
+  { id: 'tasks', name: 'Blank', blurb: 'A task list: to do, doing, done, with due dates.' },
+  { id: 'plan', name: 'A plan', blurb: 'Outcomes, the tasks under each, and what nobody knows yet.' },
+] as const;
+export type ProjectStarter = (typeof PROJECT_STARTERS)[number]['id'];
+
+/** A personal space's task list is called this. */
+export const TASK_LIST = 'Tasks';
+
+interface KindSpec {
+  readonly title: string;
+  readonly prefix: string;
+  readonly base: 'task' | 'roadmap-item' | 'unknown';
+  readonly parts?: readonly string[];
+}
+
+/** Who writes the kinds: a person through a page or a tool, or the hub for a personal space. */
+interface Writer {
+  readonly orgId: string;
+  readonly userId: string;
+  readonly principal?: Principal;
+  readonly who: string;
+  readonly surface: Surface;
+}
+
+/** The letters a prefix grows from: a name's initials when it has several words, else its first four letters. */
+export function stemOf(name: string): string {
+  const words = name.toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
+  const raw = (words.length > 1 ? words.map((w) => w[0]).join('') : (words[0] ?? '').slice(0, 4)).replace(/^[0-9]+/, '').slice(0, 6);
+  return raw.length >= 2 ? raw : `${raw}PROJ`.slice(0, 4);
+}
+
+/** The first prefix free in the organization: the stem with its suffix, then with 2, 3, and on between them. */
+async function freePrefix(db: Db, orgId: string, stem: string, suffix: string): Promise<string> {
+  for (let n = 1; n < 100; n++) {
+    const prefix = `${stem}${n === 1 ? '' : n}${suffix}`.slice(0, 12);
+    if (!(await prefixTaken(db, orgId, prefix))) return prefix;
+  }
+  throw badRequest(`no prefix is free for ${stem}; name the project differently`);
+}
+
+/** A document slug the space does not hold yet. */
+async function freeSlug(db: Db, workspaceId: string, title: string): Promise<string> {
+  const base = slugOf(title) || 'tasks';
+  for (let n = 1; ; n++) {
+    const s = n === 1 ? base : `${base}-${n}`;
+    if (!(await maybe(db, 'select 1 as x from documents where workspace_id = $1 and slug = $2', [workspaceId, s]))) return s;
+  }
+}
+
+/** A kind file, as the hub writes it for a person. */
+function kindYaml(k: KindSpec): string {
+  const parts = k.parts?.length ? `, parts: [${k.parts.join(', ')}]` : '';
+  return `title: ${JSON.stringify(k.title)}\nkind: { prefix: ${k.prefix}, name: ${JSON.stringify(k.title)}, base: ${k.base}${parts} }\nviews: []\n`;
+}
+
+async function writeKinds(ctx: AppContext, w: Writer, workspaceId: string, kinds: readonly KindSpec[], message: string): Promise<void> {
+  for (const k of kinds) {
+    const r = await saveDocument(ctx, { orgId: w.orgId, workspaceId, name: k.title, slug: await freeSlug(ctx.db, workspaceId, k.title), yaml: kindYaml(k), message, authorUserId: w.userId, ...(w.principal ? { writer: w.principal } : {}), who: w.who, surface: w.surface });
+    if (r.status === 'conflict') throw badRequest(`kind ${k.prefix} could not be written; try again`);
+  }
+}
+
+/** The kinds a starter needs in a space, named for the project; a plan reuses the unknown kind a space keeps. */
+async function kindsFor(db: Db, orgId: string, name: string, starter: ProjectStarter, held: readonly KindRow[]): Promise<KindSpec[]> {
+  const stem = stemOf(name);
+  if (starter === 'tasks') return [{ title: name, prefix: await freePrefix(db, orgId, stem, ''), base: 'task' }];
+  const tasks: KindSpec = { title: `${name} tasks`, prefix: await freePrefix(db, orgId, stem, 'T'), base: 'task' };
+  const outcomes: KindSpec = { title: name, prefix: await freePrefix(db, orgId, stem, ''), base: 'roadmap-item', parts: [tasks.prefix] };
+  const unknowns: KindSpec[] = held.some((k) => rootOf(k.definition) === 'unknown') ? [] : [{ title: 'Unknowns', prefix: await freePrefix(db, orgId, stem, 'U'), base: 'unknown' }];
+  return [tasks, outcomes, ...unknowns];
+}
+
+export interface StartedProject {
+  readonly space: string;
+  /** The kinds made, the one to open first leading. */
+  readonly kinds: readonly { readonly prefix: string; readonly name: string }[];
+  readonly line: string;
+}
+
+/** Starts a project: in a space the person writes, or in a new space named for it; the kinds come from the starter. */
+export async function startProject(ctx: AppContext, p: Principal, who: string, input: { name: string; starter: ProjectStarter; space?: string | undefined }): Promise<StartedProject> {
+  const name = input.name.trim();
+  if (!name) throw badRequest('a project needs a name');
+  const ws = input.space ? await requireWorkspace(ctx.db, p, input.space, 'author') : await createTeamWorkspace(ctx, p, who, { name });
+  const specs = await kindsFor(ctx.db, p.orgId, name, input.starter, await kindsIn(ctx.db, p.orgId, [ws.id]));
+  await writeKinds(ctx, { orgId: p.orgId, userId: p.userId, principal: p, who, surface: p.surface }, ws.id, specs, `New project: ${name}`);
+  ctx.log.info('project.started', { workspaceId: ws.id, starter: input.starter, kinds: specs.map((k) => k.prefix) });
+  const lead = input.starter === 'plan' ? specs[1]! : specs[0]!;
+  const kinds = [lead, ...specs.filter((k) => k !== lead)].map((k) => ({ prefix: k.prefix, name: k.title }));
+  return { space: ws.slug, kinds, line: `${name}: ${input.space ? `in ${ws.slug}` : `a new space, ${ws.slug}`}, with ${kinds.map((k) => `${k.prefix} (${k.name})`).join(', ')}` };
+}
+
+/** Gives a personal space its task list, unless it keeps one already; the worker runs it for each personal space made. */
+export async function taskListFor(ctx: AppContext, workspaceId: string): Promise<string | undefined> {
+  const ws = await maybe<{ org_id: string; slug: string; owner_user_id: string | null }>(ctx.db, "select org_id, slug, owner_user_id from workspaces where id = $1 and kind = 'personal' and disabled_at is null", [workspaceId]);
+  if (!ws?.owner_user_id) return undefined;
+  if ((await kindsIn(ctx.db, ws.org_id, [workspaceId])).some((k) => rootOf(k.definition) === 'task')) return undefined;
+  const spec: KindSpec = { title: TASK_LIST, prefix: await freePrefix(ctx.db, ws.org_id, stemOf(ws.slug.replace(/-/g, '')), 'T'), base: 'task' };
+  await writeKinds(ctx, { orgId: ws.org_id, userId: ws.owner_user_id, who: 'hub', surface: 'worker' }, workspaceId, [spec], 'a task list for this space');
+  ctx.log.info('project.task-list', { workspaceId, prefix: spec.prefix });
+  return spec.prefix;
+}
+
+/** Queues a personal space's task list; call inside the transaction that made the space. */
+export async function queueTaskList(db: Db, orgId: string, workspaceId: string): Promise<void> {
+  await enqueue(db, { orgId, kind: 'task-list', payload: { workspace: workspaceId }, dedupeKey: `task-list:${workspaceId}` });
+}
+
+/** Queues a task list for every personal space that keeps none: run after the migrations, so spaces made before task lists get one. */
+export async function backfillTaskLists(db: Db): Promise<number> {
+  const rows = await db.query<{ id: string; org_id: string }>(
+    `select w.id, w.org_id from workspaces w
+      where w.kind = 'personal' and w.disabled_at is null and w.owner_user_id is not null
+        and not exists (select 1 from item_kinds k where k.workspace_id = w.id and coalesce(k.definition->>'root', k.definition->>'base') = 'task')`,
+  );
+  for (const r of rows) await queueTaskList(db, r.org_id, r.id);
+  return rows.length;
+}

@@ -31,6 +31,10 @@ describe('save and render', () => {
   test('save creates versions, merges parallel edits, and reports conflicts with a diff', async () => {
     const ctx = await testContext();
     const { principal } = await testUser(ctx, 'author');
+    // What the person's arrival queued (their space's task list) has run, as it does within seconds.
+    await createWorker(ctx).drain();
+    const saves = async () => (await ctx.db.query<{ what: string }>("select what from audit where what = 'document.save'")).length;
+    const savedBefore = await saves();
     const ws = (await accessibleWorkspaces(ctx.db, principal))[0]!;
     const base = { orgId: 'default', workspaceId: ws.id, authorUserId: principal.userId, who: principal.userId, surface: 'api' as const };
     const first = await saveDocument(ctx, { ...base, yaml: SAMPLE_YAML, message: 'first' });
@@ -64,14 +68,16 @@ describe('save and render', () => {
     // Three saves while nothing drew: one draw waits, for whatever is head when it runs.
     const jobs = await ctx.db.query<{ kind: string; payload: { head: boolean } }>("select kind, payload from jobs where state = 'queued'");
     expect(jobs.map((j) => [j.kind, j.payload.head])).toEqual([['render', true]]);
-    const audit = await ctx.db.query<{ what: string }>('select what from audit');
-    expect(audit.filter((a) => a.what === 'document.save').length).toBe(3);
+    expect((await saves()) - savedBefore).toBe(3);
     await ctx.db.close();
   });
 
   test('the worker renders every view into artifacts, notifies, and gc keeps N versions', async () => {
     const ctx = await testContext({ env: { RETENTION_VERSIONS: '2' } });
     const { principal } = await testUser(ctx, 'author');
+    await createWorker(ctx).drain();
+    const drawnBefore = (await ctx.db.query('select id from artifacts')).length;
+    const bundlesBefore = (await ctx.blob.list('')).filter((k) => k.endsWith('bundle.json.gz')).length;
     const ws = (await accessibleWorkspaces(ctx.db, principal))[0]!;
     const base = { orgId: 'default', workspaceId: ws.id, authorUserId: principal.userId, who: principal.userId, surface: 'api' as const };
     const saved = await saveDocument(ctx, { ...base, yaml: SAMPLE_YAML });
@@ -106,7 +112,7 @@ describe('save and render', () => {
     expect(await worker.drain()).toBe(1);
     const head = (await listVersions(ctx.db, saved.document.id))[0]!;
     expect((await artifactsFor(ctx.db, head.hash)).map((a) => a.kind).sort()).toEqual(['bundle', 'view']);
-    expect((await ctx.db.query('select id from artifacts')).length).toBe(4);
+    expect((await ctx.db.query('select id from artifacts')).length - drawnBefore).toBe(4);
     const gc = await runGc(ctx, 'default', new JobLog());
     expect(gc.versionsRemoved).toBe(2);
     // The first version's bundle goes; its view entry stays, since the head's render names it too.
@@ -115,7 +121,7 @@ describe('save and render', () => {
     await ctx.db.query("update jobs set run_at = now() where kind = 'drop-files' and state = 'queued'");
     await worker.drain();
     const kept = await ctx.blob.list('');
-    expect(kept.filter((k) => k.endsWith('bundle.json.gz')).length).toBe(1);
+    expect(kept.filter((k) => k.endsWith('bundle.json.gz')).length - bundlesBefore).toBe(1);
     expect(kept.filter((k) => k.endsWith('.svg')).length).toBe(1);
     // Every file a row names is there.
     for (const a of await ctx.db.query<{ blob_key: string }>('select blob_key from artifacts')) expect(kept).toContain(a.blob_key);

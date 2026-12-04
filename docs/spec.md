@@ -2208,6 +2208,21 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   is overdue. A person's own decisions are records in their own
   workspace's registry; neither is a companion page. A forecast does not
   count a follow-up as work.
+- **Tasks and projects.** The hub ships a base kind `task` (VAN-0007):
+  todo, doing, done, with a `due` date, any move by authors or the
+  owner. A space may keep several. Every personal space has one, named
+  Tasks, from its first day: making the space queues a `task-list` job
+  that writes the kind's file, and after the migrations the hub queues
+  one for every personal space that keeps none. New project (the Desk,
+  the empty Desk, the Welcome, a space's Room and pages, and create's
+  Project form) takes a name and a starter, blank (one task list) or a
+  plan (outcomes on `roadmap-item` whose parts are a task list, and an
+  unknowns kind when the space keeps none), in a new team space or one
+  the person writes: `POST /api/v1/projects`. Prefixes grow from the
+  name and take the next free number. Kind files stay out of every list
+  of documents, and the one the hub gave a space does not end a first
+  run. Create offers a space's task lists first, so one line adds a
+  task from any page. Done tasks are no shipped facts.
 - **The frontier.** Where a plan stands is read, never stored
   (VAN-0007). A parent's `#frontier` takes the open parts under it, at
   any depth, and the open items they and it wait on, and splits them,

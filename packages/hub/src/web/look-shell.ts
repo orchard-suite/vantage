@@ -132,7 +132,7 @@ export const FRAME_CSS = `
 .whoseg{display:flex;gap:6px;flex-wrap:wrap}
 .whoseg button{height:30px;padding:0 12px;border-radius:var(--r-s);border:1px solid var(--line2);background:var(--panel);display:inline-flex;gap:7px;align-items:center;font:var(--w-medium) var(--fs-s) var(--font);color:var(--muted);cursor:pointer}
 .whoseg button[aria-pressed=true]{border-color:var(--accent);color:var(--ink);box-shadow:var(--halo)}
-.create form:not([data-form=item]) .for-item,.create form:not([data-form=record]) .for-record,.create form:not([data-form=diagram]) .for-diagram{display:none}
+.create form:not([data-form=item]) .for-item,.create form:not([data-form=record]) .for-record,.create form:not([data-form=diagram]) .for-diagram,.create form:not([data-form=project]) .for-project,.create form[data-form=project] .desc{display:none}
 .create [role=alert]{margin:0 16px 8px}
 .create .sf{border-top:1px solid var(--line);padding:10px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .create .sf kbd{margin-left:4px;background:transparent;color:inherit;border-color:var(--on-accent-line)}

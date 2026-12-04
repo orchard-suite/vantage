@@ -14,7 +14,8 @@ import { memberWorkspaces, requireWorkspace, type AccessibleWorkspace } from '..
 import { unauthorized, notFound } from '../http.ts';
 import { homeDocuments } from './home-data.ts';
 import { frameWorkspaces, type HomeUser } from './home.ts';
-import { appPage, type Crumb, type FrameNode } from './frame.ts';
+import { appPage, type Crumb, type FrameNode, type PageAction } from './frame.ts';
+import { newProjectIn, startsProjects } from './create.ts';
 import { spaceName } from './library.ts';
 import { kindsIn } from '../tracking/kinds.ts';
 import { listDecisions, listRegistries } from '../decisions/read.ts';
@@ -72,13 +73,13 @@ export function spacePages(ctx: AppContext, frameUser: FrameUserOf, agents: Agen
   };
 
   /** The page in the frame, lit at its row of the space. */
-  const framed = async (c: Context<HubEnv>, p: Principal, at: { ws: AccessibleWorkspace; workspaces: AccessibleWorkspace[]; visiting: boolean }, o: { title: string; node?: FrameNode; crumbs: Crumb[]; body: string; script?: string; user?: HomeUser }): Promise<Response> => {
+  const framed = async (c: Context<HubEnv>, p: Principal, at: { ws: AccessibleWorkspace; workspaces: AccessibleWorkspace[]; visiting: boolean }, o: { title: string; node?: FrameNode; crumbs: Crumb[]; body: string; script?: string; user?: HomeUser; actions?: PageAction[] }): Promise<Response> => {
     const documents = await homeDocuments(ctx.dbRead, at.workspaces, p);
     const { spaces, shared, starred } = frameWorkspaces(at.workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     return c.html(
       appPage(
-        { title: o.title, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: o.user ?? (await frameUser(p)), workspaces: spaces, sharedCount: shared, starredCount: starred, place: at.visiting ? { kind: 'admin' } : { kind: 'workspace', slug: at.ws.slug }, ...(o.node ? { node: o.node } : {}), agents, crumbs: [...(at.visiting ? [{ label: 'Admin', href: '/admin' }] : []), ...o.crumbs], body: o.body },
+        { title: o.title, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: o.user ?? (await frameUser(p)), workspaces: spaces, sharedCount: shared, starredCount: starred, place: at.visiting ? { kind: 'admin' } : { kind: 'workspace', slug: at.ws.slug }, ...(o.node ? { node: o.node } : {}), ...(o.actions ? { actions: o.actions } : {}), agents, crumbs: [...(at.visiting ? [{ label: 'Admin', href: '/admin' }] : []), ...o.crumbs], body: o.body },
         o.script ?? '',
       ),
     );
@@ -109,7 +110,7 @@ export function spacePages(ctx: AppContext, frameUser: FrameUserOf, agents: Agen
     const work = kinds.filter((k) => !isGoal(k.definition));
     const goals = work.length < kinds.length || ws.kind === 'personal' ? await roomGoals(ctx, p, ws.slug) : undefined;
     const body = roomHtml({ ws, name, room: await roomModel(ctx, p, ws, work, registries, me), ...(goals ? { goals } : {}), docs, docsTotal: docs.length, ...(where ? { where } : {}), me, hasWork: work.length > 0, above: `${visit}${source ? lockLine(ws, source) : ''}`, badges: `${accessPills(ws)}${source ? mirrorHead(source) : ''}`, about: scopesHtml(scope, program), spaceNames: new Map(at.workspaces.map((w) => [w.slug, spaceName(w, p.userId)])) });
-    return framed(c, p, at, { title: name, node: 'room', crumbs: [...(home ? [{ label: spaceName(home, p.userId), href: `/w/${encodeURIComponent(home.slug)}` }] : []), { label: name }], body, user });
+    return framed(c, p, at, { title: name, node: 'room', crumbs: [...(home ? [{ label: spaceName(home, p.userId), href: `/w/${encodeURIComponent(home.slug)}` }] : []), { label: name }], body, user, ...(startsProjects(ws, at.visiting, Boolean(source.mirror)) ? { actions: [newProjectIn(ws.slug)] } : {}) });
   };
 
   // The space's jobs (VAN-3112): what works here, its switches, and its last runs.

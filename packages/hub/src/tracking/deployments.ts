@@ -50,8 +50,8 @@ export async function namedEvidence(db: Db, orgId: string): Promise<{ branches: 
 /** What a code reader is served: the evidence the kinds name, and the deployments of the repositories it reads to those environments. */
 export async function deliveryFor(db: Db, source: SourceRow, reads: (repository: string) => boolean): Promise<Delivery | undefined> {
   const named = await namedEvidence(db, source.org_id);
-  // The kinds the hub has, so a code reader spends nothing on a key that names no item (a record's citation, SHA-256).
-  const kinds = (await db.query<{ prefix: string }>('select distinct prefix from item_kinds where org_id = $1 order by prefix', [source.org_id])).map((r) => r.prefix).filter((p) => /^[A-Z][A-Z0-9]{1,11}$/.test(p));
+  // The kinds the hub has, so a code reader spends nothing on a key that names no item (a record's citation, SHA-256). A person's own task list is no code's to name, and one for each person would crowd the list.
+  const kinds = (await db.query<{ prefix: string }>("select distinct k.prefix from item_kinds k join workspaces w on w.id = k.workspace_id where k.org_id = $1 and not (w.kind = 'personal' and coalesce(k.definition->>'root', k.definition->>'base') = 'task') order by k.prefix", [source.org_id])).map((r) => r.prefix).filter((p) => /^[A-Z][A-Z0-9]{1,11}$/.test(p));
   if (!kinds.length && !named.branches.length && !named.environments.length) return undefined;
   const rows = named.environments.length
     ? await db.query<{ repository: string; environment: string; sha: string; at: Date }>(

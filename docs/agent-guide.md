@@ -4170,6 +4170,32 @@ kind: { prefix: ADAF, name: Follow-ups, base: follow-up }
   day's line to its key. A follow-up can be restricted on its own.
 - A forecast neither measures nor forecasts a follow-up.
 
+### Tasks
+
+A task is a thing a person does, with no shaping and no proof behind it
+(VAN-0007). Kinds of tasks build on the shipped `task`: `todo`, `doing`,
+and `done`, any move by the kind's authors or the task's owner, with a
+`due` date the hub reads like any due date.
+
+- Every personal space has a task list from its first day, a kind
+  named Tasks the hub writes for it (`ADAT` for a person whose space is
+  `ada`). When your person asks you to note a thing they must do, file it
+  there with a `vantage_write` to its prefix, with `due` when they gave a
+  date. Outline their space to find the prefix.
+- A space may keep several task lists, one for each project; a task
+  list is no front door, so a space is not limited to one.
+- A person starts a project in one act, from the Desk, a space, or
+  create (C, then Project): a name, and a starter. Blank is one task
+  list named for the project; a plan is outcomes (a kind on
+  `roadmap-item`) with a task list as their parts, and the space's
+  unknowns. From the Desk it makes a new space named for the project.
+  The hub writes the kinds; nobody writes a file. `POST
+  /api/v1/projects` with `{name, starter: tasks|plan, space?}` does the
+  same. You make a kind for a person with a `vantage_write` of its file,
+  as before.
+- From any page, C opens create with the page's space, or the person's
+  own, and its task list first: a title and Enter add a task.
+
 ### Goals
 
 A team keeps its goals for a year in a kind built on the shipped `goal`
