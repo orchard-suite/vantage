@@ -63,9 +63,11 @@ lifecycle moves it through, and the people and runs that hold it. Read
 Work a person asks for in a conversation is tracked work too, and it is
 tracked before its first change, not after it lands.
 
-1. **See who else is here.** Read the repository's `vantage.yaml`. List
-   its work kind's items in `doing` (`vantage_outline SW`): each names
-   who holds it. One that covers your work, or the same files, belongs
+1. **See who else is here.** Read the repository's `vantage.yaml`. The
+   session hook names what is claimed in its kinds and the records each
+   claim follows (VAN-5023); with no hook line, `vantage_outline "?kind:
+   SW state: open -holder: none"`. Read those records before you shape or
+   build: each item names who holds it. One that covers your work, or the same files, belongs
    to another run. Tell that run, or the person, before you start.
 2. **Find or file the item.** A program's work goes in the work kind of
    the workspace that serves it: `vantage_read scopes/<program>` names

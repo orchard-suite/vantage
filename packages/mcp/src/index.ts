@@ -7,6 +7,7 @@ export { costCommand, parseCost, sessionRun, type CostOf, type RunCost } from '.
 export { checkout, copies, stampText, sync, type Copy, type TextApi } from './workcopy.ts';
 export { bindingOf, restOf, textApiOf, type Fetch, type Rest } from './hub-http.ts';
 export { age, cachedStandards, refreshStandard, staleCopies, standardCacheDir, standardCacheRoot, type StandardHub } from './standard-copy.ts';
+export { claimsLines } from './claims-line.ts';
 export { hubConfigPath, loginToHub, readHubLink, removeHubLink, writeHubLink, type DeviceStart, type HubLink, type LoginOptions } from './hub.ts';
 export { BUDGET } from './budget.ts';
 export { CORE, GROUPS, LAPTOP_CORE, READS, groupOf } from './catalog.ts';

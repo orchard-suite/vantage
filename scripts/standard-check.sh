@@ -3,7 +3,9 @@
 # workspace, it refreshes this machine's copy of the standard that binds
 # the workspace, in the user's cache, and says one line: how many lines
 # bind here and where the file is, or, when the hub does not answer, how
-# old the copy is (VAN-5007). The plugin's packages are installed first
+# old the copy is (VAN-5007), then what is claimed in the repository's
+# roadmap and work kinds, so a session plans knowing what is in flight
+# (VAN-5023). The plugin's packages are installed first
 # when they are not yet, as the MCP server's start does, so the first
 # session after an update says its line too. Silent outside a mapped
 # repository, without bun, when the install fails, when the plugin has no
@@ -22,4 +24,5 @@ workspace="$(field workspace)"
 command -v bun >/dev/null 2>&1 || exit 0
 [ -f "$here/../packages/cli/src/main.ts" ] || exit 0
 [ -d "$here/../node_modules" ] || (cd "$here/.." && bun install --frozen-lockfile >/dev/null 2>&1) || exit 0
-exec bun "$here/../packages/cli/src/main.ts" standard --hub "$hub" --workspace "$workspace" 2>/dev/null
+kinds="$(printf '%s,%s' "$(field roadmap)" "$(field work)")"
+exec bun "$here/../packages/cli/src/main.ts" standard --hub "$hub" --workspace "$workspace" --kinds "$kinds" 2>/dev/null

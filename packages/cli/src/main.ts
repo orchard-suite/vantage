@@ -5,7 +5,7 @@ import { basename, join } from 'node:path';
 import { formatDiagnostic, type RoadmapLook } from '@vantage/model';
 import type { RoadmapData } from '@vantage/layout';
 import { createApp, documentTitleBlock, explore, exportDocument, fileProducer, formatReport, importableFiles, importFile, load, render, schema, searchIcons, validate, type DocumentFormat, type Format, type Orientation, type PageSize, type Theme, type TitleBlock } from '@vantage/server';
-import { bindingOf, loginToHub, readHubLink, refreshStandard, removeHubLink, restOf, startMcp, textApiOf, writeHubLink } from '@vantage/mcp';
+import { bindingOf, claimsLines, loginToHub, readHubLink, refreshStandard, removeHubLink, restOf, startMcp, textApiOf, writeHubLink } from '@vantage/mcp';
 import { defaultTargets, runPublication, PublicationSchema } from '@vantage/publish';
 import { consoleLogger, defaultRegistry, runConnectorOnce, runPool } from '@vantage/connectors';
 import { STARTER } from './starter.ts';
@@ -234,7 +234,13 @@ async function main(argv: string[]): Promise<number> {
       if (!link || (str('hub') !== undefined && str('hub')!.replace(/\/+$/, '') !== link.url)) return 0;
       // A hub that hangs still leaves time, inside the hook's limit, to say how old the copy is.
       const rest = restOf(link, (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(4_000) }));
-      console.log(await refreshStandard({ url: link.url, api: textApiOf(rest), bindingOf: bindingOf(rest) }, workspace));
+      // The standard and what is claimed in the repository's kinds (VAN-5023), read side by side inside the hook's limit.
+      const kinds = (str('kinds') ?? '').split(',').map((k) => k.trim()).filter(Boolean);
+      const [standard, claims] = await Promise.all([
+        refreshStandard({ url: link.url, api: textApiOf(rest), bindingOf: bindingOf(rest) }, workspace),
+        claimsLines(rest, link.url, kinds).catch(() => []),
+      ]);
+      console.log([standard, ...claims].join('\n'));
       return 0;
     }
     case 'connector': {
