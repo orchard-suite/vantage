@@ -1,4 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { drawHtml, findChrome } from './chrome.ts';
 import { slideOf } from './server.ts';
 
@@ -24,4 +27,12 @@ describe('the slide renderer', () => {
     const png = await drawHtml({ html, path: 'slides/garden.html', files: { 'style/slide.css': new TextEncoder().encode('body{margin:0;background:#123}h1{color:#fff;font:96px serif}'), 'art/dot.svg': new Uint8Array(dot), '../escape.txt': new Uint8Array([1]) }, width: 1920, height: 1080, scale: 2 }, chrome!);
     expect(size(png)).toEqual([3840, 2160]);
   }, 30_000);
+
+  test('a draw that fails says what the browser said, each line with the time since it started', async () => {
+    const fake = join(mkdtempSync(join(tmpdir(), 'fake-chrome-')), 'chrome');
+    writeFileSync(fake, '#!/bin/sh\necho starting >&2\necho no display >&2\nexit 3\n');
+    chmodSync(fake, 0o755);
+    const failed = drawHtml({ html: '<p>x</p>', path: 'a.html', files: {}, width: 10, height: 10, scale: 1 }, fake);
+    await expect(failed).rejects.toThrow(/^chromium exited 3: \+\d+ms starting \| \+\d+ms no display \| \+\d+ms exited$/);
+  });
 });

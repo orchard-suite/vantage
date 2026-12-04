@@ -74,6 +74,9 @@ function prepare(slide: HtmlSlide): { dir: string; out: string; args: string[]; 
     '--no-default-browser-check',
     '--hide-scrollbars',
     '--mute-audio',
+    // Its log on stderr, so a draw that fails says what Chromium was doing.
+    '--enable-logging=stderr',
+    '--v=1',
     // No keychain or password store: a draw keeps no secrets, and on a Mac its own HOME has no keychain to find.
     '--use-mock-keychain',
     '--password-store=basic',
@@ -100,12 +103,13 @@ function prepare(slide: HtmlSlide): { dir: string; out: string; args: string[]; 
 /** The picture Chromium left, or why there is none: how it ended, and the last of what it said. */
 function result(out: string, timedOut: boolean, code: number | null, signal: string | null, err: string): Uint8Array<ArrayBuffer> {
   if (existsSync(out)) return new Uint8Array(readFileSync(out));
-  const said = err.trim().split('\n').slice(-ERR_LINES).join(' | ');
+  const lines = err.trim().split('\n');
+  const said = (lines.length > 2 * ERR_LINES ? [...lines.slice(0, ERR_LINES), '...', ...lines.slice(-ERR_LINES)] : lines).join(' | ');
   if (timedOut) throw new Error(`the slide took longer than ${DRAW_TIMEOUT_MS / 1000}s to draw${said ? `; chromium last said: ${said}` : '; chromium said nothing'}`);
   throw new Error(`chromium ${signal ? `was killed by ${signal}` : `exited ${code}`}: ${said}`);
 }
 
-/** How many of Chromium's last lines a failure carries. */
+/** How many of Chromium's first lines, and of its last, a failure carries. */
 const ERR_LINES = 12;
 
 /** Draws one slide to a PNG. */
@@ -114,12 +118,17 @@ export async function drawHtml(slide: HtmlSlide, chrome: string): Promise<Uint8A
   try {
     const { code, signal, timedOut, err } = await new Promise<{ code: number | null; signal: string | null; timedOut: boolean; err: string }>((resolve, reject) => {
       const child = spawn(chrome, args, { stdio: ['ignore', 'ignore', 'pipe'], env });
-      let err = '';
+      // Each line Chromium says carries the time since it started, so a slow draw shows where it waited.
+      const start = Date.now();
+      const lines: string[] = [];
       let timedOut = false;
-      child.stderr.on('data', (d: Buffer) => (err = (err + d.toString()).slice(-6000)));
+      child.stderr.on('data', (d: Buffer) => {
+        for (const line of d.toString().split('\n')) if (line.trim()) lines.push(`+${Date.now() - start}ms ${line.slice(0, 300)}`);
+        if (lines.length > 4 * ERR_LINES) lines.splice(ERR_LINES, lines.length - 3 * ERR_LINES, '...');
+      });
       const timer = setTimeout(() => ((timedOut = true), child.kill('SIGKILL')), DRAW_TIMEOUT_MS);
       child.on('error', (e) => (clearTimeout(timer), reject(e)));
-      child.on('exit', (c, s) => (clearTimeout(timer), resolve({ code: c, signal: s, timedOut, err })));
+      child.on('exit', (c, s) => (clearTimeout(timer), resolve({ code: c, signal: s, timedOut, err: [...lines, `+${Date.now() - start}ms ${timedOut ? 'killed' : 'exited'}`].join('\n') })));
     });
     return result(out, timedOut, code, signal, err);
   } finally {
