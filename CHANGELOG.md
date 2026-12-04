@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.150.1](https://github.com/orchard-suite/vantage/compare/v4.150.0...v4.150.1) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** name a failed test in every run ([bbd2bb5](https://github.com/orchard-suite/vantage/commit/bbd2bb5502691a3ace02b850345f54bd27ab33a0))
+
 ## [4.150.0](https://github.com/orchard-suite/vantage/compare/v4.149.0...v4.150.0) (2026-12-04)
 
 ### Features
