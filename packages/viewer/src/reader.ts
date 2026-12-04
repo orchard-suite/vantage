@@ -267,7 +267,8 @@ export class Reader {
       a.setAttribute('role', 'button');
       a.tabIndex = 0;
     }
-    for (const fig of this.page.querySelectorAll<HTMLElement>('figure.v-figure')) {
+    // A figure of another document's picture comes drawn with the page; the bundle here fills only its own.
+    for (const fig of this.page.querySelectorAll<HTMLElement>('figure.v-figure:not(.v-fig-away)')) {
       const view = this.host.picture(fig.dataset['view']);
       const pic = fig.querySelector<HTMLElement>('.v-figure-pic')!;
       const cap = fig.querySelector<HTMLElement>('figcaption span')!;
