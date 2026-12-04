@@ -59,4 +59,17 @@ describe('one form per document (VAN-3110)', () => {
     expect(planOneForm({ slug: 'guide', taken: new Set(), yaml: 'title: Guide\nviews:\n  - { id: guide, kind: doc, title: Guide, text: hi }\n', pages: {} })).toBeUndefined();
     expect(planOneForm({ slug: 'map', taken: new Set(), yaml: 'title: Map\nnodes:\n  - { id: a, name: A }\nviews:\n  - { id: whole, title: Whole }\n', pages: {} })).toBeUndefined();
   });
+  test('a document of many pages keeps nothing: every page moves, with its group and its links to the others', () => {
+    const yaml = 'title: Guide\ndescription: The set.\ndocs:\n  kind: runbook\n  pages: [start, deep]\nviews:\n  - { id: start, kind: doc, title: Start Here, group: Basics, file: pages/start.md }\n  - { id: deep, kind: doc, title: Deep, file: pages/deep.md }\nevidence:\n  - { to: deep#why, files: [src/a.ts], commit: abc1234 }\n';
+    const plan = planOneForm({ slug: 'guide', taken: new Set(['guide', 'deep']), yaml, pages: { 'pages/start.md': 'Read [deep](view:deep#why) and `(view:deep)`.\n', 'pages/deep.md': '## Why {#why}\n' } })!;
+    expect(plan.whole).toBe(true);
+    expect(plan.pieces.map((p) => [p.view, p.slug, p.group])).toEqual([['start', 'start-here', 'Basics'], ['deep', 'guide-deep', undefined]]);
+    expect(plan.pieces[0]!.pages['pages/start.md']).toBe('Read [deep](view:guide-deep>deep#why) and `(view:deep)`.\n');
+    expect(plan.pieces[0]!.yaml).not.toContain('group');
+    expect(plan.pieces[0]!.yaml).toContain('kind: runbook');
+    expect(plan.pieces[0]!.yaml).not.toContain('pages: [');
+    expect(plan.pieces[1]!.yaml).toContain('deep#why');
+    // One page alone is already a document of its own, and a document with a box is a diagram's.
+    expect(planOneForm({ slug: 'one', taken: new Set(), yaml: 'title: One\nviews:\n  - { id: a, kind: doc, title: A, text: x }\n', pages: {} })).toBeUndefined();
+  });
 });

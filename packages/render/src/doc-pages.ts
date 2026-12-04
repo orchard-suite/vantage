@@ -186,10 +186,16 @@ export function isPictureView(v: ResolvedView): boolean {
  * A document holds one form (VAN-3110): a diagram holds its model and its
  * pictures, and a page is a document of its own that names the diagram's
  * boxes and walks its pictures from there. A page in a diagram's document
- * is the old shape, and the check names the move.
+ * is the old shape, and the check names the move. So is a document that
+ * holds more than one page or deck: each is a document of its own, and
+ * folders group them.
  */
 function elsewhere(model: Model): Diagnostic[] {
-  if (!model.views.some(isPictureView)) return [];
+  const held = model.views.filter((v) => v.kind === 'doc' || v.kind === 'deck');
+  if (!model.views.some(isPictureView)) {
+    if (held.length < 2 || held.length !== model.views.length || model.nodes.size) return [];
+    return [{ severity: 'warning', code: 'doc-many', message: `the document holds ${held.length} pages and decks (${held.slice(0, 5).map((v) => v.id).join(', ')}${held.length > 5 ? ', and more' : ''}), and a page is a document of its own`, path: 'views', hint: 'Give each page a document of its own, and group them in a folder; a link between them is view:document>page' }];
+  }
   return model.views
     .filter((v) => v.kind === 'doc')
     .map((v) => ({ severity: 'warning' as const, code: 'doc-elsewhere', message: `page ${v.id} sits in a diagram's document, and a document holds one form`, path: `views.${v.id}`, hint: 'Move the page to a document of its own: name this document\'s boxes as [[document>box]] and keep a picture beside it with beside: document>view' }));

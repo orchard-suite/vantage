@@ -2,6 +2,8 @@ error doc-file-missing: page runbook reads evals/worlds/authoring/sample/pages/r
   hint: Attach the page with the save (pages, path to Markdown), fix the path in `file`, or give the view its text
 error doc-unknown-target: page on-call points at what does not exist: box payments>fraud-service (guide#doc-a-page-of-prose)
   hint: Name a node id, a view id, a heading anchor, or an attached file that exists, here or as document>id in another document of the workspace, or remove the reference
+warning doc-many (views): the document holds 2 pages and decks (on-call, runbook), and a page is a document of its own
+  hint: Give each page a document of its own, and group them in a folder; a link between them is view:document>page
 on-call                100  1x1  crossings=0 throughBoxes=0 labelOverlaps=0
 runbook                100  1x1  crossings=0 throughBoxes=0 labelOverlaps=0
 errors found

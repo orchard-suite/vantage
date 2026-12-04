@@ -1,11 +1,17 @@
 /**
- * The journal contract's pages in a personal workspace (JNL-3001): a page
- * keeps the path the contract names it by, and the first folder of that
- * path names the pages document that holds it. `projects/x.md` is page
- * `pages/x.md` of the document `projects`; `career/goals/2027.md` is
- * `pages/goals/2027.md` of `career`. A page with no folder, and the
- * `_system/` folder, live in `ops`. A new top-level folder is a new pages
- * document, made when its first page is written. docs/pages.md in the
+ * The journal contract's pages in a personal workspace (JNL-3001,
+ * VAN-3110): a page keeps the path the contract names it by, and it is a
+ * document of its own. The first folder of its path names a top folder of
+ * the workspace, by the folder's slug or the slug of its name, and the
+ * page's file in its document is the rest of the path: `projects/x.md` is
+ * the document in `projects` whose page is `pages/x.md`;
+ * `career/goals/2027.md` is the one in `career` whose page is
+ * `pages/goals/2027.md`. A page with no folder, and the `_system/` folder,
+ * live in the folder `ops`. A page is found anywhere inside its top
+ * folder, so a person may sort it into a folder there. A new page makes
+ * its document, and the folders its path names. A pages document that
+ * still holds many pages is read and written where it stands until the
+ * hub's move gives each page its own document. docs/pages.md in the
  * journal plugin is the contract; the plugin's path rules hold here too.
  */
 import type { AppContext } from '../context.ts';
@@ -13,8 +19,12 @@ import type { Principal } from '../auth/principal.ts';
 import type { Surface } from '../audit.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import { badRequest } from '../http.ts';
+import { slug as slugOf } from '@vantage/model';
+import { whoOf } from '../decisions/write.ts';
+import { folderAt, folderIn, foldersOf, type FolderRow } from '../documents/folders.ts';
 import { readPage } from '../documents/pages.ts';
-import { documentBySlug, headVersion, listDocuments } from '../documents/repo.ts';
+import { documentBySlug, headVersion, listDocuments, type DocumentRow, type VersionRow } from '../documents/repo.ts';
+import { documentMovedTo } from '../identity/resolve.ts';
 import { pagePaths } from '../text/things.ts';
 import { personalWorkspace } from '../text/workspace-at.ts';
 import { write } from '../text/change.ts';
@@ -72,32 +82,87 @@ export function pathOf(document: string, page: string): string | undefined {
   return parts.length === 1 || parts[0]!.toLowerCase() === SYSTEM ? rest : undefined;
 }
 
-/** A page's text as it stands, trimmed; empty when its document or page is missing. */
-async function pageNow(ctx: AppContext, ws: AccessibleWorkspace, home: PageHome): Promise<{ text: string; version: string | undefined }> {
-  const doc = await documentBySlug(ctx.db, ws.id, home.document);
-  const head = doc ? await headVersion(ctx.db, doc) : undefined;
-  if (!head) return { text: '', version: undefined };
-  return { text: ((await readPage(ctx, head, home.page)) ?? '').trim(), version: head.id };
+/** The first folder of a path that a top folder answers to: its slug, or the slug of its name. */
+const segmentOf = (f: FolderRow): string => f.slug ?? slugOf(f.name);
+
+/** A page where it lives now: its document, that document's head, and the page's file there. */
+interface Placed {
+  readonly doc: DocumentRow;
+  readonly head: VersionRow;
+  readonly page: string;
+}
+
+/** The document that holds a contract path's page: a pages document of many pages that still holds it, or the page's own document inside its top folder. */
+async function placed(ctx: AppContext, ws: AccessibleWorkspace, home: PageHome): Promise<Placed | undefined> {
+  const old = await documentBySlug(ctx.db, ws.id, home.document);
+  const held = old ? await headVersion(ctx.db, old) : undefined;
+  if (old && held && isPagesDocument(held.yaml) && pagePaths(held).includes(home.page)) return { doc: old, head: held, page: home.page };
+  const top = (await foldersOf(ctx.db, ws.id)).filter((f) => f.parent_id === null && segmentOf(f) === home.document).sort((a, b) => Number(b.slug !== null) - Number(a.slug !== null))[0];
+  if (!top) return undefined;
+  const rows = await ctx.db.query<DocumentRow>(
+    `with recursive tree(id) as (select $2::text union select f.id from folders f join tree on f.parent_id = tree.id)
+     select d.* from documents d join versions v on v.id = d.head_version_id
+       where d.workspace_id = $1 and d.folder_id in (select id from tree) and v.attachments @> $3::jsonb order by d.created_at, d.id limit 1`,
+    [ws.id, top.id, JSON.stringify([{ path: home.page }])],
+  );
+  const head = rows[0] ? await headVersion(ctx.db, rows[0]) : undefined;
+  return rows[0] && head && isPagesDocument(head.yaml) ? { doc: rows[0], head, page: home.page } : undefined;
+}
+
+/** A page's text as it stands, trimmed; empty when no document holds it. */
+async function pageNow(ctx: AppContext, ws: AccessibleWorkspace, home: PageHome): Promise<{ text: string; version: string | undefined; at: Placed | undefined }> {
+  const at = await placed(ctx, ws, home);
+  if (!at) return { text: '', version: undefined, at: undefined };
+  return { text: ((await readPage(ctx, at.head, at.page)) ?? '').trim(), version: at.head.id, at };
+}
+
+/** A slug for a new page's document that nothing in the workspace holds or held: its path's, then its top folder's in front, then a number. */
+async function freeSlug(ctx: AppContext, ws: AccessibleWorkspace, home: PageHome): Promise<string> {
+  const base = (slugOf(home.page.slice(PAGES.length).replace(/\.md$/i, '')) || 'page').slice(0, 48);
+  const taken = async (s: string): Promise<boolean> => Boolean((await documentBySlug(ctx.db, ws.id, s)) ?? (await documentMovedTo(ctx.db, ws.org_id, ws.id, s))) || (await ctx.db.query('select 1 as x from folders where workspace_id = $1 and slug = $2', [ws.id, s])).length > 0;
+  const tries = [base, `${home.document}-${base}`.slice(0, 60)];
+  for (const t of tries) if (!(await taken(t))) return t;
+  for (let n = 2; ; n++) if (!(await taken(`${tries[1]}-${n}`))) return `${tries[1]}-${n}`;
+}
+
+/** Puts a new page's document in the folders its path names, made when there are none. */
+async function file(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, home: PageHome, slug: string, surface: Surface): Promise<void> {
+  const actor = { orgId: p.orgId, who: whoOf(p), surface };
+  const dirs = home.page.slice(PAGES.length).split('/').slice(0, -1);
+  await ctx.db.transaction(async (tx) => {
+    const tops = (await foldersOf(tx, ws.id)).filter((f) => f.parent_id === null && segmentOf(f) === home.document).sort((a, b) => Number(b.slug !== null) - Number(a.slug !== null));
+    const top = tops[0]?.id ?? (await folderIn(tx, ctx.log, actor, ws.id, null, home.document === OPS ? 'Ops' : home.document, home.document));
+    await tx.query('update documents set folder_id = $3 where workspace_id = $1 and slug = $2', [ws.id, slug, await folderAt(tx, ctx.log, actor, ws.id, top, dirs)]);
+  });
 }
 
 /** Whether a listed path sits under a folder: the whole workspace, or the folder and everything below it. */
 const under = (path: string, dir: string): boolean => dir === '.' || path.toLowerCase().startsWith(`${dir.toLowerCase()}/`);
 
-/** list_pages: every page of every pages document in the caller's workspace, by its contract path, under a folder. */
+/** list_pages: every page of the caller's workspace, by its contract path, under a folder. */
 export async function listPages(ctx: AppContext, p: Principal, dir: string | undefined): Promise<string> {
   const clean = dir?.trim() ? plainPath(dir, 'dir') : '.';
   const ws = await personalWorkspace(ctx, p, 'viewer');
-  const listed: { path: string; revision: string }[] = [];
+  const folders = new Map((await foldersOf(ctx.db, ws.id)).map((f) => [f.id, f]));
+  const topOf = (id: string | null): FolderRow | undefined => {
+    let at = id === null ? undefined : folders.get(id);
+    for (let n = 0; at && at.parent_id !== null && n < 64; n++) at = folders.get(at.parent_id);
+    return at;
+  };
+  const sat = new Map((await ctx.db.query<{ id: string; folder_id: string | null }>('select id, folder_id from documents where workspace_id = $1', [ws.id])).map((r) => [r.id, r.folder_id]));
+  const listed = new Map<string, string>();
   for (const doc of await listDocuments(ctx.db, ws.id)) {
     const head = await headVersion(ctx.db, doc);
     if (!head || !isPagesDocument(head.yaml)) continue;
-    for (const page of pagePaths(head)) {
-      const path = pathOf(doc.slug, page);
-      if (path && under(path, clean)) listed.push({ path, revision: journalRevision((await readPage(ctx, head, page)) ?? '') });
+    const pages = pagePaths(head);
+    // A page of its own answers to its top folder; a document that still holds many answers to its own slug.
+    const top = pages.length === 1 ? topOf(sat.get(doc.id) ?? null) : undefined;
+    for (const page of pages) {
+      const path = pathOf(top ? segmentOf(top) : doc.slug, page);
+      if (path && under(path, clean) && !listed.has(path)) listed.set(path, journalRevision((await readPage(ctx, head, page)) ?? ''));
     }
   }
-  listed.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-  return listText(clean, listed);
+  return listText(clean, [...listed].map(([path, revision]) => ({ path, revision })).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)));
 }
 
 /** read_page: one page by its contract path; a page not written yet reads as empty. */
@@ -110,7 +175,7 @@ export async function readContractPage(ctx: AppContext, p: Principal, path: stri
 /** A refusal whose text is the whole answer the contract gives, page included. */
 export class ContractRefusal extends Error {}
 
-/** write_page: one page by its contract path, against the revision its writer read; makes its document when it is the first. */
+/** write_page: one page by its contract path, against the revision its writer read; a new page makes its own document, in the folders its path names. */
 export async function writeContractPage(ctx: AppContext, p: Principal, req: { readonly path: string; readonly revision?: string | undefined; readonly page?: string | undefined; readonly edits?: readonly Edit[] | undefined }, surface: Surface): Promise<string> {
   const revision = writeArgs(req.revision, req.page, req.edits);
   const clean = plainPath(req.path, 'path');
@@ -119,12 +184,14 @@ export async function writeContractPage(ctx: AppContext, p: Principal, req: { re
   const now = await pageNow(ctx, ws, home);
   if (journalRevision(now.text) !== revision) throw new ContractRefusal(namedStaleText(clean, now.text));
   const next = composed(now.text, req.page, req.edits);
-  const [r] = await write(ctx, p, [{ address: `${ws.slug}/${home.document}/${home.page}`, text: `${next}\n`, base: now.version }], undefined, { surface, message: `write_page ${clean}` });
+  const slug = now.at?.doc.slug ?? (await freeSlug(ctx, ws, home));
+  const [r] = await write(ctx, p, [{ address: `${ws.slug}/${slug}/${now.at?.page ?? home.page}`, text: `${next}\n`, base: now.version }], undefined, { surface, message: `write_page ${clean}` });
   if (!r || r.status === 'conflict' || r.status === 'refused') {
     const after = await pageNow(ctx, ws, home);
     if (after.text !== now.text) throw new ContractRefusal(namedStaleText(clean, after.text));
     throw badRequest(r?.message ?? `${clean} was not saved`);
   }
+  if (!now.at) await file(ctx, p, ws, home, slug, surface);
   const landed = await pageNow(ctx, ws, home);
   if (landed.text !== next) throw badRequest(`the page ${clean} in Vantage does not match what was written`);
   return namedWrittenText(clean, now.text, next);
