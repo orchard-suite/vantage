@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.150.0](https://github.com/orchard-suite/vantage/compare/v4.149.0...v4.150.0) (2026-12-04)
+
+### Features
+
+* **vantage:** the area sits inside your own space ([8ea4bbb](https://github.com/orchard-suite/vantage/commit/8ea4bbb300de89a1935d6b221d89b7326274b8cc))
+
 ## [4.149.0](https://github.com/orchard-suite/vantage/compare/v4.148.0...v4.149.0) (2026-12-04)
 
 ### Features
