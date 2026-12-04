@@ -1,0 +1,27 @@
+vantage: 1
+title: Follow-up
+description: The kind of follow-up the hub ships (VAN-3116). A follow-up is a promise with a person and a date, kept in a person's own space. Its way says who owes it (owe, the person owes it; waiting, someone owes the person), who names the other side, due is when it is owed, and from says where it came from (a journal day, a thread, a mail, a meeting). It is not work. The hub reads its due date like any other, so a late one shows by itself. A space keeps one Follow-ups kind, built on this one with a kind block of its own (prefix, name, base follow-up).
+kind:
+  prefix: FOLLOWUP
+  name: Follow-up
+  labels:
+    - { name: way, type: choice, title: Way, choices: [owe, waiting] }
+    - { name: who, type: text, title: Who }
+    - { name: due, type: date, title: Due }
+    - { name: from, type: text, title: Came from }
+  lifecycle: lifecycle
+views:
+  - id: lifecycle
+    kind: lifecycle
+    title: How a follow-up moves
+    question: When is a follow-up closed, and how does it come back?
+    direction: down
+    states:
+      - { id: open, text: Open, class: not-started, description: "Owed, by the person or to them" }
+      - { id: done, text: Done, class: done, description: "Kept: what was owed was done" }
+      - { id: dropped, text: Dropped, class: parked, description: "No longer owed; its note says why" }
+    moves:
+      - { from: open, to: done, label: done, who: [author, owner] }
+      - { from: open, to: dropped, label: drop, who: [author, owner], needs: [note] }
+      - { from: done, to: open, label: reopen, who: [author, owner], needs: [note] }
+      - { from: dropped, to: open, label: reopen, who: [author, owner], needs: [note] }

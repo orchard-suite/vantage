@@ -1267,8 +1267,9 @@ export interface IndexTarget {
   writes the old text as a new version. The five verbs reach it with no
   verb of its own, `/workspaces/:workspace/journal` serves it over HTTP,
   and the workspace's Journal tab reads it by day and calendar and edits it
-  by hand. No document takes the slug `journal`. The journal's companion
-  pages are each a document of its own (VAN-3110): a page's contract
+  by hand. No document takes the slug `journal`. Follow-ups and a
+  person's own decisions are items and records, not pages (VAN-3116).
+  The journal's companion pages are each a document of its own (VAN-3110): a page's contract
   path names a top folder of the workspace by its first folder, and the
   page sits at `pages/<rest>` in its document, anywhere inside that
   folder; a page with no folder, or under `_system/`, sits in the folder
@@ -2049,6 +2050,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   values that make the move a person's. Any item waits on one and reads
   blocked until it is answered or dropped, and a person names one from
   an item's page. A forecast does not count it as work.
+- **Follow-ups.** A person's promises are items (VAN-3116): the hub
+  ships a base kind `follow-up`, which a space keeps one kind of: open,
+  done (done), and dropped (parked), with `way` (owe, waiting), `who`,
+  `due`, and `from`. Its `due` is read like any due date, so a late one
+  is overdue. A person's own decisions are records in their own
+  workspace's registry; neither is a companion page. A forecast does not
+  count a follow-up as work.
 - **The frontier.** Where a plan stands is read, never stored
   (VAN-0007). A parent's `#frontier` takes the open parts under it, at
   any depth, and the open items they wait on, and splits them: now (not
@@ -2488,7 +2496,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   duplicates, asks the asker when it is unclear, and the work it became
   links `came-from` it. Its lifecycle is new, waiting, triaged,
   accepted, declined, duplicate. A space keeps one kind built on each of
-  request, risk, insight, proposal, goal, and unknown (VAN-3103): a kind document
+  request, risk, insight, proposal, goal, unknown, and follow-up (VAN-3103): a kind document
   that would add a second is refused, naming the one the space has, and
   the `double-kind` insight finds a space that already holds two. Under a delegation, changing a request
   is triage and accepting one is filing. A module or the estate's

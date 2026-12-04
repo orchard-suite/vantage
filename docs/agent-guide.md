@@ -1897,8 +1897,16 @@ Settings, and nobody writes a team journal yet; it only reads.
   them, and `#version:<id>` reads one. A person compares versions and
   rolls back to any one on the workspace's Journal tab; a rollback is a new
   version, so nothing is lost.
-- The journal's other pages (follow-ups, decisions, projects, people, and
-  any area of a person's own) are each a document of its own, in a
+- A person's follow-ups are items and their own decisions are records,
+  never pages (VAN-3116): file a follow-up to their space's Follow-ups
+  kind (guide#follow-ups), and write a decision about themselves (how
+  their own agents behave, their own projects) as a record in their own
+  workspace's registry. When the person writes records in more than one
+  scope and the decision could be theirs or a program's, ask which
+  before you write; never write it to a program unless it is plainly
+  that program's.
+- The journal's other pages (projects, people, and any area of a
+  person's own) are each a document of its own, in a
   folder (VAN-3110). The journal plugin names a page by a path. The
   path's first folder names a top folder of the workspace, and the rest
   is the page's file in its document: `projects/alpha.md` is the
@@ -3939,7 +3947,7 @@ its own model key, is not built. Every job runs in the outside runtime.
 
 A program keeps its risks and its front door beside its work, in kinds
 built on the shipped `risk` and `request`. A space keeps one kind for
-each of request, risk, insight, proposal, goal, and unknown: before you add one,
+each of request, risk, insight, proposal, goal, unknown, and follow-up: before you add one,
 outline the space, and add your labels to the kind it has. The hub
 refuses a second and names the first.
 
@@ -4006,6 +4014,31 @@ kind: { prefix: SHOPU, name: Shop unknowns, base: unknown }
   it files the unknown and links the item to it in one go. You write
   one to the kind's prefix, with a title that is the question and `by`.
 - A forecast neither measures nor forecasts an unknown.
+
+### Follow-ups
+
+A follow-up is a promise with a person and a date, kept in a person's
+own space (VAN-3116): something they owe, or something owed to them. It
+is not work. A space keeps one kind for it, built on the shipped
+`follow-up`, made the first time one is filed there:
+
+```yaml
+kind: { prefix: ADAF, name: Follow-ups, base: follow-up }
+```
+
+- Its labels: `way` (`owe`: the person owes it; `waiting`: someone owes
+  the person), `who` (the other side, in words), `due` (a date), and
+  `from` (where it came from: a journal day, a thread, a mail, a
+  meeting).
+- Its lifecycle: `open`, `done`, and `dropped` (needs a note). Either
+  comes back to `open` with a note.
+- The hub reads its `due` like any due date: `?due: overdue` and `?due:
+  soon` find the late and the near ones, and a late one shows on its
+  own. Never keep a table of follow-ups on a page.
+- When a person promises something, or is promised something, file it
+  with a `vantage_write` to the kind's prefix, and link the journal
+  day's line to its key. A follow-up can be restricted on its own.
+- A forecast neither measures nor forecasts a follow-up.
 
 ### Goals
 
