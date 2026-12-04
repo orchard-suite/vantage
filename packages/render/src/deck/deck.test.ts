@@ -85,7 +85,7 @@ describe('drawDeck', () => {
     const deck = drawDeck(model, view, { assets })!;
     expect(deck.slides.map((s) => s.layout)).toEqual(['cover', 'view']);
     expect(deck.slides[1]!.svg).toContain('Orders API');
-    expect(deckDiagnostics(model, { assets })).toEqual([]);
+    expect(deckDiagnostics(model, { assets }).filter((d) => d.code !== 'deck-elsewhere')).toEqual([]);
   });
 
   test('a slide that does not fit is an error the save refuses, with its line and what to cut', () => {
@@ -102,11 +102,9 @@ describe('drawDeck', () => {
     expect(deckDiagnostics(model, { assets }).filter((d) => d.severity === 'error').map((e) => e.message)).toEqual(['deck review points at what does not exist: box nope, view missing']);
   });
 
-  test('a deck in a diagram that names none of its boxes or pictures is told to move to a document of its own (VAN-3041)', () => {
-    const { model, assets } = deckOf('## Cover\n\nHello.');
+  test('a deck in a diagram is told to move to a document of its own, whatever it names (VAN-3110)', () => {
+    const { model, assets } = deckOf('## Cover\n\nThe [[orders-api]].');
     expect(deckDiagnostics(model, { assets }).map((d) => [d.severity, d.code])).toEqual([['warning', 'deck-elsewhere']]);
-    const named = deckOf('## Cover\n\nThe [[orders-api]].');
-    expect(deckDiagnostics(named.model, { assets: named.assets })).toEqual([]);
   });
 
   test('a picture served by address is drawn by its address, sized from its own bytes', () => {

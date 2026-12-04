@@ -6,13 +6,15 @@ import { FileStyleSource } from './file-styles.ts';
 import { MapAssetSource } from '../hrefs.ts';
 import { previewStyle } from './preview.ts';
 
-const SHOP = join(import.meta.dir, '..', '..', '..', '..', 'examples', 'shop', 'shop.vantage.yaml');
+const SHOP = join(import.meta.dir, '..', '..', '..', '..', 'examples', 'shop', 'shop-review.vantage.yaml');
 
 describe('a style draft in the builder', () => {
   test('every layout drawn in the draft, each color against what it needs, and the decks that follow it', () => {
     const draft = new FileStyleSource(join(SHOP, '..')).get('../styles/acme/acme')!;
     const shop = loadModelFromFile(SHOP).model!;
-    const p = previewStyle('../styles/acme/acme', draft, undefined, [{ address: 'shop', model: shop, resources: { assets: new FileAssetSource() } }]);
+    const assets = new FileAssetSource();
+    const away = { model: (d: string) => (d === 'shop' ? loadModelFromFile(join(SHOP, '..', 'shop.vantage.yaml')).model : undefined), resources: () => ({ assets }) };
+    const p = previewStyle('../styles/acme/acme', draft, undefined, [{ address: 'shop', model: shop, resources: { assets, away } }]);
     expect(p.problems).toEqual([]);
     expect(p.contrast.map((c) => c.name)).toContain('ink on canvas');
     expect(p.contrast.every((c) => c.ok)).toBe(true);

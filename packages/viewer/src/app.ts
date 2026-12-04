@@ -1,5 +1,5 @@
 /** The viewer: the view list, the header, the stage with its inspector and story card, present mode. */
-import { drawingNote, firstStepRect, firstView, pickerOrder, withPicture, type Bundle, type BundleBox, type BundleView, type ViewerContext } from './bundle.ts';
+import { drawingNote, firstStepRect, baseOf, firstView, pictureById, pickerOrder, withPicture, type Bundle, type BundleBox, type BundleView, type ViewerContext } from './bundle.ts';
 import { RoadmapPane } from './roadmap-pane.ts';
 import { PanZoom } from './panzoom.ts';
 import { ZOOM_STEP } from './wheel.ts';
@@ -17,6 +17,7 @@ import { renderPanel } from './panel.ts';
 import { Sheet } from './sheet.ts';
 import { PathStepper, type StepPosition } from './stepper.ts';
 import { DetailControl } from './detail.ts';
+import { storyPair } from './story-switch.ts';
 import { Presenter } from './present.ts';
 import { Minimap } from './minimap.ts';
 import { wireStepBadges, zoomInstead } from './taps.ts';
@@ -163,7 +164,7 @@ export class App {
     this.story.addEventListener('v-resize', () => this.updateInsets());
     area.appendChild(this.story);
     this.tip = new Tip(area);
-    this.reader = new Reader({ area, root: this.root, views: () => this.bundle.views, name: (id) => this.bundle.kit?.nodes.find((n) => n.id === id)?.name, drawn: () => this.drawn, select: (id) => this.select(id), light: (ids) => (this.hl.pin(ids), ids && this.frameBoxes(ids)), narrow: () => this.shell.narrow, resized: () => this.relayout() });
+    this.reader = new Reader({ area, root: this.root, views: () => this.bundle.views, picture: (id) => pictureById(this.bundle, id), name: (id) => this.bundle.kit?.nodes.find((n) => n.id === id)?.name, drawn: () => this.drawn, select: (id) => this.select(id), light: (ids) => (this.hl.pin(ids), ids && this.frameBoxes(ids)), narrow: () => this.shell.narrow, resized: () => this.relayout() });
     this.slides = new SlideShow({ area, root: this.root, changed: () => this.renderHeader() });
     this.overview = new Overview({ area, root: this.root, bundle: () => this.bundle, name: (id) => this.bundle.kit?.nodes.find((n) => n.id === id)?.name, marked: (has, open) => this.side.setHome(has, open, this.current?.id) });
     showDiagnostics(bundle.diagnostics, area);
@@ -306,7 +307,7 @@ export class App {
 
   private fromHash(): void {
     const route = parseRoute(location.hash);
-    const view = this.bundle.views.find((v) => v.id === route.view) ?? firstView(this.bundle.views);
+    const view = pictureById(this.bundle, route.view) ?? firstView(this.bundle.views);
     if (view?.hidden && !this.parts) {
       this.parts = true;
       this.buildPicker();
@@ -322,12 +323,10 @@ export class App {
   private show(view: BundleView | undefined, zoom: string | undefined, keepCamera = false): void {
     if (!view) return;
     const prev = this.drawn;
-    // A walkthrough plays over its base view, and a page is read beside the view it names.
-    const under = view.kind === 'walkthrough' ? view.baseView : view.beside;
-    const base = (under !== undefined ? this.bundle.views.find((v) => v.id === under) : undefined) ?? view;
+    const base = baseOf(this.bundle, view);
     this.current = view;
     this.base = base;
-    this.zoom = zoom !== undefined && this.shaper.canOpen(zoom) ? zoom : undefined;
+    this.zoom = zoom !== undefined && this.shaper.canOpen(base, zoom) ? zoom : undefined;
     this.hidePanel();
     this.walk.index = 0;
     // The story card takes its room before the camera frames the picture.
@@ -357,6 +356,7 @@ export class App {
     if (!view) return;
     const name = this.zoom ? this.base?.boxes.find((b) => b.id === this.zoom)?.name ?? this.zoom : undefined;
     this.header.set({
+      pair: storyPair(this.bundle, view, this.base),
       title: view.title,
       question: view.question,
       notes: view.deck ? this.slides.notes() : view.notes,
@@ -428,7 +428,7 @@ export class App {
   }
 
   private zoomInto(id: string): void {
-    if (this.current && this.shaper.canOpen(id)) go({ view: this.current.id, open: id });
+    if (this.current && this.shaper.canOpen(this.base, id)) go({ view: this.current.id, open: id });
   }
 
   /**
@@ -475,7 +475,7 @@ export class App {
         e.stopPropagation();
         if (this.panzoom.gesturing || this.picker?.box(id)) return;
         if (zoomInstead(this.panzoom, el, e)) return;
-        if (b && b.kind !== 'leaf' && id !== this.zoom && this.shaper.canOpen(id)) {
+        if (b && b.kind !== 'leaf' && id !== this.zoom && this.shaper.canOpen(this.base, id)) {
           const r = el.getBoundingClientRect();
           const header = r.height * (CONTAINER_HEADER / b.h);
           if (e.clientY - r.top <= header) return this.toggle(b);
@@ -513,7 +513,7 @@ export class App {
     }
     renderPanel(this.panel, this.bundle, b, view, {
       select: (n) => this.select(n),
-      reshape: b.id !== this.zoom && this.shaper.canOpen(b.id) ? { toggle: () => this.toggle(b), zoom: () => this.zoomInto(b.id) } : undefined,
+      reshape: b.id !== this.zoom && this.shaper.canOpen(this.base, b.id) ? { toggle: () => this.toggle(b), zoom: () => this.zoomInto(b.id) } : undefined,
       close: () => this.select(undefined),
     });
     this.panel.scrollTop = 0;

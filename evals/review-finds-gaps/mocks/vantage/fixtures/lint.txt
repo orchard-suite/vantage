@@ -17,7 +17,4 @@ purchase               100  1146x618  crossings=0 throughBoxes=0 labelOverlaps=0
 release                 98  640x841  crossings=0 throughBoxes=0 labelOverlaps=0
 tour                    90  2028x486  crossings=0 throughBoxes=0 labelOverlaps=0
   - aspect ratio 4.97 is extreme; consider direction: down or splitting the view
-how-an-order-works     100  1x1  crossings=0 throughBoxes=0 labelOverlaps=0
-runbook                100  1x1  crossings=0 throughBoxes=0 labelOverlaps=0
-shop-review            100  1x1  crossings=0 throughBoxes=0 labelOverlaps=0
-ok: 22 nodes, 23 relations, 12 views
+ok: 22 nodes, 23 relations, 9 views

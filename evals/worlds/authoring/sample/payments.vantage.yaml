@@ -30,13 +30,3 @@ views:
     title: How a Payment Flows
     question: What happens when a customer pays?
     include: { tags: [requests] }
-  - id: on-call
-    kind: doc
-    title: On-call Guide
-    question: How does a payment flow, and what do I check when a charge fails?
-    file: pages/on-call.md
-    beside: requests
-  - id: runbook
-    kind: doc
-    title: Runbook
-    file: pages/runbook.md

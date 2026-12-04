@@ -1,0 +1,8 @@
+title: How an Order Works
+views:
+  - id: how-an-order-works
+    kind: doc
+    title: How an Order Works
+    question: What happens between a shopper pressing Buy and the money moving?
+    file: pages/how-an-order-works.md
+    beside: shop>requests

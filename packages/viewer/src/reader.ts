@@ -6,7 +6,7 @@
  * names light up on the stage as the passage is read, and a box picked on
  * the stage marks its mentions in the prose.
  */
-import type { BundleBox, BundleView } from './bundle.ts';
+import { lentHref, type BundleBox, type BundleView } from './bundle.ts';
 import { button, h } from './dom.ts';
 import { icon } from './icons.ts';
 import { formatRoute, go } from './router.ts';
@@ -17,6 +17,8 @@ export interface ReaderHost {
   /** The root element, where the reading classes go. */
   readonly root: HTMLElement;
   views(): readonly BundleView[];
+  /** A picture by the id a page names it with: a view of this document, or one another document lends. */
+  picture(id: string | undefined): BundleView | undefined;
   /** A box's name by its id, drawn or not. */
   name(id: string): string | undefined;
   /** The picture on the stage while a page is read beside a view. */
@@ -40,6 +42,9 @@ interface Section {
 const READ_LINE = 96;
 const READ_SHARE = 0.34;
 
+/** The chips of a page: a box of its own document, and a box of another. */
+const CHIPS = 'a.v-ref, a.v-away[data-box]';
+
 function attr(value: string): string {
   return value.replace(/["\\]/g, '\\$&');
 }
@@ -55,6 +60,8 @@ export class Reader {
   private view: BundleView | undefined;
   private html: string | undefined;
   private beside = false;
+  /** The document that lends the picture beside the page; its boxes are named in the prose as `[[document>box]]`. */
+  private lender: string | undefined;
   private sections: Section[] = [];
   private current = -1;
   private lit = '';
@@ -98,8 +105,9 @@ export class Reader {
     const was = this.inset;
     const doc = view?.kind === 'doc' ? view.doc : undefined;
     this.view = doc ? view : undefined;
-    const base = view?.beside !== undefined ? this.host.views().find((v) => v.id === view.beside) : undefined;
+    const base = this.host.picture(view?.beside);
     this.beside = Boolean(doc && base && !this.host.narrow());
+    this.lender = this.beside ? (base?.away?.document ?? view?.asDocument) : undefined;
     this.host.root.classList.toggle('v-reading', this.open);
     this.host.root.classList.toggle('v-reading-beside', this.beside);
     if (!doc || !view) {
@@ -122,7 +130,7 @@ export class Reader {
   /** Scrolls to a heading by its anchor, else to the first mention of a box. */
   goTo(target: string | undefined): void {
     if (!target || !this.open) return;
-    const el = this.page.querySelector<HTMLElement>(`[data-anchor="${attr(target)}"]`) ?? this.page.querySelector<HTMLElement>(`a.v-ref[data-node="${attr(target)}"]`);
+    const el = this.page.querySelector<HTMLElement>(`[data-anchor="${attr(target)}"]`) ?? [...this.page.querySelectorAll<HTMLElement>(CHIPS)].find((a) => this.boxOf(a) === target);
     if (!el) return;
     el.scrollIntoView({ block: el.dataset['anchor'] !== undefined ? 'start' : 'center' });
     el.classList.remove('v-flash');
@@ -132,7 +140,13 @@ export class Reader {
 
   /** Marks the mentions of the box picked on the stage. */
   mark(node: string | undefined): void {
-    for (const a of this.page.querySelectorAll<HTMLElement>('a.v-ref')) a.classList.toggle('on', node !== undefined && a.dataset['node'] === node);
+    for (const a of this.page.querySelectorAll<HTMLElement>(CHIPS)) a.classList.toggle('on', node !== undefined && this.boxOf(a) === node);
+  }
+
+  /** The box a chip names on the stage: a box of this document, or one of the document that lends the picture beside the page. */
+  private boxOf(a: HTMLElement): string | undefined {
+    if (a.classList.contains('v-ref')) return a.dataset['node'];
+    return this.lender !== undefined && a.dataset['document'] === this.lender ? a.dataset['box'] : undefined;
   }
 
   private render(view: BundleView, lead: BundleView | undefined): void {
@@ -190,7 +204,8 @@ export class Reader {
     fig.dataset['view'] = viewId;
     if (target) fig.dataset['target'] = target;
     const pic = h('a', 'v-figure-pic');
-    pic.href = formatRoute({ view: viewId, ...(target ? { node: target } : {}) });
+    const lent = this.host.picture(viewId);
+    pic.href = (lent && lentHref(lent)) ?? formatRoute({ view: viewId, ...(target ? { node: target } : {}) });
     const cap = h('figcaption');
     cap.appendChild(h('span', undefined, caption));
     const open = h('a', 'v-go', 'Open view');
@@ -208,11 +223,15 @@ export class Reader {
       else span.replaceWith(fig);
     }
     prose.addEventListener('click', (e) => {
-      const ref = (e.target as Element).closest<HTMLElement>('a.v-ref');
+      const ref = (e.target as Element).closest<HTMLElement>(CHIPS);
       if (!ref) return;
+      const id = this.boxOf(ref);
+      const onStage = id !== undefined && this.beside && this.host.drawn()?.boxes.some((b) => b.id === id);
+      // A box of another document goes there, unless its picture is the one beside the page.
+      if (!ref.classList.contains('v-ref') && !onStage) return;
       e.preventDefault();
-      const id = ref.dataset['node']!;
-      if (this.beside && this.host.drawn()?.boxes.some((b) => b.id === id)) return this.host.select(id);
+      if (id === undefined) return;
+      if (onStage) return this.host.select(id);
       const where = this.home(id);
       if (where) go({ view: where.view.id, node: id });
     });
@@ -249,7 +268,7 @@ export class Reader {
       a.tabIndex = 0;
     }
     for (const fig of this.page.querySelectorAll<HTMLElement>('figure.v-figure')) {
-      const view = this.host.views().find((v) => v.id === fig.dataset['view']);
+      const view = this.host.picture(fig.dataset['view']);
       const pic = fig.querySelector<HTMLElement>('.v-figure-pic')!;
       const cap = fig.querySelector<HTMLElement>('figcaption span')!;
       if (!view || view.kind === 'doc') {
@@ -275,9 +294,10 @@ export class Reader {
     if (!prose) return;
     const base = this.page.getBoundingClientRect().top;
     const sections: Section[] = [{ el: undefined, nodes: [], top: 0 }];
-    for (const el of prose.querySelectorAll<HTMLElement>('[data-anchor], a.v-ref')) {
+    for (const el of prose.querySelectorAll<HTMLElement>(`[data-anchor], ${CHIPS}`)) {
+      const box = el.dataset['anchor'] === undefined ? this.boxOf(el) : undefined;
       if (el.dataset['anchor'] !== undefined) sections.push({ el, nodes: [], top: el.getBoundingClientRect().top - base });
-      else if (el.dataset['node']) sections[sections.length - 1]!.nodes.push(el.dataset['node']);
+      else if (box) sections[sections.length - 1]!.nodes.push(box);
     }
     this.sections = sections;
     this.current = -1;

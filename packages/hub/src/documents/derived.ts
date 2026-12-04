@@ -13,7 +13,9 @@ import { maybe, type Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { artifact, artifactsFor, type ArtifactKind, type ArtifactRow, type DerivedKind, type VersionRow } from './repo.ts';
 import { bundleUrl, renderInput, renderViews } from '../worker/artifacts.ts';
-import { documentById } from './repo.ts';
+import { documentById, documentBySlug, headVersion } from './repo.ts';
+import { carried, wanted, type Lendable } from '@vantage/render/lent';
+import { storiesOf } from './links.ts';
 import { inlineFiles } from './files.ts';
 import type { AnchorList } from '../render/document-task.ts';
 
@@ -96,8 +98,10 @@ async function derive(ctx: AppContext, version: VersionRow, viewId: string, kind
   }
   const stored = await storedBundle(ctx, version);
   if (!stored) return undefined;
-  const html = new TextEncoder().encode(await ctx.render.run('html', { bundle: stored.bundle, refresh: { url: bundleUrl(ctx, version.document_id), version: version.id } }));
-  await keep(ctx, version, stored.row, '', 'html', 'index.html', html, 'text/html; charset=utf-8');
+  const whole = await carriedBundle(ctx, version, stored.bundle);
+  const html = new TextEncoder().encode(await ctx.render.run('html', { bundle: whole, refresh: { url: bundleUrl(ctx, version.document_id), version: version.id } }));
+  // What another document lent changes when that document does, so a copy that carries any is made each time.
+  if (whole === stored.bundle) await keep(ctx, version, stored.row, '', 'html', 'index.html', html, 'text/html; charset=utf-8');
   return { bytes: html, contentType: 'text/html; charset=utf-8', renderId: stored.row.render_id, gzip: false };
 }
 
@@ -166,4 +170,31 @@ export async function storedEntry(db: Db, ctx: AppContext, documentId: string, v
 
 function safe(id: string): string {
   return id.replace(/[^a-zA-Z0-9._-]/g, '_');
+}
+
+/**
+ * A bundle as a copy that stands alone carries it (VAN-3110): with the
+ * pictures of other documents its pages walk, and the pages of other
+ * documents that walk its pictures, each from that document's own drawn
+ * head. The same text comes back when it borrows nothing.
+ */
+export async function carriedBundle(ctx: AppContext, version: VersionRow, bundle: string): Promise<string> {
+  const doc = await documentById(ctx.db, version.document_id);
+  if (!doc) return bundle;
+  const own = JSON.parse(bundle) as { views: Lendable[] };
+  const names = new Set([...wanted(own.views).keys(), ...(await storiesOf(ctx.db, doc.id)).map((s) => s.document)]);
+  names.delete(doc.slug);
+  const others = [];
+  for (const document of names) {
+    const other = await documentBySlug(ctx.db, doc.workspace_id, document);
+    const head = other ? await headVersion(ctx.db, other) : undefined;
+    const theirs = head ? await storedBundle(ctx, head) : undefined;
+    if (!theirs) continue;
+    const b = JSON.parse(theirs.bundle) as { views: Lendable[]; kit?: unknown };
+    others.push({ document, views: b.views, kit: b.kit });
+  }
+  const whole = carried(own, doc.slug, others);
+  if (whole === own) return bundle;
+  ctx.log.info('copy.carried', { documentId: doc.id, from: others.map((o) => o.document) });
+  return JSON.stringify(whole);
 }

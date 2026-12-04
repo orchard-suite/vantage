@@ -1,0 +1,12 @@
+title: Payments Guide
+views:
+  - id: on-call
+    kind: doc
+    title: On-call Guide
+    question: How does a payment flow, and what do I check when a charge fails?
+    file: pages/on-call.md
+    beside: payments>requests
+  - id: runbook
+    kind: doc
+    title: Runbook
+    file: pages/runbook.md

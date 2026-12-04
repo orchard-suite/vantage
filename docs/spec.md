@@ -186,6 +186,20 @@ also reads how well the pages cover the model and answers notes no save
 refuses: a section that types a fact a box carries, a section of prose that
 names no box and shows no view, and boxes no page names.
 
+A document holds one form (VAN-3110): a diagram holds its model and its
+pictures, and a page or a deck is a document of its own that names the
+diagram's boxes and views with its slug. A page read beside a picture
+names it `beside: map>requests`; the viewer shows the two as one pair,
+Picture and Story, whichever document is open. A diagram's docs contract
+counts the pages of other documents that name its boxes, and holds the
+ones that walk its pictures, or that it asks for by name, to its checks; a
+save of such a page that would add a failure to a contract is refused. A
+copy that stands alone carries both sides of the pair. On a disk the
+folder a file sits in is its workspace. A document that still mixes forms
+draws as before and the check warns; `POST /admin/one-form` moves every
+one, with a dry run first, and each page's old links, comments,
+reactions, and guest links follow it.
+
 A page or a deck names a box, links a view or a heading, or embeds a view
 of any document of its own workspace, never another, with that document's
 slug and `>` in front (`[[map>catalog]]`, `view:map>seam`) (VAN-3040). A

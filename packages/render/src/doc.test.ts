@@ -6,7 +6,7 @@ import { MapAssetSource, type AssetSource } from './hrefs.ts';
 import { bundleOf } from './bundle.ts';
 
 /** What the page checks find wrong; coverage notes are tested on their own. */
-const problems = (model: Parameters<typeof docDiagnostics>[0], assets: AssetSource) => docDiagnostics(model, { assets }).filter((d) => d.severity !== 'info');
+const problems = (model: Parameters<typeof docDiagnostics>[0], assets: AssetSource) => docDiagnostics(model, { assets }).filter((d) => d.severity !== 'info' && d.code !== 'doc-elsewhere');
 
 const YAML = `title: Shop
 nodes:
@@ -98,15 +98,12 @@ describe('doc pages', () => {
     for (const word of ['box gone', 'view nope as a figure', 'heading missing of notes', 'box ghost in view requests', 'view notes as a figure']) expect(bad[0]!.message).toContain(word);
   });
 
-  test('a page in a diagram that names none of its boxes or pictures is told to move to a document of its own (VAN-3041)', () => {
-    const model = loadModelFromText(YAML.replace('    beside: requests\n', '')).model!;
-    const codes = (md: string): string[] => docDiagnostics(model, { assets: files(md) }).filter((d) => d.severity === 'warning').map((d) => d.code);
-    expect(codes('Our strategy, in words.')).toContain('doc-elsewhere');
-    expect(codes('The [[web-app]] answers.')).not.toContain('doc-elsewhere');
-    expect(codes('See [the path](view:requests).')).not.toContain('doc-elsewhere');
-    // A page the docs contract requires belongs to the document.
-    const required = loadModelFromText(YAML.replace('    beside: requests\n', '').replace('title: Shop', 'title: Shop\ndocs:\n  kind: system\n  pages: [guide]')).model!;
-    expect(docDiagnostics(required, { assets: files('Our strategy, in words.') }).map((d) => d.code)).not.toContain('doc-elsewhere');
+  test('a page in a diagram is told to move to a document of its own, whatever it names (VAN-3110)', () => {
+    const codes = (yaml: string, md: string): string[] => docDiagnostics(loadModelFromText(yaml).model!, { assets: files(md) }).filter((d) => d.severity === 'warning').map((d) => d.code);
+    expect(codes(YAML, 'The [[web-app]] answers.')).toContain('doc-elsewhere');
+    expect(codes(YAML.replace('    beside: requests\n', ''), 'Our strategy, in words.')).toContain('doc-elsewhere');
+    // A document of pages alone holds one form.
+    expect(codes('title: Guide\nviews:\n  - { id: guide, kind: doc, title: Guide, file: pages/guide.md }\n', 'Our strategy, in words.')).not.toContain('doc-elsewhere');
   });
 
   test('a doc view needs one source and a real view beside it', () => {

@@ -27,7 +27,7 @@ export function fileProducer(opts: FileProducerOptions): Producer {
     const block = opts.titleBlock === false ? undefined : documentTitleBlock(model, true);
     const stamped = block ? { ...block, version: stamp.version, published: stamp.publishedAt.slice(0, 10), ...(stamp.liveUrl ? { link: stamp.liveUrl } : {}) } : undefined;
     const out: Artifact[] = [];
-    const res = resourcesFor(model);
+    const res = resourcesFor(model, opts.file);
     for (const format of publication.formats) {
       if (format === 'html') {
         const bundle = { ...buildBundle(model, { theme, ...res, diagnostics }), stamp };

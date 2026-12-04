@@ -13,7 +13,7 @@ is an error the checker reports, the way a relation to an unknown node is.
     group: Guides
     question: What happens between a shopper pressing Buy and the money moving?
     file: pages/how-an-order-works.md   # a path relative to the document; or `text:` for a short page
-    beside: requests                    # optional: a view kept beside the prose
+    beside: map>requests                # optional: the picture kept beside the prose, here a view of the document `map`
 ```
 
 In the Markdown:

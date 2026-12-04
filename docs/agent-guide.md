@@ -474,7 +474,7 @@ is an error the checker reports, the way a relation to an unknown node is.
     group: Guides
     question: What happens between a shopper pressing Buy and the money moving?
     file: pages/how-an-order-works.md   # a path relative to the document; or `text:` for a short page
-    beside: requests                    # optional: a view kept beside the prose
+    beside: map>requests                # optional: the picture kept beside the prose, here a view of the document `map`
 ```
 
 In the Markdown:
@@ -515,34 +515,60 @@ and `![The seam](view:map>seam)` to embed its picture. A reference with no
   changes what it reads: a box's name, a view's picture.
 - The outline of a document says what it `links to` and what it is
   `linked from`.
+- `beside` takes the same form (VAN-3110): `beside: map>requests` keeps
+  the view `requests` of the document `map` beside the page. Name that
+  document's boxes as `[[map>orders-api]]`; they light up on the picture
+  as the reader scrolls, and a click on one selects it there. The reader
+  sees the picture `map` shows its own readers, so it is drawn once.
+- A page that walks a picture is that picture's Story. The reader gets
+  one switch on the stage, Picture or Story, on both sides: the picture
+  alone, or the page with the picture beside it.
 
 So a page or a deck does not have to live in the diagram it talks about.
 
 ### Where a page or deck lives
 
-A document holds one subject in one form (VAN-3041). Its form is read from
-what it holds, and the workspace shows each form in its own section:
+A document holds one subject in one form, with no exception (VAN-3041,
+VAN-3110). Its form is read from what it holds:
 
-| Form | What it holds | Section |
-|---|---|---|
-| diagram | picture views of one system, and the pages that walk them | Diagrams |
-| pages | doc views only: a guide, a strategy, a runbook, a set of topic pages | Pages |
-| deck | deck views only: a talk | Decks |
-| roadmap | roadmap views: a perspective someone made | Roadmaps |
-| kind | a `kind:` block that draws no view of its own: the kind's setup (VAN-3068) | Settings, with its flow |
-| style | a `style:` block | Styles |
+| Form | What it holds |
+|---|---|
+| diagram | a model and picture views of one system, and nothing else |
+| pages | doc views only: a guide, a strategy, a runbook, a set of topic pages |
+| deck | deck views only: a talk |
+| roadmap | roadmap views: a perspective someone made |
+| kind | a `kind:` block that draws no view of its own: the kind's setup (VAN-3068) |
+| style | a `style:` block |
 
-- A diagram's document holds its model, its pictures, and the pages that
-  explain those pictures: a page with `beside`, or one whose sections
-  name its boxes.
+- A diagram's document holds its model and its pictures. It holds no
+  page and no deck.
+- A page that explains a diagram is a pages document of its own, in the
+  same workspace. It names the diagram's boxes as `[[map>orders-api]]`
+  and keeps one of its pictures beside the prose with
+  `beside: map>requests`. That page is the picture's Story: the reader
+  switches between Picture and Story on the stage.
 - A page about a topic (a strategy, a quality bar, a set of rules) is a
-  pages document of its own. It names the diagram's boxes and embeds its
-  pictures with the diagram's slug in front.
+  pages document too. It names the boxes and embeds the pictures it
+  needs the same way.
 - A deck is a document of its own: one talk, for one audience. It embeds
   the diagram's views with `![](view:map>seam)`.
 - Split a diagram when its pictures stop sharing boxes: two systems are
   two diagrams that link to each other. Finish a split with `vantage_move`
   and `views`, so old links to the views that left still open them.
+- A copy that stands alone (an HTML export, an embed, a publication)
+  carries both sides: a page's copy holds the picture it walks, and a
+  diagram's copy holds the pages that walk its pictures.
+- On a disk the folder is the workspace: `map>seam` reads
+  `map.vantage.yaml` in the same folder, or in a folder `map`, as a
+  checkout lays them out. A document the folder lacks is left for the
+  hub to check.
+- A document from before this rule that still holds pages or decks
+  beside its pictures draws as before, and the check warns
+  (`doc-elsewhere`, `deck-elsewhere`). An admin moves every one at once
+  with `POST /api/v1/admin/one-form`: a dry run by default, which lists
+  each page and deck with the document it becomes; `{"dryRun": false}`
+  moves them. Each page keeps its view id, its comments, and its links:
+  an old link to it opens the document that holds it now.
 - A person's own workspace (`~`) holds what is theirs alone: their
   journal, the `ops` pages document (the operating pages with no folder,
   and `_system/`), one pages document per operating folder (`projects`,
@@ -561,12 +587,13 @@ Write its `description` for that reader, in a sentence about the topic;
 notes for agents (where its source lives, who edits it) go in the
 repository's `AGENTS.md`.
 
-The check warns on a page (`doc-elsewhere`) or a deck (`deck-elsewhere`)
-in a diagram's document that names none of its boxes and shows none of
-its pictures, unless the document's docs contract requires the page
-(`docs.pages`). Move it to a document of its own: write the new document
-with the page or the deck, then write the old one without it. The link
-index then lists the move's links both ways.
+The check warns on every page (`doc-elsewhere`) and every deck
+(`deck-elsewhere`) that sits in a diagram's document: that is the old
+shape. Move it to a document of its own: write the new document with the
+page or the deck, with the diagram's slug in front of each box and view
+it names, then write the diagram without it. Use `vantage_move` with
+`views` so old links to the page still open it. The link index then
+lists the move's links both ways.
 
 Rules that make a page good:
 
@@ -1434,14 +1461,25 @@ docs:
   kind: system                       # system, standard, or concept
   repository: github.com/acme/shop   # host/owner/name; no scheme, no .git
   audience: engineers new to the shop
-  pages: [overview, runbook]         # doc views it must have
+  pages: [shop-guide>overview, shop-guide>runbook]   # the pages it must have, each as document>page
   checks: [no-copied-facts, sections-name-boxes, name-every-box, evidence]
   rules:
     - Every runbook step names the box it acts on.
 ```
 
-- A page `pages` names that the document lacks is an error every save
-  refuses.
+- A diagram holds no page (VAN-3110), so its contract counts the pages
+  of the other documents of its workspace. Every page that names one of
+  its boxes (`[[shop>orders-api]]`) counts toward `name-every-box`. The
+  pages that walk its pictures (`beside: shop>requests`), and the ones
+  `pages` asks for, are held to the other checks.
+- A page `pages` names that is not there is an error every save refuses.
+  Name it as `document>page`; a pages document's own contract names its
+  own pages by their ids.
+- A save of one of those pages that would add a failure to the contract
+  saves nothing, and its answer names the diagram and the failure: a
+  page that drops the only mention of a box, or types a fact a box
+  carries. A contract that already fails never blocks a save that leaves
+  it no worse.
 - Each check in `checks` turns its page note into an error every save
   refuses: `no-copied-facts`, `sections-name-boxes`, `name-every-box`
   (the notes in `guide#doc-a-page-of-prose`), and `evidence` (every box
@@ -1475,12 +1513,20 @@ error.
 ```yaml
 evidence:
   - { to: orders-api, files: [src/orders/], commit: 3f2a1bc }
+```
+
+And in the pages document that holds the page:
+
+```yaml
+evidence:
   - { to: how-an-order-works#arrive, files: [src/checkout.ts, src/cart/*.ts], commit: 3f2a1bc }
 ```
 
 A tie says a box (`to: orders-api`, which covers the boxes inside it), a
 view, a whole page, or one section (`page#anchor`) was read from these
-repository files at this commit. A folder ends in `/`; `*` is one path
+repository files at this commit. A tie lives with what it ties: a box's
+in the diagram, a section's in the document that holds its page. A
+diagram whose contract asks for `evidence` reads both. A folder ends in `/`; `*` is one path
 segment and `**` any depth.
 
 A `git` connector reads a repository's history from GitHub (github.com

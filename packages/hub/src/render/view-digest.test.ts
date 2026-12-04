@@ -107,8 +107,11 @@ describe('view digests', () => {
 
   test('a deck reads the boxes its slides name and the views they embed, never the rest of the document', () => {
     const dir = join(root, 'examples', 'shop');
-    const { model } = loadModelFromFile(join(dir, 'shop.vantage.yaml'));
-    const deck = model!.views.find((v) => v.kind === 'deck')!;
+    // A document that still holds a deck beside its pictures: the example's deck, written in the diagram's own words.
+    const held = loadModelFromFile(join(dir, 'shop-review.vantage.yaml')).model!.views[0]!;
+    const deck = { ...held, file: undefined, text: readFileSync(join(dir, 'pages', 'shop-review.md'), 'utf8').replaceAll('shop>', '') } as typeof held;
+    const shop = loadModelFromFile(join(dir, 'shop.vantage.yaml')).model!;
+    const model: typeof shop | undefined = { ...shop, views: [...shop.views, deck] };
     const withFiles = { ...ctx, file: (path: string) => new Uint8Array(readFileSync(path.startsWith('/') ? path : join(dir, path))) };
     const base = new ViewDigests(model!, withFiles).digest(deck, undefined);
     const renamed = (id: string): string => new ViewDigests(edited(model!, id, (n) => ({ ...n, name: `${n.name} renamed` })), { ...withFiles, document: 'edited' }).digest(deck, undefined);

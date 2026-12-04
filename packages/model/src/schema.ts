@@ -312,7 +312,7 @@ export const DocViewSchema = viewBase
     kind: z.literal('doc'),
     file: z.string().optional().describe('The page as a Markdown file, a path relative to the document'),
     text: z.string().optional().describe('The page as Markdown written here, for a short page; use file for a long one'),
-    beside: z.string().optional().describe('A view kept beside the prose while it is read; the boxes a passage names light up as it scrolls by'),
+    beside: z.string().optional().describe('A picture kept beside the prose while it is read, in this document or another of its workspace (map>requests); the boxes a passage names light up as it scrolls by'),
     glossary: GlossaryScopeSchema.optional().describe("The page is a glossary: each ## heading one term (VAN-3099). true or owner puts its terms at the workspace's owner scope, program at the program it serves, workspace at the workspace alone"),
   })
   .strict();

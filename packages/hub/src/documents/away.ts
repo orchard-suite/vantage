@@ -25,8 +25,8 @@ export interface AwayData {
   readonly key: string;
 }
 
-/** `[[map>`, `node:map>`, `view:map>`: a reference into another document, as a page or a slide writes it. */
-const MENTION = /(?:\[\[|\b(?:node|view):)([a-z0-9][a-z0-9-]*)>/gi;
+/** `[[map>`, `node:map>`, `view:map>`: a reference into another document, as a page or a slide writes it; `beside: map>` is the picture a page walks (VAN-3110). */
+const MENTION = /(?:\[\[|\b(?:node|view):|\bbeside:[ \t]*["']?)([a-z0-9][a-z0-9-]*)>/gi;
 
 /** The slugs of the other documents a version's pages and decks name. */
 export function awaySlugs(yaml: string, files: Readonly<Record<string, Uint8Array>>): string[] {
@@ -40,10 +40,29 @@ export function awaySlugs(yaml: string, files: Readonly<Record<string, Uint8Arra
   return [...out].sort();
 }
 
+/** A docs contract at the top of a document's text. */
+const CONTRACT = /^docs:/m;
+
+/**
+ * The documents whose pages this one reads, by slug (VAN-3110): those
+ * that walk its pictures, which a copy of it carries, and, when its text
+ * holds a docs contract, every one that names it, since the contract
+ * counts their pages.
+ */
+export async function readerSlugs(ctx: AppContext, scope: { workspaceId: string; self?: string | undefined; yaml: string }): Promise<string[]> {
+  if (scope.self === undefined) return [];
+  const rows = await ctx.db.query<{ slug: string }>(
+    `select distinct r.slug from document_links l join documents d on d.id = l.target_document_id join documents r on r.id = l.document_id
+       where d.workspace_id = $1 and d.slug = $2 and r.workspace_id = $1 and ($3 or l.kind = 'beside') order by r.slug`,
+    [scope.workspaceId, scope.self, CONTRACT.test(scope.yaml)],
+  );
+  return rows.map((r) => r.slug);
+}
+
 /** Every other document a version names, by the slug it was named with; one that is not there is left out, and the check says so. */
-export async function awayInputs(ctx: AppContext, scope: { orgId: string; workspaceId: string; self?: string | undefined; yaml: string; files: Readonly<Record<string, Uint8Array>> }): Promise<Record<string, AwayData>> {
+export async function awayInputs(ctx: AppContext, scope: { orgId: string; workspaceId: string; self?: string | undefined; yaml: string; files: Readonly<Record<string, Uint8Array>>; readers?: readonly string[] }): Promise<Record<string, AwayData>> {
   const out: Record<string, AwayData> = {};
-  for (const slug of awaySlugs(scope.yaml, scope.files)) {
+  for (const slug of new Set([...awaySlugs(scope.yaml, scope.files), ...(scope.readers ?? [])])) {
     if (slug === scope.self) continue;
     const moved = (await documentBySlug(ctx.db, scope.workspaceId, slug)) ? undefined : await documentMovedTo(ctx.db, scope.orgId, scope.workspaceId, slug);
     const now = moved?.split('/')[1] ?? slug;

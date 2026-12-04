@@ -1,8 +1,4 @@
-error doc-file-missing: page runbook reads evals/worlds/authoring/sample/pages/runbook.md, which the document does not carry (guide#doc-a-page-of-prose)
-  hint: Attach the page with the save (pages, path to Markdown), fix the path in `file`, or give the view its text
-error doc-unknown-target: page on-call points at what does not exist: box fraud-service (guide#doc-a-page-of-prose)
-  hint: Name a node id, a view id, a heading anchor, or an attached file that exists, here or as document>id in another document of the workspace, or remove the reference
-info doc-copied-fact: pages type facts their boxes carry: on-call#where types Address: 10.40.0.0/16 (box vnet), on-call#where types Region: eastus2 (box vnet), on-call#size types SKU: GP_Gen5_4 (box payments-db), on-call#size types Backup: 35 days (box payments-db)
+info doc-copied-fact: pages type facts their boxes carry: payments-guide>on-call#where types Address: 10.40.0.0/16 (box vnet), payments-guide>on-call#where types Region: eastus2 (box vnet), payments-guide>on-call#size types SKU: GP_Gen5_4 (box payments-db), payments-guide>on-call#size types Backup: 35 days (box payments-db)
   hint: Name the box with [[id]] instead; the reader sees its facts on the picture, and they stay true when the box changes
 info doc-box-unmentioned: no page names 2 boxes: customers, payments-db
   hint: Name each box in the page that explains it, with [[id]], or drop a box nothing explains
@@ -11,6 +7,4 @@ requests                81  1247x420  crossings=1 throughBoxes=0 labelOverlaps=0
   - 1 edge crossings; reorder children with arrange.order or move a relation to another view
   - 1 labels sit away from their own line
   - 1 labels have another line running through them
-on-call                100  1x1  crossings=0 throughBoxes=0 labelOverlaps=0
-runbook                100  1x1  crossings=0 throughBoxes=0 labelOverlaps=0
-errors found
+ok: 6 nodes, 4 relations, 1 views

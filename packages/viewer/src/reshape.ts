@@ -40,24 +40,35 @@ function flipped(s: Scope, box: BundleBox): Scope {
 
 export class Reshaper {
   private readonly scopes = new Map<string, Scope>();
-  private engine: LayoutEngine | undefined;
-  /** Node id to its number of children in the model, from the kit. */
-  private kids = new Map<string, number>();
+  /** One engine per document: this one's (under ''), and each document that lends a picture. */
+  private engines = new Map<string, LayoutEngine>();
+  /** Per document, node id to its number of children in the model, from the kit. */
+  private kids = new Map<string, Map<string, number>>();
 
   constructor(bundle: Bundle, private readonly source: EngineSource | undefined) {
     this.setBundle(bundle);
   }
 
-  /** A newer bundle: a new kit, so pictures laid out from the old one go. The reader's changes stay. */
+  /** A newer bundle: new kits, so pictures laid out from the old ones go. The reader's changes stay. */
   setBundle(bundle: Bundle): void {
-    this.engine?.close();
-    this.engine = bundle.kit && this.source ? new LayoutEngine(bundle.kit, this.source) : undefined;
-    this.kids = new Map((bundle.kit?.nodes ?? []).map((n) => [n.id, n.childIds.length]));
+    for (const e of this.engines.values()) e.close();
+    this.engines.clear();
+    this.kids.clear();
+    for (const [document, kit] of [['', bundle.kit] as const, ...(bundle.lent ?? []).map((l) => [l.document, l.kit] as const)]) {
+      if (!kit) continue;
+      if (this.source) this.engines.set(document, new LayoutEngine(kit, this.source));
+      this.kids.set(document, new Map(kit.nodes.map((n) => [n.id, n.childIds.length])));
+    }
   }
 
-  /** Whether a box is a group the reader can open, shut, or zoom into. */
-  canOpen(id: string): boolean {
-    return this.engine !== undefined && (this.kids.get(id) ?? 0) > 0;
+  private engine(base: BundleView | undefined): LayoutEngine | undefined {
+    return this.engines.get(base?.away?.document ?? '');
+  }
+
+  /** Whether a box of the picture is a group the reader can open, shut, or zoom into. */
+  canOpen(base: BundleView | undefined, id: string): boolean {
+    const document = base?.away?.document ?? '';
+    return this.engines.has(document) && (this.kids.get(document)?.get(id) ?? 0) > 0;
   }
 
   depth(base: BundleView): number {
@@ -92,23 +103,23 @@ export class Reshaper {
   /** The picture on hand for the view and zoom: the view itself when the reader changed nothing, else one laid out already. */
   ready(base: BundleView, zoom: string | undefined): BundlePicture | undefined {
     if (this.authored(base, zoom)) return base;
-    return this.engine?.peek(this.request(base, this.scope(base), zoom));
+    return this.engine(base)?.peek(this.request(base, this.scope(base), zoom));
   }
 
   /** The picture for the view and zoom, laid out now if need be. Undefined when no engine can draw it. */
   async picture(base: BundleView, zoom: string | undefined): Promise<BundlePicture | undefined> {
     if (this.authored(base, zoom)) return base;
-    return this.engine?.request(this.request(base, this.scope(base), zoom), true);
+    return this.engine(base)?.request(this.request(base, this.scope(base), zoom), true);
   }
 
   /** Lays out, ahead of the reader, every next step from the drawn picture: each group flipped, and each zoom. */
   prefetch(base: BundleView, drawn: BundlePicture, zoom: string | undefined): void {
-    const engine = this.engine;
+    const engine = this.engine(base);
     if (!engine) return;
     engine.dropLater();
     const s = this.scope(base);
     for (const b of drawn.boxes) {
-      if (!this.canOpen(b.id) || b.id === zoom) continue;
+      if (!this.canOpen(base, b.id) || b.id === zoom) continue;
       const next = flipped(s, b);
       if (b.kind !== 'leaf' && (zoom !== undefined || !isAuthored(next))) void engine.request(this.request(base, next, zoom), false);
       void engine.request(this.request(base, s, b.id), false);
@@ -126,7 +137,8 @@ export class Reshaper {
   private request(base: BundleView, s: Scope, zoom: string | undefined): PictureRequest {
     return {
       // A walkthrough on its own (a guest link to it alone) is its own base; the kit holds the view it plays over.
-      view: base.baseView ?? base.id,
+      // A lent picture is laid out by its own document's kit, under its id there.
+      view: base.away?.view ?? base.baseView ?? base.id,
       ...(s.detail !== undefined ? { detail: s.detail } : {}),
       open: [...s.open],
       shut: [...s.shut],

@@ -130,6 +130,10 @@ export interface BundleView extends BundlePicture {
   /** Decks: each slide's place in the stacked picture, its title, and its speaker notes. */
   readonly deck?: BundleDeck;
   readonly beside?: string;
+  /** A picture lent by another document of the workspace: the document, and the view's id there. Its own `id` is `document>view`, as a page names it. */
+  readonly away?: { readonly document: string; readonly view: string; /** A copy that stands alone holds the picture, so its link stays in the copy. */ readonly here?: boolean };
+  /** A page another document holds, in a copy of the document whose picture it walks: the slug its prose names that document's boxes with. */
+  readonly asDocument?: string;
   /** Roadmaps: the kind it draws, the look it opens on, and the milestone it ends at; the items come from the hub (VAN-3036). */
   readonly roadmap?: { readonly of: string; readonly look: 'lanes' | 'timeline' | 'path'; readonly toward?: string; readonly query?: string };
 }
@@ -181,6 +185,20 @@ export interface BundleHub {
   readonly theme?: 'system' | 'light' | 'dark';
   /** Who leases the document, a page, or a view of it, and since when (VAN-3066); none when nobody does. */
   readonly leases?: readonly BundleLease[];
+  /** The pages in other documents of the workspace read beside this one's pictures (VAN-3110). */
+  readonly stories?: readonly BundleStory[];
+  /** Views this document once held that another holds now, each with that document's path. */
+  readonly moved?: Readonly<Record<string, string>>;
+}
+
+/** A page of another document that walks a picture of this one. */
+export interface BundleStory {
+  /** The picture it walks, a view of this document. */
+  readonly view: string;
+  /** The document that holds the page, by its slug, and the page's view id there. */
+  readonly document: string;
+  readonly page: string;
+  readonly title: string;
 }
 
 /** A lease as the viewer shows it: who works on what, since when. */
@@ -222,6 +240,32 @@ export interface Bundle {
   readonly lazy?: boolean;
   /** What the viewer lays out with when a reader opens, shuts, or zooms into a group, or changes the depth. */
   readonly kit?: LayoutKit;
+  /** The pictures of other documents this one's pages are read beside (VAN-3110), with what each document lays them out with. */
+  readonly lent?: readonly BundleLent[];
+}
+
+/** What another document lends: the pictures a page here walks, and its layout kit. */
+export interface BundleLent {
+  readonly document: string;
+  readonly views: readonly BundleView[];
+  readonly kit?: LayoutKit;
+}
+
+/** The picture under a view: a walkthrough plays over its base view, a page is read beside the view it names, and any other view is its own. */
+export function baseOf(bundle: Bundle, view: BundleView): BundleView {
+  return pictureById(bundle, view.kind === 'walkthrough' ? view.baseView : view.beside) ?? view;
+}
+
+/** Where a lent picture opens: its own document, on that view. The address is relative, as a page's links to another document are. */
+export function lentHref(view: BundleView): string | undefined {
+  if (!view.away) return undefined;
+  return view.away.here ? `#${encodeURIComponent(view.id)}` : `${encodeURIComponent(view.away.document)}#${encodeURIComponent(view.away.view)}`;
+}
+
+/** A picture by the id a page or a walkthrough names it with: a view of this document, else one another document lends. */
+export function pictureById(bundle: Bundle, id: string | undefined): BundleView | undefined {
+  if (id === undefined) return undefined;
+  return bundle.views.find((v) => v.id === id) ?? bundle.lent?.flatMap((l) => l.views).find((v) => v.id === id);
 }
 
 /** Views in picker order: grouped by first appearance, in document order within a group. Parts stay out unless asked for. */
@@ -328,4 +372,11 @@ export function firstStepRect(view: BundleView | undefined): { x: number; y: num
   if (!bs.length) return undefined;
   const x = Math.min(...bs.map((b) => b.x)), y = Math.min(...bs.map((b) => b.y));
   return { x, y, w: Math.max(...bs.map((b) => b.x + b.w)) - x, h: Math.max(...bs.map((b) => b.y + b.h)) - y };
+}
+
+/** Where a link by hash goes when it names a view another document holds now; undefined when this document shows it. */
+export function movedHref(bundle: Bundle, hash: string): string | undefined {
+  const view = decodeURIComponent(hash.replace(/^#/, '').split(/[/?]/)[0] ?? '');
+  const to = view && !bundle.views.some((v) => v.id === view) ? bundle.hub?.moved?.[view] : undefined;
+  return to !== undefined ? `${to}${hash}` : undefined;
 }

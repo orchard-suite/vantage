@@ -85,13 +85,16 @@ that says what you found. Then do what they answer:
    the pictures lack. Drop the pins once a view lays out well on its own.
    Greenfield: read the entry points, manifests, deploy files, and
    workflows, and write the brief with `vantage-brief`.
-6. Write the document with `vantage-author`: the views, and the first
-   pages (an overview, a guide per main flow, a runbook), with the docs
-   block: `kind: system`, `repository`, the `audience` the person names,
-   the `pages` you wrote, and `checks: [no-copied-facts,
-   sections-name-boxes]`. Tie every box and every section to the files
-   you read it from at the head commit (`evidence`), then add `evidence`
-   to `checks`. Every save checks the whole document and refuses errors.
+6. Write the set with `vantage-author`: the diagram with its views,
+   and the first pages (an overview, a guide per main flow, a runbook)
+   in a pages document beside it. Give the diagram the docs block:
+   `kind: system`, `repository`, the `audience` the person names, the
+   `pages` you wrote, each as `document>page`, and `checks:
+   [no-copied-facts, sections-name-boxes]`. Tie every box to the files
+   you read it from at the head commit (`evidence` in the diagram) and
+   every section the same way (`evidence` in the pages document), then
+   add `evidence` to `checks`. Every save checks the whole document and
+   refuses errors.
 7. Save it to the workspace, and validate it by address until it is
    clean and its notes are worked.
 8. Write the pointer. The `hub` (the address of the link the save gave)

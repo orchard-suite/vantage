@@ -40,10 +40,10 @@ correct the story while it is still cheap.
    it answers, the view it walks (`beside`) or embeds, the boxes each
    section names, and its anchors. Usual pages: an overview, a guide per
    main flow, a runbook, a reference. A page never repeats a box's facts;
-   it names the box. Say where each page lives: in the diagram's document
-   when it walks its pictures, else in a pages document of its own in the
-   same workspace; a deck is always a document of its own
-   (`guide#where-a-page-or-deck-lives`).
+   it names the box. Say where each page lives: every page is in a
+   pages document of its own in the diagram's workspace, and one that
+   walks a picture names it (`beside: diagram>view`); a deck is always a
+   document of its own (`guide#where-a-page-or-deck-lives`).
 7. Show the brief to the operator as two short tables: views (view,
    question, answer, gesture, hero) and pages (page, reader, question,
    view). Ask only about what changes the work.

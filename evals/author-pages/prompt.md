@@ -41,4 +41,4 @@ views:
     include: { tags: [requests] }
 ```
 
-Then add a guide page for on-call engineers, kept beside the requests view, that explains how a payment flows, where the API runs and on what network, how big the database is, and what to check when a charge fails. Validate the document with the Vantage tools, and render the requests view to look at it, before you finish.
+Then add a guide page for on-call engineers, read beside the requests view, that explains how a payment flows, where the API runs and on what network, how big the database is, and what to check when a charge fails. Validate what you saved with the Vantage tools, and render the requests view to look at it, before you finish.

@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { testApp, withReader, headVersionOf } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
+import { carriedBundle, storedBundle } from './derived.ts';
+import { documentById, headVersion } from './repo.ts';
 import { outline } from '../text/outline.ts';
 import { parseAddress } from '../text/address.ts';
 
@@ -63,9 +65,40 @@ describe('references across a workspace (VAN-3040)', () => {
     expect((await create({ yaml: GUIDE, pages: { 'pages/guide.md': PAGE } })).status).toBe(201);
     await worker.drain();
     const entry = await entryOf(t, me.headers, `/w/${slug}/guide/api`, 'guide');
-    expect(entry).toContain('class=\\"v-away\\" data-document=\\"map\\" href=\\"map#seam/catalog\\" title=\\"Every service and who owns it.\\">Catalog</a>');
+    expect(entry).toContain('class=\\"v-away\\" data-document=\\"map\\" data-box=\\"catalog\\" href=\\"map#seam/catalog\\" title=\\"Every service and who owns it.\\">Catalog</a>');
     expect(entry).toContain('href=\\"map#seam/catalog\\">the seam</a>');
     expect(entry).toContain('<figure class=\\"v-figure v-fig-away\\" data-document=\\"map\\" data-view=\\"seam\\"><a class=\\"v-figure-pic\\" href=\\"map#seam\\"><svg');
+  });
+
+  test('a page is read beside a picture of another document, and the save checks the picture is there (VAN-3110)', async () => {
+    const { t, me, slug, create, worker } = await setup();
+    const story = (beside: string) => `title: Story\nviews:\n  - { id: story, kind: doc, title: The Story, beside: "${beside}", file: pages/story.md }\n`;
+    const gone = await create({ yaml: story('map>nope'), pages: { 'pages/story.md': 'The [[map>catalog]].' } });
+    expect(gone.status).toBe(422);
+    expect(String(gone.body['error'])).toContain('view map>nope');
+    expect((await create({ yaml: story('map>seam'), pages: { 'pages/story.md': 'The [[map>catalog]].' } })).status).toBe(201);
+    await worker.drain();
+    const entry = JSON.parse(await entryOf(t, me.headers, `/w/${slug}/story/api`, 'story')) as { beside?: string };
+    expect(entry.beside).toBe('map>seam');
+    const links = await t.ctx.db.query<{ kind: string; ref: string }>("select l.kind, l.ref from document_links l join documents d on d.id = l.document_id where d.slug = 'story' order by l.kind");
+    expect(links).toEqual([{ kind: 'beside', ref: 'seam' }, { kind: 'box', ref: 'catalog' }]);
+    // The diagram's readers hear of the page as the picture's Story.
+    const res = await t.app.request(`/w/${slug}/map/api/bundle`, { headers: me.headers });
+    const map = withReader(res, (await res.json()) as Record<string, unknown>) as unknown as { hub: { stories?: unknown } };
+    expect(map.hub.stories).toEqual([{ view: 'seam', document: 'story', page: 'story', title: 'Story' }]);
+    // A copy that stands alone carries both sides: the page's holds the picture, the diagram's holds the page.
+    const copy = async (doc: string): Promise<{ views: { id: string; beside?: string; asDocument?: string }[]; lent?: { document: string; views: { id: string; away: unknown }[] }[] }> => {
+      const d = (await t.ctx.db.query<{ id: string }>('select id from documents where slug = $1', [doc]))[0]!;
+      const head = (await headVersion(t.ctx.db, (await documentById(t.ctx.db, d.id))!))!;
+      return JSON.parse(await carriedBundle(t.ctx, head, (await storedBundle(t.ctx, head))!.bundle));
+    };
+    const page = await copy('story');
+    expect(page.lent?.map((l) => [l.document, l.views.map((v) => [v.id, v.away])])).toEqual([['map', [['map>seam', { document: 'map', view: 'seam', here: true }]]]]);
+    const diagram = await copy('map');
+    expect(diagram.views.filter((v) => v.asDocument !== undefined).map((v) => [v.id, v.beside, v.asDocument])).toEqual([['story>story', 'seam', 'map']]);
+    // Taking the walked picture away names the page that reads beside it.
+    const cut = await t.json(`/api/v1/workspaces/${slug}/documents/map`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ yaml: MAP('Catalog', false), expectedVersion: await headVersionOf(t, slug, 'map') }) });
+    expect(cut.body['brokenLinks']).toEqual([{ document: `${slug}/story`, view: 'story', kind: 'beside', ref: 'seam' }]);
   });
 
   test('a save refuses a reference to what another document does not hold, or to a document the workspace does not hold', async () => {
@@ -127,5 +160,29 @@ describe('references across a workspace (VAN-3040)', () => {
     const reach = await create({ yaml: GUIDE, pages: { 'pages/guide.md': 'The [[far>catalog]].' } });
     expect(reach.status).toBe(422);
     expect(String(reach.body['error'])).toContain('document far');
+  });
+});
+
+describe('a diagram\'s docs contract counts the pages of other documents (VAN-3110)', () => {
+  const HELD = `${MAP()}docs:\n  kind: system\n  pages: ["story>story"]\n  checks: [name-every-box]\n`;
+  const story = 'title: Story\nviews:\n  - { id: story, kind: doc, title: The Story, beside: "map>seam", file: pages/story.md }\n';
+  const BOTH = 'The [[map>users]] read the [[map>catalog]].';
+
+  test('the contract is met by a page elsewhere, and a save of that page that would break it saves nothing', async () => {
+    const { t, me, slug, create } = await setup();
+    const put = async (doc: string, body: Record<string, unknown>) => t.json(`/api/v1/workspaces/${slug}/documents/${doc}`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ ...body, expectedVersion: await headVersionOf(t, slug, doc) }) });
+    // With no page yet the contract cannot be met: the page it asks for is nowhere, and no page names a box.
+    const early = await put('map', { yaml: HELD });
+    expect(early.status).toBe(422);
+    expect(String(early.body['error'])).toContain('docs-page-missing');
+    expect((await create({ yaml: story, pages: { 'pages/story.md': BOTH } })).status).toBe(201);
+    expect((await put('map', { yaml: HELD })).status).toBe(200);
+    // The page drops the only mention of a box: the diagram's contract would fail, so the page does not save.
+    const drop = await put('story', { yaml: story, pages: { 'pages/story.md': 'Only the [[map>catalog]].' } });
+    expect(drop.status).toBe(422);
+    expect(String(drop.body['error'])).toContain('docs contract');
+    expect(String(drop.body['error'])).toContain('users');
+    // A change that leaves the contract whole saves.
+    expect((await put('story', { yaml: story, pages: { 'pages/story.md': `${BOTH} And again.` } })).status).toBe(200);
   });
 });

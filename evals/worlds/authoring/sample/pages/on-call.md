@@ -1,6 +1,6 @@
 ## How a payment flows {#flow}
 
-A customer pays through [[checkout-api]], which charges [[card-processor]].
+A customer pays through [[payments>checkout-api]], which charges [[payments>card-processor]].
 
 ## Where it runs {#where}
 
@@ -12,7 +12,7 @@ The database is a GP_Gen5_4 with 35 days of backups.
 
 ## When a charge fails {#fails}
 
-Look at [[retry-queue]] and [[fraud-service]].
+Look at [[payments>retry-queue]] and [[payments>fraud-service]].
 
 ## Escalation {#escalation}
 

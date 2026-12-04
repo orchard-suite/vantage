@@ -9,9 +9,10 @@
 import { assetRefs, citableRef, glossaryProblems, parseGlossary, type Diagnostic, type KeyLinks, type Model, type ResolvedProseView, type ResolvedView } from '@vantage/model';
 import { assetHref, mimeOf, type AssetSource, type DeckResources } from './hrefs.ts';
 import { renderDoc, type DocAway, type DocPage } from './doc.ts';
-import { awayBox, awayHref, awayPicture, awayView, type AwaySource } from './away.ts';
+import { awayBox, awayHref, awayPicture, awayView, splitAway, type AwaySource } from './away.ts';
 import type { ThemeName } from './theme.ts';
 import { docCoverage } from './doc-coverage.ts';
+import { readerPages } from './doc-readers.ts';
 import { deckFiles } from './deck/deck.ts';
 import type { Json } from './picture.ts';
 
@@ -101,7 +102,7 @@ function awayMissing(page: DocPage, away: AwaySource | undefined): string[] {
   for (const m of page.away) {
     const model = away.model(m.document);
     if (!model) {
-      out.push(`document ${m.document} (no document of this workspace has that slug)`);
+      if (!away.partial) out.push(`document ${m.document} (no document of this workspace has that slug)`);
       continue;
     }
     const at = `${m.document}>`;
@@ -116,6 +117,16 @@ function awayMissing(page: DocPage, away: AwaySource | undefined): string[] {
     else if (m.targetKind === 'anchor' && m.target !== undefined && !awayHeadings(away, m.document, m.id)?.some((h) => h.id === m.target)) out.push(`heading ${m.target} of ${at}${m.id}`);
   }
   return out;
+}
+
+/** The picture a page walks in another document, when it is not there or is no picture; nothing when no source says what the workspace holds. */
+function besideMissing(view: DocView, away: AwaySource | undefined): string[] {
+  const at = view.beside !== undefined ? splitAway(view.beside) : undefined;
+  if (!at || !away) return [];
+  if (!away.model(at.document)) return away.partial ? [] : [`document ${at.document} (no document of this workspace has that slug)`];
+  const walked = awayView(away, at.document, at.ref);
+  if (!walked) return [`view ${view.beside}`];
+  return walked.kind === 'doc' || walked.kind === 'deck' || walked.kind === 'roadmap' || walked.kind === 'walkthrough' ? [`view ${view.beside} as the picture beside the page`] : [];
 }
 
 /** Boxes, views, headings, and files the pages point at that do not exist, here or in another document of the workspace, picture paths that leave the document, and how well the pages cover the model. */
@@ -150,12 +161,20 @@ export function docDiagnostics(model: Model, res: { readonly assets?: AssetSourc
       else if (l.kind === 'node' && l.target !== undefined && !model.nodes.has(l.target)) found.push(`box ${l.target} in view ${l.view}`);
       else if (l.kind === 'anchor' && l.target !== undefined && !pages.get(l.view)?.headings.some((h) => h.id === l.target)) found.push(`heading ${l.target} of ${l.view}`);
     }
-    found.push(...awayMissing(page, res.away));
+    found.push(...awayMissing(page, res.away), ...besideMissing(view, res.away));
     if (!found.length) continue;
     const listed = found.slice(0, LISTED).join(', ') + (found.length > LISTED ? ` and ${found.length - LISTED} more` : '');
     out.push({ severity: 'error', code: 'doc-unknown-target', message: `page ${id} points at what does not exist: ${listed}`, hint: 'Name a node id, a view id, a heading anchor, or an attached file that exists, here or as document>id in another document of the workspace, or remove the reference' });
   }
-  return [...out, ...glossaryDiagnostics(model, assets), ...elsewhere(model, pages), ...docCoverage(model, pages)];
+  // The contract's pages in other documents (VAN-3110): each asked for by name is there, and the checks read them.
+  const away = res.away;
+  (model.docs?.pages ?? []).forEach((id, i) => {
+    const at = splitAway(id);
+    if (!at || !away || awayView(away, at.document, at.ref)?.kind === 'doc') return;
+    out.push({ severity: 'error', code: 'docs-page-missing', message: `the contract asks for page ${id}, and ${away.model(at.document) ? `document ${at.document} has no doc view ${at.ref}` : `no document of this workspace has the slug ${at.document}`}`, path: `docs.pages[${i}]`, hint: 'Write the page in that document as a kind: doc view, or take it out of docs.pages' });
+  });
+  const readers = readerPages(model, away, (theirs, document) => docPages(theirs, away?.resources(document).assets));
+  return [...out, ...glossaryDiagnostics(model, assets), ...elsewhere(model), ...docCoverage(model, pages, readers)];
 }
 
 /** A picture of the model: any view but a page, a deck, or a roadmap. */
@@ -164,24 +183,16 @@ export function isPictureView(v: ResolvedView): boolean {
 }
 
 /**
- * A page in a diagram's document that names none of its boxes and none of
- * its pictures is about something else: a document of its own, linking to
- * the diagram, reads better and keeps the diagram's document to its
- * subject (VAN-3041). A page that walks a picture (`beside`), or one the
- * document's docs contract requires, stays.
+ * A document holds one form (VAN-3110): a diagram holds its model and its
+ * pictures, and a page is a document of its own that names the diagram's
+ * boxes and walks its pictures from there. A page in a diagram's document
+ * is the old shape, and the check names the move.
  */
-function elsewhere(model: Model, pages: ReadonlyMap<string, DocPage>): Diagnostic[] {
-  const pictures = new Set(model.views.filter(isPictureView).map((v) => v.id));
-  if (!pictures.size) return [];
-  // A page the document's docs contract requires belongs to it by that contract.
-  const required = new Set(model.docs?.pages ?? []);
-  const out: Diagnostic[] = [];
-  for (const v of model.views) {
-    const page = v.kind === 'doc' && v.beside === undefined && !required.has(v.id) ? pages.get(v.id) : undefined;
-    if (!page || page.nodes.length || page.figures.some((f) => pictures.has(f)) || page.links.some((l) => pictures.has(l.view))) continue;
-    out.push({ severity: 'warning', code: 'doc-elsewhere', message: `page ${v.id} names none of this document's boxes or pictures`, path: `views.${v.id}`, hint: 'A page about another subject is a document of its own; move it there and link back with [[document>box]]' });
-  }
-  return out;
+function elsewhere(model: Model): Diagnostic[] {
+  if (!model.views.some(isPictureView)) return [];
+  return model.views
+    .filter((v) => v.kind === 'doc')
+    .map((v) => ({ severity: 'warning' as const, code: 'doc-elsewhere', message: `page ${v.id} sits in a diagram's document, and a document holds one form`, path: `views.${v.id}`, hint: 'Move the page to a document of its own: name this document\'s boxes as [[document>box]] and keep a picture beside it with beside: document>view' }));
 }
 
 /** A glossary page's terms that one word names twice, and terms that say nothing (VAN-3099). */

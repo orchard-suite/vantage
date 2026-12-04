@@ -8,7 +8,7 @@
 import { stylesFor } from './styles.ts';
 import { deckDataFor, type DeckDataRead } from './deck-data.ts';
 import { htmlSlidesFor } from './html-slides.ts';
-import { awayInputs } from './away.ts';
+import { awayInputs, readerSlugs } from './away.ts';
 import { ARTIFACT_DIR, isDocumentPath, type Model } from '@vantage/model';
 import { LayeredIconSource, MapAssetSource, fileTypeOf, modelResources, type Resources } from '@vantage/render';
 import { defaultIcons } from '@vantage/server';
@@ -133,8 +133,9 @@ export async function resourceInputs(ctx: AppContext, scope: { orgId: string; wo
   const drawn = drawnFrom(scope.attachments).filter((a) => !/\.md$/i.test(a.path));
   const key = `${drawn.map((a) => `${a.path}=${a.hash}`).join(',')}|${pack.key}`;
   // The other documents of the workspace its pages and decks name (VAN-3040); each view's digest reads what it takes from them.
-  const others = scope.yaml !== undefined ? await awayInputs(ctx, { orgId: scope.orgId, workspaceId: scope.workspaceId, self: scope.self, yaml: scope.yaml, files }) : {};
-  const away = { ...(Object.keys(others).length ? { others } : {}), ...(scope.self !== undefined ? { self: scope.self } : {}) };
+  const readers = scope.yaml !== undefined ? await readerSlugs(ctx, { workspaceId: scope.workspaceId, self: scope.self, yaml: scope.yaml }) : [];
+  const others = scope.yaml !== undefined ? await awayInputs(ctx, { orgId: scope.orgId, workspaceId: scope.workspaceId, self: scope.self, yaml: scope.yaml, files, readers }) : {};
+  const away = { ...(Object.keys(others).length ? { others } : {}), ...(scope.self !== undefined ? { self: scope.self } : {}), ...(readers.length ? { readers } : {}) };
   const slug = scope.yaml !== undefined && /kind:\s*deck/.test(scope.yaml) ? (await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [scope.workspaceId]))[0]?.slug : undefined;
   if (slug === undefined) return { files, icons: pack.icons, key, ...away };
   const styles = await stylesFor(ctx, scope.orgId, slug, scope.yaml!);

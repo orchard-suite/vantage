@@ -3,11 +3,12 @@
  * a slide writes `document>ref` with the words it uses for its own
  * document: `[[map>catalog]]`, `view:map>seam`, `view:map>seam/catalog`,
  * `view:map>guide#scale`. Who renders it says what the workspace holds
- * through an {@link AwaySource}; with none (a file on disk), a reference
- * is drawn as a plain link and left for the hub to check.
+ * through an {@link AwaySource}: the hub, or the folder a file on disk
+ * sits in. A reference to a document the source does not hold is drawn
+ * as a plain link; a folder leaves it for the hub to check.
  */
 import { computeVisible, figureOf, layoutView } from '@vantage/layout';
-import type { Model, ResolvedView } from '@vantage/model';
+import { splitAway, type AwayRef, type Model, type ResolvedView } from '@vantage/model';
 import type { Resources } from './hrefs.ts';
 import { renderSvg } from './render-svg.ts';
 import type { ThemeName } from './theme.ts';
@@ -18,23 +19,15 @@ export interface AwaySource {
   model(document: string): Model | undefined;
   /** What a view of that document is drawn with: its icons, and its pictures. */
   resources(document: string): Resources;
+  /** The slug of the document being read, when it has one. */
+  readonly self?: string | undefined;
+  /** The other documents whose pages name this one: the pages its docs contract counts (VAN-3110). */
+  readers?(): readonly string[];
+  /** The source sees only some of the workspace (a folder on a disk): a document it lacks is left for the hub to check. */
+  readonly partial?: boolean;
 }
 
-/** A reference as written, split at its document: `map>seam/catalog` is `map` and `seam/catalog`. */
-export interface AwayRef {
-  readonly document: string;
-  readonly ref: string;
-}
-
-const SLUG = /^[a-z0-9][a-z0-9-]*$/i;
-
-/** The document a reference names and what it names there, or undefined for a reference to its own document. */
-export function splitAway(ref: string): AwayRef | undefined {
-  const at = ref.indexOf('>');
-  if (at <= 0) return undefined;
-  const document = ref.slice(0, at).trim();
-  return SLUG.test(document) ? { document, ref: ref.slice(at + 1).trim() } : undefined;
-}
+export { splitAway, type AwayRef };
 
 /** The viewer's address of another document, opened on a view and a box or heading in it. */
 export function awayHref(document: string, view?: string, target?: string): string {
