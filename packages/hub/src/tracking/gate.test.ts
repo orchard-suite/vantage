@@ -105,3 +105,49 @@ describe('who may approve (VAN-2013)', () => {
     expect(checkMove(review(false)!, waiting({ userId: null, agentId: null, at: '2026-01-02T00:00:00.000Z' }), 'done', ada, new Map(), {}).ok).toBe(true);
   });
 });
+
+/** The owner stands in for a holder nobody is (VAN-3117), and a close made that way says why. */
+describe('the owner closes work nobody holds', () => {
+  const work = kindOf(parseDocumentText(`title: Work
+kind: { prefix: WK, name: Work, lifecycle: flow }
+views:
+  - id: flow
+    kind: lifecycle
+    title: How work moves
+    states:
+      - { id: doing, text: Doing, class: in-progress }
+      - { id: review, text: In review, class: in-progress }
+      - { id: done, text: Done, class: done }
+    moves:
+      - { from: doing, to: review, label: ask for review, who: [holder], needs: [note] }
+      - { from: doing, to: done, label: finish, who: [holder] }
+      - { from: review, to: done, label: approve, who: [owner], approval: true, independent: true }
+`).document!)!;
+  const owned = (over: Partial<ItemState> = {}): ItemState => item({ key: 'WK-1', state: 'doing', class: 'in-progress', owner: { kind: 'user', id: 'ada' }, ...over });
+
+  test('the owner finishes an item nobody holds with a note, and is refused without one', () => {
+    expect(openMoves(work, owned(), person, new Map()).find((o) => o.to === 'done')?.needs).toEqual(['note']);
+    const bare = checkMove(work, owned(), 'done', person, new Map(), {});
+    expect(bare.ok).toBe(false);
+    if (!bare.ok) expect(bare.say).toBe('Say why it is done.');
+    expect(checkMove(work, owned(), 'done', person, new Map(), { note: 'The check is green and the alert is live.' }).ok).toBe(true);
+  });
+
+  test('a move short of done needs only what it always needs', () => {
+    expect(openMoves(work, owned(), person, new Map()).find((o) => o.to === 'review')?.needs).toEqual(['note']);
+  });
+
+  test('a holder finishes with no note, and a held item is never the owner\'s to finish', () => {
+    expect(checkMove(work, owned({ holders: ['ada'] }), 'done', person, new Map(), {}).ok).toBe(true);
+    expect(checkMove(work, owned({ holders: ['grace'] }), 'done', person, new Map(), { note: 'done' }).ok).toBe(false);
+  });
+
+  test('someone who is not the owner never stands in', () => {
+    expect(checkMove(work, owned({ owner: { kind: 'user', id: 'grace' } }), 'done', person, new Map(), { note: 'done' }).ok).toBe(false);
+  });
+
+  test('standing in opens no approval the owner may not make', () => {
+    const reviewed = owned({ state: 'review', workedBy: ['ada'], workedIn: { ada: 'doing' } });
+    expect(checkMove(work, reviewed, 'done', person, new Map(), { note: 'looks right' }).ok).toBe(false);
+  });
+});

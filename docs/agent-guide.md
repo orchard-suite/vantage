@@ -2520,6 +2520,12 @@ views:
 - `who` names `author` (anyone who writes the workspace, the default),
   `holder`, `asker`, `owner` (the person or team that answers for the
   item), or a role the kind declares.
+  While nobody holds or claims an item, its owner stands in for the
+  holder (VAN-3117): a `holder` move is open to them, and to an agent
+  acting for them in their session. A move into done made that way
+  needs a note that says why the work is done, so the Desk's "It
+  shipped. Is it done?" card closes it with the owner's reason.
+  Standing in opens no approval and makes nobody a worker of the item.
 - `needs` is `note`, `revision` (the content revision the move is about),
   `owner` or `scope` (named on the item first), `label:<name>` (a label
   that must be set first), or `link:<rel>` (a link the item must have,
@@ -3622,14 +3628,20 @@ policy.
     - { id: c4, do: order, item: PLAN-2, place: first }
     - { id: c5, do: link, item: PLAN-3, rel: waits-on, target: PLAN-1 }
     - { id: c6, do: drop, item: PLAN-7, note: Nobody reads them. }
+    - { id: c7, do: report, item: SW-12, note: The cache warms on deploy and its release shipped., proof: [SW-9] }
   ```
   ````
 
   `do` is `create` (a new item: kind, title, labels, parent, body),
   `label` (a label or a date; `to: null` takes it away), `horizon`,
   `order` (`place` as in `vantage_item`), `link` (`remove: true` takes
-  one away), or `drop` (to the parked state its lifecycle's drop
-  reaches). Each change resolves against the plan when it is written,
+  one away), `drop` (to the parked state its lifecycle's drop
+  reaches), or `report` (VAN-3118: the item reported done, with a
+  `note` that says why, required, and `proof`, each as a `proof` link
+  takes it). Accepting a report links its proof and makes the item's
+  move into done as the person who accepts, through the gate: they
+  stand in for a holder nobody is, and the item is attested until its
+  proof certifies it. Each change resolves against the plan when it is written,
   and one that names nothing there, or a value its kind refuses, is
   refused with its id.
 - It records the plan it was made against: each item it changes, at its
@@ -4423,6 +4435,79 @@ the run has:
 | It holds | `vantage_item` `{"item": "SW-12", "holds": {"change": "...", "version": "...", "note": "..."}}` | `POST /items/SW-12/holds` `{"change": "...", "version": "...", "note": "..."}` |
 | It does not | `vantage_item` `{"item": "SW-12", "move": "shaping", "note": "..."}` | `POST /items/SW-12/move` `{"to": "shaping", "note": "..."}` |
 | Leave a note | `vantage_item` `{"item": "SW-12", "note": "..."}` | `POST /items/SW-12/notes` `{"text": "..."}` |
+
+An HTTP write sends an `Idempotency-Key` header.
+
+### The close-shipped job
+
+The close-shipped job is a workspace job (guide#jobs) that checks
+shipped work nobody reported done (VAN-3118). It finds the workspace's
+unreported items (`is: unreported`: in progress, nobody holds them, and
+a release carries every commit that names them), judges each one's Done
+when against what the hub holds, and files one proposal for each owner
+with a `report` change for each item it finds done. An estate's runtime
+runs it from a short template that points here, so this topic is the
+job's whole instruction. It acts as its template's own agent, in its
+install's workspace alone. Run now runs it at once; a trigger runs it
+again only when something changed.
+
+**What it does:**
+
+1. List the work: `?is: unreported`. A long list comes in pages. Work a
+   page at a time and stop at your budget: what you leave stays on its
+   owner's Desk, and nothing is lost.
+2. For each item, read its card (`SW-12`), its criteria (`SW-12#criteria`),
+   its runs (`SW-12#runs`), its notes (`SW-12#notes`), and its links
+   (`SW-12#links`). The card's `proof:` line says what proof it names and
+   whether a release carries it.
+3. Judge each line of its Done when. A line is met when something the
+   hub holds shows it: a ticked criterion with its evidence, a run's
+   evidence for that line, a note with a link that shows it, a proof
+   item that is done, or the release for a line that only asks for the
+   change to ship. A line that asks for something only a live system or
+   a portal shows is not met by a commit; leave it open and say what a
+   person must look at. An item with no Done when is judged by its title
+   and body against its runs and commits.
+4. Sort the items into two lists, by owner (the card's `owner:`):
+   - **Done:** every line met. Its note says, in a sentence or two, what
+     shows each line, for a person on a phone. Its proof is what you
+     cite that is not already linked: item keys, and commits as
+     `commit:<host/owner/name>@<sha>`.
+   - **Not shown:** any line open. Say which line, and what is missing.
+5. For each owner with an item done, file one proposal in the kind whose
+   base is `proposal` (`GET /kinds`), owned by that owner: title
+   `Close <n> shipped items`, a short body, and a `proposal` block
+   whose reason names the items not shown and what each lacks, and whose
+   changes are one `report` per item done (guide#delegations-and-proposals).
+   An owner with nothing done gets no proposal.
+6. End with a summary: how many it checked, how many it proposed to
+   close, and each proposal's link.
+
+**Its rules.**
+
+- **It only proposes.** It never moves, claims, holds, or edits an item,
+  and never accepts a proposal, whatever the install's acts say. The
+  owner's acceptance is the close.
+- **Evidence only.** Each note names what shows the work done. A commit
+  shows that code shipped, not that a line is met.
+- **One proposal per owner per run.** An open proposal of its own that
+  already reports an item is left as it stands; that item is skipped.
+- **Small.** Read the list and each item's parts, and nothing else
+  unless a link points to it.
+
+The install's meter counts its runs, their cost, and how many of its
+proposals people accepted and declined (`installs/<id>`).
+
+**Its calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
+the run has:
+
+| Step | Hub's tools | HTTP |
+|---|---|---|
+| List the work | `vantage_outline ?is: unreported` | `GET /items?query=is%3A%20unreported` |
+| Read an item | `vantage_read SW-12`, `SW-12#criteria`, `#runs`, `#notes`, `#links` | `GET /text/read?address=SW-12` (or `SW-12%23criteria`) |
+| Its own open proposals | `vantage_outline ?base: proposal state: open` | `GET /items?query=base%3A%20proposal%20state%3A%20open` |
+| The proposal kind | `vantage_outline` the workspace | `GET /kinds` |
+| File a proposal | `vantage_write` to the kind, with `owner:` | `PUT /items` `{"kind": "PROP", "title": "...", "owner": "<owner>", "body": "..."}` |
 
 An HTTP write sends an `Idempotency-Key` header.
 

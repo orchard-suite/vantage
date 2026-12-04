@@ -16,6 +16,7 @@ const KINDS = [
   'title: Shop plan\nkind: { prefix: PLAN, name: Shop plan, base: roadmap-item }\nviews: []\n',
   'title: Shop milestones\nkind: { prefix: PLANM, name: Shop milestones, base: milestone }\nviews: []\n',
   'title: Shop proposals\nkind: { prefix: PROP, name: Shop proposals, base: proposal }\nviews: []\n',
+  'title: Shop work\nkind: { prefix: SHOPW, name: Shop work, base: work-item }\nviews: []\n',
 ];
 
 const scope = (id: string, parent?: string, steward?: string) => ({ id, name: id, kind: 'team', ...(parent ? { parent } : {}), ...(steward ? { steward } : {}), facets: [], profile: {}, topics: {} });
@@ -114,5 +115,32 @@ describe('proposals', () => {
     expect((await refusal(move(t.ctx, bot, 'PROP-1', { to: 'declined', note: 'No.' }, 'd1'))).message).toContain('for people only');
     expect((await move(t.ctx, ada.principal, 'PROP-1', { to: 'declined', note: 'The reports still have readers.' }, 'd2')).line).toContain('PROP-1 moved open → declined');
     expect((await findItem(t.ctx, ada.principal, 'PLAN-3')).item.state).toBe('planned');
+  });
+
+  test('a report change closes shipped work nobody holds: its owner accepts it, the proof links, and the item is done on their word (VAN-3118)', async () => {
+    const { t, ada, bot } = await seeded();
+    await put(t.ctx, ada.principal, { kind: 'SHOPW', title: 'Alert on a price change', body: 'Alert when a price moves.\n\n## Done when\n\n- The alert is live.\n' }, 'w1');
+    await move(t.ctx, ada.principal, 'SHOPW-1', { to: 'doing' }, 'w2');
+    const report = (note: string) => proposal(`  - { id: c1, do: report, item: SHOPW-1, note: ${note}, proof: [PLAN-1] }`, 'Shipped and nobody reported it done.');
+    expect((await refusal(put(t.ctx, bot, { kind: 'PROP', title: 'Close shipped work', body: report("''") }, 'p0'))).message).toContain('a report says why the work is done');
+    await put(t.ctx, bot, { kind: 'PROP', title: 'Close shipped work', body: report('The alert rule is live and its release shipped.') }, 'p1');
+    expect((await itemPart(t.ctx, ada.principal, 'PROP-1', 'diff'))!).toContain('c1  SHOPW-1 reported done: doing → done (The alert rule is live and its release shipped.), proof PLAN-1');
+    expect((await runAction(t.ctx, ada.principal, { item: 'PROP-1', accept: true })).line).toContain('accepted 1 of 1 change');
+    const w = (await findItem(t.ctx, ada.principal, 'SHOPW-1')).item;
+    expect(w.state).toBe('done');
+    expect(w.grade).toBe('attested');
+    const plan1 = (await findItem(t.ctx, ada.principal, 'PLAN-1')).item.id;
+    expect(w.links.some((l) => l.rel === 'proof' && l.target === plan1)).toBe(true);
+    expect((await history(t.ctx, await findItem(t.ctx, ada.principal, 'SHOPW-1'))).lines.join('\n')).toContain('The alert rule is live and its release shipped.');
+  });
+
+  test('a report on work its accepter does not answer for is refused, and the work stays where it was', async () => {
+    const { t, ada, bot } = await seeded();
+    await t.bearer('bob');
+    await put(t.ctx, ada.principal, { kind: 'SHOPW', title: 'Warm the cache', owner: 'bob@example.com' }, 'w1');
+    await move(t.ctx, ada.principal, 'SHOPW-1', { to: 'doing' }, 'w2');
+    await put(t.ctx, bot, { kind: 'PROP', title: 'Close it', body: proposal('  - { id: c1, do: report, item: SHOPW-1, note: It shipped. }') }, 'p1');
+    expect((await refusal(runAction(t.ctx, ada.principal, { item: 'PROP-1', accept: true }))).message).toContain('cannot be reported done');
+    expect((await findItem(t.ctx, ada.principal, 'SHOPW-1')).item.state).toBe('doing');
   });
 });

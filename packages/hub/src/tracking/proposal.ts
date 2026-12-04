@@ -16,6 +16,8 @@ import { badRequest, HttpError } from '../http.ts';
 import { findItem, type Found } from './access.ts';
 import { kindByPrefix, rootOf, stateOf, type KindDef, type KindRow } from './kinds.ts';
 import { heldLink, linkTarget } from './links.ts';
+import { openCriteria } from './criteria.ts';
+import { bodyOf } from './read.ts';
 import { horizonOf, type Place } from './rank.ts';
 import { checkLabels } from './labels.ts';
 import { LINK_RELS, WRITTEN_TITLE_MAX, type ItemState, type LabelValue, type LinkRel } from './state.ts';
@@ -36,6 +38,7 @@ const ChangeSchema = z.discriminatedUnion('do', [
   z.object({ id: Id, do: z.literal('order'), item: z.string(), place: PlaceSchema }).strict(),
   z.object({ id: Id, do: z.literal('link'), item: z.string(), rel: z.enum(LINK_RELS), target: z.string(), remove: z.boolean().optional() }).strict(),
   z.object({ id: Id, do: z.literal('drop'), item: z.string(), note: z.string().max(4_000).optional() }).strict(),
+  z.object({ id: Id, do: z.literal('report'), item: z.string(), note: z.string().trim().min(1, 'a report says why the work is done').max(4_000), proof: z.array(z.string().max(300)).max(20).default([]) }).strict(),
 ]);
 const BlockSchema = z.object({ reason: z.string().min(1).max(4_000), evidence: z.array(z.string().max(300)).max(20).default([]), changes: z.array(ChangeSchema).min(1).max(50) }).strict();
 
@@ -67,8 +70,12 @@ export interface Resolved {
   readonly kind?: KindRow;
   /** A link's target, in the form the hub keeps; undefined for a link taken away that the item does not hold. */
   readonly linked?: string | undefined;
-  /** A drop's move: the state it goes to. */
+  /** A drop's or a report's move: the state it goes to. */
   readonly to?: string;
+  /** A report's proof, each in the form the hub keeps. */
+  readonly proofs?: readonly string[];
+  /** A report's criteria of its Done when not met yet, each as `n. words` (VAN-0007). */
+  readonly open?: readonly string[];
 }
 
 /** The parked state an item is dropped to: a move out of its state to a parked one, the one labelled drop first. */
@@ -76,6 +83,19 @@ export function dropMove(def: KindDef, item: Pick<ItemState, 'state' | 'key'>): 
   const out = def.moves.filter((m) => m.from === item.state && stateOf(def, m.to)?.class === 'parked');
   const to = (out.find((m) => m.label === 'drop') ?? out[0])?.to;
   if (!to) throw badRequest(`${item.key}'s lifecycle draws no move from ${item.state} to a parked state, so it cannot be dropped`);
+  return to;
+}
+
+/**
+ * The done state a report moves an item to (VAN-3118): a move out of its
+ * state into done that a person or an agent makes, the report-done one
+ * first and an approval last. The gate judges it as the person who accepts.
+ */
+export function reportMove(def: KindDef, item: Pick<ItemState, 'state' | 'key'>): string {
+  const out = def.moves.filter((m) => m.from === item.state && stateOf(def, m.to)?.class === 'done' && !(m.who ?? []).every((w) => w === 'proof'));
+  const rank = (m: (typeof out)[number]): number => (m.approval ? 2 : /report/.test(m.label ?? '') ? 0 : 1);
+  const to = [...out].sort((a, b) => rank(a) - rank(b))[0]?.to;
+  if (!to) throw badRequest(`${item.key}'s lifecycle draws no move from ${item.state} into done that a person makes, so it cannot be reported done`);
   return to;
 }
 
@@ -100,6 +120,12 @@ export async function resolveProposal(ctx: AppContext, p: Principal, block: Bloc
     if (c.do === 'horizon') checkLabels(def, { horizon: c.to });
     if (c.do === 'link') out.push({ change: c, target, linked: c.remove ? await heldLink(ctx, p, target, c.rel as LinkRel, c.target) : await linkTarget(ctx, p, target, c.rel as LinkRel, c.target) });
     else if (c.do === 'drop') out.push({ change: c, target, to: dropMove(def, target.item) });
+    else if (c.do === 'report') {
+      if (target.item.class === 'done') fail(`${target.item.key} is already done`);
+      const proofs: string[] = [];
+      for (const t of c.proof) proofs.push(await linkTarget(ctx, p, target, 'proof', t).catch((err: unknown) => (err instanceof HttpError ? fail(`proof ${t}: ${err.message}`) : Promise.reject(err))));
+      out.push({ change: c, target, to: reportMove(def, target.item), proofs, open: openCriteria(await bodyOf(ctx, target.item), target.item.ticks) });
+    }
     else out.push({ change: c, target });
   }
   return out;
@@ -135,6 +161,8 @@ export function changeLine(r: Resolved): string {
       return `${c.id}  ${s.key} ${c.remove ? 'no longer ' : ''}${c.rel} ${c.target}`;
     case 'drop':
       return `${c.id}  ${s.key} dropped: ${s.state} → ${r.to}${c.note ? ` (${c.note.split('\n')[0]!.slice(0, 120)})` : ''}`;
+    case 'report':
+      return `${c.id}  ${s.key} reported done: ${s.state} → ${r.to} (${c.note.split('\n')[0]!.slice(0, 120)})${c.proof.length ? `, proof ${c.proof.join(', ')}` : ''}`;
   }
 }
 

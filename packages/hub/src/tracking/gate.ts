@@ -150,7 +150,7 @@ function holds(who: string, item: ItemState, caller: Caller, members: Members): 
     case 'author':
       return caller.role === 'author';
     case 'holder':
-      return item.holders.includes(caller.userId);
+      return item.holders.includes(caller.userId) || standsIn(item, caller);
     case 'asker':
       return item.askerId === caller.userId;
     case 'owner':
@@ -173,6 +173,24 @@ export function workedBefore(item: Pick<ItemState, 'workedBy' | 'workedIn'>, use
   return at === undefined || at !== review;
 }
 
+/** Whether the caller stands in for a holder nobody is (VAN-3117): the item's owner, while nobody holds or claims it. */
+export function standsIn(item: Pick<ItemState, 'holders' | 'owner'>, caller: Pick<Caller, 'userId' | 'teamIds'>): boolean {
+  return item.holders.length === 0 && isOwner(item.owner, caller);
+}
+
+/** Whether the caller makes this move into done only by standing in for its holder, so it must say why (VAN-3117). */
+function closesForHolder(def: KindDef, move: LifecycleMove, item: ItemState, caller: Caller, members: Members): boolean {
+  if (classOf(def, move.to) !== 'done' || !standsIn(item, caller)) return false;
+  const who = move.who ?? ['author'];
+  return who.includes('holder') && !who.some((w) => w !== 'holder' && holds(w, item, caller, members));
+}
+
+/** What a move needs from this caller: its own needs, and a note when they close it for its holder. */
+function needsOf(def: KindDef, move: LifecycleMove, item: ItemState, caller: Caller, members: Members): readonly string[] {
+  const needs = move.needs ?? [];
+  return closesForHolder(def, move, item, caller, members) && !asksNote(needs) ? [...needs, 'note'] : needs;
+}
+
 /** Whether the caller may make this move on this item, need aside. */
 export function mayMake(move: LifecycleMove, item: ItemState, caller: Caller, members: Members): boolean {
   if (approvalBar(move, item, caller)) return false;
@@ -187,11 +205,11 @@ export function worksBy(def: KindDef, item: ItemState, caller: Caller, members: 
   return def.moves.some((m) => m.from === item.state && (m.who ?? []).some((w) => !BUILT_IN_ROLES.includes(w) && holds(w, item, caller, members)));
 }
 
-const option = (def: KindDef, m: LifecycleMove, item: ItemState): MoveOption => ({ to: m.to, toText: stateOf(def, m.to)?.text ?? m.to, label: m.label ?? `to ${m.to}`, needs: [...(m.needs ?? [])], approval: !!m.approval, people: peopleOnly(m, item.labels), independent: !!m.independent });
+const option = (def: KindDef, m: LifecycleMove, item: ItemState, needs: readonly string[]): MoveOption => ({ to: m.to, toText: stateOf(def, m.to)?.text ?? m.to, label: m.label ?? `to ${m.to}`, needs: [...needs], approval: !!m.approval, people: peopleOnly(m, item.labels), independent: !!m.independent });
 
 /** The moves open to this caller from where the item stands. */
 export function openMoves(def: KindDef, item: ItemState, caller: Caller, members: Members): MoveOption[] {
-  return def.moves.filter((m) => m.from === item.state && mayMake(m, item, caller, members)).map((m) => option(def, m, item));
+  return def.moves.filter((m) => m.from === item.state && mayMake(m, item, caller, members)).map((m) => option(def, m, item, needsOf(def, m, item, caller, members)));
 }
 
 /** How a move reads in one line: `finish → done`, with what it needs. */
@@ -214,6 +232,7 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
   if (move.independent && workedBefore(item, caller.userId, move.from)) return refuse(`${move.label ?? 'this move'} is a review by someone other than the worker, and you or an agent acting for you worked ${item.key}`, 'Someone who did not work on it has to review it.');
   if (peopleOnly(move, item.labels) && caller.agent) return refuse(`${move.label ?? 'this move'} is for people only; an agent never makes it, so ask your person to make it themselves`, 'Only a person can do this.');
   if (!mayMake(move, item, caller, members)) return refuse(`${move.label ?? `the move to ${to}`} is for ${(move.who ?? ['author']).join(' or ')}`, "You can't make this move.");
+  if (closesForHolder(def, move, item, caller, members) && !given.note?.trim()) return refuse(`nobody holds ${item.key}, so you ${move.label ?? 'close'} it for its holder as its owner, and that needs a note that says why it is done (VAN-3117)`, 'Say why it is done.');
   for (const n of move.needs ?? []) {
     const choices = n.split('|');
     if (choices.some((x) => met(x, item, given))) continue;
