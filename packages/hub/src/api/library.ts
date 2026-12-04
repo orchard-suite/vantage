@@ -16,6 +16,7 @@ import { randomId } from '../crypto.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError, badRequest, notFound } from '../http.ts';
 import { grantUser, normalEmail, userByEmail, type InviteRow } from '../library/invites.ts';
+import { alone } from '../areas/area.ts';
 
 const FolderName = z.string().trim().min(1).max(80);
 
@@ -106,6 +107,7 @@ export function libraryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
   app.post(invites, async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author', { over: 'membership' });
+    alone(ws);
     const input = await body(c, z.object({ email: z.string().trim().email().max(254), role: z.enum(['viewer', 'author']) }));
     const email = normalEmail(input.email);
     const user = await userByEmail(ctx.db, p.orgId, email);

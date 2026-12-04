@@ -17,6 +17,7 @@ import { editDocument } from './edit.ts';
 import { documentsOf } from './model.ts';
 import { documentBySlug, headVersion, type DocumentRow } from './repo.ts';
 import type { MoveActor } from './move.ts';
+import { mayGo } from '../areas/area.ts';
 import { thingAt } from '../identity/things.ts';
 
 export interface SplitResult {
@@ -53,6 +54,7 @@ export async function splitViews(
   const ids = [...new Set(views)];
   if (!ids.length) throw badRequest('name the views that move (views)');
   if (from.id === to.id) throw badRequest('a split moves views into another document; into names this one');
+  if (source.workspace.id !== into.workspace.id) mayGo(actor, from.slug, source.workspace, into.workspace);
   const theirs = await headVersion(ctx.db, to);
   const held = theirs ? viewIdsOf(theirs) : new Set<string>();
   const missing = ids.filter((v) => !held.has(v));

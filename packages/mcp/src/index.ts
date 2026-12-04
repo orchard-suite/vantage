@@ -2,7 +2,7 @@ export { createMcpServer, startMcp, type McpOptions } from './server.ts';
 export { registerGuideDoor, registerLocalTools, validationSummary, type LocalToolOptions, type SavedDocuments, type SavedDrawing } from './tools.ts';
 export { inlineEngine, type LocalEngine } from './engine.ts';
 export { drawDocument, drawExplore, drawView, drawnContent, drawnFrom, type DocumentArgs, type ExploreArgs, type DocumentFormat, type Drawn, type DrawOutcome, type ViewArgs, type ViewFormat } from './draw.ts';
-export { createBridge, createLocalDoor, handoutFrom, IMPORT_HEADER, RUN_HEADER, RUN_KIND_HEADER, TOKEN_HEADER, type Bridge, type BridgeOptions, type HandOut } from './bridge.ts';
+export { createBridge, createLocalDoor, handoutFrom, IMPORT_HEADER, RESTRICTED_HEADER, RUN_HEADER, RUN_KIND_HEADER, TOKEN_HEADER, type Bridge, type BridgeOptions, type HandOut } from './bridge.ts';
 export { costCommand, parseCost, sessionRun, type CostOf, type RunCost } from './run-cost.ts';
 export { checkout, copies, stampText, sync, type Copy, type TextApi } from './workcopy.ts';
 export { bindingOf, restOf, textApiOf, type Fetch, type Rest } from './hub-http.ts';

@@ -26,14 +26,16 @@ import { headVersion, type DocumentRow } from './repo.ts';
 import { JOURNAL } from '../journal/store.ts';
 import type { WorkspaceRow } from '../authz.ts';
 import { maybe } from '../db/db.ts';
-import { holds, levelOf } from '../scopes/level.ts';
 import { addressHeld } from '../identity/things.ts';
+import { mayGo, type Leaving } from '../areas/area.ts';
 
 export interface MoveActor {
   readonly orgId: string;
   readonly userId: string;
   readonly who: string;
   readonly surface: Surface;
+  /** Whether the mover acts in a person's own session (VAN-2023). */
+  readonly inSession: boolean;
 }
 
 export interface MoveTarget {
@@ -52,10 +54,8 @@ export async function moveDocument(ctx: AppContext, actor: MoveActor, document: 
   if (!across && slug === document.slug) return document;
   if (across) {
     // A thing goes only into a workspace at its level or higher (VAN-2015): its level is the one it leaves.
-    const from = await maybe<{ slug: string; level: string | null }>(ctx.db, 'select slug, level from workspaces where id = $1', [document.workspace_id]);
-    const was = levelOf(from?.level);
-    const into = levelOf((await maybe<{ level: string | null }>(ctx.db, 'select level from workspaces where id = $1', [to.id]))?.level);
-    if (!holds(into, was)) throw badRequest(`${document.slug} sits in ${from?.slug ?? 'its workspace'}, which is ${was}; ${to.slug} is ${into}, and a thing goes only into a workspace at its level or higher (VAN-2015). Move it to a ${was} workspace, or have the owner lower its level first`);
+    const from = await maybe<Leaving>(ctx.db, 'select slug, level, area_of, owner_user_id from workspaces where id = $1', [document.workspace_id]);
+    if (from) mayGo(actor, document.slug, from, to);
   }
   const head = across ? await headVersion(ctx.db, document) : undefined;
   // A workspace icon is named as pack/name; the head's text says which ones it uses.

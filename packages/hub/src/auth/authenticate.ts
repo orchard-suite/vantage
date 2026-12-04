@@ -17,7 +17,7 @@ import { decodeJwt } from 'jose';
 import { isJwt, type IssuerTokens } from './issuer-token.ts';
 import type { ConnectorTokens } from './connector-token.ts';
 import type { Principal } from './principal.ts';
-import { IMPORT_HEADER, RUN_HEADER, RUN_KIND_HEADER, TOKEN_HEADER } from '@vantage/mcp';
+import { IMPORT_HEADER, RESTRICTED_HEADER, RUN_HEADER, RUN_KIND_HEADER, TOKEN_HEADER } from '@vantage/mcp';
 import { agentById, agentForClient, agentLabel } from './agents.ts';
 import { appOf } from '../tracking/apps.ts';
 import { installedWorkspaces } from '../jobs/install.ts';
@@ -38,6 +38,25 @@ export interface Authenticated {
 }
 
 export async function authenticate(db: Db, config: Config, log: Logger, req: Request, surface: Surface, issuer?: IssuerTokens, connectors?: ConnectorTokens): Promise<Authenticated> {
+  return withRestricted(await signIn(db, config, log, req, surface, issuer, connectors), req, log);
+}
+
+/**
+ * An org admin's explicit ask for restricted workspaces (VAN-2023): the
+ * header on a call, or `restricted=read` on an admin's page. Anyone else
+ * who asks gets nothing more, and the log says so.
+ */
+function withRestricted(a: Authenticated, req: Request, log: Logger): Authenticated {
+  const asked = req.headers.get(RESTRICTED_HEADER)?.trim() === 'read' || new URL(req.url).searchParams.get('restricted') === 'read';
+  if (!asked || !a.principal) return a;
+  if (!a.principal.admin || a.principal.agent) {
+    log.warn('auth.restricted.refused', { userId: a.principal.userId, agent: a.principal.agent?.id ?? null });
+    return a;
+  }
+  return { ...a, principal: { ...a.principal, restrictedRead: true } };
+}
+
+async function signIn(db: Db, config: Config, log: Logger, req: Request, surface: Surface, issuer?: IssuerTokens, connectors?: ConnectorTokens): Promise<Authenticated> {
   const bearers = bearersOf(req);
   if (bearers.length) {
     for (const bearer of bearers) {

@@ -7,6 +7,7 @@
  */
 import { runPublication, type PublishResult } from '@vantage/publish';
 import type { AppContext } from '../context.ts';
+import { staysIn } from '../areas/area.ts';
 import { audit } from '../audit.ts';
 import { randomId } from '../crypto.ts';
 import { documentById, headVersion } from '../documents/repo.ts';
@@ -45,7 +46,9 @@ export async function publish(ctx: AppContext, pub: PublicationRow, opts: { trig
   if (!doc) throw new Error(`document ${pub.document_id} not found`);
   const version = await headVersion(ctx.db, doc);
   if (!version) throw new Error(`document ${doc.slug} has no versions to publish`);
-  const ws = await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [doc.workspace_id]);
+  const ws = await ctx.db.query<{ slug: string; level: string | null }>('select slug, level from workspaces where id = $1', [doc.workspace_id]);
+  // A publication made before its workspace became restricted never runs again (VAN-2023).
+  if (ws[0]) staysIn(ws[0], 'a publication');
   const warnings: string[] = [];
   const stamp = { title: doc.name, version: version.id, publishedAt: started.toISOString(), liveUrl: `${ctx.config.PUBLIC_URL}/w/${ws[0]?.slug ?? doc.workspace_id}/${doc.slug}` };
   const producer = hubProducer(ctx, { document: doc, version, stamp, onWarning: (m) => warnings.push(m) });

@@ -23,6 +23,8 @@ import { scopeReaches, type Principal, type Role } from './auth/principal.ts';
 import type { Config } from './config.ts';
 import { forbidden, notFound, unauthorized } from './http.ts';
 import { liveWorkspace } from './in-service.ts';
+import { randomId } from './crypto.ts';
+import { fenceWrite, markRead, marks } from './areas/mark.ts';
 
 export interface WorkspaceRow {
   readonly id: string;
@@ -47,6 +49,8 @@ export interface WorkspaceRow {
   readonly read_only: boolean;
   /** The native workspace a mirror sits under (VAN-3076). */
   readonly sister_id: string | null;
+  /** The personal workspace whose restricted area this is (VAN-2023); null for every other workspace. */
+  readonly area_of: string | null;
 }
 
 export interface AccessibleWorkspace extends WorkspaceRow {
@@ -94,6 +98,9 @@ function cap(role: Role, p: Principal): Role | undefined {
   return role;
 }
 
+/** The level of a workspace that opens only to its own people (VAN-2015, VAN-2025). */
+export const RESTRICTED = 'restricted';
+
 /** Whether the principal reaches every workspace in the organization: an org admin, or an org reader (VAN-3081). */
 export function readsEstate(p: Pick<Principal, 'admin' | 'reader'>): boolean {
   return p.admin || p.reader === true;
@@ -104,7 +111,7 @@ export function readsEstate(p: Pick<Principal, 'admin' | 'reader'>): boolean {
  * admin or an org reader, every workspace in the organization. Use it to decide access, never to fill a list.
  */
 export async function accessibleWorkspaces(db: Db, p: Principal): Promise<AccessibleWorkspace[]> {
-  return listWorkspaces(db, p, { reach: readsEstate(p) });
+  return listWorkspaces(db, p, { reach: readsEstate(p), listing: false });
 }
 
 /**
@@ -112,15 +119,26 @@ export async function accessibleWorkspaces(db: Db, p: Principal): Promise<Access
  * whole organization. The same for an admin as for anyone; the rest is the admin console's.
  */
 export async function memberWorkspaces(db: Db, p: Principal): Promise<AccessibleWorkspace[]> {
-  return listWorkspaces(db, p, { reach: false });
+  return listWorkspaces(db, p, { reach: false, listing: true });
 }
 
 /** A job template's agent, which reaches the workspaces its template is installed in and holds its token's role there (VAN-3106). */
 const installsReach = (p: Principal): boolean => p.token?.kind === 'automation' && p.token.scope.reach === 'installs';
 
+/** The restricted workspaces each call has read on purpose, so its audit row is written once a call. */
+const audited = new WeakMap<Principal, Set<string>>();
+
+/** Keeps an admin's explicit read of a restricted workspace in the audit log (VAN-2023). Its owner is not told. */
+async function auditRestricted(db: Db, p: Principal, ws: WorkspaceRow): Promise<void> {
+  const seen = audited.get(p) ?? new Set<string>();
+  if (seen.has(ws.id)) return;
+  audited.set(p, seen.add(ws.id));
+  await db.query("insert into audit (id, org_id, who, what, surface, target, details) values ($1, $2, $3, 'restricted.read', $4, $5, $6)", [randomId(), p.orgId, p.userId, p.surface, `workspace:${ws.id}`, JSON.stringify({ slug: ws.slug, via: p.via })]);
+}
+
 const MIRROR_LIVE = 'exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live';
 
-async function listWorkspaces(db: Db, p: Principal, opts: { reach: boolean }): Promise<AccessibleWorkspace[]> {
+async function listWorkspaces(db: Db, p: Principal, opts: { reach: boolean; listing: boolean }): Promise<AccessibleWorkspace[]> {
   if (p.connector) return [];
   // A workspace out of service is out of reach for everyone, admins too (VAN-3077); the admin console reads it by slug.
   const disabled = `and ${liveWorkspace('w')}`;
@@ -143,6 +161,17 @@ async function listWorkspaces(db: Db, p: Principal, opts: { reach: boolean }): P
   const out: AccessibleWorkspace[] = [];
   for (const { rank, ...r } of rows) {
     if (p.token?.kind === 'automation' && !scopeReaches(p.token.scope, r.id)) continue;
+    // An agent finds a person's area only by its name, never in a list or a search, so every read of it marks its run (VAN-2023).
+    if (r.area_of && opts.listing && marks(p)) continue;
+    // An admin who views the hub as its person never sees their area (VAN-2023).
+    if (r.area_of && p.viewAs) continue;
+    // A restricted workspace opens only to its own people (VAN-2023, VAN-2025): estate reach and a job's own agent leave it out, unless an admin asks for it on purpose, and then only to read.
+    if (r.level === RESTRICTED && Number(rank) === 0) {
+      if (!p.restrictedRead) continue;
+      await auditRestricted(db, p, r);
+      out.push({ ...r, granted: 'viewer', role: 'viewer' });
+      continue;
+    }
     // An admin holds author everywhere, also in a workspace that shares only viewer with them; a job's install is its template agent's grant (VAN-3106).
     const granted = cap(Number(rank) >= 2 || p.admin || installsReach(p) ? 'author' : 'viewer', p);
     // A locked workspace takes no change to its content from anyone (VAN-3076): every caller acts there as a viewer.
@@ -188,7 +217,7 @@ export async function requireWorkspace(db: Db, p: Principal | undefined, slug: s
   if (!row) throw notFound('workspace');
   const ws = (await accessibleWorkspaces(db, p)).find((w) => w.id === row.id);
   if (!ws) throw await closedAnswer(db, row.id, `workspace ${row.slug}`);
-  return checked(db, ws, role, o);
+  return fenced(db, p, await checked(db, ws, role, o), role);
 }
 
 /** Like requireWorkspace, for a workspace the caller reached through a document id. */
@@ -196,7 +225,14 @@ export async function requireWorkspaceById(db: Db, p: Principal, workspaceId: st
   const all = await accessibleWorkspaces(db, p);
   const ws = all.find((w) => w.id === workspaceId);
   if (!ws) throw await closedAnswer(db, workspaceId, 'the workspace');
-  return checked(db, ws, role, o);
+  return fenced(db, p, await checked(db, ws, role, o), role);
+}
+
+/** An agent run that reads a restricted area is marked, and a marked run writes only in restricted workspaces (VAN-2023). */
+async function fenced(db: Db, p: Principal, ws: AccessibleWorkspace, role: Role): Promise<AccessibleWorkspace> {
+  if (role === 'viewer') await markRead(db, p, ws);
+  else await fenceWrite(db, p, ws);
+  return ws;
 }
 
 /**

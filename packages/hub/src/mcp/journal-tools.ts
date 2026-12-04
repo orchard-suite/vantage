@@ -20,6 +20,7 @@ import { dayLink, journalWorkspace, keepsJournal } from '../journal/text.ts';
 import { composed, pageText, staleText, writeArgs, writtenText, type Edit } from '../journal/contract.ts';
 import { ContractRefusal, listPages, readContractPage, writeContractPage } from '../journal/pages.ts';
 import { text, type ToolResult } from './run.ts';
+import { ownSpace } from '../areas/area.ts';
 
 /** The contract's tools, listed by the hub's own door beside the core. */
 export const JOURNAL_TOOLS = ['estate', 'read_journal', 'write_journal', 'list_pages', 'read_page', 'write_page'] as const;
@@ -154,7 +155,7 @@ export function registerJournalTools(server: McpServer, ctx: AppContext, p: Prin
     async () =>
       contract(async () => {
         const mine = await journalWorkspace(ctx, p, PERSONAL, 'viewer');
-        const teams = (await memberWorkspaces(ctx.db, p)).filter((w) => w.kind === 'team' && keepsJournal(w)).map((w) => w.slug);
+        const teams = (await memberWorkspaces(ctx.db, p)).filter((w) => !ownSpace(w) && keepsJournal(w)).map((w) => w.slug);
         return [`Journal: ${dayLink(ctx, mine.slug)}`, ...(teams.length ? [`Section journals: ${teams.join(', ')}`] : []), `Vantage hub: ${ctx.config.PUBLIC_URL}`, 'Estate: unknown to the hub; the estate file on a machine says the rest.'].join('\n') + '\n';
       }),
   );

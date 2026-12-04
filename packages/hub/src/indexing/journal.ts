@@ -35,7 +35,7 @@ export async function journalDaysIn(ctx: AppContext, workspaceId: string): Promi
 
 /** One day of a workspace's journal, or none when the day has no page. */
 export async function journalDayOf(ctx: AppContext, workspaceId: string, day: string): Promise<JournalDay | undefined> {
-  const ws = await maybe<{ id: string; org_id: string; slug: string; name: string; kind: string; owner_email: string | null }>(ctx.db, 'select w.id, w.org_id, w.slug, w.name, w.kind, u.email as owner_email from workspaces w left join users u on u.id = w.owner_user_id where w.id = $1', [workspaceId]);
+  const ws = await maybe<{ id: string; org_id: string; slug: string; name: string; kind: string; owner_email: string | null }>(ctx.db, 'select w.id, w.org_id, w.slug, w.name, w.kind, u.email as owner_email from workspaces w left join users u on u.id = w.owner_user_id where w.id = $1 and w.level is distinct from \'restricted\'', [workspaceId]);
   if (!ws) return undefined;
   const state = await dayText(ctx, ws, day);
   if (!state.head || !state.text.trim()) return undefined;

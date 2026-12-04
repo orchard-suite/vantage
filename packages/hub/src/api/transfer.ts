@@ -7,6 +7,7 @@ import { principal, who } from './common.ts';
 import { requireWorkspace } from '../authz.ts';
 import { exportWorkspace, importWorkspace } from '../transfer.ts';
 import { audit } from '../audit.ts';
+import { staysIn } from '../areas/area.ts';
 import { badRequest } from '../http.ts';
 
 export function transferRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
@@ -16,6 +17,7 @@ export function transferRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
   app.get('/workspaces/:workspace/export', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'viewer');
+    staysIn(ws, 'an export');
     const out = await exportWorkspace(ctx, ws.id, { documentSlug: c.req.query('document') });
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'workspace.export', surface: p.surface, target: `workspace:${ws.id}`, details: { documents: out.documents, files: out.files } });
     return c.body(out.zip.buffer.slice(out.zip.byteOffset, out.zip.byteOffset + out.zip.byteLength) as ArrayBuffer, 200, { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="${ws.slug}.zip"` });

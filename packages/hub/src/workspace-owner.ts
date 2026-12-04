@@ -17,6 +17,7 @@ import { holdersOf, normalAddress } from './auth/people.ts';
 import { randomId } from './crypto.ts';
 import { badRequest, forbidden } from './http.ts';
 import type { Db } from './db/db.ts';
+import { alone } from './areas/area.ts';
 
 export interface OwnerChange {
   readonly slug: string;
@@ -38,6 +39,7 @@ export async function transferOwner(ctx: AppContext, p: Principal, by: string, s
   const ws = await requireWorkspace(ctx.db, p, slug, 'viewer', { over: 'membership' });
   if (!isWorkspaceOwner(p, ws)) throw forbidden('only the workspace owner and org admins hand a workspace to a new owner');
   if (ws.kind === 'personal') throw badRequest('a personal space stays with its person; make a team workspace to hand one over');
+  alone(ws);
   const owner = normalAddress(address);
   if (!owner) throw badRequest(`${address} is not an email address`);
   const holder = (await holdersOf(ctx.db, p.orgId, [owner])).get(owner);

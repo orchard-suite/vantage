@@ -763,6 +763,25 @@ export interface IndexTarget {
   kind, both on its line under `workspaces:`; a document never moves to
   a lower level. The workspace's outline opens with its profile: level,
   work kind, and audience.
+- Restricted reach and areas (VAN-2023): a restricted workspace opens only
+  to its own people. An org admin's and an org reader's reach leave it out,
+  and so does a job's agent. An admin reads one only on purpose: the
+  `x-vantage-restricted: read` header, or `?restricted=read` on a page,
+  from the admin themself and never through an agent. Each such read
+  leaves a `restricted.read` audit row, and the owner is not told. An
+  admin turns on a person's restricted area (`PATCH
+  /api/v1/admin/users/:user` with `area`, or the person's admin page): a
+  restricted workspace the person owns, tied to their personal one. It
+  takes no grants and no new owner. It is in no admin list. Nothing in it
+  leaves the hub: no guest link, publication, export, or search index. A
+  thing leaves it only when its person moves it out in their own session,
+  never in a background run. An agent finds the area only by its name.
+  Once a run reads it, that run writes only in restricted workspaces until
+  its person clears the mark with a reason (`vantage_workspaces` action
+  `unmark`). The area keeps its own journal, and its person's journal day
+  on the hub shows the area's day under its own heading, to them alone.
+  Turning the area off archives it whole; turning it on again brings it
+  back.
 - Roles: org admin (everything), org reader, workspace author, workspace
   viewer, and a flag an admin sets on a person: may make team workspaces.
   An org reader (VAN-3081) opens every workspace as a viewer and changes

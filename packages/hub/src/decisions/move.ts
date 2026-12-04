@@ -19,7 +19,8 @@ import { formatNumber } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
-import { accessibleWorkspaces } from '../authz.ts';
+import { accessibleWorkspaces, type WorkspaceRow } from '../authz.ts';
+import { inSession, mayGo } from '../areas/area.ts';
 import { audit } from '../audit.ts';
 import { badRequest, forbidden, HttpError } from '../http.ts';
 import { stewardOf } from '../tracking/owner.ts';
@@ -206,6 +207,10 @@ export async function moveDecision(ctx: AppContext, p: Principal, ref: string, i
   const { row: to, workspace: toWorkspace } = v.registry && v.registry !== from.prefix ? await requireRegistry(ctx, p, v.registry, 'author') : { row: from, workspace };
   const number = await targetNumber(ctx.db, row, to, v);
   if (to.id === row.registry_id && number === row.number) throw badRequest(`${refOf(row)} is already there`);
+  if (to.workspace_id !== row.workspace_id) {
+    const [leaving, into] = await Promise.all([maybe<WorkspaceRow>(ctx.db, 'select * from workspaces where id = $1', [row.workspace_id]), maybe<WorkspaceRow>(ctx.db, 'select * from workspaces where id = $1', [to.workspace_id])]);
+    if (leaving && into) mayGo({ userId: p.userId, inSession: inSession(p) }, refOf(row), leaving, into);
+  }
   const fromScope = await workspaceScope(ctx.db, row.workspace_id);
   const toScope = to.workspace_id === row.workspace_id ? fromScope : await workspaceScope(ctx.db, to.workspace_id);
   const promotes = fromScope !== toScope;

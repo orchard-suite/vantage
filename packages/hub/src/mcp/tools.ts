@@ -8,7 +8,9 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { memberWorkspaces, requireDelete, requireWorkspace, workspaceLock } from '../authz.ts';
+import { memberWorkspaces, requireDelete, requireWorkspace, workspaceBySlug, workspaceLock } from '../authz.ts';
+import { unmark } from '../areas/mark.ts';
+import { inSession } from '../areas/area.ts';
 import { workspaceAct } from '../workspace-mirror.ts';
 import { MEMBERS_MAX, MemberSchema, type Member } from '../workspace-members.ts';
 import { moveDocument } from '../documents/move.ts';
@@ -85,7 +87,7 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
         if (to || slug || slash < 0) return text('a split takes a document address with views and into alone; move or rename it in its own call', true);
         const { ws, d } = await doc(address.slice(0, slash), address.slice(slash + 1), 'author');
         const target = await intoDocument(ctx, p, into);
-        const r = await splitViews(ctx, { orgId: p.orgId, userId: p.userId, who, surface: 'mcp', principal: p }, { document: d, workspace: ws }, views, target);
+        const r = await splitViews(ctx, { orgId: p.orgId, userId: p.userId, who, surface: 'mcp', inSession: inSession(p), principal: p }, { document: d, workspace: ws }, views, target);
         const left = r.views.filter((v) => !r.taken.includes(v));
         return text([
           `split ${r.views.join(', ')} from ${ws.slug}/${d.slug} into ${target.workspace.slug}/${target.document.slug}; an old link to each view opens it there. ${documentLink(ctx, target.workspace.slug, target.document.slug)}`,
@@ -104,7 +106,7 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
       requireDelete(p, ws, d.created_by);
       const target = to ? await requireWorkspace(ctx.db, p, to, 'author') : ws;
       const kind = await kindOfDocument(ctx.db, d.id);
-      const moved = await moveDocument(ctx, { orgId: p.orgId, userId: p.userId, who, surface: 'mcp' }, d, { workspace: target, slug });
+      const moved = await moveDocument(ctx, { orgId: p.orgId, userId: p.userId, who, surface: 'mcp', inSession: inSession(p) }, d, { workspace: target, slug });
       const from = `${ws.slug}/${d.slug}`;
       if (moved.workspace_id === d.workspace_id && moved.slug === d.slug) return text(`${from} is already there`);
       const across = target.id !== d.workspace_id;
@@ -117,9 +119,9 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
     'vantage_workspaces',
     {
       description:
-        "The workspaces you may open, or make a team workspace you author. A program gets a workspace of its own for its diagrams, decisions, roadmap, and work; a platform gets one for what its programs share. Make one before writing a program's first document when none names it. members sets a workspace's members in bulk (each person by email or team:<slug>, given exactly that role, up or down; replace sets the whole roster). A tracker mirror (VAN-3076) is a workspace a jira-mirror connector writes, locked while it is live: mirror makes one live, cutover turns it off and the workspace takes writes, sister names the native workspace it sits under, readOnly locks any workspace that is not a live mirror. archive takes a team workspace out of service (VAN-3077): kept whole and read-only, in no list, search, or answer for anyone until an org admin restores it; a live mirror is cut over first. owner hands a team workspace to another person by email (owner): they must have signed in here, and the old owner keeps it as an author. Only the workspace's owner or an org admin sets owner, mirror, cutover, sister, readOnly, and archive.",
+        "The workspaces you may open, or make a team workspace you author. A program gets a workspace of its own for its diagrams, decisions, roadmap, and work; a platform gets one for what its programs share. Make one before writing a program's first document when none names it. members sets a workspace's members in bulk (each person by email or team:<slug>, given exactly that role, up or down; replace sets the whole roster). A tracker mirror (VAN-3076) is a workspace a jira-mirror connector writes, locked while it is live: mirror makes one live, cutover turns it off and the workspace takes writes, sister names the native workspace it sits under, readOnly locks any workspace that is not a live mirror. archive takes a team workspace out of service (VAN-3077): kept whole and read-only, in no list, search, or answer for anyone until an org admin restores it; a live mirror is cut over first. owner hands a team workspace to another person by email (owner): they must have signed in here, and the old owner keeps it as an author. Only the workspace's owner or an org admin sets owner, mirror, cutover, sister, readOnly, and archive. unmark clears the mark a refusal names, in your own session, with why.",
       inputSchema: {
-        action: z.enum(['list', 'create', 'members', 'owner', 'mirror', 'cutover', 'sister', 'readOnly', 'archive']).default('list'),
+        action: z.enum(['list', 'create', 'members', 'owner', 'mirror', 'cutover', 'sister', 'readOnly', 'archive', 'unmark']).default('list'),
         name: z.string().min(1).max(120).optional().describe('For create: the display name'),
         slug: z.string().min(1).max(64).optional().describe('For create: the url slug; default the slug of the name. For every other action but list: the workspace'),
         members: z.array(MemberSchema).max(MEMBERS_MAX).optional().describe('For members: who and their role'),
@@ -130,14 +132,21 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
         mapping: z.string().min(1).max(200_000).optional().describe("For mirror: the import's mapping file, as YAML (vantage_work_import writes a starter)"),
         sister: z.string().min(1).optional().describe('For mirror and sister: the native workspace it sits under; none for no sister'),
         on: z.boolean().optional().describe('For readOnly: true locks it, false opens it'),
+        why: z.string().min(1).max(500).optional().describe('For unmark: why; kept in the audit log'),
         once: z.enum(['cut', 'archive']).optional().describe('For mirror: copy the project once (VAN-3078); once every ticket is pushed and written and no file is owed, the hub cuts it over, and with archive archives it. A push that failed for good makes the next run read every ticket again. An archived Jira project is read issue by issue by key'),
       },
     },
-    guarded<{ action?: 'list' | 'create' | 'members' | 'owner' | 'mirror' | 'cutover' | 'sister' | 'readOnly' | 'archive' | undefined; name?: string | undefined; slug?: string | undefined; members?: Member[] | undefined; replace?: boolean | undefined; owner?: string | undefined; connector?: string | undefined; kind?: string | undefined; mapping?: string | undefined; sister?: string | undefined; on?: boolean | undefined; once?: 'cut' | 'archive' | undefined }>('vantage_workspaces', async (args) => {
+    guarded<{ action?: 'list' | 'create' | 'members' | 'owner' | 'mirror' | 'cutover' | 'sister' | 'readOnly' | 'archive' | 'unmark' | undefined; why?: string | undefined; name?: string | undefined; slug?: string | undefined; members?: Member[] | undefined; replace?: boolean | undefined; owner?: string | undefined; connector?: string | undefined; kind?: string | undefined; mapping?: string | undefined; sister?: string | undefined; on?: boolean | undefined; once?: 'cut' | 'archive' | undefined }>('vantage_workspaces', async (args) => {
       if (args.action === 'create') {
         if (!args.name) return text('name is required to make a workspace', true);
         const made = await createTeamWorkspace(ctx, p, who, { name: args.name, slug: args.slug });
         return text(`made workspace ${made.slug} (${made.name}); you are its author`);
+      }
+      if (args.action === 'unmark') {
+        if (!args.slug) return text('slug names your restricted area', true);
+        const area = await workspaceBySlug(ctx.db, p.orgId, args.slug);
+        if (!area) return text(`no workspace ${args.slug}`, true);
+        return text(await unmark(ctx.db, ctx.log, p, area, args.why));
       }
       if (args.action && args.action !== 'list') {
         if (!args.slug) return text(`slug names the workspace to ${args.action}`, true);

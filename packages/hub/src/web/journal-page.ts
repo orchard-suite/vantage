@@ -13,6 +13,7 @@ import { clockOf, dayOf } from '../day.ts';
 import { unifiedDiff } from '../documents/merge.ts';
 import { dayText, dayVersion, dayVersions, isDay, journalDays, type DayState, type DayVersion } from '../journal/store.ts';
 import { escapeHtml } from './html.ts';
+import { areaOf, ownSpace } from '../areas/area.ts';
 import { ico } from './icons.ts';
 
 export interface JournalView {
@@ -30,6 +31,8 @@ export interface JournalView {
   readonly viewing?: { readonly version: DayVersion; readonly text: string };
   /** An old version compared with the day as it stands. */
   readonly compare?: { readonly version: DayVersion; readonly diff: string };
+  /** The same day in its person's restricted area, joined under its own heading for them alone (VAN-2023). */
+  readonly area?: { readonly slug: string; readonly text: string };
 }
 
 const MONTH = /^\d{4}-\d{2}$/;
@@ -41,8 +44,17 @@ function shiftMonth(month: string, by: number): string {
   return d.toISOString().slice(0, 7);
 }
 
+/** The day in the reader's own area, when the journal is their personal one and the area wrote that day. */
+async function areaDay(ctx: AppContext, ws: AccessibleWorkspace, readerId: string, day: string): Promise<JournalView['area']> {
+  if (ws.kind !== 'personal' || ws.owner_user_id !== readerId) return undefined;
+  const area = await areaOf(ctx.db, ws.org_id, readerId);
+  if (!area || area.disabled_at) return undefined;
+  const text = (await dayText(ctx, { id: area.id, org_id: ws.org_id }, day)).text.trim();
+  return text ? { slug: area.slug, text } : undefined;
+}
+
 /** What the Journal tab shows for the query it was opened with: ?day, ?month, ?v (a version to read), ?cmp (a version to compare). */
-export async function journalView(ctx: AppContext, ws: AccessibleWorkspace, q: Readonly<Record<string, string | undefined>>): Promise<JournalView> {
+export async function journalView(ctx: AppContext, ws: AccessibleWorkspace, q: Readonly<Record<string, string | undefined>>, readerId: string): Promise<JournalView> {
   const today = dayOf();
   const day = q['day'] && isDay(q['day']) ? q['day'] : today;
   const month = q['month'] && MONTH.test(q['month']) ? q['month'] : day.slice(0, 7);
@@ -51,7 +63,8 @@ export async function journalView(ctx: AppContext, ws: AccessibleWorkspace, q: R
   const viewing = await pick(q['v']);
   const old = await pick(q['cmp']);
   const compare = old ? { version: old.version, diff: unifiedDiff(`version of ${clockOf(old.version.createdAt)}`, old.text, 'as it stands', state.text) } : undefined;
-  return { slug: ws.slug, writable: ws.kind === 'personal' && ws.role === 'author', day, today, state, versions, month, written: new Set(days.map((d) => d.day)), ...(viewing ? { viewing } : {}), ...(compare ? { compare } : {}) };
+  const area = await areaDay(ctx, ws, readerId, day);
+  return { ...(area ? { area } : {}), slug: ws.slug, writable: ownSpace(ws) && ws.role === 'author', day, today, state, versions, month, written: new Set(days.map((d) => d.day)), ...(viewing ? { viewing } : {}), ...(compare ? { compare } : {}) };
 }
 
 /** A link on the tab, escaped for an attribute. */
@@ -102,7 +115,8 @@ function dayBody(v: JournalView): string {
   const edit = v.writable
     ? `<details class="jr-edit"${s.head ? '' : ' open'}><summary class="btn sm">${ico('code', 14)}Edit by hand</summary><form data-journal-save="/api/v1/workspaces/${encodeURIComponent(v.slug)}/journal/${v.day}" data-revision="${s.revision}"><label class="sr-only" for="jr-text">The page for ${escapeHtml(longDay(v.day))}</label><textarea class="field" id="jr-text" name="text" rows="18" spellcheck="true">${escapeHtml(s.text)}</textarea><div class="jr-edit-acts"><button type="submit" class="btn primary">Save</button><span class="jr-hint">Every save is a version you can roll back.</span></div></form></details>`
     : '';
-  return `${text}${meta}${edit}`;
+  const area = v.area ? `<section class="jr-area" aria-labelledby="jr-ah"><h3 class="sub-head" id="jr-ah">Restricted</h3><div class="rec-body jr-text">${renderDoc(`journal-area-${v.day}`, v.area.text).html}</div><p class="jr-meta">Only you see this part. It is written in <a class="link" href="${escapeHtml(`/w/${encodeURIComponent(v.area.slug)}?${new URLSearchParams({ tab: 'journal', day: v.day }).toString()}`)}">your restricted area</a>.</p></section>` : '';
+  return `${text}${meta}${area}${edit}`;
 }
 
 /** The Journal tab's body. */
@@ -129,6 +143,8 @@ export const JOURNAL_CSS = `
 .jr-day{min-width:0;display:flex;flex-direction:column;gap:12px}
 .jr-meta,.jr-hint,.jr-cal-key{margin:0;color:var(--muted);font-size:var(--fs-s)}
 .jr-note{padding:10px 12px;border-radius:var(--r-m);background:var(--sunken);font-size:var(--fs-s)}
+.jr-area{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--sunken)}
+.jr-area .sub-head{margin:0}
 .jr-diff{margin:0;padding:12px;border-radius:var(--r-m);background:var(--sunken);font:var(--fs-s)/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
 .jr-edit summary{list-style:none;display:inline-flex;gap:6px;cursor:pointer}
 .jr-edit summary::-webkit-details-marker{display:none}

@@ -20,6 +20,7 @@ import { STANDARD } from '../standards/text.ts';
 import { listNotifications, NotificationSettingsSchema } from '../notify/notify.ts';
 import { listReviews } from '../worker/review.ts';
 import { levelOf } from '../scopes/level.ts';
+import { alone } from '../areas/area.ts';
 
 const Settings = z
   .object({
@@ -112,6 +113,7 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
   app.post('/workspaces/:workspace/grants', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author', { over: 'membership' });
+    alone(ws);
     const input = await body(c, z.object({ role: z.enum(['viewer', 'author']), subjectKind: z.enum(['user', 'team', 'org']), subjectId: z.string().min(1) }));
     const exists = input.subjectKind === 'org' ? input.subjectId === p.orgId : await maybe(ctx.db, `select id from ${input.subjectKind === 'user' ? 'users' : 'teams'} where id = $1 and org_id = $2`, [input.subjectId, p.orgId]);
     if (!exists) throw badRequest(`${input.subjectKind} ${input.subjectId} not found`);

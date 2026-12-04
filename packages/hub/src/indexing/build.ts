@@ -42,7 +42,7 @@ const iconOf = (ctx: AppContext): string => `${ctx.config.PUBLIC_URL.replace(/\/
 
 /** The workspace a thing sits in, if it is in service. */
 export async function workspaceInService(ctx: AppContext, id: string): Promise<IndexWorkspace | undefined> {
-  return maybe<IndexWorkspace>(ctx.dbRead, 'select w.id, w.org_id, w.slug, w.kind, w.owner_user_id, coalesce(u.email, \'\') as owner_email from workspaces w left join users u on u.id = w.owner_user_id where w.id = $1 and w.disabled_at is null', [id]);
+  return maybe<IndexWorkspace>(ctx.dbRead, 'select w.id, w.org_id, w.slug, w.kind, w.owner_user_id, coalesce(u.email, \'\') as owner_email from workspaces w left join users u on u.id = w.owner_user_id where w.id = $1 and w.disabled_at is null and w.level is distinct from \'restricted\'', [id]);
 }
 
 function item(ctx: AppContext, ws: IndexWorkspace, acl: readonly AccessEntry[], kind: IndexKind, id: string, p: Omit<IndexProperties, 'iconUrl' | 'workspace' | 'kind'>, content: string): IndexedItem {

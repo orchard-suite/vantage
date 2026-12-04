@@ -92,6 +92,8 @@ export function beatNews(a: { back?: readonly string[]; taken?: readonly { item:
 export const RUN_HEADER = 'x-vantage-run';
 /** The header a background run sends on every call (VAN-2018): delegation:<number> or routine:<id>. A person's own session sends none. */
 export const RUN_KIND_HEADER = 'x-vantage-run-kind';
+/** The header an org admin's call sends to read restricted workspaces on purpose (VAN-2023): `read`. Estate reach leaves them out without it. */
+export const RESTRICTED_HEADER = 'x-vantage-restricted';
 /** The header an import's own calls send beside the import verb, such as a ticket's files (VAN-3027): what they write is the import's, not a person's or an agent's. */
 export const IMPORT_HEADER = 'x-vantage-import';
 /** The header that carries a hub token where Authorization cannot: a Claude Code plugin's static header, since a static Authorization, set at all, turns off the client's own sign-in. The hub tries it before Authorization. */

@@ -25,6 +25,7 @@ import { REFUSED, REFUSES } from '../documents/check.ts';
 import { storeAssets } from '../documents/assets.ts';
 import { requireWorkspace } from '../authz.ts';
 import { audit } from '../audit.ts';
+import { staysIn } from '../areas/area.ts';
 import { HttpError, badRequest, forbidden, notFound } from '../http.ts';
 
 const DOC = '/documents/:id';
@@ -60,7 +61,8 @@ export function shareRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
 
   reg.add({ method: 'get', path: `${DOC}/export`, summary: 'Download the head version as png, svg, pdf, html, drawio or vsdx; several files come as a zip', tag: 'export', params: ['id'], query: ['format', 'views', 'theme', 'titleBlock'], auth: 'viewer' });
   app.get(`${DOC}/export`, async (c) => {
-    const { p, document } = await scopedDocumentById(ctx, c, 'viewer');
+    const { p, workspace, document } = await scopedDocumentById(ctx, c, 'viewer');
+    staysIn(workspace, 'an export');
     const q = ExportQuery.safeParse(c.req.query());
     if (!q.success) throw badRequest(`format must be one of ${FORMATS.join(', ')}; theme light, dark, print or colorblind`);
     const version = await headVersion(ctx.db, document);

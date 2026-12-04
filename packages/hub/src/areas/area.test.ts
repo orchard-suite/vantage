@@ -1,0 +1,98 @@
+/** A person's restricted area (VAN-2023): an admin turns it on, only its person opens it, nothing in it leaves, and an agent run that reads it writes nowhere else. */
+import { describe, expect, test } from 'bun:test';
+import { SAMPLE_YAML, testApp } from '../testing.ts';
+import { accessibleWorkspaces, memberWorkspaces, requireWorkspace } from '../authz.ts';
+import type { Principal } from '../auth/principal.ts';
+import type { HttpError } from '../http.ts';
+import { guestLinksAllowed } from '../guest.ts';
+import { moveDocument } from '../documents/move.ts';
+import { documentById } from '../documents/repo.ts';
+import { unmark } from './mark.ts';
+
+const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
+
+async function world() {
+  const t = await testApp();
+  const ada = await t.bearer('ada', { admin: true });
+  const bob = await t.bearer('bob');
+  const on = await t.json(`/api/v1/admin/users/${bob.principal.userId}`, { method: 'PATCH', headers: ada.headers, body: JSON.stringify({ area: true }) });
+  expect(on.status).toBe(200);
+  const slug = String(on.body['area']);
+  const area = (await t.ctx.db.query<{ id: string; level: string; owner_user_id: string; area_of: string | null }>('select id, level, owner_user_id, area_of from workspaces where slug = $1', [slug]))[0]!;
+  const home = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [bob.principal.userId]))[0]!.slug;
+  const made = await t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: bob.headers, body: JSON.stringify({ name: 'Private plan', yaml: SAMPLE_YAML }) });
+  expect(made.status).toBe(201);
+  const docId = (await t.ctx.db.query<{ id: string }>('select id from documents where workspace_id = $1', [area.id]))[0]!.id;
+  return { t, ada, bob, slug, area, home, docId };
+}
+
+const agentOf = (p: Principal, extra: Partial<Principal> = {}): Principal => ({ ...p, agent: { id: 'agent-1', label: 'An agent' }, run: 'run-1', surface: 'mcp', ...extra });
+
+describe('restricted areas', () => {
+  test('an admin turns an area on; only its person opens it, an admin only on purpose and in the audit log, and turning it off and on brings the same area back', async () => {
+    const { t, ada, bob, slug, area } = await world();
+    expect(area).toMatchObject({ level: 'restricted', owner_user_id: bob.principal.userId });
+    expect(area.area_of).not.toBeNull();
+    expect((await memberWorkspaces(t.ctx.db, bob.principal)).some((w) => w.slug === slug)).toBe(true);
+    expect((await accessibleWorkspaces(t.ctx.db, ada.principal)).some((w) => w.slug === slug)).toBe(false);
+    expect((await refusal(requireWorkspace(t.ctx.db, ada.principal, slug, 'viewer'))).status).toBe(404);
+    expect((await refusal(requireWorkspace(t.ctx.db, { ...bob.principal, userId: bob.principal.userId, viewAs: { by: ada.principal.userId } }, slug, 'viewer'))).status).toBe(404);
+    const asked = { ...ada.principal, restrictedRead: true as const };
+    expect((await requireWorkspace(t.ctx.db, asked, slug, 'viewer')).role).toBe('viewer');
+    expect((await refusal(requireWorkspace(t.ctx.db, asked, slug, 'author'))).status).toBe(403);
+    const audits = await t.ctx.db.query<{ who: string }>("select who from audit where what = 'restricted.read' and target = $1", [`workspace:${area.id}`]);
+    expect(audits.map((a) => a.who)).toEqual([ada.principal.userId]);
+
+    const off = await t.json(`/api/v1/admin/users/${bob.principal.userId}`, { method: 'PATCH', headers: ada.headers, body: JSON.stringify({ area: false }) });
+    expect(off.body['area']).toBeNull();
+    expect((await memberWorkspaces(t.ctx.db, bob.principal)).some((w) => w.slug === slug)).toBe(false);
+    const back = await t.json(`/api/v1/admin/users/${bob.principal.userId}`, { method: 'PATCH', headers: ada.headers, body: JSON.stringify({ area: true }) });
+    expect(back.body['area']).toBe(slug);
+  });
+
+  test('an area is never shared, handed over, linked for a guest, or published', async () => {
+    const { t, bob, slug, area, docId } = await world();
+    const cy = await t.bearer('cy');
+    const grant = await t.json(`/api/v1/workspaces/${slug}/grants`, { method: 'POST', headers: bob.headers, body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: cy.principal.userId }) });
+    expect(grant.status).toBe(403);
+    expect(String(grant.body['error'])).toContain('restricted area');
+    const ws = (await t.ctx.db.query<{ level: string; settings: Record<string, unknown> }>('select level, settings from workspaces where id = $1', [area.id]))[0]!;
+    expect(guestLinksAllowed({ GUEST_LINKS: true }, ws)).toBe(false);
+    const pub = await t.json(`/api/v1/workspaces/${slug}/publications`, { method: 'POST', headers: bob.headers, body: JSON.stringify({ name: 'Out', document: 'private-plan', formats: ['svg'], target: 'download', config: {}, trigger: { kind: 'manual' } }) });
+    expect(pub.status).toBe(403);
+    const zip = await t.app.request(`/api/v1/workspaces/${slug}/export`, { headers: bob.headers });
+    expect(zip.status).toBe(403);
+    const one = await t.app.request(`/api/v1/documents/${docId}/export?format=svg`, { headers: bob.headers });
+    expect(one.status).toBe(403);
+  });
+
+  test('only its person takes a thing out of an area, in their own session; a background run never does', async () => {
+    const { t, ada, bob, home, docId } = await world();
+    const doc = (await documentById(t.ctx.db, docId))!;
+    const to = await requireWorkspace(t.ctx.db, bob.principal, home, 'author');
+    const actor = { orgId: bob.principal.orgId, userId: bob.principal.userId, who: bob.principal.userId, surface: 'api' as const };
+    expect((await refusal(moveDocument(t.ctx, { ...actor, inSession: false }, doc, { workspace: to }))).message).toContain('never a background run');
+    expect((await refusal(moveDocument(t.ctx, { ...actor, userId: ada.principal.userId, inSession: true }, doc, { workspace: to }))).message).toContain('only its person');
+    const moved = await moveDocument(t.ctx, { ...actor, inSession: true }, doc, { workspace: to });
+    expect(moved.workspace_id).toBe(to.id);
+  });
+
+  test('an agent finds the area only by name; once its run reads it, the run writes only there until its person clears the mark and says why', async () => {
+    const { t, bob, slug, home } = await world();
+    const agent = agentOf(bob.principal);
+    expect((await memberWorkspaces(t.ctx.db, agent)).some((w) => w.slug === slug)).toBe(false);
+    await requireWorkspace(t.ctx.db, agent, home, 'author');
+    await requireWorkspace(t.ctx.db, agent, slug, 'viewer');
+    expect((await refusal(requireWorkspace(t.ctx.db, agent, home, 'author'))).message).toContain(`write it in ${slug}`);
+    await requireWorkspace(t.ctx.db, agent, slug, 'author');
+    // Another run of the same agent carries no mark.
+    await requireWorkspace(t.ctx.db, { ...agent, run: 'run-2' }, home, 'author');
+    const area = (await t.ctx.db.query<{ id: string; slug: string; area_of: string | null; owner_user_id: string | null }>('select id, slug, area_of, owner_user_id from workspaces where slug = $1', [slug]))[0]!;
+    expect((await refusal(unmark(t.ctx.db, t.ctx.log, { ...agent, background: { kind: 'routine', ref: 'nightly' } }, area, 'done'))).status).toBe(403);
+    expect((await refusal(unmark(t.ctx.db, t.ctx.log, agent, area, ' '))).status).toBe(400);
+    expect(await unmark(t.ctx.db, t.ctx.log, agent, area, 'the summary holds nothing from the area')).toContain('may write outside');
+    await requireWorkspace(t.ctx.db, agent, home, 'author');
+    const why = await t.ctx.db.query<{ details: { why: string } }>("select details from audit where what = 'area.unmark'");
+    expect(why[0]!.details.why).toBe('the summary holds nothing from the area');
+  });
+});
