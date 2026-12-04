@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.143.0](https://github.com/orchard-suite/vantage/compare/v4.142.0...v4.143.0) (2026-12-04)
+
+### Features
+
+* **vantage:** moved pages join a folder ([72efdbb](https://github.com/orchard-suite/vantage/commit/72efdbb11beef09e038e823a3b8aa2a9397f0b17))
+
 ## [4.142.0](https://github.com/orchard-suite/vantage/compare/v4.141.2...v4.142.0) (2026-12-04)
 
 ### Features
