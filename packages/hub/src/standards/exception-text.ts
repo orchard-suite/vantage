@@ -11,7 +11,7 @@ import { badRequest, HttpError } from '../http.ts';
 import { sha256 } from '../crypto.ts';
 import { placedByIds, refOf } from '../decisions/repo.ts';
 import { dayOf } from '../day.ts';
-import { exceptionOf, EXCEPTIONS, inForce, listExceptions, type ExceptionFilter, type ExceptionRow, type ExceptionState } from './exceptions.ts';
+import { exceptionOf, EXCEPTIONS, inForce, listExceptions, staleRules, type ExceptionFilter, type ExceptionRow, type ExceptionState } from './exceptions.ts';
 import { scopeName } from './model.ts';
 import { readableExceptions, standardReader, WITHHELD, type StandardReader } from './access.ts';
 
@@ -21,11 +21,12 @@ export interface ExceptionFields {
   readonly scope: string;
   readonly records: readonly string[];
   readonly things: readonly string[];
+  readonly rules: readonly string[];
   readonly safeguard: string;
   readonly ends: string | undefined;
   readonly reason: string;
   readonly state: string | undefined;
-  readonly readOnly: Readonly<Record<'exception' | 'id' | 'asked_by' | 'asked' | 'granted_by' | 'granted' | 'source' | 'steward' | 'closed', unknown>>;
+  readonly readOnly: Readonly<Record<'exception' | 'id' | 'stale_rules' | 'asked_by' | 'asked' | 'granted_by' | 'granted' | 'source' | 'steward' | 'closed', unknown>>;
 }
 
 const list = (v: unknown, what: string): string[] => {
@@ -59,18 +60,21 @@ export function readExceptionText(text: string): ExceptionFields {
     scope: typeof covers['scope'] === 'string' ? covers['scope'].trim() : '',
     records: list(covers['records'], 'covers.records'),
     things: list(covers['things'], 'covers.things'),
+    rules: [...new Set(list(h['rules'], 'rules'))],
     safeguard: typeof h['safeguard'] === 'string' ? h['safeguard'] : '',
     ends: day(h['ends']),
     reason: m[2]!.trim(),
     state: typeof h['state'] === 'string' ? h['state'] : undefined,
-    readOnly: { exception: h['exception'], id: h['id'], asked_by: h['asked_by'], asked: h['asked'], granted_by: h['granted_by'], granted: h['granted'], source: h['source'], steward: h['steward'], closed: h['closed'] },
+    readOnly: { exception: h['exception'], id: h['id'], stale_rules: h['stale_rules'], asked_by: h['asked_by'], asked: h['asked'], granted_by: h['granted_by'], granted: h['granted'], source: h['source'], steward: h['steward'], closed: h['closed'] },
   };
 }
 
 const when = (d: Date | null): string | undefined => (d ? dayOf(d) : undefined);
 
-async function refsOf(db: Db, orgId: string, rows: readonly ExceptionRow[]): Promise<Map<string, string>> {
-  return new Map((await placedByIds(db, orgId, [...new Set(rows.flatMap((e) => [e.line, ...e.records]))])).map((r) => [r.id, refOf(r)]));
+/** The records the exceptions name, by id: each line's citation and what checks it, and the departing records' citations. */
+async function recordsOf(db: Db, orgId: string, rows: readonly ExceptionRow[]): Promise<{ ref: (id: string) => string; checkedBy: (id: string) => readonly string[] | undefined }> {
+  const by = new Map((await placedByIds(db, orgId, [...new Set(rows.flatMap((e) => [e.line, ...e.records]))])).map((r) => [r.id, r]));
+  return { ref: (id) => (by.has(id) ? refOf(by.get(id)!) : id), checkedBy: (id) => by.get(id)?.position?.checked_by };
 }
 
 /** The state as a reader needs it: granted but past its end reads as ending, until the hub ends it. */
@@ -80,13 +84,16 @@ const stateText = (e: ExceptionRow): ExceptionState | 'past its end' => (e.state
 export const withoutDetail = (e: ExceptionRow): ExceptionRow => ({ ...e, reason: '', safeguard: '', things: [] });
 
 export async function exceptionText(db: Db, orgId: string, e: ExceptionRow, steward: string, detail = true): Promise<string> {
-  const refs = await refsOf(db, orgId, [e]);
+  const recs = await recordsOf(db, orgId, [e]);
+  const stale = staleRules(e.rules, recs.checkedBy(e.line));
   const header = {
     exception: e.number,
     id: e.id,
     state: e.state,
-    line: refs.get(e.line) ?? e.line,
-    covers: { scope: scopeName(e.scope), ...(e.records.length ? { records: e.records.map((r) => refs.get(r) ?? r) } : {}), ...(e.things.length ? { things: e.things } : {}) },
+    line: recs.ref(e.line),
+    ...(e.rules.length ? { rules: e.rules } : {}),
+    ...(stale.length ? { stale_rules: stale } : {}),
+    covers: { scope: scopeName(e.scope), ...(e.records.length ? { records: e.records.map(recs.ref) } : {}), ...(e.things.length ? { things: e.things } : {}) },
     ...(detail ? { safeguard: e.safeguard } : {}),
     ...(e.ends ? { ends: e.ends } : {}),
     steward,
@@ -103,19 +110,25 @@ export async function exceptionText(db: Db, orgId: string, e: ExceptionRow, stew
 /** One line per exception, newest first, and the count on each line: what `exceptions` reads and outlines. */
 export async function exceptionsLines(db: Db, orgId: string, r: StandardReader): Promise<string[]> {
   const rows = (await readableExceptions(db, orgId, r, await listExceptions(db, orgId))).map((x) => x.row);
-  const refs = await refsOf(db, orgId, rows);
+  const recs = await recordsOf(db, orgId, rows);
   const pressure = new Map<string, number>();
-  for (const e of rows) if (inForce(e)) pressure.set(refs.get(e.line) ?? e.line, (pressure.get(refs.get(e.line) ?? e.line) ?? 0) + 1);
+  for (const e of rows) if (inForce(e)) pressure.set(recs.ref(e.line), (pressure.get(recs.ref(e.line)) ?? 0) + 1);
+  const rulesText = (e: ExceptionRow): string => {
+    if (!e.rules.length) return '';
+    const stale = staleRules(e.rules, recs.checkedBy(e.line));
+    return ` on ${e.rules.join(', ')}${stale.length ? ` (${stale.join(', ')} no longer ${stale.length === 1 ? 'checks' : 'check'} the line)` : ''}`;
+  };
   const count = (s: string): number => rows.filter((e) => stateText(e) === s).length;
   return [
     `${EXCEPTIONS}: ${count('granted')} in force, ${count('requested')} asked for, ${count('incomplete')} incomplete, ${count('ended') + count('past its end')} ended, ${count('revoked')} revoked${rows.length === 200 ? ' (the newest 200)' : ''}`,
     ...(pressure.size ? [`in force per line: ${[...pressure].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([l, n]) => `${l} ${n}`).join(', ')}`] : []),
-    ...rows.map((e) => `${EXCEPTIONS}/${e.number}  ${stateText(e)}  ${refs.get(e.line) ?? e.line} in ${scopeName(e.scope)}${e.ends ? ` until ${e.ends}` : ''}${e.granted_by ? `; granted by ${e.granted_by}` : ''}${e.source_store ? `; from ${e.source_store}` : ''}`),
+    ...rows.map((e) => `${EXCEPTIONS}/${e.number}  ${stateText(e)}  ${recs.ref(e.line)}${rulesText(e)} in ${scopeName(e.scope)}${e.ends ? ` until ${e.ends}` : ''}${e.granted_by ? `; granted by ${e.granted_by}` : ''}${e.source_store ? `; from ${e.source_store}` : ''}`),
   ];
 }
 
 export const EXCEPTION_TEMPLATE = `---
 line: PAY-3001
+rules: [payments.vault-only]
 covers:
   scope: checkout
   records: [CHK-2003]
@@ -143,6 +156,10 @@ export interface ExceptionJson {
   readonly state: ExceptionState;
   readonly inForce: boolean;
   readonly line: { readonly ref: string; readonly text: string; readonly enforcedBy: readonly string[]; readonly checkedBy: readonly string[] };
+  /** The rules it bends, as entries of the line's checkedBy; empty bends every rule in checkedBy. */
+  readonly rules: readonly string[];
+  /** The rules it names that checkedBy no longer lists: it bends none of them, and its steward is asked to set it right. */
+  readonly staleRules: readonly string[];
   readonly covers: { readonly scope: string; readonly records: readonly string[]; readonly things: readonly string[] };
   readonly reason: string;
   readonly safeguard: string;
@@ -164,6 +181,8 @@ export async function exceptionsJson(db: Db, orgId: string, r: StandardReader, f
       state: e.state,
       inForce: inForce(e),
       line: { ref: ref(e.line), text: line?.position?.line ?? '', enforcedBy: line?.position?.enforced_by ?? [], checkedBy: line?.position?.checked_by ?? [] },
+      rules: e.rules,
+      staleRules: staleRules(e.rules, line?.position?.checked_by),
       covers: { scope: scopeName(e.scope), records: e.records.map(ref), things: e.things },
       reason: e.reason,
       safeguard: e.safeguard,

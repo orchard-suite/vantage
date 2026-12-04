@@ -134,7 +134,7 @@ export function standardText(head: ScopeHead, e: Edition | undefined): string {
   if (!b.lines.length) out.push('', 'No line reaches this scope.');
   if (b.packs.length) out.push('', '## Packs', '', ...b.packs.map(packText));
   if (b.pages.length) out.push('', '## Procedures', '', ...b.pages.map((p) => `- ${p.page} (${p.title}): ${p.cites.join(', ')}`));
-  if (b.exceptions.length) out.push('', '## Exceptions', '', ...b.exceptions.map((x) => `- exceptions/${x.exception} (${x.id}): ${x.line} bends in ${x.scope}${x.records.length ? ` for ${x.records.join(', ')}` : ''}${x.things.length ? `, things ${x.things.join(', ')}` : ''}, until ${x.ends}; granted by ${x.granted_by}; safeguard: ${x.safeguard}`));
+  if (b.exceptions.length) out.push('', '## Exceptions', '', ...b.exceptions.map((x) => `- exceptions/${x.exception} (${x.id}): ${x.line} bends in ${x.scope}${x.records.length ? ` for ${x.records.join(', ')}` : ''}${x.things.length ? `, things ${x.things.join(', ')}` : ''}${x.rules?.length ? `, rules ${x.rules.join(', ')}` : ''}, until ${x.ends}; granted by ${x.granted_by}; safeguard: ${x.safeguard}`));
   if (b.conflicts?.length) out.push('', '## Conflicts', '', ...b.conflicts.map((c) => `- conflicts/${c.conflict}: ${c.lines.join(' and ')}; ${c.holds === BOTH ? 'both hold, and the work that marks either waits for the ruling' : `${c.holds} holds until the ruling`}`));
   if (e.changes.length) out.push('', `## Changes from edition ${e.version - 1}`, '', ...e.changes.map(changeText));
   if (e.problems.length) out.push('', '## Refused by the machine gate', '', ...e.problems.map((x) => `- ${x}`));

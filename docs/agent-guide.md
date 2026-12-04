@@ -5949,6 +5949,7 @@ own scope, or the topic's steward for a line that reaches by its topic.
   ```markdown
   ---
   line: PAY-3001
+  rules: [payments.vault-only]   # optional: the rules it bends, each from the line's checked_by; none bends them all
   covers:
     scope: checkout        # where it stands, and every scope below; owner+program or estate too
     records: [CHK-2003]    # optional: the departing records it lets stand; none is any record there
@@ -5962,6 +5963,12 @@ own scope, or the topic's steward for a line that reaches by its topic.
 
   The answer names who grants it: the steward of the line's own scope.
   With `checks:` set, the hub files them an item.
+- A line can be checked by several rules. Name the ones the exception
+  bends in `rules`, each exactly as the line's `checked_by` lists it; the
+  hub refuses any other. With no `rules`, it bends every rule that checks
+  the line. If the line later drops a rule an exception names, the hub
+  keeps the name, shows it under `stale_rules` and in the list, bends it
+  nowhere, and files the steward an item to set it right.
 - The steward grants with a `vantage_patch` of its header, `state: granted`,
   or refuses or withdraws it with `state: revoked`. They renew it by moving
   `ends` later. `vantage_read exceptions/<n>` shows its `steward:` line, who
@@ -5984,10 +5991,13 @@ own scope, or the topic's steward for a line that reaches by its topic.
   are in force on each line. Bring in another store's (a waiver file, a
   policy engine's exemptions, a catalog list) with
   `vantage_exceptions_import` through `vantage_tool`: read the store, then
-  send one entry per exception. One with an owner, a reason, and an end
-  arrives granted; one without arrives `incomplete`, for its steward.
+  send one entry per exception, with `rules` when the store says which
+  rules it bends. One with an owner, a reason, and an end arrives
+  granted; one without arrives `incomplete`, for its steward. An entry
+  seen before is skipped, but takes the `rules` it names.
 - The code that deploys policy reads `GET /api/v1/exceptions?inForce=true`:
-  each with its id, the line with its `enforcedBy` and `checkedBy`, the
+  each with its id, the line with its `enforcedBy` and `checkedBy`, its
+  `rules` (empty is every rule in `checkedBy`) and `staleRules`, the
   covered things, and its end. Write an engine's exemption from one, with
   the same end, named by its id; a judge counts no exemption without one.
 

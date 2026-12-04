@@ -24,6 +24,8 @@ export interface ExceptionRow {
   readonly scope: ScopeKey;
   readonly records: string[];
   readonly things: string[];
+  /** The rules it bends, as entries of its line's checked_by; empty bends every rule that checks the line. */
+  readonly rules: string[];
   readonly reason: string;
   readonly safeguard: string;
   /** YYYY-MM-DD, the last day in force. */
@@ -40,7 +42,7 @@ export interface ExceptionRow {
   readonly source_ref: string | null;
 }
 
-const COLUMNS = 'org_id, number, id, line, scope, records, things, reason, safeguard, ends::text as ends, state, asked_by, asked_by_user, asked_at, granted_by, granted_by_user, granted_at, closed_at, source_store, source_ref';
+const COLUMNS = 'org_id, number, id, line, scope, records, things, rules, reason, safeguard, ends::text as ends, state, asked_by, asked_by_user, asked_at, granted_by, granted_by_user, granted_at, closed_at, source_store, source_ref';
 
 export async function exceptionOf(db: Db, orgId: string, n: number): Promise<ExceptionRow | undefined> {
   return maybe<ExceptionRow>(db, `select ${COLUMNS} from standard_exceptions where org_id = $1 and number = $2`, [orgId, n]);
@@ -70,8 +72,11 @@ export const standsOver = (at: ScopeKey, key: ScopeKey, byId: ReadonlyMap<string
 export function pinsFor(key: ScopeKey, lines: readonly StandardLine[], rows: readonly ExceptionRow[], refs: ReadonlyMap<string, string>, byId: ReadonlyMap<string, Scope>): ExceptionPin[] {
   return rows
     .filter((e) => standsOver(e.scope, key, byId) && lines.some((l) => l.record === e.line))
-    .map((e) => ({ exception: e.number, id: e.id, line: refs.get(e.line) ?? e.line, line_record: e.line, scope: scopeName(e.scope), records: e.records.map((r) => refs.get(r) ?? r).sort(), things: [...e.things].sort(), ends: e.ends!, granted_by: e.granted_by ?? '', safeguard: e.safeguard }));
+    .map((e) => ({ exception: e.number, id: e.id, line: refs.get(e.line) ?? e.line, line_record: e.line, scope: scopeName(e.scope), records: e.records.map((r) => refs.get(r) ?? r).sort(), things: [...e.things].sort(), ...(e.rules.length ? { rules: [...e.rules].sort() } : {}), ends: e.ends!, granted_by: e.granted_by ?? '', safeguard: e.safeguard }));
 }
+
+/** The rules an exception names that its line's checked_by no longer lists: kept, shown as stale, and bent nowhere. */
+export const staleRules = (rules: readonly string[], checkedBy: readonly string[] | undefined): string[] => rules.filter((r) => !(checkedBy ?? []).includes(r));
 
 /** Citations of the records exceptions name, by id. */
 export async function exceptionRefs(db: Db, orgId: string, rows: readonly ExceptionRow[]): Promise<Map<string, string>> {

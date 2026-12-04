@@ -93,6 +93,14 @@ async function recordIds(db: Db, orgId: string, refs: readonly string[]): Promis
   return out;
 }
 
+/** The rules an exception names, each one its line's checked_by lists; any other is refused, never kept. */
+function ruleIds(line: PlacedRow, rules: readonly string[]): string[] {
+  const checked = line.position?.checked_by ?? [];
+  const strangers = rules.filter((r) => !checked.includes(r));
+  if (strangers.length) throw badRequest(`rules: ${refOf(line)} is not checked by ${strangers.join(', ')}; an exception bends only rules its line's checked_by lists (${checked.length ? checked.join(', ') : 'it lists none'}), and with no rules it bends them all`);
+  return [...new Set(rules)];
+}
+
 const missingOf = (f: { reason: string; ends: string | null; asked_by: string | null }): string[] => [...(f.asked_by ? [] : ['an owner']), ...(f.reason.trim() ? [] : ['a reason']), ...(f.ends ? [] : ['an end'])];
 
 /** Queues the end of a granted exception for the first instant of the day after its last. */
@@ -144,26 +152,27 @@ export async function askException(ctx: AppContext, p: Principal, text: string, 
   const facts = await lineFacts(ctx.db, p.orgId, line, byId, scope);
   if (facts.locked && facts.lockedBy === undefined) throw badRequest(`${refOf(line)} is locked, and the estate names no scope that grants on a locked line (standard#exceptions.locked_by); it takes no exception`);
   const records = await recordIds(ctx.db, p.orgId, f.records);
+  const rules = ruleIds(line, f.rules);
   const who = await personOf(ctx.db, p);
   const { number, filed } = await ctx.db.transaction(async (tx) => {
     await lockStandards(tx, p.orgId);
     const number = Number((await tx.query<{ n: number }>('select coalesce(max(number), 0) + 1 as n from standard_exceptions where org_id = $1', [p.orgId]))[0]!.n);
-    await tx.query('insert into standard_exceptions (org_id, number, id, line, scope, records, things, reason, safeguard, ends, state, asked_by, asked_by_user) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)', [p.orgId, number, `exception:${ulid()}`, line.id, scope, JSON.stringify(records), JSON.stringify(f.things), f.reason.trim(), f.safeguard.trim(), f.ends, 'requested', who, p.userId]);
+    await tx.query('insert into standard_exceptions (org_id, number, id, line, scope, records, things, rules, reason, safeguard, ends, state, asked_by, asked_by_user) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)', [p.orgId, number, `exception:${ulid()}`, line.id, scope, JSON.stringify(records), JSON.stringify(f.things), JSON.stringify(rules), f.reason.trim(), f.safeguard.trim(), f.ends, 'requested', who, p.userId]);
     const filed = await stewardItem(tx, p.orgId, { number, line: line.id }, 'ask', 'asked', `Approve or refuse exception ${number}: ${refOf(line)} in ${scopeName(scope)}`, `${who} asks for an exception to ${refOf(line)} in ${scopeName(scope)} until ${f.ends}.\n\n${f.reason.trim()}\n\nRead ${EXCEPTIONS}/${number}. Grant it with a patch of its header, state: granted; or set state: revoked to refuse it.`, facts.locked ? facts.lockedBy?.steward : facts.steward);
     return { number, filed };
   });
-  await audit(ctx.db, ctx.log, { orgId: p.orgId, who, what: 'standard.exception.ask', surface, target: `${EXCEPTIONS}/${number}`, details: { line: refOf(line), scope: scopeName(scope), ends: f.ends } });
-  return { number, message: `asked for ${EXCEPTIONS}/${number}: ${refOf(line)} in ${scopeName(scope)} until ${f.ends}, for the steward of ${facts.locked && facts.lockedBy ? `${facts.lockedBy.scope}${facts.lockedBy.steward ? ` (${facts.lockedBy.steward})` : ''}, which grants on locked lines,` : `${scopeName(facts.scope)}${facts.steward ? ` (${facts.steward})` : ' (an admin)'}`} to grant${filed.length ? `; filed ${filed.join(', ')}` : ''}` };
+  await audit(ctx.db, ctx.log, { orgId: p.orgId, who, what: 'standard.exception.ask', surface, target: `${EXCEPTIONS}/${number}`, details: { line: refOf(line), scope: scopeName(scope), ends: f.ends, rules } });
+  return { number, message: `asked for ${EXCEPTIONS}/${number}: ${refOf(line)}${rules.length ? ` on ${rules.join(', ')}` : ''} in ${scopeName(scope)} until ${f.ends}, for the steward of ${facts.locked && facts.lockedBy ? `${facts.lockedBy.scope}${facts.lockedBy.steward ? ` (${facts.lockedBy.steward})` : ''}, which grants on locked lines,` : `${scopeName(facts.scope)}${facts.steward ? ` (${facts.steward})` : ' (an admin)'}`} to grant${filed.length ? `; filed ${filed.join(', ')}` : ''}` };
 }
 
 /** Applies a written change to one exception: its terms while it is asked for, its grant, its revocation, or its renewal. */
 export async function changeException(ctx: AppContext, p: Principal, n: number, current: ExceptionFields, next: ExceptionFields, surface: Surface): Promise<{ status: 'saved' | 'unchanged'; message: string }> {
   const e = await exceptionOf(ctx.db, p.orgId, n);
   if (!e) throw new HttpError(404, `no ${EXCEPTIONS}/${n}; vantage_outline ${EXCEPTIONS} lists them`);
-  for (const k of ['exception', 'id', 'asked_by', 'asked', 'granted_by', 'granted', 'source', 'steward', 'closed'] as const) {
+  for (const k of ['exception', 'id', 'stale_rules', 'asked_by', 'asked', 'granted_by', 'granted', 'source', 'steward', 'closed'] as const) {
     if (JSON.stringify(next.readOnly[k]) !== JSON.stringify(current.readOnly[k])) throw badRequest(`${k} stays as the hub keeps it`);
   }
-  const terms = (['line', 'scope', 'records', 'things', 'safeguard', 'reason'] as const).filter((k) => JSON.stringify(next[k]) !== JSON.stringify(current[k]));
+  const terms = (['line', 'scope', 'records', 'things', 'rules', 'safeguard', 'reason'] as const).filter((k) => JSON.stringify(next[k]) !== JSON.stringify(current[k]));
   const endMoved = next.ends !== current.ends;
   const stateMoved = next.state !== current.state;
   if (!terms.length && !endMoved && !stateMoved) return { status: 'unchanged', message: `unchanged: ${EXCEPTIONS}/${n}` };
@@ -183,6 +192,7 @@ export async function changeException(ctx: AppContext, p: Principal, n: number, 
     set['scope'] = await coveredScope(ctx.db, p.orgId, next.scope || scopeName(e.scope), nextLine);
     set['records'] = JSON.stringify(await recordIds(ctx.db, p.orgId, next.records));
     set['things'] = JSON.stringify(next.things);
+    set['rules'] = JSON.stringify(ruleIds(nextLine, next.rules));
     set['safeguard'] = next.safeguard.trim();
     set['reason'] = next.reason.trim();
   }
@@ -285,6 +295,8 @@ export interface ImportEntry {
   readonly scope: string;
   readonly records?: readonly string[] | undefined;
   readonly things?: readonly string[] | undefined;
+  /** The rules it bends, as entries of its line's checked_by; none bends them all. Sent again for one seen before, they replace its rules. */
+  readonly rules?: readonly string[] | undefined;
   readonly reason?: string | undefined;
   readonly safeguard?: string | undefined;
   readonly owner?: string | undefined;
@@ -301,13 +313,19 @@ export async function importExceptions(ctx: AppContext, p: Principal, entries: r
   const byId = await treeOf(ctx.db, p.orgId);
   const today = dayOf();
   const out: string[] = [];
-  const plan: { e: ImportEntry; line: PlacedRow; scope: ScopeKey; records: string[]; state: ExceptionState; missing: string[]; steward: string | undefined; said: string }[] = [];
+  const plan: { e: ImportEntry; line: PlacedRow; scope: ScopeKey; records: string[]; rules: string[]; state: ExceptionState; missing: string[]; steward: string | undefined; said: string }[] = [];
+  // One seen before keeps its terms, but takes the rules the store names now.
+  const ruled: { number: number; rules: string[]; said: string }[] = [];
   let skipped = 0;
   for (const [i, e] of entries.entries()) {
     const at = `${i + 1} (${e.store}:${e.ref})`;
     try {
-      if (await maybe(ctx.db, 'select 1 as x from standard_exceptions where org_id = $1 and source_store = $2 and source_ref = $3', [p.orgId, e.store, e.ref])) {
-        skipped += 1;
+      const seen = await maybe<{ number: number; line: string; rules: string[] }>(ctx.db, 'select number, line, rules from standard_exceptions where org_id = $1 and source_store = $2 and source_ref = $3', [p.orgId, e.store, e.ref]);
+      if (seen) {
+        const line = e.rules === undefined ? undefined : await placedById(ctx.db, p.orgId, seen.line);
+        const rules = line && e.rules ? ruleIds(line, e.rules) : seen.rules;
+        if (rules.length !== seen.rules.length || rules.some((r) => !seen.rules.includes(r))) ruled.push({ number: seen.number, rules, said: `${at} -> ${EXCEPTIONS}/${seen.number} bends ${rules.length ? rules.join(', ') : 'every rule of its line'}` });
+        else skipped += 1;
         continue;
       }
       const line = await placedByRef(ctx.db, p.orgId, e.line);
@@ -317,13 +335,14 @@ export async function importExceptions(ctx: AppContext, p: Principal, entries: r
       const ends = e.ends ? (/^\d{4}-\d{2}-\d{2}$/.test(e.ends) ? e.ends : (() => { throw badRequest(`ends ${e.ends} is not YYYY-MM-DD`); })()) : null;
       const missing = missingOf({ reason: e.reason ?? '', ends, asked_by: e.owner ?? null });
       const state: ExceptionState = missing.length ? 'incomplete' : ends! < today ? 'ended' : 'granted';
-      plan.push({ e, line, scope, records: await recordIds(ctx.db, p.orgId, e.records ?? []), state, missing, steward: facts.steward, said: `${at} -> ${state}: ${refOf(line)} in ${scopeName(scope)}${missing.length ? `, lacks ${missing.join(', ')}` : ` until ${ends}`}` });
+      const rules = ruleIds(line, e.rules ?? []);
+      plan.push({ e, line, scope, records: await recordIds(ctx.db, p.orgId, e.records ?? []), rules, state, missing, steward: facts.steward, said: `${at} -> ${state}: ${refOf(line)}${rules.length ? ` on ${rules.join(', ')}` : ''} in ${scopeName(scope)}${missing.length ? `, lacks ${missing.join(', ')}` : ` until ${ends}`}` });
     } catch (err) {
       out.push(`${at}: not imported: ${(err as Error).message}`);
     }
   }
-  const head = `${dryRun ? 'Would import' : 'Imported'} ${plan.length} exception${plan.length === 1 ? '' : 's'}${skipped ? `; ${skipped} already here` : ''}`;
-  if (dryRun || !plan.length) return [head, ...plan.map((x) => x.said), ...out].join('\n');
+  const head = `${dryRun ? 'Would import' : 'Imported'} ${plan.length} exception${plan.length === 1 ? '' : 's'}${ruled.length ? `; ${dryRun ? 'would set' : 'set'} the rules of ${ruled.length} already here` : ''}${skipped ? `; ${skipped} already here` : ''}`;
+  if (dryRun || (!plan.length && !ruled.length)) return [head, ...plan.map((x) => x.said), ...ruled.map((x) => x.said), ...out].join('\n');
   const who = await personOf(ctx.db, p);
   const numbers = await ctx.db.transaction(async (tx) => {
     await lockStandards(tx, p.orgId);
@@ -333,17 +352,18 @@ export async function importExceptions(ctx: AppContext, p: Principal, entries: r
       const n = next++;
       const granted = x.state === 'granted' || x.state === 'ended';
       await tx.query(
-        `insert into standard_exceptions (org_id, number, id, line, scope, records, things, reason, safeguard, ends, state, asked_by, granted_by, granted_at, closed_at, source_store, source_ref)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, ${granted ? 'now()' : 'null'}, ${x.state === 'ended' ? 'now()' : 'null'}, $14, $15)`,
-        [p.orgId, n, `exception:${ulid()}`, x.line.id, x.scope, JSON.stringify(x.records), JSON.stringify(x.e.things ?? []), (x.e.reason ?? '').trim(), (x.e.safeguard ?? '').trim(), x.e.ends ?? null, x.state, x.e.owner ?? null, granted ? x.e.owner! : null, x.e.store, x.e.ref],
+        `insert into standard_exceptions (org_id, number, id, line, scope, records, things, rules, reason, safeguard, ends, state, asked_by, granted_by, granted_at, closed_at, source_store, source_ref)
+         values ($1, $2, $3, $4, $5, $6, $7, $16, $8, $9, $10, $11, $12, $13, ${granted ? 'now()' : 'null'}, ${x.state === 'ended' ? 'now()' : 'null'}, $14, $15)`,
+        [p.orgId, n, `exception:${ulid()}`, x.line.id, x.scope, JSON.stringify(x.records), JSON.stringify(x.e.things ?? []), (x.e.reason ?? '').trim(), (x.e.safeguard ?? '').trim(), x.e.ends ?? null, x.state, x.e.owner ?? null, granted ? x.e.owner! : null, x.e.store, x.e.ref, JSON.stringify(x.rules)],
       );
       if (x.state === 'granted') await queueEnd(tx, p.orgId, n, x.e.ends!);
       if (x.state === 'incomplete') await stewardItem(tx, p.orgId, { number: n, line: x.line.id }, 'complete', 'imported', `Finish exception ${n} from ${x.e.store}. It is missing ${x.missing.join(', ')}.`, `${x.e.store} keeps an exception to ${refOf(x.line)} (${x.e.ref}) with no ${x.missing.join(', no ')}. Read ${EXCEPTIONS}/${n}, fill in what it lacks, and grant it or revoke it.`, x.steward);
       made.push(n);
     }
+    for (const x of ruled) await tx.query('update standard_exceptions set rules = $3 where org_id = $1 and number = $2', [p.orgId, x.number, JSON.stringify(x.rules)]);
     await rebuildStandards(ctx, tx, p.orgId, who);
     return made;
   });
-  await audit(ctx.db, ctx.log, { orgId: p.orgId, who, what: 'standard.exception.import', surface: p.surface, target: EXCEPTIONS, details: { imported: numbers.length, skipped } });
-  return [head, ...plan.map((x, i) => `${x.said} as ${EXCEPTIONS}/${numbers[i]}`), ...out].join('\n');
+  await audit(ctx.db, ctx.log, { orgId: p.orgId, who, what: 'standard.exception.import', surface: p.surface, target: EXCEPTIONS, details: { imported: numbers.length, ruled: ruled.map((x) => x.number), skipped } });
+  return [head, ...plan.map((x, i) => `${x.said} as ${EXCEPTIONS}/${numbers[i]}`), ...ruled.map((x) => x.said), ...out].join('\n');
 }

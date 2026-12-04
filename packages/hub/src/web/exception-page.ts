@@ -14,6 +14,7 @@ import { bodyHtml } from './decisions-page.ts';
 import { bindingChip } from './standard-page.ts';
 import type { ExceptionModel } from './standard-data.ts';
 import { WITHHELD } from '../standards/access.ts';
+import { staleRules } from '../standards/exceptions.ts';
 
 const DAY = 86_400_000;
 const daysBetween = (a: string, b: string): number => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
@@ -41,6 +42,14 @@ function term(m: ExceptionModel, today: string): string {
   return `<div class="ex-term"><div class="ex-track" role="img" aria-label="${escapeHtml(`${gone} of ${total} days gone`)}"><i style="width:${pct}%"></i></div><div class="ex-ends"><span>${escapeHtml(`${e.granted_at ? 'Granted' : 'Asked'} ${calendarDay(from)}`)}</span><span>${escapeHtml(`Ends ${calendarDay(e.ends)}`)}</span></div><p>${escapeHtml(m.inForce ? `${left} ${left === 1 ? 'day' : 'days'} left.` : left < 0 ? `It ended ${-left} ${left === -1 ? 'day' : 'days'} ago.` : 'It is not in force.')}</p></div>`;
 }
 
+/** The rules it bends, each a rule its line's checked_by lists; one the line dropped is marked, since it bends nowhere now. */
+function rulesRow(m: ExceptionModel): string[] {
+  const checked = m.position?.checked_by ?? [];
+  if (!m.e.rules.length) return checked.length ? ['<dt>Rules</dt><dd>Every rule that checks the line</dd>'] : [];
+  const stale = staleRules(m.e.rules, checked);
+  return [`<dt>Rules</dt><dd>${m.e.rules.map((r) => `<code>${escapeHtml(r)}</code>${stale.includes(r) ? ' <span class="pill bad">No longer checks the line</span>' : ''}`).join(' ')}</dd>`];
+}
+
 export function exceptionHtml(m: ExceptionModel, today = dayOf()): string {
   const e = m.e;
   const state = exceptionState(m);
@@ -60,6 +69,7 @@ export function exceptionHtml(m: ExceptionModel, today = dayOf()): string {
     row('Rule', `${keyChip(m.lineRef, lineHref)}${m.number ? `<span>rule ${m.number}</span>` : ''}`),
     row('Covers', escapeHtml(m.scopeTitle)),
     ...(m.records.length ? [row('Records', m.records.map((r) => keyChip(r)).join(' '))] : []),
+    ...rulesRow(m),
     ...(e.things.length ? [row('Things', e.things.map((t) => `<code>${escapeHtml(t)}</code>`).join(' '))] : []),
   ].join('')}</dl>`;
   const activity = `<ol class="ex-feed">${[

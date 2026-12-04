@@ -45,7 +45,7 @@ export function standardRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     const p = principal(c);
     return c.json({ message: await publishEdition(ctx, p, c.req.param('scope'), whoOf(p)) });
   });
-  reg.add({ method: 'get', path: '/exceptions', summary: "The estate's exceptions, newest first, for the code that writes a policy engine's exemptions: each with its lasting id, the line it bends with what enforces and checks that line, what it covers, its end, and who granted it. inForce=true keeps those granted and not past their end", tag: 'standards', query: ['state', 'line', 'inForce'], auth: 'user', responses: { '200': '{ exceptions: [{ id, number, state, inForce, line: { ref, text, enforcedBy, checkedBy }, covers: { scope, records, things }, reason, safeguard, ends, grantedBy, granted, source }] }' } });
+  reg.add({ method: 'get', path: '/exceptions', summary: "The estate's exceptions, newest first, for the code that writes a policy engine's exemptions: each with its lasting id, the line it bends with what enforces and checks that line, the rules of checkedBy it bends (none is every rule; staleRules are those checkedBy no longer lists, which it bends nowhere), what it covers, its end, and who granted it. inForce=true keeps those granted and not past their end", tag: 'standards', query: ['state', 'line', 'inForce'], auth: 'user', responses: { '200': '{ exceptions: [{ id, number, state, inForce, line: { ref, text, enforcedBy, checkedBy }, rules, staleRules, covers: { scope, records, things }, reason, safeguard, ends, grantedBy, granted, source }] }' } });
   app.get('/exceptions', async (c) => {
     const p = principal(c);
     const state = c.req.query('state');
