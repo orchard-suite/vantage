@@ -174,6 +174,14 @@ a record each.
   header to say it changes none of the rest. A clash you cannot settle
   by naming goes to `conflicts` (step 6, below). A record that replaces a name
   says so in `retires:` (`guide#decision-records-in-a-hub`).
+- **What it shakes.** A change to what a record decides, or its
+  acceptance, can make approved work that rests on it stale. The hub
+  refuses the write with those items, each with its link, and the read
+  that lists every one (`?rests-on: SHOP-2001 state: open`). Read each
+  one's card and body. Mark it in the header of the same write:
+  `touches: { SW-12: holds }` when it still holds as approved, or
+  `reshape` to send it back to be shaped. Tell your person what you
+  marked, each item as its link.
 - **Cite it where it applies.** Add the record to the `decisions:` list of
   each box it is about, and cite it in the pages that explain those parts
   (`[[decision:SHOP-2001]]`). The hub indexes these citations: they are

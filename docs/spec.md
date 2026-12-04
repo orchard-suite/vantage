@@ -1984,7 +1984,26 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   indexed on every save of the spine. A stale item is left out of the
   queue and a claim of it is refused with what moved; its card and
   `#footing` part say what moved, each with its link. A `rechecked`
-  event moves the versions a verdict judged forward (VAN-3111).
+  event moves the versions a verdict judged forward (VAN-3111): the
+  `holds` verb (`POST /items/:item/holds`, the item tool's `holds`
+  action), given by anyone who writes the item's workspace, judges
+  everything that moved, and is refused with 409 when nothing did.
+- **What a change shakes.** Whoever changes the ground says what it
+  shakes (VAN-0007). A record's change in substance, its acceptance on a
+  seam beside a record approved work rests on, an accepted successor, and
+  an item's new body each find the approved, open items not yet stale
+  that they would make stale. Each one in a workspace the writer writes
+  must be marked in the same write (`touches: {KEY: holds | reshape}`, a
+  header read for that write and never kept); otherwise the write is
+  refused with up to eight as links, the count, and the `rests-on` query
+  that lists every one. `holds` judges only what the write moved;
+  `reshape` moves the item to the state its approval left, with a note
+  naming the change, or leaves its owner a note where that move is not
+  the writer's. A minor write, a ruling from a record's page, and a
+  proposed revision mark nothing: the work goes stale for its owners,
+  and the record's page lists it beside the record before anyone
+  accepts it. The item query's `rests-on` field finds the items whose
+  approval rests on a record or an item.
 - **Due dates.** The hub reads the dates a shipped base declares. A work
   item's `due` is when it is owed: overdue when it falls before today,
   due soon from today through `DUE_SOON_DAYS` (default 3) after it, both

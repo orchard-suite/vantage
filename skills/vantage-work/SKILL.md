@@ -116,7 +116,16 @@ you; these are the ones that differ:
 - Backlog, stale, quiet, and blocked are facts the hub works out:
   `vantage_outline SW#blocked` lists them. Nobody sets one. Stale means
   something the approval rests on moved since (`SW-12#footing` says
-  what); quiet means no event for the kind's `stale_days`.
+  what); quiet means no event for the kind's `stale_days`. When your
+  person asks you to judge a stale item, read what moved, then say it
+  still holds with the `holds` action and a note that says why, or move
+  it back to be shaped.
+- **Say what your change shakes.** A change to a record's decision, a
+  record's acceptance, or an item's body can make approved work stale.
+  The hub then refuses it with the items it would shake. Read each one,
+  and mark it in the header of the same write: `touches: { SW-12: holds
+  }` when it still holds as approved, `reshape` to send it back to be
+  shaped. Never mark one you did not read.
 
 ## While you work
 

@@ -6,6 +6,9 @@
  * twice with the same key answers the first line again and changes nothing.
  */
 import { pinOf } from './footing-read.ts';
+import type { Marks } from './footing.ts';
+import { applyMarks, requireMarks } from './shaken.ts';
+import { bodyOf } from './read.ts';
 import { mediaType } from '@vantage/connectors';
 import { unreportedHint } from './facts.ts';
 import type { AppContext } from '../context.ts';
@@ -221,6 +224,8 @@ export interface PutInput {
   readonly asker?: string | undefined;
   /** The title is another system's words (a roadmap import, an event), held to the stored limit, never the written one (VAN-0006). */
   readonly copied?: boolean | undefined;
+  /** The writer's mark on each approved item a new body would make stale, by key (VAN-3111). */
+  readonly touches?: Marks | undefined;
 }
 
 /** A put that only delegates: the owner may send it without writing the workspace. */
@@ -235,7 +240,15 @@ export async function put(ctx: AppContext, p: Principal, input: PutInput, key: s
   let found: Found | undefined;
   if (input.item) found = await findItem(ctx, p, input.item);
   else if (input.ref && input.kind) found = await findItem(ctx, p, `${input.kind.toUpperCase()}:${input.ref}`).catch((err: unknown) => (err instanceof HttpError && err.status === 404 ? undefined : Promise.reject(err)));
-  if (found) return measured(ctx, p.orgId, await change(ctx, p, found, input, key), input);
+  if (found) {
+    // A new body for an item approved work rests on marks each item it shakes (VAN-3111).
+    const grounds = input.edits || (input.body !== undefined && input.body !== (await bodyOf(ctx, found.item))) ? [{ kind: 'item' as const, id: found.item.id, key: found.item.key }] : [];
+    const shaken = grounds.length || input.touches ? await requireMarks(ctx, p, `${found.item.key}'s new text`, grounds, input.touches) : [];
+    const a = await measured(ctx, p.orgId, await change(ctx, p, found, input, key), input);
+    if (shaken.length && a.status === 'done') await applyMarks(ctx, p, shaken, input.touches, grounds, `${found.item.key}'s text changed`);
+    return a;
+  }
+  if (input.touches) throw badRequest('a new item makes no approved work stale; touches goes on a change to an item that work rests on');
   if (!input.kind) throw badRequest('a new item names its kind by prefix (kind: VAN); to change one, name it (item: VAN-12)');
   const kind = await kindByPrefix(ctx.db, p.orgId, input.kind);
   if (!kind) throw new HttpError(404, `no kind ${input.kind}; a kind is a document with a kind block (guide#kinds-and-items)`);

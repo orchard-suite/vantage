@@ -256,6 +256,12 @@ back, and the write is refused until it names those it changes. Add
 read for that write and never kept. A wording fix (`minor: true`) is not
 checked. A clash you cannot settle by naming is a conflict.
 
+**Say what it shakes.** A change to what a record decides, or its
+acceptance, can move approved work that rests on it. The write is refused
+until its header marks each such item you write, `touches: { SW-12:
+holds }` or `reshape`, and it is read for that write and never kept
+(guide#working-with-items).
+
 **Stale references come on their own.** On every record write the hub's
 `stale-reference` detector files an insight for each accepted record
 that cites a superseded record in its prose, names a declined or

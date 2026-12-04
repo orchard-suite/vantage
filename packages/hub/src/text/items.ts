@@ -257,7 +257,9 @@ export interface ItemChange {
 export async function commitItem(ctx: AppContext, p: Principal, target: { create: true; prefix: string } | { create: false; key: string }, text: string, base: string | undefined, read?: string): Promise<ItemChange> {
   const key = randomId();
   let next = parseItemText(text);
+  const touches = next.touches;
   if (target.create) {
+    if (touches) throw badRequest('a new item makes no approved work stale; touches goes on a change to an item that work rests on');
     const kind = await kindByPrefix(ctx.db, p.orgId, target.prefix);
     if (!kind) throw new HttpError(404, `no kind ${target.prefix}`);
     const r = await put(ctx, p, { kind: kind.prefix, ...(next.title !== undefined ? { title: next.title } : {}), labels: next.labels, ...(next.parent ? { parent: next.parent } : {}), ...(next.owner && next.owner !== 'none' ? { owner: next.owner } : {}), ...(next.scope ? { scope: next.scope } : {}), ...(kind.definition.owner ? {} : { body: next.body }) }, key);
@@ -291,6 +293,7 @@ export async function commitItem(ctx: AppContext, p: Principal, target: { create
       ...(next.owner !== before.owner ? { owner: next.owner === undefined || next.owner === 'none' ? null : next.owner } : {}),
       ...(next.scope !== before.scope ? { scope: next.scope ?? null } : {}),
       ...(!f.kind.definition.owner && next.body !== before.body ? { body: next.body } : {}),
+      ...(touches ? { touches } : {}),
     },
     key,
   );

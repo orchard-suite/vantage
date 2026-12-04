@@ -28,6 +28,7 @@ import { refOf, revisionsOf } from '../decisions/repo.ts';
 import { itemsOfRecord } from '../decisions/items.ts';
 import { listComments, mentionTokens, onRecord } from '../comments.ts';
 import { COMMENT_SCRIPT } from './record-page.ts';
+import { shakenByRuling } from '../tracking/shaken.ts';
 import { mayRule, waits } from '../decisions/rule.ts';
 import { isAgent, realUserId } from '../auth/principal.ts';
 import { RULE_SCRIPT, keysOf, recordMarkdown } from './decisions-page.ts';
@@ -238,6 +239,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       comments,
       labels: await userLabels(ctx.dbRead, comments.flatMap((x) => [x.author_user_id, ...mentionTokens(x.text)])),
       api: `/api/v1/decisions/${encodeURIComponent(refOf(row))}/comments`,
+      shaken: await shakenByRuling(ctx, p, { id: row.id, ref: refOf(row), status: row.status, revision: !!row.revision }),
     };
     const workspaces = await memberWorkspaces(ctx.db, p);
     const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);

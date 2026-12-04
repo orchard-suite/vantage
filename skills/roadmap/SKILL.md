@@ -169,6 +169,9 @@ only after the person says yes, and only what they agreed to:
   body. On a laptop, many items at once: `vantage_checkout` the prefix
   and write files under `work/<KIND>/`, then `vantage_sync`.
 - A change: `vantage_patch` the title, a label, or the body.
+  A new body above approved parts is refused until you mark each part
+  in the header: `touches: { SW-12: holds }` when it still holds, or
+  `reshape` to send it back to be shaped. Read each part first.
 - Links, holders, an order, and a drop: `vantage_item` actions, many in
   one call (`waits-on`, `part-of`, `toward`, `decision`, `proof`, `adds`,
   and `place`).
@@ -222,7 +225,8 @@ work, and open insights below, and names the read for each part.
 - items no proof has moved in a long time while `now`;
 - on the work kind below: its `#backlog` (approved, with no horizon and
   no milestone), `#stale` (something its approval rests on moved since:
-  its owner says it still holds or sends it back to be shaped),
+  its owner says it still holds with the `holds` action, or sends it
+  back to be shaped),
   `#quiet` (no event in a long time), and `#blocked` items, each with
   the one change that would move it;
 - `#unreported` items on each level: their commits all shipped, but

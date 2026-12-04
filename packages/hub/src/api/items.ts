@@ -26,6 +26,8 @@ import { queue } from '../tracking/queue.ts';
 import { measure } from '../tracking/measure.ts';
 import { attest } from '../tracking/attest.ts';
 import { discard, restore } from '../tracking/discard.ts';
+import { holds } from '../tracking/recheck.ts';
+import { MARKS } from '../tracking/footing.ts';
 import { isGoal, readingsOf } from '../tracking/goal.ts';
 import { goalsView } from '../tracking/goals-view.ts';
 import { dayOf } from '../day.ts';
@@ -48,7 +50,7 @@ const Labels = z.record(z.string(), z.union([z.string(), z.number(), z.null()]))
 const BodyEdit = z.object({ old: z.string().min(1), new: z.string() }).strict();
 // A place puts an item in order among its kind in its horizon; with labels.horizon in the same put it moves to another.
 const Place = z.union([z.enum(['first', 'last']), z.object({ before: z.string().min(1) }).strict(), z.object({ after: z.string().min(1) }).strict()]);
-const PutBody = z.object({ kind: z.string().optional(), item: z.string().optional(), ref: z.string().min(1).max(200).optional(), title: z.string().optional(), labels: Labels.optional(), revision: z.string().min(1).max(200).optional(), body: z.string().max(200_000).optional(), edits: z.array(BodyEdit).min(1).max(50).optional(), parent: z.string().optional(), place: Place.optional(), owner: z.string().min(1).max(200).nullable().optional(), scope: z.string().min(1).max(200).nullable().optional(), delegate: z.union([z.boolean(), z.string().min(1).max(200)]).optional() }).strict();
+const PutBody = z.object({ touches: z.record(z.string(), z.enum(MARKS)).optional(), kind: z.string().optional(), item: z.string().optional(), ref: z.string().min(1).max(200).optional(), title: z.string().optional(), labels: Labels.optional(), revision: z.string().min(1).max(200).optional(), body: z.string().max(200_000).optional(), edits: z.array(BodyEdit).min(1).max(50).optional(), parent: z.string().optional(), place: Place.optional(), owner: z.string().min(1).max(200).nullable().optional(), scope: z.string().min(1).max(200).nullable().optional(), delegate: z.union([z.boolean(), z.string().min(1).max(200)]).optional() }).strict();
 // ask is a move whose lifecycle picks the state that waits for a person.
 // accept answers a proposal: every change, or the ones named, land with the move to its accepted state.
 // on is the day the work was done, attested on a report-done move (VAN-3038).
@@ -66,6 +68,7 @@ const MeasureBody = z.object({ value: z.number(), note: z.string().optional() })
 const AttestBody = z.object({ points: z.number(), note: z.string() }).strict();
 const DiscardBody = z.object({ note: z.string(), to: z.string().optional(), dryRun: z.boolean().optional() }).strict();
 const RestoreBody = z.object({ note: z.string().optional() }).strict();
+const HoldsBody = z.object({ note: z.string().optional() }).strict();
 const LinkBody = z.object({ rel: z.string(), target: z.string(), remove: z.boolean().optional(), share: z.number().min(0).max(100).optional() }).strict();
 const AppBody = z.object({ clientId: z.string().min(1).max(200), name: z.string().min(1).max(200), workspace: z.string(), kinds: z.array(z.string()).max(50) }).strict();
 const KindBody = z.object({ yaml: z.string().max(500_000), workspace: z.string().optional() }).strict();
@@ -84,6 +87,7 @@ const BatchBody = z.object({
         AttestBody.extend({ verb: z.literal('attest'), item: z.string(), key: z.string().min(1).max(200) }),
         DiscardBody.extend({ verb: z.literal('discard'), item: z.string(), key: z.string().min(1).max(200) }),
         RestoreBody.extend({ verb: z.literal('restore'), item: z.string(), key: z.string().min(1).max(200) }),
+        HoldsBody.extend({ verb: z.literal('holds'), item: z.string(), key: z.string().min(1).max(200) }),
       ]),
     )
     .min(1)
@@ -191,7 +195,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return c.json({ item: f.item.key, state: f.item.state, moves: openMoves(f.kind.definition, f.item, f.caller, await membersOf(ctx.db, p.orgId, f.kind.definition)) });
   });
 
-  reg.add({ method: 'put', path: '/items', summary: "put: make an item, or change the fields named; by the caller's own key (kind + ref) it is safe to send twice", tag: 'items', body: { kind: 'prefix, for a new item or one named by ref', item: 'optional: an item to change', ref: "optional: the owner's own key", title: 'optional', labels: 'optional: {name: value}; null removes one', revision: 'optional: the content revision', body: 'optional: Markdown, for a new item of a kind the hub keeps', edits: "optional: [{old, new}], each old matching the body exactly once; how a body changes", parent: 'optional: an item key', place: "optional: first, last, {before: KEY}, or {after: KEY}; its order among its kind in its horizon", owner: 'optional: who answers for it, me, an email, or team:<slug>; a new item with none takes its scope\'s steward', scope: "optional: the scope it serves, from the scope tree; a new item with none serves its workspace's", delegate: "optional, the owner's: true hands it to the owner's agents, an agent's id or name to that agent, false takes it back" }, auth: 'author', responses: { '201': 'created', '200': 'changed, unchanged, or a repeat' } });
+  reg.add({ method: 'put', path: '/items', summary: "put: make an item, or change the fields named; by the caller's own key (kind + ref) it is safe to send twice", tag: 'items', body: { kind: 'prefix, for a new item or one named by ref', item: 'optional: an item to change', ref: "optional: the owner's own key", title: 'optional', labels: 'optional: {name: value}; null removes one', revision: 'optional: the content revision', body: 'optional: Markdown, for a new item of a kind the hub keeps', edits: "optional: [{old, new}], each old matching the body exactly once; how a body changes", touches: "optional: {KEY: holds | reshape}, with a new body: a mark for each approved part under it that the change would make stale and the caller writes; holds when it still holds, reshape to send it back to be shaped; a new body that leaves one unmarked is refused with the items (VAN-3111)", parent: 'optional: an item key', place: "optional: first, last, {before: KEY}, or {after: KEY}; its order among its kind in its horizon", owner: 'optional: who answers for it, me, an email, or team:<slug>; a new item with none takes its scope\'s steward', scope: "optional: the scope it serves, from the scope tree; a new item with none serves its workspace's", delegate: "optional, the owner's: true hands it to the owner's agents, an agent's id or name to that agent, false takes it back" }, auth: 'author', responses: { '201': 'created', '200': 'changed, unchanged, or a repeat' } });
   app.put('/items', async (c) => answer(c, await put(ctx, principal(c), await body(c, PutBody), idempotencyKey(c)), true));
 
   reg.add({ method: 'put', path: '/items/roadmap', summary: 'put many: a Markdown roadmap (a table with an outcome column, or bullets under Now, Next, and Later) as items of a kind, sent as the request body; sent twice it makes nothing twice', tag: 'items', query: ['kind', 'dryRun'], auth: 'author' });
@@ -241,6 +245,8 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
 
   reg.add({ method: 'post', path: '/items/:item/restore', summary: 'restore: bring a discarded item back as it was (VAN-3109), by the people who may discard it', tag: 'items', params: ['item'], body: { note: 'optional: why' }, auth: 'viewer' });
   app.post('/items/:item/restore', async (c) => answer(c, await restore(ctx, principal(c), item(c), await body(c, RestoreBody), idempotencyKey(c))));
+  reg.add({ method: 'post', path: '/items/:item/holds', summary: 'holds: a stale item still holds as approved (VAN-3111): what moved under it is judged at the version it has now, and the queue offers it again; 409 when nothing moved. To say it does not, move it back to be shaped with a note', tag: 'items', params: ['item'], body: { note: 'optional: why it still holds' }, auth: 'viewer' });
+  app.post('/items/:item/holds', async (c) => answer(c, await holds(ctx, principal(c), item(c), await body(c, HoldsBody), idempotencyKey(c))));
 
   reg.add({ method: 'get', path: '/items/:item/measure', summary: "A goal's measures and attestations, newest first: part measured with the value, or part attested with the points, when, who set it or the source it was read from, and why; before=<position> reads on", tag: 'items', params: ['item'], query: ['before', 'limit'], auth: 'viewer' });
   app.get('/items/:item/measure', async (c) => {
@@ -275,7 +281,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'post', path: '/items/:item/links', summary: 'link: came-from, part-of, waits-on, relates to, or duplicates an item, toward a milestone or a goal, a box or a view (workspace/document#id), or a decision record; remove: true takes one away', tag: 'items', params: ['item'], body: { rel: 'came-from, part-of, waits-on, toward, relates, duplicates, box, view, or decision', target: 'what it links to', remove: 'optional', share: 'optional: a goal linked part-of a goal, its share of that parent, 0 to 100 (VAN-3104)' }, auth: 'author' });
   app.post('/items/:item/links', async (c) => answer(c, await link(ctx, principal(c), item(c), await body(c, LinkBody), idempotencyKey(c))));
 
-  reg.add({ method: 'post', path: '/items/batch', summary: 'Several writes in one request; each commits alone with its own key, and the answer says in a line each which landed', tag: 'items', body: { actions: '[{verb: put | move | hold | release | note | link | measure | attest | discard | restore, key, ...that verb\'s body, item}]' }, auth: 'user' });
+  reg.add({ method: 'post', path: '/items/batch', summary: 'Several writes in one request; each commits alone with its own key, and the answer says in a line each which landed', tag: 'items', body: { actions: '[{verb: put | move | hold | release | note | link | measure | attest | discard | restore | holds, key, ...that verb\'s body, item}]' }, auth: 'user' });
   app.post('/items/batch', async (c) => {
     const p = principal(c);
     const { actions } = await body(c, BatchBody);
@@ -311,6 +317,8 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
               return discard(ctx, p, a.item, { note: a.note, to: a.to, dryRun: a.dryRun }, key);
             case 'restore':
               return restore(ctx, p, a.item, { note: a.note }, key);
+            case 'holds':
+              return holds(ctx, p, a.item, { note: a.note }, key);
           }
         })();
         void verb;

@@ -7,6 +7,7 @@
  * verdict that the item still holds moves the versions it judged forward.
  * Pure: the reads that fill a pin and judge it live in footing-read.ts.
  */
+import { badRequest } from '../http.ts';
 
 /** One thing a pin names, by id, and the version it had. */
 export interface Pinned {
@@ -40,6 +41,20 @@ export interface Judged {
   readonly records?: readonly Pinned[];
   readonly boxes?: readonly Pinned[];
   readonly standard?: PinnedStandard;
+}
+
+/** A writer's mark on an item their change would make stale: it still holds, or it goes back to be shaped. */
+export const MARKS = ['holds', 'reshape'] as const;
+export type Mark = (typeof MARKS)[number];
+/** The writer's mark for each item, by key. */
+export type Marks = Readonly<Record<string, Mark>>;
+
+/** The `touches:` header of a text write, as marks by key. */
+export function marksOf(value: unknown): Marks | undefined {
+  if (value === undefined || value === null) return undefined;
+  const ok = typeof value === 'object' && !Array.isArray(value) && Object.values(value).every((m) => (MARKS as readonly unknown[]).includes(m));
+  if (!ok) throw badRequest('touches marks each approved item the change would make stale, by key: touches: { SW-12: holds, SW-14: reshape }. holds keeps its approval; reshape sends it back to be shaped');
+  return Object.fromEntries(Object.entries(value as Record<string, Mark>).map(([k, m]) => [k.toUpperCase(), m]));
 }
 
 /** Whether a pin names nothing at all. */

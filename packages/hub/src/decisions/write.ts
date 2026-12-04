@@ -33,6 +33,9 @@ import { dayOf } from '../day.ts';
 import { mustRule, type RulingAct } from './authority.ts';
 import { proposeRevision } from './revision.ts';
 import { checkSeams } from '../conflicts/seams.ts';
+import { applyMarks, requireMarks } from '../tracking/shaken.ts';
+import type { Marks } from '../tracking/footing.ts';
+import { changeText, recordGrounds } from './shakes.ts';
 import { queueDetectors } from '../insights/queue.ts';
 import { recordFields } from './citations.ts';
 import {
@@ -292,6 +295,9 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     await checkSeams(ctx, p.orgId, row.workspace_id, { id: row.id, ref: refOf(row), names: [...fields.related, ...fields.amends, ...(fields.supersedes_id ? [fields.supersedes_id] : [])], prose: proseOf(fields) }, v.changes);
   }
   if (refusal) return proposeRevision(ctx, p, row, { patch: v, fields, links, refusal }, (tx, message, what, details) => remember(ctx, tx, p, row.id, message, what, details));
+  // A write that moves what approved work rests on marks each item it shakes (VAN-3111); a ruling lets that work go stale for its owners.
+  const grounds = v.minor || opts.ruled || opts.accepting ? [] : recordGrounds(row, fields, [...(replaces ? [replaces] : []), ...(link && !old && !link.old.superseded_by_id ? [link.old] : [])]);
+  const shaken = grounds.length || v.touches ? await requireMarks(ctx, p, refOf(row), grounds, v.touches) : [];
   await ctx.db.transaction(async (tx) => {
     await updateDecisionRow(tx, row.id, fields, !!v.minor);
     if (links) await setLinks(tx, p.orgId, row.id, links);
@@ -314,6 +320,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     const byAdmin = p.admin && fields.owner !== row.owner ? ` (owner set to ${fields.owner ?? 'none'} by an admin)` : '';
     await remember(ctx, tx, p, row.id, `${v.message ?? (link ? (old ? `superseded by ${refOf(link.next)}` : `supersedes ${refOf(link.old)}`) : v.minor ? 'fixed wording' : 'refined')}${byAdmin}${ruledNote}`, 'decision.update');
   });
+  if (shaken.length) await applyMarks(ctx, p, shaken, v.touches, grounds, changeText(row, fields, v.message));
   await queueDetectors(ctx, p.orgId);
   return (await present(ctx, p, [(await placedById(ctx.db, p.orgId, row.id))!]))[0]!;
 }
@@ -398,10 +405,14 @@ async function successionOf(db: Db, orgId: string, row: PlacedRow, v: z.output<t
 }
 
 /** A pivot: a new record in the same registry supersedes the old one, which keeps its body. The category and the links default to the old record's. */
-export async function supersedeDecision(ctx: AppContext, p: Principal, ref: string, input: Omit<DecisionCreate, 'category'> & { category?: number | undefined }): Promise<{ old: Decision; new: Decision }> {
+export async function supersedeDecision(ctx: AppContext, p: Principal, ref: string, given: Omit<DecisionCreate, 'category'> & { category?: number | undefined; touches?: Marks | undefined }): Promise<{ old: Decision; new: Decision }> {
+  const { touches, ...input } = given;
   const { row: old, registry, workspace } = await requireDecision(ctx, p, ref, 'author');
   if (old.status === 'superseded') throw badRequest(`${refOf(old)} is already superseded${old.superseded_by_id ? `; supersede its successor instead` : ''}`);
   const prepared = await prepare(ctx, p, registry, workspace, { ...input, category: input.category ?? old.category }, old.id);
+  // An accepted successor moves what approved work on the old record rests on; its writer marks each item (VAN-3111).
+  const grounds = prepared.row.status === 'accepted' ? [{ kind: 'record' as const, id: old.id, ref: refOf(old), changes: true, accepts: false }] : [];
+  const shaken = grounds.length || touches ? await requireMarks(ctx, p, `superseding ${refOf(old)}`, grounds, touches) : [];
   // With no links of its own, the new record governs what the old one did.
   const links = input.governs === undefined ? (await linksOf(ctx.db, [old.id])).map(({ decision_id: _, ...l }) => l) : prepared.links;
   const id = await ctx.db.transaction(async (tx) => {
@@ -411,6 +422,7 @@ export async function supersedeDecision(ctx: AppContext, p: Principal, ref: stri
     if (prepared.row.status === 'accepted') await supersedeOld(ctx, tx, p, old, id, prepared.row.updated_on);
     return id;
   });
+  if (shaken.length) await applyMarks(ctx, p, shaken, touches, grounds, `${refOf(old)} is superseded`);
   await queueDetectors(ctx, p.orgId);
   const [a, b] = await present(ctx, p, [(await placedById(ctx.db, p.orgId, old.id))!, (await placedById(ctx.db, p.orgId, id))!]);
   return { old: a!, new: b! };

@@ -17,6 +17,7 @@ import { rollupText } from '../tracking/milestone.ts';
 import { goalText } from '../tracking/goal.ts';
 import { proposalSummary } from '../tracking/proposal.ts';
 import { movedLines } from '../tracking/footing-read.ts';
+import { marksOf, type Marks } from '../tracking/footing.ts';
 import { relatedFields } from './item-related.ts';
 
 export interface ItemFields {
@@ -27,6 +28,8 @@ export interface ItemFields {
   readonly owner: string | undefined;
   readonly scope: string | undefined;
   readonly body: string;
+  /** Write only: the writer's mark on each approved item a new body would make stale (VAN-3111). */
+  readonly touches?: Marks | undefined;
   /** The fields a write may not change, as the text gave them, to compare with the item. */
   readonly fixed: Readonly<Record<string, unknown>>;
 }
@@ -130,7 +133,7 @@ export function parseItemText(text: string): ItemFields {
   }
   if (typeof head !== 'object' || Array.isArray(head)) throw badRequest("the item's fields are a YAML map");
   // The live run is shown for as long as its claim holds, and a write never sets it, so a copy read while it held still writes.
-  const known = new Set(['title', 'labels', 'parent', 'owner', 'scope', 'claim', ...Object.keys(FIXED)]);
+  const known = new Set(['title', 'labels', 'parent', 'owner', 'scope', 'claim', 'touches', ...Object.keys(FIXED)]);
   const stray = Object.keys(head).filter((k) => !known.has(k));
   if (stray.length) throw badRequest(`an item has no field ${stray.join(', ')}; its fields: title, labels, parent, owner, scope`);
   const labels = head['labels'] ?? {};
@@ -144,6 +147,7 @@ export function parseItemText(text: string): ItemFields {
     owner: typeof head['owner'] === 'string' ? head['owner'] : undefined,
     scope: typeof head['scope'] === 'string' ? head['scope'] : undefined,
     body: m[2]!.replace(/^\n/, '').replace(/\n$/, ''),
+    ...(head['touches'] !== undefined ? { touches: marksOf(head['touches']) } : {}),
     fixed,
   };
 }

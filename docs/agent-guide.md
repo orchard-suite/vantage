@@ -2207,6 +2207,12 @@ back, and the write is refused until it names those it changes. Add
 read for that write and never kept. A wording fix (`minor: true`) is not
 checked. A clash you cannot settle by naming is a conflict.
 
+**Say what it shakes.** A change to what a record decides, or its
+acceptance, can move approved work that rests on it. The write is refused
+until its header marks each such item you write, `touches: { SW-12:
+holds }` or `reshape`, and it is read for that write and never kept
+(guide#working-with-items).
+
 **Stale references come on their own.** On every record write the hub's
 `stale-reference` detector files an insight for each accepted record
 that cites a superseded record in its prose, names a declined or
@@ -2689,7 +2695,31 @@ the item that replaced it.
   `SW-12#parts`, `SW-12#notes`, `SW-12#history`, `SW-12#links`, `SW-12#files`.
   A stale item's card says what moved, each with its link (`stale:`),
   and `SW-12#footing` lists what its approval rests on and what moved
-  since. Its owner says it still holds, or sends it back to `shaping`.
+  since. Its owner, or an agent that writes its workspace, reads what
+  moved and says it still holds with the `holds` action
+  (`{"item": "SW-12", "holds": {"note": "why"}}`, or `POST
+  /items/SW-12/holds`): each thing that moved is judged at the version it
+  has now, and the queue offers it again. An item with nothing moved, or
+  never approved, is refused. When it no longer holds, move it back to
+  `shaping` with a note.
+- Whoever changes the ground says what it shakes (VAN-0007). A change
+  that would make approved work stale asks its writer first: a record
+  changed in substance, a record accepted on a spine seam beside one the
+  work rests on, an accepted successor of a record it rests on, and an
+  item given a new body above work approved under it. The write is
+  refused with up to eight of the items, each with its link, the count,
+  and the read that lists every one
+  (`?rests-on: SHOP-2001 state: open`). Read each, then mark it in the
+  header of the same write, `touches: { SW-12: holds, SW-14: reshape }`
+  (on a record, an item, `vantage_decision_supersede`, or a `put`):
+  `holds` when it still holds as approved, which judges only what your
+  change moved; `reshape` to send it back to `shaping` with a note that
+  names your change, or, where that move is not yours, a note for its
+  owner. The answer says what each mark did. Name only the items the
+  write shakes. Work in a workspace you do not write goes stale for its
+  owner, as does work under a wording fix (`minor`), a ruling on a
+  record's page, or a proposed revision; a person sees the list on the
+  record's page before they accept it.
 - An item's page shows the same: its parent chain in the breadcrumb, a
   Parts section with a bar of done of total, and a Links section. Its plan,
   `/w/<workspace>/work/SW-12/plan`, is the roadmap (lanes, timeline, path)
@@ -2823,10 +2853,11 @@ them makes alternatives, and parentheses group them:
 | `delegated`, `proof` | `yes` or `no`; proof is parts or a link named as proof |
 | `label` | `name=value`, `name=*` for any value, `name=` for none; a text label holding a list joined by `, ` matches any one value |
 | `parent` | an item's key, or `none` |
+| `rests-on` | a record (`SHOP-2001`) or an item's key: the approved items whose approval rests on it (VAN-3111) |
 | `under` | an item's key: the item and every item below it, at any depth, in any workspace you may read (VAN-5011) |
 | `link` | a relation (`waits-on`, `toward`, `decision`, `relates`, ...), with `=target` for one target: `link: waits-on=SW-12` |
 | `due` | `soon` or `overdue` |
-| `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `blocked`, `unreported`, or `unproven`; or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
+| `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `quiet`, `blocked`, `unreported`, or `unproven`; or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
 | `created`, `updated`, `moved` | a day, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
 | `forecast` | the 85% forecast, as a date clause; `none` for open work with no forecast |
 | `saved` | a saved query, read in place |

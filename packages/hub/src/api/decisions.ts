@@ -43,6 +43,7 @@ const PATCH_FIELDS: Record<string, string> = {
   supersedes: 'optional: the superseded record this one replaced; only while that record names no successor',
   retires: 'optional: [{name, use}], the names this record retires and what replaces each (VAN-3072)',
   changes: "optional: 'none' when the record changes none of the records on its seams of the spine it does not name; read for this write only (VAN-3072)",
+  touches: "optional: {ITEM-KEY: holds | reshape}, a mark for each approved item the change would make stale that the writer writes: holds when it still holds as approved, reshape to send it back to be shaped; a change that leaves one unmarked is refused with the items (VAN-3111); read for this write only",
 };
 const ImportBody = z.object({ files: z.array(z.object({ path: z.string().min(1).max(500), text: z.string().max(500_000) })).min(1).max(500), dryRun: z.boolean().optional() });
 

@@ -68,7 +68,31 @@
   `SW-12#parts`, `SW-12#notes`, `SW-12#history`, `SW-12#links`, `SW-12#files`.
   A stale item's card says what moved, each with its link (`stale:`),
   and `SW-12#footing` lists what its approval rests on and what moved
-  since. Its owner says it still holds, or sends it back to `shaping`.
+  since. Its owner, or an agent that writes its workspace, reads what
+  moved and says it still holds with the `holds` action
+  (`{"item": "SW-12", "holds": {"note": "why"}}`, or `POST
+  /items/SW-12/holds`): each thing that moved is judged at the version it
+  has now, and the queue offers it again. An item with nothing moved, or
+  never approved, is refused. When it no longer holds, move it back to
+  `shaping` with a note.
+- Whoever changes the ground says what it shakes (VAN-0007). A change
+  that would make approved work stale asks its writer first: a record
+  changed in substance, a record accepted on a spine seam beside one the
+  work rests on, an accepted successor of a record it rests on, and an
+  item given a new body above work approved under it. The write is
+  refused with up to eight of the items, each with its link, the count,
+  and the read that lists every one
+  (`?rests-on: SHOP-2001 state: open`). Read each, then mark it in the
+  header of the same write, `touches: { SW-12: holds, SW-14: reshape }`
+  (on a record, an item, `vantage_decision_supersede`, or a `put`):
+  `holds` when it still holds as approved, which judges only what your
+  change moved; `reshape` to send it back to `shaping` with a note that
+  names your change, or, where that move is not yours, a note for its
+  owner. The answer says what each mark did. Name only the items the
+  write shakes. Work in a workspace you do not write goes stale for its
+  owner, as does work under a wording fix (`minor`), a ruling on a
+  record's page, or a proposed revision; a person sees the list on the
+  record's page before they accept it.
 - An item's page shows the same: its parent chain in the breadcrumb, a
   Parts section with a bar of done of total, and a Links section. Its plan,
   `/w/<workspace>/work/SW-12/plan`, is the roadmap (lanes, timeline, path)

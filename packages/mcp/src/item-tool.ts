@@ -88,13 +88,18 @@ const action = {
     .optional()
     .describe("Discard a closed item made by mistake (guide#discarding-an-item): kept whole and read only, out of every list, count, rollup, and view; its key answers one line. Its owner, its kind's workspace owner, or an org admin, in a session; never a background run. Refused only while a live item needs it; a citation is history, never blocks, and reads as the pointer. Dry run first: it names what cites it"),
   restore: z.object({ note: z.string().optional() }).strict().optional().describe('Bring a discarded item back as it was'),
+  holds: z
+    .object({ note: z.string().optional().describe('Why it still holds') })
+    .strict()
+    .optional()
+    .describe("A stale item still holds as approved (VAN-3111): what moved under it is judged at the version it has now, and the queue offers it again. To say it does not, move it back to be shaped with a note. Read what moved first: vantage_read VAN-12#footing"),
   key: z.string().max(200).optional().describe('Set by the door; leave it out'),
 };
 
 export const ITEM = {
   name: 'vantage_item',
   description:
-    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), move it, ask a person a question on it, finish a run on it, hold or release it, watch it, place it in order, delegate it to agents, accept a proposal, measure a goal, discard an item made by mistake or restore it, note, attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
+    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), move it, ask a person a question on it, finish a run on it, hold or release it, watch it, place it in order, delegate it to agents, accept a proposal, measure a goal, say a stale item still holds, discard an item made by mistake or restore it, note, attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
   shape: {
     actions: z
       .array(z.object({ ...action, attach: z.object({ name: z.string(), data: z.string().describe('The file in base64'), contentType: z.string().optional() }).optional() }).strict())

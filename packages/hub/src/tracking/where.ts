@@ -8,7 +8,8 @@ import type { BaseKind } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { likeText, maybe } from '../db/db.ts';
-import { badRequest } from '../http.ts';
+import { HttpError, badRequest } from '../http.ts';
+import { requireDecision } from '../decisions/read.ts';
 import { findItem, visibleWhere, type Reach } from './access.ts';
 import { checkScope, ownerOf, scopeSql } from './owner.ts';
 import { dueWhere, type DueFilter } from './due.ts';
@@ -18,6 +19,16 @@ import { LIST_SEPARATOR, type ItemState, type LinkRel } from './state.ts';
 import type { Sort } from './query.ts';
 import { personByAddress } from '../auth/people.ts';
 import { RUN_GONE_SQL } from './liveness.ts';
+
+/** What `rests-on:` names: a record by its citation, else an item by its key. */
+async function groundOf(ctx: AppContext, p: Principal, reach: Reach, ref: string): Promise<{ kind: 'record' | 'item'; id: string }> {
+  try {
+    return { kind: 'record', id: (await requireDecision(ctx, p, ref, 'viewer')).row.id };
+  } catch (err) {
+    if (!(err instanceof HttpError) || err.status !== 404) throw err;
+  }
+  return { kind: 'item', id: (await findItem(ctx, p, ref, reach)).item.id };
+}
 
 export interface FindQuery {
   readonly kinds?: readonly string[];
@@ -65,6 +76,8 @@ export interface FindQuery {
   readonly parent?: string;
   /** An item's key: the item and every item below it, at any depth (VAN-5011). */
   readonly under?: string;
+  /** An item's key or a record's citation: the approved items whose footing names it (VAN-3111). */
+  readonly restsOn?: string;
   /** Links the item makes: of a relation, to a target in the form the hub keeps it, when one is named. */
   readonly links?: readonly { readonly rel: LinkRel; readonly target?: string }[];
   /** Items with proof (parts, or links named as proof), or with none. */
@@ -165,6 +178,10 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
   if (q.under) {
     const top = await findItem(ctx, p, q.under, reach);
     add((n) => `i.id in (with recursive t(id) as (select $${n}::text union select c.id from items c join t on c.parent_id = t.id) select id from t)`, top.item.id);
+  }
+  if (q.restsOn) {
+    const ground = await groundOf(ctx, p, reach, q.restsOn);
+    add((n) => `i.footing -> '${ground.kind}s' @> jsonb_build_array(jsonb_build_object('id', $${n}::text))`, ground.id);
   }
   for (const l of q.links ?? []) {
     params.push(l.rel);

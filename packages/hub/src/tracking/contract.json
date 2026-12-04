@@ -134,6 +134,7 @@
       "revision",
       "body",
       "edits",
+      "touches",
       "parent",
       "place",
       "owner",
@@ -323,6 +324,17 @@
   {
     "method": "post",
     "path": "/items/:item/restore",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": [
+      "note"
+    ]
+  },
+  {
+    "method": "post",
+    "path": "/items/:item/holds",
     "params": [
       "item"
     ],

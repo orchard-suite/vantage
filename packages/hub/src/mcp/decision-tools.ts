@@ -20,6 +20,7 @@ import { discardText, importText, moveText, registryLine } from '../decisions/te
 import { publishEdition } from '../standards/publish.ts';
 import { whoOf } from '../decisions/write.ts';
 import { PositionSchema, AlternativeSchema, CategoriesSchema, GovernsSchema } from '../decisions/types.ts';
+import { MARKS } from '../tracking/footing.ts';
 
 
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('YYYY-MM-DD, the local date');
@@ -41,7 +42,13 @@ const body = {
   governs: z.array(GovernsSchema).optional().describe('Boxes and views the decision governs: { document: "workspace/document", box: "node-id" } or { document, view: "view-id" }. A box shows the records that govern it.'),
 };
 
-const supersedeShape = { ref: z.string().describe('The record being superseded'), category: z.number().int().min(0).max(9).optional(), status: z.enum(['proposed', 'accepted']).optional(), ...body };
+const supersedeShape = {
+  ref: z.string().describe('The record being superseded'),
+  category: z.number().int().min(0).max(9).optional(),
+  status: z.enum(['proposed', 'accepted']).optional(),
+  ...body,
+  touches: z.record(z.string(), z.enum(MARKS)).optional().describe('With status accepted: your mark on each approved item that rests on the old record, by key: holds when it still holds as approved, reshape to send it back to be shaped. A write that leaves one out is refused with the list'),
+};
 type Args<S extends z.ZodRawShape> = z.infer<z.ZodObject<S>>;
 
 export function registerDecisionTools(server: McpServer, ctx: AppContext, p: Principal): void {

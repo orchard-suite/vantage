@@ -8,6 +8,7 @@ import type { CommentRow } from '../comments.ts';
 import { renderMentions } from '../mentions.ts';
 import type { RecordItem } from '../decisions/items.ts';
 import type { RevisionRow } from '../decisions/repo.ts';
+import type { Shaken } from '../tracking/shaken.ts';
 import type { Acceptance } from '../decisions/types.ts';
 import { clockOf } from '../day.ts';
 import { escapeHtml } from './html.ts';
@@ -21,6 +22,8 @@ export interface RecordAround {
   readonly labels: ReadonlyMap<string, string>;
   /** The comments route of the record, which the forms post to. */
   readonly api: string;
+  /** The approved work that goes stale if what waits on the record is accepted (VAN-3111), and how many more the reader cannot open. */
+  readonly shaken?: { readonly items: readonly Shaken[]; readonly hidden: number } | undefined;
 }
 
 /** Accepted by whom and when, for the record's meta row. */
