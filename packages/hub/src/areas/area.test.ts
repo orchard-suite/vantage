@@ -62,7 +62,12 @@ describe('restricted areas', () => {
     const archive = await t.json(`/api/v1/workspaces/${slug}/archive`, { method: 'POST', headers: bob.headers });
     expect(archive.status).toBe(400);
     const room = await (await t.app.request(`/w/${slug}`, { headers: bob.headers })).text();
-    expect(room).toContain('sp-area');
+    // Restricted is a line of Your space, shown while that space or the area is open, never elsewhere.
+    const panel = async (path: string): Promise<string> => /<aside class="spaces"[\s\S]*?<\/aside>/.exec(await (await t.app.request(path, { headers: bob.headers })).text())?.[0] ?? '';
+    expect(await panel(`/w/${slug}`)).toContain(`href="/w/${slug}"`);
+    expect(await panel(`/w/${home}`)).toContain(`href="/w/${slug}"`);
+    expect(await panel('/library')).not.toContain(`href="/w/${slug}"`);
+    expect(await panel('/library')).toContain(`href="/w/${home}"`);
     expect(room).toContain(`href="/w/${home}"`);
     expect(room).not.toContain('(restricted)');
     const settings = await (await t.app.request(`/settings/spaces/${slug}`, { headers: bob.headers })).text();
