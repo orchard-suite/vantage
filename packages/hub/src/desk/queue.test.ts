@@ -1,9 +1,10 @@
-/** The Desk's queue groups what waits on the reader by what they must do, once each, newest first in each lane (VAN-5017). */
+/** The Desk's queue groups what waits on the reader by what they must do, once each, the heaviest first in each lane (VAN-5017, VAN-5024). */
 import { describe, expect, test } from 'bun:test';
 import type { Mine, MineList } from '../tracking/mine.ts';
 import type { Row } from '../tracking/read.ts';
 import type { MentionItem } from '../mentions.ts';
-import { ageOf, asksSomething, deskQueue } from './queue.ts';
+import { ageOf, asksSomething, deskQueue, firstWords } from './queue.ts';
+import { NO_WEIGHT, weighReached, type Weight } from './weight.ts';
 import type { Load } from '../people/load.ts';
 
 const none: MineList = { rows: [], total: 0 };
@@ -28,26 +29,26 @@ function mine(over: Partial<Mine> & { readonly waitRows?: readonly Row[]; readon
 const mention = (id: string, text: string, at: string): MentionItem => ({ commentId: id, text, author: 'u2', authorLabel: 'Bob', workspace: 'shop', document: 'map', documentName: 'Shop map', record: null, view: null, targets: [], resolved: false, link: `/w/shop/map?c=${id}`, createdAt: new Date(at) });
 
 describe('the Desk queue', () => {
-  test('sorts each thing into the lane of what the reader must do, lanes in order, newest first in each', () => {
+  test('sorts each thing into the lane of what the reader must do, lanes in order, the longest wait first among equals', () => {
     const m = mine({
       waitRows: [row('SW-1', '2026-11-30T10:00:00Z'), row('SW-2', '2026-11-30T12:00:00Z'), row('PROP-1', '2026-11-30T09:00:00Z', { state: 'proposed', class: 'not-started' }), row('SW-3', '2026-11-30T11:00:00Z')],
       why: { 'SW-1': ['answer its question'], 'SW-2': ['approve'], 'PROP-1': ['accept'], 'SW-3': ['answer its question'] },
       stopped: { rows: [row('SW-9', '2026-11-29T08:00:00Z', { agent: 'vantage on laptop-1', resume: 'held for vantage on laptop-1 to resume until 9:00' })], total: 1 },
       due: { rows: [row('SW-7', '2026-11-28T08:00:00Z', { due: { date: '2026-12-02', overdue: false, soon: true } }), row('SW-2', '2026-11-30T12:00:00Z')], total: 2 },
     });
-    const withRecords: Mine = { ...m, waiting: { ...m.waiting, records: { rows: [{ ref: 'SHOP-2001', title: 'Cache prices', workspace: 'shop', url: '/w/shop/decisions/SHOP-2001', updated: '2026-11-29', amends: [], supersedes: null, promotion: null, revision: null, lead: 'Prices are cached for a day.', by: 'bob@example.com' }], total: 1 }, conflicts: { rows: [{ number: 3, records: ['SHOP-2001', 'SHOP-2002'], way: 'amend', confidence: 'sure', declined: false, filed: '2026-11-30', url: '/conflicts/3' }], total: 1 } } };
+    const withRecords: Mine = { ...m, waiting: { ...m.waiting, records: { rows: [{ id: 'adr:1', ref: 'SHOP-2001', title: 'Cache prices', workspace: 'shop', url: '/w/shop/decisions/SHOP-2001', updated: '2026-11-29', amends: [], supersedes: null, promotion: null, revision: null, lead: 'Prices are cached for a day.', by: 'bob@example.com' }], total: 1 }, conflicts: { rows: [{ number: 3, records: ['SHOP-2001', 'SHOP-2002'], way: 'amend', confidence: 'sure', declined: false, filed: '2026-11-30', url: '/conflicts/3' }], total: 1 } } };
     const d = deskQueue({ mine: withRecords, proposals: new Set(['PROP-1']), insights: new Set(), mentions: [mention('c1', 'Should the cache live a week?', '2026-11-30T13:00:00Z'), mention('c2', 'Nice picture, <@ada>.', '2026-11-30T14:00:00Z')], unreported: [row('SW-5', '2026-11-27T08:00:00Z')], unproven: [], freed: [], names: (s) => (s === 'shop' ? 'Shop' : s) });
     expect(d.rows.map((r) => [r.lane, r.form, r.id])).toEqual([
-      ['decide', 'conflict', 'conflict:3'],
-      ['decide', 'record', 'record:SHOP-2001'],
-      ['approve', 'move', 'item:SW-2'],
       ['approve', 'proposal', 'item:PROP-1'],
-      ['answer', 'mention', 'mention:c1'],
-      ['answer', 'question', 'item:SW-3'],
+      ['approve', 'move', 'item:SW-2'],
       ['answer', 'question', 'item:SW-1'],
-      ['check', 'stopped', 'check:SW-9'],
-      ['check', 'due', 'check:SW-7'],
+      ['answer', 'question', 'item:SW-3'],
+      ['answer', 'mention', 'mention:c1'],
+      ['decide', 'record', 'record:SHOP-2001'],
+      ['decide', 'conflict', 'conflict:3'],
       ['check', 'unreported', 'check:SW-5'],
+      ['check', 'due', 'check:SW-7'],
+      ['check', 'stopped', 'check:SW-9'],
     ]);
     // A thing that waits twice shows once: SW-2 waits for approval and is due.
     expect(d.rows.filter((r) => r.key === 'SW-2')).toHaveLength(1);
@@ -69,7 +70,35 @@ describe('the Desk queue', () => {
     expect(d.more).toBe(2 + 4);
   });
 
+  test('puts the row that moves the most work first, an approval another system waits on before all', () => {
+    const heavy: Weight = { score: 9, frees: 3, freed: [], urgency: 'now', milestone: { key: 'SW-50', title: 'Launch', url: '/w/shop/work/SW-50', date: '2026-12-12' } };
+    const light: Weight = { score: 2, frees: 0, freed: [], urgency: null, milestone: null };
+    const m = mine({ waitRows: [row('SW-1', '2026-11-20T10:00:00Z'), row('SW-2', '2026-11-30T10:00:00Z'), row('SW-4', '2026-11-30T10:00:00Z')], why: { 'SW-1': ['answer its question'], 'SW-2': ['answer its question'], 'SW-4': ['approve'] } });
+    const away: Mine = { ...m, elsewhere: { blueprint: 'it_approval', total: 1, rows: [{ key: 'orrery/run/r1', title: 'Apply: shop network', source: 'orrery', kind: 'action run', reason: undefined, url: undefined, round: undefined, needed: 1, approvedBy: [], requester: null, requestedAt: '2026-12-01T10:00:00Z', actions: [] }] } };
+    const questions = new Map([['SW-2', { text: 'The mail tools failed, so I could not save the draft. Should I try again?', by: { kind: 'agent' as const, name: 'vantage on laptop-1', live: false }, working: false }], ['SW-1', { text: 'Which region?', by: { kind: 'agent' as const, name: 'vantage on laptop-1', live: true }, working: true }]]);
+    const d = deskQueue({ mine: away, proposals: new Set(), insights: new Set(), mentions: [], unreported: [], unproven: [], freed: [], names: (s) => s, weights: new Map([['SW-2', heavy], ['SW-1', light], ['SW-4', heavy]]), questions });
+    expect(d.rows.map((r) => r.id)).toEqual(['approval:orrery/run/r1', 'item:SW-4', 'item:SW-2', 'item:SW-1']);
+    // The one who asked is who wants the answer; an agent that let go reads as stopped.
+    expect(d.rows.find((r) => r.id === 'item:SW-2')).toMatchObject({ agent: 'stopped', who: { kind: 'agent', name: 'vantage on laptop-1' }, asks: 'The mail tools failed, so I could not save the draft.', weight: heavy });
+    expect(d.rows.find((r) => r.id === 'item:SW-1')).toMatchObject({ agent: 'working', asks: 'Which region?' });
+    expect(d.rows.find((r) => r.form === 'approval')!.weight).toBe(NO_WEIGHT);
+  });
+
+  test('weighs an item by what it frees at any depth, each by how urgent it is, with the nearest milestone', () => {
+    const at = (seed: string, id: string, depth: number, urgency: string | null) => ({ seed, id, depth, key: id, title: `Title of ${id}`, workspace: 'shop', urgency });
+    const milestones = new Map([['B', { key: 'M-1', title: 'Launch', url: '/m1', date: '2026-12-20' }], ['C', { key: 'M-2', title: 'Beta', url: '/m2', date: '2026-12-10' }]]);
+    const w = weighReached(['A', 'adr:1', 'Z'], [at('A', 'A', 0, 'later'), at('A', 'C', 2, null), at('A', 'B', 1, 'now'), at('adr:1', 'X', 1, 'High')], milestones, (ws, k) => `/w/${ws}/work/${k}`);
+    expect(w.get('A')).toMatchObject({ score: 1 + 3 + 2, frees: 2, urgency: 'now', milestone: { key: 'M-2' } });
+    expect(w.get('A')!.freed.map((f) => [f.key, f.depth, f.url])).toEqual([['B', 1, '/w/shop/work/B'], ['C', 2, '/w/shop/work/C']]);
+    // A record has no row of its own: it weighs the items that name it.
+    expect(w.get('adr:1')).toMatchObject({ score: 3, frees: 1, urgency: 'High' });
+    // A seed the reader cannot see weighs nothing.
+    expect(w.get('Z')).toMatchObject({ score: 0, frees: 0, milestone: null });
+  });
+
   test('reads an ask and an age as a person says them', () => {
+    expect(firstWords('The run is not finished: what is left is in its `last note`. Write what to do.')).toBe('The run is not finished: what is left is in its last note.');
+    expect(firstWords('x'.repeat(120))).toHaveLength(90);
     expect(asksSomething('Is a week right?')).toBe(true);
     expect(asksSomething('See the new box.')).toBe(false);
     const now = Date.parse('2026-12-01T12:00:00Z');

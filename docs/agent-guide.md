@@ -3113,6 +3113,10 @@ note you may change has Edit or retract under it.
   you one by one, and each change you make there names the delegation.
 - `{"item": "SW-12", "ask": "..."}` moves the item to where it waits for a
   person, carrying the question. It leaves the queue until it is answered.
+  The person's Desk shows the question under your agent's name, ranked by
+  what the answer frees; once your run lets go of the item it reads
+  Stopped, with your newest note beside it, so say in a note what failed
+  before you let go.
 - `finish` ends a run in one action: `{"item": "SW-12", "finish": {"move":
   "review", "summary": "...", "proof": ["commit abc1234"], "handoff":
   "...", "seconds": 640, "cost": {"amount": 0.42, "currency": "USD"}}}`.

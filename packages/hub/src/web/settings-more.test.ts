@@ -101,7 +101,7 @@ describe('the Desk badge', () => {
     const browser = { 'x-forwarded-user': 'ada', 'x-forwarded-email': 'ada@example.com' };
     const both = async (): Promise<[number, number]> => {
       const page = await html(t, '/', browser);
-      const desk = Number(/<h1>(\d+) waits? on you<\/h1>/.exec(page)?.[1] ?? '0');
+      const desk = Number(/<h1><b data-count="all">(\d+)<\/b>/.exec(page)?.[1] ?? '0');
       const badge = Number(/<span class="rb-badge" aria-label="(\d+) wait on you">/.exec(page)?.[1] ?? '0');
       return [desk, badge];
     };

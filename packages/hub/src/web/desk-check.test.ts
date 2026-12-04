@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { criteriaLines, criteriaOf } from '../tracking/criteria.ts';
 import type { Stage } from '../desk/stage.ts';
 import { stageHtml } from './desk-stage.ts';
+import { NO_WEIGHT } from '../desk/weight.ts';
 
 const BODY = `From SHOP-2001.
 
@@ -18,7 +19,7 @@ const BODY = `From SHOP-2001.
 
 const check = (form: 'unreported' | 'unproven'): Stage => ({
   form: 'check',
-  row: { id: `check:SW-5`, lane: 'check', form, key: 'SW-5', keyHref: '/w/shop/work/SW-5', title: 'Cache the prices', what: 'check', who: { kind: 'hub' }, where: 'Shop', at: '2026-11-27T08:00:00Z', href: '/w/shop/work/SW-5' },
+  row: { id: `check:SW-5`, lane: 'check', form, key: 'SW-5', keyHref: '/w/shop/work/SW-5', title: 'Cache the prices', what: 'check', who: { kind: 'hub' }, where: 'Shop', at: '2026-11-27T08:00:00Z', href: '/w/shop/work/SW-5', weight: NO_WEIGHT },
   item: { key: 'SW-5', title: 'Cache the prices', state: 'Building', href: '/w/shop/work/SW-5', owner: 'A user', holders: [], excerpt: 'From SHOP-2001.', done: criteriaOf(BODY, [{ text: 'The cache warms on deploy.', evidence: { commit: 'abc1234' }, at: '2026-11-27T08:00:00Z' }]), history: null },
   run: { summary: 'The cache is in. Pages load faster.', proof: ['commit abc1234', 'https://ci.example/runs/88'] },
   proof: ['commit abc1234'],

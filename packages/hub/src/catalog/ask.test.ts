@@ -53,7 +53,7 @@ describe('approvals from other systems', () => {
     expect(home).toContain('1 of 2 approvals');
     expect(home).toContain('cy@example.com');
     expect(home).not.toContain('PLAN-7');
-    expect(home).toContain('1 waits on you');
+    expect(home).toContain('<b data-count="all">1</b><span>waits on you</span>');
     const asked = s.net.calls.find((c) => c.url.includes('/v1/mine/approvals'))!;
     expect(asked.url).toBe('https://catalog.example.com/v1/mine/approvals?for=ada%40example.com&rows=50');
     expect(asked.headers['authorization']).toBe('Bearer ask-123');
