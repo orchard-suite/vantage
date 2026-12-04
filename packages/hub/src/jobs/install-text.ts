@@ -7,6 +7,7 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { INSTALLS, installEvents } from './install.ts';
+import { budgetText } from './budget.ts';
 import { addressesOf, metered, visibleInstall, visibleInstalls, type MeteredInstall } from './view.ts';
 
 const dollars = (n: number): string => `$${n.toFixed(2)}`;
@@ -45,7 +46,7 @@ export async function readInstall(ctx: AppContext, p: Principal, id: string): Pr
     `- state: ${state(i)}`,
     `- acts: ${i.acts}`,
     `- model: ${i.model ?? "the template's own"}`,
-    `- budget: ${i.budget === null ? 'none of its own' : `${dollars(i.budget)} a month`}`,
+    `- budget: ${i.budget === null ? "none of its own; the template's window holds" : `${budgetText(i.budget)}, ${dollars(i.spent ?? 0)} spent in it`}`,
     `- trigger: ${trigger(i)}`,
     ...(i.request ? [`- request: ${i.request}`] : []),
     `- installed: ${i.installedAt.slice(0, 10)} by ${i.installedBy}`,

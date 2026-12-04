@@ -12,7 +12,8 @@ import { accessibleWorkspaces } from '../authz.ts';
 import { notFound } from '../http.ts';
 import { installById, isOn, liveInstalls, type Install, type JobTrigger } from './install.ts';
 import { jobRunner } from './runner.ts';
-import { hubCounts, jobRuns, metersOf, type HubCounts, type InstallMeter } from './meter.ts';
+import { windowStart, type InstallBudget } from './budget.ts';
+import { hubCounts, jobRuns, metersOf, spentSince, type HubCounts, type InstallMeter } from './meter.ts';
 
 /** User ids to addresses, for every id these installs name. */
 export async function addressesOf(ctx: AppContext, ids: readonly (string | null)[]): Promise<Map<string, string>> {
@@ -31,7 +32,8 @@ export interface InstallView {
   readonly acts: Install['acts'];
   /** Its model, or null to run the template's. */
   readonly model: string | null;
-  readonly budget: number | null;
+  /** What its runs may spend over a rolling window (VAN-3119), or null for none of its own. */
+  readonly budget: InstallBudget | null;
   readonly guidance: string;
   readonly trigger: JobTrigger;
   /** A workspace job: whether it is on, who turned it on, and when. */
@@ -106,6 +108,8 @@ export interface ReadBack {
   readonly workspace: string;
   readonly mode: Install['mode'];
   readonly model: string | null;
+  /** Its budget, which the runtime holds its runs to in place of the template's window (VAN-3119); null for none. */
+  readonly budget: InstallBudget | null;
   readonly on: boolean;
   readonly by: string | null;
   readonly person: { readonly address: string; readonly on: boolean } | null;
@@ -140,6 +144,7 @@ export async function readBack(ctx: AppContext, p: Principal, id: string, addres
     workspace: view!.workspace,
     mode: i.mode,
     model: i.model,
+    budget: i.budget,
     on: !stopped && (i.mode === 'workspace' ? view!.on : view!.people.some((x) => x.on)),
     by: i.mode === 'workspace' ? view!.by : null,
     person: i.mode === 'personal' && named ? { address: named.address, on: named.on && !stopped } : null,
@@ -151,6 +156,8 @@ export async function readBack(ctx: AppContext, p: Principal, id: string, addres
 /** A view with its meter and the hub's own counts beside it. */
 export interface MeteredInstall extends InstallView {
   readonly meter: InstallMeter | null;
+  /** What its runs spent in its budget's window, which ends now; null with no budget or no catalog. */
+  readonly spent: number | null;
   readonly counts: HubCounts;
 }
 
@@ -158,7 +165,7 @@ export interface MeteredInstall extends InstallView {
 export async function metered(ctx: AppContext, orgId: string, installs: readonly Install[], now = new Date()): Promise<{ readonly installs: MeteredInstall[]; readonly catalog: boolean; readonly error?: string }> {
   const [views, runs, counts] = await Promise.all([viewsOf(ctx, installs), jobRuns(ctx, orgId, now), hubCounts(ctx, orgId, installs.map((i) => i.id), now)]);
   const meters = runs ? metersOf(runs.rows, now) : new Map<string, InstallMeter>();
-  const out = views.map((v) => ({ ...v, meter: meters.get(v.id) ?? null, counts: counts.get(v.id)! }));
+  const out = views.map((v) => ({ ...v, meter: meters.get(v.id) ?? null, spent: runs && v.budget ? spentSince(runs.rows, v.id, windowStart(v.budget, now)) : null, counts: counts.get(v.id)! }));
   return { installs: out, catalog: runs !== undefined, ...(runs?.error ? { error: runs.error } : {}) };
 }
 

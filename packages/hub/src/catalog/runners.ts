@@ -12,6 +12,7 @@ import type { Db } from '../db/db.ts';
 import type { Trigger } from '../tracking/routine.ts';
 import { triggerText } from '../tracking/routine-text.ts';
 import type { InstallPerson, JobTrigger } from '../jobs/install.ts';
+import type { InstallBudget } from '../jobs/budget.ts';
 import { PREFIX } from './kinds.ts';
 import { withIds, type Entity } from './inventory.ts';
 
@@ -35,7 +36,7 @@ export async function runnersOf(db: Db, orgId: string, hub: string): Promise<Ent
   const email = new Map((await db.query<{ id: string; email: string | null }>('select id, email from users where org_id = $1', [orgId])).map((u) => [u.id, u.email ?? u.id]));
   const who = (id: string | null): string | null => (id ? (email.get(id) ?? id) : null);
 
-  const installs = await db.query<{ id: string; slug: string; template: string; mode: string; acts: string; model: string | null; budget: string | null; guidance: string; trigger: JobTrigger; on_by: string | null; people: InstallPerson[]; request: string | null; installed_by: string; request_open: boolean }>(
+  const installs = await db.query<{ id: string; slug: string; template: string; mode: string; acts: string; model: string | null; budget: InstallBudget | null; guidance: string; trigger: JobTrigger; on_by: string | null; people: InstallPerson[]; request: string | null; installed_by: string; request_open: boolean }>(
     `select i.id, w.slug, i.template, i.mode, i.acts, i.model, i.budget, i.guidance, i.trigger, i.on_by, i.people, i.request, i.installed_by,
             exists (select 1 from items r join workspaces rw on rw.id = r.workspace_id where r.org_id = i.org_id and r.key = i.request and rw.kind = 'team' and rw.disabled_at is null) as request_open
        from job_installs i join workspaces w on w.id = i.workspace_id
@@ -77,7 +78,8 @@ export async function runnersOf(db: Db, orgId: string, hub: string): Promise<Ent
         mode: i.mode,
         acts: i.acts,
         model: i.model,
-        budget: i.budget === null ? null : Number(i.budget),
+        budget: i.budget?.amount ?? null,
+        budget_per: i.budget?.per ?? null,
         guidance: i.guidance,
         trigger: jobTrigger(i.trigger),
         on,

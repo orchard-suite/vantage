@@ -118,24 +118,42 @@ describe('firing jobs', () => {
 
   test("a fire past its install's budget or the organization's cap holds back and says why, and goes nowhere", async () => {
     const { t, net, ada, org, fires } = await withWork();
-    const tidy = await turnedOn(t.ctx, ada.principal, await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'tidy-up', budget: 5 }));
+    const tidy = await turnedOn(t.ctx, ada.principal, await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'tidy-up', budget: { amount: 5, per: '7d' } }));
     net.runs = [[tidy.id, null, 'done', '3.5', new Date().toISOString(), 'r1']];
     expect((await fireInstall(t.ctx, tidy, null, { items: 1, first: 'SW-1' })).held).toBeUndefined();
     forgetRuns();
     net.runs.push([tidy.id, null, 'failed', 2, new Date().toISOString(), 'r2']);
     const held = await fireInstall(t.ctx, tidy, null, { items: 1, first: 'SW-1' });
-    expect(held.held).toBe('the job is at its budget for the month');
+    expect(held.held).toBe('the job is at its budget of $5.00 per 7d');
     await putJobSettings(t.ctx, ada.principal, { cap: 4 });
     await t.json(`/api/v1/installs/${tidy.id}`, { method: 'PATCH', headers: ada.headers, body: JSON.stringify({ budget: null }) });
     const capped = await fireInstall(t.ctx, { ...tidy, budget: null }, null, { items: 1, first: 'SW-1' });
     expect(capped.held).toBe('the organization is at its cap for jobs this month');
-    expect((await fires()).map((f) => f.held)).toEqual([null, 'the job is at its budget for the month', 'the organization is at its cap for jobs this month']);
+    expect((await fires()).map((f) => f.held)).toEqual([null, 'the job is at its budget of $5.00 per 7d', 'the organization is at its cap for jobs this month']);
     const sent = await sendFires(t.ctx, org);
     expect(sent.sent).toBe(1);
     expect(net.calls.filter((c) => c.url === RUNNER.events)).toHaveLength(1);
     const listed = (await t.json('/api/v1/installs', { headers: ada.headers })).body['installs'] as { meter: { month: number; runs: number }; counts: { fired: number; held: number; holds: { why: string; n: number }[] } }[];
     expect(listed[0]!.meter).toMatchObject({ month: 5.5, runs: 2 });
     expect(listed[0]!.counts).toMatchObject({ fired: 1, held: 2 });
+  });
+
+  test("an install's budget counts only the runs in its window, and raising or lowering it moves the hold (VAN-3119)", async () => {
+    const { t, net, ada } = await withWork();
+    const tidy = await turnedOn(t.ctx, ada.principal, await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'tidy-up', budget: { amount: 5, per: '7d' } }));
+    const daysAgo = (n: number): string => new Date(Date.now() - n * 86_400_000).toISOString();
+    net.runs = [[tidy.id, null, 'done', 4, daysAgo(10), 'old'], [tidy.id, null, 'done', 3, daysAgo(1), 'new']];
+    expect((await fireInstall(t.ctx, tidy, null, { items: 1, first: 'SW-1' })).held).toBeUndefined();
+    const lowered = (await t.json(`/api/v1/installs/${tidy.id}`, { method: 'PATCH', headers: ada.headers, body: JSON.stringify({ budget: { amount: 3, per: '7d' } }) })).body as unknown as Install;
+    forgetRuns();
+    expect((await fireInstall(t.ctx, { ...tidy, budget: lowered.budget }, null, { items: 1, first: 'SW-1' })).held).toBe('the job is at its budget of $3.00 per 7d');
+    const wider = { amount: 5, per: '14d' };
+    expect((await fireInstall(t.ctx, { ...tidy, budget: wider }, null, { items: 1, first: 'SW-1' })).held).toBe('the job is at its budget of $5.00 per 14d');
+    const raised = { amount: 100, per: '14d' };
+    await t.json(`/api/v1/installs/${tidy.id}`, { method: 'PATCH', headers: ada.headers, body: JSON.stringify({ budget: raised }) });
+    expect((await fireInstall(t.ctx, { ...tidy, budget: raised }, null, { items: 1, first: 'SW-1' })).held).toBeUndefined();
+    const listed = (await t.json('/api/v1/installs', { headers: ada.headers })).body['installs'] as { budget: unknown; spent: number }[];
+    expect(listed[0]).toMatchObject({ budget: raised, spent: 7 });
   });
 
   test("each fire goes straight to the runtime with the hub's bearer; a busy runtime is tried again, a refusal is kept, and the run id never changes", async () => {

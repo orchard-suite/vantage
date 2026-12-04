@@ -2442,11 +2442,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   while its feed has anything left. A trigger
   (a saved journal day, item events, or a cron schedule) passes a plain
   check before it fires, so a clock alone never fires a run (ORC-4007).
-  A fire past the install's budget or the organization's cap holds back;
+  A fire past the install's budget, an amount over a rolling window
+  (VAN-3119), or the organization's monthly cap holds back;
   any other is posted straight to the runtime's events address with a
   bearer token as a `vantage.job.fired` CloudEvent, tried again until it
   is taken or refused, and keyed by its run id. The runtime reads the
-  install back at `/api/v1/installs/<id>?person=`. Each switch shows a
+  install back at `/api/v1/installs/<id>?person=`, with its budget,
+  whose window it holds its runs to in place of the template's. Each switch shows a
   meter from the catalog's `agent_run` entries and its last run, with the
   items that run made. Every space's panel has a Jobs line, with how many
   are on, that opens the space's jobs at `/w/<slug>/jobs`; Your jobs

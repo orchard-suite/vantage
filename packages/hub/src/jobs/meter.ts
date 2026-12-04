@@ -113,6 +113,9 @@ export async function jobRuns(ctx: AppContext, orgId: string, now = new Date()):
   }
 }
 
+/** What one install's runs spent since a moment: the part of its budget's window it used. */
+export const spentSince = (rows: readonly JobRun[], install: string, since: Date): number => rows.reduce((sum, r) => (r.install === install && new Date(r.at) >= since ? sum + (r.cost ?? 0) : sum), 0);
+
 const DONE = new Set(['done', 'succeeded', 'accepted', 'landed', 'released']);
 const FAILED = new Set(['failed', 'stalled', 'withdrawn', 'declined', 'refused', 'cancelled']);
 

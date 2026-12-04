@@ -26,13 +26,13 @@ export function triggerWords(t: JobTrigger, you = true): string {
 
 export const actsWords = (a: MeteredInstall['acts']): string => (a === 'do' ? 'makes changes where the policy allows' : 'suggests changes for a person to accept');
 
-/** The meter beside a switch: spent this month against its budget, runs, and the fires held back. */
+/** The meter beside a switch: with a budget, spent in its window against it (VAN-3119); without, spent this month. Then runs, and the fires held back. */
 export function meter(i: MeteredInstall, catalog: boolean, scale: number): string {
   const m = i.meter;
-  const spent = m?.month ?? 0;
-  const of = i.budget ?? scale;
+  const spent = i.budget ? (i.spent ?? 0) : (m?.month ?? 0);
+  const of = i.budget?.amount ?? scale;
   const pct = of > 0 ? Math.min(100, (spent / of) * 100) : 0;
-  const over = i.budget !== null && spent >= i.budget;
+  const over = i.budget !== null && spent >= i.budget.amount;
   const lines = [
     catalog ? `${plural(m?.runs ?? 0, 'run')}${m?.failed ? `, ${m.failed} failed` : ''}${m?.unpriced ? `, ${m.unpriced} not priced` : ''}` : 'No catalog to meter it',
     i.counts.held ? `${plural(i.counts.held, 'fire')} held back: ${escapeHtml(i.counts.holds[0]?.why ?? '')}` : '',
@@ -40,7 +40,7 @@ export function meter(i: MeteredInstall, catalog: boolean, scale: number): strin
     i.counts.changes ? `${plural(i.counts.changes, 'change')} here, ${i.counts.undone} undone; ${i.counts.accepted} accepted, ${i.counts.declined} declined` : '',
     i.counts.verdicts ? `${plural(i.counts.verdicts, 'verdict')} that stale work still holds, ${i.counts.overturned} overturned by a person` : '',
   ].filter(Boolean);
-  return `<div class="st-td" data-l="This month"><span class="st-jmeter"><span class="st-jsum"><span class="st-num${over ? ' st-over' : ''}">${escapeHtml(usd(spent))}${i.budget !== null ? ` of ${escapeHtml(usd(i.budget))}` : ''}</span><span class="st-meter" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></span></span>${lines.map((l) => `<small>${l}</small>`).join('')}</span></div>`;
+  return `<div class="st-td" data-l="${i.budget ? `Last ${escapeHtml(i.budget.per)}` : 'This month'}"><span class="st-jmeter"><span class="st-jsum"><span class="st-num${over ? ' st-over' : ''}">${escapeHtml(usd(spent))}${i.budget !== null ? ` of ${escapeHtml(usd(i.budget.amount))} per ${escapeHtml(i.budget.per)}` : ''}</span><span class="st-meter" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></span></span>${lines.map((l) => `<small>${l}</small>`).join('')}</span></div>`;
 }
 
 export const sw = (on: boolean, label: string, id: string, person?: string): string =>
@@ -66,7 +66,8 @@ export function settingsForm(i: MeteredInstall, models: readonly string[]): stri
   return `<details class="st-jm"><summary>How it acts</summary><form class="st-jf" data-job-settings="${escapeHtml(i.id)}">
 <label><span>Acts</span><select class="field" name="acts">${opt('suggest', 'Suggests changes', i.acts === 'suggest')}${opt('do', 'Makes changes', i.acts === 'do')}</select></label>
 <label><span>Model</span><select class="field" name="model">${opt('', "The template's own", i.model === null)}${models.map((m) => opt(m, m, i.model === m)).join('')}</select></label>
-<label><span>Budget a month, USD</span><input class="field" type="number" min="0" step="1" name="budget" value="${i.budget ?? ''}" placeholder="No budget of its own"></label>
+<label><span>Budget, USD</span><input class="field" type="number" min="0" step="1" name="budget" value="${i.budget?.amount ?? ''}" placeholder="No budget of its own"></label>
+<label><span>Per</span><input class="field" name="per" value="${escapeHtml(i.budget?.per ?? '30d')}" pattern="[1-9][0-9]{0,3}[dh]" title="Whole days or hours, such as 7d or 36h"></label>
 <label><span>Guidance</span><textarea class="field" name="guidance" rows="3" maxlength="4000">${escapeHtml(i.guidance)}</textarea></label>
 <button class="btn sm primary" type="submit">Save</button></form></details>`;
 }
@@ -78,7 +79,7 @@ vtSend('PUT','/api/v1/installs/'+encodeURIComponent(g.getAttribute('data-job-val
 vtSend('POST','/api/v1/installs/'+encodeURIComponent(s.getAttribute('data-job-switch'))+'/switch',b).then(function(){location.reload()}).catch(function(x){s.disabled=false;vtSay(x.message||'That did not change.')});return}
 var r=e.target.closest('[data-job-run]');if(r){r.disabled=true;vtSend('POST','/api/v1/installs/'+encodeURIComponent(r.getAttribute('data-job-run'))+'/run',{}).then(function(j){vtSay(j.held?'Held back: '+j.held:'Started. Its work shows on your Desk when it is done.');r.disabled=false}).catch(function(x){r.disabled=false;vtSay(x.message||'That did not start.')});return}
 var h=e.target.closest('[data-job-stop]');if(h){h.disabled=true;vtSend('PUT','/api/v1/workspaces/'+encodeURIComponent(h.getAttribute('data-job-stop'))+'/jobs',{stopped:h.getAttribute('data-stopped')!=='true'}).then(function(){location.reload()}).catch(function(x){h.disabled=false;vtSay(x.message||'That did not change.')})}});
-document.addEventListener('submit',function(e){var f=e.target.closest('[data-job-settings]');if(!f)return;e.preventDefault();var o={acts:f.acts.value,model:f.model.value||null,budget:f.budget.value===''?null:Number(f.budget.value),guidance:f.guidance.value};
+document.addEventListener('submit',function(e){var f=e.target.closest('[data-job-settings]');if(!f)return;e.preventDefault();var o={acts:f.acts.value,model:f.model.value||null,budget:f.budget.value===''?null:{amount:Number(f.budget.value),per:f.per.value||'30d'},guidance:f.guidance.value};
 vtSend('PATCH','/api/v1/installs/'+encodeURIComponent(f.getAttribute('data-job-settings')),o).then(function(){location.reload()}).catch(function(x){vtSay(x.message||'That did not save.')})});`;
 
 /** The last time it fired, how it went, and the items it made; nothing before its first. */
