@@ -2,7 +2,9 @@
  * The move to one form per document (VAN-3110), for the documents a hub
  * already holds. A diagram that still carries pages or decks gives each
  * one a document of its own, beside it in the same folder, and keeps its
- * model and its pictures. What pointed at a page follows it: an old link
+ * model and its pictures. A diagram at the root of a workspace that
+ * holds other documents takes a folder of its own name first, so its
+ * pages are not mixed in with theirs. What pointed at a page follows it: an old link
  * by `?view=`, its comments, its reactions, its guest links, and the
  * pages of other documents that named it. A dry run answers the same
  * list and writes nothing. A diagram whose move fails is left as it was.
@@ -10,6 +12,8 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { WorkspaceRow } from '../authz.ts';
+import { audit } from '../audit.ts';
+import { randomId } from '../crypto.ts';
 import { readAttachments, storeAssets, isArtifact, type Attachment } from './assets.ts';
 import { deleteDocument } from './delete.ts';
 import { editDocument, type EditOperation } from './edit.ts';
@@ -27,6 +31,8 @@ export interface FormMove {
   readonly document: string;
   /** Each page or deck and the document that holds it now, or would. */
   readonly pieces: readonly { readonly view: string; readonly form: 'pages' | 'deck'; readonly slug: string; readonly name: string }[];
+  /** The folder the diagram and its pieces sit in after the move, by name; absent at the root of a workspace. */
+  readonly folder?: string;
   /** Pages and decks an imported file holds: the move leaves them, since the import is another file's to change. */
   readonly left: readonly string[];
   /** Other documents whose links to a moved page were rewritten. */
@@ -62,13 +68,15 @@ export async function oneForm(ctx: AppContext, actor: Actor, opts: { readonly wo
       const left = documentsOf(head.yaml, head.imports).flatMap((d) => (d.views ?? []).filter((v) => (v.kind === 'doc' || v.kind === 'deck') && !moving.has(v.id)).map((v) => v.id));
       if (!plan) continue;
       for (const p of plan.pieces) taken.add(p.slug);
-      const base: FormMove = { workspace: workspace.slug, document: document.slug, pieces: plan.pieces.map((p) => ({ view: p.view, form: p.form, slug: p.slug, name: p.name })), left, repointed: [] };
+      const held = (await ctx.db.query<{ name: string | null }>('select f.name from documents d left join folders f on f.id = d.folder_id where d.id = $1', [document.id]))[0]?.name;
+      const folder = held ?? (documents.length > 1 ? document.name : undefined);
+      const base: FormMove = { workspace: workspace.slug, document: document.slug, pieces: plan.pieces.map((p) => ({ view: p.view, form: p.form, slug: p.slug, name: p.name })), ...(folder !== undefined ? { folder } : {}), left, repointed: [] };
       if (opts.dryRun) {
         moves.push(base);
         continue;
       }
       try {
-        moves.push({ ...base, repointed: await moveOne(ctx, actor, { document, workspace }, head, plan) });
+        moves.push({ ...base, repointed: await moveOne(ctx, actor, { document, workspace }, head, plan, folder) });
       } catch (err) {
         ctx.log.warn('one-form.failed', { documentId: document.id, slug: document.slug, error: (err as Error).message });
         moves.push({ ...base, error: (err as Error).message });
@@ -79,7 +87,7 @@ export async function oneForm(ctx: AppContext, actor: Actor, opts: { readonly wo
   return { dryRun: opts.dryRun, moves };
 }
 
-async function moveOne(ctx: AppContext, actor: Actor, source: { readonly document: DocumentRow; readonly workspace: WorkspaceRow }, head: VersionRow, plan: FormPlan): Promise<string[]> {
+async function moveOne(ctx: AppContext, actor: Actor, source: { readonly document: DocumentRow; readonly workspace: WorkspaceRow }, head: VersionRow, plan: FormPlan, folder: string | undefined): Promise<string[]> {
   const from = source.document;
   const common = { orgId: actor.orgId, workspaceId: source.workspace.id, authorUserId: actor.userId, writer: actor.principal, who: actor.who, surface: actor.surface };
   const carried = head.attachments.filter((a) => !isPage(a) && !isArtifact(a.path));
@@ -105,6 +113,7 @@ async function moveOne(ctx: AppContext, actor: Actor, source: { readonly documen
     for (const document of made) await deleteDocument(ctx, actor, document);
     throw err;
   }
+  if (folder !== undefined) await inFolder(ctx, actor, source, folder);
   for (const [i, piece] of plan.pieces.entries()) {
     const to = made[i]!;
     await splitViews(ctx, actor, { document: now, workspace: source.workspace }, [piece.view], { document: to, workspace: source.workspace });
@@ -114,6 +123,19 @@ async function moveOne(ctx: AppContext, actor: Actor, source: { readonly documen
     });
   }
   return repoint(ctx, actor, from, plan, new Set(made.map((d) => d.id)));
+}
+
+/** Puts the diagram in the folder of that name, made when the workspace has none; its pieces follow it there. */
+async function inFolder(ctx: AppContext, actor: Actor, source: { readonly document: DocumentRow; readonly workspace: WorkspaceRow }, name: string): Promise<void> {
+  await ctx.db.transaction(async (tx) => {
+    const found = await tx.query<{ id: string }>('select id from folders where workspace_id = $1 and lower(name) = lower($2)', [source.workspace.id, name]);
+    const id = found[0]?.id ?? randomId();
+    if (!found[0]) {
+      await tx.query('insert into folders (id, org_id, workspace_id, name) values ($1, $2, $3, $4)', [id, actor.orgId, source.workspace.id, name]);
+      await audit(tx, ctx.log, { orgId: actor.orgId, who: actor.who, what: 'folder.create', surface: actor.surface, target: `workspace:${source.workspace.id}`, details: { folderId: id, name } });
+    }
+    await tx.query('update documents set folder_id = $2 where id = $1', [source.document.id, id]);
+  });
 }
 
 /** Pages of other documents that named a moved page by `view:diagram>page` name the document that holds it now. */

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { testApp, withReader } from '../testing.ts';
 
 type Ws = { slug: string };
-type Move = { document: string; pieces: { view: string; form: string; slug: string }[]; repointed: string[]; error?: string };
+type Move = { document: string; folder?: string; pieces: { view: string; form: string; slug: string }[]; repointed: string[]; error?: string };
 
 const SHOP = `title: Shop
 nodes:
@@ -54,6 +54,8 @@ describe('one form per document, for the documents a hub already holds (VAN-3110
     const planned = dry.body['moves'] as Move[];
     expect(planned.map((m) => [m.document, m.pieces.map((p) => `${p.view}:${p.form}:${p.slug}`)])).toEqual([['shop', ['how:pages:how-an-order-works', 'talk:deck:order-talk']]]);
     expect(((await t.json(`/api/v1/workspaces/${ws}/documents`, { headers: me.headers })).body['documents'] as unknown[]).length).toBe(2);
+    // The workspace holds another document, so the diagram and its pages take a folder of the diagram's name.
+    expect(planned[0]!.folder).toBe('Shop');
 
     const done = await post('/api/v1/admin/one-form', { dryRun: false, workspace: ws });
     const moved = (done.body['moves'] as Move[])[0]!;
@@ -83,6 +85,9 @@ describe('one form per document, for the documents a hub already holds (VAN-3110
     const rows = await t.ctx.db.query<{ slug: string }>('select d.slug from comments c join documents d on d.id = c.document_id where c.view_id = $1', ['how']);
     expect(rows.map((r) => r.slug)).toEqual(['how-an-order-works']);
     expect(await t.ctx.db.query('select 1 from comments where document_id = $1', [shop])).toEqual([]);
+
+    const filed = await t.ctx.db.query<{ slug: string; folder: string | null }>('select d.slug, f.name as folder from documents d left join folders f on f.id = d.folder_id order by d.slug');
+    expect(filed).toEqual([{ slug: 'how-an-order-works', folder: 'Shop' }, { slug: 'notes', folder: null }, { slug: 'order-talk', folder: 'Shop' }, { slug: 'shop', folder: 'Shop' }]);
 
     // Nothing mixes forms now, so a second run moves nothing.
     expect((await post('/api/v1/admin/one-form', { dryRun: false })).body['moves']).toEqual([]);
