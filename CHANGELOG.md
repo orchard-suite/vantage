@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.158.1](https://github.com/orchard-suite/vantage/compare/v4.158.0...v4.158.1) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** put decision records in the job feed ([34adc5a](https://github.com/orchard-suite/vantage/commit/34adc5a68c689685b1c93ad09947f45a720556c1))
+
 ## [4.158.0](https://github.com/orchard-suite/vantage/compare/v4.157.0...v4.158.0) (2026-12-04)
 
 ### Features
