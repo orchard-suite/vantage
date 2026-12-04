@@ -2189,7 +2189,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (one per session); with none, the agent is the run, and with no agent,
   the person. A second run is refused while a claim lives, even for the
   same person. A move that says `people: true` is refused to an agent
-  (VAN-2009).
+  (VAN-2009). The audit log does the same for every write: each row
+  names the caller's agent, its run, and a background run's kind, read
+  from the caller and never from what one write passes in, and a
+  workspace's activity reads "the job for the person" for a job's run.
 - **Who acted.** Every event is labeled by what its credential proves
   (VAN-3102): a person's own sign-in is a person; a token or grant that
   names an agent, or the MCP door, is an agent; a key with no agent is a

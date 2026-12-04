@@ -13,7 +13,7 @@ import { authenticate } from '../auth/authenticate.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
 import type { HubEnv } from './env.ts';
-import type { Surface } from '../audit.ts';
+import { calledBy, callerFields, type Surface } from '../audit.ts';
 import { PictureTooLargeError } from '@vantage/render';
 import { readsOnly } from '../auth/principal.ts';
 import { PoolBusyError } from '../render/pool.ts';
@@ -49,7 +49,7 @@ export function requestLog(ctx: AppContext): MiddlewareHandler<HubEnv> {
         const p = c.get('principal');
         // While an admin views as someone (VAN-2019), every line and span names the admin beside the person.
         if (p?.viewAs) span.setAttribute('vantage.view_as.by', p.viewAs.by);
-        const fields = { method: c.req.method, route, path: c.req.path, status: c.res.status, ms: Date.now() - started, user: p?.userId ?? null, ...(p?.viewAs ? { viewAsBy: p.viewAs.by } : {}) };
+        const fields = { method: c.req.method, route, path: c.req.path, status: c.res.status, ms: Date.now() - started, user: p?.userId ?? null, ...callerFields(p), ...(p?.viewAs ? { viewAsBy: p.viewAs.by } : {}) };
         if (c.res.status >= 500) log.error('request.end', fields);
         // A viewer posts presence beats every few seconds, up to five a second while presenting; their outcome is logged as presence.*.
         else if (c.res.status < 400 && route.endsWith('/api/presence')) log.debug('request.end', fields);
@@ -104,7 +104,8 @@ export function authMiddleware(ctx: AppContext): MiddlewareHandler<HubEnv> {
     // Who asked is known now: the ledger counts the request under them, and a token past its budget on calls is refused here (VAN-3107).
     const work = currentWork();
     if (work) ctx.load.ask(work, callerOf(principal), principal?.orgId);
-    await next();
+    // Every audit row this request writes names the caller's agent and run (VAN-2009).
+    await calledBy(principal, next);
   };
 }
 
