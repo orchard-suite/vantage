@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.149.0](https://github.com/orchard-suite/vantage/compare/v4.148.0...v4.149.0) (2026-12-04)
+
+### Features
+
+* **vantage:** a run's summary page opens in place ([5bc5e4f](https://github.com/orchard-suite/vantage/commit/5bc5e4fbc79297706f7e1d46b3cae1a42f1a670a))
+
 ## [4.148.0](https://github.com/orchard-suite/vantage/compare/v4.147.3...v4.148.0) (2026-12-04)
 
 ### Features
