@@ -12,52 +12,28 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        leg: [plain-1, plain-2, plain-3, plain-4, plain-5, plain-6, strace-1, strace-2]
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_PASSWORD: proof
-          POSTGRES_DB: proof
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres -d proof"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 30
-    env:
-      VANTAGE_TEST_DATABASE_URL: postgres://postgres:proof@localhost:5432/proof
-      DIAG_CHROME_LOG_DIR: ${{ github.workspace }}/diag/chrome
+        leg: [1, 2, 3, 4]
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.4
-      - name: where chrome is
+      - name: cold, warm, and two at once
         run: |
-          mkdir -p diag
-          for p in /usr/bin/chromium /usr/bin/chromium-browser /usr/bin/google-chrome; do echo "== $p"; ls -l $p 2>&1; readlink -f $p 2>&1; file -L $p 2>&1 | head -2; head -c 300 $p 2>/dev/null | strings | head -5; done | tee diag/where.txt
-          snap list 2>&1 | tee -a diag/where.txt || true
-          nproc; free -m; cat /proc/cpuinfo | grep "model name" | head -1
-      - name: strace wrapper
-        if: startsWith(matrix.leg, 'strace')
-        run: |
-          sudo apt-get install -y strace >/dev/null 2>&1 || true
-          real=$(node -e "const {findChrome}=require('./packages/renderer/src/chrome.ts');" 2>/dev/null; for p in /usr/bin/chromium /usr/bin/chromium-browser /usr/bin/google-chrome; do [ -e $p ] && { echo $p; break; }; done)
-          cat > $RUNNER_TEMP/chrome <<W
-          #!/bin/sh
-          exec strace -f -tt -T -o $GITHUB_WORKSPACE/diag/strace-\$\$.txt $real "\$@"
-          W
-          chmod +x $RUNNER_TEMP/chrome
-          echo "CHROME_PATH=$RUNNER_TEMP/chrome" >> $GITHUB_ENV
-          cat $RUNNER_TEMP/chrome
-      - name: sampler
-        run: |
-          nohup bash -c 'while true; do echo "=== $(date -u +%H:%M:%S.%N)"; cat /proc/loadavg; echo cpu; cat /proc/pressure/cpu; echo io; cat /proc/pressure/io; echo mem; cat /proc/pressure/memory; vmstat 1 1 | tail -1; ps -eo pid,ppid,pcpu,rss,etimes,stat,args --sort=-pcpu | head -25 | cut -c1-220; sleep 1; done' > diag/sampler.txt 2>&1 &
-      - run: make check
-        continue-on-error: true
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: diag-${{ matrix.leg }}
-          path: diag/
+          C=/usr/local/share/chromium/chrome-linux/chrome
+          D=$(dirname $C)
+          echo "chromium folder: $(du -sh $D | cut -f1)"
+          draw() {
+            dir=$(mktemp -d); echo '<h1>A garden</h1>' > $dir/a.html
+            HOME=$dir /usr/bin/time -f "$1: %e s wall, %F major faults, %I fs inputs (512B), %O fs outputs" $C --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage --disable-extensions --no-first-run --no-default-browser-check --use-mock-keychain --password-store=basic --no-zygote --disable-crash-reporter --disable-breakpad --user-data-dir=$dir/profile --crash-dumps-dir=$dir/crash --window-size=1920,1080 --force-device-scale-factor=2 --screenshot=$dir/s.png file://$dir/a.html 2>&1 >/dev/null | grep -E "^(cold|warm|pair|after)"
+          }
+          echo "page cache holds of chromium before: $(fincore $D/* 2>/dev/null | awk 'NR>1{s+=$1} END{print s" pages"}')"
+          grep -E "^(some|full)" /proc/pressure/io
+          draw cold
+          grep -E "^(some|full)" /proc/pressure/io
+          draw warm
+          draw warm
+          draw pair & draw pair & wait
+          echo "--- drop the page cache, then once more"
+          sync; echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null
+          draw cold
+          echo "--- read the folder ahead into the page cache, then a draw"
+          sync; echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null
+          /usr/bin/time -f "read ahead: %e s" sh -c "cat $D/* > /dev/null 2>&1" 2>&1 | tail -1
+          draw after
