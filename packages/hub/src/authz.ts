@@ -65,6 +65,8 @@ export interface AccessibleWorkspace extends WorkspaceRow {
   readonly granted: Role;
   /** Whether a tracker mirror writes it now (VAN-3076). */
   readonly mirror_live: boolean;
+  /** A reader the workspace does not let in reads a document a bundle of theirs holds there (VAN-3049). */
+  readonly through?: 'bundle';
 }
 
 /** Why a workspace takes no change to its content: it is out of service (VAN-3077), a live mirror writes it, or its owner made it read-only (VAN-3076). */

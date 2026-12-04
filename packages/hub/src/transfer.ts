@@ -14,10 +14,10 @@
  * another is refused, and a document whose id is taken comes in as a copy.
  */
 import { hiddenIn, NOTHING_HIDDEN, readerNarrowing, shownDocument } from './access/narrowing.ts';
-import { narrowFiles, narrowYaml } from './access/narrow.ts';
+import { narrowFiles, narrowYaml, type Narrowing } from './access/narrow.ts';
 import { unzipSync, zipSync } from 'fflate';
 import type { AppContext } from './context.ts';
-import { artifactsFor, headVersion, listDocuments, documentById, documentBySlug, type DocumentRow } from './documents/repo.ts';
+import { artifactsFor, headVersion, listDocuments, documentById, documentBySlug, type DocumentRow, type VersionRow } from './documents/repo.ts';
 import { saveDocument, type SaveResult } from './documents/save.ts';
 import type { Principal } from './auth/principal.ts';
 import type { Surface } from './audit.ts';
@@ -59,34 +59,43 @@ export async function exportWorkspace(ctx: AppContext, workspaceId: string, opts
       log.debug('export.skip', { documentId: doc.id, reason: 'no versions' });
       continue;
     }
-    const n = opts.reader ? await readerNarrowing(ctx.db, opts.reader, doc) : undefined;
-    files[`${doc.slug}/${doc.slug}.vantage.yaml`] = enc.encode(narrowYaml(n, head.yaml));
-    for (const [path, text] of Object.entries(head.imports)) files[`${doc.slug}/imports/${path}`] = enc.encode(text);
-    if (Object.keys(head.pins).length) files[`${doc.slug}/pins.json`] = enc.encode(JSON.stringify(head.pins, null, 2));
-    for (const [path, bytes] of Object.entries(narrowFiles(n, await readAttachments(ctx, head.org_id, head.attachments)))) files[`${doc.slug}/${path}`] = bytes;
-    // What the hub drew holds every page whole, so a narrowed document goes out as its text alone.
-    if (n) {
-      log.info('export.narrowed', { documentId: doc.id, pages: n.pages.size, sectionPages: n.sections.size });
-      continue;
-    }
-    const bundle = await storedBundle(ctx, head);
-    if (bundle) files[`${doc.slug}/artifacts/bundle.json`] = enc.encode(bundle.bundle);
-    for (const a of await artifactsFor(ctx.db, head.hash)) {
-      // The bundle carries every view's entry.
-      if (a.kind === 'bundle' || a.kind === 'view') continue;
-      const bytes = await ctx.blob.get(a.blob_key);
-      if (!bytes) {
-        log.warn('export.artifact.missing', { key: a.blob_key });
-        continue;
-      }
-      const name = a.kind === 'html' ? 'index.html' : `${a.view_id}.${a.kind}`;
-      files[`${doc.slug}/artifacts/${name}`] = bytes;
-    }
+    await exportDocumentInto(ctx, files, doc.slug, head, opts.reader ? await readerNarrowing(ctx.db, opts.reader, doc) : undefined);
   }
   const whole = opts.documentSlug ? { records: 0, items: 0 } : await exportHub(ctx, workspaceId, opts.reader, files);
   const zip = zipSync(files, { level: 6 });
   log.info('export.end', { documents: docs.length, files: Object.keys(files).length, bytes: zip.byteLength, ...whole });
   return { zip, documents: docs.length, files: Object.keys(files).length, ...whole };
+}
+
+/**
+ * One document at one version into an export's files, under `dir`: its
+ * YAML, imports, pins, and attachments, then what the hub drew. A narrowed
+ * document goes out as its text alone, since what the hub drew holds every
+ * page whole.
+ */
+export async function exportDocumentInto(ctx: AppContext, files: Record<string, Uint8Array>, dir: string, version: VersionRow, n: Narrowing | undefined): Promise<void> {
+  const enc = new TextEncoder();
+  const slug = dir.split('/').pop()!;
+  files[`${dir}/${slug}.vantage.yaml`] = enc.encode(narrowYaml(n, version.yaml));
+  for (const [path, text] of Object.entries(version.imports)) files[`${dir}/imports/${path}`] = enc.encode(text);
+  if (Object.keys(version.pins).length) files[`${dir}/pins.json`] = enc.encode(JSON.stringify(version.pins, null, 2));
+  for (const [path, bytes] of Object.entries(narrowFiles(n, await readAttachments(ctx, version.org_id, version.attachments)))) files[`${dir}/${path}`] = bytes;
+  if (n) {
+    ctx.log.info('export.narrowed', { documentId: version.document_id, pages: n.pages.size, sectionPages: n.sections.size });
+    return;
+  }
+  const bundle = await storedBundle(ctx, version);
+  if (bundle) files[`${dir}/artifacts/bundle.json`] = enc.encode(bundle.bundle);
+  for (const a of await artifactsFor(ctx.db, version.hash)) {
+    // The bundle carries every view's entry.
+    if (a.kind === 'bundle' || a.kind === 'view') continue;
+    const bytes = await ctx.blob.get(a.blob_key);
+    if (!bytes) {
+      ctx.log.warn('export.artifact.missing', { key: a.blob_key });
+      continue;
+    }
+    files[`${dir}/artifacts/${a.kind === 'html' ? 'index.html' : `${a.view_id}.${a.kind}`}`] = bytes;
+  }
 }
 
 /** What a whole workspace holds beside its documents, under `_hub/`. */

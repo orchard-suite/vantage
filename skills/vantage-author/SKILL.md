@@ -104,7 +104,9 @@ or numbers may take a layout and the organization's style.
    section of one), keep it beside the rest and narrow it:
    `vantage_access` (through `vantage_tool`) with `act: restrict` and
    the readers. Mark what must never leave the workspace in a bundle
-   with `act: mark`.
+   with `act: mark`. To share chosen things with people outside the
+   workspace, put them in a bundle (`vantage_bundle`, through
+   `vantage_tool`), never a copy: they read each one live.
 10. Save to the hub and answer with the link the save gives, as
    `[Name](url)`: `vantage_sync` a working copy, `vantage_patch` a saved
    document, or `vantage_write` a new one (`~` is the person's own

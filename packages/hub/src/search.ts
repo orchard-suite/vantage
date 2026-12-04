@@ -3,6 +3,7 @@ import { timed } from './load/work.ts';
 import type { Db } from './db/db.ts';
 import type { Principal } from './auth/principal.ts';
 import { memberWorkspaces } from './authz.ts';
+import { joinedWorkspaceIds } from './bundles/repo.ts';
 import type { DocumentForm } from './documents/form.ts';
 
 export interface SearchHit {
@@ -33,7 +34,8 @@ export function searchDocuments(db: Db, p: Principal, query: string, limit = 20,
 }
 
 async function matchDocuments(db: Db, p: Principal, query: string, limit: number, scope: SearchScope): Promise<SearchHit[]> {
-  const ids = await searchWorkspaceIds(db, p, scope);
+  // Documents also reach the bundles the reader joined (VAN-3049); there, document_hidden keeps all a bundle of theirs does not hold. Records never travel by bundle.
+  const ids = [...new Set([...(await searchWorkspaceIds(db, p, scope)), ...(await joinedWorkspaceIds(db, p))])];
   if (!ids.length || !query.trim()) return [];
   const rows = await db.query<{ id: string; slug: string; wslug: string; name: string; headline: string; rank: number; form: DocumentForm | null }>(
     `select d.id, d.slug, w.slug as wslug, d.name, d.form,

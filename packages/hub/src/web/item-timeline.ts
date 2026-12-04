@@ -327,8 +327,8 @@ export async function timelineOf(ctx: AppContext, f: Found, reader?: NoteChanger
   for (const r of rows) {
     if ((r.data.type === 'linked' || r.data.type === 'unlinked') && !targets.has(r.data.target)) targets.set(r.data.target, await linkText(ctx, r.data.rel as LinkRel, r.data.target).catch(() => r.data.type === 'linked' || r.data.type === 'unlinked' ? r.data.target : ''));
   }
-  const mayAll = reader && !f.locked && !f.managed ? await mayChangeNote(ctx.dbRead, reader, f, { actorId: null }) : false;
-  const mine = new Set(reader && !f.locked && !f.managed ? rows.filter((r) => r.actor_id === reader.userId || (r.data.type === 'noted' && r.data.said?.by === reader.userId)).map((r) => Number(r.position)) : []);
+  const mayAll = reader && !f.locked && !f.managed && !f.bundled ? await mayChangeNote(ctx.dbRead, reader, f, { actorId: null }) : false;
+  const mine = new Set(reader && !f.locked && !f.managed && !f.bundled ? rows.filter((r) => r.actor_id === reader.userId || (r.data.type === 'noted' && r.data.said?.by === reader.userId)).map((r) => Number(r.position)) : []);
   const events = rows.map((r): RawEvent => ({
     at: new Date(r.at).toISOString(),
     position: Number(r.position),

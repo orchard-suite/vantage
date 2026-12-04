@@ -17,18 +17,22 @@ import type { Hidden } from './narrowing.ts';
 export interface Narrowing {
   /** Pages kept away, by path (`pages/x.md`). */
   readonly pages: ReadonlySet<string>;
-  /** Sections kept away, by page path and heading anchor. */
+  /** Sections kept away, by page path and heading anchor: cut with no trace. */
   readonly sections: ReadonlyMap<string, ReadonlySet<string>>;
-  /** What stands where a section was cut; none for a restriction, which leaves no trace. */
-  readonly mark?: ((heading: DocHeading) => string) | undefined;
+  /** Sections withheld from a bundle reader as sensitive: cut, and marked so. */
+  readonly withheld: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
+/** What stands where a sensitive section was withheld (VAN-2012). */
+export const WITHHELD = (h: DocHeading): string => `${'#'.repeat(h.level)} ${h.text}\n\n*This section is withheld.*`;
+
 /** The narrowing of one document, or undefined when the reader may see all of it. */
-export function narrowingOf(hidden: Hidden, documentId: string, mark?: Narrowing['mark']): Narrowing | undefined {
+export function narrowingOf(hidden: Hidden, documentId: string): Narrowing | undefined {
   const pages = hidden.pages.get(documentId);
   const sections = hidden.sections.get(documentId);
-  if (!pages?.size && !sections?.size) return undefined;
-  return { pages: pages ?? new Set(), sections: sections ?? new Map(), mark };
+  const withheld = hidden.withheld.get(documentId);
+  if (!pages?.size && !sections?.size && !withheld?.size) return undefined;
+  return { pages: pages ?? new Set(), sections: sections ?? new Map(), withheld: withheld ?? new Map() };
 }
 
 /** A page's text as the reader may read it; undefined when the page is kept from them. */
@@ -36,7 +40,9 @@ export function narrowPage(n: Narrowing | undefined, path: string, text: string)
   if (!n) return text;
   if (n.pages.has(path)) return undefined;
   const cut = n.sections.get(path);
-  return cut?.size ? cutSections(text, cut, n.mark) : text;
+  const held = n.withheld.get(path);
+  const without = cut?.size ? cutSections(text, cut) : text;
+  return held?.size ? cutSections(without, held, WITHHELD) : without;
 }
 
 const PAGE = /\.md$/i;
@@ -76,6 +82,6 @@ export function narrowYaml(n: Narrowing | undefined, yaml: string): string {
 /** Whether anything of this document is cut for the reader: the key a narrowed draw is kept under. */
 export function narrowingKey(n: Narrowing | undefined): string {
   if (!n) return '';
-  const sections = [...n.sections].map(([page, anchors]) => `${page}#${[...anchors].sort().join(',')}`).sort();
-  return [[...n.pages].sort().join(','), ...sections, n.mark ? 'marked' : ''].join('|');
+  const list = (m: ReadonlyMap<string, ReadonlySet<string>>, tag: string): string[] => [...m].map(([page, anchors]) => `${tag}${page}#${[...anchors].sort().join(',')}`).sort();
+  return [[...n.pages].sort().join(','), ...list(n.sections, ''), ...list(n.withheld, '!')].join('|');
 }

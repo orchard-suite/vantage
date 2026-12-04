@@ -11,7 +11,8 @@ import type { HubEnv } from './env.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AgentSetup } from '../agents.ts';
 import { memberWorkspaces } from '../authz.ts';
-import { unauthorized } from '../http.ts';
+import { notFound, unauthorized } from '../http.ts';
+import { BUNDLE_SCRIPT, bundleHtml, bundleModel, libraryBundles } from './bundle-page.ts';
 import { appPage, type FramePlace } from './frame.ts';
 import { FORM_ICON } from './shell-panel.ts';
 import { frameWorkspaces, type HomeUser } from './home.ts';
@@ -70,7 +71,8 @@ export function libraryRoutes(ctx: AppContext, frameUser: FrameUserOf, agents: A
     const folders = here ? await workspaceFolders(ctx.db, here) : undefined;
     const user = await frameUser(p);
     const starredSpaces = user.favorites ? favoriteList(user.favorites, new Set(workspaces.map((w) => w.slug))).map((f) => f.slug) : [];
-    const { title, body } = libraryBody({ userId: p.userId, admin: p.admin, workspaces, documents, query, nav: user.shell!, starredSpaces, ...(folders ? { folders } : {}), now: Date.now() });
+    const bundles = here ? [] : await libraryBundles(ctx, p);
+    const { title, body } = libraryBody({ userId: p.userId, admin: p.admin, workspaces, documents, query, nav: user.shell!, starredSpaces, ...(folders ? { folders } : {}), bundles, now: Date.now() });
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     ctx.log.debug('library.render', { userId: p.userId, documents: documents.length, kind: query.kind ?? null, space: query.space ?? null, show: query.show ?? null });
@@ -79,6 +81,21 @@ export function libraryRoutes(ctx: AppContext, frameUser: FrameUserOf, agents: A
     const docs = here ? documents.filter((d) => d.workspaceId === here.id && d.form !== 'kind').map((d) => ({ slug: d.slug, name: d.name, icon: FORM_ICON[d.form] })) : undefined;
     const crumbs = here ? [{ label: 'Docs' }] : [{ label: 'Library', href: '/library' }, ...(title !== 'Library' ? [{ label: title }] : [])];
     return c.html(appPage({ title, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user, workspaces: spaces, sharedCount: shared, starredCount: starred, place, ...(here ? { node: 'docs' as const } : {}), ...(docs ? { docs } : {}), agents, crumbs, body }, LIBRARY_SCRIPT + LIBRARY_PAGE_SCRIPT));
+  });
+
+  // A bundle's page (VAN-3049): what it holds, who reads it, and the reader's acts. The Library lists every bundle.
+  app.get('/bundles', (c) => c.redirect('/library', 302));
+  app.get('/bundles/:bundle', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const m = await bundleModel(ctx, p, c.req.param('bundle'));
+    if (!m) throw notFound(`bundle ${c.req.param('bundle')}`);
+    const workspaces = await memberWorkspaces(ctx.db, p);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
+    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
+    const csrf = c.get('csrf');
+    ctx.log.debug('bundle.render', { userId: p.userId, bundle: m.b.slug, standing: m.standing, documents: m.documents.length });
+    return c.html(appPage({ title: m.b.name, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'library' }, agents, crumbs: [{ label: 'Library', href: '/library' }, { label: m.b.name }], body: bundleHtml(m) }, BUNDLE_SCRIPT));
   });
 
   app.get('/search', async (c) => {
