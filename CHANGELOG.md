@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.153.1](https://github.com/orchard-suite/vantage/compare/v4.153.0...v4.153.1) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** ask consent when an agent turns a job on ([1add1d7](https://github.com/orchard-suite/vantage/commit/1add1d77c24d4b0b9d2390373eda3da1c8bb5e31))
+
 ## [4.153.0](https://github.com/orchard-suite/vantage/compare/v4.152.1...v4.153.0) (2026-12-04)
 
 ### Features
