@@ -26,7 +26,7 @@ import { keptAttachments, overlayAttachments, type Attachment } from './assets.t
 import type { FileMerge } from './pages.ts';
 import { indexDocument, movedCitationsOf, type MovedCitation } from '../decisions/citations.ts';
 import { contractFailures, contractHolders, holdContracts } from './contracts.ts';
-import { brokenLinks, indexLinks, linkingDocuments, strandedItems, type BrokenLink, type StrandedLink } from './links.ts';
+import { brokenLinks, indexLinks, linkedDocuments, linkingDocuments, strandedItems, type BrokenLink, type StrandedLink } from './links.ts';
 import { registerKind } from '../tracking/register.ts';
 import { rebuildStandards } from '../standards/publish.ts';
 import { checkDocument, refuseErrors } from './check.ts';
@@ -204,6 +204,8 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     const jobId = await enqueueDraw(tx, { orgId: input.orgId, kind: 'render', documentId: doc.id, payload: { versionId: id } });
     // A page elsewhere that reads this document draws again; a view whose digest stays the same is taken as it was.
     for (const other of await linkingDocuments(tx, doc.id)) await enqueueDraw(tx, { orgId: input.orgId, kind: 'overlay', documentId: other, payload: { reason: 'a document it names changed' } });
+    // A diagram this one's pages name reads them for its docs contract, so its notes are worked out again.
+    for (const other of await linkedDocuments(tx, doc.id)) await enqueueDraw(tx, { orgId: input.orgId, kind: 'overlay', documentId: other, payload: { reason: 'a page that names it changed' } });
     // Open viewers hear of the save as it commits, and lay the new version out themselves while the hub draws it.
     await tx.notify(channelName(DOC_CHANNEL_PREFIX, doc.id), JSON.stringify({ versionId: id, saved: true }));
     await audit(tx, log, { orgId: input.orgId, who: input.who, what: 'document.save', surface: input.surface, target: `document:${doc.id}`, details: { versionId: id, merged, message: input.message ?? '', diagnostics: facts.diagnostics } });

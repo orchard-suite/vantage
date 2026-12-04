@@ -73,6 +73,11 @@ export async function linkingDocuments(db: Db, documentId: string): Promise<stri
   return (await db.query<{ document_id: string }>('select distinct document_id from document_links where target_document_id = $1', [documentId])).map((r) => r.document_id);
 }
 
+/** The documents this one's pages or decks name: a diagram's docs contract counts those pages (VAN-3110). */
+export async function linkedDocuments(db: Db, documentId: string): Promise<string[]> {
+  return (await db.query<{ id: string }>('select distinct target_document_id as id from document_links where document_id = $1 and target_document_id <> $1', [documentId])).map((r) => r.id);
+}
+
 /** A page of another document that is read beside a picture of this one (VAN-3110): the picture's Story. */
 export interface Story {
   readonly view: string;
