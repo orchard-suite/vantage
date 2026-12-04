@@ -9,8 +9,11 @@
  * here is set by hand, so the scope tree's sync never changes it again
  * (VAN-2015). With `replace`, every other grant to a person or a team and
  * every other waiting invite goes, so the call sets the whole roster; the
- * owner and the organization grant stay. It answers the authors of the
- * workspace, lock or not: membership is not content.
+ * owner and the organization grant stay. A filer (VAN-2027) is set the
+ * same way: it files requests into the space and opens nothing else, and
+ * a subject holds one role, so a filer row and a grant replace each other.
+ * It answers the authors of the workspace, lock or not: membership is not
+ * content.
  */
 import { z } from 'zod';
 import type { AppContext } from './context.ts';
@@ -22,11 +25,12 @@ import { maybe, type Db } from './db/db.ts';
 import { normalEmail, userByEmail } from './library/invites.ts';
 import { alone } from './areas/area.ts';
 import { teamForGroup } from './auth/identity.ts';
+import { dropFiler, setFiler, type Space, type SubjectKind } from './filers.ts';
 
 export const MemberSchema = z
   .object({
     who: z.string().trim().min(1).max(254).describe('A person by email, a team as team:<slug>, or a sign-in group as group:<name>, its name exactly as the groups claim carries it, granted before anyone in it signs in'),
-    role: z.enum(['viewer', 'author']),
+    role: z.enum(['filer', 'viewer', 'author']).describe('filer files requests into the space and opens nothing else in it (VAN-2027); viewer reads it; author writes it'),
   })
   .strict();
 
@@ -42,12 +46,14 @@ export interface MembersAnswer {
   readonly refused: readonly string[];
 }
 
-/** One grant at exactly this role, set by hand. */
-async function setGrant(tx: Db, orgId: string, workspaceId: string, kind: 'user' | 'team', subjectId: string, role: Member['role']): Promise<void> {
+/** One subject at exactly this role, set by hand: a grant to a member, or a filer row (VAN-2027), each taking the other's place. */
+export async function setRole(tx: Db, ws: Space, kind: SubjectKind, subjectId: string, role: Member['role']): Promise<void> {
+  if (role === 'filer') return setFiler(tx, ws, kind, subjectId);
   await tx.query(
     "insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ($1, $2, $3, $4, $5, $6) on conflict (workspace_id, subject_kind, subject_id) do update set role = excluded.role, origin = 'hand', via = null",
-    [randomId(), orgId, workspaceId, role, kind, subjectId],
+    [randomId(), ws.org_id, ws.id, role, kind, subjectId],
   );
+  await dropFiler(tx, ws.id, kind, subjectId);
 }
 
 type Found = { readonly id: string } | string;
@@ -83,7 +89,7 @@ export async function setMembers(ctx: AppContext, p: Principal, slug: string, me
           refused.push(`${m.who}: ${team}`);
           continue;
         }
-        await setGrant(tx, p.orgId, ws.id, 'team', team.id, m.role);
+        await setRole(tx, ws, 'team', team.id, m.role);
         keepTeams.push(team.id);
         granted++;
         continue;
@@ -95,7 +101,7 @@ export async function setMembers(ctx: AppContext, p: Principal, slug: string, me
       const email = normalEmail(m.who);
       const user = await userByEmail(tx, p.orgId, email);
       if (user) {
-        await setGrant(tx, p.orgId, ws.id, 'user', user.id, m.role);
+        await setRole(tx, ws, 'user', user.id, m.role);
         keepUsers.push(user.id);
         granted++;
         continue;
@@ -113,8 +119,12 @@ export async function setMembers(ctx: AppContext, p: Principal, slug: string, me
       "delete from grants where workspace_id = $1 and ((subject_kind = 'user' and subject_id <> all($2::text[]) and subject_id is distinct from $4) or (subject_kind = 'team' and subject_id <> all($3::text[]))) returning id",
       [ws.id, keepUsers, keepTeams, ws.owner_user_id],
     );
+    const filers = await tx.query(
+      "delete from filers where workspace_id = $1 and ((subject_kind = 'user' and subject_id <> all($2::text[])) or (subject_kind = 'team' and subject_id <> all($3::text[]))) returning id",
+      [ws.id, keepUsers, keepTeams],
+    );
     const dropped = await tx.query('delete from invites where workspace_id = $1 and accepted_at is null and email <> all($2::text[]) returning id', [ws.id, keepInvites]);
-    removed = gone.length + dropped.length;
+    removed = gone.length + filers.length + dropped.length;
   });
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'workspace.members', surface: p.surface, target: `workspace:${ws.id}`, details: { granted, invited, removed, refused: refused.length, replace } });
   return { granted, invited, removed, refused };

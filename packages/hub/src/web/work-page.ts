@@ -140,8 +140,8 @@ export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   const tabs = workTabs(ws, kind, src?.options.views ?? [], m.all?.lineup ? 'lineup' : (view ?? 'list'), { lineup: m.all?.dept !== undefined || m.all?.steer !== undefined, keep: { query: m.filters.query } });
   const head = workHead({ ...(kind ? { kind } : {}), spaceName: ws.name, words, facts: f.html, factWords: f.words, actions: `${filterBtn}${pop}`, tabs });
   const bar = filterForm(ws, cur, m.filters, { view, state: m.state, due: m.due, fact: m.fact, ...(m.all?.lineup ? { look: 'lineup' } : {}) }, m.saved, { ...menus(ws, m, view), folded: !open }, m.error);
-  // A space's request kind has a front door anyone in the organization files through, named for the space (VAN-3029, VAN-3103).
-  const door = cur && isRequest(cur.definition) ? `<p class="none-here">Anyone in the organization files a request at <a class="link" href="/request/${encodeURIComponent(ws.slug)}">/request/${escapeHtml(ws.slug)}</a>; send them that link.</p>` : '';
+  // A space's request kind has a front door its members and filers file through, named for the space (VAN-3029, VAN-3103, VAN-2027).
+  const door = cur && isRequest(cur.definition) ? `<p class="none-here">Members and the filers this space names file a request at <a class="link" href="/request/${encodeURIComponent(ws.slug)}">/request/${escapeHtml(ws.slug)}</a>; send them that link. <a class="link" href="/settings/spaces/${encodeURIComponent(ws.slug)}#sp-members">Members</a> says who files.</p>` : '';
   const remember = m.remember ? ` data-remember-view="${m.remember}"` : '';
   const say = '<p class="ls-say" role="alert" hidden></p>';
   if (m.all?.lineup && !m.all.steer) return `<section class="work-page" aria-label="Work">${head}${bar}<p class="none-here"><b>No order set for ${escapeHtml(m.all.dept ?? '')}.</b> An admin can set one.</p></section>`;

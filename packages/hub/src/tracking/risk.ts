@@ -1,7 +1,7 @@
 /**
  * Risks and requests (VAN-3029). A risk's exposure is its likelihood times
  * its impact, worked out and never typed. A request is a program's front
- * door: anyone who can see the scope files one. The program read sorts a
+ * door: the space's members and the filers it names file one (VAN-2027). The program read sorts a
  * scope's open risks by exposure and lists the requests nobody triaged;
  * both answer here, a page at a time, as the caller may see them.
  */

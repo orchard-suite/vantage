@@ -38,6 +38,7 @@ export interface ItemFields {
 const READ_ONLY = 'read only in Vantage';
 const EDIT_AT = 'edit at';
 const CAME_FROM = 'came from';
+const ASKER_STANDS = 'asker stands';
 
 /** The fields that are actions or the hub's own, and the call that changes each. */
 const FIXED: Readonly<Record<string, string>> = {
@@ -46,6 +47,7 @@ const FIXED: Readonly<Record<string, string>> = {
   kind: 'an item keeps its kind',
   state: 'a state changes by a move: vantage_item {"actions":[{"item":"<key>","move":"<state>"}]}',
   asker: 'the person who asked is who made the item',
+  [ASKER_STANDS]: "how a request's asker stands in its space is read from its members and filers (VAN-2027); its owner changes them on the Members page",
   holders: 'holders change by hold and release: vantage_item {"actions":[{"item":"<key>","hold":"me"}]}',
   delegated: 'the owner delegates it: vantage_item {"actions":[{"item":"<key>","delegate":true}]}',
   watchers: 'a person watches for themselves: vantage_item {"actions":[{"item":"<key>","watch":true}]}',
@@ -81,6 +83,7 @@ export function itemText(c: Card, body: string, url?: string): string {
     title: c.title,
     state: `${c.state} (${c.stateText}, ${c.class.replace('-', ' ')}${c.grade ? `, ${c.grade}` : ''}${c.awaitsProof ? ', awaits proof' : ''}, since ${c.since})`,
     asker: c.asker ?? 'nobody',
+    ...(c.askerStands ? { [ASKER_STANDS]: c.askerStands } : {}),
     owner: c.owner ?? 'none',
     ...(c.scope ? { scope: c.scope } : {}),
     ...(c.delegated ? { delegated: c.delegated } : {}),

@@ -86,7 +86,7 @@ export function spaceSettingsHtml(m: SpaceSettingsModel): string {
   const ws = m.workspace;
   const name = spaceName(ws, m.user.id);
   const owner = isWorkspaceOwner({ userId: m.user.id, admin: m.user.admin ?? false }, ws);
-  const members = m.members ? membersSection(ws, m.members, m.invites ?? [], owner, m.user.id) : '';
+  const members = m.members ? membersSection(ws, m.members, m.invites ?? [], owner, m.user.id, m.setup.some((k) => k.door)) : '';
   const authority = m.authority ? `<section class="st-sec st-anchor" id="sp-authority"><div class="st-pad st-wrapped">${authoritySection(m.authority)}</div></section>` : '';
   const sisters = m.workspaces.filter((w) => w.id !== ws.id && w.kind === 'team' && !w.sister_id).map((w) => ({ slug: w.slug, name: w.name }));
   const access = `<section class="st-sec st-anchor" id="sp-access"><div class="st-pad st-wrapped">${sourceSettings(ws, m.source, { id: m.user.id, admin: m.user.admin ?? false }, sisters)}</div></section>`;

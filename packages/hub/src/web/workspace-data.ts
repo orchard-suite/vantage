@@ -21,7 +21,7 @@ export interface Member {
   readonly kind: 'user' | 'team' | 'org';
   readonly name: string;
   readonly detail: string;
-  readonly role: 'viewer' | 'author';
+  readonly role: 'filer' | 'viewer' | 'author';
   /** Where the grant came from: set by hand, or kept by the scope tree's sync, with why (VAN-2015). */
   readonly origin?: { readonly from: 'hand' } | { readonly from: 'tree'; readonly via: string };
   /** The workspace's owner: one row, whether or not they also hold a grant. */
@@ -59,19 +59,19 @@ export interface Activity {
 
 const isEmail = (a: string | null): a is string => a !== null && /^[^\s@:]+@[^\s@:]+$/.test(a);
 
-/** Who holds a role in the workspace, its owner first and once, then authors, then viewers. */
+/** Who holds a role in the workspace, its owner first and once, then authors, then viewers, then filers (VAN-2027). */
 export async function workspaceMembers(db: Db, ws: AccessibleWorkspace): Promise<Member[]> {
   const rows = await db.query<{ grant_id: string; subject_id: string; kind: Member['kind']; role: Member['role']; name: string | null; detail: string | null; email: string | null; origin: 'hand' | 'tree'; via: string | null }>(
     `select g.id as grant_id, g.subject_id, g.subject_kind as kind, g.role, g.origin, g.via,
             coalesce(u.display_name, u.subject, t.name, o.name) as name,
             coalesce(u.email, t.slug, o.id) as detail,
             coalesce(u.email, (select min(a.address) from person_addresses a where a.user_id = u.id and a.address like '%@%' and a.address not like '%:%')) as email
-       from grants g
+       from (select id, subject_id, subject_kind, role, origin, via from grants where workspace_id = $1
+             union all select id, subject_id, subject_kind, 'filer', 'hand', null from filers where workspace_id = $1) g
        left join users u on g.subject_kind = 'user' and u.id = g.subject_id
        left join teams t on g.subject_kind = 'team' and t.id = g.subject_id
        left join orgs o on g.subject_kind = 'org' and o.id = g.subject_id
-      where g.workspace_id = $1
-      order by (g.role = 'author') desc, g.subject_kind desc, name`,
+      order by (g.role = 'author') desc, (g.role = 'filer'), g.subject_kind desc, name`,
     [ws.id],
   );
   const whoOf = (r: (typeof rows)[number]): string | undefined => (r.kind === 'team' && r.detail ? `team:${r.detail}` : r.kind === 'user' && isEmail(r.email) ? r.email : undefined);
@@ -161,7 +161,7 @@ export async function workspaceFolders(db: Db, ws: AccessibleWorkspace): Promise
 export interface PendingInvite {
   readonly id: string;
   readonly email: string;
-  readonly role: 'viewer' | 'author';
+  readonly role: 'filer' | 'viewer' | 'author';
   readonly at: Date;
 }
 

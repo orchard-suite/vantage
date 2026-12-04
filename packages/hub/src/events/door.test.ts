@@ -55,6 +55,18 @@ describe('the event door', () => {
     expect(await filed()).toBe(1);
   });
 
+  test('an app files only for an asker who files into the space (VAN-2027)', async () => {
+    const { t, admin, forms, send, event, filed } = await seeded();
+    const ws = (await t.ctx.db.query<{ workspace_id: string; slug: string; id: string }>("select f.workspace_id, w.slug, f.id from filers f join workspaces w on w.id = f.workspace_id where f.subject_kind = 'org'"))[0]!;
+    expect((await t.json(`/api/v1/workspaces/${ws.slug}/grants/${ws.id}`, { method: 'DELETE', headers: admin.headers })).status).toBe(204);
+    const refused = await send(forms, event());
+    expect(refused.status).toBe(403);
+    expect(refused.body['error']).toContain('the person this request is for may not file requests into');
+    expect(await filed()).toBe(0);
+    expect((await t.json(`/api/v1/workspaces/${ws.slug}/members`, { method: 'PUT', headers: admin.headers, body: JSON.stringify({ members: [{ who: 'bob@example.com', role: 'filer' }] }) })).status).toBe(200);
+    expect((await send(forms, event())).status).toBe(201);
+  });
+
   test('the sender is checked before anything is filed: its source, its registration, and its kinds', async () => {
     const { t, admin, forms, send, event, filed } = await seeded();
     // An event that names another sender is refused, whoever signs it.

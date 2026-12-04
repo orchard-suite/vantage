@@ -2,18 +2,20 @@
  * Invites: access promised to an email address. When someone with that
  * address is already on the hub the invite is a grant at once; otherwise it
  * waits, and their first sign-in with the address turns it into one.
- * Nothing is mailed: the inviter sends the link themselves.
+ * An invite may name a filer (VAN-2027), who files requests and opens
+ * nothing else. Nothing is mailed: the inviter sends the link themselves.
  */
-import type { Db } from '../db/db.ts';
+import { maybe, type Db } from '../db/db.ts';
 import type { Logger } from '../log.ts';
 import { randomId } from '../crypto.ts';
 import { personByAddress } from '../auth/people.ts';
+import { addFiler, dropFiler } from '../filers.ts';
 
 export interface InviteRow {
   readonly id: string;
   readonly workspace_id: string;
   readonly email: string;
-  readonly role: 'viewer' | 'author';
+  readonly role: 'filer' | 'viewer' | 'author';
   readonly invited_by: string | null;
   readonly created_at: Date;
   readonly accepted_at: Date | null;
@@ -27,8 +29,14 @@ export async function userByEmail(db: Db, orgId: string, email: string): Promise
   return id ? { id } : undefined;
 }
 
-export async function grantUser(db: Db, orgId: string, workspaceId: string, userId: string, role: 'viewer' | 'author'): Promise<void> {
-  // An invite never lowers a role someone already holds.
+export async function grantUser(db: Db, orgId: string, workspaceId: string, userId: string, role: 'filer' | 'viewer' | 'author'): Promise<void> {
+  // An invite never lowers a role someone already holds: a filer invite adds nothing for a member, and a member's grant takes a filer's place (VAN-2027).
+  if (role === 'filer') {
+    const member = await maybe(db, "select 1 as x from grants where workspace_id = $1 and subject_kind = 'user' and subject_id = $2 union all select 1 from workspaces where id = $1 and owner_user_id = $2", [workspaceId, userId]);
+    if (!member) await addFiler(db, orgId, workspaceId, 'user', userId);
+    return;
+  }
+  await dropFiler(db, workspaceId, 'user', userId);
   await db.query(
     `insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ($1, $2, $3, $4, 'user', $5)
      on conflict (workspace_id, subject_kind, subject_id) do update set role = case when grants.role = 'author' then 'author' else excluded.role end`,

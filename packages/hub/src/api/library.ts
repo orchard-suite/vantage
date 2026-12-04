@@ -106,12 +106,12 @@ export function libraryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json({ invites: rows.map((r) => ({ id: r.id, email: r.email, role: r.role, createdAt: r.created_at })) });
   });
 
-  reg.add({ method: 'post', path: invites, summary: 'Invite by email: a grant now when the address has signed in before, else on its first sign-in', tag: 'workspaces', params: ['workspace'], body: { email: 'the address', role: 'viewer|author' }, auth: 'author', responses: { '200': 'granted at once', '201': 'invite waiting' } });
+  reg.add({ method: 'post', path: invites, summary: 'Invite by email: a grant now when the address has signed in before, else on its first sign-in', tag: 'workspaces', params: ['workspace'], body: { email: 'the address', role: 'filer|viewer|author' }, auth: 'author', responses: { '200': 'granted at once', '201': 'invite waiting' } });
   app.post(invites, async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author', { over: 'membership' });
     alone(ws);
-    const input = await body(c, z.object({ email: z.string().trim().email().max(254), role: z.enum(['viewer', 'author']) }));
+    const input = await body(c, z.object({ email: z.string().trim().email().max(254), role: z.enum(['filer', 'viewer', 'author']) }));
     const email = normalEmail(input.email);
     const user = await userByEmail(ctx.db, p.orgId, email);
     if (user) {
