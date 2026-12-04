@@ -6,6 +6,8 @@
  * Every artifact carries the stamp; the HTML also carries the refresh URL
  * so a copy asks the hub for a newer version when it opens.
  */
+import { NO_ONE, readerNarrowing } from '../access/narrowing.ts';
+import { narrowFiles, narrowYaml } from '../access/narrow.ts';
 import type { Artifact, Producer, Stamp } from '@vantage/publish';
 import type { AppContext } from '../context.ts';
 import type { DocumentRow, VersionRow } from '../documents/repo.ts';
@@ -61,10 +63,14 @@ export function hubProducer(ctx: AppContext, input: ProducerInput): Producer {
     const { document, version, stamp } = input;
     const log = ctx.log.child({ publicationId: publication.id, documentId: document.id, versionId: version.id });
     const observed = await observedForDocument(ctx, document, version);
-    const resources = await resourceInputs(ctx, { orgId: version.org_id, workspaceId: document.workspace_id, attachments: version.attachments, yaml: version.yaml, read: 'live' });
+    // A copy leaves the hub, where no restriction names its readers: what is restricted stays home (VAN-2012).
+    const narrowing = await readerNarrowing(ctx.db, NO_ONE, document);
+    const yaml = narrowYaml(narrowing, version.yaml);
+    const whole = await resourceInputs(ctx, { orgId: version.org_id, workspaceId: document.workspace_id, attachments: version.attachments, yaml: version.yaml, read: 'live' });
+    const resources = narrowing ? { ...whole, files: narrowFiles(narrowing, whole.files) } : whole;
     const thresholdDays = await freshnessDays(ctx, document.workspace_id);
     const stored: Record<string, Uint8Array> = {};
-    if (!publication.titleBlock) {
+    if (!publication.titleBlock && !narrowing) {
       for (const format of publication.formats) {
         if (format !== 'svg' && format !== 'png') continue;
         for (const viewId of publication.views ?? []) {
@@ -77,11 +83,11 @@ export function hubProducer(ctx: AppContext, input: ProducerInput): Producer {
         }
       }
     }
-    const roadmaps = await roadmapsFor(ctx, version.yaml, input.reader, input.onWarning);
+    const roadmaps = await roadmapsFor(ctx, yaml, input.reader, input.onWarning);
     const keys = await copyLinks(ctx, version, resources.files, input.reader, document.workspace_id);
     log.info('produce.start', { formats: publication.formats, views: publication.views ?? [], titleBlock: Boolean(publication.titleBlock), theme: publication.theme ?? null, stored: Object.keys(stored).length });
     const out = await ctx.render.run('produce', {
-      yaml: version.yaml,
+      yaml,
       imports: version.imports,
       observed: observed.model,
       resources: { ...resources, keys },

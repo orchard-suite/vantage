@@ -1,11 +1,12 @@
 /** Helpers every API module uses: typed JSON bodies and the document lookup with a role check. */
+import { shownDocumentById } from '../access/narrowing.ts';
 import { documentFollowing } from '../identity/documents.ts';
 import type { Context } from 'hono';
 import { z, type ZodType } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import { requireWorkspace, requireWorkspaceById, type AccessibleWorkspace, type RoleCheck } from '../authz.ts';
-import { documentById, type DocumentRow } from '../documents/repo.ts';
+import { type DocumentRow } from '../documents/repo.ts';
 import { badRequest, notFound } from '../http.ts';
 import type { Principal, Role } from '../auth/principal.ts';
 import { requireUser } from '../authz.ts';
@@ -47,7 +48,7 @@ export function who(p: Principal): string {
 /** The document at /documents/:id, with the caller holding at least `role` in its workspace. */
 export async function scopedDocumentById(ctx: AppContext, c: Context<HubEnv>, role: Role, o: RoleCheck = {}): Promise<DocumentScope> {
   const p = principal(c);
-  const document = await documentById(ctx.db, c.req.param('id') ?? '');
+  const document = await shownDocumentById(ctx.db, p, c.req.param('id') ?? '');
   if (!document || document.org_id !== p.orgId) throw notFound('document');
   const workspace = await requireWorkspaceById(ctx.db, p, document.workspace_id, role, o);
   return { p, workspace, document };

@@ -6,6 +6,7 @@
  * tools floating over it. A reader with no seat in the hub (a guest link,
  * an embed) keeps the viewer's own bare page (html.ts).
  */
+import { shownDocument } from '../access/narrowing.ts';
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
@@ -13,7 +14,7 @@ import type { Principal } from '../auth/principal.ts';
 import type { AgentSetup } from '../agents.ts';
 import type { RateLimiter } from '../ratelimit.ts';
 import { memberWorkspaces, workspaceBySlug } from '../authz.ts';
-import { documentBySlug, headVersion } from '../documents/repo.ts';
+import { headVersion } from '../documents/repo.ts';
 import { documentMovedTo, viewMovedTo } from '../identity/resolve.ts';
 import { goneDocument, gonePage } from './gone-document.ts';
 import { resolveFile } from './resolve.ts';
@@ -39,7 +40,7 @@ export function docRoutes(ctx: AppContext, frameUser: FrameUserOf, agents: Agent
     // left by a split is sent to the document that holds it now; that answer can change, so it is not cached.
     const p = c.get('principal');
     const here = p ? await workspaceBySlug(ctx.db, p.orgId, c.req.param('workspace')) : undefined;
-    const there = here ? await documentBySlug(ctx.db, here.id, c.req.param('doc')) : undefined;
+    const there = here && p ? await shownDocument(ctx.db, p, here.id, c.req.param('doc')) : undefined;
     const view = c.req.query('view');
     const moved = here && !there ? await documentMovedTo(ctx.db, here.org_id, here.id, c.req.param('doc')) : there && view ? await viewMovedTo(ctx.db, there.org_id, there.id, view) : undefined;
     if (moved) return c.redirect(`/w/${moved.split('/').map(encodeURIComponent).join('/')}${new URL(c.req.url).search}`, there ? 302 : 301);
@@ -56,7 +57,7 @@ export function docRoutes(ctx: AppContext, frameUser: FrameUserOf, agents: Agent
       return c.html(viewerHtml(file, document.name, c.get('nonce'), banner));
     }
     const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const mine = documents.filter((d) => d.workspaceId === here.id && d.form !== 'kind');
     const starredHere = mine.find((d) => d.id === document.id)?.starred ?? false;

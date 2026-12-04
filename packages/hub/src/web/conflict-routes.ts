@@ -51,7 +51,7 @@ export function conflictRoutes(ctx: AppContext, frameUser: (p: Principal) => Pro
     const records = view.records;
     const body = conflictBody(view);
     const workspaces = await memberWorkspaces(ctx.db, p);
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, await homeDocuments(ctx.dbRead, workspaces, p.userId), p.userId);
+    const { spaces, shared, starred } = frameWorkspaces(workspaces, await homeDocuments(ctx.dbRead, workspaces, p), p.userId);
     const csrf = c.get('csrf');
     return c.html(appPage({ title: `Conflict ${n}: ${records.map((r) => refOf(r.row)).join(' and ')}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'home' }, agents, body }, CONFLICT_SCRIPT));
   });

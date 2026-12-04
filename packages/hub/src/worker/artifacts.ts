@@ -12,6 +12,8 @@
  * A render reads the document's last render as a cache: unchanged views are
  * taken as they were, and their rows name the entries already stored.
  */
+import { narrowFiles, narrowYaml } from '../access/narrow.ts';
+import { NO_ONE, readerNarrowing } from '../access/narrowing.ts';
 import { boxDependents, rework, reworkDocument, tellReworked } from '../tracking/worked.ts';
 import type { Appended } from '../tracking/notify-items.ts';
 import { lockFeed } from '../tracking/store.ts';
@@ -275,7 +277,9 @@ export async function renderVersion(ctx: AppContext, version: VersionRow, opts: 
  * a release that indexes more reaches every document as it redraws.
  */
 async function indexSearch(ctx: AppContext, doc: DocumentRow, version: VersionRow, files: Readonly<Record<string, Uint8Array>>): Promise<void> {
-  const text = `${searchText(loadStored(version.yaml, version.imports).model, doc.name)}\n${pagesSearchText(files)}`;
+  // Every reader of the workspace searches this text, so a restricted page or section stays out of it (VAN-2012).
+  const n = await readerNarrowing(ctx.db, NO_ONE, doc);
+  const text = `${searchText(loadStored(narrowYaml(n, version.yaml), version.imports).model, doc.name)}\n${pagesSearchText(narrowFiles(n, files))}`;
   // The index is a convenience: a text Postgres will not index must never fail the draw.
   await ctx.db.query("update documents set search = to_tsvector('english', $2) where id = $1 and head_version_id = $3", [doc.id, text, version.id]).catch((err: unknown) => ctx.log.warn('search.index.failed', { documentId: doc.id, versionId: version.id, error: (err as Error).message }));
 }

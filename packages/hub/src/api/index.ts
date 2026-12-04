@@ -1,4 +1,5 @@
 /** The REST API under /api/v1, with its OpenAPI document and the routes the API page reads. */
+import { accessRoutes } from './access.ts';
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
@@ -69,6 +70,7 @@ export function apiRoutes(ctx: AppContext): Api {
   reg.add({ method: 'get', path: '/openapi.json', summary: 'This document', tag: 'meta', auth: 'none' });
   app.route('/', workspaceRoutes(ctx, reg));
   app.route('/', documentRoutes(ctx, reg));
+  app.route('/', accessRoutes(ctx, reg));
   app.route('/', collabRoutes(ctx, reg));
   app.route('/', viewerRoutes(ctx, reg));
   app.route('/', styleRoutes(ctx, reg));

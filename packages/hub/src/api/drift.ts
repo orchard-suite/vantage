@@ -4,6 +4,7 @@
  * for self-refreshing HTML, and the drift report with its rendered view.
  * Both answer only readers whose grants reach the document.
  */
+import { shownDocumentById } from '../access/narrowing.ts';
 import { closedAnswer } from '../identity/reach.ts';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
@@ -13,7 +14,7 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { principal } from './common.ts';
 import { workspaceRole } from '../authz.ts';
-import { documentById, headVersion, type DocumentRow, type VersionRow } from '../documents/repo.ts';
+import { headVersion, type DocumentRow, type VersionRow } from '../documents/repo.ts';
 import { headBundle } from '../web/bundle-serve.ts';
 import { badRequest, notFound } from '../http.ts';
 import { driftReport, observedForDocument } from '../worker/artifacts.ts';
@@ -43,7 +44,7 @@ export function driftRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
 
   const readable = async (c: Context<HubEnv>): Promise<{ doc: DocumentRow; head: VersionRow | undefined }> => {
     const p = principal(c);
-    const doc = await documentById(ctx.db, c.req.param('document') ?? '');
+    const doc = await shownDocumentById(ctx.db, p, c.req.param('document') ?? '');
     if (!doc || doc.org_id !== p.orgId) throw notFound('document');
     const role = await workspaceRole(ctx.db, p, doc.workspace_id);
     if (!role) {
@@ -57,7 +58,7 @@ export function driftRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   app.get('/documents/:document/bundle', async (c) => {
     const { doc, head } = await readable(c);
     if (!head) throw notFound('version');
-    const joined = await headBundle(ctx, { document: doc });
+    const joined = await headBundle(ctx, { document: doc }, { reader: principal(c) });
     if (!joined) throw notFound('bundle (not rendered yet?)');
     const origin = c.req.header('origin');
     const headers: Record<string, string> = { 'cache-control': 'no-store' };

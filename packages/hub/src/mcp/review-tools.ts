@@ -4,13 +4,14 @@
  * and voice walkthroughs. Each call runs as the bearer's principal with the same checks as
  * the API.
  */
+import { shownDocument } from '../access/narrowing.ts';
 import { DATED, nextPage, windowOf, type Dated } from './dated.ts';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { requireWorkspace } from '../authz.ts';
-import { documentBySlug } from '../documents/repo.ts';
+
 import { badRequest, HttpError } from '../http.ts';
 import { BUDGET } from '@vantage/mcp';
 import { guardFor } from './run.ts';
@@ -36,7 +37,7 @@ export function registerReviewTools(server: McpServer, ctx: AppContext, p: Princ
   const guarded = guardFor(log);
   const doc = async (workspace: string, document: string) => {
     const ws = await requireWorkspace(ctx.db, p, workspace, 'viewer');
-    const d = await documentBySlug(ctx.db, ws.id, document);
+    const d = await shownDocument(ctx.db, p, ws.id, document);
     if (!d) throw new HttpError(404, `document ${workspace}/${document} not found`);
     return { workspace: ws, document: d };
   };

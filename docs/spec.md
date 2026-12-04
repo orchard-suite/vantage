@@ -691,6 +691,31 @@ export interface IndexTarget {
   an admin lets, so a hub for a whole organization does not sprawl. The
   Spaces panel offers a new team workspace to the people who may make one.
 - Grants on a workspace: viewer or author, to a person, a team, or the org.
+- Narrowing inside a workspace (VAN-2012). A folder, document, page, or
+  section can be restricted to named people and teams, among those the
+  workspace lets in; the person who sets it is always one. Everyone else
+  finds no trace of it: lists, search, counts, the outline, embeds, the
+  viewer, the text verbs, exports, publications, and the index outside the
+  hub leave it out. A page kept from a reader goes with the views that show
+  it; a section is cut from its page, heading and all. The cut lives in
+  `packages/hub/src/access/narrow.ts`, and every way a page leaves the hub
+  reads through it. A reader with part of a document kept from them gets a
+  viewer bundle drawn for them (`web/narrowed-bundle.ts`). A save keeps
+  what its writer cannot see: a page with sections kept from them is
+  theirs to read, not to change, and where a page is kept from them the
+  document's text holds too. A whole-workspace export carries every thing,
+  so it is refused to a reader from whom any part is kept. Restrictions
+  are rows in `restrictions`, judged on every read by `document_hidden` in
+  SQL and `hiddenIn` in code.
+- Sensitive marks and the save guard (VAN-2012). A workspace, folder,
+  document, page, or section can be marked sensitive: no bundle (VAN-3049)
+  shows it, and a bundle reader sees a marked section as withheld. A
+  workspace names its sensitive patterns (words, regular expressions, or
+  the shapes `@ip`, `@email`, `@host`, `@secret`) in its settings; a save
+  that adds a matching line is held in `held_versions`, and bundle readers
+  keep the version before it until a steward passes it. `vantage_access`
+  and `GET`/`POST /api/v1/workspaces/:workspace/access` show, restrict,
+  open, mark, unmark, set patterns, and pass.
 - Scopes (VAN-3017): the organization's tree of owners. A scope has one
   parent, a kind in the estate's own word (organization, division,
   department, team, program), a steward, and facets. The hub never invents

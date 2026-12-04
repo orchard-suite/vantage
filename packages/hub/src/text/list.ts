@@ -93,7 +93,7 @@ export async function listThings(ctx: AppContext, p: Principal, given: Address):
     case 'workspace': {
       const ws = await workspaceAt(ctx, p, a.workspace, 'viewer');
       const out: Listed[] = [];
-      for (const d of await listDocuments(ctx.db, ws.id)) if (d.head_version_id) out.push(...(await documentThings(ctx, p, { workspace: ws.slug, document: d.slug })));
+      for (const d of await listDocuments(ctx.db, ws.id, p)) if (d.head_version_id) out.push(...(await documentThings(ctx, p, { workspace: ws.slug, document: d.slug })));
       for (const r of await listRegistries(ctx, p, ws.slug)) out.push(...(await registryThings(ctx, p, r.prefix)));
       return out;
     }

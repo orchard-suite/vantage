@@ -18,7 +18,7 @@ import { audit } from '../audit.ts';
 import { staysIn } from '../areas/area.ts';
 import { randomId } from '../crypto.ts';
 import { badRequest, forbidden, notFound } from '../http.ts';
-import { documentBySlug } from '../documents/repo.ts';
+import { shownDocument } from '../access/narrowing.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { cronProblem } from '../worker/cron.ts';
 import { blockedReason, destinationChanged, listPublicationRuns, listPublications, publicationById, type PublicationRow } from '../publishing/repo.ts';
@@ -70,7 +70,7 @@ export function publicationRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
   app.get(base, async (c) => {
     const ws = await requireWorkspace(ctx.db, c.get('principal'), c.req.param('workspace'), 'viewer');
     const slug = c.req.query('document');
-    const doc = slug ? await documentBySlug(ctx.db, ws.id, slug) : undefined;
+    const doc = slug ? await shownDocument(ctx.db, principal(c), ws.id, slug) : undefined;
     if (slug && !doc) throw notFound('document');
     const docs = new Map((await ctx.db.query<{ id: string; slug: string }>('select id, slug from documents where workspace_id = $1', [ws.id])).map((d) => [d.id, d.slug]));
     return c.json({ publications: (await listPublications(ctx.db, ws.id, doc?.id)).map((p) => publicationJson(p, docs.get(p.document_id))) });
@@ -83,7 +83,7 @@ export function publicationRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
     staysIn(ws, 'a publication');
     const input = await body(c, PublicationBody);
     validate(input);
-    const doc = await documentBySlug(ctx.db, ws.id, input.document);
+    const doc = await shownDocument(ctx.db, p, ws.id, input.document);
     if (!doc) throw notFound('document');
     const id = randomId();
     await ctx.db.query('insert into publications (id, org_id, workspace_id, document_id, name, views, formats, target, config, trigger, audience, theme, title_block, enabled, created_by) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)', [id, p.orgId, ws.id, doc.id, input.name, input.views ? JSON.stringify(input.views) : null, JSON.stringify(input.formats), input.target, JSON.stringify(input.config), JSON.stringify(input.trigger), input.audience, input.theme ?? null, input.titleBlock, input.enabled, p.userId]);
@@ -103,7 +103,7 @@ export function publicationRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
     const { p, ws, pub } = await scoped(c, 'author');
     const input = await body(c, PublicationBody);
     validate(input);
-    const doc = await documentBySlug(ctx.db, ws.id, input.document);
+    const doc = await shownDocument(ctx.db, p, ws.id, input.document);
     if (!doc) throw notFound('document');
     const moved = destinationChanged(pub, { document_id: doc.id, views: input.views ?? null, formats: input.formats, target: input.target, config: input.config, trigger: input.trigger, audience: input.audience });
     const approval = moved && pub.approval === 'approved' ? 'pending' : pub.approval;

@@ -65,8 +65,10 @@ interface Row {
 }
 
 /** Every document in these workspaces, most recently changed first, with the reader's stars. */
-export async function homeDocuments(db: Db, workspaces: readonly AccessibleWorkspace[], userId = '', limit = 500): Promise<HomeDocument[]> {
+/** The documents a reader sees across their workspaces: one restricted away from them is left out (VAN-2012). */
+export async function homeDocuments(db: Db, workspaces: readonly AccessibleWorkspace[], reader: Pick<Principal, 'userId' | 'teamIds'> = { userId: '', teamIds: [] }, limit = 500): Promise<HomeDocument[]> {
   const ids = workspaces.map((w) => w.id);
+  const userId = reader.userId;
   if (!ids.length) return [];
   const rows = await db.query<Row>(
     `select d.id, d.folder_id, exists (select 1 from stars s where s.document_id = d.id and s.user_id = $3) as starred, d.workspace_id, d.created_by, d.slug, d.name, d.updated_at, d.bind_sources, d.form, d.parts, d.head_version_id, v.scores,
@@ -80,10 +82,10 @@ export async function homeDocuments(db: Db, workspaces: readonly AccessibleWorks
        left join users u on u.id = v.author_user_id
        left join users o on o.id = d.created_by
        left join drift_reports dr on dr.document_id = d.id and dr.version_id = d.head_version_id
-      where d.workspace_id = any($1::text[])
+      where d.workspace_id = any($1::text[]) and not document_hidden(d.id, $3, $4::text[])
       order by d.updated_at desc, d.name
       limit $2`,
-    [ids, limit, userId],
+    [ids, limit, userId, [...reader.teamIds]],
   );
   const forms = await formsOf(db, rows);
   return rows.map((r) => ({

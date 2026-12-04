@@ -59,7 +59,7 @@ interface FeedRow {
 /** Everything a workspace holds now that the index may: its documents, records, items, and journal days. */
 export async function presentIn(ctx: AppContext, workspaceId: string): Promise<{ thing: Leaf; id: string }[]> {
   const rows = await ctx.db.query<{ thing: Leaf; id: string }>(
-    `select 'document' as thing, id from documents where workspace_id = $1
+    `select 'document' as thing, id from documents where workspace_id = $1 and not document_hidden(id, '', '{}'::text[])
      union all select 'record', d.id from decisions d join decision_registries r on r.id = d.registry_id where r.workspace_id = $1
      union all select 'item', id from items where workspace_id = $1`,
     [workspaceId],

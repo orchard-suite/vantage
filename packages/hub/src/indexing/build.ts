@@ -5,6 +5,8 @@
  * whose workspace is archived or deleted (VAN-3077), builds nothing, and
  * the feed turns what the index held of it into removals.
  */
+import { narrowPage, shownPages } from '../access/narrow.ts';
+import { documentHidden, NO_ONE, readerNarrowing } from '../access/narrowing.ts';
 import { EDITED, UNRETRACTED } from '../tracking/note-sql.ts';
 import { createHash } from 'node:crypto';
 import { collectionOf, type AccessEntry, type IndexedItem, type IndexKind, type IndexProperties } from '@vantage/publish';
@@ -66,9 +68,12 @@ async function documentItems(ctx: AppContext, id: string, access: AccessCache): 
   const head = doc && at ? await headVersion(ctx.dbRead, doc) : undefined;
   if (!doc || !at || !head) return [];
   const { ws, acl } = at;
+  // The index is shared by every reader of the workspace: what is restricted stays out of it (VAN-2012).
+  if (await documentHidden(ctx.dbRead, NO_ONE, doc.id)) return [];
+  const n = await readerNarrowing(ctx.dbRead, NO_ONE, doc);
   const out: Built[] = [];
-  for (const path of pagePaths(head)) {
-    const text = (await readPage(ctx, head, path)) ?? '';
+  for (const path of shownPages(n, pagePaths(head))) {
+    const text = narrowPage(n, path, (await readPage(ctx, head, path)) ?? '') ?? '';
     const props = { title: pageTitle(doc.name, path, text), url: pageLink(ctx, ws.slug, doc.slug, head.yaml, path), state: '', date: new Date(doc.updated_at).toISOString(), owner: ws.kind === 'personal' ? ws.owner_email : '', source: 'vantage' };
     out.push({ item: item(ctx, ws, acl, 'page', indexId('page', doc.id, path), props, text), thing: 'document', thingId: doc.id, workspaceId: ws.id });
   }

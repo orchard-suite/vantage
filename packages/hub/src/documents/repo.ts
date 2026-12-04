@@ -1,4 +1,5 @@
 /** Rows and reads for documents, versions, and artifacts. Writes live in save.ts. */
+import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import type { ImportMap } from './model.ts';
@@ -69,8 +70,10 @@ export interface ArtifactRow {
 const DOC = 'select id, org_id, workspace_id, name, slug, head_version_id, bind_sources, created_by, form, parts, created_at, updated_at from documents';
 const VER_SUMMARY = 'select id, org_id, document_id, hash, author_user_id, surface, message, parent_id, scores, created_at from versions';
 
-export async function listDocuments(db: Db, workspaceId: string): Promise<DocumentRow[]> {
-  return db.query<DocumentRow>(`${DOC} where workspace_id = $1 order by name`, [workspaceId]);
+/** A workspace's documents; with a reader, only those not restricted away from them (VAN-2012). */
+export async function listDocuments(db: Db, workspaceId: string, reader?: Pick<Principal, 'userId' | 'teamIds'>): Promise<DocumentRow[]> {
+  if (!reader) return db.query<DocumentRow>(`${DOC} where workspace_id = $1 order by name`, [workspaceId]);
+  return db.query<DocumentRow>(`${DOC} where workspace_id = $1 and not document_hidden(id, $2, $3::text[]) order by name`, [workspaceId, reader.userId, [...reader.teamIds]]);
 }
 
 export async function documentBySlug(db: Db, workspaceId: string, slug: string): Promise<DocumentRow | undefined> {

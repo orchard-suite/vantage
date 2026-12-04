@@ -3,6 +3,8 @@
  * is the first rung of the climb: an agent reads an outline, then asks for
  * the one part it needs.
  */
+import { narrowPage, narrowYaml, shownPages } from '../access/narrow.ts';
+import { readerNarrowing } from '../access/narrowing.ts';
 import { FOLDER_SEP, folderPaths, foldersOf } from '../documents/folders.ts';
 import { timeOutline, timeSetting } from '../time/settings.ts';
 import { sheetOutline, timesheetThing } from '../time/text.ts';
@@ -94,14 +96,14 @@ interface DocLine {
   readonly folder: string;
 }
 
-async function documentLines(ctx: AppContext, workspaceId: string): Promise<DocLine[]> {
+async function documentLines(ctx: AppContext, p: Principal, workspaceId: string): Promise<DocLine[]> {
   const paths = folderPaths(await foldersOf(ctx.db, workspaceId));
   const rows = await ctx.db.query<Omit<DocLine, 'folder'> & { folder_id: string | null }>(
     `select d.slug, d.name, d.folder_id, length(v.yaml) as chars, d.updated_at, d.form,
             (select count(*)::int from jsonb_array_elements(coalesce(v.attachments, '[]'::jsonb)) a where a->>'path' ilike '%.md') as pages
        from documents d left join versions v on v.id = d.head_version_id
-      where d.workspace_id = $1 order by d.name`,
-    [workspaceId],
+      where d.workspace_id = $1 and not document_hidden(d.id, $2, $3::text[]) order by d.name`,
+    [workspaceId, p.userId, [...p.teamIds]],
   );
   // The documents at the top first, then each folder's together.
   const lines = rows.map((r) => ({ ...r, folder: (r.folder_id !== null ? paths.get(r.folder_id) : undefined)?.join(FOLDER_SEP) ?? '' }));
@@ -110,7 +112,7 @@ async function documentLines(ctx: AppContext, workspaceId: string): Promise<DocL
 
 async function root(ctx: AppContext, p: Principal): Promise<string> {
   const workspaces = await memberWorkspaces(ctx.db, p);
-  const counts = await ctx.db.query<{ workspace_id: string; n: number }>('select workspace_id, count(*)::int as n from documents where workspace_id = any($1::text[]) group by workspace_id', [workspaces.map((w) => w.id)]);
+  const counts = await ctx.db.query<{ workspace_id: string; n: number }>('select workspace_id, count(*)::int as n from documents where workspace_id = any($1::text[]) and not document_hidden(id, $2, $3::text[]) group by workspace_id', [workspaces.map((w) => w.id), p.userId, [...p.teamIds]]);
   const registries = await listRegistries(ctx, p);
   const lines = ['workspaces (outline one for its documents):', ...workspaces.map((w) => `  ${w.slug}  ${w.name}  (${w.kind}, ${w.role})  ${plural(counts.find((c) => c.workspace_id === w.id)?.n ?? 0, 'document')}`)];
   if (!workspaces.length) lines.push('  none');
@@ -127,7 +129,7 @@ async function root(ctx: AppContext, p: Principal): Promise<string> {
 
 async function workspace(ctx: AppContext, p: Principal, slug: string): Promise<string> {
   const ws = await workspaceAt(ctx, p, slug, 'viewer');
-  const docs = await documentLines(ctx, ws.id);
+  const docs = await documentLines(ctx, p, ws.id);
   const registries = await listRegistries(ctx, p, ws.slug);
   const scope = await scopeLines(ctx, p.orgId, ws);
   const lines = [`${ws.slug}: ${ws.name} (${ws.kind}, you are ${ws.role}), ${n(docs.length)} document${docs.length === 1 ? '' : 's'}`, ...(await profileLines(ctx.db, ws)), ...(scope.length ? scope : ['scope: none, so the whole estate (vantage_outline scopes)'])];
@@ -145,14 +147,17 @@ async function document(ctx: AppContext, p: Principal, a: { workspace: string; d
   const { ws, doc, head } = await requireDocumentAt(ctx, p, a, 'viewer');
   const address = `${ws.slug}/${doc.slug}`;
   const leased = leasesText(await leasesAt(ctx.db, p.orgId, [address]), address, p);
-  const lines = [`${address}: ${doc.name}  version ${head.id}  ${n(head.yaml.length)} chars, ${n(countLines(head.yaml))} lines${leased}`, `link: ${documentLink(ctx, ws.slug, doc.slug)}`];
-  const pages = pagePaths(head);
-  const files = head.attachments.filter((x) => !pages.includes(x.path));
+  const narrowed = await readerNarrowing(ctx.db, p, doc);
+  const yaml = narrowYaml(narrowed, head.yaml);
+  const lines = [`${address}: ${doc.name}  version ${head.id}  ${n(yaml.length)} chars, ${n(countLines(yaml))} lines${leased}`, `link: ${documentLink(ctx, ws.slug, doc.slug)}`];
+  const pages = shownPages(narrowed, pagePaths(head));
+  const allPages = pagePaths(head);
+  const files = head.attachments.filter((x) => !allPages.includes(x.path));
   const tail: string[] = [];
   if (pages.length) {
     tail.push('', `pages (${pages.length}); outline one for its headings:`);
     for (const path of pages) {
-      const body = (await readPage(ctx, head, path)) ?? '';
+      const body = narrowPage(narrowed, path, (await readPage(ctx, head, path)) ?? '') ?? '';
       tail.push(`  ${address}/${path}  ${n(body.length)} chars, ${n(headings(body).length)} headings`);
     }
   }
@@ -161,7 +166,7 @@ async function document(ctx: AppContext, p: Principal, a: { workspace: string; d
   const docs = await docsLine(ctx, doc.org_id, address, head.yaml);
   if (docs) lines.push(docs);
   const room = Math.max(1000, BUDGET.outlineChars - 1200 - tail.join('\n').length);
-  return fit([...lines, ...yamlOutline(head.yaml, room), ...tail], `vantage_find with in: ${address}`);
+  return fit([...lines, ...yamlOutline(yaml, room), ...tail], `vantage_find with in: ${address}`);
 }
 
 /** The documents of the workspace this one names (VAN-3040), with how many references; what names it is the outline's last part, from the link index (VAN-3045). */
