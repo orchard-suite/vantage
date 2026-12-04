@@ -33,6 +33,8 @@ export interface Caller {
   readonly selfApprove?: boolean;
   /** A job's agent, signed in by its template's token (VAN-3106): it judges and proposes, and never approves (VAN-3111). */
   readonly job?: true;
+  /** For an agent: a delegation in force that gives it the item was granted by the item's owner, so it holds the owner's role there (VAN-2010, VAN-3071). */
+  readonly forOwner?: true;
 }
 
 /**
@@ -154,7 +156,7 @@ function holds(who: string, item: ItemState, caller: Caller, members: Members): 
     case 'asker':
       return item.askerId === caller.userId;
     case 'owner':
-      return isOwner(item.owner, caller);
+      return isOwner(item.owner, caller) || caller.forOwner === true;
   }
   const m = members.get(who);
   return !!m && (m.users.has(caller.userId) || caller.teamIds.some((t) => m.teams.has(t)));
