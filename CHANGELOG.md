@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.166.0](https://github.com/orchard-suite/vantage/compare/v4.165.3...v4.166.0) (2026-12-04)
+
+### Features
+
+* **vantage:** one link index for every link ([7d4e702](https://github.com/orchard-suite/vantage/commit/7d4e7028ad34a52c34d840b04ac0e876809ec7bc))
+* **vantage:** reorganize many things in one act ([912b08a](https://github.com/orchard-suite/vantage/commit/912b08a4e52e0643e945d7105fdb2e319370aae9))
+* **vantage:** export a workspace whole with ids ([30764cc](https://github.com/orchard-suite/vantage/commit/30764ccb769b364e846c6381d5bae5e77201ab8b))
+
+### Bug Fixes
+
+* **vantage:** one link index holds beside links ([cdecfe0](https://github.com/orchard-suite/vantage/commit/cdecfe004f8d35210ebf3e1604e7790761a42ea9))
+* **vantage:** name a real decider in identity tests ([7b2e213](https://github.com/orchard-suite/vantage/commit/7b2e2138be65a4b0f52065a1c2f648ecbeadd632))
+* **vantage:** link index reads item rows ([7476e12](https://github.com/orchard-suite/vantage/commit/7476e12c90872256b63b8c0da15bb7552e10ad0c))
+
 ## [4.165.3](https://github.com/orchard-suite/vantage/compare/v4.165.2...v4.165.3) (2026-12-04)
 
 ### Bug Fixes
