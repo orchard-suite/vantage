@@ -101,7 +101,7 @@ export function rootOf(def: Pick<KindDef, 'base' | 'root'>): BaseKind | undefine
  * inboxes, by the shipped kind each builds on, with what the job reads as
  * inside its own space.
  */
-export const ONE_PER_SPACE: Readonly<Partial<Record<BaseKind, string>>> = { request: 'Requests', risk: 'Risks', insight: 'Insights', proposal: 'Proposals', goal: 'Goals', unknown: 'Unknowns' };
+export const ONE_PER_SPACE: Readonly<Partial<Record<BaseKind, string>>> = { request: 'Requests', risk: 'Risks', insight: 'Insights', proposal: 'Proposals', goal: 'Goals', unknown: 'Unknowns', 'follow-up': 'Follow-ups' };
 
 /** The job a kind does, when a space keeps one kind for it. */
 export function jobOf(def: Pick<KindDef, 'base' | 'root'>): BaseKind | undefined {
