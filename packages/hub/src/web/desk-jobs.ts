@@ -29,7 +29,8 @@ function runRow(r: DeskRun, now: number): string {
   const s = stateWord(r.state);
   const made = r.made.map((m) => `<a class="link" href="${escapeHtml(m.href)}">${escapeHtml(m.title)}</a>`).join('');
   const moved = r.moved ? `<span class="dj-n">${r.moved} ${r.moved === 1 ? 'move' : 'moves'}</span>` : '';
-  return `<li class="dj-run"><span class="dj-top"><b>${escapeHtml(r.template)}</b><span class="pill${s.tone ? ` ${s.tone}` : ''}">${s.word}</span><time datetime="${r.at.toISOString()}">${escapeHtml(ageOf(r.at.toISOString(), now))}</time></span>${made || moved ? `<span class="dj-made">${made}${moved}</span>` : ''}</li>`;
+  const report = r.report ? `<a class="link" href="${escapeHtml(r.report)}">Report</a>` : '';
+  return `<li class="dj-run"><span class="dj-top"><b>${escapeHtml(r.template)}</b><span class="pill${s.tone ? ` ${s.tone}` : ''}">${s.word}</span><time datetime="${r.at.toISOString()}">${escapeHtml(ageOf(r.at.toISOString(), now))}</time></span>${made || moved || report ? `<span class="dj-made">${made}${moved}${report}</span>` : ''}</li>`;
 }
 
 function actRow(a: Act, now: number): string {

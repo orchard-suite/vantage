@@ -133,13 +133,16 @@ export interface DeskRun {
   readonly state: string;
   readonly made: readonly Act[];
   readonly moved: number;
+  /** Where its report is kept, for a fenced job's run (VAN-2026). */
+  readonly report: string | null;
 }
 
 /** The reader's job runs since they last looked at them, newest first. */
 export async function runsSince(ctx: AppContext, p: Principal): Promise<DeskRun[]> {
   if (p.viewAs) return [];
-  const fires = await ctx.db.query<{ run: string; template: string; at: Date; held: string | null; refused: string | null }>(
-    `select f.run, i.template, f.at, f.held, f.refused from job_fires f join job_installs i on i.id = f.install_id
+  const fires = await ctx.db.query<{ run: string; template: string; at: Date; held: string | null; refused: string | null; report: string | null; area: string | null }>(
+    `select f.run, i.template, f.at, f.held, f.refused, f.report, (select a.slug from workspaces a join workspaces h on h.id = a.area_of where h.owner_user_id = f.person and h.kind = 'personal' and a.disabled_at is null limit 1) as area
+      from job_fires f join job_installs i on i.id = f.install_id
       where f.org_id = $1 and f.person = $2 and f.at > coalesce((select at from desk_looks where user_id = $2), now() - interval '7 days')
       order by f.at desc limit $3`,
     [p.orgId, p.userId, ACTS_SHOWN],
@@ -150,7 +153,7 @@ export async function runsSince(ctx: AppContext, p: Principal): Promise<DeskRun[
   const out: DeskRun[] = [];
   for (const f of fires) {
     const mine = acts.filter((a) => a.run === f.run);
-    out.push({ run: f.run, template: f.template, at: f.at, state: f.refused ? 'refused' : f.held ? 'held' : (stateOf.get(f.run) ?? 'sent'), made: await shown(ctx.db, mine.filter((a) => a.kind === 'made')), moved: mine.filter((a) => a.kind === 'moved').length });
+    out.push({ run: f.run, template: f.template, at: f.at, state: f.refused ? 'refused' : f.held ? 'held' : (stateOf.get(f.run) ?? 'sent'), made: await shown(ctx.db, mine.filter((a) => a.kind === 'made')), moved: mine.filter((a) => a.kind === 'moved').length, report: f.report && f.area ? `/w/${encodeURIComponent(f.area)}/${encodeURIComponent(f.report)}` : null });
   }
   return out;
 }
