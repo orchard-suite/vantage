@@ -52,6 +52,12 @@ async function leaseNote(ctx: AppContext, p: Principal, a: Address, seen: Seen |
   return l ? `  ${leaseLine(l, p)}` : '';
 }
 
+/** The text of an address that is not a thing's own lines: an item's or a program's part, a run, a seam, a day's part, and the rest the hub works out. Undefined for a thing read by its lines. */
+export async function specialText(ctx: AppContext, p: Principal, a: Address): Promise<string | undefined> {
+  const part = partOf(a);
+  return a.kind === 'item' && part !== undefined ? await itemPart(ctx, p, a.key, part) : a.kind === 'delegation' && part === 'acts' ? (await standingActs(ctx, p, a.number)).join('\n') : a.kind === 'routine' && part === 'runs' ? (await routineRuns(ctx, p, a.number)).join('\n') : a.kind === 'program' && part !== undefined ? await programPartText(ctx, p, a.scope, part) : a.kind === 'runs' ? await runsThing(ctx, p, a.id, part) : a.kind === 'analytics' ? await analyticsThing(ctx, p, a.id, part) : a.kind === 'utilization' ? await utilizationThing(ctx, p, a.id, part) : a.kind === 'registry' && part !== undefined && isSeamPart(part) ? await seamText(ctx, p, a.prefix, part) : a.kind === 'journal-day' && part !== undefined ? await dayPart(ctx, p, a.workspace, a.day, part) : a.kind === 'workspace' && part !== undefined ? await workspaceGoalsText(ctx, p, a.workspace, part) : a.kind === 'glossary' && part !== undefined ? await glossaryWord(ctx, p, a.workspace, part) : undefined;
+}
+
 export interface ReadAnswer {
   readonly text: string;
   readonly isError: boolean;
@@ -72,7 +78,7 @@ export async function read(ctx: AppContext, p: Principal, addresses: readonly st
       const a = await placeAddress(ctx, p, parseAddress(raw));
       placed = a;
       const part = partOf(a);
-      const special = a.kind === 'item' && part !== undefined ? await itemPart(ctx, p, a.key, part) : a.kind === 'delegation' && part === 'acts' ? (await standingActs(ctx, p, a.number)).join('\n') : a.kind === 'routine' && part === 'runs' ? (await routineRuns(ctx, p, a.number)).join('\n') : a.kind === 'program' && part !== undefined ? await programPartText(ctx, p, a.scope, part) : a.kind === 'runs' ? await runsThing(ctx, p, a.id, part) : a.kind === 'analytics' ? await analyticsThing(ctx, p, a.id, part) : a.kind === 'utilization' ? await utilizationThing(ctx, p, a.id, part) : a.kind === 'registry' && part !== undefined && isSeamPart(part) ? await seamText(ctx, p, a.prefix, part) : a.kind === 'journal-day' && part !== undefined ? await dayPart(ctx, p, a.workspace, a.day, part) : a.kind === 'workspace' && part !== undefined ? await workspaceGoalsText(ctx, p, a.workspace, part) : a.kind === 'glossary' && part !== undefined ? await glossaryWord(ctx, p, a.workspace, part) : undefined;
+      const special = await specialText(ctx, p, a);
       if (special !== undefined) {
         const body = special.length > room ? `${special.slice(0, room)}\n--- stopped at the size limit ---` : special;
         out.push(`=== ${raw} ===\n${body}`);

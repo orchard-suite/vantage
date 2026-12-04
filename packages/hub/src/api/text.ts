@@ -15,7 +15,9 @@ import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
 import { assetKey } from '../documents/assets.ts';
 import { badRequest, notFound } from '../http.ts';
-import { parseAddress } from '../text/address.ts';
+import { parseAddress, partOf } from '../text/address.ts';
+import { partOfThing } from '../text/parts.ts';
+import { specialText } from '../text/read.ts';
 import { listThings } from '../text/list.ts';
 import { readThing, requireDocumentAt } from '../text/things.ts';
 import { write } from '../text/change.ts';
@@ -46,13 +48,17 @@ export function textRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'get', path: '/text/list', summary: 'What sits under an address (a document, a registry, a record, or a workspace) as the files of a working copy: each with its address, version, and path', tag: 'text', query: ['address'], auth: 'viewer' });
   app.get('/text/list', async (c) => c.json({ things: await listThings(ctx, principal(c), address(c)) }));
 
-  reg.add({ method: 'get', path: '/text/read', summary: 'The whole text form of one thing, with the version to send back when writing it', tag: 'text', query: ['address'], auth: 'viewer', responses: { '200': '{ address, version, text }' } });
+  reg.add({ method: 'get', path: '/text/read', summary: 'The text form of one thing, or of the part its address names after # (SW-12#criteria, guide#jobs), with the version to send back when writing it', tag: 'text', query: ['address'], auth: 'viewer', responses: { '200': '{ address, version, text, lines? } (a part the hub works out has no version)' } });
   app.get('/text/read', async (c) => {
     const p = principal(c);
     const a = await placeAddress(ctx, p, address(c));
+    const part = partOf(a);
+    const special = await specialText(ctx, p, a);
+    if (special !== undefined) return c.json({ address: c.req.query('address'), text: special });
     const t = await readThing(ctx, p, a);
-    await keepRead(ctx, p, a, t.version);
-    return c.json({ address: t.address, version: t.version, text: t.text });
+    if (part === undefined) await keepRead(ctx, p, a, t.version);
+    const piece = partOfThing(t, part);
+    return c.json({ address: part === undefined ? t.address : `${t.address}#${part}`, version: t.version, text: piece.text, ...(part !== undefined && piece.range ? { lines: { from: piece.range.from, to: piece.range.to, of: piece.total } } : {}) });
   });
 
   reg.add({ method: 'get', path: '/text/file', summary: "One of a head version's files as bytes: a picture, a page, an artifact, or an imported file", tag: 'text', query: ['address'], auth: 'viewer' });
