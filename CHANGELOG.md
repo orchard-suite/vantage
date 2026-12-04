@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.153.2](https://github.com/orchard-suite/vantage/compare/v4.153.1...v4.153.2) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** share test processes across runs ([bed7822](https://github.com/orchard-suite/vantage/commit/bed7822e9feecaa8ef3db27efcf6c840ee9f5b34))
+
 ## [4.153.1](https://github.com/orchard-suite/vantage/compare/v4.153.0...v4.153.1) (2026-12-04)
 
 ### Bug Fixes
