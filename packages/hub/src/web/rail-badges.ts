@@ -5,9 +5,9 @@
  * them once with the frame. Floor's is one count. Desk's is one query too
  * while nothing it is folded from changed: the queue reads items and their
  * events, records, conflicts, comments, and the day, so its count is kept
- * per person beside the newest of those and read again only when one
- * moved, when the day turns, or when a mention it counts ages off the
- * Desk. Approvals another system holds (VAN-5013) change without the hub
+ * per person beside the newest of those and read again, behind the page,
+ * only when one moved, when the day turns, or when a mention it counts
+ * ages off the Desk. Approvals another system holds (VAN-5013) change without the hub
  * hearing, so they are asked live and added to the kept count; a page
  * that read the Desk already hands its count in, and nothing is asked
  * twice.
@@ -41,12 +41,8 @@ async function changeMark(ctx: AppContext, orgId: string): Promise<string> {
   return `${row?.mark ?? ''}|${dayOf()}`;
 }
 
-/** The Desk rows the hub holds itself, kept until something they are folded from moves. */
-async function heldCount(ctx: AppContext, p: Principal, now: number): Promise<number> {
-  const key = `${p.orgId}\n${p.userId}`;
-  const mark = await changeMark(ctx, p.orgId);
-  const kept = deskCounts.get(key);
-  if (kept && kept.mark === mark && now < kept.until) return kept.n;
+/** Reads the Desk rows the hub holds itself and keeps their count beside the mark it was read at. */
+async function countHeld(ctx: AppContext, p: Principal, key: string, mark: string): Promise<number> {
   const { desk } = await readDesk(ctx, p, (slug) => slug, { elsewhere: false });
   deskCounts.delete(key);
   // A mention leaves the Desk when it ages past its days, with no change to mark it.
@@ -54,6 +50,34 @@ async function heldCount(ctx: AppContext, p: Principal, now: number): Promise<nu
   deskCounts.set(key, { mark, until: ages.length ? Math.min(...ages) : Number.POSITIVE_INFINITY, n: desk.counts.all });
   if (deskCounts.size > KEPT) deskCounts.delete(deskCounts.keys().next().value!);
   return desk.counts.all;
+}
+
+/** The people whose kept count is being read again now, so a busy hub reads each one once at a time. */
+const recounting = new Map<string, Promise<number>>();
+
+/**
+ * The Desk rows the hub holds itself. A kept count still at the newest mark
+ * is the answer. One the hub moved past is still shown, and read again
+ * behind the page, so no page waits on the Desk's read for the rail; the
+ * next page shows the new count. Only a reader with no kept count waits.
+ */
+async function heldCount(ctx: AppContext, p: Principal, now: number): Promise<number> {
+  const key = `${p.orgId}\n${p.userId}`;
+  const mark = await changeMark(ctx, p.orgId);
+  const kept = deskCounts.get(key);
+  if (kept && kept.mark === mark && now < kept.until) return kept.n;
+  const running = recounting.get(key);
+  if (running) return kept ? kept.n : running;
+  const recount = countHeld(ctx, p, key, mark).finally(() => recounting.delete(key));
+  recounting.set(key, recount);
+  if (!kept) return recount;
+  recount.catch((err: unknown) => ctx.log.warn('desk.badge.recount_failed', { error: err as Error }));
+  return kept.n;
+}
+
+/** Waits for every Desk count being read again; a test reads the rail after it. */
+export async function settledBadges(): Promise<void> {
+  await Promise.allSettled([...recounting.values()]);
 }
 
 /** The Desk queue's All count for the reader: the number the Desk's own heading shows. Each approval from another system is one row of its own. */

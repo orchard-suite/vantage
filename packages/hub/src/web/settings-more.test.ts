@@ -6,6 +6,7 @@ import { createToken } from '../auth/tokens.ts';
 import { readLayered } from '../prefs/repo.ts';
 import { reached } from '../tracking/budget.ts';
 import { journalTab, type JournalView } from './journal-page.ts';
+import { settledBadges } from './rail-badges.ts';
 
 type App = Awaited<ReturnType<typeof testApp>>;
 const html = async (t: App, path: string, headers: Record<string, string>): Promise<string> => (await t.app.request(path, { headers })).text();
@@ -112,6 +113,13 @@ describe('the Desk badge', () => {
     const [after, badgeAfter] = await both();
     expect(after).toBe(desk + 1);
     expect(badgeAfter).toBe(after);
+    // Another page shows the count it kept and reads the Desk again behind the page.
+    const railOn = async (path: string): Promise<number> => Number(/<span class="rb-badge" aria-label="(\d+) wait on you">/.exec(await html(t, path, browser))?.[1] ?? '0');
+    expect(await railOn('/library')).toBe(after);
+    await ask('Warm the plates', 'SW-3');
+    expect(await railOn('/library')).toBe(after);
+    await settledBadges();
+    expect(await railOn('/library')).toBe(after + 1);
   });
 });
 
