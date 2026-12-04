@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.164.0](https://github.com/orchard-suite/vantage/compare/v4.163.0...v4.164.0) (2026-12-04)
+
+### Features
+
+* **vantage:** set an install budget over a window ([0cf9fe3](https://github.com/orchard-suite/vantage/commit/0cf9fe3779746aee385163436f816140a80b1316))
+
+### Bug Fixes
+
+* **vantage:** name a steward from the catalog ([21acf48](https://github.com/orchard-suite/vantage/commit/21acf48807258c8bbb6879bcec2fdbc9c9a3c517))
+* **vantage:** redraw only when the drawing changes ([57f7f55](https://github.com/orchard-suite/vantage/commit/57f7f55a8c22d90fff8923dda3289ace38ea0976))
+* **vantage:** count no time for a long poll's wait ([d5fedb7](https://github.com/orchard-suite/vantage/commit/d5fedb76510cf654a859db3b1ee608e8862e694e))
+* **vantage:** keep a save's parts in fixed statements ([56b3f9f](https://github.com/orchard-suite/vantage/commit/56b3f9fe35846730451170d1cbde507cc4dde8c8))
+* **vantage:** name a steward from the catalog ([f1f3ecd](https://github.com/orchard-suite/vantage/commit/f1f3ecdd98f69b1e41df556876700388e8e86f61))
+* **vantage:** lay out a peek's pane for its width ([9874f42](https://github.com/orchard-suite/vantage/commit/9874f420cf1ea905da62d0a4a9eaf63389f07c38))
+* **vantage:** read open items and watches by index ([67d6031](https://github.com/orchard-suite/vantage/commit/67d60315faa280c6cb7970418e0271a2fab1b1f4))
+* **vantage:** keep page text and list pages at once ([c425026](https://github.com/orchard-suite/vantage/commit/c425026bb38b6ce13e3296c2111278fd3d59065f))
+* **vantage:** count the desk badge behind the page ([1b82235](https://github.com/orchard-suite/vantage/commit/1b82235b4d3161a86b320d26941730b82b0a4d15))
+
 ## [4.163.0](https://github.com/orchard-suite/vantage/compare/v4.162.0...v4.163.0) (2026-12-04)
 
 ### Features
