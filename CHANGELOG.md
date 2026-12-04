@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.154.0](https://github.com/orchard-suite/vantage/compare/v4.153.2...v4.154.0) (2026-12-04)
+
+### Features
+
+* **vantage:** name the run on every audit row ([60ba205](https://github.com/orchard-suite/vantage/commit/60ba2058fa13fdb8c1f0e4a52bc3d72b057b5591))
+
 ## [4.153.2](https://github.com/orchard-suite/vantage/compare/v4.153.1...v4.153.2) (2026-12-04)
 
 ### Bug Fixes
