@@ -61,6 +61,8 @@ export interface AdminPerson {
   /** An org reader: every workspace opens to them as a viewer (VAN-3081). */
   readonly reader: boolean;
   readonly workspaceCreator: boolean;
+  /** Their restricted area is on (VAN-2023). */
+  readonly area: boolean;
   readonly disabled: boolean;
   readonly createdAt: Date;
   /** Workspaces they own. */
@@ -177,9 +179,10 @@ async function diskByWorkspace(db: Db, orgId: string): Promise<Map<string, Disk>
 /** Every workspace and person in the organization, with what each holds and who reaches what. */
 export async function adminFootprint(db: Db, orgId: string): Promise<Footprint> {
   const [users, teams, members, grantRows, wsRows, disk] = await Promise.all([
-    db.query<{ id: string; subject: string; email: string | null; display_name: string | null; is_admin: boolean; is_reader: boolean; can_create_workspaces: boolean; disabled_at: Date | null; created_at: Date; made: number }>(
+    db.query<{ id: string; subject: string; email: string | null; display_name: string | null; is_admin: boolean; is_reader: boolean; can_create_workspaces: boolean; disabled_at: Date | null; created_at: Date; made: number; area: boolean }>(
       `select u.id, u.subject, u.email, u.display_name, u.is_admin, u.is_reader, u.can_create_workspaces, u.disabled_at, u.created_at,
-              (select count(*) from documents d where d.created_by = u.id)::int as made
+              (select count(*) from documents d where d.created_by = u.id)::int as made,
+              exists (select 1 from workspaces a join workspaces h on h.id = a.area_of where h.owner_user_id = u.id and a.disabled_at is null) as area
          from users u where u.org_id = $1 order by u.disabled_at nulls first, coalesce(u.display_name, u.email, u.subject)`,
       [orgId],
     ),
@@ -196,7 +199,7 @@ export async function adminFootprint(db: Db, orgId: string): Promise<Footprint> 
               (select count(*) from sources s where s.workspace_id = w.id)::int as connectors,
               (select count(*) from publications p where p.workspace_id = w.id)::int as publications,
               ((select count(*) from sources s where s.workspace_id = w.id and s.approval = 'pending') + (select count(*) from publications p where p.workspace_id = w.id and p.approval = 'pending'))::int as waiting
-         from workspaces w where w.org_id = $1`,
+         from workspaces w where w.org_id = $1 and w.area_of is null`,
       [orgId],
     ),
     diskByWorkspace(db, orgId),
@@ -245,7 +248,7 @@ export async function adminFootprint(db: Db, orgId: string): Promise<Footprint> 
       .sort((a, b) => b.workspace.bytes - a.workspace.bytes);
     memberships.set(u.id, mine);
     return {
-      id: u.id, name: nameOf.get(u.id)!, email: u.email, admin: u.is_admin, reader: u.is_reader, workspaceCreator: u.can_create_workspaces, disabled: u.disabled_at !== null, createdAt: u.created_at,
+      id: u.id, name: nameOf.get(u.id)!, email: u.email, admin: u.is_admin, reader: u.is_reader, workspaceCreator: u.can_create_workspaces, area: u.area, disabled: u.disabled_at !== null, createdAt: u.created_at,
       owns: owned.length, diagrams: owned.reduce((s, w) => s + w.diagrams, 0), made: Number(u.made), memberOf: mine.length, disk: sumDisk(owned.map((w) => w.disk)), bytes: owned.reduce((s, w) => s + w.bytes, 0),
     };
   });

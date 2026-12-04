@@ -36,6 +36,12 @@ no file, use this skill alone.
 1. `sh "${CLAUDE_PLUGIN_ROOT}/scripts/pointer.sh"` names the hub, the
    workspace, and what `vantage.yaml` holds. `roadmap:` is this
    repository's roadmap kind, `work:` its work kind.
+1. **Read what is in flight before you shape anything** (VAN-5023). The
+   session hook names each claimed item of those kinds and the records it
+   follows; with no hook line, `vantage_outline "?kind: <KIND> state: open
+   -holder: none"`. Read the Decision of every record a claimed item
+   follows. A plan that touches the same ground builds on that direction,
+   or names where it departs and asks the run that holds it.
 2. `vantage_outline <KIND>` lists the kind: its labels, its items, the
    kinds it takes as parts (`parts may be`), and the kinds that take it as
    a part (`part of`). That is the ladder:

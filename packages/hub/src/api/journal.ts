@@ -11,6 +11,8 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
 import { journalWorkspace, rangeOf } from '../journal/text.ts';
+import { movePassage } from '../journal/passage.ts';
+import { passageAct } from '../desk/acts.ts';
 import { dayText, dayVersion, dayVersions, journalDays, requireDay, rollbackDay, writeDay, type DayState, type DayVersion, type DayWritten } from '../journal/store.ts';
 
 const Revision = z.string().regex(/^[0-9a-f]{12}$/, 'the 12 hex digits of the revision you read');
@@ -67,6 +69,15 @@ export function journalRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     const input = await body(c, z.object({ version: z.string().min(1).max(64), revision: Revision }));
     const [json, status] = writtenJson(await rollbackDay(ctx, p, ws, day(c.req.param('day')), input.version, { revision: input.revision, surface: p.surface }));
     return c.json(json, status);
+  });
+
+  reg.add({ method: 'post', path: '/workspaces/:workspace/journal/:day/move', summary: 'Move one passage of a journal day into the same day of another workspace of its person, in one act; the passage must read exactly as sent and be on the day once', tag: 'journal', params: ['workspace', 'day'], body: { passage: 'the passage, exactly as it reads on the day', to: "optional: the slug of the workspace it goes to; default the restricted area of the day's workspace" }, auth: 'author', responses: { '200': '{ moved: the characters moved, to }', '400': 'the passage is not on the day, or is there more than once', '403': 'the workspace named does not take it', '409': 'the day changed while the passage moved' } });
+  app.post('/workspaces/:workspace/journal/:day/move', async (c) => {
+    const p = principal(c);
+    const input = await body(c, z.object({ passage: z.string().min(1).max(100_000), to: z.string().min(1).max(200).optional() }));
+    const moved = await movePassage(ctx, p, c.req.param('workspace'), day(c.req.param('day')), input.passage, input.to);
+    await passageAct(ctx, p, moved.area, moved.back);
+    return c.json({ moved: input.passage.length, to: moved.area.slug });
   });
 
   return app;

@@ -33,7 +33,8 @@ and links to the boxes and views it governs. How a record stands against
 another standard is said in its Context.
 
 A record is text at its citation. Its text form is a header of fields,
-then its sections:
+then its sections. A `title` is the rest of its line, colons and `#`
+included, in a record and in an item alike; no quotes needed:
 
 ```markdown
 ---

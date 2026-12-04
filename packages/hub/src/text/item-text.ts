@@ -6,7 +6,8 @@
  * the holders, the delegation, and the links are actions, so a write that changes them is refused with the
  * action that does.
  */
-import { parse as parseYaml, stringify } from 'yaml';
+import { stringify } from 'yaml';
+import { parseHeader } from './header.ts';
 import { badRequest } from '../http.ts';
 import type { Card } from '../tracking/read.ts';
 import type { LabelValue } from '../tracking/state.ts';
@@ -120,7 +121,7 @@ export function parseItemText(text: string): ItemFields {
   if (!m) throw badRequest('an item starts with its fields between --- lines, then its body; vantage_read the item for its form');
   let head: Record<string, unknown>;
   try {
-    head = (parseYaml(m[1]!) ?? {}) as Record<string, unknown>;
+    head = (parseHeader(m[1]!) ?? {}) as Record<string, unknown>;
   } catch (err) {
     throw badRequest(`the item's fields do not parse: ${(err as Error).message}`);
   }

@@ -1713,6 +1713,23 @@ edits:
   missing, or adds the keys of a map value to the map at the path.
 - `remove` deletes a key or a list item.
 
+Markdown (a page, a record, an item, a journal day) also takes new text
+with no old text, put by a part:
+
+```yaml
+edits:
+  - { address: platform/shop/pages/overview.md#checkout, op: after, new: "Gift cards are taken too." }
+  - { address: platform/shop/pages/overview.md#returns, op: before, new: "## Shipping\n\nTwo days." }
+  - { address: platform/shop/pages/overview.md, op: after, new: "Last checked in March." }
+```
+
+- `before` puts new above the part: above a heading, or above a run of
+  lines.
+- `after` puts new below the part, at the end of its section. With no part
+  it appends to the text.
+- New is its own block, a blank line from its neighbours, unless it
+  carries on the list or table it lands beside.
+
 A path is dot separated keys. In a list, a segment finds the item whose
 `id` it is, then a node by the slug of its name (its default id), then an
 index: `relations.0`. A node id also finds the node at any depth below, so
@@ -1739,8 +1756,10 @@ Many sessions on many machines edit one hub at once (VAN-3066).
   or a document that exists merges from the version you last read whole
   with `vantage_read` (or last wrote): only what you changed since lands,
   field by field and line by line, and where someone else changed the same
-  place nothing is saved and the conflict comes back. A rewrite of a thing
-  you never read whole is refused with the read that fixes it. A working
+  place nothing is saved and the conflict comes back. Reads in pages
+  (`#L1-400`, then `#L401-900`) at one version that cover every line are a
+  whole read. A rewrite of a thing you never read whole is refused with
+  the read that fixes it. A working
   copy sends the version it checked out. A patch needs no read: its old
   text is the guard. Over the API, a document save names
   `expectedVersion`.
@@ -1823,7 +1842,10 @@ renames it in place. The slug follows the rule a new document's does, and
 a slug another document holds there is refused. A document keeps its id,
 history, and every link to its boxes; when it defines a kind, the kind and
 its items go with it; its old address sends people and tools to the new
-one. A registry keeps its prefix, so its citations never change. Moving
+one. With `passage`, the exact words of one passage of a journal day
+(`<workspace>/journal/<day>`), it moves that passage into the same day
+of the workspace `to` names; the passage must be on the page once. A
+registry keeps its prefix, so its citations never change. Moving
 follows the delete rule where the document is, and needs author where it
 goes.
 
@@ -1962,7 +1984,8 @@ and links to the boxes and views it governs. How a record stands against
 another standard is said in its Context.
 
 A record is text at its citation. Its text form is a header of fields,
-then its sections:
+then its sections. A `title` is the rest of its line, colons and `#`
+included, in a record and in an item alike; no quotes needed:
 
 ```markdown
 ---
@@ -3635,8 +3658,9 @@ it.
 A job is an agent template a runtime such as Graft runs on its own, for a
 workspace or for its people (VAN-3106). An org admin installs a template
 whose `agent_template` entry says it runs as a workspace job or a
-personal job into one workspace, on request; nothing is installed by
-default. The install is the consent. Read them as text:
+personal job into one workspace, on request, or into every workspace of
+a kind; nothing is installed by default. The install is the consent.
+Read them as text:
 
 - `vantage_read installs` lists the installs you can see, one line each:
   its template, workspace, mode, whether it is on, what fires it, and what
@@ -3647,6 +3671,28 @@ default. The install is the consent. Read them as text:
   Admin, Jobs (`/admin/jobs`) for an admin. `POST /api/v1/installs`
   takes `{workspace, template, people, trigger, acts, model, budget,
   guidance, request}`; naming a request item accepts it with a note.
+
+Templates by kind of space (VAN-3112):
+
+- A template's `fits` names the kinds of space it fits: `personal`,
+  `team`, `program`, `program:<key>`, `scope:<key>`, or
+  `workspace:<slug>`. An install anywhere else is refused; a template
+  with none fits anywhere.
+- `POST /api/v1/jobs/rules` with `{template, fit}` installs it, off, into
+  every workspace of that kind now and into each one made or changed to
+  fit later. `DELETE /api/v1/jobs/rules/<id>` takes the rule away with
+  the installs it made.
+- A template's `settings` offer choices, such as `times: morning 07:00,
+  afternoon 13:00, end of day 17:00`. Each person picks their own with
+  `PUT /api/v1/installs/<id>/values` and `{"values": {"times":
+  ["morning", "end of day"]}}`, or with the pills on Your jobs; until
+  they pick, each setting holds its first choice. A run carries the
+  values in its event's `settings`.
+- A template with `fence: own` is fenced: its run writes only in its
+  person's personal workspace and the workspaces that belong to it,
+  whatever its person may write. A write anywhere else is refused.
+- Nobody writes their own job. Ask for a change to a template, or a new
+  one, and the platform team builds it.
 
 Who turns it on:
 
@@ -3675,6 +3721,9 @@ never fires a run (ORC-4007):
   the last one, never on the job's own changes.
 - `{"on": "schedule", "cron": "0 9 * * 1"}` in the estate's time zone,
   only when something changed in the workspace since the last run.
+- `{"on": "times"}`, set by a template that offers `times`: at each time
+  its person picked. A template whose `work` is `each`, such as a
+  briefing, runs at every one; any other only when something changed.
 
 Each fire past the install's monthly budget or the organization's cap
 holds back and says why. Every other fire is posted straight to the

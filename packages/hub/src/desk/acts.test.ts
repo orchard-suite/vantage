@@ -1,0 +1,78 @@
+/** What jobs did for a person (VAN-5022): a job's run leaves acts, the Desk lists them and the runs since the last look, and Undo and Dismiss are the person's own, counted per template. */
+import { describe, expect, test } from 'bun:test';
+import { seeded } from '../jobs/fixture.ts';
+import { SAMPLE_YAML } from '../testing.ts';
+import type { Principal } from '../auth/principal.ts';
+import { requireWorkspace } from '../authz.ts';
+import { makeRule } from '../jobs/rules.ts';
+import { liveInstalls } from '../jobs/install.ts';
+import { moveDocument } from '../documents/move.ts';
+import { jobsSection } from '../web/desk-jobs.ts';
+import { actCounts, movedAct, openActs, runsSince } from './acts.ts';
+
+async function world() {
+  const s = await seeded();
+  const { t, ada, bob } = s;
+  await makeRule(t.ctx, ada.principal, { template: 'day-brief', fit: 'personal' });
+  const install = (await liveInstalls(t.ctx.db, ada.principal.orgId)).find((i) => i.template === 'day-brief' && i.people.some((x) => x.user === bob.principal.userId))!;
+  const fire = async (run: string, at = new Date()) => t.ctx.db.query("insert into job_fires (id, org_id, install_id, person, run, cause, at) values ($1, $2, $3, $4, $5, '{}', $6)", [`f-${run}`, ada.principal.orgId, install.id, bob.principal.userId, run, at]);
+  const on = await t.json(`/api/v1/admin/users/${bob.principal.userId}`, { method: 'PATCH', headers: ada.headers, body: JSON.stringify({ area: true }) });
+  const area = String(on.body['area']);
+  const home = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [bob.principal.userId]))[0]!.slug;
+  const page = async (name: string) => {
+    const made = await t.json(`/api/v1/workspaces/${home}/documents`, { method: 'POST', headers: bob.headers, body: JSON.stringify({ name, yaml: SAMPLE_YAML }) });
+    expect(made.status).toBe(201);
+    return (await t.ctx.db.query<{ id: string; name: string; slug: string; workspace_id: string }>('select id, name, slug, workspace_id from documents where name = $1', [name]))[0]!;
+  };
+  /** The job's run moves a document into the area, the way the move tool does. */
+  const moveIn = async (job: Principal, doc: Awaited<ReturnType<typeof page>>) => {
+    const to = await requireWorkspace(t.ctx.db, job, area, 'author');
+    await moveDocument(t.ctx, { orgId: job.orgId, userId: job.userId, who: job.userId, surface: 'mcp', inSession: false }, (await t.ctx.db.query<import('../documents/repo.ts').DocumentRow>('select * from documents where id = $1', [doc.id]))[0]!, { workspace: to });
+    await movedAct(t.ctx, job, doc, to);
+  };
+  const job = (run: string): Principal => ({ ...bob.principal, run, surface: 'mcp', agent: { id: 'day-brief', label: 'Day brief' }, background: { kind: 'routine', ref: install.id } });
+  return { ...s, fire, area, home, page, moveIn, job };
+}
+
+describe('what jobs did for a person', () => {
+  test("a job's move is an act on its person's Desk; Undo puts the thing back as their own act, Dismiss keeps it, and both are counted per template", async () => {
+    const { t, ada, bob, fire, area, home, page, moveIn, job } = await world();
+    await fire('run-1');
+    const [one, two] = [await page('Salary notes'), await page('Review notes')];
+    await moveIn(job('run-1'), one);
+    await moveIn(job('run-1'), two);
+    // A move nobody's job made leaves no act.
+    await movedAct(t.ctx, { ...bob.principal, run: 'not-a-job' }, await page('Plain'), await requireWorkspace(t.ctx.db, bob.principal, area, 'author'));
+
+    const acts = await openActs(t.ctx, bob.principal);
+    expect(acts.map((a) => a.title).sort()).toEqual([`Moved Review notes into ${(await requireWorkspace(t.ctx.db, bob.principal, area, 'viewer')).name}`, `Moved Salary notes into ${(await requireWorkspace(t.ctx.db, bob.principal, area, 'viewer')).name}`].sort());
+    expect(acts.every((a) => a.undo && a.template === 'day-brief' && a.href.startsWith(`/w/${area}/`))).toBe(true);
+    expect(await openActs(t.ctx, ada.principal)).toEqual([]);
+    const runs = await runsSince(t.ctx, bob.principal);
+    expect(runs).toMatchObject([{ run: 'run-1', template: 'day-brief', moved: 2 }]);
+
+    const html = jobsSection({ runs, acts }, Date.now());
+    expect(html).toContain('Done for you');
+    expect(html).toContain('>Undo<');
+    expect(html).toContain('Runs since you last looked');
+    expect(jobsSection({ runs: [], acts: [] }, Date.now())).toBe('');
+
+    const salary = acts.find((a) => a.title.includes('Salary'))!;
+    // Another person undoes nothing.
+    expect((await t.json(`/api/v1/desk/acts/${salary.id}/undo`, { method: 'POST', headers: ada.headers })).status).toBe(404);
+    const undone = await t.json(`/api/v1/desk/acts/${salary.id}/undo`, { method: 'POST', headers: bob.headers });
+    expect(undone).toMatchObject({ status: 200, body: { state: 'undone', href: `/w/${home}/salary-notes` } });
+    expect((await t.ctx.db.query<{ workspace_id: string }>('select workspace_id from documents where id = $1', [one.id]))[0]!.workspace_id).toBe(one.workspace_id);
+    expect((await t.json(`/api/v1/desk/acts/${salary.id}/undo`, { method: 'POST', headers: bob.headers })).status).toBe(409);
+    const review = acts.find((a) => a.title.includes('Review'))!;
+    expect((await t.json(`/api/v1/desk/acts/${review.id}/dismiss`, { method: 'POST', headers: bob.headers })).status).toBe(200);
+    expect(await openActs(t.ctx, bob.principal)).toEqual([]);
+    expect((await actCounts(t.ctx.db, ada.principal.orgId)).get('day-brief')).toEqual({ moved: 2, undone: 1, dismissed: 1 });
+
+    // Once seen, the Desk lists only later runs.
+    expect((await t.json('/api/v1/desk/look', { method: 'POST', headers: bob.headers })).status).toBe(200);
+    expect(await runsSince(t.ctx, bob.principal)).toEqual([]);
+    await fire('run-2', new Date(Date.now() + 60_000));
+    expect((await runsSince(t.ctx, bob.principal)).map((r) => r.run)).toEqual(['run-2']);
+  });
+});

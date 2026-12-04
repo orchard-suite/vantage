@@ -35,9 +35,11 @@ export function adminPersonHtml(m: AdminPersonModel): string {
   const p = m.person;
   const self = p.id === m.user.id;
   const url = `/api/v1/admin/users/${encodeURIComponent(p.id)}`;
+  const area = p.disabled ? '' : act(p.area ? 'Turn off restricted area' : 'Turn on restricted area', 'PATCH', url, { area: !p.area }, '', p.area ? `Turn off ${self ? 'your' : `${p.name}'s`} restricted area? It is archived whole, and turning it on again brings it back.` : `Give ${self ? 'yourself' : p.name} a restricted area? A hidden space only they open: no admin's reach, no search, and no agent list shows it, and nothing in it leaves the hub.`);
   const tools = self
-    ? '<span class="pill">You</span>'
+    ? `<span class="pill">You</span>${area}`
     : [
+        area,
         p.disabled ? '' : viewAsButton(p.id, p.name),
         m.granted && !p.admin ? act(p.workspaceCreator ? 'Stop team workspaces' : 'Let make team workspaces', 'PATCH', url, { workspaceCreator: !p.workspaceCreator }) : '',
         act(p.admin ? 'Remove admin' : 'Make admin', 'PATCH', url, { admin: !p.admin }, '', p.admin ? '' : `Make ${p.name} an org admin? They can open and change every workspace.`),

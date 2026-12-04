@@ -6,6 +6,8 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, scopedDocument, scopedDocumentById, who, type DocumentScope } from './common.ts';
 import { mayDeleteDocument, requireDelete, requireWorkspace } from '../authz.ts';
+import { inSession } from '../areas/area.ts';
+import { movedAct } from '../desk/acts.ts';
 import { deleteDocument } from '../documents/delete.ts';
 import { moveDocument } from '../documents/move.ts';
 import { intoDocument, splitViews } from '../documents/split.ts';
@@ -127,11 +129,12 @@ export function documentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     if (!input.views) requireDelete(scope.p, scope.workspace, scope.document.created_by);
     if (input.views && input.into) {
       const into = await intoDocument(ctx, scope.p, input.into);
-      const r = await splitViews(ctx, { orgId: scope.p.orgId, userId: scope.p.userId, who: who(scope.p), surface: scope.p.surface, principal: scope.p }, { document: scope.document, workspace: scope.workspace }, input.views, into);
+      const r = await splitViews(ctx, { orgId: scope.p.orgId, userId: scope.p.userId, who: who(scope.p), surface: scope.p.surface, inSession: inSession(scope.p), principal: scope.p }, { document: scope.document, workspace: scope.workspace }, input.views, into);
       return c.json({ id: scope.document.id, views: r.views, taken: r.taken, into: { id: into.document.id, workspace: into.workspace.slug, slug: into.document.slug, url: `/w/${encodeURIComponent(into.workspace.slug)}/${encodeURIComponent(into.document.slug)}` } });
     }
     const to = input.workspace ? await requireWorkspace(ctx.db, scope.p, input.workspace, 'author') : scope.workspace;
-    const moved = await moveDocument(ctx, { orgId: scope.p.orgId, userId: scope.p.userId, who: who(scope.p), surface: scope.p.surface }, scope.document, { workspace: to, slug: input.slug });
+    const moved = await moveDocument(ctx, { orgId: scope.p.orgId, userId: scope.p.userId, who: who(scope.p), surface: scope.p.surface, inSession: inSession(scope.p) }, scope.document, { workspace: to, slug: input.slug });
+    await movedAct(ctx, scope.p, scope.document, to);
     return c.json({ id: moved.id, slug: moved.slug, workspace: to.slug, url: `/w/${encodeURIComponent(to.slug)}/${encodeURIComponent(moved.slug)}` });
   });
 

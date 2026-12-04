@@ -5,7 +5,8 @@
  * the same text back changes nothing: a write is compared with the text as
  * it stands, and only the fields that differ are sent on.
  */
-import { parse as parseYaml, stringify } from 'yaml';
+import { stringify } from 'yaml';
+import { parseHeader } from './header.ts';
 import { badRequest } from '../http.ts';
 import { InheritSchema, PositionSchema, RetireSchema, type Retire, type Alternative, type Decision, type DecisionCreate, type DecisionPatch, type DecisionStatus, type GovernsInput, type InheritInput, type Position } from '../decisions/types.ts';
 
@@ -214,7 +215,7 @@ export function parseRecordText(text: string): RecordFields {
   if (!m) throw badRequest('a record starts with a header between two --- lines: title, status, category, decided, deciders (guide#decision-records-in-a-hub)');
   let header: Record<string, unknown>;
   try {
-    header = (parseYaml(m[1]!) ?? {}) as Record<string, unknown>;
+    header = (parseHeader(m[1]!) ?? {}) as Record<string, unknown>;
   } catch (err) {
     throw badRequest(`the record's header does not parse: ${(err as Error).message}`);
   }

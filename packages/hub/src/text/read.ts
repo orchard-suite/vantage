@@ -22,20 +22,30 @@ import { runsThing } from '../tracking/runs-text.ts';
 import { isSeamPart, seamText } from '../conflicts/sweep.ts';
 import { dayPart } from '../journal/text.ts';
 import { workspaceGoalsText } from './goal-text.ts';
-import { leaseLine, leasesOn, rememberRead, renewLeases, thingAt } from '../leases/lease.ts';
+import { leaseLine, leasesOn, rememberLines, rememberRead, renewLeases, thingAt } from '../leases/lease.ts';
 
 const LEASABLE = new Set<Address['kind']>(['document', 'page', 'record', 'item', 'journal-day']);
 
+/** What a read saw of a thing's text: the lines it handed over, at one version. */
+interface Seen {
+  readonly version: string;
+  readonly from: number;
+  readonly to: number;
+  readonly total: number;
+}
+
 /**
  * What a read of a thing a lease can hold says of it (VAN-3066): the lease
- * on it, if any, for its header. A whole read is kept as the version this
- * run read, and any read renews the run's own lease on it.
+ * on it, if any, for its header. A whole read, or pages of one version that
+ * add up to one, is kept as the version this run read, and any read renews
+ * the run's own lease on it.
  */
-async function leaseNote(ctx: AppContext, p: Principal, a: Address, version: string | undefined): Promise<string> {
+async function leaseNote(ctx: AppContext, p: Principal, a: Address, seen: Seen | string | undefined): Promise<string> {
   if (!LEASABLE.has(a.kind)) return '';
   const t = await thingAt(ctx, p, a);
   if (!t) return '';
-  if (version !== undefined) await rememberRead(ctx.db, p, t, version);
+  if (typeof seen === 'string') await rememberRead(ctx.db, p, t, seen);
+  else if (seen) await rememberLines(ctx.db, p, t, seen.version, seen.from, seen.to, seen.total);
   if (t.item) return '';
   await renewLeases(ctx.db, p, [t.key]);
   const l = (await leasesOn(ctx.db, p.orgId, [t.key])).get(t.key);
@@ -93,7 +103,7 @@ export async function read(ctx: AppContext, p: Principal, addresses: readonly st
       const span = piece.range ? `  lines ${from}-${from + taken - 1} of ${piece.total}` : '';
       // The thing's page on the hub, once: in the header unless the text already names it (VAN-0005).
       const url = thing.link && !body.includes(thing.link) ? `  url ${thing.link}` : '';
-      const leased = await leaseNote(ctx, p, a, part === undefined && taken >= lines.length ? thing.version : undefined);
+      const leased = await leaseNote(ctx, p, a, piece.range ? { version: thing.version, from, to: from + taken - 1, total: piece.total } : undefined);
       out.push(`=== ${thing.address}${part ? `#${part}` : ''}  version ${thing.version}${span}${url}${leased} ===\n${body}`);
       room -= body.length;
       if (taken < lines.length) {

@@ -15,6 +15,7 @@ import { body, Name, principal, who } from './common.ts';
 import { requireWorkspace, type AccessibleWorkspace } from '../authz.ts';
 import type { Principal } from '../auth/principal.ts';
 import { audit } from '../audit.ts';
+import { staysIn } from '../areas/area.ts';
 import { randomId } from '../crypto.ts';
 import { badRequest, forbidden, notFound } from '../http.ts';
 import { documentBySlug } from '../documents/repo.ts';
@@ -79,6 +80,7 @@ export function publicationRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
   app.post(base, async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
+    staysIn(ws, 'a publication');
     const input = await body(c, PublicationBody);
     validate(input);
     const doc = await documentBySlug(ctx.db, ws.id, input.document);

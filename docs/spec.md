@@ -769,6 +769,25 @@ export interface IndexTarget {
   kind, both on its line under `workspaces:`; a document never moves to
   a lower level. The workspace's outline opens with its profile: level,
   work kind, and audience.
+- Restricted reach and areas (VAN-2023): a restricted workspace opens only
+  to its own people. An org admin's and an org reader's reach leave it out,
+  and so does a job's agent. An admin reads one only on purpose: the
+  `x-vantage-restricted: read` header, or `?restricted=read` on a page,
+  from the admin themself and never through an agent. Each such read
+  leaves a `restricted.read` audit row, and the owner is not told. An
+  admin turns on a person's restricted area (`PATCH
+  /api/v1/admin/users/:user` with `area`, or the person's admin page): a
+  restricted workspace the person owns, tied to their personal one. It
+  takes no grants and no new owner. It is in no admin list. Nothing in it
+  leaves the hub: no guest link, publication, export, or search index. A
+  thing leaves it only when its person moves it out in their own session,
+  never in a background run. An agent finds the area only by its name.
+  Once a run reads it, that run writes only in restricted workspaces until
+  its person clears the mark with a reason (`vantage_workspaces` action
+  `unmark`). The area keeps its own journal, and its person's journal day
+  on the hub shows the area's day under its own heading, to them alone.
+  Turning the area off archives it whole; turning it on again brings it
+  back.
 - Roles: org admin (everything), org reader, workspace author, workspace
   viewer, and a flag an admin sets on a person: may make team workspaces.
   An org reader (VAN-3081) opens every workspace as a viewer and changes
@@ -847,6 +866,18 @@ export interface IndexTarget {
   /api/v1/me/prefs`, each name with its own shape, an unknown name or a
   value of the wrong shape refused. The first is `spaces.open`; the look
   stays on the account (`/api/v1/me/theme`).
+- What jobs did for a person shows on their Desk (VAN-5022), above the
+  Floor: their job runs since they last looked (each with how it ended and
+  what it made, one click to open, and Mark seen), and each move a job
+  made for them with Undo and Dismiss. A job's run that makes a document,
+  writes a journal day, or moves a document to another workspace leaves
+  an act (`job_acts`, `packages/hub/src/desk/acts.ts`), found by the
+  run's fire. Undo moves the thing back as the person's own act (`POST
+  /api/v1/desk/acts/:act/undo`); Dismiss keeps it and clears it
+  (`.../dismiss`); one left alone stays and counts as accepted. The admin
+  Jobs page shows, per template, the share of moves people undid, and
+  the hub counts each act and what became of it (`vantage.job.acts`, by
+  template and outcome).
 - Home is the Desk (VAN-5017): a queue of what waits on the person by
   what they must do, with tabs and counts (Decide: proposed records and
   conflicts they rule on; Approve: proposals, moves that wait on their
@@ -2291,6 +2322,25 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `workspace: installs` reaches only the workspaces its template is
   installed in, and only the install's own workspace on a call that names
   the install in `x-vantage-install`. The in-hub loop of VAN-3082 is not built.
+  A template names the kinds of space it fits (`fits`), the settings each
+  person picks values for (`settings`), and what counts as work (`work`:
+  `each` runs at every time picked) (VAN-3112). An admin installs it into
+  one workspace that fits, or into every workspace of a kind with a rule
+  that also reaches each workspace made or changed to fit later; taking
+  the rule away removes the installs it made. A template that offers
+  `times` fires at the times each person picked, in the estate's time
+  zone. A template with `fence: own` is fenced (VAN-2024): the hub lets
+  its run write only in its person's personal workspace and their
+  restricted area, whatever its person may write. Turning a fenced job
+  on lets background runs write the journal of both. A fenced run moves
+  a document, or one passage of a journal day (`vantage_move` with
+  `passage`), into the area; each move is an act on the person's Desk
+  that Undo takes back (VAN-5022), and nothing it does moves out. A
+  runtime's call as the person names its run (`x-vantage-run`) and that
+  it is a background run (`x-vantage-run-kind`), which is how the hub
+  finds the fence; `POST /api/v1/workspaces/~/journal/<day>/move` with
+  `{passage}` is the passage move over HTTP, and `GET /api/v1/me` names
+  the person's own area as `area`.
 - **Proposals.** A change a background run may not make alone, or one a
   person puts before others to accept, is an item of the shipped kind
   `proposal`, and an agent in a session never proposes to its own person

@@ -13,13 +13,14 @@ import { BUDGET, countLines, headingOutline } from '@vantage/mcp';
 import { HttpError, badRequest } from '../http.ts';
 import { clockOf, dayOf } from '../day.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
+import { ownSpace } from '../areas/area.ts';
 import { JOURNAL, countDays, dayText, dayVersion, dayVersions, isDay, journalDays, writeDay, type DayRange, type DayVersion, type DayWritten } from './store.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 
-/** Whether a workspace keeps a journal: every personal workspace, and a team workspace whose owner turned one on. */
-export function keepsJournal(ws: Pick<AccessibleWorkspace, 'kind' | 'settings'>): boolean {
-  return ws.kind === 'personal' || ws.settings['journal'] === 'on';
+/** Whether a workspace keeps a journal: every person's own space (their personal one and their area), and a team workspace whose owner turned one on. */
+export function keepsJournal(ws: Pick<AccessibleWorkspace, 'kind' | 'settings' | 'area_of'>): boolean {
+  return ownSpace(ws) || ws.settings['journal'] === 'on';
 }
 
 /**

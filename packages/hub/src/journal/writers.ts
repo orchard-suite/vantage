@@ -12,9 +12,10 @@
 import type { Principal } from '../auth/principal.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import { forbidden } from '../http.ts';
+import { ownSpace } from '../areas/area.ts';
 
 /** The workspace facts the check reads. */
-export type JournalHome = Pick<AccessibleWorkspace, 'id' | 'org_id' | 'slug' | 'kind' | 'owner_user_id' | 'settings'>;
+export type JournalHome = Pick<AccessibleWorkspace, 'id' | 'org_id' | 'slug' | 'kind' | 'owner_user_id' | 'settings' | 'area_of'>;
 
 /** The personal workspace setting that lets background runs write its journal: off unless its owner turns it on. */
 export const BACKGROUND_WRITERS = 'journalBackgroundWriters';
@@ -31,7 +32,7 @@ export interface JournalWriter {
 
 /** Refuses a writer VAN-2018 keeps out, with why and what would let it in; answers what the version records. */
 export function journalWriter(p: Principal, ws: JournalHome): JournalWriter {
-  if (ws.kind === 'team') throw forbidden(`${ws.slug}'s journal is written by the workspace agent's journal job, and nobody writes a team journal until it ships`);
+  if (!ownSpace(ws)) throw forbidden(`${ws.slug}'s journal is written by the workspace agent's journal job, and nobody writes a team journal until it ships`);
   if (p.connector || p.module || p.mirror) throw forbidden(`${ws.slug}'s journal is written only by its owner and the agents acting for them; an app writes none`);
   if (ws.owner_user_id !== p.userId) throw forbidden(`${ws.slug}'s journal is written only by its owner and the agents acting for them`);
   if (p.token?.kind === 'automation') throw forbidden(`an automation token never writes a journal; ${ws.slug}'s journal is written by its owner and the agents acting for them in a session they started`);

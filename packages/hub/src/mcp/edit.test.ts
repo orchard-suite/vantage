@@ -45,4 +45,26 @@ describe('changes by path', () => {
     expect(JSON.stringify(bad.body)).toContain('operation 0');
     await t.ctx.db.close();
   });
+
+  test('a patch puts Markdown before or after a part with no old text, and a title keeps its colon', async () => {
+    const t = await testApp();
+    const a = await agent(t, (await t.bearer('agent')).headers);
+    const doc = `${SAMPLE_YAML}  - { id: overview, kind: doc, title: Overview, file: pages/overview.md }\n`;
+    const slug = /saved (\S+)\/shop/.exec(await a.call('vantage_write', { writes: [{ address: '~/shop', text: doc }, { address: '~/shop/pages/overview.md', text: '# Overview\n\n## Checkout\n\nPay here.\n\n## Returns\n\nSend it back.\n' }] }))![1]!;
+    const page = `${slug}/shop/pages/overview.md`;
+    await a.call('vantage_patch', {
+      edits: [
+        { address: `${page}#checkout`, op: 'after', new: 'Gift cards too.' },
+        { address: `${page}#returns`, op: 'before', new: '## Shipping\n\nTwo days.' },
+        { address: page, op: 'after', new: 'The end.' },
+      ],
+    });
+    expect(await a.call('vantage_read', { addresses: [page] })).toContain('Pay here.\n\nGift cards too.\n\n## Shipping\n\nTwo days.\n\n## Returns\n\nSend it back.\n\nThe end.');
+    const yaml = await a.attempt('vantage_patch', { edits: [{ address: `${slug}/shop`, op: 'after', new: 'x' }] });
+    expect(yaml.text).toContain('before and after are for Markdown');
+
+    await a.call('vantage_write', { writes: [{ address: `${slug}/work`, text: 'title: Work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n' }] });
+    expect(await a.call('vantage_write', { writes: [{ address: 'SW', text: '---\ntitle: Checkout: take #12 out\n---\n' }] })).toContain('Checkout: take #12 out');
+    await t.ctx.db.close();
+  });
 });

@@ -1,0 +1,220 @@
+/**
+ * What jobs did for a person (VAN-5022). A job's run that makes or moves a
+ * thing on a person's behalf leaves an act, found by the run's fire. The
+ * person's Desk lists their runs since they last looked, what each made,
+ * and each move with Undo and Dismiss. Undo reverses the act as the
+ * person's own; Dismiss keeps it and clears it; one left alone stays and
+ * counts as accepted. Undos and dismissals are counted per template.
+ */
+import { createHash } from 'node:crypto';
+import type { AppContext } from '../context.ts';
+import type { Db } from '../db/db.ts';
+import { maybe } from '../db/db.ts';
+import { realUserId, type Principal } from '../auth/principal.ts';
+import { randomId } from '../crypto.ts';
+import { forbidden, notFound, HttpError } from '../http.ts';
+import { requireWorkspaceById } from '../authz.ts';
+import { inSession } from '../areas/area.ts';
+import { documentById } from '../documents/repo.ts';
+import { moveDocument } from '../documents/move.ts';
+import { jobRuns } from '../jobs/meter.ts';
+import { passageBack, type PassageBack } from '../journal/passage.ts';
+
+export type ActKind = 'made' | 'moved';
+
+/** What reverses a move: the workspace the thing came from, and the slug it had there. */
+export interface MoveBack {
+  readonly workspace: string;
+  readonly slug: string;
+}
+
+export interface NewAct {
+  readonly kind: ActKind;
+  /** What it did, as a sentence the Desk shows. */
+  readonly title: string;
+  readonly thing: string;
+  readonly workspaceId: string;
+  readonly undo?: MoveBack | PassageBack;
+}
+
+/** The fire a run came from, when a job started it. */
+async function fireOf(db: Db, p: Pick<Principal, 'orgId' | 'run'>): Promise<{ install_id: string; template: string; person: string | null } | undefined> {
+  if (!p.run) return undefined;
+  return maybe(db, 'select f.install_id, i.template, f.person from job_fires f join job_installs i on i.id = f.install_id where f.org_id = $1 and f.run = $2', [p.orgId, p.run]);
+}
+
+/** Keeps an act when the caller is a job's run; any other caller leaves none. One run names a thing once per kind. */
+export async function recordAct(ctx: Pick<AppContext, 'db' | 'log' | 'metrics'>, db: Db, p: Principal, act: NewAct): Promise<void> {
+  const fire = await fireOf(db, p);
+  if (!fire) return;
+  const made = await db.query(
+    'insert into job_acts (id, org_id, run, install_id, template, person, kind, title, thing, workspace_id, undo) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) on conflict (run, kind, thing) do nothing returning id',
+    [randomId(), p.orgId, p.run, fire.install_id, fire.template, fire.person ?? p.userId, act.kind, act.title, act.thing, act.workspaceId, act.undo ? JSON.stringify(act.undo) : null],
+  );
+  if (!made.length) return;
+  ctx.metrics.jobActs.add(1, { template: fire.template, outcome: act.kind });
+  ctx.log.info('job.act', { run: p.run, template: fire.template, kind: act.kind, thing: act.thing });
+}
+
+/** A document a job's run moved to another workspace: an act its person can undo. */
+export async function movedAct(ctx: Pick<AppContext, 'db' | 'log' | 'metrics'>, p: Principal, doc: { readonly id: string; readonly name: string; readonly slug: string; readonly workspace_id: string }, to: { readonly id: string; readonly name: string }): Promise<void> {
+  if (to.id === doc.workspace_id) return;
+  await recordAct(ctx, ctx.db, p, { kind: 'moved', title: `Moved ${doc.name} into ${to.name}`, thing: `document:${doc.id}`, workspaceId: to.id, undo: { workspace: doc.workspace_id, slug: doc.slug } });
+}
+
+/** A journal passage a job's run moved into its person's area: an act its person can undo. */
+export async function passageAct(ctx: Pick<AppContext, 'db' | 'log' | 'metrics'>, p: Principal, area: { readonly id: string; readonly name: string }, back: PassageBack): Promise<void> {
+  const words = back.text.trim().split('\n')[0]!.replace(/^#+\s*/, '').slice(0, 80);
+  const digest = createHash('sha256').update(back.text).digest('hex').slice(0, 12);
+  await recordAct(ctx, ctx.db, p, { kind: 'moved', title: `Moved "${words}" from your journal of ${back.day} into ${area.name}`, thing: `passage:${area.id}/${back.day}/${digest}`, workspaceId: area.id, undo: back });
+}
+
+export interface Act {
+  readonly id: string;
+  readonly run: string;
+  readonly template: string;
+  readonly kind: ActKind;
+  readonly title: string;
+  readonly at: Date;
+  /** Where the thing opens now. */
+  readonly href: string;
+  readonly undo: boolean;
+}
+
+interface ActRow {
+  readonly id: string;
+  readonly org_id: string;
+  readonly run: string;
+  readonly template: string;
+  readonly person: string;
+  readonly kind: ActKind;
+  readonly title: string;
+  readonly thing: string;
+  readonly workspace_id: string;
+  readonly undo: MoveBack | PassageBack | null;
+  readonly at: Date;
+  readonly undone_at: Date | null;
+  readonly dismissed_at: Date | null;
+}
+
+/** Where an act's thing opens: its document or its journal day, in the workspace it sits in now. */
+async function hrefOf(db: Db, a: ActRow): Promise<string | undefined> {
+  const [kind, id] = [a.thing.slice(0, a.thing.indexOf(':')), a.thing.slice(a.thing.indexOf(':') + 1)];
+  if (kind === 'document') {
+    const d = await maybe<{ slug: string; wslug: string }>(db, 'select d.slug, w.slug as wslug from documents d join workspaces w on w.id = d.workspace_id where d.id = $1 and w.disabled_at is null', [id]);
+    return d ? `/w/${encodeURIComponent(d.wslug)}/${encodeURIComponent(d.slug)}` : undefined;
+  }
+  // A journal day, or a passage of one: <workspace>/<day>, and for a passage its digest after that.
+  const w = await maybe<{ slug: string }>(db, 'select slug from workspaces where id = $1 and disabled_at is null', [a.workspace_id]);
+  return w ? `/w/${encodeURIComponent(w.slug)}?tab=journal&day=${encodeURIComponent(id.split('/')[1] ?? '')}` : undefined;
+}
+
+/** The most acts and runs the Desk lists. */
+export const ACTS_SHOWN = 30;
+
+async function shown(db: Db, rows: readonly ActRow[]): Promise<Act[]> {
+  const out: Act[] = [];
+  for (const a of rows) {
+    const href = await hrefOf(db, a);
+    if (href) out.push({ id: a.id, run: a.run, template: a.template, kind: a.kind, title: a.title, at: a.at, href, undo: a.kind === 'moved' && a.undo !== null });
+  }
+  return out;
+}
+
+/** The moves jobs made for the reader that they have neither undone nor dismissed, newest first. */
+export async function openActs(ctx: Pick<AppContext, 'db'>, p: Principal): Promise<Act[]> {
+  if (p.viewAs) return [];
+  const rows = await ctx.db.query<ActRow>("select * from job_acts where person = $1 and kind = 'moved' and undone_at is null and dismissed_at is null order by at desc limit $2", [p.userId, ACTS_SHOWN]);
+  return shown(ctx.db, rows);
+}
+
+/** One run of a job for the reader: how it ended, when, and what it made. */
+export interface DeskRun {
+  readonly run: string;
+  readonly template: string;
+  readonly at: Date;
+  /** The runtime's word for how it stands; `sent` while the catalog says nothing of it, `held` or `refused` when it never ran. */
+  readonly state: string;
+  readonly made: readonly Act[];
+  readonly moved: number;
+}
+
+/** The reader's job runs since they last looked at them, newest first. */
+export async function runsSince(ctx: AppContext, p: Principal): Promise<DeskRun[]> {
+  if (p.viewAs) return [];
+  const fires = await ctx.db.query<{ run: string; template: string; at: Date; held: string | null; refused: string | null }>(
+    `select f.run, i.template, f.at, f.held, f.refused from job_fires f join job_installs i on i.id = f.install_id
+      where f.org_id = $1 and f.person = $2 and f.at > coalesce((select at from desk_looks where user_id = $2), now() - interval '7 days')
+      order by f.at desc limit $3`,
+    [p.orgId, p.userId, ACTS_SHOWN],
+  );
+  if (!fires.length) return [];
+  const [acts, catalog] = await Promise.all([ctx.db.query<ActRow>('select * from job_acts where person = $1 and run = any($2::text[]) order by at', [p.userId, fires.map((f) => f.run)]), jobRuns(ctx, p.orgId)]);
+  const stateOf = new Map((catalog?.rows ?? []).filter((r) => r.run).map((r) => [r.run!, r.state]));
+  const out: DeskRun[] = [];
+  for (const f of fires) {
+    const mine = acts.filter((a) => a.run === f.run);
+    out.push({ run: f.run, template: f.template, at: f.at, state: f.refused ? 'refused' : f.held ? 'held' : (stateOf.get(f.run) ?? 'sent'), made: await shown(ctx.db, mine.filter((a) => a.kind === 'made')), moved: mine.filter((a) => a.kind === 'moved').length });
+  }
+  return out;
+}
+
+/** The reader has seen their runs: the Desk lists only later ones from here. */
+export async function look(db: Db, p: Principal): Promise<void> {
+  await db.query('insert into desk_looks (user_id, at) values ($1, now()) on conflict (user_id) do update set at = excluded.at', [realUserId(p)]);
+}
+
+async function mine(db: Db, p: Principal, id: string): Promise<ActRow> {
+  const a = await maybe<ActRow>(db, 'select * from job_acts where id = $1 and org_id = $2', [id, p.orgId]);
+  if (!a || a.person !== p.userId || p.viewAs) throw notFound('act');
+  if (!inSession(p)) throw forbidden('an act is undone or dismissed by its person, in their own session');
+  if (a.undone_at || a.dismissed_at) throw new HttpError(409, `this act was already ${a.undone_at ? 'undone' : 'dismissed'}`);
+  return a;
+}
+
+/** Undoes a move as the person's own act: the thing goes back where it came from. */
+export async function undoAct(ctx: AppContext, p: Principal, id: string, who: string): Promise<{ href: string }> {
+  const a = await mine(ctx.db, p, id);
+  if (a.kind !== 'moved' || !a.undo) throw new HttpError(409, 'only a move is undone');
+  if ('text' in a.undo) {
+    const home = await passageBack(ctx, p, a.workspace_id, a.undo);
+    await undone(ctx, p, a);
+    return { href: `/w/${encodeURIComponent(home.slug)}?tab=journal&day=${a.undo.day}` };
+  }
+  const doc = await documentById(ctx.db, a.thing.slice('document:'.length));
+  if (!doc) throw notFound('the thing it moved');
+  await requireWorkspaceById(ctx.db, p, doc.workspace_id, 'author');
+  const back = await requireWorkspaceById(ctx.db, p, a.undo.workspace, 'author');
+  const moved = await moveDocument(ctx, { orgId: p.orgId, userId: p.userId, who, surface: p.surface, inSession: true }, doc, { workspace: back, slug: a.undo.slug });
+  await undone(ctx, p, a);
+  return { href: `/w/${encodeURIComponent(back.slug)}/${encodeURIComponent(moved.slug)}` };
+}
+
+async function undone(ctx: AppContext, p: Principal, a: ActRow): Promise<void> {
+  await ctx.db.query('update job_acts set undone_at = now() where id = $1', [a.id]);
+  ctx.metrics.jobActs.add(1, { template: a.template, outcome: 'undone' });
+  ctx.log.info('job.act.undone', { act: a.id, template: a.template, by: p.userId });
+}
+
+/** Dismisses an act: it stays as the job left it, and leaves the Desk. */
+export async function dismissAct(ctx: AppContext, p: Principal, id: string): Promise<void> {
+  const a = await mine(ctx.db, p, id);
+  await ctx.db.query('update job_acts set dismissed_at = now() where id = $1', [a.id]);
+  ctx.metrics.jobActs.add(1, { template: a.template, outcome: 'dismissed' });
+  ctx.log.info('job.act.dismissed', { act: a.id, template: a.template, by: p.userId });
+}
+
+/** What became of a template's moves: how many it made, and how many a person undid or dismissed. The rest stand, accepted. */
+export interface ActCount {
+  readonly moved: number;
+  readonly undone: number;
+  readonly dismissed: number;
+}
+
+export async function actCounts(db: Db, orgId: string): Promise<Map<string, ActCount>> {
+  const rows = await db.query<{ template: string; moved: number; undone: number; dismissed: number }>(
+    "select template, count(*)::int as moved, count(undone_at)::int as undone, count(dismissed_at)::int as dismissed from job_acts where org_id = $1 and kind = 'moved' group by template",
+    [orgId],
+  );
+  return new Map(rows.map((r) => [r.template, { moved: r.moved, undone: r.undone, dismissed: r.dismissed }]));
+}

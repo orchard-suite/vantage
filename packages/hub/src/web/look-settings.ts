@@ -194,6 +194,7 @@ ${themeSkins('.st-skin-light', '.st-skin-dark')}
 .st-jf label:has(textarea){grid-column:1/-1}
 .st-jf .btn{justify-self:start}
 .st-jm{margin-top:6px}.st-jm summary{cursor:pointer;color:var(--accent-ink);font-size:var(--fs-s)}.st-jm .st-jf{padding:8px 0 0}
+.st-jp{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px}.st-jp>span{font-size:var(--fs-s);color:var(--muted);text-transform:capitalize}
 .st-ok{color:var(--ok-ink)}
 .st-jmeter{display:flex;flex-direction:column;gap:4px;min-width:0;width:100%}.st-jsum{display:flex;align-items:center;gap:8px}.st-jmeter small{color:var(--muted);font-size:var(--fs-s)}
 .st-note[role]{padding:0 0 12px}

@@ -37,6 +37,22 @@ answer (step 2), and a copy kept anywhere else goes stale.
   registry, in the program's own workspace, where its diagrams live. A
   program with no workspace gets one first (`vantage_workspaces`), and a
   registry that sits elsewhere moves there with `vantage_move`.
+- **Personal**: the decision is about the person alone: how their own
+  agents treat them, their own routines and projects ("talk to me in
+  short sentences"). Use the registry in their personal workspace (`~`);
+  create one there when it has none (VAN-0008).
+
+**Ask when the scope is not plain.** A person who leads a team or a
+department decides mostly for it, and now and then for themselves. When
+they may write records in more than one scope and the conversation does
+not settle which, ask before you write: "Is this for yourself, or for
+<scope>?", naming the scopes that fit. File to a program, team, or
+department only when you are sure the decision is for it.
+
+Before shaping a program's decision, read what is in flight there: the
+session hook names each claimed item and the records it follows
+(VAN-5023). A new record that touches the same ground names those
+records in `related` or `amends`.
 
 A decision is written once, in the registry of the narrowest scope it is
 true for, and it stays there unless it needs a higher scope's authority:

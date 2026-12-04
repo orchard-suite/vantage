@@ -7,7 +7,9 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { requireWorkspace } from '../authz.ts';
+import { requireWorkspace, type WorkspaceRow } from '../authz.ts';
+import { inSession, mayGo } from '../areas/area.ts';
+import { maybe } from '../db/db.ts';
 import { audit } from '../audit.ts';
 import { requireRegistry } from './read.ts';
 import { rebuildStandards } from '../standards/publish.ts';
@@ -17,6 +19,8 @@ export async function moveRegistry(ctx: AppContext, p: Principal, who: string, p
   const to = await requireWorkspace(ctx.db, p, toSlug, 'author');
   const records = Number((await ctx.db.query<{ n: number }>('select count(*)::int as n from decisions where registry_id = $1', [row.id]))[0]!.n);
   if (to.id === row.workspace_id) return { prefix: row.prefix, from: workspace, to: to.slug, records };
+  const leaving = await maybe<WorkspaceRow>(ctx.db, 'select * from workspaces where id = $1', [row.workspace_id]);
+  if (leaving) mayGo({ userId: p.userId, inSession: inSession(p) }, `registry ${row.prefix}`, leaving, to);
   await ctx.db.transaction(async (tx) => {
     await tx.query('update decision_registries set workspace_id = $2 where id = $1', [row.id, to.id]);
     const details = { registryId: row.id, prefix: row.prefix, from: row.workspace_id, to: to.id, records };

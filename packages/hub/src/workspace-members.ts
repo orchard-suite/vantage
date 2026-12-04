@@ -16,6 +16,7 @@ import { requireWorkspace } from './authz.ts';
 import { randomId } from './crypto.ts';
 import { maybe, type Db } from './db/db.ts';
 import { normalEmail, userByEmail } from './library/invites.ts';
+import { alone } from './areas/area.ts';
 
 export const MemberSchema = z
   .object({
@@ -46,6 +47,7 @@ async function setGrant(tx: Db, orgId: string, workspaceId: string, kind: 'user'
 
 export async function setMembers(ctx: AppContext, p: Principal, slug: string, members: readonly Member[], replace = false): Promise<MembersAnswer> {
   const ws = await requireWorkspace(ctx.db, p, slug, 'author', { over: 'membership' });
+  alone(ws);
   let granted = 0;
   let invited = 0;
   let removed = 0;

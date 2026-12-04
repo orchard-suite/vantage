@@ -33,6 +33,7 @@ import { rebuildStandards } from '../standards/publish.ts';
 import { checkDocument, refuseErrors } from './check.ts';
 import { addressHeld, syncParts } from '../identity/things.ts';
 import { checkStewards, indexGlossary } from '../glossary/store.ts';
+import { recordAct } from '../desk/acts.ts';
 
 
 export interface SaveInput {
@@ -159,6 +160,8 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
       await tx.query('insert into documents (id, org_id, workspace_id, name, slug, created_by) values ($1, $2, $3, $4, $5, $6)', [id, input.orgId, input.workspaceId, name, slug, input.authorUserId]);
       doc = (await maybe<DocumentRow>(tx, 'select * from documents where id = $1', [id]))!;
       log.info('save.document.created', { documentId: id, slug });
+      // A document a job's run makes shows on its person's Desk (VAN-5022).
+      if (input.writer) await recordAct(ctx, tx, input.writer, { kind: 'made', title: name, thing: `document:${id}`, workspaceId: input.workspaceId });
     }
     const hash = await sha256(JSON.stringify(attachments.length ? { yaml, imports, attachments: attachments.map((a) => [a.path, a.hash]) } : { yaml, imports }));
     if (head && head.hash === hash && JSON.stringify(input.pins ?? head.pins) === JSON.stringify(head.pins)) {

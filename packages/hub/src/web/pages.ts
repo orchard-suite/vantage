@@ -29,7 +29,7 @@ import { itemsOfRecord } from '../decisions/items.ts';
 import { listComments, mentionTokens, onRecord } from '../comments.ts';
 import { COMMENT_SCRIPT } from './record-page.ts';
 import { mayRule, waits } from '../decisions/rule.ts';
-import { isAgent } from '../auth/principal.ts';
+import { isAgent, realUserId } from '../auth/principal.ts';
 import { RULE_SCRIPT, keysOf, recordMarkdown } from './decisions-page.ts';
 import { decisionBody } from './record-view.ts';
 import { linksFor } from '../text/links.ts';
@@ -181,7 +181,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const analytics = tab === 'analytics' && kinds.length ? await analyticsView(ctx, p, workspace.slug, c.req.query('p')) : undefined;
     const analyticsKind = analytics ? kinds.find((k) => k.prefix === c.req.query('kind')) : undefined;
     const workCount = kinds.length ? (await findItems(ctx, p, { kinds: kinds.map((k) => k.prefix), limit: 1 })).total : undefined;
-    const journal = tab === 'journal' ? await journalView(ctx, workspace, c.req.query()) : undefined;
+    const journal = tab === 'journal' ? await journalView(ctx, workspace, c.req.query(), realUserId(p)) : undefined;
     const [scope, program] = await Promise.all([workspaceScope(ctx, p.orgId, workspace.scope), workspaceScope(ctx, p.orgId, workspace.program)]);
     const source = await mirrorView(ctx, workspace);
     const csrf = c.get('csrf');

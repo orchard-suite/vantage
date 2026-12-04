@@ -17,6 +17,7 @@ import { floorCard, money } from './floor-card.ts';
 import { spendOf, type FloorRun } from '../floor/read.ts';
 import { RAIL } from './shell-rail.ts';
 import { askerLine } from './desk-stage.ts';
+import { jobsSection, type DeskJobs } from './desk-jobs.ts';
 import { plural } from './library.ts';
 import { loadText } from '../people/load.ts';
 import type { NotificationRow } from '../notify/notify.ts';
@@ -56,6 +57,8 @@ export interface DeskView {
   readonly floor: DeskFloor;
   /** What the hub told the reader lately. */
   readonly told?: readonly NotificationRow[];
+  /** What jobs did for the reader (VAN-5022). */
+  readonly jobs?: DeskJobs;
   readonly tab: DeskTab;
   /** The open row's id. */
   readonly open?: string;
@@ -116,12 +119,12 @@ function tabs(d: Desk, tab: DeskTab): string {
 }
 
 /** The Floor column: the reader's agents at work now, then the ones that stopped before they finished, each as the Floor card. */
-export function floorColumn(f: DeskFloor): string {
+export function floorColumn(f: DeskFloor, jobs = ''): string {
   const spend = spendOf([...f.working, ...f.stopped]).map((x) => money(x.amount, x.currency)).join(', ');
   const head = `<header class="df-head">${ico('floor', 16)}<h2>Floor</h2><span>${f.working.length ? `${f.working.length} at work` : 'nobody at work'}</span>${spend ? `<span class="df-spend">${escapeHtml(spend)}</span>` : ''}<a class="link" href="${RAIL.floor}">All runs</a></header>`;
   const cards = (runs: readonly FloorRun[]): string => (runs.length ? `<div class="fcards">${runs.map((r) => floorCard(r, { reader: f.reader })).join('')}</div>` : '');
   const none = !f.working.length && !f.stopped.length ? '<p class="df-none">No agents are working. Open an item and hand it to an agent.</p>' : '';
-  return `<aside class="df" aria-label="Floor" data-live="floor">${head}${cards(f.working)}${f.stopped.length ? `<h3 class="df-sub">Stopped before it finished</h3>${cards(f.stopped)}` : ''}${none}</aside>`;
+  return `<aside class="df" aria-label="Floor" data-live="floor">${jobs}${head}${cards(f.working)}${f.stopped.length ? `<h3 class="df-sub">Stopped before it finished</h3>${cards(f.stopped)}` : ''}${none}</aside>`;
 }
 
 export function deskBody(v: DeskView): string {
@@ -136,5 +139,5 @@ export function deskBody(v: DeskView): string {
   const empty = list.length ? '' : `<p class="dq-none">${v.tab === 'all' ? 'Nothing waits on you.' : v.tab === 'mentioned' ? 'No mentions here.' : `Nothing to ${LANE_WORD[v.tab as Lane].toLowerCase()}.`}</p>`;
   const load = v.mine.load.open ? `<p class="dq-load${v.mine.load.over ? ' over' : ''}" title="Your open items, against how fast you usually finish.">${escapeHtml(`Your load: ${loadText(v.mine.load)}${v.mine.load.over ? '. More than you usually finish soon.' : ''}`)}</p>` : '';
   const queue = `<section class="dq" aria-label="Queue" data-live="queue">${head}${tabs(d, v.tab)}${filter}${list.length > 1 ? '<h2 class="dq-next">Up next</h2>' : ''}<ol class="dq-list" aria-label="${escapeHtml(v.tab === 'all' ? 'Everything that waits on you' : v.tab === 'mentioned' ? 'Mentions, no reply needed' : LANE_WORD[v.tab])}">${list.map((r) => row(r, v.tab, v.open, now)).join('')}</ol>${empty}${note}${elsewhere}${v.tab === 'all' ? toldSection(v.told ?? [], now) : ''}${load}</section>`;
-  return `<div class="desk" data-tab="${escapeHtml(v.tab)}"><div class="ds" id="desk-stage" aria-live="polite">${v.stage}</div>${queue}${floorColumn(v.floor)}</div>`;
+  return `<div class="desk" data-tab="${escapeHtml(v.tab)}"><div class="ds" id="desk-stage" aria-live="polite">${v.stage}</div>${queue}${floorColumn(v.floor, v.jobs ? jobsSection(v.jobs, now) : '')}</div>`;
 }

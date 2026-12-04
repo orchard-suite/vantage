@@ -13,7 +13,7 @@ const dollars = (n: number): string => `$${n.toFixed(2)}`;
 
 function trigger(i: MeteredInstall): string {
   const t = i.trigger;
-  return t.on === 'journal' ? 'journal day' : t.on === 'schedule' ? `schedule ${t.cron}` : `items ${t.events.join(', ')}${t.kinds?.length ? ` of ${t.kinds.join(', ')}` : ''}`;
+  return t.on === 'journal' ? 'journal day' : t.on === 'schedule' ? `schedule ${t.cron}` : t.on === 'times' ? `times picked${t.each ? '' : ', when something changed'}` : `items ${t.events.join(', ')}${t.kinds?.length ? ` of ${t.kinds.join(', ')}` : ''}`;
 }
 
 function state(i: MeteredInstall): string {

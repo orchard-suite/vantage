@@ -119,6 +119,16 @@ export const DESK_CSS = `
 .df .fcards{grid-template-columns:minmax(0,1fr)}
 .df-sub{margin:8px 0 0;font:var(--w-medium) var(--fs-s) var(--font);color:var(--muted)}
 .df-none{margin:0;color:var(--muted);font-size:var(--fs-s);line-height:1.5}
+.dj{display:flex;flex-direction:column;gap:8px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.dj-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.dj-run,.dj-act{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--panel);font-size:var(--fs-s)}
+.dj-top{display:flex;align-items:center;gap:8px;min-width:0}
+.dj-top time{margin-left:auto;color:var(--muted);white-space:nowrap}
+.dj-top .link{min-width:0;overflow-wrap:anywhere}
+.dj-made{display:flex;flex-wrap:wrap;gap:4px 10px}
+.dj-by,.dj-n{color:var(--muted)}
+.dj-acts{display:flex;gap:6px}
+.dj-seen{align-self:flex-start}
 @container main (max-width:1279px){.desk{grid-template-columns:minmax(300px,380px) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,auto);grid-template-areas:"q s" "f s"}.df{max-height:42dvh;border-left:0;border-right:1px solid var(--line);border-top:1px solid var(--line)}}
 @container main (max-width:899px){
 .main:has(>.wrap>.desk){height:auto}

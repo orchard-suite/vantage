@@ -42,7 +42,7 @@ const EDIT = z.object({
   old: z.string().optional().describe('Text to replace, exactly as it stands; it must be there once'),
   new: z.string().optional().describe('The text that takes its place; empty removes it'),
   all: z.boolean().optional().describe('Replace every occurrence of old'),
-  op: z.enum(['set', 'add', 'remove']).optional().describe('For a document\'s YAML, a change by path in place of old and new'),
+  op: z.enum(['set', 'add', 'remove', 'before', 'after']).optional().describe('In place of old: by path in YAML, by part in Markdown'),
   path: z.string().optional().describe('nodes.api.subtitle, views.context.title, relations.0: an item is found by its id, a node also by the slug of its name'),
   value: z.unknown().optional(),
 });

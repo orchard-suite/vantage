@@ -173,6 +173,38 @@ export async function rememberRead(db: Db, p: Principal, t: Pick<Thing, 'version
   await db.query('insert into run_reads (org_id, run, thing, version, at) values ($1, $2, $3, $4, now()) on conflict (org_id, run, thing) do update set version = excluded.version, at = excluded.at', [p.orgId, runOf(p), t.versionKey, version]);
 }
 
+/** Line ranges, first to last, inclusive. */
+type Spans = readonly (readonly [number, number])[];
+
+/** Joins ranges that touch or overlap, in order. */
+export function mergeSpans(spans: Spans): [number, number][] {
+  const out: [number, number][] = [];
+  for (const [from, to] of [...spans].sort((a, b) => a[0] - b[0])) {
+    const last = out[out.length - 1];
+    if (last && from <= last[1] + 1) last[1] = Math.max(last[1], to);
+    else out.push([from, to]);
+  }
+  return out;
+}
+
+/**
+ * Keeps the lines a run read of a thing at one version. Reads in pages at
+ * one version that together cover every line are a whole read, kept as the
+ * version the run read; a read at a newer version starts the tally again.
+ */
+export async function rememberLines(db: Db, p: Principal, t: Pick<Thing, 'key' | 'versionKey'>, version: string, from: number, to: number, total: number): Promise<void> {
+  const run = runOf(p);
+  const had = await maybe<{ version: string; spans: Spans }>(db, 'select version, spans from run_read_spans where org_id = $1 and run = $2 and thing = $3', [p.orgId, run, t.key]);
+  const spans = mergeSpans([...(had?.version === version ? had.spans : []), [from, to]]);
+  const whole = spans.length === 1 && spans[0]![0] <= 1 && spans[0]![1] >= total;
+  if (whole) {
+    await db.query('delete from run_read_spans where org_id = $1 and run = $2 and thing = $3', [p.orgId, run, t.key]);
+    await rememberRead(db, p, t, version);
+    return;
+  }
+  await db.query('insert into run_read_spans (org_id, run, thing, version, spans, at) values ($1, $2, $3, $4, $5, now()) on conflict (org_id, run, thing) do update set version = excluded.version, spans = excluded.spans, at = excluded.at', [p.orgId, run, t.key, version, JSON.stringify(spans)]);
+}
+
 /** Keeps a whole read of whatever thing an address names, when it is one a lease can hold. */
 export async function keepRead(ctx: AppContext, p: Principal, a: Address, version: string): Promise<void> {
   const t = await thingAt(ctx, p, a);
@@ -188,5 +220,6 @@ export async function versionRead(db: Db, p: Principal, t: Pick<Thing, 'versionK
 export async function pruneLeases(db: Db, orgId: string): Promise<number> {
   const leases = await db.query<{ thing: string }>('delete from leases where org_id = $1 and until <= now() returning thing', [orgId]);
   const reads = await db.query<{ thing: string }>(`delete from run_reads where org_id = $1 and at <= now() - ($2::int * interval '1 hour') returning thing`, [orgId, READ_HOURS]);
-  return leases.length + reads.length;
+  const spans = await db.query<{ thing: string }>(`delete from run_read_spans where org_id = $1 and at <= now() - ($2::int * interval '1 hour') returning thing`, [orgId, READ_HOURS]);
+  return leases.length + reads.length + spans.length;
 }

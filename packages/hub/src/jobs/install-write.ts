@@ -1,7 +1,7 @@
 /**
  * The acts on job installs (VAN-3106). An org admin installs a job template
- * into one workspace, on request, and nothing is installed by default or
- * passed down. A workspace job's owner (or an admin) turns it on and sets
+ * into one workspace it fits, on request, or into every workspace of a kind
+ * with a rule (VAN-3112, rules.ts); nothing is installed by default. A workspace job's owner (or an admin) turns it on and sets
  * how it acts; a personal job names its people, and only each of them
  * turns it on for themselves, or an admin, whose act the history keeps as
  * theirs and for whom. A person whose job acts as them passes through the
@@ -23,6 +23,9 @@ import { ACTS, appendInstall, heldWorkspace, installById, INSTALLS, JOB_EVENTS, 
 import { jobRunner } from './runner.ts';
 import { visibleInstall } from './view.ts';
 import { jobTemplate, type JobTemplate } from './templates.ts';
+import { checkValues, templateFits, TIMES, type Values } from './fit.ts';
+import { OWN } from './fence.ts';
+import { BACKGROUND_WRITERS } from '../journal/writers.ts';
 
 /** The state a request an install answers moves to. */
 export const REQUEST_DONE = 'accepted';
@@ -61,8 +64,18 @@ const requireAdmin = (p: Principal): void => {
   if (!p.admin) throw forbidden(ADMIN_ONLY);
 };
 
-/** A trigger checked against the job's mode: a journal day starts only a personal job, and a schedule needs a valid cron. */
-function triggerOf(t: z.output<typeof TriggerSchema> | undefined, mode: Install['mode']): JobTrigger {
+/**
+ * A trigger checked against the template: one that offers times runs at
+ * the times each person picks (VAN-3112), so no other trigger is set for
+ * it; a journal day starts only a personal job, and a schedule needs a
+ * valid cron.
+ */
+export function triggerOf(t: z.output<typeof TriggerSchema> | undefined, template: Pick<JobTemplate, 'mode' | 'options' | 'each' | 'name'>): JobTrigger {
+  const mode = template.mode;
+  if (template.options.some((o) => o.name === TIMES)) {
+    if (t) throw badRequest(`${template.name} runs at the times each person picks; it takes no trigger`);
+    return { on: 'times', each: template.each };
+  }
   if (!t) return mode === 'personal' ? { on: 'journal' } : { on: 'item', events: ['created', 'moved'] };
   if (t.on === 'journal') {
     if (mode !== 'personal') throw badRequest("a journal day starts only a personal job: it is one person's day");
@@ -86,7 +99,7 @@ async function modelOf(ctx: AppContext, orgId: string, model: string | null | un
 }
 
 /** The template, read again from the catalog. */
-async function templateOf(ctx: AppContext, p: Principal, name: string): Promise<JobTemplate> {
+export async function templateOf(ctx: AppContext, p: Principal, name: string): Promise<JobTemplate> {
   const read = await jobTemplate(ctx, p, name);
   if (!read) throw new HttpError(503, 'this hub reads no catalog (CATALOG_ASK), so it has no job templates to install');
   if (read.error) throw new HttpError(502, `The catalog did not answer: ${read.error}`);
@@ -142,28 +155,42 @@ export async function installJob(ctx: AppContext, p: Principal, input: InstallIn
   requireAdmin(p);
   const ws = await liveWorkspace(ctx, p.orgId, input.workspace);
   const template = await templateOf(ctx, p, input.template);
+  const request = input.request ? await requestOf(ctx, p, input.request) : null;
+  const made = await installInto(ctx, p, ws, template, input, { request });
+  if (request) {
+    const moved = await move(ctx, p, request, { to: REQUEST_DONE, note: `Installed as ${INSTALLS}/${made.id} in ${ws.slug}.` }, `install:${made.id}`).catch(async (err: unknown) => {
+      // The request could not move: the install it answers goes too, so approving stays one act.
+      await removeInstall(ctx, p, made.id);
+      throw err;
+    });
+    ctx.log.info('jobs.install.request', { install: made.id, request, status: moved.status });
+  }
+  return made;
+}
+
+/** How one install is made: from a request, or by a rule for every workspace of a kind. */
+export interface Made {
+  readonly request?: string | null;
+  readonly rule?: string;
+}
+
+/** Installs a template into one workspace it fits, off. The rules' installs and an admin's own go through here. */
+export async function installInto(ctx: AppContext, p: Principal, ws: WorkspaceRow, template: JobTemplate, input: SettingsInput & { readonly people?: readonly string[] | undefined }, made: Made = {}): Promise<Install> {
+  if (!templateFits(template.fits, ws)) throw badRequest(`${template.name} fits ${template.fits.join(', ')}; ${ws.slug} is none of them (VAN-3112)`);
   const mode = template.mode;
   if (mode === 'workspace' && input.people?.length) throw badRequest(`${template.name} is a workspace job: it works for no one person, so it names no people`);
   const people = mode === 'personal' ? await peopleOf(ctx, ws, input.people?.length ? input.people : ws.kind === 'personal' ? [await addressOf(ctx, ws.owner_user_id)] : []) : [];
   if (mode === 'personal' && !people.length) throw badRequest(`${template.name} is a personal job: name the people it serves (people), each of whom turns it on for themselves`);
-  const settings: Settings = { acts: input.acts ?? 'suggest', model: (await modelOf(ctx, p.orgId, input.model)) ?? null, budget: input.budget ?? null, guidance: input.guidance ?? '', trigger: triggerOf(input.trigger, mode) };
-  const request = input.request ? await requestOf(ctx, p, input.request) : null;
+  const settings: Settings = { acts: input.acts ?? 'suggest', model: (await modelOf(ctx, p.orgId, input.model)) ?? null, budget: input.budget ?? null, guidance: input.guidance ?? '', trigger: triggerOf(input.trigger, template) };
+  const request = made.request ?? null;
   const id = newInstallId();
-  const made = await ctx.db.transaction(async (tx) => {
+  const installed = await ctx.db.transaction(async (tx) => {
     const there = await tx.query('select id from job_installs where workspace_id = $1 and template = $2 and removed_at is null for update', [ws.id, template.name]);
     if (there.length) throw conflict(`${template.name} is already installed in ${ws.slug}; change that install's settings instead`);
-    return appendInstall(tx, p.orgId, id, undefined, { type: 'installed', workspaceId: ws.id, template: template.name, mode, people, request, ...settings }, p);
+    return appendInstall(tx, p.orgId, id, undefined, { type: 'installed', workspaceId: ws.id, template: template.name, mode, people, request, rule: made.rule ?? null, options: template.options, fence: template.fence, ...settings }, p);
   });
-  if (request) {
-    const moved = await move(ctx, p, request, { to: REQUEST_DONE, note: `Installed as ${INSTALLS}/${id} in ${ws.slug}.` }, `install:${id}`).catch(async (err: unknown) => {
-      // The request could not move: the install it answers goes too, so approving stays one act.
-      await removeInstall(ctx, p, id);
-      throw err;
-    });
-    ctx.log.info('jobs.install.request', { install: id, request, status: moved.status });
-  }
-  ctx.log.info('jobs.installed', { install: id, template: template.name, workspace: ws.slug, mode, people: people.length });
-  return made;
+  ctx.log.info('jobs.installed', { install: id, template: template.name, workspace: ws.slug, mode, people: people.length, rule: made.rule ?? null });
+  return installed;
 }
 
 async function addressOf(ctx: AppContext, userId: string | null): Promise<string> {
@@ -205,7 +232,7 @@ export async function changeInstall(ctx: AppContext, p: Principal, id: string, i
       ...(model !== undefined && model !== at.model ? { model } : {}),
       ...(input.budget !== undefined && input.budget !== at.budget ? { budget: input.budget } : {}),
       ...(input.guidance !== undefined && input.guidance !== at.guidance ? { guidance: input.guidance } : {}),
-      ...(input.trigger !== undefined ? { trigger: triggerOf(input.trigger, at.mode) } : {}),
+      ...(input.trigger !== undefined ? { trigger: triggerOf(input.trigger, { name: at.template, mode: at.mode, options: at.options, each: false }) } : {}),
     };
     if (Object.keys(terms).length) at = await appendInstall(tx, p.orgId, id, at, { type: 'changed', ...terms }, p);
     if (input.people !== undefined) {
@@ -258,7 +285,37 @@ async function flip(ctx: AppContext, p: Principal, id: string, on: boolean, pers
     const x = install.people.find((y) => y.user === person);
     if (!x) throw forbidden(`${install.template} does not name that person`);
     if (x.on === on) return install;
+    // A job fenced to its person's own space moves journal passages for them, so turning it on lets background runs write their journals (VAN-2024, VAN-2018).
+    if (on && install.fence === OWN) {
+      await tx.query(
+        "update workspaces w set settings = w.settings || jsonb_build_object($3::text, 'on') where w.org_id = $1 and w.owner_user_id = $2 and w.disabled_at is null and (w.kind = 'personal' or w.area_of is not null)",
+        [p.orgId, person, BACKGROUND_WRITERS],
+      );
+    }
     return appendInstall(tx, p.orgId, id, install, { type: 'switched', on, person: person! } satisfies InstallData, p);
+  });
+}
+
+/**
+ * Picks values for a job's settings (VAN-3112): a personal job's person
+ * their own, or an admin for them; a workspace job's owner, or an admin,
+ * for the workspace.
+ */
+export async function setValues(ctx: AppContext, p: Principal, id: string, values: Values, person?: string): Promise<Install> {
+  const found = await visibleInstall(ctx, p, id);
+  const problem = checkValues(found.options, values);
+  if (problem) throw badRequest(problem);
+  const userId = found.mode === 'personal' ? (person ? await userByAddress(ctx, p.orgId, person) : p.userId) : undefined;
+  if (found.mode === 'workspace' && person) throw badRequest('a workspace job holds one set of values for the workspace; it takes no person');
+  if (userId !== undefined && userId !== p.userId && !p.admin) throw forbidden('only the person a personal job serves picks its values, or an org admin');
+  return ctx.db.transaction(async (tx) => {
+    const { install, ws } = await forChange(tx, p.orgId, id);
+    if (userId === undefined) {
+      if (!isWorkspaceOwner(p, ws)) throw forbidden(`only ${ws.slug}'s owner or an org admin picks its workspace jobs' values`);
+      return appendInstall(tx, p.orgId, id, install, { type: 'valued', values }, p);
+    }
+    if (!install.people.some((x) => x.user === userId)) throw forbidden(`${install.template} does not name ${person ?? 'you'}; an org admin names whom it serves`);
+    return appendInstall(tx, p.orgId, id, install, { type: 'valued', values, person: userId }, p);
   });
 }
 
