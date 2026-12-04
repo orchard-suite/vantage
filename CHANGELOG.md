@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.159.0](https://github.com/orchard-suite/vantage/compare/v4.158.2...v4.159.0) (2026-12-04)
+
+### Features
+
+* **vantage:** keep a fenced run's report in its area ([2eb3f49](https://github.com/orchard-suite/vantage/commit/2eb3f49e63cd7aa89621381e0bff399d3d8bba25))
+
 ## [4.158.2](https://github.com/orchard-suite/vantage/compare/v4.158.1...v4.158.2) (2026-12-04)
 
 ### Bug Fixes
