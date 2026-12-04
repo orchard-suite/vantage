@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.147.2](https://github.com/orchard-suite/vantage/compare/v4.147.1...v4.147.2) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** a failed slide says when chromium spoke ([d3352f8](https://github.com/orchard-suite/vantage/commit/d3352f8145f16904e3f3f3515b39dd553ab167fc))
+
 ## [4.147.1](https://github.com/orchard-suite/vantage/compare/v4.147.0...v4.147.1) (2026-12-04)
 
 ### Bug Fixes
