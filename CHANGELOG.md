@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.143.1](https://github.com/orchard-suite/vantage/compare/v4.143.0...v4.143.1) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** a copy draws only what it borrows ([c109c7d](https://github.com/orchard-suite/vantage/commit/c109c7db2dafd1dba1ed5f9089db0c0250fcda91))
+
 ## [4.143.0](https://github.com/orchard-suite/vantage/compare/v4.142.0...v4.143.0) (2026-12-04)
 
 ### Features
