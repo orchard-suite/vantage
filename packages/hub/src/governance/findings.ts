@@ -5,7 +5,7 @@
  */
 import type { Db } from '../db/db.ts';
 import { personNamed } from '../decisions/owner.ts';
-import type { Policy } from '../decisions/policy.ts';
+import type { Policy } from '../decisions/policy-schema.ts';
 import type { LayerView, WaitingView, WorkspaceRule } from './model.ts';
 
 export const FINDING_KINDS = ['no-rulers', 'unknown-ruler', 'empty-team', 'stale-deputy', 'waiting-long', 'admin-rulings', 'self-rule', 'agents-rule', 'held-under-lock'] as const;

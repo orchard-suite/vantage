@@ -8,7 +8,8 @@
 import type { Db } from '../db/db.ts';
 import { dayOf } from '../day.ts';
 import { agentLabels } from '../auth/agents.ts';
-import { TICKET_NOT_CLOSED, TICKET_UNREADABLE, parseTicket } from '../tracking/tickets.ts';
+import { parseTicket } from '../tracking/tickets.ts';
+import { TICKET_NOT_CLOSED, TICKET_UNREADABLE } from '../tracking/sql-rules.ts';
 import { forecastOf } from '../forecast/plan.ts';
 import { NOT_WORK } from '../forecast/not-work.ts';
 import { scopeName } from '../standards/model.ts';

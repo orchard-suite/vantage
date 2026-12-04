@@ -28,7 +28,8 @@ import { lineage } from '../scopes/repo.ts';
 import { boundAgent } from '../tracking/standing.ts';
 import { personNamed, scopeOwner, workspaceScope } from './owner.ts';
 import { authorityOf } from './authority.ts';
-import { chainOf, heldChain, PolicySchema, policyRows, setLayerPolicy, type Layer, type Policy } from './policy.ts';
+import { chainOf, heldChain, policyRows, setLayerPolicy, type Layer } from './policy.ts';
+import { PolicySchema, type Policy } from './policy-schema.ts';
 import { whoOf } from './write.ts';
 
 /** The address of every ruling policy and deputy. */

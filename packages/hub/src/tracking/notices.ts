@@ -13,10 +13,8 @@ import { rootOf, stateOf, type KindDef } from './kinds.ts';
 import { workedBefore, type Members } from './gate.ts';
 import { dueOf } from './due.ts';
 import type { EventData, ItemState, Owner } from './state.ts';
+import type { ItemNoticeKind } from './notice-kinds.ts';
 
-/** The kinds of notification an item event makes. A mention in a note shares its kind with a mention in a comment. */
-export const ITEM_NOTICE_KINDS = ['assigned', 'delegated', 'waiting', 'question', 'answered', 'mention', 'due-soon', 'overdue', 'lapsed', 'refused', 'insight', 'proof'] as const;
-export type ItemNoticeKind = (typeof ITEM_NOTICE_KINDS)[number];
 
 export interface Notice {
   readonly kind: ItemNoticeKind;

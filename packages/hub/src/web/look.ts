@@ -12,11 +12,16 @@ import { SPACE_CSS } from './look-space.ts';
 import { ROOM_CSS } from './look-room.ts';
 import { RECORDS_CSS } from './look-records.ts';
 import { CASE_CSS } from './look-case.ts';
+import { RUNS_CSS } from './item-runs-view.ts';
 import { API_CSS } from './look-api.ts';
 import { BRAND_CSS } from './look-brand.ts';
 import { NEW_CSS } from './look-new.ts';
 import { DECISIONS_CSS } from './look-decisions.ts';
 import { WORK_CSS } from './work-page.ts';
+import { WORK_VIEWS_CSS } from './work-views.ts';
+import { WORK_BULK_CSS } from './work-bulk.ts';
+import { WORK_EVIDENCE_CSS } from './work-evidence.ts';
+import { LIST_CSS } from './list/look.ts';
 import { GOAL_CSS, ITEM_CSS } from './look-item.ts';
 import { CRITERIA_CSS } from './criteria-view.ts';
 import { AGENTS_CSS } from './look-agents.ts';
@@ -24,6 +29,7 @@ import { FLOOR_CARD_CSS } from './look-floor.ts';
 import { ANALYTICS_CSS } from './look-analytics.ts';
 import { TIME_CSS } from './look-time.ts';
 import { FLOW_CSS } from './flow-page.ts';
+import { RAIL_CSS } from '../flow/svg.ts';
 import { ADMIN_CSS } from './look-admin.ts';
 import { LOAD_CSS } from './look-load.ts';
 import { STYLE_BUILDER_CSS } from './style-builder.ts';
@@ -44,7 +50,11 @@ export const BRAND_BASE = '/assets/brand/';
  * choices, menus: packages/render/src/kit.ts), then what only these pages
  * need. A part that two surfaces use belongs in the kit, not here.
  */
-export const SHELL_CSS = `${tokenCss('system')}${chromeFontCss(FONT_BASE)}${kitCss('system')}
+let shell: string | undefined;
+
+/** The whole page CSS: the tokens, the kit, and each surface's own. Built on first use, never at load, since the surfaces it gathers load through the page shell themselves. */
+export function shellCss(): string {
+  shell ??= `${tokenCss('system')}${chromeFontCss(FONT_BASE)}${kitCss('system')}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{background:var(--bg)}
@@ -58,8 +68,10 @@ a{color:inherit}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .lockup-ink{display:none!important}:root:not([data-theme=light]) .lockup-paper{display:block!important}}
 :root[data-theme=dark] .lockup-ink{display:none!important}:root[data-theme=dark] .lockup-paper{display:block!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-${APP_CSS}${ROWS_CSS}${DESK_CSS}${SPACE_CSS}${ROOM_CSS}${RECORDS_CSS}${ADMIN_CSS}${LOAD_CSS}${API_CSS}${NEW_CSS}${DECISIONS_CSS}${WORK_CSS}${ITEM_CSS}${CRITERIA_CSS}${GOAL_CSS}${AGENTS_CSS}${ANALYTICS_CSS}${TIME_CSS}${JOURNAL_CSS}${FLOW_CSS}${BRAND_CSS}${STYLE_BUILDER_CSS}${CASE_CSS}${FRAME_CSS}${GRAMMAR_CSS}${VIEW_TABS_CSS}${FLOOR_CARD_CSS}${LIBRARY_CSS}${VIEW_AS_CSS}${SETTINGS_CSS}
+${APP_CSS}${ROWS_CSS}${DESK_CSS}${SPACE_CSS}${ROOM_CSS}${RECORDS_CSS}${ADMIN_CSS}${LOAD_CSS}${API_CSS}${NEW_CSS}${DECISIONS_CSS}${WORK_VIEWS_CSS}${WORK_BULK_CSS}${WORK_EVIDENCE_CSS}${LIST_CSS}${WORK_CSS}${ITEM_CSS}${CRITERIA_CSS}${GOAL_CSS}${AGENTS_CSS}${ANALYTICS_CSS}${TIME_CSS}${JOURNAL_CSS}${RAIL_CSS}${FLOW_CSS}${BRAND_CSS}${STYLE_BUILDER_CSS}${CASE_CSS}${RUNS_CSS}${FRAME_CSS}${GRAMMAR_CSS}${VIEW_TABS_CSS}${FLOOR_CARD_CSS}${LIBRARY_CSS}${VIEW_AS_CSS}${SETTINGS_CSS}
 `;
+  return shell;
+}
 
 /** The color mark, for places too small for the lockup. */
 export const MARK = markSvg(24, 'hm');

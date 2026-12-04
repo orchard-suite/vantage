@@ -11,7 +11,7 @@ import { maybe } from '../db/db.ts';
 import type { KindDef } from './kinds.ts';
 import { climb, climbReach } from './climb.ts';
 import { WAITS } from './facts.ts';
-import { STALE } from './footing-read.ts';
+import { STALE } from './sql-rules.ts';
 import { boundAgent, coveredSql } from './standing.ts';
 import { reachOf, withinWhere } from './access.ts';
 import { clockOf, dayOf } from '../day.ts';

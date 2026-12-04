@@ -11,19 +11,17 @@ import type { AccessibleWorkspace } from '../authz.ts';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
 import type { KindRow } from '../tracking/kinds.ts';
-import { itemUrl, WORK_VIEWS_CSS } from './work-views.ts';
+import { itemUrl } from './work-views.ts';
 import { type DueFilter } from '../tracking/due.ts';
 import { FACT_TEXT, type Fact } from '../tracking/facts.ts';
-import { bulkBar, filterForm, WORK_BULK_CSS, type FilterMenu, type WorkFilters } from './work-bulk.ts';
+import { bulkBar, filterForm, type FilterMenu, type WorkFilters } from './work-bulk.ts';
 import type { SavedQuery } from '../tracking/saved-query.ts';
 import { allOf } from '../tracking/query.ts';
 import { isRequest } from '../tracking/risk.ts';
-import { WORK_EVIDENCE_CSS } from './work-evidence.ts';
 import { peekSplit } from './grammar.ts';
 import { displayPopover, displayWords, drawList } from './list/engine.ts';
 import type { Display, Source, ViewId } from './list/display.ts';
 import type { ListSource } from './list/model.ts';
-import { LIST_CSS } from './list/look.ts';
 import { viewHref, workHead, workTabs } from './work-head.ts';
 import { whoMenus, type Who } from './work-who.ts';
 import { boardViewsBar, type BoardViews } from './work-board-views.ts';
@@ -202,7 +200,7 @@ export const WORK_SCRIPT = `
 })();
 `;
 
-export const WORK_CSS = `${WORK_VIEWS_CSS}${WORK_BULK_CSS}${WORK_EVIDENCE_CSS}${LIST_CSS}
+export const WORK_CSS = `
 .work-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .work-move,.dec-ruling{display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:100%}
 .work-move .field,.dec-ruling .field{height:30px;min-width:min(220px,100%)}

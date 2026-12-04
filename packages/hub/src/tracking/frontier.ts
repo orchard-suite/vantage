@@ -13,9 +13,8 @@ import type { Principal } from '../auth/principal.ts';
 import { itemLink } from '../text/links.ts';
 import type { Found } from './access.ts';
 import { UNCLAIMED, WAITS } from './facts.ts';
-import { STALE } from './footing-read.ts';
 import { find, type Row } from './read.ts';
-import { TICKET_NOT_CLOSED } from './tickets.ts';
+import { STALE, TICKET_NOT_CLOSED } from './sql-rules.ts';
 
 /** The most rows each list of a frontier shows; a longer one says how many it leaves out. */
 export const FRONTIER_MAX = 50;

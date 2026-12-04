@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { OPEN_ITEM_KINDS, ITEM_SEVERITIES, REPOSITORY } from '@vantage/model';
 import { TicketSchema, type Ticket } from './trackers/ticket.ts';
 import { TrackerSetupSchema } from './trackers/setup.ts';
-import { TimeSchema } from './time.ts';
+import { TimeSchema } from './time-schema.ts';
 
 /** Any JSON value. Facts arrive nested from sources; a mapping flattens them for display. */
 export type FactValue = string | number | boolean | null | FactValue[] | { [key: string]: FactValue };

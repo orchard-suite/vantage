@@ -1,0 +1,47 @@
+/**
+ * The SQL rules other rules are built from: whether a ticket an item
+ * waits on is closed, and whether what an approval rests on moved
+ * (VAN-3111). The facts, the queue, the frontier, and the program reads
+ * compose these into their own SQL when their module loads, so they live
+ * where nothing of the hub's is imported: composing them never meets an
+ * import loop half loaded.
+ */
+import { UNREADABLE_TICKET_FACT } from '@vantage/connectors';
+
+/**
+ * SQL for whether the ticket an `item_links` row (aliased `l`) names is
+ * not known to be closed: the connector still reports it, open or
+ * unreadable, or has not read since the item named it. A ticket is closed
+ * only when a run that finished after the link no longer reports it.
+ */
+export const TICKET_NOT_CLOSED = `(exists (select 1 from observed_items o where o.source_id = split_part(l.target, ':', 2) and strpos(o.key, ':' || substr(l.target, length(split_part(l.target, ':', 2)) + 9) || '@') > 0)
+  or not exists (select 1 from source_runs r where r.source_id = split_part(l.target, ':', 2) and r.status = 'ok' and r.finished_at > coalesce((select max(e.at) from item_events e where e.item_id = l.item_id and e.type = 'linked' and e.data ->> 'rel' = l.rel and e.data ->> 'target' = l.target), now())))`;
+
+/** SQL for whether the ticket an `item_links` row (aliased `l`) names is one its connector last reported it cannot read. */
+export const TICKET_UNREADABLE = `exists (select 1 from observed_items o where o.source_id = split_part(l.target, ':', 2) and strpos(o.key, ':' || substr(l.target, length(split_part(l.target, ':', 2)) + 9) || '@${UNREADABLE_TICKET_FACT}=') > 0)`;
+
+/** A pinned item whose body changed. */
+const ITEM_MOVED = "select 1 from jsonb_to_recordset(i.footing -> 'items') f(id text, v text) join item_rows u on u.id = f.id where u.body_id is distinct from f.v";
+/** A pinned record whose substance changed: a write not marked minor. */
+const RECORD_MOVED = "select 1 from jsonb_to_recordset(i.footing -> 'records') f(id text, v text) join decisions d on d.id = f.id where d.substance is distinct from f.v";
+/** A pinned box whose words changed, or that is gone. */
+const BOX_MOVED = "select 1 from jsonb_to_recordset(i.footing -> 'boxes') f(id text, v text) join things t on t.id = f.id where t.deleted_at is not null or t.hash is distinct from f.v";
+/** A later edition of the pinned standard that changed a line. */
+const STANDARD_MOVED = `select 1 from standard_editions e where e.org_id = i.org_id and e.scope = i.footing #>> '{standard,scope}' and e.state = 'published' and e.version > (i.footing #>> '{standard,v}')::int and e.changes @> '[{"what":"line"}]'::jsonb`;
+/** A record accepted since the pin, on a seam of a pinned record, that the pin and the item do not name. */
+const SEAM_MOVED = `select 1 from jsonb_to_recordset(i.footing -> 'records') f(id text, v text) join spine_seams a on a.decision_id = f.id join spine_seams b on b.workspace_id = a.workspace_id and b.n = a.n join decisions r on r.id = b.decision_id
+  where r.status = 'accepted' and r.accepted_at > (i.footing ->> 'at')::timestamptz and not (i.footing -> 'records') @> jsonb_build_array(jsonb_build_object('id', r.id))
+    and not exists (select 1 from item_links il where il.item_id = i.id and il.rel = 'decision' and il.target = r.id)`;
+
+/** The item (aliased `i`, its kind `k`) is open and past the approval that pinned its footing: no approval leaves the state it stands in. */
+export const PINNED = `(i.footing is not null and i.class not in ('done', 'parked')
+  and not exists (select 1 from jsonb_array_elements(k.definition -> 'moves') sm where sm ->> 'from' = i.state and coalesce((sm ->> 'approval')::boolean, false)))`;
+
+/**
+ * The item (aliased `i`, its kind `k`) is stale (VAN-3111): open, past the
+ * approval that pinned its footing (no approval leaves the state it stands
+ * in), and something in that footing moved. The stale fact, the agent
+ * queue, and a claim read this one rule.
+ */
+export const STALE = `(${PINNED}
+  and (exists (${ITEM_MOVED}) or exists (${RECORD_MOVED}) or exists (${BOX_MOVED}) or exists (${STANDARD_MOVED}) or exists (${SEAM_MOVED})))`;

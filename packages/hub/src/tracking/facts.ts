@@ -27,8 +27,7 @@
  */
 import type { Db } from '../db/db.ts';
 import type { KindDef } from './kinds.ts';
-import { TICKET_NOT_CLOSED } from './tickets.ts';
-import { STALE } from './footing-read.ts';
+import { STALE, TICKET_NOT_CLOSED } from './sql-rules.ts';
 
 export const FACTS = ['backlog', 'stale', 'quiet', 'blocked', 'freed', 'unreported', 'unproven'] as const;
 export type Fact = (typeof FACTS)[number];
