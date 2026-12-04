@@ -84,11 +84,11 @@ describe('a new release redraws in the background', () => {
   test("a new drawing's workers take over the driver an older drawing left behind, and redraw every document", async () => {
     const { ctx, lines } = await drawnByAnOlderRelease();
     // The older drawing's driver still waits when the new workers start, so theirs cannot be queued beside it.
-    await enqueue(ctx.db, { orgId: 'default', kind: 'release-redraw', payload: { release: 'older', startedAt: new Date().toISOString(), documents: 3 }, dedupeKey: 'release-redraw:default' });
+    await enqueue(ctx.db, { orgId: 'default', kind: 'release-redraw', payload: { release: 'older', startedAt: new Date().toISOString(), documents: 4 }, dedupeKey: 'release-redraw:default' });
     expect(await startReleaseRedraw(ctx)).toBe(0);
     await createWorker(ctx).drain();
     expect(msgs(lines, 'release.redraw.taken')).toHaveLength(1);
-    expect(msgs(lines, 'release.redraw.end')[0]).toMatchObject({ documents: 3, drawn: 3, failed: 0 });
+    expect(msgs(lines, 'release.redraw.end')[0]).toMatchObject({ documents: 4, drawn: 4, failed: 0 });
   }, 30_000);
 
   test('a worker of an older drawing hands a newer driver back', async () => {
