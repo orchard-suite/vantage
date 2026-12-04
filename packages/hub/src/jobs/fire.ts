@@ -24,6 +24,7 @@ import { jobRunner, sendKey } from './runner.ts';
 import { askGrant, WAITS_ON_VISIT } from './grant.ts';
 import { defaultValues, timesOf } from './fit.ts';
 import { jobRuns, metersOf } from './meter.ts';
+import { feedBehind } from './feed.ts';
 import { ITEM_QUIET_MINUTES, staleRead, type StaleChange } from './stale-queue.ts';
 
 /** The type of the event a fire sends. */
@@ -211,6 +212,15 @@ export async function check(ctx: AppContext, payload: Record<string, unknown>, o
   const why = await notEligible(ctx, i, person);
   if (why) return { install: id, person, skipped: why };
   if (typeof payload['journal'] === 'string') return fireInstall(ctx, i, person, { journal: payload['journal'] }, journalKey(i.id, person ?? '', payload['journal']));
+  // A job that reads its feed is due while anything in it is unfinished (VAN-3115).
+  const behind = await feedBehind(ctx.db, i, person);
+  if (behind !== undefined) {
+    if (!behind) {
+      ctx.log.info('jobs.check.idle', { install: i.id, person, feed: 'read to the end' });
+      return { install: id, person, skipped: 'its feed is read to the end' };
+    }
+    return fireInstall(ctx, i, person, typeof payload['schedule'] === 'string' ? { schedule: payload['schedule'] } : { items: behind, first: '' });
+  }
   const from = await since(ctx.db, i, person);
   const work = await workSince(ctx, i, person, from);
   if (!work.items && !work.journal) {

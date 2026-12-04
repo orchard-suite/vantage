@@ -43,6 +43,7 @@ import { timeRoutes } from './time.ts';
 import { delegationRoutes } from './delegations.ts';
 import { routineRoutes } from './routines.ts';
 import { deskActRoutes } from './desk.ts';
+import { feedRoutes } from './feed.ts';
 import { installRoutes } from './installs.ts';
 import { templateRoutes } from './templates.ts';
 import { policyRoutes } from './policies.ts';
@@ -111,6 +112,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', installRoutes(ctx, reg));
   app.route('/', routineRoutes(ctx, reg));
   app.route('/', deskActRoutes(ctx, reg));
+  app.route('/', feedRoutes(ctx, reg));
   app.route('/', templateRoutes(ctx, reg));
   app.route('/', policyRoutes(ctx, reg));
   app.route('/', steeringRoutes(ctx, reg));
