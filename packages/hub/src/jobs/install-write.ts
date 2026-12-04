@@ -268,7 +268,8 @@ export async function switchInstall(ctx: AppContext, p: Principal, id: string, o
     const userId = person ? await userByAddress(ctx, p.orgId, person) : p.userId;
     if (userId !== p.userId && !p.admin) throw forbidden('only the person a personal job serves turns it on or off for themselves, or an org admin');
     if (!found.people.some((x) => x.user === userId)) throw forbidden(`${found.template} in this workspace does not name ${person ?? 'you'}; an org admin names whom it serves`);
-    if (on && userId === p.userId && !p.agent) {
+    // A person's agent gets the same page to hand them: a job turned on with no grant runs and is refused at its first call.
+    if (on && userId === p.userId) {
       const consent = await consentUrl(ctx, p, found);
       if (consent) return { consent };
     }
