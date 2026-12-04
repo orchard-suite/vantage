@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.158.2](https://github.com/orchard-suite/vantage/compare/v4.158.1...v4.158.2) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** fit the hand-to-an-agent button ([be214f3](https://github.com/orchard-suite/vantage/commit/be214f3017fa4cccb0f5e2499c4c978d74b40308))
+
 ## [4.158.1](https://github.com/orchard-suite/vantage/compare/v4.158.0...v4.158.1) (2026-12-04)
 
 ### Bug Fixes
