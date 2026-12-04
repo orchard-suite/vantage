@@ -23,7 +23,7 @@ export const FRAME_STYLES = `
 .v-hub.v-framed.v-dock-shown,.v-hub.v-framed.v-dock-shown.v-side-hidden{grid-template-columns:minmax(0,1fr) 360px}
 .v-framed .v-main{grid-column:1;grid-row:1}
 .v-framed .v-dock{grid-column:2;grid-row:1}
-.v-framed .v-side,.v-framed.v-side-hidden .v-side{position:absolute;left:12px;top:58px;bottom:auto;max-height:calc(100% - 70px);width:min(300px,calc(100% - 24px));z-index:9;border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--shadow3);display:none;overflow:hidden}
+.v-framed .v-side,.v-framed.v-side-hidden .v-side{grid-column:1;grid-row:1;position:absolute;left:12px;top:58px;bottom:auto;max-height:calc(100% - 70px);width:min(300px,calc(100% - 24px));z-index:9;border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--shadow3);display:none;overflow:hidden}
 .v-framed .v-side.open{display:flex;animation:v-pop var(--d-2) var(--ease)}
 .v-framed .v-side-close{display:inline-flex}
 .v-framed .v-head{position:absolute;top:12px;left:12px;right:12px;height:auto;min-height:0;padding:0;background:none;border:none;pointer-events:none;align-items:flex-start;gap:8px}
