@@ -64,6 +64,15 @@ export function chartButton(key: string, stamp: number): string {
   return `<button class="btn sm" type="button" data-work="/api/v1/items/batch" data-body="${escapeHtml(JSON.stringify(body))}" title="Hand it to your agents to chart: its destination, its unknowns, and what waits on what">${ico('layers', 14)}Plan this</button>`;
 }
 
+/** Start one like this (VAN-0007): a new plan like this one, its dates moved to one anchor; and the mark that lists it among its space's starters. */
+export function stampForm(key: string, workspace: string, starter: boolean): string {
+  const mark = { actions: [{ verb: 'starter', item: key, on: !starter, key: `starter-${key}-${!starter}` }] };
+  const toggle = `<button class="btn sm" type="button" data-work="/api/v1/items/batch" data-body="${escapeHtml(JSON.stringify(mark))}">${starter ? 'Stop listing it as a starter' : 'List it as a starter'}</button>`;
+  const form = `<form class="work-stamp" data-item="${escapeHtml(key)}" data-open="/w/${encodeURIComponent(workspace)}/work/"><label class="sr-only" for="stamp-title">The new plan's title</label><input class="field" id="stamp-title" name="title" maxlength="80" placeholder="The new plan's title"><label class="sr-only" for="stamp-on">Which date you know</label><select class="field" id="stamp-on" name="on"><option value="start">Starts on</option><option value="end">Ends on</option></select><label class="sr-only" for="stamp-date">The date</label><input class="field" type="date" id="stamp-date" name="date"><button class="btn sm primary">Start one like this</button></form>`;
+  const how = `<p class="none">A copy of ${escapeHtml(key)} and every part under it, as new work: titles, descriptions, labels, owners, and what waits on what. Every date moves with the one you give.${starter ? ' Its space lists it as a starter where people add work.' : ''}</p>`;
+  return `<details class="item-quiet" id="stamp"><summary>${ico('layers', 14)}Start one like this</summary>${form}${how}<p class="work-actions">${toggle}</p></details>`;
+}
+
 /** Answer an open unknown in place, with the note that says what was found. */
 function answerForm(key: string, to: string): string {
   const id = `answer-${key}`;

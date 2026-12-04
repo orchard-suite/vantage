@@ -74,6 +74,12 @@ and plan around it.
   strategy, a stale list). Never ask again for what is already there.
 - Search before you make anything: `vantage_find` the outcome's key words
   `in:` the kind. Running the skill twice must never make an item twice.
+- When the work repeats a plan that ran before (a store install, an
+  onboarding, a month-end close), start from it instead of shaping anew:
+  one `vantage_item` action, `{"item": "PLAN-4", "stamp": {"start":
+  "2026-03-02"}}`, with the anchor date the person gave
+  (`guide#working-with-items`). Then shape only what differs. Mark a plan
+  that should be reused `starter: true` when the person asks.
 
 ## 4. Shape the plan
 

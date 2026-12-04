@@ -22,6 +22,8 @@ export interface CreateSpace {
   readonly name: string;
   readonly kinds: ShellSpace['kinds'];
   readonly registries: ShellSpace['registries'];
+  /** The plans it starts from (VAN-0007), each a link to its Start one like this. */
+  readonly starters: NonNullable<ShellSpace['starters']>;
 }
 
 /** The spaces create offers, the one the page is in first, then the reader's own, then the rest by name; a space's task lists lead its kinds, so one line adds a task. */
@@ -30,7 +32,7 @@ export function createSpaces(workspaces: readonly FrameWorkspace[], spaces: Read
   return workspaces
     .filter((w) => spaces[w.slug]?.author && !w.mirror)
     .sort((a, b) => rank(a.slug) - rank(b.slug) || a.name.localeCompare(b.name))
-    .map((w) => ({ slug: w.slug, name: w.name, kinds: [...spaces[w.slug]!.kinds].sort((a, b) => Number(b.task ?? false) - Number(a.task ?? false)), registries: spaces[w.slug]!.registries }));
+    .map((w) => ({ slug: w.slug, name: w.name, kinds: [...spaces[w.slug]!.kinds].sort((a, b) => Number(b.task ?? false) - Number(a.task ?? false)), registries: spaces[w.slug]!.registries, starters: spaces[w.slug]!.starters ?? [] }));
 }
 
 const FORMS = [
@@ -56,6 +58,7 @@ export function createDialog(list: readonly CreateSpace[]): string {
 <label class="sr-only" for="create-desc">Description</label><textarea class="desc" id="create-desc" name="desc" rows="2" maxlength="20000" placeholder="Add a description, what done looks like"></textarea>
 <div class="chips"><span class="for-item" data-kinds></span><span class="for-record" data-registries></span><span class="for-record" data-cats></span></div>
 <div class="who for-item"><div class="who-h"><b>Who does it</b><div class="whoseg" role="group" aria-label="Who does it"><button type="button" aria-pressed="true" data-who="self">${ico('user', 14)}I hold it</button><button type="button" aria-pressed="false" data-who="agent">${ico('floor', 14)}Hand to an agent</button></div></div><p class="f-hint" data-who-hint>You own it. Nobody holds it until someone claims it.</p></div>
+<p class="f-hint for-item" data-starters></p>
 <div class="who for-project"><div class="who-h"><b>Start from</b><div class="whoseg" role="group" aria-label="Start from">${starters}</div></div><p class="f-hint" data-starter-hint>${escapeHtml(PROJECT_STARTERS[0].blurb)} The hub sets up what it needs; nobody writes a file.</p></div>
 <div class="who for-diagram"><p class="f-hint">Starts with one box to change. <a class="link" data-create-editor href="/new?in=${encodeURIComponent(first.slug)}">Open the full editor</a> or <a class="link" data-create-import href="/import/${encodeURIComponent(first.slug)}">import a drawing</a> instead.</p></div>
 <p class="f-hint bad" role="alert" hidden></p>
@@ -75,7 +78,7 @@ return form==='page'?'title: '+yamlText(title)+'\\nviews:\\n  - id: '+slugWord(t
 
 /** Opens on C (never while typing), "+ New", or anything marked data-create (with data-create-space to pick a space); writes through the API and opens what it made. */
 export const CREATE_SCRIPT = `${DOC_YAML}
-(function(){var d=document.getElementById('create');if(!d)return;var f=d.querySelector('form'),data=JSON.parse(document.getElementById('create-data').textContent),form='item',space=data.spaces[0].slug,kind='',reg='',cat='',who='self',starter=data.starters[0].id,NEW={slug:'',name:'A new space',kinds:[],registries:[]},say=f.querySelector('[role=alert]'),go=f.querySelector('[data-create-go]');
+(function(){var d=document.getElementById('create');if(!d)return;var f=d.querySelector('form'),data=JSON.parse(document.getElementById('create-data').textContent),form='item',space=data.spaces[0].slug,kind='',reg='',cat='',who='self',starter=data.starters[0].id,NEW={slug:'',name:'A new space',kinds:[],registries:[],starters:[]},say=f.querySelector('[role=alert]'),go=f.querySelector('[data-create-go]');
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function sp(){return data.spaces.filter(function(s){return s.slug===space})[0]||NEW}
 function menu(name,label,list,cur){if(!list.length)return '<span class="f-hint">'+esc(sp().name)+' has no '+label+'</span>';return '<div class="select left" data-name="'+name+'"><button type="button" class="selbtn" aria-haspopup="menu" aria-expanded="false" aria-label="'+label+'"><span class="lbl"><span class="key">'+esc(cur.prefix)+'</span> '+esc(cur.name)+'</span>'+d.querySelector('.selbtn svg').outerHTML+'</button><div class="menu" role="menu">'+list.map(function(k){return '<button type="button" role="menuitemradio" aria-checked="'+(k.prefix===cur.prefix)+'" data-value="'+esc(k.prefix)+'"><span class="key">'+esc(k.prefix)+'</span>'+esc(k.name)+'</button>'}).join('')+'</div></div>'}
@@ -83,6 +86,7 @@ function draw(){var s=sp();if(!s.kinds.some(function(k){return k.prefix===kind})
 f.querySelector('[data-kinds]').innerHTML=menu('kind','kinds of work',s.kinds,s.kinds.filter(function(k){return k.prefix===kind})[0]||{});
 f.querySelector('[data-registries]').innerHTML=menu('registry','decision registries',s.registries,s.registries.filter(function(r){return r.prefix===reg})[0]||{});
 var r=s.registries.filter(function(x){return x.prefix===reg})[0],cats=r?r.categories.map(function(c){return{prefix:String(c.digit),name:c.name}}):[];if(!cats.some(function(c){return c.prefix===cat}))cat=cats[0]?cats[0].prefix:'';f.querySelector('[data-cats]').innerHTML=r?menu('category','categories',cats,cats.filter(function(c){return c.prefix===cat})[0]||{}):'';
+var st=s.starters||[],sl=f.querySelector('[data-starters]');sl.hidden=!st.length;sl.innerHTML=st.length?'Or start a plan like one you ran before: '+st.map(function(x){return '<a class="link" href="/w/'+encodeURIComponent(s.slug)+'/work/'+encodeURIComponent(x.key)+'#stamp-title">'+esc(x.title)+'</a>'}).join(', ')+'.':'';
 f.setAttribute('data-form',form);f.querySelector('textarea[name=title]').placeholder=form==='project'?'Project name':'Title';f.querySelector('[data-create-editor]').href='/new?in='+encodeURIComponent(space);f.querySelector('[data-create-import]').href='/import/'+encodeURIComponent(space);
 f.querySelector('textarea[name=desc]').placeholder=form==='record'?'The decision in a sentence or two':form==='page'?'The first words of the page':form==='diagram'?'What the diagram shows':'Add a description, what done looks like';
 go.firstChild.textContent=form==='item'&&who==='agent'?'Create and hand off':form==='project'?'Start project':'Create';go.disabled=(form==='item'&&!kind)||(form==='record'&&!reg)||(form!=='project'&&!space)}

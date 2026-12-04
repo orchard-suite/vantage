@@ -37,6 +37,7 @@ import { bodyOf, cardOf, filesOf, find } from '../tracking/read.ts';
 import { relatedOf } from '../tracking/related.ts';
 import { planBody } from './item-tree.ts';
 import { classOf, jobKindOf, kindByPrefix, type KindRow } from '../tracking/kinds.ts';
+import { startersOf } from '../tracking/stamp.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { requireFiles } from '../filers.ts';
 import { requestBody, REQUEST_SCRIPT } from './request-page.ts';
@@ -240,7 +241,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const f = await findItem(ctx, p, c.req.param('key'));
-    const ws = await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [f.item.workspaceId]);
+    const ws = await maybe<{ slug: string; settings: Record<string, unknown> }>(ctx.db, 'select slug, settings from workspaces where id = $1', [f.item.workspaceId]);
     // An item is read from the workspace that holds its kind; an old or hand-made link is sent there.
     if (ws && ws.slug !== c.req.param('workspace')) return c.redirect(itemUrl(ws.slug, f.item.key));
     // The page lists every part the reader may see, up to the most one page draws.
@@ -283,6 +284,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
       // An outcome being charted waits on its unknowns before it has parts; its frontier starts with them.
       frontier: (card.related.partsTotal || f.item.links.some((l) => l.rel === 'waits-on')) && !card.goal ? await frontierOf(ctx, p, f) : undefined,
       chart: f.kind.definition.parts.length && !card.goal && f.item.class !== 'done' && f.item.class !== 'parked' && f.item.owner?.kind === 'user' && f.item.owner.id === p.userId && !f.locked ? f.item.events : undefined,
+      stamp: card.related.partsTotal && !card.goal && f.caller.role === 'author' && !f.locked ? { starter: startersOf(ws?.settings ?? {}).includes(f.item.id) } : undefined,
       unknownKind: f.caller.role === 'author' ? unknownOffer(await jobKindOf(ctx.db, p.orgId, { id: f.item.workspaceId }, 'unknown')) : undefined,
       stops: await stopsFor(ctx, p, f),
       scopeText: await scopeWords(ctx, p.orgId, f.item.scope),

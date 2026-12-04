@@ -2208,6 +2208,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   is overdue. A person's own decisions are records in their own
   workspace's registry; neither is a companion page. A forecast does not
   count a follow-up as work.
+- **Start one like this.** Any item with parts copies as a new plan
+  (VAN-0007): the item and its parts, with titles, bodies and criteria,
+  labels, owners, and the waits among them, and none of their history,
+  notes, ticks, proof, or state. One anchor date, a start or an end,
+  moves every date by the same number of days, and the copy links
+  `came-from` its plan. A space marks plans as its starters (its
+  `starters` setting, set by the `starter` item action), and create lists
+  them where people add work. The item page and the `stamp` item action
+  do it; the batch route takes both verbs.
 - **Tasks and projects.** The hub ships a base kind `task` (VAN-0007):
   todo, doing, done, with a `due` date, any move by authors or the
   owner. A space may keep several. Every personal space has one, named

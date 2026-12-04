@@ -2855,6 +2855,22 @@ the item that replaced it.
   where a new item of its kind starts, and a kept item that was approved
   goes back to be shaped. A proposal carries each as a change.
 
+- A plan that worked is the template (VAN-0007). `{"item": "PLAN-4",
+  "stamp": {"start": "2026-03-02", "title": "Open the south store"}}`
+  starts a new plan like PLAN-4: PLAN-4 and every part under it, at any
+  depth, as new work in the same kinds, each at its kind's first state.
+  It copies titles, bodies with their Done when, labels, owners, scopes,
+  and the waits-on links among those parts. It copies no history, notes,
+  ticks, proof, holders, or state, and leaves a wait on anything outside
+  the plan behind. `start` moves the plan's earliest date there, or `end`
+  its latest, and every other date moves the same number of days; with
+  neither, the dates stay. The new plan links `came-from` PLAN-4. The
+  answer names the new keys, the first 20, and the read that lists the
+  rest. Dropped parts stay behind; at most 200 items. `{"item": "PLAN-4",
+  "starter": true}` lists it as a starter of its space: create's item
+  form shows the space's starters, each opening its Start one like this.
+  Each is a person who writes the space's act; the page has both.
+
 - An item has one owner, who answers for it: they approve it, answer its
   questions, and are told when it waits for them or slips. In the text it is `owner:
   ada@example.com` (or `team:platform`, or `none`). It serves a scope from
