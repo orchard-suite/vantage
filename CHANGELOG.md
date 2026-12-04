@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.147.1](https://github.com/orchard-suite/vantage/compare/v4.147.0...v4.147.1) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** the move carries every link it meets ([fc00350](https://github.com/orchard-suite/vantage/commit/fc00350a099e7efba057843dd9333f4de8bf584a))
+
 ## [4.147.0](https://github.com/orchard-suite/vantage/compare/v4.146.0...v4.147.0) (2026-12-04)
 
 ### Features
