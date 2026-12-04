@@ -16,6 +16,7 @@ import { toOutbox } from '../events/outbox.ts';
 import type { EventType } from '../tracking/state.ts';
 import type { Option, Values } from './fit.ts';
 import type { Fence } from './fence.ts';
+import type { InstallBudget } from './budget.ts';
 
 /** Where text and links name the installs, and one by id. */
 export const INSTALLS = 'installs';
@@ -56,7 +57,8 @@ export interface InstallPerson {
 export interface Settings {
   readonly acts: Acts;
   readonly model: string | null;
-  readonly budget: number | null;
+  /** What its runs may spend over a rolling window (VAN-3119); null is none of its own. */
+  readonly budget: InstallBudget | null;
   readonly guidance: string;
   readonly trigger: JobTrigger;
 }
@@ -152,7 +154,7 @@ interface Row {
   readonly mode: Mode;
   readonly acts: Acts;
   readonly model: string | null;
-  readonly budget: string | number | null;
+  readonly budget: InstallBudget | null;
   readonly guidance: string;
   readonly trigger: JobTrigger;
   readonly on_by: string | null;
@@ -180,7 +182,7 @@ const fromRow = (r: Row): Install => ({
   mode: r.mode,
   acts: r.acts,
   model: r.model,
-  budget: r.budget === null ? null : Number(r.budget),
+  budget: r.budget,
   guidance: r.guidance,
   trigger: r.trigger,
   onBy: r.on_by,
@@ -235,7 +237,7 @@ export async function appendInstall(tx: Db, orgId: string, installId: string, be
   const id = ulid();
   const row = (await tx.query<{ position: string | number; at: Date }>('insert into job_install_events (id, org_id, install_id, type, actor_id, data) values ($1, $2, $3, $4, $5, $6) returning position, at', [id, orgId, installId, data.type, actor.userId, JSON.stringify(data)]))[0]!;
   const a = foldInstall(before, { position: Number(row.position), id, installId, actorId: actor.userId, at: new Date(row.at).toISOString(), data }, orgId);
-  const values = [a.id, a.acts, a.model, a.budget, a.guidance, JSON.stringify(a.trigger), a.onBy, a.onAt, JSON.stringify(a.people), a.removedAt, a.removedBy, a.position, JSON.stringify(a.values)];
+  const values = [a.id, a.acts, a.model, a.budget === null ? null : JSON.stringify(a.budget), a.guidance, JSON.stringify(a.trigger), a.onBy, a.onAt, JSON.stringify(a.people), a.removedAt, a.removedBy, a.position, JSON.stringify(a.values)];
   if (before) await tx.query('update job_installs set acts = $2, model = $3, budget = $4, guidance = $5, trigger = $6, on_by = $7, on_at = $8, people = $9, removed_at = $10, removed_by = $11, position = $12, "values" = $13 where id = $1', values);
   else await tx.query('insert into job_installs (id, acts, model, budget, guidance, trigger, on_by, on_at, people, removed_at, removed_by, position, "values", org_id, workspace_id, template, mode, request, installed_by, installed_at, rule, options, fence) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)', [...values, a.orgId, a.workspaceId, a.template, a.mode, a.request, a.installedBy, a.installedAt, a.rule, JSON.stringify(a.options), a.fence]);
   const subject = `${INSTALLS}/${a.id}`;

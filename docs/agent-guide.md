@@ -3859,6 +3859,14 @@ Read them as text:
   (`/admin/jobs`) is the admin's. `POST /api/v1/installs`
   takes `{workspace, template, people, trigger, acts, model, budget,
   guidance, request}`; naming a request item accepts it with a note.
+- `budget` is `{"amount": 100, "per": "7d"}`: what the install's runs
+  may spend, in US dollars, over a rolling window of whole days or hours
+  (`7d`, `36h`, at most `90d`), or null for none of its own (VAN-3119).
+  Its workspace owner or an admin sets it with `PATCH
+  /api/v1/installs/<id>`. The runtime holds the install's runs to it in
+  place of the template's window, so raising it lets one install catch
+  up on a backlog without a change to the template. The cap on one run
+  stays the template's.
 
 Templates by kind of space (VAN-3112):
 
@@ -3951,7 +3959,8 @@ read.
 - Only a run the hub fired reads a feed: a personal job's as its person,
   a workspace job's with its install token.
 
-Each fire past the install's monthly budget or the organization's cap
+Each fire past the install's budget in its window, or the organization's
+monthly cap,
 holds back and says why. Every other fire is posted straight to the
 runtime as one `vantage.job.fired` CloudEvent: subject `installs/<id>`,
 actor `system:hub`, authority `install:<id>`, and data `{install,
@@ -3959,10 +3968,13 @@ template, workspace, mode, person, run, trigger}`. The run id is the
 runtime's key, so a fire sent twice is one run. Before each run the
 runtime reads the install back with `GET
 /api/v1/installs/<id>?person=<address>`: `{id, template, workspace, mode,
-model, on, by, person}`, where a stopped workspace reads as off.
+model, budget, on, by, person, acts, guidance}`, where a stopped
+workspace reads as off and `budget` is the install's `{amount, per}` or
+null.
 
 The meter beside each switch reads the runtime's `agent_run` entries
-from the catalog: this month's spend against the budget, runs, fires
+from the catalog: the spend in the budget's window against it (this
+month's with no budget), runs, fires
 sent and held, and proposals accepted and declined. A job on stale work
 also counts its verdicts that work still holds, and how many of those a
 person overturned by sending the item back to be shaped.

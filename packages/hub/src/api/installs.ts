@@ -53,13 +53,13 @@ export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json({ installs: read.installs.map((i) => ({ ...i, meter: meterJson(i.meter) })), catalog: read.catalog, ...(read.error ? { error: read.error } : {}) });
   });
 
-  reg.add({ method: 'post', path: '/installs', summary: 'Install a job template into one workspace, off (admin; VAN-3106). A personal job names the people it serves, each of whom turns it on; with request, the request item moves to accepted in the same act', tag: 'jobs', body: { workspace: 'slug', template: 'template name', people: 'addresses (personal)', acts: 'suggest|do', model: 'an allowed model, or null for the template\'s', budget: 'dollars a month', guidance: 'text', trigger: '{on: journal} | {on: item, events, kinds} | {on: schedule, cron}', request: 'request item key' }, responses: { '201': 'installed' } });
+  reg.add({ method: 'post', path: '/installs', summary: 'Install a job template into one workspace, off (admin; VAN-3106). A personal job names the people it serves, each of whom turns it on; with request, the request item moves to accepted in the same act', tag: 'jobs', body: { workspace: 'slug', template: 'template name', people: 'addresses (personal)', acts: 'suggest|do', model: 'an allowed model, or null for the template\'s', budget: '{amount: US dollars, per: 7d | 36h}: what its runs may spend over a rolling window (VAN-3119)', guidance: 'text', trigger: '{on: journal} | {on: item, events, kinds} | {on: schedule, cron}', request: 'request item key' }, responses: { '201': 'installed' } });
   app.post('/installs', async (c) => {
     const i = await installJob(ctx, principal(c), await body(c, InstallSchema));
     return c.json((await viewsOf(ctx, [i]))[0], 201);
   });
 
-  reg.add({ method: 'get', path: '/installs/{id}', summary: "One install as the runtime reads it back before a run: its template, workspace, mode, model, whether it is on and who turned it on, and with person the one it names. The runtime's own agent reads every install; anyone else one they may see", tag: 'jobs', query: ['person'] });
+  reg.add({ method: 'get', path: '/installs/{id}', summary: "One install as the runtime reads it back before a run: its template, workspace, mode, model, budget ({amount, per} or null, VAN-3119), whether it is on and who turned it on, and with person the one it names. The runtime's own agent reads every install; anyone else one they may see", tag: 'jobs', query: ['person'] });
   app.get('/installs/:id', async (c) => c.json(await readBack(ctx, principal(c), c.req.param('id'), c.req.query('person'))));
 
   reg.add({ method: 'get', path: '/installs/{id}/history', summary: "An install's history, oldest first: each act, who did it, and for a switch for whom", tag: 'jobs' });
@@ -71,7 +71,7 @@ export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json({ events: events.map((e) => ({ at: e.at, by: e.actorId ? (who.get(e.actorId) ?? e.actorId) : null, ...e.data, ...(e.data.type === 'switched' && e.data.person ? { person: who.get(e.data.person) ?? e.data.person } : {}) })) });
   });
 
-  reg.add({ method: 'patch', path: '/installs/{id}', summary: "Change how an install acts: its workspace owner or an admin sets acts, model, budget, and guidance; only an admin sets trigger and people", tag: 'jobs', body: { acts: 'suggest|do', model: 'an allowed model, or null', budget: 'dollars a month, or null', guidance: 'text', trigger: 'trigger (admin)', people: 'addresses (admin, personal)' } });
+  reg.add({ method: 'patch', path: '/installs/{id}', summary: "Change how an install acts: its workspace owner or an admin sets acts, model, budget, and guidance; only an admin sets trigger and people", tag: 'jobs', body: { acts: 'suggest|do', model: 'an allowed model, or null', budget: '{amount: US dollars, per: 7d | 36h}, or null: what its runs may spend over a rolling window, which the runtime holds its runs to in place of its template\'s (VAN-3119)', guidance: 'text', trigger: 'trigger (admin)', people: 'addresses (admin, personal)' } });
   app.patch('/installs/:id', async (c) => {
     const i = await changeInstall(ctx, principal(c), c.req.param('id'), await body(c, ChangeBody));
     return c.json((await viewsOf(ctx, [i]))[0]);
@@ -98,7 +98,7 @@ export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
   reg.add({ method: 'get', path: '/jobs/rules', summary: 'The rules that install a template into every workspace of a kind (admin; VAN-3112)', tag: 'jobs' });
   app.get('/jobs/rules', async (c) => c.json({ rules: await liveRules(ctx.db, requireAdmin(principal(c)).orgId) }));
 
-  reg.add({ method: 'post', path: '/jobs/rules', summary: "Install a template into every workspace of a kind, now and as each is made or changed to fit (admin; VAN-3112). Each install starts off", tag: 'jobs', body: { template: 'template name', fit: 'personal | team | program | program:<key> | scope:<key> | workspace:<slug>', acts: 'suggest|do', model: 'an allowed model, or null', budget: 'dollars a month', guidance: 'text' }, responses: { '201': 'the rule and what it installed' } });
+  reg.add({ method: 'post', path: '/jobs/rules', summary: "Install a template into every workspace of a kind, now and as each is made or changed to fit (admin; VAN-3112). Each install starts off", tag: 'jobs', body: { template: 'template name', fit: 'personal | team | program | program:<key> | scope:<key> | workspace:<slug>', acts: 'suggest|do', model: 'an allowed model, or null', budget: '{amount: US dollars, per: 7d | 36h}', guidance: 'text' }, responses: { '201': 'the rule and what it installed' } });
   app.post('/jobs/rules', async (c) => c.json(await makeRule(ctx, principal(c), await body(c, RuleSchema)), 201));
 
   reg.add({ method: 'delete', path: '/jobs/rules/{id}', summary: 'Take a rule away (admin), and with it the installs it made; an install made by hand stays', tag: 'jobs' });

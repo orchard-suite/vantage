@@ -60,7 +60,7 @@ describe('job installs', () => {
     // The runtime's reader token: an admin's, pinned to a workspace of its own, for the agent the setting names.
     const minted = await t.json('/api/v1/tokens', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'runtime reader', kind: 'automation', workspace: 'shop-floor', role: 'viewer', agent: 'Graft' }) });
     const reader = { authorization: `Bearer ${minted.body['token'] as string}` };
-    expect((await t.json(`/api/v1/installs/${coach.id}?person=bob@example.com`, { headers: reader })).body).toEqual({ id: coach.id, template: 'goal-coach', workspace: 'shop-floor', mode: 'personal', model: null, on: true, by: null, person: { address: 'bob@example.com', on: true }, acts: 'suggest', guidance: '' });
+    expect((await t.json(`/api/v1/installs/${coach.id}?person=bob@example.com`, { headers: reader })).body).toEqual({ id: coach.id, template: 'goal-coach', workspace: 'shop-floor', mode: 'personal', model: null, budget: null, on: true, by: null, person: { address: 'bob@example.com', on: true }, acts: 'suggest', guidance: '' });
     expect((await t.json(`/api/v1/installs/${coach.id}?person=cy@example.com`, { headers: reader })).body).toMatchObject({ person: null });
     expect((await t.json(`/api/v1/installs/${tidy.id}`, { headers: reader })).body).toMatchObject({ mode: 'workspace', on: true, by: 'ada@example.com', person: null });
     expect((await t.json(`/api/v1/installs/${tidy.id}`, { headers: cy.headers })).status).toBe(404);

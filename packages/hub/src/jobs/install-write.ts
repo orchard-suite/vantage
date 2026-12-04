@@ -23,6 +23,7 @@ import { visibleInstall } from './view.ts';
 import { jobTemplate, type JobTemplate } from './templates.ts';
 import { checkValues, templateFits, TIMES, type Values } from './fit.ts';
 import { OWN } from './fence.ts';
+import { BudgetSchema } from './budget.ts';
 import { BACKGROUND_WRITERS } from '../journal/writers.ts';
 
 /** The state a request an install answers moves to. */
@@ -41,7 +42,7 @@ export const SettingsSchema = z
   .object({
     acts: z.enum(ACTS).optional(),
     model: z.string().min(1).max(120).nullable().optional(),
-    budget: z.number().min(0).max(1_000_000).nullable().optional(),
+    budget: BudgetSchema.nullable().optional(),
     guidance: z.string().max(GUIDANCE_MAX).optional(),
     trigger: TriggerSchema.optional(),
   })
@@ -233,7 +234,7 @@ export async function changeInstall(ctx: AppContext, p: Principal, id: string, i
     const terms: Partial<Settings> = {
       ...(input.acts !== undefined && input.acts !== at.acts ? { acts: input.acts } : {}),
       ...(model !== undefined && model !== at.model ? { model } : {}),
-      ...(input.budget !== undefined && input.budget !== at.budget ? { budget: input.budget } : {}),
+      ...(input.budget !== undefined && JSON.stringify(input.budget) !== JSON.stringify(at.budget) ? { budget: input.budget } : {}),
       ...(input.guidance !== undefined && input.guidance !== at.guidance ? { guidance: input.guidance } : {}),
       ...(input.trigger !== undefined ? { trigger: triggerOf(input.trigger, { name: at.template, mode: at.mode, options: at.options, each: false }) } : {}),
     };

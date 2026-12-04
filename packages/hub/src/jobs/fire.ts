@@ -23,7 +23,8 @@ import { INSTALLS, heldWorkspace, installById, installsNaming, isOn, jobSettings
 import { jobRunner, sendKey } from './runner.ts';
 import { askGrant, WAITS_ON_VISIT } from './grant.ts';
 import { defaultValues, timesOf } from './fit.ts';
-import { jobRuns, metersOf } from './meter.ts';
+import { jobRuns, metersOf, spentSince } from './meter.ts';
+import { budgetText, windowStart } from './budget.ts';
 import { feedBehind } from './feed.ts';
 import { ITEM_QUIET_MINUTES, staleRead, type StaleChange } from './stale-queue.ts';
 
@@ -239,7 +240,7 @@ async function notEligible(ctx: AppContext, i: Install, person: string | null): 
   return undefined;
 }
 
-/** Why a fire holds back for money: the install is at its budget, the organization at its cap, or the meter cannot say. */
+/** Why a fire holds back for money: the install spent its budget in its window (VAN-3119), the organization is at its cap this month, or the meter cannot say. */
 async function overBudget(ctx: AppContext, i: Install, now: Date): Promise<string | undefined> {
   const settings = await jobSettings(ctx.db, i.orgId);
   if (i.budget === null && settings.cap === null) return undefined;
@@ -247,7 +248,7 @@ async function overBudget(ctx: AppContext, i: Install, now: Date): Promise<strin
   if (!runs) return 'a budget is set, but this hub reads no catalog to meter it';
   if (runs.error) return `the meter could not be read: ${runs.error}`;
   const meters = metersOf(runs.rows, now);
-  if (i.budget !== null && (meters.get(i.id)?.month ?? 0) >= i.budget) return 'the job is at its budget for the month';
+  if (i.budget !== null && spentSince(runs.rows, i.id, windowStart(i.budget, now)) >= i.budget.amount) return `the job is at its budget of ${budgetText(i.budget)}`;
   // The cap counts every job's runs this month, an install removed since among them: the money was spent.
   const total = [...meters.values()].reduce((s, m) => s + m.month, 0);
   if (settings.cap !== null && total >= settings.cap) return 'the organization is at its cap for jobs this month';
