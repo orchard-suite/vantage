@@ -30,8 +30,8 @@ export interface JournalWriter {
   readonly agent: string | null;
 }
 
-/** Refuses a writer VAN-2018 keeps out, with why and what would let it in; answers what the version records. */
-export function journalWriter(p: Principal, ws: JournalHome): JournalWriter {
+/** Refuses a writer VAN-2018 keeps out, with why and what would let it in; answers what the version records. A job's run is named by its template (job), never by its install's id. */
+export function journalWriter(p: Principal, ws: JournalHome, job?: string): JournalWriter {
   if (!ownSpace(ws)) throw forbidden(`${ws.slug}'s journal is written by the workspace agent's journal job, and nobody writes a team journal until it ships`);
   if (p.connector || p.module || p.mirror) throw forbidden(`${ws.slug}'s journal is written only by its owner and the agents acting for them; an app writes none`);
   if (ws.owner_user_id !== p.userId) throw forbidden(`${ws.slug}'s journal is written only by its owner and the agents acting for them`);
@@ -40,5 +40,5 @@ export function journalWriter(p: Principal, ws: JournalHome): JournalWriter {
   if (!p.background) return { agent };
   const run = `${p.background.kind} ${p.background.ref}`;
   if (!backgroundWritersOn(ws)) throw forbidden(`a background run (${run}) does not write ${ws.slug}'s journal; its owner lets background runs write it with the setting journal: background writers, on the workspace's Settings tab`);
-  return { agent: `${agent ?? 'an agent'} under ${run}` };
+  return { agent: job ? `the ${job} job` : `${agent ?? 'an agent'} under ${run}` };
 }

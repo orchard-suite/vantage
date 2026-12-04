@@ -178,7 +178,11 @@ tomorrow; two mentions of her, one that asks something; two proposed
 records she owns; a conflict between two records; a standard with lines
 from Beacon and Platform in several areas, a proposal that would add a
 line, and an exception in force;
-documents of every form in every space (`scripts/preview-seed-docs.ts`):
+Ada's restricted area, with a classifier job that ran by hand and moved a
+journal passage and two pages into it, waiting on her Desk with Undo; a day
+brief with times she picked; Bob's brief, on but waiting for his next visit
+(`scripts/preview-seed-jobs.ts`); documents of every form in every space
+(`scripts/preview-seed-docs.ts`):
 a twelve slide deck with notes, a page three people wrote in turn, a
 large diagram in a folder; three starred documents; and two starred
 spaces. Its worker keeps running, so what a page saves is drawn.
