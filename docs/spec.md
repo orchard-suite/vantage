@@ -2418,7 +2418,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   no grant holds back, and the job says it starts after their next visit.
   That visit passes them: a signed-in person's page load with the flag
   at none goes through the runtime's silent pass and back to the same
-  page, once per browser session. A trigger
+  page, once per browser session. A run reads its workspace as a feed
+  (VAN-3115): `GET /api/v1/feed` answers the run the things it has not
+  finished, oldest first, each once at its latest save, and `POST
+  /api/v1/feed` commits a cursor per install and person through a token;
+  a new cursor starts at the beginning, and a job with a cursor is due
+  while its feed has anything left. A trigger
   (a saved journal day, item events, or a cron schedule) passes a plain
   check before it fires, so a clock alone never fires a run (ORC-4007).
   A fire past the install's budget or the organization's cap holds back;

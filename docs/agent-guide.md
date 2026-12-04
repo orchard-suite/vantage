@@ -3884,6 +3884,28 @@ never fires a run (ORC-4007):
   `read`. Turning it on judges what is stale there now
   (guide#the-recheck-job).
 
+What a run reads (VAN-3115): a job that reads its workspace reads it as
+a feed, from a cursor of its own, so it never guesses what it has not
+read.
+
+- `GET /api/v1/feed`, called by the run with its run id in
+  `x-vantage-run`, answers up to 50 things in the run's workspace it has
+  not finished: journal days, documents, and items, oldest first, each
+  once at its latest save, with its `address`, `kind`, `version`,
+  `size`, and a `token`. `behind` says how many are left in all, and
+  `more` names the call that reads past the page.
+- When you have finished with a thing and every one before it, `POST
+  /api/v1/feed` with `{"through": "<its token>"}`. The next pull starts
+  after it. Commit as you go: a run that stops early reads the rest
+  again next time. The cursor never moves back.
+- A job's first runs start at the beginning and read the whole
+  workspace, a page at a time within the run's budget. Read anything
+  else you need at any time; the cursor says only what you finished.
+- A job that has committed once is due at its next time while its feed
+  has anything left, and not when it has read to the end.
+- Only a run the hub fired reads a feed: a personal job's as its person,
+  a workspace job's with its install token.
+
 Each fire past the install's monthly budget or the organization's cap
 holds back and says why. Every other fire is posted straight to the
 runtime as one `vantage.job.fired` CloudEvent: subject `installs/<id>`,
