@@ -5,6 +5,7 @@ import { maybe } from '../db/db.ts';
 import type { ImportMap } from './model.ts';
 import type { DocumentForm } from './form.ts';
 import type { Attachment } from './assets.ts';
+import { accessView, documentShown } from '../access/narrowing.ts';
 
 export interface DocumentRow {
   readonly id: string;
@@ -73,7 +74,7 @@ const VER_SUMMARY = 'select id, org_id, document_id, hash, author_user_id, surfa
 /** A workspace's documents; with a reader, only those not restricted away from them (VAN-2012). */
 export async function listDocuments(db: Db, workspaceId: string, reader?: Pick<Principal, 'userId' | 'teamIds'>): Promise<DocumentRow[]> {
   if (!reader) return db.query<DocumentRow>(`${DOC} where workspace_id = $1 order by name`, [workspaceId]);
-  return db.query<DocumentRow>(`${DOC} where workspace_id = $1 and not document_hidden(id, $2, $3::text[]) order by name`, [workspaceId, reader.userId, [...reader.teamIds]]);
+  return db.query<DocumentRow>(`${DOC} d ${accessView('array[$1]', '$2', '$3')} where workspace_id = $1 and ${documentShown('d')} order by name`, [workspaceId, reader.userId, [...reader.teamIds]]);
 }
 
 export async function documentBySlug(db: Db, workspaceId: string, slug: string): Promise<DocumentRow | undefined> {

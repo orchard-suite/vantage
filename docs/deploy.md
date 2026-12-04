@@ -898,3 +898,11 @@ nightly checks.
   push to a stand-in catalog after a change. A task fails when it errs or
   answers past its budget (VAN-0002). The hub's database is dropped when
   the bench ends.
+- `scripts/bench/access.ts` times the check that hides restricted,
+  unbundled, and sensitive documents (VAN-2012, VAN-3049) at the three
+  sizes of ORC-1009 (`--size small|medium|large`). It seeds an
+  organization of that size straight into a database of its own, then
+  times a read of one document, a list, a count across workspaces, and a
+  search through the hub's own functions, each beside the same read with
+  no check. Every read joins the reader's access view once, so the check
+  grows with folders and workspaces, not documents.

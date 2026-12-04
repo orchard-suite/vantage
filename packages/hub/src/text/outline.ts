@@ -5,7 +5,7 @@
  */
 import { bundlesRead } from '../bundles/repo.ts';
 import { narrowPage, narrowYaml, shownPages } from '../access/narrow.ts';
-import { readerNarrowing } from '../access/narrowing.ts';
+import { accessView, documentShown, readerNarrowing } from '../access/narrowing.ts';
 import { FOLDER_SEP, folderPaths, foldersOf } from '../documents/folders.ts';
 import { timeOutline, timeSetting } from '../time/settings.ts';
 import { sheetOutline, timesheetThing } from '../time/text.ts';
@@ -102,8 +102,8 @@ async function documentLines(ctx: AppContext, p: Principal, workspaceId: string)
   const rows = await ctx.db.query<Omit<DocLine, 'folder'> & { folder_id: string | null }>(
     `select d.slug, d.name, d.folder_id, length(v.yaml) as chars, d.updated_at, d.form,
             (select count(*)::int from jsonb_array_elements(coalesce(v.attachments, '[]'::jsonb)) a where a->>'path' ilike '%.md') as pages
-       from documents d left join versions v on v.id = d.head_version_id
-      where d.workspace_id = $1 and not document_hidden(d.id, $2, $3::text[]) order by d.name`,
+       from documents d left join versions v on v.id = d.head_version_id ${accessView('array[$1]', '$2', '$3')}
+      where d.workspace_id = $1 and ${documentShown('d')} order by d.name`,
     [workspaceId, p.userId, [...p.teamIds]],
   );
   // The documents at the top first, then each folder's together.
@@ -113,7 +113,7 @@ async function documentLines(ctx: AppContext, p: Principal, workspaceId: string)
 
 async function root(ctx: AppContext, p: Principal): Promise<string> {
   const workspaces = await memberWorkspaces(ctx.db, p);
-  const counts = await ctx.db.query<{ workspace_id: string; n: number }>('select workspace_id, count(*)::int as n from documents where workspace_id = any($1::text[]) and not document_hidden(id, $2, $3::text[]) group by workspace_id', [workspaces.map((w) => w.id), p.userId, [...p.teamIds]]);
+  const counts = await ctx.db.query<{ workspace_id: string; n: number }>(`select workspace_id, count(*)::int as n from documents d ${accessView('$1', '$2', '$3')} where workspace_id = any($1::text[]) and ${documentShown('d')} group by workspace_id`, [workspaces.map((w) => w.id), p.userId, [...p.teamIds]]);
   const registries = await listRegistries(ctx, p);
   const lines = ['workspaces (outline one for its documents):', ...workspaces.map((w) => `  ${w.slug}  ${w.name}  (${w.kind}, ${w.role})  ${plural(counts.find((c) => c.workspace_id === w.id)?.n ?? 0, 'document')}`)];
   if (!workspaces.length) lines.push('  none');

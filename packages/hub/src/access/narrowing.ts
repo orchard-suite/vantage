@@ -183,8 +183,11 @@ function dedupe(rs: readonly NamedReader[]): NamedReader[] {
   return rs.filter((r) => !seen.has(`${r.kind}:${r.id}`) && Boolean(seen.add(`${r.kind}:${r.id}`)));
 }
 
-/** The SQL that keeps a hidden document out of a list: `d` is the documents row; `$who` and `$teams` the reader. */
-export const documentShown = (d: string, who: string, teams: string): string => `not document_hidden(${d}.id, ${who}, ${teams}::text[])`;
+/** The FROM item a list, a count, or a search joins once to judge its documents: `spaces` the workspace ids the read covers, `who` and `teams` the reader (VAN-2012). It names the view `av`. */
+export const accessView = (spaces: string, who: string, teams: string): string => `cross join access_view(${spaces}::text[], ${who}, ${teams}::text[]) av`;
+
+/** The SQL that keeps a hidden document out of a read that joins accessView: `d` is the documents row. */
+export const documentShown = (d: string): string => `document_shown(${d}.id, ${d}.workspace_id, ${d}.folder_id, av)`;
 
 /** What a reader may not see in one workspace: documents, pages by document, and sections by document and page. */
 export interface Hidden {
@@ -209,7 +212,7 @@ export async function hiddenIn(db: Db, p: Pick<Principal, 'userId' | 'teamIds'>,
   const kept = rows.filter((r) => !r.readers.some((x) => (x.kind === 'user' && x.id === p.userId) || (x.kind === 'team' && p.teamIds.includes(x.id))));
   const through = (await db.query<{ b: boolean }>('select exists (select 1 from bundle_members where workspace_id = $1) and not workspace_granted($1, $2, $3::text[]) as b', [workspaceId, ...who]))[0]?.b === true;
   if (!kept.length && !through) return NOTHING_HIDDEN;
-  const documents = new Set((await db.query<{ id: string }>('select id from documents where workspace_id = $1 and document_hidden(id, $2, $3::text[])', [workspaceId, ...who])).map((r) => r.id));
+  const documents = new Set((await db.query<{ id: string }>(`select d.id from documents d ${accessView('array[$1]', '$2', '$3')} where d.workspace_id = $1 and not ${documentShown('d')}`, [workspaceId, ...who])).map((r) => r.id));
   const pages = new Map<string, Set<string>>();
   const sections = new Map<string, Map<string, Set<string>>>();
   const withheld = new Map<string, Map<string, Set<string>>>();
@@ -226,10 +229,9 @@ export async function hiddenIn(db: Db, p: Pick<Principal, 'userId' | 'teamIds'>,
   if (through) {
     // A document a bundle holds only by some of its pages shows those pages alone (VAN-3049).
     const partial = await db.query<{ doc: string; name: string }>(
-      `select t.home_id as doc, t.name from things t join documents d on d.id = t.home_id
+      `select t.home_id as doc, t.name from things t join documents d on d.id = t.home_id ${accessView('array[$1]', '$2', '$3')}
         where d.workspace_id = $1 and t.kind = 'page' and t.deleted_at is null
-          and not document_hidden(d.id, $2, $3::text[]) and not bundle_holds_whole(d.id, $2, $3::text[])
-          and not exists (select 1 from bundle_members m where m.kind = 'page' and m.target = t.id and m.bundle_id in (select id from bundles_of($2, $3::text[])))`,
+          and ${documentShown('d')} and not document_held_whole(d.id, d.workspace_id, d.folder_id, av) and not av.held_pages ? t.id`,
       [workspaceId, ...who],
     );
     for (const r of partial) addPage(r.doc, r.name);

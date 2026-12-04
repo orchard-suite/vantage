@@ -11,6 +11,7 @@ import type { AccessibleWorkspace } from '../authz.ts';
 import { versionById, type ArtifactRow } from '../documents/repo.ts';
 import { documentForm, type DocumentForm } from '../documents/form.ts';
 import { loadStored } from '../documents/model.ts';
+import { accessView, documentShown } from '../access/narrowing.ts';
 
 export interface HomeDocument {
   readonly id: string;
@@ -82,7 +83,8 @@ export async function homeDocuments(db: Db, workspaces: readonly AccessibleWorks
        left join users u on u.id = v.author_user_id
        left join users o on o.id = d.created_by
        left join drift_reports dr on dr.document_id = d.id and dr.version_id = d.head_version_id
-      where d.workspace_id = any($1::text[]) and not document_hidden(d.id, $3, $4::text[])
+       ${accessView('$1', '$3', '$4')}
+      where d.workspace_id = any($1::text[]) and ${documentShown('d')}
       order by d.updated_at desc, d.name
       limit $2`,
     [ids, limit, userId, [...reader.teamIds]],

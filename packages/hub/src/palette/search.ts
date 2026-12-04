@@ -18,6 +18,7 @@ import { spaceName } from '../web/library.ts';
 import { familyFor, initials } from '../web/people-faces.ts';
 import type { DocumentForm } from '../documents/form.ts';
 import type { StateClass } from '@vantage/model';
+import { accessView, documentShown } from '../access/narrowing.ts';
 
 /** How many of each kind one answer holds; the full search page has the rest. */
 export const PALETTE_EACH = 5;
@@ -82,8 +83,8 @@ export async function paletteSearch(ctx: AppContext, p: Principal, typed: string
       : Promise.resolve([]),
     ids.length
       ? ctx.dbRead.query<{ slug: string; name: string; form: DocumentForm | null; wslug: string }>(
-          `select d.slug, d.name, d.form, w.slug as wslug from documents d join workspaces w on w.id = d.workspace_id
-            where d.workspace_id = any($1::text[]) and (d.name ilike $2 or d.slug ilike $2) and coalesce(d.form, 'diagram') <> 'kind' and not document_hidden(d.id, $5, $6::text[])
+          `select d.slug, d.name, d.form, w.slug as wslug from documents d join workspaces w on w.id = d.workspace_id ${accessView('$1', '$5', '$6')}
+            where d.workspace_id = any($1::text[]) and (d.name ilike $2 or d.slug ilike $2) and coalesce(d.form, 'diagram') <> 'kind' and ${documentShown('d')}
             order by (d.name ilike $3) desc, d.updated_at desc limit $4`,
           [ids, like, starts, each, p.userId, [...p.teamIds]],
         )
