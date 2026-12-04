@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.157.0](https://github.com/orchard-suite/vantage/compare/v4.156.0...v4.157.0) (2026-12-04)
+
+### Features
+
+* **vantage:** rank the desk by what it unblocks ([d6529a5](https://github.com/orchard-suite/vantage/commit/d6529a5524e2fc0a0dc0663eabd4a7271dbe03dd))
+
 ## [4.156.0](https://github.com/orchard-suite/vantage/compare/v4.155.2...v4.156.0) (2026-12-04)
 
 ### Features
