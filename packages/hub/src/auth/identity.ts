@@ -174,7 +174,8 @@ async function byAddress(tx: Db, orgId: string, addresses: readonly string[], wh
  * (the steward as the tree names them, and the addresses their catalog
  * entry lists), with the name that entry gives. A group someone already
  * holds teaches that person the rest; a group nobody holds is a pending
- * person. A pending person goes by the entry's name until they sign in.
+ * person. A pending person goes by the entry's name until they sign in,
+ * and so does a signed-in person whose sign-in gave no name.
  * Answers how many pending people it made.
  */
 export async function stewardPeople(tx: Db, log: Logger, orgId: string, groups: readonly { readonly addresses: readonly string[]; readonly name?: string }[]): Promise<number> {
@@ -186,7 +187,8 @@ export async function stewardPeople(tx: Db, log: Logger, orgId: string, groups: 
     const person = held.find((h) => !h.pending) ?? held[0];
     if (person) await learnAddresses(tx, log, orgId, person.userId, addresses, 'scope-tree');
     else if (!(await holdersOf(tx, orgId, addresses)).size && (await pendingPerson(tx, orgId, addresses, group.name))) made += 1;
-    if (person?.pending && group.name) await tx.query('update users set display_name = $2 where id = $1 and pending_since is not null and display_name is distinct from $2', [person.userId, group.name]);
+    // A name of their own, from a sign-in, wins; one the hub has none for, or who never signed in, goes by the catalog's.
+    if (person && group.name) await tx.query("update users set display_name = $2 where id = $1 and display_name is distinct from $2 and (pending_since is not null or btrim(coalesce(display_name, '')) = '')", [person.userId, group.name]);
   }
   if (made) log.info('identity.pending.made', { orgId, count: made });
   return made;
