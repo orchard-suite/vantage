@@ -22,7 +22,10 @@ same pass.
 - Bun monorepo. `bun install`, `bun run build` (viewer bundle), `bun run check`
   (typecheck, tests, file-size gate). Tests sit next to their source.
 - `bun run test` splits the test files across processes (`scripts/test.ts`),
-  balanced by each file's time on the last run, and `bun run check` runs the
+  balanced by each file's time on the last run. Every run on the machine,
+  from any checkout, shares one pool of test processes
+  (`scripts/test-slots.ts`, in `~/.cache/vantage/test-slots`), so two runs at
+  once take turns instead of doubling the load. `bun run check` runs the
   typecheck beside it. Files run at the same time, so a test file never
   shares a fixed port, path, or database with another; the real-Postgres
   proofs that share `VANTAGE_TEST_DATABASE_URL` stay in one process. `bun

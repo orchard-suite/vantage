@@ -3,7 +3,9 @@
  * the machine's cores instead of one. Bun runs the files it is given one
  * after another in a single process; this runs several of those at once,
  * balanced by how long each file took the last time, and adds their counts
- * up the way one run would print them.
+ * up the way one run would print them. Every run on the machine shares one
+ * pool of that many processes (`test-slots.ts`), so runs at once take turns
+ * instead of each starting its own set.
  *
  * With arguments it is plain `bun test` with them, for running a few files.
  * VANTAGE_TEST_JOBS sets how many processes run at once.
@@ -12,6 +14,7 @@ import { availableParallelism, homedir, tmpdir } from 'node:os';
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { estimates, failures, fileTimes, print, shards, tally, units, type Tally } from './test-shards.ts';
+import { Slots } from './test-slots.ts';
 
 const TIMEOUT = ['--timeout', '30000'];
 const root = join(import.meta.dir, '..');
@@ -24,6 +27,8 @@ if (args.length) {
 
 /** Per-file seconds from earlier runs on this machine; never part of the tree. */
 const TIMES = join(homedir(), '.cache', 'vantage', 'test-times.json');
+/** The test processes every run on this machine shares, from every checkout. */
+const SLOTS = join(homedir(), '.cache', 'vantage', 'test-slots');
 /** The real-Postgres proofs share the one database VANTAGE_TEST_DATABASE_URL names, so they run in one process. */
 const SHARED_DATABASE = 'VANTAGE_TEST_DATABASE_URL';
 
@@ -39,16 +44,19 @@ const plan = shards(units(estimates(files, times), together), jobs);
 const reports = mkdtempSync(join(tmpdir(), 'vantage-test-'));
 const started = performance.now();
 const children: Bun.Subprocess[] = [];
+const slots = new Slots(SLOTS, jobs, { onWait: () => console.error('bun test: another run holds test processes; each of these starts as one ends') });
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
     for (const c of children) c.kill(signal);
+    slots.close();
     rmSync(reports, { recursive: true, force: true });
     process.exit(130);
   });
 }
 
 console.error(`bun test: ${files.length} files across ${plan.length} processes`);
-const results = await Promise.all(plan.map((shard, i) => runShard(shard, join(reports, `${i}.xml`))));
+const results = await Promise.all(plan.map((shard, i) => slots.run(() => runShard(shard, join(reports, `${i}.xml`)))));
+slots.close();
 for (const r of results) await print(r.out, r.err);
 
 let failed = false;
