@@ -29,7 +29,9 @@ same pass.
   typecheck beside it. Files run at the same time, so a test file never
   shares a fixed port, path, or database with another; the real-Postgres
   proofs that share `VANTAGE_TEST_DATABASE_URL` stay in one process. `bun
-  run test <files>` is plain `bun test` for a few files. A hub test's
+  run test <files>` runs a few files as one process that takes a slot from
+  the same pool. Run tests only through it: a bare `bun test` takes no
+  slot, and its memory can make another run's database fail to start. A hub test's
   database is a copy of one migrated template per process
   (`packages/hub/src/testing.ts`), never a fresh start.
 - The layout engine is the product. A change to `packages/layout` is verified

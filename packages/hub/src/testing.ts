@@ -4,7 +4,7 @@ import { syncCatalogPush } from './catalog/push.ts';
 import { syncIndexPush } from './indexing/feed.ts';
 import { trace } from '@opentelemetry/api';
 import { PGlite, type PGliteOptions } from '@electric-sql/pglite';
-import { connectPglite } from './db/pglite.ts';
+import { connectPglite, outOfRoom } from './db/pglite.ts';
 import { scoped } from './db/test-scope.ts';
 import { migrate } from './db/migrate.ts';
 import { memoryBlobStore } from './blob/blob.ts';
@@ -140,7 +140,8 @@ function migratedTemplate(): Promise<Template> {
 /** A database of the test's own, started from the migrated template. */
 async function migratedCopy(): Promise<PGlite> {
   const { dump, options } = await migratedTemplate();
-  return PGlite.create({ ...options, loadDataDir: dump });
+  // A start with no room aborts the runtime, and every later test in the process fails; the error names what the process holds.
+  return PGlite.create({ ...options, loadDataDir: dump }).catch((e: unknown) => Promise.reject(outOfRoom(e)));
 }
 
 export async function testContext(opts: TestOptions = {}): Promise<AppContext> {
