@@ -73,6 +73,9 @@ same pass.
   Every move passes the one gate in `gate.ts`. A feature callers need is a
   change to the nine verbs (VAN-5001); moving an item route's
   shape means `VANTAGE_WRITE_CONTRACT=1` on purpose, with a new version.
+- A migration that adds a column a read filters on, to a table that holds
+  rows, ends by analyzing that table. Until it is analyzed the column has no
+  statistics, and the planner guesses that almost no row passes the filter.
 - Every hub tool passes `packages/hub/src/mcp/client-schema.test.ts`
   (VAN-5016). A tool that only reads goes in `READS`
   (`packages/mcp/src/catalog.ts`). A change to a write tool's name,

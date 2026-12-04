@@ -21,7 +21,6 @@ import { keepsJournal } from '../journal/text.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { defaultPrefs, type Prefs } from '../prefs/model.ts';
 import type { DocumentForm } from '../documents/form.ts';
-import { find } from '../tracking/read.ts';
 import { bindingKey } from '../standards/model.ts';
 
 /**
@@ -36,9 +35,13 @@ export interface SpaceCounts {
   readonly editions: ReadonlyMap<string, number>;
 }
 
-export async function spaceCounts(ctx: AppContext, p: Principal, prefixes: readonly string[], registryIds: readonly string[]): Promise<SpaceCounts> {
+export async function spaceCounts(ctx: AppContext, p: Principal, kinds: readonly { readonly id: string; readonly prefix: string; readonly workspace_id: string }[], registryIds: readonly string[]): Promise<SpaceCounts> {
+  // A kind's items live in its space, and the reader reads every item of a space they are a member of, so each kind's
+  // count is every item of it there, read from one narrow index (item_rows_kind_count), never item by item.
+  const prefixOf = new Map(kinds.map((k) => [k.id, k.prefix]));
+  const spaces = [...new Set(kinds.map((k) => k.workspace_id))];
   const [items, records, editions] = await Promise.all([
-    prefixes.length ? find(ctx, p, { kinds: [...prefixes], countBy: 'kind' }).then((r) => r.counts ?? {}) : Promise.resolve({}),
+    spaces.length ? ctx.dbRead.query<{ id: string; n: number }>('select kind_id as id, count(*)::int as n from items where workspace_id = any($1::text[]) group by kind_id', [spaces]).then((rows) => Object.fromEntries(rows.flatMap((r) => (prefixOf.has(r.id) ? [[prefixOf.get(r.id)!, Number(r.n)]] : [])))) : Promise.resolve({}),
     registryIds.length ? ctx.dbRead.query<{ id: string; n: number }>('select registry_id as id, count(*)::int as n from decisions where registry_id = any($1::text[]) group by registry_id', [[...registryIds]]) : Promise.resolve([]),
     ctx.dbRead.query<{ scope: string; v: number }>("select scope, max(version)::int as v from standard_editions where org_id = $1 and state = 'published' group by scope", [p.orgId]),
   ]);
@@ -153,7 +156,7 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: number): Pr
     railBadges(ctx, p, desk),
   ]);
   const held = await heldIn(ctx, p, workspaces.filter((w) => w.mirror_live).map((w) => w.id));
-  const [counts, jobs] = await Promise.all([spaceCounts(ctx, p, kinds.map((k) => k.prefix), registries.map((r) => r.id)), jobCounts(ctx.dbRead, p.orgId, p.userId, workspaces.map((w) => w.id))]);
+  const [counts, jobs] = await Promise.all([spaceCounts(ctx, p, kinds, registries.map((r) => r.id)), jobCounts(ctx.dbRead, p.orgId, p.userId, workspaces.map((w) => w.id))]);
   const ids = new Set(scopes.map((s) => s.id));
   const spaces = Object.fromEntries(
     workspaces.map((w) => [
