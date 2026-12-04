@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.161.3](https://github.com/orchard-suite/vantage/compare/v4.161.2...v4.161.3) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** name record people by their address ([894f988](https://github.com/orchard-suite/vantage/commit/894f9886f2ba999cbce081efdcf99b820698ed55))
+
 ## [4.161.2](https://github.com/orchard-suite/vantage/compare/v4.161.1...v4.161.2) (2026-12-04)
 
 ### Bug Fixes
