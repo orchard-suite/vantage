@@ -102,7 +102,7 @@ function awayMissing(page: DocPage, away: AwaySource | undefined): string[] {
   for (const m of page.away) {
     const model = away.model(m.document);
     if (!model) {
-      out.push(`document ${m.document} (no document of this workspace has that slug)`);
+      if (!away.partial) out.push(`document ${m.document} (no document of this workspace has that slug)`);
       continue;
     }
     const at = `${m.document}>`;
@@ -123,7 +123,7 @@ function awayMissing(page: DocPage, away: AwaySource | undefined): string[] {
 function besideMissing(view: DocView, away: AwaySource | undefined): string[] {
   const at = view.beside !== undefined ? splitAway(view.beside) : undefined;
   if (!at || !away) return [];
-  if (!away.model(at.document)) return [`document ${at.document} (no document of this workspace has that slug)`];
+  if (!away.model(at.document)) return away.partial ? [] : [`document ${at.document} (no document of this workspace has that slug)`];
   const walked = awayView(away, at.document, at.ref);
   if (!walked) return [`view ${view.beside}`];
   return walked.kind === 'doc' || walked.kind === 'deck' || walked.kind === 'roadmap' || walked.kind === 'walkthrough' ? [`view ${view.beside} as the picture beside the page`] : [];

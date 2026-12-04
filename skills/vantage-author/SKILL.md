@@ -5,13 +5,15 @@ description: "Make slides, decks, and presentations (in place of PowerPoint; exp
 
 # Vantage author
 
-A document holds a model, its views, and its pages. A page is a doc view:
-Markdown beside the YAML that names the boxes instead of copying them. A
-request for docs, a runbook, or a guide is a request for pages. A page
-that walks a diagram's pictures lives in the diagram's document. A page
-about a topic, and every deck, is a document of its own in the same
-workspace that names the diagram's boxes and embeds its views as
-`[[map>box]]` and `![](view:map>view)` (`guide#where-a-page-or-deck-lives`).
+A document holds one form: a diagram holds a model and its picture
+views, and nothing else. A page is a doc view: Markdown beside the YAML
+that names the boxes instead of copying them. A request for docs, a
+runbook, or a guide is a request for pages. Every page, and every deck,
+is a document of its own in the diagram's workspace. It names the
+diagram's boxes and embeds its views as `[[map>box]]` and
+`![](view:map>view)`, and a page that walks one picture keeps it beside
+the prose with `beside: map>view`: that page is the picture's Story
+(`guide#where-a-page-or-deck-lives`).
 
 A person's own workspace (`~`) holds what is theirs alone: their journal,
 the `ops` pages document, one pages document per operating folder
@@ -59,9 +61,10 @@ or numbers may take a layout and the organization's style.
    true`) and `extends` it; nest the picker with `group: A / B` when a set
    has more than a dozen views.
 5. Write each page the brief asked for as a `kind: doc` view with its
-   `file` under `pages/`, in the same save as the YAML that names it. Name
-   every box you mention with `[[id]]`, embed a view where a picture
-   answers faster than a paragraph, give `beside` to a page that walks one
+   `file` under `pages/`, in a pages document of its own, saved after
+   the diagram it names. Name every box you mention with
+   `[[diagram>id]]`, embed a view where a picture answers faster than a
+   paragraph, give `beside: diagram>view` to a page that walks one
    picture, and anchor every heading a reader may be sent to. Never type a
    fact a box carries (a SKU, an address, an owner): name the box. Write a
    deck the same way, in a document of its own, one `##` slide per idea, after reading

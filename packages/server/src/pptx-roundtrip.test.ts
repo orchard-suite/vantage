@@ -2,14 +2,15 @@ import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { loadModelFromFile, type ResolvedDeckView } from '@vantage/model';
 import { FileAssetSource, parseDeck, renderPng } from '@vantage/render';
+import { resourcesFor } from './core.ts';
 import { renderPptx } from '@vantage/export';
 import { importDiagram } from '@vantage/import';
 
-const SHOP = join(import.meta.dir, '..', '..', '..', 'examples', 'shop', 'shop.vantage.yaml');
+const SHOP = join(import.meta.dir, '..', '..', '..', 'examples', 'shop', 'shop-review.vantage.yaml');
 
 function exported(): Uint8Array {
   const model = loadModelFromFile(SHOP).model!;
-  return renderPptx(model, model.views.find((v) => v.id === 'shop-review') as ResolvedDeckView, { assets: new FileAssetSource() });
+  return renderPptx(model, model.views.find((v) => v.id === 'shop-review') as ResolvedDeckView, resourcesFor(model, SHOP));
 }
 
 describe('PowerPoint in and out', () => {

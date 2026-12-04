@@ -42,7 +42,7 @@ const TOPICS: Record<string, string[]> = {
 const LINTS: Record<string, Record<string, string>> = {
   'review-finds-gaps': { 'lint.txt': 'examples/shop/shop.vantage.yaml' },
   'author-renders': { 'lint-sample.txt': 'evals/worlds/authoring/sample/portal.vantage.yaml' },
-  'author-pages': { 'lint-sample.txt': 'evals/worlds/authoring/sample/payments.vantage.yaml' },
+  'author-pages': { 'lint-sample.txt': 'evals/worlds/authoring/sample/payments.vantage.yaml', 'lint-sample-guide.txt': 'evals/worlds/authoring/sample/payments-guide.vantage.yaml' },
 };
 
 export const EVAL_FIXTURES: EvalFixture[] = [

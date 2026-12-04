@@ -555,6 +555,20 @@ VAN-3110). Its form is read from what it holds:
 - Split a diagram when its pictures stop sharing boxes: two systems are
   two diagrams that link to each other. Finish a split with `vantage_move`
   and `views`, so old links to the views that left still open them.
+- A copy that stands alone (an HTML export, an embed, a publication)
+  carries both sides: a page's copy holds the picture it walks, and a
+  diagram's copy holds the pages that walk its pictures.
+- On a disk the folder is the workspace: `map>seam` reads
+  `map.vantage.yaml` in the same folder, or in a folder `map`, as a
+  checkout lays them out. A document the folder lacks is left for the
+  hub to check.
+- A document from before this rule that still holds pages or decks
+  beside its pictures draws as before, and the check warns
+  (`doc-elsewhere`, `deck-elsewhere`). An admin moves every one at once
+  with `POST /api/v1/admin/one-form`: a dry run by default, which lists
+  each page and deck with the document it becomes; `{"dryRun": false}`
+  moves them. Each page keeps its view id, its comments, and its links:
+  an old link to it opens the document that holds it now.
 - A person's own workspace (`~`) holds what is theirs alone: their
   journal, the `ops` pages document (the operating pages with no folder,
   and `_system/`), one pages document per operating folder (`projects`,

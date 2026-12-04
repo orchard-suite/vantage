@@ -13,15 +13,29 @@ remember every document and page the caller saved.
 
 ## What the engine said about a sample
 
-<document>
+A diagram, saved as `payments`:
+
+<document address="payments">
 {{file:fixtures/sample.vantage.yaml}}
+</document>
+
+A pages document beside it, saved as `payments-guide`, whose page walks the diagram's picture:
+
+<document address="payments-guide">
+{{file:fixtures/sample-guide.vantage.yaml}}
 </document>
 
 <page file="pages/on-call.md">
 {{file:fixtures/sample-on-call.md}}
 </page>
 
-Its view `runbook` names `pages/runbook.md`, which was not saved. The engine answered:
+Its view `runbook` names `pages/runbook.md`, which was not saved. Of the pages document the engine answered:
+
+<lint>
+{{file:fixtures/lint-sample-guide.txt}}
+</lint>
+
+Of the diagram, which reads the page that names its boxes, it answered:
 
 <lint>
 {{file:fixtures/lint-sample.txt}}

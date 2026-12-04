@@ -13,6 +13,17 @@ describe('core', () => {
     expect(v.views[0]!.metrics.score).toBeGreaterThan(0);
   });
 
+  test('on a disk the documents beside a file are its workspace: a copy carries the picture and its Story (VAN-3110)', () => {
+    const page = join(shop, '..', 'how-an-order-works.vantage.yaml');
+    expect(validate({ file: page }).diagnostics.filter((d) => d.severity !== 'info')).toEqual([]);
+    const story = render({ file: page, format: 'html' }).result!.html!;
+    expect(story).toContain('"id":"shop>requests"');
+    expect(story).toContain('"away":{"document":"shop","view":"requests","here":true}');
+    expect(render({ file: shop, format: 'html' }).result!.html!).toContain('"id":"how-an-order-works>how-an-order-works"');
+    // A folder may hold only some of a workspace: a document it lacks is the hub's to check.
+    expect(validate({ text: 'title: Lone\nviews:\n  - { id: lone, kind: doc, title: Lone, text: "The [[atlas>edge]]." }\n' }).ok).toBe(true);
+  });
+
   test('validate returns located errors for bad text', () => {
     const v = validate({ text: 'nodes:\n  - name: A\nviews:\n  - id: v\n    title: V\n    relations:\n      - { from: a, to: missing }\n' });
     expect(v.ok).toBe(false);
@@ -72,7 +83,8 @@ describe('http api', () => {
     expect((await app.request('/')).status).toBe(200);
     const res = await app.request('/api/bundle');
     const bundle = (await res.json()) as { views: unknown[]; live: boolean };
-    expect(bundle.views.length).toBe(12);
+    // Its nine views, and the page beside it that walks one of them.
+    expect(bundle.views.length).toBe(10);
     expect(bundle.live).toBe(true);
   });
 

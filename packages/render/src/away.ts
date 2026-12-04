@@ -3,8 +3,9 @@
  * a slide writes `document>ref` with the words it uses for its own
  * document: `[[map>catalog]]`, `view:map>seam`, `view:map>seam/catalog`,
  * `view:map>guide#scale`. Who renders it says what the workspace holds
- * through an {@link AwaySource}; with none (a file on disk), a reference
- * is drawn as a plain link and left for the hub to check.
+ * through an {@link AwaySource}: the hub, or the folder a file on disk
+ * sits in. A reference to a document the source does not hold is drawn
+ * as a plain link; a folder leaves it for the hub to check.
  */
 import { computeVisible, figureOf, layoutView } from '@vantage/layout';
 import { splitAway, type AwayRef, type Model, type ResolvedView } from '@vantage/model';
@@ -22,6 +23,8 @@ export interface AwaySource {
   readonly self?: string | undefined;
   /** The other documents whose pages name this one: the pages its docs contract counts (VAN-3110). */
   readers?(): readonly string[];
+  /** The source sees only some of the workspace (a folder on a disk): a document it lacks is left for the hub to check. */
+  readonly partial?: boolean;
 }
 
 export { splitAway, type AwayRef };

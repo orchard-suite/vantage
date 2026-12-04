@@ -25,6 +25,13 @@ alerts, Jira issues, GitHub pull requests) to lay over them with
 `render --observed examples/shop/live.batch.json`. The Data view opts its
 exports into the open item counts.
 
+A document holds one form, so the shop's pages and its deck are documents
+of their own in the same folder, and the folder is their workspace:
+`how-an-order-works.vantage.yaml` is read beside the request picture
+(`beside: shop>requests`), `runbook.vantage.yaml` is a page on its own,
+and `shop-review.vantage.yaml` is a deck that embeds the shop's views.
+Each names the shop's boxes as `[[shop>orders-api]]`.
+
 ## harbor
 
 `examples/harbor/harbor.vantage.yaml`. A made-up retailer moving a monolithic

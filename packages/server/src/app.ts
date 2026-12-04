@@ -26,7 +26,7 @@ export function createApp(opts: ServerOptions = {}): Hono {
     const { model, diagnostics } = load({ file });
     const theme = (c.req.query('theme') as Theme | undefined) ?? undefined;
     if (!model) return c.json({ title: file, theme: theme ?? 'light', views: [], diagnostics, live: true });
-    return c.json(buildBundle(model, { ...(theme ? { theme } : {}), ...resourcesFor(model), live: true, diagnostics }));
+    return c.json(buildBundle(model, { ...(theme ? { theme } : {}), ...resourcesFor(model, file), live: true, diagnostics }));
   });
 
   app.get('/api/events', (c) => {

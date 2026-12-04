@@ -290,25 +290,3 @@ views:
       - title: Orders go async
         text: The API publishes an event; the worker captures payment later.
         highlight: [order-events, order-worker, stripe]
-  - id: how-an-order-works
-    kind: doc
-    title: How an Order Works
-    group: Guides
-    question: What happens between a shopper pressing Buy and the money moving?
-    file: pages/how-an-order-works.md
-    beside: requests
-  - id: runbook
-    kind: doc
-    title: Runbook
-    group: Guides
-    question: What runs, and how does a change reach production?
-    file: pages/runbook.md
-  - id: shop-review
-    kind: deck
-    title: The Shop in Five Minutes
-    group: Decks
-    question: What is the shop, how does an order move, and what is next?
-    file: pages/shop-review.md
-    style: ../styles/acme/acme
-    data:
-      orders: { file: data/orders-by-day.json }

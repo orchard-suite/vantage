@@ -4,8 +4,10 @@
  */
 import { loadModelFromFile, loadModelFromText, documentJsonSchema, pictureViews, type Diagnostic, type DocumentTransform, type Model, type ResolvedDeckView, type ResolvedRoadmapView, type RoadmapLook } from '@vantage/model';
 import { exploreLayouts, layoutRoadmap, layoutView, type Layout, type QualityMetrics, type RoadmapData } from '@vantage/layout';
-import { contactSheet, deckSheet, drawDeck, drawRoadmap, renderSvg, renderPng, buildBundle, standaloneHtml, fontCss, FileAssetSource, FileIconSource, modelResources, resourceDiagnostics, slideFiles, type DeckResources, type IconSource, type Resources, type SlideSource, type TitleBlock } from '@vantage/render';
+import { contactSheet, deckSheet, drawDeck, drawRoadmap, renderSvg, renderPng, buildBundle, standaloneHtml, fontCss, FileAssetSource, FileIconSource, modelResources, resourceDiagnostics, slideFiles, type AwaySource, type DeckResources, type IconSource, type Resources, type SlideSource, type TitleBlock } from '@vantage/render';
 import { drawHtmlSync, findChrome } from '@vantage/renderer';
+import { existsSync, readdirSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { renderDrawio, renderPdf, renderPptx, renderSlidesPdf, renderVsdx, type Orientation, type PageSize } from '@vantage/export';
 
 export type Theme = 'light' | 'dark' | 'print' | 'colorblind';
@@ -48,9 +50,41 @@ export function defaultIcons(): IconSource {
   return icons;
 }
 
-/** Icons and pictures for a model on this machine: its own icons and files from disk, then the shipped packs. */
-export function resourcesFor(model: Model): Required<Resources> & DeckResources {
-  return { ...modelResources(model, defaultIcons(), new FileAssetSource()), slides: localSlides() };
+/** Icons and pictures for a model on this machine: its own icons and files from disk, then the shipped packs; with its file, the documents beside it. */
+export function resourcesFor(model: Model, file?: string): Required<Resources> & DeckResources {
+  const away = file !== undefined ? diskAway(file) : undefined;
+  return { ...modelResources(model, defaultIcons(), new FileAssetSource()), slides: localSlides(), ...(away ? { away } : {}) };
+}
+
+const DOCUMENT = /\.vantage\.ya?ml$/;
+
+/**
+ * On a disk, the documents beside a file are its workspace (VAN-3110):
+ * `map>seam` reads `map.vantage.yaml` in the same folder, or in a
+ * folder `map`, as a checkout lays them out. A folder may hold
+ * only some of a workspace, so a document it lacks is left for the hub.
+ */
+function diskAway(file: string): AwaySource {
+  const at = resolve(file);
+  const self = basename(at).replace(DOCUMENT, '');
+  const dir = dirname(at);
+  // A checkout keeps each document in a folder of its own name, so the folder above holds the rest.
+  const roots = basename(dir) === self ? [dir, dirname(dir)] : [dir];
+  const pathOf = (slug: string): string | undefined => roots.flatMap((r) => [join(r, `${slug}.vantage.yaml`), join(r, slug, `${slug}.vantage.yaml`)]).find((p) => existsSync(p));
+  const held = new Map<string, { model: Model; res: Required<Resources> } | undefined>();
+  const get = (slug: string): { model: Model; res: Required<Resources> } | undefined => {
+    if (!held.has(slug)) {
+      const path = /^[a-z0-9][a-z0-9-]*$/.test(slug) ? pathOf(slug) : undefined;
+      const model = path ? loadModelFromFile(path).model : undefined;
+      held.set(slug, model ? { model, res: modelResources(model, defaultIcons(), new FileAssetSource()) } : undefined);
+    }
+    return held.get(slug);
+  };
+  const beside = (): string[] => {
+    const names = roots.flatMap((r) => readdirSync(r, { withFileTypes: true }).flatMap((e) => (e.isFile() && DOCUMENT.test(e.name) ? [e.name.replace(DOCUMENT, '')] : e.isDirectory() && existsSync(join(r, e.name, `${e.name}.vantage.yaml`)) ? [e.name] : [])));
+    return [...new Set(names)].filter((n) => n !== self).sort();
+  };
+  return { model: (slug) => get(slug)?.model, resources: (slug) => get(slug)?.res ?? {}, self, partial: true, readers: beside };
 }
 
 /**
@@ -93,7 +127,7 @@ export function validate(src: Source): Validation {
   const diagnostics = [...loaded.diagnostics];
   const model = loaded.model;
   if (!model) return { ok: false, diagnostics, views: [], nodes: 0, relations: 0 };
-  diagnostics.push(...resourceDiagnostics(model, resourcesFor(model)));
+  diagnostics.push(...resourceDiagnostics(model, resourcesFor(model, src.file)));
   const views: ViewReport[] = [];
   for (const view of model.views) {
     try {
@@ -134,7 +168,7 @@ export interface RenderResult {
 export function render(req: RenderRequest): { result?: RenderResult; diagnostics: readonly Diagnostic[] } {
   const { model, diagnostics } = load(req);
   if (!model) return { diagnostics };
-  return renderModel(model, resourcesFor(model), req, diagnostics);
+  return renderModel(model, resourcesFor(model, req.file), req, diagnostics);
 }
 
 /** What a render or an export draws once its source is loaded: the options, without the text or the file. */
@@ -247,7 +281,7 @@ export function documentTitleBlock(model: Model, tb: TitleBlock | true | undefin
 export async function exportDocument(req: ExportRequest): Promise<{ result?: ExportResult; diagnostics: readonly Diagnostic[] }> {
   const { model, diagnostics } = load(req);
   if (!model) return { diagnostics };
-  return exportModel(model, resourcesFor(model), req, diagnostics);
+  return exportModel(model, resourcesFor(model, req.file), req, diagnostics);
 }
 
 /** Exports a loaded model with the icons and pictures it was given. */
@@ -316,7 +350,7 @@ export interface ExploreResult {
 export function explore(req: ExploreRequest): { result?: ExploreResult; diagnostics: readonly Diagnostic[] } {
   const { model, diagnostics } = load(req);
   if (!model) return { diagnostics };
-  return exploreModel(model, resourcesFor(model), req, diagnostics);
+  return exploreModel(model, resourcesFor(model, req.file), req, diagnostics);
 }
 
 /** Explores a loaded model with the icons and pictures it was given. */

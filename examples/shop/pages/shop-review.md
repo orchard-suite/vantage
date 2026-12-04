@@ -16,7 +16,7 @@ Every order touches four services and two stores. When one slows down, shoppers 
 
 ## Who uses it {#who}
 
-![Who uses the shop](view:context)
+![Who uses the shop](view:shop>context)
 
 Notes: Shoppers buy through the web app. The ops team runs it, and GitHub deploys every change.
 
@@ -53,9 +53,9 @@ items:
 
 ## How an order moves {#order}
 
-- A shopper presses Buy on the [[web-app]].
-- The [[orders-api]] writes the order and publishes an event.
-- The [[order-worker]] takes payment through [[stripe]] later.
+- A shopper presses Buy on the [[shop>web-app]].
+- The [[shop>orders-api]] writes the order and publishes an event.
+- The [[shop>order-worker]] takes payment through [[shop>stripe]] later.
   - A failed payment retries three times, then asks the shopper.
 - The shopper gets a receipt by mail.
 
@@ -63,11 +63,11 @@ items:
 
 ### The edge
 
-[[front-door]] takes every request and sends it to the right app.
+[[shop>front-door]] takes every request and sends it to the right app.
 
 ### The apps
 
-The [[web-app]], the [[orders-api]], and the [[catalog-api]] run as containers.
+The [[shop>web-app]], the [[shop>orders-api]], and the [[shop>catalog-api]] run as containers.
 
 ### The data
 
@@ -79,7 +79,7 @@ layout: view
 
 The path a purchase takes, from the edge to the stores.
 
-![The request path](view:requests)
+![The request path](view:shop>requests)
 
 ## Changes next quarter {#next}
 

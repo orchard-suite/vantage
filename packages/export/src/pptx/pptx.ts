@@ -8,8 +8,8 @@
  */
 import { strToU8, zipSync } from 'fflate';
 import { figureOf, layoutView, RULES, SLIDE_LAYOUTS, type Layout, type LayoutBox, type SlideFigure, type SlideItem } from '@vantage/layout';
-import { splitKeys, type Model, type ResolvedDeckView } from '@vantage/model';
-import { assetHref, drawDeck, renderPng, renderSvg, type DeckResources, type DrawnSlide, type Theme, type ThemeName } from '@vantage/render';
+import { splitAway, splitKeys, type Model, type ResolvedDeckView } from '@vantage/model';
+import { assetHref, drawDeck, renderPng, renderSvg, type DeckResources, type DrawnSlide, type Resources, type Theme, type ThemeName } from '@vantage/render';
 import * as P from './parts.ts';
 import { drawsAsShapes, Ids, path, picture, rect, table, textBox, txBody, viewShapes, type Para, type Run } from './shapes.ts';
 
@@ -55,11 +55,14 @@ export function renderPptx(model: Model, view: ResolvedDeckView, opts: PptxOptio
   const media = new Media();
   const files: Record<string, Uint8Array> = {};
   const put = (path: string, xml: string): void => void (files[path] = strToU8(xml));
-  const views = new Map<string, Layout>();
-  const layoutOf = (id: string): Layout | undefined => {
+  const views = new Map<string, Drawn>();
+  // A slide embeds a view of its own document, or one of another document of the workspace (`map>seam`), drawn with that document's icons.
+  const layoutOf = (id: string): Drawn | undefined => {
     if (!views.has(id)) {
-      const v = model.views.find((x) => x.id === id);
-      if (v && v.kind !== 'doc' && v.kind !== 'deck') views.set(id, figureOf(layoutView(model, v)));
+      const at = splitAway(id);
+      const from = at ? opts.away?.model(at.document) : model;
+      const v = from?.views.find((x) => x.id === (at?.ref ?? id));
+      if (from && v && v.kind !== 'doc' && v.kind !== 'deck' && v.kind !== 'roadmap') views.set(id, { layout: figureOf(layoutView(from, v)), res: at ? (opts.away?.resources(at.document) ?? {}) : opts });
     }
     return views.get(id);
   };
@@ -122,6 +125,12 @@ export function renderPptx(model: Model, view: ResolvedDeckView, opts: PptxOptio
   return new Uint8Array(zipped.buffer.slice(zipped.byteOffset, zipped.byteOffset + zipped.byteLength) as ArrayBuffer);
 }
 
+/** A view a slide embeds: its layout, and what its own document draws it with. */
+interface Drawn {
+  readonly layout: Layout;
+  readonly res: Resources;
+}
+
 interface SlideWrite {
   readonly theme: Theme;
   readonly face: string;
@@ -131,7 +140,7 @@ interface SlideWrite {
   readonly relFor: (media: string | undefined) => string | undefined;
   /** The relationship of a web address a run links to. */
   readonly linkFor: (url: string) => string;
-  readonly layoutOf: (view: string) => Layout | undefined;
+  readonly layoutOf: (view: string) => Drawn | undefined;
   readonly view: ResolvedDeckView;
   readonly model: Model;
   readonly opts: PptxOptions;
@@ -215,10 +224,11 @@ function itemXml(it: SlideItem, c: SlideWrite): string {
 
 function figureXml(f: SlideFigure, box: { x: number; y: number; w: number; h: number }, c: SlideWrite): string {
   if (f.kind === 'view') {
-    const layout = c.layoutOf(f.ref);
-    if (!layout) return '';
-    if (drawsAsShapes(layout)) return viewShapes(c.ids, layout, c.theme, c.face, box, (b: LayoutBox) => iconRel(b, c));
-    const rel = c.relFor(c.media.add(`view:${f.ref}`, () => ({ bytes: renderPng(renderSvg(layout, { theme: c.theme.name, ...c.opts }), { width: Math.round(box.w * 2) }).bytes, ext: 'png' })));
+    const drawn = c.layoutOf(f.ref);
+    if (!drawn) return '';
+    const { layout, res } = drawn;
+    if (drawsAsShapes(layout)) return viewShapes(c.ids, layout, c.theme, c.face, box, (b: LayoutBox) => iconRel(b, c, res));
+    const rel = c.relFor(c.media.add(`view:${f.ref}`, () => ({ bytes: renderPng(renderSvg(layout, { theme: c.theme.name, ...c.opts, ...res }), { width: Math.round(box.w * 2) }).bytes, ext: 'png' })));
     return rel ? picture(c.ids, rel, box.x, box.y, box.w, box.h, f.alt || layout.title) : '';
   }
   const ref = /^https?:/i.test(f.ref) ? f.ref : c.view.dir !== undefined ? `${c.view.dir.replace(/\/$/, '')}/${f.ref}` : f.ref;
@@ -227,9 +237,9 @@ function figureXml(f: SlideFigure, box: { x: number; y: number; w: number; h: nu
   return rel ? picture(c.ids, rel, box.x, box.y, box.w, box.h, f.alt) : '';
 }
 
-function iconRel(b: LayoutBox, c: SlideWrite): string | undefined {
+function iconRel(b: LayoutBox, c: SlideWrite, res: Resources): string | undefined {
   const icon = b.icon;
-  const svg = icon ? c.opts.icons?.get(icon.id) : undefined;
+  const svg = icon ? res.icons?.get(icon.id) : undefined;
   if (!icon || !svg) return undefined;
   const color = c.theme.families.slate.stroke;
   return c.relFor(c.media.add(`icon:${icon.id}`, () => ({ bytes: renderPng(svg.replace(/currentColor/g, color), { width: 96 }).bytes, ext: 'png' })));

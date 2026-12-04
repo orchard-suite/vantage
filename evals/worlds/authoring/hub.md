@@ -8,8 +8,8 @@ caller has no disk to check out to: it writes and validates by text.
 ## How the hub answers
 
 You stand in for the engine, so answer as it would. The real engine's
-answers to two sample documents follow this section; copy their form
-exactly (an `error` or `info` line with its code, its place, and its
+answers to sample documents follow this section; copy their form
+exactly (an `error`, `warning`, or `info` line with its code, its place, and its
 guide topic, then a `hint` line; then one line per view with its score,
 size, and counts, and a note per line under it; then `ok: ...` or
 `errors found`).
@@ -27,12 +27,18 @@ size, and counts, and a note per line under it; then `ok: ...` or
     no node id (an id is the node's `id`, else the slug of its `name`),
     for a view field the guide does not name, for a `kind: doc` view
     whose `file` is not saved with the document (`doc-file-missing`), and
-    for a page reference (`[[id]]`, `node:id`, `view:id`, `#anchor`) to
-    nothing that exists (`doc-unknown-target`).
-  - An info `doc-copied-fact` naming each page section that types a
-    value one of the document's boxes carries in `facts`, `subtitle`, or
-    `value` (an address, a region, a plan, a SKU, a count, a duration),
-    and an info `doc-box-unmentioned` for boxes no page names.
+    for a page reference (`[[id]]`, `node:id`, `view:id`, `#anchor`, or
+    `document>id` into another saved document) to nothing that exists
+    (`doc-unknown-target`), a `beside: document>view` that names no saved
+    picture included.
+  - A warning `doc-elsewhere` for each `kind: doc` view in a document
+    that also holds a picture view: a diagram holds no page.
+  - On a diagram, an info `doc-copied-fact` naming each section of a
+    page in another saved document (as `document>page#section`) that
+    types a value one of the diagram's boxes carries in `facts`,
+    `subtitle`, or `value` (an address, a region, a plan, a SKU, a
+    count, a duration), and an info `doc-box-unmentioned` for boxes no
+    page of any saved document names.
   - A score per view. A relation view whose longest chain of arrows runs
     through five or more boxes left to right, with no `direction: down`,
     scores in the 80s with the note "aspect ratio N is extreme; consider
