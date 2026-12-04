@@ -2021,6 +2021,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   person overturned by sending the item back before another approval.
   Its instruction is the guide's topic; the runtime's template points
   there.
+- **Unknowns.** A plan names what it does not know (VAN-0007): the hub
+  ships a base kind `unknown`, which a space keeps one kind of. It has
+  no building state: open, answered (done), and dropped (parked), with a
+  `by` label (talk, research, prototype, errand). Answering needs the
+  answer as a note or a decision link to the record it became, a need
+  written `note|link:decision`: needs joined by `|` ask for any one. A
+  talk or a prototype is answered only by a person, a move written
+  `people: { by: [talk, prototype] }`: `people` may name a label's
+  values that make the move a person's. Any item waits on one and reads
+  blocked until it is answered or dropped, and a person names one from
+  an item's page. A forecast does not count it as work.
 - **Due dates.** The hub reads the dates a shipped base declares. A work
   item's `due` is when it is owed: overdue when it falls before today,
   due soon from today through `DUE_SOON_DAYS` (default 3) after it, both
@@ -2416,7 +2427,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   duplicates, asks the asker when it is unclear, and the work it became
   links `came-from` it. Its lifecycle is new, waiting, triaged,
   accepted, declined, duplicate. A space keeps one kind built on each of
-  request, risk, insight, proposal, and goal (VAN-3103): a kind document
+  request, risk, insight, proposal, goal, and unknown (VAN-3103): a kind document
   that would add a second is refused, naming the one the space has, and
   the `double-kind` insight finds a space that already holds two. Under a delegation, changing a request
   is triage and accepting one is filing. A module or the estate's

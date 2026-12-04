@@ -35,7 +35,7 @@ import { flowHref } from './flow-page.ts';
 import { bodyOf, cardOf, filesOf, find } from '../tracking/read.ts';
 import { relatedOf } from '../tracking/related.ts';
 import { planBody } from './item-tree.ts';
-import { classOf, kindByPrefix, requestKindOf, type KindRow } from '../tracking/kinds.ts';
+import { classOf, jobKindOf, kindByPrefix, type KindRow } from '../tracking/kinds.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { requestBody, REQUEST_SCRIPT } from './request-page.ts';
 import { DUE_FILTERS, readsDue, type DueFilter } from '../tracking/due.ts';
@@ -61,6 +61,7 @@ import { listSaved, savedQuery } from '../tracking/saved-query.ts';
 import { parseQuery } from '../tracking/query.ts';
 import { queryBody, type QueryLook } from './query-page.ts';
 import { ROADMAP_LOADER } from './work-views.ts';
+import type { UnknownKind } from './item-tree.ts';
 import type { KindSetup } from './space-settings-parts.ts';
 import { statusOutline, statusThing } from '../status/write.ts';
 import { statusBody } from './status-page.ts';
@@ -70,6 +71,9 @@ import { isInsight } from '../insights/insight.ts';
 import { scopeNamed, scopeText } from '../scopes/repo.ts';
 
 /** An item's scope as a person says it, from the tree; undefined for none, or one the tree does not hold. */
+/** The space's unknown kind as the item page offers it: its prefix, and the choices of its by label. */
+const unknownOffer = (k: KindRow | undefined): UnknownKind | undefined => (k ? { prefix: k.prefix, by: k.definition.labels.find((l) => l.name === 'by')?.choices ?? [] } : undefined);
+
 const scopeWords = async (ctx: AppContext, orgId: string, id: string | null): Promise<string | undefined> => {
   const s = id ? await scopeNamed(ctx.db, orgId, id) : undefined;
   return s && scopeText(s);
@@ -140,7 +144,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const named = c.req.param('at');
-    const kind = (await kindByPrefix(ctx.db, p.orgId, named)) ?? (await requestKindOf(ctx.db, p.orgId, named));
+    const kind = (await kindByPrefix(ctx.db, p.orgId, named)) ?? (await jobKindOf(ctx.db, p.orgId, { slug: named }, 'request'));
     if (!kind || !isRequest(kind.definition)) throw new HttpError(404, `no space or kind of request ${named}`);
     const at = await maybe<{ slug: string; scope: string | null }>(ctx.db, 'select slug, scope from workspaces where id = $1', [kind.workspace_id]);
     const workspaces = await memberWorkspaces(ctx.db, p);
@@ -267,6 +271,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
       flowUrl: ws ? flowHref(ws.slug, f.kind.prefix) : undefined,
       // A goal takes a goal of any kind as a part (VAN-3085); its own kind is the one to offer.
       partKinds: card.goal ? [f.kind.prefix, ...f.kind.definition.parts] : f.kind.definition.parts,
+      unknownKind: f.caller.role === 'author' ? unknownOffer(await jobKindOf(ctx.db, p.orgId, { id: f.item.workspaceId }, 'unknown')) : undefined,
       stops: await stopsFor(ctx, p, f),
       scopeText: await scopeWords(ctx, p.orgId, f.item.scope),
       insight,

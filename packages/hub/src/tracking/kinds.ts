@@ -101,7 +101,7 @@ export function rootOf(def: Pick<KindDef, 'base' | 'root'>): BaseKind | undefine
  * inboxes, by the shipped kind each builds on, with what the job reads as
  * inside its own space.
  */
-export const ONE_PER_SPACE: Readonly<Partial<Record<BaseKind, string>>> = { request: 'Requests', risk: 'Risks', insight: 'Insights', proposal: 'Proposals', goal: 'Goals' };
+export const ONE_PER_SPACE: Readonly<Partial<Record<BaseKind, string>>> = { request: 'Requests', risk: 'Risks', insight: 'Insights', proposal: 'Proposals', goal: 'Goals', unknown: 'Unknowns' };
 
 /** The job a kind does, when a space keeps one kind for it. */
 export function jobOf(def: Pick<KindDef, 'base' | 'root'>): BaseKind | undefined {
@@ -286,9 +286,15 @@ function checkKind(def: KindDef): void {
     for (const w of m.who ?? []) {
       if (!BUILT_IN_ROLES.includes(w) && !(w in def.roles)) throw badRequest(`the move from ${m.from} to ${m.to} names role ${w}, which kind ${def.prefix} does not declare; declare it under kind.roles, or use author, holder, or asker`);
     }
-    for (const n of m.needs ?? []) {
+    for (const n of (m.needs ?? []).flatMap((x) => x.split('|'))) {
       if (n.startsWith('label:') && !labels.has(n.slice(6))) throw badRequest(`the move from ${m.from} to ${m.to} needs label ${n.slice(6)}, which kind ${def.prefix} does not have`);
       if (n.startsWith('link:') && !(LINK_RELS as readonly string[]).includes(n.slice(5))) throw badRequest(`the move from ${m.from} to ${m.to} needs a ${n.slice(5)} link, and a link is one of ${LINK_RELS.join(', ')}`);
+    }
+    for (const [name, values] of typeof m.people === 'object' ? Object.entries(m.people) : []) {
+      const label = def.labels.find((l) => l.name === name);
+      if (!label) throw badRequest(`the move from ${m.from} to ${m.to} is for people where label ${name} says so, which kind ${def.prefix} does not have`);
+      const stray = values.filter((v) => label.choices && !label.choices.includes(v));
+      if (stray.length) throw badRequest(`the move from ${m.from} to ${m.to} names ${stray.join(', ')} for label ${name}, whose choices are ${label.choices!.join(', ')}`);
     }
   }
   // A stage is reached only by the hub, on its evidence (VAN-3059): a state that names evidence needs a proof move into it.
@@ -332,10 +338,11 @@ export async function kindsIn(db: Db, orgId: string, workspaceIds: readonly stri
   return db.query<KindRow>('select * from item_kinds where org_id = $1 and workspace_id = any($2::text[]) order by prefix', [orgId, [...workspaceIds]]);
 }
 
-/** The one request kind of the space a slug names (VAN-3103), or undefined when the space has none. */
-export async function requestKindOf(db: Db, orgId: string, slug: string): Promise<KindRow | undefined> {
-  const rows = await db.query<KindRow>('select k.* from item_kinds k join workspaces w on w.id = k.workspace_id where k.org_id = $1 and w.slug = $2 and w.disabled_at is null order by k.prefix', [orgId, slug]);
-  return rows.find((k) => jobOf(k.definition) === 'request');
+/** The one kind a space keeps for a job (VAN-3103), by the space's slug or id, or undefined when the space has none. */
+export async function jobKindOf(db: Db, orgId: string, space: { readonly slug: string } | { readonly id: string }, job: BaseKind): Promise<KindRow | undefined> {
+  const [col, value] = 'slug' in space ? ['w.slug', space.slug] : ['w.id', space.id];
+  const rows = await db.query<KindRow>(`select k.* from item_kinds k join workspaces w on w.id = k.workspace_id where k.org_id = $1 and ${col} = $2 and w.disabled_at is null order by k.prefix`, [orgId, value]);
+  return rows.find((k) => jobOf(k.definition) === job);
 }
 
 /** Whether a prefix is taken in the organization by a registry or a kind other than `except`. */

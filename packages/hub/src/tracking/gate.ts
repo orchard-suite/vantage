@@ -82,12 +82,45 @@ export interface Given {
  * done is one; a drop or a restore is not.
  */
 export function attests(def: KindDef, move: LifecycleMove): boolean {
-  if (!move.needs?.includes('note') || !(move.who ?? ['author']).includes('author')) return false;
+  if (!asksNote(move.needs) || !(move.who ?? ['author']).includes('author')) return false;
   const out = def.moves.filter((m) => m.from === move.to);
   return out.length > 0 && out.every((m) => (m.who ?? []).includes('proof'));
 }
 
 const DAY_TEXT = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Whether a move asks for a note, alone or as one of the needs any one of which meets it. */
+export const asksNote = (needs: readonly string[] | undefined): boolean => (needs ?? []).some((n) => n.split('|').includes('note'));
+
+/** Whether a move is for people only on this item: always, or where one of its labels holds a value the move names ({ by: [talk] }). */
+export function peopleOnly(move: LifecycleMove, labels: Readonly<Record<string, unknown>>): boolean {
+  if (typeof move.people !== 'object') return !!move.people;
+  return Object.entries(move.people).some(([label, values]) => labels[label] !== undefined && values.includes(String(labels[label])));
+}
+
+/** One need as a refusal says it, and the line for a person. */
+function needWords(n: string): { readonly why: string; readonly say: string } {
+  if (n.startsWith('label:')) return { why: `label ${n.slice(6)} set first`, say: `Set ${n.slice(6)} first.` };
+  if (n.startsWith('link:')) return { why: `a ${n.slice(5)} link first`, say: 'Add the link it needs first.' };
+  const words: Readonly<Record<string, { why: string; say: string }>> = {
+    note: { why: 'a note', say: 'Add a note first.' },
+    revision: { why: 'the content revision it is about', say: 'Add the version first.' },
+    owner: { why: 'an owner named first (owner: me, an email, or team:<slug>)', say: 'Set an owner first.' },
+    scope: { why: 'a scope named first (scope: <id> from the scope tree)', say: 'Set an area first.' },
+  };
+  return words[n] ?? { why: n, say: `Add ${n} first.` };
+}
+
+/** Whether one need, never a choice of several, is met by the item and what the mover gives. */
+function met(n: string, item: ItemState, given: Given): boolean {
+  if (n === 'note') return !!given.note?.trim();
+  if (n === 'revision') return !!given.revision?.trim();
+  if (n === 'owner') return !!item.owner;
+  if (n === 'scope') return !!item.scope;
+  if (n.startsWith('label:')) return item.labels[n.slice(6)] !== undefined;
+  if (n.startsWith('link:')) return item.links.some((l) => l.rel === n.slice(5));
+  return true;
+}
 
 /** Resolves the roles a kind declares to the people (by email) and teams (by slug) the organization has. */
 export async function membersOf(db: Db, orgId: string, def: KindDef): Promise<Members> {
@@ -141,7 +174,7 @@ export function workedBefore(item: Pick<ItemState, 'workedBy' | 'workedIn'>, use
 /** Whether the caller may make this move on this item, need aside. */
 export function mayMake(move: LifecycleMove, item: ItemState, caller: Caller, members: Members): boolean {
   if (approvalBar(move, item, caller)) return false;
-  if (move.people && caller.agent) return false;
+  if (peopleOnly(move, item.labels) && caller.agent) return false;
   if (move.independent && workedBefore(item, caller.userId, move.from)) return false;
   return (move.who ?? ['author']).some((w) => holds(w, item, caller, members));
 }
@@ -152,11 +185,11 @@ export function worksBy(def: KindDef, item: ItemState, caller: Caller, members: 
   return def.moves.some((m) => m.from === item.state && (m.who ?? []).some((w) => !BUILT_IN_ROLES.includes(w) && holds(w, item, caller, members)));
 }
 
-const option = (def: KindDef, m: LifecycleMove): MoveOption => ({ to: m.to, toText: stateOf(def, m.to)?.text ?? m.to, label: m.label ?? `to ${m.to}`, needs: [...(m.needs ?? [])], approval: !!m.approval, people: !!m.people, independent: !!m.independent });
+const option = (def: KindDef, m: LifecycleMove, item: ItemState): MoveOption => ({ to: m.to, toText: stateOf(def, m.to)?.text ?? m.to, label: m.label ?? `to ${m.to}`, needs: [...(m.needs ?? [])], approval: !!m.approval, people: peopleOnly(m, item.labels), independent: !!m.independent });
 
 /** The moves open to this caller from where the item stands. */
 export function openMoves(def: KindDef, item: ItemState, caller: Caller, members: Members): MoveOption[] {
-  return def.moves.filter((m) => m.from === item.state && mayMake(m, item, caller, members)).map((m) => option(def, m));
+  return def.moves.filter((m) => m.from === item.state && mayMake(m, item, caller, members)).map((m) => option(def, m, item));
 }
 
 /** How a move reads in one line: `finish → done`, with what it needs. */
@@ -177,15 +210,18 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
   const bar = approvalBar(move, item, caller);
   if (bar) return refuse(`${move.label ?? 'this move'} is an approval, and ${bar}`, 'Someone else has to approve this.');
   if (move.independent && workedBefore(item, caller.userId, move.from)) return refuse(`${move.label ?? 'this move'} is a review by someone other than the worker, and you or an agent acting for you worked ${item.key}`, 'Someone who did not work on it has to review it.');
-  if (move.people && caller.agent) return refuse(`${move.label ?? 'this move'} is for people only; an agent never makes it, so ask your person to make it themselves`, 'Only a person can do this.');
+  if (peopleOnly(move, item.labels) && caller.agent) return refuse(`${move.label ?? 'this move'} is for people only; an agent never makes it, so ask your person to make it themselves`, 'Only a person can do this.');
   if (!mayMake(move, item, caller, members)) return refuse(`${move.label ?? `the move to ${to}`} is for ${(move.who ?? ['author']).join(' or ')}`, "You can't make this move.");
   for (const n of move.needs ?? []) {
-    if (n === 'note' && !given.note?.trim()) return refuse(`${move.label ?? `the move to ${to}`} needs a note`, 'Add a note first.');
-    if (n === 'revision' && !given.revision?.trim()) return refuse(`${move.label ?? `the move to ${to}`} needs the content revision it is about`, 'Add the version first.');
-    if (n.startsWith('label:') && item.labels[n.slice(6)] === undefined) return refuse(`${move.label ?? `the move to ${to}`} needs label ${n.slice(6)} set first`, `Set ${n.slice(6)} first.`);
-    if (n === 'owner' && !item.owner) return refuse(`${move.label ?? `the move to ${to}`} needs an owner named first (owner: me, an email, or team:<slug>)`, 'Set an owner first.');
-    if (n === 'scope' && !item.scope) return refuse(`${move.label ?? `the move to ${to}`} needs a scope named first (scope: <id> from the scope tree)`, 'Set an area first.');
-    if (n.startsWith('link:') && !item.links.some((l) => l.rel === n.slice(5))) return refuse(`${move.label ?? `the move to ${to}`} needs a ${n.slice(5)} link first`, 'Add the link it needs first.');
+    const choices = n.split('|');
+    if (choices.some((x) => met(x, item, given))) continue;
+    if (choices.length === 1) {
+      const w = needWords(n);
+      return refuse(`${move.label ?? `the move to ${to}`} needs ${w.why}`, w.say);
+    }
+    // A choice of needs reads as one: a note or a decision link first.
+    const any = choices.map((x) => needWords(x).why.replace(/ first\b.*$/, '')).join(' or ');
+    return refuse(`${move.label ?? `the move to ${to}`} needs ${any} first`, `Add ${any} first.`);
   }
   if (given.on !== undefined) {
     if (!attests(def, move)) return refuse(`${move.label ?? `the move to ${to}`} takes no day (on); only a report-done move says when the work was done`, 'This step takes no date.');
@@ -273,7 +309,7 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
     }
     case 'moved': {
       const move = def.moves.find((m) => m.from === d.from && m.to === d.to);
-      if (move?.people || move?.approval) return ['people'];
+      if ((move && peopleOnly(move, before?.labels ?? {})) || move?.approval) return ['people'];
       if (stateOf(def, d.to)?.waits) return ['ask'];
       // Sorting what arrived in an inbox, short of starting it, is triage (VAN-3071).
       if (!own && isInbox(def, d.from) && d.class !== 'in-progress' && d.class !== 'done') return ['triage'];

@@ -16,7 +16,7 @@ import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
 import { bodyHtml, keyedHtml } from './decisions-page.ts';
 import type { Card } from '../tracking/read.ts';
-import type { MoveOption } from '../tracking/gate.ts';
+import { asksNote, type MoveOption } from '../tracking/gate.ts';
 import type { Outlook, Waited } from '../forecast/read.ts';
 import { spanText } from '../tracking/dates.ts';
 import { rollupText } from '../tracking/milestone.ts';
@@ -26,7 +26,7 @@ import { goalSection, type GoalPage } from './goal-view.ts';
 import { standingSection, type Barred, type EvidenceRow } from './work-evidence.ts';
 import { dayText, whenText } from '../day.ts';
 import { named, ring } from './marks.ts';
-import { linksSection, partsSection, planHref, setsDateHtml } from './item-tree.ts';
+import { linksSection, partsSection, planHref, setsDateHtml, unknownForm, type UnknownKind } from './item-tree.ts';
 import type { Related } from '../tracking/related.ts';
 import { AGENT_LABELS } from './insight-view.ts';
 import { agentFace, keyChip, menuButton, nobody, pageHeader, personFace, personLine } from './grammar.ts';
@@ -64,6 +64,8 @@ export interface ItemPageModel {
   readonly flowUrl?: string | undefined;
   /** The kinds its kind takes as parts; a person who writes it adds one of these. */
   readonly partKinds: readonly string[];
+  /** The space's unknown kind, for a person who writes it: they name an unknown the item waits on (VAN-0007). */
+  readonly unknownKind?: UnknownKind | undefined;
   /** Who an agent's live claim is for, when the reader may stop its run: `me`, or that person's address for an author (VAN-3080). */
   readonly stops?: string | undefined;
   /** Its scope as a person says it, from the scope tree: "Payments, a team". */
@@ -134,8 +136,9 @@ function stateButton(api: string, c: Card, moves: readonly MoveOption[]): { butt
   const label = `${c.stateText}`;
   if (!moves.length) return { button: `<span class="cs-state">${ring(c.class)}${escapeHtml(cap(label))}</span>`, forms: '' };
   const button = `<div class="cs-statebtn" data-moves>${ring(c.class)}${menuButton({ label: cap(label), ariaLabel: `${cap(label)}: move it`, align: 'left', name: 'move', items: moves.map((o) => ({ label: `${cap(o.label)}, to ${o.toText}`, value: o.to })) })}</div>`;
-  const forms = moves.map((o) => (o.needs.includes('note')
-    ? `<form class="work-move cs-note" data-api="${escapeHtml(api)}/move" data-to="${escapeHtml(o.to)}" hidden><label class="sr-only" for="mv-${escapeHtml(o.to)}">Why: ${escapeHtml(o.label)}</label><input class="field" id="mv-${escapeHtml(o.to)}" name="note" maxlength="4000" placeholder="Why: ${escapeHtml(o.label)}" required><button class="btn sm${o.to === 'done' ? ' primary' : ''}">${escapeHtml(cap(o.label))}, with this note</button><button type="button" class="btn sm ghost" data-note-cancel>Cancel</button></form>`
+  // A move that takes a note or something else (note|link:decision) opens its note too, and asks for it only when nothing else would do.
+  const forms = moves.map((o) => (asksNote(o.needs)
+    ? `<form class="work-move cs-note" data-api="${escapeHtml(api)}/move" data-to="${escapeHtml(o.to)}" hidden><label class="sr-only" for="mv-${escapeHtml(o.to)}">Why: ${escapeHtml(o.label)}</label><input class="field" id="mv-${escapeHtml(o.to)}" name="note" maxlength="4000" placeholder="Why: ${escapeHtml(o.label)}"${o.needs.includes('note') ? ' required' : ''}><button class="btn sm${o.to === 'done' ? ' primary' : ''}">${escapeHtml(cap(o.label))}, with this note</button><button type="button" class="btn sm ghost" data-note-cancel>Cancel</button></form>`
     : `<form class="work-move" data-api="${escapeHtml(api)}/move" data-to="${escapeHtml(o.to)}" hidden><button>${escapeHtml(o.label)}</button></form>`)).join('');
   return { button, forms };
 }
@@ -214,7 +217,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
   const goal = c.goal ? goalSection(c.key, c.goal, { history: [], attestations: [], attests: false, ...m.goalPage, author: m.author }, c.related.workspace) : '';
   // A goal lists its children in its own section, with their weights; its Parts keep only the way to add one.
   const parts = c.goal ? { ...c.related, parts: [], partsTotal: 0, partsHidden: 0 } : c.related;
-  const tree = `${goal}${partsSection(c.key, parts, m.author, m.partKinds)}${linksSection(c.related)}`;
+  const tree = `${goal}${partsSection(c.key, parts, m.author, m.partKinds)}${m.author ? unknownForm(c.key, m.unknownKind) : ''}${linksSection(c.related)}`;
   // An insight's agent labels stay out of its timeline as they stay out of its properties.
   const entries = m.insight ? m.timeline.map((e) => ({ ...e, changes: e.changes.filter((x) => !AGENT_LABELS.has(x.field.toLowerCase())) })) : m.timeline;
   const timeline = timelineHtml(entries, m.older, m.keys, noteForm);

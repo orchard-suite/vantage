@@ -2512,7 +2512,8 @@ views:
 - `needs` is `note`, `revision` (the content revision the move is about),
   `owner` or `scope` (named on the item first), `label:<name>` (a label
   that must be set first), or `link:<rel>` (a link the item must have,
-  such as `link:duplicates`).
+  such as `link:duplicates`). Needs joined by `|` ask for any one of
+  them: `note|link:decision` is met by a note or by a decision link.
 - `approval: true`: an approval (VAN-2013). The agent that asked for the
   item never makes it. The person who asked may approve an agent's
   submission. A person approves their own submission (the report-done
@@ -2524,7 +2525,9 @@ views:
   chain link, every box it adds, changes, or retires, and the edition
   of the standard for its scope. Read it at `SW-12#footing`.
 - `people: true`: a person makes it themselves; an agent acting for them
-  is refused.
+  is refused. `people: { by: [talk, prototype] }` does so only where the
+  item's label `by` holds one of those values; the label is the kind's,
+  and the values its choices.
 - `independent: true`: a review by someone other than the worker. Anyone
   who held or claimed the item before it reached the state the move
   leaves, and any agent acting for them, is refused. A checker who holds
@@ -3813,7 +3816,7 @@ its own model key, is not built. Every job runs in the outside runtime.
 
 A program keeps its risks and its front door beside its work, in kinds
 built on the shipped `risk` and `request`. A space keeps one kind for
-each of request, risk, insight, proposal, and goal: before you add one,
+each of request, risk, insight, proposal, goal, and unknown: before you add one,
 outline the space, and add your labels to the kind it has. The hub
 refuses a second and names the first.
 
@@ -3851,6 +3854,35 @@ kind: { prefix: PAYR, name: Payments risks, base: risk }
   first, and its requests nobody triaged (new, or waiting on the asker),
   oldest first. A module or the estate's broker files a request through
   the event door (guide#events-on-the-broker).
+
+### Unknowns
+
+An unknown is a thing a plan cannot answer yet (VAN-0007): which queue,
+whether finance accepts a batch, what a vendor charges. It is not work,
+and it has no building state, so nobody builds the product on one. A
+space keeps one kind for it, built on the shipped `unknown`:
+
+```yaml
+kind: { prefix: SHOPU, name: Shop unknowns, base: unknown }
+```
+
+- Its label `by` says how it gets answered: `talk` (a person asks
+  someone), `research` (reading, by a person or an agent), `prototype`
+  (something small is built to find out), or `errand` (someone goes and
+  gets the fact).
+- Its lifecycle: `open`, `answered` (done), and `dropped` (parked: the
+  plan no longer needs the answer). `answer` needs the answer as a
+  note, or a `decision` link to the record it became. Where `by` is
+  `talk` or `prototype`, only a person answers it; you may still drop
+  one with a note, and answer research or an errand yourself.
+- Any item waits on one with a `waits-on` link, and reads blocked
+  (`?is: blocked`) until it is answered or dropped. Name the unknown
+  before you build on a guess: `{"item": "SW-12", "link": {"rel":
+  "waits-on", "target": "SHOPU-3"}}` after you write it to the kind.
+- A person names one from an item's page (Add an unknown it waits on):
+  it files the unknown and links the item to it in one go. You write
+  one to the kind's prefix, with a title that is the question and `by`.
+- A forecast neither measures nor forecasts an unknown.
 
 ### Goals
 

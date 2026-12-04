@@ -160,23 +160,37 @@ export const WORK_SCRIPT = `
 (() => {
   const csrf = document.querySelector('meta[name=csrf]')?.content ?? '';
   const keys = new WeakMap();
-  const call = async (el, url, body) => {
+  const send = (el, method, url, body) => {
     if (!keys.has(el)) keys.set(el, crypto.randomUUID());
-    const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': csrf, 'idempotency-key': keys.get(el) }, body: JSON.stringify(body) });
-    if (res.ok) return location.reload();
+    return fetch(url, { method, headers: { 'content-type': 'application/json', 'x-csrf-token': csrf, 'idempotency-key': keys.get(el) }, body: JSON.stringify(body) });
+  };
+  const fail = async (el, res) => {
     keys.delete(el);
     const j = await res.json().catch(() => ({}));
     const err = (el.closest('.pane') ?? document).querySelector('.work-error[role=alert]');
     if (err) { err.textContent = j.details?.say || j.message || j.error || 'That did not land; try again.'; err.hidden = false; }
   };
+  const call = async (el, url, body) => {
+    const res = await send(el, 'POST', url, body);
+    return res.ok ? location.reload() : fail(el, res);
+  };
+  // An unknown is filed in the space's kind, then the item waits on it: two verbs, each safe to send twice.
+  const unknown = async (f) => {
+    const by = f.querySelector('[name=by]')?.value;
+    const res = await send(f, 'PUT', '/api/v1/items', { kind: f.dataset.kind, title: f.querySelector('[name=title]').value.trim(), ...(by ? { labels: { by } } : {}) });
+    if (!res.ok) return fail(f, res);
+    const made = await res.json();
+    return call(f.querySelector('button'), '/api/v1/items/' + encodeURIComponent(f.dataset.item) + '/links', { rel: 'waits-on', target: made.key });
+  };
   document.addEventListener('submit', (e) => {
-    const f = e.target.closest('form.work-move, form.work-accept, form.work-note[data-api], form.work-part, form.work-measure, form.work-attest');
+    const f = e.target.closest('form.work-move, form.work-accept, form.work-note[data-api], form.work-part, form.work-unknown, form.work-measure, form.work-attest');
     if (!f) return;
     e.preventDefault();
     if (f.classList.contains('work-move')) { const note = f.querySelector('[name=note]')?.value; return call(f, f.dataset.api, { to: f.dataset.to, ...(note ? { note } : {}) }); }
     if (f.classList.contains('work-accept')) { const ids = [...f.querySelectorAll('[name=change]:checked')].map((x) => x.value); if (ids.length) call(f, f.dataset.api, { accept: ids.length === Number(f.dataset.total) ? true : ids }); return; }
     if (f.classList.contains('work-attest')) return call(f, f.dataset.api, { points: Number(f.querySelector('[name=points]').value), note: f.querySelector('[name=note]').value.trim() });
     if (f.classList.contains('work-measure')) { const note = f.querySelector('[name=note]').value.trim(); return call(f, f.dataset.api, { value: Number(f.querySelector('[name=value]').value), ...(note ? { note } : {}) }); }
+    if (f.classList.contains('work-unknown')) return unknown(f);
     if (f.classList.contains('work-part')) { const part = f.querySelector('[name=part]').value.trim().toUpperCase(); return call(f, '/api/v1/items/' + encodeURIComponent(part) + '/links', { rel: 'part-of', target: f.dataset.parent }); }
     call(f, f.dataset.api, { text: f.querySelector('[name=text]').value });
   });

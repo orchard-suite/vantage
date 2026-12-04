@@ -46,6 +46,20 @@ export function partsSection(key: string, r: Related, author: boolean, partKinds
   return `<section class="item-sec" id="parts" aria-labelledby="w-parts"><h2 id="w-parts">Parts</h2>${bar}${rows}${more}${hidden}${add}</section>`;
 }
 
+/** The space's unknown kind, as the item page offers it: its prefix and how one may be answered. */
+export interface UnknownKind {
+  readonly prefix: string;
+  readonly by: readonly string[];
+}
+
+/** A quiet line to name what the plan does not know yet (VAN-0007): it files an unknown in the space's kind, and the item waits on it. */
+export function unknownForm(key: string, kind: UnknownKind | undefined): string {
+  if (!kind) return '';
+  const by = kind.by.length ? `<label class="sr-only" for="work-unknown-by">Answered by</label><select class="field" id="work-unknown-by" name="by"><option value="">Answered by</option>${kind.by.map((b) => `<option>${escapeHtml(b)}</option>`).join('')}</select>` : '';
+  const form = `<form class="work-unknown" data-item="${escapeHtml(key)}" data-kind="${escapeHtml(kind.prefix)}"><label class="sr-only" for="work-unknown">What the plan does not know yet</label><input class="field" id="work-unknown" name="title" maxlength="80" placeholder="What the plan does not know yet" required>${by}<button class="btn sm">Add unknown</button></form>`;
+  return `<details class="item-quiet" id="unknowns"><summary>${ico('plus', 14)}Add an unknown it waits on</summary>${form}</details>`;
+}
+
 const targetHtml = (t: LinkTarget): string => `<li>${t.url ? a(t.url, t.text) : escapeHtml(t.text)}${t.title ? ` <span class="t">${escapeHtml(t.title)}</span>` : ''}</li>`;
 
 /** The Links section: each relation in both directions, every target a link. */

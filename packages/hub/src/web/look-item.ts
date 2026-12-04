@@ -63,8 +63,8 @@ export const ITEM_CSS = `
 .item-parts .t{flex:1 1 220px;min-width:0}
 .item-parts .m{color:var(--muted);font-size:var(--fs-s)}
 .item-parts .m.sets{color:var(--warn-ink)}
-.work-part{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.work-part .field{height:30px;min-width:min(200px,100%)}
+.work-part,.work-unknown{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.work-part .field,.work-unknown .field{height:30px;min-width:min(200px,100%)}
 .item-links{display:flex;flex-direction:column;gap:14px}
 .item-links h3{margin:0 0 4px;font-size:var(--fs-s);font-weight:600;color:var(--muted)}
 .item-links ul{list-style:none;margin:0;padding:0}

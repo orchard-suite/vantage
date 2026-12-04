@@ -16,7 +16,7 @@ import type { ConflictView } from '../web/conflict-page.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { bodyOf, people } from '../tracking/read.ts';
 import { classOf, stateOf } from '../tracking/kinds.ts';
-import { membersOf, openMoves, type MoveOption } from '../tracking/gate.ts';
+import { asksNote, membersOf, openMoves, type MoveOption } from '../tracking/gate.ts';
 import { parseProposal, resolveProposal, staleKeys, againstOf, changedIds, type Resolved } from '../tracking/proposal.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { readDecision } from '../decisions/read.ts';
@@ -131,7 +131,7 @@ const doneMove = (f: Found, moves: readonly MoveOption[]): MoveOption | undefine
 const backMove = (f: Found, moves: readonly MoveOption[]): MoveOption | undefined => moves.find((m) => { const c = classOf(f.kind.definition, m.to); return c === 'not-started' || c === 'in-progress'; });
 
 /** The act that makes one move: the note box fills its note, and a move its lifecycle says needs a note waits for words. */
-const moveAct = (api: string, m: MoveOption, act: Pick<Act, 'label' | 'key' | 'icon' | 'primary'>): Act => ({ ...act, method: 'POST', api, body: { to: m.to }, note: 'note', ...(m.needs.includes('note') ? { needsNote: true } : {}) });
+const moveAct = (api: string, m: MoveOption, act: Pick<Act, 'label' | 'key' | 'icon' | 'primary'>): Act => ({ ...act, method: 'POST', api, body: { to: m.to }, note: 'note', ...(asksNote(m.needs) ? { needsNote: true } : {}) });
 
 /** The newest question the item waits on, who asked it, and when. */
 async function questionOf(ctx: AppContext, f: Found): Promise<{ text: string; by: Asker; at: string }> {

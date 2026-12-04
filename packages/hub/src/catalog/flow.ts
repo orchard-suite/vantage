@@ -18,7 +18,7 @@ const who = (m: LifecycleMove): string => (m.who ?? ['author']).join(' or ');
 
 function moveLine(m: LifecycleMove, text: (id: string) => string): string {
   const needs = m.needs?.length ? `, needs ${m.needs.join(', ')}` : '';
-  const kind = m.approval ? `, an approval${m.self_approve ? ', self approval allowed' : ''}` : m.people ? ', people only' : m.independent ? ', by someone other than the worker' : '';
+  const kind = m.approval ? `, an approval${m.self_approve ? ', self approval allowed' : ''}` : m.people === true ? ', people only' : m.people ? `, people only where ${Object.entries(m.people).map(([l, v]) => `${l} is ${v.join(' or ')}`).join(', or ')}` : m.independent ? ', by someone other than the worker' : '';
   return `- ${text(m.from)} to ${text(m.to)}${m.label ? ` (${m.label})` : ''}: ${who(m)}${kind}${needs}`;
 }
 
