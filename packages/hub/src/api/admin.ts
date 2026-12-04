@@ -24,6 +24,7 @@ import { learnAddresses } from '../auth/identity.ts';
 import { queueCensus } from '../worker/schedule.ts';
 import { loadView, windowOf } from '../load/view.ts';
 import { loadSignals } from '../load/signals.ts';
+import { oneForm } from '../documents/one-form.ts';
 import { NoticesSettingSchema, noticesSetting, setNoticesSetting } from '../notify/reach.ts';
 
 export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
@@ -232,6 +233,13 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     const job = await queueCensus(ctx, `now:${new Date().toISOString().slice(0, 16)}`);
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'load.census', surface: p.surface, target: `org:${p.orgId}`, details: { job } });
     return c.json({ job }, 202);
+  });
+
+  reg.add({ method: 'post', path: '/admin/one-form', summary: 'Move every document that still mixes forms to one form each (VAN-3110): each page and each deck a diagram carries becomes a document of its own beside it, and old links, comments, and guest links follow. A dry run, the default, only lists what would move', tag: 'admin', body: { dryRun: 'default true; false moves them', workspace: 'optional: only this workspace' }, auth: 'admin', responses: { '200': 'each mixed document with the documents its pages and decks become; one whose move failed says why and is left as it was' } });
+  app.post('/admin/one-form', async (c) => {
+    const p = principal(c);
+    const input = await body(c, z.object({ dryRun: z.boolean().default(true), workspace: z.string().min(1).optional() }));
+    return c.json(await oneForm(ctx, { orgId: p.orgId, userId: p.userId, who: who(p), surface: p.surface, principal: p }, input));
   });
 
   reg.add({ method: 'get', path: '/admin/restores', summary: 'Every restore this hub has been through, newest first: the backup, its tables and rows, and whether the database held the same rows once loaded', tag: 'admin', auth: 'admin' });

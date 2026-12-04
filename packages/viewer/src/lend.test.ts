@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { baseOf, pictureById, lentHref, pickerOrder, type Bundle, type BundleView } from './bundle.ts';
+import { baseOf, movedHref, pictureById, lentHref, pickerOrder, type Bundle, type BundleView } from './bundle.ts';
 import { lend, wanted } from './lend.ts';
 import { storyPair } from './story-switch.ts';
 
@@ -33,5 +33,12 @@ describe('a page read beside a picture of another document (VAN-3110)', () => {
     const map = { title: 'Map', theme: 'light', views: [requests, view('own', 'doc', 'requests'), view('seam', 'relation')], diagnostics: [], hub: { documentId: 'd', version: 'v', canEdit: false, apiBase: '/api/v1', stories: [{ view: 'requests', document: 'how-it-answers', page: 'story', title: 'How it answers' }] } } satisfies Bundle;
     expect(storyPair(map, requests, requests)).toEqual({ on: 'picture', picture: '#requests', stories: [{ title: 'own', href: '#own' }, { title: 'How it answers', href: 'how-it-answers#story' }] });
     expect(storyPair(map, map.views[2], map.views[2])).toBeUndefined();
+  });
+
+  test('an old link to a page that moved goes to the document that holds it now', () => {
+    const bundle = { title: 'Map', theme: 'light', views: [view('requests', 'relation')], diagnostics: [], hub: { documentId: 'd', version: 'v', canEdit: false, canDelete: false, workspace: { name: 'Shop', url: '/w/shop' }, apiBase: '/api/v1', moved: { how: '/w/shop/how-an-order-works' } } } satisfies Bundle;
+    expect(movedHref(bundle, '#how/arrive')).toBe('/w/shop/how-an-order-works#how/arrive');
+    expect(movedHref(bundle, '#requests')).toBeUndefined();
+    expect(movedHref(bundle, '')).toBeUndefined();
   });
 });

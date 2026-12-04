@@ -122,3 +122,16 @@ export async function viewMovedTo(db: Db, orgId: string, documentId: string, vie
   const doc = await thingById(db, orgId, at.thing.home_id);
   return doc ? addressOf(db, orgId, doc) : undefined;
 }
+
+/** Every view a document once held that another document holds now (a split, VAN-3045), with that document's path: the viewer sends an old `#view` link there, since a hash never reaches the hub. */
+export async function movedViews(db: Db, orgId: string, documentId: string): Promise<Record<string, string>> {
+  const rows = await db.query<{ name: string; workspace: string; slug: string }>(
+    `select a.name, w.slug as workspace, d.slug from thing_aliases a
+       join things t on t.id = a.thing_id and t.deleted_at is null
+       join documents d on d.id = t.home_id and d.id <> a.home_id
+       join workspaces w on w.id = d.workspace_id
+       where a.org_id = $1 and a.home_id = $2 and a.kind in ('view', 'page')`,
+    [orgId, documentId],
+  );
+  return Object.fromEntries(rows.map((r) => [r.name, `/w/${encodeURIComponent(r.workspace)}/${encodeURIComponent(r.slug)}`]));
+}

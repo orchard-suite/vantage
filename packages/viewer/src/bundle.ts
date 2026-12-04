@@ -185,6 +185,8 @@ export interface BundleHub {
   readonly leases?: readonly BundleLease[];
   /** The pages in other documents of the workspace read beside this one's pictures (VAN-3110). */
   readonly stories?: readonly BundleStory[];
+  /** Views this document once held that another holds now, each with that document's path. */
+  readonly moved?: Readonly<Record<string, string>>;
 }
 
 /** A page of another document that walks a picture of this one. */
@@ -367,4 +369,11 @@ export function firstStepRect(view: BundleView | undefined): { x: number; y: num
   if (!bs.length) return undefined;
   const x = Math.min(...bs.map((b) => b.x)), y = Math.min(...bs.map((b) => b.y));
   return { x, y, w: Math.max(...bs.map((b) => b.x + b.w)) - x, h: Math.max(...bs.map((b) => b.y + b.h)) - y };
+}
+
+/** Where a link by hash goes when it names a view another document holds now; undefined when this document shows it. */
+export function movedHref(bundle: Bundle, hash: string): string | undefined {
+  const view = decodeURIComponent(hash.replace(/^#/, '').split(/[/?]/)[0] ?? '');
+  const to = view && !bundle.views.some((v) => v.id === view) ? bundle.hub?.moved?.[view] : undefined;
+  return to !== undefined ? `${to}${hash}` : undefined;
 }

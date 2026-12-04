@@ -1,7 +1,7 @@
 /** Viewer entry: boots from the embedded bundle or from the server, which also streams reloads; hub bundles add the collaboration dock, the Export and Share dialogs, presence, and voice walkthroughs. */
 import { App } from './app.ts';
 import { RoadmapPane } from './roadmap-pane.ts';
-import type { Bundle, BundleLent } from './bundle.ts';
+import { movedHref, type Bundle, type BundleLent } from './bundle.ts';
 import { Collab } from './collab.ts';
 import { Talk } from './talk.ts';
 import { wireDocumentActions } from './actions.ts';
@@ -137,6 +137,8 @@ async function boot(): Promise<void> {
   if (!bundle) {
     bundle = await fetchBundle(bundleUrl);
   }
+  const elsewhere = movedHref(bundle, location.hash);
+  if (elsewhere !== undefined) return location.replace(elsewhere);
   const source = engineSource();
   const app = new App(bundle, mount, source);
   reportReady();

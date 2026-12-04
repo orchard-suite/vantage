@@ -21,6 +21,7 @@ import { createHash } from 'node:crypto';
 import type { Context } from 'hono';
 import { leasesInDocument } from '../leases/lease.ts';
 import { storiesOf } from '../documents/links.ts';
+import { movedViews } from '../identity/resolve.ts';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import type { ResolvedDocument } from './resolve.ts';
@@ -50,7 +51,8 @@ export async function bundleResponse(ctx: AppContext, c: Context<HubEnv>, resolv
   const doc = `${ws?.slug ?? ''}/${resolved.document.slug}`;
   const shownLeases = leases.map((l) => ({ on: l.address === doc ? '' : l.address.slice(doc.length).replace(/^\//, ''), by: l.label, since: l.since }));
   const stories = ws && p ? await storiesOf(ctx.dbRead, resolved.document.id) : [];
-  const hub = ws && p ? { hub: { documentId: resolved.document.id, version: head.id, canEdit: ws.role === 'author', canDelete: mayDeleteDocument(p, ws, resolved.document.created_by), workspace: { name: spaceName(ws, p.userId), url: `/w/${encodeURIComponent(ws.slug)}` }, apiBase: '/api/v1', theme: readerTheme(p), ...(opts.csrf ? { csrf: opts.csrf } : {}), ...(shownLeases.length ? { leases: shownLeases } : {}), ...(stories.length ? { stories } : {}) } } : {};
+  const moved = ws && p ? await movedViews(ctx.dbRead, p.orgId, resolved.document.id) : {};
+  const hub = ws && p ? { hub: { documentId: resolved.document.id, version: head.id, canEdit: ws.role === 'author', canDelete: mayDeleteDocument(p, ws, resolved.document.created_by), workspace: { name: spaceName(ws, p.userId), url: `/w/${encodeURIComponent(ws.slug)}` }, apiBase: '/api/v1', theme: readerTheme(p), ...(opts.csrf ? { csrf: opts.csrf } : {}), ...(shownLeases.length ? { leases: shownLeases } : {}), ...(stories.length ? { stories } : {}), ...(Object.keys(moved).length ? { moved } : {}) } } : {};
   const shown = await shownBundle(ctx, resolved.document.id, head);
   if (!shown) {
     ctx.log.info('bundle.pending', { documentId: resolved.document.id, versionId: head.id });
