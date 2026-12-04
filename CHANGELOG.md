@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.159.1](https://github.com/orchard-suite/vantage/compare/v4.159.0...v4.159.1) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** open a program space on its own work ([724eae4](https://github.com/orchard-suite/vantage/commit/724eae4f8aa188ab6db6603aa059f27e38d490a1))
+
 ## [4.159.0](https://github.com/orchard-suite/vantage/compare/v4.158.2...v4.159.0) (2026-12-04)
 
 ### Features
