@@ -79,6 +79,10 @@ export const CASE_CSS = `
 .tl-h{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin:0;font-size:var(--fs-m);line-height:20px}
 .tl-h b{font-weight:var(--w-medium)}
 .tl-for,.tl-h time{color:var(--muted);font-size:var(--fs-s)}
+.tl-ed{color:var(--muted);font-size:var(--fs-s);font-style:italic}
+.tl-fix summary{cursor:pointer;color:var(--muted);font-size:var(--fs-s)}
+.tl-fix[open] summary{margin-bottom:8px}
+.tl-fix .work-note{margin:0 0 8px}
 .tl-what{color:var(--ink2);overflow-wrap:anywhere}
 .tl-tag{padding:0 6px;border-radius:var(--r-xs);font:var(--fs-xs)/18px var(--font);background:var(--sunken);color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
 .tl-tag.agent{background:var(--accent-soft);color:var(--accent-ink);box-shadow:none}

@@ -96,8 +96,11 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
       const def = kind.definition;
       const members = await membersOf(ctx.db, a.after.orgId, def);
       const teams = await teamPeople(ctx.db, teamsNamed(a.after, members));
-      const note = a.data.type === 'noted' ? a.data.text : a.data.type === 'moved' ? (a.data.note ?? '') : '';
-      const mentioned = note ? await mentionedIn(ctx.db, a.after.orgId, a.after.workspaceId, note) : [];
+      const note = a.data.type === 'noted' || a.data.type === 'note-edited' ? a.data.text : a.data.type === 'moved' ? (a.data.note ?? '') : '';
+      const found = note ? await mentionedIn(ctx.db, a.after.orgId, a.after.workspaceId, note) : [];
+      // An edited note tells only the people it newly names.
+      const had = a.data.type === 'note-edited' && a.data.was ? new Set(await mentionedIn(ctx.db, a.after.orgId, a.after.workspaceId, a.data.was)) : new Set<string>();
+      const mentioned = found.filter((u) => !had.has(u));
       const askedBy = a.data.type === 'moved' && !a.data.question ? (await maybe<{ actor_id: string | null }>(ctx.db, "select actor_id from item_events where item_id = $1 and type = 'moved' and data ? 'question' order by position desc limit 1", [a.after.id]))?.actor_id ?? null : null;
       const scopeName = a.data.type === 'created' && a.after.scope ? (await scopeNamed(ctx.db, a.after.orgId, a.after.scope))?.name : undefined;
       const notices = noticesOf({ def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', label }, askedBy, mentioned, ...(scopeName ? { scopeName } : {}), today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS });

@@ -108,13 +108,29 @@ const action = {
     .strict()
     .optional()
     .describe("A criterion of the item's Done when is met (VAN-0007), with one piece of evidence: commit, check, or note. Tick each as you meet it; a pass with one still open needs a note that says why"),
+  note_edit: z
+    .object({
+      id: z.number().int().min(1).describe('The note, by the id vantage_read VAN-12#notes shows'),
+      text: z.string().describe('Its new words, whole'),
+    })
+    .strict()
+    .optional()
+    .describe("Change a note's words: its author, the item's owner, or a workspace owner. The history keeps what it said before. Fix a wrong note here; never add a correction note"),
+  note_retract: z
+    .object({
+      id: z.number().int().min(1).describe('The note, by the id vantage_read VAN-12#notes shows'),
+      reason: z.string().optional().describe('Why it goes'),
+    })
+    .strict()
+    .optional()
+    .describe('Take a note back, by the people who may edit it: it leaves the notes, the item page, and every count, and its history line stays'),
   key: z.string().max(200).optional().describe('Set by the door; leave it out'),
 };
 
 export const ITEM = {
   name: 'vantage_item',
   description:
-    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), move it, ask a person a question on it, finish a run on it, hold or release it, watch it, place it in order, delegate it to agents, accept a proposal, measure a goal, say a stale item still holds, tick a criterion of its Done when, discard an item made by mistake or restore it, note, attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
+    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), move it, ask a person a question on it, finish a run on it, hold or release it, watch it, place it in order, delegate it to agents, accept a proposal, measure a goal, say a stale item still holds, tick a criterion of its Done when, discard an item made by mistake or restore it, note, edit or retract a note, attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
   shape: {
     actions: z
       .array(z.object({ ...action, attach: z.object({ name: z.string(), data: z.string().describe('The file in base64'), contentType: z.string().optional() }).optional() }).strict())

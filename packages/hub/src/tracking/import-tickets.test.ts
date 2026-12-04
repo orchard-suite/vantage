@@ -110,8 +110,8 @@ describe('work comes in from another tracker once, item by item', () => {
     expect(body).toBe('The card form.\n\n![](form.png)\n\n---\nCame from [BCN-2](https://tracker.example.com/issue/BCN-2) in YouTrack https://tracker.example.com project BCN, opened 2026-01-01, closed 2026-02-01. It was CMT-3 before it moved.\n');
     const found = await findItem(s.t.ctx, s.p, 'SW-1');
     const said = (await notes(s.t.ctx, found)).lines.reverse();
-    expect(said[0]).toMatch(/^### .* ada@example.com\n\nLooks good\.$/);
-    expect(said[1]).toMatch(/^### .* Cy\n\nShipped it\.$/);
+    expect(said[0]).toMatch(/^### .* ada@example.com \(note \d+\)\n\nLooks good\.$/);
+    expect(said[1]).toMatch(/^### .* Cy \(note \d+\)\n\nShipped it\.$/);
     expect(await linksOf(s.t.ctx, found)).toEqual(['came-from: ticket:' + s.ws.slug + '/youtrack#BCN-2']);
     const created = (await s.t.ctx.db.query<{ data: { imported: unknown } }>("select data from item_events where item_id = $1 and type = 'created'", [card.id]))[0]!.data;
     expect(created.imported).toEqual({ ticket: 'BCN-2', url: 'https://tracker.example.com/issue/BCN-2', opened: '2026-01-01T00:00:00.000Z', closed: '2026-02-01T00:00:00.000Z' });

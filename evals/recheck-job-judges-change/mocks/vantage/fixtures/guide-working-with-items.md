@@ -71,6 +71,8 @@
   decisions, boxes, views, proof), each with its link. A thing you may not
   see is counted, never named. Its parts are read a page at a time:
   `SW-12#parts`, `SW-12#notes`, `SW-12#history`, `SW-12#links`, `SW-12#files`.
+  Each note names its id, which edits or retracts it
+  (guide#notes-on-an-item).
   A parent's `SW-12#frontier` is where its plan stands (VAN-0007): the
   open parts under it, at any depth, and the open items they wait on (an
   unknown, most often), split three ways. Now: what can be decided or

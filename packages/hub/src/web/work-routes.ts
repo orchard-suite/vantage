@@ -238,7 +238,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     // The page lists every part the reader may see, up to the most one page draws.
     const card = await cardOf(ctx, p, f, ITEM_PAGE_PARTS);
     const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-    const [tl, files, body, working] = await Promise.all([timelineOf(ctx, f), filesOf(ctx, f), bodyOf(ctx, f.item), itemAgents(ctx, p, f, f.caller.role === 'author')]);
+    const [tl, files, body, working] = await Promise.all([timelineOf(ctx, f, p), filesOf(ctx, f), bodyOf(ctx, f.item), itemAgents(ctx, p, f, f.caller.role === 'author')]);
     // The lifecycle is drawn in the kind's own file, or in the file of the kind it builds on.
     const drawn = f.kind.definition.drawnIn;
     const drawer = drawn.kind ? await maybe<{ document_id: string }>(ctx.db, 'select document_id from item_kinds where org_id = $1 and prefix = $2', [p.orgId, drawn.kind]) : undefined;

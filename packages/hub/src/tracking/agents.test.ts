@@ -61,7 +61,7 @@ describe('agents on items', () => {
   test('one claim holds an item; the queue passes it over, and offers it again when the claim runs out', async () => {
     const { t, me, other } = await seeded();
     expect((await queue(t.ctx, other.principal)).cards.map((c) => c.key)).toEqual(['SW-1', 'SW-2', 'SW-3']);
-    expect((await claim(t.ctx, me.principal, 'SW-1', undefined, 'c1')).line).toBe('SW-1 is claimed by you for 20 minutes; any call you make on it renews the claim; note each milestone on it in a line');
+    expect((await claim(t.ctx, me.principal, 'SW-1', undefined, 'c1')).line).toBe('SW-1 is claimed by you for 20 minutes; any call you make on it renews the claim; note only what a teammate needs (guide#notes-on-an-item)');
     expect((await refusal(claim(t.ctx, other.principal, 'SW-1', undefined, 'c2'))).message).toContain('is claimed by another person; vantage_queue offers it again when the claim runs out at');
     expect((await queue(t.ctx, other.principal)).cards.map((c) => c.key)).toEqual(['SW-2', 'SW-3']);
     await lapse(t, 'SW-1');

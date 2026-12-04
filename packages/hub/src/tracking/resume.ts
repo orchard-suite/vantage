@@ -10,6 +10,7 @@ import { agentLabels } from '../auth/agents.ts';
 import { clockOf } from '../day.ts';
 import { UNFINISHED, type EventData, type ReleaseHow } from './state.ts';
 import type { GitFacts } from './liveness.ts';
+import { EDITED, UNRETRACTED } from './note-sql.ts';
 
 /** The most notes of the run before a card carries. */
 const CARD_NOTES = 3;
@@ -45,7 +46,7 @@ export async function resumeCard(db: Db, itemId: string, run: string): Promise<s
   const lines = [`Resume: the run before, ${agent ?? 'a run'}, ${ENDED[end.how]} at ${clockOf(end.at)} before it finished.`];
   const facts = (await maybe<{ facts: GitFacts | null }>(db, 'select r.facts from runs r join items i on i.org_id = r.org_id where i.id = $1 and r.id = $2', [itemId, was]))?.facts;
   if (facts && factsText(facts)) lines.push(`where it stood: ${factsText(facts)}`);
-  const notes = await db.query<{ at: Date; text: string }>("select at, data ->> 'text' as text from item_events where item_id = $1 and run = $2 and type = 'noted' order by position desc limit $3", [itemId, was, CARD_NOTES]);
+  const notes = await db.query<{ at: Date; text: string }>(`select e.at, coalesce(${EDITED('e')}, e.data ->> 'text') as text from item_events e where e.item_id = $1 and e.run = $2 and e.type = 'noted' and ${UNRETRACTED('e')} order by e.position desc limit $3`, [itemId, was, CARD_NOTES]);
   for (const n of notes.reverse()) lines.push(`its note ${clockOf(n.at)}: ${clip(n.text)}`);
   if (!notes.length) lines.push('it left no notes');
   const handoff = await maybe<{ text: string }>(db, "select data -> 'run' ->> 'handoff' as text from item_events where item_id = $1 and type = 'ran' and data -> 'run' ? 'handoff' order by position desc limit 1", [itemId]);

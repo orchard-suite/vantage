@@ -5,6 +5,7 @@
  * whose workspace is archived or deleted (VAN-3077), builds nothing, and
  * the feed turns what the index held of it into removals.
  */
+import { EDITED, UNRETRACTED } from '../tracking/note-sql.ts';
 import { createHash } from 'node:crypto';
 import { collectionOf, type AccessEntry, type IndexedItem, type IndexKind, type IndexProperties } from '@vantage/publish';
 import type { AppContext } from '../context.ts';
@@ -93,7 +94,7 @@ async function recordItems(ctx: AppContext, id: string, access: AccessCache): Pr
 /** An item's comments, oldest first, as lines its text folds in; a comment a tracker kept says who wrote it there, and when. */
 async function notesOf(ctx: AppContext, itemId: string): Promise<string[]> {
   const rows = await ctx.dbRead.query<{ at: Date; text: string; said: string | null; name: string | null }>(
-    "select coalesce((e.data -> 'said' ->> 'at')::timestamptz, e.at) as at, e.data ->> 'text' as text, e.data -> 'said' ->> 'name' as said, coalesce(u.display_name, u.email) as name from item_events e left join users u on u.id = e.actor_id where e.item_id = $1 and e.type = 'noted' order by e.position",
+    `select coalesce((e.data -> 'said' ->> 'at')::timestamptz, e.at) as at, coalesce(${EDITED('e')}, e.data ->> 'text') as text, e.data -> 'said' ->> 'name' as said, coalesce(u.display_name, u.email) as name from item_events e left join users u on u.id = e.actor_id where e.item_id = $1 and e.type = 'noted' and ${UNRETRACTED('e')} order by e.position`,
     [itemId],
   );
   return rows.map((r) => `${r.said ?? r.name ?? 'someone'}, ${new Date(r.at).toISOString().slice(0, 10)}: ${r.text}`);

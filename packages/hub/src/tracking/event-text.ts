@@ -84,6 +84,10 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return 'stopped watching it';
     case 'noted':
       return `${d.to ? (d.to === NEXT_ROUND ? "wrote to the agent's next try" : 'wrote to the agent') : 'added a note'}: ${line(d.text)}${d.from ? ` (from ${d.from})` : ''}`;
+    case 'note-edited':
+      return `edited note ${d.note}: ${line(d.text)} (it said: ${line(d.was)})`;
+    case 'note-retracted':
+      return `retracted note ${d.note}${d.reason ? `: ${line(d.reason)}` : ''}`;
     case 'run-started':
       return `started try ${d.round}`;
     case 'run-stepped':

@@ -168,8 +168,8 @@ export const WORK_SCRIPT = `
     const err = (el.closest('.pane') ?? document).querySelector('.work-error[role=alert]');
     if (err) { err.textContent = j.details?.say || j.message || j.error || 'That did not land; try again.'; err.hidden = false; }
   };
-  const call = async (el, url, body) => {
-    const res = await send(el, 'POST', url, body);
+  const call = async (el, url, body, method) => {
+    const res = await send(el, method || 'POST', url, body);
     return res.ok ? location.reload() : fail(el, res);
   };
   // An unknown is filed in the space's kind, then the item waits on it: two verbs, each safe to send twice.
@@ -181,7 +181,7 @@ export const WORK_SCRIPT = `
     return call(f.querySelector('button'), '/api/v1/items/' + encodeURIComponent(f.dataset.item) + '/links', { rel: 'waits-on', target: made.key });
   };
   document.addEventListener('submit', (e) => {
-    const f = e.target.closest('form.work-move, form.work-accept, form.work-note[data-api], form.work-part, form.work-unknown, form.work-measure, form.work-attest, form.work-tick');
+    const f = e.target.closest('form.work-move, form.work-accept, form.work-note-edit, form.work-note-retract, form.work-note[data-api], form.work-part, form.work-unknown, form.work-measure, form.work-attest, form.work-tick');
     if (!f) return;
     e.preventDefault();
     if (f.classList.contains('work-move')) { const note = f.querySelector('[name=note]')?.value; return call(f, f.dataset.api, { to: f.dataset.to, ...(note ? { note } : {}) }); }
@@ -189,6 +189,8 @@ export const WORK_SCRIPT = `
     if (f.classList.contains('work-attest')) return call(f, f.dataset.api, { points: Number(f.querySelector('[name=points]').value), note: f.querySelector('[name=note]').value.trim() });
     if (f.classList.contains('work-measure')) { const note = f.querySelector('[name=note]').value.trim(); return call(f, f.dataset.api, { value: Number(f.querySelector('[name=value]').value), ...(note ? { note } : {}) }); }
     if (f.classList.contains('work-unknown')) return unknown(f);
+    if (f.classList.contains('work-note-edit')) return call(f, f.dataset.api, { text: f.querySelector('[name=text]').value }, 'PATCH');
+    if (f.classList.contains('work-note-retract')) { const reason = f.querySelector('[name=reason]').value.trim(); return call(f, f.dataset.api, reason ? { reason } : {}); }
     if (f.classList.contains('work-tick')) return call(f, f.dataset.api, { criterion: Number(f.dataset.n), [f.querySelector('[name=kind]').value]: f.querySelector('[name=value]').value.trim() });
     if (f.classList.contains('work-part')) { const part = f.querySelector('[name=part]').value.trim().toUpperCase(); return call(f, '/api/v1/items/' + encodeURIComponent(part) + '/links', { rel: 'part-of', target: f.dataset.parent }); }
     call(f, f.dataset.api, { text: f.querySelector('[name=text]').value });

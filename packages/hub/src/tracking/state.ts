@@ -275,6 +275,10 @@ export type EventData =
   | { readonly type: 'unwatched'; readonly userId: string }
   /** `from` is where the note came from, a link: a journal day, a page, another tool (VAN-3085). `to` addresses it to a run: the one working, or `next` for the next round (VAN-3065). */
   | { readonly type: 'noted'; readonly text: string; readonly said?: Said; readonly from?: string; readonly to?: string }
+  /** A note's words changed by its author, the item's owner, or a workspace owner (VAN-3006): `note` is the position of the note's event, `was` what it said before. */
+  | { readonly type: 'note-edited'; readonly note: number; readonly text: string; readonly was: string }
+  /** A note taken back by the same people: it leaves the notes and every count, and its events stay. */
+  | { readonly type: 'note-retracted'; readonly note: number; readonly reason?: string }
   /** A runtime reports its run as it goes (VAN-3065). */
   | ({ readonly type: 'run-started' } & RunStart)
   | ({ readonly type: 'run-stepped' } & RunStep)
@@ -505,6 +509,10 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, title: ERASED, labels: {}, ref: null, revision: null, bodyId: null };
     case 'noted':
       return { ...s, notes: before.notes + 1 };
+    case 'note-edited':
+      return s;
+    case 'note-retracted':
+      return { ...s, notes: Math.max(0, before.notes - 1) };
     case 'measured':
       return { ...s, labels: { ...before.labels, current: d.value }, notes: before.notes + (d.note ? 1 : 0) };
     case 'attested':

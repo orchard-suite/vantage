@@ -28,6 +28,7 @@ import { attest } from '../tracking/attest.ts';
 import { discard, restore } from '../tracking/discard.ts';
 import { holds } from '../tracking/recheck.ts';
 import { tick } from '../tracking/tick.ts';
+import { editNote, retractNote } from '../tracking/note-fix.ts';
 import { MARKS } from '../tracking/footing.ts';
 import { isGoal, readingsOf } from '../tracking/goal.ts';
 import { goalsView } from '../tracking/goals-view.ts';
@@ -63,6 +64,8 @@ const Run = z.object({ summary: z.string(), proof: z.array(z.string()).optional(
 // Finishing a run is a release that carries the run record, and the move it ends with.
 const ReleaseBody = z.object({ person: z.string().optional(), run: Run.optional(), move: z.string().optional(), watch: z.literal(true).optional() }).strict();
 const NoteBody = z.object({ text: z.string(), from: z.string().max(2000).optional(), to: z.string().max(120).optional() }).strict();
+const NoteEditBody = z.object({ text: z.string() }).strict();
+const NoteRetractBody = z.object({ reason: z.string().optional() }).strict();
 const AnswerBody = z.object({ option: z.string().max(200).optional(), text: z.string().optional() }).strict();
 const RunActBody = z.object({ act: z.enum(RUN_ACTS), text: z.string().optional() }).strict();
 const MeasureBody = z.object({ value: z.number(), note: z.string().optional() }).strict();
@@ -96,6 +99,13 @@ const BatchBody = z.object({
     .min(1)
     .max(100),
 });
+
+/** A note's id in a path: the number #notes shows. */
+function noteId(c: Context<HubEnv>): number {
+  const n = Number(c.req.param('note'));
+  if (!Number.isSafeInteger(n) || n < 1) throw badRequest('a note is named by the id #notes shows, a whole number');
+  return n;
+}
 
 /** The key that makes a write safe to send twice; every write carries one. */
 function idempotencyKey(c: Context<HubEnv>): string {
@@ -225,6 +235,11 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     const b = await body(c, NoteBody);
     return answer(c, await note(ctx, principal(c), item(c), b.text, idempotencyKey(c), b.from, b.to));
   });
+
+  reg.add({ method: 'patch', path: '/items/:item/notes/:note', summary: "edit a note's words: its author, the item's owner, the owner of its kind's workspace, or an org admin. note is the id #notes shows. The history keeps what it said before", tag: 'items', params: ['item', 'note'], body: { text: 'the new words' }, auth: 'viewer', responses: { '403': 'not the note\'s author, the item\'s owner, or a workspace owner', '404': 'no such note', '409': 'the note is retracted' } });
+  app.patch('/items/:item/notes/:note', async (c) => answer(c, await editNote(ctx, principal(c), item(c), { id: noteId(c), text: (await body(c, NoteEditBody)).text }, idempotencyKey(c))));
+  reg.add({ method: 'post', path: '/items/:item/notes/:note/retract', summary: 'retract a note, by the people who may edit it: it leaves #notes, the item page, and every count, and its history line stays. reason says why', tag: 'items', params: ['item', 'note'], body: { reason: 'optional: why it goes' }, auth: 'viewer', responses: { '403': 'not the note\'s author, the item\'s owner, or a workspace owner', '404': 'no such note' } });
+  app.post('/items/:item/notes/:note/retract', async (c) => answer(c, await retractNote(ctx, principal(c), item(c), { id: noteId(c), reason: (await body(c, NoteRetractBody)).reason }, idempotencyKey(c))));
 
   // The live run on an item (VAN-3065): a runtime reports it, and a person answers it and acts on how it ended.
   reg.add({ method: 'post', path: '/items/:item/runs', summary: "report: a runtime's run on the item as it goes, one event at a time, in one shape for every runtime (ORC-4007). started: runtime, agent, stage, lane, round, trigger. stepped: step, status (started, done, failed, skipped), links. ended: outcome (done, failed, waiting, aborted, budget), retry (whether trying again can help), summary, commits, pulls, pipelines, tests, evidence [{line, proof}], files, report (the one of its files that is its summary page), seconds, cost. run names it, or the run header the session sends. Only an agent or a module reports", tag: 'items', params: ['item'], body: { event: 'started|stepped|ended', run: 'optional: the run id', runtime: 'started: the runtime, such as graft', agent: 'optional', stage: 'optional', lane: 'optional', round: 'optional: the next by default', trigger: 'optional: person, event, or clock', step: 'stepped: its name', status: 'stepped', links: 'optional', outcome: 'ended', retry: 'optional', summary: 'optional', commits: 'optional', pulls: 'optional', pipelines: 'optional', tests: 'optional: {passed, failed}', evidence: 'optional', files: 'optional: file ids on the item', report: 'optional: one of files, the run\'s summary page', seconds: 'optional', cost: 'optional: {amount, currency, tokens?}' }, auth: 'author' });

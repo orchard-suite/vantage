@@ -92,7 +92,7 @@ describe('items through the doors', () => {
     await send('/api/v1/items', 'PUT', 'p1', { kind: 'SW', title: 'Cache the price list', owner: 'me', delegate: true });
     await send('/api/v1/items', 'PUT', 'p2', { kind: 'SW', title: 'Kept by its owner', owner: 'me' });
     expect((await t.json('/api/v1/items?list=queue', { headers: me.headers })).body['cards']).toEqual([expect.objectContaining({ key: 'SW-1' })]);
-    expect((await send('/api/v1/items/SW-1/hold', 'POST', 'c1', { claim: 30 })).body['line']).toBe('SW-1 is claimed by you for 30 minutes; any call you make on it renews the claim; note each milestone on it in a line');
+    expect((await send('/api/v1/items/SW-1/hold', 'POST', 'c1', { claim: 30 })).body['line']).toBe('SW-1 is claimed by you for 30 minutes; any call you make on it renews the claim; note only what a teammate needs (guide#notes-on-an-item)');
     expect((await send('/api/v1/items/SW-1/hold', 'POST', 'c2', { renew: true })).body['line']).toBe('SW-1 is claimed by you for 20 more minutes');
     await send('/api/v1/items/SW-1/move', 'POST', 'm1', { to: 'doing' });
     expect((await send('/api/v1/items/SW-1/move', 'POST', 'a1', { ask: 'Which region holds the cache?' })).body['line']).toBe('SW-1 waits in waiting for an answer');

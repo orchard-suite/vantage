@@ -177,6 +177,7 @@ function eventNotices(input: NoticeInput): Notice[] {
       if (data.labels && ['due', 'quarter', 'year'].some((l) => data.labels![l] !== undefined && data.labels![l] !== null)) due();
       break;
     case 'noted':
+    case 'note-edited':
       mention(data.text);
       break;
     case 'moved': {

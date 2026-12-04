@@ -336,6 +336,8 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
     case 'unlinked':
       return [d.rel === 'part-of' ? 'split' : (own ?? 'link')];
     case 'noted':
+    case 'note-edited':
+    case 'note-retracted':
     case 'measured':
     case 'attested':
       return [own ?? 'status'];

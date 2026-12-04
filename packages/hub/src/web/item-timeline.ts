@@ -11,6 +11,7 @@
 import { TIME_SEEN, timeSeenBy } from '../tracking/time-seen.ts';
 import type { AppContext } from '../context.ts';
 import type { Found } from '../tracking/access.ts';
+import { mayChangeNote, type NoteChanger } from '../tracking/note-fix.ts';
 import { NEXT_ROUND, type EventData, type LabelValue, type LinkRel, type Owner, type Said } from '../tracking/state.ts';
 import { DONE, RELEASED, RUN_ACTED, RUN_ENDED } from '../tracking/event-text.ts';
 import { people } from '../tracking/read.ts';
@@ -18,6 +19,16 @@ import { agentLabels } from '../auth/agents.ts';
 import { ownerKey, ownerLabels } from '../tracking/owner.ts';
 import { linkText } from '../tracking/links.ts';
 import { trackerName } from '../tracking/mirrored.ts';
+import { noteText, withNote } from '../tracking/note-sql.ts';
+
+/** An event whose note was retracted: what it did stays, its words go. */
+function withoutNote(d: EventData): EventData {
+  if (d.type === 'moved' || d.type === 'measured') {
+    const { note: _note, ...rest } = d;
+    return rest;
+  }
+  return d.type === 'attested' ? { ...d, note: '' } : d;
+}
 
 /** How a new link reads: what it links to, and what that is to this item. */
 function linkedText(rel: LinkRel, target: string): string {
@@ -56,11 +67,22 @@ export interface TimelineEntry {
   readonly text?: string;
   /** A run's proof: commits, releases, links. */
   readonly proof?: readonly string[];
+  /** A note's id, its words now, whether someone edited it, and whether the reader may edit or retract it (VAN-3006). */
+  readonly note?: NoteMark;
+}
+
+export interface NoteMark {
+  readonly id: number;
+  readonly text: string;
+  readonly edited: boolean;
+  readonly may: boolean;
 }
 
 /** One stored event, with who made it already named. */
 export interface RawEvent {
   readonly at: string;
+  /** Its place in the feed: a note's id. */
+  readonly position?: number;
   readonly data: EventData;
   readonly actor?: string;
   readonly agent?: string;
@@ -80,7 +102,14 @@ const change = (field: string, from: string | undefined, to: string | undefined)
  * holder reads old to new. Events that only move its place in a list are
  * left out: they change nothing a reader follows.
  */
-export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<string, string>, owners: ReadonlyMap<string, string>): TimelineEntry[] {
+export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<string, string>, owners: ReadonlyMap<string, string>, may: (position: number) => boolean = () => false): TimelineEntry[] {
+  // A note reads as its newest edit says, and a retracted one leaves the page; the edit and the retraction stay as history.
+  const edits = new Map<number, string>();
+  const retracted = new Set<number>();
+  for (const e of events) {
+    if (e.data.type === 'note-edited') edits.set(e.data.note, e.data.text);
+    if (e.data.type === 'note-retracted') retracted.add(e.data.note);
+  }
   let state: string | undefined;
   let title: string | undefined;
   let owner: string | undefined;
@@ -112,16 +141,20 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
     return change('Working on it', from ?? 'Nobody', next.map(nameOf).join(', ') || 'Nobody');
   };
   for (const e of events) {
-    const d = e.data;
+    const gone = e.position !== undefined && retracted.has(e.position);
+    if (gone && e.data.type === 'noted') continue;
+    const d = gone ? withoutNote(e.data) : withNote(e.data, e.position !== undefined ? edits.get(e.position) : undefined);
+    const words = noteText(d);
+    const mark: Partial<Pick<TimelineEntry, 'note'>> = !gone && e.position !== undefined && words !== undefined ? { note: { id: e.position, text: words, edited: edits.has(e.position), may: may(e.position) } } : {};
     const by: TimelineBy = e.tracker ? 'tracker' : e.agent ? 'agent' : e.actor ? 'person' : 'proof';
     const who = e.tracker ? trackerName(e.tracker) : (e.agent ?? e.actor ?? 'Vantage');
     const base = { at: e.at, by, who, ...(e.agent && e.actor ? { for: e.actor } : {}), ...(e.tracker ? { tracker: e.tracker } : {}) };
     const push = (what: string, changes: FieldChange[] = [], extra: Partial<Pick<TimelineEntry, 'text' | 'proof'>> = {}): void => {
-      out.push({ ...base, what, changes, ...extra });
+      out.push({ ...base, what, changes, ...extra, ...mark });
     };
     // What a person said or did in the tracker is theirs, at the tracker's time.
     const theirs = (s: Said, what: string, changes: FieldChange[] = [], extra: Partial<Pick<TimelineEntry, 'text'>> = {}): void => {
-      out.push({ at: s.at, by: 'person', who: s.by ? (names.get(s.by) ?? s.name) : s.name, what, changes, ...extra });
+      out.push({ at: s.at, by: 'person', who: s.by ? (names.get(s.by) ?? s.name) : s.name, what, changes, ...extra, ...mark });
     };
     switch (d.type) {
       case 'created':
@@ -187,6 +220,11 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
       case 'noted':
         if (d.said) theirs(d.said, `commented in ${trackerName(tracker ?? 'its tracker')}`, [], { text: d.text });
         else push(d.to ? (d.to === NEXT_ROUND ? "wrote to the agent's next try" : 'wrote to the agent') : 'added a note', [], { text: `${d.text}${d.from ? `\n\nFrom ${d.from}` : ''}` });
+        break;
+      case 'note-edited':
+        break;
+      case 'note-retracted':
+        push('retracted a note', [], d.reason ? { text: d.reason } : {});
         break;
       // A run's steps live in its runs panel; the timeline keeps its start, its end, and what a person did about it (VAN-3065).
       case 'run-started':
@@ -272,8 +310,8 @@ function peopleIn(d: EventData): (string | null)[] {
 const TIMELINE_MAX = 500;
 
 /** An item's timeline from its log, oldest first. */
-export async function timelineOf(ctx: AppContext, f: Found): Promise<{ entries: TimelineEntry[]; older: number }> {
-  const rows = await ctx.dbRead.query<{ at: Date; actor_id: string | null; agent_id: string | null; data: EventData }>(
+export async function timelineOf(ctx: AppContext, f: Found, reader?: NoteChanger): Promise<{ entries: TimelineEntry[]; older: number }> {
+  const rows = await ctx.dbRead.query<{ at: Date; actor_id: string | null; agent_id: string | null; data: EventData; position: string }>(
     `select * from (select at, actor_id, agent_id, data, position from item_events e where item_id = $1 and ${TIME_SEEN('e', 2)} order by position desc limit ${TIMELINE_MAX}) e order by position`,
     [f.item.id, await timeSeenBy(ctx.dbRead, { orgId: f.item.orgId, userId: f.caller.userId, teamIds: f.caller.teamIds, estate: f.caller.estate === true })],
   );
@@ -289,12 +327,15 @@ export async function timelineOf(ctx: AppContext, f: Found): Promise<{ entries: 
   for (const r of rows) {
     if ((r.data.type === 'linked' || r.data.type === 'unlinked') && !targets.has(r.data.target)) targets.set(r.data.target, await linkText(ctx, r.data.rel as LinkRel, r.data.target).catch(() => r.data.type === 'linked' || r.data.type === 'unlinked' ? r.data.target : ''));
   }
+  const mayAll = reader && !f.locked && !f.managed ? await mayChangeNote(ctx.dbRead, reader, f, { actorId: null }) : false;
+  const mine = new Set(reader && !f.locked && !f.managed ? rows.filter((r) => r.actor_id === reader.userId || (r.data.type === 'noted' && r.data.said?.by === reader.userId)).map((r) => Number(r.position)) : []);
   const events = rows.map((r): RawEvent => ({
     at: new Date(r.at).toISOString(),
+    position: Number(r.position),
     data: r.data,
     ...(tracker && r.actor_id?.startsWith('connector:') ? { tracker } : r.actor_id ? { actor: names.get(r.actor_id) ?? 'a person' } : {}),
     ...(r.agent_id ? { agent: agents.get(r.agent_id) ?? 'an agent' } : {}),
     ...(r.data.type === 'linked' || r.data.type === 'unlinked' ? { target: targets.get(r.data.target) ?? r.data.target } : {}),
   }));
-  return { entries: foldTimeline(events, names, owners), older: Math.max(0, f.item.events - rows.length) };
+  return { entries: foldTimeline(events, names, owners, (n) => mayAll || mine.has(n)), older: Math.max(0, f.item.events - rows.length) };
 }

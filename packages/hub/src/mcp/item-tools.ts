@@ -18,6 +18,7 @@ import { measure } from '../tracking/measure.ts';
 import { discard, restore } from '../tracking/discard.ts';
 import { holds } from '../tracking/recheck.ts';
 import { tick, type TickInput } from '../tracking/tick.ts';
+import { editNote, retractNote } from '../tracking/note-fix.ts';
 import type { HandOutInput } from '../tracking/handout.ts';
 import { commandText, runCommand } from '../tracking/command.ts';
 import type { Place } from '../tracking/rank.ts';
@@ -58,6 +59,8 @@ interface Action {
   readonly restore?: { note?: string | undefined } | undefined;
   readonly holds?: { note?: string | undefined; change?: string | undefined; version?: string | undefined } | undefined;
   readonly tick?: TickInput | undefined;
+  readonly note_edit?: { id: number; text: string } | undefined;
+  readonly note_retract?: { id: number; reason?: string | undefined } | undefined;
   readonly key?: string | undefined;
 }
 
@@ -76,7 +79,7 @@ async function recordRuling(ctx: AppContext, p: Principal, item: string, verb: s
   return { status: 'done', line: `${d.ref} ${decline ? 'declined what waited on it' : 'accepted'}; it is ${d.status}${d.revision ? ', and a revision still waits' : ''} ${ctx.config.PUBLIC_URL}${recordUrl(d.workspace, d.ref)}`, key: '' };
 }
 
-/** Runs one action: exactly one of move, hold, release, watch, place, delegate, measure, discard, restore, holds, tick, link, unlink, attach, or a note alone. */
+/** Runs one action: exactly one of move, hold, release, watch, place, delegate, measure, discard, restore, holds, tick, note_edit, note_retract, link, unlink, attach, or a note alone. */
 export async function runAction(ctx: AppContext, p: Principal, a: Action): Promise<WriteAnswer> {
   const key = a.key ?? randomId();
   if (a.command !== undefined) {
@@ -90,10 +93,11 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   }
   if (!a.item) throw badRequest('an action names its item, or is a command');
   const item = a.item;
-  const verbs = (['move', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'delegate', 'watch', 'accept', 'measure', 'discard', 'restore', 'holds', 'tick'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'watch'));
+  const verbs = (['move', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'delegate', 'watch', 'accept', 'measure', 'discard', 'restore', 'holds', 'tick', 'note_edit', 'note_retract'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'watch'));
   if (verbs.length > 1) throw badRequest(`one action does one thing; ${verbs.join(' and ')} go in separate actions`);
   if (a.revision !== undefined && !a.move) throw badRequest('revision goes with a move; to set it alone, the owner puts the item');
   if (a.on !== undefined && !a.move) throw badRequest('on goes with a report-done move: the day the work was done');
+  if ((a.note_edit || a.note_retract) && a.note !== undefined) throw badRequest('note_edit and note_retract carry their own words: text, or reason; leave out note');
   if (a.from !== undefined && (verbs.length || a.note === undefined)) throw badRequest('from goes with a note alone: the link to where the note came from');
   if (a.handout !== undefined && !a.claim) throw badRequest("handout goes with a claim: what the run was handed, sent with its first claim");
   const ruled = await recordRuling(ctx, p, item, verbs[0], a);
@@ -138,6 +142,10 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
       return holds(ctx, p, a.item, { note: a.holds!.note, change: a.holds!.change, version: a.holds!.version }, key);
     case 'tick':
       return tick(ctx, p, a.item, a.tick!, key);
+    case 'note_edit':
+      return editNote(ctx, p, a.item, a.note_edit!, key);
+    case 'note_retract':
+      return retractNote(ctx, p, a.item, a.note_retract!, key);
     case 'attach': {
       const body = Uint8Array.from(Buffer.from(a.attach!.data, 'base64'));
       return attach(ctx, p, a.item, { name: a.attach!.name, contentType: a.attach!.contentType ?? 'application/octet-stream', body }, key);

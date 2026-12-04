@@ -2703,6 +2703,8 @@ the item that replaced it.
   decisions, boxes, views, proof), each with its link. A thing you may not
   see is counted, never named. Its parts are read a page at a time:
   `SW-12#parts`, `SW-12#notes`, `SW-12#history`, `SW-12#links`, `SW-12#files`.
+  Each note names its id, which edits or retracts it
+  (guide#notes-on-an-item).
   A parent's `SW-12#frontier` is where its plan stands (VAN-0007): the
   open parts under it, at any depth, and the open items they wait on (an
   unknown, most often), split three ways. Now: what can be decided or
@@ -2986,6 +2988,52 @@ Bad:  v4.131.2: the graph-connector target's held check counts any answer for on
 Good: One bad answer from Microsoft no longer stops the nightly check. It marks that item unknown and checks the rest.
 ```
 
+### Notes on an item
+
+A note is what a teammate would write on the ticket for whoever picks it
+up later. Note one of these, in a few lines:
+
+- a finding that changes the work;
+- a change you made, and how to undo it;
+- a blocker, and what it waits on;
+- a link to proof or a diagram.
+
+Long evidence goes in a page or a file on the item, linked from the note.
+The finish summary is the closing note.
+
+Notes stay true:
+
+- **Never note a state that will soon be false**, such as "waits for
+  approval". The item's state, links, and claim already say it, and stay
+  current.
+- **Never note the conversation**: who said what, what you got wrong, or a
+  correction of your own words.
+- **Fix a wrong claim where it lives** (the body, a record, a page), then
+  edit or retract the note that made it. Never add a correction note.
+
+A note is not a log for a crash. The claim and the run's handoff carry
+what a resumed run needs: the resume card names how the run before ended,
+its git branch and commit, its files not committed, and its last
+handoff. Write the handoff well, and keep notes for people.
+
+Each note in `SW-12#notes` names its id: `### 14:05 ada@example.com (note
+4821)`. The note's author, the item's owner, the owner of its kind's
+workspace, or an org admin edits its words or retracts it; anyone else
+is refused.
+
+```json
+{"item": "SW-12", "note_edit": {"id": 4821, "text": "The cache sits behind the API."}}
+{"item": "SW-12", "note_retract": {"id": 4821, "reason": "It named a state that is no longer true."}}
+```
+
+Both are events: `SW-12#history` keeps the old words and who changed
+them, and an edited note reads `(note 4821, edited)`. A retracted note
+leaves `#notes`, the item page, and every count; its history line stays.
+A note a move carried is retracted the same way, and the move stays. Over
+HTTP: `PATCH /items/SW-12/notes/4821` with `{"text"}`, and `POST
+/items/SW-12/notes/4821/retract` with `{"reason"}`. On the item's page, a
+note you may change has Edit or retract under it.
+
 ### Agents on items
 
 - `vantage_queue` (through `vantage_tool`) lists what you may pick up,
@@ -3035,11 +3083,11 @@ Good: One bad answer from Microsoft no longer stops the nightly check. It marks 
   (a person stopped the run). After a run ends unfinished, its item is
   held two minutes for the same agent: the queue offers it to that agent
   first, and another agent's claim is refused until then.
-- Note each milestone on the item in one line, as you reach it: what is
-  done and what is next. A claim after a run that did not finish answers
-  a resume card: how that run ended, where its session stood in git (its
-  repository, branch, commit, and uncommitted files), its last notes, and
-  the last handoff. Start from there.
+- A claim after a run that did not finish answers a resume card: how
+  that run ended, where its session stood in git (its repository, branch,
+  commit, and uncommitted files), its last notes, and the last handoff.
+  Start from there. You never log milestones as notes for it; note only
+  what a teammate would (guide#notes-on-an-item).
 - While another run's claim holds an item, your changes to it are
   refused and name the holder; a note still lands, since the item is
   where others talk to the run that works it. A person may stop a run on

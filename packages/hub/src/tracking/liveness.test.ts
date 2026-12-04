@@ -43,7 +43,7 @@ describe('a run is live while its bridge beats', () => {
     const { t, me, one, run } = await seeded();
     const a = run(one, 'run-a');
     await beat(t.ctx, a, { repository: 'github.com/example/shop', branch: 'cache', commit: 'abc1234def', uncommitted: 3 });
-    expect((await claim(t.ctx, a, 'SW-1', undefined, 'c1')).line).toBe('SW-1 is claimed by you while your session beats; note each milestone on it in a line');
+    expect((await claim(t.ctx, a, 'SW-1', undefined, 'c1')).line).toBe('SW-1 is claimed by you while your session beats; note only what a teammate needs (guide#notes-on-an-item)');
     expect((await find(t.ctx, me.principal, { working: 'me' })).rows.map((r) => [r.key, r.beats])).toEqual([['SW-1', true]]);
     expect(await runsPass(t.ctx)).toEqual({ lost: 0, lapsed: 0 });
     await quiet(t, 'run-a');

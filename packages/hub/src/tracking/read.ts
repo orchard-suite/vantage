@@ -4,6 +4,7 @@
  * files are parts read in pages. A list is asked for by field and by page,
  * filled after the access check in its own query, and answers its total.
  */
+import { EDITED, NOTE_EVENT, UNRETRACTED, withNote } from './note-sql.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { movedUnder, staleCard, type StaleCard } from './footing-read.ts';
 import { TIME_SEEN, timeSeenBy } from './time-seen.ts';
@@ -488,23 +489,25 @@ export async function history(ctx: AppContext, f: Found, opts: { before?: number
 /** A note from a place that noted the item again later: the newer note says it now (VAN-3085), and the history keeps both. */
 const RESTATED = "(e.type = 'noted' and e.data ? 'from' and exists (select 1 from item_events n where n.item_id = e.item_id and n.type = 'noted' and n.data ->> 'from' = e.data ->> 'from' and n.position > e.position))";
 
-/** An item's notes, newest first: the notes, the notes a move, a measure, or an attestation carried, and of the notes from one place only the newest. */
+/** An item's notes, newest first: the notes, the notes a move, a measure, or an attestation carried, and of the notes from one place only the newest; each with its id and its newest words, and none that was retracted. */
 export async function notes(ctx: AppContext, f: Found, opts: { before?: number; limit?: number } = {}): Promise<{ lines: string[]; total: number; next?: number }> {
   const limit = Math.min(Math.max(1, opts.limit ?? PART_PAGE), 100);
-  const rows = await ctx.db.query<{ position: string; at: Date; actor_id: string | null; agent_id: string | null; data: EventData }>(
-    `select position, at, actor_id, agent_id, data from item_events e where item_id = $1 and (type in ('noted', 'attested') or (type in ('moved', 'measured') and data ? 'note')) and not ${RESTATED}${opts.before ? ' and position < $2' : ''} order by position desc limit ${limit}`,
+  const rows = await ctx.db.query<{ position: string; at: Date; actor_id: string | null; agent_id: string | null; data: EventData; edited: string | null }>(
+    `select position, at, actor_id, agent_id, data, ${EDITED('e')} as edited from item_events e where item_id = $1 and ${NOTE_EVENT('e')} and ${UNRETRACTED('e')} and not ${RESTATED}${opts.before ? ' and position < $2' : ''} order by position desc limit ${limit}`,
     opts.before ? [f.item.id, opts.before] : [f.item.id],
   );
   const who = await people(ctx, rows.map((x) => x.actor_id));
   const agents = await agentLabels(ctx.db, rows.map((x) => x.agent_id));
   const said = await people(ctx, rows.map((x) => (x.data.type === 'noted' ? (x.data.said?.by ?? null) : null)));
   const lines = rows.map((x) => {
-    const d = x.data;
+    const d = withNote(x.data, x.edited);
+    // Each note names its id, so its author or the item's owner can edit or retract it.
+    const id = ` (note ${x.position}${x.edited !== null ? ', edited' : ''})`;
     const to = d.type === 'noted' && d.to ? `To ${d.to === NEXT_ROUND ? 'its next run' : `run ${d.to}`}: ` : '';
     const text = d.type === 'noted' ? `${to}${d.text}${d.from ? `\n\nFrom ${d.from}` : ''}` : d.type === 'moved' ? `${d.question ? 'Asked' : d.answer !== undefined ? `Answered ${d.answer}, back` : 'Moved'} from ${d.from} to ${d.to}${d.note ? `: ${d.note}` : '.'}${d.options ? ` Answers: ${d.options.join(' / ')}.` : ''}` : d.type === 'measured' ? `Measured ${d.value}${d.note ? `: ${d.note}` : '.'}` : d.type === 'attested' ? `Attested ${d.points > 0 ? '+' : ''}${d.points} points: ${d.note}` : '';
     // A note an import brought across says who wrote it and when, there; the importer is only who carried it.
-    if (d.type === 'noted' && d.said) return `### ${clockOf(new Date(d.said.at))} ${d.said.by ? (said.get(d.said.by) ?? d.said.name) : d.said.name}\n\n${text}`;
-    return `### ${clockOf(x.at)} ${x.actor_id ? actingText(who.get(x.actor_id) ?? 'a person', x.agent_id ? (agents.get(x.agent_id) ?? 'an agent') : undefined) : 'the hub'}\n\n${text}`;
+    if (d.type === 'noted' && d.said) return `### ${clockOf(new Date(d.said.at))} ${d.said.by ? (said.get(d.said.by) ?? d.said.name) : d.said.name}${id}\n\n${text}`;
+    return `### ${clockOf(x.at)} ${x.actor_id ? actingText(who.get(x.actor_id) ?? 'a person', x.agent_id ? (agents.get(x.agent_id) ?? 'an agent') : undefined) : 'the hub'}${id}\n\n${text}`;
   });
   const last = rows[rows.length - 1];
   return { lines, total: f.item.notes, ...(rows.length === limit && last ? { next: Number(last.position) } : {}) };

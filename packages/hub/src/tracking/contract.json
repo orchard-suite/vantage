@@ -229,6 +229,30 @@
     ]
   },
   {
+    "method": "patch",
+    "path": "/items/:item/notes/:note",
+    "params": [
+      "item",
+      "note"
+    ],
+    "query": [],
+    "body": [
+      "text"
+    ]
+  },
+  {
+    "method": "post",
+    "path": "/items/:item/notes/:note/retract",
+    "params": [
+      "item",
+      "note"
+    ],
+    "query": [],
+    "body": [
+      "reason"
+    ]
+  },
+  {
     "method": "post",
     "path": "/items/:item/runs",
     "params": [

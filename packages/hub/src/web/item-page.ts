@@ -224,6 +224,6 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
   const tree = `${goal}${criteriaSection(api, c.criteria, !!m.author)}${partsSection(c.key, parts, m.author, m.partKinds)}${frontierSection(m.frontier)}${m.author ? unknownForm(c.key, m.unknownKind) : ''}${linksSection(c.related)}`;
   // An insight's agent labels stay out of its timeline as they stay out of its properties.
   const entries = m.insight ? m.timeline.map((e) => ({ ...e, changes: e.changes.filter((x) => !AGENT_LABELS.has(x.field.toLowerCase())) })) : m.timeline;
-  const timeline = timelineHtml(entries, m.older, m.keys, noteForm);
+  const timeline = timelineHtml(entries, m.older, m.keys, noteForm, api);
   return `<div class="case item-case">${partOf}${head}${chips}<div class="cs-body"><div class="cs-main">${strip}${staleWarning(c)}${waitWarning(c, m.keys)}${runs}${standing}${proposal}${body}${tree}${files}${timeline}</div>${side}</div></div>`;
 }

@@ -81,7 +81,7 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
     // A run taking a claim it did not hold reads where the run before stopped; renewing its own reads nothing new.
     const card = s.claim && claimedBy(s.claim, p) ? '' : await resumeCard(tx, s.id, run);
     const term = (await runBeats(tx, p.orgId, run)) ? 'while your session beats' : `for ${mins} minutes; any call you make on it renews the claim`;
-    return { events, line: `${s.key} is claimed by you ${term}; note each milestone on it in a line${given ? `; run ${actor.run} keeps its hand-out (runs/${actor.run})` : ''}${card}`, key: s.key, named };
+    return { events, line: `${s.key} is claimed by you ${term}; note only what a teammate needs (guide#notes-on-an-item)${given ? `; run ${actor.run} keeps its hand-out (runs/${actor.run})` : ''}${card}`, key: s.key, named };
   });
 }
 

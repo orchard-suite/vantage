@@ -143,7 +143,20 @@ you; these are the ones that differ:
   from the version you last read whole, so read before you write
   (guide#many-writers-at-once).
 - Edit code only in your own worktree, and land from it.
-- Note what the next person would want to know: `{"item": "SW-12", "note": "..."}`.
+- A note is what a teammate would write on the ticket for whoever picks
+  it up later: a finding that changes the work, a change you made and how
+  to undo it, a blocker, or a link to proof or a diagram. A few lines
+  each: `{"item": "SW-12", "note": "..."}`. Long evidence goes in a page
+  or a file, linked. Your finish summary is the closing note.
+- Notes stay true. Never note a state that will soon be false (such as
+  "waits for approval"), and never note the conversation itself: who said
+  what, what you got wrong, or a correction of your own words.
+- Fix a wrong claim where it lives, then edit or retract the wrong note,
+  by the id `SW-12#notes` shows: `{"item": "SW-12", "note_edit": {"id":
+  4821, "text": "..."}}` or `{"item": "SW-12", "note_retract": {"id":
+  4821, "reason": "..."}}`. Its author, the item's owner, or a workspace
+  owner may; the history keeps the old words. Never add a correction note
+  (guide#notes-on-an-item).
 - Stuck on a decision only a person can make? Ask on the item:
   `{"item": "SW-12", "ask": "Which region holds the cache?"}`. The item
   waits for an answer and leaves the queue. Stop; do not guess. The hub
@@ -152,8 +165,9 @@ you; these are the ones that differ:
 - Name a person in a note to tell them: `@ada@example.com`.
 - Your person wants to follow an item they do not hold? Watch it for them:
   `{"item": "SW-12", "watch": true}`.
-- Note each milestone on the item in one line as you reach it: what is
-  done, what is next. If your session dies, the next run resumes from it.
+- Never log milestones as notes. If your session dies, the claim's
+  resume card and your handoff carry what the next run needs: how the
+  run ended, its git branch and commit, and what it said to do next.
 - The bullets under the item's `## Done when` are its criteria
   (`SW-12#criteria`). Tick each as you meet it, with one piece of
   evidence: `{"item": "SW-12", "tick": {"criterion": 2, "commit":

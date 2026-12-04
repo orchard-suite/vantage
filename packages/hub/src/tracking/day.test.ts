@@ -61,7 +61,7 @@ describe('the days an item shows', () => {
     expect(x && 'card' in x ? x.card.claim : undefined).toMatch(/^author@example.com until 2026-11-27 19:20 CST, run /);
     const f = await findItem(t.ctx, me.principal, 'REQ-1');
     expect((await history(t.ctx, f)).lines).toContain('2026-11-27 19:00 CST author@example.com: started working on it, until 2026-11-27 19:20 CST');
-    expect((await notes(t.ctx, f)).lines[0]).toBe('### 2026-11-27 19:00 CST author@example.com\n\nStarted on the key.');
+    expect((await notes(t.ctx, f)).lines[0]).toMatch(/^### 2026-11-27 19:00 CST author@example\.com \(note \d+\)\n\nStarted on the key\.$/);
     expect(eventLine({ type: 'renewed', data: { type: 'renewed', until: '2026-07-04T04:30:00.000Z' }, actor: null, at: '2026-07-04T04:10:00.000Z' })).toBe('2026-07-03 23:10 CDT the hub: kept working on it, until 2026-07-03 23:30 CDT');
   });
 });
