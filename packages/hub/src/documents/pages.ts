@@ -47,11 +47,40 @@ export function pageFiles(pages: Readonly<Record<string, string>> | undefined): 
   return out;
 }
 
+/** How many characters of page text each process keeps; past it the page read longest ago goes. */
+const KEPT_CHARS = 16 * 1024 * 1024;
+const kept = new Map<string, string>();
+let keptChars = 0;
+
+/**
+ * A page's text by its file key. The key is the hash of what the page
+ * says, so its text never changes: a page read once is kept in memory and
+ * never fetched from the file store again while it is kept.
+ */
+async function pageText(ctx: AppContext, key: string): Promise<string | undefined> {
+  const hit = kept.get(key);
+  if (hit !== undefined) {
+    kept.delete(key);
+    kept.set(key, hit);
+    return hit;
+  }
+  const bytes = await ctx.blob.get(key);
+  if (!bytes) return undefined;
+  const text = new TextDecoder().decode(bytes);
+  kept.set(key, text);
+  keptChars += text.length;
+  for (const [k, t] of kept) {
+    if (keptChars <= KEPT_CHARS) break;
+    kept.delete(k);
+    keptChars -= t.length;
+  }
+  return text;
+}
+
 /** One page of a version as text; undefined when the version has no such page. */
 export async function readPage(ctx: AppContext, version: Pick<VersionRow, 'org_id' | 'attachments'>, path: string): Promise<string | undefined> {
   const a = version.attachments.find((x) => x.path === path);
-  const bytes = a && PAGE.test(path) ? await ctx.blob.get(assetKey(version.org_id, a.hash)) : undefined;
-  return bytes ? new TextDecoder().decode(bytes) : undefined;
+  return a && PAGE.test(path) ? pageText(ctx, assetKey(version.org_id, a.hash)) : undefined;
 }
 
 /** The files a save brings, stored, with each page merged into the head's when both changed it. */

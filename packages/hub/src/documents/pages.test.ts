@@ -83,3 +83,19 @@ describe('pages', () => {
     expect(() => pageFiles({ 'pages/guide.txt': 'x' })).toThrow();
   });
 });
+
+describe('a page read', () => {
+  test('fetches a page from the file store once, then keeps its text', async () => {
+    const ctx = await testContext();
+    const { principal } = await testUser(ctx, 'author');
+    const ws = (await accessibleWorkspaces(ctx.db, principal))[0]!;
+    const text = `## Kept {#kept}\n\nRead ${crypto.randomUUID()}.\n`;
+    const saved = await saveDocument(ctx, { orgId: 'default', workspaceId: ws.id, authorUserId: principal.userId, who: principal.userId, surface: 'api', yaml: WITH_PAGE, files: incomingFiles(ctx, 'default', pageFiles({ 'pages/guide.md': text })) });
+    if (saved.status !== 'saved') throw new Error('expected save');
+    let gets = 0;
+    const counted = { ...ctx, blob: { ...ctx.blob, get: (key: string) => (gets++, ctx.blob.get(key)) } };
+    expect(await readPage(counted, saved.version, 'pages/guide.md')).toBe(text);
+    expect(await readPage(counted, saved.version, 'pages/guide.md')).toBe(text);
+    expect(gets).toBe(1);
+  });
+});

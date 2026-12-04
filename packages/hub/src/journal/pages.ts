@@ -23,7 +23,7 @@ import { slug as slugOf } from '@vantage/model';
 import { whoOf } from '../decisions/write.ts';
 import { folderAt, folderIn, foldersOf, type FolderRow } from '../documents/folders.ts';
 import { readPage } from '../documents/pages.ts';
-import { documentBySlug, headVersion, listDocuments, type DocumentRow, type VersionRow } from '../documents/repo.ts';
+import { documentBySlug, documentsWithHeads, headVersion, type DocumentRow, type VersionRow } from '../documents/repo.ts';
 import { documentMovedTo } from '../identity/resolve.ts';
 import { pagePaths } from '../text/things.ts';
 import { personalWorkspace } from '../text/workspace-at.ts';
@@ -151,9 +151,8 @@ export async function listPages(ctx: AppContext, p: Principal, dir: string | und
   };
   const sat = new Map((await ctx.db.query<{ id: string; folder_id: string | null }>('select id, folder_id from documents where workspace_id = $1', [ws.id])).map((r) => [r.id, r.folder_id]));
   const listed = new Map<string, string>();
-  for (const doc of await listDocuments(ctx.db, ws.id)) {
-    const head = await headVersion(ctx.db, doc);
-    if (!head || !isPagesDocument(head.yaml)) continue;
+  for (const { doc, head } of await documentsWithHeads(ctx.db, ws.id)) {
+    if (!isPagesDocument(head.yaml)) continue;
     const pages = pagePaths(head);
     // A page of its own answers to its top folder; a document that still holds many answers to its own slug.
     const top = pages.length === 1 ? topOf(sat.get(doc.id) ?? null) : undefined;
