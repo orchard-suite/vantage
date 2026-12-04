@@ -186,6 +186,8 @@ export function segmented(label: string, options: readonly SegOption[], name?: s
  * A list with a peek beside it: a row with `data-peek="<url>"` opens the
  * thing's pane (its page with ?pane=1) in the panel; J and K step, Enter
  * opens the full page, Esc closes. Below 1100px the peek lays over the page.
+ * The peek's body is itself a `main` container, so a pane lays out for the
+ * peek's width, as it would on a narrow page.
  */
 export function peekSplit(list: string): string {
   return `<div class="work-split">${list}<aside class="peek" aria-label="Peek" tabindex="-1"><div class="peek-h"><button type="button" class="ib" data-peek-step="-1" aria-label="Previous">${ico('left', 14)}</button><button type="button" class="ib" data-peek-step="1" aria-label="Next">${ico('right', 14)}</button><span class="sp"></span><a class="btn sm" data-peek-open href="#">${ico('enter', 14)}Open</a><button type="button" class="ib" data-peek-close aria-label="Close">${ico('close', 14)}</button></div><div class="peek-b" aria-live="polite"></div></aside></div>`;

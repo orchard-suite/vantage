@@ -62,7 +62,7 @@ a.key:hover{text-decoration:underline;text-underline-offset:2px;color:var(--ink2
 .work-split.peek-on .peek{display:flex}
 .peek-h{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:2}
 .peek-h .sp{flex:1}
-.peek-b{padding:16px;display:flex;flex-direction:column;gap:14px}
+.peek-b{padding:16px;display:flex;flex-direction:column;gap:14px;container:main/inline-size}
 .peek-b[aria-busy=true]{opacity:.6}
 .pop-at{position:relative;display:inline-flex}
 .pop{position:absolute;right:0;top:calc(100% + 6px);width:340px;max-width:calc(100vw - 32px);background:var(--raise);border-radius:var(--r-l);box-shadow:var(--shadow3);z-index:40;padding:6px 0;display:none;font-size:var(--fs-s)}

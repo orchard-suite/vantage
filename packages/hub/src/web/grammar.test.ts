@@ -1,8 +1,13 @@
 /** The grammar's pieces draw the markup GRAMMAR.md promises. */
 import { describe, expect, test } from 'bun:test';
+import { GRAMMAR_CSS } from './look-grammar.ts';
 import { agentFace, agentLetters, keyChip, markTile, menuButton, nobody, pageHeader, segmented, systemFace } from './grammar.ts';
 
 describe('the grammar', () => {
+  test('a peek is its own main container, so a pane inside it lays out for the peek width', () => {
+    expect(GRAMMAR_CSS).toMatch(/\.peek-b\{[^}]*container:main\/inline-size/);
+  });
+
   test('a key chip is always a link, never breaks, and carries its card when given one', () => {
     expect(keyChip('BCN-12', '/w/beacon/work/BCN-12')).toBe('<a class="key" href="/w/beacon/work/BCN-12">BCN-12</a>');
     expect(keyChip('BCN-12')).toBe('<a class="key" href="/search?q=BCN-12">BCN-12</a>');
