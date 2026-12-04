@@ -1,0 +1,89 @@
+/**
+ * The preview hub's jobs and restricted area (VAN-5022, VAN-2024, VAN-3114):
+ * a catalog with two templates and a job runtime, both stand-ins on the
+ * preview's own network; Ada's restricted area; a classifier job that ran
+ * by hand last night and moved a journal passage and two pages into it,
+ * which wait on her Desk; a day brief she picked times for; and Bob, whose
+ * brief is on but waits for his next visit, since the runtime holds no
+ * grant for him. Every write goes through the hub's API, the job's as its
+ * run would make it.
+ */
+import type { TestApp } from '../packages/hub/src/testing.ts';
+import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
+import { putSecret } from '../packages/hub/src/secrets.ts';
+import { dayOf } from '../packages/hub/src/day.ts';
+
+type Call = (headers: Record<string, string>, method: string, path: string, body?: unknown) => Promise<Record<string, unknown>>;
+type Person = { readonly headers: Record<string, string>; readonly email: string; readonly id: string };
+
+const CATALOG = { url: 'https://catalog.example.com', token: 'catalog-ask' };
+const RUNNER = { events: 'https://runtime.example.com/v1/events', token: 'job-runner', pages: 'https://runtime.example.com/' };
+
+/** The environment the hub reads its catalog and job runtime from. */
+export const JOBS_ENV = { CATALOG_ASK: JSON.stringify(CATALOG), JOB_RUNNER: JSON.stringify(RUNNER) } as const;
+
+const TEMPLATES = [
+  { blueprint: 'agent_template', key: 'classifier', title: 'Classifier', fields: { version: 3, owner: 'lead@example.com', runs: 'personal', tools: 'vantage: machine', model: 'claude-model', tested: 'passed', fits: 'personal', fence: 'own', settings: 'times: night 02:00' } },
+  { blueprint: 'agent_template', key: 'day-brief', title: 'Day brief', fields: { version: 1, owner: 'lead@example.com', runs: 'personal', tools: 'journal: machine', model: 'claude-model', tested: 'passed', fits: 'personal', settings: 'times: morning 07:00, afternoon 13:00, end of day 17:00', work: 'each' } },
+];
+
+/** The people the runtime holds no grant for: their jobs wait for their next visit. */
+const UNGRANTED = new Set(['bob@example.com']);
+
+/** A stand-in for the catalog and the job runtime; anything else goes to the next stand-in. */
+export function jobsEndpoint(next: typeof fetch): typeof fetch {
+  return Object.assign(
+    async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === RUNNER.events) return Response.json({ state: 'queued' }, { status: 202 });
+      const pass = /^https:\/\/runtime\.example\.com\/v1\/people\/([^/]+)\/pass$/.exec(url);
+      if (pass) return Response.json({ held: !UNGRANTED.has(decodeURIComponent(pass[1]!)) });
+      if (url.startsWith(`${CATALOG.url}/v1/entities`)) return Response.json({ entities: TEMPLATES });
+      if (url.startsWith(`${CATALOG.url}/v1/query`)) return Response.json({ columns: [], rows: [] });
+      if (url.startsWith(`${CATALOG.url}/v1/ingest/`)) return Response.json(url.endsWith('/runs') ? { id: 'run-ingested' } : {});
+      return next(input, init);
+    },
+    { preconnect: () => undefined },
+  );
+}
+
+const DAY_TEXT = (pay: string) => `## Morning\n\nWalked the Beacon roadmap with Sam. The Desk work moves up.\n\n${pay}\n\n## Afternoon\n\nPaired with Cy on the hover card. It ships tomorrow.\n`;
+const PAY = '## Pay review\n\nMy raise comes through in January. Nobody on the team knows yet.';
+const NOTES = `# Offsite plan\n\nTwo days in March, the whole Platform team.\n\n::: restricted\nThe budget is tight this year. Two people may move to Payments after it.\n:::\n\nThe agenda goes out next week.\n`;
+
+export async function seedJobs(t: TestApp, call: Call, ada: Person, bob: Person): Promise<void> {
+  await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, DEFAULT_ORG, CATALOG.token, 'preview-catalog');
+  await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, DEFAULT_ORG, RUNNER.token, 'preview-runner');
+  const area = String((await call(ada.headers, 'PATCH', `/admin/users/${ada.id}`, { area: true }))['area']);
+  const home = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [ada.id]))[0]!.slug;
+
+  // Ada's journal for today, and two pages of hers, one with a restricted block.
+  const day = dayOf();
+  await call(ada.headers, 'POST', '/text/write', { writes: [{ address: `~/journal/${day}`, text: DAY_TEXT(PAY) }] });
+  const page = async (name: string, text: string) =>
+    ((await call(ada.headers, 'POST', `/workspaces/${home}/documents`, { name, yaml: `title: ${name}\nviews:\n  - { id: page, kind: doc, title: ${name}, file: pages/page.md }\n`, pages: { 'pages/page.md': text } })) as { document: { id: string } }).document.id;
+  const salary = await page('Salary bands', '# Salary bands\n\nThe bands for next year, by level.\n');
+  const review = await page('Review notes', '# Review notes\n\nWhat to say in each review.\n');
+  await page('Offsite plan', NOTES);
+
+  // Both templates go into every personal space; Ada turns hers on and picks her brief's times.
+  await call(ada.headers, 'POST', '/jobs/rules', { template: 'classifier', fit: 'personal', acts: 'do' });
+  await call(ada.headers, 'POST', '/jobs/rules', { template: 'day-brief', fit: 'personal' });
+  const installs = ((await call(ada.headers, 'GET', '/installs')) as { installs: { id: string; template: string; workspace: string }[] }).installs;
+  const mine = (template: string) => installs.find((i) => i.template === template && i.workspace === home)!.id;
+  const classifier = mine('classifier');
+  await call(ada.headers, 'POST', `/installs/${classifier}/switch`, { on: true });
+  await call(ada.headers, 'POST', `/installs/${mine('day-brief')}/switch`, { on: true });
+  await call(ada.headers, 'PUT', `/installs/${mine('day-brief')}/values`, { values: { times: ['morning', 'end of day'] } });
+
+  // Bob's brief is on, but the runtime holds no grant for him: it waits for his next visit.
+  const bobHome = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [bob.id]))[0]!.slug;
+  const bobs = installs.find((i) => i.template === 'day-brief' && i.workspace === bobHome)!.id;
+  await call(ada.headers, 'POST', `/installs/${bobs}/switch`, { on: true, person: bob.email });
+
+  // The classifier runs by hand, and its run moves the pay passage and two pages into the area.
+  const run = String((await call(ada.headers, 'POST', `/installs/${classifier}/run`, {}))['run']);
+  const job = { ...ada.headers, 'x-vantage-run': run, 'x-vantage-run-kind': `routine:${classifier}` };
+  await call(job, 'POST', `/workspaces/${home}/journal/${day}/move`, { passage: PAY });
+  for (const id of [salary, review]) await call(job, 'POST', `/documents/${id}/move`, { workspace: area });
+}

@@ -12,6 +12,7 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
+import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { randomId } from '../crypto.ts';
@@ -42,6 +43,12 @@ export interface Hand {
 }
 
 /** What one check did: fired a run, held it back and why, or found nothing to do. */
+/** The fire a run came from, when a job started it. */
+export async function fireOf(db: Db, p: Pick<Principal, 'orgId' | 'run'>): Promise<{ install_id: string; template: string; person: string | null } | undefined> {
+  if (!p.run) return undefined;
+  return maybe(db, 'select f.install_id, i.template, f.person from job_fires f join job_installs i on i.id = f.install_id where f.org_id = $1 and f.run = $2', [p.orgId, p.run]);
+}
+
 export interface Fired {
   readonly install: string;
   readonly person: string | null;

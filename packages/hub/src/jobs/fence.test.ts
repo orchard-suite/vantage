@@ -49,6 +49,8 @@ describe('a fenced job', () => {
     expect((await dayText(t.ctx, moved.area, DAY)).text).toBe(`${SECRET}\n`);
     // No version of the open day still holds the passage (VAN-2025).
     for (const v of await dayVersions(t.ctx, home.id, DAY)) expect((await dayVersion(t.ctx, home, DAY, v.id)).text).not.toContain('4 percent');
+    // The version names the job that wrote it, never its install's id.
+    expect((await dayVersions(t.ctx, home.id, DAY))[0]!.agent).toBe('the classifier job');
     // Its person's journal page shows it where it was written, marked, between the parts around it; nobody else's does.
     const page = await (await t.app.request(`/w/${homeSlug}?tab=journal&day=${DAY}`, { headers: bob.headers })).text();
     const [morning, pay, evening] = [page.indexOf('Shipped the board filter'), page.indexOf('4 percent'), page.indexOf('Read the plan')];

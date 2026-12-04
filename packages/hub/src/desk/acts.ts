@@ -18,6 +18,7 @@ import { inSession } from '../areas/area.ts';
 import { documentById } from '../documents/repo.ts';
 import { moveDocument } from '../documents/move.ts';
 import { jobRuns } from '../jobs/meter.ts';
+import { fireOf } from '../jobs/fire.ts';
 import { passageBack, type PassageBack } from '../journal/passage.ts';
 
 export type ActKind = 'made' | 'moved';
@@ -37,11 +38,6 @@ export interface NewAct {
   readonly undo?: MoveBack | PassageBack;
 }
 
-/** The fire a run came from, when a job started it. */
-async function fireOf(db: Db, p: Pick<Principal, 'orgId' | 'run'>): Promise<{ install_id: string; template: string; person: string | null } | undefined> {
-  if (!p.run) return undefined;
-  return maybe(db, 'select f.install_id, i.template, f.person from job_fires f join job_installs i on i.id = f.install_id where f.org_id = $1 and f.run = $2', [p.orgId, p.run]);
-}
 
 /** Keeps an act when the caller is a job's run; any other caller leaves none. One run names a thing once per kind. */
 export async function recordAct(ctx: Pick<AppContext, 'db' | 'log' | 'metrics'>, db: Db, p: Principal, act: NewAct): Promise<void> {

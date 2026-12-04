@@ -19,6 +19,7 @@ import { assetKey } from '../documents/assets.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { clockOf } from '../day.ts';
 import { journalWriter, type JournalHome } from './writers.ts';
+import { fireOf } from '../jobs/fire.ts';
 import { noteGoals } from './goal-notes.ts';
 import { journalSaved } from '../jobs/fire.ts';
 import { recordAct } from '../desk/acts.ts';
@@ -172,7 +173,8 @@ export function checkDaySize(text: string): void {
  * one with none takes a write that names none or the empty revision.
  */
 export async function writeDay(ctx: AppContext, p: Principal, ws: JournalHome, day: string, text: string, w: DayWrite): Promise<DayWritten> {
-  const { agent } = journalWriter(p, ws);
+  const job = p.background?.kind === 'routine' ? (await fireOf(ctx.db, p))?.template : undefined;
+  const { agent } = journalWriter(p, ws, job);
   checkDaySize(text);
   const now = await dayText(ctx, ws, day);
   const expected = w.revision ?? (now.head ? undefined : EMPTY_REVISION);
