@@ -6,7 +6,11 @@
  * them. A release that leaves the drawing as it was redraws nothing.
  *
  * One driver job per organization and release, started by every worker
- * and kept unique by its schedule key. Each run queues the next document
+ * and kept unique by its schedule key. One driver runs at a time in an
+ * organization, so a driver another drawing started goes to the drawing
+ * whose workers started last: a new worker takes over an older drawing's
+ * driver, and an old worker still running in a rollout hands a newer one
+ * back. Each run queues the next document
  * still drawn by an older release as a `redraw` draw under the document's
  * own draw key, so it never draws beside a save or a refresh of the same
  * document and folds into one that waits. It is claimed after every other
@@ -25,11 +29,15 @@ import { enqueue, enqueueDraw, JOBS_CHANNEL, type JobLog, type JobRow } from './
 const POLL_MS = 5_000;
 /** How often the driver logs its progress, in documents. */
 const PROGRESS_EVERY = 10;
-/** Runs a worker of another release hands the driver back before it is dropped: about an hour. */
+/** Runs a worker of an older drawing hands a newer driver back before it is dropped: about ten minutes. */
 const HANDOFFS = 120;
+/** When this process's workers started; the drawing whose workers started last owns the driver. */
+const BORN = new Date().toISOString();
 
 interface DriverState {
   readonly release: string;
+  /** When the workers of the driver's drawing started. */
+  readonly born?: string;
   readonly startedAt?: string;
   readonly documents?: number;
   readonly logged?: number;
@@ -42,7 +50,7 @@ const driverKey = (orgId: string): string => `release-redraw:${orgId}`;
 export async function startReleaseRedraw(ctx: AppContext): Promise<number> {
   let started = 0;
   for (const org of await ctx.db.query<{ id: string }>('select id from orgs')) {
-    const id = await enqueue(ctx.db, { orgId: org.id, kind: 'release-redraw', payload: { release: RENDERER } satisfies DriverState, scheduleKey: `release-redraw:${RENDERER}:${org.id}`, dedupeKey: driverKey(org.id) });
+    const id = await enqueue(ctx.db, { orgId: org.id, kind: 'release-redraw', payload: { release: RENDERER, born: BORN } satisfies DriverState, scheduleKey: `release-redraw:${RENDERER}:${org.id}`, dedupeKey: driverKey(org.id) });
     if (id) started++;
   }
   return started;
@@ -58,7 +66,13 @@ export interface DriverOutcome {
 export async function runReleaseRedraw(ctx: AppContext, job: JobRow, jlog: JobLog): Promise<DriverOutcome> {
   const state = job.payload as unknown as DriverState;
   const log = ctx.log.child({ task: 'release-redraw', orgId: job.org_id, release: state.release });
-  // A worker of another release (one still running during a rollout) leaves the driver to this one's workers.
+  // A driver of an older drawing is taken over, so this drawing's redraw starts now and never waits for one that will not run.
+  if (state.release !== RENDERER && (state.born ?? '') < BORN) {
+    log.info('release.redraw.taken', { worker: RENDERER });
+    await again(ctx, job.org_id, { release: RENDERER, born: BORN }, 0);
+    return { release: RENDERER, left: -1 };
+  }
+  // A worker of an older drawing (one still running during a rollout) leaves a newer driver to its own workers.
   if (state.release !== RENDERER) {
     const handoffs = (state.handoffs ?? 0) + 1;
     if (handoffs > HANDOFFS) log.warn('release.redraw.dropped', { worker: RENDERER, handoffs });
@@ -86,7 +100,7 @@ export async function runReleaseRedraw(ctx: AppContext, job: JobRow, jlog: JobLo
   // One at a time, so a release never holds more than one of the worker's slots.
   const next = counts.running ? undefined : left[0];
   const queued = next ? await enqueueDraw(ctx.db, { orgId: job.org_id, kind: 'redraw', documentId: next, payload: { release: RENDERER } }) : undefined;
-  await again(ctx, job.org_id, { release: RENDERER, startedAt: started, documents, logged: report ? finished : (state.logged ?? 0) }, POLL_MS);
+  await again(ctx, job.org_id, { release: RENDERER, born: state.born ?? BORN, startedAt: started, documents, logged: report ? finished : (state.logged ?? 0) }, POLL_MS);
   return { release: RENDERER, left: left.length, ...(queued ? { queued } : {}) };
 }
 

@@ -5,7 +5,7 @@ import { createLogger } from '../log.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { saveDocument } from '../documents/save.ts';
 import { RENDERER } from '../render/renderer.ts';
-import { claim, enqueueDraw } from './jobs.ts';
+import { claim, enqueue, enqueueDraw } from './jobs.ts';
 import { createWorker } from './loop.ts';
 import { startReleaseRedraw } from './release-redraw.ts';
 
@@ -79,6 +79,25 @@ describe('a new release redraws in the background', () => {
     expect(msgs(lines, 'release.redraw.end')).toHaveLength(1);
     const redraws = await ctx.db.query<{ doc: string; n: number }>("select payload->>'documentId' as doc, count(*)::int as n from jobs where kind = 'redraw' and state = 'done' group by 1");
     expect(redraws.map((r) => r.n)).toEqual([1, 1, 1]);
+  }, 30_000);
+
+  test("a new drawing's workers take over the driver an older drawing left behind, and redraw every document", async () => {
+    const { ctx, lines } = await drawnByAnOlderRelease();
+    // The older drawing's driver still waits when the new workers start, so theirs cannot be queued beside it.
+    await enqueue(ctx.db, { orgId: 'default', kind: 'release-redraw', payload: { release: 'older', startedAt: new Date().toISOString(), documents: 3 }, dedupeKey: 'release-redraw:default' });
+    expect(await startReleaseRedraw(ctx)).toBe(0);
+    await createWorker(ctx).drain();
+    expect(msgs(lines, 'release.redraw.taken')).toHaveLength(1);
+    expect(msgs(lines, 'release.redraw.end')[0]).toMatchObject({ documents: 3, drawn: 3, failed: 0 });
+  }, 30_000);
+
+  test('a worker of an older drawing hands a newer driver back', async () => {
+    const { ctx, lines } = await drawnByAnOlderRelease();
+    await enqueue(ctx.db, { orgId: 'default', kind: 'release-redraw', payload: { release: 'newer', born: '9999-01-01T00:00:00.000Z' }, dedupeKey: 'release-redraw:default' });
+    expect(await createWorker(ctx).tick()).toBe(true);
+    expect(msgs(lines, 'release.redraw.taken')).toHaveLength(0);
+    const waiting = await ctx.db.query<{ release: string; handoffs: number }>("select payload->>'release' as release, (payload->>'handoffs')::int as handoffs from jobs where kind = 'release-redraw' and state = 'queued'");
+    expect(waiting).toEqual([{ release: 'newer', handoffs: 1 }]);
   }, 30_000);
 
   test('a redraw is claimed after every other draw, and a save that comes while it waits takes its place', async () => {
