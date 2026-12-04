@@ -16,9 +16,9 @@ the prose with `beside: map>view`: that page is the picture's Story
 (`guide#where-a-page-or-deck-lives`).
 
 A person's own workspace (`~`) holds what is theirs alone: their journal,
-the `ops` pages document, one pages document per operating folder
-(`projects`, `people`, `briefings`, `status`), and one pages document per
-private area (`career`, `leadership`). Writing other people read goes to
+and their operating pages, each a document of its own in a folder: `Ops`,
+one folder per operating area (`projects`, `people`, `briefings`,
+`status`), and one per private area (`career`, `leadership`). Writing other people read goes to
 the workspace of its readers, merged into the document that covers it,
 never into a personal workspace.
 
@@ -61,8 +61,8 @@ or numbers may take a layout and the organization's style.
    true`) and `extends` it; nest the picker with `group: A / B` when a set
    has more than a dozen views.
 5. Write each page the brief asked for as a `kind: doc` view with its
-   `file` under `pages/`, in a pages document of its own, saved after
-   the diagram it names. Name every box you mention with
+   `file` under `pages/`, in a pages document of its own (one page, one
+   document; a folder groups them), saved after the diagram it names. Name every box you mention with
    `[[diagram>id]]`, embed a view where a picture answers faster than a
    paragraph, give `beside: diagram>view` to a page that walks one
    picture, and anchor every heading a reader may be sent to. Never type a

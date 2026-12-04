@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { testApp, withReader } from '../testing.ts';
+import { agent } from '../mcp/testing.ts';
 
 type Ws = { slug: string };
 type Move = { document: string; folder?: string; pieces: { view: string; form: string; slug: string }[]; repointed: string[]; error?: string };
@@ -95,5 +96,50 @@ describe('one form per document, for the documents a hub already holds (VAN-3110
 
     // Nothing mixes forms now, so a second run moves nothing.
     expect((await post('/api/v1/admin/one-form', { dryRun: false })).body['moves']).toEqual([]);
+  });
+  test('a document of many pages gives each a document of its own and becomes a folder, and the journal still reaches a page by its path', async () => {
+    const t = await testApp();
+    const me = await t.bearer('ada', { admin: true });
+    const a = await agent(t, me.headers);
+    // The old shape: one pages document that holds every page of a folder of the contract.
+    const pages = `title: Projects\nviews:\n  - { id: alpha, kind: doc, title: Alpha, group: Active, file: pages/alpha.md }\n  - { id: beta, kind: doc, title: Beta, group: Active / Later, file: pages/beta.md }\n  - { id: notes, kind: doc, title: Notes, file: pages/deep/notes.md }\n`;
+    const made = await a.call('vantage_write', { writes: [{ address: '~/projects', text: pages }, { address: '~/projects/pages/alpha.md', text: '# Alpha\n\nSee [beta](view:beta).\n' }, { address: '~/projects/pages/beta.md', text: '# Beta\n' }, { address: '~/projects/pages/deep/notes.md', text: '# Notes\n' }] });
+    expect(made).toContain('/projects');
+    const before = await a.call('read_page', { path: 'projects/alpha.md' });
+    expect(before).toContain('# Alpha');
+
+    const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as (Ws & { kind: string })[]).find((w) => w.kind === 'personal')!.slug;
+    const post = (path: string, body: unknown) => t.json(path, { method: 'POST', headers: me.headers, body: JSON.stringify(body) });
+    const dry = ((await post('/api/v1/admin/one-form', { workspace: ws })).body['moves'] as (Move & { whole?: boolean })[])[0]!;
+    expect([dry.document, dry.whole, dry.folder, dry.pieces.map((p) => p.slug)]).toEqual(['projects', true, 'Projects', ['alpha', 'beta', 'notes']]);
+    const moved = ((await post('/api/v1/admin/one-form', { dryRun: false, workspace: ws })).body['moves'] as Move[])[0]!;
+    expect(moved.error).toBeUndefined();
+
+    // The document is gone; a folder of its name holds its pages, with a folder inside for each group.
+    const filed = await t.ctx.db.query<{ slug: string; folder: string | null; parent: string | null }>('select d.slug, f.name as folder, pf.name as parent from documents d left join folders f on f.id = d.folder_id left join folders pf on pf.id = f.parent_id order by d.slug');
+    expect(filed).toEqual([{ slug: 'alpha', folder: 'Active', parent: 'Projects' }, { slug: 'beta', folder: 'Later', parent: 'Active' }, { slug: 'notes', folder: 'Projects', parent: null }]);
+    expect(await a.call('vantage_read', { addresses: ['~/alpha/pages/alpha.md'] })).toContain('(view:beta>beta)');
+
+    // Every old address of a page opens the page: by ?view=, after #, and the document's own opens the folder.
+    const old = await t.app.request(`/w/${ws}/projects?view=alpha`, { headers: me.headers, redirect: 'manual' });
+    expect(old.headers.get('location')).toBe(`/w/${ws}/alpha?view=alpha`);
+    const bare = await (await t.app.request(`/w/${ws}/projects`, { headers: me.headers })).text();
+    expect(bare).toContain(`"beta":"/w/${ws}/beta"`);
+    expect(bare).toContain('tab=documents&amp;folder=');
+
+    // The journal reaches each page by the path it always had, and a write lands on the moved page, never a second one.
+    expect(await a.call('read_page', { path: 'projects/alpha.md' })).toContain('See [beta](view:beta>beta).');
+    expect(await a.call('read_page', { path: 'projects/deep/notes.md' })).toContain('# Notes');
+    const rev = /Revision ([0-9a-f]{12})/.exec(await a.call('read_page', { path: 'projects/beta.md' }))![1]!;
+    expect(await a.call('write_page', { path: 'projects/beta.md', revision: rev, page: '# Beta\n\nMore.\n' })).toContain('projects/beta.md');
+    expect(await a.call('vantage_read', { addresses: ['~/beta/pages/beta.md'] })).toContain('More.');
+    const listed = await a.call('list_pages', { dir: 'projects' });
+    for (const path of ['projects/alpha.md', 'projects/beta.md', 'projects/deep/notes.md']) expect(listed).toContain(path);
+    // A new page under the same folder is its own document there.
+    const empty = /Revision ([0-9a-f]{12})/.exec(await a.call('read_page', { path: 'projects/gamma.md' }))![1]!;
+    await a.call('write_page', { path: 'projects/gamma.md', revision: empty, page: '# Gamma\n' });
+    expect((await t.ctx.db.query<{ slug: string; folder: string }>("select d.slug, f.name as folder from documents d join folders f on f.id = d.folder_id where d.slug = 'gamma'"))).toEqual([{ slug: 'gamma', folder: 'Projects' }]);
+    expect((await t.ctx.db.query('select 1 from documents')).length).toBe(4);
+    await t.ctx.db.close();
   });
 });

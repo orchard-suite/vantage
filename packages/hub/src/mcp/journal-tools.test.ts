@@ -37,11 +37,12 @@ describe('the journal tool contract on the hub', () => {
       const r = await a.attempt(step.tool, fill(step.args) as Record<string, unknown>);
       expect({ tool: step.tool, error: r.isError, answer: storeLines(r.text) }).toEqual({ tool: step.tool, error: step.error === true, answer: revs(step.answer) });
     }
-    // Each top-level folder is a pages document of the workspace, and the rest sit in ops.
+    // Each page is a document of its own, in the folders its path names (VAN-3110).
     const docs = await a.call('vantage_outline', { address: '~' });
-    for (const d of ['/ops', '/projects', '/career']) expect(docs).toContain(d);
-    expect(await a.call('vantage_read', { addresses: ['~/career/pages/goals/2027.md'] })).toContain('# 2027');
-    expect(await a.call('vantage_read', { addresses: ['~/ops/pages/_system/my-preferences.md'] })).toContain('# Preferences');
+    expect(docs).toContain('/alpha  Alpha  (pages)');
+    expect(docs).toMatch(/\/goals-2027 .* in career \/ goals/);
+    expect(docs).toMatch(/\/system-my-preferences .* in Ops \/ _system/);
+    expect(await a.call('vantage_read', { addresses: ['~/goals-2027/pages/goals/2027.md'] })).toContain('# 2027');
     await t.ctx.db.close();
   });
 

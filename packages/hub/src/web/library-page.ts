@@ -83,7 +83,7 @@ function narrowed(m: LibraryModel, byId: ReadonlyMap<string, AccessibleWorkspace
     const w = byId.get(d.workspaceId);
     if (!w || d.form === 'kind') return false;
     if (q.space && w.slug !== q.space) return false;
-    if (q.folder && d.folderId !== q.folder) return false;
+    if (q.folder && !(d.folderId !== null && (m.folders?.find((f) => f.id === q.folder)?.tree ?? [q.folder]).includes(d.folderId))) return false;
     if (q.owner && d.owner !== q.owner) return false;
     if (q.show === 'starred' && !d.starred) return false;
     if (q.show === 'shared' && isMine(w, m.userId)) return false;

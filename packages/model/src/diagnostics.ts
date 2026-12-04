@@ -97,6 +97,7 @@ export const DIAGNOSTIC_TOPICS: Readonly<Record<string, string>> = {
   'doc-section-unnamed': 'doc-a-page-of-prose',
   'doc-elsewhere': 'where-a-page-or-deck-lives',
   'deck-elsewhere': 'where-a-page-or-deck-lives',
+  'doc-many': 'where-a-page-or-deck-lives',
   'doc-box-unmentioned': 'doc-a-page-of-prose',
   'glossary-duplicate': 'glossary',
   'glossary-empty': 'glossary',

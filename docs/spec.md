@@ -198,7 +198,13 @@ copy that stands alone carries both sides of the pair. On a disk the
 folder a file sits in is its workspace. A document that still mixes forms
 draws as before and the check warns; `POST /admin/one-form` moves every
 one, with a dry run first, and each page's old links, comments,
-reactions, and guest links follow it.
+reactions, and guest links follow it. One page is one document: a
+document of many pages warns the same way, and the same call gives each
+page a document of its own and turns the document into a folder of its
+name, with a folder inside for each group of its pages. Folders nest,
+and they are the only way to group documents. The folder keeps the
+document's slug, so its old address opens the folder and an old link to
+a page opens the page.
 
 A page or a deck names a box, links a view or a heading, or embeds a view
 of any document of its own workspace, never another, with that document's
@@ -1214,10 +1220,13 @@ export interface IndexTarget {
   verb of its own, `/workspaces/:workspace/journal` serves it over HTTP,
   and the workspace's Journal tab reads it by day and calendar and edits it
   by hand. No document takes the slug `journal`. The journal's companion
-  pages live in pages documents (documents of doc views only): a page's
-  contract path names its document by its first folder and sits at
-  `pages/<rest>` inside it, and a page with no folder, or under `_system/`,
-  sits in `ops` (JNL-3001). The first page written makes the document.
+  pages are each a document of its own (VAN-3110): a page's contract
+  path names a top folder of the workspace by its first folder, and the
+  page sits at `pages/<rest>` in its document, anywhere inside that
+  folder; a page with no folder, or under `_system/`, sits in the folder
+  `Ops` (JNL-3001). A new page makes its document and its folders. A
+  pages document that still holds many pages is read and written where
+  it stands until the move splits it.
 - Only a personal journal's owner writes it, or an agent acting for them
   in a session they started (VAN-2018). A background run names itself in
   the `x-vantage-run-kind` header (`delegation:<n>`, `routine:<id>`) and

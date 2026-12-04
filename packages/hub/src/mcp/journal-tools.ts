@@ -120,7 +120,7 @@ export function registerJournalTools(server: McpServer, ctx: AppContext, p: Prin
     'list_pages',
     {
       description:
-        'List the Markdown pages of the operating record beside the journal: follow-ups, decisions, projects, people, and any other area. Each page comes with its path relative to the ops folder and its revision. A path\'s first folder is a pages document of your workspace; pages with no folder, and _system/, are the ops document. It looks through every folder under dir.',
+        'List the Markdown pages of the operating record beside the journal: follow-ups, decisions, projects, people, and any other area. Each page comes with its path relative to the ops folder and its revision. Each page is a document of its own in your workspace, in the folder its path names; pages with no folder, and _system/, sit in the Ops folder. It looks through every folder under dir.',
       inputSchema: { dir: z.string().optional().describe('A folder relative to the ops folder, such as projects. Leave out for the whole ops folder.') },
     },
     async (a: { dir?: string | undefined }) => contract(() => listPages(ctx, p, a.dir)),
@@ -139,7 +139,7 @@ export function registerJournalTools(server: McpServer, ctx: AppContext, p: Prin
     'write_page',
     {
       description:
-        'Write one Markdown page of the operating record. Pass exactly one of edits (passages to replace, each exactly as it reads on the page and found once) or page (the whole page, rewritten). Pass the revision of the page you composed against, from read_page, list_pages, or your last write. If the page changed since, nothing is written and the result gives you the page as it now stands: compose against it and write again. When a write takes a "## " subject off the page, the result returns its text: confirm every fact in it was woven in elsewhere. A new top-level folder makes its pages document with its first page. Journal pages are written with write_journal, not here.',
+        'Write one Markdown page of the operating record. Pass exactly one of edits (passages to replace, each exactly as it reads on the page and found once) or page (the whole page, rewritten). Pass the revision of the page you composed against, from read_page, list_pages, or your last write. If the page changed since, nothing is written and the result gives you the page as it now stands: compose against it and write again. When a write takes a "## " subject off the page, the result returns its text: confirm every fact in it was woven in elsewhere. A new page makes its own document, in the folders its path names. Journal pages are written with write_journal, not here.',
       inputSchema: { path: pathArg, revision: z.string().describe('The revision of the page you composed against.'), page: z.string().optional().describe('The whole page, rewritten. Leave out when you pass edits.'), edits: editsArg },
     },
     async (a: { path: string; revision: string; page?: string | undefined; edits?: Edit[] | undefined }) => contract(() => writeContractPage(ctx, p, a, p.surface)),
