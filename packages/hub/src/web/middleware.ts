@@ -135,10 +135,25 @@ export function readOnlyGuard(): MiddlewareHandler<HubEnv> {
   };
 }
 
+/** A query parameter whose value may open something: a token, a seal, a sign-in code, a key. */
+const SECRET_PARAM = /token|secret|password|^seal$|^code$|^key$|^sig(nature)?$/i;
+
+/**
+ * The query of a refused request, so its log line says what was asked for
+ * (an address, a filter); a value that may open something is logged as
+ * `[redacted]`. Undefined when there is no query.
+ */
+export function refusedQuery(url: string): Record<string, string> | undefined {
+  const params = new URL(url).searchParams;
+  const out: Record<string, string> = {};
+  for (const [k, v] of params) out[k] = SECRET_PARAM.test(k) ? '[redacted]' : v.slice(0, 600);
+  return Object.keys(out).length ? out : undefined;
+}
+
 export function errorHandler(ctx: AppContext) {
   return (err: Error, c: Context<HubEnv>): Response => {
     if (err instanceof HttpError) {
-      ctx.log.info('request.error', { requestId: c.get('requestId'), status: err.status, message: err.message, page: isPageRequest(c) });
+      ctx.log.info('request.error', { requestId: c.get('requestId'), status: err.status, message: err.message, page: isPageRequest(c), path: c.req.path, query: refusedQuery(c.req.url) });
       if (isPageRequest(c)) return pageError(c, ctx.config, err.status, err.details?.['exists'] === true ? err.message : undefined);
       // A refusal that time alone lifts, such as a budget until the hour turns, says when to ask again.
       const retry = err.details?.['retryAfter'];
