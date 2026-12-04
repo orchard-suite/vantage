@@ -16,8 +16,10 @@ import { audit } from '../audit.ts';
 import { randomId } from '../crypto.ts';
 import { readAttachments, storeAssets, isArtifact, type Attachment } from './assets.ts';
 import { deleteDocument } from './delete.ts';
+import type { AwayData } from './away.ts';
+import { checkDocument } from './check.ts';
 import { editDocument, type EditOperation } from './edit.ts';
-import { linkingDocuments } from './links.ts';
+import { indexLinks, linkingDocuments } from './links.ts';
 import { documentsOf } from './model.ts';
 import type { MoveActor } from './move.ts';
 import { pageFiles } from './pages.ts';
@@ -93,14 +95,17 @@ async function moveOne(ctx: AppContext, actor: Actor, source: { readonly documen
   const carried = head.attachments.filter((a) => !isPage(a) && !isArtifact(a.path));
   const made: DocumentRow[] = [];
   let now = from;
+  // The pieces name each other, so each is checked against the rest as they will stand.
+  const standing = (skip: string): Record<string, AwayData> => Object.fromEntries(plan.pieces.filter((p) => p.slug !== skip).map((p) => [p.slug, { version: 'together', yaml: p.yaml, imports: {}, files: pageFiles(p.pages), attachments: [], key: '' }]));
   try {
     for (const piece of plan.pieces) {
       const attachments = [...carried, ...(await storeAssets(ctx, actor.orgId, pageFiles(piece.pages)))];
-      const saved = await saveDocument(ctx, { ...common, name: piece.name, slug: piece.slug, yaml: piece.yaml, attachments, message: `one form: ${piece.view} of ${from.slug}` });
+      const saved = await saveDocument(ctx, { ...common, name: piece.name, slug: piece.slug, yaml: piece.yaml, attachments, together: standing(piece.slug), message: `one form: ${piece.view} of ${from.slug}` });
       if (saved.status === 'conflict') throw new Error(`${piece.slug} could not be made`);
       made.push(saved.document);
       if (saved.document.slug !== piece.slug) throw new Error(`${piece.slug} is taken in ${source.workspace.slug}`);
     }
+    for (const document of made) await relink(ctx, document);
     const operations: EditOperation[] = [
       ...plan.pieces.map((p) => ({ op: 'remove' as const, path: ['views', p.view] })),
       ...(plan.contract ? [{ op: 'set' as const, path: ['docs', 'pages'], value: plan.contract }] : []),
@@ -123,6 +128,15 @@ async function moveOne(ctx: AppContext, actor: Actor, source: { readonly documen
     });
   }
   return repoint(ctx, actor, from, plan, new Set(made.map((d) => d.id)));
+}
+
+/** Checks a piece against the workspace as it stands now, and indexes what its pages name there: a piece saved before the ones it names had no link to them. */
+async function relink(ctx: AppContext, document: DocumentRow): Promise<void> {
+  const head = await headVersion(ctx.db, document);
+  if (!head) return;
+  const checked = await checkDocument(ctx, { orgId: document.org_id, workspaceId: document.workspace_id, attachments: head.attachments, self: document.slug }, { yaml: head.yaml, imports: head.imports, save: true });
+  if (checked.errors.length) throw new Error(`${document.slug}: ${checked.errors.map((e) => e.message).join('; ')}`);
+  await indexLinks(ctx.db, document.org_id, document.workspace_id, document.id, checked.save!.away);
 }
 
 /** Puts the diagram in the folder of that name, made when the workspace has none; its pieces follow it there. */

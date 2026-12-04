@@ -10,6 +10,7 @@
  */
 import { topicOf } from '@vantage/model';
 import type { AppContext } from '../context.ts';
+import type { AwayData } from './away.ts';
 import { HttpError } from '../http.ts';
 import type { CheckOutput, Finding } from '../render/tasks.ts';
 import { resourceInputs, type Attachment } from './assets.ts';
@@ -31,6 +32,8 @@ export interface CheckScope {
   readonly attachments?: readonly Attachment[] | undefined;
   /** The document's slug, when it exists: a page that names it as `slug>` reads the text checked, not the head. */
   readonly self?: string | undefined;
+  /** Documents written in the same pass that the workspace does not hold yet, by slug, as they will stand. */
+  readonly together?: Readonly<Record<string, AwayData>> | undefined;
 }
 
 export interface CheckText {
@@ -46,7 +49,7 @@ export interface CheckText {
 export type Lap = (phase: string) => void;
 
 export async function checkDocument(ctx: AppContext, scope: CheckScope, text: CheckText, lap: Lap = () => undefined): Promise<CheckOutput> {
-  const resources = await resourceInputs(ctx, { orgId: scope.orgId, workspaceId: scope.workspaceId, attachments: scope.attachments ?? [], yaml: text.yaml, self: scope.self, ...(text.files ? { files: text.files } : {}) });
+  const resources = await resourceInputs(ctx, { orgId: scope.orgId, workspaceId: scope.workspaceId, attachments: scope.attachments ?? [], yaml: text.yaml, self: scope.self, together: scope.together, ...(text.files ? { files: text.files } : {}) });
   lap('check.resources');
   const out = await ctx.render.run('check', { yaml: text.yaml, imports: text.imports, resources, scores: text.scores, save: text.save });
   lap('check.document');

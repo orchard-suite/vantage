@@ -10,6 +10,7 @@ import { JOURNAL } from '../journal/store.ts';
 import { slug as slugOf } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import type { AppContext } from '../context.ts';
+import type { AwayData } from './away.ts';
 import { channelName, maybe } from '../db/db.ts';
 import { randomId, sha256 } from '../crypto.ts';
 import type { Logger } from '../log.ts';
@@ -53,6 +54,8 @@ export interface SaveInput {
   readonly message?: string | undefined;
   /** The version the caller edited from; undefined skips the concurrency check. */
   readonly expectedVersionId?: string | undefined;
+  /** Documents written in the same pass that the workspace does not hold yet, by slug, as they will stand: a page may name one. */
+  readonly together?: Readonly<Record<string, AwayData>> | undefined;
   readonly authorUserId: string | null;
   /** Who saves, when a person or an agent does: a kind's base in another workspace must be one they can read (VAN-3025). */
   readonly writer?: Principal | undefined;
@@ -132,7 +135,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     }
     const offered = overlayAttachments(head?.attachments ?? [], files.attachments);
     // The text as it would be stored, after any merge, checked and read once on a render thread: a version with errors is never written, whichever way it came. Its reads go through this transaction.
-    const scope = { orgId: input.orgId, workspaceId: input.workspaceId, attachments: offered, self: doc?.slug };
+    const scope = { orgId: input.orgId, workspaceId: input.workspaceId, attachments: offered, self: doc?.slug, together: input.together };
     const checked = await checkDocument({ ...ctx, db: tx }, scope, { yaml, imports, save: true }, (phase) => phases.lap(phase));
     const facts = checked.save!;
     const attachments = keptAttachments(offered, facts.files);

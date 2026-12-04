@@ -28,8 +28,8 @@ docs:
 evidence:
   - { to: how#arrive, files: [src/web.ts], commit: abc1234 }
 `;
-const HOW = '# How an order works\n\n## Arrive {#arrive}\n\nThe [[web]] calls the [[api]].\n';
-const TALK = '## Orders\n\nThe [[api]] takes them.\n\n## The path\n\n![](view:requests)\n';
+const HOW = '# How an order works\n\n## Arrive {#arrive}\n\nThe [[web]] calls the [[api]]. See [the talk](view:talk).\n';
+const TALK = '## Orders\n\nThe [[api]] takes them.\n\n## The path\n\n![](view:requests)\n\nRead [how it arrives](view:how#arrive).\n';
 const NOTES = 'title: Notes\nviews:\n  - id: notes\n    kind: doc\n    title: Notes\n    text: "Read [how](view:shop>how#arrive) first."\n';
 
 describe('one form per document, for the documents a hub already holds (VAN-3110)', () => {
@@ -85,6 +85,10 @@ describe('one form per document, for the documents a hub already holds (VAN-3110
     const rows = await t.ctx.db.query<{ slug: string }>('select d.slug from comments c join documents d on d.id = c.document_id where c.view_id = $1', ['how']);
     expect(rows.map((r) => r.slug)).toEqual(['how-an-order-works']);
     expect(await t.ctx.db.query('select 1 from comments where document_id = $1', [shop])).toEqual([]);
+
+    // The page names the deck, which was saved after it, and the link is indexed all the same.
+    const links = await t.ctx.db.query<{ a: string; b: string }>("select d.slug as a, o.slug as b from document_links l join documents d on d.id = l.document_id join documents o on o.id = l.target_document_id where l.kind = 'link' order by 1, 2");
+    expect(links.map((l) => `${l.a}>${l.b}`)).toEqual(expect.arrayContaining(['how-an-order-works>order-talk']));
 
     const filed = await t.ctx.db.query<{ slug: string; folder: string | null }>('select d.slug, f.name as folder from documents d left join folders f on f.id = d.folder_id order by d.slug');
     expect(filed).toEqual([{ slug: 'how-an-order-works', folder: 'Shop' }, { slug: 'notes', folder: null }, { slug: 'order-talk', folder: 'Shop' }, { slug: 'shop', folder: 'Shop' }]);
