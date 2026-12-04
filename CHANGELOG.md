@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.145.0](https://github.com/orchard-suite/vantage/compare/v4.144.0...v4.145.0) (2026-12-04)
+
+### Features
+
+* **vantage:** a page is a document of its own ([148cf4b](https://github.com/orchard-suite/vantage/commit/148cf4b035223f590caa20e493dde0585e1e5fb1))
+
 ## [4.144.0](https://github.com/orchard-suite/vantage/compare/v4.143.3...v4.144.0) (2026-12-04)
 
 ### Features
