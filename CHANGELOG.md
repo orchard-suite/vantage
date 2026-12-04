@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.152.0](https://github.com/orchard-suite/vantage/compare/v4.151.1...v4.152.0) (2026-12-04)
+
+### Features
+
+* **vantage:** show restricted notes in place ([a766aa3](https://github.com/orchard-suite/vantage/commit/a766aa342734689a8d8a1a0a8c775e97ce358c2e))
+
 ## [4.151.1](https://github.com/orchard-suite/vantage/compare/v4.151.0...v4.151.1) (2026-12-04)
 
 ### Bug Fixes
