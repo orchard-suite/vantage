@@ -2136,8 +2136,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   moves: each item above it (its body), each record it and that chain
   link (a hash of what the record decides, left alone by a minor
   write), each box it adds, changes, or retires (a hash of the box's
-  words), and the edition of its scope's standard. The spine's seams are
-  indexed on every save of the spine. A stale item is left out of the
+  words), and the edition of its scope's standard. Code moves the ground
+  too: when a release carries a commit, one that names an item, that
+  touched files a box's evidence ties name, the box and every box inside
+  it moved, and work approved on it reads stale, naming the release and
+  the items it shipped. An item's own commits never shake it. Kept at
+  ingest in `box_shipments`; a verdict names the releases it judged. The
+  spine's seams are indexed on every save of the spine. A stale item is left out of the
   queue and a claim of it is refused with what moved; its card and
   `#footing` part say what moved, each with its link. A `rechecked`
   event moves the versions a verdict judged forward (VAN-3111): the

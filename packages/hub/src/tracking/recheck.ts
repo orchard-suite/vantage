@@ -26,10 +26,10 @@ export interface HoldsInput {
   readonly version?: string | undefined;
 }
 
-/** The version a moved thing has now, as a recheck run's trigger names it: a record's substance, an item's body, a box's hash, a standard's edition. */
+/** The version a moved thing has now, as a recheck run's trigger names it: a record's substance, an item's body, a box's hash, a standard's edition, a release. */
 export function versionOf(m: Pick<Moved, 'now'>): string {
   const n = m.now;
-  return String(n.records?.[0]?.v ?? n.items?.[0]?.v ?? n.boxes?.[0]?.v ?? n.standard?.v ?? '');
+  return String(n.records?.[0]?.v ?? n.items?.[0]?.v ?? n.boxes?.[0]?.v ?? n.standard?.v ?? n.shipped?.[0] ?? '');
 }
 
 /** The versions a verdict judges: each moved thing at the version it has now. */
@@ -37,14 +37,16 @@ export function judgedOf(moved: readonly Moved[]): Judged {
   const items: Pinned[] = [];
   const records: Pinned[] = [];
   const boxes: Pinned[] = [];
+  const shipped: string[] = [];
   let standard: PinnedStandard | undefined;
   for (const m of moved) {
     items.push(...(m.now.items ?? []));
     records.push(...(m.now.records ?? []));
     boxes.push(...(m.now.boxes ?? []));
+    shipped.push(...(m.now.shipped ?? []));
     standard = m.now.standard ?? standard;
   }
-  return { ...(items.length ? { items } : {}), ...(records.length ? { records } : {}), ...(boxes.length ? { boxes } : {}), ...(standard ? { standard } : {}) };
+  return { ...(items.length ? { items } : {}), ...(records.length ? { records } : {}), ...(boxes.length ? { boxes } : {}), ...(standard ? { standard } : {}), ...(shipped.length ? { shipped } : {}) };
 }
 
 const ids = (m: Moved): string[] => [...(m.now.items ?? []), ...(m.now.records ?? []), ...(m.now.boxes ?? [])].map((x) => x.id);

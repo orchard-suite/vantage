@@ -120,7 +120,8 @@ you; these are the ones that differ:
   items it freed. A parent's `SW-12#frontier` says what under it can be
   worked now, the one that frees the most first. Stale means
   something the approval rests on moved since (`SW-12#footing` says
-  what); quiet means no event for the kind's `stale_days`. When your
+  what: a record, an item above, a box, or a release that shipped code
+  under a box it changes); quiet means no event for the kind's `stale_days`. When your
   person asks you to judge a stale item, read what moved (the footing
   shows the text approved beside the text now), then say it still holds
   with the `holds` action and a note that says why, or move it back to

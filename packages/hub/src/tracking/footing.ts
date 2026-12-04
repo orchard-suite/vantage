@@ -3,7 +3,8 @@
  * item keeps its footing on the event: each item above it, by the body
  * it had; each record it and that chain link, by what the record decided;
  * each box it adds, changes, or retires, by what the box said; and the
- * edition of the standard that binds it. The fold keeps the newest, and a
+ * edition of the standard that binds it. Code shipped under a pinned box
+ * is read beside it (shipped.ts), and a verdict names the releases it judged. The fold keeps the newest, and a
  * verdict that the item still holds moves the versions it judged forward.
  * Pure: the reads that fill a pin and judge it live in footing-read.ts.
  */
@@ -33,6 +34,8 @@ export interface Pin {
 /** A pin as the item keeps it: when it was pinned, and each version as last judged. */
 export interface Footing extends Pin {
   readonly at: string;
+  /** The releases that shipped code under its boxes since, judged to leave it holding, as `host/owner/name@tag`. */
+  readonly shipped?: readonly string[];
 }
 
 /** What a verdict judged: the versions it says the item still holds on. A record it names that the pin did not joins the pin. */
@@ -41,6 +44,7 @@ export interface Judged {
   readonly records?: readonly Pinned[];
   readonly boxes?: readonly Pinned[];
   readonly standard?: PinnedStandard;
+  readonly shipped?: readonly string[];
 }
 
 /** A writer's mark on an item their change would make stale: it still holds, or it goes back to be shaped. */
@@ -69,5 +73,6 @@ function merged(was: readonly Pinned[], judged: readonly Pinned[] | undefined): 
 
 /** The footing after a verdict: each thing it judged at the version it judged. */
 export function rechecked(f: Footing, j: Judged): Footing {
-  return { at: f.at, items: merged(f.items, j.items), records: merged(f.records, j.records), boxes: merged(f.boxes, j.boxes), standard: j.standard ?? f.standard };
+  const shipped = [...new Set([...(f.shipped ?? []), ...(j.shipped ?? [])])];
+  return { at: f.at, items: merged(f.items, j.items), records: merged(f.records, j.records), boxes: merged(f.boxes, j.boxes), standard: j.standard ?? f.standard, ...(shipped.length ? { shipped } : {}) };
 }

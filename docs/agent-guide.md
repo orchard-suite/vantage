@@ -2561,7 +2561,12 @@ views:
   does. An approval keeps what the item rests on (VAN-3111), each with
   the version it had: every item above it, every record it and that
   chain link, every box it adds, changes, or retires, and the edition
-  of the standard for its scope. Read it at `SW-12#footing`.
+  of the standard for its scope. Read it at `SW-12#footing`. Code moves
+  a box too: when a release carries a commit that names an item and
+  touched files the box's evidence ties name (guide#docs-that-stay-true),
+  work approved on that box or a box around it reads stale, and
+  `#footing` names the release (`github.com/acme/shop@v1.4.0`) and the
+  items it shipped. An item's own commits never make it stale.
 - `people: true`: a person makes it themselves; an agent acting for them
   is refused. `people: { by: [talk, prototype] }` does so only where the
   item's label `by` holds one of those values; the label is the kind's,

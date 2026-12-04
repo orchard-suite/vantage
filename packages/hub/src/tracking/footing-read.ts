@@ -13,6 +13,7 @@ import { documentLink, itemLink, recordLink, standardLink } from '../text/links.
 import type { Footing, Judged, Pin, Pinned } from './footing.ts';
 import { parentOf, type ItemState } from './state.ts';
 import { STALE } from './sql-rules.ts';
+import { releaseName } from './shipped.ts';
 
 /** The rels whose boxes an item rests on. */
 const BOX_RELS = ['adds', 'changes', 'retires'];
@@ -89,6 +90,27 @@ export async function movedUnder(ctx: Pick<AppContext, 'db' | 'config'>, item: {
     [JSON.stringify(f.boxes)],
   )) {
     if (seen(r.ws_id)) out.push({ name: `${r.ws}/${r.doc} box ${r.box}`, url: documentLink(ctx, r.ws, r.doc), change: r.gone ? 'is gone from its document' : 'says something new', now: { boxes: [{ id: r.id, v: r.v }] } });
+  }
+  // Each release that shipped code under a pinned box, by commits that do not name the item, one entry per release (VAN-0007).
+  const shipments = await ctx.db.query<{ repository: string; tag: string; ws: string; ws_id: string; box: string; doc: string; items: string[]; sha: string }>(
+    `select s.repository, s.tag, w.slug as ws, w.id as ws_id, t.name as box, d.slug as doc, s.items, s.sha
+       from jsonb_to_recordset($1::jsonb) f(id text, v text) join box_shipments s on s.thing_id = f.id join things t on t.id = f.id join documents d on d.id = t.home_id join workspaces w on w.id = d.workspace_id
+      where s.at > $2::timestamptz and not exists (select 1 from item_rows x where x.id = $3 and x.key = any(s.items)) and not $4::jsonb ? (s.repository || '@' || s.tag)
+      order by s.at, s.sha, t.name`,
+    [JSON.stringify(f.boxes), f.at, item.id, JSON.stringify(f.shipped ?? [])],
+  );
+  const releases = new Map<string, { boxes: Set<string>; by: Set<string>; open: boolean }>();
+  for (const r of shipments) {
+    const name = releaseName(r.repository, r.tag);
+    const x = releases.get(name) ?? releases.set(name, { boxes: new Set(), by: new Set(), open: false }).get(name)!;
+    if (!open.has(r.ws_id)) continue;
+    x.open = true;
+    x.boxes.add(`${r.ws}/${r.doc} box ${r.box}`);
+    for (const k of r.items.length ? r.items : [`commit ${r.sha.slice(0, 7)}`]) x.by.add(k);
+  }
+  for (const [name, x] of releases) {
+    if (x.open) out.push({ name, url: null, change: `shipped code under ${[...x.boxes].join(', ')} with ${[...x.by].join(', ')}`, now: { shipped: [name] } });
+    else hidden++;
   }
   if (f.standard) {
     const rows = await ctx.db.query<{ version: number; changes: { what: string; change: string; ref: string }[] }>(`select version, changes from standard_editions where org_id = $1 and scope = $2 and state = 'published' and version > $3 and changes @> '[{"what":"line"}]'::jsonb order by version`, [item.orgId, f.standard.scope, f.standard.v]);
