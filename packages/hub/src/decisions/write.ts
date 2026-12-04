@@ -37,7 +37,7 @@ import { applyMarks, requireMarks } from '../tracking/shaken.ts';
 import type { Marks } from '../tracking/footing.ts';
 import { changeText, recordGrounds } from './shakes.ts';
 import { queueDetectors } from '../insights/queue.ts';
-import { queueStalePass } from '../jobs/stale.ts';
+import { queueStalePass } from '../jobs/stale-queue.ts';
 import { recordFields } from './citations.ts';
 import {
   DecisionCreateSchema,

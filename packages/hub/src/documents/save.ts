@@ -22,7 +22,7 @@ import { loadStored, loadedSources, type ImportMap } from './model.ts';
 import { mergeYaml, unifiedDiff } from './merge.ts';
 import { versionById, type DocumentRow, type VersionRow } from './repo.ts';
 import { enqueueDraw } from '../worker/jobs.ts';
-import { queueStalePass } from '../jobs/stale.ts';
+import { queueStalePass } from '../jobs/stale-queue.ts';
 import { DOC_CHANNEL_PREFIX } from '../worker/artifacts.ts';
 import { keptAttachments, overlayAttachments, type Attachment } from './assets.ts';
 import type { FileMerge } from './pages.ts';

@@ -26,7 +26,7 @@ import { machineGate, type GateFacts } from './gate.ts';
 import { bindingKey, EMPTY_BODY, ESTATE, scopeKey, scopeName, type EditionBody, type EditionState, type Manifest, type PackPin, type ScopeKey, type StandardLine } from './model.ts';
 import { citingPages, clearNext, hasStandards, latestEditions, lockStandards, markingRecords, openConflicts, ownLines, publishPending, teamWorkspaces, workspacePairs, writeEdition } from './repo.ts';
 import { standardSetting } from './setting.ts';
-import { queueStalePass } from '../jobs/stale.ts';
+import { queueStalePass } from '../jobs/stale-queue.ts';
 
 export interface Built {
   readonly scope: string;

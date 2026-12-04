@@ -10,7 +10,7 @@
 import { wrote } from '../load/work.ts';
 import { queueRoutines } from './routine.ts';
 import { queueJobPass } from '../jobs/fire.ts';
-import { queueStalePass } from '../jobs/stale.ts';
+import { queueStalePass } from '../jobs/stale-queue.ts';
 import type { Db } from '../db/db.ts';
 import { channelName, maybe } from '../db/db.ts';
 import { HttpError } from '../http.ts';

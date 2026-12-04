@@ -22,14 +22,12 @@ import { INSTALLS, heldWorkspace, installById, installsNaming, isOn, jobSettings
 import { jobRunner, sendKey } from './runner.ts';
 import { defaultValues, timesOf } from './fit.ts';
 import { jobRuns, metersOf } from './meter.ts';
-import { staleRead, type StaleChange } from './stale.ts';
+import { ITEM_QUIET_MINUTES, staleRead, type StaleChange } from './stale-queue.ts';
 
 /** The type of the event a fire sends. */
 export const JOB_FIRED = 'vantage.job.fired';
 /** How long a journal stays still before its day fires. */
 export const JOURNAL_QUIET_MINUTES = 30;
-/** How long after the first item event a fire waits, so a burst is one run. */
-export const ITEM_QUIET_MINUTES = 5;
 /** How many item events one pass reads. */
 export const PASS_BATCH = 500;
 
