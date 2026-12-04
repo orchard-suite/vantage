@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.166.1](https://github.com/orchard-suite/vantage/compare/v4.166.0...v4.166.1) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** count rail kinds from an index ([04ddf6f](https://github.com/orchard-suite/vantage/commit/04ddf6f65b568d01630585a941a4450196b5056d))
+
 ## [4.166.0](https://github.com/orchard-suite/vantage/compare/v4.165.3...v4.166.0) (2026-12-04)
 
 ### Features
