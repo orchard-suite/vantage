@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.155.1](https://github.com/orchard-suite/vantage/compare/v4.155.0...v4.155.1) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** name the job that wrote a journal day ([af16f82](https://github.com/orchard-suite/vantage/commit/af16f820b00888730f2ea8d3910dc121feefeb38))
+
 ## [4.155.0](https://github.com/orchard-suite/vantage/compare/v4.154.0...v4.155.0) (2026-12-04)
 
 ### Features
