@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.161.1](https://github.com/orchard-suite/vantage/compare/v4.161.0...v4.161.1) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** show a run report's title once ([7c0b197](https://github.com/orchard-suite/vantage/commit/7c0b19771106b1c30d391277ee55cad59031f2e7))
+
 ## [4.161.0](https://github.com/orchard-suite/vantage/compare/v4.160.0...v4.161.0) (2026-12-04)
 
 ### Features
