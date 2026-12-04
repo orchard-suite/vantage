@@ -36,7 +36,7 @@ export function meter(i: MeteredInstall, catalog: boolean, scale: number): strin
   const lines = [
     catalog ? `${plural(m?.runs ?? 0, 'run')}${m?.failed ? `, ${m.failed} failed` : ''}${m?.unpriced ? `, ${m.unpriced} not priced` : ''}` : 'No catalog to meter it',
     i.counts.held ? `${plural(i.counts.held, 'fire')} held back: ${escapeHtml(i.counts.holds[0]?.why ?? '')}` : '',
-    i.counts.refused ? `${plural(i.counts.refused, 'fire')} the runtime refused` : '',
+    i.counts.refused ? `${plural(i.counts.refused, 'fire')} the runtime refused${i.counts.refusals[0] ? `: ${escapeHtml(i.counts.refusals[0].why)}` : ''}` : '',
     i.counts.changes ? `${plural(i.counts.changes, 'change')} here, ${i.counts.undone} undone; ${i.counts.accepted} accepted, ${i.counts.declined} declined` : '',
     i.counts.verdicts ? `${plural(i.counts.verdicts, 'verdict')} that stale work still holds, ${i.counts.overturned} overturned by a person` : '',
   ].filter(Boolean);
