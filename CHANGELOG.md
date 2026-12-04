@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.165.0](https://github.com/orchard-suite/vantage/compare/v4.164.1...v4.165.0) (2026-12-04)
+
+### Features
+
+* **vantage:** exceptions name the rules they bend ([50886ef](https://github.com/orchard-suite/vantage/commit/50886ef5b8d4e1a918d29d140714471baffa6f3a))
+
 ## [4.164.1](https://github.com/orchard-suite/vantage/compare/v4.164.0...v4.164.1) (2026-12-04)
 
 ### Bug Fixes
