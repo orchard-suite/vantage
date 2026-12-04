@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.152.1](https://github.com/orchard-suite/vantage/compare/v4.152.0...v4.152.1) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** let a marked run move things in ([e9139ad](https://github.com/orchard-suite/vantage/commit/e9139ad6f91209e6771a27833b41267e3cbddc8b))
+
 ## [4.152.0](https://github.com/orchard-suite/vantage/compare/v4.151.1...v4.152.0) (2026-12-04)
 
 ### Features
