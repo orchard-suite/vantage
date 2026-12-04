@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.162.0](https://github.com/orchard-suite/vantage/compare/v4.161.3...v4.162.0) (2026-12-04)
+
+### Features
+
+* **vantage:** show each space's jobs in its sidebar ([3ac0071](https://github.com/orchard-suite/vantage/commit/3ac00710f87d5798aa02692a6be21ebae18ce294))
+
 ## [4.161.3](https://github.com/orchard-suite/vantage/compare/v4.161.2...v4.161.3) (2026-12-04)
 
 ### Bug Fixes
