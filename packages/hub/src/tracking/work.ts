@@ -4,6 +4,8 @@
  * run. A second run is refused while the first claim lives, even when both
  * act for the same person; a call from the same run renews it.
  */
+import { accessibleWorkspaces } from '../authz.ts';
+import { isStale, movedLines, movedUnder, staleCard } from './footing-read.ts';
 import { unreportedHint } from './facts.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -58,6 +60,11 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
     const holds = !!s.claim && (await claimHolds(tx, p.orgId, s.claim));
     if (s.claim && holds && !claimedBy(s.claim, p)) {
       throw new HttpError(409, `${s.key} is claimed by ${await holderText(tx, p, s.claim)}; vantage_queue offers it again ${await freesText(tx, p.orgId, s.claim)}`);
+    }
+    // An approved item whose footing moved is not taken until its owner rechecks it or shapes it again (VAN-3111).
+    if (!(s.claim && claimedBy(s.claim, p)) && (await isStale(tx, s.id))) {
+      const moved = movedLines(staleCard(await movedUnder({ ...ctx, db: tx }, s, new Set((await accessibleWorkspaces(tx, p)).map((x) => x.id)))), s.key);
+      throw new HttpError(409, `${s.key} is stale: what it was approved against moved since. ${moved.join('; ')}. Its owner says it still holds or sends it back to be shaped; vantage_queue offers it again then`);
     }
     if (s.resume && Date.parse(s.resume.until) > Date.now() && s.resume.agentId !== p.agent?.id) {
       const agent = (await agentLabels(tx, [s.resume.agentId])).get(s.resume.agentId) ?? 'its agent';

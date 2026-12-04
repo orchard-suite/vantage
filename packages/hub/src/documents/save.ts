@@ -29,6 +29,7 @@ import { indexDocument, movedCitationsOf, type MovedCitation } from '../decision
 import { contractFailures, contractHolders, holdContracts } from './contracts.ts';
 import { brokenLinks, indexLinks, linkedDocuments, linkingDocuments, strandedItems, type BrokenLink, type StrandedLink } from './links.ts';
 import { registerKind } from '../tracking/register.ts';
+import { indexSeams, SPINE } from '../conflicts/seams.ts';
 import { rebuildStandards } from '../standards/publish.ts';
 import { checkDocument, refuseErrors } from './check.ts';
 import { addressHeld, syncParts } from '../identity/things.ts';
@@ -191,6 +192,8 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     await syncParts(tx, { id: doc.id, org_id: input.orgId, workspace_id: doc.workspace_id }, id, facts.things);
     phases.lap('head');
     const moved = await indexDocument(tx, input.orgId, doc.id, id, facts.cites);
+    // A spine's seams are what an approved item's records sit on (VAN-3111).
+    if (doc.slug === SPINE) await indexSeams(ctx, tx, input.orgId, doc.workspace_id);
     // A page that cites a line is one of its procedures: the editions that carry it follow the save.
     await rebuildStandards(ctx, tx, input.orgId, input.who);
     phases.lap('citations');

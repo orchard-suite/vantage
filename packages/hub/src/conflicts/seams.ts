@@ -93,6 +93,20 @@ export async function spineSeams(ctx: Pick<AppContext, 'blob' | 'log'>, db: Db, 
   return seams;
 }
 
+/**
+ * Keeps the spine's seams as rows (VAN-3111), read again whenever the
+ * spine's head changes: an approved item that rests on a record goes stale
+ * when a record newly accepted sits on one of that record's seams, and the
+ * stale fact finds that with a join.
+ */
+export async function indexSeams(ctx: Pick<AppContext, 'blob' | 'log'>, db: Db, orgId: string, workspaceId: string): Promise<number> {
+  const seams = await spineSeams(ctx, db, orgId, workspaceId);
+  await db.query('delete from spine_seams where workspace_id = $1', [workspaceId]);
+  const rows = seams.flatMap((s) => s.ids.map((id) => ({ n: s.n, name: s.name, decision_id: id })));
+  if (rows.length) await db.query('insert into spine_seams (org_id, workspace_id, n, name, decision_id) select $1, $2, r.n, r.name, r.decision_id from jsonb_to_recordset($3::jsonb) as r(n int, name text, decision_id text) on conflict do nothing', [orgId, workspaceId, JSON.stringify(rows)]);
+  return rows.length;
+}
+
 /** What a record write is checked against: the record, what it names, and its prose. */
 export interface SeamWrite {
   /** The record's id; absent for a new one. */

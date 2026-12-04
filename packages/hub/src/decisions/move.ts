@@ -261,7 +261,7 @@ async function applyMove(ctx: AppContext, p: Principal, row: PlacedRow, m: Move,
     if ((await targetNumber(tx, row, to, { number: m.toNumber })) !== m.toNumber) throw badRequest(`${toCitation} was taken while the move ran; try again`);
     await moveRow(tx, row, { registryId: m.toRegistry, number: m.toNumber });
     const self = (await placedById(tx, p.orgId, row.id))!;
-    await updateDecisionRow(tx, row.id, { ...rewriteFields(self, m, { registry: m.fromRegistry, self: true }), owner: set.owner });
+    await updateDecisionRow(tx, row.id, { ...rewriteFields(self, m, { registry: m.fromRegistry, self: true }), owner: set.owner }, true);
     await setPromotion(tx, row.id, null);
     if (set.acceptedBy) await tx.query('update decisions set accepted_by = $2, accepted_via = null, accepted_at = now() where id = $1', [row.id, set.acceptedBy]);
     await remember(ctx, tx, p, row.id, message, 'decision.move', { from, to: toCitation });
@@ -269,7 +269,8 @@ async function applyMove(ctx: AppContext, p: Principal, row: PlacedRow, m: Move,
       const fresh = (await placedById(tx, p.orgId, src.id))!;
       const next = rewriteFields(fresh, m, { registry: fresh.registry_id, self: false });
       if (!changed(fieldsOf(fresh), next)) continue;
-      await updateDecisionRow(tx, src.id, next);
+      // A rewritten citation is wording: what the record decides is the same.
+      await updateDecisionRow(tx, src.id, next, true);
       await remember(ctx, tx, p, src.id, `cites ${toCitation}, which was ${from}`, 'decision.update');
       rewritten.push(place);
     }

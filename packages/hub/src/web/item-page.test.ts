@@ -125,6 +125,16 @@ describe('an item page in plain words', () => {
     expect(html).not.toContain('50% by');
   });
 
+  test('a stale item names each thing that moved as a link, counts the rest, and says who decides', () => {
+    const html = page(card({ stale: { moved: [{ name: 'SHOP-2001', url: '/w/shop/decisions/SHOP-2001', change: 'changed: orders queue first' }, { name: 'standard/shop@5', url: null, change: 'lines moved since edition 4: checkout-3 changed' }], more: 2, hidden: 1 } }));
+    expect(html).toContain('<b>Stale: what it was approved against moved</b>');
+    expect(html).toContain('<li><a href="/w/shop/decisions/SHOP-2001">SHOP-2001</a> changed: orders queue first</li>');
+    expect(html).toContain('<li>standard/shop@5 lines moved since edition 4: checkout-3 changed</li>');
+    expect(html).toContain('<li>2 more moved</li><li>1 more moved where you cannot open</li>');
+    expect(html).toContain('until its owner says it still holds');
+    expect(page(card())).not.toContain('Stale:');
+  });
+
   test('labels read as properties, a key in one is a link, and the body sits under its own heading', () => {
     const html = page(card());
     expect(html).toContain('<dt>From</dt><dd><a class="key" href="/w/shop/work/SHOP-5004">SHOP-5004</a></dd>');

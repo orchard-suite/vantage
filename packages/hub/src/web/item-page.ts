@@ -96,6 +96,16 @@ function waitWarning(c: Card, keys: KeyLinks): string {
   return `<div class="item-wait" role="note"><b>Waits on ${list(blockers.map((w) => keyedHtml(w.key, keys)))}</b>${list(each)}. ${first}${blockers.length > 1 ? 'they do' : 'that does'}.</div>`;
 }
 
+/** A warning when what the item's approval rests on moved (VAN-3111): each thing as a link with what changed, and what its owner does. */
+function staleWarning(c: Card): string {
+  const s = c.stale;
+  if (!s) return '';
+  const each = s.moved.map((x) => `<li>${x.url ? `<a href="${escapeHtml(x.url)}">${escapeHtml(x.name)}</a>` : escapeHtml(x.name)} ${escapeHtml(x.change)}</li>`);
+  if (s.more) each.push(`<li>${escapeHtml(`${s.more} more moved`)}</li>`);
+  if (s.hidden) each.push(`<li>${escapeHtml(`${s.hidden} more moved where you cannot open`)}</li>`);
+  return `<div class="item-wait" role="note"><b>Stale: what it was approved against moved</b><ul>${each.join('')}</ul>No agent picks it up until its owner says it still holds, or sends it back to be shaped.</div>`;
+}
+
 /** When it should be done: the forecast's two dates, where they come from, and what they count from. A forecast from its parts links to them and names the one that sets the date. */
 function whenSection(o: Outlook, keys: KeyLinks, r: Related): string {
   const open = o.waits.filter((w) => w.class !== 'done');
@@ -208,5 +218,5 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
   // An insight's agent labels stay out of its timeline as they stay out of its properties.
   const entries = m.insight ? m.timeline.map((e) => ({ ...e, changes: e.changes.filter((x) => !AGENT_LABELS.has(x.field.toLowerCase())) })) : m.timeline;
   const timeline = timelineHtml(entries, m.older, m.keys, noteForm);
-  return `<div class="case item-case">${partOf}${head}${chips}<div class="cs-body"><div class="cs-main">${strip}${waitWarning(c, m.keys)}${runs}${standing}${proposal}${body}${tree}${files}${timeline}</div>${side}</div></div>`;
+  return `<div class="case item-case">${partOf}${head}${chips}<div class="cs-body"><div class="cs-main">${strip}${staleWarning(c)}${waitWarning(c, m.keys)}${runs}${standing}${proposal}${body}${tree}${files}${timeline}</div>${side}</div></div>`;
 }

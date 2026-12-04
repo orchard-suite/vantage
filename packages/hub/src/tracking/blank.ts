@@ -1,0 +1,58 @@
+/**
+ * What a hard delete leaves of an event (VAN-3006): every value a person
+ * wrote goes, and what the history needs to keep its order and fold stays.
+ */
+import { ERASED, type EventData } from './state.ts';
+
+/** An event with what it said blanked: types, states, who, and when stay. */
+export function blank(d: EventData): EventData {
+  switch (d.type) {
+    case 'created': {
+      const { imported: _imported, ...rest } = d;
+      return { ...rest, title: ERASED, labels: {}, ref: null, revision: null, bodyId: null };
+    }
+    case 'mirrored': {
+      const { bodyId: _bodyId, ...rest } = d;
+      return { ...rest, ...(d.title !== undefined ? { title: ERASED } : {}), ...(d.labels ? { labels: {} } : {}) };
+    }
+    case 'changed':
+      return { type: 'changed', ...(d.title !== undefined ? { title: ERASED } : {}), ...(d.labels ? { labels: Object.fromEntries(Object.keys(d.labels).map((k) => [k, null])) } : {}) };
+    case 'moved': {
+      const { note: _note, revision: _revision, ...rest } = d;
+      return rest;
+    }
+    case 'noted':
+      return { type: 'noted', text: '' };
+    case 'rechecked': {
+      const { note: _note, ...rest } = d;
+      return rest;
+    }
+    case 'discarded':
+    case 'restored':
+      return { ...d, note: '' };
+    case 'tracked':
+      return { ...d, changes: d.changes.map((c) => ({ field: c.field })) };
+    case 'relabeled':
+      return { ...d, labels: Object.fromEntries(Object.keys(d.labels).map((k) => [k, null])) };
+    case 'measured':
+      return { type: 'measured', value: 0 };
+    case 'attested':
+      return { type: 'attested', points: 0, note: '' };
+    case 'attached':
+      return { ...d, name: ERASED };
+    case 'ran':
+      return { type: 'ran', run: { summary: '', proof: [] } };
+    case 'run-ended': {
+      const { summary: _summary, evidence: _evidence, ...rest } = d;
+      return rest;
+    }
+    case 'run-stepped':
+      return { ...d, step: ERASED };
+    case 'timed': {
+      const { note: _note, ...rest } = d;
+      return rest;
+    }
+    default:
+      return d;
+  }
+}

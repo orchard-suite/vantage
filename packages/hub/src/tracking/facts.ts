@@ -6,7 +6,10 @@
  *
  * - backlog: approved and not started (it stands in a state an approval
  *   leads to), with no horizon and no milestone it works toward.
- * - stale: open, with no event for the kind's `stale_days`.
+ * - stale: approved, open, and something its approval pinned has moved
+ *   since (VAN-3111): an item above it, a record, a box, or its standard.
+ *   Only a kind that draws an approval has it.
+ * - quiet: open, with no event for the kind's `stale_days`.
  * - blocked: open, with a waits-on link to an item that is not done or
  *   parked, or to a ticket in another tracker that is not closed.
  * - unreported: under way in a state proof alone never moves on, nobody
@@ -22,8 +25,9 @@
 import type { Db } from '../db/db.ts';
 import type { KindDef } from './kinds.ts';
 import { TICKET_NOT_CLOSED } from './tickets.ts';
+import { STALE } from './footing-read.ts';
 
-export const FACTS = ['backlog', 'stale', 'blocked', 'unreported', 'unproven'] as const;
+export const FACTS = ['backlog', 'stale', 'quiet', 'blocked', 'unreported', 'unproven'] as const;
 export type Fact = (typeof FACTS)[number];
 
 /** Whether a word names a fact. */
@@ -43,9 +47,12 @@ const certifiedBy = (def: Pick<KindDef, 'states' | 'moves'>): boolean => {
   return [...done].some((st) => def.moves.some((m) => m.to === st && !(m.who ?? []).includes('proof')) && def.moves.some((m) => m.from === st && done.has(m.to) && (m.who ?? []).includes('proof')));
 };
 
-/** The facts a kind's items can have: backlog when an approval leads to a state not started, stale when the kind sets its days, unreported when proof moves it, unproven when a person can make it done where proof moves it on, and blocked always. */
+/** Whether a kind draws an approval, so its items pin a footing (VAN-3111). */
+const approves = (def: Pick<KindDef, 'moves'>): boolean => def.moves.some((m) => m.approval);
+
+/** The facts a kind's items can have: backlog when an approval leads to a state not started, stale when it draws an approval, quiet when the kind sets its days, unreported when proof moves it, unproven when a person can make it done where proof moves it on, and blocked always. */
 export function factsOf(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>): Fact[] {
-  return FACTS.filter((f) => (f === 'backlog' ? backlogStates(def).length > 0 : f === 'stale' ? def.staleDays !== undefined : f === 'unreported' ? provedBy(def) : f === 'unproven' ? certifiedBy(def) : true));
+  return FACTS.filter((f) => (f === 'backlog' ? backlogStates(def).length > 0 : f === 'stale' ? approves(def) : f === 'quiet' ? def.staleDays !== undefined : f === 'unreported' ? provedBy(def) : f === 'unproven' ? certifiedBy(def) : true));
 }
 
 /** Whether the item's state waits only on proof: it has moves out, and every one is a proof move. */
@@ -77,6 +84,8 @@ export function factWhere(fact: Fact): string {
     case 'backlog':
       return `(i.class = 'not-started' and exists (select 1 from jsonb_array_elements(k.definition -> 'moves') mv where mv ->> 'to' = i.state and coalesce((mv ->> 'approval')::boolean, false)) and not (i.labels ? 'horizon') and not exists (select 1 from item_links tw where tw.item_id = i.id and tw.rel = 'toward'))`;
     case 'stale':
+      return STALE;
+    case 'quiet':
       return `(${OPEN} and k.definition ? 'staleDays' and i.updated_at < now() - make_interval(days => (k.definition ->> 'staleDays')::int))`;
     case 'blocked':
       return `(${OPEN} and ${WAITS})`;
@@ -88,7 +97,7 @@ export function factWhere(fact: Fact): string {
 }
 
 /** A fact as a person says it. */
-export const FACT_TEXT: Readonly<Record<Fact, string>> = { backlog: 'Backlog', stale: 'Stale', blocked: 'Blocked', unreported: 'Released, not reported', unproven: 'Awaits proof' };
+export const FACT_TEXT: Readonly<Record<Fact, string>> = { backlog: 'Backlog', stale: 'Stale', quiet: 'Quiet', blocked: 'Blocked', unreported: 'Released, not reported', unproven: 'Awaits proof' };
 
 /** What a fact means for a kind, in one line, for an outline or a refusal. */
 export function factMeaning(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>, fact: Fact): string {
@@ -96,6 +105,8 @@ export function factMeaning(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>
     case 'backlog':
       return `in ${backlogStates(def).join(' or ')} with no horizon and no milestone`;
     case 'stale':
+      return 'approved, and something it rests on moved since';
+    case 'quiet':
       return `open with no event for ${def.staleDays} days`;
     case 'blocked':
       return 'open and waiting on an item or a ticket that is not closed';

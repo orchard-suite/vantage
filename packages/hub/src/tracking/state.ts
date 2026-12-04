@@ -6,6 +6,7 @@
  */
 import type { StateClass } from '@vantage/model';
 import type { Grade } from './grade.ts';
+import { rechecked, type Footing, type Judged, type Pin } from './footing.ts';
 import type { ActorKind } from './store.ts';
 
 export const LINK_RELS = ['came-from', 'part-of', 'waits-on', 'toward', 'relates', 'duplicates', 'threatens', 'became', 'box', 'view', 'decision', 'proof', 'adds', 'changes', 'retires'] as const;
@@ -72,6 +73,8 @@ export interface ItemState {
   readonly grade: Grade | null;
   /** Set while it is discarded (VAN-3109): kept whole, read only, and out of every view; null otherwise. */
   readonly discarded: Discarded | null;
+  /** What its newest approval pinned, as last judged (VAN-3111); null for an item never approved. */
+  readonly footing: Footing | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -239,7 +242,10 @@ export type EventData =
   /** `submits` names who submitted the work, on a move into the state that waits on proof: a report done, a finish, or a closing commit the hub read (VAN-2013). */
   /** `grade` is how sure a move into a done state is (VAN-3079); a move made before grades is graded from who made it. */
   /** `options` are the answers a question offers; `answer` is the one a person picked, on the move that answers it (VAN-3065). */
-  | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly options?: readonly string[]; readonly answer?: string; readonly accepted?: readonly string[]; readonly on?: string; readonly proven?: string; readonly submits?: Submitter; readonly grade?: Grade }
+  /** `pin` is what an approval keeps: the item's climb, each thing with its version (VAN-3111). */
+  | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly options?: readonly string[]; readonly answer?: string; readonly accepted?: readonly string[]; readonly on?: string; readonly proven?: string; readonly submits?: Submitter; readonly grade?: Grade; readonly pin?: Pin }
+  /** A verdict that an approved item still holds on what moved under it (VAN-3111): the versions it judged, which no longer make it stale. */
+  | { readonly type: 'rechecked'; readonly judged: Judged; readonly note?: string }
   /** Its kind moved onto another lifecycle (VAN-3071): the state it stood in is no longer drawn, and the kind's restate map put it here; or the state it stands in changed class, and `from` and `to` are the same (VAN-3079). No gate is passed; the save of the kind is the act. */
   | { readonly type: 'restated'; readonly from: string; readonly to: string; readonly class: StateClass; readonly version: string }
   /** Its kind no longer has a label it held (VAN-3085): the kind's relabel map moved the value to another label, or took it off (null). No gate is passed; the save of the kind is the act. */
@@ -407,6 +413,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       // Made done (an imported ticket the tracker closed) on someone's word.
       grade: d.class === 'done' ? 'attested' : null,
       discarded: null,
+      footing: null,
       createdAt: e.at,
       updatedAt: e.at,
     };
@@ -427,7 +434,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'moved': {
       // A move made from proof is placed when its newest proof landed (VAN-3057), never later than the move itself.
       const at = d.proven && d.proven < e.at ? d.proven : e.at;
-      return { ...s, state: d.to, class: d.class, stateSince: at, enteredFrom: d.from, began: before.began ?? (d.class === 'in-progress' ? at : null), attested: d.on ?? null, grade: movedGrade(d, e.by), ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.submits ? { submitted: { ...d.submits, at } } : {}), notes: before.notes + (d.note ? 1 : 0) };
+      return { ...s, state: d.to, class: d.class, stateSince: at, enteredFrom: d.from, began: before.began ?? (d.class === 'in-progress' ? at : null), attested: d.on ?? null, grade: movedGrade(d, e.by), ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.submits ? { submitted: { ...d.submits, at } } : {}), ...(d.pin ? { footing: { at: e.at, ...d.pin } } : {}), notes: before.notes + (d.note ? 1 : 0) };
     }
     case 'mirrored': {
       const moved = d.state !== undefined && d.state !== before.state;
@@ -455,6 +462,8 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       }
       return { ...s, labels };
     }
+    case 'rechecked':
+      return before.footing ? { ...s, footing: rechecked(before.footing, d.judged), notes: before.notes + (d.note ? 1 : 0) } : s;
     case 'graded':
       return before.class === 'done' ? { ...s, grade: d.grade } : s;
     case 'held':
@@ -526,59 +535,6 @@ export const ERASED = '(erased)';
 export function attestedAfter(was: LabelValue | undefined, points: number): number {
   const sum = (typeof was === 'number' ? was : 0) + points;
   return Math.round(Math.min(100, Math.max(0, sum)) * 100) / 100;
-}
-
-/**
- * An event with what it said blanked, for a hard delete (VAN-3006):
- * every value a person wrote goes, and what the history needs to keep its
- * order and fold (types, states, who, when) stays.
- */
-export function blank(d: EventData): EventData {
-  switch (d.type) {
-    case 'created': {
-      const { imported: _imported, ...rest } = d;
-      return { ...rest, title: ERASED, labels: {}, ref: null, revision: null, bodyId: null };
-    }
-    case 'mirrored': {
-      const { bodyId: _bodyId, ...rest } = d;
-      return { ...rest, ...(d.title !== undefined ? { title: ERASED } : {}), ...(d.labels ? { labels: {} } : {}) };
-    }
-    case 'changed':
-      return { type: 'changed', ...(d.title !== undefined ? { title: ERASED } : {}), ...(d.labels ? { labels: Object.fromEntries(Object.keys(d.labels).map((k) => [k, null])) } : {}) };
-    case 'moved': {
-      const { note: _note, revision: _revision, ...rest } = d;
-      return rest;
-    }
-    case 'noted':
-      return { type: 'noted', text: '' };
-    case 'discarded':
-    case 'restored':
-      return { ...d, note: '' };
-    case 'tracked':
-      return { ...d, changes: d.changes.map((c) => ({ field: c.field })) };
-    case 'relabeled':
-      return { ...d, labels: Object.fromEntries(Object.keys(d.labels).map((k) => [k, null])) };
-    case 'measured':
-      return { type: 'measured', value: 0 };
-    case 'attested':
-      return { type: 'attested', points: 0, note: '' };
-    case 'attached':
-      return { ...d, name: ERASED };
-    case 'ran':
-      return { type: 'ran', run: { summary: '', proof: [] } };
-    case 'run-ended': {
-      const { summary: _summary, evidence: _evidence, ...rest } = d;
-      return rest;
-    }
-    case 'run-stepped':
-      return { ...d, step: ERASED };
-    case 'timed': {
-      const { note: _note, ...rest } = d;
-      return rest;
-    }
-    default:
-      return d;
-  }
 }
 
 /** The item a log folds to. */

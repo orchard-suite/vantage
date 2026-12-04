@@ -35,6 +35,9 @@ export function pageLink(ctx: Pick<AppContext, 'config'>, workspace: string, doc
 
 export const recordLink = (ctx: Pick<AppContext, 'config'>, workspace: string, ref: string): string => at(ctx, workspace, 'decisions', ref);
 
+/** A workspace's standard: the lines that bind its scope, edition by edition. */
+export const standardLink = (ctx: Pick<AppContext, 'config'>, workspace: string): string => at(ctx, workspace, 'standard');
+
 export const itemLink = (ctx: Pick<AppContext, 'config'>, workspace: string, key: string): string => at(ctx, workspace, 'work', key);
 
 /** A kind's board: its items in the Work tab of the workspace that holds it. */

@@ -49,8 +49,10 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       if (d.question) return `asked${note}${d.options ? ` (${d.options.join(' / ')})` : ''}`;
       if (d.answer !== undefined) return `answered${note}`;
       if (d.grade) return `${DONE[d.grade]}${note}`;
-      return `moved it from ${stateWords(d.from)} to ${stateWords(d.to)}${note}`;
+      return `moved it from ${stateWords(d.from)} to ${stateWords(d.to)}${d.pin ? ', and kept what it rests on' : ''}${note}`;
     }
+    case 'rechecked':
+      return `checked it still holds after what it rests on changed${d.note ? `: ${line(d.note)}` : ''}`;
     case 'mirrored': {
       const parts = [d.title !== undefined ? 'title' : '', d.labels ? 'labels' : '', d.owner !== undefined ? 'owner' : '', d.askerId !== undefined ? 'who asked' : '', d.bodyId ? 'description' : ''].filter(Boolean);
       return `updated from its tracker${d.state !== undefined ? `, now ${stateWords(d.state)}` : ''}${parts.length ? `: ${parts.join(', ')}` : ''}`;

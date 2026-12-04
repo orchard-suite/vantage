@@ -3,6 +3,7 @@ export const ITEM_CSS = `
 .item-wait{padding:12px 16px;border-radius:var(--r-l);background:var(--warn-bg);color:var(--warn-ink);line-height:1.45}
 .item-wait b{display:block;margin-bottom:2px}
 .item-wait a{color:inherit}
+.item-wait ul{margin:4px 0 6px;padding-left:18px}
 .ins-card .ins-lead{font-size:var(--fs-l);line-height:1.45;margin:0 0 12px;text-wrap:pretty}
 .ins-card .ins-acts{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px}
 .ins-card .ins-place{color:var(--muted);font-size:var(--fs-s);margin:8px 0 16px}

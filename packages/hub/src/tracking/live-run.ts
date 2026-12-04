@@ -6,6 +6,7 @@
  * an item event through the one append, so it goes onto the broker as
  * every item event does, and the runtime hears it there.
  */
+import { pinOf } from './footing-read.ts';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -119,7 +120,7 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
     const note = [input.option, words].filter(Boolean).join(': ');
     const gate = checkMove(def, s, to, f.caller, members, { note });
     if (!gate.ok) throw new HttpError(409, `${s.key} did not move: ${gate.why}`, { open: gate.open, say: gate.say });
-    return { events: [{ id: s.id, data: { type: 'moved', from: s.state, to, class: classOf(def, to)!, note, ...(input.option !== undefined ? { answer: input.option } : {}) } }], line: `${s.key} answered${input.option ? `: ${input.option}` : ''}, back in ${to}`, key: s.key, named: (x) => namedBy(def, x, members) };
+    return { events: [{ id: s.id, data: { type: 'moved', from: s.state, to, class: classOf(def, to)!, note, ...(input.option !== undefined ? { answer: input.option } : {}), ...(gate.move.approval ? { pin: await pinOf(tx, p.orgId, s) } : {}) } }], line: `${s.key} answered${input.option ? `: ${input.option}` : ''}, back in ${to}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
 }
 
