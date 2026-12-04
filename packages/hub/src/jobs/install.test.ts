@@ -44,6 +44,8 @@ describe('job installs', () => {
     expect((await refusal(switchInstall(t.ctx, cy.principal, coach.id, true))).status).toBe(404);
     const asked = await switchInstall(t.ctx, bob.principal, coach.id, true);
     expect('consent' in asked).toBe(true);
+    // Their own agent is asked the same, so it hands them the page and turns nothing on by itself.
+    expect('consent' in (await switchInstall(t.ctx, { ...bob.principal, agent: { id: 'agent-1', label: 'An agent' } }, coach.id, true))).toBe(true);
     const url = new URL((asked as { consent: string }).consent);
     expect(`${url.origin}${url.pathname}`).toBe('https://runtime.example.com/api/consent/goal-coach');
     const back = new URL(url.searchParams.get('return')!);
