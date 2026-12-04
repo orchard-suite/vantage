@@ -29,6 +29,7 @@ export interface CallMeasure {
   readonly charsOut: number;
   /** Characters of pictures and files answered, as base64. */
   readonly binaryOut: number;
+  /** How long it took, to the fraction of a millisecond. */
   readonly ms: number;
   readonly isError: boolean;
 }
@@ -195,7 +196,7 @@ export function createFront(backend: Backend, opts: FrontOptions): Server {
       result = text((err as Error).message, true);
     }
     result = bounded(result, tool);
-    opts.onCall?.({ tool, onDemand, charsIn: JSON.stringify(args).length, ...sizes(result), ms: Math.round(performance.now() - started), isError: result.isError === true });
+    opts.onCall?.({ tool, onDemand, charsIn: JSON.stringify(args).length, ...sizes(result), ms: performance.now() - started, isError: result.isError === true });
     return result;
   });
 

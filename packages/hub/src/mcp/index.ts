@@ -71,7 +71,7 @@ export function createHubMcpServer(ctx: AppContext, p: Principal, opts: { readon
   const log = ctx.log.child({ surface: 'mcp', userId: p.userId });
   const backend = inProcess(hubTools(ctx, p));
   const onCall = (m: CallMeasure): void => {
-    log.info('mcp.tool', { tool: m.tool, listed: m.onDemand ? 'on_demand' : 'core', isError: m.isError, charsIn: m.charsIn, charsOut: m.charsOut, binaryOut: m.binaryOut, ms: m.ms });
+    log.info('mcp.tool', { tool: m.tool, listed: m.onDemand ? 'on_demand' : 'core', isError: m.isError, charsIn: m.charsIn, charsOut: m.charsOut, binaryOut: m.binaryOut, ms: Math.round(m.ms) });
     ctx.metrics.agentCalls.add(1, { tool: m.tool, outcome: m.isError ? 'error' : 'ok', listed: m.onDemand ? 'on_demand' : 'core' });
     ctx.metrics.agentChars.add(m.charsIn, { tool: m.tool, direction: 'in' });
     ctx.metrics.agentChars.add(m.charsOut, { tool: m.tool, direction: 'out' });
