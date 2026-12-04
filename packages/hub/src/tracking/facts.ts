@@ -60,8 +60,8 @@ export function factsOf(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>): F
 /** Whether the item's state waits only on proof: it has moves out, and every one is a proof move. */
 const WAITS_ON_PROOF = "(exists (select 1 from jsonb_array_elements(k.definition -> 'moves') mo where mo ->> 'from' = i.state) and not exists (select 1 from jsonb_array_elements(k.definition -> 'moves') mo where mo ->> 'from' = i.state and not coalesce(mo -> 'who' ? 'proof', false)))";
 
-/** A commit proof link with no release proof link for the same repository and commit. */
-const UNRELEASED = `exists (select 1 from item_links c where c.item_id = i.id and c.rel = 'proof' and c.target like 'commit:%' and not exists (select 1 from item_links r where r.item_id = i.id and r.rel = 'proof' and r.target like ('release:' || (regexp_match(c.target, '^commit:(.+)@[0-9a-f]+@[^@]+$'))[1] || '@%@' || (regexp_match(c.target, '@([0-9a-f]+)@[^@]+$'))[1])))`;
+/** A commit proof link with no release proof link for the same repository and commit; each commit's release pattern is worked out once, not once for every link it is compared with. */
+const UNRELEASED = `exists (select 1 from item_links c cross join lateral (select 'release:' || m[1] || '@%@' || m[2] as released from regexp_match(c.target, '^commit:(.+)@([0-9a-f]+)@[^@]+$') as m) x where c.item_id = i.id and c.rel = 'proof' and c.target like 'commit:%' and not exists (select 1 from item_links r where r.item_id = i.id and r.rel = 'proof' and r.target like x.released))`;
 
 /** Shipped work nobody reported done: under way, nobody at it, and a release carries every commit that names it. */
 const UNREPORTED = `(i.class = 'in-progress' and not ${WAITS_ON_PROOF} and i.holders = '[]'::jsonb and not (i.claim_until is not null and i.claim_until > now()) and exists (select 1 from item_links c where c.item_id = i.id and c.rel = 'proof' and c.target like 'commit:%') and not ${UNRELEASED})`;
