@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.165.3](https://github.com/orchard-suite/vantage/compare/v4.165.2...v4.165.3) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** read the part a REST text read names ([143f927](https://github.com/orchard-suite/vantage/commit/143f9277a06875505f8995d560aa2cdcd2514425))
+
 ## [4.165.2](https://github.com/orchard-suite/vantage/compare/v4.165.1...v4.165.2) (2026-12-04)
 
 ### Bug Fixes
