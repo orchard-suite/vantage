@@ -69,7 +69,7 @@ export async function keepReport(ctx: AppContext, p: Principal, run: string, inp
   const files = input.files.map((f) => ({ name: f.name, slug: `${slug}-${slugOf(f.name.replace(/\.[^.]+$/, '')) || 'file'}`.slice(0, 64), text: /\.md$/i.test(f.name) ? f.text : fenced(f.text) }));
   const title = `${fire.template} run, ${clockOf(fire.at)}`;
   const writes = [
-    ...pageDocument(ws.slug, slug, title, reportText(title, input, files.map((f) => f.name))),
+    ...pageDocument(ws.slug, slug, title, reportText(input, files.map((f) => f.name))),
     ...files.flatMap((f) => pageDocument(ws.slug, f.slug, `${f.name}, from the ${title}`, f.text)),
   ];
   const saved = await write(ctx, p, writes, undefined, { surface: 'api', message: `the report of ${fire.template} run ${run}` });
@@ -100,8 +100,9 @@ function pageDocument(workspace: string, slug: string, title: string, text: stri
   ];
 }
 
-function reportText(title: string, r: ReportInput, files: readonly string[]): string {
+/** The report's page. The document's title heads it, so the page does not repeat it. */
+function reportText(r: ReportInput, files: readonly string[]): string {
   const list = (head: string, lines: readonly string[]): string => (lines.length ? `\n## ${head}\n\n${lines.map((l) => `- ${l}`).join('\n')}\n` : '');
   const kept = files.length ? `\n## Files it left\n\nEach is a page in this folder: ${files.join(', ')}.\n` : '';
-  return `# ${title}\n\n${r.summary || 'The run said nothing of what it did.'}\n${list('For you to review', r.review)}${list('Left undone', r.left)}${kept}`;
+  return `${r.summary || 'The run said nothing of what it did.'}\n${list('For you to review', r.review)}${list('Left undone', r.left)}${kept}`;
 }

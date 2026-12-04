@@ -39,6 +39,7 @@ describe("a fenced job's run report", () => {
     const slug = new URL(url).pathname.split('/').pop()!;
     const page = await t.json(`/api/v1/text/read?address=${encodeURIComponent(`${area}/${slug}/pages/page.md`)}`, { headers: bob.headers });
     expect(String(page.body['text'])).toContain('- the pay paragraph');
+    expect(String(page.body['text'])).toStartWith('Moved one passage.');
     const named = await t.ctx.db.query<{ name: string }>('select name from documents where slug = $1', [slug]);
     expect(named[0]!.name).toMatch(/^classifier run, \d{4}-\d{2}-\d{2} \d{2}:\d{2} /);
     // Outside the area, nobody else reads it.
