@@ -2435,7 +2435,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   at none goes through the runtime's silent pass and back to the same
   page, once per browser session. A run reads its workspace as a feed
   (VAN-3115): `GET /api/v1/feed` answers the run the things it has not
-  finished, oldest first, each once at its latest save, and `POST
+  finished (journal days, documents, items, and records), oldest first,
+  each at an address the text verbs read as it stands, each once at its latest save, and `POST
   /api/v1/feed` commits a cursor per install and person through a token;
   a new cursor starts at the beginning, and a job with a cursor is due
   while its feed has anything left. A trigger

@@ -3902,10 +3902,12 @@ read.
 
 - `GET /api/v1/feed`, called by the run with its run id in
   `x-vantage-run`, answers up to 50 things in the run's workspace it has
-  not finished: journal days, documents, and items, oldest first, each
-  once at its latest save, with its `address`, `kind`, `version`,
-  `size`, and a `token`. `behind` says how many are left in all, and
-  `more` names the call that reads past the page.
+  not finished: journal days, documents, items, and the records of its
+  registries, oldest first, each once at its latest save, with its
+  `address`, `kind`, `version`, `size`, and a `token`. `behind` says how
+  many are left in all, and `more` names the call that reads past the
+  page. Read an entry at its `address` as it stands (`vantage_read`, or
+  `GET /api/v1/text/read?address=`); never build an address of your own.
 - When you have finished with a thing and every one before it, `POST
   /api/v1/feed` with `{"through": "<its token>"}`. The next pull starts
   after it. Commit as you go: a run that stops early reads the rest

@@ -10,18 +10,19 @@ import { maybe } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { scopeReaches } from '../auth/principal.ts';
 import { badRequest, forbidden } from '../http.ts';
+import { refOf } from '../decisions/repo.ts';
 
 /** The most things one pull answers. */
 export const FEED_PAGE = 50;
 
-export type FeedKind = 'day' | 'document' | 'item';
+export type FeedKind = 'day' | 'document' | 'item' | 'record';
 
 /** One thing in a feed, at its latest save. */
 export interface FeedEntry {
   readonly kind: FeedKind;
-  /** Where the text verbs read it: a journal day, a document, or an item's key. */
+  /** Where the text verbs read it: a journal day, a document, an item's key, or a record's citation. */
   readonly address: string;
-  /** Its latest version: a day's revision, a document's hash, an item's count of events. */
+  /** Its latest version: a day's revision, a document's hash, an item's count of events, a record's latest revision. */
   readonly version: string;
   /** Its size in bytes, where the hub keeps one. */
   readonly size: number | null;
@@ -76,7 +77,8 @@ async function cursorOf(db: Db, r: Pick<FeedReader, 'install' | 'person'>): Prom
 
 /**
  * Every thing in a workspace at its latest save, as microseconds since the
- * epoch: its journal days, its documents, and its items. A thing that moved
+ * epoch: its journal days, its documents, its items, and the records of
+ * its registries. A thing that moved
  * to another workspace is in that one's feed, not this one's.
  */
 const THINGS = `
@@ -87,7 +89,16 @@ const THINGS = `
     from documents d join versions v on v.id = d.head_version_id where d.workspace_id = $1
   union all
   select 'item', 'item:' || i.id, i.key, e.n::text, null, (extract(epoch from e.at) * 1000000)::bigint
-    from items i join lateral (select max(at) as at, count(*) as n from item_events where item_id = i.id) e on true where i.workspace_id = $1`;
+    from items i join lateral (select max(at) as at, count(*) as n from item_events where item_id = i.id) e on true where i.workspace_id = $1
+  union all
+  select 'record', 'record:' || d.id, r.prefix || ':' || d.number, coalesce((select v.id from decision_revisions v where v.decision_id = d.id order by v.created_at desc, v.id limit 1), 'none'), null, (extract(epoch from d.updated_at) * 1000000)::bigint
+    from decisions d join decision_registries r on r.id = d.registry_id where r.workspace_id = $1`;
+
+/** A record's citation from the feed's `PREFIX:number`. */
+function recordRef(name: string): string {
+  const [prefix, number] = name.split(':');
+  return refOf({ prefix: prefix!, number: Number(number) });
+}
 
 /** The things after a point, oldest first, up to a page; and how many there are after it in all. */
 export async function pull(db: Db, r: FeedReader, after?: string): Promise<{ entries: FeedEntry[]; behind: number; from: 'cursor' | 'token' | 'start' }> {
@@ -100,7 +111,7 @@ export async function pull(db: Db, r: FeedReader, after?: string): Promise<{ ent
   );
   const entries = rows.map((x): FeedEntry => ({
     kind: x.kind,
-    address: x.kind === 'item' ? x.name : x.kind === 'day' ? `${r.workspace}/journal/${x.name}` : `${r.workspace}/${x.name}`,
+    address: x.kind === 'item' ? x.name : x.kind === 'record' ? recordRef(x.name) : x.kind === 'day' ? `${r.workspace}/journal/${x.name}` : `${r.workspace}/${x.name}`,
     version: x.version,
     size: x.size === null ? null : Number(x.size),
     at: new Date(Number(BigInt(x.at_us) / 1000n)).toISOString(),
