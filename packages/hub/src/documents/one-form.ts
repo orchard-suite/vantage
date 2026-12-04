@@ -68,7 +68,10 @@ export async function oneForm(ctx: AppContext, actor: Actor, opts: { readonly wo
     const documents = await ctx.db.query<DocumentRow>('select * from documents where workspace_id = $1 and head_version_id is not null order by slug', [workspace.id]);
     const held = await ctx.db.query<{ name: string }>("select name from thing_aliases where org_id = $1 and kind = 'document' and home_id = $2", [actor.orgId, workspace.id]);
     const taken = new Set([...documents.map((d) => d.slug), ...held.map((h) => h.name)]);
-    for (const document of documents) {
+    for (const listed of documents) {
+      // An earlier move in this run may have rewritten its links, or taken it apart: read it as it stands now.
+      const document = await documentById(ctx.db, listed.id);
+      if (!document) continue;
       const head = await headVersion(ctx.db, document);
       if (!head || !/kind:\s*["']?(doc|deck)\b/.test(head.yaml + Object.values(head.imports).join('\n'))) continue;
       const pages = await readAttachments(ctx, actor.orgId, head.attachments.filter(isPage));

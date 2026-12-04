@@ -101,6 +101,14 @@ describe('references across a workspace (VAN-3040)', () => {
     expect(cut.body['brokenLinks']).toEqual([{ document: `${slug}/story`, view: 'story', kind: 'beside', ref: 'seam' }]);
   });
 
+  test("a page links a view another document's live source draws, whatever the source holds now", async () => {
+    const { create } = await setup();
+    const lab = 'title: Lab\nnodes:\n  - id: lab\n    name: Lab\n    observe: { source: lab, types: [host], view: {} }\n';
+    expect((await create({ yaml: lab, name: 'Lab', slug: 'lab' })).status).toBe(201);
+    const page = await create({ yaml: GUIDE, pages: { 'pages/guide.md': 'Where each host runs: [placement](view:lab>lab-placement).' } });
+    expect(page.status).toBe(201);
+  });
+
   test('a save refuses a reference to what another document does not hold, or to a document the workspace does not hold', async () => {
     const { create } = await setup();
     const gone = await create({ yaml: GUIDE, pages: { 'pages/guide.md': 'The [[map>nope]] and [x](view:map>missing).' } });

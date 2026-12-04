@@ -5,7 +5,7 @@
  */
 import { parseDocumentText, resolveModel, type Diagnostic, type Document, type ImportedDocument, type Model, type NodeOutput } from '@vantage/model';
 import { buildBundle, type BundleOptions, type Resources } from '@vantage/render';
-import { expandObserved, overlayObserved, type ItemFreshness, type ObservedModel } from '@vantage/connectors';
+import { emptyObserved, expandObserved, overlayObserved, type ItemFreshness, type ObservedModel } from '@vantage/connectors';
 import { sanitizeBundle } from '../sanitize.ts';
 import { deckSources } from './deck-data.ts';
 
@@ -103,6 +103,17 @@ export interface Overlaid extends Loaded {
   readonly declared?: Document;
   /** Every file after the observed layer, root first: what the picture is drawn from. */
   readonly drawn: readonly Document[];
+}
+
+/**
+ * Loads stored text in the shape a check sees: each `observe` block adds
+ * its views as a render does, with nothing observed, so a page that links
+ * a live view passes whatever its source holds now, here or from another
+ * document.
+ */
+export function loadShaped(yaml: string, imports: ImportMap = {}): Loaded {
+  const none = emptyObserved();
+  return loadStored(yaml, imports, undefined, (d) => expandObserved(d, none));
 }
 
 /** Loads stored text with the observed layer applied: `observe` nodes filled, then bound nodes overlaid, in the root and every import. */
