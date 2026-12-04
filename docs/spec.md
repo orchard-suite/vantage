@@ -1968,12 +1968,23 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   way with `kind.relabel`, to another label or `drop`, by a `relabeled`
   event; a save that would leave items holding one is refused.
 - **Facts the hub works out.** Backlog (a state not started that an
-  approval leads to, with no horizon and no milestone), stale (open with
-  no event for the kind's `stale_days`), and blocked (open with a
+  approval leads to, with no horizon and no milestone), stale (approved,
+  open, and something its approval pinned moved since, VAN-3111), quiet
+  (open with no event for the kind's `stale_days`), and blocked (open with a
   waits-on link to an item not done or parked, or a ticket not closed)
   are read from the item and its kind, never stored. The lists and the
   roadmap answer `fact=`, a kind's outline counts each and lists it as a
   part, and the Work tab has a chip for each (VAN-3071).
+- **Footing.** A move marked `approval` keeps, on its event, what the
+  item rests on, each with a version that moves only when what it says
+  moves: each item above it (its body), each record it and that chain
+  link (a hash of what the record decides, left alone by a minor
+  write), each box it adds, changes, or retires (a hash of the box's
+  words), and the edition of its scope's standard. The spine's seams are
+  indexed on every save of the spine. A stale item is left out of the
+  queue and a claim of it is refused with what moved; its card and
+  `#footing` part say what moved, each with its link. A `rechecked`
+  event moves the versions a verdict judged forward (VAN-3111).
 - **Due dates.** The hub reads the dates a shipped base declares. A work
   item's `due` is when it is owed: overdue when it falls before today,
   due soon from today through `DUE_SOON_DAYS` (default 3) after it, both

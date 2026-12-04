@@ -12,10 +12,17 @@
   `due soon`. The card has `due: 2026-11-30, overdue`; set the date in
   `labels.due`. The Work tab marks overdue cards and rows and filters by
   Overdue and Due soon.
-- The hub works out five facts and never stores them (VAN-3071):
+- The hub works out six facts and never stores them (VAN-3071):
   `SW#backlog` (in a state not started that an approval leads to, such
-  as `ready`, with no horizon and no milestone), `SW#stale` (open with
-  no event for the kind's `stale_days`, for a kind that sets them), and
+  as `ready`, with no horizon and no milestone), `SW#stale` (approved,
+  open, and something its approval rests on moved since, VAN-3111: an
+  item above it whose text changed, a record that changed in substance
+  (a write marked `minor` never counts), a box that says something new
+  or is gone, a line of its standard that moved in a later edition, or
+  a record accepted since on a spine seam of a record it rests on, that
+  neither its approval nor its links name; an item sent back to a state
+  before its approval is not stale), `SW#quiet` (open with no event for
+  the kind's `stale_days`, for a kind that sets them), and
   `SW#blocked` (open, with a waits-on link to an item not done or
   parked, or a ticket not closed), and `SW#unreported` (under way in a
   state proof alone never moves on, nobody holds or claims it, and a
@@ -26,7 +33,7 @@
   an item that names no proof never is, VAN-3079). Letting go of an
   unreported item, or finishing a run on it, answers with the call that
   reports it done. The outline counts each. The query
-  names each as `is: blocked` (and `-is: stale`), `find` takes `fact`
+  names each as `is: blocked` (and `-is: quiet`), `find` takes `fact`
   (`GET /items?fact=blocked`, and the roadmap's `fact=`), and the Work
   tab has a chip for each. Nobody sets them; move, label, or link
   the item and the fact follows.
@@ -59,6 +66,9 @@
   decisions, boxes, views, proof), each with its link. A thing you may not
   see is counted, never named. Its parts are read a page at a time:
   `SW-12#parts`, `SW-12#notes`, `SW-12#history`, `SW-12#links`, `SW-12#files`.
+  A stale item's card says what moved, each with its link (`stale:`),
+  and `SW-12#footing` lists what its approval rests on and what moved
+  since. Its owner says it still holds, or sends it back to `shaping`.
 - An item's page shows the same: its parent chain in the breadcrumb, a
   Parts section with a bar of done of total, and a Links section. Its plan,
   `/w/<workspace>/work/SW-12/plan`, is the roadmap (lanes, timeline, path)

@@ -293,7 +293,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   }
   if (refusal) return proposeRevision(ctx, p, row, { patch: v, fields, links, refusal }, (tx, message, what, details) => remember(ctx, tx, p, row.id, message, what, details));
   await ctx.db.transaction(async (tx) => {
-    await updateDecisionRow(tx, row.id, fields);
+    await updateDecisionRow(tx, row.id, fields, !!v.minor);
     if (links) await setLinks(tx, p.orgId, row.id, links);
     // A promotion or a revision waits only while the record stands accepted (VAN-3073, VAN-3087).
     if (row.promotion && status !== 'accepted') await setPromotion(tx, row.id, null);

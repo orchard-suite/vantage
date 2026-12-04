@@ -9,7 +9,7 @@ import { docPages, docText, documentFiles, MapAssetSource, parseDeck, splitAway,
 import { documentCites, type Cite } from '../decisions/citations.ts';
 import { loadedSources, loadStored, searchText, type ImportMap } from '../documents/model.ts';
 import { documentForm, documentParts, type DocumentForm } from '../documents/form.ts';
-import type { Part } from '../identity/things.ts';
+import { boxHash, type Part } from '../identity/things.ts';
 
 export interface SaveFacts {
   readonly title: string | undefined;
@@ -100,7 +100,7 @@ function holdings(model: Model, assets: AssetSource): string[] {
 
 /** The parts a version holds: every view and box, each page file, and each page's headings. */
 export function partsOf(model: Model, assets: AssetSource): Part[] {
-  const out: Part[] = [...[...model.nodes.keys()].map((name): Part => ({ kind: 'box', name }))];
+  const out: Part[] = [...[...model.nodes.values()].map((n): Part => ({ kind: 'box', name: n.id, hash: boxHash(n) }))];
   const files = new Map<string, string>();
   for (const v of model.views) {
     const file = v.kind === 'doc' && v.text === undefined ? v.file : undefined;

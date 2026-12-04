@@ -221,8 +221,10 @@ work, and open insights below, and names the read for each part.
   (`<KIND>#critical-path`);
 - items no proof has moved in a long time while `now`;
 - on the work kind below: its `#backlog` (approved, with no horizon and
-  no milestone), `#stale`, and `#blocked` items, each with the one
-  change that would move it;
+  no milestone), `#stale` (something its approval rests on moved since:
+  its owner says it still holds or sends it back to be shaped),
+  `#quiet` (no event in a long time), and `#blocked` items, each with
+  the one change that would move it;
 - `#unreported` items on each level: their commits all shipped, but
   nobody reported them done, so no release will move them; each needs
   its owner to report it done or say what is left;

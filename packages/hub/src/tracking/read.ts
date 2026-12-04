@@ -4,6 +4,8 @@
  * files are parts read in pages. A list is asked for by field and by page,
  * filled after the access check in its own query, and answers its total.
  */
+import { accessibleWorkspaces } from '../authz.ts';
+import { movedUnder, staleCard, type StaleCard } from './footing-read.ts';
 import { TIME_SEEN, timeSeenBy } from './time-seen.ts';
 import { readerOf } from '../authz.ts';
 import type { AppContext } from '../context.ts';
@@ -87,6 +89,8 @@ export interface Card {
   readonly grade?: Grade;
   /** Done on a person's word, and the proof it names has not certified it yet (VAN-3079). */
   readonly awaitsProof?: boolean;
+  /** What moved under an approved item since its approval (VAN-3111), each named with its link; absent while nothing did. */
+  readonly stale?: StaleCard;
   /** The live run: which agent works it, for whom, until when, while the claim holds. */
   readonly claim?: string;
   /** The same run for its page: who works it, the instant the claim ends, and, for a run whose bridge beats (VAN-3080), when it was last heard. */
@@ -177,6 +181,13 @@ async function resumeOf(ctx: AppContext, item: ItemState): Promise<{ resume: { a
   return { resume: { agent: (await agentLabels(ctx.dbRead, [r.agentId])).get(r.agentId) ?? 'its agent', until: r.until } };
 }
 
+/** What moved under a stale item, as its card says it. */
+async function staleOf(ctx: AppContext, p: Principal, item: ItemState): Promise<{ stale?: StaleCard }> {
+  if (!item.footing) return {};
+  const m = await movedUnder(ctx, item, new Set((await accessibleWorkspaces(ctx.db, p)).map((w) => w.id)));
+  return m.moved.length || m.hidden ? { stale: staleCard(m) } : {};
+}
+
 /** One item's card; `parts` caps the parts it lists, a page by default. */
 export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: number = PART_PAGE): Promise<Card> {
   const { item, kind } = f;
@@ -222,6 +233,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     ...(item.attested ? { attested: item.attested } : {}),
     ...(item.grade ? { grade: item.grade } : {}),
     ...(item.grade && item.grade !== 'proven' && (await hasFact(ctx.db, item.id, 'unproven')) ? { awaitsProof: true } : {}),
+    ...(await staleOf(ctx, p, item)),
     ...(await claimOf(ctx, item)),
     ...(await resumeOf(ctx, item)),
     runs: item.runs,

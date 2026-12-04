@@ -17,7 +17,8 @@ import { findItem } from './access.ts';
 import { kindByPrefix } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { answered, append, lockFeed, stateById } from './store.ts';
-import { blank, type EventData } from './state.ts';
+import type { EventData } from './state.ts';
+import { blank } from './blank.ts';
 import { actorOf, type WriteAnswer } from './write.ts';
 
 /** Saves a kind's file: the document that holds the kind, made or changed. A module loads only its own kinds, into its own workspace. */

@@ -49,7 +49,8 @@ lifecycle moves it through, and the people and runs that hold it. Read
    by every call you make on the item. Never send a heartbeat yourself.
    If the claim is refused, another run holds the item, even when it acts
    for the same person, or it is held for the agent whose run stopped on
-   it: take the next card.
+   it, or the item is stale (what its approval rests on moved since; the
+   refusal names what moved, and its owner decides): take the next card.
    A claim after a run that did not finish answers a resume card: how it
    ended, its git branch and commit, its notes, and its handoff. Start
    from where it stood.
@@ -112,8 +113,10 @@ you; these are the ones that differ:
 - **There is no waiting state.** `ask` is refused on the base; put the
   question in a note and name the owner (`@ada@example.com`). An item
   that waits on another links `waits-on`, and the hub shows it blocked.
-- Backlog, stale, and blocked are facts the hub works out:
-  `vantage_outline SW#blocked` lists them. Nobody sets one.
+- Backlog, stale, quiet, and blocked are facts the hub works out:
+  `vantage_outline SW#blocked` lists them. Nobody sets one. Stale means
+  something the approval rests on moved since (`SW-12#footing` says
+  what); quiet means no event for the kind's `stale_days`.
 
 ## While you work
 
