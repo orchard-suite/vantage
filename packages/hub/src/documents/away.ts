@@ -28,7 +28,12 @@ export interface AwayData {
 /** `[[map>`, `node:map>`, `view:map>`: a reference into another document, as a page or a slide writes it; `beside: map>` is the picture a page walks (VAN-3110). */
 const MENTION = /(?:\[\[|\b(?:node|view):|\bbeside:[ \t]*["']?)([a-z0-9][a-z0-9-]*)>/gi;
 
-/** The slugs of the other documents a version's pages and decks name. */
+/** The docs contract of a document's text: `docs:` and the lines under it. */
+const CONTRACT_BLOCK = /^docs:.*(?:\n(?:[ \t]+.*|[ \t]*))*/m;
+/** A page the contract asks for in another document, as `document>page`. */
+const ASKED = /(?:^|[\s\["',-])([a-z0-9][a-z0-9-]*)>[a-z0-9]/gi;
+
+/** The slugs of the other documents a version's pages and decks name, and of those its docs contract asks a page of. */
 export function awaySlugs(yaml: string, files: Readonly<Record<string, Uint8Array>>): string[] {
   const out = new Set<string>();
   const scan = (text: string): void => {
@@ -36,6 +41,7 @@ export function awaySlugs(yaml: string, files: Readonly<Record<string, Uint8Arra
   };
   // A short page or deck may sit in the YAML as `text:`.
   scan(yaml);
+  for (const m of (CONTRACT_BLOCK.exec(yaml)?.[0] ?? '').matchAll(ASKED)) out.add(m[1]!.toLowerCase());
   for (const [path, bytes] of Object.entries(files)) if (/\.md$/i.test(path)) scan(new TextDecoder().decode(bytes));
   return [...out].sort();
 }

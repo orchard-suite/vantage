@@ -28,6 +28,13 @@ function here(refs: readonly string[], self: string): string[] {
   });
 }
 
+/** A view a section shows, in this document's words: its own id here, `document>view` anywhere else. */
+function shown(ref: string, self: string, document: string): string {
+  const at = splitAway(ref);
+  if (!at) return `${document}>${ref}`;
+  return at.document === self ? at.ref : ref;
+}
+
 /** The pages of other documents the contract counts, each by `document>view`. */
 export function readerPages(model: Model, away: AwaySource | undefined, pagesOf: (model: Model, document: string) => ReadonlyMap<string, DocPage>): Map<string, ReaderPage> {
   const out = new Map<string, ReaderPage>();
@@ -43,7 +50,8 @@ export function readerPages(model: Model, away: AwaySource | undefined, pagesOf:
       if (!page) continue;
       const id = `${document}>${v.id}`;
       const walks = v.kind === 'doc' && v.beside !== undefined && splitAway(v.beside)?.document === self;
-      const sections = page.sections.map((s) => ({ ...s, nodes: here(s.nodes, self), views: here(s.views, self) }));
+      // A section's boxes are this document's; a view it shows counts wherever it is, as it did when the page was a view here.
+      const sections = page.sections.map((s) => ({ ...s, nodes: here(s.nodes, self), views: s.views.map((r) => shown(r, self, document)) }));
       const nodes = page.away.flatMap((m) => (m.document === self && m.kind === 'box' ? [m.id] : []));
       if (!walks && !asked.has(id) && !nodes.length) continue;
       const tied = new Set(theirs.evidence.map((e) => e.to).filter((to) => to === v.id || to.startsWith(`${v.id}#`)));
