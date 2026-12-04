@@ -2721,7 +2721,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   milestone runs through `waits-on` links and parts with each item's
   slack. Forecasts are cached per organization against the feed's last
   position, the day, and the release that made them, and never write an item's dates. Agents read them at
-  `<key>#forecast`, `<KIND>#flow`, and `<KIND>#critical-path`; the
+  `<key>#forecast`, `<KIND>#flow`, and `<KIND>#critical-path`, and what
+  each size took in run records at `<KIND>#sizes` (VAN-0007); the
   proposal diff reads them before and after; the item page and the
   timeline show the range (VAN-3030).
 - **Insights.** A shipped kind, `insight` (VAN-3032): a finding with its
@@ -2730,7 +2731,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `packages/hub/src/insights/detectors/`, each a pure function from the
   facts the hub gathers (waits on outside tickets, agents' runs, and from the counted facts run spend, items
   that came back, and waits per scope and week, the forecast's
-  milestones, work under way, refused standard editions) with fixture
+  milestones, work under way, refused standard editions, and what each
+  size of a kind took in run records) with fixture
   tests. They run after events, once per burst, and nightly as a net that
   reports what no event raised. A retired detector is named with why, and
   a full run dismisses what it left open with that reason. A person's
@@ -2771,7 +2773,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   outline and read and never written (VAN-0003, VAN-5002): its outcome
   and owner, the roadmap by horizon, milestones with forecasts, the
   critical path and slack, chains held by an open wait, overdue and aging
-  work, questions and reviews waiting on people, open risks by exposure,
+  work, open work past one run, questions and reviews waiting on people, open risks by exposure,
   untriaged requests, proposals waiting, open insights, departures from
   the scope's standard, and agent load and spend, inside
   `BUDGET.programChars`. Each part reads whole at `#<part>` and is named

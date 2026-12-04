@@ -96,7 +96,9 @@ Each step is a proposal the person can change, never a silent choice.
    across a service and its pages; `XL` architecture across several
    surfaces. Work people do by hand is sized by its owner, never on these
    bands. A parent's size is its parts', so a parent with parts carries
-   none. With nothing better: an undecomposed outcome is `XL`.
+   none. Read `<WORKKIND>#sizes` first: what each size took in runs
+   there. A size most of whose items took more than one run no longer
+   fits one sitting; size down, or split. With nothing better: an undecomposed outcome is `XL`.
 5. **Break up every `XL`.** It is an outcome wearing a task's name.
    Propose its parts, in the kind below, as rows of the table you show,
    each sized. Propose them even while its outcome is still a question:
@@ -218,6 +220,9 @@ work, and open insights below, and names the read for each part.
 - items with no outcome, or an outcome no one outside could check;
 - `now` items with no size, or with no parts when they are `L` or `XL`;
 - an `XL` with no parts;
+- open items past one run (`program/<scope>#overruns`), and sizes that
+  no longer fit one sitting (`<WORKKIND>#sizes`, a `size-overrun`
+  insight), each with the split or the resize that would fix it;
 - a `waits-on` that loops, or points at something dropped or shipped late;
 - a `now` item waiting on a `later` one, or placed before an item it
   waits on;

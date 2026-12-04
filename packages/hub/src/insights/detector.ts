@@ -164,6 +164,18 @@ export interface ScopeWaits {
   readonly waitsBefore: number;
 }
 
+/** One size of one kind in one scope, over its items finished lately with a run record (VAN-0007). */
+export interface SizeFit {
+  readonly scope: string | null;
+  readonly kind: string;
+  readonly size: string;
+  readonly finished: number;
+  /** How many took more than one run. */
+  readonly over: number;
+  /** Those that took the most runs, most first. */
+  readonly worst: readonly { readonly key: string; readonly runs: number }[];
+}
+
 /** What the detectors read, gathered once per run for one organization. */
 export interface Facts {
   readonly today: string;
@@ -178,6 +190,7 @@ export interface Facts {
   readonly lostStewards: readonly LostSteward[];
   readonly stale: readonly StaleRef[];
   readonly doubles: readonly DoubleKind[];
+  readonly sizes: readonly SizeFit[];
 }
 
 export interface Detector {

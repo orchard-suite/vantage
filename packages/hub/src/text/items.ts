@@ -41,6 +41,7 @@ import { measurePart, towardPart } from './goal-text.ts';
 import { trackerName } from '../tracking/mirrored.ts';
 import { frontierOf, frontierText } from '../tracking/frontier.ts';
 import { criteriaOf, criteriaText } from '../tracking/criteria.ts';
+import { sizesOf, sizesText } from '../tracking/sizes.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 
@@ -141,6 +142,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
   const def = kind.definition;
   if (part === 'flow') return kindFlow(ctx, kind);
   if (part === 'critical-path') return kindCriticalPath(ctx, p, kind);
+  if (part === 'sizes') return sizesText(kind.prefix, def, await sizesOf(ctx, p, kind));
   const within = (await kindsFor(ctx, p)).filter((k) => k.prefix !== kind.prefix && k.definition.parts.includes(kind.prefix)).map((k) => k.prefix);
   const filter: { state?: string; class?: (typeof def.states)[number]['class']; labels?: Record<string, string>; due?: DueFilter; fact?: Fact; year?: number } = {};
   const goal = isGoal(def);
@@ -175,6 +177,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
     `query: vantage_outline "?kind: ${kind.prefix} owner: me state: open" names any set of its items; guide#queries`,
     ...(goal ? [`years: ${kind.prefix}#${new Date().getUTCFullYear()} lists one year's goals (a year label, or a period that reaches into it); <key>#measure its measures, <key>#toward what works toward it, <key>#parts its children`] : []),
     `flow and forecast: ${kind.prefix}#flow (cycle time and throughput, by owner and agent), ${kind.prefix}#critical-path (to each milestone, with slack), <key>#forecast (one item)`,
+    ...(def.labels.some((l) => l.name === 'size') ? [`sizes: ${kind.prefix}#sizes (what each size took in runs, and open items past one run)`] : []),
   ];
   const page = await findItems(ctx, p, { kinds: [kind.prefix], ...filter, limit: 40 });
   lines.push('', `items${part ? ` in ${part}` : ''}, ${orderWords(def)} (${n(page.total)}):`, ...page.rows.map(rowLine));

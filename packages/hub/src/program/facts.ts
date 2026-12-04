@@ -85,6 +85,8 @@ export interface ProgramFacts {
   readonly waits: Page<ItemLine>;
   readonly overdue: Page<ItemLine>;
   readonly aging: Page<ItemLine>;
+  /** Open work that took more than one run, the most first (VAN-0007): a size promises one sitting. */
+  readonly overruns: Page<ItemLine>;
   /** Shipped work nobody reported done, which no release will move (VAN-3071). */
   readonly unreported: Page<ItemLine>;
   /** Done on a person's word, waiting on proof it names that has not certified it (VAN-3079). */
@@ -193,6 +195,11 @@ async function late(ctx: AppContext, w: Where, today: string): Promise<{ overdue
   };
 }
 
+async function overruns(ctx: AppContext, w: Where): Promise<Page<ItemLine>> {
+  const r = await page(ctx, w, ITEMS, `${OPEN} and ${WORK} and i.runs > 1`, 'i.runs desc, i.key', `${BASIC}, i.runs, i.labels ->> 'size' as size`);
+  return { rows: r.rows.map((x) => line(x, `${Number(x['runs'])} runs${x['size'] ? `, sized ${String(x['size'])}` : ', no size'}`)), total: r.total };
+}
+
 async function unreported(ctx: AppContext, w: Where, today: string): Promise<Page<ItemLine>> {
   const r = await page(ctx, w, ITEMS, factWhere('unreported'), 'i.state_since, i.key', `${BASIC}, i.state_since`);
   return { rows: r.rows.map((x) => line(x, `released, not reported done, ${days(x['state_since'], today)} days in ${String(x['state'])}`)), total: r.total };
@@ -245,11 +252,12 @@ async function agents(ctx: AppContext, w: Where): Promise<ProgramFacts['agents']
 export async function programFacts(ctx: AppContext, p: Principal, scope: string, now = new Date()): Promise<ProgramFacts> {
   const today = dayOf(now);
   const w = await inScope(ctx, p, scope);
-  const [road, ms, wait, lateWork, shipped, uncertified, ask, props, risks, requests, insights, dep, load] = await Promise.all([
+  const [road, ms, wait, lateWork, over, shipped, uncertified, ask, props, risks, requests, insights, dep, load] = await Promise.all([
     roadmap(ctx, w),
     milestones(ctx, p, w, today),
     waits(ctx, w),
     late(ctx, w, today),
+    overruns(ctx, w),
     unreported(ctx, w, today),
     unproven(ctx, w, today),
     asks(ctx, w, today),
@@ -260,5 +268,5 @@ export async function programFacts(ctx: AppContext, p: Principal, scope: string,
     departures(ctx, p.orgId, scope, today),
     agents(ctx, w),
   ]);
-  return { today, roadmap: road, milestones: ms, waits: wait, overdue: lateWork.overdue, aging: lateWork.aging, unreported: shipped, unproven: uncertified, asks: ask, proposals: props, risks, requests, insights, departures: dep, agents: load };
+  return { today, roadmap: road, milestones: ms, waits: wait, overdue: lateWork.overdue, aging: lateWork.aging, overruns: over, unreported: shipped, unproven: uncertified, asks: ask, proposals: props, risks, requests, insights, departures: dep, agents: load };
 }

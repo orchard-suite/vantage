@@ -1,0 +1,72 @@
+/** Sizes against runs (VAN-0007): what each size took, read from the run records, in a kind's read, the insights, and the program read. */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { testApp, type TestApp } from '../testing.ts';
+import { replaceScopes } from '../scopes/repo.ts';
+import type { Principal } from '../auth/principal.ts';
+import { gatherFacts } from '../insights/facts.ts';
+import { sizeOverrun } from '../insights/detectors/size-overrun.ts';
+import { read } from '../text/read.ts';
+import { outline } from '../text/outline.ts';
+import { parseAddress } from '../text/address.ts';
+import { move, put } from './write.ts';
+import { claim, finish } from './work.ts';
+
+const opened: TestApp[] = [];
+afterEach(async () => {
+  for (const t of opened.splice(0)) await t.ctx.db.close();
+});
+
+const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
+
+async function world() {
+  const t = await testApp();
+  opened.push(t);
+  const ada = await t.bearer('ada');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
+  await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [{ id: 'payments', name: 'Payments', kind: 'program', steward: 'ada@example.com', facets: [], profile: {}, topics: {} }]);
+  return { t, p: ada.principal };
+}
+
+let n = 0;
+/** One sitting on an item: a claim and a run record, and the move it ends with. */
+async function sitting(t: TestApp, p: Principal, key: string, to?: string): Promise<void> {
+  await claim(t.ctx, p, key, undefined, `c${n++}`);
+  await finish(t.ctx, p, key, { ...(to ? { move: to } : {}), run: { summary: 'Worked it.', proof: [] } }, `f${n++}`);
+}
+
+/** An item of a size worked over `runs` sittings, done when `done`. */
+async function worked(t: TestApp, p: Principal, size: string, runs: number, done = true): Promise<string> {
+  const key = (await put(t.ctx, p, { kind: 'SW', title: `A ${size} change, ${runs} runs`, labels: { size }, scope: 'payments' }, `p${n++}`)).key;
+  await move(t.ctx, p, key, { to: 'doing' }, `m${n++}`);
+  for (let i = 1; i <= runs; i++) await sitting(t, p, key, done && i === runs ? 'done' : undefined);
+  return key;
+}
+
+describe('sizes against runs', () => {
+  test('a kind reads what each size took, flags one most of whose items took more than one run, and names open items past one', async () => {
+    const { t, p } = await world();
+    for (const runs of [1, 2, 2, 3, 3]) await worked(t, p, 'small', runs);
+    for (const runs of [1, 1, 1, 1, 2]) await worked(t, p, 'medium', runs);
+    const open = await worked(t, p, 'large', 2, false);
+    const sizes = await outline(t.ctx, p, parseAddress('SW#sizes'));
+    expect(sizes).toContain('small: 5 finished, 4 took more than one run, median 2; most take more than one');
+    expect(sizes).toContain('medium: 5 finished, 1 took more than one run, median 1\n');
+    expect(sizes).toContain(`large: 0 finished, 0 took more than one run\n  ${open}  doing  2 runs`);
+    expect(await outline(t.ctx, p, parseAddress('SW'))).toContain('sizes: SW#sizes');
+
+    const found = sizeOverrun.detect(await gatherFacts(t.ctx.db, p.orgId));
+    expect(found.map((f) => [f.subject, f.title])).toEqual([['payments:SW:small', '4 of 5 SW items sized small took more than one run']]);
+    expect(found[0]!.evidence.slice(1).map((e) => e.line)).toEqual(['SW-4 took 3 runs', 'SW-5 took 3 runs', 'SW-2 took 2 runs', 'SW-3 took 2 runs']);
+
+    const program = (await read(t.ctx, p, ['program/payments#overruns'])).text;
+    expect(program).toContain('1 item still open after more than one run');
+    expect(program).toContain(`${open}](http://hub.test/w/ada/work/${open}) A large change, 2 runs (doing): 2 runs, sized large`);
+  });
+
+  test('a kind whose sized items have no run record yet says so', async () => {
+    const { t, p } = await world();
+    await put(t.ctx, p, { kind: 'SW', title: 'Not run yet', labels: { size: 'small' } }, 'x1');
+    expect(await outline(t.ctx, p, parseAddress('SW#sizes'))).toContain('none yet: no sized item has a run record');
+  });
+});

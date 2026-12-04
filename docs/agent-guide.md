@@ -4805,6 +4805,12 @@ anyone for an estimate.
   that is sooner, per kind, per owner, and per agent (an item counts for
   every agent that claimed it), with the 50th and 85th percentiles. Read a
   kind's flow, by owner and agent: `vantage_outline PLAN#flow`.
+- **Sizes against runs.** A size promises an item fits one sitting
+  (VAN-0007), and each run record (`finish`) counts on the item.
+  `vantage_outline SW#sizes` reads, for each size of the kind, how many
+  items finished in the last 90 days with a run record, how many took
+  more than one run and the median, and the open items already past
+  one. Read it before you size new work.
   Milestones, risks, requests, proposals, and insights are not work a
   lane finishes; flow and forecasts leave them out.
 - **An item's forecast.** Every open work item gets a range, `50% by
@@ -4902,6 +4908,11 @@ views: []
   - `run-trouble`: an agent's runs on one item came to nothing three
     times since it last moved (a claim that lapsed or was let go with no
     run record, or a run record with no proof);
+  - `size-overrun`: most of a kind's items of one size finished in a
+    scope in the last 90 days (five or more, with a run record) took
+    more than one run. A size promises one sitting; its act is to split
+    items of that size, or change what the size means there. It ends
+    on its own once the share falls back;
   - `spend-rise`: the week under way's run cost on a scope is more than
     half again the mean of the four weeks before, and more than any of
     them;
@@ -5019,7 +5030,8 @@ A program is a scope in the tree. Start from one read, at
   owner; the roadmap by horizon with each item's state; milestones on
   track or at risk with their forecasts; the critical path and its
   slack; chains held by an open wait; overdue and aging work (in
-  progress with no move for 14 days); questions and reviews waiting on
+  progress with no move for 14 days); open work that took more than
+  one run (a size promises one sitting); questions and reviews waiting on
   people; open risks by exposure; requests not triaged; proposals
   waiting; open insights; departures from the scope's standard (lines
   refused for a departure, and exceptions in force); and agent load and
@@ -5031,7 +5043,7 @@ A program is a scope in the tree. Start from one read, at
   program/<scope>#<part>`, which answers the part whole (up to 20 rows a
   list, with its total and the call that reads past it). The parts:
   `#outcome`, `#roadmap`, `#milestones`, `#critical-path`, `#waits`,
-  `#late`, `#unreported`, `#unproven`, `#asks`, `#risks`, `#requests`, `#proposals`, `#insights`,
+  `#late`, `#overruns`, `#unreported`, `#unproven`, `#asks`, `#risks`, `#requests`, `#proposals`, `#insights`,
   `#standard`, `#agents`, `#programs`, and `#since`. On a large program
   the card gives up rows, never a part.
 - **At any level.** A department or the organization is read the same
