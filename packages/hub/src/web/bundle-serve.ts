@@ -28,7 +28,7 @@ import type { ResolvedDocument } from './resolve.ts';
 import { mayDeleteDocument } from '../authz.ts';
 import { artifact, headVersion, versionById, type ArtifactRow, type VersionRow } from '../documents/repo.ts';
 import { isGzipKey, plainBytes, storedBundle, storedEntry, type StoredFile } from '../documents/derived.ts';
-import { HttpError, notFound } from '../http.ts';
+import { BUNDLE_POLICY, HttpError, notFound } from '../http.ts';
 import { renderInput, renderState } from '../worker/artifacts.ts';
 import { kitForView, type LayoutKit } from '@vantage/render';
 import { enqueueDraw } from '../worker/jobs.ts';
@@ -107,7 +107,7 @@ export async function fileResponse(ctx: AppContext, c: Context<HubEnv>, resolved
   const row = (await documentFile(ctx.dbRead, resolved.document.id, hash)) ?? (await documentFile(ctx.db, resolved.document.id, hash));
   const bytes = row ? await ctx.blob.get(row.blob_key) : undefined;
   if (!row || !bytes) throw notFound('file');
-  return c.body(new Uint8Array(bytes), 200, { 'content-type': row.content_type, 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox" });
+  return c.body(new Uint8Array(bytes), 200, { 'content-type': row.content_type, 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': BUNDLE_POLICY });
 }
 
 /**

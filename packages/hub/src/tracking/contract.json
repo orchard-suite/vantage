@@ -256,6 +256,7 @@
       "tests",
       "evidence",
       "files",
+      "report",
       "seconds",
       "cost"
     ]
@@ -397,6 +398,16 @@
   {
     "method": "get",
     "path": "/items/:item/files/:id",
+    "params": [
+      "item",
+      "id"
+    ],
+    "query": [],
+    "body": []
+  },
+  {
+    "method": "get",
+    "path": "/items/:item/files/:id/view",
     "params": [
       "item",
       "id"

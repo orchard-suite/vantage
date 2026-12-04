@@ -190,6 +190,8 @@ export interface RunEnd {
   readonly evidence?: readonly Evidence[];
   /** File ids on the item: screenshots and other proof. */
   readonly files?: readonly string[];
+  /** The one of its files that is the run's summary page (VAN-3113); `summary` stays the run's words. */
+  readonly report?: string;
   readonly seconds?: number;
   readonly cost?: { readonly amount: number; readonly currency: string; readonly tokens?: number };
 }

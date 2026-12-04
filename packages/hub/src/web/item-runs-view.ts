@@ -45,7 +45,10 @@ function stepsHtml(r: Round): string {
   return earlier || steps ? `<ol class="run-steps">${earlier}${steps}</ol>` : '';
 }
 
-function endHtml(r: Round): string {
+/** The run's summary page, opened in place (VAN-3113), as the first of its links. */
+const summaryLink = (api: string, id: string): string => `<a class="btn sm" href="${escapeHtml(`${api}/files/${encodeURIComponent(id)}/view`)}" target="_blank" rel="noopener">${ico('book', 13)}Summary</a>`;
+
+function endHtml(r: Round, api: string): string {
   const e = r.end;
   if (!e) return '';
   const facts = [
@@ -53,14 +56,14 @@ function endHtml(r: Round): string {
     e.seconds !== undefined ? `${Math.max(1, Math.round(e.seconds / 60))} min` : '',
     e.cost ? `${e.cost.amount.toFixed(2)} ${e.cost.currency}` : '',
   ].filter(Boolean);
-  const links = (['commits', 'pulls', 'pipelines'] as const).flatMap((k) => (e[k] ?? []).map((l) => `<code>${escapeHtml(l)}</code>`));
+  const links = [...(e.report ? [summaryLink(api, e.report)] : []), ...(['commits', 'pulls', 'pipelines'] as const).flatMap((k) => (e[k] ?? []).map((l) => `<code>${escapeHtml(l)}</code>`))];
   const evidence = e.evidence?.length ? `<ul class="run-evidence">${e.evidence.map((x) => `<li class="${x.proof.length ? 'run-ok' : 'run-bad'}"><span>${escapeHtml(x.line)}</span><small>${x.proof.length ? x.proof.map(escapeHtml).join(', ') : 'no evidence yet'}</small></li>`).join('')}</ul>` : '';
   return `<p class="run-end"><b>${escapeHtml(`${RUN_ENDED[e.outcome][0]!.toUpperCase()}${RUN_ENDED[e.outcome].slice(1)}`)}</b>${facts.length ? ` <span>${escapeHtml(facts.join(', '))}</span>` : ''}</p>${e.summary ? `<p>${escapeHtml(e.summary)}</p>` : ''}${links.length ? `<p class="run-links">${links.join(' ')}</p>` : ''}${evidence}`;
 }
 
-function roundHtml(r: Round): string {
+function roundHtml(r: Round, api: string): string {
   const acted = r.acted ? `<p class="run-acted">${escapeHtml(`${RUN_ACTED[r.acted.act][0]!.toUpperCase()}${RUN_ACTED[r.acted.act].slice(1)} by ${r.acted.by}, ${whenText(r.acted.at)}`)}</p>` : '';
-  return `<div class="run-round"><p class="run-head">${ico('play', 13)}<b>Try ${r.round}</b> <span>${escapeHtml(`${r.agent ? `${r.agent}, ` : ''}started ${whenText(r.at)}`)}</span>${r.end ? '' : ' <span class="pill">Working</span>'}</p>${stepsHtml(r)}${endHtml(r)}${acted}</div>`;
+  return `<div class="run-round"><p class="run-head">${ico('play', 13)}<b>Try ${r.round}</b> <span>${escapeHtml(`${r.agent ? `${r.agent}, ` : ''}started ${whenText(r.at)}`)}</span>${r.end ? '' : ' <span class="pill">Working</span>'}</p>${stepsHtml(r)}${endHtml(r, api)}${acted}</div>`;
 }
 
 /** What a run that ended asking for a person needs: why, and retry, refine, and withdraw. */
@@ -84,9 +87,9 @@ function askHtml(p: RunsPanel): string {
 export function runsSection(p: RunsPanel): string {
   if (!p.rounds.length && !p.question) return '';
   const [newest, ...earlier] = p.rounds;
-  const folded = earlier.length ? `<details class="run-earlier"><summary>${ico('chevron', 12)}Earlier tries <span>${p.total - 1}</span></summary>${earlier.map(roundHtml).join('')}</details>` : '';
+  const folded = earlier.length ? `<details class="run-earlier"><summary>${ico('chevron', 12)}Earlier tries <span>${p.total - 1}</span></summary>${earlier.map((r) => roundHtml(r, p.api)).join('')}</details>` : '';
   const write = p.author && p.rounds.length ? say(p.api, '/notes', { to: 'run' }, 'run-note', p.live?.outcome === null ? 'Write to the agent' : "Write to the agent's next try", 'Send to the agent') : '';
-  return `<section class="cs-card item-runs" id="runs" aria-labelledby="w-runs"><h2 id="w-runs">Agent runs</h2>${needsHtml(p)}${askHtml(p)}${newest ? roundHtml(newest) : ''}${write}${folded}</section>`;
+  return `<section class="cs-card item-runs" id="runs" aria-labelledby="w-runs"><h2 id="w-runs">Agent runs</h2>${needsHtml(p)}${askHtml(p)}${newest ? roundHtml(newest, p.api) : ''}${write}${folded}</section>`;
 }
 
 /** The agent templates the owner may hand the item to, as a menu of the act; nothing when it offers none. */

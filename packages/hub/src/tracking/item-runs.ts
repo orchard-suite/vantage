@@ -79,6 +79,7 @@ export function roundText(r: Round): string[] {
     ? [
         `  ended ${e.outcome} ${e.at}${e.retry === false ? ', trying again will not help' : e.retry ? ', trying again may help' : ''}${e.seconds !== undefined ? `, ${Math.round(e.seconds)}s` : ''}${e.cost ? `, cost ${e.cost.amount.toFixed(2)} ${e.cost.currency}${e.cost.tokens !== undefined ? `, ${e.cost.tokens} tokens` : ''}` : ''}`,
         ...(e.summary ? [`  summary: ${e.summary}`] : []),
+        ...(e.report ? [`  report: ${e.report}, its summary page`] : []),
         ...(e.tests ? [`  tests: ${e.tests.passed} passed, ${e.tests.failed} failed`] : []),
         ...(['commits', 'pulls', 'pipelines', 'files'] as const).flatMap((k) => (e[k]?.length ? [`  ${k}: ${e[k]!.join(', ')}`] : [])),
         ...(e.evidence ?? []).map((x) => `  evidence: ${x.line}: ${x.proof.length ? x.proof.join(', ') : 'none yet'}`),

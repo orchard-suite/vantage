@@ -2362,7 +2362,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the item as events: started (runtime, agent, stage, lane, round,
   trigger), stepped (step, status, links), and ended (outcome, whether a
   retry can help, commits, pulls, pipelines, tests, evidence for each
-  done-when line, files, time, and cost), in one shape for every runtime
+  done-when line, files, the one file that is its summary page, time,
+  and cost), in one shape for every runtime
   (ORC-4007). The item folds its newest run. A note may be addressed to
   the run working it, or to its next round; a question may offer answers,
   and a person picks one, which moves the item back where it was asked; a

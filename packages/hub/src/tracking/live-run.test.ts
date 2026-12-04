@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { testApp } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
-import { HttpError } from '../http.ts';
+import { BUNDLE_POLICY, HttpError } from '../http.ts';
 import { findItem } from './access.ts';
 import { rebuild } from './store.ts';
 import { move, note, put } from './write.ts';
@@ -11,6 +11,7 @@ import { ask, claim } from './work.ts';
 import { actOnRun, answerQuestion, reportRun } from './live-run.ts';
 import { read } from '../text/read.ts';
 import { itemAgents } from '../web/item-runs-data.ts';
+import { runsSection } from '../web/item-runs-view.ts';
 import { grantStanding } from './standing-write.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 
@@ -131,5 +132,36 @@ describe('the live run on an item', () => {
     expect(got.delegation!.href).toBe(`/agents/${agentId}/delegations/1`);
     // The hub reads no catalog here, so it offers no template.
     expect(got.offer).toBeUndefined();
+  });
+  test("a run's end names one of its files as its summary page, which opens in place and runs nothing (VAN-3113)", async () => {
+    const { t, ada, runtime } = await seeded();
+    const page = '<!doctype html><title>Summary</title><style>p{color:teal}</style><p>Done.</p><img src="data:image/webp;base64,UklGRg==">';
+    const attach = async (name: string, type: string, body: string): Promise<string> => {
+      expect((await t.app.request(`/api/v1/items/SW-1/files?name=${name}`, { method: 'POST', headers: { ...ada.headers, 'content-type': type, 'idempotency-key': name }, body })).status).toBe(200);
+      return (await t.ctx.db.query<{ id: string }>('select id from item_files where name = $1', [name]))[0]!.id;
+    };
+    const summary = await attach('summary.html', 'text/html', page);
+    const log = await attach('build.log', 'text/plain', 'ok');
+    await reportRun(t.ctx, runtime, 'SW-1', { event: 'started', run: 'g-9', runtime: 'graft', trigger: 'person' }, 's1');
+    expect((await refusal(reportRun(t.ctx, runtime, 'SW-1', { event: 'ended', run: 'g-9', outcome: 'done', files: [log], report: summary }, 's2'))).message).toContain("not one of the run's files");
+    await reportRun(t.ctx, runtime, 'SW-1', { event: 'ended', run: 'g-9', outcome: 'done', summary: 'Built it.', files: [summary, log], report: summary }, 's3');
+    const f = await findItem(t.ctx, ada.principal, 'SW-1');
+    const runs = (await itemAgents(t.ctx, ada.principal, f, true)).runs;
+    expect(runs.rounds[0]!.end).toMatchObject({ summary: 'Built it.', report: summary });
+    // The panel shows Summary first among the run's links, opening the page in place.
+    const html = runsSection({ api: '/api/v1/items/SW-1', rounds: runs.rounds, total: runs.total, live: f.item.live, author: true });
+    expect(html).toContain(`href="/api/v1/items/SW-1/files/${summary}/view"`);
+    expect(html).toMatch(/<p class="run-links"><a class="btn sm" href="[^"]+\/view" target="_blank" rel="noopener"><svg[^]*?<\/svg>Summary<\/a>/);
+    expect((await read(t.ctx, ada.principal, ['SW-1#runs'])).text).toContain(`report: ${summary}, its summary page`);
+    // It opens under the bundle policy: its own styles and packed pictures, no script, no reach.
+    const opened = await t.app.request(`/api/v1/items/SW-1/files/${summary}/view`, { headers: ada.headers });
+    expect(opened.status).toBe(200);
+    expect(opened.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(opened.headers.get('content-security-policy')).toBe(BUNDLE_POLICY);
+    expect(opened.headers.get('content-disposition')).toStartWith('inline');
+    expect(await opened.text()).toBe(page);
+    // It still downloads; a file that is not HTML never opens in place.
+    expect((await t.app.request(`/api/v1/items/SW-1/files/${summary}`, { headers: ada.headers })).headers.get('content-disposition')).toStartWith('attachment');
+    expect((await t.app.request(`/api/v1/items/SW-1/files/${log}/view`, { headers: ada.headers })).status).toBe(415);
   });
 });

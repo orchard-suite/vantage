@@ -12,7 +12,7 @@ import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal, scopedDocumentById } from './common.ts';
-import { HttpError, badRequest } from '../http.ts';
+import { badRequest, BUNDLE_POLICY, HttpError } from '../http.ts';
 import { findItem } from '../tracking/access.ts';
 import { membersOf, openMoves } from '../tracking/gate.ts';
 import { bodyOf, cardOf, changes, describeKind, find, get, history, kindsFor, notes, planOf } from '../tracking/read.ts';
@@ -227,7 +227,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   });
 
   // The live run on an item (VAN-3065): a runtime reports it, and a person answers it and acts on how it ended.
-  reg.add({ method: 'post', path: '/items/:item/runs', summary: "report: a runtime's run on the item as it goes, one event at a time, in one shape for every runtime (ORC-4007). started: runtime, agent, stage, lane, round, trigger. stepped: step, status (started, done, failed, skipped), links. ended: outcome (done, failed, waiting, aborted, budget), retry (whether trying again can help), summary, commits, pulls, pipelines, tests, evidence [{line, proof}], files, seconds, cost. run names it, or the run header the session sends. Only an agent or a module reports", tag: 'items', params: ['item'], body: { event: 'started|stepped|ended', run: 'optional: the run id', runtime: 'started: the runtime, such as graft', agent: 'optional', stage: 'optional', lane: 'optional', round: 'optional: the next by default', trigger: 'optional: person, event, or clock', step: 'stepped: its name', status: 'stepped', links: 'optional', outcome: 'ended', retry: 'optional', summary: 'optional', commits: 'optional', pulls: 'optional', pipelines: 'optional', tests: 'optional: {passed, failed}', evidence: 'optional', files: 'optional: file ids on the item', seconds: 'optional', cost: 'optional: {amount, currency, tokens?}' }, auth: 'author' });
+  reg.add({ method: 'post', path: '/items/:item/runs', summary: "report: a runtime's run on the item as it goes, one event at a time, in one shape for every runtime (ORC-4007). started: runtime, agent, stage, lane, round, trigger. stepped: step, status (started, done, failed, skipped), links. ended: outcome (done, failed, waiting, aborted, budget), retry (whether trying again can help), summary, commits, pulls, pipelines, tests, evidence [{line, proof}], files, report (the one of its files that is its summary page), seconds, cost. run names it, or the run header the session sends. Only an agent or a module reports", tag: 'items', params: ['item'], body: { event: 'started|stepped|ended', run: 'optional: the run id', runtime: 'started: the runtime, such as graft', agent: 'optional', stage: 'optional', lane: 'optional', round: 'optional: the next by default', trigger: 'optional: person, event, or clock', step: 'stepped: its name', status: 'stepped', links: 'optional', outcome: 'ended', retry: 'optional', summary: 'optional', commits: 'optional', pulls: 'optional', pipelines: 'optional', tests: 'optional: {passed, failed}', evidence: 'optional', files: 'optional: file ids on the item', report: 'optional: one of files, the run\'s summary page', seconds: 'optional', cost: 'optional: {amount, currency, tokens?}' }, auth: 'author' });
   app.post('/items/:item/runs', async (c) => answer(c, await reportRun(ctx, principal(c), item(c), await body(c, RunReportSchema), idempotencyKey(c))));
   reg.add({ method: 'post', path: '/items/:item/answer', summary: 'answer: the question the item waits on, with one of the answers it offers (option), words (text), or both; the item moves back where it was asked from, which resumes the run. A person answers; an agent asks', tag: 'items', params: ['item'], body: { option: 'optional: one of the answers offered', text: 'optional: words' }, auth: 'viewer' });
   app.post('/items/:item/answer', async (c) => answer(c, await answerQuestion(ctx, principal(c), item(c), await body(c, AnswerBody), idempotencyKey(c))));
@@ -281,6 +281,17 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     const file = await ctx.blob.getStream(row.blob_key);
     if (!file) throw new HttpError(404, 'the file is gone from the store');
     return new Response(file.body, { headers: { 'content-type': mediaType(row.content_type), 'content-length': String(file.size), 'content-disposition': `attachment; filename="${row.name.replace(/"/g, '')}"` } });
+  });
+
+  reg.add({ method: 'get', path: '/items/:item/files/:id/view', summary: 'An HTML file on an item, opened in place (VAN-3113): served under the bundle policy, so nothing in it runs and it reaches nothing', tag: 'items', params: ['item', 'id'], auth: 'viewer' });
+  app.get('/items/:item/files/:id/view', async (c) => {
+    const f = await findItem(ctx, principal(c), item(c));
+    const row = (await ctx.db.query<{ name: string; content_type: string; blob_key: string }>('select name, content_type, blob_key from item_files where id = $1 and item_id = $2', [c.req.param('id'), f.item.id]))[0];
+    if (!row) throw new HttpError(404, 'no such file on this item');
+    if (mediaType(row.content_type) !== 'text/html') throw new HttpError(415, `${row.name} is not an HTML file; only an HTML file opens in place, and every file downloads at /items/${f.item.key}/files/${c.req.param('id')}`);
+    const file = await ctx.blob.getStream(row.blob_key);
+    if (!file) throw new HttpError(404, 'the file is gone from the store');
+    return new Response(file.body, { headers: { 'content-type': 'text/html; charset=utf-8', 'content-length': String(file.size), 'content-disposition': `inline; filename="${row.name.replace(/"/g, '')}"`, 'content-security-policy': BUNDLE_POLICY, 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-cache' } });
   });
 
   reg.add({ method: 'post', path: '/items/:item/links', summary: 'link: came-from, part-of, waits-on, relates to, or duplicates an item, toward a milestone or a goal, a box or a view (workspace/document#id), or a decision record; remove: true takes one away', tag: 'items', params: ['item'], body: { rel: 'came-from, part-of, waits-on, toward, relates, duplicates, box, view, or decision', target: 'what it links to', remove: 'optional', share: 'optional: a goal linked part-of a goal, its share of that parent, 0 to 100 (VAN-3104)' }, auth: 'author' });

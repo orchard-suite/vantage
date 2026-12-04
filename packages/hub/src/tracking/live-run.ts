@@ -41,6 +41,7 @@ export const RunReportSchema = z.discriminatedUnion('event', [
     tests: z.object({ passed: z.number().int().min(0), failed: z.number().int().min(0) }).strict().optional(),
     evidence: z.array(z.object({ line: z.string().trim().min(1).max(500), proof: links }).strict()).max(50).optional(),
     files: z.array(z.string().trim().min(1).max(100)).max(20).optional(),
+    report: z.string().trim().min(1).max(100).optional(),
     seconds: z.number().min(0).max(31_536_000).optional(),
     cost: z.object({ amount: z.number().min(0), currency: z.string().regex(/^[A-Z]{3}$/), tokens: z.number().int().min(0).optional() }).strict().optional(),
   }).strict(),
@@ -59,6 +60,7 @@ export async function reportRun(ctx: AppContext, p: Principal, ref: string, repo
   if (again) return again;
   const f = await findItem(ctx, p, ref);
   requireAuthor(f);
+  if (report.event === 'ended' && report.report !== undefined && !report.files?.includes(report.report)) throw badRequest(`report names ${report.report}, which is not one of the run's files; name it in files too`);
   const run = report.run ?? (p.run || (p.agent ? runOf(p) : undefined));
   if (!run) throw badRequest('name the run: run, or the run header your session sends');
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);

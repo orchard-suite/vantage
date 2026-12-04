@@ -3691,6 +3691,13 @@ with an `Idempotency-Key`:
   `evidence` for each done-when line (a line with proof ticks that
   criterion), `files` (ids of files on the item),
   `seconds`, and `cost`.
+- `report` names one of the end's `files` as the run's summary page
+  (VAN-3113): attach it to the item first, then name its id in both
+  `files` and `report`. The runs panel shows it as **Summary**, first
+  among the run's links, and opens an HTML page in place at
+  `/api/v1/items/<key>/files/<id>/view` under the bundle policy, so it
+  holds its own styles and pictures packed in as `data:` addresses and
+  runs no script. `summary` stays the run's words.
 - A run that ends `failed` or `budget` asks for a person. They retry it,
   refine it (a note to the next round, then retry), or withdraw it, with
   `POST /api/v1/items/<key>/runs/act` and `{"act": "retry"}`.
