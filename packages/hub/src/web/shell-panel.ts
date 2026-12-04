@@ -76,6 +76,8 @@ function spaceLines(c: Ctx, w: FrameWorkspace, s: ShellSpace | undefined, inner 
   const goals = (s?.kinds ?? []).filter((k) => k.goal);
   const regs = s?.registries ?? [];
   let h = line(ico('layers', 14), 'Room', base, n === 'room');
+  // The journal is a main line of a space that keeps one, never under More (VAN-2025).
+  if (s?.journal) h += line(ico('clock', 14), 'Journal', tab('journal'), n === 'part:journal');
   if (kinds.length === 1) h += line(ico('board', 14), kindLabel(kinds[0]!), tab('work', `&kind=${encodeURIComponent(kinds[0]!.prefix)}`), n === 'work' || n === `work:${kinds[0]!.prefix}`, kinds[0]!.count);
   else if (kinds.length > 1) {
     // Boards folds like More, open while the page is one of them.
@@ -95,7 +97,6 @@ function spaceLines(c: Ctx, w: FrameWorkspace, s: ShellSpace | undefined, inner 
   h += inner;
   const parts: [string, string][] = [
     ...(kinds.length ? ([['runs', 'Runs'], ['analytics', 'Analytics']] as [string, string][]) : []),
-    ...(s?.journal ? ([['journal', 'Journal']] as [string, string][]) : []),
     // Its members, connectors, publications, and activity are its settings, under the Settings nav (settings-nav.ts).
     ['settings', 'Settings'],
   ];

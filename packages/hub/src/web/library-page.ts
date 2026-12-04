@@ -110,14 +110,14 @@ function card(w: AccessibleWorkspace, d: HomeDocument, m: LibraryModel, folders:
   const del = mayDeleteDocument({ userId: m.userId, admin: m.admin }, w, d.createdBy);
   return `<li class="lc"><a class="cover" href="${url}" aria-label="Open ${escapeHtml(d.name)}"></a><div class="lc-thumb${pictured ? '' : ' none'}">${thumb}${statusPill(d)}</div>
 <div class="lc-body"><span class="lc-name">${ico(FORM_ICON[d.form], 14)}<span title="${escapeHtml(d.name)}">${escapeHtml(d.name)}</span></span><span class="lc-path">${escapeHtml(w.slug)}/${escapeHtml(d.slug)}</span><span class="lc-foot">${who ? `${personFace(who, 'sm')}<span class="nm">${escapeHtml(who.split(/\s+/)[0]!)}</span>` : ''}<span title="${clockOf(d.updatedAt)}">${when(d.updatedAt, m.now)}</span>${held ? `<span class="hide-s">${escapeHtml(held)}</span>` : ''}</span></div>
-<div class="lc-acts">${moreMenu(d, folders, del)}${starButton(d)}</div></li>`;
+<div class="lc-acts">${moreMenu(d, folders, del, w.kind === 'area' && w.owner_user_id === m.userId)}${starButton(d)}</div></li>`;
 }
 
 function row(w: AccessibleWorkspace, d: HomeDocument, m: LibraryModel, folders: readonly WorkspaceFolder[] | undefined): string {
   const url = docUrl(w, d);
   const who = d.author ?? d.owner;
   const del = mayDeleteDocument({ userId: m.userId, admin: m.admin }, w, d.createdBy);
-  return `<li class="lr"><a class="lr-main" href="${url}"><span class="lr-ico">${ico(FORM_ICON[d.form], 14)}</span><span class="lr-name">${escapeHtml(d.name)}</span><span class="lr-path hide-s">${escapeHtml(w.slug)}/${escapeHtml(d.slug)}</span><span class="lr-held hide-s">${escapeHtml(partsLabel(d.form, d.parts))}</span>${statusPill(d)}<span class="lr-who hide-s">${who ? personFace(who, 'sm') : ''}</span><span class="lr-when" title="${clockOf(d.updatedAt)}">${when(d.updatedAt, m.now)}</span></a>${moreMenu(d, folders, del)}${starButton(d)}</li>`;
+  return `<li class="lr"><a class="lr-main" href="${url}"><span class="lr-ico">${ico(FORM_ICON[d.form], 14)}</span><span class="lr-name">${escapeHtml(d.name)}</span><span class="lr-path hide-s">${escapeHtml(w.slug)}/${escapeHtml(d.slug)}</span><span class="lr-held hide-s">${escapeHtml(partsLabel(d.form, d.parts))}</span>${statusPill(d)}<span class="lr-who hide-s">${who ? personFace(who, 'sm') : ''}</span><span class="lr-when" title="${clockOf(d.updatedAt)}">${when(d.updatedAt, m.now)}</span></a>${moreMenu(d, folders, del, w.kind === 'area' && w.owner_user_id === m.userId)}${starButton(d)}</li>`;
 }
 
 /** One space's documents under its head: its tile, name, where it sits, how many, and the way into it. */

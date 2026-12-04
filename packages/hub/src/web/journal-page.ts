@@ -6,7 +6,7 @@
  * stands, and rolls back to any one; a rollback is a new version. Every
  * write goes through the journal routes under /api/v1.
  */
-import { renderDoc } from '@vantage/render';
+import { renderDoc, RESTRICTED_CSS } from '@vantage/render';
 import type { AppContext } from '../context.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import { clockOf, dayOf } from '../day.ts';
@@ -14,6 +14,7 @@ import { unifiedDiff } from '../documents/merge.ts';
 import { dayText, dayVersion, dayVersions, isDay, journalDays, type DayState, type DayVersion } from '../journal/store.ts';
 import { escapeHtml } from './html.ts';
 import { areaOf, ownSpace } from '../areas/area.ts';
+import { placedPassages, type PlacedPassage } from '../journal/passage.ts';
 import { ico } from './icons.ts';
 
 export interface JournalView {
@@ -31,8 +32,44 @@ export interface JournalView {
   readonly viewing?: { readonly version: DayVersion; readonly text: string };
   /** An old version compared with the day as it stands. */
   readonly compare?: { readonly version: DayVersion; readonly diff: string };
-  /** The same day in its person's restricted area, joined under its own heading for them alone (VAN-2023). */
-  readonly area?: { readonly slug: string; readonly text: string };
+  /** The same day in its person's restricted area, for them alone (VAN-2025): the day as parts in reading order, each moved passage back where it sat, and what else the area wrote that day. */
+  readonly area?: { readonly slug: string; readonly parts: readonly DayPart[]; readonly rest: string };
+}
+
+/** A stretch of a day as its person reads it: open text, or a passage kept in their restricted area. */
+export interface DayPart {
+  readonly restricted: boolean;
+  readonly text: string;
+}
+
+/**
+ * Sets each moved passage back where it sat on the open day (VAN-2025): after the words it followed,
+ * when they still read there once. A passage whose place is gone, and whatever else the area wrote
+ * that day, is the rest.
+ */
+export function interlace(open: string, area: string, placed: readonly PlacedPassage[]): { parts: DayPart[]; rest: string } {
+  let rest = area;
+  const cuts: { at: number; text: string }[] = [];
+  for (const x of placed) {
+    const inArea = rest.indexOf(x.text);
+    if (inArea < 0) continue;
+    const found = x.anchor ? open.indexOf(x.anchor) : 0;
+    if (found < 0 || (x.anchor && open.indexOf(x.anchor, found + 1) >= 0)) continue;
+    cuts.push({ at: x.anchor ? found + x.anchor.length : 0, text: x.text });
+    rest = `${rest.slice(0, inArea).trimEnd()}\n\n${rest.slice(inArea + x.text.length).trimStart()}`.trim();
+  }
+  cuts.sort((a, b) => a.at - b.at);
+  const parts: DayPart[] = [];
+  let from = 0;
+  for (const c of cuts) {
+    const before = open.slice(from, c.at).trim();
+    if (before) parts.push({ restricted: false, text: before });
+    parts.push({ restricted: true, text: c.text });
+    from = c.at;
+  }
+  const tail = open.slice(from).trim();
+  if (tail) parts.push({ restricted: false, text: tail });
+  return { parts, rest: rest.trim() };
 }
 
 const MONTH = /^\d{4}-\d{2}$/;
@@ -45,26 +82,31 @@ function shiftMonth(month: string, by: number): string {
 }
 
 /** The day in the reader's own area, when the journal is their personal one and the area wrote that day. */
-async function areaDay(ctx: AppContext, ws: AccessibleWorkspace, readerId: string, day: string): Promise<JournalView['area']> {
+async function areaDay(ctx: AppContext, ws: AccessibleWorkspace, readerId: string, day: string, open: string): Promise<JournalView['area']> {
   if (ws.kind !== 'personal' || ws.owner_user_id !== readerId) return undefined;
   const area = await areaOf(ctx.db, ws.org_id, readerId);
   if (!area || area.disabled_at) return undefined;
   const text = (await dayText(ctx, { id: area.id, org_id: ws.org_id }, day)).text.trim();
-  return text ? { slug: area.slug, text } : undefined;
+  return text ? { slug: area.slug, ...interlace(open, text, await placedPassages(ctx, area.id, day)) } : undefined;
 }
 
 /** What the Journal tab shows for the query it was opened with: ?day, ?month, ?v (a version to read), ?cmp (a version to compare). */
 export async function journalView(ctx: AppContext, ws: AccessibleWorkspace, q: Readonly<Record<string, string | undefined>>, readerId: string): Promise<JournalView> {
   const today = dayOf();
-  const day = q['day'] && isDay(q['day']) ? q['day'] : today;
+  // A restricted area writes few days: it opens on the last one it wrote, never on an empty today (VAN-2025).
+  const last = ws.kind === 'area' && !q['day'] ? (await journalDays(ctx, ws.id, {}, 1))[0]?.day : undefined;
+  const day = q['day'] && isDay(q['day']) ? q['day'] : (last ?? today);
   const month = q['month'] && MONTH.test(q['month']) ? q['month'] : day.slice(0, 7);
   const [state, versions, days] = await Promise.all([dayText(ctx, ws, day), dayVersions(ctx, ws.id, day, 100), journalDays(ctx, ws.id, { from: `${month}-01`, to: `${month}-31` }, 31)]);
   const pick = async (id: string | undefined): Promise<{ version: DayVersion; text: string } | undefined> => (id ? dayVersion(ctx, ws, day, id).catch(() => undefined) : undefined);
   const viewing = await pick(q['v']);
   const old = await pick(q['cmp']);
   const compare = old ? { version: old.version, diff: unifiedDiff(`version of ${clockOf(old.version.createdAt)}`, old.text, 'as it stands', state.text) } : undefined;
-  const area = await areaDay(ctx, ws, readerId, day);
-  return { ...(area ? { area } : {}), slug: ws.slug, writable: ownSpace(ws) && ws.role === 'author', day, today, state, versions, month, written: new Set(days.map((d) => d.day)), ...(viewing ? { viewing } : {}), ...(compare ? { compare } : {}) };
+  const area = await areaDay(ctx, ws, readerId, day, state.text);
+  // The owner's calendar marks a day their area wrote too, so a day that is all restricted still shows as written.
+  const own = ws.kind === 'personal' && ws.owner_user_id === readerId ? await areaOf(ctx.db, ws.org_id, readerId) : undefined;
+  const areaDays = own && !own.disabled_at ? await journalDays(ctx, own.id, { from: `${month}-01`, to: `${month}-31` }, 31) : [];
+  return { ...(area ? { area } : {}), slug: ws.slug, writable: ownSpace(ws) && ws.role === 'author', day, today, state, versions, month, written: new Set([...days, ...areaDays].map((d) => d.day)), ...(viewing ? { viewing } : {}), ...(compare ? { compare } : {}) };
 }
 
 /** A link on the tab, escaped for an attribute. */
@@ -110,12 +152,17 @@ function dayBody(v: JournalView): string {
     return `<div class="jr-note">The version of ${escapeHtml(clockOf(v.viewing.version.createdAt))}, ${who(v.viewing.version)}. <a class="link" href="${tab(v, { day: v.day })}">Back to the day</a>${back}</div><div class="rec-body jr-text">${renderDoc(`journal-${v.day}`, v.viewing.text).html}</div>`;
   }
   const s = v.state;
-  const text = s.text.trim() ? `<div class="rec-body jr-text">${renderDoc(`journal-${v.day}`, s.text).html}</div>` : `<p class="none-here">Nothing written on this day${v.writable ? ' yet' : ''}.</p>`;
+  const areaHref = v.area ? escapeHtml(`/w/${encodeURIComponent(v.area.slug)}?${new URLSearchParams({ tab: 'journal', day: v.day }).toString()}`) : '';
+  const restricted = (id: string, body: string): string => `<section class="jr-area" aria-label="Restricted"><p class="jr-area-tag">${ico('lock', 14)}Restricted</p><div class="rec-body jr-text">${renderDoc(id, body).html}</div><p class="jr-meta">Only you see this. It is kept in <a class="link" href="${areaHref}">your restricted area</a>, and nothing in it leaves you.</p></section>`;
+  const placed = v.area?.parts.some((x) => x.restricted) ?? false;
+  const text = placed
+    ? v.area!.parts.map((x, i) => (x.restricted ? restricted(`journal-area-${v.day}-${i}`, x.text) : `<div class="rec-body jr-text">${renderDoc(`journal-${v.day}-${i}`, x.text).html}</div>`)).join('')
+    : s.text.trim() ? `<div class="rec-body jr-text">${renderDoc(`journal-${v.day}`, s.text).html}</div>` : `<p class="none-here">Nothing written on this day${v.writable ? ' yet' : ''}.</p>`;
   const meta = s.head ? `<p class="jr-meta">Last written ${escapeHtml(clockOf(s.head.createdAt))}, ${who(s.head)}. Revision <code>${s.revision}</code>.</p>` : '';
   const edit = v.writable
     ? `<details class="jr-edit"${s.head ? '' : ' open'}><summary class="btn sm">${ico('code', 14)}Edit by hand</summary><form data-journal-save="/api/v1/workspaces/${encodeURIComponent(v.slug)}/journal/${v.day}" data-revision="${s.revision}"><label class="sr-only" for="jr-text">The page for ${escapeHtml(longDay(v.day))}</label><textarea class="field" id="jr-text" name="text" rows="18" spellcheck="true">${escapeHtml(s.text)}</textarea><div class="jr-edit-acts"><button type="submit" class="btn primary">Save</button><span class="jr-hint">Every save is a version you can roll back.</span></div></form></details>`
     : '';
-  const area = v.area ? `<section class="jr-area" aria-labelledby="jr-ah"><h3 class="sub-head" id="jr-ah">Restricted</h3><div class="rec-body jr-text">${renderDoc(`journal-area-${v.day}`, v.area.text).html}</div><p class="jr-meta">Only you see this part. It is written in <a class="link" href="${escapeHtml(`/w/${encodeURIComponent(v.area.slug)}?${new URLSearchParams({ tab: 'journal', day: v.day }).toString()}`)}">your restricted area</a>.</p></section>` : '';
+  const area = v.area?.rest ? restricted(`journal-area-${v.day}`, v.area.rest) : '';
   return `${text}${meta}${area}${edit}`;
 }
 
@@ -143,8 +190,9 @@ export const JOURNAL_CSS = `
 .jr-day{min-width:0;display:flex;flex-direction:column;gap:12px}
 .jr-meta,.jr-hint,.jr-cal-key{margin:0;color:var(--muted);font-size:var(--fs-s)}
 .jr-note{padding:10px 12px;border-radius:var(--r-m);background:var(--sunken);font-size:var(--fs-s)}
-.jr-area{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--sunken)}
-.jr-area .sub-head{margin:0}
+${RESTRICTED_CSS}
+.jr-area{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--bad-line);border-left-width:3px;border-radius:var(--r-m);background:var(--bad-bg)}
+.jr-area-tag{display:inline-flex;align-items:center;gap:6px;margin:0;color:var(--bad-ink);font:650 var(--fs-xs)/1 var(--sans);letter-spacing:.06em;text-transform:uppercase}
 .jr-diff{margin:0;padding:12px;border-radius:var(--r-m);background:var(--sunken);font:var(--fs-s)/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
 .jr-edit summary{list-style:none;display:inline-flex;gap:6px;cursor:pointer}
 .jr-edit summary::-webkit-details-marker{display:none}
