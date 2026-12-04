@@ -52,9 +52,12 @@ interface RawDoc { title?: string; description?: string; nodes?: unknown[]; view
 const PICTURE = (v: RawView): boolean => v.kind !== 'doc' && v.kind !== 'deck' && v.kind !== 'roadmap';
 const MOVES = (v: RawView): boolean => v.kind === 'doc' || v.kind === 'deck';
 
-/** Markdown with its code left alone: fenced blocks and inline code pass through, the rest goes through `change`. */
+/** Markdown with its code left alone: fenced blocks and inline code pass through, the rest goes through `change`. A box's link is prose even when its words are code. */
 function outsideCode(text: string, change: (prose: string) => string): string {
-  return text.split(/(^```[\s\S]*?^```[^\n]*$|^~~~[\s\S]*?^~~~[^\n]*$|`[^`\n]*`)/m).map((part, i) => (i % 2 ? part : change(part))).join('');
+  return text
+    .split(/(^```[\s\S]*?^```[^\n]*$|^~~~[\s\S]*?^~~~[^\n]*$|\[\[[^\]\n]*\]\]|`[^`\n]*`)/m)
+    .map((part, i) => (i % 2 && !part.startsWith('[[') ? part : change(part)))
+    .join('');
 }
 
 /**

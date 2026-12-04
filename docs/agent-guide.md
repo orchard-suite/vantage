@@ -1044,7 +1044,9 @@ like any bound node, and sits inside its nearest drawn ancestor. A box
 that holds only one box of the same name (a VM and the node it runs) is
 drawn once. Boxes count what is inside them. `view` adds a placement view
 (leave it out when another view draws the same boxes)
-whose closed boxes open on click. `failure` adds one view per domain: the
+whose closed boxes open on click. Its id is `<node>-placement`, and a page
+links it like any view, here or as `document>lab-placement` from another
+document, whatever the source holds now. `failure` adds one view per domain: the
 domain is tinted, a note says what it takes down, and the text under the
 picture says whether the voting group keeps a majority and which data
 loses every copy or keeps one. `boundary` colors the innermost boxes by

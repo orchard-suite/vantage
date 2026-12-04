@@ -142,4 +142,22 @@ describe('one form per document, for the documents a hub already holds (VAN-3110
     expect((await t.ctx.db.query('select 1 from documents')).length).toBe(4);
     await t.ctx.db.close();
   });
+
+  test('two documents of many pages that link each other move in one run, each read as it stands when its turn comes', async () => {
+    const t = await testApp();
+    const me = await t.bearer('admin', { admin: true });
+    const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as Ws[])[0]!.slug;
+    const post = (path: string, body: unknown) => t.json(path, { method: 'POST', headers: me.headers, body: JSON.stringify(body) });
+    const many = (title: string, ids: string[]) => `title: ${title}\nviews:\n${ids.map((id) => `  - { id: ${id}, kind: doc, title: ${id}, file: pages/${id}.md }\n`).join('')}`;
+    expect((await post(`/api/v1/workspaces/${ws}/documents`, { yaml: many('Atlas Spec', ['atlas-data', 'atlas-rules']), name: 'Atlas Spec', slug: 'atlas-spec', pages: { 'pages/atlas-data.md': '# Data\n', 'pages/atlas-rules.md': '# Rules\n' } })).status).toBe(201);
+    // The later document links the earlier one's pages, so the earlier move rewrites it before its own turn.
+    const linked = '# Overview\n\nRead [the data](view:atlas-spec>atlas-data) and [the rules](view:atlas-spec>atlas-rules).\n';
+    expect((await post(`/api/v1/workspaces/${ws}/documents`, { yaml: many('Platform Spec', ['platform-overview', 'platform-flows']), name: 'Platform Spec', slug: 'platform-spec', pages: { 'pages/platform-overview.md': linked, 'pages/platform-flows.md': '# Flows\n' } })).status).toBe(201);
+    const moves = (await post('/api/v1/admin/one-form', { dryRun: false, workspace: ws })).body['moves'] as Move[];
+    expect(moves.map((m) => [m.document, m.error])).toEqual([['atlas-spec', undefined], ['platform-spec', undefined]]);
+    const page = await (await agent(t, me.headers)).call('vantage_read', { addresses: [`${ws}/platform-overview/pages/platform-overview.md`] });
+    expect(page).toContain('(view:atlas-data>atlas-data)');
+    expect((await post('/api/v1/admin/one-form', { workspace: ws })).body['moves']).toEqual([]);
+    await t.ctx.db.close();
+  });
 });

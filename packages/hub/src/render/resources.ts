@@ -2,7 +2,7 @@
 import type { KeyLink, KeyLinks, Model } from '@vantage/model';
 import { LayeredIconSource, MapAssetSource, MapIconSource, modelResources, type AwaySource, type DeckDataSource, type DeckRows, type SlideSource, type HeldStyle, type Resources, type StyleSource } from '@vantage/render';
 import { defaultIcons } from '@vantage/server';
-import { loadStored } from '../documents/model.ts';
+import { loadShaped, loadStored } from '../documents/model.ts';
 import type { FileAddresses } from '../documents/files.ts';
 import type { AwayData } from '../documents/away.ts';
 
@@ -77,7 +77,7 @@ function awaySource(self: Model, own: Required<Resources>, data: ResourceData, p
     if (slug === data.self) return { model: self, res: own };
     if (!loaded.has(slug)) {
       const d = data.others?.[slug];
-      const model = d ? loadStored(d.yaml, d.imports).model : undefined;
+      const model = d ? loadShaped(d.yaml, d.imports).model : undefined;
       loaded.set(slug, d && model ? { model, res: modelResources(model, pack, new MapAssetSource({ ...d.files }, d.addresses?.files)) } : undefined);
     }
     return loaded.get(slug);

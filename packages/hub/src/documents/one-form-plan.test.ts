@@ -41,6 +41,8 @@ describe('one form per document (VAN-3110)', () => {
     expect(out).toContain('`[[web]]` stays code.');
     expect(out).toContain('```\n[[api]]\n```');
     expect(out).toContain('[[decision:SHOP-2001]] and [[atlas>edge]].');
+    // A box's link whose words are code is still a link.
+    expect(rewritten('The [[api|`api`]] answers; `[[web]]` is code.', 'how', 'shop', new Map())).toBe('The [[shop>api|`api`]] answers; `[[web]]` is code.');
   });
 
   test('every page and deck of a diagram becomes a document of its own', () => {

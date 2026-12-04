@@ -5,8 +5,8 @@
  */
 import { diffLayouts, driftLayout, layoutView, type DriftInput, type LayoutChange } from '@vantage/layout';
 import { docPages, kitForView, renderPng, renderSvg, resourceDiagnostics, standaloneHtml, viewBundle, type Json, type LayoutKit, type RefreshOptions } from '@vantage/render';
-import { emptyObserved, expandObserved, type ObservedModel } from '@vantage/connectors';
-import { loadOverlaid, loadStored, type ImportMap } from '../documents/model.ts';
+import type { ObservedModel } from '@vantage/connectors';
+import { loadOverlaid, loadShaped, loadStored, type ImportMap } from '../documents/model.ts';
 import { drawRange, kitOf, planDocument, type DocumentInput, type PlanInput, type PlanOutput, type RangeInput, type RangeView } from './document-task.ts';
 import { viewSvg, type ViewSvgInput } from './view-svg.ts';
 import { NO_RESOURCES, resourcesFrom, type ResourceData } from './resources.ts';
@@ -198,8 +198,7 @@ export interface CheckOutput {
  * observed, so a page may link a live view whatever its source holds now.
  */
 function check(input: CheckInput): CheckOutput {
-  const none = emptyObserved();
-  const loaded = loadStored(input.yaml, input.imports ?? {}, undefined, (d) => expandObserved(d, none));
+  const loaded = loadShaped(input.yaml, input.imports ?? {});
   const model = loaded.model;
   const res = model ? resourcesFrom(model, input.resources ?? NO_RESOURCES) : undefined;
   const all = [...loaded.diagnostics, ...(model && res ? resourceDiagnostics(model, res) : [])];
