@@ -103,9 +103,11 @@ export class Load {
     if (!tool) work.name = route;
     work.area = area;
     const err = r.status >= 500 ? 1 : 0;
-    this.ledger.note('route', route, { calls: 1, ms: r.ms, time: r.ms, peak: r.ms, bytes: r.bytes, errors: err, extra: r.status >= 400 && r.status < 500 ? 1 : 0 });
-    this.ledger.note('caller', work.caller, { calls: 1, ms: area === 'idle' ? 0 : r.ms, bytes: r.bytes, errors: err });
-    this.ledger.note('caller-route', `${work.caller}\t${route}`, { calls: 1, ms: r.ms });
+    // A wait on purpose is no one's time: an idle route counts its calls, never its milliseconds.
+    const ms = area === 'idle' ? 0 : r.ms;
+    this.ledger.note('route', route, { calls: 1, ms, time: ms, peak: ms, bytes: r.bytes, errors: err, extra: r.status >= 400 && r.status < 500 ? 1 : 0 });
+    this.ledger.note('caller', work.caller, { calls: 1, ms, bytes: r.bytes, errors: err });
+    this.ledger.note('caller-route', `${work.caller}\t${route}`, { calls: 1, ms });
     if (area === 'idle') return;
     this.ledger.note('area', area, { calls: 1, ms: r.ms });
     this.parts(work, r.ms);

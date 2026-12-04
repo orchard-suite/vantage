@@ -66,6 +66,20 @@ describe('the load ledger', () => {
     expect(took[0]).toBeGreaterThan(0);
   });
 
+  test('a long poll counts its calls, never its wait as a slow answer or as hub time', async () => {
+    const fresh = await testApp();
+    const org = (await fresh.bearer('root', { admin: true })).principal.orgId;
+    const work = fresh.ctx.load.request();
+    fresh.ctx.load.ask(work, 'pool:pool-app', org);
+    fresh.ctx.load.endRequest(work, { method: 'POST', route: '/api/v1/connector-pool/lease', path: '/api/v1/connector-pool/lease', status: 204, ms: 20_000, bytes: 0 });
+    const v = await loadView(fresh.ctx, org, 24);
+    const lease = v.routes.find((r) => r.name === 'POST /api/v1/connector-pool/lease');
+    expect(lease?.calls).toBe(1);
+    expect(lease?.ms).toBe(0);
+    expect(v.peak?.top.some((x) => x.name.includes('connector-pool/lease')) ?? false).toBe(false);
+    expect(loadSignals(v).some((s) => s.subject.includes('connector-pool/lease'))).toBe(false);
+  });
+
   test('time under half a millisecond an hour still shows in its area and its part', async () => {
     const fresh = await testApp();
     const org = (await fresh.bearer('root', { admin: true })).principal.orgId;
