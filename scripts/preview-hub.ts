@@ -198,6 +198,18 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, cy.headers, 'POST', `/items/${asked.key}/move`, { to: 'review', note: 'Ready for a look.' });
   const soon = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
   await call(t, ada.headers, 'PUT', '/items', { kind: 'BCN', title: 'The beta group gets the Desk first', owner: ada.email, labels: { due: soon, size: 'S', horizon: 'now' } });
+  // What an answer frees (VAN-5024): open items wait on Ada's questions, and some work toward a milestone with a date.
+  await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon milestones kind', yaml: 'title: Beacon milestones\nkind: { prefix: BCNM, name: Beacon milestones, base: milestone }\nviews: []\n' });
+  const beta = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BCNM', title: 'Desk beta', labels: { date: new Date(Date.now() + 8 * 86_400_000).toISOString().slice(0, 10) } })) as { key: string };
+  for (const [waiter, on] of [[7, 24], [9, 24], [10, 7], [11, 25]] as const) await call(t, ada.headers, 'POST', `/items/${keys[waiter]}/links`, { rel: 'waits-on', target: keys[on] });
+  for (const k of [keys[9], keys[10]]) await call(t, ada.headers, 'POST', `/items/${k}/links`, { rel: 'toward', target: beta.key });
+  // An agent asked Ada and let go of the item: the Desk reads it as stopped, with its last note.
+  const drafted = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BCN', title: 'Draft a reply to the newest message in the inbox', owner: ada.email, labels: { size: 'S', horizon: 'next' } })) as { key: string };
+  await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/hold`, { claim: 60 });
+  await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/move`, { to: 'doing' });
+  await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/notes`, { text: 'Read the newest message. Saving the draft failed: the mail service answered 502.' });
+  await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/move`, { ask: 'The mail tools failed, so I could not save the draft. Should I try again once they work, or leave it?' });
+  await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/release`, {});
 
   // Records: accepted ones, one that binds (the standard), two proposed that wait on Ada, and a clash between two.
   await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/registries`, { prefix: 'BEA', name: 'Beacon decisions' });
