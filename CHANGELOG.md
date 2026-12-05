@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.183.0](https://github.com/orchard-suite/vantage/compare/v4.182.0...v4.183.0) (2026-12-05)
+
+### Features
+
+* **vantage:** a routine stamps a plan ([62898a5](https://github.com/orchard-suite/vantage/commit/62898a5ede5f3a2abc3379a4b2cae57702ea4821))
+* **vantage:** forecast a step from its past ([6cae3b6](https://github.com/orchard-suite/vantage/commit/6cae3b6ce2614dd41126ec7f9c0c3d006412afcf))
+* **vantage:** an outcome's budget against spend ([0724e92](https://github.com/orchard-suite/vantage/commit/0724e922a485f14aafe58b6a7ca14b1cd3f88aa8))
+
 ## [4.182.0](https://github.com/orchard-suite/vantage/compare/v4.181.1...v4.182.0) (2026-12-05)
 
 ### Features
