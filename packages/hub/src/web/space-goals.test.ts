@@ -1,6 +1,6 @@
 /** A space's goals in its own pages (VAN-3085, VAN-5017): one Goals line in the Spaces panel, the year's goals in the Room, and goals never counted as work. */
 import { beforeAll, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { settleModels, testApp, type TestApp } from '../testing.ts';
 import { dayOf } from '../day.ts';
 
 const YEAR = Number(dayOf().slice(0, 4));
@@ -24,6 +24,8 @@ describe("a space's goals", () => {
     await send('PUT', '/items', { kind: 'BGL', title: 'Ship faster', labels: { year: YEAR, weight: 60 } });
     await send('PUT', '/items', { kind: 'BGL', title: 'Spend less', labels: { year: YEAR, weight: 40 } });
     await send('PUT', '/items', { kind: 'HGL', title: 'Open the harbor', labels: { year: YEAR + 1, weight: 100 } });
+    // The counts are what a worker keeps from the feed (VAN-3123).
+    await settleModels(t.ctx);
   }, 60_000);
 
   test('the Spaces panel shows one Goals line after Work, and goal kinds leave the Work tree', async () => {

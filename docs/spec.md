@@ -1092,11 +1092,11 @@ export interface IndexTarget {
     frame, a row's person reads as full name, first name, or face, and
     opening the hub from outside it (a bookmark, a typed address) lands
     on the picked space.
-  - The rail's badges: Desk counts what waits on the reader as My work
-    counts it, read again only when an item event, a record, or a
-    conflict changed, with the approvals other systems hold asked live
-    beside it; the Desk page hands in the count it read, so nothing is
-    asked twice. Floor counts the reader's agents at work now.
+  - The rail's badges: Desk counts what waits on the reader as the Desk
+    queue counts it, and Floor the reader's agents at work now, both read
+    from the reader's Desk row (see Read models), with the approvals
+    other systems hold asked live beside it; the Desk page hands in the
+    count it read, so nothing is asked twice.
   - Notifications (`/settings/notifications`): each kind as one row with
     its channel: Desk and email, Desk only, or off.
   - Tokens and connections (`/settings/tokens`): the agents acting for the
@@ -2121,6 +2121,29 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   each kind and each person a stretch of events concerns once, however
   many events it holds. A bookmark that moves only from where it was read
   lets one worker tell each stretch.
+- **Read models.** A page reads rows a worker wrote from the feed, and
+  never counts (VAN-3123). A read model names the shape of its rows,
+  folds one stretch of the feed into them in the transaction that moves
+  its bookmark, so one worker folds each stretch and a burst of changes
+  to one thing is folded once, and can throw its rows away and build them
+  again; one whose shape moved is built again on its own. The teller is
+  one. Items by space and kind keep a count each, moved by one for each
+  item a stretch touched. Each person's Desk row holds what the Desk's
+  queue is folded from, their own work (`list=mine`), the count the rail
+  shows, and how many of their agents work now. A stretch marks wanted
+  the people its events concern and those whose row read an item it
+  touched; a comment marks whom it mentions; a pass marks an
+  organization's rows when its records, conflicts, approvals, or access
+  moved; and a row is built again when a mention on it ages off or the
+  day turns. A worker builds each wanted row once, however many changes
+  marked it. A person's row is built once they have read their Desk; a
+  reader with none yet reads the sources once. A read that follows the
+  reader's own write waits until the model reaches it: a browser carries
+  the position it wrote to its next page, and an agent's run keeps the
+  one it wrote. A read the wait runs out on reads the sources. Nothing a
+  page needs lives in one process's memory, so every web process answers
+  the same. Each model's lag behind the feed, in positions and in
+  seconds, is in `GET /admin/load` and in the metrics.
 - **One commit point.** Content commits in its owner; state commits in
   the hub. A submit is a saved, numbered, unchanging revision and then
   one keyed call to the hub. Every write carries an idempotency key. The

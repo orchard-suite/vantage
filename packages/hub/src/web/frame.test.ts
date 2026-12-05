@@ -1,6 +1,6 @@
 /** The frame (VAN-5017): one "you are here", the flat Spaces panel and hiding, the breadcrumb from the scope path, and the lifted crumbs. */
 import { beforeAll, describe, expect, test } from 'bun:test';
-import { SAMPLE_YAML, testApp, type TestApp } from '../testing.ts';
+import { SAMPLE_YAML, settleModels, testApp, type TestApp } from '../testing.ts';
 import { liftedCrumbs } from './frame.ts';
 import { scopesAbove } from './shell-data.ts';
 
@@ -26,6 +26,8 @@ describe('the frame', () => {
     await send('POST', '/workspaces/beacon/documents', { name: 'Beacon map', yaml: SAMPLE_YAML });
     await send('POST', '/workspaces/beacon/registries', { prefix: 'BEA', name: 'Beacon decisions' });
     await send('POST', '/registries/BEA/decisions', { title: 'Only the feed leaves', category: 3, decidedOn: '2026-11-20', context: '', decision: 'Nothing else leaves.', consequences: '' });
+    // The counts are what a worker keeps from the feed (VAN-3123).
+    await settleModels(t.ctx);
   }, 30_000);
 
   test('a rail place lights its rail button and no row; a page in a space lights its row and no rail button', async () => {

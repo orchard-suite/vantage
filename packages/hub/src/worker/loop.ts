@@ -42,7 +42,9 @@ import { pushCatalog } from '../catalog/push.ts';
 import { runIndex } from '../indexing/feed.ts';
 import { reconcileIndex } from '../indexing/reconcile.ts';
 import { taskListFor } from '../tracking/projects.ts';
-import { tellFeed, TELL_MS } from '../tracking/feed-teller.ts';
+import { FOLD_MS, follow } from '../models/model.ts';
+import { MODELS } from '../models/models.ts';
+import { buildDesks, markMoved, MARKS_MS } from '../models/desk.ts';
 import { makeMonths } from '../tracking/store.ts';
 
 /** How often a worker makes the log's coming month pieces, and how far ahead (VAN-3122). */
@@ -70,16 +72,34 @@ export function createWorker(ctx: AppContext): Worker {
   let wake: (() => void) | undefined;
   let woken = false;
   let busy: Promise<void> = Promise.resolve();
-  // The item feed's teller, apart from the job loop, so a page hears of a change within a second however long a job runs (VAN-3120).
-  let telling: ReturnType<typeof setInterval> | undefined;
-  let told: Promise<unknown> = Promise.resolve();
-  let tellerFree = true;
-  const tell = (): void => {
-    if (!tellerFree) return;
-    tellerFree = false;
-    told = tellFeed(ctx.db, log)
-      .catch((err: unknown) => log.warn('feed.tell.failed', { error: err as Error }))
-      .finally(() => (tellerFree = true));
+  // The read models, the feed's teller first, apart from the job loop, so a page hears of a change within a second however long a job runs (VAN-3120, VAN-3123).
+  let folding: ReturnType<typeof setInterval> | undefined;
+  let folded: Promise<unknown> = Promise.resolve();
+  let foldFree = true;
+  const fold = (): void => {
+    if (!foldFree) return;
+    foldFree = false;
+    folded = (async () => {
+      for (const model of MODELS) await follow(ctx.db, model, log).catch((err: unknown) => log.warn('model.fold.failed', { model: model.name, error: err as Error }));
+    })().finally(() => (foldFree = true));
+  };
+  // The Desk's rows are built apart again, so a slow build never holds up the teller.
+  let building: ReturnType<typeof setInterval> | undefined;
+  let built: Promise<unknown> = Promise.resolve();
+  let buildFree = true;
+  let lastMarks = 0;
+  const build = (): void => {
+    if (!buildFree) return;
+    buildFree = false;
+    built = (async () => {
+      if (Date.now() - lastMarks >= MARKS_MS) {
+        lastMarks = Date.now();
+        await markMoved(ctx.db);
+      }
+      await buildDesks(ctx, log);
+    })()
+      .catch((err: unknown) => log.warn('desk.build.pass_failed', { error: err as Error }))
+      .finally(() => (buildFree = true));
   };
   const scheduler = createScheduler(ctx);
   // When this worker last ended lost runs and lapsed claims; every worker runs the pass, and each claim is read again under its lock.
@@ -295,12 +315,14 @@ export function createWorker(ctx: AppContext): Worker {
       // A new drawing redraws in the background what an older one drew, so no save pays for its new cache keys.
       log.info('worker.release.redraw', { release: RENDERER, started: await startReleaseRedraw(ctx) });
       busy = loop();
-      telling = setInterval(tell, TELL_MS);
+      folding = setInterval(fold, FOLD_MS);
+      building = setInterval(build, FOLD_MS);
     },
     async stop() {
       running = false;
-      clearInterval(telling);
-      await told;
+      clearInterval(folding);
+      clearInterval(building);
+      await Promise.all([folded, built]);
       wakeUp();
       await busy;
       const pending = [...inFlight.values()];

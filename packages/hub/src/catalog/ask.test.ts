@@ -1,6 +1,6 @@
 /** The Desk shows the approvals that wait on the reader in other systems, and decides them through their own row actions (VAN-5013). */
 import { describe, expect, test } from 'bun:test';
-import { testApp, type FakeCall } from '../testing.ts';
+import { settleModels, testApp, type FakeCall } from '../testing.ts';
 import { putSecret } from '../secrets.ts';
 
 const ASK = { url: 'https://catalog.example.com/', token: 'catalog-ask' };
@@ -69,19 +69,22 @@ describe('approvals from other systems', () => {
     const home = await s.page('/');
     expect(asks()).toBe(1);
     expect(badge(home)).toBe(1);
-    // Another page asks the catalog for the badge, and reads the hub's own rows only when one moved.
+    // Another page asks the catalog for the badge; the hub's own rows are one row a worker keeps (VAN-3123), so once it is built a page reads far less.
     let queries = 0;
     const db = s.t.ctx.db;
     const counted = { ...db, query: ((text: string, params?: readonly unknown[]) => (queries++, db.query(text, params))) as typeof db.query };
     Object.assign(s.t.ctx, { db: counted, dbRead: counted });
     const first = await s.page('/library');
-    const once = queries;
+    const unbuilt = queries;
+    Object.assign(s.t.ctx, { db, dbRead: db });
+    await settleModels(s.t.ctx);
+    Object.assign(s.t.ctx, { db: counted, dbRead: counted });
     queries = 0;
     const again = await s.page('/library');
     expect(badge(first)).toBe(1);
     expect(badge(again)).toBe(1);
     expect(asks()).toBe(3);
-    expect(queries).toBeLessThan(once);
+    expect(queries).toBeLessThan(unbuilt);
     Object.assign(s.t.ctx, { db, dbRead: db });
     const ws = ((await s.t.json('/api/v1/workspaces', { headers: s.ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
     await s.t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ yaml: 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n' }) });

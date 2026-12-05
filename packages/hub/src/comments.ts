@@ -10,6 +10,7 @@ import { randomId } from './crypto.ts';
 import { audit, type Surface } from './audit.ts';
 import type { Logger } from './log.ts';
 import { badRequest, notFound } from './http.ts';
+import { wantDesks } from './models/desk.ts';
 
 export interface CommentRow {
   readonly id: string;
@@ -95,6 +96,13 @@ export async function commentOn(db: Db, subject: CommentSubject, id: string): Pr
   return maybe<CommentRow>(db, `select * from comments where ${column(subject)} = $1 and id = $2`, [subject.id, id]);
 }
 
+/** The Desks a comment shows on: whom it mentions, and the one who acts, whose next read waits for it (VAN-3123). */
+export async function wantMentioned(db: Db, actor: Pick<Actor, 'orgId' | 'userId'>, commentId: string): Promise<void> {
+  const mentioned = await db.query<{ user_id: string }>('select user_id from comment_mentions where comment_id = $1', [commentId]);
+  await wantDesks(db, actor.orgId, mentioned.map((m) => m.user_id).filter((u) => u !== actor.userId));
+  await wantDesks(db, actor.orgId, [actor.userId], true);
+}
+
 export async function updateComment(db: Db, log: Logger, actor: Actor, subject: CommentSubject, id: string, text: string): Promise<CommentRow> {
   const rows = await db.query(`update comments set text = $3 where ${column(subject)} = $1 and id = $2 returning id`, [subject.id, id, text]);
   if (!rows.length) throw notFound('comment');
@@ -107,11 +115,13 @@ export async function resolveComment(db: Db, log: Logger, actor: Actor, subject:
     ? await db.query(`update comments set resolved_by = $3, resolved_at = now() where ${column(subject)} = $1 and id = $2 returning id`, [subject.id, id, actor.userId])
     : await db.query(`update comments set resolved_by = null, resolved_at = null where ${column(subject)} = $1 and id = $2 returning id`, [subject.id, id]);
   if (!rows.length) throw notFound('comment');
+  await wantMentioned(db, actor, id);
   await audit(db, log, { orgId: actor.orgId, who: actor.who, what: resolved ? 'comment.resolve' : 'comment.reopen', surface: actor.surface, target: target(subject), details: { commentId: id } });
   return (await maybe<CommentRow>(db, 'select * from comments where id = $1', [id]))!;
 }
 
 export async function deleteComment(db: Db, log: Logger, actor: Actor, subject: CommentSubject, id: string): Promise<void> {
+  await wantMentioned(db, actor, id);
   const rows = await db.query(`delete from comments where ${column(subject)} = $1 and id = $2 returning id`, [subject.id, id]);
   if (!rows.length) throw notFound('comment');
   await audit(db, log, { orgId: actor.orgId, who: actor.who, what: 'comment.delete', surface: actor.surface, target: target(subject), details: { commentId: id } });

@@ -61,6 +61,9 @@
   or at its link: name it to them, never act on it.
   Over HTTP it is `GET /items?list=mine` (those under `elsewhere`);
   people read the same on their Desk, with the notices the hub sent them.
+  A worker keeps it from the feed, so it can be a moment behind another's
+  change, never behind your own: under your run header your read waits
+  for what your run wrote.
 - `vantage_read SW-12` is the item's card, then its body. The card names
   the moves open to you now. It lists the item's place among the others
   (VAN-5011): `parents`, the chain from the top down, each with its link;

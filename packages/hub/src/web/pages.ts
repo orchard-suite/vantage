@@ -58,7 +58,7 @@ import { flowRoutes } from './flow-routes.ts';
 import { conflictRoutes } from './conflict-routes.ts';
 import { governanceRoutes } from './governance-routes.ts';
 import { homesRoutes } from './homes-routes.ts';
-import { mine } from '../tracking/mine.ts';
+import { openWork } from '../desk/held.ts';
 import { spacePages, recordsHref, recordListOrder } from './space-routes.ts';
 import { recordSteps, stepsMark, STEP_SCRIPT } from './records-page.ts';
 import { personNotifications } from '../notify/notify.ts';
@@ -135,7 +135,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const desk = await deskPage(ctx, p, { nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: (desk) => frameUser(p, desk), workspaces, documents, agents, ...(c.req.query('tab') ? { tab: c.req.query('tab')! } : {}), ...(c.req.query('open') ? { open: c.req.query('open')! } : {}) });
     if (desk) return c.html(desk);
     // A first run, with nothing on the Desk and nowhere to work yet, meets the Welcome instead (first-run.ts).
-    const holds = { mine: await mine(ctx, p), told: await personNotifications(ctx, p.userId, 20), mentions: await listMentions(ctx, p) };
+    const holds = { mine: await openWork(ctx, p), told: await personNotifications(ctx, p.userId, 20), mentions: await listMentions(ctx, p) };
     if (firstRun(workspaces, documents, holds, prefs['welcome.seen'])) return c.html(welcomeHtml({ nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces, documents, agents }));
     ctx.log.debug('shell.render', { userId: p.userId, workspaces: workspaces.length, documents: documents.length, place: place.kind });
     return c.html(homeHtml({

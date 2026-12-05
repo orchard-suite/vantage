@@ -26,6 +26,9 @@ import { issuerTokensFrom } from './auth/issuer-token.ts';
 import { providerFromConfig } from './revise/provider.ts';
 import { Load } from './load/load.ts';
 import { measuredBlob, measuredDb, measuredFetch, measuredRender } from './load/measure.ts';
+import { follow } from './models/model.ts';
+import { MODELS } from './models/models.ts';
+import { buildDesks, markMoved } from './models/desk.ts';
 
 export const TEST_CONNECTOR_ISSUER = 'https://login.example/tenant/v2.0';
 export const TEST_CONNECTOR_AUDIENCE = 'api://hub-client-id';
@@ -282,4 +285,16 @@ export async function headVersionOf(t: Pick<TestApp, 'ctx'>, workspace: string, 
   const rows = await t.ctx.db.query<{ id: string }>('select d.head_version_id as id from documents d join workspaces w on w.id = d.workspace_id where w.slug = $1 and d.slug = $2', [workspace, document]);
   if (!rows[0]?.id) throw new Error(`no saved document ${workspace}/${document}`);
   return rows[0].id;
+}
+
+/** Does what a worker does for the read models until nothing is left (VAN-3123): folds the feed into each, and builds every Desk that waits. */
+export async function settleModels(ctx: AppContext): Promise<void> {
+  for (let pass = 0; pass < 50; pass++) {
+    let moved = 0;
+    for (const m of MODELS) moved += await follow(ctx.db, m);
+    await markMoved(ctx.db);
+    moved += await buildDesks(ctx, undefined, 100);
+    if (!moved) return;
+  }
+  throw new Error('the read models never settled');
 }

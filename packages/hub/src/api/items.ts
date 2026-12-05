@@ -34,7 +34,8 @@ import { MARKS } from '../tracking/footing.ts';
 import { isGoal, readingsOf } from '../tracking/goal.ts';
 import { goalsView } from '../tracking/goals-view.ts';
 import { dayOf } from '../day.ts';
-import { MINE_PAGE, mine } from '../tracking/mine.ts';
+import { MINE_PAGE } from '../tracking/mine.ts';
+import { openWork } from '../desk/held.ts';
 import { importRoadmap } from '../tracking/import.ts';
 import { roadmapOf } from '../tracking/roadmap-view.ts';
 import { runQuery } from '../tracking/query-read.ts';
@@ -404,7 +405,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     if (list !== undefined && list !== 'queue' && list !== 'mine') throw badRequest('list is queue (what you may pick up) or mine (your own work across every workspace)');
     if (list === 'mine') {
       const limit = intParam(c.req.query('limit'), 'limit');
-      return c.json(await mine(ctx, p, Math.min(limit ?? MINE_PAGE, 50)));
+      return c.json(await openWork(ctx, p, Math.min(limit ?? MINE_PAGE, 50)));
     }
     if (list === 'queue') {
       const kind = c.req.query('kind');

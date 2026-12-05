@@ -16,6 +16,8 @@
  * A move never lowers a thing's level: it goes only to a workspace at its
  * old workspace's level or higher.
  */
+import { kindsMoved } from '../models/kind-counts.ts';
+import { wantReaders } from '../models/desk.ts';
 import type { AppContext } from '../context.ts';
 import type { Surface } from '../audit.ts';
 import { audit } from '../audit.ts';
@@ -85,7 +87,10 @@ export async function moveDocument(ctx: AppContext, actor: MoveActor, document: 
     await tx.query('update publications set workspace_id = $2 where document_id = $1', [document.id, to.id]);
     await tx.query('update revisions set workspace_id = $2 where document_id = $1 and workspace_id is not null', [document.id, to.id]);
     const kinds = await tx.query<{ id: string }>('update item_kinds set workspace_id = $2 where document_id = $1 returning id', [document.id, to.id]);
-    const items = kinds.length ? await tx.query('update item_rows set workspace_id = $2 where kind_id = any($1::text[]) returning id', [kinds.map((k) => k.id), to.id]) : [];
+    const items = kinds.length ? await tx.query<{ key: string }>('update item_rows set workspace_id = $2 where kind_id = any($1::text[]) returning key', [kinds.map((k) => k.id), to.id]) : [];
+    // The items move with no event, so the read models that hold them are told here (VAN-3123).
+    await kindsMoved(tx, kinds.map((k) => k.id));
+    await wantReaders(tx, items.map((i) => i.key));
     const details = { documentId: document.id, slug: document.slug, newSlug: slug, name: document.name, from: document.workspace_id, to: to.id, icons: named.length, items: items.length };
     if (!actor.quiet) await audit(tx, ctx.log, { orgId: actor.orgId, who: actor.who, what: 'document.move', surface: actor.surface, target: `workspace:${document.workspace_id}`, details });
     if (across && !actor.quiet) await audit(tx, ctx.log, { orgId: actor.orgId, who: actor.who, what: 'document.move', surface: actor.surface, target: `workspace:${to.id}`, details });
