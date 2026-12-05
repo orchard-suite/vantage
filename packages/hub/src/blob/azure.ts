@@ -9,13 +9,17 @@ import { ContainerClient } from '@azure/storage-blob';
 import { assertKey, type BlobStore } from './blob.ts';
 import type { Logger } from '../log.ts';
 
-/** A web stream's chunks, read as they are asked for. */
-async function* chunks(body: ReadableStream<Uint8Array>): AsyncGenerator<Uint8Array> {
+/**
+ * A web stream's chunks, read as they are asked for, each as a Buffer over
+ * the same bytes: the storage SDK's upload copies every chunk with
+ * Buffer.copy, which a plain Uint8Array lacks.
+ */
+export async function* bufferChunks(body: ReadableStream<Uint8Array>): AsyncGenerator<Buffer> {
   const reader = body.getReader();
   for (;;) {
     const { done, value } = await reader.read();
     if (done) return;
-    yield value;
+    yield Buffer.isBuffer(value) ? value : Buffer.from(value.buffer, value.byteOffset, value.byteLength);
   }
 }
 
@@ -52,7 +56,7 @@ export async function azureBlobStore(containerUrl: string, log: Logger): Promise
       assertKey(key);
       const blob = client.getBlockBlobClient(key);
       // Sent in 8 MB blocks, four at a time; a stream that errors commits no block list, so nothing lands at the key.
-      await blob.uploadStream(Readable.from(chunks(body)), 8 * 1024 * 1024, 4, { blobHTTPHeaders: { blobContentType: contentType, blobCacheControl: 'public, max-age=31536000, immutable' } });
+      await blob.uploadStream(Readable.from(bufferChunks(body)), 8 * 1024 * 1024, 4, { blobHTTPHeaders: { blobContentType: contentType, blobCacheControl: 'public, max-age=31536000, immutable' } });
       return (await blob.getProperties()).contentLength ?? 0;
     },
     size: async (key) => {
