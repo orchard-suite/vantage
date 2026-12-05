@@ -12,6 +12,7 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { lineage } from '../scopes/repo.ts';
 import { lineOn, type ChargeLine, type LineFields, type TimeSetting } from './settings.ts';
+import { eventOf, keyed } from '../models/event-keys.ts';
 
 /** Where hours land: a charge line, a category's own line, or nowhere yet. */
 export interface Charge {
@@ -77,7 +78,7 @@ export async function lastPick(db: Db, orgId: string, userId: string, owner: str
   const row = await maybe<{ line: string }>(
     db,
     `select line from (
-       (select e.data ->> 'line' as line, e.at from item_events e where e.org_id = $1 and e.type = 'timed' and e.data ->> 'userId' = $2 and e.data ->> 'line' like $3 order by e.position desc limit 1)
+       (select e.data ->> 'line' as line, e.at from ${keyed('$1', "'timed:' || $2::text")} k ${eventOf('k', 'e')} where e.data ->> 'line' like $3 order by k.position desc limit 1)
        union all
        (select line, at from time_log where org_id = $1 and user_id = $2 and line like $3 order by position desc limit 1)
      ) x order by at desc limit 1`,

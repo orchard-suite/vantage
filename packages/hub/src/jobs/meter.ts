@@ -13,6 +13,7 @@ import { secretResolver } from '../secrets.ts';
 import { addMonths, monthKey, monthStart } from '../day.ts';
 import { catalogAsk } from '../catalog/setting.ts';
 import { ASK_TIMEOUT_MS } from '../catalog/ask.ts';
+import { eventOf, keyed, runKeys } from '../models/event-keys.ts';
 
 /** The catalog blueprint the runtime records each run in. */
 export const RUN_BLUEPRINT = 'agent_run';
@@ -181,7 +182,10 @@ export interface PersonRun {
   readonly dismissed: number;
 }
 
-/** A person's own move (aliased `m`, by hand or with their own token) that sends an item of kind `k` back to a state an approval leaves. */
+/** The events of an install's runs this month, found by their keys. */
+const OF_RUNS = keyed('$1', runKeys('array_agg(f.run)'), true);
+
+/** A person's own move (aliased `m`, by hand or with their own token) that sends an item of kind `k` back to a state an approval leaves. Read under a fence (`offset 0`), so a check of an item's later events stays a lookup by item. */
 const SENT_BACK = "m.type = 'moved' and m.actor_kind in ('person', 'token') and exists (select 1 from jsonb_array_elements(k.definition -> 'moves') sm where sm ->> 'from' = m.data ->> 'to' and coalesce((sm ->> 'approval')::boolean, false))";
 
 /** The hub's own counts for each of these installs, this month. */
@@ -197,15 +201,15 @@ export async function hubCounts(ctx: AppContext, orgId: string, installs: readon
   const refusals = await ctx.db.query<{ install_id: string; refused: string; n: number }>('select install_id, refused, count(*)::int as n from job_fires where org_id = $1 and install_id = any($2::text[]) and at >= $3 and refused is not null group by install_id, refused order by n desc, max(at) desc', [orgId, installs, since]);
   const work = await ctx.db.query<{ install_id: string; changes: number; undone: number; accepted: number; declined: number; verdicts: number; overturned: number }>(
     `select f.install_id,
-            (select count(*)::int from item_events e where e.org_id = $1 and e.run = any(array_agg(f.run))) as changes,
+            (select count(*)::int from ${OF_RUNS} rk) as changes,
             (select count(*)::int from undone_events u where u.org_id = $1 and u.run = any(array_agg(f.run))) as undone,
-            (select count(*)::int from items i where i.org_id = $1 and i.state = 'accepted' and exists (select 1 from item_events c where c.item_id = i.id and c.type = 'created' and c.run = any(array_agg(f.run)))) as accepted,
-            (select count(*)::int from items i where i.org_id = $1 and i.state = 'declined' and exists (select 1 from item_events c where c.item_id = i.id and c.type = 'created' and c.run = any(array_agg(f.run)))) as declined,
-            (select count(*)::int from item_events e where e.org_id = $1 and e.type = 'rechecked' and e.run = any(array_agg(f.run))) as verdicts,
-            (select count(*)::int from item_events e join item_rows i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
-              where e.org_id = $1 and e.type = 'rechecked' and e.run = any(array_agg(f.run))
+            (select count(distinct e.item_id)::int from ${OF_RUNS} rk ${eventOf('rk', 'e')} join items i on i.id = e.item_id where e.type = 'created' and i.state = 'accepted') as accepted,
+            (select count(distinct e.item_id)::int from ${OF_RUNS} rk ${eventOf('rk', 'e')} join items i on i.id = e.item_id where e.type = 'created' and i.state = 'declined') as declined,
+            (select count(*)::int from ${OF_RUNS} rk ${eventOf('rk', 'e')} where e.type = 'rechecked') as verdicts,
+            (select count(*)::int from ${OF_RUNS} rk ${eventOf('rk', 'e')} join item_rows i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
+              where e.type = 'rechecked'
                 and exists (select 1 from item_events m where m.item_id = e.item_id and m.position > e.position and ${SENT_BACK}
-                  and not exists (select 1 from item_events a where a.item_id = e.item_id and a.type = 'moved' and a.position > e.position and a.position < m.position and a.data ? 'pin'))) as overturned
+                  and not exists (select 1 from item_events a where a.item_id = e.item_id and a.type = 'moved' and a.position > e.position and a.position < m.position and a.data ? 'pin' offset 0) offset 0)) as overturned
        from job_fires f where f.org_id = $1 and f.install_id = any($2::text[]) and f.at >= $3 and f.held is null group by f.install_id`,
     [orgId, installs, since],
   );

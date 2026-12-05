@@ -7,7 +7,7 @@
  * What each kind counts, by name:
  * - `database`, `size`: `bytes` the database holds.
  * - `table`, by table: `count` live rows as Postgres estimates them (its statistics, or the planner's count, whichever is higher), `bytes` with its indexes and TOAST, `extra` dead rows.
- * - `items`, `events`, `documents`, `versions`, `files`, by workspace id: `count`, and `bytes` where the hub knows them (event data, item files).
+ * - `items`, `events`, `documents`, `versions`, `files`, by workspace id: `count`, and `bytes` where the hub knows them (event data as text, item files).
  * - `disk`, by workspace id and part (admin-data's DISK_PARTS), a tab between: `bytes` the hub keeps for it.
  * - `event-type`, by event type: `count`, `bytes` of their data; `mirror-event-type` the same for the events of mirrored workspaces.
  * - `events-day` and `items-day`, by day (YYYY-MM-DD) of the last 30: `count` written that day.
@@ -17,6 +17,7 @@
 import { statfs } from 'node:fs/promises';
 import type { AppContext } from '../context.ts';
 import { adminFootprint, DISK_PARTS } from '../web/admin-data.ts';
+import { tallies } from '../models/event-tallies.ts';
 
 export interface CensusRow {
   readonly kind: string;
@@ -40,6 +41,9 @@ async function storeDisk(ctx: AppContext): Promise<CensusRow[]> {
 
 const n = (v: unknown): number => Number(v ?? 0);
 
+/** The log's tallies (VAN-3123) with each one's kind, so a count by space reads the kind's space. */
+const TALLIES = `${tallies()} t join item_kinds k on k.id = t.kind_id`;
+
 export async function countHub(ctx: AppContext): Promise<CensusRow[]> {
   const db = ctx.db;
   const rows: CensusRow[] = [];
@@ -49,13 +53,13 @@ export async function countHub(ctx: AppContext): Promise<CensusRow[]> {
   add('database', await db.query('select \'size\' as name, pg_database_size(current_database())::float8 as bytes'));
   add('table', await db.query("select s.relname as name, greatest(s.n_live_tup, c.reltuples, 0)::float8 as count, pg_total_relation_size(s.relid)::float8 as bytes, s.n_dead_tup::float8 as extra from pg_stat_user_tables s join pg_class c on c.oid = s.relid where s.schemaname = 'public'"));
   add('items', await db.query('select workspace_id as name, count(*)::float8 as count from items group by workspace_id'));
-  add('events', await db.query('select i.workspace_id as name, count(*)::float8 as count, sum(pg_column_size(e.data))::float8 as bytes from item_events e join items i on i.id = e.item_id group by i.workspace_id'));
+  add('events', await db.query(`select k.workspace_id as name, sum(t.n)::float8 as count, sum(t.bytes)::float8 as bytes from ${TALLIES} group by k.workspace_id`));
   add('documents', await db.query('select workspace_id as name, count(*)::float8 as count from documents group by workspace_id'));
   add('versions', await db.query('select d.workspace_id as name, count(*)::float8 as count from versions v join documents d on d.id = v.document_id group by d.workspace_id'));
   add('files', await db.query('select i.workspace_id as name, count(*)::float8 as count, sum(f.size)::float8 as bytes from item_files f join items i on i.id = f.item_id group by i.workspace_id'));
-  add('event-type', await db.query('select type as name, count(*)::float8 as count, sum(pg_column_size(data))::float8 as bytes from item_events group by type'));
-  add('mirror-event-type', await db.query('select e.type as name, count(*)::float8 as count, sum(pg_column_size(e.data))::float8 as bytes from item_events e join items i on i.id = e.item_id join workspace_mirrors m on m.workspace_id = i.workspace_id group by e.type'));
-  add('events-day', await db.query("select to_char(at, 'YYYY-MM-DD') as name, count(*)::float8 as count from item_events where at > now() - interval '30 days' group by 1"));
+  add('event-type', await db.query(`select t.type as name, sum(t.n)::float8 as count, sum(t.bytes)::float8 as bytes from ${TALLIES} group by t.type`));
+  add('mirror-event-type', await db.query(`select t.type as name, sum(t.n)::float8 as count, sum(t.bytes)::float8 as bytes from ${TALLIES} join workspace_mirrors m on m.workspace_id = k.workspace_id group by t.type`));
+  add('events-day', await db.query(`select to_char(t.hour, 'YYYY-MM-DD') as name, sum(t.n)::float8 as count from ${TALLIES} where t.hour > now() - interval '30 days' group by 1`));
   add('items-day', await db.query("select to_char(created_at, 'YYYY-MM-DD') as name, count(*)::float8 as count from items where created_at > now() - interval '30 days' group by 1"));
   add('jobs', await db.query("select state as name, count(*)::float8 as count, sum(pg_column_size(payload) + pg_column_size(log))::float8 as bytes, coalesce(extract(epoch from now() - min(updated_at)) / 86400, 0)::float8 as extra from jobs group by state"));
   for (const o of await db.query<{ id: string }>('select id from orgs')) {

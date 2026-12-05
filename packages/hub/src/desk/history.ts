@@ -9,6 +9,7 @@ import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError } from '../http.ts';
 import { runWhole, type RunEvent } from '../tracking/runs.ts';
+import { acts } from '../models/agent-acts.ts';
 
 export interface RunHistory {
   readonly id: string;
@@ -37,7 +38,7 @@ export async function runHistory(ctx: AppContext, p: Principal, itemId: string):
     const r = await runWhole(ctx, p, last.run);
     const events = [...r.events].sort((a, b) => a.position - b.position);
     // Every finish of the run counts toward its cost, not only the page of steps read.
-    const costs = (await ctx.dbRead.query<{ cost: { amount: number; currency: string } }>("select data->'run'->'cost' as cost from item_events where org_id = $1 and run = $2 and type = 'ran' and data->'run' ? 'cost'", [p.orgId, r.id])).map((x) => x.cost);
+    const costs = (await ctx.dbRead.query<{ amount: string; currency: string }>(`select amount, currency from ${acts('$1')} a where a.run = $2 and a.priced`, [p.orgId, r.id])).map((x) => ({ amount: Number(x.amount), currency: x.currency }));
     return { id: r.id, name: r.name, steps: r.total, ms: Math.max(0, Date.parse(r.last) - Date.parse(r.started)), spend: spendOfCosts(costs), events };
   } catch (err) {
     if (err instanceof HttpError && (err.status === 404 || err.status === 403)) return null;

@@ -16,6 +16,7 @@ import { dayStart, instantOf, monthStart, wallOf } from '../day.ts';
 import { notifyPerson } from '../notify/notify.ts';
 import type { Principal } from '../auth/principal.ts';
 import { ROUTINES, routineOfRun } from './routine.ts';
+import { acts } from '../models/agent-acts.ts';
 
 export const MEASURES = ['money', 'tokens', 'runs', 'items'] as const;
 export type Measure = (typeof MEASURES)[number];
@@ -71,12 +72,12 @@ export function windowStart(span: BudgetSpan, at: Date = new Date()): Date {
   return instantOf(Date.UTC(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate() - ((w.getUTCDay() + 6) % 7)));
 }
 
-/** The item events a subject's runs made: an agent's own, the runs a routine fired, every agent's of one person, or every agent's in the house. */
-function eventsOf(s: Subject): string {
-  if ('agent' in s) return 'e.agent_id = $2';
-  if ('routine' in s) return 'e.run in (select f.run from routine_fires f where f.routine_id = $2 and f.held is null)';
-  if ('person' in s) return 'e.agent_id is not null and e.actor_id = $2';
-  return 'e.agent_id is not null and e.org_id = $2';
+/** The acts (`a`) a subject's runs made: an agent's own, the runs a routine fired, every agent's of one person, or every agent's in the house. */
+function actsOf(s: Subject): string {
+  if ('agent' in s) return 'a.agent_id = $2';
+  if ('routine' in s) return 'a.run in (select f.run from routine_fires f where f.routine_id = $2 and f.held is null)';
+  if ('person' in s) return 'a.agent_id is not null and a.actor_id = $2';
+  return 'a.agent_id is not null and a.org_id = $2';
 }
 
 /** The id a subject's queries take as $2: the house's is its organization. */
@@ -85,16 +86,15 @@ const idOf = (s: Subject, orgId: string): string => ('agent' in s ? s.agent : 'r
 /** What a subject spent of one measure since `from`. */
 export async function spent(db: Db, orgId: string, b: Pick<Budget, 'subject' | 'measure' | 'currency'>, from: Date): Promise<number> {
   const id = idOf(b.subject, orgId);
-  const run = "e.data -> 'run' -> 'cost'";
   let sql: string;
   const params: unknown[] = [orgId, id, from];
   switch (b.measure) {
     case 'money':
       params.push(b.currency ?? '');
-      sql = `select coalesce(sum((${run} ->> 'amount')::numeric), 0) as n from item_events e where e.org_id = $1 and e.type = 'ran' and ${eventsOf(b.subject)} and e.at >= $3 and coalesce(${run} ->> 'currency', '') = $4`;
+      sql = `select coalesce(sum(a.amount), 0) as n from ${acts('$1')} a where a.type = 'ran' and ${actsOf(b.subject)} and a.at >= $3 and coalesce(a.currency, '') = $4`;
       break;
     case 'tokens':
-      sql = `select coalesce(sum((${run} ->> 'tokens')::numeric), 0) as n from item_events e where e.org_id = $1 and e.type = 'ran' and ${eventsOf(b.subject)} and e.at >= $3`;
+      sql = `select coalesce(sum(a.tokens), 0) as n from ${acts('$1')} a where a.type = 'ran' and ${actsOf(b.subject)} and a.at >= $3`;
       break;
     case 'runs':
       sql =
@@ -104,7 +104,7 @@ export async function spent(db: Db, orgId: string, b: Pick<Budget, 'subject' | '
         : 'select count(*) as n from runs r where r.org_id = $1 and r.org_id = $2 and r.agent_id is not null and r.started_at >= $3';
       break;
     case 'items':
-      sql = 'routine' in b.subject ? 'select count(distinct x) as n from routine_fires f, unnest(f.items) x where f.org_id = $1 and f.routine_id = $2 and f.held is null and f.at >= $3' : `select count(distinct e.item_id) as n from item_events e where e.org_id = $1 and e.type = 'claimed' and ${eventsOf(b.subject)} and e.at >= $3`;
+      sql = 'routine' in b.subject ? 'select count(distinct x) as n from routine_fires f, unnest(f.items) x where f.org_id = $1 and f.routine_id = $2 and f.held is null and f.at >= $3' : `select count(distinct a.item_id) as n from ${acts('$1')} a where a.type = 'claimed' and ${actsOf(b.subject)} and a.at >= $3`;
       break;
   }
   return Number((await maybe<{ n: string | number }>(db, sql, params))?.n ?? 0);

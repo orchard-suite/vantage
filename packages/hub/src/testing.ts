@@ -6,6 +6,7 @@ import { trace, type Meter } from '@opentelemetry/api';
 import { PGlite, type PGliteOptions } from '@electric-sql/pglite';
 import { connectPglite, outOfRoom } from './db/pglite.ts';
 import { scoped } from './db/test-scope.ts';
+import { eventReadsChecked } from './db/event-reads.ts';
 import { migrate } from './db/migrate.ts';
 import { memoryBlobStore } from './blob/blob.ts';
 import { loadConfig, type Config } from './config.ts';
@@ -155,7 +156,7 @@ export async function testContext(opts: TestOptions = {}): Promise<AppContext> {
   const config: Config = loadConfig({ ...TEST_ENV, ...(opts.env ?? {}) });
   const raw = scoped(connectPglite(await migratedCopy()));
   const load = new Load(raw, silentLogger, createLoadMetrics(opts.meter));
-  const db = measuredDb(raw, load);
+  const db = measuredDb(eventReadsChecked(raw), load);
   await syncBroker(db, config);
   await syncCatalogPush(db, config);
   await syncIndexPush(db, config);

@@ -65,6 +65,17 @@ export async function follow(db: Db, model: Model, log?: Logger): Promise<number
   });
 }
 
+/**
+ * The position a model's rows reach, as SQL, and 0 while its rows are of
+ * another shape. A read takes the model's rows up to it and the log's own
+ * events after it, so it is exact at once and costs only the stretch no
+ * worker folded yet.
+ */
+export const reachSql = (m: Pick<Model, 'name' | 'version'>): string => `coalesce((select b.position from feed_bookmarks b where b.name = '${m.name}' and b.version = ${m.version}), 0)`;
+
+/** Whether a model's rows are of its current shape, as SQL: rows of an older shape are read as none. */
+export const keptSql = (m: Pick<Model, 'name' | 'version'>): string => `exists (select 1 from feed_bookmarks b where b.name = '${m.name}' and b.version = ${m.version})`;
+
 /** Where a model's bookmark stands, or 0 when it has none yet. */
 export async function positionOf(db: Db, name: string): Promise<number> {
   return Number((await db.query<{ position: string }>('select position from feed_bookmarks where name = $1', [name]))[0]?.position ?? 0);

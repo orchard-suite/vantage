@@ -29,8 +29,8 @@ const SCOPE = 'coalesce(i.scope, (select w.scope from workspaces w where w.id = 
 async function runs(db: Db, orgId: string, now: Date): Promise<RunTrouble[]> {
   const rows = await db.query<{ item_id: string; key: string; scope: string | null; type: RunEvent['type']; at: Date; agent: string | null; claim_agent: string | null; run: string | null; until: string | null; proof: number | null }>(
     `select i.id as item_id, i.key, ${SCOPE} as scope, e.type, e.at, e.agent_id as agent, e.data ->> 'agentId' as claim_agent, e.data ->> 'run' as run, e.data ->> 'until' as until, jsonb_array_length(e.data -> 'run' -> 'proof') as proof
-       from item_events e join items i on i.id = e.item_id
-      where e.org_id = $1 and i.class in ('not-started', 'in-progress') and e.type in ('claimed', 'ran', 'released', 'moved') and e.at > $2 and ${inService('i.workspace_id')}
+       from items i cross join lateral (select * from item_events x where x.item_id = i.id and x.type in ('claimed', 'ran', 'released', 'moved') and x.at > $2) e
+      where i.org_id = $1 and i.class in ('not-started', 'in-progress') and i.updated_at > $2 and ${inService('i.workspace_id')}
         and exists (select 1 from item_events c where c.item_id = i.id and c.type = 'claimed' and c.data ->> 'agentId' is not null)
       order by i.id, e.position`,
     [orgId, new Date(now.getTime() - 30 * 86_400_000)],

@@ -8,6 +8,7 @@
 import type { Db } from '../db/db.ts';
 import { timeZone } from '../day.ts';
 import type { ActorKind } from '../tracking/store.ts';
+import { firstAt, tallies } from '../models/event-tallies.ts';
 
 /** How many days the acts chart spans. */
 export const ACT_DAYS = 30;
@@ -110,11 +111,11 @@ export async function actsByDay(db: Db, orgId: string, now = new Date()): Promis
   const dayOf = (at: Date): string => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
   const [rows, first] = await Promise.all([
     db.query<{ day: string; kind: ActorKind; n: number }>(
-      `select to_char((at at time zone $2)::date, 'YYYY-MM-DD') as day, actor_kind as kind, count(*)::int as n
-         from item_events where org_id = $1 and at >= $3 group by 1, 2`,
+      `select to_char((t.hour at time zone $2)::date, 'YYYY-MM-DD') as day, t.actor_kind as kind, sum(t.n)::int as n
+         from ${tallies('$1')} t where t.hour >= date_trunc('hour', $3::timestamptz, 'UTC') group by 1, 2`,
       [orgId, tz, from],
     ),
-    db.query<{ at: Date }>('select at from item_events where org_id = $1 order by position limit 1', [orgId]),
+    db.query<{ at: Date | null }>(`select ${firstAt('$1')} as at`, [orgId]),
   ]);
   const days: DayActs[] = [];
   for (let i = ACT_DAYS - 1; i >= 0; i--) {
@@ -123,7 +124,7 @@ export async function actsByDay(db: Db, orgId: string, now = new Date()): Promis
     days.push({ day, people: of('person'), agents: of('agent'), tokens: of('token') });
   }
   const total = (kind: ActorKind): number => rows.filter((r) => r.kind === kind).reduce((s, r) => s + r.n, 0);
-  const start = first[0] ? new Date(first[0].at) : undefined;
+  const start = first[0]?.at ? new Date(first[0].at) : undefined;
   return { days, imports: total('import'), apps: total('app'), hub: total('system'), since: start && start > from ? dayOf(start) : null };
 }
 

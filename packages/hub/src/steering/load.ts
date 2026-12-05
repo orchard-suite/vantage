@@ -7,6 +7,7 @@
 import type { Db } from '../db/db.ts';
 import { NOT_WORK } from '../forecast/not-work.ts';
 import { timeZone } from '../day.ts';
+import { acts } from '../models/agent-acts.ts';
 
 /** Kinds whose items never count as work in flight: outcomes move from their parts, and the rest are not work. */
 const NOT_FLIGHT = [...NOT_WORK, 'roadmap-item'];
@@ -42,10 +43,10 @@ export async function scopeFacts(db: Db, orgId: string, vis?: { readonly sql: st
     [...params, NOT_FLIGHT],
   );
   const claims = await db.query<{ scope: string; served: Date | null; month: number }>(
-    `select ${SCOPE} as scope, max(e.at) as served,
-            count(*) filter (where e.at >= (date_trunc('month', now() at time zone $${extra}::text) at time zone $${extra}::text))::int as month
-       from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
-      where ${where} and e.org_id = $1 and e.type = 'claimed' and coalesce((e.data ->> 'back')::boolean, false) = false and e.at > now() - interval '120 days' group by 1`,
+    `select ${SCOPE} as scope, max(a.at) as served,
+            count(*) filter (where a.at >= (date_trunc('month', now() at time zone $${extra}::text) at time zone $${extra}::text))::int as month
+       from ${acts('$1')} a join items i on i.id = a.item_id join item_kinds k on k.id = i.kind_id
+      where ${where} and a.type = 'claimed' and not a.back and a.at > now() - interval '120 days' group by 1`,
     [...params, timeZone()],
   );
   const out = new Map<string, ScopeFacts>();

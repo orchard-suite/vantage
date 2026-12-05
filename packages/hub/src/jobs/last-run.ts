@@ -6,6 +6,7 @@
 import type { AppContext } from '../context.ts';
 import type { Install } from './install.ts';
 import { jobRuns } from './meter.ts';
+import { eventOf, keyed, runKeys } from '../models/event-keys.ts';
 
 export interface LastRun {
   readonly run: string;
@@ -36,8 +37,8 @@ export async function lastRuns(ctx: AppContext, orgId: string, installs: readonl
   if (!fires.length) return new Map();
   const [made, catalog] = await Promise.all([
     ctx.dbRead.query<{ run: string; key: string; workspace: string }>(
-      `select e.run, i.key, w.slug as workspace from item_events e join items i on i.id = e.item_id join workspaces w on w.id = i.workspace_id
-        where e.org_id = $1 and e.type = 'created' and e.run = any($2::text[]) order by e.at`,
+      `select e.run, i.key, w.slug as workspace from ${keyed('$1', runKeys('$2'), true)} k ${eventOf('k', 'e')} join items i on i.id = e.item_id join workspaces w on w.id = i.workspace_id
+        where e.type = 'created' order by e.at`,
       [orgId, fires.map((f) => f.run)],
     ),
     jobRuns(ctx, orgId),

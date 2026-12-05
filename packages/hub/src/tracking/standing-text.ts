@@ -18,6 +18,7 @@ import type { EventData } from './state.ts';
 import { DELEGATIONS, standingByNumber, standingsFor, standingState, type Standing } from './standing.ts';
 import { grantStanding, revokeStanding, type GrantInput } from './standing-write.ts';
 import { inService } from '../in-service.ts';
+import { eventOf, keyed } from '../models/event-keys.ts';
 
 const labels = async (db: Db, ids: readonly string[]): Promise<Map<string, string>> => personLabels(db, ids);
 
@@ -58,7 +59,7 @@ export async function readStanding(ctx: AppContext, p: Principal, n: number): Pr
   const s = await readable(ctx, p, n);
   const people = await labels(ctx.db, [s.grantedBy, s.agentUser, ...(s.revokedBy ? [s.revokedBy] : [])]);
   const agent = (await agentLabels(ctx.db, [s.agentId])).get(s.agentId) ?? 'an agent';
-  const acts = Number((await ctx.db.query<{ n: number }>('select count(*)::int as n from item_events where under_delegation = $1', [s.id]))[0]?.n ?? 0);
+  const acts = Number((await ctx.db.query<{ n: number }>(`select count(*)::int as n from ${keyed('$1', "'delegation:' || $2::text")} k`, [p.orgId, s.id]))[0]?.n ?? 0);
   const head = [
     '---',
     `delegation: ${DELEGATIONS}/${s.number}`,
@@ -82,8 +83,9 @@ export async function readStanding(ctx: AppContext, p: Principal, n: number): Pr
 export async function standingActs(ctx: AppContext, p: Principal, n: number, before?: number): Promise<string[]> {
   const s = await readable(ctx, p, n);
   const rows = await ctx.db.query<{ position: string; key: string; type: EventData['type']; at: Date; actor_id: string | null; agent_id: string | null; data: EventData }>(
-    `select e.position, i.key, e.type, e.at, e.actor_id, e.agent_id, e.data from item_events e join items i on i.id = e.item_id where e.under_delegation = $1 and ${inService('i.workspace_id')}${before ? ' and e.position < $2' : ''} order by e.position desc limit ${ACTS_PAGE}`,
-    before ? [s.id, before] : [s.id],
+    `select e.position, i.key, e.type, e.at, e.actor_id, e.agent_id, e.data from ${keyed('$1', "'delegation:' || $2::text")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id
+      where ${inService('i.workspace_id')}${before ? ' and k.position < $3' : ''} order by k.position desc limit ${ACTS_PAGE}`,
+    before ? [p.orgId, s.id, before] : [p.orgId, s.id],
   );
   if (!rows.length) return [`nothing done under ${DELEGATIONS}/${n}${before ? ' before that' : ''}`];
   const people = await labels(ctx.db, rows.flatMap((r) => (r.actor_id ? [r.actor_id] : [])));

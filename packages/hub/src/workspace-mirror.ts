@@ -58,8 +58,8 @@ async function otherWrite(ctx: AppContext, workspaceId: string, sourceId: string
   return maybe(
     ctx.db,
     `select i.key, e.type, e.at, coalesce(u.display_name, u.subject, e.actor_id, 'someone') as actor
-       from item_events e join items i on i.id = e.item_id left join users u on u.id = e.actor_id
-      where i.workspace_id = $1 and e.actor_id is distinct from $2 order by e.position limit 1`,
+       from items i cross join lateral (select * from item_events x where x.item_id = i.id and x.actor_id is distinct from $2 order by x.position limit 1) e left join users u on u.id = e.actor_id
+      where i.workspace_id = $1 order by e.position limit 1`,
     [workspaceId, sourceId ? `connector:${sourceId}` : null],
   );
 }
