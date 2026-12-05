@@ -55,7 +55,7 @@ export async function seeded(opts: { env?: Record<string, string>; indexTargets?
   const on = await t.json(`/api/v1/workspaces/${mirror}/mirror`, { method: 'PUT', headers: ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'SHOP', mapping: MAPPING, sister: native }) });
   expect(on.status).toBe(200);
   const source = (await sourceById(t.ctx.db, 'jm1'))!;
-  const push = (tickets: Ticket[]) => mirrorTickets(t.ctx, source, tickets);
+  const push = (tickets: Ticket[], observed?: string) => mirrorTickets(t.ctx, source, tickets, observed);
   return { t, ada, bob, native, mirror, push, workspaceId: w.id };
 }
 

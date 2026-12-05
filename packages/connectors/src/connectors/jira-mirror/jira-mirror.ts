@@ -20,7 +20,12 @@
  * Every run also reads the project's setup, its statuses and boards, for
  * the hub to keep the mirror's lifecycle and board views as Jira has them
  * (VAN-3052); a setup it could not read is a warning, and the hub keeps
- * what it had. The connector reports no entities.
+ * what it had. When the tracker's change events named tickets, the hub
+ * hands their keys over (`keys`): the run reads each of them again by key.
+ * Between the hub's nets (`keysOnly`) it reads only those, keeps its mark
+ * of when it last read what changed, and skips the setup; the next net
+ * reads everything changed since that mark. The connector reports no
+ * entities.
  */
 import { z } from 'zod';
 import { batchWarnings, type Batch } from '../../batch.ts';
@@ -33,6 +38,8 @@ import type { TrackerSetup } from '../../trackers/setup.ts';
 
 export const JiraMirrorConfigSchema = JiraSourceSchema.extend({
   readAll: z.boolean().optional().describe('Set by the hub: read every ticket this run, not only those changed since the last (VAN-3078)'),
+  keys: z.array(z.string().min(1)).max(1000).optional().describe("Set by the hub: tickets the tracker's change events named, read again by key"),
+  keysOnly: z.boolean().optional().describe('Set by the hub: read only the named tickets this run; the net is not due'),
 });
 export type JiraMirrorConfig = z.output<typeof JiraMirrorConfigSchema>;
 
@@ -95,12 +102,38 @@ async function withFiles(ctx: ConnectorContext<JiraMirrorConfig>, tickets: reado
   return { tickets: out, owed };
 }
 
+/**
+ * A run between nets: the tickets the tracker's events named, and those that
+ * owe a file, read again by key. The mark of what changed stays where it was.
+ */
+async function namedRead(ctx: ConnectorContext<JiraMirrorConfig>): Promise<Batch> {
+  const began = ctx.now();
+  const before = Owed.safeParse(ctx.kept?.get(OWED));
+  const owedBefore = before.success ? before.data : {};
+  const extra = await jiraExtraFields(ctx);
+  const named = await readJiraTicketsByKey(ctx, [...new Set([...(ctx.config.keys ?? []), ...Object.keys(owedBefore)])], extra);
+  if (named.gone.length) ctx.log.warn('jira mirror named tickets gone', { tickets: named.gone });
+  const gone = new Set(named.gone);
+  const { tickets, owed } = await withFiles(ctx, named.tickets, Object.fromEntries(Object.entries(owedBefore).filter(([k]) => !gone.has(k))));
+  ctx.kept?.set(OWED, owed);
+  // The mark stays as the last net left it, so the next net reads every change since.
+  const mark = ctx.kept?.get(SINCE);
+  if (mark !== undefined) ctx.kept?.set(SINCE, mark);
+  ctx.log.info('jira mirror read named', { project: ctx.config.project, named: ctx.config.keys?.length ?? 0, tickets: tickets.length, gone: named.gone.length });
+  return { source: 'jira-mirror', observed: began.toISOString(), partial: true, entities: [], relations: [], tickets, ...(extra.missing.length ? { warnings: batchWarnings(extra.missing.map((m) => `the mapping names Jira field ${m}`)) } : {}) };
+}
+
 export const jiraMirrorConnector: Connector<JiraMirrorConfig> = {
   id: 'jira-mirror',
   configSchema: JiraMirrorConfigSchema,
   readAll: (config) => ({ ...config, readAll: true }),
+  readKeys: (config, keys, net) => (keys.length || !net ? { ...config, keys: [...keys], ...(net ? {} : { keysOnly: true }) } : config),
   readFields: (config, fields) => ({ ...config, fields: config.fields === 'custom' ? 'custom' : [...new Set([...(config.fields ?? []), ...fields])] }),
   async *discover(ctx) {
+    if (ctx.config.keysOnly && !ctx.config.readAll) {
+      yield await namedRead(ctx);
+      return;
+    }
     const began = ctx.now();
     const last = ctx.kept?.get(SINCE);
     const before = Owed.safeParse(ctx.kept?.get(OWED));
@@ -111,7 +144,7 @@ export const jiraMirrorConnector: Connector<JiraMirrorConfig> = {
     const changed = await readJiraTickets(ctx, { extra, ...(since !== undefined ? { sinceMinutes: since } : {}) });
     // A ticket that owes a file is read again whether or not Jira changed it; one the search just read, or a full read, holds it already.
     const read = new Set(changed.map((t) => t.key));
-    const again = since === undefined ? { tickets: [], gone: [] } : await readJiraTicketsByKey(ctx, Object.keys(owedBefore).filter((k) => !read.has(k)), extra);
+    const again = since === undefined ? { tickets: [], gone: [] } : await readJiraTicketsByKey(ctx, [...new Set([...Object.keys(owedBefore), ...(ctx.config.keys ?? [])])].filter((k) => !read.has(k)), extra);
     if (again.gone.length) ctx.log.warn('jira mirror owed files gone with their tickets', { tickets: again.gone });
     const gone = new Set(again.gone);
     const { tickets, owed } = await withFiles(ctx, [...again.tickets, ...changed], Object.fromEntries(Object.entries(owedBefore).filter(([k]) => !gone.has(k))));

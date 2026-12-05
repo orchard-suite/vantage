@@ -35,6 +35,7 @@ import { connectorFileKey } from '../api/push.ts';
 import type { SourceRow } from './repo.ts';
 import { declareSeenLabels } from './mirror-kind.ts';
 import type { MirrorSetup } from './mirror-setup.ts';
+import { missedChanges, readHeard } from './mirror-heard.ts';
 
 export interface MirrorRow {
   readonly workspace_id: string;
@@ -57,6 +58,8 @@ export interface MirrorRow {
   readonly read_all: boolean;
   /** What the mirror kept of its tracker's setup (VAN-3052): when it read it, and what did not come across. */
   readonly setup: MirrorSetup;
+  /** When its connector was last served the net: a read of every ticket changed since the net before (mirror-heard.ts). */
+  readonly net_at: Date | null;
 }
 
 export const mirrorOfWorkspace = (db: Db, workspaceId: string): Promise<MirrorRow | undefined> => once(`mirror\n${workspaceId}`, ['workspace_mirrors'], () => maybe<MirrorRow>(db, 'select * from workspace_mirrors where workspace_id = $1', [workspaceId]));
@@ -71,6 +74,8 @@ export interface MirrorResult {
   readonly files: number;
   readonly linked: number;
   readonly unmapped: Unmapped;
+  /** The tickets it wrote as changed that no tracker event named (mirror-heard.ts). */
+  readonly missed: readonly string[];
   readonly warnings: readonly string[];
 }
 
@@ -330,9 +335,12 @@ export async function mirrorFields(db: Db, sourceId: string): Promise<string[]> 
   return m ? mappedFields(parseMapping(m.mapping)) : [];
 }
 
-/** Writes one batch of a mirror's tickets into its workspace (VAN-3076). */
-export async function mirrorTickets(ctx: AppContext, source: SourceRow, tickets: readonly Ticket[]): Promise<MirrorResult> {
-  const empty = { created: 0, changed: 0, unchanged: 0, left: 0, notes: 0, files: 0, linked: 0, unmapped: {} };
+/**
+ * Writes one batch of a mirror's tickets into its workspace (VAN-3076), read by a run that began at `observed`:
+ * each ticket a tracker event named is read, and each change no event named is reported as missed.
+ */
+export async function mirrorTickets(ctx: AppContext, source: SourceRow, tickets: readonly Ticket[], observed = new Date().toISOString()): Promise<MirrorResult> {
+  const empty = { created: 0, changed: 0, unchanged: 0, left: 0, notes: 0, files: 0, linked: 0, unmapped: {}, missed: [] };
   const m = await liveMirrorBySource(ctx.db, source.id);
   if (!m) return { ...empty, warnings: [`${source.slug} sent ${tickets.length} tickets, but it writes no live mirror; they were not written`] };
   const found = await kindById(ctx.db, m.kind_id);
@@ -350,6 +358,7 @@ export async function mirrorTickets(ctx: AppContext, source: SourceRow, tickets:
   const refs = tickets.flatMap((t) => [t.key, ...(t.formerKeys ?? [])]);
   const rows = await ctx.db.query<{ id: string; ref: string }>('select id, ref from item_rows where workspace_id = $1 and ref = any($2::text[])', [m.workspace_id, refs]);
   const byRef = new Map(rows.map((x) => [x.ref, x.id]));
+  const moved: Ticket[] = [];
   for (const t of tickets) {
     const w = await wanted(r, t);
     if (!w) {
@@ -357,16 +366,24 @@ export async function mirrorTickets(ctx: AppContext, source: SourceRow, tickets:
       continue;
     }
     const itemId = [t.key, ...(t.formerKeys ?? [])].map((k) => byRef.get(k)).find((x) => x !== undefined);
+    const was = out.created + out.changed;
     try {
       await writeTicket(r, t, w, itemId, out);
     } catch (err) {
       warnings.push(`${t.key}: ${(err as Error).message}`);
     }
+    if (out.created + out.changed > was) moved.push(t);
+  }
+  const missed = await missedChanges(ctx.db, m.workspace_id, moved);
+  await readHeard(ctx.db, m.workspace_id, tickets.map((t) => t.key), observed);
+  if (missed.length) {
+    warnings.push(`${missed.length} changed tickets were read with no tracker event naming them: ${missed.slice(0, 10).join(', ')}`);
+    ctx.log.warn('mirror.events.missed', { workspaceId: m.workspace_id, sourceId: source.id, missed: missed.length, keys: missed.slice(0, 20) });
   }
   await keepLinks(ctx.db, m.workspace_id, tickets);
   const linked = await reconcileLinks(r, tickets.map((t) => t.key));
   // What the mapping could not place stays said until the mapping changes: each value with the count from the last run that met it.
   await ctx.db.query("update workspace_mirrors set unmapped = $2 where workspace_id = $1", [m.workspace_id, JSON.stringify(keptUnmapped(m.unmapped, r.u))]);
   ctx.log.info('mirror.written', { workspaceId: m.workspace_id, sourceId: source.id, tickets: tickets.length, ...out, linked, unmapped: Object.keys(r.u).length, failed: warnings.length });
-  return { ...out, linked, unmapped: r.u, warnings };
+  return { ...out, linked, unmapped: r.u, missed, warnings };
 }

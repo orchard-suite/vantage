@@ -1,7 +1,8 @@
 /**
  * Connector runs the hub schedules. A connector with an interval runs in
  * the shared runner pool: the scheduler queues one run per due minute, a
- * person may queue one now, and the pool leases each from the job queue.
+ * person may queue one now, a tracker's event queues one for a mirror
+ * (mirror-heard.ts), and the pool leases each from the job queue.
  * At most one run of a connector waits in the queue and only one runs at a
  * time, so a burst of clicks and a due minute cost one run. A connector's
  * due minutes are spread by its id, so connectors on the same interval do
@@ -14,7 +15,7 @@ import { enqueue } from '../worker/jobs.ts';
 import { connectorBlocked, type SourceRow } from './repo.ts';
 
 /** What queued a run in the pool. */
-export type PoolTrigger = 'schedule' | 'manual';
+export type PoolTrigger = 'schedule' | 'manual' | 'event';
 
 /** The dedupe key every run of one connector shares. */
 export const connectorRunKey = (sourceId: string): string => `connector:${sourceId}`;
