@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.178.0](https://github.com/orchard-suite/vantage/compare/v4.177.0...v4.178.0) (2026-12-05)
+
+### Features
+
+* **vantage:** an admin's edit keeps a connector on ([ac969e2](https://github.com/orchard-suite/vantage/commit/ac969e20d1d6fea40546e56534d7b3a2c030d247))
+
 ## [4.177.0](https://github.com/orchard-suite/vantage/compare/v4.176.1...v4.177.0) (2026-12-05)
 
 ### Features
