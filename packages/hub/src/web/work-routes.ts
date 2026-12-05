@@ -20,7 +20,6 @@ import type { AgentSetup } from '../agents.ts';
 import type { HomeUser } from './home.ts';
 import { memberWorkspaces, accessibleWorkspaces, requireWorkspace } from '../authz.ts';
 
-import { styleBuilderBody, STYLE_BUILDER_SCRIPT } from './style-builder.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError, unauthorized } from '../http.ts';
 import { appPage } from './frame.ts';
@@ -34,7 +33,7 @@ import { barredApprovals, evidenceRows } from './work-evidence.ts';
 import { flowHref } from './flow-page.ts';
 import { bodyOf, cardOf, filesOf, find, people } from '../tracking/read.ts';
 import { relatedOf } from '../tracking/related.ts';
-import { planBody } from './item-tree.ts';
+import { planModel } from './item-tree.ts';
 import { classOf, jobKindOf, kindByPrefix, type KindRow } from '../tracking/kinds.ts';
 import { startersOf } from '../tracking/stamp.ts';
 import { isRequest } from '../tracking/risk.ts';
@@ -47,7 +46,7 @@ import { timelineOf } from './item-timeline.ts';
 import { READINGS_MAX, historyOf, readingsOf } from '../tracking/goal.ts';
 import { attestRefusal } from '../tracking/attest.ts';
 import { goalsView } from '../tracking/goals-view.ts';
-import { goalsBody } from './goal-view.ts';
+import { goalsModel } from './goal-view.ts';
 import { dayOf } from '../day.ts';
 import { approvalModel } from './approval-model.ts';
 import { keptApproval } from '../catalog/waits.ts';
@@ -58,7 +57,6 @@ import { runQuery } from '../tracking/query-read.ts';
 import { savedQuery } from '../tracking/saved-query.ts';
 import { parseQuery } from '../tracking/query.ts';
 import { queryModel, type QueryLook } from './query-model.ts';
-import { ROADMAP_LOADER } from './work-views.ts';
 import type { UnknownKind } from './item-tree.ts';
 import { frontierOf } from '../tracking/frontier.ts';
 import { stepsOf } from '../forecast/steps.ts';
@@ -162,11 +160,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'viewer');
     const d = await shownDocument(ctx.db, p, ws.id, c.req.param('doc'));
     if (!d) throw new HttpError(404, 'document not found');
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
-    const csrf = c.get('csrf');
-    return c.html(appPage({ title: `${d.name}: style`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: ws.slug }, node: 'docs', agents, body: styleBuilderBody(`${ws.slug}/${d.slug}`, d.name) }, STYLE_BUILDER_SCRIPT));
+    return sendPage(ctx, c, { title: `${d.name}: style`, place: { kind: 'workspace', slug: ws.slug }, node: 'docs', crumbs: [{ label: spaceName(ws, p.userId), href: `/w/${encodeURIComponent(ws.slug)}` }, { label: d.name }, { label: 'Style' }], view: { kind: 'style', address: `${ws.slug}/${d.slug}`, title: d.name } });
   });
 
   // A program's card (VAN-0003), as the text space answers it, and one part whole with ?part=.
@@ -279,15 +273,10 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const asked = Number(c.req.query('year') ?? dayOf().slice(0, 4));
     const view = await goalsView(ctx, p, c.req.param('workspace'), Number.isInteger(asked) ? asked : Number(dayOf().slice(0, 4)));
     const workspace = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.slug === view.workspace);
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
-    const csrf = c.get('csrf');
     // A manager reads a report's goals here without opening the report's workspace (VAN-3108).
     const name = workspace ? spaceName(workspace, p.userId) : (view.person?.person.name ?? view.workspace);
-    const body = goalsBody(view, name, { dropped: c.req.query('dropped') === '1' });
     const crumbs = workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `Goals ${view.year}` }] : [{ label: `Goals ${view.year}` }];
-    return c.html(appPage({ title: `Goals ${view.year}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: 'goals', crumbs, agents, body }));
+    return sendPage(ctx, c, { title: `Goals ${view.year}`, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: 'goals', crumbs, view: { kind: 'goals', ...goalsModel(view, name, { dropped: c.req.query('dropped') === '1' }) } });
   });
 
   // An item's plan (VAN-5011): the roadmap surface over the item and every item below it.
@@ -302,12 +291,15 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const related = await relatedOf(ctx, p, f, 0);
     const asked = c.req.query('look') ?? '';
     const look: RoadmapLook = (ROADMAP_LOOKS as readonly string[]).includes(asked) ? (asked as RoadmapLook) : 'path';
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
-    const csrf = c.get('csrf');
-    const body = planBody(workspace, spaceName(workspace, p.userId), f.kind.prefix, f.item.key, f.item.title, related, look);
-    return c.html(appPage({ title: `${f.item.key} plan`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: workspace.slug }, node: `work:${f.kind.prefix}`, agents, body }, ROADMAP_LOADER));
+    const plan = planModel(workspace, f.item.key, f.item.title, related, look);
+    const crumbs = [
+      { label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` },
+      { label: `${f.kind.prefix} ${f.kind.name}`, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(f.kind.prefix)}` },
+      ...related.chain.map((x) => ({ label: x.key, href: x.url })),
+      { label: f.item.key, href: plan.self },
+      { label: 'Plan' },
+    ];
+    return sendPage(ctx, c, { title: `${f.item.key} plan`, place: { kind: 'workspace', slug: workspace.slug }, node: `work:${f.kind.prefix}`, crumbs, view: { kind: 'plan', ...plan } });
   });
 
   return app;

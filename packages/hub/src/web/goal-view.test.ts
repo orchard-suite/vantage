@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { GoalView } from '../tracking/goal.ts';
 import { otherYears, type GoalsView } from '../tracking/goals-view.ts';
-import { goalsBody } from './goal-view.ts';
+import { goalsModel } from './goal-view.ts';
 
 const GOAL: GoalView = {
   progress: 0.75,
@@ -29,17 +29,20 @@ describe("a workspace's goals for a year", () => {
       years: [2026],
       goals: [{ key: 'TEAM-1', title: 'Deploy daily', state: 'active', class: 'in-progress', weight: 60, above: 'DEPT-1', goal: GOAL, children: [{ key: 'TEAM-2', title: 'Fast tests', state: 'draft', class: 'not-started', goal: { basis: 'none', attested: 0, attestations: { count: 0, points: 0 }, measure: { how: 'manual', readings: 0 }, children: { total: 0, closed: 0, rows: [] }, parents: [], toward: { total: 0, done: 0, counts: { 'not-started': 0, 'in-progress': 0, done: 0, parked: 0 } } }, children: [] }] }],
     };
-    const html = goalsBody(v, 'Team');
-    expect(html).toContain('Goals for 2027');
-    expect(html).toContain('href="/w/team/goals?year=2026"');
-    expect(html).not.toContain('href="/w/team/goals?year=2028"');
-    expect(html).toContain('under ORG-1 (25%)');
-    expect(html).toContain('style="--depth:1"');
-    expect(html).toContain('Not measured yet');
+    const m = goalsModel(v, 'Team');
+    expect(m.title).toBe('Goals for 2027');
+    expect(m.years).toEqual([{ year: 2026, href: '/w/team/goals?year=2026' }]);
+    expect(m.boards).toEqual([{ text: 'TEAM Team goals as a board', href: '/w/team?tab=work&kind=TEAM' }]);
+    if (m.body.kind !== 'space') throw new Error(m.body.kind);
+    expect(m.body.rows.map((r) => [r.key, r.depth, r.under ?? null, r.parts])).toEqual([
+      ['TEAM-1', 0, 'ORG-1 (25%)', { attributed: 0.6, attested: 0.15 }],
+      ['TEAM-2', 1, null, { attested: 0 }],
+    ]);
+    expect(m.body.rows[0]?.warn).toBe('the shares under TEAM-1 sum to 110, not 100');
   });
 
   test('a workspace with no goal kind says it has no goals', () => {
-    expect(goalsBody({ workspace: 'team', year: 2027, kinds: [], goals: [], total: 0, years: [] }, 'Team')).toContain('No goals here yet.');
+    expect(goalsModel({ workspace: 'team', year: 2027, kinds: [], goals: [], total: 0, years: [] }, 'Team').body).toEqual({ kind: 'none' });
   });
 });
 

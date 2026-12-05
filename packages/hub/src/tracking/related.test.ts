@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
-import { itemPage, testApp } from '../testing.ts';
+import { itemPage, pageModel, testApp } from '../testing.ts';
 
 const KIND = `title: Shop work
 kind:
@@ -67,7 +67,8 @@ describe("an item's place among the others (VAN-5011)", () => {
     expect([outcome.parts?.done, outcome.parts?.total]).toEqual([0, 2]);
     expect(outcome.links?.groups.map((g) => g.label)).toContain('Relates to');
     expect(outcome.plan).toBe(`/w/${slug}/work/SW-1/plan`);
-    const plan = await (await t.app.request(`/w/${slug}/work/SW-1/plan`, { headers: me.headers })).text();
-    expect(plan).toContain('data-query="{&quot;query&quot;:&quot;under: SW-1&quot;');
+    const plan = await pageModel(t, `/w/${slug}/work/SW-1/plan`, me.headers, 'plan');
+    expect(plan.view.mount.query['query']).toBe('under: SW-1');
+    expect([plan.view.self, plan.view.up, plan.crumbs?.at(-1)?.label]).toEqual([`/w/${slug}/work/SW-1`, undefined, 'Plan']);
   });
 });

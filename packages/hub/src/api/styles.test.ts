@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { pageModel, testApp } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 
 const STYLE = `title: Brand
@@ -65,9 +65,8 @@ describe('the style builder', () => {
     const loaded = await t.json(api, { headers: reader.headers });
     expect(loaded.body['canEdit']).toBe(false);
     expect((await t.json(api, { method: 'PUT', headers: reader.headers, body: JSON.stringify({ style: loaded.body['style'], expectedVersion: loaded.body['version'] }) })).status).toBe(403);
-    const page = await t.app.request(`/styles/${brand}/acme`, { headers: designer.headers });
-    expect(page.status).toBe(200);
-    expect(await page.text()).toContain('data-style-builder');
+    const page = await pageModel(t, `/styles/${brand}/acme`, designer.headers, 'style');
+    expect([page.view.address, page.view.title]).toEqual([`${brand}/acme`, 'Brand']);
     const open = await t.app.request(`/w/${brand}/acme`, { headers: designer.headers });
     expect(open.status).toBe(302);
     expect(open.headers.get('location')).toBe(`/styles/${brand}/acme`);
