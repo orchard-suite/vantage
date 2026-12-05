@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.175.1](https://github.com/orchard-suite/vantage/compare/v4.175.0...v4.175.1) (2026-12-05)
+
+### Bug Fixes
+
+* **vantage:** give an item's link list room to tap ([374ac75](https://github.com/orchard-suite/vantage/commit/374ac75785f83398cdb120376bb2cf51da72a4ff))
+
 ## [4.175.0](https://github.com/orchard-suite/vantage/compare/v4.174.0...v4.175.0) (2026-12-05)
 
 ### Features
