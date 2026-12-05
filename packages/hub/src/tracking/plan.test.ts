@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { roadmapOf } from './roadmap-view.ts';
-import { testApp } from '../testing.ts';
+import { testApp, workPage } from '../testing.ts';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
 import { agent } from '../mcp/testing.ts';
 import { silentLogger } from '../log.ts';
@@ -116,14 +116,13 @@ describe('items keep an order inside a horizon', () => {
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ('g1', $1, $2, 'viewer', 'user', $3)", [DEFAULT_ORG, wsId, viewer.principal.userId]);
     expect((await refused(put(t.ctx, viewer.principal, { item: 'RM-1', place: 'first' }, 'v1'))).status).toBe(403);
     // The board answers the items in their place, and says who may move them; only a writer's cards are picked and drag.
-    const seen = await (await t.app.request(`/w/${ws.slug}?tab=work&kind=RM`, { headers: viewer.headers })).text();
-    expect(seen).toContain('class="ls ls-board');
-    expect(seen).not.toContain('class="wb-pick"');
-    expect(seen).not.toContain('draggable="true"');
+    const seen = (await workPage(t, `/w/${ws.slug}?tab=work&kind=RM`, viewer.headers)).list;
+    expect(seen?.display.view).toBe('board');
+    expect(seen?.source).toMatchObject({ pick: false, author: false });
     expect((await roadmapOf(t.ctx, viewer.principal, 'RM')).author).toBe(false);
-    const mine = await (await t.app.request(`/w/${ws.slug}?tab=work&kind=RM`, { headers: me.headers })).text();
-    expect(mine).toContain('class="wb-pick"');
-    expect(mine).toContain('draggable="true" data-drag');
+    const mine = (await workPage(t, `/w/${ws.slug}?tab=work&kind=RM`, me.headers)).list;
+    expect(mine?.source).toMatchObject({ pick: true, author: true });
+    expect(mine?.source.rows.every((r) => r.movable)).toBe(true);
     const read = await roadmapOf(t.ctx, me.principal, 'RM');
     expect(read.author).toBe(true);
     expect(read.items.map((i) => i.key)).toEqual(['RM-2', 'RM-1']);
@@ -132,18 +131,16 @@ describe('items keep an order inside a horizon', () => {
   test('a roadmap opens on its board by horizon, a link made before opens its view, and the filter keeps the view', async () => {
     const { t, p, ws, me } = await seeded();
     await put(t.ctx, p, { kind: 'RM', title: 'The cache ships', labels: { horizon: 'now' } }, 'l1');
-    const page = async (q: string): Promise<string> => (await t.app.request(`/w/${ws.slug}?tab=work&kind=RM${q}`, { headers: me.headers })).text();
-    const board = await page('');
-    expect(board).toContain('class="ls ls-board');
+    const page = (q: string) => workPage(t, `/w/${ws.slug}?tab=work&kind=RM${q}`, me.headers);
+    expect((await page('')).list?.display.view).toBe('board');
     // A link made to the old board or timeline opens that view.
-    expect(await page('&look=board')).toContain('class="ls ls-board');
-    expect(await page('&look=timeline')).toContain('data-look="timeline"');
-    const href = board.match(/href="([^"]*view=list[^"]*)"/)?.[1]?.replaceAll('&amp;', '&');
-    expect(href).toBeDefined();
-    const list = await (await t.app.request(href!, { headers: me.headers })).text();
-    expect(list).not.toContain('class="rm-mount"');
-    expect(list).toContain('class="ls ls-list');
-    expect(list).toContain('<input type="hidden" name="view" value="list">');
+    expect((await page('&look=board')).list?.display.view).toBe('board');
+    const timeline = (await page('&look=timeline')).list;
+    expect(timeline?.display.view).toBe('timeline');
+    expect(timeline?.source.mount?.timeline?.look).toBe('timeline');
+    const list = await page('&view=list');
+    expect(list.list?.display.view).toBe('list');
+    expect(list.filter.keep['view']).toBe('list');
   });
 });
 

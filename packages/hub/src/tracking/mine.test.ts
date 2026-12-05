@@ -1,6 +1,6 @@
 /** A person sees their own work across workspaces, and the Work tab narrows and acts on many items (VAN-3024). */
 import { describe, expect, test } from 'bun:test';
-import { pageModel, testApp } from '../testing.ts';
+import { pageModel, testApp, workPage } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
@@ -130,18 +130,16 @@ describe('the Work tab narrows and acts on many', () => {
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Ada owns', owner: 'me', labels: { size: 'small' } }, 'p1');
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Bob owns', owner: 'bob@example.com', labels: { size: 'large' } }, 'p2');
     await hold(t.ctx, ada.principal, 'SW-2', 'me', 'h2');
-    const tab = async (q: string) => (await t.app.request(`/w/${ws.slug}?tab=work&kind=SW${q}`, { headers: ada.headers })).text();
-    const byOwner = await tab('&owner=bob%40example.com');
-    expect(byOwner).toContain('Bob owns');
-    expect(byOwner).not.toContain('Ada owns');
-    expect(await tab('&holder=me')).not.toContain('Ada owns');
-    const byLabel = await tab('&label=size%3Asmall');
-    expect(byLabel).toContain('Ada owns');
-    expect(byLabel).not.toContain('Bob owns');
-    expect(await tab('&scope=nowhere')).toContain('Bob owns');
+    const tab = async (q: string) => workPage(t, `/w/${ws.slug}?tab=work&kind=SW${q}`, ada.headers);
+    const titles = async (q: string) => ((await tab(q)).list?.source.rows ?? []).map((r) => r.title);
+    expect(await titles('&owner=bob%40example.com')).toEqual(['Bob owns']);
+    expect(await titles('&holder=me')).toEqual(['Bob owns']);
+    expect(await titles('&label=size%3Asmall')).toEqual(['Ada owns']);
+    expect(await titles('&scope=nowhere')).toContain('Bob owns');
     // A reader who writes the workspace gets the select boxes and the bar of acts.
-    expect(byLabel).toContain('data-bulk');
-    expect(byLabel).toContain('class="wb-pick"');
+    const byLabel = await tab('&label=size%3Asmall');
+    expect(byLabel.list?.source.pick).toBe(true);
+    expect(byLabel.bulk?.states.length).toBeGreaterThan(0);
   });
 
   test('each act on many lands as its own event through the same gate, and a refusal stays the one card', async () => {

@@ -16,6 +16,7 @@ import { SpaceEmptyView } from './space-empty.tsx';
 import { JournalView } from './journal.tsx';
 import { AnalyticsView } from './analytics.tsx';
 import { ItemView } from './item.tsx';
+import { WorkView } from './work.tsx';
 
 type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };
 
@@ -29,6 +30,7 @@ const VIEWS: Views = {
   journal: JournalView,
   analytics: AnalyticsView,
   item: ItemView,
+  work: WorkView,
   start: StartView,
   welcome: WelcomeView,
 };

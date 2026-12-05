@@ -1,6 +1,6 @@
 /** The item query's agent field, and the Work tab's filters that list agents beside people (VAN-5017). */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { testApp, workPage } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { put } from './write.ts';
@@ -37,18 +37,23 @@ describe('agents in the item filters', () => {
 
   test('the Work tab offers agents beside people in its Owner and Holder menus, each with its square face', async () => {
     const s = await seeded();
-    const html = await (await s.t.app.request(`/w/${s.ws.slug}?tab=work&kind=SW&view=list`, { headers: s.me.headers })).text();
-    expect(html).toContain('aria-label="Anyone working on it"');
-    expect(html).toMatch(/<a role="menuitem" href="[^"]*agent%3A\+shop[^"]*"><span class="ag-face fam-[a-z]+ sm live"[^>]*><span aria-hidden="true">sh<\/span><\/span>shop on laptop-1<\/a>/);
-    expect(html).toMatch(/href="[^"]*delegated%3A\+yes[^"]*"><span class="ag-face[^"]*"[^>]*>.*?<\/span><\/span>Given to agents<\/a>/);
-    const narrowed = await (await s.t.app.request(`/w/${s.ws.slug}?tab=work&kind=SW&view=list&query=${encodeURIComponent('agent: shop')}`, { headers: s.me.headers })).text();
-    expect(narrowed).toContain('Cache the prices');
-    expect(narrowed).not.toContain('Read through the cache');
+    const w = await workPage(s.t, `/w/${s.ws.slug}?tab=work&kind=SW&view=list`, s.me.headers);
+    const holder = w.filter.menus.find((m) => m.label === 'Anyone working on it')?.items ?? [];
+    const shop = holder.find((i) => i.label === 'shop on laptop-1');
+    expect(shop?.href).toContain('agent%3A+shop');
+    expect(shop?.lead).toEqual({ kind: 'agent', who: 'shop on laptop-1', live: true });
+    const given = w.filter.menus.flatMap((m) => m.items).find((i) => i.label === 'Given to agents');
+    expect(given?.href).toContain('delegated%3A+yes');
+    expect(given?.lead?.kind).toBe('agent');
+    const narrowed = await workPage(s.t, `/w/${s.ws.slug}?tab=work&kind=SW&view=list&query=${encodeURIComponent('agent: shop')}`, s.me.headers);
+    expect(narrowed.list?.source.rows.map((r) => r.title)).toEqual(['Cache the prices']);
   });
 
   test("a row an agent works now shows the agent's step and how long it has run, as the Floor reads them", async () => {
     const s = await seeded();
-    const html = await (await s.t.app.request(`/w/${s.ws.slug}?tab=work&kind=SW&view=list`, { headers: s.me.headers })).text();
-    expect(html).toMatch(/<span class="run-line"><span class="live-line">[^<]+<\/span><span>under a minute<\/span><\/span>/);
+    const w = await workPage(s.t, `/w/${s.ws.slug}?tab=work&kind=SW&view=list`, s.me.headers);
+    const sub = w.list?.source.rows.find((r) => r.title === 'Cache the prices')?.sub;
+    expect(sub).toMatchObject({ kind: 'working', took: 'under a minute' });
+    expect(sub?.kind === 'working' ? sub.step : '').not.toBe('');
   });
 });

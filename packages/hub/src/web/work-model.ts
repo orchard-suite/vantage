@@ -29,10 +29,11 @@ import { floorRuns } from '../floor/read.ts';
 import { money } from './floor-card.ts';
 import { whoOf } from './work-who.ts';
 import { filtersOf } from './work-bulk.ts';
-import { roadmapMount } from './work-views.ts';
+import { roadmapMountOf } from './work-views.ts';
+import { escapeHtml } from './html.ts';
 import { viewHref, viewsOf } from './work-head.ts';
 import type { WorkTabModel } from './work-page.ts';
-import { isView, resolveDisplay, VIEW_TEXT, VIEWS, type Display, type ViewId } from './list/display.ts';
+import { isView, resolveDisplay, VIEW_TEXT, type Display, type ViewId } from './list/display.ts';
 import type { ListSource } from './list/model.ts';
 import { itemGroupings, itemOptions, itemProps, itemRowOf, type ItemRow } from './work-source.ts';
 import { boardViewsFor, foldColumns, MINE_QUERY, withView } from './work-board-views.ts';
@@ -206,8 +207,9 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   });
   const events = current ? await eventsOf(ctx, current) : undefined;
   const mountQuery = current ? { ...(state ? { state } : {}), ...(due ? { due } : {}), ...(fact ? { fact } : {}), ...(filters.query && !error ? { query: filters.query } : {}) } : { query: error ? base : allOf(base, filters.query) };
-  const mount = (v: ViewId): string => roadmapMount(ws, current ? { prefix: current.prefix, name: current.name } : { prefix: '', name: `${ws.name} work` }, v as RoadmapLook, mountQuery, events, author, true);
-  const ranked = (order: string): boolean => Boolean(current) && order === 'rank' && !/\bsort:/.test(filters.query ?? '');
+  const mounted = { prefix: current?.prefix ?? '', name: current ? current.name : `${ws.name} work` };
+  const mount = Object.fromEntries((['timeline', 'path'] as const).filter((v) => options.views.includes(v)).map((v) => [v, roadmapMountOf(ws, mounted, v as RoadmapLook, mountQuery, events, author, true)]));
+  const ranked = Boolean(current) && display.order === 'rank' && !/\bsort:/.test(filters.query ?? '');
   const drawn: ListSource = {
     label: current ? `Views of ${current.prefix}` : 'Views of the work',
     rows: items.map((r) => itemRowOf(def, r, kinds)),
@@ -220,11 +222,11 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     ...(author && current ? { add: { kind: current.prefix, start: current.definition.states[0]?.id ?? '' } } : {}),
     ranked,
     mount,
-    empty: allItems ? (filters.query || state || due || fact ? 'No item you may see matches the filter.' : display.view === 'backlog' ? 'Nothing waits to start.' : 'No item here yet.') : current ? `<b>${current.prefix} has no items yet.</b> Agents make one with <code>vantage_write</code> to <code>${current.prefix}</code>.` : 'No work here yet.',
+    empty: { html: allItems ? (filters.query || state || due || fact ? 'No item you may see matches the filter.' : display.view === 'backlog' ? 'Nothing waits to start.' : 'No item here yet.') : current ? `<b>${escapeHtml(current.prefix)} has no items yet.</b> Agents make one with <code>vantage_write</code> to <code>${escapeHtml(current.prefix)}</code>.` : 'No work here yet.' },
     ...(byState ? {} : { more: `${Math.max(0, matched - items.length)} more; narrow it with the filter.` }),
   };
   const source = current && display.view === 'board' ? foldColumns(drawn, current, boardViews?.active, counts) : drawn;
-  const lineupMount = lineup ? roadmapMount(ws, { prefix: '', name: 'Lineup' }, 'lanes', { query: error ? base : allOf(base, filters.query) }, undefined, author, true) : undefined;
+  const lineupMount = lineup ? roadmapMountOf(ws, { prefix: '', name: 'Lineup' }, 'lanes', { query: error ? base : allOf(base, filters.query) }, undefined, author, true) : undefined;
   return {
     kinds,
     ...(current ? { current } : { all: { query: base, ...(dept ? { dept } : {}), ...(steer ? { steer } : {}), ...(lineupLook ? { lineup: true as const } : {}) } }),

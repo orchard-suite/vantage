@@ -9,7 +9,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { PageModel } from '../../hub/src/web/app-page.ts';
 import { FRAME_KEY, adopt, type FrameModel } from './lib/frame.ts';
 import { here, takeLinks } from './lib/router.ts';
-import { App, pageKey } from './app.tsx';
+import { App } from './app.tsx';
+import { pageKey } from './lib/api.ts';
 import './app.css';
 
 interface Boot {

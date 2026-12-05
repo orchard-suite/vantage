@@ -1,6 +1,6 @@
 /** Limits on work in flight (VAN-3043): a board marks a state past its limit, a person's move still lands, and the agent queue gives out no item whose work would start in a full state. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { testApp, workPage } from '../testing.ts';
 import { queue, queueText } from './queue.ts';
 import { move, put } from './write.ts';
 
@@ -33,7 +33,7 @@ async function seeded() {
     await put(t.ctx, me.principal, { kind: 'FLW', title, owner: 'other-agent@example.com' }, `p${i}`);
     await put(t.ctx, other.principal, { item: `FLW-${i + 1}`, delegate: true }, `d${i}`);
   }
-  const board = async (): Promise<string> => (await t.app.request(`/w/${ws.slug}?tab=work&kind=FLW&view=board`, { headers: me.headers })).text();
+  const board = async () => (await workPage(t, `/w/${ws.slug}?tab=work&kind=FLW&view=board`, me.headers)).list?.source.groupings.find((g) => g.id === 'state')?.groups.find((g) => g.id === 'doing')?.limit;
   return { t, me, other, board };
 }
 
@@ -53,10 +53,8 @@ describe('limits on work in flight (VAN-3043)', () => {
   test("a person's move past the limit lands, and the board marks the state on every view of it", async () => {
     const { t, me, board } = await seeded();
     await move(t.ctx, me.principal, 'FLW-1', { to: 'doing' }, 'm1');
-    expect(await board()).toContain('<span class="bd-lim" title="1 in flight, limit 1">1/1</span>');
+    expect(await board()).toEqual({ most: 1, now: 1 });
     await move(t.ctx, me.principal, 'FLW-2', { to: 'doing' }, 'm2');
-    const over = await board();
-    expect(over).toContain('<span class="bd-lim over" title="2 in flight, limit 1: past its limit">2/1</span>');
-    expect(over).toContain('bd-col bd-over');
+    expect(await board()).toEqual({ most: 1, now: 2 });
   });
 });

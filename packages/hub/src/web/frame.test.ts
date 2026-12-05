@@ -40,7 +40,7 @@ describe('the frame', () => {
       ['/library?space=beacon', { kind: 'workspace', slug: 'beacon' }, 'docs'],
       ['/w/beacon', { kind: 'workspace', slug: 'beacon' }, 'room'],
       ['/w/beacon/work/BCN-1', { kind: 'workspace', slug: 'beacon' }, 'work:BCN'],
-      ['/w/beacon/work/BCN-1', { kind: 'workspace', slug: 'beacon' }, 'work:BCN'],
+      ['/w/beacon?tab=work&kind=BCN', { kind: 'workspace', slug: 'beacon' }, 'work:BCN'],
     ];
     for (const [path, place, node] of drawn) {
       const m = (await (await t.app.request(path, { headers: { ...ada.headers, [PAGE_HEADER]: '1' } })).json()) as PageModel;
@@ -50,7 +50,6 @@ describe('the frame', () => {
       ['/floor', 'Floor'],
       ['/agents', 'Floor'],
       ['/settings', ''],
-      ['/w/beacon?tab=work&kind=BCN', 'BCN Roadmap 1'],
       ['/w/beacon/records', 'Records BEA 1'],
       ['/w/beacon/beacon-map', 'Docs 1'],
       ['/w/beacon/decisions/BEA-3001', 'Records BEA 1'],

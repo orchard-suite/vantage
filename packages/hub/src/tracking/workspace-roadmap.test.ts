@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { loadModelFromText } from '@vantage/model';
 import { loadStored } from '../documents/model.ts';
 import { agent } from '../mcp/testing.ts';
-import { testApp } from '../testing.ts';
+import { testApp, workPage } from '../testing.ts';
 import { documentForm } from '../documents/form.ts';
 
 const OUTCOMES = `title: Outcomes
@@ -45,16 +45,18 @@ describe("a workspace's roadmap", () => {
   });
 
   test('opens the Work tab with no document made, and a kind still opens on its own', async () => {
-    const { page } = await seeded();
-    const all = await page('/w/author?tab=work');
+    const { t, me } = await seeded();
+    const work = async (path: string) => (await workPage(t, path, me.headers)).list;
+    const titles = async (path: string) => ((await work(path))?.source.rows ?? []).map((r) => r.title);
+    const all = await work('/w/author?tab=work');
     // All of a space's work opens on its tree of outcomes and their parts.
-    expect(all).toContain('class="ls ls-tree');
-    expect(all).toContain('Shoppers check out fast');
-    expect(await page('/w/author?tab=work&view=timeline')).toContain('workspace: author parent: none');
-    const list = await page('/w/author?tab=work&look=list');
+    expect(all?.display.view).toBe('tree');
+    expect(all?.source.rows.map((r) => r.title)).toContain('Shoppers check out fast');
+    expect(JSON.stringify((await work('/w/author?tab=work&view=timeline'))?.source.mount?.timeline?.query)).toContain('workspace: author parent: none');
+    const list = await titles('/w/author?tab=work&look=list');
     expect(list).toContain('Shoppers check out fast');
     expect(list).not.toContain('Cache the price list');
-    expect(await page('/w/author?tab=work&kind=SW&look=list')).toContain('Cache the price list');
+    expect(await titles('/w/author?tab=work&kind=SW&look=list')).toContain('Cache the price list');
   });
 
   test("lists a kind's definition under Settings, with its flow, never among the documents", async () => {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
-import { testApp } from '../testing.ts';
+import { testApp, workPage } from '../testing.ts';
+import type { WorkView } from '../web/work-page.ts';
 import { allOf, parseQuery, queryText } from './query.ts';
 
 const KIND = `title: Shop work
@@ -256,18 +257,20 @@ describe('queries on the pages', () => {
   test('the Work tab narrows by the query in its bar, an old filter link reads as one, and a saved query opens by its link', async () => {
     const { t, me } = await seeded();
     const page = async (path: string): Promise<string> => (await t.app.request(path, { headers: me.headers })).text();
-    const tab = await page(`/w/author?tab=work&kind=SW&look=list&query=${encodeURIComponent('label: area=web')}`);
-    expect(tab).toContain('Draw the basket');
-    expect(tab).not.toContain('Price the basket');
-    expect(tab).toContain('value="label: area=web"');
-    const old = await page('/w/author?tab=work&kind=SW&look=list&label=area:web');
-    expect(old).toContain('value="label: area=web"');
-    expect(old).not.toContain('Price the basket');
-    const refused = await page(`/w/author?tab=work&kind=SW&look=list&query=${encodeURIComponent('colour: red')}`);
-    expect(refused).toContain('colour is not a field a query names');
-    expect(refused).toContain('Price the basket');
+    const work = (path: string) => workPage(t, path, me.headers);
+    const titles = (w: WorkView): string[] => (w.list?.source.rows ?? []).map((r) => r.title);
+    const tab = await work(`/w/author?tab=work&kind=SW&look=list&query=${encodeURIComponent('label: area=web')}`);
+    expect(titles(tab)).toContain('Draw the basket');
+    expect(titles(tab)).not.toContain('Price the basket');
+    expect(tab.filter.query).toBe('label: area=web');
+    const old = await work('/w/author?tab=work&kind=SW&look=list&label=area:web');
+    expect(old.filter.query).toBe('label: area=web');
+    expect(titles(old)).not.toContain('Price the basket');
+    const refused = await work(`/w/author?tab=work&kind=SW&look=list&query=${encodeURIComponent('colour: red')}`);
+    expect(refused.filter.error).toContain('colour is not a field a query names');
+    expect(titles(refused)).toContain('Price the basket');
     await t.json('/api/v1/queries/web-work', { method: 'PUT', headers: me.headers, body: JSON.stringify({ name: 'Web work', query: 'kind: SW label: area=web' }) });
-    expect(await page('/w/author?tab=work&kind=SW&look=list')).toContain('>Web work</a>');
+    expect((await work('/w/author?tab=work&kind=SW&look=list')).filter.saved.map((q) => q.label)).toEqual(['Web work']);
     expect(await page('/queries/web-work')).toContain('class="rm-mount"');
     const saved = await page('/queries/web-work?look=list');
     expect(saved).toContain('Draw the basket');

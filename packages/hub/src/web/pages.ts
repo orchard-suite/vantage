@@ -21,7 +21,7 @@ import { readPrefs } from '../prefs/repo.ts';
 import { firstRun } from './first-run.ts';
 import { headVersion } from '../documents/repo.ts';
 import { embedHtml, messageHtml, passcodeHtml, viewerHtml } from './html.ts';
-import { readerIdentity, homeDocuments, thumbnailArtifacts, type HomeDocument } from './home-data.ts';
+import { readerIdentity, homeDocuments, thumbnailArtifacts } from './home-data.ts';
 import type { PageAction } from './frame.ts';
 import type { HomeUser } from './home.ts';
 import { present, recordUrl, requireDecision } from '../decisions/read.ts';
@@ -41,7 +41,8 @@ import type { Viewing } from './view-as-banner.ts';
 import { viewablePeople } from '../auth/view-as.ts';
 import { frameWorkspaces } from './home.ts';
 import { isMine, spaceName } from './library.ts';
-import { workspaceHtml, type WorkspaceTab } from './workspace.ts';
+import { workView } from './work-page.ts';
+import { VIEW_TEXT } from './list/display.ts';
 import { importHtml } from './import-page.ts';
 import { newDiagramHtml } from './new-page.ts';
 import { allowance } from '../revise/limits.ts';
@@ -155,12 +156,10 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const workspaces = await memberWorkspaces(ctx.db, p);
     // An admin may open a workspace nobody shared with them; it stays out of their sidebar.
     const visiting = !workspaces.some((w) => w.id === workspace.id);
-    // The frame's documents: read only by a page that draws the frame here, not by the Room.
-    const allDocuments = (): Promise<HomeDocument[]> => homeDocuments(ctx.dbRead, visiting ? [...workspaces, workspace] : workspaces, p);
     const asked = c.req.query('tab');
     // The Runs tab became the Floor, narrowed to this space (VAN-5017).
     if (asked === 'runs') return c.redirect(`/floor?space=${encodeURIComponent(workspace.slug)}`, 301);
-    const tab: WorkspaceTab | undefined = asked === 'journal' && keepsJournal(workspace) ? 'journal' : asked === 'work' || asked === 'analytics' ? asked : undefined;
+    const tab: 'journal' | 'work' | 'analytics' | undefined = asked === 'journal' && keepsJournal(workspace) ? 'journal' : asked === 'work' || asked === 'analytics' ? asked : undefined;
     // The records moved to a page of their own; an old link keeps its filters.
     if (asked === 'decisions') return c.redirect(recordsHref(workspace.slug, { registry: c.req.query('registry'), category: c.req.query('category'), status: c.req.query('status'), q: c.req.query('q') }));
     // A space opens on its Room (VAN-5017); an unknown part does too.
@@ -195,21 +194,9 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       return sendPage(ctx, c, { ...partBase, node: kind ? `work:${kind.prefix}` : 'part:analytics', crumbs, view: { kind: 'analytics', head, ...(work ? { work } : {}), ...(analytics ? { analytics } : {}) } });
     }
     const work = await workTabModel(ctx, p, kinds, c.req.query(), workspace);
-    const csrf = c.get('csrf');
-    return c.html(workspaceHtml({
-      source,
-      nonce: c.get('nonce'),
-      ...(csrf ? { csrf } : {}),
-      user: await frameUser(p),
-      workspace,
-      workspaces,
-      documents: await allDocuments(),
-      visiting,
-      agents,
-      work,
-      ...(scope ? { scope } : {}),
-      ...(program ? { program } : {}),
-    }));
+    const kind = work.current;
+    const here = work.all?.lineup ? 'Lineup' : work.display ? VIEW_TEXT[work.display.view] : 'Work';
+    return sendPage(ctx, c, { ...partBase, node: kind ? `work:${kind.prefix}` : 'work', crumbs: [...spaceCrumbs, ...workCrumbs(workspace, kind && { prefix: kind.prefix, name: kind.name }, here)], view: { kind: 'work', head, work: workView(workspace, work) } });
   });
 
   // A permanent link opens the thing wherever it is now (VAN-3045).

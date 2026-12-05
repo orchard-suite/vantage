@@ -1,7 +1,7 @@
 /** The base work kind for agentic engineering (VAN-3071): its lifecycle, what binds a kind built on it, the facts the hub works out, and moving a kind in use onto it. */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { parseDocumentText } from '@vantage/model';
-import { testApp, headVersionOf, type TestApp } from '../testing.ts';
+import { testApp, headVersionOf, workPage, type TestApp } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import { HttpError } from '../http.ts';
 import { kindOutline } from '../text/items.ts';
@@ -143,10 +143,9 @@ describe('an item on the base, end to end', () => {
     expect(outline).toContain('1 backlog (TW#backlog: in ready with no horizon and no milestone)');
     expect(outline).toContain('1 quiet (TW#quiet: open with no event for 14 days)');
     expect(await kindOutline(t.ctx, owner.principal, 'TW', 'blocked')).toContain('TW-3');
-    const tab = await (await t.app.request(`/w/${ws}?tab=work&kind=TW&look=list&fact=backlog`, { headers: owner.headers })).text();
-    expect(tab).toContain('aria-pressed="true">1 backlog</a>');
-    expect(tab).toContain('TW-1');
-    expect(tab).not.toContain('TW-3');
+    const tab = await workPage(t, `/w/${ws}?tab=work&kind=TW&look=list&fact=backlog`, owner.headers);
+    expect(tab.facts.find((f) => f.text === '1 backlog')?.on).toBe(true);
+    expect(tab.list?.source.rows.map((r) => r.key)).toEqual(['TW-1']);
     expect((await runQuery(t.ctx, owner.principal, 'kind: TW is: blocked')).rows.map((r) => r.key)).toEqual(['TW-3']);
     expect((await runQuery(t.ctx, owner.principal, 'kind: TW -is: quiet -is: blocked')).rows.map((r) => r.key).sort()).toEqual(['TW-1', 'TW-2']);
     const api = await t.json('/api/v1/items?kind=TW&fact=blocked', { headers: owner.headers });
