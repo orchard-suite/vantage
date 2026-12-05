@@ -2108,7 +2108,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   of order, so every reader of the feed reads only up to the oldest write
   still open, and never finds an event before a position it has passed
   (VAN-3120). Facts are counted a day at a time, and a count of one day
-  waits only on another count of that day.
+  waits only on another count of that day. An item write tells nobody: a
+  teller in each worker reads the feed every quarter second, and tells
+  each kind and each person a stretch of events concerns once, however
+  many events it holds. A bookmark that moves only from where it was read
+  lets one worker tell each stretch.
 - **One commit point.** Content commits in its owner; state commits in
   the hub. A submit is a saved, numbered, unchanging revision and then
   one keyed call to the hub. Every write carries an idempotency key. The
@@ -3200,6 +3204,9 @@ same anchors the page draws).
 - Artifacts belong to one render; a client revalidates them by a tag that
   names the render.
 - Live fan-out through Postgres LISTEN and NOTIFY; Redis is a later option.
+  A notice made inside a transaction waits for its commit and goes out
+  with the transaction's other notices in one statement, each only once;
+  a rollback drops it. Only the database drivers speak NOTIFY.
   Presence rides the same mechanism on its own channel per document, with
   no state on the pods: beats are rate limited per tab session, and an
   expired tab is dropped by the viewers that stop hearing it.

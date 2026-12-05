@@ -121,8 +121,9 @@ async function run(size: Size, lead: Person): Promise<Result> {
       // Spread the writers' first writes across one interval.
       let next = t0 + (interval * w) / writers;
       for (let i = 0; ; i++) {
-        if (next >= end) return;
+        // A writer that falls behind stops on time, never catches up past the end.
         const now = performance.now();
+        if (next >= end || now >= end) return;
         if (next > now) await Bun.sleep(next - now);
         next += interval;
         const item = i % SHARED_EVERY === SHARED_EVERY - 1 ? shared[Math.floor(w / CROWD)]! : own[w]!;

@@ -1,6 +1,6 @@
 /** The test Db over PGlite: in-memory Postgres with LISTEN and NOTIFY. */
 import { PGlite, type PGliteInterface, type Transaction } from '@electric-sql/pglite';
-import type { Db, Row } from './db.ts';
+import { Notices, type Db, type Row } from './db.ts';
 
 /** The in-memory databases this process has started, closed, and seen the collector free. */
 export interface Held {
@@ -43,7 +43,7 @@ async function named<T>(call: () => Promise<T>): Promise<T> {
   }
 }
 
-function wrap(root: PGliteInterface, exec: PGliteInterface | Transaction): Db {
+function wrap(root: PGliteInterface, exec: PGliteInterface | Transaction, notices?: Notices): Db {
   return {
     query: async <T extends object>(text: string, params: readonly unknown[] = []) => {
       const res = await named(() => exec.query<T>(text, [...params]));
@@ -53,8 +53,11 @@ function wrap(root: PGliteInterface, exec: PGliteInterface | Transaction): Db {
       await named(() => exec.exec(text));
     },
     transaction: async (fn) => {
-      if (exec !== root) return fn(wrap(root, exec));
-      return root.transaction(async (tx) => fn(wrap(root, tx)));
+      if (exec !== root) return fn(wrap(root, exec, notices));
+      const held = new Notices();
+      const out = await root.transaction(async (tx) => fn(wrap(root, tx, held)));
+      await held.send((text, params) => root.query(text, [...params]));
+      return out;
     },
     listen: async (channel, handler) => {
       const un = await root.listen(channel, (payload) => handler(payload));
@@ -63,7 +66,8 @@ function wrap(root: PGliteInterface, exec: PGliteInterface | Transaction): Db {
       };
     },
     notify: async (channel, payload) => {
-      await exec.query('select pg_notify($1, $2)', [channel, payload]);
+      if (notices) notices.add(channel, payload);
+      else await root.query('select pg_notify($1, $2)', [channel, payload]);
     },
     close: async () => {
       if (!root.closed) held.closed++;

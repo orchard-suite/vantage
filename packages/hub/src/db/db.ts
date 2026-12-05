@@ -12,8 +12,34 @@ export interface Db {
   transaction<T>(fn: (tx: Db) => Promise<T>): Promise<T>;
   /** Subscribes to a NOTIFY channel; resolves to the unsubscribe function. */
   listen(channel: string, handler: (payload: string) => void): Promise<() => Promise<void>>;
+  /**
+   * Tells the channel's listeners. Inside a transaction the notice waits
+   * for the commit and goes out after it, with the transaction's other
+   * notices, each once, in one statement; a rollback drops it. No
+   * transaction sends a notice itself (VAN-3120): a commit that sends one
+   * holds a lock across the whole server.
+   */
   notify(channel: string, payload: string): Promise<void>;
   close(): Promise<void>;
+}
+
+/** The notices a transaction made, each channel and payload once, in the order first made. */
+export class Notices {
+  private readonly held = new Map<string, readonly [string, string]>();
+  add(channel: string, payload: string): void {
+    const key = `${channel}\n${payload}`;
+    if (!this.held.has(key)) this.held.set(key, [channel, payload]);
+  }
+  get size(): number {
+    return this.held.size;
+  }
+  /** Sends them all in one statement, outside any transaction. */
+  async send(query: (text: string, params: readonly unknown[]) => Promise<unknown>): Promise<void> {
+    if (!this.held.size) return;
+    const all = [...this.held.values()];
+    this.held.clear();
+    await query('select pg_notify(n.c, n.p) from unnest($1::text[], $2::text[]) as n(c, p)', [all.map((n) => n[0]), all.map((n) => n[1])]);
+  }
 }
 
 /** Returns the first row or throws; for queries that must match. */

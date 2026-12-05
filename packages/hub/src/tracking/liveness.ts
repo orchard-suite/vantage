@@ -198,7 +198,7 @@ async function endClaims(ctx: AppContext, orgId: string, where: string, params: 
 
 /** Tells a person's open pages that a run of theirs started, ended, or came back. */
 async function tellPerson(db: Db, userId: string): Promise<void> {
-  await db.query('select pg_notify($1, $2)', [channelName(PERSON_CHANNEL_PREFIX, userId), '{"runs":true}']);
+  await db.notify(channelName(PERSON_CHANNEL_PREFIX, userId), '{"runs":true}');
 }
 
 /** Who holds a claim, as "<agent> for <person>". */

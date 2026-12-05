@@ -13,6 +13,7 @@ import { note, put, release } from './write.ts';
 import { claim, finish } from './work.ts';
 import { beat, endRun, runsPass } from './liveness.ts';
 import { PERSON_CHANNEL_PREFIX } from './store.ts';
+import { tellFeed } from './feed-teller.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -146,11 +147,13 @@ describe('a run is live while its bridge beats', () => {
     const { t, me, one, run } = await seeded();
     const heard: string[] = [];
     const stop = await t.ctx.db.listen(channelName(PERSON_CHANNEL_PREFIX, me.principal.userId), (x) => heard.push(x));
+    await tellFeed(t.ctx.db);
     const a = run(one, 'run-a');
     await beat(t.ctx, a, undefined);
     await claim(t.ctx, a, 'SW-1', undefined, 'c1');
     await quiet(t, 'run-a');
     await runsPass(t.ctx);
+    await tellFeed(t.ctx.db);
     await new Promise((r) => setTimeout(r, 100));
     await stop();
     expect(heard).toContain('{"items":true}');

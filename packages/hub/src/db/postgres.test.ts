@@ -39,12 +39,23 @@ describe.if(Boolean(url))('postgres driver', () => {
     const un = await db.listen('t_tx_chan', (p) => got.push(p));
     await db.transaction(async (tx) => {
       await tx.notify('t_tx_chan', 'committed');
+      await tx.notify('t_tx_chan', 'committed');
+      await tx.notify('t_tx_chan', 'second');
       await new Promise((r) => setTimeout(r, 100));
       // A listener told now would look for rows this transaction has not committed.
       expect(got).toEqual([]);
     });
     await new Promise((r) => setTimeout(r, 100));
-    expect(got).toEqual(['committed']);
+    // Each notice goes once, after the outermost commit.
+    expect(got).toEqual(['committed', 'second']);
+    await db
+      .transaction(async (tx) => {
+        await tx.notify('t_tx_chan', 'rolled back');
+        throw new Error('roll back');
+      })
+      .catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(got).toEqual(['committed', 'second']);
     await un();
     await db.close();
   });
