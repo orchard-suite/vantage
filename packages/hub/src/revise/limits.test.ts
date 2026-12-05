@@ -66,10 +66,10 @@ describe('usage over time', () => {
       { name: 'author', revisions: 2, generations: 1, accepted: 1, input: 170, output: 17, cacheRead: 50, total: 237, models: [{ model: 'claude-test', kind: 'revise', total: 160 }, { model: 'gpt-test', kind: 'revise', total: 44 }, { model: 'claude-test', kind: 'generate', requests: 1, total: 33 }] },
       { name: 'boss', total: 11 },
     ]);
-    const months = r.body['months'] as { month: string; tokens: number; revisions: number; generations: number; people: number }[];
+    const months = r.body['months'] as { month: string; tokens: number; revisions: number; generations: number; turns: number; people: number }[];
     expect(months.length).toBe(12);
     expect(months[0]!.month).toBe('2025-11');
-    expect(months.at(-1)).toEqual({ month: '2026-10', tokens: 248, revisions: 3, generations: 1, people: 2 });
+    expect(months.at(-1)).toEqual({ month: '2026-10', tokens: 248, revisions: 3, generations: 1, turns: 0, people: 2 });
     expect(months.find((m) => m.month === '2026-08')!.tokens).toBe(7);
     expect(months.find((m) => m.month === '2026-09')!.tokens).toBe(0);
 

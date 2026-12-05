@@ -27,8 +27,16 @@ export interface HubMetrics {
   readonly revisions: Counter;
   /** One per diagram drawn from a description that ends, by `outcome` (ready, failed). */
   readonly generations: Counter;
-  /** Tokens revisions and generations spent on the organization's model API, by `model` and `direction` (input, output, cache_read, cache_write). */
+  /** Tokens revisions, generations, and Sprout's turns spent on the organization's model API, by `model` and `direction` (input, output, cache_read, cache_write). */
   readonly aiTokens: Counter;
+  /** One per Sprout turn that ends, by `outcome` (done, stopped, failed) and `model`. */
+  readonly sproutTurns: Counter;
+  /** How long a Sprout turn ran, by `outcome`. */
+  readonly sproutTurnTime: Histogram;
+  /** What Sprout's turns cost on the organization's model API, in US dollars, by `model`. */
+  readonly sproutCost: Counter;
+  /** One per tool call a Sprout turn makes, by `outcome` (ok, error). */
+  readonly sproutTools: Counter;
   /** One per presence beat a viewer posts, by `outcome` (sent, limited, too_large). */
   readonly presenceBeats: Counter;
   /** One per presence change a viewer reports, by `event` (join, leave, follow, unfollow) and `reader` (member, guest). */
@@ -122,7 +130,11 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     releaseRedraw: meter.createHistogram('vantage.release.redraw.duration', { unit: 's', description: 'How long a new release took to redraw every document an older one drew.', advice: { explicitBucketBoundaries: [10, 30, 60, 120, 300, 600, 1800, 3600] } }),
     revisions: meter.createCounter('vantage.revisions', { description: 'Revisions from comments that ended, by outcome.' }),
     generations: meter.createCounter('vantage.generations', { description: 'Diagrams drawn from a description that ended, by outcome.' }),
-    aiTokens: meter.createCounter('vantage.ai.tokens', { unit: '{token}', description: "Tokens revisions and generations spent on the organization's model API, by model and direction." }),
+    aiTokens: meter.createCounter('vantage.ai.tokens', { unit: '{token}', description: "Tokens revisions, generations, and Sprout's turns spent on the organization's model API, by model and direction." }),
+    sproutTurns: meter.createCounter('vantage.sprout.turns', { description: 'Sprout turns that ended, by outcome and model.' }),
+    sproutTurnTime: meter.createHistogram('vantage.sprout.turn.duration', { unit: 's', description: 'How long a Sprout turn ran, by outcome.' }),
+    sproutCost: meter.createCounter('vantage.sprout.cost', { unit: 'USD', description: "What Sprout's turns cost on the organization's model API, by model." }),
+    sproutTools: meter.createCounter('vantage.sprout.tools', { description: 'Tool calls Sprout turns made, by outcome.' }),
     presenceBeats: meter.createCounter('vantage.presence.beats', { description: 'Presence beats viewers posted, by outcome.' }),
     presence: meter.createCounter('vantage.presence.events', { description: 'Readers joining, leaving, and following each other in a document, by event and reader kind.' }),
     decisionRulings: meter.createCounter('vantage.decision.rulings', { description: 'Rulings on proposed records, by outcome and by who acted (person, deputy, agent, admin).' }),

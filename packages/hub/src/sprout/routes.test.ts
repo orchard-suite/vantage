@@ -1,0 +1,231 @@
+import { describe, expect, test } from 'bun:test';
+import { createLive } from '../live.ts';
+import { pageModel, testApp } from '../testing.ts';
+import { VIEW_AS_COOKIE } from '../auth/view-as.ts';
+import { createHubApp } from '../web/app.ts';
+import { parseEvent, SPROUT_API, type ConversationEvent, type ConversationSummary } from './contract.ts';
+import type { Control, SproutEngine } from './engine.ts';
+import { append, CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './store.ts';
+
+const ANA = { 'x-forwarded-user': 'ana@example.com' };
+const BEN = { 'x-forwarded-user': 'ben@example.com' };
+const CONFIGURED = { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' };
+
+/** An engine that only records what the routes hand it. */
+function recorder(): SproutEngine & { readonly woken: string[]; readonly controls: { id: string; c: Control }[] } {
+  const woken: string[] = [];
+  const controls: { id: string; c: Control }[] = [];
+  return { woken, controls, wake: async (id) => void woken.push(id), control: async (id, c) => void controls.push({ id, c }), start: async () => undefined, stop: async () => undefined, size: () => 0 };
+}
+
+async function hub(env: Record<string, string> = CONFIGURED) {
+  const t = await testApp({ env });
+  const engine = recorder();
+  const app = createHubApp(t.ctx, { sprout: { engine, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX) } });
+  const origin = new URL(t.ctx.config.PUBLIC_URL).origin;
+  const call = async (as: Record<string, string>, path: string, method = 'GET', body?: unknown): Promise<{ status: number; body: Record<string, unknown> }> => {
+    const res = await app.request(path, { method, headers: { ...as, origin, 'content-type': 'application/json' }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    const text = await res.text();
+    return { status: res.status, body: text ? (JSON.parse(text) as Record<string, unknown>) : {} };
+  };
+  // Ana signs in first, so she is the hub's admin.
+  for (const h of [ANA, BEN]) expect((await call(h, '/api/v1/me')).status).toBe(200);
+  const open = async (as: Record<string, string>): Promise<ConversationSummary> => (await call(as, SPROUT_API, 'POST', {})).body as unknown as ConversationSummary;
+  return { t, app, engine, origin, call, open };
+}
+
+/** Reads an event stream until `enough` holds of what came, then lets it go. */
+async function readStream(res: Response, enough: (events: ConversationEvent[], raw: string) => boolean, ms = 3000): Promise<{ events: ConversationEvent[]; ids: number[]; raw: string }> {
+  const reader = res.body!.getReader();
+  const dec = new TextDecoder();
+  let raw = '';
+  const end = Date.now() + ms;
+  const parse = () => {
+    const blocks = raw.split('\n\n').filter((b) => b.includes('data: '));
+    const events = blocks.flatMap((b) => {
+      const data = b.split('\n').find((l) => l.startsWith('data: '));
+      const e = data ? parseEvent(data.slice(6)) : undefined;
+      return e ? [e] : [];
+    });
+    const ids = blocks.flatMap((b) => b.split('\n').filter((l) => l.startsWith('id: ')).map((l) => Number(l.slice(4))));
+    return { events, ids, raw };
+  };
+  // One read waits at a time; a read the timer beat is kept for the next turn of the loop, so no chunk is lost.
+  let pending: ReturnType<typeof reader.read> | undefined;
+  while (!enough(parse().events, raw)) {
+    if (Date.now() > end) throw new Error(`stream had only: ${raw}`);
+    pending ??= reader.read();
+    const r = await Promise.race([pending, Bun.sleep(50).then(() => undefined)]);
+    if (!r) continue;
+    pending = undefined;
+    if (r.done) break;
+    raw += dec.decode(r.value, { stream: true });
+  }
+  await reader.cancel();
+  return parse();
+}
+
+describe("Sprout's routes", () => {
+  test("a person's conversations are theirs alone: another person finds none, and each route answers as if it were missing", async () => {
+    const h = await hub();
+    const c = await h.open(ANA);
+    expect(c).toMatchObject({ title: '', state: 'done', seq: 0 });
+    expect(((await h.call(ANA, SPROUT_API)).body['conversations'] as ConversationSummary[]).map((x) => x.id)).toEqual([c.id]);
+    expect((await h.call(BEN, SPROUT_API)).body['conversations']).toEqual([]);
+    for (const [path, method, body] of [
+      [`${SPROUT_API}/${c.id}`, 'GET', undefined],
+      [`${SPROUT_API}/${c.id}`, 'PATCH', { title: 'mine now' }],
+      [`${SPROUT_API}/${c.id}/history`, 'GET', undefined],
+      [`${SPROUT_API}/${c.id}/send`, 'POST', { type: 'send', text: 'hi' }],
+      [`${SPROUT_API}/${c.id}/send`, 'POST', { type: 'stop' }],
+      [`${SPROUT_API}/${c.id}/events`, 'GET', undefined],
+      [`${SPROUT_API}/${c.id}`, 'DELETE', undefined],
+    ] as const)
+      expect([path, method, (await h.call(BEN, path, method, body)).status]).toEqual([path, method, 404]);
+    expect(h.engine.woken).toEqual([]);
+    expect(h.engine.controls).toEqual([]);
+    expect((await h.call({}, SPROUT_API)).status).toBe(401);
+    await h.t.ctx.db.close();
+  });
+
+  test("an admin viewing the hub as someone is refused that person's conversations", async () => {
+    const h = await hub();
+    await h.open(BEN);
+    const users = await h.t.ctx.db.query<{ id: string }>("select id from users where subject = 'ben@example.com'");
+    const started = await h.app.request('/view-as', { method: 'POST', headers: { ...ANA, origin: h.origin, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ person: users[0]!.id }).toString() });
+    const cookie = started.headers.getSetCookie().find((s) => s.startsWith(`${VIEW_AS_COOKIE}=`))!.split(';')[0]!;
+    const res = await h.call({ ...ANA, cookie }, SPROUT_API);
+    expect(res.status).toBe(403);
+    expect(res.body['error']).toContain('their own');
+    await h.t.ctx.db.close();
+  });
+
+  test('a message waits in the queue and wakes a runner; stops, answers, models, and modes go to the engine; a waiting message can be edited or dropped', async () => {
+    const h = await hub();
+    const c = await h.open(ANA);
+    const path = `${SPROUT_API}/${c.id}/send`;
+    const sent = await h.call(ANA, path, 'POST', { type: 'send', text: 'Draw the shop', page: { href: '/w/shop', title: 'Shop' } });
+    expect(sent.status).toBe(202);
+    expect(h.engine.woken).toEqual([c.id]);
+    const id = sent.body['id'] as string;
+    expect((await h.call(ANA, path, 'POST', { type: 'queue.edit', id, text: 'Draw the shop, big' })).status).toBe(200);
+    expect((await h.call(ANA, path, 'POST', { type: 'queue.drop', id })).status).toBe(200);
+    expect((await h.call(ANA, path, 'POST', { type: 'queue.edit', id, text: 'again' })).status).toBe(409);
+    expect((await h.call(ANA, path, 'POST', { type: 'stop' })).status).toBe(202);
+    expect((await h.call(ANA, path, 'POST', { type: 'answer', ask: 'a1', answer: { answers: { 'Which?': 'North' } } })).status).toBe(202);
+    expect((await h.call(ANA, path, 'POST', { type: 'model', model: 'claude-other' })).status).toBe(200);
+    expect((await h.call(ANA, path, 'POST', { type: 'mode', mode: 'plan' })).status).toBe(200);
+    expect((await h.call(ANA, path, 'POST', { type: 'shout' })).status).toBe(400);
+    expect((await h.call(ANA, path, 'POST', { type: 'send', text: '   ' })).status).toBe(400);
+    expect(h.engine.controls.map((x) => x.c)).toEqual([{ kind: 'stop' }, { kind: 'answer', ask: 'a1', answer: { answers: { 'Which?': 'North' } } }, { kind: 'model', model: 'claude-other' }, { kind: 'mode', mode: 'plan' }]);
+    expect((await h.call(ANA, `${SPROUT_API}/${c.id}`)).body).toMatchObject({ model: 'claude-other', mode: 'plan', seq: 5 });
+    const history = (await h.call(ANA, `${SPROUT_API}/${c.id}/history`)).body['events'] as ConversationEvent[];
+    expect(history.map((e) => e.kind)).toEqual(['queued', 'queue.edited', 'queue.dropped', 'model', 'mode']);
+    await h.t.ctx.db.close();
+  });
+
+  test('a hub with no model credential takes no messages, and says so in the list', async () => {
+    const h = await hub({});
+    const c = await h.open(ANA);
+    expect((await h.call(ANA, SPROUT_API)).body['configured']).toBe(false);
+    const res = await h.call(ANA, `${SPROUT_API}/${c.id}/send`, 'POST', { type: 'send', text: 'hi' });
+    expect(res.status).toBe(409);
+    expect(h.engine.woken).toEqual([]);
+    await h.t.ctx.db.close();
+  });
+
+  test('the history reads in pages, each naming the next', async () => {
+    const h = await hub();
+    const c = await h.open(ANA);
+    await append(
+      h.t.ctx.db,
+      c.id,
+      Array.from({ length: 620 }, (_, i) => ({ kind: 'titled', title: `t${i}` }) as const),
+    );
+    const first = await h.call(ANA, `${SPROUT_API}/${c.id}/history`);
+    expect((first.body['events'] as ConversationEvent[]).length).toBe(500);
+    expect(first.body['more']).toBe(`${SPROUT_API}/${c.id}/history?after=500`);
+    const rest = await h.call(ANA, first.body['more'] as string);
+    expect((rest.body['events'] as ConversationEvent[]).map((e) => e.seq)).toEqual(Array.from({ length: 120 }, (_, i) => 501 + i));
+    expect(rest.body['more']).toBeUndefined();
+    await h.t.ctx.db.close();
+  });
+
+  test('the stream sends everything after the place a reader holds, then each new event live, nothing doubled; a reader that comes back starts where it left off', async () => {
+    const h = await hub();
+    const c = await h.open(ANA);
+    await append(h.t.ctx.db, c.id, [
+      { kind: 'titled', title: 'one' },
+      { kind: 'state', state: 'working' },
+      { kind: 'state', state: 'done' },
+    ]);
+    const res = await h.app.request(`${SPROUT_API}/${c.id}/events`, { headers: { ...ANA, 'last-event-id': '1' } });
+    expect(res.headers.get('content-type')).toBe('text/event-stream');
+    const later = (async () => {
+      await Bun.sleep(100);
+      await append(h.t.ctx.db, c.id, [{ kind: 'titled', title: 'four' }]);
+      await append(h.t.ctx.db, c.id, [{ kind: 'titled', title: 'five' }]);
+    })();
+    const live = await readStream(res, (es) => es.some((e) => e.seq === 5));
+    await later;
+    expect(live.ids).toEqual([2, 3, 4, 5]);
+    expect(live.events.map((e) => e.seq)).toEqual([2, 3, 4, 5]);
+    expect(live.raw).toContain('retry: 1000');
+    // Coming back with the place it held, by header or by query.
+    const back = await readStream(await h.app.request(`${SPROUT_API}/${c.id}/events`, { headers: { ...ANA, 'last-event-id': '4' } }), (es) => es.length >= 1);
+    expect(back.ids).toEqual([5]);
+    const fromQuery = await readStream(await h.app.request(`${SPROUT_API}/${c.id}/events?after=3`, { headers: ANA }), (es) => es.length >= 2);
+    expect(fromQuery.ids).toEqual([4, 5]);
+    await h.t.ctx.db.close();
+  });
+
+  test("a person's list stream says when one of theirs starts", async () => {
+    const h = await hub();
+    const res = await h.app.request('/api/sprout/events', { headers: ANA });
+    const made = (async () => {
+      await Bun.sleep(100);
+      await h.open(ANA);
+    })();
+    const got = await readStream(res, (_, raw) => raw.includes('event: conversations'));
+    await made;
+    expect(got.raw).toContain('event: conversations');
+    await h.t.ctx.db.close();
+  });
+
+  test('a person renames and deletes their own: one stops its turn first, and all goes at once', async () => {
+    const h = await hub();
+    const [one, two] = [await h.open(ANA), await h.open(ANA)];
+    await h.open(BEN);
+    expect((await h.call(ANA, `${SPROUT_API}/${one.id}`, 'PATCH', { title: 'Orders' })).body).toMatchObject({ title: 'Orders' });
+    expect((await h.call(ANA, `${SPROUT_API}/${one.id}`, 'DELETE')).body).toEqual({ deleted: 1 });
+    expect(h.engine.controls).toEqual([{ id: one.id, c: { kind: 'stop' } }]);
+    expect(((await h.call(ANA, SPROUT_API)).body['conversations'] as ConversationSummary[]).map((x) => x.id)).toEqual([two!.id]);
+    expect((await h.call(ANA, SPROUT_API, 'DELETE', {})).body).toEqual({ deleted: 1 });
+    expect((await h.call(ANA, SPROUT_API)).body['conversations']).toEqual([]);
+    expect(((await h.call(BEN, SPROUT_API)).body['conversations'] as unknown[]).length).toBe(1);
+    await h.t.ctx.db.close();
+  });
+
+  test("a hub that runs Sprout alone shows its use on Model use, with how long it keeps conversations; revisions stay off", async () => {
+    const h = await hub();
+    await h.call(ANA, '/api/sprout/retention', 'PUT', { days: 30 });
+    const view = (await pageModel({ app: h.app }, '/admin/revisions', ANA, 'admin-revisions')).view;
+    expect(view.intro).toStartWith('Anyone may talk to Sprout.');
+    expect(view.use?.keep?.days).toBe(30);
+    const off = await hub({});
+    expect((await pageModel({ app: off.app }, '/admin/revisions', ANA, 'admin-revisions')).view.use).toBeUndefined();
+    await off.t.ctx.db.close();
+    await h.t.ctx.db.close();
+  });
+
+  test('only an admin reads or sets how long conversations are kept', async () => {
+    const h = await hub();
+    expect((await h.call(BEN, '/api/sprout/retention')).status).toBe(403);
+    expect((await h.call(BEN, '/api/sprout/retention', 'PUT', { days: 7 })).status).toBe(403);
+    expect((await h.call(ANA, '/api/sprout/retention')).body).toEqual({ days: 90, default: 90 });
+    expect((await h.call(ANA, '/api/sprout/retention', 'PUT', { days: 0 })).status).toBe(400);
+    expect((await h.call(ANA, '/api/sprout/retention', 'PUT', { days: 30 })).body).toEqual({ days: 30 });
+    expect((await h.call(ANA, '/api/sprout/retention')).body).toEqual({ days: 30, default: 90 });
+    await h.t.ctx.db.close();
+  });
+});

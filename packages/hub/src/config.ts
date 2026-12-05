@@ -153,6 +153,10 @@ export const ConfigSchema = z
     AI_API_KEY: z.string().min(1).optional(),
     /** The header the key goes in. */
     AI_KEY_HEADER: z.string().min(1).default('x-api-key'),
+    /** A file holding the key in place of AI_API_KEY, read again on each use so a key that rotates is followed: the key alone, or JSON whose `token` field holds it (ai-key.ts). */
+    AI_KEY_FILE: z.string().min(1).optional(),
+    /** key: an API key, sent in AI_KEY_HEADER to AI_BASE_URL. claude-subscription: a Claude subscription's long-lived token (`claude setup-token`), which only Sprout uses; revisions need a key. */
+    AI_KEY_KIND: z.enum(['key', 'claude-subscription']).default('key'),
     /** The model a revision uses unless the author picks another. */
     AI_MODEL: z.string().min(1).optional(),
     /** Each person's daily token limit for revisions until an admin sets the limits on the admin page; then those stand. */
@@ -199,10 +203,9 @@ export const ConfigSchema = z
       if (!c.OIDC_ISSUER) ctx.addIssue({ code: 'custom', path: ['OIDC_ISSUER'], message: 'OIDC_ISSUER is required when OIDC_API_SCOPE is set' });
       if (!c.OIDC_CLIENT_ID && !c.OIDC_API_AUDIENCE) ctx.addIssue({ code: 'custom', path: ['OIDC_API_AUDIENCE'], message: 'OIDC_API_SCOPE needs the hub named at the issuer: OIDC_CLIENT_ID or OIDC_API_AUDIENCE' });
     }
-    if (c.AI_BASE_URL) {
-      for (const k of ['AI_API_KEY', 'AI_MODEL'] as const) {
-        if (!c[k]) ctx.addIssue({ code: 'custom', path: [k], message: `${k} is required when AI_BASE_URL is set` });
-      }
+    if (c.AI_BASE_URL && c.AI_KEY_KIND === 'key') {
+      if (!c.AI_API_KEY && !c.AI_KEY_FILE) ctx.addIssue({ code: 'custom', path: ['AI_API_KEY'], message: 'AI_API_KEY or AI_KEY_FILE is required when AI_BASE_URL is set' });
+      if (!c.AI_MODEL) ctx.addIssue({ code: 'custom', path: ['AI_MODEL'], message: 'AI_MODEL is required when AI_BASE_URL is set' });
     }
     if (Boolean(c.DISPATCH_URL) !== Boolean(c.DISPATCH_TOKEN)) {
       ctx.addIssue({ code: 'custom', path: ['DISPATCH_TOKEN'], message: 'DISPATCH_URL and DISPATCH_TOKEN go together' });

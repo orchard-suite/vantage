@@ -137,8 +137,9 @@ function listed(t: Tool): Tool {
   return { ...t, inputSchema, ...(READS.has(t.name) ? { annotations: { ...t.annotations, readOnlyHint: true } } : {}) };
 }
 
-export function createFront(backend: Backend, opts: FrontOptions): Server {
-  const server = new Server({ name: opts.name, version: opts.version }, { capabilities: { tools: {} }, instructions: opts.instructions });
+/** The front on `into`, a server whose tool requests it answers; a new one when absent. */
+export function createFront(backend: Backend, opts: FrontOptions, into?: Server): Server {
+  const server = into ?? new Server({ name: opts.name, version: opts.version }, { capabilities: { tools: {} }, instructions: opts.instructions });
 
   // The tools as last listed, so a call is checked against its schema without listing them again; a session that never listed lists them once.
   let known: Map<string, Tool> | undefined;

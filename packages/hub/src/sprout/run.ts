@@ -1,0 +1,406 @@
+/**
+ * One conversation running on this copy of the hub, while it holds the
+ * conversation's lease. It takes one waiting message at a time into a
+ * Claude Code session it keeps open between turns, writes what the turn
+ * does as events, and answers the tools a person answers (a question, a
+ * plan) by waiting for them. Every other tool runs without asking
+ * (ORC-0063 point 10). Text streams in small batches; every other event is
+ * written at once and in order.
+ */
+import type { CanUseTool, PermissionMode, PermissionResult, SDKMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { AppContext } from '../context.ts';
+import { randomId } from '../crypto.ts';
+import type { Answer, Ask, ConversationMode, EventBody, Question, Tokens, TurnOutcome } from './contract.ts';
+import { titleFrom, withPage } from './instructions.ts';
+import { append, setSession, takeNext, type ConversationRow } from './store.ts';
+import { TurnReader } from './translate.ts';
+import { recordTurn } from './usage.ts';
+
+/** Text waits this long for more before it is written, so a long answer is tens of events, not thousands. */
+export const FLUSH_MS = 150;
+/** A conversation with nothing to do keeps its session this long, warm for the next message, then lets it go. */
+export const IDLE_MS = 10 * 60_000;
+
+/** The part of Claude Code's query a run uses. */
+export interface Session extends AsyncIterable<SDKMessage> {
+  interrupt(): Promise<unknown>;
+  setModel(model?: string): Promise<void>;
+  setPermissionMode(mode: PermissionMode): Promise<unknown>;
+  close(): void;
+}
+
+export interface SessionOptions {
+  readonly conversationId: string;
+  readonly model: string | undefined;
+  readonly resume: string | undefined;
+  readonly mode: ConversationMode;
+  readonly tools: McpServer;
+  readonly person: string;
+  readonly canUseTool: CanUseTool;
+}
+
+/** Starts Claude Code on a stream of messages: the engine's starts it for real, a test's plays a script. */
+export type StartSession = (input: AsyncIterable<SDKUserMessage>, o: SessionOptions) => Promise<Session>;
+
+export interface RunDeps {
+  readonly ctx: AppContext;
+  /** The person's own tools, behind the hub's door, and how to close them. */
+  readonly door: () => { readonly server: McpServer; close(): Promise<void> };
+  readonly person: string;
+  readonly start: StartSession;
+  /** Why the person may not run a turn now (their limit, no credential); undefined when they may. */
+  readonly refuse: () => Promise<string | undefined>;
+  /** The run let its session go; the engine gives up the lease. */
+  readonly closed: (id: string) => void;
+}
+
+/** Messages for Claude Code, handed over as they come. */
+class Inbox implements AsyncIterable<SDKUserMessage> {
+  private readonly items: SDKUserMessage[] = [];
+  private waiting: ((r: IteratorResult<SDKUserMessage>) => void) | undefined;
+  private ended = false;
+
+  push(m: SDKUserMessage): void {
+    const w = this.waiting;
+    this.waiting = undefined;
+    if (w) w({ value: m, done: false });
+    else this.items.push(m);
+  }
+
+  end(): void {
+    this.ended = true;
+    this.waiting?.({ value: undefined, done: true });
+    this.waiting = undefined;
+  }
+
+  [Symbol.asyncIterator](): AsyncIterator<SDKUserMessage> {
+    return {
+      next: () => {
+        const m = this.items.shift();
+        if (m) return Promise.resolve({ value: m, done: false });
+        if (this.ended) return Promise.resolve({ value: undefined, done: true });
+        return new Promise((resolve) => (this.waiting = resolve));
+      },
+    };
+  }
+}
+
+function userMessage(text: string): SDKUserMessage {
+  return { type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null, origin: { kind: 'human' } };
+}
+
+function questionsOf(input: Record<string, unknown>): Question[] {
+  const qs = input['questions'];
+  if (!Array.isArray(qs)) return [];
+  return qs.flatMap((q: unknown): Question[] => {
+    if (typeof q !== 'object' || q === null) return [];
+    const question = 'question' in q && typeof q.question === 'string' ? q.question : '';
+    const header = 'header' in q && typeof q.header === 'string' ? q.header : '';
+    const options = 'options' in q && Array.isArray(q.options) ? q.options.flatMap((o: unknown) => (typeof o === 'object' && o !== null && 'label' in o && typeof o.label === 'string' ? [{ label: o.label, description: 'description' in o && typeof o.description === 'string' ? o.description : '' }] : [])) : [];
+    return question ? [{ question, header, options, multiSelect: 'multiSelect' in q && q.multiSelect === true }] : [];
+  });
+}
+
+/** Text that grew in one batch is one event: each run of pieces of the same part, joined. */
+export function joinText(events: readonly EventBody[]): EventBody[] {
+  const out: EventBody[] = [];
+  for (const e of events) {
+    const last = out.at(-1);
+    if ((e.kind === 'text' || e.kind === 'thinking') && last?.kind === e.kind && last.turn === e.turn && last.block === e.block) out[out.length - 1] = { ...last, delta: last.delta + e.delta };
+    else out.push(e);
+  }
+  return out;
+}
+
+export class ConversationRun {
+  private session: Session | undefined;
+  private inbox: Inbox | undefined;
+  private tools: { close(): Promise<void> } | undefined;
+  private reader: TurnReader | undefined;
+  private startedAt = 0;
+  private model: string;
+  private mode: ConversationMode;
+  /** The model Claude Code named when the session started, for a conversation that named none. */
+  private ran = '';
+  /** Claude Code's running cost for this session, before the turn now running. */
+  private cost = 0;
+  private busy = false;
+  /** The person stopped the turn before its message reached Claude Code. */
+  private halted = false;
+  private pumping = false;
+  private closed = false;
+  private titled: boolean;
+  private readonly asks = new Map<string, (a: Answer | undefined) => void>();
+  private pending: EventBody[] = [];
+  private flushTimer: ReturnType<typeof setTimeout> | undefined;
+  private idleTimer: ReturnType<typeof setTimeout> | undefined;
+  private writes: Promise<unknown> = Promise.resolve();
+
+  constructor(
+    private readonly deps: RunDeps,
+    private row: ConversationRow,
+  ) {
+    this.model = row.model;
+    this.mode = row.mode;
+    this.titled = row.title !== '';
+  }
+
+  get id(): string {
+    return this.row.id;
+  }
+
+  /** Whether a turn runs now. */
+  get working(): boolean {
+    return this.busy;
+  }
+
+  /** Takes the next waiting message into a turn, when none runs. */
+  async pump(): Promise<void> {
+    if (this.busy || this.pumping || this.closed) return;
+    this.pumping = true;
+    try {
+      const next = await takeNext(this.deps.ctx.db, this.id);
+      if (!next) {
+        this.armIdle();
+        return;
+      }
+      this.disarmIdle();
+      this.busy = true;
+      this.halted = false;
+      const turn = `trn_${randomId()}`;
+      const head: EventBody[] = [{ kind: 'sent', id: next.id, text: next.text, ...(next.page ? { page: next.page } : {}) }];
+      if (!this.titled) {
+        this.titled = true;
+        head.push({ kind: 'titled', title: titleFrom(next.text) });
+      }
+      head.push({ kind: 'turn.started', turn, model: this.model || this.ran }, { kind: 'state', state: 'working' });
+      await this.write(head);
+      this.reader = new TurnReader(turn, this.cost);
+      this.startedAt = performance.now();
+      const refused = await this.deps.refuse();
+      if (refused) {
+        await this.fail(refused);
+        return;
+      }
+      try {
+        await this.open();
+      } catch (err) {
+        this.deps.ctx.log.error('sprout.start.failed', { conversationId: this.id, error: err });
+        await this.fail(err instanceof Error ? err.message : String(err));
+        return;
+      }
+      if (this.halted) {
+        await this.endTurn({ outcome: 'stopped' });
+        void this.pump();
+        return;
+      }
+      this.inbox?.push(userMessage(withPage(next.text, next.page)));
+    } finally {
+      this.pumping = false;
+    }
+  }
+
+  /** The person stopped the turn: Claude Code ends it, and it reads as stopped. */
+  async stop(): Promise<void> {
+    if (!this.busy) return;
+    this.reader?.stop();
+    for (const resolve of this.asks.values()) resolve(undefined);
+    // Before its message reaches Claude Code, the turn ends where it is.
+    if (this.pumping) this.halted = true;
+    else await this.session?.interrupt();
+  }
+
+  /** The person's answer to what Sprout waits on; false when it waits on no such thing. */
+  answer(ask: string, a: Answer): boolean {
+    const resolve = this.asks.get(ask);
+    if (!resolve) return false;
+    resolve(a);
+    return true;
+  }
+
+  /** A model or a mode the person picked, already written as an event, for the running session. */
+  async apply(change: { readonly model: string } | { readonly mode: ConversationMode }): Promise<void> {
+    if ('model' in change) {
+      this.model = change.model;
+      await this.session?.setModel(change.model || undefined);
+    } else {
+      this.mode = change.mode;
+      await this.session?.setPermissionMode(change.mode === 'plan' ? 'plan' : 'default');
+    }
+  }
+
+  /** Lets the session go. A turn cut short by it reads as stopped, and its message can be sent again. */
+  async close(why: string): Promise<void> {
+    if (this.closed) return;
+    this.closed = true;
+    this.disarmIdle();
+    if (this.busy && this.reader) {
+      this.reader.stop();
+      await this.endTurn({ outcome: 'stopped', error: why });
+    }
+    await this.flush();
+    await this.writes;
+    this.drop();
+    this.deps.closed(this.id);
+  }
+
+  private async open(): Promise<void> {
+    if (this.session) return;
+    const door = this.deps.door();
+    const inbox = new Inbox();
+    try {
+      this.session = await this.deps.start(inbox, {
+        conversationId: this.id,
+        model: this.model || undefined,
+        resume: this.row.session_id ?? undefined,
+        mode: this.mode,
+        tools: door.server,
+        person: this.deps.person,
+        canUseTool: this.canUseTool,
+      });
+    } catch (err) {
+      await door.close();
+      throw err;
+    }
+    this.inbox = inbox;
+    this.tools = door;
+    void this.listen(this.session);
+  }
+
+  private async listen(session: Session): Promise<void> {
+    try {
+      for await (const m of session) await this.read(m);
+      if (this.busy && this.session === session) await this.fail('Claude Code ended before the turn did.');
+    } catch (err) {
+      this.deps.ctx.log.error('sprout.session.failed', { conversationId: this.id, error: err });
+      if (this.session === session && this.busy) await this.fail(err instanceof Error ? err.message : String(err));
+    } finally {
+      if (this.session === session) this.drop();
+    }
+  }
+
+  private async read(m: SDKMessage): Promise<void> {
+    if (m.type === 'system' && m.subtype === 'init') {
+      this.ran = m.model;
+      if (m.session_id !== this.row.session_id) {
+        await setSession(this.deps.ctx.db, this.id, m.session_id);
+        this.row = { ...this.row, session_id: m.session_id };
+      }
+      return;
+    }
+    if (!this.reader) return;
+    if (m.type === 'result') return this.finish(m);
+    const events = this.reader.read(m);
+    for (const e of events) if (e.kind === 'tool.ended') this.deps.ctx.metrics.sproutTools.add(1, { outcome: e.error ? 'error' : 'ok' });
+    this.queue(events);
+  }
+
+  private async finish(r: SDKResultMessage): Promise<void> {
+    const reader = this.reader;
+    if (!reader) return;
+    const t = reader.totals(r);
+    this.cost = r.total_cost_usd;
+    await this.endTurn({ outcome: t.outcome, tokens: t.tokens, costUsd: t.costUsd, ...(t.error !== undefined ? { error: t.error } : {}) });
+    void this.pump();
+  }
+
+  private async fail(error: string): Promise<void> {
+    await this.endTurn({ outcome: 'failed', error });
+    this.drop();
+    void this.pump();
+  }
+
+  private async endTurn(end: { outcome: TurnOutcome; tokens?: Tokens; costUsd?: number; error?: string }): Promise<void> {
+    const reader = this.reader;
+    if (!reader) return;
+    this.reader = undefined;
+    const tokens = end.tokens ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+    const costUsd = end.costUsd ?? 0;
+    const ms = Math.round(performance.now() - this.startedAt);
+    const model = this.model || this.ran || 'unknown';
+    await this.flush();
+    await this.write([
+      { kind: 'turn.ended', turn: reader.turn, outcome: end.outcome, model, tokens, costUsd, ms, ...(end.error !== undefined ? { error: end.error } : {}) },
+      { kind: 'state', state: end.outcome === 'failed' ? 'failed' : 'done' },
+    ]);
+    const { ctx } = this.deps;
+    await recordTurn(ctx.db, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, model, outcome: end.outcome, tokens, costUsd });
+    ctx.metrics.sproutTurns.add(1, { outcome: end.outcome, model });
+    ctx.metrics.sproutTurnTime.record(ms / 1000, { outcome: end.outcome });
+    if (costUsd > 0) ctx.metrics.sproutCost.add(costUsd, { model });
+    for (const [direction, n] of [['input', tokens.input], ['output', tokens.output], ['cache_read', tokens.cacheRead], ['cache_write', tokens.cacheWrite]] as const) if (n > 0) ctx.metrics.aiTokens.add(n, { model, direction });
+    ctx.log.info('sprout.turn', { conversationId: this.id, userId: this.row.user_id, outcome: end.outcome, model, ms, costUsd, input: tokens.input, output: tokens.output, ...(end.error !== undefined ? { error: end.error } : {}) });
+    this.busy = false;
+  }
+
+  private readonly canUseTool: CanUseTool = async (name, input, { signal, toolUseID }): Promise<PermissionResult> => {
+    if (name === 'AskUserQuestion') {
+      const answer = await this.ask(toolUseID, { kind: 'question', questions: questionsOf(input) }, signal);
+      if (!answer) return { behavior: 'deny', message: 'The person did not answer.' };
+      return { behavior: 'allow', updatedInput: { ...input, answers: answer.answers ?? {}, ...(answer.note ? { response: answer.note } : {}) } };
+    }
+    if (name === 'ExitPlanMode') {
+      const plan = typeof input['plan'] === 'string' ? input['plan'] : '';
+      const answer = await this.ask(toolUseID, { kind: 'plan', plan }, signal);
+      if (!answer?.allow) return { behavior: 'deny', message: answer?.note ? `The person wants the plan changed: ${answer.note}` : 'The person did not take the plan.' };
+      this.mode = 'default';
+      await this.write([{ kind: 'mode', mode: 'default' }]);
+      return { behavior: 'allow', updatedInput: input };
+    }
+    return { behavior: 'allow', updatedInput: input };
+  };
+
+  private async ask(id: string, body: Ask, signal: AbortSignal): Promise<Answer | undefined> {
+    const turn = this.reader?.turn ?? '';
+    await this.flush();
+    await this.write([{ kind: 'ask', ask: id, turn, body }, { kind: 'state', state: 'waiting' }]);
+    const answer = await new Promise<Answer | undefined>((resolve) => {
+      this.asks.set(id, resolve);
+      signal.addEventListener('abort', () => resolve(undefined), { once: true });
+    });
+    this.asks.delete(id);
+    await this.write([...(answer ? [{ kind: 'ask.answered', ask: id, answer } as const] : []), { kind: 'state', state: 'working' }]);
+    return answer;
+  }
+
+  private queue(events: readonly EventBody[]): void {
+    if (events.length === 0) return;
+    this.pending.push(...events);
+    if (events.some((e) => e.kind !== 'text' && e.kind !== 'thinking')) void this.flush();
+    else this.flushTimer ??= setTimeout(() => void this.flush(), FLUSH_MS);
+  }
+
+  private flush(): Promise<unknown> {
+    clearTimeout(this.flushTimer);
+    this.flushTimer = undefined;
+    const batch = joinText(this.pending);
+    this.pending = [];
+    return batch.length ? this.write(batch) : this.writes;
+  }
+
+  /** Writes in order: each batch after the one before it. */
+  private write(bodies: readonly EventBody[]): Promise<unknown> {
+    this.writes = this.writes.then(() => append(this.deps.ctx.db, this.id, bodies)).catch((err: unknown) => this.deps.ctx.log.error('sprout.write.failed', { conversationId: this.id, error: err }));
+    return this.writes;
+  }
+
+  private drop(): void {
+    for (const resolve of this.asks.values()) resolve(undefined);
+    this.asks.clear();
+    this.inbox?.end();
+    this.session?.close();
+    void this.tools?.close();
+    this.session = this.inbox = this.tools = undefined;
+  }
+
+  private armIdle(): void {
+    this.disarmIdle();
+    this.idleTimer = setTimeout(() => void this.close('idle'), IDLE_MS);
+  }
+
+  private disarmIdle(): void {
+    clearTimeout(this.idleTimer);
+    this.idleTimer = undefined;
+  }
+}

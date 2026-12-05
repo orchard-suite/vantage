@@ -2,7 +2,8 @@
  * Retention: keep the newest N versions per document (the workspace may
  * set its own N), drop artifacts and the blobs no artifact names any more,
  * drop voice walkthrough audio no recording names (a purged workspace's), prune
- * run history older than HISTORY_DAYS, and
+ * run history older than HISTORY_DAYS, delete Sprout conversations past
+ * the organization's retention, and
  * purge disabled workspaces once their grace period ends. A removed
  * version's files go when no other version names them; files are only
  * judged when a version that held them goes, so a save in flight never
@@ -17,6 +18,7 @@ import { retireEnded, type JobLog } from './jobs.ts';
 import { assetKey, type Attachment } from '../documents/assets.ts';
 import { iconKey } from '../workspace-icons.ts';
 import { dropOrphanRecordings } from '../recordings.ts';
+import { sweepConversations } from '../sprout/retention.ts';
 
 export interface GcOutcome {
   readonly versionsRemoved: number;
@@ -26,6 +28,8 @@ export interface GcOutcome {
   readonly runsRemoved: number;
   readonly notificationsRemoved: number;
   readonly signInsRemoved: number;
+  /** Sprout conversations past the organization's retention (VAN-5027). */
+  readonly conversationsRemoved: number;
 }
 
 export async function runGc(ctx: AppContext, orgId: string, jlog: JobLog): Promise<GcOutcome> {
@@ -102,7 +106,7 @@ async function dropOrphanPushes(ctx: AppContext, orgId: string): Promise<number>
 }
 
 /** Run history past HISTORY_DAYS: finished jobs, source and publication runs, notifications; agent sign-ins that ended or never finished; and lapsed leases and old reads. The audit log stays. */
-async function pruneHistory(ctx: AppContext, orgId: string): Promise<{ jobsRemoved: number; runsRemoved: number; notificationsRemoved: number; signInsRemoved: number }> {
+async function pruneHistory(ctx: AppContext, orgId: string): Promise<{ jobsRemoved: number; runsRemoved: number; notificationsRemoved: number; signInsRemoved: number; conversationsRemoved: number }> {
   const days = String(ctx.config.HISTORY_DAYS);
   const count = async (sql: string): Promise<number> => (await ctx.db.query<{ id: string }>(sql, [orgId, days])).length;
   const retired = await retireEnded(ctx.db);
@@ -115,9 +119,10 @@ async function pruneHistory(ctx: AppContext, orgId: string): Promise<{ jobsRemov
     (await count("delete from publication_runs where org_id = $1 and started_at < now() - ($2 || ' days')::interval returning id"));
   const notificationsRemoved = await count("delete from notifications where org_id = $1 and created_at < now() - ($2 || ' days')::interval returning id");
   const signInsRemoved = await pruneOAuth(ctx.db, orgId);
+  const conversationsRemoved = await sweepConversations(ctx, orgId);
   const leasesRemoved = await pruneLeases(ctx.db, orgId);
   if (leasesRemoved) ctx.log.info('gc.leases.removed', { orgId, removed: leasesRemoved });
-  return { jobsRemoved, runsRemoved, notificationsRemoved, signInsRemoved };
+  return { jobsRemoved, runsRemoved, notificationsRemoved, signInsRemoved, conversationsRemoved };
 }
 
 /** Deletes the document files and workspace icons whose hashes no remaining row of the org names. */

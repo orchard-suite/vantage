@@ -30,6 +30,7 @@ import { parseMonth } from '../day.ts';
 import { adminWorkspaceModel } from './admin-workspace.ts';
 import { adminPersonModel } from './admin-person.ts';
 import { adminRevisionsModel } from './admin-revisions.ts';
+import { sproutConfigured } from '../sprout/credential.ts';
 import { deploymentsBySource } from './admin-work.ts';
 import { kindsIn } from '../tracking/kinds.ts';
 import { governance } from '../governance/model.ts';
@@ -158,8 +159,8 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/revisions', async (c) => {
     const p = admin(c);
     const footprint = await adminFootprint(ctx.dbRead, p.orgId);
-    const revisions = ctx.ai ? await adminRevisions(ctx.db, ctx.config, p.orgId, c.req.query('month'), footprint.people) : undefined;
-    return sendAdmin(ctx, c, p, 'revisions', 'Model use', { kind: 'admin-revisions', ...adminRevisionsModel(ctx.config, revisions) });
+    const revisions = ctx.ai || sproutConfigured(ctx.config) ? await adminRevisions(ctx.db, ctx.config, p.orgId, c.req.query('month'), footprint.people) : undefined;
+    return sendAdmin(ctx, c, p, 'revisions', 'Model use', { kind: 'admin-revisions', ...adminRevisionsModel(revisions) });
   });
 
   return app;

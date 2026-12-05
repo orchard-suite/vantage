@@ -1,0 +1,240 @@
+/**
+ * The one contract between Sprout's chat and the hub (VANR-316): what a
+ * conversation's stream carries, and what the chat sends back. The app and
+ * the server both import it, so it imports nothing and checks its own
+ * shapes. Every event is stored with its place in the conversation (`seq`);
+ * a reader that opens late or comes back reads every event after the last
+ * one it holds, then the live ones, so nothing is doubled or lost.
+ */
+
+/** Where a conversation stands, as its list shows it (VAN-5027). */
+export type ConversationState = 'working' | 'waiting' | 'done' | 'failed';
+
+/** Plan mode proposes a plan and waits; default acts. */
+export type ConversationMode = 'default' | 'plan';
+
+/** The page a person was on when they wrote, so Sprout knows it. */
+export interface PageRef {
+  readonly href: string;
+  readonly title: string;
+}
+
+export interface Tokens {
+  readonly input: number;
+  readonly output: number;
+  readonly cacheRead: number;
+  readonly cacheWrite: number;
+}
+
+export interface QuestionOption {
+  readonly label: string;
+  readonly description: string;
+}
+
+/** One question Sprout asks, with its choices; the person may always answer in their own words. */
+export interface Question {
+  readonly question: string;
+  readonly header: string;
+  readonly options: readonly QuestionOption[];
+  readonly multiSelect: boolean;
+}
+
+export interface Todo {
+  readonly content: string;
+  readonly status: 'pending' | 'in_progress' | 'completed';
+  readonly activeForm: string;
+}
+
+/** What Sprout waits on: answers to its questions, or a yes to the plan it proposed. */
+export type Ask =
+  | { readonly kind: 'question'; readonly questions: readonly Question[] }
+  | { readonly kind: 'plan'; readonly plan: string };
+
+/** The person's answer: each question's text to its answer, or a yes or no to a plan with an optional note. */
+export interface Answer {
+  readonly answers?: Readonly<Record<string, string>> | undefined;
+  readonly allow?: boolean | undefined;
+  readonly note?: string | undefined;
+}
+
+export type TurnOutcome = 'done' | 'stopped' | 'failed';
+
+/** One fact about a conversation, in the order it happened. */
+export type EventBody =
+  /** A message the person wrote, now taken into the conversation. */
+  | { readonly kind: 'sent'; readonly id: string; readonly text: string; readonly page?: PageRef }
+  /** A message the person wrote while Sprout worked; it waits, and may be edited or dropped until taken. */
+  | { readonly kind: 'queued'; readonly id: string; readonly text: string; readonly page?: PageRef }
+  | { readonly kind: 'queue.edited'; readonly id: string; readonly text: string }
+  | { readonly kind: 'queue.dropped'; readonly id: string }
+  | { readonly kind: 'turn.started'; readonly turn: string; readonly model: string }
+  /** More of the answer's text, or of its thinking: `block` counts the answer's parts from 0. */
+  | { readonly kind: 'text'; readonly turn: string; readonly block: number; readonly delta: string }
+  | { readonly kind: 'thinking'; readonly turn: string; readonly block: number; readonly delta: string }
+  /** A tool call; `parent` is the call of the subagent it runs under. */
+  | { readonly kind: 'tool.started'; readonly turn: string; readonly call: string; readonly name: string; readonly input: unknown; readonly parent?: string }
+  | { readonly kind: 'tool.ended'; readonly call: string; readonly output: string; readonly error: boolean }
+  | { readonly kind: 'ask'; readonly ask: string; readonly turn: string; readonly body: Ask }
+  | { readonly kind: 'ask.answered'; readonly ask: string; readonly answer: Answer }
+  | { readonly kind: 'todos'; readonly turn: string; readonly todos: readonly Todo[] }
+  /** A subagent or background task, and its end. */
+  | { readonly kind: 'task.started'; readonly task: string; readonly description: string; readonly call?: string; readonly background: boolean }
+  | { readonly kind: 'task.ended'; readonly task: string; readonly status: 'completed' | 'failed' | 'stopped'; readonly summary: string }
+  | { readonly kind: 'compacted'; readonly trigger: 'manual' | 'auto'; readonly before: number; readonly after?: number }
+  | {
+      readonly kind: 'turn.ended';
+      readonly turn: string;
+      readonly outcome: TurnOutcome;
+      readonly model: string;
+      readonly tokens: Tokens;
+      readonly costUsd: number;
+      readonly ms: number;
+      readonly error?: string;
+    }
+  | { readonly kind: 'state'; readonly state: ConversationState }
+  | { readonly kind: 'model'; readonly model: string }
+  | { readonly kind: 'mode'; readonly mode: ConversationMode }
+  | { readonly kind: 'titled'; readonly title: string };
+
+export type EventKind = EventBody['kind'];
+
+export type ConversationEvent = EventBody & { readonly seq: number; readonly at: string };
+
+/** What the chat sends on a conversation. */
+export type Send =
+  | { readonly type: 'send'; readonly text: string; readonly page?: PageRef | undefined }
+  | { readonly type: 'stop' }
+  | { readonly type: 'answer'; readonly ask: string; readonly answer: Answer }
+  | { readonly type: 'queue.edit'; readonly id: string; readonly text: string }
+  | { readonly type: 'queue.drop'; readonly id: string }
+  | { readonly type: 'model'; readonly model: string }
+  | { readonly type: 'mode'; readonly mode: ConversationMode };
+
+/** A conversation as its list and its header show it. */
+export interface ConversationSummary {
+  readonly id: string;
+  readonly title: string;
+  readonly state: ConversationState;
+  readonly model: string;
+  readonly mode: ConversationMode;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  /** The last event's place: a reader holding it is up to date. */
+  readonly seq: number;
+}
+
+/** The stream's SSE event name; the event's `seq` is its SSE id. */
+export const STREAM_EVENT = 'sprout';
+
+/** Where a conversation's parts live, from the hub's root. */
+export const SPROUT_API = '/api/sprout/conversations';
+
+const KINDS: ReadonlySet<string> = new Set<EventKind>([
+  'sent',
+  'queued',
+  'queue.edited',
+  'queue.dropped',
+  'turn.started',
+  'text',
+  'thinking',
+  'tool.started',
+  'tool.ended',
+  'ask',
+  'ask.answered',
+  'todos',
+  'task.started',
+  'task.ended',
+  'compacted',
+  'turn.ended',
+  'state',
+  'model',
+  'mode',
+  'titled',
+]);
+
+type Fields = Readonly<Record<string, unknown>>;
+
+const isObject = (v: unknown): v is Fields => typeof v === 'object' && v !== null && !Array.isArray(v);
+const str = (o: Fields, k: string): boolean => typeof o[k] === 'string';
+const num = (o: Fields, k: string): boolean => typeof o[k] === 'number' && Number.isFinite(o[k]);
+const optStr = (o: Fields, k: string): boolean => o[k] === undefined || str(o, k);
+
+function isPage(v: unknown): boolean {
+  return v === undefined || (isObject(v) && str(v, 'href') && str(v, 'title'));
+}
+
+function isTokens(v: unknown): boolean {
+  return isObject(v) && num(v, 'input') && num(v, 'output') && num(v, 'cacheRead') && num(v, 'cacheWrite');
+}
+
+function isAsk(v: unknown): boolean {
+  if (!isObject(v)) return false;
+  if (v['kind'] === 'plan') return str(v, 'plan');
+  if (v['kind'] !== 'question' || !Array.isArray(v['questions'])) return false;
+  return v['questions'].every((q: unknown) => isObject(q) && str(q, 'question') && str(q, 'header') && typeof q['multiSelect'] === 'boolean' && Array.isArray(q['options']) && q['options'].every((o: unknown) => isObject(o) && str(o, 'label') && str(o, 'description')));
+}
+
+function isAnswer(v: unknown): boolean {
+  if (!isObject(v)) return false;
+  const answers = v['answers'];
+  const answersOk = answers === undefined || (isObject(answers) && Object.values(answers).every((a) => typeof a === 'string'));
+  return answersOk && (v['allow'] === undefined || typeof v['allow'] === 'boolean') && optStr(v, 'note');
+}
+
+/** Whether each field an event of its kind needs is there with its type. */
+function bodyFits(o: Fields): boolean {
+  switch (o['kind']) {
+    case 'sent':
+    case 'queued':
+      return str(o, 'id') && str(o, 'text') && isPage(o['page']);
+    case 'queue.edited':
+      return str(o, 'id') && str(o, 'text');
+    case 'queue.dropped':
+      return str(o, 'id');
+    case 'turn.started':
+      return str(o, 'turn') && str(o, 'model');
+    case 'text':
+    case 'thinking':
+      return str(o, 'turn') && num(o, 'block') && str(o, 'delta');
+    case 'tool.started':
+      return str(o, 'turn') && str(o, 'call') && str(o, 'name') && 'input' in o && optStr(o, 'parent');
+    case 'tool.ended':
+      return str(o, 'call') && str(o, 'output') && typeof o['error'] === 'boolean';
+    case 'ask':
+      return str(o, 'ask') && str(o, 'turn') && isAsk(o['body']);
+    case 'ask.answered':
+      return str(o, 'ask') && isAnswer(o['answer']);
+    case 'todos':
+      return str(o, 'turn') && Array.isArray(o['todos']) && o['todos'].every((t: unknown) => isObject(t) && str(t, 'content') && str(t, 'activeForm') && ['pending', 'in_progress', 'completed'].includes(String(t['status'])));
+    case 'task.started':
+      return str(o, 'task') && str(o, 'description') && optStr(o, 'call') && typeof o['background'] === 'boolean';
+    case 'task.ended':
+      return str(o, 'task') && str(o, 'summary') && ['completed', 'failed', 'stopped'].includes(String(o['status']));
+    case 'compacted':
+      return (o['trigger'] === 'manual' || o['trigger'] === 'auto') && num(o, 'before') && (o['after'] === undefined || num(o, 'after'));
+    case 'turn.ended':
+      return str(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error');
+    case 'state':
+      return ['working', 'waiting', 'done', 'failed'].includes(String(o['state']));
+    case 'model':
+      return str(o, 'model');
+    case 'mode':
+      return o['mode'] === 'default' || o['mode'] === 'plan';
+    case 'titled':
+      return str(o, 'title');
+    default:
+      return false;
+  }
+}
+
+/** Reads one event off the stream; anything that is not one, whole, answers undefined. */
+export function parseEvent(text: string): ConversationEvent | undefined {
+  let v: unknown;
+  try {
+    v = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (!isObject(v) || !num(v, 'seq') || !str(v, 'at') || !KINDS.has(String(v['kind'])) || !bodyFits(v)) return undefined;
+  return v as ConversationEvent;
+}

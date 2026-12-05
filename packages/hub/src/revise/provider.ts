@@ -5,6 +5,7 @@
  * is reached through the wire format its family speaks, so one gateway can
  * serve Anthropic and OpenAI models side by side.
  */
+import { currentKey, hasKey } from '../ai-key.ts';
 import type { Config } from '../config.ts';
 import type { Logger } from '../log.ts';
 import { askAnthropic } from './anthropic.ts';
@@ -77,16 +78,25 @@ export function wireFor(model: string): 'anthropic' | 'openai' {
   return /^claude/i.test(model) ? 'anthropic' : 'openai';
 }
 
+/** Whether revisions and drawings run: a model API, a default model, and an API key. A Claude subscription's token serves only Sprout. */
+export function providerConfigured(config: Pick<Config, 'AI_BASE_URL' | 'AI_MODEL' | 'AI_KEY_KIND' | 'AI_API_KEY' | 'AI_KEY_FILE'>): boolean {
+  return Boolean(config.AI_BASE_URL && config.AI_MODEL) && config.AI_KEY_KIND === 'key' && hasKey(config);
+}
+
 export function providerFromConfig(config: Config, fetchImpl: typeof fetch, log: Logger): ModelProvider | undefined {
   const base = config.AI_BASE_URL;
-  const key = config.AI_API_KEY;
   const defaultModel = config.AI_MODEL;
-  if (!base || !key || !defaultModel) return undefined;
-  const auth: Record<string, string> = config.AI_KEY_HEADER.toLowerCase() === 'authorization' ? { authorization: `Bearer ${key}` } : { [config.AI_KEY_HEADER]: key };
+  if (!base || !defaultModel || !providerConfigured(config)) return undefined;
+  /** The key's header, read now: a key kept in a file may have rotated. */
+  const auth = async (): Promise<Record<string, string>> => {
+    const key = await currentKey(config);
+    if (!key) throw new ModelError("the organization's key file holds no key", undefined);
+    return config.AI_KEY_HEADER.toLowerCase() === 'authorization' ? { authorization: `Bearer ${key}` } : { [config.AI_KEY_HEADER]: key };
+  };
   let listed: { at: number; models: string[] } | undefined;
 
   const http: ModelHttp = async (path, body, headers = {}) => {
-    const res = await fetchImpl(`${base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...auth, ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(CALL_TIMEOUT_MS) }).catch((err: unknown) => {
+    const res = await fetchImpl(`${base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(await auth()), ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(CALL_TIMEOUT_MS) }).catch((err: unknown) => {
       throw new ModelError(`the model API did not answer: ${(err as Error).message}`, undefined);
     });
     const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
@@ -99,7 +109,7 @@ export function providerFromConfig(config: Config, fetchImpl: typeof fetch, log:
     async models() {
       if (listed && Date.now() - listed.at < MODELS_TTL_MS) return listed.models;
       try {
-        const res = await fetchImpl(`${base}/models`, { headers: auth, signal: AbortSignal.timeout(15_000) });
+        const res = await fetchImpl(`${base}/models`, { headers: await auth(), signal: AbortSignal.timeout(15_000) });
         if (!res.ok) throw new Error(`status ${res.status}`);
         const json = (await res.json()) as { data?: { id?: unknown }[] };
         const ids = (json.data ?? []).map((m) => m.id).filter((id): id is string => typeof id === 'string');

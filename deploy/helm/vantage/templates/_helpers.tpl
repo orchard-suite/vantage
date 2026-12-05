@@ -118,12 +118,28 @@ app.kubernetes.io/component: {{ .component }}
 {{- with .Values.ai.baseUrl }}
 - name: AI_BASE_URL
   value: {{ . | quote }}
-- name: AI_MODEL
-  value: {{ required "ai.model is required with ai.baseUrl" $.Values.ai.model | quote }}
 - name: AI_KEY_HEADER
   value: {{ $.Values.ai.keyHeader | quote }}
+{{- if eq $.Values.ai.keyKind "key" }}
+- name: AI_MODEL
+  value: {{ required "ai.model is required with ai.baseUrl" $.Values.ai.model | quote }}
+{{- end }}
+{{- end }}
+{{- with .Values.ai.model }}
+{{- if ne $.Values.ai.keyKind "key" }}
+- name: AI_MODEL
+  value: {{ . | quote }}
+{{- end }}
+{{- end }}
+{{- if or .Values.ai.baseUrl .Values.ai.keySecret.name }}
+- name: AI_KEY_KIND
+  value: {{ .Values.ai.keyKind | quote }}
 - name: AI_DAILY_TOKENS
-  value: {{ $.Values.ai.dailyTokens | int | quote }}
+  value: {{ .Values.ai.dailyTokens | int | quote }}
+{{- end }}
+{{- with .Values.ai.keySecret.name }}
+- name: AI_KEY_FILE
+  value: /var/run/vantage/ai-key/{{ $.Values.ai.keySecret.key }}
 {{- end }}
 {{- with .Values.agents }}
 - name: AGENT_SETUP
@@ -181,6 +197,14 @@ app.kubernetes.io/component: {{ .component }}
 {{- end }}
 - name: tmp
   emptyDir: {}
+{{- with .Values.ai.keySecret.name }}
+- name: ai-key
+  secret:
+    secretName: {{ . }}
+    items:
+      - key: {{ $.Values.ai.keySecret.key }}
+        path: {{ $.Values.ai.keySecret.key }}
+{{- end }}
 {{- end -}}
 
 {{- define "vantage.mounts" -}}
@@ -190,6 +214,11 @@ app.kubernetes.io/component: {{ .component }}
 {{- end }}
 - name: tmp
   mountPath: /tmp
+{{- if .Values.ai.keySecret.name }}
+- name: ai-key
+  mountPath: /var/run/vantage/ai-key
+  readOnly: true
+{{- end }}
 {{- end -}}
 
 {{/*

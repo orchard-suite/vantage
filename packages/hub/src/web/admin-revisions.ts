@@ -2,9 +2,10 @@
  * Model use at /admin/revisions, as a model the app draws: the
  * organization's tokens month by month against its monthly cap, each
  * person's use in the month picked (split by model and by kind, revisions
- * from comments or diagrams drawn from words, with cached input apart), a
- * CSV of it, the default limits, and any person's own limits or block.
- * Every form calls the admin API.
+ * from comments, diagrams drawn from words, or Sprout's turns, with cached
+ * input apart), a CSV of it, the default limits, any person's own limits
+ * or block, and how long Sprout keeps conversations. Every form calls the
+ * admin API.
  */
 import type { Config } from '../config.ts';
 import type { OrgLimits, PersonLimits } from '../revise/limits.ts';
@@ -23,6 +24,10 @@ export interface RevisionsModel {
   readonly own: readonly PersonLimits[];
   /** Everyone who may be given limits of their own. */
   readonly everyone: readonly { readonly id: string; readonly name: string }[];
+  /** Whether revisions and drawings run: they need an API key and a model API. */
+  readonly revisions: boolean;
+  /** How long Sprout keeps a conversation untouched, when Sprout runs. */
+  readonly sprout?: { readonly days: number; readonly default: number };
 }
 
 export function tokens(n: number): string {
@@ -43,7 +48,7 @@ export interface UseRow {
   readonly id: string;
   readonly name: string;
   readonly what: string;
-  readonly models: readonly { readonly model: string; readonly kind: 'drawn' | 'revise'; readonly total: string }[];
+  readonly models: readonly { readonly model: string; readonly kind: 'drawn' | 'revise' | 'sprout'; readonly total: string }[];
   readonly pills: readonly Pill[];
   readonly url: string;
   readonly own?: { readonly daily: number | null; readonly monthly: number | null; readonly blocked: boolean };
@@ -65,6 +70,8 @@ export interface AdminRevisionsModel {
     readonly none: string;
     /** People without a row, who may be given limits. */
     readonly others: readonly { readonly id: string; readonly name: string }[];
+    /** Days Sprout keeps a conversation untouched, and the form's hint; absent when Sprout is off. */
+    readonly keep?: { readonly days: number; readonly hint: string };
   };
 }
 
@@ -72,8 +79,8 @@ function useRow(p: PersonUse | undefined, own: PersonLimits | undefined, id: str
   return {
     id,
     name,
-    what: p ? `${plural(p.revisions, 'revision')}, ${p.accepted} accepted, ${plural(p.generations, 'diagram')} drawn, last ${when(p.lastAt, now)}` : 'Nothing this month',
-    models: p ? p.models.map((m) => ({ model: m.model, kind: m.kind === 'generate' ? 'drawn' : 'revise', total: tokens(m.total) })) : [],
+    what: p ? `${plural(p.revisions, 'revision')}, ${p.accepted} accepted, ${plural(p.generations, 'diagram')} drawn${p.turns ? `, ${plural(p.turns, 'Sprout turn')}` : ''}, last ${when(p.lastAt, now)}` : 'Nothing this month',
+    models: p ? p.models.map((m) => ({ model: m.model, kind: m.kind === 'generate' ? 'drawn' : m.kind, total: tokens(m.total) })) : [],
     pills: [
       ...(p ? [{ text: `${tokens(p.total)} tokens` }] : []),
       ...(p?.cacheRead || p?.cacheWrite ? [{ text: `${tokens(p.cacheRead + p.cacheWrite)} cached` }] : []),
@@ -84,10 +91,15 @@ function useRow(p: PersonUse | undefined, own: PersonLimits | undefined, id: str
   };
 }
 
-export function adminRevisionsModel(policy: Pick<Config, 'AI_BASE_URL'>, r: RevisionsModel | undefined, now = Date.now()): AdminRevisionsModel {
-  const intro = policy.AI_BASE_URL
-    ? `Authors may ask the organization's model to carry out open comments on a document, or to draw a new diagram from a description. Everyone shares one key, so the hub counts each person's tokens and holds them to the limits below. A day starts at midnight and a month on the first, in ${timeZone()}.`
-    : 'Revisions from comments and diagrams drawn from words are off on this hub. The deployment turns them on with a model API and a key.';
+/** What the model does on this hub, in a sentence or two. */
+function introOf(r: RevisionsModel | undefined): string {
+  if (!r) return 'Revisions from comments, diagrams drawn from words, and Sprout are off on this hub. The deployment turns them on with a model API and a key, or Sprout alone with a Claude subscription.';
+  const uses = [...(r.revisions ? ["Authors may ask the organization's model to carry out open comments on a document, or to draw a new diagram from a description."] : []), ...(r.sprout ? ['Anyone may talk to Sprout.'] : [])];
+  return `${uses.join(' ')} Everyone shares one key, so the hub counts each person's tokens and holds them to the limits below. A day starts at midnight and a month on the first, in ${timeZone()}.`;
+}
+
+export function adminRevisionsModel(r: RevisionsModel | undefined, now = Date.now()): AdminRevisionsModel {
+  const intro = introOf(r);
   if (!r) return { intro };
   const month = parseMonth(r.month)!;
   const link = (d: Date): string => `/admin/revisions?month=${monthKey(d)}`;
@@ -106,12 +118,13 @@ export function adminRevisionsModel(policy: Pick<Config, 'AI_BASE_URL'>, r: Revi
       ...(next.getTime() <= now ? { later: link(next) } : {}),
       csv: `/api/v1/admin/ai-usage.csv?month=${r.month}`,
       total: `${tokens(total)} tokens this month${cap !== null ? ` of the organization's ${tokens(cap)}` : ''}.`,
-      bars: r.months.map((m) => ({ label: monthName(m.month, true), pct: Number(((m.tokens / max) * 100).toFixed(1)), current: m.month === r.month, title: `${monthName(m.month)}: ${tokens(m.tokens)} tokens, ${plural(m.revisions, 'revision')}, ${plural(m.generations, 'diagram')} drawn, ${plural(m.people, 'person', 'people')}` })),
+      bars: r.months.map((m) => ({ label: monthName(m.month, true), pct: Number(((m.tokens / max) * 100).toFixed(1)), current: m.month === r.month, title: `${monthName(m.month)}: ${tokens(m.tokens)} tokens, ${plural(m.revisions, 'revision')}, ${plural(m.generations, 'diagram')} drawn, ${plural(m.turns, 'Sprout turn')}, ${plural(m.people, 'person', 'people')}` })),
       ...(cap !== null ? { cap: { pct: Number(((cap / max) * 100).toFixed(1)), label: `Monthly limit ${tokens(cap)}` } } : {}),
       limits: l,
       rows: [...r.people.map((p) => useRow(p, ownBy.get(p.userId), p.userId, p.name, now)), ...r.own.filter((o) => !shown.has(o.userId)).map((o) => useRow(undefined, o, o.userId, o.name, now))],
       none: `No model use in ${monthName(r.month)}.`,
       others: r.everyone.filter((e) => !shown.has(e.id) && !ownBy.has(e.id)),
+      ...(r.sprout ? { keep: { days: r.sprout.days, hint: `A conversation untouched this many days is deleted, with its history. ${r.sprout.default} unless set. A person may delete their own sooner.` } } : {}),
     },
   };
 }

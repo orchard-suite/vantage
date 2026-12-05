@@ -56,6 +56,8 @@ export interface Principal {
   readonly client?: string;
   /** The agent acting for this person (VAN-2009): its token or grant names it. Absent for a person's own act. */
   readonly agent?: { readonly id: string; readonly label: string };
+  /** The Sprout conversation the call belongs to (VAN-5027): a version it saves names it, for the person who asked. */
+  readonly conversation?: string;
   /** The run the call belongs to, as the caller sent it in the run header (RUN_HEADER in @vantage/mcp): one working session of one agent. */
   readonly run?: string;
   /** A background run, as the caller sent it in the run kind header (RUN_KIND_HEADER in @vantage/mcp): a standing delegation's or a routine's (VAN-2018). Absent for a session a person started. */

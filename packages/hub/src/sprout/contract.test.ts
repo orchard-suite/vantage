@@ -1,0 +1,52 @@
+import { describe, expect, test } from 'bun:test';
+import { parseEvent, type EventBody } from './contract.ts';
+
+const TOKENS = { input: 1, output: 2, cacheRead: 3, cacheWrite: 4 };
+
+/** One whole event of every kind the stream carries. */
+const EVERY: readonly EventBody[] = [
+  { kind: 'sent', id: 'msg_1', text: 'hello', page: { href: '/w/shop', title: 'Shop' } },
+  { kind: 'queued', id: 'msg_2', text: 'later' },
+  { kind: 'queue.edited', id: 'msg_2', text: 'sooner' },
+  { kind: 'queue.dropped', id: 'msg_2' },
+  { kind: 'turn.started', turn: 'trn_1', model: 'claude-test' },
+  { kind: 'text', turn: 'trn_1', block: 1, delta: 'Hi' },
+  { kind: 'thinking', turn: 'trn_1', block: 0, delta: 'Hmm' },
+  { kind: 'tool.started', turn: 'trn_1', call: 'c1', name: 'mcp__vantage__vantage_find', input: { q: 'orders' }, parent: 'c0' },
+  { kind: 'tool.ended', call: 'c1', output: 'found', error: false },
+  { kind: 'ask', ask: 'a1', turn: 'trn_1', body: { kind: 'question', questions: [{ question: 'Which?', header: 'Pick', options: [{ label: 'One', description: 'the first' }], multiSelect: false }] } },
+  { kind: 'ask', ask: 'a2', turn: 'trn_1', body: { kind: 'plan', plan: '1. Do it' } },
+  { kind: 'ask.answered', ask: 'a1', answer: { answers: { 'Which?': 'One' }, note: 'thanks' } },
+  { kind: 'todos', turn: 'trn_1', todos: [{ content: 'Read', status: 'in_progress', activeForm: 'Reading' }] },
+  { kind: 'task.started', task: 't1', description: 'Look around', call: 'c2', background: false },
+  { kind: 'task.ended', task: 't1', status: 'completed', summary: 'Looked' },
+  { kind: 'compacted', trigger: 'auto', before: 100, after: 10 },
+  { kind: 'turn.ended', turn: 'trn_1', outcome: 'done', model: 'claude-test', tokens: TOKENS, costUsd: 0.01, ms: 900 },
+  { kind: 'state', state: 'waiting' },
+  { kind: 'model', model: 'claude-test' },
+  { kind: 'mode', mode: 'plan' },
+  { kind: 'titled', title: 'A talk' },
+];
+
+const wire = (body: Record<string, unknown>, seq = 1): string => JSON.stringify({ ...body, seq, at: '2026-11-02T10:00:00.000Z' });
+
+describe('the stream contract', () => {
+  test('reads back every kind of event whole, with its place and time', () => {
+    for (const [i, body] of EVERY.entries()) expect(parseEvent(wire({ ...body }, i + 1))).toEqual({ ...body, seq: i + 1, at: '2026-11-02T10:00:00.000Z' });
+  });
+
+  test('refuses what is not an event: bad JSON, no place, an unknown kind, or a field missing or of the wrong type', () => {
+    expect(parseEvent('not json')).toBeUndefined();
+    expect(parseEvent('[]')).toBeUndefined();
+    expect(parseEvent(JSON.stringify({ kind: 'state', state: 'done' }))).toBeUndefined();
+    expect(parseEvent(wire({ kind: 'shout', text: 'hi' }))).toBeUndefined();
+    expect(parseEvent(wire({ kind: 'text', turn: 'trn_1', delta: 'Hi' }))).toBeUndefined();
+    expect(parseEvent(wire({ kind: 'text', turn: 'trn_1', block: '1', delta: 'Hi' }))).toBeUndefined();
+    expect(parseEvent(wire({ kind: 'state', state: 'asleep' }))).toBeUndefined();
+    expect(parseEvent(wire({ kind: 'turn.ended', turn: 'trn_1', outcome: 'done', model: 'm', tokens: { input: 1 }, costUsd: 0, ms: 1 }))).toBeUndefined();
+    expect(parseEvent(wire({ kind: 'ask', ask: 'a', turn: 't', body: { kind: 'question', questions: [{ question: 'Q' }] } }))).toBeUndefined();
+    expect(parseEvent(wire({ kind: 'ask.answered', ask: 'a', answer: { answers: { Q: 1 } } }))).toBeUndefined();
+    expect(parseEvent(wire({ kind: 'todos', turn: 't', todos: [{ content: 'x', status: 'later', activeForm: 'x' }] }))).toBeUndefined();
+    expect(parseEvent(wire({ kind: 'sent', id: 'm', text: 'hi', page: { href: '/' } }))).toBeUndefined();
+  });
+});
