@@ -2243,7 +2243,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Project form) takes a name and a starter, blank (one task list) or a
   plan (outcomes on `roadmap-item` whose parts are a task list, and an
   unknowns kind when the space keeps none), in a new team space or one
-  the person writes: `POST /api/v1/projects`. Prefixes grow from the
+  the person writes: `POST /api/v1/projects`. A new space is offered,
+  and made, only for a person the hub lets make team workspaces
+  (`TEAM_WORKSPACES`); anyone else starts one in a space they write,
+  their own first. Prefixes grow from the
   name and take the next free number. Kind files stay out of every list
   of documents, and the one the hub gave a space does not end a first
   run. Create offers a space's task lists first, so one line adds a
