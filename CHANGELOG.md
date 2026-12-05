@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.186.0](https://github.com/orchard-suite/vantage/compare/v4.185.0...v4.186.0) (2026-12-05)
+
+### Features
+
+* **vantage:** the conflict page reads as a ruling ([b3e61b4](https://github.com/orchard-suite/vantage/commit/b3e61b4b22298fa8e57eb4b5d796c5efacba2ff4))
+
 ## [4.185.0](https://github.com/orchard-suite/vantage/compare/v4.184.0...v4.185.0) (2026-12-05)
 
 ### Features
