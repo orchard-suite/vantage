@@ -666,6 +666,16 @@ events from the broker to the hub is such an app, registered like any
 module. Route `/api/v1/events` around the front door with the rest of
 `/api/v1/` (bearer tokens only).
 
+A tracker mirror reads a ticket when its tracker says it changed. Point
+the tracker's webhook (Jira: issue created, updated, and deleted) at the
+estate's broker, and have the forwarder send each as one event of type
+`vantage.tracker.changed` with data `{ "site": "<tracker url>", "keys":
+["<ticket key>", ...] }`, at most 1000 keys, from a registered app. Each
+live mirror of those tickets' project reads them again by key. Once a
+mirror has heard an event in the last day, its interval rests and its
+timed read runs every 60 minutes as the net; `mirror.events.missed` in
+the worker's log names each change it found that no event did.
+
 ## Jobs an agent runtime runs
 
 With `JOB_RUNNER` set, the hub fires the jobs an admin installs (VAN-3106)

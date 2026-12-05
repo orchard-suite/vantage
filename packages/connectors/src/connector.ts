@@ -95,6 +95,14 @@ export interface Connector<C = unknown> {
    * it every field its mirror's mapping names, custom fields among them.
    */
   readFields?(config: C, fields: readonly string[]): C;
+  /**
+   * The config asked to read these tickets again, for a kind that mirrors a
+   * tracker: the hub hands it the tickets the tracker's change events named.
+   * With `net` false the run reads only those, and leaves its mark of what
+   * changed where it was; with `net` true it reads what changed since that
+   * mark as well, as every run of a mirror that hears no events does.
+   */
+  readKeys?(config: C, keys: readonly string[], net: boolean): C;
   /** For a kind that reads code (VAN-3037): whether this config reads the repository, named host/owner/name. */
   readsRepository?(config: C, repository: string): boolean;
   /**

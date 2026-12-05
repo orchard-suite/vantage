@@ -5319,6 +5319,11 @@ program's agent on the event that needs it, not on a clock.
   declares, checked as a put checks them. The request is filed by the app,
   for the asker, who must be a member or a filer of the space (VAN-2027);
   the same event sent twice files one.
+- **A tracker's change reaches a mirror the same way.** An event of type
+  `vantage.tracker.changed` with `data` `{ site, keys }` (the tracker's
+  address and the tickets that changed) has each live mirror of their
+  project read those tickets again from the tracker within moments. Its
+  text is never placed; the mirror reads the ticket itself.
 
 ### Moving in from another tracker
 

@@ -56,9 +56,9 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
   }
   if (input.batch.tickets?.length) {
     // A mirror's tickets are written into its workspace (VAN-3076); a ticket that failed is this run's warning.
-    const mirrored = await mirrorTickets(ctx, source, input.batch.tickets);
+    const mirrored = await mirrorTickets(ctx, source, input.batch.tickets, input.batch.observed);
     warnings.push(...mirrored.warnings, ...Object.entries(mirrored.unmapped).map(([what, values]) => `the mapping does not place ${what}: ${Object.keys(values).slice(0, 10).join(', ')}`));
-    log.info('ingest.mirrored', { created: mirrored.created, changed: mirrored.changed, unchanged: mirrored.unchanged, left: mirrored.left, notes: mirrored.notes, files: mirrored.files, linked: mirrored.linked });
+    log.info('ingest.mirrored', { created: mirrored.created, changed: mirrored.changed, unchanged: mirrored.unchanged, left: mirrored.left, notes: mirrored.notes, files: mirrored.files, linked: mirrored.linked, missed: mirrored.missed.length });
   }
   if (input.batch.changes?.length) {
     await keepHistory(ctx, source.org_id, source.slug, input.batch.observed, input.batch.changes);

@@ -17,6 +17,7 @@ import { enqueue } from './jobs.ts';
 import { scheduledPublications } from '../publishing/repo.ts';
 import { scheduledConnectors } from '../sources/repo.ts';
 import { dueAt, queueConnectorRun, runRefusal } from '../sources/runs.ts';
+import { restsOnEvents } from '../sources/mirror-heard.ts';
 import { dayOf } from '../day.ts';
 import { waitingOutboxes } from '../events/outbox.ts';
 import { dueRoutines } from '../tracking/routine-fire.ts';
@@ -104,6 +105,11 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
     const refused = runRefusal(s, ctx);
     if (refused) {
       log.debug('schedule.connector.skipped', { connectorId: s.id, reason: refused });
+      continue;
+    }
+    // A mirror that reads on its tracker's events is read by its net, every NET_MINUTES, not by its interval.
+    if (await restsOnEvents(ctx.db, s.id, at.getTime())) {
+      log.debug('schedule.connector.skipped', { connectorId: s.id, reason: 'reads on events; the net is not due' });
       continue;
     }
     const queued = await queueConnectorRun(ctx, s, { trigger: 'schedule', who: 'schedule', scheduleKey: `connector:${s.id}:${minute}` });

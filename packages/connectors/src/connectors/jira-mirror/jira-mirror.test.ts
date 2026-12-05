@@ -253,4 +253,27 @@ describe('jira mirror connector (VAN-3076)', () => {
       hub.stop(true);
     }
   });
+  test("a run between nets reads only the tickets the tracker's events named, by key, and keeps its mark of what changed", async () => {
+    const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
+    const named = jiraMirrorConnector.readKeys!(config, ['BCN-1'], false);
+    const r = run(keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': { '20': 'c'.repeat(64) }, 'jira-mirror:owed': {} }), [], {}, named);
+    const [batch] = await r.batches;
+    expect(r.f.calls.some((c) => c.url.endsWith('/search/jql'))).toBe(false);
+    expect(JSON.parse(r.f.calls.find((c) => c.url.endsWith('/issue/bulkfetch'))!.body!).issueIdsOrKeys).toEqual(['BCN-1']);
+    expect(batch!.tickets!.map((t) => t.key)).toEqual(['BCN-1']);
+    expect(batch!.setup).toBeUndefined();
+    expect(batch!.complete).toBeUndefined();
+    expect(r.kept.entries()['jira-mirror:since']).toBe(before);
+  });
+
+  test('a net reads what changed since its mark and the named tickets the search did not find; with nothing named it is the run of today', async () => {
+    const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
+    expect(jiraMirrorConnector.readKeys!(config, [], true)).toEqual(config);
+    const r = run(keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': { '20': 'c'.repeat(64) }, 'jira-mirror:owed': {} }), [], {}, jiraMirrorConnector.readKeys!(config, ['BCN-1', 'BCN-9'], true));
+    const [batch] = await r.batches;
+    expect(JSON.parse(r.f.calls[0]!.body!).jql).toBe(`project = "BCN" AND updated >= -${60 + OVERLAP_MINUTES}m ORDER BY key ASC`);
+    expect(JSON.parse(r.f.calls.find((c) => c.url.endsWith('/issue/bulkfetch'))!.body!).issueIdsOrKeys).toEqual(['BCN-9']);
+    expect(batch!.setup).toBeDefined();
+    expect(r.kept.entries()['jira-mirror:since']).toBe(new Date(TEST_NOW).toISOString());
+  });
 });

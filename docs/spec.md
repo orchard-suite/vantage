@@ -2103,7 +2103,18 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   full read lands whole; an archived Jira project is read issue by issue by key
   (VAN-3078). A file on an item streams in and out up to 2 GB, a tracker's
   own ceiling, and lives in the blob store; a file a connector dropped is
-  stored once, however many items name it.
+  stored once, however many items name it. A mirror reads a ticket when its
+  tracker says it changed: the tracker's event `vantage.tracker.changed`,
+  with data `{ site, keys }`, reaches the event door from the estate's
+  forwarder or any registered app, the hub keeps which tickets each live
+  mirror of their project heard of and queues a run of its connector, and
+  that run reads those tickets again by key and writes them as any run
+  does; nothing the event says is placed. A mirror that heard an event in
+  the last day reads on events: its interval rests, and its timed read is
+  the net, every 60 minutes, reading every ticket changed since the net
+  before and reporting each change no event named, on the run's warnings
+  and in the log as `mirror.events.missed`. A mirror whose tracker sends no
+  events reads on its interval as before (Orchard decision 1008, point 6).
 - **Events.** Every change to an item is one appended event; a
   current-state table is written in the same transaction and can be
   rebuilt from the events. History, the change feed, and the audit trail
@@ -2969,7 +2980,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   it files into, or nothing is filed (Orchard decision 1008, point 4).
   `vantage.request.filed` files a request for the asker it names, a
   person of the hub who files into the space (VAN-2027), in the scope it names; one source and id files once
-  (VAN-3029).
+  (VAN-3029). `vantage.tracker.changed` has each live mirror of the
+  tickets it names read them again from the tracker (VAN-3076).
 - **My work.** A person's own work, drawn on the Desk (VAN-5017): what waits on them (a proposed record they rule on, VAN-3069,
   naming what it amends or supersedes; a review, a question for the
   owner, a move a role of theirs names, less an approval of their own ask

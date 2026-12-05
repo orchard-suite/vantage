@@ -13,7 +13,10 @@
  * It also takes the catalog's event that what waits on some people changed
  * (VAN-5013). That one is a hint and carries nothing to file: the hub reads
  * the catalog again for each person it names who is a person of the hub
- * (Orchard decision 1008, point 3). Any registered app may send it.
+ * (Orchard decision 1008, point 3). Any registered app may send it. So may
+ * it send a tracker's event that tickets changed: each live mirror of their
+ * project reads them again from the tracker (VAN-3076), and nothing the
+ * event says is placed.
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -29,6 +32,7 @@ import { TITLE_MAX } from '../tracking/state.ts';
 import { parseCloudEvent } from './envelope.ts';
 import { personByAddress } from '../auth/people.ts';
 import { hearWaits, WAITS_EVENT } from '../catalog/waits.ts';
+import { hearTickets, TRACKER_EVENT } from '../sources/mirror-heard.ts';
 
 /** The one type of event the door takes. */
 export const REQUEST_EVENT = 'vantage.request.filed';
@@ -52,8 +56,10 @@ const RequestData = z
 
 const WaitsData = z.object({ people: z.array(z.string().min(3).max(320)).min(1).max(1_000) }).strict();
 
+const TrackerData = z.object({ site: z.url().max(500), keys: z.array(z.string().min(3).max(100)).min(1).max(1_000) }).strict();
+
 /** What the door did with one event: a request filed, or the people whose approvals it reads again. */
-export type DoorAnswer = { readonly event: 'filed'; readonly answer: WriteAnswer } | { readonly event: 'heard'; readonly people: number };
+export type DoorAnswer = { readonly event: 'filed'; readonly answer: WriteAnswer } | { readonly event: 'heard'; readonly people: number } | { readonly event: 'heard'; readonly mirrors: number; readonly tickets: number };
 
 /** Takes one event after checking its sender: files the request it carries, or reads again what waits on the people it names. */
 export async function takeEvent(ctx: AppContext, p: Principal, raw: unknown): Promise<DoorAnswer> {
@@ -76,7 +82,14 @@ export async function takeEvent(ctx: AppContext, p: Principal, raw: unknown): Pr
     ctx.log.info('events.door.heard', { client: app.client_id, event: event.id, type: event.type, named: waits.data.people.length, people });
     return { event: 'heard', people };
   }
-  if (event.type !== REQUEST_EVENT) throw badRequest(`the event door takes type ${REQUEST_EVENT} or ${WAITS_EVENT}, not ${event.type}`);
+  if (event.type === TRACKER_EVENT) {
+    const changed = TrackerData.safeParse(event.data);
+    if (!changed.success) throw badRequest(`a ${TRACKER_EVENT} event's data is { site, keys }: the tracker's address and the tickets that changed: ${changed.error.issues.map((i) => `${i.path.join('.') || 'data'} ${i.message}`).join('; ')}`);
+    const heard = await hearTickets(ctx, p.orgId, changed.data.site, changed.data.keys);
+    ctx.log.info('events.door.heard', { client: app.client_id, event: event.id, type: event.type, named: changed.data.keys.length, ...heard });
+    return { event: 'heard', ...heard };
+  }
+  if (event.type !== REQUEST_EVENT) throw badRequest(`the event door takes type ${REQUEST_EVENT}, ${WAITS_EVENT}, or ${TRACKER_EVENT}, not ${event.type}`);
   const data = RequestData.safeParse(event.data);
   if (!data.success) throw badRequest(`a ${REQUEST_EVENT} event's data is { title, body, scope, asker, kind, labels }: ${data.error.issues.map((i) => `${i.path.join('.') || 'data'} ${i.message}`).join('; ')}`);
   const d = data.data;
