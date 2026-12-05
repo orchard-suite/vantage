@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.175.0](https://github.com/orchard-suite/vantage/compare/v4.174.0...v4.175.0) (2026-12-05)
+
+### Features
+
+* **vantage:** open an item's page on the reader's move ([03546f3](https://github.com/orchard-suite/vantage/commit/03546f328b04282f70d03b0a31af513f5d4f8e98))
+
 ## [4.174.0](https://github.com/orchard-suite/vantage/compare/v4.173.0...v4.174.0) (2026-12-05)
 
 ### Features
