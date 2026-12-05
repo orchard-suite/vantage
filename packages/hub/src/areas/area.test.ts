@@ -67,10 +67,10 @@ describe('restricted areas', () => {
     expect(archive.status).toBe(400);
     // Restricted is a line of Your space, shown while that space or the area is open, never elsewhere.
     const panel = async (path: string): Promise<string> => /<aside class="spaces"[\s\S]*?<\/aside>/.exec(await (await t.app.request(path, { headers: bob.headers })).text())?.[0] ?? '';
-    expect(await panel(`/w/${slug}?tab=journal`)).toContain(`href="/w/${slug}"`);
-    expect(await panel(`/w/${home}?tab=journal`)).toContain(`href="/w/${slug}"`);
+    expect(await panel(`/w/${slug}/records`)).toContain(`href="/w/${slug}"`);
+    expect(await panel(`/w/${home}/records`)).toContain(`href="/w/${slug}"`);
     // Journal is a line of the space beside Room, never under More.
-    const open = await panel(`/w/${home}?tab=journal`);
+    const open = await panel(`/w/${home}/records`);
     const journal = open.indexOf(`href="/w/${home}?tab=journal"`);
     expect(journal).toBeGreaterThan(0);
     expect(open.indexOf('tn-more') < 0 || journal < open.indexOf('tn-more')).toBe(true);

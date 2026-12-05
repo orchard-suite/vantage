@@ -82,7 +82,8 @@ import { favoriteState } from '../favorites/repo.ts';
 import { keepsFavorites } from '../favorites/write.ts';
 import { agentSetup } from '../agents.ts';
 import { cardPicture } from './card-picture.ts';
-import { journalView } from './journal-page.ts';
+import { journalModel, journalView } from './journal-page.ts';
+import { spaceHead } from './space-head.ts';
 import { shellNav } from './shell-data.ts';
 import { keepsJournal } from '../journal/text.ts';
 
@@ -174,13 +175,18 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       const projects = startsProjects(workspace, visiting, Boolean(h.mirror));
       return sendPage(ctx, c, { ...base, ...(projects ? { actions: [newProject(workspace.slug)] } : {}), view: { kind: 'room', ...page.view } });
     }
+    const [scope, program, source] = await Promise.all([workspaceScope(ctx, p.orgId, workspace.scope), workspaceScope(ctx, p.orgId, workspace.program), mirrorView(ctx, workspace)]);
+    const head = spaceHead({ ws: workspace, userId: p.userId, visiting, source, ...(scope ? { scope } : {}), ...(program ? { program } : {}), workspaces });
+    const partCrumbs = (label: string) => [...(visiting ? [{ label: 'Admin', href: '/admin' }] : []), { label: head.name, href: `/w/${encodeURIComponent(workspace.slug)}` }, { label }];
+    const partBase = { title: head.name, place: visiting ? ({ kind: 'admin' } as const) : ({ kind: 'workspace', slug: workspace.slug } as const), ...(startsProjects(workspace, visiting, Boolean(source.mirror)) ? { actions: [newProject(workspace.slug)] } : {}) };
+    if (tab === 'journal') {
+      const journal = journalModel(await journalView(ctx, workspace, c.req.query(), realUserId(p)));
+      return sendPage(ctx, c, { ...partBase, node: 'part:journal', crumbs: partCrumbs('Journal'), view: { kind: 'journal', head, ...journal } });
+    }
     const work = tab === 'work' ? await workTabModel(ctx, p, kinds, c.req.query(), workspace) : undefined;
     const analytics = tab === 'analytics' && kinds.length ? await analyticsView(ctx, p, workspace.slug, c.req.query('p')) : undefined;
     const analyticsKind = analytics ? kinds.find((k) => k.prefix === c.req.query('kind')) : undefined;
     const workCount = kinds.length ? (await findItems(ctx, p, { kinds: kinds.map((k) => k.prefix), limit: 1 })).total : undefined;
-    const journal = tab === 'journal' ? await journalView(ctx, workspace, c.req.query(), realUserId(p)) : undefined;
-    const [scope, program] = await Promise.all([workspaceScope(ctx, p.orgId, workspace.scope), workspaceScope(ctx, p.orgId, workspace.program)]);
-    const source = await mirrorView(ctx, workspace);
     const csrf = c.get('csrf');
     return c.html(workspaceHtml({
       source,
@@ -193,7 +199,6 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       visiting,
       tab,
       agents,
-      ...(journal ? { journal } : {}),
       ...(workCount !== undefined ? { workCount } : {}),
       ...(work ? { work } : {}),
       ...(analytics ? { analytics } : {}),

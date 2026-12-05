@@ -5,7 +5,6 @@ import { createAgent } from '../auth/agents.ts';
 import { createToken } from '../auth/tokens.ts';
 import { readLayered } from '../prefs/repo.ts';
 import { reached } from '../tracking/budget.ts';
-import { journalTab, type JournalView } from './journal-page.ts';
 
 type App = Awaited<ReturnType<typeof testApp>>;
 const html = async (t: App, path: string, headers: Record<string, string>): Promise<string> => (await t.app.request(path, { headers })).text();
@@ -43,11 +42,6 @@ describe('time zone and week start', () => {
     expect(await html(t, '/settings', me.headers)).toContain('data-zone="Europe/Berlin" data-own-zone');
   });
 
-  test('a journal month starts on the picked day', () => {
-    const v: JournalView = { slug: 'mine', writable: true, month: '2026-12', day: '2026-12-02', today: '2026-12-02', written: new Set<string>(), versions: [], state: { day: '2026-12-02', text: '', revision: '', head: undefined } };
-    expect(journalTab(v, 'sunday')).toContain('<span aria-hidden="true">Su</span><span aria-hidden="true">Mo</span>');
-    expect(journalTab(v, 'monday')).toContain('<span aria-hidden="true">Mo</span><span aria-hidden="true">Tu</span>');
-  });
 });
 
 /** An agent of the person, with a run header, and a kind to work in. */
