@@ -1,0 +1,121 @@
+/**
+ * The Desk and open work as a page reads them (VAN-3123): the row the
+ * worker built (models/desk.ts), never the sources. A read that follows the
+ * reader's own write waits until the row reaches it; a reader with no row
+ * yet, or one the wait runs out on, is read from the sources once, and the
+ * worker builds their row for the next read.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { mine, MINE_PAGE, type Mine } from '../tracking/mine.ts';
+import { waitingElsewhere } from '../catalog/ask.ts';
+import type { MentionItem } from '../mentions.ts';
+import type { Weight } from './weight.ts';
+import { deskQueue, type Desk, type Question } from './queue.ts';
+import { readDesk, type DeskParts } from './read.ts';
+import { currentWork } from '../load/work.ts';
+import { reached, waitFor } from '../models/model.ts';
+import { DESK_MODEL, wantDesks } from '../models/desk.ts';
+
+/** The parts as a row keeps them: sets and maps as lists, times as text. */
+export interface HeldJson {
+  readonly proposals: readonly string[];
+  readonly insights: readonly string[];
+  readonly mentions: readonly (Omit<MentionItem, 'createdAt'> & { readonly createdAt: string })[];
+  readonly unreported: DeskParts['unreported'];
+  readonly unproven: DeskParts['unproven'];
+  readonly freed: DeskParts['freed'];
+  readonly weights: readonly (readonly [string, Weight])[];
+  readonly questions: readonly (readonly [string, Question])[];
+  readonly gates: NonNullable<DeskParts['gates']>;
+}
+
+export function heldJson(p: DeskParts): HeldJson {
+  return {
+    proposals: [...p.proposals],
+    insights: [...p.insights],
+    mentions: p.mentions.map((m) => ({ ...m, createdAt: m.createdAt.toISOString() })),
+    unreported: p.unreported,
+    unproven: p.unproven,
+    freed: p.freed,
+    weights: [...(p.weights ?? new Map<string, Weight>())],
+    questions: [...(p.questions ?? new Map<string, Question>())],
+    gates: p.gates ?? [],
+  };
+}
+
+export function partsOf(j: HeldJson): DeskParts {
+  return { proposals: new Set(j.proposals), insights: new Set(j.insights), mentions: j.mentions.map((m) => ({ ...m, createdAt: new Date(m.createdAt) })), unreported: j.unreported, unproven: j.unproven, freed: j.freed, weights: new Map(j.weights), questions: new Map(j.questions), gates: j.gates };
+}
+
+/** Whether the caller sees what the person's own sign-in sees, so the person's row is theirs to read: never a token scoped narrower, an app, or a read of restricted spaces. */
+export function ownView(p: Principal): boolean {
+  return !p.connector && !p.module && !p.mirror && !p.restrictedRead && (!p.token || p.token.kind === 'personal');
+}
+
+/** The newest feed position the caller is known to have written: in this request, their browser's last write, or their run's. */
+export async function ownWrite(ctx: AppContext, p: Principal): Promise<number> {
+  const here = currentWork()?.wrote ?? 0;
+  if (!p.run) return here;
+  const run = await ctx.db.query<{ position: string | null }>('select position from runs where org_id = $1 and id = $2', [p.orgId, p.run]);
+  return Math.max(here, Number(run[0]?.position ?? 0));
+}
+
+export interface Held {
+  readonly parts: DeskParts;
+  readonly mine: Mine;
+  /** The rows of the Desk the hub holds itself. */
+  readonly count: number;
+  /** How many of the person's agents hold a live claim. */
+  readonly floor: number;
+}
+
+interface HeldRow {
+  readonly desk: HeldJson | null;
+  readonly open_work: Mine | null;
+  readonly count: number | null;
+  readonly floor: number | null;
+  readonly position: string | null;
+  readonly wanted: string | null;
+  readonly own: boolean | null;
+}
+
+/** The reader's row once it reaches their own write; undefined when the caller reads the sources: not their own view, no row yet, or the wait ran out. */
+export async function heldDesk(ctx: AppContext, p: Principal): Promise<Held | undefined> {
+  if (!ownView(p)) return undefined;
+  const wrote = await ownWrite(ctx, p);
+  // The fold that marks the reader's row wanted for their write runs before the bookmark passes it.
+  if (!(await reached(ctx.db, DESK_MODEL, wrote))) return undefined;
+  let row: HeldRow | undefined;
+  const ready = await waitFor(async () => {
+    row = (await ctx.db.query<HeldRow>('select d.desk, d.open_work, d.count, d.floor, d.position, w.user_id as wanted, w.own from (select $1::text as id) me left join desk_rows d on d.user_id = me.id left join desk_wanted w on w.user_id = me.id', [p.userId]))[0];
+    if (!row?.desk) return true;
+    return !row.wanted || (!row.own && Number(row.position) >= wrote);
+  });
+  if (!row?.desk || !row.open_work) {
+    await wantDesks(ctx.db, p.orgId, [p.userId], true);
+    return undefined;
+  }
+  if (!ready) {
+    ctx.log.warn('desk.held.late', { userId: p.userId, wrote, position: Number(row.position) });
+    return undefined;
+  }
+  return { parts: partsOf(row.desk), mine: row.open_work, count: Number(row.count), floor: Number(row.floor) };
+}
+
+/** The reader's Desk: their row, with the approvals another system holds asked live (VAN-5013), or read from the sources when they have no row to read. */
+export async function deskOf(ctx: AppContext, p: Principal, names: (slug: string) => string): Promise<{ desk: Desk; mine: Mine }> {
+  const held = await heldDesk(ctx, p);
+  if (!held) return readDesk(ctx, p, names);
+  const elsewhere = await waitingElsewhere(ctx, p);
+  const m: Mine = elsewhere ? { ...held.mine, elsewhere } : held.mine;
+  return { desk: deskQueue({ ...held.parts, mine: m, names }), mine: m };
+}
+
+/** The reader's own work (VAN-3024) from their row, with the approvals another system holds asked live; a page of another size is read from the sources. */
+export async function openWork(ctx: AppContext, p: Principal, limit = MINE_PAGE): Promise<Mine> {
+  const held = limit === MINE_PAGE ? await heldDesk(ctx, p) : undefined;
+  if (!held) return mine(ctx, p, limit);
+  const elsewhere = await waitingElsewhere(ctx, p);
+  return elsewhere ? { ...held.mine, elsewhere } : held.mine;
+}

@@ -11,7 +11,8 @@ import type { AppContext } from './context.ts';
 import type { Db } from './db/db.ts';
 import { accessibleWorkspaces } from './authz.ts';
 import type { Principal, Role } from './auth/principal.ts';
-import { addComment, MENTION_TOKEN, mentionTokens, onDocument, onRecord, updateComment, type Actor, type CommentRow, type CommentSubject, type NewComment } from './comments.ts';
+import { wantDesks } from './models/desk.ts';
+import { addComment, wantMentioned, MENTION_TOKEN, mentionTokens, onDocument, onRecord, updateComment, type Actor, type CommentRow, type CommentSubject, type NewComment } from './comments.ts';
 import { recordUrl, requireDecision } from './decisions/read.ts';
 import { refOf } from './decisions/repo.ts';
 import { notifyPerson } from './notify/notify.ts';
@@ -138,6 +139,9 @@ async function syncMentions(ctx: AppContext, actor: Actor, scope: MentionScope, 
   const fresh = ids.filter((id) => !before.has(id));
   await ctx.db.query('delete from comment_mentions where comment_id = $1 and not (user_id = any($2::text[]))', [comment.id, [...ids]]);
   for (const id of fresh) await ctx.db.query('insert into comment_mentions (comment_id, user_id, org_id, document_id, decision_id) values ($1, $2, $3, $4, $5) on conflict do nothing', [comment.id, id, actor.orgId, comment.document_id, comment.decision_id]);
+  // A mention dropped leaves a Desk as a new one joins one.
+  await wantDesks(ctx.db, actor.orgId, [...before].filter((u) => u !== actor.userId));
+  await wantMentioned(ctx.db, actor, comment.id);
   const told = fresh.filter((id) => id !== actor.userId);
   if (!told.length) return { comment, notified: [], delivery: Promise.resolve() };
   const labels = await userLabels(ctx.db, [actor.userId, ...ids]);

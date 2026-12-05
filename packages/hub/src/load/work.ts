@@ -33,6 +33,8 @@ export interface Work {
   /** The organization the work is for, once known: budgets are an organization's. */
   org?: string;
   readonly parts: Record<Part, PartSum>;
+  /** The newest feed position the caller is known to have written: what their browser said they wrote, raised by each event this work writes. A read model a read uses waits for it (VAN-3123). */
+  wrote?: number;
   /** Told of each item event the work writes, before it is written: the budgets refuse here. */
   readonly onWrite?: (work: Work, createdIn: string | undefined) => void;
 }
@@ -89,6 +91,12 @@ export async function timed<T>(p: Part, fn: () => Promise<T>, outside?: (ms: num
 export function wrote(createdIn?: string): void {
   const work = currentWork();
   work?.onWrite?.(work, createdIn);
+}
+
+/** The work running now wrote an event at this feed position. */
+export function wroteAt(position: number): void {
+  const work = currentWork();
+  if (work && position > (work.wrote ?? 0)) work.wrote = position;
 }
 
 /**

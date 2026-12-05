@@ -4,6 +4,8 @@
  * workspace back exactly as it was: its content, members, grants, settings,
  * and lock. Every surface (REST, MCP, the admin console) calls these.
  */
+import { spaceGone } from './models/kind-counts.ts';
+import { wantReaders } from './models/desk.ts';
 import type { AppContext } from './context.ts';
 import type { Principal } from './auth/principal.ts';
 import { isWorkspaceOwner, requireWorkspace, workspaceBySlug, type WorkspaceRow } from './authz.ts';
@@ -86,6 +88,9 @@ export async function dropTrackedWork(tx: Db, workspaceId: string): Promise<stri
   await tx.query(`update item_rows set parent_id = null where parent_id in (${mine}) and workspace_id <> $1`, [workspaceId]);
   for (const table of ['item_events', 'item_bodies', 'item_files']) await tx.query(`delete from ${table} where item_id in (${mine})`, [workspaceId]);
   await tx.query('update item_rows set parent_id = null where workspace_id = $1', [workspaceId]);
+  // Its items leave with no event, so the read models that hold them are told here (VAN-3123).
+  await wantReaders(tx, (await tx.query<{ key: string }>('select key from item_rows where workspace_id = $1', [workspaceId])).map((r) => r.key));
+  await spaceGone(tx, workspaceId);
   await tx.query('delete from item_rows where workspace_id = $1', [workspaceId]);
   await tx.query('delete from item_apps where workspace_id = $1', [workspaceId]);
   await tx.query('delete from item_kinds where workspace_id = $1', [workspaceId]);

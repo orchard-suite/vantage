@@ -55,7 +55,8 @@ import { installsOutline, readInstall } from '../jobs/install-text.ts';
 import { readBudgets } from '../tracking/budget-text.ts';
 import { scopeOutline } from '../scopes/profile.ts';
 import { dayOf } from '../day.ts';
-import { mine, mineText } from '../tracking/mine.ts';
+import { mineText } from '../tracking/mine.ts';
+import { openWork } from '../desk/held.ts';
 import { statusOutline } from '../status/write.ts';
 import { programThing } from '../program/thing.ts';
 import { runsThing } from '../tracking/runs-text.ts';
@@ -348,7 +349,7 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
     case 'query':
       return fit((await savedOutline(ctx, p, a.slug)).split('\n'), `vantage_outline "?saved: ${a.slug} page: 2"`);
     case 'mine':
-      return fit(mineText(await mine(ctx, p), ctx.config.PUBLIC_URL).split('\n'), 'GET /api/v1/items?list=mine');
+      return fit(mineText(await openWork(ctx, p), ctx.config.PUBLIC_URL).split('\n'), 'GET /api/v1/items?list=mine');
     case 'workspace':
       return a.part ? fit((await workspaceGoalsText(ctx, p, a.workspace, a.part)).split('\n'), `vantage_outline "?workspace: ${a.workspace} base: goal"`) : workspace(ctx, p, a.workspace);
     case 'document':

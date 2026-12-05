@@ -19,6 +19,12 @@ import { readsOnly } from '../auth/principal.ts';
 import { PoolBusyError } from '../render/pool.ts';
 import { isPageRequest, pageError } from './page-errors.ts';
 import { callerOf, currentWork, within } from '../load/work.ts';
+import { cookieHeader, readCookie } from '../auth/session.ts';
+
+/** The cookie that carries the newest feed position a browser wrote. */
+export const WROTE_COOKIE = 'vantage_wrote';
+/** Long past any lag a model is let run, so the cookie never outlives its use by much. */
+const WROTE_SECONDS = 3600;
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -34,6 +40,9 @@ export function requestLog(ctx: AppContext): MiddlewareHandler<HubEnv> {
     const parent = propagation.extract(context.active(), Object.fromEntries(c.req.raw.headers));
     // The request is one piece of work in the load ledger (VAN-3107); its parts add to it as it runs.
     const work = ctx.load.request();
+    // What the browser last wrote, so a read model this request reads waits for it (VAN-3123).
+    const told = Number(readCookie(c.req.header('cookie'), WROTE_COOKIE)) || 0;
+    if (told > 0) work.wrote = told;
     await within(work, () => ctx.tracer.startActiveSpan(`${c.req.method} ${c.req.path}`, { kind: SpanKind.SERVER, attributes: { 'http.request.method': c.req.method, 'url.path': c.req.path, 'request.id': requestId } }, parent, async (span) => {
       try {
         log.debug('request.start', { method: c.req.method, path: c.req.path });
@@ -48,6 +57,8 @@ export function requestLog(ctx: AppContext): MiddlewareHandler<HubEnv> {
         c.res = ctx.load.sent(c.res, work, c.req.method, route);
         c.res.headers.set('x-request-id', requestId);
         const p = c.get('principal');
+        // A browser that wrote carries the position on to its next page.
+        if (work.wrote && work.wrote > told && p && (p.via === 'session' || p.via === 'proxy')) c.res.headers.append('set-cookie', cookieHeader(WROTE_COOKIE, String(work.wrote), { maxAge: WROTE_SECONDS, secure: ctx.config.PUBLIC_URL.startsWith('https://') }));
         // While an admin views as someone (VAN-2019), every line and span names the admin beside the person.
         if (p?.viewAs) span.setAttribute('vantage.view_as.by', p.viewAs.by);
         const fields = { method: c.req.method, route, path: c.req.path, status: c.res.status, ms: Math.round(ms), user: p?.userId ?? null, ...callerFields(p), ...(p?.viewAs ? { viewAsBy: p.viewAs.by } : {}) };

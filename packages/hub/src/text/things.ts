@@ -11,7 +11,8 @@ import { timeThing } from '../time/settings.ts';
 import { timesheetLink, timesheetThing } from '../time/text.ts';
 import { glossaryThing } from '../glossary/text.ts';
 import { STALE, staleOf } from './stale.ts';
-import { mine, mineText } from '../tracking/mine.ts';
+import { mineText } from '../tracking/mine.ts';
+import { openWork } from '../desk/held.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal, Role } from '../auth/principal.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
@@ -185,7 +186,7 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
     case 'query':
       return savedThing(ctx, p, a.slug);
     case 'mine':
-      return { address: MINE, version: String(Date.now()), text: mineText(await mine(ctx, p), ctx.config.PUBLIC_URL), kind: 'markdown' };
+      return { address: MINE, version: String(Date.now()), text: mineText(await openWork(ctx, p), ctx.config.PUBLIC_URL), kind: 'markdown' };
     case 'document': {
       const { ws, doc, head } = await requireDocumentAt(ctx, p, a, 'viewer');
       const n = await readerNarrowing(ctx.db, p, doc);

@@ -1,6 +1,6 @@
 /** A space's own pages (VAN-5017): the Room, its records, its standard and an exception, and the old tab links that lead there. */
 import { beforeAll, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { settleModels, testApp, type TestApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 
 describe("a space's pages", () => {
@@ -30,6 +30,8 @@ describe("a space's pages", () => {
     await createWorker(t.ctx).drain();
     const asked = (await send('POST', '/text/write', { writes: [{ address: 'exceptions', text: '---\nline: BEA-3001\ncovers:\n  scope: platform\nsafeguard: The pipeline checks the proof first.\nends: 2099-01-31\n---\n\nThe signer is down for a week.\n' }] }, blake.headers)) as { results: { message: string }[] };
     exception = /exceptions\/(\d+)/.exec(asked.results[0]!.message)![1]!;
+    // The counts are what a worker keeps from the feed (VAN-3123).
+    await settleModels(t.ctx);
   }, 60_000);
 
   test('a space opens on its Room: who holds what, then what is next, decided, and its docs', async () => {

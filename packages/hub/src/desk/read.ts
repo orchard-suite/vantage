@@ -12,7 +12,7 @@ import { kindByPrefix } from '../tracking/kinds.ts';
 import { isProposal } from '../tracking/proposal.ts';
 import { isInsight } from '../insights/insight.ts';
 import { listMentions, type MentionItem } from '../mentions.ts';
-import { deskQueue, type Desk, type Question } from './queue.ts';
+import { deskQueue, type Desk, type DeskInput, type Question } from './queue.ts';
 import { weighRows } from './weight.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { waitingGates } from './gates.ts';
@@ -77,8 +77,11 @@ export async function questionsOf(ctx: AppContext, orgId: string, rows: readonly
   return out;
 }
 
-/** The reader's Desk, with the work it was folded from for the Floor column. With elsewhere false, only the rows the hub holds. */
-export async function readDesk(ctx: AppContext, p: Principal, names: (slug: string) => string, opts: { readonly elsewhere?: boolean } = {}): Promise<{ desk: Desk; mine: Mine }> {
+/** What the Desk's queue is folded from, beside the reader's own work and the names of their spaces. */
+export type DeskParts = Omit<DeskInput, 'mine' | 'names'>;
+
+/** What the reader's Desk is folded from, with the work it reads. With elsewhere false, only what the hub holds. */
+export async function deskParts(ctx: AppContext, p: Principal, opts: { readonly elsewhere?: boolean } = {}): Promise<{ parts: DeskParts; mine: Mine }> {
   const m = await mine(ctx, p, undefined, opts);
   const [{ proposals, insights }, mentions, unreported, unproven, freed, gates] = await Promise.all([
     formKeys(ctx, p.orgId, m.waiting.rows.map((r) => r.key)),
@@ -91,6 +94,11 @@ export async function readDesk(ctx: AppContext, p: Principal, names: (slug: stri
   const asking = m.waiting.rows.filter((r) => (m.waiting.why[r.key] ?? []).includes('answer its question'));
   const keys = [...new Set([...m.waiting.rows, ...unreported.rows, ...unproven.rows, ...freed.rows, ...m.stopped.rows, ...m.due.rows, ...m.waiting.stale.map((g) => g.first)].map((r) => r.key))];
   const [weights, questions] = await Promise.all([weighRows(ctx, p, keys, m.waiting.records.rows.map((r) => r.id)), questionsOf(ctx, p.orgId, asking)]);
-  const desk = deskQueue({ mine: m, proposals, insights, mentions, unreported: unreported.rows, unproven: unproven.rows, freed: freed.rows, names, weights, questions, gates });
-  return { desk, mine: m };
+  return { parts: { proposals, insights, mentions, unreported: unreported.rows, unproven: unproven.rows, freed: freed.rows, weights, questions, gates }, mine: m };
+}
+
+/** The reader's Desk read from its sources, with the work it was folded from for the Floor column. With elsewhere false, only the rows the hub holds. */
+export async function readDesk(ctx: AppContext, p: Principal, names: (slug: string) => string, opts: { readonly elsewhere?: boolean } = {}): Promise<{ desk: Desk; mine: Mine }> {
+  const { parts, mine: m } = await deskParts(ctx, p, opts);
+  return { desk: deskQueue({ ...parts, mine: m, names }), mine: m };
 }

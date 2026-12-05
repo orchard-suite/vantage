@@ -1,0 +1,113 @@
+/**
+ * Read models (VAN-3123): a table a worker keeps from the item feed, so a
+ * page reads rows and never counts. A model names its rows' shape, folds
+ * one stretch of the feed into them, and can throw them away and build
+ * them again. Each keeps one bookmark; a worker moves it only from where it
+ * read it, inside the transaction that folds the stretch, so one worker
+ * folds each stretch however many run, and a stretch of many changes to one
+ * thing is folded once.
+ */
+import type { Db } from '../db/db.ts';
+import type { Logger } from '../log.ts';
+import { feedBound } from '../tracking/feed.ts';
+
+export interface Model {
+  readonly name: string;
+  /** The shape of its rows: a model whose version moved is built again. */
+  readonly version: number;
+  /** Folds the events after `from`, up to and with `to`, into its rows, in the transaction that moves its bookmark. */
+  fold(tx: Db, from: number, to: number, log?: Logger): Promise<void>;
+  /** Throws its rows away and builds them again; the bookmark then stands at `at`, so the next fold starts after it. */
+  rebuild(tx: Db, at: number): Promise<void>;
+}
+
+/** Events folded in one pass; a longer stretch is folded over the next passes. */
+export const STRETCH = 5_000;
+/** How often a worker folds the feed, so a page sees a change within a second. */
+export const FOLD_MS = 250;
+
+interface Mark {
+  readonly position: string;
+  readonly version: number;
+}
+
+/** Builds the model again when it has no bookmark or its rows' shape moved; answers whether it did. */
+async function rebuildIfMoved(db: Db, model: Model, mark: Mark | undefined, log?: Logger): Promise<boolean> {
+  if (mark && mark.version === model.version) return false;
+  const at = await feedBound(db);
+  await db.transaction(async (tx) => {
+    await tx.query('insert into feed_bookmarks (name, position, version) values ($1, $2, -1) on conflict do nothing', [model.name, at]);
+    // One worker builds it; another that waited finds it built.
+    const held = (await tx.query<Mark>('select position, version from feed_bookmarks where name = $1 for update', [model.name]))[0];
+    if (held?.version === model.version) return;
+    await model.rebuild(tx, at);
+    await tx.query('update feed_bookmarks set position = $2, version = $3 where name = $1', [model.name, at, model.version]);
+    log?.info('model.rebuilt', { model: model.name, version: model.version, at });
+  });
+  return true;
+}
+
+/** One pass of one model: answers how many positions it folded, 0 when another worker folded that stretch or none was new. */
+export async function follow(db: Db, model: Model, log?: Logger): Promise<number> {
+  const mark = (await db.query<Mark>('select position, version from feed_bookmarks where name = $1', [model.name]))[0];
+  if (await rebuildIfMoved(db, model, mark, log)) return 0;
+  const bound = await feedBound(db);
+  const from = Number(mark!.position);
+  const to = Math.min(bound, from + STRETCH);
+  if (to <= from) return 0;
+  return db.transaction(async (tx) => {
+    // Only the worker that moves the bookmark from where it read it folds this stretch.
+    const moved = await tx.query('update feed_bookmarks set position = $3 where name = $1 and position = $2 and version = $4 returning name', [model.name, from, to, model.version]);
+    if (!moved.length) return 0;
+    await model.fold(tx, from, to, log);
+    log?.debug('model.folded', { model: model.name, from, to });
+    return to - from;
+  });
+}
+
+/** Where a model's bookmark stands, or 0 when it has none yet. */
+export async function positionOf(db: Db, name: string): Promise<number> {
+  return Number((await db.query<{ position: string }>('select position from feed_bookmarks where name = $1', [name]))[0]?.position ?? 0);
+}
+
+export interface Lag {
+  readonly model: string;
+  readonly position: number;
+  /** Positions on the feed it has not folded yet. */
+  readonly behind: number;
+  /** How long the oldest of them has waited, in seconds; 0 when it is caught up. */
+  readonly seconds: number;
+}
+
+/** Each model's lag behind the feed: how many positions, and how old the oldest it has not folded is. */
+export async function lags(db: Db, models: readonly Model[]): Promise<Lag[]> {
+  const bound = await feedBound(db);
+  return Promise.all(
+    models.map(async (m) => {
+      const position = await positionOf(db, m.name);
+      if (position >= bound) return { model: m.name, position, behind: 0, seconds: 0 };
+      const next = (await db.query<{ at: Date }>('select at from item_events where position > $1 and position <= $2 order by position limit 1', [position, bound]))[0];
+      return { model: m.name, position, behind: bound - position, seconds: next ? Math.max(0, (Date.now() - next.at.getTime()) / 1000) : 0 };
+    }),
+  );
+}
+
+/** How long a read waits for a model to reach the reader's own write before it reads the sources itself. */
+export const CATCH_UP_MS = 3_000;
+const CATCH_UP_STEP_MS = 40;
+
+/** Waits until `reached` says yes, or the wait runs out; answers which. */
+export async function waitFor(reached: () => Promise<boolean>, ms = CATCH_UP_MS): Promise<boolean> {
+  const end = Date.now() + ms;
+  for (;;) {
+    if (await reached()) return true;
+    if (Date.now() >= end) return false;
+    await new Promise((r) => setTimeout(r, CATCH_UP_STEP_MS));
+  }
+}
+
+/** Waits until the model has folded `position`; true at once when there is nothing to wait for. */
+export async function reached(db: Db, name: string, position: number | undefined, ms = CATCH_UP_MS): Promise<boolean> {
+  if (!position) return true;
+  return waitFor(async () => (await positionOf(db, name)) >= position, ms);
+}

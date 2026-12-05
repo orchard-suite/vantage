@@ -1,4 +1,6 @@
 /** Organization administration: users, teams, workspace lifecycle, publications and connectors across every workspace, retention, jobs, restores. */
+import { MODELS } from '../models/models.ts';
+import { lags } from '../models/model.ts';
 import { renameFor } from '../tracking/roster.ts';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -217,8 +219,8 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   reg.add({ method: 'get', path: '/admin/load', summary: 'What the hub spent its time on over a window of 24, 168, or 720 hours, and what it holds, with what needs a look (VAN-3107); the Load page reads the same', tag: 'admin', query: ['hours'], auth: 'admin' });
   app.get('/admin/load', async (c) => {
     const p = principal(c);
-    const view = await loadView(ctx, p.orgId, windowOf(c.req.query('hours')));
-    return c.json({ view, signals: loadSignals(view) });
+    const [view, models] = await Promise.all([loadView(ctx, p.orgId, windowOf(c.req.query('hours'))), lags(ctx.db, MODELS)]);
+    return c.json({ view, signals: loadSignals(view), models });
   });
 
   reg.add({ method: 'put', path: '/admin/load/budgets', summary: 'Set every load budget at once (VAN-3107): calls a caller makes in an hour, item events a source writes in an hour, and items a workspace holds, each by name or * for every name, with a warn and a limit. Past warn the Load page raises a look; at the limit the hub refuses until the hour turns. A person in the browser is never refused', tag: 'admin', body: { calls: '{"token:abc": {"warn": 5000, "limit": 20000}}', changes: '{"*": {"warn": 10000}}', items: '{"a-workspace": {"limit": 200000}}' }, auth: 'admin' });

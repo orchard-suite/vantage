@@ -7,7 +7,7 @@
  * who it names, with the event's copy for the estate's broker. Nothing
  * else writes these tables.
  */
-import { wrote } from '../load/work.ts';
+import { wrote, wroteAt } from '../load/work.ts';
 import { queueRoutines } from './routine.ts';
 import { queueJobPass } from '../jobs/fire.ts';
 import { queueStalePass } from '../jobs/stale-queue.ts';
@@ -263,7 +263,8 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
     )
   )[0]!;
   await keepWhole(tx, { id, position: row.position, orgId: input.orgId, key: input.key ?? null, itemId: input.itemId, actorId: input.actor.userId, answer: input.answer });
-  if (input.actor.run) await keepRun(tx, input.orgId, input.actor, row.at);
+  if (input.actor.run) await keepRun(tx, input.orgId, input.actor, row.at, row.position);
+  wroteAt(Number(row.position));
   const event: ItemEvent = { position: Number(row.position), id, itemId: input.itemId, at: iso(row.at), data, by: input.actor.kind };
   const after = fold(input.before, event, input.orgId);
   const named = input.named(after);
@@ -338,12 +339,12 @@ export async function makeMonths(db: Db, times: readonly string[]): Promise<numb
  * the person it first acted for; a call from another person that names it
  * leaves the row as it is.
  */
-async function keepRun(tx: Db, orgId: string, actor: Actor, at: Date): Promise<void> {
+async function keepRun(tx: Db, orgId: string, actor: Actor, at: Date, position: string | number): Promise<void> {
   await tx.query(
-    `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events) values ($1, $2, $3, $4, $5, $5, 1)
-       on conflict (org_id, id) do update set last_at = greatest(runs.last_at, excluded.last_at), events = runs.events + 1, agent_id = coalesce(runs.agent_id, excluded.agent_id)
+    `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, position) values ($1, $2, $3, $4, $5, $5, 1, $6)
+       on conflict (org_id, id) do update set last_at = greatest(runs.last_at, excluded.last_at), events = runs.events + 1, agent_id = coalesce(runs.agent_id, excluded.agent_id), position = greatest(runs.position, excluded.position)
        where runs.user_id is not distinct from excluded.user_id`,
-    [orgId, actor.run, actor.userId, actor.agentId, at],
+    [orgId, actor.run, actor.userId, actor.agentId, at, position],
   );
 }
 

@@ -19,7 +19,8 @@ import { appPage } from './frame.ts';
 import { NEW_PROJECT } from './create.ts';
 import { frameWorkspaces } from './home.ts';
 import { spaceName } from './library.ts';
-import { readDesk, unansweredMentions } from '../desk/read.ts';
+import { unansweredMentions } from '../desk/read.ts';
+import { deskOf } from '../desk/held.ts';
 import { LANES, type Desk, type DeskRow } from '../desk/queue.ts';
 import { stageOf } from '../desk/stage.ts';
 import type { Mine } from '../tracking/mine.ts';
@@ -69,7 +70,7 @@ export interface DeskPageInput {
 /** The Desk page, or undefined on a first run: nothing waits, no agent works, and the reader has no document yet. */
 export async function deskPage(ctx: AppContext, p: Principal, i: DeskPageInput): Promise<string | undefined> {
   const names = namesOf(i.workspaces, p.userId);
-  const { desk, mine } = await readDesk(ctx, p, names);
+  const { desk, mine } = await deskOf(ctx, p, names);
   if (!desk.rows.length && !desk.mentioned.length && !mine.running.total && !mine.stopped.total && !mine.elsewhere?.error && i.documents.every((d) => d.form === 'kind')) return undefined;
   const tab = TABS.find((t) => t === i.tab) ?? 'all';
   const list = rowsOf(desk, tab);
@@ -93,7 +94,7 @@ export function deskRoutes(ctx: AppContext): Hono<HubEnv> {
     if (!p) throw unauthorized();
     const id = c.req.query('row') ?? '';
     const workspaces = await memberWorkspaces(ctx.db, p);
-    const { desk, mine } = await readDesk(ctx, p, namesOf(workspaces, p.userId));
+    const { desk, mine } = await deskOf(ctx, p, namesOf(workspaces, p.userId));
     const all = [...desk.rows, ...desk.mentioned];
     const row = all.find((r) => r.id === id);
     const list = row ? rowsOf(desk, row.plain ? 'mentioned' : 'all') : [];

@@ -1,0 +1,27 @@
+/**
+ * Every read model the hub keeps (VAN-3123), in the order a worker folds
+ * them: the teller first, so a page hears of a change soonest.
+ */
+import { teller } from '../tracking/feed-teller.ts';
+import { kindCounts } from './kind-counts.ts';
+import { desks } from './desk.ts';
+import type { Meter } from '@opentelemetry/api';
+import type { Db } from '../db/db.ts';
+import { hubMeter } from '../metrics.ts';
+import { lags, type Model } from './model.ts';
+
+export const MODELS: readonly Model[] = [teller, kindCounts, desks];
+
+/** Reports each model's lag behind the feed, and the Desks that wait to be built, read at each export. */
+export function observeModels(db: Db, meter: Meter = hubMeter()): void {
+  meter.createObservableGauge('vantage.model.lag', { unit: 's', description: 'Age of the oldest feed event a read model has not folded, by model.' }).addCallback(async (r) => {
+    for (const l of (await lags(db, MODELS).catch(() => undefined)) ?? []) r.observe(l.seconds, { model: l.model });
+  });
+  meter.createObservableGauge('vantage.model.behind', { description: 'Feed positions a read model has not folded, by model.' }).addCallback(async (r) => {
+    for (const l of (await lags(db, MODELS).catch(() => undefined)) ?? []) r.observe(l.behind, { model: l.model });
+  });
+  meter.createObservableGauge('vantage.model.desks_wanted', { description: 'People whose Desk row waits to be built.' }).addCallback(async (r) => {
+    const rows = await db.query<{ n: string }>('select count(*)::text as n from desk_wanted').catch(() => undefined);
+    if (rows) r.observe(Number(rows[0]?.n ?? '0'));
+  });
+}

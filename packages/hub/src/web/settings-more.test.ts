@@ -1,12 +1,11 @@
 /** The organization's default preferences, the time zone and week start, the rail's badges, the limits on agents, and the Overview's health. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { settleModels, testApp } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import { createToken } from '../auth/tokens.ts';
 import { readLayered } from '../prefs/repo.ts';
 import { reached } from '../tracking/budget.ts';
 import { journalTab, type JournalView } from './journal-page.ts';
-import { settledBadges } from './rail-badges.ts';
 
 type App = Awaited<ReturnType<typeof testApp>>;
 const html = async (t: App, path: string, headers: Record<string, string>): Promise<string> => (await t.app.request(path, { headers })).text();
@@ -106,19 +105,23 @@ describe('the Desk badge', () => {
       const badge = Number(/<span class="rb-badge" aria-label="(\d+) wait on you">/.exec(page)?.[1] ?? '0');
       return [desk, badge];
     };
+    // A first read, with no row yet, reads the sources; the worker builds the row for the next.
     const [desk, badge] = await both();
     expect(desk).toBeGreaterThanOrEqual(2);
     expect(badge).toBe(desk);
+    await settleModels(t.ctx);
+    expect(await both()).toEqual([desk, desk]);
     await ask('Warm the cache', 'SW-2');
+    await settleModels(t.ctx);
     const [after, badgeAfter] = await both();
     expect(after).toBe(desk + 1);
     expect(badgeAfter).toBe(after);
-    // Another page shows the count it kept and reads the Desk again behind the page.
+    // Another page reads the same row; another person's change shows once the worker folds it.
     const railOn = async (path: string): Promise<number> => Number(/<span class="rb-badge" aria-label="(\d+) wait on you">/.exec(await html(t, path, browser))?.[1] ?? '0');
     expect(await railOn('/library')).toBe(after);
     await ask('Warm the plates', 'SW-3');
     expect(await railOn('/library')).toBe(after);
-    await settledBadges();
+    await settleModels(t.ctx);
     expect(await railOn('/library')).toBe(after + 1);
   });
 });

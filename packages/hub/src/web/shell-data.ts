@@ -7,6 +7,9 @@
  */
 import { spaceName } from './library.ts';
 import { railBadges, type RailBadges } from './rail-badges.ts';
+import { countsIn, kindCounts } from '../models/kind-counts.ts';
+import { reached } from '../models/model.ts';
+import { ownWrite } from '../desk/held.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { memberWorkspaces, type AccessibleWorkspace } from '../authz.ts';
@@ -36,13 +39,23 @@ export interface SpaceCounts {
   readonly editions: ReadonlyMap<string, number>;
 }
 
+/** Each kind's items in these spaces, counted from the items: only when a reader's own write outran the kept counts. */
+async function countsNow(ctx: AppContext, spaces: readonly string[]): Promise<Map<string, number>> {
+  if (!spaces.length) return new Map();
+  const rows = await ctx.dbRead.query<{ id: string; n: number }>('select kind_id as id, count(*)::int as n from items where workspace_id = any($1::text[]) group by kind_id', [[...spaces]]);
+  return new Map(rows.map((r) => [r.id, Number(r.n)]));
+}
+
 export async function spaceCounts(ctx: AppContext, p: Principal, kinds: readonly { readonly id: string; readonly prefix: string; readonly workspace_id: string }[], registryIds: readonly string[]): Promise<SpaceCounts> {
   // A kind's items live in its space, and the reader reads every item of a space they are a member of, so each kind's
-  // count is every item of it there, read from one narrow index (item_rows_kind_count), never item by item.
+  // count is every item of it there, as the worker keeps it (VAN-3123); after the reader's own write, once it reaches it.
   const prefixOf = new Map(kinds.map((k) => [k.id, k.prefix]));
   const spaces = [...new Set(kinds.map((k) => k.workspace_id))];
+  // A wait that runs out counts the reader's spaces from the items once, so they still see their write.
+  const kept = await reached(ctx.db, kindCounts.name, await ownWrite(ctx, p));
+  const byKind = kept ? countsIn(ctx.db, spaces) : countsNow(ctx, spaces);
   const [items, records, editions] = await Promise.all([
-    spaces.length ? ctx.dbRead.query<{ id: string; n: number }>('select kind_id as id, count(*)::int as n from items where workspace_id = any($1::text[]) group by kind_id', [spaces]).then((rows) => Object.fromEntries(rows.flatMap((r) => (prefixOf.has(r.id) ? [[prefixOf.get(r.id)!, Number(r.n)]] : [])))) : Promise.resolve({}),
+    byKind.then((counted) => Object.fromEntries([...counted].flatMap(([id, n]) => (prefixOf.has(id) ? [[prefixOf.get(id)!, n]] : [])))),
     registryIds.length ? ctx.dbRead.query<{ id: string; n: number }>('select registry_id as id, count(*)::int as n from decisions where registry_id = any($1::text[]) group by registry_id', [[...registryIds]]) : Promise.resolve([]),
     ctx.dbRead.query<{ scope: string; v: number }>("select scope, max(version)::int as v from standard_editions where org_id = $1 and state = 'published' group by scope", [p.orgId]),
   ]);

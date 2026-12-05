@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 /** vantage-hub web|worker|migrate|restore|index-reconcile */
+import { observeModels } from './models/models.ts';
 import { syncBroker } from './events/outbox.ts';
 import { syncCatalogPush } from './catalog/push.ts';
 import { syncIndexPush } from './indexing/feed.ts';
@@ -64,6 +65,7 @@ async function buildContext(config: Config, log: Logger, cmd: string): Promise<A
   const targets = defaultTargets();
   const indexTargets = defaultIndexTargets();
   observeQueue(db);
+  observeModels(db);
   if (config.INDEX_TARGET) observeIndex(db);
   observeProcess();
   log.info('hub.plugins', { connectors: connectors.list().map((c) => c.id), targets: targets.list().map((t) => t.id), indexTargets: indexTargets.list().map((t) => t.id) });
