@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.195.0](https://github.com/orchard-suite/vantage/compare/v4.194.2...v4.195.0) (2026-12-05)
+
+### Features
+
+* **vantage:** the app draws the library ([27a9618](https://github.com/orchard-suite/vantage/commit/27a96185b19665c399f72860ae8c1de77d0e040b))
+* **vantage:** the app draws a bundle's page ([c559403](https://github.com/orchard-suite/vantage/commit/c5594037460c95a401029009b478953c184d40c1))
+* **vantage:** the app draws the desk ([b86535a](https://github.com/orchard-suite/vantage/commit/b86535af65d14c570d1dec50adcfc3b6b1e2b0d1))
+
 ## [4.194.2](https://github.com/orchard-suite/vantage/compare/v4.194.1...v4.194.2) (2026-12-05)
 
 ### Bug Fixes
