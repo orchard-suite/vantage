@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.181.1](https://github.com/orchard-suite/vantage/compare/v4.181.0...v4.181.1) (2026-12-05)
+
+### Bug Fixes
+
+* **vantage:** stop pages zooming in on field focus ([70ecf3b](https://github.com/orchard-suite/vantage/commit/70ecf3b6788f259e2a85c8bb963c6ed7b5ddce1d))
+
 ## [4.181.0](https://github.com/orchard-suite/vantage/compare/v4.180.0...v4.181.0) (2026-12-05)
 
 ### Features
