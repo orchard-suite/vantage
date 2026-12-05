@@ -28,18 +28,15 @@ import { present, recordUrl, requireDecision } from '../decisions/read.ts';
 import { refOf, revisionsOf } from '../decisions/repo.ts';
 import { itemsOfRecord } from '../decisions/items.ts';
 import { listComments, mentionTokens, onRecord } from '../comments.ts';
-import { COMMENT_SCRIPT } from './record-page.ts';
 import { shakenByRuling } from '../tracking/shaken.ts';
 import { mayRule, waits } from '../decisions/rule.ts';
 import { isAgent, realUserId } from '../auth/principal.ts';
-import { RULE_SCRIPT, keysOf, recordMarkdown } from './decisions-page.ts';
-import { decisionBody } from './record-view.ts';
+import { keysOf, recordMarkdown } from './decisions-page.ts';
+import { recordView } from './record-view.ts';
 import { linksFor } from '../text/links.ts';
 import { decisionCitations } from '../decisions/backlinks.ts';
-import { appPage } from './frame.ts';
 import type { Viewing } from './view-as-banner.ts';
 import { viewablePeople } from '../auth/view-as.ts';
-import { frameWorkspaces } from './home.ts';
 import { isMine, spaceName } from './library.ts';
 import { workView } from './work-page.ts';
 import { VIEW_TEXT } from './list/display.ts';
@@ -62,7 +59,7 @@ import { openWork } from '../desk/held.ts';
 import { spacePages, recordsHref, recordListOrder } from './space-routes.ts';
 import { spacePage } from './room-page.ts';
 import { startsProjects } from './create.ts';
-import { recordSteps, stepsMark, STEP_SCRIPT } from './records-page.ts';
+import { recordSteps } from './records-page.ts';
 import { personNotifications } from '../notify/notify.ts';
 import { deskModel, deskRoutes } from './desk-routes.ts';
 import { newProject, sendPage } from './app-page.ts';
@@ -233,16 +230,11 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       api: `/api/v1/decisions/${encodeURIComponent(refOf(row))}/comments`,
       shaken: await shakenByRuling(ctx, p, { id: row.id, ref: refOf(row), status: row.status, revision: !!row.revision }),
     };
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
-    const csrf = c.get('csrf');
-    const user = await frameUser(p);
-    const body = decisionBody(d!, workspace, links, await decisionCitations(ctx, p, refOf(row)), ruling, around);
     // J and K step through the records in the order the space's list draws them.
     const steps = recordSteps(await recordListOrder(ctx, p, workspace.slug, row.prefix), d!.ref);
+    const view = recordView(d!, workspace, links, await decisionCitations(ctx, p, refOf(row)), ruling, around, steps);
     const stepActs: PageAction[] = steps ? [...(steps.prev ? [{ label: 'Previous record (K)', icon: 'left' as const, href: steps.prev }] : []), ...(steps.next ? [{ label: 'Next record (J)', icon: 'right' as const, href: steps.next }] : [])] : [];
-    return c.html(appPage({ title: `${d!.ref} ${d!.title}`, actions: stepActs, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: workspace.slug }, node: `records:${row.prefix}`, agents, body: `${steps ? stepsMark(steps) : ''}${body}`, crumbs: [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${row.prefix} records`, href: recordsHref(workspace.slug, { registry: row.prefix }) }, { label: d!.ref }] }, `${ruling ? RULE_SCRIPT : ''}${COMMENT_SCRIPT}${steps ? STEP_SCRIPT : ''}`));
+    return sendPage(ctx, c, { title: `${d!.ref} ${d!.title}`, actions: stepActs, place: { kind: 'workspace', slug: workspace.slug }, node: `records:${row.prefix}`, crumbs: [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${row.prefix} records`, href: recordsHref(workspace.slug, { registry: row.prefix }) }, { label: d!.ref }], view: { kind: 'record', ...view } });
   });
 
   app.route('/admin', adminRoutes(ctx));

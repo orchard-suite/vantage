@@ -25,18 +25,16 @@ describe('stepping through records (J and K)', () => {
 
 describe('the person on a record row', () => {
   const names = new Map([['avery@example.com', 'Avery Writer'], ['blake@example.com', 'Blake Owner']]);
-  const row = (d: Partial<Decision>): string => withNames(names, () => approver({ deciders: ['avery@example.com'], authors: ['avery@example.com'], owner: 'blake@example.com', accepted: null, waitsOn: null, ...d } as unknown as Decision));
+  const row = (d: Partial<Decision>) => withNames(names, () => approver({ deciders: ['avery@example.com'], authors: ['avery@example.com'], owner: 'blake@example.com', accepted: null, waitsOn: null, ...d } as unknown as Decision));
 
   test('an accepted record shows who approved it, never who wrote or decided it', () => {
-    const html = row({ status: 'accepted', accepted: { by: 'Blake Owner', via: null, at: '2026-12-01T00:00:00Z' } });
-    expect(html).toContain('title="Approved by Blake Owner"');
-    expect(html).toContain('<span>Blake</span>');
-    expect(html).not.toContain('Avery');
+    expect(row({ status: 'accepted', accepted: { by: 'Blake Owner', via: null, at: '2026-12-01T00:00:00Z' } })).toEqual({ title: 'Approved by Blake Owner', faces: ['Blake Owner'], text: 'Blake' });
   });
 
   test('one the hub never saw accepted shows its owner, and a proposed one who it waits on', () => {
-    expect(row({ status: 'accepted' })).toContain('title="Owned by Blake Owner"');
-    expect(row({ status: 'proposed', waitsOn: { rulers: ['blake@example.com'] } as unknown as Decision['waitsOn'] })).toContain('title="Waits on Blake Owner"');
+    expect(row({ status: 'accepted' })?.title).toBe('Owned by Blake Owner');
+    expect(row({ status: 'proposed', waitsOn: { rulers: ['blake@example.com'] } as unknown as Decision['waitsOn'] })?.title).toBe('Waits on Blake Owner');
+    expect(row({ status: 'proposed', owner: null })).toBeUndefined();
   });
 });
 

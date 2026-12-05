@@ -1,6 +1,6 @@
 /** A space's goals in its own pages (VAN-3085, VAN-5017): one Goals line in the Spaces panel, the year's goals in the Room, and goals never counted as work. */
 import { beforeAll, describe, expect, test } from 'bun:test';
-import { pageModel, settleModels, testApp, type TestApp } from '../testing.ts';
+import { frameOf, pageModel, settleModels, testApp, type TestApp } from '../testing.ts';
 import { dayOf } from '../day.ts';
 
 const YEAR = Number(dayOf().slice(0, 4));
@@ -8,7 +8,6 @@ const YEAR = Number(dayOf().slice(0, 4));
 describe("a space's goals", () => {
   let t: TestApp;
   let ada: { headers: Record<string, string> };
-  const page = async (path: string): Promise<string> => (await t.app.request(path, { headers: ada.headers })).text();
   beforeAll(async () => {
     t = await testApp();
     ada = await t.bearer('ada');
@@ -29,13 +28,9 @@ describe("a space's goals", () => {
   }, 60_000);
 
   test('the Spaces panel shows one Goals line after Work, and goal kinds leave the Work tree', async () => {
-    const html = await page('/w/beacon/records');
-    const work = html.indexOf('kind=BCN');
-    const goals = html.indexOf('href="/w/beacon/goals"');
-    expect(work).toBeGreaterThan(0);
-    expect(goals).toBeGreaterThan(work);
-    expect(html).toMatch(/href="\/w\/beacon\/goals"><svg[^]*?<span class="t">Goals<\/span><span class="ct">2<\/span>/);
-    expect(html).not.toContain('kind=BGL');
+    // The app draws a goal kind as the one Goals line and leaves it out of the Work tree.
+    const kinds = (await frameOf(t, ada.headers)).shell.spaces['beacon']!.kinds;
+    expect(kinds.map((k) => [k.prefix, k.goal, k.count])).toEqual([['BCN', false, expect.any(Number)], ['BGL', true, 2]]);
   });
 
   test("the Room shows the year's goals with progress, and counts only work in its bar", async () => {

@@ -1,5 +1,5 @@
 import { withDom } from '../testing/dom.ts';
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { fireEvent } from '@testing-library/react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { drawIn } from '../testing/frame.tsx';
@@ -12,7 +12,11 @@ withWire();
 const texts = (root: ParentNode, sel: string): string[] => [...root.querySelectorAll(sel)].map((e) => e.textContent ?? '');
 const button = (root: ParentNode, label: string): HTMLButtonElement => [...root.querySelectorAll('button')].find((b) => b.textContent === label) as HTMLButtonElement;
 
-const realConfirm = window.confirm;
+// The DOM exists only once the file's tests begin, so the real confirm is kept then.
+let realConfirm: typeof window.confirm;
+beforeAll(() => {
+  realConfirm = window.confirm;
+});
 afterEach(() => {
   window.confirm = realConfirm;
 });

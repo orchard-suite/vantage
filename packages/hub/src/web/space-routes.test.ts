@@ -1,6 +1,6 @@
 /** A space's own pages (VAN-5017): the Room, its records, its standard and an exception, and the old tab links that lead there. */
 import { beforeAll, describe, expect, test } from 'bun:test';
-import { pageModel, settleModels, testApp, type TestApp } from '../testing.ts';
+import { frameOf, pageModel, settleModels, testApp, type TestApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 
 describe("a space's pages", () => {
@@ -49,33 +49,33 @@ describe("a space's pages", () => {
   });
 
   test('every count of a space comes from one place, so the panel and the pages agree', async () => {
-    const records = await page('/w/beacon/records');
-    expect(records).toMatch(/<span class="key">BCN<\/span>Roadmap<\/span><span class="ct">3<\/span>/);
-    expect(records).toMatch(/Records <span class="key">BEA<\/span><\/span><span class="ct">3<\/span>/);
-    expect(records).toContain('3 records in 2 categories');
+    const records = (await pageModel(t, '/w/beacon/records', ada.headers, 'records')).view.list!;
+    const panel = (await frameOf(t, ada.headers)).shell.spaces['beacon']!;
+    expect(panel.kinds.map((k) => [k.prefix, k.count])).toEqual([['BCN', 3]]);
+    expect(panel.registries.map((r) => [r.prefix, r.count])).toEqual([['BEA', 3]]);
+    expect(records.count).toBe('3 records in 2 categories');
     const room = (await pageModel(t, '/w/beacon', ada.headers, 'room')).view.room;
     expect([room.total, room.counts]).toEqual([3, { 'not-started': 2, 'in-progress': 1 }]);
     // A kind's definition is setup, never one of the space's documents.
-    expect(records).not.toMatch(/<span class="t">Docs<\/span><span class="ct">/);
     expect((await pageModel(t, '/w/beacon', ada.headers, 'room')).view.docsTotal).toBe(0);
   });
 
   test('the records list puts what waits on the reader first, with its ruling, and keeps old links', async () => {
-    const html = await page('/w/beacon/records');
-    expect(html.indexOf('Needs your approval')).toBeLessThan(html.indexOf('BEA-3001'));
-    expect(html).toContain('<span class="pill warn">Proposed, needs your approval</span>');
-    expect(html).toContain('data-rule="accept"');
+    const list = (await pageModel(t, '/w/beacon/records', ada.headers, 'records')).view.list!;
+    expect(list.waiting.map((r) => [r.ref, r.rule])).toEqual([['BEA-1001', true]]);
+    expect(list.waiting[0]!.tags).toContainEqual({ pill: 'Proposed, needs your approval', tone: 'warn' });
+    expect(list.groups.flatMap((g) => g.rows.map((r) => r.ref))).toContain('BEA-3001');
     const old = await get('/w/beacon?tab=decisions&status=accepted');
     expect(old.status).toBe(302);
     expect(old.headers.get('location')).toBe('/w/beacon/records?status=accepted');
-    expect(await page('/w/beacon/records?status=accepted')).not.toContain('Needs your approval');
+    expect((await pageModel(t, '/w/beacon/records?status=accepted', ada.headers, 'records')).view.list!.waiting).toEqual([]);
   });
 
   test('a record says what it changes in the standard and rules from a bar at its foot', async () => {
-    const html = await page('/w/beacon/decisions/BEA-1001');
-    expect(html).toContain('What changes if you accept');
-    expect(html).toContain('<span class="bind should">SHOULD</span><span>Each run shows its spend beside its budget</span>');
-    expect(html).toContain('class="work-actions dec-rule cs-acts"');
+    const m = (await pageModel(t, '/w/beacon/decisions/BEA-1001', ada.headers, 'record')).view;
+    expect(m.changes?.title).toBe('What changes if you accept');
+    expect(m.changes?.line).toMatchObject({ binding: 'should', text: 'Each run shows its spend beside its budget', add: true });
+    expect(m.ruling).toMatchObject({ bold: 'You decide this record.', forOwner: false });
   });
 
   test('the standard lists each line with its binding word and record, and an exception has its own page', async () => {
@@ -97,12 +97,12 @@ describe("a space's pages", () => {
   });
 
   test('the records header says who rules them, and J and K step through the list and from record to record', async () => {
-    const list = await page('/w/beacon/records');
-    expect(list).toMatch(/<span title="By [^"]+">Approved by [^<]+<\/span>/);
-    expect(list).toContain("addEventListener('keydown'");
-    const html = await page('/w/beacon/decisions/BEA-3002');
-    expect(html).toMatch(/<p class="rc-steps" data-steps data-prev="\/w\/beacon\/decisions\/BEA-[0-9]+"( data-next="[^"]+")?>/);
-    expect(html).toContain('aria-label="Previous record (K)"');
+    const list = (await pageModel(t, '/w/beacon/records', ada.headers, 'records')).view.list!;
+    expect(list.ruledBy?.title).toStartWith('By ');
+    expect(list.ruledBy?.text).toStartWith('Approved by ');
+    const rec = await pageModel(t, '/w/beacon/decisions/BEA-3002', ada.headers, 'record');
+    expect(rec.view.steps?.prev).toMatch(/^\/w\/beacon\/decisions\/BEA-[0-9]+$/);
+    expect(rec.actions?.map((a) => a.label)).toContain('Previous record (K)');
   });
 
   test('the standard compares its edition with an earlier one, line by line', async () => {

@@ -1,5 +1,5 @@
 import { withDom } from '../testing/dom.ts';
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { fireEvent } from '@testing-library/react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { drawIn } from '../testing/frame.tsx';
@@ -51,7 +51,11 @@ const owner = (o: Partial<Space> = {}): Space => ({
 });
 
 const said: string[] = [];
-const realConfirm = window.confirm;
+// The DOM exists only once the file's tests begin, so the real confirm is kept then.
+let realConfirm: typeof window.confirm;
+beforeAll(() => {
+  realConfirm = window.confirm;
+});
 const answer = (yes: boolean): void => {
   window.confirm = (q?: string) => {
     said.push(q ?? '');

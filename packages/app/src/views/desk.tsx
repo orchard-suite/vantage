@@ -21,7 +21,8 @@ import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
 import { RAIL } from '../frame/rail.tsx';
 import { Ago, AskerLine, DeskGlyph, WhyTokens } from './desk-marks.tsx';
-import { DeskStage, typing } from './desk-stage.tsx';
+import { DeskStage } from './desk-stage.tsx';
+import { typing } from '../lib/keys.ts';
 import { FloorCard } from './floor-card.tsx';
 
 /** One row: its mark, what it asks, how long it waited, its key and state, who asked, and why it sits here. */

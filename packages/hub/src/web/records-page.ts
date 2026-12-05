@@ -10,12 +10,7 @@ import { recordUrl } from '../decisions/read.ts';
 import { leadOf } from '../decisions/lead.ts';
 import { STATUS_LABEL, type Decision, type DecisionStatus, type Registry } from '../decisions/types.ts';
 import { calendarDay } from '../day.ts';
-import { escapeHtml } from './html.ts';
-import { ico } from './icons.ts';
-import { seal } from './marks.ts';
 import { nameOf } from './people.ts';
-import { keyChip, menuButton, pageHeader, personFace, segmented } from './grammar.ts';
-import { rowRuling } from './decisions-page.ts';
 import { plural } from './library.ts';
 
 export interface RecordsFilter {
@@ -58,9 +53,7 @@ export function ruledByText(r: NonNullable<RecordsModel['ruledBy']>): string {
   return `Approved by ${names.length < 3 ? names.join(' and ') : `${names.slice(0, 2).join(', ')}, and ${names.length - 2} more`}`;
 }
 
-/** How many rows a category shows before the rest fold. */
-const SHOWN = 6;
-
+/** A link to the list with these filters, keeping the registry when the space has more than one. */
 const href = (m: RecordsModel, f: { readonly [K in keyof RecordsFilter]?: RecordsFilter[K] | undefined } & { registry?: string }): string => {
   const p = new URLSearchParams();
   const reg = f.registry ?? m.current?.prefix;
@@ -79,69 +72,150 @@ export function matches(d: Decision, q: string | undefined): boolean {
   return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => text.includes(w));
 }
 
+/** A key and where it opens. */
+export interface KeyLink {
+  readonly ref: string;
+  readonly href: string;
+}
+
+/** Who signed a record into being, as faces and first names, with every name in its title. */
+export interface Approver {
+  readonly title: string;
+  readonly faces: readonly string[];
+  readonly text: string;
+}
+
 /**
- * Who signed it into being, as a face and a first name: who accepted it, else its owner when the hub never saw
+ * Who signed it into being: who accepted it, else its owner when the hub never saw
  * it accepted (an import, a record written ruled); who it waits on while it is proposed. Never who wrote it.
  */
-export function approver(d: Decision): string {
+export function approver(d: Decision): Approver | undefined {
   const [names, says] =
     d.status === 'proposed'
       ? [d.waitsOn?.rulers.length ? d.waitsOn.rulers : d.owner ? [d.owner] : [], 'Waits on']
       : d.accepted?.by
         ? [[d.accepted.by], 'Approved by']
         : [d.owner ? [d.owner] : [], 'Owned by'];
-  if (!names.length) return '';
+  if (!names.length) return undefined;
   const first = names.slice(0, 2).map((n) => nameOf(n).split(' ')[0]!).join(', ');
-  return `<span class="rc-who" title="${escapeHtml(`${says} ${names.map(nameOf).join(', ')}`)}">${names.slice(0, 3).map((n) => personFace(n, 'sm')).join('')}<span>${escapeHtml(first)}${names.length > 2 ? ` and ${names.length - 2} more` : ''}</span></span>`;
+  return { title: `${says} ${names.map(nameOf).join(', ')}`, faces: names.slice(0, 3), text: `${first}${names.length > 2 ? ` and ${names.length - 2} more` : ''}` };
 }
 
-function row(m: RecordsModel, d: Decision, waits: boolean): string {
+/** A mark under a row's title. */
+export type RecordTag = { readonly pill: string; readonly tone?: 'warn' } | { readonly superseded: KeyLink } | { readonly clash: readonly KeyLink[] } | { readonly rule: string };
+
+/** One record in the list. `rule` puts Accept and Decline under it. */
+export interface RecordRow {
+  readonly ref: string;
+  readonly href: string;
+  readonly title: string;
+  readonly status: DecisionStatus;
+  readonly statusLabel: string;
+  readonly lead?: string;
+  /** The words the filter narrows on as the reader types. */
+  readonly words: string;
+  readonly gone: boolean;
+  readonly tags: readonly RecordTag[];
+  readonly on: string;
+  readonly onTitle: string;
+  readonly day: string;
+  readonly who?: Approver;
+  readonly rule: boolean;
+}
+
+/** A choice in the bar: a link, and whether it is the one in force. */
+export interface FilterLink {
+  readonly label: string;
+  readonly href: string;
+  readonly on: boolean;
+}
+
+/** The list as the page draws it, when the space holds a registry. */
+export interface RecordsList {
+  readonly title: string;
+  readonly prefix: string;
+  readonly prefixHref: string;
+  readonly ruledBy?: { readonly text: string; readonly title: string };
+  readonly count: string;
+  /** Whether the reader may write a new record here. */
+  readonly create: boolean;
+  /** The registries, when the space has more than one. */
+  readonly registries: readonly FilterLink[];
+  readonly statuses: readonly FilterLink[];
+  /** The categories, when more than one holds records. */
+  readonly categories: readonly FilterLink[];
+  /** Where the words filter sends Enter, and the filters it keeps. */
+  readonly find: { readonly action: string; readonly keep: readonly (readonly [string, string])[]; readonly q: string };
+  readonly waiting: readonly RecordRow[];
+  readonly groups: readonly { readonly digit: number; readonly name: string; readonly rows: readonly RecordRow[] }[];
+  /** Why nothing shows: a filter matched nothing, or there is nothing yet. */
+  readonly empty?: 'filtered' | 'none';
+}
+
+export interface RecordsView {
+  readonly slug: string;
+  /** Absent when the space holds no registry. */
+  readonly list?: RecordsList;
+}
+
+const link = (ws: string, s: { readonly ref: string }): KeyLink => ({ ref: s.ref, href: recordUrl(ws, s.ref) });
+
+function row(m: RecordsModel, d: Decision, waits: boolean): RecordRow {
   const lead = d.status === 'superseded' || d.status === 'declined' ? '' : leadOf(d.decision);
   const clash = m.clashes.get(d.ref);
-  const tags = [
-    waits ? '<span class="pill warn">Proposed, needs your approval</span>' : d.status === 'proposed' ? '<span class="pill">Proposed</span>' : '',
-    d.status === 'superseded' && d.supersededBy ? `<span class="rc-tag">Superseded by ${keyChip(d.supersededBy.ref, recordUrl(d.workspace, d.supersededBy.ref))}</span>` : '',
-    clash?.length ? `<span class="pill bad rc-clash">Clashes with ${clash.map((r) => keyChip(r, recordUrl(d.workspace, r))).join(' ')}</span>` : '',
-    d.position ? `<span class="rc-tag">${escapeHtml(d.position.binding.toUpperCase())} rule</span>` : '',
-  ].filter(Boolean);
+  const tags: RecordTag[] = [
+    ...(waits ? [{ pill: 'Proposed, needs your approval', tone: 'warn' as const }] : d.status === 'proposed' ? [{ pill: 'Proposed' }] : []),
+    ...(d.status === 'superseded' && d.supersededBy ? [{ superseded: link(d.workspace, d.supersededBy) }] : []),
+    ...(clash?.length ? [{ clash: clash.map((r) => link(d.workspace, { ref: r })) }] : []),
+    ...(d.position ? [{ rule: `${d.position.binding.toUpperCase()} rule` }] : []),
+  ];
   const on = d.decidedOn ?? d.updatedOn;
-  const gone = d.status === 'superseded' || d.status === 'deprecated' || d.status === 'declined';
-  return `<div class="rc-row${gone ? ' gone' : ''}" data-words="${escapeHtml(`${d.ref} ${d.title} ${lead}`.toLowerCase())}">${seal(d.status)}${keyChip(d.ref, recordUrl(d.workspace, d.ref), { title: d.title, mark: { seal: d.status }, line: STATUS_LABEL[d.status] })}<div class="rc-t"><a href="${escapeHtml(recordUrl(d.workspace, d.ref))}">${escapeHtml(d.title)}</a>${lead ? `<p>${escapeHtml(lead)}</p>` : ''}${tags.length ? `<div class="rc-tags">${tags.join('')}</div>` : ''}</div><time datetime="${escapeHtml(on)}" title="${d.decidedOn ? 'Decided' : 'Last updated'}">${escapeHtml(calendarDay(on))}</time>${approver(d)}</div>${waits ? rowRuling(d.ref) : ''}`;
+  const who = approver(d);
+  return {
+    ref: d.ref,
+    href: recordUrl(d.workspace, d.ref),
+    title: d.title,
+    status: d.status,
+    statusLabel: STATUS_LABEL[d.status],
+    ...(lead ? { lead } : {}),
+    words: `${d.ref} ${d.title} ${lead}`.toLowerCase(),
+    gone: d.status === 'superseded' || d.status === 'deprecated' || d.status === 'declined',
+    tags,
+    on,
+    onTitle: d.decidedOn ? 'Decided' : 'Last updated',
+    day: calendarDay(on),
+    ...(who ? { who } : {}),
+    rule: waits,
+  };
 }
 
-export function recordsHtml(m: RecordsModel): string {
+export function recordsView(m: RecordsModel): RecordsView {
   const cur = m.current;
-  const create = m.ws.role === 'author' && cur ? `<button type="button" class="btn primary sm" data-create data-create-as="record" data-create-space="${escapeHtml(m.ws.slug)}">${ico('plus', 14)}New record</button>` : '';
-  if (!cur) return `<div class="records">${pageHeader({ tile: { form: 'records' }, title: 'Decision records' })}<p class="none-here"><b>No decision list yet.</b> Ask an editor to add one.</p></div>`;
+  if (!cur) return { slug: m.ws.slug };
   const f = m.filter;
   const cats = cur.categories.filter((c) => m.all.some((d) => d.category === c.digit));
-  const sub = [keyChip(cur.prefix, href(m, {})), ...(m.ruledBy ? [`<span title="${escapeHtml(`By ${m.ruledBy.by}`)}">${escapeHtml(ruledByText(m.ruledBy))}</span>`] : []), escapeHtml(`${plural(m.all.length, 'record')} in ${plural(cats.length, 'category', 'categories')}`)];
-  const switcher = m.registries.length > 1 ? menuButton({ label: cur.name, ariaLabel: 'Registry', align: 'left', items: m.registries.map((r) => ({ label: `${r.prefix} ${r.name}`, href: href(m, { registry: r.prefix }), checked: r.prefix === cur.prefix })) }) : '';
-  const head = pageHeader({ tile: { form: 'records' }, title: m.registries.length > 1 ? cur.name : 'Decision records', sub, actions: create });
   const statuses = (['proposed', 'accepted', 'superseded', 'declined', 'deprecated'] as const).filter((s) => s === f.status || m.all.some((d) => d.status === s));
-  const seg = segmented('Status', [{ label: `All ${m.all.length}`, href: href(m, { ...f, status: undefined }), pressed: !f.status }, ...statuses.map((s) => ({ label: `${STATUS_LABEL[s]} ${m.all.filter((d) => d.status === s).length}`, href: href(m, { ...f, status: s }), pressed: f.status === s }))]);
-  const catMenu = cats.length > 1 ? menuButton({ label: 'Category: All', ariaLabel: 'Category', items: [{ label: 'Category: All', href: href(m, { ...f, category: undefined }), checked: f.category === undefined }, ...cats.map((c) => ({ label: `Category: ${c.name}`, href: href(m, { ...f, category: c.digit }), checked: f.category === c.digit }))] }) : '';
-  const words = `<form class="rc-find" method="get" action="/w/${encodeURIComponent(m.ws.slug)}/records">${m.registries.length > 1 ? `<input type="hidden" name="registry" value="${escapeHtml(cur.prefix)}">` : ''}${f.status ? `<input type="hidden" name="status" value="${f.status}">` : ''}${f.category !== undefined ? `<input type="hidden" name="category" value="${f.category}">` : ''}<label class="sr-only" for="rc-q">Filter records by text</label>${ico('search', 14)}<input id="rc-q" name="q" type="search" placeholder="Filter by text" value="${escapeHtml(f.q ?? '')}" data-records-filter></form>`;
-  const bar = `<div class="rc-bar">${switcher}${seg}<span class="sp"></span>${catMenu}${words}</div>`;
   const shown = m.all.filter((d) => (!f.status || d.status === f.status) && (f.category === undefined || d.category === f.category) && matches(d, f.q));
-  const waiting = shown.filter((d) => m.ruleable.has(d.id));
   const rest = shown.filter((d) => !m.ruleable.has(d.id));
-  const waits = waiting.length ? `<section class="rc-waits" aria-labelledby="rc-w"><h2 id="rc-w"><span class="rc-dot" aria-hidden="true"></span>Needs your approval<span class="ct">${waiting.length === 1 ? 'You approve it' : `You approve these ${waiting.length}`}</span></h2>${waiting.map((d) => row(m, d, true)).join('')}</section>` : '';
-  const groups = cur.categories
-    .map((c) => ({ c, list: rest.filter((d) => d.category === c.digit) }))
-    .filter((g) => g.list.length)
-    .map((g) => {
-      const more = g.list.length > SHOWN ? `<details class="rc-more"><summary class="btn sm">Show ${g.list.length - SHOWN} more in ${escapeHtml(g.c.name)}</summary>${g.list.slice(SHOWN).map((d) => row(m, d, false)).join('')}</details>` : '';
-      return `<details class="rc-group" open><summary><span class="tw" aria-hidden="true">${ico('chevron', 12)}</span><span class="rc-digit">${g.c.digit}</span><b>${escapeHtml(g.c.name)}</b><span class="ct">${g.list.length}</span></summary>${g.list.slice(0, SHOWN).map((d) => row(m, d, false)).join('')}${more}</details>`;
-    })
-    .join('');
-  const empty = !shown.length ? `<p class="none-here">${m.all.length ? 'No record matches this filter.' : `<b>No decisions yet.</b>${create ? ' Click New record.' : ''}`}</p>` : '';
-  return `<div class="records">${head}${bar}<div class="rc-list" data-records>${waits}${groups}</div>${empty}<p class="none-here" data-records-none hidden>No record on this page matches. Press Enter to search every field.</p></div>`;
+  return {
+    slug: m.ws.slug,
+    list: {
+      title: m.registries.length > 1 ? cur.name : 'Decision records',
+      prefix: cur.prefix,
+      prefixHref: href(m, {}),
+      ...(m.ruledBy ? { ruledBy: { text: ruledByText(m.ruledBy), title: `By ${m.ruledBy.by}` } } : {}),
+      count: `${plural(m.all.length, 'record')} in ${plural(cats.length, 'category', 'categories')}`,
+      create: m.ws.role === 'author',
+      registries: m.registries.length > 1 ? m.registries.map((r) => ({ label: `${r.prefix} ${r.name}`, href: href(m, { registry: r.prefix }), on: r.prefix === cur.prefix })) : [],
+      statuses: [{ label: `All ${m.all.length}`, href: href(m, { ...f, status: undefined }), on: !f.status }, ...statuses.map((s) => ({ label: `${STATUS_LABEL[s]} ${m.all.filter((d) => d.status === s).length}`, href: href(m, { ...f, status: s }), on: f.status === s }))],
+      categories: cats.length > 1 ? [{ label: 'Category: All', href: href(m, { ...f, category: undefined }), on: f.category === undefined }, ...cats.map((c) => ({ label: `Category: ${c.name}`, href: href(m, { ...f, category: c.digit }), on: f.category === c.digit }))] : [],
+      find: { action: `/w/${encodeURIComponent(m.ws.slug)}/records`, keep: [...(m.registries.length > 1 ? [['registry', cur.prefix] as const] : []), ...(f.status ? [['status', f.status] as const] : []), ...(f.category !== undefined ? [['category', String(f.category)] as const] : [])], q: f.q ?? '' },
+      waiting: shown.filter((d) => m.ruleable.has(d.id)).map((d) => row(m, d, true)),
+      groups: cur.categories.map((c) => ({ digit: c.digit, name: c.name, rows: rest.filter((d) => d.category === c.digit).map((d) => row(m, d, false)) })).filter((g) => g.rows.length),
+      ...(shown.length ? {} : { empty: m.all.length ? ('filtered' as const) : ('none' as const) }),
+    },
+  };
 }
-
-/** Narrows the rows as the reader types, by the words each row carries; Enter asks the hub, which reads the whole record. */
-export const RECORDS_SCRIPT = `(function(){document.addEventListener('keydown',function(e){if(e.metaKey||e.ctrlKey||e.altKey||(e.key!=='j'&&e.key!=='k')||vtTyping(e.target))return;var rows=[].slice.call(document.querySelectorAll('[data-records] .rc-row:not([hidden]) .rc-t>a')).filter(function(a){return a.offsetParent});if(!rows.length)return;e.preventDefault();var i=rows.indexOf(document.activeElement);i=i<0?(e.key==='j'?0:rows.length-1):Math.max(0,Math.min(rows.length-1,i+(e.key==='j'?1:-1)));rows[i].focus();rows[i].closest('.rc-row').scrollIntoView({block:'nearest'})});var q=document.querySelector('[data-records-filter]'),list=document.querySelector('[data-records]'),none=document.querySelector('[data-records-none]');if(!q||!list)return;
-q.addEventListener('input',function(){var w=q.value.trim().toLowerCase().split(/\\s+/).filter(Boolean),seen=0;list.querySelectorAll('.rc-row').forEach(function(r){var hide=w.some(function(x){return r.getAttribute('data-words').indexOf(x)<0});r.hidden=hide;if(!hide)seen++;var n=r.nextElementSibling;if(n&&n.classList.contains('dec-row-rule'))n.hidden=hide});list.querySelectorAll('.rc-more').forEach(function(d){if(w.length)d.open=true});if(none)none.hidden=seen>0||!w.length})})();`;
 
 /** Where a record sits in its list, and the records before and after it, for J and K on its page. */
 export interface RecordSteps {
@@ -158,9 +232,3 @@ export function recordSteps(order: readonly Decision[], ref: string): RecordStep
   const next = order[i + 1];
   return { at: i + 1, total: order.length, ...(prev ? { prev: recordUrl(prev.workspace, prev.ref) } : {}), ...(next ? { next: recordUrl(next.workspace, next.ref) } : {}) };
 }
-
-/** The marker a record page carries for J and K: where it sits, and the pages before and after it. */
-export const stepsMark = (s: RecordSteps): string => `<p class="rc-steps" data-steps${s.prev ? ` data-prev="${escapeHtml(s.prev)}"` : ''}${s.next ? ` data-next="${escapeHtml(s.next)}"` : ''}>${s.at} of ${s.total} in this list<span class="rc-keys"><kbd>J</kbd> <kbd>K</kbd> next and previous</span></p>`;
-
-/** J opens the next record and K the one before, never while the reader types. */
-export const STEP_SCRIPT = `document.addEventListener('keydown',function(e){if(e.metaKey||e.ctrlKey||e.altKey||(e.key!=='j'&&e.key!=='k')||vtTyping(e.target))return;var s=document.querySelector('[data-steps]');var to=s&&s.getAttribute(e.key==='j'?'data-next':'data-prev');if(to){e.preventDefault();location.assign(to)}});`;

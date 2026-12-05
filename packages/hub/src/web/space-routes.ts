@@ -19,10 +19,9 @@ import { spaceName } from './library.ts';
 import { listDecisions, listRegistries } from '../decisions/read.ts';
 import { STATUSES } from '../decisions/types.ts';
 import { ruleableIds } from '../decisions/rule.ts';
-import { RULE_SCRIPT } from './decisions-page.ts';
 import { listConflicts } from '../standards/repo.ts';
 import { workspaceAuthority } from '../governance/workspace-authority.ts';
-import { recordOrder, recordsHtml, RECORDS_SCRIPT, type RecordsModel } from './records-page.ts';
+import { recordOrder, recordsView, type RecordsModel } from './records-page.ts';
 import type { Decision } from '../decisions/types.ts';
 import { standardModel, exceptionModel } from './standard-data.ts';
 import { standardHtml } from './standard-page.ts';
@@ -110,7 +109,7 @@ export function spacePages(ctx: AppContext, frameUser: FrameUserOf, agents: Agen
     const ruledBy = authority ? { people: authority.rulers, by: policyFrom ? `the policy of ${authority.layerNames[policyFrom] ?? policyFrom}` : "the default: the record owner, its decision makers, and the space owner" } : undefined;
     const model: RecordsModel = { ws: at.ws, registries, ...(ruledBy ? { ruledBy } : {}), ...(current ? { current } : {}), all, ruleable, clashes, filter: { ...(status ? { status } : {}), ...(category !== undefined ? { category } : {}), ...(q['q']?.trim() ? { q: q['q'].trim() } : {}) } };
     const name = spaceName(at.ws, p.userId);
-    return framed(c, p, at, { title: `${current?.name ?? 'Records'}`, node: current ? `records:${current.prefix}` : 'records', crumbs: [{ label: name, href: `/w/${encodeURIComponent(at.ws.slug)}` }, { label: 'Records' }], body: recordsHtml(model), script: `${ruleable.size ? RULE_SCRIPT : ''}${RECORDS_SCRIPT}` });
+    return sendPage(ctx, c, { title: `${current?.name ?? 'Records'}`, ...placed(at), node: current ? `records:${current.prefix}` : 'records', crumbs: [...visit(at), { label: name, href: `/w/${encodeURIComponent(at.ws.slug)}` }, { label: 'Records' }], view: { kind: 'records', ...recordsView(model) } });
   });
 
   app.get('/w/:workspace/standard', async (c) => {

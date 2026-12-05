@@ -1,7 +1,7 @@
 /** A record has authors and an owner, its scope's authority, and climbs the scope tree with the new owner's approval (VAN-3073). */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
-import { testApp, type TestApp } from '../testing.ts';
+import { pageModel, testApp, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { mine } from '../tracking/mine.ts';
@@ -162,9 +162,8 @@ describe('a record has an author and an owner, and is promoted up the scope tree
     const carol = await t.bearer('carol');
     const ref = await write('PLAT', record('Backups are tested monthly', { status: 'accepted', owner: 'ada@example.com' }));
     await move({ ref, registry: 'APP' });
-    const page = await t.app.request(`/w/plat/decisions/${ref}`, { headers: carol.headers });
-    expect(page.status).toBe(200);
-    expect(await page.text()).toContain('asks to move to APP. Accept to make it apply to your whole area.');
+    const page = (await pageModel(t, `/w/plat/decisions/${ref}`, carol.headers, 'record')).view;
+    expect(page.ruling?.what).toBe('This record asks to move to APP. Accept to make it apply to your whole area.');
     const agentFor: Principal = { ...carol.principal, agent: { id: 'a1', label: 'claude-code on laptop' }, surface: 'mcp' };
     await expect(ruleDecision(t.ctx, agentFor, ref, { accept: true })).rejects.toThrow(/stays with people/);
   });
@@ -182,8 +181,7 @@ describe('a record has an author and an owner, and is promoted up the scope tree
     await expect(ruleDecision(t.ctx, ada.principal, ref, { accept: true })).rejects.toThrow(/as an admin you may rule for them with forOwner: true/);
     // forOwner is an admin's: anyone else is refused, here before they can even open it, told only that it exists (VAN-3045).
     await expect(ruleDecision(t.ctx, bob.principal, ref, { accept: true, forOwner: true })).rejects.toThrow(/exists in App/);
-    const page = await (await t.app.request(`/w/app/decisions/${ref}`, { headers: ada.headers })).text();
-    expect(page).toContain('data-for="owner"');
+    expect((await pageModel(t, `/w/app/decisions/${ref}`, ada.headers, 'record')).view.ruling?.forOwner).toBe(true);
     const d = await ruleDecision(t.ctx, ada.principal, ref, { accept: true, forOwner: true });
     expect(d.status).toBe('accepted');
     const history = (await t.json(`/api/v1/decisions/${ref}/history`, { headers: ada.headers })).body['revisions'] as { message: string }[];

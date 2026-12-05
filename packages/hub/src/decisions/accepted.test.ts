@@ -9,6 +9,7 @@ import { setLayerPolicy } from './policy.ts';
 import { readThing } from '../text/things.ts';
 import { outline } from '../text/outline.ts';
 import { grant, seeded } from './test-kit.ts';
+import { frameOf, pageModel } from '../testing.ts';
 import { updateDecision } from './write.ts';
 import type { Decision } from './types.ts';
 
@@ -129,14 +130,13 @@ describe('the record page', () => {
     const write = async (path: string, method: string, body: unknown, key: string) => (await s.t.json(path, { method, headers: { ...s.me.headers, 'idempotency-key': key }, body: JSON.stringify(body) })).status;
     expect(await write('/api/v1/items', 'PUT', { kind: 'REQ', title: 'Build the orders API' }, 'k1')).toBeLessThan(300);
     expect(await write('/api/v1/items/REQ-1/links', 'POST', { rel: 'decision', target: proposed.ref }, 'k2')).toBeLessThan(300);
-    const page = await (await s.t.app.request(`/w/${s.ws.slug}/decisions/${proposed.ref}`, { headers: s.me.headers })).text();
-    expect(page).toMatch(/<dt>Accepted by<\/dt><dd><span title="Bob Example, [^"]+"><span class="rl-who" title="Bob Example">.*<span>Bob Example<\/span><\/span><\/span>/);
-    expect(page).not.toContain('<dt>Accepted on</dt>');
-    expect(page).toContain('<h2>History</h2>');
-    expect(page).toContain('Bob Example: accepted');
-    expect(page).toContain('Avery Example: created');
-    expect(page).toContain('<h3>Work it led to</h3>');
-    expect(page).toMatch(new RegExp(`<div class="cs-rel"><span class="ring not-started" aria-hidden="true"></span><a class="key" href="/w/${s.ws.slug}/work/REQ-1"[^>]*>REQ-1</a><span class="cs-relt"><a href="/w/${s.ws.slug}/work/REQ-1">Build the orders API</a><span>Asked</span></span></div>`));
+    const page = (await pageModel(s.t, `/w/${s.ws.slug}/decisions/${proposed.ref}`, s.me.headers, 'record')).view;
+    const accepted = page.props.find(([label]) => label === 'Accepted by')?.[1];
+    expect(accepted).toMatchObject({ accepted: { by: 'Bob Example' } });
+    expect(accepted && 'accepted' in accepted ? accepted.accepted.title : '').toStartWith('Bob Example, ');
+    expect(page.props.map(([label]) => label)).not.toContain('Accepted on');
+    expect(page.history.map((h) => `${h.who}: ${h.what}`)).toEqual(expect.arrayContaining(['Bob Example: accepted', 'Avery Example: created']));
+    expect(page.changes?.work).toEqual([{ href: `/w/${s.ws.slug}/work/REQ-1`, mark: { ring: 'not-started' }, key: 'REQ-1', title: 'Build the orders API', note: 'Asked' }]);
   });
 
   test('names its writer by the name they go by, while the record keeps their address', async () => {
@@ -144,8 +144,9 @@ describe('the record page', () => {
     const written = await s.create({ status: 'accepted', deciders: ['Bob Example'] });
     const [address] = (await s.read(written.ref)).authors;
     expect(address).toContain('@');
-    const page = await (await s.t.app.request(`/w/${s.ws.slug}/decisions/${written.ref}`, { headers: { ...s.me.headers, accept: 'text/html' } })).text();
-    expect(page).toContain(`<dt>Written by</dt><dd><span class="rl-who" title="${address}"><span class="avatar fam-`);
-    expect(page).toMatch(/<dt>Written by<\/dt><dd>.*?<span>Avery Example<\/span><\/span><\/dd>/);
+    const page = (await pageModel(s.t, `/w/${s.ws.slug}/decisions/${written.ref}`, s.me.headers, 'record')).view;
+    expect(page.props).toContainEqual(['Written by', { people: [address!] }]);
+    // The app names the address from the frame's people, by the name they go by.
+    expect((await frameOf(s.t, s.me.headers)).people[address!]).toBe('Avery Example');
   });
 });
