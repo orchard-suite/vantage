@@ -32,6 +32,8 @@ export interface CallMeasure {
   /** How long it took, to the fraction of a millisecond. */
   readonly ms: number;
   readonly isError: boolean;
+  /** A refused call's first line of text, which says why. */
+  readonly refusal?: string;
 }
 
 export interface FrontOptions {
@@ -107,6 +109,12 @@ export function unknownArguments(t: Tool, args: Record<string, unknown>): CallTo
 }
 
 const firstSentence =(s: string | undefined): string => (/^.*?[.:](?=\s|$)/.exec(s ?? '')?.[0] ?? s ?? '').trim();
+
+/** The first line of an answer's text, at most a few hundred characters. */
+function firstLine(result: CallToolResult): string {
+  const t = result.content?.find((c) => c.type === 'text');
+  return (t && t.type === 'text' ? t.text : '').split('\n')[0]!.slice(0, 400);
+}
 
 function sizes(result: CallToolResult): { charsOut: number; binaryOut: number } {
   let charsOut = 0;
@@ -196,7 +204,7 @@ export function createFront(backend: Backend, opts: FrontOptions): Server {
       result = text((err as Error).message, true);
     }
     result = bounded(result, tool);
-    opts.onCall?.({ tool, onDemand, charsIn: JSON.stringify(args).length, ...sizes(result), ms: performance.now() - started, isError: result.isError === true });
+    opts.onCall?.({ tool, onDemand, charsIn: JSON.stringify(args).length, ...sizes(result), ms: performance.now() - started, isError: result.isError === true, ...(result.isError ? { refusal: firstLine(result) } : {}) });
     return result;
   });
 

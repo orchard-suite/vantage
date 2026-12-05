@@ -46,6 +46,7 @@ export function loadText(v: LoadView): string {
   if (!signals.length) L.push('nothing');
   L.push('', '## Routes', '', ...table(TIMED, timedRows(v.routes, (x) => (x.calls ? bytes(x.bytes / x.calls) : '-')), v.routes.length - ROWS));
   L.push('', '## Agent tools', '', ...table(TIMED, timedRows(v.tools, (x) => (x.calls ? `${count(x.bytes / x.calls)} chars` : '-')), v.tools.length - ROWS));
+  L.push('', '## Refusals', '', ...table(['tool', 'reason', 'refused', 'of its calls'], v.refusals.slice(0, ROWS).map((r) => [r.tool, r.reason, count(r.calls), pct(r.calls, r.toolCalls)]), v.refusals.length - ROWS));
   L.push('', '## Callers', '', ...table(['caller', 'id', 'calls', 'time', 'failed', 'refused', 'top routes'], v.callers.slice(0, ROWS).map((c) => [c.label, c.id, count(c.calls), took(c.ms), pct(c.errors, c.calls), count(c.refused), c.routes.map((r) => `${r.route} ${count(r.calls)}`).join(', ')]), v.callers.length - ROWS));
   L.push('', '## Where the time goes', '', 'Each piece of work on average, by part.', '', ...table(['work', 'pieces', 'each', ...PARTS, 'own', 'statements'], v.split.slice(0, ROWS).map((s) => [s.work, count(s.count), took(s.ms / (s.count || 1)), ...[...PARTS, 'own' as const].map((k) => (s.parts[k] ? took(s.parts[k] / (s.count || 1)) : '-')), s.statements ? count(s.statements / (s.count || 1)) : '-']), v.split.length - ROWS));
   L.push('', '## Slowest calls', '', ...table(['at (UTC)', 'kind', 'name', 'caller', 'took', 'status', 'parts'], v.slow.slice(0, ROWS).map((s) => [s.at.slice(0, 16), s.kind, s.name, s.caller, took(s.ms), s.status === null ? '-' : String(s.status), Object.entries(s.parts).filter(([, n]) => n > 0).map(([k, n]) => `${k} ${took(n)}`).join(', ')]), v.slow.length - ROWS));
@@ -89,6 +90,7 @@ export async function loadOutline(ctx: AppContext, p: Principal, w: Window | und
     n('needs-a-look', loadSignals(v).length),
     n('routes', v.routes.length),
     n('agent-tools', v.tools.length),
+    n('refusals', v.refusals.length),
     n('callers', v.callers.length),
     n('where-the-time-goes', v.split.length),
     n('slowest-calls', v.slow.length),

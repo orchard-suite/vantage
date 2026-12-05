@@ -6,6 +6,7 @@
  * to the hourly ledger and, by the minute, to the metrics (VAN-6005).
  */
 import { Loader } from './loader.ts';
+import { reasonOf } from './refusals.ts';
 import type { Db } from '../db/db.ts';
 import type { Logger } from '../log.ts';
 import { createLoadMetrics, type LoadMetrics } from '../metrics.ts';
@@ -38,6 +39,8 @@ export interface ToolEnd {
   readonly ms: number;
   readonly error: boolean;
   readonly chars: number;
+  /** A refused call's first line, which says why. */
+  readonly refusal?: string;
 }
 
 export interface JobEnd {
@@ -114,6 +117,7 @@ export class Load {
   /** An agent tool call inside a request: counted by tool, and the request's parts are the tool's. */
   tool(work: Work | undefined, t: ToolEnd): void {
     this.ledger.note('tool', t.tool, { calls: 1, ms: t.ms, time: t.ms, peak: t.ms, errors: t.error ? 1 : 0, bytes: t.chars });
+    if (t.error) this.ledger.note('refusal', `${t.tool}\t${reasonOf(t.refusal ?? '')}`, { calls: 1 });
     this.metrics.tool.record(t.ms / 1000, { tool: t.tool, outcome: t.error ? 'error' : 'ok' });
     if (work) work.name = `tool:${t.tool}`;
   }
