@@ -12,7 +12,7 @@ import { createSpaces } from '../../hub/src/web/create-model.ts';
 import { errorWords, signInUrl } from '../../hub/src/web/page-error-words.ts';
 import { PERSON_EVENTS_PATH } from '../../hub/src/web/app-paths.ts';
 import { readerZone } from '../../hub/src/web/prefs-script.ts';
-import { fetchPage, send, type Fetched } from './lib/api.ts';
+import { fetchPage, pageKey, send, type Fetched } from './lib/api.ts';
 import { refreshFrame, useFrame, type FrameModel } from './lib/frame.ts';
 import { settle, useHere } from './lib/router.ts';
 import { pageFailed, pageShown } from './lib/telemetry.ts';
@@ -30,7 +30,6 @@ const SETTLE_MS = 300;
 /** Wider than this, the Spaces panel sits beside the page and is remembered; narrower, it is a sheet over it. */
 const WIDE = 1100;
 
-export const pageKey = (href: string): readonly ['page', string] => ['page', href];
 
 /** Whether a key press belongs to a field the reader is typing in. */
 const typing = (t: EventTarget | null): boolean => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));

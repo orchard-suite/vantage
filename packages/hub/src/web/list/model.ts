@@ -1,29 +1,68 @@
 /**
- * What the list engine draws (VAN-5017): rows of any kind (items, records,
- * documents, standards, runs) as a source describes them, and the display
- * that says how. A source owns its data and its words: each row brings its
- * mark, its title, its cells already drawn, and the group it falls in under
- * each grouping. The engine owns the layout of every view, so a list, a
- * board, and a table look and behave the same whatever they hold.
+ * What the list engine draws (VAN-5017): rows of any kind as a source
+ * describes them, and the display that says how. A source owns its data and
+ * its words: each row brings its ring, its title, a cell per property, and
+ * the group it falls in under each grouping. The engine owns the layout of
+ * every view (the app's list views), so a list, a board, and a table look
+ * and behave the same whatever they hold. Every part is data, never HTML,
+ * so the page in the browser draws it. Pure.
  */
+import type { ItemState } from '../../tracking/state.ts';
+import type { Prose } from '../desk-stage-model.ts';
 import type { Choice, DisplayOptions, ViewId } from './display.ts';
+
+/** A ring's class: the state class of an item. */
+export type RowClass = ItemState['class'];
+
+/** A mark beside a group's name or as a card's face: a ring, a person, an agent, or nobody. */
+export type Mark =
+  | { readonly kind: 'ring'; readonly cls: RowClass }
+  | { readonly kind: 'person'; readonly who: string }
+  | { readonly kind: 'agent'; readonly who: string; readonly live: boolean }
+  | { readonly kind: 'nobody' };
+
+/** One property's cell on a row, a card, or a table. */
+export type Cell =
+  /** Words in a quiet cell: a size, a label's value, a day. `icon` leads it. */
+  | { readonly kind: 'text'; readonly text: string; readonly tone?: 'size' | 'tag'; readonly title?: string; readonly icon?: 'clock' }
+  /** A person's face and name. */
+  | { readonly kind: 'person'; readonly who: string }
+  /** An agent's face and name; live while it beats. */
+  | { readonly kind: 'agent'; readonly who: string; readonly live: boolean }
+  /** Nobody, with its empty face. */
+  | { readonly kind: 'nobody' }
+  /** A face alone, for a dense row or a card. */
+  | { readonly kind: 'face'; readonly mark: Mark }
+  /** A pill for a date that needs a look: overdue, due soon. */
+  | { readonly kind: 'pill'; readonly tone: 'bad' | 'warn'; readonly text: string; readonly title: string }
+  /** A key chip. */
+  | { readonly kind: 'key'; readonly key: string }
+  /** What it waits on, flagged. */
+  | { readonly kind: 'waits'; readonly keys: readonly string[] };
+
+/** The quiet line under a row's title. */
+export type RowSub =
+  /** An agent at work on it: its step, how long it has run, and what it has cost. */
+  | { readonly kind: 'working'; readonly step: string; readonly took: string; readonly spend?: string }
+  /** The run on it, in words, live. */
+  | { readonly kind: 'run'; readonly text: string }
+  | { readonly kind: 'text'; readonly text: string };
 
 /** One row: a thing the list shows. */
 export interface ListRow {
   readonly key: string;
   readonly title: string;
-  /** Its page; the peek loads it with ?pane=1. */
+  /** Its page; the peek draws it. */
   readonly href: string;
-  /** Its mark, drawn: a ring, a seal, a face. */
-  readonly mark: string;
-  /** Its key, drawn as a key chip. */
-  readonly chip: string;
-  /** One quiet line under the title, drawn: the step an agent is on, what it waits on. */
-  readonly sub?: string;
-  /** Each property's cell, drawn, by property id; a property with no cell shows nothing. */
-  readonly cells: Readonly<Record<string, string>>;
+  /** Its ring. */
+  readonly cls: RowClass;
+  /** Its key chip's hover card line: its state in words. */
+  readonly line: string;
+  readonly sub?: RowSub;
+  /** Each property's cell, by property id; a property with no cell shows nothing. */
+  readonly cells: Readonly<Record<string, Cell>>;
   /** A shorter cell for a dense row or a card, by property id: a face alone where the table writes the name. */
-  readonly brief?: Readonly<Record<string, string>>;
+  readonly brief?: Readonly<Record<string, Cell>>;
   /** The group it falls in under each grouping, by grouping id. */
   readonly groups: Readonly<Record<string, string>>;
   /** Its parent's key, for the tree. */
@@ -38,13 +77,12 @@ export interface ListRow {
 export interface Group {
   readonly id: string;
   readonly text: string;
-  /** Its mark, drawn. */
-  readonly mark?: string;
+  readonly mark?: Mark;
   /** How many rows it holds in all, when that is more than the list shows. */
   readonly count?: number;
   /** Its limit on work in flight, and how many items of the kind are in it now, whatever the list narrows to (VAN-3043). */
   readonly limit?: { readonly most: number; readonly now: number };
-  /** A line under its head: what its column shows, as a query. */
+  /** A line under its head: what its column shows. */
   readonly note?: string;
   /** Dropping a row here changes the row: the call the page makes, or the calls, for a cell of a column and a lane. */
   readonly drop?: Drop | readonly Drop[];
@@ -68,6 +106,21 @@ export interface Prop extends Choice {
   readonly track?: string;
 }
 
+/** Where the roadmap surface mounts, for a view the engine does not lay out itself: the kind, the look, the filters, and the live stream. */
+export interface RoadmapMount {
+  readonly kind: string;
+  readonly title: string;
+  readonly look: 'lanes' | 'timeline' | 'path';
+  readonly query: Readonly<Record<string, string>>;
+  /** Where the surface keeps the look a reader picked. */
+  readonly memory: string;
+  readonly events?: string;
+  /** Rows carry a box for the acts on many. */
+  readonly pick: boolean;
+  /** It keeps its look: the page's own tabs pick it. */
+  readonly fixed: boolean;
+}
+
 /** Everything a list hands the engine. */
 export interface ListSource {
   /** What the views are of, for screen readers: "Views of BCN". */
@@ -84,12 +137,29 @@ export interface ListSource {
   readonly pick: boolean;
   /** A board's cells make an item of this kind in place, with the cell's values (VAN-3043); absent where the reader may not write. */
   readonly add?: { readonly kind: string; readonly start: string };
-  /** The order a drag writes: only a list in its hand order takes one. */
-  readonly ranked: (order: string) => boolean;
-  /** What draws a view the engine does not lay out itself: the timeline and the path. */
-  readonly mount?: (view: ViewId) => string;
-  /** What the list says when nothing matches, as HTML. */
-  readonly empty: string;
-  /** Where the rest is when the list shows a page: a sentence, as HTML. */
+  /** The display's order is one a drag writes: only a list in its hand order takes one. */
+  readonly ranked: boolean;
+  /** What draws the timeline and the path: the roadmap surface. */
+  readonly mount?: Readonly<Partial<Record<ViewId, RoadmapMount>>>;
+  /** What the list says when nothing matches. */
+  readonly empty: Prose;
+  /** Where the rest is when the list shows a page. */
   readonly more?: string;
+}
+
+/** The cells a list row draws, each in the grid column of its own name (look.ts). */
+export const ROW_CELLS = ['pick', 'grip', 'num', 'mark', 'key', 'title', 'props'] as const;
+export type RowCell = (typeof ROW_CELLS)[number];
+
+/** The rows of each group of a grouping, in the grouping's order; a grouping of none is one group of all. */
+export function grouped(rows: readonly ListRow[], g: Grouping | undefined): { group: Group; rows: ListRow[] }[] {
+  if (!g) return [{ group: { id: 'all', text: 'All' }, rows: [...rows] }];
+  const by = new Map<string, ListRow[]>(g.groups.map((x) => [x.id, []]));
+  for (const r of rows) {
+    const id = r.groups[g.id] ?? '';
+    if (!by.has(id)) by.set(id, []);
+    by.get(id)!.push(r);
+  }
+  const known = new Map(g.groups.map((x) => [x.id, x]));
+  return [...by].map(([id, rs]) => ({ group: known.get(id) ?? { id, text: id || 'None' }, rows: rs }));
 }

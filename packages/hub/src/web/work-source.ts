@@ -9,14 +9,10 @@
  */
 import type { KindDef, KindRow } from '../tracking/kinds.ts';
 import type { Row } from '../tracking/read.ts';
-import { escapeHtml } from './html.ts';
-import { ico } from './icons.ts';
-import { ring } from './marks.ts';
-import { agentFace, keyChip, nobody, nobodyFace, personFace } from './grammar.ts';
 import { nameOf } from './people.ts';
-import { duePill, itemUrl } from './work-views.ts';
+import { itemUrl } from './work-views.ts';
 import type { Choice, DisplayOptions, ViewId } from './list/display.ts';
-import type { Group, Grouping, ListRow, Prop } from './list/model.ts';
+import type { Cell, Group, Grouping, ListRow, Mark, Prop, RowSub } from './list/model.ts';
 import { readsDue } from '../tracking/due.ts';
 import { tookText } from '../tracking/runs-text.ts';
 
@@ -32,9 +28,9 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 /** A day as a dense cell says it: Dec 3. */
 export const shortDay = (day: string): string => (/^\d{4}-\d{2}-\d{2}/.test(day) ? `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}` : day);
 
-const first = (name: string): string => nameOf(name).split(/\s+/)[0] ?? name;
-const cell = (cls: string, html: string, title?: string): string => `<span class="cell ${cls}"${title ? ` title="${escapeHtml(title)}"` : ''}>${html}</span>`;
-const face = (raw: string | undefined): string => (raw ? `<span class="who-line">${personFace(raw, 'sm')}<span>${escapeHtml(first(raw))}</span></span>` : nobody());
+const text = (t: string, more: Omit<Extract<Cell, { kind: 'text' }>, 'kind' | 'text'> = {}): Cell => ({ kind: 'text', text: t, ...more });
+const face = (raw: string | undefined): Cell => (raw ? { kind: 'person', who: raw } : { kind: 'nobody' });
+const ring = (cls: Row['class']): Mark => ({ kind: 'ring', cls });
 
 const CLASSES: readonly { readonly id: Row['class']; readonly text: string }[] = [
   { id: 'not-started', text: 'Not started' },
@@ -75,8 +71,8 @@ const choiceLabels = (k: KindDef | undefined) => labelsOf(k).filter((l) => l.typ
 /** The groupings a list of a kind can make, with the groups of each; counts by state come from the page's own count. */
 export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], opts: { readonly stateCounts?: Readonly<Record<string, number>>; readonly stateTotals?: Readonly<Record<string, number>>; readonly stateMore?: (state: string) => string; readonly weekNote?: string }): Grouping[] {
   const seen = (f: (r: ItemRow) => string): Group[] => [...new Set(rows.map(f))].filter(Boolean).sort().map((v) => ({ id: v, text: v }));
-  const owners = seen((r) => r.owner ?? '').map((g) => ({ ...g, mark: personFace(g.id, 'sm'), text: nameOf(g.id) }));
-  const holders = seen((r) => r.agent ?? r.holders[0] ?? '').map((g) => ({ ...g, mark: rows.some((r) => r.agent === g.id) ? agentFace(g.id, false, 'sm') : personFace(g.id, 'sm'), text: rows.some((r) => r.agent === g.id) ? g.id : nameOf(g.id) }));
+  const owners = seen((r) => r.owner ?? '').map((g): Group => ({ ...g, mark: { kind: 'person', who: g.id }, text: nameOf(g.id) }));
+  const holders = seen((r) => r.agent ?? r.holders[0] ?? '').map((g): Group => (rows.some((r) => r.agent === g.id) ? { ...g, mark: { kind: 'agent', who: g.id, live: false } } : { ...g, mark: { kind: 'person', who: g.id }, text: nameOf(g.id) }));
   const nobodyGroup: Group = { id: '', text: 'Nobody' };
   const states: Grouping | undefined = k && {
     id: 'state',
@@ -95,6 +91,9 @@ export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], 
   return [states ?? classes, { id: 'owner', text: 'Owner', groups: [...owners, nobodyGroup] }, { id: 'holder', text: 'Holder', groups: [...holders, nobodyGroup] }, ...labels, ...(k ? [] : [{ id: 'kind', text: 'Kind', groups: kinds }]), { id: 'none', text: 'None', groups: [] }];
 }
 
+/** A pill for an item overdue or due soon; none for one that is neither. */
+export const duePillOf = (r: Pick<Row, 'due'>): Cell | undefined => (r.due?.overdue ? { kind: 'pill', tone: 'bad', text: 'Overdue', title: `Due ${r.due.date}` } : r.due?.soon ? { kind: 'pill', tone: 'warn', text: 'Due soon', title: `Due ${r.due.date}` } : undefined);
+
 /** What the list shows of an item: its mark, key, title, the line under it, and a cell per property. */
 export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly KindRow[] = []): ListRow {
   const href = itemUrl(r.workspace, r.key);
@@ -104,36 +103,37 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
   const cols = r.columns ?? {};
   const parent = cols['parent'] && cols['parent'] !== 'none' ? cols['parent'] : undefined;
   const waits = cols['waits-on'] && cols['waits-on'] !== 'none' ? cols['waits-on'].split(', ') : [];
-  const holder = r.agent ? `<span class="who-line">${agentFace(r.agent, r.beats === true, 'sm')}<span>${escapeHtml(r.agent)}</span></span>` : face(r.holders[0]);
-  const cells: Record<string, string> = {
-    state: cell('', escapeHtml(stateText)),
+  const holder: Cell = r.agent ? { kind: 'agent', who: r.agent, live: r.beats === true } : face(r.holders[0]);
+  const cells: Record<string, Cell> = {
+    state: text(stateText),
     owner: face(r.owner),
     holder,
-    updated: cell('', escapeHtml(shortDay(r.updated)), `Changed ${r.updated}`),
-    ...(r.due ? { due: duePill(r) || cell('', escapeHtml(shortDay(r.due.date))) } : {}),
-    ...(r.forecast ? { forecast: cell('', `${ico('clock', 12)}${escapeHtml(shortDay(r.forecast.p50))}`, `50% by ${r.forecast.p50}, 85% by ${r.forecast.p85}`) } : {}),
-    ...(parent ? { parent: keyChip(parent) } : {}),
-    ...(cols['parts'] && cols['parts'] !== 'none' ? { parts: cell('', escapeHtml(cols['parts'])) } : {}),
-    ...(waits.length ? { waits: cell('bad tag', `${ico('flag', 12)}waits on ${waits.map((w) => keyChip(w)).join(', ')}`) } : {}),
-    kind: keyChip(r.key.slice(0, r.key.lastIndexOf('-'))),
+    updated: text(shortDay(r.updated), { title: `Changed ${r.updated}` }),
+    ...(r.due ? { due: duePillOf(r) ?? text(shortDay(r.due.date)) } : {}),
+    ...(r.forecast ? { forecast: text(shortDay(r.forecast.p50), { icon: 'clock', title: `50% by ${r.forecast.p50}, 85% by ${r.forecast.p85}` }) } : {}),
+    ...(parent ? { parent: { kind: 'key', key: parent } } : {}),
+    ...(cols['parts'] && cols['parts'] !== 'none' ? { parts: text(cols['parts']) } : {}),
+    ...(waits.length ? { waits: { kind: 'waits', keys: waits } } : {}),
+    kind: { kind: 'key', key: r.key.slice(0, r.key.lastIndexOf('-')) },
   };
-  const brief = { holder: r.agent ? agentFace(r.agent, r.beats === true, 'sm') : r.holders[0] ? personFace(r.holders[0], 'sm') : nobodyFace('sm'), owner: r.owner ? personFace(r.owner, 'sm') : nobodyFace('sm') };
+  const faceOf = (who: string | undefined): Cell => ({ kind: 'face', mark: who ? { kind: 'person', who } : { kind: 'nobody' } });
+  const brief: Record<string, Cell> = { holder: r.agent ? { kind: 'face', mark: { kind: 'agent', who: r.agent, live: r.beats === true } } : faceOf(r.holders[0]), owner: faceOf(r.owner) };
   for (const l of labelsOf(k)) {
     const v = r.labels[l.name];
     if (v === undefined || v === null || l.name === 'due') continue;
-    cells[`l-${l.name}`] = cell(l.name === 'size' ? 'size' : 'tag', escapeHtml(String(v)), `${l.title ?? l.name}: ${String(v)}`);
+    cells[`l-${l.name}`] = text(String(v), { tone: l.name === 'size' ? 'size' : 'tag', title: `${l.title ?? l.name}: ${String(v)}` });
   }
   const groups: Record<string, string> = { state: r.state, class: r.class, owner: r.owner ?? '', holder: r.agent ?? r.holders[0] ?? '', kind: r.key.slice(0, r.key.lastIndexOf('-')) };
   for (const l of choiceLabels(k)) groups[`l-${l.name}`] = r.labels[l.name] === undefined || r.labels[l.name] === null ? '' : String(r.labels[l.name]);
   // An agent at work shows its step, its time, and its spend, as its Floor card does (VAN-5017).
   const w = r.working;
-  const sub = w ? `<span class="run-line"><span class="live-line">${escapeHtml(w.step ?? 'Working')}</span><span>${escapeHtml(tookText(w.ms))}</span>${w.spend ? `<span>${escapeHtml(w.spend)} spent</span>` : ''}</span>` : r.run ? `<span class="live-line">${escapeHtml(r.run)}</span>` : r.resume ? escapeHtml(r.resume) : undefined;
+  const sub: RowSub | undefined = w ? { kind: 'working', step: w.step ?? 'Working', took: tookText(w.ms), ...(w.spend ? { spend: w.spend } : {}) } : r.run ? { kind: 'run', text: r.run } : r.resume ? { kind: 'text', text: r.resume } : undefined;
   return {
     key: r.key,
     title: r.title,
     href,
-    mark: ring(r.class),
-    chip: keyChip(r.key, href, { title: r.title, mark: { ring: r.class }, line: stateText }),
+    cls: r.class,
+    line: stateText,
     ...(sub ? { sub } : {}),
     cells,
     brief,

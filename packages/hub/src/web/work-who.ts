@@ -8,9 +8,9 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { agentLabel } from '../auth/agents.ts';
-import { agentFace, personFace } from './grammar.ts';
 import { nameOf } from './people.ts';
 import type { FilterMenu } from './work-bulk.ts';
+import type { Mark } from './list/model.ts';
 
 /** The most people and agents a menu lists. */
 const MOST = 30;
@@ -69,19 +69,21 @@ export function whoMenus(who: Who, query: string | undefined, href: (query: stri
   const agent = valueOf(query, 'agent');
   const ownerTo = (put?: string): string => href(withClause(query, ['owner', 'delegated'], put));
   const holderTo = (put?: string): string => href(withClause(query, ['holder', 'agent'], put));
-  const agentFaceOf = (a: Who['agents'][number]): string => agentFace(a.label, a.live, 'sm');
+  const agentFaceOf = (a: Who['agents'][number]): Mark => ({ kind: 'agent', who: a.label, live: a.live });
+  const agents: Mark = { kind: 'agent', who: 'agents', live: false };
+  const person = (name: string): Mark => ({ kind: 'person', who: name });
   return {
     owner: [
       { label: 'Any owner', href: ownerTo(), checked: !owner && !delegated },
       { label: 'Me', href: ownerTo('owner: me'), checked: owner === 'me' },
-      ...who.people.map((x) => ({ label: nameOf(x.name), href: ownerTo(`owner: ${x.email}`), checked: owner === x.email, lead: personFace(x.name, 'sm') })),
-      { label: 'Given to agents', href: ownerTo('delegated: yes'), checked: delegated === 'yes', lead: agentFace('agents', false, 'sm') },
+      ...who.people.map((x) => ({ label: nameOf(x.name), href: ownerTo(`owner: ${x.email}`), checked: owner === x.email, lead: person(x.name) })),
+      { label: 'Given to agents', href: ownerTo('delegated: yes'), checked: delegated === 'yes', lead: agents },
       { label: 'Nobody', href: ownerTo('owner: none'), checked: owner === 'none' },
     ],
     holder: [
       { label: 'Anyone', href: holderTo(), checked: !holder && !agent },
-      ...who.people.map((x) => ({ label: nameOf(x.name), href: holderTo(`holder: ${x.email}`), checked: holder === x.email, lead: personFace(x.name, 'sm') })),
-      { label: 'Any agent', href: holderTo('agent: any'), checked: agent === 'any', lead: agentFace('agents', false, 'sm') },
+      ...who.people.map((x) => ({ label: nameOf(x.name), href: holderTo(`holder: ${x.email}`), checked: holder === x.email, lead: person(x.name) })),
+      { label: 'Any agent', href: holderTo('agent: any'), checked: agent === 'any', lead: agents },
       ...who.agents.map((a) => ({ label: a.label, href: holderTo(`agent: ${a.value}`), checked: agent === a.value, lead: agentFaceOf(a) })),
       { label: 'No agent', href: holderTo('agent: none'), checked: agent === 'none' },
       { label: 'Nobody', href: holderTo('holder: none'), checked: holder === 'none' },

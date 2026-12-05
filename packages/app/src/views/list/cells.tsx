@@ -1,0 +1,116 @@
+/**
+ * The pieces a row of the list engine is made of (list/model.ts): a mark,
+ * a property's cell, the line under a title, and a row's properties in the
+ * display's order, each in its brief form where a dense row or a card asks.
+ */
+import type { Display } from '../../../../hub/src/web/list/display.ts';
+import type { Cell, ListRow, Mark, RowSub } from '../../../../hub/src/web/list/model.ts';
+import { Icon } from '../../kit/icon.tsx';
+import { AgentFace, KeyChip, Nobody, NobodyFace, PersonFace, Ring } from '../../kit/marks.tsx';
+import { nameOf } from '../../lib/people.ts';
+
+export function MarkView({ m }: { readonly m: Mark }) {
+  switch (m.kind) {
+    case 'ring':
+      return <Ring cls={m.cls} />;
+    case 'person':
+      return <PersonFace who={m.who} size="sm" />;
+    case 'agent':
+      return <AgentFace label={m.who} live={m.live} size="sm" />;
+    case 'nobody':
+      return <NobodyFace size="sm" />;
+  }
+}
+
+/** A person's face and first name: a row has room for no more. */
+function FirstName({ who }: { readonly who: string }) {
+  const name = nameOf(who);
+  return (
+    <span className="who-line">
+      <PersonFace who={who} size="sm" />
+      <span>{name.split(/\s+/)[0] ?? name}</span>
+    </span>
+  );
+}
+
+export function CellView({ c }: { readonly c: Cell }) {
+  switch (c.kind) {
+    case 'text':
+      return (
+        <span className={`cell${c.tone ? ` ${c.tone}` : ''}`} {...(c.title ? { title: c.title } : {})}>
+          {c.icon ? <Icon name={c.icon} size={12} /> : null}
+          {c.text}
+        </span>
+      );
+    case 'person':
+      return <FirstName who={c.who} />;
+    case 'agent':
+      return (
+        <span className="who-line">
+          <AgentFace label={c.who} live={c.live} size="sm" />
+          <span>{c.who}</span>
+        </span>
+      );
+    case 'nobody':
+      return <Nobody />;
+    case 'face':
+      return <MarkView m={c.mark} />;
+    case 'pill':
+      return (
+        <span className={`pill ${c.tone}`} title={c.title}>
+          {c.text}
+        </span>
+      );
+    case 'key':
+      return <KeyChip k={c.key} />;
+    case 'waits':
+      return (
+        <span className="cell bad tag">
+          <Icon name="flag" size={12} />
+          waits on{' '}
+          {c.keys.map((k, i) => (
+            <span key={k}>
+              {i ? ', ' : ''}
+              <KeyChip k={k} />
+            </span>
+          ))}
+        </span>
+      );
+  }
+}
+
+export function SubLine({ s }: { readonly s: RowSub }) {
+  if (s.kind === 'working')
+    return (
+      <span className="ls-sub">
+        <span className="run-line">
+          <span className="live-line">{s.step}</span>
+          <span>{s.took}</span>
+          {s.spend ? <span>{s.spend} spent</span> : null}
+        </span>
+      </span>
+    );
+  if (s.kind === 'run')
+    return (
+      <span className="ls-sub">
+        <span className="live-line">{s.text}</span>
+      </span>
+    );
+  return <span className="ls-sub">{s.text}</span>;
+}
+
+/** The properties shown at the right of a row or on a card, in the display's order, each in its brief form where it has one; `only` keeps some, `except` leaves some out. */
+export function PropCells({ r, d, only, except }: { readonly r: ListRow; readonly d: Display; readonly only?: readonly string[]; readonly except?: readonly string[] }) {
+  const shown = d.props.filter((p) => (!only || only.includes(p)) && !except?.includes(p));
+  return (
+    <>
+      {shown.map((p) => {
+        const c = r.brief?.[p] ?? r.cells[p];
+        return c ? <CellView key={p} c={c} /> : null;
+      })}
+    </>
+  );
+}
+
+/** A row's key chip, with its hover card. */
+export const RowKey = ({ r }: { readonly r: ListRow }) => <KeyChip k={r.key} href={r.href} card={{ title: r.title, mark: { ring: r.cls }, line: r.line }} />;

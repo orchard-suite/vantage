@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
-import { itemPage, testApp } from '../testing.ts';
+import { itemPage, testApp, workPage } from '../testing.ts';
 
 const KIND = `title: Shop work
 kind:
@@ -130,10 +130,9 @@ describe('items through the doors', () => {
     const { t, me, hub } = await seeded();
     await hub.call('vantage_write', { writes: [{ address: 'SW', text: ITEM }] });
     const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
-    const tab = await (await t.app.request(`/w/${ws}?tab=work&kind=SW`, { headers: me.headers })).text();
-    expect(tab).toContain('SW-1');
-    expect(tab).toContain('Cache the price list');
-    expect(tab).toMatch(/<b>Open<\/b><span class="n">1</);
+    const tab = (await workPage(t, `/w/${ws}?tab=work&kind=SW`, me.headers)).list;
+    expect(tab?.source.rows.map((r) => [r.key, r.title, r.groups['state']])).toEqual([['SW-1', 'Cache the price list', 'open']]);
+    expect(tab?.source.groupings.find((g) => g.id === 'state')?.groups.find((g) => g.id === 'open')?.text).toBe('Open');
     const page = await t.app.request(`/w/${ws}/work/SW-1`, { headers: me.headers });
     expect(page.status).toBe(200);
     const item = await itemPage(t, `/w/${ws}/work/SW-1`, me.headers);

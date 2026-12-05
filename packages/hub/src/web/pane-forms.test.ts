@@ -2,7 +2,6 @@ import { describe, expect, it } from 'bun:test';
 import { RULE_SCRIPT } from './decisions-page.ts';
 import { LIBRARY_SCRIPT } from './library.ts';
 import { COMMENT_SCRIPT } from './record-page.ts';
-import { WORK_SCRIPT } from './work-page.ts';
 
 type Listener = (e: FakeEvent) => unknown;
 type FakeEvent = { target: FakeForm; preventDefault: () => void };
@@ -41,19 +40,13 @@ function page(...scripts: string[]) {
 
 describe('forms a peek loads after the page', () => {
   it('accepts a record from the pane once, with the ruling body', async () => {
-    const p = page(LIBRARY_SCRIPT, RULE_SCRIPT, WORK_SCRIPT, COMMENT_SCRIPT);
+    const p = page(LIBRARY_SCRIPT, RULE_SCRIPT, COMMENT_SCRIPT);
     await p.submit(['form[data-rule]'], ['dec-ruling'], { api: '/api/v1/decisions/SHOP-2001/rule', rule: 'accept' });
     expect(p.posts).toEqual([{ url: '/api/v1/decisions/SHOP-2001/rule', body: { accept: true } }]);
   });
 
-  it('moves an item from the pane once, with the move body', async () => {
-    const p = page(LIBRARY_SCRIPT, RULE_SCRIPT, WORK_SCRIPT, COMMENT_SCRIPT);
-    await p.submit(['form.work-move'], ['work-move'], { api: '/api/v1/items/SHOP-1/move', to: 'done' });
-    expect(p.posts).toEqual([{ url: '/api/v1/items/SHOP-1/move', body: { to: 'done' } }]);
-  });
-
   it('comments on a record from the pane once, with the comment body', async () => {
-    const p = page(LIBRARY_SCRIPT, RULE_SCRIPT, WORK_SCRIPT, COMMENT_SCRIPT);
+    const p = page(LIBRARY_SCRIPT, RULE_SCRIPT, COMMENT_SCRIPT);
     await p.submit(['form.dec-say'], ['dec-say'], { api: '/api/v1/decisions/SHOP-2001/comments' });
     expect(p.posts).toEqual([{ url: '/api/v1/decisions/SHOP-2001/comments', body: { text: 'Looks right.' } }]);
   });

@@ -11,7 +11,7 @@ import { read } from '../text/read.ts';
 import { patch, write } from '../text/change.ts';
 import { claim } from '../tracking/work.ts';
 import { workTabModel } from '../web/work-model.ts';
-import { workTab } from '../web/work-page.ts';
+import { workView } from '../web/work-page.ts';
 import { requireWorkspace } from '../authz.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import { placeInLineup } from './lineup.ts';
@@ -192,7 +192,7 @@ describe("a department workspace's Work tab", () => {
     expect(m.error).toBeUndefined();
     expect(m.all?.steer).toBe('dept');
     expect(m.matched).toBe(10);
-    expect(m.lineupMount).toContain(JSON.stringify({ query: 'scope: dept state: open sort: lineup' }).replaceAll('"', '&quot;'));
+    expect(m.lineupMount?.query).toEqual({ query: 'scope: dept state: open sort: lineup' });
     // The person's own scope wins over the department's.
     const own = await workTabModel(s.t.ctx, s.head.principal, kinds, { look: 'lineup', query: 'scope: p1' }, ws);
     expect(own.error).toBeUndefined();
@@ -213,9 +213,7 @@ describe("a department workspace's Work tab", () => {
     const m = await workTabModel(s.t.ctx, s.head.principal, kinds, { look: 'lineup' }, ws);
     expect(m.error).toBeUndefined();
     expect(m.lineupMount).toBeUndefined();
-    const html = workTab(ws, m);
-    expect(html).toContain('No order set for dept');
-    expect(html).toContain('An admin can set one.');
-    expect(html).not.toContain('name the scope with scope:');
+    // The page says no order is set for the department, and that an admin can set one.
+    expect(workView(ws, m).lineup).toEqual({ dept: 'dept' });
   });
 });

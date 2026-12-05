@@ -7,13 +7,9 @@
  * display, kept in the space's settings.
  */
 import { z } from 'zod';
+import { DENSITIES, VIEWS, type ViewId } from './views.ts';
 
-export const VIEWS = ['list', 'board', 'backlog', 'timeline', 'path', 'table', 'tree'] as const;
-export type ViewId = (typeof VIEWS)[number];
-export const isView = (v: string | undefined): v is ViewId => (VIEWS as readonly string[]).includes(v ?? '');
-
-export const DENSITIES = ['comfortable', 'compact'] as const;
-export type Density = (typeof DENSITIES)[number];
+export { VIEWS, isView, DENSITIES, type ViewId, type Density } from './views.ts';
 
 const Id = z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/);
 

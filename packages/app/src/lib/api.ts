@@ -14,6 +14,12 @@ export function setCsrf(token: string | undefined): void {
   csrf = token;
 }
 
+/** The session's CSRF token, for a bundle the app mounts that writes on its own. */
+export const csrfToken = (): string | undefined => csrf;
+
+/** A page's place in the cache of models: the page shown and a peek read the same one. */
+export const pageKey = (href: string): readonly ['page', string] => ['page', href];
+
 /** A refusal from the hub: its status and its words. */
 export class Refused extends Error {
   constructor(

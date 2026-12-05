@@ -32,6 +32,7 @@ import { follow } from './models/model.ts';
 import { MODELS } from './models/models.ts';
 import { buildDesks, markMoved } from './models/desk.ts';
 import type { ItemModel } from './web/item-model.ts';
+import type { WorkView } from './web/work-page.ts';
 import { PAGE_HEADER } from './web/app-paths.ts';
 import type { PageModel } from './web/app-page.ts';
 import type { FrameModel } from './web/frame-model.ts';
@@ -328,6 +329,11 @@ export async function pageModel<K extends ViewKind>(t: Pick<TestApp, 'app'>, pat
 /** An item's page as the app draws it. */
 export async function itemPage(t: Pick<TestApp, 'app'>, path: string, headers: Record<string, string>): Promise<ItemModel> {
   return (await pageModel(t, path, headers, 'item')).view.item;
+}
+
+/** A space's Work tab as the app draws it. */
+export async function workPage(t: Pick<TestApp, 'app'>, path: string, headers: Record<string, string>): Promise<WorkView> {
+  return (await pageModel(t, path, headers, 'work')).view.work;
 }
 
 /** The page and frame a browser's first load carries in the app shell. */

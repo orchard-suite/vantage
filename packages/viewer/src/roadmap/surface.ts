@@ -65,6 +65,7 @@ export class RoadmapSurface {
   private readAt = 0;
   private reading = 0;
   private openKey: string | undefined;
+  private readonly ticker: ReturnType<typeof setInterval>;
 
   constructor(
     private readonly source: RoadmapSource,
@@ -92,7 +93,13 @@ export class RoadmapSurface {
       if (e.key === 'Escape' && !this.sheet.hidden) this.closeSheet();
     });
     // How fresh it reads, in words; only the words change, nothing moves.
-    setInterval(() => this.readAt && (this.fresh.textContent = ago(Date.now() - this.readAt)), 30_000);
+    this.ticker = setInterval(() => this.readAt && (this.fresh.textContent = ago(Date.now() - this.readAt)), 30_000);
+  }
+
+  /** Stops it: no more words on how fresh it reads, and a read in flight is dropped. */
+  close(): void {
+    clearInterval(this.ticker);
+    this.reading++;
   }
 
   /** Reads the items and draws them; a read that a newer one overtook is dropped. */

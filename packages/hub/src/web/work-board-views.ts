@@ -13,8 +13,6 @@ import type { KindRow } from '../tracking/kinds.ts';
 import { people } from '../tracking/read.ts';
 import { dayOf } from '../day.ts';
 import { boardViewsAt, keepBoardViews, orderedColumns, type BoardView } from '../prefs/board-views.ts';
-import { escapeHtml } from './html.ts';
-import { menuButton } from './grammar.ts';
 import { nameOf } from './people.ts';
 import type { Display, DisplayOptions } from './list/display.ts';
 import type { Group, Grouping, ListSource } from './list/model.ts';
@@ -85,7 +83,7 @@ export function foldColumns(src: ListSource, kind: KindRow, v: BoardView | undef
     const parts = c.states.map((s) => byState.get(s)).filter((g): g is Group => g !== undefined);
     const first = parts[0];
     const count = parts.every((g) => g.count !== undefined) ? parts.reduce((n, g) => n + (g.count ?? 0), 0) : undefined;
-    const holds = parts.length > 1 ? `Holds ${parts.map((g) => escapeHtml(g.text)).join(', ')}` : first?.note;
+    const holds = parts.length > 1 ? `Holds ${parts.map((g) => g.text).join(', ')}` : first?.note;
     // A column's own limit counts every item of the kind in its states; one state alone keeps that state's limit.
     const limit = c.limit !== undefined ? { most: c.limit, now: c.states.reduce((n, s) => n + (totals[s] ?? 0), 0) } : parts.length === 1 ? first?.limit : undefined;
     return { id, text: c.name, ...(first?.mark ? { mark: first.mark } : {}), ...(count !== undefined ? { count } : {}), ...(limit ? { limit } : {}), ...(holds ? { note: holds } : {}), ...(first?.drop ? { drop: first.drop } : {}), ...(parts.length && parts.every((g) => g.folded) ? { folded: true } : {}), ...(parts.length === 1 && first?.more ? { more: first.more } : {}) };
@@ -98,15 +96,30 @@ export function foldColumns(src: ListSource, kind: KindRow, v: BoardView | undef
   };
 }
 
+/** The bar above a board, as the page draws it: the view picker, Mine, what the open view is, and an author's save and remove. */
+export interface BoardBar {
+  readonly label: string;
+  readonly views: readonly { readonly label: string; readonly href: string }[];
+  readonly mine: { readonly href: string; readonly on: boolean };
+  readonly said: string;
+  /** Where an author saves the board as it stands as a view, and what it saves. */
+  readonly save?: { readonly api: string; readonly now: { readonly query?: string; readonly lanes?: string; readonly props: readonly string[]; readonly order: string } };
+  readonly remove?: { readonly url: string; readonly name: string };
+  /** The view the address opened, for the page to remember as the reader's next. */
+  readonly remember?: string;
+}
+
 /** The bar above a board: the view picker, Mine, and an author's save and remove. */
-export function boardViewsBar(bv: BoardViews, href: (keep: { bv?: string; mine?: string }) => string, now: { readonly query?: string | undefined; readonly lanes: string; readonly props: readonly string[]; readonly order: string }): string {
+export function boardBar(bv: BoardViews, href: (keep: { bv?: string; mine?: string }) => string, now: { readonly query?: string | undefined; readonly lanes: string; readonly props: readonly string[]; readonly order: string }): BoardBar {
   const a = bv.active;
-  const items = [{ label: 'Whole board', href: href({ bv: 'all', ...(bv.mine ? { mine: '1' } : {}) }) }, ...bv.views.map((v) => ({ label: v.name, href: href({ bv: v.id, ...(bv.mine ? { mine: '1' } : {}) }) }))];
-  const pick = menuButton({ label: `View: ${a ? a.name : 'Whole board'}`, items, ariaLabel: 'Shared views of this board', align: 'left' });
-  const mine = `<a class="chip" href="${escapeHtml(href({ ...(a ? { bv: a.id } : { bv: 'all' }), ...(bv.mine ? {} : { mine: '1' }) }))}" aria-pressed="${bv.mine}">Mine</a>`;
-  const said = a ? `<span class="bv-said">Shared by everyone here. Made by ${escapeHtml(a.byName)}${a.opened ? `, last opened ${escapeHtml(a.opened)}` : ''}.</span>` : '<span class="bv-said">All items. Saved views are shared.</span>';
-  const save = bv.api ? `<button type="button" class="btn sm" data-bv-save="${escapeHtml(bv.api)}" data-bv-now="${escapeHtml(JSON.stringify({ ...(now.query ? { query: now.query } : {}), ...(now.lanes !== 'none' ? { lanes: now.lanes } : {}), props: now.props, order: now.order }))}">Save as a view</button>` : '';
-  const remove = bv.api && a ? `<button type="button" class="btn sm" data-bv-remove="${escapeHtml(`${bv.api}/views/${a.id}`)}" data-bv-name="${escapeHtml(a.name)}">Remove view</button>` : '';
-  const remember = bv.remember ? ` data-remember-board="${escapeHtml(bv.remember)}"` : '';
-  return `<div class="bv-bar" role="group" aria-label="Board views"${remember}>${pick}${mine}${said}<span class="sp"></span>${save}${remove}</div>`;
+  const views = [{ label: 'Whole board', href: href({ bv: 'all', ...(bv.mine ? { mine: '1' } : {}) }) }, ...bv.views.map((v) => ({ label: v.name, href: href({ bv: v.id, ...(bv.mine ? { mine: '1' } : {}) }) }))];
+  return {
+    label: `View: ${a ? a.name : 'Whole board'}`,
+    views,
+    mine: { href: href({ ...(a ? { bv: a.id } : { bv: 'all' }), ...(bv.mine ? {} : { mine: '1' }) }), on: bv.mine },
+    said: a ? `Shared by everyone here. Made by ${a.byName}${a.opened ? `, last opened ${a.opened}` : ''}.` : 'All items. Saved views are shared.',
+    ...(bv.api ? { save: { api: bv.api, now: { ...(now.query ? { query: now.query } : {}), ...(now.lanes !== 'none' ? { lanes: now.lanes } : {}), props: now.props, order: now.order } } } : {}),
+    ...(bv.api && a ? { remove: { url: `${bv.api}/views/${a.id}`, name: a.name } } : {}),
+    ...(bv.remember ? { remember: bv.remember } : {}),
+  };
 }

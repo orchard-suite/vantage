@@ -7,9 +7,10 @@
  * A board's columns are no layer's choice: they are the lifecycle
  * (VAN-3101), so every reader of a board sees the same columns.
  */
-import { isView, type Density, type PlaceDisplay, type ViewDisplay, type ViewId } from '../../prefs/display.ts';
+import type { PlaceDisplay, ViewDisplay } from '../../prefs/display.ts';
+import { isView, type Density, type ViewId } from '../../prefs/views.ts';
 
-export { VIEWS, isView, type ViewId, type Density } from '../../prefs/display.ts';
+export { VIEWS, isView, type ViewId, type Density } from '../../prefs/views.ts';
 
 export const VIEW_TEXT: Record<ViewId, string> = { list: 'List', board: 'Board', backlog: 'Backlog', timeline: 'Timeline', path: 'Path', table: 'Table', tree: 'Tree' };
 
@@ -61,4 +62,16 @@ export function resolveDisplay(o: DisplayOptions, layers: { readonly view?: stri
   const density = mine?.density ?? shared?.density ?? built.density ?? o.fallback.base.density;
   const source: Source = layers.mine?.view !== undefined || mine ? 'mine' : layers.shared ? 'shared' : 'builtin';
   return { view, group, lanes, order, props, density, source };
+}
+
+/** The words for what a display shows: "board by state", "grouped by owner". */
+export function displayWords(o: DisplayOptions, d: Display): string {
+  const g = o.groups.find((x) => x.id === d.group);
+  const by = g && g.id !== 'none' ? g.text.toLowerCase() : undefined;
+  const lanes = d.lanes !== 'none' ? o.groups.find((x) => x.id === d.lanes)?.text.toLowerCase() : undefined;
+  if (d.view === 'board') return `board by ${by ?? 'state'}${lanes ? `, lanes by ${lanes}` : ''}`;
+  if (d.view === 'list') return by ? `grouped by ${by}` : 'one list';
+  if (d.view === 'backlog') return 'ranked by hand';
+  if (d.view === 'table') return `sorted by ${(o.orders.find((x) => x.id === d.order)?.text ?? d.order).toLowerCase()}`;
+  return VIEW_TEXT[d.view].toLowerCase();
 }
