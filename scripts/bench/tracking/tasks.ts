@@ -2,8 +2,8 @@
  * The tracking tasks an agent runs on a loaded hub (VAN-0001), each timed
  * through the agent door as a person's own token calls it: take an item
  * from the queue, claim it, read it, move it, finish it, read a program,
- * read a forecast and a kind's flow, and the push to the catalog after a
- * change. Each answer is also held to the size its budget allows
+ * read a forecast and a kind's flow, write a document and patch one line
+ * of it, and the push to the catalog after a change. Each answer is also held to the size its budget allows
  * (VAN-0002): an answer past its budget fails the task, whatever its time.
  */
 import { BUDGET } from '../../../packages/mcp/src/index.ts';
@@ -128,6 +128,21 @@ export async function runTasks(door: Door, s: Subjects, catalog: Catalog | undef
   }
   out.push(result('forecast: the largest roadmap item', BUDGET.readChars, forecast));
   out.push(result("forecast: the busiest kind's flow", BUDGET.outlineChars, flow));
+
+  // A document of twenty pages, each naming a box of another document, in the person's own workspace.
+  const PAGES = 20;
+  const book = (title: string) => `title: ${title}\nviews:\n${Array.from({ length: PAGES }, (_, i) => `  - id: p${i}\n    kind: doc\n    title: Page ${i}\n    file: pages/p${i}.md\n`).join('')}`;
+  await door.call('vantage_write', { writes: Array.from({ length: PAGES }, (_, i) => ({ address: `~/bench-note-${i}`, text: `title: Note ${i}\nnodes:\n  - id: box\n    name: Box ${i}\n` })) });
+  const made = await door.call('vantage_write', { writes: [{ address: '~/bench-book', text: book('Bench book') }, ...Array.from({ length: PAGES }, (_, i) => ({ address: `~/bench-book/pages/p${i}.md`, text: `# Page ${i}\n\nThe order goes through [[bench-note-${i}>box]].\n\nLine ${i} ends here.\n` }))] });
+  if (made.error) log(`write: the bench book was refused: ${made.text.split('\n')[0]}`);
+  const write: Sample[] = [];
+  const patch: Sample[] = [];
+  for (let i = 0; i < runs; i++) {
+    write.push(await sample(door, 'vantage_write', { writes: [{ address: '~/bench-book', text: book(`Bench book ${i + 1}`) }] }, /not saved|refused/));
+    patch.push(await sample(door, 'vantage_patch', { edits: [{ address: '~/bench-book/pages/p3.md', old: i % 2 ? 'Line three ends' : 'Line 3 ends', new: i % 2 ? 'Line 3 ends' : 'Line three ends' }] }, /not saved|refused/));
+  }
+  out.push(result('write: a document of twenty pages', BUDGET.answerChars, write));
+  out.push(result('patch: one line of one of its pages', BUDGET.answerChars, patch));
 
   if (catalog) {
     const push: Sample[] = [];
