@@ -21,7 +21,7 @@ import type { Surface } from '../audit.ts';
 import type { Principal } from '../auth/principal.ts';
 import { audit } from '../audit.ts';
 import { badRequest } from '../http.ts';
-import { loadStored, loadedSources, type ImportMap } from './model.ts';
+import { loadStored, loadedBindDetail, loadedSources, type BindDetail, type ImportMap } from './model.ts';
 import { mergeYaml, unifiedDiff } from './merge.ts';
 import { versionById, type DocumentRow, type VersionRow } from './repo.ts';
 import { enqueueDraw } from '../worker/jobs.ts';
@@ -195,7 +195,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     phases.lap('version');
     const name = input.name && input.documentId === undefined ? input.name : facts.title ?? doc.name;
     const binds = facts.binds;
-    await tx.query("update documents set head_version_id = $2, name = $3, search = to_tsvector('english', $4), bind_sources = $5, form = $6, parts = $7, updated_at = now() where id = $1", [doc.id, id, name, `${name}${facts.searchAfterName}`, JSON.stringify(binds), facts.form, facts.parts ?? null]);
+    await tx.query("update documents set head_version_id = $2, name = $3, search = to_tsvector('english', $4), bind_sources = $5, bind_detail = $8, form = $6, parts = $7, updated_at = now() where id = $1", [doc.id, id, name, `${name}${facts.searchAfterName}`, JSON.stringify(binds), facts.form, facts.parts ?? null, JSON.stringify(facts.bindDetail)]);
     // Every view, box, page, and section keeps its id across saves (VAN-3045).
     await syncParts(tx, { id: doc.id, org_id: input.orgId, workspace_id: doc.workspace_id }, id, facts.things);
     // A line that matches the workspace's patterns holds this version from bundle readers (VAN-2012).
@@ -246,23 +246,29 @@ function unnamedFiles(brought: readonly Attachment[], kept: readonly Attachment[
 }
 
 /**
- * Recomputes every document's source list from its head version, so a
- * release that reads more of a document (an `observe` block, an imported
- * file) re-renders documents saved before it. Runs with migrations.
+ * Recomputes every document's sources, and what it reads of them, from its
+ * head version, so a release that reads more of a document (an `observe`
+ * block, an imported file) redraws documents saved before it. Runs with
+ * migrations.
  */
 export async function refreshBindSources(db: Db, log: Logger): Promise<number> {
-  const rows = await db.query<{ id: string; bind_sources: string[]; yaml: string; imports: ImportMap }>('select d.id, d.bind_sources, v.yaml, v.imports from documents d join versions v on v.id = d.head_version_id');
+  const rows = await db.query<{ id: string; bind_sources: string[]; bind_detail: BindDetail | null; yaml: string; imports: ImportMap }>('select d.id, d.bind_sources, d.bind_detail, v.yaml, v.imports from documents d join versions v on v.id = d.head_version_id');
   let changed = 0;
   for (const r of rows) {
-    const binds = loadedSources(loadStored(r.yaml, r.imports));
-    if (JSON.stringify(binds) === JSON.stringify(r.bind_sources ?? [])) continue;
-    await db.query('update documents set bind_sources = $2 where id = $1', [r.id, JSON.stringify(binds)]);
+    const loaded = loadStored(r.yaml, r.imports);
+    const binds = loadedSources(loaded);
+    const detail = loadedBindDetail(loaded);
+    if (JSON.stringify(binds) === JSON.stringify(r.bind_sources ?? []) && sameDetail(detail, r.bind_detail)) continue;
+    await db.query('update documents set bind_sources = $2, bind_detail = $3 where id = $1', [r.id, JSON.stringify(binds), JSON.stringify(detail)]);
     changed++;
     log.info('binds.refreshed', { documentId: r.id, from: r.bind_sources, to: binds });
   }
   log.info('binds.refresh.end', { documents: rows.length, changed });
   return changed;
 }
+
+/** Whether two reads of a document's sources say the same; a jsonb column keeps its keys in its own order. */
+const sameDetail = (a: BindDetail, b: BindDetail | null): boolean => !!b && (['keys', 'observes', 'decks'] as const).every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k] ?? []));
 
 async function uniqueSlug(tx: Db, orgId: string, workspaceId: string, base: string): Promise<string> {
   let s = base;

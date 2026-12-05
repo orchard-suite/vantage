@@ -126,7 +126,7 @@ describe('the lag', () => {
     await file('Cache the prices');
     const load = async () => ((await t.json('/api/v1/admin/load?hours=24', { headers: ada.headers })).body['models'] as { model: string; behind: number; seconds: number }[]);
     const before = await load();
-    expect(before.map((m) => m.model)).toEqual(['notices', 'kind-counts', 'desks']);
+    expect(before.map((m) => m.model)).toEqual(['notices', 'kind-counts', 'desks', 'insights']);
     expect(before.every((m) => m.behind > 0)).toBe(true);
     await settleModels(t.ctx);
     expect((await load()).every((m) => m.behind === 0 && m.seconds === 0)).toBe(true);

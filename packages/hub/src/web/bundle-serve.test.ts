@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { testApp, withReader } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
+import { enqueueDraw } from '../worker/jobs.ts';
 import { renderState } from '../worker/artifacts.ts';
 import { RENDERER } from '../render/renderer.ts';
 
@@ -89,10 +90,16 @@ describe('serving the bundle', () => {
     expect(await queued()).toBe(0);
   });
 
-  test('an overlay with nothing new draws nothing; a changed fact draws again', async () => {
+  test('a run with nothing new queues no draw; an overlay with nothing new draws nothing; a changed fact draws again', async () => {
     const { t, push, worker, hash } = await setup();
     const first = (await renderState(t.ctx.db, hash))!;
+    const overlays = async (): Promise<number> => (await t.ctx.db.query("select id from jobs where kind = 'overlay'")).length;
+    const was = await overlays();
     await push('1.30');
+    await worker.drain();
+    expect(await overlays()).toBe(was);
+    const doc = (await t.ctx.db.query<{ id: string; org_id: string }>("select id, org_id from documents where slug = 'nested'"))[0]!;
+    await enqueueDraw(t.ctx.db, { orgId: doc.org_id, kind: 'overlay', documentId: doc.id, payload: { reason: 'a test' } });
     await worker.drain();
     const overlay = await t.ctx.db.query<{ log: { message: string }[] }>("select log from jobs where kind = 'overlay' order by created_at desc limit 1");
     expect(overlay[0]!.log.some((l) => l.message.includes('nothing drawn'))).toBe(true);

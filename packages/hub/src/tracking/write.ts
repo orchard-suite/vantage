@@ -42,7 +42,6 @@ import { acceptProposal } from './proposal-accept.ts';
 import { isRequest } from './risk.ts';
 import { requireFiles } from '../filers.ts';
 import { actOnInsights } from '../insights/insight.ts';
-import { queueDetectors } from '../insights/queue.ts';
 import { personByAddress } from '../auth/people.ts';
 import { clockOf } from '../day.ts';
 import { claimHolds, freesText, holderLabel, holderText, releaseHow } from './liveness.ts';
@@ -113,8 +112,6 @@ export async function commit(c: Commit, itemId: string | undefined, act: (tx: Db
   });
   // Once the write is in, the people its events name are told (VAN-6001); telling them never fails the write.
   if (appended.length && !c.quiet) await noticeWrite(c.ctx, actorOf(c.p), appended);
-  // The detectors look again at what the data shows once the burst of writes settles (VAN-3032).
-  if (appended.length) await queueDetectors(c.ctx, c.p.orgId);
   // An item handed to an agent is worked as its person, so the runtime is asked whether it holds their grant (VAN-3114).
   for (const a of appended) if (a.data.type === 'delegated' && a.data.to) await queueGrant(c.ctx, c.ctx.db, c.p.orgId, a.data.to.by);
   return answer;

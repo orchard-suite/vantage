@@ -4,7 +4,8 @@
  * and queue an overlay for every document of its workspace bound to it.
  * The ingest job, fed by the push endpoint, ends here.
  */
-import { applyMapping, mergeObserved, type Batch } from '@vantage/connectors';
+import { applyMapping, emptyObserved, mergeObserved, type Batch, type ObservedModel } from '@vantage/connectors';
+import { movedBy, redraws } from './redraw.ts';
 import type { AppContext } from '../context.ts';
 import { audit } from '../audit.ts';
 import { randomId } from '../crypto.ts';
@@ -94,7 +95,8 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
     warnings.push(...mapped.warnings);
     log.info('ingest.mapped', { mappingId: mapping.row.id, mapping: mapping.row.name, entities: batch.entities.length, warnings: mapped.warnings.length });
   } else log.debug('ingest.unmapped', { reason: 'no mapping for this source' });
-  const merged = await updateObservedModel(ctx.db, source, batch, (previous) => mergeObserved(previous, batch, log, { retainMissingDays: ctx.config.OBSERVED_RETENTION_DAYS }));
+  let before: ObservedModel = emptyObserved();
+  const merged = await updateObservedModel(ctx.db, source, batch, (previous) => ((before = previous), mergeObserved(previous, batch, log, { retainMissingDays: ctx.config.OBSERVED_RETENTION_DAYS })));
   if (merged.stale !== undefined) {
     warnings.push(`batch is stale and changed nothing: ${merged.stale}`);
     const runId = randomId();
@@ -108,8 +110,12 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
   // Items that point past this connector's own entities (another connector's key, or a fact) can land on any bound document.
   const own = `@${source.slug}:`;
   const wide = Object.values(merged.model.items ?? {}).some((i) => i.source === source.slug && !i.key.includes(own)) || merged.changes.items.closed.some((k) => !k.includes(own));
-  const bound = wide ? await documentsBindingAny(ctx.db, source.workspace_id) : await documentsBoundTo(ctx.db, source.workspace_id, source.slug);
-  if (wide) log.debug('ingest.items.wide', { documents: bound.length, opened: merged.changes.items.opened.length, closed: merged.changes.items.closed.length });
+  const reading = wide ? await documentsBindingAny(ctx.db, source.workspace_id) : await documentsBoundTo(ctx.db, source.workspace_id, source.slug);
+  if (wide) log.debug('ingest.items.wide', { documents: reading.length, opened: merged.changes.items.opened.length, closed: merged.changes.items.closed.length });
+  // Only a document whose read of the source moved draws again.
+  const moved = movedBy(source.slug, before, merged.model, merged.changes, new Date(batch.observed), ctx.config.FRESHNESS_DAYS);
+  const bound = reading.filter((d) => redraws(d.bind_detail, source.slug, moved));
+  log.info('ingest.redraw', { reading: reading.length, redrawn: bound.length, movedKeys: moved.keys.size, items: moved.items, any: moved.any });
   const overlayJobs: string[] = [];
   for (const doc of bound) {
     overlayJobs.push(await enqueueDraw(ctx.db, { orgId: source.org_id, kind: 'overlay', documentId: doc.id, payload: { source: source.slug } }));
