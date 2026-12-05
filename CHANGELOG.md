@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.193.0](https://github.com/orchard-suite/vantage/compare/v4.192.1...v4.193.0) (2026-12-05)
+
+### Features
+
+* **vantage:** the app draws the frame and search ([1232ddc](https://github.com/orchard-suite/vantage/commit/1232ddc5dd92dcc91ecc712f3b9523fd681bd0f5))
+* **vantage:** the app lights the search rail ([5709328](https://github.com/orchard-suite/vantage/commit/57093285913710468ab4365df1ee1c34e5d34f92))
+
+### Bug Fixes
+
+* **vantage:** search passages quote the drawn text ([8e5234c](https://github.com/orchard-suite/vantage/commit/8e5234c2b3ce776e50c8c7acc1a94e8067d371ec))
+
 ## [4.192.1](https://github.com/orchard-suite/vantage/compare/v4.192.0...v4.192.1) (2026-12-05)
 
 ### Bug Fixes
