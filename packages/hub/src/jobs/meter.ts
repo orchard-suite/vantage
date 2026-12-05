@@ -167,6 +167,18 @@ export interface HubCounts {
   /** Stale items its runs said still hold (VAN-3111), and how many of those a person sent back to be shaped before anyone approved them again. */
   readonly verdicts: number;
   readonly overturned: number;
+  /** Each person's last run that went out, newest first, with what it did for them on their Desk (VAN-5022): counts only, never what it moved. */
+  readonly people: readonly PersonRun[];
+}
+
+/** A person's last run of a personal job, counted from the acts it left. */
+export interface PersonRun {
+  readonly address: string;
+  readonly at: string;
+  readonly moved: number;
+  readonly made: number;
+  readonly undone: number;
+  readonly dismissed: number;
 }
 
 /** A person's own move (aliased `m`, by hand or with their own token) that sends an item of kind `k` back to a state an approval leaves. */
@@ -197,10 +209,21 @@ export async function hubCounts(ctx: AppContext, orgId: string, installs: readon
        from job_fires f where f.org_id = $1 and f.install_id = any($2::text[]) and f.at >= $3 and f.held is null group by f.install_id`,
     [orgId, installs, since],
   );
+  const people = await ctx.db.query<{ install_id: string; address: string; at: Date; moved: number; made: number; undone: number; dismissed: number }>(
+    `with last as (select distinct on (f.install_id, f.person) f.install_id, f.person, f.run, f.at from job_fires f
+                    where f.org_id = $1 and f.install_id = any($2::text[]) and f.person is not null and f.held is null and f.refused is null
+                    order by f.install_id, f.person, f.at desc)
+     select l.install_id, coalesce(u.email, l.person) as address, l.at,
+            count(a.id) filter (where a.kind = 'moved')::int as moved, count(a.id) filter (where a.kind = 'made')::int as made,
+            count(a.undone_at)::int as undone, count(a.dismissed_at)::int as dismissed
+       from last l left join users u on u.id = l.person left join job_acts a on a.org_id = $1 and a.run = l.run
+      group by l.install_id, u.email, l.person, l.at order by l.at desc`,
+    [orgId, installs],
+  );
   for (const id of installs) {
     const f = fires.find((x) => x.install_id === id);
     const w = work.find((x) => x.install_id === id);
-    out.set(id, { fired: f?.fired ?? 0, held: f?.held ?? 0, refused: f?.refused ?? 0, refusals: refusals.filter((r) => r.install_id === id).map((r) => ({ why: r.refused, n: r.n })), holds: holds.filter((h) => h.install_id === id).map((h) => ({ why: h.held, n: h.n })), changes: w?.changes ?? 0, undone: w?.undone ?? 0, accepted: w?.accepted ?? 0, declined: w?.declined ?? 0, verdicts: w?.verdicts ?? 0, overturned: w?.overturned ?? 0 });
+    out.set(id, { fired: f?.fired ?? 0, held: f?.held ?? 0, refused: f?.refused ?? 0, refusals: refusals.filter((r) => r.install_id === id).map((r) => ({ why: r.refused, n: r.n })), holds: holds.filter((h) => h.install_id === id).map((h) => ({ why: h.held, n: h.n })), changes: w?.changes ?? 0, undone: w?.undone ?? 0, accepted: w?.accepted ?? 0, declined: w?.declined ?? 0, verdicts: w?.verdicts ?? 0, overturned: w?.overturned ?? 0, people: people.filter((x) => x.install_id === id).map((x) => ({ address: x.address, at: new Date(x.at).toISOString(), moved: x.moved, made: x.made, undone: x.undone, dismissed: x.dismissed })) });
   }
   return out;
 }

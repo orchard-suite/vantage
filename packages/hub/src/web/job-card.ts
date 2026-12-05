@@ -39,9 +39,14 @@ export function meter(i: MeteredInstall, catalog: boolean, scale: number): strin
     i.counts.refused ? `${plural(i.counts.refused, 'fire')} the runtime refused${i.counts.refusals[0] ? `: ${escapeHtml(i.counts.refusals[0].why)}` : ''}` : '',
     i.counts.changes ? `${plural(i.counts.changes, 'change')} here, ${i.counts.undone} undone; ${i.counts.accepted} accepted, ${i.counts.declined} declined` : '',
     i.counts.verdicts ? `${plural(i.counts.verdicts, 'verdict')} that stale work still holds, ${i.counts.overturned} overturned by a person` : '',
+    ...i.counts.people.map(personRun),
   ].filter(Boolean);
   return `<div class="st-td" data-l="${i.budget ? `Last ${escapeHtml(i.budget.per)}` : 'This month'}"><span class="st-jmeter"><span class="st-jsum"><span class="st-num${over ? ' st-over' : ''}">${escapeHtml(usd(spent))}${i.budget !== null ? ` of ${escapeHtml(usd(i.budget.amount))} per ${escapeHtml(i.budget.per)}` : ''}</span><span class="st-meter" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></span></span>${lines.map((l) => `<small>${l}</small>`).join('')}</span></div>`;
 }
+
+/** A person's last run, counted: what it moved and made for them, and what they undid or dismissed. */
+export const personRun = (r: MeteredInstall['counts']['people'][number]): string =>
+  `Last run for ${escapeHtml(r.address)}, <time datetime="${escapeHtml(r.at)}">${escapeHtml(whenText(r.at))}</time>: ${r.moved} moved, ${r.made} made; ${r.undone} undone, ${r.dismissed} dismissed`;
 
 export const sw = (on: boolean, label: string, id: string, person?: string): string =>
   `<button type="button" role="switch" class="switch" aria-checked="${on}" aria-label="${escapeHtml(label)}" data-job-switch="${escapeHtml(id)}"${person ? ` data-person="${escapeHtml(person)}"` : ''}></button>`;

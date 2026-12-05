@@ -2676,7 +2676,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   install back at `/api/v1/installs/<id>?person=`, with its budget,
   whose window it holds its runs to in place of the template's. Each switch shows a
   meter from the catalog's `agent_run` entries and its last run, with the
-  items that run made. Every space's panel has a Jobs line, with how many
+  items that run made. A personal job's meter also counts each person's
+  last run that went out from the acts it left (VAN-5022): how many
+  things it moved and made, and how many the person undid or dismissed,
+  never what they were, so an admin reads what a run did without opening
+  where it put them. Every space's panel has a Jobs line, with how many
   are on, that opens the space's jobs at `/w/<slug>/jobs`; Your jobs
   rolls up a person's switches across spaces from the same card. An
   admin sees every workspace's and job's spend. A template's agent token made with
