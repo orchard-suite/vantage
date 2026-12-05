@@ -59,6 +59,7 @@ export async function readInstall(ctx: AppContext, p: Principal, id: string): Pr
     ...(m ? [`- by month: ${m.months.map((x) => `${x.month} ${dollars(x.spent)}`).join(', ')}`] : []),
     `- fires: ${i.counts.fired} sent, ${i.counts.held} held${i.counts.holds.length ? ` (${i.counts.holds.map((h) => `${h.n} ${h.why}`).join('; ')})` : ''}, ${i.counts.refused} refused${i.counts.refusals.length ? ` (${i.counts.refusals.map((r) => `${r.n} ${r.why}`).join('; ')})` : ''}`,
     `- changes here: ${i.counts.changes}, ${i.counts.undone} undone; proposals ${i.counts.accepted} accepted, ${i.counts.declined} declined`,
+    ...i.counts.people.map((r) => `- last run for ${r.address}: ${r.at.slice(0, 16).replace('T', ' ')} UTC, ${r.moved} moved, ${r.made} made, ${r.undone} undone, ${r.dismissed} dismissed`),
     ...(i.trigger.on === 'stale' ? [`- verdicts: ${i.counts.verdicts} stale items it said still hold, ${i.counts.overturned} of them sent back to be shaped by a person`] : []),
     '',
     '## History',
