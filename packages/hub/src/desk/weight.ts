@@ -10,18 +10,15 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { reachOf, visibleWhere } from '../tracking/access.ts';
 import { itemLink } from '../text/links.ts';
+import { urgencyOf } from './words.ts';
+
+export { urgencyOf } from './words.ts';
 
 /** How deep the chain of waits-on links is followed. */
 const DEPTH = 6;
 /** The most freed items a row carries for its stage's chain. */
 export const CHAIN_MAX = 8;
 
-/** How urgent a word in an item's horizon or priority label is: 3 most, 1 least, 2 when it says nothing. */
-const URGENCY: Readonly<Record<string, number>> = { now: 3, critical: 3, urgent: 3, highest: 3, high: 3, next: 2, medium: 2, normal: 2, later: 1, low: 1, lowest: 1 };
-
-export function urgencyOf(word: string | null): number {
-  return word ? (URGENCY[word.toLowerCase()] ?? 2) : 2;
-}
 
 /** One open item a row frees, for the stage's chain. */
 export interface Freed {

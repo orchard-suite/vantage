@@ -1,4 +1,4 @@
-import '../testing/dom.ts';
+import { withDom } from '../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import { fireEvent } from '@testing-library/react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -6,6 +6,8 @@ import { libraryQuery, type LibraryDoc, type LibrarySpace } from '../../../hub/s
 import { drawIn } from '../testing/frame.tsx';
 import { ActsContext, type Acts } from '../lib/acts.tsx';
 import { LibraryView } from './library.tsx';
+
+withDom();
 
 const space = (slug: string, o: Partial<LibrarySpace> = {}): LibrarySpace => ({ slug, name: slug, path: [], author: true, mine: false, own: false, restricted: false, ...o });
 const doc = (slug: string, o: Partial<LibraryDoc> = {}): LibraryDoc => ({ id: slug, slug, name: slug, form: 'diagram', space: 'me', folderId: null, starred: false, updatedAt: new Date().toISOString(), held: '', thumb: false, rendered: true, drift: 0, sources: [], deletable: true, ...o });

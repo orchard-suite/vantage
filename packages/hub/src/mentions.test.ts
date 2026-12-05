@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { fakeFetch, testApp, SAMPLE_YAML, type TestOptions } from './testing.ts';
+import { fakeFetch, pageModel, testApp, SAMPLE_YAML, type TestOptions } from './testing.ts';
 import { DEFAULT_ORG } from './auth/authenticate.ts';
 import { postComment } from './mentions.ts';
 import { listNotifications, notifyPerson } from './notify/notify.ts';
@@ -55,11 +55,13 @@ describe('mentions', () => {
     expect(mine[0]!.authorLabel).toBe('author');
     expect(mine[0]!.link).toBe(`http://hub.test/w/${ws.slug}/sample#context/shop-api`);
     expect(((await t.json('/api/v1/me/mentions', { headers: author.headers })).body['mentions'] as unknown[]).length).toBe(0);
-    const page = await (await t.app.request('/?tab=mentioned', { headers: reader.headers })).text();
-    expect(page).toContain('<a class="rb" href="/" data-rail="desk" aria-current="page"');
-    expect(page).toContain(`href="http://hub.test/w/${ws.slug}/sample#context/shop-api"`);
-    expect(page).toContain('please check @reader');
-    expect(await (await t.app.request('/?tab=mentioned', { headers: author.headers })).text()).toContain('No mentions here.');
+    const page = await pageModel(t, '/?tab=mentioned', reader.headers, 'desk');
+    expect(page.place).toEqual({ kind: 'home' });
+    expect(page.view.tab).toBe('mentioned');
+    const listed = JSON.stringify(page.view.desk.mentioned);
+    expect(listed).toContain(`http://hub.test/w/${ws.slug}/sample#context/shop-api`);
+    expect(listed).toContain('please check @reader');
+    expect((await pageModel(t, '/?tab=mentioned', author.headers, 'desk')).view.desk.mentioned).toEqual([]);
 
     const viewerList = (await t.json(`/api/v1/documents/${String((await t.ctx.db.query<{ id: string }>('select id from documents'))[0]!.id)}/comments`, { headers: reader.headers })).body['comments'] as { mentionLabels: Record<string, string> }[];
     expect(viewerList[0]!.mentionLabels).toEqual({ [reader.principal.userId]: 'reader' });

@@ -22,6 +22,7 @@ import { shellNav, type ShellNav } from './shell-data.ts';
 import { HUB_VERSION } from '../version.ts';
 import type { Viewing } from './view-as-banner.ts';
 import { displayNames } from '../auth/people.ts';
+import { requestNames } from './people.ts';
 import { timeZone } from '../day.ts';
 
 /** A space as the frame lists it. */
@@ -68,17 +69,17 @@ export interface FrameModel {
   readonly version: string;
 }
 
-/** The reader's frame. */
-export async function frameModel(ctx: AppContext, p: Principal, csrf: string | undefined): Promise<FrameModel> {
+/** The reader's frame. desk is the Desk's count when the page read it already, so the rail's badge asks nothing again. */
+export async function frameModel(ctx: AppContext, p: Principal, csrf: string | undefined, desk?: number): Promise<FrameModel> {
   const workspaces = await memberWorkspaces(ctx.db, p);
   const [identity, documents, makes, favorites, shell, viewing, people] = await Promise.all([
     readerIdentity(ctx.db, p),
     homeDocuments(ctx.dbRead, workspaces, p),
     mayCreateTeamWorkspace(ctx.db, ctx.config.TEAM_WORKSPACES, p),
     keepsFavorites(p) ? favoriteState(ctx.db, p.orgId, p.userId) : Promise.resolve(undefined),
-    shellNav(ctx, p),
+    shellNav(ctx, p, desk),
     p.viewAs ? viewingOf(ctx, p, p.viewAs.by) : Promise.resolve(undefined),
-    displayNames(ctx.dbRead, p.orgId),
+    requestNames() ?? displayNames(ctx.dbRead, p.orgId),
   ]);
   const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
   return {

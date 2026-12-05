@@ -1,8 +1,10 @@
-import '../testing/dom.ts';
+import { withDom } from '../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { drawIn } from '../testing/frame.tsx';
 import { SearchView } from './search.tsx';
+
+withDom();
 
 const view = (o: Partial<ViewOf<'search'>> = {}): ViewOf<'search'> => ({
   kind: 'search',

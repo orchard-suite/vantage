@@ -1,6 +1,7 @@
 /** Start one like this (VAN-0007): a plan that worked is the template. A copy keeps what the plan says and nothing it lived through, its dates move with one anchor, it links back, and a space lists its starters where people add work. */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { bootOf, testApp, type TestApp } from '../testing.ts';
+import { createSpaces } from '../web/create-model.ts';
 import { runAction } from '../mcp/item-tools.ts';
 import { link, move, note, put } from './write.ts';
 import { tick } from './tick.ts';
@@ -106,8 +107,8 @@ describe('a starter', () => {
     expect(before).toContain('List it as a starter');
     expect(((await batch([{ verb: 'starter', item: 'INST-1', on: true, key: 's1' }])).body['results'] as { line: string }[])[0]!.line).toContain('INST-1 is a starter');
     expect(await page(`/w/${ws.slug}/work/INST-1`)).toContain('Stop listing it as a starter');
-    const data = JSON.parse(/<script type="application\/json" id="create-data">([\s\S]*?)<\/script>/.exec(await page('/'))![1]!) as { spaces: { slug: string; starters: { key: string; title: string }[] }[] };
-    expect(data.spaces.find((s) => s.slug === ws.slug)!.starters).toEqual([{ key: 'INST-1', title: 'Install the tills at the north store' }]);
+    const { frame } = bootOf(await page('/'));
+    expect(createSpaces(frame.workspaces, frame.shell.spaces, undefined).find((s) => s.slug === ws.slug)!.starters).toEqual([{ key: 'INST-1', title: 'Install the tills at the north store' }]);
     // A step with no parts is no plan to start from.
     expect(((await batch([{ verb: 'starter', item: 'STEP-3', on: true, key: 's2' }])).body['results'] as { status: string }[])[0]!.status).toBe('refused');
     await batch([{ verb: 'starter', item: 'INST-1', on: false, key: 's3' }]);

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp, SAMPLE_YAML } from '../testing.ts';
+import { pageModel, testApp, SAMPLE_YAML } from '../testing.ts';
 import { familyFor, initials } from './people-faces.ts';
 
 async function seeded() {
@@ -14,18 +14,17 @@ describe('home page', () => {
   test('a reader with nothing yet meets the Welcome, then an empty Desk once they skip it', async () => {
     const t = await testApp();
     const me = await t.bearer('newcomer');
-    const html = await (await t.app.request('/', { headers: me.headers })).text();
-    expect(html).toContain('Welcome to Vantage');
-    expect(html).toContain('href="/settings/tokens#connect"');
+    const first = await pageModel(t, '/', me.headers, 'welcome');
+    expect(first.title).toBe('Welcome');
     await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify({ 'welcome.seen': true }) });
-    const desk = await (await t.app.request('/', { headers: me.headers })).text();
-    expect(desk).toContain('Nothing here yet.');
-    expect(desk).toContain('Copy the MCP address');
+    const start = await pageModel(t, '/', me.headers, 'start');
+    expect(start.place).toEqual({ kind: 'home' });
+    expect(start.actions?.map((a) => a.act)).toEqual(['create:project']);
   });
 
-  test('a phone gets the bottom bar: Desk, Floor, Create, the Spaces sheet, and Search', async () => {
+  test('a phone gets the bottom bar on a page the hub draws: Desk, Floor, Create, the Spaces sheet, and Search', async () => {
     const { t, me } = await seeded();
-    const html = await (await t.app.request('/', { headers: me.headers })).text();
+    const html = await (await t.app.request('/settings', { headers: me.headers })).text();
     const bar = html.slice(html.indexOf('<nav class="tabbar"'), html.indexOf('</nav>', html.indexOf('<nav class="tabbar"')));
     expect(bar).toContain('<span>Desk</span>');
     expect(bar).toContain('<span>Floor</span>');

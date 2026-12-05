@@ -1,6 +1,8 @@
 /** A project in one act (VAN-0007): a personal space has a task list from its first day, a task goes in from any page in one line, and New project writes the kinds behind it; nobody meets a kind file. */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { bootOf, testApp, type TestApp } from '../testing.ts';
+import { createSpaces, type CreateSpace } from '../web/create-model.ts';
+import { PROJECT_STARTERS } from './project-starters.ts';
 import { backfillTaskLists, stemOf, taskListFor } from './projects.ts';
 import { kindByPrefix } from './kinds.ts';
 
@@ -25,11 +27,16 @@ async function world(env?: Record<string, string>) {
   return { t, ada, own, send, page, work };
 }
 
-/** The create dialog's data on a page: the spaces it offers, each with its kinds in the order it offers them. */
-function createData(html: string): { spaces: { slug: string; kinds: { prefix: string }[] }[]; starters: { id: string }[]; newSpace: boolean } {
-  const m = /<script type="application\/json" id="create-data">([\s\S]*?)<\/script>/.exec(html);
-  if (!m) throw new Error('no create dialog');
-  return JSON.parse(m[1]!);
+/** What the app's create dialog offers on a page, from the frame it boots with: the spaces, each with its kinds in the order it offers them, and whether a project may start in a new space. */
+function createData(html: string): { spaces: readonly CreateSpace[]; newSpace: boolean } {
+  const { frame } = bootOf(html);
+  return { spaces: createSpaces(frame.workspaces, frame.shell.spaces, undefined), newSpace: frame.user.makesWorkspaces };
+}
+
+/** The page offers New project: the Welcome draws it, and every other home page carries it as an action. */
+function offersProject(html: string): boolean {
+  const { page } = bootOf(html);
+  return page.view.kind === 'welcome' || (page.actions ?? []).some((a) => a.act === 'create:project');
 }
 
 describe('a task list', () => {
@@ -37,7 +44,7 @@ describe('a task list', () => {
     const { t, ada, own, send, page, work } = await world();
     expect(await work()).toBe(1);
     // The list the hub gave the space is not the person's own work, so they still meet the Welcome.
-    expect(await page('/')).toContain('<title>Welcome');
+    expect(bootOf(await page('/')).page.view.kind).toBe('welcome');
     const kind = (await kindByPrefix(t.ctx.db, ada.principal.orgId, 'ADAT'))!;
     expect([kind.name, kind.workspace_id, kind.definition.root]).toEqual(['Tasks', own.id, 'task']);
     // A second pass, or the backfill after a migration, makes nothing more.
@@ -60,16 +67,16 @@ describe('New project', () => {
   test('from the Desk, a plan in a new space: outcomes with tasks under them, and unknowns, with no file written by hand', async () => {
     const { t, ada, send, page, work } = await world();
     await work();
-    expect(await page('/')).toContain('<button type="button" class="btn" data-create data-create-as="project">New project</button>');
+    expect(offersProject(await page('/'))).toBe(true);
     await send('PUT', '/api/v1/me/prefs', { 'welcome.seen': true });
     // An empty Desk, and one with work on it, offer it too.
-    expect(await page('/')).toContain('data-create="" data-create-as="project"');
+    expect(offersProject(await page('/'))).toBe(true);
     await send('PUT', '/api/v1/items', { kind: 'ADAT', title: 'Call the bank', owner: 'me' }, 'k0');
     const desk = await page('/');
-    expect(desk).toContain('<title>Desk');
-    expect(desk).toContain('data-create="" data-create-as="project"');
-    expect(createData(desk).starters.map((s) => s.id)).toEqual(['tasks', 'plan']);
-    expect([createData(desk).newSpace, desk.includes('A new space</button>')]).toEqual([true, true]);
+    expect(bootOf(desk).page.view.kind).toBe('desk');
+    expect(offersProject(desk)).toBe(true);
+    expect(PROJECT_STARTERS.map((s) => s.id)).toEqual(['tasks', 'plan']);
+    expect(createData(desk).newSpace).toBe(true);
 
     const r = await send('POST', '/api/v1/projects', { name: 'Store opening', starter: 'plan' });
     expect(r.status).toBe(201);
@@ -101,7 +108,7 @@ describe('New project', () => {
     const page = async () => (await t.app.request('/', { headers: ben.headers })).text();
     const start = (body: unknown) => t.json('/api/v1/projects', { method: 'POST', headers: ben.headers, body: JSON.stringify(body) });
     const desk = await page();
-    expect([createData(desk).newSpace, createData(desk).spaces[0]!.slug, desk.includes('A new space</button>')]).toEqual([false, mine.slug, false]);
+    expect([createData(desk).newSpace, createData(desk).spaces[0]!.slug]).toEqual([false, mine.slug]);
     expect((await start({ name: 'Store opening', starter: 'plan' })).status).toBe(403);
     expect(await t.ctx.db.query("select 1 from workspaces where kind = 'team'")).toEqual([]);
     expect((await start({ name: 'Store opening', starter: 'plan', space: mine.slug })).status).toBe(201);

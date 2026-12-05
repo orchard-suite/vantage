@@ -13,10 +13,12 @@ import { memberWorkspaces } from '../authz.ts';
 import { notFound, unauthorized } from '../http.ts';
 import { bundleModel, bundleView, libraryBundles } from './bundle-page.ts';
 import type { FramePlace } from './app-page.ts';
-import type { HomeUser } from './home.ts';
 import { homeDocuments } from './home-data.ts';
 import { workspaceFolders } from './workspace-data.ts';
 import { favoriteList } from '../favorites/list.ts';
+import { favoriteState } from '../favorites/repo.ts';
+import { keepsFavorites } from '../favorites/write.ts';
+import { readerScopes } from './shell-data.ts';
 import { LIBRARY_SCRIPT } from './library.ts';
 import { libraryModel } from './library-page.ts';
 import { libraryQuery, libraryTitle } from './library-model.ts';
@@ -24,7 +26,6 @@ import { searchRows } from './search-page.ts';
 import { searchFilter } from './search-model.ts';
 import { sendPage } from './app-page.ts';
 
-type FrameUserOf = (p: Principal) => Promise<HomeUser & { readonly admin: boolean }>;
 
 /** Where an old home or workspace address goes now, if it is one the Library or search replaced. */
 export function replacedBy(path: string, q: Readonly<Record<string, string | undefined>>): string | undefined {
@@ -52,7 +53,7 @@ export function replacedBy(path: string, q: Readonly<Record<string, string | und
   return undefined;
 }
 
-export function libraryRoutes(ctx: AppContext, frameUser: FrameUserOf): Hono<HubEnv> {
+export function libraryRoutes(ctx: AppContext): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
   const onward: MiddlewareHandler<HubEnv> = async (c, next) => {
     const to = replacedBy(new URL(c.req.url).pathname, c.req.query());
@@ -70,10 +71,10 @@ export function libraryRoutes(ctx: AppContext, frameUser: FrameUserOf): Hono<Hub
     const query = libraryQuery(c.req.query());
     const here = query.space ? workspaces.find((w) => w.slug === query.space) : undefined;
     const folders = here ? await workspaceFolders(ctx.db, here) : undefined;
-    const user = await frameUser(p);
-    const starredSpaces = user.favorites ? favoriteList(user.favorites, new Set(workspaces.map((w) => w.slug))).map((f) => f.slug) : [];
+    const [scopes, favorites] = await Promise.all([readerScopes(ctx, p.orgId, workspaces), keepsFavorites(p) ? favoriteState(ctx.db, p.orgId, p.userId) : Promise.resolve(undefined)]);
+    const starredSpaces = favorites ? favoriteList(favorites, new Set(workspaces.map((w) => w.slug))).map((f) => f.slug) : [];
     const bundles = here ? [] : await libraryBundles(ctx, p);
-    const model = libraryModel({ userId: p.userId, admin: p.admin, workspaces, documents, query, nav: user.shell!, starredSpaces, ...(folders ? { folders } : {}), bundles });
+    const model = libraryModel({ userId: p.userId, admin: p.admin, workspaces, documents, query, scopes, starredSpaces, ...(folders ? { folders } : {}), bundles });
     const title = libraryTitle(query, here ? model.spaces.find((s) => s.slug === here.slug) : undefined);
     ctx.log.debug('library.render', { userId: p.userId, documents: documents.length, kind: query.kind ?? null, space: query.space ?? null, show: query.show ?? null });
     // Narrowed to one space, the Library is that space's Docs: the panel keeps the space open with its Docs row lit.

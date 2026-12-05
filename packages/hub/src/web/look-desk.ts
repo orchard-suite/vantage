@@ -1,5 +1,5 @@
 /**
- * The Desk's look (desk-page.ts, desk-stage.ts). Wide, three panes that
+ * The Desk's look, which the app's Desk wears. Wide, three panes that
  * scroll on their own under the bar: the queue, the stage, the Floor. With
  * less room the Floor sits under the queue; on a phone the page is one
  * column: the count and tabs, one review card with its acts full width,

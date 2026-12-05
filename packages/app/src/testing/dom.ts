@@ -1,18 +1,27 @@
 /**
- * A browser's globals for a component test, for that test file alone:
- * imported first, before React, and taken away when the file ends, so a
- * hub test sharing the process never meets them.
+ * A browser's globals for a component test, for that test file alone.
+ * Imported first, before React, so React sees a browser; then each file
+ * calls `withDom()`, which puts the globals back before its tests when an
+ * earlier file in the process took them away, and takes them away when the
+ * file ends, so a hub test sharing the process never meets them. A module
+ * runs once per process, so the hooks are bound per file by that call.
  */
-import { afterAll, afterEach } from 'bun:test';
+import { afterAll, afterEach, beforeAll } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 
-GlobalRegistrator.register({ url: 'https://hub.example/' });
+const OPTIONS = { url: 'https://hub.example/' };
 
-afterEach(async () => {
-  const { cleanup } = await import('@testing-library/react');
-  cleanup();
-});
+if (!GlobalRegistrator.isRegistered) GlobalRegistrator.register(OPTIONS);
 
-afterAll(async () => {
-  await GlobalRegistrator.unregister();
-});
+export function withDom(): void {
+  beforeAll(() => {
+    if (!GlobalRegistrator.isRegistered) GlobalRegistrator.register(OPTIONS);
+  });
+  afterEach(async () => {
+    const { cleanup } = await import('@testing-library/react');
+    cleanup();
+  });
+  afterAll(async () => {
+    if (GlobalRegistrator.isRegistered) await GlobalRegistrator.unregister();
+  });
+}

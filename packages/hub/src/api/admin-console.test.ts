@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { SAMPLE_YAML, testApp, type TestApp } from '../testing.ts';
+import { bootOf, SAMPLE_YAML, testApp, type TestApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 
 type Ws = { slug: string; name: string; kind: string };
@@ -102,12 +102,13 @@ describe('the look a person picks', () => {
     expect((await t.json('/api/v1/me', { headers: pat.me.headers })).body['theme']).toBe('light');
     const home = await (await t.app.request('/', { headers: pat.me.headers })).text();
     expect(home).toContain('<html lang="en" data-theme="light">');
-    expect(home).toContain('data-theme-pick="light" aria-pressed="true"');
+    expect(bootOf(home).frame.user.theme).toBe('light');
+    expect(await (await t.app.request('/settings', { headers: pat.me.headers })).text()).toContain('data-theme-pick="light" aria-pressed="true"');
     const bundle = await t.json(`/w/${pat.ws.slug}/${pat.doc.slug}/api/bundle`, { headers: pat.me.headers });
     expect((bundle.body['hub'] as { theme: string }).theme).toBe('light');
 
     await t.json('/api/v1/me/theme', { method: 'PUT', headers: pat.me.headers, body: JSON.stringify({ theme: 'system' }) });
-    expect(await (await t.app.request('/', { headers: pat.me.headers })).text()).toContain('data-theme-pick="system" aria-pressed="true"');
+    expect(bootOf(await (await t.app.request('/', { headers: pat.me.headers })).text()).frame.user.theme).toBe('system');
     await t.ctx.db.close();
   });
 });

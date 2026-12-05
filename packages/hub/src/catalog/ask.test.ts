@@ -2,6 +2,9 @@
 import { describe, expect, test } from 'bun:test';
 import { settleModels, testApp, type FakeCall } from '../testing.ts';
 import { putSecret } from '../secrets.ts';
+import { PAGE_HEADER } from '../web/app-paths.ts';
+import type { PageModel } from '../web/app-page.ts';
+import type { DeskModel } from '../web/desk-model.ts';
 
 const ASK = { url: 'https://catalog.example.com/', token: 'catalog-ask' };
 const RUN = {
@@ -41,19 +44,22 @@ async function seeded(opts: { ask?: boolean; down?: boolean; ran?: string } = {}
   await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, ada.principal.orgId, 'catalog-ask', 'ask-123');
   const browser = { 'x-forwarded-user': 'ada@example.com', 'x-forwarded-email': 'ada@example.com', origin: 'http://hub.test' };
   const page = async (path: string) => (await t.app.request(path, { headers: browser })).text();
-  return { t, net, ada, browser, page };
+  /** The Desk's model, as the app asks for it. */
+  const desk = async (): Promise<DeskModel> => {
+    const m = (await (await t.app.request('/', { headers: { ...browser, [PAGE_HEADER]: '1' } })).json()) as PageModel;
+    if (m.view.kind !== 'desk') throw new Error(`the home page drew ${m.view.kind}`);
+    return m.view;
+  };
+  return { t, net, ada, browser, page, desk };
 }
 
 describe('approvals from other systems', () => {
   test('wait on the reader on the Desk under Approve, read for them, beside nothing of Vantage twice', async () => {
     const s = await seeded();
-    const home = await s.page('/');
-    expect(home).toContain('Apply: shop network');
-    expect(home).toContain('data-row="approval:orrery/run/r1"');
-    expect(home).toContain('1 of 2 approvals');
-    expect(home).toContain('cy@example.com');
-    expect(home).not.toContain('PLAN-7');
-    expect(home).toContain('<b data-count="all">1</b><span>waits on you</span>');
+    const home = await s.desk();
+    expect(home.desk.rows).toMatchObject([{ id: 'approval:orrery/run/r1', lane: 'approve', title: 'Apply: shop network', where: '1 of 2 approvals', who: { name: 'cy@example.com' } }]);
+    expect(JSON.stringify(home)).not.toContain('PLAN-7');
+    expect(home.desk.counts.all).toBe(1);
     const asked = s.net.calls.find((c) => c.url.includes('/v1/mine/approvals'))!;
     expect(asked.url).toBe('https://catalog.example.com/v1/mine/approvals?for=ada%40example.com&rows=50');
     expect(asked.headers['authorization']).toBe('Bearer ask-123');
@@ -65,7 +71,8 @@ describe('approvals from other systems', () => {
   test('are asked once a page, and the rail counts them beside the Desk rows the hub keeps', async () => {
     const s = await seeded();
     const asks = (): number => s.net.calls.filter((c) => c.url.includes('/v1/mine/approvals')).length;
-    const badge = (html: string): number => Number(/<span class="rb-badge" aria-label="(\d+) wait on you">/.exec(html)?.[1] ?? '0');
+    // The rail's count: in the frame the app boots with, or the rail a page the server still draws.
+    const badge = (html: string): number => Number((/"badges":\{"desk":(\d+)/.exec(html) ?? /<span class="rb-badge" aria-label="(\d+) wait on you">/.exec(html))?.[1] ?? '0');
     const home = await s.page('/');
     expect(asks()).toBe(1);
     expect(badge(home)).toBe(1);
@@ -94,14 +101,16 @@ describe('approvals from other systems', () => {
 
   test('are decided on the Desk stage with the acts it can draw; the rest open in the owning system', async () => {
     const s = await seeded();
-    const stage = await s.page(`/desk/stage?row=${encodeURIComponent('approval:orrery/run/r1')}`);
-    const acts = [...stage.matchAll(/data-desk-act="([^"]+)"/g)].map((m) => JSON.parse(m[1]!.replace(/&quot;/g, '"')) as { api: string; body: { action: string }; note?: string; needsNote?: boolean });
-    expect(acts.map((a) => [a.api, a.body.action, a.note ?? null, a.needsNote ?? false])).toEqual([
+    const m = (await (await s.t.app.request(`/?open=${encodeURIComponent('approval:orrery/run/r1')}`, { headers: { ...s.browser, [PAGE_HEADER]: '1' } })).json()) as PageModel;
+    const at = m.view.kind === 'desk' ? m.view.stage : undefined;
+    const stage = at && 'stage' in at ? at.stage : undefined;
+    if (stage?.form !== 'approval') throw new Error('no approval on the stage');
+    expect(stage.acts.map((a) => [a.api, a.body['action'], a.note ?? null, a.needsNote ?? false])).toEqual([
       ['/api/v1/approvals/act', 'approve_in_inbox', null, false],
       ['/api/v1/approvals/act', 'decline_in_inbox', 'inputs.why', true],
     ]);
-    expect(stage).not.toContain('pick_window');
-    expect(stage).toContain('open it in orrery');
+    expect(JSON.stringify(stage)).not.toContain('pick_window');
+    expect(stage.elsewhere?.source).toBe('orrery');
   });
 
   test('open in the pane with why, the round, and the acts the reader may draw, and the rest in the owning system', async () => {
@@ -154,8 +163,7 @@ describe('approvals from other systems', () => {
 
   test('leave the Desk whole when the catalog does not answer, and say so', async () => {
     const s = await seeded({ down: true });
-    const home = await s.page('/');
-    expect(home).toContain('Approvals from other systems are not shown: down for upkeep.');
+    expect((await s.desk()).elsewhere).toBe('down for upkeep');
   });
 
   test('reach an agent in @me as lines it names to its person', async () => {

@@ -9,36 +9,20 @@
  */
 import type { FloorRun } from '../floor/read.ts';
 import { whenText } from '../day.ts';
-import { tookText } from '../tracking/runs-text.ts';
+import { tookText } from '../tracking/took.ts';
+import { agentName, money, runHref, runStatus, shortWhen } from '../floor/words.ts';
+
+export { agentName, money, runHref, runStatus, shortWhen } from '../floor/words.ts';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
 import { agentFace, keyChip } from './grammar.ts';
 
-/** An agent as a card names it: its program word and its machine, "beacon · studio-mac". */
-export const agentName = (a: Pick<FloorRun['agent'], 'name' | 'host'>): string => (a.host && !a.name.endsWith(` on ${a.host}`) ? `${a.name} · ${a.host}` : a.name);
 
-/** An instant as a dense line says it: the time alone today, else its day and time; the zone is in the title. */
-export function shortWhen(at: string): string {
-  const w = whenText(at).replace(/ [A-Z]{2,5}$/, '');
-  return /^today, /i.test(w) ? w.slice(7) : w;
-}
 
-/** A sum of money: dollars as $1.84, any other currency by its code. */
-export const money = (amount: number, currency: string): string => (currency.toUpperCase() === 'USD' ? `$${amount.toFixed(2)}` : `${amount.toFixed(2)} ${currency.toUpperCase()}`);
 
 const first = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const timeTag = (at: string): string => `<time datetime="${escapeHtml(at)}" title="${escapeHtml(whenText(at))}">${escapeHtml(shortWhen(at))}</time>`;
 
-/** The one word at the card's right: how the run stands now. */
-export function runStatus(r: FloorRun, reader: string): { readonly text: string; readonly tone: 'ok' | 'wait' | 'quiet' } {
-  if (r.state === 'working') {
-    if (r.asks) return { text: r.asks.owner === reader ? 'waits on you' : 'waits on an answer', tone: 'wait' };
-    if (r.resumed) return { text: 'resumed', tone: 'ok' };
-    return { text: r.claimed ? 'working' : 'idle', tone: 'ok' };
-  }
-  if (r.state === 'stopped') return { text: { stopped: 'stopped', exited: 'closed', lost: 'not responding', lapsed: 'timed out' }[r.stop?.how ?? 'stopped'], tone: 'quiet' };
-  return { text: 'finished', tone: 'quiet' };
-}
 
 /** What the run is doing or did last, as one line of HTML. */
 function nowLine(r: FloorRun, itemHref: string | undefined): string {
@@ -67,8 +51,6 @@ export interface FloorCardOptions {
   readonly bare?: boolean;
 }
 
-/** The address of a run's page. */
-export const runHref = (id: string): string => `/runs/${encodeURIComponent(id)}`;
 
 /** One run as the Floor card draws it. */
 export function floorCard(r: FloorRun, o: FloorCardOptions): string {

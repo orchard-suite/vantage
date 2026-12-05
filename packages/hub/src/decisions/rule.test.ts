@@ -4,6 +4,7 @@ import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { mine, mineText } from '../tracking/mine.ts';
 import { grant, seeded } from './test-kit.ts';
+import { pageModel } from '../testing.ts';
 import { ruleDecision } from './rule.ts';
 import type { Decision } from './types.ts';
 
@@ -89,9 +90,10 @@ describe('proposed records on the Desk', () => {
     const proposed = await s.create({ status: 'proposed', deciders: ['Bob Example'] });
     const api = `/api/v1/decisions/${proposed.ref}/rule`;
     const list = `/w/${s.ws.slug}/records?status=proposed`;
-    const desk = await (await s.t.app.request('/', { headers: s.bob.headers })).text();
-    expect(desk).toContain(`data-desk-act="{&quot;api&quot;:&quot;${api}&quot;,&quot;body&quot;:{&quot;accept&quot;:true}`);
-    expect(desk).toContain(`&quot;note&quot;:&quot;decline&quot;,&quot;needsNote&quot;:true`);
+    const at = (await pageModel(s.t, '/', s.bob.headers, 'desk')).view.stage;
+    const acts = 'stage' in at ? at.stage.acts : [];
+    expect(acts).toContainEqual(expect.objectContaining({ api, body: { accept: true } }));
+    expect(acts).toContainEqual(expect.objectContaining({ api, note: 'decline', needsNote: true }));
     const bobs = await (await s.t.app.request(list, { headers: s.bob.headers })).text();
     expect(bobs).toContain(`data-api="${api}" data-rule="accept"`);
     expect(bobs).toContain(`data-api="${api}" data-rule="decline"`);

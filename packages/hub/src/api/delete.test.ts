@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { SAMPLE_YAML, testApp, type TestApp } from '../testing.ts';
+import { pageModel, SAMPLE_YAML, testApp, type TestApp } from '../testing.ts';
 
 type Caller = Awaited<ReturnType<TestApp['bearer']>>;
 
@@ -77,9 +77,9 @@ describe('deleting diagrams', () => {
   test('cards offer delete only where the rule lets the reader, and the members tab shows the rule', async () => {
     const { t, ws, owner, sam, pat, make } = await team();
     const d = await make(pat, 'Card');
-    const page = async (by: Caller, path = `/library?space=${ws.slug}`) => (await t.app.request(path, { headers: by.headers })).text();
-    expect(await page(pat)).toContain(`data-delete="/api/v1/documents/${d.id}"`);
-    expect(await page(sam)).not.toContain(`data-delete="/api/v1/documents/${d.id}"`);
+    const deletable = async (by: Caller) => (await pageModel(t, `/library?space=${ws.slug}`, by.headers, 'library')).view.documents.find((x) => x.id === d.id)?.deletable;
+    expect(await deletable(pat)).toBe(true);
+    expect(await deletable(sam)).toBe(false);
     expect(await (await t.app.request(`/settings/spaces/${ws.slug}`, { headers: owner.headers })).text()).toContain('data-ws-setting="deleteDiagrams"');
     const samMembers = await (await t.app.request(`/settings/spaces/${ws.slug}`, { headers: sam.headers })).text();
     expect(samMembers).not.toContain('data-ws-setting="deleteDiagrams"');

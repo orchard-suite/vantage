@@ -31,7 +31,7 @@ describe('favorite workspaces', () => {
     const saved = await put(t, '/api/v1/me/favorites', pat, { mine: ['web', 'shop'] });
     expect(saved.status).toBe(200);
     expect(listed(saved.body)).toEqual(['web', 'shop']);
-    const html = await (await t.app.request('/', { headers: pat })).text();
+    const html = await (await t.app.request('/settings', { headers: pat })).text();
     expect(sidebarFavorites(html)).toEqual(['web', 'shop']);
     const spaces = /<nav class="spx-list spx-groups" aria-label="Spaces">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? '';
     expect(spaces).toContain('href="/w/web"');
@@ -51,7 +51,7 @@ describe('favorite workspaces', () => {
     expect((await t.json('/api/v1/favorites', { headers: pat })).body).toEqual({ pinned: [{ workspace: 'acme', at: 0 }], hideable: false });
 
     expect(listed((await t.json('/api/v1/me/favorites', { headers: pat })).body)).toEqual(['acme', 'web', 'shop']);
-    const html = await (await t.app.request('/', { headers: pat })).text();
+    const html = await (await t.app.request('/settings', { headers: pat })).text();
     expect(sidebarFavorites(html)).toEqual(['acme', 'web', 'shop']);
     expect(html).toContain('title="Pinned for everyone"');
     // Taking it out of their own list leaves the pin; hiding it is refused.
@@ -66,7 +66,7 @@ describe('favorite workspaces', () => {
     await put(t, '/api/v1/favorites', admin, { pinned: [{ workspace: 'acme', at: 0 }], hideable: true });
     const hid = await put(t, '/api/v1/me/favorites', pat, { mine: ['web'], hidden: ['acme'] });
     expect(listed(hid.body)).toEqual(['web']);
-    const html = await (await t.app.request('/', { headers: pat })).text();
+    const html = await (await t.app.request('/settings', { headers: pat })).text();
     expect(sidebarFavorites(html)).toEqual(['web']);
     expect(html).toContain('data-fav-act="unhide" data-fav-slug="acme"');
     expect((await put(t, '/api/v1/me/favorites', pat, { mine: ['web'], hidden: ['shop'] })).status).toBe(400);

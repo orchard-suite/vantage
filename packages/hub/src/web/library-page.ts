@@ -7,7 +7,7 @@
 import { mayDeleteDocument, type AccessibleWorkspace } from '../authz.ts';
 import type { HomeDocument } from './home-data.ts';
 import type { WorkspaceFolder } from './workspace-data.ts';
-import type { ShellNav } from './shell-data.ts';
+import type { ShellScope } from './shell-data.ts';
 import type { BundleCard } from '../bundles/cards.ts';
 import { partsLabel } from '../documents/form-words.ts';
 import { isMine, isOwn, spaceName } from './library.ts';
@@ -19,7 +19,8 @@ export interface LibrarySource {
   readonly workspaces: readonly AccessibleWorkspace[];
   readonly documents: readonly HomeDocument[];
   readonly query: LibraryQuery;
-  readonly nav: ShellNav;
+  /** The scopes above the reader's spaces, for where each sits. */
+  readonly scopes: readonly ShellScope[];
   /** The reader's starred spaces, in their order. */
   readonly starredSpaces: readonly string[];
   /** The narrowed space's folders. */
@@ -28,18 +29,17 @@ export interface LibrarySource {
 }
 
 /** Where a space sits: the scopes above it, root first. */
-function scopePath(nav: ShellNav, slug: string, name: string): string[] {
-  const s = nav.spaces[slug];
-  const byId = new Map(nav.scopes.map((x) => [x.id, x]));
+function scopePath(scopes: readonly ShellScope[], w: AccessibleWorkspace, name: string): string[] {
+  const byId = new Map(scopes.map((x) => [x.id, x]));
   const out: string[] = [];
-  for (let at = byId.get(s?.program ?? s?.scope ?? ''); at && out.length < 6; at = at.parent !== undefined ? byId.get(at.parent) : undefined) out.unshift(at.name);
+  for (let at = byId.get(w.program ?? w.scope ?? ''); at && out.length < 6; at = at.parent !== undefined ? byId.get(at.parent) : undefined) out.unshift(at.name);
   // A program that shares its space's name says it once, in the space's own name.
   return out.filter((n, i) => !(i === out.length - 1 && n.toLowerCase() === name.toLowerCase()));
 }
 
 function space(w: AccessibleWorkspace, m: LibrarySource): LibrarySpace {
   const name = spaceName(w, m.userId);
-  return { slug: w.slug, name, path: scopePath(m.nav, w.slug, name), author: w.role === 'author', mine: isMine(w, m.userId), own: isOwn(w, m.userId), restricted: w.kind === 'area' && w.owner_user_id === m.userId };
+  return { slug: w.slug, name, path: scopePath(m.scopes, w, name), author: w.role === 'author', mine: isMine(w, m.userId), own: isOwn(w, m.userId), restricted: w.kind === 'area' && w.owner_user_id === m.userId };
 }
 
 function doc(d: HomeDocument, w: AccessibleWorkspace, m: LibrarySource): LibraryDoc {

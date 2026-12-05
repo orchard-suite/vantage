@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import { snippetHtml } from './html.ts';
 import { updatedLabel } from '../day.ts';
-import { homeHtml, type HomeModel } from './home.ts';
+import { appPage, type FrameOptions } from './frame.ts';
 import { kitHtml } from './kit.ts';
 import { testApp } from '../testing.ts';
 
-const EMPTY: HomeModel = { nonce: 'n', user: { id: 'u', name: 'A User', email: 'user@example.com', signOut: true }, workspaces: [], documents: [], place: { kind: 'home' }, agents: { mcpUrl: 'https://hub.example/mcp', ways: [] } };
+const EMPTY: FrameOptions = { title: 'Vantage', nonce: 'n', user: { name: 'A User', email: 'user@example.com', signOut: true }, workspaces: [], sharedCount: 0, place: { kind: 'home' }, agents: { mcpUrl: 'https://hub.example/mcp', ways: [] }, body: '' };
+/** A page the server still draws, in its frame. */
+const framed = (o: Partial<FrameOptions> = {}): string => appPage({ ...EMPTY, ...o });
 
 describe('hub pages', () => {
   test('a search snippet keeps the hit marks and escapes everything else from the source', () => {
@@ -20,8 +22,8 @@ describe('hub pages', () => {
     expect(updatedLabel(new Date('2026-09-01T00:00:00Z'), now)).toBe('Updated 2026-09-01');
   });
 
-  test('the home page loads the kit and heads the rail with the drawn mark, not a retyped wordmark', () => {
-    const page = homeHtml(EMPTY);
+  test('a page the server draws loads the kit and heads the rail with the drawn mark, not a retyped wordmark', () => {
+    const page = framed();
     expect(page).toContain('.btn.primary{');
     expect(page).toContain('<a class="logo" href="/" aria-label="Vantage, your Desk"><svg');
   });
@@ -62,7 +64,7 @@ describe('hub pages', () => {
 
 describe('the sidebar foot', () => {
   test('the reader is one menu: account and tokens, the look, and sign out sit inside it, and no sign-in ID shows', () => {
-    const page = homeHtml(EMPTY);
+    const page = framed();
     const menu = page.slice(page.indexOf('<details class="me-menu">'), page.indexOf('</details>', page.indexOf('<details class="me-menu">')));
     expect(menu).toContain('user@example.com');
     expect(menu).toContain('href="/settings"');
@@ -74,12 +76,12 @@ describe('the sidebar foot', () => {
   });
 
   test('with no ways set, the agent box offers the MCP address', () => {
-    const page = homeHtml(EMPTY);
+    const page = framed();
     expect(page).toContain('data-copy="https://hub.example/mcp"');
   });
 
   test('with ways set, the agent box offers each one and not the bare address', () => {
-    const page = homeHtml({ ...EMPTY, agents: { mcpUrl: 'https://hub.example/mcp', ways: [
+    const page = framed({ agents: { mcpUrl: 'https://hub.example/mcp', ways: [
       { client: 'copilot', name: 'Microsoft Copilot', action: { kind: 'open', href: 'https://teams.microsoft.com/l/chat/0/0?users=28:abc', label: 'Open in Teams' } },
       { client: 'claude-code', name: 'Claude Code', action: { kind: 'run', command: 'claude plugin install vantage@example' } },
     ] } });

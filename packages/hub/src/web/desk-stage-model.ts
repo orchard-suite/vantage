@@ -1,0 +1,140 @@
+/**
+ * The Desk's review stage as data (VAN-5017): the selected row drawn on what
+ * it changes, with its acts. A record shows the decision large and the line
+ * it adds to the standard; a conflict its fix; a question the question, the
+ * item it is on, and the answer box; a proposal its changes as cards, old
+ * to new; a move the item and the move that waits; a check the finished item
+ * and what proves it. Prose a person wrote comes as `Prose`, rendered and
+ * escaped by the hub. Pure, so the page in the browser reads it.
+ */
+import type { Act, ChangeCard } from '../desk/stage.ts';
+import type { Asker, DeskRow, RowForm } from '../desk/queue.ts';
+import type { Criterion } from '../tracking/criteria.ts';
+import type { Gate } from '../desk/gates.ts';
+
+export type { Act, ChangeCard };
+
+/** Markdown a person wrote, as HTML the hub rendered: every key that resolves is a link, and nothing it holds runs. */
+export interface Prose {
+  readonly html: string;
+}
+
+/** How the item got here: the run that acted on it, its steps, time, and spend, and each step in words. */
+export interface HistoryView {
+  readonly id: string;
+  readonly name: string;
+  readonly steps: number;
+  readonly ms: number;
+  readonly spend: { readonly amount: number; readonly currency: string } | null;
+  readonly events: readonly { readonly key: string; readonly what: string; readonly at: string }[];
+}
+
+export interface ItemView {
+  readonly key: string;
+  readonly title: string;
+  readonly state: string;
+  readonly href: string;
+  readonly owner: string | null;
+  readonly holders: readonly string[];
+  readonly excerpt: string;
+  readonly done: readonly Criterion[];
+  readonly history: HistoryView | null;
+}
+
+/** The standard's line a record adds when accepted. */
+export interface PositionView {
+  readonly binding: string;
+  readonly line: string;
+  readonly binds: readonly string[];
+}
+
+export type StageView =
+  | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: Prose | null; readonly position: PositionView | null; readonly changes: readonly string[]; readonly acts: readonly Act[] }
+  | { readonly form: 'conflict'; readonly row: DeskRow; readonly headline: Prose; readonly sure: 'sure' | 'leaning' | 'split' | null; readonly cards: Prose; readonly reason: Prose | null; readonly against: Prose | null; readonly waits: string | null; readonly acts: readonly Act[] }
+  | { readonly form: 'question'; readonly row: DeskRow; readonly question: string; readonly by: Asker; readonly at: string; readonly item: ItemView; readonly note: { readonly at: string; readonly prose: Prose } | null; readonly acts: readonly Act[] }
+  | { readonly form: 'proposal'; readonly row: DeskRow; readonly reason: string; readonly evidence: readonly string[]; readonly cards: readonly ChangeCard[]; readonly stale: readonly string[]; readonly item: ItemView; readonly acts: readonly Act[] }
+  | { readonly form: 'insight'; readonly row: DeskRow; readonly lead: string; readonly seen: readonly string[]; readonly about: ItemView | null; readonly acts: readonly Act[] }
+  | { readonly form: 'move'; readonly row: DeskRow; readonly item: ItemView; readonly moves: readonly string[]; readonly acts: readonly Act[] }
+  | { readonly form: 'approval'; readonly row: DeskRow; readonly facts: readonly (readonly [string, string])[]; readonly reason: Prose | null; readonly elsewhere: { readonly url: string; readonly source: string } | null; readonly acts: readonly Act[] }
+  | { readonly form: 'gate'; readonly row: DeskRow; readonly gate: Pick<Gate, 'kind' | 'what' | 'workspaceName' | 'by'>; readonly acts: readonly Act[] }
+  | { readonly form: 'mention'; readonly row: DeskRow; readonly mention: { readonly text: string; readonly documentName: string; readonly link: string }; readonly acts: readonly Act[] }
+  | { readonly form: 'check'; readonly row: DeskRow; readonly item: ItemView; readonly run: { readonly summary: string; readonly proof: readonly string[] } | null; readonly proof: readonly string[]; readonly acts: readonly Act[] };
+
+/** The stage for an open row, where it sits in its list; or the line that says nothing is open, or that the row stopped waiting. */
+export type StageAt = { readonly stage: StageView; readonly at: number; readonly of: number } | { readonly empty: true; readonly gone: boolean };
+
+/** What the asker did, after their name. */
+export const VERB: Record<RowForm, string> = {
+  record: 'proposes a record you rule on',
+  conflict: 'found two records that clash',
+  proposal: 'suggests a plan change',
+  insight: 'noticed something',
+  move: 'needs you to act',
+  approval: 'asks for your approval',
+  gate: 'changed it, and it waits for an admin',
+  question: 'asks you',
+  mention: 'mentioned you',
+  unreported: 'shipped this, nobody marked it done',
+  unproven: "says it's done, nothing shows it yet",
+  freed: 'is free to start: what it waited on is done',
+  stopped: 'stopped before it finished',
+  stale: 'found an out of date link',
+  due: 'has work coming due',
+};
+
+/** The one question a check card asks its reader (VAN-0006). */
+export const ASK: Partial<Record<RowForm, string>> = {
+  unreported: 'It shipped. Is it done?',
+  unproven: 'Marked done, but nothing proves it yet. Is it really done?',
+  freed: 'What this waited on is done. Start it?',
+  stopped: 'The agent stopped before it finished. Pick it up, or give it back?',
+  due: 'This is due soon. Still on track?',
+};
+
+export const PLACEHOLDER: Record<StageView['form'], string> = {
+  record: 'Why you decline it, or a note for the history',
+  conflict: 'Why they do not clash, or what is wrong with the pick',
+  question: 'Your answer; Enter in the bar sends it',
+  proposal: 'What to change before it comes back',
+  insight: 'Why it is fine (for example: reopened by mistake)',
+  move: 'A note for the history, or why you send it back',
+  approval: 'Why, when the act asks',
+  gate: '',
+  mention: 'Your reply',
+  check: 'A note for the history',
+};
+
+/** The words on the note box: an answer, why it is fine, why (needed) when the first act cannot go without words, or a note. */
+export function noteLabel(s: StageView): { readonly label: string; readonly placeholder: string } | null {
+  if (!s.acts.some((a) => a.note)) return null;
+  const first = s.acts[0];
+  const why = (s.form === 'move' || s.form === 'check') && first?.needsNote;
+  const label = s.form === 'question' || s.form === 'mention' ? 'Your answer' : s.form === 'insight' ? 'Why it is fine' : why ? 'Why? (needed)' : 'A note';
+  return { label, placeholder: why ? 'Say why' : PLACEHOLDER[s.form] };
+}
+
+/** What Open says: Open alone for a thing with no key of its own to name. */
+export function openWord(r: DeskRow): string {
+  return r.form === 'record' || r.form === 'conflict' || r.form === 'approval' || r.form === 'gate' || r.form === 'mention' || r.form === 'insight' ? 'Open' : `Open ${r.key}`;
+}
+
+/** Sets a dotted path in a body, copying each object on the way so the act's own body never changes. */
+export function setPath(o: Record<string, unknown>, path: string, v: unknown): Record<string, unknown> {
+  const [head, ...rest] = path.split('.');
+  if (!rest.length) return { ...o, [head!]: v };
+  const inner = (o[head!] && typeof o[head!] === 'object' ? o[head!] : {}) as Record<string, unknown>;
+  return { ...o, [head!]: setPath(inner, rest.join('.'), v) };
+}
+
+/** An act's body with the note and the ticked parts in it: `true` when every part is ticked. */
+export function actBody(a: Act, note: string, ticked: readonly string[], all: number): Record<string, unknown> {
+  let body: Record<string, unknown> = { ...a.body };
+  if (a.note && note) body = setPath(body, a.note, note);
+  if (a.ticks) body = setPath(body, a.ticks, ticked.length === all ? true : [...ticked]);
+  return body;
+}
+
+/** The label on an act that keeps ticked parts: Approve, Approve all 3 parts, Approve 2 of 3. */
+export function tickLabel(on: number, all: number): string {
+  return on === all ? (all === 1 ? 'Approve' : `Approve all ${all} parts`) : `Approve ${on} of ${all}`;
+}

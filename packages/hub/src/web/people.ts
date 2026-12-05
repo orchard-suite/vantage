@@ -39,6 +39,9 @@ export function peopleNames(ctx: AppContext): MiddlewareHandler<HubEnv> {
 /** Runs `fn` with these names, as a page request would; for tests. */
 export const withNames = <T>(known: ReadonlyMap<string, string>, fn: () => T, show: NameShow = 'full'): T => names.run({ known, show }, fn);
 
+/** The names this page request loaded already, so a model that lists them asks nothing again; undefined outside one. */
+export const requestNames = (): ReadonlyMap<string, string> | undefined => names.getStore()?.known;
+
 /** How this request's reader reads people in rows; full outside a page request. */
 export const nameShow = (): NameShow => names.getStore()?.show ?? 'full';
 

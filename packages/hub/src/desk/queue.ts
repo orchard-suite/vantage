@@ -23,12 +23,9 @@ import type { WaitingConflict } from '../conflicts/waiting.ts';
 import type { Approval } from '../catalog/ask.ts';
 import { gateId, GATES_HREF, type Gate } from './gates.ts';
 import { NO_WEIGHT, type Weight } from './weight.ts';
+import { LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
 
-export const LANES = ['approve', 'answer', 'decide', 'check'] as const;
-export type Lane = (typeof LANES)[number];
-
-/** Each lane's word, as the tabs, the rows, and the stage show it. */
-export const LANE_WORD: Record<Lane, string> = { decide: 'Decide', approve: 'Approve', answer: 'Answer', check: 'Review' };
+export { LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
 
 /** What a row is, which picks the stage that draws it. */
 export type RowForm = 'record' | 'conflict' | 'proposal' | 'insight' | 'move' | 'approval' | 'gate' | 'question' | 'mention' | 'unreported' | 'unproven' | 'freed' | 'stopped' | 'stale' | 'due';
@@ -234,15 +231,4 @@ export function deskQueue(i: DeskInput): Desk {
   const counts = { all: rows.length, decide: decide.length, approve: approve.length, answer: answer.length, check: check.length };
   const more = Math.max(0, w.records.total - w.records.rows.length) + Math.max(0, w.conflicts.total - w.conflicts.rows.length) + Math.max(0, w.total - w.rows.length) + Math.max(0, (i.mine.elsewhere?.total ?? 0) - (i.mine.elsewhere?.rows.length ?? 0)) + Math.max(0, i.mine.stopped.total - i.mine.stopped.rows.length);
   return { rows, mentioned: mentions.filter((m) => m.plain).map((m) => weigh(m)).sort(byAge), counts, more };
-}
-
-/** How long a row has waited, in its largest unit: 12m, 3h, 4d. */
-export function ageOf(at: string, now = Date.now()): string {
-  const t = Date.parse(at);
-  if (Number.isNaN(t)) return '';
-  const m = Math.max(0, Math.floor((now - t) / 60_000));
-  if (m < 60) return `${Math.max(1, m)}m`;
-  const h = Math.floor(m / 60);
-  if (h < 48) return `${h}h`;
-  return `${Math.floor(h / 24)}d`;
 }

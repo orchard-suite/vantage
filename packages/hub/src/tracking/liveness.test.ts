@@ -1,7 +1,7 @@
 /** A run is live while its bridge beats, and a dead run hands its work on (VAN-3080). */
 import { describe, expect, test } from 'bun:test';
 import { laptop } from '../mcp/testing.ts';
-import { testApp } from '../testing.ts';
+import { pageModel, testApp } from '../testing.ts';
 import type { HttpError } from '../http.ts';
 import { channelName } from '../db/db.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -197,19 +197,18 @@ describe('a run is live while its bridge beats', () => {
     expect(item).toContain('>Stop this run</button>');
     expect(item).toContain('data-live="history"');
     expect(item).toContain("new EventSource('/api/me/events')");
-    const desk = await (await t.app.request('/', { headers: me.headers })).text();
-    expect(desk).toContain('<article class="fcard" data-run="run-a"');
-    expect(desk).toContain('data-run-act="stop"');
-    expect(desk).toContain('data-live="floor"');
+    const desk = async () => (await pageModel(t, '/', me.headers, 'desk')).view;
+    const working = (await desk()).floor.working.find((r) => r.id === 'run-a');
+    expect(working).toMatchObject({ live: true, stop: null });
     const stream = await t.app.request('/api/me/events', { headers: me.headers });
     expect(stream.headers.get('content-type')).toBe('text/event-stream');
     await stream.body?.cancel();
     await quiet(t, 'run-a');
     await runsPass(t.ctx);
-    const after = await (await t.app.request('/', { headers: me.headers })).text();
-    expect(after).toContain('<article class="fcard stopped" data-run="run-a"');
-    expect(after).toContain('held for vantage on laptop-1 to resume until');
-    expect(after).toContain('data-row="check:SW-1"');
+    const after = await desk();
+    const stopped = after.floor.stopped.find((r) => r.id === 'run-a');
+    expect(stopped?.stop?.heldUntil).toBeString();
+    expect(after.desk.rows.map((r) => r.id)).toContain('check:SW-1');
   });
 
   test('the bridge beats for its session, ends its run as it closes, and tells the session what came back', async () => {

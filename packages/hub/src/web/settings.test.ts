@@ -1,6 +1,6 @@
 /** Settings under one nav: every page and admin section answers beside it, old addresses redirect, and the hub honors each preference it stores. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { bootOf, testApp } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import { createToken } from '../auth/tokens.ts';
 import { putBudget } from '../tracking/budget.ts';
@@ -126,8 +126,8 @@ describe('preferences the hub honors', () => {
   test('a first run meets the Welcome until the person skips it', async () => {
     const t = await testApp();
     const me = await t.bearer('newcomer');
-    expect((await page(t, '/', me.headers)).html).toContain('Welcome to Vantage');
+    expect(bootOf((await page(t, '/', me.headers)).html).page.view.kind).toBe('welcome');
     await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify({ 'welcome.seen': true }) });
-    expect((await page(t, '/', me.headers)).html).not.toContain('Welcome to Vantage');
+    expect(bootOf((await page(t, '/', me.headers)).html).page.view.kind).toBe('start');
   });
 });

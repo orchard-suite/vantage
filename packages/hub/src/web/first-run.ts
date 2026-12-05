@@ -14,7 +14,6 @@ import { appPage } from './frame.ts';
 import { frameWorkspaces, type HomeUser } from './home.ts';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
-import { markSvg } from '@vantage/render';
 import { pageHeader, personLine } from './grammar.ts';
 import { spaceSettingsHref } from './settings-nav.ts';
 import type { Member } from './workspace-data.ts';
@@ -46,30 +45,6 @@ export function firstRun(workspaces: readonly AccessibleWorkspace[], documents: 
   // A hub that reads another system's approvals shows them on every Desk, so that Desk is never empty.
   const elsewhere = m.elsewhere !== undefined;
   return !seen && workspaces.every((w) => w.kind !== 'team') && documents.every((d) => d.form === 'kind') && lists.every((l) => l.total === 0) && !m.waiting.stale.length && !desk.told.length && !desk.mentions.length && !elsewhere;
-}
-
-function move(icon: string, title: string, text: string, acts: string, note: string, lead = false): string {
-  return `<div class="st-move${lead ? ' lead' : ''}">${icon}<h3>${title}</h3><p>${text}</p><div class="ft">${acts}${note ? `<small>${note}</small>` : ''}</div></div>`;
-}
-
-/** Skipping writes the preference, then opens the Desk. */
-const WELCOME_SCRIPT = `document.addEventListener('click',function(e){var b=e.target.closest('[data-skip-welcome]');if(!b)return;b.disabled=true;vtSend('PUT','/api/v1/me/prefs',{'welcome.seen':true}).then(function(){location.href='/'}).catch(function(){location.href='/'})});`;
-
-export function welcomeHtml(f: Frame): string {
-  const own = f.workspaces.find((w) => w.kind === 'personal');
-  const into = own ? `?in=${encodeURIComponent(own.slug)}` : '';
-  const body = `<div class="st-wel">
-<div class="st-hero">${markSvg(64, 'wel')}<div><h1>Welcome to Vantage</h1><p>Where your team records decisions, plans work, and draws its systems.</p></div></div>
-<div class="st-moves">
-${move(`<span class="st-ic">${ico('floor', 14)}</span>`, 'Connect an agent', 'Your coding agent works here for you. It drafts diagrams and decisions from your code. You approve them.', '<a class="btn primary" href="/settings/tokens#connect">Connect</a>', 'One command', true)}
-${move(`<span class="st-ic">${ico('import', 14)}</span>`, 'Bring your work in', 'Import drawings from draw.io, Visio, Lucidchart, or Mermaid. You see what came in before it is saved. Your agent can bring in Jira or YouTrack work too.', own ? `<a class="btn" href="/import/${encodeURIComponent(own.slug)}">Import a drawing</a>` : '', 'You check it first')}
-${move(`<span class="st-ic">${ico('layers', 14)}</span>`, 'Start a project', 'Name it and pick how it starts: a task list, or a plan with outcomes and the tasks under them. Vantage sets up the rest.', '<button type="button" class="btn" data-create data-create-as="project">New project</button>', '')}
-${move(`<span class="st-ic">${ico('diagram', 14)}</span>`, 'Start a diagram', 'Describe it to your agent, or write it yourself. Vantage lays it out for you.', `<a class="btn" href="/new${into}">New diagram</a>`, '<span class="st-hint">Or press <kbd>C</kbd></span>')}
-</div>
-<p class="st-note">${f.user.makesWorkspaces ? 'To work with a team, make a team space from the Spaces panel. Then invite people from its settings. ' : ''}<button type="button" class="btn sm" data-skip-welcome>Skip to an empty Desk</button></p>
-</div>`;
-  const { spaces, shared, starred } = frameWorkspaces(f.workspaces, f.documents, f.user.id);
-  return appPage({ title: 'Welcome', nonce: f.nonce, ...(f.csrf ? { csrf: f.csrf } : {}), user: f.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'home' }, agents: f.agents, crumbs: [{ label: 'Welcome' }], body }, WELCOME_SCRIPT);
 }
 
 /** Whether a space holds nothing yet: no documents, no kind of work, no registry. */
