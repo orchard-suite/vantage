@@ -1,6 +1,7 @@
 /**
  * What a bundle tells its people (VAN-3049), through notify: its stewards
- * hear who asks to read it, and those who follow it hear when members are
+ * hear who asks to read it and why its public site did not ship, and
+ * those who follow it hear when members are
  * added, change, or an edition is out. A follower hears only while the
  * audience still names them, and a change only to what they read: a
  * version the guard holds (VAN-2012) tells no one until it is passed.
@@ -8,7 +9,7 @@
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { enqueue, type JobRow } from '../worker/jobs.ts';
-import { notifyPerson } from '../notify/notify.ts';
+import { notifyPerson, type NotificationKind } from '../notify/notify.ts';
 import { passedVersion } from '../access/guard.ts';
 import { bundlesHolding } from './contents.ts';
 import type { BundleRow } from './repo.ts';
@@ -19,6 +20,8 @@ export interface BundleNotice {
   readonly text: string;
   /** Told once per person for this key. */
   readonly once?: string;
+  /** What kind of notice it is, when not the one its people hear by default: an ask for stewards, a change for followers. */
+  readonly kind?: NotificationKind;
 }
 
 const link = (ctx: AppContext, slug: string): string => new URL(`/bundles/${encodeURIComponent(slug)}`, ctx.config.PUBLIC_URL).toString();
@@ -30,7 +33,7 @@ export async function notifyBundle(ctx: AppContext, b: Pick<BundleRow, 'id' | 'o
       orgId: b.org_id,
       workspaceId: null,
       userId,
-      kind: n.to === 'stewards' ? 'bundle-ask' : 'bundle',
+      kind: n.kind ?? (n.to === 'stewards' ? 'bundle-ask' : 'bundle'),
       title: n.title,
       body: n.text,
       link: link(ctx, b.slug),

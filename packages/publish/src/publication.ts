@@ -2,9 +2,12 @@
  * A publication: which document, which views, which formats, where, when;
  * or which bundle, as a static site (VAN-3089). `runPublication` renders
  * through a caller-supplied producer (the hub's artifact store, or the
- * CLI's renderer) and hands the result to the target.
+ * CLI's renderer) and hands the result to the target. A site passes its
+ * checks first, and ships nothing when one finds anything.
  */
 import { z } from 'zod';
+import { runChecks, type Check } from './check.ts';
+import { SITE_CHECKS } from './checks/index.ts';
 import type { Artifact, ArtifactKind, PublishResult, Stamp, TargetContext, TargetRegistry } from './target.ts';
 
 export const TriggerSchema = z.discriminatedUnion('kind', [
@@ -82,12 +85,19 @@ export function filenameFor(docSlug: string, viewId: string | undefined, kind: A
   return viewId ? `${docSlug}.${viewId}.${kind}` : `${docSlug}.${kind}`;
 }
 
+/** What a run needs beyond its target's: a site's own checks, and the hub it must not name. */
+export interface RunContext extends Omit<TargetContext, 'config'> {
+  /** Checks a site passes besides the built-in ones (SITE_CHECKS). */
+  readonly checks?: readonly Check[];
+  readonly hub?: string;
+}
+
 export async function runPublication(
   pub: Publication,
   stamp: Stamp,
   produce: Producer,
   registry: TargetRegistry,
-  ctx: Omit<TargetContext, 'config'>,
+  ctx: RunContext,
 ): Promise<PublishResult> {
   const target = registry.get(pub.target);
   if (!target) throw new Error(`unknown target ${pub.target}; known: ${registry.list().map((t) => t.id).join(', ')}`);
@@ -95,7 +105,9 @@ export async function runPublication(
   ctx.log.info('publication start', { id: pub.id, document: pub.document, target: pub.target, formats: pub.formats, trigger: pub.trigger.kind, audience: pub.audience });
   const artifacts = await produce({ publication: pub, stamp });
   ctx.log.info('artifacts produced', { id: pub.id, count: artifacts.length, bytes: artifacts.reduce((a, x) => a + x.bytes.byteLength, 0) });
-  const result = await target.publish({ ...ctx, config }, artifacts);
+  if (pub.site) await runChecks([...SITE_CHECKS, ...(ctx.checks ?? [])], artifacts, { site: pub.site.url, hub: ctx.hub, log: ctx.log });
+  const { checks: _checks, hub: _hub, ...targetCtx } = ctx;
+  const result = await target.publish({ ...targetCtx, config }, artifacts);
   ctx.log.info('publication end', { id: pub.id, written: result.written.length, skipped: result.skipped.length });
   return result;
 }

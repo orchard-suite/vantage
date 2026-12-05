@@ -25,35 +25,47 @@ const LEDGER = 'title: Ledger\nnodes:\n  - name: Books\n    type: database\nview
 
 const walk = (dir: string, at = ''): string[] => readdirSync(join(dir, at), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(dir, join(at, e.name)) : [join(at, e.name)]));
 
+/** A shop with a guide, a map, and a ledger, and a public bundle that holds the guide's first page and the map. */
+async function shop(env: Record<string, string> = {}) {
+  const t = await testApp({ env });
+  const worker = createWorker(t.ctx);
+  const ada = await t.bearer('ada');
+  const a = await agent(t, ada.headers);
+  expect((await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop' }) })).status).toBe(201);
+  for (const [yaml, pages] of [[MAP, {}], [LEDGER, {}], [GUIDE_YAML, { 'pages/guide.md': GUIDE, 'pages/plans.md': PLANS }]] as const) {
+    expect((await t.json('/api/v1/workspaces/shop/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml, pages }) })).status).toBe(201);
+  }
+  await worker.drain();
+  await a.call('vantage_bundle', { act: 'save', bundle: 'guides', name: 'Shop Guides', description: 'How the shop sells.', audience: ['public'], members: [{ address: 'shop/guide-book/pages/guide.md' }, { address: 'shop/map' }] });
+  const base = '/api/v1/workspaces/shop/publications';
+  const site = async (dir: string, extra: Record<string, unknown> = {}) => {
+    const body = { name: 'Guides site', bundle: 'guides', formats: ['site'], site: { url: 'https://docs.example.com' }, target: 'fs', config: { path: dir }, audience: 'public', ...extra };
+    return t.json(base, { method: 'POST', headers: ada.headers, body: JSON.stringify(body) });
+  };
+  /** Runs a publication and answers its newest run. */
+  const run = async (id: string): Promise<{ status: string; error: string | null }> => {
+    expect((await t.json(`${base}/${id}/run`, { method: 'POST', headers: ada.headers })).status).toBe(202);
+    await worker.drain();
+    return ((await t.json(`${base}/${id}/runs`, { headers: ada.headers })).body['runs'] as { status: string; error: string | null }[])[0]!;
+  };
+  return { t, ada, a, site, run, worker };
+}
+
 describe('a public bundle as a static site', () => {
   test('carries what the bundle holds as the public reads it, and nothing that calls the hub', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'vantage-site-'));
     try {
-      const t = await testApp();
-      const worker = createWorker(t.ctx);
-      const ada = await t.bearer('ada');
-      const a = await agent(t, ada.headers);
-      expect((await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop' }) })).status).toBe(201);
-      for (const [yaml, pages] of [[MAP, {}], [LEDGER, {}], [GUIDE_YAML, { 'pages/guide.md': GUIDE, 'pages/plans.md': PLANS }]] as const) {
-        expect((await t.json('/api/v1/workspaces/shop/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml, pages }) })).status).toBe(201);
-      }
-      await worker.drain();
-      await a.call('vantage_bundle', { act: 'save', bundle: 'guides', name: 'Shop Guides', description: 'How the shop sells.', audience: ['public'], members: [{ address: 'shop/guide-book/pages/guide.md' }, { address: 'shop/map' }] });
+      const { t, a, site, run } = await shop();
       await a.call('vantage_access', { act: 'mark', address: 'shop/guide-book/pages/guide.md#prices' });
 
       // The public reads only the site: the hub still answers no one who has not signed in.
       expect([401, 302, 303]).toContain((await t.app.request('/api/v1/bundles/guides/archive')).status);
       expect([401, 302, 303]).toContain((await t.app.request('/api/v1/bundles/guides')).status);
 
-      const base = '/api/v1/workspaces/shop/publications';
-      const body = { name: 'Guides site', bundle: 'guides', formats: ['site'], site: { url: 'https://docs.example.com' }, target: 'fs', config: { path: dir }, audience: 'public' };
-      expect((await t.json(base, { method: 'POST', headers: ada.headers, body: JSON.stringify({ ...body, audience: 'org' }) })).status).toBe(400);
-      const made = await t.json(base, { method: 'POST', headers: ada.headers, body: JSON.stringify(body) });
+      expect((await site(dir, { audience: 'org' })).status).toBe(400);
+      const made = await site(dir);
       expect(made.status).toBe(201);
-      expect((await t.json(`${base}/${made.body['id'] as string}/run`, { method: 'POST', headers: ada.headers })).status).toBe(202);
-      await worker.drain();
-      const runs = (await t.json(`${base}/${made.body['id'] as string}/runs`, { headers: ada.headers })).body['runs'] as { status: string; error: string | null }[];
-      expect(runs[0]).toMatchObject({ status: 'ok', error: null });
+      expect(await run(made.body['id'] as string)).toMatchObject({ status: 'ok', error: null });
 
       const files = walk(dir).filter((f) => !f.startsWith('_v'));
       expect(files.sort()).toEqual(['404.html', '_headers', 'index.html', 'robots.txt', 'search.json', 'shop/guide-book.html', 'shop/index.html', 'shop/map.html', 'sitemap.xml']);
@@ -75,6 +87,46 @@ describe('a public bundle as a static site', () => {
       expect(read('search.json')).toContain('Thirty days');
       expect(read('search.json')).not.toContain('forty percent');
       expect(existsSync(join(dir, 'shop/ledger.html'))).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('a version the guard holds stays off the site until a steward passes it', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'vantage-site-'));
+    try {
+      const { a, site, run } = await shop();
+      await a.call('vantage_access', { act: 'patterns', address: 'shop', patterns: ['project falcon'] });
+      await a.call('vantage_patch', { edits: [{ address: 'shop/guide-book/pages/guide.md', old: 'Thirty days.', new: 'Thirty days, for Project Falcon.' }] });
+      const id = (await site(dir)).body['id'] as string;
+      expect(await run(id)).toMatchObject({ status: 'ok' });
+      const guide = (): string => readFileSync(join(dir, 'shop/guide-book.html'), 'utf8');
+      expect(guide()).toContain('Thirty days.');
+      expect(guide()).not.toContain('Falcon');
+
+      const version = /version (\S+), held/.exec(await a.call('vantage_access', { act: 'show', address: 'shop' }))![1]!;
+      await a.call('vantage_access', { act: 'pass', address: 'shop/guide-book', version });
+      expect(await run(id)).toMatchObject({ status: 'ok' });
+      expect(guide()).toContain('Project Falcon');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("a site the estate's own check fails ships nothing, and its stewards hear what failed and where", async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'vantage-site-'));
+    try {
+      const checks = [{ name: 'no-maps', command: ['sh', '-c', 'test ! -f "$0/shop/map.html" || { echo "shop/map.html: a map may not go out"; exit 1; }'] }];
+      const { t, ada, site, run } = await shop({ SITE_CHECKS: JSON.stringify(checks) });
+      const id = (await site(dir)).body['id'] as string;
+      const failed = await run(id);
+      expect(failed.status).toBe('failed');
+      expect(failed.error).toContain('no-maps: shop/map.html: a map may not go out');
+      expect(walk(dir)).toEqual([]);
+      const told = await t.ctx.db.query<{ kind: string; title: string; body: string }>('select kind, title, body from notifications where user_id = $1 order by created_at', [ada.principal.userId]);
+      const notice = told.find((n) => n.title.includes('did not ship'));
+      expect(notice).toMatchObject({ kind: 'publication-failed', title: 'Shop Guides: its site did not ship' });
+      expect(notice!.body).toContain('- no-maps: shop/map.html: a map may not go out');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

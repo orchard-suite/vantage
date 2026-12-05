@@ -1,6 +1,8 @@
 export * from './target.ts';
 export * from './publication.ts';
 export * from './index-target.ts';
+export * from './check.ts';
+export * from './checks/index.ts';
 export { fixtureIndexTarget, type FixtureIndex } from './targets/index-fixture.ts';
 export { graphConnectorTarget, graphAcl, graphItem, graphSchema, membersGroupId, type GraphConnectorConfig } from './targets/graph-connector.ts';
 export { fsTarget } from './targets/fs.ts';

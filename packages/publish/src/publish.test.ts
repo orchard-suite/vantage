@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { defaultTargets, runPublication, PublicationSchema, type Artifact, type Logger, type Stamp } from './index.ts';
+import { ChecksFailed, defaultTargets, runPublication, PublicationSchema, type Artifact, type Logger, type Stamp } from './index.ts';
 
 const quiet: Logger = { debug() {}, info() {}, warn() {}, error() {} };
 const stamp: Stamp = { title: 'Harbor', version: 'v12', publishedAt: '2026-10-28T10:00:00Z', liveUrl: 'https://vantage.example/w/platform/harbor' };
@@ -193,6 +193,21 @@ describe('cloudflare target', () => {
     expect(Object.keys((calls[0]!.body as { manifest: object }).manifest)).toEqual(['/index.html', '/orrery/index.html']);
     expect(calls[1]!.metadata!.assets.config).toEqual({ html_handling: 'auto-trailing-slash', not_found_handling: '404-page', _headers: rules });
     expect(r.written.map((w) => w.location)).toEqual(['docs-site/index.html', 'docs-site/orrery/index.html', 'docs-site settings']);
+  });
+
+  test('a site a check finds anything in ships nothing, and says what and where', async () => {
+    const sitePub = PublicationSchema.parse({ id: 's', bundle: 'guides', formats: ['site'], site: { url: 'https://docs.example.com' }, audience: 'public', target: 'cloudflare', config: pub.config });
+    const leak: Artifact = { kind: 'site', filename: 'orrery/leak.html', contentType: 'text/html', bytes: new TextEncoder().encode('<a href="https://hub.example.com/w/x">x</a>') as Uint8Array<ArrayBuffer>, stamp };
+    const ran: string[] = [];
+    const own = { id: 'own', description: 'an estate check', run: async () => (ran.push('own'), []) };
+    const { calls, fake } = recorder({ jwt: 'x', buckets: [] });
+    const failed = runPublication(sitePub, stamp, async () => [...site(), leak], defaultTargets(), { ...ctx(fake), hub: 'https://hub.example.com', checks: [own] });
+    await expect(failed).rejects.toBeInstanceOf(ChecksFailed);
+    await expect(failed).rejects.toThrow('outside: orrery/leak.html: names the hub (https://hub.example.com)');
+    expect(calls).toEqual([]);
+    expect(ran).toEqual(['own']);
+    const clean = recorder({ jwt: 'complete-already', buckets: [] });
+    expect((await runPublication(sitePub, stamp, async () => site(), defaultTargets(), { ...ctx(clean.fake), hub: 'https://hub.example.com' })).written).toHaveLength(2);
   });
 
   test('a refused token deploys nothing and reports every file skipped with the reason', async () => {
