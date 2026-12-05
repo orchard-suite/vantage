@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.173.0](https://github.com/orchard-suite/vantage/compare/v4.172.0...v4.173.0) (2026-12-05)
+
+### Features
+
+* **vantage:** a site places workspaces and hub links ([d003f5f](https://github.com/orchard-suite/vantage/commit/d003f5f1f280e01800e72b85fa0042cddf0edc40))
+
 ## [4.172.0](https://github.com/orchard-suite/vantage/compare/v4.171.0...v4.172.0) (2026-12-05)
 
 ### Features
