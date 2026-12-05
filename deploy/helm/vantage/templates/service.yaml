@@ -9,3 +9,6 @@ spec:
     {{- include "vantage.selector" (dict "root" . "component" "web") | nindent 4 }}
   ports:
     - { name: http, port: {{ .Values.service.port }}, targetPort: http, protocol: TCP }
+    {{- if .Values.worker.lanes }}
+    - { name: lanes, port: {{ .Values.worker.lanesPort }}, targetPort: lanes, protocol: TCP }
+    {{- end }}

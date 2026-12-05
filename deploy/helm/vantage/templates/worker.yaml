@@ -1,14 +1,22 @@
-{{- $sel := dict "root" . "component" "worker" }}
+{{/*
+A worker deployment: the one that takes every job, or one lane's (VAN-4002).
+Takes root, component, w (the worker settings, a lane's merged over them),
+lane (its name, or empty), and replicas (nil when an autoscaler owns them).
+*/}}
+{{- define "vantage.worker" -}}
+{{- $root := .root }}
+{{- $w := .w }}
+{{- $sel := dict "root" $root "component" .component }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "vantage.fullname" . }}-worker
+  name: {{ include "vantage.fullname" $root }}-{{ .component }}
   labels:
-    {{- include "vantage.labels" . | nindent 4 }}
-    app.kubernetes.io/component: worker
+    {{- include "vantage.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: {{ .component }}
 spec:
-  {{- if not .Values.worker.autoscaling.enabled }}
-  replicas: {{ .Values.worker.replicas }}
+  {{- if not (kindIs "invalid" .replicas) }}
+  replicas: {{ .replicas }}
   {{- end }}
   revisionHistoryLimit: 3
   # Workers share the job table; a stopping worker hands back its jobs and another takes them.
@@ -22,61 +30,77 @@ spec:
     metadata:
       labels:
         {{- include "vantage.selector" $sel | nindent 8 }}
-        app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
-        {{- with .Values.worker.podLabels }}
+        app.kubernetes.io/version: {{ $root.Chart.AppVersion | quote }}
+        {{- with $w.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
       annotations:
-        checksum/config: {{ include "vantage.env" . | sha256sum }}
-        {{- with .Values.worker.podAnnotations }}
+        checksum/config: {{ include "vantage.env" $root | sha256sum }}
+        {{- with $w.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:
-      serviceAccountName: {{ include "vantage.serviceAccount" . }}
-      {{- with .Values.imagePullSecrets }}
+      serviceAccountName: {{ include "vantage.serviceAccount" $root }}
+      {{- with $root.Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       securityContext:
-        {{- toYaml .Values.podSecurityContext | nindent 8 }}
-      terminationGracePeriodSeconds: {{ .Values.worker.terminationGracePeriodSeconds }}
+        {{- toYaml $root.Values.podSecurityContext | nindent 8 }}
+      terminationGracePeriodSeconds: {{ $w.terminationGracePeriodSeconds }}
       {{- include "vantage.spread" $sel | nindent 6 }}
       initContainers:
-        {{- include "vantage.migrate" . | nindent 8 }}
+        {{- include "vantage.migrate" $root | nindent 8 }}
       containers:
         - name: worker
-          image: {{ include "vantage.image" . }}
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          image: {{ include "vantage.image" $root }}
+          imagePullPolicy: {{ $root.Values.image.pullPolicy }}
           args: ["worker"]
           env:
-            {{- include "vantage.env" . | nindent 12 }}
-            {{- if ne .Values.worker.renderThreads nil }}
-            - { name: RENDER_THREADS, value: {{ .Values.worker.renderThreads | quote }} }
+            {{- include "vantage.env" $root | nindent 12 }}
+            {{- if ne $w.renderThreads nil }}
+            - { name: RENDER_THREADS, value: {{ $w.renderThreads | quote }} }
             {{- end }}
-            - { name: WORKER_CONCURRENCY, value: {{ .Values.worker.concurrency | quote }} }
-            - { name: SHUTDOWN_GRACE_SECONDS, value: {{ .Values.worker.shutdownGraceSeconds | quote }} }
-            {{- with .Values.worker.extraEnv }}
+            - { name: WORKER_CONCURRENCY, value: {{ $w.concurrency | quote }} }
+            {{- with .lane }}
+            - { name: WORKER_LANE, value: {{ . | quote }} }
+            {{- end }}
+            - { name: SHUTDOWN_GRACE_SECONDS, value: {{ $w.shutdownGraceSeconds | quote }} }
+            {{- with $w.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
           envFrom:
-            {{- include "vantage.envFrom" . | nindent 12 }}
+            {{- include "vantage.envFrom" $root | nindent 12 }}
           securityContext:
-            {{- toYaml .Values.securityContext | nindent 12 }}
+            {{- toYaml $root.Values.securityContext | nindent 12 }}
           resources:
-            {{- toYaml .Values.worker.resources | nindent 12 }}
+            {{- toYaml $w.resources | nindent 12 }}
           volumeMounts:
-            {{- include "vantage.mounts" . | nindent 12 }}
+            {{- include "vantage.mounts" $root | nindent 12 }}
       volumes:
-        {{- include "vantage.volumes" . | nindent 8 }}
-      {{- with .Values.worker.nodeSelector }}
+        {{- include "vantage.volumes" $root | nindent 8 }}
+      {{- with $w.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.worker.tolerations }}
+      {{- with $w.tolerations }}
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.worker.affinity }}
+      {{- with $w.affinity }}
       affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+{{- end -}}
+
+{{- $w := .Values.worker }}
+{{- if not $w.lanes }}
+{{ include "vantage.worker" (dict "root" . "component" "worker" "w" $w "lane" "" "replicas" (ternary nil $w.replicas $w.autoscaling.enabled)) }}
+{{- else }}
+{{- range $lane := $w.lanes }}
+{{- $m := merge (deepCopy (omit $lane "scaling" "kinds" "name")) (deepCopy (omit $w "lanes" "autoscaling")) }}
+{{- $s := include "vantage.laneScaling" (dict "root" $ "lane" $lane) | fromYaml }}
+---
+{{ include "vantage.worker" (dict "root" $ "component" (printf "worker-%s" $lane.name) "w" $m "lane" $lane.name "replicas" (ternary $s.replicas nil (eq $s.mode "fixed"))) }}
+{{- end }}
+{{- end }}

@@ -46,6 +46,9 @@ malformed value stops the process with the variable named.
 | `RENDER_TIMEOUT_SECONDS` | Default 300; a render task past it fails and its thread is replaced |
 | `RENDER_QUEUE` | Default 200 render tasks waiting per process; past it a request answers 503 with `retry-after` and a job retries |
 | `WORKER_CONCURRENCY` | Default 4 jobs one worker runs at once; merging pushed batches keeps going while renders draw |
+| `WORKER_LANES` | The lanes workers take jobs by, as JSON: `[{"name": "people", "kinds": ["render", "overlay"], "slots": 4}, {"name": "rest", "kinds": ["*"]}]`. One lane may take `*`, the kinds no other names; `slots` defaults to `WORKER_CONCURRENCY`. Set it on every pod. Unset, one lane takes every kind (see Lanes) |
+| `WORKER_LANE` | The lane a worker serves, one of `WORKER_LANES`; needed when there are several |
+| `LANES_PORT` | A port the web pods answer `GET /lanes` on: each lane's due jobs and how long its oldest has waited, for an autoscaler inside the cluster. Default 0 opens none |
 | `JOB_LEASE_SECONDS` | Default 120; a worker renews the lease on what it runs, and another worker takes back a job whose lease lapsed |
 | `SHUTDOWN_GRACE_SECONDS` | Default 20; a stopping worker waits this long for its jobs, then puts them back in the queue. Keep the pod's termination grace above it |
 | `HISTORY_DAYS` | Default 30; finished jobs, connector and publication runs, and notifications older than this are pruned. The audit log is kept |
@@ -213,6 +216,53 @@ renders (`vantage.jobs.due` climbs). To repeat a run, give the load
 client room for every connection: Bun holds at most
 `BUN_CONFIG_MAX_HTTP_REQUESTS` requests open (256 by default), and the
 script refuses a run that needs more.
+
+### Lanes
+
+Every job shares one line by default, so a person's picture can wait
+behind a night of bulk redraws. `worker.lanes` splits the workers into
+lanes (VAN-4002): each lane is a deployment of the same image,
+`<fullname>-worker-<name>`, that takes only its job kinds. One lane may
+take `"*"`, every kind no other lane names. A lane takes the worker's
+settings and overrides any of `replicas`, `concurrency`, `resources`, and
+`podDisruptionBudget`.
+
+```yaml
+worker:
+  lanes:
+    - name: people
+      kinds: [render, overlay, review, revise, generate, ingest, mirror-once, publication-run, due-notices, bundle-notices, task-list, job-check, job-grant, exception-end]
+      scaling: { mode: keda, min: 2, max: 6, waitSeconds: 5 }
+    - name: bulk
+      kinds: [redraw, release-redraw, gc, purge, drop-files, load-census, insights, routines, job-pass, job-stale, job-rules]
+      concurrency: 2
+      scaling: { mode: keda, min: 1, max: 4, waitSeconds: 60 }
+    - name: outside
+      kinds: ["*"]
+      concurrency: 2
+      scaling: { mode: fixed, replicas: 1 }
+```
+
+Each lane scales one of three ways:
+
+- `fixed`: `replicas` pods.
+- `cpu`: a HorizontalPodAutoscaler on CPU (`cpuPercent`, default 70), from
+  `min` to `max`.
+- `keda`: a KEDA ScaledObject on how long the lane's oldest due job has
+  waited, a pod for each `waitSeconds` of it, from `min` to `max`. The web
+  pods answer each lane's wait at `:lanesPort/lanes` (default 9091),
+  which the service names and the ingress never routes to; with
+  `networkPolicy` on, `worker.kedaNamespace` may reach it. Needs KEDA in
+  the cluster.
+
+A worker that waits on the file store or an outside service uses no CPU,
+so `keda` is the way that grows a lane when its jobs wait. The lane that
+takes `render` never scales below one pod; the chart refuses a floor of
+none. A lane whose floor is one pod gets no disruption budget, since one
+would block every node drain. Each lane's wait is also the
+`vantage.jobs.lane.wait` metric, by lane, beside `vantage.jobs.lane.due`.
+Each worker holds `database.pool` connections, so a lane's ceiling counts
+toward `max_connections` like any pod.
 
 ### Upgrades without downtime
 

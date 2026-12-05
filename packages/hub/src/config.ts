@@ -10,6 +10,7 @@ import { zoneProblem } from './day.ts';
 import { BROKERS } from './events/brokers/index.ts';
 import { CatalogAskSchema, CatalogPushSchema } from './catalog/setting.ts';
 import { JobRunnerSchema } from './jobs/runner.ts';
+import { LanesSchema } from './worker/lanes.ts';
 import { CommandChecksSchema } from '@vantage/publish';
 
 const bool = z
@@ -117,6 +118,12 @@ export const ConfigSchema = z
     INDEX_RECONCILE_CRON: z.string().min(9).default('30 2 * * *'),
     /** Jobs one worker runs at once. Rendering runs on the render threads, so this can exceed them. */
     WORKER_CONCURRENCY: int(1, 4),
+    /** The lanes workers take jobs by (VAN-4002), as JSON: `[{"name": "people", "kinds": ["render", "overlay"], "slots": 4}, {"name": "rest", "kinds": ["*"]}]`. One lane may take `*`, the kinds no other names; `slots` defaults to WORKER_CONCURRENCY. Unset, one lane takes every kind. */
+    WORKER_LANES: z.string().min(2).optional(),
+    /** The lane this worker serves, one of WORKER_LANES; needed when there are several. */
+    WORKER_LANE: z.string().min(1).optional(),
+    /** A port the web process answers `GET /lanes` on, each lane's wait for an autoscaler inside the cluster; 0 opens none. */
+    LANES_PORT: int(0, 0),
     /** Seconds a running job's lease lasts; the worker renews it, and another worker takes back a job whose lease lapsed. */
     JOB_LEASE_SECONDS: int(15, 120),
     /** Seconds a stopping worker waits for its jobs before it puts them back in the queue. */
@@ -223,6 +230,10 @@ export const ConfigSchema = z
     if (c.JOB_RUNNER) {
       const problem = brokerProblem(JobRunnerSchema, c.JOB_RUNNER);
       if (problem) ctx.addIssue({ code: 'custom', path: ['JOB_RUNNER'], message: `JOB_RUNNER: ${problem}` });
+    }
+    if (c.WORKER_LANES) {
+      const problem = brokerProblem(LanesSchema, c.WORKER_LANES);
+      if (problem) ctx.addIssue({ code: 'custom', path: ['WORKER_LANES'], message: `WORKER_LANES: ${problem}` });
     }
     if (zoneProblem(c.TIME_ZONE)) ctx.addIssue({ code: 'custom', path: ['TIME_ZONE'], message: `TIME_ZONE: ${zoneProblem(c.TIME_ZONE)}` });
     if (cronProblem(c.REVIEW_CRON)) ctx.addIssue({ code: 'custom', path: ['REVIEW_CRON'], message: `REVIEW_CRON: ${cronProblem(c.REVIEW_CRON)}` });

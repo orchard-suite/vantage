@@ -52,6 +52,10 @@ app.kubernetes.io/component: {{ .component }}
 {{- define "vantage.env" -}}
 - name: PUBLIC_URL
   value: {{ .Values.publicUrl | quote }}
+{{- if .Values.worker.lanes }}
+- name: WORKER_LANES
+  value: {{ include "vantage.lanesJson" . | quote }}
+{{- end }}
 - name: AUTH_MODE
   value: {{ .Values.auth.mode | quote }}
 {{- if eq .Values.auth.mode "oidc" }}
@@ -221,4 +225,45 @@ topologySpreadConstraints:
     labelSelector:
       matchLabels:
         {{- include "vantage.selector" . | nindent 8 }}
+{{- end -}}
+
+{{/*
+How a lane scales (VAN-4002), as YAML: mode (fixed, cpu, or keda), replicas
+for fixed, min and max for the others, cpuPercent for cpu, and waitSeconds
+for keda. Takes root and lane. The lane that draws pictures never scales
+below one pod.
+*/}}
+{{- define "vantage.laneScaling" -}}
+{{- $w := .root.Values.worker }}
+{{- $s := .lane.scaling | default dict }}
+{{- $mode := $s.mode | default "fixed" }}
+{{- if not (has $mode (list "fixed" "cpu" "keda")) }}
+{{- fail (printf "worker.lanes %s: scaling.mode is fixed, cpu, or keda" .lane.name) }}
+{{- end }}
+{{- $min := int (default 1 $s.min) }}
+{{- if and (hasKey $s "min") (eq (int $s.min) 0) }}{{ $min = 0 }}{{ end }}
+{{- $replicas := int (default (default $w.replicas .lane.replicas) $s.replicas) }}
+{{- if and (has "render" .lane.kinds) (or (and (ne $mode "fixed") (lt $min 1)) (and (eq $mode "fixed") (lt $replicas 1))) }}
+{{- fail (printf "worker.lanes %s draws pictures, so it never scales below one pod" .lane.name) }}
+{{- end }}
+mode: {{ $mode }}
+replicas: {{ $replicas }}
+min: {{ $min }}
+max: {{ int (default (max $min 4) $s.max) }}
+cpuPercent: {{ int (default 70 $s.cpuPercent) }}
+waitSeconds: {{ int (default 10 $s.waitSeconds) }}
+{{- end -}}
+
+{{/* The lanes as the hub reads them, WORKER_LANES: each its name, kinds, and slots. */}}
+{{- define "vantage.lanesJson" -}}
+{{- $out := list }}
+{{- range .Values.worker.lanes }}
+{{- $out = append $out (dict "name" .name "kinds" .kinds "slots" (int (default $.Values.worker.concurrency .concurrency))) }}
+{{- end }}
+{{- toJson $out }}
+{{- end -}}
+
+{{/* Not empty when any lane scales with KEDA. */}}
+{{- define "vantage.kedaLanes" -}}
+{{- range .Values.worker.lanes }}{{ if eq ((.scaling | default dict).mode | default "fixed") "keda" }}keda{{ end }}{{ end }}
 {{- end -}}

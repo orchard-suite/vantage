@@ -1,7 +1,7 @@
 /**
  * The job table: enqueue, claim with FOR UPDATE SKIP LOCKED, finish or
- * retry with backoff. Every job keeps a readable log of its runs. Two lanes
- * claim from it: the hub's worker, and the shared connector pool, which
+ * retry with backoff. Every job keeps a readable log of its runs. The hub's
+ * workers claim from it by lane (lanes.ts), and the shared connector pool
  * leases connector runs over the API and nothing else. A job that ends
  * leaves `jobs` for `job_history` in the statement that ends it, so the
  * table workers claim from holds only what waits and runs (VAN-4002).
@@ -11,8 +11,19 @@ import { randomId } from '../crypto.ts';
 
 export type JobKind = 'render' | 'gc' | 'purge' | 'ingest' | 'overlay' | 'redraw' | 'release-redraw' | 'publication-run' | 'review' | 'drop-files' | 'revise' | 'generate' | 'connector-run' | 'exception-end' | 'due-notices' | 'insights' | 'broker' | 'catalog' | 'mirror-once' | 'index' | 'index-reconcile' | 'routines' | 'job-pass' | 'job-stale' | 'job-check' | 'job-send' | 'job-rules' | 'job-grant' | 'load-census' | 'bundle-notices' | 'task-list';
 
-/** Who claims a job: the hub's own worker, or the shared connector pool, which holds the connectors' sign-in and runs connector runs only. */
-export type JobLane = 'hub' | 'pool';
+/** The kind the shared connector pool runs, which holds the connectors' sign-in; no lane of the hub's takes it. */
+export const POOL_KIND = 'connector-run';
+
+/** Which kinds a claim takes: those it names, or with `except`, every kind but those. */
+export interface Takes {
+  readonly kinds: readonly string[];
+  readonly except: boolean;
+}
+
+/** What the shared connector pool claims. */
+export const POOL: Takes = { kinds: [POOL_KIND], except: false };
+/** What a hub worker with no lanes claims: every kind but the pool's. */
+export const EVERY_KIND: Takes = { kinds: [POOL_KIND], except: true };
 export type JobState = 'queued' | 'running' | 'done' | 'failed';
 
 export interface JobRow {
@@ -184,19 +195,19 @@ export async function releaseJobs(db: Db, workerId: string, ids: readonly string
 }
 
 /**
- * Claims the oldest runnable job of its lane for this worker, or nothing:
- * a save's draw first, since a person waits for it, then the rest, and a
- * new release's redraws last. A job whose dedupe key is running waits for
- * it.
+ * Claims the oldest runnable job of the kinds it takes for this worker, or
+ * nothing: a save's draw first, since a person waits for it, then the
+ * rest, and a new release's redraws last. A job whose dedupe key is
+ * running waits for it.
  */
-export async function claim(db: Db, workerId: string, lane: JobLane = 'hub'): Promise<JobRow | undefined> {
+export async function claim(db: Db, workerId: string, takes: Takes = EVERY_KIND): Promise<JobRow | undefined> {
   const rows = await db.query<JobRow>(
     `update jobs set state = 'running', locked_by = $1, locked_at = now(), attempts = attempts + 1, updated_at = now()
-      where id = (select q.id from jobs q where q.state = 'queued' and q.run_at <= now() and (q.kind = 'connector-run') = $2
+      where id = (select q.id from jobs q where q.state = 'queued' and q.run_at <= now() and (q.kind = any($2::text[])) <> $3
                     and (q.dedupe_key is null or not exists (select 1 from jobs r where r.state = 'running' and r.dedupe_key = q.dedupe_key))
                     order by case q.kind when 'render' then 0 when 'redraw' then 2 when 'release-redraw' then 2 else 1 end, q.run_at, q.created_at limit 1 for update skip locked)
       returning *`,
-    [workerId, lane === 'pool'],
+    [workerId, takes.kinds, takes.except],
   );
   return rows[0];
 }

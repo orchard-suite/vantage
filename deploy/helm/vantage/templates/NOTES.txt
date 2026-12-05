@@ -1,7 +1,11 @@
 Vantage {{ .Chart.AppVersion }} is installing as {{ include "vantage.fullname" . }}.
 
   web:      {{ .Values.web.replicas }} pods, service {{ include "vantage.fullname" . }}:{{ .Values.service.port }}
+  {{- if .Values.worker.lanes }}
+  workers:  {{ range $i, $l := .Values.worker.lanes }}{{ if $i }}, {{ end }}{{ $l.name }} ({{ (include "vantage.laneScaling" (dict "root" $ "lane" $l) | fromYaml).mode }}){{ end }}
+  {{- else }}
   worker:   {{ .Values.worker.replicas }} pods
+  {{- end }}
   database: {{ .Values.database.mode }}{{ if eq .Values.database.mode "cnpg" }} ({{ .Values.database.cnpg.instances }} instances, cluster {{ include "vantage.dbCluster" . }}){{ end }}
   files:    {{ .Values.storage.driver }}{{ if eq .Values.storage.driver "fs" }} ({{ .Values.storage.fs.accessMode }}, claim {{ include "vantage.claim" . }}){{ end }}
 

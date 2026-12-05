@@ -17,7 +17,7 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body } from './common.ts';
 import { forbidden, unauthorized } from '../http.ts';
-import { claim, fail, finish, jobById, JOBS_CHANNEL, releaseJobs, renewLeases, type JobLogLine } from '../worker/jobs.ts';
+import { claim, fail, finish, jobById, JOBS_CHANNEL, POOL, releaseJobs, renewLeases, type JobLogLine } from '../worker/jobs.ts';
 import { sourceById } from '../sources/repo.ts';
 import { recordFailedRun } from '../sources/ingest.ts';
 import { maybe } from '../db/db.ts';
@@ -82,7 +82,7 @@ export function poolRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     listen();
     for (;;) {
       const began = performance.now();
-      const job = await claim(ctx.db, by, 'pool');
+      const job = await claim(ctx.db, by, POOL);
       ctx.metrics.jobClaim.record((performance.now() - began) / 1000, { found: !!job, lane: 'pool' });
       if (job) {
         const source = await sourceById(ctx.db, String(job.payload['sourceId'] ?? ''));
