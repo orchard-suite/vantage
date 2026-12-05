@@ -150,7 +150,7 @@ export function FloorCard({ r, reader, bare = false }: { readonly r: FloorRun; r
   );
 
   return (
-    <article className={`fcard${tone}`} aria-label={`${name} on ${label}`}>
+    <article className={`fcard${tone}`} data-run={r.id} aria-label={`${name} on ${label}`}>
       <div className="who">
         {bare ? null : (
           <>

@@ -7,16 +7,9 @@ import { scopesAbove } from './shell-data.ts';
 import { PAGE_HEADER } from './app-paths.ts';
 import type { PageModel } from './app-page.ts';
 
-/** Every element marked as the current place in the rail and the Spaces panel. */
-function heres(html: string): string[] {
-  const nav = html.slice(html.indexOf('<nav class="rail"'), html.indexOf('<div class="main">'));
-  return [...nav.matchAll(/<(a|button)\b[^>]*aria-current="page"[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => m[0]!.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
-}
-
 describe('the frame', () => {
   let t: TestApp;
   let ada: { headers: Record<string, string> };
-  const page = async (path: string): Promise<string> => (await t.app.request(path, { headers: ada.headers })).text();
   beforeAll(async () => {
     t = await testApp();
     ada = await t.bearer('ada', { admin: true });
@@ -46,19 +39,12 @@ describe('the frame', () => {
       ['/w/beacon/records', { kind: 'workspace', slug: 'beacon' }, 'records:BEA'],
       ['/w/beacon/decisions/BEA-3001', { kind: 'workspace', slug: 'beacon' }, 'records:BEA'],
       ['/w/beacon/beacon-map', { kind: 'workspace', slug: 'beacon' }, 'docs'],
+      ['/floor', { kind: 'runs' }],
+      ['/agents', { kind: 'runs' }],
     ];
     for (const [path, place, node] of drawn) {
       const m = (await (await t.app.request(path, { headers: { ...ada.headers, [PAGE_HEADER]: '1' } })).json()) as PageModel;
       expect([path, m.place, m.node]).toEqual([path, place, node]);
-    }
-    const cases: [string, string][] = [
-      ['/floor', 'Floor'],
-      ['/agents', 'Floor'],
-    ];
-    for (const [path, label] of cases) {
-      const here = heres(await page(path));
-      expect([path, here.length]).toEqual([path, 1]);
-      if (label) expect([path, here[0]]).toEqual([path, label]);
     }
   });
 

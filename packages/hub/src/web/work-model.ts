@@ -26,7 +26,7 @@ import { readPrefs } from '../prefs/repo.ts';
 import { mineAt, placeOf, sharedAt } from '../prefs/display.ts';
 import { dayOf } from '../day.ts';
 import { floorRuns } from '../floor/read.ts';
-import { money } from './floor-card.ts';
+import { money } from '../floor/words.ts';
 import { whoOf } from './work-who.ts';
 import { filtersOf } from './work-bulk.ts';
 import { roadmapMountOf } from './work-views.ts';

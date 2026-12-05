@@ -110,16 +110,13 @@ describe('tokens and connections', () => {
     expect((await t.app.request('/settings/tokens')).status).toBe(401);
   });
 
-  test('the Floor is a rail place, and Analytics and every place the rail leaves out are a command in the palette', async () => {
+  test('the Floor and Analytics are places the frame lights', async () => {
     const t = await testApp();
     const me = await t.bearer('reader');
     const old = await t.app.request('/runs/~', { headers: me.headers });
     expect([old.status, old.headers.get('location')]).toEqual([301, '/floor']);
-    const runs = await (await t.app.request('/floor', { headers: me.headers })).text();
-    expect(runs).toContain('<a class="rb" href="/floor" data-rail="floor" aria-current="page"');
+    expect((await pageModel(t, '/floor', me.headers, 'floor')).place).toEqual({ kind: 'runs' });
     expect((await pageModel(t, '/analytics/~', me.headers, 'analytics')).place).toEqual({ kind: 'analytics' });
-    const commands = runs.slice(runs.indexOf('id="pal-data"'));
-    for (const href of ['/analytics/~', '/?tab=answer', '/?tab=mentioned', '/library?show=shared']) expect(commands).toContain(`"href":"${href}"`);
   });
 
 });

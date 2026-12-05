@@ -241,7 +241,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.route('/', space.routes);
   app.route('/', settingsRoutes(ctx));
   app.route('/', workRoutes(ctx, agents));
-  app.route('/', floorRoutes(ctx, frameUser, agents));
+  app.route('/', floorRoutes(ctx));
   app.route('/', flowRoutes(ctx));
   app.route('/', conflictRoutes(ctx));
   app.route('/', governanceRoutes(ctx));

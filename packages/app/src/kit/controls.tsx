@@ -106,6 +106,8 @@ export interface SegOption {
   readonly icon?: IconName;
   /** How many the option holds, drawn under its label: a queue's tabs. */
   readonly count?: number;
+  /** A button option that cannot be picked here. */
+  readonly disabled?: boolean;
 }
 
 /** A segmented control: fits its content on a desktop and fills the width on a phone. */
@@ -131,7 +133,7 @@ export function Segmented({ label, options, onPick, className }: { readonly labe
             {inner}
           </a>
         ) : (
-          <button key={i} type="button" aria-pressed={o.pressed === true} onClick={() => onPick?.(o.value ?? o.label)}>
+          <button key={i} type="button" aria-pressed={o.pressed === true} disabled={o.disabled} data-value={o.value} onClick={() => onPick?.(o.value ?? o.label)}>
             {inner}
           </button>
         );
