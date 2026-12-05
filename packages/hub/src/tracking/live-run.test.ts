@@ -11,7 +11,6 @@ import { ask, claim } from './work.ts';
 import { actOnRun, answerQuestion, reportRun } from './live-run.ts';
 import { read } from '../text/read.ts';
 import { itemAgents } from '../web/item-runs-data.ts';
-import { runsSection } from '../web/item-runs-view.ts';
 import { grantStanding } from './standing-write.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 
@@ -148,10 +147,6 @@ describe('the live run on an item', () => {
     const f = await findItem(t.ctx, ada.principal, 'SW-1');
     const runs = (await itemAgents(t.ctx, ada.principal, f, true)).runs;
     expect(runs.rounds[0]!.end).toMatchObject({ summary: 'Built it.', report: summary });
-    // The panel shows Summary first among the run's links, opening the page in place.
-    const html = runsSection({ api: '/api/v1/items/SW-1', rounds: runs.rounds, total: runs.total, live: f.item.live, author: true });
-    expect(html).toContain(`href="/api/v1/items/SW-1/files/${summary}/view"`);
-    expect(html).toMatch(/<p class="run-links"><a class="btn sm" href="[^"]+\/view" target="_blank" rel="noopener"><svg[^]*?<\/svg>Summary<\/a>/);
     expect((await read(t.ctx, ada.principal, ['SW-1#runs'])).text).toContain(`report: ${summary}, its summary page`);
     // It opens under the bundle policy: its own styles and packed pictures, no script, no reach.
     const opened = await t.app.request(`/api/v1/items/SW-1/files/${summary}/view`, { headers: ada.headers });

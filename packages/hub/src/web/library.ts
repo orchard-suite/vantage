@@ -49,26 +49,6 @@ export function starButton(d: HomeDocument): string {
   return `<button class="star-btn" type="button" data-star="${escapeHtml(d.id)}" aria-pressed="${d.starred}" aria-label="${d.starred ? 'Remove the star from' : 'Star'} ${escapeHtml(d.name)}" title="${d.starred ? 'Starred' : 'Star'}">${ico('star', 15)}</button>`;
 }
 
-/** The card's menu: move to a folder (authors, on a workspace page) and delete (as the workspace's rule lets), with a second step to confirm. */
-export function moreMenu(d: HomeDocument, folders: readonly LibraryFolder[] | undefined, deletable: boolean, restricted = false): string {
-  if (!folders && !deletable && !restricted) return '';
-  const id = escapeHtml(d.id);
-  const name = escapeHtml(d.name);
-  let move = '';
-  if (folders) {
-    const items = folders.map((f) => `<button type="button" role="menuitem" data-move="${id}" data-folder="${escapeHtml(f.id)}"${f.id === d.folderId ? ' aria-current="true"' : ''}>${ico('layers', 14)}<span>${escapeHtml(f.name)}</span>${f.id === d.folderId ? `<span class="k">${ico('check', 13)}</span>` : ''}</button>`).join('');
-    const out = d.folderId ? `<div role="separator"></div><button type="button" role="menuitem" data-move="${id}" data-folder="">Take out of the folder</button>` : '';
-    const none = folders.length ? '' : '<p class="group f-hint">No folders yet. Make one above the list.</p>';
-    move = `<div class="group caps">Move to</div>${none}${items}${out}`;
-  }
-  const del = deletable
-    ? `${move ? '<div role="separator"></div>' : ''}<button type="button" role="menuitem" class="bad" data-ask-delete>${ico('trash', 14)}<span>Delete diagram</span></button><div class="del-ask" hidden><p>Delete <b>${name}</b> with its history, comments, and links? You cannot undo this.</p><div class="del-acts"><button class="btn ghost sm" type="button" data-ask-cancel>Keep it</button><button class="btn danger sm" type="button" data-delete="/api/v1/documents/${encodeURIComponent(d.id)}">Delete</button></div></div>`
-    : '';
-  // In a person's own restricted area: a copy in their personal space without the restricted blocks (VAN-2025).
-  const open = restricted ? `<button type="button" role="menuitem" data-open-copy="${id}" title="A copy in your space, without the restricted blocks">${ico('copy', 14)}<span>Make an open copy</span></button>${move || del ? '<div role="separator"></div>' : ''}` : '';
-  return `<details class="card-more"><summary class="btn ghost sm icon" aria-label="More for ${name}" title="More">${ico('more', 15)}</summary><div class="menu" role="menu">${open}${move}${del}</div></details>`;
-}
-
 export interface LibraryFolder {
   readonly id: string;
   readonly name: string;

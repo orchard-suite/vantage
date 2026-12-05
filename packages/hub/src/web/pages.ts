@@ -239,8 +239,6 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const csrf = c.get('csrf');
     const user = await frameUser(p);
     const body = decisionBody(d!, workspace, links, await decisionCitations(ctx, p, refOf(row)), ruling, around);
-    // A peek asks for the record alone.
-    if (c.req.query('pane')) return c.html(`<div class="pane">${body}</div>`);
     // J and K step through the records in the order the space's list draws them.
     const steps = recordSteps(await recordListOrder(ctx, p, workspace.slug, row.prefix), d!.ref);
     const stepActs: PageAction[] = steps ? [...(steps.prev ? [{ label: 'Previous record (K)', icon: 'left' as const, href: steps.prev }] : []), ...(steps.next ? [{ label: 'Next record (J)', icon: 'right' as const, href: steps.next }] : [])] : [];

@@ -112,8 +112,5 @@ done.then(function(href){location.href=href}).catch(function(x){say.textContent=
 /** New project on the Desk: the create dialog as a project, in a new space for a reader who may make one, else in the first space create offers. */
 export const NEW_PROJECT: PageAction = { label: 'New project', icon: 'plus', primary: true, data: { create: '', 'create-as': 'project' } };
 
-/** New project on a space the reader writes: the create dialog as a project, in that space. */
-export const newProjectIn = (slug: string): PageAction => ({ ...NEW_PROJECT, data: { ...NEW_PROJECT.data, 'create-space': slug } });
-
 /** Whether a space's pages offer New project: the reader writes it, it is no copy of another system, and it is no restricted area. */
 export const startsProjects = (ws: Pick<AccessibleWorkspace, 'role' | 'kind'>, visiting: boolean, mirrored: boolean): boolean => ws.role === 'author' && !visiting && !mirrored && ws.kind !== 'area';

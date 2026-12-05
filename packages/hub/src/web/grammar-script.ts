@@ -1,9 +1,8 @@
 /**
  * What the grammar's pieces do in the browser (grammar.ts): a menu button
  * opens its menu and reports a pick; a segmented control presses one
- * option; a key chip with a card opens its hover card; a row marked
- * data-peek opens the thing's pane beside the list; a Display button opens
- * its popover. Every piece closes on Escape and on a click outside. A pick
+ * option; a key chip with a card opens its hover card; a Display button
+ * opens its popover. Every piece closes on Escape and on a click outside. A pick
  * fires `vt-pick` on its control, with `detail.value`, for the page to act on.
  */
 export const GRAMMAR_SCRIPT = `(function(){
@@ -29,14 +28,4 @@ document.addEventListener('mouseover',function(e){var a=e.target.closest&&e.targ
 document.addEventListener('mouseout',function(e){if(e.target.closest&&e.target.closest('a.key[data-card-title]'))hideCard()});
 document.addEventListener('focusin',function(e){var a=e.target.closest&&e.target.closest('a.key[data-card-title]');if(a)showCard(a);else hideCard()});
 document.addEventListener('scroll',hideCard,true);
-/* The peek: a row with data-peek="<url>" opens the thing's pane beside the list. */
-function split(){return document.querySelector('.work-split.peek-on')}
-function openPeek(row){var s=row.closest('.work-split');if(!s)return;var pk=s.querySelector('.peek'),body=pk.querySelector('.peek-b'),href=row.getAttribute('data-peek');s.querySelectorAll('[data-peek]').forEach(function(r){r.setAttribute('aria-current',String(r===row))});s.classList.add('peek-on');pk.querySelector('[data-peek-open]').href=href;body.setAttribute('aria-busy','true');
-fetch(href+(href.indexOf('?')<0?'?':'&')+'pane=1',{credentials:'same-origin'}).then(function(r){return r.ok?r.text():Promise.reject()}).then(function(h){if(row.getAttribute('aria-current')==='true')body.innerHTML=h}).catch(function(){body.textContent='This did not load. Open it on its own page.'}).finally(function(){body.removeAttribute('aria-busy')})}
-function closePeek(s){if(!s)return;s.classList.remove('peek-on');s.querySelectorAll('[data-peek]').forEach(function(r){r.setAttribute('aria-current','false')})}
-function step(dir){var s=split();if(!s)return;var rows=[].slice.call(s.querySelectorAll('[data-peek]')).filter(function(r){return r.offsetParent!==null});var i=rows.findIndex(function(r){return r.getAttribute('aria-current')==='true'});var n=rows[Math.max(0,Math.min(rows.length-1,i+dir))];if(n){openPeek(n);n.scrollIntoView({block:'nearest'})}}
-document.addEventListener('click',function(e){var t=e.target;var st=t.closest('[data-peek-step]');if(st){step(+st.getAttribute('data-peek-step'));return}if(t.closest('[data-peek-close]')){closePeek(t.closest('.work-split'));return}
-var row=t.closest('[data-peek]');if(row&&!t.closest('a,button,input,label')){e.preventDefault();openPeek(row)}});
-document.addEventListener('keydown',function(e){var s=split();if(!s||e.metaKey||e.ctrlKey||e.altKey||(e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]'))||document.querySelector('dialog[open]'))return;
-if(e.key==='Escape'){closePeek(s);return}if(e.key==='j'||e.key==='k'){e.preventDefault();step(e.key==='j'?1:-1);return}if(e.key==='Enter'){var o=s.querySelector('[data-peek-open]');if(o&&o.getAttribute('href')!=='#')location.href=o.getAttribute('href')}});
 })();`;

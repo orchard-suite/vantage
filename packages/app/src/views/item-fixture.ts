@@ -1,0 +1,43 @@
+/** An item's page model for the app's tests, from the fixture world; `o` changes any part. */
+import type { ItemModel } from '../../../hub/src/web/item-model.ts';
+
+export const api = '/api/v1/items/SW-4';
+
+export function item(o: Partial<ItemModel> = {}): ItemModel {
+  return {
+    key: 'SW-4',
+    title: 'Cache the price list',
+    cls: 'in-progress',
+    api,
+    href: '/w/shop/work/SW-4',
+    kind: 'Shop work',
+    flow: { href: '/w/shop/flow/SW', text: 'How Shop work flows' },
+    partOf: { above: [{ key: 'SW-1', url: '/w/shop/work/SW-1', title: 'Checkout' }], parent: { key: 'SW-2', url: '/w/shop/work/SW-2', title: 'Prices' } },
+    state: {
+      text: 'Doing',
+      moves: [
+        { to: 'review', label: 'Submit, to Review', button: 'Submit', note: 'none' },
+        { to: 'dropped', label: 'Drop, to Dropped', button: 'Drop', note: 'required' },
+      ],
+    },
+    owner: 'user@example.com',
+    size: 'M',
+    hand: [],
+    author: true,
+    held: false,
+    watching: false,
+    move: { open: [] },
+    reader: 'u1',
+    files: [],
+    timeline: { rows: [], total: 0, older: 0, kinds: [] },
+    side: {
+      who: [{ label: 'Owner', value: { kind: 'people', who: ['user@example.com'], also: ['Holder'] } }],
+      plan: [
+        { label: 'State', value: { kind: 'state', cls: 'in-progress', text: 'Doing', since: 'Today' } },
+        { label: 'Due', value: { kind: 'text', text: '2026-12-01, overdue', bad: 'Overdue' } },
+      ],
+      whence: [{ label: 'Their ID', value: { kind: 'code', text: 'ABC-9' } }],
+    },
+    ...o,
+  };
+}

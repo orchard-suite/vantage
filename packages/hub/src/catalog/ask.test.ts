@@ -170,10 +170,9 @@ describe('approvals from other systems', () => {
     expect(stage.elsewhere?.source).toBe('orrery');
   });
 
-  test('open in the pane with why, the round, and the acts the reader may draw, and the rest in the owning system', async () => {
+  test('open on a page with why, the round, and the acts the reader may draw, and the rest in the owning system', async () => {
     const s = await seeded();
-    const pane = await s.page('/approval?key=orrery%2Frun%2Fr1&pane=1');
-    expect(pane.startsWith('<div class="pane">')).toBe(true);
+    const pane = await s.page('/approval?key=orrery%2Frun%2Fr1');
     expect(pane).toContain('Puts the shop behind the gateway.');
     expect(pane).toContain('1 of 2: bo@example.com');
     expect(pane).toContain('data-action="approve_in_inbox"');
@@ -182,12 +181,12 @@ describe('approvals from other systems', () => {
     expect(pane).toContain('Pick a window in orrery');
     // The acts come before the reason, which may be as long as a whole plan.
     expect(pane.indexOf('data-action="approve_in_inbox"')).toBeLessThan(pane.indexOf('Puts the shop behind the gateway.'));
-    expect(await s.page('/approval?key=nope&pane=1')).toContain('This no longer waits on you');
+    expect(await s.page('/approval?key=nope')).toContain('This no longer waits on you');
   });
 
   test('show a plan in the reason as a record body shows code: as written, in a box of its own', async () => {
     const s = await seeded();
-    const why = (await s.page('/approval?key=orrery%2Frun%2Fr1&pane=1')).split('<section class="ap-why"')[1]!;
+    const why = (await s.page('/approval?key=orrery%2Frun%2Fr1')).split('<section class="ap-why"')[1]!;
     expect(why).toMatch(/^[^>]*><h2>Why it was asked<\/h2><div class="dec-body">/);
     expect(why).toMatch(/<pre[^>]*><code[^>]*>  \+ resource &quot;net&quot; &quot;shop&quot; \{\n/);
     expect(why).not.toContain('<li>');

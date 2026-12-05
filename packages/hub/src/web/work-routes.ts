@@ -41,7 +41,7 @@ import { isRequest } from '../tracking/risk.ts';
 import { requireFiles } from '../filers.ts';
 import { requestBody, REQUEST_SCRIPT } from './request-page.ts';
 import { itemUrl } from './work-page.ts';
-import { itemBody, type ItemPageModel } from './item-page.ts';
+import type { ItemPageModel } from './item-page.ts';
 import { itemModel } from './item-model.ts';
 import { itemAgents } from './item-runs-data.ts';
 import { timelineOf } from './item-timeline.ts';
@@ -106,14 +106,13 @@ async function stopsFor(ctx: AppContext, p: Principal, f: Found): Promise<string
 export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise<HomeUser>, agents: AgentSetup): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  // One approval that waits on the reader in another system (VAN-5013), as last read: the pane, or a page.
+  // One approval that waits on the reader in another system (VAN-5013), as last read.
   app.get('/approval', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const key = c.req.query('key') ?? '';
     const found = key ? await keptApproval(ctx, p, key) : undefined;
     const html = found ? approvalBody(found) : approvalGone();
-    if (c.req.query('pane')) return c.html(`<div class="pane">${html}</div>`);
     const workspaces = await memberWorkspaces(ctx.db, p);
     const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
@@ -292,8 +291,6 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
           }
         : {}),
     };
-    // A peek of the hub's own Work tab asks for the item alone.
-    if (c.req.query('pane')) return c.html(`<div class="pane">${itemBody(workspace, page)}</div>`);
     const crumbs = workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${f.kind.prefix} ${f.kind.name}`, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(f.kind.prefix)}` }, { label: card.key }] : [{ label: card.key }];
     return sendPage(ctx, c, { title: `${card.key} ${card.title}`, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${f.kind.prefix}`, crumbs, view: { kind: 'item', item: itemModel(workspace, page) } });
   });

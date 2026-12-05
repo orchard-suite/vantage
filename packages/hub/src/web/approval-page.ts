@@ -12,9 +12,6 @@ import { clockOf } from '../day.ts';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
 
-/** The address of one approval: its record's key, in the query, since a key holds slashes. */
-export const approvalHref = (key: string): string => `/approval?key=${encodeURIComponent(key)}`;
-
 /** The inputs this page draws: one line, several lines, a switch, and one value of a fixed list. */
 function drawn(name: string, def: ApprovalInput, id: string): string | undefined {
   const label = escapeHtml(def.title ?? name);

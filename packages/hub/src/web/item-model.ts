@@ -22,7 +22,7 @@ import type { LinkGroup } from '../tracking/related.ts';
 import type { StaleCard } from '../tracking/footing-read.ts';
 import type { ProposalView } from '../tracking/proposal.ts';
 import type { FloorRun } from '../floor/read.ts';
-import type { RunsPanel } from './item-runs-view.ts';
+import type { RunsPanel } from './item-runs-data.ts';
 import type { DelegationBox } from './item-runs-data.ts';
 import type { Prose } from './desk-stage-model.ts';
 import { bodyHtml, keyedHtml } from './decisions-page.ts';

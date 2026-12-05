@@ -8,7 +8,6 @@ import { put } from '../tracking/write.ts';
 import { claim, finish } from '../tracking/work.ts';
 import { beat } from '../tracking/liveness.ts';
 import { grantStanding } from '../tracking/standing-write.ts';
-import { writerOf } from './writer.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -124,11 +123,5 @@ describe("the Floor's pages", () => {
     expect(await get('/runs/shop?run=run-b')).toMatchObject({ status: 301, location: '/runs/run-b' });
     expect(await get(`/w/${ws.slug}?tab=runs`)).toMatchObject({ status: 301, location: `/floor?space=${ws.slug}` });
     expect((await get(`/floor?space=${ws.slug}`)).html).toContain('data-run="run-a"');
-  });
-
-  test('every activity line names who wrote it: a person, an agent, or proof', () => {
-    expect(writerOf('ada@example.com: moved todo → doing')).toEqual({ kind: 'person', label: 'ada@example.com' });
-    expect(writerOf('shop on laptop-1 for ada@example.com under delegations/1 from ada@example.com: linked relates')).toEqual({ kind: 'agent', label: 'shop on laptop-1' });
-    expect(writerOf('the hub: done, now proven, by its proof')).toEqual({ kind: 'proof' });
   });
 });

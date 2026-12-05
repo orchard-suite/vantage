@@ -120,24 +120,23 @@ with `detail.value`.
 | Nobody | `nobody()`, `nobodyFace(size)` | Where no one owns or holds a thing: a dashed face and "Nobody", never blank or "none". |
 | Menu button | `menuButton({ label, items, name?, align? })` | Every choice of one among several, and every short menu: bordered, with a chevron, opening a `role=menu`. Never a native select. An item with `href` is a link; one with `checked` makes the menu pick one. |
 | Segmented control | `segmented(label, options, name?)` | Two to five views or modes. Fits its content on a desktop, fills the width on a phone. Options with `href` are links for a choice the page reads from its address; an option with a `count` draws it under its label, as the Desk's tabs do. |
-| Peek | `peekSplit(listHtml)` | A list whose rows open beside it: each row carries `data-peek="<url>"`; the peek loads the thing's pane (`<url>?pane=1`). J and K step, Enter opens the full page, Esc closes. Below 1100px it lays over the page; on a phone it is a full sheet. |
-| Display popover | `displayPop(id, contents, label?)` | The container of a view's Display options: a bordered button opening a `role=dialog`. The list engine fills it (`displayPopover` in `list/engine.ts`). |
 | Floor card | `floorCard(run, { reader })` in `floor-card.ts` | One agent run, wherever it shows: the Floor, the Desk's Floor column, an agent's page (CONSISTENCY rule 12). Takes a `FloorRun` from `floorRuns()` (`../floor/read.ts`). Its face, the item its line is about (the claim, the item a stopped run left unfinished, or the last one it acted on), its last act with that act's key when it was on another item, time running, spend, and Steer and Stop while it works, Resume when a person stopped it. The acts post to `/api/v1/runs/<run>/{steer,stop,resume}`; the script is on every page. Lay cards in `.fcards`. |
 | View tabs | `viewTabs(label, tabs, { menuApart? })`, `viewMenu(label, tabs)` (`view-tabs.ts`) | The views of one thing as quiet links, the current one pressed, a rule (`sep`) before a group that is not a view of the same rows. On a phone the row folds to one "View: Board" menu button; `viewMenu` sets that button among a header's actions instead. |
 
 ## The list engine (`list/`)
 
-One engine draws every list of rows (VAN-5017). A page hands it a
+One engine draws every list of rows (VAN-5017). The hub builds a
 `ListSource` (`list/model.ts`): rows of any kind, each with its mark, key
 chip, title, a drawn cell per property, the group it falls in under each
 grouping, and its parent; the groupings with their groups (a group may
 carry the drop a board column stands for: a move, or a label); the
-properties; and the display options. `drawList(source, display)` draws
-List, Board (with swimlanes when the display names a second grouping),
-Backlog, Table, or Tree, and asks the source's `mount` for Timeline and
-Path. Rows open in the peek; wrap the result in
-`peekSplit`. `LIST_SCRIPT` (`list/script.ts`) saves Display changes,
-drags rows to their place, drops them on a group, and folds the tree.
+properties; and the display options. The app's engine
+(`app/src/views/list/engine.tsx`) draws List, Board (with swimlanes when
+the display names a second grouping), Backlog, Table, or Tree, and mounts
+the roadmap surface for Timeline and Path. A row opens in the peek, which
+draws that thing's own page from its model: J and K step, Enter opens the
+full page, Esc closes. The engine saves Display changes, drags rows to
+their place, drops them on a group, and folds the tree.
 
 A display settles in `list/display.ts`: the address's `view`, then the
 reader's own (preferences `display.view` and `display.<view>`, keyed by
