@@ -3266,7 +3266,7 @@ runs.
 - `vantage_read runs/<run>` reads one run whole: its hand-out, the items
   it worked with their size, time from its first claim to shipped, the
   release, and the proof its run record names; the items it filed; and
-  its events, a claim's renewals folded into the claim. It names the run
+  its events, each claim one line that says whether it was extended. It names the run
   before and after it. A long run's events go on at
   `runs/<run>#events@<position>`.
 - Over HTTP the same answers are `GET /api/v1/runs/<scope>?w=day:2026-11-29`

@@ -12,7 +12,7 @@ import { queue } from './queue.ts';
 import { note, put, release } from './write.ts';
 import { claim, finish } from './work.ts';
 import { beat, endRun, runsPass } from './liveness.ts';
-import { PERSON_CHANNEL_PREFIX } from './store.ts';
+import { PERSON_CHANNEL_PREFIX, rebuild } from './store.ts';
 import { tellFeed } from './feed-teller.ts';
 
 const WORK = `title: Shop work
@@ -141,6 +141,32 @@ describe('a run is live while its bridge beats', () => {
     await t.ctx.db.query("update items set claim_until = now() - interval '1 second' where key = 'SW-1'");
     expect(await runsPass(t.ctx)).toEqual({ lost: 0, lapsed: 1 });
     expect(await releases(t, 'SW-1')).toEqual(['lapsed']);
+  });
+
+  test('a beat moves its claims\' end in their rows and appends nothing; the lapse carries the last end, and a rebuild agrees (VAN-3121)', async () => {
+    const { t, me, one, run } = await seeded();
+    const a = run(one, 'run-a');
+    await claim(t.ctx, a, 'SW-1', undefined, 'c1');
+    const id = (await findItem(t.ctx, me.principal, 'SW-1')).item.id;
+    const count = async (): Promise<number> => (await t.ctx.db.query('select 1 from item_events where item_id = $1', [id])).length;
+    const events = await count();
+    await t.ctx.db.query("update items set claim_until = now() + interval '5 minutes' where key = 'SW-1'");
+    await beat(t.ctx, a, undefined);
+    const until = (await findItem(t.ctx, me.principal, 'SW-1')).item.claim!.until;
+    expect(Date.parse(until) - Date.now()).toBeGreaterThan(15 * 60_000);
+    expect(await count()).toBe(events);
+    // The log alone folds to the first end; the rebuild keeps the row's.
+    const { folded, stored } = await rebuild(t.ctx.db, id);
+    expect(folded).toEqual(stored);
+    // A write over the item keeps the beat's end.
+    await note(t.ctx, a, 'SW-1', 'halfway', 'n1');
+    expect((await findItem(t.ctx, me.principal, 'SW-1')).item.claim!.until).toBe(until);
+    await quiet(t, 'run-a');
+    await t.ctx.db.query("update items set claim_until = now() - interval '1 second' where key = 'SW-1'");
+    expect(await runsPass(t.ctx)).toEqual({ lost: 0, lapsed: 1 });
+    const lapse = await t.ctx.db.query<{ until: string }>("select data ->> 'until' as until from item_events where item_id = $1 and type = 'released'", [id]);
+    expect(Date.parse(lapse[0]!.until)).toBeLessThanOrEqual(Date.now());
+    expect((await history(t.ctx, await findItem(t.ctx, me.principal, 'SW-1'))).lines.find((l) => l.includes('started working on it'))).not.toContain('extended');
   });
 
   test("a person's channel hears when an item of theirs moves and when a run of theirs ends", async () => {

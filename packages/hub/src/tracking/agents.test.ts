@@ -131,7 +131,12 @@ describe('agents on items', () => {
     const after = (await findItem(t.ctx, me.principal, 'SW-1')).item.claim!;
     expect(Date.parse(after.until) - Date.now()).toBeGreaterThan(15 * 60_000);
     const types = await t.ctx.db.query<{ type: string }>("select e.type from item_events e join items i on i.id = e.item_id where i.key = 'SW-1' order by e.position");
-    expect(types.map((r) => r.type)).toEqual(['created', 'delegated', 'claimed', 'noted', 'renewed']);
+    // The renewal moved the claim's end in its row and appended nothing (VAN-3121).
+    expect(types.map((r) => r.type)).toEqual(['created', 'delegated', 'claimed', 'noted']);
+    await t.ctx.db.query("update items set claim_until = now() + interval '5 minutes' where key = 'SW-1'");
+    expect((await renew(t.ctx, me.principal, 'SW-1', 'r1')).line).toContain('more minutes');
+    expect(Date.parse((await findItem(t.ctx, me.principal, 'SW-1')).item.claim!.until) - Date.now()).toBeGreaterThan(15 * 60_000);
+    expect((await t.ctx.db.query("select 1 from item_events e join items i on i.id = e.item_id where i.key = 'SW-1'")).length).toBe(4);
   });
 
   test('finishing is one call: a run record, a move, and the release, and the next run reads the handoff in the queue', async () => {

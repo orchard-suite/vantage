@@ -25,6 +25,7 @@ import { handoutOf, keepHandout, type HandOutInput } from './handout.ts';
 import { claimHolds, freesText, holderText, runBeats } from './liveness.ts';
 import { resumeCard } from './resume.ts';
 import { budgetStop } from './budget.ts';
+import { beatClaims } from './store.ts';
 
 const until = (minutes: number): string => new Date(Date.now() + minutes * 60_000).toISOString();
 
@@ -84,17 +85,16 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
   });
 }
 
-/** Keeps a claim alive. The bridge sends it while its session lives; the claiming run's own calls renew too. */
-export async function renew(ctx: AppContext, p: Principal, ref: string, key: string | undefined): Promise<WriteAnswer> {
-  const again = await repeat(ctx, p, key);
-  if (again) return again;
+/**
+ * Keeps a claim alive. The bridge sends it while its session lives; the
+ * claiming run's own calls renew too. It moves the claim's end in its row
+ * and appends nothing (VAN-3121), so a renewal sent again is the same.
+ */
+export async function renew(ctx: AppContext, p: Principal, ref: string, _key: string | undefined): Promise<WriteAnswer> {
   const f = await findItem(ctx, p, ref);
-  const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-  return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
-    const s = before!;
-    if (!s.claim || !claimedBy(s.claim, p)) throw new HttpError(409, `you hold no claim on ${s.key}; take one with claim`);
-    return { events: [{ id: s.id, data: { type: 'renewed', until: until(CLAIM_MINUTES) } }], line: `${s.key} is claimed by you for ${CLAIM_MINUTES} more minutes`, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };
-  });
+  const moved = await beatClaims(ctx.db, { orgId: p.orgId, userId: p.userId, run: runOf(p), minutes: CLAIM_MINUTES, item: f.item.id });
+  if (!moved.length) throw new HttpError(409, `you hold no claim on ${f.item.key}; take one with claim`);
+  return { status: 'done', line: `${f.item.key} is claimed by you for ${CLAIM_MINUTES} more minutes`, key: f.item.key };
 }
 
 export interface FinishInput {

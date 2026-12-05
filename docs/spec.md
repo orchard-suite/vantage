@@ -2441,8 +2441,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   claim to shipped, release, and the proof its run record names, the items
   it filed, and its events, with the runs before and after. The text space,
   `GET /api/v1/runs/<id>`, and the run's page at `/runs/<run>` give the
-  same answer. Every read of an item's events folds claim renewals into the
-  claim they kept (VAN-3074). Runs read at three zooms (VAN-3081): a scope
+  same answer. A renewal is no event: it moves the live claim's end in
+  the item's row, a release carries the end the claim had, and a write
+  over the same claim keeps the later end (VAN-3121). Every read of an
+  item's events shows a claim as one line that says it was extended, and
+  folds the renewal events an older hub wrote into the claim they kept
+  (VAN-3074). Runs read at three zooms (VAN-3081): a scope
   or workspace, `runs/~` for every workspace the reader may open (their
   library), and `runs/estate` for every workspace in the organization,
   which answers org admins and org readers alone. Each takes `#mine` for

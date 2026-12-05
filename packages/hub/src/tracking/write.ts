@@ -23,7 +23,7 @@ import { classOf, kindByPrefix, startState, type KindDef, type KindRow } from '.
 import { attests, checkMove, membersOf, namedBy, passes, type Members } from './gate.ts';
 import { groundOf } from './ground.ts';
 import { gradeOfMove } from './grade.ts';
-import { answered, append, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
+import { answered, append, beatClaims, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
 import { CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, working, type Claim, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
 import { findItem, requireAuthor, requireNotManaged, type Found } from './access.ts';
 import { goalUnderGoal, refuseContributor, refuseLoop } from './links.ts';
@@ -169,11 +169,8 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
     await refuseLocked(tx, c.p, before?.workspaceId, before, locks);
     const out = await act(tx, before);
     await fence(tx, c.p, before, out.events);
-    // Any call the claiming run makes on its item renews the claim once half of it has run, so no model spends a turn on a heartbeat.
-    const claimed = before?.claim;
-    if (claimed && claimedBy(claimed, c.p) && Date.parse(claimed.until) - Date.now() < (CLAIM_MINUTES * 60_000) / 2 && Date.parse(claimed.until) > Date.now() && !out.events.some((e) => e.data.type === 'claimed' || e.data.type === 'renewed' || (e.data.type === 'released' && e.data.userId === c.p.userId))) {
-      out.events.push({ id: before!.id, data: { type: 'renewed', until: new Date(Date.now() + CLAIM_MINUTES * 60_000).toISOString() } });
-    }
+    // Any call the claiming run makes on its item renews the claim in its row once half of it has run, so no model spends a turn on a heartbeat (VAN-3121).
+    if (before?.claim && claimedBy(before.claim, c.p)) await beatClaims(tx, { orgId: c.p.orgId, userId: c.p.userId, run: runOf(c.p), minutes: CLAIM_MINUTES, item: before.id, within: CLAIM_MINUTES / 2 });
     if (!out.events.length) return { status: 'unchanged' as const, line: out.line, key: out.key };
     // A write changes its own item, and sometimes others beside it (a placement ranks the items shown before it): each folds from its own state.
     const states = new Map<string, ItemState | undefined>(before ? [[before.id, before]] : []);
