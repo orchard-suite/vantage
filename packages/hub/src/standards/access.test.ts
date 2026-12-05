@@ -1,12 +1,13 @@
 /** A standard and its exceptions read under one rule on the web, the API, and the tools (VAN-3093). */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
-import { testApp, testUser, type TestApp } from '../testing.ts';
+import { pageModel, testApp, testUser, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
 import { dayOf } from '../day.ts';
 import { readableEdition, readsLine, type StandardReader } from './access.ts';
 import type { Edition, StandardLine } from './model.ts';
+import type { ViewOf } from '../web/views.ts';
 
 const TREE = `source: hub
 scopes:
@@ -122,19 +123,18 @@ describe('one read rule for a standard and its exceptions', () => {
       const res = await t.app.request(path, { headers: of(who).headers });
       return { status: res.status, html: await res.text() };
     };
-    const outside = await page('olive', '/w/pay/standard');
-    expect(outside.status).toBe(200);
-    expect(outside.html).toContain('PLAT-1001');
-    expect(outside.html).not.toContain('PAY-2001');
-    expect(outside.html).toContain('read only to the scope');
-    const member = await page('cy', '/w/pay/standard');
-    expect(member.html).toContain('PAY-2001');
+    const refs = (v: ViewOf<'standard'>): unknown[] => [...v.bands.flatMap((b) => b.areas), ...v.areas].flatMap((a) => a.lines.map((l) => l.marks[0]));
+    const outside = (await pageModel(t, '/w/pay/standard', of('olive').headers, 'standard')).view;
+    expect(refs(outside)).toEqual([expect.objectContaining({ key: 'PLAT-1001' })]);
+    expect(outside.withheld).toContain('read only to the scope');
+    const member = (await pageModel(t, '/w/pay/standard', of('cy').headers, 'standard')).view;
+    expect(refs(member)).toContainEqual(expect.objectContaining({ key: 'PAY-2001' }));
     expect((await page('olive', '/w/pay/standard/exceptions/2')).status).toBe(404);
-    const bare = await page('olive', '/w/pay/standard/exceptions/1');
-    expect(bare.status).toBe(200);
-    expect(bare.html).not.toContain('The ledger cannot move');
-    expect(bare.html).not.toContain('nightly diff');
-    expect((await page('cy', '/w/pay/standard/exceptions/2')).html).toContain('The ledger cannot move');
+    const bare = (await pageModel(t, '/w/pay/standard/exceptions/1', of('olive').headers, 'exception')).view;
+    expect(JSON.stringify(bare)).not.toContain('The ledger cannot move');
+    expect(JSON.stringify(bare)).not.toContain('nightly diff');
+    expect(bare.why).toBeNull();
+    expect((await pageModel(t, '/w/pay/standard/exceptions/2', of('cy').headers, 'exception')).view.why?.html).toContain('The ledger cannot move');
   });
 });
 

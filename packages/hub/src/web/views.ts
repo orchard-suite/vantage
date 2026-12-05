@@ -42,6 +42,9 @@ import type { RecordsView } from './records-page.ts';
 import type { RecordView } from './record-view.ts';
 import type { DocView } from './doc-page.ts';
 import type { NewView } from './new-page.ts';
+import type { StandardView } from './standard-page.ts';
+import type { ExceptionView } from './exception-page.ts';
+import type { FrontView, LibraryView } from './standards-library-page.ts';
 
 export type View =
   | ({ readonly kind: 'search' } & SearchModel)
@@ -86,7 +89,11 @@ export type View =
   | ({ readonly kind: 'records' } & RecordsView)
   | ({ readonly kind: 'record' } & RecordView)
   | ({ readonly kind: 'doc' } & DocView)
-  | ({ readonly kind: 'new' } & NewView);
+  | ({ readonly kind: 'new' } & NewView)
+  | ({ readonly kind: 'standard' } & StandardView)
+  | ({ readonly kind: 'exception' } & ExceptionView)
+  | ({ readonly kind: 'standards' } & LibraryView)
+  | ({ readonly kind: 'scope-front' } & FrontView);
 
 export type ViewKind = View['kind'];
 export type ViewOf<K extends ViewKind> = Extract<View, { readonly kind: K }>;

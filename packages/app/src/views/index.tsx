@@ -39,6 +39,9 @@ import { RecordsView } from './records.tsx';
 import { RecordView } from './record.tsx';
 import { DocView } from './doc.tsx';
 import { NewView } from './new.tsx';
+import { StandardView } from './standard.tsx';
+import { ExceptionView } from './exception.tsx';
+import { ScopeFrontView, StandardsView } from './standards.tsx';
 
 type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };
 
@@ -87,6 +90,10 @@ const VIEWS: Views = {
   record: RecordView,
   doc: DocView,
   new: NewView,
+  standard: StandardView,
+  exception: ExceptionView,
+  standards: StandardsView,
+  'scope-front': ScopeFrontView,
 };
 
 /** The page's own body, under the frame. */

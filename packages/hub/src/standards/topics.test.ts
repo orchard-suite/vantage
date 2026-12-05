@@ -1,7 +1,7 @@
 /** A scope hands a topic to an owning team, and that team's lines on the topic reach from the scope that handed it (VAN-3075). */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
-import { testApp, type TestApp } from '../testing.ts';
+import { pageModel, testApp, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { lineHomes } from '../scopes/topics.ts';
 import type { Scope } from '../scopes/repo.ts';
@@ -92,15 +92,16 @@ describe('topics a scope hands out', () => {
   });
 
   test('the standard page sets a handed line apart and names the space that set it, not the scope that handed the topic', async () => {
-    const html = await (await t.app.request('/w/chk/standard', { headers })).text();
-    expect(html).toContain('Platform rules, set by Plat');
-    expect(html).toContain('Plat sets the platform rules. They apply to everyone.');
-    expect(html).toContain('<b class="sd-by">Set by Plat</b>');
-    expect(html).not.toContain('From Acme');
-    expect(html).toContain('0 rules of its own, 1 set by Plat, 1 set by Sec');
-    expect(html).toContain('?from=set%3Aplat');
+    const view = (await pageModel(t, '/w/chk/standard', headers, 'standard')).view;
+    expect(view.bands[0]).toMatchObject({ title: 'Platform rules, set by Plat', note: 'Plat sets the platform rules. They apply to everyone.' });
+    const marks = view.bands.flatMap((b) => b.areas.flatMap((a) => a.lines.flatMap((l) => l.marks)));
+    expect(marks).toContainEqual({ text: 'Set by Plat', strong: true });
+    expect(JSON.stringify(view)).not.toContain('From Acme');
+    expect(view.sub).toContain('0 rules of its own, 1 set by Plat, 1 set by Sec');
+    expect(view.filters.map((f) => f.href)).toContainEqual(expect.stringContaining('?from=set%3Aplat'));
     // On the setting space's own standard, the line says how far it reaches.
-    expect(await (await t.app.request('/w/plat/standard', { headers })).text()).toContain('Applies to everyone in Acme');
+    const own = (await pageModel(t, '/w/plat/standard', headers, 'standard')).view;
+    expect(own.areas.flatMap((a) => a.lines.flatMap((l) => l.marks))).toContainEqual({ pill: 'Applies to everyone in Acme', tone: '' });
   });
 
   test('the gate refuses a line on a topic its workspace does not hold', async () => {
@@ -128,9 +129,9 @@ describe('topics a scope hands out', () => {
     const tree = await read('scopes');
     await admin.call('vantage_write', { writes: [{ address: 'scopes', text: tree.slice(tree.indexOf('\n') + 1).replace('    topics:\n', '    topics:\n      ai:\n        owner: platform\n        name: AI\n        applies: when you use an AI tool at work\n') }] });
     await admin.call('vantage_write', { writes: [{ address: 'PLAT', text: record('One assistant', line('Everyone uses the assistant the platform team provides.', 'ai'), 1) }] });
-    const html = await (await t.app.request('/w/chk/standard', { headers })).text();
-    const bands = [...html.matchAll(/<section class="sd-band"[^]*?<\/section>/g)].map((b) => b[0]);
-    expect(bands.map((b) => b.match(/<h2>([^<]*)/)![1])).toEqual(['Platform rules, set by Plat', 'AI rules, set by Plat', 'Security rules, set by Sec']);
+    const view = (await pageModel(t, '/w/chk/standard', headers, 'standard')).view;
+    expect(view.bands.map((b) => b.title)).toEqual(['Platform rules, set by Plat', 'AI rules, set by Plat', 'Security rules, set by Sec']);
+    const bands = view.bands.map((b) => JSON.stringify(b));
     expect(bands[1]).toContain('Plat sets the AI rules. They apply when you use an AI tool at work.');
     expect(bands[1]).toContain('PLAT-1003');
     expect(bands[1]).not.toContain('PLAT-1001');

@@ -79,14 +79,16 @@ describe("a space's pages", () => {
   });
 
   test('the standard lists each line with its binding word and record, and an exception has its own page', async () => {
-    const html = await page('/w/beacon/standard');
-    expect(html).toContain('<span class="bind must">MUST</span>');
-    expect(html).toMatch(/Every release carries a signed proof<\/p><div class="sd-meta"><a class="key" href="\/w\/beacon\/decisions\/BEA-3001"/);
-    expect(html).toContain('<span class="t">Standard</span><span class="ct">ed. ');
-    const exc = await page(`/w/beacon/standard/exceptions/${exception}`);
-    expect(exc).toContain('An exception to: Every release carries a signed proof');
-    expect(exc).toContain('Waiting for the area lead');
-    expect(exc).toContain('The signer is down for a week.');
+    const std = (await pageModel(t, '/w/beacon/standard', ada.headers, 'standard')).view;
+    const line = std.areas.flatMap((a) => a.lines).find((l) => l.line === 'Every release carries a signed proof')!;
+    expect(line.binding).toBe('must');
+    expect(line.marks[0]).toMatchObject({ key: 'BEA-3001', href: '/w/beacon/decisions/BEA-3001' });
+    expect((await frameOf(t, ada.headers)).shell.spaces['beacon']!.standard).toBeGreaterThan(0);
+    const exc = await pageModel(t, `/w/beacon/standard/exceptions/${exception}`, ada.headers, 'exception');
+    expect(exc.view.title).toBe('An exception to: Every release carries a signed proof');
+    expect(exc.view.state.text).toBe('Waiting for the area lead');
+    expect(exc.view.why?.html).toContain('The signer is down for a week.');
+    expect(exc.node).toBe('standard');
     expect((await get('/w/beacon/standard/exceptions/999')).status).toBe(404);
   });
 
@@ -106,10 +108,9 @@ describe("a space's pages", () => {
   });
 
   test('the standard compares its edition with an earlier one, line by line', async () => {
-    const html = await page('/w/beacon/standard');
-    expect(html).toContain('Compare versions');
-    const cmp = await page('/w/beacon/standard?compare=1');
-    expect(cmp).toContain('Version 2 against version 1');
-    expect(cmp).toMatch(/<li class="sd-cmp added"><span class="sd-cmpw">Added<\/span>.*Every run logs its cost against its item/);
+    expect((await pageModel(t, '/w/beacon/standard', ada.headers, 'standard')).view.compare.map((c) => c.label)).toEqual(['With version 1']);
+    const cmp = (await pageModel(t, '/w/beacon/standard?compare=1', ada.headers, 'standard')).view.diff!;
+    expect(cmp.title).toBe('Version 2 against version 1');
+    expect(cmp.rows).toContainEqual(expect.objectContaining({ change: 'added', word: 'Added', after: expect.objectContaining({ line: 'Every run logs its cost against its item' }) }));
   });
 });

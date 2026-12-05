@@ -108,7 +108,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     shell: await shellNav(ctx, p, desk),
   });
   /** The banner's model while an admin views as this person (VAN-2019). */
-  const space = spacePages(ctx, frameUser, agents);
+  const space = spacePages(ctx);
   const viewing = async (p: Principal, by: string): Promise<Viewing> => ({ id: p.userId, ...(await readerIdentity(ctx.db, p)), people: await viewablePeople(ctx.db, p.orgId, by) });
 
   // The Library and search come first: they send the old addresses they replace on before the home and workspace pages draw.
@@ -245,7 +245,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.route('/', flowRoutes(ctx, frameUser, agents));
   app.route('/', conflictRoutes(ctx, frameUser, agents));
   app.route('/', governanceRoutes(ctx, frameUser, agents));
-  app.route('/', homesRoutes(ctx, frameUser, agents));
+  app.route('/', homesRoutes(ctx));
   app.route('/', deskRoutes());
 
   app.get('/import/:workspace', async (c) => {
