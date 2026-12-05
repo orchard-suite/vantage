@@ -20,14 +20,14 @@ import { waitsOnPerson, waitsOnProof } from '../tracking/worked.ts';
 import type { KindDef } from '../tracking/kinds.ts';
 import { inService } from '../in-service.ts';
 import { feedHead } from '../tracking/feed.ts';
+import { EVENT_AT, linesOf, stepTimes } from './steps.ts';
 
 
 const ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base', '')";
 const WORK = `${ROOT} <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
 const DAY = 86_400_000;
 
-/** When an event happened: a move made from proof, when its proof landed (VAN-3057). */
-const AT = "least(e.at, coalesce((e.data ->> 'proven')::timestamptz, e.at))";
+const AT = EVENT_AT;
 
 const ownerKeyOf = (kind: string | null, id: string | null): string | null => (kind && id ? `${kind}:${id}` : null);
 
@@ -75,7 +75,7 @@ export async function flowNow(db: Db, orgId: string, now = new Date(), days = FL
  * on its proof is finished work, not work a lane does, and is left out: an
  * item that waits on it may start now (VAN-3058).
  */
-export async function openPlan(db: Db, orgId: string, today = dayOf()): Promise<Plan> {
+export async function openPlan(db: Db, orgId: string, today = dayOf(), lines?: ReadonlyMap<string, string>): Promise<Plan> {
   // Each kind's definition is read once, not once an item.
   const kinds = new Map((await db.query<{ id: string; definition: KindDef }>(`select k.id, k.definition from item_kinds k where k.org_id = $1 and ${WORK}`, [orgId])).map((k) => [k.id, k.definition]));
   const found = await db.query<{ id: string; key: string; prefix: string; owner_kind: string | null; owner_id: string | null; class: PlanItem['class']; parent_id: string | null; started: Date | null; state: string; kind_id: string; size: string | null }>(
@@ -106,6 +106,7 @@ export async function openPlan(db: Db, orgId: string, today = dayOf()): Promise<
       waits: mine.filter((l) => !l.target.startsWith('ticket:')).map((l) => l.target),
       tickets: mine.filter((l) => l.target.startsWith('ticket:') && l.open).map((l) => parseTicket(l.target)?.key ?? l.target),
       parts: parts.get(r.id) ?? [],
+      ...(lines?.has(r.id) ? { step: lines.get(r.id)! } : {}),
       ...(r.size ? { size: r.size, ...(sizeWeight(r.definition.labels, r.size) ? { weight: sizeWeight(r.definition.labels, r.size)! } : {}) } : {}),
     };
   });
@@ -155,5 +156,9 @@ export async function forecastOf(db: Db, orgId: string, now = new Date(), versio
 
 /** A forecast computed now, from flow and the open plan; a plan given is forecast in its place, as a proposal would leave it. */
 export async function computeForecast(db: Db, orgId: string, now = new Date(), plan?: Plan): Promise<Forecast> {
-  return simulate(plan ?? (await openPlan(db, orgId, dayOf(now))), await flowNow(db, orgId, now), { capacity: await statedCapacity(db, orgId) });
+  const lines = await linesOf(db, orgId);
+  const times = await stepTimes(db, lines, now);
+  const keys = times.size ? new Map((await db.query<{ id: string; key: string }>('select id, key from items where id = any($1::text[])', [[...times.keys()]])).map((r) => [r.id, r.key])) : new Map<string, string>();
+  const steps = new Map([...times].map(([id, samples]) => [id, { key: keys.get(id) ?? id, samples }]));
+  return simulate(plan ?? (await openPlan(db, orgId, dayOf(now), lines)), await flowNow(db, orgId, now), { capacity: await statedCapacity(db, orgId), steps });
 }

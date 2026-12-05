@@ -191,7 +191,8 @@
   ticks, proof, holders, or state, and leaves a wait on anything outside
   the plan behind. `start` moves the plan's earliest date there, or `end`
   its latest, and every other date moves the same number of days; with
-  neither, the dates stay. The new plan links `came-from` PLAN-4. The
+  neither, the dates stay. Every copied item links `came-from` the item
+  it was copied from, so each step keeps a line of its earlier runs. The
   answer names the new keys, the first 20, and the read that lists the
   rest. Dropped parts stay behind; at most 200 items. `{"item": "PLAN-4",
   "starter": true}` lists it as a starter of its space: create's item

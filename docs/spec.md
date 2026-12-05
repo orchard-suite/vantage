@@ -2244,8 +2244,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (VAN-0007): the item and its parts, with titles, bodies and criteria,
   labels, owners, and the waits among them, and none of their history,
   notes, ticks, proof, or state. One anchor date, a start or an end,
-  moves every date by the same number of days, and the copy links
-  `came-from` its plan. A space marks plans as its starters (its
+  moves every date by the same number of days, and each copied item
+  links `came-from` the item it was copied from. A space marks plans as its starters (its
   `starters` setting, set by the `starter` item action), and create lists
   them where people add work. The item page and the `stamp` item action
   do it; the batch route takes both verbs.
@@ -2817,7 +2817,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   slack. Forecasts are cached per organization against the feed's last
   position, the day, and the release that made them, and never write an item's dates. Agents read them at
   `<key>#forecast`, `<KIND>#flow`, and `<KIND>#critical-path`, and what
-  each size took in run records at `<KIND>#sizes` (VAN-0007); the
+  each size took in run records at `<KIND>#sizes` (VAN-0007). A part of a
+  stamped plan forecasts first from its step's earlier runs: its line of
+  same-kind `came-from` copies, three or more finished in the last 365
+  days; `<key>#steps` and a starter's page show each step's runs; the
   proposal diff reads them before and after; the item page and the
   timeline show the range (VAN-3030).
 - **Insights.** A shipped kind, `insight` (VAN-3032): a finding with its

@@ -26,8 +26,9 @@ import { goalSection, type GoalPage } from './goal-view.ts';
 import { standingSection, type Barred, type EvidenceRow } from './work-evidence.ts';
 import { dayText, whenText } from '../day.ts';
 import { named, ring } from './marks.ts';
-import { chartButton, stampForm, frontierSection, linksSection, partsSection, planHref, setsDateHtml, unknownForm, type UnknownKind } from './item-tree.ts';
+import { chartButton, stampForm, stepsSection, frontierSection, linksSection, partsSection, planHref, setsDateHtml, unknownForm, type UnknownKind } from './item-tree.ts';
 import type { Frontier } from '../tracking/frontier.ts';
+import type { Steps } from '../forecast/steps.ts';
 import { criteriaSection } from './criteria-view.ts';
 import type { Related } from '../tracking/related.ts';
 import { AGENT_LABELS } from './insight-view.ts';
@@ -68,6 +69,8 @@ export interface ItemPageModel {
   readonly partKinds: readonly string[];
   /** For an item with parts: what under it can be worked now, what waits, and what is not shaped yet (VAN-0007). */
   readonly frontier?: Frontier | undefined;
+  /** For a plan copies were stamped from: how long each step took across them (VAN-0007). */
+  readonly steps?: Steps | undefined;
   /** The space's unknown kind, for a person who writes it: they name an unknown the item waits on, and answer one on the frontier (VAN-0007). */
   readonly unknownKind?: UnknownKind | undefined;
   /** For its owner, an open item that takes parts: Plan this hands it to their agents to chart, stamped with its event count (VAN-0007). */
@@ -231,7 +234,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
   const goal = c.goal ? goalSection(c.key, c.goal, { history: [], attestations: [], attests: false, ...m.goalPage, author: m.author }, c.related.workspace) : '';
   // A goal lists its children in its own section, with their weights; its Parts keep only the way to add one.
   const parts = c.goal ? { ...c.related, parts: [], partsTotal: 0, partsHidden: 0 } : c.related;
-  const tree = `${goal}${criteriaSection(api, c.criteria, !!m.author)}${partsSection(c.key, parts, m.author, m.partKinds)}${m.chart !== undefined ? `<p class="item-quiet">${chartButton(c.key, m.chart)}</p>` : ''}${m.stamp ? stampForm(c.key, c.related.workspace, m.stamp.starter) : ''}${frontierSection(m.frontier, m.author ? m.unknownKind : undefined)}${m.author ? unknownForm(c.key, m.unknownKind) : ''}${linksSection(c.related)}`;
+  const tree = `${goal}${criteriaSection(api, c.criteria, !!m.author)}${partsSection(c.key, parts, m.author, m.partKinds)}${m.chart !== undefined ? `<p class="item-quiet">${chartButton(c.key, m.chart)}</p>` : ''}${m.stamp ? stampForm(c.key, c.related.workspace, m.stamp.starter) : ''}${stepsSection(m.steps, (k) => `/w/${encodeURIComponent(c.related.workspace)}/work/${encodeURIComponent(k)}`)}${frontierSection(m.frontier, m.author ? m.unknownKind : undefined)}${m.author ? unknownForm(c.key, m.unknownKind) : ''}${linksSection(c.related)}`;
   // An insight's agent labels stay out of its timeline as they stay out of its properties.
   const entries = m.insight ? m.timeline.map((e) => ({ ...e, changes: e.changes.filter((x) => !AGENT_LABELS.has(x.field.toLowerCase())) })) : m.timeline;
   const timeline = timelineHtml(entries, m.older, m.keys, noteForm, api, m.me);

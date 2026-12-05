@@ -2864,7 +2864,8 @@ the item that replaced it.
   ticks, proof, holders, or state, and leaves a wait on anything outside
   the plan behind. `start` moves the plan's earliest date there, or `end`
   its latest, and every other date moves the same number of days; with
-  neither, the dates stay. The new plan links `came-from` PLAN-4. The
+  neither, the dates stay. Every copied item links `came-from` the item
+  it was copied from, so each step keeps a line of its earlier runs. The
   answer names the new keys, the first 20, and the read that lists the
   rest. Dropped parts stay behind; at most 200 items. `{"item": "PLAN-4",
   "starter": true}` lists it as a starter of its space: create's item
@@ -4944,6 +4945,13 @@ anyone for an estimate.
   choices, smallest first, weigh 1, 2, 3, 5, 8, 13. The basis says which
   (`12 cycle times of size L`, `54 cycle times of all work, scaled to
   size XL`).
+- **A step forecasts from its own past.** A part of a plan started
+  like another links `came-from` the step it was copied from, and every
+  copy of that step is one line. Once three copies on its line finished
+  in the last 365 days, the part draws from their cycle times before any
+  other basis (`3 earlier runs of this step, from PLAN-5`). Read each
+  step of a starter, with its runs and percentiles, at `vantage_read
+  PLAN-4#steps`; the starter's page shows the same.
 - **Work reported done is not work.** An item reported done is done
   (VAN-3079): it takes no lane and has no forecast, and an item that waits
   on it may start now. A state that waits only on its proof and is not

@@ -3,9 +3,10 @@
  * an item with parts, and every part under it, as new work. A copy keeps
  * what the plan says (titles, bodies with their criteria, labels, owners,
  * and the waits among its own parts) and nothing it lived through: no
- * history, notes, proof, ticks, or state. One anchor date, a start or an
- * end, moves every date in the copy by the same number of days. A space
- * marks the plans it starts from as its starters.
+ * history, notes, proof, ticks, or state. Each item links `came-from` the
+ * one it copies. One anchor date, a start or an end, moves every date in
+ * the copy by the same number of days. A space marks the plans it starts
+ * from as its starters.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -44,7 +45,7 @@ interface Node {
 }
 
 /** The plan under an item, the item first and each part after the item it is part of; dropped and discarded parts stay behind. */
-async function planUnder(ctx: AppContext, p: Principal, root: Found): Promise<{ nodes: Node[]; hidden: number }> {
+export async function planUnder(ctx: AppContext, p: Principal, root: Found): Promise<{ nodes: Node[]; hidden: number }> {
   const rows = await ctx.db.query<{ id: string; key: string; parent: string | null }>(
     `with recursive t (id, key, parent, depth) as (
        select id, key, null::text, 0 from items where id = $1
@@ -137,7 +138,9 @@ export async function stamp(ctx: AppContext, p: Principal, ref: string, input: S
       const m = members.get(f.kind.id)!;
       const data: EventData[] = [
         { type: 'created', key: itemKey, number, kindId: f.kind.id, workspaceId: f.kind.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: p.userId, ...(p.agent ? { askerAgent: p.agent.id } : {}), labels, revision: null, bodyId, owner: s.owner, scope: s.scope },
-        parent === null ? { type: 'linked', rel: 'came-from', target: s.id } : { type: 'linked', rel: 'part-of', target: ids.get(parent)! },
+        // Each item links back to the one it copies, so a part sits on a line of copies: the same step run again, which forecasts from its own past.
+        { type: 'linked', rel: 'came-from', target: s.id },
+        ...(parent === null ? [] : [{ type: 'linked', rel: 'part-of', target: ids.get(parent)! } as const]),
         ...(parent === null && input.note ? [{ type: 'noted', text: input.note } as const] : []),
         // The waits among the plan's own parts come along; a wait on anything outside it is the old plan's, not this one's.
         ...s.links.filter((l) => l.rel === 'waits-on' && ids.has(l.target)).map((l): EventData => ({ type: 'linked', rel: 'waits-on', target: ids.get(l.target)! })),

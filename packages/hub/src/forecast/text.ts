@@ -25,6 +25,8 @@ export function basisText(b: Basis, names: ReadonlyMap<string, string>): string 
   switch (b.group) {
     case 'parts':
       return `the last of ${b.name}`;
+    case 'step':
+      return `${b.n} earlier runs of this step, from ${b.name}`;
     case 'owner':
       return `${b.n} cycle times of ${names.get(b.name) ?? 'its owner'}${size}`;
     case 'kind':
@@ -37,6 +39,7 @@ export function basisText(b: Basis, names: ReadonlyMap<string, string>): string 
 /** Where an item's forecast comes from, as one sentence a person reads on its page. */
 export function basisSentence(b: Basis, names: ReadonlyMap<string, string>): string {
   if (b.group === 'parts') return `It finishes when its last part does, ${b.name}.`;
+  if (b.group === 'step') return `Based on how long this step took the ${b.n} earlier times it ran, in copies of ${b.name}.`;
   const size = b.size ? ` of size ${b.size}` : b.scaled ? `, scaled to size ${b.scaled}` : '';
   const whose = b.group === 'owner' ? ` by ${names.get(b.name) ?? 'its owner'}` : b.group === 'kind' ? ` of ${b.name}` : '';
   return `Based on how long ${b.n} past item${b.n === 1 ? '' : 's'}${whose}${size} took.`;
