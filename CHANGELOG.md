@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.172.0](https://github.com/orchard-suite/vantage/compare/v4.171.0...v4.172.0) (2026-12-05)
+
+### Features
+
+* **vantage:** a public site is one manifest ([a6e7111](https://github.com/orchard-suite/vantage/commit/a6e7111629b0ef2e553436fe58cf28af2d045d5f))
+
 ## [4.171.0](https://github.com/orchard-suite/vantage/compare/v4.170.0...v4.171.0) (2026-12-05)
 
 ### Features
