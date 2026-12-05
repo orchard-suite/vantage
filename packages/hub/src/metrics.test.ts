@@ -6,6 +6,7 @@ import { agent } from './mcp/testing.ts';
 import { put } from './tracking/write.ts';
 import { createWorker } from './worker/loop.ts';
 import { setOrgSetting } from './org-settings.ts';
+import { observeQueue } from './metrics.ts';
 import type { Principal } from './auth/principal.ts';
 
 const WORK = `title: Shop work
@@ -71,12 +72,17 @@ describe('metrics', () => {
     await t.ctx.blob.put('tests/one', Buffer.from('one'), 'text/plain');
     await t.ctx.fetch('https://tracker.example.com/rest').catch(() => undefined);
     await setOrgSetting(t.ctx.db, ada.principal.orgId, 'favorites', {});
+    observeQueue(t.ctx.db, provider.getMeter('queue'));
 
     const all = await read();
     const points = (name: string) => (named(all, name) as HistogramMetricData | SumMetricData | undefined)?.dataPoints.map((p) => p.attributes) ?? [];
     expect(points('vantage.agent.call.duration')).toContainEqual({ tool: 'vantage_write', outcome: 'ok' });
     expect(points('vantage.job.duration').some((p) => p['outcome'] === 'done')).toBe(true);
     expect(points('vantage.job.wait.duration').length).toBeGreaterThan(0);
+    // The queue's health (VAN-4002): how long a claim took, and the dead rows in the table workers claim from.
+    expect(points('vantage.jobs.claim.duration')).toContainEqual({ found: true });
+    expect(points('vantage.jobs.claim.duration')).toContainEqual({ found: false });
+    expect((named(all, 'vantage.jobs.dead_rows')?.dataPoints[0]?.value as number | undefined) ?? -1).toBeGreaterThanOrEqual(0);
     expect(points('vantage.files.duration')).toContainEqual({ operation: 'put', outcome: 'ok' });
     expect(points('http.client.request.duration')).toContainEqual({ 'server.address': 'tracker.example.com', outcome: 'error' });
     expect(points('vantage.work.part.duration')).toContainEqual({ area: 'agents', part: 'db' });

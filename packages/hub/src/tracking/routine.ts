@@ -12,7 +12,7 @@ import { maybe } from '../db/db.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { toOutbox } from '../events/outbox.ts';
 import { randomId } from '../crypto.ts';
-import { JOBS_CHANNEL } from '../worker/jobs.ts';
+import { wakeWorkers } from '../worker/jobs.ts';
 import type { EventType } from './state.ts';
 
 /** Where text and links name the routines, and one by number. */
@@ -234,5 +234,5 @@ export async function queueRoutines(tx: Db, orgId: string): Promise<void> {
      on conflict do nothing returning id`,
     [randomId(), orgId, routinesKey(orgId)],
   );
-  if (rows.length) await tx.notify(JOBS_CHANNEL, rows[0]!.id);
+  if (rows.length) await wakeWorkers(tx);
 }

@@ -28,7 +28,7 @@ async function setup(env: Record<string, string> = {}) {
   return { t, author, ws, make };
 }
 
-const queuedRuns = async (t: TestApp) => t.ctx.db.query<{ id: string; state: string }>("select id, state from jobs where kind = 'connector-run' order by created_at");
+const queuedRuns = async (t: TestApp) => t.ctx.db.query<{ id: string; state: string }>("select id, state from all_jobs where kind = 'connector-run' order by created_at");
 
 describe('connector pool', () => {
   test('takes an interval only for a kind the pool runs, and no shorter than the hub allows', async () => {

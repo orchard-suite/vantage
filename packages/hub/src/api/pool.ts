@@ -81,7 +81,9 @@ export function poolRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     const signal = c.req.raw.signal;
     listen();
     for (;;) {
+      const began = performance.now();
       const job = await claim(ctx.db, by, 'pool');
+      ctx.metrics.jobClaim.record((performance.now() - began) / 1000, { found: !!job, lane: 'pool' });
       if (job) {
         const source = await sourceById(ctx.db, String(job.payload['sourceId'] ?? ''));
         const refused = source ? runRefusal(source, ctx) : 'the connector is gone';

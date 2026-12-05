@@ -2,7 +2,9 @@
  * The job table: enqueue, claim with FOR UPDATE SKIP LOCKED, finish or
  * retry with backoff. Every job keeps a readable log of its runs. Two lanes
  * claim from it: the hub's worker, and the shared connector pool, which
- * leases connector runs over the API and nothing else.
+ * leases connector runs over the API and nothing else. A job that ends
+ * leaves `jobs` for `job_history` in the statement that ends it, so the
+ * table workers claim from holds only what waits and runs (VAN-4002).
  */
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
@@ -36,6 +38,22 @@ export interface JobLogLine {
 }
 
 export const JOBS_CHANNEL = 'vantage_jobs';
+
+/**
+ * Tells the workers a job is due. Every wake says the same, so a
+ * transaction that queues many jobs sends one notice after it commits.
+ */
+export function wakeWorkers(db: Db): Promise<void> {
+  return db.notify(JOBS_CHANNEL, 'due');
+}
+
+/** The columns a job has, live or finished. */
+const COLUMNS = 'id, org_id, kind, payload, state, attempts, max_attempts, locked_by, locked_at, run_at, log, last_error, created_at, updated_at, dedupe_key';
+
+/** Keeps the jobs a statement deleted (`gone`) as history, ended in `state`, with their log and error as given. */
+function kept(gone: string, state: string, log = 'log', error = 'last_error'): string {
+  return `insert into job_history (${COLUMNS}) select id, org_id, kind, payload, ${state}, attempts, max_attempts, null, locked_at, run_at, ${log}, ${error}, created_at, now(), dedupe_key from ${gone}`;
+}
 
 /**
  * Attempts per kind. A publication run records its own
@@ -96,20 +114,31 @@ export async function enqueueDraw(db: Db, job: { readonly orgId: string; readonl
     [randomId(), job.orgId, job.kind, JSON.stringify(payload), DEFAULT_ATTEMPTS[job.kind], drawKey(job.documentId)],
   );
   const row = rows[0]!;
-  if (row.inserted) await db.notify(JOBS_CHANNEL, row.id);
+  if (row.inserted) await wakeWorkers(db);
   return row.id;
 }
 
-/** Enqueues the job and returns its id, or undefined when its schedule key exists or its dedupe key is already queued. */
+/** Enqueues the job and returns its id, or undefined when its schedule key was used or its dedupe key is already queued. */
 export async function enqueue(db: Db, job: NewJob): Promise<string | undefined> {
   const id = randomId();
-  const rows = await db.query<{ id: string }>(
-    'insert into jobs (id, org_id, kind, payload, run_at, max_attempts, schedule_key, dedupe_key) values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict do nothing returning id',
-    [id, job.orgId, job.kind, JSON.stringify(job.payload), job.runAt ?? new Date(), job.maxAttempts ?? DEFAULT_ATTEMPTS[job.kind], job.scheduleKey ?? null, job.dedupeKey ?? null],
-  );
+  const params = [id, job.orgId, job.kind, JSON.stringify(job.payload), job.runAt ?? new Date(), job.maxAttempts ?? DEFAULT_ATTEMPTS[job.kind], job.dedupeKey ?? null];
+  const insert = 'insert into jobs (id, org_id, kind, payload, run_at, max_attempts, dedupe_key)';
+  const rows = job.scheduleKey
+    ? await db.query<{ id: string }>(
+        `with k as (insert into job_schedule_keys (key) values ($8) on conflict do nothing returning key)
+         ${insert} select $1, $2, $3, $4::jsonb, $5::timestamptz, $6::int, $7 from k on conflict do nothing returning id`,
+        [...params, job.scheduleKey],
+      )
+    : await db.query<{ id: string }>(`${insert} values ($1, $2, $3, $4, $5, $6, $7) on conflict do nothing returning id`, params);
   if (!rows.length) return undefined;
-  await db.notify(JOBS_CHANNEL, id);
+  await wakeWorkers(db);
   return id;
+}
+
+/** Moves to the history any job that ended in place in the live table, as a pod of an earlier release ends one; returns how many. */
+export async function retireEnded(db: Db): Promise<number> {
+  const rows = await db.query(`with gone as (delete from jobs where state in ('done', 'failed') returning *) ${kept('gone', 'state')} returning id`);
+  return rows.length;
 }
 
 /** Renews the lease on jobs this worker is running. */
@@ -125,14 +154,19 @@ export async function renewLeases(db: Db, workerId: string, ids: readonly string
  * is done when a newer copy already waits under the same dedupe key.
  */
 export async function reclaimExpired(db: Db, leaseSeconds: number): Promise<{ id: string; kind: string; state: JobState; locked_by: string | null }[]> {
+  const lapsed = "'lease expired on worker ' || coalesce(locked_by, 'unknown')";
   return db.query(
-    `update jobs j set
-        state = case when exists (select 1 from jobs q where q.dedupe_key = j.dedupe_key and q.state = 'queued') then 'done' when j.attempts >= j.max_attempts then 'failed' else 'queued' end,
-        locked_by = null, run_at = now(), updated_at = now(),
-        last_error = 'lease expired on worker ' || coalesce(j.locked_by, 'unknown')
-      from (select id, locked_by from jobs where state = 'running' and locked_at < now() - ($1 || ' seconds')::interval for update skip locked) old
-      where j.id = old.id
-      returning j.id, j.kind, j.state, old.locked_by`,
+    `with old as (
+        select j.id, j.locked_by,
+               case when exists (select 1 from jobs q where q.dedupe_key = j.dedupe_key and q.state = 'queued') then 'done' when j.attempts >= j.max_attempts then 'failed' else 'queued' end as next
+          from jobs j where j.state = 'running' and j.locked_at < now() - ($1 || ' seconds')::interval for update skip locked),
+      back as (
+        update jobs j set state = 'queued', locked_by = null, run_at = now(), updated_at = now(), last_error = 'lease expired on worker ' || coalesce(old.locked_by, 'unknown')
+          from old where j.id = old.id and old.next = 'queued' returning j.id, j.kind, old.locked_by),
+      gone as (delete from jobs j using old where j.id = old.id and old.next <> 'queued' returning j.*, old.next),
+      moved as (${kept('gone', 'next', 'log', lapsed)})
+    select id, kind, 'queued' as state, locked_by from back
+    union all select id, kind, next as state, locked_by from gone`,
     [String(leaseSeconds)],
   );
 }
@@ -141,9 +175,15 @@ export async function reclaimExpired(db: Db, leaseSeconds: number): Promise<{ id
 export async function releaseJobs(db: Db, workerId: string, ids: readonly string[]): Promise<number> {
   if (!ids.length) return 0;
   const rows = await db.query<{ id: string }>(
-    `update jobs j set state = case when exists (select 1 from jobs q where q.dedupe_key = j.dedupe_key and q.state = 'queued') then 'done' else 'queued' end,
-        locked_by = null, attempts = greatest(j.attempts - 1, 0), last_error = 'released by a stopping worker', updated_at = now()
-      where j.state = 'running' and j.locked_by = $1 and j.id = any($2::text[]) returning j.id`,
+    `with old as (
+        select j.id, exists (select 1 from jobs q where q.dedupe_key = j.dedupe_key and q.state = 'queued') as twin
+          from jobs j where j.state = 'running' and j.locked_by = $1 and j.id = any($2::text[]) for update),
+      back as (
+        update jobs j set state = 'queued', locked_by = null, attempts = greatest(j.attempts - 1, 0), last_error = 'released by a stopping worker', updated_at = now()
+          from old where j.id = old.id and not old.twin returning j.id),
+      gone as (delete from jobs j using old where j.id = old.id and old.twin returning j.*),
+      moved as (${kept('gone', "'done'", 'log', "'released by a stopping worker'")})
+    select id from back union all select id from gone`,
     [workerId, ids],
   );
   return rows.length;
@@ -169,7 +209,11 @@ export async function claim(db: Db, workerId: string, lane: JobLane = 'hub'): Pr
 
 /** Marks the job done, if this worker still holds it; false when its lease was taken back. */
 export async function finish(db: Db, job: JobRow, lines: readonly JobLogLine[]): Promise<boolean> {
-  const rows = await db.query<{ id: string }>("update jobs set state = 'done', locked_by = null, log = log || $2::jsonb, updated_at = now() where id = $1 and state = 'running' and locked_by = $3 returning id", [job.id, JSON.stringify(lines), job.locked_by]);
+  const rows = await db.query<{ id: string }>(
+    `with gone as (delete from jobs where id = $1 and state = 'running' and locked_by = $3 returning *)
+     ${kept('gone', "'done'", 'log || $2::jsonb')} returning id`,
+    [job.id, JSON.stringify(lines), job.locked_by],
+  );
   return rows.length > 0;
 }
 
@@ -178,19 +222,25 @@ export async function fail(db: Db, job: JobRow, error: string, lines: readonly J
   const exhausted = job.attempts >= job.max_attempts;
   const state: JobState = exhausted ? 'failed' : 'queued';
   const delay = Math.min(300, 5 * 2 ** job.attempts);
-  const rows = await db.query<{ id: string }>(
-    `update jobs set state = $2, locked_by = null, last_error = $3, log = log || $4::jsonb, run_at = now() + ($5 || ' seconds')::interval, updated_at = now() where id = $1 and state = 'running' and locked_by = $6 returning id`,
-    [job.id, state, error, JSON.stringify(lines), String(exhausted ? 0 : delay), job.locked_by],
-  );
+  const rows = exhausted
+    ? await db.query<{ id: string }>(
+        `with gone as (delete from jobs where id = $1 and state = 'running' and locked_by = $4 returning *)
+         ${kept('gone', "'failed'", 'log || $3::jsonb', '$2')} returning id`,
+        [job.id, error, JSON.stringify(lines), job.locked_by],
+      )
+    : await db.query<{ id: string }>(
+        `update jobs set state = 'queued', locked_by = null, last_error = $2, log = log || $3::jsonb, run_at = now() + ($4 || ' seconds')::interval, updated_at = now() where id = $1 and state = 'running' and locked_by = $5 returning id`,
+        [job.id, error, JSON.stringify(lines), String(delay), job.locked_by],
+      );
   return rows.length ? state : 'running';
 }
 
 export async function jobById(db: Db, id: string): Promise<JobRow | undefined> {
-  return (await db.query<JobRow>('select * from jobs where id = $1', [id]))[0];
+  return (await db.query<JobRow>('select * from all_jobs where id = $1', [id]))[0];
 }
 
 export async function listJobs(db: Db, orgId: string, limit = 100): Promise<JobRow[]> {
-  return db.query<JobRow>('select * from jobs where org_id = $1 order by created_at desc limit $2', [orgId, limit]);
+  return db.query<JobRow>('select * from all_jobs where org_id = $1 order by created_at desc limit $2', [orgId, limit]);
 }
 
 /** Lines a job run collects for its history. */

@@ -89,7 +89,7 @@ describe('publication approval', () => {
       await enqueue(t.ctx.db, { orgId: 'default', kind: 'publication-run', payload: { publicationId: id, trigger: 'manual' } });
       await worker.drain();
       expect(readdirSync(dir)).toEqual([]);
-      const job = await t.ctx.db.query<{ state: string }>("select state from jobs where kind = 'publication-run' order by created_at desc limit 1");
+      const job = await t.ctx.db.query<{ state: string }>("select state from all_jobs where kind = 'publication-run' order by created_at desc limit 1");
       expect(job[0]!.state).toBe('failed');
 
       expect((await t.json('/api/v1/admin/publications', { headers: me.headers })).status).toBe(403);

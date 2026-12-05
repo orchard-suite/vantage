@@ -144,7 +144,7 @@ export async function duePass(ctx: AppContext, orgId: string, since: string, tod
 
 /** The day the due pass last ran for an organization, or yesterday when it never did. */
 export async function lastDuePass(db: Db, orgId: string, today = dayOf()): Promise<string> {
-  const row = await maybe<{ day: string | null }>(db, "select max(payload ->> 'day') as day from jobs where org_id = $1 and kind = 'due-notices' and state = 'done'", [orgId]);
+  const row = await maybe<{ day: string | null }>(db, "select max(payload ->> 'day') as day from job_history where org_id = $1 and kind = 'due-notices' and state = 'done'", [orgId]);
   return row?.day && row.day < today ? row.day : addDays(today, -1);
 }
 

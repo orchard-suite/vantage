@@ -100,7 +100,7 @@ describe('save and render', () => {
     // Once, when the render is stored.
     expect(notified.length).toBe(1);
     await un();
-    const job = await ctx.db.query<{ state: string; log: unknown[] }>("select state, log from jobs where kind = 'render'");
+    const job = await ctx.db.query<{ state: string; log: unknown[] }>("select state, log from all_jobs where kind = 'render'");
     expect(job[0]!.state).toBe('done');
     expect(job[0]!.log.length).toBeGreaterThan(0);
 

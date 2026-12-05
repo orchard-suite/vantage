@@ -77,7 +77,7 @@ describe('a new release redraws in the background', () => {
     await createWorker(ctx).drain();
     expect(msgs(lines, 'release.redraw.start')).toHaveLength(1);
     expect(msgs(lines, 'release.redraw.end')).toHaveLength(1);
-    const redraws = await ctx.db.query<{ doc: string; n: number }>("select payload->>'documentId' as doc, count(*)::int as n from jobs where kind = 'redraw' and state = 'done' group by 1");
+    const redraws = await ctx.db.query<{ doc: string; n: number }>("select payload->>'documentId' as doc, count(*)::int as n from all_jobs where kind = 'redraw' and state = 'done' group by 1");
     expect(redraws.map((r) => r.n)).toEqual([1, 1, 1, 1]);
   }, 30_000);
 

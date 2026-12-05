@@ -15,7 +15,7 @@ import type { Db } from '../db/db.ts';
 import type { Config } from '../config.ts';
 import { randomId } from '../crypto.ts';
 import { secretResolver } from '../secrets.ts';
-import { enqueue, JOBS_CHANNEL } from '../worker/jobs.ts';
+import { enqueue, wakeWorkers } from '../worker/jobs.ts';
 import { BROKERS } from './brokers/index.ts';
 import type { BrokerContext } from './broker.ts';
 import { envelope, type CloudEvent, type EventData, type SuiteAttributes } from './envelope.ts';
@@ -62,7 +62,7 @@ export async function toOutbox(tx: Db, orgId: string, e: OutboxEvent): Promise<v
     [e.id, orgId, e.type, e.subject, e.time ?? null, JSON.stringify(e.suite), JSON.stringify(e.data), job],
   );
   // The worker hears of the job when this transaction commits.
-  if (rows.length) await tx.notify(JOBS_CHANNEL, job);
+  if (rows.length) await wakeWorkers(tx);
 }
 
 interface OutboxRow {
