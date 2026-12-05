@@ -20,7 +20,7 @@ import { dayStart } from '../day.ts';
 import { deskParts } from '../desk/read.ts';
 import { MENTION_DAYS } from '../desk/read.ts';
 import { deskQueue } from '../desk/queue.ts';
-import { CONCERNS } from '../tracking/feed-teller.ts';
+import { CONCERNS } from '../tracking/concerns.ts';
 import { heldJson } from '../desk/held.ts';
 import { positionOf, type Model } from './model.ts';
 
