@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.185.0](https://github.com/orchard-suite/vantage/compare/v4.184.0...v4.185.0) (2026-12-05)
+
+### Features
+
+* **vantage:** count each person's last job run ([47659aa](https://github.com/orchard-suite/vantage/commit/47659aa8cae09bbb88a993d5d781ef9f9a76c1d0))
+
 ## [4.184.0](https://github.com/orchard-suite/vantage/compare/v4.183.0...v4.184.0) (2026-12-05)
 
 ### Features
