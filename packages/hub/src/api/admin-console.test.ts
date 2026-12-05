@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { bootOf, SAMPLE_YAML, testApp, type TestApp } from '../testing.ts';
+import { bootOf, pageModel, SAMPLE_YAML, testApp, type TestApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 
 type Ws = { slug: string; name: string; kind: string };
@@ -33,11 +33,9 @@ describe('an admin library holds only their own and shared workspaces', () => {
     expect(home).not.toContain(`href="/w/${pat.ws.slug}"`);
     expect(home).not.toContain('Pat private map');
 
-    const visit = await t.app.request(`/w/${pat.ws.slug}`, { headers: admin.headers });
-    expect(visit.status).toBe(200);
-    const visitHtml = await visit.text();
-    expect(visitHtml).toContain('as an org admin');
-    expect(visitHtml).toContain('Pat private map');
+    const visit = await pageModel(t, `/w/${pat.ws.slug}`, admin.headers, 'room');
+    expect([visit.place, visit.view.head.visiting]).toEqual([{ kind: 'admin' }, true]);
+    expect(visit.view.docs.map((d) => d.name)).toContain('Pat private map');
 
     const consolePage = await (await t.app.request('/admin/workspaces', { headers: admin.headers })).text();
     expect(consolePage).toContain(`href="/admin/w/${pat.ws.slug}"`);
@@ -51,7 +49,7 @@ describe('an admin library holds only their own and shared workspaces', () => {
     // Sharing brings it into the admin's library, and the visit banner goes.
     await t.json(`/api/v1/workspaces/${pat.ws.slug}/grants`, { method: 'POST', headers: pat.me.headers, body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: admin.principal.userId }) });
     expect(((await t.json('/api/v1/workspaces', { headers: admin.headers })).body['workspaces'] as Ws[]).map((w) => w.slug)).toContain(pat.ws.slug);
-    expect(await (await t.app.request(`/w/${pat.ws.slug}`, { headers: admin.headers })).text()).not.toContain('as an org admin');
+    expect((await pageModel(t, `/w/${pat.ws.slug}`, admin.headers, 'room')).view.head.visiting).toBe(false);
     await t.ctx.db.close();
   });
 });

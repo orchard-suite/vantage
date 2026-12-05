@@ -8,13 +8,16 @@ import type { LibraryModel } from './library-model.ts';
 import type { BundleView } from '../bundles/view.ts';
 import type { DeskModel } from './desk-model.ts';
 import type { StartModel, WelcomeModel } from './home-model.ts';
+import type { EmptySpaceView, RoomView } from './room-page.ts';
 
 export type View =
   | ({ readonly kind: 'search' } & SearchModel)
   | ({ readonly kind: 'library' } & LibraryModel) | ({ readonly kind: 'bundle' } & BundleView)
   | ({ readonly kind: 'desk' } & DeskModel)
   | ({ readonly kind: 'welcome' } & WelcomeModel)
-  | ({ readonly kind: 'start' } & StartModel);
+  | ({ readonly kind: 'start' } & StartModel)
+  | ({ readonly kind: 'room' } & RoomView)
+  | ({ readonly kind: 'space-empty' } & EmptySpaceView);
 
 export type ViewKind = View['kind'];
 export type ViewOf<K extends ViewKind> = Extract<View, { readonly kind: K }>;

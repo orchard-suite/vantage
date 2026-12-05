@@ -1,0 +1,109 @@
+/**
+ * What heads every page of a space (VAN-5017), as data the app draws: its
+ * name and kind, the line under its title, its level and the reader's
+ * access as pills, a locked space's lock line, a mirror's source and the
+ * copies under it, and the owner's and program's scopes with their
+ * profiles. The Room and an empty space share it.
+ */
+import { workspaceLock, type AccessibleWorkspace, type WorkspaceKind } from '../authz.ts';
+import type { MirrorView } from '../workspace-mirror.ts';
+import type { WorkspaceScope } from '../scopes/outline.ts';
+import { LEVEL_WHO, levelOf } from '../scopes/level.ts';
+import { fieldTitle } from '../scopes/profile.ts';
+import { trackerName } from '../tracking/mirrored.ts';
+import { spaceName } from './library.ts';
+
+/** A space a line links to. */
+export interface SpaceLink {
+  readonly slug: string;
+  readonly name: string;
+}
+
+/** A pill under the title: the space's level, or what the reader may do there. */
+export interface SpacePill {
+  readonly word: string;
+  readonly warn?: true;
+  /** What it means, on hover. */
+  readonly title?: string;
+}
+
+/** A scope the space belongs to, with its profile: the owner's, or the program's. */
+export interface ScopeCard {
+  readonly axis: 'owner' | 'program';
+  readonly name: string;
+  readonly above: readonly string[];
+  readonly fields: readonly { readonly title: string; readonly value: string; readonly from?: string }[];
+}
+
+export interface SpaceHead {
+  readonly slug: string;
+  readonly name: string;
+  readonly kind: WorkspaceKind;
+  /** The reader may edit it. */
+  readonly author: boolean;
+  /** An org admin opened a space nobody shared with them. */
+  readonly visiting: boolean;
+  /** The line under the title: "Program in Platform". */
+  readonly where?: string;
+  readonly pills: readonly SpacePill[];
+  /** Why the space takes no change: a tracker's copy, or a read-only switch. */
+  readonly lock?: { readonly kind: 'mirror'; readonly tracker: string; readonly project: string; readonly sister?: SpaceLink } | { readonly kind: 'read-only' };
+  /** What it copies from a tracker. */
+  readonly mirror?: { readonly tracker: string; readonly project: string; readonly live: boolean };
+  /** The native space a copy sits under. */
+  readonly under?: SpaceLink;
+  /** The copies that sit under it. */
+  readonly copies: readonly (SpaceLink & { readonly from?: { readonly tracker: string; readonly project: string; readonly live: boolean } })[];
+  readonly scopes: readonly ScopeCard[];
+  /** The space its restricted area belongs to (VAN-2025): its crumbs start there. */
+  readonly home?: SpaceLink;
+}
+
+/** What a reader who may not edit a space may do there. */
+function accessWord(ws: AccessibleWorkspace): string | undefined {
+  if (ws.role === 'author') return undefined;
+  const lock = workspaceLock(ws);
+  return lock === 'mirror' ? 'Copy' : lock ? 'Read-only' : 'You can view';
+}
+
+/** The space's level as a pill with who sees it (VAN-2015), and the reader's access when they may not edit it. */
+export function spacePills(ws: AccessibleWorkspace): SpacePill[] {
+  const level = levelOf(ws.level);
+  const work = ws.work_kind ? `. Its work goes in ${ws.work_kind}` : '';
+  const access = accessWord(ws);
+  return [{ word: level.charAt(0).toUpperCase() + level.slice(1), ...(level === 'restricted' ? { warn: true as const } : {}), title: `Who can see it: ${LEVEL_WHO[level]}${work}` }, ...(access ? [{ word: access }] : [])];
+}
+
+function scopeCard(s: WorkspaceScope, axis: ScopeCard['axis'], shown?: string): ScopeCard {
+  return { axis, name: s.name, above: s.above.map((a) => a.name), fields: s.profile.filter((f) => !(f.field === 'description' && f.value === shown)).map((f) => ({ title: fieldTitle(f.field), value: f.value, ...(f.from ? { from: f.from } : {}) })) };
+}
+
+/** The line under a space's title: where it sits, or what a restricted area keeps. */
+function whereOf(ws: AccessibleWorkspace, scope: WorkspaceScope | undefined, program: WorkspaceScope | undefined): string {
+  if (ws.kind === 'area') return 'Only you and your own agents see this. Nothing in it leaves you.';
+  if (program) return `Program in ${scope?.name ?? program.above[program.above.length - 1]?.name ?? 'the estate'}`;
+  if (scope) return `${ws.kind === 'personal' ? 'Personal space' : 'Space'} in ${scope.name}`;
+  return ws.kind === 'personal' ? 'Your own space' : '';
+}
+
+export function spaceHead(o: { readonly ws: AccessibleWorkspace; readonly userId: string; readonly visiting: boolean; readonly source: MirrorView; readonly scope?: WorkspaceScope; readonly program?: WorkspaceScope; readonly workspaces: readonly AccessibleWorkspace[] }): SpaceHead {
+  const { ws, source: v } = o;
+  const lock = workspaceLock(ws);
+  const where = whereOf(ws, o.scope, o.program);
+  const home = ws.kind === 'area' ? o.workspaces.find((w) => w.id === ws.area_of) : undefined;
+  return {
+    slug: ws.slug,
+    name: spaceName(ws, o.userId),
+    kind: ws.kind,
+    author: ws.role === 'author',
+    visiting: o.visiting,
+    ...(where ? { where } : {}),
+    pills: spacePills(ws),
+    ...(lock === 'mirror' && v.mirror ? { lock: { kind: 'mirror' as const, tracker: trackerName(v.mirror.tracker), project: v.mirror.project, ...(v.sister ? { sister: v.sister } : {}) } } : lock ? { lock: { kind: 'read-only' as const } } : {}),
+    ...(v.mirror ? { mirror: { tracker: trackerName(v.mirror.tracker), project: v.mirror.project, live: v.mirror.live } } : {}),
+    ...(v.sister ? { under: v.sister } : {}),
+    copies: v.mirrors.map((x) => ({ slug: x.slug, name: x.name, ...(x.tracker && x.project ? { from: { tracker: trackerName(x.tracker), project: x.project, live: x.live } } : {}) })),
+    scopes: [...(o.scope ? [scopeCard(o.scope, 'owner')] : []), ...(o.program ? [scopeCard(o.program, 'program')] : [])],
+    ...(home ? { home: { slug: home.slug, name: spaceName(home, o.userId) } } : {}),
+  };
+}

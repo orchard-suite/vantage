@@ -1,5 +1,5 @@
 /**
- * A space's own pages (VAN-5017): its Room at /w/:workspace, its records at
+ * A space's own pages (VAN-5017): its records at
  * /w/:workspace/records, the standard that binds it at
  * /w/:workspace/standard, and one exception to it at
  * /w/:workspace/standard/exceptions/:n, and its jobs at /w/:workspace/jobs. Each is a row of the space in the
@@ -15,20 +15,11 @@ import { unauthorized, notFound } from '../http.ts';
 import { homeDocuments } from './home-data.ts';
 import { frameWorkspaces, type HomeUser } from './home.ts';
 import { appPage, type Crumb, type FrameNode, type PageAction } from './frame.ts';
-import { newProjectIn, startsProjects } from './create.ts';
 import { spaceName } from './library.ts';
-import { kindsIn } from '../tracking/kinds.ts';
 import { listDecisions, listRegistries } from '../decisions/read.ts';
 import { STATUSES } from '../decisions/types.ts';
 import { ruleableIds } from '../decisions/rule.ts';
 import { RULE_SCRIPT } from './decisions-page.ts';
-import { workspaceScope } from '../scopes/outline.ts';
-import { mirrorView } from '../workspace-mirror.ts';
-import { lockLine, mirrorHead } from './mirror-view.ts';
-import { accessPills, KIND_WORD, scopesHtml } from './workspace.ts';
-import { roomGoals, roomModel } from './room.ts';
-import { isGoal } from '../tracking/goal.ts';
-import { roomHtml } from './room-view.ts';
 import { listConflicts } from '../standards/repo.ts';
 import { workspaceAuthority } from '../governance/workspace-authority.ts';
 import { recordOrder, recordsHtml, RECORDS_SCRIPT, type RecordsModel } from './records-page.ts';
@@ -43,8 +34,6 @@ type FrameUserOf = (p: Principal) => Promise<HomeUser & { readonly admin: boolea
 
 export interface SpacePages {
   readonly routes: Hono<HubEnv>;
-  /** The Room, which the workspace route answers when no other part is asked for. */
-  readonly room: (c: Context<HubEnv>) => Promise<Response>;
 }
 
 /** The address of a space's records, with the filters a link keeps. */
@@ -83,34 +72,6 @@ export function spacePages(ctx: AppContext, frameUser: FrameUserOf, agents: Agen
         o.script ?? '',
       ),
     );
-  };
-
-  const room = async (c: Context<HubEnv>): Promise<Response> => {
-    const p = c.get('principal');
-    if (!p) throw unauthorized();
-    const at = await open(p, c.req.param('workspace')!);
-    const ws = at.ws;
-    const [kinds, registries, scope, program, source, documents] = await Promise.all([
-      kindsIn(ctx.db, p.orgId, [ws.id]),
-      listRegistries(ctx, p, ws.slug),
-      workspaceScope(ctx, p.orgId, ws.scope),
-      workspaceScope(ctx, p.orgId, ws.program),
-      mirrorView(ctx, ws),
-      homeDocuments(ctx.dbRead, [ws], p),
-    ]);
-    const user = await frameUser(p);
-    const me = [user.name, user.email].filter((x): x is string => !!x);
-    const docs = documents.filter((d) => d.form !== 'kind');
-    const name = spaceName(ws, p.userId);
-    // The restricted area is a part of its person's space (VAN-2025): its crumbs start at that space.
-    const home = ws.kind === 'area' ? at.workspaces.find((w) => w.id === ws.area_of) : undefined;
-    const where = ws.kind === 'area' ? 'Only you and your own agents see this. Nothing in it leaves you.' : program ? `Program in ${scope?.name ?? program.above[program.above.length - 1]?.name ?? 'the estate'}` : scope ? `${ws.kind === 'personal' ? 'Personal space' : 'Space'} in ${scope.name}` : ws.kind === 'personal' ? 'Your own space' : '';
-    const visit = at.visiting ? `<div class="banner"><span>You see this ${KIND_WORD[ws.kind]} as an org admin. It is not shared with you, so it stays out of your sidebar. Find it again in Admin, under Workspaces.</span></div>` : '';
-    // Goals are not work (VAN-3085): the Room counts only work, and shows the year's goals on their own; a personal Room shows its owner's goals from every workspace (VAN-3108).
-    const work = kinds.filter((k) => !isGoal(k.definition));
-    const goals = work.length < kinds.length || ws.kind === 'personal' ? await roomGoals(ctx, p, ws.slug) : undefined;
-    const body = roomHtml({ ws, name, room: await roomModel(ctx, p, ws, work, registries, me), ...(goals ? { goals } : {}), docs, docsTotal: docs.length, ...(where ? { where } : {}), me, hasWork: work.length > 0, above: `${visit}${source ? lockLine(ws, source) : ''}`, badges: `${accessPills(ws)}${source ? mirrorHead(source) : ''}`, about: scopesHtml(scope, program), spaceNames: new Map(at.workspaces.map((w) => [w.slug, spaceName(w, p.userId)])) });
-    return framed(c, p, at, { title: name, node: 'room', crumbs: [...(home ? [{ label: spaceName(home, p.userId), href: `/w/${encodeURIComponent(home.slug)}` }] : []), { label: name }], body, user, ...(startsProjects(ws, at.visiting, Boolean(source.mirror)) ? { actions: [newProjectIn(ws.slug)] } : {}) });
   };
 
   // The space's jobs (VAN-3112): what works here, its switches, and its last runs.
@@ -169,5 +130,5 @@ export function spacePages(ctx: AppContext, frameUser: FrameUserOf, agents: Agen
     return framed(c, p, at, { title: `Exception ${n}`, node: 'standard', crumbs: [{ label: name, href: base }, { label: 'Standard', href: `${base}/standard` }, { label: `Exception ${n}` }], body: exceptionHtml(m), script: m.acts ? EXCEPTION_SCRIPT : '' });
   });
 
-  return { routes: app, room };
+  return { routes: app };
 }

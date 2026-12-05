@@ -12,7 +12,7 @@ import type { GoalRow, GoalsView } from '../tracking/goals-view.ts';
 import type { PersonGoalRow, PersonGoals } from '../tracking/my-goals.ts';
 import { reviewsText } from '../tracking/goal-settings.ts';
 import { valueText, weightsText } from '../tracking/goal.ts';
-import { totalOf, type Parts, type PartsPoint } from '../tracking/goal-parts.ts';
+import { partsWords, pct, totalOf, type Parts, type PartsPoint } from '../tracking/goal-parts.ts';
 import { escapeHtml } from './html.ts';
 import { itemUrl } from './work-page.ts';
 
@@ -23,15 +23,12 @@ export interface AttestationRow {
   readonly note?: string;
 }
 
-const pct = (x: number): string => `${Math.round(x * 100)}%`;
 
 /** The goals a goal is part of, each with its share of that parent when its link names one (VAN-3104). */
 const parentsText = (ps: GoalView['parents']): string => ps.map((x) => `${x.key}${x.share !== undefined ? ` (${x.share}%)` : ''}`).join(', ');
 
 const BASIS: Record<GoalView['basis'], string> = { measure: 'by its measure', children: "by its children and its owner's own work, by share", toward: 'by the work toward it', none: 'nothing measures it yet' };
 
-/** The two parts in words, for a bar's label and its title. */
-const partsWords = (p: Parts): string => `${p.attributed !== undefined ? `${pct(p.attributed)} attributed` : 'nothing attributed'}, ${pct(p.attested)} attested`;
 
 /**
  * One bar in two shades (VAN-3105): the attributed part, what the record

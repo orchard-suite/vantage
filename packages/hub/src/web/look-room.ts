@@ -1,4 +1,4 @@
-/** The Room (room-view.ts): the bar of work by class, who holds what as rows of cards, and the lanes under them. */
+/** The Room (the app's room.tsx): the bar of work by class, who holds what as rows of cards, and the lanes under them. */
 export const ROOM_CSS = `
 .room{display:flex;flex-direction:column;gap:20px}
 .rm-faces{display:inline-flex;align-items:center;gap:2px;margin-right:4px}

@@ -3,7 +3,7 @@
  * per person and per agent with the open items each holds now, then what
  * is next and nobody holds, what was decided lately, and the space's
  * newest documents. The boards by state stay one switch away (VAN-3060).
- * This file reads the model; room-view.ts draws it.
+ * This file reads the model; room-page.ts sends it, and the app draws it.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -18,7 +18,8 @@ import { agentLabel } from '../auth/agents.ts';
 import { floorRuns, type FloorRun } from '../floor/read.ts';
 import { goalsView, type GoalsView } from '../tracking/goals-view.ts';
 
-export const CLASSES = ['not-started', 'in-progress', 'done', 'parked'] as const;
+export { CLASSES, DECIDED_DAYS } from './room-words.ts';
+import { CLASSES, DECIDED_DAYS, LANE } from './room-words.ts';
 
 /** One person or agent in the Room, with what they hold here now. */
 export interface RoomMember {
@@ -77,10 +78,6 @@ export function awayAgents(here: readonly FloorRun[], everywhere: readonly Floor
   return out.sort((a, b) => b.run.heard.localeCompare(a.run.heard));
 }
 
-/** How far back Decided lately looks. */
-export const DECIDED_DAYS = 14;
-/** How many rows Next and Decided lately show. */
-const LANE = 6;
 
 /**
  * Groups held items by who holds them: an item an agent's live run works
