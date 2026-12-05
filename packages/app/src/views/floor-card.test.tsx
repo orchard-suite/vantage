@@ -1,5 +1,5 @@
 import { withDom } from '../testing/dom.ts';
-import { describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
 import { fireEvent } from '@testing-library/react';
 import type { FloorRun } from '../../../hub/src/floor/read.ts';
 import { ActsContext } from '../lib/acts.tsx';
@@ -10,6 +10,10 @@ import { FloorCard } from './floor-card.tsx';
 
 withDom();
 withWire();
+
+// The card reads the clock; the run started 41 minutes before it, however long the suite takes to get here.
+beforeAll(() => setSystemTime(Date.parse(RUN_AT) + 41 * 60_000));
+afterAll(() => setSystemTime());
 
 const card = (r: FloorRun, refresh: () => Promise<void> = async () => undefined): HTMLElement =>
   drawIn(
