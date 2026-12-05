@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.184.0](https://github.com/orchard-suite/vantage/compare/v4.183.0...v4.184.0) (2026-12-05)
+
+### Features
+
+* **vantage:** the event log is split by month ([9317539](https://github.com/orchard-suite/vantage/commit/931753940403176d3ce8c361ef3b71e2ca3bdb3b))
+
 ## [4.183.0](https://github.com/orchard-suite/vantage/compare/v4.182.0...v4.183.0) (2026-12-05)
 
 ### Features
