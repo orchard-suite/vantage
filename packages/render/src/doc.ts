@@ -25,6 +25,7 @@ import type Token from 'markdown-it/lib/token.mjs';
 import { asideOf, isDocumentPath, KEYS_MAX, splitKeys, termKey, type KeyLinks } from '@vantage/model';
 import { awayHref, splitAway } from './away.ts';
 import { restrictedBlocks } from './doc-restricted.ts';
+import { ansiHtml, hasAnsi, stripAnsi } from './ansi.ts';
 
 export interface DocHeading {
   /** The heading's anchor: its `{#id}`, else a slug of its text. */
@@ -174,6 +175,24 @@ function build(): MarkdownIt {
   const esc = md.utils.escapeHtml;
   const allowed = md.validateLink.bind(md);
   md.validateLink = (url) => /^(node|view|decision|item|term):/i.test(url) || allowed(url);
+  // Pasted terminal output: a code block draws its color codes in the theme's colors, and prose drops them.
+  const fence = md.renderer.rules.fence!;
+  md.renderer.rules.fence = (tokens, i, o, env, self) => {
+    const t = tokens[i]!;
+    return hasAnsi(t.content) ? `<pre><code class="v-ansi">${ansiHtml(t.content, esc)}</code></pre>\n` : fence(tokens, i, o, env, self);
+  };
+  const block = md.renderer.rules.code_block!;
+  md.renderer.rules.code_block = (tokens, i, o, env, self) => {
+    const t = tokens[i]!;
+    return hasAnsi(t.content) ? `<pre><code class="v-ansi">${ansiHtml(t.content, esc)}</code></pre>\n` : block(tokens, i, o, env, self);
+  };
+  md.renderer.rules.text = (tokens, i) => esc(stripAnsi(tokens[i]!.content));
+  const inline = md.renderer.rules.code_inline!;
+  md.renderer.rules.code_inline = (tokens, i, o, env, self) => {
+    const t = tokens[i]!;
+    if (hasAnsi(t.content)) t.content = stripAnsi(t.content);
+    return inline(tokens, i, o, env, self);
+  };
   // An item a page names: the hub's viewer fills in its live state for a reader who may see it, and leaves the key plain for one who may not.
   // A key's link when the page is drawn for one reader: its address and its title, or nothing when the reader may not open it.
   const linked = (env: Env, key: string): string => {
