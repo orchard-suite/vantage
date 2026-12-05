@@ -262,6 +262,7 @@ export type EventData =
   | { readonly type: 'graded'; readonly grade: Grade; readonly note?: string }
   /** `back` marks a run taking back a claim its beats lost, once they come again (VAN-3080). */
   | { readonly type: 'claimed'; readonly userId: string; readonly until: string; readonly agentId?: string | null; readonly run?: string; readonly back?: true }
+  /** No longer written: a beat moves the claim's end in its row (VAN-3121). An old log still holds them, and they fold. */
   | { readonly type: 'renewed'; readonly until: string }
   | { readonly type: 'ran'; readonly run: RunRecord }
   | { readonly type: 'erased'; readonly reason: string }
@@ -270,7 +271,7 @@ export type EventData =
   | { readonly type: 'restored'; readonly by: string; readonly note?: string }
   | { readonly type: 'held'; readonly userId: string }
   /** `how` says how the claim it ends ended (VAN-3080); absent on a release from before it was kept, or one that ends a hold alone. */
-  | { readonly type: 'released'; readonly userId: string; readonly how?: ReleaseHow }
+  | { readonly type: 'released'; readonly userId: string; readonly how?: ReleaseHow; readonly until?: string }
   | { readonly type: 'watched'; readonly userId: string }
   | { readonly type: 'unwatched'; readonly userId: string }
   /** `from` is where the note came from, a link: a journal day, a page, another tool (VAN-3085). `to` addresses it to a run: the one working, or `next` for the next round (VAN-3065). */

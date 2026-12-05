@@ -253,16 +253,17 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
   // Counted against its source, and a new item against its workspace; past a limit this refuses, before anything is written (VAN-3107).
   wrote(input.data.type === 'created' ? input.data.workspaceId : undefined);
   await openWrite(tx);
+  const data = stamped(input.before, input.data);
   const id = ulid();
   const kindId = input.data.type === 'created' ? input.data.kindId : input.before!.kindId;
   const row = (
     await tx.query<{ position: string | number; at: Date }>(
       'insert into item_events (id, org_id, item_id, kind_id, type, actor_id, actor_kind, surface, data, idempotency_key, answer, agent_id, under_delegation, proposal, run, token_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) returning position, at',
-      [id, input.orgId, input.itemId, kindId, input.data.type, input.actor.userId, input.actor.kind, input.actor.surface, JSON.stringify(input.data), input.key ?? null, input.answer, input.actor.agentId, input.under ?? null, input.proposal ?? null, input.actor.run ?? null, input.actor.tokenId ?? null],
+      [id, input.orgId, input.itemId, kindId, input.data.type, input.actor.userId, input.actor.kind, input.actor.surface, JSON.stringify(data), input.key ?? null, input.answer, input.actor.agentId, input.under ?? null, input.proposal ?? null, input.actor.run ?? null, input.actor.tokenId ?? null],
     )
   )[0]!;
   if (input.actor.run) await keepRun(tx, input.orgId, input.actor, row.at);
-  const event: ItemEvent = { position: Number(row.position), id, itemId: input.itemId, at: iso(row.at), data: input.data, by: input.actor.kind };
+  const event: ItemEvent = { position: Number(row.position), id, itemId: input.itemId, at: iso(row.at), data, by: input.actor.kind };
   const after = fold(input.before, event, input.orgId);
   const named = input.named(after);
   if (pending) pending.keep(after, input.before?.events, named);
@@ -280,6 +281,32 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
   await queueStalePass(tx, input.orgId);
   // Its kind's roadmaps and the people it concerns hear of it from the feed's teller (VAN-3120), never from inside this write.
   return after;
+}
+
+/**
+ * A release of a live claim carries the end its row held (VAN-3121): beats
+ * move that end in the row alone, so the history reads how long the claim
+ * was kept, and whether it was renewed, from its release.
+ */
+function stamped(before: ItemState | undefined, data: EventData): EventData {
+  return data.type === 'released' && !data.until && before?.claim?.userId === data.userId ? { ...data, until: before.claim.until } : data;
+}
+
+/**
+ * A beat (VAN-3121): moves the end of the live claims a run holds, in their
+ * rows, and appends nothing. `item` narrows it to one item, and `within`
+ * to claims with less than that many minutes left. Answers the items whose
+ * claim it moved.
+ */
+export async function beatClaims(db: Db, c: { readonly orgId: string; readonly userId: string; readonly run: string; readonly minutes: number; readonly item?: string; readonly within?: number }): Promise<string[]> {
+  const rows = await db.query<{ id: string }>(
+    `update item_rows set claim_until = now() + make_interval(mins => $4)
+      where org_id = $1 and claim_user = $2 and coalesce(claim_run, 'user:' || claim_user) = $3 and claim_until > now()
+        and ($5::text is null or id = $5) and ($6::int is null or claim_until < now() + make_interval(mins => $6))
+      returning id`,
+    [c.orgId, c.userId, c.run, c.minutes, c.item ?? null, c.within ?? null],
+  );
+  return rows.map((r) => r.id);
 }
 
 /**
@@ -311,7 +338,12 @@ export async function indexWorkspaceItems(db: Db, workspaceId: string, on: boole
   await db.query(`update item_rows set search = ${on ? searchSql('title', 'key', 'labels', 'body_id') : 'null'} where workspace_id = $1`, [workspaceId]);
 }
 
-/** Writes an item's row: a new one when `read` is undefined, otherwise over the version (its count of events) the write read. */
+/**
+ * Writes an item's row: a new one when `read` is undefined, otherwise over
+ * the version (its count of events) the write read. A beat moves a live
+ * claim's end without an event (VAN-3121), so the same claim keeps the
+ * later of its two ends.
+ */
 async function writeState(tx: Db, s: ItemState, read: number | undefined): Promise<void> {
   const values = [s.id, s.orgId, s.kindId, s.workspaceId, s.number, s.key, s.ref, s.title, s.state, s.class, s.askerId, JSON.stringify(s.holders), JSON.stringify(s.labels), s.revision, s.bodyId, parentOf(s), s.position, s.events, s.notes, s.files, s.stateSince, s.createdAt, s.updatedAt, s.claim?.userId ?? null, s.claim?.until ?? null, s.runs, s.rank, s.claim?.agentId ?? null, s.claim?.run ?? null, s.owner?.kind ?? null, s.owner?.id ?? null, s.delegate?.agentId ?? null, s.delegate?.userId ?? null, s.delegate?.by ?? null, s.scope, JSON.stringify(s.workedBy), JSON.stringify(s.watchers), s.began, s.attested, s.askerAgent, s.submitted ? JSON.stringify(s.submitted) : null, s.enteredFrom, JSON.stringify(s.workedIn), s.grade, s.resume?.agentId ?? null, s.resume?.run ?? null, s.resume?.until ?? null, s.live ? JSON.stringify(s.live) : null, s.discarded ? JSON.stringify(s.discarded) : null, s.footing ? JSON.stringify(s.footing) : null, JSON.stringify(s.ticks)];
   const search = searchSql('$8', '$6', '$13::jsonb', '$15');
@@ -319,7 +351,7 @@ async function writeState(tx: Db, s: ItemState, read: number | undefined): Promi
     await tx.query(`insert into item_rows (id, org_id, kind_id, workspace_id, number, key, ref, title, state, class, asker_id, holders, labels, revision, body_id, parent_id, position, events, notes, files, state_since, created_at, updated_at, claim_user, claim_until, runs, rank, claim_agent, claim_run, owner_kind, owner_id, delegated_agent, delegated_user, delegated_by, scope, worked_by, watchers, began, attested, asker_agent, submitted, entered_from, worked_in, grade, resume_agent, resume_run, resume_until, live, discarded, footing, ticks, search) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45, $46, $47, $48, $49, $50, $51, ${search})`, values);
   } else {
     const written = await tx.query(
-      `update item_rows set kind_id = $3, workspace_id = $4, number = $5, key = $6, ref = $7, title = $8, state = $9, class = $10, asker_id = $11, holders = $12, labels = $13, revision = $14, body_id = $15, parent_id = $16, position = $17, events = $18, notes = $19, files = $20, state_since = $21, created_at = $22, updated_at = $23, claim_user = $24, claim_until = $25, runs = $26, rank = $27, claim_agent = $28, claim_run = $29, owner_kind = $30, owner_id = $31, delegated_agent = $32, delegated_user = $33, delegated_by = $34, scope = $35, worked_by = $36, watchers = $37, began = $38, attested = $39, asker_agent = $40, submitted = $41, entered_from = $42, worked_in = $43, grade = $44, resume_agent = $45, resume_run = $46, resume_until = $47, live = $48, discarded = $49, footing = $50, ticks = $51, search = ${search} where id = $1 and org_id = $2 and events = $52 returning id`,
+      `update item_rows set kind_id = $3, workspace_id = $4, number = $5, key = $6, ref = $7, title = $8, state = $9, class = $10, asker_id = $11, holders = $12, labels = $13, revision = $14, body_id = $15, parent_id = $16, position = $17, events = $18, notes = $19, files = $20, state_since = $21, created_at = $22, updated_at = $23, claim_user = $24, claim_until = case when claim_user is not distinct from $24 and coalesce(claim_run, 'user:' || claim_user) is not distinct from $29 then greatest(claim_until, $25::timestamptz) else $25 end, runs = $26, rank = $27, claim_agent = $28, claim_run = $29, owner_kind = $30, owner_id = $31, delegated_agent = $32, delegated_user = $33, delegated_by = $34, scope = $35, worked_by = $36, watchers = $37, began = $38, attested = $39, asker_agent = $40, submitted = $41, entered_from = $42, worked_in = $43, grade = $44, resume_agent = $45, resume_run = $46, resume_until = $47, live = $48, discarded = $49, footing = $50, ticks = $51, search = ${search} where id = $1 and org_id = $2 and events = $52 returning id`,
       [...values, read],
     );
     if (!written.length) throw new VersionConflict(s.id);
@@ -356,10 +388,13 @@ export async function logOf(db: Db, itemId: string): Promise<ItemEvent[]> {
   return (await db.query<EventRow>('select position, id, item_id, at, data, actor_kind from item_events where item_id = $1 order by position', [itemId])).map(eventOf);
 }
 
-/** The state an item's log folds to, beside the state the table holds; equal when the table comes from the events. */
+/** The state an item's log folds to, beside the state the table holds; equal when the table comes from the events and its live claim's end. */
 export async function rebuild(db: Db, itemId: string): Promise<{ folded: ItemState | undefined; stored: ItemState | undefined }> {
   const stored = await stateById(db, itemId);
-  return { folded: replay(await logOf(db, itemId), stored?.orgId ?? ''), stored };
+  const folded = replay(await logOf(db, itemId), stored?.orgId ?? '');
+  // A live claim's end lives in its row, moved by beats the log never saw (VAN-3121).
+  const live = folded?.claim && stored?.claim && folded.claim.userId === stored.claim.userId && folded.claim.run === stored.claim.run && stored.claim.until > folded.claim.until;
+  return { folded: live ? { ...folded!, claim: { ...folded!.claim!, until: stored!.claim!.until } } : folded, stored };
 }
 
 /**

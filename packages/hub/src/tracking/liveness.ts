@@ -16,7 +16,7 @@ import { runOf, type Principal } from '../auth/principal.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { inService } from '../in-service.ts';
 import { clockOf } from '../day.ts';
-import { append, HUB, PERSON_CHANNEL_PREFIX, stateById, type Actor } from './store.ts';
+import { append, beatClaims, HUB, PERSON_CHANNEL_PREFIX, stateById, type Actor } from './store.ts';
 import { CLAIM_MINUTES, type Claim, type EventData, type ItemState, type ReleaseHow } from './state.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { kindById } from './kinds.ts';
@@ -98,15 +98,8 @@ export async function beat(ctx: AppContext, p: Principal, facts: GitFacts | unde
   if (!row?.kept) return { back: [], taken: [] };
   const back: string[] = [];
   const taken: { item: string; by: string }[] = [];
-  const actor = actorOf(p);
-  const until = (): string => new Date(Date.now() + CLAIM_MINUTES * 60_000).toISOString();
-  // Its own live claims, renewed once half of each has run, as a call on the item renews it.
-  const half = await ctx.db.query<{ id: string }>(`select id from items where org_id = $1 and claim_run = $2 and claim_user = $3 and claim_until > now() and claim_until < now() + make_interval(mins => ${CLAIM_MINUTES / 2})`, [p.orgId, run, p.userId]);
-  for (const { id } of half) {
-    await itemTransaction(ctx.db, async (tx) => {
-      await appendOn(tx, p.orgId, id, actor, (s) => (s.claim?.run === run && s.claim.userId === p.userId ? [{ type: 'renewed', until: until() }] : []), (s) => `${s.key} is claimed by you for ${CLAIM_MINUTES} more minutes`);
-    });
-  }
+  // Its own live claims, renewed in their rows once half of each has run, as a call on the item renews it; nothing is appended (VAN-3121).
+  await beatClaims(ctx.db, { orgId: p.orgId, userId: p.userId, run, minutes: CLAIM_MINUTES, within: CLAIM_MINUTES / 2 });
   if (row.was === 'lost') await takeBack(ctx, p, run, back, taken);
   const news = await newsOf(ctx.db, p.orgId, run);
   return { back, taken, ...(news.heard.length ? { heard: news.heard } : {}), ...(news.stopped.length ? { stopped: news.stopped } : {}), ...(news.resumed ? { resumed: news.resumed } : {}) };

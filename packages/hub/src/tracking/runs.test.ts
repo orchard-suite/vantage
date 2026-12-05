@@ -16,6 +16,8 @@ import { join } from 'node:path';
 import { MIGRATIONS_DIR } from '../db/migrate.ts';
 import { laptop } from '../mcp/testing.ts';
 import { handoutFrom } from '@vantage/mcp';
+import { append, HUB, stateById } from './store.ts';
+import { itemTransaction } from './feed.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -115,8 +117,8 @@ describe('runs', () => {
     expect(text).toContain('Handed out by author@example.com');
     expect(text).toMatch(/- SW-1 Cache the prices \(size medium\): took (under a minute|\d+ m), shipped .* checked: commit abc1234; 12 tests/);
     expect(text).toContain('## Items filed (1)\n\n- SW-4 Warm the cache on deploy');
-    // Three renewals fold into the one claim's line, and never stand alone.
-    expect(text).toMatch(/SW-1: started working on it, until .*, extended 3 times/);
+    // Renewals move the claim's end and leave no line of their own; the claim's line says it was extended (VAN-3121).
+    expect(text).toMatch(/SW-1: started working on it, until [^,\n]*, extended\n/);
     expect(text).not.toContain('kept working on it');
     const events = await runsThing(t.ctx, me.principal, 'run-aaaa1111', 'events@0');
     expect(events.split('\n')[0]).toBe('runs/run-aaaa1111#events@0: events of "Cache bundle" after position 0, renewals folded');
@@ -124,7 +126,23 @@ describe('runs', () => {
     // A person's own history of the item folds them the same way.
     const h = await history(t.ctx, await findItem(t.ctx, me.principal, 'SW-1'));
     expect(h.lines.filter((l) => l.includes('extended'))).toHaveLength(1);
-    expect(h.lines.find((l) => l.includes('started working on it'))).toContain('extended 3 times');
+    expect(h.lines.find((l) => l.includes('started working on it'))).toMatch(/, extended$/);
+  });
+
+  test('renewal events an older hub wrote still fold into their claim and count (VAN-3121)', async () => {
+    const { t, me, a } = await seeded();
+    await claim(t.ctx, a, 'SW-1', undefined, 'c1');
+    const id = (await findItem(t.ctx, me.principal, 'SW-1')).item.id;
+    const later = new Date(Date.now() + 40 * 60_000).toISOString();
+    for (const until of [new Date(Date.now() + 30 * 60_000).toISOString(), later]) {
+      await itemTransaction(t.ctx.db, async (tx) => {
+        await append(tx, { orgId: me.principal.orgId, itemId: id, before: await stateById(tx, id, true), data: { type: 'renewed', until }, actor: HUB, key: undefined, answer: '', named: () => [] });
+      });
+    }
+    expect((await findItem(t.ctx, me.principal, 'SW-1')).item.claim!.until).toBe(later);
+    const h = await history(t.ctx, await findItem(t.ctx, me.principal, 'SW-1'));
+    expect(h.lines.find((l) => l.includes('started working on it'))).toContain('extended 2 times');
+    expect(h.lines.some((l) => l.includes('kept working on it'))).toBe(false);
   });
 
   test('over HTTP, GET /runs answers the same text', async () => {

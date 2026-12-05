@@ -204,4 +204,19 @@ entries:
     // A hold another person made, or an agent made, is not the person's.
     expect(activeSpans(rows.map((r) => (r.type === 'held' ? { ...r, agent_id: 'agent-1' } : r)), 'u', at(23).getTime())).toEqual([]);
   });
+
+  test('a claim renewed by beats is held to the end its release carries, or to its row while it lives (VAN-3121)', () => {
+    const at = (h: number): Date => new Date(Date.UTC(2026, 10, 16, h));
+    const hours = (spans: [number, number][]): number[][] => spans.map(([a, b]) => [new Date(a).getUTCHours(), new Date(b).getUTCHours()]);
+    const claimed = [
+      { type: 'moved' as const, at: at(8), agent_id: null, data: { class: 'in-progress' } },
+      { type: 'claimed' as const, at: at(9), agent_id: null, data: { userId: 'u', until: at(10).toISOString() } },
+    ];
+    // Beats kept it to 14:00 and the release says so; the claim never ran out at 10:00.
+    expect(hours(activeSpans([...claimed, { type: 'released' as const, at: at(14), agent_id: null, data: { userId: 'u', until: at(14).toISOString() } }], 'u', at(23).getTime()))).toEqual([[9, 14]]);
+    // Still held: its row's end, past the claim's first end.
+    expect(hours(activeSpans(claimed, 'u', at(23).getTime(), at(16).getTime()))).toEqual([[9, 16]]);
+    // A claim nobody renewed still ends where it was taken to.
+    expect(hours(activeSpans(claimed, 'u', at(23).getTime()))).toEqual([[9, 10]]);
+  });
 });
