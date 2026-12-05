@@ -6,9 +6,8 @@
  */
 import type { Db } from '../db/db.ts';
 import type { KindRow } from '../tracking/kinds.ts';
-import { escapeHtml } from './html.ts';
 import { plural, when } from './library.ts';
-import { flowHref, flowSummary } from './flow-page.ts';
+import { flowHref, flowSummaryText } from './flow-page.ts';
 import { gateText } from '../flow/svg.ts';
 
 /** What a connector read of a catalog's deployments. */
@@ -33,22 +32,36 @@ export function deploymentsText(d: ReadDeployments, now: number): string {
   return `Reads the catalog's deployments for delivery paths: ${plural(d.count, 'deployment')}${d.failed ? `, ${d.failed} failed` : ''}, to ${d.environments.join(', ')}; newest ${when(d.newest, now).toLowerCase()}. Only a deployment that succeeded is evidence.`;
 }
 
-/** One line under a connector that reads deployments. */
-export function deploymentsLine(d: ReadDeployments | undefined, now: number): string {
-  return d ? `<span>${escapeHtml(deploymentsText(d, now))}</span>` : '';
-}
-
 /** The hub's approval rule, as the admin console states it. */
 export const APPROVAL_RULE = 'The agent that asked for an item never approves it. The person who asked approves an agent\'s submission. A person approves their own submission only where a gate or the workspace allows it.';
 
-/** A workspace's kinds of work, each with how it flows. */
-export function kindsSection(slug: string, kinds: readonly KindRow[], selfApprove: boolean): string {
-  const rows = kinds.map((k) => {
+/** A kind of work and how it flows, as the admin console lists it. */
+export interface KindLine {
+  readonly prefix: string;
+  readonly name: string;
+  readonly href: string;
+  /** Its stages in order, parked ones left out. */
+  readonly stages: string;
+  readonly summary: string;
+  /** A gate has nobody to approve it. */
+  readonly nobody: boolean;
+  /** Each gate: its stage, who approves, and whether they may approve their own. */
+  readonly gates: readonly string[];
+}
+
+/** A workspace's kinds of work, each with how it flows; `selfApprove` is whether the workspace allows self approval at every gate. */
+export function kindLines(slug: string, kinds: readonly KindRow[], selfApprove: boolean): KindLine[] {
+  return kinds.map((k) => {
     const d = k.definition;
-    const gates = d.moves.filter((m) => m.approval && m.label !== 'send back').map((m) => `${d.states.find((s) => s.id === m.from)?.text ?? m.from}: ${gateText(m, d.roles, selfApprove).who}, ${gateText(m, d.roles, selfApprove).self}`);
-    const stages = d.states.filter((s) => s.class !== 'parked').map((s) => s.text).join(' → ');
-    return `<li class="flow"><div class="flow-what"><b><a class="link" href="${escapeHtml(flowHref(slug, k.prefix))}">${escapeHtml(k.prefix)} ${escapeHtml(k.name)}</a></b><span>${escapeHtml(stages)}</span><span>${flowSummary(d.states, d.moves, d.roles)}</span>${gates.length ? `<span>Gates: ${escapeHtml(gates.join('; '))}</span>` : ''}</div></li>`;
+    const s = flowSummaryText(d.states, d.moves, d.roles);
+    return {
+      prefix: k.prefix,
+      name: k.name,
+      href: flowHref(slug, k.prefix),
+      stages: d.states.filter((x) => x.class !== 'parked').map((x) => x.text).join(' → '),
+      summary: s.text,
+      nobody: s.nobody,
+      gates: d.moves.filter((m) => m.approval && m.label !== 'send back').map((m) => `${d.states.find((x) => x.id === m.from)?.text ?? m.from}: ${gateText(m, d.roles, selfApprove).who}, ${gateText(m, d.roles, selfApprove).self}`),
+    };
   });
-  const none = '<p class="none-line">No kinds of work here.</p>';
-  return `<section class="adm-sec" aria-labelledby="s-work"><h2 class="sec" id="s-work">How work flows <span class="tally">${kinds.length}</span></h2><p class="sec-note">${escapeHtml(APPROVAL_RULE)} ${selfApprove ? 'This workspace allows self approval at every gate.' : 'This workspace does not allow self approval; a gate may.'}</p>${rows.length ? `<ul class="flows">${rows.join('')}</ul>` : none}</section>`;
 }

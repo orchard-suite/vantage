@@ -30,6 +30,11 @@ import { NotifyView, SettingsHomeView } from './settings-home.tsx';
 import { PrefsView } from './prefs.tsx';
 import { TokensView } from './tokens.tsx';
 import { SpaceSettingsView } from './space-settings.tsx';
+import { AdminFlows, AdminHub, AdminOverview, AdminPeople, AdminWorkspaces } from './admin-console.tsx';
+import { AdminPerson, AdminWorkspace } from './admin-detail.tsx';
+import { AdminRevisions, AdminSpend } from './admin-spend.tsx';
+import { AdminLoad } from './admin-load.tsx';
+import { AdminAccess, AdminGovernance } from './admin-govern.tsx';
 
 type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };
 
@@ -62,6 +67,18 @@ const VIEWS: Views = {
   notify: NotifyView,
   tokens: TokensView,
   'space-settings': SpaceSettingsView,
+  'admin-overview': AdminOverview,
+  'admin-workspaces': AdminWorkspaces,
+  'admin-people': AdminPeople,
+  'admin-flows': AdminFlows,
+  'admin-hub': AdminHub,
+  'admin-spend': AdminSpend,
+  'admin-load': AdminLoad,
+  'admin-workspace': AdminWorkspace,
+  'admin-person': AdminPerson,
+  'admin-governance': AdminGovernance,
+  'admin-access': AdminAccess,
+  'admin-revisions': AdminRevisions,
 };
 
 /** The page's own body, under the frame. */

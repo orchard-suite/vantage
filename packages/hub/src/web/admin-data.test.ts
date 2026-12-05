@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { SAMPLE_YAML, testApp, headVersionOf } from '../testing.ts';
+import { SAMPLE_YAML, testApp, headVersionOf, pageModel } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { adminFootprint, adminWorkspaceDetail } from './admin-data.ts';
 
@@ -57,16 +57,15 @@ describe('the admin footprint', () => {
     await t.json(`/api/v1/workspaces/${team.slug}/grants`, { method: 'POST', headers: admin.headers, body: JSON.stringify({ role: 'author', subjectKind: 'user', subjectId: pat.principal.userId }) });
     await createWorker(t.ctx).drain();
 
-    const home = await (await t.app.request('/admin/workspaces', { headers: admin.headers })).text();
-    expect(home).toContain(`class="a-tile team" href="/admin/w/${team.slug}"`);
-    expect(home).toContain('on disk</span><span>3 workspaces</span><span>1 diagram</span>');
-    const page = await (await t.app.request(`/admin/w/${team.slug}`, { headers: admin.headers })).text();
-    expect(page).toContain('Who can do what');
-    expect(page).toContain('Their own');
-    expect(page).toContain('An author may delete the diagrams they made.');
-    const person = await (await t.app.request(`/admin/people/${pat.principal.userId}`, { headers: admin.headers })).text();
-    expect(person).toContain('Can also open');
-    expect(person).toContain('through pat');
+    const home = (await pageModel(t, '/admin/workspaces', admin.headers, 'admin-workspaces')).view;
+    if ('find' in home) throw new Error('a search');
+    expect(home.map.tiles.find((x) => x.href === `/admin/w/${team.slug}`)?.tone).toBe('team');
+    expect([home.count, home.diagrams]).toEqual([3, 1]);
+    const page = (await pageModel(t, `/admin/w/${team.slug}`, admin.headers, 'admin-workspace')).view;
+    expect(page.access.rows.find((r) => r.href === `/admin/people/${pat.principal.userId}`)?.can).toContain('own');
+    expect(page.access.rule).toBe('An author may delete the diagrams they made.');
+    const person = (await pageModel(t, `/admin/people/${pat.principal.userId}`, admin.headers, 'admin-person')).view;
+    expect(person.memberships.find((m) => m.slug === team.slug)?.via).toBe('pat');
     expect((await t.app.request('/admin/w/nowhere', { headers: admin.headers })).status).toBe(404);
     await t.ctx.db.close();
   });

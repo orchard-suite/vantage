@@ -99,7 +99,7 @@ function spaceLines(c: Ctx, w: FrameWorkspace, s: ShellSpace | undefined, inner 
   h += inner;
   const parts: [string, string][] = [
     ...(kinds.length ? ([['runs', 'Runs'], ['analytics', 'Analytics']] as [string, string][]) : []),
-    // Its members, connectors, publications, and activity are its settings, under the Settings nav (settings-nav.ts).
+    // Its members, connectors, publications, and activity are its settings, under the Settings nav.
     ['settings', 'Settings'],
   ];
   const inMore = parts.some(([t]) => n === `part:${t}`);

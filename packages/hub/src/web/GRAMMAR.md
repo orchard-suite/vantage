@@ -84,10 +84,10 @@ inherits them without asking:
 
 ### Settings pages
 
-Every settings and admin page draws its body beside the one Settings
-nav through `settingsPage(frame, { title, on, body, ... })`
-(`settings-nav.ts`); an admin page goes through `adminPage` in
-`admin-kit.ts`, which does the same. A section is an `.st-sec` with an
+Every settings and admin page sends its model beside the one Settings
+nav through `sendAdmin` (`settings-send.ts`), and the app draws it; the
+admin pieces the views share are in the app's `kit/admin.tsx`. A section
+is an `.st-sec` with an
 `.st-h` heading and `.st-row` rows (a label and a control); a control
 that saves a preference sits in `<span class="st-pick" data-pref="name">`
 and saves on its `vt-pick`. A page with no form of its own heads itself

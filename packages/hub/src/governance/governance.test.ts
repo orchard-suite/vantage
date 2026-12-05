@@ -1,6 +1,6 @@
 /** The Governance and Access pages, the workspace's Authority, and the `governance` text read what the gate does, and list what is worth a look (VAN-2017). */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { spaceSettings, testApp, type TestApp } from '../testing.ts';
+import { pageModel, spaceSettings, testApp, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { changeLayer } from '../decisions/policy-text.ts';
@@ -91,17 +91,12 @@ describe('governance', () => {
   });
 
   test('the admin pages are for admins, show the same, and the workspace Settings tab shows its own authority to its owner', async () => {
-    const page = async (path: string, headers: Record<string, string>) => {
-      const r = await t.app.request(path, { headers });
-      return { status: r.status, html: await r.text() };
-    };
-    expect((await page('/admin/governance', bob.headers)).status).toBe(403);
-    const gov = await page('/admin/governance', ada.headers);
-    expect(gov.status).toBe(200);
-    expect(gov.html).toContain('Who approves each space');
-    expect(gov.html).toContain('data-policy="scope:shop"');
-    const acc = await page(`/admin/access?person=${encodeURIComponent(bob.principal.userId)}`, ada.headers);
-    expect(acc.html).toContain('What bob reaches');
+    expect((await t.app.request('/admin/governance', { headers: bob.headers })).status).toBe(403);
+    const gov = (await pageModel(t, '/admin/governance', ada.headers, 'admin-governance')).view;
+    expect(gov.workspaces.map((w) => w.slug)).toContain('games');
+    expect(gov.layers.map((l) => l.api)).toContain('scope:shop');
+    const acc = (await pageModel(t, `/admin/access?person=${encodeURIComponent(bob.principal.userId)}`, ada.headers, 'admin-access')).view;
+    expect(acc.reach).toMatchObject({ id: bob.principal.userId, name: 'bob', viewAs: true });
     const settings = (await spaceSettings(t, 'games', ada.headers)).authority!;
     expect(settings).toMatchObject({ layer: 'workspace:games', canEdit: true });
     expect(settings.fields.map((f) => f.from)).toContain('set by this workspace');

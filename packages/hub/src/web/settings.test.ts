@@ -81,12 +81,9 @@ describe('settings', () => {
     await t.json(`/api/v1/items/${item.key}/hold`, { method: 'POST', headers: { ...run, 'idempotency-key': 'k2' }, body: JSON.stringify({ claim: 60 }) });
     await t.json(`/api/v1/items/${item.key}/release`, { method: 'POST', headers: { ...run, 'idempotency-key': 'k3' }, body: JSON.stringify({ run: { summary: 'Done.', proof: [], cost: { amount: 2.5, currency: 'USD' } } }) });
     await putBudget(t.ctx.db, me.principal.orgId, { subject: { agent: agent.id }, measure: 'money', amount: 20, currency: 'USD', span: 'month', setBy: me.principal.userId });
-    const html = (await page(t, '/admin/spend', me.headers)).html;
-    expect(html).toContain('$2.50');
-    expect(html).toContain('Budget 20 USD this month, and 2.50 USD is used');
-    expect(html).toContain('By space');
-    expect(html).toContain('Beacon');
-    expect(html).toContain('beacon on laptop');
+    const spend = (await pageModel(t, '/admin/spend', me.headers, 'admin-spend')).view;
+    expect(spend.byAgent[0]).toMatchObject({ name: 'beacon on laptop', spent: '$2.50', budgets: [{ text: 'Budget 20 USD this month, and 2.50 USD is used', reached: false }] });
+    expect(spend.bySpace.map((l) => [l.name, l.spent])).toEqual([['Beacon', '$2.50']]);
   });
 });
 

@@ -13,10 +13,8 @@ import { reachedText, standings, type Standing } from '../tracking/budget.ts';
 import { addMonths, monthKey, monthStart, timeZone } from '../day.ts';
 import { acts } from '../models/agent-acts.ts';
 
-export interface Money {
-  readonly currency: string;
-  readonly amount: number;
-}
+import type { Money } from './spend-words.ts';
+export type { Money } from './spend-words.ts';
 
 export interface SpendLine {
   /** The agent's id, the workspace's slug, or the person's id. */

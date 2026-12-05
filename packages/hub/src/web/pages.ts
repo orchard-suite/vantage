@@ -245,7 +245,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     return c.html(appPage({ title: `${d!.ref} ${d!.title}`, actions: stepActs, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: workspace.slug }, node: `records:${row.prefix}`, agents, body: `${steps ? stepsMark(steps) : ''}${body}`, crumbs: [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${row.prefix} records`, href: recordsHref(workspace.slug, { registry: row.prefix }) }, { label: d!.ref }] }, `${ruling ? RULE_SCRIPT : ''}${COMMENT_SCRIPT}${steps ? STEP_SCRIPT : ''}`));
   });
 
-  app.route('/admin', adminRoutes(ctx, frameUser, agents));
+  app.route('/admin', adminRoutes(ctx));
   app.route('/', space.routes);
   app.route('/', settingsRoutes(ctx));
   app.route('/', workRoutes(ctx, agents));

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
-import { frameOf, testApp, type TestApp } from '../testing.ts';
+import { frameOf, pageModel, testApp, type TestApp } from '../testing.ts';
 import { favoriteList, type Favorite } from './list.ts';
 
 type H = Record<string, string>;
@@ -74,11 +74,10 @@ describe('favorite workspaces', () => {
   test('the admin console shows the pins beside the hub settings and saves through the API', async () => {
     const { t, admin } = await seeded();
     await put(t, '/api/v1/favorites', admin, { pinned: [{ workspace: 'shop', at: 1 }] });
-    const page = await (await t.app.request('/admin/settings', { headers: admin })).text();
-    expect(page).toContain('Favorites for everyone');
-    expect(page).toContain('<option value="shop" selected>');
-    expect(page).toContain('value="1"');
-    expect(page.indexOf('Favorites for everyone')).toBeLessThan(page.indexOf('How this hub is set'));
+    const hub = (await pageModel(t, '/admin/settings', admin, 'admin-hub')).view;
+    expect(hub.favorites.pinned).toEqual([{ workspace: 'shop', at: 1 }]);
+    expect(hub.targets.map((w) => w.slug)).toContain('shop');
+    expect(hub.rules.map(([k]) => k)).toContain('Team workspaces');
     await t.ctx.db.close();
   });
 

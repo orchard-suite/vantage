@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { agent } from './mcp/testing.ts';
-import { SAMPLE_YAML, testApp } from './testing.ts';
+import { pageModel, SAMPLE_YAML, testApp } from './testing.ts';
 import { addDays, newlyDue } from './tracking/due.ts';
 import { dayOf } from './day.ts';
 import { searchDocuments } from './search.ts';
@@ -93,13 +93,13 @@ describe('archived workspaces (VAN-3077)', () => {
     const indexed = async (): Promise<number> => (await t.ctx.db.query<{ n: number }>('select count(*)::int as n from items where workspace_id = $1 and search is not null', [ws.id]))[0]!.n;
     expect(await indexed()).toBe(0);
 
-    const console = await t.app.request('/admin/workspaces', { headers: admin.headers });
-    const html = await console.text();
-    expect(html).toContain('Archived and deleted');
-    expect(html).toContain('Closed Project');
-    const page = await (await t.app.request(`/admin/w/${ws.slug}`, { headers: admin.headers })).text();
-    expect(page).toContain('Archived');
-    expect(page).toContain('/restore');
+    const console = (await pageModel(t, '/admin/workspaces', admin.headers, 'admin-workspaces')).view;
+    if ('find' in console) throw new Error('a search');
+    expect(console.off.map((w) => w.name)).toContain('Closed Project');
+    expect(console.live.map((w) => w.name)).not.toContain('Closed Project');
+    const page = (await pageModel(t, `/admin/w/${ws.slug}`, admin.headers, 'admin-workspace')).view;
+    expect(page.purge?.text).toBe('Archived');
+    expect(page.calls.map((c) => c.url)).toContain(`/api/v1/admin/workspaces/${ws.slug}/restore`);
 
     expect((await t.json(`/api/v1/admin/workspaces/${ws.slug}/restore`, { method: 'POST', headers: owner.headers })).status).toBe(403);
     const restored = await t.json(`/api/v1/admin/workspaces/${ws.slug}/restore`, { method: 'POST', headers: admin.headers });

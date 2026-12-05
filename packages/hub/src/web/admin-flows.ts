@@ -1,17 +1,15 @@
 /**
  * What crosses the hub's edge, as the admin console lists it: connectors that
  * bring data into a workspace and publications that send its pictures out.
- * Each row says where it is set up, what it reads or where it writes, how its
+ * Each line says where it is set up, what it reads or where it writes, how its
  * last run went, and whether it may run, with approve and stop beside it.
  */
 import type { Config } from '../config.ts';
 import type { Approval, PublicationRow } from '../publishing/repo.ts';
 import type { SourceRow } from '../sources/repo.ts';
-import { escapeHtml } from './html.ts';
-import { familyFor, initials } from './people-faces.ts';
+import type { Pill } from './admin-view.ts';
 import { plural, when } from './library.ts';
-import { act } from './admin-kit.ts';
-import { deploymentsLine, type ReadDeployments } from './admin-work.ts';
+import { deploymentsText, type ReadDeployments } from './admin-work.ts';
 
 export interface AdminConnector {
   readonly row: SourceRow;
@@ -38,10 +36,48 @@ export interface AdminPublication {
 
 export type FlowPolicy = Pick<Config, 'PUBLICATION_APPROVAL' | 'CONNECTOR_APPROVAL'>;
 
-const STATE: Record<Approval, [string, string]> = {
-  pending: ['Waits for you', 'warn'],
-  approved: ['Approved', 'ok'],
-  stopped: ['Stopped', 'bad'],
+/** One admin API call a button sends, after the reader says yes to `confirm` when it has one. */
+export interface AdminCall {
+  readonly label: string;
+  readonly method: string;
+  readonly url: string;
+  readonly body?: Readonly<Record<string, unknown>>;
+  readonly tone?: string;
+  readonly confirm?: string;
+}
+
+/** One connector or publication, as its line reads. */
+export interface FlowLine {
+  readonly id: string;
+  readonly name: string;
+  /** The system it reads or writes, for its badge. */
+  readonly system: string;
+  /** What it is: a connector's kind, or what a publication sends and where. */
+  readonly what: string;
+  /** The workspace it belongs to, when the list spans several. */
+  readonly where?: { readonly name: string; readonly href: string; readonly word: 'into' | 'from' };
+  /** Further lines: what it reads, how often it runs, what it read of deployments. */
+  readonly lines: readonly string[];
+  readonly last: { readonly failed: boolean; readonly text: string };
+  /** Who set it up and how it signs in, as the line ends. */
+  readonly tail: string;
+  /** Its settings, by name; they name secrets and never hold them. */
+  readonly settings: readonly (readonly [string, string])[];
+  readonly pill: Pill;
+  /** Approve and stop, or none when its workspace is out of service. */
+  readonly acts: readonly AdminCall[] | 'off';
+}
+
+/** Connectors in and publications out, each with what waits and its own empty line. */
+export interface FlowsModel {
+  readonly in: { readonly lines: readonly FlowLine[]; readonly waiting: number; readonly note: string; readonly none: string };
+  readonly out: { readonly lines: readonly FlowLine[]; readonly waiting: number; readonly note: string; readonly none: string };
+}
+
+const STATE: Record<Approval, Pill> = {
+  pending: { text: 'Waits for you', tone: 'warn' },
+  approved: { text: 'Approved', tone: 'ok' },
+  stopped: { text: 'Stopped', tone: 'bad' },
 };
 
 function triggerText(t: PublicationRow['trigger']): string {
@@ -57,10 +93,7 @@ function value(v: unknown): string {
   return JSON.stringify(v);
 }
 
-function settings(config: Record<string, unknown>): string {
-  const lines = Object.entries(config).map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd><code>${escapeHtml(value(v))}</code></dd>`);
-  return lines.length ? `<details class="flow-set"><summary>Settings</summary><dl>${lines.join('')}</dl></details>` : '';
-}
+const settingsOf = (config: Record<string, unknown>): [string, string][] => Object.entries(config).map(([k, v]) => [k, value(v)]);
 
 /** Names a person reads before ids: an Azure connector's subscription names, else the settings' first values. */
 function reads(s: SourceRow): string {
@@ -70,40 +103,69 @@ function reads(s: SourceRow): string {
   return '';
 }
 
-function pill(approval: Approval, required: boolean, blocked: string | undefined, free: string): string {
-  const [state, tone] = approval === 'pending' && !required ? [free, ''] : STATE[approval];
-  return `<span class="pill ${tone}"${blocked ? ` title="${escapeHtml(blocked)}"` : ''}>${state}</span>`;
+function pill(approval: Approval, required: boolean, blocked: string | undefined, free: string): Pill {
+  const p = approval === 'pending' && !required ? { text: free } : STATE[approval];
+  return blocked ? { ...p, title: blocked } : p;
 }
 
-function acts(base: string, approval: Approval, again: string, off: boolean): string {
-  if (off) return '<span class="pill bad">Workspace disabled</span>';
-  return [approval !== 'approved' ? act(approval === 'stopped' ? again : 'Approve', 'POST', `${base}/approve`, undefined, 'primary') : '', approval !== 'stopped' ? act('Stop', 'POST', `${base}/stop`) : ''].join('');
+function acts(base: string, approval: Approval, again: string, off: boolean): readonly AdminCall[] | 'off' {
+  if (off) return 'off';
+  return [...(approval !== 'approved' ? [{ label: approval === 'stopped' ? again : 'Approve', method: 'POST', url: `${base}/approve`, tone: 'primary' }] : []), ...(approval !== 'stopped' ? [{ label: 'Stop', method: 'POST', url: `${base}/stop` }] : [])];
 }
+
+const adminWs = (slug: string): string => `/admin/w/${encodeURIComponent(slug)}`;
 
 /** One connector; `where` names its workspace when the list spans several. */
-export function connectorRow(c: AdminConnector, policy: FlowPolicy, now: number, where = true): string {
+export function connectorLine(c: AdminConnector, policy: FlowPolicy, now: number, where = true): FlowLine {
   const s = c.row;
   const read = reads(s);
   const counts = s.last_run?.counts;
-  const last = s.last_run ? `${s.last_run.status === 'failed' ? '<b class="bad-ink">Failed</b>' : 'Sent'} ${when(new Date(s.last_run.at), now).toLowerCase()}${counts ? `: ${plural(counts.entities, 'thing')}, ${plural(counts.relations, 'link')}` : ''}` : 'Never sent';
-  const into = where ? ` into <a class="link" href="/admin/w/${encodeURIComponent(c.workspaceSlug)}">${escapeHtml(c.workspaceName)}</a>` : '';
-  const who = c.createdByName ? `added by ${escapeHtml(c.createdByName)}` : 'added by someone no longer here';
-  return `<li class="flow"><span class="src-badge fam-${familyFor(s.connector)}" aria-hidden="true">${escapeHtml(initials(s.connector).slice(0, 3))}</span><div class="flow-what"><b>${escapeHtml(s.name)}</b><span><code>${escapeHtml(s.connector)}</code>${into}</span>${read ? `<span>Reads ${escapeHtml(read)}</span>` : ''}${deploymentsLine(c.deployments, now)}<span>${last}. Signs in as <code>${escapeHtml(s.client_id)}</code>, ${who}.${s.enabled ? '' : ' Paused by its authors.'}</span>${settings(s.config)}</div><div class="flow-side">${pill(s.approval, policy.CONNECTOR_APPROVAL, c.blocked, 'Sends freely')}<div class="flow-acts">${acts(`/api/v1/admin/connectors/${encodeURIComponent(s.id)}`, s.approval, 'Let it send', c.workspaceOff)}</div></div></li>`;
+  return {
+    id: s.id,
+    name: s.name,
+    system: s.connector,
+    what: s.connector,
+    ...(where ? { where: { name: c.workspaceName, href: adminWs(c.workspaceSlug), word: 'into' as const } } : {}),
+    lines: [...(read ? [`Reads ${read}`] : []), ...(c.deployments ? [deploymentsText(c.deployments, now)] : [])],
+    last: s.last_run ? { failed: s.last_run.status === 'failed', text: `${s.last_run.status === 'failed' ? 'Failed' : 'Sent'} ${when(new Date(s.last_run.at), now).toLowerCase()}${counts ? `: ${plural(counts.entities, 'thing')}, ${plural(counts.relations, 'link')}` : ''}` } : { failed: false, text: 'Never sent' },
+    tail: `Signs in as ${s.client_id}, ${c.createdByName ? `added by ${c.createdByName}` : 'added by someone no longer here'}.${s.enabled ? '' : ' Paused by its authors.'}`,
+    settings: settingsOf(s.config),
+    pill: pill(s.approval, policy.CONNECTOR_APPROVAL, c.blocked, 'Sends freely'),
+    acts: acts(`/api/v1/admin/connectors/${encodeURIComponent(s.id)}`, s.approval, 'Let it send', c.workspaceOff),
+  };
 }
 
-export function publicationRow(p: AdminPublication, policy: FlowPolicy, now: number, where = true): string {
+export function publicationLine(p: AdminPublication, policy: FlowPolicy, now: number, where = true): FlowLine {
   const r = p.row;
-  const last = r.last_run ? `${r.last_run.status === 'ok' ? 'Ran' : '<b class="bad-ink">Failed</b>'} ${when(new Date(r.last_run.at), now).toLowerCase()}, ${plural(r.last_run.written, 'file')} written` : 'Never ran';
-  const from = where ? ` from <a class="link" href="/admin/w/${encodeURIComponent(p.workspaceSlug)}">${escapeHtml(p.workspaceName)}</a>` : '';
-  const who = p.createdByName ? `set up by ${escapeHtml(p.createdByName)}` : 'set up before the hub kept who';
-  return `<li class="flow"><span class="src-badge fam-${familyFor(r.target)}" aria-hidden="true">${escapeHtml(initials(r.target).slice(0, 3))}</span><div class="flow-what"><b>${escapeHtml(r.name)}</b><span>${escapeHtml(p.sourceName)}${from} as ${escapeHtml(r.formats.join(', ').toUpperCase())} to <code>${escapeHtml(r.target)}</code>, for ${escapeHtml(r.audience)}</span><span>Runs ${triggerText(r.trigger)}. ${last}, ${who}.${r.enabled ? '' : ' Paused by its authors.'}</span>${settings(r.config)}</div><div class="flow-side">${pill(r.approval, policy.PUBLICATION_APPROVAL, p.blocked, 'Runs freely')}<div class="flow-acts">${acts(`/api/v1/admin/publications/${encodeURIComponent(r.id)}`, r.approval, 'Let it run', p.workspaceOff)}</div></div></li>`;
+  return {
+    id: r.id,
+    name: r.name,
+    system: r.target,
+    what: p.sourceName,
+    ...(where ? { where: { name: p.workspaceName, href: adminWs(p.workspaceSlug), word: 'from' as const } } : {}),
+    lines: [`As ${r.formats.join(', ').toUpperCase()} to ${r.target}, for ${r.audience}`, `Runs ${triggerText(r.trigger)}.`],
+    last: r.last_run ? { failed: r.last_run.status !== 'ok', text: `${r.last_run.status === 'ok' ? 'Ran' : 'Failed'} ${when(new Date(r.last_run.at), now).toLowerCase()}, ${plural(r.last_run.written, 'file')} written` } : { failed: false, text: 'Never ran' },
+    tail: `${p.createdByName ? `Set up by ${p.createdByName}` : 'Set up before the hub kept who'}.${r.enabled ? '' : ' Paused by its authors.'}`,
+    settings: settingsOf(r.config),
+    pill: pill(r.approval, policy.PUBLICATION_APPROVAL, p.blocked, 'Runs freely'),
+    acts: acts(`/api/v1/admin/publications/${encodeURIComponent(r.id)}`, r.approval, 'Let it run', p.workspaceOff),
+  };
 }
 
 /** Connectors in and publications out, side by side, each with its own empty line. */
-export function flows(conns: readonly AdminConnector[], pubs: readonly AdminPublication[], policy: FlowPolicy, now: number, where: boolean, empty: { readonly in: string; readonly out: string }): string {
-  const list = (rows: readonly string[], none: string): string => (rows.length ? `<ul class="flows">${rows.join('')}</ul>` : `<p class="none-line">${none}</p>`);
-  const waitIn = conns.filter((c) => c.row.approval === 'pending' && !c.workspaceOff).length;
-  const waitOut = pubs.filter((p) => p.row.approval === 'pending' && !p.workspaceOff).length;
-  const count = (n: number, waiting: number, required: boolean): string => `<span class="tally">${n}</span>${required && waiting ? ` <span class="pill warn">${waiting} waiting</span>` : ''}`;
-  return `<div class="flow-cols"><section aria-labelledby="f-in"><h2 class="sec" id="f-in">Coming in ${count(conns.length, waitIn, policy.CONNECTOR_APPROVAL)}</h2><p class="sec-note">Connectors read a system outside the hub and send what they find to one workspace. ${policy.CONNECTOR_APPROVAL ? 'A new or changed one sends only once you approve it.' : 'They send without approval here; you can stop any of them.'}</p>${list(conns.map((c) => connectorRow(c, policy, now, where)), empty.in)}</section><section aria-labelledby="f-out"><h2 class="sec" id="f-out">Going out ${count(pubs.length, waitOut, policy.PUBLICATION_APPROVAL)}</h2><p class="sec-note">Publications send a diagram's pictures to a place outside the hub. ${policy.PUBLICATION_APPROVAL ? 'A new or changed one runs only once you approve it.' : 'They run without approval here; you can stop any of them.'}</p>${list(pubs.map((p) => publicationRow(p, policy, now, where)), empty.out)}</section></div>`;
+export function flowsModel(conns: readonly AdminConnector[], pubs: readonly AdminPublication[], policy: FlowPolicy, now: number, where: boolean, empty: { readonly in: string; readonly out: string }): FlowsModel {
+  return {
+    in: {
+      lines: conns.map((c) => connectorLine(c, policy, now, where)),
+      waiting: policy.CONNECTOR_APPROVAL ? conns.filter((c) => c.row.approval === 'pending' && !c.workspaceOff).length : 0,
+      note: `Connectors read a system outside the hub and send what they find to one workspace. ${policy.CONNECTOR_APPROVAL ? 'A new or changed one sends only once you approve it.' : 'They send without approval here; you can stop any of them.'}`,
+      none: empty.in,
+    },
+    out: {
+      lines: pubs.map((p) => publicationLine(p, policy, now, where)),
+      waiting: policy.PUBLICATION_APPROVAL ? pubs.filter((p) => p.row.approval === 'pending' && !p.workspaceOff).length : 0,
+      note: `Publications send a diagram's pictures to a place outside the hub. ${policy.PUBLICATION_APPROVAL ? 'A new or changed one runs only once you approve it.' : 'They run without approval here; you can stop any of them.'}`,
+      none: empty.out,
+    },
+  };
 }

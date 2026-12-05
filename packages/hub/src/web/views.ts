@@ -29,6 +29,15 @@ import type { PrefsModel } from './settings-prefs.ts';
 import type { NotifyModel } from './settings-notify.ts';
 import type { TokensModel } from './settings-tokens.ts';
 import type { SpaceSettingsModel } from './space-settings.ts';
+import type { AdminFlowsModel, AdminHubModel, AdminPeopleModel, AdminWorkspacesModel } from './admin.ts';
+import type { AdminOverviewModel } from './admin-overview.ts';
+import type { AdminWorkspaceModel } from './admin-workspace.ts';
+import type { AdminPersonModel } from './admin-person.ts';
+import type { AdminSpendModel } from './admin-spend.ts';
+import type { AdminLoadModel } from './admin-load.ts';
+import type { AdminGovernanceModel } from './admin-governance.ts';
+import type { AdminAccessModel } from './admin-access.ts';
+import type { AdminRevisionsModel } from './admin-revisions.ts';
 
 export type View =
   | ({ readonly kind: 'search' } & SearchModel)
@@ -57,7 +66,19 @@ export type View =
   | ({ readonly kind: 'prefs' } & PrefsModel)
   | ({ readonly kind: 'notify' } & NotifyModel)
   | ({ readonly kind: 'tokens' } & TokensModel)
-  | ({ readonly kind: 'space-settings' } & SpaceSettingsModel);
+  | ({ readonly kind: 'space-settings' } & SpaceSettingsModel)
+  | ({ readonly kind: 'admin-overview' } & AdminOverviewModel)
+  | ({ readonly kind: 'admin-workspaces' } & AdminWorkspacesModel)
+  | ({ readonly kind: 'admin-people' } & AdminPeopleModel)
+  | ({ readonly kind: 'admin-flows' } & AdminFlowsModel)
+  | ({ readonly kind: 'admin-hub' } & AdminHubModel)
+  | ({ readonly kind: 'admin-spend' } & AdminSpendModel)
+  | ({ readonly kind: 'admin-load' } & AdminLoadModel)
+  | ({ readonly kind: 'admin-workspace' } & AdminWorkspaceModel)
+  | ({ readonly kind: 'admin-person' } & AdminPersonModel)
+  | ({ readonly kind: 'admin-governance' } & AdminGovernanceModel)
+  | ({ readonly kind: 'admin-access' } & AdminAccessModel)
+  | ({ readonly kind: 'admin-revisions' } & AdminRevisionsModel);
 
 export type ViewKind = View['kind'];
 export type ViewOf<K extends ViewKind> = Extract<View, { readonly kind: K }>;

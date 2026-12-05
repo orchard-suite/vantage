@@ -58,13 +58,18 @@ export function stageSentences(states: readonly LifecycleState[], moves: readonl
 }
 
 /** The five-second answer: what ships the work, and who approves on the way. */
-export function flowSummary(states: readonly LifecycleState[], moves: readonly LifecycleMove[], roles: Readonly<Record<string, readonly string[]>>): string {
+export function flowSummaryText(states: readonly LifecycleState[], moves: readonly LifecycleMove[], roles: Readonly<Record<string, readonly string[]>>): { readonly text: string; readonly nobody: boolean } {
   const done = states.find((s) => s.class === 'done');
   const gates = moves.filter((m) => m.approval && states.findIndex((s) => s.id === m.to) > states.findIndex((s) => s.id === m.from));
   const who = gates.map((g) => `${(g.who ?? []).join(' or ')} approves it at the ${states.find((s) => s.id === g.from)?.text ?? g.from} stage`);
-  if (!done?.evidence?.length) return `People move items to ${escapeHtml(done?.text ?? 'done')}${moves.some((m) => (m.who ?? []).includes('proof')) ? ', and some move on their own' : ''}.`;
+  if (!done?.evidence?.length) return { text: `People move items to ${done?.text ?? 'done'}${moves.some((m) => (m.who ?? []).includes('proof')) ? ', and some move on their own' : ''}.`, nobody: false };
   const ships = chipsFor(done, []).map((c) => c.text);
-  return `Work is ${escapeHtml(done.text.toLowerCase())} when ${escapeHtml(join(ships))} carries every commit${who.length ? `, after ${escapeHtml(join(who))}` : ''}.${Object.entries(roles).some(([, v]) => !v.length) && gates.length ? ' <span class="pill bad">A gate has nobody to approve it</span>' : ''}`;
+  return { text: `Work is ${done.text.toLowerCase()} when ${join(ships)} carries every commit${who.length ? `, after ${join(who)}` : ''}.`, nobody: Object.entries(roles).some(([, v]) => !v.length) && gates.length > 0 };
+}
+
+export function flowSummary(states: readonly LifecycleState[], moves: readonly LifecycleMove[], roles: Readonly<Record<string, readonly string[]>>): string {
+  const s = flowSummaryText(states, moves, roles);
+  return `${escapeHtml(s.text)}${s.nobody ? ' <span class="pill bad">A gate has nobody to approve it</span>' : ''}`;
 }
 
 export function flowBody(ws: AccessibleWorkspace, wsName: string, m: FlowPageModel): string {

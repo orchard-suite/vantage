@@ -4,7 +4,7 @@
  * counts what the hub holds; the Load page and the `load` text read it.
  */
 import { beforeAll, describe, expect, spyOn, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { pageModel, testApp, type TestApp } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { loadView } from './view.ts';
@@ -142,11 +142,11 @@ describe('the load ledger', () => {
   });
 
   test('the Load page is an admin\'s', async () => {
-    const page = await t.app.request('/admin/load?hours=168', { headers: admin.headers });
-    expect(page.status).toBe(200);
-    const html = await page.text();
-    for (const words of ['Hub time each hour', 'Needs a look', 'Budgets', 'Routes', 'Agent tools', 'Where the time goes', 'Jobs', 'Database', 'Cleanup']) expect(html).toContain(words);
-    expect(html).toContain('href="/admin/load"');
+    const load = (await pageModel(t, '/admin/load?hours=168', admin.headers, 'admin-load')).view;
+    expect(load.hours).toBe(168);
+    expect(load.bars.byDay).toBe(false);
+    expect(load.budgets.kinds.map((k) => k.kind)).toEqual(['calls', 'changes', 'items']);
+    for (const title of ['Routes', 'Agent tools', 'Where the time goes', 'Jobs', 'Database', 'Cleanup']) expect(load.lists.map((f) => f.title)).toContain(title);
     expect((await t.app.request('/admin/load', { headers: ada.headers })).status).not.toBe(200);
   });
 

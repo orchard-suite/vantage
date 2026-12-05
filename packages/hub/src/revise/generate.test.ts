@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { pageModel, testApp, type TestApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { GENERATE_TOOL, judge, splitPrompt, NOTES_MARK, unfence } from './generate.ts';
 import { validate } from '@vantage/server';
@@ -86,8 +86,8 @@ describe('diagrams from a description', () => {
     const admin = await t.bearer('boss', { admin: true });
     const usage = await t.json('/api/v1/admin/ai-usage', { headers: admin.headers });
     expect(usage.body['people']).toMatchObject([{ name: 'author', revisions: 0, generations: 1, total: 2400, models: [{ model: 'claude-test', kind: 'generate', requests: 1, total: 2400 }] }]);
-    const page = await (await t.app.request('/admin/revisions', { headers: admin.headers })).text();
-    expect(page).toContain('claude-test <span class="pill">drawn</span> 2.4k');
+    const use = (await pageModel(t, '/admin/revisions', admin.headers, 'admin-revisions')).view.use!;
+    expect(use.rows[0]?.models).toEqual([{ model: 'claude-test', kind: 'drawn', total: '2.4k' }]);
     await t.ctx.db.close();
   });
 
