@@ -1,20 +1,14 @@
 /**
- * The sync report as Markdown: what moved upstream since the last review,
- * what to port again, what the feature lists lack, and what is not ported.
+ * The sync report as Markdown: parity by feature, the upstream changes to
+ * judge, what moved since the last run, and where the feature list itself
+ * has fallen out of step with upstream.
  */
-import { tally, type Commit, type Comparison, type FileStatus, type Port } from './compare.ts';
-
-export interface Since {
-  /** The upstream head the last review saw. */
-  readonly from: string;
-  /** Commits since then that touched the chat, newest first. */
-  readonly commits: readonly Commit[];
-}
+import { tally, type Commit, type Comparison, type FeatureStatus, type FileStatus, type Moved, type Pin } from './compare.ts';
 
 export interface ReportInput {
   readonly comparison: Comparison;
-  readonly since?: Since;
-  /** Upstream diffs for behind files, by upstream path, when asked for. */
+  readonly moved?: Moved;
+  /** Upstream diffs since the pin, by upstream path, when asked for. */
   readonly diffs?: ReadonlyMap<string, string>;
 }
 
@@ -24,54 +18,72 @@ const SHOWN = 30;
 const short = (sha: string) => sha.slice(0, 8);
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const code = (s: string) => `\`${s}\``;
-const ours = (ports: readonly Port[]) => ports.map((p) => `${code(p.file)} @${short(p.sha)}`).join(', ');
+const cell = (s: string) => s.replace(/\|/g, '\\|');
+const base = (path: string) => path.slice(path.lastIndexOf('/') + 1);
+const pinned = (pins: readonly Pin[]) => [...new Set(pins.map((p) => `${code(p.file)} @${short(p.sha)}`))].join(', ');
 
 function fold(summary: string, body: string): string {
   return `<details><summary>${summary}</summary>\n\n${body}\n\n</details>`;
 }
 
-function folderOf(path: string): string {
-  return path.slice(0, path.lastIndexOf('/'));
+function commitTable(commits: readonly Commit[]): string {
+  return ['| Commit | Date | Subject | Files |', '|---|---|---|---|', ...commits.map((c) => `| ${short(c.sha)} | ${c.date} | ${cell(c.subject)} | ${(c.files ?? []).map((f) => code(base(f))).join('<br>')} |`)].join('\n');
 }
 
-function byFolder(paths: readonly string[]): Map<string, string[]> {
-  const out = new Map<string, string[]>();
-  for (const p of paths) out.set(folderOf(p), [...(out.get(folderOf(p)) ?? []), p]);
+function diffFolds(files: readonly string[], diffs?: ReadonlyMap<string, string>): string[] {
+  const out: string[] = [];
+  for (const f of new Set(files)) {
+    const d = diffs?.get(f);
+    if (d) out.push('', fold(`Diff of ${code(f)}`, '```diff\n' + d.trimEnd() + '\n```'));
+  }
   return out;
 }
 
-function sinceSection(since: Since): string {
-  if (!since.commits.length) return `## Upstream since your last review\n\nNothing in the chat moved since ${code(short(since.from))}.`;
-  const table = (commits: readonly Commit[]) =>
-    ['| Commit | Date | Subject | Files |', '|---|---|---|---|', ...commits.map((c) => `| ${short(c.sha)} | ${c.date} | ${c.subject.replace(/\|/g, '\\|')} | ${(c.files ?? []).map(code).join('<br>')} |`)].join('\n');
-  const parts = [`## Upstream since your last review`, '', `${since.commits.length} commits touched the chat since ${code(short(since.from))}.`, '', table(since.commits.slice(0, SHOWN))];
-  if (since.commits.length > SHOWN) parts.push('', fold(`Older (${since.commits.length - SHOWN})`, table(since.commits.slice(SHOWN))));
-  return parts.join('\n');
-}
-
-function behindSection(files: readonly FileStatus[], diffs?: ReadonlyMap<string, string>): string {
-  const behind = files.filter((f): f is Extract<FileStatus, { kind: 'behind' }> => f.kind === 'behind');
-  if (!behind.length) return '## Behind upstream\n\nEvery ported file is current.';
-  const parts = ['## Behind upstream', '', 'Port these changes, then move each file\'s header to the new commit.', '', '| Upstream file | Ours | Commits | Newest |', '|---|---|---|---|'];
-  for (const f of behind) parts.push(`| ${code(f.upstream)} | ${ours(f.ours)} | ${f.commits.length} | ${f.commits[0]?.subject.replace(/\|/g, '\\|') ?? ''} |`);
-  if (diffs?.size) for (const f of behind) {
-    const d = diffs.get(f.upstream);
-    if (d) parts.push('', fold(`Diff of ${code(f.upstream)}`, '```diff\n' + d.trimEnd() + '\n```'));
+function judgeSection(features: readonly FeatureStatus[], diffs?: ReadonlyMap<string, string>): string {
+  const behind = features.filter((f) => f.state === 'have' && f.changes.length);
+  if (!features.some((f) => f.state === 'have')) return '## To judge\n\nNothing yet: no file here claims a feature.';
+  if (!behind.length) return '## To judge\n\nNothing. Upstream has not changed a feature we have since we matched it.';
+  const parts = ['## To judge', '', 'Upstream changed these features since we matched them. Judge each commit: a feature to build, a fix that applies here, or not ours. Then move the header to the new commit.'];
+  for (const f of behind) {
+    parts.push('', `### ${f.name}`, '', `${code(f.id)}, in ${pinned(f.ours)}. ${f.changes.length} commits.`, '', commitTable(f.changes));
+    parts.push(...diffFolds(f.changes.flatMap((c) => c.files ?? []), diffs));
   }
   return parts.join('\n');
 }
 
-function goneSection(files: readonly FileStatus[]): string {
-  const gone = files.filter((f): f is Extract<FileStatus, { kind: 'gone' }> => f.kind === 'gone');
-  if (!gone.length) return '';
-  const rows = gone.map((f) => `| ${code(f.upstream)} | ${ours(f.ours)} | ${f.renamedTo ? `renamed to ${code(f.renamedTo)}` : 'deleted'} |`);
-  return ['## Gone upstream', '', '| Upstream file | Ours | Now |', '|---|---|---|', ...rows].join('\n');
+function movedSection(moved: Moved, features: readonly FeatureStatus[]): string {
+  const title = '## Upstream since the last run';
+  if (!moved.commits.length) return `${title}\n\nNothing in the chat moved since ${code(short(moved.from))}.`;
+  const state = new Map(features.map((f) => [f.id, f.state]));
+  const table = (commits: Moved['commits']) =>
+    ['| Commit | Date | Subject | Features |', '|---|---|---|---|', ...commits.map((c) => `| ${short(c.sha)} | ${c.date} | ${cell(c.subject)} | ${c.features.map((id) => `${code(id)} (${state.get(id) ?? 'unknown'})`).join('<br>') || 'none in the list'} |`)].join('\n');
+  const parts = [title, '', `${moved.commits.length} commits touched the chat since ${code(short(moved.from))}.`, '', table(moved.commits.slice(0, SHOWN))];
+  if (moved.commits.length > SHOWN) parts.push('', fold(`Older (${moved.commits.length - SHOWN})`, table(moved.commits.slice(SHOWN))));
+  if (moved.added.length) parts.push('', '### New upstream files', '', 'A new file is often a new feature.', '', ...moved.added.map((f) => `- ${code(f)}`));
+  if (moved.strings.length) {
+    const lines = moved.strings.map((s) => `- "${s.text}" in ${code(base(s.file))}`);
+    parts.push('', '### New text a person reads', '', 'New text is often a new feature, or a control that changed.', '', ...lines.slice(0, SHOWN));
+    if (lines.length > SHOWN) parts.push('', fold(`More (${lines.length - SHOWN})`, lines.slice(SHOWN).join('\n')));
+  }
+  return parts.join('\n');
+}
+
+function featureSection(features: readonly FeatureStatus[]): string {
+  const parts = ['## Features'];
+  const areas = [...new Set(features.map((f) => f.area))];
+  for (const area of areas) {
+    const rows = features.filter((f) => f.area === area && f.state !== 'skipped');
+    if (!rows.length) continue;
+    parts.push('', `### ${area}`, '', '| Feature | Id | State | Upstream files | Ours |', '|---|---|---|---|---|');
+    for (const f of rows) parts.push(`| ${cell(f.name)} | ${code(f.id)} | ${f.state}${f.state === 'have' && f.changes.length ? `, ${f.changes.length} to judge` : ''} | ${f.files.length} | ${pinned(f.ours)} |`);
+  }
+  return parts.join('\n');
 }
 
 function registrySection(c: Comparison): string {
-  const parts = ['## Feature lists'];
+  const parts = ['## Lists by name'];
   for (const r of c.registries) {
-    parts.push('', `### ${r.name}`, '', `From ${code(r.upstream)}. ${r.portedIn.length ? `Ported in ${r.portedIn.map(code).join(', ')}.` : 'Not ported yet.'}`);
+    parts.push('', `### ${r.name}`, '', `From ${code(r.upstream)}. ${r.portedIn.length ? `Ours in ${r.portedIn.map(code).join(', ')}.` : 'Not built yet.'}`);
     parts.push('', `Missing ${r.missing.length}, extra ${r.extra.length}, skipped ${r.skipped.length}.`);
     if (r.missing.length) parts.push('', fold(`Missing (${r.missing.length})`, r.missing.map((id) => `- ${code(id)}`).join('\n')));
     if (r.extra.length) parts.push('', fold(`Ours only (${r.extra.length})`, r.extra.map((id) => `- ${code(id)}`).join('\n')));
@@ -80,49 +92,42 @@ function registrySection(c: Comparison): string {
   return parts.join('\n');
 }
 
-function todoSection(files: readonly FileStatus[]): string {
-  const todo = files.filter((f): f is Extract<FileStatus, { kind: 'todo' }> => f.kind === 'todo');
-  if (!todo.length) return '## Not ported yet\n\nEvery file the chat takes is ported.';
-  const added = todo.filter((f) => f.added);
-  const parts = ['## Not ported yet', '', `${todo.length} files, ${added.length} of them added upstream since the clone began.`];
-  if (added.length) parts.push('', '### Added upstream since the clone began', '', ...added.map((f) => `- ${code(f.upstream)}`));
-  parts.push('', '| Folder | Files |', '|---|---|');
-  const groups = byFolder(todo.map((f) => f.upstream));
-  for (const [folder, paths] of groups) parts.push(`| ${code(folder)} | ${paths.length} |`);
-  for (const [folder, paths] of groups) parts.push('', fold(`${code(folder)} (${paths.length})`, paths.map((p) => `- ${code(p.slice(folder.length + 1))}`).join('\n')));
+function careSection(c: Comparison): string {
+  if (!c.unclaimed.length && !c.empty.length && !c.strays.length) return '';
+  const parts = ['## The feature list needs care', '', 'Fix these in `scripts/t3-sync/features.ts`, or in the header that is wrong.'];
+  if (c.unclaimed.length) parts.push('', `### Upstream files no feature claims (${c.unclaimed.length})`, '', 'Each is a new feature, or evidence of one the list has.', '', ...c.unclaimed.map((p) => `- ${code(p)}`));
+  if (c.empty.length) parts.push('', `### Features whose evidence is gone upstream (${c.empty.length})`, '', 'Upstream renamed the files, or dropped the feature.', '', ...c.empty.map((id) => `- ${code(id)}`));
+  if (c.strays.length) parts.push('', `### Headers that name nothing (${c.strays.length})`, '', ...c.strays.map((s) => `- ${code(s.pin.file)} names ${code(s.pin.target)}: ${s.why}`));
   return parts.join('\n');
 }
 
-function skippedSection(files: readonly FileStatus[]): string {
-  const skipped = files.filter((f): f is Extract<FileStatus, { kind: 'skipped' }> => f.kind === 'skipped');
+function portSection(ports: readonly FileStatus[], diffs?: ReadonlyMap<string, string>): string {
+  if (!ports.length) return '';
+  const now = (f: FileStatus) => (f.kind === 'behind' ? `behind ${f.commits.length}: ${cell(f.commits[0]?.subject ?? '')}` : f.kind === 'gone' ? (f.renamedTo ? `renamed to ${code(f.renamedTo)}` : 'deleted upstream') : 'current');
+  const parts = ['## Files ported as they stand', '', '| Upstream file | Ours | Now |', '|---|---|---|', ...ports.map((f) => `| ${code(f.upstream)} | ${pinned(f.ours)} | ${now(f)} |`)];
+  parts.push(...diffFolds(ports.filter((f) => f.kind === 'behind').map((f) => f.upstream), diffs));
+  return parts.join('\n');
+}
+
+function skippedSection(features: readonly FeatureStatus[]): string {
+  const skipped = features.filter((f) => f.state === 'skipped');
   if (!skipped.length) return '';
-  const byReason = new Map<string, string[]>();
-  for (const f of skipped) byReason.set(f.reason, [...(byReason.get(f.reason) ?? []), f.upstream]);
-  const parts = ['## Skipped on purpose', '', 'Change these in `scripts/t3-sync/scope.ts`.'];
-  for (const [reason, paths] of byReason) parts.push('', fold(`${reason} (${paths.length})`, paths.map((p) => `- ${code(p)}`).join('\n')));
+  const byReason = new Map<string, FeatureStatus[]>();
+  for (const f of skipped) byReason.set(f.reason ?? '', [...(byReason.get(f.reason ?? '') ?? []), f]);
+  const parts = ['## Skipped on purpose', '', 'Each skip is a choice. Change one in `scripts/t3-sync/features.ts`.'];
+  for (const [reason, list] of byReason) parts.push('', `### ${reason}`, '', ...list.map((f) => `- ${f.name} (${code(f.id)}, ${f.files.length} files)`));
   return parts.join('\n');
-}
-
-function straySection(strays: readonly Port[]): string {
-  if (!strays.length) return '';
-  return ['## Outside the scope', '', 'These files name an upstream file the scope does not take.', '', ...strays.map((p) => `- ${code(p.file)} names ${code(p.upstream)}`)].join('\n');
-}
-
-function currentSection(files: readonly FileStatus[]): string {
-  const current = files.filter((f): f is Extract<FileStatus, { kind: 'current' }> => f.kind === 'current');
-  if (!current.length) return '';
-  return fold(`Current (${current.length})`, current.map((f) => `- ${code(f.upstream)}: ${ours(f.ours)}`).join('\n'));
 }
 
 export function renderReport(input: ReportInput): string {
   const c = input.comparison;
-  const t = tally(c.files);
+  const t = tally(c.features);
   const head = [
     '# Sprout chat against T3 Code',
     '',
-    `Upstream ${code(short(c.head))}, ${c.headDate}. Parity ${pct(t.parity)}: ${t.current} current, ${t.behind} behind, ${t.gone} gone, ${t.todo} to port, ${t.skipped} skipped.`,
+    `Upstream ${code(short(c.head))}, ${c.headDate}. Parity ${pct(t.parity)}: ${t.have} features here, ${t.started} started, ${t.missing} missing, ${t.skipped} skipped. ${t.toJudge} to judge.`,
   ].join('\n');
-  return [head, input.since ? sinceSection(input.since) : '', behindSection(c.files, input.diffs), goneSection(c.files), registrySection(c), todoSection(c.files), skippedSection(c.files), straySection(c.strays), currentSection(c.files)]
+  return [head, judgeSection(c.features, input.diffs), input.moved ? movedSection(input.moved, c.features) : '', featureSection(c.features), registrySection(c), careSection(c), portSection(c.ports, input.diffs), skippedSection(c.features)]
     .filter(Boolean)
     .join('\n\n') + '\n';
 }

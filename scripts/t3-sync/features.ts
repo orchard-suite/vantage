@@ -1,0 +1,145 @@
+/**
+ * The feature list Sprout's chat is held to (VAN-5026): every feature of T3
+ * Code's chat, named for what a person sees or does, with the upstream files
+ * that are its evidence. A feature with a `skip` is one Sprout does not
+ * build, and says why.
+ *
+ * A file in this repository claims a feature in a header line, with the
+ * upstream commit its behaviour matched:
+ *
+ *     // upstream: t3code composer.stash@<commit>
+ *
+ * `bun run t3-sync` names every upstream chat file no feature here claims,
+ * and every feature whose evidence matches nothing upstream. Fix either one
+ * here: add the file to the feature it belongs to, or add the feature.
+ */
+
+export interface Feature {
+  /** What a file here writes in its header to claim the feature. Never holds a slash. */
+  readonly id: string;
+  readonly area: string;
+  /** What a person sees or does. */
+  readonly name: string;
+  /** Upstream globs: a change to a file one matches may change the feature. */
+  readonly evidence: readonly string[];
+  /** Why Sprout does not build it. */
+  readonly skip?: string;
+}
+
+export const NO_SHELL = 'Sprout has no shell, files, or repositories (ORC-0063)';
+const NO_HOST = 'A desktop app on a person\'s own machine; Sprout runs in the hub';
+
+/** One area's features. Evidence is written as file names, found anywhere in the scope. */
+function area(name: string, rows: readonly (readonly [id: string, name: string, files: readonly string[], skip?: string])[]): Feature[] {
+  return rows.map(([id, label, files, skip]) => ({ id, area: name, name: label, evidence: files.map((f) => `**/${f}`), ...(skip ? { skip } : {}) }));
+}
+
+export const FEATURES: readonly Feature[] = [
+  ...area('Conversation', [
+    ['timeline.messages', 'Your messages and the answers, in order, with their times', ['MessagesTimeline*', 'ThreadTimeline*', 'TimelineRowParts*', 'timelineRowContext*', 'useTimelineRows*', 'TimelineUserMessageRow*', 'TimelineAssistantRows*', 'TimelineSystemDivider*', 'UserMessageContextChips*', 'optimisticUserMessages*', 'session-logic.ts', 'userMessage.ts', 'timestampFormat.ts', 'RelativeTime*', 'AgentElapsed*']],
+    ['timeline.follow', 'The view follows new text, holds its place when you scroll up, and comes back where you left', ['useTimelineFollow*', 'timelineScrollAnchoring*', 'timelineScrollTarget*', 'timelineViewport*', 'pageScrollController*', 'useTimelinePositionRestore*', 'work-log/scrollAnchor*', 'ThreadVisitWatermark*']],
+    ['timeline.minimap', 'A minimap of the conversation to jump by', ['TimelineMinimap*', 'timelineMinimap*']],
+    ['timeline.work', 'What the agent is doing: its tool calls, grouped by turn and folded', ['TimelineWorkGroupRows*', 'TimelineWorkEntryRow*', 'TimelineToolActivityIcon*', 'WorkLog*', 'work-log/commandLabel*', 'work-log/embeddedScripts*', 'work-log/itemDetail*', 'work-log/presentation*', 'work-log/t3ToolSentences*', 'work-log/threadFeed*', 'work-log/toolPresentation*']],
+    ['timeline.status', 'A line at the end says what the thread is doing now', ['ThreadStatusLine*', 'ThreadNow*']],
+    ['timeline.folds', 'Earlier turns and attempts fold away, and long messages fold', ['turnFoldReplies*', 'useTallEnoughToFold*']],
+    ['timeline.compaction', 'The conversation shows when its context was compacted', ['compaction.logic*']],
+    ['timeline.events', 'Run events in the conversation, and an inspector for one item', ['TimelineV2EventRow*', 'V2LifecycleRow*', 'V2ItemInspector*']],
+    ['timeline.rewind', 'Go back to an earlier message and carry on from there', ['useTimelineRewind*']],
+    ['timeline.copy', 'Copy a message, or the whole conversation', ['MessageCopyButton*', 'copySnapshot*']],
+    ['timeline.quote', 'Select part of an answer, comment on it, and send it back as a quote', ['AssistantSelectionToolbar*', 'AssistantCitation*', 'assistantCitation*', 'citationProcedure*', 'useAssistantCitationTarget*']],
+    ['timeline.images', 'Images in a message open large, zoom, and take marks', ['ExpandedImage*', 'ZoomableImage*', 'markdownImageGallery*', 'ImageAnnotationOverlay*', 'hostImageUrl*']],
+    ['timeline.announce', 'A screen reader hears what the agent does', ['ThreadActivityAnnouncer*', 'turnDetailAnnouncement*']],
+    ['timeline.subagents', 'Subagents and background work show under the turn that started them', ['ProviderSubagentBar*', 'SubagentTooltipContent*', 'BackgroundWorkDetails*', 'NativeChildWorkDialog*', 'ChildThreadApprovals*']],
+    ['timeline.html', 'A page the agent drew shows in the conversation', ['HtmlRender*']],
+    ['timeline.mcp-apps', 'An MCP app shows in the conversation, with its sign-in', ['McpAppFrame*', 'mcpAppDocumentLink*', 'McpSignInAction*']],
+    ['timeline.plan', 'A plan the agent proposes shows as a card to accept', ['ProposedPlanCard*', 'proposedPlan.ts']],
+    ['timeline.commands', 'A shell command the agent ran, with its output', ['ShellCommandBlock*', 'CommandOutputPanel*'], NO_SHELL],
+  ]),
+  ...area('Markdown', [
+    ['markdown.render', 'Answers read as formatted text while they stream', ['ChatMarkdown.tsx', 'markdownRenderer*', 'markdownHast.logic*', 'markdownFragments*', 'markdownIslands*', 'markdownStreamBlocks*', 'markdownTextDirection*', 'markdownChipPunctuation*', 'markdownActionFailure*', 'MarkdownDetails*', 'markdown/markdownText*', 'markdown/wordsHast*', 'markdown/wordsWasm*']],
+    ['markdown.code', 'Code blocks with colour, a language, and copy', ['MarkdownCodeBlock*', 'HighlightedCodeLines*', 'HighlightedTokens*']],
+    ['markdown.mermaid', 'A mermaid block draws as a diagram', ['MarkdownMermaidCodeBlock*', 'MermaidDiagram*']],
+    ['markdown.tables', 'Tables, with copy as a picture', ['MarkdownTable*', 'tablePng*']],
+    ['markdown.links', 'Links open outside, and a link to a thread opens it', ['MarkdownExternalLink*', 'externalLinkContextMenu*', 'markdown-links*', 'MarkdownThreadLink*']],
+    ['markdown.media', 'Pictures, video, and sound in an answer', ['ChatMarkdownMedia*', 'markdownImages*']],
+    ['markdown.clipboard', 'Copied text keeps its Markdown', ['markdown-clipboard*']],
+    ['markdown.file-links', 'A link to a file in the workspace opens it', ['MarkdownFileLink*'], NO_SHELL],
+  ]),
+  ...area('Composer', [
+    ['composer.editor', 'The message box: rich text as you type, lists, undo, paste, and focus', ['ChatComposer*', 'ComposerSurface*', 'ComposerPromptEditorTiptap*', 'composer-rich-text*', 'composer-logic*', 'composer-markdown-source*', 'composer-list-continuation*', 'composer-undo-grouping*', 'composer-text-direction*', 'composerPlaceholder*', 'composerHandleContext*', 'composerSelection*', 'useComposerSelection*', 'useComposerFocus*', 'composerFocusRedirect*', 'useFocusComposerOnThreadOpen*', 'usePasteToFocusComposer*', 'composerEventScope*', 'composerTypingGuard*', 'useComposerTypingGuard*', 'useComposerMultilinePrompt*', 'ComposerPromptLengthValidation*', 'textPaste*', 'composerInlineTokenPaste*', 'composerShortcuts*']],
+    ['composer.code-blocks', 'Code blocks in the message box, with a language picker', ['composer-code-block*', 'composer-code-languages*', 'ComposerCodeBlock*', 'composerCodeBlockHighlight*']],
+    ['composer.drafts', 'A draft is kept for each thread and survives leaving and coming back', ['composerDraftStore*', 'composerImagePersistence*', 'pendingDraftWork*']],
+    ['composer.send', 'Send, send another way, and see it at once', ['useComposerSend*', 'composerSend.logic*', 'composerSubmission*', 'chatViewSend*', 'ComposerPrimaryActions*', 'useLocalDispatchState*', 'ComposerHeldSendBanner*']],
+    ['composer.stop', 'Stop the agent', ['useForceStopThread*']],
+    ['composer.queue', 'Messages sent while the agent works wait in a queue you can edit or steer', ['QueuedRunsControl*', 'queuedMessageEdit*', 'useQueuedRunEdit*']],
+    ['composer.attachments', 'Attach pictures and files by paste, drop, or pick', ['ComposerAttachmentStrip*', 'composerAttachment*', 'useComposerAttachmentIntake*', 'ComposerImageThumbnail*', 'preparingComposerImages*', 'useComposerImageGroups*', 'useAttachmentPreviewHandoff*', 'SnapShotAttachmentDetails*', 'questionAttachments*']],
+    ['composer.menu', 'A menu opens on / and @ with commands and things to mention', ['ComposerCommandMenu*', 'useComposerMenuItems*', 'useComposerMenuState*', 'composerMenuHighlight*', 'composerCommandKey*', 'composerSlashCommandSearch*', 'useComposerTriggerState*']],
+    ['composer.mentions', 'A mention sits in the text as a chip', ['composer-editor-mentions*', 'composerInlineChip*', 'composerMentionDrag*', 'SkillInlineText*']],
+    ['composer.context', 'Context chips: add a thread or a selection to the message, and undo it', ['ContextChip*', 'contextChipParts*', 'contextPresentationRegistry*', 'ComposerContextLabel*', 'ComposerContextPermissions*', 'composerContextActions*', 'composerContextPresentation*', 'composerContextUndo*', 'useComposerContextImport*', 'composerThreadImport*', 'ThreadContextChip*', 'ThreadChipHoverCard*', 'threadContextDrag*', 'threadContextDrop*', 'ThreadContextDragGhost*']],
+    ['composer.history', 'Arrow up brings back earlier messages', ['composerPromptHistory*']],
+    ['composer.stash', 'Set a draft aside and bring it back', ['ComposerStash*', 'useComposerStash*', 'promptStashStore*']],
+    ['composer.voice', 'Speak a message', ['ComposerSpeechButton*', 'VoiceInput*', 'GlobalVoiceInputIndicator*']],
+    ['composer.suggestion', 'A suggested next message shows as ghost text', ['usePromptSuggestion*']],
+    ['composer.controls', 'The controls under the message box, which fold into one menu when it is narrow', ['ComposerControl.tsx', 'ComposerControlsBar*', 'ComposerFooterControls*', 'CompactComposerControlsMenu*', 'composerFooterLayout*', 'composerControlsOwnership*', 'restingComposerControlsMeasurement*', 'useRestingComposerControlsLayout*', 'useComposerRestingTransition*', 'CollapsedComposerPromptPreview*']],
+    ['composer.mode', 'Pick how much the agent may do alone, and plan mode', ['runtimeModeConfig*']],
+    ['composer.banners', 'Notices above the message box: errors, activity, and what the next send does', ['ComposerBanner*', 'ChatBannerLane*', 'useSystemComposerBanners*', 'ThreadActivityBanners*', 'ThreadErrorBanner*']],
+    ['composer.usage', 'Usage and limits, and what to do when a limit is hit', ['ComposerUsageLimits*', 'UsageLimitRecoveryBanner*', 'useUsageLimitsPanel*', 'ThreadDetailsUsage*']],
+    ['composer.fresh-session', 'Clear the conversation and start a fresh session, or resume one', ['ComposerFreshSession*', 'freshSessionArms*', 'useComposerResume*']],
+    ['composer.feedback', 'Send feedback on an answer', ['ComposerFeedback*', 'FeedbackRequestCard*']],
+    ['composer.read-only', 'A thread you may only read says so where the message box would be', ['ReadOnlyComposerBar*', 'ReadOnlyThreadTimeline*']],
+    ['composer.file-mentions', 'Mention or drop a file or folder from the workspace', ['FileSearchResults*', 'FileTagChip*', 'PierreEntryIcon*', 'WorkspaceEntryIcon*', 'folderDrop*', 'workspaceFileDrop*'], NO_SHELL],
+    ['composer.many-models', 'Send one message to several models at once', ['useMultipleModelSend*', 'composerModelMentions*', 'ModelMentionChip*']],
+  ]),
+  ...area('Asks', [
+    ['asks.approvals', 'The agent asks before it acts, and you allow or deny', ['TimelinePendingApprovalRow*', 'ComposerPendingApprovalActions*', 'ApprovalText*', 'usePendingThreadRequests*']],
+    ['asks.questions', 'The agent asks a question with choices, and you answer in place', ['ComposerPendingUserInputPanel*', 'pendingUserInput*', 'work-log/userInput*']],
+    ['asks.secrets', 'The agent asks for a secret in a private card', ['SecretRequestCard*']],
+    ['asks.push-hooks', 'Approve a push that runs hooks', ['PushHooksApprovalDetails*'], NO_SHELL],
+    ['asks.machines', 'Link another machine, or hand a thread to one', ['LinkRequestCard*', 'HandoffRequestCard*', 'ThreadHandoff*', 'useHandoffProject*'], NO_HOST],
+  ]),
+  ...area('Model', [
+    ['model.picker', 'Pick the model, with search and keys', ['ProviderModelPicker*', 'ModelPickerContent*', 'ModelPickerSidebar*', 'ModelListRow*', 'modelPickerKeys*', 'modelOrdering*', 'modelPickerVisibility*', 'modelSearch*', 'useComposerProviderModel*', 'useApplyThreadModelPick*', 'composerProviderState*']],
+    ['model.effort', 'Pick how hard the model thinks, and its speed', ['ComposerModelEffort*', 'EffortGlyph*', 'TraitsPicker*', 'TraitsSpeed*', 'modelTraits*']],
+    ['model.providers', 'Provider icons, provider status, and sharing with a provider', ['ProviderInstanceIcon*', 'ProviderPackageIcon*', 'ProviderStartingIcon*', 'providerIconUtils*', 'ProviderStatusBanner*', 'ChatGptSharingControl*']],
+  ]),
+  ...area('Thread', [
+    ['thread.view', 'The chat page: the conversation over the message box, and its overlays', ['ChatView*', 'ThreadRouteView*', 'ChatCanvas*', 'chatCanvasLayout*', 'canvasStore*', 'ChatOverlayHosts*', 'TimelineOverlays*', 'threadOverlayRetention*', 'useThreadLifecycle*', 'backgroundThread*']],
+    ['thread.header', 'The header: the thread\'s title and its actions', ['ChatHeader*']],
+    ['thread.new', 'The empty new chat, with its heading over the message box', ['DraftHeroHeadline*', 'draftHeroTransition*', 'useDraftHeroLayoutTransition*', 'TriageDraftHero*']],
+    ['thread.find', 'Find text in a thread, with marks and next and previous', ['ThreadFind*', 'threadFind*', 'useThreadFind*', 'markdownFindContext*']],
+    ['thread.keys', 'Keyboard commands, which a person can rebind', ['keybindings.ts', 'useChatShortcuts*']],
+    ['thread.right-panel', 'A panel beside the chat that opens, closes, and fills the page', ['ChatRightPanel*', 'RightPanelSurfaceContent*', 'useRightPanelActions*', 'PanelLayoutControls*']],
+    ['thread.side-chat', 'A side chat beside the thread, for a question off to one side', ['SideThreadPane*', 'useSideChat*']],
+    ['thread.details', 'The thread\'s details: the agent\'s task list and what the thread holds', ['ThreadDetails{Blocks,Card,Control,ItemsMenu,Panel,Section,Tasks}*', 'threadDetails*']],
+    ['thread.linked', 'Threads link to each other: a parent, its children, and a picker', ['LinkedThread*', 'ThreadLinkPicker*', 'ThreadRelationship*', 'ThreadLineageWorkflowRow*', 'WorkflowOpeningBlock*']],
+    ['thread.share', 'Share a thread with a guest by link', ['GuestShareControls*', 'GuestMessageAttachments*', 'guestMessageStyle*', 'guestShare*']],
+    ['thread.notifications', 'A notice when a thread you are not looking at needs you', ['ThreadNotificationCoordinator*']],
+    ['thread.automations', 'Scheduled tasks that run in the thread', ['ThreadAutomationsPanel*']],
+    ['thread.issues', 'Issues on a tracker, in the thread\'s details', ['ThreadDetailsIssueRows*']],
+    ['thread.pull-requests', 'Pull requests on a repository, in the thread\'s details', ['ThreadDetailsPrRow*', 'usePullRequestDraftThread*'], NO_SHELL],
+    ['thread.repository', 'The thread\'s repository, branch, and changes', ['ThreadRepositorySections*', '*Branch*', 'DiffStatLabel*'], NO_SHELL],
+    ['thread.workspace', 'The thread\'s project folder: its name, moving it, cloning it, and its scripts', ['ThreadWorkspaceDialog*', 'useProjectCloneBanner*', 'useProjectScriptEditing*', 'useProviderWorkspaceSnapshotRefresh*', 'useDraftEnvironmentRouting*', 'DraftHeroProjectHeading*', 'DraftProjectName*', 'ThreadCommandSubtitle*'], NO_SHELL],
+    ['thread.worktrees', 'A git worktree for each thread', ['*Worktree*', '*worktree*'], NO_SHELL],
+    ['thread.terminal', 'A terminal under the chat', ['*Terminal*', '*terminal*'], NO_SHELL],
+    ['thread.servers', 'Local servers the agent started', ['ThreadServersPanel*'], NO_SHELL],
+    ['thread.open-in', 'Open a file in a desktop editor', ['OpenInPicker*'], NO_SHELL],
+    ['thread.machine-load', 'How loaded the host machine is', ['ThreadDetailsMachineLoad*'], NO_HOST],
+    ['thread.app-updates', 'The app and its providers update themselves', ['ComposerServerUpdateStatus*', 'useAutoBalanceUpdateBanner*'], NO_HOST],
+  ]),
+  ...area('Sidebar', [
+    ['sidebar.list', 'The list of threads, with each one\'s state', ['Sidebar.tsx', 'Sidebar.logic*', 'Sidebar.motion*', 'SidebarStageBackdrop*', 'sidebar/SidebarThreadRow*', 'sidebar/SidebarThreadHeader*', 'sidebar/sidebarRowLayout*', 'sidebar/SidebarListMarkers*', 'sidebar/SidebarChrome*', 'sidebar/mainAppLocation*', 'sidebar/routeReveal*', 'sidebar/useThreadIntentPrefetch*', 'ThreadStatusIndicators*']],
+    ['sidebar.select', 'Select several threads, and drag to reorder', ['Sidebar.drag*', 'Sidebar.pointer*', 'Sidebar.shiftGuard*', 'threadSelectionStore*']],
+    ['sidebar.snooze', 'Snooze a thread until later', ['Sidebar.snooze*']],
+    ['sidebar.hover', 'Hover a thread to see what it is about', ['ThreadHoverCard*']],
+    ['sidebar.search', 'Search threads, with the matching words marked', ['ThreadSearchMatch*']],
+    ['sidebar.undo', 'Undo after you archive or delete a thread', ['sidebar/SidebarThreadUndoNotice*']],
+    ['sidebar.drafts', 'Unsent drafts show in the list', ['sidebar/SidebarDraftBlock*']],
+    ['sidebar.projects', 'Threads grouped under project folders', ['sidebar/SidebarProjectFolderHeader*', 'sidebar/SidebarFolderDrop*'], NO_SHELL],
+    ['sidebar.host', 'A warning when the host machine is short of memory', ['sidebar/SidebarHostPressureWarning*', 'sidebar/SidebarThreadHostPressure*'], NO_HOST],
+    ['sidebar.app-updates', 'Update the app and everything it runs', ['sidebar/DesktopUpdateStatusIcon*', 'sidebar/SidebarProviderUpdatePill*', 'sidebar/SidebarUpdate*', 'sidebar/UpdateEverythingDialog*', 'sidebar/updateEverything*', 'sidebar/useUpdateEverything*'], NO_HOST],
+  ]),
+  ...area('Foundation', [
+    ['kit.controls', 'The controls the chat is drawn with: buttons, menus, dialogs, tooltips, and toasts', ['ui/*']],
+    ['kit.motion', 'Height and width that ease when content changes', ['AnimatedHeight*', 'AnimatedWidth*']],
+  ]),
+];

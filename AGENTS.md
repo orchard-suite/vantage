@@ -87,15 +87,23 @@ same pass.
   (`packages/connectors/src/connector.ts`, `packages/publish/src/target.ts`).
   A new source or destination is one file plus fixture tests; never a special
   case in the hub.
-- Sprout's chat is T3 Code's chat, cloned exactly, with every style read from
-  the tokens (VAN-5026). A ported file's first lines name each upstream file
-  it came from: `// upstream: t3code <path>@<full commit>`. Port the same
-  controls and behaviour, swap T3's protocol for the hub's, and move the
-  commit when you port a later change. `bun run t3-sync [--diff]` writes
-  `out/t3-sync/report.md`: what moved upstream since the last run, what is
-  behind, gone, or not ported, and the keyboard and slash commands the clone
-  lacks. What counts as the chat, and each skip with its reason, is
-  `scripts/t3-sync/scope.ts`. T3 Code's MIT notice ships with the clone.
+- Sprout's chat is T3 Code's chat, rewritten here and held to a feature
+  list (VAN-5026): the same controls and behaviour, on this app's stack, the
+  hub's protocol, and the tokens. `scripts/t3-sync/features.ts` is the list:
+  each feature, the upstream files that are its evidence, and each skip with
+  its reason. T3's source is the specification. Read a feature's upstream
+  files before you build it, port its tests as this chat's tests, and port
+  its pure logic as it stands where it imports nothing of T3's own stack. A
+  file's first lines say what it matches and the upstream commit it matched:
+  `// upstream: t3code <feature id>@<full commit>` claims a feature, and
+  `// upstream: t3code <path>@<full commit>` ports one file as it stands.
+  `bun run t3-sync [--diff]` writes `out/t3-sync/report.md`: parity by
+  feature, every upstream commit to a feature we have since the commit it
+  matched, what moved since the last run, and the commands and timeline
+  rows we lack. Judge each commit (a feature to build, a fix that applies
+  here, or not ours), then move the header to the new commit. An upstream
+  file no feature claims is fixed in the list, never left. T3 Code's MIT
+  notice ships with the chat.
 - No em dashes or en dashes in text a person reads: docs, guide, viewer strings.
 
 ## Delivery
