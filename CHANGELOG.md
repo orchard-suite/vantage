@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.197.0](https://github.com/orchard-suite/vantage/compare/v4.196.0...v4.197.0) (2026-12-05)
+
+### Features
+
+* **vantage:** keep catalog approvals, read on event ([21f5867](https://github.com/orchard-suite/vantage/commit/21f5867ce040185558538e4925a990722ba1f5be))
+
 ## [4.196.0](https://github.com/orchard-suite/vantage/compare/v4.195.0...v4.196.0) (2026-12-05)
 
 ### Features
