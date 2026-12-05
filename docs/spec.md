@@ -743,7 +743,23 @@ export interface IndexTarget {
   reads, with its summary. `vantage_bundle`, `GET /api/v1/bundles`, and
   `GET`/`POST /api/v1/bundles/:bundle` list, show, save, add, remove,
   delete, publish an edition, export, join, ask, follow, and leave; each
-  bundle has a page at `/bundles/:bundle`.
+  bundle has a page at `/bundles/:bundle`, and `vantage bundle <act>
+  <bundle>` runs the same acts from a shell.
+- Public sites (VAN-3089): a bundle whose audience names `public`
+  reaches the public only as a static site, a publication with format
+  `site`. Each send passes the site checks first and ships nothing when
+  one finds anything. Each send keeps a manifest: every file it sent, by
+  hash, and each document as drawn, by the hash of what it was drawn
+  from, so the next send draws only what changed and sends the whole
+  site; the destination takes only the files it lacks, and the send
+  takes effect at once. A steward acts on the site through the same
+  verb, from the bundle's page, `vantage_bundle`, or `vantage bundle`:
+  `site` shows each site, its sends, and its holds; `pull` takes a
+  workspace, a document, or a page off every site at once and holds it
+  off through every later send until `release`; `dark` replaces one site
+  with a page that says it is down and stops its sends; `back` sends an
+  earlier send again, less what is held, and lights a dark site. Each
+  act is audited.
 - Scopes (VAN-3017): the organization's tree of owners. A scope has one
   parent, a kind in the estate's own word (organization, division,
   department, team, program), a steward, and facets. The hub never invents

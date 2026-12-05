@@ -80,6 +80,14 @@ shape, no document that failed to draw, and the estate's own (the hub's
 stewards' notice say what failed and where. Fix the document, or take it
 out of the bundle, and run again.
 
+A steward acts on a live site with `vantage_bundle` (or the bundle's
+page, or `vantage bundle <act> <bundle>`): `site` lists each site, its
+sends, and what is held; `pull` with an address (a workspace, a
+document, or `ws/doc/pages/x.md`) takes it off at once and keeps it off
+until `release`; `dark` takes the site down to one page; `back` sends
+the send before the last again, or the one `manifest` names, less what
+is held. A send draws only the documents that changed.
+
 ## SharePoint note
 
 Modern SharePoint does not run script from uploaded HTML. Publish images and

@@ -90,6 +90,8 @@ export interface RunContext extends Omit<TargetContext, 'config'> {
   /** Checks a site passes besides the built-in ones (SITE_CHECKS). */
   readonly checks?: readonly Check[];
   readonly hub?: string;
+  /** Sends without the checks: a steward's pull, dark, or back, which sends only what passed before, less what is held. */
+  readonly unchecked?: boolean;
 }
 
 export async function runPublication(
@@ -105,8 +107,9 @@ export async function runPublication(
   ctx.log.info('publication start', { id: pub.id, document: pub.document, target: pub.target, formats: pub.formats, trigger: pub.trigger.kind, audience: pub.audience });
   const artifacts = await produce({ publication: pub, stamp });
   ctx.log.info('artifacts produced', { id: pub.id, count: artifacts.length, bytes: artifacts.reduce((a, x) => a + x.bytes.byteLength, 0) });
-  if (pub.site) await runChecks([...SITE_CHECKS, ...(ctx.checks ?? [])], artifacts, { site: pub.site.url, hub: ctx.hub, log: ctx.log });
-  const { checks: _checks, hub: _hub, ...targetCtx } = ctx;
+  if (pub.site && !ctx.unchecked) await runChecks([...SITE_CHECKS, ...(ctx.checks ?? [])], artifacts, { site: pub.site.url, hub: ctx.hub, log: ctx.log });
+  if (ctx.unchecked) ctx.log.info('publication unchecked', { id: pub.id });
+  const { checks: _checks, hub: _hub, unchecked: _unchecked, ...targetCtx } = ctx;
   const result = await target.publish({ ...targetCtx, config }, artifacts);
   ctx.log.info('publication end', { id: pub.id, written: result.written.length, skipped: result.skipped.length });
   return result;

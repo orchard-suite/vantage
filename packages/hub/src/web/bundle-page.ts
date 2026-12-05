@@ -16,6 +16,8 @@ import { documentsIn } from '../bundles/contents.ts';
 import { bundleBySlug, listedInLibrary, membersOf, readableBundles, stewards, type Audience, type BundleRow, type Person } from '../bundles/repo.ts';
 import { calendarDay, dayOf } from '../day.ts';
 import { sharedItems } from '../bundles/items.ts';
+import { siteStates, type SiteState } from '../bundles/site-acts.ts';
+import { holdsOf, type Hold } from '../publishing/site-holds.ts';
 
 /** Where a person stands with a bundle. */
 export type BundleStanding = 'steward' | 'joined' | 'reader' | 'asked' | 'outside';
@@ -41,6 +43,9 @@ export interface BundleModel {
   readonly editions: readonly { readonly edition: number; readonly note: string; readonly at: Date }[];
   /** For a steward: who asked to read it. */
   readonly asked: readonly { readonly email: string; readonly note: string }[];
+  /** For a steward: its public sites, their last sends, and what is held off them (VAN-3089). */
+  readonly sites: readonly SiteState[];
+  readonly holds: readonly Hold[];
 }
 
 export const bundleHref = (slug: string): string => `/bundles/${encodeURIComponent(slug)}`;
@@ -112,6 +117,8 @@ export async function bundleModel(ctx: AppContext, p: Principal, slug: string): 
     others,
     editions,
     asked,
+    sites: standing === 'steward' ? await siteStates(ctx, b.id, 5) : [],
+    holds: standing === 'steward' ? await holdsOf(ctx.db, b.id) : [],
   };
 }
 
@@ -149,13 +156,36 @@ export function bundleHtml(m: BundleModel): string {
   const editions = m.editions.length ? `<section><h2>Editions</h2><ul>${m.editions.map((e) => `<li><a href="/api/v1/bundles/${encodeURIComponent(b.slug)}/archive?edition=${e.edition}" download>Edition ${e.edition}</a> <span>${escapeHtml(calendarDay(dayOf(e.at)))}${e.note ? `: ${escapeHtml(e.note)}` : ''}</span></li>`).join('')}</ul></section>` : '';
   const asked = m.asked.length ? `<section><h2>Asked to read it</h2><ul>${m.asked.map((a) => `<li>${escapeHtml(a.email)}${a.note ? `<span>: ${escapeHtml(a.note)}</span>` : ''}</li>`).join('')}</ul><p class="bd-for">Add them to its audience to let them in.</p></section>` : '';
   const side = `<aside class="bd-side" aria-label="About this bundle"><section><h2>Stewards</h2>${list(m.stewards)}</section><section><h2>Audience</h2>${list(m.audience)}</section>${editions}${asked}</aside>`;
-  return `<div class="bundlepage">${head}<div class="bd-body"><div class="bd-main">${about}${held}</div>${side}</div><p class="work-error" role="alert" hidden></p></div>`;
+  return `<div class="bundlepage">${head}<div class="bd-body"><div class="bd-main">${about}${held}${sitesHtml(m)}</div>${side}</div><p class="work-error" role="alert" hidden></p></div>`;
+}
+
+/** For a steward: each public site, its last sends to go back to, what is held off, and the acts. */
+function sitesHtml(m: BundleModel): string {
+  if (!m.sites.length) return '';
+  const act = (a: string, label: string, data: Record<string, string> = {}): string => `<button type="button" class="btn sm" data-bundle-act="${a}"${Object.entries(data).map(([k, v]) => ` data-${k}="${escapeHtml(v)}"`).join('')}>${escapeHtml(label)}</button>`;
+  const sites = m.sites
+    .map((s) => {
+      const url = s.pub.site?.url ?? '';
+      const state = s.dark ? '<span class="pill">Dark</span>' : s.sends.length ? '<span class="pill">Live</span>' : '<span class="pill">Never sent</span>';
+      const sends = s.sends.length
+        ? `<ul class="bd-sends">${s.sends.map((x, i) => `<li><span>${escapeHtml(calendarDay(dayOf(x.created_at)))}, ${escapeHtml(x.act)}${x.recipe ? `, ${plural(x.recipe.documents.length, 'document')}` : ''}</span>${i > 0 && x.recipe ? act('back', 'Go back to this', { site: s.pub.id, manifest: x.id }) : ''}</li>`).join('')}</ul>`
+        : '';
+      const run = s.pub.last_run?.status === 'failed' ? `<p class="bd-for">The last send failed: ${escapeHtml(s.pub.last_run.error ?? 'see its runs')}</p>` : '';
+      return `<li class="bd-site"><div class="bd-site-h"><a href="${escapeHtml(url)}" rel="noopener">${escapeHtml(url || s.pub.name)}</a>${state}<span class="bd-site-acts">${s.dark ? act('back', 'Light it again', { site: s.pub.id }) : act('dark', 'Take it down', { site: s.pub.id })}</span></div>${run}${sends}</li>`;
+    })
+    .join('');
+  const holds = m.holds.length ? `<ul class="bd-sends">${m.holds.map((h) => `<li><span>${escapeHtml(h.address)}</span>${act('release', 'Release', { address: h.address })}</li>`).join('')}</ul>` : '<p class="bd-for">Nothing is held off.</p>';
+  return `<section aria-labelledby="bd-s"><h2 id="bd-s">Public site</h2><ul class="bd-sites">${sites}</ul><h3>Held off the site</h3>${holds}<p>${act('pull', 'Pull something off')}</p><p class="bd-for">A pull takes a workspace, a document, or a page off at once, and keeps it off until you release it.</p></section>`;
 }
 
 /** Each act posts to the bundle's route and reloads the page. */
 export const BUNDLE_SCRIPT = `(function(){var box=document.querySelector('[data-bundle]');if(!box)return;var slug=box.getAttribute('data-bundle'),err=document.querySelector('.bundlepage .work-error');
-box.addEventListener('click',function(e){var b=e.target.closest('[data-bundle-act]');if(!b)return;e.preventDefault();b.disabled=true;var act=b.getAttribute('data-bundle-act'),note=act==='ask'?(prompt('A note for the stewards (optional)')||''):'';
-vtSend('POST','/api/v1/bundles/'+encodeURIComponent(slug),{act:act,note:note}).then(function(){location.reload()}).catch(function(x){b.disabled=false;err.textContent=(x&&x.message)||'That did not work; try again.';err.hidden=false})})})();`;
+document.querySelector('.bundlepage').addEventListener('click',function(e){var b=e.target.closest('[data-bundle-act]');if(!b)return;e.preventDefault();var act=b.getAttribute('data-bundle-act'),body={act:act};
+if(act==='ask')body.note=prompt('A note for the stewards (optional)')||'';
+if(act==='pull'){var a=prompt('What to take off: a workspace, a document, or a page (shop, shop/guide, shop/guide/pages/x.md)');if(!a)return;body.address=a.trim()}
+if(act==='dark'&&!confirm('Take the site down? One page will say it is down until you light it again.'))return;
+['site','manifest','address'].forEach(function(k){var v=b.getAttribute('data-'+k);if(v)body[k]=v});b.disabled=true;
+vtSend('POST','/api/v1/bundles/'+encodeURIComponent(slug),body).then(function(){location.reload()}).catch(function(x){b.disabled=false;err.textContent=(x&&x.message)||'That did not work; try again.';err.hidden=false})})})();`;
 
 export const BUNDLE_CSS = `
 .lbund .lstar-h>svg{color:var(--muted);fill:none}
@@ -169,4 +199,12 @@ export const BUNDLE_CSS = `
 .bd-side ul,.bd-others{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:var(--fs-s)}
 .bd-side li span{color:var(--muted)}
 .bd-others{margin-top:10px;color:var(--muted)}
+.bundlepage h3{margin:14px 0 6px;font:590 var(--fs-s)/1.3 var(--font);color:var(--muted)}
+.bd-sites,.bd-sends{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:var(--fs-s)}
+.bd-site{border:1px solid var(--line);border-radius:var(--r-m);padding:10px 12px}
+.bd-site-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bd-site-acts{margin-left:auto}
+.bd-sends{margin-top:8px}
+.bd-sends li{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bd-sends li span{color:var(--muted)}
 `;
