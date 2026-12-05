@@ -1,8 +1,8 @@
 /**
  * Where an item's events and its current state are written, in one
- * transaction (VAN-3006, VAN-3007). An append takes the
- * organization's feed lock, so positions commit in the order they were
- * handed out; answers a write sent twice with the line it answered the first
+ * transaction (VAN-3006, VAN-3007). An append marks where its write
+ * starts, so a feed reader stops before it until it commits (VAN-3120);
+ * answers a write sent twice with the line it answered the first
  * time; folds the event into the state; and writes the state, its links, and
  * who it names, with the event's copy for the estate's broker. Nothing
  * else writes these tables.
@@ -21,6 +21,7 @@ import type { Footing } from './footing.ts';
 import type { Tick } from './criteria.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { toOutbox } from '../events/outbox.ts';
+import { openWrite, VersionConflict } from './feed.ts';
 import { itemOutboxEvent } from '../events/item-events.ts';
 
 /**
@@ -111,11 +112,6 @@ interface ItemRow {
 }
 
 const iso = (d: Date | string): string => (d instanceof Date ? d.toISOString() : new Date(d).toISOString());
-
-/** Serializes the organization's appends, so the feed's positions commit in order. */
-export async function lockFeed(tx: Db, orgId: string): Promise<void> {
-  await tx.query("select pg_advisory_xact_lock(hashtext('vantage.items.' || $1))", [orgId]);
-}
 
 /**
  * The answer a write with this key already gave, when one did. A key is the
@@ -238,24 +234,32 @@ function peopleOf(before: ItemState | undefined, after: ItemState, named: readon
  * comments and files) writes them once, not once per event.
  */
 export class PendingStates {
-  private readonly items = new Map<string, { state: ItemState; fresh: boolean; named: readonly Named[] }>();
-  keep(state: ItemState, fresh: boolean, named: readonly Named[]): void {
-    this.items.set(state.id, { state, fresh: this.items.get(state.id)?.fresh ?? fresh, named });
+  private readonly items = new Map<string, { state: ItemState; read: number | undefined; named: readonly Named[] }>();
+  /** Keeps an item's newest state over the version this transaction first read of it. */
+  keep(state: ItemState, read: number | undefined, named: readonly Named[]): void {
+    const first = this.items.get(state.id);
+    this.items.set(state.id, { state, read: first ? first.read : read, named });
   }
   /** Writes each item's last state; call before anything reads the rows back. */
   async flush(tx: Db): Promise<void> {
-    for (const { state, fresh, named } of this.items.values()) {
-      await writeState(tx, state, fresh);
+    for (const { state, read, named } of this.items.values()) {
+      await writeState(tx, state, read);
       await writeNamed(tx, state.id, named);
     }
     this.items.clear();
   }
 }
 
-/** Appends one event and writes the state it folds to, or keeps it in `pending` to write with the rest. Call inside a transaction that holds the feed lock. */
+/**
+ * Appends one event and writes the state it folds to, or keeps it in
+ * `pending` to write with the rest. `before` is read with its row locked
+ * (`stateById(tx, id, true)`); a state another write moved in between is
+ * refused as a version conflict, which `itemTransaction` tries again.
+ */
 export async function append(tx: Db, input: AppendInput, pending?: PendingStates): Promise<ItemState> {
   // Counted against its source, and a new item against its workspace; past a limit this refuses, before anything is written (VAN-3107).
   wrote(input.data.type === 'created' ? input.data.workspaceId : undefined);
+  await openWrite(tx);
   const id = ulid();
   const kindId = input.data.type === 'created' ? input.data.kindId : input.before!.kindId;
   const row = (
@@ -268,9 +272,9 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
   const event: ItemEvent = { position: Number(row.position), id, itemId: input.itemId, at: iso(row.at), data: input.data, by: input.actor.kind };
   const after = fold(input.before, event, input.orgId);
   const named = input.named(after);
-  if (pending) pending.keep(after, input.before === undefined, named);
+  if (pending) pending.keep(after, input.before?.events, named);
   else {
-    await writeState(tx, after, input.before === undefined);
+    await writeState(tx, after, input.before?.events);
     await writeNamed(tx, after.id, named);
   }
   // The estate's broker hears of it once this transaction commits (VAN-6002).
@@ -317,16 +321,18 @@ export async function indexWorkspaceItems(db: Db, workspaceId: string, on: boole
   await db.query(`update item_rows set search = ${on ? searchSql('title', 'key', 'labels', 'body_id') : 'null'} where workspace_id = $1`, [workspaceId]);
 }
 
-async function writeState(tx: Db, s: ItemState, fresh: boolean): Promise<void> {
+/** Writes an item's row: a new one when `read` is undefined, otherwise over the version (its count of events) the write read. */
+async function writeState(tx: Db, s: ItemState, read: number | undefined): Promise<void> {
   const values = [s.id, s.orgId, s.kindId, s.workspaceId, s.number, s.key, s.ref, s.title, s.state, s.class, s.askerId, JSON.stringify(s.holders), JSON.stringify(s.labels), s.revision, s.bodyId, parentOf(s), s.position, s.events, s.notes, s.files, s.stateSince, s.createdAt, s.updatedAt, s.claim?.userId ?? null, s.claim?.until ?? null, s.runs, s.rank, s.claim?.agentId ?? null, s.claim?.run ?? null, s.owner?.kind ?? null, s.owner?.id ?? null, s.delegate?.agentId ?? null, s.delegate?.userId ?? null, s.delegate?.by ?? null, s.scope, JSON.stringify(s.workedBy), JSON.stringify(s.watchers), s.began, s.attested, s.askerAgent, s.submitted ? JSON.stringify(s.submitted) : null, s.enteredFrom, JSON.stringify(s.workedIn), s.grade, s.resume?.agentId ?? null, s.resume?.run ?? null, s.resume?.until ?? null, s.live ? JSON.stringify(s.live) : null, s.discarded ? JSON.stringify(s.discarded) : null, s.footing ? JSON.stringify(s.footing) : null, JSON.stringify(s.ticks)];
   const search = searchSql('$8', '$6', '$13::jsonb', '$15');
-  if (fresh) {
+  if (read === undefined) {
     await tx.query(`insert into item_rows (id, org_id, kind_id, workspace_id, number, key, ref, title, state, class, asker_id, holders, labels, revision, body_id, parent_id, position, events, notes, files, state_since, created_at, updated_at, claim_user, claim_until, runs, rank, claim_agent, claim_run, owner_kind, owner_id, delegated_agent, delegated_user, delegated_by, scope, worked_by, watchers, began, attested, asker_agent, submitted, entered_from, worked_in, grade, resume_agent, resume_run, resume_until, live, discarded, footing, ticks, search) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45, $46, $47, $48, $49, $50, $51, ${search})`, values);
   } else {
-    await tx.query(
-      `update item_rows set kind_id = $3, workspace_id = $4, number = $5, key = $6, ref = $7, title = $8, state = $9, class = $10, asker_id = $11, holders = $12, labels = $13, revision = $14, body_id = $15, parent_id = $16, position = $17, events = $18, notes = $19, files = $20, state_since = $21, created_at = $22, updated_at = $23, claim_user = $24, claim_until = $25, runs = $26, rank = $27, claim_agent = $28, claim_run = $29, owner_kind = $30, owner_id = $31, delegated_agent = $32, delegated_user = $33, delegated_by = $34, scope = $35, worked_by = $36, watchers = $37, began = $38, attested = $39, asker_agent = $40, submitted = $41, entered_from = $42, worked_in = $43, grade = $44, resume_agent = $45, resume_run = $46, resume_until = $47, live = $48, discarded = $49, footing = $50, ticks = $51, search = ${search} where id = $1 and org_id = $2`,
-      values,
+    const written = await tx.query(
+      `update item_rows set kind_id = $3, workspace_id = $4, number = $5, key = $6, ref = $7, title = $8, state = $9, class = $10, asker_id = $11, holders = $12, labels = $13, revision = $14, body_id = $15, parent_id = $16, position = $17, events = $18, notes = $19, files = $20, state_since = $21, created_at = $22, updated_at = $23, claim_user = $24, claim_until = $25, runs = $26, rank = $27, claim_agent = $28, claim_run = $29, owner_kind = $30, owner_id = $31, delegated_agent = $32, delegated_user = $33, delegated_by = $34, scope = $35, worked_by = $36, watchers = $37, began = $38, attested = $39, asker_agent = $40, submitted = $41, entered_from = $42, worked_in = $43, grade = $44, resume_agent = $45, resume_run = $46, resume_until = $47, live = $48, discarded = $49, footing = $50, ticks = $51, search = ${search} where id = $1 and org_id = $2 and events = $52 returning id`,
+      [...values, read],
     );
+    if (!written.length) throw new VersionConflict(s.id);
   }
   await tx.query('delete from item_links where item_id = $1', [s.id]);
   for (const l of s.links) await tx.query('insert into item_links (item_id, rel, target, share) values ($1, $2, $3, $4)', [s.id, l.rel, l.target, l.share ?? null]);
@@ -425,9 +431,10 @@ export async function keptLog(db: Db, itemId: string): Promise<KeptEvent[]> {
  * each event is appended as it was, with its id, its time, and who made
  * it, and the one fold turns them into the state, written once. It is
  * history arriving, not a change, so the broker and the routines hear
- * nothing of it. Call inside a transaction that holds the feed lock.
+ * nothing of it. 
  */
 export async function restore(tx: Db, orgId: string, itemId: string, events: readonly KeptEvent[], named: (after: ItemState) => readonly Named[]): Promise<ItemState> {
+  await openWrite(tx);
   let state: ItemState | undefined;
   for (const e of events) {
     const kindId = e.data.type === 'created' ? e.data.kindId : state?.kindId;
@@ -441,7 +448,7 @@ export async function restore(tx: Db, orgId: string, itemId: string, events: rea
     state = fold(state, { position: Number(row.position), id: e.id, itemId, at: iso(row.at), data: e.data, by: e.actorKind }, orgId);
   }
   if (!state) throw new Error(`item ${itemId} has no events`);
-  await writeState(tx, state, true);
+  await writeState(tx, state, undefined);
   await writeNamed(tx, state.id, named(state));
   await tx.notify(channelName(KIND_CHANNEL_PREFIX, state.kindId), '{"items":true}');
   return state;

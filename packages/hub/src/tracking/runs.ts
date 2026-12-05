@@ -23,6 +23,7 @@ import { parseReleaseTarget } from './commit-target.ts';
 import type { EventData, RunRecord } from './state.ts';
 import type { HandOut } from './handout.ts';
 import { RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
+import { feedBound } from './feed.ts';
 
 /** The most runs one read of a window lists; the answer names the call that reads on. */
 export const RUNS_PAGE = 20;
@@ -329,9 +330,11 @@ export async function runWhole(ctx: AppContext, p: Principal, id: string, opts: 
   const limit = opts.after !== undefined ? RUN_EVENTS_PAGE : RUN_EVENTS;
   const own = `e.org_id = $1 and e.run = $2 and e.actor_id is not distinct from $3 and ${TIME_SEEN('e', 4)}`;
   const seen = await timeSeenBy(ctx.dbRead, readerOf(p));
+  // A page stops before the oldest write still open, so the next page never skips an event that commits late (VAN-3120).
+  const bound = await feedBound(ctx.db);
   const events = await ctx.dbRead.query<{ position: string; at: Date; key: string; type: EventData['type']; data: EventData; renewals: Renewals | null }>(
     `select e.position, e.at, i.key, e.type, e.data, ${RENEWALS_SQL('e')} as renewals from item_events e join items i on i.id = e.item_id
-      where ${own} and ${UNRENEWED_SQL('e')} and ${vis.sql}${opts.after !== undefined ? ` and e.position > ${Number(opts.after)}` : ''} order by e.position limit ${limit + 1}`,
+      where ${own} and ${UNRENEWED_SQL('e')} and ${vis.sql}${opts.after !== undefined ? ` and e.position > ${Number(opts.after)}` : ''} and e.position <= ${bound} order by e.position limit ${limit + 1}`,
     [p.orgId, id, run.user_id, seen, ...vis.params],
   );
   const counted = await maybe<{ n: string | number }>(ctx.dbRead, `select count(*) as n from item_events e join items i on i.id = e.item_id where ${own} and ${UNRENEWED_SQL('e')} and ${vis.sql}`, [p.orgId, id, run.user_id, seen, ...vis.params]);

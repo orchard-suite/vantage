@@ -9,9 +9,10 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { kindByPrefix, startState } from '../tracking/kinds.ts';
-import { append, lockFeed, type Actor } from '../tracking/store.ts';
+import { append, type Actor } from '../tracking/store.ts';
 import { membersOf, namedBy } from '../tracking/gate.ts';
 import { personByAddress } from '../auth/people.ts';
+import { holdSubject } from '../tracking/feed.ts';
 
 /** One thing the hub asks an agent or a steward to look at. */
 export interface Filing {
@@ -34,7 +35,8 @@ export async function fileChecks(tx: Db, orgId: string, prefix: string | undefin
   if (!prefix || !filings.length) return [];
   const kind = await kindByPrefix(tx, orgId, prefix);
   if (!kind) return [];
-  await lockFeed(tx, orgId);
+  // One filing pass of this kind at a time, so two never file the same subject.
+  await holdSubject(tx, orgId, kind.id, 'checks');
   const def = kind.definition;
   const members = await membersOf(tx, orgId, def);
   const out: string[] = [];

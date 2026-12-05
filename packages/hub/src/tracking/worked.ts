@@ -27,7 +27,7 @@ import { loadStored } from '../documents/model.ts';
 import type { ImportMap } from '../documents/model.ts';
 import { classOf, type KindDef, type KindRow } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
-import { append, HUB, lockFeed, stateById } from './store.ts';
+import { append, HUB, stateById } from './store.ts';
 import { noticeWrite, type Appended } from './notify-items.ts';
 import type { AppContext } from '../context.ts';
 import type { ItemState } from './state.ts';
@@ -36,6 +36,7 @@ import { isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, par
 import { deliverySteps, hasDeliveryPath, stillCarried, type Step } from './delivery.ts';
 import type { EvidenceContext } from './evidence.ts';
 import { parseTicket, ticketState } from './tickets.ts';
+import { itemTransaction, lockItems } from './feed.ts';
 
 /** Whether the hub moves items of this kind from their proof. */
 export function isWorked(def: KindDef): boolean {
@@ -310,10 +311,10 @@ export async function tellReworked(ctx: AppContext, told: readonly Appended[]): 
 /** Works out these items again in a transaction of their own, then tells the people each move names. */
 async function reworkAlone(ctx: AppContext, orgId: string, ids: (tx: Db) => Promise<string[]>): Promise<string[]> {
   const told: Appended[] = [];
-  const moved = await ctx.db.transaction(async (tx) => {
+  const moved = await itemTransaction(ctx.db, async (tx) => {
     const which = await ids(tx);
     if (!which.length) return [];
-    await lockFeed(tx, orgId);
+    await lockItems(tx, which);
     return rework(tx, orgId, which, told);
   });
   await tellReworked(ctx, told);

@@ -8,9 +8,10 @@
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { kindByPrefix, kindsIn, type KindRow } from '../tracking/kinds.ts';
-import { keptLog, lockFeed, restore, type KeptEvent } from '../tracking/store.ts';
+import { keptLog, restore, type KeptEvent } from '../tracking/store.ts';
 import { membersOf, namedBy } from '../tracking/gate.ts';
 import { HUB_DIR, idTaken, insertRow, rowsOf, toJson, type Json, type JsonRow, type KeptLine, type People } from './rows.ts';
+import { itemTransaction } from '../tracking/feed.ts';
 
 const DIR = `${HUB_DIR}/items/`;
 
@@ -108,8 +109,7 @@ async function placeItem(ctx: AppContext, orgId: string, workspaceId: string, ki
   const members = await membersOf(db, orgId, kind.definition);
   const stored: string[] = [];
   try {
-    await db.transaction(async (tx) => {
-      await lockFeed(tx, orgId);
+    await itemTransaction(db, async (tx) => {
       for (const b of item.bodies) await insertRow(tx, 'item_bodies', { ...b, item_id: item.id });
       for (const f of item.files) {
         const bytes = entries[`${folder}${item.key}/files/${String(f['id'])}`];

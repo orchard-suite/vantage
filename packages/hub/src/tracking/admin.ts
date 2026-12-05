@@ -16,10 +16,11 @@ import { requireApp } from './apps.ts';
 import { findItem } from './access.ts';
 import { kindByPrefix } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
-import { answered, append, lockFeed, stateById } from './store.ts';
+import { answered, append, stateById } from './store.ts';
 import type { EventData } from './state.ts';
 import { blank } from './blank.ts';
 import { actorOf, type WriteAnswer } from './write.ts';
+import { itemTransaction } from './feed.ts';
 
 /** Saves a kind's file: the document that holds the kind, made or changed. A module loads only its own kinds, into its own workspace. */
 export async function loadKind(ctx: AppContext, p: Principal, prefix: string, yaml: string, workspace: string | undefined): Promise<{ status: string; line: string }> {
@@ -65,8 +66,7 @@ export async function erase(ctx: AppContext, p: Principal, ref: string, reason: 
   const f = await findItem(ctx, p, ref);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   const files = await ctx.db.query<{ blob_key: string }>('select blob_key from item_files where item_id = $1', [f.item.id]);
-  const out = await ctx.db.transaction(async (tx) => {
-    await lockFeed(tx, p.orgId);
+  const out = await itemTransaction(ctx.db, async (tx) => {
     const prior = await answered(tx, p.orgId, key, p.userId);
     if (prior) return { status: 'repeat' as const, line: prior.answer, key: prior.key };
     const before = (await stateById(tx, f.item.id, true))!;

@@ -19,6 +19,7 @@ import { sizeWeight } from './flow.ts';
 import { waitsOnPerson, waitsOnProof } from '../tracking/worked.ts';
 import type { KindDef } from '../tracking/kinds.ts';
 import { inService } from '../in-service.ts';
+import { feedHead } from '../tracking/feed.ts';
 
 
 const ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base', '')";
@@ -126,11 +127,6 @@ export async function statedCapacity(_db: Db, _orgId: string): Promise<Map<strin
   return new Map();
 }
 
-/** The feed's last position for an organization: a forecast made at it is current until another event lands. */
-async function feedAt(db: Db, orgId: string): Promise<number> {
-  return Number((await maybe<{ p: string | number | null }>(db, 'select max(position) as p from item_events where org_id = $1', [orgId]))?.p ?? 0);
-}
-
 const memo = new WeakMap<Db, Map<string, { position: number; day: string; version: string; forecast: Forecast }>>();
 
 /**
@@ -141,7 +137,7 @@ const memo = new WeakMap<Db, Map<string, { position: number; day: string; versio
  */
 export async function forecastOf(db: Db, orgId: string, now = new Date(), version = HUB_VERSION): Promise<Forecast> {
   const day = dayOf(now);
-  const position = await feedAt(db, orgId);
+  const position = await feedHead(db, orgId);
   const mine = memo.get(db) ?? memo.set(db, new Map()).get(db)!;
   const hit = mine.get(orgId);
   if (hit && hit.position === position && hit.day === day && hit.version === version) return hit.forecast;

@@ -11,8 +11,9 @@ import type { Db } from '../db/db.ts';
 import { DROP, type KindDef, type KindRow } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { checkLabels } from './labels.ts';
-import { append, lockFeed, stateById, type Actor } from './store.ts';
+import { append, stateById, type Actor } from './store.ts';
 import type { LabelValue } from './state.ts';
+import { lockItems } from './feed.ts';
 
 /** The most keys a refusal names; the rest are counted. */
 const NAMED_MAX = 5;
@@ -55,7 +56,7 @@ export async function relabelItems(tx: Db, orgId: string, kind: Pick<KindRow, 'i
   if (!gone.length) return 0;
   const ids = await tx.query<{ id: string }>('select id from items where kind_id = $1 and labels ?| $2::text[] order by number', [kind.id, gone]);
   if (!ids.length) return 0;
-  await lockFeed(tx, orgId);
+  await lockItems(tx, ids.map((r) => r.id));
   const members = await membersOf(tx, orgId, def);
   for (const { id } of ids) {
     const s = await stateById(tx, id, true);

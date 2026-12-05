@@ -15,7 +15,7 @@ import { randomId } from '../crypto.ts';
 import { dayOf } from '../day.ts';
 import { membersOf, namedBy } from '../tracking/gate.ts';
 import { kindById, startState, type KindRow } from '../tracking/kinds.ts';
-import { append, lockFeed, stateById } from '../tracking/store.ts';
+import { append, stateById } from '../tracking/store.ts';
 import { HUB } from '../tracking/store.ts';
 import { defaultsFor } from '../tracking/owner.ts';
 import { saveBody } from '../tracking/write.ts';
@@ -23,6 +23,7 @@ import { noticeWrite, type Appended } from '../tracking/notify-items.ts';
 import { clip } from '../tracking/notices.ts';
 import { TITLE_MAX, type EventData } from '../tracking/state.ts';
 import { fingerprint, type Detector, type Finding } from './detector.ts';
+import { itemTransaction, holdSubject } from '../tracking/feed.ts';
 
 const ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base')";
 
@@ -103,8 +104,7 @@ async function reword(ctx: AppContext, orgId: string, detector: Detector, f: Fin
   const title = clip(f.title, TITLE_MAX);
   const body = findingBody(detector, f, by, today, open.key);
   if (open.title === title && unstamped(open.text ?? '') === unstamped(body)) return false;
-  return ctx.db.transaction(async (tx) => {
-    await lockFeed(tx, orgId);
+  return itemTransaction(ctx.db, async (tx) => {
     const s = await stateById(tx, open.id, true);
     if (!s || s.class !== 'not-started') return false;
     const kind = await kindById(tx, s.kindId);
@@ -139,9 +139,9 @@ export async function raiseFindings(ctx: AppContext, orgId: string, detector: De
     const id = randomId();
     const start = startState(def);
     const title = clip(f.title, TITLE_MAX);
-    const made = await ctx.db.transaction(async (tx) => {
-      await lockFeed(tx, orgId);
-      // A second run that raced this one finds it filed under the lock.
+    const made = await itemTransaction(ctx.db, async (tx) => {
+      // A second run that raced this one finds it filed once it holds the subject.
+      await holdSubject(tx, orgId, detector.id, clip(f.subject, 200));
       if (!(await wanted(tx, orgId, detector.id, f.subject, fp))) return undefined;
       const number = Number((await tx.query<{ number: number }>('update item_kinds set next_number = next_number + 1 where id = $1 returning next_number - 1 as number', [kind.id]))[0]!.number);
       const key = `${kind.prefix}-${number}`;

@@ -23,6 +23,8 @@ export class Person {
   constructor(
     readonly hub: string,
     readonly email: string,
+    /** Sets this door's idempotency keys apart from another door of the same person's. */
+    private readonly keys = email,
   ) {}
   private seq = 0;
 
@@ -34,7 +36,7 @@ export class Person {
         'x-forwarded-email': this.email,
         origin: this.hub,
         'content-type': 'application/json',
-        'idempotency-key': `bench-${this.email}-${++this.seq}`,
+        'idempotency-key': `bench-${this.keys}-${++this.seq}`,
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
@@ -58,7 +60,7 @@ export class Person {
   async batch(actions: readonly Record<string, unknown>[]): Promise<{ status: string; key?: string; line: string }[]> {
     const out: { status: string; key?: string; line: string }[] = [];
     for (let i = 0; i < actions.length; i += 100) {
-      const chunk = actions.slice(i, i + 100).map((a) => ({ ...a, key: `bench-${this.email}-${++this.seq}` }));
+      const chunk = actions.slice(i, i + 100).map((a) => ({ ...a, key: `bench-${this.keys}-${++this.seq}` }));
       out.push(...(await this.call<{ results: { status: string; key?: string; line: string }[] }>('POST', '/items/batch', { actions: chunk })).results);
     }
     return out;

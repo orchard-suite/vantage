@@ -14,7 +14,7 @@ import type { Changes } from '@vantage/connectors';
 import { maybe } from '../db/db.ts';
 import { attests, membersOf, namedBy } from './gate.ts';
 import { classOf, type KindRow } from './kinds.ts';
-import { append, HUB, lockFeed, stateById } from './store.ts';
+import { append, HUB, stateById } from './store.ts';
 import type { ItemState } from './state.ts';
 import type { AppContext } from '../context.ts';
 import type { Appended } from './notify-items.ts';
@@ -22,6 +22,7 @@ import { carrierTarget, commitPrefix, commitTarget, releaseTarget, verifiedTarge
 import { dependents, rework, tellReworked } from './worked.ts';
 import { hasDeliveryPath } from './delivery.ts';
 import { inService } from '../in-service.ts';
+import { itemTransaction, lockItems } from './feed.ts';
 
 export interface CommitLinks {
   /** One line per link made: the item and the commit. */
@@ -72,11 +73,11 @@ export interface HubNote {
  */
 export async function proveItems(ctx: AppContext, orgId: string, proofs: ReadonlyMap<string, readonly CommitProof[]>, notes: readonly HubNote[] = []): Promise<{ linked: string[]; moved: string[] }> {
   const told: Appended[] = [];
-  const out = await ctx.db.transaction(async (tx) => {
-    await lockFeed(tx, orgId);
+  const out = await itemTransaction(ctx.db, async (tx) => {
     const linked: string[] = [];
     const touched: string[] = [];
     const ids = [...new Set([...proofs.keys(), ...notes.map((n) => n.itemId)])];
+    await lockItems(tx, ids);
     for (const id of ids) {
       let s = await stateById(tx, id, true);
       if (!s) continue;

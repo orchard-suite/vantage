@@ -1,7 +1,7 @@
 /**
  * The proofs the tracking records name in their Verification sections:
  * VAN-2008, VAN-2009, VAN-3005, VAN-3006, VAN-3007, VAN-3010, VAN-3015,
- * and VAN-5001.
+ * VAN-3120, and VAN-5001.
  */
 import { describe, expect, test } from 'bun:test';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -18,6 +18,8 @@ import { HttpError } from '../http.ts';
 import { changes, get } from './read.ts';
 import { move, note, put } from './write.ts';
 import { claim } from './work.ts';
+import { append, HUB, stateById } from './store.ts';
+import { feedBound } from './feed.ts';
 
 const REQUESTS = `title: Requests
 kind:
@@ -205,6 +207,71 @@ describe.if(Boolean(url))('3006 on a real Postgres', () => {
     await reader;
     const all = (await db.query<{ position: string }>('select position from item_events order by position')).map((r) => Number(r.position));
     expect(seen).toEqual(all);
+    await db.close();
+  }, 120_000);
+
+  test('3120: a write waits only on its own item, and the feed holds back an open write until it commits', async () => {
+    const base = await testContext();
+    const db = connectPostgres(url!, silentLogger, { max: 12 });
+    await db.exec('drop schema public cascade; create schema public;');
+    await migrate(db, silentLogger);
+    const ctx = { ...base, db, dbRead: db };
+    const me = (await testUser(ctx, 'author')).principal;
+    const ws = await personalWorkspace(ctx, me, 'author');
+    await saveDocument(ctx, { orgId: me.orgId, workspaceId: ws.id, yaml: REQUESTS, authorUserId: me.userId, who: me.userId, surface: 'api' });
+    await put(ctx, me, { kind: 'REQ', title: 'Held open' }, 'a');
+    await put(ctx, me, { kind: 'REQ', title: 'Written beside it' }, 'b');
+    const first = (await changes(ctx, me, { after: 0 })).next;
+    let release = (): void => undefined;
+    const held = new Promise<void>((r) => (release = r));
+    let opened = (): void => undefined;
+    const isOpen = new Promise<void>((r) => (opened = r));
+    const open = db.transaction(async (tx) => {
+      const s = (await stateById(tx, (await db.query<{ id: string }>("select id from items where key = 'REQ-1'"))[0]!.id, true))!;
+      await append(tx, { orgId: me.orgId, itemId: s.id, before: s, data: { type: 'noted', text: 'written slowly' }, actor: HUB, key: undefined, answer: 'noted', named: () => [] });
+      opened();
+      await held;
+    });
+    await isOpen;
+    let beside = 0;
+    let bound = 0;
+    let before: Awaited<ReturnType<typeof changes>> | undefined;
+    try {
+      // Another item's write goes through while the first stays open.
+      await note(ctx, me, 'REQ-2', 'written while REQ-1 was open', 'b1');
+      beside = Number((await db.query<{ p: string }>("select max(e.position) as p from item_events e join items i on i.id = e.item_id where i.key = 'REQ-2'"))[0]!.p);
+      bound = await feedBound(db);
+      before = await changes(ctx, me, { after: first });
+    } finally {
+      release();
+      await open;
+    }
+    expect(bound).toBeLessThan(beside);
+    expect(before.changes).toHaveLength(0);
+    expect(before.next).toBe(first);
+    const after = await changes(ctx, me, { after: first });
+    expect(after.changes.map((c) => c.item)).toEqual(['REQ-1', 'REQ-2']);
+    await db.close();
+  }, 120_000);
+
+  test('3120: eight writers on one item each land, one at a time, with no lost write', async () => {
+    const base = await testContext();
+    const db = connectPostgres(url!, silentLogger, { max: 12 });
+    await db.exec('drop schema public cascade; create schema public;');
+    await migrate(db, silentLogger);
+    const ctx = { ...base, db, dbRead: db };
+    const me = (await testUser(ctx, 'author')).principal;
+    const ws = await personalWorkspace(ctx, me, 'author');
+    await saveDocument(ctx, { orgId: me.orgId, workspaceId: ws.id, yaml: REQUESTS, authorUserId: me.userId, who: me.userId, surface: 'api' });
+    await put(ctx, me, { kind: 'REQ', title: 'Wanted by everyone' }, 'k');
+    await Promise.all(Array.from({ length: 8 }, async (_, w) => {
+      for (let i = 0; i < 10; i++) await note(ctx, me, 'REQ-1', `note ${w}.${i}`, `n${w}-${i}`);
+    }));
+    const row = (await db.query<{ events: number; notes: number }>("select events, notes from items where key = 'REQ-1'"))[0]!;
+    const logged = Number((await db.query<{ n: string }>("select count(*) as n from item_events e join items i on i.id = e.item_id where i.key = 'REQ-1'"))[0]!.n);
+    expect(row.events).toBe(81);
+    expect(logged).toBe(81);
+    expect(row.notes).toBe(80);
     await db.close();
   }, 120_000);
 

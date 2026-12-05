@@ -48,6 +48,7 @@ import { lineupOf } from '../steering/rules.ts';
 import { RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
 import { eventWhat } from './event-text.ts';
 import { criteriaOf, type Criterion } from './criteria.ts';
+import { feedBound } from './feed.ts';
 
 export interface Card {
   readonly key: string;
@@ -449,9 +450,12 @@ export async function changes(ctx: AppContext, p: Principal, opts: { after?: num
   const vis = visibleWhere(reach, params.length + 1);
   params.push(...vis.params);
   const limit = Math.min(Math.max(1, opts.limit ?? 100), CHANGES_LIMIT);
+  // Up to the oldest write still open, so a reader that passed a position never finds an event before it (VAN-3120).
+  params.push(await feedBound(ctx.db));
+  const upTo = `e.position <= $${params.length}`;
   // The feed reads the primary: a reader that saw a position must never miss an event a replica has not caught up to.
   const rows = await ctx.db.query<{ position: string; key: string; prefix: string; type: EventData['type']; at: Date; actor_id: string | null; agent_id: string | null; under_delegation: string | null; proposal: string | null; actor_kind: string; token_id: string | null; surface: string; data: EventData }>(
-    `select e.position, i.key, k.prefix, e.type, e.at, e.actor_id, e.agent_id, e.under_delegation, (select key from items p where p.id = e.proposal) as proposal, e.actor_kind, e.token_id, e.surface, e.data from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id where e.org_id = $1 and e.position > $2${kinds} and ${seen} and ${vis.sql} order by e.position limit ${limit}`,
+    `select e.position, i.key, k.prefix, e.type, e.at, e.actor_id, e.agent_id, e.under_delegation, (select key from items p where p.id = e.proposal) as proposal, e.actor_kind, e.token_id, e.surface, e.data from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id where e.org_id = $1 and e.position > $2 and ${upTo}${kinds} and ${seen} and ${vis.sql} order by e.position limit ${limit}`,
     params,
   );
   const who = await people(ctx, rows.map((x) => x.actor_id));

@@ -8,9 +8,10 @@
  * once every such link has its share.
  */
 import type { Db } from '../db/db.ts';
-import { append, HUB, lockFeed, stateById } from './store.ts';
+import { append, HUB, stateById } from './store.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { kindById } from './kinds.ts';
+import { itemTransaction } from './feed.ts';
 
 const GOAL = (k: string): string => `coalesce(${k}.definition ->> 'root', ${k}.definition ->> 'base') = 'goal'`;
 
@@ -28,8 +29,7 @@ export async function backfillShares(db: Db): Promise<number> {
   for (const r of rows) byOrg.set(r.org_id, [...(byOrg.get(r.org_id) ?? []), { id: r.id, target: r.target }]);
   let set = 0;
   for (const [orgId, links] of byOrg) {
-    set += await db.transaction(async (tx) => {
-      await lockFeed(tx, orgId);
+    set += await itemTransaction(db, async (tx) => {
       let n = 0;
       for (const { id, target } of links) {
         const s = await stateById(tx, id, true);
