@@ -13,7 +13,6 @@ import { refOf } from '../decisions/repo.ts';
 import { recordUrl } from '../decisions/read.ts';
 import { fieldHolding } from '../conflicts/records.ts';
 import { STATUS_LABEL } from '../decisions/types.ts';
-import { SURE_STEPS, SURE_WORDS } from '../conflicts/sure.ts';
 import { escapeHtml } from './html.ts';
 import { keyChip } from './grammar.ts';
 import { seal } from './marks.ts';
@@ -32,13 +31,6 @@ export interface FixView {
   readonly links: KeyLinks;
 }
 
-export { SURE_WORDS } from '../conflicts/sure.ts';
-
-/** How sure, as three steps and its words. */
-export function sureMeter(confidence: ConflictPick['confidence']): string {
-  const on = SURE_STEPS[confidence];
-  return `<span class="cf-sure"><span class="cf-steps" aria-hidden="true">${[1, 2, 3].map((n) => `<i${n <= on ? ' class="on"' : ''}></i>`).join('')}</span>${escapeHtml(SURE_WORDS[confidence])}</span>`;
-}
 
 const chip = (r: Placed): string => keyChip(refOf(r.row), recordUrl(r.workspace, refOf(r.row)));
 const byId = (v: FixView, id: string | undefined): Placed | undefined => v.records.find((r) => r.row.id === id);

@@ -1,7 +1,7 @@
 /** Governance the hub keeps (VAN-3091): domains and rules_from as events, a dry run that names what moves, undo in one act, and the screen (VAN-3092). */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
-import { testApp, testUser, type TestApp } from '../testing.ts';
+import { pageModel, testApp, testUser, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { fold, moving, undoOf, type GovernanceEvent } from './governance.ts';
 import { parseScopesText } from './text.ts';
@@ -112,16 +112,12 @@ describe('governance the hub keeps', () => {
     expect((await post('changes', tess, { changes: [{ what: 'rules_from', scope: 'finance', from: 'platform' }], dry_run: true })).status).toBe(403);
     expect((await post('changes', sam, change)).status).toBe(403);
     expect((await post('changes', rita, change)).status).toBe(403);
-    const page = async (h: Record<string, string>) => {
-      const res = await t.app.request('/governance', { headers: h });
-      return { status: res.status, html: await res.text() };
-    };
-    const reader = await page(rita);
-    expect(reader.status).toBe(200);
-    expect(reader.html).toContain('when you build on or change the cloud platform');
-    expect(reader.html).not.toContain('data-gov-scope');
-    expect((await page(ada)).html).toContain('data-gov-scope="technology"');
-    expect((await page(sam)).status).toBe(403);
+    const reader = (await pageModel(t, '/governance', rita, 'governance')).view;
+    expect(reader.scopes.flatMap((s) => s.hands.map((h) => h.applies))).toContain('Applies when you build on or change the cloud platform');
+    expect(reader.scopes.filter((s) => s.governs)).toEqual([]);
+    expect(reader.readOnly).toBe(true);
+    expect((await pageModel(t, '/governance', ada, 'governance')).view.scopes.find((s) => s.id === 'technology')?.governs).toBe(true);
+    expect((await t.app.request('/governance', { headers: sam })).status).toBe(403);
   });
 
   test('a loop of rules_from and parents is refused before anything moves', async () => {

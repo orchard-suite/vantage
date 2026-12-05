@@ -8,7 +8,7 @@
 import { Fragment, type ReactNode } from 'react';
 import type { ChangeCard, ItemView, StageView } from '../../../hub/src/web/desk-stage-model.ts';
 import { ASK } from '../../../hub/src/web/desk-stage-model.ts';
-import { SURE_STEPS, SURE_WORDS } from '../../../hub/src/conflicts/sure.ts';
+import { SureMeter } from './conflict.tsx';
 import { evidenceText, type Criterion } from '../../../hub/src/tracking/criteria.ts';
 import { dayOf } from '../../../hub/src/day.ts';
 import { shortWhen } from '../../../hub/src/floor/words.ts';
@@ -209,14 +209,7 @@ export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks:
             <>
               <ProseBlock p={s.headline} className="sg-lead" />
               <Meta>
-                <span className="cf-sure">
-                  <span className="cf-steps" aria-hidden="true">
-                    {[1, 2, 3].map((n) => (
-                      <i key={n} className={n <= SURE_STEPS[s.sure!] ? 'on' : undefined} />
-                    ))}
-                  </span>
-                  {SURE_WORDS[s.sure]}
-                </span>
+                <SureMeter sure={s.sure} />
               </Meta>
             </>
           ) : null}

@@ -45,6 +45,8 @@ import type { NewView } from './new-page.ts';
 import type { StandardView } from './standard-page.ts';
 import type { ExceptionView } from './exception-page.ts';
 import type { FrontView, LibraryView } from './standards-library-page.ts';
+import type { GovModel } from './governance-page.ts';
+import type { ConflictPage } from './conflict-page.ts';
 
 export type View =
   | ({ readonly kind: 'search' } & SearchModel)
@@ -93,7 +95,9 @@ export type View =
   | ({ readonly kind: 'standard' } & StandardView)
   | ({ readonly kind: 'exception' } & ExceptionView)
   | ({ readonly kind: 'standards' } & LibraryView)
-  | ({ readonly kind: 'scope-front' } & FrontView);
+  | ({ readonly kind: 'scope-front' } & FrontView)
+  | ({ readonly kind: 'governance' } & GovModel)
+  | ({ readonly kind: 'conflict' } & ConflictPage);
 
 export type ViewKind = View['kind'];
 export type ViewOf<K extends ViewKind> = Extract<View, { readonly kind: K }>;
