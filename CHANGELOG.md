@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.174.0](https://github.com/orchard-suite/vantage/compare/v4.173.0...v4.174.0) (2026-12-05)
+
+### Features
+
+* **vantage:** send hub timings by the minute ([205839c](https://github.com/orchard-suite/vantage/commit/205839c7da0de76618e94b0e2784ab8ee66b1e4d))
+
 ## [4.173.0](https://github.com/orchard-suite/vantage/compare/v4.172.0...v4.173.0) (2026-12-05)
 
 ### Features
