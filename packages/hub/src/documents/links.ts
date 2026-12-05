@@ -9,8 +9,7 @@
  */
 import type { Db } from '../db/db.ts';
 import type { AwayLink } from '../render/save-facts.ts';
-import { documentBySlug } from './repo.ts';
-import { documentMovedTo } from '../identity/resolve.ts';
+import { namedDocuments } from './away.ts';
 
 /** A page in another document that names what a save took away. */
 export interface BrokenLink {
@@ -25,17 +24,10 @@ export interface BrokenLink {
 /** Writes what a document's head names in other documents of its workspace, in place of what it named before. */
 export async function indexLinks(tx: Db, orgId: string, workspaceId: string, documentId: string, links: readonly AwayLink[]): Promise<void> {
   await tx.query("delete from links where source_id = $1 and rel in ('box', 'link', 'figure', 'beside')", [documentId]);
-  const ids = new Map<string, string | undefined>();
-  const idOf = async (slug: string): Promise<string | undefined> => {
-    if (!ids.has(slug)) {
-      const moved = (await documentBySlug(tx, workspaceId, slug)) ? slug : (await documentMovedTo(tx, orgId, workspaceId, slug))?.split('/')[1];
-      ids.set(slug, moved ? (await documentBySlug(tx, workspaceId, moved))?.id : undefined);
-    }
-    return ids.get(slug);
-  };
+  const docs = await namedDocuments(tx, orgId, workspaceId, [...new Set(links.map((l) => l.document))]);
   const rows: { target: string; view: string; kind: string; ref: string; written: string }[] = [];
   for (const l of links) {
-    const target = await idOf(l.document);
+    const target = docs.get(l.document)?.id;
     if (target !== undefined && target !== documentId) rows.push({ target, view: l.view, kind: l.kind, ref: l.ref, written: `${l.document}>${l.ref}` });
   }
   if (!rows.length) return;

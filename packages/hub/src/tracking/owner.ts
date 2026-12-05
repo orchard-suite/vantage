@@ -13,7 +13,7 @@ import type { Principal } from '../auth/principal.ts';
 import { agentLabels, agentLabel } from '../auth/agents.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import type { Delegation, ItemState, Owner } from './state.ts';
-import { personByAddress } from '../auth/people.ts';
+import { addressesIn, peopleByAddress, personByAddress } from '../auth/people.ts';
 
 /** The owner a caller names: `me`, a person by email, or `team:<slug>`. */
 export async function ownerOf(db: Db, p: Principal, who: string): Promise<Owner> {
@@ -51,21 +51,46 @@ export async function checkScope(db: Db, orgId: string, scope: string): Promise<
  * insight shows.
  */
 export async function stewardOf(db: Db, orgId: string, scope: string): Promise<Owner | null> {
-  const seen = new Set<string>();
-  for (let at: string | undefined = scope; at && !seen.has(at) && seen.size < 10; ) {
-    seen.add(at);
-    const row: { steward: string | null; steward_addresses: string[] } | undefined = await maybe(db, 'select steward, steward_addresses from scopes where org_id = $1 and id = $2', [orgId, at]);
-    const steward: string | null | undefined = row?.steward;
-    if (!steward) return null;
-    const found = await namedOwner(db, orgId, steward);
-    if (found) return found;
-    for (const address of row?.steward_addresses ?? []) {
-      const id = await personByAddress(db, orgId, address);
-      if (id) return { kind: 'user', id };
+  return (await stewardsOf(db, orgId, [scope])).get(scope) ?? null;
+}
+
+/** Each scope's steward as stewardOf answers it, read in three statements however many scopes there are. */
+export async function stewardsOf(db: Db, orgId: string, scopes: readonly string[]): Promise<Map<string, Owner | null>> {
+  const rows = await db.query<{ id: string; steward: string | null; steward_addresses: string[] }>('select id, steward, steward_addresses from scopes where org_id = $1', [orgId]);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const names = rows.flatMap((r) => (r.steward ? [r.steward] : []));
+  const teamSlugs = [...new Set(names.filter((n) => n.startsWith('team:')).map((n) => n.slice(5)))];
+  const teams = teamSlugs.length ? new Map((await db.query<{ id: string; slug: string }>('select id, slug from teams where org_id = $1 and slug = any($2::text[])', [orgId, teamSlugs])).map((t) => [t.slug, t.id])) : new Map<string, string>();
+  const people = await peopleByAddress(db, orgId, [...names.filter((n) => !n.startsWith('team:')), ...rows.flatMap((r) => r.steward_addresses)]);
+  const person = (raw: string): string | undefined => {
+    const a = addressesIn([raw])[0];
+    return a ? people.get(a) : undefined;
+  };
+  const named = (name: string): Owner | undefined => {
+    if (name.startsWith('team:')) {
+      const id = teams.get(name.slice(5));
+      return id ? { kind: 'team', id } : undefined;
     }
-    at = (await maybe<{ id: string }>(db, 'select id from scopes where org_id = $1 and id = $2', [orgId, steward]))?.id;
-  }
-  return null;
+    const id = person(name);
+    return id ? { kind: 'user', id } : undefined;
+  };
+  const resolve = (scope: string): Owner | null => {
+    const seen = new Set<string>();
+    for (let at: string | undefined = scope; at && !seen.has(at) && seen.size < 10; ) {
+      seen.add(at);
+      const row = byId.get(at);
+      if (!row?.steward) return null;
+      const found = named(row.steward);
+      if (found) return found;
+      for (const address of row.steward_addresses) {
+        const id = person(address);
+        if (id) return { kind: 'user', id };
+      }
+      at = byId.has(row.steward) ? row.steward : undefined;
+    }
+    return null;
+  };
+  return new Map(scopes.map((s) => [s, resolve(s)]));
 }
 
 /** Where a new item sits and who answers for it when the caller names neither: its workspace's scope, and that scope's steward. */

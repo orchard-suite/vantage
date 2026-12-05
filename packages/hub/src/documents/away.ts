@@ -7,9 +7,10 @@
  */
 import { assetRefs } from '@vantage/model';
 import type { AppContext } from '../context.ts';
-import { readAttachments, type Attachment } from './assets.ts';
+import { readEachAttachments, type Attachment } from './assets.ts';
 import { loadStored, type ImportMap } from './model.ts';
-import { documentBySlug, versionById } from './repo.ts';
+import { documentsBySlug, versionsById, type DocumentRow } from './repo.ts';
+import type { Db } from '../db/db.ts';
 import { documentMovedTo } from '../identity/resolve.ts';
 
 /** One other document as a render thread reads it. */
@@ -65,21 +66,43 @@ export async function readerSlugs(ctx: AppContext, scope: { workspaceId: string;
   return rows.map((r) => r.slug);
 }
 
-/** Every other document a version names, by the slug it was named with; one that is not there is left out, and the check says so. */
+/** The document each slug names in a workspace, or the one renamed from it, by the slug as named; read in two statements, and one more for each slug no document holds. */
+export async function namedDocuments(db: Db, orgId: string, workspaceId: string, slugs: readonly string[]): Promise<Map<string, DocumentRow>> {
+  const held = await documentsBySlug(db, workspaceId, slugs);
+  const now = new Map<string, string>();
+  for (const slug of slugs) {
+    const moved = held.has(slug) ? slug : (await documentMovedTo(db, orgId, workspaceId, slug))?.split('/')[1];
+    if (moved) now.set(slug, moved);
+  }
+  const renamed = [...new Set(now.values())].filter((s) => !held.has(s));
+  for (const [slug, doc] of await documentsBySlug(db, workspaceId, renamed)) held.set(slug, doc);
+  const out = new Map<string, DocumentRow>();
+  for (const [slug, at] of now) {
+    const doc = held.get(at);
+    if (doc) out.set(slug, doc);
+  }
+  return out;
+}
+
+/** Every other document a version names, by the slug it was named with; one that is not there is left out, and the check says so. However many it names, they are read in a few statements and their files together. */
 export async function awayInputs(ctx: AppContext, scope: { orgId: string; workspaceId: string; self?: string | undefined; yaml: string; files: Readonly<Record<string, Uint8Array>>; readers?: readonly string[] }): Promise<Record<string, AwayData>> {
-  const out: Record<string, AwayData> = {};
-  for (const slug of new Set([...awaySlugs(scope.yaml, scope.files), ...(scope.readers ?? [])])) {
-    if (slug === scope.self) continue;
-    const moved = (await documentBySlug(ctx.db, scope.workspaceId, slug)) ? undefined : await documentMovedTo(ctx.db, scope.orgId, scope.workspaceId, slug);
-    const now = moved?.split('/')[1] ?? slug;
-    const doc = await documentBySlug(ctx.db, scope.workspaceId, now);
-    const head = doc?.head_version_id ? await versionById(ctx.db, doc.head_version_id) : undefined;
-    if (!head) continue;
+  const slugs = [...new Set([...awaySlugs(scope.yaml, scope.files), ...(scope.readers ?? [])])].filter((slug) => slug !== scope.self);
+  if (!slugs.length) return {};
+  const docs = await namedDocuments(ctx.db, scope.orgId, scope.workspaceId, slugs);
+  const heads = await versionsById(ctx.db, [...docs.values()].flatMap((d) => (d.head_version_id ? [d.head_version_id] : [])));
+  const named = slugs.flatMap((slug) => {
+    const doc = docs.get(slug);
+    const head = doc?.head_version_id ? heads.get(doc.head_version_id) : undefined;
+    if (!head) return [];
     const model = loadStored(head.yaml, head.imports).model;
     const needed = new Set(model ? assetRefs(model) : []);
-    const attachments = head.attachments.filter((a) => needed.has(a.path));
-    out[slug] = { version: head.hash, yaml: head.yaml, imports: head.imports, files: await readAttachments(ctx, scope.orgId, attachments), attachments, key: attachments.map((a) => `${a.path}=${a.hash}`).join(',') };
-  }
-  if (Object.keys(out).length) ctx.log.debug('away.read', { workspaceId: scope.workspaceId, documents: Object.keys(out) });
+    return [{ slug, head, attachments: head.attachments.filter((a) => needed.has(a.path)) }];
+  });
+  const files = await readEachAttachments(ctx, scope.orgId, named.map((n) => n.attachments));
+  const out: Record<string, AwayData> = {};
+  named.forEach(({ slug, head, attachments }, i) => {
+    out[slug] = { version: head.hash, yaml: head.yaml, imports: head.imports, files: files[i]!, attachments, key: attachments.map((a) => `${a.path}=${a.hash}`).join(',') };
+  });
+  if (named.length) ctx.log.debug('away.read', { workspaceId: scope.workspaceId, documents: named.map((n) => n.slug) });
   return out;
 }
