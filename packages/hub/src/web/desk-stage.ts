@@ -10,9 +10,6 @@
 import type { Act, ChangeCard, ItemFacts, Stage } from '../desk/stage.ts';
 import type { Asker, DeskRow } from '../desk/queue.ts';
 import { ageOf, LANE_WORD } from '../desk/queue.ts';
-import { refOf } from '../decisions/repo.ts';
-import { recordUrl } from '../decisions/read.ts';
-import type { ConflictPick } from '../standards/repo.ts';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
 import { keyChip } from './grammar.ts';
@@ -20,6 +17,7 @@ import { askerLine, glyph, lookOf } from './desk-rows.ts';
 import { whyHtml } from './desk-why.ts';
 import { named } from './marks.ts';
 import { bodyHtml } from './decisions-page.ts';
+import { fixCards, fixHeadline, sureMeter } from './conflict-fix.ts';
 import { reasonHtml } from './approval-why.ts';
 import type { RunHistory } from '../desk/history.ts';
 import { eventWhat } from '../tracking/event-text.ts';
@@ -45,11 +43,6 @@ const VERB: Record<DeskRow['form'], string> = {
   stale: 'found an out of date link',
   due: 'has work coming due',
 };
-
-/** How a conflict's pick would settle it, in words (conflicts/records.ts WAYS). */
-const WAY: Record<ConflictPick['way'], string> = { amend: 'Edit one record', blend: 'Merge both into one new record', none: 'They do not disagree' };
-/** How sure the pick is (conflicts/records.ts CONFIDENCE). */
-const SURE: Record<ConflictPick['confidence'], string> = { sure: 'Very sure', leaning: 'Fairly sure', split: 'Unsure' };
 
 const KEYS: Record<NonNullable<Act['key']>, string> = { a: 'A', d: 'D', n: 'N' };
 
@@ -117,15 +110,12 @@ function body(s: Stage): string {
     }
     case 'conflict': {
       const v = s.view;
-      const sides = v.records.map((r) => {
-        const quotes = (v.c.passages ?? []).filter((p) => p.record === r.row.id).map((p) => `<blockquote>${escapeHtml(p.quote)}</blockquote>`).join('');
-        return `<section class="sg-side"><header>${keyChip(refOf(r.row), recordUrl(r.workspace, refOf(r.row)))}<span>${escapeHtml(r.row.decided_on ? `Accepted ${r.row.decided_on}` : r.row.status)}</span></header><p class="sg-t">${escapeHtml(r.row.title)}</p>${quotes || `<p class="sg-ex">${escapeHtml(r.row.decision.slice(0, 300))}</p>`}</section>`;
-      }).join('');
       const p = v.c.pick;
-      const pick = p ? `<section class="sg-pick"><h3>Suggested fix<span class="sg-pill">${escapeHtml(WAY[p.way])}</span><span class="sg-pill">${escapeHtml(SURE[p.confidence])}</span></h3>${p.old || p.new ? `<div class="sg-patch">${p.old ? `<del>${escapeHtml(p.old)}</del>` : ''}${p.new ? `<ins>${escapeHtml(p.new)}</ins>` : ''}</div>` : ''}${p.reason ? `<div class="sg-prose">${bodyHtml(`desk-cf-${v.c.number}`, p.reason, v.links)}</div>` : ''}</section>` : '';
-      const against = v.c.against ? `<section class="sg-against"><h3>${ico('chat', 14)}The case against</h3><div class="sg-prose">${bodyHtml(`desk-cf-${v.c.number}-ag`, v.c.against, v.links)}</div></section>` : '';
+      const lead = p ? `<p class="sg-lead">${fixHeadline(v)}</p><p class="sg-meta">${sureMeter(p.confidence)}</p>` : '';
+      const reason = p?.reason ? `<section class="sg-why"><h3>What the fix keeps</h3><div class="sg-prose">${bodyHtml(`desk-cf-${v.c.number}`, p.reason, v.links)}</div></section>` : '';
+      const against = v.c.against ? `<section class="sg-against"><h3>The case against</h3><div class="sg-prose">${bodyHtml(`desk-cf-${v.c.number}-ag`, v.c.against, v.links)}</div></section>` : '';
       const waits = v.rules ? '' : `<p class="sg-meta"><span>${escapeHtml(v.rulers.length ? `Waiting for the people who own both records: ${v.rulers.join(', ')}.` : 'Nobody can decide this yet.')}</span></p>`;
-      return `<div class="sg-sides">${sides}</div>${pick}${against}${waits}`;
+      return `${lead}${fixCards(v)}${reason}${against}${waits}`;
     }
     case 'question': {
       // An agent that asked and let go is not at work: say so, with what it left (VAN-5024).

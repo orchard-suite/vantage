@@ -175,7 +175,7 @@ them, and a standing delegation over Beacon); an agent of Ada's held for
 a resume; three questions waiting on Ada; an item in review she approves;
 a plan change (kind `BCNP`) she accepts in parts; an item of hers due
 tomorrow; two mentions of her, one that asks something; two proposed
-records she owns; a conflict between two records; a standard with lines
+records she owns; conflicts between records of every kind (one that may not clash, an amendment, a merge, a declined fix, a settled one; `scripts/preview-seed-conflicts.ts`); a standard with lines
 from Beacon and Platform in several areas, a proposal that would add a
 line, and an exception in force;
 Ada's restricted area, with a classifier job that ran by hand and moved a

@@ -134,7 +134,9 @@ describe('conflicts between records', () => {
     const html = await page.text();
     expect(page.status).toBe(200);
     expect(html).toContain('Nothing leaves the hub but the change feed.');
-    expect(html).toContain('Use suggested fix');
+    expect(html).toContain('Use this fix');
+    expect(html).toMatch(/<h1 class="cf-lead">Change <a class="key"[^>]*>ARC-3001<\/a> so it agrees with <a class="key"[^>]*>ARC-3002<\/a><\/h1>/);
+    expect(html).toMatch(/<del>Nothing leaves the hub but the change feed\.<\/del> <ins>Only the change feed and item events on the broker through its outbox \(<a class="key"[^>]*>ARC-3002<\/a>\) leave the hub\.<\/ins>/);
     const done = await settle(1, { accept: true });
     expect(done.status).toBe(200);
     expect(String(done.body['message'])).toContain('ARC-3001 amended; ARC-3002 stands');

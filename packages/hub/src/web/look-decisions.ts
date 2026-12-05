@@ -127,28 +127,4 @@ export const DECISIONS_CSS = `
 .dec-said time{font:500 var(--fs-xs) var(--mono);color:var(--faint)}
 .dec-say{display:flex;flex-direction:column;gap:6px;align-items:flex-start;margin:0 0 12px}
 .dec-say textarea{width:100%}
-.cf-page{max-width:1080px}
-.cf-sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
-.cf-side{display:flex;flex-direction:column;gap:8px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);min-width:0}
-.cf-side header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.cf-side .ref a{font:590 var(--fs-s) var(--mono);color:var(--accent);text-decoration:none}
-.cf-side h3{margin:0;font-size:15px;line-height:21px;font-weight:590}
-.cf-day{margin:0;font-size:12px;color:var(--faint)}
-.cf-quote{margin:0;padding:8px 12px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:var(--r-xs);font-size:14px;line-height:21px}
-.cf-whole summary{cursor:pointer;color:var(--muted);font-size:13px}
-.cf-whole{font-size:13px;line-height:20px}
-.cf-role{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:var(--r-xs);background:var(--sunken);font:510 var(--fs-xs) var(--mono);color:var(--muted)}
-.cf-role.cf-changes{background:var(--warn-bg);color:var(--warn-ink)}
-.cf-pick h2{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.cf-diff{display:flex;flex-direction:column;gap:6px;margin:0 0 12px}
-.cf-diff del,.cf-diff ins{display:block;padding:8px 12px;border-radius:var(--r-xs);text-decoration:none}
-.cf-diff del{background:var(--sunken);color:var(--muted)}
-.cf-diff del::before{content:'Says now: ';font-weight:590}
-.cf-diff ins{background:var(--accent-soft)}
-.cf-diff ins::before{content:'Would say: ';font-weight:590}
-.cf-settle{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-l)}
-.cf-settle h2{margin:0;font-size:15px;font-weight:590}
-.cf-act{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.cf-act .field{flex:1 1 220px}
-.cf-act span,.cf-other,.cf-declined{font-size:13px;color:var(--muted);margin:0}
 `;

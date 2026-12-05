@@ -112,9 +112,9 @@ export const DESK_CSS = `
 .sg-chain li.ms .sg-cx{color:var(--warn-ink);font-weight:var(--w-medium)}
 .sg-cx{display:flex;align-items:center;gap:8px;min-width:0}.sg-cx>span{min-width:0;overflow-wrap:anywhere}
 .sg-cm{font-size:var(--fs-s);color:var(--faint);white-space:nowrap}
-.sg-card,.sg-side,.sg-board,.sg-pick,.sg-why,.sg-std,.sg-against{border:1px solid var(--line);border-radius:var(--r-l);padding:14px 16px;background:var(--panel);display:flex;flex-direction:column;gap:8px;min-width:0}
+.sg-card,.sg-board,.sg-why,.sg-std,.sg-against{border:1px solid var(--line);border-radius:var(--r-l);padding:14px 16px;background:var(--panel);display:flex;flex-direction:column;gap:8px;min-width:0}
 .stage h3{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;font:var(--w-medium) var(--fs-m)/1.3 var(--font);color:var(--ink2)}
-.sg-card>header,.sg-side>header,.sg-board>header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--muted);font-size:var(--fs-s)}
+.sg-card>header,.sg-board>header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--muted);font-size:var(--fs-s)}
 .sg-board>header b{color:var(--ink);font-weight:var(--w-medium)}
 .sg-t{margin:0;font-weight:var(--w-medium);line-height:1.45;overflow-wrap:anywhere}
 .sg-ex{margin:0;color:var(--ink2);line-height:1.5;overflow-wrap:anywhere}
@@ -127,12 +127,7 @@ export const DESK_CSS = `
 .sg-prose>:first-child{margin-top:0}.sg-prose>:last-child{margin-bottom:0}
 .sg-prose pre{max-width:100%;overflow-x:auto;overflow-wrap:normal;padding:10px 12px;border-radius:var(--r-m);background:var(--sunken);box-shadow:inset 0 0 0 1px var(--line);font:400 var(--fs-s)/1.6 var(--mono)}
 .sg-prose pre code{padding:0;background:none;font:inherit;white-space:pre}
-.sg-sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}
-.sg-side blockquote{margin:0;padding:8px 12px;border-left:3px solid var(--bad-line);background:var(--bad-bg);color:var(--ink);border-radius:var(--r-s);line-height:1.5}
-.sg-patch{display:flex;flex-direction:column;border-radius:var(--r-m);overflow:hidden;font:var(--fs-s)/1.55 var(--mono)}
-.sg-patch del,.sg-patch ins{display:block;padding:8px 12px;text-decoration:none;overflow-wrap:anywhere}
-.sg-patch del{background:var(--bad-bg);color:var(--bad-ink)}.sg-patch ins{background:var(--ok-bg);color:var(--ok-ink)}
-.sg-against{background:var(--warn-bg);border-color:var(--warn-line)}.sg-against h3{color:var(--warn-ink)}
+.sg-against{background:var(--sunken);border-left:3px solid var(--warn-line)}
 .sg-warn{display:flex;gap:8px;align-items:flex-start;margin:0;padding:10px 12px;border-radius:var(--r-m);background:var(--warn-bg);color:var(--warn-ink)}
 .sg-changes{display:grid;gap:8px}
 .sg-change{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px dashed var(--accent);border-radius:var(--r-m);background:var(--accent-soft);cursor:pointer;min-width:0}
@@ -213,6 +208,6 @@ export const DESK_CSS = `
 .sg-bar kbd,.sg-keys{display:none}
 .sg-err{margin:0}
 .sg-steps li{align-items:center}.sg-step{display:flex;flex-wrap:wrap;align-items:center;column-gap:6px}
-.desk :is(.fc-item,.sg-key,.sg-side>header,.sg-card>header,.sg-meta,.sg-step,.df-head) a{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
+.desk :is(.fc-item,.sg-key,.sg-card>header,.sg-meta,.sg-step,.df-head) a{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
 }
 `;

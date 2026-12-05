@@ -308,7 +308,9 @@ export async function stageOf(ctx: AppContext, p: Principal, row: DeskRow, m: Mi
     case 'conflict': {
       const view = await conflictView(ctx, p, Number(row.id.slice('conflict:'.length)));
       const api = `/api/v1/conflicts/${view.c.number}/rule`;
-      const acts: Act[] = view.rules ? [...(view.c.ruling === 'declined' ? [] : [{ label: 'Settle as picked', key: 'a' as const, icon: 'check' as const, method: 'POST' as const, api, body: { accept: true }, note: 'note', primary: true }]), { label: 'Not a conflict', key: 'n', icon: 'close', method: 'POST', api, body: {}, note: 'none', needsNote: true }, ...(view.c.ruling === 'declined' ? [] : [{ label: 'Decline the pick', key: 'd' as const, icon: 'left' as const, method: 'POST' as const, api, body: {}, note: 'decline', needsNote: true }])] : [];
+      const fresh = view.c.ruling !== 'declined' && view.c.pick;
+      const none: Act = { label: 'Not a conflict', key: 'n', icon: 'close', method: 'POST', api, body: {}, note: 'none', needsNote: true };
+      const acts: Act[] = !view.rules ? [] : !fresh ? [none] : [{ label: view.c.pick?.way === 'none' ? 'Close: not a conflict' : 'Use this fix', key: 'a', icon: 'check', method: 'POST', api, body: { accept: true }, note: 'note', primary: true }, { label: 'Decline the fix', key: 'd', icon: 'chat', method: 'POST', api, body: {}, note: 'decline', needsNote: true }, ...(view.c.pick?.way === 'none' ? [] : [none])];
       return { form: 'conflict', row, view, acts };
     }
     case 'approval': {

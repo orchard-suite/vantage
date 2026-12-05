@@ -19,6 +19,7 @@ import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
 import { setWorkspaceProgram } from '../packages/hub/src/scopes/repo.ts';
 import { setTimeZone } from '../packages/hub/src/day.ts';
 import { seedDocuments } from './preview-seed-docs.ts';
+import { seedConflicts } from './preview-seed-conflicts.ts';
 import { seedStandard } from './preview-seed-standard.ts';
 import { seedTime, timeEndpoint } from './preview-seed-time.ts';
 import { JOBS_ENV, jobsEndpoint, seedJobs } from './preview-seed-jobs.ts';
@@ -212,19 +213,16 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/move`, { ask: 'The mail tools failed, so I could not save the draft. Should I try again once they work, or leave it?' });
   await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/release`, {});
 
-  // Records: accepted ones, one that binds (the standard), two proposed that wait on Ada, and a clash between two.
+  // Records: accepted ones, one that binds (the standard), two proposed that wait on Ada, and conflicts of every kind.
   await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/registries`, { prefix: 'BEA', name: 'Beacon decisions' });
   await call(t, ada.headers, 'POST', `/workspaces/${comet.slug}/registries`, { prefix: 'CMT', name: 'Comet decisions' });
   const base = { category: 3, decidedOn: '2026-11-20', context: 'Why it was needed.', consequences: 'What follows.' };
   const record = async (who: Headers, prefix: string, extra: Record<string, unknown>): Promise<string> => ((await call(t, who, 'POST', `/registries/${prefix}/decisions`, { ...base, ...extra })) as { decision: { ref: string } }).decision.ref;
-  const feed = await record(ada.headers, 'BEA', { title: 'Only the change feed leaves the hub', decision: 'Nothing leaves the hub but the change feed.', deciders: [ada.email] });
-  const broker = await record(ada.headers, 'BEA', { title: 'Item events go to the broker', decision: 'Every item event goes onto the broker through an outbox.', deciders: [ada.email] });
   await record(ada.headers, 'BEA', { title: 'Every release is signed', decision: 'A release carries a signed landing proof.', deciders: [ada.email], position: { line: 'Every release carries a signed landing proof', binding: 'must', binds: ['agents', 'systems'] } });
   await record(sam.headers, 'BEA', { title: 'Spend is shown against the budget a person set', status: 'proposed', decision: 'Each run shows its spend beside its budget.', owner: ada.email });
   await record(bob.headers, 'CMT', { title: 'Comet keeps its own release train', status: 'proposed', decision: 'Comet releases on its own schedule.', owner: ada.email });
   await record(ada.headers, 'CMT', { title: 'Comet reads scopes from the hub', decision: 'Comet asks the hub for the scope tree.', deciders: [ada.email] });
-  const head = { records: [feed, broker], passages: [{ record: feed, quote: 'Nothing leaves the hub but the change feed.' }, { record: broker, quote: 'Every item event goes onto the broker' }], pick: { way: 'none', confidence: 'leaning' } };
-  await call(t, ada.headers, 'POST', '/text/write', { writes: [{ address: 'conflicts', text: `---\n${JSON.stringify(head)}\n---\n\n## Why\n\nOne says only the feed leaves; the other sends events out.\n\n## Evidence\n\nThe code sends events to the broker today.\n\n## Pick\n\nThe newer record is what the code does.\n\n## Against\n\nThe feed alone is simpler to secure.\n` }] });
+  await seedConflicts((h, m, path, b) => call(t, h, m, path, b), ada);
 
   await seedStandard((h, m, path, b) => call(t, h, m, path, b), { ada: ada.headers, sam: sam.headers }, platform.slug);
 

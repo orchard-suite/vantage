@@ -36,7 +36,7 @@ export async function conflictView(ctx: AppContext, p: Principal, n: number): Pr
   const records = await Promise.all(conflict.lines.flatMap((id) => (rows.has(id) ? [placed(rows.get(id)!)] : [])));
   const by = conflict.pick?.by && rows.has(conflict.pick.by) ? await placed(rows.get(conflict.pick.by)!) : undefined;
   const sides = records.map((r) => r.row);
-  const links = await linksFor(ctx, p, keysOf(conflict.why, conflict.evidence ?? '', conflict.against ?? '', conflict.pick?.reason ?? '', ...sides.map((r) => r.decision)), sides[0]?.registry_id);
+  const links = await linksFor(ctx, p, keysOf(conflict.why, conflict.evidence ?? '', conflict.against ?? '', conflict.pick?.reason ?? '', conflict.pick?.old ?? '', conflict.pick?.new ?? '', ...(conflict.passages ?? []).map((x) => x.quote), ...sides.map((r) => r.decision)), sides[0]?.registry_id);
   return { c: conflict, records, ...(by ? { by } : {}), rulers: (await conflictRulers(ctx.dbRead, p.orgId, sides)).names, rules: conflict.state === 'open' && (await mayRuleAll(ctx.dbRead, p, sides)), links };
 }
 
