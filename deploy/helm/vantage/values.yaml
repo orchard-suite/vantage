@@ -351,16 +351,27 @@ dispatch:
     name: ""
     key: DISPATCH_TOKEN
 
-# Revisions from comments: the model API the organization pays for. With a
-# base URL (ending in its version, https://gateway.example/v1) and a default
-# model, authors may send open comments to the model and accept its edits.
-# The key is AI_API_KEY in secrets.existingSecret; everyone shares it, and the
-# hub counts each person's tokens. Leave baseUrl empty to keep it off.
+# The model the organization pays for. With a base URL (ending in its
+# version, https://gateway.example/v1) and a default model, authors may send
+# open comments to the model and accept its edits, and everyone may talk to
+# Sprout. The key is AI_API_KEY in secrets.existingSecret, or a Secret of its
+# own (keySecret); everyone shares it, and the hub counts each person's
+# tokens. Leave baseUrl empty and keySecret unnamed to keep it off.
 ai:
   baseUrl: ""
   model: ""
   # The header the key goes in; "Authorization" sends it as a bearer token.
   keyHeader: x-api-key
+  # key: an API key, sent to baseUrl. claude-subscription: a Claude
+  # subscription's long-lived token (`claude setup-token`), which runs Sprout
+  # alone; revisions need a key. A subscription needs no baseUrl.
+  keyKind: key
+  # The key in a Secret of its own, mounted as a file the hub reads on each
+  # use, so a key that rotates is followed without a restart. The value is
+  # the key alone, or JSON whose `token` field holds it.
+  keySecret:
+    name: ""
+    key: token
   # Each person's daily token limit until an admin sets the limits on the
   # admin page's Revisions tab, which then replace it.
   dailyTokens: 1000000

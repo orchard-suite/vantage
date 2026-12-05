@@ -74,6 +74,16 @@ describe('admin Model use', () => {
     expect(texts(c, '.use-nav a')).toEqual(['Earlier', 'Download CSV']);
   });
 
+  test("Sprout's keep-for-days saves as a number, and shows only while Sprout runs", async () => {
+    const sent = wire();
+    expect(drawIn(<AdminRevisions view={use()} />).container.querySelector('.use-keep')).toBeNull();
+    const c = drawIn(<AdminRevisions view={use({ keep: { days: 90, hint: 'Deleted after this many days.' } })} />).container;
+    fireEvent.change(field(c, '.use-keep input[name=days]'), { target: { value: '30' } });
+    fireEvent.submit(c.querySelector('.use-keep')!);
+    await settle();
+    expect(sent).toEqual([{ url: '/api/sprout/retention', method: 'PUT', body: { days: 30 } }]);
+  });
+
   test('the organization limits save an empty cap as null', async () => {
     const sent = wire();
     const c = drawIn(<AdminRevisions view={use()} />).container;

@@ -1,0 +1,19 @@
+/** How long a hub keeps Sprout's conversations (VAN-5027): an admin sets it, and the daily clean-up deletes what is older. */
+import type { AppContext } from '../context.ts';
+import { orgSetting } from '../org-settings.ts';
+import { deleteOlderThan } from './store.ts';
+
+/** The org setting an admin keeps it under. */
+export const RETENTION_KEY = 'sproutRetentionDays';
+/** Days a conversation untouched is kept when the admin has set none. */
+export const DEFAULT_RETENTION_DAYS = 90;
+
+export async function retentionDays(ctx: Pick<AppContext, 'db'>, orgId: string): Promise<number> {
+  const v = await orgSetting(ctx.db, orgId, RETENTION_KEY);
+  return typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : DEFAULT_RETENTION_DAYS;
+}
+
+/** Deletes the organization's conversations older than it keeps; answers how many. */
+export async function sweepConversations(ctx: Pick<AppContext, 'db'>, orgId: string): Promise<number> {
+  return deleteOlderThan(ctx.db, orgId, await retentionDays(ctx, orgId));
+}

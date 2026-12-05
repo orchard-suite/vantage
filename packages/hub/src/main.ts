@@ -27,7 +27,7 @@ import { Load } from './load/load.ts';
 import { measuredBlob, measuredDb, measuredFetch, measuredRender, sampleProcess } from './load/measure.ts';
 import { openBlobStore } from './blob/index.ts';
 import type { AppContext } from './context.ts';
-import { createHubApp, type Lifecycle } from './web/app.ts';
+import { createHubApp, sproutParts, type Lifecycle } from './web/app.ts';
 import { createLive } from './live.ts';
 import { createWorker } from './worker/loop.ts';
 import { createOidcProvider } from './auth/oidc.ts';
@@ -210,7 +210,10 @@ export async function main(argv: string[]): Promise<number> {
       log.info('hub.index', { target: config.INDEX_TARGET ?? null });
       const lifecycle: Lifecycle = { draining: false };
       const live = createLive(ctx.db, log);
-      const app = createHubApp(ctx, { oidc, live, lifecycle });
+      // Sprout runs in the web copies, beside the people it answers (ORC-0063).
+      const sprout = sproutParts(ctx);
+      await sprout.engine.start();
+      const app = createHubApp(ctx, { oidc, live, lifecycle, sprout });
       if (config.WORKER_EMBEDDED) {
         const worker = createWorker(ctx);
         await worker.start();
@@ -224,7 +227,8 @@ export async function main(argv: string[]): Promise<number> {
         lifecycle.draining = true;
         log.info('hub.drain.start', { drainSeconds: config.DRAIN_SECONDS, graceSeconds: config.SHUTDOWN_GRACE_SECONDS });
         await sleep(config.DRAIN_SECONDS * 1000);
-        const streams = live.closeAll();
+        const streams = live.closeAll() + sprout.conversations.closeAll() + sprout.lists.closeAll();
+        await sprout.engine.stop();
         const finished = await Promise.race([server.stop(false).then(() => true), sleep(config.SHUTDOWN_GRACE_SECONDS * 1000).then(() => false)]);
         if (!finished) await server.stop(true);
         log.info('hub.drain.end', { streams, finished, pending: server.pendingRequests });

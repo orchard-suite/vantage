@@ -1,6 +1,7 @@
 /**
- * What the organization's model spent, added up from the revision rows
- * (revisions from comments and diagrams drawn from words): by person, model, and kind for
+ * What the organization's model spent, added up from every use of it (the
+ * ai_use view: revisions from comments, diagrams drawn from words, and
+ * Sprout's turns): by person, model, and kind for
  * one month, month by month for the trend, and since a moment for the
  * limits. Months are the estate's, in TIME_ZONE (day.ts). Every token counts toward a limit: fresh input, output, and cached
  * input read or written.
@@ -9,21 +10,24 @@ import type { Db } from '../db/db.ts';
 import type { RevisionKind } from './repo.ts';
 import { addMonths, monthKey, timeZone } from '../day.ts';
 
-/** The SQL sum of every token on a revision row. */
+/** What a use of the model was: a revision, a drawing from words, or a Sprout turn. */
+export type UseKind = RevisionKind | 'sprout';
+
+/** The SQL sum of every token on a use row. */
 const TOTAL = '(r.input_tokens + r.output_tokens + r.cache_read_tokens + r.cache_write_tokens)';
 
 /** Tokens spent since `since`, by one person or, with no person, by the whole organization. */
 export async function spentSince(db: Db, orgId: string, userId: string | undefined, since: Date): Promise<number> {
   const rows = userId
-    ? await db.query<{ n: string }>(`select coalesce(sum(${TOTAL}), 0)::text as n from revisions r where r.org_id = $1 and r.requested_by = $2 and r.created_at >= $3`, [orgId, userId, since])
-    : await db.query<{ n: string }>(`select coalesce(sum(${TOTAL}), 0)::text as n from revisions r where r.org_id = $1 and r.created_at >= $2`, [orgId, since]);
+    ? await db.query<{ n: string }>(`select coalesce(sum(${TOTAL}), 0)::text as n from ai_use r where r.org_id = $1 and r.user_id = $2 and r.created_at >= $3`, [orgId, userId, since])
+    : await db.query<{ n: string }>(`select coalesce(sum(${TOTAL}), 0)::text as n from ai_use r where r.org_id = $1 and r.created_at >= $2`, [orgId, since]);
   return Number(rows[0]?.n ?? '0');
 }
 
 export interface ModelUse {
   readonly model: string;
-  /** What the requests were: revisions from comments, or diagrams drawn from a description. */
-  readonly kind: RevisionKind;
+  /** What the requests were: revisions from comments, diagrams drawn from a description, or Sprout's turns. */
+  readonly kind: UseKind;
   /** Requests of this kind on this model. */
   readonly requests: number;
   readonly accepted: number;
@@ -39,6 +43,8 @@ export interface PersonUse {
   readonly name: string;
   readonly revisions: number;
   readonly generations: number;
+  /** Sprout turns. */
+  readonly turns: number;
   readonly accepted: number;
   readonly input: number;
   readonly output: number;
@@ -52,14 +58,14 @@ export interface PersonUse {
 
 /** Each person's use in the month starting at `month`, split by model and kind, the biggest spender first. */
 export async function usageForMonth(db: Db, orgId: string, month: Date): Promise<PersonUse[]> {
-  const rows = await db.query<{ user_id: string; name: string; model: string; kind: RevisionKind; requests: string; accepted: string; input: string; output: string; cache_read: string; cache_write: string; last_at: Date }>(
-    `select r.requested_by as user_id, coalesce(u.display_name, u.subject) as name, r.model, r.kind, count(*)::text as requests,
-            count(*) filter (where r.state = 'accepted')::text as accepted,
+  const rows = await db.query<{ user_id: string; name: string; model: string; kind: UseKind; requests: string; accepted: string; input: string; output: string; cache_read: string; cache_write: string; last_at: Date }>(
+    `select r.user_id, coalesce(u.display_name, u.subject) as name, r.model, r.kind, count(*)::text as requests,
+            count(*) filter (where r.accepted)::text as accepted,
             sum(r.input_tokens)::text as input, sum(r.output_tokens)::text as output,
             sum(r.cache_read_tokens)::text as cache_read, sum(r.cache_write_tokens)::text as cache_write, max(r.created_at) as last_at
-       from revisions r join users u on u.id = r.requested_by
+       from ai_use r join users u on u.id = r.user_id
       where r.org_id = $1 and r.created_at >= $2 and r.created_at < $3
-      group by r.requested_by, u.display_name, u.subject, r.model, r.kind`,
+      group by r.user_id, u.display_name, u.subject, r.model, r.kind`,
     [orgId, month, addMonths(month, 1)],
   );
   const people = new Map<string, { userId: string; name: string; lastAt: Date; models: ModelUse[] }>();
@@ -72,9 +78,9 @@ export async function usageForMonth(db: Db, orgId: string, month: Date): Promise
     people.set(r.user_id, p);
   }
   const sum = (ms: readonly ModelUse[], k: keyof Omit<ModelUse, 'model' | 'kind'>): number => ms.reduce((n, m) => n + m[k], 0);
-  const count = (ms: readonly ModelUse[], kind: RevisionKind): number => ms.filter((m) => m.kind === kind).reduce((n, m) => n + m.requests, 0);
+  const count = (ms: readonly ModelUse[], kind: UseKind): number => ms.filter((m) => m.kind === kind).reduce((n, m) => n + m.requests, 0);
   return [...people.values()]
-    .map((p) => ({ ...p, models: p.models.sort((a, b) => b.total - a.total), revisions: count(p.models, 'revise'), generations: count(p.models, 'generate'), accepted: sum(p.models, 'accepted'), input: sum(p.models, 'input'), output: sum(p.models, 'output'), cacheRead: sum(p.models, 'cacheRead'), cacheWrite: sum(p.models, 'cacheWrite'), total: sum(p.models, 'total') }))
+    .map((p) => ({ ...p, models: p.models.sort((a, b) => b.total - a.total), revisions: count(p.models, 'revise'), generations: count(p.models, 'generate'), turns: count(p.models, 'sprout'), accepted: sum(p.models, 'accepted'), input: sum(p.models, 'input'), output: sum(p.models, 'output'), cacheRead: sum(p.models, 'cacheRead'), cacheWrite: sum(p.models, 'cacheWrite'), total: sum(p.models, 'total') }))
     .sort((a, b) => b.total - a.total);
 }
 
@@ -84,23 +90,26 @@ export interface MonthTotal {
   readonly tokens: number;
   readonly revisions: number;
   readonly generations: number;
+  /** Sprout turns. */
+  readonly turns: number;
   readonly people: number;
 }
 
-/** The organization's tokens, revisions, generations, and people for each of the `count` months ending with the one `last` starts, oldest first; a quiet month is zeros. */
+/** The organization's tokens, revisions, generations, Sprout turns, and people for each of the `count` months ending with the one `last` starts, oldest first; a quiet month is zeros. */
 export async function monthlyTotals(db: Db, orgId: string, last: Date, count: number): Promise<MonthTotal[]> {
   const first = addMonths(last, 1 - count);
-  const rows = await db.query<{ month: string; tokens: string; revisions: string; generations: string; people: string }>(
+  const rows = await db.query<{ month: string; tokens: string; revisions: string; generations: string; turns: string; people: string }>(
     `select to_char(date_trunc('month', r.created_at at time zone $4), 'YYYY-MM') as month, sum(${TOTAL})::text as tokens,
-            count(*) filter (where r.kind = 'revise')::text as revisions, count(*) filter (where r.kind = 'generate')::text as generations, count(distinct r.requested_by)::text as people
-       from revisions r where r.org_id = $1 and r.created_at >= $2 and r.created_at < $3 group by 1`,
+            count(*) filter (where r.kind = 'revise')::text as revisions, count(*) filter (where r.kind = 'generate')::text as generations,
+            count(*) filter (where r.kind = 'sprout')::text as turns, count(distinct r.user_id)::text as people
+       from ai_use r where r.org_id = $1 and r.created_at >= $2 and r.created_at < $3 group by 1`,
     [orgId, first, addMonths(last, 1), timeZone()],
   );
   const by = new Map(rows.map((r) => [r.month, r]));
   return Array.from({ length: count }, (_, i) => {
     const key = monthKey(addMonths(first, i));
     const r = by.get(key);
-    return { month: key, tokens: Number(r?.tokens ?? 0), revisions: Number(r?.revisions ?? 0), generations: Number(r?.generations ?? 0), people: Number(r?.people ?? 0) };
+    return { month: key, tokens: Number(r?.tokens ?? 0), revisions: Number(r?.revisions ?? 0), generations: Number(r?.generations ?? 0), turns: Number(r?.turns ?? 0), people: Number(r?.people ?? 0) };
   });
 }
 

@@ -178,7 +178,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
       return { status: 'unchanged', document: doc, version: head, moved: await movedCitationsOf(tx, doc.id), broken: [], stranded: [] } satisfies SaveResult;
     }
     const id = randomId();
-    await tx.query('insert into versions (id, org_id, document_id, hash, yaml, imports, pins, attachments, author_user_id, surface, message, parent_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)', [
+    await tx.query('insert into versions (id, org_id, document_id, hash, yaml, imports, pins, attachments, author_user_id, surface, message, parent_id, conversation_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)', [
       id,
       input.orgId,
       doc.id,
@@ -191,6 +191,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
       input.surface,
       input.message ?? '',
       head?.id ?? null,
+      input.writer?.conversation ?? null,
     ]);
     phases.lap('version');
     const name = input.name && input.documentId === undefined ? input.name : facts.title ?? doc.name;

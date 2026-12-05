@@ -16,7 +16,7 @@ import { Hono } from 'hono';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
-import { agentInstructions, CORE, createFront, inProcess, registerLocalTools, type CallMeasure, type LocalEngine } from '@vantage/mcp';
+import { agentInstructions, CORE, createFront, inProcess, registerLocalTools, type CallMeasure, type FrontOptions, type LocalEngine } from '@vantage/mcp';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -72,8 +72,22 @@ export function hubTools(ctx: AppContext, p: Principal): McpServer {
  * line and two counters, by tool. No conversation is named.
  */
 export function createHubMcpServer(ctx: AppContext, p: Principal, opts: { readonly all?: boolean; readonly journal?: boolean } = {}): HubDoor {
-  const log = ctx.log.child({ surface: 'mcp', userId: p.userId });
   const backend = inProcess(hubTools(ctx, p));
+  const server = createFront(backend, frontOptions(ctx, p, opts));
+  return { server, close: () => backend.close() };
+}
+
+/** Sprout's door (ORC-0063): the same front and the same measures, on a server Claude Code hosts in the hub's own process. */
+export function sproutDoor(ctx: AppContext, p: Principal): { readonly server: McpServer; close(): Promise<void> } {
+  const backend = inProcess(hubTools(ctx, p));
+  const opts = frontOptions(ctx, p, {});
+  const server = new McpServer({ name: opts.name, version: opts.version }, { capabilities: { tools: {} }, instructions: opts.instructions });
+  createFront(backend, opts, server.server);
+  return { server, close: () => backend.close() };
+}
+
+function frontOptions(ctx: AppContext, p: Principal, opts: { readonly all?: boolean; readonly journal?: boolean }): FrontOptions {
+  const log = ctx.log.child({ surface: 'mcp', userId: p.userId });
   const onCall = (m: CallMeasure): void => {
     log.info('mcp.tool', { tool: m.tool, listed: m.onDemand ? 'on_demand' : 'core', isError: m.isError, charsIn: m.charsIn, charsOut: m.charsOut, binaryOut: m.binaryOut, ms: Math.round(m.ms) });
     ctx.metrics.agentCalls.add(1, { tool: m.tool, outcome: m.isError ? 'error' : 'ok', listed: m.onDemand ? 'on_demand' : 'core' });
@@ -82,8 +96,7 @@ export function createHubMcpServer(ctx: AppContext, p: Principal, opts: { readon
     if (m.binaryOut) ctx.metrics.agentChars.add(m.binaryOut, { tool: m.tool, direction: 'binary_out' });
     ctx.load.tool(currentWork(), { tool: m.tool, ms: m.ms, error: m.isError, chars: m.charsOut + m.binaryOut, ...(m.refusal !== undefined ? { refusal: m.refusal } : {}) });
   };
-  const server = createFront(backend, { name: 'vantage-hub', version: MCP_SERVER_VERSION, instructions: agentInstructions(), core: opts.journal ? [...CORE, ...JOURNAL_TOOLS] : CORE, all: opts.all, onCall });
-  return { server, close: () => backend.close() };
+  return { name: 'vantage-hub', version: MCP_SERVER_VERSION, instructions: agentInstructions(), core: opts.journal ? [...CORE, ...JOURNAL_TOOLS] : CORE, all: opts.all, onCall };
 }
 
 export function mcpRoutes(ctx: AppContext): Hono<HubEnv> {

@@ -1,0 +1,146 @@
+/**
+ * Reads one turn of Claude Code's messages as the chat's events
+ * (contract.ts). The answer's text and thinking come from the stream as
+ * they grow; a tool call comes whole from the assistant's message, and its
+ * end from the result Claude Code hands back. The tools a person answers
+ * (a question, a plan) are told by the engine as asks, and a todo list as
+ * its own event, so none of them shows as a plain tool call.
+ */
+import type { SDKAssistantMessage, SDKMessage, SDKPartialAssistantMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { EventBody, Todo, Tokens, TurnOutcome } from './contract.ts';
+
+/** Tools the chat draws as something other than a call: asks and the todo list. */
+export const ASK_TOOLS: ReadonlySet<string> = new Set(['AskUserQuestion', 'ExitPlanMode']);
+const TODO_TOOL = 'TodoWrite';
+/** A tool's output past this many characters is cut; the model still saw it whole. */
+export const OUTPUT_LIMIT = 20_000;
+
+type Block = SDKAssistantMessage['message']['content'][number];
+type StreamEvent = SDKPartialAssistantMessage['event'];
+
+export interface TurnTotals {
+  readonly outcome: TurnOutcome;
+  readonly tokens: Tokens;
+  /** What the turn cost, from Claude Code's running total. */
+  readonly costUsd: number;
+  readonly error?: string;
+}
+
+export class TurnReader {
+  /** The answer's parts so far, across every model call of the turn. */
+  private blocks = 0;
+  /** This model call's content index to the turn's part. */
+  private parts = new Map<number, { readonly block: number; readonly kind: 'text' | 'thinking' }>();
+  /** Calls the chat draws apart, whose results it never shows as a tool's. */
+  private hidden = new Set<string>();
+  private stopped = false;
+
+  constructor(
+    readonly turn: string,
+    /** Claude Code's running cost before this turn. */
+    private readonly costBefore: number,
+  ) {}
+
+  /** The person stopped the turn; its end reads as stopped, not failed. */
+  stop(): void {
+    this.stopped = true;
+  }
+
+  read(m: SDKMessage): EventBody[] {
+    switch (m.type) {
+      case 'stream_event':
+        return m.parent_tool_use_id === null ? this.stream(m.event) : [];
+      case 'assistant':
+        return this.calls(m);
+      case 'user':
+        return this.results(m);
+      case 'system':
+        if (m.subtype === 'task_started') return [{ kind: 'task.started', task: m.task_id, description: m.description, ...(m.tool_use_id ? { call: m.tool_use_id } : {}), background: m.is_backgrounded ?? false }];
+        if (m.subtype === 'task_notification') return [{ kind: 'task.ended', task: m.task_id, status: m.status, summary: m.summary }];
+        if (m.subtype === 'compact_boundary') return [{ kind: 'compacted', trigger: m.compact_metadata.trigger, before: m.compact_metadata.pre_tokens, ...(m.compact_metadata.post_tokens !== undefined ? { after: m.compact_metadata.post_tokens } : {}) }];
+        return [];
+      default:
+        return [];
+    }
+  }
+
+  /** The turn's totals from its result. */
+  totals(r: SDKResultMessage): TurnTotals {
+    const u = r.usage;
+    const tokens: Tokens = { input: u.input_tokens, output: u.output_tokens, cacheRead: u.cache_read_input_tokens, cacheWrite: u.cache_creation_input_tokens };
+    const costUsd = Math.max(0, r.total_cost_usd - this.costBefore);
+    if (this.stopped) return { outcome: 'stopped', tokens, costUsd };
+    if (r.subtype === 'success' && !r.is_error) return { outcome: 'done', tokens, costUsd };
+    const error = r.subtype === 'success' ? r.result : r.errors.join('; ') || r.subtype;
+    return { outcome: 'failed', tokens, costUsd, error };
+  }
+
+  private stream(e: StreamEvent): EventBody[] {
+    if (e.type === 'message_start') {
+      this.parts = new Map();
+      return [];
+    }
+    if (e.type === 'content_block_start') {
+      const kind = e.content_block.type === 'text' ? 'text' : e.content_block.type === 'thinking' ? 'thinking' : undefined;
+      if (kind) this.parts.set(e.index, { block: this.blocks++, kind });
+      return [];
+    }
+    if (e.type !== 'content_block_delta') return [];
+    const part = this.parts.get(e.index);
+    if (!part) return [];
+    // A thinking part may arrive with nothing in it when its text is not shown; nothing is written for it.
+    if ((e.delta.type === 'text_delta' && !e.delta.text) || (e.delta.type === 'thinking_delta' && !e.delta.thinking)) return [];
+    if (e.delta.type === 'text_delta' && part.kind === 'text') return [{ kind: 'text', turn: this.turn, block: part.block, delta: e.delta.text }];
+    if (e.delta.type === 'thinking_delta' && part.kind === 'thinking') return [{ kind: 'thinking', turn: this.turn, block: part.block, delta: e.delta.thinking }];
+    return [];
+  }
+
+  private calls(m: SDKAssistantMessage): EventBody[] {
+    const out: EventBody[] = [];
+    for (const b of m.message.content) {
+      const call = toolUse(b);
+      if (!call) continue;
+      if (ASK_TOOLS.has(call.name)) this.hidden.add(call.id);
+      else if (call.name === TODO_TOOL) {
+        this.hidden.add(call.id);
+        out.push({ kind: 'todos', turn: this.turn, todos: todosOf(call.input) });
+      } else out.push({ kind: 'tool.started', turn: this.turn, call: call.id, name: call.name, input: call.input, ...(m.parent_tool_use_id ? { parent: m.parent_tool_use_id } : {}) });
+    }
+    return out;
+  }
+
+  private results(m: SDKUserMessage): EventBody[] {
+    const content = m.message.content;
+    if (typeof content === 'string') return [];
+    const out: EventBody[] = [];
+    for (const b of content) {
+      if (b.type !== 'tool_result' || this.hidden.has(b.tool_use_id)) continue;
+      out.push({ kind: 'tool.ended', call: b.tool_use_id, output: outputText(b.content), error: b.is_error ?? false });
+    }
+    return out;
+  }
+}
+
+function toolUse(b: Block): { id: string; name: string; input: unknown } | undefined {
+  if (b.type === 'tool_use' || b.type === 'server_tool_use' || b.type === 'mcp_tool_use') return { id: b.id, name: b.name, input: b.input };
+  return undefined;
+}
+
+type ResultContent = Extract<Exclude<SDKUserMessage['message']['content'], string>[number], { type: 'tool_result' }>['content'];
+
+/** A tool's output as text: its text parts joined, a picture named, cut at OUTPUT_LIMIT. */
+export function outputText(c: ResultContent): string {
+  const text = c === undefined ? '' : typeof c === 'string' ? c : c.map((p) => (p.type === 'text' ? p.text : `[${p.type}]`)).join('\n');
+  return text.length > OUTPUT_LIMIT ? `${text.slice(0, OUTPUT_LIMIT)}\n[cut at ${OUTPUT_LIMIT} characters]` : text;
+}
+
+function todosOf(input: unknown): Todo[] {
+  if (typeof input !== 'object' || input === null || !('todos' in input) || !Array.isArray(input.todos)) return [];
+  return input.todos.flatMap((t: unknown): Todo[] => {
+    if (typeof t !== 'object' || t === null) return [];
+    const content = 'content' in t && typeof t.content === 'string' ? t.content : undefined;
+    const status = 'status' in t && (t.status === 'pending' || t.status === 'in_progress' || t.status === 'completed') ? t.status : undefined;
+    const activeForm = 'activeForm' in t && typeof t.activeForm === 'string' ? t.activeForm : content;
+    return content && status && activeForm ? [{ content, status, activeForm }] : [];
+  });
+}

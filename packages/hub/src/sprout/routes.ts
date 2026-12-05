@@ -1,0 +1,249 @@
+/**
+ * Sprout's routes (VANR-316): a person's conversations, each one's stream,
+ * and what the chat sends on it. Every route reads only the caller's own
+ * conversations (VAN-5027): an admin viewing the hub as someone else is
+ * refused, and a conversation that is someone else's answers as missing.
+ * The stream sends every event after the last one the reader holds (the
+ * SSE id it reconnects with, or `after`), then each new one as it is written.
+ */
+import { Hono, type Context } from 'hono';
+import { z } from 'zod';
+import type { AppContext } from '../context.ts';
+import type { HubEnv } from '../web/env.ts';
+import type { Live } from '../live.ts';
+import { HttpError } from '../http.ts';
+import { body } from '../api/common.ts';
+import { createRateLimiter } from '../ratelimit.ts';
+import { setOrgSetting } from '../org-settings.ts';
+import { DEFAULT_RETENTION_DAYS, RETENTION_KEY, retentionDays } from './retention.ts';
+import { SPROUT_API, STREAM_EVENT, type ConversationEvent, type PageRef, type Send } from './contract.ts';
+import { sproutConfigured } from './credential.ts';
+import type { SproutEngine } from './engine.ts';
+import { append, createConversation, deleteConversations, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, summaryOf, type Owner } from './store.ts';
+
+/** Events one read of the history sends at most before it reads again. */
+const PAGE = 500;
+const PING_MS = 25_000;
+/** Sends per person per minute: typing fast and answering asks fits well inside it. */
+const SEND_LIMIT = { requests: 120, windowMs: 60_000 };
+
+const Page = z.object({ href: z.string().min(1).max(2000), title: z.string().max(300) }) satisfies z.ZodType<PageRef>;
+const Text = z.string().trim().min(1).max(20_000);
+
+export const SendSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('send'), text: Text, page: Page.optional() }),
+  z.object({ type: z.literal('stop') }),
+  z.object({ type: z.literal('answer'), ask: z.string().min(1).max(200), answer: z.object({ answers: z.record(z.string().max(500), z.string().max(2000)).optional(), allow: z.boolean().optional(), note: z.string().max(2000).optional() }) }),
+  z.object({ type: z.literal('queue.edit'), id: z.string().min(1).max(100), text: Text }),
+  z.object({ type: z.literal('queue.drop'), id: z.string().min(1).max(100) }),
+  z.object({ type: z.literal('model'), model: z.string().max(100) }),
+  z.object({ type: z.literal('mode'), mode: z.enum(['default', 'plan']) }),
+]) satisfies z.ZodType<Send>;
+
+const NewSchema = z.object({ model: z.string().max(100).optional() });
+const RenameSchema = z.object({ title: z.string().trim().min(1).max(200) });
+const DeleteSchema = z.object({ ids: z.array(z.string().min(1).max(100)).max(500).optional() });
+const RetentionSchema = z.object({ days: z.number().int().min(1).max(3650) });
+
+/** The caller as the owner of conversations: a person acting as themself, never an admin viewing as them. */
+function owner(c: Context<HubEnv>): Owner {
+  const p = c.get('principal');
+  if (!p) throw new HttpError(401, 'sign in to talk to Sprout');
+  if (p.viewAs) throw new HttpError(403, "a person's conversations are their own; viewing as them does not open them");
+  if (p.connector || p.module || p.mirror) throw new HttpError(403, 'conversations belong to people');
+  return { orgId: p.orgId, userId: p.userId };
+}
+
+export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversations: Live, lists: Live): Hono<HubEnv> {
+  const app = new Hono<HubEnv>();
+  const sends = createRateLimiter(SEND_LIMIT.requests, SEND_LIMIT.windowMs);
+  const wake = (id: string): void => void engine.wake(id).catch((err: unknown) => ctx.log.error('sprout.wake.failed', { conversationId: id, error: err }));
+
+  app.get(SPROUT_API, async (c) => {
+    const o = owner(c);
+    const rows = await listConversations(ctx.db, o, 200);
+    return c.json({ configured: sproutConfigured(ctx.config), conversations: rows.map(summaryOf) });
+  });
+
+  app.post(SPROUT_API, async (c) => {
+    const o = owner(c);
+    const input = await body(c, NewSchema);
+    const row = await createConversation(ctx.db, o, input.model ?? defaultModel(ctx));
+    ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId });
+    return c.json(summaryOf(row), 201);
+  });
+
+  app.delete(SPROUT_API, async (c) => {
+    const o = owner(c);
+    const input = await body(c, DeleteSchema);
+    const n = await deleteConversations(ctx.db, o, input.ids);
+    ctx.log.info('sprout.conversation.deleted', { userId: o.userId, count: n, all: input.ids === undefined });
+    return c.json({ deleted: n });
+  });
+
+  app.get(`${SPROUT_API}/:id`, async (c) => c.json(summaryOf(await ownConversation(ctx.db, owner(c), c.req.param('id')))));
+
+  app.patch(`${SPROUT_API}/:id`, async (c) => {
+    const row = await ownConversation(ctx.db, owner(c), c.req.param('id'));
+    const input = await body(c, RenameSchema);
+    await append(ctx.db, row.id, [{ kind: 'titled', title: input.title }]);
+    return c.json(summaryOf(await ownConversation(ctx.db, owner(c), row.id)));
+  });
+
+  app.delete(`${SPROUT_API}/:id`, async (c) => {
+    const o = owner(c);
+    const row = await ownConversation(ctx.db, o, c.req.param('id'));
+    await engine.control(row.id, { kind: 'stop' });
+    await deleteConversations(ctx.db, o, [row.id]);
+    ctx.log.info('sprout.conversation.deleted', { userId: o.userId, count: 1, all: false });
+    return c.json({ deleted: 1 });
+  });
+
+  // The history after a place, as one page of JSON: for a reader that is not a browser.
+  app.get(`${SPROUT_API}/:id/history`, async (c) => {
+    const row = await ownConversation(ctx.db, owner(c), c.req.param('id'));
+    const after = placeOf(c.req.query('after'));
+    const events = await eventsAfter(ctx.db, row.id, after, PAGE);
+    const last = events.at(-1)?.seq ?? after;
+    return c.json({ events, ...(last < Number(row.seq) ? { more: `${SPROUT_API}/${row.id}/history?after=${last}` } : {}) });
+  });
+
+  app.post(`${SPROUT_API}/:id/send`, async (c) => {
+    const o = owner(c);
+    const row = await ownConversation(ctx.db, o, c.req.param('id'));
+    if (!sends.allow(o.userId)) throw new HttpError(429, 'too many messages; wait a moment');
+    const s = await body(c, SendSchema);
+    switch (s.type) {
+      case 'send': {
+        if (!sproutConfigured(ctx.config)) throw new HttpError(409, 'Sprout is not set up on this hub: it has no model credential');
+        const id = await enqueue(ctx.db, row.id, s.text, s.page);
+        wake(row.id);
+        return c.json({ id }, 202);
+      }
+      case 'stop':
+        await engine.control(row.id, { kind: 'stop' });
+        return c.json({ ok: true }, 202);
+      case 'answer':
+        await engine.control(row.id, { kind: 'answer', ask: s.ask, answer: s.answer });
+        return c.json({ ok: true }, 202);
+      case 'queue.edit':
+        if (!(await editQueued(ctx.db, row.id, s.id, s.text))) throw new HttpError(409, 'that message is already sent');
+        return c.json({ ok: true });
+      case 'queue.drop':
+        if (!(await dropQueued(ctx.db, row.id, s.id))) throw new HttpError(409, 'that message is already sent');
+        return c.json({ ok: true });
+      case 'model':
+        await append(ctx.db, row.id, [{ kind: 'model', model: s.model }]);
+        await engine.control(row.id, { kind: 'model', model: s.model });
+        return c.json({ ok: true });
+      case 'mode':
+        await append(ctx.db, row.id, [{ kind: 'mode', mode: s.mode }]);
+        await engine.control(row.id, { kind: 'mode', mode: s.mode });
+        return c.json({ ok: true });
+    }
+  });
+
+  app.get(`${SPROUT_API}/:id/events`, async (c) => {
+    const row = await ownConversation(ctx.db, owner(c), c.req.param('id'));
+    let held = placeOf(c.req.header('last-event-id') ?? c.req.query('after'));
+    return stream(c, ctx, async (write, end) => {
+      // One reader at a time: a notice that lands while a read runs reads again after it.
+      let reading = false;
+      let again = false;
+      const catchUp = async (): Promise<void> => {
+        if (reading) {
+          again = true;
+          return;
+        }
+        reading = true;
+        try {
+          do {
+            again = false;
+            for (;;) {
+              const events: ConversationEvent[] = await eventsAfter(ctx.db, row.id, held, PAGE);
+              for (const e of events) write(`id: ${e.seq}\nevent: ${STREAM_EVENT}\ndata: ${JSON.stringify(e)}\n\n`);
+              held = events.at(-1)?.seq ?? held;
+              if (events.length < PAGE) break;
+            }
+          } while (again);
+        } finally {
+          reading = false;
+        }
+      };
+      // Listen first, then read: an event written between the two is read either way, and never twice.
+      const unsubscribe = await conversations.subscribe(row.id, () => void catchUp().catch(end), end);
+      await catchUp();
+      return unsubscribe;
+    });
+  });
+
+  // A person's list: says `conversations` when one of theirs starts, changes state or title, or is deleted.
+  app.get('/api/sprout/events', async (c) => {
+    const o = owner(c);
+    return stream(c, ctx, async (write, end) => lists.subscribe(o.userId, () => write('event: conversations\ndata: {}\n\n'), end));
+  });
+
+  app.get('/api/sprout/retention', async (c) => {
+    const p = c.get('principal');
+    if (!p?.admin) throw new HttpError(403, 'only an admin sets how long conversations are kept');
+    return c.json({ days: await retentionDays(ctx, p.orgId), default: DEFAULT_RETENTION_DAYS });
+  });
+
+  app.put('/api/sprout/retention', async (c) => {
+    const p = c.get('principal');
+    if (!p?.admin || p.viewAs) throw new HttpError(403, 'only an admin sets how long conversations are kept');
+    const input = await body(c, RetentionSchema);
+    await setOrgSetting(ctx.db, p.orgId, RETENTION_KEY, input.days);
+    ctx.log.info('sprout.retention.set', { orgId: p.orgId, days: input.days, by: p.userId });
+    return c.json({ days: input.days });
+  });
+
+  return app;
+}
+
+function defaultModel(ctx: AppContext): string {
+  const m = ctx.config.AI_MODEL;
+  return m && /^claude/i.test(m) ? m : '';
+}
+
+function placeOf(v: string | undefined): number {
+  const n = Number(v ?? 0);
+  return Number.isInteger(n) && n > 0 ? n : 0;
+}
+
+/** An event stream that pings, and ends its subscription when the reader leaves or the copy drains. */
+function stream(c: Context<HubEnv>, ctx: AppContext, open: (write: (text: string) => void, end: () => void) => Promise<() => Promise<void>>): Response {
+  const enc = new TextEncoder();
+  let unsubscribe: (() => Promise<void>) | undefined;
+  let ping: ReturnType<typeof setInterval> | undefined;
+  const stop = (): void => {
+    clearInterval(ping);
+    unsubscribe?.().catch((err: unknown) => ctx.log.debug('sprout.stream.unsubscribe.failed', { error: err }));
+    unsubscribe = undefined;
+  };
+  const body = new ReadableStream({
+    async start(controller) {
+      controller.enqueue(enc.encode(': connected\n\nretry: 1000\n\n'));
+      const write = (text: string): void => {
+        try {
+          controller.enqueue(enc.encode(text));
+        } catch {
+          // the stream closed between the notice and this write
+        }
+      };
+      const end = (): void => {
+        stop();
+        try {
+          controller.close();
+        } catch {
+          // already closed by the reader
+        }
+      };
+      unsubscribe = await open(write, end);
+      ping = setInterval(() => write(': ping\n\n'), PING_MS);
+      c.req.raw.signal.addEventListener('abort', end);
+    },
+    cancel: stop,
+  });
+  return new Response(body, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' } });
+}

@@ -1571,12 +1571,40 @@ export interface IndexTarget {
   when it has errors or a view scores under 60. The better answer opens in
   the editor as an unsaved draft for the author to adjust and create. One
   generation runs per person at a time.
-- Spend on the shared key: every revision and generation records who
-  asked, the model, its kind, and its tokens (fresh input, output, cached
-  input read, cached input written), and the rows outlive their documents. The admin
+- Sprout (ORC-0063, VAN-5027): each person talks to Claude Code inside
+  the hub. Claude Code runs in the hub's own process with its shell and
+  file tools off; its only tools are the hub's own, behind the same door
+  and gate as the person's other calls, called as the person with Sprout
+  named beside them, plus asking the person a question, proposing a
+  plan, and its todo list. Every other tool runs without asking. A
+  conversation is the person's alone: no one else reads it, an admin
+  viewing as them included. It keeps every event in order with its
+  place (`seq`), follows the person from page to page and knows the page
+  they wrote from, and several run at once. A message sent while a turn
+  runs waits in a queue the person may edit or empty. Any copy of the
+  hub takes a message; the copy that holds the conversation's lease runs
+  it, a stop or an answer finds that copy, and a copy that stops hands
+  what waits to another, which resumes the session from Claude Code's
+  transcript kept in the database. The stream is one typed contract the
+  chat and the server share (`packages/hub/src/sprout/contract.ts`): a
+  reader that opens late or comes back reads every event after the place
+  it holds (the SSE id, or `after`), then the live ones, nothing doubled
+  or lost. A version Sprout saves names the conversation that asked for
+  it. A person deletes one conversation or all of theirs; the daily
+  clean-up deletes what is untouched longer than an admin keeps (90 days
+  unless set, `/api/sprout/retention`). Sprout runs on the organization's
+  one key (`AI_KEY_KIND` `key` through `AI_BASE_URL`), or a Claude
+  subscription's token (`claude-subscription`), from `AI_API_KEY` or a
+  file `AI_KEY_FILE` names, read on each turn so a rotated key is
+  followed. Every turn's tokens and cost count toward the person's
+  limits.
+- Spend on the shared key: every revision, generation, and Sprout turn
+  records who asked, the model, its kind, and its tokens (fresh input,
+  output, cached input read, cached input written), and the rows outlive
+  their documents and conversations. The admin
   console's AI spend page shows a 12-month trend against the organization's monthly
   limit and each person's use in a picked month, split by model and
-  kind (revise or drawn), with a
+  kind (revise, drawn, or sprout), with a
   CSV of it (`/api/v1/admin/ai-usage`, `/api/v1/admin/ai-usage.csv`).
   Admins set the limits there (`/api/v1/admin/ai-limits`): each person's
   daily and monthly tokens, the organization's monthly tokens, and any

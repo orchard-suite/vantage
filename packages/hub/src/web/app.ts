@@ -25,6 +25,9 @@ import { PRESENCE_CHANNEL_PREFIX } from '../presence.ts';
 import { KIND_CHANNEL_PREFIX, PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import type { OidcProvider } from '../auth/oidc.ts';
 import { HUB_VERSION } from '../version.ts';
+import { createSproutEngine, type SproutEngine } from '../sprout/engine.ts';
+import { sproutRoutes } from '../sprout/routes.ts';
+import { CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from '../sprout/store.ts';
 
 /** Shared with the process: set when the pod is stopping, so /readyz takes it out of the load balancer first. */
 export interface Lifecycle {
@@ -37,6 +40,19 @@ export interface HubAppOptions {
   readonly presence?: Live;
   readonly oidc?: OidcProvider | undefined;
   readonly lifecycle?: Lifecycle;
+  /** Sprout's engine and its streams; made here, not started, when not given. */
+  readonly sprout?: SproutParts;
+}
+
+/** Sprout's engine, its conversations' streams, and its people's list streams: the process starts and drains them. */
+export interface SproutParts {
+  readonly engine: SproutEngine;
+  readonly conversations: Live;
+  readonly lists: Live;
+}
+
+export function sproutParts(ctx: AppContext): SproutParts {
+  return { engine: createSproutEngine(ctx), conversations: createLive(ctx.db, ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(ctx.db, ctx.log, SPROUT_PERSON_PREFIX) };
 }
 
 export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<HubEnv> {
@@ -93,6 +109,8 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
   app.route('/', mcpRoutes(ctx));
   app.route('/', browserTelemetryRoutes(ctx));
   app.route('/', liveRoutes(ctx, live, presence, kinds, people));
+  const sprout = opts.sprout ?? sproutParts(ctx);
+  app.route('/', sproutRoutes(ctx, sprout.engine, sprout.conversations, sprout.lists));
   app.route('/', frameRoutes(ctx));
   app.route('/', pageRoutes(ctx, api.routes));
   app.notFound((c) => (isPageRequest(c) ? pageError(c, ctx.config, 404) : c.json({ error: 'not found', path: c.req.path }, 404)));

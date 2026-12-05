@@ -14,6 +14,9 @@ import type { Db } from '../db/db.ts';
 import type { RevisionsModel } from './admin-revisions.ts';
 import { deleteRule, type DeleteRule, type WorkspaceKind } from '../authz.ts';
 import { orgLimits, personLimits } from '../revise/limits.ts';
+import { providerConfigured } from '../revise/provider.ts';
+import { sproutConfigured } from '../sprout/credential.ts';
+import { DEFAULT_RETENTION_DAYS, retentionDays } from '../sprout/retention.ts';
 import { monthlyTotals, usageForMonth } from '../revise/usage.ts';
 import { monthKey, monthStart, parseMonth } from '../day.ts';
 import { tallies } from '../models/event-tallies.ts';
@@ -335,6 +338,15 @@ export async function adminRevisions(db: Db, config: Config, orgId: string, aske
   const now = monthStart(new Date());
   const picked = asked ? parseMonth(asked) : undefined;
   const month = picked && picked <= now ? picked : now;
-  const [use, months, limits, own] = await Promise.all([usageForMonth(db, orgId, month), monthlyTotals(db, orgId, month, 12), orgLimits(db, config, orgId), personLimits(db, orgId)]);
-  return { month: monthKey(month), people: use, months, limits, own, everyone: people.filter((p) => !p.disabled).map((p) => ({ id: p.id, name: p.name })) };
+  const [use, months, limits, own, keep] = await Promise.all([usageForMonth(db, orgId, month), monthlyTotals(db, orgId, month, 12), orgLimits(db, config, orgId), personLimits(db, orgId), sproutConfigured(config) ? retentionDays({ db }, orgId) : undefined]);
+  return {
+    month: monthKey(month),
+    people: use,
+    months,
+    limits,
+    own,
+    everyone: people.filter((p) => !p.disabled).map((p) => ({ id: p.id, name: p.name })),
+    revisions: providerConfigured(config),
+    ...(keep !== undefined ? { sprout: { days: keep, default: DEFAULT_RETENTION_DAYS } } : {}),
+  };
 }

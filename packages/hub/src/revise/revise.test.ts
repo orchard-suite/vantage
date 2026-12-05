@@ -1,4 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { pageModel, testApp, type TestApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { silentLogger } from '../log.ts';
@@ -207,8 +210,25 @@ describe('the model provider', () => {
     expect(await ai.models()).toEqual(['claude-test']);
   });
 
-  test('the base URL needs a key and a default model', () => {
-    expect(() => loadConfig({ ...TEST_ENV, AI_BASE_URL: 'https://gateway.test/v1' })).toThrow(/AI_API_KEY is required[\s\S]*AI_MODEL is required/);
+  test('a key kept in a file is read on each call, so one that rotates is followed', async () => {
+    const file = join(await mkdtemp(join(tmpdir(), 'ai-key-')), 'key');
+    await writeFile(file, 'first-key\n');
+    const answer = () => ({ json: { content: [{ type: 'tool_use', name: 'revise', input: { operations: [], summary: 'x', addressed: [] } }], usage: { input_tokens: 1, output_tokens: 1 } } });
+    const api = modelApi([answer, answer]);
+    const ai = providerFromConfig(loadConfig({ ...TEST_ENV, AI_BASE_URL: 'https://gateway.test/v1', AI_MODEL: 'claude-test', AI_KEY_FILE: file }), api.fetch, silentLogger)!;
+    const ask = () => ai.ask({ model: 'claude-test', system: 's', prompt: 'p', tool: REVISE_TOOL, maxTokens: 100 });
+    await ask();
+    await writeFile(file, JSON.stringify({ account: 'b', token: 'second-key' }));
+    await ask();
+    expect(api.calls.map((c) => c.headers['x-api-key'])).toEqual(['first-key', 'second-key']);
+  });
+
+  test("a Claude subscription's token serves Sprout alone: revisions stay off", () => {
+    expect(providerFromConfig(loadConfig({ ...TEST_ENV, ...AI_ENV, AI_KEY_KIND: 'claude-subscription' }), Object.assign(async () => new Response('{}'), { preconnect: () => undefined }), silentLogger)).toBeUndefined();
+  });
+
+  test('the base URL needs a key or a key file, and a default model', () => {
+    expect(() => loadConfig({ ...TEST_ENV, AI_BASE_URL: 'https://gateway.test/v1' })).toThrow(/AI_API_KEY or AI_KEY_FILE is required[\s\S]*AI_MODEL is required/);
   });
 });
 

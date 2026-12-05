@@ -299,6 +299,18 @@ function Usage({ u }: { readonly u: Use }) {
         <Cap name="monthly" label="Each person per month" value={u.limits.monthly} fallback="No limit" />
         <Cap name="orgMonthly" label="Whole organization per month" value={u.limits.orgMonthly} fallback="No limit" />
       </CallForm>
+      {u.keep ? (
+        <>
+          <h3>Sprout's conversations</h3>
+          <p className="f-hint">{u.keep.hint}</p>
+          <CallForm className="use-keep" method="PUT" url="/api/sprout/retention" body={(f) => ({ days: Number(f.get('days')) })} button="Save">
+            <label className="cap">
+              <span>Keep for days</span>
+              <input className="field" type="number" min={1} max={3650} step={1} name="days" defaultValue={u.keep.days} required />
+            </label>
+          </CallForm>
+        </>
+      ) : null}
       <h3>People</h3>
       {u.rows.length ? (
         <div className="rows">
@@ -336,7 +348,7 @@ export function AdminRevisions({ view: m }: { readonly view: ViewOf<'admin-revis
   return (
     <div className="adm">
       <section aria-labelledby="t-head">
-        <PageHeader tile={{ form: 'icon', icon: 'chart' }} title="Model use" sub={['What the hub model spent on revisions and drawings, against its limits.']} />
+        <PageHeader tile={{ form: 'icon', icon: 'chart' }} title="Model use" sub={['What the hub model spent on revisions, drawings, and Sprout, against its limits.']} />
         <div className="tab-intro" id="t-head">
           <p>{m.intro}</p>
         </div>
