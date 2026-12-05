@@ -16,13 +16,13 @@ import type { Principal } from '../auth/principal.ts';
 import { adminRoutes } from './admin-routes.ts';
 import { SETTINGS_TABS, settingsRoutes } from './settings-routes.ts';
 import { readPrefs } from '../prefs/repo.ts';
-import { emptySpaceHtml, firstRun, spaceEmpty } from './first-run.ts';
+import { firstRun } from './first-run.ts';
 import { headVersion } from '../documents/repo.ts';
 import { embedHtml, messageHtml, passcodeHtml, viewerHtml } from './html.ts';
 import { readerIdentity, homeDocuments, thumbnailArtifacts, type HomeDocument } from './home-data.ts';
-import type { FramePlace, PageAction } from './frame.ts';
+import type { PageAction } from './frame.ts';
 import type { HomeUser } from './home.ts';
-import { listRegistries, present, recordUrl, requireDecision } from '../decisions/read.ts';
+import { present, recordUrl, requireDecision } from '../decisions/read.ts';
 import { refOf, revisionsOf } from '../decisions/repo.ts';
 import { itemsOfRecord } from '../decisions/items.ts';
 import { listComments, mentionTokens, onRecord } from '../comments.ts';
@@ -44,7 +44,6 @@ import { importHtml } from './import-page.ts';
 import { newDiagramHtml } from './new-page.ts';
 import { allowance } from '../revise/limits.ts';
 import { startExamples, starter, starterPicture } from './starters.ts';
-import { workspaceMembers } from './workspace-data.ts';
 import { kitHtml } from './kit.ts';
 import { libraryRoutes } from './library-routes.ts';
 import { docRoutes } from './doc-page.ts';
@@ -59,6 +58,8 @@ import { governanceRoutes } from './governance-routes.ts';
 import { homesRoutes } from './homes-routes.ts';
 import { openWork } from '../desk/held.ts';
 import { spacePages, recordsHref, recordListOrder } from './space-routes.ts';
+import { spacePage } from './room-page.ts';
+import { startsProjects } from './create.ts';
 import { recordSteps, stepsMark, STEP_SCRIPT } from './records-page.ts';
 import { personNotifications } from '../notify/notify.ts';
 import { deskModel, deskRoutes } from './desk-routes.ts';
@@ -164,16 +165,14 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     if (!tab && asked) return c.redirect(`/w/${encodeURIComponent(workspace.slug)}`);
     const kinds = await kindsIn(ctx.db, p.orgId, [workspace.id]);
     if (!tab) {
-      // A space that holds nothing yet, and mirrors no tracker, opens on what it can hold (first-run.ts).
-      const source = await mirrorView(ctx, workspace);
-      const registries = await listRegistries(ctx, p, workspace.slug);
-      // The Room asks for the space's own documents the same way, so this check costs it no statement.
-      const own = await homeDocuments(ctx.dbRead, [workspace], p);
-      if (source.mirror || source.sister || source.mirrors.length || !spaceEmpty(own.length, kinds.length, registries.length)) return space.room(c);
-      const documents = await allDocuments();
-      const [scope, program, members] = await Promise.all([workspaceScope(ctx, p.orgId, workspace.scope), workspaceScope(ctx, p.orgId, workspace.program), workspace.granted === 'author' ? workspaceMembers(ctx.db, workspace) : Promise.resolve(undefined)]);
-      const csrf = c.get('csrf');
-      return c.html(emptySpaceHtml({ nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces, documents, agents, workspace, ...(members ? { members } : {}), ...(scope ? { scope } : {}), ...(program ? { program } : {}) }));
+      const who = await readerIdentity(ctx.db, p);
+      const page = await spacePage(ctx, p, workspace, workspaces, [who.name, who.email].filter((x): x is string => !!x));
+      const h = page.view.head;
+      const crumbs = [...(visiting ? [{ label: 'Admin', href: '/admin' }] : []), ...(h.home ? [{ label: h.home.name, href: `/w/${encodeURIComponent(h.home.slug)}` }] : []), { label: h.name }];
+      const base = { title: h.name, place: visiting ? ({ kind: 'admin' } as const) : ({ kind: 'workspace', slug: workspace.slug } as const), node: 'room' as const, crumbs };
+      if (page.empty) return sendPage(ctx, c, { ...base, view: { kind: 'space-empty', ...page.view } });
+      const projects = startsProjects(workspace, visiting, Boolean(h.mirror));
+      return sendPage(ctx, c, { ...base, ...(projects ? { actions: [newProject(workspace.slug)] } : {}), view: { kind: 'room', ...page.view } });
     }
     const work = tab === 'work' ? await workTabModel(ctx, p, kinds, c.req.query(), workspace) : undefined;
     const analytics = tab === 'analytics' && kinds.length ? await analyticsView(ctx, p, workspace.slug, c.req.query('p')) : undefined;

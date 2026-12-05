@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testUser } from '../testing.ts';
+import { testUser, pageModel } from '../testing.ts';
 import { sourceById } from './repo.ts';
 import { connectorFileKey } from '../api/push.ts';
 import { f, MAPPING, SHA, seeded, ticket, who } from './mirror-kit.ts';
@@ -122,16 +122,16 @@ describe('a Jira project mirrors into a workspace of its own (VAN-3076)', () => 
     await s.push([ticket('SHOP-1', { fields: { 'Issue Type': f('Task'), Status: f('To Do'), Assignee: who('acct-bob'), Priority: f('High') } })]);
     const page = async (path: string): Promise<string> => (await s.t.app.request(path, { headers: s.ada.headers })).text();
     const panel = (html: string): string => html.slice(html.indexOf('<aside class="spaces"'), html.indexOf('</aside>', html.indexOf('<aside class="spaces"')));
-    const hidden = panel(await page(`/w/${s.native}`));
+    const hidden = panel(await page('/settings'));
     expect(hidden.slice(hidden.indexOf('spx-hidden'))).toContain(`data-space-act="show" data-space-slug="${s.mirror}"`);
     await s.t.json('/api/v1/me/prefs', { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ 'spaces.hidden': { hide: [], show: [s.mirror] } }) });
-    const home = await page(`/w/${s.native}`);
-    const shown = panel(home);
+    const shown = panel(await page('/settings'));
     const at = (slug: string): number => shown.indexOf(`<a class="nv sp-row" href="/w/${slug}"`);
     expect(at(s.native)).toBeGreaterThan(-1);
     expect(at(s.mirror)).toBeGreaterThan(at(s.native));
     expect(shown).not.toContain('spx-hidden');
-    expect(home).toContain('copied from Jira project SHOP');
+    const head = (await pageModel(s.t, `/w/${s.native}`, s.ada.headers, 'room')).view.head;
+    expect(head.copies).toEqual([{ slug: s.mirror, name: expect.any(String), from: { tracker: 'Jira', project: 'SHOP', live: true } }]);
     const settings = await page(`/settings/spaces/${s.mirror}`);
     expect(settings).toContain('Copied from Jira project <b>SHOP</b>');
     expect(settings).toMatch(/data-ws-put="\/api\/v1\/workspaces\/[^"]+\/read-only"[^>]*disabled>Make read-only/);

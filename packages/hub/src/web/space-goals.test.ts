@@ -1,6 +1,6 @@
 /** A space's goals in its own pages (VAN-3085, VAN-5017): one Goals line in the Spaces panel, the year's goals in the Room, and goals never counted as work. */
 import { beforeAll, describe, expect, test } from 'bun:test';
-import { settleModels, testApp, type TestApp } from '../testing.ts';
+import { pageModel, settleModels, testApp, type TestApp } from '../testing.ts';
 import { dayOf } from '../day.ts';
 
 const YEAR = Number(dayOf().slice(0, 4));
@@ -29,7 +29,7 @@ describe("a space's goals", () => {
   }, 60_000);
 
   test('the Spaces panel shows one Goals line after Work, and goal kinds leave the Work tree', async () => {
-    const html = await page('/w/beacon');
+    const html = await page('/w/beacon/records');
     const work = html.indexOf('kind=BCN');
     const goals = html.indexOf('href="/w/beacon/goals"');
     expect(work).toBeGreaterThan(0);
@@ -39,20 +39,21 @@ describe("a space's goals", () => {
   });
 
   test("the Room shows the year's goals with progress, and counts only work in its bar", async () => {
-    const html = await page('/w/beacon');
-    expect(html).toContain(`<h2 id="rm-goals">Goals for ${YEAR}`);
-    expect(html).toContain('href="/w/beacon/work/BGL-1"');
-    expect(html).toContain('60%</span>');
-    expect(html).toContain('overall');
-    expect(html).toContain('aria-label="2 items: 2 not started"');
-    expect(html).not.toContain('<a href="/w/beacon/work/BGL-2">Spend less</a></li>');
+    const m = (await pageModel(t, '/w/beacon', ada.headers, 'room')).view;
+    expect(m.goals?.year).toBe(YEAR);
+    expect(m.goals?.goals.map((g) => [g.key, g.weight])).toEqual([
+      ['BGL-1', 60],
+      ['BGL-2', 40],
+    ]);
+    expect([m.room.total, m.room.counts]).toEqual([2, { 'not-started': 2 }]);
+    expect(m.room.next.map((r) => r.key)).not.toContain('BGL-2');
   });
 
   test("a Room whose year holds no goals shows next year's", async () => {
-    const html = await page('/w/harbor');
-    expect(html).toContain(`<h2 id="rm-goals">Goals for ${YEAR + 1}`);
-    expect(html).toContain('href="/w/harbor/work/HGL-1"');
-    expect(html).not.toContain(`${YEAR + 2} goals</a>`);
+    const goals = (await pageModel(t, '/w/harbor', ada.headers, 'room')).view.goals!;
+    expect(goals.year).toBe(YEAR + 1);
+    expect(goals.goals.map((g) => g.key)).toEqual(['HGL-1']);
+    expect(goals.years).not.toContain(YEAR + 2);
   });
 
   test('the goals page lights the Goals line and links each goal kind as a board', async () => {

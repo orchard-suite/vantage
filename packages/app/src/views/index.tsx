@@ -11,6 +11,8 @@ import { BundleView } from './bundle.tsx';
 import { DeskView } from './desk.tsx';
 import { WelcomeView } from './welcome.tsx';
 import { StartView } from './start.tsx';
+import { RoomView } from './room.tsx';
+import { SpaceEmptyView } from './space-empty.tsx';
 
 type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };
 
@@ -19,6 +21,8 @@ const VIEWS: Views = {
   desk: DeskView,
   library: LibraryView,
   search: SearchView,
+  room: RoomView,
+  'space-empty': SpaceEmptyView,
   start: StartView,
   welcome: WelcomeView,
 };

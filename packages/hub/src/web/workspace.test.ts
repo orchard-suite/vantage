@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp, SAMPLE_YAML } from '../testing.ts';
+import { pageModel, testApp, SAMPLE_YAML } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
 
@@ -15,13 +15,11 @@ async function seeded() {
 describe('workspace page', () => {
   test('lists its documents under the frame, with the workspace marked in the sidebar', async () => {
     const { t, me, ws } = await seeded();
-    const res = await t.app.request(`/w/${ws.slug}`, { headers: me.headers });
-    expect(res.status).toBe(200);
-    const html = await res.text();
-    expect(html).toContain(`href="/w/${ws.slug}" aria-current="page"`);
-    expect(html).toContain(`href="/w/${ws.slug}/sample"`);
+    const m = await pageModel(t, `/w/${ws.slug}`, me.headers, 'room');
+    expect([m.place, m.node]).toEqual([{ kind: 'workspace', slug: ws.slug }, 'room']);
+    expect(m.view.docs.map((d) => d.slug)).toEqual(['sample']);
     // An author's own space says nothing of access; a reader's would say they can only view.
-    expect(html).not.toContain('You can view');
+    expect(m.view.head.pills.map((p) => p.word)).not.toContain('You can view');
     expect((await t.app.request(`/w/${ws.slug}`)).status).toBe(401);
     expect((await t.app.request('/w/nope', { headers: me.headers })).status).toBe(404);
   });

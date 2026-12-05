@@ -32,16 +32,6 @@ export function lockLine(ws: AccessibleWorkspace, v: MirrorView): string {
   return `<p class="ws-lock" role="note">${ico('lock', 15)}<span>${words}</span></p>`;
 }
 
-/** The head's extra lines: what a mirror mirrors and where it sits, and the mirrors that sit under a native workspace. */
-export function mirrorHead(v: MirrorView): string {
-  const own = v.mirror ? `<span>${trackerMark(v.mirror.tracker)} ${v.mirror.live ? 'Copied from' : 'Moved from'} ${escapeHtml(trackerName(v.mirror.tracker))} ${escapeHtml(v.mirror.project)}</span>` : '';
-  const under = v.sister ? `<span>Under ${link(v.sister.slug, v.sister.name)}</span>` : '';
-  const mirrors = v.mirrors.length
-    ? `<ul class="ws-mirrors" aria-label="Copies">${v.mirrors.map((x) => `<li>${x.tracker ? trackerMark(x.tracker) : ''}${link(x.slug, x.name)}<span>${x.tracker && x.project ? `${x.live ? 'copied from' : 'moved from'} ${escapeHtml(trackerName(x.tracker))} project ${escapeHtml(x.project)}` : 'a workspace under this one'}</span></li>`).join('')}</ul>`
-    : '';
-  return `${own || under ? `<div class="ws-meta">${own}${under}</div>` : ''}${mirrors}`;
-}
-
 /** The Settings tab's source and access part: shown to everyone, usable by the owner and org admins. */
 export function sourceSettings(ws: AccessibleWorkspace, v: MirrorView, user: { readonly id: string; readonly admin: boolean }, sisters: readonly { readonly slug: string; readonly name: string }[] = []): string {
   const owner = isWorkspaceOwner({ userId: user.id, admin: user.admin }, ws);

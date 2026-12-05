@@ -1,6 +1,6 @@
 /** A person's restricted area (VAN-2023): an admin turns it on, only its person opens it, nothing in it leaves, and an agent run that reads it writes nowhere else. */
 import { describe, expect, test } from 'bun:test';
-import { pageModel, SAMPLE_YAML, testApp } from '../testing.ts';
+import { bootOf, pageModel, SAMPLE_YAML, testApp } from '../testing.ts';
 import { accessibleWorkspaces, memberWorkspaces, requireWorkspace } from '../authz.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { HttpError } from '../http.ts';
@@ -65,19 +65,20 @@ describe('restricted areas', () => {
     }
     const archive = await t.json(`/api/v1/workspaces/${slug}/archive`, { method: 'POST', headers: bob.headers });
     expect(archive.status).toBe(400);
-    const room = await (await t.app.request(`/w/${slug}`, { headers: bob.headers })).text();
     // Restricted is a line of Your space, shown while that space or the area is open, never elsewhere.
     const panel = async (path: string): Promise<string> => /<aside class="spaces"[\s\S]*?<\/aside>/.exec(await (await t.app.request(path, { headers: bob.headers })).text())?.[0] ?? '';
-    expect(await panel(`/w/${slug}`)).toContain(`href="/w/${slug}"`);
-    expect(await panel(`/w/${home}`)).toContain(`href="/w/${slug}"`);
+    expect(await panel(`/w/${slug}?tab=journal`)).toContain(`href="/w/${slug}"`);
+    expect(await panel(`/w/${home}?tab=journal`)).toContain(`href="/w/${slug}"`);
     // Journal is a line of the space beside Room, never under More.
-    const open = await panel(`/w/${home}`);
+    const open = await panel(`/w/${home}?tab=journal`);
     const journal = open.indexOf(`href="/w/${home}?tab=journal"`);
     expect(journal).toBeGreaterThan(0);
     expect(open.indexOf('tn-more') < 0 || journal < open.indexOf('tn-more')).toBe(true);
     expect(open.lastIndexOf('tab=journal')).toBe(open.indexOf('tab=journal'));
-    expect(room).toContain(`href="/w/${home}"`);
-    expect(room).not.toContain('(restricted)');
+    // Its crumbs start at its person's space, and its name is its own.
+    const room = bootOf(await (await t.app.request(`/w/${slug}`, { headers: bob.headers })).text()).page;
+    expect(room.crumbs?.[0]).toEqual({ label: 'Your space', href: `/w/${home}` });
+    expect(room.title).not.toContain('(restricted)');
     const settings = await (await t.app.request(`/settings/spaces/${slug}`, { headers: bob.headers })).text();
     expect(settings).toContain('Only you and your own agents see this area');
     for (const part of ['id="sp-members"', 'id="sp-connectors"', 'id="sp-pubs"', 'id="sp-notify"']) expect(settings).not.toContain(part);

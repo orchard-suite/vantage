@@ -137,7 +137,7 @@ async function formsOf(db: Db, rows: readonly Row[]): Promise<Map<string, Docume
 
 /** The reader as the hub knows them: their display name (else the subject the identity provider sent) and their email, unless it is the name already. */
 export async function readerIdentity(db: Db, p: Principal): Promise<{ name: string; email?: string }> {
-  const rows = await db.query<{ name: string | null; email: string | null }>('select display_name as name, email from users where id = $1', [p.userId]);
+  const rows = await once(`reader-identity\n${p.userId}`, ['users'], () => db.query<{ name: string | null; email: string | null }>('select display_name as name, email from users where id = $1', [p.userId]));
   const email = rows[0]?.email?.trim();
   const name = rows[0]?.name?.trim() || p.subject;
   return { name, ...(email && email !== name ? { email } : {}) };

@@ -1,6 +1,6 @@
 /** A space's own pages (VAN-5017): the Room, its records, its standard and an exception, and the old tab links that lead there. */
 import { beforeAll, describe, expect, test } from 'bun:test';
-import { settleModels, testApp, type TestApp } from '../testing.ts';
+import { pageModel, settleModels, testApp, type TestApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 
 describe("a space's pages", () => {
@@ -35,27 +35,29 @@ describe("a space's pages", () => {
   }, 60_000);
 
   test('a space opens on its Room: who holds what, then what is next, decided, and its docs', async () => {
-    const html = await page('/w/beacon');
-    expect(html).toContain('<h2 id="rm-h">Who is working on what');
-    const ada = html.indexOf('<b>ada <span class="rm-you">You</span></b>');
-    const blake = html.indexOf('<b>blake</b>');
-    expect(ada).toBeGreaterThan(0);
-    expect(blake).toBeGreaterThan(ada);
-    expect(html).toContain('Up next<span class="ct">1</span>');
-    expect(html).toContain('<h2 id="rm-dec">Decided lately');
-    expect(html).toContain('href="/w/beacon?tab=work"');
-    expect(html).toMatch(/aria-current="page"><svg[\s\S]*?<\/svg><span class="t">Room<\/span>/);
+    const m = await pageModel(t, '/w/beacon', ada.headers, 'room');
+    expect(m.node).toBe('room');
+    expect(m.view.hasWork).toBe(true);
+    // The reader comes first, then the others by how much they hold.
+    expect(m.view.room.members.map((x) => [x.kind, x.who.split('@')[0], x.held.map((r) => r.key)])).toEqual([
+      ['person', 'ada', ['BCN-1']],
+      ['person', 'blake', ['BCN-2']],
+    ]);
+    expect(m.view.me).toContain('ada@example.com');
+    expect(m.view.room.nextTotal).toBe(1);
+    expect(m.view.room.next.map((r) => r.key)).toEqual(['BCN-3']);
   });
 
   test('every count of a space comes from one place, so the panel and the pages agree', async () => {
-    const html = await page('/w/beacon');
-    expect(html).toMatch(/<span class="key">BCN<\/span>Roadmap<\/span><span class="ct">3<\/span>/);
-    expect(html).toMatch(/Records <span class="key">BEA<\/span><\/span><span class="ct">3<\/span>/);
-    expect(html).toContain('aria-label="3 items: 2 not started, 1 in progress"');
     const records = await page('/w/beacon/records');
+    expect(records).toMatch(/<span class="key">BCN<\/span>Roadmap<\/span><span class="ct">3<\/span>/);
+    expect(records).toMatch(/Records <span class="key">BEA<\/span><\/span><span class="ct">3<\/span>/);
     expect(records).toContain('3 records in 2 categories');
+    const room = (await pageModel(t, '/w/beacon', ada.headers, 'room')).view.room;
+    expect([room.total, room.counts]).toEqual([3, { 'not-started': 2, 'in-progress': 1 }]);
     // A kind's definition is setup, never one of the space's documents.
-    expect(html).not.toMatch(/<span class="t">Docs<\/span><span class="ct">/);
+    expect(records).not.toMatch(/<span class="t">Docs<\/span><span class="ct">/);
+    expect((await pageModel(t, '/w/beacon', ada.headers, 'room')).view.docsTotal).toBe(0);
   });
 
   test('the records list puts what waits on the reader first, with its ruling, and keeps old links', async () => {

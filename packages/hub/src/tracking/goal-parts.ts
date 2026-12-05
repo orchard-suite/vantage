@@ -147,3 +147,9 @@ export function partsHistory(root: string, nodes: ReadonlyMap<string, TreeNode>,
   }
   return out;
 }
+
+/** A share as a whole percent. */
+export const pct = (x: number): string => `${Math.round(x * 100)}%`;
+
+/** The two parts in words, for a bar's label and its title. */
+export const partsWords = (p: Parts): string => `${p.attributed !== undefined ? `${pct(p.attributed)} attributed` : 'nothing attributed'}, ${pct(p.attested)} attested`;

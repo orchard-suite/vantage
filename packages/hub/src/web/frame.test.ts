@@ -38,6 +38,7 @@ describe('the frame', () => {
       ['/', { kind: 'home' }],
       ['/library', { kind: 'library' }],
       ['/library?space=beacon', { kind: 'workspace', slug: 'beacon' }, 'docs'],
+      ['/w/beacon', { kind: 'workspace', slug: 'beacon' }, 'room'],
     ];
     for (const [path, place, node] of drawn) {
       const m = (await (await t.app.request(path, { headers: { ...ada.headers, [PAGE_HEADER]: '1' } })).json()) as PageModel;
@@ -47,7 +48,6 @@ describe('the frame', () => {
       ['/floor', 'Floor'],
       ['/agents', 'Floor'],
       ['/settings', ''],
-      ['/w/beacon', 'Room'],
       ['/w/beacon?tab=work&kind=BCN', 'BCN Roadmap 1'],
       ['/w/beacon/records', 'Records BEA 1'],
       ['/w/beacon/beacon-map', 'Docs 1'],
@@ -63,7 +63,7 @@ describe('the frame', () => {
   });
 
   test('the panel is flat: your space first, one heading per scope that owns a space, programs under the scope they work in', async () => {
-    const html = await page('/w/comet');
+    const html = await page('/w/comet/records');
     const panel = html.slice(html.indexOf('<aside class="spaces"'), html.indexOf('</aside>', html.indexOf('<aside class="spaces"')));
     // Acme and Unused own no space: no heading. Platform owns Comet and, through its program, Beacon.
     expect(panel).not.toContain('<span class="t">Acme</span>');
@@ -103,7 +103,7 @@ describe('the frame', () => {
     expect(bar).toContain('data-palette aria-haspopup="dialog"');
     expect(bar).toContain('Search or run a command');
     // Settings has the same bar without "+ New".
-    expect(await page('/w/beacon')).toContain('aria-label="New, C"');
+    expect(await page('/w/beacon/records')).toContain('aria-label="New, C"');
     const account = await page('/settings');
     expect(account.slice(account.indexOf('<header class="topbar">'), account.indexOf('</header>', account.indexOf('<header class="topbar">')))).not.toContain('aria-label="New, C"');
   });

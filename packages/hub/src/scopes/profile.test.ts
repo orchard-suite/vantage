@@ -1,7 +1,7 @@
 /** A scope carries its profile, kept in the hub or read from the catalog, and an empty field shows its nearest ancestor's, save the description, which is only ever the scope's own (VAN-3017). */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { memoryLogger, orreryConnector, OrreryConfigSchema, type FetchLike } from '@vantage/connectors';
-import { testApp, type TestApp } from '../testing.ts';
+import { testApp, type TestApp, pageModel } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { ingestBatch } from '../sources/ingest.ts';
 import { connectorIn } from '../sources/repo.ts';
@@ -74,31 +74,26 @@ describe('a profile kept in the hub', () => {
 
   test("the workspace's outline and page show its scope's profile", async () => {
     expect(await admin.call('vantage_outline', { address: 'beacon' })).toContain('profile: mission (from acme, 32 chars); vantage_read scopes/checkout');
-    const page = await t.app.request('/w/beacon', { headers });
-    const html = await page.text();
-    expect(html).toContain('Part of <b>Checkout</b>, in Payments, in Acme');
     // Neither the department's description nor the organization's heads a team's workspace.
-    expect(html).toMatch(/<h1 class="l">Beacon<\/h1>(?!<p>)/);
-    expect(html).not.toContain('Payments moves money in and out.');
-    expect(html).not.toContain('Acme sells tools.');
-    expect(html).toContain('<dt>Mission</dt><dd>Every tool works the first time.<span class="inherited">Inherited from Acme</span></dd>');
-    expect(html).not.toContain('<div class="ws-scopes">');
-    expect(html).not.toContain('aria-label="Program"');
+    const head = (await pageModel(t, '/w/beacon', headers, 'space-empty')).view.head;
+    expect(head.scopes).toEqual([{ axis: 'owner', name: 'Checkout', above: ['Payments', 'Acme'], fields: [{ title: 'Mission', value: 'Every tool works the first time.', from: 'Acme' }] }]);
   });
 
   test("a workspace that serves a program shows the program's profile beside its owner's, each labeled", async () => {
     expect(await admin.call('vantage_outline', { address: 'ledger' })).toContain('program profile: mission (own, 25 chars); vantage_read scopes/program:ledger');
-    const html = await (await t.app.request('/w/ledger', { headers })).text();
-    expect(html).toContain('<div class="ws-scopes"><section class="ws-scope" aria-label="Area"><p>Part of <b>Checkout</b>, in Payments, in Acme</p>');
     // The organization's description never stands in for the program's.
-    expect(html).not.toContain('Acme sells tools.');
-    expect(html).toContain('<section class="ws-scope" aria-label="Program"><p>Serves <b>Ledger program</b>, in Acme</p><dl class="ws-profile"><div><dt>Mission</dt><dd>The books always balance.</dd></div></dl></section></div>');
+    const scopes = (await pageModel(t, '/w/ledger', headers, 'space-empty')).view.head.scopes;
+    expect(scopes.map((x) => [x.axis, x.name, x.above])).toEqual([
+      ['owner', 'Checkout', ['Payments', 'Acme']],
+      ['program', 'Ledger program', ['Acme']],
+    ]);
+    expect(scopes[1]!.fields).toEqual([{ title: 'Mission', value: 'The books always balance.' }]);
   });
 
   test('a program with no profile here or above shows its name and no fields', async () => {
-    const html = await (await t.app.request('/w/quiet', { headers })).text();
-    expect(html).toContain('<dt>Mission</dt><dd>Every tool works the first time.<span class="inherited">Inherited from Acme</span></dd>');
-    expect(html).toContain('<section class="ws-scope" aria-label="Program"><p>Serves <b>Quiet program</b></p></section></div>');
+    const scopes = (await pageModel(t, '/w/quiet', headers, 'space-empty')).view.head.scopes;
+    expect(scopes[0]!.fields).toEqual([{ title: 'Mission', value: 'Every tool works the first time.', from: 'Acme' }]);
+    expect(scopes[1]).toEqual({ axis: 'program', name: 'Quiet program', above: [], fields: [] });
   });
 
   test('a field the estate does not name is refused, only an admin names the fields, and a scope address is read-only', async () => {

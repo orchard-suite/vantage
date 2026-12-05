@@ -1,6 +1,6 @@
 /** A project in one act (VAN-0007): a personal space has a task list from its first day, a task goes in from any page in one line, and New project writes the kinds behind it; nobody meets a kind file. */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { bootOf, testApp, type TestApp } from '../testing.ts';
+import { bootOf, pageModel, testApp, type TestApp } from '../testing.ts';
 import { createSpaces, type CreateSpace } from '../web/create-model.ts';
 import { PROJECT_STARTERS } from './project-starters.ts';
 import { backfillTaskLists, stemOf, taskListFor } from './projects.ts';
@@ -87,7 +87,7 @@ describe('New project', () => {
     await send('PUT', '/api/v1/items', { kind: 'SO', title: 'The store opens on the first of the month', owner: 'me' }, 'o1');
     expect((await send('PUT', '/api/v1/items', { kind: 'SOT', title: 'Sign the lease', owner: 'me', parent: 'SO-1' }, 't1')).body['key']).toBe('SOT-1');
     // The space page offers New project in it.
-    expect(await page(`/w/${space}`)).toContain(`data-create-as="project" data-create-space="${space}"`);
+    expect((await pageModel(t, `/w/${space}`, ada.headers, 'room')).actions?.map((a) => a.act)).toEqual([`create:project:${space}`]);
   });
 
   test('blank, in a space the person writes, is one task list named for it; a space they only read refuses it', async () => {

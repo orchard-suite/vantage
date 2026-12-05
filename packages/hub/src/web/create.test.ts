@@ -20,7 +20,7 @@ describe('create', () => {
     const { t, ada } = await world();
     const other = await t.bearer('sam');
     await t.json('/api/v1/workspaces', { method: 'POST', headers: other.headers, body: JSON.stringify({ name: 'Not shared' }) });
-    const html = await (await t.app.request('/w/beacon', { headers: ada.headers })).text();
+    const html = await (await t.app.request('/w/beacon/records', { headers: ada.headers })).text();
     expect(html).toContain('<dialog class="create" id="create"');
     const data = JSON.parse(/<script type="application\/json" id="create-data">(.*?)<\/script>/s.exec(html)![1]!) as { spaces: { slug: string; kinds: { prefix: string }[]; registries: { prefix: string; categories: unknown[] }[] }[] };
     expect(data.spaces.map((s) => s.slug)).toEqual(['beacon', 'ada']);
