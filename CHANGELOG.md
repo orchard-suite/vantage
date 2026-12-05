@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.210.0](https://github.com/orchard-suite/vantage/compare/v4.209.0...v4.210.0) (2026-12-05)
+
+### Features
+
+* **vantage:** sprout reports its tokens to the pool ([58636fa](https://github.com/orchard-suite/vantage/commit/58636fafe0647d0eb241564725ffa2733167d8aa))
+
 ## [4.209.0](https://github.com/orchard-suite/vantage/compare/v4.208.0...v4.209.0) (2026-12-05)
 
 ### Features
