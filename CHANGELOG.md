@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.176.0](https://github.com/orchard-suite/vantage/compare/v4.175.2...v4.176.0) (2026-12-05)
+
+### Features
+
+* **vantage:** item writes wait only on their item ([8c798ca](https://github.com/orchard-suite/vantage/commit/8c798cadd6ad33362399e4de006a4da9a6cd9e1b))
+
 ## [4.175.2](https://github.com/orchard-suite/vantage/compare/v4.175.1...v4.175.2) (2026-12-05)
 
 ### Bug Fixes
