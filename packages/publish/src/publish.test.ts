@@ -150,6 +150,35 @@ describe('cloudflare target', () => {
     expect(r.written).toHaveLength(2);
   });
 
+  test('a deploy with one changed file uploads that file alone', async () => {
+    const before = recorder({ jwt: 'x', buckets: [] });
+    await runPublication(pub, stamp, async () => site(), defaultTargets(), ctx(before.fake));
+    const was = (before.calls[0]!.body as { manifest: Record<string, { hash: string }> }).manifest;
+    const changed = site().map((a) => (a.filename === 'orrery/index.html' ? { ...a, bytes: new TextEncoder().encode('<h1>orrery, changed</h1>') as Uint8Array<ArrayBuffer> } : a));
+    const look = recorder({ jwt: 'x', buckets: [] });
+    await runPublication(pub, stamp, async () => changed, defaultTargets(), ctx(look.fake));
+    const now = (look.calls[0]!.body as { manifest: Record<string, { hash: string }> }).manifest;
+    expect(now['/index.html']!.hash).toBe(was['/index.html']!.hash);
+    expect(now['/orrery/index.html']!.hash).not.toBe(was['/orrery/index.html']!.hash);
+    // Cloudflare asks only for the hash it lacks, and only that file goes up.
+    const { calls, fake } = recorder({ jwt: 'upload-jwt', buckets: [[now['/orrery/index.html']!.hash]] });
+    const r = await runPublication(pub, stamp, async () => changed, defaultTargets(), ctx(fake));
+    expect(calls.filter((c) => c.url.includes('/workers/assets/upload')).map((c) => c.body)).toEqual([[now['/orrery/index.html']!.hash]]);
+    expect(r.written).toHaveLength(2);
+  });
+
+  test('the token goes only in the authorization header, never in a log line', async () => {
+    const lines: string[] = [];
+    const keep = (m: string, d?: Record<string, unknown>): void => void lines.push(`${m} ${JSON.stringify(d ?? {})}`);
+    const log: Logger = { debug: keep, info: keep, warn: keep, error: keep };
+    for (const refuse of [false, true]) {
+      const { fake } = recorder({ jwt: 'x', buckets: [] }, { refuse });
+      await runPublication(pub, stamp, async () => site(), defaultTargets(), { ...ctx(fake), log });
+    }
+    expect(lines.length).toBeGreaterThan(4);
+    expect(lines.filter((l) => l.includes('secret-token'))).toEqual([]);
+  });
+
   test('a file left out of the artifacts is left out of the manifest, so it leaves the site', async () => {
     const { calls, fake } = recorder({ jwt: 'complete-already', buckets: [] });
     await runPublication(pub, stamp, async () => site().slice(0, 1), defaultTargets(), ctx(fake));
