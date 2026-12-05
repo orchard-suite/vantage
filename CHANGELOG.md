@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.208.0](https://github.com/orchard-suite/vantage/compare/v4.207.1...v4.208.0) (2026-12-05)
+
+### Features
+
+* **vantage:** the app draws a space's settings ([1c32bbf](https://github.com/orchard-suite/vantage/commit/1c32bbf94e294211e9b26b46a702fcc32fae6b2a))
+* **vantage:** the app draws the admin console ([1d91ae0](https://github.com/orchard-suite/vantage/commit/1d91ae04b74d3f6f8e0da162227423877b1e1f9a))
+* **vantage:** the app draws records and a record ([eca70cb](https://github.com/orchard-suite/vantage/commit/eca70cb6c173f4f0d42efd7f1223ca5846d1fba0))
+* **vantage:** the app mounts the diagram viewer ([2569024](https://github.com/orchard-suite/vantage/commit/25690245d1e31f24e0d272b99eceb40f72e04a2c))
+* **vantage:** the app draws the new diagram page ([d8003f3](https://github.com/orchard-suite/vantage/commit/d8003f32d97edd0343a63239afdf537f7a1fe000))
+* **vantage:** the app draws the standard pages ([f2b2855](https://github.com/orchard-suite/vantage/commit/f2b28557a8c78df007e0336acee3ef88266a7823))
+* **vantage:** the app draws governance and a conflict ([b13bf4f](https://github.com/orchard-suite/vantage/commit/b13bf4ff4dc47df1eafe56bf7b4afdcb6a361504))
+* **vantage:** the app draws the flow pages ([9abd26f](https://github.com/orchard-suite/vantage/commit/9abd26f9167f9da92205891228427e0cc7f33493))
+* **vantage:** the app draws the import page ([b82aa80](https://github.com/orchard-suite/vantage/commit/b82aa80e86846f19de2fe4abe3f1203c8579fd7e))
+* **vantage:** the app draws the api reference ([3447a8d](https://github.com/orchard-suite/vantage/commit/3447a8dff24494083aea24bb278adcbdbeaccb35))
+* **vantage:** the app draws the floor pages ([84e6020](https://github.com/orchard-suite/vantage/commit/84e6020145d370fd16b7ba40cc743db295e4761a))
+* **vantage:** the app draws the kit, drops old frame ([21b6c90](https://github.com/orchard-suite/vantage/commit/21b6c90177f1231c9f7175697d19daf12e538534))
+* **vantage:** the app reports load time and refusals ([e21b865](https://github.com/orchard-suite/vantage/commit/e21b8651114269e543b922e2930a8c6965f20ff1))
+
 ## [4.207.1](https://github.com/orchard-suite/vantage/compare/v4.207.0...v4.207.1) (2026-12-05)
 
 ### Bug Fixes
