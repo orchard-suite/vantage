@@ -18,6 +18,8 @@ import { percentile, type Flow, type Group } from './flow.ts';
 export const TRIALS = 500;
 /** How many cycle times a group needs before a forecast draws from it alone. */
 export const MIN_SAMPLES = 5;
+/** How many finished runs of a step a forecast needs before it draws from them alone (VAN-0007). */
+export const STEP_MIN = 3;
 
 const DAY = 86_400_000;
 
@@ -40,6 +42,8 @@ export interface PlanItem {
   /** Its size label and that size's weight, when its kind sizes items (VAN-3058). */
   readonly size?: string | undefined;
   readonly weight?: number | undefined;
+  /** For a part of a stamped plan: the id of the item its line of copies began from, the step it runs again (VAN-0007). */
+  readonly step?: string | undefined;
 }
 
 export interface PlanMilestone {
@@ -58,9 +62,9 @@ export interface Plan {
   readonly milestones: readonly PlanMilestone[];
 }
 
-/** Where an item's cycle times come from: its owner's finished items, its kind's, or all of them. */
+/** Where an item's cycle times come from: the earlier runs of its step, its owner's finished items, its kind's, or all of them. */
 export interface Basis {
-  readonly group: 'owner' | 'kind' | 'all' | 'parts';
+  readonly group: 'step' | 'owner' | 'kind' | 'all' | 'parts';
   readonly name: string;
   readonly n: number;
   /** The size its samples share, when the item drew only from items of its size. */
@@ -249,6 +253,14 @@ export interface SimulateOptions {
   readonly trials?: number;
   /** How many items each owner's lane works at once, where the estate states it; every other lane is measured. */
   readonly capacity?: ReadonlyMap<string, number>;
+  /** Each step's finished runs, by the id its line of copies began from, with that item's key (VAN-0007). */
+  readonly steps?: ReadonlyMap<string, { readonly key: string; readonly samples: readonly number[] }>;
+}
+
+/** A part of a stamped plan draws from its own step's runs when enough finished; else it forecasts as any item does. */
+function stepBasis(item: Pick<PlanItem, 'step'>, steps: SimulateOptions['steps']): { basis: Basis; samples: readonly number[] } | undefined {
+  const s = item.step ? steps?.get(item.step) : undefined;
+  return s && s.samples.length >= STEP_MIN ? { basis: { group: 'step', name: s.key, n: s.samples.length }, samples: s.samples } : undefined;
 }
 
 /** Forecasts every open item and milestone of the plan from the measured flow. */
@@ -265,7 +277,7 @@ export function simulate(plan: Plan, flow: Flow, opts: SimulateOptions = {}): Fo
     if ((deps.get(x.id) ?? []).some((d) => unforecast.has(d))) unforecast.add(x.id);
     else if (openParts.length) bases.set(x.id, { basis: { group: 'parts', name: `${openParts.length} open part${openParts.length === 1 ? '' : 's'}`, n: openParts.length }, samples: [] });
     else {
-      const b = basisOf(x, flow);
+      const b = stepBasis(x, opts.steps) ?? basisOf(x, flow);
       if (b) bases.set(x.id, b);
       else unforecast.add(x.id);
     }

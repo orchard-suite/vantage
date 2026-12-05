@@ -8,6 +8,7 @@
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { LinkTarget, PartRow, Related } from '../tracking/related.ts';
 import type { Frontier, FrontierRow } from '../tracking/frontier.ts';
+import type { Steps } from '../forecast/steps.ts';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
 import { tabHref } from './work-page.ts';
@@ -104,6 +105,15 @@ export function frontierSection(f: Frontier | undefined, unknown?: UnknownKind):
   ].join('');
   const tail = [f.more ? `${f.more} more; <code>vantage_read ${escapeHtml(f.key)}#frontier</code> reads it whole.` : '', f.hidden ? `${f.hidden} more you may not see.` : ''].filter(Boolean).map((t) => `<p class="none">${t}</p>`).join('');
   return `<section class="item-sec" id="frontier" aria-labelledby="w-frontier"><h2 id="w-frontier">Frontier</h2><div class="item-links">${groups}</div>${tail}</section>`;
+}
+
+/** How long each step of a plan took across its copies (VAN-0007): the plan and its parts in order, each with its finished runs. */
+export function stepsSection(s: Steps | undefined, href: (key: string) => string): string {
+  if (!s || !s.copies) return '';
+  const days = (n: number): string => `${n} day${n === 1 ? '' : 's'}`;
+  const items = s.rows.map((r) => `<li>${a(href(r.key), r.key)} <span class="t">${escapeHtml(r.title)}</span> <span class="t">${r.cycle ? `${r.runs} run${r.runs === 1 ? '' : 's'}, half within ${days(r.cycle.p50)}, most within ${days(r.cycle.p85)}` : 'no finished run yet'}</span></li>`).join('');
+  const hidden = s.hidden ? `<p class="none">${s.hidden} more you may not see.</p>` : '';
+  return `<section class="item-sec" id="steps" aria-labelledby="w-steps"><h2 id="w-steps">Each step across ${s.copies} cop${s.copies === 1 ? 'y' : 'ies'}</h2><div class="item-links"><div><ul>${items}</ul></div></div>${hidden}</section>`;
 }
 
 const targetHtml = (t: LinkTarget): string => `<li>${t.url ? a(t.url, t.text) : escapeHtml(t.text)}${t.title ? ` <span class="t">${escapeHtml(t.title)}</span>` : ''}</li>`;

@@ -19,6 +19,7 @@ import { proposalSummary } from '../tracking/proposal.ts';
 import { movedLines } from '../tracking/footing-read.ts';
 import { marksOf, type Marks } from '../tracking/footing.ts';
 import { relatedFields } from './item-related.ts';
+import { moneyLine } from '../money/outcome.ts';
 
 export interface ItemFields {
   readonly title: string | undefined;
@@ -70,6 +71,7 @@ const FIXED: Readonly<Record<string, string>> = {
   proposal: "a proposal's changes are its body's proposal block; its owner answers it: vantage_item {\"actions\":[{\"item\":\"<key>\",\"accept\":true}]}",
   criteria: 'criteria are the bullets under the body\'s ## Done when; change them in the body, and tick one with vantage_item {"actions":[{"item":"<key>","tick":{"criterion":2,"commit":"<sha>"}}]}',
   stale: "stale is the hub's: what the item was approved against moved since (VAN-3111). vantage_read <key>#footing lists it; its owner says it still holds, or moves it back to be shaped",
+  money: "an outcome's money is the hub's: its budget is a line of budgets (- outcome <key>: 40000 USD), and its spend is read from logged hours at the time settings' rate and from its runs' costs",
   forecast: "a forecast is the hub's, from measured flow and the waits; it never sets an item's dates. vantage_read <key>#forecast says why",
   proof: 'proof is read from the parts and the proof links; link one with vantage_item {"actions":[{"item":"<key>","link":{"rel":"proof","target":"VAN-12"}}]}, or a commit as commit:<host/owner/name>@<sha>, or its release pipeline as pipeline:<host/owner/name>@<sha>, done proof once it passed release-damnit verify; a day you attest rides on the report-done move as on',
 };
@@ -108,6 +110,7 @@ export function itemText(c: Card, body: string, url?: string): string {
     ...(c.criteria ? { criteria: `${c.criteria.filter((x) => x.tick).length} of ${c.criteria.length} met (${c.key}#criteria)` } : {}),
     ...(c.stale ? { stale: movedLines(c.stale, c.key) } : {}),
     ...(c.forecast ? { forecast: c.forecast } : {}),
+    ...(c.money ? { money: moneyLine(c.money) } : {}),
     ...(c.unreadable ? { unreadable: [...c.unreadable] } : {}),
     moves: c.moves.length ? [...c.moves] : 'none open to you',
   };
@@ -159,7 +162,7 @@ export function parseItemText(text: string): ItemFields {
 
 /** Refuses a write that changes a field only an action or the hub sets, naming the action. */
 /** The fixed fields the hub works out on each read rather than from the item's events: an older read carries older values of them, never a change. */
-export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'proof', 'stale']);
+export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'money', 'proof', 'stale']);
 
 /** Refuses a write that changes a field only an action or the hub changes; `skip` names fields not compared. */
 export function refuseFixed(before: ItemFields, after: ItemFields, key: string, skip: ReadonlySet<string> = new Set()): void {

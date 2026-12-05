@@ -14,7 +14,8 @@ import { canonicalJson } from '../canonical.ts';
 import { parseQuery } from './query.ts';
 import { kindByPrefix, stateOf } from './kinds.ts';
 import { DELEGATIONS, inForce, standingById, standingByNumber, type Standing } from './standing.ts';
-import { appendRoutine, HANDOUTS, ROUTINE_EVENTS, ROUTINES, routineById, routineByNumber, type HandoutRule, type Routine, type Terms, type Trigger } from './routine.ts';
+import { appendRoutine, HANDOUTS, ROUTINE_EVENTS, ROUTINES, routineById, routineByNumber, type HandoutRule, type Routine, type StampRule, type Terms, type Trigger } from './routine.ts';
+import { findItem } from './access.ts';
 import type { EventType } from './state.ts';
 
 /** The longest name and note a routine carries. */
@@ -40,6 +41,12 @@ export interface RoutineInput {
   readonly handout?: string | undefined;
   readonly pack?: number | undefined;
   readonly note?: string | undefined;
+  /** A starter to stamp when it fires, in place of setting its agent to work; null takes it off. */
+  readonly stamp?: string | null | undefined;
+  /** Which end of the copy the anchor sets: start (the default) or end. */
+  readonly anchor?: string | undefined;
+  /** How many days after the fire's day the anchor falls: 0, the default, is that day. */
+  readonly days?: number | undefined;
 }
 
 /** A trigger from its fields, checked: the kind and its state exist, the events are ones a routine reads, the query parses, the cron is valid. */
@@ -93,6 +100,26 @@ function words(i: RoutineInput, was?: Pick<Routine, 'name' | 'note'>): { name: s
   return { name, note };
 }
 
+/** The most days an anchor falls after the fire. */
+export const STAMP_DAYS_MAX = 3_650;
+
+/** The stamp rule from its fields, checked: the starter is an item with parts the maker may read, and the trigger is not a hand-off to the agent. */
+async function stampOf(ctx: AppContext, p: Principal, i: RoutineInput, trigger: Trigger, was?: Pick<Routine, 'stamp'>): Promise<StampRule | null> {
+  const item = i.stamp === undefined ? was?.stamp?.item : i.stamp;
+  if (!item) {
+    if (i.anchor !== undefined || i.days !== undefined) throw badRequest('anchor and days set when a stamp falls; name the plan to stamp too: stamp: INST-1');
+    return null;
+  }
+  if (trigger.on === 'delegated') throw badRequest('a routine that stamps a plan fires on moved, event, or schedule; delegated hands its agent work, and a stamp runs no agent');
+  const anchor = i.anchor ?? was?.stamp?.anchor ?? 'start';
+  if (anchor !== 'start' && anchor !== 'end') throw badRequest(`anchor: ${anchor} is not an end of a plan; the copy's start or end falls on the anchor`);
+  const days = i.days ?? was?.stamp?.days ?? 0;
+  if (!Number.isInteger(days) || days < 0 || days > STAMP_DAYS_MAX) throw badRequest(`days is a whole number of days after the fire, 0 to ${STAMP_DAYS_MAX}`);
+  const f = await findItem(ctx, p, item);
+  if (!(await ctx.db.query("select 1 from items i join item_links l on l.item_id = i.id and l.rel = 'part-of' where l.target = $1 and i.class <> 'parked' limit 1", [f.item.id])).length) throw badRequest(`${f.item.key} has no parts, so it is no plan to stamp`);
+  return { item: f.item.key, anchor, days };
+}
+
 /** Who answers for a routine: the person who granted its delegation, or an admin. */
 const answers = (p: Principal, s: Pick<Standing, 'grantedBy'>): boolean => p.admin || s.grantedBy === p.userId;
 
@@ -104,7 +131,8 @@ export async function makeRoutine(ctx: AppContext, p: Principal, i: RoutineInput
   if (!s || !(answers(p, s) || s.agentUser === p.userId)) throw new HttpError(404, `no ${DELEGATIONS}/${i.delegation} that you may read`);
   if (!answers(p, s)) throw forbidden(`only the person who granted ${DELEGATIONS}/${s.number}, or an admin, sets its agent to work on its own`);
   if (!inForce(s)) throw badRequest(`${DELEGATIONS}/${s.number} is not in force; grant a new one first`);
-  const terms: Terms = { ...words(i), trigger: await triggerOf(ctx, p.orgId, i), ...handoutOf(i), };
+  const trigger = await triggerOf(ctx, p.orgId, i);
+  const terms: Terms = { ...words(i), trigger, ...handoutOf(i), stamp: await stampOf(ctx, p, i, trigger) };
   return ctx.db.transaction(async (tx) => {
     await tx.query("select pg_advisory_xact_lock(hashtext('vantage.routines.' || $1))", [p.orgId]);
     const number = Number((await tx.query<{ n: number }>('select coalesce(max(number), 0) + 1 as n from routines where org_id = $1', [p.orgId]))[0]!.n);
@@ -133,6 +161,7 @@ export async function actOnRoutine(ctx: AppContext, p: Principal, n: number, act
   if (routine.endedAt) throw new HttpError(409, `${ROUTINES}/${n} has ended; make a new one`);
   // A trigger is checked against the kinds before the transaction, which reads nothing else.
   const trigger = 'change' in act && act.change.on !== undefined ? await triggerOf(ctx, p.orgId, act.change) : undefined;
+  const stamp = 'change' in act ? await stampOf(ctx, p, act.change, trigger ?? routine.trigger, routine) : undefined;
   return ctx.db.transaction(async (tx) => {
     const before = (await routineById(tx, routine.id, true))!;
     if ('pause' in act || 'resume' in act) {
@@ -144,7 +173,7 @@ export async function actOnRoutine(ctx: AppContext, p: Principal, n: number, act
     if ('end' in act) return { routine: await appendRoutine(tx, p.orgId, before.id, before, { type: 'ended' }, { userId: p.userId }), changed: true };
     const c = act.change;
     if (c.delegation !== undefined && c.delegation !== standing.number) throw badRequest(`${ROUTINES}/${n} stays on ${DELEGATIONS}/${standing.number}; end it and make a new one on another`);
-    const next: Terms = { ...words(c, before), trigger: trigger ?? before.trigger, ...handoutOf(c, before) };
+    const next: Terms = { ...words(c, before), trigger: trigger ?? before.trigger, ...handoutOf(c, before), stamp: stamp ?? null };
     const changed = Object.fromEntries((Object.keys(next) as (keyof Terms)[]).filter((k) => canonicalJson(next[k]) !== canonicalJson(before[k])).map((k) => [k, next[k]])) as Partial<Terms>;
     if (!Object.keys(changed).length) return { routine: before, changed: false };
     return { routine: await appendRoutine(tx, p.orgId, before.id, before, { type: 'changed', ...changed }, { userId: p.userId }), changed: true };

@@ -60,7 +60,7 @@ describe('Start one like this', () => {
     expect(rows[0]!.labels['horizon']).toBe('now');
     // The copy hangs together on its own: parts under it, its own wait kept, the wait on outside work left behind, and a link back.
     const links = await t.ctx.db.query<{ key: string; rel: string; target: string }>("select i.key, l.rel, t.key as target from item_links l join items i on i.id = l.item_id join item_rows t on t.id = l.target where i.key in ('INST-2', 'STEP-4', 'STEP-5') order by i.key, l.rel, t.key");
-    expect(links.map((l) => `${l.key} ${l.rel} ${l.target}`)).toEqual(['INST-2 came-from INST-1', 'STEP-4 part-of INST-2', 'STEP-5 part-of INST-2', 'STEP-5 waits-on STEP-4']);
+    expect(links.map((l) => `${l.key} ${l.rel} ${l.target}`)).toEqual(['INST-2 came-from INST-1', 'STEP-4 came-from STEP-1', 'STEP-4 part-of INST-2', 'STEP-5 came-from STEP-2', 'STEP-5 part-of INST-2', 'STEP-5 waits-on STEP-4']);
     // Sent twice, it makes nothing twice.
     expect(((await batch([{ verb: 'stamp', item: 'INST-1', key: 'k1', start: '2026-03-02' }])).body['results'] as { key: string }[])[0]!.key).toBe('INST-2');
     // The page of the new plan says where it came from.

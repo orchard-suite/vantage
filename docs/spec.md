@@ -2244,11 +2244,18 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (VAN-0007): the item and its parts, with titles, bodies and criteria,
   labels, owners, and the waits among them, and none of their history,
   notes, ticks, proof, or state. One anchor date, a start or an end,
-  moves every date by the same number of days, and the copy links
-  `came-from` its plan. A space marks plans as its starters (its
+  moves every date by the same number of days, and each copied item
+  links `came-from` the item it was copied from. A space marks plans as its starters (its
   `starters` setting, set by the `starter` item action), and create lists
   them where people add work. The item page and the `stamp` item action
   do it; the batch route takes both verbs.
+  Recurring work is a routine (VAN-3054) whose act is a stamp: it names
+  a plan and an anchor rule (its start or end, a number of days after
+  the fire), and when it fires the hub stamps the copy as the routine's
+  agent under the fire's run, with a note naming the routine in the same
+  write, and starts no agent run. The delegation's policy holds the
+  copy as it holds any write; a refused stamp holds the fire back with
+  its reason, and a paused routine stamps nothing.
 - **Tasks and projects.** The hub ships a base kind `task` (VAN-0007):
   todo, doing, done, with a `due` date, any move by authors or the
   owner. A space may keep several. Every personal space has one, named
@@ -2810,7 +2817,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   slack. Forecasts are cached per organization against the feed's last
   position, the day, and the release that made them, and never write an item's dates. Agents read them at
   `<key>#forecast`, `<KIND>#flow`, and `<KIND>#critical-path`, and what
-  each size took in run records at `<KIND>#sizes` (VAN-0007); the
+  each size took in run records at `<KIND>#sizes` (VAN-0007). A part of a
+  stamped plan forecasts first from its step's earlier runs: its line of
+  same-kind `came-from` copies, three or more finished in the last 365
+  days; `<key>#steps` and a starter's page show each step's runs; the
   proposal diff reads them before and after; the item page and the
   timeline show the range (VAN-3030).
 - **Insights.** A shipped kind, `insight` (VAN-3032): a finding with its
@@ -3093,8 +3103,20 @@ timesheet in the time system's own shape (`packages/hub/src/time/`).
 - **Settings** at `time` (`orgs.settings.time`): expected hours per
   weekday (8:00 Monday to Friday by default), categories, and each
   scope's charge lines by period, with the time system's keys (project,
-  task, code, project id, service item). An org admin writes it; a
-  scope's steward that scope's lines.
+  task, code, project id, service item), and one blended rate an hour
+  that prices an outcome's logged hours against its budget. An org admin
+  writes it; a scope's steward that scope's lines.
+- **Outcome budgets** (VAN-0007, `packages/hub/src/money/`). An item of a
+  kind built on roadmap-item carries a budget in a currency
+  (`outcome_budgets`), a line at `budgets` (`- outcome PLAN-4: 40000
+  USD`). Spend is read from the `timed` events on it and every part
+  under it at the rate, and from its `ran` events' costs in its currency.
+  A parent with none of its own carries its parts' together. The card's
+  `money` line and the item page show budget, spend, and spend at the
+  last 28 days' pace by the forecast's 85% day; the program read's
+  `#budgets` lists outcomes spent past their budget or forecast to pass
+  it. All of it shows only to readers of numbers about people in the
+  outcome's workspace (VAN-3094), and one of them who writes it sets it.
 - **Charge line.** The nearest scope with lines up the tree from the
   item's scope, its workspace's program, then its workspace's owner; a
   pick among several is kept on the entry as `<scope>/<id>`, and an entry

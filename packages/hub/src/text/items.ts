@@ -5,6 +5,7 @@
  * kind's prefix; patch and write change its title, labels, parent, owner, scope, and body
  * through the same put every other door calls.
  */
+import { stepsOf, stepsText } from '../forecast/steps.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { movedUnder } from '../tracking/footing-read.ts';
 import { footingDiffs } from '../tracking/footing-diff.ts';
@@ -64,14 +65,14 @@ export async function itemThing(ctx: AppContext, p: Principal, key: string): Pro
   return { address: f.item.key, version: String(f.item.position), text: itemText(card, await bodyOf(ctx, f.item), link), kind: 'markdown', link };
 }
 
-const PARTS = ['parts', 'notes', 'history', 'runs', 'links', 'files', 'diff', 'forecast', 'measure', 'toward', 'footing', 'frontier', 'criteria'] as const;
+const PARTS = ['parts', 'notes', 'history', 'runs', 'links', 'files', 'diff', 'forecast', 'measure', 'toward', 'footing', 'frontier', 'criteria', 'steps'] as const;
 
 /** The most parts one `#parts` read lists. */
 const PARTS_MAX = 500;
 
 /** A part of an item that is not a run of its text: its notes, history, runs, links, or files, a page at a time. `history<120` reads on before position 120. */
 export async function itemPart(ctx: AppContext, p: Principal, key: string, part: string): Promise<string | undefined> {
-  const m = /^(parts|notes|history|runs|links|files|diff|forecast|measure|toward|footing|frontier|criteria)(?:<(\d+))?$/.exec(part);
+  const m = /^(parts|notes|history|runs|links|files|diff|forecast|measure|toward|footing|frontier|criteria|steps)(?:<(\d+))?$/.exec(part);
   if (!m) return undefined;
   const f = await findItem(ctx, p, key);
   const before = m[2] ? Number(m[2]) : undefined;
@@ -105,6 +106,8 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
       return footingPart(ctx, p, f.item);
     case 'frontier':
       return frontierText(await frontierOf(ctx, p, f));
+    case 'steps':
+      return stepsText(f.item.key, await stepsOf(ctx, p, f));
     case 'criteria':
       return criteriaText(f.item.key, criteriaOf(await bodyOf(ctx, f.item), f.item.ticks));
     case 'files': {

@@ -2864,7 +2864,8 @@ the item that replaced it.
   ticks, proof, holders, or state, and leaves a wait on anything outside
   the plan behind. `start` moves the plan's earliest date there, or `end`
   its latest, and every other date moves the same number of days; with
-  neither, the dates stay. The new plan links `came-from` PLAN-4. The
+  neither, the dates stay. Every copied item links `came-from` the item
+  it was copied from, so each step keeps a line of its earlier runs. The
   answer names the new keys, the first 20, and the read that lists the
   rest. Dropped parts stay behind; at most 200 items. `{"item": "PLAN-4",
   "starter": true}` lists it as a starter of its space: create's item
@@ -3426,8 +3427,10 @@ its person's week; no agent's own work is ever logged as time.
   each with an optional charge line of its own), and `charge-lines`, each
   scope's lines with the period each may be charged (`from`, `to`) and
   the keys the time system names them by: `project`, `task`, `code`,
-  `project-id`, `service-item`. An org admin writes it; a scope's steward
-  changes only that scope's lines.
+  `project-id`, `service-item`, and `rate`, what an hour of logged time
+  costs (`rate: { hour: 120, currency: USD }`), one blended rate that
+  prices an outcome's hours against its budget. An org admin writes it; a
+  scope's steward changes only that scope's lines.
 - An item's time goes to the first line, for its day, of the nearest
   scope that names lines, up the tree from the item's own scope, then
   from its workspace's program, then from its workspace's owner. Where
@@ -3789,6 +3792,18 @@ Pick up whatever starts building.
   runtime starts a session that sends that id as its run and
   `routine:<number>` as its run kind, so every claim, change, and cost
   of the run reads back to the routine.
+- Recurring work is a routine that stamps a plan (VAN-0007), not a
+  recurring item. `stamp: CLOSE-1` names a plan with parts (a starter,
+  usually); `anchor: start` or `end` and `days: 2` say where the copy's
+  dates fall: its start, or end, that many days after the day it fires
+  (0, the default, is that day). When it fires, the hub makes the copy
+  itself, as the routine's agent under the fire's run, with a note
+  naming the routine, and no agent runs; the delegation's policy must
+  let its agent `file`, `split`, `link`, and `status` (the note), or the
+  fire holds back and says why. It fires on `schedule` or an `event`
+  (one copy for each item the event hands it, such as a deal won), never
+  on `delegated`. A paused routine stamps nothing, and a routine written
+  without its `stamp` line stamps no more.
 - `vantage_read routines/3` shows one; `routines/3#runs` lists each run
   it fired, newest first, with its items, its state, and its cost, or
   why it held back. A patch of its header changes its terms, and `state:
@@ -3815,6 +3830,21 @@ nothing and says which you reached, a claim of a new item is refused, and a rout
 on each item you hold what you did so far, and stop; the people who
 answer for you are told once in the window. Spend is read from what you
 report: put your run's cost and tokens in `finish`.
+
+An outcome, an item of a kind built on `roadmap-item`, may carry a budget
+too: money over its whole life, a line under `## Outcomes` in
+`budgets`, `- outcome PLAN-4: 40000 USD`. It stops no work; it says
+whether the outcome costs what was meant. Its spend is read, never typed:
+the hours logged on it and every part under it at the time settings'
+`rate`, and what its runs reported they cost in its currency (a cost in
+another is named and not counted). A parent with no budget of its own
+carries its parts' together. Its card's `money` line says the budget,
+what was spent and of what, and, at the last 28 days' pace, what it will
+have spent by its forecast's 85% day, and whether that passes the budget.
+Money shows only to people who may read numbers about people in its
+workspace (VAN-3094): an org admin or reader, or a holder of an
+analytics grant there. One of them who writes its workspace sets the
+line; everyone else reads no money and sets none.
 
 A person takes back what a run changed in one act: `{"undo": {"run":
 "<run>", "preview": true}}` in `vantage_item`, or `POST
@@ -4932,6 +4962,13 @@ anyone for an estimate.
   choices, smallest first, weigh 1, 2, 3, 5, 8, 13. The basis says which
   (`12 cycle times of size L`, `54 cycle times of all work, scaled to
   size XL`).
+- **A step forecasts from its own past.** A part of a plan started
+  like another links `came-from` the step it was copied from, and every
+  copy of that step is one line. Once three copies on its line finished
+  in the last 365 days, the part draws from their cycle times before any
+  other basis (`3 earlier runs of this step, from PLAN-5`). Read each
+  step of a starter, with its runs and percentiles, at `vantage_read
+  PLAN-4#steps`; the starter's page shows the same.
 - **Work reported done is not work.** An item reported done is done
   (VAN-3079): it takes no lane and has no forecast, and an item that waits
   on it may start now. A state that waits only on its proof and is not
@@ -5139,7 +5176,8 @@ A program is a scope in the tree. Start from one read, at
   program/<scope>#<part>`, which answers the part whole (up to 20 rows a
   list, with its total and the call that reads past it). The parts:
   `#outcome`, `#roadmap`, `#milestones`, `#critical-path`, `#waits`,
-  `#late`, `#overruns`, `#unreported`, `#unproven`, `#asks`, `#risks`, `#requests`, `#proposals`, `#insights`,
+  `#late`, `#overruns`, `#budgets` (outcomes spent past their budget
+  or forecast to pass it, to readers of numbers about people), `#unreported`, `#unproven`, `#asks`, `#risks`, `#requests`, `#proposals`, `#insights`,
   `#standard`, `#agents`, `#programs`, and `#since`. On a large program
   the card gives up rows, never a part.
 - **At any level.** A department or the organization is read the same
