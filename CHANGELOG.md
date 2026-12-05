@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.209.0](https://github.com/orchard-suite/vantage/compare/v4.208.0...v4.209.0) (2026-12-05)
+
+### Features
+
+* **vantage:** sprout runs claude code in the hub ([722e7d2](https://github.com/orchard-suite/vantage/commit/722e7d2f8d6009bdd8192e61896cc771a0259c02))
+
 ## [4.208.0](https://github.com/orchard-suite/vantage/compare/v4.207.1...v4.208.0) (2026-12-05)
 
 ### Features
