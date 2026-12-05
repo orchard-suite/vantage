@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.203.0](https://github.com/orchard-suite/vantage/compare/v4.202.0...v4.203.0) (2026-12-05)
+
+### Features
+
+* **vantage:** the app draws the work tab ([c7078c3](https://github.com/orchard-suite/vantage/commit/c7078c3a80fd685e4ff7affeec533ca72a3fb7ac))
+
 ## [4.202.0](https://github.com/orchard-suite/vantage/compare/v4.201.0...v4.202.0) (2026-12-05)
 
 ### Features
