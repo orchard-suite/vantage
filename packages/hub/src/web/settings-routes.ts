@@ -36,9 +36,9 @@ import { settingsHomeHtml } from './settings-home.ts';
 import { prefsHtml } from './settings-prefs.ts';
 import { notifyHtml } from './settings-notify.ts';
 import { tokensHtml } from './settings-tokens.ts';
-import { jobsHtml } from './jobs.ts';
+import { jobsPage } from './jobs.ts';
+import { sendSettings } from './settings-send.ts';
 import { jobsData } from './jobs-data.ts';
-import { installById } from '../jobs/install.ts';
 import { spaceSettingsHtml } from './space-settings.ts';
 
 /** The workspace tabs whose content is a space's settings now, and the section each one opens. */
@@ -100,8 +100,8 @@ export function settingsRoutes(ctx: AppContext, frameUser: (p: Principal) => Pro
 
   app.get('/settings/jobs', async (c) => {
     const p = signedIn(c);
-    const [f, jobs] = await Promise.all([frame(c, p), jobsData(ctx, p)]);
-    return c.html(jobsHtml({ ...f, ...jobs }));
+    const view = jobsPage(await jobsData(ctx, p));
+    return sendSettings(ctx, c, p, { title: 'Your jobs', on: { account: 'jobs' }, wide: true, sections: [{ label: 'Jobs for you', id: 'for-you' }, { label: 'Jobs in your spaces', id: 'spaces' }], view: { kind: 'jobs', ...view } });
   });
 
   app.get('/settings/spaces/:workspace', async (c) => {

@@ -25,6 +25,7 @@ import { PlanView } from './plan.tsx';
 import { GoalsView } from './goals.tsx';
 import { StyleBuilder } from './style-builder.tsx';
 import { TimeView } from './time.tsx';
+import { AdminJobsView, JobsView, SpaceJobsView } from './jobs.tsx';
 
 type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };
 
@@ -49,6 +50,9 @@ const VIEWS: Views = {
   goals: GoalsView,
   style: StyleBuilder,
   time: TimeView,
+  jobs: JobsView,
+  'space-jobs': SpaceJobsView,
+  'admin-jobs': AdminJobsView,
 };
 
 /** The page's own body, under the frame. */

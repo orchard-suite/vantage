@@ -10,6 +10,7 @@ import type { Context } from 'hono';
 import type { HubEnv } from './env.ts';
 import type { AppContext } from '../context.ts';
 import type { View } from './views.ts';
+import type { SettingsNavModel } from './settings-model.ts';
 import { frameModel } from './frame-model.ts';
 import { readerTheme } from '../theme.ts';
 import { appShellHtml } from './app-shell.ts';
@@ -60,6 +61,8 @@ export interface PageModel {
   readonly actions?: readonly PageAction[];
   /** What the reader searched for: the page is the Search place. */
   readonly query?: string;
+  /** The Settings nav the page sits beside: every settings and admin page. */
+  readonly settings?: SettingsNavModel;
   readonly view: View;
 }
 

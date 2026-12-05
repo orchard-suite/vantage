@@ -11,7 +11,8 @@ import { DISK_PARTS, type Disk, type DiskPart } from './admin-data.ts';
 import { escapeHtml } from './html.ts';
 import type { Crumb } from './frame.ts';
 import type { HomeUser } from './home.ts';
-import { ADMIN_LINKS, settingsPage, type AdminPage } from './settings-nav.ts';
+import { settingsPage } from './settings-nav.ts';
+import { ADMIN_LINKS, type AdminPage } from './settings-model.ts';
 import { squarify } from './treemap.ts';
 
 /** What every admin page needs to draw its frame. */

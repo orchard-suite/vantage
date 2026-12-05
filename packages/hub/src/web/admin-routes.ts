@@ -23,7 +23,8 @@ import { adminOverviewHtml } from './admin-overview.ts';
 import { overviewFacts } from './admin-overview-data.ts';
 import { adminSpendHtml } from './admin-spend.ts';
 import { spendView } from './admin-spend-data.ts';
-import { adminJobsHtml } from './jobs.ts';
+import { adminJobsPage } from './jobs.ts';
+import { sendAdmin } from './settings-send.ts';
 import { adminLoadHtml } from './admin-load.ts';
 import { loadView, windowOf } from '../load/view.ts';
 import { loadSignals } from '../load/signals.ts';
@@ -118,8 +119,7 @@ export function adminRoutes(ctx: AppContext, frameUser: (p: Principal) => Promis
 
   app.get('/jobs', async (c) => {
     const p = admin(c);
-    const [f, jobs] = await Promise.all([frame(c, p), adminJobsData(ctx, p)]);
-    return c.html(adminJobsHtml({ ...f, ...jobs, ...(c.req.query('workspace') ? { into: c.req.query('workspace')! } : {}) }));
+    return sendAdmin(ctx, c, p, 'jobs', 'Jobs', { kind: 'admin-jobs', ...adminJobsPage(await adminJobsData(ctx, p), c.req.query('workspace') || undefined) });
   });
 
   app.get('/w/:workspace', async (c) => {

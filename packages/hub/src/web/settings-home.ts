@@ -7,7 +7,8 @@
 import { escapeHtml } from './html.ts';
 import { ico, type IconName } from './icons.ts';
 import { markTile, pageHeader } from './grammar.ts';
-import { ACCOUNT_LINKS, ADMIN_LINKS, ownedSpaces, settingsPage, spaceSettingsHref, type AdminPage, type SettingsFrame } from './settings-nav.ts';
+import { ownedSpaces, settingsPage, type SettingsFrame } from './settings-nav.ts';
+import { ACCOUNT_LINKS, ADMIN_LINKS, spaceSettingsHref, type AdminPage } from './settings-model.ts';
 
 const ACCOUNT_LINE: Record<string, string> = {
   preferences: 'The look, density, dates, names, start page, and your deputy',

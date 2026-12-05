@@ -23,6 +23,7 @@ import { Palette, type PaletteAct } from './frame/palette.tsx';
 import { Create, type CreateAs, type CreateOpen } from './frame/create.tsx';
 import { HoverCards } from './kit/hover-card.tsx';
 import { PageView } from './views/index.tsx';
+import { SettingsShell } from './kit/settings.tsx';
 import { ActsContext, Toast, useToast, type Acts } from './lib/acts.tsx';
 
 /** How long the app waits after a word on the reader's stream before it reads again, so a burst reads once. */
@@ -283,7 +284,13 @@ export function App() {
             ) : model ? (
               <PageBoundary key={drawn} kind={model.view.kind}>
                 <ActsContext.Provider value={acts}>
-                  <PageView view={model.view} />
+                  {model.settings ? (
+                    <SettingsShell nav={model.settings}>
+                      <PageView view={model.view} />
+                    </SettingsShell>
+                  ) : (
+                    <PageView view={model.view} />
+                  )}
                 </ActsContext.Provider>
               </PageBoundary>
             ) : null}
