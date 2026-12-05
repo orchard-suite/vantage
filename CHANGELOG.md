@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.198.0](https://github.com/orchard-suite/vantage/compare/v4.197.0...v4.198.0) (2026-12-05)
+
+### Features
+
+* **vantage:** the app draws the room ([6fa91a3](https://github.com/orchard-suite/vantage/commit/6fa91a3620142498c75d2d8abeb77bcf4103bc00))
+
 ## [4.197.0](https://github.com/orchard-suite/vantage/compare/v4.196.0...v4.197.0) (2026-12-05)
 
 ### Features
