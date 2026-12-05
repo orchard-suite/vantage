@@ -89,7 +89,7 @@ export const FEATURES: readonly Feature[] = [
     ['composer.feedback', 'Send feedback on an answer', ['ComposerFeedback*', 'FeedbackRequestCard*']],
     ['composer.read-only', 'A thread you may only read says so where the message box would be', ['ReadOnlyComposerBar*', 'ReadOnlyThreadTimeline*']],
     ['composer.file-mentions', 'Mention or drop a file or folder from the workspace', ['FileSearchResults*', 'FileTagChip*', 'PierreEntryIcon*', 'WorkspaceEntryIcon*', 'folderDrop*', 'workspaceFileDrop*'], NO_SHELL],
-    ['composer.many-models', 'Send one message to several models at once', ['useMultipleModelSend*', 'composerModelMentions*', 'ModelMentionChip*']],
+    ['composer.many-models', 'Send one message to several models at once', ['useMultipleModelSend*', 'composerModelMentions*', 'ModelMentionChip*'], 'Sprout has one provider; a second answer to the same message doubles the spend for little gain'],
   ]),
   ...area('Asks', [
     ['asks.approvals', 'The agent asks before it acts, and you allow or deny', ['TimelinePendingApprovalRow*', 'ComposerPendingApprovalActions*', 'ApprovalText*', 'usePendingThreadRequests*'], 'Sprout never stops to ask before a tool call: its tools are its grant, and approval lives where the act lands (ORC-0063 point 10)'],
@@ -102,7 +102,7 @@ export const FEATURES: readonly Feature[] = [
   ...area('Model', [
     ['model.picker', 'Pick the model, with search and keys', ['ProviderModelPicker*', 'ModelPickerContent*', 'ModelPickerSidebar*', 'ModelListRow*', 'modelPickerKeys*', 'modelOrdering*', 'modelPickerVisibility*', 'modelSearch*', 'useComposerProviderModel*', 'useApplyThreadModelPick*', 'composerProviderState*']],
     ['model.effort', 'Pick how hard the model thinks, and its speed', ['ComposerModelEffort*', 'EffortGlyph*', 'TraitsPicker*', 'TraitsSpeed*', 'modelTraits*']],
-    ['model.providers', 'Provider icons, provider status, and sharing with a provider', ['ProviderInstanceIcon*', 'ProviderPackageIcon*', 'ProviderStartingIcon*', 'providerIconUtils*', 'ProviderStatusBanner*', 'ChatGptSharingControl*']],
+    ['model.providers', 'A banner when the model is out: here, when Sprout\'s key is spent or unreachable', ['ProviderInstanceIcon*', 'ProviderPackageIcon*', 'ProviderStartingIcon*', 'providerIconUtils*', 'ProviderStatusBanner*', 'ChatGptSharingControl*']],
   ]),
   ...area('Thread', [
     ['thread.view', 'The chat page: the conversation over the message box, and its overlays', ['ChatView*', 'ThreadRouteView*', 'ChatCanvas*', 'chatCanvasLayout*', 'canvasStore*', 'ChatOverlayHosts*', 'TimelineOverlays*', 'threadOverlayRetention*', 'useThreadLifecycle*', 'backgroundThread*']],
@@ -114,10 +114,10 @@ export const FEATURES: readonly Feature[] = [
     ['thread.side-chat', 'A side chat beside the thread, for a question off to one side', ['SideThreadPane*', 'useSideChat*']],
     ['thread.details', 'The thread\'s details: the agent\'s task list and what the thread holds', ['ThreadDetails{Blocks,Card,Control,ItemsMenu,Panel,Section,Tasks}*', 'threadDetails*']],
     ['thread.linked', 'Threads link to each other: a parent, its children, and a picker', ['LinkedThread*', 'ThreadLinkPicker*', 'ThreadRelationship*', 'ThreadLineageWorkflowRow*', 'WorkflowOpeningBlock*']],
-    ['thread.share', 'Share a thread with a guest by link', ['GuestShareControls*', 'GuestMessageAttachments*', 'guestMessageStyle*', 'guestShare*']],
+    ['thread.share', 'Share a thread with a guest by link', ['GuestShareControls*', 'GuestMessageAttachments*', 'guestMessageStyle*', 'guestShare*'], 'A conversation is private to its person (VAN-5027); what others need is written on the thing it changed'],
     ['thread.notifications', 'A notice when a thread you are not looking at needs you', ['ThreadNotificationCoordinator*']],
-    ['thread.automations', 'Scheduled tasks that run in the thread', ['ThreadAutomationsPanel*']],
-    ['thread.issues', 'Issues on a tracker, in the thread\'s details', ['ThreadDetailsIssueRows*']],
+    ['thread.automations', 'A prompt scheduled at a clock time, once or repeating, that runs as you while you are away (ORC-0066)', ['ThreadAutomationsPanel*']],
+    ['thread.issues', 'The items the conversation changed, in its details', ['ThreadDetailsIssueRows*']],
     ['thread.pull-requests', 'Pull requests on a repository, in the thread\'s details', ['ThreadDetailsPrRow*', 'usePullRequestDraftThread*'], NO_SHELL],
     ['thread.repository', 'The thread\'s repository, branch, and changes', ['ThreadRepositorySections*', '*Branch*', 'DiffStatLabel*'], NO_SHELL],
     ['thread.workspace', 'The thread\'s project folder: its name, moving it, cloning it, and its scripts', ['ThreadWorkspaceDialog*', 'useProjectCloneBanner*', 'useProjectScriptEditing*', 'useProviderWorkspaceSnapshotRefresh*', 'useDraftEnvironmentRouting*', 'DraftHeroProjectHeading*', 'DraftProjectName*', 'ThreadCommandSubtitle*'], NO_SHELL],
