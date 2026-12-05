@@ -32,7 +32,7 @@ export interface ProducerInput {
 }
 
 /** Each roadmap view's items as the reader may see them, read here because the render pool reaches no database. */
-async function roadmapsFor(ctx: AppContext, yaml: string, reader: Principal | undefined, warn: (m: string) => void): Promise<Record<string, RoadmapData>> {
+export async function roadmapsFor(ctx: AppContext, yaml: string, reader: Principal | undefined, warn: (m: string) => void): Promise<Record<string, RoadmapData>> {
   const views = (loadModelFromText(yaml).model?.views ?? []).filter((v): v is ResolvedRoadmapView => v.kind === 'roadmap');
   if (!views.length) return {};
   if (!reader) {

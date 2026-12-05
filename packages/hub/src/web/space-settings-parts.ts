@@ -119,12 +119,12 @@ function triggerText(t: WorkspacePublication['publication']['trigger']): string 
 }
 
 export function publicationsSection(ws: AccessibleWorkspace, list: readonly WorkspacePublication[], approval: boolean, now: number): string {
-  const rows = list.map(({ publication: p, documentName }) => {
+  const rows = list.map(({ publication: p, sourceName }) => {
     const last = p.last_run;
     const blocked = blockedReason(p, approval);
     const pill = p.approval === 'stopped' ? '<span class="pill bad">Stopped by an admin</span>' : blocked ? '<span class="pill warn">Waiting for an admin</span>' : !p.enabled ? '<span class="pill">Paused</span>' : !last ? '<span class="pill">Not run yet</span>' : last.status === 'failed' ? `<span class="pill bad" title="${escapeHtml(last.error ?? '')}">Failed ${escapeHtml(when(new Date(last.at), now).toLowerCase())}</span>` : `<span class="pill ok">${escapeHtml(when(new Date(last.at), now))}</span>`;
     const run = ws.role === 'author' && !blocked ? `<button class="btn sm" type="button" data-run="${api(ws)}/publications/${encodeURIComponent(p.id)}/run">${last?.status === 'failed' ? 'Retry' : 'Run'}</button>` : '';
-    return `<div class="st-tr"><div class="st-td">${systemFace(p.target)}<span class="st-who"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(documentName)} as ${escapeHtml(p.formats.join(', ').toUpperCase())}</small></span></div><div class="st-td" data-l="To">${escapeHtml(p.target)}, ${escapeHtml(triggerText(p.trigger).toLowerCase())}</div><div class="st-td" data-l="Last">${pill}</div><div class="st-td end">${run}</div></div>`;
+    return `<div class="st-tr"><div class="st-td">${systemFace(p.target)}<span class="st-who"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(sourceName)} as ${escapeHtml(p.formats.join(', ').toUpperCase())}</small></span></div><div class="st-td" data-l="To">${escapeHtml(p.target)}, ${escapeHtml(triggerText(p.trigger).toLowerCase())}</div><div class="st-td" data-l="Last">${pill}</div><div class="st-td end">${run}</div></div>`;
   });
   const body = rows.length ? `<div class="st-tbl"><div class="st-tr h"><span>What</span><span>Where</span><span>Last</span><span></span></div>${rows.join('')}</div>` : '<p class="st-note st-pad">Nothing is published from here yet. Ask your agent to set one up.</p>';
   return sec('sp-pubs', 'Publications', body, { n: list.length ? String(list.length) : '', line: `Where this space's work is shared outside Vantage.${approval ? ' An admin approves each new one.' : ''}` });

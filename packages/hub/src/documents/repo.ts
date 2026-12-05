@@ -1,11 +1,10 @@
 /** Rows and reads for documents, versions, and artifacts. Writes live in save.ts. */
-import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import type { ImportMap } from './model.ts';
 import type { DocumentForm } from './form.ts';
 import type { Attachment } from './assets.ts';
-import { accessView, documentShown } from '../access/narrowing.ts';
+import { accessView, documentShown, type Reader } from '../access/narrowing.ts';
 
 export interface DocumentRow {
   readonly id: string;
@@ -72,9 +71,9 @@ const DOC = 'select id, org_id, workspace_id, name, slug, head_version_id, bind_
 const VER_SUMMARY = 'select id, org_id, document_id, hash, author_user_id, surface, message, parent_id, scores, created_at from versions';
 
 /** A workspace's documents; with a reader, only those not restricted away from them (VAN-2012). */
-export async function listDocuments(db: Db, workspaceId: string, reader?: Pick<Principal, 'userId' | 'teamIds'>): Promise<DocumentRow[]> {
+export async function listDocuments(db: Db, workspaceId: string, reader?: Reader): Promise<DocumentRow[]> {
   if (!reader) return db.query<DocumentRow>(`${DOC} where workspace_id = $1 order by name`, [workspaceId]);
-  return db.query<DocumentRow>(`${DOC} d ${accessView('array[$1]', '$2', '$3')} where workspace_id = $1 and ${documentShown('d')} order by name`, [workspaceId, reader.userId, [...reader.teamIds]]);
+  return db.query<DocumentRow>(`${DOC} d ${accessView('array[$1]', '$2', '$3', '$4')} where workspace_id = $1 and ${documentShown('d')} order by name`, [workspaceId, reader.userId, [...reader.teamIds], reader.bundle ?? null]);
 }
 
 export async function documentBySlug(db: Db, workspaceId: string, slug: string): Promise<DocumentRow | undefined> {

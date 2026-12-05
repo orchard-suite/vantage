@@ -147,7 +147,7 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     const rows = await orgPublications(ctx.db, p.orgId);
     return c.json({
       approvalRequired: ctx.config.PUBLICATION_APPROVAL,
-      publications: rows.map((r) => ({ ...publicationJson(r, r.document_slug), workspace: r.workspace_slug, workspaceName: r.workspace_name, documentName: r.document_name, createdByName: r.created_by_name, approvalBy: r.approval_by, blocked: blockedReason(r, ctx.config.PUBLICATION_APPROVAL) ?? null })),
+      publications: rows.map((r) => ({ ...publicationJson(r, r.source_slug), workspace: r.workspace_slug, workspaceName: r.workspace_name, documentName: r.source_name, createdByName: r.created_by_name, approvalBy: r.approval_by, blocked: blockedReason(r, ctx.config.PUBLICATION_APPROVAL) ?? null })),
     });
   });
 

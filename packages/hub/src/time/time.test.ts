@@ -175,9 +175,16 @@ entries:
     await claim(t.ctx, viaAgent, 'SW-2', 20, undefined);
     const later = Date.now() + 2 * 3_600_000;
     const today = dayOf(later);
-    const s = await sheetOf(t.ctx, ada.principal, ada.principal.userId, weekDays(weekOf(today)), later);
-    expect(s.suggestions.map((x) => x.item)).toContain('SW-3');
-    expect(s.suggestions.map((x) => x.item)).not.toContain('SW-2');
+    // The holds are made now, which may be a weekend; a day that expects no hours suggests none, so every day expects some here.
+    const weekend = (from: string, to: string): Promise<string> => admin.call('vantage_patch', { edits: [{ address: 'time', old: `sun: ${from}`, new: `sun: ${to}` }, { address: 'time', old: `sat: ${from}`, new: `sat: ${to}` }] });
+    expect(await weekend('0', '8')).toContain('saved time');
+    try {
+      const s = await sheetOf(t.ctx, ada.principal, ada.principal.userId, weekDays(weekOf(today)), later);
+      expect(s.suggestions.map((x) => x.item)).toContain('SW-3');
+      expect(s.suggestions.map((x) => x.item)).not.toContain('SW-2');
+    } finally {
+      await weekend('8', '0');
+    }
   });
 
   test('the spans an item was held active fold from its log', () => {

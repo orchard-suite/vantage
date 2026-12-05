@@ -20,7 +20,7 @@ fresh one is.
 | A wiki page that can embed an iframe (Confluence, Backstage, Notion, a SharePoint embed web part) | The embed URL `/embed/<workspace>/<doc>/<view>` | none |
 | SharePoint pages and libraries | PNG, SVG, PDF in a library; interactive HTML on a storage account static site, embedded | `sharepoint` plus `azure-blob` |
 | A docs repository or GitHub Pages | HTML and PNG committed | `git` |
-| Anyone on the internet, from the edge | The files as one static site; each run replaces the whole site with exactly what it sends | `cloudflare` |
+| Anyone on the internet, from the edge | A public bundle as a static site; each run replaces the whole site with exactly what it sends | `cloudflare` |
 | A channel that wants to know | A card with the live link | `teams` |
 | A client outside the org | A guest link with expiry, or the standalone HTML; where the hub turns guest links off, an export by hand | hub guest link |
 | Someone who must edit in their tool | `drawio` or `vsdx` | any file target |
@@ -48,6 +48,30 @@ copy and its publish date.
 5. Set the trigger: `on-save` for places that should never be stale,
    `schedule` with a cron (read in the hub's time zone) for places that rate limit, `manual` for releases.
 6. Tell the operator the destination path or URL and the trigger.
+
+## A public bundle as a site
+
+The public reads a bundle only as a static site (VAN-3089). The bundle's
+audience names `public`, and its steward, an author of the workspace the
+publication lives in, writes one publication:
+
+```json
+{ "name": "Docs site", "bundle": "guides", "formats": ["site"],
+  "site": { "url": "https://docs.example.com" },
+  "audience": "public", "target": "cloudflare",
+  "config": { "account": "<id>", "script": "docs-site" },
+  "trigger": { "kind": "on-save" } }
+```
+
+The site carries each document the bundle holds, as someone who holds that
+bundle alone reads it: no page it does not hold, nothing restricted, a
+sensitive section withheld. It has a home, a home and folder tree for each
+workspace, a page per document in a read-only viewer, a search the browser
+runs, and a sitemap at `site.url`. A link to a document outside the bundle
+reads as text. A save to any document it holds runs an `on-save` site
+again. Add `"telemetry": { "service": "app-insights", "connection": "<connection string>" }`
+under `site` to send page views and errors; with none, the site sends
+nothing.
 
 ## SharePoint note
 

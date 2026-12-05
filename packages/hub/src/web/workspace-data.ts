@@ -11,7 +11,7 @@ import { agentLabel } from '../auth/agents.ts';
 import { workspaceConnectors, type SourceRow } from '../sources/repo.ts';
 import { nextRunAt, pendingRuns, runRefusal } from '../sources/runs.ts';
 import { deploymentsBySource, type ReadDeployments } from './admin-work.ts';
-import { listPublications, type PublicationRow } from '../publishing/repo.ts';
+import { listPublications, SOURCE_NAME, type PublicationRow } from '../publishing/repo.ts';
 
 export interface Member {
   /** The grant behind it; the owner of a personal space has none and cannot be removed. */
@@ -46,7 +46,8 @@ export interface WorkspaceSource {
 
 export interface WorkspacePublication {
   readonly publication: PublicationRow;
-  readonly documentName: string;
+  /** What it sends: a document's name, or a bundle's site. */
+  readonly sourceName: string;
 }
 
 export interface Activity {
@@ -103,9 +104,9 @@ export async function workspaceSources(ctx: Pick<AppContext, 'db' | 'connectors'
 export async function workspacePublications(db: Db, ws: AccessibleWorkspace): Promise<WorkspacePublication[]> {
   const pubs = await listPublications(db, ws.id);
   if (!pubs.length) return [];
-  const names = await db.query<{ id: string; name: string }>('select id, name from documents where workspace_id = $1', [ws.id]);
+  const names = await db.query<{ id: string; name: string }>(`select p.id, ${SOURCE_NAME} as name from publications p left join documents d on d.id = p.document_id left join bundles b on b.id = p.bundle_id where p.workspace_id = $1`, [ws.id]);
   const byId = new Map(names.map((n) => [n.id, n.name]));
-  return pubs.map((publication) => ({ publication, documentName: byId.get(publication.document_id) ?? 'a deleted diagram' }));
+  return pubs.map((publication) => ({ publication, sourceName: byId.get(publication.id) ?? 'a deleted diagram' }));
 }
 
 /** Audit lines about the workspace, its diagrams and its publications, newest first; who is a person's name where we know it, with the job or the agent that acted for them before it (VAN-2009). */

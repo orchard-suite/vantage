@@ -5,6 +5,7 @@ import { h } from './dom.ts';
 import { icon } from './icons.ts';
 import { wirePicker } from './a11y.ts';
 import { ViewTabs } from './view-tabs.ts';
+import { SiteSearch } from './site-search.ts';
 
 /** "2026-10-27" reads as a date in the reader's own format; anything else is shown as written. */
 function readableDate(s: string | undefined): string | undefined {
@@ -47,9 +48,16 @@ export class Sidebar {
     const list = h('nav', 'v-picker');
     list.setAttribute('aria-label', 'Views');
     wirePicker(list);
+    // A page of a bundle's site also finds views across the site (VAN-3089).
+    const site = bundle.site ? new SiteSearch(bundle.site) : undefined;
+    if (site) {
+      search.placeholder = `Find in ${bundle.site!.name}`;
+      search.setAttribute('aria-label', `Find a view, box, or page in ${bundle.site!.name}`);
+    }
     search.addEventListener('input', () => {
       box.classList.toggle('has', search.value.length > 0);
       this.onChange(this.partsBox.checked);
+      void site?.find(search.value);
     });
     search.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && search.value) {
@@ -57,6 +65,7 @@ export class Sidebar {
         search.value = '';
         box.classList.remove('has');
         this.onChange(this.partsBox.checked);
+        void site?.find('');
       }
       if (e.key === 'Enter') list.querySelector<HTMLElement>('.v-item')?.click();
       if (e.key === 'ArrowDown') {
@@ -83,7 +92,7 @@ export class Sidebar {
       e.preventDefault();
       onHome();
     });
-    const ws = bundle.hub?.workspace;
+    const ws = bundle.hub?.workspace ?? bundle.site?.workspace;
     if (ws) {
       // The phone's drawer replaces the hub's, so it keeps the way back to the workspace the reader came from.
       const up = h('a', 'v-up');
@@ -92,7 +101,7 @@ export class Sidebar {
       up.append(icon('back', 16), h('span', 'v-up-name', ws.name));
       this.el.append(up);
     }
-    this.el.append(box, this.home, list, this.partsRow);
+    this.el.append(box, this.home, list, ...(site ? [site.el] : []), this.partsRow);
   }
 
   /** Shows the overview link when the document has an overview, and marks it while the overview is open. */

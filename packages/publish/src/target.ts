@@ -6,7 +6,8 @@
  */
 import type { ZodType } from 'zod';
 
-export type ArtifactKind = 'html' | 'png' | 'svg' | 'pdf' | 'drawio' | 'vsdx' | 'bundle';
+/** `site` is one file of a bundle's static site (VAN-3089), whose content type its own name decides. */
+export type ArtifactKind = 'html' | 'png' | 'svg' | 'pdf' | 'drawio' | 'vsdx' | 'bundle' | 'site';
 
 /** What every published file says about itself, so a copy can point at the live one. */
 export interface Stamp {

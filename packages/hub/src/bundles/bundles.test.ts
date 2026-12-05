@@ -4,6 +4,7 @@ import { unzipSync } from 'fflate';
 import { agent } from '../mcp/testing.ts';
 import { testApp } from '../testing.ts';
 import { listDocuments } from '../documents/repo.ts';
+import { bundleReader, documentHidden, readerNarrowing } from '../access/narrowing.ts';
 import { presentIn } from '../indexing/feed.ts';
 import { runBundleNotices } from './notify.ts';
 
@@ -109,6 +110,25 @@ describe('a bundle shares chosen things', () => {
     expect(page).not.toContain('forty percent');
     expect((await c.attempt('vantage_read', { addresses: [`${doc}/pages/plans.md`] })).text).toMatch(/no page/);
     expect(await c.call('vantage_read', { addresses: [doc] })).not.toContain('plans.md');
+  });
+
+  test("a site's reader holds that bundle alone, even where the organization reads the workspace", async () => {
+    const { t, a, doc, ledger } = await shop();
+    // The whole organization reads the shop; the public is not in it.
+    await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) select 'g-org', w.org_id, w.id, 'viewer', 'org', w.org_id from workspaces w where w.slug = 'shop'");
+    await a.call('vantage_bundle', { act: 'save', bundle: 'guide', name: 'Guide', audience: ['public'], members: [{ address: `${doc}/pages/guide.md` }] });
+    await a.call('vantage_access', { act: 'mark', address: `${doc}/pages/guide.md#prices` });
+    const bundle = (await t.ctx.db.query<{ id: string }>("select id from bundles where slug = 'guide'"))[0]!.id;
+    const ws = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'shop'"))[0]!.id;
+    const reader = bundleReader(bundle);
+
+    expect((await listDocuments(t.ctx.db, ws, reader)).map((d) => `shop/${d.slug}`)).toEqual([doc]);
+    const ledgerRow = (await t.ctx.db.query<{ id: string }>('select id from documents where slug = $1', [ledger.split('/')[1]]))[0]!;
+    expect(await documentHidden(t.ctx.db, reader, ledgerRow.id)).toBe(true);
+    const guide = (await listDocuments(t.ctx.db, ws, reader))[0]!;
+    const n = await readerNarrowing(t.ctx.db, reader, guide);
+    expect([...(n?.pages ?? [])]).toEqual(['pages/plans.md']);
+    expect([...(n?.withheld.get('pages/guide.md') ?? [])]).toEqual(['prices']);
   });
 
   test('an edition freezes what it holds, and the archive carries it as its reader reads it', async () => {

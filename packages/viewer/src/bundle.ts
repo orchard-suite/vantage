@@ -242,6 +242,16 @@ export interface Bundle {
   readonly kit?: LayoutKit;
   /** The pictures of other documents this one's pages are read beside (VAN-3110), with what each document lays them out with. */
   readonly lent?: readonly BundleLent[];
+  /** Set on a page of a bundle's static site (VAN-3089). */
+  readonly site?: BundleSite;
+}
+
+/** A page of a bundle's static site: the site's name, its home and search index relative to this page, and the workspace the document is in. */
+export interface BundleSite {
+  readonly name: string;
+  readonly home: string;
+  readonly search: string;
+  readonly workspace: WorkspaceLink;
 }
 
 /** What another document lends: the pictures a page here walks, and its layout kit. */

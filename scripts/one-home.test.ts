@@ -22,6 +22,7 @@ const FOREIGN = new Map([
 
 /** Top-level numbers in the layout and the renderer that are not sizes: counts, ratios, times, and budgets. */
 const NOT_SIZES = new Map([
+  ['packages/render/src/site-index.ts:SITE_TEXT_LIMIT', "how many characters of a page a site's search index carries"],
   ['packages/render/src/style/preview.ts:PREVIEW_SLIDES', 'how many slides of each deck the builder draws'],
   ['packages/render/src/deck/blocks.ts:TABLE_LIMIT', 'the most rows a table block reads, as an Orrery table'],
   ['packages/layout/src/scope.ts:DEPTH_CAP', 'how many levels deep a scope opens'],

@@ -141,7 +141,7 @@ export class App {
       help: () => this.help.toggle(),
     });
     this.header.setTheme(document.documentElement.dataset['theme'] === 'dark');
-    this.header.setDoc(bundle.title, docMeta(bundle), bundle.hub ? '/' : undefined, bundle.hub?.workspace);
+    this.header.setDoc(bundle.title, docMeta(bundle), bundle.hub ? '/' : bundle.site?.home, bundle.hub?.workspace ?? bundle.site?.workspace);
     this.header.setStatus(drawingNote(bundle));
     if (this.dock) this.header.tools.insertBefore(this.shell.dockBtn, this.header.tools.firstElementChild);
     main.append(area);

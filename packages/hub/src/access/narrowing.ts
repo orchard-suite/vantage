@@ -183,8 +183,14 @@ function dedupe(rs: readonly NamedReader[]): NamedReader[] {
   return rs.filter((r) => !seen.has(`${r.kind}:${r.id}`) && Boolean(seen.add(`${r.kind}:${r.id}`)));
 }
 
-/** The FROM item a list, a count, or a search joins once to judge its documents: `spaces` the workspace ids the read covers, `who` and `teams` the reader (VAN-2012). It names the view `av`. */
-export const accessView = (spaces: string, who: string, teams: string): string => `cross join access_view(${spaces}::text[], ${who}, ${teams}::text[]) av`;
+/** The FROM item a list, a count, or a search joins once to judge its documents: `spaces` the workspace ids the read covers, `who` and `teams` the reader, `bundle` the one bundle a site's reader holds (VAN-2012, VAN-3089). It names the view `av`. */
+export const accessView = (spaces: string, who: string, teams: string, bundle = 'null'): string => `cross join access_view(${spaces}::text[], ${who}, ${teams}::text[], ${bundle}::text) av`;
+
+/** Who a read is for: a person and their teams; or, with `bundle`, the public reading a bundle's site (VAN-3089), whom nothing grants and who holds that bundle alone. */
+export type Reader = Pick<Principal, 'userId' | 'teamIds'> & { readonly bundle?: string | undefined };
+
+/** The public, reading one bundle as a site. */
+export const bundleReader = (bundleId: string): Reader => ({ userId: '', teamIds: [], bundle: bundleId });
 
 /** The SQL that keeps a hidden document out of a read that joins accessView: `d` is the documents row. */
 export const documentShown = (d: string): string => `document_shown(${d}.id, ${d}.workspace_id, ${d}.folder_id, av)`;
@@ -201,18 +207,18 @@ export interface Hidden {
 export const NOTHING_HIDDEN: Hidden = { documents: new Set(), pages: new Map(), sections: new Map(), withheld: new Map() };
 
 /** Whether a reader may see a document: false for one restricted away from them, or in a folder that is. */
-export async function documentHidden(db: Db, p: Pick<Principal, 'userId' | 'teamIds'>, documentId: string): Promise<boolean> {
-  return (await db.query<{ h: boolean }>('select document_hidden($1, $2, $3::text[]) as h', [documentId, p.userId, [...p.teamIds]]))[0]?.h === true;
+export async function documentHidden(db: Db, p: Reader, documentId: string): Promise<boolean> {
+  return (await db.query<{ h: boolean }>('select document_hidden($1, $2, $3::text[], $4::text) as h', [documentId, p.userId, [...p.teamIds], p.bundle ?? null]))[0]?.h === true;
 }
 
 /** What one reader may not see in a workspace, read once a call: what restrictions keep from them, and, for a reader who comes in by a bundle, what no bundle of theirs holds or what is sensitive. A workspace with neither hides nothing. */
-export async function hiddenIn(db: Db, p: Pick<Principal, 'userId' | 'teamIds'>, workspaceId: string): Promise<Hidden> {
-  const who = [p.userId, [...p.teamIds]] as const;
+export async function hiddenIn(db: Db, p: Reader, workspaceId: string): Promise<Hidden> {
+  const who = [p.userId, [...p.teamIds], p.bundle ?? null] as const;
   const rows = await db.query<{ kind: RestrictKind; id: string; readers: NamedReader[] }>('select target_kind as kind, target_id as id, readers from restrictions where workspace_id = $1', [workspaceId]);
   const kept = rows.filter((r) => !r.readers.some((x) => (x.kind === 'user' && x.id === p.userId) || (x.kind === 'team' && p.teamIds.includes(x.id))));
-  const through = (await db.query<{ b: boolean }>('select exists (select 1 from bundle_members where workspace_id = $1) and not workspace_granted($1, $2, $3::text[]) as b', [workspaceId, ...who]))[0]?.b === true;
+  const through = p.bundle !== undefined || (await db.query<{ b: boolean }>('select exists (select 1 from bundle_members where workspace_id = $1) and not workspace_granted($1, $2, $3::text[]) as b', [workspaceId, p.userId, [...p.teamIds]]))[0]?.b === true;
   if (!kept.length && !through) return NOTHING_HIDDEN;
-  const documents = new Set((await db.query<{ id: string }>(`select d.id from documents d ${accessView('array[$1]', '$2', '$3')} where d.workspace_id = $1 and not ${documentShown('d')}`, [workspaceId, ...who])).map((r) => r.id));
+  const documents = new Set((await db.query<{ id: string }>(`select d.id from documents d ${accessView('array[$1]', '$2', '$3', '$4')} where d.workspace_id = $1 and not ${documentShown('d')}`, [workspaceId, ...who])).map((r) => r.id));
   const pages = new Map<string, Set<string>>();
   const sections = new Map<string, Map<string, Set<string>>>();
   const withheld = new Map<string, Map<string, Set<string>>>();
@@ -229,7 +235,7 @@ export async function hiddenIn(db: Db, p: Pick<Principal, 'userId' | 'teamIds'>,
   if (through) {
     // A document a bundle holds only by some of its pages shows those pages alone (VAN-3049).
     const partial = await db.query<{ doc: string; name: string }>(
-      `select t.home_id as doc, t.name from things t join documents d on d.id = t.home_id ${accessView('array[$1]', '$2', '$3')}
+      `select t.home_id as doc, t.name from things t join documents d on d.id = t.home_id ${accessView('array[$1]', '$2', '$3', '$4')}
         where d.workspace_id = $1 and t.kind = 'page' and t.deleted_at is null
           and ${documentShown('d')} and not document_held_whole(d.id, d.workspace_id, d.folder_id, av) and not av.held_pages ? t.id`,
       [workspaceId, ...who],
@@ -276,19 +282,19 @@ export async function accessLines(db: Db, orgId: string, workspaceId: string): P
 }
 
 /** The document at a slug as a reader may see it: one restricted away from them is not there (VAN-2012). */
-export async function shownDocument(db: Db, p: Pick<Principal, 'userId' | 'teamIds'>, workspaceId: string, slug: string): Promise<DocumentRow | undefined> {
+export async function shownDocument(db: Db, p: Reader, workspaceId: string, slug: string): Promise<DocumentRow | undefined> {
   const d = await documentBySlug(db, workspaceId, slug);
   return d && !(await documentHidden(db, p, d.id)) ? d : undefined;
 }
 
 /** The document by id as a reader may see it. */
-export async function shownDocumentById(db: Db, p: Pick<Principal, 'userId' | 'teamIds'>, id: string): Promise<DocumentRow | undefined> {
+export async function shownDocumentById(db: Db, p: Reader, id: string): Promise<DocumentRow | undefined> {
   const d = await documentById(db, id);
   return d && !(await documentHidden(db, p, d.id)) ? d : undefined;
 }
 
 /** What one reader may not see of one document's pages, or undefined when they may see it all. */
-export async function readerNarrowing(db: Db, p: Pick<Principal, 'userId' | 'teamIds'>, doc: Pick<DocumentRow, 'id' | 'workspace_id'>): Promise<Narrowing | undefined> {
+export async function readerNarrowing(db: Db, p: Reader, doc: Pick<DocumentRow, 'id' | 'workspace_id'>): Promise<Narrowing | undefined> {
   return narrowingOf(await hiddenIn(db, p, doc.workspace_id), doc.id);
 }
 
