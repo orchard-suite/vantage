@@ -71,6 +71,7 @@ export const ITEM_CSS = `
 .item-links h3{margin:0 0 4px;font-size:var(--fs-s);font-weight:600;color:var(--muted)}
 .item-links ul{list-style:none;margin:0;padding:0}
 .item-links li{margin:2px 0;overflow-wrap:anywhere}
+.item-links li>a{display:inline-block;min-height:24px;line-height:24px}
 .item-links .t{color:var(--muted)}
 `;
 
