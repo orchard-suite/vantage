@@ -11,13 +11,13 @@ import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
-import { maybe } from '../db/db.ts';
 import { audit, type Surface } from '../audit.ts';
 import { sha256 } from '../crypto.ts';
 import { badRequest, forbidden } from '../http.ts';
 import { knownAs } from '../auth/people.ts';
 import { listScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
+import { orgSetting, setOrgSetting } from '../org-settings.ts';
 
 /** The address of the settings. */
 export const TIME = 'time';
@@ -83,8 +83,8 @@ const KEY = 'time';
 
 /** The organization's settings; one that set none expects 8:00 Monday to Friday and names no categories or lines. */
 export async function timeSetting(db: Db, orgId: string): Promise<TimeSetting> {
-  const row = await maybe<{ settings: Record<string, unknown> }>(db, 'select settings from orgs where id = $1', [orgId]);
-  const parsed = TimeSettingSchema.safeParse(row?.settings[KEY] ?? {});
+  const stored = await orgSetting(db, orgId, KEY);
+  const parsed = TimeSettingSchema.safeParse(stored ?? {});
   return parsed.success ? parsed.data : TimeSettingSchema.parse({});
 }
 
@@ -169,7 +169,7 @@ export async function writeTime(ctx: AppContext, p: Principal, text: string, sur
       if (!mine) throw forbidden(`charge-lines.${id}: only its steward or an org admin changes a scope's charge lines`);
     }
   }
-  await ctx.db.query("update orgs set settings = jsonb_set(settings, '{time}', $2::jsonb) where id = $1", [p.orgId, JSON.stringify(next)]);
+  await setOrgSetting(ctx.db, p.orgId, KEY, next);
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'time.settings', surface, target: TIME });
   return { status: 'saved', version, message: `saved ${TIME}` };
 }

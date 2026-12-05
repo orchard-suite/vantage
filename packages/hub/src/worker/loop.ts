@@ -137,7 +137,6 @@ export function createWorker(ctx: AppContext): Worker {
           ctx.load.lease('lost', job.kind);
         }
         ctx.metrics.jobs.add(1, { task: job.kind, outcome: 'done' });
-        ctx.metrics.jobDuration.record(took() / 1000, { task: job.kind });
         span.setStatus({ code: SpanStatusCode.OK });
         log.info('job.end', { jobId: job.id, kind: job.kind, state: 'done', ms: Math.round(took()), outcome });
       } catch (err) {
@@ -147,7 +146,6 @@ export function createWorker(ctx: AppContext): Worker {
         jlog.add('error', message);
         failed = true;
         ctx.metrics.jobs.add(1, { task: job.kind, outcome: 'failed' });
-        ctx.metrics.jobDuration.record(took() / 1000, { task: job.kind });
         try {
           const state = await fail(ctx.db, job, message, jlog.lines);
           log.error('job.end', { jobId: job.id, kind: job.kind, state, ms: Math.round(took()), error: err as Error });

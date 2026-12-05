@@ -6,7 +6,7 @@
  */
 import { z } from 'zod';
 import type { Db } from '../db/db.ts';
-import { maybe } from '../db/db.ts';
+import { orgSetting, setOrgSetting } from '../org-settings.ts';
 
 /** The core kinds of an organization's tree in the catalog, the default of what a catalog fill reads. */
 export const CORE_KINDS = ['organization', 'department', 'team', 'program'] as const;
@@ -73,13 +73,13 @@ const KEY = 'scopes';
 
 /** The organization's setting; an organization that never chose keeps its tree in the hub. */
 export async function scopeSetting(db: Db, orgId: string): Promise<ScopeSetting> {
-  const row = await maybe<{ settings: Record<string, unknown> }>(db, 'select settings from orgs where id = $1', [orgId]);
-  const parsed = StoredSchema.safeParse(row?.settings[KEY]);
+  const stored = await orgSetting(db, orgId, KEY);
+  const parsed = StoredSchema.safeParse(stored);
   if (!parsed.success) return { source: 'hub', profile: [...DEFAULT_PROFILE] };
   const { access, homes: kinds, ...rest } = parsed.data;
   return { ...rest, ...(access ? { access } : {}), ...(kinds?.length ? { homes: kinds } : {}) };
 }
 
 export async function setScopeSetting(db: Db, orgId: string, setting: ScopeSetting): Promise<void> {
-  await db.query('update orgs set settings = jsonb_set(settings, $2, $3::jsonb) where id = $1', [orgId, `{${KEY}}`, JSON.stringify(setting)]);
+  await setOrgSetting(db, orgId, KEY, setting);
 }

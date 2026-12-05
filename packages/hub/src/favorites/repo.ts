@@ -4,20 +4,20 @@
  * one row per favorite (with its position) and per pin they hid.
  */
 import type { Db } from '../db/db.ts';
-import { maybe } from '../db/db.ts';
 import { FavoritesSettingSchema, type FavoriteState, type FavoritesSetting, type OwnFavorites } from './model.ts';
+import { orgSetting, setOrgSetting } from '../org-settings.ts';
 
 const KEY = 'favorites';
 
 /** The organization's setting; one that never chose pins nothing and lets nobody hide a pin. */
 export async function favoritesSetting(db: Db, orgId: string): Promise<FavoritesSetting> {
-  const row = await maybe<{ settings: Record<string, unknown> }>(db, 'select settings from orgs where id = $1', [orgId]);
-  const parsed = FavoritesSettingSchema.safeParse(row?.settings[KEY] ?? {});
+  const stored = await orgSetting(db, orgId, KEY);
+  const parsed = FavoritesSettingSchema.safeParse(stored ?? {});
   return parsed.success ? parsed.data : FavoritesSettingSchema.parse({});
 }
 
 export async function setFavoritesSetting(db: Db, orgId: string, setting: FavoritesSetting): Promise<void> {
-  await db.query('update orgs set settings = jsonb_set(settings, $2, $3::jsonb) where id = $1', [orgId, `{${KEY}}`, JSON.stringify(setting)]);
+  await setOrgSetting(db, orgId, KEY, setting);
 }
 
 /** A person's own favorites in their order and the pins they hid, by slug; a workspace that is gone or disabled drops out. */

@@ -850,11 +850,28 @@ sent on them.
 ## Telemetry
 
 With `OTEL_EXPORTER_OTLP_ENDPOINT` set the hub exports spans and metrics.
-Every request is a span named by its route pattern. The metrics are
-`http.server.request.duration` (by `http.route`, `http.request.method`,
-`http.response.status_code`), `vantage.build_info` (1, with `version`),
-`vantage.jobs` (by `task` and `outcome`), `vantage.job.duration` (by
-`task`), and `vantage.jobs.due` (queued jobs whose time has passed).
+Every request is a span named by its route pattern. What the load ledger
+times reaches the metrics by the minute (VAN-6005), each in seconds:
+
+| Metric | By |
+| --- | --- |
+| `http.server.request.duration` | `http.route`, `http.request.method`, `http.response.status_code` |
+| `vantage.agent.call.duration` | `tool`, `outcome` (ok, error) |
+| `vantage.job.duration` | `task`, `outcome` (done, failed) |
+| `vantage.job.wait.duration` | `task`: from when the job was due until a worker took it |
+| `vantage.files.duration` | `operation` (put, get, size, delete, list), `outcome` |
+| `http.client.request.duration` | `server.address`, `outcome` (ok, error, throttled) |
+| `vantage.work.part.duration` | `area` (people, agents, in, jobs), `part` (db, files, render, outbound, own) |
+
+No metric names a person, an agent, a token, or a workspace; the Load page
+answers who. Beside them: `vantage.build_info` (1, with `version`) and
+`vantage.settings.changes` (by `setting`), which a dashboard draws as marks
+where the hub changed; `vantage.jobs` (by `task` and `outcome`); and
+`vantage.jobs.due` (queued jobs whose time has passed).
+
+An estate whose metrics store scrapes instead of taking OTLP runs an
+OpenTelemetry collector beside the hub that takes OTLP and serves a
+Prometheus endpoint.
 
 While `INDEX_TARGET` is set, the search index adds `vantage.index.lag`
 (seconds since the oldest change the index has not taken),

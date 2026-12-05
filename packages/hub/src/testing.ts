@@ -2,7 +2,7 @@
 import { syncBroker } from './events/outbox.ts';
 import { syncCatalogPush } from './catalog/push.ts';
 import { syncIndexPush } from './indexing/feed.ts';
-import { trace } from '@opentelemetry/api';
+import { trace, type Meter } from '@opentelemetry/api';
 import { PGlite, type PGliteOptions } from '@electric-sql/pglite';
 import { connectPglite, outOfRoom } from './db/pglite.ts';
 import { scoped } from './db/test-scope.ts';
@@ -10,7 +10,7 @@ import { migrate } from './db/migrate.ts';
 import { memoryBlobStore } from './blob/blob.ts';
 import { loadConfig, type Config } from './config.ts';
 import { silentLogger } from './log.ts';
-import { createHubMetrics } from './metrics.ts';
+import { createHubMetrics, createLoadMetrics } from './metrics.ts';
 import type { AppContext } from './context.ts';
 import { ensureUser, type Identity } from './auth/identity.ts';
 import { DEFAULT_ORG } from './auth/authenticate.ts';
@@ -105,6 +105,8 @@ export interface TestOptions {
   readonly fetch?: typeof fetch;
   /** Index targets the test registers, such as the fixture index. */
   readonly indexTargets?: readonly IndexTarget[];
+  /** A meter the hub's metrics and the load's timings record on; none records nothing. */
+  readonly meter?: Meter;
 }
 
 interface Template {
@@ -147,14 +149,14 @@ async function migratedCopy(): Promise<PGlite> {
 export async function testContext(opts: TestOptions = {}): Promise<AppContext> {
   const config: Config = loadConfig({ ...TEST_ENV, ...(opts.env ?? {}) });
   const raw = scoped(connectPglite(await migratedCopy()));
-  const load = new Load(raw, silentLogger);
-  const db = measuredDb(raw, load.ledger);
+  const load = new Load(raw, silentLogger, createLoadMetrics(opts.meter));
+  const db = measuredDb(raw, load);
   await syncBroker(db, config);
   await syncCatalogPush(db, config);
   await syncIndexPush(db, config);
-  const fetchImpl: typeof fetch = measuredFetch(opts.fetch ?? noNetwork(), load.ledger);
-  const render = measuredRender(createRenderPool({ threads: config.RENDER_THREADS, timeoutMs: config.RENDER_TIMEOUT_SECONDS * 1000, maxQueue: config.RENDER_QUEUE, log: silentLogger }), load.ledger);
-  return { config, db, dbRead: db, blob: measuredBlob(memoryBlobStore(), load.ledger), log: silentLogger, tracer: trace.getTracer('test'), metrics: createHubMetrics(), load, connectors: createRegistry(opts.connectors ?? []), targets: defaultTargets(), indexTargets: (opts.indexTargets ?? []).reduce((r, x) => r.register(x), new IndexTargetRegistry()), fetch: fetchImpl, render, ai: providerFromConfig(config, fetchImpl, silentLogger) };
+  const fetchImpl: typeof fetch = measuredFetch(opts.fetch ?? noNetwork(), load);
+  const render = measuredRender(createRenderPool({ threads: config.RENDER_THREADS, timeoutMs: config.RENDER_TIMEOUT_SECONDS * 1000, maxQueue: config.RENDER_QUEUE, log: silentLogger }), load);
+  return { config, db, dbRead: db, blob: measuredBlob(memoryBlobStore(), load), log: silentLogger, tracer: trace.getTracer('test'), metrics: createHubMetrics(opts.meter), load, connectors: createRegistry(opts.connectors ?? []), targets: defaultTargets(), indexTargets: (opts.indexTargets ?? []).reduce((r, x) => r.register(x), new IndexTargetRegistry()), fetch: fetchImpl, render, ai: providerFromConfig(config, fetchImpl, silentLogger) };
 }
 
 /** A fetch that answers every request with a failure, so a test that reaches the network fails loudly. */

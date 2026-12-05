@@ -10,12 +10,8 @@ import type { Db } from './db/db.ts';
 import { HUB_VERSION } from './version.ts';
 
 export interface HubMetrics {
-  /** One per request, in seconds, by route pattern, method, and status. */
-  readonly requestDuration: Histogram;
   /** One per finished job, by `task` (the job kind) and `outcome`. */
   readonly jobs: Counter;
-  /** One per finished job, in seconds, by `task`. */
-  readonly jobDuration: Histogram;
   /** One per telemetry batch a browser posts, by `outcome`. */
   readonly browserBatches: Counter;
   /** One per render, in seconds from its start until its picture is stored, by `pass` (`picture`) and `trigger`. */
@@ -61,6 +57,53 @@ const SECONDS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60
 /** Render times, with edges at the 4 s target a person waits for a picture and the 1 to 2 s objective. */
 const RENDER_SECONDS = [0.5, 1, 1.5, 2, 3, 4, 6, 10, 30, 60, 120, 300];
 
+/** For the seams a call crosses many times (a query, a file, a host), down to a millisecond. */
+const FINE_SECONDS = [0.001, 0.0025, ...SECONDS];
+
+/**
+ * What the load ledger times, as metrics by the minute (VAN-6005). The load
+ * ledger notes each timing once, here and in the ledger. No name carries a
+ * person, an agent, a token, or a workspace: the ledger answers who.
+ */
+export interface LoadMetrics {
+  /** One per request, in seconds, by route pattern, method, and status. */
+  readonly request: Histogram;
+  /** One per agent tool call, in seconds, by `tool` and `outcome` (ok, error). */
+  readonly tool: Histogram;
+  /** One per finished job, in seconds, by `task` (the job kind) and `outcome` (done, failed). */
+  readonly job: Histogram;
+  /** One per job taken, in seconds from when it was due until a worker took it, by `task`. */
+  readonly jobWait: Histogram;
+  /** One per file store call, in seconds, by `operation` (put, get, size, delete, list) and `outcome` (ok, error). */
+  readonly files: Histogram;
+  /** One per outbound call, in seconds, by `server.address` and `outcome` (ok, error, throttled). */
+  readonly outbound: Histogram;
+  /** One per part of a piece of work, in seconds, by `area` (people, agents, in, jobs) and `part` (db, files, render, outbound, own). */
+  readonly part: Histogram;
+}
+
+export function createLoadMetrics(meter: Meter = hubMeter()): LoadMetrics {
+  const histogram = (name: string, description: string, buckets: number[] = FINE_SECONDS): Histogram => meter.createHistogram(name, { unit: 's', description, advice: { explicitBucketBoundaries: buckets } });
+  return {
+    request: histogram('http.server.request.duration', 'Duration of HTTP server requests.', SECONDS),
+    tool: histogram('vantage.agent.call.duration', 'How long an agent tool call took, by tool and outcome.'),
+    job: histogram('vantage.job.duration', 'How long a worker job ran, by task and outcome.', SECONDS),
+    jobWait: histogram('vantage.job.wait.duration', 'From when a job was due until a worker took it, by task.', SECONDS),
+    files: histogram('vantage.files.duration', 'How long a file store call took, by operation and outcome.'),
+    outbound: histogram('http.client.request.duration', 'Duration of outbound HTTP calls, by host and outcome.'),
+    part: histogram('vantage.work.part.duration', 'Time a piece of work spent in each part, by area and part; own is what the hub did itself.'),
+  };
+}
+
+/**
+ * Marks a change to an organization's settings, by `setting` (its key), so a
+ * chart shows where the hub changed beside where a release did. Settings
+ * change rarely, so the counter is taken from the global meter at the time.
+ */
+export function markSettingsChange(setting: string): void {
+  hubMeter().createCounter('vantage.settings.changes', { description: "Changes to an organization's settings, by setting." }).add(1, { setting });
+}
+
 export function hubMeter(): Meter {
   return metrics.getMeter('vantage-hub', HUB_VERSION);
 }
@@ -68,9 +111,7 @@ export function hubMeter(): Meter {
 export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
   meter.createObservableGauge('vantage.build_info', { description: 'Always 1; the version label is the running release.' }).addCallback((r) => r.observe(1, { version: HUB_VERSION }));
   return {
-    requestDuration: meter.createHistogram('http.server.request.duration', { unit: 's', description: 'Duration of HTTP server requests.', advice: { explicitBucketBoundaries: SECONDS } }),
     jobs: meter.createCounter('vantage.jobs', { description: 'Worker jobs finished, by task and outcome.' }),
-    jobDuration: meter.createHistogram('vantage.job.duration', { unit: 's', description: 'How long a worker job ran.', advice: { explicitBucketBoundaries: SECONDS } }),
     browserBatches: meter.createCounter('vantage.browser.batches', { description: "Telemetry batches from readers' browsers, by outcome." }),
     renderPass: meter.createHistogram('vantage.render.pass.duration', { unit: 's', description: 'How long one render pass took until its picture was stored.', advice: { explicitBucketBoundaries: RENDER_SECONDS } }),
     firstPicture: meter.createHistogram('vantage.render.first_picture.duration', { unit: 's', description: 'From a save until the first picture of the new version was stored.', advice: { explicitBucketBoundaries: RENDER_SECONDS } }),

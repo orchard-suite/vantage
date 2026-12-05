@@ -11,6 +11,7 @@ import type { BlobStore } from '../blob/blob.ts';
 import type { RenderPool } from '../render/pool.ts';
 import { timed, type Part } from './work.ts';
 import type { Ledger } from './ledger.ts';
+import type { Load } from './load.ts';
 import { processSampler, type ProcessSample } from '@vantage/connectors';
 
 /** The work a part's time is counted under when no request, tool call, or job is running: a timer, a listener, the worker's own loop. */
@@ -18,8 +19,8 @@ export const BACKGROUND = 'background';
 
 const outsideOf = (ledger: Ledger, p: Part) => (ms: number) => ledger.note('part', `${BACKGROUND}\t${p}`, { calls: 1, ms });
 
-export function measuredDb(db: Db, ledger: Ledger): Db {
-  const outside = outsideOf(ledger, 'db');
+export function measuredDb(db: Db, load: Load): Db {
+  const outside = outsideOf(load.ledger, 'db');
   const wrap = (d: Db): Db => ({
     query: <T extends object>(text: string, params?: readonly unknown[]) => timed('db', () => d.query<T>(text, params), outside, (rows) => rows.length),
     exec: (text) => timed('db', () => d.exec(text), outside),
@@ -31,22 +32,21 @@ export function measuredDb(db: Db, ledger: Ledger): Db {
   return wrap(db);
 }
 
-export function measuredBlob(blob: BlobStore, ledger: Ledger): BlobStore {
-  const outside = outsideOf(ledger, 'files');
-  const op = async <T>(name: string, fn: () => Promise<T>, bytes: (out: T) => number): Promise<T> => {
+export function measuredBlob(blob: BlobStore, load: Load): BlobStore {
+  const outside = outsideOf(load.ledger, 'files');
+  const op = async <T>(operation: string, fn: () => Promise<T>, bytes: (out: T) => number): Promise<T> => {
     const started = performance.now();
     let moved = 0;
-    let failed = 0;
+    let failed = false;
     try {
       const out = await timed('files', fn, outside);
       moved = bytes(out);
       return out;
     } catch (err) {
-      failed = 1;
+      failed = true;
       throw err;
     } finally {
-      const ms = performance.now() - started;
-      ledger.note('files', name, { calls: 1, ms, time: ms, peak: ms, bytes: moved, errors: failed });
+      load.file({ operation, ms: performance.now() - started, bytes: moved, failed });
     }
   };
   return {
@@ -62,14 +62,14 @@ export function measuredBlob(blob: BlobStore, ledger: Ledger): BlobStore {
   };
 }
 
-export function measuredRender(pool: RenderPool, ledger: Ledger): RenderPool {
-  const outside = outsideOf(ledger, 'render');
+export function measuredRender(pool: RenderPool, load: Load): RenderPool {
+  const outside = outsideOf(load.ledger, 'render');
   return { ...pool, run: (kind, input, opts) => timed('render', () => pool.run(kind, input, opts), outside), stats: () => pool.stats(), close: () => pool.close() };
 }
 
 /** A fetch that counts each call by host: its time, failures, and throttled answers (429). */
-export function measuredFetch(fetchImpl: typeof fetch, ledger: Ledger): typeof fetch {
-  const outside = outsideOf(ledger, 'outbound');
+export function measuredFetch(fetchImpl: typeof fetch, load: Load): typeof fetch {
+  const outside = outsideOf(load.ledger, 'outbound');
   const call = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     let host = 'unknown';
@@ -81,12 +81,10 @@ export function measuredFetch(fetchImpl: typeof fetch, ledger: Ledger): typeof f
     const started = performance.now();
     try {
       const res = await timed('outbound', () => fetchImpl(input, init), outside);
-      const ms = performance.now() - started;
-      ledger.note('outbound', host, { calls: 1, ms, time: ms, peak: ms, errors: res.status >= 500 ? 1 : 0, extra: res.status === 429 ? 1 : 0 });
+      load.outbound({ host, ms: performance.now() - started, status: res.status });
       return res;
     } catch (err) {
-      const ms = performance.now() - started;
-      ledger.note('outbound', host, { calls: 1, ms, time: ms, peak: ms, errors: 1 });
+      load.outbound({ host, ms: performance.now() - started });
       throw err;
     }
   };
