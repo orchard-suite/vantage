@@ -8,7 +8,7 @@
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { kindByPrefix, kindsIn, type KindRow } from '../tracking/kinds.ts';
-import { keptLog, restore, type KeptEvent } from '../tracking/store.ts';
+import { keptLog, makeMonths, restore, type KeptEvent } from '../tracking/store.ts';
 import { membersOf, namedBy } from '../tracking/gate.ts';
 import { HUB_DIR, idTaken, insertRow, rowsOf, toJson, type Json, type JsonRow, type KeptLine, type People } from './rows.ts';
 import { itemTransaction } from '../tracking/feed.ts';
@@ -107,6 +107,8 @@ async function placeItem(ctx: AppContext, orgId: string, workspaceId: string, ki
     return { ...e, actorId: e.actorId === null ? null : people.map(e.actorId), data: data.type === 'created' ? { ...data, kindId: kind.id, workspaceId } : data };
   });
   const members = await membersOf(db, orgId, kind.definition);
+  // Its history keeps its own times, so the log's months for them are made first (VAN-3122).
+  await makeMonths(db, events.map((e) => e.at));
   const stored: string[] = [];
   try {
     await itemTransaction(db, async (tx) => {
@@ -132,7 +134,7 @@ async function placeItem(ctx: AppContext, orgId: string, workspaceId: string, ki
 /** Why an item cannot come in with its ids, when one of its events, bodies, or files has an id this hub holds. */
 async function taken(db: Db, item: ItemFile): Promise<string | undefined> {
   const ids = (rows: readonly JsonRow[]): string[] => rows.map((r) => String(r['id']));
-  if ((await db.query('select 1 as x from item_events where id = any($1::text[])', [item.events.map((e) => e.id)])).length) return 'one of its events is already in this hub';
+  if ((await db.query('select 1 as x from item_event_ids where id = any($1::text[])', [item.events.map((e) => e.id)])).length) return 'one of its events is already in this hub';
   if ((await db.query('select 1 as x from item_bodies where id = any($1::text[])', [ids(item.bodies)])).length) return 'one of its bodies is already in this hub';
   if ((await db.query('select 1 as x from item_files where id = any($1::text[])', [ids(item.files)])).length) return 'one of its files is already in this hub';
   return undefined;

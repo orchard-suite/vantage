@@ -2107,7 +2107,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   from the start when another write won a race. Two writes can commit out
   of order, so every reader of the feed reads only up to the oldest write
   still open, and never finds an event before a position it has passed
-  (VAN-3120). Facts are counted a day at a time, and a count of one day
+  (VAN-3120). The log is read by item or by position, never by content
+  across items, and is split by the month of the event; a worker makes
+  each month's piece two months before it is needed. A rule that holds
+  across the whole log lives in its own small table: an event's id in
+  `item_event_ids`, a write's idempotency key and its answer in
+  `item_event_keys`. A transfer that brings history with old times makes
+  their months before it writes (VAN-3122). Facts are counted a day at a time, and a count of one day
   waits only on another count of that day. An item write tells nobody: a
   teller in each worker reads the feed every quarter second, and tells
   each kind and each person a stretch of events concerns once, however

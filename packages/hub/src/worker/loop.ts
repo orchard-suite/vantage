@@ -43,6 +43,11 @@ import { runIndex } from '../indexing/feed.ts';
 import { reconcileIndex } from '../indexing/reconcile.ts';
 import { taskListFor } from '../tracking/projects.ts';
 import { tellFeed, TELL_MS } from '../tracking/feed-teller.ts';
+import { makeMonths } from '../tracking/store.ts';
+
+/** How often a worker makes the log's coming month pieces, and how far ahead (VAN-3122). */
+const MONTHS_EVERY_MS = 3_600_000;
+const MONTHS_AHEAD_DAYS = 62;
 
 export interface Worker {
   readonly id: string;
@@ -79,10 +84,16 @@ export function createWorker(ctx: AppContext): Worker {
   const scheduler = createScheduler(ctx);
   // When this worker last ended lost runs and lapsed claims; every worker runs the pass, and each claim is read again under its lock.
   let lastPass = 0;
+  let lastMonths = 0;
   const passRuns = async (): Promise<void> => {
     if (Date.now() - lastPass < PASS_SECONDS * 1000) return;
     lastPass = Date.now();
     await runsPass(ctx);
+    // The log's month pieces are made before they are needed, an hour at a time (VAN-3122).
+    if (Date.now() - lastMonths < MONTHS_EVERY_MS) return;
+    lastMonths = Date.now();
+    const made = await makeMonths(ctx.db, [new Date().toISOString(), new Date(Date.now() + MONTHS_AHEAD_DAYS * 86_400_000).toISOString()]);
+    if (made) log.info('events.months', { made });
   };
 
   /** Jobs whose lease this worker still keeps: claimed and not yet recorded. */
