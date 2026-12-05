@@ -1,9 +1,7 @@
 /** Create: the places it offers, and that what it sends for each form is what the hub's API takes. */
 import { describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
-import { DOC_YAML } from './create.ts';
-
-const docYaml = new Function(`${DOC_YAML};return vtDocYaml`)() as (form: string, title: string, desc: string) => string;
+import { frameOf, testApp, type TestApp } from '../testing.ts';
+import { createSpaces, docYaml } from './create-model.ts';
 
 async function world(): Promise<{ t: TestApp; ada: { headers: Record<string, string> }; send: (method: string, path: string, body: unknown) => Promise<{ status: number; body: Record<string, unknown> }> }> {
   const t = await testApp();
@@ -20,17 +18,12 @@ describe('create', () => {
     const { t, ada } = await world();
     const other = await t.bearer('sam');
     await t.json('/api/v1/workspaces', { method: 'POST', headers: other.headers, body: JSON.stringify({ name: 'Not shared' }) });
-    const html = await (await t.app.request('/w/beacon/records', { headers: ada.headers })).text();
-    expect(html).toContain('<dialog class="create" id="create"');
-    const data = JSON.parse(/<script type="application\/json" id="create-data">(.*?)<\/script>/s.exec(html)![1]!) as { spaces: { slug: string; kinds: { prefix: string }[]; registries: { prefix: string; categories: unknown[] }[] }[] };
-    expect(data.spaces.map((s) => s.slug)).toEqual(['beacon', 'ada']);
-    expect(data.spaces[0]!.kinds.map((k) => k.prefix)).toEqual(['BCN']);
-    expect(data.spaces[0]!.registries[0]!.prefix).toBe('BEA');
-    expect(data.spaces[0]!.registries[0]!.categories.length).toBeGreaterThan(0);
-    // "+ New" and the bottom bar open it; the full editor and Import stay one link away.
-    expect(html).toContain('class="btn newbtn" data-create');
-    expect(html).toContain('href="/new?in=beacon"');
-    expect(html).toContain('href="/import/beacon"');
+    const f = await frameOf(t, ada.headers);
+    const spaces = createSpaces(f.workspaces, f.shell.spaces, 'beacon');
+    expect(spaces.map((s) => s.slug)).toEqual(['beacon', 'ada']);
+    expect(spaces[0]!.kinds.map((k) => k.prefix)).toEqual(['BCN']);
+    expect(spaces[0]!.registries[0]!.prefix).toBe('BEA');
+    expect(spaces[0]!.registries[0]!.categories.length).toBeGreaterThan(0);
   });
 
   test('a reader who can write nowhere gets no create and no "+ New"', async () => {

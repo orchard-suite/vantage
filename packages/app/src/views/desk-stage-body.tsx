@@ -8,13 +8,14 @@
 import { Fragment, type ReactNode } from 'react';
 import type { ChangeCard, ItemView, StageView } from '../../../hub/src/web/desk-stage-model.ts';
 import { ASK } from '../../../hub/src/web/desk-stage-model.ts';
-import { SURE_STEPS, SURE_WORDS } from '../../../hub/src/conflicts/sure.ts';
+import { SureMeter } from './conflict.tsx';
 import { evidenceText, type Criterion } from '../../../hub/src/tracking/criteria.ts';
 import { dayOf } from '../../../hub/src/day.ts';
 import { shortWhen } from '../../../hub/src/floor/words.ts';
 import { named } from '../lib/people.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
+import { FixCards, FixHeadline } from './conflict-fix.tsx';
 import { DeskGlyph, ProseBlock } from './desk-marks.tsx';
 import { Time } from '../kit/time.tsx';
 
@@ -207,20 +208,17 @@ export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks:
         <>
           {s.sure ? (
             <>
-              <ProseBlock p={s.headline} className="sg-lead" />
+              <div className="sg-lead">
+                <FixHeadline parts={s.headline} />
+              </div>
               <Meta>
-                <span className="cf-sure">
-                  <span className="cf-steps" aria-hidden="true">
-                    {[1, 2, 3].map((n) => (
-                      <i key={n} className={n <= SURE_STEPS[s.sure!] ? 'on' : undefined} />
-                    ))}
-                  </span>
-                  {SURE_WORDS[s.sure]}
-                </span>
+                <SureMeter sure={s.sure} />
               </Meta>
             </>
           ) : null}
-          <ProseBlock p={s.cards} className="sg-fix" />
+          <div className="sg-fix">
+            <FixCards cards={s.cards} />
+          </div>
           {s.reason ? (
             <section className="sg-why">
               <h3>What the fix keeps</h3>

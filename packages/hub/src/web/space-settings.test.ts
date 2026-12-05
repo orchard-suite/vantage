@@ -1,11 +1,12 @@
 /** A space's settings controls: each one's server path, and each shown only to the people its route lets use it. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { spaceSettings, testApp } from '../testing.ts';
 import { randomId } from '../crypto.ts';
 
 type T = Awaited<ReturnType<typeof testApp>>;
 
-const page = async (t: T, path: string, headers: Record<string, string>): Promise<string> => (await t.app.request(path, { headers })).text();
+const page = (t: T, headers: Record<string, string>) => spaceSettings(t, 'shop', headers);
+const picks = (m: Awaited<ReturnType<typeof page>>) => (m.members?.rows ?? []).flatMap((r) => (r.pick && 'who' in r.pick ? [r.pick.who] : []));
 
 async function seeded() {
   const t = await testApp();
@@ -32,7 +33,9 @@ describe('member roles', () => {
     const { t, ada, cy, members, grantOf } = await seeded();
     const ws = (await t.ctx.db.query<{ id: string; org_id: string }>("select id, org_id from workspaces where slug = 'shop'"))[0]!;
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id, origin, via) values ($1, $2, $3, 'viewer', 'user', $4, 'tree', 'Shop team')", [randomId(), ws.org_id, ws.id, cy.principal.userId]);
-    expect(await page(t, '/settings/spaces/shop', ada.headers)).toContain('A role set here is kept; the org chart stops changing it.');
+    const m = (await page(t, ada.headers)).members!;
+    expect(m.author).toBe(true);
+    expect(m.rows.find((r) => r.name.startsWith('cy'))?.how).toEqual({ tree: 'Shop team' });
     await members(ada.headers, [{ who: 'cy@example.com', role: 'author' }]);
     expect(await grantOf(cy.principal.userId)).toEqual({ role: 'author', origin: 'hand' });
   });
@@ -47,14 +50,13 @@ describe('member roles', () => {
   test('each row but the owner has a role picker for an author, and none for a viewer', async () => {
     const { t, ada, bo, members } = await seeded();
     await members(ada.headers, [{ who: 'bo@example.com', role: 'viewer' }, { who: 'new@example.com', role: 'viewer' }]);
-    const html = await page(t, '/settings/spaces/shop', ada.headers);
-    expect(html).toContain('data-ws-role data-who="bo@example.com"');
-    expect(html).toContain('data-ws-role data-who="new@example.com"');
-    expect(html).not.toContain('data-who="ada@example.com"');
-    expect(html).toContain('<span class="pill info">Owner</span>');
+    const own = await page(t, ada.headers);
+    expect(picks(own)).toEqual(expect.arrayContaining(['bo@example.com', 'new@example.com']));
+    expect(picks(own)).not.toContain('ada@example.com');
+    expect(own.members?.rows.filter((r) => 'owner' in r.how)).toHaveLength(1);
     await members(ada.headers, [{ who: 'bo@example.com', role: 'author' }]);
     await t.ctx.db.query("update grants set role = 'viewer' where subject_id = $1", [bo.principal.userId]);
-    expect(await page(t, '/settings/spaces/shop', bo.headers)).not.toContain('data-ws-role data-');
+    expect(picks(await page(t, bo.headers))).toEqual([]);
   });
 });
 
@@ -74,19 +76,19 @@ describe('where a space sits', () => {
     ws = (await t.json('/api/v1/workspaces/shop', { headers: ada.headers })).body;
     expect(ws).toMatchObject({ level: 'internal', workKind: 'ORD' });
     expect((await put({})).status).toBe(400);
-    expect(await page(t, '/settings/spaces/shop', ada.headers)).toContain('changed where the workspace sits');
+    expect((await page(t, ada.headers)).activity.map((a) => a.verb)).toContain('changed where the workspace sits');
   });
 
   test('an author who is not the owner is refused, and sees no controls for it', async () => {
     const { t, ada, bo, members } = await seeded();
     await members(ada.headers, [{ who: 'bo@example.com', role: 'author' }]);
     expect((await t.json('/api/v1/workspaces/shop/scope', { method: 'PUT', headers: bo.headers, body: JSON.stringify({ level: 'general' }) })).status).toBe(403);
-    const html = await page(t, '/settings/spaces/shop', bo.headers);
-    expect(html).not.toContain('data-ws-field="level"');
-    expect(html).not.toContain('/owner"');
-    const own = await page(t, '/settings/spaces/shop', ada.headers);
-    expect(own).toContain('data-ws-field="level"');
-    expect(own).toContain('data-url="/api/v1/workspaces/shop/owner"');
+    const theirs = (await page(t, bo.headers)).general;
+    expect(theirs.place).toMatchObject({ area: false, edit: false });
+    expect(theirs.owner.handOver).toBe(false);
+    const own = (await page(t, ada.headers)).general;
+    expect(own.place).toMatchObject({ area: false, edit: true });
+    expect(own.owner.handOver).toBe(true);
   });
 });
 
@@ -95,15 +97,13 @@ describe('how a space keeps diagrams and who hears of it', () => {
     const { t, ada, bo, members } = await seeded();
     const r = await t.json('/api/v1/workspaces/shop', { method: 'PATCH', headers: ada.headers, body: JSON.stringify({ settings: { retentionVersions: 20, freshnessDays: 14, guestLinks: false, notifications: { to: [{ person: 'bo@example.com' }, { group: 'ops' }], kinds: ['drift'] } } }) });
     expect(r.status).toBe(200);
-    const html = await page(t, '/settings/spaces/shop', ada.headers);
-    expect(html).toContain('name="settings.retentionVersions" type="number" min="1" max="1000" step="1" value="20"');
-    expect(html).toContain('value="14"');
-    expect(html).toContain('value="bo@example.com, group:ops"');
-    expect(html).toContain('id="sp-notify"');
+    const own = await page(t, ada.headers);
+    expect(own.general.keeping).toMatchObject({ edit: true, keep: 20, fresh: 14, guest: false });
+    expect(own.notify).toMatchObject({ edit: true, to: 'bo@example.com, group:ops' });
+    expect(own.notify?.kinds.filter((k) => k.on).map((k) => k.kind)).toEqual(['drift']);
     await members(ada.headers, [{ who: 'bo@example.com', role: 'viewer' }]);
-    const seen = await page(t, '/settings/spaces/shop', bo.headers);
-    expect(seen).toContain('The last 20 versions of each diagram.');
-    expect(seen).toContain('Off in this space.');
-    expect(seen).not.toContain('name="settings.retentionVersions"');
+    const seen = await page(t, bo.headers);
+    expect(seen.general.keeping).toMatchObject({ edit: false, keep: 20, guest: false });
+    expect(seen.notify?.edit).toBe(false);
   });
 });

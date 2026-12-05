@@ -1,6 +1,6 @@
 /** A space's own pages (VAN-5017): the Room, its records, its standard and an exception, and the old tab links that lead there. */
 import { beforeAll, describe, expect, test } from 'bun:test';
-import { pageModel, settleModels, testApp, type TestApp } from '../testing.ts';
+import { frameOf, pageModel, settleModels, testApp, type TestApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 
 describe("a space's pages", () => {
@@ -8,7 +8,6 @@ describe("a space's pages", () => {
   let ada: { headers: Record<string, string> };
   let exception = '';
   const get = (path: string) => t.app.request(path, { headers: ada.headers });
-  const page = async (path: string): Promise<string> => (await get(path)).text();
   beforeAll(async () => {
     t = await testApp();
     ada = await t.bearer('ada', { admin: true });
@@ -49,44 +48,46 @@ describe("a space's pages", () => {
   });
 
   test('every count of a space comes from one place, so the panel and the pages agree', async () => {
-    const records = await page('/w/beacon/records');
-    expect(records).toMatch(/<span class="key">BCN<\/span>Roadmap<\/span><span class="ct">3<\/span>/);
-    expect(records).toMatch(/Records <span class="key">BEA<\/span><\/span><span class="ct">3<\/span>/);
-    expect(records).toContain('3 records in 2 categories');
+    const records = (await pageModel(t, '/w/beacon/records', ada.headers, 'records')).view.list!;
+    const panel = (await frameOf(t, ada.headers)).shell.spaces['beacon']!;
+    expect(panel.kinds.map((k) => [k.prefix, k.count])).toEqual([['BCN', 3]]);
+    expect(panel.registries.map((r) => [r.prefix, r.count])).toEqual([['BEA', 3]]);
+    expect(records.count).toBe('3 records in 2 categories');
     const room = (await pageModel(t, '/w/beacon', ada.headers, 'room')).view.room;
     expect([room.total, room.counts]).toEqual([3, { 'not-started': 2, 'in-progress': 1 }]);
     // A kind's definition is setup, never one of the space's documents.
-    expect(records).not.toMatch(/<span class="t">Docs<\/span><span class="ct">/);
     expect((await pageModel(t, '/w/beacon', ada.headers, 'room')).view.docsTotal).toBe(0);
   });
 
   test('the records list puts what waits on the reader first, with its ruling, and keeps old links', async () => {
-    const html = await page('/w/beacon/records');
-    expect(html.indexOf('Needs your approval')).toBeLessThan(html.indexOf('BEA-3001'));
-    expect(html).toContain('<span class="pill warn">Proposed, needs your approval</span>');
-    expect(html).toContain('data-rule="accept"');
+    const list = (await pageModel(t, '/w/beacon/records', ada.headers, 'records')).view.list!;
+    expect(list.waiting.map((r) => [r.ref, r.rule])).toEqual([['BEA-1001', true]]);
+    expect(list.waiting[0]!.tags).toContainEqual({ pill: 'Proposed, needs your approval', tone: 'warn' });
+    expect(list.groups.flatMap((g) => g.rows.map((r) => r.ref))).toContain('BEA-3001');
     const old = await get('/w/beacon?tab=decisions&status=accepted');
     expect(old.status).toBe(302);
     expect(old.headers.get('location')).toBe('/w/beacon/records?status=accepted');
-    expect(await page('/w/beacon/records?status=accepted')).not.toContain('Needs your approval');
+    expect((await pageModel(t, '/w/beacon/records?status=accepted', ada.headers, 'records')).view.list!.waiting).toEqual([]);
   });
 
   test('a record says what it changes in the standard and rules from a bar at its foot', async () => {
-    const html = await page('/w/beacon/decisions/BEA-1001');
-    expect(html).toContain('What changes if you accept');
-    expect(html).toContain('<span class="bind should">SHOULD</span><span>Each run shows its spend beside its budget</span>');
-    expect(html).toContain('class="work-actions dec-rule cs-acts"');
+    const m = (await pageModel(t, '/w/beacon/decisions/BEA-1001', ada.headers, 'record')).view;
+    expect(m.changes?.title).toBe('What changes if you accept');
+    expect(m.changes?.line).toMatchObject({ binding: 'should', text: 'Each run shows its spend beside its budget', add: true });
+    expect(m.ruling).toMatchObject({ bold: 'You decide this record.', forOwner: false });
   });
 
   test('the standard lists each line with its binding word and record, and an exception has its own page', async () => {
-    const html = await page('/w/beacon/standard');
-    expect(html).toContain('<span class="bind must">MUST</span>');
-    expect(html).toMatch(/Every release carries a signed proof<\/p><div class="sd-meta"><a class="key" href="\/w\/beacon\/decisions\/BEA-3001"/);
-    expect(html).toContain('<span class="t">Standard</span><span class="ct">ed. ');
-    const exc = await page(`/w/beacon/standard/exceptions/${exception}`);
-    expect(exc).toContain('An exception to: Every release carries a signed proof');
-    expect(exc).toContain('Waiting for the area lead');
-    expect(exc).toContain('The signer is down for a week.');
+    const std = (await pageModel(t, '/w/beacon/standard', ada.headers, 'standard')).view;
+    const line = std.areas.flatMap((a) => a.lines).find((l) => l.line === 'Every release carries a signed proof')!;
+    expect(line.binding).toBe('must');
+    expect(line.marks[0]).toMatchObject({ key: 'BEA-3001', href: '/w/beacon/decisions/BEA-3001' });
+    expect((await frameOf(t, ada.headers)).shell.spaces['beacon']!.standard).toBeGreaterThan(0);
+    const exc = await pageModel(t, `/w/beacon/standard/exceptions/${exception}`, ada.headers, 'exception');
+    expect(exc.view.title).toBe('An exception to: Every release carries a signed proof');
+    expect(exc.view.state.text).toBe('Waiting for the area lead');
+    expect(exc.view.why?.html).toContain('The signer is down for a week.');
+    expect(exc.node).toBe('standard');
     expect((await get('/w/beacon/standard/exceptions/999')).status).toBe(404);
   });
 
@@ -97,19 +98,18 @@ describe("a space's pages", () => {
   });
 
   test('the records header says who rules them, and J and K step through the list and from record to record', async () => {
-    const list = await page('/w/beacon/records');
-    expect(list).toMatch(/<span title="By [^"]+">Approved by [^<]+<\/span>/);
-    expect(list).toContain("addEventListener('keydown'");
-    const html = await page('/w/beacon/decisions/BEA-3002');
-    expect(html).toMatch(/<p class="rc-steps" data-steps data-prev="\/w\/beacon\/decisions\/BEA-[0-9]+"( data-next="[^"]+")?>/);
-    expect(html).toContain('aria-label="Previous record (K)"');
+    const list = (await pageModel(t, '/w/beacon/records', ada.headers, 'records')).view.list!;
+    expect(list.ruledBy?.title).toStartWith('By ');
+    expect(list.ruledBy?.text).toStartWith('Approved by ');
+    const rec = await pageModel(t, '/w/beacon/decisions/BEA-3002', ada.headers, 'record');
+    expect(rec.view.steps?.prev).toMatch(/^\/w\/beacon\/decisions\/BEA-[0-9]+$/);
+    expect(rec.actions?.map((a) => a.label)).toContain('Previous record (K)');
   });
 
   test('the standard compares its edition with an earlier one, line by line', async () => {
-    const html = await page('/w/beacon/standard');
-    expect(html).toContain('Compare versions');
-    const cmp = await page('/w/beacon/standard?compare=1');
-    expect(cmp).toContain('Version 2 against version 1');
-    expect(cmp).toMatch(/<li class="sd-cmp added"><span class="sd-cmpw">Added<\/span>.*Every run logs its cost against its item/);
+    expect((await pageModel(t, '/w/beacon/standard', ada.headers, 'standard')).view.compare.map((c) => c.label)).toEqual(['With version 1']);
+    const cmp = (await pageModel(t, '/w/beacon/standard?compare=1', ada.headers, 'standard')).view.diff!;
+    expect(cmp.title).toBe('Version 2 against version 1');
+    expect(cmp.rows).toContainEqual(expect.objectContaining({ change: 'added', word: 'Added', after: expect.objectContaining({ line: 'Every run logs its cost against its item' }) }));
   });
 });

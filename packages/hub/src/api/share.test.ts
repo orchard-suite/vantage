@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { unzipSync } from 'fflate';
-import { testApp, SAMPLE_YAML } from '../testing.ts';
+import { pageModel, testApp, SAMPLE_YAML } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
 
@@ -89,10 +89,8 @@ describe('export, share, and import', () => {
     expect(junk.status).toBe(400);
     expect((await t.json(`/api/v1/workspaces/${ws.slug}/drawings`, { method: 'POST', headers: me.headers, body: 'x' })).status).toBe(400);
 
-    const page = await t.app.request(`/import/${ws.slug}`, { headers: me.headers });
-    expect(page.status).toBe(200);
-    const html = await page.text();
-    expect(html).toContain('Import a drawing');
-    expect(html).toContain(`data-api="/api/v1/workspaces/${ws.slug}/drawings"`);
+    const page = await pageModel(t, `/import/${ws.slug}`, me.headers, 'import');
+    expect(page.title).toStartWith('Import into');
+    expect(page.view.api).toBe(`/api/v1/workspaces/${ws.slug}/drawings`);
   });
 });

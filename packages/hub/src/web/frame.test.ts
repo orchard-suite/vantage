@@ -1,22 +1,14 @@
-/** The frame (VAN-5017): one "you are here", the flat Spaces panel and hiding, the breadcrumb from the scope path, and the lifted crumbs. */
+/** The frame (VAN-5017): one "you are here", the flat Spaces panel and hiding, and the breadcrumb from the scope path. */
 import { beforeAll, describe, expect, test } from 'bun:test';
 import { frameOf, SAMPLE_YAML, settleModels, testApp, type TestApp } from '../testing.ts';
 import { panelGroups } from './shell-groups.ts';
-import { liftedCrumbs } from './frame.ts';
 import { scopesAbove } from './shell-data.ts';
 import { PAGE_HEADER } from './app-paths.ts';
 import type { PageModel } from './app-page.ts';
 
-/** Every element marked as the current place in the rail and the Spaces panel. */
-function heres(html: string): string[] {
-  const nav = html.slice(html.indexOf('<nav class="rail"'), html.indexOf('<div class="main">'));
-  return [...nav.matchAll(/<(a|button)\b[^>]*aria-current="page"[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => m[0]!.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
-}
-
 describe('the frame', () => {
   let t: TestApp;
   let ada: { headers: Record<string, string> };
-  const page = async (path: string): Promise<string> => (await t.app.request(path, { headers: ada.headers })).text();
   beforeAll(async () => {
     t = await testApp();
     ada = await t.bearer('ada', { admin: true });
@@ -43,39 +35,25 @@ describe('the frame', () => {
       ['/w/beacon/work/BCN-1', { kind: 'workspace', slug: 'beacon' }, 'work:BCN'],
       ['/w/beacon?tab=work&kind=BCN', { kind: 'workspace', slug: 'beacon' }, 'work:BCN'],
       ['/settings', { kind: 'account' }],
+      ['/w/beacon/records', { kind: 'workspace', slug: 'beacon' }, 'records:BEA'],
+      ['/w/beacon/decisions/BEA-3001', { kind: 'workspace', slug: 'beacon' }, 'records:BEA'],
+      ['/w/beacon/beacon-map', { kind: 'workspace', slug: 'beacon' }, 'docs'],
+      ['/floor', { kind: 'runs' }],
+      ['/agents', { kind: 'runs' }],
     ];
     for (const [path, place, node] of drawn) {
       const m = (await (await t.app.request(path, { headers: { ...ada.headers, [PAGE_HEADER]: '1' } })).json()) as PageModel;
       expect([path, m.place, m.node]).toEqual([path, place, node]);
     }
-    const cases: [string, string][] = [
-      ['/floor', 'Floor'],
-      ['/agents', 'Floor'],
-      ['/w/beacon/records', 'Records BEA 1'],
-      ['/w/beacon/beacon-map', 'Docs 1'],
-      ['/w/beacon/decisions/BEA-3001', 'Records BEA 1'],
-    ];
-    for (const [path, label] of cases) {
-      const here = heres(await page(path));
-      expect([path, here.length]).toEqual([path, 1]);
-      if (label) expect([path, here[0]]).toEqual([path, label]);
-    }
   });
 
   test('the panel is flat: your space first, one heading per scope that owns a space, programs under the scope they work in', async () => {
-    const html = await page('/w/comet/records');
-    const panel = html.slice(html.indexOf('<aside class="spaces"'), html.indexOf('</aside>', html.indexOf('<aside class="spaces"')));
+    const f = await frameOf(t, ada.headers);
+    const p = panelGroups(f.workspaces, f.shell.spaces, f.shell.scopes, f.shell.prefs['spaces.hidden'], 'comet');
     // Acme and Unused own no space: no heading. Platform owns Comet and, through its program, Beacon.
-    expect(panel).not.toContain('<span class="t">Acme</span>');
-    expect(panel).not.toContain('Unused');
-    expect(panel).toContain('<div class="spx-scope" title="Platform">');
-    expect(panel).not.toContain('<details class="tn" open>');
-    expect(panel.indexOf('title="Platform"')).toBeLessThan(panel.indexOf('href="/w/beacon"'));
-    expect(panel.indexOf('href="/w/beacon"')).toBeLessThan(panel.indexOf('href="/w/comet"'));
-    expect(panel.indexOf('<span class="t">Your space</span>')).toBeLessThan(panel.indexOf('Starred'));
-    // The open space shows its lines; another space does not.
-    expect(panel).toContain('href="/library?space=comet"');
-    expect(panel).not.toContain('href="/library?space=beacon"');
+    expect(p.yours).toBeDefined();
+    expect(p.groups.map((g) => g.scope?.id)).toEqual(['platform']);
+    expect(p.groups[0]!.rows.map((w) => w.slug)).toEqual(['beacon', 'comet']);
   });
 
   test('a hidden space waits under Show hidden, and a heading opens its namesake team space', async () => {
@@ -90,23 +68,9 @@ describe('the frame', () => {
     await t.json('/api/v1/me/prefs', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ 'spaces.hidden': { hide: [], show: [] } }) });
   });
 
-  test('the breadcrumb is the scope path, a key reads as a key chip, and a phone shows the parent and the name', async () => {
-    const html = await page('/w/beacon/decisions/BEA-3001');
-    const bar = html.slice(html.indexOf('<header class="topbar">'), html.indexOf('</header>', html.indexOf('<header class="topbar">')));
-    const words = bar.slice(0, bar.indexOf('<div class="crumb-ph"')).replace(/<svg[\s\S]*?<\/svg>/g, ' › ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-    expect(words).toBe('Platform › Beacon › BEA records › BEA-3001');
-    expect(bar).toContain('<b aria-current="page"><span class="key">BEA-3001</span></b>');
-    expect(bar).toContain('<div class="crumb-ph"><a href="/w/beacon/records?registry=BEA">');
-    expect(bar).toContain('data-palette aria-haspopup="dialog"');
-    expect(bar).toContain('Search or run a command');
-    // Settings has the same bar without "+ New".
-    expect(await page('/w/beacon/records')).toContain('aria-label="New, C"');
-    const account = await page('/settings');
-    expect(account.slice(account.indexOf('<header class="topbar">'), account.indexOf('</header>', account.indexOf('<header class="topbar">')))).not.toContain('aria-label="New, C"');
-  });
-
-  test('a lifted breadcrumb keeps its steps and drops an outside link', () => {
-    expect(liftedCrumbs('<a href="/w/shop">Shop &amp; co</a><svg></svg><a class="ap-out" href="https://x.example">Open in Orrery</a><span>Orrery</span><span aria-current="page">SHOP-1</span>')).toEqual([{ label: 'Shop & co', href: '/w/shop' }, { label: 'Orrery' }, { label: 'SHOP-1' }]);
+  test('a record page names its steps after the space; the app puts the scope path before them', async () => {
+    const m = (await (await t.app.request('/w/beacon/decisions/BEA-3001', { headers: { ...ada.headers, [PAGE_HEADER]: '1' } })).json()) as PageModel;
+    expect(m.crumbs).toEqual([{ label: 'Beacon', href: '/w/beacon' }, { label: 'BEA records', href: '/w/beacon/records?registry=BEA' }, { label: 'BEA-3001' }]);
   });
 
   test('the tree keeps only the scopes on the way to a space', () => {

@@ -28,6 +28,32 @@ import type { SettingsHomeModel } from './settings-model.ts';
 import type { PrefsModel } from './settings-prefs.ts';
 import type { NotifyModel } from './settings-notify.ts';
 import type { TokensModel } from './settings-tokens.ts';
+import type { SpaceSettingsModel } from './space-settings.ts';
+import type { AdminFlowsModel, AdminHubModel, AdminPeopleModel, AdminWorkspacesModel } from './admin.ts';
+import type { AdminOverviewModel } from './admin-overview.ts';
+import type { AdminWorkspaceModel } from './admin-workspace.ts';
+import type { AdminPersonModel } from './admin-person.ts';
+import type { AdminSpendModel } from './admin-spend.ts';
+import type { AdminLoadModel } from './admin-load.ts';
+import type { AdminGovernanceModel } from './admin-governance.ts';
+import type { AdminAccessModel } from './admin-access.ts';
+import type { AdminRevisionsModel } from './admin-revisions.ts';
+import type { RecordsView } from './records-page.ts';
+import type { RecordView } from './record-view.ts';
+import type { DocView } from './doc-page.ts';
+import type { NewView } from './new-page.ts';
+import type { StandardView } from './standard-page.ts';
+import type { ExceptionView } from './exception-page.ts';
+import type { FrontView, LibraryView } from './standards-library-page.ts';
+import type { GovModel } from './governance-page.ts';
+import type { ConflictPage } from './conflict-page.ts';
+import type { FlowView, NewKindView } from './flow-page.ts';
+import type { ImportView } from './import-page.ts';
+import type { ApiView } from './api-page.ts';
+import type { FloorView } from './floor-page.ts';
+import type { AgentsView, AgentView } from './agents-page.ts';
+import type { DelegationView } from './delegation-editor.ts';
+import type { RunView } from './run-page.ts';
 
 export type View =
   | ({ readonly kind: 'search' } & SearchModel)
@@ -55,7 +81,40 @@ export type View =
   | ({ readonly kind: 'settings-home' } & SettingsHomeModel)
   | ({ readonly kind: 'prefs' } & PrefsModel)
   | ({ readonly kind: 'notify' } & NotifyModel)
-  | ({ readonly kind: 'tokens' } & TokensModel);
+  | ({ readonly kind: 'tokens' } & TokensModel)
+  | ({ readonly kind: 'space-settings' } & SpaceSettingsModel)
+  | ({ readonly kind: 'admin-overview' } & AdminOverviewModel)
+  | ({ readonly kind: 'admin-workspaces' } & AdminWorkspacesModel)
+  | ({ readonly kind: 'admin-people' } & AdminPeopleModel)
+  | ({ readonly kind: 'admin-flows' } & AdminFlowsModel)
+  | ({ readonly kind: 'admin-hub' } & AdminHubModel)
+  | ({ readonly kind: 'admin-spend' } & AdminSpendModel)
+  | ({ readonly kind: 'admin-load' } & AdminLoadModel)
+  | ({ readonly kind: 'admin-workspace' } & AdminWorkspaceModel)
+  | ({ readonly kind: 'admin-person' } & AdminPersonModel)
+  | ({ readonly kind: 'admin-governance' } & AdminGovernanceModel)
+  | ({ readonly kind: 'admin-access' } & AdminAccessModel)
+  | ({ readonly kind: 'admin-revisions' } & AdminRevisionsModel)
+  | ({ readonly kind: 'records' } & RecordsView)
+  | ({ readonly kind: 'record' } & RecordView)
+  | ({ readonly kind: 'doc' } & DocView)
+  | ({ readonly kind: 'new' } & NewView)
+  | ({ readonly kind: 'standard' } & StandardView)
+  | ({ readonly kind: 'exception' } & ExceptionView)
+  | ({ readonly kind: 'standards' } & LibraryView)
+  | ({ readonly kind: 'scope-front' } & FrontView)
+  | ({ readonly kind: 'governance' } & GovModel)
+  | ({ readonly kind: 'conflict' } & ConflictPage)
+  | ({ readonly kind: 'flow' } & FlowView)
+  | ({ readonly kind: 'new-kind' } & NewKindView)
+  | ({ readonly kind: 'import' } & ImportView)
+  | ({ readonly kind: 'api' } & ApiView)
+  | ({ readonly kind: 'floor' } & FloorView)
+  | ({ readonly kind: 'agents' } & AgentsView)
+  | ({ readonly kind: 'agent' } & AgentView)
+  | ({ readonly kind: 'delegation' } & DelegationView)
+  | ({ readonly kind: 'run' } & RunView)
+  | { readonly kind: 'kit' };
 
 export type ViewKind = View['kind'];
 export type ViewOf<K extends ViewKind> = Extract<View, { readonly kind: K }>;

@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { TOOL_DOOR } from '@vantage/mcp';
 import { agent } from '../mcp/testing.ts';
-import { testApp, SAMPLE_YAML } from '../testing.ts';
+import { pageModel, testApp, SAMPLE_YAML } from '../testing.ts';
 import { DecisionPatchSchema, type Decision } from './types.ts';
 
 const RECORD = {
@@ -135,12 +135,13 @@ describe('decision records', () => {
     const { t, me, ws, create } = await seeded();
     await create();
     await create({ title: 'Read replicas stay private', context: 'Follows [[decision:ADR-2001]] and SHOP-2001.' });
-    const tab = await (await t.app.request(`/w/${ws.slug}/records?status=accepted`, { headers: me.headers })).text();
-    expect(tab).toContain('SHOP-2001');
-    expect(tab).toContain('Read replicas stay private');
-    const page = await (await t.app.request(`/w/${ws.slug}/decisions/SHOP-2002`, { headers: me.headers })).text();
-    expect(page).toContain('Read replicas stay private');
-    expect(page).toContain(`href="http://hub.test/w/${ws.slug}/decisions/SHOP-2001"`);
+    const tab = (await pageModel(t, `/w/${ws.slug}/records?status=accepted`, me.headers, 'records')).view.list!;
+    const rows = tab.groups.flatMap((g) => g.rows);
+    expect(rows.map((r) => r.ref)).toContain('SHOP-2001');
+    expect(rows.map((r) => r.title)).toContain('Read replicas stay private');
+    const page = (await pageModel(t, `/w/${ws.slug}/decisions/SHOP-2002`, me.headers, 'record')).view;
+    expect(page.title).toBe('Read replicas stay private');
+    expect(page.context.html).toContain(`href="http://hub.test/w/${ws.slug}/decisions/SHOP-2001"`);
     const moved = await t.app.request(`/w/elsewhere/decisions/SHOP-2002`, { headers: me.headers });
     expect(moved.status).toBe(302);
   });

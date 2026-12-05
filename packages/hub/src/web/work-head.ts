@@ -8,9 +8,7 @@
  * one summary line and the tabs to one menu button.
  */
 import type { AccessibleWorkspace } from '../authz.ts';
-import { escapeHtml } from './html.ts';
-import { pageHeader } from './grammar.ts';
-import { viewMenu, viewTabs, type ViewTab } from './view-tabs.ts';
+import { type ViewTab } from './view-tabs.ts';
 import { VIEW_TEXT, VIEWS, type ViewId } from './list/display.ts';
 import type { IconName } from './icons.ts';
 
@@ -46,12 +44,6 @@ export function workTabList(ws: Pick<AccessibleWorkspace, 'slug'>, kind: HeadKin
   return { label: kind ? `Views of ${kind.prefix}` : 'Views of the work', tabs };
 }
 
-/** The tabs as HTML, for a page the hub still draws: a row, and the phone's menu. */
-export function workTabs(...args: Parameters<typeof workTabList>): { readonly row: string; readonly menu: string } {
-  const { label, tabs } = workTabList(...args);
-  return { row: viewTabs(label, tabs, { menuApart: true }), menu: viewMenu(label, tabs) };
-}
-
 /** The head as the app draws it: the title, the subtitle's words, and the tabs. */
 export interface WorkHeadModel {
   readonly title: string;
@@ -63,21 +55,6 @@ export interface WorkHeadModel {
 /** The head's model, for a view of the work the app draws. */
 export const workHeadModel = (o: { readonly kind?: HeadKind; readonly spaceName: string; readonly words: string; readonly tabs: { readonly label: string; readonly tabs: readonly ViewTab[] } }): WorkHeadModel => ({ title: o.kind ? o.kind.name : `${o.spaceName} work`, words: o.words, ...o.tabs });
 
-export interface WorkHead {
-  readonly kind?: HeadKind;
-  /** The space's name, for the title of all its work. */
-  readonly spaceName: string;
-  /** The subtitle's first part, in words: "34 items, board by state". */
-  readonly words: string;
-  /** The facts as chips, HTML; the phone shows `factWords` instead. */
-  readonly facts?: string;
-  readonly factWords?: string;
-  /** Buttons at the right, HTML: Filter and Display. */
-  readonly actions?: string;
-  /** The tabs, as a row and as the phone's menu among the actions. */
-  readonly tabs: { readonly row: string; readonly menu: string };
-}
-
 /** The steps after the space in the top bar: the kind, as a key and its name, then the place. */
 export function workCrumbs(ws: Pick<AccessibleWorkspace, 'slug'>, kind: HeadKind | undefined, here: string): { readonly label: string; readonly href?: string }[] {
   return [{ label: kind ? `${kind.prefix} ${kind.name}` : 'Work', href: viewHref(ws, kind?.prefix) }, { label: here }];
@@ -85,10 +62,3 @@ export function workCrumbs(ws: Pick<AccessibleWorkspace, 'slug'>, kind: HeadKind
 
 /** The views every kind draws, and those of all a space's work, which has no one hand order to rank a backlog by. */
 export const viewsOf = (kind: HeadKind | undefined): readonly ViewId[] => (kind ? VIEWS : VIEWS.filter((v) => v !== 'backlog'));
-
-/** The head: tile, title, subtitle with facts, actions, then the tabs. */
-export function workHead(h: WorkHead): string {
-  const header = pageHeader({ tile: { form: 'work' }, title: h.kind ? h.kind.name : `${h.spaceName} work`, sub: [escapeHtml(h.words), ...(h.facts ? [`<span class="work-facts">${h.facts}</span>`] : [])], actions: `${h.tabs.menu}${h.actions ?? ''}` });
-  const sum = h.factWords ? `<p class="facts-sum">${escapeHtml(h.factWords)}</p>` : '';
-  return `${header}${sum}${h.tabs.row}`;
-}

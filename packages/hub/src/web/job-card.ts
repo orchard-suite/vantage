@@ -9,7 +9,7 @@ import type { JobTrigger } from '../jobs/install.ts';
 import type { LastRun } from '../jobs/last-run.ts';
 import { whenText } from '../day.ts';
 import { plural } from './library.ts';
-import { money } from './admin-spend.ts';
+import { money } from './spend-words.ts';
 import { itemUrl } from './work-views.ts';
 
 export const usd = (amount: number): string => money({ currency: 'USD', amount });

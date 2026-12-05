@@ -8,32 +8,8 @@ import { useEffect, useRef } from 'react';
 import type { RoadmapMount } from '../../../hub/src/web/list/model.ts';
 import type { RoadmapBundle } from '../../../viewer/src/roadmap/entry.ts';
 import { csrfToken } from '../lib/api.ts';
+import { loadBundle } from '../lib/bundles.ts';
 import { useFrame } from '../lib/frame.ts';
-
-let loading: Promise<RoadmapBundle> | undefined;
-
-const loaded = (): RoadmapBundle | undefined => (window as unknown as { vantageRoadmap?: RoadmapBundle }).vantageRoadmap;
-
-/** The bundle, loaded once for the life of the page; one already on the page is used as it is. */
-function bundle(version: string): Promise<RoadmapBundle> {
-  const have = loaded();
-  if (have) return Promise.resolve(have);
-  loading ??= new Promise<RoadmapBundle>((ok, fail) => {
-    const s = document.createElement('script');
-    s.src = `/roadmap.js?v=${encodeURIComponent(version)}`;
-    s.onload = () => {
-      const b = loaded();
-      if (b) ok(b);
-      else fail(new Error('The roadmap did not load.'));
-    };
-    s.onerror = () => {
-      loading = undefined;
-      fail(new Error('The roadmap did not load.'));
-    };
-    document.head.appendChild(s);
-  });
-  return loading;
-}
 
 export function Roadmap({ m }: { readonly m: RoadmapMount }) {
   const at = useRef<HTMLDivElement>(null);
@@ -43,7 +19,7 @@ export function Roadmap({ m }: { readonly m: RoadmapMount }) {
     let stop: (() => void) | undefined;
     let gone = false;
     const el = at.current;
-    bundle(version)
+    loadBundle<RoadmapBundle>('roadmap', 'vantageRoadmap', version)
       .then((b) => {
         if (gone || !el) return;
         const token = csrfToken();

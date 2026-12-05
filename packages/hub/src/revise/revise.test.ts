@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { pageModel, testApp, type TestApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { silentLogger } from '../log.ts';
 import { loadConfig } from '../config.ts';
@@ -128,12 +128,13 @@ describe('revise from comments', () => {
     const admin = await t.bearer('boss', { admin: true });
     const usage = await t.json('/api/v1/admin/ai-usage', { headers: admin.headers });
     expect(usage.body['people']).toMatchObject([{ name: 'author', revisions: 1, accepted: 1, input: 100, output: 20, cacheRead: 30, cacheWrite: 5, total: 155, models: [{ model: 'claude-test', total: 155 }] }]);
-    const page = await (await t.app.request('/admin/revisions', { headers: admin.headers })).text();
-    expect(page).toContain('<b>author</b><span>1 revision, 1 accepted, 0 diagrams drawn');
-    expect(page).toContain('claude-test <span class="pill">revise</span> 155');
-    expect(page).toContain('<span class="pill">35 cached</span>');
-    const home = await (await t.app.request('/admin/settings', { headers: admin.headers })).text();
-    expect(home).toContain('<dt>AI revisions from comments</dt><dd>On, with claude-test</dd>');
+    const row = (await pageModel(t, '/admin/revisions', admin.headers, 'admin-revisions')).view.use!.rows[0]!;
+    expect(row.name).toBe('author');
+    expect(row.what).toStartWith('1 revision, 1 accepted, 0 diagrams drawn');
+    expect(row.models).toEqual([{ model: 'claude-test', kind: 'revise', total: '155' }]);
+    expect(row.pills).toContainEqual({ text: '35 cached' });
+    const home = (await pageModel(t, '/admin/settings', admin.headers, 'admin-hub')).view;
+    expect(home.rules).toContainEqual(['AI revisions from comments', 'On, with claude-test']);
     await t.ctx.db.close();
   });
 

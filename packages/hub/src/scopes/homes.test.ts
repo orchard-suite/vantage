@@ -1,7 +1,7 @@
 /** A department's home, its front page, and the standards library every signed-in person reads (VAN-3093). */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
-import { testApp, type TestApp } from '../testing.ts';
+import { pageModel, testApp, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 
 const tree = (homes: Record<string, string>): string => `source: hub
@@ -93,10 +93,9 @@ describe('department homes and the standards library', () => {
     expect(body.people).toContain('cy');
     expect(body.workspaces).toEqual(['Plat']);
     expect(body.home.opens).toBe(false);
-    const html = (await page('/scopes/platform', olive)).html;
-    expect(html).toContain('PLAT-2001');
-    expect(html).not.toContain('PLAT-2002');
-    expect(html).not.toContain('Open Plat');
+    const view = (await pageModel(t, '/scopes/platform', olive, 'scope-front')).view;
+    expect(view.areas.flatMap((a) => a.lines.map((l) => l.marks[0]))).toEqual([{ text: 'PLAT-2001', strong: true }]);
+    expect(view.home).toBeUndefined();
     expect((await page('/scopes/acme', olive)).status).toBe(404);
   });
 
@@ -110,10 +109,11 @@ describe('department homes and the standards library', () => {
     expect(outside.withheld).toBe(true);
     const whole = (await t.json('/api/v1/library/standards/payments', { headers: ada })).body as Lib;
     expect(whole.lines.map((l) => [l.ref, l.why]).sort()).toEqual([['PAY-2001', 'own'], ['PLAT-2001', 'domain']]);
-    const html = (await page('/standards/payments', olive)).html;
-    expect(html).toContain('PLAT-2001');
-    expect(html).not.toContain('PAY-2001');
-    expect(html).toContain('Reaches acme, payments, platform.');
-    expect((await page('/standards', olive)).status).toBe(200);
+    const lib = (await pageModel(t, '/standards/payments', olive, 'standards')).view;
+    const lines = lib.areas.flatMap((a) => a.lines);
+    expect(lines.map((l) => l.marks[0])).toEqual([{ text: 'PLAT-2001', strong: true }]);
+    expect(lines[0]!.reach).toBe('Reaches acme, payments, platform.');
+    expect(lib.scopes.filter((s) => s.current).map((s) => s.href)).toEqual(['/standards/payments']);
+    expect((await pageModel(t, '/standards', olive, 'standards')).view.lead).toStartWith('Pick a scope');
   });
 });

@@ -3,10 +3,11 @@
  * editor, the picture redrawn beside it a moment after typing stops with
  * the checker's problems at their lines, Create, and (when the hub has a
  * model API) Describe it, whose draft lands in the same editor unsaved.
+ * The app draws the page and mounts this on it; the answer takes it down.
  */
 import { createCodeEditor, type CodeEditor } from './code.ts';
 import { errorCount, placeDiagnostics, type DraftDiagnostic } from './marks.ts';
-import { Describe, type DescribeSetup } from './describe.ts';
+import { Describe, inside, type DescribeSetup } from './describe.ts';
 import { headers } from './http.ts';
 
 const DRAW_DELAY_MS = 650;
@@ -21,11 +22,13 @@ interface Preview {
   readonly metrics: { readonly score: number; readonly notes: readonly string[] } | null;
 }
 
-function byId<T extends HTMLElement>(id: string): T {
-  const el = document.getElementById(id);
-  if (!el) throw new Error(`the new page has no #${id}`);
-  return el as T;
+/** What the app hands the mount: the session's token, the Describe setup when the hub has a model API, and where a created diagram opens. */
+export interface NewPageOptions {
+  readonly csrf?: string;
+  readonly describe?: DescribeSetup;
+  readonly opened: (href: string) => void;
 }
+
 
 function el(tag: string, cls?: string, text?: string): HTMLElement {
   const e = document.createElement(tag);
@@ -34,7 +37,9 @@ function el(tag: string, cls?: string, text?: string): HTMLElement {
   return e;
 }
 
-export function bootNewPage(): void {
+/** Wires the New page drawn inside `root`; the answer stops its timer and drops any answer still on its way. */
+export function mountNewPage(root: HTMLElement, o: NewPageOptions): () => void {
+  const byId = <T extends HTMLElement>(id: string): T => inside<T>(root, id);
   const form = byId<HTMLFormElement>('new');
   const fallback = byId<HTMLTextAreaElement>('new-yaml');
   const host = byId<HTMLDivElement>('new-code');
@@ -52,6 +57,7 @@ export function bootNewPage(): void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let seq = 0;
   let errors = 0;
+  let gone = false;
 
   const label = (): string => (errors ? 'Create anyway' : 'Create diagram');
   const soon = (): void => {
@@ -85,7 +91,7 @@ export function bootNewPage(): void {
     canvas.classList.add('busy');
     state.textContent = 'Drawing';
     const theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    fetch('/api/v1/preview', { method: 'POST', headers: headers(), credentials: 'same-origin', body: JSON.stringify({ yaml: text, view: pick.value || undefined, theme }) })
+    fetch('/api/v1/preview', { method: 'POST', headers: headers(o.csrf), credentials: 'same-origin', body: JSON.stringify({ yaml: text, view: pick.value || undefined, theme }) })
       .then(async (r) => {
         const j = (await r.json()) as Preview & { error?: string };
         if (!r.ok) throw new Error(j.error ?? `the preview answered ${r.status}`);
@@ -130,11 +136,11 @@ export function bootNewPage(): void {
     err.replaceChildren();
     const body: Record<string, string> = { yaml: editor.text() };
     if (name.value.trim()) body['name'] = name.value.trim();
-    fetch(`/api/v1/workspaces/${encodeURIComponent(ws.value)}/documents`, { method: 'POST', headers: headers(), credentials: 'same-origin', body: JSON.stringify(body) })
+    fetch(`/api/v1/workspaces/${encodeURIComponent(ws.value)}/documents`, { method: 'POST', headers: headers(o.csrf), credentials: 'same-origin', body: JSON.stringify(body) })
       .then(async (r) => {
         const j = (await r.json()) as { error?: string; document?: { slug: string } };
         if (!r.ok || !j.document) throw new Error(j.error ?? 'That did not work.');
-        location.href = `/w/${encodeURIComponent(ws.value)}/${encodeURIComponent(j.document.slug)}`;
+        if (!gone) o.opened(`/w/${encodeURIComponent(ws.value)}/${encodeURIComponent(j.document.slug)}`);
       })
       .catch((x: unknown) => {
         const a = el('div', 'banner bad');
@@ -145,7 +151,13 @@ export function bootNewPage(): void {
       });
   });
 
-  const setup = document.getElementById('new-ai')?.textContent;
-  if (setup) new Describe(JSON.parse(setup) as DescribeSetup, { workspace: () => ws.value, draft: (yaml) => editor.setText(yaml), focusEditor: () => editor.focus() });
+  const describe = o.describe ? new Describe(root, o.describe, { csrf: o.csrf, workspace: () => ws.value, draft: (yaml) => editor.setText(yaml), focusEditor: () => editor.focus() }) : undefined;
   draw();
+  return () => {
+    gone = true;
+    seq++;
+    clearTimeout(timer);
+    describe?.stop();
+    editor.destroy();
+  };
 }

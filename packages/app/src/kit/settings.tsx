@@ -4,6 +4,8 @@
  * admin, with the open page's own sections under its line.
  */
 import { Fragment, useState, type ReactNode } from 'react';
+import { send } from '../lib/api.ts';
+import { navigate } from '../lib/router.ts';
 import { useWrite } from '../lib/write.ts';
 import { useActs } from '../lib/acts.tsx';
 import { ACCOUNT_LINKS, ADMIN_LINKS, sameOn, spaceSettingsHref, type SettingsNavModel, type SettingsOn } from '../../../hub/src/web/settings-model.ts';
@@ -83,12 +85,18 @@ export function SettingsShell({ nav, children }: { readonly nav: SettingsNavMode
 }
 
 /** A section of a settings page: its anchor, its heading, and what it says first. */
-export function Sec({ id, title, lead, count, className, children }: { readonly id: string; readonly title: string; readonly lead?: ReactNode; readonly count?: number; readonly className?: string; readonly children: ReactNode }) {
+export function Sec({ id, title, lead, count, act, className, children }: { readonly id: string; readonly title: string; readonly lead?: ReactNode; readonly count?: number | string; readonly act?: ReactNode; readonly className?: string; readonly children: ReactNode }) {
   return (
     <section className={`st-sec${className ? ` ${className}` : ''}`} id={id} aria-labelledby={`h-${id}`}>
       <div className="st-h">
         <h2 id={`h-${id}`}>{title}</h2>
-        {count !== undefined ? <span className="n">{count}</span> : null}
+        {count !== undefined && count !== '' ? <span className="n">{count}</span> : null}
+        {act ? (
+          <>
+            <span className="sp" />
+            {act}
+          </>
+        ) : null}
         {lead ? <p>{lead}</p> : null}
       </div>
       {children}
@@ -135,4 +143,68 @@ export function Revoke({ label, url }: { readonly label: string; readonly url: s
   );
 }
 
-export const Note =({ children, over }: { readonly children: ReactNode; readonly over?: boolean }) => <p className={`st-note st-pad${over ? ' st-over' : ''}`}>{children}</p>;
+export const Note = ({ children, over }: { readonly children: ReactNode; readonly over?: boolean }) => <p className={`st-note st-pad${over ? ' st-over' : ''}`}>{children}</p>;
+
+/** What a settings call does once the hub takes it: read the page again (the default), say a word, or open another page. */
+export type Then = { readonly say: string } | { readonly go: string };
+
+/**
+ * One settings call through the hub's API, after the reader says yes to
+ * `confirm` when it has one. A refusal shows in the toast in the hub's
+ * own words; `busy` holds while it runs.
+ */
+export function useCall(): { readonly busy: boolean; readonly call: (method: string, url: string, body?: unknown, o?: { readonly confirm?: string; readonly then?: Then }) => Promise<boolean> } {
+  const { say, refresh } = useActs();
+  const [busy, setBusy] = useState(false);
+  const call = async (method: string, url: string, body?: unknown, o: { readonly confirm?: string; readonly then?: Then } = {}): Promise<boolean> => {
+    if (o.confirm && !window.confirm(o.confirm)) return false;
+    setBusy(true);
+    try {
+      await send(method, url, body);
+      const t = o.then;
+      if (t && 'say' in t) say(t.say);
+      else if (t) navigate(t.go);
+      else await refresh();
+      return true;
+    } catch (e) {
+      say(e instanceof Error && e.message ? e.message : 'The hub did not answer. Try again.');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, call };
+}
+
+/** A button that makes one settings call. */
+export function CallButton({ label, method, url, body, confirm, then, primary, disabled, pressed }: { readonly label: string; readonly method: string; readonly url: string; readonly body?: unknown; readonly confirm?: string; readonly then?: Then; readonly primary?: boolean; readonly disabled?: boolean; readonly pressed?: boolean }) {
+  const { busy, call } = useCall();
+  return (
+    <button className={`btn sm${primary ? ' primary' : ''}`} type="button" disabled={busy || disabled === true} {...(pressed !== undefined ? { 'aria-pressed': pressed } : {})} onClick={() => void call(method, url, body, { ...(confirm ? { confirm } : {}), ...(then ? { then } : {}) })}>
+      {label}
+    </button>
+  );
+}
+
+/**
+ * A settings form: its fields as the reader left them, turned into the
+ * call's body by `body`, sent when it submits. Its fields start from the
+ * page's values, so a fresh read after the call shows what the hub kept.
+ */
+export function CallForm({ method, url, body, confirm, button, className, children }: { readonly method: string; readonly url: string; readonly body: (f: FormData) => unknown; readonly confirm?: string; readonly button: string; readonly className?: string; readonly children: ReactNode }) {
+  const { busy, call } = useCall();
+  return (
+    <form
+      className={className ?? 'st-ctl'}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void call(method, url, body(new FormData(e.currentTarget)), confirm ? { confirm } : {});
+      }}
+    >
+      {children}
+      <button className="btn" type="submit" disabled={busy}>
+        {button}
+      </button>
+    </form>
+  );
+}

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { pageModel, testApp } from '../testing.ts';
+import { pageModel, spaceSettings, testApp } from '../testing.ts';
 import { dayOf } from '../day.ts';
 import { EMPTY_REVISION } from '../journal/store.ts';
 
@@ -58,9 +58,7 @@ describe('the Journal tab', () => {
     await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Team', slug: 'team' }) });
     const off = await t.app.request('/w/team?tab=journal', { headers: me.headers });
     expect(off.headers.get('location')).toBe('/w/team');
-    const settings = await (await t.app.request('/settings/spaces/team', { headers: me.headers })).text();
-    expect(settings).toContain('data-ws-setting="journal"');
-    expect(settings).toContain('<button type="button" aria-pressed="true" data-value="off">Off</button>');
+    expect((await spaceSettings(t, 'team', me.headers)).journal).toEqual({ team: true, setting: 'journal', on: false, owner: true });
     await t.json('/api/v1/workspaces/team', { method: 'PATCH', headers: me.headers, body: JSON.stringify({ settings: { journal: 'on' } }) });
     const journal = await pageModel(t, '/w/team?tab=journal', me.headers, 'journal');
     expect(journal.view.writable).toBe(false);

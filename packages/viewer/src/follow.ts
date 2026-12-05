@@ -5,6 +5,7 @@
  * seat on every beat; a pan, a zoom, a step, or another view picked by
  * hand stops following, and so does the leader leaving.
  */
+import { alive, atEnd } from './life.ts';
 import type { App } from './app.ts';
 import { Presence, newSession, type InBeat, type OutBeat } from './presence.ts';
 import { PresenceUi, peerLabel } from './presence-ui.ts';
@@ -94,16 +95,30 @@ export function startPresence(app: App, file: string | null, events: EventSource
     opened = true;
   });
   app.onSeat = () => presence.moved();
-  window.addEventListener('hashchange', () => {
-    // The viewer follows by replacing the route, which fires no hashchange: one that fires was the reader's own.
-    stop('manual');
-    presence.moved();
+  const life = { signal: alive() };
+  window.addEventListener(
+    'hashchange',
+    () => {
+      // The viewer follows by replacing the route, which fires no hashchange: one that fires was the reader's own.
+      stop('manual');
+      presence.moved();
+    },
+    life,
+  );
+  window.addEventListener('pagehide', () => presence.leave(), life);
+  window.addEventListener(
+    'pageshow',
+    (e) => {
+      if (e.persisted) presence.rejoin();
+    },
+    life,
+  );
+  document.addEventListener('visibilitychange', () => presence.visible(!document.hidden), life);
+  // The document unmounted: this tab leaves the room and stops beating.
+  atEnd(() => {
+    presence.leave();
+    presence.stop();
   });
-  window.addEventListener('pagehide', () => presence.leave());
-  window.addEventListener('pageshow', (e) => {
-    if (e.persisted) presence.rejoin();
-  });
-  document.addEventListener('visibilitychange', () => presence.visible(!document.hidden));
   wireManualStop(app, () => stop('manual'));
   presence.start();
 }
@@ -116,13 +131,17 @@ function wireManualStop(app: App, stop: () => void): void {
     canvas.addEventListener('wheel', stop, { passive: true });
     canvas.addEventListener('dblclick', stop);
     canvas.addEventListener('pointerdown', (e) => (down = { x: e.clientX, y: e.clientY }));
-    window.addEventListener('pointerup', () => (down = undefined));
-    window.addEventListener('pointermove', (e) => {
-      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > DRAG_SLOP) {
-        down = undefined;
-        stop();
-      }
-    });
+    window.addEventListener('pointerup', () => (down = undefined), { signal: alive() });
+    window.addEventListener(
+      'pointermove',
+      (e) => {
+        if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > DRAG_SLOP) {
+          down = undefined;
+          stop();
+        }
+      },
+      { signal: alive() },
+    );
   }
   app.bar.toolbar.addEventListener('click', (e) => {
     if ((e.target as Element).closest('.v-zoom, .v-detail')) stop();
@@ -134,5 +153,5 @@ function wireManualStop(app: App, stop: () => void): void {
     const t = e.target;
     if (t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
     if (!e.metaKey && !e.ctrlKey && !e.altKey && MOVING_KEYS.has(e.key)) stop();
-  }, true);
+  }, { capture: true, signal: alive() });
 }

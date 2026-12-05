@@ -3,33 +3,10 @@
  * counts. Home is the Desk, the Welcome, or the start page, which the app
  * draws (desk-routes.ts, home-model.ts).
  */
-import type { Viewing } from './view-as-banner.ts';
-import type { ShellNav } from './shell-data.ts';
-import type { ReaderTheme } from '../theme.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { HomeDocument } from './home-data.ts';
-import type { FavoriteState } from '../favorites/model.ts';
-import type { FrameWorkspace } from './frame.ts';
+import type { FrameWorkspace } from './frame-model.ts';
 import { isMine, isOwn, spaceName } from './library.ts';
-
-export interface HomeUser {
-  readonly id: string;
-  readonly name: string;
-  /** Shown under their name in the sidebar's menu. */
-  readonly email?: string;
-  readonly signOut: boolean;
-  readonly admin?: boolean;
-  /** May make team workspaces: the sidebar offers the form. */
-  readonly makesWorkspaces?: boolean;
-  /** The look they picked; every page they open wears it. */
-  readonly theme?: ReaderTheme;
-  /** Their favorite workspaces and the organization's pins (VAN-5012); absent for a caller with none, such as an automation token. */
-  readonly favorites?: FavoriteState;
-  /** An org admin views the hub as this person (VAN-2019): the banner names them and offers the switcher and Exit. */
-  readonly viewing?: Viewing;
-  /** The reader's preferences, scope tree, and spaces, for the frame (shell-data.ts). */
-  readonly shell?: ShellNav;
-}
 
 /** The sidebar's workspaces with their diagram counts, your own space first; and how many diagrams others shared. */
 export function frameWorkspaces(workspaces: readonly AccessibleWorkspace[], documents: readonly HomeDocument[], userId: string): { spaces: FrameWorkspace[]; shared: number; starred: number } {

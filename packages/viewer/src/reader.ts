@@ -6,6 +6,7 @@
  * names light up on the stage as the passage is read, and a box picked on
  * the stage marks its mentions in the prose.
  */
+import { atEnd } from './life.ts';
 import { lentHref, type BundleBox, type BundleView } from './bundle.ts';
 import { button, h } from './dom.ts';
 import { icon } from './icons.ts';
@@ -87,7 +88,9 @@ export class Reader {
     host.area.appendChild(this.el);
     this.tip = new Tip(host.area);
     this.scroll.addEventListener('scroll', () => this.onScroll(), { passive: true });
-    new ResizeObserver(() => this.measure()).observe(this.page);
+    const measure = new ResizeObserver(() => this.measure());
+    measure.observe(this.page);
+    atEnd(() => measure.disconnect());
     this.list.addEventListener('click', () => this.el.classList.remove('v-toc-open'));
   }
 

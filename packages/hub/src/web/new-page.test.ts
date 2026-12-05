@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { pageModel, testApp, type TestApp } from '../testing.ts';
 import { starters } from './starters.ts';
 
 describe('new diagram', () => {
@@ -12,12 +12,12 @@ describe('new diagram', () => {
   });
 
   test('the page opens on the chosen example in the reader\'s own space', async () => {
-    const res = await t.app.request('/new?from=shop', { headers: me.headers });
-    expect(res.status).toBe(200);
-    const html = await res.text();
-    expect(html).toContain('title: Shop Architecture');
-    expect(html).toContain('aria-current="page">Shop Architecture</a>');
-    expect(html).toContain('<option value="nina" selected>');
+    const { view } = await pageModel(t, '/new?from=shop', me.headers, 'new');
+    expect(view.starter.yaml).toContain('title: Shop Architecture');
+    expect(view.starts.filter((s) => s.on).map((s) => [s.title, s.href])).toEqual([['Shop Architecture', '/new?in=nina&from=shop']]);
+    expect(view.starts[0]).toMatchObject({ id: 'blank', title: 'Blank', href: '/new?in=nina' });
+    expect(view.workspace).toBe('nina');
+    expect(view.spaces).toContainEqual({ slug: 'nina', name: 'Your space' });
   });
 
   test('preview draws unsaved yaml and reports problems without storing anything', async () => {

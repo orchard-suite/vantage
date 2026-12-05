@@ -56,6 +56,27 @@ function typeOverrides(raw: string | undefined): Record<string, string> | undefi
   }
 }
 
+
+/** What an import of a drawing reports, before and after it saves: what it read, each page's view, and what it warns of or cannot load. */
+export function drawingReport(result: ReturnType<typeof importDiagram>, filename: string) {
+  const r = result.report;
+  return {
+    filename: r.filename,
+    format: r.format,
+    title: result.document.title ?? filename,
+    counts: r.counts,
+    pages: r.pages.map((pg, i) => ({ name: pg.name, view: result.document.views[i]?.title ?? pg.name })),
+    warnings: [...r.warnings, ...r.merged],
+    unmappedStyles: r.unmappedStyles,
+    pictures: r.pictures,
+    errors: r.diagnostics.filter((d) => d.severity === 'error').map((d) => d.message),
+    typed: r.typed,
+    layout: r.layout,
+  };
+}
+
+export type DrawingReport = ReturnType<typeof drawingReport>;
+
 export function shareRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
@@ -135,19 +156,7 @@ export function shareRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
       throw badRequest(`could not read ${filename}: ${(err as Error).message}`);
     }
     const r = result.report;
-    const report = {
-      filename: r.filename,
-      format: r.format,
-      title: result.document.title ?? filename,
-      counts: r.counts,
-      pages: r.pages.map((pg, i) => ({ name: pg.name, view: result.document.views[i]?.title ?? pg.name })),
-      warnings: [...r.warnings, ...r.merged],
-      unmappedStyles: r.unmappedStyles,
-      pictures: r.pictures,
-      errors: r.diagnostics.filter((d) => d.severity === 'error').map((d) => d.message),
-      typed: r.typed,
-      layout: r.layout,
-    };
+    const report = drawingReport(result, filename);
     if (c.req.query('preview') === 'true') return c.json({ report });
     const attachments = await storeAssets(ctx, p.orgId, result.assets);
     const saved = await saveDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, yaml: result.yaml, attachments, message: `import ${filename}`, authorUserId: p.userId, writer: p, who: who(p), surface: p.surface });

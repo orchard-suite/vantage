@@ -1,38 +1,7 @@
-/** The small marks every list shares (VAN-5010): a work item's ring, a record's seal, and an agent's face. */
-import type { Row } from '../tracking/read.ts';
-import { escapeHtml } from './html.ts';
-import { agentFace as grammarAgentFace } from './grammar.ts';
-import { familyFor, initials } from './people-faces.ts';
+/** How a sentence names the people and agents it is about (VAN-5010): the name each address goes by, and an agent without whom it works for. */
 import { nameOf } from './people.ts';
 import { namesIn } from '../auth/address.ts';
 import { shortDay } from '../day.ts';
-
-/** The status ring every list draws: a state's class, or a proposed record. */
-export function ring(cls: Row['class'] | 'proposed'): string {
-  return `<span class="ring ${cls}" aria-hidden="true"></span>`;
-}
-
-/** A record's seal: a diamond, so a decision never reads as a work item's ring. */
-export function seal(status: 'proposed' | 'accepted' | 'superseded' | 'deprecated' | 'declined'): string {
-  return `<span class="seal ${status}" aria-hidden="true"></span>`;
-}
-
-/** An agent's face wherever a row shows who works (VAN-5017): the grammar's square face with its two letters, a dot while it works. */
-export function agentFace(label: string, live: boolean): string {
-  return grammarAgentFace(label, live, 'sm');
-}
-
-/** A person's face alone, in a row, their name on hover. */
-export function face(raw: string): string {
-  const name = nameOf(raw);
-  return `<span class="avatar fam-${familyFor(name)}" title="${escapeHtml(name)}" role="img" aria-label="${escapeHtml(name)}"><span aria-hidden="true">${escapeHtml(initials(name))}</span></span>`;
-}
-
-/** A person in a rail: their face and the name they go by, the address on hover. */
-export function person(raw: string): string {
-  const name = nameOf(raw);
-  return `<span class="rl-who" title="${escapeHtml(raw)}"><span class="avatar fam-${familyFor(name)}" aria-hidden="true">${escapeHtml(initials(name))}</span><span>${escapeHtml(name)}</span></span>`;
-}
 
 /** An agent's label without whom it works for: the reader is the one it works for, so "vantage on a laptop for user@example.com" reads "vantage on a laptop". */
 export const forWhom = (text: string): string => text.replace(/ for [^\s@]+@[^\s,.:;]+(\.[^\s,.:;]+)*/g, '');

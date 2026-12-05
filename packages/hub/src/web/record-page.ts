@@ -1,7 +1,7 @@
 /**
  * The parts of a record's page that the hub keeps beside the record
  * (VAN-3022): who accepted it, its history, the roadmap items it leaves
- * owed, and its comments with their replies. decisions-page.ts draws the
+ * owed, and its comments with their replies. record-view.ts shapes the
  * record itself and places these.
  */
 import type { CommentRow } from '../comments.ts';
@@ -11,7 +11,6 @@ import type { RevisionRow } from '../decisions/repo.ts';
 import type { Shaken } from '../tracking/shaken.ts';
 import type { Acceptance } from '../decisions/types.ts';
 import { clockOf } from '../day.ts';
-import { escapeHtml } from './html.ts';
 
 /** Everything the record's page shows beyond the record. */
 export interface RecordAround {
@@ -31,57 +30,54 @@ export function acceptedText(a: Acceptance): string {
   return `${a.by ?? 'A person no longer on the hub'}${a.via ? ` through ${a.via}` : ''}, ${clockOf(a.at)}`;
 }
 
-/** The revisions, newest first, each with when, who, and what it said. */
-export function historyHtml(revisions: readonly RevisionRow[]): string {
-  if (!revisions.length) return '<h2>History</h2><p class="none">No revisions kept.</p>';
-  const rows = revisions.map((v) => `<li><time datetime="${escapeHtml(v.created_at.toISOString())}">${escapeHtml(clockOf(v.created_at))}</time> ${escapeHtml(v.author_label ?? 'Someone')}: ${escapeHtml(v.message || 'saved')} <span class="caps">${escapeHtml(v.surface)}</span></li>`);
-  return `<h2>History</h2><details class="dec-history"${revisions.length <= 5 ? ' open' : ''}><summary>${revisions.length} revision${revisions.length === 1 ? '' : 's'}</summary><ul class="dec-links">${rows.join('')}</ul></details>`;
+/** One revision: when, who, what it said, and where it was made. */
+export interface HistoryLine {
+  readonly at: string;
+  readonly when: string;
+  readonly who: string;
+  readonly what: string;
+  readonly surface: string;
 }
 
-function commentHtml(c: CommentRow, labels: ReadonlyMap<string, string>): string {
-  const who = c.author_user_id ? (labels.get(c.author_user_id) ?? 'Someone') : 'Someone';
-  const text = escapeHtml(renderMentions(c.text, labels)).replace(/\n/g, '<br>');
-  return `<div class="dec-comment" id="c-${escapeHtml(c.id)}"><p class="dec-said"><b>${escapeHtml(who)}</b> <time datetime="${escapeHtml(c.created_at.toISOString())}">${escapeHtml(clockOf(c.created_at))}</time>${c.resolved_at ? ' <span class="caps">resolved</span>' : ''}</p><p>${text}</p></div>`;
+/** The revisions, newest first. */
+export const historyLines = (revisions: readonly RevisionRow[]): HistoryLine[] =>
+  revisions.map((v) => ({ at: v.created_at.toISOString(), when: clockOf(v.created_at), who: v.author_label ?? 'Someone', what: v.message || 'saved', surface: v.surface }));
+
+/** One comment: who said it, when, and its words with each mention as a name. */
+export interface CommentLine {
+  readonly id: string;
+  readonly who: string;
+  readonly at: string;
+  readonly when: string;
+  readonly resolved: boolean;
+  readonly text: string;
 }
 
-const form = (api: string, label: string, reply?: string): string =>
-  `<form class="dec-say" data-api="${escapeHtml(api)}"${reply ? ` data-reply="${escapeHtml(reply)}"` : ''}><label class="sr-only" for="say-${escapeHtml(reply ?? 'new')}">${label}</label><textarea class="field" id="say-${escapeHtml(reply ?? 'new')}" name="text" rows="2" maxlength="10000" placeholder="${reply ? 'Reply' : 'Comment on this record. Write <@email> to mention a person who can read it.'}" required></textarea><button class="btn sm">${label}</button></form>`;
-
-/** Each thread, oldest first, its replies under it, and a form to reply; then a form for a new thread. */
-export function commentsHtml(around: Pick<RecordAround, 'comments' | 'labels' | 'api'>): string {
-  const roots = around.comments.filter((c) => !c.reply_to);
-  const threads = roots.map((root) => {
-    const replies = around.comments.filter((c) => c.reply_to === root.id).map((c) => commentHtml(c, around.labels));
-    const resolve = root.resolved_at ? '' : `<button class="btn sm ghost" type="button" data-resolve="${escapeHtml(`${around.api}/${encodeURIComponent(root.id)}/resolve`)}">Resolve</button>`;
-    return `<div class="dec-thread${root.resolved_at ? ' gone' : ''}">${commentHtml(root, around.labels)}${replies.length ? `<div class="dec-replies">${replies.join('')}</div>` : ''}${root.resolved_at ? '' : `${form(around.api, 'Reply', root.id)}${resolve}`}</div>`;
-  });
-  return `<h2 id="comments">Comments</h2>${threads.length ? threads.join('') : '<p class="none">No comments yet.</p>'}${form(around.api, 'Comment')}<p class="work-error dec-say-error" role="alert" hidden></p>`;
+/** A thread: its first comment, its replies, and where Resolve posts while it is open. */
+export interface CommentThread {
+  readonly root: CommentLine;
+  readonly replies: readonly CommentLine[];
+  readonly resolve?: string;
 }
 
-/** The comment forms: each posts once per form until it fails, then shows the record as it stands. It listens once on the page, so a record a peek loads later works too. */
-export const COMMENT_SCRIPT = `
-(() => {
-  const csrf = document.querySelector('meta[name=csrf]')?.content ?? '';
-  const keys = new WeakMap();
-  const call = async (el, url, body) => {
-    if (!keys.has(el)) keys.set(el, crypto.randomUUID());
-    const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': csrf, 'idempotency-key': keys.get(el) }, body: JSON.stringify(body) });
-    if (res.ok) return location.reload();
-    keys.delete(el);
-    const j = await res.json().catch(() => ({}));
-    const err = (el.closest('.pane') ?? document).querySelector('.dec-say-error');
-    if (err) { err.textContent = j.details?.say || j.message || j.error || 'That did not land; try again.'; err.hidden = false; }
-  };
-  document.addEventListener('submit', (e) => {
-    const f = e.target.closest('form.dec-say');
-    if (!f) return;
-    e.preventDefault();
-    const text = f.querySelector('[name=text]').value;
-    call(f, f.dataset.api, f.dataset.reply ? { text, replyTo: f.dataset.reply } : { text });
-  });
-  document.addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-resolve]');
-    if (b) call(b, b.dataset.resolve, { resolved: true });
-  });
-})();
-`;
+export interface CommentsView {
+  /** Where a new comment and a reply post. */
+  readonly api: string;
+  readonly threads: readonly CommentThread[];
+}
+
+function line(c: CommentRow, labels: ReadonlyMap<string, string>): CommentLine {
+  return { id: c.id, who: c.author_user_id ? (labels.get(c.author_user_id) ?? 'Someone') : 'Someone', at: c.created_at.toISOString(), when: clockOf(c.created_at), resolved: !!c.resolved_at, text: renderMentions(c.text, labels) };
+}
+
+/** Each thread, oldest first, its replies under it. */
+export function commentsView(around: Pick<RecordAround, 'comments' | 'labels' | 'api'>): CommentsView {
+  const threads = around.comments
+    .filter((c) => !c.reply_to)
+    .map((root) => ({
+      root: line(root, around.labels),
+      replies: around.comments.filter((c) => c.reply_to === root.id).map((c) => line(c, around.labels)),
+      ...(root.resolved_at ? {} : { resolve: `${around.api}/${encodeURIComponent(root.id)}/resolve` }),
+    }));
+  return { api: around.api, threads };
+}

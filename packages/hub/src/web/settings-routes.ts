@@ -1,5 +1,5 @@
 /**
- * Settings, under its one nav (settings-nav.ts): the home that lists every
+ * Settings, under its one nav (settings-model.ts): the home that lists every
  * page, the reader's Preferences, Notifications, and Tokens and
  * connections, and each space's settings. The old addresses answer here:
  * /account sends to Tokens and connections.
@@ -8,10 +8,7 @@ import { Hono, type Context } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import type { Principal } from '../auth/principal.ts';
-import type { AgentSetup } from '../agents.ts';
-import type { HomeUser } from './home.ts';
 import { isWorkspaceOwner, memberWorkspaces, requireWorkspace } from '../authz.ts';
-import { homeDocuments } from './home-data.ts';
 import { unauthorized } from '../http.ts';
 import { readLayered, readOrgPrefs, type PrefSource } from '../prefs/repo.ts';
 import { defaultPrefs, PREF_NAMES, type PrefName } from '../prefs/model.ts';
@@ -31,31 +28,24 @@ import { workspaceScope } from '../scopes/outline.ts';
 import { mirrorView } from '../workspace-mirror.ts';
 import { scopesState } from '../scopes/text.ts';
 import { maybe } from '../db/db.ts';
-import type { SettingsFrame } from './settings-nav.ts';
 import { PREFS_SECTIONS, prefsModel } from './settings-prefs.ts';
 import { notifyModel } from './settings-notify.ts';
 import { tokensModel } from './settings-tokens.ts';
 import { jobsPage } from './jobs.ts';
 import { ownedTeamSpaces, sendSettings } from './settings-send.ts';
 import { jobsData } from './jobs-data.ts';
-import { spaceSettingsHtml } from './space-settings.ts';
+import { spaceSections, spaceSettingsModel } from './space-settings.ts';
 
 /** The workspace tabs whose content is a space's settings now, and the section each one opens. */
 export const SETTINGS_TABS: Readonly<Record<string, string>> = { members: 'sp-members', connectors: 'sp-connectors', publications: 'sp-pubs', settings: 'sp-general', activity: 'sp-activity' };
 
-export function settingsRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise<HomeUser & { readonly admin: boolean }>, agents: AgentSetup): Hono<HubEnv> {
+export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
   const signedIn = (c: Context<HubEnv>): Principal => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
     return p;
-  };
-
-  const frame = async (c: Context<HubEnv>, p: Principal): Promise<SettingsFrame> => {
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const csrf = c.get('csrf');
-    return { nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces, documents: await homeDocuments(ctx.dbRead, workspaces, p), agents };
   };
 
   app.get('/account', (c) => c.redirect('/settings/tokens', 301));
@@ -126,8 +116,8 @@ export function settingsRoutes(ctx: AppContext, frameUser: (p: Principal) => Pro
     const author = workspace.granted === 'author';
     const kinds = await kindsIn(ctx.dbRead, p.orgId, [workspace.id]);
     const owner = isWorkspaceOwner(p, workspace);
-    const [f, sources, publications, members, invites, activity, setup, authority, source, scope, program, ownerPerson, scopes] = await Promise.all([
-      frame(c, p),
+    const [workspaces, sources, publications, members, invites, activity, setup, authority, source, scope, program, ownerPerson, scopes] = await Promise.all([
+      memberWorkspaces(ctx.db, p),
       workspaceSources(ctx, workspace),
       workspacePublications(ctx.db, workspace),
       author ? workspaceMembers(ctx.db, workspace) : Promise.resolve(undefined),
@@ -142,27 +132,36 @@ export function settingsRoutes(ctx: AppContext, frameUser: (p: Principal) => Pro
       owner ? scopesState(ctx, p).then((s) => s.scopes.map((x) => ({ id: x.id, name: x.name, kind: x.kind }))) : Promise.resolve([]),
     ]);
     ctx.log.debug('settings.space', { userId: p.userId, workspace: workspace.slug, owner });
-    return c.html(
-      spaceSettingsHtml({
-        ...f,
-        workspace,
-        sources,
-        publications,
-        approvalRequired: ctx.config.PUBLICATION_APPROVAL,
-        connectorApproval: ctx.config.CONNECTOR_APPROVAL,
-        activity,
-        setup,
-        source,
-        scopes,
-        guestLinks: ctx.config.GUEST_LINKS,
-        ...(ownerPerson ? { ownerPerson } : {}),
-        ...(members ? { members } : {}),
-        ...(invites ? { invites } : {}),
-        ...(authority ? { authority } : {}),
-        ...(scope ? { scope } : {}),
-        ...(program ? { program } : {}),
-      }),
-    );
+    const view = spaceSettingsModel({
+      workspace,
+      user: { id: p.userId, admin: p.admin },
+      workspaces,
+      sources,
+      publications,
+      approvalRequired: ctx.config.PUBLICATION_APPROVAL,
+      connectorApproval: ctx.config.CONNECTOR_APPROVAL,
+      activity,
+      setup,
+      source,
+      scopes,
+      guestLinks: ctx.config.GUEST_LINKS,
+      ...(ownerPerson ? { ownerPerson } : {}),
+      ...(members ? { members } : {}),
+      ...(invites ? { invites } : {}),
+      ...(authority ? { authority } : {}),
+      ...(scope ? { scope } : {}),
+      ...(program ? { program } : {}),
+    });
+    const space = { slug: workspace.slug, name: view.name };
+    return sendSettings(ctx, c, p, {
+      title: `${view.name} settings`,
+      on: { space: workspace.slug },
+      space,
+      crumbs: [{ label: 'Spaces you own', href: '/settings#spaces' }, { label: view.name }],
+      sections: spaceSections(view),
+      actions: [{ label: 'Open the space', icon: 'enter', href: `/w/${encodeURIComponent(workspace.slug)}` }],
+      view: { kind: 'space-settings', ...view },
+    });
   });
 
   return app;

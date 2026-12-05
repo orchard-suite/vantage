@@ -75,14 +75,12 @@ describe('proposed records on the Desk', () => {
     const s = await hub();
     const proposed = await s.create({ status: 'proposed', deciders: ['Bob Example'] });
     const url = `/w/${s.ws.slug}/decisions/${proposed.ref}`;
-    const bobs = await (await s.t.app.request(url, { headers: s.bob.headers })).text();
-    expect(bobs).toContain('data-rule="accept"');
-    expect(bobs).toContain('data-rule="decline"');
-    const mine = await (await s.t.app.request(url, { headers: s.me.headers })).text();
+    const bobs = (await pageModel(s.t, url, s.bob.headers, 'record')).view.ruling;
+    expect(bobs).toMatchObject({ bold: 'You decide this record.', forOwner: false });
+    const mine = (await pageModel(s.t, url, s.me.headers, 'record')).view.ruling;
     // The first person in the organization is its admin: they may rule only for the decision makers, on the record (VAN-3073).
-    expect(mine).toContain('data-for="owner"');
-    expect(mine).toContain('As an admin, you can accept or decline it for them');
-    expect(bobs).not.toContain('data-for="owner"');
+    expect(mine?.forOwner).toBe(true);
+    expect(mine?.what).toContain('As an admin, you can accept or decline it for them');
   });
 
   test('the Desk and the workspace list offer accept and decline, only to a person it waits on, and the row accepts it', async () => {
@@ -94,15 +92,12 @@ describe('proposed records on the Desk', () => {
     const acts = 'stage' in at ? at.stage.acts : [];
     expect(acts).toContainEqual(expect.objectContaining({ api, body: { accept: true } }));
     expect(acts).toContainEqual(expect.objectContaining({ api, note: 'decline', needsNote: true }));
-    const bobs = await (await s.t.app.request(list, { headers: s.bob.headers })).text();
-    expect(bobs).toContain(`data-api="${api}" data-rule="accept"`);
-    expect(bobs).toContain(`data-api="${api}" data-rule="decline"`);
-    expect(bobs).toContain("form[data-rule]");
-    const mine = await (await s.t.app.request(list, { headers: s.me.headers })).text();
-    expect(mine).not.toContain('data-rule=');
+    const ruled = async (headers: Record<string, string>) => (await pageModel(s.t, list, headers, 'records')).view.list!.waiting.filter((r) => r.rule).map((r) => r.ref);
+    expect(await ruled(s.bob.headers)).toEqual([proposed.ref]);
+    expect(await ruled(s.me.headers)).toEqual([]);
     // The row's control is the record page's one act.
     expect((await s.t.json(api, { method: 'POST', headers: s.bob.headers, body: JSON.stringify({ accept: true }) })).status).toBe(200);
-    expect(await (await s.t.app.request(list, { headers: s.bob.headers })).text()).not.toContain('data-rule=');
+    expect(await ruled(s.bob.headers)).toEqual([]);
   });
 
   test('a proposed successor supersedes only when accepted; a declined one leaves the old record standing', async () => {

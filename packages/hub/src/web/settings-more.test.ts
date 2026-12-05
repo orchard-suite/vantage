@@ -132,9 +132,8 @@ describe('limits on agents', () => {
     expect(JSON.stringify(claim.body)).toContain('limit an admin set');
     await t.json('/api/v1/admin/limits', { method: 'PUT', headers: me.headers, body: JSON.stringify({ people: [{ person: me.principal.userId, amount: null }], house: { amount: 3, currency: 'USD' } }) });
     expect((await reached(t.ctx.db, me.principal.orgId, { agentId: a.agentId, personId: me.principal.userId }))?.whose).toBe('house');
-    const page = await html(t, '/admin/spend', me.headers);
-    expect(page).toContain('data-save-limits');
-    expect(page).toContain('$6.00 of $3.00 this month, reached');
+    const spend = (await pageModel(t, '/admin/spend', me.headers, 'admin-spend')).view;
+    expect(spend.limits.house).toEqual({ used: '$6.00 of $3.00 this month, reached', over: true, amount: 3, currency: 'USD' });
     const text = (await t.json('/api/v1/budgets', { headers: me.headers })).body['text'] as string;
     expect(text).toContain('- house: 3 USD a month');
   });
@@ -144,8 +143,8 @@ describe('the Overview', () => {
   test('says how the hub answers from what the process measures, and that request times are not kept here', async () => {
     const t = await testApp();
     const me = await t.bearer('ada', { admin: true });
-    const page = await html(t, '/admin', me.headers);
-    expect(page).toMatch(/Database \d+ ms/);
-    expect(page).toContain('Response times go to the telemetry collector');
+    const health = (await pageModel(t, '/admin', me.headers, 'admin-overview')).view.health;
+    expect(health.parts[0]?.text).toMatch(/^Database \d+ ms$/);
+    expect(health.words).toBe('Every part answers');
   });
 });

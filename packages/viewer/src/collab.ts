@@ -6,6 +6,7 @@
  * a panel section, and links on doc pages), and the live refresh that keeps the stage, the
  * selection, and the panels in step with saves and reactions from anywhere.
  */
+import { alive, atEnd } from './life.ts';
 import type { App } from './app.ts';
 import type { ViewerContext } from './bundle.ts';
 import type { Bundle, BundleHub } from './bundle.ts';
@@ -62,12 +63,14 @@ export class Collab {
     this.plan = new Plan({ select: (box) => this.select(box) });
     // A page is drawn after the context changes; its item links are filled in as they appear.
     this.keys = new KeyLinker(this.client);
-    new MutationObserver(() => {
+    const linking = new MutationObserver(() => {
       void this.keys.link(app.root);
       if (!app.root.querySelector('a.v-work-ref[data-item]:not([data-linked])')) return;
       this.plan.link(app.root);
       void this.itemStates();
-    }).observe(app.root, { childList: true, subtree: true });
+    });
+    linking.observe(app.root, { childList: true, subtree: true });
+    atEnd(() => linking.disconnect());
     this.comments = new CommentsPanel({
       add: (v, t, text) => this.addComment(v, t, text),
       resolve: (id, r) => this.resolveComment(id, r),
@@ -134,7 +137,11 @@ export class Collab {
     // A new picture replaces the stage's children; the badges go back on it.
     const stage = this.stage();
     // Only a new picture counts: the badge layer is the stage's child too, and painting it must not paint again.
-    if (stage) new MutationObserver((records) => records.some((r) => [...r.addedNodes].some((n) => n instanceof SVGSVGElement)) && this.paint()).observe(stage, { childList: true });
+    if (stage) {
+      const badges = new MutationObserver((records) => records.some((r) => [...r.addedNodes].some((n) => n instanceof SVGSVGElement)) && this.paint());
+      badges.observe(stage, { childList: true });
+      atEnd(() => badges.disconnect());
+    }
   }
 
   /** Takes a live message about reactions; answers false for one the bundle refresh handles. */
@@ -334,8 +341,10 @@ export class Collab {
 
   /** Polls the bundle until the render of `id` is served; the SSE reload usually wins the race. */
   private async awaitVersion(id: string): Promise<void> {
+    const life = alive();
     for (let i = 0; i < POLL_TRIES && this.client.version !== id; i++) {
       await new Promise((r) => setTimeout(r, POLL_MS));
+      if (life.aborted) return;
       if (this.client.version === id) break;
       await this.refresh();
     }

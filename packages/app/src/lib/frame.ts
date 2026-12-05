@@ -9,7 +9,6 @@ import { get, setCsrf } from './api.ts';
 import { setPeople } from './people.ts';
 import { setTimeZone } from '../../../hub/src/day.ts';
 import { FRAME_PATH } from '../../../hub/src/web/app-paths.ts';
-import { readerZone } from '../../../hub/src/web/prefs-script.ts';
 
 export type { FrameModel };
 
@@ -18,7 +17,8 @@ export const FRAME_KEY = ['frame'] as const;
 
 /** The zone the reader's times read in: the hub's, the one they picked, or their device's. */
 export function readerZoneOf(f: FrameModel): string {
-  const z = readerZone(f.shell.prefs, f.zone);
+  const picked = f.shell.prefs['time.zone'];
+  const z = picked === 'hub' ? f.zone : picked;
   return z === 'device' ? Intl.DateTimeFormat().resolvedOptions().timeZone : z;
 }
 

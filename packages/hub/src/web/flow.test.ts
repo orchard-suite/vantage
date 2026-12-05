@@ -1,13 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { parse } from 'yaml';
 import { agent } from '../mcp/testing.ts';
-import { itemPage, testApp } from '../testing.ts';
+import { itemPage, pageModel, testApp } from '../testing.ts';
 import { kindByPrefix } from '../tracking/kinds.ts';
 import { lifecycleOf, specOf, specProblems, templateSpec } from '../flow/shape.ts';
 import { withFlow } from '../flow/write.ts';
 import { append, HUB, stateById } from '../tracking/store.ts';
 import { carrierTarget } from '../tracking/commit-target.ts';
-import { FLOW_SCRIPT } from './flow-script.ts';
 
 async function seeded() {
   const t = await testApp();
@@ -62,23 +61,19 @@ describe('a path read from a lifecycle and written back', () => {
 });
 
 describe('the flow pages', () => {
-  test('the editor script is JavaScript a browser parses', () => {
-    expect(() => new Function(FLOW_SCRIPT)).not.toThrow();
-  });
-
   test('a gated kind made from its template draws its path, its gate, and who approves, and its authors may edit it', async () => {
     const { t, me, ws } = await seeded();
     const made = await make(t, me.headers, ws, { name: 'Shop roadmap', prefix: 'SHOP', template: 'gated', approvers: ['ada@example.com'] });
     expect(made.status).toBe(201);
-    const page = await t.app.request(`/w/${ws}/flow/SHOP`, { headers: me.headers });
-    expect(page.status).toBe(200);
-    const html = await page.text();
-    expect(html).toContain('How Shop roadmap flows');
-    expect(html).toContain('deployed to test');
-    expect(html).toContain('approver: ada@example.com');
-    expect(html).toContain('the person who submitted it never approves it');
-    expect(html).toContain('Uses the built-in <b>gated</b> steps');
-    expect(html).toContain('id="fl-data"');
+    const page = await pageModel(t, `/w/${ws}/flow/SHOP`, me.headers, 'flow');
+    expect(page.title).toBe('How Shop roadmap flows');
+    const v = page.view;
+    expect(v.picture).toContain('deployed to test');
+    expect(v.rules.map((r) => r.html).join(' ')).toContain('approver: ada@example.com');
+    expect(v.rules.map((r) => r.html).join(' ')).toContain('the person who submitted it never approves it');
+    expect(v.origin).toEqual({ follows: 'gated', prefix: 'SHOP' });
+    expect(v.editor?.spec?.stages.map((s) => s.id)).toContain('validated');
+    expect(v.head.tabs.find((x) => x.current)?.label).toBe('Lifecycle');
     // The Work tab links to it.
     expect(await (await t.app.request(`/w/${ws}?tab=work&kind=SHOP`, { headers: me.headers })).text()).toContain(`/w/${ws}/flow/SHOP`);
     // A reader who does not write the workspace sees the picture and no editor.
@@ -111,7 +106,7 @@ describe('the flow pages', () => {
     await hub.call('vantage_write', { writes: [{ address: 'SW', text: '---\ntitle: Cache the price list\n---\n\nThe price list answers from the cache.\n' }] });
     const head = await headOf(t, 'SW', me.principal.orgId);
     // The page says this lifecycle is not a delivery path, and offers the templates.
-    expect(await (await t.app.request(`/w/${ws}/flow/SW`, { headers: me.headers })).text()).toContain('Edit these steps in their document, or start over from a template.');
+    expect((await pageModel(t, `/w/${ws}/flow/SW`, me.headers, 'flow')).view.editor?.intro).toBe('Edit these steps in their document, or start over from a template.');
     const wrong = await t.json('/api/v1/kinds/SW/flow', { method: 'POST', headers: me.headers, body: JSON.stringify({ stages: [{ id: 'ok', text: 'OK', entry: { by: 'approval', role: 'approver', approvers: [], selfApprove: false, sendBack: false } }], expectedVersion: head.version }) });
     expect(wrong.status).toBe(422);
     expect(String(wrong.body['error'])).toContain('evidence must put an item there');

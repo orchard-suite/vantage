@@ -1,7 +1,7 @@
 import { withDom } from '../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import { drawIn, testFrame } from '../testing/frame.tsx';
-import { SpacesPanel } from './spaces.tsx';
+import { shortKind, SpacesPanel } from './spaces.tsx';
 import type { ShellSpace } from '../../../hub/src/web/shell-data.ts';
 
 withDom();
@@ -60,5 +60,29 @@ describe('Starred and hidden spaces in the panel', () => {
     expect(hidden.querySelector('.ct')?.textContent).toBe('1');
     expect(hidden.querySelector('a[href="/w/harbor"]')).not.toBeNull();
     expect(hidden.querySelector('[aria-label="Show Harbor in your Spaces"]')).not.toBeNull();
+  });
+});
+
+describe('a space with goals in the panel', () => {
+  test('shows one Goals line after Work with its goals counted, and its goal kind leaves the Work tree', () => {
+    const base = testFrame();
+    const harbor = base.shell.spaces['harbor']!;
+    const frame = testFrame({ shell: { ...base.shell, spaces: { ...base.shell.spaces, harbor: { ...harbor, kinds: [...harbor.kinds, { prefix: 'HGL', name: 'Harbor goals', count: 2, goal: true }] } } } });
+    const c = drawIn(<SpacesPanel frame={frame} open="harbor" node={undefined} onClose={() => undefined} onCreate={() => undefined} />, frame).container;
+    const goals = c.querySelector('a[href="/w/harbor/goals"]')!;
+    expect(goals.textContent).toContain('Goals');
+    expect(goals.textContent).toContain('2');
+    const html = c.innerHTML;
+    expect(html.indexOf('kind=HBR')).toBeGreaterThan(0);
+    expect(html.indexOf('href="/w/harbor/goals"')).toBeGreaterThan(html.indexOf('kind=HBR'));
+    expect(html).not.toContain('kind=HGL');
+  });
+});
+
+describe('a kind in the panel', () => {
+  test('a kind inside its own space drops the space name', () => {
+    expect(shortKind('Platform Engineering goals', 'Platform Engineering')).toBe('Goals');
+    expect(shortKind('Roadmap', 'Platform Engineering')).toBe('Roadmap');
+    expect(shortKind('Platform Engineering', 'Platform Engineering')).toBe('Platform Engineering');
   });
 });

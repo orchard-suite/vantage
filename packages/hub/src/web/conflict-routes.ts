@@ -7,13 +7,7 @@ import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import type { Principal } from '../auth/principal.ts';
-import type { AgentSetup } from '../agents.ts';
-import type { HomeUser } from './home.ts';
-import { memberWorkspaces } from '../authz.ts';
 import { HttpError, unauthorized } from '../http.ts';
-import { appPage } from './frame.ts';
-import { frameWorkspaces } from './home.ts';
-import { homeDocuments } from './home-data.ts';
 import { requireDecision } from '../decisions/read.ts';
 import { placedByIds, refOf, type PlacedRow } from '../decisions/repo.ts';
 import { mayRuleAll } from '../decisions/rule.ts';
@@ -21,7 +15,8 @@ import { conflictOf } from '../standards/repo.ts';
 import { conflictRulers } from '../conflicts/records.ts';
 import { linksFor } from '../text/links.ts';
 import { keysOf } from './decisions-page.ts';
-import { conflictBody, CONFLICT_SCRIPT, type ConflictView } from './conflict-page.ts';
+import { conflictPage, type ConflictView } from './conflict-page.ts';
+import { sendPage } from './app-page.ts';
 
 /**
  * One conflict as its compare view and the Desk's stage read it: each record
@@ -40,7 +35,7 @@ export async function conflictView(ctx: AppContext, p: Principal, n: number): Pr
   return { c: conflict, records, ...(by ? { by } : {}), rulers: (await conflictRulers(ctx.dbRead, p.orgId, sides)).names, rules: conflict.state === 'open' && (await mayRuleAll(ctx.dbRead, p, sides)), links };
 }
 
-export function conflictRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise<HomeUser>, agents: AgentSetup): Hono<HubEnv> {
+export function conflictRoutes(ctx: AppContext): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
   app.get('/conflicts/:n', async (c) => {
@@ -48,12 +43,7 @@ export function conflictRoutes(ctx: AppContext, frameUser: (p: Principal) => Pro
     if (!p) throw unauthorized();
     const n = Number(c.req.param('n'));
     const view = await conflictView(ctx, p, n);
-    const records = view.records;
-    const body = conflictBody(view);
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, await homeDocuments(ctx.dbRead, workspaces, p), p.userId);
-    const csrf = c.get('csrf');
-    return c.html(appPage({ title: `Conflict ${n}: ${records.map((r) => refOf(r.row)).join(' and ')}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'home' }, agents, body }, CONFLICT_SCRIPT));
+    return sendPage(ctx, c, { title: `Conflict ${n}: ${view.records.map((r) => refOf(r.row)).join(' and ')}`, place: { kind: 'home' }, crumbs: [{ label: `Conflict ${n}` }], view: { kind: 'conflict', ...conflictPage(view) } });
   });
 
   return app;

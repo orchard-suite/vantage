@@ -1,0 +1,235 @@
+/**
+ * One run (VAN-5017, VAN-3074): what it was handed, its steps folded to one
+ * line each, what it changed, and its proof, with the run's Floor card for
+ * the acts open on it while it has not finished.
+ */
+import { Fragment } from 'react';
+import { shortWhen } from '../../../hub/src/floor/words.ts';
+import { whenText } from '../../../hub/src/day.ts';
+import type { RunKey } from '../../../hub/src/web/run-page.ts';
+import type { ViewOf } from '../../../hub/src/web/views.ts';
+import { KeyChip, PageHeader, PersonLine } from '../kit/marks.tsx';
+import { Time } from '../kit/time.tsx';
+import { FloorCard } from './floor-card.tsx';
+
+/** A key as a chip, carrying its title for the hover card when the reader may open it. */
+const Key = ({ k }: { readonly k: RunKey }) => <KeyChip k={k.k} {...(k.href ? { href: k.href } : {})} {...(k.title ? { card: { title: k.title } } : {})} />;
+
+/** Keys in a row, a space between each. */
+const Keys = ({ keys, sep = ' ' }: { readonly keys: readonly RunKey[]; readonly sep?: string }) => (
+  <>
+    {keys.map((k, i) => (
+      <Fragment key={`${k.k}-${i}`}>
+        {i ? sep : null}
+        <Key k={k} />
+      </Fragment>
+    ))}
+  </>
+);
+
+const TONE = { ok: 'ok', wait: 'warn', quiet: '' } as const;
+
+export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
+  const sub = (
+    <>
+      {m.sub}
+      {m.on.length ? (
+        <>
+          {' on '}
+          <Keys keys={m.on} sep=" and " />
+          {m.onMore ? ` and ${m.onMore} more` : null}
+        </>
+      ) : null}
+      {`, started ${m.started}.`}
+    </>
+  );
+  const h = m.handout;
+  return (
+    <div className="fl-page ag-page">
+      <PageHeader tile={{ form: 'agent', label: m.agent.name, live: m.agent.live }} title={m.title} sub={[sub]} />
+      <div className="rn-chips">
+        <span className={`pill${TONE[m.status.tone] ? ` ${TONE[m.status.tone]}` : ''}`}>{m.status.text}</span>
+        <span className="pill">{m.took}</span>
+        <span className="pill">{`${m.total} step${m.total === 1 ? '' : 's'}`}</span>
+        {m.spend ? <span className="pill">{m.spend}</span> : null}
+      </div>
+      <div className="ag-cols">
+        <div className="ag-main">
+          {h ? (
+            <section className="rn-box" aria-labelledby="rn-h">
+              <h2 id="rn-h">
+                What it was handed <span>{h.by}</span>
+              </h2>
+              <blockquote>{h.words}</blockquote>
+              {h.items.length ? (
+                <p>
+                  <Keys keys={h.items} />
+                </p>
+              ) : null}
+              {h.query ? (
+                <p>
+                  <code>{h.query}</code>
+                </p>
+              ) : null}
+            </section>
+          ) : null}
+          <section aria-labelledby="rn-steps">
+            <h2 className="fl-h" id="rn-steps">
+              Steps <span>{`${m.total}, one line each`}</span>
+            </h2>
+            {m.steps.length ? (
+              <>
+                <ol className="rn-steps">
+                  {m.steps.map((s, i) => (
+                    <li key={i}>
+                      <span className="rn-n">{i + 1}</span>
+                      <span className="rn-what">
+                        <Key k={s.key} /> {s.what}
+                      </span>
+                      <Time at={s.at} title={whenText(s.at)}>
+                        {shortWhen(s.at)}
+                      </Time>
+                    </li>
+                  ))}
+                </ol>
+                {m.more ? (
+                  <p className="fl-note">
+                    <a href={m.more}>More steps</a>
+                  </p>
+                ) : null}
+              </>
+            ) : (
+              <p className="fl-note">It took no step on an item you can see.</p>
+            )}
+          </section>
+          <section aria-labelledby="rn-changed">
+            <h2 className="fl-h" id="rn-changed">
+              What it changed <span>{`${m.items.length} item${m.items.length === 1 ? '' : 's'}`}</span>
+            </h2>
+            {m.items.length ? (
+              <div className="ag-tablebox">
+                <table className="rn-items">
+                  <thead>
+                    <tr>
+                      <th>Item</th>
+                      <th>Title</th>
+                      <th>Where it stands</th>
+                      <th>Released in</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {m.items.map((i) => (
+                      <tr key={i.key.k}>
+                        <td>
+                          <Key k={i.key} />
+                        </td>
+                        <td className="rn-title">{i.title}</td>
+                        <td>{i.stands}</td>
+                        <td>
+                          {i.releases.length ? (
+                            i.releases.map((r, n) => (
+                              <Fragment key={r}>
+                                {n ? ' ' : null}
+                                <span className="pill ok">{r}</span>
+                              </Fragment>
+                            ))
+                          ) : (
+                            <span className="nobody">None yet</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="fl-note">It changed no item you can see.</p>
+            )}
+            {m.filed.length ? (
+              <p className="rn-filed">
+                Filed during the run: <Keys keys={m.filed} />
+              </p>
+            ) : null}
+          </section>
+          <section aria-labelledby="rn-proof">
+            <h2 className="fl-h" id="rn-proof">
+              Results
+            </h2>
+            {m.summaries.length || m.proofs.length ? (
+              <>
+                {m.summaries.map((s) => (
+                  <p key={s.key.k} className="rn-sum">
+                    <Key k={s.key} /> {s.text}
+                  </p>
+                ))}
+                {m.proofs.length ? (
+                  <ul className="rn-proof">
+                    {m.proofs.map((x, i) => (
+                      <li key={i}>
+                        <Key k={x.key} /> <code>{x.proof}</code>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </>
+            ) : (
+              <p className="fl-note">Nothing finished yet.</p>
+            )}
+          </section>
+        </div>
+        <aside className="ag-side">
+          {m.floor ? (
+            <section aria-label="Now">
+              <FloorCard r={m.floor} reader={m.reader} />
+            </section>
+          ) : null}
+          <section aria-labelledby="rn-run">
+            <h2 className="fl-h" id="rn-run">
+              Run
+            </h2>
+            <dl className="ag-id">
+              <dt>Run</dt>
+              <dd>
+                <code>{m.facts.id}</code>
+              </dd>
+              <dt>Agent</dt>
+              <dd>{m.agent.href ? <a href={m.agent.href}>{m.agent.name}</a> : m.agent.name}</dd>
+              <dt>For</dt>
+              <dd>
+                <PersonLine who={m.facts.person} />
+              </dd>
+              {m.facts.client ? (
+                <>
+                  <dt>Through</dt>
+                  <dd>{m.facts.client}</dd>
+                </>
+              ) : null}
+              <dt>Window</dt>
+              <dd>{m.facts.window}</dd>
+              {m.facts.where ? (
+                <>
+                  <dt>Where it stood</dt>
+                  <dd>{m.facts.where}</dd>
+                </>
+              ) : null}
+            </dl>
+            {m.before || m.after ? (
+              <div className="rn-beside">
+                {m.before ? (
+                  <a className="btn sm" href={m.before}>
+                    Run before
+                  </a>
+                ) : null}
+                {m.after ? (
+                  <a className="btn sm" href={m.after}>
+                    Run after
+                  </a>
+                ) : null}
+              </div>
+            ) : null}
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}

@@ -31,7 +31,7 @@ export function withWire(): void {
 export function wire(answer: (url: string) => unknown = () => ({})): Sent[] {
   const sent: Sent[] = [];
   globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
-    sent.push({ url, method: String(init.method ?? 'GET'), body: init.body ? JSON.parse(String(init.body)) : undefined });
+    sent.push({ url, method: String(init.method ?? 'GET'), body: typeof init.body === 'string' ? JSON.parse(init.body) : (init.body ?? undefined) });
     const a = answer(url);
     const r = a instanceof Reply ? a : new Reply(200, a);
     return new Response(JSON.stringify(r.body), { status: r.status, headers: { 'content-type': 'application/json' } });

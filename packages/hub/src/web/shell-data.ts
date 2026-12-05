@@ -23,7 +23,7 @@ import { isGoal } from '../tracking/goal.ts';
 import { listRegistries } from '../decisions/read.ts';
 import { keepsJournal } from '../journal/text.ts';
 import { readPrefs } from '../prefs/repo.ts';
-import { defaultPrefs, type Prefs } from '../prefs/model.ts';
+import { type Prefs } from '../prefs/model.ts';
 import type { DocumentForm } from '../documents/form.ts';
 import { bindingKey } from '../standards/model.ts';
 
@@ -120,9 +120,6 @@ export interface ShellNav {
   /** The rail's badges: what waits on the reader, and their agents at work (rail-badges.ts). */
   readonly badges: RailBadges;
 }
-
-/** The frame's model for a reader with nothing loaded: every preference at its default, no tree. */
-export const EMPTY_NAV: ShellNav = { prefs: defaultPrefs(), starred: [], scopes: [], spaces: {}, badges: { desk: 0, floor: 0 } };
 
 /** The scopes on the way from the root to any of `ids`, parents first; every other scope is left out. */
 export function scopesAbove(all: readonly ShellScope[], ids: Iterable<string>): ShellScope[] {

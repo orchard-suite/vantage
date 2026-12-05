@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { grant, seeded } from './test-kit.ts';
+import { pageModel } from '../testing.ts';
 
 interface Said {
   readonly id: string;
@@ -97,12 +98,11 @@ describe('comments on a record', () => {
     const s = await hub();
     const root = (await s.say({ text: `Ask <@${s.reader.principal.userId}>` })).body as unknown as Said;
     await s.say({ text: 'Answered <here>.', replyTo: root.id }, s.reader.headers);
-    const page = await (await s.t.app.request(`/w/${s.ws.slug}/decisions/${s.record.ref}`, { headers: s.reader.headers })).text();
-    expect(page).toContain('<h2 id="comments">Comments</h2>');
-    expect(page).toContain('Ask @Reader Example');
-    expect(page).toContain('<div class="dec-replies">');
-    expect(page).toContain('Answered &lt;here&gt;.');
-    expect(page).toContain(`data-reply="${root.id}"`);
-    expect(page).toContain(`data-api="/api/v1/decisions/${s.record.ref}/comments"`);
+    const c = (await pageModel(s.t, `/w/${s.ws.slug}/decisions/${s.record.ref}`, s.reader.headers, 'record')).view.comments;
+    expect(c.api).toBe(`/api/v1/decisions/${s.record.ref}/comments`);
+    expect(c.threads).toHaveLength(1);
+    expect(c.threads[0]!.root).toMatchObject({ id: root.id, text: 'Ask @Reader Example', resolved: false });
+    expect(c.threads[0]!.replies.map((r) => r.text)).toEqual(['Answered <here>.']);
+    expect(c.threads[0]!.resolve).toBe(`/api/v1/decisions/${s.record.ref}/comments/${root.id}/resolve`);
   });
 });

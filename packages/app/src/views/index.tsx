@@ -29,6 +29,29 @@ import { AdminJobsView, JobsView, SpaceJobsView } from './jobs.tsx';
 import { NotifyView, SettingsHomeView } from './settings-home.tsx';
 import { PrefsView } from './prefs.tsx';
 import { TokensView } from './tokens.tsx';
+import { SpaceSettingsView } from './space-settings.tsx';
+import { AdminFlows, AdminHub, AdminOverview, AdminPeople, AdminWorkspaces } from './admin-console.tsx';
+import { AdminPerson, AdminWorkspace } from './admin-detail.tsx';
+import { AdminRevisions, AdminSpend } from './admin-spend.tsx';
+import { AdminLoad } from './admin-load.tsx';
+import { AdminAccess, AdminGovernance } from './admin-govern.tsx';
+import { RecordsView } from './records.tsx';
+import { RecordView } from './record.tsx';
+import { DocView } from './doc.tsx';
+import { NewView } from './new.tsx';
+import { StandardView } from './standard.tsx';
+import { ExceptionView } from './exception.tsx';
+import { ScopeFrontView, StandardsView } from './standards.tsx';
+import { GovernanceView } from './governance.tsx';
+import { ConflictView } from './conflict.tsx';
+import { FlowView, NewKindView } from './flow.tsx';
+import { ImportView } from './import.tsx';
+import { ApiView } from './api.tsx';
+import { AgentsView, FloorView } from './floor.tsx';
+import { AgentView } from './agent.tsx';
+import { DelegationView } from './delegation.tsx';
+import { RunView } from './run.tsx';
+import { KitView } from './kit.tsx';
 
 type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };
 
@@ -60,6 +83,39 @@ const VIEWS: Views = {
   prefs: PrefsView,
   notify: NotifyView,
   tokens: TokensView,
+  'space-settings': SpaceSettingsView,
+  'admin-overview': AdminOverview,
+  'admin-workspaces': AdminWorkspaces,
+  'admin-people': AdminPeople,
+  'admin-flows': AdminFlows,
+  'admin-hub': AdminHub,
+  'admin-spend': AdminSpend,
+  'admin-load': AdminLoad,
+  'admin-workspace': AdminWorkspace,
+  'admin-person': AdminPerson,
+  'admin-governance': AdminGovernance,
+  'admin-access': AdminAccess,
+  'admin-revisions': AdminRevisions,
+  records: RecordsView,
+  record: RecordView,
+  doc: DocView,
+  new: NewView,
+  standard: StandardView,
+  exception: ExceptionView,
+  standards: StandardsView,
+  'scope-front': ScopeFrontView,
+  governance: GovernanceView,
+  conflict: ConflictView,
+  flow: FlowView,
+  'new-kind': NewKindView,
+  import: ImportView,
+  api: ApiView,
+  floor: FloorView,
+  agents: AgentsView,
+  agent: AgentView,
+  delegation: DelegationView,
+  run: RunView,
+  kit: KitView,
 };
 
 /** The page's own body, under the frame. */

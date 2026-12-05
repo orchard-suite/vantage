@@ -2,13 +2,6 @@
  * An item's criteria (VAN-0007): how many of its Done when are met, as a
  * heading says it, and the styles of the list the app draws.
  */
-import type { Criterion } from '../tracking/criteria.ts';
-
-/** How many of a list are met, as a heading says it. */
-export const metWords = (list: readonly Criterion[]): string => {
-  const n = list.filter((c) => c.tick).length;
-  return n === list.length ? `all ${n} met` : `${n} of ${list.length} met`;
-};
 
 export const CRITERIA_CSS = `
 .crit-list{list-style:none;margin:0 0 10px;padding:0;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel)}

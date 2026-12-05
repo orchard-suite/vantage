@@ -5,6 +5,8 @@
  * steps it, and a drag below peek closes it. On a wide screen it does
  * nothing and the panel stays a side sheet.
  */
+import { alive } from './life.ts';
+
 export type Snap = 'peek' | 'half' | 'full';
 
 const ORDER: readonly Snap[] = ['peek', 'half', 'full'];
@@ -34,7 +36,7 @@ export class Sheet {
     el.addEventListener('pointerup', (e) => this.up(e));
     el.addEventListener('pointercancel', (e) => this.up(e));
     // Registered before the viewer's own resize listener, so the camera insets see the new height.
-    window.addEventListener('resize', () => this.refit());
+    window.addEventListener('resize', () => this.refit(), { signal: alive() });
     el.addEventListener('click', (e) => {
       if (!this.narrow() || !(e.target as Element).closest('.grip')) return;
       if (this.dragged) this.dragged = false;

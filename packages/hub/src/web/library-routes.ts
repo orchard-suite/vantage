@@ -8,7 +8,6 @@
 import { Hono, type MiddlewareHandler } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
-import type { Principal } from '../auth/principal.ts';
 import { memberWorkspaces } from '../authz.ts';
 import { notFound, unauthorized } from '../http.ts';
 import { bundleModel, bundleView, libraryBundles } from './bundle-page.ts';
@@ -19,7 +18,6 @@ import { favoriteList } from '../favorites/list.ts';
 import { favoriteState } from '../favorites/repo.ts';
 import { keepsFavorites } from '../favorites/write.ts';
 import { readerScopes } from './shell-data.ts';
-import { LIBRARY_SCRIPT } from './library.ts';
 import { libraryModel } from './library-page.ts';
 import { libraryQuery, libraryTitle } from './library-model.ts';
 import { searchRows } from './search-page.ts';

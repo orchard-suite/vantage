@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { pageModel, SAMPLE_YAML, testApp, type TestApp } from '../testing.ts';
+import { pageModel, SAMPLE_YAML, spaceSettings, testApp, type TestApp } from '../testing.ts';
 import { narrowed } from '../web/library-model.ts';
 
 type Auth = Awaited<ReturnType<TestApp['bearer']>>;
@@ -52,7 +52,7 @@ describe('library', () => {
     expect((await t.app.request(`/api/v1/documents/${docId}/star`, { method: 'PUT', headers: bob.headers })).status).toBe(204);
     const later = await t.json('/api/v1/workspaces/platform/invites', { method: 'POST', headers: ann.headers, body: JSON.stringify({ email: 'cy@example.com', role: 'author' }) });
     expect(later.status).toBe(201);
-    expect((await (await t.app.request('/settings/spaces/platform', { headers: ann.headers })).text())).toContain('cy@example.com');
+    expect(JSON.stringify((await spaceSettings(t, 'platform', ann.headers)).members?.rows)).toContain('cy@example.com');
     const cy = await t.bearer('cy');
     const spaces = (await t.json('/api/v1/workspaces', { headers: cy.headers })).body['workspaces'] as { slug: string; role: string }[];
     expect(spaces.find((w) => w.slug === 'platform')?.role).toBe('author');

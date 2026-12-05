@@ -37,14 +37,15 @@ describe('an admin library holds only their own and shared workspaces', () => {
     expect([visit.place, visit.view.head.visiting]).toEqual([{ kind: 'admin' }, true]);
     expect(visit.view.docs.map((d) => d.name)).toContain('Pat private map');
 
-    const consolePage = await (await t.app.request('/admin/workspaces', { headers: admin.headers })).text();
-    expect(consolePage).toContain(`href="/admin/w/${pat.ws.slug}"`);
-    expect(consolePage).toContain(`Personal space of pat`);
-    const found = await (await t.app.request('/admin/workspaces?q=private', { headers: admin.headers })).text();
-    expect(found).toContain('Pat private map');
-    const wsPage = await (await t.app.request(`/admin/w/${pat.ws.slug}`, { headers: admin.headers })).text();
-    expect(wsPage).toContain(`href="/settings/spaces/${pat.ws.slug}#sp-members"`);
-    expect(wsPage).toContain(`/api/v1/documents/${pat.doc.id}/move`);
+    const consolePage = (await pageModel(t, '/admin/workspaces', admin.headers, 'admin-workspaces')).view;
+    if ('find' in consolePage) throw new Error('a search');
+    expect(consolePage.live.find((w) => w.slug === pat.ws.slug)?.sub).toStartWith('Personal space of pat');
+    const found = (await pageModel(t, '/admin/workspaces?q=private', admin.headers, 'admin-workspaces')).view;
+    if (!('find' in found)) throw new Error('no search');
+    expect(found.find.diagrams.map((d) => d.name)).toContain('Pat private map');
+    const wsPage = (await pageModel(t, `/admin/w/${pat.ws.slug}`, admin.headers, 'admin-workspace')).view;
+    expect(wsPage.live).toBe(true);
+    expect(wsPage.diagrams.map((d) => d.move)).toContain(`/api/v1/documents/${pat.doc.id}/move`);
 
     // Sharing brings it into the admin's library, and the visit banner goes.
     await t.json(`/api/v1/workspaces/${pat.ws.slug}/grants`, { method: 'POST', headers: pat.me.headers, body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: admin.principal.userId }) });

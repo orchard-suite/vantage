@@ -14,7 +14,7 @@ import { PERSON_EVENTS_PATH } from '../../hub/src/web/app-paths.ts';
 import { fetchPage, pageKey, send, type Fetched } from './lib/api.ts';
 import { refreshFrame, useFrame, type FrameModel } from './lib/frame.ts';
 import { settle, useHere } from './lib/router.ts';
-import { pageFailed, pageShown } from './lib/telemetry.ts';
+import { pageFailed, pageRefused, pageShown } from './lib/telemetry.ts';
 import { Rail, TabBar, railOf, wearTheme } from './frame/rail.tsx';
 import { SpacesPanel } from './frame/spaces.tsx';
 import { TopBar, ViewingBanner, crumbsOf } from './frame/topbar.tsx';
@@ -139,6 +139,10 @@ export function App() {
   const { fetched, settled, loading } = usePage(href);
   const born = useRef(frame.version);
   const first = useRef(true);
+  /** The page last reported, so a live refresh of the same page is no route change. */
+  const reported = useRef<string | null>(null);
+  /** When the reader asked for the page at this address. */
+  const asked = useRef(performance.now());
   const [wide, setWide] = useState(() => innerWidth > WIDE);
   const [panelOpen, setPanelOpen] = useState(frame.shell.prefs['spaces.open']);
   const [panelOver, setPanelOver] = useState(false);
@@ -146,11 +150,16 @@ export function App() {
   const [create, setCreate] = useState<CreateOpen | null>(null);
   useLive();
 
-  // What the address came to: another address the hub sent it on to, one the app cannot draw, or a sign-in.
+  useEffect(() => {
+    asked.current = performance.now();
+  }, [href]);
+
+  // What the address came to: another address the hub sent it on to, one the app cannot draw, a sign-in, or a refusal.
   useEffect(() => {
     if (!settled) return;
     if (settled.kind === 'elsewhere') location.assign(settled.href);
     else if (settled.kind === 'error' && settled.status === 401) location.assign(signInUrl(href));
+    else if (settled.kind === 'error') pageRefused(settled.status);
     else if (settled.kind === 'page' && settled.href !== href) {
       client.setQueryData(pageKey(settled.href), settled);
       settle(settled.href);
@@ -167,11 +176,13 @@ export function App() {
   useScroll(href, loading ? undefined : drawn);
 
   useEffect(() => {
-    if (!model) return;
+    if (!model || !drawn) return;
     document.title = model.title === 'Vantage' ? model.title : `${model.title} · Vantage`;
-    pageShown(model.view.kind, first.current);
+    if (reported.current === drawn) return;
+    reported.current = drawn;
+    pageShown(model.view.kind, first.current, performance.now() - asked.current);
     first.current = false;
-  }, [model]);
+  }, [model, drawn]);
 
   useEffect(() => {
     const size = (): void => setWide(innerWidth > WIDE);

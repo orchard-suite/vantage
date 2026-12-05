@@ -12,7 +12,7 @@ import { Hono, type Context } from 'hono';
 import { brandAsset, editorScript, engineScript, fontAsset, roadmapScript, viewerScript } from '@vantage/render';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
-import { mayCreateTeamWorkspace, memberWorkspaces, requireWorkspace, workspaceBySlug } from '../authz.ts';
+import { memberWorkspaces, requireWorkspace, workspaceBySlug } from '../authz.ts';
 import { mirrorView } from '../workspace-mirror.ts';
 import type { Principal } from '../auth/principal.ts';
 import { adminRoutes } from './admin-routes.ts';
@@ -22,32 +22,26 @@ import { firstRun } from './first-run.ts';
 import { headVersion } from '../documents/repo.ts';
 import { embedHtml, messageHtml, passcodeHtml, viewerHtml } from './html.ts';
 import { readerIdentity, homeDocuments, thumbnailArtifacts } from './home-data.ts';
-import type { PageAction } from './frame.ts';
-import type { HomeUser } from './home.ts';
 import { present, recordUrl, requireDecision } from '../decisions/read.ts';
 import { refOf, revisionsOf } from '../decisions/repo.ts';
 import { itemsOfRecord } from '../decisions/items.ts';
 import { listComments, mentionTokens, onRecord } from '../comments.ts';
-import { COMMENT_SCRIPT } from './record-page.ts';
 import { shakenByRuling } from '../tracking/shaken.ts';
 import { mayRule, waits } from '../decisions/rule.ts';
 import { isAgent, realUserId } from '../auth/principal.ts';
-import { RULE_SCRIPT, keysOf, recordMarkdown } from './decisions-page.ts';
-import { decisionBody } from './record-view.ts';
+import { keysOf, recordMarkdown } from './decisions-page.ts';
+import { recordView } from './record-view.ts';
 import { linksFor } from '../text/links.ts';
 import { decisionCitations } from '../decisions/backlinks.ts';
-import { appPage } from './frame.ts';
 import type { Viewing } from './view-as-banner.ts';
 import { viewablePeople } from '../auth/view-as.ts';
-import { frameWorkspaces } from './home.ts';
 import { isMine, spaceName } from './library.ts';
 import { workView } from './work-page.ts';
 import { VIEW_TEXT } from './list/display.ts';
-import { importHtml } from './import-page.ts';
-import { newDiagramHtml } from './new-page.ts';
+import { importView } from './import-page.ts';
+import { newView } from './new-page.ts';
 import { allowance } from '../revise/limits.ts';
 import { startExamples, starter, starterPicture } from './starters.ts';
-import { kitHtml } from './kit.ts';
 import { libraryRoutes } from './library-routes.ts';
 import { docRoutes } from './doc-page.ts';
 import { kindsIn } from '../tracking/kinds.ts';
@@ -61,12 +55,12 @@ import { homesRoutes } from './homes-routes.ts';
 import { openWork } from '../desk/held.ts';
 import { spacePages, recordsHref, recordListOrder } from './space-routes.ts';
 import { spacePage } from './room-page.ts';
-import { startsProjects } from './create.ts';
-import { recordSteps, stepsMark, STEP_SCRIPT } from './records-page.ts';
+import { startsProjects } from './create-model.ts';
+import { recordSteps } from './records-page.ts';
 import { personNotifications } from '../notify/notify.ts';
 import { deskModel, deskRoutes } from './desk-routes.ts';
-import { newProject, sendPage } from './app-page.ts';
-import { apiHtml } from './api-page.ts';
+import { newProject, sendPage, type PageAction } from './app-page.ts';
+import { apiView } from './api-page.ts';
 import { API_VERSION } from '../api/index.ts';
 import type { RouteDoc } from '../api/openapi.ts';
 import { csp } from './middleware.ts';
@@ -79,14 +73,9 @@ import { listMentions, userLabels } from '../mentions.ts';
 import { checkPasscode, resolveGuestLink } from '../guest.ts';
 import { cookieHeader, readCookie } from '../auth/session.ts';
 import { open, seal } from '../crypto.ts';
-import { readerTheme } from '../theme.ts';
-import { favoriteState } from '../favorites/repo.ts';
-import { keepsFavorites } from '../favorites/write.ts';
-import { agentSetup } from '../agents.ts';
 import { cardPicture } from './card-picture.ts';
 import { journalModel, journalView } from './journal-page.ts';
 import { spaceHead } from './space-head.ts';
-import { shellNav } from './shell-data.ts';
 import { keepsJournal } from '../journal/text.ts';
 
 export const GUEST_LIMIT = { requests: 120, windowMs: 60_000 };
@@ -97,21 +86,8 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   // A guest's viewer reads one entry per view of a large document, so entries have a limit of their own.
   const entryLimiter = createRateLimiter(GUEST_LIMIT.requests * 10, GUEST_LIMIT.windowMs);
   const secure = ctx.config.PUBLIC_URL.startsWith('https://');
-  const agents = agentSetup(ctx.config.PUBLIC_URL, ctx.config.AGENT_SETUP);
-  /** Who the sidebar shows as signed in, and what it offers them. */
-  const frameUser = async (p: Principal, desk?: number): Promise<HomeUser & { readonly admin: boolean }> => ({
-    id: p.userId,
-    ...(await readerIdentity(ctx.db, p)),
-    signOut: p.via === 'session',
-    admin: p.admin,
-    makesWorkspaces: await mayCreateTeamWorkspace(ctx.db, ctx.config.TEAM_WORKSPACES, p),
-    theme: readerTheme(p),
-    ...(keepsFavorites(p) ? { favorites: await favoriteState(ctx.db, p.orgId, p.userId) } : {}),
-    ...(p.viewAs ? { viewing: await viewing(p, p.viewAs.by) } : {}),
-    shell: await shellNav(ctx, p, desk),
-  });
+  const space = spacePages(ctx);
   /** The banner's model while an admin views as this person (VAN-2019). */
-  const space = spacePages(ctx, frameUser, agents);
   const viewing = async (p: Principal, by: string): Promise<Viewing> => ({ id: p.userId, ...(await readerIdentity(ctx.db, p)), people: await viewablePeople(ctx.db, p.orgId, by) });
 
   // The Library and search come first: they send the old addresses they replace on before the home and workspace pages draw.
@@ -233,44 +209,30 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       api: `/api/v1/decisions/${encodeURIComponent(refOf(row))}/comments`,
       shaken: await shakenByRuling(ctx, p, { id: row.id, ref: refOf(row), status: row.status, revision: !!row.revision }),
     };
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
-    const csrf = c.get('csrf');
-    const user = await frameUser(p);
-    const body = decisionBody(d!, workspace, links, await decisionCitations(ctx, p, refOf(row)), ruling, around);
     // J and K step through the records in the order the space's list draws them.
     const steps = recordSteps(await recordListOrder(ctx, p, workspace.slug, row.prefix), d!.ref);
+    const view = recordView(d!, workspace, links, await decisionCitations(ctx, p, refOf(row)), ruling, around, steps);
     const stepActs: PageAction[] = steps ? [...(steps.prev ? [{ label: 'Previous record (K)', icon: 'left' as const, href: steps.prev }] : []), ...(steps.next ? [{ label: 'Next record (J)', icon: 'right' as const, href: steps.next }] : [])] : [];
-    return c.html(appPage({ title: `${d!.ref} ${d!.title}`, actions: stepActs, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: workspace.slug }, node: `records:${row.prefix}`, agents, body: `${steps ? stepsMark(steps) : ''}${body}`, crumbs: [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${row.prefix} records`, href: recordsHref(workspace.slug, { registry: row.prefix }) }, { label: d!.ref }] }, `${ruling ? RULE_SCRIPT : ''}${COMMENT_SCRIPT}${steps ? STEP_SCRIPT : ''}`));
+    return sendPage(ctx, c, { title: `${d!.ref} ${d!.title}`, actions: stepActs, place: { kind: 'workspace', slug: workspace.slug }, node: `records:${row.prefix}`, crumbs: [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${row.prefix} records`, href: recordsHref(workspace.slug, { registry: row.prefix }) }, { label: d!.ref }], view: { kind: 'record', ...view } });
   });
 
-  app.route('/admin', adminRoutes(ctx, frameUser, agents));
+  app.route('/admin', adminRoutes(ctx));
   app.route('/', space.routes);
-  app.route('/', settingsRoutes(ctx, frameUser, agents));
-  app.route('/', workRoutes(ctx, agents));
-  app.route('/', floorRoutes(ctx, frameUser, agents));
-  app.route('/', flowRoutes(ctx, frameUser, agents));
-  app.route('/', conflictRoutes(ctx, frameUser, agents));
-  app.route('/', governanceRoutes(ctx, frameUser, agents));
-  app.route('/', homesRoutes(ctx, frameUser, agents));
+  app.route('/', settingsRoutes(ctx));
+  app.route('/', workRoutes(ctx));
+  app.route('/', floorRoutes(ctx));
+  app.route('/', flowRoutes(ctx));
+  app.route('/', conflictRoutes(ctx));
+  app.route('/', governanceRoutes(ctx));
+  app.route('/', homesRoutes(ctx));
   app.route('/', deskRoutes());
 
   app.get('/import/:workspace', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
-    const workspace = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const csrf = c.get('csrf');
-    return c.html(importHtml({
-      nonce: c.get('nonce'),
-      ...(csrf ? { csrf } : {}),
-      user: await frameUser(p),
-      workspace,
-      workspaces,
-      documents: await homeDocuments(ctx.dbRead, workspaces, p),
-      agents,
-    }));
+    const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
+    const view = importView(ws, p.userId);
+    return sendPage(ctx, c, { title: `Import into ${view.name}`, place: { kind: 'workspace', slug: ws.slug }, node: 'docs', crumbs: [{ label: view.name, href: `/w/${encodeURIComponent(ws.slug)}` }, { label: 'Import' }], view: { kind: 'import', ...view } });
   });
 
   // A new diagram: the reader's own space unless ?in= names another they edit.
@@ -284,18 +246,14 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const named = asked ? await requireWorkspace(ctx.db, p, asked, 'viewer').catch(() => undefined) : undefined;
     const workspace = (named?.role === 'author' ? named : undefined) ?? editable.find((w) => w.kind === 'personal' && w.owner_user_id === p.userId) ?? editable[0];
     if (!workspace) throw new HttpError(403, 'you cannot edit any workspace on this hub');
-    const csrf = c.get('csrf');
-    return c.html(newDiagramHtml({
-      nonce: c.get('nonce'),
-      ...(csrf ? { csrf } : {}),
-      user: await frameUser(p),
+    const view = newView({
+      userId: p.userId,
       workspace,
       workspaces,
-      documents: await homeDocuments(ctx.dbRead, workspaces, p),
       starter: starter(c.req.query('from')),
-      agents,
       describe: ctx.ai ? { models: await ctx.ai.models(), defaultModel: ctx.ai.defaultModel, allowance: await allowance(ctx.db, ctx.config, p.orgId, p.userId) } : undefined,
-    }));
+    });
+    return sendPage(ctx, c, { title: 'New diagram', place: { kind: 'other' }, view: { kind: 'new', ...view } });
   });
 
   // An example's card picture, drawn once per process. Signed in readers only, like the pages that show it.
@@ -328,27 +286,14 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     return c.body(new Uint8Array(bytes), 200, { 'content-type': 'image/svg+xml', 'cache-control': ASSET_CACHE });
   });
 
-  app.get('/api', async (c) => {
-    const p = c.get('principal');
-    if (!p) throw unauthorized();
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const csrf = c.get('csrf');
-    return c.html(apiHtml({
-      nonce: c.get('nonce'),
-      ...(csrf ? { csrf } : {}),
-      user: await frameUser(p),
-      workspaces,
-      documents: await homeDocuments(ctx.dbRead, workspaces, p),
-      agents,
-      publicUrl: ctx.config.PUBLIC_URL,
-      version: API_VERSION,
-      routes: apiReference,
-    }));
+  app.get('/api', (c) => {
+    if (!c.get('principal')) throw unauthorized();
+    return sendPage(ctx, c, { title: 'API', place: { kind: 'other' }, crumbs: [{ label: 'API' }], view: { kind: 'api', ...apiView(ctx.config.PUBLIC_URL, API_VERSION, apiReference) } });
   });
 
   app.get('/kit', (c) => {
     if (!c.get('principal')) throw unauthorized();
-    return c.html(kitHtml(c.get('nonce')));
+    return sendPage(ctx, c, { title: 'Interface kit', place: { kind: 'other' }, crumbs: [{ label: 'Interface kit' }], view: { kind: 'kit' } });
   });
 
   app.get('/viewer.js', (c) => c.body(viewerScript(), 200, { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=3600' }));
@@ -356,7 +301,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.get('/editor.js', (c) => c.body(editorScript(), 200, { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=3600' }));
   app.get('/roadmap.js', (c) => c.body(roadmapScript(), 200, { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=3600' }));
 
-  app.route('/', docRoutes(ctx, frameUser, agents, viewing, guestLimiter));
+  app.route('/', docRoutes(ctx, viewing, guestLimiter));
 
   const bundle = async (c: Context<HubEnv>, file: string | undefined): Promise<Response> => {
     const resolved = await resolveFile(ctx, c, file, guestLimiter, { recordGuestOpen: Boolean(file?.startsWith('g/')) });

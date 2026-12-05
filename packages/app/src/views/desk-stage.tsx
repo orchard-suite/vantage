@@ -6,6 +6,7 @@
  * back, n rules a conflict not one, r goes to the note, and Enter opens
  * the full page; none of them fires while the reader types.
  */
+import { typing } from '../lib/keys.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { Act, HistoryView, StageAt, StageView } from '../../../hub/src/web/desk-stage-model.ts';
 import { VERB, actBody, noteLabel, openWord, tickLabel } from '../../../hub/src/web/desk-stage-model.ts';
@@ -26,8 +27,6 @@ import { Time } from '../kit/time.tsx';
 const KEYS: Record<NonNullable<Act['key']>, string> = { a: 'A', d: 'D', n: 'N' };
 const cap = (w: string): string => w.charAt(0).toUpperCase() + w.slice(1);
 
-/** Whether a key press belongs to a field the reader types in. */
-export const typing = (t: EventTarget | null): boolean => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
 /** The stats and the chain from the reader's act to the milestone, or nothing when acting frees nothing. */
 function Why({ r }: { readonly r: DeskRow }) {

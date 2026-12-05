@@ -1,6 +1,6 @@
 /** A run is something you can read (VAN-3074): every agent event names its run, a run keeps its hand-out, and runs read the same as text, over HTTP, and on the Runs tab. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { pageModel, testApp } from '../testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { createAgent } from '../auth/agents.ts';
 import { HttpError } from '../http.ts';
@@ -174,14 +174,11 @@ describe('runs', () => {
     await claim(t.ctx, a, 'SW-1', undefined, 'c1', { name: 'Cache bundle', words: 'SW-1 first.', items: ['SW-1'] });
     await move(t.ctx, a, 'SW-1', { to: 'doing' }, 'm1');
     await finish(t.ctx, a, 'SW-1', { move: 'done', run: { summary: 'Cached the prices.', proof: ['12 tests'] } }, 'f1');
-    const one = await t.app.request('/runs/run-aaaa1111', { headers: me.headers });
-    expect(one.status).toBe(200);
-    const page = await one.text();
-    expect(page).toContain('<h1>Cache bundle</h1>');
-    expect(page).toContain('What it was handed');
-    expect(page).toContain('SW-1 first.');
-    expect(page).toContain('<code>12 tests</code>');
-    expect(page).toContain('href="/runs/run-bbbb2222"');
+    const one = (await pageModel(t, '/runs/run-aaaa1111', me.headers, 'run')).view;
+    expect(one.title).toBe('Cache bundle');
+    expect(one.handout?.words).toBe('SW-1 first.');
+    expect(one.proofs.map((x) => x.proof)).toEqual(['12 tests']);
+    expect(one.before).toBe('/runs/run-bbbb2222');
     expect((await t.app.request(`/w/${ws.slug}?tab=runs`, { headers: me.headers })).headers.get('location')).toBe(`/floor?space=${ws.slug}`);
     expect((await t.app.request('/runs/nothing-here', { headers: me.headers })).status).toBe(404);
   });

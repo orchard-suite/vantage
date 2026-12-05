@@ -1,6 +1,6 @@
 /** Who files into a space's request kind (VAN-2027): its members and the filers it names, every way in, and a filer opens nothing else. */
 import { describe, expect, test } from 'bun:test';
-import { headVersionOf, testApp } from './testing.ts';
+import { headVersionOf, spaceSettings, testApp } from './testing.ts';
 import { HttpError } from './http.ts';
 import { accessibleWorkspaces, memberWorkspaces } from './authz.ts';
 import { documentReaders } from './mentions.ts';
@@ -85,7 +85,7 @@ describe('filers', () => {
     // The Members page and the API list the filer beside the members.
     const roster = (await t.json(`/api/v1/workspaces/${slug}`, { headers: ada.headers })).body['grants'] as { role: string; subject_id: string }[];
     expect(roster.find((g) => g.subject_id === bob.principal.userId)?.role).toBe('filer');
-    expect(await (await t.app.request(`/settings/spaces/${slug}`, { headers: ada.headers })).text()).toContain('Can file requests');
+    expect((await spaceSettings(t, slug, ada.headers)).members?.roles).toContain('filer');
   });
 
   test('a subject holds one role: a filer and a grant take each other\'s place, and an invite never lowers one', async () => {

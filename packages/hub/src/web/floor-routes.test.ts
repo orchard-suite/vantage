@@ -1,6 +1,8 @@
 /** The Floor's pages (VAN-5017): the Floor, the agents list, an agent, its delegation editor, a run, and the old Runs addresses leading to the Floor. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { pageModel, testApp } from '../testing.ts';
+import type { ViewKind } from './views.ts';
+import type { FloorView } from './floor-page.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
@@ -34,94 +36,91 @@ async function seeded() {
   await grantStanding(t.ctx, me.principal, { agent: agent.id, scope: 'shop', policy: ['file', 'link'], never: ['close'], ends: nextYear });
   const get = async (path: string, who = me) => {
     const r = await t.app.request(path, { headers: who.headers });
-    return { status: r.status, location: r.headers.get('location'), html: r.status === 200 ? await r.text() : '' };
+    return { status: r.status, location: r.headers.get('location') };
   };
-  return { t, me, other, ws, agent, get };
+  const page = <K extends ViewKind>(path: string, kind: K, who = me) => pageModel(t, path, who.headers, kind);
+  return { t, me, other, ws, agent, get, page };
 }
+
+const runIds = (v: FloorView): string[] => [...v.working, ...v.stopped].flatMap((g) => g.runs.map((r) => r.id));
 
 describe("the Floor's pages", () => {
   test('the Floor draws a card per run, grouped by agent, with the finished ones folded', async () => {
-    const { get } = await seeded();
-    const { html } = await get('/floor');
-    expect(html).toContain('<a class="rb" href="/floor" data-rail="floor" aria-current="page"');
-    expect(html).toContain('1 agent at work on 1 run. $2.40 spent.');
-    expect(html).toContain('class="fcard" data-run="run-a"');
-    expect(html).toContain('data-run-act="stop"');
-    expect(html).toContain('Finished today');
-    expect(html).toContain('Reads go through the cache.');
-    expect((await get('/floor?owner=me')).html).toContain('data-run="run-a"');
-    expect((await get('/floor?scope=shop')).html).toContain('data-run="run-a"');
-    expect((await get('/floor?scope=elsewhere')).html).toContain('No agent is at work here right now.');
+    const { page } = await seeded();
+    const floor = await page('/floor', 'floor');
+    expect(floor.place).toEqual({ kind: 'runs' });
+    const v = floor.view;
+    expect(v.sentence).toBe('1 agent at work on 1 run. $2.40 spent.');
+    expect(v.working.map((g) => [g.name, g.runs.map((r) => [r.id, r.claimed])])).toEqual([['shop · laptop-1', [['run-a', true]]]]);
+    expect(v.finished.map((r) => r.summary)).toEqual(['Reads go through the cache.']);
+    expect(runIds((await page('/floor?owner=me', 'floor')).view)).toEqual(['run-a']);
+    expect(runIds((await page('/floor?scope=shop', 'floor')).view)).toEqual(['run-a']);
+    const elsewhere = (await page('/floor?scope=elsewhere', 'floor')).view;
+    expect([runIds(elsewhere), elsewhere.filtered]).toEqual([[], true]);
   });
 
   test("the Program row holds only the programs the reader's own spaces sit under", async () => {
-    const { get, other } = await seeded();
-    const mine = (await get('/floor')).html;
-    expect(mine).toContain('href="/floor?scope=shop"');
-    expect(mine).not.toContain('href="/floor?scope=yard"');
-    const theirs = (await get('/floor', other)).html;
-    expect(theirs).not.toContain('scope=shop');
-    expect(theirs).not.toContain('<span>Program</span>');
+    const { page, other } = await seeded();
+    const mine = (await page('/floor', 'floor')).view;
+    expect(mine.programs.map((o) => o.href)).toEqual(['/floor', '/floor?scope=shop']);
+    expect((await page('/floor', 'floor', other)).view.programs).toEqual([]);
   });
 
   test('a reader who sees none of its items sees no run and no agent', async () => {
-    const { get, other, agent } = await seeded();
-    expect((await get('/floor', other)).html).not.toContain('data-run=');
-    expect((await get('/agents', other)).html).toContain('No agents yet.');
+    const { get, page, other, agent } = await seeded();
+    const v = (await page('/floor', 'floor', other)).view;
+    expect([runIds(v), v.finished]).toEqual([[], []]);
+    expect((await page('/agents', 'agents', other)).view.empty).toBe('No agents yet. Connect one from Account.');
     expect((await get(`/agents/${agent.id}`, other)).status).toBe(404);
   });
 
   test('the agents list and an agent page: what it holds, its runs, its spend, and its delegations', async () => {
-    const { get, agent } = await seeded();
-    const list = (await get('/agents')).html;
-    expect(list).toContain('shop · laptop-1');
-    expect(list).toContain('working, 1 run');
-    expect(list).toContain('$2.40');
-    expect((await get('/agents?status=idle')).html).toContain('No agent matches these filters.');
-    const page = (await get(`/agents/${agent.id}`)).html;
-    expect(page).toContain('Acts for ada');
-    expect(page).toContain('Stop all runs');
-    expect(page).toContain('class="ag-run"');
-    expect(page).toContain('<h4>Without asking</h4>');
-    expect(page).toContain('<h4>Never</h4>');
-    expect(page).toContain(`/agents/${agent.id}/delegations/1`);
+    const { page, agent } = await seeded();
+    const list = (await page('/agents', 'agents')).view;
+    expect(list.rows.map((r) => [r.name, r.statusText, r.month])).toEqual([['shop · laptop-1', 'working, 1 run', '$2.40']]);
+    expect((await page('/agents?status=idle', 'agents')).view.empty).toBe('No agent matches these filters.');
+    const v = (await page(`/agents/${agent.id}`, 'agent')).view;
+    expect(v.sub[0]).toStartWith('Acts for ada');
+    expect(v.stopAll).toEqual(['run-a']);
+    expect(v.runs.map((r) => r.id).sort()).toEqual(['run-a', 'run-b']);
+    expect(v.delegations.map((d) => [d.alone.length, d.never.length, d.edit])).toEqual([[2, 1, `/agents/${agent.id}/delegations/1`]]);
   });
 
   test('the delegation editor: one control per act, presets, and the plain words', async () => {
-    const { get, agent } = await seeded();
-    const edit = (await get(`/agents/${agent.id}/delegations/1`)).html;
-    expect(edit.match(/class="dg-act"/g)?.length).toBe(13);
-    expect(edit).toContain('data-name="act:close"');
-    expect(edit).toContain('data-preset="board"');
-    expect(edit).toContain('may file an item and link items without asking in Shop');
-    expect(edit).toContain('It may never close an item with no proof and no change for a stated time, not even by asking.');
+    const { get, page, agent } = await seeded();
+    const edit = (await page(`/agents/${agent.id}/delegations/1`, 'delegation')).view;
+    expect(edit.acts).toHaveLength(13);
+    expect(edit.presets.map((p) => p.id)).toContain('board');
+    expect(edit.fixed?.where).toBe('Shop');
+    expect([edit.stands.file, edit.stands.close, edit.stands.rule]).toEqual(['alone', 'never', 'ask']);
     // Agents may not rule by default, so ruling is held at Ask first.
-    expect(edit).toContain('Rules here keep decisions for people (by default)');
-    const fresh = (await get(`/agents/${agent.id}/delegations/new`)).html;
-    expect(fresh).toContain('value="scope:shop"');
-    expect(fresh).toContain('value="kind:SW"');
+    expect(edit.ruleLock).toBe('Rules here keep decisions for people (by default)');
+    const fresh = (await page(`/agents/${agent.id}/delegations/new`, 'delegation')).view;
+    expect(fresh.scopes.map((r) => r.value)).toContain('shop');
+    expect(fresh.kinds.map((r) => r.value)).toEqual(['SW']);
     expect((await get(`/agents/${agent.id}/delegations/9`)).status).toBe(404);
   });
 
   test('a run page: its steps folded, what it changed, and its proof', async () => {
-    const { get } = await seeded();
-    const { html } = await get('/runs/run-b');
-    expect(html).toContain('What it changed');
-    expect(html).toContain('class="rn-steps"');
-    expect(html).toContain('commit 4242abc');
-    const live = (await get('/runs/run-a')).html;
-    expect(live).toContain('github.com/example/shop, branch cache');
-    expect(live).toContain('data-run-act="stop"');
+    const { page } = await seeded();
+    const done = (await page('/runs/run-b', 'run')).view;
+    expect(done.items.map((i) => i.key.k)).toEqual(['SW-2']);
+    expect(done.steps.length).toBeGreaterThan(0);
+    expect(done.proofs.map((x) => x.proof)).toEqual(['commit 4242abc']);
+    expect(done.floor).toBeNull();
+    const live = (await page('/runs/run-a', 'run')).view;
+    expect(live.facts.where).toBe('github.com/example/shop, branch cache');
+    expect(live.floor?.claimed).toBe(true);
   });
 
   test('the old Runs addresses lead to the Floor with the same narrowing', async () => {
-    const { get, ws } = await seeded();
+    const { get, page, ws } = await seeded();
     expect(await get('/runs/~')).toMatchObject({ status: 301, location: '/floor' });
     expect(await get('/runs/estate')).toMatchObject({ status: 301, location: '/floor' });
     expect(await get(`/runs/${ws.slug}`)).toMatchObject({ status: 301, location: `/floor?space=${ws.slug}` });
     expect(await get('/runs/shop')).toMatchObject({ status: 301, location: '/floor?scope=shop' });
     expect(await get('/runs/shop?run=run-b')).toMatchObject({ status: 301, location: '/runs/run-b' });
     expect(await get(`/w/${ws.slug}?tab=runs`)).toMatchObject({ status: 301, location: `/floor?space=${ws.slug}` });
-    expect((await get(`/floor?space=${ws.slug}`)).html).toContain('data-run="run-a"');
+    expect(runIds((await page(`/floor?space=${ws.slug}`, 'floor')).view)).toEqual(['run-a']);
   });
 });

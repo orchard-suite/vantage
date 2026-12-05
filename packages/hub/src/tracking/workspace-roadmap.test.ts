@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { loadModelFromText } from '@vantage/model';
 import { loadStored } from '../documents/model.ts';
 import { agent } from '../mcp/testing.ts';
-import { pageModel, testApp, workPage } from '../testing.ts';
+import { pageModel, spaceSettings, testApp, workPage } from '../testing.ts';
 import { documentForm } from '../documents/form.ts';
 
 const OUTCOMES = `title: Outcomes
@@ -60,11 +60,9 @@ describe("a workspace's roadmap", () => {
   });
 
   test("lists a kind's definition under Settings, with its flow, never among the documents", async () => {
-    const { page } = await seeded();
-    const settings = await page('/settings/spaces/author');
-    expect(settings).toContain('Work types');
-    expect(settings).toContain('Open the flow editor');
-    expect(settings).toContain('/w/author/flow/SW');
+    const { t, me, page } = await seeded();
+    const kinds = (await spaceSettings(t, 'author', me.headers)).kinds?.list ?? [];
+    expect(kinds.map((k) => k.flow)).toContain('/w/author/flow/SW');
     const docs = await page('/w/author');
     expect(docs).not.toContain('Roadmaps and work');
     expect(docs).not.toContain('href="/w/author/shop-work"');

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { pageModel, testApp, type TestApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { GENERATE_TOOL, judge, splitPrompt, NOTES_MARK, unfence } from './generate.ts';
 import { validate } from '@vantage/server';
@@ -86,8 +86,8 @@ describe('diagrams from a description', () => {
     const admin = await t.bearer('boss', { admin: true });
     const usage = await t.json('/api/v1/admin/ai-usage', { headers: admin.headers });
     expect(usage.body['people']).toMatchObject([{ name: 'author', revisions: 0, generations: 1, total: 2400, models: [{ model: 'claude-test', kind: 'generate', requests: 1, total: 2400 }] }]);
-    const page = await (await t.app.request('/admin/revisions', { headers: admin.headers })).text();
-    expect(page).toContain('claude-test <span class="pill">drawn</span> 2.4k');
+    const use = (await pageModel(t, '/admin/revisions', admin.headers, 'admin-revisions')).view.use!;
+    expect(use.rows[0]?.models).toEqual([{ model: 'claude-test', kind: 'drawn', total: '2.4k' }]);
     await t.ctx.db.close();
   });
 
@@ -104,19 +104,15 @@ describe('diagrams from a description', () => {
     const t = await testApp();
     const me = await t.bearer('author');
     expect((await t.json('/api/v1/generate', { headers: me.headers })).body).toEqual({ enabled: false });
-    const html = await (await t.app.request('/new', { headers: me.headers })).text();
-    expect(html).not.toContain('id="new-describe"');
-    expect(html).toContain('src="/editor.js?v=');
+    expect((await pageModel(t, '/new', me.headers, 'new')).view.describe).toBeUndefined();
     await t.ctx.db.close();
   });
 
   test('the New page offers Describe it with the models and the allowance when the hub has a model API', async () => {
     const { t, headers } = await setup([]);
-    const html = await (await t.app.request('/new', { headers })).text();
-    expect(html).toContain('id="new-describe"');
-    const setup2 = JSON.parse(/<script type="application\/json" id="new-ai">(.*?)<\/script>/.exec(html)![1]!) as { models: string[]; allowance: { daily: number } };
-    expect(setup2.models).toEqual(['claude-test', 'gpt-test']);
-    expect(setup2.allowance.daily).toBe(5000);
+    const offered = (await pageModel(t, '/new', headers, 'new')).view.describe;
+    expect(offered?.models).toEqual(['claude-test', 'gpt-test']);
+    expect(offered?.allowance.daily).toBe(5000);
     await t.ctx.db.close();
   });
 });

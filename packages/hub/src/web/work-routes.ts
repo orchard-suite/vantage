@@ -16,7 +16,6 @@ import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import type { Principal } from '../auth/principal.ts';
-import type { AgentSetup } from '../agents.ts';
 import { accessibleWorkspaces, requireWorkspace } from '../authz.ts';
 
 import { maybe } from '../db/db.ts';
@@ -95,7 +94,7 @@ async function stopsFor(ctx: AppContext, p: Principal, f: Found): Promise<string
   return (await maybe<{ email: string | null }>(ctx.dbRead, 'select email from users where id = $1', [c.userId]))?.email ?? undefined;
 }
 
-export function workRoutes(ctx: AppContext, agents: AgentSetup): Hono<HubEnv> {
+export function workRoutes(ctx: AppContext): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
   // One approval that waits on the reader in another system (VAN-5013), as last read.

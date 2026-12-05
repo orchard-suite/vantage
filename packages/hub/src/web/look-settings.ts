@@ -1,5 +1,5 @@
 /**
- * The look of Settings and Admin (settings-nav.ts and the pages beside it):
+ * The look of Settings and Admin, as the app draws them:
  * the one nav and the body beside it, sections of rows with a label and a
  * control, the theme picks with a preview in each look, sample rows, tables
  * that fold to cards on a phone, the admin overview's panels and bars, and

@@ -8,7 +8,7 @@ import { documentFollowing } from '../identity/documents.ts';
 import type { Context } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
-import { requireWorkspace, type AccessibleWorkspace } from '../authz.ts';
+import { type AccessibleWorkspace } from '../authz.ts';
 import { documentById, type DocumentRow } from '../documents/repo.ts';
 import { checkPasscode, recordOpen, resolveGuestLink, type GuestLinkRow } from '../guest.ts';
 import { badRequest, forbidden, notFound } from '../http.ts';
