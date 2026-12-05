@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.181.0](https://github.com/orchard-suite/vantage/compare/v4.180.0...v4.181.0) (2026-12-05)
+
+### Features
+
+* **vantage:** draw terminal colors in code blocks ([817dd95](https://github.com/orchard-suite/vantage/commit/817dd959609fbeabea2974ac127fb5ba20688721))
+
+### Bug Fixes
+
+* **vantage:** an approval reads well on a phone ([0ca3a27](https://github.com/orchard-suite/vantage/commit/0ca3a27df46985a30d62d375bbedde2248fc2830))
+
 ## [4.180.0](https://github.com/orchard-suite/vantage/compare/v4.179.1...v4.180.0) (2026-12-05)
 
 ### Features
