@@ -26,7 +26,7 @@ import { present, requireDecision, requireRegistry, toRegistry } from './read.ts
 import { ulid } from './ulid.ts';
 import { recordPeople, scopeOwner, workspaceScope, writerName } from './owner.ts';
 import { indexRecord, resolvePending } from './citations.ts';
-import { rebuildNow, rebuildStandards } from '../standards/publish.ts';
+import { rebuildFor, rebuildNow } from '../standards/publish.ts';
 import { standardSetting } from '../standards/setting.ts';
 import { checkStanding, inheritInputs, resolveInherits, bindingOf } from '../standards/inherit.ts';
 import { dayOf } from '../day.ts';
@@ -142,7 +142,7 @@ export async function remember(ctx: AppContext, tx: Db, p: Principal, rowId: str
   await addRevision(tx, { orgId: p.orgId, decisionId: rowId, snapshot, message, authorUserId: p.userId, surface: p.surface });
   await audit(tx, ctx.log, { orgId: p.orgId, who: whoOf(p), what, surface: p.surface, target: `decision:${rowId}`, details: { ref: refOf(row), message, ...details } });
   // An acceptance and the edition it changes land together (VAN-3018).
-  await rebuildStandards(ctx, tx, p.orgId, whoOf(p));
+  await rebuildFor(ctx, tx, p.orgId, whoOf(p), [rowId]);
 }
 
 /** Refuses a position whose binding word or binds are not on the estate's lists, or that claims a topic the tree hands its workspace nowhere (VAN-3075). */

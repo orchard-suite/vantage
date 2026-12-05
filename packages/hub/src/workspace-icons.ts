@@ -11,6 +11,7 @@ import type { Db } from './db/db.ts';
 import type { Surface } from './audit.ts';
 import { audit } from './audit.ts';
 import { sha256Bytes } from './crypto.ts';
+import { getMany } from './blob/blob.ts';
 import { badRequest, notFound } from './http.ts';
 import { listDocuments } from './documents/repo.ts';
 import { enqueueDraw } from './worker/jobs.ts';
@@ -61,11 +62,12 @@ export async function listWorkspaceIcons(db: Db, workspaceId: string): Promise<W
 export async function workspaceIconMap(ctx: AppContext, orgId: string, workspaceId: string): Promise<{ icons: Record<string, string>; key: string }> {
   const icons: Record<string, string> = {};
   const rows = await listWorkspaceIcons(ctx.db, workspaceId);
-  for (const r of rows) {
-    const data = await ctx.blob.get(iconKey(orgId, r.hash));
+  const read = await getMany(ctx.blob, rows.map((r) => iconKey(orgId, r.hash)));
+  rows.forEach((r, i) => {
+    const data = read[i];
     if (data) icons[r.id] = pictureIcon(dataUrl(r.content_type, data));
     else ctx.log.warn('icons.missing', { workspaceId, id: r.id, hash: r.hash });
-  }
+  });
   return { icons, key: rows.map((r) => `${r.id}=${r.hash}`).join(',') };
 }
 

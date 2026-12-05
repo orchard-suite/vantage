@@ -24,7 +24,7 @@ import { badRequest } from '../http.ts';
 import { loadStored, loadedBindDetail, loadedSources, type BindDetail, type ImportMap } from './model.ts';
 import { mergeYaml, unifiedDiff } from './merge.ts';
 import { versionById, type DocumentRow, type VersionRow } from './repo.ts';
-import { enqueueDraw } from '../worker/jobs.ts';
+import { enqueueDraw, enqueueDraws } from '../worker/jobs.ts';
 import { queueStalePass } from '../jobs/stale-queue.ts';
 import { DOC_CHANNEL_PREFIX } from '../worker/artifacts.ts';
 import { keptAttachments, overlayAttachments, type Attachment } from './assets.ts';
@@ -34,7 +34,7 @@ import { contractFailures, contractHolders, holdContracts } from './contracts.ts
 import { brokenLinks, indexLinks, linkedDocuments, linkingDocuments, strandedItems, type BrokenLink, type StrandedLink } from './links.ts';
 import { registerKind } from '../tracking/register.ts';
 import { indexSeams, SPINE } from '../conflicts/seams.ts';
-import { rebuildStandards } from '../standards/publish.ts';
+import { rebuildFor } from '../standards/publish.ts';
 import { checkDocument, refuseErrors } from './check.ts';
 import { addressHeld, syncParts } from '../identity/things.ts';
 import { checkStewards, indexGlossary } from '../glossary/store.ts';
@@ -203,11 +203,11 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     // Those who follow a bundle that holds it hear of the change, once a burst of saves settles (VAN-3049).
     await queueBundleNotices(tx, { id: doc.id, org_id: input.orgId, workspace_id: doc.workspace_id });
     phases.lap('head');
-    const moved = await indexDocument(tx, input.orgId, doc.id, id, facts.cites);
+    const { moved, pageCited } = await indexDocument(tx, input.orgId, doc.id, id, facts.cites);
     // A spine's seams are what an approved item's records sit on (VAN-3111).
     if (doc.slug === SPINE) await indexSeams(ctx, tx, input.orgId, doc.workspace_id);
     // A page that cites a line is one of its procedures: the editions that carry it follow the save.
-    await rebuildStandards(ctx, tx, input.orgId, input.who);
+    await rebuildFor(ctx, tx, input.orgId, input.who, pageCited);
     phases.lap('citations');
     // A kind block makes the document a kind the hub enforces; a save that would break one saves nothing.
     await registerKind(tx, { orgId: input.orgId, workspaceId: input.workspaceId, documentId: doc.id, versionId: id, doc: facts.kindDocument, writer: input.writer });
@@ -226,9 +226,9 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     // A box that says something new, or a seam of the spine, can move what approved work rests on (VAN-3111).
     await queueStalePass(tx, input.orgId);
     // A page elsewhere that reads this document draws again; a view whose digest stays the same is taken as it was.
-    for (const other of await linkingDocuments(tx, doc.id)) await enqueueDraw(tx, { orgId: input.orgId, kind: 'overlay', documentId: other, payload: { reason: 'a document it names changed' } });
+    await enqueueDraws(tx, { orgId: input.orgId, kind: 'overlay', documentIds: await linkingDocuments(tx, doc.id), payload: { reason: 'a document it names changed' } });
     // A diagram this one's pages name reads them for its docs contract, so its notes are worked out again.
-    for (const other of await linkedDocuments(tx, doc.id)) await enqueueDraw(tx, { orgId: input.orgId, kind: 'overlay', documentId: other, payload: { reason: 'a page that names it changed' } });
+    await enqueueDraws(tx, { orgId: input.orgId, kind: 'overlay', documentIds: await linkedDocuments(tx, doc.id), payload: { reason: 'a page that names it changed' } });
     // Open viewers hear of the save as it commits, and lay the new version out themselves while the hub draws it.
     await tx.notify(channelName(DOC_CHANNEL_PREFIX, doc.id), JSON.stringify({ versionId: id, saved: true }));
     await audit(tx, log, { orgId: input.orgId, who: input.who, what: 'document.save', surface: input.surface, target: `document:${doc.id}`, details: { versionId: id, merged, message: input.message ?? '', diagnostics: facts.diagnostics } });

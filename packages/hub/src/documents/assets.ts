@@ -14,6 +14,7 @@ import { LayeredIconSource, MapAssetSource, fileTypeOf, modelResources, type Res
 import { defaultIcons } from '@vantage/server';
 import type { AppContext } from '../context.ts';
 import { sha256Bytes } from '../crypto.ts';
+import { getMany } from '../blob/blob.ts';
 import { badRequest } from '../http.ts';
 import { workspaceIconMap, workspaceIcons } from '../workspace-icons.ts';
 import type { ResourceData } from '../render/resources.ts';
@@ -95,13 +96,23 @@ export function decodeAssets(encoded: Readonly<Record<string, string>> | undefin
 
 /** The version's files, read from the blob store. A missing blob is left out; validation reports the file as missing. */
 export async function readAttachments(ctx: Pick<AppContext, 'blob' | 'log'>, orgId: string, attachments: readonly Attachment[]): Promise<Record<string, Uint8Array>> {
-  const out: Record<string, Uint8Array> = {};
-  for (const a of attachments) {
-    const data = await ctx.blob.get(assetKey(orgId, a.hash));
-    if (data) out[a.path] = data;
-    else ctx.log.warn('assets.missing', { orgId, path: a.path, hash: a.hash });
-  }
-  return out;
+  return (await readEachAttachments(ctx, orgId, [attachments]))[0]!;
+}
+
+/** Several versions' files, each by path, read from the blob store together. */
+export async function readEachAttachments(ctx: Pick<AppContext, 'blob' | 'log'>, orgId: string, lists: readonly (readonly Attachment[])[]): Promise<Record<string, Uint8Array>[]> {
+  const all = lists.flat();
+  const read = await getMany(ctx.blob, all.map((a) => assetKey(orgId, a.hash)));
+  let at = 0;
+  return lists.map((attachments) => {
+    const out: Record<string, Uint8Array> = {};
+    for (const a of attachments) {
+      const data = read[at++];
+      if (data) out[a.path] = data;
+      else ctx.log.warn('assets.missing', { orgId, path: a.path, hash: a.hash });
+    }
+    return out;
+  });
 }
 
 /**

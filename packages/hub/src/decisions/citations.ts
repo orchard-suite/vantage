@@ -125,19 +125,29 @@ export async function pageBytes(ctx: Pick<AppContext, 'blob' | 'log'>, orgId: st
   return readAttachments(ctx, orgId, attachments.filter((a) => /\.md$/i.test(a.path)));
 }
 
-/** Indexes a document's head version in place of what it held before; answers the citations that name a moved record by an old number. */
-export async function indexDocument(db: Db, orgId: string, documentId: string, versionId: string, cites: readonly Cite[]): Promise<MovedCitation[]> {
+export interface IndexedDocument {
+  /** The citations that name a moved record by an old number. */
+  readonly moved: MovedCitation[];
+  /** Every record a page of the document cited before this version or cites in it. */
+  readonly pageCited: string[];
+}
+
+/** Indexes a document's head version in place of what it held before. */
+export async function indexDocument(db: Db, orgId: string, documentId: string, versionId: string, cites: readonly Cite[]): Promise<IndexedDocument> {
   const rows = await resolveAll(db, orgId, cites);
-  await db.query("delete from links where source_id = $1 and rel = 'cites'", [documentId]);
+  const before = await db.query<{ target_id: string | null; place_kind: string }>("delete from links where source_id = $1 and rel = 'cites' returning target_id, place_kind", [documentId]);
   await insertRows(db, orgId, { documentId, versionId }, rows);
   await db.query('update documents set cites_version_id = $2 where id = $1', [documentId, versionId]);
-  return moved(rows);
+  const pageCited = new Set<string>();
+  for (const r of before) if (r.place_kind === 'page' && r.target_id) pageCited.add(r.target_id);
+  for (const r of rows) if (r.cite.kind === 'page' && r.target) pageCited.add(r.target.id);
+  return { moved: moved(rows), pageCited: [...pageCited] };
 }
 
 /** Indexes one version of a document from its text: the YAML, its imports, and its pages. */
 export async function indexVersion(ctx: IndexContext, db: Db, v: { orgId: string; documentId: string; versionId: string; yaml: string; imports: ImportMap; attachments: readonly Attachment[] }): Promise<MovedCitation[]> {
   const model = loadStored(v.yaml, v.imports).model;
-  return indexDocument(db, v.orgId, v.documentId, v.versionId, documentCites(model, await pageBytes(ctx, v.orgId, v.attachments)));
+  return (await indexDocument(db, v.orgId, v.documentId, v.versionId, documentCites(model, await pageBytes(ctx, v.orgId, v.attachments)))).moved;
 }
 
 /** Indexes a record's body and Related in place of what it held before. Related is kept by id, so it is indexed in the machine form. */

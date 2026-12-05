@@ -20,6 +20,24 @@ export interface BlobStore {
   ping(): Promise<void>;
 }
 
+/** How many objects one caller reads from the store at once. */
+const READS_AT_ONCE = 16;
+
+/**
+ * Several objects, in the order of their keys, read a few at a time: forty
+ * files wait on a few round trips to the store, not forty. A missing object
+ * reads as undefined.
+ */
+export async function getMany(blob: Pick<BlobStore, 'get'>, keys: readonly string[]): Promise<(Uint8Array | undefined)[]> {
+  const out: (Uint8Array | undefined)[] = new Array(keys.length);
+  let next = 0;
+  const reader = async (): Promise<void> => {
+    for (let i = next++; i < keys.length; i = next++) out[i] = await blob.get(keys[i]!);
+  };
+  await Promise.all(Array.from({ length: Math.min(READS_AT_ONCE, keys.length) }, reader));
+  return out;
+}
+
 /** Keys are hash-shaped path segments only; anything else is a bug upstream. */
 export function assertKey(key: string): void {
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*(\/[a-zA-Z0-9._-]+)*$/.test(key) || key.includes('..')) throw new Error(`invalid blob key: ${key}`);

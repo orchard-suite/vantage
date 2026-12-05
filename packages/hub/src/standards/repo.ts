@@ -120,6 +120,22 @@ export async function hasStandards(db: Db, orgId: string): Promise<boolean> {
   return row?.any ?? false;
 }
 
+/**
+ * Whether any of these records is a line, or was one an edition published:
+ * a write that touches none of them changes no standard, so it builds none.
+ */
+export async function linesAmong(db: Db, orgId: string, records: readonly string[]): Promise<boolean> {
+  if (!records.length) return false;
+  const row = await maybe<{ any: boolean }>(
+    db,
+    `select exists (select 1 from decisions where org_id = $1 and id = any($2::text[]) and position is not null)
+         or exists (select 1 from standard_editions e cross join unnest($2::text[]) r(id)
+                     where e.org_id = $1 and e.state = 'published' and e.body->'lines' @> jsonb_build_array(jsonb_build_object('record', r.id))) as any`,
+    [orgId, records],
+  );
+  return row?.any ?? false;
+}
+
 interface EditionRow {
   readonly scope: string;
   readonly version: number;

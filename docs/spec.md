@@ -1869,9 +1869,13 @@ by hand, and published in editions (VAN-3018). The code is
   carries, each with its path; a record that reaches twice keeps its
   nearest path. Lines group by area, the record's category name. Packs
   reach down the same way. Every write that can change a build rebuilds
-  every scope, parents first: a record (in its own transaction), the tree,
-  a workspace's scope or state, a registry's categories or workspace, the
-  settings, or a page that cites a line.
+  every scope, parents first: the tree, a workspace's scope or state, a
+  registry's categories or workspace, the settings, a record that is a
+  line or was one (in its own transaction), or a save of a document
+  whose pages cite a line before or after it. A record or a document that
+  touches no line builds nothing. A build writes an edition only where
+  one changes: an edition that waits for its steward, the same as the
+  build would write, stays as it is.
 - **Editions** (`standard_editions`). A version per scope counting from 1,
   a SHA-256 hash over the body (lines, packs, exceptions, pages), a change
   list against the last, and a manifest (scope, name, kind, steward, the
@@ -2163,6 +2167,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Desk, a space's page, an item's page, or a document's page sends more
   statements than its budget, or one statement twice with the same
   values.
+- **A write costs what changed.** A document save reads the other
+  documents its pages name, and their files, in a few statements and
+  together, however many it names; a version's files and a workspace's
+  icons come from the blob store several at a time; the draws it queues
+  for the documents that name it are one statement. A patch of one line
+  sends as many statements on a document of twenty pages as on one of
+  two, and a test holds a write and a patch to a statement budget.
 - **One commit point.** Content commits in its owner; state commits in
   the hub. A submit is a saved, numbered, unchanging revision and then
   one keyed call to the hub. Every write carries an idempotency key. The

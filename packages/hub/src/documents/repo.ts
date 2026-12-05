@@ -83,6 +83,18 @@ export async function documentBySlug(db: Db, workspaceId: string, slug: string):
   return d && { ...d };
 }
 
+/** The documents these slugs name in a workspace, by slug, in one statement. */
+export async function documentsBySlug(db: Db, workspaceId: string, slugs: readonly string[]): Promise<Map<string, DocumentRow>> {
+  if (!slugs.length) return new Map();
+  return new Map((await db.query<DocumentRow>(`${DOC} where workspace_id = $1 and slug = any($2::text[])`, [workspaceId, slugs])).map((d) => [d.slug, d]));
+}
+
+/** Versions by id, in one statement. */
+export async function versionsById(db: Db, ids: readonly string[]): Promise<Map<string, VersionRow>> {
+  if (!ids.length) return new Map();
+  return new Map((await db.query<VersionRow>('select * from versions where id = any($1::text[])', [ids])).map((v) => [v.id, v]));
+}
+
 export async function documentById(db: Db, id: string): Promise<DocumentRow | undefined> {
   return maybe<DocumentRow>(db, `${DOC} where id = $1`, [id]);
 }

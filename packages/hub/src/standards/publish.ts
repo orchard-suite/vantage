@@ -14,7 +14,7 @@ import type { Principal } from '../auth/principal.ts';
 import { audit } from '../audit.ts';
 import { badRequest, forbidden, HttpError } from '../http.ts';
 import { actsFor } from './steward.ts';
-import { stewardOf } from '../tracking/owner.ts';
+import { stewardsOf } from '../tracking/owner.ts';
 import { listScopes, type Scope } from '../scopes/repo.ts';
 import { lineHomes } from '../scopes/topics.ts';
 import { scopeSetting } from '../scopes/setting.ts';
@@ -23,8 +23,8 @@ import { assemble, byFacet, chainOf, changesOf, hashBody, ownPart, passedDown, w
 import { fileChecks, type Filing } from './checks.ts';
 import { exceptionRefs, inForceExceptions, pinsFor, staleRules } from './exceptions.ts';
 import { machineGate, type GateFacts } from './gate.ts';
-import { bindingKey, EMPTY_BODY, ESTATE, scopeKey, scopeName, type EditionBody, type EditionState, type Manifest, type PackPin, type ScopeKey, type StandardLine } from './model.ts';
-import { citingPages, clearNext, hasStandards, latestEditions, lockStandards, markingRecords, openConflicts, ownLines, publishPending, teamWorkspaces, workspacePairs, writeEdition } from './repo.ts';
+import { bindingKey, EMPTY_BODY, ESTATE, scopeKey, scopeName, type Edition, type EditionBody, type EditionState, type Manifest, type PackPin, type ScopeKey, type StandardLine } from './model.ts';
+import { citingPages, clearNext, hasStandards, latestEditions, linesAmong, lockStandards, markingRecords, openConflicts, ownLines, publishPending, teamWorkspaces, workspacePairs, writeEdition } from './repo.ts';
 import { standardSetting } from './setting.ts';
 import { queueStalePass } from '../jobs/stale-queue.ts';
 
@@ -46,6 +46,12 @@ export function linesDown(parent: ScopeKey, rules: ScopeKey, effective: Readonly
   const fromRules = passedDown(rules, effective.get(rules) ?? EMPTY_BODY);
   const house = (l: StandardLine): boolean => !isDomainLine(l) && l.from !== '';
   return { lines: [...fromParent.lines.filter((l) => !house(l)), ...fromRules.lines.filter(house)], packs: fromRules.packs };
+}
+
+/** Whether the edition that waits is this one already, so writing it again would change nothing. */
+function waits(edition: Edition | undefined, wanted: Pick<Edition, 'state' | 'version' | 'hash' | 'manifest' | 'problems'>): boolean {
+  if (!edition) return false;
+  return edition.state === wanted.state && edition.version === wanted.version && edition.hash === wanted.hash && Bun.deepEquals(edition.manifest, wanted.manifest) && Bun.deepEquals(edition.problems, wanted.problems);
 }
 
 /** Each scope after its parent and the scope it takes house lines from, so both editions are built first. */
@@ -143,6 +149,7 @@ export async function rebuildStandards(ctx: Pick<AppContext, 'log'>, tx: Db, org
       builds_on: [...new Set([...(parent !== undefined ? [parent] : []), ...(rules !== undefined && rules !== parent ? [rules] : []), ...facet.map((l) => l.path[0]!)])].filter((k) => versions.has(k)).map((k) => ({ scope: scopeName(k), version: versions.get(k)! })),
     };
     const write = async (state: EditionState, b: EditionBody, base: EditionBody, version: number, problems: readonly string[]): Promise<void> => {
+      if (state !== 'published' && waits(next.get(key), { state, version, hash: await hashBody(b), manifest, problems })) return;
       await writeEdition(tx, orgId, { scope: key, version, state, hash: await hashBody(b), body: b, manifest, changes: changesOf(base, b), problems, by });
       out.push({ scope: scopeName(key), version, state });
     };
@@ -198,6 +205,7 @@ export async function rebuildStandards(ctx: Pick<AppContext, 'log'>, tx: Db, org
     const problems = machineGate(body, facts);
     const version = (last?.version ?? 0) + 1;
     const state: EditionState = problems.length ? 'refused' : 'published';
+    if (state === 'refused' && waits(next.get(key), { state, version, hash, manifest, problems })) continue;
     await writeEdition(tx, orgId, { scope: key, version, state, hash, body, manifest, changes: changesOf(last?.body ?? EMPTY_BODY, body), problems, by });
     out.push({ scope: scopeName(key), version, state });
     if (state === 'published' && setting.checks) filings.push(...checksFor(key, version, last?.body ?? EMPTY_BODY, body, marking), ...staleFor(key, version, last?.body ?? EMPTY_BODY, body, byId));
@@ -241,7 +249,9 @@ function checksFor(key: ScopeKey, version: number, last: EditionBody, next: Edit
 async function heldScopes(db: Db, orgId: string, tree: readonly Scope[], gate: boolean): Promise<Set<ScopeKey>> {
   if (gate) return new Set<ScopeKey>(['', ...tree.map((s) => s.id)]);
   const out = new Set<ScopeKey>(['']);
-  for (const s of tree) if (!(await stewardOf(db, orgId, s.id))) out.add(s.id);  return out;
+  const stewards = await stewardsOf(db, orgId, tree.map((s) => s.id));
+  for (const s of tree) if (!stewards.get(s.id)) out.add(s.id);
+  return out;
 }
 
 /**
@@ -265,6 +275,16 @@ function staleFor(key: ScopeKey, version: number, last: EditionBody, next: Editi
     out.push({ subject: `exception-rules:${x.exception}`, cause: edition, title: `Set exceptions/${x.exception} right: ${line.ref} is no longer checked by ${stale.join(', ')}`, body: `exceptions/${x.exception} bends ${line.ref} on ${x.rules!.join(', ')}, and standard/${edition} lists ${line.position.checked_by.length ? line.position.checked_by.join(', ') : 'no rule'} in its checked_by. It bends ${stale.join(', ')} nowhere now.\n\nRead exceptions/${x.exception}. Revoke it and ask for one on the rules that check the line now, or set its line's checked_by back.`, records: [line.record], ...(steward ? { stewards: [steward] } : {}) });
   }
   return out;
+}
+
+/**
+ * Rebuilds when a write touched a line: a record that is one or was one,
+ * or a page that cites one before or after. Any other write leaves every
+ * standard as it stands, so it reads none of them.
+ */
+export async function rebuildFor(ctx: Pick<AppContext, 'log'>, tx: Db, orgId: string, by: string, records: readonly string[]): Promise<Built[]> {
+  if (!(await linesAmong(tx, orgId, records))) return [];
+  return rebuildStandards(ctx, tx, orgId, by);
 }
 
 /** Rebuilds in a transaction of its own, for a write that has none. */

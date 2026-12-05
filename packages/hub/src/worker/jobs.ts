@@ -129,6 +129,25 @@ export async function enqueueDraw(db: Db, job: { readonly orgId: string; readonl
   return row.id;
 }
 
+/** enqueueDraw for many documents in one statement: one draw of `kind` each, merged into a draw already queued as enqueueDraw merges it. */
+export async function enqueueDraws(db: Db, job: { readonly orgId: string; readonly kind: DrawKind; readonly documentIds: readonly string[]; readonly payload?: Record<string, unknown> }): Promise<void> {
+  const ids = [...new Set(job.documentIds)];
+  if (!ids.length) return;
+  const first = (kind: string): string => `case ${kind} when 'render' then 0 when 'overlay' then 1 else 2 end`;
+  const rows = await db.query<{ inserted: boolean }>(
+    `insert into jobs (id, org_id, kind, payload, run_at, max_attempts, dedupe_key)
+       select d.id, $1, $2, $3::jsonb || jsonb_build_object('documentId', d.document_id, 'head', true), now(), $4, d.dedupe_key
+         from unnest($5::text[], $6::text[], $7::text[]) as d(id, document_id, dedupe_key)
+       on conflict (dedupe_key) where state = 'queued' do update set
+         kind = case when ${first('excluded.kind')} < ${first('jobs.kind')} then excluded.kind else jobs.kind end,
+         payload = case when ${first('excluded.kind')} < ${first('jobs.kind')} then excluded.payload else jobs.payload end,
+         updated_at = now()
+       returning (xmax = 0) as inserted`,
+    [job.orgId, job.kind, JSON.stringify(job.payload ?? {}), DEFAULT_ATTEMPTS[job.kind], ids.map(() => randomId()), ids, ids.map(drawKey)],
+  );
+  if (rows.some((r) => r.inserted)) await wakeWorkers(db);
+}
+
 /** Enqueues the job and returns its id, or undefined when its schedule key was used or its dedupe key is already queued. */
 export async function enqueue(db: Db, job: NewJob): Promise<string | undefined> {
   const id = randomId();
