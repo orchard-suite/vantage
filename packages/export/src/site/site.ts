@@ -13,7 +13,7 @@
  * relative, opens its page.
  */
 import { createHash } from 'node:crypto';
-import { FAVICON, plainText, SITE_TEXT_LIMIT, tokenCss, type SiteEntry, type SiteIndex } from '@vantage/render';
+import { FAVICON, VIEWPORT, plainText, SITE_TEXT_LIMIT, tokenCss, type SiteEntry, type SiteIndex } from '@vantage/render';
 import { telemetryScript, type SiteTelemetry } from './telemetry.ts';
 
 export interface SiteWorkspace {
@@ -96,7 +96,7 @@ export function buildSite(input: SiteInput): SiteFile[] {
   add(`${assets}/engine.js`, 'text/javascript; charset=utf-8', input.engine);
   const telemetry = input.telemetry ? `<script>${telemetryScript(input.telemetry)}</script>` : '';
   const page = (o: { title: string; up: string; body: string; script?: string }): string =>
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${esc(o.title)}</title>${FAVICON}<style>${tokenCss('system')}${HOME_CSS}</style>${telemetry}</head><body>${o.body}${o.script ?? `<script src="${o.up}${assets}/site.js"></script>`}</body></html>`;
+    `<!doctype html><html lang="en"><head><meta charset="utf-8">${VIEWPORT}<title>${esc(o.title)}</title>${FAVICON}<style>${tokenCss('system')}${HOME_CSS}</style>${telemetry}</head><body>${o.body}${o.script ?? `<script src="${o.up}${assets}/site.js"></script>`}</body></html>`;
 
   const known = new Set(input.workspaces.map((w) => w.slug));
   const docs = input.documents.filter((d) => known.has(d.workspace));
@@ -149,7 +149,7 @@ export function buildSite(input: SiteInput): SiteFile[] {
     for (const d of mine) {
       const bundle = { ...(siteLinks(d.bundle, to) as SiteDocument['bundle']), site: { name: input.name, home: up || './', search: `${up}${site.search}`, workspace: { name: w === front ? input.name : w.name, url: './' } } };
       const json = JSON.stringify(bundle).replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
-      add(`${dirOf(w)}${d.slug}.html`, HTML, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${esc(d.title)} · ${esc(input.name)}</title>${d.description ? `<meta name="description" content="${attr(d.description)}">` : ''}${FAVICON}${telemetry}</head><body><div id="vantage"></div><script>window.__VANTAGE__=${json};</script><script src="${up}${assets}/site.js"></script></body></html>`);
+      add(`${dirOf(w)}${d.slug}.html`, HTML, `<!doctype html><html lang="en"><head><meta charset="utf-8">${VIEWPORT}<title>${esc(d.title)} · ${esc(input.name)}</title>${d.description ? `<meta name="description" content="${attr(d.description)}">` : ''}${FAVICON}${telemetry}</head><body><div id="vantage"></div><script>window.__VANTAGE__=${json};</script><script src="${up}${assets}/site.js"></script></body></html>`);
     }
   }
 

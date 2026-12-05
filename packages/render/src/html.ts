@@ -13,6 +13,14 @@ const SITE_DIST = join(import.meta.dir, '..', '..', 'viewer', 'dist', 'site.js')
 /** The color mark as an inline favicon, so no page asks the server for one; it reads down to 16px. */
 export const FAVICON = `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(markSvg(128).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))}">`;
 
+/**
+ * The one viewport every page sets. It fills the phone's width and never
+ * zooms in on its own: Safari on a phone zooms a page when a field smaller
+ * than 16px takes focus, and the fields here are smaller. A person can still
+ * pinch to zoom, which Safari keeps for reading.
+ */
+export const VIEWPORT = '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">';
+
 export function viewerScript(): string {
   if (!existsSync(VIEWER_DIST)) throw new Error(`viewer not built: expected ${VIEWER_DIST}; run \`bun run build\``);
   return readFileSync(VIEWER_DIST, 'utf8');
@@ -62,7 +70,7 @@ export function standaloneHtml(bundle: Record<string, unknown>, opts: { title?: 
   const title = opts.title ?? String(bundle['title'] ?? 'Vantage');
   // The engine is text the viewer starts a worker from, so the page never parses it unless no worker can run.
   const engine = bundle['kit'] || opts.refresh ? `<script type="text/plain" id="vantage-engine">${engineScript()}</script>` : '';
-  const head = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${escapeHtml(title)}</title>${FAVICON}</head><body><div id="vantage"></div><script>window.__VANTAGE__=${json};</script>${engine}`;
+  const head = `<!doctype html><html lang="en"><head><meta charset="utf-8">${VIEWPORT}<title>${escapeHtml(title)}</title>${FAVICON}</head><body><div id="vantage"></div><script>window.__VANTAGE__=${json};</script>${engine}`;
   if (!opts.refresh) return `${head}<script>${viewerScript()}</script></body></html>`;
   // Self-refreshing: ask the hub for a newer version first, with a short timeout, then boot the viewer either way.
   const r = opts.refresh;
@@ -71,7 +79,7 @@ export function standaloneHtml(bundle: Record<string, unknown>, opts: { title?: 
 }
 
 export function liveHtml(): string {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Vantage</title>${FAVICON}</head><body><div id="vantage"></div><script src="/viewer.js"></script></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">${VIEWPORT}<title>Vantage</title>${FAVICON}</head><body><div id="vantage"></div><script src="/viewer.js"></script></body></html>`;
 }
 
 function escapeHtml(s: string): string {

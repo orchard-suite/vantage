@@ -3,7 +3,7 @@
  * embed page per view. The sign in, passcode, device and message pages are
  * auth-pages.ts; the home page is home.ts, inside the app frame of frame.ts. Inline scripts carry the response nonce for the CSP.
  */
-import { FAVICON } from '@vantage/render';
+import { FAVICON, VIEWPORT } from '@vantage/render';
 import { shellCss } from './look.ts';
 import { HUB_VERSION } from '../version.ts';
 import { INSTALL_TAGS } from './install.ts';
@@ -25,7 +25,7 @@ function telemetryTag(nonce: string): string {
 
 /** A hub page: the shared head (title, icons, the install tags, the shell stylesheet, the browser telemetry), the body, and an optional nonce'd script. A light or dark `theme` is the reader's pick; without one the page follows their system. */
 export function page(title: string, body: string, nonce: string, script = '', theme?: 'light' | 'dark'): string {
-  return `<!doctype html><html lang="en"${theme ? ` data-theme="${theme}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${escapeHtml(pageTitle(title))}</title>${FAVICON}${INSTALL_TAGS}${telemetryTag(nonce)}<style>${shellCss()}</style></head><body>${body}${script ? `<script nonce="${nonce}">${script}</script>` : ''}</body></html>`;
+  return `<!doctype html><html lang="en"${theme ? ` data-theme="${theme}"` : ''}><head><meta charset="utf-8">${VIEWPORT}<title>${escapeHtml(pageTitle(title))}</title>${FAVICON}${INSTALL_TAGS}${telemetryTag(nonce)}<style>${shellCss()}</style></head><body>${body}${script ? `<script nonce="${nonce}">${script}</script>` : ''}</body></html>`;
 }
 
 /**
@@ -55,13 +55,13 @@ export function viewerBoot(file: string): string {
 /** The viewer's bare page, for a reader with no seat in the hub (a guest link); `extra` is markup laid over it, such as the view-as banner (VAN-2019). A signed in reader opens a document inside the frame (doc-page.ts). */
 export function viewerHtml(file: string, title: string, nonce: string, extra = ''): string {
   const boot = viewerBoot(file);
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${escapeHtml(pageTitle(title))}</title>${FAVICON}${INSTALL_TAGS}${telemetryTag(nonce)}</head><body><div id="vantage"></div>${extra}<script nonce="${nonce}">${boot}</script><script nonce="${nonce}" src="/viewer.js?v=${HUB_VERSION}"></script></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">${VIEWPORT}<title>${escapeHtml(pageTitle(title))}</title>${FAVICON}${INSTALL_TAGS}${telemetryTag(nonce)}</head><body><div id="vantage"></div>${extra}<script nonce="${nonce}">${boot}</script><script nonce="${nonce}" src="/viewer.js?v=${HUB_VERSION}"></script></body></html>`;
 }
 
 /** A read-only embed: the bundle is inlined with one view, no live reload, no fetches, no telemetry from the page it sits in. */
 export function embedHtml(bundle: Record<string, unknown>, nonce: string): string {
   const json = JSON.stringify(bundle).replace(/<\/script/gi, '<\\/script');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${escapeHtml(String(bundle['title'] ?? 'Vantage'))}</title>${FAVICON}</head><body><div id="vantage"></div><script nonce="${nonce}">window.__VANTAGE__=${json};</script><script nonce="${nonce}" src="/viewer.js?v=${HUB_VERSION}"></script></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">${VIEWPORT}<title>${escapeHtml(String(bundle['title'] ?? 'Vantage'))}</title>${FAVICON}</head><body><div id="vantage"></div><script nonce="${nonce}">window.__VANTAGE__=${json};</script><script nonce="${nonce}" src="/viewer.js?v=${HUB_VERSION}"></script></body></html>`;
 }
 
 export { deviceApproveHtml, messageHtml, oauthApproveHtml, passcodeHtml, signInHtml } from './auth-pages.ts';

@@ -14,7 +14,7 @@
  * recipe builds the same files again for a pull or a back.
  */
 import { buildSite, type SiteDocument, type SiteFile, type SiteWorkspace } from '@vantage/export';
-import { engineScript, siteScript, tokenCss } from '@vantage/render';
+import { engineScript, siteScript, tokenCss, VIEWPORT } from '@vantage/render';
 import type { Artifact, Producer, Publication, SiteOptions, Stamp } from '@vantage/publish';
 import type { AppContext } from '../context.ts';
 import { bundleReader, readerNarrowing, shownDocumentById, type Reader } from '../access/narrowing.ts';
@@ -198,7 +198,7 @@ export async function lessHeld(ctx: AppContext, bundle: BundleRow, from: SiteRec
 /** The one page a dark site shows at every address. */
 export function darkSite(name: string): SiteFile[] {
   const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(name)} is down</title><style>${tokenCss('system')}body{margin:0;font:16px/1.55 var(--font-ui,system-ui,sans-serif);color:var(--ink);background:var(--bg)}main{max-width:560px;margin:0 auto;padding:96px 20px}h1{font-size:26px;margin:0 0 8px}p{color:var(--muted)}</style></head><body><main><h1>${esc(name)} is down for now</h1><p>It will be back. Nothing here is gone for good.</p></main></body></html>`;
+  const page = `<!doctype html><html lang="en"><head><meta charset="utf-8">${VIEWPORT}<meta name="robots" content="noindex"><title>${esc(name)} is down</title><style>${tokenCss('system')}body{margin:0;font:16px/1.55 var(--font-ui,system-ui,sans-serif);color:var(--ink);background:var(--bg)}main{max-width:560px;margin:0 auto;padding:96px 20px}h1{font-size:26px;margin:0 0 8px}p{color:var(--muted)}</style></head><body><main><h1>${esc(name)} is down for now</h1><p>It will be back. Nothing here is gone for good.</p></main></body></html>`;
   const enc = new TextEncoder();
   const html = 'text/html; charset=utf-8';
   return [

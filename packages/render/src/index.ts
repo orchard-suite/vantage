@@ -11,7 +11,7 @@ export { fontCss, fontFiles, fontAsset, chromeFontCss } from './fonts.ts';
 export { titleBlockHeight, titleBlockSvg, type TitleBlock } from './title-block.ts';
 export { buildBundle, bundleDraw, bundleOf, kitForView, layoutKit, viewBundle, type BundleOptions, type Json } from './bundle.ts';
 export { Engine, type LayoutKit, type PictureRequest } from './engine.ts';
-export { standaloneHtml, liveHtml, viewerScript, engineScript, editorScript, roadmapScript, telemetryScript, siteScript, FAVICON, type RefreshOptions } from './html.ts';
+export { standaloneHtml, liveHtml, viewerScript, engineScript, editorScript, roadmapScript, telemetryScript, siteScript, FAVICON, VIEWPORT, type RefreshOptions } from './html.ts';
 export { contactSheet, type SheetItem } from './sheet.ts';
 export { tokenCss, themeSkins, plusTile, LIGHT, DARK, PATH_COLORS, BRAND, FONT, MONO, DISPLAY, type Surfaces, type Tone } from './tokens.ts';
 export { familyFor, kitCss, markSvg } from './kit.ts';
