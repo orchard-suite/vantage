@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.179.0](https://github.com/orchard-suite/vantage/compare/v4.178.0...v4.179.0) (2026-12-05)
+
+### Features
+
+* **vantage:** no notice sent from inside a write ([53b07b8](https://github.com/orchard-suite/vantage/commit/53b07b8c8d875fbd7de4db28fd3945e2c85d00e4))
+
 ## [4.178.0](https://github.com/orchard-suite/vantage/compare/v4.177.0...v4.178.0) (2026-12-05)
 
 ### Features
