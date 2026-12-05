@@ -5,6 +5,10 @@ import pkg from '../../../../package.json';
 import { replacedBy } from './library-routes.ts';
 import { libraryHref, libraryQuery } from './library-page.ts';
 import { prose } from './search-page.ts';
+import { PAGE_HEADER } from './app-paths.ts';
+import type { PageModel } from './app-page.ts';
+import type { FrameModel } from './frame-model.ts';
+import type { ViewKind, ViewOf } from './views.ts';
 
 let t: TestApp;
 let me: { headers: Record<string, string> };
@@ -12,6 +16,12 @@ let other: { headers: Record<string, string> };
 let mine: string;
 
 const page = async (path: string, headers = me.headers): Promise<string> => (await t.app.request(path, { headers })).text();
+/** A page's model, as the app asks for it. */
+const model = async <K extends ViewKind>(path: string): Promise<PageModel & { view: ViewOf<K> }> => {
+  const r = await t.app.request(path, { headers: { ...me.headers, [PAGE_HEADER]: '1' } });
+  expect(r.headers.get(PAGE_HEADER)).toBe('1');
+  return (await r.json()) as PageModel & { view: ViewOf<K> };
+};
 
 beforeAll(async () => {
   t = await testApp();
@@ -115,20 +125,30 @@ describe('the Library', () => {
 });
 
 describe('the search page', () => {
-  test('finds documents and spaces by name and text, by kind, in the frame', async () => {
-    const html = await page('/search?q=harbor');
-    expect(html).toContain('data-rail="search" aria-current="page"');
-    expect(html).toContain('Harbor map');
-    expect(html).toMatch(/Spaces 1/);
-    const docs = await page('/search?q=harbor&kind=docs');
-    expect(docs).toContain('Harbor map');
-    expect(docs).not.toMatch(/<li class="sr">[^]*?>Space</);
+  test('finds documents and spaces by name and text, by kind, as the Search place', async () => {
+    const found = await model<'search'>('/search?q=harbor');
+    expect(found.query).toBe('harbor');
+    expect(found.view.rows.map((r) => r.title)).toContain('Harbor map');
+    expect(found.view.rows.filter((r) => r.kind === 'spaces')).toHaveLength(1);
+    const docs = await model<'search'>('/search?q=harbor&kind=docs');
+    expect(docs.view.only).toBe('docs');
+    expect(docs.view.rows.map((r) => r.title)).toContain('Harbor map');
     // A text match says where it matched.
-    const text = await page('/search?q=lamps');
-    expect(text).toContain(`href="/w/${mine}/notes"`);
-    expect(text).toContain('<mark>');
-    expect(await page('/search?q=zzzz-nothing')).toContain('Nothing you can open matches');
-    expect(await page('/search')).toContain('Type what you are looking for.');
+    const text = await model<'search'>('/search?q=lamps');
+    expect(text.view.rows.map((r) => r.href)).toContain(`/w/${mine}/notes`);
+    expect(text.view.rows.some((r) => r.headline?.includes('<b>'))).toBe(true);
+    expect((await model<'search'>('/search?q=zzzz-nothing')).view.rows).toEqual([]);
+    expect((await model<'search'>('/search')).view.q).toBe('');
+  });
+
+  test('a browser opening the page gets the app with the page and the frame inside', async () => {
+    const r = await t.app.request('/search?q=harbor', { headers: { ...me.headers, accept: 'text/html' } });
+    expect(r.headers.get('content-type')).toContain('text/html');
+    const html = await r.text();
+    const boot = JSON.parse(/<script type="application\/json" id="vt-boot">([^<]*)<\/script>/.exec(html)![1]!) as { page: PageModel; frame: FrameModel };
+    expect(boot.page.view.kind).toBe('search');
+    expect(boot.frame.workspaces.map((w) => w.slug)).toContain(mine);
+    expect(html).toContain('<div id="root"></div>');
   });
 
   test('a document match reads as words, not YAML', () => {

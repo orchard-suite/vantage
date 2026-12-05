@@ -1,0 +1,211 @@
+/**
+ * The object grammar every page draws with (VAN-5017): the key chip, the
+ * ring and the seal, faces for people, agents, other systems and nobody, a
+ * space's tile, the mark tile and the page header. GRAMMAR.md says when to
+ * use each; the styles are the hub's (look-grammar.ts).
+ */
+import type { ReactNode } from 'react';
+import { familyFor } from '../../../render/src/kit.ts';
+import type { Row } from '../../../hub/src/tracking/read.ts';
+import { initials, nameOf, nameShow } from '../lib/people.ts';
+import { Icon, type IconName } from './icon.tsx';
+
+export type RingClass = Row['class'] | 'proposed';
+export type SealStatus = 'proposed' | 'accepted' | 'superseded' | 'deprecated' | 'declined';
+
+/** The status ring every list draws: a state's class, or a proposed record. */
+export const Ring = ({ cls }: { readonly cls: RingClass }) => <span className={`ring ${cls}`} aria-hidden="true" />;
+
+/** A record's seal: a diamond, so a decision never reads as a work item's ring. */
+export const Seal = ({ status }: { readonly status?: SealStatus }) => <span className={status ? `seal ${status}` : 'seal'} aria-hidden="true" />;
+
+/** What a key chip's hover card says: the thing's title, its mark, and a short line under it. */
+export interface KeyCard {
+  readonly title?: string;
+  readonly mark?: { readonly ring: RingClass } | { readonly seal: SealStatus };
+  readonly line?: string;
+}
+
+/** A key chip: the key in monospace, never broken, always a link; a key with no page links to the search for it. */
+export function KeyChip({ k, href, card }: { readonly k: string; readonly href?: string; readonly card?: KeyCard }) {
+  const to = href ?? `/search?q=${encodeURIComponent(k)}`;
+  const data = card?.title ? { 'data-card-title': card.title, ...(card.line ? { 'data-card-line': card.line } : {}), ...(card.mark ? { 'data-card-mark': 'ring' in card.mark ? `ring ${card.mark.ring}` : `seal ${card.mark.seal}` } : {}) } : {};
+  return (
+    <a className="key" href={to} {...data}>
+      {k}
+    </a>
+  );
+}
+
+export type FaceSize = 'sm' | 'md' | 'lg';
+const sized = (size: FaceSize): string => (size === 'md' ? '' : ` ${size}`);
+
+/** A person's round face: their initials on their family's tint, their name on hover. */
+export function PersonFace({ who, size = 'md' }: { readonly who: string; readonly size?: FaceSize }) {
+  const name = nameOf(who);
+  return (
+    <span className={`avatar face fam-${familyFor(name)}${sized(size)}`} title={name} role="img" aria-label={name}>
+      <span aria-hidden="true">{initials(name)}</span>
+    </span>
+  );
+}
+
+/** A person's face alone, in a row, their name on hover. */
+export function Face({ who }: { readonly who: string }) {
+  const name = nameOf(who);
+  return (
+    <span className={`avatar fam-${familyFor(name)}`} title={name} role="img" aria-label={name}>
+      <span aria-hidden="true">{initials(name)}</span>
+    </span>
+  );
+}
+
+/** An agent's two lowercase letters: the first two of its program word, "vantage on a laptop" is va. */
+export function agentLetters(label: string): string {
+  const word = label.trim().split(/[\s·@/:-]+/)[0] ?? '';
+  return (word.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2) || 'ag').toLowerCase();
+}
+
+/** An agent's square face with its two lowercase letters; a dot while it works. */
+export function AgentFace({ label, live = false, size = 'md' }: { readonly label: string; readonly live?: boolean; readonly size?: FaceSize }) {
+  return (
+    <span className={`ag-face fam-${familyFor(agentLetters(label))}${sized(size)}${live ? ' live' : ''}`} title={label} role="img" aria-label={label}>
+      <span aria-hidden="true">{agentLetters(label)}</span>
+    </span>
+  );
+}
+
+/** Another system (Orrery, GitHub, Jira, Dispatch): a square outline with two capitals. */
+export function SystemFace({ name, size = 'md' }: { readonly name: string; readonly size?: FaceSize }) {
+  return (
+    <span className={`sysface${sized(size)}`} title={name} role="img" aria-label={name}>
+      <span aria-hidden="true">{initials(name)}</span>
+    </span>
+  );
+}
+
+/** No one: a dashed empty face. */
+export const NobodyFace = ({ size = 'md' }: { readonly size?: FaceSize }) => <span className={`face-none${sized(size)}`} title="Nobody" aria-hidden="true" />;
+
+/** "Nobody", with its face: what a page says where no one owns or holds a thing. */
+export function Nobody({ size = 'sm' }: { readonly size?: FaceSize }) {
+  return (
+    <span className="who-line">
+      <NobodyFace size={size} />
+      <span className="nobody">Nobody</span>
+    </span>
+  );
+}
+
+/** A person with their face and name, as the reader asked people to read: full name, first name, or the face alone. */
+export function PersonLine({ who, size = 'sm' }: { readonly who: string; readonly size?: FaceSize }) {
+  const name = nameOf(who);
+  const show = nameShow();
+  return (
+    <span className="who-line">
+      <PersonFace who={who} size={size} />
+      {show === 'face' ? <span className="sr-only">{name}</span> : <span>{show === 'first' ? (name.split(/\s+/)[0] ?? name) : name}</span>}
+    </span>
+  );
+}
+
+/** A person in a rail: their face and the name they go by, the address on hover. */
+export function PersonRail({ who }: { readonly who: string }) {
+  const name = nameOf(who);
+  return (
+    <span className="rl-who" title={who}>
+      <span className={`avatar fam-${familyFor(name)}`} aria-hidden="true">
+        {initials(name)}
+      </span>
+      <span>{name}</span>
+    </span>
+  );
+}
+
+/** A space's tile: its first letter on its family's tint. */
+export function SpaceTile({ slug, name }: { readonly slug: string; readonly name: string }) {
+  return (
+    <span className={`spacetile fam-${familyFor(slug)}`} aria-hidden="true">
+      {name.replace(/[^\p{L}\p{N}]/gu, '').charAt(0).toUpperCase() || '?'}
+    </span>
+  );
+}
+
+/** The forms a page header's 28px tile shows. */
+export type Tile =
+  | { readonly form: 'work' | 'records' | 'standard' | 'exception' | 'docs' | 'desk' | 'floor' | 'library' | 'search' | 'settings' }
+  | { readonly form: 'space'; readonly name: string; readonly slug: string; readonly letter?: string }
+  | { readonly form: 'item'; readonly ring: RingClass }
+  | { readonly form: 'record'; readonly seal: SealStatus }
+  | { readonly form: 'person'; readonly who: string }
+  | { readonly form: 'agent'; readonly label: string; readonly live?: boolean }
+  | { readonly form: 'icon'; readonly icon: IconName };
+
+const TILE_ICON: Record<string, IconName> = { work: 'board', records: 'record', standard: 'standard', exception: 'shield', docs: 'book', desk: 'desk', floor: 'floor', library: 'book', search: 'search', settings: 'gear' };
+
+/** The 28px mark tile at the head of a page. */
+export function MarkTile({ tile: t }: { readonly tile: Tile }) {
+  switch (t.form) {
+    case 'space':
+      return (
+        <span className={`ptile space fam-${familyFor(t.slug)}`} aria-hidden="true">
+          {(t.letter ?? t.name.replace(/[^\p{L}\p{N}]/gu, '').charAt(0)).toUpperCase()}
+        </span>
+      );
+    case 'item':
+      return (
+        <span className="ptile" aria-hidden="true">
+          <Ring cls={t.ring} />
+        </span>
+      );
+    case 'record':
+      return (
+        <span className="ptile" aria-hidden="true">
+          <Seal status={t.seal} />
+        </span>
+      );
+    case 'person':
+      return (
+        <span className="ptile face" aria-hidden="true">
+          <PersonFace who={t.who} size="lg" />
+        </span>
+      );
+    case 'agent':
+      return (
+        <span className="ptile face" aria-hidden="true">
+          <AgentFace label={t.label} live={t.live ?? false} size="lg" />
+        </span>
+      );
+    case 'icon':
+      return (
+        <span className="ptile" aria-hidden="true">
+          <Icon name={t.icon} />
+        </span>
+      );
+    default:
+      return (
+        <span className="ptile" aria-hidden="true">
+          <Icon name={TILE_ICON[t.form]!} />
+        </span>
+      );
+  }
+}
+
+/** A page's header: its mark tile, its title in the display face, one subtitle line set apart by gaps, and its actions. */
+export function PageHeader({ tile, title, large, sub, actions }: { readonly tile: Tile; readonly title: string; readonly large?: boolean; readonly sub?: readonly ReactNode[]; readonly actions?: ReactNode }) {
+  const parts = (sub ?? []).filter((s) => s !== null && s !== undefined && s !== false && s !== '');
+  return (
+    <header className="phead">
+      <MarkTile tile={tile} />
+      <h1 {...(large ? { className: 'l' } : {})}>{title}</h1>
+      {parts.length ? (
+        <div className="psub">
+          {parts.map((s, i) => (
+            <span key={i}>{s}</span>
+          ))}
+        </div>
+      ) : null}
+      {actions ? <div className="pacts">{actions}</div> : null}
+    </header>
+  );
+}

@@ -17,7 +17,8 @@
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest, type HttpError } from '../http.ts';
-import { normalAddress, personByAddress } from '../auth/people.ts';
+import { personByAddress } from '../auth/people.ts';
+import { normalAddress } from '../auth/address.ts';
 import { stewardOf } from '../tracking/owner.ts';
 
 /** The owner scope of a workspace; null when it belongs to the whole estate. */

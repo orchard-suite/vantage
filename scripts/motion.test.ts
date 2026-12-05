@@ -9,10 +9,10 @@ import { Glob } from 'bun';
 import { join } from 'node:path';
 
 const ROOT = join(import.meta.dir, '..');
-const SOURCES = ['packages/*/src/**/*.ts', 'packages/*/src/**/*.css', 'packages/*/src/**/*.html'];
+const SOURCES = ['packages/*/src/**/*.ts', 'packages/*/src/**/*.tsx', 'packages/*/src/**/*.css', 'packages/*/src/**/*.html'];
 
 function sources(): string[] {
-  return SOURCES.flatMap((p) => [...new Glob(p).scanSync(ROOT)]).filter((f) => !f.endsWith('.test.ts'));
+  return SOURCES.flatMap((p) => [...new Glob(p).scanSync(ROOT)]).filter((f) => !/\.test\.tsx?$/.test(f));
 }
 
 describe('motion', () => {

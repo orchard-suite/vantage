@@ -1,5 +1,5 @@
 /** The hub pages' 16px line icons: 1.5px round strokes on a 16 grid, in the current color (as the viewer's icons.ts). */
-const PATHS = {
+export const PATHS = {
   plus: 'M8 3v10M3 8h10',
   import: 'M8 10V2.5M5 5.5 8 2.5l3 3M2.5 10v2.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V10',
   export: 'M8 2.5V10M5 7l3 3 3-3M2.5 10v2.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V10',

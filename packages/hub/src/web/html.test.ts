@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test';
 import { snippetHtml, updatedLabel } from './html.ts';
 import { homeHtml, type HomeModel } from './home.ts';
 import { kitHtml } from './kit.ts';
-import { searchBody } from './search-page.ts';
 import { testApp } from '../testing.ts';
 
 const EMPTY: HomeModel = { nonce: 'n', user: { id: 'u', name: 'A User', email: 'user@example.com', signOut: true }, workspaces: [], documents: [], place: { kind: 'home' }, agents: { mcpUrl: 'https://hub.example/mcp', ways: [] } };
@@ -11,12 +10,6 @@ describe('hub pages', () => {
   test('a search snippet keeps the hit marks and escapes everything else from the source', () => {
     const html = snippetHtml('name: Key <b>Vault</b> note: <img src=x onerror=alert(1)>');
     expect(html).toBe('name: Key <mark>Vault</mark> note: &lt;img src=x onerror=alert(1)&gt;');
-  });
-
-  test('the search page renders a hostile snippet as text', () => {
-    const page = searchBody({ q: 'vault', spaces: [], rows: [{ kind: 'docs', title: 'D', href: '/w/w/d', mark: { icon: 'diagram' }, headline: '<script>alert(1)</script> <b>vault</b>' }] });
-    expect(page).not.toContain('<script>alert');
-    expect(page).toContain('<mark>vault</mark>');
   });
 
   test('updated reads relative while recent and as a date after two weeks', () => {

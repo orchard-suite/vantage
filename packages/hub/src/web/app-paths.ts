@@ -1,0 +1,10 @@
+/** The addresses and the header the hub and its app (VAN-5026) agree on. */
+
+/** The header the app sends to ask a page for its model, and the page answers with. */
+export const PAGE_HEADER = 'x-vantage-page';
+
+/** Where the app reads the frame again, when something of the reader's moves. */
+export const FRAME_PATH = '/api/app/frame';
+
+/** The reader's own event stream: a word when something of theirs moves. */
+export const PERSON_EVENTS_PATH = '/api/me/events';

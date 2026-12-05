@@ -1,0 +1,287 @@
+/**
+ * Create (VAN-5017): C anywhere but in a field, "+ New" in the top bar, or
+ * the bottom bar's round button. Title first, then what it is (an item of
+ * any kind the reader may file in, a record in a registry they write, a
+ * page, or a diagram), and the space. An item may go straight to the
+ * reader's agents. It writes through the hub's own APIs and opens what it
+ * made. The full diagram editor and Import stay one link away. A project
+ * (VAN-0007) is a name and a starter, in a new space or one the reader
+ * writes; the hub writes the kinds behind it.
+ */
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { docYaml, type CreateSpace } from '../../../hub/src/web/create-model.ts';
+import { PROJECT_STARTERS, type ProjectStarter } from '../../../hub/src/tracking/project-starters.ts';
+import { Icon } from '../kit/icon.tsx';
+import { Seal, SpaceTile } from '../kit/marks.tsx';
+import { MenuButton } from '../kit/controls.tsx';
+import { send } from '../lib/api.ts';
+import { navigate } from '../lib/router.ts';
+
+export type CreateAs = 'item' | 'record' | 'page' | 'diagram' | 'project';
+
+/** What opens create: the space to start in and what to make. */
+export interface CreateOpen {
+  readonly space?: string;
+  readonly form?: CreateAs;
+}
+
+const FORMS: readonly (readonly [CreateAs, string, ReactNode])[] = [
+  ['item', 'Item', <Icon key="i" name="board" size={14} />],
+  ['record', 'Record', <Seal key="r" />],
+  ['page', 'Page', <Icon key="p" name="page" size={14} />],
+  ['diagram', 'Diagram', <Icon key="d" name="diagram" size={14} />],
+  ['project', 'Project', <Icon key="j" name="layers" size={14} />],
+];
+
+const PLACEHOLDER: Record<CreateAs, string> = { item: 'Add a description, what done looks like', record: 'The decision in a sentence or two', page: 'The first words of the page', diagram: 'What the diagram shows', project: 'Add a description, what done looks like' };
+const NEW_SPACE: CreateSpace = { slug: '', name: 'A new space', kinds: [], registries: [], starters: [] };
+
+interface Keyed {
+  readonly prefix: string;
+  readonly name: string;
+}
+
+/** A pick among a space's kinds, registries, or categories; a space with none says so. */
+function Pick({ label, list, cur, space, onPick }: { readonly label: string; readonly list: readonly Keyed[]; readonly cur: string; readonly space: string; readonly onPick: (v: string) => void }) {
+  if (!list.length)
+    return (
+      <span className="f-hint">
+        {space} has no {label}
+      </span>
+    );
+  const at = list.find((k) => k.prefix === cur) ?? list[0]!;
+  return (
+    <MenuButton
+      label={label}
+      ariaLabel={label}
+      align="left"
+      current={
+        <>
+          <span className="key">{at.prefix}</span> {at.name}
+        </>
+      }
+      items={list.map((k) => ({ label: k.name, value: k.prefix, checked: k.prefix === at.prefix, lead: <span className="key">{k.prefix}</span> }))}
+      onPick={onPick}
+    />
+  );
+}
+
+/** Where a project, an item, a record, or a document lands once made. */
+async function make(o: { form: CreateAs; title: string; desc: string; space: string; kind: string; reg: string; cat: string; who: 'self' | 'agent'; starter: ProjectStarter; key: string }): Promise<string> {
+  const ws = encodeURIComponent(o.space);
+  if (o.form === 'project') {
+    const j = await send<{ space: string; kinds: { prefix: string }[] }>('POST', '/api/v1/projects', { name: o.title, starter: o.starter, ...(o.space ? { space: o.space } : {}) });
+    return `/w/${encodeURIComponent(j.space)}?tab=work&kind=${encodeURIComponent(j.kinds[0]?.prefix ?? '')}`;
+  }
+  if (o.form === 'item') {
+    const j = await send<{ key?: string; line?: string }>('PUT', '/api/v1/items', { kind: o.kind, title: o.title, owner: 'me', ...(o.desc ? { body: o.desc } : {}), ...(o.who === 'agent' ? { delegate: true } : {}) }, { 'idempotency-key': o.key });
+    if (!j.key) throw new Error(j.line ?? 'Could not save. Try again.');
+    return `/w/${ws}/work/${encodeURIComponent(j.key)}`;
+  }
+  if (o.form === 'record') {
+    const j = await send<{ decision: { ref: string } }>('POST', `/api/v1/registries/${encodeURIComponent(o.reg)}/decisions`, { title: o.title, status: 'proposed', category: Number(o.cat), decidedOn: new Date().toLocaleDateString('en-CA'), context: '', decision: o.desc, consequences: '' });
+    return `/w/${ws}/decisions/${encodeURIComponent(j.decision.ref)}`;
+  }
+  const j = await send<{ document: { slug: string } }>('POST', `/api/v1/workspaces/${ws}/documents`, { name: o.title, yaml: docYaml(o.form, o.title, o.desc), message: 'Created in Vantage' });
+  return `/w/${ws}/${encodeURIComponent(j.document.slug)}`;
+}
+
+/** The dialog; absent when the reader can write nowhere. A project may start in a new space only for a reader the hub lets make one. */
+export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces: readonly CreateSpace[]; readonly makesSpaces: boolean; readonly open: CreateOpen | null; readonly onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleAt = useRef<HTMLTextAreaElement>(null);
+  const formAt = useRef<HTMLFormElement>(null);
+  const [form, setForm] = useState<CreateAs>('item');
+  const [space, setSpace] = useState(spaces[0]?.slug ?? '');
+  const [kind, setKind] = useState('');
+  const [reg, setReg] = useState('');
+  const [cat, setCat] = useState('');
+  const [who, setWho] = useState<'self' | 'agent'>('self');
+  const [starter, setStarter] = useState<ProjectStarter>(PROJECT_STARTERS[0].id);
+  const [title, setTitle] = useState('');
+  const [desc, setDesc] = useState('');
+  const [say, setSay] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const key = useRef<string | null>(null);
+  useEffect(() => {
+    const d = dialog.current;
+    if (!d) return;
+    if (open && !d.open) {
+      setSay(null);
+      key.current = null;
+      const f = open.form ?? form;
+      setForm(f);
+      if (open.space && spaces.some((s) => s.slug === open.space)) setSpace(open.space);
+      else if (f === 'project' && !open.space) setSpace(makesSpaces ? '' : (spaces[0]?.slug ?? ''));
+      else if (f !== 'project' && !space) setSpace(spaces[0]?.slug ?? '');
+      d.showModal?.();
+      titleAt.current?.focus();
+    } else if (!open && d.open) d.close();
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!spaces.length) return null;
+  const s = spaces.find((x) => x.slug === space) ?? NEW_SPACE;
+  const k = s.kinds.find((x) => x.prefix === kind)?.prefix ?? s.kinds[0]?.prefix ?? '';
+  const r = s.registries.find((x) => x.prefix === reg) ?? s.registries[0];
+  const cats: Keyed[] = r ? r.categories.map((c) => ({ prefix: String(c.digit), name: c.name })) : [];
+  const c = cats.find((x) => x.prefix === cat)?.prefix ?? cats[0]?.prefix ?? '';
+  const blocked = (form === 'item' && !k) || (form === 'record' && !r) || (form !== 'project' && !space);
+  const pickForm = (f: CreateAs): void => {
+    setForm(f);
+    if (f !== 'project' && !space) setSpace(spaces[0]?.slug ?? '');
+  };
+  const submit = (e?: React.FormEvent): void => {
+    e?.preventDefault();
+    const t = title.trim();
+    if (!t) {
+      setSay('Give it a title first.');
+      titleAt.current?.focus();
+      return;
+    }
+    setBusy(true);
+    setSay(null);
+    key.current ??= crypto.randomUUID?.() ?? `${Date.now()}${Math.random()}`;
+    make({ form, title: t, desc: desc.trim(), space, kind: k, reg: r?.prefix ?? '', cat: c, who, starter, key: key.current })
+      .then((href) => {
+        setTitle('');
+        setDesc('');
+        setBusy(false);
+        onClose();
+        navigate(href);
+      })
+      .catch((x: Error) => {
+        setSay(x.message);
+        setBusy(false);
+      });
+  };
+  const keys = (e: React.KeyboardEvent): void => {
+    if (e.key !== 'Enter') return;
+    if (e.metaKey || e.ctrlKey || (e.target as HTMLTextAreaElement).name === 'title') {
+      e.preventDefault();
+      formAt.current?.requestSubmit();
+    }
+  };
+  const starterOf = PROJECT_STARTERS.find((x) => x.id === starter) ?? PROJECT_STARTERS[0];
+  return (
+    <dialog className="create" id="create" aria-label="Create" ref={dialog} onClose={onClose} onClick={(e) => e.target === dialog.current && onClose()}>
+      <form className="sheet" data-form={form} noValidate ref={formAt} onSubmit={submit} onKeyDown={keys}>
+        <div className="sh">
+          <MenuButton
+            label="Space"
+            ariaLabel="Space"
+            align="left"
+            current={
+              <>
+                {space ? <SpaceTile slug={s.slug} name={s.name} /> : null}
+                {s.name}
+              </>
+            }
+            items={[...(makesSpaces && form === 'project' ? [{ label: 'A new space', value: '', checked: space === '', icon: 'plus' as const }] : []), ...spaces.map((x) => ({ label: x.name, value: x.slug, checked: x.slug === space, lead: <SpaceTile slug={x.slug} name={x.name} /> }))]}
+            onPick={setSpace}
+          />
+          <span className="crumb-sep" aria-hidden="true">
+            <Icon name="right" size={12} />
+          </span>
+          <div className="seg vt-seg typeseg" role="group" aria-label="What to create">
+            {FORMS.map(([id, label, icon]) => (
+              <button key={id} type="button" aria-pressed={form === id} onClick={() => pickForm(id)}>
+                {icon}
+                {label}
+              </button>
+            ))}
+          </div>
+          <span className="sp" />
+          <button type="button" className="ib" aria-label="Close" onClick={onClose}>
+            <Icon name="close" size={16} />
+          </button>
+        </div>
+        <label className="sr-only" htmlFor="create-title">
+          Title
+        </label>
+        <textarea className="tt" id="create-title" name="title" rows={1} maxLength={300} placeholder={form === 'project' ? 'Project name' : 'Title'} required ref={titleAt} value={title} onChange={(e) => setTitle(e.target.value)} />
+        <label className="sr-only" htmlFor="create-desc">
+          Description
+        </label>
+        <textarea className="desc" id="create-desc" name="desc" rows={2} maxLength={20000} placeholder={PLACEHOLDER[form]} value={desc} onChange={(e) => setDesc(e.target.value)} />
+        <div className="chips">
+          {form === 'item' ? <Pick label="kinds of work" list={s.kinds} cur={k} space={s.name} onPick={setKind} /> : null}
+          {form === 'record' ? <Pick label="decision registries" list={s.registries} cur={r?.prefix ?? ''} space={s.name} onPick={setReg} /> : null}
+          {form === 'record' && r ? <Pick label="categories" list={cats} cur={c} space={s.name} onPick={setCat} /> : null}
+        </div>
+        {form === 'item' ? (
+          <div className="who">
+            <div className="who-h">
+              <b>Who does it</b>
+              <div className="whoseg" role="group" aria-label="Who does it">
+                <button type="button" aria-pressed={who === 'self'} onClick={() => setWho('self')}>
+                  <Icon name="user" size={14} />I hold it
+                </button>
+                <button type="button" aria-pressed={who === 'agent'} onClick={() => setWho('agent')}>
+                  <Icon name="floor" size={14} />
+                  Hand to an agent
+                </button>
+              </div>
+            </div>
+            <p className="f-hint">{who === 'agent' ? 'You own it. Your first free agent picks it up and starts.' : 'You own it. Nobody works on it until someone picks it up.'}</p>
+          </div>
+        ) : null}
+        {form === 'item' && s.starters.length ? (
+          <p className="f-hint">
+            Or start a plan like one you ran before:{' '}
+            {s.starters.map((x, i) => (
+              <span key={x.key}>
+                {i ? ', ' : ''}
+                <a className="link" href={`/w/${encodeURIComponent(s.slug)}/work/${encodeURIComponent(x.key)}#stamp-title`} onClick={onClose}>
+                  {x.title}
+                </a>
+              </span>
+            ))}
+            .
+          </p>
+        ) : null}
+        {form === 'project' ? (
+          <div className="who">
+            <div className="who-h">
+              <b>Start from</b>
+              <div className="whoseg" role="group" aria-label="Start from">
+                {PROJECT_STARTERS.map((x) => (
+                  <button key={x.id} type="button" aria-pressed={starter === x.id} onClick={() => setStarter(x.id)}>
+                    {x.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="f-hint">{starterOf.blurb} The hub sets up what it needs; nobody writes a file.</p>
+          </div>
+        ) : null}
+        {form === 'diagram' ? (
+          <div className="who">
+            <p className="f-hint">
+              Starts with one box to change.{' '}
+              <a className="link" href={`/new?in=${encodeURIComponent(space)}`} data-full onClick={onClose}>
+                Open the full editor
+              </a>{' '}
+              or{' '}
+              <a className="link" href={`/import/${encodeURIComponent(space)}`} onClick={onClose}>
+                import a drawing
+              </a>{' '}
+              instead.
+            </p>
+          </div>
+        ) : null}
+        <p className="f-hint bad" role="alert" hidden={say === null}>
+          {say}
+        </p>
+        <div className="sf">
+          <span className="sp" />
+          <button type="button" className="btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="btn primary" disabled={blocked || busy}>
+            {form === 'item' && who === 'agent' ? 'Create and hand off' : form === 'project' ? 'Start project' : 'Create'}
+            <kbd>⌘↵</kbd>
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}

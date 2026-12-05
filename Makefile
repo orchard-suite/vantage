@@ -4,7 +4,7 @@
 # and in CI before every release.
 check:
 	bun install --frozen-lockfile
-	bun run --filter @vantage/viewer build
+	bun run build
 	bun run check
 
 # Every skill eval: each case runs against a stand-in hub of its own, or

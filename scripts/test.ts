@@ -37,7 +37,7 @@ if (args.length) {
 const SHARED_DATABASE = 'VANTAGE_TEST_DATABASE_URL';
 
 const files: { path: string; bytes: number }[] = [];
-for await (const path of new Bun.Glob('**/*.test.ts').scan({ cwd: root })) {
+for await (const path of new Bun.Glob('**/*.test.{ts,tsx}').scan({ cwd: root })) {
   if (!path.split('/').includes('node_modules')) files.push({ path, bytes: Bun.file(join(root, path)).size });
 }
 const together = new Set(files.filter((f) => readFileSync(join(root, f.path), 'utf8').includes(SHARED_DATABASE)).map((f) => f.path));

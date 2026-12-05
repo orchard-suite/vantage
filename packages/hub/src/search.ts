@@ -40,7 +40,7 @@ async function matchDocuments(db: Db, p: Principal, query: string, limit: number
   if (!ids.length || !query.trim()) return [];
   const rows = await db.query<{ id: string; slug: string; wslug: string; name: string; headline: string; rank: number; form: DocumentForm | null }>(
     `select d.id, d.slug, w.slug as wslug, d.name, d.form,
-            ts_headline('english', coalesce(v.yaml, d.name), websearch_to_tsquery('english', $1), 'MaxFragments=1, MaxWords=12, MinWords=4') as headline,
+            ts_headline('english', coalesce(d.search_text, v.yaml, d.name), websearch_to_tsquery('english', $1), 'MaxFragments=1, MaxWords=12, MinWords=4') as headline,
             ts_rank(d.search, websearch_to_tsquery('english', $1)) as rank
        from documents d
        join workspaces w on w.id = d.workspace_id

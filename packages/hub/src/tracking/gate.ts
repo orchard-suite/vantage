@@ -14,7 +14,8 @@ import type { EventData, ItemState } from './state.ts';
 import type { Named } from './store.ts';
 import { isOwner } from './owner.ts';
 import { ACT_WORDS, DELEGATIONS, type PolicyAct, type Standing } from './standing.ts';
-import { normalAddress, peopleByAddress } from '../auth/people.ts';
+import { peopleByAddress } from '../auth/people.ts';
+import { normalAddress } from '../auth/address.ts';
 
 /** What the gate knows of the caller. */
 export interface Caller {

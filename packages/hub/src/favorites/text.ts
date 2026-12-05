@@ -12,7 +12,8 @@ import type { Surface } from '../audit.ts';
 import { memberWorkspaces } from '../authz.ts';
 import { sha256 } from '../crypto.ts';
 import { badRequest } from '../http.ts';
-import { favoriteList, FavoritesSettingSchema, OwnFavoritesSchema, type FavoriteState } from './model.ts';
+import { FavoritesSettingSchema, OwnFavoritesSchema, type FavoriteState } from './model.ts';
+import { favoriteList } from './list.ts';
 import { favoriteState } from './repo.ts';
 import { writeFavorites, type FavoritesWrite } from './write.ts';
 

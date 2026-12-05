@@ -8,8 +8,8 @@
  * moved, never what: the page is read again as its reader.
  */
 
-/** The stream a person's pages listen on. */
-export const PERSON_EVENTS_PATH = '/api/me/events';
+
+import { PERSON_EVENTS_PATH } from './app-paths.ts';
 
 /** How long the script waits after a signal before it reads, so a burst of events reads once. */
 const SETTLE_MS = 300;

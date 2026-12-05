@@ -1,0 +1,34 @@
+/**
+ * The app's entry (VAN-5026): reads the first page's model and the frame's
+ * from the shell the hub sent, seeds them, takes over links to the hub's
+ * pages, and draws.
+ */
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { PageModel } from '../../hub/src/web/app-page.ts';
+import { FRAME_KEY, adopt, type FrameModel } from './lib/frame.ts';
+import { here, takeLinks } from './lib/router.ts';
+import { App, pageKey } from './app.tsx';
+import './app.css';
+
+interface Boot {
+  readonly page: PageModel;
+  readonly frame: FrameModel;
+}
+
+const boot = JSON.parse(document.getElementById('vt-boot')?.textContent ?? 'null') as Boot | null;
+if (!boot) throw new Error('the hub sent no first page');
+
+const client = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } });
+client.setQueryData(FRAME_KEY, adopt(boot.frame));
+client.setQueryData(pageKey(here()), { kind: 'page', href: here(), model: boot.page });
+takeLinks();
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <QueryClientProvider client={client}>
+      <App />
+    </QueryClientProvider>
+  </StrictMode>,
+);

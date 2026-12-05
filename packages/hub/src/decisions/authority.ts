@@ -18,7 +18,8 @@
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { isAgent, type Principal } from '../auth/principal.ts';
-import { normalAddress, peopleByAddress } from '../auth/people.ts';
+import { peopleByAddress } from '../auth/people.ts';
+import { normalAddress } from '../auth/address.ts';
 import { forbidden } from '../http.ts';
 import { stewardOf } from '../tracking/owner.ts';
 import { boundAgent, covering } from '../tracking/standing.ts';

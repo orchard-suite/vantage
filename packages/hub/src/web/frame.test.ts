@@ -36,7 +36,6 @@ describe('the frame', () => {
       ['/floor', 'Floor'],
       ['/agents', 'Floor'],
       ['/library', 'Library'],
-      ['/search?q=beacon', 'Search'],
       ['/settings', ''],
       ['/w/beacon', 'Room'],
       ['/w/beacon?tab=work&kind=BCN', 'BCN Roadmap 1'],

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { favoriteList, FavoritesSettingSchema, type FavoriteState } from './model.ts';
+import { FavoritesSettingSchema, type FavoriteState } from './model.ts';
+import { favoriteList } from './list.ts';
 
 const open = new Set(['acme', 'shop', 'web', 'data', 'ops']);
 const state = (pinned: { workspace: string; at: number }[], mine: string[], hideable = false, hidden: string[] = []): FavoriteState => ({ setting: { pinned, hideable }, own: { mine, hidden } });
