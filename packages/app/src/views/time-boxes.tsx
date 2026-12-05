@@ -8,6 +8,7 @@ import type { TimeModel, TimeStatus } from '../../../hub/src/web/time-model.ts';
 import { MenuButton } from '../kit/controls.tsx';
 import { KeyChip } from '../kit/marks.tsx';
 import type { Write } from '../lib/write.ts';
+import { Time } from '../kit/time.tsx';
 
 /** Hours as a person types them: 7.5, 7,5, or 7:30. NaN when it is none of those. */
 export function hoursOf(text: string): number {
@@ -55,7 +56,7 @@ export function StatusBox({ m, s, w }: { readonly m: TimeModel; readonly s: Time
         <ol className="ts-hist">
           {s.history.map((x, i) => (
             <li key={i} className={`st-${x.status}`}>
-              <time dateTime={x.at}>{x.clock}</time> {x.status}
+              <Time at={x.at}>{x.clock}</Time> {x.status}
               {x.reason ? `: ${x.reason}` : ''}
             </li>
           ))}

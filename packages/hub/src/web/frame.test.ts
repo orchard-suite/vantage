@@ -1,6 +1,7 @@
 /** The frame (VAN-5017): one "you are here", the flat Spaces panel and hiding, the breadcrumb from the scope path, and the lifted crumbs. */
 import { beforeAll, describe, expect, test } from 'bun:test';
-import { SAMPLE_YAML, settleModels, testApp, type TestApp } from '../testing.ts';
+import { frameOf, SAMPLE_YAML, settleModels, testApp, type TestApp } from '../testing.ts';
+import { panelGroups } from './shell-groups.ts';
 import { liftedCrumbs } from './frame.ts';
 import { scopesAbove } from './shell-data.ts';
 import { PAGE_HEADER } from './app-paths.ts';
@@ -41,6 +42,7 @@ describe('the frame', () => {
       ['/w/beacon', { kind: 'workspace', slug: 'beacon' }, 'room'],
       ['/w/beacon/work/BCN-1', { kind: 'workspace', slug: 'beacon' }, 'work:BCN'],
       ['/w/beacon?tab=work&kind=BCN', { kind: 'workspace', slug: 'beacon' }, 'work:BCN'],
+      ['/settings', { kind: 'account' }],
     ];
     for (const [path, place, node] of drawn) {
       const m = (await (await t.app.request(path, { headers: { ...ada.headers, [PAGE_HEADER]: '1' } })).json()) as PageModel;
@@ -49,7 +51,6 @@ describe('the frame', () => {
     const cases: [string, string][] = [
       ['/floor', 'Floor'],
       ['/agents', 'Floor'],
-      ['/settings', ''],
       ['/w/beacon/records', 'Records BEA 1'],
       ['/w/beacon/beacon-map', 'Docs 1'],
       ['/w/beacon/decisions/BEA-3001', 'Records BEA 1'],
@@ -59,7 +60,6 @@ describe('the frame', () => {
       expect([path, here.length]).toEqual([path, 1]);
       if (label) expect([path, here[0]]).toEqual([path, label]);
     }
-    expect(await page('/settings')).toContain('<a class="rb" href="/settings" data-rail="settings" aria-current="page"');
   });
 
   test('the panel is flat: your space first, one heading per scope that owns a space, programs under the scope they work in', async () => {
@@ -82,14 +82,11 @@ describe('the frame', () => {
     await t.json('/api/v1/me/prefs', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ 'spaces.hidden': { hide: ['beacon'], show: [] } }) });
     await t.json('/api/v1/workspaces', { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID(), ...ada.headers }, body: JSON.stringify({ name: 'Platform' }) });
     await t.json('/api/v1/workspaces/platform/scope', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ scope: 'platform' }) });
-    const html = await page('/settings');
-    const panel = html.slice(html.indexOf('<aside class="spaces"'), html.indexOf('</aside>', html.indexOf('<aside class="spaces"')));
-    expect(panel).toContain('<a class="nv sp-row sp-head" href="/w/platform" title="Platform">');
-    const hidden = panel.slice(panel.indexOf('spx-hidden'));
-    expect(hidden).toContain('<span class="ct">1</span>');
-    expect(hidden).toContain('href="/w/beacon"');
-    expect(hidden).toContain('data-space-act="show" data-space-slug="beacon"');
-    expect(panel.slice(0, panel.indexOf('spx-hidden'))).not.toContain('href="/w/beacon"');
+    const f = await frameOf(t, ada.headers);
+    const p = panelGroups(f.workspaces, f.shell.spaces, f.shell.scopes, f.shell.prefs['spaces.hidden'], undefined);
+    expect(p.groups.find((g) => g.scope?.id === 'platform')?.head?.slug).toBe('platform');
+    expect(p.hidden.map((w) => w.slug)).toEqual(['beacon']);
+    expect(p.groups.flatMap((g) => g.rows.map((w) => w.slug))).not.toContain('beacon');
     await t.json('/api/v1/me/prefs', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ 'spaces.hidden': { hide: [], show: [] } }) });
   });
 

@@ -3,7 +3,9 @@
  * the Desk, Your account, the spaces the reader owns, and Admin for an
  * admin, with the open page's own sections under its line.
  */
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
+import { useWrite } from '../lib/write.ts';
+import { useActs } from '../lib/acts.tsx';
 import { ACCOUNT_LINKS, ADMIN_LINKS, sameOn, spaceSettingsHref, type SettingsNavModel, type SettingsOn } from '../../../hub/src/web/settings-model.ts';
 import { Icon } from './icon.tsx';
 import { SpaceTile } from './marks.tsx';
@@ -81,11 +83,12 @@ export function SettingsShell({ nav, children }: { readonly nav: SettingsNavMode
 }
 
 /** A section of a settings page: its anchor, its heading, and what it says first. */
-export function Sec({ id, title, lead, children }: { readonly id: string; readonly title: string; readonly lead?: ReactNode; readonly children: ReactNode }) {
+export function Sec({ id, title, lead, count, className, children }: { readonly id: string; readonly title: string; readonly lead?: ReactNode; readonly count?: number; readonly className?: string; readonly children: ReactNode }) {
   return (
-    <section className="st-sec" id={id} aria-labelledby={`h-${id}`}>
+    <section className={`st-sec${className ? ` ${className}` : ''}`} id={id} aria-labelledby={`h-${id}`}>
       <div className="st-h">
         <h2 id={`h-${id}`}>{title}</h2>
+        {count !== undefined ? <span className="n">{count}</span> : null}
         {lead ? <p>{lead}</p> : null}
       </div>
       {children}
@@ -93,4 +96,43 @@ export function Sec({ id, title, lead, children }: { readonly id: string; readon
   );
 }
 
-export const Note = ({ children, over }: { readonly children: ReactNode; readonly over?: boolean }) => <p className={`st-note st-pad${over ? ' st-over' : ''}`}>{children}</p>;
+/** One row of a settings section: its label, with a mark and a line under it, and its control. */
+export function Row({ label, small, mark, children }: { readonly label: ReactNode; readonly small?: ReactNode; readonly mark?: ReactNode; readonly children?: ReactNode }) {
+  return (
+    <div className="st-row">
+      <div className="st-lab">
+        <b>
+          {label}
+          {mark}
+        </b>
+        {small ? <small>{small}</small> : null}
+      </div>
+      <div className="st-ctl">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * Takes something away through the API: the first click asks (the button
+ * turns red and says "it"), the second deletes, and the page reads again.
+ */
+export function Revoke({ label, url }: { readonly label: string; readonly url: string }) {
+  const [sure, setSure] = useState(false);
+  const w = useWrite();
+  const { say } = useActs();
+  return (
+    <button
+      type="button"
+      className={`btn sm${sure ? ' danger' : ''}`}
+      disabled={w.busy}
+      onClick={() => {
+        if (!sure) return setSure(true);
+        void w.run('DELETE', url, undefined).then((ok) => say(ok ? 'Done.' : 'That did not work.'));
+      }}
+    >
+      {sure ? `${label} it` : label}
+    </button>
+  );
+}
+
+export const Note =({ children, over }: { readonly children: ReactNode; readonly over?: boolean }) => <p className={`st-note st-pad${over ? ' st-over' : ''}`}>{children}</p>;

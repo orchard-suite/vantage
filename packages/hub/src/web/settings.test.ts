@@ -1,6 +1,8 @@
 /** Settings under one nav: every page and admin section answers beside it, old addresses redirect, and the hub honors each preference it stores. */
 import { describe, expect, test } from 'bun:test';
-import { bootOf, testApp } from '../testing.ts';
+import { bootOf, frameOf, pageModel, testApp } from '../testing.ts';
+import { PAGE_HEADER } from './app-paths.ts';
+import type { PageModel } from './app-page.ts';
 import { createAgent } from '../auth/agents.ts';
 import { createToken } from '../auth/tokens.ts';
 import { putBudget } from '../tracking/budget.ts';
@@ -16,8 +18,14 @@ describe('settings', () => {
     const me = await t.bearer('ada', { admin: true });
     await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Beacon' }) });
     for (const path of ['/settings', '/settings/preferences', '/settings/notifications', '/settings/tokens', '/settings/spaces/beacon', '/admin', '/admin/people', '/admin/workspaces', '/admin/access', '/admin/governance', '/admin/revisions', '/admin/spend', '/admin/flows', '/admin/settings']) {
-      const r = await page(t, path, me.headers);
+      const r = await page(t, path, { ...me.headers, [PAGE_HEADER]: '1' });
       expect(r.status, path).toBe(200);
+      if (r.html.startsWith('{')) {
+        // A page the app draws carries the nav in its model.
+        const nav = (JSON.parse(r.html) as PageModel).settings;
+        expect([path, nav?.admin, nav?.spaces.map((s) => s.slug)]).toEqual([path, true, ['beacon']]);
+        continue;
+      }
       expect(r.html, path).toContain('<nav class="st-nav" aria-label="Settings">');
       expect(r.html, path).toContain('Spaces you own');
       expect(r.html, path).toContain('href="/admin/spend"');
@@ -28,8 +36,8 @@ describe('settings', () => {
     const t = await testApp();
     await t.bearer('ada', { admin: true });
     const me = await t.bearer('sam');
-    const r = await page(t, '/settings', me.headers);
-    expect(r.html).not.toContain('href="/admin/spend"');
+    const home = await pageModel(t, '/settings', me.headers, 'settings-home');
+    expect([home.view.admin, home.settings?.admin]).toEqual([false, false]);
     expect((await page(t, '/admin/spend', me.headers)).status).toBe(403);
   });
 
@@ -85,21 +93,17 @@ describe('preferences the hub honors', () => {
   test('density, key hints, and the date form ride on the shell; a hidden rail place leaves the rail', async () => {
     const t = await testApp();
     const me = await t.bearer('ada');
-    const plain = (await page(t, '/settings', me.headers)).html;
-    expect(plain).toContain('<div class="shell panel-open">');
-    expect(plain).toContain('data-rail="floor"');
+    const pick = (p: Awaited<ReturnType<typeof frameOf>>['shell']['prefs']) => [p['look.density'], p['keys.hints'], p['dates.form'], p['dates.clock'], p['rail.floor'], p['rail.library']];
+    expect(pick((await frameOf(t, me.headers)).shell.prefs)).toEqual(['comfortable', true, 'relative', '12', 'show', 'show']);
     await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify({ 'look.density': 'compact', 'keys.hints': false, 'dates.form': 'year', 'dates.clock': '24', 'rail.floor': 'hide', 'rail.library': 'hide' }) });
-    const html = (await page(t, '/settings', me.headers)).html;
-    expect(html).toContain('data-density="compact" data-keys="off" data-dates="year" data-clock="24"');
-    expect(html).not.toContain('data-rail="floor"');
-    expect(html).not.toContain('data-rail="library"');
+    expect(pick((await frameOf(t, me.headers)).shell.prefs)).toEqual(['compact', false, 'year', '24', 'hide', 'hide']);
   });
 
   test('a preference the person set is marked theirs, with a way back to the default', async () => {
     const t = await testApp();
     const me = await t.bearer('ada');
     await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify({ 'look.density': 'compact' }) });
-    expect((await page(t, '/settings/preferences', me.headers)).html).toContain('data-pref-reset="look.density"');
+    expect((await pageModel(t, '/settings/preferences', me.headers, 'prefs')).view.sources['look.density']).toBe('yours');
     const back = await t.json('/api/v1/me/prefs/look.density', { method: 'DELETE', headers: me.headers });
     expect(back.status).toBe(200);
     expect((back.body['prefs'] as Record<string, unknown>)['look.density']).toBe('comfortable');
@@ -120,7 +124,8 @@ describe('preferences the hub honors', () => {
     const me = await t.bearer('ada');
     await t.ctx.db.query("update users set display_name = 'Ada Example' where id = $1", [me.principal.userId]);
     await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify({ 'names.show': 'first' }) });
-    expect((await page(t, '/settings/preferences', me.headers)).html).toMatch(/id="st-name"><span class="who-line">.*?<span>Ada<\/span>/);
+    const f = await frameOf(t, me.headers);
+    expect([f.shell.prefs['names.show'], f.people['ada@example.com']]).toEqual(['first', 'Ada Example']);
   });
 
   test('a first run meets the Welcome until the person skips it', async () => {

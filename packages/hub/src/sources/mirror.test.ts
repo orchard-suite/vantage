@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { testUser, pageModel } from '../testing.ts';
+import { frameOf, testUser, pageModel } from '../testing.ts';
+import { panelGroups } from '../web/shell-groups.ts';
 import { sourceById } from './repo.ts';
 import { connectorFileKey } from '../api/push.ts';
 import { f, MAPPING, SHA, seeded, ticket, who } from './mirror-kit.ts';
@@ -121,15 +122,17 @@ describe('a Jira project mirrors into a workspace of its own (VAN-3076)', () => 
     // Bob holds the one ticket, so Ada holds nothing in the mirror.
     await s.push([ticket('SHOP-1', { fields: { 'Issue Type': f('Task'), Status: f('To Do'), Assignee: who('acct-bob'), Priority: f('High') } })]);
     const page = async (path: string): Promise<string> => (await s.t.app.request(path, { headers: s.ada.headers })).text();
-    const panel = (html: string): string => html.slice(html.indexOf('<aside class="spaces"'), html.indexOf('</aside>', html.indexOf('<aside class="spaces"')));
-    const hidden = panel(await page('/settings'));
-    expect(hidden.slice(hidden.indexOf('spx-hidden'))).toContain(`data-space-act="show" data-space-slug="${s.mirror}"`);
+    const panel = async () => {
+      const f = await frameOf(s.t, s.ada.headers);
+      return panelGroups(f.workspaces, f.shell.spaces, f.shell.scopes, f.shell.prefs['spaces.hidden'], undefined);
+    };
+    expect((await panel()).hidden.map((w) => w.slug)).toEqual([s.mirror]);
     await s.t.json('/api/v1/me/prefs', { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ 'spaces.hidden': { hide: [], show: [s.mirror] } }) });
-    const shown = panel(await page('/settings'));
-    const at = (slug: string): number => shown.indexOf(`<a class="nv sp-row" href="/w/${slug}"`);
-    expect(at(s.native)).toBeGreaterThan(-1);
-    expect(at(s.mirror)).toBeGreaterThan(at(s.native));
-    expect(shown).not.toContain('spx-hidden');
+    const shown = await panel();
+    const rows = shown.groups.flatMap((g) => g.rows.map((w) => w.slug));
+    expect(rows.indexOf(s.native)).toBeGreaterThan(-1);
+    expect(rows.indexOf(s.mirror)).toBe(rows.indexOf(s.native) + 1);
+    expect(shown.hidden).toEqual([]);
     const head = (await pageModel(s.t, `/w/${s.native}`, s.ada.headers, 'room')).view.head;
     expect(head.copies).toEqual([{ slug: s.mirror, name: expect.any(String), from: { tracker: 'Jira', project: 'SHOP', live: true } }]);
     const settings = await page(`/settings/spaces/${s.mirror}`);

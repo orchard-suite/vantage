@@ -9,17 +9,24 @@ import { get, setCsrf } from './api.ts';
 import { setPeople } from './people.ts';
 import { setTimeZone } from '../../../hub/src/day.ts';
 import { FRAME_PATH } from '../../../hub/src/web/app-paths.ts';
+import { readerZone } from '../../../hub/src/web/prefs-script.ts';
 
 export type { FrameModel };
 
 export const FRAME_KEY = ['frame'] as const;
 
 
-/** Takes in a frame: its token for writes, its names, and its time zone. */
+/** The zone the reader's times read in: the hub's, the one they picked, or their device's. */
+export function readerZoneOf(f: FrameModel): string {
+  const z = readerZone(f.shell.prefs, f.zone);
+  return z === 'device' ? Intl.DateTimeFormat().resolvedOptions().timeZone : z;
+}
+
+/** Takes in a frame: its token for writes, its names, and the reader's time zone, which every time the app draws reads in. */
 export function adopt(f: FrameModel): FrameModel {
   setCsrf(f.csrf);
   setPeople(f.people, f.shell.prefs['names.show']);
-  setTimeZone(f.zone);
+  setTimeZone(readerZoneOf(f));
   return f;
 }
 

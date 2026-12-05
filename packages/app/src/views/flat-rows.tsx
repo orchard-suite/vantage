@@ -6,6 +6,7 @@
 import type { FlatRow } from '../../../hub/src/web/item-row.ts';
 import { Ring } from '../kit/marks.tsx';
 import { nameOf } from '../lib/people.ts';
+import { Time } from '../kit/time.tsx';
 
 function Row({ r }: { readonly r: FlatRow }) {
   const why = [r.workspace, r.owner ? `owner ${nameOf(r.owner)}` : 'no owner', ...(r.agent ? [`${r.agent.name} is working on it${r.agent.now ? ' now' : ''}`] : [])].join(' · ');
@@ -25,7 +26,7 @@ function Row({ r }: { readonly r: FlatRow }) {
             {r.due.text}
           </span>
         ) : null}
-        <time dateTime={r.updated.at}>{r.updated.day}</time>
+        <Time at={r.updated.at}>{r.updated.day}</Time>
       </span>
     </a>
   );

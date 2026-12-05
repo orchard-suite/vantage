@@ -34,6 +34,35 @@ export const ADMIN_LINKS: readonly (readonly [AdminPage, string, IconName, strin
   ['hub', 'Hub settings', 'sliders', '/admin/settings'],
 ];
 
+/** What each account page holds, in a line, for the Settings home. */
+export const ACCOUNT_LINE: Readonly<Record<Exclude<AccountPage, 'menu'>, string>> = {
+  preferences: 'The look, density, dates, names, start page, and your deputy',
+  notifications: 'What reaches your email, and what waits on the Desk',
+  tokens: 'Your agents, tokens, apps, and how to connect an agent',
+  jobs: 'The agent jobs that work for you or in your spaces, and their switches',
+};
+
+/** What each admin section holds, in a line. */
+export const ADMIN_LINE: Readonly<Record<AdminPage, string>> = {
+  overview: 'What needs an admin first, and how the hub is used',
+  people: 'Everyone who signed in, and what they own',
+  workspaces: 'Every workspace, by what it holds on disk',
+  access: 'Who reads what, view as someone, guests',
+  governance: 'Findings, who rules each workspace, records waiting',
+  revisions: 'What the hub model spent, against its limits',
+  spend: 'What agent runs cost, by agent and by space',
+  jobs: 'Install agent jobs into workspaces, and what each one spends',
+  load: 'What the hub spends its time on and holds, with budgets',
+  flows: 'What comes in through connectors and goes out in publications',
+  hub: 'Organization pins and how the deployment is set',
+};
+
+/** The Settings home: every page in the nav's order, and every space the reader owns, not only the first few the nav names. */
+export interface SettingsHomeModel {
+  readonly admin: boolean;
+  readonly owned: readonly { readonly slug: string; readonly name: string }[];
+}
+
 export const spaceSettingsHref = (slug: string): string => `/settings/spaces/${encodeURIComponent(slug)}`;
 
 /** One of the page's own sections, linked under its line in the nav. */

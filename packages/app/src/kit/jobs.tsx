@@ -9,6 +9,7 @@ import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { useWrite } from '../lib/write.ts';
 import { Switch } from './controls.tsx';
+import { Time } from './time.tsx';
 
 const install = (id: string): string => `/api/v1/installs/${encodeURIComponent(id)}`;
 const words = (e: unknown, or: string): string => (e instanceof Error && e.message ? e.message : or);
@@ -35,7 +36,7 @@ export function Meter({ m }: { readonly m: JobMeter }) {
 function LastRunLine({ r }: { readonly r: JobRow }) {
   const l = r.last;
   if (!l) return <small>It has not run yet.</small>;
-  const when = <time dateTime={l.at}>{l.when}</time>;
+  const when = <Time at={l.at}>{l.when}</Time>;
   return (
     <small className="st-jlast">
       Last run {l.href ? <a href={l.href}>{when}</a> : when}, {l.how}

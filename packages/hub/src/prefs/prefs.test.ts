@@ -1,6 +1,6 @@
 /** A person's preferences: defaults, a checked write, refusals, and the frame reading them. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { frameOf, testApp } from '../testing.ts';
 import { createToken } from '../auth/tokens.ts';
 import { readPrefs } from './repo.ts';
 import { defaultPrefs } from './model.ts';
@@ -46,11 +46,9 @@ describe('preferences', () => {
   test('the frame draws the Spaces panel open or folded as the person left it', async () => {
     const t = await testApp();
     const me = await t.bearer('ada');
-    expect(await (await t.app.request('/settings', { headers: me.headers })).text()).toContain('<div class="shell panel-open">');
+    expect((await frameOf(t, me.headers)).shell.prefs['spaces.open']).toBe(true);
     await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify({ 'spaces.open': false }) });
-    const html = await (await t.app.request('/settings', { headers: me.headers })).text();
-    expect(html).toContain('<div class="shell">');
-    expect(html).toContain('data-panel-toggle aria-controls="spaces" aria-pressed="false"');
+    expect((await frameOf(t, me.headers)).shell.prefs['spaces.open']).toBe(false);
   });
 
   test('a display is kept per view and place, and a value of the wrong shape or place is refused', async () => {

@@ -32,3 +32,33 @@ describe('the restricted area in the spaces panel', () => {
     expect(journal[0]!.closest('.tn-more')).toBeNull();
   });
 });
+
+describe('Starred and hidden spaces in the panel', () => {
+  const draw = (frame: ReturnType<typeof testFrame>) => drawIn(<SpacesPanel frame={frame} open={undefined} node={undefined} onClose={() => undefined} onCreate={() => undefined} />, frame).container;
+  const base = testFrame();
+  const three = testFrame({ workspaces: [...base.workspaces, { slug: 'web', name: 'Web', count: 0 }], shell: { ...base.shell, spaces: { ...base.shell.spaces, web: { ...base.shell.spaces['harbor']!, slug: 'web', kinds: [], registries: [] } } } });
+
+  test("lists the reader's own in order after the organization's pin, which they cannot unstar", () => {
+    const frame = { ...three, user: { ...three.user, favorites: { setting: { pinned: [{ workspace: 'harbor', at: 0 }], hideable: false }, own: { mine: ['web'], hidden: [] } } } };
+    const c = draw(frame);
+    expect([...c.querySelectorAll('nav[aria-label=Starred] [data-fav]')].map((e) => e.getAttribute('data-fav'))).toEqual(['harbor', 'web']);
+    expect(c.querySelector('.sp-pin')?.getAttribute('title')).toBe('Pinned for everyone');
+    expect(c.querySelector('[aria-label="Unstar Web"]')?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  test('a pin the reader hid waits to be shown again, when the organization lets them hide it', () => {
+    const frame = { ...three, user: { ...three.user, favorites: { setting: { pinned: [{ workspace: 'harbor', at: 0 }], hideable: true }, own: { mine: ['web'], hidden: ['harbor'] } } } };
+    const c = draw(frame);
+    expect([...c.querySelectorAll('nav[aria-label=Starred] [data-fav]')].map((e) => e.getAttribute('data-fav'))).toEqual(['web']);
+    expect(c.querySelector('[aria-label="Show Harbor in your Starred again"]')).not.toBeNull();
+  });
+
+  test('a space the reader hid waits under Show hidden, with a way to show it', () => {
+    const frame = testFrame({ shell: { ...base.shell, prefs: { ...base.shell.prefs, 'spaces.hidden': { hide: ['harbor'], show: [] } } } });
+    const c = draw(frame);
+    const hidden = c.querySelector('.spx-hidden')!;
+    expect(hidden.querySelector('.ct')?.textContent).toBe('1');
+    expect(hidden.querySelector('a[href="/w/harbor"]')).not.toBeNull();
+    expect(hidden.querySelector('[aria-label="Show Harbor in your Spaces"]')).not.toBeNull();
+  });
+});

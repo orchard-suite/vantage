@@ -1,6 +1,6 @@
 /** Standing delegations (VAN-2010): who grants one, what its policy lets an agent do alone, the acts that stay with people, the queue it opens, and its record. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { pageModel, testApp } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -193,9 +193,8 @@ describe('standing delegations', () => {
     expect((await read(t.ctx, ada.principal, ['delegations/1#acts'])).text).toContain('nothing done under delegations/1');
     void hub;
     // Tokens and connections lists it, revoked, beside a link per agent to the delegation editor.
-    const page = await (await t.app.request('/settings/tokens', { headers: ada.headers })).text();
-    expect(page).toContain('<h2 id="dg-h">Delegations</h2>');
-    expect(page).toContain('payments and everything in it · Without asking: file an item, order items inside a horizon. Everything else it asks first');
-    expect(page).toContain('/delegations/new');
+    const page = (await pageModel(t, '/settings/tokens', ada.headers, 'tokens')).view;
+    expect(page.delegations.map((d) => [d.live, d.line.split(' · Ends ')[0]])).toEqual([[false, 'payments and everything in it · Without asking: file an item, order items inside a horizon. Everything else it asks first']]);
+    expect(page.agents.length).toBeGreaterThan(0);
   });
 });

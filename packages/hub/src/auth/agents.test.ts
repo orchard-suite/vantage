@@ -1,6 +1,6 @@
 /** An agent acts as itself for a person (VAN-2009): its sign-in names it, its events record it, and its person can end it. */
 import { describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { pageModel, testApp, type TestApp } from '../testing.ts';
 import { sealSession } from './session.ts';
 import { agent } from '../mcp/testing.ts';
 
@@ -57,9 +57,8 @@ describe('agents act for a person', () => {
     const ada = await t.bearer('ada');
     const token = await deviceToken(t, ada.principal.userId, { name: 'vantage on laptop-1', client: 'vantage', host: 'laptop-1' });
     const cookie = `vantage_session=${await sealSession(t.ctx.config.SESSION_SECRET, ada.principal.userId)}`;
-    const page = await (await t.app.request('/settings/tokens', { headers: { cookie } })).text();
-    expect(page).toContain('vantage on laptop-1');
-    expect(page).toContain('data-what="agents"');
+    const page = await pageModel(t, '/settings/tokens', { cookie }, 'tokens');
+    expect(page.view.agents.map((a) => a.label)).toEqual(['vantage on laptop-1']);
     const [listed] = (await t.json('/api/v1/agents', { headers: ada.headers })).body['agents'] as { id: string }[];
     expect((await t.app.request(`/api/v1/agents/${listed!.id}`, { method: 'DELETE', headers: ada.headers })).status).toBe(204);
     expect((await t.json('/api/v1/me', { headers: { authorization: `Bearer ${token}` } })).status).toBe(401);

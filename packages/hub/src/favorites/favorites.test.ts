@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
-import { testApp, type TestApp } from '../testing.ts';
+import { frameOf, testApp, type TestApp } from '../testing.ts';
+import { favoriteList, type Favorite } from './list.ts';
 
 type H = Record<string, string>;
 
@@ -19,10 +20,10 @@ async function seeded(): Promise<{ t: TestApp; admin: H; pat: H }> {
 const put = (t: TestApp, path: string, headers: H, body: unknown) => t.json(path, { method: 'PUT', headers, body: JSON.stringify(body) });
 const listed = (body: Record<string, unknown>): string[] => (body['favorites'] as { slug: string }[]).map((f) => f.slug);
 
-/** The slugs the Spaces panel lists under Starred, in order. */
-function sidebarFavorites(html: string): string[] {
-  const nav = /<nav class="spx-list" aria-label="Starred"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? '';
-  return [...nav.matchAll(/data-fav="([^"]+)"/g)].map((m) => m[1]!);
+/** What the Spaces panel lists under Starred, in order, from the reader's frame (app/src/frame/starred.tsx draws it). */
+async function starred(t: TestApp, headers: H): Promise<Favorite[]> {
+  const f = await frameOf(t, headers);
+  return favoriteList(f.user.favorites!, new Set(f.workspaces.map((w) => w.slug)));
 }
 
 describe('favorite workspaces', () => {
@@ -31,12 +32,8 @@ describe('favorite workspaces', () => {
     const saved = await put(t, '/api/v1/me/favorites', pat, { mine: ['web', 'shop'] });
     expect(saved.status).toBe(200);
     expect(listed(saved.body)).toEqual(['web', 'shop']);
-    const html = await (await t.app.request('/settings', { headers: pat })).text();
-    expect(sidebarFavorites(html)).toEqual(['web', 'shop']);
-    const spaces = /<nav class="spx-list spx-groups" aria-label="Spaces">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? '';
-    expect(spaces).toContain('href="/w/web"');
-    expect(spaces).toContain('data-fav-act="remove" data-fav-slug="web"');
-    expect(spaces).toContain('data-fav-act="add" data-fav-slug="acme"');
+    expect((await starred(t, pat)).map((f) => f.slug)).toEqual(['web', 'shop']);
+    expect((await frameOf(t, pat)).workspaces.map((w) => w.slug)).toContain('web');
     expect((await put(t, '/api/v1/me/favorites', pat, { mine: ['nowhere'] })).status).toBe(400);
     await t.ctx.db.close();
   });
@@ -51,9 +48,11 @@ describe('favorite workspaces', () => {
     expect((await t.json('/api/v1/favorites', { headers: pat })).body).toEqual({ pinned: [{ workspace: 'acme', at: 0 }], hideable: false });
 
     expect(listed((await t.json('/api/v1/me/favorites', { headers: pat })).body)).toEqual(['acme', 'web', 'shop']);
-    const html = await (await t.app.request('/settings', { headers: pat })).text();
-    expect(sidebarFavorites(html)).toEqual(['acme', 'web', 'shop']);
-    expect(html).toContain('title="Pinned for everyone"');
+    expect(await starred(t, pat)).toEqual([
+      { slug: 'acme', pinned: true, removable: false },
+      { slug: 'web', pinned: false, removable: true },
+      { slug: 'shop', pinned: false, removable: true },
+    ]);
     // Taking it out of their own list leaves the pin; hiding it is refused.
     expect(listed((await put(t, '/api/v1/me/favorites', pat, { mine: ['acme'] })).body)).toEqual(['acme']);
     expect((await put(t, '/api/v1/me/favorites', pat, { mine: [], hidden: ['acme'] })).status).toBe(403);
@@ -66,9 +65,8 @@ describe('favorite workspaces', () => {
     await put(t, '/api/v1/favorites', admin, { pinned: [{ workspace: 'acme', at: 0 }], hideable: true });
     const hid = await put(t, '/api/v1/me/favorites', pat, { mine: ['web'], hidden: ['acme'] });
     expect(listed(hid.body)).toEqual(['web']);
-    const html = await (await t.app.request('/settings', { headers: pat })).text();
-    expect(sidebarFavorites(html)).toEqual(['web']);
-    expect(html).toContain('data-fav-act="unhide" data-fav-slug="acme"');
+    expect((await starred(t, pat)).map((f) => f.slug)).toEqual(['web']);
+    expect((await frameOf(t, pat)).user.favorites?.own.hidden).toEqual(['acme']);
     expect((await put(t, '/api/v1/me/favorites', pat, { mine: ['web'], hidden: ['shop'] })).status).toBe(400);
     await t.ctx.db.close();
   });

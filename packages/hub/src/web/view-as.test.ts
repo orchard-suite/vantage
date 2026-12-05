@@ -43,10 +43,7 @@ describe('an org admin viewing as someone', () => {
     expect(await slugs(t, viewing)).toEqual(await slugs(t, BETA));
     expect(await slugs(t, viewing)).not.toEqual(await slugs(t, ADMIN));
 
-    expect(bootOf(await (await t.app.request('/', { headers: viewing })).text()).frame.user.viewing).toMatchObject({ id: ids.beta });
-    const html = await (await t.app.request('/settings', { headers: viewing })).text();
-    expect(html).toContain('Viewing as <b>beta@example.com</b>');
-    expect(html).toContain('action="/view-as/exit"');
+    expect(bootOf(await (await t.app.request('/', { headers: viewing })).text()).frame.user.viewing).toMatchObject({ id: ids.beta, name: 'beta@example.com' });
     // Beta is no admin, so the admin console is not theirs.
     expect((await t.app.request('/admin', { headers: viewing })).status).toBe(403);
 

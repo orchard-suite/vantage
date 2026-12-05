@@ -26,6 +26,9 @@ import { GoalsView } from './goals.tsx';
 import { StyleBuilder } from './style-builder.tsx';
 import { TimeView } from './time.tsx';
 import { AdminJobsView, JobsView, SpaceJobsView } from './jobs.tsx';
+import { NotifyView, SettingsHomeView } from './settings-home.tsx';
+import { PrefsView } from './prefs.tsx';
+import { TokensView } from './tokens.tsx';
 
 type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };
 
@@ -53,6 +56,10 @@ const VIEWS: Views = {
   jobs: JobsView,
   'space-jobs': SpaceJobsView,
   'admin-jobs': AdminJobsView,
+  'settings-home': SettingsHomeView,
+  prefs: PrefsView,
+  notify: NotifyView,
+  tokens: TokensView,
 };
 
 /** The page's own body, under the frame. */

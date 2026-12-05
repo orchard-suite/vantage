@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { bootOf, SAMPLE_YAML, testApp, testContext, type TestApp } from '../testing.ts';
+import { bootOf, frameOf, pageModel, SAMPLE_YAML, testApp, testContext, type TestApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { createHubApp } from '../web/app.ts';
@@ -60,7 +60,7 @@ describe('team workspaces', () => {
   test('by default anyone signed in makes team workspaces', async () => {
     const t = await testApp();
     const pat = await t.bearer('pat');
-    expect(await (await t.app.request('/settings', { headers: pat.headers })).text()).toContain('<form data-new-workspace>');
+    expect((await frameOf(t, pat.headers)).user.makesWorkspaces).toBe(true);
     expect(bootOf(await (await t.app.request('/', { headers: pat.headers })).text()).frame.user.makesWorkspaces).toBe(true);
     expect((await t.json('/api/v1/workspaces', { method: 'POST', headers: pat.headers, body: JSON.stringify({ name: 'Mine' }) })).status).toBe(201);
     await t.ctx.db.close();
@@ -208,8 +208,8 @@ describe('admin page', () => {
     expect(person).toContain('Let make team workspaces');
     expect(person).toContain('author@example.com');
     expect((await t.app.request(`/admin/people/${authorId}`, { headers: me.headers })).status).toBe(403);
-    const home = await (await t.app.request('/settings', { headers: admin.headers })).text();
-    expect(home).toContain('href="/admin"');
+    const home = await pageModel(t, '/settings', admin.headers, 'settings-home');
+    expect([home.view.admin, home.settings?.admin]).toEqual([true, true]);
     expect(await (await t.app.request('/settings', { headers: me.headers })).text()).not.toContain('href="/admin"');
     expect(bootOf(await (await t.app.request('/', { headers: me.headers })).text()).frame.user.admin).toBe(false);
     const tab = await (await t.app.request(`/settings/spaces/${ws.slug}`, { headers: me.headers })).text();

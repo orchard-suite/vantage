@@ -100,14 +100,13 @@ describe('tokens and connections', () => {
     const made = await t.json('/api/v1/tokens', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Claude Code on my laptop' }) });
     const gone = await t.json('/api/v1/tokens', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Old script' }) });
     await t.app.request(`/api/v1/tokens/${String(gone.body['id'])}`, { method: 'DELETE', headers: me.headers });
-    const res = await t.app.request('/settings/tokens', { headers: me.headers });
-    expect(res.status).toBe(200);
-    const html = await res.text();
-    expect(html).toContain('Claude Code on my laptop');
-    expect(html).not.toContain('Old script');
-    expect(html).not.toContain(String(made.body['token']));
-    expect(html).toContain('data-copy="reader-subject-0123456789"');
-    expect(html).toContain('<b aria-current="page">Tokens and connections</b>');
+    const page = await pageModel(t, '/settings/tokens', me.headers, 'tokens');
+    const names = page.view.tokens.map((x) => x.name);
+    expect(names).toContain('Claude Code on my laptop');
+    expect(names).not.toContain('Old script');
+    expect(JSON.stringify(page)).not.toContain(String(made.body['token']));
+    expect(page.view.subject).toBe('reader-subject-0123456789');
+    expect(page.settings?.on).toEqual({ account: 'tokens' });
     expect((await t.app.request('/settings/tokens')).status).toBe(401);
   });
 

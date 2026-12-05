@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
-import { addMonths, clockOf, dayOf, dayStart, dayText, shortDay, calendarDay, monthKey, monthStart, parseMonth, setTimeZone, whenText, zoneProblem } from './day.ts';
+import { addMonths, clockOf, dayOf, dayStart, dayText, formText, shortDay, calendarDay, monthKey, monthStart, parseMonth, setTimeZone, whenText, zoneProblem } from './day.ts';
 
 afterEach(() => {
   setSystemTime();
@@ -81,5 +81,24 @@ describe('days and times in words', () => {
     setTimeZone('America/Chicago');
     expect(whenText('2026-11-30T01:39:00Z', '2026-11-29')).toBe('today, 7:39 PM CST');
     expect(whenText('2026-11-23T06:05:00Z', '2026-11-29')).toBe('Mon, Nov 23, 12:05 AM CST');
+  });
+});
+
+describe('the date form a reader picks', () => {
+  afterEach(() => setTimeZone('UTC'));
+
+  test('each form reads the wall clock of the zone, in 12 or 24 hours', () => {
+    setTimeZone('America/Chicago');
+    const at = '2026-11-28T20:05:00Z';
+    expect(formText(at, 'month', false, '2026-12-05')).toBe('Nov 28, 2:05 PM');
+    expect(formText(at, 'year', true, '2026-12-05')).toBe('2026-11-28 14:05');
+    expect(formText(at, 'day', false, '2026-12-05')).toBe('28 Nov 2026, 2:05 PM');
+    expect(formText(at, 'month', true, '2027-01-02')).toBe('Nov 28, 2026, 14:05');
+  });
+
+  test('a calendar day keeps the day it names, in any zone', () => {
+    setTimeZone('Pacific/Auckland');
+    expect(formText('2026-11-28', 'day', false, '2026-12-05')).toBe('28 Nov 2026');
+    expect(formText('2026-11-28', 'year', false, '2026-12-05')).toBe('2026-11-28');
   });
 });
