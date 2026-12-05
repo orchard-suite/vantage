@@ -40,6 +40,7 @@ import { duePass, lastDuePass } from '../tracking/notify-items.ts';
 import { PASS_SECONDS, runsPass } from '../tracking/liveness.ts';
 import { deliverOutbox } from '../events/outbox.ts';
 import { pushCatalog } from '../catalog/push.ts';
+import { readCause, readWaits, waitsNet } from '../catalog/waits.ts';
 import { runIndex } from '../indexing/feed.ts';
 import { reconcileIndex } from '../indexing/reconcile.ts';
 import { taskListFor } from '../tracking/projects.ts';
@@ -144,6 +145,9 @@ export function createWorker(ctx: AppContext): Worker {
     if (job.kind === 'insights') return runDetectors(ctx, job.org_id, job.payload['by'] === 'net' ? 'net' : 'event');
     if (job.kind === 'broker') return deliverOutbox(ctx, job.org_id);
     if (job.kind === 'catalog') return pushCatalog(ctx, job.org_id);
+    // What waits on a person in other systems, kept (VAN-5013): one person's read, or the net over every kept person.
+    if (job.kind === 'catalog-read') return readWaits(ctx, job.org_id, String(job.payload['user']), readCause(job.payload['cause']));
+    if (job.kind === 'catalog-net') return waitsNet(ctx, job.org_id);
     if (job.kind === 'index') return runIndex(ctx, job.org_id);
     if (job.kind === 'index-reconcile') return reconcileIndex(ctx, job.org_id);
     // A routine's schedule fires its one routine for its minute; any other pass reads the item events since the bookmark (VAN-3054).

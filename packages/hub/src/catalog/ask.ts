@@ -2,10 +2,10 @@
  * The approvals that wait on a person in other systems (VAN-5013): read from
  * the estate's approvals inbox in the catalog, as a product that reads for
  * that person, and decided by running the record's own row action for them.
- * Vantage keeps none of it, and learns no system's rules: the catalog judges
- * what the person may see and run, and the system that owns the approval
- * decides it. Vantage's own records are left out, since they show as native
- * rows already.
+ * Vantage learns no system's rules: the catalog judges what the person may
+ * see and run, and the system that owns the approval decides it. Vantage's
+ * own records are left out, since they show as native rows already. These
+ * are the live calls; what a page shows is the copy `waits.ts` keeps.
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -16,7 +16,7 @@ import { personOf } from '../standards/steward.ts';
 import { APPROVAL_KEY } from './approvals.ts';
 import { catalogAsk, type CatalogAsk } from './setting.ts';
 
-/** How long a page waits for the catalog before it draws without it. */
+/** How long one call waits for the catalog. */
 export const ASK_TIMEOUT_MS = 2_000;
 /** The most rows one read asks for; the catalog answers at most 50. */
 const ROWS = 50;
@@ -80,8 +80,8 @@ function approvalOf(r: z.output<typeof RowSchema>): Approval {
 const isVantage = (key: string): boolean => key.startsWith(`${APPROVAL_KEY}/`);
 
 /** One call to the catalog's API with the hub's own token; a refusal keeps its status when it is the catalog's to say. */
-export async function catalogCall(ctx: AppContext, p: Principal, setting: CatalogAsk, method: 'GET' | 'POST', path: string, body?: unknown): Promise<unknown> {
-  const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, p.orgId, ctx.log)(setting.token);
+export async function catalogCall(ctx: AppContext, orgId: string, setting: CatalogAsk, method: 'GET' | 'POST', path: string, body?: unknown): Promise<unknown> {
+  const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, orgId, ctx.log)(setting.token);
   const res = await ctx.fetch(`${setting.url}${path}`, { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, signal: AbortSignal.timeout(ASK_TIMEOUT_MS), ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   const answer = await res.text();
   const json: unknown = answer ? JSON.parse(answer) : {};
@@ -92,15 +92,12 @@ export async function catalogCall(ctx: AppContext, p: Principal, setting: Catalo
   return json;
 }
 
-/** What waits on the reader elsewhere, or undefined when the hub asks no catalog. A catalog that fails answers no rows and says why. */
-export async function waitingElsewhere(ctx: AppContext, p: Principal): Promise<Elsewhere | undefined> {
-  const setting = catalogAsk(ctx.config);
-  if (!setting) return undefined;
+/** What waits on a person elsewhere, asked of the catalog now. A catalog that fails answers no rows and says why. */
+export async function askCatalog(ctx: AppContext, orgId: string, setting: CatalogAsk, person: string): Promise<Elsewhere> {
   const log = ctx.log.child({ task: 'catalog.ask' });
   const started = Date.now();
   try {
-    const person = await personOf(ctx.db, p);
-    const got = WaitingSchema.parse(await catalogCall(ctx, p, setting, 'GET', `/v1/mine/approvals?for=${encodeURIComponent(person)}&rows=${ROWS}`));
+    const got = WaitingSchema.parse(await catalogCall(ctx, orgId, setting, 'GET', `/v1/mine/approvals?for=${encodeURIComponent(person)}&rows=${ROWS}`));
     const theirs = got.rows.filter((r) => !isVantage(r.key));
     // Vantage's own are counted by the catalog too; past the rows read, the rest are counted as they come.
     const total = Math.max(theirs.length, got.waiting - (got.rows.length - theirs.length));
@@ -111,15 +108,6 @@ export async function waitingElsewhere(ctx: AppContext, p: Principal): Promise<E
     log.warn('catalog.ask.failed', { error, ms: Date.now() - started });
     return { blueprint: null, rows: [], total: 0, error };
   }
-}
-
-/** One approval that waits on the reader, read again so an act runs only on what they may decide now. */
-export async function approvalFor(ctx: AppContext, p: Principal, key: string): Promise<{ readonly approval: Approval; readonly blueprint: string } | undefined> {
-  const w = await waitingElsewhere(ctx, p);
-  if (!w) throw new HttpError(404, 'this hub shows no approvals from other systems');
-  if (w.error) throw new HttpError(502, `The catalog did not answer: ${w.error}`);
-  const approval = w.rows.find((r) => r.key === key);
-  return approval && w.blueprint ? { approval, blueprint: w.blueprint } : undefined;
 }
 
 /** What one act did, in words for the reader, and the page to go on to when the owning system wants them there. */
@@ -133,14 +121,17 @@ export interface Acted {
 export async function actOn(ctx: AppContext, p: Principal, key: string, actionId: string, inputs: Record<string, unknown>): Promise<Acted> {
   const setting = catalogAsk(ctx.config);
   if (!setting) throw new HttpError(404, 'this hub shows no approvals from other systems');
-  const found = await approvalFor(ctx, p, key);
-  if (!found) throw new HttpError(404, 'this approval no longer waits on you');
-  const action = found.approval.actions.find((a) => a.id === actionId);
-  if (!action) throw new HttpError(403, 'that act is not open to you on this approval');
   const person = await personOf(ctx.db, p);
-  const run = z.object({ id: z.string(), state: z.string(), link: z.string().nullish(), summary: z.string().nullish(), log: z.array(z.object({ message: z.string() })).default([]) }).loose().parse(await catalogCall(ctx, p, setting, 'POST', `/v1/actions/${encodeURIComponent(action.id)}/run`, { entity: { blueprint: found.blueprint, key }, inputs, for: person }));
+  // Read again now, so an act runs only on what the reader may decide now.
+  const w = await askCatalog(ctx, p.orgId, setting, person);
+  if (w.error) throw new HttpError(502, `The catalog did not answer: ${w.error}`);
+  const approval = w.rows.find((r) => r.key === key);
+  if (!approval || !w.blueprint) throw new HttpError(404, 'this approval no longer waits on you');
+  const action = approval.actions.find((a) => a.id === actionId);
+  if (!action) throw new HttpError(403, 'that act is not open to you on this approval');
+  const run = z.object({ id: z.string(), state: z.string(), link: z.string().nullish(), summary: z.string().nullish(), log: z.array(z.object({ message: z.string() })).default([]) }).loose().parse(await catalogCall(ctx, p.orgId, setting, 'POST', `/v1/actions/${encodeURIComponent(action.id)}/run`, { entity: { blueprint: w.blueprint, key }, inputs, for: person }));
   const last = run.log.at(-1)?.message;
   ctx.log.info('catalog.ask.acted', { key, action: action.id, run: run.id, state: run.state });
-  if (run.state === 'failed') return { state: run.state, message: last ?? `${action.title} did not go through`, ...(found.approval.url ? { link: found.approval.url } : {}) };
+  if (run.state === 'failed') return { state: run.state, message: last ?? `${action.title} did not go through`, ...(approval.url ? { link: approval.url } : {}) };
   return { state: run.state, message: run.summary ?? (run.state === 'succeeded' ? `${action.title}: done` : `${action.title}: sent, ${run.state}`), ...(run.link ? { link: run.link } : {}) };
 }

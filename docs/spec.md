@@ -1095,8 +1095,8 @@ export interface IndexTarget {
   - The rail's badges: Desk counts what waits on the reader as the Desk
     queue counts it, and Floor the reader's agents at work now, both read
     from the reader's Desk row (see Read models), with the approvals
-    other systems hold asked live beside it; the Desk page hands in the
-    count it read, so nothing is asked twice.
+    other systems hold, as last read, beside it; the Desk page hands in
+    the count it read, so nothing is read twice.
   - Notifications (`/settings/notifications`): each kind as one row with
     its channel: Desk and email, Desk only, or off.
   - Tokens and connections (`/settings/tokens`): the agents acting for the
@@ -2978,9 +2978,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   what they watch, the notices the hub sent them, and their load in one
   line (VAN-3088). With `CATALOG_ASK`
   set, what waits on them in the estate's approvals inbox from other
-  systems joins Waits on you: read live from the catalog for them, kept
-  nowhere, and decided on the Desk's stage by running the record's
-  own row action for them, so the owning system's rules decide (VAN-5013).
+  systems joins Waits on you, decided on the Desk's stage by running the
+  record's own row action for them, so the owning system's rules decide
+  (VAN-5013). No page asks the catalog: the hub keeps what the catalog
+  last said waits on each person, and reads it again when the catalog's
+  event `orrery.approvals.changed` names them at the event door, after
+  they act on one, the first time a page of theirs finds none kept, and
+  every five minutes as the net. A row the net finds that no event named
+  is logged as a missed event (`catalog.waits.missed`). An act reads the
+  record live before it runs.
   The stage draws the acts that ask nothing or one line of words; the rest open in the owning system. An agent reads the
   same as `vantage_outline @me`, and HTTP as `GET /items?list=mine`
   (the records under `waiting.records`, the other systems' approvals

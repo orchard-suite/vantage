@@ -842,10 +842,23 @@ counts: `kubectl exec deploy/<worker> -- vantage-hub index-reconcile`
 With `CATALOG_ASK` set, the Desk shows under Approve what waits on the
 reader in the estate's approvals inbox from every system but this hub
 (VAN-5013): a catalog run or schedule, an access request, an admin
-consent. The hub asks the catalog on each page,
-`GET /v1/mine/approvals?for=<their address>&rows=50`, and keeps nothing.
-It waits two seconds; past that, or on an error, the list says the
-approvals are not shown and the rest of the page draws.
+consent. No page asks the catalog. The hub keeps, for each person, what
+`GET /v1/mine/approvals?for=<their address>&rows=50` last answered, and
+a worker reads it again:
+
+- when the catalog's event says what waits on them changed: a CloudEvent
+  of type `orrery.approvals.changed` with data `{ "people": [<address>, ...] }`,
+  sent to `POST /api/v1/events` by an app an admin registered (`POST
+  /api/v1/apps`; it needs no kinds), its source `app:<client id>`;
+- after the person acts on one;
+- the first time a page of theirs finds nothing kept (the list says the
+  approvals show in a moment);
+- every five minutes, as the net. A row the net finds that no event
+  named is logged as `catalog.waits.missed`: with no event wired, every
+  change is one, and the net is the only way the list moves.
+
+A read waits two seconds for the catalog; on a failure the person keeps
+the rows of the read before, and with none the list says why.
 
 A row opens in the pane with who asked, why, its round, and its
 approvals. Its buttons are the row actions the catalog opens to the
@@ -870,7 +883,7 @@ sign-in, sends the reader to the record's own page.
 The estate's catalog names its approvals kind under Access, gives that
 kind `approvers` and `requester` relations to its people, and declares
 the row actions that decide each system's records. Set `CATALOG_ASK` on
-the web pods.
+the web and worker pods.
 
 The same setting offers an item's reader the estate's agent templates:
 the hub lists the `agent_template` entries with the same token, and asks

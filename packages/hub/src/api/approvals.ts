@@ -14,6 +14,7 @@ import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
 import { decideApproval } from '../catalog/approvals.ts';
 import { actOn } from '../catalog/ask.ts';
+import { readWaits } from '../catalog/waits.ts';
 import { HttpError } from '../http.ts';
 
 const DecideBody = z
@@ -41,7 +42,10 @@ export function approvalRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     // Only a person decides an approval (VAN-5013): a browser session or the front door, never a token an agent holds.
     if (p.via !== 'session' && p.via !== 'proxy') throw new HttpError(403, 'only your person decides an approval, on the Desk');
     const b = await body(c, ActBody);
-    return c.json(await actOn(ctx, p, b.key, b.action, b.inputs));
+    const acted = await actOn(ctx, p, b.key, b.action, b.inputs);
+    // What waits on them moved; the copy their pages draw is read again before the answer.
+    await readWaits(ctx, p.orgId, p.userId, 'act');
+    return c.json(acted);
   });
   return app;
 }

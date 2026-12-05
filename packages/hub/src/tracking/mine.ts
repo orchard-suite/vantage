@@ -6,7 +6,8 @@
  * Each list reads through find, so it holds only items the person may see,
  * and answers its total beside a page of rows.
  */
-import { waitingElsewhere, type Elsewhere } from '../catalog/ask.ts';
+import type { Elsewhere } from '../catalog/ask.ts';
+import { waitingElsewhere } from '../catalog/waits.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { find, type Row } from './read.ts';
@@ -97,10 +98,10 @@ function staleGroups(rows: readonly Row[]): StaleGroup[] {
   return [...by.entries()].map(([workspace, rs]) => ({ workspace, total: rs.length, first: [...rs].sort((a, b) => number(a) - number(b))[0]! }));
 }
 
-/** The person's own work, each list a page of rows and its total. With elsewhere false, only what the hub holds: the catalog is not asked. */
+/** The person's own work, each list a page of rows and its total. With elsewhere false, only what the hub holds, without the approvals of other systems. */
 export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE, opts: { readonly elsewhere?: boolean } = {}): Promise<Mine> {
   const page = { limit };
-  // The catalog is asked beside the hub's own lists, and never holds them up past its timeout.
+  // The approvals of other systems, as last read (VAN-5013).
   const asked = opts.elsewhere === false ? Promise.resolve(undefined) : waitingElsewhere(ctx, p);
   const list = async (rows: { rows: Row[]; total: number }): Promise<MineList> => ({ rows: rows.rows, total: rows.total });
   const owned = await list(await find(ctx, p, { owner: 'me', open: true, ...page }));
