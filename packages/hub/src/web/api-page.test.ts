@@ -1,25 +1,23 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { pageModel, testApp } from '../testing.ts';
 import { apiGroups } from './api-page.ts';
 
 describe('api page', () => {
   test('lists every route of the openapi document, grouped, with the raw document one copy away', async () => {
     const t = await testApp();
     const me = await t.bearer('reader');
-    const res = await t.app.request('/api', { headers: me.headers });
-    expect(res.status).toBe(200);
-    const html = await res.text();
+    const page = await pageModel(t, '/api', me.headers, 'api');
+    const v = page.view;
     const doc = await t.json('/api/v1/openapi.json');
     const paths = doc.body['paths'] as Record<string, Record<string, unknown>>;
     const count = Object.values(paths).reduce((n, ms) => n + Object.keys(ms).length, 0);
-    expect(html.match(/class="api-op"/g)?.length).toBe(count);
-    expect(html).toContain('data-copy="http://hub.test/api/v1/openapi.json"');
-    expect(html).toContain('href="/api/v1/openapi.json"');
-    expect(html).toContain('id="put-workspaces-workspace-documents-doc"');
-    expect(html).toContain('<span class="api-var">{workspace}</span>');
-    expect(html).toContain('id="api-admin"');
-    expect(html).toContain('href="/api"');
-    expect(html).not.toContain('href="/api/v1/openapi.json"><svg');
+    expect(v.groups.flatMap((g) => g.ops)).toHaveLength(count);
+    expect(v.count).toBe(count);
+    expect(v.doc).toBe('http://hub.test/api/v1/openapi.json');
+    const put = v.groups.flatMap((g) => g.ops).find((o) => o.id === 'put-workspaces-workspace-documents-doc');
+    expect(put?.path).toBe('/workspaces/:workspace/documents/:doc');
+    expect(put?.fields.find((f) => f.title === 'Path')?.rows.map(([k]) => k)).toEqual(['workspace', 'doc']);
+    expect(v.groups.map((g) => g.tag)).toContain('admin');
     await t.ctx.db.close();
   });
 

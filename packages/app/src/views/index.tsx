@@ -46,6 +46,7 @@ import { GovernanceView } from './governance.tsx';
 import { ConflictView } from './conflict.tsx';
 import { FlowView, NewKindView } from './flow.tsx';
 import { ImportView } from './import.tsx';
+import { ApiView } from './api.tsx';
 
 type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };
 
@@ -103,6 +104,7 @@ const VIEWS: Views = {
   flow: FlowView,
   'new-kind': NewKindView,
   import: ImportView,
+  api: ApiView,
 };
 
 /** The page's own body, under the frame. */

@@ -49,6 +49,7 @@ import type { GovModel } from './governance-page.ts';
 import type { ConflictPage } from './conflict-page.ts';
 import type { FlowView, NewKindView } from './flow-page.ts';
 import type { ImportView } from './import-page.ts';
+import type { ApiView } from './api-page.ts';
 
 export type View =
   | ({ readonly kind: 'search' } & SearchModel)
@@ -102,7 +103,8 @@ export type View =
   | ({ readonly kind: 'conflict' } & ConflictPage)
   | ({ readonly kind: 'flow' } & FlowView)
   | ({ readonly kind: 'new-kind' } & NewKindView)
-  | ({ readonly kind: 'import' } & ImportView);
+  | ({ readonly kind: 'import' } & ImportView)
+  | ({ readonly kind: 'api' } & ApiView);
 
 export type ViewKind = View['kind'];
 export type ViewOf<K extends ViewKind> = Extract<View, { readonly kind: K }>;

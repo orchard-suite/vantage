@@ -1,30 +1,11 @@
 /**
- * The API page at /api: every route of the REST API, grouped and readable,
- * built from the same registry that writes /api/v1/openapi.json. It reads
- * like a reference, not a console: nothing on it sends a request. The raw
- * document's address sits at the top, ready to copy for an agent.
+ * The API page at /api, as the app draws it: every route of the REST API,
+ * grouped and readable, built from the same registry that writes
+ * /api/v1/openapi.json. It reads like a reference, not a console: nothing
+ * on it sends a request. The raw document's address sits at the top, ready
+ * to copy for an agent.
  */
-import type { AccessibleWorkspace } from '../authz.ts';
-import type { AgentSetup } from '../agents.ts';
 import type { RouteDoc } from '../api/openapi.ts';
-import type { HomeDocument } from './home-data.ts';
-import { escapeHtml } from './html.ts';
-import { appPage } from './frame.ts';
-import { frameWorkspaces, type HomeUser } from './home.ts';
-import { ico } from './icons.ts';
-
-export interface ApiPageModel {
-  readonly nonce: string;
-  readonly csrf?: string;
-  readonly user: HomeUser;
-  readonly workspaces: readonly AccessibleWorkspace[];
-  readonly documents: readonly HomeDocument[];
-  readonly agents: AgentSetup;
-  /** The hub's public address; the base URL and the document's address hang off it. */
-  readonly publicUrl: string;
-  readonly version: string;
-  readonly routes: readonly RouteDoc[];
-}
 
 type Role = NonNullable<RouteDoc['auth']>;
 
@@ -99,65 +80,45 @@ export function apiGroups(routes: readonly RouteDoc[]): Group[] {
     .map(({ rank: _rank, ...g }) => g);
 }
 
-/** A path with its parameters picked out: /workspaces/:workspace reads /workspaces/{workspace}. */
-function pathHtml(path: string): string {
-  return path
-    .split('/')
-    .map((seg) => (seg.startsWith(':') ? `<span class="api-var">{${escapeHtml(seg.slice(1))}}</span>` : escapeHtml(seg)))
-    .join('/<wbr>');
+/** One route as the page draws it: its anchor, its method's and role's families, and the words a filter matches. */
+export interface ApiOp {
+  readonly id: string;
+  readonly method: RouteDoc['method'];
+  readonly fam: string;
+  readonly path: string;
+  readonly summary: string;
+  readonly role: { readonly label: string; readonly hint: string; readonly fam: string };
+  readonly words: string;
+  /** Labelled field lists: path, query, body, and answers, each only when it has rows. */
+  readonly fields: readonly { readonly title: string; readonly rows: readonly (readonly [string, string])[] }[];
 }
 
-function anchor(r: RouteDoc): string {
+export interface ApiView {
+  readonly base: string;
+  readonly doc: string;
+  readonly version: string;
+  readonly count: number;
+  readonly groups: readonly { readonly tag: string; readonly title: string; readonly blurb: string; readonly ops: readonly ApiOp[] }[];
+}
+
+/** The anchor a route answers to: put /workspaces/:workspace reads put-workspaces-workspace. */
+export function anchor(r: RouteDoc): string {
   return `${r.method}-${r.path.replace(/[:/]+/g, '-').replace(/^-|-$/g, '')}`;
 }
 
-function fields(title: string, rows: readonly (readonly [string, string])[]): string {
-  if (!rows.length) return '';
-  return `<div class="api-fields"><span class="caps">${title}</span><dl>${rows.map(([k, v]) => `<dt><code>${escapeHtml(k)}</code></dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl></div>`;
-}
-
-function opHtml(r: RouteDoc): string {
+function op(r: RouteDoc): ApiOp {
   const role = ROLES[r.auth ?? 'user'];
-  const responses = Object.entries(r.responses ?? { '200': 'ok' });
+  const fields = [
+    { title: 'Path', rows: (r.params ?? []).map((p) => [p, 'Required'] as const) },
+    { title: 'Query', rows: (r.query ?? []).map((q) => [q, 'Optional'] as const) },
+    { title: 'Body (JSON)', rows: Object.entries(r.body ?? {}) },
+    { title: 'Answers', rows: Object.entries(r.responses ?? { '200': 'ok' }) },
+  ].filter((f) => f.rows.length);
   const words = [r.method, r.path, r.summary, role.label, ...(r.params ?? []), ...(r.query ?? []), ...Object.keys(r.body ?? {})].join(' ').toLowerCase();
-  const detail = [
-    fields('Path', (r.params ?? []).map((p) => [p, 'Required'] as const)),
-    fields('Query', (r.query ?? []).map((q) => [q, 'Optional'] as const)),
-    fields('Body (JSON)', Object.entries(r.body ?? {})),
-    fields('Answers', responses),
-  ].join('');
-  return `<details class="api-op" id="${escapeHtml(anchor(r))}" data-words="${escapeHtml(words)}"><summary><span class="api-m fam-${METHODS[r.method]}">${r.method.toUpperCase()}</span><code class="api-path">${pathHtml(r.path)}</code><span class="pill api-role fam-${role.fam}" title="${escapeHtml(role.hint)}">${role.label}</span><span class="api-sum">${escapeHtml(r.summary)}</span>${ico('chevron', 14)}</summary><div class="api-detail">${detail}<p class="f-hint">${escapeHtml(role.hint)}.</p></div></details>`;
+  return { id: anchor(r), method: r.method, fam: METHODS[r.method], path: r.path, summary: r.summary, role, words, fields };
 }
 
-function copyRow(label: string, value: string, extra = ''): string {
-  return `<div class="api-url"><span class="caps">${label}</span><div class="url"><code title="${escapeHtml(value)}">${escapeHtml(value)}</code><button class="btn ghost sm icon" type="button" data-copy="${escapeHtml(value)}" aria-label="Copy the ${label.toLowerCase()}">${ico('copy', 14)}</button>${extra}</div></div>`;
-}
-
-/** Narrows the list as the reader types: by method, path, words, or role. Empty groups fold away. */
-const SCRIPT = `(function(){var q=document.getElementById('api-q'),none=document.getElementById('api-none');if(!q)return;
-function run(){var t=q.value.trim().toLowerCase().split(/\\s+/).filter(Boolean),any=false;
-document.querySelectorAll('.api-group').forEach(function(g){var n=0;g.querySelectorAll('.api-op').forEach(function(o){var w=o.getAttribute('data-words'),hit=t.every(function(x){return w.indexOf(x)>=0});o.hidden=!hit;if(hit)n++});g.hidden=!n;if(n)any=true;var l=document.querySelector('.api-toc a[href="#'+g.id+'"]');if(l){l.hidden=!n;l.querySelector('.n').textContent=n}});none.hidden=any}
-q.addEventListener('input',run);
-function open(){var h=location.hash.slice(1),el=h&&document.getElementById(h);if(el&&el.tagName==='DETAILS')el.open=true}window.addEventListener('hashchange',open);open()})();`;
-
-export function apiHtml(m: ApiPageModel): string {
-  const base = `${m.publicUrl}/api/v1`;
-  const doc = `${base}/openapi.json`;
-  const groups = apiGroups(m.routes);
-  const toc = groups.map((g) => `<a href="#api-${escapeHtml(g.tag)}"><span class="label">${escapeHtml(g.title)}</span><span class="n">${g.routes.length}</span></a>`).join('');
-  const sections = groups
-    .map((g) => `<section class="api-group" id="api-${escapeHtml(g.tag)}" aria-labelledby="api-${escapeHtml(g.tag)}-h"><header><h2 id="api-${escapeHtml(g.tag)}-h">${escapeHtml(g.title)}</h2>${g.blurb ? `<p>${escapeHtml(g.blurb)}</p>` : ''}</header><div class="api-ops">${g.routes.map(opHtml).join('')}</div></section>`)
-    .join('');
-  const body = `<nav class="crumbs" aria-label="Breadcrumb"><span aria-current="page">API</span></nav>
-<header class="api-head"><div class="api-words"><h1>The Vantage API</h1><p>Everything you can do in the hub, a script or an agent can do over HTTP. This page lists every endpoint in plain words. It only describes them; nothing here sends a request.</p><span class="api-ver mono">API version ${escapeHtml(m.version)} · ${m.routes.length} endpoints</span></div>
-<div class="api-links">${copyRow('Base URL', base)}${copyRow('OpenAPI document', doc, `<a class="btn sm" href="/api/v1/openapi.json" target="_blank" rel="noopener">${ico('code', 14)}Raw JSON</a>`)}</div></header>
-<div class="api-facts">
-<div><b>${ico('users')}Signing in</b><p>Send a token as <code>Authorization: Bearer &lt;token&gt;</code>. Make one with <a href="#post-tokens">POST /tokens</a>. In the browser, your session works too.</p></div>
-<div><b>${ico('layers')}Roles</b><p>Each endpoint says who may call it. A viewer can see a workspace. An author can change it. An admin runs the hub.</p></div>
-<div><b>${ico('code')}For an agent</b><p>Hand your agent the OpenAPI document above. It holds this whole page in a form a program reads.</p></div>
-</div>
-<div class="api-body"><nav class="api-toc" aria-label="Groups"><label class="well">${ico('search')}<span class="sr-only">Filter endpoints</span><input id="api-q" type="search" placeholder="Filter endpoints" autocomplete="off"></label><div class="nav">${toc}</div></nav>
-<div class="api-groups">${sections}<p class="none-here" id="api-none" hidden><b>No endpoint matches.</b> Try fewer words.</p></div></div>`;
-  const { spaces, shared, starred } = frameWorkspaces(m.workspaces, m.documents, m.user.id);
-  return appPage({ title: 'API', nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'other' }, agents: m.agents, body }, SCRIPT);
+export function apiView(publicUrl: string, version: string, routes: readonly RouteDoc[]): ApiView {
+  const base = `${publicUrl}/api/v1`;
+  return { base, doc: `${base}/openapi.json`, version, count: routes.length, groups: apiGroups(routes).map((g) => ({ tag: g.tag, title: g.title, blurb: g.blurb, ops: g.routes.map(op) })) };
 }

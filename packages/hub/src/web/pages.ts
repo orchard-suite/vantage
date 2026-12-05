@@ -63,7 +63,7 @@ import { recordSteps } from './records-page.ts';
 import { personNotifications } from '../notify/notify.ts';
 import { deskModel, deskRoutes } from './desk-routes.ts';
 import { newProject, sendPage } from './app-page.ts';
-import { apiHtml } from './api-page.ts';
+import { apiView } from './api-page.ts';
 import { API_VERSION } from '../api/index.ts';
 import type { RouteDoc } from '../api/openapi.ts';
 import { csp } from './middleware.ts';
@@ -307,22 +307,9 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     return c.body(new Uint8Array(bytes), 200, { 'content-type': 'image/svg+xml', 'cache-control': ASSET_CACHE });
   });
 
-  app.get('/api', async (c) => {
-    const p = c.get('principal');
-    if (!p) throw unauthorized();
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const csrf = c.get('csrf');
-    return c.html(apiHtml({
-      nonce: c.get('nonce'),
-      ...(csrf ? { csrf } : {}),
-      user: await frameUser(p),
-      workspaces,
-      documents: await homeDocuments(ctx.dbRead, workspaces, p),
-      agents,
-      publicUrl: ctx.config.PUBLIC_URL,
-      version: API_VERSION,
-      routes: apiReference,
-    }));
+  app.get('/api', (c) => {
+    if (!c.get('principal')) throw unauthorized();
+    return sendPage(ctx, c, { title: 'API', place: { kind: 'other' }, crumbs: [{ label: 'API' }], view: { kind: 'api', ...apiView(ctx.config.PUBLIC_URL, API_VERSION, apiReference) } });
   });
 
   app.get('/kit', (c) => {
