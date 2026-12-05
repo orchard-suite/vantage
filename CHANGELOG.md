@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.177.0](https://github.com/orchard-suite/vantage/compare/v4.176.1...v4.177.0) (2026-12-05)
+
+### Features
+
+* **vantage:** compare sprout's chat with t3 code ([fc60156](https://github.com/orchard-suite/vantage/commit/fc601563f0d39f14e6747f73b09644d9a525a211))
+
 ## [4.176.1](https://github.com/orchard-suite/vantage/compare/v4.176.0...v4.176.1) (2026-12-05)
 
 ### Bug Fixes
