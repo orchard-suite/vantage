@@ -17,21 +17,46 @@ import type { TimelineBy, TimelineEntry } from './item-timeline.ts';
 
 const WORD: Record<TimelineBy, string> = { person: 'People', agent: 'Agents', proof: 'Vantage', tracker: 'Tracker' };
 
-export function timelineHtml(entries: readonly TimelineEntry[], older: number, keys: KeyLinks, form: string, api: string): string {
-  const rows = entries.map((e, i) => {
+/**
+ * The timeline, newest first under the box that writes a note (VAN-5017).
+ * An agent's run of lines with no words of its own (its claim, its start,
+ * its moves, its stop) folds into one row with its steps behind it. `me` is
+ * the reader's address: an agent acting for them says no "for".
+ */
+export function timelineHtml(entries: readonly TimelineEntry[], older: number, keys: KeyLinks, form: string, api: string, me?: string): string {
+  const row = (e: TimelineEntry, i: number): string => {
     const face = e.by === 'agent' ? agentFace(e.who, false) : e.by === 'person' ? personFace(e.who) : e.by === 'tracker' ? trackerMark(e.tracker ?? e.who) : `<span class="tl-proof" aria-hidden="true">${ico('check', 12)}</span>`;
-    const name = e.by === 'person' ? nameOf(e.who) : e.who;
+    const name = e.by === 'person' ? (me && e.who === me ? 'You' : nameOf(e.who)) : e.who;
     const changes = e.changes.length ? `<dl class="tl-ch">${e.changes.map((c) => `<dt>${escapeHtml(c.field)}</dt><dd>${changeHtml(c, keys)}</dd>`).join('')}</dl>` : '';
     const text = e.text ? `<div class="tl-text">${bodyHtml(`tl-${i}`, e.text, keys)}</div>` : '';
     const proof = e.proof?.length ? `<p class="tl-pf">${e.proof.map((x) => `<code>${escapeHtml(x)}</code>`).join(' ')}</p>` : '';
     const edited = e.note?.edited ? '<span class="tl-ed">edited</span>' : '';
-    return `<li data-by="${e.by}">${face}<div class="tl-b"><p class="tl-h"><b>${escapeHtml(name)}</b>${e.for ? `<span class="tl-for">for ${escapeHtml(nameOf(e.for))}</span>` : ''}${e.by === 'agent' || e.by === 'tracker' ? `<span class="tl-tag ${e.by}">${e.by}</span>` : ''}<span class="tl-what">${keyedHtml(e.what, keys)}</span>${edited}<time datetime="${escapeHtml(e.at)}">${escapeHtml(whenText(e.at))}</time></p>${changes}${text}${proof}${e.note?.may ? noteFix(api, e.note) : ''}</div></li>`;
-  });
+    const forWhom = e.for && e.for !== me ? `<span class="tl-for">for ${escapeHtml(nameOf(e.for))}</span>` : '';
+    return `<li data-by="${e.by}">${face}<div class="tl-b"><p class="tl-h"><b>${escapeHtml(name)}</b>${forWhom}${e.by === 'agent' || e.by === 'tracker' ? `<span class="tl-tag ${e.by}">${e.by}</span>` : ''}<span class="tl-what">${keyedHtml(e.what, keys)}</span>${edited}<time datetime="${escapeHtml(e.at)}">${escapeHtml(whenText(e.at))}</time></p>${changes}${text}${proof}${e.note?.may ? noteFix(api, e.note) : ''}</div></li>`;
+  };
+  const rows: string[] = [];
+  const newest = entries.map((e, i) => ({ e, i })).reverse();
+  for (let k = 0; k < newest.length; ) {
+    const run = [newest[k]!];
+    while (k + run.length < newest.length && quiet(newest[k + run.length]!.e) && quiet(run[0]!.e) && newest[k + run.length]!.e.who === run[0]!.e.who) run.push(newest[k + run.length]!);
+    k += run.length;
+    if (run.length < 2) {
+      rows.push(row(run[0]!.e, run[0]!.i));
+      continue;
+    }
+    const first = run[run.length - 1]!.e;
+    const last = run[0]!.e;
+    const span = whenText(first.at) === whenText(last.at) ? whenText(last.at) : `${whenText(first.at)} to ${whenText(last.at)}`;
+    rows.push(`<li data-by="agent" class="tl-fold">${agentFace(last.who, false)}<div class="tl-b"><details><summary class="tl-h"><b>${escapeHtml(last.who)}</b><span class="tl-tag agent">agent</span><span class="tl-what">${escapeHtml(`${run.length} steps`)}</span><time datetime="${escapeHtml(last.at)}">${escapeHtml(span)}</time></summary><ol class="tl-steps">${[...run].reverse().map(({ e }) => `<li><span>${keyedHtml(e.what, keys)}</span>${e.changes.length ? `<small>${e.changes.map((c) => `${escapeHtml(c.field)}: ${changeHtml(c, keys)}`).join(' · ')}</small>` : ''}</li>`).join('')}</ol></details></div></li>`);
+  }
   const kinds = (['person', 'agent', 'proof', 'tracker'] as const).filter((b) => entries.some((e) => e.by === b));
   const filter = kinds.length > 1 ? segmented('Show', [{ label: 'All', value: 'all', pressed: true }, ...kinds.map((b) => ({ label: WORD[b], value: b }))], 'timeline') : '';
   const left = older > 0 ? `<p class="tl-older">${older} older event${older === 1 ? ' is' : 's are'} hidden.</p>` : '';
-  return `<section class="tl" aria-labelledby="tl-h"><div class="tl-head"><h2 id="tl-h">Timeline<span class="ct">${entries.length}</span></h2>${filter}</div>${left}<ol class="tl-list" data-live="history">${rows.join('')}</ol>${form}</section>`;
+  return `<section class="tl" aria-labelledby="tl-h"><div class="tl-head"><h2 id="tl-h">Activity<span class="ct">${entries.length}</span></h2>${filter}</div>${form}<ol class="tl-list" data-live="history">${rows.join('')}</ol>${left}</section>`;
 }
+
+/** An agent's line with no words and no proof of its own: bookkeeping that folds with its neighbors. */
+const quiet = (e: TimelineEntry): boolean => e.by === 'agent' && !e.text && !e.proof?.length && !e.note;
 
 /** Edit or retract a note the reader may change (VAN-3006): its words in place, or a reason it goes. */
 function noteFix(api: string, n: NonNullable<TimelineEntry['note']>): string {

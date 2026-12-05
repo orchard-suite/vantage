@@ -17,4 +17,24 @@ describe('the timeline on an item page', () => {
     expect(timelineHtml([entry([])], 12, keys, '', '/api/v1/items/SW-1')).toContain('12 older events are hidden.');
     expect(timelineHtml([entry([])], 0, keys, '', '/api/v1/items/SW-1')).not.toContain('tl-older');
   });
+
+  test("reads newest first under the note box, folds an agent's wordless lines, and names the reader as you", () => {
+    const me = 'owner@example.com';
+    const at = (m: number): string => `2026-12-03T14:${String(m).padStart(2, '0')}:00Z`;
+    const entries: TimelineEntry[] = [
+      { at: at(34), by: 'person', who: me, what: 'created it', changes: [] },
+      { at: at(35), by: 'agent', who: 'test', for: me, what: 'started working on it', changes: [] },
+      { at: at(36), by: 'agent', who: 'test', for: me, what: 'started try 1', changes: [] },
+      { at: at(50), by: 'agent', who: 'test', for: me, what: 'stopped working on it', changes: [] },
+      { at: at(57), by: 'agent', who: 'helper', for: 'someone@example.com', what: 'added a note', changes: [], text: 'The run proved the new fields.' },
+    ];
+    const html = timelineHtml(entries, 0, keys, '<form class="item-say"></form>', '/api/v1/items/SW-1', me);
+    expect(html.indexOf('item-say')).toBeLessThan(html.indexOf('tl-list'));
+    expect(html.indexOf('The run proved')).toBeLessThan(html.indexOf('3 steps'));
+    expect(html.indexOf('3 steps')).toBeLessThan(html.indexOf('created it'));
+    expect(html.match(/class="tl-fold"/g)?.length).toBe(1);
+    expect(html).toContain('<b>You</b>');
+    expect(html).not.toContain(`for ${me}`);
+    expect(html).toContain('<span class="tl-for">for someone</span>');
+  });
 });

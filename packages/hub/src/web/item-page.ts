@@ -1,9 +1,9 @@
 /**
  * The page of one tracked item as a case file (VAN-5017): what it is part
  * of, a header with its ring, key, title, and a state button that moves
- * it; what it waits on, its live run, what the work is, its parts and
- * links; then one timeline of people, agents, and proof with every field
- * change old to new. Its properties sit in a side column, folded into
+ * it; the reader's move, when it waits on them, above everything else;
+ * what it waits on, its live run, what the work is, its parts and links;
+ * then its activity, newest first, with every field change old to new. Its properties sit in a side column, folded into
  * groups: who answers for it and works it, its plan, and where it comes
  * from. On a phone the side column follows the header. The page offers
  * only the moves the gate opens to the reader, and every button calls the
@@ -35,7 +35,7 @@ import { agentFace, keyChip, menuButton, nobody, pageHeader, personFace, personL
 import type { TimelineEntry } from './item-timeline.ts';
 import { timelineHtml } from './item-timeline-view.ts';
 import type { ItemAgents } from './item-runs-data.ts';
-import { delegationSection, handMenu, liveStrip, runsSection, RUNS_SCRIPT } from './item-runs-view.ts';
+import { delegationSection, handMenu, liveStrip, runsSection, yourMove, RUNS_SCRIPT } from './item-runs-view.ts';
 
 export interface ItemPageModel {
   readonly card: Card;
@@ -86,6 +86,10 @@ export interface ItemPageModel {
   readonly agents?: ItemAgents | undefined;
   /** The reader's user id, to say a run's question waits on them. */
   readonly reader?: string | undefined;
+  /** A move open to the reader, needing no note, that takes it to a done state: Mark done on the reader's move. */
+  readonly doneTo?: string | undefined;
+  /** The reader's address, so the page names them as you. */
+  readonly me?: string | undefined;
 }
 
 const STANDS: Record<Card['class'], string> = { 'not-started': 'has not started', 'in-progress': 'is under way', done: 'is done', parked: 'is parked' };
@@ -174,7 +178,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
   const watchBtn = `<button role="menuitem" type="button" data-work="${escapeHtml(api)}/${m.watching ? 'release' : 'hold'}" data-body='{"watch":true}' title="${m.watching ? 'Stop hearing about it' : 'Get updates without working on it'}">${m.watching ? 'Stop watching' : 'Watch'}</button>`;
   const more = `<details class="item-more"><summary class="btn sm" aria-label="More acts">${ico('more', 15)}</summary><div class="menu" role="menu">${holdBtn}${watchBtn}</div></details>`;
   const owner = c.owner ? personLine(c.owner) : nobody();
-  const chips = `<div class="cs-chips work-actions item-acts" aria-label="Where it stands">${state.button}<span class="cs-chip">${owner}</span>${typeof c.labels['horizon'] === 'string' ? `<span class="cs-chip">${escapeHtml(c.labels['horizon'])}</span>` : ''}${typeof c.labels['size'] === 'string' ? `<span class="cs-chip">${escapeHtml(c.labels['size'])}</span>` : ''}${stopBtn}${handMenu(api, m.agents?.offer)}${more}${state.forms}<p class="work-error" role="alert" hidden></p></div>`;
+  const chips = `<div class="cs-chips work-actions item-acts" aria-label="Where it stands">${state.button}<span class="cs-chip">${owner}</span>${typeof c.labels['horizon'] === 'string' ? `<span class="cs-chip">${escapeHtml(c.labels['horizon'])}</span>` : ''}${typeof c.labels['size'] === 'string' ? `<span class="cs-chip">Size ${escapeHtml(c.labels['size'])}</span>` : ''}${stopBtn}${handMenu(api, m.agents?.offer)}${more}${state.forms}<p class="work-error" role="alert" hidden></p></div>`;
   const row = (label: string, value: string): string => `<dt>${label}</dt><dd>${value}</dd>`;
   const people = (names: readonly string[]): string => names.map((n) => personLine(n)).join('');
   const shownLabels = Object.entries(c.labels).filter(([k]) => !(c.due && k === 'due') && !(m.insight && AGENT_LABELS.has(k)));
@@ -221,13 +225,14 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
   const proposal = c.proposal ? `<article class="dec-body">${proposalSection(api, c.proposal, !!m.accepts)}</article>` : '';
   const standing = m.evidence?.length || m.barred?.length ? standingSection(m.evidence ?? [], m.barred ?? []) : '';
   const runs = m.agents ? runsSection(m.agents.runs) : '';
-  const strip = m.agents ? liveStrip(m.agents.floor, m.agents.runs.live, m.reader ?? '') : '';
+  const strip = m.agents ? liveStrip(m.agents.floor, m.agents.runs.live, m.reader ?? '', !!m.agents.runs.question) : '';
+  const move = yourMove({ runs: m.agents?.runs, open: (c.criteria ?? []).filter((x) => !x.tick), done: m.doneTo ? { to: m.doneTo, label: 'Mark done' } : undefined });
   const goal = c.goal ? goalSection(c.key, c.goal, { history: [], attestations: [], attests: false, ...m.goalPage, author: m.author }, c.related.workspace) : '';
   // A goal lists its children in its own section, with their weights; its Parts keep only the way to add one.
   const parts = c.goal ? { ...c.related, parts: [], partsTotal: 0, partsHidden: 0 } : c.related;
   const tree = `${goal}${criteriaSection(api, c.criteria, !!m.author)}${partsSection(c.key, parts, m.author, m.partKinds)}${m.chart !== undefined ? `<p class="item-quiet">${chartButton(c.key, m.chart)}</p>` : ''}${m.stamp ? stampForm(c.key, c.related.workspace, m.stamp.starter) : ''}${frontierSection(m.frontier, m.author ? m.unknownKind : undefined)}${m.author ? unknownForm(c.key, m.unknownKind) : ''}${linksSection(c.related)}`;
   // An insight's agent labels stay out of its timeline as they stay out of its properties.
   const entries = m.insight ? m.timeline.map((e) => ({ ...e, changes: e.changes.filter((x) => !AGENT_LABELS.has(x.field.toLowerCase())) })) : m.timeline;
-  const timeline = timelineHtml(entries, m.older, m.keys, noteForm, api);
-  return `<div class="case item-case">${partOf}${head}${chips}<div class="cs-body"><div class="cs-main">${strip}${staleWarning(c)}${waitWarning(c, m.keys)}${runs}${standing}${proposal}${body}${tree}${files}${timeline}</div>${side}</div></div>`;
+  const timeline = timelineHtml(entries, m.older, m.keys, noteForm, api, m.me);
+  return `<div class="case item-case">${partOf}${head}${chips}${move}<div class="cs-body"><div class="cs-main">${strip}${staleWarning(c)}${waitWarning(c, m.keys)}${runs}${standing}${proposal}${body}${tree}${files}${timeline}</div>${side}</div></div>`;
 }

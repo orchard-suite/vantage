@@ -70,6 +70,14 @@ export const CASE_CSS = `
 .tl-head h2{display:flex;align-items:baseline;gap:8px;margin:0;font:var(--w-strong) var(--fs-l) var(--font);color:var(--ink)}
 .tl-head .ct{color:var(--muted);font-weight:400}
 .tl-older{margin:0;color:var(--muted);font-size:var(--fs-s)}
+.tl>.item-say{margin:10px 0 4px}
+.tl-fold details>summary{list-style:none;cursor:pointer}
+.tl-fold details>summary::-webkit-details-marker{display:none}
+.tl-fold details>summary .tl-what::after{content:' ▸';color:var(--muted)}
+.tl-fold details[open]>summary .tl-what::after{content:' ▾'}
+.tl-steps{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px;color:var(--muted);font-size:var(--fs-s)}
+.tl-steps li{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
+.tl-steps small{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center}
 .tl-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;position:relative}
 .tl-list>li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;padding:10px 0;position:relative}
 .tl-list>li:not(:last-child)::before{content:"";position:absolute;left:9.5px;top:34px;bottom:-4px;width:1px;background:var(--line)}
