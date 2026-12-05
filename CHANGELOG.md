@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.179.1](https://github.com/orchard-suite/vantage/compare/v4.179.0...v4.179.1) (2026-12-05)
+
+### Bug Fixes
+
+* **vantage:** the delegation says you, not your name ([e131461](https://github.com/orchard-suite/vantage/commit/e131461805879f5e0987111a43efdf776bd2f162))
+
 ## [4.179.0](https://github.com/orchard-suite/vantage/compare/v4.178.0...v4.179.0) (2026-12-05)
 
 ### Features
