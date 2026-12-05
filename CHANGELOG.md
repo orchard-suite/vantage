@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.200.0](https://github.com/orchard-suite/vantage/compare/v4.199.0...v4.200.0) (2026-12-05)
+
+### Features
+
+* **vantage:** read a mirrored ticket on its event ([58eb335](https://github.com/orchard-suite/vantage/commit/58eb3356f94bdbf025143006dd3b3e75cd1804bd))
+
 ## [4.199.0](https://github.com/orchard-suite/vantage/compare/v4.198.0...v4.199.0) (2026-12-05)
 
 ### Features
