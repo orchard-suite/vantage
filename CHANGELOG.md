@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.189.0](https://github.com/orchard-suite/vantage/compare/v4.188.0...v4.189.0) (2026-12-05)
+
+### Features
+
+* **vantage:** one loader for each request ([882d19f](https://github.com/orchard-suite/vantage/commit/882d19f0353560a404f1b5ac14997d8c1341cd81))
+
 ## [4.188.0](https://github.com/orchard-suite/vantage/compare/v4.187.0...v4.188.0) (2026-12-05)
 
 ### Features
