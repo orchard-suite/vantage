@@ -157,7 +157,7 @@ async function save(ctx: AppContext, p: Principal, slug: string, a: BundleArgs):
     listed: a.listed ?? existing?.listed ?? false,
   });
   const added = a.members?.length ? await addMembers(ctx, p, b, await Promise.all(a.members.map((m) => resolveMember(ctx, p, m)))) : 0;
-  return `${existing ? 'saved' : 'made'} [${b.name}](${bundleLink(ctx, b)})${added ? `, with ${added} new members` : ''}; show lists who reads it and what it holds`;
+  return `${existing ? 'saved' : 'made'} [${b.name}](${bundleLink(ctx, b)})${added ? `, with ${added} new ${added === 1 ? 'member' : 'members'}` : ''}; show lists who reads it and what it holds`;
 }
 
 async function audienceOf(ctx: AppContext, p: Principal, names: readonly string[]): Promise<Audience[]> {

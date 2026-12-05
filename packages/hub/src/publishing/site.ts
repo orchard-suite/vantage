@@ -159,7 +159,7 @@ export function siteProducer(ctx: AppContext, input: SiteProducerInput): Produce
       documents.push(await drawOne(draw, doc, version, cut, place, last.get(doc.id)));
     }
     const redrawn = documents.filter((d) => d.drawn !== last.get(d.documentId)?.drawn).length;
-    const siteWorkspaces: SiteWorkspace[] = [...workspaces.values()].map((w) => ({ slug: w.slug, name: w.name }));
+    const siteWorkspaces: SiteWorkspace[] = [...workspaces.values()].map((w) => ({ slug: w.slug, name: w.name, ...(input.site.paths?.[w.slug] !== undefined ? { path: input.site.paths[w.slug] } : {}) }));
     const recipe: SiteRecipe = { name: bundle.name, description: bundle.description || undefined, url: input.site.url, telemetry: input.site.telemetry, workspaces: siteWorkspaces, viewer: await keepText(ctx, bundle.org_id, siteScript(), 'text/javascript'), engine: await keepText(ctx, bundle.org_id, engineScript(), 'text/javascript'), documents };
     const files = await buildRecipe(ctx, bundle.org_id, recipe);
     input.built({ recipe, files });

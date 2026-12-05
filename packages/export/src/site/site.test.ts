@@ -69,4 +69,30 @@ describe('a bundle as a static site', () => {
     expect(page).toContain('"InstrumentationKey=abc;IngestionEndpoint=https://in.example/"');
     expect(page.indexOf('sendBeacon')).toBeLessThan(page.indexOf('site.js'));
   });
+
+  test('a workspace with the empty path is the front page, and another sits under the path it is given', () => {
+    const files = buildSite({ ...INPUT, workspaces: [{ slug: 'shop', name: 'Shop', path: '' }, { slug: 'stock-docs', name: 'Stock', path: 'stock' }], documents: [...INPUT.documents, { workspace: 'stock-docs', slug: 'shelf', title: 'Shelf', folder: [], bundle: { title: 'Shelf', views: [{ id: 'v', title: 'V', doc: { html: '<p>Back to <a href="/w/shop/map#context">the map</a>.</p>' } }] } }] });
+    const paths = files.map((f) => f.path).filter((p) => !p.startsWith('_v/'));
+    expect(paths.sort()).toEqual(['404.html', '_headers', 'guide.html', 'index.html', 'map.html', 'robots.txt', 'search.json', 'sitemap.xml', 'stock/index.html', 'stock/shelf.html']);
+    const home = text(files, 'index.html');
+    expect(home).toContain('<a href="guide">Guide</a>');
+    expect(home).toContain('<a href="stock/">Stock</a>');
+    expect(text(files, 'map.html')).toContain('<script src="_v/');
+    expect(text(files, 'stock/shelf.html')).toContain('href=\\"../map#context\\"');
+    expect(text(files, 'sitemap.xml')).toContain('<loc>https://docs.example.com/stock/shelf</loc>');
+    expect(text(files, 'sitemap.xml')).toContain('<loc>https://docs.example.com/map</loc>');
+    expect(text(files, 'search.json')).toContain('"href":"stock/shelf#v"');
+  });
+
+  test('a link to a hub address the site carries opens its page there; any other reads as text', () => {
+    const html = '<p><a href="/w/shop">Shop</a>, <a href="/w/shop/map">map</a>, <a href="/w/shop/ledger">ledger</a>, <a href="/w/hr/pay">pay</a>, <a href="/w/shop/work/SHOP-12">SHOP-12</a>.</p>';
+    const files = buildSite({ ...INPUT, documents: [{ ...INPUT.documents[0]!, bundle: { title: 'Guide', views: [{ id: 'read', title: 'Read', doc: { html } }] } }, INPUT.documents[1]!] });
+    const page = text(files, 'shop/guide.html');
+    expect(page).toContain('<a href=\\"../shop/\\">Shop</a>, <a href=\\"../shop/map\\">map</a>, ledger, pay, SHOP-12.');
+  });
+
+  test('a document on the front page may not take a name the site uses', () => {
+    expect(() => buildSite({ ...INPUT, workspaces: [{ slug: 'shop', name: 'Shop', path: '' }], documents: [{ ...INPUT.documents[1]!, slug: 'search' }] })).toThrow('give it another slug');
+  });
 });
+

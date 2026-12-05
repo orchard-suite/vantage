@@ -28,6 +28,11 @@ export const SiteOptionsSchema = z
   .object({
     url: z.string().url().describe('Where the site is served, such as https://docs.example.com'),
     telemetry: SiteTelemetrySchema.optional().describe('With none, the site sends nothing'),
+    paths: z
+      .record(z.string().min(1), z.string().regex(/^([a-z0-9][a-z0-9-]*)?$/))
+      .optional()
+      .refine((p) => !p || new Set(Object.values(p)).size === Object.keys(p).length, 'two workspaces share a path')
+      .describe('Where each workspace sits on the site, by its slug: "" makes it the front page; one not named sits under its slug'),
   })
   .strict();
 
