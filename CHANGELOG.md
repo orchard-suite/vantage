@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.192.0](https://github.com/orchard-suite/vantage/compare/v4.191.0...v4.192.0) (2026-12-05)
+
+### Features
+
+* **vantage:** keep the job table small and wake once ([3b5c38d](https://github.com/orchard-suite/vantage/commit/3b5c38df9aed3ffee7e8cb6e3d61f6c3a9e4438a))
+
 ## [4.191.0](https://github.com/orchard-suite/vantage/compare/v4.190.0...v4.191.0) (2026-12-05)
 
 ### Features
