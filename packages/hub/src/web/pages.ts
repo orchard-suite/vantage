@@ -41,7 +41,7 @@ import { isMine, spaceName } from './library.ts';
 import { workView } from './work-page.ts';
 import { VIEW_TEXT } from './list/display.ts';
 import { importHtml } from './import-page.ts';
-import { newDiagramHtml } from './new-page.ts';
+import { newView } from './new-page.ts';
 import { allowance } from '../revise/limits.ts';
 import { startExamples, starter, starterPicture } from './starters.ts';
 import { kitHtml } from './kit.ts';
@@ -276,18 +276,14 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const named = asked ? await requireWorkspace(ctx.db, p, asked, 'viewer').catch(() => undefined) : undefined;
     const workspace = (named?.role === 'author' ? named : undefined) ?? editable.find((w) => w.kind === 'personal' && w.owner_user_id === p.userId) ?? editable[0];
     if (!workspace) throw new HttpError(403, 'you cannot edit any workspace on this hub');
-    const csrf = c.get('csrf');
-    return c.html(newDiagramHtml({
-      nonce: c.get('nonce'),
-      ...(csrf ? { csrf } : {}),
-      user: await frameUser(p),
+    const view = newView({
+      userId: p.userId,
       workspace,
       workspaces,
-      documents: await homeDocuments(ctx.dbRead, workspaces, p),
       starter: starter(c.req.query('from')),
-      agents,
       describe: ctx.ai ? { models: await ctx.ai.models(), defaultModel: ctx.ai.defaultModel, allowance: await allowance(ctx.db, ctx.config, p.orgId, p.userId) } : undefined,
-    }));
+    });
+    return sendPage(ctx, c, { title: 'New diagram', place: { kind: 'other' }, view: { kind: 'new', ...view } });
   });
 
   // An example's card picture, drawn once per process. Signed in readers only, like the pages that show it.

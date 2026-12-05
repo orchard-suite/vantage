@@ -35,6 +35,7 @@ export const NEW_CSS = `
 .new-from a{text-decoration:none}
 .new-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;align-items:stretch}
 .new-edit,.new-prev{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid var(--line);border-radius:var(--r-xl);background:var(--panel)}
+.new-yaml-row{flex:1}
 .new-meta{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .new-yaml{flex:1;min-height:420px;font:510 12.5px/19px var(--mono);tab-size:2;white-space:pre;overflow:auto}
 .new-prev{padding:0;overflow:hidden}

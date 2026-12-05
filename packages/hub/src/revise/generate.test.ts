@@ -104,19 +104,15 @@ describe('diagrams from a description', () => {
     const t = await testApp();
     const me = await t.bearer('author');
     expect((await t.json('/api/v1/generate', { headers: me.headers })).body).toEqual({ enabled: false });
-    const html = await (await t.app.request('/new', { headers: me.headers })).text();
-    expect(html).not.toContain('id="new-describe"');
-    expect(html).toContain('src="/editor.js?v=');
+    expect((await pageModel(t, '/new', me.headers, 'new')).view.describe).toBeUndefined();
     await t.ctx.db.close();
   });
 
   test('the New page offers Describe it with the models and the allowance when the hub has a model API', async () => {
     const { t, headers } = await setup([]);
-    const html = await (await t.app.request('/new', { headers })).text();
-    expect(html).toContain('id="new-describe"');
-    const setup2 = JSON.parse(/<script type="application\/json" id="new-ai">(.*?)<\/script>/.exec(html)![1]!) as { models: string[]; allowance: { daily: number } };
-    expect(setup2.models).toEqual(['claude-test', 'gpt-test']);
-    expect(setup2.allowance.daily).toBe(5000);
+    const offered = (await pageModel(t, '/new', headers, 'new')).view.describe;
+    expect(offered?.models).toEqual(['claude-test', 'gpt-test']);
+    expect(offered?.allowance.daily).toBe(5000);
     await t.ctx.db.close();
   });
 });

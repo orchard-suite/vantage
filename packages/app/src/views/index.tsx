@@ -38,6 +38,7 @@ import { AdminAccess, AdminGovernance } from './admin-govern.tsx';
 import { RecordsView } from './records.tsx';
 import { RecordView } from './record.tsx';
 import { DocView } from './doc.tsx';
+import { NewView } from './new.tsx';
 
 type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };
 
@@ -85,6 +86,7 @@ const VIEWS: Views = {
   records: RecordsView,
   record: RecordView,
   doc: DocView,
+  new: NewView,
 };
 
 /** The page's own body, under the frame. */
