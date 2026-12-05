@@ -4,7 +4,9 @@
  * the font and brand files the pages load.
  */
 import { describe } from '../identity/describe.ts';
-import { analyticsView } from './analytics-page.ts';
+import { analyticsHref, analyticsModel, analyticsView } from './analytics-page.ts';
+import { workCrumbs, workHeadModel, workTabList, viewsOf } from './work-head.ts';
+import { dayText } from '../day.ts';
 import { workspaceScope } from '../scopes/outline.ts';
 import { Hono, type Context } from 'hono';
 import { brandAsset, editorScript, engineScript, fontAsset, roadmapScript, viewerScript } from '@vantage/render';
@@ -48,7 +50,6 @@ import { kitHtml } from './kit.ts';
 import { libraryRoutes } from './library-routes.ts';
 import { docRoutes } from './doc-page.ts';
 import { kindsIn } from '../tracking/kinds.ts';
-import { find as findItems } from '../tracking/read.ts';
 import { workRoutes } from './work-routes.ts';
 import { workTabModel } from './work-model.ts';
 import { floorRoutes } from './floor-routes.ts';
@@ -177,16 +178,23 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     }
     const [scope, program, source] = await Promise.all([workspaceScope(ctx, p.orgId, workspace.scope), workspaceScope(ctx, p.orgId, workspace.program), mirrorView(ctx, workspace)]);
     const head = spaceHead({ ws: workspace, userId: p.userId, visiting, source, ...(scope ? { scope } : {}), ...(program ? { program } : {}), workspaces });
-    const partCrumbs = (label: string) => [...(visiting ? [{ label: 'Admin', href: '/admin' }] : []), { label: head.name, href: `/w/${encodeURIComponent(workspace.slug)}` }, { label }];
+    const spaceCrumbs = [...(visiting ? [{ label: 'Admin', href: '/admin' }] : []), { label: head.name, href: `/w/${encodeURIComponent(workspace.slug)}` }];
+    const partCrumbs = (label: string) => [...spaceCrumbs, { label }];
     const partBase = { title: head.name, place: visiting ? ({ kind: 'admin' } as const) : ({ kind: 'workspace', slug: workspace.slug } as const), ...(startsProjects(workspace, visiting, Boolean(source.mirror)) ? { actions: [newProject(workspace.slug)] } : {}) };
     if (tab === 'journal') {
       const journal = journalModel(await journalView(ctx, workspace, c.req.query(), realUserId(p)));
       return sendPage(ctx, c, { ...partBase, node: 'part:journal', crumbs: partCrumbs('Journal'), view: { kind: 'journal', head, ...journal } });
     }
-    const work = tab === 'work' ? await workTabModel(ctx, p, kinds, c.req.query(), workspace) : undefined;
-    const analytics = tab === 'analytics' && kinds.length ? await analyticsView(ctx, p, workspace.slug, c.req.query('p')) : undefined;
-    const analyticsKind = analytics ? kinds.find((k) => k.prefix === c.req.query('kind')) : undefined;
-    const workCount = kinds.length ? (await findItems(ctx, p, { kinds: kinds.map((k) => k.prefix), limit: 1 })).total : undefined;
+    if (tab === 'analytics') {
+      const v = kinds.length ? await analyticsView(ctx, p, workspace.slug, c.req.query('p')) : undefined;
+      const found = v ? kinds.find((k) => k.prefix === c.req.query('kind')) : undefined;
+      const kind = found ? { prefix: found.prefix, name: found.name } : undefined;
+      const work = v ? workHeadModel({ ...(kind ? { kind } : {}), spaceName: head.name, words: `How work flows, week of ${dayText(v.answer.lens.week)}`, tabs: workTabList(workspace, kind, viewsOf(kind), 'analytics') }) : undefined;
+      const analytics = v ? analyticsModel(v, analyticsHref({ zoom: workspace.slug, base: `/w/${encodeURIComponent(workspace.slug)}?tab=analytics` })) : undefined;
+      const crumbs = kind ? [...spaceCrumbs, ...workCrumbs(workspace, kind, 'Analytics')] : partCrumbs('Analytics');
+      return sendPage(ctx, c, { ...partBase, node: kind ? `work:${kind.prefix}` : 'part:analytics', crumbs, view: { kind: 'analytics', head, ...(work ? { work } : {}), ...(analytics ? { analytics } : {}) } });
+    }
+    const work = await workTabModel(ctx, p, kinds, c.req.query(), workspace);
     const csrf = c.get('csrf');
     return c.html(workspaceHtml({
       source,
@@ -197,12 +205,8 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       workspaces,
       documents: await allDocuments(),
       visiting,
-      tab,
       agents,
-      ...(workCount !== undefined ? { workCount } : {}),
-      ...(work ? { work } : {}),
-      ...(analytics ? { analytics } : {}),
-      ...(analyticsKind ? { analyticsKind: { prefix: analyticsKind.prefix, name: analyticsKind.name } } : {}),
+      work,
       ...(scope ? { scope } : {}),
       ...(program ? { program } : {}),
     }));

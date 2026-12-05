@@ -36,16 +36,32 @@ const VIEW_ICON: Record<ViewId, IconName> = { list: 'list', board: 'board', back
 export type HeadPlace = ViewId | 'lineup' | 'analytics' | 'lifecycle';
 
 /** The tabs, as a row and as the phone's menu: each view the list draws, the lineup for a department, then Analytics and, for a kind, Lifecycle. */
-export function workTabs(ws: Pick<AccessibleWorkspace, 'slug'>, kind: HeadKind | undefined, views: readonly ViewId[], on: HeadPlace, opts: { readonly lineup?: boolean; readonly keep?: Readonly<Record<string, string | undefined>> } = {}): { readonly row: string; readonly menu: string } {
+export function workTabList(ws: Pick<AccessibleWorkspace, 'slug'>, kind: HeadKind | undefined, views: readonly ViewId[], on: HeadPlace, opts: { readonly lineup?: boolean; readonly keep?: Readonly<Record<string, string | undefined>> } = {}): { readonly label: string; readonly tabs: readonly ViewTab[] } {
   const tabs: ViewTab[] = [
     ...views.map((v) => ({ label: VIEW_TEXT[v], href: viewHref(ws, kind?.prefix, v, opts.keep), icon: VIEW_ICON[v], current: on === v, view: v })),
     ...(opts.lineup ? [{ label: 'Lineup', href: viewHref(ws, kind?.prefix, 'lineup', opts.keep), icon: 'rows' as const, current: on === 'lineup' }] : []),
     { label: 'Analytics', href: `/w/${encodeURIComponent(ws.slug)}?tab=analytics${kind ? `&kind=${encodeURIComponent(kind.prefix)}` : ''}`, icon: 'chart', current: on === 'analytics', sep: true },
     ...(kind ? [{ label: 'Lifecycle', href: `/w/${encodeURIComponent(ws.slug)}/flow/${encodeURIComponent(kind.prefix)}`, icon: 'flow' as const, current: on === 'lifecycle' }] : []),
   ];
-  const label = kind ? `Views of ${kind.prefix}` : 'Views of the work';
+  return { label: kind ? `Views of ${kind.prefix}` : 'Views of the work', tabs };
+}
+
+/** The tabs as HTML, for a page the hub still draws: a row, and the phone's menu. */
+export function workTabs(...args: Parameters<typeof workTabList>): { readonly row: string; readonly menu: string } {
+  const { label, tabs } = workTabList(...args);
   return { row: viewTabs(label, tabs, { menuApart: true }), menu: viewMenu(label, tabs) };
 }
+
+/** The head as the app draws it: the title, the subtitle's words, and the tabs. */
+export interface WorkHeadModel {
+  readonly title: string;
+  readonly words: string;
+  readonly label: string;
+  readonly tabs: readonly ViewTab[];
+}
+
+/** The head's model, for a view of the work the app draws. */
+export const workHeadModel = (o: { readonly kind?: HeadKind; readonly spaceName: string; readonly words: string; readonly tabs: { readonly label: string; readonly tabs: readonly ViewTab[] } }): WorkHeadModel => ({ title: o.kind ? o.kind.name : `${o.spaceName} work`, words: o.words, ...o.tabs });
 
 export interface WorkHead {
   readonly kind?: HeadKind;

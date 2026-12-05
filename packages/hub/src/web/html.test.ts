@@ -3,7 +3,7 @@ import { snippetHtml } from './html.ts';
 import { updatedLabel } from '../day.ts';
 import { appPage, type FrameOptions } from './frame.ts';
 import { kitHtml } from './kit.ts';
-import { testApp } from '../testing.ts';
+import { pageModel, testApp } from '../testing.ts';
 
 const EMPTY: FrameOptions = { title: 'Vantage', nonce: 'n', user: { name: 'A User', email: 'user@example.com', signOut: true }, workspaces: [], sharedCount: 0, place: { kind: 'home' }, agents: { mcpUrl: 'https://hub.example/mcp', ways: [] }, body: '' };
 /** A page the server still draws, in its frame. */
@@ -118,11 +118,8 @@ describe('tokens and connections', () => {
     expect([old.status, old.headers.get('location')]).toEqual([301, '/floor']);
     const runs = await (await t.app.request('/floor', { headers: me.headers })).text();
     expect(runs).toContain('<a class="rb" href="/floor" data-rail="floor" aria-current="page"');
-    const analytics = await t.app.request('/analytics/~', { headers: me.headers });
-    expect(analytics.status).toBe(200);
-    const html = await analytics.text();
-    expect(html).not.toContain('class="rb" href="/" data-rail="desk" aria-current');
-    const commands = html.slice(html.indexOf('id="pal-data"'));
+    expect((await pageModel(t, '/analytics/~', me.headers, 'analytics')).place).toEqual({ kind: 'analytics' });
+    const commands = runs.slice(runs.indexOf('id="pal-data"'));
     for (const href of ['/analytics/~', '/?tab=answer', '/?tab=mentioned', '/library?show=shared']) expect(commands).toContain(`"href":"${href}"`);
   });
 

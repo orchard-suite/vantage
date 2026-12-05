@@ -7,11 +7,11 @@
 import { shownDocument } from '../access/narrowing.ts';
 import { programPartText, programThing } from '../program/thing.ts';
 import { programBody } from './program-page.ts';
-import { analyticsHref, analyticsHtml, analyticsView } from './analytics-page.ts';
+import { analyticsHref, analyticsModel, analyticsView } from './analytics-page.ts';
+import { sendPage } from './app-page.ts';
 import { timeBody, TIME_SCRIPT } from './time-page.ts';
 import { timesheetThing } from '../time/text.ts';
 import { timeSetting } from '../time/settings.ts';
-import { escapeHtml } from './html.ts';
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
@@ -41,8 +41,6 @@ import { startersOf } from '../tracking/stamp.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { requireFiles } from '../filers.ts';
 import { requestBody, REQUEST_SCRIPT } from './request-page.ts';
-import { DUE_FILTERS, readsDue, type DueFilter } from '../tracking/due.ts';
-import { factsOf, isFact } from '../tracking/facts.ts';
 import { itemUrl, WORK_SCRIPT } from './work-page.ts';
 import { itemBody, STATE_SCRIPT } from './item-page.ts';
 import { itemAgents } from './item-runs-data.ts';
@@ -58,9 +56,8 @@ import { keptApproval } from '../catalog/waits.ts';
 import { keysIn, ROADMAP_LOOKS, type RoadmapLook } from '@vantage/model';
 import { linksFor } from '../text/links.ts';
 import { keysOf } from './decisions-page.ts';
-import { filtersOf } from './work-bulk.ts';
 import { runQuery } from '../tracking/query-read.ts';
-import { listSaved, savedQuery } from '../tracking/saved-query.ts';
+import { savedQuery } from '../tracking/saved-query.ts';
 import { parseQuery } from '../tracking/query.ts';
 import { queryBody, type QueryLook } from './query-page.ts';
 import { ROADMAP_LOADER } from './work-views.ts';
@@ -214,12 +211,8 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     if (!p) throw unauthorized();
     const id = c.req.param('id');
     const v = await analyticsView(ctx, p, id, c.req.query('p') || undefined);
-    const body = `<header class="part-head"><h1>Analytics: ${escapeHtml(v.answer.zoom.name)}</h1></header>${analyticsHtml(v, analyticsHref())}`;
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
-    const csrf = c.get('csrf');
-    return c.html(appPage({ title: `analytics/${id}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'analytics' }, agents, body }));
+    const title = `Analytics: ${v.answer.zoom.name}`;
+    return sendPage(ctx, c, { title: `analytics/${id}`, place: { kind: 'analytics' }, crumbs: [{ label: title }], view: { kind: 'analytics', title, analytics: analyticsModel(v, analyticsHref()) } });
   });
 
   // A timesheet (VAN-3095): the week or month timesheet/<period> answers, drawn; ?person= reads another person's, for whoever may.
