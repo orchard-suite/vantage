@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.191.0](https://github.com/orchard-suite/vantage/compare/v4.190.0...v4.191.0) (2026-12-05)
+
+### Features
+
+* **vantage:** read the event log only by item or position ([6999049](https://github.com/orchard-suite/vantage/commit/69990491fe5f3f2843365861c9ef45706a76bf96))
+
 ## [4.190.0](https://github.com/orchard-suite/vantage/compare/v4.189.0...v4.190.0) (2026-12-05)
 
 ### Features
