@@ -9,7 +9,7 @@ import { once } from '../load/loader.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { mine, MINE_PAGE, type Mine } from '../tracking/mine.ts';
-import { waitingElsewhere } from '../catalog/ask.ts';
+import { waitingElsewhere } from '../catalog/waits.ts';
 import type { MentionItem } from '../mentions.ts';
 import type { Weight } from './weight.ts';
 import { deskQueue, type Desk, type Question } from './queue.ts';
@@ -108,7 +108,7 @@ async function readHeld(ctx: AppContext, p: Principal): Promise<Held | undefined
   return { parts: partsOf(row.desk), mine: row.open_work, count: Number(row.count), floor: Number(row.floor) };
 }
 
-/** The reader's Desk: their row, with the approvals another system holds asked live (VAN-5013), or read from the sources when they have no row to read. */
+/** The reader's Desk: their row, with the approvals another system holds as last read (VAN-5013), or read from the sources when they have no row to read. */
 export async function deskOf(ctx: AppContext, p: Principal, names: (slug: string) => string): Promise<{ desk: Desk; mine: Mine }> {
   const held = await heldDesk(ctx, p);
   if (!held) return readDesk(ctx, p, names);
@@ -117,7 +117,7 @@ export async function deskOf(ctx: AppContext, p: Principal, names: (slug: string
   return { desk: deskQueue({ ...held.parts, mine: m, names }), mine: m };
 }
 
-/** The reader's own work (VAN-3024) from their row, with the approvals another system holds asked live; a page of another size is read from the sources. */
+/** The reader's own work (VAN-3024) from their row, with the approvals another system holds as last read; a page of another size is read from the sources. */
 export async function openWork(ctx: AppContext, p: Principal, limit = MINE_PAGE): Promise<Mine> {
   const held = limit === MINE_PAGE ? await heldDesk(ctx, p) : undefined;
   if (!held) return mine(ctx, p, limit);

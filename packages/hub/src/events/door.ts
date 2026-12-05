@@ -9,6 +9,11 @@
  * the organization. The event may carry the request kind's labels, such
  * as what the request is about; the kind checks them as it checks any
  * put. The same event sent twice files one request.
+ *
+ * It also takes the catalog's event that what waits on some people changed
+ * (VAN-5013). That one is a hint and carries nothing to file: the hub reads
+ * the catalog again for each person it names who is a person of the hub
+ * (Orchard decision 1008, point 3). Any registered app may send it.
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -23,6 +28,7 @@ import { put, type WriteAnswer } from '../tracking/write.ts';
 import { TITLE_MAX } from '../tracking/state.ts';
 import { parseCloudEvent } from './envelope.ts';
 import { personByAddress } from '../auth/people.ts';
+import { hearWaits, WAITS_EVENT } from '../catalog/waits.ts';
 
 /** The one type of event the door takes. */
 export const REQUEST_EVENT = 'vantage.request.filed';
@@ -44,8 +50,13 @@ const RequestData = z
   })
   .strict();
 
-/** Files the request one event carries, after checking its sender. */
-export async function fileRequestEvent(ctx: AppContext, p: Principal, raw: unknown): Promise<WriteAnswer> {
+const WaitsData = z.object({ people: z.array(z.string().min(3).max(320)).min(1).max(1_000) }).strict();
+
+/** What the door did with one event: a request filed, or the people whose approvals it reads again. */
+export type DoorAnswer = { readonly event: 'filed'; readonly answer: WriteAnswer } | { readonly event: 'heard'; readonly people: number };
+
+/** Takes one event after checking its sender: files the request it carries, or reads again what waits on the people it names. */
+export async function takeEvent(ctx: AppContext, p: Principal, raw: unknown): Promise<DoorAnswer> {
   if (!p.module) throw forbidden('the event door takes events from a module app or the estate\'s forwarder, signed in as itself; a person files a request with a put');
   const app = await requireApp(ctx, p);
   let event;
@@ -58,7 +69,14 @@ export async function fileRequestEvent(ctx: AppContext, p: Principal, raw: unkno
     ctx.log.warn('events.door.refused', { client: app.client_id, source: event.source, reason: 'source' });
     throw forbidden(`an event's source names its sender: this app sends as ${appSource(app.client_id)}, not ${event.source}`);
   }
-  if (event.type !== REQUEST_EVENT) throw badRequest(`the event door files requests; send type ${REQUEST_EVENT}, not ${event.type}`);
+  if (event.type === WAITS_EVENT) {
+    const waits = WaitsData.safeParse(event.data);
+    if (!waits.success) throw badRequest(`a ${WAITS_EVENT} event's data is { people }, each an address: ${waits.error.issues.map((i) => `${i.path.join('.') || 'data'} ${i.message}`).join('; ')}`);
+    const people = await hearWaits(ctx, p.orgId, waits.data.people);
+    ctx.log.info('events.door.heard', { client: app.client_id, event: event.id, type: event.type, named: waits.data.people.length, people });
+    return { event: 'heard', people };
+  }
+  if (event.type !== REQUEST_EVENT) throw badRequest(`the event door takes type ${REQUEST_EVENT} or ${WAITS_EVENT}, not ${event.type}`);
   const data = RequestData.safeParse(event.data);
   if (!data.success) throw badRequest(`a ${REQUEST_EVENT} event's data is { title, body, scope, asker, kind, labels }: ${data.error.issues.map((i) => `${i.path.join('.') || 'data'} ${i.message}`).join('; ')}`);
   const d = data.data;
@@ -74,5 +92,5 @@ export async function fileRequestEvent(ctx: AppContext, p: Principal, raw: unkno
   const scope = await checkScope(ctx.db, p.orgId, d.scope);
   const answer = await put(ctx, p, { kind: kinds[0]!.prefix, title: d.title, copied: true, ...(d.body !== undefined ? { body: d.body } : {}), ...(d.labels !== undefined ? { labels: d.labels } : {}), scope, asker }, `event:${event.source}:${event.id}`.slice(0, 200));
   ctx.log.info('events.door.filed', { client: app.client_id, event: event.id, key: answer.key, status: answer.status });
-  return answer;
+  return { event: 'filed', answer };
 }

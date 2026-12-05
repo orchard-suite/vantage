@@ -2730,7 +2730,8 @@ the item that replaced it.
   item to work.
   Where the hub reads the estate's approvals inbox, it also lists the
   approvals that wait on them in other systems, each with the system
-  and its link (VAN-5013). Only your person decides one, on the Desk
+  and its link (VAN-5013), as the catalog last said them: the hub reads
+  them again when the catalog says they changed. Only your person decides one, on the Desk
   or at its link: name it to them, never act on it.
   Over HTTP it is `GET /items?list=mine` (those under `elsewhere`);
   people read the same on their Desk, with the notices the hub sent them.

@@ -105,13 +105,13 @@ export async function offerFor(ctx: AppContext, p: Principal, item: ItemState): 
   const started = Date.now();
   try {
     const kind = item.key.slice(0, item.key.lastIndexOf('-')).toUpperCase();
-    const listed = ListSchema.parse(await catalogCall(ctx, p, setting, 'GET', `/v1/entities?blueprint=${TEMPLATE_BLUEPRINT}&fields=version,owner,discipline,model,offered,tested&limit=${ROWS}`)).entities;
+    const listed = ListSchema.parse(await catalogCall(ctx, p.orgId, setting, 'GET', `/v1/entities?blueprint=${TEMPLATE_BLUEPRINT}&fields=version,owner,discipline,model,offered,tested&limit=${ROWS}`)).entities;
     const onKind = listed.filter((e) => offeredKinds(e.fields.offered).includes(kind));
     const agents = await templateAgents(ctx, p.orgId, onKind.map((e) => e.key));
     const reachable = onKind.filter((e) => agents.get(e.key)?.scopes.some((s) => scopeReaches(s, item.workspaceId)));
     const person = await personOf(ctx.db, p);
     const seen = await Promise.all(
-      reachable.map(async (e) => LetsInSchema.parse(await catalogCall(ctx, p, setting, 'POST', '/v1/access/lets-in', { address: person, entity: `${TEMPLATE_BLUEPRINT}:${e.key}` })).letsIn),
+      reachable.map(async (e) => LetsInSchema.parse(await catalogCall(ctx, p.orgId, setting, 'POST', '/v1/access/lets-in', { address: person, entity: `${TEMPLATE_BLUEPRINT}:${e.key}` })).letsIn),
     );
     const templates = reachable
       .filter((_, n) => seen[n])

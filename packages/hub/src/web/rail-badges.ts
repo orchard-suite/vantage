@@ -3,16 +3,16 @@
  * (desk/queue.ts), so the rail and the Desk always say the same number; on
  * Floor, how many of the reader's agents are at work now. Both are read
  * from the reader's Desk row, which a worker keeps (VAN-3123), so the rail
- * counts nothing. Approvals another system holds (VAN-5013) change without
- * the hub hearing, so they are asked live and added to the row's count; a
- * page that read the Desk already hands its count in, and nothing is asked
- * twice. A reader with no row yet is read from the sources once.
+ * counts nothing. Approvals another system holds (VAN-5013) are kept apart,
+ * as the catalog last said them, and added to the row's count; a page that
+ * read the Desk already hands its count in, and nothing is read twice. A
+ * reader with no row yet is read from the sources once.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { readDesk } from '../desk/read.ts';
 import { heldDesk } from '../desk/held.ts';
-import { waitingElsewhere } from '../catalog/ask.ts';
+import { waitingElsewhere } from '../catalog/waits.ts';
 
 export interface RailBadges {
   readonly desk: number;

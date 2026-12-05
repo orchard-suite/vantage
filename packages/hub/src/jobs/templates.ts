@@ -64,7 +64,7 @@ export async function jobTemplates(ctx: AppContext, p: Principal): Promise<{ tem
   if (!setting) return undefined;
   const log = ctx.log.child({ task: 'jobs.templates' });
   try {
-    const listed = ListSchema.parse(await catalogCall(ctx, p, setting, 'GET', `/v1/entities?blueprint=${TEMPLATE_BLUEPRINT}&fields=version,owner,runs,model,tested,fits,settings,work,fence&relations=model&limit=${ROWS}`)).entities;
+    const listed = ListSchema.parse(await catalogCall(ctx, p.orgId, setting, 'GET', `/v1/entities?blueprint=${TEMPLATE_BLUEPRINT}&fields=version,owner,runs,model,tested,fits,settings,work,fence&relations=model&limit=${ROWS}`)).entities;
     const templates = listed
       .filter((e) => (MODES as readonly string[]).includes(e.fields.runs ?? ''))
       .map((e): JobTemplate => ({ name: e.key, title: e.title?.trim() || e.key, mode: e.fields.runs as Mode, version: e.fields.version ?? null, owner: e.fields.owner, model: modelOf(e), tested: e.fields.tested, fits: fitsOf(e.fields.fits), options: optionsOf(e.fields.settings), each: e.fields.work?.toLowerCase() === 'each', fence: e.fields.fence?.toLowerCase() === OWN ? OWN : null }))

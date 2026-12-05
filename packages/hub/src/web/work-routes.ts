@@ -54,7 +54,7 @@ import { goalsView } from '../tracking/goals-view.ts';
 import { goalsBody } from './goal-view.ts';
 import { dayOf } from '../day.ts';
 import { approvalBody, approvalGone, APPROVAL_SCRIPT } from './approval-page.ts';
-import { approvalFor } from '../catalog/ask.ts';
+import { keptApproval } from '../catalog/waits.ts';
 import { keysIn, ROADMAP_LOOKS, type RoadmapLook } from '@vantage/model';
 import { linksFor } from '../text/links.ts';
 import { keysOf } from './decisions-page.ts';
@@ -111,19 +111,19 @@ async function stopsFor(ctx: AppContext, p: Principal, f: Found): Promise<string
 export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise<HomeUser>, agents: AgentSetup): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  // One approval that waits on the reader in another system (VAN-5013), read again from the catalog: the pane, or a page.
+  // One approval that waits on the reader in another system (VAN-5013), as last read: the pane, or a page.
   app.get('/approval', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const key = c.req.query('key') ?? '';
-    const found = key ? await approvalFor(ctx, p, key) : undefined;
-    const html = found ? approvalBody(found.approval) : approvalGone();
+    const found = key ? await keptApproval(ctx, p, key) : undefined;
+    const html = found ? approvalBody(found) : approvalGone();
     if (c.req.query('pane')) return c.html(`<div class="pane">${html}</div>`);
     const workspaces = await memberWorkspaces(ctx.db, p);
     const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
-    return c.html(appPage({ title: found?.approval.title ?? 'Approval', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'home' }, agents, body: `<div class="pane ap-page">${html}</div>` }, APPROVAL_SCRIPT));
+    return c.html(appPage({ title: found?.title ?? 'Approval', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'home' }, agents, body: `<div class="pane ap-page">${html}</div>` }, APPROVAL_SCRIPT));
   });
 
   // A saved query opened by its link (VAN-3042): its items as the person who opens it may see them.
