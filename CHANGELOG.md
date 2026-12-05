@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.194.2](https://github.com/orchard-suite/vantage/compare/v4.194.1...v4.194.2) (2026-12-05)
+
+### Bug Fixes
+
+* **vantage:** let the hub start past its migrate step ([3dcf452](https://github.com/orchard-suite/vantage/commit/3dcf4528a8c789dc66774ecc999819354da7c611))
+
 ## [4.194.1](https://github.com/orchard-suite/vantage/compare/v4.194.0...v4.194.1) (2026-12-05)
 
 ### Bug Fixes
