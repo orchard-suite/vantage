@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { recordOrder, recordSteps, ruledByText } from './records-page.ts';
+import { approver, recordOrder, recordSteps, ruledByText } from './records-page.ts';
+import { withNames } from './people.ts';
 import { compareEditions } from './standard-data.ts';
 import type { Decision } from '../decisions/types.ts';
 import type { EditionBody, StandardLine } from '../standards/model.ts';
@@ -19,6 +20,23 @@ describe('stepping through records (J and K)', () => {
     expect(recordSteps(order, 'SHOP-1002')).toEqual({ at: 2, total: 4, prev: '/w/shop/decisions/SHOP-1001', next: '/w/shop/decisions/SHOP-3001' });
     expect(recordSteps(order, 'SHOP-1001')).toEqual({ at: 1, total: 4, next: '/w/shop/decisions/SHOP-1002' });
     expect(recordSteps([rec('SHOP-1001', 1)], 'SHOP-1001')).toBeUndefined();
+  });
+});
+
+describe('the person on a record row', () => {
+  const names = new Map([['avery@example.com', 'Avery Writer'], ['blake@example.com', 'Blake Owner']]);
+  const row = (d: Partial<Decision>): string => withNames(names, () => approver({ deciders: ['avery@example.com'], authors: ['avery@example.com'], owner: 'blake@example.com', accepted: null, waitsOn: null, ...d } as unknown as Decision));
+
+  test('an accepted record shows who approved it, never who wrote or decided it', () => {
+    const html = row({ status: 'accepted', accepted: { by: 'Blake Owner', via: null, at: '2026-12-01T00:00:00Z' } });
+    expect(html).toContain('title="Approved by Blake Owner"');
+    expect(html).toContain('<span>Blake</span>');
+    expect(html).not.toContain('Avery');
+  });
+
+  test('one the hub never saw accepted shows its owner, and a proposed one who it waits on', () => {
+    expect(row({ status: 'accepted' })).toContain('title="Owned by Blake Owner"');
+    expect(row({ status: 'proposed', waitsOn: { rulers: ['blake@example.com'] } as unknown as Decision['waitsOn'] })).toContain('title="Waits on Blake Owner"');
   });
 });
 

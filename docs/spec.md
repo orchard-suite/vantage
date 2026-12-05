@@ -1003,7 +1003,9 @@ export interface IndexTarget {
   accepted lately, and its newest documents; the boards by state are one
   switch away (VAN-3060). Its records are one list at `/w/<slug>/records`
   (who rules them under the ruling policy, what waits on the reader first,
-  ruled from its row, then each category; J and K step through the rows,
+  ruled from its row, then each category, each row naming who approved
+  it, its owner when the hub never saw it accepted, or who a proposed one
+  waits on, never who wrote it (VAN-3022); J and K step through the rows,
   and on a record's page to the next and previous record in that order),
   the standard that binds it is `/w/<slug>/standard` (each line
   with its binding word, record, and the scope it came from, its

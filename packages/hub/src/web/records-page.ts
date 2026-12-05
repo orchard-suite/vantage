@@ -79,12 +79,20 @@ export function matches(d: Decision, q: string | undefined): boolean {
   return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => text.includes(w));
 }
 
-/** Who decided it, as faces and first names; who it waits on while it is proposed. */
-function deciders(d: Decision): string {
-  const names = d.status === 'proposed' ? (d.waitsOn?.rulers.length ? d.waitsOn.rulers : d.owner ? [d.owner] : []) : d.deciders.length ? d.deciders : d.owner ? [d.owner] : [];
+/**
+ * Who signed it into being, as a face and a first name: who accepted it, else its owner when the hub never saw
+ * it accepted (an import, a record written ruled); who it waits on while it is proposed. Never who wrote it.
+ */
+export function approver(d: Decision): string {
+  const [names, says] =
+    d.status === 'proposed'
+      ? [d.waitsOn?.rulers.length ? d.waitsOn.rulers : d.owner ? [d.owner] : [], 'Waits on']
+      : d.accepted?.by
+        ? [[d.accepted.by], 'Approved by']
+        : [d.owner ? [d.owner] : [], 'Owned by'];
   if (!names.length) return '';
   const first = names.slice(0, 2).map((n) => nameOf(n).split(' ')[0]!).join(', ');
-  return `<span class="rc-who">${names.slice(0, 3).map((n) => personFace(n, 'sm')).join('')}<span>${escapeHtml(first)}${names.length > 2 ? ` and ${names.length - 2} more` : ''}</span></span>`;
+  return `<span class="rc-who" title="${escapeHtml(`${says} ${names.map(nameOf).join(', ')}`)}">${names.slice(0, 3).map((n) => personFace(n, 'sm')).join('')}<span>${escapeHtml(first)}${names.length > 2 ? ` and ${names.length - 2} more` : ''}</span></span>`;
 }
 
 function row(m: RecordsModel, d: Decision, waits: boolean): string {
@@ -98,7 +106,7 @@ function row(m: RecordsModel, d: Decision, waits: boolean): string {
   ].filter(Boolean);
   const on = d.decidedOn ?? d.updatedOn;
   const gone = d.status === 'superseded' || d.status === 'deprecated' || d.status === 'declined';
-  return `<div class="rc-row${gone ? ' gone' : ''}" data-words="${escapeHtml(`${d.ref} ${d.title} ${lead}`.toLowerCase())}">${seal(d.status)}${keyChip(d.ref, recordUrl(d.workspace, d.ref), { title: d.title, mark: { seal: d.status }, line: STATUS_LABEL[d.status] })}<div class="rc-t"><a href="${escapeHtml(recordUrl(d.workspace, d.ref))}">${escapeHtml(d.title)}</a>${lead ? `<p>${escapeHtml(lead)}</p>` : ''}${tags.length ? `<div class="rc-tags">${tags.join('')}</div>` : ''}</div><time datetime="${escapeHtml(on)}" title="${d.decidedOn ? 'Decided' : 'Last updated'}">${escapeHtml(calendarDay(on))}</time>${deciders(d)}</div>${waits ? rowRuling(d.ref) : ''}`;
+  return `<div class="rc-row${gone ? ' gone' : ''}" data-words="${escapeHtml(`${d.ref} ${d.title} ${lead}`.toLowerCase())}">${seal(d.status)}${keyChip(d.ref, recordUrl(d.workspace, d.ref), { title: d.title, mark: { seal: d.status }, line: STATUS_LABEL[d.status] })}<div class="rc-t"><a href="${escapeHtml(recordUrl(d.workspace, d.ref))}">${escapeHtml(d.title)}</a>${lead ? `<p>${escapeHtml(lead)}</p>` : ''}${tags.length ? `<div class="rc-tags">${tags.join('')}</div>` : ''}</div><time datetime="${escapeHtml(on)}" title="${d.decidedOn ? 'Decided' : 'Last updated'}">${escapeHtml(calendarDay(on))}</time>${approver(d)}</div>${waits ? rowRuling(d.ref) : ''}`;
 }
 
 export function recordsHtml(m: RecordsModel): string {
