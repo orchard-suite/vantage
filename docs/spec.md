@@ -968,7 +968,9 @@ export interface IndexTarget {
   template and outcome).
 - Home is the Desk (VAN-5017, VAN-5024): a queue of what waits on the
   person by what they must do, with tabs and counts, in the order that
-  unblocks the most (Approve: approvals from other systems first, then
+  unblocks the most (Approve: approvals from other systems and, for an
+  org admin, connectors and publications that wait for approval
+  (VAN-2028) first, then
   proposals and moves that wait on their yes; Answer: questions on items
   and mentions that ask them something, each question naming the agent
   that asked it and whether it still works or stopped; Decide: proposed
@@ -1057,7 +1059,7 @@ export interface IndexTarget {
   guests).
 - Publications: with `PUBLICATION_APPROVAL` a publication runs only once an
   admin approves it, and a change to what it sends or where takes the
-  approval back. An admin may stop any publication; a stopped one never
+  approval back, unless an org admin made the change (VAN-2028). An admin may stop any publication; a stopped one never
   runs until an admin approves it again. Every run path (manual, MCP,
   on-save, schedule, and the job itself) asks the same rule. Exports by
   hand are not publications and need no approval.
@@ -1067,7 +1069,9 @@ export interface IndexTarget {
   may use the same name and the same OAuth app; the two never share an
   observed model. With `CONNECTOR_APPROVAL` a connector's pushes are
   refused until an admin approves it, and a change to its kind, client, or
-  settings takes the approval back. An admin may stop any connector.
+  settings takes the approval back, unless an org admin made the change
+  (VAN-2028). One that waits is a row on every org admin's Desk, under
+  Approve, until it is approved or stopped. An admin may stop any connector.
 - Settings has one nav (VAN-5017), the same on every settings and admin
   page: Your account (Preferences, Notifications, Tokens and connections),
   Spaces you own (each space's settings), then Admin for org admins.

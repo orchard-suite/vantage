@@ -4,7 +4,8 @@
  * only for a kind the pool runs and no shorter than the hub allows, a
  * workspace holds at most CONNECTOR_MAX_PER_WORKSPACE connectors, the slug
  * never changes, and a change of kind, client, or settings takes back an
- * admin's approval. Every write is audited.
+ * admin's approval unless an org admin made it (VAN-2028). Every write is
+ * audited.
  */
 import { z } from 'zod';
 import { slug as slugOf } from '@vantage/model';
@@ -13,6 +14,7 @@ import type { Principal } from '../auth/principal.ts';
 import type { Surface } from '../audit.ts';
 import { audit } from '../audit.ts';
 import { randomId } from '../crypto.ts';
+import { approvalAfterEdit } from '../auth/edit-approval.ts';
 import { badRequest, conflict } from '../http.ts';
 import { Name, Slug, who } from '../api/common.ts';
 import { connectorChanged, connectorIn, sourceById, workspaceConnectors, type SourceRow } from './repo.ts';
@@ -74,9 +76,9 @@ export async function updateConnector(ctx: AppContext, p: Principal, surface: Su
   validate(ctx, input);
   if (input.slug && input.slug !== s.slug) throw badRequest('the slug cannot change; observed keys and document binds carry it');
   const changed = connectorChanged(s, { connector: input.connector, client_id: input.clientId, config: input.config });
-  const approval = changed && s.approval === 'approved' ? 'pending' : s.approval;
-  await ctx.db.query('update sources set name = $2, connector = $3, config = $4, client_id = $5, every_minutes = $6, enabled = $7, approval = $8, updated_at = now() where id = $1', [s.id, input.name, input.connector, JSON.stringify(input.config), input.clientId, input.every, input.enabled, approval]);
-  await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'connector.update', surface, target: `connector:${s.id}`, details: { connector: input.connector, clientId: input.clientId, every: input.every, enabled: input.enabled, approvalTakenBack: approval !== s.approval } });
+  const { approval, kept } = approvalAfterEdit(p, s.approval, changed);
+  await ctx.db.query('update sources set name = $2, connector = $3, config = $4, client_id = $5, every_minutes = $6, enabled = $7, approval = $8, changed_by = $9, updated_at = now() where id = $1', [s.id, input.name, input.connector, JSON.stringify(input.config), input.clientId, input.every, input.enabled, approval, p.userId]);
+  await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'connector.update', surface, target: `connector:${s.id}`, details: { connector: input.connector, clientId: input.clientId, every: input.every, enabled: input.enabled, approvalTakenBack: approval !== s.approval, ...(kept ? { approvalKept: 'an org admin made the change' } : {}) } });
   if (approval !== s.approval) ctx.log.info('connector.approval.reset', { connectorId: s.id, reason: 'kind, client, or settings changed' });
   return (await sourceById(ctx.db, s.id))!;
 }

@@ -5,7 +5,8 @@
  * stewards its bundle. Target config names
  * secrets by reference and is validated against the target's schema. With
  * PUBLICATION_APPROVAL a publication runs only once an admin approves it,
- * and a change to what it sends or where takes the approval back.
+ * and a change to what it sends or where takes the approval back, unless
+ * an org admin made it (VAN-2028).
  */
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
@@ -25,6 +26,7 @@ import { enqueue } from '../worker/jobs.ts';
 import { cronProblem } from '../worker/cron.ts';
 import { blockedReason, destinationChanged, listPublicationRuns, listPublications, publicationById, type PublicationRow } from '../publishing/repo.ts';
 import { bundleBySlug, stewards } from '../bundles/repo.ts';
+import { approvalAfterEdit } from '../auth/edit-approval.ts';
 
 const PublicationBody = z
   .object({
@@ -128,10 +130,10 @@ export function publicationRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
     const from = await source(p, ws, input);
     const site = input.site ?? null;
     const moved = destinationChanged(pub, { document_id: from.document_id, bundle_id: from.bundle_id, site, views: input.views ?? null, formats: input.formats, target: input.target, config: input.config, trigger: input.trigger, audience: input.audience });
-    const approval = moved && pub.approval === 'approved' ? 'pending' : pub.approval;
-    await ctx.db.query('update publications set document_id = $2, bundle_id = $14, site = $15, name = $3, views = $4, formats = $5, target = $6, config = $7, trigger = $8, audience = $9, theme = $10, title_block = $11, enabled = $12, approval = $13, updated_at = now() where id = $1', [pub.id, from.document_id, input.name, input.views ? JSON.stringify(input.views) : null, JSON.stringify(input.formats), input.target, JSON.stringify(input.config), JSON.stringify(input.trigger), input.audience, input.theme ?? null, input.titleBlock, input.enabled, approval, from.bundle_id, site ? JSON.stringify(site) : null]);
+    const { approval, kept } = approvalAfterEdit(p, pub.approval, moved);
+    await ctx.db.query('update publications set document_id = $2, bundle_id = $14, site = $15, name = $3, views = $4, formats = $5, target = $6, config = $7, trigger = $8, audience = $9, theme = $10, title_block = $11, enabled = $12, approval = $13, changed_by = $16, updated_at = now() where id = $1', [pub.id, from.document_id, input.name, input.views ? JSON.stringify(input.views) : null, JSON.stringify(input.formats), input.target, JSON.stringify(input.config), JSON.stringify(input.trigger), input.audience, input.theme ?? null, input.titleBlock, input.enabled, approval, from.bundle_id, site ? JSON.stringify(site) : null, p.userId]);
     if (approval !== pub.approval) ctx.log.info('publication.approval.reset', { publicationId: pub.id });
-    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'publication.update', surface: p.surface, target: `publication:${pub.id}`, details: { target: input.target, trigger: input.trigger.kind, enabled: input.enabled, approval } });
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'publication.update', surface: p.surface, target: `publication:${pub.id}`, details: { target: input.target, trigger: input.trigger.kind, enabled: input.enabled, approval, ...(kept ? { approvalKept: 'an org admin made the change' } : {}) } });
     return c.json(publicationJson((await publicationById(ctx.db, pub.id))!, from.slug));
   });
 

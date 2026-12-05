@@ -64,6 +64,8 @@ export function lookOf(r: DeskRow): { readonly glyph: Glyph; readonly tone: Tone
   switch (r.form) {
     case 'approval':
       return { glyph: 'approve', tone: 'amber', word: 'Approve' };
+    case 'gate':
+      return { glyph: 'approve', tone: 'amber', word: r.what === 'connector' ? 'Connector waits' : 'Publication waits' };
     case 'proposal':
       return { glyph: 'approve', tone: 'amber', word: 'Plan change' };
     case 'move':

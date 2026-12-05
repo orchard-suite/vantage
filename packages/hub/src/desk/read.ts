@@ -1,7 +1,7 @@
 /**
  * What the Desk reads for a person (VAN-5017): their own work (My work,
  * VAN-3024), which waiting items are proposals, the mentions they have not
- * answered, and the items of theirs a release carried or a proof owes. Every
+ * answered, the connectors and publications an admin must approve, and the items of theirs a release carried or a proof owes. Every
  * list reads through find or the mentions, so a row is one the reader may see.
  */
 import type { AppContext } from '../context.ts';
@@ -15,6 +15,7 @@ import { listMentions, type MentionItem } from '../mentions.ts';
 import { deskQueue, type Desk, type Question } from './queue.ts';
 import { weighRows } from './weight.ts';
 import { agentLabels } from '../auth/agents.ts';
+import { waitingGates } from './gates.ts';
 
 /** How long a mention stays on the Desk unanswered. */
 export const MENTION_DAYS = 7;
@@ -79,16 +80,17 @@ export async function questionsOf(ctx: AppContext, orgId: string, rows: readonly
 /** The reader's Desk, with the work it was folded from for the Floor column. With elsewhere false, only the rows the hub holds. */
 export async function readDesk(ctx: AppContext, p: Principal, names: (slug: string) => string, opts: { readonly elsewhere?: boolean } = {}): Promise<{ desk: Desk; mine: Mine }> {
   const m = await mine(ctx, p, undefined, opts);
-  const [{ proposals, insights }, mentions, unreported, unproven, freed] = await Promise.all([
+  const [{ proposals, insights }, mentions, unreported, unproven, freed, gates] = await Promise.all([
     formKeys(ctx, p.orgId, m.waiting.rows.map((r) => r.key)),
     unansweredMentions(ctx, p),
     find(ctx, p, { owner: 'me', fact: 'unreported', limit: CHECK_PAGE }),
     find(ctx, p, { owner: 'me', fact: 'unproven', limit: CHECK_PAGE }),
     find(ctx, p, { owner: 'me', fact: 'freed', limit: CHECK_PAGE }),
+    waitingGates(ctx, p),
   ]);
   const asking = m.waiting.rows.filter((r) => (m.waiting.why[r.key] ?? []).includes('answer its question'));
   const keys = [...new Set([...m.waiting.rows, ...unreported.rows, ...unproven.rows, ...freed.rows, ...m.stopped.rows, ...m.due.rows, ...m.waiting.stale.map((g) => g.first)].map((r) => r.key))];
   const [weights, questions] = await Promise.all([weighRows(ctx, p, keys, m.waiting.records.rows.map((r) => r.id)), questionsOf(ctx, p.orgId, asking)]);
-  const desk = deskQueue({ mine: m, proposals, insights, mentions, unreported: unreported.rows, unproven: unproven.rows, freed: freed.rows, names, weights, questions });
+  const desk = deskQueue({ mine: m, proposals, insights, mentions, unreported: unreported.rows, unproven: unproven.rows, freed: freed.rows, names, weights, questions, gates });
   return { desk, mine: m };
 }
