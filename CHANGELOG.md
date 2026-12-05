@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.194.0](https://github.com/orchard-suite/vantage/compare/v4.193.0...v4.194.0) (2026-12-05)
+
+### Features
+
+* **vantage:** take jobs by lane and scale each lane ([f4319af](https://github.com/orchard-suite/vantage/commit/f4319afbe576f2a36fa2e062bb68e554471f3131))
+
 ## [4.193.0](https://github.com/orchard-suite/vantage/compare/v4.192.1...v4.193.0) (2026-12-05)
 
 ### Features
