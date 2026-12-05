@@ -6,8 +6,8 @@
  */
 import { z } from 'zod';
 import type { Db } from '../db/db.ts';
-import { maybe } from '../db/db.ts';
 import { normalAddress, peopleByAddress } from '../auth/people.ts';
+import { orgSetting, setOrgSetting } from '../org-settings.ts';
 
 const KEY = 'notices';
 
@@ -28,14 +28,14 @@ export type NoticesSetting = z.output<typeof NoticesSettingSchema>;
 
 /** The organization's setting; one that never set it reaches everyone. */
 export async function noticesSetting(db: Db, orgId: string): Promise<NoticesSetting> {
-  const row = await maybe<{ settings: Record<string, unknown> }>(db, 'select settings from orgs where id = $1', [orgId]);
-  const parsed = NoticesSettingSchema.safeParse(row?.settings[KEY] ?? { only: null });
+  const stored = await orgSetting(db, orgId, KEY);
+  const parsed = NoticesSettingSchema.safeParse(stored ?? { only: null });
   return parsed.success ? parsed.data : { only: null };
 }
 
 export async function setNoticesSetting(db: Db, orgId: string, setting: NoticesSetting): Promise<void> {
   const only = setting.only === null ? null : [...new Set(setting.only.map((a) => normalAddress(a)!))];
-  await db.query('update orgs set settings = jsonb_set(settings, $2, $3::jsonb) where id = $1', [orgId, `{${KEY}}`, JSON.stringify({ only })]);
+  await setOrgSetting(db, orgId, KEY, { only });
 }
 
 /** The people the organization's notices may reach, by user id; undefined when they reach everyone. */

@@ -8,8 +8,8 @@
  */
 import { z } from 'zod';
 import type { Db } from '../db/db.ts';
-import { maybe } from '../db/db.ts';
 import { PackSchema } from './model.ts';
+import { orgSetting, setOrgSetting } from '../org-settings.ts';
 
 export const DEFAULT_BINDINGS = ['must', 'should', 'may'] as const;
 export const DEFAULT_BINDS = ['people', 'agents', 'systems'] as const;
@@ -60,11 +60,11 @@ const KEY = 'standard';
 
 /** The organization's setting; one that never chose has the defaults. */
 export async function standardSetting(db: Db, orgId: string): Promise<StandardSetting> {
-  const row = await maybe<{ settings: Record<string, unknown> }>(db, 'select settings from orgs where id = $1', [orgId]);
-  const parsed = StandardSettingSchema.safeParse(row?.settings[KEY] ?? {});
+  const stored = await orgSetting(db, orgId, KEY);
+  const parsed = StandardSettingSchema.safeParse(stored ?? {});
   return parsed.success ? parsed.data : StandardSettingSchema.parse({});
 }
 
 export async function setStandardSetting(db: Db, orgId: string, setting: StandardSetting): Promise<void> {
-  await db.query('update orgs set settings = jsonb_set(settings, $2, $3::jsonb) where id = $1', [orgId, `{${KEY}}`, JSON.stringify(setting)]);
+  await setOrgSetting(db, orgId, KEY, setting);
 }

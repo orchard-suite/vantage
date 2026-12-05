@@ -44,7 +44,6 @@ export function requestLog(ctx: AppContext): MiddlewareHandler<HubEnv> {
         span.setAttributes({ 'http.route': route, 'http.response.status_code': c.res.status });
         span.setStatus({ code: c.res.status >= 500 ? SpanStatusCode.ERROR : SpanStatusCode.OK });
         const ms = performance.now() - started;
-        ctx.metrics.requestDuration.record(ms / 1000, { 'http.route': route, 'http.request.method': c.req.method, 'http.response.status_code': c.res.status });
         ctx.load.endRequest(work, { method: c.req.method, route, path: c.req.path, status: c.res.status, ms, bytes: Number(c.res.headers.get('content-length') ?? 0) || 0 });
         c.res = ctx.load.sent(c.res, work, c.req.method, route);
         c.res.headers.set('x-request-id', requestId);

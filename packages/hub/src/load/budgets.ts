@@ -16,6 +16,7 @@ import type { Logger } from '../log.ts';
 import { HttpError } from '../http.ts';
 import { HOUR_MS, type Ledger, type LoadKind } from './ledger.ts';
 import { isPerson } from './work.ts';
+import { orgSetting, setOrgSetting } from '../org-settings.ts';
 
 export const BUDGET_KINDS = ['calls', 'changes', 'items'] as const;
 export type BudgetKind = (typeof BUDGET_KINDS)[number];
@@ -87,8 +88,8 @@ export function overBudget(message: string, retryAfter: number | null): HttpErro
 const COUNTED: Record<'calls' | 'changes', { kind: LoadKind; column: 'calls' }> = { calls: { kind: 'caller', column: 'calls' }, changes: { kind: 'write', column: 'calls' } };
 
 export async function readBudgets(db: Db, orgId: string, log?: Logger): Promise<BudgetSet> {
-  const row = (await db.query<{ value: unknown }>(`select settings->'${KEY}' as value from orgs where id = $1`, [orgId]))[0];
-  const parsed = BudgetsSchema.safeParse(row?.value ?? {});
+  const stored = await orgSetting(db, orgId, KEY);
+  const parsed = BudgetsSchema.safeParse(stored ?? {});
   if (!parsed.success) log?.warn('load.budgets.unreadable', { orgId, error: parsed.error.message });
   return parsed.success ? parsed.data : NO_BUDGETS;
 }
@@ -96,7 +97,7 @@ export async function readBudgets(db: Db, orgId: string, log?: Logger): Promise<
 export async function writeBudgets(db: Db, orgId: string, given: unknown): Promise<BudgetSet> {
   const r = BudgetsSchema.safeParse(given);
   if (!r.success) throw new HttpError(400, `budgets do not read: ${r.error.issues.map((i) => `${i.path.join('.') || 'budgets'}: ${i.message}`).join('; ')}`);
-  await db.query(`update orgs set settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{${KEY}}', $2::jsonb) where id = $1`, [orgId, JSON.stringify(r.data)]);
+  await setOrgSetting(db, orgId, KEY, r.data);
   return r.data;
 }
 

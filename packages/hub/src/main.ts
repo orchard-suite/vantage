@@ -56,10 +56,10 @@ async function buildContext(config: Config, log: Logger, cmd: string): Promise<A
   const primary = connectPostgres(config.DATABASE_URL, log, { max: config.DB_POOL, password });
   // The ledger stores through the database as it is, so storing it is never counted as work (VAN-3107).
   const load = new Load(primary, log);
-  const db = measuredDb(primary, load.ledger);
-  const dbRead = config.DATABASE_READ_URL ? measuredDb(connectPostgres(config.DATABASE_READ_URL, log, { max: config.DB_POOL, password }), load.ledger) : db;
-  const blob = measuredBlob(await openBlobStore(config, log), load.ledger);
-  const fetchImpl = measuredFetch(globalThis.fetch, load.ledger);
+  const db = measuredDb(primary, load);
+  const dbRead = config.DATABASE_READ_URL ? measuredDb(connectPostgres(config.DATABASE_READ_URL, log, { max: config.DB_POOL, password }), load) : db;
+  const blob = measuredBlob(await openBlobStore(config, log), load);
+  const fetchImpl = measuredFetch(globalThis.fetch, load);
   const connectors = defaultRegistry();
   const targets = defaultTargets();
   const indexTargets = defaultIndexTargets();
@@ -68,7 +68,7 @@ async function buildContext(config: Config, log: Logger, cmd: string): Promise<A
   observeProcess();
   log.info('hub.plugins', { connectors: connectors.list().map((c) => c.id), targets: targets.list().map((t) => t.id), indexTargets: indexTargets.list().map((t) => t.id) });
   // Migrations draw nothing, so they start no threads.
-  const render = measuredRender(createRenderPool({ threads: cmd === 'migrate' ? 0 : config.RENDER_THREADS, timeoutMs: config.RENDER_TIMEOUT_SECONDS * 1000, maxQueue: config.RENDER_QUEUE, log }), load.ledger);
+  const render = measuredRender(createRenderPool({ threads: cmd === 'migrate' ? 0 : config.RENDER_THREADS, timeoutMs: config.RENDER_TIMEOUT_SECONDS * 1000, maxQueue: config.RENDER_QUEUE, log }), load);
   // Only the web answers requests, so only it checks the issuer's tokens.
   const issuerTokens = cmd === 'web' ? await createIssuerTokens(config, log) : undefined;
   const connectorTokens = cmd === 'web' ? await createConnectorTokens(config, log) : undefined;

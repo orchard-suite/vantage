@@ -3206,6 +3206,13 @@ same anchors the page draws).
   calls per caller, item events per source, and items per workspace: past
   a warning a look is raised, at a limit the hub answers 429 until the hour
   turns. A person is never refused.
+- What the ledger times, the hub also emits as metrics, so a change shows
+  on a chart within a minute or two (VAN-6005): each route, agent tool,
+  job kind with its wait, file store operation, and outbound host, and
+  each piece of work's time by part. The ledger stays hourly and keeps who
+  called; no metric names a person, an agent, a token, or a workspace. A
+  release (`vantage.build_info`) and a change to an organization's
+  settings (`vantage.settings.changes`) mark where the hub changed.
 
 ### Deployment
 
