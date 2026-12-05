@@ -43,6 +43,7 @@ export class GitUpstream implements Upstream {
   readonly files: ReadonlySet<string>;
   private readonly renames = new Map<string, Map<string, string>>();
   private readonly logs = new Map<string, readonly Commit[]>();
+  private readonly changes = new Map<string, readonly Commit[]>();
 
   constructor(private readonly dir: string, branch: string) {
     this.head = git(dir, ['rev-parse', `refs/remotes/origin/${branch}`]).trim();
@@ -58,10 +59,6 @@ export class GitUpstream implements Upstream {
       this.logs.set(key, found);
     }
     return found;
-  }
-
-  existedAt(sha: string, path: string): boolean {
-    return Bun.spawnSync(['git', '-C', this.dir, 'cat-file', '-e', `${sha}:${path}`]).exitCode === 0;
   }
 
   renamedTo(sha: string, path: string): string | undefined {
@@ -81,12 +78,26 @@ export class GitUpstream implements Upstream {
     return git(this.dir, ['show', `${this.head}:${path}`]);
   }
 
+  readAt(sha: string, path: string): string | undefined {
+    const r = Bun.spawnSync(['git', '-C', this.dir, 'show', `${sha}:${path}`], { stdout: 'pipe', stderr: 'ignore' });
+    return r.exitCode === 0 ? r.stdout.toString() : undefined;
+  }
+
   diff(sha: string, path: string): string {
     return git(this.dir, ['diff', sha, this.head, '--', path]);
   }
 
-  /** Commits since `from` with the files each touched, newest first. */
-  commitsWithFiles(from: string): Commit[] {
+  /** Commits since `from` with the files each touched, newest first; none when `from` is unknown here. */
+  changesSince(from: string): readonly Commit[] {
+    let found = this.changes.get(from);
+    if (!found) {
+      found = this.readChanges(from);
+      this.changes.set(from, found);
+    }
+    return found;
+  }
+
+  private readChanges(from: string): Commit[] {
     if (!git(this.dir, ['cat-file', '-t', from], true)) return [];
     const out = git(this.dir, ['log', `--format=@@${SEP}%H${SEP}%cs${SEP}%s`, '--name-only', `${from}..${this.head}`]);
     const found: Commit[] = [];

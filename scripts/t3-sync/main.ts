@@ -1,19 +1,19 @@
 /**
  * `bun run t3-sync [--diff] [--mirror <dir>]`: how far Sprout's chat is
- * from T3 Code's (VAN-5026). Fetches upstream, compares every in-scope file
- * with the file here that names it, and writes `out/t3-sync/report.md` and
- * `report.json`. `--diff` adds each behind file's upstream diff. The head it
- * saw is kept in `out/t3-sync/last.json`, so the next run says what moved
- * since this review.
+ * from T3 Code's, feature by feature (VAN-5026). Fetches upstream, compares
+ * the feature list with the files here that claim its features, and writes
+ * `out/t3-sync/report.md` and `report.json`. `--diff` adds the upstream diff
+ * of each changed file since the commit we matched. The head it saw is kept
+ * in `out/t3-sync/last.json`, so the next run says what moved since this one.
  */
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, relative } from 'node:path';
 import { Glob } from 'bun';
 import { SCOPE } from './scope.ts';
-import { compare, parsePorts, placeOf, tally, type Port } from './compare.ts';
+import { compare, parsePins, tally, whatMoved, type Comparison, type Moved, type Pin } from './compare.ts';
 import { GitUpstream, refreshMirror } from './git.ts';
-import { renderReport, type Since } from './report.ts';
+import { renderReport } from './report.ts';
 
 const ROOT = join(import.meta.dir, '..', '..');
 const OUT = join(ROOT, 'out', 't3-sync');
@@ -23,48 +23,47 @@ function arg(name: string): string | undefined {
   return i >= 0 ? process.argv[i + 1] : undefined;
 }
 
-async function scanOurs(): Promise<Port[]> {
-  const ports: Port[] = [];
+async function scanOurs(): Promise<Pin[]> {
+  const pins: Pin[] = [];
   for await (const path of new Glob('packages/**/*.{ts,tsx}').scan({ cwd: ROOT })) {
     if (path.includes('node_modules/') || path.includes('/dist/')) continue;
-    ports.push(...parsePorts(path, readFileSync(join(ROOT, path), 'utf8')));
+    pins.push(...parsePins(path, readFileSync(join(ROOT, path), 'utf8')));
   }
-  return ports;
+  return pins;
+}
+
+/** Each changed upstream file's diff since the commit we matched it at. */
+function diffsOf(up: GitUpstream, c: Comparison): Map<string, string> {
+  const diffs = new Map<string, string>();
+  for (const f of c.ports) {
+    const oldest = f.kind === 'behind' ? f.commits[f.commits.length - 1] : undefined;
+    if (oldest) diffs.set(f.upstream, up.diff(`${oldest.sha}^`, f.upstream));
+  }
+  for (const f of c.features) {
+    if (!f.matched) continue;
+    for (const file of new Set(f.changes.flatMap((x) => x.files ?? []))) if (!diffs.has(file)) diffs.set(file, up.diff(f.matched, file));
+  }
+  return diffs;
 }
 
 const mirror = arg('--mirror') ?? join(homedir(), '.cache', 'vantage', 't3code');
 refreshMirror(mirror, SCOPE.repo, SCOPE.branch);
 const up = new GitUpstream(mirror, SCOPE.branch);
-const ports = await scanOurs();
-const comparison = compare(SCOPE, up, ports, (file) => readFileSync(join(ROOT, file), 'utf8'));
+const comparison = compare(SCOPE, up, await scanOurs(), (file) => readFileSync(join(ROOT, file), 'utf8'));
 
 const lastFile = join(OUT, 'last.json');
-let since: Since | undefined;
-if (existsSync(lastFile)) {
-  const { head } = JSON.parse(readFileSync(lastFile, 'utf8')) as { head: string };
-  const commits = up
-    .commitsWithFiles(head)
-    .map((c) => ({ ...c, files: (c.files ?? []).filter((f) => placeOf(SCOPE, f).taken) }))
-    .filter((c) => c.files.length);
-  since = { from: head, commits };
-}
-
-const diffs = new Map<string, string>();
-if (process.argv.includes('--diff')) {
-  for (const f of comparison.files) {
-    if (f.kind !== 'behind') continue;
-    // Diff from the pin furthest behind, the same one the status counted.
-    const pin = [...f.ours].sort((a, b) => up.commitsSince(b.sha, f.upstream).length - up.commitsSince(a.sha, f.upstream).length)[0];
-    if (pin) diffs.set(f.upstream, up.diff(pin.sha, f.upstream));
-  }
-}
+let moved: Moved | undefined;
+if (existsSync(lastFile)) moved = whatMoved(SCOPE, up, (JSON.parse(readFileSync(lastFile, 'utf8')) as { head: string }).head);
 
 mkdirSync(OUT, { recursive: true });
 const report = join(OUT, 'report.md');
-writeFileSync(report, renderReport({ comparison, ...(since ? { since } : {}), diffs }));
-writeFileSync(join(OUT, 'report.json'), JSON.stringify({ comparison, since }, null, 2) + '\n');
+const diffs = process.argv.includes('--diff') ? diffsOf(up, comparison) : new Map<string, string>();
+const t = tally(comparison.features);
+writeFileSync(report, renderReport({ comparison, ...(moved ? { moved } : {}), diffs }));
+writeFileSync(join(OUT, 'report.json'), JSON.stringify({ tally: t, comparison, moved }, null, 2) + '\n');
 writeFileSync(lastFile, JSON.stringify({ head: up.head, date: up.headDate }) + '\n');
 
-const t = tally(comparison.files);
-const moved = since ? `, ${since.commits.length} upstream commits since the last review` : '';
-console.log(`t3-sync: parity ${Math.round(t.parity * 100)}%: ${t.current} current, ${t.behind} behind, ${t.gone} gone, ${t.todo} to port, ${t.skipped} skipped${moved}. Report: ${relative(process.cwd(), report)}`);
+const care = comparison.unclaimed.length + comparison.empty.length + comparison.strays.length;
+const news = moved ? `, ${moved.commits.length} upstream commits since the last run` : '';
+const list = care ? `, ${care} problems in the feature list` : '';
+console.log(`t3-sync: parity ${Math.round(t.parity * 100)}%: ${t.have} features here, ${t.started} started, ${t.missing} missing, ${t.skipped} skipped, ${t.toJudge} to judge${news}${list}. Report: ${relative(process.cwd(), report)}`);

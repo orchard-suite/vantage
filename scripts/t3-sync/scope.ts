@@ -1,14 +1,16 @@
 /**
- * What counts as T3 Code's chat, which Sprout clones exactly (VAN-5026).
- * `bun run t3-sync` compares every upstream file this scope takes with the
- * file in this repository that names it in an `upstream:` header line.
+ * What counts as T3 Code's chat, which Sprout rewrites and holds to a
+ * feature list (VAN-5026). `bun run t3-sync` compares the features in
+ * `features.ts` with the files in this repository that claim them.
  *
- * `take` lists the upstream paths that are the chat. `skip` lists the ones
- * inside it that Sprout does not port, each with its reason; the report
- * shows them so a skip is always a choice someone can read. `registries`
- * are upstream files that list the chat's features by name; the report
- * compares each name with the ported file's.
+ * `take` lists the upstream paths that are the chat: the outer line, so an
+ * upstream file no feature claims is seen. `skip` lists the files inside it
+ * that are never evidence of a feature. `registries` are upstream files that
+ * list things by name; the report compares each name with ours. `strings`
+ * find the text upstream shows a person, so the report can say what text is
+ * new since the last run.
  */
+import { FEATURES, NO_SHELL, type Feature } from './features.ts';
 
 export interface Skip {
   readonly glob: string;
@@ -21,7 +23,7 @@ export interface Registry {
   readonly upstream: string;
   /** Captures one name in group 1; run over the whole file. */
   readonly pattern: RegExp;
-  /** Names Sprout does not port, each with its reason. */
+  /** Names Sprout does not build, each with its reason. */
   readonly skip: readonly { readonly match: RegExp; readonly reason: string }[];
 }
 
@@ -30,10 +32,11 @@ export interface Scope {
   readonly branch: string;
   readonly take: readonly string[];
   readonly skip: readonly Skip[];
+  readonly features: readonly Feature[];
   readonly registries: readonly Registry[];
+  /** Each captures, in group 1, one piece of text a person reads. */
+  readonly strings: readonly RegExp[];
 }
-
-const NO_SHELL = 'Sprout has no shell, files, or repositories (ORC-0063)';
 
 export const SCOPE: Scope = {
   repo: 'https://github.com/pingdotgg/t3code.git',
@@ -76,18 +79,8 @@ export const SCOPE: Scope = {
     'packages/client-runtime/src/markdownImages.ts',
     'packages/contracts/src/keybindings.ts',
   ],
-  skip: [
-    { glob: '**/*.test.*', reason: 'A test ports with the file it tests, beside it' },
-    { glob: '**/*Terminal*', reason: NO_SHELL },
-    { glob: '**/*terminal*', reason: NO_SHELL },
-    { glob: '**/*Worktree*', reason: NO_SHELL },
-    { glob: '**/*worktree*', reason: NO_SHELL },
-    { glob: '**/*Branch*', reason: NO_SHELL },
-    { glob: '**/OpenInPicker*', reason: 'Opens a file in a desktop editor; ' + NO_SHELL },
-    { glob: '**/ThreadRepositorySections*', reason: NO_SHELL },
-    { glob: '**/ThreadDetailsPrRow*', reason: 'Pull requests on a repository; ' + NO_SHELL },
-    { glob: '**/ThreadDetailsMachineLoad*', reason: 'A desktop host machine; Sprout runs in the hub' },
-  ],
+  skip: [{ glob: '**/*.test.*', reason: 'A test is ported with the feature it proves, beside the file that builds it' }],
+  features: FEATURES,
   registries: [
     {
       name: 'Keyboard commands',
@@ -105,5 +98,12 @@ export const SCOPE: Scope = {
       pattern: /command: "([\w-]+)"/g,
       skip: [],
     },
+    {
+      name: 'Timeline rows',
+      upstream: 'apps/web/src/components/chat/MessagesTimeline.logic.ts',
+      pattern: /^ {6}kind: "([a-z-]+)";$/gm,
+      skip: [{ match: /^worktree-setup$/, reason: NO_SHELL }],
+    },
   ],
+  strings: [/\b(?:gt|msg)(?:\(\{[^}]*\}\))?`([^`]+)`/g, /\bmsg\(\s*"([^"]+)"\s*\)/g, /<T(?:\s[^>]*)?>([\s\S]*?)<\/T>/g],
 };
