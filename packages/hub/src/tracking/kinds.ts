@@ -14,6 +14,7 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest } from '../http.ts';
 import { LINK_RELS } from './state.ts';
+import { ONE_PER_SPACE } from './kind-words.ts';
 
 /** A kind as the hub enforces it: the kind block with its base laid under it and its lifecycle read out of the view. */
 export interface KindDef {
@@ -96,13 +97,6 @@ export function isShipped(base: string): base is BaseKind {
 export function rootOf(def: Pick<KindDef, 'base' | 'root'>): BaseKind | undefined {
   return def.root ?? (def.base !== undefined && isShipped(def.base) ? def.base : undefined);
 }
-
-/**
- * The jobs a space keeps one kind for (VAN-3103): its front door and its
- * inboxes, by the shipped kind each builds on, with what the job reads as
- * inside its own space.
- */
-export const ONE_PER_SPACE: Readonly<Partial<Record<BaseKind, string>>> = { request: 'Requests', risk: 'Risks', insight: 'Insights', proposal: 'Proposals', goal: 'Goals', unknown: 'Unknowns', 'follow-up': 'Follow-ups' };
 
 /** The job a kind does, when a space keeps one kind for it. */
 export function jobOf(def: Pick<KindDef, 'base' | 'root'>): BaseKind | undefined {

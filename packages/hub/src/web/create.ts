@@ -14,7 +14,7 @@ import { spaceTile } from './shell-panel.ts';
 import type { FrameWorkspace, PageAction } from './frame.ts';
 import type { ShellSpace } from './shell-data.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
-import { PROJECT_STARTERS } from '../tracking/projects.ts';
+import { PROJECT_STARTERS } from '../tracking/project-starters.ts';
 
 /** A space the reader may write in, as create offers it. */
 export interface CreateSpace {

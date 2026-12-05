@@ -21,7 +21,8 @@ import { listReviews } from '../worker/review.ts';
 import { levelOf } from '../scopes/level.ts';
 import { alone } from '../areas/area.ts';
 import { setRole } from '../workspace-members.ts';
-import { PROJECT_STARTERS, startProject, type ProjectStarter } from '../tracking/projects.ts';
+import { startProject } from '../tracking/projects.ts';
+import { PROJECT_STARTERS, type ProjectStarter } from '../tracking/project-starters.ts';
 
 const Settings = z
   .object({

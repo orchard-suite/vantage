@@ -17,7 +17,8 @@ import { recordUrl, requireDecision } from './decisions/read.ts';
 import { refOf } from './decisions/repo.ts';
 import { notifyPerson } from './notify/notify.ts';
 import { badRequest } from './http.ts';
-import { normalAddress, peopleByAddress } from './auth/people.ts';
+import { peopleByAddress } from './auth/people.ts';
+import { normalAddress } from './auth/address.ts';
 
 export interface Person {
   readonly id: string;

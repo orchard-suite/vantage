@@ -1,0 +1,76 @@
+/**
+ * The app's shell (VAN-5026): the one HTML document every signed-in page
+ * opens as. It carries the shared head, the hub's stylesheet, the app's
+ * built bundle, and the first page's model and the frame's as JSON, so the
+ * app draws at once. The bundle is built by Vite into packages/app/dist; its
+ * files are named by their content and kept by a browser for a year.
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { join, normalize } from 'node:path';
+import { Hono } from 'hono';
+import { FAVICON, VIEWPORT } from '@vantage/render';
+import type { HubEnv } from './env.ts';
+import { escapeHtml, pageTitle } from './html.ts';
+import { shellCss } from './look.ts';
+import { INSTALL_TAGS } from './install.ts';
+import { HUB_VERSION } from '../version.ts';
+
+const DIST = join(import.meta.dir, '..', '..', '..', 'app', 'dist');
+const MANIFEST = join(DIST, '.vite', 'manifest.json');
+/** The app's entry, as Vite names it in its manifest. */
+const ENTRY = 'src/main.tsx';
+/** Where the hub serves the app's built files. */
+export const APP_ASSETS = '/app/';
+
+interface Built {
+  readonly script: string;
+  readonly styles: readonly string[];
+}
+
+let built: Built | undefined;
+
+/** The entry's script and stylesheets from the build's manifest. A hub with no build names the entry, so a test still draws the shell. */
+export function appBuild(): Built {
+  if (built) return built;
+  if (!existsSync(MANIFEST)) return { script: `${APP_ASSETS}${ENTRY}`, styles: [] };
+  const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8')) as Record<string, { file: string; css?: string[] }>;
+  const entry = manifest[ENTRY];
+  if (!entry) throw new Error(`the app's build names no ${ENTRY}; run \`bun run build\``);
+  built = { script: `${APP_ASSETS}${entry.file}`, styles: (entry.css ?? []).map((f) => `${APP_ASSETS}${f}`) };
+  return built;
+}
+
+/** What the shell carries for the app to draw its first page from. */
+export interface Boot {
+  readonly page: unknown;
+  readonly frame: unknown;
+}
+
+/** JSON safe inside a data script element, which the browser never runs: nothing in it can close the element or open a comment. */
+export function scriptJson(value: unknown): string {
+  return JSON.stringify(value).replace(/</g, '\\u003c');
+}
+
+/** The shell: the head every hub page shares, the root the app draws into, and the first page's model. */
+export function appShellHtml(o: { readonly title: string; readonly nonce: string; readonly theme?: 'light' | 'dark'; readonly boot: Boot }): string {
+  const b = appBuild();
+  const styles = b.styles.map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}">`).join('');
+  return `<!doctype html><html lang="en"${o.theme ? ` data-theme="${o.theme}"` : ''}><head><meta charset="utf-8">${VIEWPORT}<title>${escapeHtml(pageTitle(o.title))}</title>${FAVICON}${INSTALL_TAGS}<script nonce="${o.nonce}" src="/telemetry.js?v=${HUB_VERSION}" data-version="${HUB_VERSION}"></script><link rel="stylesheet" href="/app.css?v=${HUB_VERSION}">${styles}</head><body><div id="root"></div><script type="application/json" id="vt-boot">${scriptJson(o.boot)}</script><script nonce="${o.nonce}" type="module" src="${escapeHtml(b.script)}"></script></body></html>`;
+}
+
+const TYPES: Record<string, string> = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.map': 'application/json' };
+
+/** The hub's stylesheet, and the app's built files. */
+export function appAssetRoutes(): Hono<HubEnv> {
+  const app = new Hono<HubEnv>();
+  app.get('/app.css', (c) => c.body(shellCss(), 200, { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable' }));
+  app.get(`${APP_ASSETS}*`, (c) => {
+    const rel = normalize(c.req.path.slice(APP_ASSETS.length));
+    if (rel.startsWith('..') || rel.startsWith('/') || rel.startsWith('.vite')) return c.notFound();
+    const path = join(DIST, rel);
+    if (!existsSync(path)) return c.notFound();
+    const ext = rel.slice(rel.lastIndexOf('.'));
+    return c.body(readFileSync(path), 200, { 'content-type': TYPES[ext] ?? 'application/octet-stream', 'cache-control': 'public, max-age=31536000, immutable' });
+  });
+  return app;
+}

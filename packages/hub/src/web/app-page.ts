@@ -1,0 +1,77 @@
+/**
+ * The hub's pages as one app (VAN-5026). Every signed-in page keeps its
+ * route, its gate, and its data here on the server; what it answers is a
+ * page model. The app moving between pages asks the same address for that
+ * model as JSON. A browser opening the address gets the app's shell with the
+ * model, and the frame's, already inside, so the first page draws with no
+ * second request.
+ */
+import type { Context } from 'hono';
+import type { HubEnv } from './env.ts';
+import type { AppContext } from '../context.ts';
+import type { View } from './views.ts';
+import { frameModel } from './frame-model.ts';
+import { readerTheme } from '../theme.ts';
+import { appShellHtml } from './app-shell.ts';
+import { unauthorized } from '../http.ts';
+import { PAGE_HEADER } from './app-paths.ts';
+
+export type FramePlace = { readonly kind: 'home' } | { readonly kind: 'library' } | { readonly kind: 'shared' } | { readonly kind: 'starred' } | { readonly kind: 'mentions' } | { readonly kind: 'work' } | { readonly kind: 'runs' } | { readonly kind: 'analytics' } | { readonly kind: 'workspace'; readonly slug: string } | { readonly kind: 'admin' } | { readonly kind: 'account' } | { readonly kind: 'other' };
+
+/**
+ * The row of the open space a page is: its Room, a kind's work, its
+ * records (or one registry's), its docs, or another of its parts by tab.
+ * A page in a space that names none lights the space's own row.
+ */
+export type FrameNode = 'room' | 'work' | 'goals' | `work:${string}` | 'records' | `records:${string}` | 'standard' | 'docs' | 'jobs' | `part:${string}`;
+
+/** One step of the breadcrumb; the last one is the page itself. A label shaped like a key draws as a key chip. */
+export interface Crumb {
+  readonly label: string;
+  readonly href?: string;
+}
+
+/** One act in the top bar: an icon button, or the one primary act with its words. */
+export interface PageAction {
+  readonly label: string;
+  readonly icon: string;
+  readonly href?: string;
+  /** Text a click copies, such as the page's link. */
+  readonly copy?: string;
+  readonly primary?: boolean;
+  /** A toggle's state, such as a star: drawn as aria-pressed. */
+  readonly pressed?: boolean;
+  /** What the act does on the page, by name: `star:<document id>` stars a document. */
+  readonly act?: string;
+}
+
+/** What a page answers: where it sits in the frame, and its view. */
+export interface PageModel {
+  readonly title: string;
+  readonly place: FramePlace;
+  /** The row of the open space this page is. */
+  readonly node?: FrameNode;
+  /** The breadcrumb after the scope path; by default the page's title alone. */
+  readonly crumbs?: readonly Crumb[];
+  /** Up to three acts in the top bar. */
+  readonly actions?: readonly PageAction[];
+  /** What the reader searched for: the page is the Search place. */
+  readonly query?: string;
+  readonly view: View;
+}
+
+/** Whether the app asked for the page's model rather than a browser for the page. */
+export function wantsModel(c: Context<HubEnv>): boolean {
+  return c.req.header(PAGE_HEADER) === '1';
+}
+
+/** Answers a page: its model to the app, or the shell with the model and the frame's inside to a browser. */
+export async function sendPage(ctx: AppContext, c: Context<HubEnv>, model: PageModel): Promise<Response> {
+  const headers = { [PAGE_HEADER]: '1', vary: PAGE_HEADER, 'cache-control': 'no-store' };
+  if (wantsModel(c)) return c.json(model, 200, headers);
+  const p = c.get('principal');
+  if (!p) throw unauthorized();
+  const frame = await frameModel(ctx, p, c.get('csrf'));
+  const theme = readerTheme(p);
+  return c.html(appShellHtml({ title: model.title, nonce: c.get('nonce'), ...(theme === 'light' || theme === 'dark' ? { theme } : {}), boot: { page: model, frame } }), 200, { vary: PAGE_HEADER });
+}

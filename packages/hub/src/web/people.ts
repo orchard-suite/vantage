@@ -9,7 +9,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { MiddlewareHandler } from 'hono';
 import type { AppContext } from '../context.ts';
-import { displayNames, normalAddress } from '../auth/people.ts';
+import { displayNames } from '../auth/people.ts';
+import { normalAddress } from '../auth/address.ts';
 import { escapeHtml } from './html.ts';
 import type { HubEnv } from './env.ts';
 import { readPrefs } from '../prefs/repo.ts';

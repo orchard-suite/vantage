@@ -1,0 +1,284 @@
+/**
+ * The hub's pages as one app (VAN-5026): the frame stays mounted, and the
+ * page under it is drawn from the model its address answers. Moving to
+ * another page asks the hub for that model; the page shown stays until it
+ * comes. An address the app cannot draw opens in full. The reader's own
+ * stream reads the page and the frame again when something of theirs moves.
+ */
+import { Component, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { PageModel } from '../../hub/src/web/app-page.ts';
+import { createSpaces } from '../../hub/src/web/create-model.ts';
+import { errorWords, signInUrl } from '../../hub/src/web/page-error-words.ts';
+import { PERSON_EVENTS_PATH } from '../../hub/src/web/app-paths.ts';
+import { readerZone } from '../../hub/src/web/prefs-script.ts';
+import { fetchPage, send, type Fetched } from './lib/api.ts';
+import { refreshFrame, useFrame, type FrameModel } from './lib/frame.ts';
+import { settle, useHere } from './lib/router.ts';
+import { pageFailed, pageShown } from './lib/telemetry.ts';
+import { Rail, TabBar, railOf, wearTheme } from './frame/rail.tsx';
+import { SpacesPanel } from './frame/spaces.tsx';
+import { TopBar, ViewingBanner, crumbsOf } from './frame/topbar.tsx';
+import { Palette, type PaletteAct } from './frame/palette.tsx';
+import { Create, type CreateAs, type CreateOpen } from './frame/create.tsx';
+import { HoverCards } from './kit/hover-card.tsx';
+import { PageView } from './views/index.tsx';
+
+/** How long the app waits after a word on the reader's stream before it reads again, so a burst reads once. */
+const SETTLE_MS = 300;
+/** Wider than this, the Spaces panel sits beside the page and is remembered; narrower, it is a sheet over it. */
+const WIDE = 1100;
+
+export const pageKey = (href: string): readonly ['page', string] => ['page', href];
+
+/** Whether a key press belongs to a field the reader is typing in. */
+const typing = (t: EventTarget | null): boolean => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+
+/** The shell's attributes for the look and time preferences away from their defaults, which the hub's styles read. */
+export function prefAttrs(frame: FrameModel): Record<string, string> {
+  const p = frame.shell.prefs;
+  const out: Record<string, string> = {};
+  if (p['look.density'] === 'compact') out['data-density'] = 'compact';
+  if (!p['keys.hints']) out['data-keys'] = 'off';
+  if (p['dates.form'] !== 'relative') out['data-dates'] = p['dates.form'];
+  if (p['dates.clock'] === '24') out['data-clock'] = '24';
+  if (p['dates.form'] !== 'relative' || p['time.zone'] !== 'hub') out['data-zone'] = readerZone(p, frame.zone);
+  if (p['time.zone'] !== 'hub') out['data-own-zone'] = '';
+  return out;
+}
+
+/** A page that cannot be shown, in the frame: the hub's words for its status. */
+function Refusal({ status, message }: { readonly status: number; readonly message?: string | undefined }) {
+  const w = errorWords(status);
+  return (
+    <div className="empty-state" role="alert">
+      <div>
+        <div className="title">{w.title}</div>
+        <p>{message ? `${message.charAt(0).toUpperCase()}${message.slice(1)}.` : w.text}</p>
+      </div>
+      <a className="btn" href="/">
+        Go to your Desk
+      </a>
+    </div>
+  );
+}
+
+/** Catches a page that throws while it draws, reports it, and keeps the frame. */
+class PageBoundary extends Component<{ readonly kind: string; readonly children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+  override componentDidCatch(error: Error): void {
+    pageFailed(error, this.props.kind);
+  }
+  override render(): ReactNode {
+    return this.state.failed ? <Refusal status={500} /> : this.props.children;
+  }
+}
+
+/**
+ * The page at the address, its model read from the hub; while the next one
+ * loads, the one shown stays. `settled` is the answer for this address
+ * itself, never the page kept from the last one.
+ */
+function usePage(href: string): { readonly fetched: Fetched | undefined; readonly settled: Fetched | undefined; readonly loading: boolean } {
+  const q = useQuery({ queryKey: pageKey(href), queryFn: ({ signal }) => fetchPage(href, signal), placeholderData: keepPreviousData, staleTime: 30_000, retry: false });
+  return { fetched: q.data, settled: q.isPlaceholderData ? undefined : q.data, loading: q.isPlaceholderData || q.isFetching };
+}
+
+/** Listens on the reader's own stream and reads the page and the frame again a moment after a word. */
+function useLive(): void {
+  const client = useQueryClient();
+  useEffect(() => {
+    if (typeof EventSource === 'undefined') return;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const events = new EventSource(PERSON_EVENTS_PATH);
+    events.addEventListener('items', () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        void client.invalidateQueries({ queryKey: ['page'] });
+        void refreshFrame(client);
+      }, SETTLE_MS);
+    });
+    return () => {
+      clearTimeout(t);
+      events.close();
+    };
+  }, [client]);
+}
+
+/** Where the window was on each address, so Back lands where the reader left it. */
+function useScroll(href: string, drawn: string | undefined): void {
+  const at = useRef(new Map<string, number>());
+  const popped = useRef(false);
+  const last = useRef(href);
+  useEffect(() => {
+    const pop = (): void => {
+      popped.current = true;
+    };
+    addEventListener('popstate', pop);
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    return () => removeEventListener('popstate', pop);
+  }, []);
+  useEffect(() => {
+    if (last.current !== href) at.current.set(last.current, scrollY);
+    last.current = href;
+  }, [href]);
+  useEffect(() => {
+    if (drawn !== href) return;
+    const y = popped.current ? (at.current.get(href) ?? 0) : 0;
+    popped.current = false;
+    const hash = location.hash.slice(1);
+    const el = hash ? document.getElementById(decodeURIComponent(hash)) : null;
+    if (el) el.scrollIntoView();
+    else scrollTo(0, y);
+  }, [drawn, href]);
+}
+
+export function App() {
+  const frame = useFrame();
+  const client = useQueryClient();
+  const href = useHere();
+  const { fetched, settled, loading } = usePage(href);
+  const born = useRef(frame.version);
+  const first = useRef(true);
+  const [wide, setWide] = useState(() => innerWidth > WIDE);
+  const [panelOpen, setPanelOpen] = useState(frame.shell.prefs['spaces.open']);
+  const [panelOver, setPanelOver] = useState(false);
+  const [palette, setPalette] = useState<string | null>(null);
+  const [create, setCreate] = useState<CreateOpen | null>(null);
+  useLive();
+
+  // What the address came to: another address the hub sent it on to, one the app cannot draw, or a sign-in.
+  useEffect(() => {
+    if (!settled) return;
+    if (settled.kind === 'elsewhere') location.assign(settled.href);
+    else if (settled.kind === 'error' && settled.status === 401) location.assign(signInUrl(href));
+    else if (settled.kind === 'page' && settled.href !== href) {
+      client.setQueryData(pageKey(settled.href), settled);
+      settle(settled.href);
+    }
+  }, [settled, href, client]);
+
+  // A hub that moved on to a new release is opened in full at the next page, so the app is never older than the hub.
+  useEffect(() => {
+    if (frame.version !== born.current) location.assign(href);
+  }, [href]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const model: PageModel | undefined = fetched?.kind === 'page' ? fetched.model : undefined;
+  const drawn = fetched?.kind === 'page' ? fetched.href : fetched?.href;
+  useScroll(href, loading ? undefined : drawn);
+
+  useEffect(() => {
+    if (!model) return;
+    document.title = model.title === 'Vantage' ? model.title : `${model.title} · Vantage`;
+    pageShown(model.view.kind, first.current);
+    first.current = false;
+  }, [model]);
+
+  useEffect(() => {
+    const size = (): void => setWide(innerWidth > WIDE);
+    addEventListener('resize', size);
+    return () => removeEventListener('resize', size);
+  }, []);
+
+  const togglePanel = useCallback((): void => {
+    if (innerWidth > WIDE) {
+      const on = !panelOpen;
+      setPanelOpen(on);
+      send('PUT', '/api/v1/me/prefs', { 'spaces.open': on }).catch(() => undefined);
+    } else setPanelOver((o) => !o);
+  }, [panelOpen]);
+
+  const act = useCallback(
+    (a: string): void => {
+      const [verb, what, where] = a.split(':');
+      if (verb === 'create') setCreate({ form: (what || 'item') as CreateAs, ...(where ? { space: where } : {}) });
+      else if (verb === 'star' && what) {
+        const on = !model?.actions?.find((x) => x.act === a)?.pressed;
+        send(on ? 'PUT' : 'DELETE', `/api/v1/documents/${encodeURIComponent(what)}/star`)
+          .then(() => client.invalidateQueries({ queryKey: pageKey(href) }))
+          .then(() => refreshFrame(client))
+          .catch(() => undefined);
+      }
+    },
+    [model, client, href],
+  );
+
+  const paletteAct = (a: PaletteAct): void => {
+    if (a === 'panel') togglePanel();
+    else if (a === 'theme') {
+      const root = document.documentElement.getAttribute('data-theme');
+      const dark = root === 'dark' || (!root && matchMedia('(prefers-color-scheme: dark)').matches);
+      const t = dark ? 'light' : 'dark';
+      wearTheme(t);
+      send('PUT', '/api/v1/me/theme', { theme: t }).catch(() => undefined);
+    } else act(a);
+  };
+
+  const place = model?.place ?? { kind: 'other' as const };
+  const open = place.kind === 'workspace' ? place.slug : undefined;
+  const spaces = createSpaces(frame.workspaces, frame.shell.spaces, open);
+  const creates = spaces.length > 0;
+
+  useEffect(() => {
+    const keys = (e: KeyboardEvent): void => {
+      if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        setPalette('');
+        return;
+      }
+      if (e.key === 'Escape' && panelOver && !document.querySelector('dialog[open]')) {
+        setPanelOver(false);
+        return;
+      }
+      if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
+      if (e.key === '/') {
+        e.preventDefault();
+        setPalette('');
+      } else if (e.key === '[') {
+        e.preventDefault();
+        togglePanel();
+      } else if (e.key === 'c' && creates) {
+        e.preventDefault();
+        setCreate({});
+      }
+    };
+    document.addEventListener('keydown', keys);
+    return () => document.removeEventListener('keydown', keys);
+  }, [panelOver, togglePanel, creates]);
+
+  // A link in the panel sheet closes it.
+  useEffect(() => setPanelOver(false), [href]);
+
+  const here = railOf(place, model?.query !== undefined);
+  const list = model ? crumbsOf(frame, model, open) : [];
+  const shown = wide ? panelOpen : panelOver;
+  const settings = place.kind === 'account' || place.kind === 'admin';
+  return (
+    <>
+      <div className={`shell${panelOpen ? ' panel-open' : ''}${panelOver ? ' panel-over' : ''}`} {...prefAttrs(frame)} aria-busy={loading || undefined}>
+        <Rail frame={frame} on={here} panelOpen={shown} onPanel={togglePanel} onPalette={() => setPalette(model?.query ?? '')} />
+        <SpacesPanel frame={frame} open={here ? undefined : open} node={here ? undefined : model?.node} onClose={togglePanel} onCreate={(o) => setCreate(o)} />
+        <div className="main">
+          {frame.user.viewing ? <ViewingBanner v={frame.user.viewing} /> : null}
+          <TopBar list={list} actions={model?.actions ?? []} creates={creates} settings={settings} onPalette={() => setPalette(model?.query ?? '')} onCreate={() => setCreate({})} onAct={act} />
+          <main className="wrap" id="main">
+            {fetched?.kind === 'error' ? (
+              <Refusal status={fetched.status} message={fetched.message} />
+            ) : model ? (
+              <PageBoundary key={drawn} kind={model.view.kind}>
+                <PageView view={model.view} />
+              </PageBoundary>
+            ) : null}
+          </main>
+        </div>
+      </div>
+      <TabBar on={here} inSpace={open !== undefined && !here} badges={frame.shell.badges} onPanel={togglePanel} onCreate={() => setCreate({})} />
+      <Palette open={palette !== null} start={palette ?? ''} onClose={() => setPalette(null)} onAct={paletteAct} />
+      <Create spaces={spaces} makesSpaces={frame.user.makesWorkspaces} open={create} onClose={() => setCreate(null)} />
+      <HoverCards />
+    </>
+  );
+}

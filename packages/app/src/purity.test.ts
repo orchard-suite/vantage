@@ -1,0 +1,39 @@
+/**
+ * The app runs in a browser: from its entry, every module it reaches,
+ * the hub's shared ones included, imports only the packages a page may
+ * ship. A hub module the app needs is a pure one (VAN-5026); a type it
+ * reads is imported as a type, which the bundle never holds.
+ */
+import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+
+const SHIPS = new Set(['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', '@tanstack/react-query']);
+const ENTRY = resolve(import.meta.dir, 'main.tsx');
+
+/** Every module the entry reaches, each with the packages it imports. */
+function reach(): Map<string, string[]> {
+  const seen = new Map<string, string[]>();
+  const todo = [ENTRY];
+  while (todo.length) {
+    const file = todo.pop()!;
+    if (seen.has(file)) continue;
+    const loader = file.endsWith('.tsx') ? 'tsx' : 'ts';
+    const imports = new Bun.Transpiler({ loader }).scanImports(readFileSync(file, 'utf8'));
+    const packages: string[] = [];
+    for (const i of imports) {
+      if (i.path.endsWith('.css')) continue;
+      if (i.path.startsWith('.')) todo.push(resolve(dirname(file), i.path));
+      else packages.push(i.path);
+    }
+    seen.set(file, packages);
+  }
+  return seen;
+}
+
+describe('the app', () => {
+  test('reaches no module that imports a package a browser cannot run', () => {
+    const wrong = [...reach()].flatMap(([file, packages]) => packages.filter((p) => !SHIPS.has(p)).map((p) => `${file.replace(/^.*\/packages\//, '')} imports ${p}`));
+    expect(wrong).toEqual([]);
+  });
+});

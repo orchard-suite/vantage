@@ -9,7 +9,7 @@ import type { Db } from '../db/db.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { stateById, writeNamed } from './store.ts';
 import type { KindDef } from './kinds.ts';
-import { normalAddress } from '../auth/people.ts';
+import { normalAddress } from '../auth/address.ts';
 
 /** Who arrived: a person by address, or a team by slug. */
 export type Arrival = { readonly email: string } | { readonly team: string };

@@ -4,7 +4,8 @@
  * delete), with the script that acts on them. The Library draws the cards
  * (library-page.ts).
  */
-import { AREA_NAME, ownSpace } from '../areas/area.ts';
+import { ownSpace } from '../areas/area.ts';
+import { AREA_NAME } from '../areas/words.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { HomeDocument } from './home-data.ts';
 import { escapeHtml, updatedLabel } from './html.ts';

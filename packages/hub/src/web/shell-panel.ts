@@ -12,14 +12,14 @@ import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
 import { familyFor } from './people-faces.ts';
 import { agentBox } from './agent-box.ts';
-import { favoriteList, type Favorite } from '../favorites/model.ts';
+import { favoriteList, type Favorite } from '../favorites/list.ts';
 import type { FrameNode, FrameOptions, FrameWorkspace } from './frame.ts';
 import type { ShellSpace } from './shell-data.ts';
 import { panelGroups, type PanelGroup } from './shell-groups.ts';
 import { personFace } from './grammar.ts';
-import { AREA_NAME } from '../areas/area.ts';
+import { AREA_NAME } from '../areas/words.ts';
 import type { DocumentForm } from '../documents/form.ts';
-import { ONE_PER_SPACE } from '../tracking/kinds.ts';
+import { ONE_PER_SPACE } from '../tracking/kind-words.ts';
 import type { IconName } from './icons.ts';
 
 /** The icon each form of document wears, in the panel, the Library, and the document page. */

@@ -32,7 +32,8 @@ import { actorName } from '../events/item-events.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { keysIn } from '@vantage/model';
 import { linkKeys, linksFor, unlinkKeys } from '../text/links.ts';
-import { normalAddress, peopleByAddress, personByAddress } from '../auth/people.ts';
+import { peopleByAddress, personByAddress } from '../auth/people.ts';
+import { normalAddress } from '../auth/address.ts';
 
 interface ScopeRow {
   readonly id: string;

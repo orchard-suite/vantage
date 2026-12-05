@@ -17,9 +17,6 @@ import { holds, levelOf } from '../scopes/level.ts';
 import { RESTRICTED } from '../authz.ts';
 import { indexWorkspaceItems } from '../tracking/store.ts';
 
-/** The name a person's area goes by inside their own space. */
-export const AREA_NAME = 'Restricted';
-
 /** Whether a workspace is one person's own: their personal space, or the area inside it. Each keeps its person's journal. */
 export const ownSpace = (ws: { readonly kind: string }): boolean => ws.kind === 'personal' || ws.kind === 'area';
 

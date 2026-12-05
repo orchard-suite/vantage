@@ -9,7 +9,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "bun run --filter @vantage/viewer build",
+    "build": "bun run --filter @vantage/viewer build && bun run --filter @vantage/app build",
     "test": "bun scripts/test.ts",
     "typecheck": "tsc -p tsconfig.json",
     "lint:sizes": "scripts/check-file-sizes.sh",

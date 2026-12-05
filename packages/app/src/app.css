@@ -1,0 +1,72 @@
+/*
+ * The app's own utilities (VAN-5026). The hub's stylesheet (/app.css, from
+ * packages/hub/src/web/look.ts) draws every page it always drew; Tailwind
+ * adds utilities for what is new, with no reset of its own, and its theme
+ * reads the variables tokens.ts writes, so no value has a second home.
+ */
+@layer theme, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+@theme inline {
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-raise: var(--raise);
+  --color-sunken: var(--sunken);
+  --color-well: var(--well);
+  --color-hover: var(--hover);
+  --color-press: var(--press);
+  --color-ink: var(--ink);
+  --color-ink2: var(--ink2);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-line2: var(--line2);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-ink: var(--warn-ink);
+  --color-warn-line: var(--warn-line);
+  --color-bad-bg: var(--bad-bg);
+  --color-bad-ink: var(--bad-ink);
+  --color-bad-line: var(--bad-line);
+  --color-ok-bg: var(--ok-bg);
+  --color-ok-ink: var(--ok-ink);
+  --color-ok-line: var(--ok-line);
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --font-*: initial;
+  --font-sans: var(--font);
+  --font-mono: var(--mono);
+  --font-display: var(--display);
+  --text-*: initial;
+  --text-xs: var(--fs-xs);
+  --text-s: var(--fs-s);
+  --text-m: var(--fs-m);
+  --text-l: var(--fs-l);
+  --text-xl: var(--fs-xl);
+  --text-2xl: var(--fs-2xl);
+  --text-3xl: var(--fs-3xl);
+  --radius-*: initial;
+  --radius-2xs: var(--r-2xs);
+  --radius-xs: var(--r-xs);
+  --radius-s: var(--r-s);
+  --radius-m: var(--r-m);
+  --radius-ml: var(--r-ml);
+  --radius-l: var(--r-l);
+  --radius-xl: var(--r-xl);
+  --radius-2xl: var(--r-2xl);
+  --radius-pill: var(--r-pill);
+  --shadow-*: initial;
+  --shadow-1: var(--shadow);
+  --shadow-2: var(--shadow2);
+  --shadow-3: var(--shadow3);
+  --ease-*: initial;
+  --ease-out: var(--ease);
+  --ease-in: var(--ease-in);
+  --animate-*: initial;
+}

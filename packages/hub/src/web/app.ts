@@ -16,6 +16,8 @@ import { apiRoutes } from '../api/index.ts';
 import { mcpRoutes } from '../mcp/index.ts';
 import { browserTelemetryRoutes } from './browser-telemetry.ts';
 import { installRoutes } from './install.ts';
+import { appAssetRoutes } from './app-shell.ts';
+import { frameRoutes } from './frame-model.ts';
 import type { Live } from '../live.ts';
 import { createLive } from '../live.ts';
 import { liveRoutes } from './live-routes.ts';
@@ -75,6 +77,7 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
   });
 
   app.route('/', installRoutes());
+  app.route('/', appAssetRoutes());
 
   app.use('*', authMiddleware(ctx));
   app.use('*', viewAsMiddleware(ctx));
@@ -90,6 +93,7 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
   app.route('/', mcpRoutes(ctx));
   app.route('/', browserTelemetryRoutes(ctx));
   app.route('/', liveRoutes(ctx, live, presence, kinds, people));
+  app.route('/', frameRoutes(ctx));
   app.route('/', pageRoutes(ctx, api.routes));
   app.notFound((c) => (isPageRequest(c) ? pageError(c, ctx.config, 404) : c.json({ error: 'not found', path: c.req.path }, 404)));
   return app;

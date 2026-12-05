@@ -4,7 +4,7 @@ import { escapeHtml } from './html.ts';
 import { agentFace as grammarAgentFace } from './grammar.ts';
 import { familyFor, initials } from './people-faces.ts';
 import { nameOf } from './people.ts';
-import { namesIn } from '../auth/people.ts';
+import { namesIn } from '../auth/address.ts';
 import { calendarDay, shortDay } from '../day.ts';
 
 /** The status ring every list draws: a state's class, or a proposed record. */

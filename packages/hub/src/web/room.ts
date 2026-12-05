@@ -13,7 +13,7 @@ import type { Row } from '../tracking/read.ts';
 import { find, FIND_LIMIT } from '../tracking/read.ts';
 import { listDecisions } from '../decisions/read.ts';
 import { dayOf } from '../day.ts';
-import { normalAddress } from '../auth/people.ts';
+import { normalAddress } from '../auth/address.ts';
 import { agentLabel } from '../auth/agents.ts';
 import { floorRuns, type FloorRun } from '../floor/read.ts';
 import { goalsView, type GoalsView } from '../tracking/goals-view.ts';

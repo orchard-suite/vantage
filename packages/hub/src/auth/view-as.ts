@@ -15,12 +15,11 @@ import { HttpError } from '../http.ts';
 import { memberTeams, userById } from './identity.ts';
 import { cookieHeader, readCookie } from './session.ts';
 import type { Principal } from './principal.ts';
+import { VIEW_AS_EXIT_PATH, VIEW_AS_PATH } from './view-as-paths.ts';
 
 export const VIEW_AS_COOKIE = 'vantage_view_as';
 
-/** Where an admin starts or switches a view, and leaves it. */
-export const VIEW_AS_PATH = '/view-as';
-export const VIEW_AS_EXIT_PATH = '/view-as/exit';
+export { VIEW_AS_EXIT_PATH, VIEW_AS_PATH };
 
 /** The routes that act as the admin while a view is on: starting, switching, and leaving it, and signing out. */
 const AS_ADMIN = new Set([VIEW_AS_PATH, VIEW_AS_EXIT_PATH, '/auth/logout']);

@@ -15,13 +15,7 @@ import { badRequest } from '../http.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { createTeamWorkspace } from '../workspace-create.ts';
 import { kindsIn, prefixTaken, rootOf, type KindRow } from './kinds.ts';
-
-/** What a new project can start from: a task list, or a plan whose outcomes hold tasks and wait on what nobody knows yet. */
-export const PROJECT_STARTERS = [
-  { id: 'tasks', name: 'Blank', blurb: 'A task list: to do, doing, done, with due dates.' },
-  { id: 'plan', name: 'A plan', blurb: 'Outcomes, the tasks under each, and what nobody knows yet.' },
-] as const;
-export type ProjectStarter = (typeof PROJECT_STARTERS)[number]['id'];
+import { PROJECT_STARTERS, type ProjectStarter } from './project-starters.ts';
 
 /** A personal space's task list is called this. */
 export const TASK_LIST = 'Tasks';

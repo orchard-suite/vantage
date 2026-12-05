@@ -14,7 +14,8 @@
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { readsEstate } from '../authz.ts';
-import { peopleByAddress, normalAddress } from '../auth/people.ts';
+import { peopleByAddress } from '../auth/people.ts';
+import { normalAddress } from '../auth/address.ts';
 import { listScopes, type Scope } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { editionOf } from './repo.ts';

@@ -6,7 +6,8 @@
  */
 import { z } from 'zod';
 import type { Db } from '../db/db.ts';
-import { normalAddress, peopleByAddress } from '../auth/people.ts';
+import { peopleByAddress } from '../auth/people.ts';
+import { normalAddress } from '../auth/address.ts';
 import { orgSetting, setOrgSetting } from '../org-settings.ts';
 
 const KEY = 'notices';

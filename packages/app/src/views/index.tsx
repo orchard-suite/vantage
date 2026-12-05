@@ -1,0 +1,20 @@
+/**
+ * Every page's view by its kind (VAN-5026): the hub names the kind in a
+ * page's model, and the app draws it with the view here. The table is
+ * typed so a kind the hub sends always has its view.
+ */
+import type { ComponentType } from 'react';
+import type { View, ViewKind, ViewOf } from '../../../hub/src/web/views.ts';
+import { SearchView } from './search.tsx';
+
+type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };
+
+const VIEWS: Views = {
+  search: SearchView,
+};
+
+/** The page's own body, under the frame. */
+export function PageView({ view }: { readonly view: View }) {
+  const V = VIEWS[view.kind] as ComponentType<{ readonly view: View }>;
+  return <V view={view} />;
+}

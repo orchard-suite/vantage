@@ -19,7 +19,7 @@ import { BeatSchema, forReader, nameCache, PRESENCE_CHANNEL_PREFIX, publishBeat,
 import { GUEST_LIMIT } from './pages.ts';
 import { reachOf } from '../tracking/access.ts';
 import { kindByPrefix } from '../tracking/kinds.ts';
-import { PERSON_EVENTS_PATH } from './live-page.ts';
+import { PERSON_EVENTS_PATH } from './app-paths.ts';
 
 /** Beats per session per minute: a presenter sends at most five a second, with room for bursts. */
 export const BEAT_LIMIT = { requests: 600, windowMs: 60_000 };

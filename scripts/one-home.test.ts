@@ -46,7 +46,7 @@ const NOT_SIZES = new Map([
 ]);
 
 function sources(pattern: string): string[] {
-  return [...new Glob(pattern).scanSync(ROOT)].filter((f) => !f.endsWith('.test.ts') && !HOMES.has(f)).sort();
+  return [...new Glob(pattern).scanSync(ROOT)].filter((f) => !/\.test\.tsx?$/.test(f) && !HOMES.has(f)).sort();
 }
 
 /** The file's lines with comments blanked, so a line number still points at the source. */
@@ -81,7 +81,7 @@ async function hits(pattern: string, re: { test(line: string): boolean }, skip: 
   return out;
 }
 
-const CHROME = 'packages/*/src/**/*.ts';
+const CHROME = 'packages/*/src/**/*.{ts,tsx,css}';
 
 /** The code of a file with comments and string text blanked (template expressions kept), so a column still points at the source. */
 function codeOnly(text: string): string[] {

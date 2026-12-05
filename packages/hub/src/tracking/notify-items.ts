@@ -23,7 +23,8 @@ import { addDays, newlyDue } from './due.ts';
 import { clip, dueNotice, noticesOf, ownerPeople, teamsNamed, type Notice } from './notices.ts';
 import type { Actor } from './store.ts';
 import type { EventData, ItemState } from './state.ts';
-import { normalAddress, peopleByAddress } from '../auth/people.ts';
+import { peopleByAddress } from '../auth/people.ts';
+import { normalAddress } from '../auth/address.ts';
 import { inService } from '../in-service.ts';
 
 /** One event a write appended, with the item on either side of it. */

@@ -15,17 +15,13 @@
  * too (VAN-3098), so a commit by it counts for them.
  */
 import { byIds } from '../load/loader.ts';
+import { normalAddress } from './address.ts';
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 
 /** Where the hub learned an address. */
 export type AddressSource = 'sign-in' | 'scope-tree' | 'admin' | 'tracker' | 'catalog';
 
-/** An address as the hub keys it: lower case, a `person:` prefix dropped; undefined when it is no address. */
-export function normalAddress(raw: string | null | undefined): string | undefined {
-  const a = raw?.trim().replace(/^person:/i, '').toLowerCase();
-  return a && /^[^\s@:]+@[^\s@:]+$/.test(a) ? a : undefined;
-}
 
 /** The distinct addresses among these names, each normal. */
 export function addressesIn(raws: readonly (string | null | undefined)[]): string[] {
@@ -90,12 +86,6 @@ export async function displayNames(db: Db, orgId: string): Promise<Map<string, s
   );
   return new Map(rows.filter((r) => !normalAddress(r.name)).map((r) => [r.address, r.name]));
 }
-
-/** An address inside a sentence. */
-const ADDRESS_IN_TEXT = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
-
-/** Each address in a sentence as `as` names it: "by user@example.com" reads "by Avery Example". */
-export const namesIn = (text: string, as: (address: string) => string): string => text.replace(ADDRESS_IN_TEXT, (a) => as(a));
 
 /** Who holds each of these addresses now, disabled or not, and whether they are pending. */
 export async function holdersOf(db: Db, orgId: string, addresses: readonly string[]): Promise<Map<string, { userId: string; pending: boolean; disabled: boolean }>> {

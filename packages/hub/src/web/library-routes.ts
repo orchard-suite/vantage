@@ -18,10 +18,12 @@ import { FORM_ICON } from './shell-panel.ts';
 import { frameWorkspaces, type HomeUser } from './home.ts';
 import { homeDocuments } from './home-data.ts';
 import { workspaceFolders } from './workspace-data.ts';
-import { favoriteList } from '../favorites/model.ts';
+import { favoriteList } from '../favorites/list.ts';
 import { LIBRARY_SCRIPT } from './library.ts';
 import { LIBRARY_PAGE_SCRIPT, libraryBody, libraryQuery } from './library-page.ts';
-import { searchBody, searchFilter, searchRows } from './search-page.ts';
+import { searchRows } from './search-page.ts';
+import { searchFilter } from './search-model.ts';
+import { sendPage } from './app-page.ts';
 
 type FrameUserOf = (p: Principal) => Promise<HomeUser & { readonly admin: boolean }>;
 
@@ -103,13 +105,9 @@ export function libraryRoutes(ctx: AppContext, frameUser: FrameUserOf, agents: A
     if (!p) throw unauthorized();
     const q = c.req.query('q')?.trim() ?? '';
     const started = performance.now();
-    const [found, workspaces] = await Promise.all([searchRows(ctx, p, q), memberWorkspaces(ctx.db, p)]);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
-    const csrf = c.get('csrf');
+    const found = await searchRows(ctx, p, q);
     ctx.log.debug('search.render', { userId: p.userId, chars: q.length, hits: found.rows.length, ms: Math.round(performance.now() - started) });
-    const body = searchBody({ q, rows: found.rows, spaces: found.spaces, ...searchFilter(c.req.query()) });
-    return c.html(appPage({ title: q ? `Search: ${q}` : 'Search', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'other' }, query: q, agents, crumbs: [{ label: 'Search' }], body }));
+    return sendPage(ctx, c, { title: q ? `Search: ${q}` : 'Search', place: { kind: 'other' }, query: q, crumbs: [{ label: 'Search' }], view: { kind: 'search', q, rows: found.rows, spaces: found.spaces, ...searchFilter(c.req.query()) } });
   });
   return app;
 }

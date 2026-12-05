@@ -1,0 +1,105 @@
+/**
+ * Moving between the hub's pages without a reload (VAN-5026). The address
+ * in the bar is the page shown: a click on a link inside the hub, or the
+ * browser's Back, changes it, and the app asks the hub for that page's
+ * model. A link the app cannot draw (a file, the API, sign-in) the browser
+ * opens itself.
+ */
+import { useSyncExternalStore } from 'react';
+
+const listeners = new Set<() => void>();
+const tell = (): void => listeners.forEach((l) => l());
+
+function subscribe(l: () => void): () => void {
+  listeners.add(l);
+  addEventListener('popstate', l);
+  return () => {
+    listeners.delete(l);
+    removeEventListener('popstate', l);
+  };
+}
+
+/** The address shown, its path and query: the page the app draws. */
+export const here = (): string => `${location.pathname}${location.search}`;
+
+/** The address shown, kept current. */
+export function useHere(): string {
+  return useSyncExternalStore(subscribe, here, here);
+}
+
+/** The address's hash, kept current: a page that opens a part by its hash reads it here. */
+export function useHash(): string {
+  return useSyncExternalStore(subscribe, () => location.hash, () => '');
+}
+
+/** Paths the hub answers that are never a page of the app. */
+const NOT_PAGES = /^\/(api|mcp|auth|signin|g|embed|assets|app|oauth|\.well-known)(\/|$)|^\/(viewer|engine|editor|roadmap|telemetry)\.js$|\.(svg|png|json|yaml|pdf|pptx|zip|csv|webmanifest)$/;
+
+/** Whether the app draws this address itself. */
+export function isPage(url: URL): boolean {
+  return url.origin === location.origin && !NOT_PAGES.test(url.pathname);
+}
+
+/** A question a page asks before the reader leaves it, such as unsaved words; null lets them go. */
+type Guard = () => string | null;
+const guards = new Set<Guard>();
+
+/** Asks before a page with unsaved changes is left, by the app or by closing the tab. */
+export function addLeaveGuard(guard: Guard): () => void {
+  const unload = (e: BeforeUnloadEvent): void => {
+    if (guard()) e.preventDefault();
+  };
+  guards.add(guard);
+  addEventListener('beforeunload', unload);
+  return () => {
+    guards.delete(guard);
+    removeEventListener('beforeunload', unload);
+  };
+}
+
+/** Goes to an address. `replace` takes the place of the one shown, so Back skips it. A page the app does not draw opens in full. */
+export function navigate(href: string, { replace = false }: { replace?: boolean } = {}): void {
+  const url = new URL(href, location.href);
+  if (!isPage(url)) {
+    location.assign(url.href);
+    return;
+  }
+  for (const ask of guards) {
+    const q = ask();
+    if (q && !confirm(q)) return;
+  }
+  const to = `${url.pathname}${url.search}${url.hash}`;
+  if (to === `${location.pathname}${location.search}${location.hash}`) return tell();
+  if (replace) history.replaceState(null, '', to);
+  else history.pushState(null, '', to);
+  tell();
+}
+
+/** Puts the address a page settled on (after the hub sent it on) in the bar, in place of the one asked for. */
+export function settle(href: string): void {
+  if (href === here()) return;
+  history.replaceState(null, '', `${href}${location.hash}`);
+  tell();
+}
+
+/**
+ * Takes over every click on a link to one of the app's pages: a plain left
+ * click moves in place; a modifier, a new tab, a download, or a link marked
+ * `data-full` is the browser's.
+ */
+export function takeLinks(root: Document = document): () => void {
+  const click = (e: MouseEvent): void => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = (e.target as Element | null)?.closest?.('a[href]');
+    if (!(a instanceof HTMLAnchorElement)) return;
+    if ((a.target && a.target !== '_self') || a.hasAttribute('download') || a.hasAttribute('data-full')) return;
+    const url = new URL(a.href, location.href);
+    if (!isPage(url)) return;
+    // A link to a part of this same page moves the hash only.
+    if (url.pathname === location.pathname && url.search === location.search && url.hash) return;
+    e.preventDefault();
+    navigate(url.href);
+  };
+  root.addEventListener('click', click);
+  return () => root.removeEventListener('click', click);
+}

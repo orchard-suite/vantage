@@ -22,7 +22,8 @@ import { maybe } from '../db/db.ts';
 import type { Logger } from '../log.ts';
 import { ITEM_NOTICE_KINDS } from '../tracking/notice-kinds.ts';
 import { inService } from '../in-service.ts';
-import { displayNames, namesIn } from '../auth/people.ts';
+import { displayNames } from '../auth/people.ts';
+import { namesIn } from '../auth/address.ts';
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
 

@@ -14,7 +14,8 @@ import { PENDING_PEOPLE, type Ticket, type TicketPerson } from '@vantage/connect
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { HttpError } from '../http.ts';
-import { holdersOf, normalAddress, pendingTrackerPerson, trackerAddress, trackerHolder } from '../auth/people.ts';
+import { holdersOf, pendingTrackerPerson, trackerAddress, trackerHolder } from '../auth/people.ts';
+import { normalAddress } from '../auth/address.ts';
 import { mergePending } from '../auth/identity.ts';
 import { addUnmapped, mappedPerson, personKey, type Mapping, type Unmapped } from './import-map.ts';
 import { ownerOf } from './owner.ts';
