@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.175.2](https://github.com/orchard-suite/vantage/compare/v4.175.1...v4.175.2) (2026-12-05)
+
+### Bug Fixes
+
+* **vantage:** new spaces only for those who may ([8deac16](https://github.com/orchard-suite/vantage/commit/8deac165707a73ccd5e8fbd1d2f09a9130aa1a5c))
+
 ## [4.175.1](https://github.com/orchard-suite/vantage/compare/v4.175.0...v4.175.1) (2026-12-05)
 
 ### Bug Fixes
