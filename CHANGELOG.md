@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.210.1](https://github.com/orchard-suite/vantage/compare/v4.210.0...v4.210.1) (2026-12-05)
+
+### Bug Fixes
+
+* **vantage:** floor card test pins its clock ([489b4f0](https://github.com/orchard-suite/vantage/commit/489b4f0384e0056a82008323f7166f77ffa51ee6))
+
 ## [4.210.0](https://github.com/orchard-suite/vantage/compare/v4.209.0...v4.210.0) (2026-12-05)
 
 ### Features
