@@ -30,16 +30,16 @@ async function world() {
 
 let n = 0;
 /** One sitting on an item: a claim and a run record, and the move it ends with. */
-async function sitting(t: TestApp, p: Principal, key: string, to?: string): Promise<void> {
+async function sitting(t: TestApp, p: Principal, key: string, to?: string, seconds?: number): Promise<void> {
   await claim(t.ctx, p, key, undefined, `c${n++}`);
-  await finish(t.ctx, p, key, { ...(to ? { move: to } : {}), run: { summary: 'Worked it.', proof: [] } }, `f${n++}`);
+  await finish(t.ctx, p, key, { ...(to ? { move: to } : {}), run: { summary: 'Worked it.', proof: [], ...(seconds === undefined ? {} : { seconds }) } }, `f${n++}`);
 }
 
 /** An item of a size worked over `runs` sittings, done when `done`. */
-async function worked(t: TestApp, p: Principal, size: string, runs: number, done = true): Promise<string> {
+async function worked(t: TestApp, p: Principal, size: string, runs: number, done = true, seconds?: number): Promise<string> {
   const key = (await put(t.ctx, p, { kind: 'SW', title: `A ${size} change, ${runs} runs`, labels: { size }, scope: 'payments' }, `p${n++}`)).key;
   await move(t.ctx, p, key, { to: 'doing' }, `m${n++}`);
-  for (let i = 1; i <= runs; i++) await sitting(t, p, key, done && i === runs ? 'done' : undefined);
+  for (let i = 1; i <= runs; i++) await sitting(t, p, key, done && i === runs ? 'done' : undefined, seconds);
   return key;
 }
 
@@ -62,6 +62,20 @@ describe('sizes against runs', () => {
     const program = (await read(t.ctx, p, ['program/payments#overruns'])).text;
     expect(program).toContain('1 item still open after more than one run');
     expect(program).toContain(`${open}](http://hub.test/w/ada/work/${open}) A large change, 2 runs (doing): 2 runs, sized large`);
+  });
+
+  test('a size reads the agent time its items took, summed over their runs, from the run records that gave seconds', async () => {
+    const { t, p } = await world();
+    // Three timed items: 10 m, 20 m (two runs of 10 m), and 60 m; one more gave no seconds and is not counted.
+    await worked(t, p, 'small', 1, true, 600);
+    await worked(t, p, 'small', 2, true, 600);
+    await worked(t, p, 'small', 1, true, 3600);
+    await worked(t, p, 'small', 1);
+    await worked(t, p, 'medium', 1);
+    const sizes = await outline(t.ctx, p, parseAddress('SW#sizes'));
+    expect(sizes).toContain('Quote a size\'s agent time as its estimate (VAN-3124)');
+    expect(sizes).toContain('small: 4 finished, 1 took more than one run, median 1\n  agent time: median 20 m, 85% within 48 m (3 timed)');
+    expect(sizes).toContain('medium: 1 finished, 0 took more than one run, median 1\n  agent time: not measured yet, no run record on it gave seconds');
   });
 
   test('a kind whose sized items have no run record yet says so', async () => {
