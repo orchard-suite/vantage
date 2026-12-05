@@ -5,8 +5,9 @@
  */
 import type { SearchModel } from './search-model.ts';
 import type { LibraryModel } from './library-model.ts';
+import type { BundleView } from '../bundles/view.ts';
 
-export type View = ({ readonly kind: 'search' } & SearchModel) | ({ readonly kind: 'library' } & LibraryModel);
+export type View = ({ readonly kind: 'search' } & SearchModel) | ({ readonly kind: 'library' } & LibraryModel) | ({ readonly kind: 'bundle' } & BundleView);
 
 export type ViewKind = View['kind'];
 export type ViewOf<K extends ViewKind> = Extract<View, { readonly kind: K }>;

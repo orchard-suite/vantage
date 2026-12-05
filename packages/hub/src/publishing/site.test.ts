@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { agent } from '../mcp/testing.ts';
 import { testApp } from '../testing.ts';
+import { PAGE_HEADER } from '../web/app-paths.ts';
+import type { ViewOf } from '../web/views.ts';
 import { createWorker } from '../worker/loop.ts';
 
 const GUIDE_YAML = `title: Guide Book
@@ -182,12 +184,12 @@ describe('a public bundle as a static site', () => {
       expect(shown).toMatch(/pull {2}1 document, \d+ files/);
 
       // The bundle's page gives its steward the same acts.
-      const page = await (await t.app.request('/bundles/guides', { headers: ada.headers })).text();
-      expect(page).toContain('Public site');
-      expect(page).toContain('data-bundle-act="release" data-address="shop/map"');
-      expect(page).toContain('data-bundle-act="dark"');
-      expect(page).toContain('data-bundle-act="pull"');
-      expect(page).toMatch(/data-bundle-act="back" data-site="[^"]+" data-manifest="[^"]+"/);
+      const page = ((await (await t.app.request('/bundles/guides', { headers: { ...ada.headers, [PAGE_HEADER]: '1' } })).json()) as { view: ViewOf<'bundle'> }).view;
+      expect(page.standing).toBe('steward');
+      expect(page.holds).toContain('shop/map');
+      expect(page.sites).toHaveLength(1);
+      expect(page.sites[0]!.dark).toBe(false);
+      expect(page.sites[0]!.sends.some((x) => x.back)).toBe(true);
 
       await act({ act: 'release', address: 'shop/map' });
       await act({ act: 'release', address: 'shop/guide-book/pages/guide.md' });

@@ -9,12 +9,11 @@ import { Hono, type MiddlewareHandler } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import type { Principal } from '../auth/principal.ts';
-import type { AgentSetup } from '../agents.ts';
 import { memberWorkspaces } from '../authz.ts';
 import { notFound, unauthorized } from '../http.ts';
-import { BUNDLE_SCRIPT, bundleHtml, bundleModel, libraryBundles } from './bundle-page.ts';
-import { appPage, type FramePlace } from './frame.ts';
-import { frameWorkspaces, type HomeUser } from './home.ts';
+import { bundleModel, bundleView, libraryBundles } from './bundle-page.ts';
+import type { FramePlace } from './app-page.ts';
+import type { HomeUser } from './home.ts';
 import { homeDocuments } from './home-data.ts';
 import { workspaceFolders } from './workspace-data.ts';
 import { favoriteList } from '../favorites/list.ts';
@@ -53,7 +52,7 @@ export function replacedBy(path: string, q: Readonly<Record<string, string | und
   return undefined;
 }
 
-export function libraryRoutes(ctx: AppContext, frameUser: FrameUserOf, agents: AgentSetup): Hono<HubEnv> {
+export function libraryRoutes(ctx: AppContext, frameUser: FrameUserOf): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
   const onward: MiddlewareHandler<HubEnv> = async (c, next) => {
     const to = replacedBy(new URL(c.req.url).pathname, c.req.query());
@@ -90,12 +89,8 @@ export function libraryRoutes(ctx: AppContext, frameUser: FrameUserOf, agents: A
     if (!p) throw unauthorized();
     const m = await bundleModel(ctx, p, c.req.param('bundle'));
     if (!m) throw notFound(`bundle ${c.req.param('bundle')}`);
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
-    const csrf = c.get('csrf');
     ctx.log.debug('bundle.render', { userId: p.userId, bundle: m.b.slug, standing: m.standing, documents: m.documents.length });
-    return c.html(appPage({ title: m.b.name, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'library' }, agents, crumbs: [{ label: 'Library', href: '/library' }, { label: m.b.name }], body: bundleHtml(m) }, BUNDLE_SCRIPT));
+    return sendPage(ctx, c, { title: m.b.name, place: { kind: 'library' }, crumbs: [{ label: 'Library', href: '/library' }, { label: m.b.name }], view: { kind: 'bundle', ...bundleView(m) } });
   });
 
   app.get('/search', async (c) => {

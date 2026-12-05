@@ -111,7 +111,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   const viewing = async (p: Principal, by: string): Promise<Viewing> => ({ id: p.userId, ...(await readerIdentity(ctx.db, p)), people: await viewablePeople(ctx.db, p.orgId, by) });
 
   // The Library and search come first: they send the old addresses they replace on before the home and workspace pages draw.
-  app.route('/', libraryRoutes(ctx, frameUser, agents));
+  app.route('/', libraryRoutes(ctx, frameUser));
 
   app.get('/', async (c) => {
     const p = c.get('principal');
