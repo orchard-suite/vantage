@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.205.0](https://github.com/orchard-suite/vantage/compare/v4.204.0...v4.205.0) (2026-12-05)
+
+### Features
+
+* **vantage:** the app draws plan, goals, and style ([97d1713](https://github.com/orchard-suite/vantage/commit/97d1713402a2af96f35bcde49581da57aabf5255))
+
+### Bug Fixes
+
+* **vantage:** typing reaches onchange in app tests ([e3fe86e](https://github.com/orchard-suite/vantage/commit/e3fe86ea88d042794a8ab7916077d0e5da6dee28))
+
 ## [4.204.0](https://github.com/orchard-suite/vantage/compare/v4.203.0...v4.204.0) (2026-12-05)
 
 ### Features
