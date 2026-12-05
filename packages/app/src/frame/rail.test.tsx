@@ -3,12 +3,14 @@ import { describe, expect, test } from 'bun:test';
 import { fireEvent } from '@testing-library/react';
 import { defaultPrefs } from '../../../hub/src/prefs/model.ts';
 import { drawIn, testFrame } from '../testing/frame.tsx';
+import { settle, wire, withWire } from '../testing/wire.ts';
 import { prefAttrs } from '../app.tsx';
 import { readerZoneOf } from '../lib/frame.ts';
 import { Rail, railOf, TabBar } from './rail.tsx';
 import { ViewingBanner } from './topbar.tsx';
 
 withDom();
+withWire();
 
 describe('the rail', () => {
   test('a search lights Search, whatever place it is', () => {
@@ -36,6 +38,36 @@ describe('the rail', () => {
     expect(places(at({ 'rail.floor': 'badged', 'rail.desk': 'badged' }))).toEqual(['library', 'search', 'settings']);
     const busy = at({ 'rail.floor': 'badged' }, { desk: 0, floor: 1 });
     expect(busy.querySelector('[data-rail=floor] .rb-badge')?.getAttribute('aria-label')).toBe('1 of your agents at work');
+  });
+});
+
+describe("the reader's menu", () => {
+  test('opens from their face to their settings, tokens, the look, sign out, and the release; the look saves to their account', async () => {
+    const sent = wire();
+    const frame = testFrame({ version: '9.9.9' });
+    const c = drawIn(<Rail frame={frame} on={undefined} panelOpen onPanel={() => undefined} onPalette={() => undefined} />, frame).container;
+    expect(c.querySelector('.me-pop')).toBeNull();
+    fireEvent.click(c.querySelector('.me-menu > button')!);
+    const menu = c.querySelector('.me-pop')!;
+    const links = [...menu.querySelectorAll('a[role=menuitem]')].map((x) => x.getAttribute('href'));
+    expect(links).toContain('/settings');
+    expect(links).toContain('/settings/tokens');
+    expect(links).toContain('/auth/logout');
+    expect(links).not.toContain('/admin');
+    expect(menu.querySelector('.release')?.textContent).toBe('Vantage 9.9.9');
+    fireEvent.click([...menu.querySelectorAll('.theme-pick button')].find((b) => b.getAttribute('title') === 'Always dark')!);
+    await settle();
+    expect(sent[0]).toEqual({ url: '/api/v1/me/theme', method: 'PUT', body: { theme: 'dark' } });
+    document.documentElement.removeAttribute('data-theme');
+  });
+
+  test('an admin also reaches Admin and view as', () => {
+    const frame = testFrame({ user: { ...testFrame().user, admin: true } });
+    const c = drawIn(<Rail frame={frame} on={undefined} panelOpen onPanel={() => undefined} onPalette={() => undefined} />, frame).container;
+    fireEvent.click(c.querySelector('.me-menu > button')!);
+    const links = [...c.querySelectorAll('.me-pop a[role=menuitem]')].map((x) => x.getAttribute('href'));
+    expect(links).toContain('/admin');
+    expect(links).toContain('/admin/access');
   });
 });
 

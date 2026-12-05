@@ -12,11 +12,14 @@ withWire();
 const VIEW: ViewOf<'conflict'> = {
   kind: 'conflict',
   eyebrow: 'Conflict 4, open, waits on you',
-  headline: { html: 'Change <a class="key" href="/w/harbor/decisions/HBR-3001">HBR-3001</a> so it agrees with HBR-3002' },
+  headline: ['Change ', { k: 'HBR-3001', href: '/w/harbor/decisions/HBR-3001' }, ' so it agrees with ', { k: 'HBR-3002', href: '/w/harbor/decisions/HBR-3002' }],
   sure: 'leaning',
   filed: { day: '2099-04-02', by: 'nina' },
   fixTitle: 'The fix',
-  cards: { html: '<div class="cf-cards"><del>Old words</del> <ins>New words</ins></div>' },
+  cards: [
+    { key: 'HBR-3001', href: '/w/harbor/decisions/HBR-3001', status: 'accepted', title: 'Outbox only', day: 'Accepted 2026-03-02', role: { kind: 'changes', words: 'changes' }, body: { kind: 'redline', field: 'decision', prose: { html: '<p><del>Old words</del> <ins>New words</ins></p>' } }, whole: { html: '<p>Old words</p>' } },
+    { key: 'HBR-3002', href: '/w/harbor/decisions/HBR-3002', status: 'accepted', title: 'Broker events', day: 'Accepted', role: { kind: 'stands', words: 'stands' }, body: { kind: 'quotes', quotes: [{ html: 'Events go on the broker' }] }, whole: { html: '<p>Events go on the broker</p>' } },
+  ],
   sections: [
     { title: 'Why they clash', prose: { html: '<p>One says each, one says some.</p>' } },
     { title: 'The case against', prose: { html: '<p>Maybe not.</p>' }, against: true },
@@ -30,6 +33,11 @@ describe('a conflict', () => {
     expect(c.querySelector('.cf-lead a.key')?.textContent).toBe('HBR-3001');
     expect(c.querySelectorAll('.cf-steps i.on')).toHaveLength(2);
     expect(c.querySelector('.cf-fix del')?.textContent).toBe('Old words');
+    expect([...c.querySelectorAll('.cf-rec')].map((r) => r.getAttribute('aria-label'))).toEqual(['HBR-3001', 'HBR-3002']);
+    expect(c.querySelector('.cf-is-changes .cf-in')?.textContent).toBe('In its decision');
+    expect(c.querySelector('.cf-is-stands .cf-tag')?.textContent).toBe('stands');
+    expect(c.querySelector('.cf-is-stands .cf-quote')?.textContent).toBe('Events go on the broker');
+    expect(c.querySelector('.cf-whole summary')?.textContent).toBe('Read all of HBR-3001');
     expect([...c.querySelectorAll('.cf-sec h2')].map((h) => h.textContent)).toEqual(['The fix', 'Why they clash', 'The case against']);
     expect(c.querySelector('.cf-against')).not.toBeNull();
   });

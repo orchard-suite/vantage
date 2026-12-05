@@ -1,7 +1,7 @@
 import { withDom } from '../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import { drawIn, testFrame } from '../testing/frame.tsx';
-import { SpacesPanel } from './spaces.tsx';
+import { shortKind, SpacesPanel } from './spaces.tsx';
 import type { ShellSpace } from '../../../hub/src/web/shell-data.ts';
 
 withDom();
@@ -76,5 +76,13 @@ describe('a space with goals in the panel', () => {
     expect(html.indexOf('kind=HBR')).toBeGreaterThan(0);
     expect(html.indexOf('href="/w/harbor/goals"')).toBeGreaterThan(html.indexOf('kind=HBR'));
     expect(html).not.toContain('kind=HGL');
+  });
+});
+
+describe('a kind in the panel', () => {
+  test('a kind inside its own space drops the space name', () => {
+    expect(shortKind('Platform Engineering goals', 'Platform Engineering')).toBe('Goals');
+    expect(shortKind('Roadmap', 'Platform Engineering')).toBe('Roadmap');
+    expect(shortKind('Platform Engineering', 'Platform Engineering')).toBe('Platform Engineering');
   });
 });

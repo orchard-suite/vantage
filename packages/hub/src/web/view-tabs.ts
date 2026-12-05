@@ -1,15 +1,10 @@
 /**
- * View tabs, a piece of the grammar (GRAMMAR.md): the views of one thing
- * as a row of quiet links, the current one pressed, a rule before a group
- * that is not a view of the same rows (Analytics, Lifecycle). On a phone
- * the row folds to one menu button, "View: Board", so the content starts
- * near the top; a page may set that button among its header's actions
- * instead (`viewMenu`). A tab may carry `data-view` for a page that
- * remembers the pick.
+ * View tabs (GRAMMAR.md): the views of one thing as a row of quiet links,
+ * the current one pressed, a rule before a group that is not a view of the
+ * same rows (Analytics, Lifecycle). The app draws them
+ * (`app/src/kit/view-tabs.tsx`); this is their model and their look.
  */
-import { escapeHtml } from './html.ts';
-import { ico, type IconName } from './icons.ts';
-import { menuButton } from './grammar.ts';
+import type { IconName } from './icons.ts';
 
 export interface ViewTab {
   readonly label: string;
@@ -20,18 +15,6 @@ export interface ViewTab {
   readonly sep?: boolean;
   /** The view it names, for a page that remembers the pick. */
   readonly view?: string;
-}
-
-/** The menu button that stands for the tabs on a phone, and shows nowhere else. */
-export function viewMenu(label: string, tabs: readonly ViewTab[]): string {
-  const on = tabs.find((t) => t.current);
-  return `<div class="vtabs-ph">${menuButton({ label: `View: ${on?.label ?? tabs[0]?.label ?? ''}`, ariaLabel: label, align: 'left', items: tabs.map((t) => ({ label: `View: ${t.label}`, href: t.href })) })}</div>`;
-}
-
-/** The row of tabs, and with no menu set apart, the menu that stands for it on a phone. */
-export function viewTabs(label: string, tabs: readonly ViewTab[], opts: { readonly menuApart?: boolean } = {}): string {
-  const row = tabs.map((t) => `<a class="vtab${t.sep ? ' sep' : ''}" href="${escapeHtml(t.href)}"${t.current ? ' aria-current="page"' : ''}${t.view ? ` data-view="${escapeHtml(t.view)}"` : ''}>${t.icon ? ico(t.icon, 14) : ''}${escapeHtml(t.label)}</a>`).join('');
-  return `<div class="vtabs-at"><nav class="vtabs" aria-label="${escapeHtml(label)}">${row}</nav>${opts.menuApart ? '' : viewMenu(label, tabs)}</div>`;
 }
 
 export const VIEW_TABS_CSS = `

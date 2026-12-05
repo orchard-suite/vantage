@@ -51,6 +51,7 @@ import { AgentsView, FloorView } from './floor.tsx';
 import { AgentView } from './agent.tsx';
 import { DelegationView } from './delegation.tsx';
 import { RunView } from './run.tsx';
+import { KitView } from './kit.tsx';
 
 type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };
 
@@ -114,6 +115,7 @@ const VIEWS: Views = {
   agent: AgentView,
   delegation: DelegationView,
   run: RunView,
+  kit: KitView,
 };
 
 /** The page's own body, under the frame. */

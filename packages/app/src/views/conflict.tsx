@@ -15,6 +15,7 @@ import { Icon } from '../kit/icon.tsx';
 import { PersonLine } from '../kit/marks.tsx';
 import { useWrite } from '../lib/write.ts';
 import { ProseBlock } from './desk-marks.tsx';
+import { FixCards, FixHeadline } from './conflict-fix.tsx';
 
 type Conflict = ViewOf<'conflict'>;
 type Acts = Exclude<ConflictDock, { readonly waits: string }>;
@@ -109,7 +110,9 @@ export function ConflictView({ view: m }: { readonly view: Conflict }) {
     <article className="cf-page">
       <header className="cf-head">
         <p className="cf-eyebrow">{m.eyebrow}</p>
-        <h1 className="cf-lead" dangerouslySetInnerHTML={{ __html: m.headline.html }} />
+        <h1 className="cf-lead">
+          <FixHeadline parts={m.headline} />
+        </h1>
         <div className="cf-meta">
           {m.sure ? <SureMeter sure={m.sure} /> : null}
           <span>
@@ -122,7 +125,9 @@ export function ConflictView({ view: m }: { readonly view: Conflict }) {
       </header>
       <section className="cf-sec">
         <h2>{m.fixTitle}</h2>
-        <ProseBlock p={m.cards} className="cf-fix" />
+        <div className="cf-fix">
+          <FixCards cards={m.cards} />
+        </div>
       </section>
       {m.sections.map((s) => (
         <section key={s.title} className={`cf-sec${s.against ? ' cf-against' : ''}`}>

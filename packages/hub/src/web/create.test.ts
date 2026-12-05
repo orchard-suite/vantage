@@ -1,10 +1,7 @@
 /** Create: the places it offers, and that what it sends for each form is what the hub's API takes. */
 import { describe, expect, test } from 'bun:test';
 import { frameOf, testApp, type TestApp } from '../testing.ts';
-import { createSpaces } from './create-model.ts';
-import { DOC_YAML } from './create.ts';
-
-const docYaml = new Function(`${DOC_YAML};return vtDocYaml`)() as (form: string, title: string, desc: string) => string;
+import { createSpaces, docYaml } from './create-model.ts';
 
 async function world(): Promise<{ t: TestApp; ada: { headers: Record<string, string> }; send: (method: string, path: string, body: unknown) => Promise<{ status: number; body: Record<string, unknown> }> }> {
   const t = await testApp();

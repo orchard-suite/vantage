@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { forWhom, named, noticeParts, person } from './marks.ts';
+import { forWhom, named, noticeParts } from './marks.ts';
 import { withNames } from './people.ts';
 
 describe('the marks lists share', () => {
@@ -20,34 +20,9 @@ describe('the marks lists share', () => {
     expect(noticeParts('SHOP-4: a run stopped before it finished: Ship the cart')).toEqual({ outcome: 'Ship the cart', said: 'a run stopped before it finished', key: 'SHOP-4' });
   });
 
-  test('a person shows the name part of an address, the whole of it on hover', () => {
-    expect(person('user@example.com')).toContain('title="user@example.com"');
-    expect(person('user@example.com')).toContain('<span>user</span>');
-    expect(person('Ada Example')).toContain('<span>Ada Example</span>');
-  });
-
-  test('on a page, a person and a sentence show the name each address goes by', () => {
+  test('on a page, a sentence shows the name each address goes by', () => {
     withNames(new Map([['user@example.com', 'Ada Example']]), () => {
-      expect(person('User@Example.com')).toContain('<span>Ada Example</span>');
-      expect(person('User@Example.com')).toContain('title="User@Example.com"');
       expect(named('moved by user@example.com, asked by other@example.com')).toBe('moved by Ada Example, asked by other');
     });
-  });
-});
-
-describe('space monograms', () => {
-  test('no two spaces share two letters', async () => {
-    const { monograms } = await import('./people-faces.ts');
-    const m = monograms([
-      { slug: 'shop', name: 'Shop House' },
-      { slug: 'shop-platform', name: 'Shop House platform' },
-      { slug: 'ops', name: 'Orders' },
-      { slug: 'ops2', name: 'Orrery' },
-    ]);
-    expect(m.get('shop')).toBe('SH');
-    expect(m.get('shop-platform')).toBe('SP');
-    expect(m.get('ops')).toBe('OR');
-    expect(m.get('ops2')).not.toBe('OR');
-    expect(new Set(m.values()).size).toBe(4);
   });
 });

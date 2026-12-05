@@ -32,9 +32,9 @@ export function stageView(s: Stage): StageView {
       return {
         form: 'conflict',
         row: s.row,
-        headline: prose(p ? fixHeadline(v) : ''),
+        headline: p ? fixHeadline(v) : [],
         sure: p?.confidence ?? null,
-        cards: prose(fixCards(v)),
+        cards: fixCards(v),
         reason: p?.reason ? prose(bodyHtml(`desk-cf-${v.c.number}`, p.reason, v.links)) : null,
         against: v.c.against ? prose(bodyHtml(`desk-cf-${v.c.number}-ag`, v.c.against, v.links)) : null,
         waits: v.rules ? null : v.rulers.length ? `Waiting for the people who own both records: ${v.rulers.join(', ')}.` : 'Nobody can decide this yet.',

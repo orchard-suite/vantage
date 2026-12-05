@@ -8,7 +8,6 @@ describe("a space's pages", () => {
   let ada: { headers: Record<string, string> };
   let exception = '';
   const get = (path: string) => t.app.request(path, { headers: ada.headers });
-  const page = async (path: string): Promise<string> => (await get(path)).text();
   beforeAll(async () => {
     t = await testApp();
     ada = await t.bearer('ada', { admin: true });

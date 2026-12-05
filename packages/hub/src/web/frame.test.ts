@@ -1,8 +1,7 @@
-/** The frame (VAN-5017): one "you are here", the flat Spaces panel and hiding, the breadcrumb from the scope path, and the lifted crumbs. */
+/** The frame (VAN-5017): one "you are here", the flat Spaces panel and hiding, and the breadcrumb from the scope path. */
 import { beforeAll, describe, expect, test } from 'bun:test';
 import { frameOf, SAMPLE_YAML, settleModels, testApp, type TestApp } from '../testing.ts';
 import { panelGroups } from './shell-groups.ts';
-import { liftedCrumbs } from './frame.ts';
 import { scopesAbove } from './shell-data.ts';
 import { PAGE_HEADER } from './app-paths.ts';
 import type { PageModel } from './app-page.ts';
@@ -72,10 +71,6 @@ describe('the frame', () => {
   test('a record page names its steps after the space; the app puts the scope path before them', async () => {
     const m = (await (await t.app.request('/w/beacon/decisions/BEA-3001', { headers: { ...ada.headers, [PAGE_HEADER]: '1' } })).json()) as PageModel;
     expect(m.crumbs).toEqual([{ label: 'Beacon', href: '/w/beacon' }, { label: 'BEA records', href: '/w/beacon/records?registry=BEA' }, { label: 'BEA-3001' }]);
-  });
-
-  test('a lifted breadcrumb keeps its steps and drops an outside link', () => {
-    expect(liftedCrumbs('<a href="/w/shop">Shop &amp; co</a><svg></svg><a class="ap-out" href="https://x.example">Open in Orrery</a><span>Orrery</span><span aria-current="page">SHOP-1</span>')).toEqual([{ label: 'Shop & co', href: '/w/shop' }, { label: 'Orrery' }, { label: 'SHOP-1' }]);
   });
 
   test('the tree keeps only the scopes on the way to a space', () => {

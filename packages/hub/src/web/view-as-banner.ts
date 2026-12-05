@@ -30,8 +30,3 @@ export const VIEW_AS_CSS = `
 .va-cell{text-align:right;white-space:nowrap}
 .view-as.va-float{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:1000;width:min(720px,calc(100vw - 32px));border-width:1px;border-radius:var(--r-ml);box-shadow:var(--shadow3)}
 `;
-
-/** A View as button for one person, on Access and their admin page. */
-export function viewAsButton(personId: string, name: string, cls = 'btn sm'): string {
-  return `<form class="va-start" method="post" action="${VIEW_AS_PATH}"><input type="hidden" name="person" value="${escapeHtml(personId)}"><button class="${cls}" title="${escapeHtml(`See the whole hub as ${name} sees it, read-only, to check what their access shows them`)}">View as</button></form>`;
-}

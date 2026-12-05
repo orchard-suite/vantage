@@ -6,11 +6,7 @@
 import { ownSpace } from '../areas/area.ts';
 import { AREA_NAME } from '../areas/words.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
-import type { HomeDocument } from './home-data.ts';
 import { updatedLabel } from '../day.ts';
-
-export type Sort = 'recent' | 'name';
-export type Layout = 'grid' | 'list';
 
 export const isMine = (w: AccessibleWorkspace, userId: string): boolean => w.kind === 'personal' && w.owner_user_id === userId;
 
@@ -27,14 +23,4 @@ export function when(d: Date, now: number): string {
 export function spaceName(w: Pick<AccessibleWorkspace, 'kind' | 'owner_user_id' | 'name'>, userId: string): string {
   if (w.owner_user_id === userId && w.kind === 'personal') return 'Your space';
   return w.owner_user_id === userId && w.kind === 'area' ? AREA_NAME : w.name;
-}
-
-export function docUrl(w: Pick<AccessibleWorkspace, 'slug'>, d: Pick<HomeDocument, 'slug'>): string {
-  return `/w/${encodeURIComponent(w.slug)}/${encodeURIComponent(d.slug)}`;
-}
-
-export interface LibraryFolder {
-  readonly id: string;
-  readonly name: string;
-  readonly count: number;
 }

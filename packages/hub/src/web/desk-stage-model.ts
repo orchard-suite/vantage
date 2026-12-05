@@ -8,6 +8,7 @@
  * escaped by the hub. Pure, so the page in the browser reads it.
  */
 import type { Act, ChangeCard } from '../desk/stage.ts';
+import type { FixCard, FixPart } from './conflict-fix.ts';
 import type { Asker, DeskRow, RowForm } from '../desk/queue.ts';
 import type { Criterion } from '../tracking/criteria.ts';
 import type { Gate } from '../desk/gates.ts';
@@ -50,7 +51,7 @@ export interface PositionView {
 
 export type StageView =
   | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: Prose | null; readonly position: PositionView | null; readonly changes: readonly string[]; readonly acts: readonly Act[] }
-  | { readonly form: 'conflict'; readonly row: DeskRow; readonly headline: Prose; readonly sure: 'sure' | 'leaning' | 'split' | null; readonly cards: Prose; readonly reason: Prose | null; readonly against: Prose | null; readonly waits: string | null; readonly acts: readonly Act[] }
+  | { readonly form: 'conflict'; readonly row: DeskRow; readonly headline: readonly FixPart[]; readonly sure: 'sure' | 'leaning' | 'split' | null; readonly cards: readonly FixCard[]; readonly reason: Prose | null; readonly against: Prose | null; readonly waits: string | null; readonly acts: readonly Act[] }
   | { readonly form: 'question'; readonly row: DeskRow; readonly question: string; readonly by: Asker; readonly at: string; readonly item: ItemView; readonly note: { readonly at: string; readonly prose: Prose } | null; readonly acts: readonly Act[] }
   | { readonly form: 'proposal'; readonly row: DeskRow; readonly reason: string; readonly evidence: readonly string[]; readonly cards: readonly ChangeCard[]; readonly stale: readonly string[]; readonly item: ItemView; readonly acts: readonly Act[] }
   | { readonly form: 'insight'; readonly row: DeskRow; readonly lead: string; readonly seen: readonly string[]; readonly about: ItemView | null; readonly acts: readonly Act[] }

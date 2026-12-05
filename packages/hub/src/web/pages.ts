@@ -12,7 +12,7 @@ import { Hono, type Context } from 'hono';
 import { brandAsset, editorScript, engineScript, fontAsset, roadmapScript, viewerScript } from '@vantage/render';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
-import { mayCreateTeamWorkspace, memberWorkspaces, requireWorkspace, workspaceBySlug } from '../authz.ts';
+import { memberWorkspaces, requireWorkspace, workspaceBySlug } from '../authz.ts';
 import { mirrorView } from '../workspace-mirror.ts';
 import type { Principal } from '../auth/principal.ts';
 import { adminRoutes } from './admin-routes.ts';
@@ -22,8 +22,6 @@ import { firstRun } from './first-run.ts';
 import { headVersion } from '../documents/repo.ts';
 import { embedHtml, messageHtml, passcodeHtml, viewerHtml } from './html.ts';
 import { readerIdentity, homeDocuments, thumbnailArtifacts } from './home-data.ts';
-import type { PageAction } from './frame.ts';
-import type { HomeUser } from './home.ts';
 import { present, recordUrl, requireDecision } from '../decisions/read.ts';
 import { refOf, revisionsOf } from '../decisions/repo.ts';
 import { itemsOfRecord } from '../decisions/items.ts';
@@ -44,7 +42,6 @@ import { importView } from './import-page.ts';
 import { newView } from './new-page.ts';
 import { allowance } from '../revise/limits.ts';
 import { startExamples, starter, starterPicture } from './starters.ts';
-import { kitHtml } from './kit.ts';
 import { libraryRoutes } from './library-routes.ts';
 import { docRoutes } from './doc-page.ts';
 import { kindsIn } from '../tracking/kinds.ts';
@@ -58,11 +55,11 @@ import { homesRoutes } from './homes-routes.ts';
 import { openWork } from '../desk/held.ts';
 import { spacePages, recordsHref, recordListOrder } from './space-routes.ts';
 import { spacePage } from './room-page.ts';
-import { startsProjects } from './create.ts';
+import { startsProjects } from './create-model.ts';
 import { recordSteps } from './records-page.ts';
 import { personNotifications } from '../notify/notify.ts';
 import { deskModel, deskRoutes } from './desk-routes.ts';
-import { newProject, sendPage } from './app-page.ts';
+import { newProject, sendPage, type PageAction } from './app-page.ts';
 import { apiView } from './api-page.ts';
 import { API_VERSION } from '../api/index.ts';
 import type { RouteDoc } from '../api/openapi.ts';
@@ -76,14 +73,9 @@ import { listMentions, userLabels } from '../mentions.ts';
 import { checkPasscode, resolveGuestLink } from '../guest.ts';
 import { cookieHeader, readCookie } from '../auth/session.ts';
 import { open, seal } from '../crypto.ts';
-import { readerTheme } from '../theme.ts';
-import { favoriteState } from '../favorites/repo.ts';
-import { keepsFavorites } from '../favorites/write.ts';
-import { agentSetup } from '../agents.ts';
 import { cardPicture } from './card-picture.ts';
 import { journalModel, journalView } from './journal-page.ts';
 import { spaceHead } from './space-head.ts';
-import { shellNav } from './shell-data.ts';
 import { keepsJournal } from '../journal/text.ts';
 
 export const GUEST_LIMIT = { requests: 120, windowMs: 60_000 };
@@ -94,21 +86,8 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   // A guest's viewer reads one entry per view of a large document, so entries have a limit of their own.
   const entryLimiter = createRateLimiter(GUEST_LIMIT.requests * 10, GUEST_LIMIT.windowMs);
   const secure = ctx.config.PUBLIC_URL.startsWith('https://');
-  const agents = agentSetup(ctx.config.PUBLIC_URL, ctx.config.AGENT_SETUP);
-  /** Who the sidebar shows as signed in, and what it offers them. */
-  const frameUser = async (p: Principal, desk?: number): Promise<HomeUser & { readonly admin: boolean }> => ({
-    id: p.userId,
-    ...(await readerIdentity(ctx.db, p)),
-    signOut: p.via === 'session',
-    admin: p.admin,
-    makesWorkspaces: await mayCreateTeamWorkspace(ctx.db, ctx.config.TEAM_WORKSPACES, p),
-    theme: readerTheme(p),
-    ...(keepsFavorites(p) ? { favorites: await favoriteState(ctx.db, p.orgId, p.userId) } : {}),
-    ...(p.viewAs ? { viewing: await viewing(p, p.viewAs.by) } : {}),
-    shell: await shellNav(ctx, p, desk),
-  });
-  /** The banner's model while an admin views as this person (VAN-2019). */
   const space = spacePages(ctx);
+  /** The banner's model while an admin views as this person (VAN-2019). */
   const viewing = async (p: Principal, by: string): Promise<Viewing> => ({ id: p.userId, ...(await readerIdentity(ctx.db, p)), people: await viewablePeople(ctx.db, p.orgId, by) });
 
   // The Library and search come first: they send the old addresses they replace on before the home and workspace pages draw.
@@ -240,7 +219,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.route('/admin', adminRoutes(ctx));
   app.route('/', space.routes);
   app.route('/', settingsRoutes(ctx));
-  app.route('/', workRoutes(ctx, agents));
+  app.route('/', workRoutes(ctx));
   app.route('/', floorRoutes(ctx));
   app.route('/', flowRoutes(ctx));
   app.route('/', conflictRoutes(ctx));
@@ -314,7 +293,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
 
   app.get('/kit', (c) => {
     if (!c.get('principal')) throw unauthorized();
-    return c.html(kitHtml(c.get('nonce')));
+    return sendPage(ctx, c, { title: 'Interface kit', place: { kind: 'other' }, crumbs: [{ label: 'Interface kit' }], view: { kind: 'kit' } });
   });
 
   app.get('/viewer.js', (c) => c.body(viewerScript(), 200, { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=3600' }));

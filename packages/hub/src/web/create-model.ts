@@ -3,6 +3,7 @@
  * hub's tests share it: the spaces the reader may write in, in the order
  * create lists them, and the first text of a new page or diagram.
  */
+import type { AccessibleWorkspace } from '../authz.ts';
 import type { FrameWorkspace } from './frame-model.ts';
 import type { ShellSpace } from './shell-data.ts';
 
@@ -43,3 +44,6 @@ export function docYaml(form: 'page' | 'diagram', title: string, desc: string): 
   if (form === 'page') return `title: ${t}\nviews:\n  - id: ${slugWord(title)}\n    kind: doc\n    title: ${t}\n    text: |\n${indent(desc || 'Write here.')}\n`;
   return `title: ${t}\n${desc ? `description: ${JSON.stringify(desc.split('\n')[0])}\n` : ''}nodes:\n  - name: First box\nviews:\n  - id: overview\n    title: Overview\n`;
 }
+
+/** Whether a space's pages offer New project: the reader writes it, it is no copy of another system, and it is no restricted area. */
+export const startsProjects = (ws: Pick<AccessibleWorkspace, 'role' | 'kind'>, visiting: boolean, mirrored: boolean): boolean => ws.role === 'author' && !visiting && !mirrored && ws.kind !== 'area';

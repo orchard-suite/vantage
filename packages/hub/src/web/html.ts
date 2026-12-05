@@ -27,16 +27,6 @@ export function page(title: string, body: string, nonce: string, script = '', th
   return `<!doctype html><html lang="en"${theme ? ` data-theme="${theme}"` : ''}><head><meta charset="utf-8">${VIEWPORT}<title>${escapeHtml(pageTitle(title))}</title>${FAVICON}${INSTALL_TAGS}${telemetryTag(nonce)}<style>${shellCss()}</style></head><body>${body}${script ? `<script nonce="${nonce}">${script}</script>` : ''}</body></html>`;
 }
 
-/**
- * A search snippet as safe HTML. Postgres marks the hits with <b> but
- * leaves the source text raw, so everything is escaped first and only the
- * hit markers come back, as <mark>.
- */
-export function snippetHtml(headline: string): string {
-  return escapeHtml(headline).replace(/&lt;b&gt;/g, '<mark>').replace(/&lt;\/b&gt;/g, '</mark>');
-}
-
-
 /** The line every viewer page runs first: it pins `?file=` so the viewer's own /api/bundle and /api/events calls name the document. */
 export function viewerBoot(file: string): string {
   return `if(!new URLSearchParams(location.search).has('file')){var p=new URLSearchParams(location.search);p.set('file',${JSON.stringify(file)});history.replaceState(null,'',location.pathname+'?'+p.toString()+location.hash);}`;

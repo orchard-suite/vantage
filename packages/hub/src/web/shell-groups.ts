@@ -8,7 +8,7 @@
  * (VAN-2025). What the reader hid,
  * and each mirror they hold nothing in, waits in the hidden list instead.
  */
-import type { FrameWorkspace } from './frame.ts';
+import type { FrameWorkspace } from './frame-model.ts';
 import type { ShellScope, ShellSpace } from './shell-data.ts';
 import type { Prefs } from '../prefs/model.ts';
 

@@ -68,11 +68,6 @@ export interface WorkTabModel {
   readonly error?: string | undefined;
 }
 
-/** The Work tab's address for a kind, a view, and the narrowing in force; a link made before keeps working. */
-export function tabHref(ws: Pick<AccessibleWorkspace, 'slug'>, kind: string | undefined, state?: string, view?: ViewId, due?: DueFilter, query?: string, fact?: Fact): string {
-  return viewHref(ws, kind, view, { query, state, due, fact });
-}
-
 /** A fact the hub works out, as a chip that narrows the list to it, or lets go when it already does. */
 export interface WorkFact {
   readonly text: string;

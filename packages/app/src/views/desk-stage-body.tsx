@@ -15,6 +15,7 @@ import { shortWhen } from '../../../hub/src/floor/words.ts';
 import { named } from '../lib/people.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
+import { FixCards, FixHeadline } from './conflict-fix.tsx';
 import { DeskGlyph, ProseBlock } from './desk-marks.tsx';
 import { Time } from '../kit/time.tsx';
 
@@ -207,13 +208,17 @@ export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks:
         <>
           {s.sure ? (
             <>
-              <ProseBlock p={s.headline} className="sg-lead" />
+              <div className="sg-lead">
+                <FixHeadline parts={s.headline} />
+              </div>
               <Meta>
                 <SureMeter sure={s.sure} />
               </Meta>
             </>
           ) : null}
-          <ProseBlock p={s.cards} className="sg-fix" />
+          <div className="sg-fix">
+            <FixCards cards={s.cards} />
+          </div>
           {s.reason ? (
             <section className="sg-why">
               <h3>What the fix keeps</h3>

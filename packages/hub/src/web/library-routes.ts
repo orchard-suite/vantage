@@ -8,7 +8,6 @@
 import { Hono, type MiddlewareHandler } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
-import type { Principal } from '../auth/principal.ts';
 import { memberWorkspaces } from '../authz.ts';
 import { notFound, unauthorized } from '../http.ts';
 import { bundleModel, bundleView, libraryBundles } from './bundle-page.ts';

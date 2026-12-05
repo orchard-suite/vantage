@@ -131,10 +131,13 @@ describe('conflicts between records', () => {
     expect(await bot.call('vantage_read', { addresses: ['conflicts/1'] })).toContain('declined: Name the outbox in the new words.');
     expect(await bot.call('vantage_patch', { edits: [{ address: 'conflicts/1', old: 'on the broker (ARC-3002)', new: 'on the broker through its outbox (ARC-3002)' }] })).toContain('now picks amend (leaning)');
     const page = (await pageModel(t, '/conflicts/1', me.headers, 'conflict')).view;
-    const html = page.cards.html;
+    const [changes, stands] = page.cards;
+    expect(changes).toMatchObject({ key: 'ARC-3001', role: { kind: 'changes', words: 'changes' }, body: { kind: 'redline', field: 'decision' } });
+    expect(stands).toMatchObject({ key: 'ARC-3002', role: { kind: 'stands' } });
+    const html = changes?.body.kind === 'redline' ? changes.body.prose.html : '';
     expect(html).toContain('Nothing leaves the hub but the change feed.');
     expect(page.dock).toMatchObject({ accept: 'Use this fix', api: '/api/v1/conflicts/1/rule' });
-    expect(page.headline.html).toMatch(/^Change <a class="key"[^>]*>ARC-3001<\/a> so it agrees with <a class="key"[^>]*>ARC-3002<\/a>$/);
+    expect(page.headline).toEqual(['Change ', { k: 'ARC-3001', href: expect.stringContaining('ARC-3001') }, ' so it agrees with ', { k: 'ARC-3002', href: expect.stringContaining('ARC-3002') }]);
     expect(html).toMatch(/<del>Nothing leaves the hub but the change feed\.<\/del> <ins>Only the change feed and item events on the broker through its outbox \(<a class="key"[^>]*>ARC-3002<\/a>\) leave the hub\.<\/ins>/);
     const done = await settle(1, { accept: true });
     expect(done.status).toBe(200);

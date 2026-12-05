@@ -5,13 +5,13 @@
  * against. The ruling sits docked at the foot of the screen: a person who
  * rules every record settles it there in one act; everyone else reads who
  * it waits on. An agent reads the same conflict as text at `conflicts/<n>`.
- * The fix's headline and cards are the prose the Desk's stage shows too.
+ * The fix's headline and cards are the models the Desk's stage shows too.
  */
 import type { ConflictPick, ConflictRow } from '../standards/repo.ts';
 import { refOf } from '../decisions/repo.ts';
 import { dayOf } from '../day.ts';
 import { bodyHtml } from './decisions-page.ts';
-import { fixCards, fixHeadline, type FixView } from './conflict-fix.ts';
+import { fixCards, fixHeadline, type FixCard, type FixPart, type FixView } from './conflict-fix.ts';
 import type { Prose } from './desk-stage-model.ts';
 
 export interface ConflictView extends FixView {
@@ -49,12 +49,12 @@ export type ConflictDock =
 
 export interface ConflictPage {
   readonly eyebrow: string;
-  readonly headline: Prose;
+  readonly headline: readonly FixPart[];
   readonly sure: ConflictPick['confidence'] | null;
   readonly filed: { readonly day: string; readonly by?: string };
   readonly outcome?: ConflictOutcome;
   readonly fixTitle: string;
-  readonly cards: Prose;
+  readonly cards: readonly FixCard[];
   readonly sections: readonly { readonly title: string; readonly prose: Prose; readonly against?: true }[];
   readonly dock?: ConflictDock;
 }
@@ -90,12 +90,12 @@ export function conflictPage(v: ConflictView): ConflictPage {
   const docked = dock(v);
   return {
     eyebrow: `Conflict ${c.number}, ${STATE_WORDS[c.state].toLowerCase()}${c.state === 'open' && v.rules ? ', waits on you' : ''}`,
-    headline: { html: fixHeadline(v) },
+    headline: fixHeadline(v),
     sure: pick?.confidence ?? null,
     filed: { day: dayOf(c.filed_at), ...(c.filed_by ? { by: c.filed_by } : {}) },
     ...(out ? { outcome: out } : {}),
     fixTitle: pick?.way === 'none' || !pick ? 'What each says' : c.ruling === 'declined' ? 'The fix you declined' : 'The fix',
-    cards: { html: fixCards(v) },
+    cards: fixCards(v),
     sections: [
       sec(pick?.way === 'none' ? 'Why they seem to clash' : 'Why they clash', 'why', c.why),
       ...(pick?.reason ? [sec(pick.way === 'none' ? 'Why it may not be a conflict' : 'What the fix keeps', 'pick', pick.reason)] : []),

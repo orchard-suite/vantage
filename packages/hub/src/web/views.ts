@@ -113,7 +113,8 @@ export type View =
   | ({ readonly kind: 'agents' } & AgentsView)
   | ({ readonly kind: 'agent' } & AgentView)
   | ({ readonly kind: 'delegation' } & DelegationView)
-  | ({ readonly kind: 'run' } & RunView);
+  | ({ readonly kind: 'run' } & RunView)
+  | { readonly kind: 'kit' };
 
 export type ViewKind = View['kind'];
 export type ViewOf<K extends ViewKind> = Extract<View, { readonly kind: K }>;

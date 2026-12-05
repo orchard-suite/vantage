@@ -9,7 +9,6 @@ import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { useWrite } from '../lib/write.ts';
 import { navigate } from '../lib/router.ts';
-import { ProseBlock } from './desk-marks.tsx';
 import { FlowEditor } from './flow-editor.tsx';
 import { WorkHeader } from './work-head.tsx';
 
