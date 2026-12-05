@@ -40,10 +40,10 @@ insert into job_history (id, org_id, kind, payload, state, attempts, max_attempt
   from jobs where state in ('done', 'failed');
 delete from jobs where state in ('done', 'failed');
 
-drop index jobs_finished;
-drop index jobs_schedule_key;
-alter table jobs drop column schedule_key;
-alter table jobs add constraint jobs_live check (state in ('queued', 'running'));
+-- The previous release's pods serve until the rollout replaces them, so
+-- `jobs` keeps its schedule_key column and its rule of a done state: they
+-- may still end a job in place, and the daily gc moves any such job to
+-- the history.
 
 -- Every job, live or finished, for the reads that ask after one by id or
 -- list what an organization ran.

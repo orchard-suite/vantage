@@ -174,8 +174,14 @@ describe('job queue', () => {
     const waiting = (await enqueue(ctx.db, { orgId: ORG, kind: 'render', payload: {}, runAt: new Date(Date.now() + 3_600_000) }))!;
     await endJobs(ctx.db, 'id = $1', [old], { ago: '8 days' });
     await endJobs(ctx.db, 'id = $1', [recent]);
+    // A pod of the release before ends a job in place and queues with a schedule key, as it did; the gc moves the ended one to the history.
+    const straggler = (await enqueue(ctx.db, { orgId: ORG, kind: 'render', payload: {} }))!;
+    await ctx.db.query("update jobs set state = 'done', locked_by = null, updated_at = now() where id = $1", [straggler]);
+    await ctx.db.query("insert into jobs (id, org_id, kind, payload, schedule_key) values ('old-pod', $1, 'gc', '{}', 'gc:old-pod')", [ORG]);
     const out = await runGc(ctx, ORG, new JobLog());
     expect(out.jobsRemoved).toBe(1);
+    expect(await ctx.db.query('select id from jobs where id = $1', [straggler])).toEqual([]);
+    expect((await jobById(ctx.db, straggler))?.state).toBe('done');
     expect(await jobById(ctx.db, old)).toBeUndefined();
     expect((await jobById(ctx.db, recent))?.state).toBe('done');
     expect((await jobById(ctx.db, waiting))?.state).toBe('queued');

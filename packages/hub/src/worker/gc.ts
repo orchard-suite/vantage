@@ -13,7 +13,7 @@ import { pruneOAuth } from '../auth/oauth.ts';
 import type { AppContext } from '../context.ts';
 import { audit } from '../audit.ts';
 import { dropTrackedWork, releaseItemFiles } from '../workspace-lifecycle.ts';
-import type { JobLog } from './jobs.ts';
+import { retireEnded, type JobLog } from './jobs.ts';
 import { assetKey, type Attachment } from '../documents/assets.ts';
 import { iconKey } from '../workspace-icons.ts';
 import { dropOrphanRecordings } from '../recordings.ts';
@@ -105,6 +105,8 @@ async function dropOrphanPushes(ctx: AppContext, orgId: string): Promise<number>
 async function pruneHistory(ctx: AppContext, orgId: string): Promise<{ jobsRemoved: number; runsRemoved: number; notificationsRemoved: number; signInsRemoved: number }> {
   const days = String(ctx.config.HISTORY_DAYS);
   const count = async (sql: string): Promise<number> => (await ctx.db.query<{ id: string }>(sql, [orgId, days])).length;
+  const retired = await retireEnded(ctx.db);
+  if (retired) ctx.log.info('gc.jobs.retired', { orgId, retired });
   const jobsRemoved = await count("delete from job_history where org_id = $1 and updated_at < now() - ($2 || ' days')::interval returning id");
   // A schedule key is kept as long as the jobs are; keys name no organization, so each pass takes them all.
   await ctx.db.query("delete from job_schedule_keys where at < now() - ($1 || ' days')::interval", [days]);
