@@ -32,6 +32,13 @@ export type Trigger =
   /** A five-field cron in the estate's time zone; with a query, the items it matches then are the run's. */
   | { readonly on: 'schedule'; readonly cron: string; readonly query?: string };
 
+/** A routine whose act is to stamp a plan (VAN-0007): the starter it copies, and the anchor rule, the copy's start or end that many days after the fire's day. */
+export interface StampRule {
+  readonly item: string;
+  readonly anchor: 'start' | 'end';
+  readonly days: number;
+}
+
 /** How a routine hands its items to runs: one item a run, or a pack of up to `pack` items for one run. A new rule is one entry in HANDOUT_RULES. */
 export type HandoutRule = 'one' | 'pack';
 export const HANDOUT_RULES: Readonly<Record<HandoutRule, (items: readonly string[], pack: number) => string[][]>> = {
@@ -50,6 +57,8 @@ export interface Routine {
   readonly handout: HandoutRule;
   readonly pack: number;
   readonly note: string;
+  /** Set, the hub stamps the plan itself when the routine fires, and no agent runs. */
+  readonly stamp: StampRule | null;
   readonly madeBy: string;
   readonly madeAt: string;
   readonly paused: boolean;
@@ -65,10 +74,11 @@ export interface Terms {
   readonly handout: HandoutRule;
   readonly pack: number;
   readonly note: string;
+  readonly stamp: StampRule | null;
 }
 
 export type RoutineData =
-  | ({ readonly type: 'made'; readonly number: number; readonly delegationId: string } & Terms)
+  | ({ readonly type: 'made'; readonly number: number; readonly delegationId: string } & Omit<Terms, 'stamp'> & { readonly stamp?: StampRule | null })
   | ({ readonly type: 'changed' } & Partial<Terms>)
   | { readonly type: 'paused' }
   | { readonly type: 'resumed' }
@@ -88,7 +98,7 @@ export function foldRoutine(before: Routine | undefined, e: RoutineEvent, orgId:
   const d = e.data;
   if (d.type === 'made') {
     if (before) throw new Error(`routine ${e.routineId} is made twice`);
-    return { id: e.routineId, orgId, number: d.number, delegationId: d.delegationId, name: d.name, trigger: d.trigger, handout: d.handout, pack: d.pack, note: d.note, madeBy: e.actorId ?? '', madeAt: e.at, paused: false, endedAt: null, endedBy: null, position: e.position };
+    return { id: e.routineId, orgId, number: d.number, delegationId: d.delegationId, name: d.name, trigger: d.trigger, handout: d.handout, pack: d.pack, note: d.note, stamp: d.stamp ?? null, madeBy: e.actorId ?? '', madeAt: e.at, paused: false, endedAt: null, endedBy: null, position: e.position };
   }
   if (!before) throw new Error(`event ${e.id} comes before routine ${e.routineId} was made`);
   const s = { ...before, position: e.position };
@@ -123,6 +133,7 @@ interface Row {
   readonly handout: HandoutRule;
   readonly pack: number;
   readonly note: string;
+  readonly stamp: StampRule | null;
   readonly made_by: string;
   readonly made_at: Date;
   readonly paused: boolean;
@@ -141,6 +152,7 @@ const fromRow = (r: Row): Routine => ({
   handout: r.handout,
   pack: Number(r.pack),
   note: r.note,
+  stamp: r.stamp ?? null,
   madeBy: r.made_by,
   madeAt: new Date(r.made_at).toISOString(),
   paused: r.paused,
@@ -179,8 +191,8 @@ export async function appendRoutine(tx: Db, orgId: string, routineId: string, be
   const id = ulid();
   const row = (await tx.query<{ position: string | number; at: Date }>('insert into routine_events (id, org_id, routine_id, type, actor_id, data) values ($1, $2, $3, $4, $5, $6) returning position, at', [id, orgId, routineId, data.type, actor.userId, JSON.stringify(data)]))[0]!;
   const a = foldRoutine(before, { position: Number(row.position), id, routineId, actorId: actor.userId, at: new Date(row.at).toISOString(), data }, orgId);
-  if (before) await tx.query('update routines set name = $2, trigger = $3, handout = $4, pack = $5, note = $6, paused = $7, ended_at = $8, ended_by = $9, position = $10 where id = $1', [a.id, a.name, JSON.stringify(a.trigger), a.handout, a.pack, a.note, a.paused, a.endedAt, a.endedBy, a.position]);
-  else await tx.query('insert into routines (id, org_id, number, delegation_id, name, trigger, handout, pack, note, made_by, made_at, paused, ended_at, ended_by, position) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)', [a.id, a.orgId, a.number, a.delegationId, a.name, JSON.stringify(a.trigger), a.handout, a.pack, a.note, a.madeBy, a.madeAt, a.paused, a.endedAt, a.endedBy, a.position]);
+  if (before) await tx.query('update routines set name = $2, trigger = $3, handout = $4, pack = $5, note = $6, paused = $7, ended_at = $8, ended_by = $9, position = $10, stamp = $11 where id = $1', [a.id, a.name, JSON.stringify(a.trigger), a.handout, a.pack, a.note, a.paused, a.endedAt, a.endedBy, a.position, a.stamp ? JSON.stringify(a.stamp) : null]);
+  else await tx.query('insert into routines (id, org_id, number, delegation_id, name, trigger, handout, pack, note, made_by, made_at, paused, ended_at, ended_by, position, stamp) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)', [a.id, a.orgId, a.number, a.delegationId, a.name, JSON.stringify(a.trigger), a.handout, a.pack, a.note, a.madeBy, a.madeAt, a.paused, a.endedAt, a.endedBy, a.position, a.stamp ? JSON.stringify(a.stamp) : null]);
   const subject = `${ROUTINES}/${a.number}`;
   await toOutbox(tx, orgId, {
     id,
@@ -188,7 +200,7 @@ export async function appendRoutine(tx: Db, orgId: string, routineId: string, be
     subject,
     time: new Date(row.at).toISOString(),
     suite: { actor: `person:${actor.userId}`, authority: `person:${actor.userId}`, cause: 'request', effects: [subject] },
-    data: { routine: a.number, name: a.name, trigger: { ...a.trigger }, handout: a.handout, pack: a.pack, state: routineState(a) },
+    data: { routine: a.number, name: a.name, trigger: { ...a.trigger }, handout: a.handout, pack: a.pack, ...(a.stamp ? { stamp: { ...a.stamp } } : {}), state: routineState(a) },
   });
   return a;
 }

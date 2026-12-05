@@ -29,6 +29,9 @@ const Terms = {
   handout: z.enum(HANDOUTS as [string, ...string[]]).optional(),
   pack: z.number().int().min(1).max(50).optional(),
   note: z.string().max(2_000).optional(),
+  stamp: z.string().min(1).max(40).nullable().optional(),
+  anchor: z.enum(['start', 'end']).optional(),
+  days: z.number().int().min(0).max(3_650).optional(),
 };
 const MakeBody = z.object({ delegation: z.number().int().min(1), ...Terms }).strict();
 const ActBody = z.union([z.object({ change: z.object(Terms).strict() }).strict(), z.object({ pause: z.literal(true) }).strict(), z.object({ resume: z.literal(true) }).strict(), z.object({ end: z.literal(true) }).strict()]);
@@ -37,7 +40,7 @@ const BudgetsBody = z.object({ text: z.string().max(20_000) }).strict();
 const Limit = { amount: z.number().positive().max(1_000_000_000).nullable(), currency: z.string().regex(/^[A-Z]{3}$/).default('USD') };
 const LimitsBody = z.object({ house: z.object(Limit).strict().optional(), people: z.array(z.object({ person: z.string().min(1).max(100), ...Limit }).strict()).max(500).optional() }).strict();
 
-const json = (r: Routine): Record<string, unknown> => ({ number: r.number, name: r.name, trigger: r.trigger, handout: r.handout, pack: r.pack, note: r.note, state: routineState(r), madeAt: r.madeAt, endedAt: r.endedAt });
+const json = (r: Routine): Record<string, unknown> => ({ number: r.number, name: r.name, trigger: r.trigger, handout: r.handout, pack: r.pack, note: r.note, stamp: r.stamp, state: routineState(r), madeAt: r.madeAt, endedAt: r.endedAt });
 
 const number = (raw: string): number => {
   const n = Number(raw);
@@ -55,7 +58,7 @@ export function routineRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json({ routines: rows.map(json), total });
   });
 
-  reg.add({ method: 'post', path: '/routines', summary: "Make a routine on a standing delegation (VAN-3054): the trigger that sets its agent to work (moved, delegated, event, or schedule) and how it hands items to runs; the delegation's grantor makes it", tag: 'routines', body: { delegation: 'delegation number', name: 'name', on: 'moved|delegated|event|schedule', kind: 'kind prefix (moved)', to: 'state (moved)', events: 'item event types (event)', query: 'item query (event, schedule)', cron: 'five fields (schedule)', handout: HANDOUTS.join('|'), pack: 'items a run (pack)', note: 'why' }, responses: { '201': 'made' } });
+  reg.add({ method: 'post', path: '/routines', summary: "Make a routine on a standing delegation (VAN-3054): the trigger that sets its agent to work (moved, delegated, event, or schedule) and how it hands items to runs; the delegation's grantor makes it", tag: 'routines', body: { delegation: 'delegation number', name: 'name', on: 'moved|delegated|event|schedule', kind: 'kind prefix (moved)', to: 'state (moved)', events: 'item event types (event)', query: 'item query (event, schedule)', cron: 'five fields (schedule)', handout: HANDOUTS.join('|'), pack: 'items a run (pack)', stamp: 'a starter to stamp when it fires, in place of an agent run (VAN-0007)', anchor: 'start|end of the copy', days: 'days after the fire the anchor falls', note: 'why' }, responses: { '201': 'made' } });
   app.post('/routines', async (c) => c.json(json(await makeRoutine(ctx, principal(c), await body(c, MakeBody))), 201));
 
   reg.add({ method: 'get', path: '/routines/:routine', summary: 'One routine, with its text and the runs it fired, newest first', tag: 'routines' });

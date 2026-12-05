@@ -27,12 +27,18 @@ export function triggerText(r: Pick<Routine, 'trigger'>): string {
   return `on schedule ${t.cron}${t.query ? ` for ${t.query}` : ''}`;
 }
 
+/** What a routine does when it fires, in words: stamps its plan, or hands items to its agent. */
+export function actText(r: Pick<Routine, 'stamp' | 'handout' | 'pack'>): string {
+  if (r.stamp) return `stamps a plan like ${r.stamp.item}, its ${r.stamp.anchor} ${r.stamp.days ? `${r.stamp.days} day${r.stamp.days === 1 ? '' : 's'} after the fire` : 'on the day it fires'}`;
+  return `hands ${r.handout === 'one' ? 'one item a run' : `up to ${r.pack} items a run`}`;
+}
+
 /** The routines the caller may read, newest first. */
 export async function routinesOutline(ctx: AppContext, p: Principal): Promise<string[]> {
   const { rows, total } = await routinesFor(ctx.db, p.orgId, p.userId, p.admin);
   if (!total) return [`no routines on delegations you granted or your agents hold; a vantage_write to ${ROUTINES} makes one (guide#routines)`];
   const numbers = new Map((await ctx.db.query<{ id: string; number: number }>('select id, number from standing_delegations where id = any($1::text[])', [rows.map((r) => r.delegationId)])).map((d) => [d.id, d.number]));
-  return [`${total} routine${total === 1 ? '' : 's'} you may read, newest first:`, ...rows.map((r) => `${ROUTINES}/${r.number}  ${routineState(r)}  ${r.name}  ${triggerText(r)}  hands ${r.handout === 'one' ? 'one item a run' : `up to ${r.pack} items a run`}  on ${DELEGATIONS}/${numbers.get(r.delegationId) ?? '?'}`)];
+  return [`${total} routine${total === 1 ? '' : 's'} you may read, newest first:`, ...rows.map((r) => `${ROUTINES}/${r.number}  ${routineState(r)}  ${r.name}  ${triggerText(r)}  ${actText(r)}  on ${DELEGATIONS}/${numbers.get(r.delegationId) ?? '?'}`)];
 }
 
 /** One routine as text: its terms in a header, its note, its budgets, and how many runs it fired. */
@@ -55,6 +61,7 @@ export async function readRoutine(ctx: AppContext, p: Principal, n: number): Pro
     ...(t.on === 'schedule' ? [`cron: ${JSON.stringify(t.cron)}`, ...(t.query ? [`query: ${JSON.stringify(t.query)}`] : [])] : []),
     `handout: ${r.handout}`,
     ...(r.handout === 'pack' ? [`pack: ${r.pack}`] : []),
+    ...(r.stamp ? [`stamp: ${r.stamp.item}`, `anchor: ${r.stamp.anchor}`, `days: ${r.stamp.days}`] : []),
     `state: ${routineState(r)}`,
     '---',
   ];
@@ -134,6 +141,10 @@ export function inputOfText(text: string): RoutineInput & { readonly state?: str
     ...(str(head['cron']) !== undefined ? { cron: str(head['cron']) } : {}),
     ...(str(head['handout']) !== undefined ? { handout: str(head['handout']) } : {}),
     ...(pack !== undefined ? { pack: Number(pack) } : {}),
+    // The text is the whole routine: with no stamp line it stamps nothing.
+    stamp: str(head['stamp']) ?? null,
+    ...(str(head['anchor']) !== undefined ? { anchor: str(head['anchor']) } : {}),
+    ...(head['days'] !== undefined ? { days: Number(head['days']) } : {}),
     ...(str(head['state']) !== undefined ? { state: str(head['state']) } : {}),
     note: noteOf(body),
   };
@@ -148,12 +159,12 @@ export async function writeRoutine(ctx: AppContext, p: Principal, n: number | un
   if (n === undefined) {
     if (input.state !== undefined && input.state !== 'on') throw badRequest('a new routine starts on; pause it once it is made');
     const r = await makeRoutine(ctx, p, input);
-    return { number: r.number, status: 'created', message: `made ${ROUTINES}/${r.number}: it fires ${triggerText(r)}, and its agent works within ${DELEGATIONS}/${input.delegation}` };
+    return { number: r.number, status: 'created', message: r.stamp ? `made ${ROUTINES}/${r.number}: it fires ${triggerText(r)} and ${actText(r)}, as its agent within ${DELEGATIONS}/${input.delegation}` : `made ${ROUTINES}/${r.number}: it fires ${triggerText(r)}, and its agent works within ${DELEGATIONS}/${input.delegation}` };
   }
   const current = await readRoutine(ctx, p, n);
   const was = header(current.text).head;
   const { head } = header(text);
-  for (const k of FIXED) if (JSON.stringify(was[k]) !== JSON.stringify(head[k])) throw forbidden(`${ROUTINES}/${n}'s ${k} is the hub's to write; change its name, trigger, handout, pack, note, or state`);
+  for (const k of FIXED) if (JSON.stringify(was[k]) !== JSON.stringify(head[k])) throw forbidden(`${ROUTINES}/${n}'s ${k} is the hub's to write; change its name, trigger, handout, pack, stamp, note, or state`);
   const { state, ...terms } = input;
   const before = routineState(current.routine);
   let changed = false;

@@ -3789,6 +3789,18 @@ Pick up whatever starts building.
   runtime starts a session that sends that id as its run and
   `routine:<number>` as its run kind, so every claim, change, and cost
   of the run reads back to the routine.
+- Recurring work is a routine that stamps a plan (VAN-0007), not a
+  recurring item. `stamp: CLOSE-1` names a plan with parts (a starter,
+  usually); `anchor: start` or `end` and `days: 2` say where the copy's
+  dates fall: its start, or end, that many days after the day it fires
+  (0, the default, is that day). When it fires, the hub makes the copy
+  itself, as the routine's agent under the fire's run, with a note
+  naming the routine, and no agent runs; the delegation's policy must
+  let its agent `file`, `split`, `link`, and `status` (the note), or the
+  fire holds back and says why. It fires on `schedule` or an `event`
+  (one copy for each item the event hands it, such as a deal won), never
+  on `delegated`. A paused routine stamps nothing, and a routine written
+  without its `stamp` line stamps no more.
 - `vantage_read routines/3` shows one; `routines/3#runs` lists each run
   it fired, newest first, with its items, its state, and its cost, or
   why it held back. A patch of its header changes its terms, and `state:

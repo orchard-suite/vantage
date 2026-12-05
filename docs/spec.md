@@ -2249,6 +2249,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `starters` setting, set by the `starter` item action), and create lists
   them where people add work. The item page and the `stamp` item action
   do it; the batch route takes both verbs.
+  Recurring work is a routine (VAN-3054) whose act is a stamp: it names
+  a plan and an anchor rule (its start or end, a number of days after
+  the fire), and when it fires the hub stamps the copy as the routine's
+  agent under the fire's run, with a note naming the routine in the same
+  write, and starts no agent run. The delegation's policy holds the
+  copy as it holds any write; a refused stamp holds the fire back with
+  its reason, and a paused routine stamps nothing.
 - **Tasks and projects.** The hub ships a base kind `task` (VAN-0007):
   todo, doing, done, with a `due` date, any move by authors or the
   owner. A space may keep several. Every personal space has one, named

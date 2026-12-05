@@ -7,6 +7,9 @@
  * on its minute. A routine whose agent, or itself, is at its budget holds
  * back, keeps why, and tells the people who answer for it. An event the
  * routine's own agent made never fires it, so a routine never feeds itself.
+ * A routine that stamps a plan (VAN-0007) runs no agent: the hub makes the
+ * copy itself, as the routine's agent under the fire's run, and notes on it
+ * which routine made it.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -25,6 +28,9 @@ import { HANDOUT_RULES, liveRoutines, ROUTINES, routineById, routinesKey, type R
 import { reached, tellReached } from './budget.ts';
 import type { EventData, EventType } from './state.ts';
 import { feedBound } from './feed.ts';
+import { HttpError } from '../http.ts';
+import { dayOf } from '../day.ts';
+import { stamp } from './stamp.ts';
 
 /** How many item events one pass reads. */
 export const FIRE_BATCH = 500;
@@ -88,6 +94,23 @@ async function busy(db: Db, r: Routine, s: Standing, items: readonly EventRow[])
   return out;
 }
 
+const DAY = 86_400_000;
+
+/** Stamps a routine's plan as its agent under the fire's run: the copy's key, or why it was refused. */
+async function stampFor(ctx: AppContext, r: Routine, s: Standing, run: string, agent: string): Promise<{ readonly id: string; readonly key: string } | { readonly held: string }> {
+  const rule = r.stamp!;
+  const as: Principal = { ...(await asAgentPerson(ctx.db, s, agent)), run, background: { kind: 'routine', ref: String(r.number) } };
+  const day = new Date(Date.parse(dayOf()) + rule.days * DAY).toISOString().slice(0, 10);
+  try {
+    const made = await stamp(ctx, as, rule.item, { [rule.anchor]: day, note: `${ROUTINES}/${r.number} (${r.name}) stamped this plan from ${rule.item}.` }, run);
+    const id = (await ctx.db.query<{ id: string }>('select id from items where org_id = $1 and key = $2', [r.orgId, made.key]))[0]!.id;
+    return { id, key: made.key };
+  } catch (e) {
+    if (e instanceof HttpError) return { held: `the stamp of ${rule.item} was refused: ${e.message}` };
+    throw e;
+  }
+}
+
 /** What one fire did: the run it named, or why it held back. */
 export interface Fired {
   readonly routine: number;
@@ -105,10 +128,14 @@ export async function fire(ctx: AppContext, r: Routine, s: Standing, items: read
   const run = `routine-${r.number}-${ulid().toLowerCase()}`;
   const over = await reached(ctx.db, r.orgId, { agentId: s.agentId, routineId: r.id, personId: s.agentUser });
   const agent = (await agentLabels(ctx.db, [s.agentId])).get(s.agentId) ?? 'its agent';
-  const held = over ? (over.whose === 'person' ? `${agent}'s person is at the limit for their agents` : over.whose === 'house' ? "the house is at its cap for agents" : `${over.whose === 'agent' ? agent : `${ROUTINES}/${r.number}`} is at its budget`) : undefined;
+  const limit = over ? (over.whose === 'person' ? `${agent}'s person is at the limit for their agents` : over.whose === 'house' ? "the house is at its cap for agents" : `${over.whose === 'agent' ? agent : `${ROUTINES}/${r.number}`} is at its budget`) : undefined;
+  // A stamp is the fire's whole act: the run's item is the copy it made.
+  const made = r.stamp && !limit ? await stampFor(ctx, r, s, run, agent) : undefined;
+  const held = limit ?? (made && 'held' in made ? made.held : undefined);
+  const handed = made && 'key' in made ? [made] : items;
   await ctx.db.transaction(async (tx) => {
-    await tx.query('insert into routine_fires (id, org_id, routine_id, run, cause, items, held) values ($1, $2, $3, $4, $5, $6, $7)', [ulid(), r.orgId, r.id, run, JSON.stringify(cause), items.map((i) => i.id), held ?? null]);
-    if (held) return;
+    await tx.query('insert into routine_fires (id, org_id, routine_id, run, cause, items, held) values ($1, $2, $3, $4, $5, $6, $7)', [ulid(), r.orgId, r.id, run, JSON.stringify(cause), handed.map((i) => i.id), held ?? null]);
+    if (held || r.stamp) return;
     const subject = `${ROUTINES}/${r.number}`;
     await toOutbox(tx, r.orgId, {
       id: ulid(),
@@ -120,8 +147,8 @@ export async function fire(ctx: AppContext, r: Routine, s: Standing, items: read
     });
   });
   if (over) await tellReached(ctx, r.orgId, [s.agentUser, s.grantedBy], `${agent} under ${ROUTINES}/${r.number}`, over.standing);
-  ctx.log.info('routine.fired', { routine: r.number, run, items: items.length, held: held ?? null });
-  return { routine: r.number, run, items: items.map((i) => i.key), ...(held ? { held } : {}) };
+  ctx.log.info('routine.fired', { routine: r.number, run, items: handed.length, stamped: made && 'key' in made ? made.key : null, held: held ?? null });
+  return { routine: r.number, run, items: handed.map((i) => i.key), ...(held ? { held } : {}) };
 }
 
 /** One pass over the item events since the bookmark: what fired. */

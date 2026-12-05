@@ -34,6 +34,8 @@ export interface StampInput {
   readonly end?: string | undefined;
   /** The copy's title, in place of the plan's. */
   readonly title?: string | undefined;
+  /** A note the copy carries from its first moment, in the same write: who stamped it and why. */
+  readonly note?: string | undefined;
 }
 
 interface Node {
@@ -136,6 +138,7 @@ export async function stamp(ctx: AppContext, p: Principal, ref: string, input: S
       const data: EventData[] = [
         { type: 'created', key: itemKey, number, kindId: f.kind.id, workspaceId: f.kind.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: p.userId, ...(p.agent ? { askerAgent: p.agent.id } : {}), labels, revision: null, bodyId, owner: s.owner, scope: s.scope },
         parent === null ? { type: 'linked', rel: 'came-from', target: s.id } : { type: 'linked', rel: 'part-of', target: ids.get(parent)! },
+        ...(parent === null && input.note ? [{ type: 'noted', text: input.note } as const] : []),
         // The waits among the plan's own parts come along; a wait on anything outside it is the old plan's, not this one's.
         ...s.links.filter((l) => l.rel === 'waits-on' && ids.has(l.target)).map((l): EventData => ({ type: 'linked', rel: 'waits-on', target: ids.get(l.target)! })),
       ];
