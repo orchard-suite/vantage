@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.171.0](https://github.com/orchard-suite/vantage/compare/v4.170.0...v4.171.0) (2026-12-05)
+
+### Features
+
+* **vantage:** a public site passes checks first ([94cb409](https://github.com/orchard-suite/vantage/commit/94cb409d4ff89dccc163a2bd24d0e2d3d1c62813))
+
 ## [4.170.0](https://github.com/orchard-suite/vantage/compare/v4.169.1...v4.170.0) (2026-12-05)
 
 ### Features
