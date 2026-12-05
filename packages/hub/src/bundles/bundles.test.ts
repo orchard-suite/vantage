@@ -7,6 +7,8 @@ import { listDocuments } from '../documents/repo.ts';
 import { bundleReader, documentHidden, readerNarrowing } from '../access/narrowing.ts';
 import { presentIn } from '../indexing/feed.ts';
 import { runBundleNotices } from './notify.ts';
+import { PAGE_HEADER } from '../web/app-paths.ts';
+import type { ViewOf } from '../web/views.ts';
 
 const YAML = `title: Guide Book
 nodes:
@@ -176,7 +178,8 @@ describe('the Library', () => {
     const page = await t.app.request('/bundles/guides', { headers: cyHeaders });
     expect(page.status).toBe(200);
     expect(await page.text()).toContain('Guide Book');
-    expect(await (await t.app.request('/library', { headers: cyHeaders })).text()).toContain('/bundles/guides');
+    const library = (await (await t.app.request('/library', { headers: { ...cyHeaders, [PAGE_HEADER]: '1' } })).json()) as { view: ViewOf<'library'> };
+    expect(library.view.bundles.map((b) => b.slug)).toContain('guides');
     expect(await (await t.app.request('/search?q=sell', { headers: cyHeaders })).text()).toContain('/bundles/guides');
     expect((await t.app.request('/bundles/guides', { headers: (await t.bearer('eve')).headers })).status).toBe(404);
   });

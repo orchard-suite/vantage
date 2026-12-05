@@ -3,6 +3,8 @@ import { beforeAll, describe, expect, test } from 'bun:test';
 import { SAMPLE_YAML, settleModels, testApp, type TestApp } from '../testing.ts';
 import { liftedCrumbs } from './frame.ts';
 import { scopesAbove } from './shell-data.ts';
+import { PAGE_HEADER } from './app-paths.ts';
+import type { PageModel } from './app-page.ts';
 
 /** Every element marked as the current place in the rail and the Spaces panel. */
 function heres(html: string): string[] {
@@ -31,16 +33,23 @@ describe('the frame', () => {
   }, 30_000);
 
   test('a rail place lights its rail button and no row; a page in a space lights its row and no rail button', async () => {
+    // A page the app draws names its place; the app lights the rail from it (app/src/frame/rail.tsx).
+    const drawn: [string, PageModel['place'], string?][] = [
+      ['/', { kind: 'home' }],
+      ['/library', { kind: 'library' }],
+      ['/library?space=beacon', { kind: 'workspace', slug: 'beacon' }, 'docs'],
+    ];
+    for (const [path, place, node] of drawn) {
+      const m = (await (await t.app.request(path, { headers: { ...ada.headers, [PAGE_HEADER]: '1' } })).json()) as PageModel;
+      expect([path, m.place, m.node]).toEqual([path, place, node]);
+    }
     const cases: [string, string][] = [
-      ['/', 'Desk'],
       ['/floor', 'Floor'],
       ['/agents', 'Floor'],
-      ['/library', 'Library'],
       ['/settings', ''],
       ['/w/beacon', 'Room'],
       ['/w/beacon?tab=work&kind=BCN', 'BCN Roadmap 1'],
       ['/w/beacon/records', 'Records BEA 1'],
-      ['/library?space=beacon', 'Docs 1'],
       ['/w/beacon/beacon-map', 'Docs 1'],
       ['/w/beacon/work/BCN-1', 'BCN Roadmap 1'],
       ['/w/beacon/decisions/BEA-3001', 'Records BEA 1'],
@@ -73,7 +82,7 @@ describe('the frame', () => {
     await t.json('/api/v1/me/prefs', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ 'spaces.hidden': { hide: ['beacon'], show: [] } }) });
     await t.json('/api/v1/workspaces', { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID(), ...ada.headers }, body: JSON.stringify({ name: 'Platform' }) });
     await t.json('/api/v1/workspaces/platform/scope', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ scope: 'platform' }) });
-    const html = await page('/library');
+    const html = await page('/settings');
     const panel = html.slice(html.indexOf('<aside class="spaces"'), html.indexOf('</aside>', html.indexOf('<aside class="spaces"')));
     expect(panel).toContain('<a class="nv sp-row sp-head" href="/w/platform" title="Platform">');
     const hidden = panel.slice(panel.indexOf('spx-hidden'));

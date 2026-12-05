@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp, SAMPLE_YAML, type TestApp } from '../testing.ts';
+import { bootOf, testApp, SAMPLE_YAML, type TestApp } from '../testing.ts';
 import { VIEW_AS_COOKIE } from '../auth/view-as.ts';
 
 const ADMIN = { 'x-forwarded-user': 'alpha@example.com' };
@@ -43,8 +43,8 @@ describe('an org admin viewing as someone', () => {
     expect(await slugs(t, viewing)).toEqual(await slugs(t, BETA));
     expect(await slugs(t, viewing)).not.toEqual(await slugs(t, ADMIN));
 
-    const home = await t.app.request('/', { headers: viewing });
-    const html = await home.text();
+    expect(bootOf(await (await t.app.request('/', { headers: viewing })).text()).frame.user.viewing).toMatchObject({ id: ids.beta });
+    const html = await (await t.app.request('/settings', { headers: viewing })).text();
     expect(html).toContain('Viewing as <b>beta@example.com</b>');
     expect(html).toContain('action="/view-as/exit"');
     // Beta is no admin, so the admin console is not theirs.

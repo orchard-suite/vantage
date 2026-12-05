@@ -7,7 +7,6 @@ import { requireWorkspace } from '../authz.ts';
 import { makeRule } from '../jobs/rules.ts';
 import { liveInstalls } from '../jobs/install.ts';
 import { moveDocument } from '../documents/move.ts';
-import { jobsSection } from '../web/desk-jobs.ts';
 import { actCounts, movedAct, openActs, runsSince } from './acts.ts';
 
 async function world() {
@@ -50,12 +49,6 @@ describe('what jobs did for a person', () => {
     expect(await openActs(t.ctx, ada.principal)).toEqual([]);
     const runs = await runsSince(t.ctx, bob.principal);
     expect(runs).toMatchObject([{ run: 'run-1', template: 'day-brief', moved: 2 }]);
-
-    const html = jobsSection({ runs, acts }, Date.now());
-    expect(html).toContain('Done for you');
-    expect(html).toContain('>Undo<');
-    expect(html).toContain('Runs since you last looked');
-    expect(jobsSection({ runs: [], acts: [] }, Date.now())).toBe('');
 
     const salary = acts.find((a) => a.title.includes('Salary'))!;
     // Another person undoes nothing.

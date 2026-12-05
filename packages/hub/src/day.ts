@@ -165,3 +165,13 @@ export function whenText(at: When, today: string = dayOf()): string {
   const h = w.getUTCHours();
   return `${dayText(w.toISOString().slice(0, 10), today)}, ${h % 12 || 12}:${pad(w.getUTCMinutes())} ${h < 12 ? 'AM' : 'PM'} ${r.abbr}`;
 }
+
+/** "3h ago" for recent changes, the date for older ones; the exact time rides in the title. */
+export function updatedLabel(d: Date, now = Date.now()): string {
+  const m = Math.floor((now - d.getTime()) / 60_000);
+  if (m < 1) return 'Updated just now';
+  if (m < 60) return `Updated ${m}m ago`;
+  if (m < 60 * 24) return `Updated ${Math.round(m / 60)}h ago`;
+  if (m < 60 * 24 * 14) return `Updated ${Math.round(m / 1440)}d ago`;
+  return `Updated ${dayOf(d)}`;
+}

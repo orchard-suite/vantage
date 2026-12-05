@@ -13,6 +13,7 @@ import { refOf } from '../decisions/repo.ts';
 import { recordUrl } from '../decisions/read.ts';
 import { fieldHolding } from '../conflicts/records.ts';
 import { STATUS_LABEL } from '../decisions/types.ts';
+import { SURE_STEPS, SURE_WORDS } from '../conflicts/sure.ts';
 import { escapeHtml } from './html.ts';
 import { keyChip } from './grammar.ts';
 import { seal } from './marks.ts';
@@ -31,9 +32,7 @@ export interface FixView {
   readonly links: KeyLinks;
 }
 
-/** How sure the agent is, as words (conflicts/records.ts CONFIDENCE). */
-export const SURE_WORDS: Record<ConflictPick['confidence'], string> = { sure: 'Very sure', leaning: 'Fairly sure', split: 'Unsure' };
-const SURE_STEPS: Record<ConflictPick['confidence'], number> = { split: 1, leaning: 2, sure: 3 };
+export { SURE_WORDS } from '../conflicts/sure.ts';
 
 /** How sure, as three steps and its words. */
 export function sureMeter(confidence: ConflictPick['confidence']): string {

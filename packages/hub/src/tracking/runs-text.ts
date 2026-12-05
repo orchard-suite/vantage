@@ -12,18 +12,14 @@ import type { Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
 import { clockOf, dayText } from '../day.ts';
 import { eventWhat } from './event-text.ts';
+import { tookText } from './took.ts';
+
+export { tookText } from './took.ts';
 import { besideOf, isRun, runsIn, runWhole, whereAddress, whereOf, windowOf, windowPart, type RunLane, type RunsAnswer, type RunWhole, type RunWho, RUNS_PAGE } from './runs.ts';
 
 /** Where the hub draws runs: one scope's or workspace's, or one run. */
 export const runsLink = (ctx: Pick<AppContext, 'config'>, id: string, part?: string): string => `${ctx.config.PUBLIC_URL}/runs/${encodeURIComponent(id)}${part ? `?w=${encodeURIComponent(part)}` : ''}`;
 
-/** A span of time as a person says it: 1 h 30 m, 15 m, under a minute. */
-export function tookText(ms: number): string {
-  const m = Math.round(ms / 60_000);
-  if (m < 1) return 'under a minute';
-  const h = Math.floor(m / 60);
-  return h ? `${h} h${m % 60 ? ` ${m % 60} m` : ''}` : `${m} m`;
-}
 
 /** Who a run acted as: its agent on its machine, for its person. */
 export function whoText(w: RunWho): string {

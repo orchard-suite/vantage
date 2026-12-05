@@ -9,23 +9,23 @@ import { Hono, type MiddlewareHandler } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import type { Principal } from '../auth/principal.ts';
-import type { AgentSetup } from '../agents.ts';
 import { memberWorkspaces } from '../authz.ts';
 import { notFound, unauthorized } from '../http.ts';
-import { BUNDLE_SCRIPT, bundleHtml, bundleModel, libraryBundles } from './bundle-page.ts';
-import { appPage, type FramePlace } from './frame.ts';
-import { FORM_ICON } from './shell-panel.ts';
-import { frameWorkspaces, type HomeUser } from './home.ts';
+import { bundleModel, bundleView, libraryBundles } from './bundle-page.ts';
+import type { FramePlace } from './app-page.ts';
 import { homeDocuments } from './home-data.ts';
 import { workspaceFolders } from './workspace-data.ts';
 import { favoriteList } from '../favorites/list.ts';
+import { favoriteState } from '../favorites/repo.ts';
+import { keepsFavorites } from '../favorites/write.ts';
+import { readerScopes } from './shell-data.ts';
 import { LIBRARY_SCRIPT } from './library.ts';
-import { LIBRARY_PAGE_SCRIPT, libraryBody, libraryQuery } from './library-page.ts';
+import { libraryModel } from './library-page.ts';
+import { libraryQuery, libraryTitle } from './library-model.ts';
 import { searchRows } from './search-page.ts';
 import { searchFilter } from './search-model.ts';
 import { sendPage } from './app-page.ts';
 
-type FrameUserOf = (p: Principal) => Promise<HomeUser & { readonly admin: boolean }>;
 
 /** Where an old home or workspace address goes now, if it is one the Library or search replaced. */
 export function replacedBy(path: string, q: Readonly<Record<string, string | undefined>>): string | undefined {
@@ -53,7 +53,7 @@ export function replacedBy(path: string, q: Readonly<Record<string, string | und
   return undefined;
 }
 
-export function libraryRoutes(ctx: AppContext, frameUser: FrameUserOf, agents: AgentSetup): Hono<HubEnv> {
+export function libraryRoutes(ctx: AppContext): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
   const onward: MiddlewareHandler<HubEnv> = async (c, next) => {
     const to = replacedBy(new URL(c.req.url).pathname, c.req.query());
@@ -71,18 +71,16 @@ export function libraryRoutes(ctx: AppContext, frameUser: FrameUserOf, agents: A
     const query = libraryQuery(c.req.query());
     const here = query.space ? workspaces.find((w) => w.slug === query.space) : undefined;
     const folders = here ? await workspaceFolders(ctx.db, here) : undefined;
-    const user = await frameUser(p);
-    const starredSpaces = user.favorites ? favoriteList(user.favorites, new Set(workspaces.map((w) => w.slug))).map((f) => f.slug) : [];
+    const [scopes, favorites] = await Promise.all([readerScopes(ctx, p.orgId, workspaces), keepsFavorites(p) ? favoriteState(ctx.db, p.orgId, p.userId) : Promise.resolve(undefined)]);
+    const starredSpaces = favorites ? favoriteList(favorites, new Set(workspaces.map((w) => w.slug))).map((f) => f.slug) : [];
     const bundles = here ? [] : await libraryBundles(ctx, p);
-    const { title, body } = libraryBody({ userId: p.userId, admin: p.admin, workspaces, documents, query, nav: user.shell!, starredSpaces, ...(folders ? { folders } : {}), bundles, now: Date.now() });
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
-    const csrf = c.get('csrf');
+    const model = libraryModel({ userId: p.userId, admin: p.admin, workspaces, documents, query, scopes, starredSpaces, ...(folders ? { folders } : {}), bundles });
+    const title = libraryTitle(query, here ? model.spaces.find((s) => s.slug === here.slug) : undefined);
     ctx.log.debug('library.render', { userId: p.userId, documents: documents.length, kind: query.kind ?? null, space: query.space ?? null, show: query.show ?? null });
-    // Narrowed to one space, the Library is that space's Docs: the panel keeps the space open with its Docs tree lit.
+    // Narrowed to one space, the Library is that space's Docs: the panel keeps the space open with its Docs row lit.
     const place: FramePlace = here ? { kind: 'workspace', slug: here.slug } : query.show === 'starred' ? { kind: 'starred' } : query.show === 'shared' ? { kind: 'shared' } : { kind: 'library' };
-    const docs = here ? documents.filter((d) => d.workspaceId === here.id && d.form !== 'kind').map((d) => ({ slug: d.slug, name: d.name, icon: FORM_ICON[d.form] })) : undefined;
     const crumbs = here ? [{ label: 'Docs' }] : [{ label: 'Library', href: '/library' }, ...(title !== 'Library' ? [{ label: title }] : [])];
-    return c.html(appPage({ title, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user, workspaces: spaces, sharedCount: shared, starredCount: starred, place, ...(here ? { node: 'docs' as const } : {}), ...(docs ? { docs } : {}), agents, crumbs, body }, LIBRARY_SCRIPT + LIBRARY_PAGE_SCRIPT));
+    return sendPage(ctx, c, { title, place, ...(here ? { node: 'docs' as const } : {}), crumbs, view: { kind: 'library', ...model } });
   });
 
   // A bundle's page (VAN-3049): what it holds, who reads it, and the reader's acts. The Library lists every bundle.
@@ -92,12 +90,8 @@ export function libraryRoutes(ctx: AppContext, frameUser: FrameUserOf, agents: A
     if (!p) throw unauthorized();
     const m = await bundleModel(ctx, p, c.req.param('bundle'));
     if (!m) throw notFound(`bundle ${c.req.param('bundle')}`);
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
-    const csrf = c.get('csrf');
     ctx.log.debug('bundle.render', { userId: p.userId, bundle: m.b.slug, standing: m.standing, documents: m.documents.length });
-    return c.html(appPage({ title: m.b.name, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'library' }, agents, crumbs: [{ label: 'Library', href: '/library' }, { label: m.b.name }], body: bundleHtml(m) }, BUNDLE_SCRIPT));
+    return sendPage(ctx, c, { title: m.b.name, place: { kind: 'library' }, crumbs: [{ label: 'Library', href: '/library' }, { label: m.b.name }], view: { kind: 'bundle', ...bundleView(m) } });
   });
 
   app.get('/search', async (c) => {

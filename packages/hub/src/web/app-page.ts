@@ -45,6 +45,9 @@ export interface PageAction {
   readonly act?: string;
 }
 
+/** New project, the one primary act of the Desk and a space the reader writes: the create dialog as a project, in that space. */
+export const newProject = (space?: string): PageAction => ({ label: 'New project', icon: 'plus', primary: true, act: space ? `create:project:${space}` : 'create:project' });
+
 /** What a page answers: where it sits in the frame, and its view. */
 export interface PageModel {
   readonly title: string;
@@ -65,13 +68,13 @@ export function wantsModel(c: Context<HubEnv>): boolean {
   return c.req.header(PAGE_HEADER) === '1';
 }
 
-/** Answers a page: its model to the app, or the shell with the model and the frame's inside to a browser. */
-export async function sendPage(ctx: AppContext, c: Context<HubEnv>, model: PageModel): Promise<Response> {
+/** Answers a page: its model to the app, or the shell with the model and the frame's inside to a browser. desk is the Desk's count when the page read it already. */
+export async function sendPage(ctx: AppContext, c: Context<HubEnv>, model: PageModel, desk?: number): Promise<Response> {
   const headers = { [PAGE_HEADER]: '1', vary: PAGE_HEADER, 'cache-control': 'no-store' };
   if (wantsModel(c)) return c.json(model, 200, headers);
   const p = c.get('principal');
   if (!p) throw unauthorized();
-  const frame = await frameModel(ctx, p, c.get('csrf'));
+  const frame = await frameModel(ctx, p, c.get('csrf'), desk);
   const theme = readerTheme(p);
   return c.html(appShellHtml({ title: model.title, nonce: c.get('nonce'), ...(theme === 'light' || theme === 'dark' ? { theme } : {}), boot: { page: model, frame } }), 200, { vary: PAGE_HEADER });
 }

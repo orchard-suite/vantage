@@ -3,8 +3,8 @@ import { describe, expect, test } from 'bun:test';
 import { f, seeded, ticket, who } from '../sources/mirror-kit.ts';
 import { LOAD_MIN, loadOf, loadsOf, loadText } from './load.ts';
 import { mine, mineText } from '../tracking/mine.ts';
-import { deskQueue } from '../desk/queue.ts';
-import { deskBody } from '../web/desk-page.ts';
+import { deskModel } from '../web/desk-routes.ts';
+import type { HomeDocument } from '../web/home-data.ts';
 import { analyticsOf, lensOf, zoomOf } from '../analytics/read.ts';
 import { analyticsText } from '../analytics/text.ts';
 
@@ -45,7 +45,7 @@ describe("a person's load", () => {
     const m = await mine(s.t.ctx, s.ada.principal);
     expect(m.load).toMatchObject({ open: 9, mirrored: 9, over: true });
     expect(mineText(m)).toContain('Your load: 9 open (9 mirrored), none finished in');
-    expect(deskBody({ desk: deskQueue({ mine: m, proposals: new Set(), insights: new Set(), mentions: [], unreported: [], unproven: [], freed: [], names: (x) => x }), mine: m, floor: { working: [], stopped: [], reader: 'u' }, tab: 'all', stage: '', names: (x) => x })).toContain('<p class="dq-load over"');
+    expect(await deskModel(s.t.ctx, s.ada.principal, { workspaces: [], documents: [{ form: 'diagram' } as HomeDocument] })).toMatchObject({ load: { over: true } });
     const z = await zoomOf(s.t.ctx, s.ada.principal, s.mirror);
     const a = await analyticsOf(s.t.ctx, s.ada.principal, z, lensOf(undefined));
     expect(a.load.map((l) => [l.email, l.open, l.over])).toEqual([['ada@example.com', 9, true], ['bob@example.com', 1, false]]);

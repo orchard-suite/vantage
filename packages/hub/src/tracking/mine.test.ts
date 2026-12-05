@@ -1,6 +1,6 @@
 /** A person sees their own work across workspaces, and the Work tab narrows and acts on many items (VAN-3024). */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { pageModel, testApp } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
@@ -79,12 +79,13 @@ describe('my work', () => {
     expect((await t.json('/api/v1/items?watcher=me', { headers: ada.headers })).body['total']).toBe(1);
 
     // A person reads the same on the Desk: the question under Answer, with its rail place lit and the palette's command to it.
-    const page = await (await t.app.request('/?tab=answer', { headers: ada.headers })).text();
-    expect(page).toContain('data-row="item:SW-4"');
-    expect(page).toContain('Bob asks me');
-    expect(page).toContain('waits on your answer');
-    expect(page).toContain('<a class="rb" href="/" data-rail="desk" aria-current="page"');
-    expect(page).toContain('"href":"/?tab=answer"');
+    const page = await pageModel(t, '/?tab=answer', ada.headers, 'desk');
+    const row = page.view.desk.rows.find((r) => r.id === 'item:SW-4');
+    expect(row?.lane).toBe('answer');
+    expect(JSON.stringify(row)).toContain('Bob asks me');
+    expect(JSON.stringify((await pageModel(t, '/?tab=answer&open=item:SW-4', ada.headers, 'desk')).view.stage)).toContain('waits on your answer');
+    expect(page.place).toEqual({ kind: 'home' });
+    expect(page.view.tab).toBe('answer');
   });
 
   test('reads what waits on a person in the same number of queries however many items name them', async () => {

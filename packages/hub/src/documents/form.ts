@@ -4,17 +4,9 @@
  */
 import type { Document, Model } from '@vantage/model';
 import { docText, parseDeck, type AssetSource } from '@vantage/render';
+import type { DocumentForm } from './form-words.ts';
 
-export type DocumentForm = 'diagram' | 'pages' | 'deck' | 'roadmap' | 'style' | 'kind';
-
-/** Every form a workspace lists among its documents, in order, with the heading of its section. A kind's definition is setup, listed under Settings (VAN-3068). */
-export const FORMS: readonly (readonly [DocumentForm, string])[] = [
-  ['diagram', 'Diagrams'],
-  ['pages', 'Pages'],
-  ['deck', 'Decks'],
-  ['roadmap', 'Roadmaps'],
-  ['style', 'Styles'],
-];
+export { FORMS, partsLabel, type DocumentForm } from './form-words.ts';
 
 /** A picture of the model: any view but a page of prose, a deck, or a roadmap. */
 function isPicture(kind: string): boolean {
@@ -49,13 +41,4 @@ export function documentParts(model: Model | undefined, form: DocumentForm, asse
     if (text !== undefined) slides += parseDeck(text, () => undefined).slides.length;
   }
   return slides;
-}
-
-/** What a card says a document holds: "35 slides", "1 page", "12 views". */
-export function partsLabel(form: DocumentForm, parts: number | null | undefined): string {
-  if (form === 'roadmap') return 'Roadmap';
-  if (form === 'kind') return 'Kind of work';
-  if (form === 'style') return 'Style';
-  const word = form === 'deck' ? 'slide' : form === 'pages' ? 'page' : 'view';
-  return parts === null || parts === undefined ? '' : `${parts} ${word}${parts === 1 ? '' : 's'}`;
 }

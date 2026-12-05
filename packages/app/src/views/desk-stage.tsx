@@ -1,0 +1,277 @@
+/**
+ * The Desk's review stage (VAN-5017): the open row on what it changes,
+ * who asks and since when, why it sits where it does, how it got here, the
+ * note box, and its acts in one bar. An act sends its call once with its
+ * own key until it fails. On a desktop, a approves, d declines or sends
+ * back, n rules a conflict not one, r goes to the note, and Enter opens
+ * the full page; none of them fires while the reader types.
+ */
+import { useEffect, useRef, useState } from 'react';
+import type { Act, HistoryView, StageAt, StageView } from '../../../hub/src/web/desk-stage-model.ts';
+import { VERB, actBody, noteLabel, openWord, tickLabel } from '../../../hub/src/web/desk-stage-model.ts';
+import { lookOf } from '../../../hub/src/web/desk-model.ts';
+import type { DeskRow } from '../../../hub/src/desk/queue.ts';
+import { LANE_WORD, daysTo } from '../../../hub/src/desk/words.ts';
+import { calendarDay, dayOf, whenText } from '../../../hub/src/day.ts';
+import { tookText } from '../../../hub/src/tracking/took.ts';
+import { money, runHref, shortWhen } from '../../../hub/src/floor/words.ts';
+import { send } from '../lib/api.ts';
+import { navigate } from '../lib/router.ts';
+import { Icon } from '../kit/icon.tsx';
+import { KeyChip } from '../kit/marks.tsx';
+import { Ago, AskerLine, DeskGlyph } from './desk-marks.tsx';
+import { StageBody } from './desk-stage-body.tsx';
+
+const KEYS: Record<NonNullable<Act['key']>, string> = { a: 'A', d: 'D', n: 'N' };
+const cap = (w: string): string => w.charAt(0).toUpperCase() + w.slice(1);
+
+/** Whether a key press belongs to a field the reader types in. */
+export const typing = (t: EventTarget | null): boolean => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+
+/** The stats and the chain from the reader's act to the milestone, or nothing when acting frees nothing. */
+function Why({ r }: { readonly r: DeskRow }) {
+  const w = r.weight;
+  if (!w.frees && !w.milestone) return null;
+  const now = Date.now();
+  const due = w.milestone ? daysTo(w.milestone.date, now) : null;
+  const act = r.form === 'question' || r.form === 'mention' ? 'you answer' : 'you act';
+  const stats: [string, string, string][] = [
+    [String(w.frees), w.frees === 1 ? 'item' : 'items', `free up when ${act}`],
+    ...(w.urgency ? [[cap(w.urgency), '', 'the most urgent of them'] as [string, string, string]] : []),
+    ...(w.milestone && due ? [[String(Math.abs(due.n)), due.n < 0 ? (due.n === -1 ? 'day late' : 'days late') : due.n === 1 ? 'day' : 'days', `to ${w.milestone.title}, ${calendarDay(w.milestone.date, dayOf(now))}`] as [string, string, string]] : []),
+  ];
+  return (
+    <section className="sg-moves" aria-label="Why it is here">
+      <h3 className="sg-h">Why it is here</h3>
+      <div className="sg-stats" style={{ ['--n' as string]: stats.length }}>
+        {stats.map(([big, unit, line]) => (
+          <div key={line} className="sg-stat">
+            <b>
+              {big}
+              {unit ? <em>{unit}</em> : null}
+            </b>
+            <span>{line}</span>
+          </div>
+        ))}
+      </div>
+      <h3 className="sg-h">What it frees</h3>
+      <ol className="sg-chain">
+        <li className="you">
+          <i aria-hidden="true" />
+          <span className="sg-cx">
+            <span>{cap(act)}</span>
+          </span>
+          <span className="sg-cm">now</span>
+        </li>
+        <li className="self">
+          <i aria-hidden="true" />
+          <span className="sg-cx">
+            <KeyChip k={r.key} {...(r.keyHref ? { href: r.keyHref } : {})} />
+            <span>{r.title}</span>
+          </span>
+        </li>
+        {w.freed.map((f) => (
+          <li key={f.key} className={f.depth > 1 ? 'in' : ''}>
+            <i aria-hidden="true" />
+            <span className="sg-cx">
+              <KeyChip k={f.key} href={f.url} />
+              <span>{f.title}</span>
+            </span>
+            {f.urgency ? <span className="sg-cm">{cap(f.urgency)}</span> : null}
+          </li>
+        ))}
+        {w.frees > w.freed.length ? (
+          <li className="in">
+            <i aria-hidden="true" />
+            <span className="sg-cx">
+              <span>{`and ${w.frees - w.freed.length} more`}</span>
+            </span>
+          </li>
+        ) : null}
+        {w.milestone && due ? (
+          <li className="ms">
+            <i aria-hidden="true" />
+            <span className="sg-cx">
+              <KeyChip k={w.milestone.key} href={w.milestone.url} />
+              <span>{w.milestone.title}</span>
+            </span>
+            <span className="sg-cm">{`${calendarDay(w.milestone.date, dayOf(now))}, ${due.text === 'today' ? 'today' : due.n < 0 ? due.text : `in ${due.text}`}`}</span>
+          </li>
+        ) : null}
+      </ol>
+    </section>
+  );
+}
+
+/** How it got here: the run that acted on the item, folded, with its steps, time, and spend, and each step in order. */
+function History({ h }: { readonly h: HistoryView | null }) {
+  if (!h) return null;
+  const facts = [`${h.steps} step${h.steps === 1 ? '' : 's'}`, tookText(h.ms), ...(h.spend ? [`${money(h.spend.amount, h.spend.currency)} spent`] : [])];
+  return (
+    <details className="sg-how">
+      <summary>
+        <Icon name="right" size={12} />
+        <b>How it got here</b>
+        {facts.map((f) => (
+          <span key={f}>{f}</span>
+        ))}
+      </summary>
+      <ol className="sg-steps">
+        {h.events.map((e, i) => (
+          <li key={i}>
+            <span className="sg-n">{i + 1}</span>
+            <span className="sg-step">
+              <KeyChip k={e.key} /> {e.what}
+            </span>
+            <time dateTime={e.at} title={whenText(e.at)}>
+              {shortWhen(e.at)}
+            </time>
+          </li>
+        ))}
+      </ol>
+      {h.steps > h.events.length ? (
+        <p className="sg-meta">
+          <span>{`${h.steps - h.events.length} more steps on the run's page`}</span>
+        </p>
+      ) : null}
+      <p className="sg-meta">
+        <a className="link" href={runHref(h.id)}>{`Open ${h.name}`}</a>
+      </p>
+    </details>
+  );
+}
+
+/** The cards a proposal's tick may keep. */
+const tickable = (s: StageView): readonly string[] => (s.form === 'proposal' && s.acts.some((a) => a.ticks) ? s.cards.map((c) => c.id) : []);
+
+function Stage({ s, at, of, onDone }: { readonly s: StageView; readonly at: number; readonly of: number; readonly onDone: () => void }) {
+  const r = s.row;
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const all = tickable(s);
+  const [on, setOn] = useState<ReadonlySet<string>>(() => new Set(all));
+  const keys = useRef(new Map<Act, string>());
+  const noteRef = useRef<HTMLTextAreaElement>(null);
+  const box = noteLabel(s);
+  const look = lookOf(r);
+
+  const run = (a: Act): void => {
+    const words = noteRef.current?.value.trim() ?? '';
+    if (a.needsNote && !words) {
+      setErr(/answer|reply/i.test(a.label) ? 'Write your answer first.' : 'Say why first, in the note.');
+      noteRef.current?.focus();
+      return;
+    }
+    const key = keys.current.get(a) ?? crypto.randomUUID();
+    keys.current.set(a, key);
+    setBusy(true);
+    setErr(null);
+    send<{ readonly state?: string; readonly message?: string }>('POST', a.api, actBody(a, words, [...on], all.length), { 'idempotency-key': key })
+      .then((j) => {
+        if (j?.state === 'failed') throw new Error(j.message || 'It did not go through.');
+        onDone();
+      })
+      .catch((e: Error) => {
+        keys.current.delete(a);
+        setBusy(false);
+        setErr(e.message);
+      });
+  };
+
+  // The keys reach the stage's acts from anywhere on the page, unless the reader types or a dialog is open.
+  const runRef = useRef(run);
+  runRef.current = run;
+  useEffect(() => {
+    const press = (e: KeyboardEvent): void => {
+      if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || document.querySelector('dialog[open]')) return;
+      if (e.key === 'a' || e.key === 'd' || e.key === 'n') {
+        const a = s.acts.find((x) => x.key === e.key);
+        if (a && !busy && !(a.ticks && !on.size)) {
+          e.preventDefault();
+          runRef.current(a);
+        }
+      } else if (e.key === 'r' && noteRef.current) {
+        e.preventDefault();
+        noteRef.current.focus();
+      } else if (e.key === 'Enter' && !(e.target instanceof Element && e.target.closest('a,button'))) {
+        e.preventDefault();
+        navigate(r.href);
+      }
+    };
+    document.addEventListener('keydown', press);
+    return () => document.removeEventListener('keydown', press);
+  }, [s, busy, on, r.href]);
+
+  const title = s.form === 'record' ? s.lead : s.form === 'question' ? s.question : r.title;
+  return (
+    <article className="stage" aria-label={`${LANE_WORD[r.lane]}: ${r.title}`}>
+      <header className="sg-head">
+        <span className="sg-by">
+          <AskerLine a={s.form === 'question' ? s.by : r.who} />
+          <span>{VERB[r.form]}</span>
+          <Ago at={s.form === 'question' ? s.at : r.at} />
+        </span>
+        <span className="sg-key">
+          <KeyChip k={r.key} {...(r.keyHref ? { href: r.keyHref } : {})} />
+          {r.also ? (
+            <>
+              <span>and</span>
+              <KeyChip k={r.also.key} {...(r.also.href ? { href: r.also.href } : {})} />
+            </>
+          ) : null}
+        </span>
+        <span className="sg-of">
+          {at} of {of}
+        </span>
+      </header>
+      <p className={`sg-state t-${look.tone}`}>
+        <DeskGlyph g={look.glyph} tone={look.tone} size={14} />
+        <span>{look.word}</span>
+      </p>
+      <h2 className="sg-title">{title}</h2>
+      <StageBody s={s} ticks={{ on, set: (id, v) => setOn((o) => (v ? new Set([...o, id]) : new Set([...o].filter((x) => x !== id)))) }} />
+      <Why r={r} />
+      {'item' in s ? <History h={s.item.history} /> : null}
+      {box ? (
+        <label className="sg-note">
+          <span className="sg-nl">{box.label}</span>
+          <textarea ref={noteRef} className="field" rows={3} maxLength={4000} placeholder={box.placeholder} />
+        </label>
+      ) : null}
+      <div className="sg-bar">
+        {s.acts.map((a) => (
+          <button key={a.label} type="button" className={`btn${a.primary ? ' primary' : ''}`} disabled={busy || Boolean(a.ticks && !on.size)} onClick={() => run(a)}>
+            <Icon name={a.icon} size={14} />
+            <span className="lbl">{a.ticks ? tickLabel(on.size, all.length) : a.label}</span>
+            {a.key ? <kbd>{KEYS[a.key]}</kbd> : null}
+          </button>
+        ))}
+        <a className="btn" href={r.href}>
+          <Icon name="out" size={14} />
+          <span className="lbl">{openWord(r)}</span>
+          <kbd>Enter</kbd>
+        </a>
+        <span className="sg-keys">J / K next</span>
+      </div>
+      {err ? (
+        <p className="sg-err" role="alert">
+          {err}
+        </p>
+      ) : null}
+    </article>
+  );
+}
+
+/** The stage for the open row, or the line that says all is clear, or that the row stopped waiting. */
+export function DeskStage({ at, onDone }: { readonly at: StageAt; readonly onDone: () => void }) {
+  if ('empty' in at)
+    return (
+      <article className="stage sg-empty">
+        <h2 className="sg-title">{at.gone ? 'This no longer waits on you.' : 'All clear.'}</h2>
+        <p className="sg-meta">
+          <span>{at.gone ? 'Someone answered it, or it moved. Pick another row.' : 'Nothing waits on you. Your agents keep working on the Floor.'}</span>
+        </p>
+      </article>
+    );
+  return <Stage key={at.stage.row.id} s={at.stage} at={at.at} of={at.of} onDone={onDone} />;
+}

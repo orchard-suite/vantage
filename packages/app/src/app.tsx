@@ -5,7 +5,7 @@
  * comes. An address the app cannot draw opens in full. The reader's own
  * stream reads the page and the frame again when something of theirs moves.
  */
-import { Component, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PageModel } from '../../hub/src/web/app-page.ts';
 import { createSpaces } from '../../hub/src/web/create-model.ts';
@@ -23,6 +23,7 @@ import { Palette, type PaletteAct } from './frame/palette.tsx';
 import { Create, type CreateAs, type CreateOpen } from './frame/create.tsx';
 import { HoverCards } from './kit/hover-card.tsx';
 import { PageView } from './views/index.tsx';
+import { ActsContext, Toast, useToast, type Acts } from './lib/acts.tsx';
 
 /** How long the app waits after a word on the reader's stream before it reads again, so a burst reads once. */
 const SETTLE_MS = 300;
@@ -206,6 +207,19 @@ export function App() {
     [model, client, href],
   );
 
+  const toast = useToast();
+  const acts = useMemo<Acts>(
+    () => ({
+      act,
+      say: toast.say,
+      refresh: async () => {
+        await client.invalidateQueries({ queryKey: ['page'] });
+        await refreshFrame(client);
+      },
+    }),
+    [act, toast.say, client],
+  );
+
   const paletteAct = (a: PaletteAct): void => {
     if (a === 'panel') togglePanel();
     else if (a === 'theme') {
@@ -269,7 +283,9 @@ export function App() {
               <Refusal status={fetched.status} message={fetched.message} />
             ) : model ? (
               <PageBoundary key={drawn} kind={model.view.kind}>
-                <PageView view={model.view} />
+                <ActsContext.Provider value={acts}>
+                  <PageView view={model.view} />
+                </ActsContext.Provider>
               </PageBoundary>
             ) : null}
           </main>
@@ -279,6 +295,7 @@ export function App() {
       <Palette open={palette !== null} start={palette ?? ''} onClose={() => setPalette(null)} onAct={paletteAct} />
       <Create spaces={spaces} makesSpaces={frame.user.makesWorkspaces} open={create} onClose={() => setCreate(null)} />
       <HoverCards />
+      <Toast text={toast.text} />
     </>
   );
 }

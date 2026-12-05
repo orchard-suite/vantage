@@ -1,6 +1,6 @@
 /** A person's restricted area (VAN-2023): an admin turns it on, only its person opens it, nothing in it leaves, and an agent run that reads it writes nowhere else. */
 import { describe, expect, test } from 'bun:test';
-import { SAMPLE_YAML, testApp } from '../testing.ts';
+import { pageModel, SAMPLE_YAML, testApp } from '../testing.ts';
 import { accessibleWorkspaces, memberWorkspaces, requireWorkspace } from '../authz.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { HttpError } from '../http.ts';
@@ -70,8 +70,6 @@ describe('restricted areas', () => {
     const panel = async (path: string): Promise<string> => /<aside class="spaces"[\s\S]*?<\/aside>/.exec(await (await t.app.request(path, { headers: bob.headers })).text())?.[0] ?? '';
     expect(await panel(`/w/${slug}`)).toContain(`href="/w/${slug}"`);
     expect(await panel(`/w/${home}`)).toContain(`href="/w/${slug}"`);
-    expect(await panel('/library')).not.toContain(`href="/w/${slug}"`);
-    expect(await panel('/library')).toContain(`href="/w/${home}"`);
     // Journal is a line of the space beside Room, never under More.
     const open = await panel(`/w/${home}`);
     const journal = open.indexOf(`href="/w/${home}?tab=journal"`);
@@ -164,7 +162,8 @@ describe('restricted areas', () => {
     expect(await readPage(t.ctx, (await headVersion(t.ctx.db, doc))!, 'pages/report.md')).toBe(page);
     expect((await t.ctx.db.query("select 1 as x from audit where what = 'document.open-copy'")).length).toBe(1);
     // Its own library card offers the copy; its home's cards do not.
-    expect(await (await t.app.request(`/library?space=${slug}`, { headers: bob.headers })).text()).toContain('data-open-copy="');
-    expect(await (await t.app.request(`/library?space=${home}`, { headers: bob.headers })).text()).not.toContain('data-open-copy="');
+    const restricted = async (space: string) => (await pageModel(t, `/library?space=${space}`, bob.headers, 'library')).view.spaces.find((w) => w.slug === space)?.restricted;
+    expect(await restricted(slug)).toBe(true);
+    expect(await restricted(home)).toBe(false);
   });
 });

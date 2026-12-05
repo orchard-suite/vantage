@@ -7,7 +7,6 @@ import { FAVICON, VIEWPORT } from '@vantage/render';
 import { shellCss } from './look.ts';
 import { HUB_VERSION } from '../version.ts';
 import { INSTALL_TAGS } from './install.ts';
-import { dayOf } from '../day.ts';
 
 export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -37,15 +36,6 @@ export function snippetHtml(headline: string): string {
   return escapeHtml(headline).replace(/&lt;b&gt;/g, '<mark>').replace(/&lt;\/b&gt;/g, '</mark>');
 }
 
-/** "3h ago" for recent changes, the date for older ones; the exact time rides in the title. */
-export function updatedLabel(d: Date, now = Date.now()): string {
-  const m = Math.floor((now - d.getTime()) / 60_000);
-  if (m < 1) return 'Updated just now';
-  if (m < 60) return `Updated ${m}m ago`;
-  if (m < 60 * 24) return `Updated ${Math.round(m / 60)}h ago`;
-  if (m < 60 * 24 * 14) return `Updated ${Math.round(m / 1440)}d ago`;
-  return `Updated ${dayOf(d)}`;
-}
 
 /** The line every viewer page runs first: it pins `?file=` so the viewer's own /api/bundle and /api/events calls name the document. */
 export function viewerBoot(file: string): string {

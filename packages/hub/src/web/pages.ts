@@ -16,10 +16,9 @@ import type { Principal } from '../auth/principal.ts';
 import { adminRoutes } from './admin-routes.ts';
 import { SETTINGS_TABS, settingsRoutes } from './settings-routes.ts';
 import { readPrefs } from '../prefs/repo.ts';
-import { emptySpaceHtml, firstRun, spaceEmpty, welcomeHtml } from './first-run.ts';
+import { emptySpaceHtml, firstRun, spaceEmpty } from './first-run.ts';
 import { headVersion } from '../documents/repo.ts';
 import { embedHtml, messageHtml, passcodeHtml, viewerHtml } from './html.ts';
-import { homeHtml } from './home.ts';
 import { readerIdentity, homeDocuments, thumbnailArtifacts, type HomeDocument } from './home-data.ts';
 import type { FramePlace, PageAction } from './frame.ts';
 import type { HomeUser } from './home.ts';
@@ -39,12 +38,12 @@ import { appPage } from './frame.ts';
 import type { Viewing } from './view-as-banner.ts';
 import { viewablePeople } from '../auth/view-as.ts';
 import { frameWorkspaces } from './home.ts';
-import { spaceName } from './library.ts';
+import { isMine, spaceName } from './library.ts';
 import { workspaceHtml, type WorkspaceTab } from './workspace.ts';
 import { importHtml } from './import-page.ts';
 import { newDiagramHtml } from './new-page.ts';
 import { allowance } from '../revise/limits.ts';
-import { starter, starterPicture } from './starters.ts';
+import { startExamples, starter, starterPicture } from './starters.ts';
 import { workspaceMembers } from './workspace-data.ts';
 import { kitHtml } from './kit.ts';
 import { libraryRoutes } from './library-routes.ts';
@@ -62,7 +61,8 @@ import { openWork } from '../desk/held.ts';
 import { spacePages, recordsHref, recordListOrder } from './space-routes.ts';
 import { recordSteps, stepsMark, STEP_SCRIPT } from './records-page.ts';
 import { personNotifications } from '../notify/notify.ts';
-import { deskPage, deskRoutes } from './desk-routes.ts';
+import { deskModel, deskRoutes } from './desk-routes.ts';
+import { newProject, sendPage } from './app-page.ts';
 import { apiHtml } from './api-page.ts';
 import { API_VERSION } from '../api/index.ts';
 import type { RouteDoc } from '../api/openapi.ts';
@@ -111,7 +111,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   const viewing = async (p: Principal, by: string): Promise<Viewing> => ({ id: p.userId, ...(await readerIdentity(ctx.db, p)), people: await viewablePeople(ctx.db, p.orgId, by) });
 
   // The Library and search come first: they send the old addresses they replace on before the home and workspace pages draw.
-  app.route('/', libraryRoutes(ctx, frameUser, agents));
+  app.route('/', libraryRoutes(ctx));
 
   app.get('/', async (c) => {
     const p = c.get('principal');
@@ -130,23 +130,16 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     }
     // Mentions are the Desk's now: the ones that ask something wait under Answer, the rest under Mentioned.
     if (show === 'mentions') return c.redirect('/?tab=mentioned', 301);
-    const place: FramePlace = { kind: 'home' };
-    const csrf = c.get('csrf');
-    const desk = await deskPage(ctx, p, { nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: (desk) => frameUser(p, desk), workspaces, documents, agents, ...(c.req.query('tab') ? { tab: c.req.query('tab')! } : {}), ...(c.req.query('open') ? { open: c.req.query('open')! } : {}) });
-    if (desk) return c.html(desk);
+    const desk = await deskModel(ctx, p, { workspaces, documents, tab: c.req.query('tab'), open: c.req.query('open') });
+    if (desk) return sendPage(ctx, c, { title: desk.desk.counts.all ? `Desk (${desk.desk.counts.all})` : 'Desk', place: { kind: 'home' }, crumbs: [{ label: 'Desk' }], actions: [newProject()], view: { kind: 'desk', ...desk } }, desk.desk.counts.all);
     // A first run, with nothing on the Desk and nowhere to work yet, meets the Welcome instead (first-run.ts).
     const holds = { mine: await openWork(ctx, p), told: await personNotifications(ctx, p.userId, 20), mentions: await listMentions(ctx, p) };
-    if (firstRun(workspaces, documents, holds, prefs['welcome.seen'])) return c.html(welcomeHtml({ nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces, documents, agents }));
-    ctx.log.debug('shell.render', { userId: p.userId, workspaces: workspaces.length, documents: documents.length, place: place.kind });
-    return c.html(homeHtml({
-      nonce: c.get('nonce'),
-      ...(csrf ? { csrf } : {}),
-      user: await frameUser(p),
-      workspaces,
-      documents,
-      place,
-      agents,
-    }));
+    const own = workspaces.find((w) => isMine(w, p.userId));
+    if (firstRun(workspaces, documents, holds, prefs['welcome.seen'])) return sendPage(ctx, c, { title: 'Welcome', place: { kind: 'home' }, crumbs: [{ label: 'Welcome' }], view: { kind: 'welcome', ...(own ? { own: own.slug } : {}) } });
+    ctx.log.debug('shell.render', { userId: p.userId, workspaces: workspaces.length, documents: documents.length, place: 'home' });
+    const writable = workspaces.filter((w) => w.role === 'author');
+    const first = writable.find((w) => isMine(w, p.userId)) ?? writable[0];
+    return sendPage(ctx, c, { title: 'Vantage', place: { kind: 'home' }, actions: [newProject()], view: { kind: 'start', ...(first ? { own: first.slug } : {}), examples: first ? startExamples() : [] } });
   });
 
   app.get('/w/:workspace', async (c) => {
@@ -268,7 +261,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.route('/', conflictRoutes(ctx, frameUser, agents));
   app.route('/', governanceRoutes(ctx, frameUser, agents));
   app.route('/', homesRoutes(ctx, frameUser, agents));
-  app.route('/', deskRoutes(ctx));
+  app.route('/', deskRoutes());
 
   app.get('/import/:workspace', async (c) => {
     const p = c.get('principal');

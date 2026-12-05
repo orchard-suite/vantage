@@ -1,6 +1,6 @@
 /** The organization's default preferences, the time zone and week start, the rail's badges, the limits on agents, and the Overview's health. */
 import { describe, expect, test } from 'bun:test';
-import { settleModels, testApp } from '../testing.ts';
+import { bootOf, settleModels, testApp } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import { createToken } from '../auth/tokens.ts';
 import { readLayered } from '../prefs/repo.ts';
@@ -100,10 +100,9 @@ describe('the Desk badge', () => {
     await call(bob.headers, 'POST', '/registries/SHOP/decisions', { title: 'Prices are cached', status: 'proposed', category: 3, decidedOn: '2026-11-20', context: 'Why.', decision: 'Prices are cached for a day.', consequences: 'What follows.' });
     const browser = { 'x-forwarded-user': 'ada', 'x-forwarded-email': 'ada@example.com' };
     const both = async (): Promise<[number, number]> => {
-      const page = await html(t, '/', browser);
-      const desk = Number(/<h1><b data-count="all">(\d+)<\/b>/.exec(page)?.[1] ?? '0');
-      const badge = Number(/<span class="rb-badge" aria-label="(\d+) wait on you">/.exec(page)?.[1] ?? '0');
-      return [desk, badge];
+      const { page, frame } = bootOf(await html(t, '/', browser));
+      if (page.view.kind !== 'desk') throw new Error(`the home page drew ${page.view.kind}`);
+      return [page.view.desk.counts.all, frame.shell.badges.desk];
     };
     // A first read, with no row yet, reads the sources; the worker builds the row for the next.
     const [desk, badge] = await both();
@@ -117,7 +116,7 @@ describe('the Desk badge', () => {
     expect(after).toBe(desk + 1);
     expect(badgeAfter).toBe(after);
     // Another page reads the same row; another person's change shows once the worker folds it.
-    const railOn = async (path: string): Promise<number> => Number(/<span class="rb-badge" aria-label="(\d+) wait on you">/.exec(await html(t, path, browser))?.[1] ?? '0');
+    const railOn = async (path: string): Promise<number> => bootOf(await html(t, path, browser)).frame.shell.badges.desk;
     expect(await railOn('/library')).toBe(after);
     await ask('Warm the plates', 'SW-3');
     expect(await railOn('/library')).toBe(after);

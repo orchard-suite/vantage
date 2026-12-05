@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { SAMPLE_YAML, testApp, type TestApp } from '../testing.ts';
+import { pageModel, SAMPLE_YAML, testApp, type TestApp } from '../testing.ts';
+import { narrowed } from '../web/library-model.ts';
 
 type Auth = Awaited<ReturnType<TestApp['bearer']>>;
 
@@ -21,12 +22,11 @@ describe('library', () => {
 
   test('a star is the reader\'s own and shows in the Library', async () => {
     expect((await t.app.request(`/api/v1/documents/${docId}/star`, { method: 'PUT', headers: ann.headers })).status).toBe(204);
-    const starred = await (await t.app.request('/library?show=starred', { headers: ann.headers })).text();
-    expect(starred).toContain('aria-pressed="true"');
-    expect(starred).toContain('Sample');
+    const starred = narrowed((await pageModel(t, '/library?show=starred', ann.headers, 'library')).view);
+    expect(starred.map((d) => [d.name, d.starred])).toEqual([['Sample', true]]);
     expect((await t.app.request(`/api/v1/documents/${docId}/star`, { method: 'PUT', headers: bob.headers })).status).toBe(403);
     expect((await t.app.request(`/api/v1/documents/${docId}/star`, { method: 'DELETE', headers: ann.headers })).status).toBe(204);
-    expect(await (await t.app.request('/library?show=starred', { headers: ann.headers })).text()).toContain('No starred documents here.');
+    expect(narrowed((await pageModel(t, '/library?show=starred', ann.headers, 'library')).view)).toEqual([]);
   });
 
   test('folders hold diagrams, refuse a second name, and leave them behind when removed', async () => {
@@ -37,9 +37,10 @@ describe('library', () => {
     expect((await t.json(`/api/v1/documents/${docId}/folder`, { method: 'PUT', headers: ann.headers, body: JSON.stringify({ folderId: id }) })).status).toBe(200);
     const list = await t.json('/api/v1/workspaces/platform/folders', { headers: ann.headers });
     expect(list.body['folders']).toMatchObject([{ id, name: 'Networks', documents: 1 }]);
-    const page = await (await t.app.request(`/library?space=platform&folder=${id}`, { headers: ann.headers })).text();
-    expect(page).toContain('Remove folder');
-    expect(page).toContain(`data-folder="${id}" aria-current="true"`);
+    const page = (await pageModel(t, `/library?space=platform&folder=${id}`, ann.headers, 'library')).view;
+    expect(page.query.folder).toBe(id);
+    expect(page.folders?.map((f) => f.id)).toEqual([id]);
+    expect(narrowed(page).map((d) => d.folderId)).toEqual([id]);
     expect((await t.app.request(`/api/v1/workspaces/platform/folders/${id}`, { method: 'DELETE', headers: ann.headers })).status).toBe(204);
     const docs = await t.ctx.db.query<{ folder_id: string | null }>('select folder_id from documents where id = $1', [docId]);
     expect(docs[0]!.folder_id).toBeNull();

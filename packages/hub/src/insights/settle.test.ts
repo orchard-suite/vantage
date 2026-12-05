@@ -1,6 +1,6 @@
 /** A stale-reference card as a person meets it (VAN-3072): plain words, grouped on the Desk, two acts on the row and in the pane, and the same facts and acts for an agent as text. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { pageModel, testApp } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { findItem } from '../tracking/access.ts';
@@ -34,18 +34,19 @@ async function seeded() {
   const page = async (path: string): Promise<string> => (await t.app.request(path, { headers: ada.headers })).text();
   const settle = (key: string, body: unknown) => t.json(`/api/v1/insights/${key}/settle`, { method: 'POST', headers: ada.headers, body: JSON.stringify(body) });
   const record = async (ref: string): Promise<Decision> => (await t.json(`/api/v1/decisions/${ref}`, { headers: ada.headers })).body['decision'] as Decision;
-  return { t, ada, ws, page, settle, record };
+  /** The Desk's model, as the app reads it. */
+  const desk = async () => (await pageModel(t, '/', ada.headers, 'desk')).view;
+  return { t, ada, ws, page, desk, settle, record };
 }
 
 describe('stale-reference cards for a person', () => {
   test('one Desk row per workspace opens them one by one; the pane reads in plain words with the two acts; each act ends its card', async () => {
-    const { t, ada, ws, page, settle, record } = await seeded();
+    const { t, ada, ws, page, desk, settle, record } = await seeded();
     expect((await runDetectors(t.ctx, ada.principal.orgId, 'event')).raised).toEqual(['INS-1', 'INS-2']);
 
-    const home = await page('/');
-    expect(home).toContain('2 records link to things that changed since they were written.');
-    expect(home).toContain('data-row="stale:INS-1"');
-    expect(home).not.toContain('your turn: dismiss');
+    const home = await desk();
+    expect(home.desk.rows.find((r) => r.id === 'stale:INS-1')?.title).toBe('2 records link to things that changed since they were written.');
+    expect(JSON.stringify(home)).not.toContain('your turn: dismiss');
 
     const pane = await page(`/w/${ws}/work/INS-1?pane=1`);
     expect(pane).toContain('ARC-3002 still points to ARC-3001, which ARC-3004 replaced');
@@ -74,7 +75,7 @@ describe('stale-reference cards for a person', () => {
     expect((await findItem(t.ctx, ada.principal, 'INS-1')).item.state).toBe('acted');
 
     // The one card left shows on its own row, with its acts.
-    const one = await page('/');
+    const one = JSON.stringify(await desk());
     expect(one).not.toContain('old links in records');
     expect(one).toContain('ARC-3003 still points to ARC-3001, which ARC-3004 replaced');
     expect(one).toContain('/api/v1/insights/INS-2/settle');

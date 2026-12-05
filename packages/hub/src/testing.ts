@@ -31,6 +31,10 @@ import { measuredBlob, measuredDb, measuredFetch, measuredRender } from './load/
 import { follow } from './models/model.ts';
 import { MODELS } from './models/models.ts';
 import { buildDesks, markMoved } from './models/desk.ts';
+import { PAGE_HEADER } from './web/app-paths.ts';
+import type { PageModel } from './web/app-page.ts';
+import type { FrameModel } from './web/frame-model.ts';
+import type { ViewKind, ViewOf } from './web/views.ts';
 
 export const TEST_CONNECTOR_ISSUER = 'https://login.example/tenant/v2.0';
 export const TEST_CONNECTOR_AUDIENCE = 'api://hub-client-id';
@@ -310,4 +314,19 @@ export async function endJobs(db: Db, where: string, params: readonly unknown[] 
     params,
   );
   return rows.length;
+}
+
+/** A page's model, as the app asks for it: the view narrowed to the kind the test expects. */
+export async function pageModel<K extends ViewKind>(t: Pick<TestApp, 'app'>, path: string, headers: Record<string, string>, kind: K): Promise<PageModel & { view: ViewOf<K> }> {
+  const r = await t.app.request(path, { headers: { ...headers, [PAGE_HEADER]: '1' } });
+  const m = (await r.json()) as PageModel;
+  if (m.view.kind !== kind) throw new Error(`${path} drew ${m.view.kind}, not ${kind}`);
+  return m as PageModel & { view: ViewOf<K> };
+}
+
+/** The page and frame a browser's first load carries in the app shell. */
+export function bootOf(html: string): { page: PageModel; frame: FrameModel } {
+  const raw = /<script type="application\/json" id="vt-boot">([^<]*)<\/script>/.exec(html)?.[1];
+  if (!raw) throw new Error('no app shell boot in the page');
+  return JSON.parse(raw) as { page: PageModel; frame: FrameModel };
 }

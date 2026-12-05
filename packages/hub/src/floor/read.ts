@@ -19,6 +19,8 @@ import { eventOf, keyed, runKeys } from '../models/event-keys.ts';
 import type { StateClass } from '@vantage/model';
 import type { EventData, ReleaseHow } from '../tracking/state.ts';
 
+export { spendOf } from './words.ts';
+
 /** Where a run stands: working now, stopped before it finished, or finished. */
 export type FloorState = 'working' | 'stopped' | 'finished';
 
@@ -209,11 +211,4 @@ export function floorGroups(runs: readonly FloorRun[], today = startOfToday()): 
     stopped: runs.filter((r) => r.state === 'stopped'),
     finished: runs.filter((r) => r.state === 'finished' && Date.parse(r.heard) >= today.getTime()),
   };
-}
-
-/** Spend summed by currency: "$13.24", or each currency's own when they differ. */
-export function spendOf(runs: readonly Pick<FloorRun, 'spend'>[]): { amount: number; currency: string }[] {
-  const by = new Map<string, number>();
-  for (const r of runs) if (r.spend) by.set(r.spend.currency, (by.get(r.spend.currency) ?? 0) + r.spend.amount);
-  return [...by].map(([currency, amount]) => ({ currency, amount }));
 }
