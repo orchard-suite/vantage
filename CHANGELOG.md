@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.207.1](https://github.com/orchard-suite/vantage/compare/v4.207.0...v4.207.1) (2026-12-05)
+
+### Bug Fixes
+
+* **vantage:** upload item files as buffers ([9bde4ad](https://github.com/orchard-suite/vantage/commit/9bde4ad3c8bbdfb9e855c30ed62e5d7fbdf8c158))
+
 ## [4.207.0](https://github.com/orchard-suite/vantage/compare/v4.206.0...v4.207.0) (2026-12-05)
 
 ### Features
