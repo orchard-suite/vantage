@@ -2096,7 +2096,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   current-state table is written in the same transaction and can be
   rebuilt from the events. History, the change feed, and the audit trail
   read the events. Each event has a position that only moves forward
-  (VAN-3006).
+  (VAN-3006). A write waits only on the items it changes: it locks their
+  rows, writes each item's state over the version it read, and runs again
+  from the start when another write won a race. Two writes can commit out
+  of order, so every reader of the feed reads only up to the oldest write
+  still open, and never finds an event before a position it has passed
+  (VAN-3120). Facts are counted a day at a time, and a count of one day
+  waits only on another count of that day.
 - **One commit point.** Content commits in its owner; state commits in
   the hub. A submit is a saved, numbered, unchanging revision and then
   one keyed call to the hub. Every write carries an idempotency key. The

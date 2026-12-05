@@ -15,9 +15,10 @@ import { findItem, requireAuthor } from './access.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { isGoal, measureShare, parseReads, valueText } from './goal.ts';
 import type { KindRow } from './kinds.ts';
-import { HUB, append, lockFeed, stateById } from './store.ts';
+import { HUB, append, stateById } from './store.ts';
 import { NOTE_MAX, type ItemState, type LabelValue } from './state.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
+import { itemTransaction, lockItems } from './feed.ts';
 
 /** The line a measure answers: the value, and how far it is toward the target. */
 function measuredLine(key: string, value: number, labels: Readonly<Record<string, LabelValue>>): string {
@@ -84,9 +85,9 @@ export async function measureNow(ctx: AppContext, item: Pick<ItemState, 'id' | '
 }
 
 async function measureGoals(db: Db, orgId: string, ids: readonly string[], valueOf: (reads: string) => number | undefined): Promise<string[]> {
-  return db.transaction(async (tx) => {
-    await lockFeed(tx, orgId);
+  return itemTransaction(db, async (tx) => {
     const measured: string[] = [];
+    await lockItems(tx, ids);
     for (const id of ids) {
       const s = await stateById(tx, id, true);
       const reads = s?.labels['reads'];

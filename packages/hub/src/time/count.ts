@@ -30,10 +30,19 @@ export async function countTime(tx: Db, orgId: string, from: string, to: string)
 
 const next = (day: string): string => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
-/** Counts the time of these days again, under the facts' own lock, so a refresh never interleaves with it. */
+/**
+ * Holds these days' facts until the transaction ends, in day order, so a
+ * count of a day never interleaves with another count of the same day and
+ * a count of other days never waits on it.
+ */
+export async function holdDays(tx: Db, orgId: string, days: readonly string[]): Promise<void> {
+  if (days.length) await tx.query("select pg_advisory_xact_lock(hashtext('vantage.facts.' || $1 || '.' || d)) from unnest($2::text[]) as d order by d", [orgId, [...new Set(days)].sort()]);
+}
+
+/** Counts the time of these days again, holding only those days. */
 export async function recountTime(db: Db, orgId: string, days: readonly string[]): Promise<void> {
   await db.transaction(async (tx) => {
-    await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`vantage.facts.${orgId}`]);
+    await holdDays(tx, orgId, days);
     for (const day of new Set(days)) {
       await tx.query("delete from work_facts where org_id = $1 and day = $2::date and fact = 'time'", [orgId, day]);
       await countTime(tx, orgId, day, next(day));
@@ -42,4 +51,4 @@ export async function recountTime(db: Db, orgId: string, days: readonly string[]
 }
 
 /** The days time events written after a position name, so a refresh recounts them beside the days they were written on. */
-export const TIMED_DAYS = "select distinct data ->> 'day' as day from item_events where org_id = $1 and position > $2 and type = 'timed'";
+export const TIMED_DAYS = "select distinct data ->> 'day' as day from item_events where org_id = $1 and position > $2 and position <= $3 and type = 'timed'";

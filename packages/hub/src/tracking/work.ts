@@ -31,7 +31,7 @@ const until = (minutes: number): string => new Date(Date.now() + minutes * 60_00
 
 /**
  * Takes an item for a set time (VAN-3010). Two claims on one
- * item cannot both hold: the row lock and the feed lock order them, and the
+ * item cannot both hold: the item's row lock orders them, and the
  * second finds the first. A claim past its end, or one whose run ended or
  * went quiet, holds nothing, and the next claim ends it with how it ended
  * (VAN-3080). After a run ends unfinished, its item is held a short time

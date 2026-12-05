@@ -16,7 +16,6 @@ import { narrowFiles, narrowYaml } from '../access/narrow.ts';
 import { NO_ONE, readerNarrowing } from '../access/narrowing.ts';
 import { boxDependents, rework, reworkDocument, tellReworked } from '../tracking/worked.ts';
 import type { Appended } from '../tracking/notify-items.ts';
-import { lockFeed } from '../tracking/store.ts';
 import { bindsOf, freshness, itemsNeeded, observedNeeded, type Drift, type ObservedItem, type ObservedModel } from '@vantage/connectors';
 import { documentsOf, loadStored, searchText } from '../documents/model.ts';
 import { pagesSearchText } from '../documents/pages.ts';
@@ -36,6 +35,7 @@ import { drawDocument, poolRunner, type DrawResult } from './draw.ts';
 import type { Lane } from '../render/pool.ts';
 import { RENDERER } from '../render/renderer.ts';
 import { enqueue, type JobLog } from './jobs.ts';
+import { lockItems } from '../tracking/feed.ts';
 
 export const DOC_CHANNEL_PREFIX = 'vantage_doc';
 
@@ -193,7 +193,7 @@ async function storeDrift(ctx: AppContext, doc: DocumentRow, version: VersionRow
 async function reworkInTx(tx: Db, orgId: string, documentId: string, told: Appended[]): Promise<string[]> {
   const ids = await boxDependents(tx, documentId);
   if (!ids.length) return [];
-  await lockFeed(tx, orgId);
+  await lockItems(tx, ids);
   return rework(tx, orgId, ids, told);
 }
 

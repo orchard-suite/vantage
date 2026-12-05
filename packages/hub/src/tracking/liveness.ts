@@ -16,13 +16,14 @@ import { runOf, type Principal } from '../auth/principal.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { inService } from '../in-service.ts';
 import { clockOf } from '../day.ts';
-import { append, HUB, lockFeed, PERSON_CHANNEL_PREFIX, stateById, type Actor } from './store.ts';
+import { append, HUB, PERSON_CHANNEL_PREFIX, stateById, type Actor } from './store.ts';
 import { CLAIM_MINUTES, type Claim, type EventData, type ItemState, type ReleaseHow } from './state.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { kindById } from './kinds.ts';
 import { actorOf } from './write.ts';
 import { noticeUnfinished } from './notify-items.ts';
 import { newsOf, type RunNews } from '../floor/news.ts';
+import { itemTransaction } from './feed.ts';
 
 /** How often the bridge beats. */
 export const BEAT_SECONDS = 15;
@@ -54,7 +55,7 @@ export async function runBeats(db: Db, orgId: string, run: string): Promise<bool
   return !!(await maybe<{ beats: boolean }>(db, 'select beats from runs where org_id = $1 and id = $2', [orgId, run]))?.beats;
 }
 
-/** Appends the events `make` answers on one item, as `actor`, under the feed lock; answers the state after, or undefined when nothing changed. */
+/** Appends the events `make` answers on one item, as `actor`, under its row lock; answers the state after, or undefined when nothing changed. */
 async function appendOn(tx: Db, orgId: string, itemId: string, actor: Actor, make: (s: ItemState) => EventData[], answer: (s: ItemState) => string): Promise<{ before: ItemState; after: ItemState } | undefined> {
   const before = await stateById(tx, itemId, true);
   if (!before) return undefined;
@@ -102,8 +103,7 @@ export async function beat(ctx: AppContext, p: Principal, facts: GitFacts | unde
   // Its own live claims, renewed once half of each has run, as a call on the item renews it.
   const half = await ctx.db.query<{ id: string }>(`select id from items where org_id = $1 and claim_run = $2 and claim_user = $3 and claim_until > now() and claim_until < now() + make_interval(mins => ${CLAIM_MINUTES / 2})`, [p.orgId, run, p.userId]);
   for (const { id } of half) {
-    await ctx.db.transaction(async (tx) => {
-      await lockFeed(tx, p.orgId);
+    await itemTransaction(ctx.db, async (tx) => {
       await appendOn(tx, p.orgId, id, actor, (s) => (s.claim?.run === run && s.claim.userId === p.userId ? [{ type: 'renewed', until: until() }] : []), (s) => `${s.key} is claimed by you for ${CLAIM_MINUTES} more minutes`);
     });
   }
@@ -126,8 +126,7 @@ async function takeBack(ctx: AppContext, p: Principal, run: string, back: string
     [p.orgId, run, p.userId],
   );
   for (const r of lost) {
-    await ctx.db.transaction(async (tx) => {
-      await lockFeed(tx, p.orgId);
+    await itemTransaction(ctx.db, async (tx) => {
       const s = await stateById(tx, r.id, true);
       if (!s || s.class === 'done' || s.class === 'parked') return;
       if (s.claim && (await claimHolds(tx, p.orgId, s.claim))) {
@@ -180,8 +179,7 @@ async function endClaims(ctx: AppContext, orgId: string, where: string, params: 
   const rows = await ctx.db.query<{ id: string }>(`select id from items where org_id = $1 and ${where} order by key limit 500`, [orgId, ...params]);
   const out: string[] = [];
   for (const { id } of rows) {
-    const done = await ctx.db.transaction(async (tx) => {
-      await lockFeed(tx, orgId);
+    const done = await itemTransaction(ctx.db, async (tx) => {
       const s = await stateById(tx, id, true);
       const c = s?.claim;
       if (!s || !c) return undefined;

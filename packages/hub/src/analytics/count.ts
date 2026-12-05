@@ -33,7 +33,8 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { dayOf, timeZone } from '../day.ts';
 import { NOT_WORK } from '../forecast/not-work.ts';
-import { countTime, TIMED_DAYS } from '../time/count.ts';
+import { countTime, holdDays, TIMED_DAYS } from '../time/count.ts';
+import { feedBound } from '../tracking/feed.ts';
 
 /** The facts a row may hold. */
 export const FACTS = ['run', 'worked', 'shipped', 'release', 'came-back', 'ask', 'approval', 'spend', 'time', 'commit'] as const;
@@ -118,7 +119,7 @@ export function spans(days: readonly string[]): [string, string][] {
 export async function recountDays(db: Db, orgId: string, days: readonly string[]): Promise<number> {
   if (!days.length) return 0;
   return db.transaction(async (tx) => {
-    await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`vantage.facts.${orgId}`]);
+    await holdDays(tx, orgId, days);
     for (const [a, b] of spans(days)) await recount(tx, orgId, a, b);
     return new Set(days).size;
   });
@@ -140,7 +141,8 @@ export async function refreshFacts(db: Db, orgId: string, opts: { net?: boolean;
   return db.transaction(async (tx) => {
     await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`vantage.facts.${orgId}`]);
     const mark = await maybe<{ position: string }>(tx, 'select position from work_fact_marks where org_id = $1', [orgId]);
-    const top = Number((await maybe<{ p: string | null }>(tx, 'select max(position) as p from item_events where org_id = $1', [orgId]))?.p ?? 0);
+    // The mark stops before the oldest write still open, so a refresh never passes an event that has yet to commit (VAN-3120).
+    const top = await feedBound(tx);
     const from = mark ? Number(mark.position) : 0;
     if (mark && top === from && !opts.net) return { days: 0, mark: from };
     const today = dayOf(now);
@@ -151,12 +153,14 @@ export async function refreshFacts(db: Db, orgId: string, opts: { net?: boolean;
       days = [];
       for (let d = start; d <= today; d = addDays(d, 1)) days.push(d);
     } else {
-      const touched = await tx.query<{ day: string }>("select distinct to_char((at at time zone $3)::date, 'YYYY-MM-DD') as day from item_events where org_id = $1 and position > $2", [orgId, from, timeZone()]);
-      const timed = await tx.query<{ day: string }>(TIMED_DAYS, [orgId, from]);
+      const touched = await tx.query<{ day: string }>("select distinct to_char((at at time zone $3)::date, 'YYYY-MM-DD') as day from item_events where org_id = $1 and position > $2 and position <= $4", [orgId, from, timeZone(), top]);
+      const timed = await tx.query<{ day: string }>(TIMED_DAYS, [orgId, from, top]);
       days = [...touched.map((r) => r.day), ...timed.map((r) => r.day), today];
     }
     // The net reaches back its weeks whether or not a mark was kept: commits land on days no event touched.
     if (opts.net) for (let i = 0; i < NET_DAYS; i++) days.push(addDays(today, -i));
+    // Each day it counts is held, so a count of one day elsewhere waits only for that day.
+    await holdDays(tx, orgId, days);
     const runs = spans(days);
     for (const [a, b] of runs) await recount(tx, orgId, a, b);
     await tx.query('insert into work_fact_marks (org_id, position, counted_at) values ($1, $2, now()) on conflict (org_id) do update set position = excluded.position, counted_at = excluded.counted_at', [orgId, top]);

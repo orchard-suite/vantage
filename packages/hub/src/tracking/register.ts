@@ -19,9 +19,10 @@ import { classOf, isShipped, jobOf, kindByPrefix, kindOf, ONE_PER_SPACE, prefixT
 import { renameKinds } from './roster.ts';
 import { openDoor } from '../filers.ts';
 import { membersOf, namedBy } from './gate.ts';
-import { append, HUB, lockFeed, stateById, type Actor } from './store.ts';
+import { append, HUB, stateById, type Actor } from './store.ts';
 import { actorOf } from './write.ts';
 import { relabelItems, strandedLabels } from './relabel.ts';
+import { lockItems } from './feed.ts';
 
 export interface Registering {
   readonly orgId: string;
@@ -92,7 +93,7 @@ async function restateItems(tx: Db, orgId: string, kind: Pick<KindRow, 'id'>, de
   const from = Object.keys(restate).filter((st) => !def.states.some((s) => s.id === st));
   const ids = from.length ? await tx.query<{ id: string }>('select id from items where kind_id = $1 and state = any($2::text[]) order by number', [kind.id, from]) : [];
   if (ids.length) {
-    await lockFeed(tx, orgId);
+    await lockItems(tx, ids.map((r) => r.id));
     const members = await membersOf(tx, orgId, def);
     for (const { id } of ids) {
       const s = await stateById(tx, id, true);
@@ -115,7 +116,7 @@ export async function reclass(tx: Db, orgId: string, kind: Pick<KindRow, 'id'>, 
   const classes = def.states.map((st) => st.class);
   const ids = await tx.query<{ id: string }>('select i.id from items i join unnest($2::text[], $3::text[]) as d(state, class) on d.state = i.state where i.kind_id = $1 and i.class <> d.class order by i.number', [kind.id, states, classes]);
   if (!ids.length) return 0;
-  await lockFeed(tx, orgId);
+  await lockItems(tx, ids.map((r) => r.id));
   const members = await membersOf(tx, orgId, def);
   for (const { id } of ids) {
     const s = await stateById(tx, id, true);

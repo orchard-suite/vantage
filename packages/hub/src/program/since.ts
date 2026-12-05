@@ -16,6 +16,7 @@ import { reachOf, visibleWhere } from '../tracking/access.ts';
 import { scopeSql } from '../tracking/owner.ts';
 import type { EventData } from '../tracking/state.ts';
 import { clip } from '../tracking/notices.ts';
+import { feedHead } from '../tracking/feed.ts';
 
 /** A first read, with no bookmark yet, looks back this far. */
 export const FIRST_LOOK_DAYS = 7;
@@ -52,22 +53,21 @@ interface Changed {
   readonly data: EventData;
 }
 
-/** The item events after `from` in the scope's tree the caller may see, oldest first. */
-async function changedAfter(ctx: AppContext, p: Principal, scope: string, from: { position: number } | { at: Date }, limit: number): Promise<Changed[]> {
-  const vis = visibleWhere(await reachOf(ctx, p), 5);
+/** The item events after `from` and up to `head`, in the scope's tree the caller may see, oldest first. */
+async function changedAfter(ctx: AppContext, p: Principal, scope: string, from: { position: number } | { at: Date }, limit: number, head: number): Promise<Changed[]> {
+  const vis = visibleWhere(await reachOf(ctx, p), 6);
   const after = 'position' in from ? 'e.position > $3' : 'e.at > $3';
   return ctx.dbRead.query<Changed>(
-    `select e.position, i.key, i.title, i.state, e.data from item_events e join items i on i.id = e.item_id where e.org_id = $1 and ${after} and ${scopeSql(1, 2)} and ${TIME_SEEN('e', 4)} and ${vis.sql} order by e.position limit ${limit}`,
-    [p.orgId, scope, 'position' in from ? from.position : from.at, await timeSeenBy(ctx.dbRead, readerOf(p)), ...vis.params],
+    `select e.position, i.key, i.title, i.state, e.data from item_events e join items i on i.id = e.item_id where e.org_id = $1 and ${after} and e.position <= $5 and ${scopeSql(1, 2)} and ${TIME_SEEN('e', 4)} and ${vis.sql} order by e.position limit ${limit}`,
+    [p.orgId, scope, 'position' in from ? from.position : from.at, await timeSeenBy(ctx.dbRead, readerOf(p)), head, ...vis.params],
   );
 }
 
-const feedHead = async (ctx: AppContext, orgId: string): Promise<number> => Number((await maybe<{ n: string | number | null }>(ctx.db, 'select max(position) as n from item_events where org_id = $1', [orgId]))?.n ?? 0);
 
 /** How much changed since the bookmark, for the card's line; it moves nothing. */
 export async function sinceLine(ctx: AppContext, p: Principal, scope: string): Promise<string> {
   const mark = await bookmarkOf(ctx, p, scope);
-  const rows = await changedAfter(ctx, p, scope, mark ?? { at: new Date(Date.now() - FIRST_LOOK_DAYS * 86_400_000) }, SINCE_EVENTS + 1);
+  const rows = await changedAfter(ctx, p, scope, mark ?? { at: new Date(Date.now() - FIRST_LOOK_DAYS * 86_400_000) }, SINCE_EVENTS + 1, await feedHead(ctx.db, p.orgId));
   const items = new Set(rows.map((r) => r.key)).size;
   const n = rows.length > SINCE_EVENTS ? `more than ${SINCE_EVENTS}` : String(rows.length);
   const when = mark ? `since you last read it ${dayOf(mark.readAt)}` : `in the last ${FIRST_LOOK_DAYS} days (you have not read it yet)`;
@@ -92,8 +92,9 @@ function said(d: EventData): string {
 /** The change since the bookmark, by item, and the bookmark moved to what it answered. */
 export async function readSince(ctx: AppContext, p: Principal, scope: string, now = new Date()): Promise<string> {
   const mark = await bookmarkOf(ctx, p, scope);
-  const head = await feedHead(ctx, p.orgId);
-  const rows = await changedAfter(ctx, p, scope, mark ?? { at: new Date(now.getTime() - FIRST_LOOK_DAYS * 86_400_000) }, SINCE_EVENTS);
+  // The bookmark never passes an event that has yet to commit (VAN-3120).
+  const head = await feedHead(ctx.db, p.orgId);
+  const rows = await changedAfter(ctx, p, scope, mark ?? { at: new Date(now.getTime() - FIRST_LOOK_DAYS * 86_400_000) }, SINCE_EVENTS, head);
   const full = rows.length === SINCE_EVENTS;
   // A read that took every change moves the bookmark to the feed's head, past events outside the scope too.
   const to = full ? Number(rows[rows.length - 1]!.position) : head;

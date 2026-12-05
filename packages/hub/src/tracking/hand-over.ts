@@ -6,18 +6,19 @@
  * says who had it before.
  */
 import type { Db } from '../db/db.ts';
-import { append, HUB, lockFeed, stateById } from './store.ts';
+import { append, HUB, stateById } from './store.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { kindById } from './kinds.ts';
 import type { EventData } from './state.ts';
+import { lockItems } from './feed.ts';
 
 /** Moves each open item `from` owns or holds to `to`; answers how many items moved. Call inside a transaction. */
 export async function handOver(tx: Db, orgId: string, from: string, to: string): Promise<number> {
-  await lockFeed(tx, orgId);
   const rows = await tx.query<{ id: string; kind_id: string }>(
     "select id, kind_id from items where org_id = $1 and class not in ('done', 'parked') and ((owner_kind = 'user' and owner_id = $2) or holders ? $2) order by key",
     [orgId, from],
   );
+  await lockItems(tx, rows.map((r) => r.id));
   const kinds = new Map<string, Awaited<ReturnType<typeof kindById>>>();
   for (const r of rows) {
     if (!kinds.has(r.kind_id)) kinds.set(r.kind_id, await kindById(tx, r.kind_id));

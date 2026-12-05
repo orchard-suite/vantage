@@ -16,9 +16,9 @@ import { append, HUB, stateById } from '../tracking/store.ts';
 import { scopeSql } from '../tracking/owner.ts';
 import type { EventData, ItemState } from '../tracking/state.ts';
 import { dayOf } from '../day.ts';
-import { lockFeed } from '../tracking/store.ts';
 import { placedByRef } from '../decisions/repo.ts';
 import type { Detector } from './detector.ts';
+import { itemTransaction } from '../tracking/feed.ts';
 
 export function isInsight(def: Pick<KindDef, 'base' | 'root'>): boolean {
   return rootOf(def) === 'insight';
@@ -127,8 +127,7 @@ export async function endGone(ctx: AppContext, orgId: string, detector: Pick<Det
 export async function endByRecord(ctx: AppContext, orgId: string, insightId: string, subject: string): Promise<string[]> {
   const record = await placedByRef(ctx.db, orgId, subject.split(' ')[0] ?? '');
   if (!record) return [];
-  return ctx.db.transaction(async (tx) => {
-    await lockFeed(tx, orgId);
+  return itemTransaction(ctx.db, async (tx) => {
     const found = await openInsight(tx, insightId);
     if (!found) return [];
     const members = await membersOf(tx, orgId, found.def);
@@ -161,8 +160,7 @@ export async function endRetired(ctx: AppContext, orgId: string, retired: Readon
  * Answers its key, or nothing when it was not open.
  */
 async function dismissByHub(ctx: AppContext, orgId: string, insightId: string, note: string, why: string): Promise<string[]> {
-  return ctx.db.transaction(async (tx) => {
-    await lockFeed(tx, orgId);
+  return itemTransaction(ctx.db, async (tx) => {
     const found = await openInsight(tx, insightId);
     if (!found) return [];
     const { s, def } = found;

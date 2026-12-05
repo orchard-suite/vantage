@@ -26,6 +26,7 @@ import { defaultValues, timesOf } from './fit.ts';
 import { jobRuns, metersOf, spentSince } from './meter.ts';
 import { budgetText, windowStart } from './budget.ts';
 import { feedBehind } from './feed.ts';
+import { feedBound } from '../tracking/feed.ts';
 import { ITEM_QUIET_MINUTES, staleRead, type StaleChange } from './stale-queue.ts';
 
 /** The type of the event a fire sends. */
@@ -111,10 +112,12 @@ export async function jobPass(ctx: AppContext, orgId: string, now = new Date()):
     await ctx.db.query('insert into job_cursors (org_id, position) select $1, coalesce(max(position), 0) from item_events where org_id = $1 on conflict do nothing', [orgId]);
     return { read: 0, checks: 0 };
   }
+  // Up to the oldest write still open: the bookmark never passes an event that has yet to commit (VAN-3120).
+  const bound = await feedBound(ctx.db);
   const events = await ctx.db.query<{ position: string; workspace_id: string; actor_id: string | null; agent_id: string | null; type: string; prefix: string }>(
     `select e.position, i.workspace_id, e.actor_id, e.agent_id, e.type, k.prefix from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
-      where e.org_id = $1 and e.position > $2 order by e.position limit ${PASS_BATCH}`,
-    [orgId, mark.position],
+      where e.org_id = $1 and e.position > $2 and e.position <= $3 order by e.position limit ${PASS_BATCH}`,
+    [orgId, mark.position, bound],
   );
   let checks = 0;
   if (jobRunner(ctx.config)) {

@@ -1,8 +1,8 @@
 /**
  * The verbs that change an item (VAN-5001): put, move, hold,
  * release, note, attach, link; an agent's forms of them are in work.ts.
- * Each commits alone, in one transaction that
- * holds the feed lock, appends one event, and answers one line. A write sent
+ * Each commits alone, in one transaction that locks only its items' rows
+ * (VAN-3120), appends one event, and answers one line. A write sent
  * twice with the same key answers the first line again and changes nothing.
  */
 import { queueGrant } from '../jobs/grant.ts';
@@ -23,7 +23,7 @@ import { classOf, kindByPrefix, startState, type KindDef, type KindRow } from '.
 import { attests, checkMove, membersOf, namedBy, passes, type Members } from './gate.ts';
 import { groundOf } from './ground.ts';
 import { gradeOfMove } from './grade.ts';
-import { answered, append, lockFeed, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
+import { answered, append, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
 import { CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, working, type Claim, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
 import { findItem, requireAuthor, requireNotManaged, type Found } from './access.ts';
 import { goalUnderGoal, refuseContributor, refuseLoop } from './links.ts';
@@ -47,6 +47,7 @@ import { personByAddress } from '../auth/people.ts';
 import { clockOf } from '../day.ts';
 import { claimHolds, freesText, holderLabel, holderText, releaseHow } from './liveness.ts';
 import { withFreed } from './freed.ts';
+import { itemTransaction } from './feed.ts';
 
 /** What a write answers: one line, and the item as it stands after. */
 export interface WriteAnswer {
@@ -99,7 +100,7 @@ export interface Pending {
 }
 
 /**
- * Runs one write: the feed lock, a repeat answered as before, the item read
+ * Runs one write: a repeat answered as before, the item read
  * again under its row lock, and the events `act` makes appended. `act`
  * answers no events when nothing would change.
  */
@@ -159,8 +160,7 @@ async function fence(tx: Db, p: Principal, s: ItemState | undefined, events: rea
 }
 
 async function written(c: Commit, itemId: string | undefined, act: Parameters<typeof commit>[2], appended: Appended[]): Promise<WriteAnswer> {
-  return c.ctx.db.transaction(async (tx) => {
-    await lockFeed(tx, c.p.orgId);
+  return itemTransaction(c.ctx.db, async (tx) => {
     const prior = await answered(tx, c.p.orgId, c.key, actorOf(c.p).userId);
     if (prior) return { status: 'repeat' as const, line: prior.answer, key: prior.key };
     const before = itemId ? await stateById(tx, itemId, true) : undefined;

@@ -24,6 +24,7 @@ import { covering, inForce, standingById, type Standing } from './standing.ts';
 import { HANDOUT_RULES, liveRoutines, ROUTINES, routineById, routinesKey, type Routine } from './routine.ts';
 import { reached, tellReached } from './budget.ts';
 import type { EventData, EventType } from './state.ts';
+import { feedBound } from './feed.ts';
 
 /** How many item events one pass reads. */
 export const FIRE_BATCH = 500;
@@ -133,11 +134,13 @@ export async function fireRoutines(ctx: AppContext, orgId: string): Promise<{ re
     await ctx.db.query('insert into routine_cursors (org_id, position) select $1, coalesce(max(position), 0) from item_events where org_id = $1 and at < $2 on conflict do nothing', [orgId, routines.reduce((a, r) => (r.madeAt < a ? r.madeAt : a), routines[0]!.madeAt)]);
     return fireRoutines(ctx, orgId);
   }
+  // Up to the oldest write still open: the bookmark never passes an event that has yet to commit (VAN-3120).
+  const bound = await feedBound(ctx.db);
   const events = await ctx.db.query<EventRow>(
     `select e.position, e.id, e.at, e.item_id, i.key, k.prefix, i.kind_id, i.workspace_id, i.scope, e.type, e.agent_id, e.data, i.claim_agent, i.claim_until
        from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
-      where e.org_id = $1 and e.position > $2 order by e.position limit ${FIRE_BATCH}`,
-    [orgId, mark.position],
+      where e.org_id = $1 and e.position > $2 and e.position <= $3 order by e.position limit ${FIRE_BATCH}`,
+    [orgId, mark.position, bound],
   );
   const fired: Fired[] = [];
   for (const r of routines.filter((x) => x.trigger.on !== 'schedule')) {
