@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.188.0](https://github.com/orchard-suite/vantage/compare/v4.187.0...v4.188.0) (2026-12-05)
+
+### Features
+
+* **vantage:** pages read rows a worker keeps ([b75cafd](https://github.com/orchard-suite/vantage/commit/b75cafd6c82ad3d6605c02588263a73e1ef3646f))
+
 ## [4.187.0](https://github.com/orchard-suite/vantage/compare/v4.186.0...v4.187.0) (2026-12-05)
 
 ### Features
