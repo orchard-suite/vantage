@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { itemPage, testApp, type TestApp } from '../testing.ts';
 import { dayOf } from '../day.ts';
 import { kindOutline, itemOutline } from '../text/items.ts';
 import { addDays, dueOf, newlyDue, readsDue } from './due.ts';
@@ -85,8 +85,9 @@ describe('due soon and overdue in the hub', () => {
     expect(over).toContain('SW-2');
     expect(over).not.toContain('SW-3');
     expect(over).toContain('<span class="pill bad"');
-    const page = await (await t.app.request(`/w/${ws}/work/SW-1`, { headers: me.headers })).text();
-    expect(page).toMatch(/<dt>Due<\/dt><dd>\d{4}-\d{2}-\d{2}, overdue <span class="pill bad">Overdue<\/span><\/dd>/);
+    const due = (await itemPage(t, `/w/${ws}/work/SW-1`, me.headers)).side.plan.find((r) => r.label === 'Due')?.value;
+    expect(due).toMatchObject({ kind: 'text', bad: 'Overdue' });
+    expect(due?.kind === 'text' ? due.text : '').toMatch(/^\d{4}-\d{2}-\d{2}, overdue$/);
   });
 
   test('newlyDue names the items that became overdue or due soon since a day, once', async () => {

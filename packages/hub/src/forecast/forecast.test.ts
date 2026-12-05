@@ -1,7 +1,7 @@
 /** Forecasts in the hub (VAN-3030): flow from the events, a range on each open item and milestone, a milestone at risk when its 85th percentile passes its date, the critical path at an address, the proposal diff before and after, and an item's own dates never written. */
 import { roadmapOf } from '../tracking/roadmap-view.ts';
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { itemPage, testApp } from '../testing.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { dayOf, dayText } from '../day.ts';
 import { addDays } from '../tracking/due.ts';
@@ -83,7 +83,7 @@ describe('forecasts in the hub', () => {
     expect(part).toContain(`off the path:\n  PLAN-3  ${addDays(today, 4)}  slack 4`);
     expect(await outline(t.ctx, a, parseAddress('PLAN#critical-path'))).toContain('PLANM-1 Checkout ready forecast');
     // People see the range on the item's page and as a band on the roadmap's timeline, which ends at the milestone at risk.
-    expect(await (await t.app.request(`/w/${ws.slug}/work/PLAN-2`, { headers: ada.headers })).text()).toContain(`<small>Almost surely by</small><strong>${dayText(addDays(today, 8))}</strong>`);
+    expect((await itemPage(t, `/w/${ws.slug}/work/PLAN-2`, ada.headers)).side.when?.tiles).toContainEqual({ label: 'Almost surely by', day: dayText(addDays(today, 8)) });
     const roadmap = await roadmapOf(t.ctx, a, 'PLAN');
     expect(roadmap.items.find((i) => i.key === 'PLAN-2')?.forecast).toEqual({ p50: addDays(today, 8), p85: addDays(today, 8) });
     expect(roadmap.milestone).toMatchObject({ key: 'PLANM-1', atRisk: true, path: ['PLAN-1', 'PLAN-2'] });

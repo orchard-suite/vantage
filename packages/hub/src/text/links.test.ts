@@ -1,6 +1,6 @@
 /** Every key a reader sees links to its thing (VAN-0005): one resolver, the answers that name things, and the pages that show them. */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { itemPage, testApp, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { linkKeys, linksFor, unlinkKeys } from './links.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -101,8 +101,8 @@ describe('keys link to their things', () => {
   test('an item page, a record page, and the viewer link the keys the reader may open', async () => {
     const me = await t.bearer('ada');
     const slug = /\/w\/([^/]+)\/work\//.exec(url)![1]!;
-    const item = await (await t.app.request(`/w/${slug}/work/SW-2`, { headers: me.headers })).text();
-    expect(item).toContain(`<a class="v-key" data-key="SW-1" href="${url}" title="SW-1 Cache the price list">SW-1</a>`);
+    const item = await itemPage(t, `/w/${slug}/work/SW-2`, me.headers);
+    expect(item.body?.kind === 'work' ? item.body.prose?.html : '').toContain(`<a class="v-key" data-key="SW-1" href="${url}" title="SW-1 Cache the price list">SW-1</a>`);
     const record = await (await t.app.request(`/w/${slug}/decisions/SHOP-3001`, { headers: me.headers })).text();
     expect(record).toContain(`href="${url}"`);
     expect(record).toContain('UTF-8 is not a key');

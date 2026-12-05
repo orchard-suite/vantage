@@ -13,6 +13,7 @@ import type { PersonGoalRow, PersonGoals } from '../tracking/my-goals.ts';
 import { reviewsText } from '../tracking/goal-settings.ts';
 import { valueText, weightsText } from '../tracking/goal.ts';
 import { partsWords, pct, totalOf, type Parts, type PartsPoint } from '../tracking/goal-parts.ts';
+import { CHART_H, CHART_PAD, CHART_W, goalChart } from './goal-chart.ts';
 import { escapeHtml } from './html.ts';
 import { itemUrl } from './work-page.ts';
 
@@ -43,46 +44,15 @@ export function progressBar(p: Parts, label: string): string {
   return `<span class="gl-bar" role="img" aria-label="${escapeHtml(words)}" title="${escapeHtml(partsWords(p))}"><span class="gl-track"><i class="gl-a" style="width:${w(p.attributed ?? 0)}"></i>${p.attested > 0 ? `<i class="gl-t" style="width:${w(p.attested)}"></i>` : ''}</span><b>${pct(total)}</b></span>`;
 }
 
-const CHART_W = 560;
-const CHART_H = 160;
-const PAD = 28;
-
-/**
- * Both parts over time, oldest left, as steps: a value holds until the next
- * change. The attributed part fills from the floor and the attested part
- * stacks on it in its own shade, so the top edge is the total. The target
- * is the line across the top, named, so the chart reads without a legend.
- */
+/** Both parts over time, as goal-chart.ts shapes them, named so the chart reads without a legend. */
 export function partsChart(history: readonly PartsPoint[]): string {
-  if (!history.length) return '<p class="gl-none">No measure or attestation yet.</p>';
-  const t0 = Date.parse(history[0]!.at);
-  const t1 = Math.max(Date.parse(history[history.length - 1]!.at), t0 + 1);
-  const x = (at: string): number => PAD + ((Date.parse(at) - t0) / (t1 - t0)) * (CHART_W - 2 * PAD);
-  const y = (v: number): number => CHART_H - PAD - v * (CHART_H - 2 * PAD);
-  const right = CHART_W - PAD;
-  // A band between a lower and an upper edge, each a step line across time.
-  const band = (lo: (p: PartsPoint) => number, hi: (p: PartsPoint) => number): string => {
-    let top = `M${x(history[0]!.at).toFixed(1)},${y(hi(history[0]!)).toFixed(1)}`;
-    for (const p of history.slice(1)) top += ` H${x(p.at).toFixed(1)} V${y(hi(p)).toFixed(1)}`;
-    top += ` H${right.toFixed(1)}`;
-    const back = [...history].reverse();
-    let bottom = ` V${y(lo(back[0]!)).toFixed(1)}`;
-    for (let i = 0; i < back.length; i++) {
-      bottom += ` H${x(back[i]!.at).toFixed(1)}`;
-      if (back[i + 1]) bottom += ` V${y(lo(back[i + 1]!)).toFixed(1)}`;
-    }
-    return `${top}${bottom} Z`;
-  };
-  const a = (p: PartsPoint): number => p.attributed ?? 0;
-  const total = (p: PartsPoint): number => totalOf(p) ?? 0;
-  const first = history[0]!.at.slice(0, 10);
-  const last = history[history.length - 1]!;
-  const words = `${history.length} change${history.length === 1 ? '' : 's'} from ${first} to ${last.at.slice(0, 10)}, now ${pct(total(last))}: ${partsWords(last)}`;
-  const target = `<line class="gl-target" x1="${PAD}" x2="${right}" y1="${y(1).toFixed(1)}" y2="${y(1).toFixed(1)}"/><text class="gl-tick" x="${right}" y="${(y(1) - 4).toFixed(1)}" text-anchor="end">Target</text>`;
-  const floor = `<line class="gl-base" x1="${PAD}" x2="${right}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/>`;
-  const dots = history.map((p) => `<circle class="gl-dot" cx="${x(p.at).toFixed(1)}" cy="${y(total(p)).toFixed(1)}" r="3"><title>${escapeHtml(`${p.at.slice(0, 10)}: ${pct(total(p))}, ${partsWords(p)}`)}</title></circle>`).join('');
-  const key = `<text class="gl-tick" x="${PAD}" y="14"><tspan class="gl-ka">■</tspan> Attributed <tspan class="gl-kt">■</tspan> Attested</text>`;
-  return `<svg class="gl-chart" viewBox="0 0 ${CHART_W} ${CHART_H}" role="img" aria-label="${escapeHtml(words)}">${floor}${target}<path class="gl-area-a" d="${band(() => 0, a)}"/><path class="gl-area-t" d="${band(a, total)}"/>${dots}${key}<text class="gl-tick" x="${PAD}" y="${CHART_H - 8}">${escapeHtml(first)}</text>${last.at.slice(0, 10) !== first ? `<text class="gl-tick" x="${right}" y="${CHART_H - 8}" text-anchor="end">${escapeHtml(last.at.slice(0, 10))}</text>` : ''}</svg>`;
+  const g = goalChart(history);
+  if (!g) return '<p class="gl-none">No measure or attestation yet.</p>';
+  const top = `<line class="gl-target" x1="${CHART_PAD}" x2="${g.right}" y1="${g.top}" y2="${g.top}"/><text class="gl-tick" x="${g.right}" y="${(Number(g.top) - 4).toFixed(1)}" text-anchor="end">Target</text>`;
+  const floor = `<line class="gl-base" x1="${CHART_PAD}" x2="${g.right}" y1="${g.floor}" y2="${g.floor}"/>`;
+  const dots = g.dots.map((d) => `<circle class="gl-dot" cx="${d.cx}" cy="${d.cy}" r="3"><title>${escapeHtml(d.title)}</title></circle>`).join('');
+  const key = `<text class="gl-tick" x="${CHART_PAD}" y="14"><tspan class="gl-ka">■</tspan> Attributed <tspan class="gl-kt">■</tspan> Attested</text>`;
+  return `<svg class="gl-chart" viewBox="0 0 ${CHART_W} ${CHART_H}" role="img" aria-label="${escapeHtml(g.words)}">${floor}${top}<path class="gl-area-a" d="${g.attributed}"/><path class="gl-area-t" d="${g.attested}"/>${dots}${key}<text class="gl-tick" x="${CHART_PAD}" y="${CHART_H - 8}">${escapeHtml(g.first)}</text>${g.last ? `<text class="gl-tick" x="${g.right}" y="${CHART_H - 8}" text-anchor="end">${escapeHtml(g.last)}</text>` : ''}</svg>`;
 }
 
 /** What a goal's page draws beside its card: both parts over time, its owner's attestations, and whether the reader may measure it or attest it. */

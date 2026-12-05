@@ -1,6 +1,6 @@
 /** Repeat work gets better each time by itself (VAN-0007): step two of the fourth close forecasts from step two of the first three. */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { itemPage, testApp, type TestApp } from '../testing.ts';
 import { move, put } from '../tracking/write.ts';
 import { stamp } from '../tracking/stamp.ts';
 import { read } from '../text/read.ts';
@@ -74,9 +74,9 @@ describe('a stamped plan forecasts each step from its own past', () => {
     expect(text).toContain('STEP-1 Reconcile the bank: 2 runs, 50% 2, 85% 4');
     expect(text).toContain('STEP-2 Send the statements: 0 runs');
     const ws = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' limit 1"))[0]!.slug;
-    const page = await (await t.app.request(`/w/${ws}/work/CLOSE-1`, { headers: (await t.bearer('ada')).headers })).text();
-    expect(page).toContain('Each step across 2 copies');
-    expect(page).toContain('2 runs, half within 2 days, most within 4 days');
+    const page = await itemPage(t, `/w/${ws}/work/CLOSE-1`, (await t.bearer('ada')).headers);
+    expect(page.steps?.copies).toBe(2);
+    expect(page.steps?.rows.map((r) => r.words)).toContain('2 runs, half within 2 days, most within 4 days');
     // An item on no line has no steps.
     await put(t.ctx, p, { kind: 'CLOSE', title: 'A one-off', owner: 'me' }, 'one');
     expect((await read(t.ctx, p, ['CLOSE-4#steps'])).text).toContain('on no line of copies');

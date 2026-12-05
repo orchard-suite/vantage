@@ -32,7 +32,7 @@ import type { Steps } from '../forecast/steps.ts';
 import { moneyLine } from '../money/outcome.ts';
 import { criteriaSection } from './criteria-view.ts';
 import type { Related } from '../tracking/related.ts';
-import { AGENT_LABELS } from './insight-view.ts';
+import { AGENT_LABELS, insightActsHtml, type InsightActs } from './insight-view.ts';
 import { agentFace, keyChip, menuButton, nobody, pageHeader, personFace, personLine } from './grammar.ts';
 import type { TimelineEntry } from './item-timeline.ts';
 import { timelineHtml } from './item-timeline-view.ts';
@@ -83,7 +83,7 @@ export interface ItemPageModel {
   /** Its scope as a person says it, from the scope tree: "Payments, a team". */
   readonly scopeText?: string | undefined;
   /** For an insight: the line that says what to do, the evidence, and its acts; what is for agents stays out (insight-view.ts). */
-  readonly insight?: { readonly lead: string; readonly rest: string; readonly acts: string } | undefined;
+  readonly insight?: { readonly lead: string; readonly rest: string; readonly acts?: InsightActs | undefined } | undefined;
   /** For a goal: both parts over time and its owner's attestations, and whether the reader may attest it (VAN-3085, VAN-3105). */
   readonly goalPage?: Omit<GoalPage, 'author'> | undefined;
   /** The agents that work it: its live run, its rounds, the templates it may be handed to, and its delegation (VAN-3065, ORC-0060). */
@@ -176,6 +176,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
   const source = c.source ? `<span>${trackerMark(c.source.tracker, `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`)} <a class="link" href="${escapeHtml(c.source.url)}">${escapeHtml(c.source.ticket)}</a></span>` : '';
   const head = pageHeader({ tile: { form: 'item', ring: c.class }, title: c.title, large: true, sub: [keyChip(c.key, ws ? `/w/${encodeURIComponent(ws.slug)}/work/${encodeURIComponent(c.key)}` : undefined), escapeHtml(c.kindName), flow, plan, source] });
   const state = stateButton(api, c, m.moves.filter((o) => !(m.insight?.acts && o.to === 'dismissed')));
+  const insightActs = insightActsHtml(m.insight?.acts);
   // A person stops an agent's run by letting go of its claim for it (VAN-3080): the claim ends, and the run changes the item no more.
   const stopBtn = m.stops ? `<button class="btn sm" type="button" data-work="${escapeHtml(api)}/release" data-body="${escapeHtml(JSON.stringify({ person: m.stops }))}" title="Stop the agent from changing this item">${ico('close', 14)}Stop this run</button>` : '';
   const holdBtn = m.author ? `<button role="menuitem" type="button" data-work="${escapeHtml(api)}/${m.held ? 'release' : 'hold'}">${m.held ? 'Stop working on it' : "I'm working on it"}</button>` : '';
@@ -226,7 +227,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
   const noteForm = m.author ? `<form class="work-note item-say" data-api="${escapeHtml(api)}/notes"><label class="sr-only" for="work-note">Add a note</label><textarea class="field" id="work-note" name="text" rows="2" maxlength="4000" placeholder="Add a note" required></textarea><button class="btn sm">Add note</button></form>` : '';
   const files = m.files.length ? `<section class="cs-files"><h2>Files</h2><ul class="dec-links">${m.files.map((f) => `<li><a href="${escapeHtml(api)}/files/${encodeURIComponent(f.id)}">${escapeHtml(f.name)}</a> <span class="caps">${f.size.toLocaleString('en-US')} bytes</span></li>`).join('')}</ul></section>` : '';
   const body = m.insight
-    ? `<section class="work-body rec-body ins-card" aria-label="What it found">${m.insight.lead ? `<p class="ins-lead">${keyedHtml(m.insight.lead, m.keys)}</p>` : ''}${m.insight.acts}${m.insight.rest ? bodyHtml(`${c.key}-b`, m.insight.rest, m.keys) : ''}</section>`
+    ? `<section class="work-body rec-body ins-card" aria-label="What it found">${m.insight.lead ? `<p class="ins-lead">${keyedHtml(m.insight.lead, m.keys)}</p>` : ''}${insightActs}${m.insight.rest ? bodyHtml(`${c.key}-b`, m.insight.rest, m.keys) : ''}</section>`
     : c.hasBody ? `<section class="work-body rec-body" aria-label="The work"><h2>What the work is</h2>${m.body.trim() ? bodyHtml(`${c.key}-b`, m.body, m.keys) : '<p class="none">No description yet.</p>'}</section>` : '';
   const proposal = c.proposal ? `<article class="dec-body">${proposalSection(api, c.proposal, !!m.accepts)}</article>` : '';
   const standing = m.evidence?.length || m.barred?.length ? standingSection(m.evidence ?? [], m.barred ?? []) : '';

@@ -1,7 +1,7 @@
 /** A run is live while its bridge beats, and a dead run hands its work on (VAN-3080). */
 import { describe, expect, test } from 'bun:test';
 import { laptop } from '../mcp/testing.ts';
-import { pageModel, testApp } from '../testing.ts';
+import { itemPage, pageModel, testApp } from '../testing.ts';
 import type { HttpError } from '../http.ts';
 import { channelName } from '../db/db.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -186,17 +186,15 @@ describe('a run is live while its bridge beats', () => {
     expect(heard).toContain('{"runs":true}');
   });
 
-  test('the pages say a beating run works now, offer to stop it, and listen on the person\'s own stream', async () => {
+  test('the pages say a beating run works now and offer to stop it', async () => {
     const { t, me, one, run } = await seeded();
     const a = run(one, 'run-a');
     await beat(t.ctx, a, undefined);
     await claim(t.ctx, a, 'SW-1', undefined, 'c1');
     const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
-    const item = await (await t.app.request(`/w/${ws}/work/SW-1`, { headers: me.headers })).text();
-    expect(item).toContain('vantage on laptop-1 for author, working now');
-    expect(item).toContain('>Stop this run</button>');
-    expect(item).toContain('data-live="history"');
-    expect(item).toContain("new EventSource('/api/me/events')");
+    const item = await itemPage(t, `/w/${ws}/work/SW-1`, me.headers);
+    expect(item.side.who.find((r) => r.label === 'Working')?.value).toMatchObject({ kind: 'agent', words: 'vantage on laptop-1 for author, working now' });
+    expect(item.stops).toBeDefined();
     const desk = async () => (await pageModel(t, '/', me.headers, 'desk')).view;
     const working = (await desk()).floor.working.find((r) => r.id === 'run-a');
     expect(working).toMatchObject({ live: true, stop: null });

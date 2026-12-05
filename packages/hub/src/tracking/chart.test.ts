@@ -1,6 +1,6 @@
 /** Charting a foggy outcome (VAN-0007): from its page, its owner hands it to their agents to plan, adds an unknown it waits on, and answers one; the agent reads the hand-off in its queue. */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { itemPage, testApp, type TestApp } from '../testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { createAgent } from '../auth/agents.ts';
 import { CHART_NOTE } from '../web/item-tree.ts';
@@ -27,27 +27,18 @@ async function world() {
   for (const yaml of KINDS) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const p = ada.principal;
   await put(t.ctx, p, { kind: 'PLAN', title: 'Orders reach the warehouse the same day', owner: 'me', body: 'Nobody knows yet how the warehouse takes orders.' }, 'o1');
-  const page = async () => (await t.app.request(`/w/${ws.slug}/work/PLAN-1`, { headers: ada.headers })).text();
+  const page = () => itemPage(t, `/w/${ws.slug}/work/PLAN-1`, ada.headers);
   const send = (path: string, body: unknown, key: string) => t.json(path, { method: 'POST', headers: { ...ada.headers, 'idempotency-key': key }, body: JSON.stringify(body) });
   const row = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
   const agent: Principal = { ...p, agent: { id: row.id, label: 'vantage on laptop-1' }, surface: 'mcp' };
   return { t, p, ada, page, send, agent };
 }
 
-/** The JSON a button on the page sends, as the page's script reads it. */
-function buttonBody(html: string, label: string): { url: string; body: unknown } {
-  const m = new RegExp(`data-work="([^"]+)" data-body="([^"]+)"[^>]*>[^<]*(?:<svg[\\s\\S]*?</svg>)?${label}<`).exec(html);
-  if (!m) throw new Error(`no ${label} button`);
-  const unescape = (x: string) => x.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-  return { url: unescape(m[1]!), body: JSON.parse(unescape(m[2]!)) };
-}
-
 describe('a foggy outcome', () => {
   test('Plan this hands it to its owner\'s agents with the chart note, which the queue carries to the next run', async () => {
     const { t, page, send, agent } = await world();
-    const press = buttonBody(await page(), 'Plan this');
-    expect(press.url).toBe('/api/v1/items/batch');
-    const r = await send(press.url, press.body, 'b1');
+    // Plan this sends its batch to the batch verb.
+    const r = await send('/api/v1/items/batch', (await page()).chart, 'b1');
     expect(r.status).toBe(200);
     expect(JSON.stringify(r.body)).not.toContain('refused');
     const text = queueText(await queue(t.ctx, agent, {}));
@@ -62,19 +53,19 @@ describe('a foggy outcome', () => {
     // Its agent reads the same frontier before it has a part.
     expect(await itemOutline(t.ctx, p, 'PLAN-1')).toContain('#frontier');
     expect(await itemPart(t.ctx, p, 'PLAN-1', 'frontier')).toContain('UNK-1');
-    const html = await page();
-    expect(html).toContain('id="frontier"');
-    expect(html).toContain('<form class="work-move cs-note" data-api="/api/v1/items/UNK-1/move" data-to="answered">');
-    expect(html).toContain('<form class="work-unknown" data-item="PLAN-1" data-kind="UNK">');
+    const m = await page();
+    const answers = (x: typeof m) => (x.frontier?.groups ?? []).flatMap((g) => g.rows).filter((r) => r.answer).map((r) => [r.key, r.answer]);
+    expect(answers(m)).toEqual([['UNK-1', 'answered']]);
+    expect(m.unknown?.prefix).toBe('UNK');
     expect((await send('/api/v1/items/UNK-1/move', { to: 'answered', note: 'By a nightly file, the warehouse lead said.' }, 'a1')).status).toBe(200);
-    expect(await page()).not.toContain('data-api="/api/v1/items/UNK-1/move"');
+    expect(answers(await page())).toEqual([]);
   });
 
   test('a reader who does not own it sees no Plan this', async () => {
-    const { t } = await world();
-    const ben = await t.bearer('ben');
-    const slug = (await t.ctx.db.query<{ slug: string }>('select w.slug from workspaces w join items i on i.workspace_id = w.id where i.key = $1', ['PLAN-1']))[0]!.slug;
-    const html = await (await t.app.request(`/w/${slug}/work/PLAN-1`, { headers: ben.headers })).text();
-    expect(html).not.toContain('Plan this');
+    const { t, p, ada, page } = await world();
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Nobody owns this outcome yet' }, 'o2');
+    const slug = (await t.ctx.db.query<{ slug: string }>('select w.slug from workspaces w join items i on i.workspace_id = w.id where i.key = $1', ['PLAN-2']))[0]!.slug;
+    expect((await itemPage(t, `/w/${slug}/work/PLAN-2`, ada.headers)).chart).toBeUndefined();
+    expect((await page()).chart).toBeDefined();
   });
 });

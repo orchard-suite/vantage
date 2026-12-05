@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { parse } from 'yaml';
 import { agent } from '../mcp/testing.ts';
-import { testApp } from '../testing.ts';
+import { itemPage, testApp } from '../testing.ts';
 import { kindByPrefix } from '../tracking/kinds.ts';
 import { lifecycleOf, specOf, specProblems, templateSpec } from '../flow/shape.ts';
 import { withFlow } from '../flow/write.ts';
@@ -131,10 +131,8 @@ describe('the flow pages', () => {
     const before = (await stateById(t.ctx.db, row!.id, false))!;
     const target = carrierTarget('deployed', { repository: 'github.com/acme/shop', name: 'production', at: '2026-03-02T10:00:00.000Z', sha: 'a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0' });
     await t.ctx.db.transaction((tx) => append(tx, { orgId: me.principal.orgId, itemId: row!.id, before, data: { type: 'linked', rel: 'proof', target }, actor: HUB, key: undefined, answer: 'linked', named: () => [] }));
-    const html = await (await t.app.request(`/w/${ws}/work/SHOP-1`, { headers: me.headers })).text();
-    expect(html).toContain('Where its commits went');
-    expect(html).toContain('Deployed to production');
-    expect(html).toContain('acme/shop · <code>a1b2c3d4</code>');
-    expect(html).toContain(`/w/${ws}/flow/SHOP`);
+    const page = await itemPage(t, `/w/${ws}/work/SHOP-1`, me.headers);
+    expect(page.standing?.rows).toEqual([{ text: 'Deployed to production', repo: 'acme/shop', full: `github.com/acme/shop@${target.split('@').pop()?.slice(0, 40) ?? ''}`.replace(/@.*$/, '@a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0'), sha: 'a1b2c3d4', at: '2026-03-02T10:00:00.000Z' }]);
+    expect(page.flow).toEqual({ href: `/w/${ws}/flow/SHOP`, text: 'How Shop roadmap flows' });
   });
 });

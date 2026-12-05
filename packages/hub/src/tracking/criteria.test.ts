@@ -1,7 +1,7 @@
 /** An item's Done when as criteria (VAN-0007): read from its body, met by a tick that names its evidence, counted on its card, and held at the pass. */
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
-import { testApp } from '../testing.ts';
+import { itemPage, testApp } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { HttpError } from '../http.ts';
@@ -125,9 +125,12 @@ describe("the item's page", () => {
   test('shows each criterion, met with its evidence or open, and a writer ticks or opens one there', async () => {
     const { t, ada, ws, p } = await world();
     await tick(t.ctx, p, 'SW-1', { criterion: 1, commit: 'abc1234' }, 't1');
-    const page = await (await t.app.request(`/w/${ws.slug}/work/SW-1`, { headers: ada.headers })).text();
-    expect(page).toContain('<h2 id="w-criteria">Done when <span class="ct">1 of 3 met</span></h2>');
-    expect(page).toMatch(/<span class="crit-t">The cache warms on deploy\.<\/span><span class="crit-ev">commit abc1234, [\d-]+<\/span><button class="btn sm ghost" type="button" data-work="\/api\/v1\/items\/SW-1\/ticks" data-body="\{&quot;criterion&quot;:1,&quot;open&quot;:true\}"/);
-    expect(page).toContain('<form class="work-tick" data-api="/api/v1/items/SW-1/ticks" data-n="2">');
+    const page = await itemPage(t, `/w/${ws.slug}/work/SW-1`, ada.headers);
+    expect(page.author).toBe(true);
+    expect(page.criteria?.words).toBe('1 of 3 met');
+    expect(page.criteria?.rows[0]).toMatchObject({ n: 1, text: 'The cache warms on deploy.' });
+    expect(page.criteria?.rows[0]?.met).toMatch(/^commit abc1234, [\d-]+$/);
+    expect(page.criteria?.rows[1]).toMatchObject({ n: 2 });
+    expect(page.criteria?.rows[1]?.met).toBeUndefined();
   });
 });

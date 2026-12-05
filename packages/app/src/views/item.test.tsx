@@ -1,0 +1,270 @@
+import { withDom } from '../testing/dom.ts';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { act, fireEvent } from '@testing-library/react';
+import type { ItemModel } from '../../../hub/src/web/item-model.ts';
+import type { RunsPanel } from '../../../hub/src/web/item-runs-view.ts';
+import { drawIn } from '../testing/frame.tsx';
+import { ActsContext, type Acts } from '../lib/acts.tsx';
+import { ItemView } from './item.tsx';
+
+withDom();
+
+const api = '/api/v1/items/SW-4';
+
+function item(o: Partial<ItemModel> = {}): ItemModel {
+  return {
+    key: 'SW-4',
+    title: 'Cache the price list',
+    cls: 'in-progress',
+    api,
+    href: '/w/shop/work/SW-4',
+    kind: 'Shop work',
+    flow: { href: '/w/shop/flow/SW', text: 'How Shop work flows' },
+    partOf: { above: [{ key: 'SW-1', url: '/w/shop/work/SW-1', title: 'Checkout' }], parent: { key: 'SW-2', url: '/w/shop/work/SW-2', title: 'Prices' } },
+    state: {
+      text: 'Doing',
+      moves: [
+        { to: 'review', label: 'Submit, to Review', button: 'Submit', note: 'none' },
+        { to: 'dropped', label: 'Drop, to Dropped', button: 'Drop', note: 'required' },
+      ],
+    },
+    owner: 'user@example.com',
+    size: 'M',
+    hand: [],
+    author: true,
+    held: false,
+    watching: false,
+    move: { open: [] },
+    reader: 'u1',
+    files: [],
+    timeline: { rows: [], total: 0, older: 0, kinds: [] },
+    side: {
+      who: [{ label: 'Owner', value: { kind: 'people', who: ['user@example.com'], also: ['Holder'] } }],
+      plan: [
+        { label: 'State', value: { kind: 'state', cls: 'in-progress', text: 'Doing', since: 'Today' } },
+        { label: 'Due', value: { kind: 'text', text: '2026-12-01, overdue', bad: 'Overdue' } },
+      ],
+      whence: [{ label: 'Their ID', value: { kind: 'code', text: 'ABC-9' } }],
+    },
+    ...o,
+  };
+}
+
+const real = globalThis.fetch;
+afterEach(() => {
+  globalThis.fetch = real;
+});
+
+function wire(answer: (url: string) => { status: number; body: unknown } = () => ({ status: 200, body: {} })): { url: string; method: string; body: unknown; key: string | null }[] {
+  const sent: { url: string; method: string; body: unknown; key: string | null }[] = [];
+  globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+    sent.push({ url, method: String(init.method), body: JSON.parse(String(init.body)), key: new Headers(init.headers).get('idempotency-key') });
+    const a = answer(url);
+    return new Response(JSON.stringify(a.body), { status: a.status, headers: { 'content-type': 'application/json' } });
+  }) as typeof fetch;
+  return sent;
+}
+
+const settle = () => act(() => new Promise((r) => setTimeout(r, 0)));
+
+function drawWith(m: ItemModel) {
+  let refreshed = 0;
+  const acts: Acts = { act: () => undefined, say: () => undefined, refresh: async () => void refreshed++ };
+  const r = drawIn(
+    <ActsContext.Provider value={acts}>
+      <ItemView view={{ kind: 'item', item: m }} />
+    </ActsContext.Provider>,
+  );
+  return { ...r, refreshed: () => refreshed };
+}
+
+describe('an item', () => {
+  test('wears its chain, its header, its chips, and its properties folded into groups', () => {
+    const { container } = drawIn(<ItemView view={{ kind: 'item', item: item() }} />);
+    expect([...container.querySelectorAll('.cs-part a.key')].map((a) => a.textContent)).toEqual(['SW-1', 'SW-2']);
+    expect(container.querySelector('h1.l')?.textContent).toBe('Cache the price list');
+    expect(container.querySelector('.psub a.key')?.getAttribute('href')).toBe('/w/shop/work/SW-4');
+    expect(container.querySelector('.psub a[href="/w/shop/flow/SW"]')?.textContent).toBe('How Shop work flows');
+    expect(container.querySelector('.cs-statebtn .selbtn')?.getAttribute('aria-label')).toBe('Doing: move it');
+    expect([...container.querySelectorAll('.cs-chip')].map((c) => c.textContent)).toEqual(['AUA User', 'Size M']);
+    const groups = [...container.querySelectorAll('details.cs-group')] as HTMLDetailsElement[];
+    expect(groups.map((g) => [g.querySelector('b')?.textContent, g.open])).toEqual([
+      ['People', true],
+      ['Plan', true],
+      ['Details', false],
+    ]);
+    expect(container.querySelector('.rec-props .role')?.textContent).toBe('Holder');
+    expect(container.querySelector('.rec-props .pill.bad')?.textContent).toBe('Overdue');
+    expect(container.querySelector('.rec-props code')?.textContent).toBe('ABC-9');
+  });
+
+  test('a move that needs no note goes at once; one that needs a note opens its form and sends it', async () => {
+    const sent = wire();
+    const { container, refreshed } = drawWith(item());
+    const pick = (label: string) => {
+      fireEvent.click(container.querySelector('.cs-statebtn .selbtn')!);
+      fireEvent.click([...container.querySelectorAll('.cs-statebtn [role=menuitem]')].find((b) => b.textContent === label)!);
+    };
+    pick('Submit, to Review');
+    await settle();
+    expect(sent).toMatchObject([{ url: `${api}/move`, method: 'POST', body: { to: 'review' } }]);
+    expect(sent[0]!.key).toBeTruthy();
+    expect(refreshed()).toBe(1);
+    pick('Drop, to Dropped');
+    const form = container.querySelector('form.cs-note')!;
+    expect((form.querySelector('input[name=note]') as HTMLInputElement).required).toBe(true);
+    fireEvent.change(form.querySelector('input[name=note]')!, { target: { value: 'Not needed after all' } });
+    fireEvent.submit(form);
+    await settle();
+    expect(sent[1]).toMatchObject({ url: `${api}/move`, body: { to: 'dropped', note: 'Not needed after all' } });
+    expect(container.querySelector('form.cs-note')).toBeNull();
+  });
+
+  test("a refusal shows the hub's words by the control, and the next press sends a new key", async () => {
+    const sent = wire(() => ({ status: 409, body: { error: 'refused', details: { say: 'SW-4 changed since you opened it.' } } }));
+    const { container } = drawWith(item());
+    fireEvent.click(container.querySelector('.cs-statebtn .selbtn')!);
+    fireEvent.click(container.querySelector('.cs-statebtn [role=menuitem]')!);
+    await settle();
+    const err = container.querySelector('.item-acts .work-error') as HTMLElement;
+    expect(err.hidden).toBe(false);
+    expect(err.textContent).toBe('SW-4 changed since you opened it.');
+    fireEvent.click(container.querySelector('.cs-statebtn .selbtn')!);
+    fireEvent.click(container.querySelector('.cs-statebtn [role=menuitem]')!);
+    await settle();
+    expect(sent[1]!.key).not.toBe(sent[0]!.key);
+  });
+
+  test("the reader's move answers a run's question with its options, or in their own words", async () => {
+    const runs: RunsPanel = { api, rounds: [], total: 0, live: null, author: true, question: { note: 'Which cache should it use?', options: ['Redis', 'Memory'] } };
+    const sent = wire();
+    const { container } = drawWith(item({ agents: { runs }, move: { open: ['The cache warms on deploy.'], done: 'done' } }));
+    expect(container.querySelector('.ym h2')?.textContent).toBe('Which cache should it use?');
+    expect(container.querySelector('.ym-left')?.textContent).toBe('The cache warms on deploy.');
+    expect([...container.querySelectorAll('.ym-acts > button')].map((b) => b.textContent)).toEqual(['Redis', 'Memory', 'Mark done']);
+    fireEvent.click(container.querySelector('.ym-acts > button')!);
+    await settle();
+    expect(sent[0]).toMatchObject({ url: `${api}/answer`, body: { option: 'Redis' } });
+    const say = container.querySelector('.ym-say form')!;
+    fireEvent.change(say.querySelector('textarea')!, { target: { value: 'Use both' } });
+    fireEvent.submit(say);
+    await settle();
+    expect(sent[1]).toMatchObject({ url: `${api}/answer`, body: { text: 'Use both' } });
+  });
+});
+
+describe("an item's sections", () => {
+  test('a writer ticks a criterion with its evidence, or opens a met one again', async () => {
+    const sent = wire();
+    const { container } = drawWith(item({ criteria: { words: '1 of 2 met', rows: [{ n: 1, text: 'It warms.', met: 'commit abc1234, 2026-12-01' }, { n: 2, text: 'It expires.' }] } }));
+    expect(container.querySelector('#w-criteria .ct')?.textContent).toBe('1 of 2 met');
+    expect([...container.querySelectorAll('.crit-ev')].map((e) => e.textContent)).toEqual(['commit abc1234, 2026-12-01', 'open']);
+    fireEvent.click([...container.querySelectorAll('.crit button')].find((b) => b.textContent === 'Open again')!);
+    await settle();
+    expect(sent[0]).toMatchObject({ url: `${api}/ticks`, body: { criterion: 1, open: true } });
+    const tick = container.querySelector('form.work-tick')!;
+    fireEvent.change(tick.querySelector('select')!, { target: { value: 'check' } });
+    fireEvent.change(tick.querySelector('input[name=value]')!, { target: { value: 'ci green' } });
+    fireEvent.submit(tick);
+    await settle();
+    expect(sent[1]).toMatchObject({ url: `${api}/ticks`, body: { criterion: 2, check: 'ci green' } });
+  });
+
+  test('a proposal accepts only the changes left checked', async () => {
+    const sent = wire();
+    const view = { reason: 'The cache slipped.', evidence: [], stale: [], changes: [{ id: 'c1', line: 'SW-1 horizon: now → next' }, { id: 'c2', line: 'SW-2 owner: → a user' }], lenses: [{ name: 'milestones', lines: ['M-1 on track → at risk'] }] };
+    const { container } = drawWith(item({ proposal: { view, open: true } }));
+    fireEvent.click(container.querySelector('input[value=c2]')!);
+    fireEvent.submit(container.querySelector('form.work-accept')!);
+    await settle();
+    expect(sent[0]).toMatchObject({ url: `${api}/move`, body: { accept: ['c1'] } });
+    expect(container.querySelector('.dec-body h3')?.textContent).toBe('Milestones');
+  });
+
+  test('adding an unknown files it in the space kind, then the item waits on it', async () => {
+    const sent = wire((url) => ({ status: url === '/api/v1/items' ? 201 : 200, body: url === '/api/v1/items' ? { key: 'UNK-3' } : {} }));
+    const { container } = drawWith(item({ unknown: { prefix: 'UNK', by: ['talk', 'prototype'] } }));
+    const form = container.querySelector('form.work-unknown')!;
+    fireEvent.change(form.querySelector('input[name=title]')!, { target: { value: 'Which queue' } });
+    fireEvent.change(form.querySelector('select[name=by]')!, { target: { value: 'prototype' } });
+    fireEvent.submit(form);
+    await settle();
+    await settle();
+    expect(sent.map((s) => [s.method, s.url, s.body])).toEqual([
+      ['PUT', '/api/v1/items', { kind: 'UNK', title: 'Which queue', labels: { by: 'prototype' } }],
+      ['POST', `${api}/links`, { rel: 'waits-on', target: 'UNK-3' }],
+    ]);
+  });
+
+  test('parts show done of total, mark the one that sets the date, and detach through the link verb', async () => {
+    const sent = wire();
+    const parts: ItemModel['parts'] = { total: 3, done: 1, rows: [{ key: 'SW-5', url: '/w/shop/work/SW-5', title: 'Warm it', cls: 'not-started', state: 'Open', owner: 'No owner', when: '85% by 2026-12-20', setsDate: true }], more: { n: 2, read: 'vantage_read SW-4#parts' }, hidden: 0, add: 'Add a part: SW-12' };
+    const { container } = drawWith(item({ parts }));
+    expect(container.querySelector('progress')?.getAttribute('aria-label')).toBe('1 of 3 parts done');
+    expect(container.querySelector('.item-parts .sets')?.textContent).toBe('85% by 2026-12-20 · sets the date');
+    expect(container.querySelector('#parts p.none')?.textContent).toBe('2 more; vantage_read SW-4#parts lists them all.');
+    fireEvent.click([...container.querySelectorAll('.item-parts button')].find((b) => b.textContent === 'Detach')!);
+    await settle();
+    expect(sent[0]).toMatchObject({ url: '/api/v1/items/SW-5/links', body: { rel: 'part-of', target: 'SW-4', remove: true } });
+  });
+
+  test("a stale reference's update goes to the next card", async () => {
+    const sent = wire();
+    const went: string[] = [];
+    const push = history.pushState.bind(history);
+    history.pushState = (s: unknown, t: string, u?: string | URL | null) => {
+      went.push(String(u));
+      push(s, t, u);
+    };
+    try {
+      const { container } = drawWith(item({ body: { kind: 'insight', lead: { html: 'SW-9 points at an old page.' }, acts: { kind: 'stale', key: 'INS-1', subject: 'SW-9 links docs', api: '/api/v1/insights/INS-1/settle', update: 'Update the link', next: { href: '/w/shop/work/INS-2', at: 1, of: 3 } } } }));
+      expect(container.querySelector('.ins-place')?.textContent).toBe('Old link 1 of 3 in this workspace Next');
+      fireEvent.click([...container.querySelectorAll('.ins-acts button')].find((b) => b.textContent === 'Update the link')!);
+      await settle();
+      expect(sent[0]).toMatchObject({ url: '/api/v1/insights/INS-1/settle', body: { update: true } });
+      expect(went).toContain('/w/shop/work/INS-2');
+    } finally {
+      history.pushState = push;
+    }
+  });
+});
+
+describe("an item's activity", () => {
+  const timeline: ItemModel['timeline'] = {
+    total: 4,
+    older: 2,
+    kinds: ['person', 'agent'],
+    rows: [
+      { kind: 'one', by: 'person', who: 'user@example.com', name: 'You', what: { html: 'noted' }, at: '2026-12-01T10:00:00Z', edited: true, changes: [], text: { html: '<p>Looks right.</p>' }, proof: [], note: { id: 7, text: 'Looks right.' } },
+      { kind: 'fold', who: 'vantage on laptop-1', first: '2026-12-01T08:00:00Z', last: '2026-12-01T09:00:00Z', steps: [{ what: { html: 'claimed it' }, changes: [] }, { what: { html: 'moved it' }, changes: [{ field: 'State', from: 'Open', to: { html: 'Doing' } }] }] },
+    ],
+  };
+
+  test('filters by writer, folds quiet agent steps, and says how many older events it hides', () => {
+    const { container } = drawWith(item({ timeline }));
+    expect(container.querySelector('#tl-h')?.textContent).toBe('Activity4');
+    expect(container.querySelectorAll('.tl-list > li')).toHaveLength(2);
+    expect(container.querySelector('.tl-fold .tl-what')?.textContent).toBe('2 steps');
+    expect(container.querySelector('.tl-steps small')?.textContent).toBe('State: OpenDoing');
+    fireEvent.click([...container.querySelectorAll('.tl-head .seg button')].find((b) => b.textContent === 'Agents')!);
+    expect([...container.querySelectorAll('.tl-list > li')].map((li) => li.getAttribute('data-by'))).toEqual(['agent']);
+    expect(container.querySelector('.tl-older')?.textContent).toBe('2 older events are hidden.');
+  });
+
+  test('a note is added from the box, and the reader edits their own in place', async () => {
+    const sent = wire();
+    const { container } = drawWith(item({ timeline }));
+    const box = container.querySelector('form.item-say')!;
+    fireEvent.change(box.querySelector('textarea')!, { target: { value: 'One more thing' } });
+    fireEvent.submit(box);
+    await settle();
+    expect(sent[0]).toMatchObject({ url: `${api}/notes`, method: 'POST', body: { text: 'One more thing' } });
+    expect((box.querySelector('textarea') as HTMLTextAreaElement).value).toBe('');
+    const edit = container.querySelector('form.work-note-edit')!;
+    expect((edit.querySelector('textarea') as HTMLTextAreaElement).value).toBe('Looks right.');
+    fireEvent.change(edit.querySelector('textarea')!, { target: { value: 'Looks right to me.' } });
+    fireEvent.submit(edit);
+    await settle();
+    expect(sent[1]).toMatchObject({ url: `${api}/notes/7`, method: 'PATCH', body: { text: 'Looks right to me.' } });
+  });
+});

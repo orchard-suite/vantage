@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
-import { testApp } from '../testing.ts';
+import { itemPage, testApp } from '../testing.ts';
 
 const KIND = `title: Shop work
 kind:
@@ -136,11 +136,12 @@ describe('items through the doors', () => {
     expect(tab).toMatch(/<b>Open<\/b><span class="n">1</);
     const page = await t.app.request(`/w/${ws}/work/SW-1`, { headers: me.headers });
     expect(page.status).toBe(200);
-    const html = await page.text();
-    expect(html).toContain('data-value="doing">Start, to Doing</button>');
-    expect(html).toContain('data-value="dropped">Drop, to Dropped</button>');
-    expect(html).not.toContain('Finish, to Done');
-    expect(html).toContain('The price list answers from the cache.');
+    const item = await itemPage(t, `/w/${ws}/work/SW-1`, me.headers);
+    const moves = item.state.moves.map((o) => [o.to, o.label]);
+    expect(moves).toContainEqual(['doing', 'Start, to Doing']);
+    expect(moves).toContainEqual(['dropped', 'Drop, to Dropped']);
+    expect(moves.map(([, l]) => l)).not.toContain('Finish, to Done');
+    expect(item.body?.kind === 'work' ? item.body.prose?.html : '').toContain('The price list answers from the cache.');
     const stranger = await t.bearer('stranger');
     expect((await t.app.request(`/w/${ws}/work/SW-1`, { headers: stranger.headers })).status).toBe(404);
   });

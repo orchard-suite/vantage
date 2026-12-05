@@ -13,6 +13,7 @@ import type { SpaceHead } from './space-head.ts';
 import type { JournalModel } from './journal-page.ts';
 import type { AnalyticsModel } from './analytics-page.ts';
 import type { WorkHeadModel } from './work-head.ts';
+import type { ItemModel } from './item-model.ts';
 
 export type View =
   | ({ readonly kind: 'search' } & SearchModel)
@@ -23,7 +24,8 @@ export type View =
   | ({ readonly kind: 'room' } & RoomView)
   | ({ readonly kind: 'space-empty' } & EmptySpaceView)
   | ({ readonly kind: 'journal'; readonly head: SpaceHead } & JournalModel)
-  | { readonly kind: 'analytics'; readonly head?: SpaceHead; readonly work?: WorkHeadModel; readonly title?: string; readonly analytics?: AnalyticsModel };
+  | { readonly kind: 'analytics'; readonly head?: SpaceHead; readonly work?: WorkHeadModel; readonly title?: string; readonly analytics?: AnalyticsModel }
+  | { readonly kind: 'item'; readonly item: ItemModel };
 
 export type ViewKind = View['kind'];
 export type ViewOf<K extends ViewKind> = Extract<View, { readonly kind: K }>;
