@@ -188,7 +188,8 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
     // A run whose bridge beats works it now; one with no bridge holds it until its claim runs out (VAN-3080).
     ...(c.working ? [row('Working', `<span class="who-line">${agentFace(c.working.by, !!c.working.seen, 'sm')}<span>${escapeHtml(named(c.working.seen ? `${c.working.by}, working now` : `${c.working.by}, until ${whenText(c.working.until)}`))}</span></span>`)] : []),
     ...(c.resume ? [row('Working', `<span class="who-line">${agentFace(c.resume.agent, false, 'sm')}<span>${escapeHtml(`Paused. ${c.resume.agent} can pick it up again until ${whenText(c.resume.until)}.`)}</span></span>`)] : []),
-    ...(c.delegated ? [row('Delegated', escapeHtml(named(c.delegated)))] : []),
+    // The Delegation section says it whole where the page has one; the row is for an item with none.
+    ...(c.delegated && !m.agents?.delegation ? [row('Delegated', escapeHtml(named(c.delegated)))] : []),
     ...(c.asker && c.asker !== c.owner ? [row('Asked by', people([c.asker]))] : []),
     ...(c.watchers.length ? [row('Watching', `<span class="cs-faces">${c.watchers.map((w) => personFace(w, 'sm')).join('')}</span>`)] : []),
   ];
@@ -216,7 +217,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
   ];
   const group = (id: string, title: string, rows: readonly string[], open: boolean): string => (rows.length ? `<details class="cs-group" ${open ? 'open' : ''}><summary>${ico('chevron', 12)}<b id="${id}">${title}</b><span>${rows.length}</span></summary><dl class="rec-props">${rows.join('')}</dl></details>` : '');
   const when = c.outlook ? whenSection(c.outlook, m.keys, c.related) : '';
-  const side = `<aside class="cs-side" aria-label="About this item" data-live="rail"><section class="cs-card cs-props"><h2>Properties</h2>${group('g-who', 'People', who, true)}${group('g-plan', 'Plan', planRows, true)}${group('g-src', 'Details', whence, false)}</section>${delegationSection(m.agents?.delegation)}${when}</aside>`;
+  const side = `<aside class="cs-side" aria-label="About this item" data-live="rail"><section class="cs-card cs-props"><h2>Properties</h2>${group('g-who', 'People', who, true)}${group('g-plan', 'Plan', planRows, true)}${group('g-src', 'Details', whence, false)}</section>${delegationSection(m.agents?.delegation, m.me)}${when}</aside>`;
   const noteForm = m.author ? `<form class="work-note item-say" data-api="${escapeHtml(api)}/notes"><label class="sr-only" for="work-note">Add a note</label><textarea class="field" id="work-note" name="text" rows="2" maxlength="4000" placeholder="Add a note" required></textarea><button class="btn sm">Add note</button></form>` : '';
   const files = m.files.length ? `<section class="cs-files"><h2>Files</h2><ul class="dec-links">${m.files.map((f) => `<li><a href="${escapeHtml(api)}/files/${encodeURIComponent(f.id)}">${escapeHtml(f.name)}</a> <span class="caps">${f.size.toLocaleString('en-US')} bytes</span></li>`).join('')}</ul></section>` : '';
   const body = m.insight

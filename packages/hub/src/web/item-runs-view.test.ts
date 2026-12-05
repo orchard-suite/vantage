@@ -1,6 +1,6 @@
 /** The runs panel and the template menu on an item's page (VAN-3065, ORC-0060). */
 import { describe, expect, test } from 'bun:test';
-import { handMenu, runsSection, yourMove } from './item-runs-view.ts';
+import { delegationSection, handMenu, runsSection, yourMove } from './item-runs-view.ts';
 import type { Round } from '../tracking/item-runs.ts';
 import type { LiveRun } from '../tracking/state.ts';
 
@@ -59,5 +59,11 @@ describe('the runs panel', () => {
     expect(handMenu(API, { ...offer, mayHand: false })).toBe('');
     expect(handMenu(API, { templates: [], mayHand: true })).toBe('');
     expect(handMenu(API, undefined)).toBe('');
+  });
+
+  test('the delegation names the reader as you', () => {
+    const d = { by: 'owner@example.com', agent: 'test', may: [], mayNot: [] };
+    expect(delegationSection(d, 'owner@example.com')).toContain('<p>You delegated it to <b>test</b>.</p>');
+    expect(delegationSection(d, 'someone@example.com')).toContain('<b>owner@example.com</b> delegated it');
   });
 });

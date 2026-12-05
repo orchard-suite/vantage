@@ -139,14 +139,14 @@ export function liveStrip(floor: FloorRun | undefined, live: LiveRun | null, rea
 }
 
 /** What the agent it is delegated to may do alone, and may not do at all; every other act it asks first. */
-export function delegationSection(d: DelegationBox | undefined): string {
+export function delegationSection(d: DelegationBox | undefined, me?: string): string {
   if (!d) return '';
   const chips = (acts: readonly string[]): string => acts.map((a) => `<span class="chip">${escapeHtml(a)}</span>`).join('');
   const may = d.may.length ? `<span class="muted">May</span><div class="deleg-acts">${chips(d.may)}</div>` : '';
   const not = d.mayNot.length ? `<span class="muted">May not</span><div class="deleg-acts no">${chips(d.mayNot)}</div>` : '';
   const none = d.href ? '' : '<span class="muted">The agent asks you before doing anything.</span>';
   const change = d.href ? `<a class="btn sm" href="${escapeHtml(d.href)}">Change delegation</a>` : '';
-  return `<section class="cs-card item-deleg" aria-labelledby="w-deleg"><h2 id="w-deleg">Delegation</h2><p><b>${escapeHtml(d.by)}</b> delegated it to <b>${escapeHtml(d.agent)}</b>.</p>${may}${not}${none}${d.href && (d.may.length || d.mayNot.length) ? '<span class="muted">For anything else, it asks first.</span>' : ''}${change}</section>`;
+  return `<section class="cs-card item-deleg" aria-labelledby="w-deleg"><h2 id="w-deleg">Delegation</h2><p>${me && d.by === me ? 'You' : `<b>${escapeHtml(d.by)}</b>`} delegated it to <b>${escapeHtml(d.agent)}</b>.</p>${may}${not}${none}${d.href && (d.may.length || d.mayNot.length) ? '<span class="muted">For anything else, it asks first.</span>' : ''}${change}</section>`;
 }
 
 /** A form of the panel posts its words with the fields its data-body names, under one key until it fails, so a double click lands once. */
