@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.202.0](https://github.com/orchard-suite/vantage/compare/v4.201.0...v4.202.0) (2026-12-05)
+
+### Features
+
+* **vantage:** the app draws an item ([57ee0aa](https://github.com/orchard-suite/vantage/commit/57ee0aa7d0c5ae93294e67688f4afd366748b387))
+
 ## [4.201.0](https://github.com/orchard-suite/vantage/compare/v4.200.0...v4.201.0) (2026-12-05)
 
 ### Features
