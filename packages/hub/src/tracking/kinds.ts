@@ -6,6 +6,7 @@
  * the version (`register.ts`), so a kind the hub enforces is always one a
  * document says. Nothing here runs because an item moved.
  */
+import { byId, once } from '../load/loader.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE_KINDS, BUILT_IN_ROLES, parseDocumentText, type BaseKind, type Document, type KindLabel, type LifecycleMove, type LifecycleState, type StateClass } from '@vantage/model';
@@ -322,7 +323,7 @@ export function classOf(def: KindDef, id: string): StateClass | undefined {
 }
 
 export async function kindByPrefix(db: Db, orgId: string, prefix: string): Promise<KindRow | undefined> {
-  return maybe<KindRow>(db, 'select * from item_kinds where org_id = $1 and prefix = $2', [orgId, prefix.toUpperCase()]);
+  return once(`kind:prefix\n${orgId}\n${prefix.toUpperCase()}`, ['item_kinds'], () => maybe<KindRow>(db, 'select * from item_kinds where org_id = $1 and prefix = $2', [orgId, prefix.toUpperCase()]));
 }
 
 /** The kind a document defines, when it defines one. */
@@ -331,11 +332,12 @@ export async function kindOfDocument(db: Db, documentId: string): Promise<KindRo
 }
 
 export async function kindById(db: Db, id: string): Promise<KindRow | undefined> {
-  return maybe<KindRow>(db, 'select * from item_kinds where id = $1', [id]);
+  return byId('kind', id, ['item_kinds'], async (ids) => new Map((await db.query<KindRow>('select * from item_kinds where id = any($1::text[])', [[...ids]])).map((k) => [k.id, k])));
 }
 
 export async function kindsIn(db: Db, orgId: string, workspaceIds: readonly string[]): Promise<KindRow[]> {
-  return db.query<KindRow>('select * from item_kinds where org_id = $1 and workspace_id = any($2::text[]) order by prefix', [orgId, [...workspaceIds]]);
+  const ids = [...new Set(workspaceIds)].sort();
+  return [...(await once(`kinds\n${orgId}\n${ids.join(',')}`, ['item_kinds'], () => db.query<KindRow>('select * from item_kinds where org_id = $1 and workspace_id = any($2::text[]) order by prefix', [orgId, ids])))];
 }
 
 /** The one kind a space keeps for a job (VAN-3103), by the space's slug or id, or undefined when the space has none. */

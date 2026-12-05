@@ -1,6 +1,7 @@
 /** Rows and reads for documents, versions, and artifacts. Writes live in save.ts. */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
+import { once } from '../load/loader.ts';
 import type { ImportMap } from './model.ts';
 import type { DocumentForm } from './form.ts';
 import type { Attachment } from './assets.ts';
@@ -76,8 +77,10 @@ export async function listDocuments(db: Db, workspaceId: string, reader?: Reader
   return db.query<DocumentRow>(`${DOC} d ${accessView('array[$1]', '$2', '$3', '$4')} where workspace_id = $1 and ${documentShown('d')} order by name`, [workspaceId, reader.userId, [...reader.teamIds], reader.bundle ?? null]);
 }
 
+/** A workspace's document by its slug, asked once a request. */
 export async function documentBySlug(db: Db, workspaceId: string, slug: string): Promise<DocumentRow | undefined> {
-  return maybe<DocumentRow>(db, `${DOC} where workspace_id = $1 and slug = $2`, [workspaceId, slug]);
+  const d = await once(`document:slug\n${workspaceId}\n${slug}`, ['documents'], () => maybe<DocumentRow>(db, `${DOC} where workspace_id = $1 and slug = $2`, [workspaceId, slug]));
+  return d && { ...d };
 }
 
 export async function documentById(db: Db, id: string): Promise<DocumentRow | undefined> {

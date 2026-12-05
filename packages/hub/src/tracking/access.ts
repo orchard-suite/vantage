@@ -8,6 +8,7 @@
  * by its key, and the condition a list puts in its own query, so a page of
  * twenty rows is twenty the caller may see.
  */
+import { once } from '../load/loader.ts';
 import { bundledItem } from '../bundles/items.ts';
 import type { AppContext } from '../context.ts';
 import { isAgent, type Principal, type Role, type TokenScope } from '../auth/principal.ts';
@@ -49,7 +50,7 @@ const managedSql = (user: string): string =>
 /** Whether a person manages anyone the catalog names (VAN-3094); an automation token or an app reads as no manager. */
 async function managesAnyone(ctx: AppContext, p: Principal): Promise<boolean> {
   if (p.token?.kind === 'automation' || p.module || p.connector) return false;
-  return !!(await maybe(ctx.db, 'select 1 as x from person_managers where org_id = $1 and manager_id = $2 limit 1', [p.orgId, p.userId]));
+  return once(`manages\n${p.orgId}\n${p.userId}`, ['person_managers'], async () => !!(await maybe(ctx.db, 'select 1 as x from person_managers where org_id = $1 and manager_id = $2 limit 1', [p.orgId, p.userId])));
 }
 
 /** The workspaces an automation token's scope covers: the ones it names, or every one its maker opens (at the estate's reach, every workspace). */

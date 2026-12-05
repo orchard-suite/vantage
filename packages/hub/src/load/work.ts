@@ -7,6 +7,7 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Principal } from '../auth/principal.ts';
+import type { Loader } from './loader.ts';
 
 /** The kinds of work the hub's time is split into; `idle` is time spent waiting on purpose (a long poll, a live stream), never counted as the hub's. */
 export type Area = 'people' | 'agents' | 'in' | 'jobs' | 'idle';
@@ -33,6 +34,8 @@ export interface Work {
   /** The organization the work is for, once known: budgets are an organization's. */
   org?: string;
   readonly parts: Record<Part, PartSum>;
+  /** The request's loader (loader.ts): each read it asks for once. A job has none, so a long job reads afresh. */
+  loader?: Loader;
   /** The newest feed position the caller is known to have written: what their browser said they wrote, raised by each event this work writes. A read model a read uses waits for it (VAN-3123). */
   wrote?: number;
   /** Told of each item event the work writes, before it is written: the budgets refuse here. */

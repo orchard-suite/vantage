@@ -3,14 +3,16 @@
  * part of the hub that keeps one. Every read and write goes through here, so
  * each change is marked for the charts beside a release (VAN-6005).
  */
+import { once } from './load/loader.ts';
 import type { Db } from './db/db.ts';
 import { maybe } from './db/db.ts';
 import { markSettingsChange } from './metrics.ts';
 
 /** The value kept under `key`, or undefined when the organization set none. */
 export async function orgSetting(db: Db, orgId: string, key: string): Promise<unknown> {
-  const row = await maybe<{ value: unknown }>(db, 'select settings->($2::text) as value from orgs where id = $1', [orgId, key]);
-  return row?.value ?? undefined;
+  // One read of the whole object a request answers every key.
+  const row = await once(`org-settings\n${orgId}`, ['orgs'], () => maybe<{ settings: Record<string, unknown> | null }>(db, 'select settings from orgs where id = $1', [orgId]));
+  return row?.settings?.[key] ?? undefined;
 }
 
 /** Keeps `value` under `key`, leaving every other key as it is. */

@@ -4,6 +4,7 @@
  * files are parts read in pages. A list is asked for by field and by page,
  * filled after the access check in its own query, and answers its total.
  */
+import { personLabels } from '../auth/people.ts';
 import { EDITED, NOTE_EVENT, UNRETRACTED, withNote } from './note-sql.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { movedUnder, staleCard, type StaleCard } from './footing-read.ts';
@@ -152,7 +153,7 @@ export const attestedText = (day: string): string => `done on ${day}, attested`;
 export async function people(ctx: AppContext, ids: readonly (string | null)[]): Promise<Map<string, string>> {
   const want = [...new Set(ids.filter((x): x is string => !!x))];
   if (!want.length) return new Map();
-  const rows = await ctx.db.query<{ id: string; label: string }>("select id, coalesce(email, display_name, subject) as label from users where id = any($1::text[])", [want]);
+  const rows = [...(await personLabels(ctx.db, want))].map(([id, label]) => ({ id, label }));
   const connectors = want.filter((id) => id.startsWith(CONNECTOR)).map((id) => id.slice(CONNECTOR.length));
   const apps = connectors.length ? await ctx.db.query<{ id: string; name: string }>('select id, name from sources where id = any($1::text[])', [connectors]) : [];
   return new Map([...rows.map((r) => [r.id, r.label] as const), ...apps.map((r) => [`${CONNECTOR}${r.id}`, r.name] as const)]);

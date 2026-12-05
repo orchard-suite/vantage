@@ -20,7 +20,7 @@ import { emptySpaceHtml, firstRun, spaceEmpty, welcomeHtml } from './first-run.t
 import { headVersion } from '../documents/repo.ts';
 import { embedHtml, messageHtml, passcodeHtml, viewerHtml } from './html.ts';
 import { homeHtml } from './home.ts';
-import { readerIdentity, homeDocuments, thumbnailArtifacts } from './home-data.ts';
+import { readerIdentity, homeDocuments, thumbnailArtifacts, type HomeDocument } from './home-data.ts';
 import type { FramePlace, PageAction } from './frame.ts';
 import type { HomeUser } from './home.ts';
 import { listRegistries, present, recordUrl, requireDecision } from '../decisions/read.ts';
@@ -159,7 +159,8 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const workspaces = await memberWorkspaces(ctx.db, p);
     // An admin may open a workspace nobody shared with them; it stays out of their sidebar.
     const visiting = !workspaces.some((w) => w.id === workspace.id);
-    const documents = await homeDocuments(ctx.dbRead, visiting ? [...workspaces, workspace] : workspaces, p);
+    // The frame's documents: read only by a page that draws the frame here, not by the Room.
+    const allDocuments = (): Promise<HomeDocument[]> => homeDocuments(ctx.dbRead, visiting ? [...workspaces, workspace] : workspaces, p);
     const asked = c.req.query('tab');
     // The Runs tab became the Floor, narrowed to this space (VAN-5017).
     if (asked === 'runs') return c.redirect(`/floor?space=${encodeURIComponent(workspace.slug)}`, 301);
@@ -173,7 +174,10 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       // A space that holds nothing yet, and mirrors no tracker, opens on what it can hold (first-run.ts).
       const source = await mirrorView(ctx, workspace);
       const registries = await listRegistries(ctx, p, workspace.slug);
-      if (source.mirror || source.sister || source.mirrors.length || !spaceEmpty(documents.filter((d) => d.workspaceId === workspace.id).length, kinds.length, registries.length)) return space.room(c);
+      // The Room asks for the space's own documents the same way, so this check costs it no statement.
+      const own = await homeDocuments(ctx.dbRead, [workspace], p);
+      if (source.mirror || source.sister || source.mirrors.length || !spaceEmpty(own.length, kinds.length, registries.length)) return space.room(c);
+      const documents = await allDocuments();
       const [scope, program, members] = await Promise.all([workspaceScope(ctx, p.orgId, workspace.scope), workspaceScope(ctx, p.orgId, workspace.program), workspace.granted === 'author' ? workspaceMembers(ctx.db, workspace) : Promise.resolve(undefined)]);
       const csrf = c.get('csrf');
       return c.html(emptySpaceHtml({ nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces, documents, agents, workspace, ...(members ? { members } : {}), ...(scope ? { scope } : {}), ...(program ? { program } : {}) }));
@@ -193,7 +197,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       user: await frameUser(p),
       workspace,
       workspaces,
-      documents,
+      documents: await allDocuments(),
       visiting,
       tab,
       agents,

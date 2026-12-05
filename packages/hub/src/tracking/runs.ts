@@ -10,6 +10,7 @@
  * Each reads everyone's runs or only the caller's own (`mine`). Every
  * read holds only events on items the caller may see.
  */
+import { personLabels } from '../auth/people.ts';
 import { TIME_SEEN, timeSeenBy } from './time-seen.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -193,7 +194,7 @@ export function runName(id: string, h: HandOut | null, agent: string | null): st
 async function whoOf(ctx: AppContext, rows: readonly Pick<RunRow, 'user_id' | 'agent_id'>[]): Promise<{ person: (id: string | null) => string; agent: (id: string | null) => Omit<RunWho, 'person'> }> {
   const users = [...new Set(rows.flatMap((r) => (r.user_id ? [r.user_id] : [])))];
   const agents = [...new Set(rows.flatMap((r) => (r.agent_id ? [r.agent_id] : [])))];
-  const people = users.length ? await ctx.db.query<{ id: string; label: string }>('select id, coalesce(email, display_name, subject) as label from users where id = any($1::text[])', [users]) : [];
+  const people = [...(await personLabels(ctx.db, users))].map(([id, label]) => ({ id, label }));
   const found = agents.length ? await ctx.db.query<{ id: string; name: string; client: string; host: string | null }>('select id, name, client, host from agents where id = any($1::text[])', [agents]) : [];
   const byPerson = new Map(people.map((r) => [r.id, r.label]));
   const byAgent = new Map(found.map((r) => [r.id, r]));

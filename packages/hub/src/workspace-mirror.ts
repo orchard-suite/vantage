@@ -26,6 +26,7 @@ import { setMembers, type Member } from './workspace-members.ts';
 import { archiveWorkspace } from './workspace-lifecycle.ts';
 import { ownerText, transferOwner } from './workspace-owner.ts';
 import { whoOf } from './decisions/write.ts';
+import { once } from './load/loader.ts';
 
 /** The connector kind a Jira mirror runs. */
 export const JIRA_MIRROR = 'jira-mirror';
@@ -221,7 +222,12 @@ export interface MirrorView {
   readonly mirrors: readonly { readonly slug: string; readonly name: string; readonly tracker: string | null; readonly project: string | null; readonly live: boolean }[];
 }
 
-export async function mirrorView(ctx: AppContext, ws: Pick<AccessibleWorkspace, 'id' | 'sister_id'>): Promise<MirrorView> {
+/** What a workspace mirrors and what mirrors it, asked once a request. */
+export function mirrorView(ctx: AppContext, ws: Pick<AccessibleWorkspace, 'id' | 'sister_id'>): Promise<MirrorView> {
+  return once(`mirror-view\n${ws.id}\n${ws.sister_id ?? ''}`, ['workspaces', 'workspace_mirrors'], () => readMirrorView(ctx, ws));
+}
+
+async function readMirrorView(ctx: AppContext, ws: Pick<AccessibleWorkspace, 'id' | 'sister_id'>): Promise<MirrorView> {
   const m = await mirrorOfWorkspace(ctx.db, ws.id);
   const sister = ws.sister_id ? await maybe<{ slug: string; name: string }>(ctx.db, 'select slug, name from workspaces where id = $1', [ws.sister_id]) : undefined;
   return { ...(m ? { mirror: { tracker: m.tracker, site: m.site, project: m.project, live: m.live, ...(m.cut_at ? { cutAt: m.cut_at } : {}), unmapped: m.unmapped, notCarried: m.setup?.lines ?? [] } } : {}), ...(sister ? { sister } : {}), mirrors: await mirrorsOf(ctx, ws.id) };

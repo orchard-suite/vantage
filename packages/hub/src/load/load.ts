@@ -5,6 +5,7 @@
  * seams each call one method here; nothing else notes work. Each timing goes
  * to the hourly ledger and, by the minute, to the metrics (VAN-6005).
  */
+import { Loader } from './loader.ts';
 import type { Db } from '../db/db.ts';
 import type { Logger } from '../log.ts';
 import { createLoadMetrics, type LoadMetrics } from '../metrics.ts';
@@ -76,7 +77,9 @@ export class Load {
 
   /** A request's work, before anyone knows who asked: authentication names the caller (`ask`). */
   request(): Work {
-    return newWork('request', 'people', 'anonymous', 'people', this.onWrite);
+    const work = newWork('request', 'people', 'anonymous', 'people', this.onWrite);
+    work.loader = new Loader();
+    return work;
   }
 
   /** Names who asks once authentication knows, and holds them to their budget on calls. */

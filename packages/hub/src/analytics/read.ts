@@ -15,6 +15,7 @@
  * where they hold an analytics grant, and themselves and their reports
  * everywhere.
  */
+import { personLabels } from '../auth/people.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { accessibleWorkspaces, personReach, type PersonReach } from '../authz.ts';
@@ -326,7 +327,7 @@ async function namesOf(ctx: AppContext, orgId: string, rows: readonly AggRow[]):
   const found = a.length ? await ctx.dbRead.query<{ id: string; name: string; host: string | null }>('select id, name, host from agents where id = any($1::text[])', [a]) : [];
   const labels = await agentLabels(ctx.dbRead, a);
   const u = ids('user_id');
-  const people = u.length ? await ctx.dbRead.query<{ id: string; label: string }>('select id, coalesce(email, display_name, subject) as label from users where id = any($1::text[])', [u]) : [];
+  const people = [...(await personLabels(ctx.dbRead, u))].map(([id, label]) => ({ id, label }));
   const s = ids('scope');
   const scopes = s.length ? await ctx.dbRead.query<{ id: string; name: string }>('select id, name from scopes where org_id = $1 and id = any($2::text[])', [orgId, s]) : [];
   const ws = ids('workspace_id');

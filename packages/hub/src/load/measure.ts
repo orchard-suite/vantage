@@ -10,6 +10,7 @@ import type { Db } from '../db/db.ts';
 import type { BlobStore } from '../blob/blob.ts';
 import type { RenderPool } from '../render/pool.ts';
 import { timed, type Part } from './work.ts';
+import { forgetAll, seen } from './loader.ts';
 import type { Ledger } from './ledger.ts';
 import type { Load } from './load.ts';
 import { processSampler, type ProcessSample } from '@vantage/connectors';
@@ -22,9 +23,10 @@ const outsideOf = (ledger: Ledger, p: Part) => (ms: number) => ledger.note('part
 export function measuredDb(db: Db, load: Load): Db {
   const outside = outsideOf(load.ledger, 'db');
   const wrap = (d: Db): Db => ({
-    query: <T extends object>(text: string, params?: readonly unknown[]) => timed('db', () => d.query<T>(text, params), outside, (rows) => rows.length),
-    exec: (text) => timed('db', () => d.exec(text), outside),
-    transaction: (fn) => d.transaction((tx) => fn(wrap(tx))),
+    query: <T extends object>(text: string, params?: readonly unknown[]) => (seen(text), timed('db', () => d.query<T>(text, params), outside, (rows) => rows.length)),
+    exec: (text) => (seen(text), timed('db', () => d.exec(text), outside)),
+    // What a transaction wrote is in or gone once it ends; the request's loader reads again either way.
+    transaction: (fn) => d.transaction((tx) => fn(wrap(tx))).finally(forgetAll),
     listen: (channel, handler) => d.listen(channel, handler),
     notify: (channel, payload) => d.notify(channel, payload),
     close: () => d.close(),
