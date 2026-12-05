@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.192.1](https://github.com/orchard-suite/vantage/compare/v4.192.0...v4.192.1) (2026-12-05)
+
+### Bug Fixes
+
+* **vantage:** keep the job migration safe in a rollout ([02b7682](https://github.com/orchard-suite/vantage/commit/02b7682ba189c46e59d84634070e4dced5eb355c))
+
 ## [4.192.0](https://github.com/orchard-suite/vantage/compare/v4.191.0...v4.192.0) (2026-12-05)
 
 ### Features
