@@ -1,14 +1,16 @@
 import { withDom } from '../testing/dom.ts';
-import { afterEach, describe, expect, test } from 'bun:test';
-import { act, fireEvent } from '@testing-library/react';
+import { describe, expect, test } from 'bun:test';
+import { fireEvent } from '@testing-library/react';
 import type { SpaceHead } from '../../../hub/src/web/space-head.ts';
 import type { WorkView as WorkModel } from '../../../hub/src/web/work-page.ts';
 import { drawIn } from '../testing/frame.tsx';
 import { ActsContext, type Acts } from '../lib/acts.tsx';
 import { WorkView } from './work.tsx';
+import { settle, wire, withWire } from '../testing/wire.ts';
 import { display, source } from './list/fixture.ts';
 
 withDom();
+withWire();
 
 const head: SpaceHead = { slug: 'shop', name: 'Shop', kind: 'team', author: true, visiting: false, pills: [], copies: [], scopes: [] };
 
@@ -45,23 +47,8 @@ function work(o: Partial<WorkModel> = {}): WorkModel {
   };
 }
 
-const real = globalThis.fetch;
-afterEach(() => {
-  globalThis.fetch = real;
-  history.replaceState(null, '', '/');
-});
 
-type Sent = { url: string; method: string; body: unknown };
-function wire(body: (url: string) => unknown = () => ({})): Sent[] {
-  const sent: Sent[] = [];
-  globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
-    sent.push({ url, method: String(init.method ?? 'GET'), body: init.body ? JSON.parse(String(init.body)) : undefined });
-    return new Response(JSON.stringify(body(url)), { status: 200, headers: { 'content-type': 'application/json' } });
-  }) as typeof fetch;
-  return sent;
-}
 
-const settle = () => act(() => new Promise((r) => setTimeout(r, 0)));
 
 function draw(m: WorkModel) {
   let refreshed = 0;

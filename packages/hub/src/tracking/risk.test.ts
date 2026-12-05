@@ -1,6 +1,6 @@
 /** Risks and requests (VAN-3029): exposure worked out and sorted by, threatens and became links, a front door anyone files through, and triage, by a person or by an agent under a delegation that lists it. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { pageModel, testApp } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -97,12 +97,11 @@ describe('requests', () => {
     expect((await refusal(put(t.ctx, carol.principal, { kind: 'REQ', title: 'Big', labels: { size: 'large' } }, 'q2'))).message).toContain('its labels are set in triage');
     expect((await refusal(put(t.ctx, carol.principal, { kind: 'SW', title: 'Not a request' }, 'q3'))).message).toContain('needs the author role');
     expect((await findItem(t.ctx, carol.principal, 'REQ-1')).item.askerId).toBe(carol.principal.userId);
-    const page = await (await t.app.request('/request/REQ', { headers: carol.headers })).text();
-    expect(page).toContain('Ask Shop requests');
-    expect(page).toContain(`data-ws="${ws.slug}"`);
+    const page = (await pageModel(t, '/request/REQ', carol.headers, 'request')).view;
+    expect([page.asks.name, page.workspace]).toEqual(['Shop requests', ws.slug]);
     expect((await t.app.request('/request/SW', { headers: carol.headers })).status).toBe(404);
     // The front door by the space's name opens its one request kind (VAN-3103).
-    expect(await (await t.app.request(`/request/${ws.slug}`, { headers: carol.headers })).text()).toContain('Ask Shop requests');
+    expect((await pageModel(t, `/request/${ws.slug}`, carol.headers, 'request')).view.asks).toEqual({ prefix: 'REQ', name: 'Shop requests' });
     expect((await t.app.request('/request/vendors', { headers: carol.headers })).status).toBe(404);
   });
 

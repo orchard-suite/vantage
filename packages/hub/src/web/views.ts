@@ -15,6 +15,10 @@ import type { AnalyticsModel } from './analytics-page.ts';
 import type { WorkHeadModel } from './work-head.ts';
 import type { ItemModel } from './item-model.ts';
 import type { WorkView } from './work-page.ts';
+import type { TextPageModel } from './text-page.ts';
+import type { QueryModel } from './query-model.ts';
+import type { RequestModel } from './request-model.ts';
+import type { ApprovalModel } from './approval-model.ts';
 
 export type View =
   | ({ readonly kind: 'search' } & SearchModel)
@@ -27,7 +31,11 @@ export type View =
   | ({ readonly kind: 'journal'; readonly head: SpaceHead } & JournalModel)
   | { readonly kind: 'analytics'; readonly head?: SpaceHead; readonly work?: WorkHeadModel; readonly title?: string; readonly analytics?: AnalyticsModel }
   | { readonly kind: 'item'; readonly item: ItemModel }
-  | { readonly kind: 'work'; readonly head: SpaceHead; readonly work: WorkView };
+  | { readonly kind: 'work'; readonly head: SpaceHead; readonly work: WorkView }
+  | ({ readonly kind: 'text' } & TextPageModel)
+  | ({ readonly kind: 'query' } & QueryModel)
+  | ({ readonly kind: 'request' } & RequestModel)
+  | { readonly kind: 'approval'; readonly approval: ApprovalModel };
 
 export type ViewKind = View['kind'];
 export type ViewOf<K extends ViewKind> = Extract<View, { readonly kind: K }>;

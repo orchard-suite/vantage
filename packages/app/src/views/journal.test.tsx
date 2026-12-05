@@ -1,5 +1,5 @@
 import { withDom } from '../testing/dom.ts';
-import { afterEach, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { act, fireEvent } from '@testing-library/react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { SpaceHead } from '../../../hub/src/web/space-head.ts';
@@ -7,8 +7,12 @@ import { defaultPrefs } from '../../../hub/src/prefs/model.ts';
 import { drawIn, testFrame } from '../testing/frame.tsx';
 import { ActsContext, type Acts } from '../lib/acts.tsx';
 import { JournalView } from './journal.tsx';
+import { Reply, wire as wired, withWire } from '../testing/wire.ts';
 
 withDom();
+withWire();
+
+const wire = (status: number, body: unknown) => wired(() => new Reply(status, body));
 
 const head: SpaceHead = { slug: 'me', name: 'Your space', kind: 'personal', author: true, visiting: false, pills: [], copies: [], scopes: [] };
 const one = { id: 'v1', when: '2026-11-30 09:00 UTC', who: 'A User by hand', rollback: false };
@@ -18,19 +22,7 @@ function journal(o: Partial<ViewOf<'journal'>> = {}): ViewOf<'journal'> {
   return { kind: 'journal', head, slug: 'me', writable: true, day: '2026-11-30', today: '2026-12-02', month: '2026-11', written: ['2026-11-30'], text: '# Monday\n', revision: 'r2', last: two, versions: [two, one], body: { kind: 'day', parts: [{ restricted: false, html: '<p>Second.</p>' }] }, ...o };
 }
 
-const real = globalThis.fetch;
-afterEach(() => {
-  globalThis.fetch = real;
-});
 
-function wire(status: number, body: unknown): { url: string; method: string; body: unknown }[] {
-  const sent: { url: string; method: string; body: unknown }[] = [];
-  globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
-    sent.push({ url, method: String(init.method), body: JSON.parse(String(init.body)) });
-    return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-  }) as typeof fetch;
-  return sent;
-}
 
 describe('the Journal', () => {
   test('reads one day, moves by day, and marks the days written on the month', () => {

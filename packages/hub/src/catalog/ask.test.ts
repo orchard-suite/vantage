@@ -1,6 +1,6 @@
 /** The Desk shows the approvals that wait on the reader in other systems, as last read, and decides them through their own row actions (VAN-5013). */
 import { describe, expect, test } from 'bun:test';
-import { settleModels, testApp, TEST_MODULE_ROLE, type FakeCall } from '../testing.ts';
+import { pageModel, settleModels, testApp, TEST_MODULE_ROLE, type FakeCall } from '../testing.ts';
 import { putSecret } from '../secrets.ts';
 import { readWaits, waitsNet, NOT_READ, WAITS_EVENT } from './waits.ts';
 import { PAGE_HEADER } from '../web/app-paths.ts';
@@ -172,22 +172,23 @@ describe('approvals from other systems', () => {
 
   test('open on a page with why, the round, and the acts the reader may draw, and the rest in the owning system', async () => {
     const s = await seeded();
-    const pane = await s.page('/approval?key=orrery%2Frun%2Fr1');
-    expect(pane).toContain('Puts the shop behind the gateway.');
-    expect(pane).toContain('1 of 2: bo@example.com');
-    expect(pane).toContain('data-action="approve_in_inbox"');
-    expect(pane).toContain('name="why"');
-    expect(pane).not.toContain('data-action="pick_window"');
-    expect(pane).toContain('Pick a window in orrery');
-    // The acts come before the reason, which may be as long as a whole plan.
-    expect(pane.indexOf('data-action="approve_in_inbox"')).toBeLessThan(pane.indexOf('Puts the shop behind the gateway.'));
-    expect(await s.page('/approval?key=nope')).toContain('This no longer waits on you');
+    const m = (await pageModel(s.t, '/approval?key=orrery%2Frun%2Fr1', s.browser, 'approval')).view.approval;
+    if (!m.found) throw new Error('the approval was not found');
+    expect(m.reason?.html).toContain('Puts the shop behind the gateway.');
+    expect(m.facts).toContainEqual(['Approvals', '1 of 2: bo@example.com']);
+    // An act that asks for what the page does not draw opens in the owning system.
+    expect(m.acts.map((a) => ('out' in a ? [a.id, 'out'] : [a.id, a.fields.map((f) => f.name).join(',')]))).toEqual([
+      ['approve_in_inbox', ''],
+      ['decline_in_inbox', 'why'],
+      ['pick_window', 'out'],
+    ]);
+    expect((await pageModel(s.t, '/approval?key=nope', s.browser, 'approval')).view.approval).toEqual({ found: false });
   });
 
   test('show a plan in the reason as a record body shows code: as written, in a box of its own', async () => {
     const s = await seeded();
-    const why = (await s.page('/approval?key=orrery%2Frun%2Fr1')).split('<section class="ap-why"')[1]!;
-    expect(why).toMatch(/^[^>]*><h2>Why it was asked<\/h2><div class="dec-body">/);
+    const m = (await pageModel(s.t, '/approval?key=orrery%2Frun%2Fr1', s.browser, 'approval')).view.approval;
+    const why = m.found ? (m.reason?.html ?? '') : '';
     expect(why).toMatch(/<pre[^>]*><code[^>]*>  \+ resource &quot;net&quot; &quot;shop&quot; \{\n/);
     expect(why).not.toContain('<li>');
   });

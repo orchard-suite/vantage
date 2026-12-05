@@ -17,6 +17,10 @@ import { JournalView } from './journal.tsx';
 import { AnalyticsView } from './analytics.tsx';
 import { ItemView } from './item.tsx';
 import { WorkView } from './work.tsx';
+import { TextPageView } from './text-page.tsx';
+import { QueryView } from './query.tsx';
+import { RequestView } from './request.tsx';
+import { ApprovalView } from './approval.tsx';
 
 type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };
 
@@ -33,6 +37,10 @@ const VIEWS: Views = {
   work: WorkView,
   start: StartView,
   welcome: WelcomeView,
+  text: TextPageView,
+  query: QueryView,
+  request: RequestView,
+  approval: ApprovalView,
 };
 
 /** The page's own body, under the frame. */

@@ -1,6 +1,6 @@
 import { withDom } from '../../testing/dom.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
-import { act, fireEvent } from '@testing-library/react';
+import { fireEvent } from '@testing-library/react';
 import type { Display } from '../../../../hub/src/web/list/display.ts';
 import type { ListSource } from '../../../../hub/src/web/list/model.ts';
 import type { RoadmapBundle } from '../../../../viewer/src/roadmap/entry.ts';
@@ -8,28 +8,17 @@ import { drawIn } from '../../testing/frame.tsx';
 import { ActsContext, type Acts } from '../../lib/acts.tsx';
 import { ListEngine } from './engine.tsx';
 import { display, source } from './fixture.ts';
+import { settle, wire, withWire } from '../../testing/wire.ts';
 
 withDom();
+withWire();
 
-const real = { fetch: globalThis.fetch, prompt: globalThis.prompt };
+const real = globalThis.prompt;
 afterEach(() => {
-  globalThis.fetch = real.fetch;
-  globalThis.prompt = real.prompt;
+  globalThis.prompt = real;
 });
 
-type Sent = { url: string; method: string; body: unknown };
 
-/** Answers every call with `body`, and keeps what was sent. */
-function wire(body: (url: string) => unknown = () => ({})): Sent[] {
-  const sent: Sent[] = [];
-  globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
-    sent.push({ url, method: String(init.method ?? 'GET'), body: init.body ? JSON.parse(String(init.body)) : undefined });
-    return new Response(JSON.stringify(body(url)), { status: 200, headers: { 'content-type': 'application/json' } });
-  }) as typeof fetch;
-  return sent;
-}
-
-const settle = () => act(() => new Promise((r) => setTimeout(r, 0)));
 
 function draw(src: ListSource, d: Display, picked: ReadonlySet<string> = new Set()) {
   let refreshed = 0;
