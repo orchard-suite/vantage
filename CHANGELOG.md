@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.206.0](https://github.com/orchard-suite/vantage/compare/v4.205.0...v4.206.0) (2026-12-05)
+
+### Features
+
+* **vantage:** the app draws the timesheet ([b4fe4eb](https://github.com/orchard-suite/vantage/commit/b4fe4eb6e47daaef90b03cb23702688c10713833))
+* **vantage:** the app draws the jobs pages ([9c49c5a](https://github.com/orchard-suite/vantage/commit/9c49c5af6c783e72d3ddc3ae19bc456a2c29897a))
+* **vantage:** the app draws the settings pages ([960a13d](https://github.com/orchard-suite/vantage/commit/960a13dbcae26b3b9ea868f97bfdf16d96531042))
+
 ## [4.205.0](https://github.com/orchard-suite/vantage/compare/v4.204.0...v4.205.0) (2026-12-05)
 
 ### Features
