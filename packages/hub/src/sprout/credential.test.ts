@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { currentKey } from '../ai-key.ts';
-import { credentialEnv, processEnv, sproutConfigured } from './credential.ts';
+import { credentialEnv, processEnv, sproutConfigured, telemetryEnv } from './credential.ts';
 
 const base = { AI_BASE_URL: undefined, AI_API_KEY: undefined, AI_KEY_HEADER: 'x-api-key', AI_KEY_FILE: undefined, AI_KEY_KIND: 'key' as const };
 
@@ -30,8 +30,24 @@ describe("Sprout's credential", () => {
   });
 
   test("the process gets its own home and the credential, and nothing else of the hub's environment", () => {
-    const env = processEnv('/tmp/sprout/c1', { ANTHROPIC_API_KEY: 'k' }, '/usr/bin');
+    const env = processEnv('/tmp/sprout/c1', { ANTHROPIC_API_KEY: 'k' }, { PATH: '/usr/bin', DATABASE_URL: 'postgres://db', SESSION_SECRET: 's', SECRETS_KEY: 'x' });
     expect(env).toMatchObject({ HOME: '/tmp/sprout/c1', CLAUDE_CONFIG_DIR: '/tmp/sprout/c1', TMPDIR: '/tmp/sprout/c1', PATH: '/usr/bin', ANTHROPIC_API_KEY: 'k' });
-    expect(Object.keys(env).some((k) => k.startsWith('DATABASE') || k.startsWith('SESSION') || k.startsWith('SECRETS'))).toBe(false);
+    expect(Object.keys(env).some((k) => k.startsWith('DATABASE') || k.startsWith('SESSION') || k.startsWith('SECRETS') || k.startsWith('OTEL') || k === 'CLAUDE_CODE_ENABLE_TELEMETRY')).toBe(false);
+  });
+
+  test("Claude Code sends its token metrics where the hub sends its telemetry, named for the hub's service, with no account or session", () => {
+    const env = telemetryEnv({ OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector.test:4318', OTEL_RESOURCE_ATTRIBUTES: 'deployment.environment=production', OTEL_SERVICE_NAME: 'vantage' });
+    expect(env).toEqual({
+      CLAUDE_CODE_ENABLE_TELEMETRY: '1',
+      OTEL_METRICS_EXPORTER: 'otlp',
+      OTEL_LOGS_EXPORTER: 'none',
+      OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector.test:4318',
+      OTEL_EXPORTER_OTLP_PROTOCOL: 'http/protobuf',
+      OTEL_RESOURCE_ATTRIBUTES: 'deployment.environment=production,host.name=vantage',
+      OTEL_METRICS_INCLUDE_ACCOUNT_UUID: 'false',
+      OTEL_METRICS_INCLUDE_SESSION_ID: 'false',
+    });
+    expect(telemetryEnv({ OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector.test:4318' })['OTEL_RESOURCE_ATTRIBUTES']).toBe('host.name=vantage-hub');
+    expect(processEnv('/h', {}, { OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector.test:4318' })['CLAUDE_CODE_ENABLE_TELEMETRY']).toBe('1');
   });
 });
