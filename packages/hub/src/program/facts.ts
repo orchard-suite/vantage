@@ -20,6 +20,8 @@ import { NOT_WORK } from '../forecast/not-work.ts';
 import type { PathStep } from '../forecast/simulate.ts';
 import { scopeName } from '../standards/model.ts';
 import { factWhere } from '../tracking/facts.ts';
+import { budgetOf, moneyOf, moneyText } from '../money/outcome.ts';
+import type { KindDef } from '../tracking/kinds.ts';
 
 /** The most rows a part gathers; its total counts the rest. */
 export const PART_ROWS = 20;
@@ -87,6 +89,8 @@ export interface ProgramFacts {
   readonly aging: Page<ItemLine>;
   /** Open work that took more than one run, the most first (VAN-0007): a size promises one sitting. */
   readonly overruns: Page<ItemLine>;
+  /** Outcomes spent past their budget or forecast to pass it, to a reader of numbers about people in their workspace (VAN-0007, VAN-3094). */
+  readonly budgets: Page<ItemLine>;
   /** Shipped work nobody reported done, which no release will move (VAN-3071). */
   readonly unreported: Page<ItemLine>;
   /** Done on a person's word, waiting on proof it names that has not certified it (VAN-3079). */
@@ -200,6 +204,24 @@ async function overruns(ctx: AppContext, w: Where): Promise<Page<ItemLine>> {
   return { rows: r.rows.map((x) => line(x, `${Number(x['runs'])} runs${x['size'] ? `, sized ${String(x['size'])}` : ', no size'}`)), total: r.total };
 }
 
+/** The most budgeted outcomes one read prices. */
+const BUDGETED_MAX = 200;
+
+async function overBudget(ctx: AppContext, p: Principal, w: Where): Promise<Page<ItemLine>> {
+  const rows = await ctx.dbRead.query<{ id: string; workspace_id: string; key: string; title: string; state: string; definition: KindDef }>(
+    `select i.id, i.workspace_id, ${BASIC}, k.definition from ${ITEMS} join outcome_budgets b on b.item_id = i.id where ${w.sql} and ${ROOT} = 'roadmap-item' and i.class <> 'parked' order by i.key limit ${BUDGETED_MAX}`,
+    w.params,
+  );
+  const over: ItemLine[] = [];
+  for (const r of rows) {
+    const v = await moneyOf(ctx, p, { id: r.id, orgId: p.orgId, workspaceId: r.workspace_id }, r.definition);
+    const cap = v ? budgetOf(v) : null;
+    if (!v?.over || cap === null) continue;
+    over.push(line(r, `spent ${moneyText(v.spent, v.currency)} of ${moneyText(cap, v.currency)}${v.finish ? `, ${moneyText(v.finish.spent, v.currency)} forecast by ${v.finish.day}` : ''}`));
+  }
+  return { rows: over.slice(0, PART_ROWS), total: over.length };
+}
+
 async function unreported(ctx: AppContext, w: Where, today: string): Promise<Page<ItemLine>> {
   const r = await page(ctx, w, ITEMS, factWhere('unreported'), 'i.state_since, i.key', `${BASIC}, i.state_since`);
   return { rows: r.rows.map((x) => line(x, `released, not reported done, ${days(x['state_since'], today)} days in ${String(x['state'])}`)), total: r.total };
@@ -252,12 +274,13 @@ async function agents(ctx: AppContext, w: Where): Promise<ProgramFacts['agents']
 export async function programFacts(ctx: AppContext, p: Principal, scope: string, now = new Date()): Promise<ProgramFacts> {
   const today = dayOf(now);
   const w = await inScope(ctx, p, scope);
-  const [road, ms, wait, lateWork, over, shipped, uncertified, ask, props, risks, requests, insights, dep, load] = await Promise.all([
+  const [road, ms, wait, lateWork, over, money, shipped, uncertified, ask, props, risks, requests, insights, dep, load] = await Promise.all([
     roadmap(ctx, w),
     milestones(ctx, p, w, today),
     waits(ctx, w),
     late(ctx, w, today),
     overruns(ctx, w),
+    overBudget(ctx, p, w),
     unreported(ctx, w, today),
     unproven(ctx, w, today),
     asks(ctx, w, today),
@@ -268,5 +291,5 @@ export async function programFacts(ctx: AppContext, p: Principal, scope: string,
     departures(ctx, p.orgId, scope, today),
     agents(ctx, w),
   ]);
-  return { today, roadmap: road, milestones: ms, waits: wait, overdue: lateWork.overdue, aging: lateWork.aging, overruns: over, unreported: shipped, unproven: uncertified, asks: ask, proposals: props, risks, requests, insights, departures: dep, agents: load };
+  return { today, roadmap: road, milestones: ms, waits: wait, overdue: lateWork.overdue, aging: lateWork.aging, overruns: over, budgets: money, unreported: shipped, unproven: uncertified, asks: ask, proposals: props, risks, requests, insights, departures: dep, agents: load };
 }

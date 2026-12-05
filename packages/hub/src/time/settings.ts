@@ -3,8 +3,10 @@
  * the hours a workday expects, the categories time off an item logs to,
  * and the charge lines each program names for each period, as the
  * organization's time system names them, and where a week is submitted
- * (VAN-3096). Everyone in the organization reads it; an org admin writes
- * it, and a scope's steward may change that scope's own charge lines.
+ * (VAN-3096), and the rate an hour that prices logged time against an
+ * outcome's budget (VAN-0007). Everyone in the organization reads it; an
+ * org admin writes it, and a scope's steward may change that scope's own
+ * charge lines.
  */
 import { parse, stringify } from 'yaml';
 import { z } from 'zod';
@@ -65,18 +67,25 @@ const SubmitSchema = z
   .strict()
   .refine((s) => !s.on || !!s.endpoint, 'submit: on needs an endpoint');
 
+/** What an hour of logged time costs the organization, one blended rate, so no person's pay is written anywhere. */
+const RateSchema = z
+  .object({ hour: z.number().positive().max(100_000), currency: z.string().regex(/^[A-Z]{3}$/, 'a currency is its three-letter code, such as USD') })
+  .strict();
+
 export const TimeSettingSchema = z
   .object({
     expected: z.object(Object.fromEntries(WEEKDAYS.map((d) => [d, HOURS.optional()])) as Record<Weekday, z.ZodOptional<typeof HOURS>>).strict().default({}).describe('Hours a workday expects; a day left out takes the default'),
     categories: z.array(CategorySchema).default([]),
     'charge-lines': z.record(z.string().min(1), z.array(LineSchema)).default({}).describe('Scope id to the charge lines it names, each for its period'),
     submit: SubmitSchema.default({ on: false }),
+    rate: RateSchema.optional().describe("What an hour of logged time costs; an outcome's spend prices its hours at it"),
   })
   .strict();
 
 export type TimeSetting = z.output<typeof TimeSettingSchema>;
 export type ChargeLine = z.output<typeof LineSchema>;
 export type Category = z.output<typeof CategorySchema>;
+export type Rate = z.output<typeof RateSchema>;
 export type LineFields = Pick<ChargeLine, 'project' | 'task' | 'code' | 'project-id' | 'service-item'>;
 
 const KEY = 'time';
@@ -100,7 +109,7 @@ export const lineOn = (l: ChargeLine, day: string): boolean => (!l.from || l.fro
 /** The text form: every expected hour spelled out, so a reader sees the defaults it runs on. */
 export function timeText(s: TimeSetting): string {
   const expected = Object.fromEntries(WEEKDAYS.map((d) => [d, s.expected[d] ?? DEFAULT_EXPECTED[d]]));
-  return stringify({ expected, categories: s.categories, 'charge-lines': s['charge-lines'], submit: s.submit }, { lineWidth: 0 });
+  return stringify({ expected, categories: s.categories, 'charge-lines': s['charge-lines'], submit: s.submit, ...(s.rate ? { rate: s.rate } : {}) }, { lineWidth: 0 });
 }
 
 export async function timeThing(ctx: AppContext, p: Principal): Promise<{ address: string; version: string; text: string }> {
@@ -111,10 +120,11 @@ export async function timeThing(ctx: AppContext, p: Principal): Promise<{ addres
 export function timeOutline(s: TimeSetting): string[] {
   const lines = Object.entries(s['charge-lines']);
   return [
-    `${TIME}  the organization's time settings: expected hours, categories, and charge lines (guide#time-and-timesheets)`,
+    `${TIME}  the organization's time settings: expected hours, categories, charge lines, and the rate an hour (guide#time-and-timesheets)`,
     `expected  ${WEEKDAYS.map((d) => `${d} ${s.expected[d] ?? DEFAULT_EXPECTED[d]}`).join(', ')}`,
     `categories  ${s.categories.length ? s.categories.map((c) => c.id).join(', ') : 'none'}`,
     `charge-lines  ${lines.length ? lines.map(([scope, ls]) => `${scope} (${ls.length})`).join(', ') : 'none yet'}`,
+    `rate  ${s.rate ? `${s.rate.hour} ${s.rate.currency} an hour` : "none: logged hours count nothing against an outcome's budget"}`,
     `submit  ${s.submit.on ? `on, to ${s.submit.endpoint}${s.submit.secret ? ', signed' : ''}` : 'off: nothing is sent'}`,
   ];
 }
@@ -158,7 +168,7 @@ export async function writeTime(ctx: AppContext, p: Principal, text: string, sur
   const version = (await sha256(timeText(next))).slice(0, 16);
   if (timeText(next) === timeText(before)) return { status: 'unchanged', version, message: `unchanged: ${TIME}` };
   if (!p.admin) {
-    if (!same(next.expected, before.expected) || !same(next.categories, before.categories) || !same(next.submit, before.submit)) throw forbidden('only an org admin changes the expected hours, the categories, and submission; a steward changes their own scope\'s charge lines');
+    if (!same(next.expected, before.expected) || !same(next.categories, before.categories) || !same(next.submit, before.submit) || !same(next.rate, before.rate)) throw forbidden('only an org admin changes the expected hours, the categories, submission, and the rate; a steward changes their own scope\'s charge lines');
     const changed = [...new Set([...Object.keys(next['charge-lines']), ...Object.keys(before['charge-lines'])])].filter((k) => !same(next['charge-lines'][k], before['charge-lines'][k]));
     const scopes = new Map((await listScopes(ctx.db, p.orgId, (await scopeSetting(ctx.db, p.orgId)).source)).map((s) => [s.id, s]));
     for (const id of changed) {

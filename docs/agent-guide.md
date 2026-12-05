@@ -3427,8 +3427,10 @@ its person's week; no agent's own work is ever logged as time.
   each with an optional charge line of its own), and `charge-lines`, each
   scope's lines with the period each may be charged (`from`, `to`) and
   the keys the time system names them by: `project`, `task`, `code`,
-  `project-id`, `service-item`. An org admin writes it; a scope's steward
-  changes only that scope's lines.
+  `project-id`, `service-item`, and `rate`, what an hour of logged time
+  costs (`rate: { hour: 120, currency: USD }`), one blended rate that
+  prices an outcome's hours against its budget. An org admin writes it; a
+  scope's steward changes only that scope's lines.
 - An item's time goes to the first line, for its day, of the nearest
   scope that names lines, up the tree from the item's own scope, then
   from its workspace's program, then from its workspace's owner. Where
@@ -3828,6 +3830,21 @@ nothing and says which you reached, a claim of a new item is refused, and a rout
 on each item you hold what you did so far, and stop; the people who
 answer for you are told once in the window. Spend is read from what you
 report: put your run's cost and tokens in `finish`.
+
+An outcome, an item of a kind built on `roadmap-item`, may carry a budget
+too: money over its whole life, a line under `## Outcomes` in
+`budgets`, `- outcome PLAN-4: 40000 USD`. It stops no work; it says
+whether the outcome costs what was meant. Its spend is read, never typed:
+the hours logged on it and every part under it at the time settings'
+`rate`, and what its runs reported they cost in its currency (a cost in
+another is named and not counted). A parent with no budget of its own
+carries its parts' together. Its card's `money` line says the budget,
+what was spent and of what, and, at the last 28 days' pace, what it will
+have spent by its forecast's 85% day, and whether that passes the budget.
+Money shows only to people who may read numbers about people in its
+workspace (VAN-3094): an org admin or reader, or a holder of an
+analytics grant there. One of them who writes its workspace sets the
+line; everyone else reads no money and sets none.
 
 A person takes back what a run changed in one act: `{"undo": {"run":
 "<run>", "preview": true}}` in `vantage_item`, or `POST
@@ -5159,7 +5176,8 @@ A program is a scope in the tree. Start from one read, at
   program/<scope>#<part>`, which answers the part whole (up to 20 rows a
   list, with its total and the call that reads past it). The parts:
   `#outcome`, `#roadmap`, `#milestones`, `#critical-path`, `#waits`,
-  `#late`, `#overruns`, `#unreported`, `#unproven`, `#asks`, `#risks`, `#requests`, `#proposals`, `#insights`,
+  `#late`, `#overruns`, `#budgets` (outcomes spent past their budget
+  or forecast to pass it, to readers of numbers about people), `#unreported`, `#unproven`, `#asks`, `#risks`, `#requests`, `#proposals`, `#insights`,
   `#standard`, `#agents`, `#programs`, and `#since`. On a large program
   the card gives up rows, never a part.
 - **At any level.** A department or the organization is read the same

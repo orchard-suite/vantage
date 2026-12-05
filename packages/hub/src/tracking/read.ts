@@ -37,6 +37,7 @@ import { exposureOf, exposureText, isRequest, isRisk } from './risk.ts';
 import { askerStanding, type AskerStanding } from '../filers.ts';
 import { cardForecast, type Outlook } from '../forecast/read.ts';
 import { forecastOf } from '../forecast/plan.ts';
+import { moneyOf, type MoneyView } from '../money/outcome.ts';
 import { isInsight } from '../insights/insight.ts';
 import { unreadableLines } from './tickets.ts';
 import { relatedOf, type Related } from './related.ts';
@@ -122,6 +123,8 @@ export interface Card {
   readonly forecast?: string;
   /** For open work: the forecast's dates, where they come from, and what it waits on, for its page. */
   readonly outlook?: Outlook;
+  /** For an outcome with a budget on it or under it, to a reader of numbers about people there: budget, spend, and forecast (VAN-0007). */
+  readonly money?: MoneyView;
   /** The outside tickets it waits on or is proven by that their connector cannot read, one line each; such a wait stays held. */
   readonly unreadable?: readonly string[];
   /** Its parent chain, a page of its parts, and its links both ways (VAN-5011). */
@@ -252,6 +255,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     ...(isGoal(def) ? { goal: await goalOf(ctx, p, item) } : {}),
     ...(forecast.line ? { forecast: forecast.line } : {}),
     ...(forecast.outlook ? { outlook: forecast.outlook } : {}),
+    ...(await moneyOf(ctx, p, item, def).then((money) => (money ? { money } : {}))),
     ...(unreadable.length ? { unreadable } : {}),
     ...withDue(dueOf(rootOf(def), item.labels, item.class, dayOf(), ctx.config.DUE_SOON_DAYS)),
     ...(isRisk(def) && exposureText(item.labels) ? { exposure: exposureText(item.labels)! } : {}),

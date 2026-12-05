@@ -3103,8 +3103,20 @@ timesheet in the time system's own shape (`packages/hub/src/time/`).
 - **Settings** at `time` (`orgs.settings.time`): expected hours per
   weekday (8:00 Monday to Friday by default), categories, and each
   scope's charge lines by period, with the time system's keys (project,
-  task, code, project id, service item). An org admin writes it; a
-  scope's steward that scope's lines.
+  task, code, project id, service item), and one blended rate an hour
+  that prices an outcome's logged hours against its budget. An org admin
+  writes it; a scope's steward that scope's lines.
+- **Outcome budgets** (VAN-0007, `packages/hub/src/money/`). An item of a
+  kind built on roadmap-item carries a budget in a currency
+  (`outcome_budgets`), a line at `budgets` (`- outcome PLAN-4: 40000
+  USD`). Spend is read from the `timed` events on it and every part
+  under it at the rate, and from its `ran` events' costs in its currency.
+  A parent with none of its own carries its parts' together. The card's
+  `money` line and the item page show budget, spend, and spend at the
+  last 28 days' pace by the forecast's 85% day; the program read's
+  `#budgets` lists outcomes spent past their budget or forecast to pass
+  it. All of it shows only to readers of numbers about people in the
+  outcome's workspace (VAN-3094), and one of them who writes it sets it.
 - **Charge line.** The nearest scope with lines up the tree from the
   item's scope, its workspace's program, then its workspace's owner; a
   pick among several is kept on the entry as `<scope>/<id>`, and an entry

@@ -29,6 +29,7 @@ import { named, ring } from './marks.ts';
 import { chartButton, stampForm, stepsSection, frontierSection, linksSection, partsSection, planHref, setsDateHtml, unknownForm, type UnknownKind } from './item-tree.ts';
 import type { Frontier } from '../tracking/frontier.ts';
 import type { Steps } from '../forecast/steps.ts';
+import { moneyLine } from '../money/outcome.ts';
 import { criteriaSection } from './criteria-view.ts';
 import type { Related } from '../tracking/related.ts';
 import { AGENT_LABELS } from './insight-view.ts';
@@ -206,6 +207,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
     ...(c.exposure ? [row('Risk', escapeHtml(c.exposure))] : []),
     // A milestone's forecast has no outlook yet: its line stays here.
     ...(c.forecast && !c.outlook ? [row('Forecast', keyedHtml(c.forecast, m.keys))] : []),
+    ...(c.money ? [row('Budget', `${escapeHtml(moneyLine(c.money))}${c.money.over ? ' <span class="pill bad">Over budget</span>' : ''}`)] : []),
     ...(c.proof ? [row('Shipped in', keyedHtml(c.proof, m.keys))] : []),
   ];
   const whence = [
