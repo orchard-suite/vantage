@@ -100,10 +100,12 @@ Each step is a proposal the person can change, never a silent choice.
    duplicates. Cut scope the outcome does not need. Name an item larger
    than its outcome. Flag one that boils the ocean.
 4. **Size the leaves.** `size` is `XS` to `XL` on the agent path: `XS` one
-   known edit, end to end in about an hour; `S` a contained change in one
-   surface; `M` several moving parts, or one unknown first; `L` a feature
-   across a service and its pages; `XL` architecture across several
-   surfaces. Work people do by hand is sized by its owner, never on these
+   known edit; `S` a contained change in one surface; `M` several moving
+   parts, or one unknown first; `L` a feature across a service and its
+   pages; `XL` architecture across several surfaces. How long each size
+   takes is measured, never assumed: `vantage_outline <KIND>#sizes` gives
+   the agent time each size took here. Quote that as the estimate, in
+   agent clock time, never human days or weeks (VAN-3124). Work people do by hand is sized by its owner, never on these
    bands. A parent's size is its parts', so a parent with parts carries
    none. Read `<WORKKIND>#sizes` first: what each size took in runs
    there. A size most of whose items took more than one run no longer

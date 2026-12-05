@@ -4935,8 +4935,14 @@ anyone for an estimate.
   (VAN-0007), and each run record (`finish`) counts on the item.
   `vantage_outline SW#sizes` reads, for each size of the kind, how many
   items finished in the last 90 days with a run record, how many took
-  more than one run and the median, and the open items already past
-  one. Read it before you size new work.
+  more than one run and the median, the agent time they took (the
+  median and 85th percentile of each item's run `seconds` summed), and
+  the open items already past one. Read it before you size new work.
+  That agent time is the estimate (VAN-3124): when you size work, or
+  someone asks how long it will take, quote the measured time for its
+  size, in agent clock time. With no measure for a size, say so and
+  give agent clock time. Never quote human days or weeks: agents work
+  many times faster than the people those numbers came from.
   Milestones, risks, requests, proposals, and insights are not work a
   lane finishes; flow and forecasts leave them out.
 - **An item's forecast.** Every open work item gets a range, `50% by
