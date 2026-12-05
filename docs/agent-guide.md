@@ -4942,7 +4942,9 @@ anyone for an estimate.
   `vantage_outline SW#sizes` reads, for each size of the kind, how many
   items finished in the last 90 days with a run record, how many took
   more than one run and the median, the agent time they took (the
-  median and 85th percentile of each item's run `seconds` summed), and
+  median and 85th percentile of each item's runs summed: a run's
+  `seconds`, or, when its record gives none, the time from its claim to
+  its record), and
   the open items already past one. Read it before you size new work.
   That agent time is the estimate (VAN-3124): when you size work, or
   someone asks how long it will take, quote the measured time for its

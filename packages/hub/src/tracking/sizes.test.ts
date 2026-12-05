@@ -64,18 +64,22 @@ describe('sizes against runs', () => {
     expect(program).toContain(`${open}](http://hub.test/w/ada/work/${open}) A large change, 2 runs (doing): 2 runs, sized large`);
   });
 
-  test('a size reads the agent time its items took, summed over their runs, from the run records that gave seconds', async () => {
+  test('a size reads the agent time its items took, summed over their runs: the seconds a record gives, else claim to finish', async () => {
     const { t, p } = await world();
-    // Three timed items: 10 m, 20 m (two runs of 10 m), and 60 m; one more gave no seconds and is not counted.
+    // Timed by their records: 10 m, 20 m (two runs of 10 m), and 60 m.
     await worked(t, p, 'small', 1, true, 600);
     await worked(t, p, 'small', 2, true, 600);
     await worked(t, p, 'small', 1, true, 3600);
-    await worked(t, p, 'small', 1);
-    await worked(t, p, 'medium', 1);
+    // Its record gives no seconds; its claim came 40 m before it.
+    const untimed = await worked(t, p, 'small', 1);
+    await t.ctx.db.query("update item_events set at = at - interval '40 minutes' where type = 'claimed' and item_id = (select id from items where key = $1)", [untimed]);
+    // A run that took no claim says nothing of its time.
+    const unclaimed = await worked(t, p, 'medium', 1);
+    await t.ctx.db.query("update item_events set type = 'noted' where type = 'claimed' and item_id = (select id from items where key = $1)", [unclaimed]);
     const sizes = await outline(t.ctx, p, parseAddress('SW#sizes'));
-    expect(sizes).toContain('Quote a size\'s agent time as its estimate (VAN-3124)');
-    expect(sizes).toContain('small: 4 finished, 1 took more than one run, median 1\n  agent time: median 20 m, 85% within 48 m (3 timed)');
-    expect(sizes).toContain('medium: 1 finished, 0 took more than one run, median 1\n  agent time: not measured yet, no run record on it gave seconds');
+    expect(sizes).toContain('(a run\'s seconds, else claim to finish)');
+    expect(sizes).toContain('small: 4 finished, 1 took more than one run, median 1\n  agent time: median 30 m, 85% within 51 m (4 timed)');
+    expect(sizes).toContain('medium: 1 finished, 0 took more than one run, median 1\n  agent time: not measured yet, no run on it gave seconds or took a claim');
   });
 
   test('a kind whose sized items have no run record yet says so', async () => {
