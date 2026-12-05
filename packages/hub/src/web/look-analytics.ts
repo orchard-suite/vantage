@@ -7,6 +7,7 @@ export const ANALYTICS_CSS = `
 .an-tiles em{font-style:normal;font-size:var(--fs-xs);color:var(--ok-ink)}
 .an-tiles em.down{color:var(--warn-ink)}
 .an-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:0 14px}
+.an-grid>.runs-box{min-width:0;overflow-x:auto}
 .an-cols{display:flex;align-items:flex-end;gap:6px;height:120px;border-bottom:1px solid var(--line)}
 .an-cols div{flex:1;height:100%;display:flex;flex-direction:column-reverse;gap:1px}
 .an-cols i{display:block;border-radius:var(--r-xs) var(--r-xs) 0 0}

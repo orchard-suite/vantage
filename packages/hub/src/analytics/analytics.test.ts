@@ -1,6 +1,6 @@
 /** Analytics (VAN-3081): the counted facts are kept from the item log, read at every zoom over only what the reader may open, as text and on the tab. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { pageModel, testApp } from '../testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { createAgent } from '../auth/agents.ts';
 import { HttpError } from '../http.ts';
@@ -132,17 +132,17 @@ describe('analytics', () => {
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', labels: { size: 'large' } }, 'p1');
     await ship(t, adaAgent, 'SW-1', '1');
     const week = weekStart(dayOf());
-    const page = await (await t.app.request(`/w/${a.slug}?tab=analytics`, { headers: ada.headers })).text();
-    expect(page).toContain('Items shipped a day, by workspace');
-    expect(page).toContain('Typical time from start to ship, by size');
-    expect(page).toContain('ada-agent');
-    expect(page).toContain(`href="/w/${a.slug}?tab=analytics&amp;p=mine%2Cweek%3A${week}"`);
-    expect(page).toContain(`href="/analytics/~?p=week%3A${week}"`);
-    expect(page).not.toContain('/analytics/estate');
+    const page = await pageModel(t, `/w/${a.slug}?tab=analytics`, ada.headers, 'analytics');
+    const v = page.view.analytics!;
+    expect(page.view.work?.tabs.find((x) => x.current)?.label).toBe('Analytics');
+    expect(v.sizes.map((k) => k.kind)).toEqual(['SW SW work']);
+    expect(v.tables[0]!.rows.map((r) => r.name).join()).toContain('ada-agent');
+    expect(v.whose.find((x) => x.text === 'Mine')?.href).toBe(`/w/${a.slug}?tab=analytics&p=mine%2Cweek%3A${week}`);
+    expect(v.zooms.map((z) => z.href)).toEqual([`/w/${a.slug}?tab=analytics&p=week%3A${week}`, `/analytics/~?p=week%3A${week}`]);
     expect((await t.app.request('/analytics/estate', { headers: ada.headers })).status).toBe(403);
-    const estate = await (await t.app.request('/analytics/estate', { headers: boss.headers })).text();
-    expect(estate).toContain('Analytics: the estate');
-    expect(estate).toContain('aria-current="page">Estate</a>');
+    const estate = await pageModel(t, '/analytics/estate', boss.headers, 'analytics');
+    expect(estate.view.title).toBe('Analytics: the estate');
+    expect(estate.view.analytics!.zooms.find((z) => z.on)?.text).toBe('Estate');
     const api = await t.json('/api/v1/analytics/~?p=mine', { headers: ada.headers });
     expect(api.status).toBe(200);
     expect(String(api.body['text'])).toStartWith(`analytics/~#mine,week:${week}: your workspaces, your own runs and agents`);

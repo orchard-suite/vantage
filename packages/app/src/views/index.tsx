@@ -14,6 +14,7 @@ import { StartView } from './start.tsx';
 import { RoomView } from './room.tsx';
 import { SpaceEmptyView } from './space-empty.tsx';
 import { JournalView } from './journal.tsx';
+import { AnalyticsView } from './analytics.tsx';
 
 type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };
 
@@ -25,6 +26,7 @@ const VIEWS: Views = {
   room: RoomView,
   'space-empty': SpaceEmptyView,
   journal: JournalView,
+  analytics: AnalyticsView,
   start: StartView,
   welcome: WelcomeView,
 };
