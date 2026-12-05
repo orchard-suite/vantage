@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.187.0](https://github.com/orchard-suite/vantage/compare/v4.186.0...v4.187.0) (2026-12-05)
+
+### Features
+
+* **vantage:** sizes read the agent time they take ([c96abf2](https://github.com/orchard-suite/vantage/commit/c96abf26c4c82d3bee6c18943b60110e116f66b8))
+
 ## [4.186.0](https://github.com/orchard-suite/vantage/compare/v4.185.0...v4.186.0) (2026-12-05)
 
 ### Features
