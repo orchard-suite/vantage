@@ -93,11 +93,10 @@ export function siteProducer(ctx: AppContext, input: SiteProducerInput): Produce
         roadmaps: await roadmapsFor(ctx, yaml, undefined, warn),
       });
       for (const w of out.warnings) warn(w);
-      if (out.error || !out.files[0]) {
-        warn(`left out: ${out.error ?? 'nothing was drawn'}`);
-        continue;
-      }
-      const drawn = JSON.parse(new TextDecoder().decode(out.files[0].bytes)) as SiteDocument['bundle'] & { readonly description?: string };
+      // A document that did not draw still gets its page, with the error, so the render check holds the site.
+      type Drawn = SiteDocument['bundle'] & { readonly description?: string };
+      const failed: Drawn | undefined = out.error || !out.files[0] ? { title: doc.name, views: [], diagnostics: [{ severity: 'error', message: `did not draw: ${out.error ?? 'nothing was drawn'}` }] } : undefined;
+      const drawn: Drawn = failed ?? (JSON.parse(new TextDecoder().decode(out.files[0]!.bytes)) as Drawn);
       const folderId = folderOf.get(doc.id);
       documents.push({ workspace: ws.slug, slug: doc.slug, title: doc.name, description: drawn.description, folder: folderId ? (folders.get(doc.workspace_id)!.get(folderId) ?? []) : [], bundle: drawn });
     }

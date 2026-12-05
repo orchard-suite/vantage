@@ -73,6 +73,13 @@ again. Add `"telemetry": { "service": "app-insights", "connection": "<connection
 under `site` to send page views and errors; with none, the site sends
 nothing.
 
+Before anything leaves, the site passes its checks: no link to a page it
+lacks, no mention of the hub, no picture from another site, no secret
+shape, no document that failed to draw, and the estate's own (the hub's
+`SITE_CHECKS`). One finding sends nothing; the run's error and the
+stewards' notice say what failed and where. Fix the document, or take it
+out of the bundle, and run again.
+
 ## SharePoint note
 
 Modern SharePoint does not run script from uploaded HTML. Publish images and

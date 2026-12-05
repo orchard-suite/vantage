@@ -10,6 +10,7 @@ import { zoneProblem } from './day.ts';
 import { BROKERS } from './events/brokers/index.ts';
 import { CatalogAskSchema, CatalogPushSchema } from './catalog/setting.ts';
 import { JobRunnerSchema } from './jobs/runner.ts';
+import { CommandChecksSchema } from '@vantage/publish';
 
 const bool = z
   .enum(['true', 'false', '1', '0'])
@@ -165,6 +166,8 @@ export const ConfigSchema = z
     CATALOG_ASK: z.string().min(2).optional(),
     /** The agent runtime that runs installed jobs (VAN-3106, ORC-0062), as JSON: its events address and the secret holding the bearer token the hub posts each fired job with, its page origin for a person's pass on their visit (VAN-3114), and the name of its own agent that reads installs back (docs/deploy.md, Jobs). Unset, the hub fires no job. */
     JOB_RUNNER: z.string().min(2).optional(),
+    /** The estate's own checks a public site passes before it leaves (VAN-3089), as a JSON array of {name, command, timeoutMs?}: each command reads the whole site from a folder, its last argument, and any exit but 0 holds the site (docs/deploy.md, Checks on a public site). Unset, a site passes the built-in checks alone. */
+    SITE_CHECKS: z.string().min(2).optional(),
     /** The enterprise search index the hub keeps equal to what people may open (VAN-3084), by its index target's id. Unset, nothing is queued for one. */
     INDEX_TARGET: z.string().min(1).optional(),
     /** The index target's settings as JSON, checked against its own schema when the worker pushes. */
@@ -212,6 +215,10 @@ export const ConfigSchema = z
     if (c.CATALOG_ASK) {
       const problem = brokerProblem(CatalogAskSchema, c.CATALOG_ASK);
       if (problem) ctx.addIssue({ code: 'custom', path: ['CATALOG_ASK'], message: `CATALOG_ASK: ${problem}` });
+    }
+    if (c.SITE_CHECKS) {
+      const problem = brokerProblem(CommandChecksSchema, c.SITE_CHECKS);
+      if (problem) ctx.addIssue({ code: 'custom', path: ['SITE_CHECKS'], message: `SITE_CHECKS: ${problem}` });
     }
     if (c.JOB_RUNNER) {
       const problem = brokerProblem(JobRunnerSchema, c.JOB_RUNNER);

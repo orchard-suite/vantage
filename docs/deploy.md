@@ -57,6 +57,7 @@ malformed value stops the process with the variable named.
 | `DISPATCH_URL`, `DISPATCH_TOKEN` | Dispatch's API base and a token its desk issued; together they deliver notifications through Dispatch (see Notifications). Unset, notifications are stored only |
 | `BROKER`, `BROKER_CONFIG` | The estate's broker, `azure-service-bus` or `http`, and its settings as JSON; every item, delegation, and status edition event goes onto it (see Events on the broker). Unset, nothing is kept for one |
 | `JOB_RUNNER` | The agent runtime that runs installed jobs, as JSON (see Jobs an agent runtime runs). Unset, an install can be made and switched but nothing fires |
+| `SITE_CHECKS` | The estate's own checks a public site passes before it leaves, as a JSON array (see Checks on a public site). Set it on the workers. Unset, a site passes the built-in checks alone |
 | `CATALOG_PUSH` | Where the hub pushes its inventory and its approvals, as JSON (see The catalog's inventory). Unset, it pushes nothing |
 | `INDEX_TARGET`, `INDEX_TARGET_CONFIG` | The enterprise search index the hub keeps equal to what people may open (VAN-3084), by its index target's id, and its settings as JSON (see The search index). Every save queues a push to it. Unset, nothing is queued |
 | `INDEX_RECONCILE_CRON` | Five-field cron for the pass over the search index, on the wall clock in `TIME_ZONE`; default `30 2 * * *`, once a night. It runs in every minute the cron names, never two at once. Runs only while `INDEX_TARGET` is set (see The search index) |
@@ -651,6 +652,33 @@ The runtime needs, in the same estate:
 - `CATALOG_ASK` on the hub, so the admin's install form lists the
   catalog's `agent_template` entries and each switch shows a meter from
   its `agent_run` entries.
+
+## Checks on a public site
+
+A bundle's public site passes every check before anything leaves
+(VAN-3089). One finding holds the whole site: nothing is sent, the run
+fails with each finding, and the bundle's stewards hear what failed and
+where. Every site passes the built-in checks:
+
+- `outside`: a link to a page the site does not carry, any mention of the
+  hub's own address, or a picture, frame, or script drawn from another
+  site. A link a reader follows to another site is fine.
+- `secrets`: a private key, or a token in a shape its issuer gives it.
+- `render`: a document whose drawing reports an error, or that did not
+  draw.
+
+An estate adds its own as commands in `SITE_CHECKS`, on the workers:
+
+```json
+[{ "name": "words", "command": ["/opt/checks/words", "--strict"], "timeoutMs": 60000 }]
+```
+
+The worker writes the whole site to a new folder and runs the command
+with that folder as its last argument. An exit of 0 passes. Any other
+fails the site; each line the command prints as `path: message` is a
+finding at that path, and any other line is a finding on the site. The
+command must be on the worker's image. A publication never names a
+check; only the hub's settings do.
 
 ## The catalog's inventory
 

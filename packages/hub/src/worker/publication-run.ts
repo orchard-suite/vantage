@@ -3,9 +3,11 @@
  * run, then produce the artifacts of the document's head version, or a
  * bundle's static site (VAN-3089), stamp them, hand them to the target through @vantage/publish
  * with the org's secret resolver, record the run, audit it, and notify the
- * workspace when it failed.
+ * workspace when it failed. A site passes its checks first, the estate's
+ * own among them; when one finds anything nothing ships, and the bundle's
+ * stewards hear what failed and where.
  */
-import { runPublication, type PublishResult } from '@vantage/publish';
+import { ChecksFailed, commandCheck, CommandChecksSchema, findingText, runPublication, type Check, type PublishResult } from '@vantage/publish';
 import type { AppContext } from '../context.ts';
 import { staysIn } from '../areas/area.ts';
 import { audit } from '../audit.ts';
@@ -16,6 +18,7 @@ import { blockedReason, publicationById, recordPublicationRun, toPublication, ty
 import { hubProducer } from '../publishing/producer.ts';
 import { siteProducer } from '../publishing/site.ts';
 import { bundleById } from '../bundles/repo.ts';
+import { notifyBundle } from '../bundles/notify.ts';
 import type { Producer, Stamp } from '@vantage/publish';
 import { secretResolver } from '../secrets.ts';
 import type { JobLog, JobRow } from './jobs.ts';
@@ -55,10 +58,11 @@ export async function publish(ctx: AppContext, pub: PublicationRow, opts: { trig
   let result: PublishResult | undefined;
   let error: string | undefined;
   try {
-    result = await runPublication(toPublication(pub), stamp, producer, ctx.targets, { secrets: secretResolver(ctx.db, ctx.config.SECRETS_KEY, pub.org_id, log), log, now: () => new Date(), fetch: ctx.fetch });
+    result = await runPublication(toPublication(pub), stamp, producer, ctx.targets, { secrets: secretResolver(ctx.db, ctx.config.SECRETS_KEY, pub.org_id, log), log, now: () => new Date(), fetch: ctx.fetch, hub: ctx.config.PUBLIC_URL, checks: siteChecks(ctx) });
   } catch (err) {
     error = (err as Error).message;
     log.error('publication.failed', { error: err as Error });
+    if (err instanceof ChecksFailed && pub.bundle_id) await tellStewards(ctx, pub, what, err);
   }
   const finished = new Date();
   const written = result?.written ?? [];
@@ -103,4 +107,19 @@ async function siteSource(ctx: AppContext, pub: PublicationRow, started: Date, o
   if (!pub.site) throw new Error(`publication ${pub.id} names no site`);
   const stamp = { title: bundle.name, version: started.toISOString(), publishedAt: started.toISOString(), liveUrl: pub.site.url };
   return { producer: siteProducer(ctx, { bundle, site: pub.site, stamp, onWarning }), stamp, versionId: null, what: bundle.name };
+}
+
+/** The estate's own checks a site passes, from the hub's settings. */
+function siteChecks(ctx: AppContext): Check[] {
+  return ctx.config.SITE_CHECKS ? CommandChecksSchema.parse(JSON.parse(ctx.config.SITE_CHECKS)).map(commandCheck) : [];
+}
+
+/** Tells a bundle's stewards that its site did not ship, with each finding and where it is. */
+async function tellStewards(ctx: AppContext, pub: PublicationRow, what: string, failed: ChecksFailed): Promise<void> {
+  const bundle = await bundleById(ctx.db, pub.bundle_id!);
+  if (!bundle) return;
+  const shown = failed.findings.slice(0, 20).map((f) => `- ${findingText(f)}`);
+  const more = failed.findings.length > shown.length ? [`- and ${failed.findings.length - shown.length} more`] : [];
+  const text = [`Nothing was sent to ${pub.site?.url ?? pub.target}. Each check that found something, and where:`, ...shown, ...more].join('\n');
+  await notifyBundle(ctx, bundle, { to: 'stewards', kind: 'publication-failed', title: `${what}: its site did not ship`, text });
 }
