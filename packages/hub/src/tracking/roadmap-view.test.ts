@@ -6,6 +6,7 @@ import { createWorker } from '../worker/loop.ts';
 import { kindByPrefix } from './kinds.ts';
 import { KIND_CHANNEL_PREFIX } from './store.ts';
 import { link, move, put } from './write.ts';
+import { tellFeed } from './feed-teller.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -66,12 +67,18 @@ describe('a roadmap view reads its items for the reader (VAN-3036)', () => {
     await t.ctx.db.close();
   });
 
-  test('every item event tells the kind channel that its items moved, and nothing more', async () => {
+  test('the feed tells the kind channel that its items moved, once for many events, and nothing more', async () => {
     const { t, p } = await seeded();
     const kind = (await kindByPrefix(t.ctx.db, p.orgId, 'PLAN'))!;
     const heard: string[] = [];
     const stop = await t.ctx.db.listen(channelName(KIND_CHANNEL_PREFIX, kind.id), (x) => heard.push(x));
+    await tellFeed(t.ctx.db);
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', labels: { horizon: 'now' } }, 'r1');
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Search by size', labels: { horizon: 'now' } }, 'r2');
+    await new Promise((r) => setTimeout(r, 50));
+    // The write itself tells nobody (VAN-3120).
+    expect(heard).toEqual([]);
+    expect(await tellFeed(t.ctx.db)).toBeGreaterThan(0);
     await new Promise((r) => setTimeout(r, 50));
     await stop();
     expect(heard).toEqual(['{"items":true}']);

@@ -12,7 +12,7 @@ import { queueRoutines } from './routine.ts';
 import { queueJobPass } from '../jobs/fire.ts';
 import { queueStalePass } from '../jobs/stale-queue.ts';
 import type { Db } from '../db/db.ts';
-import { channelName, maybe } from '../db/db.ts';
+import { maybe } from '../db/db.ts';
 import { HttpError } from '../http.ts';
 import type { Surface } from '../audit.ts';
 import { fold, parentOf, replay, type Discarded, type EventData, type ItemEvent, type ItemLink, type ItemState, type LabelValue, type LinkRel, type LiveRun, type Submitted } from './state.ts';
@@ -214,18 +214,11 @@ export interface AppendInput {
   readonly proposal?: string | undefined;
 }
 
-/** The live channel of one kind: an open roadmap of the kind hears that its items moved, and reads them again as its reader (VAN-3036). */
+/** The live channel of one kind: an open roadmap of the kind hears that its items moved, and reads them again as its reader (VAN-3036). The feed's teller sends it (notices.ts). */
 export const KIND_CHANNEL_PREFIX = 'vantage_kind';
 
 /** A person's live channel (VAN-3080): their open pages hear that an item they own, hold, claim, or watch moved, or that a run of theirs ended, and read again. */
 export const PERSON_CHANNEL_PREFIX = 'vantage_person';
-
-/** The people one event concerns: those the item names, and the person its claim is for before and after. */
-function peopleOf(before: ItemState | undefined, after: ItemState, named: readonly Named[]): Set<string> {
-  const out = new Set(named.filter((n) => n.kind === 'user').map((n) => n.id));
-  for (const id of [before?.claim?.userId, after.claim?.userId, ...after.holders, ...after.watchers]) if (id) out.add(id);
-  return out;
-}
 
 /**
  * The states a transaction's events fold to, written once per item when
@@ -285,10 +278,7 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
   await queueJobPass(tx, input.orgId);
   // An install on stale work reads it once this transaction commits (VAN-3111).
   await queueStalePass(tx, input.orgId);
-  // Says only that the kind moved, never what: each roadmap reads the items again as its own reader.
-  await tx.notify(channelName(KIND_CHANNEL_PREFIX, kindId), '{"items":true}');
-  // Each person the item names, and whoever its claim is for, hears that something of theirs moved (VAN-3080).
-  for (const userId of peopleOf(input.before, after, named)) await tx.notify(channelName(PERSON_CHANNEL_PREFIX, userId), '{"items":true}');
+  // Its kind's roadmaps and the people it concerns hear of it from the feed's teller (VAN-3120), never from inside this write.
   return after;
 }
 
@@ -450,6 +440,5 @@ export async function restore(tx: Db, orgId: string, itemId: string, events: rea
   if (!state) throw new Error(`item ${itemId} has no events`);
   await writeState(tx, state, undefined);
   await writeNamed(tx, state.id, named(state));
-  await tx.notify(channelName(KIND_CHANNEL_PREFIX, state.kindId), '{"items":true}');
   return state;
 }

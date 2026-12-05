@@ -1,6 +1,6 @@
 /** The runtime Db over the `postgres` driver. */
 import postgres, { type Sql, type TransactionSql } from 'postgres';
-import type { Db, Row } from './db.ts';
+import { Notices, type Db, type Row } from './db.ts';
 import type { Logger } from '../log.ts';
 
 /** A password asked for again each time a connection opens, for a credential that expires. */
@@ -20,9 +20,10 @@ export function connectPostgres(url: string, log: Logger, opts: { max: number; p
   return wrap(sql, sql, log);
 }
 
-/** Inside a transaction: whether its connection has died. */
+/** Inside a transaction: whether its connection has died, and the notices it sends once it commits. */
 interface TxState {
   dead: boolean;
+  readonly notices: Notices;
 }
 
 function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, tx?: TxState): Db {
@@ -54,7 +55,7 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, tx?: TxState): 
       for (let attempt = 1; ; attempt++) {
         let committing = false;
         try {
-          const state: TxState = { dead: false };
+          const state: TxState = { dead: false, notices: new Notices() };
           const out = await (sql as Sql).begin(async (t) => {
             let result: Awaited<ReturnType<typeof fn>>;
             try {
@@ -69,6 +70,7 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, tx?: TxState): 
             committing = true;
             return result;
           });
+          await sendAfter(root, state.notices, log);
           return out as Awaited<ReturnType<typeof fn>>;
         } catch (err) {
           if (sql !== root || committing || attempt >= RETRIES || !(neverSent(err) || dropped(err))) throw err;
@@ -89,9 +91,9 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, tx?: TxState): 
       };
     },
     notify: async (channel, payload) => {
-      // Inside a transaction the notice goes out with the commit: a listener told sooner looks for rows it cannot see yet.
-      if (sql === root) await root.notify(channel, payload);
-      else await sql.unsafe('select pg_notify($1, $2)', [channel, payload]);
+      // Inside a transaction the notice waits for the commit: a listener told sooner looks for rows it cannot see yet.
+      if (tx) tx.notices.add(channel, payload);
+      else await root.notify(channel, payload);
     },
     close: async () => {
       await root.end({ timeout: 5 });
@@ -110,6 +112,16 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, tx?: TxState): 
 export function bindable(param: unknown): unknown {
   if (!Array.isArray(param)) return param;
   return param.map((x: unknown) => (x instanceof Date ? x.toISOString() : typeof x === 'bigint' ? String(x) : Array.isArray(x) ? bindable(x) : x));
+}
+
+/** A committed transaction's notices; the write stands whether or not they go out, so a failure is only logged. */
+async function sendAfter(root: Sql, notices: Notices, log: Logger): Promise<void> {
+  const n = notices.size;
+  try {
+    await notices.send((text, params) => root.unsafe(text, params.map(bindable) as never[]));
+  } catch (err) {
+    log.warn('db.notify.failed', { notices: n, error: err as Error });
+  }
 }
 
 const RETRIES = 5;

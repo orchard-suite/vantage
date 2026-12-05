@@ -42,6 +42,7 @@ import { pushCatalog } from '../catalog/push.ts';
 import { runIndex } from '../indexing/feed.ts';
 import { reconcileIndex } from '../indexing/reconcile.ts';
 import { taskListFor } from '../tracking/projects.ts';
+import { tellFeed, TELL_MS } from '../tracking/feed-teller.ts';
 
 export interface Worker {
   readonly id: string;
@@ -64,6 +65,17 @@ export function createWorker(ctx: AppContext): Worker {
   let wake: (() => void) | undefined;
   let woken = false;
   let busy: Promise<void> = Promise.resolve();
+  // The item feed's teller, apart from the job loop, so a page hears of a change within a second however long a job runs (VAN-3120).
+  let telling: ReturnType<typeof setInterval> | undefined;
+  let told: Promise<unknown> = Promise.resolve();
+  let tellerFree = true;
+  const tell = (): void => {
+    if (!tellerFree) return;
+    tellerFree = false;
+    told = tellFeed(ctx.db, log)
+      .catch((err: unknown) => log.warn('feed.tell.failed', { error: err as Error }))
+      .finally(() => (tellerFree = true));
+  };
   const scheduler = createScheduler(ctx);
   // When this worker last ended lost runs and lapsed claims; every worker runs the pass, and each claim is read again under its lock.
   let lastPass = 0;
@@ -272,9 +284,12 @@ export function createWorker(ctx: AppContext): Worker {
       // A new drawing redraws in the background what an older one drew, so no save pays for its new cache keys.
       log.info('worker.release.redraw', { release: RENDERER, started: await startReleaseRedraw(ctx) });
       busy = loop();
+      telling = setInterval(tell, TELL_MS);
     },
     async stop() {
       running = false;
+      clearInterval(telling);
+      await told;
       wakeUp();
       await busy;
       const pending = [...inFlight.values()];

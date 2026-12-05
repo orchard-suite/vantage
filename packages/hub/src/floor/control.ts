@@ -43,7 +43,7 @@ async function runOf(ctx: AppContext, p: Principal, id: string): Promise<RunRow>
 
 /** Tells the run's person's open pages that one of their runs changed. */
 async function tell(ctx: AppContext, userId: string | null): Promise<void> {
-  if (userId) await ctx.db.query('select pg_notify($1, $2)', [channelName(PERSON_CHANNEL_PREFIX, userId), '{"runs":true}']);
+  if (userId) await ctx.db.notify(channelName(PERSON_CHANNEL_PREFIX, userId), '{"runs":true}');
 }
 
 /** The items a run claims now, and whose claim it is. */
