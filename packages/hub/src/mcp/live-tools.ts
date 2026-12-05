@@ -71,7 +71,7 @@ export function registerLiveTools(server: McpServer, ctx: AppContext, p: Princip
   server.registerTool(
     'vantage_connector_save',
     {
-      description: "Add a connector to a workspace, or change one. Name an existing connector (slug or id) to change it: only the fields given change. `every` (minutes) runs it in the hub's shared pool; 0 leaves it to a runner of its own. A secret in config is a Key Vault secret URL its app may read, never a value. Changing kind, client, or config takes back an admin's approval. Authors of the workspace only.",
+      description: "Add a connector to a workspace, or change one. Name an existing connector (slug or id) to change it: only the fields given change. `every` (minutes) runs it in the hub's shared pool; 0 leaves it to a runner of its own. A secret in config is a Key Vault secret URL its app may read, never a value. Changing kind, client, or config takes back an admin's approval, unless you act for an org admin. Authors of the workspace only.",
       inputSchema: {
         workspace: ref.workspace,
         connector: z.string().optional().describe('Slug or id of the connector to change; omit to add one'),

@@ -34,6 +34,7 @@ const VERB: Record<DeskRow['form'], string> = {
   insight: 'noticed something',
   move: 'needs you to act',
   approval: 'asks for your approval',
+  gate: 'changed it, and it waits for an admin',
   question: 'asks you',
   mention: 'mentioned you',
   unreported: 'shipped this, nobody marked it done',
@@ -150,6 +151,12 @@ function body(s: Stage): string {
       const facts = [...(a.kind ? [['Type', a.kind]] : []), ...(a.requester ? [['Asked by', a.requester]] : []), ...(a.needed ? [['Approvals', `${a.approvedBy.length} of ${a.needed}`]] : []), ...(a.round ? [['Try', String(a.round)]] : [])];
       return `<dl class="sg-facts">${facts.map(([k, v]) => `<dt>${escapeHtml(k!)}</dt><dd>${escapeHtml(v!)}</dd>`).join('')}</dl>${a.reason ? `<section class="sg-why"><h3>Why</h3><div class="sg-prose">${bodyHtml('desk-ap', a.reason, new Map())}</div></section>` : ''}${s.elsewhere && a.url ? `<p class="sg-meta"><span>To do more, <a class="link" href="${escapeHtml(a.url)}" target="_blank" rel="noopener">open it in ${escapeHtml(a.source)}</a>.</span></p>` : ''}`;
     }
+    case 'gate': {
+      const g = s.gate;
+      const facts = [[g.kind === 'connector' ? 'Reads' : 'Sends to', g.what], ['Space', g.workspaceName], ...(g.by ? [['Changed by', g.by]] : [])];
+      const holds = g.kind === 'connector' ? 'Until an admin approves it, it reads nothing and its pushes are refused.' : 'Until an admin approves it, it never runs.';
+      return `<dl class="sg-facts">${facts.map(([k, v]) => `<dt>${escapeHtml(k!)}</dt><dd>${escapeHtml(v!)}</dd>`).join('')}</dl><p class="sg-meta"><span>${escapeHtml(holds)}</span><a class="link" href="${escapeHtml(s.row.href)}">See every connector and publication</a></p>`;
+    }
     case 'mention':
       return `<blockquote class="sg-quote">${escapeHtml(s.mention.text)}</blockquote><p class="sg-meta"><span>${escapeHtml(`In ${s.mention.documentName}`)}</span><a class="link" href="${escapeHtml(s.mention.link)}">Open the thread</a></p>`;
     case 'check': {
@@ -177,6 +184,7 @@ const PLACEHOLDER: Record<Stage['form'], string> = {
   insight: 'Why it is fine (for example: reopened by mistake)',
   move: 'A note for the history, or why you send it back',
   approval: 'Why, when the act asks',
+  gate: '',
   mention: 'Your reply',
   check: 'A note for the history',
 };
@@ -190,7 +198,7 @@ export function stageHtml(s: Stage, place: { readonly at: number; readonly of: n
   const title = s.form === 'record' ? s.lead : s.form === 'question' ? s.question : r.title;
   const look = lookOf(r);
   const state = `<p class="sg-state t-${look.tone}">${glyph(look.glyph, look.tone, 14)}<span>${escapeHtml(look.word)}</span></p>`;
-  const open = r.form === 'record' || r.form === 'conflict' || r.form === 'approval' || r.form === 'mention' || r.form === 'insight' ? 'Open' : `Open ${r.key}`;
+  const open = r.form === 'record' || r.form === 'conflict' || r.form === 'approval' || r.form === 'gate' || r.form === 'mention' || r.form === 'insight' ? 'Open' : `Open ${r.key}`;
   return `<article class="stage" data-row="${escapeHtml(r.id)}" data-href="${escapeHtml(r.href)}" aria-label="${escapeHtml(`${LANE_WORD[r.lane]}: ${r.title}`)}">${head}${state}<h2 class="sg-title">${escapeHtml(title)}</h2>${body(s)}${whyHtml(r, now)}${'item' in s ? historyHtml(s.item.history) : ''}${noteBox(s, PLACEHOLDER[s.form])}${bar(s, open)}</article>`;
 }
 

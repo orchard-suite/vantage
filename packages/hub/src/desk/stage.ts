@@ -28,6 +28,7 @@ import { linksFor, workspaceSlug } from '../text/links.ts';
 import type { KeyLinks } from '@vantage/model';
 import type { Asker, DeskRow } from './queue.ts';
 import { runHistory, type RunHistory } from './history.ts';
+import { gateApi, gateId, waitingGates, type Gate } from './gates.ts';
 import { personBody, subjectKey } from '../web/insight-view.ts';
 
 /** One act on the stage: the call it makes, and what the reader adds to it. */
@@ -85,6 +86,7 @@ export type Stage =
   | { readonly form: 'insight'; readonly row: DeskRow; readonly lead: string; readonly seen: readonly string[]; readonly about: ItemFacts | null; readonly acts: readonly Act[] }
   | { readonly form: 'move'; readonly row: DeskRow; readonly item: ItemFacts; readonly moves: readonly string[]; readonly acts: readonly Act[] }
   | { readonly form: 'approval'; readonly row: DeskRow; readonly approval: Approval; readonly acts: readonly Act[]; readonly elsewhere: boolean }
+  | { readonly form: 'gate'; readonly row: DeskRow; readonly gate: Gate; readonly acts: readonly Act[] }
   | { readonly form: 'mention'; readonly row: DeskRow; readonly mention: MentionItem; readonly acts: readonly Act[] }
   | { readonly form: 'check'; readonly row: DeskRow; readonly item: ItemFacts; readonly run: RunRecord | null; readonly proof: readonly string[]; readonly acts: readonly Act[] };
 
@@ -314,6 +316,11 @@ export async function stageOf(ctx: AppContext, p: Principal, row: DeskRow, m: Mi
       if (!a) throw new Error(`${row.id} no longer waits`);
       const acts = approvalActs(a);
       return { form: 'approval', row, approval: a, acts, elsewhere: acts.length < a.actions.length };
+    }
+    case 'gate': {
+      const gate = (await waitingGates(ctx, p)).find((g) => gateId(g) === row.id);
+      if (!gate) throw new Error(`${row.id} no longer waits`);
+      return { form: 'gate', row, gate, acts: [{ label: 'Approve', key: 'a', icon: 'check', method: 'POST', api: gateApi(gate, 'approve'), body: {}, primary: true }, { label: 'Stop it', key: 'd', icon: 'close', method: 'POST', api: gateApi(gate, 'stop'), body: {} }] };
     }
     case 'mention': {
       const mention = mentions.find((x) => `mention:${x.commentId}` === row.id);

@@ -1,8 +1,9 @@
 /**
  * The Desk's queue (VAN-5017): everything that waits on the reader, grouped
  * by what they must do, in the order that unblocks the most (VAN-5024).
- * Approve: approvals from other systems first, then proposals and moves that
- * wait on their yes. Answer: questions agents and people asked them, on
+ * Approve: approvals from other systems and connectors and publications that
+ * wait for an admin (VAN-2028) first, then proposals and moves that wait on
+ * their yes. Answer: questions agents and people asked them, on
  * items and in comments. Decide: proposed records they rule on and conflicts
  * between records they settle. Check (shown as Review): what
  * Vantage noticed (insights), work nobody reported done, work marked done
@@ -20,6 +21,7 @@ import type { MentionItem } from '../mentions.ts';
 import type { WaitingRecord } from '../decisions/rule.ts';
 import type { WaitingConflict } from '../conflicts/waiting.ts';
 import type { Approval } from '../catalog/ask.ts';
+import { gateId, GATES_HREF, type Gate } from './gates.ts';
 import { NO_WEIGHT, type Weight } from './weight.ts';
 
 export const LANES = ['approve', 'answer', 'decide', 'check'] as const;
@@ -29,7 +31,7 @@ export type Lane = (typeof LANES)[number];
 export const LANE_WORD: Record<Lane, string> = { decide: 'Decide', approve: 'Approve', answer: 'Answer', check: 'Review' };
 
 /** What a row is, which picks the stage that draws it. */
-export type RowForm = 'record' | 'conflict' | 'proposal' | 'insight' | 'move' | 'approval' | 'question' | 'mention' | 'unreported' | 'unproven' | 'freed' | 'stopped' | 'stale' | 'due';
+export type RowForm = 'record' | 'conflict' | 'proposal' | 'insight' | 'move' | 'approval' | 'gate' | 'question' | 'mention' | 'unreported' | 'unproven' | 'freed' | 'stopped' | 'stale' | 'due';
 
 /** Who wants the reader's act: a person, an agent, another system, or the hub itself. */
 export type Asker = { readonly kind: 'person'; readonly name: string } | { readonly kind: 'agent'; readonly name: string; readonly live: boolean } | { readonly kind: 'system'; readonly name: string } | { readonly kind: 'hub' };
@@ -99,6 +101,8 @@ export interface DeskInput {
   readonly weights?: ReadonlyMap<string, Weight>;
   /** The newest question on each item that waits on the reader's answer, by its key. */
   readonly questions?: ReadonlyMap<string, Question>;
+  /** The connectors and publications that wait for the reader's approval as an org admin. */
+  readonly gates?: readonly Gate[];
 }
 
 export interface Desk {
@@ -137,6 +141,11 @@ function conflictRow(c: WaitingConflict): Bare {
 function approvalRow(a: Approval): Bare {
   const enc = encodeURIComponent(a.key);
   return { id: `approval:${a.key}`, lane: 'approve', form: 'approval', key: a.source, keyHref: `/approval?key=${enc}`, title: a.title, what: a.kind ?? 'approval', who: a.requester ? { kind: 'person', name: a.requester } : { kind: 'system', name: a.source }, where: a.needed && a.needed > 1 ? `${a.approvedBy.length} of ${a.needed} approvals` : `${a.source} approvals`, at: a.requestedAt, href: `/approval?key=${enc}` };
+}
+
+function gateRow(g: Gate): Bare {
+  const does = g.kind === 'connector' ? 'reads nothing' : 'sends nothing';
+  return { id: gateId(g), lane: 'approve', form: 'gate', key: g.name, keyHref: GATES_HREF, title: `${g.name} ${does} until an admin approves it.`, what: g.kind, who: g.by ? { kind: 'person', name: g.by } : { kind: 'hub' }, where: `${g.workspaceName}, ${g.what}`, space: g.workspaceName, at: g.at, href: GATES_HREF };
 }
 
 function insightRow(r: Row, names: DeskInput['names']): Bare {
@@ -186,12 +195,12 @@ const byAge = (a: Pick<DeskRow, 'at'>, b: Pick<DeskRow, 'at'>): number => Date.p
 const dueDay = (r: DeskRow): string => r.weight.milestone?.date ?? '9999-12-31';
 
 /**
- * The order inside a lane (VAN-5024): an approval another system waits on
- * first, then the row that moves the most work, then the nearest
+ * The order inside a lane (VAN-5024): an approval another system waits on,
+ * and a connector or publication held at the gate, first, then the row that moves the most work, then the nearest
  * milestone, then the one that has waited longest.
  */
 export function byWeight(a: DeskRow, b: DeskRow): number {
-  const elsewhere = (r: DeskRow): number => (r.form === 'approval' ? 0 : 1);
+  const elsewhere = (r: DeskRow): number => (r.form === 'approval' || r.form === 'gate' ? 0 : 1);
   return elsewhere(a) - elsewhere(b) || b.weight.score - a.weight.score || dueDay(a).localeCompare(dueDay(b)) || byAge(b, a);
 }
 
@@ -205,7 +214,7 @@ export function deskQueue(i: DeskInput): Desk {
   const weigh = (r: Bare, by?: string): DeskRow => ({ ...r, weight: i.weights?.get(by ?? (ITEM_FORMS.has(r.form) ? r.key : '')) ?? NO_WEIGHT });
   const once = (bare: readonly Bare[]): DeskRow[] =>
     bare.map((r) => weigh(r)).filter((r) => {
-      const k = r.form === 'record' || r.form === 'conflict' || r.form === 'approval' || r.form === 'mention' ? r.id : r.key;
+      const k = r.form === 'record' || r.form === 'conflict' || r.form === 'approval' || r.form === 'gate' || r.form === 'mention' ? r.id : r.key;
       if (seen.has(k)) return false;
       seen.add(k);
       return true;
@@ -215,7 +224,7 @@ export function deskQueue(i: DeskInput): Desk {
   const decide = once([...w.conflicts.rows.map(conflictRow), ...w.records.rows.map((r) => recordRow(r, i.names))]).map((r) => (r.form === 'record' ? weigh(r, recordIds.get(r.key)) : r));
   // An item free to start reads as that, not as one more move that waits on its owner.
   const freed = new Set(i.freed.map((r) => r.key));
-  const approve = once([...w.rows.filter((r) => !i.insights.has(r.key) && !freed.has(r.key) && !(w.why[r.key] ?? []).includes('answer its question')).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), i.names)), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow)]);
+  const approve = once([...w.rows.filter((r) => !i.insights.has(r.key) && !freed.has(r.key) && !(w.why[r.key] ?? []).includes('answer its question')).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), i.names)), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow), ...(i.gates ?? []).map(gateRow)]);
   const mentions = i.mentions.map(mentionRow);
   const answer = once([...w.rows.filter((r) => (w.why[r.key] ?? []).includes('answer its question')).map((r) => waitingRow(r, w.why[r.key] ?? [], false, i.names, i.questions?.get(r.key))), ...mentions.filter((m) => !m.plain)]);
   const stale = w.stale.map((g): Bare => ({ id: `stale:${g.first.key}`, lane: 'check', form: 'stale', key: g.first.key, keyHref: itemHref(g.first), title: g.total === 1 ? 'A record links to something that changed since it was written.' : `${g.total} records link to things that changed since they were written.`, what: g.total === 1 ? 'old link' : `${g.total} old links`, who: { kind: 'hub' }, where: i.names(g.workspace), space: i.names(g.workspace), at: g.first.updated, href: itemHref(g.first) }));

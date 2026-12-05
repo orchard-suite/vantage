@@ -25,8 +25,8 @@ malformed value stops the process with the variable named.
 | `OIDC_PERSON_CLAIM` | The claim that names a person the same in every app's tokens. Default `sub`; set `oid` on Entra, whose `sub` differs per app. A browser sign-in, a front door, and every app's token then reach one user (VAN-2006) |
 | `SIGN_IN_GROUPS` | Optional, comma separated; only people in one of these groups (the OIDC groups claim, or the front door's groups header) may sign in |
 | `TEAM_WORKSPACES` | `everyone` (default) or `granted`: only admins and the people an admin lets make team workspaces |
-| `PUBLICATION_APPROVAL` | `true` runs a publication only once an admin approves it; default `false` |
-| `CONNECTOR_APPROVAL` | `true` takes a connector's pushes only once an admin approves it, and again after its kind, app, or settings change; default `false` |
+| `PUBLICATION_APPROVAL` | `true` runs a publication only once an admin approves it, and again after someone who is not an org admin changes where it sends; default `false` |
+| `CONNECTOR_APPROVAL` | `true` takes a connector's pushes only once an admin approves it, and again after someone who is not an org admin changes its kind, app, or settings; default `false` |
 | `CONNECTOR_ISSUER` | Optional; the issuer that signs connectors' app-only tokens. Default `OIDC_ISSUER`. A hub in proxy mode sets it to let connectors sign in (see "Connectors") |
 | `CONNECTOR_AUDIENCE` | Optional; the audience a connector's token must name. Default `OIDC_API_AUDIENCE`, else `api://<OIDC_CLIENT_ID>` |
 | `CONNECTOR_ROLE` | The app role a connector's token must carry; default `Vantage.Connector` |
@@ -252,8 +252,8 @@ chart they are `auth.signInGroups` and the `governance` block.
 |---|---|---|
 | Only our people sign in | `SIGN_IN_GROUPS` | The issuer signs a person in; the hub then refuses anyone in none of the named groups, and makes no account for them |
 | Team workspaces stay few | `TEAM_WORKSPACES=granted` | Everyone still gets a personal workspace. Admins make team workspaces from the sidebar, and give the right to others on a person's page in the admin console |
-| Nothing leaves on its own | `PUBLICATION_APPROVAL=true` | Authors set publications up; each one runs only after an admin approves it on the Admin page, and again after its destination changes |
-| Nothing comes in on its own | `CONNECTOR_APPROVAL=true` | Authors add connectors to their workspace; each one's pushes are refused until an admin approves it on the Admin page, and again after its app or what it reads changes |
+| Nothing leaves on its own | `PUBLICATION_APPROVAL=true` | Authors set publications up; each one runs only after an admin approves it on the Desk or the Admin page, and again after a non-admin changes its destination |
+| Nothing comes in on its own | `CONNECTOR_APPROVAL=true` | Authors add connectors to their workspace; each one's pushes are refused until an admin approves it on the Desk or the Admin page, and again after a non-admin changes its app or what it reads |
 | No guest links | `GUEST_LINKS=false` | Nobody makes a link for people without an account. To show a diagram outside, a person exports a copy |
 
 The first person to sign in becomes the admin; sign in first yourself.
@@ -456,8 +456,8 @@ For each connector:
 2. An author adds the connector to the workspace:
    `POST /api/v1/workspaces/<ws>/connectors` with `name`, `connector` (the
    kind), `config`, `clientId` (the app's client id), and `every` (minutes
-   between runs in the pool). With `CONNECTOR_APPROVAL`, an admin approves
-   it on the Admin page. That is all; the pool runs it.
+   between runs in the pool). With `CONNECTOR_APPROVAL`, it waits on
+   every org admin's Desk until one approves it. That is all; the pool runs it.
 3. Only a connector with no interval (a `kubectl` one, or one you run from
    a pipeline) runs on a schedule of its own, with the same image:
    `connector run <connector id>`, with `VANTAGE_HUB`, `VANTAGE_TOKEN_URL`
