@@ -15,8 +15,7 @@ export const DESK_CSS = `
 .df{grid-area:f;overflow:auto;min-width:0;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:12px;padding:18px 16px 24px;background:var(--sunken)}
 .dq{background:var(--panel)}
 .dq-head{display:flex;flex-direction:column;gap:0;padding:20px 18px 6px}
-.dq-eye{margin:0;font:var(--w-medium) var(--fs-xs)/1.2 var(--font);letter-spacing:.04em;text-transform:uppercase;color:var(--faint)}
-.dq-head h1{display:flex;align-items:baseline;gap:8px;margin:6px 0 0;font:var(--w-strong) var(--fs-xl)/1.2 var(--font);color:var(--ink);letter-spacing:var(--tight)}
+.dq-head h1{display:flex;align-items:baseline;gap:8px;margin:0;font:var(--w-strong) var(--fs-xl)/1.2 var(--font);color:var(--ink);letter-spacing:var(--tight)}
 .dq-head h1 b{font:var(--w-strong) var(--fs-3xl)/1 var(--font);letter-spacing:var(--tight);font-variant-numeric:tabular-nums}
 .dq-head h1 span{font:400 var(--fs-m)/1 var(--font);color:var(--muted);letter-spacing:0}
 .dq-mix{display:flex;gap:2px;height:4px;margin:14px 0 10px;border-radius:var(--r-2xs);overflow:hidden}
@@ -126,6 +125,8 @@ export const DESK_CSS = `
 .sg-lead{margin:0;font-size:var(--fs-l);line-height:1.5;color:var(--ink);overflow-wrap:anywhere}
 .sg-prose{min-width:0;overflow-wrap:anywhere;color:var(--ink2)}
 .sg-prose>:first-child{margin-top:0}.sg-prose>:last-child{margin-bottom:0}
+.sg-prose pre{max-width:100%;overflow-x:auto;overflow-wrap:normal;padding:10px 12px;border-radius:var(--r-m);background:var(--sunken);box-shadow:inset 0 0 0 1px var(--line);font:400 var(--fs-s)/1.6 var(--mono)}
+.sg-prose pre code{padding:0;background:none;font:inherit;white-space:pre}
 .sg-sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}
 .sg-side blockquote{margin:0;padding:8px 12px;border-left:3px solid var(--bad-line);background:var(--bad-bg);color:var(--ink);border-radius:var(--r-s);line-height:1.5}
 .sg-patch{display:flex;flex-direction:column;border-radius:var(--r-m);overflow:hidden;font:var(--fs-s)/1.55 var(--mono)}
@@ -204,7 +205,8 @@ export const DESK_CSS = `
 .sg-stats{grid-template-columns:minmax(0,1fr)}.sg-stat+.sg-stat{box-shadow:inset 0 1px 0 var(--line)}
 .df{order:6;max-height:none;overflow:visible;border:0;margin-top:18px;background:none;padding:12px 16px 24px}
 .stage{min-height:0;border:1px solid var(--line);border-radius:var(--r-xl);padding:16px;background:var(--raise);gap:14px}
-.sg-key{margin-left:0;order:2;flex-basis:auto}
+.sg-key{margin-left:0;order:2;flex-basis:auto;padding:0;border:0}
+.stage .sg-why{padding:12px}
 .sg-title{font-size:var(--fs-xl)}
 .sg-bar{position:static;flex-direction:column;align-items:stretch;padding:4px 0 0;border-top:0;background:none}
 .sg-bar .btn{width:100%;min-height:48px;justify-content:center}
