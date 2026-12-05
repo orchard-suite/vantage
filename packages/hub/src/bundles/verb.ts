@@ -1,8 +1,9 @@
 /**
  * One verb for bundles (VAN-3049): the Library's list, one bundle with its
  * members, make or change one, add and take out members, publish an
- * edition, and join, ask, follow, or leave. The MCP tool and the REST
- * routes both call it, and every answer names things by their links.
+ * edition, and join, ask, follow, or leave; and a steward's acts on its
+ * public sites (site-acts.ts). The MCP tool, the REST routes, the page,
+ * and the CLI all call it, and every answer names things by their links.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -14,11 +15,12 @@ import { addMembers, bundleBySlug, listedInLibrary, membersOf, readableBundles, 
 import { publishEdition } from './editions.ts';
 import { notifyBundle } from './notify.ts';
 import { sharedItems, type SharedItem } from './items.ts';
+import { SITE_VERBS, siteAct, type SiteActArgs } from './site-acts.ts';
 
-export const ACTS = ['list', 'show', 'save', 'add', 'remove', 'delete', 'edition', 'export', 'join', 'ask', 'follow', 'leave'] as const;
+export const ACTS = ['list', 'show', 'save', 'add', 'remove', 'delete', 'edition', 'export', 'join', 'ask', 'follow', 'leave', ...SITE_VERBS] as const;
 export type Act = (typeof ACTS)[number];
 
-export interface BundleArgs {
+export interface BundleArgs extends SiteActArgs {
   readonly act: Act;
   readonly bundle?: string | undefined;
   readonly name?: string | undefined;
@@ -93,6 +95,13 @@ export async function bundleVerb(ctx: AppContext, p: Principal, a: BundleArgs): 
     case 'follow':
     case 'leave':
       return people(ctx, p, b, a.act, reads, a.note ?? '');
+    case 'site':
+    case 'pull':
+    case 'release':
+    case 'dark':
+    case 'back':
+      if (!steward) throw forbidden(`only a steward of ${b.slug} acts on its sites`);
+      return siteAct(ctx, p, b, a.act, a, link);
   }
   return a.act satisfies never;
 }

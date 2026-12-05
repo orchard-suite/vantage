@@ -131,4 +131,102 @@ describe('a public bundle as a static site', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  test('a steward pulls, holds, darkens, and rolls back the site, and a send draws only what changed', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'vantage-site-'));
+    try {
+      const { t, ada, a, site, run, worker } = await shop();
+      const render = t.ctx.render as { run: typeof t.ctx.render.run };
+      const draw = render.run.bind(t.ctx.render);
+      let draws = 0;
+      render.run = ((kind, input) => (kind === 'produce' && draws++, draw(kind, input))) as typeof render.run;
+      const id = (await site(dir)).body['id'] as string;
+      const has = (f: string): boolean => existsSync(join(dir, f));
+      const read = (f: string): string => readFileSync(join(dir, f), 'utf8');
+      const act = (args: Record<string, unknown>) => a.call('vantage_bundle', { bundle: 'guides', ...args });
+
+      expect(await run(id)).toMatchObject({ status: 'ok' });
+      expect(draws).toBe(2);
+      expect(await run(id)).toMatchObject({ status: 'ok' });
+      expect(draws).toBe(2);
+      // The guide changes; the map does not read it, so the map is not drawn again.
+      await a.call('vantage_patch', { edits: [{ address: 'shop/guide-book/pages/guide.md', old: 'Thirty days.', new: 'Thirty days, with a receipt.' }] });
+      expect(await run(id)).toMatchObject({ status: 'ok' });
+      expect(draws).toBe(3);
+      expect(readFileSync(join(dir, 'shop/guide-book.html'), 'utf8')).toContain('with a receipt');
+
+      // Pull: off at once, without drawing anything, and held through the next send.
+      expect(await act({ act: 'pull', address: 'shop/map' })).toContain('stays off until a steward releases it');
+      await worker.drain();
+      expect(has('shop/map.html')).toBe(false);
+      expect(has('shop/guide-book.html')).toBe(true);
+      expect(read('shop/index.html')).not.toContain('Map');
+      expect(draws).toBe(3);
+      expect(await run(id)).toMatchObject({ status: 'ok' });
+      expect(has('shop/map.html')).toBe(false);
+
+      // A page alone: the document stays, without it.
+      await act({ act: 'pull', address: 'shop/guide-book/pages/guide.md' });
+      await worker.drain();
+      expect(read('shop/guide-book.html')).not.toContain('Thirty days');
+      expect(read('search.json')).not.toContain('Thirty days');
+      const shown = await act({ act: 'site' });
+      expect(shown).toContain('shop/map  since');
+      expect(shown).toContain('shop/guide-book/pages/guide.md  since');
+      expect(shown).toMatch(/pull {2}1 document, \d+ files/);
+
+      // The bundle's page gives its steward the same acts.
+      const page = await (await t.app.request('/bundles/guides', { headers: ada.headers })).text();
+      expect(page).toContain('Public site');
+      expect(page).toContain('data-bundle-act="release" data-address="shop/map"');
+      expect(page).toContain('data-bundle-act="dark"');
+      expect(page).toContain('data-bundle-act="pull"');
+      expect(page).toMatch(/data-bundle-act="back" data-site="[^"]+" data-manifest="[^"]+"/);
+
+      await act({ act: 'release', address: 'shop/map' });
+      await act({ act: 'release', address: 'shop/guide-book/pages/guide.md' });
+      await worker.drain();
+      expect(has('shop/map.html')).toBe(true);
+      expect(read('shop/guide-book.html')).toContain('Thirty days');
+      const lit = read('index.html');
+
+      // Dark: one page at every address, and sends wait.
+      expect(await act({ act: 'dark' })).toContain('goes dark now');
+      await worker.drain();
+      expect(walk(dir).sort()).toEqual(['404.html', 'index.html', 'robots.txt']);
+      expect(read('index.html')).toContain('Shop Guides is down for now');
+      expect(await run(id)).toMatchObject({ status: 'ok' });
+      expect(read('index.html')).toContain('down for now');
+
+      // Back lights it again, as it was, with nothing drawn.
+      const before = draws;
+      expect(await act({ act: 'back' })).toContain('goes back now');
+      await worker.drain();
+      expect(read('index.html')).toBe(lit);
+      expect(has('shop/map.html')).toBe(true);
+      expect(draws).toBe(before);
+
+      // Back to a named send, less what is held now.
+      const first = /^ {4}(\S+) .* publish {2}/m.exec(((await act({ act: 'site' })).split('\n').filter((l) => l.includes('  publish  ')).pop())!)?.[1];
+      expect(first).toBeDefined();
+      await act({ act: 'pull', address: 'shop/map' });
+      await worker.drain();
+      await act({ act: 'back', manifest: first });
+      await worker.drain();
+      expect(has('shop/map.html')).toBe(false);
+      expect(read('shop/index.html')).toContain('Guide Book');
+
+      const audited = await t.ctx.db.query<{ what: string }>("select what from audit where what like 'bundle.site.%' order by at");
+      expect(audited.map((x) => x.what)).toEqual(['bundle.site.pull', 'bundle.site.pull', 'bundle.site.release', 'bundle.site.release', 'bundle.site.dark', 'bundle.site.back', 'bundle.site.pull', 'bundle.site.back']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('only a steward acts on a site', async () => {
+    const { t } = await shop();
+    const bob = await t.bearer('bob');
+    const b = await agent(t, bob.headers);
+    expect((await b.attempt('vantage_bundle', { act: 'pull', bundle: 'guides', address: 'shop/map' })).text).toMatch(/steward|not found/);
+  });
 });

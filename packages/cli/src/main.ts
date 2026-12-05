@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-/** The vantage command: render, import, lint, serve, schema, icons, mcp, login, logout, standard, init, connector run, connector pool. */
+/** The vantage command: render, import, lint, serve, schema, icons, mcp, login, logout, standard, bundle, init, connector run, connector pool. */
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { formatDiagnostic, type RoadmapLook } from '@vantage/model';
@@ -10,6 +10,7 @@ import { defaultTargets, runPublication, PublicationSchema } from '@vantage/publ
 import { consoleLogger, defaultRegistry, runConnectorOnce, runPool } from '@vantage/connectors';
 import { STARTER } from './starter.ts';
 import { observedTransform } from './observed.ts';
+import { BUNDLE_HELP, bundleCommand } from './bundle.ts';
 
 interface Args {
   readonly cmd: string;
@@ -53,6 +54,7 @@ const HELP = `vantage <command> [options]
   standard --workspace <slug> [--hub <url>]  Refresh this machine's copy of the standard that binds a workspace, in the
                   user's cache, and print one line: how many lines bind it and where the file is, or how old the copy is
                   when the hub does not answer. Silent when this machine is not signed in to that hub. The session hook runs it.
+${BUNDLE_HELP}
   init <file>     Write a starter document
   connector run <id>  Run one workspace connector outside the hub and push what it finds. It signs in as its own OAuth client:
                   --hub <url> --token-url <issuer token endpoint> --client-id <id> --scope <hub app id URI>/.default
@@ -282,6 +284,12 @@ async function main(argv: string[]): Promise<number> {
         ...(str('timeout') ? { timeoutSeconds: Number(str('timeout')) } : {}),
       });
       console.log(JSON.stringify(out));
+      return 0;
+    }
+    case 'bundle': {
+      const link = readHubLink();
+      if (!link) return fail('bundle acts on a hub: sign in first with vantage login <url>');
+      console.log(await bundleCommand(restOf(link), positional, flags));
       return 0;
     }
     case 'init': {

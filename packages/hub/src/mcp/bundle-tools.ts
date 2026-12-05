@@ -16,7 +16,7 @@ export function registerBundleTools(server: McpServer, ctx: AppContext, p: Princ
     'vantage_bundle',
     {
       description:
-        'Bundles share chosen things with people outside their workspaces; readers read each member live, through every verb, under the guard (nothing restricted or sensitive, a held version as last passed). list is the Library. show gives one: stewards, audience, members, editions. save makes or changes one (you steward a new one). add and remove change members: an address, a folder in a workspace, another bundle you steward, or an item query naming its kinds; you add only what you author. edition freezes what it holds now. export links a zip of it, or of an edition. join, ask, follow, and leave are a reader\'s acts; ask tells the stewards.',
+        'Bundles share chosen things with people outside their workspaces; readers read each member live, through every verb, under the guard (nothing restricted or sensitive, a held version as last passed). list is the Library. show gives one: stewards, audience, members, editions. save makes or changes one (you steward a new one). add and remove change members: an address, a folder in a workspace, another bundle you steward, or an item query naming its kinds; you add only what you author. edition freezes what it holds now. export links a zip of it, or of an edition. join, ask, follow, and leave are a reader\'s acts; ask tells the stewards. A public bundle reaches the public only as a static site; its stewards act on it: site shows each site, its sends, and its holds; pull takes a workspace, a document, or a page off every site at once and holds it off until release; dark takes a site down to one page that says so; back sends an earlier send again (the one before the last by default), which lights a dark site.',
       inputSchema: {
         act: z.enum(ACTS),
         bundle: z.string().min(1).optional().describe('Its slug; every act but list'),
@@ -33,6 +33,9 @@ export function registerBundleTools(server: McpServer, ctx: AppContext, p: Princ
           .describe('With save, add, remove: { address } (workspace, document, or page), { address, folder }, { bundle }, or { query }'),
         note: z.string().max(2000).optional().describe('With edition, ask, or join'),
         edition: z.number().int().min(1).optional().describe('With export: an edition'),
+        address: z.string().min(1).max(500).optional().describe('With pull and release: shop, shop/guide, or shop/guide/pages/x.md'),
+        site: z.string().min(1).max(100).optional().describe('With dark and back: the site publication id, when the bundle has several'),
+        manifest: z.string().min(1).max(100).optional().describe('With back: the send to send again, as site lists them'),
       },
     },
     guarded<BundleArgs>('vantage_bundle', async (args) => ({ content: [{ type: 'text', text: await bundleVerb(ctx, p, args) }] })),

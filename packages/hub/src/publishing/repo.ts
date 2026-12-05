@@ -98,6 +98,11 @@ export async function publicationById(db: Db, id: string): Promise<PublicationRo
 }
 
 /** The on-save publications a save of a document starts: its own, and the sites of the bundles that hold it. */
+/** A bundle's site publications (VAN-3089), oldest first. */
+export async function sitePublications(db: Db, bundleId: string): Promise<PublicationRow[]> {
+  return db.query<PublicationRow>(`${PUB} where publications.bundle_id = $1 order by publications.created_at`, [bundleId]);
+}
+
 export async function onSavePublications(db: Db, documentId: string, approvalRequired: boolean): Promise<PublicationRow[]> {
   const bundles = (await bundlesHolding(db, documentId)).map((b) => b.id);
   return db.query<PublicationRow>(`${PUB} where (document_id = $1 or bundle_id = any($2::text[])) and ${live(approvalRequired)} and trigger->>'kind' = 'on-save' order by name`, [documentId, bundles]);

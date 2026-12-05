@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ChecksFailed, defaultTargets, runPublication, PublicationSchema, type Artifact, type Logger, type Stamp } from './index.ts';
@@ -72,6 +72,21 @@ describe('publishing', () => {
     const bad = PublicationSchema.parse({ id: 'p', document: 'd', formats: ['png'], target: 'fs', config: {} });
     await expect(runPublication(bad, stamp, async () => [], defaultTargets(), ctx())).rejects.toThrow();
     expect(existsSync('/nonexistent-vantage')).toBe(false);
+  });
+});
+
+describe('fs target with a site', () => {
+  test('a send replaces the whole folder at once: a file it leaves out is gone, and a file it already holds is linked, not copied', async () => {
+    const dir = join(mkdtempSync(join(tmpdir(), 'vantage-fs-site-')), 'site');
+    const pub = PublicationSchema.parse({ id: 's', bundle: 'guides', formats: ['site'], site: { url: 'https://docs.example.com' }, audience: 'public', target: 'fs', config: { path: dir } });
+    const page = (filename: string, text: string): Artifact => ({ kind: 'site', filename, contentType: 'text/html', bytes: new TextEncoder().encode(text) as Uint8Array<ArrayBuffer>, stamp });
+    const ctx = { secrets: async () => '', log: quiet, now: () => new Date(), fetch };
+    await runPublication(pub, stamp, async () => [page('index.html', 'home'), page('shop/map.html', 'map')], defaultTargets(), ctx);
+    const home = statSync(join(dir, 'index.html')).ino;
+    await runPublication(pub, stamp, async () => [page('index.html', 'home'), page('shop/guide.html', 'guide')], defaultTargets(), ctx);
+    expect(existsSync(join(dir, 'shop/map.html'))).toBe(false);
+    expect(readFileSync(join(dir, 'shop/guide.html'), 'utf8')).toBe('guide');
+    expect(statSync(join(dir, 'index.html')).ino).toBe(home);
   });
 });
 

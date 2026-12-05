@@ -27,6 +27,9 @@ export const BundleBody = z.object({
   members: z.array(Member).max(200).optional(),
   note: z.string().max(2000).optional(),
   edition: z.number().int().positive().optional(),
+  address: z.string().min(1).max(500).optional(),
+  site: z.string().min(1).max(100).optional(),
+  manifest: z.string().min(1).max(100).optional(),
 });
 
 export function bundleRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
@@ -38,7 +41,7 @@ export function bundleRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
   reg.add({ method: 'get', path: '/bundles/:bundle', summary: 'One bundle: its stewards, audience, members, and editions, as text', tag: 'bundles', params: ['bundle'], auth: 'user', responses: { '200': 'text', '404': 'no such bundle, or one the caller may not see' } });
   app.get('/bundles/:bundle', async (c) => c.text(await bundleVerb(ctx, principal(c), { act: 'show', bundle: c.req.param('bundle') })));
 
-  reg.add({ method: 'post', path: '/bundles/:bundle', summary: 'Make or change a bundle, add or take out members, delete it, publish an edition, or join, ask, follow, or leave it', tag: 'bundles', params: ['bundle'], body: { act: 'save, add, remove, delete, edition, join, ask, follow, or leave', name: 'with save', description: 'for people', summary: 'for agents', stewards: 'emails, or team:<slug>', audience: 'org, public, emails, team:<slug>, or scope:<id>', listed: 'the Library lists it to the organization', members: '[{ address } | { address, folder } | { bundle } | { query }]', note: 'with edition, ask, or join' }, auth: 'user', responses: { '200': '{ message }', '403': 'a steward act by someone who is not one, or a member the caller does not author' } });
+  reg.add({ method: 'post', path: '/bundles/:bundle', summary: 'Make or change a bundle, add or take out members, delete it, publish an edition, join, ask, follow, or leave it, or act on its public sites', tag: 'bundles', params: ['bundle'], body: { act: 'save, add, remove, delete, edition, join, ask, follow, leave; a steward\'s site, pull, release, dark, or back', address: 'with pull and release: a workspace, a document, or a page', site: 'with dark and back: the site publication, when there are several', manifest: 'with back: the send to send again', name: 'with save', description: 'for people', summary: 'for agents', stewards: 'emails, or team:<slug>', audience: 'org, public, emails, team:<slug>, or scope:<id>', listed: 'the Library lists it to the organization', members: '[{ address } | { address, folder } | { bundle } | { query }]', note: 'with edition, ask, or join' }, auth: 'user', responses: { '200': '{ message }', '403': 'a steward act by someone who is not one, or a member the caller does not author' } });
   app.post('/bundles/:bundle', async (c) => {
     const input = await body(c, BundleBody);
     return c.json({ message: await bundleVerb(ctx, principal(c), { ...input, bundle: c.req.param('bundle') }) });
