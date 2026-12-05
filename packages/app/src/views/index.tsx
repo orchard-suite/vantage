@@ -44,6 +44,7 @@ import { ExceptionView } from './exception.tsx';
 import { ScopeFrontView, StandardsView } from './standards.tsx';
 import { GovernanceView } from './governance.tsx';
 import { ConflictView } from './conflict.tsx';
+import { FlowView, NewKindView } from './flow.tsx';
 
 type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };
 
@@ -98,6 +99,8 @@ const VIEWS: Views = {
   'scope-front': ScopeFrontView,
   governance: GovernanceView,
   conflict: ConflictView,
+  flow: FlowView,
+  'new-kind': NewKindView,
 };
 
 /** The page's own body, under the frame. */

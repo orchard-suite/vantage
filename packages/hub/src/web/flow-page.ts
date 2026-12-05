@@ -3,17 +3,18 @@
  * then each stage as the sentence the hub enforces, then, for the
  * workspace's authors, the editor that writes the kind's own document. A
  * new kind starts from a template on its own page. The picture is drawn on
- * the server from the same states and moves the gate reads.
+ * the server from the same states and moves the gate reads; the app draws
+ * the page and runs the editor.
  */
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import type { LifecycleMove, LifecycleState } from '@vantage/model';
 import { escapeHtml } from './html.ts';
-import { ico } from './icons.ts';
 import { chipsFor, gateText, railSvg } from '../flow/svg.ts';
-import { templateSpec, type FlowSpec } from '../flow/shape.ts';
+import { templateSpec, type FlowSpec, type Template } from '../flow/shape.ts';
 import { who } from './people.ts';
-import { workHead, workTabs, viewsOf } from './work-head.ts';
+import { viewsOf, workHeadModel, workTabList, type WorkHeadModel } from './work-head.ts';
+import type { Prose } from './desk-stage-model.ts';
 
 export interface FlowPageModel {
   readonly kind: KindRow;
@@ -67,51 +68,63 @@ export function flowSummaryText(states: readonly LifecycleState[], moves: readon
   return { text: `Work is ${done.text.toLowerCase()} when ${join(ships)} carries every commit${who.length ? `, after ${join(who)}` : ''}.`, nobody: Object.entries(roles).some(([, v]) => !v.length) && gates.length > 0 };
 }
 
-export function flowSummary(states: readonly LifecycleState[], moves: readonly LifecycleMove[], roles: Readonly<Record<string, readonly string[]>>): string {
-  const s = flowSummaryText(states, moves, roles);
-  return `${escapeHtml(s.text)}${s.nobody ? ' <span class="pill bad">A gate has nobody to approve it</span>' : ''}`;
+/** How a kind's work flows, as the app draws it: its head, the five-second answer, where its steps come from, the picture, each stage in words, and the editor for an author. */
+export interface FlowView {
+  readonly head: WorkHeadModel;
+  readonly summary: { readonly text: string; readonly nobody: boolean };
+  /** Where its steps come from: a built-in path it follows until it changes them, a built-in path it uses, or its own document. */
+  readonly origin: { readonly follows: string; readonly prefix: string } | { readonly shipped: string } | { readonly document?: string };
+  readonly self: string;
+  /** The path, drawn on the server from the states and moves the gate reads. */
+  readonly picture: string;
+  /** Each stage after the first as the rule the hub keeps; the stage names are bold. */
+  readonly rules: readonly Prose[];
+  readonly editor?: FlowEditorModel;
 }
 
-export function flowBody(ws: AccessibleWorkspace, wsName: string, m: FlowPageModel): string {
+/** What the editor starts from: the path as it holds it (null when the lifecycle is one it does not write), the templates, the known environments, and the version a save starts from. */
+export interface FlowEditorModel {
+  readonly prefix: string;
+  readonly version: string | null;
+  readonly spec: FlowSpec | null;
+  readonly templates: Readonly<Record<Template, FlowSpec>>;
+  readonly environments: readonly string[];
+  readonly intro: string;
+  readonly document?: string;
+}
+
+export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageModel): FlowView {
   const k = m.kind;
   const def = k.definition;
-  const origin = m.follows ? `Uses the built-in <b>${escapeHtml(m.follows.replace('delivery-', ''))}</b> steps. If you change them, ${escapeHtml(k.prefix)} gets its own copy.` : def.drawnIn.shipped ? `Uses the built-in ${escapeHtml(def.drawnIn.shipped.replace('-', ' '))} steps.` : `Drawn from ${m.documentUrl ? `<a class="link" href="${escapeHtml(m.documentUrl)}">its own document</a>` : 'its own document'}.`;
-  const self = m.workspaceSelf ? 'Here, people can approve their own work at every check.' : 'Here, nobody approves their own work unless a check allows it.';
   const kind = { prefix: k.prefix, name: k.name };
-  // The lifecycle wears the head every view of the kind wears (VAN-5017).
-  const head = `<div class="work-page">${workHead({ kind, spaceName: wsName, words: `The steps for ${k.name}`, tabs: workTabs(ws, kind, viewsOf(kind), 'lifecycle') })}</div><p class="fl-summary">${flowSummary(def.states, def.moves, def.roles)}</p><div class="ws-meta"><span>${origin}</span><span>${escapeHtml(self)}</span></div>`;
-  const picture = `<section aria-label="The path"><div class="fl-scroll" id="fl-picture">${railSvg({ states: def.states, moves: def.moves, roles: def.roles, counts: m.counts, workspaceSelf: m.workspaceSelf })}</div></section>`;
-  const rules = `<section aria-labelledby="fl-rules"><h2 id="fl-rules">Stage by stage</h2><ol class="fl-rules">${stageSentences(def.states, def.moves, def.roles, m.workspaceSelf).map((s) => `<li>${s}</li>`).join('')}</ol><p class="none">Items move only along these arrows. Some move on their own when work ships.</p></section>`;
-  return `<div class="fl-page">${head}${picture}${rules}${m.author ? editor(m) : ''}</div>`;
+  const origin: FlowView['origin'] = m.follows ? { follows: m.follows.replace('delivery-', ''), prefix: k.prefix } : def.drawnIn.shipped ? { shipped: def.drawnIn.shipped.replace('-', ' ') } : m.documentUrl ? { document: m.documentUrl } : {};
+  return {
+    // The lifecycle wears the head every view of the kind wears (VAN-5017).
+    head: workHeadModel({ kind, spaceName: wsName, words: `The steps for ${k.name}`, tabs: workTabList(ws, kind, viewsOf(kind), 'lifecycle') }),
+    summary: flowSummaryText(def.states, def.moves, def.roles),
+    origin,
+    self: m.workspaceSelf ? 'Here, people can approve their own work at every check.' : 'Here, nobody approves their own work unless a check allows it.',
+    picture: railSvg({ states: def.states, moves: def.moves, roles: def.roles, counts: m.counts, workspaceSelf: m.workspaceSelf }),
+    rules: stageSentences(def.states, def.moves, def.roles, m.workspaceSelf).map((html) => ({ html })),
+    ...(m.author
+      ? {
+          editor: {
+            prefix: k.prefix,
+            version: m.version ?? null,
+            spec: m.spec ?? null,
+            templates: { expedited: templateSpec('expedited'), gated: templateSpec('gated') },
+            environments: m.environments,
+            intro: m.spec ? 'Change what moves an item into each step, add or remove a test check, and say who approves. Nothing changes until you save.' : 'Edit these steps in their document, or start over from a template.',
+            ...(m.documentUrl ? { document: m.documentUrl } : {}),
+          },
+        }
+      : {}),
+  };
 }
 
-function editor(m: FlowPageModel): string {
-  const k = m.kind;
-  const data = { prefix: k.prefix, version: m.version ?? null, spec: m.spec ?? null, templates: { expedited: templateSpec('expedited'), gated: templateSpec('gated') }, environments: m.environments };
-  const intro = m.spec ? 'Change what moves an item into each step, add or remove a test check, and say who approves. Nothing changes until you save.' : 'Edit these steps in their document, or start over from a template.';
-  const roles = `<datalist id="fl-roles"><option value="approver"><option value="author" label="anyone who writes the workspace"><option value="owner" label="the item's owner"></datalist>`;
-  const envs = `${roles}<datalist id="fl-envs">${m.environments.map((e) => `<option value="${escapeHtml(e)}">`).join('')}</datalist>`;
-  return `<section class="fl-edit" aria-labelledby="fl-edit-h"><h2 id="fl-edit-h">Change how it flows</h2><p>${escapeHtml(intro)}${m.documentUrl ? ` <a class="link" href="${escapeHtml(m.documentUrl)}">Open its document</a>.` : ''}</p>
-<div class="fl-templates" role="group" aria-label="Start from a template"><span class="caps">Start from</span><button class="btn sm" type="button" data-template="expedited">Expedited: ships on a production deployment</button><button class="btn sm" type="button" data-template="gated">Gated: tested, approved, then shipped</button></div>
-<div class="fl-fixed"><span class="pill">Planned</span>${ico('right', 12)}<span class="pill">Building</span><span class="none">its commits land</span>${ico('right', 12)}<span class="pill">In delivery</span><span class="none">a person reports it done, or a commit closes it</span></div>
-<ol class="fl-stages" id="fl-stages"></ol>
-<div class="fl-adds"><button class="btn sm" type="button" data-add="gate">${ico('plus', 14)} Add a test check</button><button class="btn sm" type="button" data-add="stage">${ico('plus', 14)} Add a step that moves on its own</button></div>
-<p class="fl-problems" role="status" hidden></p><p class="work-error" role="alert" hidden></p>
-<div class="fl-save"><button class="btn primary" type="button" data-save>Save ${escapeHtml(k.prefix)}'s flow</button><span class="none">Items keep their step. You cannot remove a step that items are in.</span></div>
-${envs}<script type="application/json" id="fl-data">${JSON.stringify(data).replace(/</g, '\\u003c')}</script></section>`;
-}
-
-/** A new kind of work from a template. */
-export function newKindBody(ws: AccessibleWorkspace, wsName: string): string {
-  const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/w/${encodeURIComponent(ws.slug)}">${escapeHtml(wsName)}</a>${ico('right', 12)}<span aria-current="page">New kind of work</span></nav>`;
-  const option = (id: string, title: string, text: string, on: boolean): string => `<label class="fl-pick"><input type="radio" name="template" value="${id}"${on ? ' checked' : ''}><span><b>${title}</b><span>${text}</span></span></label>`;
-  return `<div class="fl-page"><header class="dec-head">${crumbs}<h1>A new kind of work</h1><p class="fl-summary">Pick how its work reaches people. You can change any stage after it is made.</p></header>
-<form class="fl-new" data-api="/api/v1/workspaces/${encodeURIComponent(ws.slug)}/kinds" data-ws="${escapeHtml(ws.slug)}">
-<div class="fl-picks" role="radiogroup" aria-label="Template">${option('expedited', 'Expedited', 'Building, in delivery, shipped. Ships when a production deployment carries its commits, or for a library, its release tag.', true)}${option('gated', 'Gated', 'Building, in delivery, in test, validated by an approver, shipped on a release branch or a production deployment.', false)}</div>
-<label class="fl-field"><span class="caps">Name</span><input class="field" name="name" maxlength="80" required placeholder="Shop roadmap"></label>
-<label class="fl-field"><span class="caps">Key prefix</span><input class="field" name="prefix" maxlength="12" required pattern="[A-Z][A-Z0-9]{1,11}" placeholder="SHOP"></label>
-<label class="fl-field" data-gated hidden><span class="caps">Who approves in test</span><input class="field" name="approvers" placeholder="ada@example.com, team:qa"></label>
-<p class="work-error" role="alert" hidden></p><button class="btn primary">Make the kind</button></form></div>`;
+/** A new kind of work from a template: the space it is made in. */
+export interface NewKindView {
+  readonly workspace: string;
 }
 
 export const FLOW_CSS = `

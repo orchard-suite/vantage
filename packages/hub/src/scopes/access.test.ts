@@ -151,7 +151,7 @@ describe('the hub keeps grants from the tree', () => {
   test('the hub shows the level, and marks each member as kept by the tree or set by hand', async () => {
     const { headers } = await t.bearer('bob');
     const vault = bootOf(await (await t.app.request('/w/vault', { headers })).text()).page.view;
-    expect('head' in vault ? vault.head.pills[0] : undefined).toEqual({ word: 'Restricted', warn: true, title: 'Who can see it: only its owner team. For passwords, personal data, security findings, and contracts' });
+    expect(vault.kind === 'room' || vault.kind === 'space-empty' ? vault.head.pills[0] : undefined).toEqual({ word: 'Restricted', warn: true, title: 'Who can see it: only its owner team. For passwords, personal data, security findings, and contracts' });
     const members = (await spaceSettings(t, 'tills', headers)).members!;
     expect(members.author).toBe(true);
     expect(members.rows.find((r) => r.name === 'checkout-people')).toMatchObject({ detail: 'Team', how: { tree: 'owner checkout' } });
