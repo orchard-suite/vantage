@@ -61,7 +61,7 @@ export async function countHub(ctx: AppContext): Promise<CensusRow[]> {
   add('mirror-event-type', await db.query(`select t.type as name, sum(t.n)::float8 as count, sum(t.bytes)::float8 as bytes from ${TALLIES} join workspace_mirrors m on m.workspace_id = k.workspace_id group by t.type`));
   add('events-day', await db.query(`select to_char(t.hour, 'YYYY-MM-DD') as name, sum(t.n)::float8 as count from ${TALLIES} where t.hour > now() - interval '30 days' group by 1`));
   add('items-day', await db.query("select to_char(created_at, 'YYYY-MM-DD') as name, count(*)::float8 as count from items where created_at > now() - interval '30 days' group by 1"));
-  add('jobs', await db.query("select state as name, count(*)::float8 as count, sum(pg_column_size(payload) + pg_column_size(log))::float8 as bytes, coalesce(extract(epoch from now() - min(updated_at)) / 86400, 0)::float8 as extra from jobs group by state"));
+  add('jobs', await db.query("select state as name, count(*)::float8 as count, sum(pg_column_size(payload) + pg_column_size(log))::float8 as bytes, coalesce(extract(epoch from now() - min(updated_at)) / 86400, 0)::float8 as extra from all_jobs group by state"));
   for (const o of await db.query<{ id: string }>('select id from orgs')) {
     const fp = await adminFootprint(db, o.id);
     for (const w of fp.workspaces) for (const part of DISK_PARTS) if (w.disk[part]) rows.push({ kind: 'disk', name: `${w.id}\t${part}`, bytes: w.disk[part] });

@@ -23,7 +23,7 @@ import type { AppContext } from '../context.ts';
 import { RENDERER } from '../render/renderer.ts';
 import { documentById, headVersion } from '../documents/repo.ts';
 import { renderVersion, type RenderOutcome } from './artifacts.ts';
-import { enqueue, enqueueDraw, JOBS_CHANNEL, type JobLog, type JobRow } from './jobs.ts';
+import { enqueue, enqueueDraw, wakeWorkers, type JobLog, type JobRow } from './jobs.ts';
 
 /** How long the driver waits for a redraw to wake it before it looks again. */
 const POLL_MS = 5_000;
@@ -125,7 +125,7 @@ async function staleDocuments(ctx: AppContext, orgId: string): Promise<string[]>
        join render_states rs on rs.version_hash = v.hash
       where d.org_id = $1 and rs.renderer is distinct from $2
         and not exists (select 1 from jobs j where j.dedupe_key = 'doc:' || d.id and j.state in ('queued', 'running'))
-        and not exists (select 1 from jobs f where f.org_id = $1 and f.kind = 'redraw' and f.state = 'failed' and f.payload->>'documentId' = d.id and f.payload->>'release' = $2)
+        and not exists (select 1 from job_history f where f.org_id = $1 and f.kind = 'redraw' and f.state = 'failed' and f.payload->>'documentId' = d.id and f.payload->>'release' = $2)
       order by d.updated_at desc`,
     [orgId, RENDERER],
   );
@@ -137,7 +137,7 @@ async function redrawCounts(ctx: AppContext, orgId: string): Promise<{ done: num
   const rows = await ctx.db.query<{ done: number; failed: number; running: number }>(
     `select count(*) filter (where state = 'done')::int as done, count(*) filter (where state = 'failed')::int as failed,
             count(*) filter (where state in ('queued', 'running'))::int as running
-       from jobs where org_id = $1 and kind = 'redraw' and payload->>'release' = $2`,
+       from all_jobs where org_id = $1 and kind = 'redraw' and payload->>'release' = $2`,
     [orgId, RENDERER],
   );
   return rows[0] ?? { done: 0, failed: 0, running: 0 };
@@ -150,6 +150,6 @@ async function again(ctx: AppContext, orgId: string, state: DriverState, delayMs
 /** Brings the waiting driver forward, now that a redraw is done. */
 async function wake(ctx: AppContext, orgId: string): Promise<void> {
   const rows = await ctx.db.query<{ id: string }>("update jobs set run_at = now() where dedupe_key = $1 and state = 'queued' returning id", [driverKey(orgId)]);
-  if (rows[0]) await ctx.db.notify(JOBS_CHANNEL, rows[0].id);
+  if (rows[0]) await wakeWorkers(ctx.db);
 }
 

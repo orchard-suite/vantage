@@ -7,7 +7,9 @@
  * nightly pass over the search index (VAN-3084); the
  * shared runner pool, outside the hub, runs the connectors. The job
  * table's schedule key makes the second worker's enqueue a no-op, so one
- * due minute is one job however many pods are running.
+ * due minute is one job however many pods are running. A minute is queued
+ * in one transaction, which wakes the workers once when it commits, and
+ * the workers that watch the clock take each minute in turn.
  */
 import type { AppContext } from '../context.ts';
 import { cronMatches, cronProblem, minuteKey, parseCron } from './cron.ts';
@@ -130,7 +132,13 @@ export function createScheduler(ctx: AppContext, maxCatchUp = 5): { tick(now?: D
         if (minutes.length === maxCatchUp && minutes[minutes.length - 1]!.getTime() < now.getTime() - 60_000) ctx.log.warn('schedule.catchup.capped', { from: last, to: current, cap: maxCatchUp });
       } else minutes.push(now);
       if (minutes.length === 0 || minuteKey(minutes[minutes.length - 1]!) !== current) minutes.push(now);
-      for (const m of minutes) out.push(await scheduleDue(ctx, m));
+      for (const m of minutes)
+        out.push(
+          await ctx.db.transaction(async (tx) => {
+            await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`schedule:${minuteKey(m)}`]);
+            return scheduleDue({ ...ctx, db: tx }, m);
+          }),
+        );
       last = current;
       return out;
     },

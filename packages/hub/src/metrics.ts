@@ -12,6 +12,8 @@ import { HUB_VERSION } from './version.ts';
 export interface HubMetrics {
   /** One per finished job, by `task` (the job kind) and `outcome`. */
   readonly jobs: Counter;
+  /** One per ask for a job, in seconds the claim took, by `found` (true when it took one) (VAN-4002). */
+  readonly jobClaim: Histogram;
   /** One per telemetry batch a browser posts, by `outcome`. */
   readonly browserBatches: Counter;
   /** One per render, in seconds from its start until its picture is stored, by `pass` (`picture`) and `trigger`. */
@@ -112,6 +114,7 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
   meter.createObservableGauge('vantage.build_info', { description: 'Always 1; the version label is the running release.' }).addCallback((r) => r.observe(1, { version: HUB_VERSION }));
   return {
     jobs: meter.createCounter('vantage.jobs', { description: 'Worker jobs finished, by task and outcome.' }),
+    jobClaim: meter.createHistogram('vantage.jobs.claim.duration', { unit: 's', description: 'How long a worker took to claim a job from the queue, by whether it found one.', advice: { explicitBucketBoundaries: FINE_SECONDS } }),
     browserBatches: meter.createCounter('vantage.browser.batches', { description: "Telemetry batches from readers' browsers, by outcome." }),
     renderPass: meter.createHistogram('vantage.render.pass.duration', { unit: 's', description: 'How long one render pass took until its picture was stored.', advice: { explicitBucketBoundaries: RENDER_SECONDS } }),
     firstPicture: meter.createHistogram('vantage.render.first_picture.duration', { unit: 's', description: 'From a save until the first picture of the new version was stored.', advice: { explicitBucketBoundaries: RENDER_SECONDS } }),
@@ -186,8 +189,12 @@ export function observeIndex(db: Db, meter: Meter = hubMeter()): void {
   });
 }
 
-/** Reports the jobs that are due and not yet claimed, read at each export. */
+/** Reports the jobs that are due and not yet claimed, and the dead rows in the table workers claim from, read at each export (VAN-4002). */
 export function observeQueue(db: Db, meter: Meter = hubMeter()): void {
+  meter.createObservableGauge('vantage.jobs.dead_rows', { description: 'Dead rows in the job table that a vacuum has not yet cleared.' }).addCallback(async (r) => {
+    const rows = await db.query<{ n: string }>("select n_dead_tup::text as n from pg_stat_user_tables where relname = 'jobs'").catch(() => undefined);
+    if (rows?.[0]) r.observe(Number(rows[0].n));
+  });
   meter.createObservableGauge('vantage.jobs.due', { description: 'Queued jobs whose run time has passed.' }).addCallback(async (r) => {
     // A failed read (the database is down, or closed at shutdown) skips one
     // export; readiness and the request metrics report the outage.

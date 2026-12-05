@@ -58,8 +58,8 @@ export async function finishCopy(ctx: AppContext, payload: Record<string, unknow
   const m = await liveMirrorBySource(ctx.db, sourceId);
   if (!m?.once) return 'not a copy';
   const earlier = await ctx.db.query<{ state: string; n: number }>(
-    "select state, count(*)::int as n from jobs where kind = 'ingest' and payload->>'sourceId' = $1 and created_at < $2 and state <> 'done' and (state <> 'failed' or not $3 or payload->>'observed' = $4) group by state",
-    [sourceId, after, full, observed],
+    "select state, count(*)::int as n from all_jobs where org_id = $5 and kind = 'ingest' and payload->>'sourceId' = $1 and created_at < $2 and state <> 'done' and (state <> 'failed' or not $3 or payload->>'observed' = $4) group by state",
+    [sourceId, after, full, observed, m.org_id],
   );
   if (earlier.some((r) => r.state === 'failed')) {
     await ctx.db.query('update workspace_mirrors set read_all = true where workspace_id = $1', [m.workspace_id]);

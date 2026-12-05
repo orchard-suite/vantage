@@ -13,6 +13,7 @@ import { loadConfig, type Config } from './config.ts';
 import { silentLogger } from './log.ts';
 import { createHubMetrics, createLoadMetrics } from './metrics.ts';
 import type { AppContext } from './context.ts';
+import type { Db } from './db/db.ts';
 import { ensureUser, type Identity } from './auth/identity.ts';
 import { DEFAULT_ORG } from './auth/authenticate.ts';
 import type { Principal } from './auth/principal.ts';
@@ -298,4 +299,15 @@ export async function settleModels(ctx: AppContext): Promise<void> {
     if (!moved) return;
   }
   throw new Error('the read models never settled');
+}
+
+/** Ends the live jobs `where` names as a worker would: each leaves the queue for its history, in `state`, finished `ago` in the past. */
+export async function endJobs(db: Db, where: string, params: readonly unknown[] = [], opts: { state?: 'done' | 'failed'; ago?: string } = {}): Promise<number> {
+  const rows = await db.query(
+    `with gone as (delete from jobs where ${where} returning *)
+     insert into job_history (id, org_id, kind, payload, state, attempts, max_attempts, locked_by, locked_at, run_at, log, last_error, created_at, updated_at, dedupe_key)
+     select id, org_id, kind, payload, '${opts.state ?? 'done'}', attempts, max_attempts, null, locked_at, run_at, log, last_error, created_at, now() - interval '${opts.ago ?? '0 seconds'}', dedupe_key from gone returning id`,
+    params,
+  );
+  return rows.length;
 }

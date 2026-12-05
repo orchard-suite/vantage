@@ -16,7 +16,7 @@ import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { randomId } from '../crypto.ts';
-import { enqueue, JOBS_CHANNEL } from '../worker/jobs.ts';
+import { enqueue, wakeWorkers } from '../worker/jobs.ts';
 import { cronMatches } from '../worker/cron.ts';
 import { envelope } from '../events/envelope.ts';
 import { INSTALLS, heldWorkspace, installById, installsNaming, isOn, jobSettings, liveInstalls, type Install, type JobTrigger } from './install.ts';
@@ -71,7 +71,7 @@ export async function queueJobPass(tx: Db, orgId: string): Promise<void> {
      on conflict do nothing returning id`,
     [randomId(), orgId, passKey(orgId)],
   );
-  if (rows.length) await tx.notify(JOBS_CHANNEL, rows[0]!.id);
+  if (rows.length) await wakeWorkers(tx);
 }
 
 /** Queues one check of an install for a person, at `runAt`; with `later`, a check already queued moves to `runAt`, so a burst waits for its quiet spell. */
@@ -81,7 +81,7 @@ async function queueCheck(db: Db, orgId: string, payload: Record<string, unknown
      on conflict (dedupe_key) where state = 'queued' do ${later ? 'update set run_at = greatest(jobs.run_at, excluded.run_at), updated_at = now()' : 'nothing'} returning id`,
     [randomId(), orgId, JSON.stringify(payload), runAt, key],
   );
-  if (rows.length) await db.notify(JOBS_CHANNEL, rows[0]!.id);
+  if (rows.length) await wakeWorkers(db);
 }
 
 /** A journal day saved by a person: each personal job on for them that starts on their journal checks once the day is quiet. */
@@ -297,7 +297,7 @@ export async function fireInstall(ctx: AppContext, i: Install, person: string | 
     if (!rows.length) return false;
     if (!held) {
       const job = await tx.query<{ id: string }>("insert into jobs (id, org_id, kind, payload, run_at, max_attempts, dedupe_key) values ($1, $2, 'job-send', '{}'::jsonb, now(), 3, $3) on conflict do nothing returning id", [randomId(), i.orgId, sendKey(i.orgId)]);
-      if (job.length) await tx.notify(JOBS_CHANNEL, job[0]!.id);
+      if (job.length) await wakeWorkers(tx);
     }
     return true;
   });

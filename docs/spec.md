@@ -3290,7 +3290,15 @@ same anchors the page draws).
 - Web pods stateless; the chart runs 2, and a larger estate runs 3 or more.
 - Workers are their own deployment, never inside the web process, because
   a render stalls every request in that process. `WORKER_EMBEDDED` runs one
-  in the web process for local development only. Job table in Postgres with `SKIP LOCKED`.
+  in the web process for local development only. Job table in Postgres with
+  `SKIP LOCKED` (VAN-4002). It holds only the jobs that wait and run: a
+  job that ends moves to `job_history` in the statement that ends it, and a
+  schedule key stays used in `job_schedule_keys` while history is kept.
+  Every wake of the workers says the same, so a transaction that queues
+  many jobs sends one notice after it commits, and a scheduled minute is
+  queued in one transaction. The dead rows in the job table
+  (`vantage.jobs.dead_rows`) and how long a claim takes
+  (`vantage.jobs.claim.duration`) go to the metrics.
 - Artifacts belong to one render; a client revalidates them by a tag that
   names the render.
 - Live fan-out through Postgres LISTEN and NOTIFY; Redis is a later option.
