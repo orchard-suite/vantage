@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.204.0](https://github.com/orchard-suite/vantage/compare/v4.203.0...v4.204.0) (2026-12-05)
+
+### Features
+
+* **vantage:** the app draws five more pages ([ba366a2](https://github.com/orchard-suite/vantage/commit/ba366a2965af787d8a240f0f37c027daeb481f9b))
+
 ## [4.203.0](https://github.com/orchard-suite/vantage/compare/v4.202.0...v4.203.0) (2026-12-05)
 
 ### Features
