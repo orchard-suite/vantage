@@ -9,7 +9,7 @@ import { programPartText, programThing } from '../program/thing.ts';
 import { programModel, statusModel } from './text-page.ts';
 import { analyticsHref, analyticsModel, analyticsView } from './analytics-page.ts';
 import { sendPage } from './app-page.ts';
-import { timeBody, TIME_SCRIPT } from './time-page.ts';
+import { timeModel } from './time-model.ts';
 import { timesheetThing } from '../time/text.ts';
 import { timeSetting } from '../time/settings.ts';
 import { Hono } from 'hono';
@@ -17,14 +17,10 @@ import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AgentSetup } from '../agents.ts';
-import type { HomeUser } from './home.ts';
-import { memberWorkspaces, accessibleWorkspaces, requireWorkspace } from '../authz.ts';
+import { accessibleWorkspaces, requireWorkspace } from '../authz.ts';
 
 import { maybe } from '../db/db.ts';
 import { HttpError, unauthorized } from '../http.ts';
-import { appPage } from './frame.ts';
-import { frameWorkspaces } from './home.ts';
-import { homeDocuments } from './home-data.ts';
 import { spaceName } from './library.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { claimHolds } from '../tracking/liveness.ts';
@@ -99,7 +95,7 @@ async function stopsFor(ctx: AppContext, p: Principal, f: Found): Promise<string
   return (await maybe<{ email: string | null }>(ctx.dbRead, 'select email from users where id = $1', [c.userId]))?.email ?? undefined;
 }
 
-export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise<HomeUser>, agents: AgentSetup): Hono<HubEnv> {
+export function workRoutes(ctx: AppContext, agents: AgentSetup): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
   // One approval that waits on the reader in another system (VAN-5013), as last read.
@@ -191,12 +187,8 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const t = await timesheetThing(ctx, p, c.req.param('period') || undefined, person);
     const setting = await timeSetting(ctx.dbRead, p.orgId);
     const categories = setting.categories.map((x) => ({ id: x.id, name: x.name }));
-    const body = timeBody({ t, own: t.sheet.userId === p.userId, submitOn: setting.submit.on && !!setting.submit.endpoint, ...(person ? { person } : {}), today: dayOf(), categories });
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
-    const csrf = c.get('csrf');
-    return c.html(appPage({ title: 'Timesheet', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'other' }, agents, crumbs: [{ label: 'Timesheet' }], body }, TIME_SCRIPT));
+    const view = timeModel({ t, own: t.sheet.userId === p.userId, submitOn: setting.submit.on && !!setting.submit.endpoint, ...(person ? { person } : {}), today: dayOf(), categories });
+    return sendPage(ctx, c, { title: 'Timesheet', place: { kind: 'other' }, crumbs: [{ label: 'Timesheet' }], view: { kind: 'time', ...view } });
   });
 
   app.get('/w/:workspace/work/:key', async (c) => {

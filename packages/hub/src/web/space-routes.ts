@@ -28,7 +28,8 @@ import { standardModel, exceptionModel } from './standard-data.ts';
 import { standardHtml } from './standard-page.ts';
 import { exceptionHtml, EXCEPTION_SCRIPT } from './exception-page.ts';
 import { spaceJobsData } from './jobs-data.ts';
-import { SPACE_JOBS_SCRIPT, spaceJobsHtml } from './space-jobs.ts';
+import { spaceJobsPage } from './jobs.ts';
+import { sendPage, type FramePlace } from './app-page.ts';
 
 type FrameUserOf = (p: Principal) => Promise<HomeUser & { readonly admin: boolean }>;
 
@@ -74,14 +75,18 @@ export function spacePages(ctx: AppContext, frameUser: FrameUserOf, agents: Agen
     );
   };
 
+  /** Where a page of the space sits: in the space, or in Admin for an admin visiting it. */
+  const placed = (at: { ws: AccessibleWorkspace; visiting: boolean }): { place: FramePlace } => ({ place: at.visiting ? { kind: 'admin' } : { kind: 'workspace', slug: at.ws.slug } });
+  const visit = (at: { visiting: boolean }): Crumb[] => (at.visiting ? [{ label: 'Admin', href: '/admin' }] : []);
+
   // The space's jobs (VAN-3112): what works here, its switches, and its last runs.
   app.get('/w/:workspace/jobs', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const at = await open(p, c.req.param('workspace'));
     const name = spaceName(at.ws, p.userId);
-    const body = spaceJobsHtml({ ...(await spaceJobsData(ctx, p, at.ws)), name });
-    return framed(c, p, at, { title: `Jobs in ${name}`, node: 'jobs', crumbs: [{ label: name, href: `/w/${encodeURIComponent(at.ws.slug)}` }, { label: 'Jobs' }], body, script: SPACE_JOBS_SCRIPT });
+    const view = spaceJobsPage(await spaceJobsData(ctx, p, at.ws), name);
+    return sendPage(ctx, c, { title: `Jobs in ${name}`, ...placed(at), node: 'jobs', crumbs: [...visit(at), { label: name, href: `/w/${encodeURIComponent(at.ws.slug)}` }, { label: 'Jobs' }], view: { kind: 'space-jobs', ...view } });
   });
 
   app.get('/w/:workspace/records', async (c) => {

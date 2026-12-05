@@ -1,18 +1,54 @@
 /** What the job pages read: the installs a reader holds a switch on, a space's jobs, or every install for the admin, each with its meter. */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { heldWorkspace, jobSettings, liveInstalls } from '../jobs/install.ts';
-import { lastRuns } from '../jobs/last-run.ts';
+import { heldWorkspace, jobSettings, liveInstalls, type JobSettings } from '../jobs/install.ts';
+import { lastRuns, type LastRun } from '../jobs/last-run.ts';
 import { isWorkspaceOwner, type AccessibleWorkspace } from '../authz.ts';
-import { jobTemplates } from '../jobs/templates.ts';
-import { liveRules } from '../jobs/rules.ts';
-import { actCounts } from '../desk/acts.ts';
-import { addressesOf, metered } from '../jobs/view.ts';
-import type { AdminJobsModel, JobsModel } from './jobs.ts';
-import type { SpaceJobsModel } from './space-jobs.ts';
+import { jobTemplates, type JobTemplate } from '../jobs/templates.ts';
+import { liveRules, type Rule } from '../jobs/rules.ts';
+import { actCounts, type ActCount } from '../desk/acts.ts';
+import { addressesOf, metered, type MeteredInstall } from '../jobs/view.ts';
+
+interface Metered {
+  readonly installs: readonly MeteredInstall[];
+  readonly catalog: boolean;
+  readonly error?: string;
+}
+
+export interface JobsData extends Metered {
+  readonly me: string;
+  /** The workspaces the reader owns, by slug: their workspace jobs and their stop. */
+  readonly owns: ReadonlySet<string>;
+  readonly stopped: ReadonlySet<string>;
+  readonly settings: JobSettings;
+  readonly last: ReadonlyMap<string, LastRun>;
+}
+
+export interface AdminJobsData extends Metered {
+  /** The templates the catalog offers, or why it did not answer; undefined with no catalog. */
+  readonly templates?: { readonly templates: readonly JobTemplate[]; readonly error?: string };
+  readonly targets: readonly { readonly slug: string; readonly name: string }[];
+  readonly settings: JobSettings;
+  /** The rules that install a template into every workspace of a kind (VAN-3112). */
+  readonly rules: readonly Rule[];
+  /** What became of each template's moves for people (VAN-5022). */
+  readonly acts: ReadonlyMap<string, ActCount>;
+}
+
+export interface SpaceJobsData extends Metered {
+  readonly slug: string;
+  readonly me: string;
+  /** The reader owns the space or is an org admin: they hold its workspace jobs. */
+  readonly holds: boolean;
+  readonly admin: boolean;
+  /** Its owner stopped every job here. */
+  readonly stopped: boolean;
+  readonly models: readonly string[];
+  readonly last: ReadonlyMap<string, LastRun>;
+}
 
 /** Your jobs: the personal jobs that name the reader, and every job in a space they own. */
-export async function jobsData(ctx: AppContext, p: Principal): Promise<Omit<JobsModel, keyof import('./settings-nav.ts').SettingsFrame>> {
+export async function jobsData(ctx: AppContext, p: Principal): Promise<JobsData> {
   const owned = await ctx.db.query<{ id: string; slug: string }>('select id, slug from workspaces where org_id = $1 and owner_user_id = $2 and disabled_at is null', [p.orgId, p.userId]);
   const ownedIds = new Set(owned.map((w) => w.id));
   const all = (await liveInstalls(ctx.db, p.orgId)).filter((i) => ownedIds.has(i.workspaceId) || i.people.some((x) => x.user === p.userId));
@@ -27,7 +63,7 @@ export async function jobsData(ctx: AppContext, p: Principal): Promise<Omit<Jobs
 }
 
 /** Jobs for the admin: every install with its meter, the templates to install, and the workspaces to install into. */
-export async function adminJobsData(ctx: AppContext, p: Principal): Promise<Omit<AdminJobsModel, keyof import('./admin-kit.ts').AdminFrame>> {
+export async function adminJobsData(ctx: AppContext, p: Principal): Promise<AdminJobsData> {
   const [read, templates, settings, targets, rules, acts] = await Promise.all([
     metered(ctx, p.orgId, await liveInstalls(ctx.db, p.orgId)),
     jobTemplates(ctx, p),
@@ -40,7 +76,7 @@ export async function adminJobsData(ctx: AppContext, p: Principal): Promise<Omit
 }
 
 /** One space's jobs: its workspace jobs, and its personal jobs that serve the reader, each with its last run. */
-export async function spaceJobsData(ctx: AppContext, p: Principal, ws: AccessibleWorkspace): Promise<Omit<SpaceJobsModel, 'name'>> {
+export async function spaceJobsData(ctx: AppContext, p: Principal, ws: AccessibleWorkspace): Promise<SpaceJobsData> {
   const all = (await liveInstalls(ctx.db, p.orgId, ws.id)).filter((i) => i.mode === 'workspace' || i.people.some((x) => x.user === p.userId));
   const [read, settings, me, held, last] = await Promise.all([metered(ctx, p.orgId, all), jobSettings(ctx.db, p.orgId), addressesOf(ctx, [p.userId]), heldWorkspace(ctx.db, ws.id), lastRuns(ctx, p.orgId, all, p.userId)]);
   return { slug: ws.slug, installs: read.installs, catalog: read.catalog, ...(read.error ? { error: read.error } : {}), me: me.get(p.userId) ?? '', holds: isWorkspaceOwner(p, ws), admin: p.admin, stopped: held !== undefined, models: settings.models, last };

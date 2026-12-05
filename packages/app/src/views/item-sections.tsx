@@ -16,6 +16,7 @@ import { navigate } from '../lib/router.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { ActButton } from './item-runs.tsx';
+import { Time } from '../kit/time.tsx';
 
 type Of<K extends keyof ItemModel> = NonNullable<ItemModel[K]>;
 
@@ -81,7 +82,7 @@ export function Standing({ s }: { readonly s: Of<'standing'> }) {
               <span title={r.full}>
                 {r.repo} · <code>{r.sha}</code>
               </span>
-              <time dateTime={r.at}>{whenText(r.at)}</time>
+              <Time at={r.at}>{whenText(r.at)}</Time>
             </li>
           ))}
         </ul>

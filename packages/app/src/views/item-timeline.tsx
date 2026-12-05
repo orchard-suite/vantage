@@ -14,6 +14,7 @@ import { useWrite } from '../lib/write.ts';
 import { Segmented, WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { AgentFace, PersonFace } from '../kit/marks.tsx';
+import { Time } from '../kit/time.tsx';
 
 const WORD: Record<TimelineBy, string> = { person: 'People', agent: 'Agents', proof: 'Vantage', tracker: 'Tracker' };
 
@@ -120,7 +121,7 @@ function Row({ r, api }: { readonly r: TlRow; readonly api: string }) {
               <b>{r.who}</b>
               <span className="tl-tag agent">agent</span>
               <span className="tl-what">{`${r.steps.length} steps`}</span>
-              <time dateTime={r.last}>{span}</time>
+              <Time at={r.last}>{span}</Time>
             </summary>
             <ol className="tl-steps">
               {r.steps.map((s, i) => (
@@ -154,7 +155,7 @@ function Row({ r, api }: { readonly r: TlRow; readonly api: string }) {
           {r.by === 'agent' || r.by === 'tracker' ? <span className={`tl-tag ${r.by}`}>{r.by}</span> : null}
           <Keyed className="tl-what" html={r.what.html} />
           {r.edited ? <span className="tl-ed">edited</span> : null}
-          <time dateTime={r.at}>{whenText(r.at)}</time>
+          <Time at={r.at}>{whenText(r.at)}</Time>
         </p>
         {r.changes.length ? (
           <dl className="tl-ch">

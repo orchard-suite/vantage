@@ -22,6 +22,12 @@ import type { ApprovalModel } from './approval-model.ts';
 import type { PlanModel } from './item-tree.ts';
 import type { GoalsModel } from './goal-view.ts';
 import type { StyleBuilderModel } from './style-builder.ts';
+import type { TimeModel } from './time-model.ts';
+import type { AdminJobsPage, JobsPage, SpaceJobsPage } from './jobs.ts';
+import type { SettingsHomeModel } from './settings-model.ts';
+import type { PrefsModel } from './settings-prefs.ts';
+import type { NotifyModel } from './settings-notify.ts';
+import type { TokensModel } from './settings-tokens.ts';
 
 export type View =
   | ({ readonly kind: 'search' } & SearchModel)
@@ -41,7 +47,15 @@ export type View =
   | { readonly kind: 'approval'; readonly approval: ApprovalModel }
   | ({ readonly kind: 'plan' } & PlanModel)
   | ({ readonly kind: 'goals' } & GoalsModel)
-  | ({ readonly kind: 'style' } & StyleBuilderModel);
+  | ({ readonly kind: 'style' } & StyleBuilderModel)
+  | ({ readonly kind: 'time' } & TimeModel)
+  | ({ readonly kind: 'jobs' } & JobsPage)
+  | ({ readonly kind: 'space-jobs' } & SpaceJobsPage)
+  | ({ readonly kind: 'admin-jobs' } & AdminJobsPage)
+  | ({ readonly kind: 'settings-home' } & SettingsHomeModel)
+  | ({ readonly kind: 'prefs' } & PrefsModel)
+  | ({ readonly kind: 'notify' } & NotifyModel)
+  | ({ readonly kind: 'tokens' } & TokensModel);
 
 export type ViewKind = View['kind'];
 export type ViewOf<K extends ViewKind> = Extract<View, { readonly kind: K }>;

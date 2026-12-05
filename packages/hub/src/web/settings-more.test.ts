@@ -1,6 +1,6 @@
 /** The organization's default preferences, the time zone and week start, the rail's badges, the limits on agents, and the Overview's health. */
 import { describe, expect, test } from 'bun:test';
-import { bootOf, settleModels, testApp } from '../testing.ts';
+import { bootOf, frameOf, pageModel, settleModels, testApp } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import { createToken } from '../auth/tokens.ts';
 import { readLayered } from '../prefs/repo.ts';
@@ -21,13 +21,13 @@ describe('the organization default layer', () => {
     expect([l.prefs['look.density'], l.sources['look.density']]).toEqual(['compact', 'organization']);
     expect([l.prefs['dates.clock'], l.sources['dates.clock']]).toEqual(['12', 'yours']);
     expect(l.sources['names.show']).toBe('default');
-    const page = await html(t, '/settings/preferences', sam.headers);
-    expect(page).toContain('set for everyone');
-    expect(page).toContain('data-pref-reset="dates.clock"');
-    expect(page).toContain('data-density="compact"');
-    const org = await html(t, '/settings/preferences?tier=organization', admin.headers);
-    expect(org).toContain('data-pref-api="/api/v1/admin/prefs"');
-    expect(org).toContain('data-pref-reset="look.density"');
+    const page = (await pageModel(t, '/settings/preferences', sam.headers, 'prefs')).view;
+    expect([page.tier, page.api, page.prefs['look.density'], page.sources['look.density'], page.sources['dates.clock']]).toEqual(['you', '/api/v1/me/prefs', 'compact', 'organization', 'yours']);
+    const org = await pageModel(t, '/settings/preferences?tier=organization', admin.headers, 'prefs');
+    expect([org.title, org.view.tier, org.view.api, org.view.sources['look.density'], org.view.sources['names.show']]).toEqual(['Default preferences', 'organization', '/api/v1/admin/prefs', 'organization', 'default']);
+    expect(org.settings?.sections.map((s) => s.id)).toEqual(['appearance', 'time', 'keys']);
+    // Only an admin opens the organization's tier; anyone else reads their own.
+    expect((await pageModel(t, '/settings/preferences?tier=organization', sam.headers, 'prefs')).view.tier).toBe('you');
     expect((await t.json('/api/v1/admin/prefs/look.density', { method: 'DELETE', headers: admin.headers })).status).toBe(200);
     expect((await readLayered(t.ctx.db, sam.principal.userId)).prefs['look.density']).toBe('comfortable');
   });
@@ -39,7 +39,8 @@ describe('time zone and week start', () => {
     const me = await t.bearer('ada');
     expect((await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify({ 'time.zone': 'Mars/Olympus' }) })).status).toBe(400);
     await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify({ 'time.zone': 'Europe/Berlin' }) });
-    expect(await html(t, '/settings', me.headers)).toContain('data-zone="Europe/Berlin" data-own-zone');
+    expect((await frameOf(t, me.headers)).shell.prefs['time.zone']).toBe('Europe/Berlin');
+    expect((await pageModel(t, '/settings/preferences', me.headers, 'prefs')).view.zones).toContain('Europe/Berlin');
   });
 
 });
@@ -60,13 +61,10 @@ describe('rail badges', () => {
     const me = await t.bearer('ada', { admin: true });
     const a = await agentAt(t, me);
     await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify({ 'rail.floor': 'badged', 'rail.desk': 'badged' }) });
-    const before = await html(t, '/settings', me.headers);
-    expect(before).not.toContain('data-rail="floor"');
-    expect(before).not.toContain('data-rail="desk"');
+    const before = await frameOf(t, me.headers);
+    expect([before.shell.prefs['rail.floor'], before.shell.prefs['rail.desk'], before.shell.badges]).toEqual(['badged', 'badged', { desk: 0, floor: 0 }]);
     await t.json(`/api/v1/items/${a.key}/hold`, { method: 'POST', headers: a.run('r1'), body: JSON.stringify({ claim: 60 }) });
-    const after = await html(t, '/settings', me.headers);
-    expect(after).toContain('data-rail="floor"');
-    expect(after).toContain('<span class="rb-badge" aria-label="1 of your agents at work">1</span>');
+    expect((await frameOf(t, me.headers)).shell.badges.floor).toBe(1);
   });
 });
 

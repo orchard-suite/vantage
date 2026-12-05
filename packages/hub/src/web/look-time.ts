@@ -1,4 +1,4 @@
-/** The timesheet page (time-page.ts): the week's grid by charge line, the suggestions, adding time, and a month's calendar. It reuses the Runs tab's bar and boxes. */
+/** The timesheet page (app/src/views/time.tsx): the week's grid by charge line, the suggestions, adding time, and a month's calendar. It reuses the Runs tab's bar and boxes. */
 export const TIME_CSS = `
 .ts .phead .pacts{display:flex;gap:8px;align-items:center}
 .ts-warn{color:var(--warn-ink);font-weight:590}

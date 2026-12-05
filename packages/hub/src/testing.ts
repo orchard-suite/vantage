@@ -33,7 +33,7 @@ import { MODELS } from './models/models.ts';
 import { buildDesks, markMoved } from './models/desk.ts';
 import type { ItemModel } from './web/item-model.ts';
 import type { WorkView } from './web/work-page.ts';
-import { PAGE_HEADER } from './web/app-paths.ts';
+import { FRAME_PATH, PAGE_HEADER } from './web/app-paths.ts';
 import type { PageModel } from './web/app-page.ts';
 import type { FrameModel } from './web/frame-model.ts';
 import type { ViewKind, ViewOf } from './web/views.ts';
@@ -341,4 +341,11 @@ export function bootOf(html: string): { page: PageModel; frame: FrameModel } {
   const raw = /<script type="application\/json" id="vt-boot">([^<]*)<\/script>/.exec(html)?.[1];
   if (!raw) throw new Error('no app shell boot in the page');
   return JSON.parse(raw) as { page: PageModel; frame: FrameModel };
+}
+
+/** The reader's frame, as the app reads it: the rail, the Spaces panel, their preferences, and who they are. */
+export async function frameOf(t: Pick<TestApp, 'app'>, headers: Record<string, string>): Promise<FrameModel> {
+  const r = await t.app.request(FRAME_PATH, { headers });
+  if (r.status !== 200) throw new Error(`the frame answered ${r.status}`);
+  return (await r.json()) as FrameModel;
 }

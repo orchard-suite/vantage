@@ -180,3 +180,8 @@ export const WriteError = ({ text }: { readonly text: string | null }) => (
     {text}
   </p>
 );
+
+/** An on and off switch: a button with role=switch, drawn by its state. */
+export const Switch = ({ on, label, disabled, onFlip }: { readonly on: boolean; readonly label: string; readonly disabled?: boolean; readonly onFlip: (on: boolean) => void }) => (
+  <button type="button" role="switch" className="switch" aria-checked={on} aria-label={label} disabled={disabled === true} onClick={() => onFlip(!on)} />
+);

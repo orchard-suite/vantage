@@ -1,8 +1,12 @@
 import { withDom } from '../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import { fireEvent } from '@testing-library/react';
-import { drawIn } from '../testing/frame.tsx';
-import { railOf, TabBar } from './rail.tsx';
+import { defaultPrefs } from '../../../hub/src/prefs/model.ts';
+import { drawIn, testFrame } from '../testing/frame.tsx';
+import { prefAttrs } from '../app.tsx';
+import { readerZoneOf } from '../lib/frame.ts';
+import { Rail, railOf, TabBar } from './rail.tsx';
+import { ViewingBanner } from './topbar.tsx';
 
 withDom();
 
@@ -17,6 +21,43 @@ describe('the rail', () => {
     expect(railOf({ kind: 'runs' }, false)).toBe('floor');
     expect(railOf({ kind: 'library' }, false)).toBe('library');
     expect(railOf({ kind: 'workspace', slug: 'harbor' }, false)).toBeUndefined();
+    expect(railOf({ kind: 'account' }, false)).toBe('settings');
+    expect(railOf({ kind: 'admin' }, false)).toBe('settings');
+  });
+
+  test('a hidden place leaves the rail; one shown when badged waits for its count, which it then shows', () => {
+    const at = (prefs: Partial<ReturnType<typeof defaultPrefs>>, badges = { desk: 0, floor: 0 }) => {
+      const frame = testFrame({ shell: { ...testFrame().shell, prefs: { ...defaultPrefs(), ...prefs }, badges } });
+      return drawIn(<Rail frame={frame} on={undefined} panelOpen onPanel={() => undefined} onPalette={() => undefined} />, frame).container;
+    };
+    const places = (c: HTMLElement): string[] => [...c.querySelectorAll('[data-rail]')].map((e) => e.getAttribute('data-rail')!);
+    expect(places(at({}))).toEqual(['desk', 'floor', 'library', 'search', 'settings']);
+    expect(places(at({ 'rail.floor': 'hide', 'rail.library': 'hide' }))).toEqual(['desk', 'search', 'settings']);
+    expect(places(at({ 'rail.floor': 'badged', 'rail.desk': 'badged' }))).toEqual(['library', 'search', 'settings']);
+    const busy = at({ 'rail.floor': 'badged' }, { desk: 0, floor: 1 });
+    expect(busy.querySelector('[data-rail=floor] .rb-badge')?.getAttribute('aria-label')).toBe('1 of your agents at work');
+  });
+});
+
+describe("the reader's look and time", () => {
+  test('the shell carries compact rows and key hints off; times read in the zone the reader picked', () => {
+    const prefs = { ...defaultPrefs(), 'look.density': 'compact' as const, 'keys.hints': false, 'time.zone': 'Europe/Berlin' };
+    const frame = testFrame({ shell: { ...testFrame().shell, prefs } });
+    expect(prefAttrs(frame)).toEqual({ 'data-density': 'compact', 'data-keys': 'off' });
+    expect(prefAttrs(testFrame())).toEqual({});
+    expect(readerZoneOf(frame)).toBe('Europe/Berlin');
+    expect(readerZoneOf(testFrame({ zone: 'America/Chicago' }))).toBe('America/Chicago');
+    expect(readerZoneOf(testFrame({ shell: { ...testFrame().shell, prefs: { ...defaultPrefs(), 'time.zone': 'device' } } }))).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  });
+});
+
+describe('viewing as someone', () => {
+  test('says whom, lets the admin switch to another, and exits', () => {
+    const v = { id: 'u-2', name: 'Dana', email: 'dana@example.com', people: [{ id: 'u-2', name: 'Dana', email: 'dana@example.com' }, { id: 'u-3', name: 'Lee', email: null }] };
+    const c = drawIn(<ViewingBanner v={v} />).container;
+    expect(c.querySelector('.va-who')?.textContent).toBe('Viewing as Dana (dana@example.com). Read-only: nothing changes while you look.');
+    expect((c.querySelector('#va-person') as HTMLSelectElement).value).toBe('u-2');
+    expect(c.querySelector('form[action="/view-as/exit"] button')?.textContent).toBe('Exit');
   });
 });
 

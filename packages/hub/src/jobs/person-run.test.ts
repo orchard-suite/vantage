@@ -6,7 +6,7 @@ import { liveInstalls } from './install.ts';
 import { hubCounts } from './meter.ts';
 import { readInstall } from './install-text.ts';
 import { metered, visibleInstall } from './view.ts';
-import { meter } from '../web/job-card.ts';
+import { meterOf } from '../web/job-card.ts';
 
 describe("a person's last run", () => {
   test('counts what it moved and made, and what its person undid, from its last fire that went out', async () => {
@@ -29,8 +29,8 @@ describe("a person's last run", () => {
     const counts = (await hubCounts(t.ctx, org, [install.id])).get(install.id)!;
     expect(counts.people).toEqual([{ address: expect.any(String), at: '2026-03-02T08:00:00.000Z', moved: 3, made: 1, undone: 1, dismissed: 0 }]);
     const shown = (await metered(t.ctx, org, [await visibleInstall(t.ctx, ada.principal, install.id)])).installs[0]!;
-    expect(meter(shown, true, 10)).toContain(': 3 moved, 1 made; 1 undone, 0 dismissed');
+    expect(meterOf(shown, true, 10).lines.join('\n')).toContain(': 3 moved, 1 made; 1 undone, 0 dismissed');
     expect((await readInstall(t.ctx, ada.principal, install.id)).text).toContain('2026-03-02 08:00 UTC, 3 moved, 1 made, 1 undone, 0 dismissed');
-    expect(meter(shown, true, 10)).not.toContain('a title');
+    expect(meterOf(shown, true, 10).lines.join('\n')).not.toContain('a title');
   });
 });

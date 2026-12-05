@@ -175,3 +175,23 @@ export function updatedLabel(d: Date, now = Date.now()): string {
   if (m < 60 * 24 * 14) return `Updated ${Math.round(m / 1440)}d ago`;
   return `Updated ${dayOf(d)}`;
 }
+
+/** A date form a reader may pick in Preferences, past the relative one the pages draw. */
+export type DateForm = 'month' | 'year' | 'day';
+
+/**
+ * An instant, or a calendar day (YYYY-MM-DD, which keeps the day it names),
+ * in the form a reader picked, on the zone's wall clock: Nov 28, 2:05 PM;
+ * 2026-11-28 14:05; 28 Nov 2026, 2:05 PM. The month form names the year
+ * only when it is not this one.
+ */
+export function formText(at: string, form: DateForm, h24: boolean, today: string = dayOf()): string {
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(at);
+  const w = new Date(dateOnly ? dayMs(at) : read(ms(at)).wall);
+  const [y, m, d] = [w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate()];
+  const day = form === 'year' ? `${y}-${pad(m + 1)}-${pad(d)}` : form === 'day' ? `${d} ${MONTHS[m]} ${y}` : `${MONTHS[m]} ${d}${String(y) === today.slice(0, 4) ? '' : `, ${y}`}`;
+  if (dateOnly) return day;
+  const h = w.getUTCHours();
+  const clock = h24 ? `${pad(h)}:${pad(w.getUTCMinutes())}` : `${h % 12 || 12}:${pad(w.getUTCMinutes())} ${h < 12 ? 'AM' : 'PM'}`;
+  return `${day}${form === 'year' ? ' ' : ', '}${clock}`;
+}

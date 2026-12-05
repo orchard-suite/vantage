@@ -101,7 +101,7 @@ describe('the look a person picks', () => {
     const home = await (await t.app.request('/', { headers: pat.me.headers })).text();
     expect(home).toContain('<html lang="en" data-theme="light">');
     expect(bootOf(home).frame.user.theme).toBe('light');
-    expect(await (await t.app.request('/settings', { headers: pat.me.headers })).text()).toContain('data-theme-pick="light" aria-pressed="true"');
+    expect((await pageModel(t, '/settings/preferences', pat.me.headers, 'prefs')).view.theme).toBe('light');
     const bundle = await t.json(`/w/${pat.ws.slug}/${pat.doc.slug}/api/bundle`, { headers: pat.me.headers });
     expect((bundle.body['hub'] as { theme: string }).theme).toBe('light');
 

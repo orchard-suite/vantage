@@ -1,0 +1,66 @@
+/**
+ * Answers a settings or admin page: its view, beside the one Settings nav
+ * (settings-model.ts), with Settings first in the breadcrumb. An admin
+ * page's breadcrumb runs Admin, its section, then any steps past it.
+ */
+import type { Context } from 'hono';
+import type { AppContext } from '../context.ts';
+import type { HubEnv } from './env.ts';
+import type { Principal } from '../auth/principal.ts';
+import type { View } from './views.ts';
+import { memberWorkspaces, type AccessibleWorkspace } from '../authz.ts';
+import { sendPage, type Crumb, type PageAction } from './app-page.ts';
+import { ADMIN_LINKS, type AdminPage, type SettingsNavModel, type SettingsOn, type SettingsSection } from './settings-model.ts';
+
+/** How many owned spaces the nav names before it says how many more. */
+const NAV_SPACES = 6;
+
+/** The team spaces the reader owns, by name: the ones whose settings are theirs to change. */
+export function ownedTeamSpaces(workspaces: readonly AccessibleWorkspace[], userId: string): AccessibleWorkspace[] {
+  return workspaces.filter((w) => w.kind === 'team' && w.owner_user_id === userId).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export interface SettingsPlace {
+  readonly on: SettingsOn;
+  readonly sections?: readonly SettingsSection[];
+  /** The space whose settings these are, when the reader does not own it. */
+  readonly space?: { readonly slug: string; readonly name: string };
+  readonly wide?: boolean;
+}
+
+export function settingsNavModel(workspaces: readonly AccessibleWorkspace[], p: Pick<Principal, 'userId' | 'admin'>, o: SettingsPlace): SettingsNavModel {
+  const owned = ownedTeamSpaces(workspaces, p.userId);
+  const shown = owned.slice(0, NAV_SPACES).map((w) => ({ slug: w.slug, name: w.name }));
+  const open = 'space' in o.on ? o.on.space : undefined;
+  if (open && !shown.some((w) => w.slug === open)) {
+    const w = owned.find((x) => x.slug === open) ?? o.space;
+    if (w) shown.push({ slug: w.slug, name: w.name });
+  }
+  return { on: o.on, sections: o.sections ?? [], spaces: shown, more: owned.length - Math.min(owned.length, NAV_SPACES), admin: p.admin, wide: o.wide ?? false };
+}
+
+export interface SettingsPage extends SettingsPlace {
+  readonly title: string;
+  /** The steps after Settings; by default the title alone. */
+  readonly crumbs?: readonly Crumb[];
+  readonly actions?: readonly PageAction[];
+  readonly view: View;
+}
+
+export async function sendSettings(ctx: AppContext, c: Context<HubEnv>, p: Principal, o: SettingsPage): Promise<Response> {
+  const settings = settingsNavModel(await memberWorkspaces(ctx.db, p), p, o);
+  const menu = 'account' in o.on && o.on.account === 'menu';
+  const crumbs: Crumb[] = menu ? [{ label: 'Settings' }] : [{ label: 'Settings', href: '/settings' }, ...(o.crumbs ?? [{ label: o.title }])];
+  return sendPage(ctx, c, { title: o.title, place: { kind: 'admin' in o.on ? 'admin' : 'account' }, crumbs, ...(o.actions ? { actions: o.actions } : {}), settings, view: o.view });
+}
+
+/** An admin page's breadcrumb: Admin, its section, then the steps past it, such as a person. */
+export function adminCrumbs(on: AdminPage, past: readonly Crumb[] = []): Crumb[] {
+  if (on === 'overview' && !past.length) return [{ label: 'Admin', href: '/admin' }, { label: 'Overview' }];
+  const section = ADMIN_LINKS.find(([page]) => page === on)!;
+  return [{ label: 'Admin', href: '/admin' }, { label: section[1], href: section[3] }, ...past];
+}
+
+/** Answers an admin page under its section, wide. */
+export const sendAdmin = (ctx: AppContext, c: Context<HubEnv>, p: Principal, on: AdminPage, title: string, view: View, past: readonly Crumb[] = []): Promise<Response> =>
+  sendSettings(ctx, c, p, { title, on: { admin: on }, crumbs: adminCrumbs(on, past), wide: true, view });

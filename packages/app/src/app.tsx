@@ -11,7 +11,6 @@ import type { PageModel } from '../../hub/src/web/app-page.ts';
 import { createSpaces } from '../../hub/src/web/create-model.ts';
 import { errorWords, signInUrl } from '../../hub/src/web/page-error-words.ts';
 import { PERSON_EVENTS_PATH } from '../../hub/src/web/app-paths.ts';
-import { readerZone } from '../../hub/src/web/prefs-script.ts';
 import { fetchPage, pageKey, send, type Fetched } from './lib/api.ts';
 import { refreshFrame, useFrame, type FrameModel } from './lib/frame.ts';
 import { settle, useHere } from './lib/router.ts';
@@ -23,6 +22,7 @@ import { Palette, type PaletteAct } from './frame/palette.tsx';
 import { Create, type CreateAs, type CreateOpen } from './frame/create.tsx';
 import { HoverCards } from './kit/hover-card.tsx';
 import { PageView } from './views/index.tsx';
+import { SettingsShell } from './kit/settings.tsx';
 import { ActsContext, Toast, useToast, type Acts } from './lib/acts.tsx';
 
 /** How long the app waits after a word on the reader's stream before it reads again, so a burst reads once. */
@@ -34,16 +34,12 @@ const WIDE = 1100;
 /** Whether a key press belongs to a field the reader is typing in. */
 const typing = (t: EventTarget | null): boolean => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
-/** The shell's attributes for the look and time preferences away from their defaults, which the hub's styles read. */
+/** The shell's attributes for the look preferences away from their defaults, which the hub's styles read; times read the reader's form in kit/time.tsx. */
 export function prefAttrs(frame: FrameModel): Record<string, string> {
   const p = frame.shell.prefs;
   const out: Record<string, string> = {};
   if (p['look.density'] === 'compact') out['data-density'] = 'compact';
   if (!p['keys.hints']) out['data-keys'] = 'off';
-  if (p['dates.form'] !== 'relative') out['data-dates'] = p['dates.form'];
-  if (p['dates.clock'] === '24') out['data-clock'] = '24';
-  if (p['dates.form'] !== 'relative' || p['time.zone'] !== 'hub') out['data-zone'] = readerZone(p, frame.zone);
-  if (p['time.zone'] !== 'hub') out['data-own-zone'] = '';
   return out;
 }
 
@@ -283,7 +279,13 @@ export function App() {
             ) : model ? (
               <PageBoundary key={drawn} kind={model.view.kind}>
                 <ActsContext.Provider value={acts}>
-                  <PageView view={model.view} />
+                  {model.settings ? (
+                    <SettingsShell nav={model.settings}>
+                      <PageView view={model.view} />
+                    </SettingsShell>
+                  ) : (
+                    <PageView view={model.view} />
+                  )}
                 </ActsContext.Provider>
               </PageBoundary>
             ) : null}

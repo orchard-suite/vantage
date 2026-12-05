@@ -16,6 +16,7 @@ import { named } from '../lib/people.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
 import { DeskGlyph, ProseBlock } from './desk-marks.tsx';
+import { Time } from '../kit/time.tsx';
 
 const isUrl = (l: string): boolean => /^https?:\/\//.test(l);
 const Out = ({ l }: { readonly l: string }) =>
@@ -255,7 +256,7 @@ export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks:
           {s.note ? (
             <section className="sg-said">
               <h3 className="sg-h">
-                Its last note<time dateTime={s.note.at}>{shortWhen(s.note.at)}</time>
+                Its last note<Time at={s.note.at}>{shortWhen(s.note.at)}</Time>
               </h3>
               <ProseBlock p={s.note.prose} />
             </section>

@@ -15,14 +15,15 @@ import { AgentFace, KeyChip } from '../kit/marks.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
+import { Time } from '../kit/time.tsx';
 
 const first = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const itemHref = (workspace: string, key: string): string => `/w/${encodeURIComponent(workspace)}/work/${encodeURIComponent(key)}`;
 
 const At = ({ at }: { readonly at: string }) => (
-  <time dateTime={at} title={whenText(at)}>
+  <Time at={at} title={whenText(at)}>
     {shortWhen(at)}
-  </time>
+  </Time>
 );
 
 /** What the run is doing or did last. */

@@ -6,6 +6,7 @@ import { installJob, putJobSettings, switchInstall } from './install-write.ts';
 import { check, fireInstall, jobPass, journalSaved, JOB_FIRED, JOURNAL_QUIET_MINUTES, scheduleDue } from './fire.ts';
 import { sendFires } from './runner.ts';
 import { runNow } from './run-now.ts';
+import { pageModel } from '../testing.ts';
 import { forgetRuns } from './meter.ts';
 import type { Install } from './install.ts';
 import type { AppContext } from '../context.ts';
@@ -80,7 +81,7 @@ describe('firing jobs', () => {
     await expect(runNow(t.ctx, { ...bob.principal, background: { kind: 'routine', ref: coach.id } }, coach.id, {})).rejects.toThrow('never by a background run');
     expect(await fires()).toHaveLength(2);
     // Its person's page offers the run only while the job is on.
-    expect(await (await t.app.request('/settings/jobs', { headers: bob.headers })).text()).toContain(`data-job-run="${coach.id}"`);
+    expect((await pageModel(t, '/settings/jobs', bob.headers, 'jobs')).view.personal.find((r) => r.id === coach.id)?.runs).toBe(true);
   });
 
   test('item events in the workspace check after a quiet spell, and the job never fires on history or on its own changes', async () => {

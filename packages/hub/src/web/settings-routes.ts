@@ -15,7 +15,7 @@ import { homeDocuments } from './home-data.ts';
 import { unauthorized } from '../http.ts';
 import { readLayered, readOrgPrefs, type PrefSource } from '../prefs/repo.ts';
 import { defaultPrefs, PREF_NAMES, type PrefName } from '../prefs/model.ts';
-import { timeZone } from '../day.ts';
+import { dayOf, timeZone } from '../day.ts';
 import { readerTheme } from '../theme.ts';
 import { find } from '../tracking/read.ts';
 import { channels } from '../notify/notify.ts';
@@ -32,13 +32,12 @@ import { mirrorView } from '../workspace-mirror.ts';
 import { scopesState } from '../scopes/text.ts';
 import { maybe } from '../db/db.ts';
 import type { SettingsFrame } from './settings-nav.ts';
-import { settingsHomeHtml } from './settings-home.ts';
-import { prefsHtml } from './settings-prefs.ts';
-import { notifyHtml } from './settings-notify.ts';
-import { tokensHtml } from './settings-tokens.ts';
-import { jobsHtml } from './jobs.ts';
+import { PREFS_SECTIONS, prefsModel } from './settings-prefs.ts';
+import { notifyModel } from './settings-notify.ts';
+import { tokensModel } from './settings-tokens.ts';
+import { jobsPage } from './jobs.ts';
+import { ownedTeamSpaces, sendSettings } from './settings-send.ts';
 import { jobsData } from './jobs-data.ts';
-import { installById } from '../jobs/install.ts';
 import { spaceSettingsHtml } from './space-settings.ts';
 
 /** The workspace tabs whose content is a space's settings now, and the section each one opens. */
@@ -63,15 +62,16 @@ export function settingsRoutes(ctx: AppContext, frameUser: (p: Principal) => Pro
 
   app.get('/settings', async (c) => {
     const p = signedIn(c);
-    return c.html(settingsHomeHtml(await frame(c, p)));
+    const owned = ownedTeamSpaces(await memberWorkspaces(ctx.db, p), p.userId).map((w) => ({ slug: w.slug, name: w.name }));
+    return sendSettings(ctx, c, p, { title: 'Settings', on: { account: 'menu' }, view: { kind: 'settings-home', admin: p.admin, owned } });
   });
 
   app.get('/settings/preferences', async (c) => {
     const p = signedIn(c);
-    const f = await frame(c, p);
     // An admin may open the organization's defaults instead of their own.
     const org = c.req.query('tier') === 'organization' && p.admin;
-    const [layered, orgPrefs, sample, deputies] = await Promise.all([
+    const [workspaces, layered, orgPrefs, sample, deputies] = await Promise.all([
+      memberWorkspaces(ctx.db, p),
       readLayered(ctx.dbRead, p.userId),
       org ? readOrgPrefs(ctx.dbRead, p.orgId) : Promise.resolve({}),
       find(ctx, p, { open: true, limit: 2 }),
@@ -80,28 +80,44 @@ export function settingsRoutes(ctx: AppContext, frameUser: (p: Principal) => Pro
         [p.userId],
       ),
     ]);
-    const spaces = f.workspaces.map((w) => ({ slug: w.slug, name: w.name })).sort((a, b) => a.name.localeCompare(b.name));
+    const spaces = workspaces.map((w) => ({ slug: w.slug, name: w.name })).sort((a, b) => a.name.localeCompare(b.name));
     const tier = org
       ? { prefs: { ...defaultPrefs(), ...orgPrefs }, sources: Object.fromEntries(PREF_NAMES.map((n) => [n, n in orgPrefs ? 'organization' : 'default'])) as Record<PrefName, PrefSource> }
       : layered;
-    return c.html(prefsHtml({ ...f, tier: org ? 'organization' : 'you', prefs: tier.prefs, sources: tier.sources, hubZone: timeZone(), theme: readerTheme(p), spaces, sample: sample.rows, deputies }));
+    const view = prefsModel({ org, admin: p.admin, prefs: tier.prefs, sources: tier.sources, hubZone: timeZone(), theme: readerTheme(p), spaces, rows: sample.rows, deputies, today: dayOf(), now: Date.now() });
+    const title = org ? 'Default preferences' : 'Preferences';
+    return sendSettings(ctx, c, p, { title, on: { account: 'preferences' }, sections: org ? PREFS_SECTIONS.slice(0, 3) : PREFS_SECTIONS, view: { kind: 'prefs', ...view } });
   });
 
   app.get('/settings/notifications', async (c) => {
     const p = signedIn(c);
-    return c.html(notifyHtml({ ...(await frame(c, p)), channels: await channels(ctx, p.userId) }));
+    const email = await maybe<{ email: string | null }>(ctx.dbRead, 'select email from users where id = $1', [p.userId]);
+    const view = notifyModel(await channels(ctx, p.userId), email?.email ?? null);
+    return sendSettings(ctx, c, p, { title: 'Notifications', on: { account: 'notifications' }, sections: view.groups.map((g) => ({ label: g.title, id: `n-${g.start}` })), view: { kind: 'notify', ...view } });
   });
 
   app.get('/settings/tokens', async (c) => {
     const p = signedIn(c);
-    const [f, tokens, connections, actors, delegations] = await Promise.all([frame(c, p), listTokens(ctx.db, p.orgId, p.userId), listGrants(ctx.db, p.userId), listAgents(ctx.db, p.userId), delegationRows(ctx.db, p.orgId, p.userId)]);
-    return c.html(tokensHtml({ ...f, subject: p.subject, setup: agents, tokens, connections, actors, delegations }));
+    const [tokens, connections, actors, delegations] = await Promise.all([listTokens(ctx.db, p.orgId, p.userId), listGrants(ctx.db, p.userId), listAgents(ctx.db, p.userId), delegationRows(ctx.db, p.orgId, p.userId)]);
+    const view = tokensModel({ subject: p.subject, tokens, connections, actors, delegations });
+    return sendSettings(ctx, c, p, {
+      title: 'Tokens and connections',
+      on: { account: 'tokens' },
+      sections: [
+        { label: 'Agents', id: 'agents' },
+        { label: 'Delegations', id: 'delegations' },
+        { label: 'Tokens', id: 'tokens' },
+        { label: 'Connect an agent', id: 'connect' },
+      ],
+      actions: [{ label: 'Connect an agent', icon: 'plus', href: '#connect', primary: true }],
+      view: { kind: 'tokens', ...view },
+    });
   });
 
   app.get('/settings/jobs', async (c) => {
     const p = signedIn(c);
-    const [f, jobs] = await Promise.all([frame(c, p), jobsData(ctx, p)]);
-    return c.html(jobsHtml({ ...f, ...jobs }));
+    const view = jobsPage(await jobsData(ctx, p));
+    return sendSettings(ctx, c, p, { title: 'Your jobs', on: { account: 'jobs' }, wide: true, sections: [{ label: 'Jobs for you', id: 'for-you' }, { label: 'Jobs in your spaces', id: 'spaces' }], view: { kind: 'jobs', ...view } });
   });
 
   app.get('/settings/spaces/:workspace', async (c) => {

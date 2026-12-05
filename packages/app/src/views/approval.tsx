@@ -10,6 +10,7 @@ import type { ApprovalAct, ApprovalField } from '../../../hub/src/web/approval-m
 import { Icon } from '../kit/icon.tsx';
 import { navigate } from '../lib/router.ts';
 import { useWrite, type Write } from '../lib/write.ts';
+import { Time } from '../kit/time.tsx';
 
 type Inputs = Record<string, string | boolean>;
 
@@ -114,7 +115,7 @@ export function ApprovalView({ view }: { readonly view: ViewOf<'approval'> }) {
             <>
               <dt>Asked</dt>
               <dd>
-                <time dateTime={m.asked.at}>{m.asked.text}</time>
+                <Time at={m.asked.at}>{m.asked.text}</Time>
               </dd>
             </>
           ) : null}

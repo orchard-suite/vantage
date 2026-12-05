@@ -6,7 +6,7 @@ import { liveInstalls } from './install.ts';
 import { hubCounts } from './meter.ts';
 import { readInstall } from './install-text.ts';
 import { metered, visibleInstall } from './view.ts';
-import { meter } from '../web/job-card.ts';
+import { meterOf } from '../web/job-card.ts';
 
 describe('a fire the runtime refused', () => {
   test('its install says the runtime\'s answer, newest reason first', async () => {
@@ -21,7 +21,7 @@ describe('a fire the runtime refused', () => {
     const counts = (await hubCounts(t.ctx, ada.principal.orgId, [install.id])).get(install.id)!;
     expect(counts.refusals).toEqual([{ why: '422 the person has not signed in to the runtime', n: 1 }]);
     const shown = (await metered(t.ctx, ada.principal.orgId, [await visibleInstall(t.ctx, ada.principal, install.id)])).installs[0]!;
-    expect(meter(shown, true, 10)).toContain('1 fire the runtime refused: 422 the person has not signed in to the runtime');
+    expect(meterOf(shown, true, 10).lines.join('\n')).toContain('1 fire the runtime refused: 422 the person has not signed in to the runtime');
     expect((await readInstall(t.ctx, ada.principal, install.id)).text).toContain('1 refused (1 422 the person has not signed in to the runtime)');
   });
 });

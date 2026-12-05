@@ -2,8 +2,11 @@
 import { describe, expect, test } from 'bun:test';
 import { seeded } from './fixture.ts';
 import { installJob, switchInstall } from './install-write.ts';
+import { bootOf, pageModel } from '../testing.ts';
+import type { JobRow } from '../web/job-card.ts';
 
 const PAGE = { accept: 'text/html', 'sec-fetch-dest': 'document' };
+const row = (rows: readonly JobRow[], id: string): JobRow | undefined => rows.find((r) => r.id === id);
 
 describe("a space's jobs", () => {
   test('its owner holds a workspace job, a member reads it, and each person sees the personal jobs that serve them', async () => {
@@ -11,31 +14,33 @@ describe("a space's jobs", () => {
     const tidy = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'tidy-up' });
     await switchInstall(t.ctx, ada.principal, tidy.id, true);
     const coach = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'] });
-    const page = async (who: Record<string, string>): Promise<{ status: number; html: string }> => {
-      const r = await t.app.request('/w/shop-floor/jobs', { headers: { ...PAGE, ...who } });
-      return { status: r.status, html: await r.text() };
-    };
+    const page = (who: Record<string, string>) => pageModel(t, '/w/shop-floor/jobs', who, 'space-jobs').then((m) => m.view);
 
     const member = await page(bob.headers);
-    expect(member.status).toBe(200);
-    expect(member.html).toContain('tidy-up');
-    expect(member.html).not.toContain(`data-job-switch="${tidy.id}"`);
-    expect(member.html).not.toContain(`data-job-run="${tidy.id}"`);
+    // He reads the workspace job, with no switch and no run.
+    expect(row(member.space, tidy.id)).toMatchObject({ template: 'tidy-up', state: 'On', runs: false });
+    expect(row(member.space, tidy.id)?.toggle).toBeUndefined();
     // Bob's own job shows with his switch; it is off, so it offers no run.
-    expect(member.html).toContain(`data-job-switch="${coach.id}"`);
-    expect(member.html).toContain('An org admin adds a job here');
+    expect(row(member.mine, coach.id)).toMatchObject({ toggle: { on: false }, runs: false });
+    expect([member.admin, member.stop]).toEqual([false, undefined]);
     // The panel's Jobs line counts what is on for him: the workspace job, not his own that is off.
-    expect(member.html).toMatch(/href="\/w\/shop-floor\/jobs"[^>]*>.*?<span class="t">Jobs<\/span><span class="ct">1 on<\/span>/s);
+    const boot = bootOf(await (await t.app.request('/w/shop-floor/jobs', { headers: { ...PAGE, ...bob.headers } })).text());
+    expect(boot.frame.shell.spaces['shop-floor']?.jobs?.on).toBe(1);
 
     const owner = await page(ada.headers);
-    expect(owner.html).toContain(`data-job-switch="${tidy.id}"`);
-    expect(owner.html).toContain(`data-job-run="${tidy.id}"`);
-    expect(owner.html).toContain('href="/admin/jobs?workspace=shop-floor#install"');
+    expect(row(owner.space, tidy.id)).toMatchObject({ toggle: { on: true }, runs: true, last: null });
+    expect([owner.admin, owner.stop?.stopped]).toEqual([true, false]);
     // A personal job that does not name the reader is not theirs to see here.
-    expect(owner.html).not.toContain(`data-job-switch="${coach.id}"`);
-    expect(owner.html).toContain('It has not run yet.');
+    expect(row(owner.mine, coach.id)).toBeUndefined();
 
-    expect((await page(cy.headers)).status).toBe(403);
+    expect((await t.app.request('/w/shop-floor/jobs', { headers: { ...PAGE, ...cy.headers } })).status).toBe(403);
+
+    // The admin's Jobs lists every install, under Admin, with the install form on the space that sent them.
+    const admin = await pageModel(t, '/admin/jobs?workspace=shop-floor', ada.headers, 'admin-jobs');
+    expect(admin.view.installs.map((i) => i.template).sort()).toEqual(['goal-coach', 'tidy-up']);
+    expect(admin.crumbs?.map((c) => c.label)).toEqual(['Settings', 'Admin', 'Jobs']);
+    expect([admin.place, admin.settings?.on, admin.settings?.wide]).toEqual([{ kind: 'admin' }, { admin: 'jobs' }, true]);
+    if (admin.view.offer.kind === 'offer') expect(admin.view.offer.into).toBe('shop-floor');
   });
 
   test('a job shows its last run, with the run page and the items it made', async () => {
@@ -50,13 +55,13 @@ describe("a space's jobs", () => {
     expect((await send('PUT', '/items', { kind: 'CHR', title: 'Sweep the porch' })).status).toBeLessThan(300);
     await t.ctx.db.query("update item_events set run = $1 where type = 'created'", [run]);
 
-    const html = await (await t.app.request('/w/shop-floor/jobs', { headers: { ...PAGE, ...ada.headers } })).text();
-    expect(html).toContain('Last run');
-    expect(html).toContain('href="/w/shop-floor/work/CHR-1">CHR-1</a>');
+    const last = row((await pageModel(t, '/w/shop-floor/jobs', ada.headers, 'space-jobs')).view.space, tidy.id)?.last;
+    expect(last?.made).toEqual([{ key: 'CHR-1', href: '/w/shop-floor/work/CHR-1' }]);
     // The run never reached the hub, so its time is not a link.
-    expect(html).not.toContain(`href="/runs/${run}"`);
+    expect(last?.href).toBeUndefined();
     // Your jobs reads the same card.
-    const yours = await (await t.app.request('/settings/jobs', { headers: { ...PAGE, ...ada.headers } })).text();
-    expect(yours).toContain('href="/w/shop-floor/work/CHR-1">CHR-1</a>');
+    const yours = await pageModel(t, '/settings/jobs', ada.headers, 'jobs');
+    expect(row(yours.view.spaces, tidy.id)?.last?.made).toEqual([{ key: 'CHR-1', href: '/w/shop-floor/work/CHR-1' }]);
+    expect(yours.settings?.on).toEqual({ account: 'jobs' });
   });
 });

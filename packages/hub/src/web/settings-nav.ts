@@ -13,7 +13,8 @@ import type { HomeDocument } from './home-data.ts';
 import { appPage, type Crumb, type PageAction } from './frame.ts';
 import { frameWorkspaces, type HomeUser } from './home.ts';
 import { escapeHtml } from './html.ts';
-import { ico, type IconName } from './icons.ts';
+import { ico } from './icons.ts';
+import { ACCOUNT_LINKS, ADMIN_LINKS, spaceSettingsHref, type SettingsOn } from './settings-model.ts';
 import { spaceTile } from './shell-panel.ts';
 
 /** What every settings and admin page needs to draw its frame and the nav. */
@@ -27,33 +28,7 @@ export interface SettingsFrame {
   readonly now?: number;
 }
 
-export type AccountPage = 'menu' | 'preferences' | 'notifications' | 'tokens' | 'jobs';
-export type AdminPage = 'overview' | 'people' | 'workspaces' | 'access' | 'governance' | 'revisions' | 'spend' | 'jobs' | 'load' | 'flows' | 'hub';
-/** Where a settings page sits in the nav: an account page, a space's settings by slug, or an admin section. */
-export type SettingsOn = { readonly account: AccountPage } | { readonly space: string } | { readonly admin: AdminPage };
-
-export const ACCOUNT_LINKS: readonly (readonly [Exclude<AccountPage, 'menu'>, string, IconName, string])[] = [
-  ['preferences', 'Preferences', 'sun', '/settings/preferences'],
-  ['notifications', 'Notifications', 'bell', '/settings/notifications'],
-  ['tokens', 'Tokens and connections', 'link', '/settings/tokens'],
-  ['jobs', 'Your jobs', 'play', '/settings/jobs'],
-];
-
-export const ADMIN_LINKS: readonly (readonly [AdminPage, string, IconName, string])[] = [
-  ['overview', 'Overview', 'layers', '/admin'],
-  ['people', 'People', 'users', '/admin/people'],
-  ['workspaces', 'Workspaces', 'spaces', '/admin/workspaces'],
-  ['access', 'Access', 'shield', '/admin/access'],
-  ['governance', 'Governance', 'org', '/admin/governance'],
-  ['revisions', 'Model use', 'chart', '/admin/revisions'],
-  ['spend', 'Agent spend', 'coin', '/admin/spend'],
-  ['jobs', 'Jobs', 'play', '/admin/jobs'],
-  ['load', 'Load', 'monitor', '/admin/load'],
-  ['flows', 'Connectors and publications', 'updown', '/admin/flows'],
-  ['hub', 'Hub settings', 'sliders', '/admin/settings'],
-];
-
-export const spaceSettingsHref = (slug: string): string => `/settings/spaces/${encodeURIComponent(slug)}`;
+export type { AccountPage, AdminPage, SettingsOn } from './settings-model.ts';
 
 /** The team spaces the reader owns, by name: the ones whose settings are theirs to change. */
 export function ownedSpaces(f: Pick<SettingsFrame, 'workspaces' | 'user'>): AccessibleWorkspace[] {

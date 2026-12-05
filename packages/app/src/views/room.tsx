@@ -21,6 +21,7 @@ import { Segmented } from '../kit/controls.tsx';
 import { AgentFace, KeyChip, PersonFace, Ring, Seal } from '../kit/marks.tsx';
 import { nameOf } from '../lib/people.ts';
 import { Scopes, SpaceAbove, SpaceBadges, SpaceHeader } from './space-head.tsx';
+import { Time } from '../kit/time.tsx';
 
 const itemHref = (ws: string, key: string): string => `/w/${encodeURIComponent(ws)}/work/${encodeURIComponent(key)}`;
 
@@ -307,7 +308,7 @@ export function RoomView({ view: m }: { readonly view: ViewOf<'room'> }) {
               <Seal status={d.status} />
               <KeyChip k={d.ref} href={d.href} card={{ title: d.title, mark: { seal: d.status } }} />
               <a href={d.href}>{d.title}</a>
-              <time dateTime={d.on}>{calendarDay(d.on)}</time>
+              <Time at={d.on}>{calendarDay(d.on)}</Time>
             </li>
           ))}
         </Lane>

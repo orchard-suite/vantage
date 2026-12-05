@@ -1,6 +1,6 @@
 /** A person logs time on items and off them, and reads it as a timesheet by charge line, week, and month (VAN-3095). */
 import { beforeAll, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { pageModel, testApp, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
@@ -57,9 +57,11 @@ describe('time on items and the timesheet', () => {
   let bob: { principal: Principal; headers: Record<string, string> };
   let adaAgent: Agent;
   let admin: Agent;
+  let root: Record<string, string>;
   beforeAll(async () => {
     t = await testApp();
-    admin = await agent(t, (await t.bearer('root', { admin: true })).headers);
+    root = (await t.bearer('root', { admin: true })).headers;
+    admin = await agent(t, root);
     ada = await t.bearer('ada');
     bob = await t.bearer('bob');
     adaAgent = await agent(t, ada.headers);
@@ -145,6 +147,21 @@ entries:
     expect(t2.rows.map((r) => [r.line?.task, r.total, r.plannedTotal])).toEqual([['Build', 10, 8]]);
     const month = await adaAgent.call('vantage_outline', { address: 'timesheet/2026-11' });
     expect(month).toContain('by program  Storefront 10');
+  });
+
+  test('the page draws the week by charge line with its entries; another person reads it shut; a month draws its days', async () => {
+    const week = (await pageModel(t, `/time/${MONDAY}`, ada.headers, 'time')).view;
+    expect([week.week, week.open, week.total, week.copy.length]).toEqual([SUNDAY, true, '10', 4]);
+    const line = week.lines[0]!;
+    expect([line.name, line.task, line.ids, line.total, line.plannedTotal]).toEqual(['Storefront rebuild', 'Build / 4000', 'P-100, Engineering', '10', '8']);
+    expect(line.entries.map((e) => e.item ?? `${e.label} on ${e.program}`).sort()).toEqual(['Meetings on storefront', 'SW-1', 'SW-2']);
+    const sw1 = line.entries.find((e) => e.item === 'SW-1')!;
+    expect(sw1.cells[1]).toEqual({ hours: '6', note: 'cart totals', line: 'storefront/build' });
+    expect(week.days[1]).toMatchObject({ day: MONDAY, weekday: 'Mon', short: true, logged: '7', expected: '8' });
+    const theirs = (await pageModel(t, `/time/${MONDAY}?person=ada%40example.com`, root, 'time')).view;
+    expect([theirs.open, theirs.copy.length, theirs.add, theirs.nav.later]).toEqual([false, 0, undefined, `/time/${addDays(SUNDAY, 7)}?person=ada%40example.com`]);
+    const month = (await pageModel(t, '/time/2026-11', ada.headers, 'time')).view;
+    expect([month.week, month.days.length, month.lead, month.hrefs[0], month.days[0]!.logged]).toEqual([undefined, 30, 0, '/time/2026-11-01', '']);
   });
 
   test('time joins the daily counts on the day it names', async () => {

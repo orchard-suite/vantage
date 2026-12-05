@@ -12,6 +12,7 @@ import type { Glyph, Tone } from '../../../hub/src/web/desk-model.ts';
 import type { Prose } from '../../../hub/src/web/desk-stage-model.ts';
 import { named } from '../lib/people.ts';
 import { AgentFace, PersonFace, SystemFace } from '../kit/marks.tsx';
+import { Time } from '../kit/time.tsx';
 
 const PATHS: Record<Glyph, ReactNode> = {
   approve: (
@@ -110,9 +111,9 @@ export function AskerLine({ a }: { readonly a: Asker }) {
 
 /** How long ago, with the instant on hover. */
 export const Ago = ({ at }: { readonly at: string }) => (
-  <time dateTime={at} title={whenText(at)}>
+  <Time at={at} title={whenText(at)}>
     {ageOf(at)}
-  </time>
+  </Time>
 );
 
 /** Markdown a person wrote, as the hub rendered and escaped it. */

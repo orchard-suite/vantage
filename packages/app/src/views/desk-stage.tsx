@@ -21,6 +21,7 @@ import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
 import { Ago, AskerLine, DeskGlyph } from './desk-marks.tsx';
 import { StageBody } from './desk-stage-body.tsx';
+import { Time } from '../kit/time.tsx';
 
 const KEYS: Record<NonNullable<Act['key']>, string> = { a: 'A', d: 'D', n: 'N' };
 const cap = (w: string): string => w.charAt(0).toUpperCase() + w.slice(1);
@@ -123,9 +124,9 @@ function History({ h }: { readonly h: HistoryView | null }) {
             <span className="sg-step">
               <KeyChip k={e.key} /> {e.what}
             </span>
-            <time dateTime={e.at} title={whenText(e.at)}>
+            <Time at={e.at} title={whenText(e.at)}>
               {shortWhen(e.at)}
-            </time>
+            </Time>
           </li>
         ))}
       </ol>

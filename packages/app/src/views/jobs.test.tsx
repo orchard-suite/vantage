@@ -1,0 +1,170 @@
+import { withDom } from '../testing/dom.ts';
+import { describe, expect, test } from 'bun:test';
+import { fireEvent } from '@testing-library/react';
+import type { ViewOf } from '../../../hub/src/web/views.ts';
+import type { JobRow } from '../../../hub/src/web/job-card.ts';
+import type { SettingsNavModel } from '../../../hub/src/web/settings-model.ts';
+import { drawIn } from '../testing/frame.tsx';
+import { Reply, settle, wire, withWire } from '../testing/wire.ts';
+import { SettingsShell } from '../kit/settings.tsx';
+import { AdminJobsView, JobsView, SpaceJobsView } from './jobs.tsx';
+
+withDom();
+withWire();
+
+const texts = (root: ParentNode, sel: string): string[] => [...root.querySelectorAll(sel)].map((e) => e.textContent ?? '');
+
+const meter = { label: 'This month', spent: '$1.20', pct: 40, over: false, lines: ['3 runs'] };
+
+function job(o: Partial<JobRow> = {}): JobRow {
+  return {
+    id: 'i-1',
+    template: 'tidy-up',
+    lines: ['Works on harbor; runs when items are created, and suggests changes for a person to accept.', 'On since 2026-12-01, by user@example.com.'],
+    last: { at: '2026-12-02T10:00:00Z', when: 'Yesterday, 10:00 AM UTC', href: '/runs/r-1', how: 'done', made: [{ key: 'HBR-4', href: '/w/harbor/work/HBR-4' }], more: 2 },
+    pills: [{ name: 'tone', choices: [{ name: 'brief', on: true }, { name: 'warm', at: 'mornings', on: false }] }],
+    settings: { acts: 'suggest', model: null, models: ['model-a'], budget: 10, per: '7d', guidance: 'Be brief.' },
+    meter,
+    toggle: { on: true, label: 'tidy-up in harbor' },
+    runs: true,
+    ...o,
+  };
+}
+
+describe('Your jobs', () => {
+  test('draws each job: its lines, its last run with the items it made, its meter, its switch, and Run now', () => {
+    const c = drawIn(<JobsView view={{ kind: 'jobs', personal: [], spaces: [job()], stops: [{ slug: 'harbor', name: 'harbor', stopped: true }] }} />).container;
+    expect(texts(c, '#for-you .st-note')).toEqual(['No job is installed for you yet. An admin installs one when you ask.']);
+    const r = c.querySelector('#spaces .st-tr')!;
+    expect(texts(r, '.st-who > small')[0]).toStartWith('Works on harbor');
+    expect(r.querySelector('.st-jlast')?.textContent).toBe('Last run Yesterday, 10:00 AM UTC, done; made HBR-4 and 2 more.');
+    expect(r.querySelector('.st-jlast a')?.getAttribute('href')).toBe('/runs/r-1');
+    expect([r.querySelector('.st-jsum .st-num')?.textContent, (r.querySelector('.st-meter i') as HTMLElement).style.width]).toEqual(['$1.20', '40%']);
+    expect(r.querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('true');
+    expect(r.querySelector('[aria-label="Run tidy-up in harbor now"]')).not.toBeNull();
+    expect(c.querySelector('.st-row button')?.textContent).toBe('Let jobs run again');
+  });
+
+  test('the switch, Run now, a pill, how it acts, and the stop each go through the jobs API', async () => {
+    const sent = wire((url) => (url.endsWith('/run') ? { held: 'the cap is spent' } : {}));
+    const c = drawIn(<JobsView view={{ kind: 'jobs', personal: [], spaces: [job()], stops: [{ slug: 'harbor', name: 'harbor', stopped: false }] }} />).container;
+    fireEvent.click(c.querySelector('[role=switch]')!);
+    await settle();
+    expect(sent[0]).toEqual({ url: '/api/v1/installs/i-1/switch', method: 'POST', body: { on: false } });
+    fireEvent.click(c.querySelector('[aria-label="Run tidy-up in harbor now"]')!);
+    await settle();
+    expect(sent[1]?.url).toBe('/api/v1/installs/i-1/run');
+    fireEvent.click([...c.querySelectorAll('.whoseg button')].find((b) => b.textContent?.startsWith('warm'))!);
+    await settle();
+    expect(sent[2]).toEqual({ url: '/api/v1/installs/i-1/values', method: 'PUT', body: { values: { tone: ['brief', 'warm'] } } });
+    const form = c.querySelector('.st-jm form') as HTMLFormElement;
+    fireEvent.change(form.querySelector('[name=budget]')!, { target: { value: '' } });
+    fireEvent.submit(form);
+    await settle();
+    expect(sent[3]).toEqual({ url: '/api/v1/installs/i-1', method: 'PATCH', body: { acts: 'suggest', model: null, budget: null, guidance: 'Be brief.' } });
+    fireEvent.click(c.querySelector('.st-row button')!);
+    await settle();
+    expect(sent[4]).toEqual({ url: '/api/v1/workspaces/harbor/jobs', method: 'PUT', body: { stopped: true } });
+  });
+
+  test('the last pick of a setting stays', async () => {
+    const sent = wire();
+    const c = drawIn(<JobsView view={{ kind: 'jobs', personal: [job()], spaces: [], stops: [] }} />).container;
+    fireEvent.click([...c.querySelectorAll('.whoseg button')].find((b) => b.textContent === 'brief')!);
+    await settle();
+    expect(sent).toEqual([]);
+    expect(c.querySelector('.whoseg button[aria-pressed=true]')?.textContent).toBe('brief');
+  });
+});
+
+describe("a space's Jobs", () => {
+  const space = (o: Partial<ViewOf<'space-jobs'>> = {}): ViewOf<'space-jobs'> => ({ kind: 'space-jobs', slug: 'harbor', name: 'Harbor', summary: '1 of 2 jobs on.', holds: false, admin: false, space: [], mine: [], ...o });
+
+  test('a member reads a workspace job with no switch, and is told who adds one', () => {
+    const { toggle: _, settings: __, ...read } = job({ state: 'On', runs: false, pills: [] });
+    const c = drawIn(<SpaceJobsView view={space({ space: [read] })} />).container;
+    expect(c.querySelector('#space .st-td.end')?.textContent).toBe('On');
+    expect(c.querySelector('[role=switch]')).toBeNull();
+    expect(c.querySelector('#add .st-note')?.textContent).toBe("An org admin adds a job here, from the catalog's templates. Ask one for the job you want.");
+    expect(c.querySelector('#for-you')).toBeNull();
+  });
+
+  test('its owner, an admin, holds the switch and the stop, and adds a job', () => {
+    const c = drawIn(<SpaceJobsView view={space({ holds: true, admin: true, space: [job()], stop: { slug: 'harbor', name: 'Harbor', stopped: false } })} />).container;
+    expect(c.querySelector('#space .st-row b')?.textContent).toBe('Every job here');
+    expect(c.querySelector('#add a')?.getAttribute('href')).toBe('/admin/jobs?workspace=harbor#install');
+  });
+});
+
+describe("the admin's Jobs", () => {
+  const admin = (o: Partial<ViewOf<'admin-jobs'>> = {}): ViewOf<'admin-jobs'> => ({
+    kind: 'admin-jobs',
+    summary: '$4.00 spent this month across 1 install.',
+    offer: { kind: 'offer', templates: [{ name: 'tidy-up', title: 'Tidy up', mode: 'workspace', fits: ['team'] }], targets: [{ slug: 'me', name: 'A User' }, { slug: 'harbor', name: 'Harbor' }], into: 'harbor' },
+    rules: [{ id: 'r-1', template: 'tidy-up', fit: 'every team workspace', since: '2026-11-01' }],
+    installs: [{ id: 'i-1', template: 'tidy-up', workspace: 'harbor', lines: ['Workspace job in harbor.'], meter }],
+    acts: [{ name: 'tidy-up', line: '4 moves for people: 1 undone (25%), 0 dismissed, 3 left as they are.', text: '25%', pct: 25 }],
+    byWorkspace: [{ name: 'harbor', text: '$4.00', pct: 100 }],
+    models: 'model-a',
+    cap: 50,
+    ...o,
+  });
+
+  test('installs into the space that sent the admin, by kind, and sets the models and cap', async () => {
+    const sent = wire();
+    const c = drawIn(<AdminJobsView view={admin()} />).container;
+    const [one, each, limits] = [...c.querySelectorAll('form.st-jf')] as HTMLFormElement[];
+    expect((one!.querySelector('[name=workspace]') as HTMLSelectElement).value).toBe('harbor');
+    fireEvent.change(one!.querySelector('[name=people]')!, { target: { value: 'a@example.com, b@example.com' } });
+    fireEvent.submit(one!);
+    await settle();
+    expect(sent[0]).toEqual({ url: '/api/v1/installs', method: 'POST', body: { workspace: 'harbor', template: 'tidy-up', people: ['a@example.com', 'b@example.com'] } });
+    fireEvent.change(each!.querySelector('[name=fit]')!, { target: { value: 'team' } });
+    fireEvent.submit(each!);
+    await settle();
+    expect(sent[1]).toEqual({ url: '/api/v1/jobs/rules', method: 'POST', body: { template: 'tidy-up', fit: 'team' } });
+    fireEvent.change(limits!.querySelector('[name=cap]')!, { target: { value: '' } });
+    fireEvent.submit(limits!);
+    await settle();
+    expect(sent[2]).toEqual({ url: '/api/v1/jobs/settings', method: 'PUT', body: { models: ['model-a'], cap: null } });
+  });
+
+  test('removing an install asks first; a refusal shows in the hub\'s words', async () => {
+    const sent = wire(() => new Reply(409, { error: 'conflict', details: { say: 'It is running now.' } }));
+    const asked: string[] = [];
+    const confirm = window.confirm;
+    window.confirm = (q?: string) => (asked.push(q ?? ''), asked.length > 1);
+    try {
+      const c = drawIn(<AdminJobsView view={admin()} />).container;
+      const remove = c.querySelector('#installs button.danger')!;
+      fireEvent.click(remove);
+      expect(sent).toEqual([]);
+      fireEvent.click(remove);
+      await settle();
+      expect(asked[1]).toBe('Remove tidy-up from harbor? It fires no more.');
+      expect(sent[0]).toMatchObject({ url: '/api/v1/installs/i-1', method: 'DELETE' });
+    } finally {
+      window.confirm = confirm;
+    }
+  });
+
+  test('with no catalog it says so; with nothing yet each section says so', () => {
+    const c = drawIn(<AdminJobsView view={admin({ offer: { kind: 'none' }, rules: [], installs: [], acts: [], byWorkspace: [] })} />).container;
+    expect(texts(c, '.st-note')).toEqual(['This hub reads no catalog (CATALOG_ASK), so it has no templates to install.', 'No template is installed by kind.', 'No job is installed yet.', 'No job has moved anything for a person yet.', 'Nothing spent yet.']);
+  });
+});
+
+test('the Settings nav lights the page, lists its sections under it, the spaces the reader owns, and Admin for an admin', () => {
+  const nav: SettingsNavModel = { on: { account: 'jobs' }, sections: [{ label: 'Jobs for you', id: 'for-you' }], spaces: [{ slug: 'harbor', name: 'Harbor' }], more: 2, admin: true, wide: true };
+  const c = drawIn(
+    <SettingsShell nav={nav}>
+      <p>body</p>
+    </SettingsShell>,
+  ).container;
+  expect(c.querySelector('.st-nv[aria-current=page]')?.textContent).toBe('Your jobs');
+  expect(c.querySelector('.st-tree a')?.getAttribute('href')).toBe('#for-you');
+  expect(texts(c, '.st-sg')).toEqual(['Your account', 'Spaces you own', 'Admin']);
+  expect(c.querySelector('a[href="/settings/spaces/harbor"]')?.textContent).toBe('HHarbor');
+  expect(c.querySelector('a[href="/settings#spaces"]')?.textContent).toBe('2 more spaces');
+  expect(c.querySelector('.st-body')?.className).toBe('st-body wide');
+});
