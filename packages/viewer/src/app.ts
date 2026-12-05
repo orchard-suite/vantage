@@ -1,4 +1,5 @@
 /** The viewer: the view list, the header, the stage with its inspector and story card, present mode. */
+import { alive, atEnd, dressPage } from './life.ts';
 import { drawingNote, firstStepRect, baseOf, firstView, pictureById, pickerOrder, withPicture, type Bundle, type BundleBox, type BundleView, type ViewerContext } from './bundle.ts';
 import { RoadmapPane } from './roadmap-pane.ts';
 import { PanZoom } from './panzoom.ts';
@@ -97,11 +98,7 @@ export class App {
 
   constructor(private bundle: Bundle, mount: HTMLElement, engine: EngineSource | undefined) {
     this.shaper = new Reshaper(bundle, engine);
-    document.documentElement.dataset['theme'] = initialTheme(bundle);
-    const style = document.createElement('style');
-    style.textContent = (mount.hasAttribute('data-frame') ? FRAMED_STYLES : STYLES) + (bundle.fontCss ?? '');
-    document.head.appendChild(style);
-    document.title = bundle.title;
+    dressPage(initialTheme(bundle), (mount.hasAttribute('data-frame') ? FRAMED_STYLES : STYLES) + (bundle.fontCss ?? ''), bundle.title);
     this.root = h('div', 'v-app');
     // The picture is rendered in the document's theme; the dark chrome re-tints a light picture with a filter.
     this.root.dataset['pic'] = bundle.theme;
@@ -201,6 +198,7 @@ export class App {
     });
     settle.observe(this.story);
     settle.observe(this.header.card);
+    atEnd(() => settle.disconnect());
     canvas.addEventListener('click', (e) => {
       if (this.panzoom.gesturing || this.picker?.spot(e.clientX, e.clientY)) return;
       if (e.target === canvas || e.target === this.stage) this.select(undefined);
@@ -209,10 +207,10 @@ export class App {
     if (!bundle.views.length) {
       this.header.set({ title: fillEmpty(this.empty, bundle) });
     }
-    window.addEventListener('keydown', (e) => this.onKey(e));
-    window.addEventListener('hashchange', () => this.fromHash());
+    window.addEventListener('keydown', (e) => this.onKey(e), { signal: alive() });
+    window.addEventListener('hashchange', () => this.fromHash(), { signal: alive() });
     moveInPlace(this.root);
-    window.addEventListener('resize', () => this.updateInsets());
+    window.addEventListener('resize', () => this.updateInsets(), { signal: alive() });
     this.buildPicker();
     this.fromHash();
   }

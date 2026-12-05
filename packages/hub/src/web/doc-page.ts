@@ -2,38 +2,32 @@
  * A document's page at /w/:workspace/:doc (VAN-5017): the viewer inside the
  * app frame. The rail, the Spaces panel with the space's Docs tree, and the
  * top bar (the scope path, Docs, the document; its star and its link) sit
- * around a canvas that takes the rest of the window, with the viewer's
- * tools floating over it. A reader with no seat in the hub (a guest link,
- * an embed) keeps the viewer's own bare page (html.ts).
+ * around a canvas that takes the rest of the window, where the app mounts
+ * the viewer with its tools floating over it. A reader with no seat in the
+ * hub (a guest link, an embed) keeps the viewer's own bare page (html.ts).
  */
 import { shownDocument } from '../access/narrowing.ts';
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import type { Principal } from '../auth/principal.ts';
-import type { AgentSetup } from '../agents.ts';
 import type { RateLimiter } from '../ratelimit.ts';
-import { memberWorkspaces, workspaceBySlug } from '../authz.ts';
+import { workspaceBySlug } from '../authz.ts';
 import { headVersion } from '../documents/repo.ts';
 import { documentMovedTo, viewMovedTo } from '../identity/resolve.ts';
 import { goneDocument, gonePage } from './gone-document.ts';
 import { resolveFile } from './resolve.ts';
-import { viewerBoot, viewerHtml } from './html.ts';
-import { HUB_VERSION } from '../version.ts';
-import { appPage } from './frame.ts';
-import { frameWorkspaces, type HomeUser } from './home.ts';
-import { homeDocuments } from './home-data.ts';
-import { LIBRARY_SCRIPT } from './library.ts';
+import { viewerHtml } from './html.ts';
+import { sendPage } from './app-page.ts';
 import { VIEW_AS_CSS, viewingBanner, type Viewing } from './view-as-banner.ts';
 
-type FrameUserOf = (p: Principal) => Promise<HomeUser & { readonly admin: boolean }>;
-
-/** The canvas inside the frame: the viewer mounts here and lays its tools over it as floating islands. */
-export function docFrameBody(file: string, nonce: string): string {
-  return `<div id="vantage" class="vt-doc" data-frame></div><script nonce="${nonce}">${viewerBoot(file)}</script><script nonce="${nonce}" src="/viewer.js?v=${HUB_VERSION}"></script>`;
+/** What the app mounts the viewer on: the document's file, and a theme the address asked for. */
+export interface DocView {
+  readonly file: string;
+  readonly theme?: 'light' | 'dark';
 }
 
-export function docRoutes(ctx: AppContext, frameUser: FrameUserOf, agents: AgentSetup, viewing: (p: Principal, by: string) => Promise<Viewing>, guestLimiter: RateLimiter): Hono<HubEnv> {
+export function docRoutes(ctx: AppContext, viewing: (p: Principal, by: string) => Promise<Viewing>, guestLimiter: RateLimiter): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
   app.get('/w/:workspace/:doc', async (c) => {
     // A document that moved is sent there from its old address, with the view or box the link named. A view that
@@ -56,37 +50,22 @@ export function docRoutes(ctx: AppContext, frameUser: FrameUserOf, agents: Agent
       const banner = p?.viewAs ? `<style>${VIEW_AS_CSS}</style>${viewingBanner(await viewing(p, p.viewAs.by), 'va-float')}` : '';
       return c.html(viewerHtml(file, document.name, c.get('nonce'), banner));
     }
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
-    const mine = documents.filter((d) => d.workspaceId === here.id && d.form !== 'kind');
-    const starredHere = mine.find((d) => d.id === document.id)?.starred ?? false;
+    const rows = await ctx.dbRead.query<{ on: boolean }>('select exists (select 1 from stars where user_id = $1 and document_id = $2) as on', [p.userId, document.id]);
+    const starredHere = Boolean(rows[0]?.on);
     const link = new URL(`/w/${file.split('/').map(encodeURIComponent).join('/')}`, ctx.config.PUBLIC_URL).toString();
-    const csrf = c.get('csrf');
+    const theme = c.req.query('theme');
     ctx.log.debug('doc.render', { userId: p.userId, document: document.id, framed: true });
-    return c.html(
-      appPage(
-        {
-          title: document.name,
-          nonce: c.get('nonce'),
-          ...(csrf ? { csrf } : {}),
-          user: await frameUser(p),
-          workspaces: spaces,
-          sharedCount: shared,
-          starredCount: starred,
-          place: { kind: 'workspace', slug: here.slug },
-          node: 'docs',
-          crumbs: [{ label: 'Docs', href: `/library?space=${encodeURIComponent(here.slug)}` }, { label: document.name }],
-          actions: [
-            { label: starredHere ? `Remove the star from ${document.name}` : `Star ${document.name}`, icon: 'star', pressed: starredHere, data: { star: document.id } },
-            { label: 'Copy the link', icon: 'link', copy: link },
-          ],
-          agents,
-          body: `${docFrameBody(file, c.get('nonce'))}<div class="toast toast-float" id="toast" role="status" hidden><span></span></div>`,
-        },
-        LIBRARY_SCRIPT,
-      ),
-    );
+    return sendPage(ctx, c, {
+      title: document.name,
+      place: { kind: 'workspace', slug: here.slug },
+      node: 'docs',
+      crumbs: [{ label: 'Docs', href: `/library?space=${encodeURIComponent(here.slug)}` }, { label: document.name }],
+      actions: [
+        { label: starredHere ? `Remove the star from ${document.name}` : `Star ${document.name}`, icon: 'star', pressed: starredHere, act: `star:${document.id}` },
+        { label: 'Copy the link', icon: 'link', copy: link },
+      ],
+      view: { kind: 'doc', file, ...(theme === 'light' || theme === 'dark' ? { theme } : {}) },
+    });
   });
   return app;
 }

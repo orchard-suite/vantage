@@ -45,6 +45,7 @@ describe('the frame', () => {
       ['/settings', { kind: 'account' }],
       ['/w/beacon/records', { kind: 'workspace', slug: 'beacon' }, 'records:BEA'],
       ['/w/beacon/decisions/BEA-3001', { kind: 'workspace', slug: 'beacon' }, 'records:BEA'],
+      ['/w/beacon/beacon-map', { kind: 'workspace', slug: 'beacon' }, 'docs'],
     ];
     for (const [path, place, node] of drawn) {
       const m = (await (await t.app.request(path, { headers: { ...ada.headers, [PAGE_HEADER]: '1' } })).json()) as PageModel;
@@ -53,7 +54,6 @@ describe('the frame', () => {
     const cases: [string, string][] = [
       ['/floor', 'Floor'],
       ['/agents', 'Floor'],
-      ['/w/beacon/beacon-map', 'Docs 1'],
     ];
     for (const [path, label] of cases) {
       const here = heres(await page(path));

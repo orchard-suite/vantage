@@ -19,7 +19,6 @@ import { favoriteList } from '../favorites/list.ts';
 import { favoriteState } from '../favorites/repo.ts';
 import { keepsFavorites } from '../favorites/write.ts';
 import { readerScopes } from './shell-data.ts';
-import { LIBRARY_SCRIPT } from './library.ts';
 import { libraryModel } from './library-page.ts';
 import { libraryQuery, libraryTitle } from './library-model.ts';
 import { searchRows } from './search-page.ts';

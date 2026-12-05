@@ -6,6 +6,7 @@
  * since the room sees that screen. The clock changes its words once a
  * second; nothing on it moves.
  */
+import { atEnd } from './life.ts';
 import { button, h, iconButton } from './dom.ts';
 import { recall, remember } from './storage.ts';
 
@@ -31,6 +32,7 @@ export class SpeakerPanel {
   private timer: ReturnType<typeof setInterval> | undefined;
 
   constructor(private readonly goNext: () => void) {
+    atEnd(() => this.stop());
     this.el.setAttribute('aria-label', 'Speaker notes');
     const col = (label: string, body: HTMLElement, cls: string): HTMLElement => {
       const d = h('div', cls);

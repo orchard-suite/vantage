@@ -7,6 +7,7 @@
  * shown, and the seek bar moves both. One made on an older version says
  * so and skips steps whose boxes are gone.
  */
+import { atEnd } from './life.ts';
 import type { App } from './app.ts';
 import type { Bundle } from './bundle.ts';
 import { button, h, iconButton } from './dom.ts';
@@ -51,6 +52,7 @@ export class Talk {
     beside: (leaf: string) => URL,
   ) {
     this.client = new TalkClient(beside, bundle.hub);
+    atEnd(() => this.leaveView());
     this.canRecord = Boolean(bundle.hub?.canEdit) && Recorder.supported();
     this.version = bundle.version ?? bundle.hub?.version;
     this.audio.preload = 'metadata';

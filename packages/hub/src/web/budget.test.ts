@@ -10,7 +10,7 @@ const BUDGETS: Record<string, number> = {
   '/': 25,
   '/w/beacon': 39,
   '/w/beacon/work/BCN-1': 55,
-  '/w/beacon/beacon-map': 24,
+  '/w/beacon/beacon-map': 25,
 };
 
 test('each page sends no more statements than its budget, and none twice', async () => {

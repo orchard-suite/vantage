@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { testApp, SAMPLE_YAML, withReader, headVersionOf } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { GUEST_LIMIT } from './pages.ts';
+import { PAGE_HEADER } from './app-paths.ts';
 
 async function seeded(env?: Record<string, string>) {
   const t = await testApp(env ? { env } : {});
@@ -17,9 +18,10 @@ describe('viewer, guest links, embed, live', () => {
     const { t, me, ws } = await seeded();
     const page = await t.app.request(`/w/${ws.slug}/sample`, { headers: me.headers });
     expect(page.status).toBe(200);
-    const html = await page.text();
-    expect(html).toContain(`"${ws.slug}/sample"`);
-    expect(html).toContain('/viewer.js');
+    // A signed-in reader gets the app, which mounts the viewer on the document's file.
+    expect(await page.text()).toContain('<div id="root"></div>');
+    const model = await t.app.request(`/w/${ws.slug}/sample`, { headers: { ...me.headers, [PAGE_HEADER]: '1' } });
+    expect(((await model.json()) as { view: unknown }).view).toEqual({ kind: 'doc', file: `${ws.slug}/sample` });
     expect(page.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
     expect(page.headers.get('content-security-policy')).toContain('nonce-');
     expect((await t.app.request('/viewer.js', { headers: me.headers })).status).toBe(200);

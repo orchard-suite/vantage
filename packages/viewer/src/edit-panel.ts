@@ -7,6 +7,7 @@
  * come back marked in the text. A save from elsewhere is offered to merge
  * or load; with nothing of the author's to lose it loads on its own.
  */
+import { alive } from './life.ts';
 import type { App } from './app.ts';
 import type { Bundle, BundleHub, BundleView } from './bundle.ts';
 import { button, h, iconButton } from './dom.ts';
@@ -57,9 +58,13 @@ export class EditPanel {
     this.state.setAttribute('aria-live', 'polite');
     head.append(h('b', undefined, 'YAML'), this.pick, this.score, this.state, iconButton('close', 'Close the editor', () => this.close(), 'v-btn v-icon-btn v-quiet'));
     // Closing or reloading the tab with unsaved YAML asks first, as the close button does.
-    window.addEventListener('beforeunload', (e) => {
-      if (this.editor && this.session?.dirty(this.editor.text())) e.preventDefault();
-    });
+    window.addEventListener(
+      'beforeunload',
+      (e) => {
+        if (this.unsaved) e.preventDefault();
+      },
+      { signal: alive() },
+    );
     this.message.placeholder = 'What changed';
     this.message.setAttribute('aria-label', 'Version message');
     this.message.addEventListener('keydown', (e) => e.key === 'Enter' && void this.save());
@@ -72,6 +77,11 @@ export class EditPanel {
 
   get open(): boolean {
     return this.editor !== undefined;
+  }
+
+  /** Whether the YAML holds a change not yet saved. */
+  get unsaved(): boolean {
+    return !!this.editor && !!this.session?.dirty(this.editor.text());
   }
 
   async toggle(): Promise<void> {

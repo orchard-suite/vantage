@@ -7,6 +7,7 @@
  * holds the way around, so the view list is always a drawer, opened from
  * the switcher island (the list's button and the view tabs).
  */
+import { alive } from './life.ts';
 import { h, iconButton } from './dom.ts';
 import { recall, remember } from './storage.ts';
 import { COMPACT } from './compact.ts';
@@ -55,7 +56,7 @@ export class Shell {
     side.id = 'v-side';
     side.appendChild(iconButton('close', 'Close the view list', () => this.closeSide(), 'v-btn v-icon-btn v-quiet v-side-close'));
     this.dockClose = iconButton('close', 'Close', () => this.closeDock(), 'v-btn v-icon-btn v-quiet v-dock-close');
-    this.mq.addEventListener('change', () => this.apply());
+    this.mq.addEventListener('change', () => this.apply(), { signal: alive() });
     this.apply();
   }
 

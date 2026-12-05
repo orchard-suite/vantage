@@ -348,7 +348,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.get('/editor.js', (c) => c.body(editorScript(), 200, { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=3600' }));
   app.get('/roadmap.js', (c) => c.body(roadmapScript(), 200, { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=3600' }));
 
-  app.route('/', docRoutes(ctx, frameUser, agents, viewing, guestLimiter));
+  app.route('/', docRoutes(ctx, viewing, guestLimiter));
 
   const bundle = async (c: Context<HubEnv>, file: string | undefined): Promise<Response> => {
     const resolved = await resolveFile(ctx, c, file, guestLimiter, { recordGuestOpen: Boolean(file?.startsWith('g/')) });

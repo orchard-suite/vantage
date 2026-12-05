@@ -13,6 +13,7 @@ import { LayoutEngine, type EngineSource } from './engine.ts';
 import { LIGHT } from '../../render/src/tokens.ts';
 import type { LayoutKit } from '@vantage/render/engine';
 import { withFiles } from './files.ts';
+import { alive, atEnd, end } from './life.ts';
 
 /** Read while this script first runs: the viewer's own address, beside which the engine bundle sits. */
 const viewerSrc = document.currentScript instanceof HTMLScriptElement ? document.currentScript.src : '';
@@ -127,16 +128,32 @@ function drawAhead(app: App, bundleUrl: string, source: EngineSource | undefined
   };
 }
 
-async function boot(): Promise<void> {
-  const mount = document.getElementById('vantage') ?? document.body;
+/** What a mount opens: the document's file, and a theme the address asked for. */
+export interface ViewerMountOptions {
+  readonly file: string;
+  readonly theme?: string;
+}
+
+/** A mounted document: its teardown, and whether its YAML editor holds a change not yet saved. */
+export interface ViewerMount {
+  readonly stop: () => void;
+  readonly unsaved: () => boolean;
+}
+
+/** The bundle's entry for the app, on `window.vantageViewer`. */
+export interface ViewerBundle {
+  /** Mounts a document on the element; the answer takes it down again. */
+  readonly mount: (el: HTMLElement, o: ViewerMountOptions) => ViewerMount;
+}
+
+/** Opens the document on `mount` and keeps it live until its life ends. `gone` says the mount ended while it loaded. */
+async function open(mount: HTMLElement, file: string | null, theme: string | null, gone: () => boolean, edits: (p: EditPanel) => void): Promise<void> {
   let bundle = window.__VANTAGE__;
-  const params = new URLSearchParams(location.search);
-  const file = params.get('file');
-  const theme = params.get('theme');
   const bundleUrl = `/api/bundle${file ? `?file=${encodeURIComponent(file)}` : ''}${theme ? `${file ? '&' : '?'}theme=${theme}` : ''}`;
   if (!bundle) {
     bundle = await fetchBundle(bundleUrl);
   }
+  if (gone()) return;
   const elsewhere = movedHref(bundle, location.hash);
   if (elsewhere !== undefined) return location.replace(elsewhere);
   const source = engineSource();
@@ -152,7 +169,7 @@ async function boot(): Promise<void> {
   /** Fetches the bundle; a newer rendered head goes on the stage and to the dock. A pending answer is left alone. */
   const refresh = async (): Promise<Bundle> => {
     const next = await fetchBundle(bundleUrl);
-    if (next.pending) return next;
+    if (next.pending || gone()) return next;
     if (next.hub?.version === undefined || next.hub.version !== shown || next.render !== shownRender) {
       shown = next.hub?.version;
       shownRender = next.render;
@@ -166,13 +183,14 @@ async function boot(): Promise<void> {
   };
   if (bundle.hub && app.dock) collab = new Collab(app, { ...bundle, hub: bundle.hub }, refresh);
   if (bundle.hub) wireDocumentActions(app, bundle.hub, bundle.title);
-  if (bundle.hub?.canEdit) editor = wireEditor(app, bundle.hub, bundle.theme);
+  if (bundle.hub?.canEdit) edits((editor = wireEditor(app, bundle.hub, bundle.theme)));
   if (bundle.recordings) talk = new Talk(app, bundle, (leaf) => besideBundle(bundleUrl, leaf));
   if (bundle.live) {
     // A roadmap on the page hears when the items of the kinds it draws move (VAN-3036).
     const kinds = RoadmapPane.kinds(bundle.views);
     const query = new URLSearchParams({ ...(file ? { file } : {}), ...(kinds.length ? { kinds: kinds.join(',') } : {}) }).toString();
     const es = new EventSource(`/api/events${query ? `?${query}` : ''}`);
+    atEnd(() => es.close());
     es.addEventListener('items', () => app.roadmap.refresh());
     es.onmessage = (e: MessageEvent<string>) => {
       if (!collab?.live(e.data)) void refresh();
@@ -187,12 +205,42 @@ async function boot(): Promise<void> {
   }
 }
 
-boot().catch((err: unknown) => {
+/** A blank page tells nobody anything; say what broke. */
+function broke(mount: HTMLElement, err: unknown): void {
   reportError(err, 'boot');
-  // A blank page tells nobody anything; say what broke.
-  const mount = document.getElementById('vantage') ?? document.body;
   const pre = document.createElement('pre');
   pre.style.cssText = `padding:16px;font:13px/1.5 ui-monospace,Menlo,monospace;color:var(--bad-ink,${LIGHT.bad.ink});white-space:pre-wrap`;
   pre.textContent = `Vantage could not start.\n${err instanceof Error ? `${err.name}: ${err.message}\n${err.stack ?? ''}` : String(err)}`;
   mount.replaceChildren(pre);
-});
+}
+
+/** Mounts a document for the app. One is mounted at a time; mounting another ends the first. */
+function mountViewer(el: HTMLElement, o: ViewerMountOptions): ViewerMount {
+  end();
+  const life = alive();
+  let editor: EditPanel | undefined;
+  open(el, o.file, o.theme ?? null, () => life.aborted, (p) => (editor = p)).catch((err: unknown) => life.aborted || broke(el, err));
+  return {
+    stop: () => {
+      if (life.aborted) return;
+      end();
+      el.replaceChildren();
+    },
+    unsaved: () => !life.aborted && !!editor?.unsaved,
+  };
+}
+
+declare global {
+  interface Window {
+    vantageViewer?: ViewerBundle;
+  }
+}
+
+window.vantageViewer = { mount: mountViewer };
+
+// A page the hub draws whole (a guest link, an export, an embed) mounts on its own element; the app mounts through vantageViewer.
+const bare = document.getElementById('vantage');
+if (bare && !bare.hasAttribute('data-app')) {
+  const params = new URLSearchParams(location.search);
+  open(bare, params.get('file'), params.get('theme'), () => false, () => undefined).catch((err: unknown) => broke(bare, err));
+}

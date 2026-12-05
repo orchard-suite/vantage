@@ -3,6 +3,7 @@
  * a footer. Escape and the scrim close it, focus moves in on open and
  * back to the opener on close, and Tab stays inside while it is open.
  */
+import { atEnd } from './life.ts';
 import { h, iconButton } from './dom.ts';
 
 export class Dialog {
@@ -35,6 +36,10 @@ export class Dialog {
     this.card.append(head, this.body, this.foot);
     this.el.appendChild(this.card);
     document.body.appendChild(this.el);
+    atEnd(() => {
+      document.removeEventListener('keydown', this.onKey, true);
+      this.el.remove();
+    });
   }
 
   get isOpen(): boolean {

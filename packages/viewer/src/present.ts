@@ -5,6 +5,7 @@
  */
 import type { BundleView } from './bundle.ts';
 import { h } from './dom.ts';
+import { alive } from './life.ts';
 
 export interface PresentHost {
   readonly root: HTMLElement;
@@ -25,9 +26,13 @@ export class Presenter {
   constructor(private readonly host: PresentHost) {
     this.counter = h('div', 'v-slide');
     this.counter.setAttribute('aria-live', 'polite');
-    document.addEventListener('fullscreenchange', () => {
-      if (this.on && !document.fullscreenElement) this.exit();
-    });
+    document.addEventListener(
+      'fullscreenchange',
+      () => {
+        if (this.on && !document.fullscreenElement) this.exit();
+      },
+      { signal: alive() },
+    );
   }
 
   get active(): boolean {

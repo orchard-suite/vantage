@@ -3,6 +3,7 @@
  * zoom around the cursor, a drag with the left or middle button pans, two fingers pinch and pan, a double
  * tap zooms in on the spot, fit() frames the view.
  */
+import { alive } from './life.ts';
 import { fitAll, frame, wholeFrame, MAX_FIT, NO_INSETS, opening, READABLE, regionCamera, reveal, visibleRegion, type Camera, type Insets, type Rect, type Viewport } from './camera.ts';
 import { wheelZoom } from './wheel.ts';
 import { EASE, GLIDE_MS } from '../../render/src/tokens.ts';
@@ -46,14 +47,14 @@ export class PanZoom {
     canvas.addEventListener('pointerdown', (e) => this.onDown(e));
     // The middle button pans like the left; its press would otherwise start the browser's autoscroll.
     canvas.addEventListener('mousedown', (e) => e.button === 1 && e.preventDefault());
-    window.addEventListener('pointermove', (e) => this.onMove(e));
-    window.addEventListener('pointerup', (e) => this.onUp(e));
-    window.addEventListener('pointercancel', (e) => this.onUp(e));
+    window.addEventListener('pointermove', (e) => this.onMove(e), { signal: alive() });
+    window.addEventListener('pointerup', (e) => this.onUp(e), { signal: alive() });
+    window.addEventListener('pointercancel', (e) => this.onUp(e), { signal: alive() });
     canvas.addEventListener('dblclick', (e) => {
       const r = canvas.getBoundingClientRect();
       this.zoomAt(e.clientX - r.left, e.clientY - r.top, 1.6, true);
     });
-    window.addEventListener('resize', () => this.fit());
+    window.addEventListener('resize', () => this.fit(), { signal: alive() });
   }
 
   /** The picture's size, and where its drawing ends and the prose under it begins. */

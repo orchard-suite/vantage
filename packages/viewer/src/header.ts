@@ -11,6 +11,7 @@
  * - the toolbar (`toolbar`), floating at the stage's foot: zoom, fit, the
  *   detail steps, the theme, and the shortcuts.
  */
+import { alive, atEnd } from './life.ts';
 import { StorySwitch, type StoryPair } from './story-switch.ts';
 import { button, h, iconButton } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
@@ -102,7 +103,9 @@ export class Header {
     this.notes.setAttribute('aria-label', 'Notes on this view');
     this.notesBtn.setAttribute('aria-controls', this.notes.id);
     this.lede.append(this.question, this.expand, this.notesBtn);
-    new ResizeObserver(() => this.measureQuestion()).observe(this.question);
+    const measure = new ResizeObserver(() => this.measureQuestion());
+    measure.observe(this.question);
+    atEnd(() => measure.disconnect());
     titles.append(this.crumb, this.title, this.lede);
 
     this.tools = h('div', 'v-tools');
@@ -146,7 +149,7 @@ export class Header {
     document.addEventListener('click', (e) => {
       if (!more.contains(e.target as Node)) this.closeMenu();
       if (!this.notes.contains(e.target as Node) && !this.notesBtn.contains(e.target as Node)) this.closeNotes();
-    });
+    }, { signal: alive() });
   }
 
   private item(name: IconName, label: string, fn: () => void, key?: string): HTMLButtonElement {

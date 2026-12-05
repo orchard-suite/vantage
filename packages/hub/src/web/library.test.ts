@@ -145,14 +145,21 @@ describe('the search page', () => {
 
 describe('a document page', () => {
   test('opens inside the frame with its space\'s Docs line lit, its star, and its link', async () => {
-    const html = await page(`/w/${mine}/sample`);
-    expect(html).toContain('<div class="shell');
-    expect(html).toContain('id="vantage" class="vt-doc" data-frame');
-    expect(html).toContain('/viewer.js?v=');
-    expect(html).toMatch(new RegExp(`href="/library\\?space=${mine}" aria-current="page">.*?<span class="t">Docs</span>`));
-    expect(html).toMatch(/data-star="[^"]+"/);
-    expect(html).toContain('aria-label="Copy the link"');
-    expect(html).toContain(`<a href="/library?space=${mine}">Docs</a>`);
+    expect(await page(`/w/${mine}/sample`)).toContain('<div id="root"></div>');
+    const m = await model<'doc'>(`/w/${mine}/sample`);
+    expect(m.view).toEqual({ kind: 'doc', file: `${mine}/sample` });
+    expect([m.place, m.node]).toEqual([{ kind: 'workspace', slug: mine }, 'docs']);
+    expect(m.crumbs).toEqual([{ label: 'Docs', href: `/library?space=${mine}` }, { label: 'Sample' }]);
+    const [star, copy] = m.actions ?? [];
+    expect(star?.icon).toBe('star');
+    expect(star?.act).toMatch(/^star:\S+$/);
+    expect(copy).toMatchObject({ label: 'Copy the link', copy: expect.stringContaining(`/w/${mine}/sample`) });
+    // The star shows whether the reader starred it, and turns when they do.
+    const was = star!.pressed;
+    expect(star?.label).toBe(was ? 'Remove the star from Sample' : 'Star Sample');
+    expect((await t.app.request(`/api/v1/documents/${star!.act!.slice(5)}/star`, { method: was ? 'DELETE' : 'PUT', headers: me.headers })).status).toBeLessThan(300);
+    expect((await model<'doc'>(`/w/${mine}/sample`)).actions?.[0]?.pressed).toBe(!was);
+    expect((await model<'doc'>(`/w/${mine}/sample?theme=dark`)).view).toEqual({ kind: 'doc', file: `${mine}/sample`, theme: 'dark' });
   });
 
   test('a reader with no seat keeps the bare viewer', async () => {
