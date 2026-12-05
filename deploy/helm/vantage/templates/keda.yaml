@@ -1,0 +1,31 @@
+{{- /*
+A KEDA ScaledObject for each lane that scales on its wait (VAN-4002): the
+web pods answer each lane's oldest wait at :lanesPort/lanes inside the
+cluster, and KEDA keeps a pod for each waitSeconds of it, from min to max.
+*/ -}}
+{{- range $lane := .Values.worker.lanes }}
+{{- $s := include "vantage.laneScaling" (dict "root" $ "lane" $lane) | fromYaml }}
+{{- if eq $s.mode "keda" }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ include "vantage.fullname" $ }}-worker-{{ $lane.name }}
+  labels:
+    {{- include "vantage.labels" $ | nindent 4 }}
+spec:
+  scaleTargetRef:
+    name: {{ include "vantage.fullname" $ }}-worker-{{ $lane.name }}
+  minReplicaCount: {{ $s.min }}
+  maxReplicaCount: {{ $s.max }}
+  pollingInterval: 15
+  cooldownPeriod: 300
+  triggers:
+    - type: metrics-api
+      metadata:
+        url: http://{{ include "vantage.fullname" $ }}.{{ $.Release.Namespace }}.svc:{{ $.Values.worker.lanesPort }}/lanes
+        valueLocation: lanes.{{ $lane.name }}.waitSeconds
+        targetValue: {{ $s.waitSeconds | quote }}
+        activationTargetValue: "0"
+{{- end }}
+{{- end }}

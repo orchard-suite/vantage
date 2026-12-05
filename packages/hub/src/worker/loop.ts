@@ -20,6 +20,7 @@ import type { AppContext } from '../context.ts';
 import { SpanStatusCode } from '@opentelemetry/api';
 import { within } from '../load/work.ts';
 import { runCensus } from '../load/census.ts';
+import { lanesOf, laneOf, takesOf } from './lanes.ts';
 import { claim, enqueue, fail, finish, JobLog, JOBS_CHANNEL, reclaimExpired, releaseJobs, renewLeases, type JobRow } from './jobs.ts';
 import { runRender } from './render.ts';
 import { dropFiles, runGc, runPurge } from './gc.ts';
@@ -65,7 +66,11 @@ const MAINTENANCE_HOURS = 24;
 
 export function createWorker(ctx: AppContext): Worker {
   const id = `worker-${randomId(6)}`;
-  const log = ctx.log.child({ worker: id });
+  // The lane this worker serves, its kinds and its slots (VAN-4002).
+  const lanes = lanesOf(ctx.config);
+  const lane = laneOf(lanes, ctx.config.WORKER_LANE);
+  const takes = takesOf(lanes, lane);
+  const log = ctx.log.child({ worker: id, lane: lane.name });
   let running = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let unlisten: (() => Promise<void>) | undefined;
@@ -208,8 +213,8 @@ export function createWorker(ctx: AppContext): Worker {
   /** Claims one job, and notes how long the claim took (VAN-4002). */
   const take = async (): Promise<JobRow | undefined> => {
     const began = performance.now();
-    const job = await claim(ctx.db, id);
-    ctx.metrics.jobClaim.record((performance.now() - began) / 1000, { found: !!job });
+    const job = await claim(ctx.db, id, takes);
+    ctx.metrics.jobClaim.record((performance.now() - began) / 1000, { found: !!job, lane: lane.name });
     return job;
   };
 
@@ -274,7 +279,7 @@ export function createWorker(ctx: AppContext): Worker {
 
   /** Claims jobs until the slots are full or the queue is empty. */
   const fill = async (): Promise<void> => {
-    while (running && inFlight.size < ctx.config.WORKER_CONCURRENCY) {
+    while (running && inFlight.size < lane.slots) {
       const job = await take();
       if (!job) return;
       const p = runJob(job).finally(() => {
@@ -282,7 +287,7 @@ export function createWorker(ctx: AppContext): Worker {
         wakeUp();
       });
       inFlight.set(job.id, p);
-      log.debug('worker.slot', { jobId: job.id, kind: job.kind, running: inFlight.size, slots: ctx.config.WORKER_CONCURRENCY });
+      log.debug('worker.slot', { jobId: job.id, kind: job.kind, running: inFlight.size, slots: lane.slots });
     }
   };
 
@@ -315,7 +320,7 @@ export function createWorker(ctx: AppContext): Worker {
     drain,
     async start() {
       running = true;
-      log.info('worker.start', { poll: ctx.config.WORKER_POLL_SECONDS, concurrency: ctx.config.WORKER_CONCURRENCY, leaseSeconds: ctx.config.JOB_LEASE_SECONDS });
+      log.info('worker.start', { lane: lane.name, kinds: lane.kinds, slots: lane.slots, poll: ctx.config.WORKER_POLL_SECONDS, leaseSeconds: ctx.config.JOB_LEASE_SECONDS });
       unlisten = await ctx.db.listen(JOBS_CHANNEL, wakeUp);
       await scheduleMaintenance();
       // A hub with no census from the last day counts itself now, so the Load page never waits for the night (VAN-3107).

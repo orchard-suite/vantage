@@ -50,9 +50,16 @@ spec:
           args: ["web"]
           ports:
             - { name: http, containerPort: 4848, protocol: TCP }
+            {{- if .Values.worker.lanes }}
+            # Each lane's wait, for the autoscaler; the service names it, the ingress never routes to it.
+            - { name: lanes, containerPort: {{ .Values.worker.lanesPort }}, protocol: TCP }
+            {{- end }}
           env:
             {{- include "vantage.env" . | nindent 12 }}
             - { name: PORT, value: "4848" }
+            {{- if .Values.worker.lanes }}
+            - { name: LANES_PORT, value: {{ .Values.worker.lanesPort | quote }} }
+            {{- end }}
             - { name: RENDER_THREADS, value: {{ .Values.web.renderThreads | quote }} }
             - { name: DRAIN_SECONDS, value: {{ .Values.web.drainSeconds | quote }} }
             - { name: SHUTDOWN_GRACE_SECONDS, value: {{ sub .Values.web.terminationGracePeriodSeconds (add .Values.web.drainSeconds 5) | quote }} }

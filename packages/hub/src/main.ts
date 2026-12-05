@@ -36,6 +36,7 @@ import { createConnectorTokens } from './auth/connector-token.ts';
 import { defaultRegistry } from '@vantage/connectors';
 import { defaultIndexTargets, defaultTargets } from '@vantage/publish';
 import { providerFromConfig } from './revise/provider.ts';
+import { lanesHandler, lanesOf } from './worker/lanes.ts';
 
 const HELP = `vantage-hub <command>
 
@@ -64,7 +65,7 @@ async function buildContext(config: Config, log: Logger, cmd: string): Promise<A
   const connectors = defaultRegistry();
   const targets = defaultTargets();
   const indexTargets = defaultIndexTargets();
-  observeQueue(db);
+  observeQueue(db, lanesOf(config));
   observeModels(db);
   if (config.INDEX_TARGET) observeIndex(db);
   observeProcess();
@@ -228,7 +229,12 @@ export async function main(argv: string[]): Promise<number> {
         if (!finished) await server.stop(true);
         log.info('hub.drain.end', { streams, finished, pending: server.pendingRequests });
       });
-      log.info('hub.listening', { url: config.PUBLIC_URL, port: config.PORT });
+      // Each lane's wait, on a port only the cluster reaches, for the autoscaler (VAN-4002).
+      if (config.LANES_PORT) {
+        const lanesServer = Bun.serve({ port: config.LANES_PORT, fetch: lanesHandler(ctx.db, lanesOf(config)) });
+        stops.push(() => lanesServer.stop(true));
+      }
+      log.info('hub.listening', { url: config.PUBLIC_URL, port: config.PORT, lanesPort: config.LANES_PORT || null });
       return await new Promise<number>(() => undefined);
     }
     default:

@@ -3298,7 +3298,16 @@ same anchors the page draws).
   many jobs sends one notice after it commits, and a scheduled minute is
   queued in one transaction. The dead rows in the job table
   (`vantage.jobs.dead_rows`) and how long a claim takes
-  (`vantage.jobs.claim.duration`) go to the metrics.
+  (`vantage.jobs.claim.duration`) go to the metrics. Workers take jobs by
+  lane: a lane is a named list of job kinds with its own slots, set in
+  `WORKER_LANES`, and each lane is a deployment of the same image that
+  takes only its kinds, so a person's picture never waits behind bulk
+  work. One lane may take `*`, the kinds no other names; with none set,
+  one lane takes every kind. The hub reports how long each lane's oldest
+  due job has waited (`vantage.jobs.lane.wait`, and `GET /lanes` on a port
+  only the cluster reaches), and the chart scales each lane a fixed
+  count, on CPU, or with KEDA on that wait, between a floor and a ceiling.
+  The lane that draws pictures never scales below one pod.
 - Artifacts belong to one render; a client revalidates them by a tag that
   names the render.
 - Live fan-out through Postgres LISTEN and NOTIFY; Redis is a later option.

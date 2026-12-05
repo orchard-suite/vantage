@@ -24,6 +24,15 @@ spec:
               kubernetes.io/metadata.name: {{ required "networkPolicy.ingressNamespace is required" $np.ingressNamespace }}
       ports:
         - { port: 4848, protocol: TCP }
+    {{- if include "vantage.kedaLanes" . }}
+    # KEDA's operator reads each lane's wait from the web pods.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.worker.kedaNamespace }}
+      ports:
+        - { port: {{ .Values.worker.lanesPort }}, protocol: TCP }
+    {{- end }}
   egress:
     - to:
         - namespaceSelector: {}

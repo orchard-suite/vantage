@@ -1,17 +1,31 @@
-{{- range $tier := list "web" "worker" }}
-{{- $v := index $.Values $tier }}
-{{- if $v.podDisruptionBudget }}
+{{- /* Disruption budgets: web, and the worker or each lane (VAN-4002). A lane whose floor is one pod gets none, since it would block every node drain. */ -}}
+{{- $budgets := list }}
+{{- if .Values.web.podDisruptionBudget }}
+{{- $budgets = append $budgets (dict "component" "web" "budget" .Values.web.podDisruptionBudget) }}
+{{- end }}
+{{- if not .Values.worker.lanes }}
+{{- if .Values.worker.podDisruptionBudget }}
+{{- $budgets = append $budgets (dict "component" "worker" "budget" .Values.worker.podDisruptionBudget) }}
+{{- end }}
+{{- end }}
+{{- range $lane := .Values.worker.lanes }}
+{{- $s := include "vantage.laneScaling" (dict "root" $ "lane" $lane) | fromYaml }}
+{{- $budget := ternary $lane.podDisruptionBudget $.Values.worker.podDisruptionBudget (hasKey $lane "podDisruptionBudget") }}
+{{- if and $budget (gt (int (ternary $s.replicas $s.min (eq $s.mode "fixed"))) 1) }}
+{{- $budgets = append $budgets (dict "component" (printf "worker-%s" $lane.name) "budget" $budget) }}
+{{- end }}
+{{- end }}
+{{- range $budgets }}
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: {{ include "vantage.fullname" $ }}-{{ $tier }}
+  name: {{ include "vantage.fullname" $ }}-{{ .component }}
   labels:
     {{- include "vantage.labels" $ | nindent 4 }}
 spec:
-  {{- toYaml $v.podDisruptionBudget | nindent 2 }}
+  {{- toYaml .budget | nindent 2 }}
   selector:
     matchLabels:
-      {{- include "vantage.selector" (dict "root" $ "component" $tier) | nindent 6 }}
-{{- end }}
+      {{- include "vantage.selector" (dict "root" $ "component" .component) | nindent 6 }}
 {{- end }}

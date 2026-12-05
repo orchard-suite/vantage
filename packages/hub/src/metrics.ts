@@ -8,6 +8,7 @@ import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { metrics, type Counter, type Histogram, type Meter } from '@opentelemetry/api';
 import type { Db } from './db/db.ts';
 import { HUB_VERSION } from './version.ts';
+import { laneWaits, type Lane } from './worker/lanes.ts';
 
 export interface HubMetrics {
   /** One per finished job, by `task` (the job kind) and `outcome`. */
@@ -189,8 +190,21 @@ export function observeIndex(db: Db, meter: Meter = hubMeter()): void {
   });
 }
 
-/** Reports the jobs that are due and not yet claimed, and the dead rows in the table workers claim from, read at each export (VAN-4002). */
-export function observeQueue(db: Db, meter: Meter = hubMeter()): void {
+/**
+ * Reports the jobs that are due and not yet claimed, each lane's due jobs
+ * and how long its oldest has waited, and the dead rows in the table
+ * workers claim from, read at each export (VAN-4002).
+ */
+export function observeQueue(db: Db, lanes: readonly Lane[], meter: Meter = hubMeter()): void {
+  const wait = meter.createObservableGauge('vantage.jobs.lane.wait', { unit: 's', description: "How long each lane's oldest due job has waited, by lane: the number a lane scales on." });
+  const due = meter.createObservableGauge('vantage.jobs.lane.due', { description: 'Jobs due in each lane that a worker could take now, by lane.' });
+  meter.addBatchObservableCallback(async (r) => {
+    const waits = await laneWaits(db, lanes).catch(() => undefined);
+    for (const [lane, w] of Object.entries(waits ?? {})) {
+      r.observe(wait, w.waitSeconds, { lane });
+      r.observe(due, w.due, { lane });
+    }
+  }, [wait, due]);
   meter.createObservableGauge('vantage.jobs.dead_rows', { description: 'Dead rows in the job table that a vacuum has not yet cleared.' }).addCallback(async (r) => {
     const rows = await db.query<{ n: string }>("select n_dead_tup::text as n from pg_stat_user_tables where relname = 'jobs'").catch(() => undefined);
     if (rows?.[0]) r.observe(Number(rows[0].n));

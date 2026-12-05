@@ -1,24 +1,37 @@
-{{- range $tier := list "web" "worker" }}
-{{- $a := (index $.Values $tier).autoscaling }}
-{{- if $a.enabled }}
+{{- /* CPU autoscalers: the web tier and the worker with no lanes when autoscaling is on, and each lane that scales on CPU (VAN-4002). */ -}}
+{{- $scalers := list }}
+{{- if .Values.web.autoscaling.enabled }}
+{{- $a := .Values.web.autoscaling }}
+{{- $scalers = append $scalers (dict "component" "web" "min" $a.minReplicas "max" $a.maxReplicas "cpu" $a.targetCPUUtilizationPercentage) }}
+{{- end }}
+{{- if and (not .Values.worker.lanes) .Values.worker.autoscaling.enabled }}
+{{- $a := .Values.worker.autoscaling }}
+{{- $scalers = append $scalers (dict "component" "worker" "min" $a.minReplicas "max" $a.maxReplicas "cpu" $a.targetCPUUtilizationPercentage) }}
+{{- end }}
+{{- range $lane := .Values.worker.lanes }}
+{{- $s := include "vantage.laneScaling" (dict "root" $ "lane" $lane) | fromYaml }}
+{{- if eq $s.mode "cpu" }}
+{{- $scalers = append $scalers (dict "component" (printf "worker-%s" $lane.name) "min" $s.min "max" $s.max "cpu" $s.cpuPercent) }}
+{{- end }}
+{{- end }}
+{{- range $scalers }}
 ---
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
-  name: {{ include "vantage.fullname" $ }}-{{ $tier }}
+  name: {{ include "vantage.fullname" $ }}-{{ .component }}
   labels:
     {{- include "vantage.labels" $ | nindent 4 }}
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: {{ include "vantage.fullname" $ }}-{{ $tier }}
-  minReplicas: {{ $a.minReplicas }}
-  maxReplicas: {{ $a.maxReplicas }}
+    name: {{ include "vantage.fullname" $ }}-{{ .component }}
+  minReplicas: {{ .min }}
+  maxReplicas: {{ .max }}
   metrics:
     - type: Resource
       resource:
         name: cpu
-        target: { type: Utilization, averageUtilization: {{ $a.targetCPUUtilizationPercentage }} }
-{{- end }}
+        target: { type: Utilization, averageUtilization: {{ .cpu }} }
 {{- end }}

@@ -130,6 +130,39 @@ worker:
   podAnnotations: {}
   podLabels: {}
   extraEnv: []
+  # Lanes (VAN-4002). Empty: one worker deployment takes every job, as above.
+  # Set, each lane is a deployment of the same image, <fullname>-worker-<name>,
+  # that takes only its kinds, so a person's picture never waits behind bulk
+  # work. One lane may take "*", every kind no other lane names. A lane takes
+  # the worker's settings above and overrides any of replicas, concurrency,
+  # resources, and podDisruptionBudget. It scales one of three ways:
+  #   fixed: replicas pods.
+  #   cpu:   a HorizontalPodAutoscaler on CPU, from min to max.
+  #   keda:  a KEDA ScaledObject on how long the lane's oldest due job has
+  #          waited, which the web pods answer at :lanesPort/lanes inside the
+  #          cluster; a pod for each waitSeconds of wait, from min to max.
+  #          Needs KEDA in the cluster.
+  # A worker that waits on the file store or an outside service uses no CPU,
+  # so keda is the way that grows a lane when its jobs wait. The lane that
+  # draws pictures (it takes render) never scales below one pod.
+  # A suggested start:
+  # lanes:
+  #   - name: people
+  #     kinds: [render, overlay, review, revise, generate, ingest, mirror-once, publication-run, due-notices, bundle-notices, task-list, job-check, job-grant, exception-end]
+  #     scaling: { mode: keda, min: 2, max: 6, waitSeconds: 5 }
+  #   - name: bulk
+  #     kinds: [redraw, release-redraw, gc, purge, drop-files, load-census, insights, routines, job-pass, job-stale, job-rules]
+  #     concurrency: 2
+  #     scaling: { mode: keda, min: 1, max: 4, waitSeconds: 60 }
+  #   - name: outside
+  #     kinds: ["*"]
+  #     concurrency: 2
+  #     scaling: { mode: fixed, replicas: 1 }
+  lanes: []
+  # The port the web pods answer each lane's wait on, reached only inside the cluster.
+  lanesPort: 9091
+  # The namespace KEDA's operator runs in, let through to lanesPort when networkPolicy is on.
+  kedaNamespace: keda
 
 # Where rendered files, document pictures, and icons live.
 storage:
