@@ -87,6 +87,12 @@ describe('a public bundle as a static site', () => {
       expect(read('search.json')).toContain('Thirty days');
       expect(read('search.json')).not.toContain('forty percent');
       expect(existsSync(join(dir, 'shop/ledger.html'))).toBe(false);
+
+      // The shop as the front page: the same site, one level up.
+      const front = await site(dir, { site: { url: 'https://docs.example.com', paths: { shop: '' } } });
+      expect(await run(front.body['id'] as string)).toMatchObject({ status: 'ok' });
+      expect(walk(dir).filter((f) => !f.startsWith('_v')).sort()).toEqual(['404.html', '_headers', 'guide-book.html', 'index.html', 'map.html', 'robots.txt', 'search.json', 'sitemap.xml']);
+      expect(read('index.html')).toContain('<a href="map">Map</a>');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

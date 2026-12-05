@@ -19,6 +19,8 @@ import { telemetryScript, type SiteTelemetry } from './telemetry.ts';
 export interface SiteWorkspace {
   readonly slug: string;
   readonly name: string;
+  /** Where it sits on the site: "" makes its home the front page; by default its slug. */
+  readonly path?: string | undefined;
 }
 
 /** What the site needs of a view to list it and find it. */
@@ -64,8 +66,25 @@ export interface SiteFile {
 const HTML = 'text/html; charset=utf-8';
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
+/** Names the site's own files take at the top; no document on the front page may take one. */
+const RESERVED = new Set(['_v', '_headers', 'index', '404', 'search', 'sitemap', 'robots']);
+
 /** The headers each path is served with, in the `_headers` form static hosts read. Every other file takes the host's default, which revalidates. */
 export const SITE_HEADERS = `/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n/_v/*\n  Cache-Control: ${IMMUTABLE}\n`;
+
+/** A link to a hub address: `/w/<workspace>`, `/w/<workspace>/<document>`, or deeper, with any fragment. */
+const HUB_LINK = /<a\b([^>]*?)\shref="\/w\/([^"#?/]+)(?:\/([^"#?/]+))?(?:\/[^"#?]*)?(?:\?[^"#]*)?(#[^"]*)?"([^>]*)>([\s\S]*?)<\/a>/g;
+
+/** Every string in a drawn bundle with its hub links turned to the site's own pages, or to text where the site has none. */
+function siteLinks(value: unknown, to: (workspace: string, doc: string | undefined) => string | undefined): unknown {
+  if (typeof value === 'string') return value.includes('href="/w/') ? value.replace(HUB_LINK, (_m, pre: string, ws: string, doc: string | undefined, hash: string | undefined, post: string, inner: string) => {
+    const href = to(decodeURIComponent(ws), doc === undefined ? undefined : decodeURIComponent(doc));
+    return href === undefined ? inner : `<a${pre} href="${href}${hash ?? ''}"${post}>${inner}</a>`;
+  }) : value;
+  if (Array.isArray(value)) return value.map((v) => siteLinks(v, to));
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, siteLinks(v, to)]));
+  return value;
+}
 
 export function buildSite(input: SiteInput): SiteFile[] {
   const enc = new TextEncoder();
@@ -83,37 +102,62 @@ export function buildSite(input: SiteInput): SiteFile[] {
   const docs = input.documents.filter((d) => known.has(d.workspace));
   const spaces = input.workspaces.filter((w) => docs.some((d) => d.workspace === w.slug));
   const site = { name: input.name, search: 'search.json' };
+  // Where each workspace sits: its folder on disk, its address relative to the top, and the way back up from it.
+  const pathOf = (w: SiteWorkspace): string => w.path ?? w.slug;
+  const dirOf = (w: SiteWorkspace): string => (pathOf(w) ? `${pathOf(w)}/` : '');
+  const urlOf = (w: SiteWorkspace): string => (pathOf(w) ? `${enc_(pathOf(w))}/` : '');
+  const upOf = (w: SiteWorkspace): string => (pathOf(w) ? '../' : '');
+  const front = spaces.find((w) => pathOf(w) === '');
+  const paths = spaces.map(pathOf);
+  if (new Set(paths).size < paths.length) throw new Error('two workspaces share a path on the site');
+  for (const d of docs.filter((x) => front && x.workspace === front.slug)) {
+    if (RESERVED.has(d.slug) || paths.includes(d.slug)) throw new Error(`${d.workspace}/${d.slug} is on the front page, where ${d.slug} names something else; give it another slug`);
+  }
+  const spaceOf = (slug: string): SiteWorkspace => spaces.find((w) => w.slug === slug)!;
 
+  const list = (from: string, ws: readonly SiteWorkspace[]): string =>
+    `<ul class="s-list">${ws
+      .map((w) => {
+        const n = docs.filter((d) => d.workspace === w.slug).length;
+        return `<li><a href="${from}${urlOf(w)}">${esc(w.name)}</a><span class="s-meta">${n} ${n === 1 ? 'document' : 'documents'}</span></li>`;
+      })
+      .join('')}</ul>`;
+  const others = spaces.filter((w) => w !== front);
   add('index.html', HTML, page({
     title: input.name,
     up: '',
-    body: `<main class="s-home"><h1>${esc(input.name)}</h1>${input.description ? `<p class="s-lead">${esc(input.description)}</p>` : ''}${searchBox(input.name, '', site.search)}<ul class="s-list">${spaces
-      .map((w) => {
-        const n = docs.filter((d) => d.workspace === w.slug).length;
-        return `<li><a href="${enc_(w.slug)}/">${esc(w.name)}</a><span class="s-meta">${n} ${n === 1 ? 'document' : 'documents'}</span></li>`;
-      })
-      .join('')}</ul></main>`,
+    body: `<main class="s-home"><h1>${esc(input.name)}</h1>${input.description ? `<p class="s-lead">${esc(input.description)}</p>` : ''}${searchBox(input.name, '', site.search)}${front ? `${tree(docs.filter((d) => d.workspace === front.slug), '')}${others.length ? `<h2 class="s-more">More</h2>${list('', others)}` : ''}` : list('', spaces)}</main>`,
   }));
 
   for (const w of spaces) {
     const mine = docs.filter((d) => d.workspace === w.slug);
-    add(`${w.slug}/index.html`, HTML, page({
-      title: `${w.name} · ${input.name}`,
-      up: '../',
-      body: `<main class="s-home"><nav class="s-crumbs"><a href="../">${esc(input.name)}</a></nav><h1>${esc(w.name)}</h1>${searchBox(input.name, '../', site.search)}${tree(mine)}</main>`,
-    }));
+    const up = upOf(w);
+    if (w !== front) {
+      add(`${dirOf(w)}index.html`, HTML, page({
+        title: `${w.name} · ${input.name}`,
+        up,
+        body: `<main class="s-home"><nav class="s-crumbs"><a href="${up}">${esc(input.name)}</a></nav><h1>${esc(w.name)}</h1>${searchBox(input.name, up, site.search)}${tree(mine, '')}</main>`,
+      }));
+    }
+    // From a page of this workspace: the site's own page for a hub address it carries.
+    const to = (ws: string, doc: string | undefined): string | undefined => {
+      const t = spaces.find((x) => x.slug === ws);
+      if (!t) return undefined;
+      if (doc === undefined) return `${up}${urlOf(t)}` || './';
+      return docs.some((d) => d.workspace === ws && d.slug === doc) ? `${up}${urlOf(t)}${enc_(doc)}` : undefined;
+    };
     for (const d of mine) {
-      const bundle = { ...d.bundle, site: { name: input.name, home: '../', search: `../${site.search}`, workspace: { name: w.name, url: './' } } };
+      const bundle = { ...(siteLinks(d.bundle, to) as SiteDocument['bundle']), site: { name: input.name, home: up || './', search: `${up}${site.search}`, workspace: { name: w === front ? input.name : w.name, url: './' } } };
       const json = JSON.stringify(bundle).replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
-      add(`${w.slug}/${d.slug}.html`, HTML, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${esc(d.title)} · ${esc(input.name)}</title>${d.description ? `<meta name="description" content="${attr(d.description)}">` : ''}${FAVICON}${telemetry}</head><body><div id="vantage"></div><script>window.__VANTAGE__=${json};</script><script src="../${assets}/site.js"></script></body></html>`);
+      add(`${dirOf(w)}${d.slug}.html`, HTML, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${esc(d.title)} · ${esc(input.name)}</title>${d.description ? `<meta name="description" content="${attr(d.description)}">` : ''}${FAVICON}${telemetry}</head><body><div id="vantage"></div><script>window.__VANTAGE__=${json};</script><script src="${up}${assets}/site.js"></script></body></html>`);
     }
   }
 
-  const index: SiteIndex = { entries: docs.flatMap((d) => entriesOf(d, spaces.find((w) => w.slug === d.workspace)!)) };
+  const index: SiteIndex = { entries: docs.flatMap((d) => entriesOf(d, spaceOf(d.workspace), urlOf(spaceOf(d.workspace)), front?.slug === d.workspace ? input.name : undefined)) };
   add(site.search, 'application/json', JSON.stringify(index));
 
   const base = input.url.replace(/\/+$/, '');
-  const urls = ['', ...spaces.map((w) => `${enc_(w.slug)}/`), ...docs.map((d) => `${enc_(d.workspace)}/${enc_(d.slug)}`)];
+  const urls = ['', ...others.map(urlOf), ...docs.map((d) => `${urlOf(spaceOf(d.workspace))}${enc_(d.slug)}`)];
   add('sitemap.xml', 'application/xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${esc(`${base}/${u}`)}</loc></url>`).join('\n')}\n</urlset>\n`);
   add('robots.txt', 'text/plain; charset=utf-8', `User-agent: *\nAllow: /\nSitemap: ${base}/sitemap.xml\n`);
   add('404.html', HTML, page({ title: `Not here · ${input.name}`, up: '/', body: `<main class="s-home"><h1>This page is not here</h1><p class="s-lead">It may have moved, or it is no longer shared.</p><p><a href="/">${esc(input.name)}</a></p></main>`, script: '' }));
@@ -122,19 +166,19 @@ export function buildSite(input: SiteInput): SiteFile[] {
 }
 
 /** One entry for each view a reader picks, with the words it holds. */
-function entriesOf(d: SiteDocument, w: SiteWorkspace): SiteEntry[] {
+function entriesOf(d: SiteDocument, w: SiteWorkspace, at: string, frontName: string | undefined): SiteEntry[] {
   return d.bundle.views
     .filter((v) => !v.hidden)
     .map((v) => ({
       title: v.title,
-      under: `${w.name} / ${d.title}`,
-      href: `${enc_(d.workspace)}/${enc_(d.slug)}#${encodeURIComponent(v.id)}`,
+      under: `${frontName ?? w.name} / ${d.title}`,
+      href: `${at}${enc_(d.slug)}#${encodeURIComponent(v.id)}`,
       text: (v.doc ? plainText(v.doc.html) : (v.boxes ?? []).map((b) => b.name).join(' ')).slice(0, SITE_TEXT_LIMIT),
     }));
 }
 
 /** A workspace's documents in their folders, folders first, each by name. */
-function tree(docs: readonly SiteDocument[]): string {
+function tree(docs: readonly SiteDocument[], at: string): string {
   interface Node { readonly folders: Map<string, Node>; readonly docs: SiteDocument[] }
   const root: Node = { folders: new Map(), docs: [] };
   for (const d of docs) {
@@ -148,7 +192,7 @@ function tree(docs: readonly SiteDocument[]): string {
   }
   const draw = (n: Node): string => {
     const folders = [...n.folders.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([name, sub]) => `<li class="s-folder"><details open><summary>${esc(name)}</summary>${draw(sub)}</details></li>`);
-    const items = [...n.docs].sort((a, b) => a.title.localeCompare(b.title)).map((d) => `<li><a href="${enc_(d.slug)}">${esc(d.title)}</a>${d.description ? `<p>${esc(d.description)}</p>` : ''}</li>`);
+    const items = [...n.docs].sort((a, b) => a.title.localeCompare(b.title)).map((d) => `<li><a href="${at}${enc_(d.slug)}">${esc(d.title)}</a>${d.description ? `<p>${esc(d.description)}</p>` : ''}</li>`);
     return `<ul class="s-list">${folders.join('')}${items.join('')}</ul>`;
   };
   return draw(root);
@@ -184,6 +228,7 @@ a{color:var(--accent-ink,var(--accent))}
 .s-folder{border-bottom:none!important}
 .s-folder summary{cursor:pointer;font-weight:600}
 .s-meta{margin-left:10px;color:var(--muted);font-size:13px}
+.s-more{font-size:18px;margin:32px 0 8px}
 .s-search{position:relative;margin:0 0 24px}
 .s-search input{width:100%;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--sunken);color:var(--ink);font:inherit}
 .s-search input:focus{outline:none;border-color:var(--accent);background:var(--raise)}

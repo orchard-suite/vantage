@@ -71,7 +71,11 @@ runs, and a sitemap at `site.url`. A link to a document outside the bundle
 reads as text. A save to any document it holds runs an `on-save` site
 again. Add `"telemetry": { "service": "app-insights", "connection": "<connection string>" }`
 under `site` to send page views and errors; with none, the site sends
-nothing.
+nothing. Each workspace sits under its slug; `"paths": { "acme-docs": "", "tool-docs": "tool" }`
+under `site` makes one workspace the front page and puts another under
+its own name. A page's link to a hub address (`/w/acme-docs/guide`)
+opens that page on the site when the site carries it, and reads as text
+when it does not.
 
 Before anything leaves, the site passes its checks: no link to a page it
 lacks, no mention of the hub, no picture from another site, no secret
