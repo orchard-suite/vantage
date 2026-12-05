@@ -11,6 +11,7 @@ import type { Db } from '../db/db.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { reachedText, standings, type Standing } from '../tracking/budget.ts';
 import { addMonths, monthKey, monthStart, timeZone } from '../day.ts';
+import { acts } from '../models/agent-acts.ts';
 
 export interface Money {
   readonly currency: string;
@@ -92,16 +93,16 @@ export async function spendView(db: Db, orgId: string, months: number, month?: D
   const first = addMonths(last, -(months - 1));
   const end = addMonths(last, 1);
   const rows = await db.query<Row>(
-    `select to_char(e.at at time zone $2, 'YYYY-MM') as month, e.data -> 'run' -> 'cost' ->> 'currency' as currency,
-            sum((e.data -> 'run' -> 'cost' ->> 'amount')::numeric)::text as amount, count(*)::int as runs,
-            e.agent_id, e.actor_id, w.slug as workspace, w.name as workspace_name, coalesce(lower(u.email), u.display_name, u.subject) as person
-       from item_events e join item_kinds k on k.id = e.kind_id join workspaces w on w.id = k.workspace_id left join users u on u.id = e.actor_id
-      where e.org_id = $1 and e.type = 'ran' and e.data -> 'run' ? 'cost' and e.at >= $3 and e.at < $4
+    `select to_char(a.at at time zone $2, 'YYYY-MM') as month, a.currency,
+            sum(a.amount)::text as amount, count(*)::int as runs,
+            a.agent_id, a.actor_id, w.slug as workspace, w.name as workspace_name, coalesce(lower(u.email), u.display_name, u.subject) as person
+       from ${acts('$1')} a join item_kinds k on k.id = a.kind_id join workspaces w on w.id = k.workspace_id left join users u on u.id = a.actor_id
+      where a.type = 'ran' and a.priced and a.at >= $3 and a.at < $4
       group by 1, 2, 5, 6, 7, 8, 9`,
     [orgId, timeZone(), first, end],
   );
   const key = monthKey(last);
-  const unpriced = await db.query<{ n: number }>("select count(*)::int as n from item_events where org_id = $1 and type = 'ran' and not (data -> 'run' ? 'cost') and at >= $2 and at < $3", [orgId, last, end]);
+  const unpriced = await db.query<{ n: number }>(`select count(*)::int as n from ${acts('$1')} a where a.type = 'ran' and not a.priced and a.at >= $2 and a.at < $3`, [orgId, last, end]);
   const keys = Array.from({ length: months }, (_, i) => monthKey(addMonths(first, i)));
   const monthsOut = keys.map((m) => {
     const here = rows.filter((r) => r.month === m);

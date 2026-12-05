@@ -19,6 +19,7 @@ import { forecastOf } from '../forecast/plan.ts';
 import { NOT_WORK } from '../forecast/not-work.ts';
 import type { PathStep } from '../forecast/simulate.ts';
 import { scopeName } from '../standards/model.ts';
+import { acts } from '../models/agent-acts.ts';
 import { factWhere } from '../tracking/facts.ts';
 import { budgetOf, moneyOf, moneyText } from '../money/outcome.ts';
 import type { KindDef } from '../tracking/kinds.ts';
@@ -262,8 +263,8 @@ async function agents(ctx: AppContext, w: Where): Promise<ProgramFacts['agents']
   const live = await ctx.dbRead.query<{ agent: string; keys: string[] }>(`select i.claim_agent as agent, array_agg(i.key order by i.key) as keys from ${ITEMS} where ${w.sql} and ${OPEN} and i.claim_agent is not null and i.claim_until > now() group by 1 order by count(*) desc, 1 limit ${PART_ROWS}`, w.params);
   const delegated = Number((await ctx.dbRead.query<{ n: number }>(`select count(*)::int as n from ${ITEMS} where ${w.sql} and ${OPEN} and i.delegated_by is not null`, w.params))[0]?.n ?? 0);
   const spend = await ctx.dbRead.query<{ currency: string; amount: string; runs: number }>(
-    `select e.data -> 'run' -> 'cost' ->> 'currency' as currency, sum((e.data -> 'run' -> 'cost' ->> 'amount')::numeric)::text as amount, count(*)::int as runs
-       from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id where ${w.sql} and e.type = 'ran' and e.data -> 'run' ? 'cost' and e.at > now() - make_interval(days => ${SPEND_DAYS}) group by 1 order by 1`,
+    `select a.currency, sum(a.amount)::text as amount, count(*)::int as runs
+       from ${acts('$1')} a join items i on i.id = a.item_id join item_kinds k on k.id = i.kind_id where ${w.sql} and a.type = 'ran' and a.priced and a.at > now() - make_interval(days => ${SPEND_DAYS}) group by 1 order by 1`,
     w.params,
   );
   const names = await agentLabels(ctx.db, live.map((l) => l.agent));

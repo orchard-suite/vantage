@@ -15,6 +15,7 @@ import { eventWhat } from '../tracking/event-text.ts';
 import { RUN_GONE_SQL } from '../tracking/liveness.ts';
 import { runName } from '../tracking/runs.ts';
 import type { HandOut } from '../tracking/handout.ts';
+import { eventOf, keyed, runKeys } from '../models/event-keys.ts';
 import type { StateClass } from '@vantage/model';
 import type { EventData, ReleaseHow } from '../tracking/state.ts';
 
@@ -124,7 +125,7 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
     `select r.id, r.user_id, r.agent_id, r.started_at, r.last_at, greatest(r.seen_at, r.last_at) as heard, r.beats, ${RUN_GONE_SQL} as gone, r.ended_at, r.handout, r.resumed_at
        from runs r where r.org_id = $1 and r.agent_id is not null
         and (r.last_at >= $2 or greatest(r.seen_at, r.last_at) >= $2 or exists (select 1 from items c where c.org_id = $1 and c.claim_run = r.id and c.claim_until > now()))
-        and exists (select 1 from item_events e join items i on i.id = e.item_id where e.org_id = $1 and e.run = r.id and ${where})
+        and exists (select 1 from ${keyed('$1', "'run:' || r.id")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id where ${where})
         ${f.person ? `and r.user_id = ${at(f.person)}` : ''} ${f.agent ? `and r.agent_id = ${at(f.agent)}` : ''}
       order by greatest(r.seen_at, r.last_at) desc limit ${Math.min(Math.max(1, f.limit ?? 100), 200)}`,
     params,
@@ -133,25 +134,28 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
   const ids = runs.map((r) => r.id);
   const seen = visibleWhere(await reachOf(ctx, p), 3);
   const q = <T extends object>(sql: string): Promise<T[]> => ctx.dbRead.query<T>(sql, [p.orgId, ids, ...seen.params]);
+  // The events of these runs, found by their keys and read by position.
+  const ofRuns = `${keyed('$1', runKeys('$2'), true)} k ${eventOf('k', 'e')} join items i on i.id = e.item_id`;
   const [claims, lasts, spends, counts, ends, people, agents] = await Promise.all([
     q<FloorItem & { run: string; owner_id: string | null; asked: boolean }>(
       `select i.claim_run as run, i.key, ${SLUG}, i.title, i.state, i.class, i.owner_id,
               coalesce((select (m.data ->> 'question')::boolean and m.data ->> 'to' = i.state from item_events m where m.item_id = i.id and m.type = 'moved' order by m.position desc limit 1), false) as asked
          from items i where i.org_id = $1 and i.claim_run = any($2::text[]) and i.claim_until > now() and ${seen.sql} order by i.updated_at desc`,
     ),
-    q<FloorItem & { run: string; data: EventData; at: Date }>(`select distinct on (e.run) e.run, i.key, ${SLUG}, i.title, i.state, i.class, e.data, e.at from item_events e join items i on i.id = e.item_id where e.org_id = $1 and e.run = any($2::text[]) and e.type <> 'renewed' and ${seen.sql} order by e.run, e.position desc`),
+    q<FloorItem & { run: string; data: EventData; at: Date }>(`select distinct on (e.run) e.run, i.key, ${SLUG}, i.title, i.state, i.class, e.data, e.at from ${ofRuns} where e.type <> 'renewed' and ${seen.sql} order by e.run, e.position desc`),
     q<{ run: string; amount: number; currency: string; summary: string | null }>(
       `select e.run, coalesce(sum((e.data -> 'run' -> 'cost' ->> 'amount')::double precision), 0) as amount, coalesce(min(e.data -> 'run' -> 'cost' ->> 'currency'), '') as currency, (array_agg(e.data -> 'run' ->> 'summary' order by e.position desc))[1] as summary
-         from item_events e join items i on i.id = e.item_id where e.org_id = $1 and e.run = any($2::text[]) and e.type = 'ran' and ${seen.sql} group by e.run`,
+         from ${ofRuns} where e.type = 'ran' and ${seen.sql} group by e.run`,
     ),
-    q<{ run: string; n: number }>(`select e.run, count(distinct e.item_id)::int as n from item_events e join items i on i.id = e.item_id where e.org_id = $1 and e.run = any($2::text[]) and ${seen.sql} group by e.run`),
+    q<{ run: string; n: number }>(`select e.run, count(distinct e.item_id)::int as n from ${ofRuns} where ${seen.sql} group by e.run`),
     q<FloorItem & { run: string; how: FloorStop['how']; at: Date; by: string | null; taken: boolean; resume_agent: string | null; resume_until: Date | null }>(
       `select x.* from (select (select c.data ->> 'run' from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position < e.position order by c.position desc limit 1) as run,
               e.data ->> 'how' as how, e.at, case when e.data ->> 'how' = 'stopped' then (select coalesce(u.display_name, u.email, u.subject) from users u where u.id = e.actor_id) end as by, i.key, ${SLUG}, i.title, i.state, i.class,
               exists (select 1 from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position > e.position) as taken, i.resume_agent, i.resume_until
-         from item_events e join items i on i.id = e.item_id
-        where e.org_id = $1 and e.type = 'released' and e.data ->> 'how' in ('stopped', 'exited', 'lost', 'lapsed') and ${seen.sql}
-          and e.item_id in (select c.item_id from item_events c where c.org_id = $1 and c.run = any($2::text[]))) x
+         from (select distinct k.item_id from ${keyed('$1', runKeys('$2'), true)} k) t
+              cross join lateral (select * from item_events r where r.item_id = t.item_id and r.type = 'released' and r.data ->> 'how' in ('stopped', 'exited', 'lost', 'lapsed')) e
+              join items i on i.id = e.item_id
+        where ${seen.sql}) x
         where x.run = any($2::text[]) order by x.at desc`,
     ),
     ctx.dbRead.query<{ id: string; name: string }>("select id, coalesce(display_name, email, subject, 'a person') as name from users where id = any($1::text[])", [[...new Set(runs.flatMap((r) => (r.user_id ? [r.user_id] : [])))]]),

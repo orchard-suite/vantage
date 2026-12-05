@@ -197,8 +197,9 @@ export async function workSince(ctx: AppContext, i: Install, person: string | nu
   const types = t.on === 'item' ? [...t.events] : null;
   const kinds = t.on === 'item' && t.kinds?.length ? [...t.kinds] : null;
   const items = await ctx.db.query<{ n: number; first: string | null }>(
-    `select count(*)::int as n, min(i.key) as first from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
-      where e.org_id = $1 and i.workspace_id = $2 and e.at > $3 and (e.agent_id is null or not (e.agent_id = any($4::text[])))
+    `select count(*)::int as n, min(i.key) as first
+       from items i join item_kinds k on k.id = i.kind_id cross join lateral (select * from item_events x where x.item_id = i.id and x.at > $3) e
+      where i.org_id = $1 and i.workspace_id = $2 and i.updated_at > $3 and (e.agent_id is null or not (e.agent_id = any($4::text[])))
         and ($5::text is null or e.actor_id = $5) and ($6::text[] is null or e.type = any($6::text[])) and ($7::text[] is null or k.prefix = any($7::text[]))`,
     [i.orgId, i.workspaceId, from, own, person, types, kinds],
   );

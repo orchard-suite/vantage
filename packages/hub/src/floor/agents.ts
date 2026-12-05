@@ -13,6 +13,8 @@ import { dayOf, instantOf, timeZone } from '../day.ts';
 import { reachOf, visibleWhere } from '../tracking/access.ts';
 import { standingState, type PolicyAct, type Standing } from '../tracking/standing.ts';
 import { floorRuns, type FloorRun } from './read.ts';
+import { acts } from '../models/agent-acts.ts';
+import { eventOf, keyed } from '../models/event-keys.ts';
 
 const DAY = 86_400_000;
 /** How far back an agent's page reads its runs. */
@@ -61,7 +63,7 @@ export async function agentCards(ctx: AppContext, p: Principal, only?: string): 
        from agents a left join users u on u.id = a.user_id
       where a.org_id = $1 and a.revoked_at is null ${only ? `and a.id = $${5 + vis.params.length}` : ''}
         and ($2::boolean or a.user_id = $3 or exists (select 1 from runs r where r.org_id = $1 and r.agent_id = a.id and r.last_at >= $${4 + vis.params.length}
-          and exists (select 1 from item_events e join items i on i.id = e.item_id where e.org_id = $1 and e.run = r.id and ${vis.sql})))
+          and exists (select 1 from ${keyed('$1', "'run:' || r.id")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id where ${vis.sql})))
       order by a.created_at`,
     [p.orgId, p.admin, p.userId, ...vis.params, since, ...(only ? [only] : [])],
   );
@@ -72,9 +74,9 @@ export async function agentCards(ctx: AppContext, p: Principal, only?: string): 
     ctx.dbRead.query<{ agent: string; key: string }>(`select i.claim_agent as agent, i.key from items i where i.org_id = $1 and i.claim_agent = any($2::text[]) and i.claim_until > now() and ${visibleWhere(await reachOf(ctx, p), 3).sql} order by i.key`, [p.orgId, ids, ...vis.params]),
     ctx.dbRead.query<{ agent: string; key: string; title: string }>(`select i.delegated_agent as agent, i.key, i.title from items i where i.org_id = $1 and i.delegated_agent = any($2::text[]) and i.class in ('not-started', 'in-progress') and (i.claim_until is null or i.claim_until < now()) and ${visibleWhere(await reachOf(ctx, p), 3).sql} order by i.key`, [p.orgId, ids, ...vis.params]),
     ctx.dbRead.query<{ agent: string; amount: number; currency: string }>(
-      `select e.agent_id as agent, sum((e.data -> 'run' -> 'cost' ->> 'amount')::double precision) as amount, min(e.data -> 'run' -> 'cost' ->> 'currency') as currency
-         from item_events e join items i on i.id = e.item_id where e.org_id = $1 and e.agent_id = any($2::text[]) and e.type = 'ran' and e.at >= $${3 + vis.params.length} and e.data -> 'run' -> 'cost' is not null and ${visibleWhere(await reachOf(ctx, p), 3).sql}
-        group by e.agent_id`,
+      `select a.agent_id as agent, sum(a.amount::double precision) as amount, min(a.currency) as currency
+         from ${acts('$1')} a join items i on i.id = a.item_id where a.agent_id = any($2::text[]) and a.type = 'ran' and a.at >= $${3 + vis.params.length} and a.priced and ${visibleWhere(await reachOf(ctx, p), 3).sql}
+        group by a.agent_id`,
       [p.orgId, ids, ...vis.params, monthStart()],
     ),
   ]);
@@ -151,8 +153,8 @@ export async function agentWhole(ctx: AppContext, p: Principal, id: string): Pro
   if (!card) throw new HttpError(404, `no agent ${id} you can see`);
   const runs = await floorRuns(ctx, p, { agent: id, since: new Date(Date.now() - AGENT_DAYS * DAY), limit: 60 });
   const week = await ctx.dbRead.query<{ day: string; amount: number; currency: string }>(
-    `select to_char(e.at at time zone $3, 'YYYY-MM-DD') as day, sum((e.data -> 'run' -> 'cost' ->> 'amount')::double precision) as amount, min(e.data -> 'run' -> 'cost' ->> 'currency') as currency
-       from item_events e where e.org_id = $1 and e.agent_id = $2 and e.type = 'ran' and e.at >= now() - interval '7 days' and e.data -> 'run' -> 'cost' is not null group by 1`,
+    `select to_char(a.at at time zone $3, 'YYYY-MM-DD') as day, sum(a.amount::double precision) as amount, min(a.currency) as currency
+       from ${acts('$1')} a where a.agent_id = $2 and a.type = 'ran' and a.at >= now() - interval '7 days' and a.priced group by 1`,
     [p.orgId, id, timeZone()],
   );
   const days = Array.from({ length: 7 }, (_, i) => dayOf(Date.now() - (6 - i) * DAY)).map((day) => ({ day, amount: Number(week.find((w) => w.day === day)?.amount ?? 0) }));

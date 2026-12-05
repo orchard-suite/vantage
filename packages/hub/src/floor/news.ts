@@ -6,6 +6,7 @@
  */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
+import { keyed } from '../models/event-keys.ts';
 
 /** What a beat tells its run of people's acts. */
 export interface RunNews {
@@ -17,12 +18,15 @@ export interface RunNews {
 const PERSON = "coalesce(u.display_name, u.email, u.subject, 'a person')";
 /** The run that held an item's claim just before an event `e`. */
 const CLAIM_RUN = "(select c.data ->> 'run' from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position < e.position order by c.position desc limit 1)";
+/** The releases of the items a run claimed (`$1` the organization, `$2` the run), each read by its item, as `e`; the fence keeps a time window outside from turning it into a scan of the window. */
+const RELEASED = `(select distinct k.item_id from ${keyed('$1', "'claim-run:' || $2::text")} k) claimed
+  cross join lateral (select * from item_events r where r.item_id = claimed.item_id and r.type = 'released' offset 0) e`;
 
 /** The items a person stopped this run on since it last resumed, that nobody has claimed since. */
 export async function stoppedOn(db: Db, orgId: string, run: string, since: Date | null): Promise<string[]> {
   const rows = await db.query<{ key: string }>(
-    `select distinct i.key from item_events e join items i on i.id = e.item_id
-      where e.org_id = $1 and e.type = 'released' and e.data ->> 'how' = 'stopped' and e.at > coalesce($3::timestamptz, '-infinity'::timestamptz) and ${CLAIM_RUN} = $2
+    `select distinct i.key from ${RELEASED} join items i on i.id = e.item_id
+      where e.data ->> 'how' = 'stopped' and e.at > coalesce($3::timestamptz, '-infinity'::timestamptz) and ${CLAIM_RUN} = $2
         and not exists (select 1 from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position > e.position)
       order by i.key`,
     [orgId, run, since],
@@ -36,13 +40,14 @@ export async function newsOf(db: Db, orgId: string, run: string): Promise<RunNew
   if (!r) return { heard: [], stopped: [], resumed: null };
   const since = r.told ?? r.started;
   const heard = await db.query<{ item: string; by: string; text: string }>(
-    `select i.key as item, ${PERSON} as by, e.data ->> 'text' as text from item_events e join items i on i.id = e.item_id left join users u on u.id = e.actor_id
-      where e.org_id = $1 and e.type = 'noted' and e.actor_kind in ('person', 'token') and e.at > $3 and e.at <= $4 and i.claim_run = $2 and i.claim_until > now() order by e.position limit 20`,
+    `select i.key as item, ${PERSON} as by, e.data ->> 'text' as text
+       from items i cross join lateral (select * from item_events n where n.item_id = i.id and n.type = 'noted' and n.actor_kind in ('person', 'token') offset 0) e left join users u on u.id = e.actor_id
+      where i.org_id = $1 and i.claim_run = $2 and i.claim_until > now() and e.at > $3 and e.at <= $4 order by e.position limit 20`,
     [orgId, run, since, r.now],
   );
   const stopped = await db.query<{ item: string; by: string }>(
-    `select i.key as item, ${PERSON} as by from item_events e join items i on i.id = e.item_id left join users u on u.id = e.actor_id
-      where e.org_id = $1 and e.type = 'released' and e.data ->> 'how' = 'stopped' and e.at > $3 and e.at <= $4 and ${CLAIM_RUN} = $2 order by e.position`,
+    `select i.key as item, ${PERSON} as by from ${RELEASED} join items i on i.id = e.item_id left join users u on u.id = e.actor_id
+      where e.data ->> 'how' = 'stopped' and e.at > $3 and e.at <= $4 and ${CLAIM_RUN} = $2 order by e.position`,
     [orgId, run, since, r.now],
   );
   let resumed: RunNews['resumed'] = null;

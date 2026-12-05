@@ -8,6 +8,7 @@
  */
 import type { Db } from '../db/db.ts';
 import { dayOf, instantOf } from '../day.ts';
+import { eventOf, keyed } from '../models/event-keys.ts';
 
 /** A suggestion for one item on one day, with how long it was held active. */
 export interface Suggestion {
@@ -100,8 +101,8 @@ export async function suggestions(db: Db, orgId: string, userId: string, days: r
   if (to <= from) return [];
   const rows = await db.query<Row>(
     `with mine as (
-       select item_id, max(position) filter (where at < $3) as before_pos, bool_or(at >= $3 and type in ('held', 'claimed')) as in_range
-         from item_events where org_id = $1 and type in ('held', 'claimed', 'released') and data ->> 'userId' = $2 and at < $4 group by item_id),
+       select e.item_id, max(e.position) filter (where e.at < $3) as before_pos, bool_or(e.at >= $3 and e.type in ('held', 'claimed')) as in_range
+         from ${keyed('$1', "'holder:' || $2::text")} k ${eventOf('k', 'e')} where k.at < $4 group by e.item_id),
      held as (
        select m.item_id from mine m left join item_events b on b.position = m.before_pos
         where m.in_range or (b.type in ('held', 'claimed') and b.agent_id is null and b.data ->> 'agentId' is null) limit ${ITEMS_MAX})

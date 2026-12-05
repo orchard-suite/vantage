@@ -16,6 +16,7 @@ import { deleteRule, type DeleteRule, type WorkspaceKind } from '../authz.ts';
 import { orgLimits, personLimits } from '../revise/limits.ts';
 import { monthlyTotals, usageForMonth } from '../revise/usage.ts';
 import { monthKey, monthStart, parseMonth } from '../day.ts';
+import { tallies } from '../models/event-tallies.ts';
 
 export const DISK_PARTS = ['renders', 'history', 'observed', 'audio', 'icons', 'work', 'files'] as const;
 export type DiskPart = (typeof DISK_PARTS)[number];
@@ -162,10 +163,10 @@ const DISK_SQL: Record<DiskPart, string> = {
   audio: `select d.workspace_id as id, sum(r.size_bytes)::bigint as bytes from recordings r join documents d on d.id = r.document_id where d.org_id = $1 group by d.workspace_id`,
   icons: 'select workspace_id as id, sum(size)::bigint as bytes from workspace_icons where org_id = $1 group by workspace_id',
   // Tracked work in the database: each item's events and bodies. Its files' bytes are in the blob store, counted apart.
-  work: `select i.workspace_id as id, sum(x.bytes)::bigint as bytes from items i join (
-           select item_id, octet_length(data::text) as bytes from item_events where org_id = $1
-           union all select item_id, octet_length(text) from item_bodies
-         ) x on x.item_id = i.id where i.org_id = $1 group by i.workspace_id`,
+  work: `select k.workspace_id as id, sum(x.bytes)::bigint as bytes from (
+           select kind_id, bytes from ${tallies('$1')} t
+           union all select i.kind_id, octet_length(b.text) from item_bodies b join items i on i.id = b.item_id where i.org_id = $1
+         ) x join item_kinds k on k.id = x.kind_id group by k.workspace_id`,
   files: 'select i.workspace_id as id, sum(f.size)::bigint as bytes from item_files f join items i on i.id = f.item_id where i.org_id = $1 group by i.workspace_id',
 };
 

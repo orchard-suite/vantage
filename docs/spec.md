@@ -2127,7 +2127,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   its bookmark, so one worker folds each stretch and a burst of changes
   to one thing is folded once, and can throw its rows away and build them
   again; one whose shape moved is built again on its own. The teller is
-  one. Items by space and kind keep a count each, moved by one for each
+  one. A question across items reads one of three: the events under a
+  key (a run, a delegation, the run a claim was for, the person a hold
+  names, a time entry's person and day, a move into done, an hour), what
+  each run and claim did and cost, and the log counted by the hour. Each
+  read takes the kept rows and the events past the model's bookmark, so
+  its answer is exact before a worker folds. Every test plans each
+  statement that reads the log and fails one that searches it by
+  content. Items by space and kind keep a count each, moved by one for each
   item a stretch touched. Each person's Desk row holds what the Desk's
   queue is folded from, their own work (`list=mine`), the count the rail
   shows, and how many of their agents work now. A stretch marks wanted

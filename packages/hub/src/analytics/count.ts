@@ -35,6 +35,8 @@ import { dayOf, timeZone } from '../day.ts';
 import { NOT_WORK } from '../forecast/not-work.ts';
 import { countTime, holdDays, TIMED_DAYS } from '../time/count.ts';
 import { feedBound } from '../tracking/feed.ts';
+import { firstAt } from '../models/event-tallies.ts';
+import { eventOf, hourKeys, keyed } from '../models/event-keys.ts';
 
 /** The facts a row may hold. */
 export const FACTS = ['run', 'worked', 'shipped', 'release', 'came-back', 'ask', 'approval', 'spend', 'time', 'commit'] as const;
@@ -51,7 +53,8 @@ const SCOPE = 'coalesce(i.scope, (select w.scope from workspaces w where w.id = 
 const DAY = '(e.at at time zone $4)::date';
 /** Events of the org in the days [$2, $3), the days read in the zone $4. */
 const IN_DAYS = "e.org_id = $1 and e.at >= ($2::date::timestamp at time zone $4) and e.at < ($3::date::timestamp at time zone $4)";
-const ITEM = `from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id`;
+/** The events of the days a count reads, found by the hours they fall in (VAN-3122), with their items and kinds. */
+const ITEM = `from ${keyed('$1', hourKeys('($2::date::timestamp at time zone $4)', '($3::date::timestamp at time zone $4)'), true)} hk ${eventOf('hk', 'e')} join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id`;
 const COLS = 'insert into work_facts (org_id, day, fact, workspace_id, scope, item_id, user_id, agent_id, size, ref, value, unit, kind_id)';
 /** The class the item stood in before the event. */
 const PREV_CLASS = `left join lateral (select p.data ->> 'class' as class from item_events p where p.item_id = e.item_id and p.position < e.position and p.type in ('created', 'moved', 'restated', 'mirrored') and p.data ? 'class' order by p.position desc limit 1) prev on true`;
@@ -148,7 +151,7 @@ export async function refreshFacts(db: Db, orgId: string, opts: { net?: boolean;
     const today = dayOf(now);
     let days: string[];
     if (!mark) {
-      const first = await maybe<{ at: Date | null }>(tx, 'select min(at) as at from item_events where org_id = $1', [orgId]);
+      const first = await maybe<{ at: Date | null }>(tx, `select ${firstAt('$1')} as at`, [orgId]);
       const start = first?.at ? dayOf(first.at) : today;
       days = [];
       for (let d = start; d <= today; d = addDays(d, 1)) days.push(d);

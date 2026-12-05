@@ -16,6 +16,7 @@ import { DELEGATIONS } from './standing.ts';
 import { ROUTINES, routinesFor, routineState, type Routine } from './routine.ts';
 import { actOnRoutine, makeRoutine, readableRoutine, type RoutineInput } from './routine-write.ts';
 import { amountText, reachedText, standings } from './budget.ts';
+import { acts } from '../models/agent-acts.ts';
 
 const labels = async (db: Db, ids: readonly string[]): Promise<Map<string, string>> => personLabels(db, ids);
 
@@ -82,10 +83,10 @@ export async function routineRuns(ctx: AppContext, p: Principal, n: number): Pro
   const { routine: r } = await readableRoutine(ctx, p, n);
   const rows = await ctx.db.query<{ run: string; at: Date; cause: Record<string, string>; keys: string[] | null; held: string | null; ended: string | null; events: number | null; amount: string | null; currency: string | null; tokens: string | null }>(
     `select f.run, f.at, f.cause, (select array_agg(i.key order by i.key) from items i where i.id = any(f.items)) as keys, f.held, r.ended, r.events,
-            (select sum((e.data -> 'run' -> 'cost' ->> 'amount')::numeric) from item_events e where e.org_id = f.org_id and e.run = f.run and e.type = 'ran') as amount,
-            (select max(e.data -> 'run' -> 'cost' ->> 'currency') from item_events e where e.org_id = f.org_id and e.run = f.run and e.type = 'ran') as currency,
-            (select sum((e.data -> 'run' -> 'cost' ->> 'tokens')::numeric) from item_events e where e.org_id = f.org_id and e.run = f.run and e.type = 'ran') as tokens
-       from routine_fires f left join runs r on r.org_id = f.org_id and r.id = f.run where f.routine_id = $1 order by f.at desc limit ${RUNS_PAGE}`,
+            c.amount, c.currency, c.tokens
+       from routine_fires f left join runs r on r.org_id = f.org_id and r.id = f.run
+            left join lateral (select sum(a.amount) as amount, max(a.currency) as currency, sum(a.tokens) as tokens from ${acts('f.org_id')} a where a.run = f.run and a.type = 'ran') c on true
+      where f.routine_id = $1 order by f.at desc limit ${RUNS_PAGE}`,
     [r.id],
   );
   if (!rows.length) return [`${ROUTINES}/${n} has not fired yet`];

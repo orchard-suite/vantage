@@ -5,14 +5,18 @@
  * taken back counts nothing.
  */
 import type { Db } from '../db/db.ts';
+import { eventOf, keyed } from '../models/event-keys.ts';
 
 const COLS = 'insert into work_facts (org_id, day, fact, workspace_id, scope, item_id, user_id, agent_id, size, ref, value, unit, kind_id)';
 const SCOPE = 'coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id))';
 
+/** The keys of the time entries that name each day in [$2, $3). */
+const TIMED_ON = "array(select 'timed-day:' || to_char(d, 'YYYY-MM-DD') from generate_series($2::text::date, $3::text::date - 1, interval '1 day') d)";
+
 /** Time on items in the days [$2, $3). */
 const ON_ITEMS = `${COLS} select $1, (t.data ->> 'day')::date, 'time', i.workspace_id, ${SCOPE}, i.id, t.data ->> 'userId', null::text, i.labels ->> 'size', i.id, (t.data ->> 'hours')::double precision, 'h', i.kind_id
-  from (select distinct on (e.item_id, e.data ->> 'userId', e.data ->> 'day') e.item_id, e.data from item_events e
-         where e.org_id = $1 and e.type = 'timed' and e.data ->> 'day' >= $2 and e.data ->> 'day' < $3
+  from (select distinct on (e.item_id, e.data ->> 'userId', e.data ->> 'day') e.item_id, e.data from ${keyed('$1', TIMED_ON, true)} dk ${eventOf('dk', 'e')}
+         where e.data ->> 'day' >= $2 and e.data ->> 'day' < $3
          order by e.item_id, e.data ->> 'userId', e.data ->> 'day', e.position desc) t
   join items i on i.id = t.item_id where (t.data ->> 'hours')::double precision > 0`;
 

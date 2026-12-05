@@ -21,6 +21,8 @@ import type { KindDef } from '../tracking/kinds.ts';
 import { inService } from '../in-service.ts';
 import { feedHead } from '../tracking/feed.ts';
 import { EVENT_AT, linesOf, stepTimes } from './steps.ts';
+import { eventOf, keyed } from '../models/event-keys.ts';
+import { firstAt } from '../models/event-tallies.ts';
 
 
 const ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base', '')";
@@ -34,10 +36,10 @@ const ownerKeyOf = (kind: string | null, id: string | null): string | null => (k
 /** The logs of the work items that finished in the window, for flow. */
 export async function flowLogs(db: Db, orgId: string, now: Date, days = FLOW_WINDOW_DAYS): Promise<ItemLog[]> {
   const rows = await db.query<{ item_id: string; key: string; prefix: string; owner_kind: string | null; owner_id: string | null; size: string | null; labels: unknown; type: FlowEvent['type']; at: Date; class: FlowEvent['class'] | null; agent: string | null }>(
-    `with fin as (select distinct e.item_id from item_events e where e.org_id = $1 and e.type = 'moved' and e.data ->> 'class' = 'done' and ${AT} > $2)
+    `with fin as (select distinct e.item_id from ${keyed('$1', "'done'")} d ${eventOf('d', 'e')} where d.at > $2 and ${AT} > $2)
      select e.item_id, i.key, k.prefix, i.owner_kind, i.owner_id, i.labels ->> 'size' as size, k.definition -> 'labels' as labels, e.type, ${AT} as at, e.data ->> 'class' as class, e.data ->> 'agentId' as agent
-       from item_events e join fin on fin.item_id = e.item_id join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
-      where e.type in ('created', 'moved', 'claimed') and ${WORK} and ${inService('i.workspace_id')} order by e.item_id, e.position`,
+       from fin cross join lateral (select * from item_events x where x.item_id = fin.item_id and x.type in ('created', 'moved', 'claimed')) e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
+      where ${WORK} and ${inService('i.workspace_id')} order by e.item_id, e.position`,
     [orgId, new Date(now.getTime() - days * DAY)],
   );
   const out = new Map<string, ItemLog & { events: FlowEvent[] }>();
@@ -58,7 +60,7 @@ export async function flowLogs(db: Db, orgId: string, now: Date, days = FLOW_WIN
  * not ninety days with most of them empty.
  */
 export async function flowDays(db: Db, orgId: string, now: Date, days = FLOW_WINDOW_DAYS): Promise<number> {
-  const first = await maybe<{ at: Date | null }>(db, 'select min(at) as at from item_events where org_id = $1', [orgId]);
+  const first = await maybe<{ at: Date | null }>(db, `select ${firstAt('$1')} as at`, [orgId]);
   if (!first?.at) return days;
   return Math.min(days, Math.max(1, Math.ceil((now.getTime() - new Date(first.at).getTime()) / DAY)));
 }

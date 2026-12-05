@@ -24,6 +24,7 @@ import { actorOf } from './write.ts';
 import { noticeUnfinished } from './notify-items.ts';
 import { newsOf, type RunNews } from '../floor/news.ts';
 import { itemTransaction } from './feed.ts';
+import { keyed } from '../models/event-keys.ts';
 
 /** How often the bridge beats. */
 export const BEAT_SECONDS = 15;
@@ -111,9 +112,10 @@ async function takeBack(ctx: AppContext, p: Principal, run: string, back: string
   const until = (): string => new Date(Date.now() + CLAIM_MINUTES * 60_000).toISOString();
   // The run was lost and beats again: each claim the pass ended as lost is its own again, unless another run took it.
   const lost = await ctx.db.query<{ id: string; key: string }>(
-    `select distinct i.id, i.key from item_events e join items i on i.id = e.item_id
-      where e.org_id = $1 and e.type = 'released' and e.data ->> 'how' = 'lost' and e.data ->> 'userId' = $3
-        and exists (select 1 from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.data ->> 'run' = $2 and c.position < e.position)
+    `select distinct i.id, i.key from (select distinct k.item_id from ${keyed('$1', "'claim-run:' || $2::text")} k) claimed
+        cross join lateral (select * from item_events r where r.item_id = claimed.item_id and r.type = 'released' and r.data ->> 'how' = 'lost' and r.data ->> 'userId' = $3 offset 0) e
+        join items i on i.id = e.item_id
+      where exists (select 1 from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.data ->> 'run' = $2 and c.position < e.position)
         and not exists (select 1 from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position > e.position and c.data ->> 'run' = $2)
         and e.at > now() - interval '1 day'`,
     [p.orgId, run, p.userId],

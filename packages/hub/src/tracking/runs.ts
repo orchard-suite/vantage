@@ -25,6 +25,7 @@ import type { EventData, RunRecord } from './state.ts';
 import type { HandOut } from './handout.ts';
 import { RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
 import { feedBound } from './feed.ts';
+import { eventOf, keyed } from '../models/event-keys.ts';
 
 /** The most runs one read of a window lists; the answer names the call that reads on. */
 export const RUNS_PAGE = 20;
@@ -230,9 +231,9 @@ export async function runsIn(ctx: AppContext, p: Principal, where: Where, window
   const at = whereSql(where, 1, 6 + vis.params.length);
   const runs = await ctx.dbRead.query<RunRow>(
     `select r.id, r.user_id, r.agent_id, r.started_at, r.last_at, r.events, r.handout from runs r
-      where r.org_id = $1 and (not $5::boolean or r.user_id = $2) and r.id in (select e.run from item_events e join items i on i.id = e.item_id
-        where e.org_id = $1 and e.run is not null and e.at >= $3 and e.at < $4 and e.actor_id is not distinct from (select x.user_id from runs x where x.org_id = $1 and x.id = e.run) and ${at.sql} and ${vis.sql}
-        group by e.run having max(e.at) < $${6 + vis.params.length + at.params.length})
+      where r.org_id = $1 and (not $5::boolean or r.user_id = $2) and r.last_at >= $3
+        and (select max(e.at) from ${keyed('$1', "'run:' || r.id")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id
+              where k.at >= $3 and k.at < $4 and e.actor_id is not distinct from r.user_id and ${at.sql} and ${vis.sql}) < $${6 + vis.params.length + at.params.length}
       order by r.last_at desc limit ${RUNS_PAGE + 1}`,
     [p.orgId, p.userId, window.from, window.to, window.mine, ...vis.params, ...at.params, until],
   );
@@ -241,10 +242,10 @@ export async function runsIn(ctx: AppContext, p: Principal, where: Where, window
   const barAt = whereSql(where, 1, 5 + barVis.params.length);
   const bars = page.length
     ? await ctx.dbRead.query<{ run: string; key: string; title: string; first: Date; last: Date }>(
-        `select e.run, i.key, i.title, min(e.at) as first, max(e.at) as last from item_events e join items i on i.id = e.item_id
-          where e.org_id = $1 and e.run = any($2::text[]) and e.at >= $3 and e.at < $4 and ${barAt.sql} and ${barVis.sql}
+        `select e.run, i.key, i.title, min(e.at) as first, max(e.at) as last from ${keyed('$1', '$2::text[]', true)} k ${eventOf('k', 'e')} join items i on i.id = e.item_id
+          where k.at >= $3 and k.at < $4 and ${barAt.sql} and ${barVis.sql}
           group by e.run, i.key, i.title order by min(e.at)`,
-        [p.orgId, page.map((r) => r.id), window.from, window.to, ...barVis.params, ...barAt.params],
+        [p.orgId, page.map((r) => `run:${r.id}`), window.from, window.to, ...barVis.params, ...barAt.params],
       )
     : [];
   const releases = await releasesOf(ctx, [...new Set(bars.map((b) => b.key))], p.orgId);
@@ -329,25 +330,27 @@ export async function runWhole(ctx: AppContext, p: Principal, id: string, opts: 
   if (!run) throw new HttpError(404, `no run ${id}; runs/<scope> lists the runs in a scope`);
   const vis = visibleWhere(await reachOf(ctx, p), 5);
   const limit = opts.after !== undefined ? RUN_EVENTS_PAGE : RUN_EVENTS;
-  const own = `e.org_id = $1 and e.run = $2 and e.actor_id is not distinct from $3 and ${TIME_SEEN('e', 4)}`;
+  // The run's own events: those it wrote as its own person, found by its key and read by position.
+  const ofRun = `${keyed('$1', "'run:' || $2::text")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id`;
+  const own = `e.actor_id is not distinct from $3 and ${TIME_SEEN('e', 4)}`;
   const seen = await timeSeenBy(ctx.dbRead, readerOf(p));
   // A page stops before the oldest write still open, so the next page never skips an event that commits late (VAN-3120).
   const bound = await feedBound(ctx.db);
   const events = await ctx.dbRead.query<{ position: string; at: Date; key: string; type: EventData['type']; data: EventData; renewals: Renewals | null }>(
-    `select e.position, e.at, i.key, e.type, e.data, ${RENEWALS_SQL('e')} as renewals from item_events e join items i on i.id = e.item_id
+    `select e.position, e.at, i.key, e.type, e.data, ${RENEWALS_SQL('e')} as renewals from ${ofRun}
       where ${own} and ${UNRENEWED_SQL('e')} and ${vis.sql}${opts.after !== undefined ? ` and e.position > ${Number(opts.after)}` : ''} and e.position <= ${bound} order by e.position limit ${limit + 1}`,
     [p.orgId, id, run.user_id, seen, ...vis.params],
   );
-  const counted = await maybe<{ n: string | number }>(ctx.dbRead, `select count(*) as n from item_events e join items i on i.id = e.item_id where ${own} and ${UNRENEWED_SQL('e')} and ${vis.sql}`, [p.orgId, id, run.user_id, seen, ...vis.params]);
+  const counted = await maybe<{ n: string | number }>(ctx.dbRead, `select count(*) as n from ${ofRun} where ${own} and ${UNRENEWED_SQL('e')} and ${vis.sql}`, [p.orgId, id, run.user_id, seen, ...vis.params]);
   if (!Number(counted?.n ?? 0) && !run.handout) throw new HttpError(404, `no run ${id} you can see; runs/<scope> lists the runs in a scope`);
   const worked = await ctx.dbRead.query<{ id: string; key: string; title: string; state: string; class: string; size: string | null; first: Date; claimed: Date | null; ran: RunRecord | null; only_created: boolean }>(
     `select i.id, i.key, i.title, i.state, i.class, i.labels->>'size' as size, min(e.at) as first, min(e.at) filter (where e.type = 'claimed') as claimed,
             (array_agg(e.data->'run' order by e.position desc) filter (where e.type = 'ran'))[1] as ran, bool_and(e.type = 'created') as only_created
-       from item_events e join items i on i.id = e.item_id where ${own} and ${vis.sql}
+       from ${ofRun} where ${own} and ${vis.sql}
       group by i.id, i.key, i.title, i.state, i.class, i.labels->>'size' order by min(e.position)`,
     [p.orgId, id, run.user_id, seen, ...vis.params],
   );
-  const filed = await ctx.dbRead.query<{ key: string; title: string }>(`select i.key, i.title from item_events e join items i on i.id = e.item_id where ${own} and e.type = 'created' and ${vis.sql} order by e.position`, [p.orgId, id, run.user_id, seen, ...vis.params]);
+  const filed = await ctx.dbRead.query<{ key: string; title: string }>(`select i.key, i.title from ${ofRun} where ${own} and e.type = 'created' and ${vis.sql} order by e.position`, [p.orgId, id, run.user_id, seen, ...vis.params]);
   const items = worked.filter((w) => !w.only_created);
   // Shipped is the item's first move into a done state after the run first took it, by anyone: the run itself, or the hub on its proof.
   const shipped = items.length
@@ -398,7 +401,7 @@ export async function runWhole(ctx: AppContext, p: Principal, id: string, opts: 
 async function besideRuns(ctx: AppContext, p: Principal, run: RunRow, within: Where | undefined, mine: boolean): Promise<Pick<RunWhole, 'before' | 'after'>> {
   const vis = visibleWhere(await reachOf(ctx, p), 4);
   const at = within ? whereSql(within, 1, 4 + vis.params.length) : { sql: 'true', params: [] };
-  const seen = `exists (select 1 from item_events e join items i on i.id = e.item_id where e.org_id = r.org_id and e.run = r.id and ${vis.sql} and ${at.sql})`;
+  const seen = `exists (select 1 from ${keyed('r.org_id', "'run:' || r.id")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id where ${vis.sql} and ${at.sql})`;
   const near = async (cmp: '<' | '>', order: 'desc' | 'asc'): Promise<Beside | null> => {
     const r = await maybe<RunRow>(ctx.dbRead, `select r.id, r.user_id, r.agent_id, r.started_at, r.last_at, r.events, r.handout from runs r where r.org_id = $1 and (r.started_at, r.id) ${cmp} ((select x.started_at from runs x where x.org_id = $1 and x.id = $2), $3) and ${seen}${mine ? ` and r.user_id = $${4 + vis.params.length + at.params.length}` : ''} order by r.started_at ${order}, r.id ${order} limit 1`, [p.orgId, run.id, run.id, ...vis.params, ...at.params, ...(mine ? [p.userId] : [])]);
     if (!r) return null;

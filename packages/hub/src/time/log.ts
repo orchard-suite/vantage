@@ -20,6 +20,7 @@ import { timeSetting } from './settings.ts';
 import { recountTime } from './count.ts';
 import { LineFinder, lastPick } from './lines.ts';
 import { maybe } from '../db/db.ts';
+import { eventOf, keyed } from '../models/event-keys.ts';
 
 /** One entry as a person reads and writes it: an item or a category, a day, and hours. */
 export interface Entry {
@@ -46,6 +47,9 @@ export interface Logged extends Entry {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
+/** The keys of a person's (`$2`) time entries on each day in [`$3`, `$4`). */
+const DAY_KEYS = "array(select 'timed:' || $2::text || ':' || to_char(d, 'YYYY-MM-DD') from generate_series($3::text::date, $4::text::date - 1, interval '1 day') d)";
+
 /** The longest note on one day's time; a longer account is a note on the item. */
 export const TIME_NOTE_MAX = 500;
 
@@ -53,8 +57,8 @@ export const TIME_NOTE_MAX = 500;
 export async function entriesOf(ctx: AppContext, orgId: string, userId: string, from: string, to: string): Promise<Logged[]> {
   const items = await ctx.dbRead.query<{ key: string; title: string; scopes: string[]; workspace_id: string; data: { day: string; hours: number; note?: string; line?: string } }>(
     `select * from (select distinct on (e.item_id, e.data ->> 'day') i.key, i.title, array_remove(array[i.scope, w.program, w.scope], null) as scopes, i.workspace_id, e.data
-       from item_events e join items i on i.id = e.item_id join workspaces w on w.id = i.workspace_id
-      where e.org_id = $1 and e.type = 'timed' and e.data ->> 'userId' = $2 and e.data ->> 'day' >= $3 and e.data ->> 'day' < $4
+       from ${keyed('$1', DAY_KEYS, true)} k ${eventOf('k', 'e')} join items i on i.id = e.item_id join workspaces w on w.id = i.workspace_id
+      where e.data ->> 'day' >= $3 and e.data ->> 'day' < $4
       order by e.item_id, e.data ->> 'day', e.position desc) t where (t.data ->> 'hours')::double precision > 0 order by t.data ->> 'day', t.key`,
     [orgId, userId, from, to],
   );

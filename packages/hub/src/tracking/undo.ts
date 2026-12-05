@@ -21,6 +21,7 @@ import { logOf } from './store.ts';
 import { commit, repeat, type Pending, type WriteAnswer } from './write.ts';
 import { replay, type EventData, type ItemState } from './state.ts';
 import { routineOfRun } from './routine.ts';
+import { eventOf, keyed } from '../models/event-keys.ts';
 
 /** The most of a run's changes one undo reverses; the answer names the call for the rest. */
 export const UNDO_MAX = 200;
@@ -161,8 +162,8 @@ interface Item {
 export async function undoPlan(ctx: AppContext, p: Principal, run: string, picked?: readonly number[]): Promise<{ changes: UndoChange[]; items: Map<string, Item>; more: number }> {
   await mayUndo(ctx, p, run);
   const rows = await ctx.db.query<{ position: string; item_id: string; key: string; data: EventData }>(
-    `select e.position, e.item_id, i.key, e.data from item_events e join items i on i.id = e.item_id
-      where e.org_id = $1 and e.run = $2 and not exists (select 1 from undone_events u where u.event_id = e.id) order by e.position desc limit ${UNDO_MAX + 1}`,
+    `select e.position, e.item_id, i.key, e.data from ${keyed('$1', "'run:' || $2::text")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id
+      where not exists (select 1 from undone_events u where u.event_id = e.id) order by e.position desc limit ${UNDO_MAX + 1}`,
     [p.orgId, run],
   );
   const more = Math.max(0, rows.length - UNDO_MAX);

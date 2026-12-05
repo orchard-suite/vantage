@@ -21,6 +21,7 @@ import { NOT_WORK } from '../forecast/not-work.ts';
 import type { AppContext } from '../context.ts';
 import type { LabelValue, LinkRel } from '../tracking/state.ts';
 import { inService } from '../in-service.ts';
+import { acts } from '../models/agent-acts.ts';
 
 export const FACT_KINDS = ['shipped', 'started', 'slipped', 'forecast', 'milestone', 'risk', 'realized', 'decision', 'ask', 'spend'] as const;
 export type FactKind = (typeof FACT_KINDS)[number];
@@ -135,8 +136,8 @@ export async function fillFacts(ctx: AppContext, orgId: string, scope: string, s
   for (const r of asks) out.push({ id: `ask:${r.key}`, kind: 'ask', line: r.root === 'proposal' ? `${r.key} ${t(r.title)} waits for its owner to accept or decline it` : `${r.key} ${t(r.title)} waits for an answer${r.question ? `: ${clip(r.question, 160)}` : ''}`, address: r.root === 'proposal' ? `${r.key}#diff` : `${r.key}#notes` });
 
   const spend = await db.query<{ currency: string; amount: string; runs: number }>(
-    `select e.data -> 'run' -> 'cost' ->> 'currency' as currency, sum((e.data -> 'run' -> 'cost' ->> 'amount')::numeric)::text as amount, count(*)::int as runs
-       from item_events e join items i on i.id = e.item_id where e.org_id = $1 and e.type = 'ran' and e.data -> 'run' ? 'cost' and e.at > $3 and e.at <= $4 and ${IN_SCOPE} group by 1 order by 1`,
+    `select a.currency, sum(a.amount)::text as amount, count(*)::int as runs
+       from ${acts('$1')} a join items i on i.id = a.item_id where a.type = 'ran' and a.priced and a.at > $3 and a.at <= $4 and ${IN_SCOPE} group by 1 order by 1`,
     p,
   );
   for (const s of spend) out.push({ id: `spend:${s.currency}`, kind: 'spend', line: `Runs cost ${Number(s.amount).toFixed(2)} ${s.currency} across ${s.runs} run${s.runs === 1 ? '' : 's'} since ${dayOf(from)}`, address: `scopes/${scope}` });
