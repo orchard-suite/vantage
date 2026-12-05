@@ -46,6 +46,16 @@ export async function send<T = Record<string, unknown>>(method: string, url: str
   return j;
 }
 
+/** Sends a file's bytes as they are and reads the answer; a refusal throws. */
+export async function sendBytes<T>(url: string, bytes: Blob): Promise<T> {
+  const headers: Record<string, string> = { 'content-type': 'application/octet-stream', accept: 'application/json' };
+  if (csrf) headers['x-csrf-token'] = csrf;
+  const r = await fetch(url, { method: 'POST', headers, credentials: 'same-origin', body: bytes });
+  const j = (await r.json().catch(() => ({}))) as T & { error?: string; details?: { say?: string } };
+  if (!r.ok) throw refusal(r.status, j);
+  return j;
+}
+
 /** Reads JSON from the hub; a refusal throws. */
 export async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
   const r = await fetch(url, { headers: { accept: 'application/json' }, credentials: 'same-origin', ...(signal ? { signal } : {}) });

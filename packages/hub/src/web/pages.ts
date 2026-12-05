@@ -40,7 +40,7 @@ import { viewablePeople } from '../auth/view-as.ts';
 import { isMine, spaceName } from './library.ts';
 import { workView } from './work-page.ts';
 import { VIEW_TEXT } from './list/display.ts';
-import { importHtml } from './import-page.ts';
+import { importView } from './import-page.ts';
 import { newView } from './new-page.ts';
 import { allowance } from '../revise/limits.ts';
 import { startExamples, starter, starterPicture } from './starters.ts';
@@ -251,18 +251,9 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.get('/import/:workspace', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
-    const workspace = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const csrf = c.get('csrf');
-    return c.html(importHtml({
-      nonce: c.get('nonce'),
-      ...(csrf ? { csrf } : {}),
-      user: await frameUser(p),
-      workspace,
-      workspaces,
-      documents: await homeDocuments(ctx.dbRead, workspaces, p),
-      agents,
-    }));
+    const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
+    const view = importView(ws, p.userId);
+    return sendPage(ctx, c, { title: `Import into ${view.name}`, place: { kind: 'workspace', slug: ws.slug }, node: 'docs', crumbs: [{ label: view.name, href: `/w/${encodeURIComponent(ws.slug)}` }, { label: 'Import' }], view: { kind: 'import', ...view } });
   });
 
   // A new diagram: the reader's own space unless ?in= names another they edit.
