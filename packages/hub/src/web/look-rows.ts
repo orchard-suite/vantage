@@ -27,6 +27,19 @@ export const ROWS_CSS = `
 .ap-facts dd{margin:0;color:var(--ink2)}
 .ap-why{min-width:0;overflow-wrap:anywhere}
 .ap-why pre{max-width:100%;overflow-x:auto;overflow-wrap:normal}
+.ap-plan{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.ap-n{display:inline-flex;align-items:baseline;gap:5px;padding:3px 10px;border-radius:var(--r-pill);background:var(--sunken);box-shadow:inset 0 0 0 1px var(--line);font-size:var(--fs-s);color:var(--muted)}
+.ap-n b{font:var(--w-strong) var(--fs-m) var(--mono)}
+.ap-n.add{background:var(--ok-bg);color:var(--ok-ink);box-shadow:inset 0 0 0 1px var(--ok-line)}
+.ap-n.move{background:var(--warn-bg);color:var(--warn-ink);box-shadow:inset 0 0 0 1px var(--warn-line)}
+.ap-n.gone{background:var(--bad-bg);color:var(--bad-ink);box-shadow:inset 0 0 0 1px var(--bad-line)}
+.ap-fold>summary{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer;list-style:none;color:var(--accent-ink);font-size:var(--fs-m)}
+.ap-fold>summary::-webkit-details-marker{display:none}
+.ap-fold>summary small{color:var(--faint);font-size:var(--fs-s)}
+.ap-fold[open]>summary svg{transform:rotate(90deg)}
+.ap-body{min-width:0}
+.ap-body pre{max-width:100%;overflow-x:auto;overflow-wrap:normal;padding:10px 12px;border-radius:var(--r-m);background:var(--sunken);box-shadow:inset 0 0 0 1px var(--line);font:400 var(--fs-s)/1.6 var(--mono)}
+.ap-body pre code{padding:0;background:none;font:inherit;white-space:pre}
 .ap-why h2{margin:0 0 6px;font:var(--w-medium) var(--fs-m) var(--font);color:var(--ink2)}
 .ap-acts{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
 .ap-act{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;min-width:0}

@@ -20,6 +20,7 @@ import { askerLine, glyph, lookOf } from './desk-rows.ts';
 import { whyHtml } from './desk-why.ts';
 import { named } from './marks.ts';
 import { bodyHtml } from './decisions-page.ts';
+import { reasonHtml } from './approval-why.ts';
 import type { RunHistory } from '../desk/history.ts';
 import { eventWhat } from '../tracking/event-text.ts';
 import { tookText } from '../tracking/runs-text.ts';
@@ -149,7 +150,7 @@ function body(s: Stage): string {
     case 'approval': {
       const a = s.approval;
       const facts = [...(a.kind ? [['Type', a.kind]] : []), ...(a.requester ? [['Asked by', a.requester]] : []), ...(a.needed ? [['Approvals', `${a.approvedBy.length} of ${a.needed}`]] : []), ...(a.round ? [['Try', String(a.round)]] : [])];
-      return `<dl class="sg-facts">${facts.map(([k, v]) => `<dt>${escapeHtml(k!)}</dt><dd>${escapeHtml(v!)}</dd>`).join('')}</dl>${a.reason ? `<section class="sg-why"><h3>Why</h3><div class="sg-prose">${bodyHtml('desk-ap', a.reason, new Map())}</div></section>` : ''}${s.elsewhere && a.url ? `<p class="sg-meta"><span>To do more, <a class="link" href="${escapeHtml(a.url)}" target="_blank" rel="noopener">open it in ${escapeHtml(a.source)}</a>.</span></p>` : ''}`;
+      return `<dl class="sg-facts">${facts.map(([k, v]) => `<dt>${escapeHtml(k!)}</dt><dd>${escapeHtml(v!)}</dd>`).join('')}</dl>${a.reason ? `<section class="sg-why"><h3>Why</h3><div class="sg-prose">${reasonHtml('desk-ap', a.reason)}</div></section>` : ''}${s.elsewhere && a.url ? `<p class="sg-meta"><span>To do more, <a class="link" href="${escapeHtml(a.url)}" target="_blank" rel="noopener">open it in ${escapeHtml(a.source)}</a>.</span></p>` : ''}`;
     }
     case 'gate': {
       const g = s.gate;

@@ -7,7 +7,7 @@
  * input this page does not draw sends the reader to that system's page.
  */
 import type { Approval, ApprovalAction, ApprovalInput } from '../catalog/ask.ts';
-import { bodyHtml } from './decisions-page.ts';
+import { reasonHtml } from './approval-why.ts';
 import { clockOf } from '../day.ts';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
@@ -53,7 +53,7 @@ export function approvalBody(a: Approval): string {
     ...(a.round && a.round > 1 ? [fact('Round', String(a.round))] : []),
   ].join('');
   // The reason is Markdown, as a record's body is, so it reads in a record body's styles: a plan the system fences as code shows in a box of its own.
-  const reason = a.reason ? `<section class="ap-why" aria-label="Why it was asked"><h2>Why it was asked</h2><div class="dec-body">${bodyHtml('ap-why', a.reason, new Map())}</div></section>` : '';
+  const reason = a.reason ? `<section class="ap-why" aria-label="Why it was asked"><h2>Why it was asked</h2><div class="dec-body">${reasonHtml('ap-why', a.reason)}</div></section>` : '';
   const acts = a.actions.map((act, i) => actForm(a, act, i, i === 0)).filter(Boolean);
   const decide = acts.length
     ? `<div class="work-actions ap-acts" aria-label="Decide">${acts.join('')}<p class="work-error" role="alert" hidden></p><p class="ap-hint">You act as yourself. ${escapeHtml(a.source)} decides by its own rules.</p></div>`

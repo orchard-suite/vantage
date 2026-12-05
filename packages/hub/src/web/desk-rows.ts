@@ -163,5 +163,5 @@ export function deskHead(d: Desk, tab: DeskTab): string {
   const mix = n ? `<div class="dq-mix" aria-hidden="true">${LANES.filter((l) => d.counts[l]).map((l) => `<i class="mx-${l}" style="flex-grow:${d.counts[l]}"></i>`).join('')}</div>` : '';
   const pressed = (t: DeskTab): string => (tab === t || (t === 'all' && tab === 'mentioned') ? ' aria-current="page"' : '');
   const tabs = `<nav class="dq-tabs" aria-label="What waits on you"><a href="/"${pressed('all')}>All</a>${LANES.map((l) => `<a class="tb-${l}" href="${deskHref(l)}"${pressed(l)}><i></i><b data-count="${l}">${d.counts[l]}</b>${LANE_WORD[l].toLowerCase()}</a>`).join('')}</nav>`;
-  return `<header class="dq-head"><p class="dq-eye">Desk</p><h1>${title}</h1>${mix}${tabs}</header>`;
+  return `<header class="dq-head"><h1>${title}</h1>${mix}${tabs}</header>`;
 }
