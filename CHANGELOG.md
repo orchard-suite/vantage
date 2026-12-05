@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.196.0](https://github.com/orchard-suite/vantage/compare/v4.195.0...v4.196.0) (2026-12-05)
+
+### Features
+
+* **vantage:** count refused agent calls by reason ([c20d078](https://github.com/orchard-suite/vantage/commit/c20d07886a6b06edb749fb0e201ca6e9a3ca19a8))
+
 ## [4.195.0](https://github.com/orchard-suite/vantage/compare/v4.194.2...v4.195.0) (2026-12-05)
 
 ### Features
