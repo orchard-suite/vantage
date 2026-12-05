@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.170.0](https://github.com/orchard-suite/vantage/compare/v4.169.1...v4.170.0) (2026-12-05)
+
+### Features
+
+* **vantage:** publish a public bundle as a site ([61e9ecf](https://github.com/orchard-suite/vantage/commit/61e9ecfdb317ca34e35c6285fdee37177d9dc796))
+
+### Bug Fixes
+
+* **vantage:** timesheet test holds on any weekday ([a50736e](https://github.com/orchard-suite/vantage/commit/a50736e61ec5e4d3e54caa9864bc537a65fc9b24))
+
 ## [4.169.1](https://github.com/orchard-suite/vantage/compare/v4.169.0...v4.169.1) (2026-12-04)
 
 ### Bug Fixes
