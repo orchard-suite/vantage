@@ -22,6 +22,7 @@ import type { ApprovalModel } from './approval-model.ts';
 import type { PlanModel } from './item-tree.ts';
 import type { GoalsModel } from './goal-view.ts';
 import type { StyleBuilderModel } from './style-builder.ts';
+import type { TimeModel } from './time-model.ts';
 
 export type View =
   | ({ readonly kind: 'search' } & SearchModel)
@@ -41,7 +42,8 @@ export type View =
   | { readonly kind: 'approval'; readonly approval: ApprovalModel }
   | ({ readonly kind: 'plan' } & PlanModel)
   | ({ readonly kind: 'goals' } & GoalsModel)
-  | ({ readonly kind: 'style' } & StyleBuilderModel);
+  | ({ readonly kind: 'style' } & StyleBuilderModel)
+  | ({ readonly kind: 'time' } & TimeModel);
 
 export type ViewKind = View['kind'];
 export type ViewOf<K extends ViewKind> = Extract<View, { readonly kind: K }>;

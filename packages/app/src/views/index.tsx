@@ -24,6 +24,7 @@ import { ApprovalView } from './approval.tsx';
 import { PlanView } from './plan.tsx';
 import { GoalsView } from './goals.tsx';
 import { StyleBuilder } from './style-builder.tsx';
+import { TimeView } from './time.tsx';
 
 type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };
 
@@ -47,6 +48,7 @@ const VIEWS: Views = {
   plan: PlanView,
   goals: GoalsView,
   style: StyleBuilder,
+  time: TimeView,
 };
 
 /** The page's own body, under the frame. */
