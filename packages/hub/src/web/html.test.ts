@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { snippetHtml, updatedLabel } from './html.ts';
+import { snippetHtml } from './html.ts';
+import { updatedLabel } from '../day.ts';
 import { homeHtml, type HomeModel } from './home.ts';
 import { kitHtml } from './kit.ts';
 import { testApp } from '../testing.ts';

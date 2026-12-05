@@ -1,9 +1,8 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
 import { testApp, SAMPLE_YAML, type TestApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
-import pkg from '../../../../package.json';
 import { replacedBy } from './library-routes.ts';
-import { libraryHref, libraryQuery } from './library-page.ts';
+import { libraryHref, libraryQuery } from './library-model.ts';
 import { prose } from './search-page.ts';
 import { PAGE_HEADER } from './app-paths.ts';
 import type { PageModel } from './app-page.ts';
@@ -40,23 +39,19 @@ beforeAll(async () => {
 });
 
 describe('the Library', () => {
-  test('lists every document by space as cards with their form, owner, and picture once drawn', async () => {
-    const before = await page('/library');
-    expect(before).toContain('Rendering');
+  test('lists every document with its space, form, owner, and picture once drawn', async () => {
+    const before = await model<'library'>('/library');
+    expect(before.view.documents.some((d) => !d.rendered)).toBe(true);
     await createWorker(t.ctx).drain();
-    const html = await page('/library');
-    expect(html).toContain('data-rail="library" aria-current="page"');
-    expect(html).toContain(`href="/w/${mine}/sample"`);
-    expect(html).toContain(`src="/w/${mine}/sample/thumb.svg"`);
-    expect(html).toContain('Your space');
-    expect(html).toContain('Harbor');
-    expect(html).toMatch(/All 4/);
-    expect(html).toContain('Deck 1');
-    expect(html).toContain('1 slide');
-    expect(html).toContain('1 page');
-    expect(html).toContain(`Vantage ${pkg.version}`);
-    // Your own space comes first.
-    expect(html.indexOf('aria-label="Your space"')).toBeLessThan(html.indexOf('aria-label="Harbor"'));
+    const m = await model<'library'>('/library');
+    expect(m.place).toEqual({ kind: 'library' });
+    const docs = m.view.documents;
+    expect(docs.find((d) => d.space === mine && d.slug === 'sample')).toMatchObject({ form: 'diagram', thumb: true, rendered: true, deletable: true });
+    expect(docs.find((d) => d.slug === 'talk')).toMatchObject({ form: 'deck', held: '1 slide' });
+    expect(docs.find((d) => d.slug === 'notes')).toMatchObject({ form: 'pages', held: '1 page' });
+    expect(docs).toHaveLength(4);
+    expect(m.view.spaces.find((s) => s.slug === mine)).toMatchObject({ name: 'Your space', mine: true, own: true, author: true });
+    expect(m.view.spaces.find((s) => s.name === 'Harbor')).toMatchObject({ mine: false, own: false });
     const thumb = async (doc: string): Promise<string> => page(`/w/${mine}/${doc}/thumb.svg`);
     expect(await thumb('notes')).toContain('>Notes</text>');
     expect(await thumb('talk')).toContain('viewBox="0 0 1920 1080"');
@@ -64,38 +59,30 @@ describe('the Library', () => {
     expect((await t.app.request('/library')).status).toBe(401);
   });
 
-  test('narrows by kind, space, owner, starred, and shared with me, and switches to rows', async () => {
-    const decks = await page('/library?kind=deck');
-    expect(decks).toContain(`href="/w/${mine}/talk"`);
-    expect(decks).not.toContain(`href="/w/${mine}/sample"`);
-    const shared = await page('/library?show=shared');
-    expect(shared).toContain('Harbor map');
-    expect(shared).not.toContain(`href="/w/${mine}/sample"`);
-    expect(await page('/library?show=starred')).toContain('No starred documents here.');
+  test('reads its filters from the address, and a star from the reader', async () => {
+    const decks = await model<'library'>('/library?kind=deck&layout=list&sort=name&show=starred');
+    expect(decks.view.query).toEqual({ kind: 'deck', show: 'starred', sort: 'name', layout: 'list' });
+    expect(decks.title).toBe('Starred');
+    expect(decks.place).toEqual({ kind: 'starred' });
+    expect((await model<'library'>('/library?show=shared')).place).toEqual({ kind: 'shared' });
     const id = ((await t.json(`/api/v1/workspaces/${mine}/documents/sample`, { headers: me.headers })).body as { id: string }).id;
     expect((await t.app.request(`/api/v1/documents/${id}/star`, { method: 'PUT', headers: me.headers })).status).toBe(204);
-    const starred = await page('/library?show=starred');
-    expect(starred).toContain(`href="/w/${mine}/sample"`);
-    expect(starred).not.toContain(`href="/w/${mine}/talk"`);
+    expect((await model<'library'>('/library')).view.documents.find((d) => d.id === id)?.starred).toBe(true);
     // One star: the starred document sits in Starred in the Spaces panel too.
-    expect(await page('/library')).toMatch(/aria-label="Starred documents"><a class="nv" href="\/w\/[^"]+\/sample">/);
-    const rows = await page('/library?layout=list&sort=name');
-    expect(rows).toContain('class="lr"');
-    expect(rows.indexOf('>Harbor map<')).toBeGreaterThan(0);
-    expect(await page('/library?owner=nobody-at-all')).toContain('Nothing matches these filters.');
+    const frame = (await t.json('/api/app/frame', { headers: me.headers })).body as unknown as FrameModel;
+    expect(JSON.stringify(frame.shell.starred)).toContain('sample');
   });
 
-  test('narrowed to a space it is that space\'s Docs, with its folders, export, and import', async () => {
+  test('narrowed to a space it is that space\'s Docs, with its folders', async () => {
     const made = await t.json(`/api/v1/workspaces/${mine}/folders`, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Networks' }) });
     const folder = made.body['id'] as string;
-    const html = await page(`/library?space=${mine}`);
-    expect(html).toMatch(/href="\/library\?space=[^"]+" aria-current="page">.*?<span class="t">Docs<\/span>/);
-    expect(html).toContain(`href="/library?space=${mine}&amp;folder=${folder}"`);
-    expect(html).toContain(`/api/v1/workspaces/${mine}/export`);
-    expect(html).toContain(`href="/import/${mine}"`);
-    expect(html).toContain('New folder');
-    expect(html).not.toContain('Harbor map');
-    expect(await page(`/library?space=${mine}&folder=${folder}`)).toContain('Nothing matches these filters.');
+    const m = await model<'library'>(`/library?space=${mine}`);
+    expect(m.place).toEqual({ kind: 'workspace', slug: mine });
+    expect(m.node).toBe('docs');
+    expect(m.crumbs).toEqual([{ label: 'Docs' }]);
+    expect(m.view.folders?.map((f) => [f.id, f.name, f.count])).toEqual([[folder, 'Networks', 0]]);
+    expect(m.view.bundles).toEqual([]);
+    expect((await model<'library'>(`/library?space=${mine}&folder=${folder}`)).view.query.folder).toBe(folder);
   });
 
   test('sends the old addresses on: All documents, Starred, Shared, the home search, and a space\'s Documents tab', async () => {

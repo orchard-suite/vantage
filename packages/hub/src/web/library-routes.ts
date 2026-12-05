@@ -14,13 +14,13 @@ import { memberWorkspaces } from '../authz.ts';
 import { notFound, unauthorized } from '../http.ts';
 import { BUNDLE_SCRIPT, bundleHtml, bundleModel, libraryBundles } from './bundle-page.ts';
 import { appPage, type FramePlace } from './frame.ts';
-import { FORM_ICON } from './shell-panel.ts';
 import { frameWorkspaces, type HomeUser } from './home.ts';
 import { homeDocuments } from './home-data.ts';
 import { workspaceFolders } from './workspace-data.ts';
 import { favoriteList } from '../favorites/list.ts';
 import { LIBRARY_SCRIPT } from './library.ts';
-import { LIBRARY_PAGE_SCRIPT, libraryBody, libraryQuery } from './library-page.ts';
+import { libraryModel } from './library-page.ts';
+import { libraryQuery, libraryTitle } from './library-model.ts';
 import { searchRows } from './search-page.ts';
 import { searchFilter } from './search-model.ts';
 import { sendPage } from './app-page.ts';
@@ -74,15 +74,13 @@ export function libraryRoutes(ctx: AppContext, frameUser: FrameUserOf, agents: A
     const user = await frameUser(p);
     const starredSpaces = user.favorites ? favoriteList(user.favorites, new Set(workspaces.map((w) => w.slug))).map((f) => f.slug) : [];
     const bundles = here ? [] : await libraryBundles(ctx, p);
-    const { title, body } = libraryBody({ userId: p.userId, admin: p.admin, workspaces, documents, query, nav: user.shell!, starredSpaces, ...(folders ? { folders } : {}), bundles, now: Date.now() });
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
-    const csrf = c.get('csrf');
+    const model = libraryModel({ userId: p.userId, admin: p.admin, workspaces, documents, query, nav: user.shell!, starredSpaces, ...(folders ? { folders } : {}), bundles });
+    const title = libraryTitle(query, here ? model.spaces.find((s) => s.slug === here.slug) : undefined);
     ctx.log.debug('library.render', { userId: p.userId, documents: documents.length, kind: query.kind ?? null, space: query.space ?? null, show: query.show ?? null });
-    // Narrowed to one space, the Library is that space's Docs: the panel keeps the space open with its Docs tree lit.
+    // Narrowed to one space, the Library is that space's Docs: the panel keeps the space open with its Docs row lit.
     const place: FramePlace = here ? { kind: 'workspace', slug: here.slug } : query.show === 'starred' ? { kind: 'starred' } : query.show === 'shared' ? { kind: 'shared' } : { kind: 'library' };
-    const docs = here ? documents.filter((d) => d.workspaceId === here.id && d.form !== 'kind').map((d) => ({ slug: d.slug, name: d.name, icon: FORM_ICON[d.form] })) : undefined;
     const crumbs = here ? [{ label: 'Docs' }] : [{ label: 'Library', href: '/library' }, ...(title !== 'Library' ? [{ label: title }] : [])];
-    return c.html(appPage({ title, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user, workspaces: spaces, sharedCount: shared, starredCount: starred, place, ...(here ? { node: 'docs' as const } : {}), ...(docs ? { docs } : {}), agents, crumbs, body }, LIBRARY_SCRIPT + LIBRARY_PAGE_SCRIPT));
+    return sendPage(ctx, c, { title, place, ...(here ? { node: 'docs' as const } : {}), crumbs, view: { kind: 'library', ...model } });
   });
 
   // A bundle's page (VAN-3049): what it holds, who reads it, and the reader's acts. The Library lists every bundle.

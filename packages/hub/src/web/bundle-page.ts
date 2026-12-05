@@ -18,18 +18,11 @@ import { calendarDay, dayOf } from '../day.ts';
 import { sharedItems } from '../bundles/items.ts';
 import { siteStates, type SiteState } from '../bundles/site-acts.ts';
 import { holdsOf, type Hold } from '../publishing/site-holds.ts';
+import { STANDING_WORDS, bundleHref, type BundleCard, type BundleStanding } from '../bundles/cards.ts';
+
+export { bundleHref, type BundleCard, type BundleStanding } from '../bundles/cards.ts';
 
 /** Where a person stands with a bundle. */
-export type BundleStanding = 'steward' | 'joined' | 'reader' | 'asked' | 'outside';
-
-export interface BundleCard {
-  readonly slug: string;
-  readonly name: string;
-  readonly line: string;
-  readonly standing: BundleStanding;
-  readonly public: boolean;
-}
-
 export interface BundleModel {
   readonly b: BundleRow;
   readonly standing: BundleStanding;
@@ -48,7 +41,6 @@ export interface BundleModel {
   readonly holds: readonly Hold[];
 }
 
-export const bundleHref = (slug: string): string => `/bundles/${encodeURIComponent(slug)}`;
 
 
 async function mine(ctx: AppContext, p: Principal, bundleIds: readonly string[]): Promise<Map<string, Set<string>>> {
@@ -122,7 +114,6 @@ export async function bundleModel(ctx: AppContext, p: Principal, slug: string): 
   };
 }
 
-const STANDING_WORDS: Record<BundleStanding, string> = { steward: 'You steward it', joined: 'Joined', reader: 'You may read it', asked: 'Asked to join', outside: 'Ask to read it' };
 
 /** The Library's strip of bundles; nothing when there are none. */
 export function bundleStrip(cards: readonly BundleCard[]): string {

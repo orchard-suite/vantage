@@ -8,7 +8,8 @@ import { ownSpace } from '../areas/area.ts';
 import { AREA_NAME } from '../areas/words.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { HomeDocument } from './home-data.ts';
-import { escapeHtml, updatedLabel } from './html.ts';
+import { escapeHtml } from './html.ts';
+import { updatedLabel } from '../day.ts';
 import { ico } from './icons.ts';
 
 export type Sort = 'recent' | 'name';

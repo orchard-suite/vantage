@@ -6,10 +6,12 @@
 import type { ComponentType } from 'react';
 import type { View, ViewKind, ViewOf } from '../../../hub/src/web/views.ts';
 import { SearchView } from './search.tsx';
+import { LibraryView } from './library.tsx';
 
 type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };
 
 const VIEWS: Views = {
+  library: LibraryView,
   search: SearchView,
 };
 
