@@ -6,7 +6,7 @@
  */
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
-import { JOBS_CHANNEL } from '../worker/jobs.ts';
+import { wakeWorkers } from '../worker/jobs.ts';
 
 /** How long after the first item event a fire waits, so a burst is one run. */
 export const ITEM_QUIET_MINUTES = 5;
@@ -26,7 +26,7 @@ export async function queueStalePass(db: Db, orgId: string): Promise<void> {
      on conflict do nothing returning id`,
     [randomId(), orgId, stalePassKey(orgId), ITEM_QUIET_MINUTES],
   );
-  if (rows.length) await db.notify(JOBS_CHANNEL, rows[0]!.id);
+  if (rows.length) await wakeWorkers(db);
 }
 
 /** What one change left stale, as a run's trigger names it. */

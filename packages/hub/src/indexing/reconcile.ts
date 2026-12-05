@@ -150,5 +150,5 @@ export async function queueReconcile(ctx: AppContext, orgId: string, by: { reado
 
 /** The last pass of an organization, as its job says it ended, or undefined when none ran. */
 export async function lastReconcile(ctx: AppContext, orgId: string): Promise<{ id: string; state: string; attempts: number; at: Date; error: string | null } | undefined> {
-  return (await ctx.db.query<{ id: string; state: string; attempts: number; at: Date; error: string | null }>("select id, state, attempts, updated_at as at, last_error as error from jobs where org_id = $1 and kind = 'index-reconcile' order by created_at desc limit 1", [orgId]))[0];
+  return (await ctx.db.query<{ id: string; state: string; attempts: number; at: Date; error: string | null }>("select id, state, attempts, updated_at as at, last_error as error from all_jobs where org_id = $1 and kind = 'index-reconcile' order by created_at desc limit 1", [orgId]))[0];
 }

@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { AggregationTemporality, InMemoryMetricExporter, MeterProvider, PeriodicExportingMetricReader, type GaugeMetricData } from '@opentelemetry/sdk-metrics';
 import { fixtureIndexTarget } from '@vantage/publish';
-import { testApp } from '../testing.ts';
+import { endJobs, testApp } from '../testing.ts';
 import { observeIndex } from '../metrics.ts';
 import { scheduleDue } from '../worker/schedule.ts';
 import { runIndex } from './feed.ts';
@@ -81,14 +81,14 @@ describe('the nightly pass over the index (VAN-3084)', () => {
     const on = await seeded({ INDEX_TARGET: 'fixture', INDEX_RECONCILE_CRON: '30 2,14 * * *' });
     await scheduleDue(on.t.ctx, at);
     await scheduleDue(on.t.ctx, new Date(at.getTime() + 10_000));
-    expect((await on.t.ctx.db.query("select 1 from jobs where kind = 'index-reconcile'")).length).toBe(1);
+    expect((await on.t.ctx.db.query("select 1 from all_jobs where kind = 'index-reconcile'")).length).toBe(1);
     // The same day's second minute is a pass of its own once the first is done.
-    await on.t.ctx.db.query("update jobs set state = 'done' where kind = 'index-reconcile'");
+    await endJobs(on.t.ctx.db, "kind = 'index-reconcile'");
     await scheduleDue(on.t.ctx, new Date('2026-12-02T14:30:00Z'));
-    expect((await on.t.ctx.db.query("select 1 from jobs where kind = 'index-reconcile'")).length).toBe(2);
+    expect((await on.t.ctx.db.query("select 1 from all_jobs where kind = 'index-reconcile'")).length).toBe(2);
     const off = await seeded({ INDEX_RECONCILE_CRON: '30 2 * * *' });
     await scheduleDue(off.t.ctx, at);
-    expect((await off.t.ctx.db.query("select 1 from jobs where kind = 'index-reconcile'")).length).toBe(0);
+    expect((await off.t.ctx.db.query("select 1 from all_jobs where kind = 'index-reconcile'")).length).toBe(0);
     expect((await off.check()).status).toBe('off');
   });
 
@@ -160,7 +160,7 @@ describe('the nightly pass over the index (VAN-3084)', () => {
     const first = await hub.call('vantage_index', { run: true });
     expect(first).toMatch(/^queued the pass as job [\w-]+;/);
     expect(await hub.call('vantage_index', { run: true })).toContain('a pass already waits');
-    expect((await s.t.ctx.db.query("select 1 from jobs where kind = 'index-reconcile'")).length).toBe(1);
+    expect((await s.t.ctx.db.query("select 1 from all_jobs where kind = 'index-reconcile'")).length).toBe(1);
     expect((await lastReconcile(s.t.ctx, s.orgId))?.state).toBe('queued');
     const dee = await agent(s.t, (await s.t.bearer('dee')).headers, '?tools=all');
     expect((await dee.attempt('vantage_index', { run: true })).isError).toBe(true);

@@ -101,7 +101,7 @@ describe('stale-reference cards for a person', () => {
     // An admin runs the detectors now, as the nightly net runs them.
     const run = await t.json('/api/v1/admin/insights/run', { method: 'POST', headers: ada.headers });
     expect(run.status).toBe(202);
-    expect((await t.ctx.db.query<{ payload: { by: string } }>('select payload from jobs where id = $1', [run.body['job']]))[0]!.payload.by).toBe('net');
+    expect((await t.ctx.db.query<{ payload: { by: string } }>('select payload from all_jobs where id = $1', [run.body['job']]))[0]!.payload.by).toBe('net');
     await t.ctx.db.close();
   }, 30_000);
 });

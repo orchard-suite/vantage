@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { testContext } from '../testing.ts';
+import { endJobs, testContext } from '../testing.ts';
 import type { AppContext } from '../context.ts';
-import { claim, enqueue, enqueueDraw, fail, finish, jobById, reclaimExpired } from './jobs.ts';
+import { claim, enqueue, enqueueDraw, fail, finish, jobById, JOBS_CHANNEL, listJobs, reclaimExpired } from './jobs.ts';
 import { createWorker } from './loop.ts';
 import { runGc } from './gc.ts';
 import { JobLog } from './jobs.ts';
@@ -133,7 +133,7 @@ describe('job queue', () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(gate.started()).toBe(3);
     gate.release();
-    await until(async () => (await ctx.db.query<{ n: string }>("select count(*)::text as n from jobs where kind = 'drop-files' and state = 'done'"))[0]!.n === '5');
+    await until(async () => (await ctx.db.query<{ n: string }>("select count(*)::text as n from all_jobs where kind = 'drop-files' and state = 'done'"))[0]!.n === '5');
     expect(gate.peak()).toBe(3);
     await worker.stop();
   });
@@ -147,7 +147,7 @@ describe('job queue', () => {
     const real = ctx.db.query.bind(ctx.db);
     // The job fails, and the database is gone by the time the worker records it.
     ctx.db.query = (async (text: string, params?: readonly unknown[]) => {
-      if (text.startsWith('update jobs set state = $2')) throw Object.assign(new Error('write CONNECTION_CLOSED db:5432'), { code: 'CONNECTION_CLOSED' });
+      if (text.startsWith("update jobs set state = 'queued'")) throw Object.assign(new Error('write CONNECTION_CLOSED db:5432'), { code: 'CONNECTION_CLOSED' });
       return real(text, params);
     }) as typeof ctx.db.query;
     expect(await createWorker(ctx).tick()).toBe(true);
@@ -172,12 +172,42 @@ describe('job queue', () => {
     const old = (await enqueue(ctx.db, { orgId: ORG, kind: 'render', payload: {} }))!;
     const recent = (await enqueue(ctx.db, { orgId: ORG, kind: 'render', payload: {} }))!;
     const waiting = (await enqueue(ctx.db, { orgId: ORG, kind: 'render', payload: {}, runAt: new Date(Date.now() + 3_600_000) }))!;
-    await ctx.db.query("update jobs set state = 'done', updated_at = now() - interval '8 days' where id = $1", [old]);
-    await ctx.db.query("update jobs set state = 'done' where id = $1", [recent]);
+    await endJobs(ctx.db, 'id = $1', [old], { ago: '8 days' });
+    await endJobs(ctx.db, 'id = $1', [recent]);
     const out = await runGc(ctx, ORG, new JobLog());
     expect(out.jobsRemoved).toBe(1);
     expect(await jobById(ctx.db, old)).toBeUndefined();
     expect((await jobById(ctx.db, recent))?.state).toBe('done');
     expect((await jobById(ctx.db, waiting))?.state).toBe('queued');
+  });
+
+  test('a finished job leaves the queue for its history, and a commit that queues many jobs wakes the workers once', async () => {
+    const ctx = await testContext();
+    const id = (await enqueue(ctx.db, { orgId: ORG, kind: 'drop-files', payload: { keys: [] } }))!;
+    expect(await createWorker(ctx).tick()).toBe(true);
+    expect(await ctx.db.query('select id from jobs where id = $1', [id])).toEqual([]);
+    expect(await ctx.db.query('select id, state from job_history where id = $1', [id])).toEqual([{ id, state: 'done' }]);
+    expect((await jobById(ctx.db, id))?.state).toBe('done');
+    // The Load page's recent jobs read live and finished jobs alike, each with its log.
+    expect((await listJobs(ctx.db, ORG)).find((j) => j.id === id)).toMatchObject({ state: 'done', log: [{ message: 'replaced render files removed' }] });
+
+    const heard: string[] = [];
+    const stop = await ctx.db.listen(JOBS_CHANNEL, (p) => heard.push(p));
+    await ctx.db.transaction(async (tx) => {
+      for (let i = 0; i < 5; i++) await enqueue(tx, { orgId: ORG, kind: 'drop-files', payload: { keys: [`k${i}`] } });
+    });
+    await enqueue(ctx.db, { orgId: ORG, kind: 'gc', payload: {} });
+    await until(() => heard.length >= 2);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(heard).toEqual(['due', 'due']);
+    await stop();
+  });
+
+  test('a schedule key stays used after its job is done, so a minute is queued once', async () => {
+    const ctx = await testContext();
+    const key = { orgId: ORG, kind: 'gc' as const, payload: {}, scheduleKey: 'gc:2026-12-05' };
+    expect(await enqueue(ctx.db, key)).toBeDefined();
+    expect(await createWorker(ctx).drain()).toBe(1);
+    expect(await enqueue(ctx.db, key)).toBeUndefined();
   });
 });

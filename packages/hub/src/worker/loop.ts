@@ -205,8 +205,16 @@ export function createWorker(ctx: AppContext): Worker {
     }));
   };
 
-  const tick = async (): Promise<boolean> => {
+  /** Claims one job, and notes how long the claim took (VAN-4002). */
+  const take = async (): Promise<JobRow | undefined> => {
+    const began = performance.now();
     const job = await claim(ctx.db, id);
+    ctx.metrics.jobClaim.record((performance.now() - began) / 1000, { found: !!job });
+    return job;
+  };
+
+  const tick = async (): Promise<boolean> => {
+    const job = await take();
     if (!job) return false;
     await runJob(job);
     return true;
@@ -267,7 +275,7 @@ export function createWorker(ctx: AppContext): Worker {
   /** Claims jobs until the slots are full or the queue is empty. */
   const fill = async (): Promise<void> => {
     while (running && inFlight.size < ctx.config.WORKER_CONCURRENCY) {
-      const job = await claim(ctx.db, id);
+      const job = await take();
       if (!job) return;
       const p = runJob(job).finally(() => {
         inFlight.delete(job.id);

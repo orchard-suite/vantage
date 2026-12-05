@@ -41,7 +41,7 @@ describe('cron', () => {
     expect(first).toMatchObject({ minute: '2026-10-28T03:30', publications: 1, reviews: 0, notices: 0, duplicates: 0, invalid: 1 });
     const second = await scheduleDue(ctx, new Date('2026-10-28T03:30:40Z'));
     expect(second).toMatchObject({ publications: 0, notices: 0, duplicates: 1 });
-    const jobs = await ctx.db.query<{ kind: string; schedule_key: string; payload: Record<string, unknown> }>('select kind, schedule_key, payload from jobs order by kind');
+    const jobs = await ctx.db.query<{ kind: string; payload: Record<string, unknown> }>('select kind, payload from jobs order by kind');
     expect(jobs.map((j) => j.kind)).toEqual(['publication-run']);
     // The due pass runs once a day, on its own schedule's minute in the hub's time zone.
     expect(await scheduleDue(ctx, new Date('2026-10-28T07:00:00Z'))).toMatchObject({ notices: 1 });

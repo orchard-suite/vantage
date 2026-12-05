@@ -77,7 +77,7 @@ describe('publications', () => {
       const event = JSON.parse(sent[0]!.body!) as Record<string, unknown>;
       expect(event).toMatchObject({ kind: 'vantage.publication_failed', title: 'Publication Broken failed', severity: 'warning', labels: { workspace: ws.slug } });
       expect(event['to']).toBeUndefined();
-      const jobs = await t.ctx.db.query<{ state: string; attempts: number }>("select state, attempts from jobs where kind = 'publication-run' order by created_at desc limit 1");
+      const jobs = await t.ctx.db.query<{ state: string; attempts: number }>("select state, attempts from all_jobs where kind = 'publication-run' order by created_at desc limit 1");
       expect(jobs[0]!.state).toBe('failed');
 
       await t.json('/api/v1/secrets/missing-secret', { method: 'PUT', headers: admin.headers, body: JSON.stringify({ value: 'tok' }) });
