@@ -157,9 +157,11 @@ describe('connectors', () => {
     // Drift goes to the person who turned it on, alone, never to the workspace's own route.
     expect(drift).toMatchObject({ kind: 'vantage.drift', severity: 'warning', labels: { workspace: ws.slug }, to: [{ person: 'author@example.com' }] });
     expect(dispatch.calls[0]!.headers['authorization']).toBe('Bearer vantage-token');
-    // The same observations again redraw the document but disagree the same way: no second notice.
+    // The same observations again move nothing the document reads: it is not drawn again, and no second notice goes.
     expect((await pushOnce()).status).toBe(202);
-    expect(await worker.drain()).toBeGreaterThanOrEqual(2);
+    expect(await worker.drain()).toBe(1);
+    const again = (await t.json(`${base}/catalog/runs`, { headers: author.headers })).body['runs'] as { counts: Record<string, number> }[];
+    expect(again[0]!.counts['documentsOverlaid']).toBe(0);
     expect(dispatch.calls.length).toBe(1);
 
     // A change to what it reads takes the approval back; an admin stop holds even after.

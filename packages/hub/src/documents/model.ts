@@ -153,6 +153,33 @@ export function boundSources(docs: readonly Document[]): string[] {
   return [...out].sort();
 }
 
+/** What a document reads of its sources, so a source run redraws it only when what it reads moved (VAN-3123). */
+export interface BindDetail {
+  /** The keys its boxes bind, as `source:id`. */
+  readonly keys: readonly string[];
+  /** The sources an `observe` block draws whole. */
+  readonly observes: readonly string[];
+  /** The sources a deck's data sets read: every run of one redraws it. */
+  readonly decks: readonly string[];
+}
+
+/** What a loaded document and every file it imports read of their sources. */
+export function loadedBindDetail(loaded: Loaded): BindDetail {
+  const docs = loaded.document ? [loaded.document, ...loaded.imported] : [];
+  const keys = new Set<string>();
+  const observes = new Set<string>();
+  const walk = (nodes: readonly NodeOutput[]): void => {
+    for (const n of nodes) {
+      if (n.bind !== undefined) keys.add(n.bind);
+      if (n.observe) observes.add(n.observe.source);
+      if (n.children) walk(n.children);
+    }
+  };
+  for (const d of docs) walk(d.nodes);
+  const decks = new Set(docs.flatMap((d) => deckSources(d.views ?? [])));
+  return { keys: [...keys].sort(), observes: [...observes].sort(), decks: [...decks].sort() };
+}
+
 /** The sources a loaded document and every file it imports draw from. */
 export function loadedSources(loaded: Loaded): string[] {
   return boundSources(loaded.document ? [loaded.document, ...loaded.imported] : []);

@@ -5,12 +5,13 @@
 import { teller } from '../tracking/feed-teller.ts';
 import { kindCounts } from './kind-counts.ts';
 import { desks } from './desk.ts';
+import { insights } from '../insights/queue.ts';
 import type { Meter } from '@opentelemetry/api';
 import type { Db } from '../db/db.ts';
 import { hubMeter } from '../metrics.ts';
 import { lags, type Model } from './model.ts';
 
-export const MODELS: readonly Model[] = [teller, kindCounts, desks];
+export const MODELS: readonly Model[] = [teller, kindCounts, desks, insights];
 
 /** Reports each model's lag behind the feed, and the Desks that wait to be built, read at each export. */
 export function observeModels(db: Db, meter: Meter = hubMeter()): void {

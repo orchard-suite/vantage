@@ -2,7 +2,7 @@
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { once } from '../load/loader.ts';
-import type { ImportMap } from './model.ts';
+import type { BindDetail, ImportMap } from './model.ts';
 import type { DocumentForm } from './form.ts';
 import type { Attachment } from './assets.ts';
 import { accessView, documentShown, type Reader } from '../access/narrowing.ts';
@@ -89,13 +89,21 @@ export async function documentById(db: Db, id: string): Promise<DocumentRow | un
 
 /** Documents in the org whose head version binds to the source. */
 /** Documents of a workspace whose head version reads a connector slug: only a connector's own workspace reads it. */
-export async function documentsBoundTo(db: Db, workspaceId: string, sourceSlug: string): Promise<DocumentRow[]> {
-  return db.query<DocumentRow>(`${DOC} where workspace_id = $1 and bind_sources @> $2::jsonb order by name`, [workspaceId, JSON.stringify([sourceSlug])]);
+/** A document a source run may redraw, with what it reads of its sources. */
+export interface BoundDocument {
+  readonly id: string;
+  /** Null until it is saved or its binds are worked out again: it redraws on any change. */
+  readonly bind_detail: BindDetail | null;
+}
+
+/** Every document of a workspace that draws from this source. */
+export async function documentsBoundTo(db: Db, workspaceId: string, sourceSlug: string): Promise<BoundDocument[]> {
+  return db.query<BoundDocument>('select id, bind_detail from documents where workspace_id = $1 and bind_sources @> $2::jsonb order by name', [workspaceId, JSON.stringify([sourceSlug])]);
 }
 
 /** Every document of a workspace that binds a box to anything: where open items of any connector may land. */
-export async function documentsBindingAny(db: Db, workspaceId: string): Promise<DocumentRow[]> {
-  return db.query<DocumentRow>(`${DOC} where workspace_id = $1 and jsonb_array_length(bind_sources) > 0 order by name`, [workspaceId]);
+export async function documentsBindingAny(db: Db, workspaceId: string): Promise<BoundDocument[]> {
+  return db.query<BoundDocument>('select id, bind_detail from documents where workspace_id = $1 and jsonb_array_length(bind_sources) > 0 order by name', [workspaceId]);
 }
 
 export async function versionById(db: Db, id: string): Promise<VersionRow | undefined> {

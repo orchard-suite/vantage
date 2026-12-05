@@ -2879,7 +2879,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   milestones, work under way, refused standard editions, and what each
   size of a kind took in run records) with fixture
   tests. They run after events, once per burst, and nightly as a net that
-  reports what no event raised. A retired detector is named with why, and
+  reports what no event raised. The insights model reads the item feed
+  from its own bookmark and queues one run for each organization a
+  stretch touched; a write never queues one, and a change off the feed
+  (a decision record) asks for its own. A retired detector is named with why, and
   a full run dismisses what it left open with that reason. A person's
   load is never an insight (VAN-3088).
 - **Load.** A person's open work items, in every workspace in service,
@@ -3249,8 +3252,15 @@ same anchors the page draws).
   to the agent through MCP as a comment thread it can act on.
 - A connector has a slug, unique in its workspace; every observed key is
   `slug:id`, and a document binds to a connector of its own workspace by
-  that prefix. A push queues an overlay for every document of the
-  connector's workspace whose head binds to it; the overlay re-renders the
+  that prefix. A run queues an overlay only for the documents of the
+  connector's workspace whose read of it moved: a box whose bound entity
+  appeared, went, came back, changed a fact or a field, or turned fresh
+  or stale, a box that holds a child that appeared or went, an `observe`
+  block on any change, every box on a change of open items, and a deck's
+  data set on every run. A run that moved nothing a document reads
+  leaves its picture as it is, and many runs before a draw are one draw.
+  Each document keeps what it reads of its sources from its last save,
+  worked out again at start. The overlay re-renders the
   head version in place, dims past the workspace threshold, and stores the
   drift report. An `observe` block may narrow what it draws with `where`
   (facts an entity must carry).

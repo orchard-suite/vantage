@@ -1,6 +1,6 @@
 /** Insights in the hub (VAN-3032): raised to the scope's steward with evidence, told through a notice, never raised twice, not again once dismissed until the facts change, ended by what it became, listed for the program read, filed by an agent, and queued by events with a nightly net. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { settleModels, testApp } from '../testing.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -98,11 +98,16 @@ describe('insights', () => {
     expect(open.rows.map((r) => [r.key, r.severity, r.detector])).toEqual([['INS-2', 'high', 'test-detector'], ['INS-3', 'medium', 'filed by hand'], ['INS-1', 'low', 'test-detector']]);
   });
 
-  test('a write queues a run once for a burst; the nightly net raises what only time shows', async () => {
+  test('the feed queues a run once for a burst, never a write; the nightly net raises what only time shows', async () => {
     const { t, a } = await seeded();
+    const queued = async () => (await t.ctx.db.query<{ n: number }>("select count(*)::int as n from jobs where kind = 'insights' and state = 'queued'"))[0]!.n;
+    await settleModels(t.ctx);
+    await t.ctx.db.query("delete from jobs where kind = 'insights'");
     await put(t.ctx, a, { kind: 'SW', title: 'Pay page' }, 's1');
     await put(t.ctx, a, { kind: 'SW', title: 'Receipts' }, 's2');
-    expect((await t.ctx.db.query<{ n: number }>("select count(*)::int as n from jobs where kind = 'insights' and state = 'queued'"))[0]!.n).toBe(1);
+    expect(await queued()).toBe(0);
+    await settleModels(t.ctx);
+    expect(await queued()).toBe(1);
     await move(t.ctx, a, 'SW-1', { to: 'doing' }, 'g1');
     await t.ctx.db.query("update items set updated_at = now() - interval '20 days' where key = 'SW-1'");
     const r = await runDetectors(t.ctx, a.orgId, 'net', [quietItem]);

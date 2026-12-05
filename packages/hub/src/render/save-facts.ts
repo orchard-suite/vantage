@@ -7,7 +7,7 @@
 import { parseGlossary, type Document, type GlossaryScope, type GlossaryTerm, type Model } from '@vantage/model';
 import { docPages, docText, documentFiles, MapAssetSource, parseDeck, splitAway, type AssetSource } from '@vantage/render';
 import { documentCites, type Cite } from '../decisions/citations.ts';
-import { loadedSources, loadStored, searchText, type ImportMap } from '../documents/model.ts';
+import { loadedBindDetail, loadedSources, loadStored, searchText, type BindDetail, type ImportMap } from '../documents/model.ts';
 import { documentForm, documentParts, type DocumentForm } from '../documents/form.ts';
 import { boxHash, type Part } from '../identity/things.ts';
 
@@ -19,6 +19,8 @@ export interface SaveFacts {
   readonly files: readonly string[] | null;
   /** The sources it draws from, by slug. */
   readonly binds: readonly string[];
+  /** What it reads of those sources, so a run redraws it only when that moved. */
+  readonly bindDetail: BindDetail;
   readonly cites: readonly Cite[];
   /** The document as written, when it defines a kind: registering the kind reads its views. */
   readonly kindDocument?: Document;
@@ -126,6 +128,7 @@ export function saveFacts(yaml: string, imports: ImportMap, files: Readonly<Reco
     searchAfterName: searchText(model, ''),
     files: model ? documentFiles(model, assets) : null,
     binds: loadedSources(loaded),
+    bindDetail: loadedBindDetail(loaded),
     cites: documentCites(model, pages),
     ...(loaded.document?.kind ? { kindDocument: loaded.document } : {}),
     diagnostics: loaded.diagnostics.length,
