@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.190.0](https://github.com/orchard-suite/vantage/compare/v4.189.0...v4.190.0) (2026-12-05)
+
+### Features
+
+* **vantage:** insights and redraws follow the feed ([1d88c6b](https://github.com/orchard-suite/vantage/commit/1d88c6be91143bc88e2b7868bfb23685ad782f42))
+
 ## [4.189.0](https://github.com/orchard-suite/vantage/compare/v4.188.0...v4.189.0) (2026-12-05)
 
 ### Features
