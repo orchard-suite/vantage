@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.207.0](https://github.com/orchard-suite/vantage/compare/v4.206.0...v4.207.0) (2026-12-05)
+
+### Features
+
+* **vantage:** time runs without seconds from claim ([ac91a42](https://github.com/orchard-suite/vantage/commit/ac91a42aad703f7863f42f2b059b686e0f781256))
+
 ## [4.206.0](https://github.com/orchard-suite/vantage/compare/v4.205.0...v4.206.0) (2026-12-05)
 
 ### Features
