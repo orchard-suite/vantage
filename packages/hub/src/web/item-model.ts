@@ -1,0 +1,311 @@
+/**
+ * The page of one tracked item as the app draws it (VAN-5017): the case
+ * file item-page.ts drew, laid out as data. What it is part of, its
+ * header and state with the moves the gate opens to the reader, the
+ * reader's move, what it waits on, its live run, what the work is, its
+ * parts and links, its activity, and its properties in a side column.
+ * Words a helper the browser cannot run would say come laid out here; keys
+ * in prose come as links the hub rendered.
+ */
+import type { AccessibleWorkspace } from '../authz.ts';
+import type { KeyLinks } from '@vantage/model';
+import type { Card } from '../tracking/read.ts';
+import { asksNote, type MoveOption } from '../tracking/gate.ts';
+import type { Waited } from '../forecast/read.ts';
+import { spanText } from '../tracking/dates.ts';
+import { rollupText } from '../tracking/milestone.ts';
+import { dueText } from '../tracking/due.ts';
+import { moneyLine } from '../money/outcome.ts';
+import { evidenceText } from '../tracking/criteria.ts';
+import { dayOf, dayText, whenText } from '../day.ts';
+import type { LinkGroup } from '../tracking/related.ts';
+import type { StaleCard } from '../tracking/footing-read.ts';
+import type { ProposalView } from '../tracking/proposal.ts';
+import type { FloorRun } from '../floor/read.ts';
+import type { RunsPanel } from './item-runs-view.ts';
+import type { DelegationBox } from './item-runs-data.ts';
+import type { Prose } from './desk-stage-model.ts';
+import { bodyHtml, keyedHtml } from './decisions-page.ts';
+import { named } from './marks.ts';
+import { escapeHtml } from './html.ts';
+import { trackerName } from '../tracking/mirrored.ts';
+import { AGENT_LABELS, type InsightActs } from './insight-view.ts';
+import { CHART_NOTE, planHref, type UnknownKind } from './item-tree.ts';
+import type { ItemPageModel } from './item-page.ts';
+import { goalModel, type GoalModel } from './goal-model.ts';
+import { timelineModel, type TimelineModel } from './item-timeline-model.ts';
+import { itemUrl } from './work-views.ts';
+
+export interface KeyRef {
+  readonly key: string;
+  readonly url: string;
+  readonly title: string;
+}
+
+/** A move open to the reader: its words in the state menu, its button, and whether it asks for a note. */
+export interface MoveModel {
+  readonly to: string;
+  readonly label: string;
+  readonly button: string;
+  readonly note: 'none' | 'optional' | 'required';
+}
+
+/** What one property says. */
+export type PropValue =
+  | { readonly kind: 'people'; readonly who: readonly string[]; readonly also?: readonly string[] }
+  | { readonly kind: 'nobody' }
+  | { readonly kind: 'agent'; readonly who: string; readonly words: string }
+  | { readonly kind: 'faces'; readonly who: readonly string[] }
+  | { readonly kind: 'state'; readonly cls: Card['class']; readonly text: string; readonly since: string }
+  | { readonly kind: 'parent'; readonly ref: KeyRef }
+  | { readonly kind: 'text'; readonly text: string; readonly bad?: string }
+  | { readonly kind: 'keyed'; readonly html: string }
+  | { readonly kind: 'code'; readonly text: string; readonly before?: string }
+  | { readonly kind: 'link'; readonly href: string; readonly text: string };
+
+export interface Prop {
+  readonly label: string;
+  readonly value: PropValue;
+}
+
+export interface FrontRow {
+  readonly key: string;
+  readonly href: string;
+  readonly title: string;
+  readonly aside?: string;
+  /** For an open unknown the reader may answer: the state its answer takes it to. */
+  readonly answer?: string;
+}
+
+/** A count past what the page lists, and the read that lists the rest. */
+export interface More {
+  readonly n: number;
+  readonly read: string;
+}
+
+export interface ItemModel {
+  readonly key: string;
+  readonly title: string;
+  readonly cls: Card['class'];
+  readonly api: string;
+  /** Its own page, for its key chip. */
+  readonly href?: string;
+  readonly kind: string;
+  readonly flow?: { readonly href: string; readonly text: string };
+  readonly plan?: string;
+  readonly source?: { readonly said: string; readonly ticket: string; readonly url: string };
+  readonly partOf?: { readonly above: readonly KeyRef[]; readonly parent: KeyRef };
+  readonly state: { readonly text: string; readonly moves: readonly MoveModel[] };
+  readonly owner: string | null;
+  readonly horizon?: string;
+  readonly size?: string;
+  /** Who an agent's live claim is for, when the reader may stop its run. */
+  readonly stops?: string;
+  /** The agent templates the reader may hand it to. */
+  readonly hand: readonly { readonly name: string; readonly title: string; readonly hint: string }[];
+  readonly author: boolean;
+  readonly held: boolean;
+  readonly watching: boolean;
+  /** Its Done when lines not yet met, and a move to done with no note, for the reader's move. */
+  readonly move: { readonly open: readonly string[]; readonly done?: string };
+  readonly agents?: { readonly runs: RunsPanel; readonly floor?: FloorRun };
+  readonly reader: string;
+  readonly me?: string;
+  readonly stale?: StaleCard;
+  readonly waits?: Prose;
+  readonly standing?: { readonly rows: readonly { readonly text: string; readonly repo: string; readonly full: string; readonly sha: string; readonly at: string }[]; readonly barred: readonly { readonly labels: readonly string[]; readonly why: string }[] };
+  readonly proposal?: { readonly view: ProposalView; readonly open: boolean };
+  readonly body?: { readonly kind: 'insight'; readonly lead?: Prose; readonly rest?: Prose; readonly acts?: InsightActs } | { readonly kind: 'work'; readonly prose?: Prose };
+  readonly goal?: GoalModel;
+  readonly criteria?: { readonly words: string; readonly rows: readonly { readonly n: number; readonly text: string; readonly met?: string }[] };
+  readonly parts?: { readonly total: number; readonly done: number; readonly rows: readonly { readonly key: string; readonly url: string; readonly title: string; readonly cls: Card['class']; readonly state: string; readonly owner: string; readonly when: string; readonly setsDate: boolean; readonly away?: string }[]; readonly more?: More; readonly hidden: number; readonly add?: string };
+  /** Plan this: the batch that hands it to the owner's agents to chart. */
+  readonly chart?: Readonly<Record<string, unknown>>;
+  readonly stamp?: { readonly starter: boolean; readonly open: string };
+  readonly steps?: { readonly copies: number; readonly rows: readonly { readonly key: string; readonly href: string; readonly title: string; readonly words: string }[]; readonly hidden: number };
+  readonly frontier?: { readonly groups: readonly { readonly title: string; readonly rows: readonly FrontRow[] }[]; readonly more?: More; readonly hidden: number };
+  readonly unknown?: UnknownKind;
+  readonly links?: { readonly groups: readonly LinkGroup[]; readonly hidden: number };
+  readonly files: readonly { readonly name: string; readonly href: string; readonly size: string }[];
+  readonly timeline: TimelineModel;
+  readonly side: { readonly who: readonly Prop[]; readonly plan: readonly Prop[]; readonly whence: readonly Prop[]; readonly delegation?: DelegationBox; readonly when?: { readonly tiles: readonly { readonly label: string; readonly day: string }[]; readonly basis: Prose } };
+}
+
+const STANDS: Record<Card['class'], string> = { 'not-started': 'has not started', 'in-progress': 'is under way', done: 'is done', parked: 'is parked' };
+const KIND_TEXT = { release: 'Released in', branch: 'On branch', deployed: 'Deployed to' } as const;
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+const list = (parts: readonly string[]): string => (parts.length < 3 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`);
+const days = (n: number): string => `${n} day${n === 1 ? '' : 's'}`;
+/** A scope the tree does not name, as a person says it: "program:shop" is "shop, a program". */
+const scopeWords = (scope: string): string => scope.replace(/^([a-z-]+):(.+)$/, (_, kind: string, name: string) => `${name}, a ${kind}`);
+
+/** A warning when the forecast waits on work that has not started or is parked: this item cannot finish before it. */
+function waitsProse(c: Card, keys: KeyLinks): Prose | undefined {
+  const blockers = (c.outlook?.waits ?? []).filter((w: Waited) => w.class === 'not-started' || w.class === 'parked');
+  if (!blockers.length) return undefined;
+  const one = (w: Waited): string => (w.title ? `${keyedHtml(w.key, keys)}, ${escapeHtml(w.title.replace(/`/g, '').replace(/[.\s]+$/, ''))},` : escapeHtml(w.key));
+  const first = c.class === 'in-progress' ? 'This work is under way, but it cannot finish before ' : 'It cannot finish before ';
+  return { html: `<b>Waits on ${list(blockers.map((w) => keyedHtml(w.key, keys)))}</b>${list(blockers.map((w) => `${one(w)} ${STANDS[w.class!]}`))}. ${first}${blockers.length > 1 ? 'they do' : 'that does'}.` };
+}
+
+/** When it should be done: the forecast's two dates, where they come from, and what they count from. */
+function whenOf(c: Card, keys: KeyLinks): ItemModel['side']['when'] {
+  const o = c.outlook;
+  if (!o) return undefined;
+  const open = o.waits.filter((w) => w.class !== 'done');
+  const after = open.length ? ` Counted from when ${list(open.map((w) => keyedHtml(w.key, keys)))} ${open.length > 1 ? 'finish' : 'finishes'}.` : '';
+  const last = c.related.parts.find((x) => x.setsDate);
+  const sets = last ? ` <a href="${escapeHtml(last.url)}" title="${escapeHtml(last.title)}">${escapeHtml(last.key)}</a>, ${escapeHtml(last.title.replace(/[.\s]+$/, ''))}, is the last to finish and sets the date.` : '';
+  const basis = o.fromParts ? escapeHtml(named(o.basis)).replace(/(\d+ open parts?)/, '<a href="#parts">$1</a>') + sets : escapeHtml(named(o.basis));
+  const tiles = o.p50 === o.p85 ? [{ label: 'Almost surely by', day: dayText(o.p50) }] : [{ label: 'Likely by', day: dayText(o.p50) }, { label: 'Almost surely by', day: dayText(o.p85) }];
+  return { tiles, basis: { html: `${basis}${after}` } };
+}
+
+/** The side column's properties: who answers for it and works it, its plan, and where it comes from. */
+function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan' | 'whence'> {
+  const c = m.card;
+  const row = (label: string, value: PropValue): Prop => ({ label, value });
+  const people = (who: readonly string[]): PropValue => (who.length ? { kind: 'people', who } : { kind: 'nobody' });
+  const also = [...(c.holders.length === 1 && c.holders[0] === c.owner ? ['Holder'] : []), ...(c.asker && c.asker === c.owner ? ['Asker'] : [])];
+  const parent = c.related.chain[c.related.chain.length - 1];
+  const who = [
+    row('Owner', c.owner ? { kind: 'people', who: [c.owner], ...(also.length ? { also } : {}) } : { kind: 'nobody' }),
+    row('Working on it', people(c.holders)),
+    // A run whose bridge beats works it now; one with no bridge holds it until its claim runs out (VAN-3080).
+    ...(c.working ? [row('Working', { kind: 'agent', who: c.working.by, words: named(c.working.seen ? `${c.working.by}, working now` : `${c.working.by}, until ${whenText(c.working.until)}`) })] : []),
+    ...(c.resume ? [row('Working', { kind: 'agent', who: c.resume.agent, words: `Paused. ${c.resume.agent} can pick it up again until ${whenText(c.resume.until)}.` })] : []),
+    // The Delegation section says it whole where the page has one; the row is for an item with none.
+    ...(c.delegated && !m.agents?.delegation ? [row('Delegated', { kind: 'text', text: named(c.delegated) })] : []),
+    ...(c.asker && c.asker !== c.owner ? [row('Asked by', { kind: 'people', who: [c.asker] })] : []),
+    ...(c.watchers.length ? [row('Watching', { kind: 'faces', who: c.watchers })] : []),
+  ];
+  const shown = Object.entries(c.labels).filter(([k]) => !(c.due && k === 'due') && !(m.insight && AGENT_LABELS.has(k)));
+  const keyed = (text: string): PropValue => ({ kind: 'keyed', html: keyedHtml(text, m.keys) });
+  const plan = [
+    row('State', { kind: 'state', cls: c.class, text: c.stateText, since: dayText(c.since) }),
+    ...(parent ? [row('Parent', { kind: 'parent', ref: { key: parent.key, url: parent.url, title: parent.title } })] : []),
+    ...(c.due ? [row('Due', { kind: 'text', text: dueText(c.due), ...(c.due.overdue ? { bad: 'Overdue' } : {}) })] : []),
+    ...shown.map(([k, v]) => row(cap(k), keyed(String(v)))),
+    ...(c.span ? [row('Dates', { kind: 'text', text: spanText(c.span) })] : []),
+    ...(c.milestone ? [row('Milestone', { kind: 'text', text: rollupText(c.milestone) })] : []),
+    ...(c.exposure ? [row('Risk', { kind: 'text', text: c.exposure })] : []),
+    // A milestone's forecast has no outlook yet: its line stays here.
+    ...(c.forecast && !c.outlook ? [row('Forecast', keyed(c.forecast))] : []),
+    ...(c.money ? [row('Budget', { kind: 'text', text: moneyLine(c.money), ...(c.money.over ? { bad: 'Over budget' } : {}) })] : []),
+    ...(c.proof ? [row('Shipped in', keyed(c.proof))] : []),
+  ];
+  const whence = [
+    ...(c.scope ? [row('Area', { kind: 'text', text: m.scopeText ?? scopeWords(c.scope) })] : []),
+    ...(c.unreadable ? [row('Cannot read', { kind: 'text', text: c.unreadable.join('; ') })] : []),
+    // A mirrored item says where it is kept and where to change it, while its workspace mirrors (VAN-3076).
+    ...(c.mirrored && c.source
+      ? [row('Source', { kind: 'code', before: trackerName(c.source.tracker), text: c.source.ticket }), row('Read only in Vantage', { kind: 'text', text: 'Yes' }), row('Edit at', { kind: 'link', href: c.mirrored.editAt, text: `Change it in ${trackerName(c.source.tracker)}` })]
+      : c.ref ? [row('Their ID', { kind: 'code', text: c.ref })] : []),
+    ...(c.revision ? [row('Version', { kind: 'code', text: c.revision })] : []),
+    ...(m.lifecycleUrl || m.flowUrl ? [] : [row('Steps', { kind: 'text', text: 'Standard' })]),
+  ];
+  return { who, plan, whence };
+}
+
+/** The moves of the state menu: an insight with its own acts leaves dismissing to them. */
+const movesOf = (m: ItemPageModel): MoveModel[] =>
+  m.moves
+    .filter((o: MoveOption) => !(m.insight?.acts && o.to === 'dismissed'))
+    .map((o) => ({ to: o.to, label: `${cap(o.label)}, to ${o.toText}`, button: cap(o.label), note: asksNote(o.needs) ? (o.needs.includes('note') ? 'required' : 'optional') : 'none' }));
+
+/** The page of one item, laid out for the app. */
+export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel): ItemModel {
+  const c = m.card;
+  const api = `/api/v1/items/${encodeURIComponent(c.key)}`;
+  const r = c.related;
+  const parent = r.chain[r.chain.length - 1];
+  const home = (k: string): string => itemUrl(r.workspace, k);
+  const flow = m.flowUrl ? { href: m.flowUrl, text: `How ${c.kindName} flows` } : m.lifecycleUrl ? { href: m.lifecycleUrl, text: `How ${c.kindName} moves` } : undefined;
+  const label = (k: string): string | undefined => (typeof c.labels[k] === 'string' ? (c.labels[k] as string) : undefined);
+  const horizon = label('horizon');
+  const size = label('size');
+  const offer = m.agents?.offer;
+  const goal = c.goal ? goalModel(c.key, c.goal, { history: [], attestations: [], attests: false, ...m.goalPage, author: m.author }, r.workspace) : undefined;
+  // A goal lists its children in its own section; its Parts keep only the way to add one.
+  const shownParts = c.goal ? [] : r.parts;
+  const partsTotal = c.goal ? 0 : r.partsTotal;
+  const partsHidden = c.goal ? 0 : r.partsHidden;
+  const add = m.author && m.partKinds.length ? `Add a part: ${m.partKinds[0]!}-12` : undefined;
+  const f = m.frontier;
+  const unknown = m.author ? m.unknownKind : undefined;
+  const entries = m.insight ? m.timeline.map((e) => ({ ...e, changes: e.changes.filter((x) => !AGENT_LABELS.has(x.field.toLowerCase())) })) : m.timeline;
+  // Moves barred for one reason share one line: approve and send back are usually barred together.
+  const byWhy = new Map<string, string[]>();
+  for (const b of m.barred ?? []) byWhy.set(b.why, [...(byWhy.get(b.why) ?? []), b.label]);
+  return {
+    key: c.key,
+    title: c.title,
+    cls: c.class,
+    api,
+    ...(ws ? { href: itemUrl(ws.slug, c.key) } : {}),
+    kind: c.kindName,
+    ...(flow ? { flow } : {}),
+    ...(ws && r.partsTotal ? { plan: planHref(ws.slug, c.key) } : {}),
+    ...(c.source ? { source: { said: `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`, ticket: c.source.ticket, url: c.source.url } } : {}),
+    ...(parent ? { partOf: { above: r.chain.slice(0, -1).map((x) => ({ key: x.key, url: x.url, title: x.title })), parent: { key: parent.key, url: parent.url, title: parent.title } } } : {}),
+    state: { text: cap(c.stateText), moves: movesOf(m) },
+    owner: c.owner,
+    ...(horizon ? { horizon } : {}),
+    ...(size ? { size } : {}),
+    ...(m.stops ? { stops: m.stops } : {}),
+    hand: offer?.mayHand ? offer.templates.map((t) => ({ name: t.name, title: t.title, hint: [t.discipline === 'change' ? 'Changes a repository' : 'Does the work, and you accept it', t.version !== null ? `version ${t.version}` : '', t.tested === 'passed' ? '' : 'its tests have not passed yet'].filter(Boolean).join(', ') })) : [],
+    author: m.author,
+    held: m.held,
+    watching: m.watching,
+    move: { open: (c.criteria ?? []).filter((x) => !x.tick).map((x) => x.text), ...(m.doneTo ? { done: m.doneTo } : {}) },
+    ...(m.agents ? { agents: { runs: m.agents.runs, ...(m.agents.floor ? { floor: m.agents.floor } : {}) } } : {}),
+    reader: m.reader ?? '',
+    ...(m.me ? { me: m.me } : {}),
+    ...(c.stale ? { stale: c.stale } : {}),
+    ...(waitsProse(c, m.keys) ? { waits: waitsProse(c, m.keys)! } : {}),
+    ...(m.evidence?.length || m.barred?.length
+      ? { standing: { rows: (m.evidence ?? []).map((x) => ({ text: `${KIND_TEXT[x.kind]} ${x.name}`, repo: x.repository.split('/').slice(-2).join('/'), full: `${x.repository}@${x.sha}`, sha: x.sha.slice(0, 8), at: x.at })), barred: [...byWhy].map(([why, labels]) => ({ labels, why })) } }
+      : {}),
+    ...(c.proposal ? { proposal: { view: c.proposal, open: !!m.accepts && !c.proposal.stale.length } } : {}),
+    ...(m.insight
+      ? { body: { kind: 'insight' as const, ...(m.insight.lead ? { lead: { html: keyedHtml(m.insight.lead, m.keys) } } : {}), ...(m.insight.rest ? { rest: { html: bodyHtml(`${c.key}-b`, m.insight.rest, m.keys) } } : {}), ...(m.insight.acts ? { acts: m.insight.acts } : {}) } }
+      : c.hasBody ? { body: { kind: 'work' as const, ...(m.body.trim() ? { prose: { html: bodyHtml(`${c.key}-b`, m.body, m.keys) } } : {}) } } : {}),
+    ...(goal ? { goal } : {}),
+    ...(c.criteria?.length ? { criteria: { words: c.criteria.every((x) => x.tick) ? `all ${c.criteria.length} met` : `${c.criteria.filter((x) => x.tick).length} of ${c.criteria.length} met`, rows: c.criteria.map((x) => ({ n: x.n, text: x.text, ...(x.tick ? { met: `${evidenceText(x.tick.evidence)}, ${dayOf(x.tick.at)}` } : {}) })) } } : {}),
+    ...(partsTotal || partsHidden || add
+      ? {
+          parts: {
+            total: partsTotal,
+            done: c.goal ? 0 : r.partsDone,
+            rows: shownParts.map((x) => ({ key: x.key, url: x.url, title: x.title, cls: x.class, state: x.stateText, owner: x.owner ?? 'No owner', when: x.forecast ? `85% by ${x.forecast.p85}` : x.class === 'done' ? 'Done' : 'No forecast', setsDate: !!x.setsDate, ...(x.workspace !== r.workspace ? { away: x.workspace } : {}) })),
+            ...(partsTotal > shownParts.length ? { more: { n: partsTotal - shownParts.length, read: `vantage_read ${c.key}#parts` } } : {}),
+            hidden: partsHidden,
+            ...(add ? { add } : {}),
+          },
+        }
+      : {}),
+    ...(m.chart !== undefined ? { chart: { actions: [{ verb: 'put', item: c.key, delegate: true, key: `chart-${c.key}-${m.chart}-d` }, { verb: 'note', item: c.key, text: CHART_NOTE, to: 'next', key: `chart-${c.key}-${m.chart}-n` }] } } : {}),
+    ...(m.stamp ? { stamp: { starter: m.stamp.starter, open: `/w/${encodeURIComponent(r.workspace)}/work/` } } : {}),
+    ...(m.steps?.copies
+      ? { steps: { copies: m.steps.copies, rows: m.steps.rows.map((s) => ({ key: s.key, href: home(s.key), title: s.title, words: s.cycle ? `${s.runs} run${s.runs === 1 ? '' : 's'}, half within ${days(s.cycle.p50)}, most within ${days(s.cycle.p85)}` : 'no finished run yet' })), hidden: m.steps.hidden } }
+      : {}),
+    ...(f && (f.now.length || f.waits.length || f.fog.length)
+      ? {
+          frontier: {
+            groups: [
+              { title: 'Can be worked now', rows: f.now.map((x) => ({ key: x.row.key, href: itemUrl(x.row.workspace, x.row.key), title: x.row.title, ...(x.frees ? { aside: `frees ${x.frees}` } : {}), ...(unknown?.answer && x.row.key.startsWith(`${unknown.prefix}-`) && x.row.state === unknown.answer.from ? { answer: unknown.answer.to } : {}) })) },
+              { title: 'Waits', rows: f.waits.map((x) => ({ key: x.row.key, href: itemUrl(x.row.workspace, x.row.key), title: x.row.title, aside: `on ${x.on.join(', ')}` })) },
+              { title: 'Not shaped yet', rows: f.fog.map((x) => ({ key: x.row.key, href: itemUrl(x.row.workspace, x.row.key), title: x.row.title, aside: x.row.state })) },
+            ].filter((g) => g.rows.length),
+            ...(f.more ? { more: { n: f.more, read: `vantage_read ${f.key}#frontier` } } : {}),
+            hidden: f.hidden,
+          },
+        }
+      : {}),
+    ...(unknown ? { unknown } : {}),
+    ...(r.links.length || r.linksHidden ? { links: { groups: r.links, hidden: r.linksHidden } } : {}),
+    files: m.files.map((x) => ({ name: x.name, href: `${api}/files/${encodeURIComponent(x.id)}`, size: `${x.size.toLocaleString('en-US')} bytes` })),
+    timeline: timelineModel(entries, m.older, m.keys, m.me),
+    side: { ...sideOf(m), ...(m.agents?.delegation ? { delegation: m.agents.delegation } : {}), ...(c.outlook ? { when: whenOf(c, m.keys)! } : {}) },
+  };
+}

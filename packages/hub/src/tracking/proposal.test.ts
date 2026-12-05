@@ -1,6 +1,6 @@
 /** Proposals (VAN-3028): an agent proposes what its delegation does not let it do alone; the hub shows it as a diff with the milestones before and after; its owner accepts all, some, or declines; it goes stale when an item it changes moves first. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { itemPage, testApp } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -70,10 +70,9 @@ describe('proposals', () => {
     expect(told.map((n) => n.title)).toEqual(['PROP-1 needs you: Move the cache work']);
     // The item page shows the diff, and its owner a form that accepts the changes they check.
     const slug = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where scope = 'payments'"))[0]!.slug;
-    const page = await (await t.app.request(`/w/${slug}/work/PROP-1`, { headers: ada.headers })).text();
-    expect(page).toContain('<h2>Proposed changes</h2>');
-    expect(page).toContain('class="work-accept"');
-    expect(page).toContain('PLANM-1 Checkout ready: on track → at risk');
+    const page = await itemPage(t, `/w/${slug}/work/PROP-1`, ada.headers);
+    expect(page.proposal?.open).toBe(true);
+    expect(page.proposal?.view.lenses.flatMap((l) => l.lines).join('\n')).toContain('PLANM-1 Checkout ready: on track → at risk');
     // A change that names nothing is refused at the write.
     expect((await refusal(put(t.ctx, bot, { kind: 'PROP', title: 'Bad', body: proposal('  - { id: c1, do: horizon, item: PLAN-99, to: now }') }, 'p2'))).message).toContain('change c1: no item PLAN-99');
   });

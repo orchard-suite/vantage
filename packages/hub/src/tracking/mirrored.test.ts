@@ -1,5 +1,6 @@
 /** A mirrored item says it is mirrored in every answer, in the index, and in every refusal, with the source's edit link (VAN-3076). */
 import { describe, expect, test } from 'bun:test';
+import { itemPage } from '../testing.ts';
 import { fixtureIndexTarget } from '@vantage/publish';
 import { agent } from '../mcp/testing.ts';
 import { runIndex } from '../indexing/feed.ts';
@@ -29,10 +30,10 @@ describe('a mirrored item says it is mirrored (VAN-3076)', () => {
     expect(text).toContain('\nsource: jira SHOP-1\nread only in Vantage: true\nedit at: https://example.atlassian.net/browse/SHOP-1\n');
     expect(await mcp.call('vantage_outline', { address: 'SHOP' })).toContain('mirrored from Jira project SHOP (https://example.atlassian.net): read only in Vantage');
 
-    const page = await (await s.t.app.request(`/w/${s.mirror}/work/SHOP-1`, { headers: s.ada.headers })).text();
-    expect(page).toContain('<dt>Source</dt><dd>Jira <code>SHOP-1</code></dd>');
-    expect(page).toContain('<dt>Read only in Vantage</dt><dd>Yes</dd>');
-    expect(page).toContain(`<dt>Edit at</dt><dd><a class="link" href="${EDIT_AT}">Change it in Jira</a></dd>`);
+    const whence = (await itemPage(s.t, `/w/${s.mirror}/work/SHOP-1`, s.ada.headers)).side.whence;
+    expect(whence).toContainEqual({ label: 'Source', value: { kind: 'code', before: 'Jira', text: 'SHOP-1' } });
+    expect(whence).toContainEqual({ label: 'Read only in Vantage', value: { kind: 'text', text: 'Yes' } });
+    expect(whence).toContainEqual({ label: 'Edit at', value: { kind: 'link', href: EDIT_AT, text: 'Change it in Jira' } });
   });
 
   test('its indexed text starts with the line a search assistant repeats', async () => {

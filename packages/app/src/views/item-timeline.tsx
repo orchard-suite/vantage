@@ -1,0 +1,209 @@
+/**
+ * An item's activity (VAN-5017), as item-timeline-model.ts lays it out:
+ * newest first under the box that writes a note, each entry with its face,
+ * who, a tag for an agent or a tracker, its words, its time, and the
+ * fields it changed, old to new; an agent's quiet steps folded into one
+ * row. A segmented filter shows one kind of writer at a time, and a note
+ * the reader may change opens to edit or retract it.
+ */
+import { Fragment, useState, type FormEvent } from 'react';
+import type { TimelineModel, TlChange, TlRow } from '../../../hub/src/web/item-timeline-model.ts';
+import type { TimelineBy } from '../../../hub/src/web/item-timeline.ts';
+import { whenText } from '../../../hub/src/day.ts';
+import { useWrite } from '../lib/write.ts';
+import { Segmented, WriteError } from '../kit/controls.tsx';
+import { Icon } from '../kit/icon.tsx';
+import { AgentFace, PersonFace } from '../kit/marks.tsx';
+
+const WORD: Record<TimelineBy, string> = { person: 'People', agent: 'Agents', proof: 'Vantage', tracker: 'Tracker' };
+
+const Keyed = ({ html, className }: { readonly html: string; readonly className?: string }) => <span {...(className ? { className } : {})} dangerouslySetInnerHTML={{ __html: html }} />;
+
+function Change({ c }: { readonly c: TlChange }) {
+  if ('changed' in c) return <span>changed</span>;
+  return (
+    <>
+      <s>{c.from ?? 'not set'}</s>
+      <Icon name="right" size={12} />
+      {c.to ? <Keyed html={c.to.html} /> : <span>not set</span>}
+    </>
+  );
+}
+
+function Face({ r }: { readonly r: Extract<TlRow, { kind: 'one' }> }) {
+  if (r.by === 'agent') return <AgentFace label={r.who} />;
+  if (r.by === 'person') return <PersonFace who={r.who} />;
+  if (r.by === 'tracker')
+    return (
+      <span className="src-mark" title={r.tracker} role="img" aria-label={r.tracker}>
+        <Icon name="jira" size={14} />
+      </span>
+    );
+  return (
+    <span className="tl-proof" aria-hidden="true">
+      <Icon name="check" size={12} />
+    </span>
+  );
+}
+
+/** Edit or retract a note the reader may change (VAN-3006): its words in place, or a reason it goes. */
+function NoteFix({ api, note }: { readonly api: string; readonly note: { readonly id: number; readonly text: string } }) {
+  const edit = useWrite();
+  const retract = useWrite();
+  const at = `${api}/notes/${note.id}`;
+  const save = (e: FormEvent<HTMLFormElement>): void => {
+    e.preventDefault();
+    void edit.run('PATCH', at, { text: String(new FormData(e.currentTarget).get('text') ?? '') });
+  };
+  const drop = (e: FormEvent<HTMLFormElement>): void => {
+    e.preventDefault();
+    const reason = String(new FormData(e.currentTarget).get('reason') ?? '').trim();
+    void retract.run('POST', `${at}/retract`, reason ? { reason } : {});
+  };
+  return (
+    <details className="tl-fix">
+      <summary>Edit or retract</summary>
+      <form className="work-note work-note-edit" onSubmit={save}>
+        <label className="sr-only" htmlFor={`ne-${note.id}`}>
+          Note
+        </label>
+        <textarea className="field" id={`ne-${note.id}`} name="text" rows={3} maxLength={4000} required defaultValue={note.text} />
+        <button className="btn sm" disabled={edit.busy}>
+          Save
+        </button>
+      </form>
+      <form className="work-note work-note-retract" onSubmit={drop}>
+        <label className="sr-only" htmlFor={`nr-${note.id}`}>
+          Why it goes
+        </label>
+        <input className="field" id={`nr-${note.id}`} name="reason" maxLength={4000} placeholder="Why it goes (optional)" />
+        <button className="btn sm" disabled={retract.busy}>
+          Retract
+        </button>
+      </form>
+      <WriteError text={edit.error ?? retract.error} />
+    </details>
+  );
+}
+
+/** The box that adds a note, for a person who writes the item. */
+function NoteForm({ api }: { readonly api: string }) {
+  const w = useWrite();
+  const submit = (e: FormEvent<HTMLFormElement>): void => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    void w.run('POST', `${api}/notes`, { text: String(new FormData(form).get('text') ?? '') }).then((ok) => ok && form.reset());
+  };
+  return (
+    <form className="work-note item-say" onSubmit={submit}>
+      <label className="sr-only" htmlFor="work-note">
+        Add a note
+      </label>
+      <textarea className="field" id="work-note" name="text" rows={2} maxLength={4000} placeholder="Add a note" required />
+      <button className="btn sm" disabled={w.busy}>
+        Add note
+      </button>
+      <WriteError text={w.error} />
+    </form>
+  );
+}
+
+function Row({ r, api }: { readonly r: TlRow; readonly api: string }) {
+  if (r.kind === 'fold') {
+    const span = whenText(r.first) === whenText(r.last) ? whenText(r.last) : `${whenText(r.first)} to ${whenText(r.last)}`;
+    return (
+      <li data-by="agent" className="tl-fold">
+        <AgentFace label={r.who} />
+        <div className="tl-b">
+          <details>
+            <summary className="tl-h">
+              <b>{r.who}</b>
+              <span className="tl-tag agent">agent</span>
+              <span className="tl-what">{`${r.steps.length} steps`}</span>
+              <time dateTime={r.last}>{span}</time>
+            </summary>
+            <ol className="tl-steps">
+              {r.steps.map((s, i) => (
+                <li key={i}>
+                  <Keyed html={s.what.html} />
+                  {s.changes.length ? (
+                    <small>
+                      {s.changes.map((c, j) => (
+                        <span key={j}>
+                          {j ? ' · ' : ''}
+                          {c.field}: <Change c={c} />
+                        </span>
+                      ))}
+                    </small>
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+          </details>
+        </div>
+      </li>
+    );
+  }
+  return (
+    <li data-by={r.by}>
+      <Face r={r} />
+      <div className="tl-b">
+        <p className="tl-h">
+          <b>{r.name}</b>
+          {r.forWhom ? <span className="tl-for">for {r.forWhom}</span> : null}
+          {r.by === 'agent' || r.by === 'tracker' ? <span className={`tl-tag ${r.by}`}>{r.by}</span> : null}
+          <Keyed className="tl-what" html={r.what.html} />
+          {r.edited ? <span className="tl-ed">edited</span> : null}
+          <time dateTime={r.at}>{whenText(r.at)}</time>
+        </p>
+        {r.changes.length ? (
+          <dl className="tl-ch">
+            {r.changes.map((c, i) => (
+              <Fragment key={i}>
+                <dt>{c.field}</dt>
+                <dd>
+                  <Change c={c} />
+                </dd>
+              </Fragment>
+            ))}
+          </dl>
+        ) : null}
+        {r.text ? <div className="tl-text" dangerouslySetInnerHTML={{ __html: r.text.html }} /> : null}
+        {r.proof.length ? (
+          <p className="tl-pf">
+            {r.proof.map((x, i) => (
+              <span key={i}>
+                {i ? ' ' : ''}
+                <code>{x}</code>
+              </span>
+            ))}
+          </p>
+        ) : null}
+        {r.note ? <NoteFix api={api} note={r.note} /> : null}
+      </div>
+    </li>
+  );
+}
+
+export function Timeline({ t, api, author }: { readonly t: TimelineModel; readonly api: string; readonly author: boolean }) {
+  const [show, setShow] = useState<'all' | TimelineBy>('all');
+  return (
+    <section className="tl" aria-labelledby="tl-h">
+      <div className="tl-head">
+        <h2 id="tl-h">
+          Activity<span className="ct">{t.total}</span>
+        </h2>
+        {t.kinds.length > 1 ? <Segmented label="Show" options={[{ label: 'All', value: 'all', pressed: show === 'all' }, ...t.kinds.map((b) => ({ label: WORD[b], value: b, pressed: show === b }))]} onPick={(v) => setShow(v as 'all' | TimelineBy)} /> : null}
+      </div>
+      {author ? <NoteForm api={api} /> : null}
+      <ol className="tl-list">
+        {t.rows
+          .filter((r) => show === 'all' || (r.kind === 'fold' ? 'agent' : r.by) === show)
+          .map((r, i) => (
+            <Row key={`${r.kind === 'fold' ? r.last : r.at}-${i}`} r={r} api={api} />
+          ))}
+      </ol>
+      {t.older > 0 ? <p className="tl-older">{`${t.older} older event${t.older === 1 ? ' is' : 's are'} hidden.`}</p> : null}
+    </section>
+  );
+}

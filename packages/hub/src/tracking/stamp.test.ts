@@ -1,6 +1,6 @@
 /** Start one like this (VAN-0007): a plan that worked is the template. A copy keeps what the plan says and nothing it lived through, its dates move with one anchor, it links back, and a space lists its starters where people add work. */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { bootOf, testApp, type TestApp } from '../testing.ts';
+import { bootOf, itemPage, testApp, type TestApp } from '../testing.ts';
 import { createSpaces } from '../web/create-model.ts';
 import { runAction } from '../mcp/item-tools.ts';
 import { link, move, note, put } from './write.ts';
@@ -65,7 +65,7 @@ describe('Start one like this', () => {
     // Sent twice, it makes nothing twice.
     expect(((await batch([{ verb: 'stamp', item: 'INST-1', key: 'k1', start: '2026-03-02' }])).body['results'] as { key: string }[])[0]!.key).toBe('INST-2');
     // The page of the new plan says where it came from.
-    expect(await (await t.app.request(`/w/${ws.slug}/work/INST-2`, { headers: (await t.bearer('ada')).headers })).text()).toContain('INST-1');
+    expect((await itemPage(t, `/w/${ws.slug}/work/INST-2`, (await t.bearer('ada')).headers)).links?.groups.flatMap((g) => g.targets.map((x) => x.text))).toContain('INST-1');
   });
 
   test('an end anchor moves the latest date; no anchor keeps every date; one item action, its answer within its limit', async () => {
@@ -102,16 +102,15 @@ describe('a starter', () => {
   test('a space marks a plan as a starter; it is listed where people add work and opens Start one like this', async () => {
     const { t, ada, ws, batch } = await world();
     const page = async (path: string) => (await t.app.request(path, { headers: ada.headers })).text();
-    const before = await page(`/w/${ws.slug}/work/INST-1`);
-    expect(before).toContain('<form class="work-stamp" data-item="INST-1"');
-    expect(before).toContain('List it as a starter');
+    const stamp = async () => (await itemPage(t, `/w/${ws.slug}/work/INST-1`, ada.headers)).stamp;
+    expect(await stamp()).toEqual({ starter: false, open: `/w/${ws.slug}/work/` });
     expect(((await batch([{ verb: 'starter', item: 'INST-1', on: true, key: 's1' }])).body['results'] as { line: string }[])[0]!.line).toContain('INST-1 is a starter');
-    expect(await page(`/w/${ws.slug}/work/INST-1`)).toContain('Stop listing it as a starter');
+    expect((await stamp())?.starter).toBe(true);
     const { frame } = bootOf(await page('/'));
     expect(createSpaces(frame.workspaces, frame.shell.spaces, undefined).find((s) => s.slug === ws.slug)!.starters).toEqual([{ key: 'INST-1', title: 'Install the tills at the north store' }]);
     // A step with no parts is no plan to start from.
     expect(((await batch([{ verb: 'starter', item: 'STEP-3', on: true, key: 's2' }])).body['results'] as { status: string }[])[0]!.status).toBe('refused');
     await batch([{ verb: 'starter', item: 'INST-1', on: false, key: 's3' }]);
-    expect(await page(`/w/${ws.slug}/work/INST-1`)).toContain('List it as a starter');
+    expect((await stamp())?.starter).toBe(false);
   });
 });

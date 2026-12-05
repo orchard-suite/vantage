@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
-import { testApp } from '../testing.ts';
+import { itemPage, testApp } from '../testing.ts';
 
 const KIND = `title: Shop work
 kind:
@@ -61,12 +61,12 @@ describe("an item's place among the others (VAN-5011)", () => {
   test("the item's page shows the chain, the parts, the links, and its plan opens over its subtree", async () => {
     const { t, me } = await seeded();
     const slug = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
-    const page = await (await t.app.request(`/w/${slug}/work/SW-4`, { headers: me.headers })).text();
-    expect(page).toMatch(/<span>Part of<\/span><a class="key"[^>]*>SW-1<\/a><svg[\s\S]*?<\/svg><a class="key"[^>]*>SW-2<\/a>/);
-    const outcome = await (await t.app.request(`/w/${slug}/work/SW-1`, { headers: me.headers })).text();
-    expect(outcome).toContain('aria-label="0 of 2 parts done"');
-    expect(outcome).toContain('<h3>Relates to</h3>');
-    expect(outcome).toContain('/work/SW-1/plan">Open in plan</a>');
+    const part = (await itemPage(t, `/w/${slug}/work/SW-4`, me.headers)).partOf;
+    expect([...(part?.above ?? []).map((x) => x.key), part?.parent.key]).toEqual(['SW-1', 'SW-2']);
+    const outcome = await itemPage(t, `/w/${slug}/work/SW-1`, me.headers);
+    expect([outcome.parts?.done, outcome.parts?.total]).toEqual([0, 2]);
+    expect(outcome.links?.groups.map((g) => g.label)).toContain('Relates to');
+    expect(outcome.plan).toBe(`/w/${slug}/work/SW-1/plan`);
     const plan = await (await t.app.request(`/w/${slug}/work/SW-1/plan`, { headers: me.headers })).text();
     expect(plan).toContain('data-query="{&quot;query&quot;:&quot;under: SW-1&quot;');
   });

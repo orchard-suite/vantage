@@ -173,3 +173,10 @@ export function CopyButton({ text, label, className = 'ib', children }: { readon
     </button>
   );
 }
+
+/** Where a write's refusal shows, in the hub's own words; hidden while there is none. */
+export const WriteError = ({ text }: { readonly text: string | null }) => (
+  <p className="work-error" role="alert" hidden={!text}>
+    {text}
+  </p>
+);

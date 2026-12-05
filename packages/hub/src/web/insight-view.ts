@@ -62,16 +62,33 @@ export function placeLine(next: NextCard): string {
   return `<p class="ins-place">${escapeHtml(`Old link ${next.at} of ${next.of} in this workspace`)} <a class="link" href="${escapeHtml(next.href)}">Next</a></p>`;
 }
 
+/** The acts an open insight offers its reader: a stale reference's two, with its place among the open cards, or the Desk's two choices. */
+export type InsightActs =
+  | { readonly kind: 'stale'; readonly key: string; readonly subject: string; readonly api: string; readonly update: string; readonly next?: NextCard }
+  | { readonly kind: 'other'; readonly key: string; readonly about?: string; readonly dismiss: string };
+
+/** The acts as the hub's own pages draw them. */
+export function insightActsHtml(a: InsightActs | undefined): string {
+  if (!a) return '';
+  if (a.kind === 'other') return insightActs(a.key, a.about);
+  return `${staleActs(a.key, a.subject, a.next)}${a.next ? placeLine(a.next) : ''}`;
+}
+
 /** An insight's page as a person reads it; a stale reference open to the reader's dismiss offers its two acts and its place among the open cards of its workspace. */
-export async function insightView(ctx: AppContext, f: Found, workspace: string, body: string, canKeep: boolean): Promise<{ lead: string; rest: string; acts: string }> {
+export async function insightView(ctx: AppContext, f: Found, workspace: string, body: string, canKeep: boolean): Promise<{ lead: string; rest: string; acts?: InsightActs }> {
   const { lead, rest } = personBody(body);
-  if (!canKeep || f.item.class !== 'not-started') return { lead, rest, acts: '' };
-  if (!isStaleCard(f.item.labels)) return { lead, rest, acts: insightActs(f.item.key, subjectKey(f.item.labels['subject'])) };
+  if (!canKeep || f.item.class !== 'not-started') return { lead, rest };
+  const key = f.item.key;
+  if (!isStaleCard(f.item.labels)) {
+    const about = subjectKey(f.item.labels['subject']);
+    return { lead, rest, acts: { kind: 'other', key, ...(about ? { about } : {}), dismiss: `/api/v1/items/${encodeURIComponent(key)}/move` } };
+  }
   const open = (
     await ctx.db.query<{ key: string }>("select key from items where kind_id = $1 and class = 'not-started' and labels ->> 'detector' = $2 order by number", [f.item.kindId, String(f.item.labels['detector'])])
   ).map((r) => r.key);
-  const at = open.indexOf(f.item.key);
-  const after = open[at + 1] ?? open.find((k) => k !== f.item.key);
+  const at = open.indexOf(key);
+  const after = open[at + 1] ?? open.find((k) => k !== key);
   const next = after ? { href: itemUrl(workspace, after), at: at + 1, of: open.length } : undefined;
-  return { lead, rest, acts: `${staleActs(f.item.key, String(f.item.labels['subject'] ?? ''), next)}${next ? placeLine(next) : ''}` };
+  const subject = String(f.item.labels['subject'] ?? '');
+  return { lead, rest, acts: { kind: 'stale', key, subject, api: `/api/v1/insights/${encodeURIComponent(key)}/settle`, update: updateLabel(subject), ...(next ? { next } : {}) } };
 }

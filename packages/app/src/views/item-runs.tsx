@@ -1,0 +1,326 @@
+/**
+ * The agents on an item's page (VAN-3065, VAN-5017): the reader's move
+ * when a run asks them or ended needing them, the live strip under the
+ * header, the runs panel with the newest try open and earlier ones folded,
+ * the menu that hands the item to an agent template, and its delegation.
+ * Every button calls the same item verbs the API and the agents call.
+ */
+import type { FormEvent, ReactNode } from 'react';
+import type { RunsPanel } from '../../../hub/src/web/item-runs-view.ts';
+import type { Round } from '../../../hub/src/tracking/item-runs.ts';
+import type { FloorRun } from '../../../hub/src/floor/read.ts';
+import type { DelegationBox } from '../../../hub/src/web/item-runs-data.ts';
+import type { ItemModel } from '../../../hub/src/web/item-model.ts';
+import { NEEDS_SOMEONE, type LiveRun } from '../../../hub/src/tracking/state.ts';
+import { RUN_ACTED, RUN_ENDED } from '../../../hub/src/tracking/event-text.ts';
+import { whenText } from '../../../hub/src/day.ts';
+import { useWrite } from '../lib/write.ts';
+import { WriteError } from '../kit/controls.tsx';
+import { Icon } from '../kit/icon.tsx';
+import { AgentFace } from '../kit/marks.tsx';
+import { FloorCard } from './floor-card.tsx';
+
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** A button that posts its body to one of the item's verbs. */
+export function ActButton({ url, body, label, primary = false, plain = false, title, children }: { readonly url: string; readonly body: unknown; readonly label: string; readonly primary?: boolean; readonly plain?: boolean; readonly title?: string; readonly children?: ReactNode }) {
+  const w = useWrite();
+  return (
+    <>
+      <button className={plain ? 'btn' : `btn sm${primary ? ' primary' : ''}`} type="button" disabled={w.busy} {...(title ? { title } : {})} onClick={() => void w.run('POST', url, body)}>
+        {children}
+        {label}
+      </button>
+      <WriteError text={w.error} />
+    </>
+  );
+}
+
+/** A form that posts its words with the fields in `body`. */
+export function SayForm({ url, body, id, placeholder, label, className = 'run-say' }: { readonly url: string; readonly body: Readonly<Record<string, unknown>>; readonly id: string; readonly placeholder: string; readonly label: string; readonly className?: string }) {
+  const w = useWrite();
+  const submit = (e: FormEvent<HTMLFormElement>): void => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const text = String(new FormData(form).get('text') ?? '');
+    void w.run('POST', url, { ...body, text }).then((ok) => ok && form.reset());
+  };
+  return (
+    <form className={className} onSubmit={submit}>
+      <label className="sr-only" htmlFor={id}>
+        {placeholder}
+      </label>
+      <textarea className="field" id={id} name="text" rows={2} maxLength={4000} placeholder={placeholder} required />
+      <button className="btn sm" disabled={w.busy}>
+        {label}
+      </button>
+      <WriteError text={w.error} />
+    </form>
+  );
+}
+
+/**
+ * The reader's move: what the agent asks or what its ended run needs, the
+ * Done when lines still open, and every act that answers it. Nothing when
+ * nothing waits on the reader.
+ */
+export function YourMove({ item: m }: { readonly item: ItemModel }) {
+  const p = m.agents?.runs;
+  if (!p) return null;
+  const q = p.question;
+  const live = p.live;
+  const needs = !q && !!live && live.outcome !== null && NEEDS_SOMEONE.includes(live.outcome) && live.acted === null && p.author;
+  if (!q && !needs) return null;
+  const left = m.move.open.length ? (
+    <ul className="ym-left">
+      {m.move.open.map((t, i) => (
+        <li key={i}>
+          <span className="ym-x" aria-hidden="true">
+            <Icon name="close" size={12} />
+          </span>
+          <span>{t}</span>
+        </li>
+      ))}
+    </ul>
+  ) : null;
+  const done = m.move.done && p.author ? <ActButton url={`${p.api}/move`} body={{ to: m.move.done }} label="Mark done" plain /> : null;
+  if (q)
+    return (
+      <section className="ym" aria-labelledby="ym-h">
+        <p className="ym-top">Your move</p>
+        <h2 id="ym-h">{q.note}</h2>
+        {left}
+        <div className="ym-acts">
+          {q.options.map((o, i) => (
+            <ActButton key={o} url={`${p.api}/answer`} body={{ option: o }} label={o} primary={i === 0} />
+          ))}
+          {done}
+          <details className="ym-say">
+            <summary className="btn ghost">{q.options.length ? 'Or write what to do' : 'Answer'}</summary>
+            <SayForm url={`${p.api}/answer`} body={{}} id="ym-answer" placeholder="What should it do?" label="Send" />
+          </details>
+        </div>
+      </section>
+    );
+  const run = live!;
+  return (
+    <section className="ym" aria-labelledby="ym-h">
+      <p className="ym-top">Your move</p>
+      <h2 id="ym-h">{`Try ${run.round} ${RUN_ENDED[run.outcome!]}.`}</h2>
+      <p className="ym-why">{run.retry === false ? "Trying again won't help. Change the instructions, or cancel it." : 'Try again, change the instructions, or cancel it.'}</p>
+      {left}
+      <div className="ym-acts">
+        {run.retry === false ? null : <ActButton url={`${p.api}/runs/act`} body={{ act: 'retry' }} label="Try again" primary />}
+        {done}
+        <ActButton url={`${p.api}/runs/act`} body={{ act: 'withdraw' }} label="Cancel" />
+        <details className="ym-say">
+          <summary className="btn ghost">Change and try again</summary>
+          <SayForm url={`${p.api}/runs/act`} body={{ act: 'refine' }} id="ym-refine" placeholder="What should the next try do differently?" label="Change and try again" />
+        </details>
+      </div>
+    </section>
+  );
+}
+
+const STEP_MARK = { started: 'run-now', done: 'run-ok', failed: 'run-bad', skipped: 'run-skip' } as const;
+
+function RoundView({ r, api, working }: { readonly r: Round; readonly api: string; readonly working: boolean }) {
+  const e = r.end;
+  const facts = e ? [e.tests ? `${e.tests.passed} tests passed, ${e.tests.failed} failed` : '', e.seconds !== undefined ? `${Math.max(1, Math.round(e.seconds / 60))} min` : '', e.cost ? `${e.cost.amount.toFixed(2)} ${e.cost.currency}` : ''].filter(Boolean) : [];
+  const codes = e ? (['commits', 'pulls', 'pipelines'] as const).flatMap((k) => e[k] ?? []) : [];
+  return (
+    <div className="run-round">
+      <p className="run-head">
+        <Icon name="play" size={13} />
+        <b>Try {r.round}</b> <span>{`${r.agent ? `${r.agent}, ` : ''}started ${whenText(r.at)}`}</span>
+        {e || !working ? null : (
+          <>
+            {' '}
+            <span className="pill">Working</span>
+          </>
+        )}
+      </p>
+      {r.earlier || r.steps.length ? (
+        <ol className="run-steps">
+          {r.earlier ? <li className="run-skip">{r.earlier} earlier steps</li> : null}
+          {r.steps.map((s, i) => (
+            <li key={i} className={STEP_MARK[s.status]}>
+              <span>{s.step}</span>
+              <small>{s.status}</small>
+              {s.links.map((l) =>
+                /^https?:\/\//.test(l) ? (
+                  <a key={l} className="link" href={l}>
+                    {l.replace(/^https?:\/\//, '').slice(0, 60)}
+                  </a>
+                ) : (
+                  <code key={l}>{l}</code>
+                ),
+              )}
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {e ? (
+        <>
+          <p className="run-end">
+            <b>{cap(RUN_ENDED[e.outcome])}</b>
+            {facts.length ? <span> {facts.join(', ')}</span> : null}
+          </p>
+          {e.summary ? <p>{e.summary}</p> : null}
+          {e.report || codes.length ? (
+            <p className="run-links">
+              {e.report ? (
+                <a className="btn sm" href={`${api}/files/${encodeURIComponent(e.report)}/view`} target="_blank" rel="noopener">
+                  <Icon name="book" size={13} />
+                  Summary
+                </a>
+              ) : null}
+              {codes.map((c) => (
+                <code key={c}>{c}</code>
+              ))}
+            </p>
+          ) : null}
+          {e.evidence?.length ? (
+            <ul className="run-evidence">
+              {e.evidence.map((x, i) => (
+                <li key={i} className={x.proof.length ? 'run-ok' : 'run-bad'}>
+                  <span>{x.line}</span>
+                  <small>{x.proof.length ? x.proof.join(', ') : 'no evidence yet'}</small>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </>
+      ) : null}
+      {r.acted ? <p className="run-acted">{`${cap(RUN_ACTED[r.acted.act])} by ${r.acted.by}, ${whenText(r.acted.at)}`}</p> : null}
+    </div>
+  );
+}
+
+/** The runs panel: the newest try open, earlier ones folded below; nothing when nothing ran and nothing asks. */
+export function Runs({ p }: { readonly p: RunsPanel }) {
+  if (!p.rounds.length && !p.question) return null;
+  const [newest, ...earlier] = p.rounds;
+  const works = p.live?.outcome === null && !p.question;
+  return (
+    <section className="cs-card item-runs" id="runs" aria-labelledby="w-runs">
+      <h2 id="w-runs">Agent runs</h2>
+      {newest ? <RoundView r={newest} api={p.api} working={works} /> : null}
+      {p.author && p.rounds.length ? <SayForm url={`${p.api}/notes`} body={{ to: 'run' }} id="run-note" placeholder={works ? 'Write to the agent' : "Write to the agent's next try"} label="Send to the agent" /> : null}
+      {earlier.length ? (
+        <details className="run-earlier">
+          <summary>
+            <Icon name="chevron" size={12} />
+            Earlier tries <span>{p.total - 1}</span>
+          </summary>
+          {earlier.map((r) => (
+            <RoundView key={r.round} r={r} api={p.api} working={false} />
+          ))}
+        </details>
+      ) : null}
+    </section>
+  );
+}
+
+/** The agent templates the reader may hand the item to, as a menu; nothing when it offers none. */
+export function HandMenu({ api, hand }: { readonly api: string; readonly hand: ItemModel['hand'] }) {
+  const w = useWrite();
+  if (!hand.length) return null;
+  return (
+    <details className="item-more item-hand">
+      <summary className="btn sm">
+        <Icon name="play" size={14} />
+        Hand to an agent
+      </summary>
+      <div className="menu" role="menu">
+        {hand.map((t) => (
+          <button key={t.name} role="menuitem" type="button" title={t.hint} disabled={w.busy} onClick={() => void w.run('POST', `${api}/hand`, { template: t.name })}>
+            {t.title}
+          </button>
+        ))}
+      </div>
+      <WriteError text={w.error} />
+    </details>
+  );
+}
+
+/**
+ * The live strip under the header: the run working it as the Floor card
+ * draws it, and the step its runtime reported last. Nothing when nothing
+ * works the item, or when its run asked a person and waits on them.
+ */
+export function LiveStrip({ floor, live, reader, asking }: { readonly floor?: FloorRun | undefined; readonly live: LiveRun | null; readonly reader: string; readonly asking: boolean }) {
+  if (asking) return null;
+  const working = live && live.outcome === null ? live : null;
+  const done = working ? Math.max(0, working.steps - (working.status === 'started' ? 1 : 0)) : 0;
+  const step = working ? (
+    <p className="run-step">
+      <span className="run-pips" aria-hidden="true">
+        {Array.from({ length: Math.min(done, 12) }, (_, i) => (
+          <span key={i} className="d" />
+        ))}
+        {working.status === 'started' ? <span className="c" /> : null}
+      </span>
+      <span>
+        {working.step ? `Step ${working.steps}: ${working.step}, ${working.status}` : 'Started, no step yet'}
+        {working.stage ? `, ${working.stage}` : ''}, try {working.round}
+      </span>
+    </p>
+  ) : null;
+  if (floor)
+    return (
+      <div className="item-live">
+        <FloorCard r={floor} reader={reader} />
+        {step}
+      </div>
+    );
+  if (!working) return null;
+  const who = working.agent ?? working.runtime;
+  return (
+    <div className="item-live">
+      <p className="run-head">
+        <AgentFace label={who} live size="md" />
+        <b>{who}</b>
+        <span>{`working since ${whenText(working.startedAt)}`}</span>
+      </p>
+      {step}
+    </div>
+  );
+}
+
+/** What the agent it is delegated to may do alone, and may not do at all; every other act it asks first. */
+export function Delegation({ d, me }: { readonly d: DelegationBox; readonly me?: string | undefined }) {
+  const chips = (acts: readonly string[]) =>
+    acts.map((a) => (
+      <span key={a} className="chip">
+        {a}
+      </span>
+    ));
+  return (
+    <section className="cs-card item-deleg" aria-labelledby="w-deleg">
+      <h2 id="w-deleg">Delegation</h2>
+      <p>
+        {me && d.by === me ? 'You' : <b>{d.by}</b>} delegated it to <b>{d.agent}</b>.
+      </p>
+      {d.may.length ? (
+        <>
+          <span className="muted">May</span>
+          <div className="deleg-acts">{chips(d.may)}</div>
+        </>
+      ) : null}
+      {d.mayNot.length ? (
+        <>
+          <span className="muted">May not</span>
+          <div className="deleg-acts no">{chips(d.mayNot)}</div>
+        </>
+      ) : null}
+      {d.href ? null : <span className="muted">The agent asks you before doing anything.</span>}
+      {d.href && (d.may.length || d.mayNot.length) ? <span className="muted">For anything else, it asks first.</span> : null}
+      {d.href ? (
+        <a className="btn sm" href={d.href}>
+          Change delegation
+        </a>
+      ) : null}
+    </section>
+  );
+}

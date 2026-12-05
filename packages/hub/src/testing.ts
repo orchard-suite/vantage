@@ -31,6 +31,7 @@ import { measuredBlob, measuredDb, measuredFetch, measuredRender } from './load/
 import { follow } from './models/model.ts';
 import { MODELS } from './models/models.ts';
 import { buildDesks, markMoved } from './models/desk.ts';
+import type { ItemModel } from './web/item-model.ts';
 import { PAGE_HEADER } from './web/app-paths.ts';
 import type { PageModel } from './web/app-page.ts';
 import type { FrameModel } from './web/frame-model.ts';
@@ -322,6 +323,11 @@ export async function pageModel<K extends ViewKind>(t: Pick<TestApp, 'app'>, pat
   const m = (await r.json()) as PageModel;
   if (m.view.kind !== kind) throw new Error(`${path} drew ${m.view.kind}, not ${kind}`);
   return m as PageModel & { view: ViewOf<K> };
+}
+
+/** An item's page as the app draws it. */
+export async function itemPage(t: Pick<TestApp, 'app'>, path: string, headers: Record<string, string>): Promise<ItemModel> {
+  return (await pageModel(t, path, headers, 'item')).view.item;
 }
 
 /** The page and frame a browser's first load carries in the app shell. */

@@ -1,6 +1,6 @@
 /** A work item has one owner who answers for it and delegates it to agents, sits in a scope, and is reviewed by someone who did not work it (VAN-3024). */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { itemPage, testApp } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -123,9 +123,10 @@ describe('owner, delegation, and scope', () => {
     expect(rows[0]!.run).toMatch(/^claude-code on laptop-1 for ada@example.com until /);
     const roadmap = await roadmapOf(t.ctx, ada.principal, 'SW');
     expect(roadmap.items[0]).toMatchObject({ owner: 'ada@example.com', run: 'claude-code on laptop-1' });
-    const page = await (await t.app.request(`/w/${ws.slug}/work/SW-1`, { headers: ada.headers })).text();
-    expect(page).toContain('Delegated');
-    expect(page).toContain('<span>claude-code on laptop-1 for ada, until');
+    const page = await itemPage(t, `/w/${ws.slug}/work/SW-1`, ada.headers);
+    expect(page.side.who.map((r) => r.label)).toContain('Delegated');
+    const working = page.side.who.find((r) => r.label === 'Working')?.value;
+    expect(working?.kind === 'agent' ? working.words : '').toStartWith('claude-code on laptop-1 for ada, until');
   });
 
   test('review is by someone other than the worker: the shipped approve refuses whoever held the item, and agents acting for them', async () => {

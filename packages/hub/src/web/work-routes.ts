@@ -29,7 +29,6 @@ import { homeDocuments } from './home-data.ts';
 import { spaceName } from './library.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { claimHolds } from '../tracking/liveness.ts';
-import { LIVE_SCRIPT } from './live-page.ts';
 import { asksNote, membersOf, openMoves } from '../tracking/gate.ts';
 import { barredApprovals, evidenceRows } from './work-evidence.ts';
 import { flowHref } from './flow-page.ts';
@@ -41,11 +40,11 @@ import { startersOf } from '../tracking/stamp.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { requireFiles } from '../filers.ts';
 import { requestBody, REQUEST_SCRIPT } from './request-page.ts';
-import { itemUrl, WORK_SCRIPT } from './work-page.ts';
-import { itemBody, STATE_SCRIPT } from './item-page.ts';
+import { itemUrl } from './work-page.ts';
+import { itemBody, type ItemPageModel } from './item-page.ts';
+import { itemModel } from './item-model.ts';
 import { itemAgents } from './item-runs-data.ts';
 import { timelineOf } from './item-timeline.ts';
-import { TIMELINE_SCRIPT } from './item-timeline-view.ts';
 import { READINGS_MAX, historyOf, readingsOf } from '../tracking/goal.ts';
 import { attestRefusal } from '../tracking/attest.ts';
 import { goalsView } from '../tracking/goals-view.ts';
@@ -67,7 +66,6 @@ import { stepsOf } from '../forecast/steps.ts';
 import type { KindSetup } from './space-settings-parts.ts';
 import { statusOutline, statusThing } from '../status/write.ts';
 import { statusBody } from './status-page.ts';
-import { RULE_SCRIPT } from './decisions-page.ts';
 import { insightView } from './insight-view.ts';
 import { isInsight } from '../insights/insight.ts';
 import { scopeNamed, scopeText } from '../scopes/repo.ts';
@@ -247,15 +245,11 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const drawer = drawn.kind ? await maybe<{ document_id: string }>(ctx.db, 'select document_id from item_kinds where org_id = $1 and prefix = $2', [p.orgId, drawn.kind]) : undefined;
     const lifecycleDoc = await maybe<{ slug: string; ws: string }>(ctx.db, 'select d.slug, w.slug as ws from documents d join workspaces w on w.id = d.workspace_id where d.id = $1', [drawer?.document_id ?? f.kind.document_id]);
     const workspace = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === f.item.workspaceId);
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
-    const csrf = c.get('csrf');
     const lifecycleUrl = drawn.shipped || !lifecycleDoc ? undefined : `/w/${encodeURIComponent(lifecycleDoc.ws)}/${encodeURIComponent(lifecycleDoc.slug)}#${encodeURIComponent(drawn.view)}`;
     const moves = openMoves(f.kind.definition, f.item, f.caller, members);
     const insight = isInsight(f.kind.definition) ? await insightView(ctx, f, ws?.slug ?? c.req.param('workspace'), body, moves.some((o) => o.to === 'dismissed')) : undefined;
     const keys = await linksFor(ctx, p, [...keysOf(body, ...tl.entries.flatMap((e) => (e.text ? [e.text] : []))), ...keysIn(...tl.entries.flatMap((e) => [e.what, ...e.changes.map((x) => x.to ?? '')]), card.parent ?? '', ...Object.values(card.labels).map(String), ...(card.outlook?.waits.map((w) => w.key) ?? []))]);
-    const html = itemBody(workspace, {
+    const page: ItemPageModel = {
       card,
       keys,
       body,
@@ -297,10 +291,11 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
             },
           }
         : {}),
-    });
-    // A peek asks for the item alone.
-    if (c.req.query('pane')) return c.html(`<div class="pane">${html}</div>`);
-    return c.html(appPage({ title: `${card.key} ${card.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${card.key.slice(0, card.key.lastIndexOf('-'))}`, agents, body: html, crumbs: workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${f.kind.prefix} ${f.kind.name}`, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(f.kind.prefix)}` }, { label: card.key }] : [{ label: card.key }] }, WORK_SCRIPT + LIVE_SCRIPT + STATE_SCRIPT + TIMELINE_SCRIPT + (insight?.acts ? RULE_SCRIPT : '')));
+    };
+    // A peek of the hub's own Work tab asks for the item alone.
+    if (c.req.query('pane')) return c.html(`<div class="pane">${itemBody(workspace, page)}</div>`);
+    const crumbs = workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${f.kind.prefix} ${f.kind.name}`, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(f.kind.prefix)}` }, { label: card.key }] : [{ label: card.key }];
+    return sendPage(ctx, c, { title: `${card.key} ${card.title}`, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${f.kind.prefix}`, crumbs, view: { kind: 'item', item: itemModel(workspace, page) } });
   });
 
   // A workspace's goals for one year (VAN-3085); a personal workspace's are its owner's, in every workspace (VAN-3108).

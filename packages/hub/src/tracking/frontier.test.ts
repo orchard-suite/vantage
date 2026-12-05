@@ -1,6 +1,6 @@
 /** A parent's frontier and fog, and the work a finish frees (VAN-0007): read from links and states, never stored. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { itemPage, testApp } from '../testing.ts';
 import { readDesk } from '../desk/read.ts';
 import { itemPart } from '../text/items.ts';
 import { find } from './read.ts';
@@ -47,10 +47,9 @@ describe('the frontier', () => {
 
   test("shows on the parent's page", async () => {
     const { t, ada, ws } = await world();
-    const page = await (await t.app.request(`/w/${ws.slug}/work/TW-1`, { headers: ada.headers })).text();
-    expect(page).toContain('<h2 id="w-frontier">Frontier</h2>');
-    expect(page).toContain('<span class="m">frees 2</span>');
-    expect(page).toContain('<span class="m">on TW-3, UNK-1</span>');
+    const asides = ((await itemPage(t, `/w/${ws.slug}/work/TW-1`, ada.headers)).frontier?.groups ?? []).flatMap((g) => g.rows.map((r) => r.aside));
+    expect(asides).toContain('frees 2');
+    expect(asides).toContain('on TW-3, UNK-1');
   });
 });
 

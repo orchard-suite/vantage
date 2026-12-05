@@ -1,6 +1,6 @@
 /** Unknowns (VAN-0007): a plan names what it does not know, answers it with a note or a record, keeps a talk or a prototype for people, and waits on it. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { itemPage, testApp } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { RECORD } from '../decisions/test-kit.ts';
 import type { Decision } from '../decisions/types.ts';
@@ -94,9 +94,9 @@ describe('the unknown kind', () => {
   test("a person names one from an item's page, and the item waits on it", async () => {
     const s = await seeded();
     await put(s.t.ctx, s.p, { kind: 'SW', title: 'Queue the orders' }, 'w1');
-    const page = await (await s.t.app.request(`/w/${s.ws.slug}/work/SW-1`, { headers: s.ada.headers })).text();
-    expect(page).toContain('<form class="work-unknown" data-item="SW-1" data-kind="UNK">');
-    expect(page).toContain('<option>prototype</option>');
+    const page = await itemPage(s.t, `/w/${s.ws.slug}/work/SW-1`, s.ada.headers);
+    expect(page.unknown?.prefix).toBe('UNK');
+    expect(page.unknown?.by).toContain('prototype');
     // The form sends the same two verbs.
     const made = await s.t.json('/api/v1/items', { method: 'PUT', headers: { ...s.ada.headers, 'idempotency-key': 'f1' }, body: JSON.stringify({ kind: 'UNK', title: 'Which queue do orders use', labels: { by: 'research' } }) });
     expect(made.status).toBe(201);
