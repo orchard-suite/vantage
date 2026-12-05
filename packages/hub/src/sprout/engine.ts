@@ -183,7 +183,7 @@ export function claudeSession(ctx: AppContext): StartSession {
         settingSources: [],
         systemPrompt: sproutInstructions(o.person),
         cwd,
-        env: processEnv(home, credentialEnv(ctx.config, key), process.env['PATH']),
+        env: processEnv(home, credentialEnv(ctx.config, key), process.env),
         sessionStore: store,
         includePartialMessages: true,
         // The chat shows what Sprout thought, as T3 Code's does, in summary.

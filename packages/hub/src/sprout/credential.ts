@@ -25,10 +25,33 @@ export function credentialEnv(c: CredentialConfig, key: string): Record<string, 
   return { ...base, ANTHROPIC_CUSTOM_HEADERS: `${c.AI_KEY_HEADER}: ${key}`, ANTHROPIC_AUTH_TOKEN: key };
 }
 
-/** The whole environment of one Sprout process: its own home, the credential, and no traffic Sprout does not need. */
-export function processEnv(home: string, credential: Record<string, string>, path: string | undefined): Record<string, string> {
+/**
+ * Claude Code's own token and cost metrics, sent where the hub sends its
+ * telemetry, when it sends any: a pool of model accounts counts each
+ * consumer's draw by `host.name`, which names the hub's service. No person,
+ * account, or session goes on a metric.
+ */
+export function telemetryEnv(hub: Readonly<Record<string, string | undefined>>): Record<string, string> {
+  const endpoint = hub['OTEL_EXPORTER_OTLP_ENDPOINT'];
+  if (!endpoint) return {};
+  const attributes = [hub['OTEL_RESOURCE_ATTRIBUTES'], `host.name=${hub['OTEL_SERVICE_NAME'] ?? 'vantage-hub'}`].filter(Boolean).join(',');
   return {
-    PATH: path ?? '/usr/local/bin:/usr/bin:/bin',
+    CLAUDE_CODE_ENABLE_TELEMETRY: '1',
+    OTEL_METRICS_EXPORTER: 'otlp',
+    OTEL_LOGS_EXPORTER: 'none',
+    OTEL_EXPORTER_OTLP_ENDPOINT: endpoint,
+    OTEL_EXPORTER_OTLP_PROTOCOL: hub['OTEL_EXPORTER_OTLP_PROTOCOL'] ?? 'http/protobuf',
+    ...(hub['OTEL_EXPORTER_OTLP_HEADERS'] ? { OTEL_EXPORTER_OTLP_HEADERS: hub['OTEL_EXPORTER_OTLP_HEADERS'] } : {}),
+    OTEL_RESOURCE_ATTRIBUTES: attributes,
+    OTEL_METRICS_INCLUDE_ACCOUNT_UUID: 'false',
+    OTEL_METRICS_INCLUDE_SESSION_ID: 'false',
+  };
+}
+
+/** The whole environment of one Sprout process: its own home, the credential, its metrics, and no traffic Sprout does not need. */
+export function processEnv(home: string, credential: Record<string, string>, hub: Readonly<Record<string, string | undefined>>): Record<string, string> {
+  return {
+    PATH: hub['PATH'] ?? '/usr/local/bin:/usr/bin:/bin',
     HOME: home,
     CLAUDE_CONFIG_DIR: home,
     TMPDIR: home,
@@ -36,6 +59,7 @@ export function processEnv(home: string, credential: Record<string, string>, pat
     DISABLE_AUTOUPDATER: '1',
     DISABLE_TELEMETRY: '1',
     DISABLE_ERROR_REPORTING: '1',
+    ...telemetryEnv(hub),
     ...credential,
   };
 }

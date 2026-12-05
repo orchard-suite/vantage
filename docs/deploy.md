@@ -944,6 +944,12 @@ answers who. Beside them: `vantage.build_info` (1, with `version`) and
 where the hub changed; `vantage.jobs` (by `task` and `outcome`); and
 `vantage.jobs.due` (queued jobs whose time has passed).
 
+Sprout's Claude Code sends its own token and cost metrics
+(`claude_code.token.usage`, `claude_code.cost.usage`) to the same endpoint,
+with `host.name` set to `OTEL_SERVICE_NAME` (`vantage-hub` unset). A pool of model accounts that
+several services share counts each one's draw by that name. They carry no
+account or session.
+
 An estate whose metrics store scrapes instead of taking OTLP runs an
 OpenTelemetry collector beside the hub that takes OTLP and serves a
 Prometheus endpoint.
