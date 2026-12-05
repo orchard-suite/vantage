@@ -99,6 +99,14 @@ export interface WriteLine {
   readonly created: number;
 }
 
+/** Calls of one tool refused for one reason (refusals.ts), beside every call to the tool. */
+export interface RefusalLine {
+  readonly tool: string;
+  readonly reason: string;
+  readonly calls: number;
+  readonly toolCalls: number;
+}
+
 export interface ProcessLine {
   readonly role: string;
   readonly instance: string;
@@ -119,6 +127,7 @@ export interface LoadView {
   readonly peak: { readonly hour: string; readonly ms: number; readonly top: readonly { readonly kind: string; readonly name: string; readonly ms: number }[] } | null;
   readonly routes: readonly Timed[];
   readonly tools: readonly Timed[];
+  readonly refusals: readonly RefusalLine[];
   readonly callers: readonly CallerLine[];
   readonly split: readonly SplitLine[];
   readonly slow: readonly SlowLine[];
@@ -289,6 +298,7 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
     peak: fullest ? { hour: fullest.hour, ms: AREAS.reduce((s, a) => s + fullest[a], 0), top: peakTop.map((t) => ({ kind: t.kind, name: t.name, ms: Math.round(Number(t.ms)) })) } : null,
     routes: timed('route'),
     tools: timed('tool'),
+    refusals: refusalsOf(of('tool'), of('refusal')),
     callers,
     split,
     slow: slow.map((s) => ({ at: new Date(s.at).toISOString(), kind: s.kind, name: s.name, caller: names.of(s.caller), ms: Math.round(Number(s.ms)), status: s.status, parts: s.parts })),
@@ -316,4 +326,16 @@ async function budgetUse(ctx: AppContext, since: Date): Promise<LoadView['use']>
   const out: Record<'calls' | 'changes', Record<string, { now: number; peak: number }>> = { calls: {}, changes: {} };
   for (const r of rows) out[r.kind === 'caller' ? 'calls' : 'changes'][r.name] = { now: Number(r.now), peak: Number(r.peak) };
   return out;
+}
+
+/** Each tool's refusals by reason, the most first, beside every call to the tool. */
+function refusalsOf(tools: readonly { name: string; calls: number }[], refused: readonly { name: string; calls: number }[]): RefusalLine[] {
+  const calls = new Map(tools.map((t) => [t.name, t.calls]));
+  return refused
+    .map((r) => {
+      const tab = r.name.indexOf('\t');
+      const tool = r.name.slice(0, tab);
+      return { tool, reason: r.name.slice(tab + 1), calls: r.calls, toolCalls: calls.get(tool) ?? 0 };
+    })
+    .sort((x, y) => y.calls - x.calls);
 }

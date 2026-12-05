@@ -96,6 +96,11 @@ function writes(v: LoadView): string {
   return grid('minmax(240px,3fr) repeat(3,minmax(80px,1fr))', ['Source', 'Item events', 'Share', 'Items made'], rows, 'Nothing changed an item in this window.');
 }
 
+function refusals(v: LoadView): string {
+  const rows = v.refusals.slice(0, LIMIT).map((r) => [name(r.reason, escapeHtml(r.tool)), count(r.calls), pct(r.calls, r.toolCalls)]);
+  return grid('minmax(320px,4fr) repeat(2,minmax(80px,1fr))', ['Reason', 'Refused', 'Of its calls'], rows, 'No call was refused in this window.');
+}
+
 function processes(v: LoadView, zone: string): string {
   const rows = v.processes.map((p) => [name(p.role, escapeHtml(p.instance)), p.samples ? `${((p.cpuMs / (p.samples * 60_000)) * 100).toFixed(0)}%` : '', bytes(p.meanRss), bytes(p.peakRss), p.limit ? `${bytes(p.limit)} <small>${pct(p.peakRss, p.limit)}</small>` : '', escapeHtml(whenSaid(p.last, zone, 'hour'))]);
   const table = grid('minmax(220px,2fr) repeat(5,minmax(80px,1fr))', ['Process', 'CPU of a core', 'Memory, mean', 'Memory, most', 'Limit', 'Last seen'], rows, 'No process has reported yet.');
@@ -162,6 +167,7 @@ export function everyList(v: LoadView, zone: string): string {
   return `<h2 class="st-hsec">Every list</h2>
 ${fold('routes', 'Routes', 'Each page and API route: how often, how long at each share of calls, and how much it sent.', v.routes.length, timings(v.routes, (t) => avg(t, bytes), 'Sent each', 'Refused'))}
 ${fold('tools', 'Agent tools', 'Each tool agents called, and how many characters each answer held.', v.tools.length, timings(v.tools, (t) => avg(t, (n) => `${count(n)} chars`), 'Answer each'))}
+${fold('refusals', 'Refusals', 'Why agent calls were refused, by tool and reason, and the share of the calls to that tool.', v.refusals.length, refusals(v))}
 ${fold('callers', 'Callers', 'Who called: people, agents, tokens, connector clients, and the connector pool, with their busiest routes.', v.callers.length, callers(v))}
 ${fold('split', 'Where the time goes', 'For each kind of work, how its time split between the database, the file store, drawing, search, calls out, and its own code.', v.split.length, split(v))}
 ${fold('slow', 'Slowest calls', 'The slowest single requests, tool calls, and jobs, and where their time went.', v.slow.length, slow(v, zone))}

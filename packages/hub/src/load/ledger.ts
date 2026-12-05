@@ -16,6 +16,7 @@ import type { Logger } from '../log.ts';
  * - `area`, by people, agents, in, or jobs: the hub's time on each kind of work.
  * - `route`, by `METHOD /route`: `bytes` answered, `errors` 5xx answers, `extra` 4xx answers.
  * - `tool`, by agent tool: `bytes` characters answered, `errors` calls that failed.
+ * - `refusal`, by agent tool and reason (refusals.ts), a tab between: `calls` refused.
  * - `caller`, by caller (work.ts names them): `bytes` answered, `errors` 5xx, `extra` calls a budget refused.
  * - `caller-route`, by caller and route, a tab between: `calls` and `ms`.
  * - `part`, by the work's name and its part (db, files, render, search, outbound, own), a tab between: `calls` and `ms`, and `rows` the database answered.
@@ -27,7 +28,7 @@ import type { Logger } from '../log.ts';
  * - `write`, by source (work.ts names them): `calls` item events written, `extra` items created.
  * - `process`, by role and instance, a tab between: `calls` samples, `ms` CPU time, `rows` the memory of every sample added (so `rows / calls` is the mean), `peak` the most memory, `extra` the container's memory limit.
  */
-export type LoadKind = 'area' | 'route' | 'tool' | 'caller' | 'caller-route' | 'part' | 'job' | 'wait' | 'lease' | 'outbound' | 'files' | 'write' | 'process';
+export type LoadKind = 'area' | 'route' | 'tool' | 'refusal' | 'caller' | 'caller-route' | 'part' | 'job' | 'wait' | 'lease' | 'outbound' | 'files' | 'write' | 'process';
 
 export interface LoadNote {
   readonly calls?: number;

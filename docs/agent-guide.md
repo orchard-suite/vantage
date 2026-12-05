@@ -3589,7 +3589,9 @@ and at `load`; anyone else is refused.
 - `#needs-a-look` comes first: each line is what we see, why it costs,
   and what you can do, worst first. A budget passed or neared leads.
 - The time sections: `#routes` and `#agent-tools` (calls, p50, p95, p99,
-  max, total, failed, size each), `#callers` (people, agents, tokens,
+  max, total, failed, size each), `#refusals` (each tool's refused calls
+  by reason, the reason with what it named as `<address>`, `<key>`,
+  `<x>`, or `<n>`, and their share of the tool's calls), `#callers` (people, agents, tokens,
   connector clients, the connector pool), `#where-the-time-goes` (each
   kind of work, its time split between the database, the file store,
   drawing, search, calls out, and its own code), `#slowest-calls`,

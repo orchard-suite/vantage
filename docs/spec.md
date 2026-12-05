@@ -3341,7 +3341,10 @@ same anchors the page draws).
   job is one piece of work; the database, the file store, drawing, search,
   and outbound calls add their time to it. Counts go to `load_hours` once
   a minute per process, never a row per call; the slowest calls keep
-  where their time went. A nightly census counts what the hub holds. An
+  where their time went. A refused agent call counts by its tool and its
+  reason: the first clause of what the refusal said, with each address,
+  key, quoted value, and number in it a placeholder, so one kind of
+  refusal is one reason whatever it named. A nightly census counts what the hub holds. An
   admin reads both on the Load page and at `load`, and sets budgets on
   calls per caller, item events per source, and items per workspace: past
   a warning a look is raised, at a limit the hub answers 429 until the hour
