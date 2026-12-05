@@ -1,8 +1,9 @@
 /** Rows and reads for publications and their runs. */
-import { PublicationSchema, type Publication } from '@vantage/publish';
+import { PublicationSchema, type Publication, type SiteOptions } from '@vantage/publish';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { inService } from '../in-service.ts';
+import { bundlesHolding } from '../bundles/contents.ts';
 
 export type PublicationTrigger = Publication['trigger'];
 
@@ -24,7 +25,12 @@ export interface PublicationRow {
   readonly workspace_id: string;
   /** Its workspace is in service; a publication in an archived or deleted workspace never runs (VAN-3077). */
   readonly workspace_live: boolean;
-  readonly document_id: string;
+  /** The document it sends; none for a bundle's site. */
+  readonly document_id: string | null;
+  /** The bundle it sends as a static site (VAN-3089); none for a document. */
+  readonly bundle_id: string | null;
+  /** With a bundle: where its site is served, and its telemetry. */
+  readonly site: SiteOptions | null;
   readonly name: string;
   readonly views: readonly string[] | null;
   readonly formats: readonly Publication['formats'][number][];
@@ -75,7 +81,7 @@ export function blockedReason(row: Pick<PublicationRow, 'approval' | 'workspace_
 }
 
 /** Fields that say what leaves the hub and where it goes; changing any of them takes back an approval. */
-export const DESTINATION_FIELDS = ['document_id', 'views', 'formats', 'target', 'config', 'trigger', 'audience'] as const;
+export const DESTINATION_FIELDS = ['document_id', 'bundle_id', 'site', 'views', 'formats', 'target', 'config', 'trigger', 'audience'] as const;
 
 export function destinationChanged(before: PublicationRow, after: Pick<PublicationRow, (typeof DESTINATION_FIELDS)[number]>): boolean {
   return DESTINATION_FIELDS.some((f) => JSON.stringify(before[f]) !== JSON.stringify(after[f]));
@@ -91,8 +97,10 @@ export async function publicationById(db: Db, id: string): Promise<PublicationRo
   return maybe<PublicationRow>(db, `${PUB} where id = $1`, [id]);
 }
 
+/** The on-save publications a save of a document starts: its own, and the sites of the bundles that hold it. */
 export async function onSavePublications(db: Db, documentId: string, approvalRequired: boolean): Promise<PublicationRow[]> {
-  return db.query<PublicationRow>(`${PUB} where document_id = $1 and ${live(approvalRequired)} and trigger->>'kind' = 'on-save' order by name`, [documentId]);
+  const bundles = (await bundlesHolding(db, documentId)).map((b) => b.id);
+  return db.query<PublicationRow>(`${PUB} where (document_id = $1 or bundle_id = any($2::text[])) and ${live(approvalRequired)} and trigger->>'kind' = 'on-save' order by name`, [documentId, bundles]);
 }
 
 export async function scheduledPublications(db: Db, approvalRequired: boolean): Promise<PublicationRow[]> {
@@ -100,18 +108,23 @@ export async function scheduledPublications(db: Db, approvalRequired: boolean): 
 }
 
 /** Every publication in the organization, for admins: waiting ones first, then by workspace and name. */
-export async function orgPublications(db: Db, orgId: string): Promise<(PublicationRow & { workspace_slug: string; workspace_name: string; document_slug: string; document_name: string; created_by_name: string | null })[]> {
+export async function orgPublications(db: Db, orgId: string): Promise<(PublicationRow & { workspace_slug: string; workspace_name: string; source_slug: string; source_name: string; created_by_name: string | null })[]> {
   return db.query(
-    `select p.*, w.disabled_at is null as workspace_live, w.slug as workspace_slug, w.name as workspace_name, d.slug as document_slug, d.name as document_name, coalesce(u.display_name, u.email) as created_by_name
+    `select p.*, w.disabled_at is null as workspace_live, w.slug as workspace_slug, w.name as workspace_name, ${SOURCE_SLUG} as source_slug, ${SOURCE_NAME} as source_name, coalesce(u.display_name, u.email) as created_by_name
        from publications p
        join workspaces w on w.id = p.workspace_id
-       join documents d on d.id = p.document_id
+       left join documents d on d.id = p.document_id
+       left join bundles b on b.id = p.bundle_id
        left join users u on u.id = p.created_by
       where p.org_id = $1
       order by case p.approval when 'pending' then 0 when 'approved' then 1 else 2 end, w.name, p.name`,
     [orgId],
   );
 }
+
+/** What a publication sends, for a list: a document by its slug and name, or a bundle's site. Joined as `d` and `b`. */
+export const SOURCE_SLUG = "coalesce(d.slug, 'bundle/' || b.slug)";
+export const SOURCE_NAME = "coalesce(d.name, b.name || ' (site)')";
 
 /** Records an admin's decision. */
 export async function setApproval(db: Db, id: string, approval: Exclude<Approval, 'pending'>, by: string): Promise<void> {
@@ -122,7 +135,9 @@ export async function setApproval(db: Db, id: string, approval: Exclude<Approval
 export function toPublication(row: PublicationRow): Publication {
   return PublicationSchema.parse({
     id: row.id,
-    document: row.document_id,
+    ...(row.document_id ? { document: row.document_id } : {}),
+    ...(row.bundle_id ? { bundle: row.bundle_id } : {}),
+    ...(row.site ? { site: row.site } : {}),
     ...(row.views ? { views: row.views } : {}),
     formats: row.formats,
     target: row.target,

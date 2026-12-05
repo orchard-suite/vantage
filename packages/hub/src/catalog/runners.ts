@@ -107,8 +107,8 @@ export async function runnersOf(db: Db, orgId: string, hub: string): Promise<Ent
     });
   }
 
-  const publications = await db.query<{ id: string; name: string; wslug: string; dslug: string; target: string; formats: string[]; trigger: { kind?: string }; audience: string; enabled: boolean; approval: string }>(
-    "select p.id, p.name, w.slug as wslug, d.slug as dslug, p.target, p.formats, p.trigger, p.audience, p.enabled, p.approval from publications p join workspaces w on w.id = p.workspace_id join documents d on d.id = p.document_id where p.org_id = $1 and w.kind = 'team' and w.disabled_at is null order by w.slug, p.id",
+  const publications = await db.query<{ id: string; name: string; wslug: string; dslug: string | null; target: string; formats: string[]; trigger: { kind?: string }; audience: string; enabled: boolean; approval: string }>(
+    "select p.id, p.name, w.slug as wslug, d.slug as dslug, p.target, p.formats, p.trigger, p.audience, p.enabled, p.approval from publications p join workspaces w on w.id = p.workspace_id left join documents d on d.id = p.document_id where p.org_id = $1 and w.kind = 'team' and w.disabled_at is null order by w.slug, p.id",
     [orgId],
   );
   for (const p of publications) {
@@ -116,8 +116,9 @@ export async function runnersOf(db: Db, orgId: string, hub: string): Promise<Ent
       blueprint: `${PREFIX}publication`,
       key: k(p.wslug, 'publication', p.id),
       title: p.name,
-      fields: kept({ system: p.target, formats: p.formats, on: p.trigger.kind ?? null, audience: p.audience, enabled: p.enabled, approval: p.approval, url: at(`/w/${encodeURIComponent(p.wslug)}/${encodeURIComponent(p.dslug)}`) }),
-      relations: { workspace: k(p.wslug), document: k(p.wslug, p.dslug) },
+      // A bundle's site names no document; it is listed under its workspace.
+      fields: kept({ system: p.target, formats: p.formats, on: p.trigger.kind ?? null, audience: p.audience, enabled: p.enabled, approval: p.approval, url: at(`/w/${encodeURIComponent(p.wslug)}${p.dslug ? `/${encodeURIComponent(p.dslug)}` : ''}`) }),
+      relations: { workspace: k(p.wslug), ...(p.dslug ? { document: k(p.wslug, p.dslug) } : {}) },
     });
   }
   return out.map(withIds);

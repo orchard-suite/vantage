@@ -1,7 +1,8 @@
 /**
- * A publication: which document, which views, which formats, where, when.
- * `runPublication` renders through a caller-supplied producer (the hub's
- * artifact store, or the CLI's renderer) and hands the result to the target.
+ * A publication: which document, which views, which formats, where, when;
+ * or which bundle, as a static site (VAN-3089). `runPublication` renders
+ * through a caller-supplied producer (the hub's artifact store, or the
+ * CLI's renderer) and hands the result to the target.
  */
 import { z } from 'zod';
 import type { Artifact, ArtifactKind, PublishResult, Stamp, TargetContext, TargetRegistry } from './target.ts';
@@ -12,12 +13,33 @@ export const TriggerSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('manual') }).strict(),
 ]);
 
+/** A browser telemetry service a site sends page views and errors to, by its public connection value (VAN-3089). */
+export const SiteTelemetrySchema = z.discriminatedUnion('service', [
+  z.object({ service: z.literal('app-insights'), connection: z.string().min(1).describe('The Application Insights connection string; it is public in every page that sends to it') }).strict(),
+]);
+
+export type SiteTelemetry = z.output<typeof SiteTelemetrySchema>;
+
+/** A bundle's site: where it is served, which its sitemap names its pages by, and its browser telemetry, if any. */
+export const SiteOptionsSchema = z
+  .object({
+    url: z.string().url().describe('Where the site is served, such as https://docs.example.com'),
+    telemetry: SiteTelemetrySchema.optional().describe('With none, the site sends nothing'),
+  })
+  .strict();
+
+export type SiteOptions = z.output<typeof SiteOptionsSchema>;
+
+export const DOCUMENT_FORMATS = ['html', 'png', 'svg', 'pdf', 'drawio', 'vsdx'] as const;
+
 export const PublicationSchema = z
   .object({
     id: z.string().min(1),
-    document: z.string().min(1).describe('Document id or path'),
+    document: z.string().min(1).optional().describe('Document id or path; or a bundle'),
+    bundle: z.string().min(1).optional().describe('Bundle id or slug, published as a static site (format site)'),
     views: z.array(z.string()).optional().describe('View ids; omit for every view'),
-    formats: z.array(z.enum(['html', 'png', 'svg', 'pdf', 'drawio', 'vsdx'])).min(1),
+    formats: z.array(z.enum([...DOCUMENT_FORMATS, 'site'])).min(1),
+    site: SiteOptionsSchema.optional().describe('With a bundle: where its site is served, and its telemetry'),
     target: z.string().min(1).describe('Target id'),
     config: z.record(z.string(), z.unknown()).describe('Target configuration; secrets by reference'),
     trigger: TriggerSchema.default({ kind: 'manual' }),
@@ -25,7 +47,15 @@ export const PublicationSchema = z
     theme: z.enum(['light', 'dark', 'print', 'colorblind']).optional(),
     titleBlock: z.boolean().default(true),
   })
-  .strict();
+  .strict()
+  .superRefine((p, issue) => {
+    // A publication sends one document in its formats, or one bundle as a site.
+    if ((p.document === undefined) === (p.bundle === undefined)) issue.addIssue({ code: 'custom', path: ['document'], message: 'a publication names a document or a bundle, not both' });
+    if (p.bundle !== undefined && (p.formats.length !== 1 || p.formats[0] !== 'site')) issue.addIssue({ code: 'custom', path: ['formats'], message: 'a bundle publishes in the format site alone' });
+    if (p.document !== undefined && p.formats.includes('site')) issue.addIssue({ code: 'custom', path: ['formats'], message: 'the format site publishes a bundle' });
+    if (p.bundle !== undefined && p.audience !== 'public') issue.addIssue({ code: 'custom', path: ['audience'], message: 'a site is for the public: set audience public' });
+    if ((p.site === undefined) !== (p.bundle === undefined)) issue.addIssue({ code: 'custom', path: ['site'], message: 'a bundle publishes with its site, and only a bundle has one' });
+  });
 
 export type Publication = z.output<typeof PublicationSchema>;
 
@@ -45,6 +75,7 @@ export const CONTENT_TYPES: Record<ArtifactKind, string> = {
   drawio: 'application/xml',
   vsdx: 'application/vnd.ms-visio.drawing.main+xml',
   bundle: 'application/json',
+  site: 'application/octet-stream',
 };
 
 export function filenameFor(docSlug: string, viewId: string | undefined, kind: ArtifactKind): string {

@@ -8,6 +8,7 @@ const ENGINE_DIST = join(import.meta.dir, '..', '..', 'viewer', 'dist', 'engine.
 const EDITOR_DIST = join(import.meta.dir, '..', '..', 'viewer', 'dist', 'editor.js');
 const ROADMAP_DIST = join(import.meta.dir, '..', '..', 'viewer', 'dist', 'roadmap.js');
 const TELEMETRY_DIST = join(import.meta.dir, '..', '..', 'viewer', 'dist', 'telemetry.js');
+const SITE_DIST = join(import.meta.dir, '..', '..', 'viewer', 'dist', 'site.js');
 
 /** The color mark as an inline favicon, so no page asks the server for one; it reads down to 16px. */
 export const FAVICON = `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(markSvg(128).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))}">`;
@@ -39,6 +40,12 @@ export function roadmapScript(): string {
 export function telemetryScript(): string {
   if (!existsSync(TELEMETRY_DIST)) throw new Error(`browser telemetry not built: expected ${TELEMETRY_DIST}; run \`bun run build\``);
   return readFileSync(TELEMETRY_DIST, 'utf8');
+}
+
+/** The read-only viewer of a bundle's static site (VAN-3089). */
+export function siteScript(): string {
+  if (!existsSync(SITE_DIST)) throw new Error(`site viewer not built: expected ${SITE_DIST}; run \`bun run build\``);
+  return readFileSync(SITE_DIST, 'utf8');
 }
 
 export interface RefreshOptions {

@@ -3,8 +3,10 @@
  * as one deploy of a Worker with static assets and no code. Cloudflare's
  * upload API takes a manifest of every path with a content hash, asks only
  * for the files it does not already hold, and the deploy takes effect all at
- * once, so a path left out of the artifacts is gone from the site. The
- * token (secret ref `token`) needs Workers Scripts edit on the account.
+ * once, so a path left out of the artifacts is gone from the site. A
+ * `_headers` or `_redirects` artifact is not served: its rules go in the
+ * deploy's settings, which Cloudflare applies to every asset. The token
+ * (secret ref `token`) needs Workers Scripts edit on the account.
  */
 import { z } from 'zod';
 import { timed, type Artifact, type Target, type TargetContext } from '../target.ts';
@@ -43,6 +45,9 @@ async function assetHash(base64: string, path: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(base64 + ext));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
 }
+
+/** The files whose rules a deploy carries in its settings, never as assets. */
+const RULE_FILES: readonly string[] = ['_headers', '_redirects'];
 
 async function entries(artifacts: readonly Artifact[]): Promise<Entry[]> {
   return Promise.all(
@@ -95,7 +100,8 @@ export const cloudflareTarget: Target<CloudflareConfig> = {
     const c = ctx.config;
     ctx.log.info('publish start', { target: 'cloudflare', account: c.account, script: c.script, artifacts: artifacts.length });
     return timed('cloudflare', async () => {
-      const files = await entries(artifacts);
+      const rules: Record<string, string> = Object.fromEntries(artifacts.filter((a) => RULE_FILES.includes(a.filename)).map((a) => [a.filename, new TextDecoder().decode(a.bytes)]));
+      const files = await entries(artifacts.filter((a) => !(a.filename in rules)));
       const twice = files.find((f, i) => files.findIndex((g) => g.path === f.path) !== i);
       if (twice) return { written: [], skipped: artifacts.map((a) => ({ artifact: a.filename, reason: `two artifacts are ${twice.path}` })) };
       try {
@@ -108,11 +114,12 @@ export const cloudflareTarget: Target<CloudflareConfig> = {
         ctx.log.info('upload session', { target: 'cloudflare', files: files.length, toSend: sent, buckets: buckets.length });
         const completion = await upload(ctx, files, buckets, session.jwt);
         const form = new FormData();
-        const metadata = { compatibility_date: c.compatibilityDate, assets: { jwt: completion, config: { html_handling: c.htmlHandling, not_found_handling: c.notFound } } };
+        const metadata = { compatibility_date: c.compatibilityDate, assets: { jwt: completion, config: { html_handling: c.htmlHandling, not_found_handling: c.notFound, ...rules } } };
         form.append('metadata', new File([JSON.stringify(metadata)], 'metadata.json', { type: 'application/json' }));
         await call(ctx, `${c.endpoint}/accounts/${c.account}/workers/scripts/${c.script}`, { method: 'PUT', headers: auth, body: form }, 'deploy');
-        ctx.log.info('publish end', { target: 'cloudflare', written: files.length, sent });
-        return { written: files.map((f) => ({ artifact: f.artifact.filename, location: `${c.script}${f.path}`, bytes: f.artifact.bytes.byteLength })), skipped: [] };
+        ctx.log.info('publish end', { target: 'cloudflare', written: files.length, sent, rules: Object.keys(rules) });
+        const settled = artifacts.filter((a) => a.filename in rules).map((a) => ({ artifact: a.filename, location: `${c.script} settings`, bytes: a.bytes.byteLength }));
+        return { written: [...files.map((f) => ({ artifact: f.artifact.filename, location: `${c.script}${f.path}`, bytes: f.artifact.bytes.byteLength })), ...settled], skipped: [] };
       } catch (err) {
         const reason = err instanceof Error ? err.message : String(err);
         ctx.log.warn('publish failed, nothing deployed', { target: 'cloudflare', reason });

@@ -63,6 +63,10 @@ export async function bundleBySlug(db: Db, orgId: string, slug: string): Promise
   return maybe<BundleRow>(db, 'select * from bundles where org_id = $1 and slug = $2', [orgId, slug]);
 }
 
+export async function bundleById(db: Db, id: string): Promise<BundleRow | undefined> {
+  return maybe<BundleRow>(db, 'select * from bundles where id = $1', [id]);
+}
+
 export async function membersOf(db: Db, bundleId: string): Promise<MemberRow[]> {
   return db.query<MemberRow>('select bundle_id, kind, target, workspace_id, position from bundle_members where bundle_id = $1 order by position, kind, target', [bundleId]);
 }

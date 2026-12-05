@@ -29,7 +29,8 @@ export interface AdminPublication {
   readonly row: PublicationRow;
   readonly workspaceSlug: string;
   readonly workspaceName: string;
-  readonly documentName: string;
+  /** What it sends: a document's name, or a bundle's site. */
+  readonly sourceName: string;
   readonly createdByName: string | null;
   readonly blocked: string | undefined;
   readonly workspaceOff: boolean;
@@ -95,7 +96,7 @@ export function publicationRow(p: AdminPublication, policy: FlowPolicy, now: num
   const last = r.last_run ? `${r.last_run.status === 'ok' ? 'Ran' : '<b class="bad-ink">Failed</b>'} ${when(new Date(r.last_run.at), now).toLowerCase()}, ${plural(r.last_run.written, 'file')} written` : 'Never ran';
   const from = where ? ` from <a class="link" href="/admin/w/${encodeURIComponent(p.workspaceSlug)}">${escapeHtml(p.workspaceName)}</a>` : '';
   const who = p.createdByName ? `set up by ${escapeHtml(p.createdByName)}` : 'set up before the hub kept who';
-  return `<li class="flow"><span class="src-badge fam-${familyFor(r.target)}" aria-hidden="true">${escapeHtml(initials(r.target).slice(0, 3))}</span><div class="flow-what"><b>${escapeHtml(r.name)}</b><span>${escapeHtml(p.documentName)}${from} as ${escapeHtml(r.formats.join(', ').toUpperCase())} to <code>${escapeHtml(r.target)}</code>, for ${escapeHtml(r.audience)}</span><span>Runs ${triggerText(r.trigger)}. ${last}, ${who}.${r.enabled ? '' : ' Paused by its authors.'}</span>${settings(r.config)}</div><div class="flow-side">${pill(r.approval, policy.PUBLICATION_APPROVAL, p.blocked, 'Runs freely')}<div class="flow-acts">${acts(`/api/v1/admin/publications/${encodeURIComponent(r.id)}`, r.approval, 'Let it run', p.workspaceOff)}</div></div></li>`;
+  return `<li class="flow"><span class="src-badge fam-${familyFor(r.target)}" aria-hidden="true">${escapeHtml(initials(r.target).slice(0, 3))}</span><div class="flow-what"><b>${escapeHtml(r.name)}</b><span>${escapeHtml(p.sourceName)}${from} as ${escapeHtml(r.formats.join(', ').toUpperCase())} to <code>${escapeHtml(r.target)}</code>, for ${escapeHtml(r.audience)}</span><span>Runs ${triggerText(r.trigger)}. ${last}, ${who}.${r.enabled ? '' : ' Paused by its authors.'}</span>${settings(r.config)}</div><div class="flow-side">${pill(r.approval, policy.PUBLICATION_APPROVAL, p.blocked, 'Runs freely')}<div class="flow-acts">${acts(`/api/v1/admin/publications/${encodeURIComponent(r.id)}`, r.approval, 'Let it run', p.workspaceOff)}</div></div></li>`;
 }
 
 /** Connectors in and publications out, side by side, each with its own empty line. */

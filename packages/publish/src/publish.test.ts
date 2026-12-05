@@ -75,8 +75,26 @@ describe('publishing', () => {
   });
 });
 
+describe('a publication', () => {
+  test('names a document in its formats, or a bundle as a site with where it is served', () => {
+    const base = { id: 'p', target: 'cloudflare', config: {}, audience: 'public' };
+    expect(PublicationSchema.safeParse({ ...base, bundle: 'guides', formats: ['site'], site: { url: 'https://docs.example.com' } }).success).toBe(true);
+    const site = PublicationSchema.parse({ ...base, bundle: 'guides', formats: ['site'], site: { url: 'https://docs.example.com', telemetry: { service: 'app-insights', connection: 'InstrumentationKey=k' } } });
+    expect(site.site?.telemetry?.service).toBe('app-insights');
+    const refused = (p: Record<string, unknown>): string[] => {
+      const r = PublicationSchema.safeParse({ ...base, ...p });
+      return r.success ? [] : r.error.issues.map((i) => i.message);
+    };
+    expect(refused({ document: 'd', bundle: 'b', formats: ['site'], site: { url: 'https://x.example' } })).toContain('a publication names a document or a bundle, not both');
+    expect(refused({ bundle: 'b', formats: ['html'], site: { url: 'https://x.example' } })).toContain('a bundle publishes in the format site alone');
+    expect(refused({ document: 'd', formats: ['site'] })).toContain('the format site publishes a bundle');
+    expect(refused({ bundle: 'b', formats: ['site'] })).toContain('a bundle publishes with its site, and only a bundle has one');
+    expect(refused({ bundle: 'b', formats: ['site'], site: { url: 'https://x.example' }, audience: 'org' })).toContain('a site is for the public: set audience public');
+  });
+});
+
 describe('cloudflare target', () => {
-  type Call = { url: string; method: string; auth: string; body: unknown };
+  type Call = { url: string; method: string; auth: string; body: unknown; metadata?: { assets: { config: Record<string, string> } } };
   const json = (result: unknown, status = 200) => new Response(JSON.stringify({ success: status < 400, errors: status < 400 ? [] : [{ code: 10000, message: 'Authentication error' }], result }), { status });
   const recorder = (session: { jwt: string; buckets: string[][] }, opts: { refuse?: boolean } = {}) => {
     const calls: Call[] = [];
@@ -84,7 +102,8 @@ describe('cloudflare target', () => {
       const u = String(url);
       const auth = String((init?.headers as Record<string, string> | undefined)?.['authorization'] ?? '');
       const body = init?.body instanceof FormData ? [...init.body.keys()] : init?.body ? JSON.parse(String(init.body)) : undefined;
-      calls.push({ url: u, method: init?.method ?? 'GET', auth, body });
+      const meta = init?.body instanceof FormData ? init.body.get('metadata') : null;
+      calls.push({ url: u, method: init?.method ?? 'GET', auth, body, ...(meta instanceof Blob ? { metadata: JSON.parse(await meta.text()) } : {}) });
       if (opts.refuse) return json(null, 403);
       if (u.endsWith('/assets-upload-session')) return json(session);
       if (u.includes('/workers/assets/upload')) return json({ jwt: 'done-jwt' }, 201);
@@ -135,6 +154,16 @@ describe('cloudflare target', () => {
     const { calls, fake } = recorder({ jwt: 'complete-already', buckets: [] });
     await runPublication(pub, stamp, async () => site().slice(0, 1), defaultTargets(), ctx(fake));
     expect(Object.keys((calls[0]!.body as { manifest: object }).manifest)).toEqual(['/index.html']);
+  });
+
+  test("a site's header rules go in the deploy's settings, never among its files", async () => {
+    const { calls, fake } = recorder({ jwt: 'complete-already', buckets: [] });
+    const rules = '/_v/*\n  Cache-Control: public, max-age=31536000, immutable\n';
+    const headers: Artifact = { kind: 'site', filename: '_headers', contentType: 'text/plain', bytes: new TextEncoder().encode(rules) as Uint8Array<ArrayBuffer>, stamp };
+    const r = await runPublication(pub, stamp, async () => [...site(), headers], defaultTargets(), ctx(fake));
+    expect(Object.keys((calls[0]!.body as { manifest: object }).manifest)).toEqual(['/index.html', '/orrery/index.html']);
+    expect(calls[1]!.metadata!.assets.config).toEqual({ html_handling: 'auto-trailing-slash', not_found_handling: '404-page', _headers: rules });
+    expect(r.written.map((w) => w.location)).toEqual(['docs-site/index.html', 'docs-site/orrery/index.html', 'docs-site settings']);
   });
 
   test('a refused token deploys nothing and reports every file skipped with the reason', async () => {

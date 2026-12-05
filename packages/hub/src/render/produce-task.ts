@@ -87,6 +87,12 @@ export async function produce(input: ProduceInput): Promise<ProduceOutput> {
   };
   const make = (kind: Artifact['kind'], viewId: string | undefined, bytes: Uint8Array): ProducedFile => ({ kind, ...(viewId !== undefined ? { viewId } : {}), filename: filenameFor(input.slug, viewId, kind), contentType: CONTENT_TYPES[kind], bytes });
   for (const format of input.formats) {
+    if (format === 'site') {
+      // A page of a bundle's site carries the bundle the viewer reads, and asks the hub for nothing (VAN-3089).
+      files.push(make('site', undefined, enc.encode(JSON.stringify({ ...bundleFor(model, { theme, diagnostics, ...res }), stamp }))));
+      rendered++;
+      continue;
+    }
     if (format === 'html') {
       const bundle = { ...bundleFor(model, { theme, diagnostics, ...res }), stamp };
       files.push(make('html', undefined, enc.encode(standaloneHtml(bundle, { refresh: { url: input.refreshUrl, version: stamp.version } }))));
