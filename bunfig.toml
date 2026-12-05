@@ -1,3 +1,4 @@
 [test]
-# Wraps every test so the databases it opened close when it ends.
-preload = ["./packages/hub/src/db/test-hooks.ts"]
+# Wraps every test so the databases it opened close when it ends, and
+# loads React DOM where it can see a browser.
+preload = ["./packages/hub/src/db/test-hooks.ts", "./packages/app/src/testing/react-preload.ts"]

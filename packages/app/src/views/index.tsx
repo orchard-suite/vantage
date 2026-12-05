@@ -21,6 +21,9 @@ import { TextPageView } from './text-page.tsx';
 import { QueryView } from './query.tsx';
 import { RequestView } from './request.tsx';
 import { ApprovalView } from './approval.tsx';
+import { PlanView } from './plan.tsx';
+import { GoalsView } from './goals.tsx';
+import { StyleBuilder } from './style-builder.tsx';
 
 type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };
 
@@ -41,6 +44,9 @@ const VIEWS: Views = {
   query: QueryView,
   request: RequestView,
   approval: ApprovalView,
+  plan: PlanView,
+  goals: GoalsView,
+  style: StyleBuilder,
 };
 
 /** The page's own body, under the frame. */

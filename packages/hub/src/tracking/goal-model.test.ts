@@ -8,7 +8,7 @@
  * reviews.
  */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { pageModel, testApp } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
 import { outline } from '../text/outline.ts';
@@ -164,15 +164,13 @@ describe("a person's goals page (VAN-3108)", () => {
     expect(me.weights).toBe('the review weights for 2027 sum to 110, not 100');
     expect(me.reviews).toEqual({ mid: 7, end: 12 });
     expect(me.readOnly).toBe(false);
-    const page = await t.json(`/w/${mine}/goals?year=2027`, { headers: ada.headers });
-    const html = String(page.body['raw']);
-    expect(html).toContain('My goals for 2027');
-    expect(html).toContain('id="gl-dept">Department');
-    expect(html).toContain('id="gl-own">Personal');
-    expect(html).toContain('Review weights: <b>110</b> of 100.');
-    expect(html).toContain('Show 1 dropped');
-    expect(html).not.toContain('Old idea');
-    expect(String((await t.json(`/w/${mine}/goals?year=2027&dropped=1`, { headers: ada.headers })).body['raw'])).toContain('Old idea');
+    const page = (await pageModel(t, `/w/${mine}/goals?year=2027`, ada.headers, 'goals')).view;
+    expect(page.title).toBe('My goals for 2027');
+    if (page.body.kind !== 'person') throw new Error(page.body.kind);
+    expect([page.body.weight, page.body.department.map((g) => g.key), page.body.personal.map((g) => g.key)]).toEqual([110, ['DEPT-1'], ['PER-1', 'PER-2']]);
+    expect(page.body.dropped).toEqual({ count: 1, href: `/w/${mine}/goals?year=2027&dropped=1` });
+    const shown = (await pageModel(t, `/w/${mine}/goals?year=2027&dropped=1`, ada.headers, 'goals')).view.body;
+    expect(shown.kind === 'person' && shown.dropped && 'rows' in shown.dropped ? shown.dropped.rows.map((g) => g.title) : []).toEqual(['Old idea']);
     expect((await readText(t.ctx, a, [`${mine}#goals:2027`])).text).toContain('Department (1):\n  DEPT-1');
     expect((await readText(t.ctx, a, ['~#goals:2027'])).text).toContain('my goals for 2027, in every workspace: review weights 110 of 100');
     // The manager reads the same goals, read only; the department goal sits in a workspace they may not open, so it is counted.
@@ -180,9 +178,8 @@ describe("a person's goals page (VAN-3108)", () => {
     expect(theirs.readOnly).toBe(true);
     expect(theirs.personal.map((g) => g.key)).toEqual(['PER-1', 'PER-2']);
     expect(theirs.closed).toBe(1);
-    const read = await t.json(`/w/${mine}/goals?year=2027`, { headers: bob.headers });
-    expect(read.status).toBe(200);
-    expect(String(read.body['raw'])).toContain('You read these as their manager');
+    const read = (await pageModel(t, `/w/${mine}/goals?year=2027`, bob.headers, 'goals')).view;
+    expect([read.body.kind === 'person' && read.body.readOnly, read.boards]).toEqual([true, []]);
     const api = await t.json(`/api/v1/workspaces/${mine}/goals?year=2027`, { headers: bob.headers });
     expect((api.body['person'] as { personal: unknown[] }).personal.length).toBe(2);
     // On the manager's own page, their reports.

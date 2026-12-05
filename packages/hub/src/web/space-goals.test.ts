@@ -57,10 +57,10 @@ describe("a space's goals", () => {
   });
 
   test('the goals page lights the Goals line and links each goal kind as a board', async () => {
-    const html = await page(`/w/beacon/goals?year=${YEAR}`);
-    expect(html).toContain('href="/w/beacon/goals" aria-current="page"');
-    expect(html).toContain(`href="/w/beacon/goals?year=${YEAR + 1}"`);
-    expect(html).not.toContain(`href="/w/beacon/goals?year=${YEAR - 1}"`);
-    expect(html).toContain('href="/w/beacon?tab=work&amp;kind=BGL">BGL Beacon goals as a board</a>');
+    const m = await pageModel(t, `/w/beacon/goals?year=${YEAR}`, ada.headers, 'goals');
+    expect([m.place, m.node]).toEqual([{ kind: 'workspace', slug: 'beacon' }, 'goals']);
+    expect(m.view.years.map((y) => y.href)).toContain(`/w/beacon/goals?year=${YEAR + 1}`);
+    expect(m.view.years.map((y) => y.year)).not.toContain(YEAR - 1);
+    expect(m.view.boards).toContainEqual({ text: 'BGL Beacon goals as a board', href: '/w/beacon?tab=work&kind=BGL' });
   });
 });

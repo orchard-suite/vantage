@@ -8,6 +8,7 @@ import { Reply, settle, wire, withWire } from '../testing/wire.ts';
 import { TextPageView } from './text-page.tsx';
 import { QueryView } from './query.tsx';
 import { RequestView } from './request.tsx';
+import { PlanView } from './plan.tsx';
 
 withDom();
 withWire();
@@ -80,5 +81,23 @@ describe("a space's front door", () => {
     fireEvent.submit(c.querySelector('form')!);
     await settle();
     expect(c.querySelector('[role=alert]')?.textContent).toBe('Ask a member of Harbor.');
+  });
+});
+
+describe("an item's plan", () => {
+  test('mounts the roadmap over the item and below it, with the way back and up', async () => {
+    const mounted: unknown[] = [];
+    const w = window as unknown as { vantageRoadmap?: { mount: (el: Element, o: unknown) => () => void } };
+    w.vantageRoadmap = { mount: (_el, o) => (mounted.push(o), () => undefined) };
+    const v: ViewOf<'plan'> = { kind: 'plan', key: 'HBR-2', title: 'Chart the bay', self: '/w/harbor/work/HBR-2', up: { key: 'HBR-1', href: '/w/harbor/work/HBR-1/plan' }, mount: { kind: '', title: 'HBR-2 Chart the bay', look: 'path', query: { query: 'under: HBR-2', title: 'HBR-2 Chart the bay' }, memory: 'vantage.roadmap.look.work.harbor.all', pick: false, fixed: false } };
+    const { container, unmount } = drawIn(<PlanView view={v} />);
+    expect([...container.querySelectorAll('.ws-meta a')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Back to HBR-2', '/w/harbor/work/HBR-2'],
+      ["Up to HBR-1's plan", '/w/harbor/work/HBR-1/plan'],
+    ]);
+    await settle();
+    expect(mounted).toEqual([{ ...v.mount, csrf: 'token' }]);
+    unmount();
+    delete w.vantageRoadmap;
   });
 });

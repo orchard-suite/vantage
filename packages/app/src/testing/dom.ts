@@ -1,6 +1,6 @@
 /**
  * A browser's globals for a component test, for that test file alone.
- * Imported first, before React, so React sees a browser; then each file
+ * React DOM itself loads earlier, in `react-preload.ts`. Each file
  * calls `withDom()`, which puts the globals back before its tests when an
  * earlier file in the process took them away, and takes them away when the
  * file ends, so a hub test sharing the process never meets them. A module
