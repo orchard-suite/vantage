@@ -2144,6 +2144,18 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   page needs lives in one process's memory, so every web process answers
   the same. Each model's lag behind the feed, in positions and in
   seconds, is in `GET /admin/load` and in the metrics.
+- **One loader for each request.** Code asks a request's loader for a
+  thing by its id, for the spaces the reader may open, and for the other
+  reads many parts of a page share (VAN-3123). The loader answers each
+  ask once a request, and gathers the asks by id made at one time into
+  one statement for each kind. Each ask names the tables it reads; a
+  write the request makes to one of them forgets it, so a read after the
+  request's own write reads again. A write whose tables cannot be told,
+  and the end of a transaction, forget every ask. Nothing outlives the
+  request. Each page has a statement budget, and a test fails when the
+  Desk, a space's page, an item's page, or a document's page sends more
+  statements than its budget, or one statement twice with the same
+  values.
 - **One commit point.** Content commits in its owner; state commits in
   the hub. A submit is a saved, numbered, unchanging revision and then
   one keyed call to the hub. Every write carries an idempotency key. The

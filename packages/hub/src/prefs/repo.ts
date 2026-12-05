@@ -4,6 +4,7 @@
  * organization. A person's own value wins, then the organization's, then
  * the built-in default (model.ts).
  */
+import { once } from '../load/loader.ts';
 import type { Db } from '../db/db.ts';
 import { defaultPrefs, isPrefName, PREFS, type PrefName, type Prefs, type PrefsPatch } from './model.ts';
 
@@ -23,6 +24,11 @@ function fit(name: PrefName, value: unknown): unknown {
 
 /** A person's preferences and where each comes from, read in one query: their own over the organization's over the built-in default. */
 export async function readLayered(db: Db, userId: string): Promise<Layered> {
+  const kept = await once(`prefs\n${userId}`, ['person_prefs', 'org_prefs', 'users'], () => layered(db, userId));
+  return { prefs: { ...kept.prefs }, sources: { ...kept.sources } };
+}
+
+async function layered(db: Db, userId: string): Promise<Layered> {
   const rows = await db.query<{ tier: 'user' | 'org'; name: string; value: unknown }>(
     `select 'user' as tier, name, value from person_prefs where user_id = $1
      union all select 'org' as tier, o.name, o.value from org_prefs o join users u on u.org_id = o.org_id where u.id = $1`,

@@ -5,6 +5,7 @@
  * and a revoke button, and a link per agent to grant one in the delegation
  * editor (delegation-editor.ts).
  */
+import { personLabels } from '../auth/people.ts';
 import type { Db } from '../db/db.ts';
 import { agentLabel, agentLabels, type AgentListed } from '../auth/agents.ts';
 import { ACT_WORDS, standingsFor, standingState, type PolicyAct, type Standing } from '../tracking/standing.ts';
@@ -28,7 +29,7 @@ export interface DelegationRow {
 
 export async function delegationRows(db: Db, orgId: string, userId: string): Promise<DelegationRow[]> {
   const { rows } = await standingsFor(db, orgId, userId, false);
-  const people = new Map((await db.query<{ id: string; label: string }>('select id, coalesce(email, display_name, subject) as label from users where id = any($1::text[])', [[...new Set(rows.flatMap((s) => [s.grantedBy, s.agentUser]))]])).map((r) => [r.id, r.label]));
+  const people = await personLabels(db, rows.flatMap((s) => [s.grantedBy, s.agentUser]));
   const kinds = new Map((await db.query<{ id: string; prefix: string }>('select id, prefix from item_kinds where id = any($1::text[])', [rows.flatMap((s) => ('kindId' in s.over ? [s.over.kindId] : []))])).map((r) => [r.id, r.prefix]));
   const agents = await agentLabels(db, rows.map((s) => s.agentId));
   const over = (s: Standing): string => ('scope' in s.over ? `${s.over.scope} and everything in it` : `Kind ${kinds.get(s.over.kindId) ?? 'deleted'}`);

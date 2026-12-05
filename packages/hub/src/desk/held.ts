@@ -5,6 +5,7 @@
  * yet, or one the wait runs out on, is read from the sources once, and the
  * worker builds their row for the next read.
  */
+import { once } from '../load/loader.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { mine, MINE_PAGE, type Mine } from '../tracking/mine.ts';
@@ -82,6 +83,10 @@ interface HeldRow {
 
 /** The reader's row once it reaches their own write; undefined when the caller reads the sources: not their own view, no row yet, or the wait ran out. */
 export async function heldDesk(ctx: AppContext, p: Principal): Promise<Held | undefined> {
+  return once(`desk\n${p.userId}\n${ownView(p)}`, ['desk_rows', 'item_rows', 'item_events', 'comments'], () => readHeld(ctx, p));
+}
+
+async function readHeld(ctx: AppContext, p: Principal): Promise<Held | undefined> {
   if (!ownView(p)) return undefined;
   const wrote = await ownWrite(ctx, p);
   // The fold that marks the reader's row wanted for their write runs before the bookmark passes it.

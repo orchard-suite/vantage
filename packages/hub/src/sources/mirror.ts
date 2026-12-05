@@ -12,6 +12,7 @@
  * that arrives in a later batch is made when it arrives. A ticket deleted
  * in the tracker is never read again and stays as it was.
  */
+import { once } from '../load/loader.ts';
 import { mappedFields, mediaType, type Ticket } from '@vantage/connectors';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -58,7 +59,7 @@ export interface MirrorRow {
   readonly setup: MirrorSetup;
 }
 
-export const mirrorOfWorkspace = (db: Db, workspaceId: string): Promise<MirrorRow | undefined> => maybe<MirrorRow>(db, 'select * from workspace_mirrors where workspace_id = $1', [workspaceId]);
+export const mirrorOfWorkspace = (db: Db, workspaceId: string): Promise<MirrorRow | undefined> => once(`mirror\n${workspaceId}`, ['workspace_mirrors'], () => maybe<MirrorRow>(db, 'select * from workspace_mirrors where workspace_id = $1', [workspaceId]));
 
 /** What one batch did to the mirror's workspace. */
 export interface MirrorResult {

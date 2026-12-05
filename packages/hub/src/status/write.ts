@@ -10,6 +10,7 @@
  * fixed, and its readers hear of it; every saved edition is an event on
  * the estate's broker.
  */
+import { personLabels } from '../auth/people.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { isAgent } from '../auth/principal.ts';
@@ -48,7 +49,7 @@ async function scopeOf(ctx: AppContext, orgId: string, id: string): Promise<Scop
 async function emails(ctx: AppContext, ids: readonly (string | null)[]): Promise<Map<string, string>> {
   const want = [...new Set(ids.filter((x): x is string => !!x))];
   if (!want.length) return new Map();
-  return new Map((await ctx.db.query<{ id: string; label: string }>('select id, coalesce(email, display_name, subject) as label from users where id = any($1::text[])', [want])).map((r) => [r.id, r.label]));
+  return personLabels(ctx.db, want);
 }
 
 /** The steward as a person of the organization, when the tree names one. */

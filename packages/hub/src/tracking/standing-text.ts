@@ -5,6 +5,7 @@
  * its header to `state: revoked` revokes it; its other terms stay as
  * granted, and a new grant changes them.
  */
+import { personLabels } from '../auth/people.ts';
 import { parse } from 'yaml';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -18,7 +19,7 @@ import { DELEGATIONS, standingByNumber, standingsFor, standingState, type Standi
 import { grantStanding, revokeStanding, type GrantInput } from './standing-write.ts';
 import { inService } from '../in-service.ts';
 
-const labels = async (db: Db, ids: readonly string[]): Promise<Map<string, string>> => new Map((await db.query<{ id: string; label: string }>('select id, coalesce(email, display_name, subject) as label from users where id = any($1::text[])', [[...new Set(ids)]])).map((r) => [r.id, r.label]));
+const labels = async (db: Db, ids: readonly string[]): Promise<Map<string, string>> => personLabels(db, ids);
 
 /** What a delegation covers, in words: a scope and those under it, or a kind by prefix. */
 async function overText(db: Db, s: Standing): Promise<string> {

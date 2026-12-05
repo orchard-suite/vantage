@@ -4,6 +4,7 @@
  * makes one from. The header holds its terms: a patch of them changes it,
  * and `state: paused`, `on`, or `ended` pauses, resumes, or ends it.
  */
+import { personLabels } from '../auth/people.ts';
 import { parse } from 'yaml';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -16,7 +17,7 @@ import { ROUTINES, routinesFor, routineState, type Routine } from './routine.ts'
 import { actOnRoutine, makeRoutine, readableRoutine, type RoutineInput } from './routine-write.ts';
 import { amountText, reachedText, standings } from './budget.ts';
 
-const labels = async (db: Db, ids: readonly string[]): Promise<Map<string, string>> => new Map((await db.query<{ id: string; label: string }>('select id, coalesce(email, display_name, subject) as label from users where id = any($1::text[])', [[...new Set(ids)]])).map((r) => [r.id, r.label]));
+const labels = async (db: Db, ids: readonly string[]): Promise<Map<string, string>> => personLabels(db, ids);
 
 /** A trigger in words, for a list. */
 export function triggerText(r: Pick<Routine, 'trigger'>): string {

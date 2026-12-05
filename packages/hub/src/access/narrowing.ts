@@ -12,6 +12,7 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
+import { once } from '../load/loader.ts';
 import type { Principal } from '../auth/principal.ts';
 import { requireWorkspace, type AccessibleWorkspace } from '../authz.ts';
 import { audit } from '../audit.ts';
@@ -208,8 +209,12 @@ export const NOTHING_HIDDEN: Hidden = { documents: new Set(), pages: new Map(), 
 
 /** Whether a reader may see a document: false for one restricted away from them, or in a folder that is. */
 export async function documentHidden(db: Db, p: Reader, documentId: string): Promise<boolean> {
-  return (await db.query<{ h: boolean }>('select document_hidden($1, $2, $3::text[], $4::text) as h', [documentId, p.userId, [...p.teamIds], p.bundle ?? null]))[0]?.h === true;
+  const key = `document:hidden\n${documentId}\n${p.userId}\n${[...p.teamIds].sort().join(',')}\n${p.bundle ?? ''}`;
+  return once(key, ACCESS_TABLES, async () => (await db.query<{ h: boolean }>('select document_hidden($1, $2, $3::text[], $4::text) as h', [documentId, p.userId, [...p.teamIds], p.bundle ?? null]))[0]?.h === true);
 }
+
+/** The tables what a reader may see is decided from (VAN-2012). */
+export const ACCESS_TABLES = ['documents', 'folders', 'restrictions', 'bundle_members', 'sensitive_marks', 'things'];
 
 /** What one reader may not see in a workspace, read once a call: what restrictions keep from them, and, for a reader who comes in by a bundle, what no bundle of theirs holds or what is sensitive. A workspace with neither hides nothing. */
 export async function hiddenIn(db: Db, p: Reader, workspaceId: string): Promise<Hidden> {

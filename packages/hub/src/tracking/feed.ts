@@ -11,6 +11,7 @@
  * reader reads the sequence first and the marks after, so a write whose
  * mark it missed draws its positions past the reader's bound.
  */
+import { once } from '../load/loader.ts';
 import type { Db } from '../db/db.ts';
 
 /** Sets a mark apart from the hub's other advisory locks, which are 32-bit hashes. */
@@ -52,9 +53,11 @@ export async function feedBound(db: Db): Promise<number> {
  * write commits after a newer one.
  */
 export async function feedHead(db: Db, orgId: string): Promise<number> {
-  const bound = await feedBound(db);
-  const row = await db.query<{ n: string | null }>('select max(position)::text as n from item_events where org_id = $1 and position <= $2', [orgId, bound]);
-  return Number(row[0]?.n ?? 0);
+  return once(`feed-head\n${orgId}`, ['item_events'], async () => {
+    const bound = await feedBound(db);
+    const row = await db.query<{ n: string | null }>('select max(position)::text as n from item_events where org_id = $1 and position <= $2', [orgId, bound]);
+    return Number(row[0]?.n ?? 0);
+  });
 }
 
 /** Locks these items' rows in one order, so two writes of several items never wait on each other in a ring. */

@@ -1,0 +1,43 @@
+import { expect, test } from 'bun:test';
+import { SAMPLE_YAML, settleModels, testApp } from '../testing.ts';
+
+/**
+ * Each page's statement budget (VAN-3123 point 6): how many statements one
+ * request of the page may send. A page over its budget fails here; lower a
+ * budget when a page needs fewer.
+ */
+const BUDGETS: Record<string, number> = {
+  '/': 25,
+  '/w/beacon': 39,
+  '/w/beacon/work/BCN-1': 55,
+  '/w/beacon/beacon-map': 24,
+};
+
+test('each page sends no more statements than its budget, and none twice', async () => {
+  const t = await testApp();
+  const ada = await t.bearer('ada', { admin: true });
+  const send = (method: string, path: string, body: unknown) => t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...ada.headers }, body: JSON.stringify(body) });
+  await send('POST', '/workspaces', { name: 'Beacon' });
+  await send('POST', '/workspaces/beacon/documents', { name: 'Beacon roadmap kind', yaml: 'title: Beacon roadmap\nkind: { prefix: BCN, name: Beacon roadmap, base: work-item }\nviews: []\n' });
+  for (let i = 0; i < 5; i++) await send('PUT', '/items', { kind: 'BCN', title: `Item ${i}`, owner: 'ada@example.com' });
+  await send('POST', '/workspaces/beacon/documents', { name: 'Beacon map', yaml: SAMPLE_YAML });
+  await send('POST', '/workspaces/beacon/registries', { prefix: 'BEA', name: 'Beacon decisions' });
+  // The first read of the Desk asks the worker for the reader's row.
+  await t.app.request('/', { headers: ada.headers });
+  await settleModels(t.ctx);
+  const db = t.ctx.db;
+  let sent: { text: string; params: string }[] = [];
+  const counted = { ...db, query: ((text: string, params?: readonly unknown[]) => (sent.push({ text, params: JSON.stringify(params ?? []) }), db.query(text, params))) as typeof db.query };
+  Object.assign(t.ctx, { db: counted, dbRead: counted });
+  const over: string[] = [];
+  for (const [path, budget] of Object.entries(BUDGETS)) {
+    sent = [];
+    const r = await t.app.request(path, { headers: ada.headers });
+    await r.text();
+    expect(r.status).toBe(200);
+    if (sent.length > budget) over.push(`${path}: ${sent.length} statements, budget ${budget}`);
+    const twice = [...new Set(sent.map((s) => `${s.text}\n${s.params}`))].length;
+    if (twice < sent.length) over.push(`${path}: ${sent.length - twice} statements sent again with the same values`);
+  }
+  expect(over).toEqual([]);
+});

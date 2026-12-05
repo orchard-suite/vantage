@@ -3,6 +3,7 @@
  * citation, the number lock, links, revisions, and the search vector.
  * No access checks here; read.ts and write.ts decide who may call what.
  */
+import { once } from '../load/loader.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
@@ -109,7 +110,8 @@ export async function registryByPrefix(db: Db, orgId: string, prefix: string): P
 }
 
 export async function registriesIn(db: Db, orgId: string, workspaceIds: readonly string[]): Promise<RegistryRow[]> {
-  return db.query<RegistryRow>('select * from decision_registries where org_id = $1 and workspace_id = any($2::text[]) order by prefix', [orgId, [...workspaceIds]]);
+  const ids = [...new Set(workspaceIds)].sort();
+  return [...(await once(`registries\n${orgId}\n${ids.join(',')}`, ['decision_registries'], () => db.query<RegistryRow>('select * from decision_registries where org_id = $1 and workspace_id = any($2::text[]) order by prefix', [orgId, ids])))];
 }
 
 export async function insertRegistry(db: Db, row: Omit<RegistryRow, 'created_at'> & { readonly created_by: string | null }): Promise<RegistryRow> {

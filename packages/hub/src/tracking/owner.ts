@@ -6,6 +6,7 @@
  * to one named agent. A scope is one of the tree's (VAN-3017); a new item
  * serves its workspace's, and with no owner takes that scope's steward.
  */
+import { personLabels } from '../auth/people.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -104,7 +105,7 @@ export async function ownerLabels(db: Db, owners: readonly (Owner | null)[]): Pr
   const users = [...new Set(owners.filter((o): o is Owner => o?.kind === 'user').map((o) => o.id))];
   const teams = [...new Set(owners.filter((o): o is Owner => o?.kind === 'team').map((o) => o.id))];
   const out = new Map<string, string>();
-  if (users.length) for (const r of await db.query<{ id: string; label: string }>('select id, coalesce(email, display_name, subject) as label from users where id = any($1::text[])', [users])) out.set(`user:${r.id}`, r.label);
+  if (users.length) for (const [id, label] of await personLabels(db, users)) out.set(`user:${id}`, label);
   if (teams.length) for (const r of await db.query<{ id: string; slug: string }>('select id, slug from teams where id = any($1::text[])', [teams])) out.set(`team:${r.id}`, `team:${r.slug}`);
   return out;
 }

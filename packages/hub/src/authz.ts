@@ -16,6 +16,7 @@
  * TEAM_WORKSPACES decides who may make team workspaces. Deleting a
  * diagram takes the author role and the workspace's delete rule.
  */
+import { once } from './load/loader.ts';
 import { closedAnswer } from './identity/reach.ts';
 import type { Db } from './db/db.ts';
 import { maybe } from './db/db.ts';
@@ -118,7 +119,7 @@ export function readsEstate(p: Pick<Principal, 'admin' | 'reader'>): boolean {
  * admin or an org reader, every workspace in the organization. Use it to decide access, never to fill a list.
  */
 export async function accessibleWorkspaces(db: Db, p: Principal): Promise<AccessibleWorkspace[]> {
-  return listWorkspaces(db, p, { reach: readsEstate(p), listing: false });
+  return once(`workspaces:open\n${JSON.stringify(p)}`, WORKSPACE_TABLES, () => listWorkspaces(db, p, { reach: readsEstate(p), listing: false })).then((all) => [...all]);
 }
 
 /**
@@ -126,7 +127,7 @@ export async function accessibleWorkspaces(db: Db, p: Principal): Promise<Access
  * whole organization. The same for an admin as for anyone; the rest is the admin console's.
  */
 export async function memberWorkspaces(db: Db, p: Principal): Promise<AccessibleWorkspace[]> {
-  return listWorkspaces(db, p, { reach: false, listing: true });
+  return once(`workspaces:member\n${JSON.stringify(p)}`, WORKSPACE_TABLES, () => listWorkspaces(db, p, { reach: false, listing: true })).then((all) => [...all]);
 }
 
 /** A job template's agent, which reaches the workspaces its template is installed in and holds its token's role there (VAN-3106). */
@@ -145,26 +146,39 @@ async function auditRestricted(db: Db, p: Principal, ws: WorkspaceRow): Promise<
 
 const MIRROR_LIVE = 'exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live';
 
+/** The tables a list of workspaces reads. */
+const WORKSPACE_TABLES = ['workspaces', 'grants', 'workspace_mirrors'];
+
+/**
+ * Every live workspace in the person's organization with the rank their own grants give there:
+ * 2 author, 1 viewer, 0 none. Read once a request; both lists of workspaces are cut from it.
+ */
+function rankedWorkspaces(db: Db, p: Principal): Promise<readonly (WorkspaceRow & { rank: number; mirror_live: boolean })[]> {
+  const teams = [...p.teamIds].sort();
+  // A workspace out of service is out of reach for everyone, admins too (VAN-3077); the admin console reads it by slug.
+  return once(`workspaces:ranked\n${p.orgId}\n${p.userId}\n${teams.join(',')}`, WORKSPACE_TABLES, () =>
+    db.query<WorkspaceRow & { rank: number; mirror_live: boolean }>(
+      `select w.*, ${MIRROR_LIVE},
+              max(case when w.owner_user_id = $2 or g.role = 'author' then 2 when g.role = 'viewer' then 1 else 0 end) as rank
+         from workspaces w
+         left join grants g on g.workspace_id = w.id and (
+           (g.subject_kind = 'org' and g.subject_id = w.org_id)
+           or (g.subject_kind = 'user' and g.subject_id = $2)
+           or (g.subject_kind = 'team' and g.subject_id = any($3::text[]))
+         )
+        where w.org_id = $1 and ${liveWorkspace('w')}
+        group by w.id
+        order by w.kind desc, w.name`,
+      [p.orgId, p.userId, teams],
+    ),
+  );
+}
+
 async function listWorkspaces(db: Db, p: Principal, opts: { reach: boolean; listing: boolean }): Promise<AccessibleWorkspace[]> {
   if (p.connector) return [];
-  // A workspace out of service is out of reach for everyone, admins too (VAN-3077); the admin console reads it by slug.
-  const disabled = `and ${liveWorkspace('w')}`;
-  // The rank the person's own grants give: 2 author, 1 viewer, 0 none. Reaching every workspace keeps rank 0 ones, which an org reader opens as a viewer.
-  const rankSql = `max(case when w.owner_user_id = $2 or g.role = 'author' then 2 when g.role = 'viewer' then 1 else 0 end)`;
-  const rows = await db.query<WorkspaceRow & { rank: number; mirror_live: boolean }>(
-    `select w.*, ${MIRROR_LIVE}, ${rankSql} as rank
-       from workspaces w
-       left join grants g on g.workspace_id = w.id and (
-         (g.subject_kind = 'org' and g.subject_id = w.org_id)
-         or (g.subject_kind = 'user' and g.subject_id = $2)
-         or (g.subject_kind = 'team' and g.subject_id = any($3::text[]))
-       )
-      where w.org_id = $1 ${disabled}
-      group by w.id
-     ${opts.reach || installsReach(p) ? '' : `having ${rankSql} > 0`}
-      order by w.kind desc, w.name`,
-    [p.orgId, p.userId, [...p.teamIds]],
-  );
+  // Reaching every workspace keeps rank 0 ones, which an org reader opens as a viewer.
+  const keepAll = opts.reach || installsReach(p);
+  const rows = (await rankedWorkspaces(db, p)).filter((r) => keepAll || Number(r.rank) > 0);
   const out: AccessibleWorkspace[] = [];
   for (const { rank, ...r } of rows) {
     if (p.token?.kind === 'automation' && !scopeReaches(p.token.scope, r.id)) continue;
@@ -193,7 +207,7 @@ export async function workspaceRole(db: Db, p: Principal, workspaceId: string): 
 }
 
 export async function workspaceBySlug(db: Db, orgId: string, slug: string): Promise<WorkspaceRow | undefined> {
-  return maybe<WorkspaceRow>(db, 'select * from workspaces where org_id = $1 and slug = $2', [orgId, slug]);
+  return once(`workspace:slug\n${orgId}\n${slug}`, ['workspaces'], () => maybe<WorkspaceRow>(db, 'select * from workspaces where org_id = $1 and slug = $2', [orgId, slug]));
 }
 
 /**

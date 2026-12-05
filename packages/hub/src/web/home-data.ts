@@ -5,13 +5,14 @@
  * and how far it drifted from its sources; the reader's own name; and
  * which view a card shows.
  */
+import { once } from '../load/loader.ts';
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import { versionById, type ArtifactRow } from '../documents/repo.ts';
 import { documentForm, type DocumentForm } from '../documents/form.ts';
 import { loadStored } from '../documents/model.ts';
-import { accessView, documentShown } from '../access/narrowing.ts';
+import { ACCESS_TABLES, accessView, documentShown } from '../access/narrowing.ts';
 
 export interface HomeDocument {
   readonly id: string;
@@ -65,9 +66,16 @@ interface Row {
   head_version_id: string | null;
 }
 
-/** Every document in these workspaces, most recently changed first, with the reader's stars. */
+/** The tables the documents a reader sees are read from, with the access rules (VAN-2012). */
+const DOCUMENT_TABLES = [...ACCESS_TABLES, 'versions', 'users', 'artifacts', 'drift_reports', 'stars'];
+
 /** The documents a reader sees across their workspaces: one restricted away from them is left out (VAN-2012). */
 export async function homeDocuments(db: Db, workspaces: readonly AccessibleWorkspace[], reader: Pick<Principal, 'userId' | 'teamIds'> = { userId: '', teamIds: [] }, limit = 500): Promise<HomeDocument[]> {
+  const key = `documents\n${reader.userId}\n${[...reader.teamIds].sort().join(',')}\n${limit}\n${workspaces.map((w) => w.id).sort().join(',')}`;
+  return [...(await once(key, DOCUMENT_TABLES, () => readDocuments(db, workspaces, reader, limit)))];
+}
+
+async function readDocuments(db: Db, workspaces: readonly AccessibleWorkspace[], reader: Pick<Principal, 'userId' | 'teamIds'>, limit: number): Promise<HomeDocument[]> {
   const ids = workspaces.map((w) => w.id);
   const userId = reader.userId;
   if (!ids.length) return [];

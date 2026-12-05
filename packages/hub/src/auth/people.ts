@@ -14,6 +14,7 @@
  * A git identity a person's catalog entry lists is one of their addresses
  * too (VAN-3098), so a commit by it counts for them.
  */
+import { byIds } from '../load/loader.ts';
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 
@@ -156,4 +157,10 @@ export async function pendingTrackerPerson(tx: Db, orgId: string, who: { readonl
   if (!made.length) return (await tx.query<{ id: string }>('select id from users where org_id = $1 and subject = $2', [orgId, `pending:${who.address}`]))[0]!.id;
   for (const address of [who.address, ...(free ? [free] : [])]) await tx.query("insert into person_addresses (org_id, address, user_id, source) values ($1, $2, $3, 'tracker') on conflict do nothing", [orgId, address, id]);
   return id;
+}
+
+/** Each person by id as a page names them: their address, else their name, else their sign-in subject. Gathered with the request's other asks (VAN-3123). */
+export async function personLabels(db: Db, ids: readonly (string | null | undefined)[]): Promise<Map<string, string>> {
+  const want = ids.filter((x): x is string => !!x);
+  return byIds('user-label', want, ['users'], async (some) => new Map((await db.query<{ id: string; label: string }>('select id, coalesce(email, display_name, subject) as label from users where id = any($1::text[])', [[...some]])).map((r) => [r.id, r.label])));
 }
