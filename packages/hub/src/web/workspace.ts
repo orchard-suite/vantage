@@ -20,7 +20,6 @@ import { ROADMAP_LOADER } from './work-views.ts';
 import { BULK_SCRIPT, SAVE_QUERY_SCRIPT } from './work-bulk.ts';
 import { LIBRARY_SCRIPT, spaceName } from './library.ts';
 import { analyticsHref, analyticsHtml, type AnalyticsView } from './analytics-page.ts';
-import { JOURNAL_SCRIPT, journalTab, type JournalView } from './journal-page.ts';
 import { keepsJournal } from '../journal/text.ts';
 import type { Crumb, FrameNode } from './frame.ts';
 import type { IconName } from './icons.ts';
@@ -57,8 +56,6 @@ export interface WorkspaceModel {
   readonly scope?: WorkspaceScope;
   /** The program the workspace serves, with its profile; absent when it serves none. */
   readonly program?: WorkspaceScope;
-  /** The Journal tab (VAN-3083): the day open, its versions, and the month's calendar. */
-  readonly journal?: JournalView;
   /** Its tracker mirror, its sister, and the mirrors under it (VAN-3076). */
   readonly source?: MirrorView;
   readonly now?: number;
@@ -90,11 +87,11 @@ export function workspaceHtml(m: WorkspaceModel): string {
   const analyticsHead = m.tab === 'analytics' && m.analytics ? workHead({ ...(workKind ? { kind: workKind } : {}), spaceName: name, words: `How work flows, week of ${dayText(m.analytics.answer.lens.week)}`, tabs: workTabs(ws, workKind, viewsOf(workKind), 'analytics') }) : '';
   const visit = m.visiting ? `<div class="banner"><span>You see this ${KIND_WORD[ws.kind]} as an org admin. It is not shared with you, so it stays out of your sidebar. Find it again in Admin, under Workspaces.</span></div>` : '';
   const partHead = `${visit}${lock}<header class="part-head"><h1>${escapeHtml(here)}</h1></header>`;
-  const body = `${m.tab === 'work' ? visit + lock : m.tab === 'analytics' && analyticsHead ? `${visit}${lock}<div class="work-page">${analyticsHead}</div>` : partHead}${m.tab === 'work' && m.work ? workTab(ws, m.work) : m.tab === 'journal' && m.journal ? journalTab(m.journal, m.user.shell?.prefs['week.start']) : m.tab === 'analytics' && m.analytics ? analyticsHtml(m.analytics, analyticsHref({ zoom: ws.slug, base: tabUrl(ws, 'analytics') })) : ''}`;
+  const body = `${m.tab === 'work' ? visit + lock : m.tab === 'analytics' && analyticsHead ? `${visit}${lock}<div class="work-page">${analyticsHead}</div>` : partHead}${m.tab === 'work' && m.work ? workTab(ws, m.work) : m.tab === 'analytics' && m.analytics ? analyticsHtml(m.analytics, analyticsHref({ zoom: ws.slug, base: tabUrl(ws, 'analytics') })) : ''}`;
   const toast = '<div class="toast toast-float" id="toast" role="status" hidden><span></span></div>';
   const { spaces, shared, starred } = frameWorkspaces(m.workspaces, m.documents, m.user.id);
   return appPage(
     { title: name, nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: m.visiting ? { kind: 'admin' } : { kind: 'workspace', slug: ws.slug }, agents: m.agents, crumbs, node, ...(startsProjects(ws, m.visiting === true, Boolean(source?.mirror)) ? { actions: [newProjectIn(ws.slug)] } : {}), body: `${body}${toast}` },
-    LIBRARY_SCRIPT + (m.tab === 'journal' ? JOURNAL_SCRIPT : '') + (m.tab === 'work' ? ROADMAP_LOADER + BULK_SCRIPT + SAVE_QUERY_SCRIPT + LIST_SCRIPT : ''),
+    LIBRARY_SCRIPT + (m.tab === 'work' ? ROADMAP_LOADER + BULK_SCRIPT + SAVE_QUERY_SCRIPT + LIST_SCRIPT : ''),
   );
 }

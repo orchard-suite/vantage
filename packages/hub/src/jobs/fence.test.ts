@@ -1,6 +1,7 @@
 /** A fenced job (VAN-2024): it writes only in its person's own space and area, moves journal passages into the area in one act its person can undo, and its install lets background runs write their journals. */
 import { describe, expect, test } from 'bun:test';
 import { seeded } from './fixture.ts';
+import { pageModel } from '../testing.ts';
 import type { HttpError } from '../http.ts';
 import type { Principal } from '../auth/principal.ts';
 import { requireWorkspace } from '../authz.ts';
@@ -52,16 +53,18 @@ describe('a fenced job', () => {
     // The version names the job that wrote it, never its install's id.
     expect((await dayVersions(t.ctx, home.id, DAY))[0]!.agent).toBe('the classifier job');
     // Its person's journal page shows it where it was written, marked, between the parts around it; nobody else's does.
-    const page = await (await t.app.request(`/w/${homeSlug}?tab=journal&day=${DAY}`, { headers: bob.headers })).text();
-    const [morning, pay, evening] = [page.indexOf('Shipped the board filter'), page.indexOf('4 percent'), page.indexOf('Read the plan')];
-    expect(morning).toBeGreaterThan(0);
-    expect(pay).toBeGreaterThan(morning);
-    expect(evening).toBeGreaterThan(pay);
-    expect(page).toContain('class="jr-area-tag"');
-    const admin = await (await t.app.request(`/w/${homeSlug}?tab=journal&day=${DAY}`, { headers: ada.headers })).text();
-    expect(admin).toContain('Shipped the board filter');
-    expect(admin).not.toContain('4 percent');
-    expect(admin).not.toContain('class="jr-area-tag"');
+    const body = async (headers: Record<string, string>) => (await pageModel(t, `/w/${homeSlug}?tab=journal&day=${DAY}`, headers, 'journal')).view.body;
+    const mine = await body(bob.headers);
+    const parts = mine.kind === 'day' ? mine.parts : [];
+    expect(parts.map((x) => x.restricted)).toEqual([false, true, false]);
+    expect(parts[0]!.html).toContain('Shipped the board filter');
+    expect(parts[1]!.html).toContain('4 percent');
+    expect(parts[2]!.html).toContain('Read the plan');
+    expect(mine.kind === 'day' && mine.area).toBe(areaSlug);
+    const admin = await body(ada.headers);
+    expect(JSON.stringify(admin)).toContain('Shipped the board filter');
+    expect(JSON.stringify(admin)).not.toContain('4 percent');
+    expect(admin.kind === 'day' && admin.parts.some((x) => x.restricted)).toBe(false);
     expect((await refusal(movePassage(t.ctx, job, homeSlug, DAY, 'not on the page', areaSlug))).status).toBe(400);
     expect((await refusal(movePassage(t.ctx, job, homeSlug, DAY, '## Morning', 'shop-floor'))).status).toBe(403);
 
