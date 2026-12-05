@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.180.0](https://github.com/orchard-suite/vantage/compare/v4.179.1...v4.180.0) (2026-12-05)
+
+### Features
+
+* **vantage:** a claim's renewal appends nothing ([a647189](https://github.com/orchard-suite/vantage/commit/a64718967f0e502a2c4da2a6b306fa13e64fe20a))
+
 ## [4.179.1](https://github.com/orchard-suite/vantage/compare/v4.179.0...v4.179.1) (2026-12-05)
 
 ### Bug Fixes
