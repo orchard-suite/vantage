@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.199.0](https://github.com/orchard-suite/vantage/compare/v4.198.0...v4.199.0) (2026-12-05)
+
+### Features
+
+* **vantage:** the app draws the journal ([367ed5b](https://github.com/orchard-suite/vantage/commit/367ed5bfed31cdab04fb3d37e026a8aac3a76238))
+
 ## [4.198.0](https://github.com/orchard-suite/vantage/compare/v4.197.0...v4.198.0) (2026-12-05)
 
 ### Features
