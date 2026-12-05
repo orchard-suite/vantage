@@ -281,7 +281,7 @@ async function indexSearch(ctx: AppContext, doc: DocumentRow, version: VersionRo
   const n = await readerNarrowing(ctx.db, NO_ONE, doc);
   const text = `${searchText(loadStored(narrowYaml(n, version.yaml), version.imports).model, doc.name)}\n${pagesSearchText(narrowFiles(n, files))}`;
   // The index is a convenience: a text Postgres will not index must never fail the draw.
-  await ctx.db.query("update documents set search = to_tsvector('english', $2) where id = $1 and head_version_id = $3", [doc.id, text, version.id]).catch((err: unknown) => ctx.log.warn('search.index.failed', { documentId: doc.id, versionId: version.id, error: (err as Error).message }));
+  await ctx.db.query("update documents set search = to_tsvector('english', $2), search_text = $2 where id = $1 and head_version_id = $3", [doc.id, text, version.id]).catch((err: unknown) => ctx.log.warn('search.index.failed', { documentId: doc.id, versionId: version.id, error: (err as Error).message }));
 }
 
 interface Stored {
