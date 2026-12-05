@@ -135,6 +135,12 @@ export async function enqueue(db: Db, job: NewJob): Promise<string | undefined> 
   return id;
 }
 
+/** Moves to the history any job that ended in place in the live table, as a pod of an earlier release ends one; returns how many. */
+export async function retireEnded(db: Db): Promise<number> {
+  const rows = await db.query(`with gone as (delete from jobs where state in ('done', 'failed') returning *) ${kept('gone', 'state')} returning id`);
+  return rows.length;
+}
+
 /** Renews the lease on jobs this worker is running. */
 export async function renewLeases(db: Db, workerId: string, ids: readonly string[]): Promise<Set<string>> {
   if (!ids.length) return new Set();
