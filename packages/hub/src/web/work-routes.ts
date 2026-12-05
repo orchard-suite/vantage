@@ -30,10 +30,10 @@ import { spaceName } from './library.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { claimHolds } from '../tracking/liveness.ts';
 import { LIVE_SCRIPT } from './live-page.ts';
-import { membersOf, openMoves } from '../tracking/gate.ts';
+import { asksNote, membersOf, openMoves } from '../tracking/gate.ts';
 import { barredApprovals, evidenceRows } from './work-evidence.ts';
 import { flowHref } from './flow-page.ts';
-import { bodyOf, cardOf, filesOf, find } from '../tracking/read.ts';
+import { bodyOf, cardOf, filesOf, find, people } from '../tracking/read.ts';
 import { relatedOf } from '../tracking/related.ts';
 import { planBody } from './item-tree.ts';
 import { classOf, jobKindOf, kindByPrefix, type KindRow } from '../tracking/kinds.ts';
@@ -291,6 +291,8 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
       insight,
       agents: working,
       reader: p.userId,
+      me: (await people(ctx, [p.userId])).get(p.userId),
+      doneTo: moves.find((o) => classOf(f.kind.definition, o.to) === 'done' && !asksNote(o.needs))?.to,
       ...(card.goal
         ? {
             goalPage: {

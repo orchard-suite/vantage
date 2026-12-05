@@ -17,6 +17,7 @@ import type { FloorRun } from '../floor/read.ts';
 import { agentFace } from './grammar.ts';
 import { floorCard } from './floor-card.ts';
 import type { DelegationBox } from './item-runs-data.ts';
+import type { Criterion } from '../tracking/criteria.ts';
 
 export interface RunsPanel {
   /** The item's API, `/api/v1/items/<key>`. */
@@ -36,7 +37,7 @@ const button = (api: string, path: string, body: unknown, label: string, primary
   `<button class="btn sm${primary ? ' primary' : ''}" type="button" data-work="${escapeHtml(`${api}${path}`)}" data-body="${escapeHtml(JSON.stringify(body))}">${escapeHtml(label)}</button>`;
 
 /** A form that posts its words with the fields in data-body, to the API path it names. */
-const say = (api: string, path: string, body: unknown, id: string, placeholder: string, label: string): string =>
+const sayForm = (api: string, path: string, body: unknown, id: string, placeholder: string, label: string): string =>
   `<form class="run-say" data-api="${escapeHtml(`${api}${path}`)}" data-body="${escapeHtml(JSON.stringify(body))}"><label class="sr-only" for="${id}">${escapeHtml(placeholder)}</label><textarea class="field" id="${id}" name="text" rows="2" maxlength="4000" placeholder="${escapeHtml(placeholder)}" required></textarea><button class="btn sm">${escapeHtml(label)}</button></form>`;
 
 function stepsHtml(r: Round): string {
@@ -61,35 +62,54 @@ function endHtml(r: Round, api: string): string {
   return `<p class="run-end"><b>${escapeHtml(`${RUN_ENDED[e.outcome][0]!.toUpperCase()}${RUN_ENDED[e.outcome].slice(1)}`)}</b>${facts.length ? ` <span>${escapeHtml(facts.join(', '))}</span>` : ''}</p>${e.summary ? `<p>${escapeHtml(e.summary)}</p>` : ''}${links.length ? `<p class="run-links">${links.join(' ')}</p>` : ''}${evidence}`;
 }
 
-function roundHtml(r: Round, api: string): string {
+function roundHtml(r: Round, api: string, working: boolean): string {
   const acted = r.acted ? `<p class="run-acted">${escapeHtml(`${RUN_ACTED[r.acted.act][0]!.toUpperCase()}${RUN_ACTED[r.acted.act].slice(1)} by ${r.acted.by}, ${whenText(r.acted.at)}`)}</p>` : '';
-  return `<div class="run-round"><p class="run-head">${ico('play', 13)}<b>Try ${r.round}</b> <span>${escapeHtml(`${r.agent ? `${r.agent}, ` : ''}started ${whenText(r.at)}`)}</span>${r.end ? '' : ' <span class="pill">Working</span>'}</p>${stepsHtml(r)}${endHtml(r, api)}${acted}</div>`;
+  return `<div class="run-round"><p class="run-head">${ico('play', 13)}<b>Try ${r.round}</b> <span>${escapeHtml(`${r.agent ? `${r.agent}, ` : ''}started ${whenText(r.at)}`)}</span>${r.end || !working ? '' : ' <span class="pill">Working</span>'}</p>${stepsHtml(r)}${endHtml(r, api)}${acted}</div>`;
 }
 
-/** What a run that ended asking for a person needs: why, and retry, refine, and withdraw. */
-function needsHtml(p: RunsPanel): string {
-  const live = p.live;
-  if (!live || live.outcome === null || !NEEDS_SOMEONE.includes(live.outcome) || live.acted !== null) return '';
-  const why = live.retry === false ? "Trying again won't help. Change the instructions, or cancel it." : 'Retry it, change the instructions and retry, or cancel it.';
-  const acts = p.author ? `<div class="run-acts">${live.retry === false ? '' : button(p.api, '/runs/act', { act: 'retry' }, 'Retry', true)}${button(p.api, '/runs/act', { act: 'withdraw' }, 'Cancel')}</div>${say(p.api, '/runs/act', { act: 'refine' }, 'run-refine', 'What should the next try do differently?', 'Change and retry')}` : '';
-  return `<div class="run-needs" role="note"><b>Needs someone</b><span>${escapeHtml(`Try ${live.round} ended: ${RUN_ENDED[live.outcome]}. ${why}`)}</span>${acts}</div>`;
+/** Whether the newest round still works: it has no end and no question waits on a person. A run that asked is not working. */
+const stillWorks = (p: RunsPanel): boolean => p.live?.outcome === null && !p.question;
+
+/** What the item needs from the reader when it waits on them, as one card above everything (VAN-5017). */
+export interface MoveCard {
+  readonly runs?: RunsPanel | undefined;
+  /** Its Done when lines not yet met. */
+  readonly open: readonly Criterion[];
+  /** A move to a done state the reader may make with no note, as Mark done. */
+  readonly done?: { readonly to: string; readonly label: string } | undefined;
 }
 
-/** The question the item waits on, with its answers as buttons and words as a form. */
-function askHtml(p: RunsPanel): string {
+/**
+ * The reader's move (VAN-5017): what the agent asks or what its ended run
+ * needs, in its own plain words, the Done when lines still open, and every
+ * act that answers it. Nothing when nothing waits on the reader.
+ */
+export function yourMove(m: MoveCard): string {
+  const p = m.runs;
+  if (!p) return '';
   const q = p.question;
-  if (!q) return '';
-  const picks = q.options.length ? `<div class="run-acts">${q.options.map((o, i) => button(p.api, '/answer', { option: o }, o, i === 0)).join('')}</div>` : '';
-  return `<div class="run-ask" role="note"><b>The agent asks</b><p>${escapeHtml(q.note)}</p>${picks}${say(p.api, '/answer', {}, 'run-answer', q.options.length ? 'Or answer in words' : 'Your answer', 'Answer')}</div>`;
+  const live = p.live;
+  const needs = !q && !!live && live.outcome !== null && NEEDS_SOMEONE.includes(live.outcome) && live.acted === null && p.author;
+  if (!q && !needs) return '';
+  const left = m.open.length ? `<ul class="ym-left">${m.open.map((c) => `<li><span class="ym-x" aria-hidden="true">${ico('close', 12)}</span><span>${escapeHtml(c.text)}</span></li>`).join('')}</ul>` : '';
+  const done = m.done && p.author ? `<button class="btn" type="button" data-work="${escapeHtml(`${p.api}/move`)}" data-body="${escapeHtml(JSON.stringify({ to: m.done.to }))}">${escapeHtml(m.done.label)}</button>` : '';
+  if (q) {
+    const picks = q.options.map((o, i) => button(p.api, '/answer', { option: o }, o, i === 0)).join('');
+    const say = `<details class="ym-say"><summary class="btn ghost">${q.options.length ? 'Or write what to do' : 'Answer'}</summary>${sayForm(p.api, '/answer', {}, 'ym-answer', 'What should it do?', 'Send')}</details>`;
+    return `<section class="ym" aria-labelledby="ym-h"><p class="ym-top">Your move</p><h2 id="ym-h">${escapeHtml(q.note)}</h2>${left}<div class="ym-acts">${picks}${done}${say}</div></section>`;
+  }
+  const why = live!.retry === false ? "Trying again won't help. Change the instructions, or cancel it." : 'Try again, change the instructions, or cancel it.';
+  const acts = `${live!.retry === false ? '' : button(p.api, '/runs/act', { act: 'retry' }, 'Try again', true)}${done}${button(p.api, '/runs/act', { act: 'withdraw' }, 'Cancel')}<details class="ym-say"><summary class="btn ghost">Change and try again</summary>${sayForm(p.api, '/runs/act', { act: 'refine' }, 'ym-refine', 'What should the next try do differently?', 'Change and try again')}</details>`;
+  return `<section class="ym" aria-labelledby="ym-h"><p class="ym-top">Your move</p><h2 id="ym-h">${escapeHtml(`Try ${live!.round} ${RUN_ENDED[live!.outcome!]}.`)}</h2><p class="ym-why">${why}</p>${left}<div class="ym-acts">${acts}</div></section>`;
 }
 
 /** The runs panel: the newest round open, earlier rounds folded below; empty when nothing ran and nothing asks. */
 export function runsSection(p: RunsPanel): string {
   if (!p.rounds.length && !p.question) return '';
   const [newest, ...earlier] = p.rounds;
-  const folded = earlier.length ? `<details class="run-earlier"><summary>${ico('chevron', 12)}Earlier tries <span>${p.total - 1}</span></summary>${earlier.map((r) => roundHtml(r, p.api)).join('')}</details>` : '';
-  const write = p.author && p.rounds.length ? say(p.api, '/notes', { to: 'run' }, 'run-note', p.live?.outcome === null ? 'Write to the agent' : "Write to the agent's next try", 'Send to the agent') : '';
-  return `<section class="cs-card item-runs" id="runs" aria-labelledby="w-runs"><h2 id="w-runs">Agent runs</h2>${needsHtml(p)}${askHtml(p)}${newest ? roundHtml(newest, p.api) : ''}${write}${folded}</section>`;
+  const folded = earlier.length ? `<details class="run-earlier"><summary>${ico('chevron', 12)}Earlier tries <span>${p.total - 1}</span></summary>${earlier.map((r) => roundHtml(r, p.api, false)).join('')}</details>` : '';
+  const write = p.author && p.rounds.length ? sayForm(p.api, '/notes', { to: 'run' }, 'run-note', stillWorks(p) ? 'Write to the agent' : "Write to the agent's next try", 'Send to the agent') : '';
+  return `<section class="cs-card item-runs" id="runs" aria-labelledby="w-runs"><h2 id="w-runs">Agent runs</h2>${newest ? roundHtml(newest, p.api, stillWorks(p)) : ''}${write}${folded}</section>`;
 }
 
 /** The agent templates the owner may hand the item to, as a menu of the act; nothing when it offers none. */
@@ -105,7 +125,9 @@ export function handMenu(api: string, offer: Offer | undefined): string {
  * last. A run only its runtime reports, with no session that beats, shows
  * its step alone; nothing shows when nothing works the item.
  */
-export function liveStrip(floor: FloorRun | undefined, live: LiveRun | null, reader: string): string {
+export function liveStrip(floor: FloorRun | undefined, live: LiveRun | null, reader: string, asking = false): string {
+  // A run that asked a person waits on them: nothing works the item until they answer.
+  if (asking) return '';
   const working = live && live.outcome === null ? live : null;
   const done = working ? Math.max(0, working.steps - (working.status === 'started' ? 1 : 0)) : 0;
   const pips = working ? `<span class="run-pips" aria-hidden="true">${'<span class="d"></span>'.repeat(Math.min(done, 12))}${working.status === 'started' ? '<span class="c"></span>' : ''}</span>` : '';
@@ -150,8 +172,20 @@ export const RUNS_CSS = `
 .run-bad::before{background:var(--bad-ink)!important}
 .run-now::before{background:var(--accent)!important}
 .run-end{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
-.run-needs,.run-ask{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:var(--r-l);padding:10px 12px;margin-bottom:10px}
-.run-needs{border-color:var(--bad-ink)}
+.ym{margin:0 0 20px;padding:18px 20px;border:1px solid var(--accent);border-radius:var(--r-xl);background:linear-gradient(180deg,var(--accent-soft),var(--panel) 75%);display:flex;flex-direction:column;gap:12px}
+.ym-top{margin:0;display:flex;align-items:center;gap:8px;font:600 12px var(--font);letter-spacing:.04em;text-transform:uppercase;color:var(--accent-ink)}
+.ym-top::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.ym h2{margin:0;font:600 var(--fs-xl)/1.4 var(--font);color:var(--ink);white-space:pre-line;max-width:80ch}
+.ym-why{margin:0;color:var(--ink2)}
+.ym-left{list-style:none;margin:0;padding:10px 12px;border-radius:var(--r-l);background:var(--sunken);border:1px solid var(--line2);display:grid;gap:8px}
+.ym-left li{display:flex;gap:10px;align-items:flex-start;color:var(--ink2)}
+.ym-x{display:inline-grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;background:var(--bad-bg);color:var(--bad-ink);border:1px solid var(--bad-line)}
+.ym-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+.ym-say{flex-basis:100%}
+.ym-say[open]>summary{margin-bottom:8px}
+.ym-say>summary{list-style:none;width:max-content}
+.ym-say>summary::-webkit-details-marker{display:none}
+.ym-acts>.ym-say:not([open]){flex-basis:auto}
 .run-acts{display:flex;flex-wrap:wrap;gap:6px}
 .run-earlier summary{cursor:pointer;display:flex;gap:6px;align-items:center;margin-top:10px}
 .run-acted{color:var(--muted)}

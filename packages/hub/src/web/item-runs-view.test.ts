@@ -1,6 +1,6 @@
 /** The runs panel and the template menu on an item's page (VAN-3065, ORC-0060). */
 import { describe, expect, test } from 'bun:test';
-import { handMenu, runsSection } from './item-runs-view.ts';
+import { handMenu, runsSection, yourMove } from './item-runs-view.ts';
 import type { Round } from '../tracking/item-runs.ts';
 import type { LiveRun } from '../tracking/state.ts';
 
@@ -9,32 +9,48 @@ const round = (n: number, end: Round['end']): Round => ({ run: `g-${n}`, runtime
 const live = (over: Partial<LiveRun>): LiveRun => ({ run: 'g-2', runtime: 'graft', agent: 'brief-writer', stage: 'work', lane: null, round: 2, trigger: 'person', startedAt: '2026-12-01T15:00:00Z', step: 'write the brief', status: 'failed', steps: 1, outcome: 'failed', retry: true, endedAt: '2026-12-01T15:05:00Z', acted: null, ...over });
 
 describe('the runs panel', () => {
-  test('shows the newest round open, earlier ones folded, and a failed run asks for a person', () => {
+  test('shows the newest round open and earlier ones folded', () => {
     const ended = { outcome: 'failed' as const, retry: true, summary: 'The model refused the customer file.', evidence: [{ line: 'A brief exists', proof: [] }], at: '2026-12-01T15:05:00Z' };
     const html = runsSection({ api: API, rounds: [round(2, ended), round(1, { outcome: 'done', at: '2026-12-01T14:00:00Z' })], total: 2, live: live({}), author: true });
     expect(html).toContain('<h2 id="w-runs">Agent runs</h2>');
     expect(html.indexOf('Try 2')).toBeLessThan(html.indexOf('Earlier tries'));
-    expect(html).toContain('Needs someone');
-    expect(html).toContain(`data-work="${API}/runs/act" data-body="{&quot;act&quot;:&quot;retry&quot;}"`);
-    expect(html).toContain(`data-api="${API}/runs/act" data-body="{&quot;act&quot;:&quot;refine&quot;}"`);
     expect(html).toContain('no evidence yet');
     expect(html).toContain(`data-api="${API}/notes" data-body="{&quot;to&quot;:&quot;run&quot;}"`);
-    // A reader who does not write the item sees it, and acts on nothing.
-    const viewer = runsSection({ api: API, rounds: [round(2, ended)], total: 1, live: live({}), author: false });
-    expect(viewer).toContain('Needs someone');
-    expect(viewer).not.toContain('data-work');
-    // Once someone acted, or when a retry cannot help, it says so.
-    expect(runsSection({ api: API, rounds: [round(2, ended)], total: 1, live: live({ acted: 'retry' }), author: true })).not.toContain('Needs someone');
-    expect(runsSection({ api: API, rounds: [round(2, ended)], total: 1, live: live({ retry: false }), author: true })).not.toContain('&quot;retry&quot;');
+    expect(runsSection({ api: API, rounds: [], total: 0, live: null, author: true })).toBe('');
   });
 
-  test('a question offers its answers as buttons and words as a form; nothing shows when nothing ran', () => {
-    const html = runsSection({ api: API, rounds: [round(1, null)], total: 1, live: live({ outcome: null, retry: null, endedAt: null, status: 'started' }), author: true, question: { note: 'Which logo?', options: ['Blue', 'Green'] } });
-    expect(html).toContain('The agent asks');
-    expect(html).toContain(`data-work="${API}/answer" data-body="{&quot;option&quot;:&quot;Green&quot;}"`);
-    expect(html).toContain('Write to the agent');
-    expect(html).toContain('Working');
-    expect(runsSection({ api: API, rounds: [], total: 0, live: null, author: true })).toBe('');
+  test("a failed run is the reader's move: try again, change and try again, or cancel, with what is left", () => {
+    const ended = { outcome: 'failed' as const, retry: true, at: '2026-12-01T15:05:00Z' };
+    const runs = { api: API, rounds: [round(2, ended)], total: 1, live: live({}), author: true };
+    const open = [{ n: 1, text: 'A brief exists', tick: null }];
+    const html = yourMove({ runs, open });
+    expect(html).toContain('Your move');
+    expect(html).toContain('Try 2 failed.');
+    expect(html).toContain('A brief exists');
+    expect(html).toContain(`data-work="${API}/runs/act" data-body="{&quot;act&quot;:&quot;retry&quot;}"`);
+    expect(html).toContain(`data-api="${API}/runs/act" data-body="{&quot;act&quot;:&quot;refine&quot;}"`);
+    expect(html).toContain(`data-work="${API}/runs/act" data-body="{&quot;act&quot;:&quot;withdraw&quot;}"`);
+    // Mark done only where a done move is open to the reader.
+    expect(html).not.toContain('Mark done');
+    expect(yourMove({ runs, open, done: { to: 'done', label: 'Mark done' } })).toContain(`data-work="${API}/move" data-body="{&quot;to&quot;:&quot;done&quot;}"`);
+    // Not the reader's move when they do not write it, once someone acted, or with nothing to answer.
+    expect(yourMove({ runs: { ...runs, author: false }, open })).toBe('');
+    expect(yourMove({ runs: { ...runs, live: live({ acted: 'retry' }) }, open })).toBe('');
+    expect(yourMove({ runs: { ...runs, live: live({ retry: false }) }, open })).not.toContain('&quot;retry&quot;');
+    expect(yourMove({ runs: undefined, open })).toBe('');
+  });
+
+  test('a question is the reader\'s move with its answers as buttons; the run that asked no longer shows as working', () => {
+    const runs = { api: API, rounds: [round(1, null)], total: 1, live: live({ outcome: null, retry: null, endedAt: null, status: 'started' }), author: true, question: { note: 'Which logo?', options: ['Blue', 'Green'] } };
+    const card = yourMove({ runs, open: [] });
+    expect(card).toContain('Which logo?');
+    expect(card).toContain(`data-work="${API}/answer" data-body="{&quot;option&quot;:&quot;Green&quot;}"`);
+    expect(card).toContain(`data-api="${API}/answer"`);
+    const panel = runsSection(runs);
+    expect(panel).not.toContain('Working');
+    expect(panel).toContain("Write to the agent's next try");
+    // With no question, a round with no end still works.
+    expect(runsSection({ ...runs, question: undefined })).toContain('Working');
   });
 
   test('the owner gets the templates the catalog offers as a menu; anyone else gets none', () => {
