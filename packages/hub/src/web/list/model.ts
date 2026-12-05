@@ -149,7 +149,6 @@ export interface ListSource {
 
 /** The cells a list row draws, each in the grid column of its own name (look.ts). */
 export const ROW_CELLS = ['pick', 'grip', 'num', 'mark', 'key', 'title', 'props'] as const;
-export type RowCell = (typeof ROW_CELLS)[number];
 
 /** The rows of each group of a grouping, in the grouping's order; a grouping of none is one group of all. */
 export function grouped(rows: readonly ListRow[], g: Grouping | undefined): { group: Group; rows: ListRow[] }[] {

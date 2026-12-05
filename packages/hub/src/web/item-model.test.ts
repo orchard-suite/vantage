@@ -1,0 +1,198 @@
+import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
+import type { ItemPageModel } from './item-page.ts';
+import { itemModel, type ItemModel, type PropValue } from './item-model.ts';
+import type { Card } from '../tracking/read.ts';
+import { setTimeZone } from '../day.ts';
+import type { AccessibleWorkspace } from '../authz.ts';
+import type { Related } from '../tracking/related.ts';
+import type { TimelineEntry } from './item-timeline.ts';
+import type { MoveOption } from '../tracking/gate.ts';
+
+afterEach(() => {
+  setSystemTime();
+  setTimeZone('UTC');
+});
+
+const NONE: Related = { workspace: 'shop', chain: [], parts: [], partsTotal: 0, partsDone: 0, partsHidden: 0, links: [], linksHidden: 0 };
+
+/** An outcome under SHOP-1, with two parts (one in another workspace) and links both ways. */
+const TREE: Related = {
+  workspace: 'shop',
+  chain: [{ key: 'SHOP-1', title: 'Ship the shop', url: 'https://hub.example.com/w/shop/work/SHOP-1', workspace: 'shop' }],
+  parts: [
+    { key: 'SHOP-51', title: 'Write the kit', url: 'https://hub.example.com/w/shop/work/SHOP-51', workspace: 'shop', stateText: 'Done', class: 'done', owner: 'user@example.com' },
+    { key: 'OPS-7', title: 'Run the kit in the cluster', url: 'https://hub.example.com/w/ops/work/OPS-7', workspace: 'ops', stateText: 'Planned', class: 'not-started', owner: null, forecast: { p50: '2026-12-08', p85: '2026-12-10' }, setsDate: true },
+  ],
+  partsTotal: 2,
+  partsDone: 1,
+  partsHidden: 1,
+  links: [
+    { label: 'Waits on', targets: [{ text: 'SHOP-49', url: 'https://hub.example.com/w/shop/work/SHOP-49', title: 'Build the pipeline kit' }] },
+    { label: 'Blocks', targets: [{ text: 'SHOP-60', url: 'https://hub.example.com/w/shop/work/SHOP-60', title: 'Retire the old pipeline' }] },
+    { label: 'Decisions', targets: [{ text: 'SHOP-5004', url: 'https://hub.example.com/w/shop/decisions/SHOP-5004', title: 'One pipeline kit' }] },
+  ],
+  linksHidden: 0,
+};
+
+const WS = { id: 'w1', slug: 'shop', name: 'Shop', role: 'author' } as unknown as AccessibleWorkspace;
+
+const card = (over: Partial<Card> = {}): Card => ({
+  key: 'SHOP-50',
+  kind: 'SHOP',
+  kindName: 'Shop roadmap',
+  title: 'Move every shop app onto the shared pipeline',
+  state: 'building',
+  stateText: 'Building',
+  class: 'in-progress',
+  since: '2026-11-29',
+  asker: 'user@example.com',
+  owner: null,
+  scope: null,
+  holders: ['user@example.com'],
+  watchers: [],
+  watching: false,
+  labels: { from: 'SHOP-5004', horizon: 'next' },
+  ref: null,
+  revision: null,
+  parent: null,
+  counts: { notes: 0, files: 0, links: 0, events: 1 },
+  moves: [],
+  version: 1,
+  hasBody: true,
+  runs: 0,
+  related: NONE,
+  ...over,
+});
+
+const base = (c: Card, o: Partial<ItemPageModel> = {}): ItemPageModel => ({ card: c, body: 'Every app calls the kit.', moves: [], timeline: [], older: 0, files: [], author: true, held: true, watching: false, keys: { get: (k) => ({ url: `/w/shop/work/${k}` }) }, partKinds: ['SHOP', 'OPS'], ...o });
+
+const page = (c: Card, ws?: AccessibleWorkspace, timeline: readonly TimelineEntry[] = [], moves: readonly MoveOption[] = []): ItemModel => itemModel(ws, base(c, { timeline, moves }));
+
+/** One property's value, by its label, from any group of the side column. */
+const prop = (m: ItemModel, label: string): PropValue | undefined => [...m.side.who, ...m.side.plan, ...m.side.whence].find((p) => p.label === label)?.value;
+
+describe('an item page in plain words', () => {
+  test('its properties say where the item stands, since when, and who works it until when, on the estate clock, and Nobody where no one owns it', () => {
+    setSystemTime(new Date('2026-11-30T02:00:00Z'));
+    setTimeZone('America/Chicago');
+    const m = page(card({ working: { by: 'an agent for user@example.com', until: '2026-11-30T02:40:00Z' } }));
+    expect(prop(m, 'State')).toEqual({ kind: 'state', cls: 'in-progress', text: 'Building', since: 'today' });
+    expect(prop(m, 'Owner')).toEqual({ kind: 'nobody' });
+    expect(prop(m, 'Working on it')).toEqual({ kind: 'people', who: ['user@example.com'] });
+    expect(prop(m, 'Working')).toEqual({ kind: 'agent', who: 'an agent for user@example.com', words: 'an agent for user, until today, 8:40 PM CST' });
+  });
+
+  test('work it waits on that has not started is a warning, and the forecast reads as two dates', () => {
+    setSystemTime(new Date('2026-11-29T18:00:00Z'));
+    const m = page(card({ outlook: { p50: '2026-12-02', p85: '2026-12-03', basis: 'Based on how long 82 past items took.', fromParts: false, waits: [{ key: 'SHOP-49', title: 'Build the pipeline kit.', class: 'not-started' }] } }));
+    expect(m.waits?.html).toBe('<b>Waits on <a class="key" href="/w/shop/work/SHOP-49">SHOP-49</a></b><a class="key" href="/w/shop/work/SHOP-49">SHOP-49</a>, Build the pipeline kit, has not started. This work is under way, but it cannot finish before that does.');
+    expect(m.side.when?.tiles).toEqual([
+      { label: 'Likely by', day: 'Wed, Dec 2' },
+      { label: 'Almost surely by', day: 'Thu, Dec 3' },
+    ]);
+    expect(m.side.when?.basis.html).toBe('Based on how long 82 past items took. Counted from when <a class="key" href="/w/shop/work/SHOP-49">SHOP-49</a> finishes.');
+  });
+
+  test('the timeline names who wrote each entry, tags it, and reads each field change old to new', () => {
+    const m = page(card(), undefined, [
+      { at: '2026-11-30T12:00:00Z', by: 'person', who: 'user@example.com', what: 'created it', changes: [{ field: 'Size', to: 'M' }] },
+      { at: '2026-11-30T12:05:00Z', by: 'agent', who: 'shop on a laptop', for: 'user@example.com', what: 'moved it', changes: [{ field: 'State', from: 'planned', to: 'building' }] },
+      { at: '2026-11-30T13:00:00Z', by: 'proof', who: 'Vantage', what: 'graded it proven', changes: [] },
+    ]);
+    const rows = m.timeline.rows.flatMap((r) => (r.kind === 'one' ? [r] : []));
+    expect(rows.map((r) => [r.by, r.name, r.what.html])).toEqual([
+      ['proof', 'Vantage', 'graded it proven'],
+      ['agent', 'shop on a laptop', 'moved it'],
+      ['person', 'user', 'created it'],
+    ]);
+    expect(rows[1]?.forWhom).toBe('user');
+    expect(m.timeline.kinds).toEqual(['person', 'agent', 'proof']);
+  });
+
+  test('the state button offers the moves open to the reader, and a move that needs a note asks for it', () => {
+    const moves = [{ to: 'shipped', toText: 'Shipped', label: 'ship it', needs: [] }, { to: 'dropped', toText: 'Dropped', label: 'drop', needs: ['note'] }] as unknown as MoveOption[];
+    expect(page(card(), WS, [], moves).state.moves).toEqual([
+      { to: 'shipped', label: 'Ship it, to Shipped', button: 'Ship it', note: 'none' },
+      { to: 'dropped', label: 'Drop, to Dropped', button: 'Drop', note: 'required' },
+    ]);
+  });
+
+  test('a forecast whose two dates agree says the day once', () => {
+    setSystemTime(new Date('2026-11-29T18:00:00Z'));
+    const m = page(card({ outlook: { p50: '2026-12-04', p85: '2026-12-04', basis: 'Based on how long 33 past items by user@example.com took.', fromParts: false, waits: [] } }));
+    expect(m.side.when?.tiles).toEqual([{ label: 'Almost surely by', day: 'Fri, Dec 4' }]);
+    expect(m.side.when?.basis.html).toContain('33 past items by user took.');
+  });
+
+  test('work it waits on that is under way warns of nothing, and the raw forecast line is not repeated', () => {
+    const m = page(card({ forecast: '50% by 2026-12-02', outlook: { p50: '2026-12-02', p85: '2026-12-03', basis: 'Based on how long 3 past items took.', fromParts: false, waits: [{ key: 'SHOP-49', title: 'Build the kit', class: 'in-progress' }] } }));
+    expect(m.waits).toBeUndefined();
+    expect(prop(m, 'Forecast')).toBeUndefined();
+  });
+
+  test('a stale item carries what moved, and an item that is not stale carries nothing', () => {
+    const stale = { moved: [{ name: 'SHOP-2001', url: '/w/shop/decisions/SHOP-2001', change: 'changed: orders queue first' }], more: 2, hidden: 1 };
+    expect(page(card({ stale })).stale).toEqual(stale);
+    expect(page(card()).stale).toBeUndefined();
+  });
+
+  test('labels read as properties, a key in one is a link, and the body is the work', () => {
+    const m = page(card());
+    expect(prop(m, 'From')).toEqual({ kind: 'keyed', html: '<a class="key" href="/w/shop/work/SHOP-5004">SHOP-5004</a>' });
+    expect(m.body?.kind === 'work' ? m.body.prose?.html : '').toContain('Every app calls the kit.');
+  });
+});
+
+describe("an item's place among the others (VAN-5011)", () => {
+  test('it says what it is part of, naming the parent item, never a kind', () => {
+    const m = page(card({ related: TREE }), WS);
+    expect(m.partOf).toEqual({ above: [], parent: { key: 'SHOP-1', url: 'https://hub.example.com/w/shop/work/SHOP-1', title: 'Ship the shop' } });
+    expect(prop(m, 'Parent')?.kind).toBe('parent');
+  });
+
+  test('parts list each part with its state, owner, forecast, and workspace, with done of total', () => {
+    const p = page(card({ related: TREE }), WS).parts;
+    expect([p?.done, p?.total, p?.hidden]).toEqual([1, 2, 1]);
+    expect(p?.rows[1]).toEqual({ key: 'OPS-7', url: 'https://hub.example.com/w/ops/work/OPS-7', title: 'Run the kit in the cluster', cls: 'not-started', state: 'Planned', owner: 'No owner', when: '85% by 2026-12-10', setsDate: true, away: 'ops' });
+    expect(p?.rows[0]?.away).toBeUndefined();
+  });
+
+  test('a person who writes it adds a part; a reader does not', () => {
+    expect(page(card({ related: TREE }), WS).parts?.add).toBe('Add a part: SHOP-12');
+    expect(itemModel(WS, base(card({ related: TREE }), { author: false })).parts?.add).toBeUndefined();
+  });
+
+  test('links read by relation in both directions', () => {
+    expect(page(card({ related: TREE }), WS).links?.groups.map((g) => g.label)).toEqual(['Waits on', 'Blocks', 'Decisions']);
+  });
+
+  test('a forecast from its parts links to them and names the part that sets the date', () => {
+    const m = page(card({ related: TREE, outlook: { p50: '2026-12-08', p85: '2026-12-10', basis: 'It finishes when its last part does, 1 open part.', fromParts: true, waits: [] } }), WS);
+    expect(m.side.when?.basis.html).toBe('It finishes when its last part does, <a href="#parts">1 open part</a>. <a href="https://hub.example.com/w/ops/work/OPS-7" title="Run the kit in the cluster">OPS-7</a>, Run the kit in the cluster, is the last to finish and sets the date.');
+  });
+
+  test('an item with parts opens its own plan; one with no parts and no links has neither', () => {
+    expect(page(card({ related: TREE }), WS).plan).toBe('/w/shop/work/SHOP-50/plan');
+    const bare = page(card(), WS);
+    expect([bare.plan, bare.links]).toEqual([undefined, undefined]);
+  });
+});
+
+describe('the agents that work an item (VAN-3065, ORC-0060)', () => {
+  test('its runs panel, the templates its owner may hand it to, and its delegation sit on the case file', () => {
+    const live = { run: 'g-7', runtime: 'graft', agent: 'brief-writer', stage: 'work', lane: null, round: 1, trigger: 'person', startedAt: '2026-12-01T15:00:00Z', step: 'write the brief', status: 'started' as const, steps: 3, outcome: null, retry: null, endedAt: null, acted: null };
+    const round = { run: 'g-7', runtime: 'graft', agent: 'brief-writer', stage: 'work', lane: null, round: 1, trigger: 'person', at: '2026-12-01T15:00:00Z', position: 4, steps: [{ step: 'write the brief', status: 'started' as const, links: [], at: '2026-12-01T15:01:00Z' }], earlier: 2, end: null, acted: null };
+    const agents = {
+      runs: { api: '/api/v1/items/SHOP-50', rounds: [round], total: 1, live, author: true },
+      offer: { templates: [{ name: 'brief-writer', title: 'brief-writer', discipline: 'work', version: 3, owner: null, model: null, tested: 'passed', agentId: 'agt_1' }], mayHand: true },
+      delegation: { by: 'Ada Example', agent: 'brief-writer', href: '/agents/agt_1/delegations/3', may: ['link items', 'write a status update'], mayNot: ['close an item with no proof'] },
+    };
+    const m = itemModel(undefined, base(card(), { held: false, partKinds: [], agents, reader: 'u1' }));
+    expect(m.agents?.runs.live?.step).toBe('write the brief');
+    expect(m.hand).toEqual([{ name: 'brief-writer', title: 'brief-writer', hint: 'Does the work, and you accept it, version 3' }]);
+    expect(m.side.delegation).toEqual(agents.delegation);
+    // An item no agent works shows none of it.
+    const quiet = itemModel(undefined, base(card(), { partKinds: [] }));
+    expect([quiet.agents, quiet.hand, quiet.side.delegation]).toEqual([undefined, [], undefined]);
+  });
+});

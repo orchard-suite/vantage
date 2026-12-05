@@ -1,15 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { forWhom, historyLine, named, noticeParts, person } from './marks.ts';
+import { forWhom, named, noticeParts, person } from './marks.ts';
 import { withNames } from './people.ts';
 
 describe('the marks lists share', () => {
   test('an agent reads without the person it works for', () => {
     expect(forWhom('shop on a laptop for user@example.com gave you SHOP-4.')).toBe('shop on a laptop gave you SHOP-4.');
-  });
-
-  test('a history line splits into its time and its words', () => {
-    expect(historyLine('2025-11-30 18:02 CST shop on a laptop for user@example.com: claimed')).toEqual({ at: 'Nov 30, 2025, 6:02 PM CST', text: 'shop on a laptop: claimed' });
-    expect(historyLine('created')).toEqual({ at: '', text: 'created' });
   });
 
   test('a time inside a sentence reads lower case when it is near', async () => {

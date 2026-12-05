@@ -1,15 +1,37 @@
 /**
  * One item as a row of a flat list, for lists drawn without groups, such as
- * a saved query or a kind's list: its ring, its title, its key and why it is
- * there, and its due pill and day. Styles are look-rows.ts.
+ * a saved query: its ring, its title, its key and why it is there, and its
+ * due pill and day. Styles are look-rows.ts.
  */
 import type { Row } from '../tracking/read.ts';
 import { calendarDay } from '../day.ts';
-import { escapeHtml } from './html.ts';
-import { duePill, itemUrl } from './work-views.ts';
-import { named, ring } from './marks.ts';
+import { itemUrl } from './work-views.ts';
 
-export function itemRow(r: Row): string {
-  const why = [r.workspace, r.owner ? `owner ${named(r.owner)}` : 'no owner', ...(r.run ? [`${r.agent ?? 'an agent'} is working on it${r.beats ? ' now' : ''}`] : [])].join(' · ');
-  return `<a class="ib-row" href="${escapeHtml(itemUrl(r.workspace, r.key))}">${ring(r.class)}<span class="ib-t"><b>${escapeHtml(r.title)}</b><span class="ib-why"><span class="ib-key">${escapeHtml(r.key)}</span><span>${escapeHtml(why)}</span></span></span><span class="ib-side">${duePill(r)}<time datetime="${escapeHtml(r.updated)}">${escapeHtml(calendarDay(r.updated))}</time></span></a>`;
+export interface FlatRow {
+  readonly key: string;
+  readonly url: string;
+  readonly title: string;
+  readonly cls: Row['class'];
+  readonly workspace: string;
+  /** Its owner's address, when it has one. */
+  readonly owner?: string;
+  /** The agent working on it, and whether it beats now. */
+  readonly agent?: { readonly name: string; readonly now: boolean };
+  readonly due?: { readonly tone: 'bad' | 'warn'; readonly text: string; readonly date: string };
+  readonly updated: { readonly at: string; readonly day: string };
+}
+
+export function flatRowOf(r: Row): FlatRow {
+  const due = r.due?.overdue ? { tone: 'bad' as const, text: 'Overdue', date: r.due.date } : r.due?.soon ? { tone: 'warn' as const, text: 'Due soon', date: r.due.date } : undefined;
+  return {
+    key: r.key,
+    url: itemUrl(r.workspace, r.key),
+    title: r.title,
+    cls: r.class,
+    workspace: r.workspace,
+    ...(r.owner ? { owner: r.owner } : {}),
+    ...(r.run ? { agent: { name: r.agent ?? 'an agent', now: r.beats === true } } : {}),
+    ...(due ? { due } : {}),
+    updated: { at: r.updated, day: calendarDay(r.updated) },
+  };
 }

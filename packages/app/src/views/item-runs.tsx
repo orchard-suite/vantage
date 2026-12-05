@@ -6,7 +6,7 @@
  * Every button calls the same item verbs the API and the agents call.
  */
 import type { FormEvent, ReactNode } from 'react';
-import type { RunsPanel } from '../../../hub/src/web/item-runs-view.ts';
+import type { RunsPanel } from '../../../hub/src/web/item-runs-data.ts';
 import type { Round } from '../../../hub/src/tracking/item-runs.ts';
 import type { FloorRun } from '../../../hub/src/floor/read.ts';
 import type { DelegationBox } from '../../../hub/src/web/item-runs-data.ts';

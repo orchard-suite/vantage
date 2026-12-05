@@ -6,7 +6,7 @@
  */
 import { shownDocument } from '../access/narrowing.ts';
 import { programPartText, programThing } from '../program/thing.ts';
-import { programBody } from './program-page.ts';
+import { programModel, statusModel } from './text-page.ts';
 import { analyticsHref, analyticsModel, analyticsView } from './analytics-page.ts';
 import { sendPage } from './app-page.ts';
 import { timeBody, TIME_SCRIPT } from './time-page.ts';
@@ -39,9 +39,8 @@ import { classOf, jobKindOf, kindByPrefix, type KindRow } from '../tracking/kind
 import { startersOf } from '../tracking/stamp.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { requireFiles } from '../filers.ts';
-import { requestBody, REQUEST_SCRIPT } from './request-page.ts';
 import { itemUrl } from './work-page.ts';
-import { itemBody, type ItemPageModel } from './item-page.ts';
+import type { ItemPageModel } from './item-page.ts';
 import { itemModel } from './item-model.ts';
 import { itemAgents } from './item-runs-data.ts';
 import { timelineOf } from './item-timeline.ts';
@@ -50,7 +49,7 @@ import { attestRefusal } from '../tracking/attest.ts';
 import { goalsView } from '../tracking/goals-view.ts';
 import { goalsBody } from './goal-view.ts';
 import { dayOf } from '../day.ts';
-import { approvalBody, approvalGone, APPROVAL_SCRIPT } from './approval-page.ts';
+import { approvalModel } from './approval-model.ts';
 import { keptApproval } from '../catalog/waits.ts';
 import { keysIn, ROADMAP_LOOKS, type RoadmapLook } from '@vantage/model';
 import { linksFor } from '../text/links.ts';
@@ -58,14 +57,13 @@ import { keysOf } from './decisions-page.ts';
 import { runQuery } from '../tracking/query-read.ts';
 import { savedQuery } from '../tracking/saved-query.ts';
 import { parseQuery } from '../tracking/query.ts';
-import { queryBody, type QueryLook } from './query-page.ts';
+import { queryModel, type QueryLook } from './query-model.ts';
 import { ROADMAP_LOADER } from './work-views.ts';
 import type { UnknownKind } from './item-tree.ts';
 import { frontierOf } from '../tracking/frontier.ts';
 import { stepsOf } from '../forecast/steps.ts';
 import type { KindSetup } from './space-settings-parts.ts';
 import { statusOutline, statusThing } from '../status/write.ts';
-import { statusBody } from './status-page.ts';
 import { insightView } from './insight-view.ts';
 import { isInsight } from '../insights/insight.ts';
 import { scopeNamed, scopeText } from '../scopes/repo.ts';
@@ -106,19 +104,13 @@ async function stopsFor(ctx: AppContext, p: Principal, f: Found): Promise<string
 export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise<HomeUser>, agents: AgentSetup): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  // One approval that waits on the reader in another system (VAN-5013), as last read: the pane, or a page.
+  // One approval that waits on the reader in another system (VAN-5013), as last read.
   app.get('/approval', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const key = c.req.query('key') ?? '';
     const found = key ? await keptApproval(ctx, p, key) : undefined;
-    const html = found ? approvalBody(found) : approvalGone();
-    if (c.req.query('pane')) return c.html(`<div class="pane">${html}</div>`);
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
-    const csrf = c.get('csrf');
-    return c.html(appPage({ title: found?.title ?? 'Approval', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'home' }, agents, body: `<div class="pane ap-page">${html}</div>` }, APPROVAL_SCRIPT));
+    return sendPage(ctx, c, { title: found?.title ?? 'Approval', place: { kind: 'home' }, crumbs: [{ label: 'Desk', href: '/' }, { label: found?.source ?? 'Approval' }], view: { kind: 'approval', approval: approvalModel(found) } });
   });
 
   // A saved query opened by its link (VAN-3042): its items as the person who opens it may see them.
@@ -135,11 +127,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const kind = named.length === 1 ? await kindByPrefix(ctx.db, p.orgId, named[0]!.toUpperCase()) : undefined;
     const at = kind ? (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === kind.workspace_id) : undefined;
     const board = kind && at ? `/w/${encodeURIComponent(at.slug)}?tab=work&kind=${encodeURIComponent(kind.prefix)}&query=${encodeURIComponent(`saved: ${slug}`)}` : undefined;
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
-    const csrf = c.get('csrf');
-    return c.html(appPage({ title: q.name, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body: queryBody(q, a, slug, board, look) }, look === 'roadmap' ? ROADMAP_LOADER : ''));
+    return sendPage(ctx, c, { title: q.name, place: { kind: 'work' }, crumbs: [{ label: q.name }], view: { kind: 'query', ...queryModel(q, a, slug, board, look) } });
   });
 
   // A space's front door (VAN-3029, VAN-3103): its members and filers file a request at /request/<space>, the space's one
@@ -153,12 +141,8 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     // Its members and the filers it names file here (VAN-2027); anyone else is told whom to ask.
     if (!(await accessibleWorkspaces(ctx.db, p)).some((w) => w.id === kind.workspace_id)) await requireFiles(ctx.db, p, kind.workspace_id);
     const at = await maybe<{ slug: string; scope: string | null }>(ctx.db, 'select slug, scope from workspaces where id = $1', [kind.workspace_id]);
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
-    const csrf = c.get('csrf');
-    const body = requestBody(kind, at?.slug ?? '', at?.scope ? ((await scopeNamed(ctx.db, p.orgId, at.scope))?.name ?? at.scope) : null);
-    return c.html(appPage({ title: kind.name, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body }, REQUEST_SCRIPT));
+    const scope = at?.scope ? ((await scopeNamed(ctx.db, p.orgId, at.scope))?.name ?? at.scope) : null;
+    return sendPage(ctx, c, { title: kind.name, place: { kind: 'work' }, crumbs: [{ label: kind.name }], view: { kind: 'request', asks: { prefix: kind.prefix, name: kind.name }, workspace: at?.slug ?? '', scope } });
   });
 
   // A scope's status update (VAN-3031), as the text space answers it.
@@ -168,11 +152,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const at = c.req.param('scope');
     const thing = await statusThing(ctx, p, at);
     const editions = (await statusOutline(ctx, p, at)).split('\n').slice(1).map((l) => l.trim());
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
-    const csrf = c.get('csrf');
-    return c.html(appPage({ title: thing.address, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body: statusBody(thing.address, thing.text, editions, await linksFor(ctx, p, keysOf(thing.text))) }));
+    return sendPage(ctx, c, { title: thing.address, place: { kind: 'work' }, crumbs: [{ label: thing.address }], view: { kind: 'text', ...statusModel(thing.address, thing.text, editions, await linksFor(ctx, p, keysOf(thing.text))) } });
   });
 
   // A style's builder (VAN-3034): its stewards edit and publish it; anyone who reads its workspace sees it read only.
@@ -196,11 +176,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const id = c.req.param('scope');
     const part = c.req.query('part') || undefined;
     const text = part ? await programPartText(ctx, p, id, part) : (await programThing(ctx, p, id)).text;
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
-    const csrf = c.get('csrf');
-    return c.html(appPage({ title: `program/${id}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body: programBody(id, text, part, await linksFor(ctx, p, keysOf(text))) }));
+    return sendPage(ctx, c, { title: `program/${id}`, place: { kind: 'work' }, crumbs: part ? [{ label: `program/${id}`, href: `/program/${encodeURIComponent(id)}` }, { label: part }] : [{ label: `program/${id}` }], view: { kind: 'text', ...programModel(id, text, part, await linksFor(ctx, p, keysOf(text))) } });
   });
 
   // Analytics (VAN-3081): a week of counted facts at any zoom, as analytics/<zoom> answers it.
@@ -292,8 +268,6 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
           }
         : {}),
     };
-    // A peek of the hub's own Work tab asks for the item alone.
-    if (c.req.query('pane')) return c.html(`<div class="pane">${itemBody(workspace, page)}</div>`);
     const crumbs = workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${f.kind.prefix} ${f.kind.name}`, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(f.kind.prefix)}` }, { label: card.key }] : [{ label: card.key }];
     return sendPage(ctx, c, { title: `${card.key} ${card.title}`, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${f.kind.prefix}`, crumbs, view: { kind: 'item', item: itemModel(workspace, page) } });
   });

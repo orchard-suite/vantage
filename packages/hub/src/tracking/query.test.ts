@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
-import { testApp, workPage } from '../testing.ts';
+import { pageModel, testApp, workPage } from '../testing.ts';
 import type { WorkView } from '../web/work-page.ts';
 import { allOf, parseQuery, queryText } from './query.ts';
 
@@ -256,7 +256,6 @@ describe('queries in the text space', () => {
 describe('queries on the pages', () => {
   test('the Work tab narrows by the query in its bar, an old filter link reads as one, and a saved query opens by its link', async () => {
     const { t, me } = await seeded();
-    const page = async (path: string): Promise<string> => (await t.app.request(path, { headers: me.headers })).text();
     const work = (path: string) => workPage(t, path, me.headers);
     const titles = (w: WorkView): string[] => (w.list?.source.rows ?? []).map((r) => r.title);
     const tab = await work(`/w/author?tab=work&kind=SW&look=list&query=${encodeURIComponent('label: area=web')}`);
@@ -271,10 +270,11 @@ describe('queries on the pages', () => {
     expect(titles(refused)).toContain('Price the basket');
     await t.json('/api/v1/queries/web-work', { method: 'PUT', headers: me.headers, body: JSON.stringify({ name: 'Web work', query: 'kind: SW label: area=web' }) });
     expect((await work('/w/author?tab=work&kind=SW&look=list')).filter.saved.map((q) => q.label)).toEqual(['Web work']);
-    expect(await page('/queries/web-work')).toContain('class="rm-mount"');
-    const saved = await page('/queries/web-work?look=list');
-    expect(saved).toContain('Draw the basket');
-    expect(saved).not.toContain('Price the basket');
-    expect(saved).toContain('Open on the Work tab');
+    const roadmap = (await pageModel(t, '/queries/web-work', me.headers, 'query')).view;
+    expect([roadmap.look, roadmap.mount.query]).toEqual(['roadmap', { query: 'saved: web-work', title: 'Web work' }]);
+    const saved = (await pageModel(t, '/queries/web-work?look=list', me.headers, 'query')).view;
+    expect(saved.rows.map((r) => r.title)).toContain('Draw the basket');
+    expect(saved.rows.map((r) => r.title)).not.toContain('Price the basket');
+    expect(saved.board).toContain('tab=work&kind=SW');
   });
 });

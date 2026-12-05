@@ -5,7 +5,7 @@ import { agentFace as grammarAgentFace } from './grammar.ts';
 import { familyFor, initials } from './people-faces.ts';
 import { nameOf } from './people.ts';
 import { namesIn } from '../auth/address.ts';
-import { calendarDay, shortDay } from '../day.ts';
+import { shortDay } from '../day.ts';
 
 /** The status ring every list draws: a state's class, or a proposed record. */
 export function ring(cls: Row['class'] | 'proposed'): string {
@@ -53,15 +53,6 @@ export const spoken = (text: string): string =>
     // Mid-sentence, "until today", not "until Today".
     return `${at > 0 && /^(Today|Yesterday|Tomorrow)$/.test(said) ? said.toLowerCase() : said}, ${twelve(clock)}${zone ?? ''}`;
   });
-
-/** One line of an item's history, "2026-11-30 18:02 CST who: what", as its time and its words. */
-export function historyLine(line: string): { readonly at: string; readonly text: string } {
-  const m = /^(\d{4}-\d\d-\d\d \d\d:\d\d(?: [A-Z]{2,5})?) (.*)$/s.exec(line);
-  const words = (t: string): string => named(spoken(forWhom(t))).replace(/\b(part-of|waits-on|came-from)\b/g, (r) => r.replace('-', ' '));
-  if (!m) return { at: '', text: words(line) };
-  const [day, clock, zone] = m[1]!.split(' ');
-  return { at: `${calendarDay(day!)}, ${twelve(clock!)}${zone ? ` ${zone}` : ''}`, text: words(m[2]!) };
-}
 
 /** A notice's title split at the key it is about: "vantage on a laptop gave you SHOP-4: Ship the cart" is the outcome "Ship the cart", said by "vantage on a laptop gave you", about SHOP-4. A title with no key keeps its words as the outcome. */
 export function noticeParts(title: string): { readonly outcome: string; readonly said: string; readonly key: string } {

@@ -1,4 +1,4 @@
-/** Flat item rows (item-row.ts) and the approval page (approval-page.ts). */
+/** Flat item rows (item-row.ts) and the approval page (approval-model.ts). */
 export const ROWS_CSS = `
 .ib-list-flat{display:flex;flex-direction:column;gap:1px}
 .ib-row{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:start;gap:12px;padding:10px 12px;border-radius:var(--r-m);color:var(--ink);text-decoration:none;transition:background-color var(--d-1) var(--ease)}

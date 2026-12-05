@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { loadModelFromText } from '@vantage/model';
 import { loadStored } from '../documents/model.ts';
 import { agent } from '../mcp/testing.ts';
-import { testApp, workPage } from '../testing.ts';
+import { pageModel, testApp, workPage } from '../testing.ts';
 import { documentForm } from '../documents/form.ts';
 
 const OUTCOMES = `title: Outcomes
@@ -80,9 +80,8 @@ describe("a workspace's roadmap", () => {
     expect(view.model?.views[0]).toMatchObject({ kind: 'roadmap', of: '', query: 'workspace: author' });
     expect(loadModelFromText('title: Plan\nviews:\n  - { id: plan, kind: roadmap, title: Plan }\n').diagnostics.map((d) => d.code)).toContain('roadmap-kind');
     await t.json('/api/v1/queries/open-work', { method: 'PUT', headers: me.headers, body: JSON.stringify({ name: 'Open work', query: 'state: open' }) });
-    const board = await page('/queries/open-work');
-    expect(board).toContain('class="rm-mount"');
-    expect(board).toContain('saved: open-work');
+    const board = (await pageModel(t, '/queries/open-work', me.headers, 'query')).view;
+    expect([board.look, board.mount.query['query']]).toEqual(['roadmap', 'saved: open-work']);
     const r = (await t.json(`/api/v1/roadmap?query=${encodeURIComponent('saved: open-work')}`, { headers: me.headers })).body as { items: unknown[]; kind: { name: string } };
     expect(r.items.length).toBe(3);
   });

@@ -1,6 +1,6 @@
 /** Status editions (VAN-3031): the hub fills the facts from proof, an agent writes the words under a delegation that lists status, a write that changes a fact is refused, the owner publishes, the readers hear, and the next edition starts where it ended. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { pageModel, testApp } from '../testing.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -106,7 +106,8 @@ describe('status editions', () => {
     expect(next.text).toContain('(edition 1)');
     expect(next.text).not.toContain('[shipped:SW-1]');
     expect(next.text).toContain('[ask:SW-2]');
-    const page = await (await t.app.request('/status/payments', { headers: (await t.bearer('ada')).headers })).text();
-    expect(page).toContain('status/payments@1');
+    const page = (await pageModel(t, '/status/payments', (await t.bearer('ada')).headers, 'text')).view;
+    expect(page.ref).toBe('status/payments');
+    expect(page.editions[0]).toStartWith('status/payments@1 ');
   });
 });

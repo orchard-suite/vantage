@@ -8,13 +8,26 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Found } from '../tracking/access.ts';
 import { floorRuns, type FloorRun } from '../floor/read.ts';
-import { roundsOf } from '../tracking/item-runs.ts';
+import { roundsOf, type Round } from '../tracking/item-runs.ts';
 import { questionOf } from '../tracking/live-run.ts';
 import { offerFor, type Offer } from '../catalog/templates.ts';
 import { ACT_WORDS, POLICY_ACTS, covering } from '../tracking/standing.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { people } from '../tracking/read.ts';
-import type { RunsPanel } from './item-runs-view.ts';
+import type { LiveRun } from '../tracking/state.ts';
+
+/** An item's runs as its page reads them: its rounds, the live run, and the question it waits on. */
+export interface RunsPanel {
+  /** The item's API, `/api/v1/items/<key>`. */
+  readonly api: string;
+  readonly rounds: readonly Round[];
+  readonly total: number;
+  readonly live: LiveRun | null;
+  /** Whether the reader writes the item: notes and acts are theirs to make. */
+  readonly author: boolean;
+  /** The question the item waits on, when the newest move asked one. */
+  readonly question?: { readonly note: string; readonly options: readonly string[] } | undefined;
+}
 
 /** What an item's delegation lets its agent do: alone, never, and the rest it asks first. */
 export interface DelegationBox {

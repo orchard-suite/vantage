@@ -1,7 +1,7 @@
 /** The program read (VAN-0003): one bounded card at program/<scope>, each part by #part, a rollup worst first, and the change since the caller's bookmark. */
 import { describe, expect, test } from 'bun:test';
 import { BUDGET } from '@vantage/mcp';
-import { testApp } from '../testing.ts';
+import { pageModel, testApp } from '../testing.ts';
 import { replaceScopes } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -80,12 +80,14 @@ describe('the program read', () => {
     expect(card).toContain('health: at risk');
     expect(card).toContain('1 overdue');
     // People read the same card at /program/<scope>, where each call to read more is a link.
-    const page = await (await t.app.request('/program/shop', { headers: (await t.bearer('ada')).headers })).text();
-    expect(page).toContain('Programs under it, worst first');
-    expect(page).toContain('href="/program/payments"');
-    expect(page).toContain('href="/program/shop?part=programs"');
-    const one = await (await t.app.request('/program/shop?part=late', { headers: (await t.bearer('ada')).headers })).text();
-    expect(one).toContain('Settle refunds');
+    const ada = (await t.bearer('ada')).headers;
+    const page = (await pageModel(t, '/program/shop', ada, 'text')).view;
+    expect(page.body.html).toContain('Programs under it, worst first');
+    expect(page.body.html).toContain('href="/program/payments"');
+    expect(page.body.html).toContain('href="/program/shop?part=programs"');
+    const one = (await pageModel(t, '/program/shop?part=late', ada, 'text')).view;
+    expect(one.body.html).toContain('Settle refunds');
+    expect(one.back?.href).toBe('/program/shop');
     // A program with nothing under it has no programs part to read.
     expect(await text(t, a, 'program/search#programs')).toContain('search has no scopes under it');
   });
