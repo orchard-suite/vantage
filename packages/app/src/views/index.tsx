@@ -29,6 +29,7 @@ import { AdminJobsView, JobsView, SpaceJobsView } from './jobs.tsx';
 import { NotifyView, SettingsHomeView } from './settings-home.tsx';
 import { PrefsView } from './prefs.tsx';
 import { TokensView } from './tokens.tsx';
+import { SpaceSettingsView } from './space-settings.tsx';
 
 type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };
 
@@ -60,6 +61,7 @@ const VIEWS: Views = {
   prefs: PrefsView,
   notify: NotifyView,
   tokens: TokensView,
+  'space-settings': SpaceSettingsView,
 };
 
 /** The page's own body, under the frame. */

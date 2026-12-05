@@ -336,6 +336,11 @@ export async function workPage(t: Pick<TestApp, 'app'>, path: string, headers: R
   return (await pageModel(t, path, headers, 'work')).view.work;
 }
 
+/** A space's settings as the app draws them. */
+export async function spaceSettings(t: Pick<TestApp, 'app'>, slug: string, headers: Record<string, string>): Promise<ViewOf<'space-settings'>> {
+  return (await pageModel(t, `/settings/spaces/${encodeURIComponent(slug)}`, headers, 'space-settings')).view;
+}
+
 /** The page and frame a browser's first load carries in the app shell. */
 export function bootOf(html: string): { page: PageModel; frame: FrameModel } {
   const raw = /<script type="application\/json" id="vt-boot">([^<]*)<\/script>/.exec(html)?.[1];

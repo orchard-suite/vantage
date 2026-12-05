@@ -247,7 +247,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
 
   app.route('/admin', adminRoutes(ctx, frameUser, agents));
   app.route('/', space.routes);
-  app.route('/', settingsRoutes(ctx, frameUser, agents));
+  app.route('/', settingsRoutes(ctx));
   app.route('/', workRoutes(ctx, agents));
   app.route('/', floorRoutes(ctx, frameUser, agents));
   app.route('/', flowRoutes(ctx, frameUser, agents));

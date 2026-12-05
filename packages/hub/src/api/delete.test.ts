@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { pageModel, SAMPLE_YAML, testApp, type TestApp } from '../testing.ts';
+import { pageModel, SAMPLE_YAML, spaceSettings, testApp, type TestApp } from '../testing.ts';
 
 type Caller = Awaited<ReturnType<TestApp['bearer']>>;
 
@@ -69,8 +69,8 @@ describe('deleting diagrams', () => {
     expect((await t.app.request(`/api/v1/documents/${d.id}`, { method: 'DELETE', headers: pat.headers })).status).toBe(204);
     const left = await t.ctx.db.query<{ n: number }>('select (select count(*) from versions where document_id = $1)::int + (select count(*) from comments where document_id = $1)::int as n', [d.id]);
     expect(left[0]!.n).toBe(0);
-    const feed = await (await t.app.request(`/settings/spaces/${ws.slug}`, { headers: pat.headers })).text();
-    expect(feed).toContain('deleted <b>Gone</b>');
+    const feed = (await spaceSettings(t, ws.slug, pat.headers)).activity;
+    expect(feed).toContainEqual(expect.objectContaining({ verb: 'deleted', subject: 'Gone' }));
     await t.ctx.db.close();
   });
 
@@ -80,10 +80,8 @@ describe('deleting diagrams', () => {
     const deletable = async (by: Caller) => (await pageModel(t, `/library?space=${ws.slug}`, by.headers, 'library')).view.documents.find((x) => x.id === d.id)?.deletable;
     expect(await deletable(pat)).toBe(true);
     expect(await deletable(sam)).toBe(false);
-    expect(await (await t.app.request(`/settings/spaces/${ws.slug}`, { headers: owner.headers })).text()).toContain('data-ws-setting="deleteDiagrams"');
-    const samMembers = await (await t.app.request(`/settings/spaces/${ws.slug}`, { headers: sam.headers })).text();
-    expect(samMembers).not.toContain('data-ws-setting="deleteDiagrams"');
-    expect(samMembers).toContain('The person who made it');
+    expect((await spaceSettings(t, ws.slug, owner.headers)).members?.deletes).toEqual({ rule: 'makers', edit: true });
+    expect((await spaceSettings(t, ws.slug, sam.headers)).members?.deletes).toEqual({ rule: 'makers', edit: false });
     await t.ctx.db.close();
   });
 

@@ -28,6 +28,7 @@ import type { SettingsHomeModel } from './settings-model.ts';
 import type { PrefsModel } from './settings-prefs.ts';
 import type { NotifyModel } from './settings-notify.ts';
 import type { TokensModel } from './settings-tokens.ts';
+import type { SpaceSettingsModel } from './space-settings.ts';
 
 export type View =
   | ({ readonly kind: 'search' } & SearchModel)
@@ -55,7 +56,8 @@ export type View =
   | ({ readonly kind: 'settings-home' } & SettingsHomeModel)
   | ({ readonly kind: 'prefs' } & PrefsModel)
   | ({ readonly kind: 'notify' } & NotifyModel)
-  | ({ readonly kind: 'tokens' } & TokensModel);
+  | ({ readonly kind: 'tokens' } & TokensModel)
+  | ({ readonly kind: 'space-settings' } & SpaceSettingsModel);
 
 export type ViewKind = View['kind'];
 export type ViewOf<K extends ViewKind> = Extract<View, { readonly kind: K }>;

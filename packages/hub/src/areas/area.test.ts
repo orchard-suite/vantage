@@ -79,9 +79,10 @@ describe('restricted areas', () => {
     const room = bootOf(await (await t.app.request(`/w/${slug}`, { headers: bob.headers })).text()).page;
     expect(room.crumbs?.[0]).toEqual({ label: 'Your space', href: `/w/${home}` });
     expect(room.title).not.toContain('(restricted)');
-    const settings = await (await t.app.request(`/settings/spaces/${slug}`, { headers: bob.headers })).text();
-    expect(settings).toContain('Only you and your own agents see this area');
-    for (const part of ['id="sp-members"', 'id="sp-connectors"', 'id="sp-pubs"', 'id="sp-notify"']) expect(settings).not.toContain(part);
+    const settings = await pageModel(t, `/settings/spaces/${slug}`, bob.headers, 'space-settings');
+    expect(settings.view.sub).toContain('Only you and your own agents see this area');
+    expect(settings.settings?.sections.map((s) => s.id)).toEqual(['sp-general', 'sp-journal', 'sp-activity']);
+    expect(settings.view).not.toHaveProperty('members');
   });
 
   test('an area is never shared, handed over, linked for a guest, or published', async () => {

@@ -1,0 +1,395 @@
+/**
+ * A space's settings (VAN-5017): its name, owner, and where it sits, how
+ * it keeps diagrams, its members, kinds of work, connectors, and
+ * publications, where its notices go, its journal, who rules its records,
+ * its source and access, and what happened in it. The hub's model says
+ * which parts the reader sees and which they may change; a restricted area
+ * keeps only its name and place, its journal, and its activity (VAN-2025).
+ */
+import type { ReactNode } from 'react';
+import type { ViewOf } from '../../../hub/src/web/views.ts';
+import { spaceApi } from '../../../hub/src/web/space-words.ts';
+import { Icon } from '../kit/icon.tsx';
+import { PageHeader, PersonLine } from '../kit/marks.tsx';
+import { Segmented } from '../kit/controls.tsx';
+import { Time } from '../kit/time.tsx';
+import { CallButton, CallForm, Note, Row, Sec, useCall } from '../kit/settings.tsx';
+import { ACTIVITY_COLS, AuthoritySec, ConnectorsSec, KindsSec, MembersSec, PublicationsSec } from './space-settings-parts.tsx';
+
+type Space = ViewOf<'space-settings'>;
+type Place = Space['general']['place'];
+
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+/** A field's value, or null for an empty one: a picker's first choice that names none. */
+const orNull = (v: FormDataEntryValue | null): string | null => (typeof v === 'string' && v !== '' ? v : null);
+const numOf = (v: FormDataEntryValue | null): number | null => (typeof v === 'string' && v !== '' ? Number(v) : null);
+
+/** A row whose control is a one-field form, sent as JSON. */
+function FormRow({ label, small, method, url, body, confirm, button = 'Save', children }: { readonly label: string; readonly small: ReactNode; readonly method: string; readonly url: string; readonly body: (f: FormData) => unknown; readonly confirm?: string; readonly button?: string; readonly children: ReactNode }) {
+  return (
+    <div className="st-row">
+      <div className="st-lab">
+        <b>{label}</b>
+        <small>{small}</small>
+      </div>
+      <CallForm method={method} url={url} body={body} button={button} {...(confirm ? { confirm } : {})}>
+        {children}
+      </CallForm>
+    </div>
+  );
+}
+
+function ScopeSelect({ id, name, none, p, current }: { readonly id: string; readonly name: string; readonly none: string; readonly p: Extract<Place, { area: false }>; readonly current: string | null }) {
+  return (
+    <>
+      <label className="sr-only" htmlFor={id}>
+        {name}
+      </label>
+      <select className="field" id={id} name={name} defaultValue={current ?? ''}>
+        <option value="">{none}</option>
+        {p.scopes.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.name} ({s.kind})
+          </option>
+        ))}
+      </select>
+    </>
+  );
+}
+
+const LevelPill = ({ level }: { readonly level: string }) => <span className={`pill${level === 'restricted' ? ' warn' : ''}`}>{cap(level)}</span>;
+
+function PlaceRows({ slug, p }: { readonly slug: string; readonly p: Place }) {
+  const { call } = useCall();
+  if (p.area)
+    return (
+      <Row label="Part of" small="Your own space. Only you and your own agents see what is here, and nothing in it leaves you.">
+        <LevelPill level={p.level} />
+      </Row>
+    );
+  if (!p.edit)
+    return (
+      <>
+        <Row label="Part of" small={p.scope ? `${p.scope}. People who can see that area can see this space.` : 'The whole organization.'} />
+        {p.program ? <Row label="Serves" small={`${p.program}.`} /> : null}
+        <Row label="Level" small={`Who can see it: ${p.levelWho}${p.workKind ? `. Its work goes in ${p.workKind}` : ''}.`}>
+          <LevelPill level={p.level} />
+        </Row>
+      </>
+    );
+  const url = `${spaceApi(slug)}/scope`;
+  return (
+    <>
+      <FormRow label="Part of" small={`${p.scope ? `${p.scope}.` : 'The whole organization.'} People who can see that area can see this space.`} method="PUT" url={url} body={(f) => ({ scope: orNull(f.get('scope')) })}>
+        <ScopeSelect id="sp-scope" name="scope" none="The whole organization" p={p} current={p.scopeId} />
+      </FormRow>
+      <FormRow label="Serves" small={`${p.program ? `${p.program}.` : 'No program.'} A program this space works for, beside the area it belongs to.`} method="PUT" url={url} body={(f) => ({ program: orNull(f.get('program')) })}>
+        <ScopeSelect id="sp-program" name="program" none="No program" p={p} current={p.programId} />
+      </FormRow>
+      <Row label="Level" small={`Who can see it: ${p.levelWho}.`}>
+        <Segmented label="Level" options={p.levels.map((l) => ({ label: cap(l), value: l, pressed: l === p.level }))} onPick={(v) => void call('PUT', url, { level: v })} />
+      </Row>
+      {p.kinds.length ? (
+        <FormRow label="Work kind" small={`${p.workKind ? `Its work goes in ${p.workKind}.` : 'No work kind.'} The kind of work this space holds.`} method="PUT" url={url} body={(f) => ({ workKind: orNull(f.get('workKind')) })}>
+          <label className="sr-only" htmlFor="sp-work">
+            Work kind
+          </label>
+          <select className="field" id="sp-work" name="workKind" defaultValue={p.workKind ?? ''}>
+            <option value="">None</option>
+            {p.kinds.map((k) => (
+              <option key={k.prefix} value={k.prefix}>
+                {k.prefix} {k.name}
+              </option>
+            ))}
+          </select>
+        </FormRow>
+      ) : (
+        <Row label="Work kind" small={`${p.workKind ? `Its work goes in ${p.workKind}.` : 'No work kind.'} The kind of work this space holds.`}>
+          <span className="st-note">Add a work type first.</span>
+        </Row>
+      )}
+    </>
+  );
+}
+
+function KeepingRows({ slug, k }: { readonly slug: string; readonly k: Space['general']['keeping'] }) {
+  const { call } = useCall();
+  const kept = k.keep ? `The last ${k.keep} versions of each diagram.` : 'As many as the hub keeps.';
+  if (!k.edit)
+    return (
+      <>
+        <Row label="Versions kept" small={kept} />
+        <Row label="Guest links" small={k.hubGuest ? (k.guest ? 'Allowed.' : 'Off in this space.') : 'Off on this hub.'} />
+      </>
+    );
+  const api = spaceApi(slug);
+  return (
+    <>
+      <FormRow label="Versions kept" small={`${kept} Older ones are cleared.`} method="PATCH" url={api} body={(f) => ({ settings: { retentionVersions: numOf(f.get('keep')) } })}>
+        <label className="sr-only" htmlFor="sp-keep">
+          Versions kept
+        </label>
+        <input className="field" id="sp-keep" name="keep" type="number" min={1} max={1000} step={1} defaultValue={k.keep ?? ''} placeholder="Versions" required />
+      </FormRow>
+      <FormRow label="Values go stale after" small={`${k.fresh ? `${k.fresh} days.` : 'The hub default.'} A value read from a source dims in every picture after this many days.`} method="PATCH" url={api} body={(f) => ({ settings: { freshnessDays: numOf(f.get('fresh')) } })}>
+        <label className="sr-only" htmlFor="sp-fresh">
+          Days before a value goes stale
+        </label>
+        <input className="field" id="sp-fresh" name="fresh" type="number" min={1} max={365} step={1} defaultValue={k.fresh ?? ''} placeholder="Days" required />
+      </FormRow>
+      {k.area ? (
+        <Row label="Guest links" small="Never. Nothing in a restricted area leaves you." />
+      ) : k.hubGuest ? (
+        <Row label="Guest links" small="Let authors share a diagram with someone who has no account.">
+          <Segmented
+            label="Guest links"
+            options={[
+              { label: 'Allowed', value: 'true', pressed: k.guest },
+              { label: 'Off', value: 'false', pressed: !k.guest },
+            ]}
+            onPick={(v) => void call('PATCH', api, { settings: { guestLinks: v === 'true' } }, { then: { say: 'Saved.' } })}
+          />
+        </Row>
+      ) : (
+        <Row label="Guest links" small="Off on this hub. An org admin turns them on for the whole hub." />
+      )}
+    </>
+  );
+}
+
+function General({ m }: { readonly m: Space }) {
+  const g = m.general;
+  const api = spaceApi(m.slug);
+  return (
+    <Sec id="sp-general" title="General">
+      {g.rename !== undefined ? (
+        <FormRow label="Name" small="" method="PATCH" url={api} button="Rename" body={(f) => ({ name: f.get('name') })}>
+          <label className="sr-only" htmlFor="sp-name">
+            Space name
+          </label>
+          <input className="field" id="sp-name" name="name" maxLength={200} defaultValue={g.rename} required />
+        </FormRow>
+      ) : (
+        <Row label="Name">
+          <b>{g.name}</b>
+        </Row>
+      )}
+      {g.owner.handOver ? (
+        <FormRow label="Owner" small={`${g.owner.who}. Hand it to someone who has signed in here; you keep it as an editor.`} method="PUT" url={`${api}/owner`} button="Hand over" confirm={`Hand ${g.name} to someone else? Only they and org admins can set its rules after this.`} body={(f) => ({ owner: f.get('owner') })}>
+          <label className="sr-only" htmlFor="sp-owner">
+            New owner
+          </label>
+          <input className="field" id="sp-owner" name="owner" type="email" placeholder="New owner's email" autoComplete="off" required />
+        </FormRow>
+      ) : (
+        <Row label="Owner" small={`${g.owner.who}. The owner and org admins set this space's rules${g.owner.team ? ' and can hand it to someone else' : ''}.`} />
+      )}
+      <PlaceRows slug={m.slug} p={g.place} />
+      <KeepingRows slug={m.slug} k={g.keeping} />
+    </Sec>
+  );
+}
+
+/** Who gets the notices, as the field reads: emails, group:<slug>, chain:<slug>, split by commas or spaces. */
+const targets = (v: string): Record<string, string>[] =>
+  v
+    .split(/[\s,]+/)
+    .filter(Boolean)
+    .map((t) => {
+      const g = /^(group|chain):(.+)$/.exec(t);
+      return g ? { [g[1]!]: g[2]! } : { person: t };
+    });
+
+function NotifySec({ slug, n }: { readonly slug: string; readonly n: NonNullable<Space['notify']> }) {
+  const lead = 'Notices about this space go to Dispatch. Name who gets them here, or leave it empty to let Dispatch route them.';
+  if (!n.edit)
+    return (
+      <Sec id="sp-notify" title="Notifications" lead={lead}>
+        <Row label="Sent to" small={n.to || 'Whoever Dispatch routes them to.'} />
+        <Row label="Kinds" small={n.kinds
+          .filter((k) => k.on)
+          .map((k) => k.words)
+          .join('. ') || 'None.'} />
+      </Sec>
+    );
+  return (
+    <Sec id="sp-notify" title="Notifications" lead={lead}>
+      <CallForm className="st-notify" method="PATCH" url={spaceApi(slug)} button="Save notifications" body={(f) => ({ settings: { notifications: { to: targets(String(f.get('to') ?? '')), kinds: f.getAll('kinds') } } })}>
+        <Row label="Sent to" small="People by email, group:<slug>, or chain:<slug>, split by commas.">
+          <label className="sr-only" htmlFor="sp-notify-to">
+            Sent to
+          </label>
+          <input className="field" id="sp-notify-to" name="to" defaultValue={n.to} placeholder="Dispatch routes them" autoComplete="off" />
+        </Row>
+        <div className="st-row" role="group" aria-labelledby="sp-notify-kinds">
+          <div className="st-lab">
+            <b id="sp-notify-kinds">Kinds</b>
+            <small>What this space sends.</small>
+          </div>
+          <div className="st-ctl">
+            {n.kinds.map((k) => (
+              <label key={k.kind} className="choice">
+                <input type="checkbox" className="check" name="kinds" value={k.kind} defaultChecked={k.on} />
+                {k.words}
+              </label>
+            ))}
+          </div>
+        </div>
+      </CallForm>
+    </Sec>
+  );
+}
+
+function JournalSec({ slug, j }: { readonly slug: string; readonly j: NonNullable<Space['journal']> }) {
+  const { call } = useCall();
+  const words = j.team ? "One page a day, written by the space's agent." : 'Let agents running in the background write your journal too.';
+  return (
+    <Sec id="sp-journal" title="Journal">
+      <Row label={j.team ? 'Keep a journal' : 'Background writers'} small={`${words}${j.owner ? '' : ' Only the owner and org admins change this.'}`}>
+        {j.owner ? (
+          <Segmented
+            label={j.team ? 'Journal' : 'Background writers'}
+            options={[
+              { label: 'Off', value: 'off', pressed: !j.on },
+              { label: 'On', value: 'on', pressed: j.on },
+            ]}
+            onPick={(v) => void call('PATCH', spaceApi(slug), { settings: { [j.setting]: v } }, { then: { say: 'Saved.' } })}
+          />
+        ) : (
+          <span className="pill">{j.on ? 'On' : 'Off'}</span>
+        )}
+      </Row>
+    </Sec>
+  );
+}
+
+function AccessSec({ a }: { readonly a: NonNullable<Space['access']> }) {
+  const s = a.source;
+  return (
+    <Sec id="sp-access" title="Source and access">
+      {s ? (
+        <Row
+          label={`${s.live ? 'Copied from' : 'Moved from'} ${s.tracker} project ${s.project}`}
+          small={
+            <>
+              {s.line}
+              {s.notCopied ? <span className="block">{s.notCopied}</span> : null}
+              {s.notCarried.length ? (
+                <details className="ws-setup">
+                  <summary>
+                    Setup from {s.tracker} that did not copy ({s.notCarried.length})
+                  </summary>
+                  <ul>
+                    {s.notCarried.map((l) => (
+                      <li key={l}>{l}</li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
+            </>
+          }
+        >
+          {s.switchOver ? <CallButton label="Switch over" method="DELETE" url={`${a.api}/mirror`} confirm={s.switchOver} primary /> : null}
+        </Row>
+      ) : null}
+      {a.sister ? (
+        <FormRow label="Sits under" small={`${a.sister.current?.name ?? 'No workspace'}. The workspace where this copy's team works now.`} method="PUT" url={`${a.api}/sister`} body={(f) => ({ sister: orNull(f.get('sister')) })}>
+          <label className="sr-only" htmlFor="sp-sister">
+            Sits under
+          </label>
+          <select className="field" id="sp-sister" name="sister" defaultValue={a.sister.current?.slug ?? ''}>
+            <option value="">No workspace</option>
+            {a.sister.options.map((x) => (
+              <option key={x.slug} value={x.slug}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+        </FormRow>
+      ) : null}
+      <Row label="Read-only" small={a.readOnly.why}>
+        <CallButton label={a.readOnly.on ? 'Turn off read-only' : 'Make read-only'} method="PUT" url={`${a.api}/read-only`} body={{ on: !a.readOnly.on }} pressed={a.readOnly.on} disabled={!a.readOnly.usable} />
+      </Row>
+      {a.archive ? (
+        <Row label="Archive" small={a.archive.why}>
+          <CallButton label="Archive" method="POST" url={`${a.api}/archive`} confirm={a.archive.confirm} then={{ go: '/' }} disabled={!a.archive.usable} />
+        </Row>
+      ) : null}
+    </Sec>
+  );
+}
+
+function ActivitySec({ list }: { readonly list: Space['activity'] }) {
+  return (
+    <Sec id="sp-activity" title="Activity" lead="Saves, comments, publications, and access changes, newest first.">
+      {list.length ? (
+        <div className="st-tbl" style={ACTIVITY_COLS}>
+          {list.map((a, i) => (
+            <div key={i} className="st-tr">
+              <div className="st-td">
+                <span>
+                  <b>
+                    <PersonLine who={a.who} />
+                  </b>{' '}
+                  {a.verb}
+                  {a.subject ? (
+                    <>
+                      {' '}
+                      <b>{a.subject}</b>
+                    </>
+                  ) : null}
+                </span>
+              </div>
+              <div className="st-td end">
+                <Time at={a.at}>{a.when}</Time>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <Note>Nothing has happened here yet.</Note>
+      )}
+    </Sec>
+  );
+}
+
+/** Why a locked space takes no change: a live copy from a tracker, or read-only. */
+function Lock({ l }: { readonly l: NonNullable<Space['lock']> }) {
+  return (
+    <p className="ws-lock" role="note">
+      <Icon name="lock" size={15} />
+      {'mirror' in l ? (
+        <span>
+          Copied from {l.mirror.tracker} project <b>{l.mirror.project}</b>. Edit it there until you switch over.
+          {l.mirror.sister ? (
+            <>
+              {' '}
+              New work goes in <a href={`/w/${encodeURIComponent(l.mirror.sister.slug)}`}>{l.mirror.sister.name}</a>.
+            </>
+          ) : null}
+        </span>
+      ) : (
+        <span>Read-only. Its owner or an org admin can turn this off in Settings.</span>
+      )}
+    </p>
+  );
+}
+
+export function SpaceSettingsView({ view: m }: { readonly view: Space }) {
+  return (
+    <>
+      <PageHeader tile={{ form: 'space', name: m.name, slug: m.slug }} title={m.name} sub={[m.sub]} />
+      {m.lock ? <Lock l={m.lock} /> : null}
+      <General m={m} />
+      {m.members ? <MembersSec slug={m.slug} m={m.members} /> : null}
+      {m.kinds ? <KindsSec slug={m.slug} k={m.kinds} /> : null}
+      {m.connectors ? <ConnectorsSec c={m.connectors} /> : null}
+      {m.publications ? <PublicationsSec p={m.publications} /> : null}
+      {m.notify ? <NotifySec slug={m.slug} n={m.notify} /> : null}
+      {m.journal ? <JournalSec slug={m.slug} j={m.journal} /> : null}
+      {m.authority ? <AuthoritySec a={m.authority} /> : null}
+      {m.access ? <AccessSec a={m.access} /> : null}
+      <ActivitySec list={m.activity} />
+    </>
+  );
+}

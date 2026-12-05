@@ -28,10 +28,14 @@ export async function deploymentsBySource(db: Db, orgId: string): Promise<Map<st
   return new Map(rows.map((r) => [r.source_id, { count: Number(r.count), failed: Number(r.failed), environments: r.environments, newest: new Date(r.newest) }]));
 }
 
+/** What a connector that reads deployments read, in a sentence. */
+export function deploymentsText(d: ReadDeployments, now: number): string {
+  return `Reads the catalog's deployments for delivery paths: ${plural(d.count, 'deployment')}${d.failed ? `, ${d.failed} failed` : ''}, to ${d.environments.join(', ')}; newest ${when(d.newest, now).toLowerCase()}. Only a deployment that succeeded is evidence.`;
+}
+
 /** One line under a connector that reads deployments. */
 export function deploymentsLine(d: ReadDeployments | undefined, now: number): string {
-  if (!d) return '';
-  return `<span>Reads the catalog's deployments for delivery paths: ${plural(d.count, 'deployment')}${d.failed ? `, ${d.failed} failed` : ''}, to ${escapeHtml(d.environments.join(', '))}; newest ${when(d.newest, now).toLowerCase()}. Only a deployment that succeeded is evidence.</span>`;
+  return d ? `<span>${escapeHtml(deploymentsText(d, now))}</span>` : '';
 }
 
 /** The hub's approval rule, as the admin console states it. */

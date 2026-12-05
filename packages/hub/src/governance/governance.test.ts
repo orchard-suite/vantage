@@ -1,6 +1,6 @@
 /** The Governance and Access pages, the workspace's Authority, and the `governance` text read what the gate does, and list what is worth a look (VAN-2017). */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { spaceSettings, testApp, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { changeLayer } from '../decisions/policy-text.ts';
@@ -102,15 +102,14 @@ describe('governance', () => {
     expect(gov.html).toContain('data-policy="scope:shop"');
     const acc = await page(`/admin/access?person=${encodeURIComponent(bob.principal.userId)}`, ada.headers);
     expect(acc.html).toContain('What bob reaches');
-    const settings = await page('/settings/spaces/games', ada.headers);
-    expect(settings.html).toContain('id="authority"');
-    expect(settings.html).toContain('data-policy="workspace:games"');
-    expect(settings.html).toContain('set by this workspace');
+    const settings = (await spaceSettings(t, 'games', ada.headers)).authority!;
+    expect(settings).toMatchObject({ layer: 'workspace:games', canEdit: true });
+    expect(settings.fields.map((f) => f.from)).toContain('set by this workspace');
     // A reader who may not change it sees who rules and no form.
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) select 'g2', org_id, id, 'viewer', 'user', $1 from workspaces where slug = 'games'", [bob.principal.userId]);
-    const asBob = await page('/settings/spaces/games', bob.headers);
-    expect(asBob.html).toContain('Rules its records now');
-    expect(asBob.html).not.toContain('data-policy=');
+    const asBob = (await spaceSettings(t, 'games', bob.headers)).authority!;
+    expect(asBob.canEdit).toBe(false);
+    expect(asBob.rulers.length).toBeGreaterThan(0);
   });
 
   test('a page form previews, then saves, through the same service', async () => {

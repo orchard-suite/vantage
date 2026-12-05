@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { frameOf, testUser, pageModel } from '../testing.ts';
+import { frameOf, testUser, pageModel, spaceSettings } from '../testing.ts';
 import { panelGroups } from '../web/shell-groups.ts';
 import { sourceById } from './repo.ts';
 import { connectorFileKey } from '../api/push.ts';
@@ -135,11 +135,11 @@ describe('a Jira project mirrors into a workspace of its own (VAN-3076)', () => 
     expect(shown.hidden).toEqual([]);
     const head = (await pageModel(s.t, `/w/${s.native}`, s.ada.headers, 'room')).view.head;
     expect(head.copies).toEqual([{ slug: s.mirror, name: expect.any(String), from: { tracker: 'Jira', project: 'SHOP', live: true } }]);
-    const settings = await page(`/settings/spaces/${s.mirror}`);
-    expect(settings).toContain('Copied from Jira project <b>SHOP</b>');
-    expect(settings).toMatch(/data-ws-put="\/api\/v1\/workspaces\/[^"]+\/read-only"[^>]*disabled>Make read-only/);
-    expect(settings).toContain('>Switch over</button>');
-    expect(await page(`/settings/spaces/${s.native}`)).toMatch(/\/read-only"[^>]*aria-pressed="false">Make read-only/);
+    const settings = await spaceSettings(s.t, s.mirror, s.ada.headers);
+    expect(settings.lock).toMatchObject({ mirror: { tracker: 'Jira', project: 'SHOP' } });
+    expect(settings.access?.readOnly).toMatchObject({ on: false, usable: false });
+    expect(settings.access?.source?.switchOver).toContain('Switch over from Jira SHOP?');
+    expect((await spaceSettings(s.t, s.native, s.ada.headers)).access?.readOnly).toMatchObject({ on: false, usable: true });
     const item = await page(`/w/${s.mirror}/work/SHOP-1`);
     expect(item).toContain('Mirrored from Jira SHOP-1');
     const text = (await s.t.json('/api/v1/items/SHOP-1', { headers: s.ada.headers })).body;

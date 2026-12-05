@@ -1,6 +1,6 @@
 /** A workspace's audience comes from the scope tree, it carries one level, and it names its work kind (VAN-2015). */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp, bootOf } from '../testing.ts';
+import { testApp, type TestApp, bootOf, spaceSettings } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import type { ObservedModel } from '@vantage/connectors';
 import { audienceOf } from './access.ts';
@@ -152,10 +152,11 @@ describe('the hub keeps grants from the tree', () => {
     const { headers } = await t.bearer('bob');
     const vault = bootOf(await (await t.app.request('/w/vault', { headers })).text()).page.view;
     expect('head' in vault ? vault.head.pills[0] : undefined).toEqual({ word: 'Restricted', warn: true, title: 'Who can see it: only its owner team. For passwords, personal data, security findings, and contracts' });
-    const members = await (await t.app.request('/settings/spaces/tills', { headers })).text();
-    expect(members).toContain('<b>checkout-people</b><small>Team</small></span></div><div class="st-td" data-l="In by">From the org chart: owner checkout<small>A role set here is kept; the org chart stops changing it.</small></div>');
+    const members = (await spaceSettings(t, 'tills', headers)).members!;
+    expect(members.author).toBe(true);
+    expect(members.rows.find((r) => r.name === 'checkout-people')).toMatchObject({ detail: 'Team', how: { tree: 'owner checkout' } });
     // The one hand-set grant is its maker's, who owns it: one row, marked as the owner.
-    expect(members).toContain('data-l="In by"><span class="pill info">Owner</span>');
+    expect(members.rows.filter((r) => 'owner' in r.how)).toHaveLength(1);
   });
 
   test("a person in a group opens the workspace at the group's role, and only that", async () => {
