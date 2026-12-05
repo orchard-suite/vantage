@@ -4204,7 +4204,9 @@ and `done`, any move by the kind's authors or the task's owner, with a
   create (C, then Project): a name, and a starter. Blank is one task
   list named for the project; a plan is outcomes (a kind on
   `roadmap-item`) with a task list as their parts, and the space's
-  unknowns. From the Desk it makes a new space named for the project.
+  unknowns. From the Desk it makes a new space named for the project
+  when the person may make team workspaces; anyone else starts it in a
+  space they write, and a call with no `space` is refused for them.
   The hub writes the kinds; nobody writes a file. `POST
   /api/v1/projects` with `{name, starter: tasks|plan, space?}` does the
   same. You make a kind for a person with a `vantage_write` of its file,

@@ -178,7 +178,7 @@ export function appPage(o: FrameOptions, script = ''): string {
   const node = here ? undefined : o.node;
   const panelOpen = nav.prefs['spaces.open'];
   const { list, body } = crumbsOf(o, open);
-  const create = createDialog(createSpaces(o.workspaces, nav.spaces, open));
+  const create = createDialog(createSpaces(o.workspaces, nav.spaces, open), o.user.makesWorkspaces === true);
   const theme = o.user.theme === 'light' || o.user.theme === 'dark' ? o.user.theme : undefined;
   const html = `<div class="shell${panelOpen ? ' panel-open' : ''}"${shellPrefAttrs(nav.prefs, timeZone())}>${rail(o, here, panelOpen)}${spacesPanel(o, here ? undefined : open, node)}<div class="main">${o.csrf ? `<meta name="csrf" content="${escapeHtml(o.csrf)}">` : ''}${o.user.viewing ? viewingBanner(o.user.viewing) : ''}${topBar(o, list, create !== '')}<main class="wrap" id="main">${body}</main></div></div>${tabBar(here, open !== undefined && !here, nav.badges)}${paletteDialog(o.query ?? '')}${create}`;
   return page(o.title, html, o.nonce, SEND_JSON + FRAME_SCRIPT + HIDE_SCRIPT + GRAMMAR_SCRIPT + FLOOR_CARD_SCRIPT + PREFS_SCRIPT + PALETTE_SCRIPT + (create ? CREATE_SCRIPT : '') + (o.user.favorites ? FAVORITES_SCRIPT : '') + script, theme);

@@ -43,17 +43,17 @@ const FORMS = [
   ['project', 'Project', ico('layers', 14)],
 ] as const;
 
-/** The dialog; its spaces ride along as data, so picking one redraws the kinds and registries it offers. Absent when the reader can write nowhere. */
-export function createDialog(list: readonly CreateSpace[]): string {
+/** The dialog; its spaces ride along as data, so picking one redraws the kinds and registries it offers. A project may start in a new space only for a reader the hub lets make one (TEAM_WORKSPACES); everyone else starts it in a space they write. Absent when the reader can write nowhere. */
+export function createDialog(list: readonly CreateSpace[], makesSpaces: boolean): string {
   if (!list.length) return '';
   const first = list[0]!;
   const tiles = Object.fromEntries(list.map((s) => [s.slug, spaceTile(s)]));
-  const data = JSON.stringify({ spaces: list, tiles, starters: PROJECT_STARTERS }).replace(/</g, '\\u003c');
+  const data = JSON.stringify({ spaces: list, tiles, starters: PROJECT_STARTERS, newSpace: makesSpaces }).replace(/</g, '\\u003c');
   const spaceItems = list.map((s, i) => `<button type="button" role="menuitemradio" aria-checked="${i === 0}" data-value="${escapeHtml(s.slug)}">${spaceTile(s)}${escapeHtml(s.name)}</button>`).join('');
   const starters = PROJECT_STARTERS.map((s, i) => `<button type="button" aria-pressed="${i === 0}" data-starter="${s.id}">${escapeHtml(s.name)}</button>`).join('');
   const forms = FORMS.map(([id, label, icon], i) => `<button type="button" aria-pressed="${i === 0}" data-value="${id}">${icon}${label}</button>`).join('');
   return `<dialog class="create" id="create" aria-label="Create"><form class="sheet" data-create-form novalidate>
-<div class="sh"><div class="select left" data-name="space"><button type="button" class="selbtn" aria-haspopup="menu" aria-expanded="false" aria-label="Space"><span class="lbl">${spaceTile(first)}${escapeHtml(first.name)}</span>${ico('chevron', 12)}</button><div class="menu" role="menu"><button type="button" class="for-project" role="menuitemradio" aria-checked="false" data-value="">${ico('plus', 14)}A new space</button>${spaceItems}</div></div><span class="crumb-sep" aria-hidden="true">${ico('right', 12)}</span><div class="seg vt-seg typeseg" role="group" aria-label="What to create" data-name="form">${forms}</div><span class="sp"></span><button type="button" class="ib" data-create-close aria-label="Close">${ico('close', 16)}</button></div>
+<div class="sh"><div class="select left" data-name="space"><button type="button" class="selbtn" aria-haspopup="menu" aria-expanded="false" aria-label="Space"><span class="lbl">${spaceTile(first)}${escapeHtml(first.name)}</span>${ico('chevron', 12)}</button><div class="menu" role="menu">${makesSpaces ? `<button type="button" class="for-project" role="menuitemradio" aria-checked="false" data-value="">${ico('plus', 14)}A new space</button>` : ''}${spaceItems}</div></div><span class="crumb-sep" aria-hidden="true">${ico('right', 12)}</span><div class="seg vt-seg typeseg" role="group" aria-label="What to create" data-name="form">${forms}</div><span class="sp"></span><button type="button" class="ib" data-create-close aria-label="Close">${ico('close', 16)}</button></div>
 <label class="sr-only" for="create-title">Title</label><textarea class="tt" id="create-title" name="title" rows="1" maxlength="300" placeholder="Title" required></textarea>
 <label class="sr-only" for="create-desc">Description</label><textarea class="desc" id="create-desc" name="desc" rows="2" maxlength="20000" placeholder="Add a description, what done looks like"></textarea>
 <div class="chips"><span class="for-item" data-kinds></span><span class="for-record" data-registries></span><span class="for-record" data-cats></span></div>
@@ -92,7 +92,7 @@ f.querySelector('textarea[name=desc]').placeholder=form==='record'?'The decision
 go.firstChild.textContent=form==='item'&&who==='agent'?'Create and hand off':form==='project'?'Start project':'Create';go.disabled=(form==='item'&&!kind)||(form==='record'&&!reg)||(form!=='project'&&!space)}
 function pickSpace(slug){space=slug;var b=d.querySelector('[data-name=space] .selbtn .lbl');b.innerHTML=(slug?data.tiles[slug]:'')+esc(sp().name);d.querySelectorAll('[data-name=space] [role=menuitemradio]').forEach(function(x){x.setAttribute('aria-checked',String(x.getAttribute('data-value')===slug))});draw()}
 function pickForm(v){form=v;if(v!=='project'&&!space)pickSpace(data.spaces[0].slug);d.querySelectorAll('[data-name=form] button').forEach(function(x){x.setAttribute('aria-pressed',String(x.getAttribute('data-value')===v))});draw()}
-function open(o){o=o||{};say.hidden=true;delete f.dataset.key;if(o.space&&data.spaces.some(function(s){return s.slug===o.space}))pickSpace(o.space);if(o.form)pickForm(o.form);if(o.form==='project'&&!o.space)pickSpace('');draw();if(!d.open)d.showModal();f.querySelector('textarea[name=title]').focus()}
+function open(o){o=o||{};say.hidden=true;delete f.dataset.key;if(o.space&&data.spaces.some(function(s){return s.slug===o.space}))pickSpace(o.space);if(o.form)pickForm(o.form);if(o.form==='project'&&!o.space)pickSpace(data.newSpace?'':data.spaces[0].slug);draw();if(!d.open)d.showModal();f.querySelector('textarea[name=title]').focus()}
 window.vtCreate=open;
 d.addEventListener('vt-pick',function(e){var n=e.target.getAttribute('data-name'),v=e.detail.value;if(n==='space')pickSpace(v);else if(n==='form')pickForm(v);else if(n==='kind')kind=v,draw();else if(n==='registry')reg=v,draw();else if(n==='category')cat=v,draw()});
 d.addEventListener('click',function(e){if(e.target===d||e.target.closest('[data-create-close]')){d.close();return}var st=e.target.closest('[data-starter]');if(st){starter=st.getAttribute('data-starter');d.querySelectorAll('[data-starter]').forEach(function(x){x.setAttribute('aria-pressed',String(x===st))});f.querySelector('[data-starter-hint]').textContent=data.starters.filter(function(s){return s.id===starter})[0].blurb+' The hub sets up what it needs; nobody writes a file.';return}var w=e.target.closest('[data-who]');if(w){who=w.getAttribute('data-who');d.querySelectorAll('[data-who]').forEach(function(x){x.setAttribute('aria-pressed',String(x===w))});f.querySelector('[data-who-hint]').textContent=who==='agent'?'You own it. Your first free agent picks it up and starts.':'You own it. Nobody works on it until someone picks it up.';draw()}});
@@ -109,7 +109,7 @@ done=vtSend('POST','/api/v1/workspaces/'+encodeURIComponent(space)+'/documents',
 done.then(function(href){location.href=href}).catch(function(x){say.textContent=x.message;say.hidden=false;go.disabled=false})});
 })();`;
 
-/** New project on the Desk: the create dialog as a project, in a new space. */
+/** New project on the Desk: the create dialog as a project, in a new space for a reader who may make one, else in the first space create offers. */
 export const NEW_PROJECT: PageAction = { label: 'New project', icon: 'plus', primary: true, data: { create: '', 'create-as': 'project' } };
 
 /** New project on a space the reader writes: the create dialog as a project, in that space. */
