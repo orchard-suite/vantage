@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.176.1](https://github.com/orchard-suite/vantage/compare/v4.176.0...v4.176.1) (2026-12-05)
+
+### Bug Fixes
+
+* **vantage:** show who approved a record on its row ([821a58d](https://github.com/orchard-suite/vantage/commit/821a58dfed4036e5bb4f3ca43c6df1f9e198e4ec))
+
 ## [4.176.0](https://github.com/orchard-suite/vantage/compare/v4.175.2...v4.176.0) (2026-12-05)
 
 ### Features
