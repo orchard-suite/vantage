@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.194.1](https://github.com/orchard-suite/vantage/compare/v4.194.0...v4.194.1) (2026-12-05)
+
+### Bug Fixes
+
+* **vantage:** a write sends only what it changed ([45afe20](https://github.com/orchard-suite/vantage/commit/45afe20999560ad41fa63fd427880f776697cf96))
+
 ## [4.194.0](https://github.com/orchard-suite/vantage/compare/v4.193.0...v4.194.0) (2026-12-05)
 
 ### Features
