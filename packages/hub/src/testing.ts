@@ -130,6 +130,8 @@ function migratedTemplate(): Promise<Template> {
     const options: PGliteOptions = { pgliteWasmModule: await WebAssembly.compile(pglite), initdbWasmModule: await WebAssembly.compile(initdb), fsBundle: new Blob([data]) };
     const pg = await PGlite.create(options);
     await migrate(connectPglite(pg), silentLogger);
+    // Tests set the clock back and back-date events, so the log's months reach a year behind (VAN-3122).
+    await pg.query("select item_event_months(now() - interval '1 year', now() + interval '3 months')");
     // Written out, a copy starts without replaying the migrations' log.
     await pg.exec('checkpoint');
     const dump = await pg.dumpDataDir('none');

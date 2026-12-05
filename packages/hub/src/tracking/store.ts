@@ -120,7 +120,7 @@ const iso = (d: Date | string): string => (d instanceof Date ? d.toISOString() :
  */
 export async function answered(tx: Db, orgId: string, key: string | undefined, actorId: string | null): Promise<{ answer: string; itemId: string; key: string } | undefined> {
   if (!key) return undefined;
-  const row = await maybe<{ answer: string; item_id: string; actor_id: string | null; item_key: string }>(tx, 'select e.answer, e.item_id, e.actor_id, i.key as item_key from item_events e left join item_rows i on i.id = e.item_id where e.org_id = $1 and e.idempotency_key = $2', [orgId, key]);
+  const row = await maybe<{ answer: string; item_id: string; actor_id: string | null; item_key: string }>(tx, 'select k.answer, k.item_id, k.actor_id, i.key as item_key from item_event_keys k left join item_rows i on i.id = k.item_id where k.org_id = $1 and k.key = $2', [orgId, key]);
   if (!row) return undefined;
   if (row.actor_id !== actorId) throw new HttpError(409, 'that Idempotency-Key was used by another caller; make a new one for each write');
   return { answer: row.answer, itemId: row.item_id, key: row.item_key ?? '' };
@@ -262,6 +262,7 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
       [id, input.orgId, input.itemId, kindId, input.data.type, input.actor.userId, input.actor.kind, input.actor.surface, JSON.stringify(data), input.key ?? null, input.answer, input.actor.agentId, input.under ?? null, input.proposal ?? null, input.actor.run ?? null, input.actor.tokenId ?? null],
     )
   )[0]!;
+  await keepWhole(tx, { id, position: row.position, orgId: input.orgId, key: input.key ?? null, itemId: input.itemId, actorId: input.actor.userId, answer: input.answer });
   if (input.actor.run) await keepRun(tx, input.orgId, input.actor, row.at);
   const event: ItemEvent = { position: Number(row.position), id, itemId: input.itemId, at: iso(row.at), data, by: input.actor.kind };
   const after = fold(input.before, event, input.orgId);
@@ -307,6 +308,28 @@ export async function beatClaims(db: Db, c: { readonly orgId: string; readonly u
     [c.orgId, c.userId, c.run, c.minutes, c.item ?? null, c.within ?? null],
   );
   return rows.map((r) => r.id);
+}
+
+/**
+ * The rules that hold across the whole log, kept beside it (VAN-3122): the
+ * log is split by month, so an event's id and a write's key are unique in
+ * their own tables. A key sent again by a write that raced this one fails
+ * here, and `itemTransaction` runs that write again to read its answer.
+ */
+async function keepWhole(tx: Db, e: { readonly id: string; readonly position: string | number; readonly orgId: string; readonly key: string | null; readonly itemId: string; readonly actorId: string | null; readonly answer: string }): Promise<void> {
+  await tx.query('insert into item_event_ids (id, position) values ($1, $2)', [e.id, e.position]);
+  if (e.key) await tx.query('insert into item_event_keys (org_id, key, item_id, actor_id, answer, position) values ($1, $2, $3, $4, $5, $6)', [e.orgId, e.key, e.itemId, e.actorId, e.answer, e.position]);
+}
+
+/**
+ * The month pieces of the log that events at these times land in, made
+ * when missing (VAN-3122). Run it before a transaction that writes events
+ * with times of their own, never inside one: a piece is attached to the log.
+ */
+export async function makeMonths(db: Db, times: readonly string[]): Promise<number> {
+  if (!times.length) return 0;
+  const sorted = [...times].sort();
+  return Number((await db.query<{ made: number }>('select item_event_months($1::timestamptz, $2::timestamptz) as made', [sorted[0], sorted[sorted.length - 1]]))[0]?.made ?? 0);
 }
 
 /**
@@ -470,6 +493,7 @@ export async function restore(tx: Db, orgId: string, itemId: string, events: rea
         [e.id, orgId, itemId, kindId, e.data.type, e.v, e.actorId, e.actorKind, e.surface, e.at, JSON.stringify(e.data), e.key, e.answer, e.agentId, e.under, e.proposal, e.run],
       )
     )[0]!;
+    await keepWhole(tx, { id: e.id, position: row.position, orgId, key: e.key, itemId, actorId: e.actorId, answer: e.answer });
     state = fold(state, { position: Number(row.position), id: e.id, itemId, at: iso(row.at), data: e.data, by: e.actorKind }, orgId);
   }
   if (!state) throw new Error(`item ${itemId} has no events`);
