@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.7.0](https://github.com/orchard-suite/vantage/compare/v5.6.0...v5.7.0) (2026-12-06)
+
+### Features
+
+* **vantage:** sprout's questions and plans ([26e49e0](https://github.com/orchard-suite/vantage/commit/26e49e03c2e1312d34445cb504b7238e359bd1b5))
+
 ## [5.6.0](https://github.com/orchard-suite/vantage/compare/v5.5.0...v5.6.0) (2026-12-06)
 
 ### Features
