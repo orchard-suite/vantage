@@ -67,6 +67,8 @@ export interface RunDeps {
   readonly refuse: () => Promise<string | undefined>;
   /** The run let its session go; the engine gives up the lease. */
   readonly closed: (id: string) => void;
+  /** A turn ended: the engine lets the next one in, this conversation's or another's. */
+  readonly ended: (id: string) => void;
 }
 
 /** Messages for Claude Code, handed over as they come. */
@@ -140,6 +142,8 @@ export class ConversationRun {
   /** Claude Code's running cost for this session, before the turn now running. */
   private cost = 0;
   private busy = false;
+  /** The turn now running has said its first word. */
+  private spoke = false;
   /** The person stopped the turn before its message reached Claude Code. */
   private halted = false;
   private pumping = false;
@@ -169,19 +173,21 @@ export class ConversationRun {
     return this.busy;
   }
 
-  /** Takes the next waiting message into a turn, when none runs. */
-  async pump(): Promise<void> {
-    if (this.busy || this.pumping || this.closed) return;
+  /** Takes the next waiting message into a turn, when none runs; false when it took none. */
+  async pump(): Promise<boolean> {
+    if (this.busy || this.pumping || this.closed) return false;
     this.pumping = true;
     try {
       const next = await takeNext(this.deps.ctx.db, this.id);
       if (!next) {
         this.armIdle();
-        return;
+        return false;
       }
       this.disarmIdle();
       this.busy = true;
       this.halted = false;
+      this.spoke = false;
+      this.deps.ctx.metrics.sproutQueueTime.record(Math.max(0, next.waited));
       const turn = `trn_${randomId()}`;
       const head: EventBody[] = [{ kind: 'sent', id: next.id, text: next.text, ...(next.page ? { page: next.page } : {}) }];
       if (!this.titled) {
@@ -195,23 +201,24 @@ export class ConversationRun {
       const refused = await this.deps.refuse();
       if (refused) {
         await this.fail(refused);
-        return;
+        return true;
       }
       try {
         await this.open();
       } catch (err) {
         this.deps.ctx.log.error('sprout.start.failed', { conversationId: this.id, error: err });
         await this.fail(err instanceof Error ? err.message : String(err));
-        return;
+        return true;
       }
       if (this.halted) {
         await this.endTurn({ outcome: 'stopped' });
-        void this.pump();
-        return;
+        this.rest();
+        return true;
       }
       // How the acts that waited ended goes to Sprout with the person's own words, once.
       const told = await untoldActs(this.deps.ctx.db, this.id);
       this.inbox?.push(userMessage(withPage(told ? `${told}\n\n${next.text}` : next.text, next.page)));
+      return true;
     } finally {
       this.pumping = false;
     }
@@ -309,6 +316,10 @@ export class ConversationRun {
     if (!this.reader) return;
     if (m.type === 'result') return this.finish(m);
     const events = this.reader.read(m);
+    if (!this.spoke && events.some((e) => e.kind === 'text')) {
+      this.spoke = true;
+      this.deps.ctx.metrics.sproutFirstWord.record((performance.now() - this.startedAt) / 1000);
+    }
     for (const e of events) if (e.kind === 'tool.ended') this.deps.ctx.metrics.sproutTools.add(1, { outcome: e.error ? 'error' : 'ok' });
     this.queue(events);
   }
@@ -319,13 +330,20 @@ export class ConversationRun {
     const t = reader.totals(r);
     this.cost = r.total_cost_usd;
     await this.endTurn({ outcome: t.outcome, tokens: t.tokens, costUsd: t.costUsd, ...(t.error !== undefined ? { error: t.error } : {}) });
-    void this.pump();
+    this.rest();
   }
 
   private async fail(error: string): Promise<void> {
     await this.endTurn({ outcome: 'failed', error });
     this.drop();
-    void this.pump();
+    this.rest();
+  }
+
+  /** Between turns: the session stays warm for a while, and the engine picks who runs next. */
+  private rest(): void {
+    if (this.closed) return;
+    this.armIdle();
+    this.deps.ended(this.id);
   }
 
   private async endTurn(end: { outcome: TurnOutcome; tokens?: Tokens; costUsd?: number; error?: string }): Promise<void> {

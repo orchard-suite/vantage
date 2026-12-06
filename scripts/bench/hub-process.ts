@@ -32,6 +32,8 @@ export interface BenchHub {
   readonly url: string;
   /** The hub's own database, for a bench that reads its size or dumps it. */
   readonly databaseUrl: string;
+  /** The settings its processes run with, for a bench that starts one more of them beside it. */
+  readonly env: Readonly<Record<string, string>>;
   readonly logs: string;
   /** Stops the worker and the web, and returns the histograms the worker flushed on its way out. */
   stop(): Promise<Map<string, Histogram>>;
@@ -86,6 +88,7 @@ export async function startHub(serverUrl: string, env: Record<string, string> = 
   return {
     url,
     databaseUrl,
+    env: base,
     logs: dir,
     async stop() {
       worker.kill('SIGTERM');

@@ -1,10 +1,14 @@
 /**
- * Sprout's engine on one copy of the hub (ORC-0063): Claude Code, in the
- * hub's own process, with its shell and file tools off. A conversation runs
- * on one copy at a time, the one that holds its lease; any copy takes a
- * message, keeps it in the queue, and wakes the copies. A stop or an answer
- * goes to the copy that runs the conversation. A copy that stops lets its
- * leases go, and another takes up what still waits.
+ * Sprout's engine (ORC-0063, VAN-5033): Claude Code, in the hub's image,
+ * with its shell and file tools off. An engine copy holds a fixed number
+ * of sessions, its slots. A turn is let in from the one line every copy
+ * shares (slots.ts), by a copy that can hold its session; a conversation
+ * runs on one copy at a time, the one that holds its lease. A session
+ * stays warm between turns, and the one that has rested longest is let go
+ * when a waiting turn needs its slot. A stop or an answer goes to the copy
+ * that runs the conversation. A copy that stops lets its leases go, and
+ * another takes up what still waits. A web copy runs no session: it holds
+ * the engine's front, which only passes a stop or an answer on.
  */
 import { mkdir, rm } from 'node:fs/promises';
 import { hostname, tmpdir } from 'node:os';
@@ -13,6 +17,7 @@ import { query } from '@anthropic-ai/claude-agent-sdk';
 import type { AppContext } from '../context.ts';
 import { randomId } from '../crypto.ts';
 import { maybe } from '../db/db.ts';
+import type { EngineLoad } from '../metrics.ts';
 import { conversationTools } from './tools.ts';
 import { allowance, refusal } from '../revise/limits.ts';
 import type { Answer, ConversationMode } from './contract.ts';
@@ -21,12 +26,15 @@ import { credentialEnv, processEnv, sproutConfigured } from './credential.ts';
 import { sproutInstructions } from './instructions.ts';
 import { sproutPrincipal } from './principal.ts';
 import { ConversationRun, type Session, type StartSession } from './run.ts';
-import { conversationById, releaseLease, renewLeases, SPROUT_WORK_CHANNEL, takeLease, unattended } from './store.ts';
+import { claimTurn, endTurnMark, tellWaiting } from './slots.ts';
+import { conversationById, releaseLease, renewLeases, SPROUT_WORK_CHANNEL } from './store.ts';
 import { transcriptStore } from './transcripts.ts';
 
 /** A copy that stops beating loses its conversations after this long. */
 export const LEASE_MS = 30_000;
 const BEAT_MS = 10_000;
+/** After letting in what it can, a copy waits this long, then tells the conversations still in line that they wait. */
+const TELL_MS = 1_500;
 /** The tools of Claude Code's own Sprout keeps: asking the person, proposing a plan, and its todo list. No shell, no files. */
 export const SPROUT_TOOLS = ['AskUserQuestion', 'ExitPlanMode', 'TodoWrite'] as const;
 /** Where a stop or an answer finds the copy that runs its conversation. */
@@ -35,7 +43,7 @@ export const SPROUT_CONTROL_CHANNEL = 'vantage_sprout_control';
 export type Control = { readonly kind: 'stop' } | { readonly kind: 'answer'; readonly ask: string; readonly answer: Answer } | { readonly kind: 'model'; readonly model: string } | { readonly kind: 'mode'; readonly mode: ConversationMode };
 
 export interface SproutEngine {
-  /** A message waits: run its conversation here, unless another copy does. */
+  /** A message of this conversation waits: lets in every turn this copy can run, in the line's order. */
   wake(conversationId: string): Promise<void>;
   /** Hands a stop, an answer, or a change to the copy that runs the conversation. */
   control(conversationId: string, c: Control): Promise<void>;
@@ -43,43 +51,77 @@ export interface SproutEngine {
   start(): Promise<void>;
   /** Lets every conversation go, for another copy to take up. */
   stop(): Promise<void>;
-  /** Conversations running here. */
+  /** Sessions this copy holds. */
   size(): number;
+  /** What this copy holds, for the gauges. */
+  load(): EngineLoad;
 }
 
 export interface EngineOptions {
   readonly start?: StartSession;
   readonly runner?: string;
+  /** Sessions this copy holds at once; the hub's setting when absent. */
+  readonly slots?: number;
+}
+
+/** The engine as a web copy holds it. Keeping a message already woke the engine copies, so a wake here does nothing. */
+export function engineFront(ctx: AppContext): SproutEngine {
+  return {
+    wake: async () => undefined,
+    control: (id, c) => ctx.db.notify(SPROUT_CONTROL_CHANNEL, JSON.stringify({ id, c })),
+    start: async () => undefined,
+    stop: async () => undefined,
+    size: () => 0,
+    load: () => ({ working: 0, warm: 0, slots: 0 }),
+  };
 }
 
 export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): SproutEngine {
   const runner = opts.runner ?? `${hostname()}:${process.pid}:${randomId().slice(0, 8)}`;
   const start = opts.start ?? claudeSession(ctx);
+  const slots = opts.slots ?? ctx.config.SPROUT_SLOTS;
+  const perPerson = ctx.config.SPROUT_PERSON_SESSIONS;
   const runs = new Map<string, ConversationRun>();
-  /** Conversations this copy is opening now, so two wakes at once open one run. */
-  const opening = new Map<string, Promise<ConversationRun | undefined>>();
+  /** Conversations whose turn was let in here and has not ended. */
+  const turns = new Set<string>();
+  /** When each session here last ended a turn: the one that has rested longest is let go first. */
+  const rested = new Map<string, number>();
   const log = ctx.log.child({ surface: 'sprout', runner });
   let beat: ReturnType<typeof setInterval> | undefined;
+  let tell: ReturnType<typeof setTimeout> | undefined;
+  let filling: Promise<void> | undefined;
+  let again = false;
+  let stopped = false;
   const unlisten: (() => Promise<void>)[] = [];
 
-  const closed = (id: string): void => {
-    runs.delete(id);
+  /** Gives something back, then tells every copy a slot or a turn came free. */
+  const freed = (id: string, release: () => Promise<void>): void => {
     void (async () => {
-      await releaseLease(ctx.db, id, runner);
-      // Whatever still waits goes to whichever copy takes it next.
-      const waits = await maybe(ctx.db, "select 1 as w from sprout_queue where conversation_id = $1 and state = 'queued' limit 1", [id]);
-      if (waits) await ctx.db.notify(SPROUT_WORK_CHANNEL, id);
+      await release();
+      await ctx.db.notify(SPROUT_WORK_CHANNEL, id);
     })().catch((err: unknown) => log.error('sprout.release.failed', { conversationId: id, error: err }));
   };
 
+  const closed = (id: string): void => {
+    runs.delete(id);
+    turns.delete(id);
+    rested.delete(id);
+    freed(id, () => releaseLease(ctx.db, id, runner));
+  };
+
+  const ended = (id: string): void => {
+    turns.delete(id);
+    rested.set(id, performance.now());
+    freed(id, async () => {
+      await endTurnMark(ctx.db, id, runner);
+      void fill();
+    });
+  };
+
   const open = async (id: string): Promise<ConversationRun | undefined> => {
-    if (!(await takeLease(ctx.db, id, runner, LEASE_MS))) return undefined;
     const row = await conversationById(ctx.db, id);
     const p = row ? await sproutPrincipal(ctx.db, row.user_id, id) : undefined;
-    if (!row || !p) {
-      await releaseLease(ctx.db, id, runner);
-      return undefined;
-    }
+    if (!row || !p) return undefined;
     const name = await maybe<{ name: string }>(ctx.db, 'select coalesce(display_name, subject) as name from users where id = $1', [row.user_id]);
     const run = new ConversationRun(
       {
@@ -92,13 +134,74 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
           return refusal(await allowance(ctx.db, ctx.config, row.org_id, row.user_id))?.message;
         },
         closed,
+        ended,
       },
       row,
     );
     runs.set(id, run);
-    log.info('sprout.run.open', { conversationId: id, userId: row.user_id });
+    log.info('sprout.run.open', { conversationId: id, userId: row.user_id, sessions: runs.size, slots });
     return run;
   };
+
+  const warm = (): string[] => [...runs.keys()].filter((id) => !turns.has(id));
+
+  /** Lets in every turn this copy can run now, one at a time, in the line's order. */
+  const fillOnce = async (): Promise<void> => {
+    while (!stopped) {
+      const id = await claimTurn(ctx.db, { runner, leaseMs: LEASE_MS, perPerson, room: runs.size < slots || warm().length > 0 });
+      if (!id) return;
+      turns.add(id);
+      let run = runs.get(id);
+      if (!run) {
+        // Every slot holds a session: the warm one that has rested longest gives up its slot.
+        const idle = runs.size >= slots ? warm().sort((a, b) => (rested.get(a) ?? 0) - (rested.get(b) ?? 0))[0] : undefined;
+        if (idle) {
+          log.info('sprout.session.evicted', { conversationId: idle, for: id });
+          await runs.get(idle)?.close('idle');
+        }
+        run = runs.size < slots ? await open(id) : undefined;
+        if (!run) {
+          turns.delete(id);
+          await releaseLease(ctx.db, id, runner);
+          continue;
+        }
+      }
+      void run.pump().then(
+        (took) => {
+          if (!took) ended(id);
+        },
+        (err: unknown) => {
+          log.error('sprout.pump.failed', { conversationId: id, error: err });
+          ended(id);
+        },
+      );
+    }
+  };
+
+  /** One pass at a time; a wake during a pass runs one more after it. */
+  function fill(): Promise<void> {
+    if (filling) {
+      again = true;
+      return filling;
+    }
+    filling = (async () => {
+      try {
+        do {
+          again = false;
+          await fillOnce();
+        } while (again && !stopped);
+      } finally {
+        filling = undefined;
+        if (!stopped) {
+          tell ??= setTimeout(() => {
+            tell = undefined;
+            void tellWaiting(ctx.db, perPerson).catch((err: unknown) => log.error('sprout.tell.failed', { error: err }));
+          }, TELL_MS);
+        }
+      }
+    })();
+    return filling;
+  }
 
   const apply = async (run: ConversationRun, c: Control): Promise<void> => {
     if (c.kind === 'stop') await run.stop();
@@ -107,25 +210,14 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
   };
 
   const engine: SproutEngine = {
-    async wake(id) {
-      let run = runs.get(id);
-      if (!run) {
-        let o = opening.get(id);
-        if (!o) {
-          o = open(id).finally(() => opening.delete(id));
-          opening.set(id, o);
-        }
-        run = await o;
-      }
-      await run?.pump();
-    },
+    wake: () => fill(),
     async control(id, c) {
       const run = runs.get(id);
       if (run) await apply(run, c);
       else await ctx.db.notify(SPROUT_CONTROL_CHANNEL, JSON.stringify({ id, c }));
     },
     async start() {
-      unlisten.push(await ctx.db.listen(SPROUT_WORK_CHANNEL, (id) => void engine.wake(id).catch((err: unknown) => log.error('sprout.wake.failed', { conversationId: id, error: err }))));
+      unlisten.push(await ctx.db.listen(SPROUT_WORK_CHANNEL, () => void fill().catch((err: unknown) => log.error('sprout.wake.failed', { error: err }))));
       unlisten.push(
         await ctx.db.listen(SPROUT_CONTROL_CHANNEL, (payload) => {
           const { id, c } = JSON.parse(payload) as { id: string; c: Control };
@@ -139,18 +231,24 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
             log.warn('sprout.lease.lost', { conversationId: lost });
             await runs.get(lost)?.close('Another copy of the hub took this conversation over.');
           }
-          for (const id of await unattended(ctx.db, 20)) await engine.wake(id);
+          // What a copy that stopped left behind is in the line again once its lease runs out.
+          await fill();
         })().catch((err: unknown) => log.error('sprout.beat.failed', { error: err }));
       }, BEAT_MS);
-      log.info('sprout.engine.start', { configured: sproutConfigured(ctx.config) });
+      log.info('sprout.engine.start', { configured: sproutConfigured(ctx.config), slots, perPerson });
+      await fill();
     },
     async stop() {
+      stopped = true;
       clearInterval(beat);
+      clearTimeout(tell);
+      await filling?.catch(() => undefined);
       await Promise.all([...runs.values()].map((r) => r.close('The hub restarted while this turn ran. Send it again.')));
       await Promise.all(unlisten.splice(0).map((u) => u().catch(() => undefined)));
       log.info('sprout.engine.stop', {});
     },
     size: () => runs.size,
+    load: () => ({ working: turns.size, warm: warm().length, slots }),
   };
   return engine;
 }

@@ -1,8 +1,8 @@
 # Deploying the hub
 
-One image, `ghcr.io/orchard-suite/vantage`, four commands: `web`, `worker`,
-`migrate`, and `connector`. One Postgres. One blob location (a shared volume, or Azure Blob).
-Web and worker pods are stateless; replicas are a number. The Helm chart in
+One image, `ghcr.io/orchard-suite/vantage`, five commands: `web`, `worker`,
+`engine`, `migrate`, and `connector`. One Postgres. One blob location (a shared volume, or Azure Blob).
+Web, worker, and engine pods are stateless; replicas are a number. The Helm chart in
 `deploy/helm/vantage` installs all of it.
 
 ## Configuration
@@ -71,6 +71,9 @@ malformed value stops the process with the variable named.
 | `AI_KEY_KIND` | Default `key`: an API key sent to `AI_BASE_URL`. `claude-subscription`: a Claude subscription's long-lived token (`claude setup-token`), which runs Sprout alone and needs no `AI_BASE_URL`; revisions and generations need a key. With either, Sprout is on: each person talks to Claude Code inside the hub, and a turn's tokens and cost count toward their limits (`vantage.sprout.turns`, `vantage.sprout.turn.duration`, `vantage.sprout.cost`, `vantage.sprout.tools`) |
 | `AI_KEY_HEADER` | Default `x-api-key`; the header the key goes in. `Authorization` sends it as a bearer token |
 | `AI_DAILY_TOKENS` | Default 1000000; each person's daily token limit for revisions and generations until an admin sets the limits on the admin console's Model use page, which then replace them. The page also shows each person's use by month, model, and kind |
+| `SPROUT_SLOTS` | Default 4; the sessions one engine process holds at once, working or at rest. A turn with no free slot waits in line, and its chat says so. Size the process from it: one CPU and 1 GiB for each slot, and 1 GiB for the hub itself. The chart sets it from `engine.slots` |
+| `SPROUT_PERSON_SESSIONS` | Default 2; the turns one person runs at once, across every engine. Their next waits for one to end, and its chat says so. The chart sets it from `engine.personSessions` |
+| `SPROUT_EMBEDDED` | `true` runs Sprout's engine inside the web process, for an install of one process (local development). Unset, only the `engine` command runs sessions, and a hub with no engine process leaves every message waiting |
 | `RECORDING_MAX_SECONDS` | Default 900 (15 minutes); the longest voice walkthrough an author may save |
 | `RECORDING_MAX_MB` | Default 50; the largest voice walkthrough an author may save. The front door must let a request body this size through (for ingress-nginx, `nginx.ingress.kubernetes.io/proxy-body-size`); a take is about 4 MB per 15 minutes. Saved, refused, and deleted recordings are counted in `vantage.recordings` by outcome, and their bytes in `vantage.recording.bytes` |
 | `AGENT_SETUP` | Optional; how readers connect an agent, as a JSON array of ways the sidebar's "Connect an agent" fold shows. Each way names a `client` (`claude-code`, `claude-desktop`, `copilot`, `other`) and one of `run` (a command to copy, such as a plugin install) or `open` (an https link, such as the Copilot agent's chat in Teams), with an optional `name`, `hint`, and `label`. A `claude-desktop` way with neither shows the hub's address to paste as a custom connector, which signs in through the hub. Unset, the box shows the MCP address. The chart sets it from `agents` |
@@ -111,6 +114,7 @@ cluster, so use `secrets.existingSecret`, never `secrets.generate`.
 |---|---|---|
 | Web | 2 pods, rolling `maxUnavailable: 0`, disruption budget 1, spread across nodes | An upgrade, a drained node, or a lost node never takes the site down |
 | Worker | 2 pods, 4 jobs each, 2 render threads each | Renders and source runs go on through an upgrade; a dead worker's jobs come back to the queue when their lease lapses |
+| Engine | 2 pods, 4 Sprout sessions each, rolling `maxUnavailable: 0`, disruption budget 1; only when the hub has a model credential (`ai.baseUrl` or `ai.keySecret.name`) | Sprout answers through an upgrade or a lost node, and a page never waits on a session. A stopping pod ends its turns, and another pod takes what waits |
 | Database | CloudNativePG, 2 instances on different nodes | The standby takes over when the primary's node goes; it also serves reads |
 | Files | One `ReadWriteMany` volume | Every pod reads and writes the same rendered files; a render swaps its files in one transaction |
 
@@ -219,6 +223,21 @@ client room for every connection: Bun holds at most
 `BUN_CONFIG_MAX_HTTP_REQUESTS` requests open (256 by default), and the
 script refuses a run that needs more.
 
+Sprout's engine is sized by its slots, not by readers. A Claude Code
+session is a process of its own: plan one CPU and 1 GiB for each slot at
+the limit, and 1 GiB for the hub's own process, so the default of 4 slots
+has a limit of 4 CPU and 5 GiB. A session at rest holds about a quarter of
+a gigabyte and no CPU, so the request is far lower. Slots times pods is
+how many turns run at once; the rest wait in line and say so. Add pods
+when `vantage.sprout.queue.wait` stays above what people will wait, and
+raise `engine.slots` only with the pod's limits. `engine.personSessions`
+keeps one person from filling the engine. `scripts/bench/sprout-slots.ts`
+fills every slot of several engine copies with stand-in sessions that
+hold real memory and work a core, beside a real web process. On a
+developer laptop, with three copies of four slots full for the whole run
+and 36 turns from 12 people, the pages answered every read, at a 95th
+percentile of 31 ms against 15 ms with nothing running.
+
 ### Lanes
 
 Every job shares one line by default, so a person's picture can wait
@@ -285,7 +304,7 @@ rename in the same release that stops using them.
 
 ```sh
 export DATABASE_URL=postgres://localhost:5432/vantage PUBLIC_URL=http://localhost:4848 AUTH_MODE=none \
-  SESSION_SECRET=$(openssl rand -hex 32) SECRETS_KEY=$(openssl rand -hex 32) BLOB_PATH=./data/blobs WORKER_EMBEDDED=true
+  SESSION_SECRET=$(openssl rand -hex 32) SECRETS_KEY=$(openssl rand -hex 32) BLOB_PATH=./data/blobs WORKER_EMBEDDED=true SPROUT_EMBEDDED=true
 bun packages/hub/src/main.ts migrate
 bun packages/hub/src/main.ts web
 ```
@@ -712,7 +731,8 @@ The runtime needs, in the same estate:
   install back, and with a gate each live session
   (`/api/v1/live/<id>`) and each switch on a person's tools
   (`/api/v1/switches/<template>?person=`).
-- With `gate`: its gate reachable from the pods that run Sprout, and its
+- With `gate`: its gate reachable from the engine pods, which run Sprout,
+  and from the web pods, which send what a person's Send approves, and its
   live port beside `events`. An org admin turns a personal live template
   on for everyone, or installs a workspace one, at Admin, Sprout's tools
   (`/admin/tools`). The session's secret is kept only in the memory of
@@ -964,6 +984,17 @@ act would send; `sprout.act.retry` is a Send that could not be tried and
 left its card waiting, `sprout.act.send.failed` one that broke, and
 `live.act.answered` the runtime hearing a yes or a no.
 
+Each engine process says how full it is: `vantage.sprout.sessions` (by
+`state`: working, warm) and `vantage.sprout.slots.free`. The line is the
+hub's: `vantage.sprout.queue.depth` counts the turns that wait to be let
+in, and `vantage.sprout.queue.wait` is how long the oldest has waited.
+`vantage.sprout.queue.time` is how long each turn's message waited before
+its turn started, and `vantage.sprout.first_word` how long a turn took to
+say its first word. The log keeps `sprout.engine.start` with the slots
+and each person's number, `sprout.run.open` with the sessions held, and
+`sprout.session.evicted` when a session at rest gave up its slot to a
+waiting turn.
+
 Sprout's Claude Code sends its own token and cost metrics
 (`claude_code.token.usage`, `claude_code.cost.usage`) to the same endpoint,
 with `host.name` set to `OTEL_SERVICE_NAME` (`vantage-hub` unset). A pool of model accounts that
@@ -989,6 +1020,9 @@ nightly checks.
   push limits; set them with that in mind.
 - Live updates fan out through Postgres `LISTEN` and `NOTIFY`; no extra
   service is needed.
+- Sprout's turns scale with engine pods times `engine.slots`. Every engine
+  pod lets turns in from one line in the database, so adding a pod adds
+  its slots at once, and a web pod never runs a session.
 - Rendering is CPU bound and runs on the worker's render threads, once per
   version and again when a bound source changes what the picture shows; an
   overlay whose inputs match the last render draws nothing. One document's

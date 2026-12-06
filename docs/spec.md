@@ -1572,7 +1572,8 @@ export interface IndexTarget {
   the editor as an unsaved draft for the author to adjust and create. One
   generation runs per person at a time.
 - Sprout (ORC-0063, VAN-5027): each person talks to Claude Code inside
-  the hub. Claude Code runs in the hub's own process with its shell and
+  the hub. Claude Code runs in the hub's engine, apart from the pages
+  people read (below), with its shell and
   file tools off; its only tools are the hub's own, behind the same door
   and gate as the person's other calls, called as the person with Sprout
   named beside them, plus asking the person a question, proposing a
@@ -1581,11 +1582,11 @@ export interface IndexTarget {
   viewing as them included. It keeps every event in order with its
   place (`seq`), follows the person from page to page and knows the page
   they wrote from, and several run at once. A message sent while a turn
-  runs waits in a queue the person may edit or empty. Any copy of the
-  hub takes a message; the copy that holds the conversation's lease runs
-  it, a stop or an answer finds that copy, and a copy that stops hands
-  what waits to another, which resumes the session from Claude Code's
-  transcript kept in the database. The stream is one typed contract the
+  runs waits in a queue the person may edit or empty. Any web copy of the
+  hub takes a message; the engine copy that holds the conversation's
+  lease runs it, a stop or an answer finds that copy, and a copy that
+  stops hands what waits to another, which resumes the session from
+  Claude Code's transcript kept in the database. The stream is one typed contract the
   chat and the server share (`packages/hub/src/sprout/contract.ts`): a
   reader that opens late or comes back reads every event after the place
   it holds (the SSE id, or `after`), then the live ones, nothing doubled
@@ -1696,6 +1697,26 @@ export interface IndexTarget {
   failed, saying it may or may not have gone. Sprout learns how each
   card ended with the person's next message. A turn nobody is there for
   leaves its cards waiting in the conversation.
+- Sprout's engine (VAN-5033). Sessions run in the engine: the `engine`
+  command, the hub's image, a deployment of its own. A web copy holds no
+  session, so a page never waits on one (`SPROUT_EMBEDDED` puts the
+  engine in the web process, for an install of one process). An engine
+  copy holds a fixed number of sessions, its slots (`SPROUT_SLOTS`),
+  working or at rest. A turn is let in before it starts, from one line
+  every copy shares, one turn at a time: a person at the keyboard ahead
+  of a scheduled prompt, then the person running the fewest turns, then
+  the message that has waited longest. So one person's many turns never
+  hold back another person's first. A person runs a set number of turns
+  at once (`SPROUT_PERSON_SESSIONS`); their next waits for one to end. A
+  session at rest takes its own next turn on the copy that holds it. When
+  a waiting turn needs a slot and every one holds a session, the session
+  that has rested longest gives up its slot, and resumes later from its
+  transcript. A turn that waits over a second for a slot is told so once
+  (`queue.waiting`, with why: every slot is taken, or its person runs as
+  many turns as one may), and its chat says it until the turn starts. A
+  message a schedule sends is marked `scheduled`, and a repeating prompt
+  runs at a minute inside its period that is its own
+  (`spreadMinute`), so prompts never all start on the hour.
 - Spend on the shared key: every revision, generation, and Sprout turn
   records who asked, the model, its kind, and its tokens (fresh input,
   output, cached input read, cached input written), and the rows outlive
@@ -3448,6 +3469,14 @@ same anchors the page draws).
 ### Scalability
 
 - Web pods stateless; the chart runs 2, and a larger estate runs 3 or more.
+- Sprout's sessions run in engine pods of their own (VAN-5033), never
+  inside the web process: a session is a process that holds a quarter of
+  a gigabyte at rest and works a core, and a web pod's memory is the
+  pages'. An engine pod's size follows its slots. `scripts/bench/sprout-slots.ts`
+  fills every slot of several copies with stand-in sessions that hold real
+  memory and work a core, and fails unless the pages keep answering, the
+  slots and each person's number hold, and every person gets a turn in
+  the first round.
 - Workers are their own deployment, never inside the web process, because
   a render stalls every request in that process. `WORKER_EMBEDDED` runs one
   in the web process for local development only. Job table in Postgres with

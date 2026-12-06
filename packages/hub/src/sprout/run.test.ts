@@ -36,7 +36,8 @@ async function rig(steps: Step[], opts: { mode?: 'plan'; refuse?: string; hold?:
   const doors = { opened: 0, closed: 0 };
   const told: Rig['told'] = {};
   const closed: string[] = [];
-  const run = new ConversationRun(
+  // With no engine above it, a run takes its own next message when a turn ends.
+  const run: ConversationRun = new ConversationRun(
     {
       ctx,
       door: async (held) => {
@@ -51,6 +52,7 @@ async function rig(steps: Step[], opts: { mode?: 'plan'; refuse?: string; hold?:
         return opts.refuse;
       },
       closed: (id) => void closed.push(id),
+      ended: () => void run.pump(),
     },
     row,
   );

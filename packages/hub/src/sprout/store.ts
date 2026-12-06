@@ -114,12 +114,14 @@ export interface Waiting {
   readonly id: string;
   readonly text: string;
   readonly page: PageRef | null;
+  /** Seconds the message waited before a turn took it. */
+  readonly waited: number;
 }
 
-/** Keeps a message until a turn takes it, and wakes a runner. */
-export async function enqueue(db: Db, conversationId: string, text: string, page: PageRef | undefined): Promise<string> {
+/** Keeps a message until a turn takes it, and wakes the engine. A message a schedule sent is let in after every person's own. */
+export async function enqueue(db: Db, conversationId: string, text: string, page: PageRef | undefined, scheduled = false): Promise<string> {
   const id = `msg_${randomId()}`;
-  await db.query('insert into sprout_queue (id, conversation_id, text, page) values ($1, $2, $3, $4)', [id, conversationId, text, page ? JSON.stringify(page) : null]);
+  await db.query('insert into sprout_queue (id, conversation_id, text, page, scheduled) values ($1, $2, $3, $4, $5)', [id, conversationId, text, page ? JSON.stringify(page) : null, scheduled]);
   await append(db, conversationId, [{ kind: 'queued', id, text, ...(page ? { page } : {}) }]);
   await db.notify(SPROUT_WORK_CHANNEL, conversationId);
   return id;
@@ -129,7 +131,7 @@ export async function enqueue(db: Db, conversationId: string, text: string, page
 export async function takeNext(db: Db, conversationId: string): Promise<Waiting | undefined> {
   return maybe<Waiting>(
     db,
-    `update sprout_queue set state = 'taken' where id = (select id from sprout_queue where conversation_id = $1 and state = 'queued' order by created_at limit 1 for update skip locked) returning id, text, page`,
+    `update sprout_queue set state = 'taken' where id = (select id from sprout_queue where conversation_id = $1 and state = 'queued' order by created_at limit 1 for update skip locked) returning id, text, page, extract(epoch from now() - created_at)::float8 as waited`,
     [conversationId],
   );
 }
@@ -147,16 +149,6 @@ export async function dropQueued(db: Db, conversationId: string, id: string): Pr
   return rows.length > 0;
 }
 
-/** Takes the right to run a conversation for `ms`, when nobody holds it or the holder is this copy. */
-export async function takeLease(db: Db, conversationId: string, runner: string, ms: number): Promise<boolean> {
-  const rows = await db.query(
-    `update sprout_conversations set runner = $2, runner_until = now() + make_interval(secs => $3::double precision / 1000)
-      where id = $1 and (runner is null or runner = $2 or runner_until < now()) returning id`,
-    [conversationId, runner, ms],
-  );
-  return rows.length > 0;
-}
-
 /** Holds every lease this copy runs for another `ms`; answers the ones it no longer holds. */
 export async function renewLeases(db: Db, runner: string, ids: readonly string[], ms: number): Promise<string[]> {
   if (ids.length === 0) return [];
@@ -166,17 +158,7 @@ export async function renewLeases(db: Db, runner: string, ids: readonly string[]
 }
 
 export async function releaseLease(db: Db, conversationId: string, runner: string): Promise<void> {
-  await db.query('update sprout_conversations set runner = null, runner_until = null where id = $1 and runner = $2', [conversationId, runner]);
-}
-
-/** Conversations with a message waiting and no copy running them: a runner that stopped left them. */
-export async function unattended(db: Db, limit: number): Promise<string[]> {
-  const rows = await db.query<{ id: string }>(
-    `select distinct c.id from sprout_conversations c join sprout_queue q on q.conversation_id = c.id and q.state = 'queued'
-      where c.runner is null or c.runner_until < now() limit $1`,
-    [limit],
-  );
-  return rows.map((r) => r.id);
+  await db.query('update sprout_conversations set runner = null, runner_until = null, turn_at = null where id = $1 and runner = $2', [conversationId, runner]);
 }
 
 export async function setSession(db: Db, conversationId: string, sessionId: string): Promise<void> {

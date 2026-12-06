@@ -6,6 +6,9 @@ Vantage {{ .Chart.AppVersion }} is installing as {{ include "vantage.fullname" .
   {{- else }}
   worker:   {{ .Values.worker.replicas }} pods
   {{- end }}
+  {{- if include "vantage.engine" . }}
+  engine:   {{ .Values.engine.replicas }} pods, {{ .Values.engine.slots }} Sprout sessions each
+  {{- end }}
   database: {{ .Values.database.mode }}{{ if eq .Values.database.mode "cnpg" }} ({{ .Values.database.cnpg.instances }} instances, cluster {{ include "vantage.dbCluster" . }}){{ end }}
   files:    {{ .Values.storage.driver }}{{ if eq .Values.storage.driver "fs" }} ({{ .Values.storage.fs.accessMode }}, claim {{ include "vantage.claim" . }}){{ end }}
 

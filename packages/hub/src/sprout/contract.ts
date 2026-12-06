@@ -80,6 +80,8 @@ export type EventBody =
   | { readonly kind: 'queued'; readonly id: string; readonly text: string; readonly page?: PageRef }
   | { readonly kind: 'queue.edited'; readonly id: string; readonly text: string }
   | { readonly kind: 'queue.dropped'; readonly id: string }
+  /** The message waits to be let in: every slot is taken (`slots`), or its person already runs as many turns as one person may (`person`). */
+  | { readonly kind: 'queue.waiting'; readonly id: string; readonly why: 'slots' | 'person' }
   | { readonly kind: 'turn.started'; readonly turn: string; readonly model: string }
   /** More of the answer's text, or of its thinking: `block` counts the answer's parts from 0. */
   | { readonly kind: 'text'; readonly turn: string; readonly block: number; readonly delta: string }
@@ -163,6 +165,7 @@ const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'queued',
   'queue.edited',
   'queue.dropped',
+  'queue.waiting',
   'turn.started',
   'text',
   'thinking',
@@ -228,6 +231,8 @@ function bodyFits(o: Fields): boolean {
       return str(o, 'id') && str(o, 'text');
     case 'queue.dropped':
       return str(o, 'id');
+    case 'queue.waiting':
+      return str(o, 'id') && (o['why'] === 'slots' || o['why'] === 'person');
     case 'turn.started':
       return str(o, 'turn') && str(o, 'model');
     case 'text':

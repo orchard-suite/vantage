@@ -16,6 +16,9 @@ describe('config', () => {
     expect(c.PUBLIC_URL).toBe('http://localhost:4848');
     expect(c.BLOB_DRIVER).toBe('fs');
     expect(c.WORKER_EMBEDDED).toBe(false);
+    // Sprout's sessions run in the engine alone unless a one-process install says otherwise (VAN-5033).
+    expect([c.SPROUT_EMBEDDED, c.SPROUT_SLOTS, c.SPROUT_PERSON_SESSIONS]).toEqual([false, 4, 2]);
+    expect(() => loadConfig({ ...base, SPROUT_SLOTS: '0' })).toThrow();
     expect(c.DATABASE_AUTH).toBe('password');
     expect(loadConfig({ ...base, DATABASE_AUTH: 'azure' }).DATABASE_AUTH).toBe('azure');
   });

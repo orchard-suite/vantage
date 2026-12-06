@@ -8,6 +8,7 @@ import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { metrics, type Counter, type Histogram, type Meter } from '@opentelemetry/api';
 import type { Db } from './db/db.ts';
 import { HUB_VERSION } from './version.ts';
+import { line } from './sprout/slots.ts';
 import { laneWaits, type Lane } from './worker/lanes.ts';
 
 export interface HubMetrics {
@@ -39,6 +40,10 @@ export interface HubMetrics {
   readonly sproutTools: Counter;
   /** One per step of an act held for its person's Send, by `outcome` (held, sent, cancelled, failed) and `via` (hub, gate). */
   readonly sproutActs: Counter;
+  /** How long a message waited before a Sprout turn took it. */
+  readonly sproutQueueTime: Histogram;
+  /** How long a Sprout turn ran before its answer's first word. */
+  readonly sproutFirstWord: Histogram;
   /** One per live session the hub asked the runtime's gate for, by `outcome` (opened, failed). */
   readonly liveSessions: Counter;
   /** One per call Sprout made to a tool at the runtime's gate, by `state` (succeeded, failed, waiting, ended, unreachable). */
@@ -142,6 +147,8 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     sproutCost: meter.createCounter('vantage.sprout.cost', { unit: 'USD', description: "What Sprout's turns cost on the organization's model API, by model." }),
     sproutTools: meter.createCounter('vantage.sprout.tools', { description: 'Tool calls Sprout turns made, by outcome.' }),
     sproutActs: meter.createCounter('vantage.sprout.acts', { description: "Acts Sprout made that waited for their person's Send, by outcome and by whose tool." }),
+    sproutQueueTime: meter.createHistogram('vantage.sprout.queue.time', { unit: 's', description: 'How long a message waited before a Sprout turn took it.' }),
+    sproutFirstWord: meter.createHistogram('vantage.sprout.first_word', { unit: 's', description: "How long a Sprout turn ran before its answer's first word." }),
     liveSessions: meter.createCounter('vantage.live.sessions', { description: "Live sessions the hub asked the runtime's gate for, by outcome." }),
     liveCalls: meter.createCounter('vantage.live.calls', { description: "Calls Sprout made to a tool at the runtime's gate, by state." }),
     presenceBeats: meter.createCounter('vantage.presence.beats', { description: 'Presence beats viewers posted, by outcome.' }),
@@ -236,4 +243,43 @@ export function observeQueue(db: Db, lanes: readonly Lane[], meter: Meter = hubM
     const rows = await db.query<{ n: string }>("select count(*)::text as n from jobs where state = 'queued' and run_at <= now()").catch(() => undefined);
     if (rows) r.observe(Number(rows[0]?.n ?? '0'));
   });
+}
+
+/** What one engine copy holds now. */
+export interface EngineLoad {
+  /** Sessions with a turn running. */
+  readonly working: number;
+  /** Sessions kept warm between turns. */
+  readonly warm: number;
+  readonly slots: number;
+}
+
+/**
+ * Reports Sprout's engine at each export (VAN-5033 point 9): the sessions
+ * this copy holds and its free slots, and the line every copy lets in
+ * from, its depth and how long its oldest turn has waited.
+ */
+export function observeSprout(db: Db, load: () => EngineLoad, meter: Meter = hubMeter()): void {
+  const sessions = meter.createObservableGauge('vantage.sprout.sessions', { description: 'Sprout sessions this engine copy holds, by state: working (a turn runs) or warm (kept between turns).' });
+  const free = meter.createObservableGauge('vantage.sprout.slots.free', { description: 'Slots this engine copy has free for a new session.' });
+  meter.addBatchObservableCallback(
+    (r) => {
+      const l = load();
+      r.observe(sessions, l.working, { state: 'working' });
+      r.observe(sessions, l.warm, { state: 'warm' });
+      r.observe(free, Math.max(0, l.slots - l.working - l.warm));
+    },
+    [sessions, free],
+  );
+  const depth = meter.createObservableGauge('vantage.sprout.queue.depth', { description: 'Sprout turns waiting to be let in: every slot is taken, or their person runs as many as one person may.' });
+  const wait = meter.createObservableGauge('vantage.sprout.queue.wait', { unit: 's', description: 'How long the oldest waiting Sprout turn has waited.' });
+  meter.addBatchObservableCallback(
+    async (r) => {
+      const l = await line(db).catch(() => undefined);
+      if (!l) return;
+      r.observe(depth, l.depth);
+      r.observe(wait, l.waitSeconds);
+    },
+    [depth, wait],
+  );
 }

@@ -9,8 +9,8 @@ const task = (id: string, description: string, background = true): EventBody => 
 
 describe('what the conversation is doing now', () => {
   test('a conversation with nothing waiting and nothing running says nothing', () => {
-    expect(deriveThreadNow(undefined)).toEqual({ attention: null, work: null });
-    expect(deriveThreadNow(conversationOf(started))).toEqual({ attention: null, work: null });
+    expect(deriveThreadNow(undefined)).toEqual({ attention: null, work: null, line: null });
+    expect(deriveThreadNow(conversationOf(started))).toEqual({ attention: null, work: null, line: null });
   });
 
   test('a question Sprout waits on needs the person, until it is answered', () => {
@@ -37,6 +37,17 @@ describe('what the conversation is doing now', () => {
     expect(deriveThreadNow(two).work).toEqual({ id: 'background-work', title: '2 tasks running in the background', description: 'Count the stock' });
     const left = conversationOf([{ kind: 'task.ended', task: 'k2', status: 'completed', summary: 'Counted.' }], two);
     expect(deriveThreadNow(left).work?.title).toBe('Running · Index the shop');
+  });
+
+  test('a message the hub says waits in line says why, until its turn starts', () => {
+    const queued = conversationOf([{ kind: 'queued', id: 'm1', text: 'Draw the shop' }]);
+    expect(deriveThreadNow(queued).line).toBeNull();
+    const busy = conversationOf([{ kind: 'queue.waiting', id: 'm1', why: 'slots' }], queued);
+    expect(deriveThreadNow(busy).line).toMatchObject({ id: 'line:slots', title: 'Sprout is busy' });
+    const capped = conversationOf([{ kind: 'queue.waiting', id: 'm1', why: 'person' }], queued);
+    expect(deriveThreadNow(capped).line?.id).toBe('line:person');
+    const startedNow = conversationOf([{ kind: 'sent', id: 'm1', text: 'Draw the shop' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }], busy);
+    expect(deriveThreadNow(startedNow).line).toBeNull();
   });
 
   test('a task the turn itself waits on is the turn at work, not work behind it', () => {

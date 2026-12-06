@@ -9,6 +9,7 @@ const EVERY: readonly EventBody[] = [
   { kind: 'queued', id: 'msg_2', text: 'later' },
   { kind: 'queue.edited', id: 'msg_2', text: 'sooner' },
   { kind: 'queue.dropped', id: 'msg_2' },
+  { kind: 'queue.waiting', id: 'msg_2', why: 'slots' },
   { kind: 'turn.started', turn: 'trn_1', model: 'claude-test' },
   { kind: 'text', turn: 'trn_1', block: 1, delta: 'Hi' },
   { kind: 'thinking', turn: 'trn_1', block: 0, delta: 'Hmm' },
@@ -45,6 +46,7 @@ describe('the stream contract', () => {
     expect(parseEvent(wire({ kind: 'text', turn: 'trn_1', delta: 'Hi' }))).toBeUndefined();
     expect(parseEvent(wire({ kind: 'text', turn: 'trn_1', block: '1', delta: 'Hi' }))).toBeUndefined();
     expect(parseEvent(wire({ kind: 'state', state: 'asleep' }))).toBeUndefined();
+    expect(parseEvent(wire({ kind: 'queue.waiting', id: 'm', why: 'mood' }))).toBeUndefined();
     expect(parseEvent(wire({ kind: 'turn.ended', turn: 'trn_1', outcome: 'done', model: 'm', tokens: { input: 1 }, costUsd: 0, ms: 1 }))).toBeUndefined();
     expect(parseEvent(wire({ kind: 'ask', ask: 'a', turn: 't', body: { kind: 'question', questions: [{ question: 'Q' }] } }))).toBeUndefined();
     expect(parseEvent(wire({ kind: 'ask.answered', ask: 'a', answer: { answers: { Q: 1 } } }))).toBeUndefined();
