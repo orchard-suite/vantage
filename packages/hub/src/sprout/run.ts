@@ -378,6 +378,8 @@ export class ConversationRun {
     this.reader = undefined;
     // A limit counts only on a turn it cut short: one whose tools it refused, or that the hub stopped.
     const limit = end.outcome === 'failed' ? undefined : this.meter?.cut;
+    // What the hub counted as the turn ran, to hold beside the cost Claude Code reports when it ends.
+    const metered = this.meter?.cost;
     this.meter = undefined;
     this.cutOff = undefined;
     const tokens = end.tokens ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
@@ -398,7 +400,7 @@ export class ConversationRun {
     ctx.metrics.sproutTurnTime.record(ms / 1000, { outcome: end.outcome });
     if (costUsd > 0) ctx.metrics.sproutCost.add(costUsd, { model });
     for (const [direction, n] of [['input', tokens.input], ['output', tokens.output], ['cache_read', tokens.cacheRead], ['cache_write', tokens.cacheWrite]] as const) if (n > 0) ctx.metrics.aiTokens.add(n, { model, direction });
-    ctx.log.info('sprout.turn', { conversationId: this.id, userId: this.row.user_id, outcome: end.outcome, model, ms, costUsd, input: tokens.input, output: tokens.output, ...(limit ? { limit } : {}), ...(end.error !== undefined ? { error: end.error } : {}) });
+    ctx.log.info('sprout.turn', { conversationId: this.id, userId: this.row.user_id, outcome: end.outcome, model, ms, costUsd, input: tokens.input, output: tokens.output, ...(metered !== undefined ? { meteredUsd: Number(metered.toFixed(6)) } : {}), ...(limit ? { limit } : {}), ...(end.error !== undefined ? { error: end.error } : {}) });
     this.busy = false;
   }
 

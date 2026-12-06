@@ -14,8 +14,19 @@ describe('what a model costs', () => {
 
   test('a cache read is a tenth of input and a cache write a quarter more, where a price names neither', () => {
     const t = priceTable({ 'harbor-large': { input: 6, output: 30 }, 'harbor-small': { input: 1, output: 5, cacheRead: 0.5, cacheWrite: 2 } });
-    expect(t.of('harbor-large').price).toEqual({ input: 6, output: 30, cacheRead: 0.6, cacheWrite: 7.5 });
+    expect(t.of('harbor-large').price).toEqual({ input: 6, output: 30, cacheRead: 0.6, cacheWrite: 7.5, cacheWrite1h: 12 });
     expect(t.cost('harbor-small', million)).toBeCloseTo(8.5, 6);
+  });
+
+  test('input cached for an hour costs twice the input, or its own rate; the rest of what was written keeps the five-minute rate', () => {
+    const t = priceTable({ 'harbor-large': { input: 6, output: 30 }, 'harbor-small': { input: 1, output: 5, cacheWrite1h: 3 } });
+    const wrote = { input: 0, output: 0, cacheRead: 0, cacheWrite: 1_000_000 };
+    expect(t.cost('harbor-large', wrote)).toBeCloseTo(7.5, 6);
+    expect(t.cost('harbor-large', { ...wrote, cacheWrite1h: 1_000_000 })).toBeCloseTo(12, 6);
+    expect(t.cost('harbor-large', { ...wrote, cacheWrite1h: 400_000 })).toBeCloseTo(0.6 * 7.5 + 0.4 * 12, 6);
+    expect(t.cost('harbor-small', { ...wrote, cacheWrite1h: 1_000_000 })).toBeCloseTo(3, 6);
+    // A count of hour-long writes above everything written is held to what was written.
+    expect(t.cost('harbor-large', { ...wrote, cacheWrite1h: 5_000_000 })).toBeCloseTo(12, 6);
   });
 
   test("a deployment's own price wins over the list", () => {
@@ -31,6 +42,7 @@ describe('what a model costs', () => {
     expect(price.input).toBe(30);
     expect(price.output).toBe(50);
     expect(price.cacheWrite).toBe(37.5);
+    expect(price.cacheWrite1h).toBe(60);
   });
 });
 

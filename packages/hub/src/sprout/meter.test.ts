@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { priceTable } from '../revise/prices.ts';
 import { GRACE_STEPS, HARD_COST, TurnMeter, type TurnBudget } from './meter.ts';
-import { answer, answerDelta, answerStart, done, toolCall, toolResult } from './testing.ts';
+import { answer, answerDelta, answerStart, answerUsing, done, toolCall, toolResult } from './testing.ts';
 
 // One price for every model: $10 for a million tokens in, $50 for a million out.
 const prices = priceTable({ claude: { input: 10, output: 50 } });
@@ -68,6 +68,17 @@ describe("a turn's cost", () => {
     m.read(answerDelta(1_000, 'c1'));
     m.read(answerDelta(2_000));
     expect(m.cost).toBeCloseTo(0.1 + 0.2 + 0.05 + 0.1, 6);
+  });
+
+  test('what Claude Code caches for an hour is counted at that rate, as it bills it', () => {
+    // A real turn on a model at $2 in and $10 out: 20 tokens in, 1,553 out, 166,101 read from the cache, 7,166 written for an hour.
+    const list = new TurnMeter({ steps: 40, usd: 2, from: 'cost' }, priceTable(), 'claude-sonnet-5-5');
+    list.read(answerUsing('m1', { input_tokens: 20, output_tokens: 1553, cache_read_input_tokens: 166_101, cache_creation_input_tokens: 7166, cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 7166 } }, 'claude-sonnet-5-5'));
+    expect(list.cost).toBeCloseTo(0.0608441, 6);
+    // With no word on how long, a write is counted at the five-minute rate.
+    const plain = new TurnMeter({ steps: 40, usd: 2, from: 'cost' }, priceTable(), 'claude-sonnet-5-5');
+    plain.read(answerUsing('m1', { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 1_000_000 }, 'claude-sonnet-5-5'));
+    expect(plain.cost).toBeCloseTo(2.5, 6);
   });
 
   test("a turn's end, and messages that are not answers, cost nothing", () => {
