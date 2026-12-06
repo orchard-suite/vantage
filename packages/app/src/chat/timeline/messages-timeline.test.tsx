@@ -90,7 +90,7 @@ describe('the conversation as rows', () => {
     const view = show(sent('m1', 'Draw the shop'));
     expect(kinds()).toEqual(['message', 'working', 'thinking']);
     expect(document.querySelector('[data-timeline-row-kind="working"]')?.textContent).toMatch(/^Working for \d+/);
-    expect(page().getByText('Thinking')).not.toBeNull();
+    expect(document.querySelector('[data-live-activity="true"]')?.textContent).toBe('Thinking');
 
     view.then([text('t1', 0, 'Here it ')]);
     expect(kinds()).toEqual(['message', 'working', 'message']);

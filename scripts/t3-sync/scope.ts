@@ -25,6 +25,8 @@ export interface Registry {
   readonly pattern: RegExp;
   /** Names Sprout does not build, each with its reason. */
   readonly skip: readonly { readonly match: RegExp; readonly reason: string }[];
+  /** Where our names are when the list is written anew here, not ported as it stands: the files, and what captures a name in them. */
+  readonly ours?: { readonly files: readonly string[]; readonly pattern: RegExp };
 }
 
 export interface Scope {
@@ -113,6 +115,7 @@ export const SCOPE: Scope = {
       upstream: 'apps/web/src/components/chat/MessagesTimeline.logic.ts',
       pattern: /^ {6}kind: "([a-z-]+)";$/gm,
       skip: [{ match: /^worktree-setup$/, reason: NO_SHELL }],
+      ours: { files: ['packages/app/src/chat/timeline/rows.ts', 'packages/app/src/chat/timeline/work-rows.ts'], pattern: /readonly kind: '([a-z-]+)'/g },
     },
   ],
   strings: [/\b(?:gt|msg)(?:\(\{[^}]*\}\))?`([^`]+)`/g, /\bmsg\(\s*"([^"]+)"\s*\)/g, /<T(?:\s[^>]*)?>([\s\S]*?)<\/T>/g],

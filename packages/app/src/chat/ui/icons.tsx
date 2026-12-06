@@ -39,3 +39,7 @@ export const FlagIcon = glyph('flag');
 export const ChatIcon = glyph('chat');
 export const EyeIcon = glyph('eye');
 export const CodeIcon = glyph('code');
+export const BrainIcon = glyph('brain');
+export const SquarePenIcon = glyph('pen');
+export const WrenchIcon = glyph('wrench');
+export const HammerIcon = glyph('hammer');

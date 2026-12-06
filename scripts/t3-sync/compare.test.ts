@@ -139,6 +139,12 @@ describe('compareRegistry', () => {
     const r = compareRegistry(SCOPE.registries[0]!, FILES['web/keys.ts']!, [{ file: 'p/keys.ts', text: '"chat.new" "sprout.dock"' }]);
     expect(r).toEqual({ name: 'Keys', upstream: 'web/keys.ts', portedIn: ['p/keys.ts'], missing: ['thread.stop'], extra: ['sprout.dock'], skipped: [{ id: 'terminal.new', reason: 'no shell' }] });
   });
+
+  test('a list written anew here is read in its own words', () => {
+    const registry = { ...SCOPE.registries[0]!, ours: { files: ['p/keys.ts'], pattern: /key: '([a-z.]+)'/g } };
+    const r = compareRegistry(registry, FILES['web/keys.ts']!, [{ file: 'p/keys.ts', text: "key: 'chat.new' \"thread.stop\"" }]);
+    expect(r).toMatchObject({ portedIn: ['p/keys.ts'], missing: ['thread.stop'], extra: [] });
+  });
 });
 
 describe('whatMoved', () => {

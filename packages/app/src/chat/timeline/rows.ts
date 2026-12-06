@@ -7,6 +7,7 @@
  * is plain data a test can read.
  */
 import { lastFailure, openTurn, type Conversation, type Entry, type EntryOf } from '../state/conversation.ts';
+import { deriveActiveWork, isWorkSource, LIVE_ACTIVITY_ROW_ID, workGroupRows, type WorkSource, type WorkTimelineRow } from './work-rows.ts';
 import type { PendingSend } from '../thread/chat-view.logic.ts';
 import { compactionLine, type CompactionLine } from './compaction.ts';
 import { deriveTurnFolds, groupEntriesByTurn, terminalReplyIndex, type TurnFold } from './turn-folds.ts';
@@ -41,15 +42,14 @@ export type TimelineRow =
       /** The person stopped the turn this reply ends. */
       readonly stopped: boolean;
     }
-  | { readonly kind: 'reasoning'; readonly id: string; readonly text: string; readonly live: boolean }
-  | { readonly kind: 'work'; readonly id: string; readonly entry: EntryOf<'tool'> }
+  | WorkTimelineRow
   | { readonly kind: 'ask'; readonly id: string; readonly entry: EntryOf<'ask'> }
   | { readonly kind: 'turn-fold'; readonly id: string; readonly turn: string; readonly at: string; readonly label: string; readonly expanded: boolean }
   | ({ readonly kind: 'context-compaction'; readonly id: string; readonly at: string } & CompactionLine)
   /** The head of the turn at work: where its fold will be once it ends. */
   | { readonly kind: 'working'; readonly id: string; readonly since: string | null }
-  /** Sprout is at work and nothing on the page shows it: no reply arriving, no tool running. */
-  | { readonly kind: 'thinking'; readonly id: string }
+  /** Sprout is at work and nothing on the page shows it: no reply arriving, no tool running. After a step that failed, it opens that step's group. */
+  | { readonly kind: 'thinking'; readonly id: string; readonly groupId?: string; readonly expanded?: boolean }
   | { readonly kind: 'failure'; readonly id: string; readonly text: string };
 
 export type TimelineRowOf<K extends TimelineRow['kind']> = Extract<TimelineRow, { readonly kind: K }>;
@@ -57,7 +57,7 @@ export type UserMessageRow = Extract<TimelineRow, { readonly role: 'user' }>;
 export type AssistantMessageRow = Extract<TimelineRow, { readonly role: 'assistant' }>;
 
 export const WORKING_ROW_ID = 'working-indicator-row';
-export const LIVE_ACTIVITY_ROW_ID = 'live-activity-row';
+export { LIVE_ACTIVITY_ROW_ID };
 
 export interface TimelineRowsInput {
   readonly conversation: Conversation | undefined;
@@ -65,13 +65,15 @@ export interface TimelineRowsInput {
   readonly pending?: readonly PendingSend[];
   /** The folded turns the reader opened. */
   readonly expandedTurns?: ReadonlySet<string>;
+  /** The groups of steps the reader opened. */
+  readonly expandedWorkGroups?: ReadonlySet<string>;
 }
 
 const isOwnUserMessage = (row: TimelineRow | undefined): row is UserMessageRow => row?.kind === 'message' && row.role === 'user';
 
 const userRow = (id: string, text: string, at: string | null, delivery: Delivery): UserMessageRow => ({ kind: 'message', role: 'user', id, text, at, delivery, groupedWithPrevious: false, groupedWithNext: false });
 
-export function deriveTimelineRows({ conversation, pending = [], expandedTurns }: TimelineRowsInput): TimelineRow[] {
+export function deriveTimelineRows({ conversation, pending = [], expandedTurns, expandedWorkGroups }: TimelineRowsInput): TimelineRow[] {
   const rows: TimelineRow[] = [];
   if (conversation) {
     const { entries } = conversation;
@@ -87,7 +89,10 @@ export function deriveTimelineRows({ conversation, pending = [], expandedTurns }
     const activeAnchorId = active ? groups.find((group) => group.turn === active.id)?.entries[0]?.id : undefined;
     const workingRow: TimelineRow = { kind: 'working', id: WORKING_ROW_ID, since: active?.startedAt ?? null };
 
-    const rowOf = (entry: Entry): TimelineRow | null => {
+    const activeWork = deriveActiveWork(entries, active?.id, expandedWorkGroups);
+    let showsActivity = activeWork.showsActivity;
+
+    const rowOf = (entry: Exclude<Entry, WorkSource>): TimelineRow | null => {
       switch (entry.kind) {
         case 'message':
           return userRow(entry.id, entry.text, entry.at, 'sent');
@@ -98,10 +103,6 @@ export function deriveTimelineRows({ conversation, pending = [], expandedTurns }
           const showMeta = ended !== undefined && terminalReplyIds.has(entry.id);
           return { kind: 'message', role: 'assistant', id: entry.id, text: entry.text, at: (showMeta ? ended?.at : undefined) ?? entry.at, streaming: !ended && entry === last, showMeta, stopped: showMeta && ended?.outcome === 'stopped' };
         }
-        case 'thinking':
-          return { kind: 'reasoning', id: entry.id, text: entry.text, live: !turns.get(entry.turn)?.ended && entry === last };
-        case 'tool':
-          return { kind: 'work', id: entry.id, entry };
         case 'ask':
           return { kind: 'ask', id: entry.id, entry };
         case 'compacted':
@@ -109,19 +110,40 @@ export function deriveTimelineRows({ conversation, pending = [], expandedTurns }
       }
     };
 
-    for (const entry of entries) {
+    /** The steps that follow this one in its turn, on the same side of its fold, and are not the live group's. */
+    const groupFrom = (index: number, first: WorkSource): WorkSource[] => {
+      const group = [first];
+      for (let next = entries[index + group.length]; isWorkSource(next) && next.turn === first.turn && !activeWork.entryIds.has(next.id) && foldOf.get(next.id) === foldOf.get(first.id); next = entries[index + group.length]) group.push(next);
+      return group;
+    };
+
+    for (let index = 0; index < entries.length; index += 1) {
+      const entry = entries[index] as Entry;
       if (entry.id === activeAnchorId) rows.push(workingRow);
+      if (entry.id === activeWork.placementId) rows.push(...activeWork.rows);
       const fold = folds.get(entry.id);
       if (fold) rows.push({ kind: 'turn-fold', id: `turn-fold:${fold.turn}`, turn: fold.turn, at: fold.at, label: fold.label, expanded: expandedTurns?.has(fold.turn) ?? false });
+      if (activeWork.entryIds.has(entry.id)) continue;
       const hiddenBy = foldOf.get(entry.id);
-      if (hiddenBy && !expandedTurns?.has(hiddenBy.turn)) continue;
+      const hidden = hiddenBy !== undefined && !expandedTurns?.has(hiddenBy.turn);
+      if (isWorkSource(entry)) {
+        const group = groupFrom(index, entry);
+        index += group.length - 1;
+        if (hidden) continue;
+        const work = workGroupRows(group, active?.id, last, expandedWorkGroups);
+        rows.push(...work.rows);
+        showsActivity ||= work.showsActivity;
+        continue;
+      }
+      if (hidden) continue;
       const row = rowOf(entry);
       if (row) rows.push(row);
     }
 
     // A turn that has shown nothing yet, or a message its turn has not started on, still says Sprout is at work.
     if (working && activeAnchorId === undefined && (active !== undefined || last === undefined || last.kind === 'message')) rows.push(workingRow);
-    if (active && !activityShows(last, active.id)) rows.push({ kind: 'thinking', id: LIVE_ACTIVITY_ROW_ID });
+    if (active && activeWork.failed) rows.push({ kind: 'thinking', id: LIVE_ACTIVITY_ROW_ID, groupId: activeWork.failed.groupId, expanded: activeWork.failed.expanded }, ...activeWork.failed.rows);
+    else if (active && !showsActivity && !activityShows(last, active.id)) rows.push({ kind: 'thinking', id: LIVE_ACTIVITY_ROW_ID });
 
     const failure = lastFailure(conversation);
     if (failure !== undefined) rows.push({ kind: 'failure', id: `failure:${conversation.turns[conversation.turns.length - 1]?.id ?? ''}`, text: failure });
@@ -137,11 +159,10 @@ export function deriveTimelineRows({ conversation, pending = [], expandedTurns }
   });
 }
 
-/** Whether the turn's newest row already shows Sprout at work: a reply or a thought arriving, a tool running, a question waiting. */
+/** Whether the turn's newest row already shows Sprout at work, apart from its steps: a reply arriving, a question waiting. */
 function activityShows(last: Entry | undefined, turn: string): boolean {
   if (!last) return false;
-  if (last.kind === 'text' || last.kind === 'thinking') return last.turn === turn;
-  if (last.kind === 'tool') return last.ended === undefined;
+  if (last.kind === 'text') return last.turn === turn;
   if (last.kind === 'ask') return last.answer === undefined;
   return false;
 }
@@ -154,9 +175,11 @@ function sameFields(a: object, b: object, same: (x: unknown, y: unknown) => bool
   return mine.length === theirs.size && mine.every(([key, value]) => theirs.has(key) && same(value, theirs.get(key)));
 }
 
-/** Two rows that say the same thing: every field equal, a field that is a small record equal field by field. */
+const sameList = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((item, index) => Object.is(item, b[index]));
+
+/** Two rows that say the same thing: every field equal, a field that is a small record equal field by field, a list equal item by item. */
 function sameRow(a: TimelineRow, b: TimelineRow): boolean {
-  return sameFields(a, b, (x, y) => x === y || (isRecord(x) && isRecord(y) && sameFields(x, y, Object.is)));
+  return sameFields(a, b, (x, y) => x === y || (Array.isArray(x) && Array.isArray(y) ? sameList(x, y) : isRecord(x) && isRecord(y) && sameFields(x, y, Object.is)));
 }
 
 /**

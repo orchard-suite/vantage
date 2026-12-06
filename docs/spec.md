@@ -1596,7 +1596,15 @@ export interface IndexTarget {
   while it streams, with its code in color. HTML written in an answer shows
   as its text, a picture from another site is not loaded and stands as a
   link, and a link that would run a script is only words. A selection
-  copied from an answer keeps its Markdown. A version Sprout saves names the
+  copied from an answer keeps its Markdown. What Sprout did on the way to
+  an answer shows as steps: its thoughts and its tool calls, each one line
+  in plain words ("Read shop/till", "Changed shop/till"). While a turn
+  works, one row names the newest step under the newest thought. A
+  finished run of steps folds to a line that sums it up ("Read 3 things
+  and changed 1 thing") and marks a failure. A press opens a run to every
+  step, and a step to what the tool was given and what it answered. A tool
+  from another server reads as that server's name and its own, and counts
+  as an integration used. A version Sprout saves names the
   conversation that asked for it. A person deletes one conversation or all of theirs; the daily
   clean-up deletes what is untouched longer than an admin keeps (90 days
   unless set, `/api/sprout/retention`). Sprout runs on the organization's
