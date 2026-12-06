@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.9.0](https://github.com/orchard-suite/vantage/compare/v5.8.6...v5.9.0) (2026-12-06)
+
+### Features
+
+* **vantage:** a roadmap gives its room to its items ([4e1b928](https://github.com/orchard-suite/vantage/commit/4e1b928086792ef8e598a0c5fa2555ba142eb2de))
+
+### Bug Fixes
+
+* **vantage:** the room's classes stop styling roadmaps ([945f412](https://github.com/orchard-suite/vantage/commit/945f41229fc7781f48a7ae7490a616890178b992))
+
 ## [5.8.6](https://github.com/orchard-suite/vantage/compare/v5.8.5...v5.8.6) (2026-12-06)
 
 ### Bug Fixes
