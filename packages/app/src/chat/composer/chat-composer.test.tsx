@@ -179,6 +179,18 @@ describe('the message box', () => {
     expect(box().value).toBe('And the dock');
   });
 
+  test('the other way of sending, from an empty box while Sprout answers, sends the first queued message now', () => {
+    const { seen, redraw } = mount({ conversation: working() });
+    expect(key('Enter', { metaKey: true, ctrlKey: true })).toBe(false);
+    expect(seen.queueKeys).toEqual(['steer false']);
+    // Plain Enter on an empty box sends nothing and steers nothing.
+    key('Enter');
+    redraw(conversation());
+    key('Enter', { metaKey: true, ctrlKey: true });
+    expect(seen.queueKeys).toEqual(['steer false']);
+    expect(seen.sends).toEqual([]);
+  });
+
   test('Alt and Arrow Up at the start of the box opens the last queued message', () => {
     const { seen } = mount({ conversation: working() });
     type('mine');

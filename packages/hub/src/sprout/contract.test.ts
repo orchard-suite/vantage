@@ -7,6 +7,9 @@ const TOKENS = { input: 1, output: 2, cacheRead: 3, cacheWrite: 4 };
 const EVERY: readonly EventBody[] = [
   { kind: 'sent', id: 'msg_1', text: 'hello', page: { href: '/w/shop', title: 'Shop' } },
   { kind: 'queued', id: 'msg_2', text: 'later' },
+  { kind: 'queued', id: 'msg_3', text: 'anew', fresh: true },
+  { kind: 'sent', id: 'msg_3', text: 'anew', fresh: true },
+  { kind: 'sent', id: 'msg_4', text: 'Fix the orders page', resumes: 'trn_1' },
   { kind: 'queue.edited', id: 'msg_2', text: 'sooner' },
   { kind: 'queue.dropped', id: 'msg_2' },
   { kind: 'queue.ahead', id: 'msg_2' },
@@ -28,6 +31,7 @@ const EVERY: readonly EventBody[] = [
   { kind: 'turn.moved', turn: 'trn_1', why: 'stopping' },
   { kind: 'turn.moved', turn: 'trn_1', why: 'lost' },
   { kind: 'turn.ended', turn: 'trn_1', outcome: 'done', model: 'claude-test', tokens: TOKENS, costUsd: 0.01, ms: 900 },
+  { kind: 'turn.ended', turn: 'trn_3', outcome: 'failed', model: 'claude-test', tokens: TOKENS, costUsd: 0, ms: 900, error: 'Cut.', resumable: true },
   { kind: 'turn.ended', turn: 'trn_2', outcome: 'stopped', model: 'claude-test', tokens: TOKENS, costUsd: 2.1, ms: 900, error: 'Stopped.', limit: 'cost' },
   { kind: 'state', state: 'waiting' },
   { kind: 'model', model: 'claude-test' },
@@ -61,6 +65,9 @@ describe('the stream contract', () => {
     expect(parseEvent(wire({ kind: 'act.settled', act: 'a', outcome: 'maybe', text: '' }))).toBeUndefined();
     expect(parseEvent(wire({ kind: 'todos', turn: 't', todos: [{ content: 'x', status: 'later', activeForm: 'x' }] }))).toBeUndefined();
     expect(parseEvent(wire({ kind: 'sent', id: 'm', text: 'hi', page: { href: '/' } }))).toBeUndefined();
+    expect(parseEvent(wire({ kind: 'sent', id: 'm', text: 'hi', fresh: false }))).toBeUndefined();
+    expect(parseEvent(wire({ kind: 'sent', id: 'm', text: 'hi', resumes: 3 }))).toBeUndefined();
+    expect(parseEvent(wire({ kind: 'turn.ended', turn: 't', outcome: 'failed', model: 'm', tokens: TOKENS, costUsd: 0, ms: 1, resumable: false }))).toBeUndefined();
   });
 });
 

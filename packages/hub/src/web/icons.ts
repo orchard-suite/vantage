@@ -49,6 +49,7 @@ export const PATHS = {
   /** A ticket that came from Jira (VAN-3076): two diamonds, one inside the other. */
   jira: 'M8 1.5 14.5 8 8 14.5 1.5 8ZM8 5.2 10.8 8 8 10.8 5.2 8Z',
   lock: 'M4 7.5h8v6H4ZM5.5 7.5V5a2.5 2.5 0 0 1 5 0v2.5',
+  eraser: 'M5.5 13.5 2.6 10.6a1.2 1.2 0 0 1 0-1.7l6.3-6.3a1.2 1.2 0 0 1 1.7 0l2.8 2.8a1.2 1.2 0 0 1 0 1.7L7.4 13.5ZM13.5 13.5H5.5M4.5 7.5l4.5 4.5',
   /** The rail and the grammar's mark tiles (VAN-5017). */
   desk: 'M2.5 9h2.7l1 1.7h3.6l1-1.7h2.7M3.7 3.5h8.6l1.2 5.5v3.5a.7.7 0 0 1-.7.7H3.2a.7.7 0 0 1-.7-.7V9Z',
   floor: 'M3.5 5.5h9v7a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1ZM8 5.5V3.5M8 2.2h.01M6.3 8.8v.4M9.7 8.8v.4',

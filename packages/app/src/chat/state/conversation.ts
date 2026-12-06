@@ -14,7 +14,8 @@ interface Placed {
 
 /** One row of the conversation, in the order it happened. */
 export type Entry =
-  | (Placed & { readonly kind: 'message'; readonly text: string; readonly page?: PageRef })
+  /** `fresh`: it began a new session, which sees nothing said before it. `resumes`: the person pressed Resume on that turn, and wrote nothing. */
+  | (Placed & { readonly kind: 'message'; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string })
   | (Placed & { readonly kind: 'text'; readonly turn: string; readonly text: string })
   | (Placed & { readonly kind: 'thinking'; readonly turn: string; readonly text: string })
   | (Placed & { readonly kind: 'tool'; readonly turn: string; readonly name: string; readonly input: unknown; readonly parent?: string; readonly ended?: { readonly at: string; readonly output: string; readonly error: boolean } })
@@ -32,7 +33,7 @@ export interface Turn {
   readonly id: string;
   readonly model: string;
   readonly startedAt: string;
-  readonly ended?: { readonly at: string; readonly outcome: TurnOutcome; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string; readonly limit?: TurnLimit };
+  readonly ended?: { readonly at: string; readonly outcome: TurnOutcome; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string; readonly limit?: TurnLimit; readonly resumable?: true };
 }
 
 /** A message written while Sprout worked: it waits, and may still be edited or dropped. */
@@ -41,6 +42,8 @@ export interface Queued {
   readonly text: string;
   readonly at: string;
   readonly page?: PageRef;
+  /** It begins a new session when its turn takes it. */
+  readonly fresh?: true;
   /** The hub said it waits for a turn to start: every slot is taken, or its person runs as many turns as one may. */
   readonly waits?: 'slots' | 'person';
 }
@@ -105,9 +108,9 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
   const at = { seq: e.seq };
   switch (e.kind) {
     case 'sent':
-      return { ...c, ...at, queue: without(c.queue, e.id), entries: [...c.entries, { kind: 'message', id: e.id, seq: e.seq, at: e.at, text: e.text, ...(e.page ? { page: e.page } : {}) }] };
+      return { ...c, ...at, queue: without(c.queue, e.id), entries: [...c.entries, { kind: 'message', id: e.id, seq: e.seq, at: e.at, text: e.text, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}), ...(e.resumes ? { resumes: e.resumes } : {}) }] };
     case 'queued':
-      return { ...c, ...at, queue: [...without(c.queue, e.id), { id: e.id, text: e.text, at: e.at, ...(e.page ? { page: e.page } : {}) }] };
+      return { ...c, ...at, queue: [...without(c.queue, e.id), { id: e.id, text: e.text, at: e.at, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}) }] };
     case 'queue.edited':
       return { ...c, ...at, queue: swapLast(c.queue, (q) => q.id === e.id, (q) => ({ ...q, text: e.text })) };
     case 'queue.dropped':
@@ -146,7 +149,7 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
     case 'turn.moved':
       return { ...c, ...at, entries: [...c.entries, { kind: 'moved', id: `moved:${e.seq}`, seq: e.seq, at: e.at, turn: e.turn, why: e.why }] };
     case 'turn.ended':
-      return { ...c, ...at, turns: swapLast(c.turns, (t) => t.id === e.turn, (t) => ({ ...t, ended: { at: e.at, outcome: e.outcome, tokens: e.tokens, costUsd: e.costUsd, ms: e.ms, ...(e.error ? { error: e.error } : {}), ...(e.limit ? { limit: e.limit } : {}) } })) };
+      return { ...c, ...at, turns: swapLast(c.turns, (t) => t.id === e.turn, (t) => ({ ...t, ended: { at: e.at, outcome: e.outcome, tokens: e.tokens, costUsd: e.costUsd, ms: e.ms, ...(e.error ? { error: e.error } : {}), ...(e.limit ? { limit: e.limit } : {}), ...(e.resumable ? { resumable: true } : {}) } })) };
     case 'state':
       return { ...c, ...at, state: e.state };
     case 'model':
@@ -170,6 +173,11 @@ export function lastLimit(c: Conversation): TurnLimit | undefined {
 }
 
 /** Why the last turn failed, in the hub's words, while nothing came after it. */
+/** Whether Resume can go on with the last turn: the hub cut it short, and nothing came after it. */
+export function canResume(c: Conversation | undefined): boolean {
+  return c !== undefined && c.state !== 'working' && c.queue.length === 0 && c.turns[c.turns.length - 1]?.ended?.resumable === true;
+}
+
 export function lastFailure(c: Conversation): string | undefined {
   const last = c.turns[c.turns.length - 1];
   return last?.ended?.outcome === 'failed' ? (last.ended.error ?? 'Sprout could not finish its answer.') : undefined;

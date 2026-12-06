@@ -80,10 +80,13 @@ export type ActOutcome = 'sent' | 'cancelled' | 'failed';
 
 /** One fact about a conversation, in the order it happened. */
 export type EventBody =
-  /** A message the person wrote, now taken into the conversation. */
-  | { readonly kind: 'sent'; readonly id: string; readonly text: string; readonly page?: PageRef }
+  /**
+   * A message the person wrote, now taken into the conversation. `fresh`: its turn began a new session, which sees nothing said before it.
+   * `resumes`: the person pressed Resume on the turn it names, which the hub had cut short, and wrote nothing; its text is that turn's message.
+   */
+  | { readonly kind: 'sent'; readonly id: string; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string }
   /** A message the person wrote while Sprout worked; it waits, and may be edited or dropped until taken. */
-  | { readonly kind: 'queued'; readonly id: string; readonly text: string; readonly page?: PageRef }
+  | { readonly kind: 'queued'; readonly id: string; readonly text: string; readonly page?: PageRef; readonly fresh?: true }
   | { readonly kind: 'queue.edited'; readonly id: string; readonly text: string }
   | { readonly kind: 'queue.dropped'; readonly id: string }
   /** The person sent a waiting message now: it goes ahead of the rest that wait. */
@@ -120,6 +123,8 @@ export type EventBody =
       readonly error?: string;
       /** Set when a limit cut the turn short. A turn that summed up at its limit is `done`; one the hub had to stop is `stopped`. */
       readonly limit?: TurnLimit;
+      /** The hub cut the turn short before it ended by itself, so Resume goes on with it. */
+      readonly resumable?: true;
     }
   | { readonly kind: 'state'; readonly state: ConversationState }
   | { readonly kind: 'model'; readonly model: string }
@@ -135,8 +140,9 @@ export type Send =
   /**
    * A message, with the page it was written on and the device's time zone, so Sprout knows the day where the person is.
    * With `now`, it does not wait its turn: the answer Sprout is giving stops, and this message is the next one taken.
+   * With `fresh`, its turn begins a new session: Sprout no longer sees what was said before it, which stays on the page.
    */
-  | { readonly type: 'send'; readonly text: string; readonly page?: PageRef | undefined; readonly zone?: string | undefined; readonly now?: boolean | undefined }
+  | { readonly type: 'send'; readonly text: string; readonly page?: PageRef | undefined; readonly zone?: string | undefined; readonly now?: boolean | undefined; readonly fresh?: boolean | undefined }
   /** Stops the answer under way; `force` lets Claude Code go when a stop did not end it. */
   | { readonly type: 'stop'; readonly force?: boolean | undefined }
   | { readonly type: 'answer'; readonly ask: string; readonly answer: Answer }
@@ -146,6 +152,8 @@ export type Send =
   | { readonly type: 'queue.drop'; readonly id: string }
   /** A message that waits goes now: the answer Sprout is giving stops, and this message is the next one taken. */
   | { readonly type: 'queue.now'; readonly id: string }
+  /** Goes on with the conversation's last turn, which the hub cut short (`resumable`), ahead of what waits. */
+  | { readonly type: 'resume' }
   | { readonly type: 'model'; readonly model: string }
   | { readonly type: 'mode'; readonly mode: ConversationMode };
 
@@ -264,7 +272,7 @@ function bodyFits(o: Fields): boolean {
   switch (o['kind']) {
     case 'sent':
     case 'queued':
-      return str(o, 'id') && str(o, 'text') && isPage(o['page']);
+      return str(o, 'id') && str(o, 'text') && isPage(o['page']) && (o['fresh'] === undefined || o['fresh'] === true) && (o['kind'] === 'queued' || optStr(o, 'resumes'));
     case 'queue.edited':
       return str(o, 'id') && str(o, 'text');
     case 'queue.dropped':
@@ -300,7 +308,7 @@ function bodyFits(o: Fields): boolean {
     case 'turn.moved':
       return str(o, 'turn') && (o['why'] === 'stopping' || o['why'] === 'lost');
     case 'turn.ended':
-      return str(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error') && (o['limit'] === undefined || ['steps', 'cost', 'allowance'].includes(String(o['limit'])));
+      return str(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error') && (o['limit'] === undefined || ['steps', 'cost', 'allowance'].includes(String(o['limit']))) && (o['resumable'] === undefined || o['resumable'] === true);
     case 'state':
       return ['working', 'waiting', 'done', 'failed'].includes(String(o['state']));
     case 'model':

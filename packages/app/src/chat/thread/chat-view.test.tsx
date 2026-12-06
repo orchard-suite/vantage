@@ -5,6 +5,7 @@ import type { ConversationSummary, Send } from '../../../../hub/src/sprout/contr
 import { page, settle } from '../testing/page.ts';
 import { events, fakeConversations } from '../testing/stream.ts';
 import { createDraftStore } from '../composer/draft-store.ts';
+import { createFreshSessionArms } from '../composer/fresh-session.ts';
 import { ToastProvider } from '../ui/toast.tsx';
 import { ChatView, type ChatApi } from './chat-view.tsx';
 
@@ -39,7 +40,7 @@ function hub(): Hub {
       return summary({ id: `c${++made}` });
     },
     send: async (id: string, what: Send) => {
-      calls.push(`${what.type} ${id}${what.type === 'send' ? ` ${what.text}${what.now ? ' now' : ''}` : ''}`);
+      calls.push(`${what.type} ${id}${what.type === 'send' ? ` ${what.text}${what.now ? ' now' : ''}${what.fresh ? ' fresh' : ''}` : ''}`);
       if (what.type === 'send') zones.push(what.zone);
       if (h.hold === null && h.refuse === null) return { id: 'm1' };
       await new Promise<void>((release) => (h.hold = release));
@@ -57,6 +58,7 @@ function mount(over: { id?: string | null; summary?: ConversationSummary; config
   const h = hub();
   const moves: string[] = [];
   const drafts = createDraftStore();
+  const freshArms = createFreshSessionArms();
   let id = over.id ?? null;
   const draw = () => (
     <ToastProvider>
@@ -77,6 +79,7 @@ function mount(over: { id?: string | null; summary?: ConversationSummary; config
         api={h}
         from={f.conversations}
         drafts={drafts}
+        freshArms={freshArms}
       />
     </ToastProvider>
   );
@@ -253,6 +256,65 @@ describe('the chat page', () => {
     await settle(FRAME);
     expect(page().queryByText('And the dock')).toBeNull();
     expect(page().queryByRole('region', { name: /queued/ })).toBeNull();
+  });
+
+  test('/clear arms a fresh session for the next message, which the notice can take back; on a new chat it only empties the box', async () => {
+    const { f, h, show } = mount({ id: 'c1' });
+    f.last().sends(...events([{ kind: 'sent', id: 'm0', text: 'Draw the shop' }, { kind: 'state', state: 'done' }]));
+    await settle(FRAME);
+    type('/clear');
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    expect(box().value).toBe('');
+    expect(page().getByText('Your next message starts a fresh session')).not.toBeNull();
+    fireEvent.click(page().getByRole('button', { name: 'Keep the current session' }));
+    expect(page().queryByText('Your next message starts a fresh session')).toBeNull();
+
+    type('/clear ');
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    type('Start over');
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    await settle(FRAME);
+    expect(h.calls).toEqual(['send c1 Start over fresh']);
+    expect(page().queryByText('Your next message starts a fresh session')).toBeNull();
+
+    // The conversation marks where the new session began.
+    f.last().sends(...events([{ kind: 'sent', id: 'm1', text: 'Start over', fresh: true }], 3));
+    await settle(FRAME);
+    expect(page().getByRole('separator', { name: 'New session' })).not.toBeNull();
+
+    show(null);
+    type('/clear');
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    await settle(FRAME);
+    expect(box().value).toBe('');
+    expect(h.calls).toEqual(['send c1 Start over fresh']);
+    expect(page().queryByText('Your next message starts a fresh session')).toBeNull();
+  });
+
+  test('a turn the hub cut short offers Resume from an empty box, and the conversation marks where it went on', async () => {
+    const { f, h } = mount({ id: 'c1' });
+    const cut = { kind: 'turn.ended', turn: 't1', outcome: 'failed', model: 'harbor-large', tokens: { input: 1, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 1, error: 'The hub restarted too many times while this turn ran. Resume goes on with it.' } as const;
+    f.last().sends(...events([{ kind: 'sent', id: 'm1', text: 'Draw the shop' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }, cut, { kind: 'state', state: 'failed' }]));
+    await settle(FRAME);
+    // A turn that ended by itself offers nothing to resume.
+    expect(page().queryByRole('button', { name: 'Resume conversation' })).toBeNull();
+
+    f.last().sends(...events([{ kind: 'sent', id: 'm2', text: 'Draw the dock' }, { kind: 'turn.started', turn: 't2', model: 'harbor-large' }, { ...cut, turn: 't2', resumable: true }, { kind: 'state', state: 'failed' }], 5));
+    await settle(FRAME);
+    fireEvent.click(page().getByRole('button', { name: 'Resume conversation' }));
+    await settle(FRAME);
+    expect(h.calls).toEqual(['resume c1']);
+
+    // Enter on the empty box resumes too, once the first press is answered.
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    await settle(FRAME);
+    expect(h.calls).toEqual(['resume c1', 'resume c1']);
+
+    f.last().sends(...events([{ kind: 'sent', id: 'm3', text: 'Draw the dock', resumes: 't2' }, { kind: 'state', state: 'working' }], 9));
+    await settle(FRAME);
+    expect(page().getByRole('separator', { name: 'Resumed' })).not.toBeNull();
+    expect(page().getAllByText('Draw the dock')).toHaveLength(1);
+    expect(page().queryByRole('button', { name: 'Resume conversation' })).toBeNull();
   });
 
   test('a dropped connection says so over the message box until it is back', async () => {

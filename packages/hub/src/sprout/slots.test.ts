@@ -15,7 +15,7 @@ async function person(ctx: AppContext, subject: string): Promise<Owner> {
 /** A conversation with one message that has waited `seconds`. */
 async function waiting(ctx: AppContext, owner: Owner, seconds: number, scheduled = false): Promise<string> {
   const c = await createConversation(ctx.db, owner, '');
-  const id = await enqueue(ctx.db, c.id, 'hello', undefined, scheduled);
+  const id = await enqueue(ctx.db, c.id, 'hello', { scheduled });
   await ctx.db.query('update sprout_queue set created_at = now() - make_interval(secs => $2::double precision) where id = $1', [id, seconds]);
   return c.id;
 }

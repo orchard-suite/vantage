@@ -24,7 +24,7 @@ describe('a conversation running a turn', () => {
         say(done(0.01, 100, 20));
       },
     ]);
-    await enqueue(r.ctx.db, r.row.id, 'Find the orders', { href: '/w/shop', title: 'Shop' });
+    await enqueue(r.ctx.db, r.row.id, 'Find the orders', { page: { href: '/w/shop', title: 'Shop' } });
     await r.run.pump();
     await r.until(ended(1));
     const es = await r.events();
@@ -63,6 +63,25 @@ describe('a conversation running a turn', () => {
     expect(r.claude.received.length).toBe(2);
     // Only the first message names the conversation.
     expect(es.filter((e) => e.kind === 'titled').length).toBe(1);
+    await r.run.close();
+    await r.ctx.db.close();
+  });
+
+  test('a message sent after the session was cleared begins a new session, which forgets the old transcript and counts its cost from nothing', async () => {
+    const r = await rig([async ({ say }) => say(done(0.01)), async ({ say }) => say(done(0.02))]);
+    await enqueue(r.ctx.db, r.row.id, 'one', undefined);
+    await r.run.pump();
+    await r.until(ended(1));
+    await r.ctx.db.query("insert into sprout_transcripts (session_id, subpath, project_key, uuid, entry) values ($1, '', 'p', 'u1', '{}')", [TEST_SESSION]);
+    await enqueue(r.ctx.db, r.row.id, 'two', { fresh: true });
+    await r.run.pump();
+    const es = await r.until(ended(2));
+    expect(es.filter((e) => e.kind === 'queued' || e.kind === 'sent').map((e) => ('fresh' in e ? `${e.kind} fresh` : e.kind))).toEqual(['queued', 'sent', 'queued fresh', 'sent fresh']);
+    expect(r.claude.starts.map((s) => s.resume)).toEqual([undefined, undefined]);
+    expect(r.claude.closes).toBe(1);
+    expect(es.filter((e) => e.kind === 'turn.ended').map((e) => (e.kind === 'turn.ended' ? e.costUsd : 0))).toEqual([0.01, 0.02]);
+    expect(await r.ctx.db.query('select 1 from sprout_transcripts where session_id = $1', [TEST_SESSION])).toEqual([]);
+    expect((await ownConversation(r.ctx.db, r.owner, r.row.id)).session_id).toBe(TEST_SESSION);
     await r.run.close();
     await r.ctx.db.close();
   });
@@ -279,7 +298,7 @@ describe('a conversation running a turn', () => {
 
     // The person cancels it, then writes again: Sprout reads what became of it before their words, once.
     await r.ctx.db.query("update sprout_acts set state = 'cancelled' where id = $1", [act]);
-    await enqueue(r.ctx.db, r.row.id, 'What now?', { href: '/w/shop', title: 'Shop' });
+    await enqueue(r.ctx.db, r.row.id, 'What now?', { page: { href: '/w/shop', title: 'Shop' } });
     await r.run.pump();
     await r.until(ended(2));
     expect(r.claude.received[1]).toBe('[On the page "Shop" (/w/shop)]\n\n[Since your last turn, of the acts that waited for the person\'s Send:\n- "Publish the shop map": the person cancelled it. It did not go. Do not make it again unless they ask.]\n\nWhat now?');

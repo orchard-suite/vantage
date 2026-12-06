@@ -53,3 +53,4 @@ export const PlanIcon = glyph('road');
 export const ActIcon = glyph('wrench');
 export const LockIcon = glyph('lock');
 export const ClockIcon = glyph('clock');
+export const EraserIcon = glyph('eraser');
