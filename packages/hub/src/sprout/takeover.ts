@@ -17,7 +17,7 @@ export const HAND_MS = 15_000;
 const LISTED = 30;
 const INPUT_CHARS = 300;
 
-export const TOO_MANY_MOVES = 'The hub restarted too many times while this turn ran. Send it again.';
+export const TOO_MANY_MOVES = 'The hub restarted too many times while this turn ran. Resume goes on with it.';
 
 export interface Begun {
   /** Whether the turn's start was written. */

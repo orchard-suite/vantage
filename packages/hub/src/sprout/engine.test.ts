@@ -84,7 +84,7 @@ describe('Sprout on several copies of the hub', () => {
     await engine.start();
     const received = (n: number) => until(async () => claude.received, (r) => r.length === n);
     // The chat sent the device's zone, and the person's days follow their device.
-    await enqueue(ctx.db, c.id, 'What day is it?', { href: '/w/shop', title: 'Shop' }, false, 'Asia/Tokyo');
+    await enqueue(ctx.db, c.id, 'What day is it?', { page: { href: '/w/shop', title: 'Shop' }, zone: 'Asia/Tokyo' });
     const first = (await received(1))[0]!.split('\n');
     expect(claude.starts[0]?.person).toMatchObject({ name: 'ana', standing: 'Answer in French.' });
     expect(first[0]).toMatch(/^\[\w+day, \w+ \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M \S+ \(Asia\/Tokyo\)\]$/);

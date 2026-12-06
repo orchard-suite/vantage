@@ -151,6 +151,10 @@ export interface Waiting {
   readonly handed: boolean;
   /** What the turn had spent when its copy was last heard from. */
   readonly spent: Spent | null;
+  /** The person cleared the session before this message: its turn begins a new one. */
+  readonly fresh: boolean;
+  /** The turn the hub cut short that this message's turn goes on with, when the person pressed Resume. */
+  readonly resumes: string | null;
 }
 
 /**
@@ -158,10 +162,25 @@ export interface Waiting {
  * schedule sent is let in after every person's own. One sent `ahead` is taken
  * before the rest of its conversation that wait.
  */
-export async function enqueue(db: Db, conversationId: string, text: string, page: PageRef | undefined, scheduled = false, zone?: string, ahead = false): Promise<string> {
+/** How a message joins the line. */
+export interface Enqueue {
+  /** The page it was written on. */
+  readonly page?: PageRef | undefined;
+  /** A repeating prompt sent it, not its person at the keyboard. */
+  readonly scheduled?: boolean;
+  /** The time zone of the device it was written on. */
+  readonly zone?: string | undefined;
+  /** It goes ahead of the rest that wait. */
+  readonly ahead?: boolean;
+  /** Its turn begins a new session. */
+  readonly fresh?: boolean;
+}
+
+export async function enqueue(db: Db, conversationId: string, text: string, o: Enqueue = {}): Promise<string> {
   const id = `msg_${randomId()}`;
-  await db.query('insert into sprout_queue (id, conversation_id, text, page, scheduled, zone, ahead) values ($1, $2, $3, $4, $5, $6, case when $7 then now() end)', [id, conversationId, text, page ? JSON.stringify(page) : null, scheduled, zone ?? null, ahead]);
-  await append(db, conversationId, [{ kind: 'queued', id, text, ...(page ? { page } : {}) }, ...(ahead ? [{ kind: 'queue.ahead' as const, id }] : [])]);
+  const { page, scheduled = false, zone, ahead = false, fresh = false } = o;
+  await db.query('insert into sprout_queue (id, conversation_id, text, page, scheduled, zone, ahead, fresh) values ($1, $2, $3, $4, $5, $6, case when $7 then now() end, $8)', [id, conversationId, text, page ? JSON.stringify(page) : null, scheduled, zone ?? null, ahead, fresh]);
+  await append(db, conversationId, [{ kind: 'queued', id, text, ...(page ? { page } : {}), ...(fresh ? { fresh: true as const } : {}) }, ...(ahead ? [{ kind: 'queue.ahead' as const, id }] : [])]);
   await db.notify(SPROUT_WORK_CHANNEL, conversationId);
   return id;
 }
@@ -185,7 +204,7 @@ export async function takeNext(db: Db, conversationId: string, runner: string): 
         order by (q.state = 'taken') desc, q.ahead nulls last, q.created_at limit 1 for update of q skip locked)
      update sprout_queue q set state = 'taken', turn = coalesce(q.turn, $3), moves = q.moves + (pick.state = 'taken')::int, handed = false
        from pick where q.id = pick.id
-     returning q.id, q.text, q.page, q.zone, extract(epoch from now() - q.created_at)::float8 as waited, q.turn, q.moves, pick.handed, q.spent`,
+     returning q.id, q.text, q.page, q.zone, extract(epoch from now() - q.created_at)::float8 as waited, q.turn, q.moves, pick.handed, q.spent, q.fresh, q.resumes`,
     [conversationId, runner, `trn_${randomId()}`],
   );
 }
@@ -254,6 +273,50 @@ export async function releaseLease(db: Db, conversationId: string, runner: strin
 /** Names the Claude Code session the conversation's runner opened. */
 export async function setSession(db: Db, conversationId: string, sessionId: string, runner: string): Promise<void> {
   await db.query('update sprout_conversations set session_id = $2 where id = $1 and runner = $3 and session_id is distinct from $2', [conversationId, sessionId, runner]);
+}
+
+/**
+ * The person pressed Resume: the conversation's last turn, which the hub cut
+ * short, goes on in a new turn, ahead of anything that waits. Its message is
+ * sent again as it was; the person wrote nothing, so it is never queued for
+ * them to see. Answers the message, or nothing when the last turn is not one
+ * to go on with: it ended by itself, a message came after it, or one is
+ * already on its way.
+ */
+export async function resumeTurn(db: Db, conversationId: string): Promise<string | undefined> {
+  return db.transaction(async (tx) => {
+    const [c] = await tx.query<{ state: string }>('select state from sprout_conversations where id = $1 for update', [conversationId]);
+    if (!c || c.state === 'working') return undefined;
+    const [last] = await tx.query<{ turn: string; resumable: boolean }>(
+      `select body->>'turn' as turn, coalesce((body->>'resumable')::boolean, false) as resumable from sprout_events
+        where conversation_id = $1 and body->>'kind' in ('turn.ended', 'sent') order by seq desc limit 1`,
+      [conversationId],
+    );
+    if (!last?.resumable) return undefined;
+    const waiting = await tx.query("select 1 from sprout_queue where conversation_id = $1 and state in ('queued', 'taken')", [conversationId]);
+    if (waiting.length > 0) return undefined;
+    const [m] = await tx.query<{ text: string; page: PageRef | null; zone: string | null }>('select text, page, zone from sprout_queue where conversation_id = $1 and turn = $2', [conversationId, last.turn]);
+    if (!m) return undefined;
+    const id = `msg_${randomId()}`;
+    await tx.query("insert into sprout_queue (id, conversation_id, text, page, zone, ahead, resumes) values ($1, $2, $3, $4, $5, now(), $6)", [id, conversationId, m.text, m.page ? JSON.stringify(m.page) : null, m.zone, last.turn]);
+    await tx.notify(SPROUT_WORK_CHANNEL, conversationId);
+    return id;
+  });
+}
+
+/**
+ * The person cleared the session: the next turn begins a new one, and Claude
+ * Code's transcript of the old one goes, since nothing resumes it again.
+ * Only the copy that holds the conversation clears it.
+ */
+export async function clearSession(db: Db, conversationId: string, runner: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const old = await tx.query<{ session_id: string | null }>(
+      'update sprout_conversations c set session_id = null from (select id, session_id from sprout_conversations where id = $1 and runner = $2 for update) o where c.id = o.id returning o.session_id',
+      [conversationId, runner],
+    );
+    await forgetSessions(tx, old);
+  });
 }
 
 /** Deletes a person's conversations, with their Claude Code transcripts; all of them when `ids` is absent. */

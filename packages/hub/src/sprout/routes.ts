@@ -22,7 +22,7 @@ import { sproutConfigured } from './credential.ts';
 import { knownZone } from '../prefs/model.ts';
 import { settleAct } from './acts.ts';
 import type { SproutEngine } from './engine.ts';
-import { aheadQueued, append, createConversation, deleteConversations, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, summaryOf, type Owner } from './store.ts';
+import { aheadQueued, append, createConversation, deleteConversations, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, resumeTurn, summaryOf, type Owner } from './store.ts';
 
 /** Events one read of the history sends at most before it reads again. */
 const PAGE = 500;
@@ -34,13 +34,14 @@ const Page = z.object({ href: z.string().min(1).max(2000), title: z.string().max
 const Text = z.string().transform(trimMessageText).pipe(z.string().min(1).max(MESSAGE_MAX_CHARS));
 
 export const SendSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('send'), text: Text, page: Page.optional(), zone: z.string().max(64).optional(), now: z.boolean().optional() }),
+  z.object({ type: z.literal('send'), text: Text, page: Page.optional(), zone: z.string().max(64).optional(), now: z.boolean().optional(), fresh: z.boolean().optional() }),
   z.object({ type: z.literal('stop'), force: z.boolean().optional() }),
   z.object({ type: z.literal('answer'), ask: z.string().min(1).max(200), answer: z.object({ answers: z.record(z.string().max(500), z.string().max(2000)).optional(), allow: z.boolean().optional(), note: z.string().max(2000).optional() }) }),
   z.object({ type: z.literal('act'), act: z.string().min(1).max(100), send: z.boolean() }),
   z.object({ type: z.literal('queue.edit'), id: z.string().min(1).max(100), text: Text }),
   z.object({ type: z.literal('queue.drop'), id: z.string().min(1).max(100) }),
   z.object({ type: z.literal('queue.now'), id: z.string().min(1).max(100) }),
+  z.object({ type: z.literal('resume') }),
   z.object({ type: z.literal('model'), model: z.string().max(100) }),
   z.object({ type: z.literal('mode'), mode: z.enum(['default', 'plan']) }),
 ]) satisfies z.ZodType<Send>;
@@ -136,7 +137,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
       case 'send': {
         if (!sproutConfigured(ctx.config)) throw new HttpError(409, 'Sprout is not set up on this hub: it has no model credential');
         // A zone the hub does not know is left out, never a reason to refuse the message.
-        const id = await enqueue(ctx.db, row.id, s.text, s.page, false, s.zone && knownZone(s.zone) ? s.zone : undefined, s.now === true);
+        const id = await enqueue(ctx.db, row.id, s.text, { page: s.page, zone: s.zone && knownZone(s.zone) ? s.zone : undefined, ahead: s.now === true, fresh: s.fresh === true });
         // Sent now, it does not wait for the answer under way: that one stops, unless it is already this message's own.
         if (s.now) await engine.control(row.id, { kind: 'stop', unless: id });
         wake(row.id);
@@ -165,6 +166,12 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
         await engine.control(row.id, { kind: 'stop', unless: s.id });
         wake(row.id);
         return c.json({ ok: true }, 202);
+      case 'resume': {
+        const id = await resumeTurn(ctx.db, row.id);
+        if (id === undefined) throw new HttpError(409, 'there is nothing to resume: the last turn ended by itself, or a message came after it');
+        wake(row.id);
+        return c.json({ id }, 202);
+      }
       case 'model':
         await append(ctx.db, row.id, [{ kind: 'model', model: s.model }]);
         await engine.control(row.id, { kind: 'model', model: s.model });

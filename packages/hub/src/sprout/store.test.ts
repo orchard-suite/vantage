@@ -89,7 +89,7 @@ describe("a person's conversations", () => {
     const ctx = await testContext();
     const ana = await person(ctx, 'ana');
     const c = await createConversation(ctx.db, ana, '');
-    const one = await enqueue(ctx.db, c.id, 'first', { href: '/w/shop', title: 'Shop' }, false, 'Asia/Tokyo');
+    const one = await enqueue(ctx.db, c.id, 'first', { page: { href: '/w/shop', title: 'Shop' }, zone: 'Asia/Tokyo' });
     const two = await enqueue(ctx.db, c.id, 'second', undefined);
     const three = await enqueue(ctx.db, c.id, 'third', undefined);
     expect(await editQueued(ctx.db, c.id, two, 'second, better')).toBe(true);
@@ -117,7 +117,7 @@ describe("a person's conversations", () => {
     const one = await enqueue(ctx.db, c.id, 'first', undefined);
     const two = await enqueue(ctx.db, c.id, 'second', undefined);
     const three = await enqueue(ctx.db, c.id, 'third', undefined);
-    const now = await enqueue(ctx.db, c.id, 'now', undefined, false, undefined, true);
+    const now = await enqueue(ctx.db, c.id, 'now', { ahead: true });
     await runBy(ctx, c.id, 'a');
     // A turn already under way is still taken up first: sending ahead never takes a turn's place.
     expect(await takeNext(ctx.db, c.id, 'a')).toMatchObject({ id: now });

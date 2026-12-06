@@ -142,6 +142,8 @@ describe("Sprout's routes", () => {
     expect((await h.call(ANA, path, 'POST', { type: 'queue.edit', id, text: 'Draw the shop, big' })).status).toBe(200);
     expect((await h.call(ANA, path, 'POST', { type: 'queue.drop', id })).status).toBe(200);
     expect((await h.call(ANA, path, 'POST', { type: 'queue.edit', id, text: 'again' })).status).toBe(409);
+    // No turn was cut short, so there is nothing to resume.
+    expect((await h.call(ANA, path, 'POST', { type: 'resume' })).status).toBe(409);
     expect((await h.call(ANA, path, 'POST', { type: 'stop' })).status).toBe(202);
     expect((await h.call(ANA, path, 'POST', { type: 'stop', force: true })).status).toBe(202);
     expect((await h.call(ANA, path, 'POST', { type: 'answer', ask: 'a1', answer: { answers: { 'Which?': 'North' } } })).status).toBe(202);

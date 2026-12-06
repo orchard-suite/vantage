@@ -51,6 +51,10 @@ export type TimelineRow =
   | ({ readonly kind: 'context-compaction'; readonly id: string; readonly at: string } & CompactionLine)
   /** Where the hub's engine was replaced under the turn: what Sprout did about it, in one line. */
   | { readonly kind: 'turn-moved'; readonly id: string; readonly at: string; readonly label: string }
+  /** Where the person cleared the session: Sprout sees nothing above it. */
+  | { readonly kind: 'fresh-session'; readonly id: string; readonly at: string }
+  /** Where the person pressed Resume on a turn the hub cut short: the turn that goes on with it follows. */
+  | { readonly kind: 'resumed'; readonly id: string; readonly at: string }
   /** The head of the turn at work: where its fold will be once it ends. */
   | { readonly kind: 'working'; readonly id: string; readonly since: string | null }
   /** Sprout is at work and nothing on the page shows it: no reply arriving, no tool running. After a step that failed, it opens that step's group. */
@@ -100,7 +104,7 @@ export function deriveTimelineRows({ conversation, pending = [], expandedTurns, 
     const rowOf = (entry: Exclude<Entry, WorkSource>): TimelineRow | null => {
       switch (entry.kind) {
         case 'message':
-          return userRow(entry.id, entry.text, entry.at, 'sent');
+          return entry.resumes ? { kind: 'resumed', id: entry.id, at: entry.at } : userRow(entry.id, entry.text, entry.at, 'sent');
         case 'text': {
           const ended = turns.get(entry.turn)?.ended;
           // A reply that ended with nothing in it says nothing.
@@ -145,6 +149,7 @@ export function deriveTimelineRows({ conversation, pending = [], expandedTurns, 
         continue;
       }
       if (hidden) continue;
+      if (entry.kind === 'message' && entry.fresh) rows.push({ kind: 'fresh-session', id: `fresh-session:${entry.id}`, at: entry.at });
       const row = rowOf(entry);
       if (row) rows.push(row);
     }

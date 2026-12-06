@@ -8,7 +8,7 @@
  * sends.
  */
 import { memo, useEffect, useState, type MouseEvent, type PointerEventHandler, type ReactNode } from 'react';
-import { CheckIcon, QueueIcon, SendNowIcon } from '../ui/icons.tsx';
+import { CheckIcon, PlayIcon, QueueIcon, SendNowIcon } from '../ui/icons.tsx';
 import { cn } from '../ui/cn.ts';
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
 import { Spinner } from '../ui/spinner.tsx';
@@ -34,6 +34,9 @@ export interface ComposerPrimaryActionsProps {
   readonly hasSendableContent: boolean;
   readonly preserveComposerFocusOnPointerDown?: boolean;
   readonly isEditingQueuedMessage?: boolean;
+  /** The last turn was cut short and can go on: an empty box offers Resume in place of Send. */
+  readonly canResume?: boolean;
+  readonly onResume?: () => void;
   /** The click, and whether it asked for the other way. */
   readonly onSubmitMessage?: (event: MouseEvent<HTMLButtonElement>, alternate: boolean) => void;
   readonly onInterrupt: () => void;
@@ -111,6 +114,8 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   hasSendableContent,
   preserveComposerFocusOnPointerDown = false,
   isEditingQueuedMessage = false,
+  canResume = false,
+  onResume,
   onSubmitMessage,
   onInterrupt,
 }: ComposerPrimaryActionsProps) {
@@ -132,7 +137,8 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     );
   }
 
-  const submitLabel = isEditingQueuedMessage ? 'Update queued message' : mode === 'queue' ? 'Queue message' : mode === 'now' ? 'Send now' : 'Submit message';
+  const showResume = canResume && !hasSendableContent && !isEditingQueuedMessage;
+  const submitLabel = showResume ? 'Resume conversation' : isEditingQueuedMessage ? 'Update queued message' : mode === 'queue' ? 'Queue message' : mode === 'now' ? 'Send now' : 'Submit message';
   const submitStatus = sendDisabledReason ?? (isSendBusy ? (isEditingQueuedMessage ? 'Updating queued message' : 'Submitting message') : null);
   const modifier = isMac() ? '⌘' : 'Ctrl';
   const dispatchTooltip = alternateAction === 'queue' ? `Click to send now, ${modifier}-click to queue` : `Click to queue, ${modifier}-click to send now`;
@@ -148,14 +154,17 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
           event.preventDefault();
           return;
         }
-        onSubmitMessage?.(event, isMac() ? event.metaKey : event.ctrlKey);
+        if (showResume) onResume?.();
+        else onSubmitMessage?.(event, isMac() ? event.metaKey : event.ctrlKey);
       }}
-      disabled={isSendBusy || isSendDisabled || !hasSendableContent}
+      disabled={isSendBusy || isSendDisabled || (!hasSendableContent && !showResume)}
       aria-label={submitStatus ?? submitLabel}
       aria-busy={isSendBusy || undefined}
     >
       {isSendBusy ? (
         <Spinner size="sm" aria-hidden="true" />
+      ) : showResume ? (
+        <PlayIcon className="size-4" />
       ) : isEditingQueuedMessage ? (
         <CheckIcon className="size-4" />
       ) : mode === 'queue' ? (

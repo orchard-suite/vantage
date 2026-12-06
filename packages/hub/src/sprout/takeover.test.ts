@@ -3,7 +3,7 @@ import type { PermissionResult } from '@anthropic-ai/claude-agent-sdk';
 import type { ConversationEvent } from './contract.ts';
 import type { Spent } from './meter.ts';
 import { ended, kinds, rig, type Copy } from './run-rig.ts';
-import { append, enqueue, ownConversation } from './store.ts';
+import { append, enqueue, ownConversation, resumeTurn } from './store.ts';
 import { TOO_MANY_MOVES } from './takeover.ts';
 import { answer, blockStart, done, failed, messageStart, TEST_SESSION, textDelta, toolResult, until } from './testing.ts';
 
@@ -89,7 +89,7 @@ describe('a turn that outlives its engine copy', () => {
         await new Promise(() => undefined);
       },
     ]);
-    await enqueue(r.ctx.db, r.row.id, 'Fix the orders page', { href: '/w/shop', title: 'Shop' });
+    await enqueue(r.ctx.db, r.row.id, 'Fix the orders page', { page: { href: '/w/shop', title: 'Shop' } });
     await r.run.pump();
     await r.until((es) => es.some((e) => e.kind === 'tool.started'));
     const spent = await until(
@@ -180,6 +180,38 @@ describe('a turn that outlives its engine copy', () => {
     expect(r.claude.starts).toEqual([]);
     expect(await r.message()).toMatchObject({ state: 'done', moves: 3 });
     expect((await ownConversation(r.ctx.db, r.owner, r.row.id)).state).toBe('failed');
+    await r.run.close();
+    await r.ctx.db.close();
+  });
+
+  test('Resume goes on with a turn the hub cut short: once, in a new turn told what the cut one had done', async () => {
+    const r = await rig([async ({ say }) => say(done(0.01))]);
+    const id = await enqueue(r.ctx.db, r.row.id, 'Fix the orders page', { page: { href: '/w/shop', title: 'Shop' } });
+    await r.ctx.db.query("update sprout_queue set state = 'taken', turn = 'trn_old', moves = 2 where id = $1", [id]);
+    await append(r.ctx.db, r.row.id, [
+      { kind: 'sent', id, text: 'Fix the orders page' },
+      { kind: 'turn.started', turn: 'trn_old', model: '' },
+      { kind: 'tool.started', turn: 'trn_old', call: 'c1', name: 'mcp__vantage__vantage_patch', input: { address: 'shop/orders' } },
+      { kind: 'state', state: 'working' },
+    ]);
+    // A turn still at work, or one that ended by itself, has nothing to resume.
+    expect(await resumeTurn(r.ctx.db, r.row.id)).toBeUndefined();
+    await r.run.pump();
+    expect((await r.until(ended(1))).find((e) => e.kind === 'turn.ended')).toMatchObject({ turn: 'trn_old', outcome: 'failed', resumable: true });
+
+    const again = await resumeTurn(r.ctx.db, r.row.id);
+    expect(again).toBeString();
+    // A second press while the first is on its way resumes nothing more.
+    expect(await resumeTurn(r.ctx.db, r.row.id)).toBeUndefined();
+    await r.run.pump();
+    const es = await r.until(ended(2));
+    const resumed = es.filter((e) => e.kind === 'sent' || e.kind === 'queued').at(-1);
+    expect(resumed).toMatchObject({ kind: 'sent', id: again, text: 'Fix the orders page', page: { href: '/w/shop', title: 'Shop' }, resumes: 'trn_old' });
+    expect(es.filter((e) => e.kind === 'queued').map((e) => e.kind === 'queued' && e.id)).toEqual([id]);
+    expect(r.claude.received[0]).toContain('Answer the message again from its start');
+    expect(r.claude.received[0]).toContain('- mcp__vantage__vantage_patch {"address":"shop/orders"}');
+    expect(es.findLast((e) => e.kind === 'turn.ended')).toMatchObject({ outcome: 'done' });
+    expect(await resumeTurn(r.ctx.db, r.row.id)).toBeUndefined();
     await r.run.close();
     await r.ctx.db.close();
   });

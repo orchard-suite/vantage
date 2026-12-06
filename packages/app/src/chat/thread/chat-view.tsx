@@ -19,7 +19,7 @@ import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { ThreadActivityAnnouncer } from '../announce/thread-activity-announcer.tsx';
 import { threadActivitySnapshot } from '../announce/thread-activity-announcement.ts';
 import { deleteConversation, renameConversation, sendOn, startConversation } from '../state/api.ts';
-import type { Queued } from '../state/conversation.ts';
+import { canResume, type Queued } from '../state/conversation.ts';
 import { conversations, useConversation, type Conversations } from '../state/store.ts';
 import { MessagesTimeline, type MessagesTimelineHandle } from '../timeline/messages-timeline.tsx';
 import { forgetTimelinePosition } from '../timeline/timeline-scroll-anchoring.ts';
@@ -31,6 +31,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '
 import { toastManager } from '../ui/toast.tsx';
 import { ChatComposer, type ChatComposerHandle } from '../composer/chat-composer.tsx';
 import { composerDrafts, type DraftStore } from '../composer/draft-store.ts';
+import { freshSessionArms, freshSessionBannerItem, isClearComposerCommand, useFreshSessionArmed, type FreshSessionArms } from '../composer/fresh-session.ts';
 import type { PageScrollKeys } from '../composer/prompt-editor.tsx';
 import { queuedEdits as sharedQueuedEdits, useQueuedEdit, type QueuedEdits } from '../composer/queued-edit.ts';
 import { QueuedRunsControl, type QueuedRunsControlHandle } from '../composer/queued-runs-control.tsx';
@@ -68,6 +69,8 @@ export interface ChatViewProps {
   readonly drafts?: DraftStore;
   /** The queued message each conversation has open in the box. */
   readonly queuedEdits?: QueuedEdits;
+  /** The conversations whose next message starts a fresh session. */
+  readonly freshArms?: FreshSessionArms;
 }
 
 /** The new chat's key among the conversations' ids. */
@@ -92,7 +95,7 @@ function useSameSends(next: readonly PendingSend[]): readonly PendingSend[] {
 
 const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');
 
-export function ChatView({ conversationId, summary, configured, onOpen, onNew, api = hubApi, from = conversations, drafts = composerDrafts, queuedEdits = sharedQueuedEdits }: ChatViewProps) {
+export function ChatView({ conversationId, summary, configured, onOpen, onNew, api = hubApi, from = conversations, drafts = composerDrafts, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms }: ChatViewProps) {
   // A conversation this view started is shown at once, before the host has moved to it.
   const [promoted, setPromoted] = useState<ConversationSummary | null>(null);
   if (promoted !== null && conversationId !== null) setPromoted(null);
@@ -144,6 +147,9 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   const mode = shown === null ? newMode : (conversation?.mode ?? known?.mode ?? 'default');
   const activity = useMemo(() => threadActivitySnapshot(conversation), [conversation]);
   const title = conversation?.title || known?.title || NEW_TITLE;
+  // Only a conversation with something said in it has a session to clear.
+  const freshAvailable = shown !== null && (conversation?.entries.some((e) => e.kind === 'message') ?? false);
+  const freshArmed = useFreshSessionArmed(key, freshArms) && freshAvailable;
 
   // A send the conversation now shows is no longer this view's to draw.
   const mine = pending.filter((p) => p.conversation === shown).length;
@@ -186,6 +192,14 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
       void queued.save(said, now && isWorking);
       return true;
     }
+    if (isClearComposerCommand(said)) {
+      // On a conversation with nothing said yet there is nothing to clear: the command only empties the box.
+      if (freshAvailable) freshArms.arm(key);
+      drafts.clear(key);
+      return true;
+    }
+    // Read once: an arm made while this send is on its way belongs to the next message.
+    const arm = freshAvailable ? freshArms.read(key) : undefined;
     const sendKey = `send-${++sends.current}`;
     const from0 = shown;
     const wasNew = isNewChatState;
@@ -222,7 +236,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
             setNewMode('default');
           }
         }
-        const answer = await api.send(on, { type: 'send', text: said, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(now ? { now: true } : {}) });
+        const answer = await api.send(on, { type: 'send', text: said, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(now ? { now: true } : {}), ...(arm !== undefined ? { fresh: true } : {}) });
+        if (arm !== undefined) freshArms.disarm(on, arm);
         if (answer.id !== undefined) setPending((all) => all.map((p) => (p.key === sendKey ? { ...p, id: answer.id! } : p)));
       } catch (error) {
         const at = on ?? NEW;
@@ -250,6 +265,25 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
     if (shown === null) return Promise.resolve();
     return api.send(shown, { type: what, id }).catch((error: unknown) => toastManager.add({ type: 'error', title: what === 'queue.now' ? 'Could not send queued message' : 'Could not remove queued message', description: words(error) }));
   });
+
+  // A Resume on its way is not offered again, so a second press sends nothing.
+  const [resuming, setResuming] = useState<string | null>(null);
+  const resumable = shown !== null && canResume(conversation) && resuming !== shown;
+  const resume = useStableCallback((): void => {
+    if (shown === null) return;
+    const on = shown;
+    setResuming(on);
+    api.send(on, { type: 'resume' }).then(
+      () => setResuming((r) => (r === on ? null : r)),
+      (error: unknown) => {
+        setResuming((r) => (r === on ? null : r));
+        toastManager.add({ type: 'error', title: 'Could not resume the conversation', description: words(error) });
+      },
+    );
+  });
+
+  const keepSession = useStableCallback(() => freshArms.disarm(key));
+  const notices = useMemo(() => (freshArmed && queued.editingId === null ? [freshSessionBannerItem(keepSession)] : undefined), [freshArmed, queued.editingId, keepSession]);
 
   const sendQueuedNow = useStableCallback((id: string) => queueAct('queue.now', id));
   const removeQueued = useStableCallback((id: string) => queueAct('queue.drop', id));
@@ -350,6 +384,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
                       editingQueued={queued.editingId !== null}
                       onSteerQueued={(repeat) => queueControl.current?.steerNext(repeat) ?? false}
                       onEditLatestQueued={(repeat) => queueControl.current?.editLatest(repeat) ?? false}
+                      {...(notices ? { notices } : {})}
+                      onResume={resumable ? resume : undefined}
                     />
                   </div>
                 </div>

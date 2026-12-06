@@ -17,7 +17,7 @@ import { SharedTooltipProvider } from '../ui/shared-tooltip.tsx';
 import { FailureRow, WorkingRow } from './activity-rows.tsx';
 import { AssistantMessageRow } from './assistant-message-row.tsx';
 import { ContextCompactionRow } from './compaction-row.tsx';
-import { TurnMovedRow } from './moved-row.tsx';
+import { FreshSessionRow, ResumedRow, TurnMovedRow } from './lifecycle-rows.tsx';
 import { HeldActCtx, HeldActRow, type OnAct } from './held-act-row.tsx';
 import { deriveTimelineRows, keepUnchangedRows, type TimelineRow } from './rows.ts';
 import { AskRow } from './stand-in-rows.tsx';
@@ -121,6 +121,10 @@ function content(row: TimelineRow, onToggleTurnFold: (turn: string) => void): Re
       return <ContextCompactionRow row={row} />;
     case 'turn-moved':
       return <TurnMovedRow row={row} />;
+    case 'fresh-session':
+      return <FreshSessionRow />;
+    case 'resumed':
+      return <ResumedRow />;
     case 'working':
       return <WorkingRow row={row} />;
     case 'thinking':

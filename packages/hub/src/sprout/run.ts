@@ -21,7 +21,7 @@ import { Inbox, questionsOf, userMessage } from './inbox.ts';
 import { titleFrom, type From, type Person } from './instructions.ts';
 import { TurnMeter, type Spent, type TurnBudget } from './meter.ts';
 import type { Door, Held, Session, StartSession } from './session.ts';
-import { append, finishMessage, handMessage, holdsLease, keepSpent, LeaseLost, setSession, takeNext, type ConversationRow } from './store.ts';
+import { append, clearSession, finishMessage, handMessage, holdsLease, keepSpent, LeaseLost, setSession, takeNext, type ConversationRow } from './store.ts';
 import { didWork, HAND_MS, MAX_MOVES, resumeText, TOO_MANY_MOVES, turnSoFar } from './takeover.ts';
 import { TurnReader } from './translate.ts';
 import { recordTurn } from './usage.ts';
@@ -152,10 +152,14 @@ export class ConversationRun {
       // A turn another copy began and left, when it got as far as writing its start.
       const begun = next.moves > 0 ? await turnSoFar(ctx.db, this.id, turn) : undefined;
       const moved = begun?.started ? begun : undefined;
+      // The person cleared the session: this turn begins a new one, and the warm one goes.
+      if (next.fresh && !moved) await this.clear();
+      // The person pressed Resume: Sprout is told what the turn the hub cut short had done.
+      const cut = next.resumes !== null && !moved ? await turnSoFar(ctx.db, this.id, next.resumes) : undefined;
       const head: EventBody[] = [];
       if (!moved) {
         if (next.moves === 0) ctx.metrics.sproutQueueTime.record(Math.max(0, next.waited));
-        head.push({ kind: 'sent', id: next.id, text: next.text, ...(next.page ? { page: next.page } : {}) });
+        head.push({ kind: 'sent', id: next.id, text: next.text, ...(next.page ? { page: next.page } : {}), ...(next.fresh ? { fresh: true as const } : {}), ...(next.resumes !== null ? { resumes: next.resumes } : {}) });
         if (!this.titled) {
           this.titled = true;
           head.push({ kind: 'titled', title: titleFrom(next.text) });
@@ -177,7 +181,7 @@ export class ConversationRun {
       this.calls = this.before?.calls ?? 0;
       if (next.moves > MAX_MOVES) {
         ctx.metrics.sproutCut.add(1);
-        await this.fail(TOO_MANY_MOVES);
+        await this.fail(TOO_MANY_MOVES, true);
         return true;
       }
       const allowed = await this.deps.allow();
@@ -205,7 +209,7 @@ export class ConversationRun {
       }
       // How the acts that waited ended goes to Sprout with the person's own words, once.
       const told = await untoldActs(ctx.db, this.id);
-      const text = moved ? resumeText(next.text, next.handed, moved) : next.text;
+      const text = moved ? resumeText(next.text, next.handed, moved) : cut ? resumeText(next.text, false, cut) : next.text;
       const said = told ? `${told}\n\n${text}` : text;
       // A turn handed over goes on in Sprout's own memory of it; any other message says where it was written from.
       this.inbox?.push(userMessage(moved && next.handed ? said : this.deps.words(said, next)));
@@ -298,6 +302,14 @@ export class ConversationRun {
     this.drop();
     this.deps.closed(this.id);
     this.leave();
+  }
+
+  /** Lets the session go and forgets it, so the next turn begins a new one that sees nothing said before. */
+  private async clear(): Promise<void> {
+    this.drop();
+    await clearSession(this.deps.ctx.db, this.id, this.deps.runner);
+    this.row = { ...this.row, session_id: null };
+    this.cost = 0;
   }
 
   private async open(): Promise<void> {
@@ -418,8 +430,9 @@ export class ConversationRun {
     await this.close();
   }
 
-  private async fail(error: string): Promise<void> {
-    await this.endTurn({ outcome: 'failed', error });
+  /** The turn ends as failed; `resumable` when the hub cut it short and Resume can go on with it. */
+  private async fail(error: string, resumable = false): Promise<void> {
+    await this.endTurn({ outcome: 'failed', error, resumable });
     this.drop();
     this.rest();
   }
@@ -433,7 +446,7 @@ export class ConversationRun {
     this.deps.ended(this.id);
   }
 
-  private async endTurn(end: { outcome: TurnOutcome; tokens?: Tokens; costUsd?: number; error?: string }): Promise<void> {
+  private async endTurn(end: { outcome: TurnOutcome; tokens?: Tokens; costUsd?: number; error?: string; resumable?: boolean }): Promise<void> {
     const reader = this.reader;
     if (!reader) return;
     this.reader = undefined;
@@ -458,7 +471,7 @@ export class ConversationRun {
     // The turn's end and its message's are one write: a turn is never both ended and still to take up.
     const kept = await this.write(
       [
-        { kind: 'turn.ended', turn: reader.turn, outcome: end.outcome, model, tokens, costUsd, ms, ...(end.error !== undefined ? { error: end.error } : {}), ...(limit ? { limit } : {}) },
+        { kind: 'turn.ended', turn: reader.turn, outcome: end.outcome, model, tokens, costUsd, ms, ...(end.error !== undefined ? { error: end.error } : {}), ...(limit ? { limit } : {}), ...(end.resumable ? { resumable: true as const } : {}) },
         { kind: 'state', state: end.outcome === 'failed' ? 'failed' : waits ? 'waiting' : 'done' },
       ],
       (tx) => finishMessage(tx, message),
