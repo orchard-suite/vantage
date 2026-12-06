@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.5.0](https://github.com/orchard-suite/vantage/compare/v5.4.0...v5.5.0) (2026-12-06)
+
+### Features
+
+* **vantage:** sprout's queue from t3 code ([00b0c7f](https://github.com/orchard-suite/vantage/commit/00b0c7f3fc746db4b478a7aabed5f4859c50c434))
+
 ## [5.4.0](https://github.com/orchard-suite/vantage/compare/v5.3.0...v5.4.0) (2026-12-06)
 
 ### Features
