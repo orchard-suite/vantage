@@ -4687,9 +4687,12 @@ again only when something changed.
    - **Not shown:** any line open. Say which line, and what is missing.
 5. For each owner with an item done, file one proposal in the kind whose
    base is `proposal` (`GET /kinds`), owned by that owner: title
-   `Close <n> shipped items`, a short body, and a `proposal` block
-   whose reason names the items not shown and what each lacks, and whose
-   changes are one `report` per item done (guide#delegations-and-proposals).
+   `Close <n> shipped items`, and a `body` whose text is a short
+   paragraph and then a fenced `proposal` block (three backticks and
+   the word `proposal`), whose reason names the items not shown and what
+   each lacks, and whose changes are one `report` per item done
+   (guide#delegations-and-proposals). The block lives in the body's text,
+   never as a key of its own.
    An owner with nothing done gets no proposal.
 6. End with a summary: how many it checked, how many it proposed to
    close, and each proposal's link.
