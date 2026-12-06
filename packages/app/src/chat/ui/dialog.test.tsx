@@ -1,4 +1,4 @@
-import { withDom } from '../testing/dom.ts';
+import { withDom } from '../../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import { fireEvent, render, waitFor } from '@testing-library/react';
 import { page } from '../testing/page.ts';

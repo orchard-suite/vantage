@@ -1,4 +1,4 @@
-import { withDom } from '../chat/testing/dom.ts';
+import { withDom } from '../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import { page } from '../chat/testing/page.ts';
 import { drawIn } from '../testing/frame.tsx';
