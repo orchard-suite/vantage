@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.8.3](https://github.com/orchard-suite/vantage/compare/v5.8.2...v5.8.3) (2026-12-06)
+
+### Bug Fixes
+
+* **vantage:** an opened path keeps its way back ([9e13761](https://github.com/orchard-suite/vantage/commit/9e13761481f015a8f14046b7fca896acf5c8e262))
+
 ## [5.8.2](https://github.com/orchard-suite/vantage/compare/v5.8.1...v5.8.2) (2026-12-06)
 
 ### Bug Fixes
