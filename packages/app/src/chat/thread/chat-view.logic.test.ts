@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { emptyConversation, fold } from '../state/conversation.ts';
 import { events } from '../testing/stream.ts';
-import { isAtEnd, messageIds, resolveNewChatState, unsettledSends, type PendingSend } from './chat-view.logic.ts';
+import { messageIds, resolveNewChatState, unsettledSends, type PendingSend } from './chat-view.logic.ts';
 
 const NEW = { isNewChat: true, hasTimelineEntries: false, isWorking: false, dockRequested: false };
 
@@ -41,13 +41,5 @@ describe('sends the conversation does not show yet', () => {
     const all = [sent({ key: 'a', conversation: null }), sent({ key: 'b', conversation: 'c2' })];
     expect(unsettledSends(all, null, undefined).map((p) => p.key)).toEqual(['a']);
     expect(unsettledSends(all, 'c1', held)).toEqual([]);
-  });
-});
-
-describe('the end of the conversation', () => {
-  test('a reader within a few pixels of it is at it', () => {
-    expect(isAtEnd({ scrollTop: 400, scrollHeight: 1000, clientHeight: 600 })).toBe(true);
-    expect(isAtEnd({ scrollTop: 380, scrollHeight: 1000, clientHeight: 600 })).toBe(true);
-    expect(isAtEnd({ scrollTop: 300, scrollHeight: 1000, clientHeight: 600 })).toBe(false);
   });
 });

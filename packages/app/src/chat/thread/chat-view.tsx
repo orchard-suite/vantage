@@ -11,15 +11,18 @@
  * questions, and the banners over the message box belong to the features
  * that build them.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { ConversationSummary, Send } from '../../../../hub/src/sprout/contract.ts';
 import { layoutMotion } from '../lib/layout-motion.ts';
 import { observeResize } from '../lib/observe-resize.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
+import { ThreadActivityAnnouncer } from '../announce/thread-activity-announcer.tsx';
+import { threadActivitySnapshot } from '../announce/thread-activity-announcement.ts';
 import { deleteConversation, renameConversation, sendOn, startConversation } from '../state/api.ts';
 import { conversations, useConversation, type Conversations } from '../state/store.ts';
 import { MessagesTimeline, type MessagesTimelineHandle } from '../timeline/messages-timeline.tsx';
+import { forgetTimelinePosition } from '../timeline/timeline-scroll-anchoring.ts';
 import { syncPhase } from '../timeline/status-line.logic.ts';
 import { ThreadSyncStatus } from '../timeline/status-line.tsx';
 import { Button } from '../ui/button.tsx';
@@ -30,7 +33,7 @@ import { ChatHeader } from './chat-header.tsx';
 import { messageIds, resolveNewChatState, unsettledSends, type PendingSend } from './chat-view.logic.ts';
 import { NewChatHeadline } from './new-chat-headline.tsx';
 import { MOBILE_COMPOSER_VIEW_TRANSITION_NAME, MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME, runMobileComposerTransition } from './new-chat-transition.ts';
-import { PlainMessageBox } from './plain-message-box.tsx';
+import { PlainMessageBox, type PageScrollKeys } from './plain-message-box.tsx';
 import { ScrollToEndButton } from './timeline-overlays.tsx';
 import { useDraftHeroLayoutTransition } from './use-new-chat-layout-transition.ts';
 
@@ -67,6 +70,9 @@ const NOT_CONFIGURED = 'Sprout has no model to talk to yet. Whoever runs this hu
 const HERO = 'pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]';
 const DOCKED = 'pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2';
 
+// What a screen reader hears of a turn: how it stands. A person cannot choose more yet.
+const ANNOUNCE = 'status';
+
 const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');
 
 export function ChatView({ conversationId, summary, configured, onOpen, onNew, api = hubApi, from = conversations }: ChatViewProps) {
@@ -84,7 +90,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
   const [pending, setPending] = useState<readonly PendingSend[]>([]);
   const [dockedFor, setDockedFor] = useState<string | null>(null);
-  const [atEnd, setAtEnd] = useState(true);
+  const [showScrollToEnd, setShowScrollToEnd] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [overlayHeight, setOverlayHeight] = useState(0);
   const [motion] = useState(layoutMotion);
@@ -94,6 +100,12 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   const overlay = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const deleteAskedFrom = useRef<HTMLElement | null>(null);
+  // The page keys of the message box move the conversation.
+  const [pageKeys] = useState<PageScrollKeys>(() => ({
+    onKeyDown: (pressed) => timeline.current?.onPageScrollKeyDown(pressed),
+    onKeyUp: (released) => timeline.current?.onPageScrollKeyUp(released),
+    onRelease: () => timeline.current?.onPageScrollRelease(),
+  }));
 
   const text = drafts[key] ?? '';
   const setText = (k: string, value: string): void => setDrafts((d) => ({ ...d, [k]: value }));
@@ -111,6 +123,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   });
   const { transitionGroupRef, composerAnchorRef, captureComposerRect } = useDraftHeroLayoutTransition(isNewChatState, motion.active, motion.durationMs);
   const blocked = configured ? undefined : NOT_CONFIGURED;
+  const activity = useMemo(() => threadActivitySnapshot(conversation), [conversation]);
   const title = conversation?.title || known?.title || NEW_TITLE;
 
   // A send the conversation now shows is no longer this view's to draw.
@@ -151,7 +164,9 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
       },
       { active: motion.active && wasNew, durationMs: motion.durationMs },
     );
-    timeline.current?.scrollToEnd();
+    // A message that starts a turn is framed near the top; one that waits its turn joins the end.
+    if (isWorking) timeline.current?.scrollToEnd();
+    else timeline.current?.anchorNewTurn(sendKey);
     let on = from0;
     void (async () => {
       try {
@@ -190,6 +205,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
     api.remove(id).then(
       () => {
         from.forget(id);
+        forgetTimelinePosition(id);
         started.current.delete(id);
         onNew();
       },
@@ -219,8 +235,9 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
           </Empty>
         ) : (
           <>
-            <MessagesTimeline ref={timeline} conversationId={shown} conversation={conversation} pending={unsettled} loading={held?.loading ?? false} endInset={isNewChatState ? 0 : overlayHeight} hideEmpty={isNewChatState} onIsAtEndChange={setAtEnd} />
-            {!atEnd && !isNewChatState ? <ScrollToEndButton bottom={overlayHeight + 4} onScrollToEnd={() => timeline.current?.scrollToEnd()} /> : null}
+            <MessagesTimeline ref={timeline} conversationId={shown} conversation={conversation} pending={unsettled} loading={held?.loading ?? false} endInset={isNewChatState ? 0 : overlayHeight} hideEmpty={isNewChatState} onShowScrollToEndChange={setShowScrollToEnd} />
+            <ThreadActivityAnnouncer threadKey={shown} {...activity} detailBehind={held?.loading ?? false} level={ANNOUNCE} conversation={undefined} />
+            {showScrollToEnd && !isNewChatState ? <ScrollToEndButton bottom={overlayHeight + 4} onScrollToEnd={() => timeline.current?.scrollToEnd(true)} /> : null}
             <div data-chat-composer-overlay="true" data-new-chat={isNewChatState ? 'true' : undefined} className={isNewChatState ? HERO : DOCKED}>
               <div ref={transitionGroupRef} className="chat-lane w-full">
                 <div ref={overlay} data-chat-composer-stack="true" className="pointer-events-auto relative z-10 mx-auto w-full max-w-(--chat-content-max-width)">
@@ -233,7 +250,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
                   ) : null}
                   <div ref={composerAnchorRef} className={isNewChatState ? 'relative z-10' : 'relative z-10 bg-panel'} style={phone ? { viewTransitionName: MOBILE_COMPOSER_VIEW_TRANSITION_NAME } : undefined}>
                     {sync === null ? null : <ThreadSyncStatus phase={sync} />}
-                    <PlainMessageBox ref={box} value={text} onChange={(value) => setText(key, value)} onSend={send} onStop={stop} working={isWorking} blocked={blocked} roomy={isNewChatState} />
+                    <PlainMessageBox ref={box} pageKeys={pageKeys} value={text} onChange={(value) => setText(key, value)} onSend={send} onStop={stop} working={isWorking} blocked={blocked} roomy={isNewChatState} />
                   </div>
                 </div>
               </div>

@@ -1604,7 +1604,17 @@ export interface IndexTarget {
   and changed 1 thing") and marks a failure. A press opens a run to every
   step, and a step to what the tool was given and what it answered. A tool
   from another server reads as that server's name and its own, and counts
-  as an integration used. A version Sprout saves names the
+  as an integration used. The conversation stays at its newest text while
+  the reader is at its end, and lets go when they scroll away; a button
+  takes them back. A message the reader sends moves to the top of the
+  view and stays there, through the turn's thoughts and tool calls, until
+  what follows it fills the view. A conversation opens where the reader
+  left it, with the folds they had opened. Page Up and Page Down in the
+  message box move the conversation once the box has nowhere to scroll. A
+  screen reader hears how a turn stands ("Working", "Needs your input",
+  "Done", "Failed", "Stopped"); the conversation itself is a named region
+  and not a live one, so an answer is not read out word by word as it
+  streams. A version Sprout saves names the
   conversation that asked for it. A person deletes one conversation or all of theirs; the daily
   clean-up deletes what is untouched longer than an admin keeps (90 days
   unless set, `/api/sprout/retention`). Sprout runs on the organization's

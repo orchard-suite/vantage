@@ -37,7 +37,7 @@ function area(name: string, rows: readonly (readonly [id: string, name: string, 
 export const FEATURES: readonly Feature[] = [
   ...area('Conversation', [
     ['timeline.messages', 'Your messages and the answers, in order, with their times', ['MessagesTimeline*', 'ThreadTimeline*', 'TimelineRowParts*', 'timelineRowContext*', 'useTimelineRows*', 'TimelineUserMessageRow*', 'TimelineAssistantRows*', 'TimelineSystemDivider*', 'UserMessageContextChips*', 'optimisticUserMessages*', 'session-logic.ts', 'userMessage.ts', 'timestampFormat.ts', 'RelativeTime*', 'AgentElapsed*']],
-    ['timeline.follow', 'The view follows new text, holds its place when you scroll up, and comes back where you left', ['useTimelineFollow*', 'timelineScrollAnchoring*', 'timelineScrollTarget*', 'timelineViewport*', 'pageScrollController*', 'useTimelinePositionRestore*', 'work-log/scrollAnchor*', 'ThreadVisitWatermark*']],
+    ['timeline.follow', 'The view follows new text, holds its place when you scroll up, and comes back where you left', ['useTimelineFollow*', 'timelineScrollAnchoring*', 'timelineScrollTarget*', 'timelineViewport*', 'pageScrollController*', 'useTimelinePositionRestore*', 'work-log/scrollAnchor*']],
     ['timeline.minimap', 'A minimap of the conversation to jump by', ['TimelineMinimap*', 'timelineMinimap*']],
     ['timeline.work', 'What the agent is doing: its tool calls, grouped by turn and folded', ['TimelineWorkGroupRows*', 'TimelineWorkEntryRow*', 'TimelineToolActivityIcon*', 'WorkLog*', 'work-log/itemDetail*', 'work-log/presentation*', 'work-log/t3ToolSentences*', 'work-log/threadFeed*', 'work-log/toolPresentation*', 'McpServerIconsContext*']],
     ['timeline.status', 'A line at the end says what the thread is doing now', ['ThreadStatusLine*', 'ThreadNow*']],
@@ -129,7 +129,7 @@ export const FEATURES: readonly Feature[] = [
     ['thread.app-updates', 'The app and its providers update themselves', ['ComposerServerUpdateStatus*', 'useAutoBalanceUpdateBanner*'], NO_HOST],
   ]),
   ...area('Sidebar', [
-    ['sidebar.list', 'The list of threads, with each one\'s state', ['Sidebar.tsx', 'Sidebar.logic*', 'Sidebar.motion*', 'SidebarStageBackdrop*', 'sidebar/SidebarThreadRow*', 'sidebar/SidebarThreadHeader*', 'sidebar/sidebarRowLayout*', 'sidebar/SidebarListMarkers*', 'sidebar/SidebarChrome*', 'sidebar/mainAppLocation*', 'sidebar/routeReveal*', 'sidebar/useThreadIntentPrefetch*', 'ThreadStatusIndicators*']],
+    ['sidebar.list', 'The list of threads, with each one\'s state', ['Sidebar.tsx', 'Sidebar.logic*', 'Sidebar.motion*', 'SidebarStageBackdrop*', 'sidebar/SidebarThreadRow*', 'sidebar/SidebarThreadHeader*', 'sidebar/sidebarRowLayout*', 'sidebar/SidebarListMarkers*', 'sidebar/SidebarChrome*', 'sidebar/mainAppLocation*', 'sidebar/routeReveal*', 'sidebar/useThreadIntentPrefetch*', 'ThreadStatusIndicators*', 'ThreadVisitWatermark*']],
     ['sidebar.select', 'Select several threads, and drag to reorder', ['Sidebar.drag*', 'Sidebar.pointer*', 'Sidebar.shiftGuard*', 'threadSelectionStore*']],
     ['sidebar.snooze', 'Snooze a thread until later', ['Sidebar.snooze*']],
     ['sidebar.hover', 'Hover a thread to see what it is about', ['ThreadHoverCard*']],

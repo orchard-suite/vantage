@@ -242,6 +242,31 @@ describe('the chat page', () => {
     expect(page().queryByRole('status')).toBeNull();
   });
 
+  test('a screen reader hears how a turn stands, and nothing of a conversation it only opened', async () => {
+    // The hub says three events are held: until they are here, nothing is said.
+    const { f } = mount({ id: 'c1', summary: summary({ seq: 3, state: 'working' }) });
+    const heard = (): string | null | undefined => document.querySelector('[data-chat-announce="status"]')?.textContent;
+    f.last().opens();
+    f.last().sends(...events([{ kind: 'sent', id: 'm1', text: 'Draw the shop' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }, { kind: 'state', state: 'working' }]));
+    await settle(FRAME);
+    expect(heard()).toBe('');
+    f.last().sends(...events([{ kind: 'text', turn: 't1', block: 0, delta: 'Here it is.' }, { kind: 'turn.ended', turn: 't1', outcome: 'done', model: 'harbor-large', tokens: { input: 1, output: 2, cacheRead: 0, cacheWrite: 0 }, costUsd: 0.01, ms: 900 }, { kind: 'state', state: 'done' }], 4));
+    await settle(FRAME);
+    expect(heard()).toBe('Done');
+    // Only how the turn stands is said: the answer itself is not.
+    expect(document.querySelector('[data-chat-announce="detail"]')?.textContent).toBe('');
+  });
+
+  test('Page Up and Page Down in the message box move the conversation, and with a modifier they are the box\'s own', () => {
+    mount({ id: 'c1' });
+    // A key the page took is one the browser no longer acts on.
+    expect(fireEvent.keyDown(box(), { key: 'PageUp' })).toBe(false);
+    expect(fireEvent.keyDown(box(), { key: 'PageDown' })).toBe(false);
+    fireEvent.keyUp(box(), { key: 'PageDown' });
+    expect(fireEvent.keyDown(box(), { key: 'PageUp', shiftKey: true })).toBe(true);
+    expect(fireEvent.keyDown(box(), { key: 'ArrowUp' })).toBe(true);
+  });
+
   test('a hub with no model says so in the box and sends nothing', () => {
     const { h } = mount({ configured: false });
     expect(box().disabled).toBe(true);

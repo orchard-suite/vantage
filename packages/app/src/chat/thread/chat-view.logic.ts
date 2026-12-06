@@ -59,11 +59,3 @@ export function unsettledSends(pending: readonly PendingSend[], conversationId: 
     return true;
   });
 }
-
-/** How close to the end still counts as at the end, in pixels. */
-const END_SLACK = 24;
-
-/** Whether a scrolled box shows its end. */
-export function isAtEnd(box: { readonly scrollTop: number; readonly scrollHeight: number; readonly clientHeight: number }): boolean {
-  return box.scrollHeight - box.scrollTop - box.clientHeight <= END_SLACK;
-}

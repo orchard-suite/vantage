@@ -1,13 +1,16 @@
 import { withDom } from '../../testing/dom.ts';
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { fireEvent, render } from '@testing-library/react';
 import type { EventBody } from '../../../../hub/src/sprout/contract.ts';
 import { page } from '../testing/page.ts';
 import { conversationOf } from '../testing/stream.ts';
 import { ToastProvider } from '../ui/toast.tsx';
 import { MessagesTimeline } from './messages-timeline.tsx';
+import { forgetTimelinePosition } from './timeline-scroll-anchoring.ts';
 
 withDom();
+// What one test left open is not the next one's.
+afterEach(() => forgetTimelinePosition('c1'));
 
 /** A resize observer that never reports: these tests measure nothing. */
 class QuietResizeObserver {
@@ -39,7 +42,7 @@ const answered = (call: string, output = 'ok', error = false): EventBody => ({ k
 function show(bodies: readonly EventBody[], conversationId = 'c1') {
   const draw = (events: readonly EventBody[], id: string) => (
     <ToastProvider>
-      <MessagesTimeline conversationId={id} conversation={conversationOf(events)} pending={[]} loading={false} endInset={0} hideEmpty={false} onIsAtEndChange={() => undefined} />
+      <MessagesTimeline conversationId={id} conversation={conversationOf(events)} pending={[]} loading={false} endInset={0} hideEmpty={false} onShowScrollToEndChange={() => undefined} />
     </ToastProvider>
   );
   const view = render(draw(bodies, conversationId));
