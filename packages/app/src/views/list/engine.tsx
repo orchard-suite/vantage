@@ -66,7 +66,7 @@ export function ListEngine({ src, d, ...acts }: { readonly src: ListSource; read
     return () => removeEventListener('keydown', keys);
   }, [peek, step]);
 
-  if (d.view === 'timeline' || d.view === 'path') {
+  if (d.view === 'timeline') {
     const m = src.mount?.[d.view];
     return m ? <Roadmap m={m} /> : <p className="none-here">This list has no {VIEW_TEXT[d.view].toLowerCase()}.</p>;
   }

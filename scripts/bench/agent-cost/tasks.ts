@@ -198,7 +198,7 @@ workspaces: {}
 const SCRATCH = `title: Scratch\nnodes:\n${Array.from({ length: 20 }, (_, i) => `  - name: Idea ${i}\n    type: service\n    description: maybe apps sign in some other way, idea ${i}`).join('\n')}\nviews: []\n`;
 
 /** The same roadmap as a Markdown table on a disk: what an agent edits there to move one item. */
-const ROADMAP_TABLE = ['| Outcome | Horizon | Owner |', '|---|---|---|', ...Array.from({ length: 20 }, (_, i) => `| Outcome ${i + 1}: the shop answers lane ${i + 1} from the cache | ${i < 5 ? 'now' : i < 12 ? 'next' : 'later'} | team ${i % 4} |`)].join('\n');
+const ROADMAP_TABLE = ['| Outcome | Horizon | Owner | Short |', '|---|---|---|---|', ...Array.from({ length: 20 }, (_, i) => `| Outcome ${i + 1}: the shop answers lane ${i + 1} from the cache | ${i < 5 ? 'now' : i < 12 ? 'next' : 'later'} | team ${i % 4} | Lane ${i + 1} |`)].join('\n');
 
 /** An item the size of a real piece of work: a title, a few labels, and a body of a dozen short sections. */
 function itemBody(): string {

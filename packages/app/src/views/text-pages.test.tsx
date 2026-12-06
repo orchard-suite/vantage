@@ -36,7 +36,7 @@ describe('a text page', () => {
 const ROW: FlatRow = { key: 'HBR-2', url: '/w/harbor/work/HBR-2', title: 'Chart the bay', cls: 'in-progress', workspace: 'harbor', owner: 'user@example.com', agent: { name: 'charter', now: true }, due: { tone: 'bad', text: 'Overdue', date: '2026-12-01' }, updated: { at: '2026-12-02T10:00:00Z', day: 'Dec 2' } };
 
 function query(o: Partial<ViewOf<'query'>> = {}): ViewOf<'query'> {
-  return { kind: 'query', slug: 'bay-work', name: 'Bay work', text: 'kind: HBR', total: 1, look: 'list', page: 1, pages: 1, rows: [ROW], mount: { kind: '', title: 'Bay work', look: 'lanes', query: { query: 'saved: bay-work', title: 'Bay work' }, memory: 'vantage.roadmap.look.query.bay-work', pick: false, fixed: false }, ...o };
+  return { kind: 'query', slug: 'bay-work', name: 'Bay work', text: 'kind: HBR', total: 1, look: 'list', page: 1, pages: 1, rows: [ROW], mount: { kind: '', title: 'Bay work', look: 'lanes', query: { query: 'saved: bay-work', title: 'Bay work' }, pick: false }, ...o };
 }
 
 describe('a saved query', () => {
@@ -89,7 +89,7 @@ describe("an item's plan", () => {
     const mounted: unknown[] = [];
     const w = window as unknown as { vantageRoadmap?: { mount: (el: Element, o: unknown) => () => void } };
     w.vantageRoadmap = { mount: (_el, o) => (mounted.push(o), () => undefined) };
-    const v: ViewOf<'plan'> = { kind: 'plan', key: 'HBR-2', title: 'Chart the bay', self: '/w/harbor/work/HBR-2', up: { key: 'HBR-1', href: '/w/harbor/work/HBR-1/plan' }, mount: { kind: '', title: 'HBR-2 Chart the bay', look: 'path', query: { query: 'under: HBR-2', title: 'HBR-2 Chart the bay' }, memory: 'vantage.roadmap.look.work.harbor.all', pick: false, fixed: false } };
+    const v: ViewOf<'plan'> = { kind: 'plan', key: 'HBR-2', title: 'Chart the bay', self: '/w/harbor/work/HBR-2', up: { key: 'HBR-1', href: '/w/harbor/work/HBR-1/plan' }, mount: { kind: '', title: 'HBR-2 Chart the bay', look: 'path', query: { query: 'under: HBR-2', title: 'HBR-2 Chart the bay' }, pick: false } };
     const { container, unmount } = drawIn(<PlanView view={v} />);
     expect([...container.querySelectorAll('.ws-meta a')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
       ['Back to HBR-2', '/w/harbor/work/HBR-2'],

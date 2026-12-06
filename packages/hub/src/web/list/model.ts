@@ -106,19 +106,18 @@ export interface Prop extends Choice {
   readonly track?: string;
 }
 
-/** Where the roadmap surface mounts, for a view the engine does not lay out itself: the kind, the look, the filters, and the live stream. */
+/** Where the roadmap surface mounts, for a view the engine does not lay out itself: the kind, what it draws (VAN-3125), the filters, and the live stream. */
 export interface RoadmapMount {
   readonly kind: string;
   readonly title: string;
+  /** The timeline of outcomes, one outcome's path, or a lineup's lanes. */
   readonly look: 'lanes' | 'timeline' | 'path';
+  /** The outcome a path follows. */
+  readonly toward?: string;
   readonly query: Readonly<Record<string, string>>;
-  /** Where the surface keeps the look a reader picked. */
-  readonly memory: string;
   readonly events?: string;
   /** Rows carry a box for the acts on many. */
   readonly pick: boolean;
-  /** It keeps its look: the page's own tabs pick it. */
-  readonly fixed: boolean;
 }
 
 /** Everything a list hands the engine. */

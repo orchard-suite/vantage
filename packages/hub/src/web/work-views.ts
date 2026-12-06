@@ -5,15 +5,14 @@
  * list engine draws every other view.
  */
 import type { RoadmapLook } from '@vantage/model';
-import type { AccessibleWorkspace } from '../authz.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import type { RoadmapMount } from './list/model.ts';
 
 export const itemUrl = (ws: string, key: string): string => `/w/${encodeURIComponent(ws)}/work/${encodeURIComponent(key)}`;
 
-/** Where the roadmap bundle mounts: the kind, the look it opens on, the tab's filters, and the live stream of the kind's document. A fixed mount keeps its look: the page's own view tabs pick it. */
-export function roadmapMountOf(ws: Pick<AccessibleWorkspace, 'slug'>, k: Pick<KindRow, 'prefix' | 'name'>, look: RoadmapLook, query: Readonly<Record<string, string>>, events: string | undefined, pick: boolean, fixed = false): RoadmapMount {
-  return { kind: k.prefix, title: k.name, look, query, memory: `vantage.roadmap.look.work.${ws.slug}.${k.prefix || 'all'}`, ...(events ? { events } : {}), pick, fixed };
+/** Where the roadmap bundle mounts: the kind, what it draws, the tab's filters, and the live stream of the kind's document. */
+export function roadmapMountOf(k: Pick<KindRow, 'prefix' | 'name'>, look: RoadmapLook, query: Readonly<Record<string, string>>, events: string | undefined, pick: boolean, toward?: string): RoadmapMount {
+  return { kind: k.prefix, title: k.name, look, ...(toward ? { toward } : {}), query, ...(events ? { events } : {}), pick };
 }
 
 export const WORK_VIEWS_CSS = `

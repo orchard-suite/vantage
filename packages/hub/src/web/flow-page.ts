@@ -100,7 +100,7 @@ export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageMod
   const origin: FlowView['origin'] = m.follows ? { follows: m.follows.replace('delivery-', ''), prefix: k.prefix } : def.drawnIn.shipped ? { shipped: def.drawnIn.shipped.replace('-', ' ') } : m.documentUrl ? { document: m.documentUrl } : {};
   return {
     // The lifecycle wears the head every view of the kind wears (VAN-5017).
-    head: workHeadModel({ kind, spaceName: wsName, words: `The steps for ${k.name}`, tabs: workTabList(ws, kind, viewsOf(kind), 'lifecycle') }),
+    head: workHeadModel({ kind, spaceName: wsName, words: `The steps for ${k.name}`, tabs: workTabList(ws, kind, viewsOf(k), 'lifecycle') }),
     summary: flowSummaryText(def.states, def.moves, def.roles),
     origin,
     self: m.workspaceSelf ? 'Here, people can approve their own work at every check.' : 'Here, nobody approves their own work unless a check allows it.',

@@ -48,7 +48,7 @@ const TREE_PARENTS = 30;
 const TREE_PARTS = 40;
 
 /** A view a link made before named with `look`: the roadmap's lanes are the board now. */
-const LEGACY: Readonly<Record<string, ViewId>> = { list: 'list', roadmap: 'board', lanes: 'board', board: 'board', timeline: 'timeline', path: 'path' };
+const LEGACY: Readonly<Record<string, ViewId>> = { list: 'list', roadmap: 'board', lanes: 'board', board: 'board', timeline: 'timeline', path: 'timeline' };
 
 /** The item query's order for each ordering the Display popover offers. */
 const sortOf = (order: string): { by: Sort; desc: boolean } | undefined => (['rank', 'updated', 'created', 'age', 'key', 'forecast'].includes(order) ? { by: order as Sort, desc: false } : undefined);
@@ -160,7 +160,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   let rows: Row[] = [];
   const parts = new Map<string, string>();
   const stateCounts: Record<string, number> = {};
-  if (lineupLook || display.view === 'timeline' || display.view === 'path') rows = [];
+  if (lineupLook || display.view === 'timeline') rows = [];
   else if (byState && current) {
     const each = await Promise.all(current.definition.states.map(async (s) => {
       const week = display.view === 'board' && s.class === 'done';
@@ -208,7 +208,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const events = current ? await eventsOf(ctx, current) : undefined;
   const mountQuery = current ? { ...(state ? { state } : {}), ...(due ? { due } : {}), ...(fact ? { fact } : {}), ...(filters.query && !error ? { query: filters.query } : {}) } : { query: error ? base : allOf(base, filters.query) };
   const mounted = { prefix: current?.prefix ?? '', name: current ? current.name : `${ws.name} work` };
-  const mount = Object.fromEntries((['timeline', 'path'] as const).filter((v) => options.views.includes(v)).map((v) => [v, roadmapMountOf(ws, mounted, v as RoadmapLook, mountQuery, events, author, true)]));
+  const mount = options.views.includes('timeline') ? { timeline: roadmapMountOf(mounted, 'timeline', mountQuery, events, author) } : {};
   const ranked = Boolean(current) && display.order === 'rank' && !/\bsort:/.test(filters.query ?? '');
   const drawn: ListSource = {
     label: current ? `Views of ${current.prefix}` : 'Views of the work',
@@ -226,7 +226,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     ...(byState ? {} : { more: `${Math.max(0, matched - items.length)} more; narrow it with the filter.` }),
   };
   const source = current && display.view === 'board' ? foldColumns(drawn, current, boardViews?.active, counts) : drawn;
-  const lineupMount = lineup ? roadmapMountOf(ws, { prefix: '', name: 'Lineup' }, 'lanes', { query: error ? base : allOf(base, filters.query) }, undefined, author, true) : undefined;
+  const lineupMount = lineup ? roadmapMountOf({ prefix: '', name: 'Lineup' }, 'lanes', { query: error ? base : allOf(base, filters.query) }, undefined, author) : undefined;
   return {
     kinds,
     ...(current ? { current } : { all: { query: base, ...(dept ? { dept } : {}), ...(steer ? { steer } : {}), ...(lineupLook ? { lineup: true as const } : {}) } }),

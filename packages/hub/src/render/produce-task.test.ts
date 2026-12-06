@@ -28,7 +28,7 @@ describe('produce', () => {
     const svg = await produce({ ...base, formats: ['svg'] });
     expect(svg.files).toHaveLength(1);
     const text = new TextDecoder().decode(svg.files[0]!.bytes);
-    expect(text).toContain('data-look="lanes"');
+    expect(text).toContain('data-look="timeline"');
     expect(text).toContain('Slice 9: The lab');
     const pdf = await produce({ ...base, formats: ['pdf'] });
     expect(pdf.warnings).toContain('roadmap roadmap left out of the pdf: export it as an svg or a png');

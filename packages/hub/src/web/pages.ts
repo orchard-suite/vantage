@@ -164,7 +164,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       const v = kinds.length ? await analyticsView(ctx, p, workspace.slug, c.req.query('p')) : undefined;
       const found = v ? kinds.find((k) => k.prefix === c.req.query('kind')) : undefined;
       const kind = found ? { prefix: found.prefix, name: found.name } : undefined;
-      const work = v ? workHeadModel({ ...(kind ? { kind } : {}), spaceName: head.name, words: `How work flows, week of ${dayText(v.answer.lens.week)}`, tabs: workTabList(workspace, kind, viewsOf(kind), 'analytics') }) : undefined;
+      const work = v ? workHeadModel({ ...(kind ? { kind } : {}), spaceName: head.name, words: `How work flows, week of ${dayText(v.answer.lens.week)}`, tabs: workTabList(workspace, kind, viewsOf(found), 'analytics') }) : undefined;
       const analytics = v ? analyticsModel(v, analyticsHref({ zoom: workspace.slug, base: `/w/${encodeURIComponent(workspace.slug)}?tab=analytics` })) : undefined;
       const crumbs = kind ? [...spaceCrumbs, ...workCrumbs(workspace, kind, 'Analytics')] : partCrumbs('Analytics');
       return sendPage(ctx, c, { ...partBase, node: kind ? `work:${kind.prefix}` : 'part:analytics', crumbs, view: { kind: 'analytics', head, ...(work ? { work } : {}), ...(analytics ? { analytics } : {}) } });

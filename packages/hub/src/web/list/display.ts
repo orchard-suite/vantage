@@ -12,7 +12,7 @@ import { isView, type Density, type ViewId } from '../../prefs/views.ts';
 
 export { VIEWS, isView, type ViewId, type Density } from '../../prefs/views.ts';
 
-export const VIEW_TEXT: Record<ViewId, string> = { list: 'List', board: 'Board', backlog: 'Backlog', timeline: 'Timeline', path: 'Path', table: 'Table', tree: 'Tree' };
+export const VIEW_TEXT: Record<ViewId, string> = { list: 'List', board: 'Board', backlog: 'Backlog', timeline: 'Roadmap', table: 'Table', tree: 'Tree' };
 
 export interface Choice {
   readonly id: string;

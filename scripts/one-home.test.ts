@@ -127,6 +127,7 @@ const NOT_A_SIZE: readonly { readonly file?: string; readonly re: RegExp; readon
   { re: /\.slice\(0, #\)/, why: 'how many characters or items to keep' },
   { re: /wrapText\(.*, #(?:, \d+\.\d+)?\)/, why: 'how many lines text may wrap to' },
   { re: /% #/, why: 'a cycle length' },
+  { re: /\(n \* # \+ /, why: 'the multiplier of a string hash' },
   { re: /\/ #/, why: 'a fraction' },
   { file: 'arrange/flow.ts', re: /ROLE_RANK|rank >= #/, why: 'the rank of a role' },
   { file: 'explore.ts', re: /limit = #|internal >= #/, why: 'how many candidates, and how many inside' },

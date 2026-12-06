@@ -5,6 +5,7 @@ kind:
   prefix: ROAD
   name: Roadmap item
   labels:
+    - { name: short, type: text, title: Short name }
     - { name: horizon, type: choice, title: Horizon, choices: [now, next, later] }
     - { name: promised, type: date, title: Promised by }
     - { name: start, type: date, title: Starts }

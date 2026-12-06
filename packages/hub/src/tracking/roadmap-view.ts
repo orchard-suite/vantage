@@ -44,6 +44,7 @@ const CLASS_LANES: readonly { readonly id: StateClass; readonly text: string }[]
 interface ItemRow {
   readonly id: string;
   readonly kind_id: string;
+  readonly parent_id: string | null;
   readonly key: string;
   readonly title: string;
   readonly state: string;
@@ -68,9 +69,9 @@ const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 const stateTextOf = (def: KindDef, state: string): string => def.states.find((s) => s.id === state)?.text ?? state;
 
-/** The line under a card's title: the kind's first text label the item fills. */
+/** The line under a card's title: the kind's first text label the item fills, other than its short name. */
 function noteOf(def: KindDef, labels: Readonly<Record<string, LabelValue>>): string | undefined {
-  for (const l of def.labels) if (l.type === 'text' && typeof labels[l.name] === 'string' && labels[l.name] !== '') return String(labels[l.name]);
+  for (const l of def.labels) if (l.type === 'text' && l.name !== 'short' && typeof labels[l.name] === 'string' && labels[l.name] !== '') return String(labels[l.name]);
   return undefined;
 }
 
@@ -129,7 +130,7 @@ async function drawn(ctx: AppContext, p: Principal, reach: ReachOf, kinds: reado
   const ahead = lineup ? `${lineupSql(await lineupPlaces(ctx.db, await lineupOf(ctx.db, p.orgId, lineup)), params)}, ` : '';
   const order = `${ahead}${orderSql(horizons ? params.length - (lineup ? 3 : 0) : undefined)}`;
   const rows = await ctx.dbRead.query<ItemRow>(
-    `select i.id, i.kind_id, i.key, i.title, i.state, i.class, i.labels, i.state_since, i.began, i.attested::text as attested, i.grade, ${factWhere('unproven')} as awaits,
+    `select i.id, i.kind_id, i.parent_id, i.key, i.title, i.state, i.class, i.labels, i.state_since, i.began, i.attested::text as attested, i.grade, ${factWhere('unproven')} as awaits,
             (select w.slug from workspaces w where w.id = i.workspace_id) as workspace,
             case when i.claim_until > now() then i.claim_agent end as claim_agent,
             greatest(
@@ -164,9 +165,13 @@ async function drawn(ctx: AppContext, p: Principal, reach: ReachOf, kinds: reado
     const state = def.states.find((s) => s.id === r.state);
     const owner = r.owner_kind && r.owner_id ? owners.get(`${r.owner_kind}:${r.owner_id}`) : undefined;
     const due = dueOf(r.root ?? undefined, r.labels, r.class, today, ctx.config.DUE_SOON_DAYS);
+    const short = r.labels['short'];
+    const parent = r.parent_id ? keyOf.get(r.parent_id) : undefined;
     return {
       key: r.key,
       title: r.title,
+      ...(typeof short === 'string' && short.trim() ? { short: short.trim() } : {}),
+      ...(parent ? { parent } : {}),
       state: r.state,
       stateText: stateTextOf(def, r.state),
       class: r.class,

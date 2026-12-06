@@ -167,7 +167,7 @@ describe('the other views', () => {
     await settle();
     expect(container.querySelector('.rm-mount')).not.toBeNull();
     expect(container.querySelector('.work-split')).toBeNull();
-    expect(mounted).toMatchObject([{ look: 'timeline', kind: 'SW', fixed: true }]);
+    expect(mounted).toMatchObject([{ look: 'timeline', kind: 'SW' }]);
     unmount();
     expect(down).toBe(1);
     delete w.vantageRoadmap;

@@ -1,15 +1,16 @@
 /**
- * A roadmap as a page of its own (VAN-3036): a pinned bar with the look
- * switch, the timeline's scale, and how fresh it is, and a body that
- * scrolls natively and never shrinks to fit. The same surface stands on a
- * document, in place of the diagram canvas, and on the Work tab. It reads
- * its items from a source, draws again when told they moved, and opens an
- * item in a sheet.
+ * A roadmap as a page of its own (VAN-3036, VAN-3125): a pinned bar with
+ * the timeline's scale and how fresh it is, and a body that scrolls
+ * natively and never shrinks to fit. It opens on one timeline of the
+ * outcomes; a lane opens its outcome as a path, and Back returns. The
+ * same surface stands on a document, in place of the diagram canvas, and
+ * on the Work tab; a lineup mounts it as lanes to put items in order. It
+ * reads its items from a source, draws again when told they moved, and
+ * opens an item in a sheet.
  */
 import type { RoadmapLook } from '@vantage/model';
 import { isOpen, type RoadmapData, type RoadmapItem } from '@vantage/layout/core';
 import { h } from '../dom.ts';
-import { recall, remember } from '../storage.ts';
 import { renderLanes } from './lanes.ts';
 import { renderPath } from './path.ts';
 import { fillSheet, type SheetMoves } from './sheet.ts';
@@ -17,25 +18,17 @@ import type { Place, RoadmapSource } from './source.ts';
 import { RM_CSS } from './styles.ts';
 import { renderTimeline, scaleFor, SCALES, type Scale } from './timeline.ts';
 
-export const LOOKS: readonly { readonly id: RoadmapLook; readonly text: string }[] = [
-  { id: 'lanes', text: 'Lanes' },
-  { id: 'timeline', text: 'Timeline' },
-  { id: 'path', text: 'Path' },
-];
-
 export interface SurfaceOptions {
   /** The title in the bar: the view's, or the kind's name. */
   readonly title?: string;
-  /** Where it opens when this reader has not picked a look here before. */
+  /** What it draws: the timeline, one outcome's path, or a lineup's lanes. */
   readonly look: RoadmapLook;
-  /** Where the reader's pick is remembered, per page and view. */
-  readonly memory: string;
+  /** The outcome a path follows, or the one the timeline opens on. */
+  readonly outcome?: string;
   /** Cards carry a checkbox for the page's acts on many items. */
   readonly pick?: boolean;
-  /** The page picks the look with its own tabs: the surface shows no switch and keeps no look of its own. */
-  readonly fixed?: boolean;
-  /** Told when the reader picks another look, so a page can keep it in its address. */
-  readonly onLook?: (look: RoadmapLook) => void;
+  /** Told when the reader opens an outcome's path or goes back, so a page can keep it in its address. */
+  readonly onOutcome?: (key: string | undefined) => void;
 }
 
 function css(): void {
@@ -59,8 +52,9 @@ export class RoadmapSurface {
   private readonly fresh: HTMLElement;
   private readonly counts: HTMLElement;
   private data: RoadmapData | undefined;
-  private look: RoadmapLook;
   private scale: Scale | undefined;
+  /** The outcome whose path is open, over the timeline. */
+  private outcome: string | undefined;
   private readonly shelves = new Set<string>();
   private readAt = 0;
   private reading = 0;
@@ -87,8 +81,7 @@ export class RoadmapSurface {
     this.sheet.hidden = true;
     this.sheet.setAttribute('aria-label', 'Item');
     this.el.append(this.bar, this.error, this.body, this.sheet);
-    const kept = recall(opts.memory);
-    this.look = opts.fixed ? opts.look : (LOOKS.find((l) => l.id === kept)?.id ?? opts.look);
+    this.outcome = opts.look === 'timeline' ? opts.outcome : undefined;
     this.el.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !this.sheet.hidden) this.closeSheet();
     });
@@ -128,27 +121,35 @@ export class RoadmapSurface {
     const data = this.data;
     if (!data) return;
     this.bar.querySelectorAll(':scope > .rm-seg, :scope > .rm-fresh').forEach((x) => x.remove());
-    if (!this.opts.fixed) this.bar.appendChild(this.seg('Show as', LOOKS, this.look, (id) => this.pick(id)));
-    if (this.look === 'timeline') {
+    const timeline = this.opts.look === 'timeline' && this.outcome === undefined;
+    if (timeline) {
       this.scale ??= scaleFor(data);
       this.bar.appendChild(this.seg('Scale', SCALES, this.scale, (id) => ((this.scale = id), this.draw())));
     }
     this.fresh.textContent = ago(Date.now() - this.readAt);
     this.bar.appendChild(this.fresh);
-    const by = new Map<string, number>();
-    for (const i of data.items) if (i.class === 'not-started' || i.class === 'in-progress') by.set(i.lane, (by.get(i.lane) ?? 0) + 1);
-    this.counts.textContent = data.lanes.filter((l) => by.get(l.id)).map((l) => `${by.get(l.id)} ${l.text.toLowerCase()}`).join(' · ') || 'Nothing open';
+    const open = data.items.filter(isOpen).length;
+    const done = data.items.filter((i) => i.class === 'done').length;
+    this.counts.textContent = open || done ? `${open} open · ${done} done` : 'Nothing open';
     const keep = { left: this.body.scrollLeft, top: this.body.scrollTop };
-    const host = { data, item: (k: string) => this.item(k) };
+    const item = (k: string): void => this.item(k);
     const content =
-      this.look === 'lanes'
-        ? renderLanes({ ...host, shelves: this.shelves, pick: this.opts.pick === true, place: (k, lane, place) => void this.place(k, data.byHorizon ? lane : undefined, place), redraw: () => this.draw() })
-        : this.look === 'timeline'
-          ? renderTimeline({ ...host, scale: this.scale ?? scaleFor(data) }, this.body)
-          : renderPath(host);
+      this.opts.look === 'lanes'
+        ? renderLanes({ data, item, shelves: this.shelves, pick: this.opts.pick === true, place: (k, lane, place) => void this.place(k, data.byHorizon ? lane : undefined, place), redraw: () => this.draw() })
+        : timeline
+          ? renderTimeline({ data, item, scale: this.scale ?? scaleFor(data), open: (k) => this.follow(k) }, this.body)
+          : renderPath({ data, item, ...((this.outcome ?? this.opts.outcome) ? { outcome: (this.outcome ?? this.opts.outcome)! } : {}), ...(this.opts.look === 'timeline' ? { back: () => this.follow(undefined) } : {}) });
     this.body.replaceChildren(content);
-    if (this.look !== 'timeline') Object.assign(this.body, { scrollLeft: keep.left, scrollTop: keep.top });
+    if (!timeline) Object.assign(this.body, { scrollLeft: keep.left, scrollTop: keep.top });
     if (this.openKey) this.item(this.openKey);
+  }
+
+  /** Opens an outcome's path over the timeline, or goes back to the timeline. */
+  private follow(key: string | undefined): void {
+    this.outcome = key;
+    this.opts.onOutcome?.(key);
+    this.body.scrollTo(0, 0);
+    this.draw();
   }
 
   private seg<T extends string>(label: string, options: readonly { readonly id: T; readonly text: string }[], on: T, pick: (id: T) => void): HTMLElement {
@@ -163,14 +164,6 @@ export class RoadmapSurface {
       seg.appendChild(b);
     }
     return seg;
-  }
-
-  private pick(look: RoadmapLook): void {
-    this.look = look;
-    remember(this.opts.memory, look);
-    this.opts.onLook?.(look);
-    this.body.scrollTo(0, 0);
-    this.draw();
   }
 
   private item(key: string): void {

@@ -124,8 +124,8 @@
   record's page before they accept it.
 - An item's page shows the same: its parent chain in the breadcrumb, a
   Parts section with a bar of done of total, and a Links section. Its plan,
-  `/w/<workspace>/work/SW-12/plan`, is the roadmap (lanes, timeline, path)
-  over `under: SW-12`.
+  `/w/<workspace>/work/SW-12/plan`, is the roadmap's timeline over
+  `under: SW-12`; `look=path` opens its path.
 - A new item is a `vantage_write` to the kind's prefix:
 
   ```markdown

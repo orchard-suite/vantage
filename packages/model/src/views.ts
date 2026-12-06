@@ -250,7 +250,7 @@ function checkSequenceSteps(steps: readonly SequenceStep[], path: string, resolv
  */
 export function roadmapByDefault(doc: Pick<Document, 'kind' | 'views'>): Views {
   if (doc.views.length || !doc.kind) return doc.views;
-  return [{ id: 'roadmap', title: doc.kind.name, kind: 'roadmap', of: doc.kind.prefix, look: 'lanes' }];
+  return [{ id: 'roadmap', title: doc.kind.name, kind: 'roadmap', of: doc.kind.prefix, look: 'timeline' }];
 }
 
 export function resolveViews(
@@ -357,7 +357,9 @@ export function resolveViews(
           bag.error('roadmap-kind', `roadmap ${view.id} names no kind and no query`, { path, hint: 'Name the kind with of: PREFIX or the items with query:, or draw it in the document that defines the kind' });
           return;
         }
-        out.push({ ...view, of, look: view.look ?? 'lanes', tags: view.tags ?? [] });
+        // A view that still names lanes draws the timeline: lanes order a lineup, and a roadmap reads as its outcomes (VAN-3125).
+        if (view.look === 'lanes') bag.warn('roadmap-lanes', `roadmap ${view.id} names look: lanes, which draws the timeline now`, { path, hint: 'Write look: timeline, or leave look out' });
+        out.push({ ...view, of, look: view.look === 'path' ? 'path' : 'timeline', tags: view.tags ?? [] });
         break;
       }
       case 'deck': {

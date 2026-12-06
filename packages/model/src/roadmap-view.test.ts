@@ -9,10 +9,10 @@ kind:
 `;
 
 describe('roadmap view (VAN-3036)', () => {
-  test('a document that defines a kind and draws nothing gets a roadmap of its items, opening on lanes', () => {
+  test('a document that defines a kind and draws nothing gets a roadmap of its items, opening on its timeline', () => {
     const { model, diagnostics } = loadModelFromText(kind);
     expect(diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
-    expect(model?.views).toEqual([{ id: 'roadmap', title: 'Comet slices', kind: 'roadmap', of: 'CMT', look: 'lanes', tags: [] }]);
+    expect(model?.views).toEqual([{ id: 'roadmap', title: 'Comet slices', kind: 'roadmap', of: 'CMT', look: 'timeline', tags: [] }]);
   });
 
   test('a roadmap view names its kind, its look, and a milestone; the kind defaults to the document own', () => {

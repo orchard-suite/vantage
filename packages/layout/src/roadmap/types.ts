@@ -23,6 +23,10 @@ export type EndedBy = 'proof' | 'ticket' | 'approved' | 'attested';
 export interface RoadmapItem {
   readonly key: string;
   readonly title: string;
+  /** Its short name, a few words a bar or a stop can show whole. */
+  readonly short?: string;
+  /** The item it is a part of, when that item is drawn too. */
+  readonly parent?: string;
   readonly state: string;
   readonly stateText: string;
   readonly class: StateClass;
@@ -94,10 +98,10 @@ export interface RoadmapData {
   readonly milestone?: RoadmapMilestone;
 }
 
-/** The reader's choices: the look, and the cards and shelves opened in place. */
+/** The reader's choices: the look, and for a path the outcome it follows. */
 export interface RoadmapOptions {
   readonly look: RoadmapLook;
-  readonly open?: ReadonlySet<string>;
+  readonly toward?: string;
 }
 
 /** A line of text placed at its baseline, cut to fit. */
@@ -111,32 +115,32 @@ export interface Label {
 /** How a mark is tinted: by class, or by what it warns of. */
 export type Tone = StateClass | 'late' | 'asking' | 'quiet';
 
-export type Mark =
-  | ({ readonly t: 'lane'; readonly title: Label; readonly count: Label } & Rect)
-  | ({ readonly t: 'card'; readonly key: string; readonly tone: Tone; readonly dim: boolean; readonly open: boolean; readonly url?: string; readonly lines: readonly CardLine[]; readonly meter?: Rect & { readonly share: number } } & Rect)
-  | ({ readonly t: 'shelf'; readonly id: string; readonly label: Label } & Rect)
-  | { readonly t: 'group'; readonly label: Label; readonly y: number; readonly w: number }
-  | { readonly t: 'row'; readonly key: string; readonly url?: string; readonly keyLabel: Label; readonly title: Label; readonly strong: boolean; readonly y: number; readonly h: number }
-  | ({ readonly t: 'bar'; readonly key: string; readonly tone: Tone; readonly attested: boolean } & Rect)
-  /** A forecast: from today to its median, then on to its 85th percentile. Work not yet begun leads in with a hairline, since its start is unknown. */
-  | ({ readonly t: 'band'; readonly key: string; readonly tone: Tone; readonly mid: number; readonly lead: boolean } & Rect)
-  | ({ readonly t: 'ring'; readonly critical: boolean } & Rect)
-  | ({ readonly t: 'plan'; readonly key: string } & Rect)
-  | { readonly t: 'tick'; readonly x: number; readonly y1: number; readonly y2: number; readonly label: Label }
-  | { readonly t: 'today'; readonly x: number; readonly y1: number; readonly y2: number; readonly label: Label }
-  | { readonly t: 'promise'; readonly x: number; readonly y: number; readonly h: number; readonly late: boolean }
-  | { readonly t: 'milestone'; readonly x: number; readonly y: number; readonly size: number; readonly atRisk: boolean; readonly label: Label; readonly line?: { readonly y1: number; readonly y2: number } }
-  | { readonly t: 'note'; readonly label: Label; readonly tone: Tone | 'muted' }
-  /** An arrow as a start point and then cubic curves, three points each. */
-  | { readonly t: 'edge'; readonly d: readonly (readonly [number, number])[]; readonly critical: boolean };
+/** How a bar or a stop reads: finished, under way (solid to today), or not started (dashed). */
+export type SpanKind = 'done' | 'building' | 'planned';
 
-/** One line of a card: what it says, where, and how it reads. */
-export interface CardLine extends Label {
-  readonly role: 'key' | 'state' | 'title' | 'note' | 'meta' | 'forecast' | 'warn' | 'parts-head' | 'part' | 'part-key';
-  readonly tone?: Tone;
+/** The item a mark stands for, and its page. */
+interface Linked {
+  readonly key: string;
+  readonly url?: string;
 }
 
-/** A placed roadmap: its marks and the boxes a reader can point at, by item key or shelf id. */
+export type Mark =
+  /** An outcome's lane: its band across the scale, and at the left its name, its parts done, when it lands, and a meter. Hue -1 is the lane of work under no outcome. */
+  | ({ readonly t: 'outcome'; readonly key?: string; readonly url?: string; readonly hue: number; readonly name: Label; readonly facts: Label; readonly meter?: Rect & { readonly share: number } } & Rect)
+  /** One part on the scale: solid to `solid`, its landing window striped, dashed when not started, and its name on it. */
+  | ({ readonly t: 'span'; readonly hue: number; readonly kind: SpanKind; readonly solid?: number; readonly window?: { readonly x: number; readonly w: number }; readonly blocked: boolean; readonly opens: boolean; readonly label: Label } & Linked & Rect)
+  /** A stop on an outcome's path; the first not finished is marked here. */
+  | ({ readonly t: 'stop'; readonly hue: number; readonly kind: SpanKind; readonly here: boolean; readonly blocked: boolean; readonly x: number; readonly y: number; readonly r: number; readonly name: Label; readonly date: Label } & Linked)
+  /** The line between two stops, travelled up to where the path stands. */
+  | { readonly t: 'rail'; readonly hue: number; readonly x1: number; readonly x2: number; readonly y: number; readonly travelled: boolean }
+  /** Where a path ends: the outcome landing, and when. */
+  | { readonly t: 'terminus'; readonly hue: number; readonly x: number; readonly y: number; readonly r: number; readonly landed: boolean; readonly label: Label; readonly date: Label }
+  | { readonly t: 'tick'; readonly x: number; readonly y1: number; readonly y2: number; readonly label: Label }
+  | { readonly t: 'today'; readonly x: number; readonly y1: number; readonly y2: number; readonly label: Label }
+  | { readonly t: 'milestone'; readonly x: number; readonly y: number; readonly size: number; readonly atRisk: boolean; readonly label: Label; readonly line?: { readonly y1: number; readonly y2: number } }
+  | { readonly t: 'note'; readonly label: Label; readonly tone: Tone | 'muted' };
+
+/** A placed roadmap: its marks and the boxes a reader can point at, by item key. */
 export interface RoadmapLayout {
   readonly look: RoadmapLook;
   readonly width: number;

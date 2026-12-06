@@ -52,7 +52,10 @@ describe("a workspace's roadmap", () => {
     // All of a space's work opens on its tree of outcomes and their parts.
     expect(all?.display.view).toBe('tree');
     expect(all?.source.rows.map((r) => r.title)).toContain('Shoppers check out fast');
-    expect(JSON.stringify((await work('/w/author?tab=work&view=timeline'))?.source.mount?.timeline?.query)).toContain('workspace: author parent: none');
+    // All of a space's work draws no timeline: its roadmap kinds do (VAN-3125). A link to one opens the tree.
+    const asked = await work('/w/author?tab=work&view=timeline');
+    expect(asked?.display.view).toBe('tree');
+    expect(asked?.source.mount?.timeline).toBeUndefined();
     const list = await titles('/w/author?tab=work&look=list');
     expect(list).toContain('Shoppers check out fast');
     expect(list).not.toContain('Cache the price list');
