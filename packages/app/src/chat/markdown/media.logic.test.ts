@@ -78,7 +78,7 @@ describe('a picture standing alone', () => {
       if (node.type === 'element' && node.tagName === 'img') found.push(node.properties?.['dataStandalone'] === true);
       for (const child of node.children ?? []) walk(child as Parameters<typeof walk>[0]);
     };
-    walk(markdownHast(source, { breaks: false }));
+    walk(markdownHast(source, { breaks: false, math: false }));
     return found;
   };
 

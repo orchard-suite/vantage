@@ -25,5 +25,5 @@ function markdownNodeText(node: Nodes, origin: string): string {
 
 /** Markdown as one line of the text it renders, without markup or link targets. `origin` is the hub's own address. */
 export function markdownPlainText(markdown: string, origin: string = hubOrigin()): string {
-  return markdownNodeText(markdownTree(markdown), origin).replace(/\s+/g, ' ').trim();
+  return markdownNodeText(markdownTree(markdown, { math: true }), origin).replace(/\s+/g, ' ').trim();
 }

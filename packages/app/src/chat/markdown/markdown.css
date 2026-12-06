@@ -309,3 +309,25 @@
   --pele-font-mono: var(--mono);
   --pele-radius: var(--r-s);
 }
+
+/* A formula is set upright at its own weight, whatever the words around it wear. */
+.chat-markdown [data-markdown-math] {
+  font-weight: normal;
+  font-style: normal;
+}
+
+/* A block of math sits as close to its neighbors as a paragraph does. */
+.chat-markdown [data-markdown-math] .katex-display {
+  margin: 0.5em 0;
+}
+
+/* A formula shown as its source reads as code. */
+.chat-markdown [data-markdown-math-source] {
+  font-family: var(--mono);
+  font-size: 0.93em;
+}
+
+/* A cell with a formula keeps the formula's width, and the table scrolls. */
+.chat-markdown :is(th, td):has([data-markdown-math]) {
+  max-width: none;
+}

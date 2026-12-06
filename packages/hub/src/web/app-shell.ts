@@ -58,7 +58,7 @@ export function appShellHtml(o: { readonly title: string; readonly nonce: string
   return `<!doctype html><html lang="en"${o.theme ? ` data-theme="${o.theme}"` : ''}><head><meta charset="utf-8">${VIEWPORT}<title>${escapeHtml(pageTitle(o.title))}</title>${FAVICON}${INSTALL_TAGS}<script nonce="${o.nonce}" src="/telemetry.js?v=${HUB_VERSION}" data-version="${HUB_VERSION}"></script><link rel="stylesheet" href="/app.css?v=${HUB_VERSION}">${styles}</head><body><div id="root"></div><script type="application/json" id="vt-boot">${scriptJson(o.boot)}</script><script nonce="${o.nonce}" type="module" src="${escapeHtml(b.script)}"></script></body></html>`;
 }
 
-const TYPES: Record<string, string> = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.map': 'application/json' };
+const TYPES: Record<string, string> = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.png': 'image/png', '.map': 'application/json' };
 
 /** The hub's stylesheet, and the app's built files. */
 export function appAssetRoutes(): Hono<HubEnv> {

@@ -1,4 +1,4 @@
-// upstream: t3code thread.view@67bcb9f534a8b47e70216b15a085c615296f94b3
+// upstream: t3code thread.view@1b9a7d73b98e4e95506904e3d893aac87656d148
 /**
  * The chat page's rules, apart from its drawing: when it shows the new chat,
  * which sends the conversation does not show yet, and whether the reader is

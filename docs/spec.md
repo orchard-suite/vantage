@@ -1598,8 +1598,18 @@ export interface IndexTarget {
   mermaid block draws as a diagram in the hub's colors once it has
   streamed, and a press shows its source; a block that cannot be drawn
   says why, over its source. Nothing in a diagram is a link, loads a
-  picture, or runs a script. A table scrolls sideways on its own and
-  copies as Markdown, CSV, HTML, text for a chat app, or a picture. A
+  picture, or runs a script. A formula written between dollar marks, between
+  `\(` and `\)` or `\[` and `\]`, or in a `math` code block draws as math,
+  in its line or set apart, and so does a diagram's label written between
+  two pairs of dollar marks. Money, a shell variable, and a citation in
+  square brackets stay as they are written, and a line that only looks like
+  the start of a formula does not split its paragraph. A formula copies as
+  its source, one that cannot be set reads as its source, and none writes a
+  link, loads a picture, or sets an attribute. The typesetter, its styles,
+  and its fonts load from the hub with the first formula, so the page's
+  content security policy is as strict as it was. A table scrolls sideways
+  on its own and copies as Markdown, CSV, HTML, text for a chat app, or a
+  picture. A
   picture, a video, or a sound the hub itself serves is drawn in place: a
   picture alone on its line holds its frame while it loads, a video plays
   with the browser's controls, and a sound is a small player on the line.

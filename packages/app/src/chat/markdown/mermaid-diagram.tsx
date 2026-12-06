@@ -4,13 +4,15 @@
  * diagram is shown, and each kind of diagram loads its own part, so an
  * answer with one flowchart loads only the flowchart. A diagram that cannot
  * be drawn shows why, over its source. Its colors are the hub's tokens, so
- * it follows the theme without being drawn again.
+ * it follows the theme without being drawn again. A label written between
+ * `$$` marks is set as math by the typesetter the chat's formulas use.
  */
 import DOMPurify from 'dompurify';
-import type { DiagramType } from 'pele/lazy';
+import type { DiagramType, MathResolver } from 'pele/lazy';
 import { use, useState } from 'react';
 import { Button } from '../ui/button.tsx';
 import { serializeCodeBlockToMarkdown } from './clipboard-serialize.ts';
+import { loadMath } from './math.tsx';
 
 type Pele = typeof import('pele/lazy');
 type PeleLoad = { readonly status: 'loaded'; readonly pele: Pele } | { readonly status: 'failed' };
@@ -47,6 +49,53 @@ function detectDiagramType(pele: Pele, source: string): DiagramType | null {
   }
 }
 
+let labelMath: Promise<MathResolver | null> | null = null;
+
+// The renderer has no typesetter, so a `$$...$$` label goes through the one the chat sets math with. It loads only for a diagram that holds math.
+function loadLabelMath(): Promise<MathResolver | null> {
+  labelMath ??= loadMath().then((load) => {
+    if (load.status !== 'loaded') {
+      labelMath = null;
+      return null;
+    }
+    const set = new Map<string, ReturnType<MathResolver>>();
+    let probe: HTMLDivElement | null = null;
+    // The renderer asks on every layout, a resize among them.
+    return (tex, size) => {
+      const key = `${size}:${tex}`;
+      if (set.has(key)) return set.get(key);
+      let markup: ReturnType<MathResolver> = null;
+      try {
+        if (!probe) {
+          // Off the page: a formula is measured here before the diagram is laid out around it.
+          probe = document.createElement('div');
+          probe.style.cssText = 'position:absolute;left:-9999px;visibility:hidden;display:inline-block;white-space:nowrap';
+          document.body.append(probe);
+        }
+        probe.style.fontSize = `${size}px`;
+        probe.innerHTML = load.typeset.labelMathml(tex);
+        const expression = probe.querySelector('math');
+        // The annotation repeats the TeX; the guard would keep its words in the label.
+        expression?.querySelector('annotation')?.remove();
+        if (expression) {
+          const { width, height } = expression.getBoundingClientRect();
+          markup = { html: expression.outerHTML, width, height };
+        }
+      } catch {
+        // TeX the typesetter cannot set stays readable as its source.
+      }
+      set.set(key, markup);
+      return markup;
+    };
+  });
+  return labelMath;
+}
+
+// The MathML elements the typesetter writes, without annotation (taken out before the guard), semantics (only a wrapper, so what it holds is kept), and mglyph (a picture).
+const MATHML_TAGS = new Set(['math', 'menclose', 'mfrac', 'mi', 'mlabeledtr', 'mn', 'mo', 'mover', 'mpadded', 'mphantom', 'mroot', 'mrow', 'mspace', 'msqrt', 'mstyle', 'msub', 'msubsup', 'msup', 'mtable', 'mtd', 'mtext', 'mtr', 'munder', 'munderover']);
+// The attributes it sets on them. The guard's own lists already hold class, style, width, height, display, and xmlns.
+const MATHML_ATTRIBUTES = new Set(['accent', 'accentunder', 'columnalign', 'columnlines', 'columnspacing', 'depth', 'displaystyle', 'fence', 'largeop', 'linebreak', 'linethickness', 'lspace', 'mathbackground', 'mathcolor', 'mathsize', 'mathvariant', 'maxsize', 'minsize', 'notation', 'rowlines', 'rowspacing', 'rspace', 'scriptlevel', 'separator', 'stretchy', 'voffset']);
+
 let purifier: ReturnType<typeof DOMPurify> | null = null;
 
 // An answer can quote a diagram from anywhere. The renderer escapes labels,
@@ -61,6 +110,21 @@ function sanitizeDiagramSvg(svg: string): Node {
     RETURN_DOM_FRAGMENT: true,
   });
   // Nothing left of it draws nothing.
+  return clean ?? document.createDocumentFragment();
+}
+
+// A math label sits in a `foreignObject`, inside an HTML `div`: the guard takes `math` only under an HTML parent, and checks the namespace of every element below it.
+function sanitizeMathDiagramSvg(svg: string): Node {
+  purifier ??= DOMPurify(window);
+  const clean = purifier.sanitize(svg, {
+    ADD_TAGS: ['foreignObject', ...MATHML_TAGS],
+    ADD_ATTR: (attribute, tagName) => MATHML_TAGS.has(tagName) && MATHML_ATTRIBUTES.has(attribute),
+    HTML_INTEGRATION_POINTS: { foreignobject: true },
+    FORBID_ATTR: ['href', 'xlink:href', 'src', 'srcset'],
+    FORBID_TAGS: ['a', 'img', 'image', 'script', 'style'],
+    USE_PROFILES: { svg: true, svgFilters: true, html: true },
+    RETURN_DOM_FRAGMENT: true,
+  });
   return clean ?? document.createDocumentFragment();
 }
 
@@ -98,8 +162,9 @@ export function MermaidDiagram({
   const core = use(loadCore());
   const type = core.status === 'loaded' ? detectDiagramType(core.pele, trimmedSource) : null;
   const load = core.status === 'loaded' && type ? use(loadDiagramType(core.pele, type)) : core;
+  const math = trimmedSource.includes('$$') ? use(loadLabelMath()) : null;
 
-  // Made again, and so mounted again, whenever the renderer or the source changes.
+  // Made again, and so mounted again, whenever the renderer, the typesetter, or the source changes.
   const mountDiagram = (container: HTMLSpanElement) => {
     if (load.status !== 'loaded') return;
     const mounted = load.pele.mount(container, trimmedSource, {
@@ -108,7 +173,7 @@ export function MermaidDiagram({
       zoom: false,
       // The author's direction is kept; a wide diagram scales down to fit instead of turning on its side.
       autoDirection: false,
-      sanitize: sanitizeDiagramSvg,
+      ...(math ? { math, sanitize: sanitizeMathDiagramSvg } : { sanitize: sanitizeDiagramSvg }),
       onRender: () => setRenderError(null),
       onError: (error) => setRenderError(error instanceof Error ? error.message : 'The diagram could not be drawn.'),
     });

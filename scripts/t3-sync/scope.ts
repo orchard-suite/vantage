@@ -82,6 +82,8 @@ export const SCOPE: Scope = {
     'apps/web/src/hooks/useStableCallback*',
     'packages/shared/src/textDirection*',
     'packages/shared/src/markdownFrontmatter*',
+    'packages/shared/src/markdownMath*',
+    'patches/micromark-extension-llm-math*',
     'packages/client-runtime/src/work-log/**',
     'packages/client-runtime/src/userMessage.ts',
     'packages/client-runtime/src/turnFoldReplies.ts',

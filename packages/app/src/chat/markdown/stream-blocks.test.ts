@@ -7,7 +7,7 @@ import { splitMarkdownBlocks } from "./stream-blocks.ts";
 
 // Whitespace between top-level blocks collapses in the rendered message.
 const html = (source: string) =>
-  toHtml(markdownHast(source, { breaks: false }))
+  toHtml(markdownHast(source, { breaks: false, math: false }))
     .replace(/>\s+</g, "><")
     .trim();
 

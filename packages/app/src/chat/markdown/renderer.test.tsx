@@ -9,7 +9,7 @@ const urlTransform = (url: string) => `${url}#seen`;
 
 describe("createMarkdownRenderer", () => {
   const renderer = createMarkdownRenderer({
-    markdown: { breaks: false },
+    markdown: { breaks: false, math: false },
     components: {},
     urlTransform,
   });
