@@ -67,6 +67,14 @@ describe('how a conversation stands, as the announcer reads it', () => {
     expect(threadActivitySnapshot(conversationOf([...asked, ...ended('stopped')]))).toMatchObject({ status: 'idle', runStatus: 'interrupted' });
   });
 
+  test("a turn that leaves an act for the person's Send is heard as Working, Needs approval, then Done once they send it", () => {
+    const held: EventBody = { kind: 'act.held', act: 'x1', turn: 't1', tool: 'mail.send', body: { title: 'Sends a message.', to: [], lines: [] } };
+    const waits: EventBody[] = [...asked, held, { kind: 'turn.ended', turn: 't1', outcome: 'done', model: 'harbor-large', tokens: TOKENS, costUsd: 0.01, ms: 900 }, { kind: 'state', state: 'waiting' }];
+    expect(threadActivitySnapshot(conversationOf(waits))).toEqual({ status: 'approval', requestId: 'x1', runId: 't1', runStatus: 'completed' });
+    const sent: EventBody[] = [...waits, { kind: 'act.settled', act: 'x1', outcome: 'sent', text: 'Sent.' }, { kind: 'state', state: 'done' }];
+    expect(speak([[], asked, [...asked, held], waits, sent].map((bodies) => threadActivitySnapshot(conversationOf(bodies))))).toEqual(['Working', 'Needs approval', 'Done']);
+  });
+
   test('a whole turn is heard as Working, Needs your input, Done', () => {
     const frames = [[], asked, [...asked, ...ask], [...asked, ...ask, ...ended('done')]].map((bodies) => threadActivitySnapshot(conversationOf(bodies)));
     expect(speak(frames)).toEqual(['Working', 'Needs your input', 'Done']);

@@ -1672,12 +1672,30 @@ export interface IndexTarget {
   server, `gate`, whose every call goes to `JOB_RUNNER`'s `gate` with
   the secret; the hub logs a call's tool, state, and time, never its
   inputs or its answer. A runtime that refuses or does not answer leaves
-  Sprout the hub's tools, and Sprout is told why. Where the runtime says
-  the set holds all three risks, the hub tools it names wait for the
-  person's Send: until the chat shows that card, a call of one that
-  sends out is refused with the reason, and an act the gate holds is
-  dropped at the runtime. Closing the session ends it at the runtime,
-  and its row is deleted 30 days after it opened.
+  Sprout the hub's tools, and Sprout is told why. Closing the session
+  ends it at the runtime, and its row is deleted 30 days after it
+  opened.
+- The Send card (ORC-0068). An act of Sprout's that reaches other people
+  waits for the person's own Send: a call the gate holds, and a call of
+  a hub tool that sends out (publish, access, and members) in every
+  Sprout session, since the hub's own tools hold all three risks. The
+  hub keeps the call as it was made (`sprout_acts`), Sprout is told it
+  waits, and the turn goes on. The conversation shows a card that says
+  what will go and to whom, with Send and Cancel
+  (`act.held`), and reads `waiting` while one waits. The same call held
+  twice is one card, and at most 20 wait in a conversation. Send
+  (`{type: 'act', act, send}` to the conversation) makes exactly the
+  kept call once, with no model between: a hub tool as the person, a
+  gate tool through a short live session of the hub's own after telling
+  the runtime the person said yes. Cancel drops it. Only the person,
+  signed in, sends or cancels; a token is refused. Nothing remembers the
+  yes, and no setting turns the card off. A send that failed ends the
+  card with the reason; one that could not be tried (the person must
+  sign in to the product, the runtime did not answer) leaves the card
+  waiting and says why. A send whose hub stopped mid-call ends as
+  failed, saying it may or may not have gone. Sprout learns how each
+  card ended with the person's next message. A turn nobody is there for
+  leaves its cards waiting in the conversation.
 - Spend on the shared key: every revision, generation, and Sprout turn
   records who asked, the model, its kind, and its tokens (fresh input,
   output, cached input read, cached input written), and the rows outlive

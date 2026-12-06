@@ -66,9 +66,11 @@ export function threadActivitySnapshot(conversation: Pick<Conversation, 'state' 
   if (!conversation) return { status: 'idle', requestId: null, runId: null, runStatus: null };
   const turn = conversation.turns[conversation.turns.length - 1];
   const asked = conversation.state === 'waiting' ? conversation.entries.findLast((entry) => entry.kind === 'ask' && entry.answer === undefined) : undefined;
+  // An act held for the person's Send is the one thing here a person approves.
+  const held = conversation.state === 'waiting' && !asked ? conversation.entries.findLast((entry) => entry.kind === 'act' && entry.settled === undefined) : undefined;
   return {
-    status: asked ? 'input' : conversation.state === 'working' || conversation.state === 'waiting' ? 'working' : 'idle',
-    requestId: asked?.id ?? null,
+    status: asked ? 'input' : held ? 'approval' : conversation.state === 'working' || conversation.state === 'waiting' ? 'working' : 'idle',
+    requestId: asked?.id ?? held?.id ?? null,
     runId: turn?.id ?? null,
     runStatus: turn === undefined ? null : turn.ended ? RUN_STATUS_OF_OUTCOME[turn.ended.outcome] : 'running',
   };

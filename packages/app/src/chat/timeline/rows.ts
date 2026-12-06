@@ -44,6 +44,8 @@ export type TimelineRow =
     }
   | WorkTimelineRow
   | { readonly kind: 'ask'; readonly id: string; readonly entry: EntryOf<'ask'> }
+  /** An act held for the person's Send: its card, where the turn made it. */
+  | { readonly kind: 'act'; readonly id: string; readonly entry: EntryOf<'act'> }
   | { readonly kind: 'turn-fold'; readonly id: string; readonly turn: string; readonly at: string; readonly label: string; readonly expanded: boolean }
   | ({ readonly kind: 'context-compaction'; readonly id: string; readonly at: string } & CompactionLine)
   /** The head of the turn at work: where its fold will be once it ends. */
@@ -105,6 +107,8 @@ export function deriveTimelineRows({ conversation, pending = [], expandedTurns, 
         }
         case 'ask':
           return { kind: 'ask', id: entry.id, entry };
+        case 'act':
+          return { kind: 'act', id: entry.id, entry };
         case 'compacted':
           return { kind: 'context-compaction', id: entry.id, at: entry.at, ...compactionLine(entry) };
       }

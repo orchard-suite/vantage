@@ -26,10 +26,11 @@ const NOTHING: ThreadNowLines = { attention: null, work: null };
 export function deriveThreadNow(conversation: Conversation | undefined): ThreadNowLines {
   if (!conversation) return NOTHING;
   const asked = conversation.state === 'waiting' && conversation.entries.some((entry) => entry.kind === 'ask' && entry.answer === undefined);
+  const held = conversation.entries.filter((entry) => entry.kind === 'act' && entry.settled === undefined).length;
   const running = conversation.tasks.filter((task) => task.background && task.ended === undefined);
   const newest = running[running.length - 1];
   return {
-    attention: asked ? { id: 'attention:ask', title: 'Sprout is waiting for your answer' } : null,
+    attention: asked ? { id: 'attention:ask', title: 'Sprout is waiting for your answer' } : held > 0 ? { id: 'attention:act', title: held === 1 ? 'One act waits for your Send' : `${held} acts wait for your Send` } : null,
     work: newest === undefined ? null : running.length === 1 ? { id: 'background-work', title: `Running · ${newest.description}` } : { id: 'background-work', title: `${running.length} tasks running in the background`, description: newest.description },
   };
 }

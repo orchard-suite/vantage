@@ -20,6 +20,16 @@ describe('what the conversation is doing now', () => {
     expect(deriveThreadNow(answered).attention).toBeNull();
   });
 
+  test("an act held for the person's Send needs them, while the turn runs and after it, until each is sent or cancelled", () => {
+    const held = (act: string): EventBody => ({ kind: 'act.held', act, turn: 't1', tool: 'mail.send', body: { title: 'Sends a message.', to: [], lines: [] } });
+    const one = conversationOf([...started, held('a1')]);
+    expect(deriveThreadNow(one).attention).toEqual({ id: 'attention:act', title: 'One act waits for your Send' });
+    const two = conversationOf([held('a2'), { kind: 'state', state: 'waiting' }], one);
+    expect(deriveThreadNow(two).attention?.title).toBe('2 acts wait for your Send');
+    const left = conversationOf([{ kind: 'act.settled', act: 'a1', outcome: 'cancelled', text: '' }, { kind: 'act.settled', act: 'a2', outcome: 'sent', text: 'Sent.' }, { kind: 'state', state: 'done' }], two);
+    expect(deriveThreadNow(left).attention).toBeNull();
+  });
+
   test('one task behind the conversation is named, and several are counted with the newest named', () => {
     const one = conversationOf([...started, task('k1', 'Index the shop')]);
     expect(deriveThreadNow(one).work).toEqual({ id: 'background-work', title: 'Running · Index the shop' });

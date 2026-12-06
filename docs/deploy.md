@@ -956,7 +956,13 @@ runtime for, by `outcome` (opened, failed), and `vantage.live.calls` each
 call Sprout made to a tool there, by `state` (succeeded, failed, waiting,
 ended, unreachable). The log keeps each as `live.opened`,
 `live.open.failed`, and `live.call` with the tool and how long it took,
-never a call's inputs or its answer.
+never a call's inputs or its answer. `vantage.sprout.acts` counts each
+act of Sprout's that waited for its person's Send, by `outcome` (held,
+sent, cancelled, failed) and `via` (hub, gate). The log keeps each as
+`sprout.act.held` and `sprout.act.settled` with the tool, never what the
+act would send; `sprout.act.retry` is a Send that could not be tried and
+left its card waiting, `sprout.act.send.failed` one that broke, and
+`live.act.answered` the runtime hearing a yes or a no.
 
 Sprout's Claude Code sends its own token and cost metrics
 (`claude_code.token.usage`, `claude_code.cost.usage`) to the same endpoint,

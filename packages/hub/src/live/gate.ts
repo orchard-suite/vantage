@@ -11,8 +11,8 @@ import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolResult, typ
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import { keepGrant, passUrl } from '../jobs/grant.ts';
-import { HELD } from './hub-tools.ts';
-import { cancelAct, type GateTool, type LiveOpen } from './session.ts';
+import { gateCard, type Hold } from './held.ts';
+import type { GateTool, LiveOpen } from './session.ts';
 
 /** The name Claude Code knows the server by: its tools read `mcp__gate__<name>`. */
 export const GATE_SERVER = 'gate';
@@ -44,13 +44,40 @@ export function gateTools(tools: readonly GateTool[]): Map<string, { readonly id
 }
 
 const ResultSchema = z.object({ state: z.string().default('failed'), text: z.string().default(''), truncated: z.boolean().optional(), act: z.string().optional(), consent: z.boolean().optional() }).loose();
+export type GateSaid = z.output<typeof ResultSchema>;
+
+/** What one call at the gate came to: what the gate said, a secret it no longer serves, or a gate that did not answer, with why. */
+export type GateAnswer = { readonly said: GateSaid } | { readonly ended: true } | { readonly unreachable: string };
+
+/** Calls one tool of a session at the gate, with the session's secret. Inputs pass through as they are. */
+export async function gateCall(ctx: Pick<AppContext, 'fetch'>, live: Pick<LiveOpen, 'gate' | 'secret'>, id: string, inputs: unknown): Promise<GateAnswer> {
+  try {
+    const res = await ctx.fetch(`${live.gate}/tools/${encodeURIComponent(id)}/call`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${live.secret}` }, body: JSON.stringify({ inputs }), signal: AbortSignal.timeout(CALL_TIMEOUT_MS) });
+    if (res.status === 401) return { ended: true };
+    if (!res.ok) return { unreachable: `The tool could not be called (${res.status}).` };
+    return { said: ResultSchema.parse(await res.json()) };
+  } catch (err) {
+    return { unreachable: `The tool could not be called: ${(err as Error).name === 'TimeoutError' ? 'it did not answer in time' : 'the gate did not answer'}.` };
+  }
+}
+
+/** Where a person signs in for the tools that act as them, when the hub has such a page. */
+export const signInLink = (ctx: Pick<AppContext, 'config'>, person: string): string | undefined => passUrl(ctx, person, ctx.config.PUBLIC_URL);
+
+/** A gate's answer as its reader gets it. */
+export const answerText = (said: GateSaid): string => `${said.text}${said.truncated ? '\n\n(The answer was cut short.)' : ''}`;
 
 const text = (t: string, isError = false): CallToolResult => ({ content: [{ type: 'text', text: t }], ...(isError ? { isError } : {}) });
 
-/** The server Sprout calls a session's tools on. Closing it ends nothing at the runtime; the session's owner does that. */
-export function gateServer(ctx: AppContext, who: { readonly orgId: string; readonly userId: string }, live: LiveOpen): McpServer {
+/**
+ * The server Sprout calls a session's tools on. An act the gate holds is
+ * kept through `hold`, with its card, for the person's Send. Closing the
+ * server ends nothing at the runtime; the session's owner does that.
+ */
+export function gateServer(ctx: AppContext, who: { readonly orgId: string; readonly userId: string }, live: LiveOpen, hold: Hold): McpServer {
   const log = ctx.log.child({ surface: 'gate', session: live.id, userId: who.userId });
   const tools = gateTools(live.tools);
+  const byId = new Map(live.tools.map((t) => [t.id, t]));
   const server = new McpServer({ name: GATE_SERVER, version: '1' }, { capabilities: { tools: {} } });
   server.server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: [...tools.values()].map((t) => t.tool) }));
   server.server.setRequestHandler(CallToolRequestSchema, async (req): Promise<CallToolResult> => {
@@ -61,34 +88,28 @@ export function gateServer(ctx: AppContext, who: { readonly orgId: string; reado
       ctx.metrics.liveCalls.add(1, { state });
       log.info('live.call', { tool: found.id, state, ms: Math.round(performance.now() - started) });
     };
-    let said: z.output<typeof ResultSchema>;
-    try {
-      const res = await ctx.fetch(`${live.gate}/tools/${encodeURIComponent(found.id)}/call`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${live.secret}` }, body: JSON.stringify({ inputs: req.params.arguments ?? {} }), signal: AbortSignal.timeout(CALL_TIMEOUT_MS) });
-      if (res.status === 401) {
-        done('ended');
-        return text('This conversation no longer holds its outside tools: their session ended. They open again with the next message after this conversation has rested a few minutes.', true);
-      }
-      if (!res.ok) {
-        done('unreachable');
-        return text(`The tool could not be called (${res.status}).`, true);
-      }
-      said = ResultSchema.parse(await res.json());
-    } catch (err) {
-      done('unreachable');
-      return text(`The tool could not be called: ${(err as Error).name === 'TimeoutError' ? 'it did not answer in time' : 'the gate did not answer'}.`, true);
+    const args = req.params.arguments ?? {};
+    const got = await gateCall(ctx, live, found.id, args);
+    if ('ended' in got) {
+      done('ended');
+      return text('This conversation no longer holds its outside tools: their session ended. They open again with the next message after this conversation has rested a few minutes.', true);
     }
+    if ('unreachable' in got) {
+      done('unreachable');
+      return text(got.unreachable, true);
+    }
+    const { said } = got;
     done(said.state);
     if (said.consent) {
       await keepGrant(ctx.db, who.userId, 'none');
-      const pass = passUrl(ctx, live.person, ctx.config.PUBLIC_URL);
-      return text(`This tool acts as the person, and they have not signed in for it yet.${pass ? ` Give them this link to sign in, then call it again: ${pass}` : ' Their next visit to a page of the hub signs them in for it; then call it again.'}`, true);
+      const link = signInLink(ctx, live.person);
+      return text(`This tool acts as the person, and they have not signed in for it yet.${link ? ` Give them this link to sign in, then call it again: ${link}` : ' Their next visit to a page of the hub signs them in for it; then call it again.'}`, true);
     }
     if (said.state === 'waiting') {
-      // No card shows a held act yet, so it is never left waiting where a later yes could send it unseen.
-      if (said.act) await cancelAct(ctx, who.orgId, live.id, said.act);
-      return text(HELD, true);
+      if (!said.act) return text('The gate holds this act and did not say which one it is, so no card can send it. It was not done.', true);
+      return text(await hold({ via: 'gate', tool: found.id, args, gateAct: said.act, body: gateCard(byId.get(found.id) ?? { id: found.id }, args) }));
     }
-    return text(`${said.text}${said.truncated ? '\n\n(The answer was cut short.)' : ''}`, said.state !== 'succeeded');
+    return text(answerText(said), said.state !== 'succeeded');
   });
   return server;
 }

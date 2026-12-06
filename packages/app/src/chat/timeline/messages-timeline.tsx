@@ -17,6 +17,7 @@ import { SharedTooltipProvider } from '../ui/shared-tooltip.tsx';
 import { FailureRow, WorkingRow } from './activity-rows.tsx';
 import { AssistantMessageRow } from './assistant-message-row.tsx';
 import { ContextCompactionRow } from './compaction-row.tsx';
+import { HeldActCtx, HeldActRow, type OnAct } from './held-act-row.tsx';
 import { deriveTimelineRows, keepUnchangedRows, type TimelineRow } from './rows.ts';
 import { AskRow } from './stand-in-rows.tsx';
 import { deriveThreadNow } from './status-line.logic.ts';
@@ -47,6 +48,8 @@ export interface MessagesTimelineProps {
   readonly hideEmpty: boolean;
   /** Whether to offer the way back to the end: the reader is away from it. */
   readonly onShowScrollToEndChange: (show: boolean) => void;
+  /** The person's Send or Cancel on a held act's card; without it the cards only show. */
+  readonly onAct?: OnAct | undefined;
 }
 
 const NOTHING_OPEN: ReadonlySet<string> = new Set();
@@ -107,6 +110,8 @@ function content(row: TimelineRow, onToggleTurnFold: (turn: string) => void): Re
       );
     case 'ask':
       return <AskRow row={row} />;
+    case 'act':
+      return <HeldActRow row={row} />;
     case 'turn-fold':
       return <TurnFoldRow row={row} onToggle={onToggleTurnFold} />;
     case 'context-compaction':
@@ -129,7 +134,7 @@ const TimelineRowShell = memo(function TimelineRowShell({ row, onToggleTurnFold 
   );
 });
 
-export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange }: MessagesTimelineProps) {
+export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct }: MessagesTimelineProps) {
   const [openedBefore, setOpened] = useState<Opened>(() => openedIn(conversationId));
   let opened = openedBefore;
   if (opened.conversation !== conversationId) {
@@ -174,11 +179,13 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
         <div className="chat-lane">
           <div ref={column} className="mx-auto flex min-h-full w-full max-w-(--chat-content-max-width) flex-col pt-6 font-sans text-m leading-relaxed" style={{ paddingBottom: endInset + TIMELINE_END_PADDING }} role="region" aria-label="Conversation">
             {rows.length === 0 && !hideEmpty ? <p className="m-0 py-10 text-center text-muted">{loading ? 'Loading the conversation.' : 'Nothing has been said here yet.'}</p> : null}
-            <WorkLogCtx value={workLog}>
-              {rows.map((row) => (
-                <TimelineRowShell key={row.id} row={row} onToggleTurnFold={toggleTurnFold} />
-              ))}
-            </WorkLogCtx>
+            <HeldActCtx value={onAct ?? null}>
+              <WorkLogCtx value={workLog}>
+                {rows.map((row) => (
+                  <TimelineRowShell key={row.id} row={row} onToggleTurnFold={toggleTurnFold} />
+                ))}
+              </WorkLogCtx>
+            </HeldActCtx>
             <ThreadNow attention={now.attention} work={now.work} />
             <div ref={spacer} aria-hidden="true" className="shrink-0" data-timeline-end-space="true" />
           </div>

@@ -92,7 +92,7 @@ export const FEATURES: readonly Feature[] = [
     ['composer.many-models', 'Send one message to several models at once', ['useMultipleModelSend*', 'composerModelMentions*', 'ModelMentionChip*'], 'Sprout has one provider; a second answer to the same message doubles the spend for little gain'],
   ]),
   ...area('Asks', [
-    ['asks.approvals', 'The agent asks before it acts, and you allow or deny', ['TimelinePendingApprovalRow*', 'ComposerPendingApprovalActions*', 'ApprovalText*', 'usePendingThreadRequests*'], 'Sprout never stops to ask before a tool call: its tools are its grant, and approval lives where the act lands (ORC-0063 point 10)'],
+    ['asks.approvals', 'The agent asks before it acts, and you allow or deny', ['TimelinePendingApprovalRow*', 'ComposerPendingApprovalActions*', 'ApprovalText*', 'usePendingThreadRequests*'], "Sprout never stops to ask before a tool call: its tools are its grant, and approval lives where the act lands (ORC-0063 point 10). The one act a person approves, one that reaches other people, waits on the chat's own Send card, which no turn stops for and which T3 has no row for (ORC-0068)"],
     ['asks.questions', 'The agent asks a question with choices, and you answer in place', ['ComposerPendingUserInputPanel*', 'pendingUserInput*', 'work-log/userInput*']],
     ['asks.secrets', 'The agent asks for a secret in a private card', ['SecretRequestCard*']],
     ['asks.tool-sign-in', 'A tool server asks you to sign in before the agent can use it', ['McpSignInCard*', 'McpSignInDialog*'], 'Sprout holds no tool credential: Graft\'s gate calls its tools as the person (ORC-0063 point 3)'],

@@ -82,6 +82,17 @@ describe('a conversation folded from its events', () => {
     expect([c.title, c.model, c.mode, c.state]).toEqual(['The shop', 'quay-fast', 'plan', 'waiting']);
   });
 
+  test("an act held for the person's Send is a row where the turn made it, and carries how it ended once they send or cancel", () => {
+    const body = { title: 'Sends a message.', to: ['cy@example.com'], lines: ['POST /me/sendMail'] };
+    const held = run([{ kind: 'turn.started', turn: 't1', model: 'harbor-large' }, { kind: 'act.held', act: 'a1', turn: 't1', tool: 'mail.send', body }]);
+    expect(held.entries).toMatchObject([{ kind: 'act', id: 'a1', turn: 't1', tool: 'mail.send', body }]);
+    expect(held.entries[0]).not.toHaveProperty('settled');
+    const sent = run([{ kind: 'act.settled', act: 'a1', outcome: 'sent', text: 'Sent.' }], held);
+    expect(sent.entries[0]).toMatchObject({ kind: 'act', id: 'a1', settled: { outcome: 'sent', text: 'Sent.' } });
+    // The row it was is left whole.
+    expect(held.entries[0]).not.toHaveProperty('settled');
+  });
+
   test('an event at or before the place held changes nothing, and each fold leaves the last value whole', () => {
     const [first, second] = events([
       { kind: 'text', turn: 't1', block: 0, delta: 'One' },

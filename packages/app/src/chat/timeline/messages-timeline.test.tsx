@@ -190,6 +190,44 @@ describe('the conversation as rows', () => {
     expect(region.lastElementChild?.getAttribute('aria-hidden')).toBe('true');
   });
 
+  test("an act held for the person's Send is a card that says what will go and to whom; Send is one press, a refusal shows on the card, and the card then says how it ended", async () => {
+    const held: EventBody = { kind: 'act.held', act: 'a1', turn: 't1', tool: 'mail.send', body: { title: 'Sends a message.', to: ['cy@example.com'], lines: ['POST /me/sendMail', 'subject: Hello'] } };
+    const waits: EventBody[] = [...sent('m1', 'Write to Cy'), ...tool('t1', 'c1'), held, text('t1', 0, 'It waits for your Send.'), { kind: 'turn.ended', turn: 't1', outcome: 'done', model: 'harbor-large', tokens: TOKENS, costUsd: 0.01, ms: 3_000 }, { kind: 'state', state: 'waiting' }];
+    const presses: [string, boolean][] = [];
+    let answer = (): Promise<unknown> => Promise.reject(new Error('You have not signed in for this tool yet. Sign in here, then press Send again: https://hub.example.com/pass'));
+    const draw = (events: readonly EventBody[]) => (
+      <ToastProvider>
+        <MessagesTimeline conversationId="c1" conversation={conversationOf(events)} pending={[]} loading={false} endInset={0} hideEmpty={false} onShowScrollToEndChange={() => undefined} onAct={(act, send) => (presses.push([act, send]), answer())} />
+      </ToastProvider>
+    );
+    const view = render(draw(waits));
+    // The card stays in view where the turn made it, outside the fold.
+    expect(kinds()).toEqual(['message', 'turn-fold', 'act', 'message']);
+    const card = page().getByRole('region', { name: 'Waits for your Send: Sends a message.' });
+    expect(card.textContent).toContain('To cy@example.com');
+    expect(card.querySelector('pre')?.textContent).toBe('POST /me/sendMail\nsubject: Hello');
+    expect(document.querySelector('[data-thread-now-line="attention:act"]')?.textContent).toBe('One act waits for your Send');
+
+    fireEvent.click(page().getByRole('button', { name: 'Send' }));
+    await settle();
+    expect(presses).toEqual([['a1', true]]);
+    const refused = page().getAllByRole('alert').find((el) => card.contains(el));
+    expect(refused?.textContent).toStartWith('You have not signed in for this tool yet.');
+    expect(refused?.querySelector('a')?.getAttribute('href')).toBe('https://hub.example.com/pass');
+
+    answer = () => Promise.resolve({ outcome: 'sent', text: 'Sent.' });
+    fireEvent.click(page().getByRole('button', { name: 'Send' }));
+    await settle();
+    expect(presses).toEqual([['a1', true], ['a1', true]]);
+    view.rerender(draw([...waits, { kind: 'act.settled', act: 'a1', outcome: 'sent', text: 'Sent.' }, { kind: 'state', state: 'done' }]));
+    const done = page().getByRole('region', { name: 'You sent this: Sends a message.' });
+    expect(done.textContent).toContain('Sent.');
+    expect(done.querySelector('pre')?.textContent).toBe('POST /me/sendMail\nsubject: Hello');
+    expect(page().queryByRole('button', { name: 'Send' })).toBeNull();
+    expect(page().queryByRole('button', { name: 'Cancel' })).toBeNull();
+    expect(document.querySelector('[data-thread-now-line="attention:act"]')).toBeNull();
+  });
+
   test('a conversation opens with what the reader had opened when they left it', async () => {
     const shop = conversationOf([...sent('m1', 'Draw the shop'), text('t1', 0, 'Looking around first.'), ...tool('t1', 'c1'), text('t1', 1, 'Here it is.'), ...ended('t1', 22_000)]);
     const other = conversationOf([...sent('m1', 'Count the till'), text('t1', 0, 'Counting.'), ...tool('t1', 'c1'), text('t1', 1, 'Forty.'), ...ended('t1', 9_000)]);

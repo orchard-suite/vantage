@@ -16,6 +16,8 @@ const EVERY: readonly EventBody[] = [
   { kind: 'tool.ended', call: 'c1', output: 'found', error: false },
   { kind: 'ask', ask: 'a1', turn: 'trn_1', body: { kind: 'question', questions: [{ question: 'Which?', header: 'Pick', options: [{ label: 'One', description: 'the first' }], multiSelect: false }] } },
   { kind: 'ask', ask: 'a2', turn: 'trn_1', body: { kind: 'plan', plan: '1. Do it' } },
+  { kind: 'act.held', act: 'act_1', turn: 'trn_1', tool: 'mail.send', body: { title: 'Sends a message.', to: ['cy@example.com'], lines: ['POST /me/sendMail'] } },
+  { kind: 'act.settled', act: 'act_1', outcome: 'sent', text: 'Sent.' },
   { kind: 'ask.answered', ask: 'a1', answer: { answers: { 'Which?': 'One' }, note: 'thanks' } },
   { kind: 'todos', turn: 'trn_1', todos: [{ content: 'Read', status: 'in_progress', activeForm: 'Reading' }] },
   { kind: 'task.started', task: 't1', description: 'Look around', call: 'c2', background: false },
@@ -46,6 +48,8 @@ describe('the stream contract', () => {
     expect(parseEvent(wire({ kind: 'turn.ended', turn: 'trn_1', outcome: 'done', model: 'm', tokens: { input: 1 }, costUsd: 0, ms: 1 }))).toBeUndefined();
     expect(parseEvent(wire({ kind: 'ask', ask: 'a', turn: 't', body: { kind: 'question', questions: [{ question: 'Q' }] } }))).toBeUndefined();
     expect(parseEvent(wire({ kind: 'ask.answered', ask: 'a', answer: { answers: { Q: 1 } } }))).toBeUndefined();
+    expect(parseEvent(wire({ kind: 'act.held', act: 'a', turn: 't', tool: 'x', body: { title: 'T', to: 'cy@example.com', lines: [] } }))).toBeUndefined();
+    expect(parseEvent(wire({ kind: 'act.settled', act: 'a', outcome: 'maybe', text: '' }))).toBeUndefined();
     expect(parseEvent(wire({ kind: 'todos', turn: 't', todos: [{ content: 'x', status: 'later', activeForm: 'x' }] }))).toBeUndefined();
     expect(parseEvent(wire({ kind: 'sent', id: 'm', text: 'hi', page: { href: '/' } }))).toBeUndefined();
   });

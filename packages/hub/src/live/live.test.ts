@@ -7,14 +7,17 @@ import { RUNNER, seeded, type Net } from '../jobs/fixture.ts';
 import { installJob, switchInstall } from '../jobs/install-write.ts';
 import { sproutDoor } from '../mcp/index.ts';
 import { personPrincipal } from '../models/desk.ts';
-import { SPROUT_AGENT } from '../sprout/engine.ts';
-import { createConversation } from '../sprout/store.ts';
+import { keepAct, settleAct, untoldActs } from '../sprout/acts.ts';
+import { SPROUT_AGENT } from '../sprout/principal.ts';
+import type { Held } from '../sprout/run.ts';
+import { append, createConversation, eventsAfter } from '../sprout/store.ts';
 import { conversationTools } from '../sprout/tools.ts';
 import { spaceJobsData } from '../web/jobs-data.ts';
 import { spaceJobsPage } from '../web/jobs.ts';
 import { toolsData, toolsPage } from '../web/tools.ts';
 import { gateServer, gateTools } from './gate.ts';
-import { HELD, hubDeclared } from './hub-tools.ts';
+import { HELD } from './held.ts';
+import { hubDeclared } from './hub-tools.ts';
 import { openLive, setFor, sweepLive, type LiveOpen } from './session.ts';
 
 const GATE = 'https://runtime-gate.example.com';
@@ -31,16 +34,24 @@ interface Runtime {
   status: number;
   readonly ended: string[];
   readonly cancelled: string[];
+  /** Each act the hub said its person sent, and what the runtime answers to that. */
+  readonly sent: string[];
+  sendStatus: number;
   readonly called: { tool: string; secret: string; inputs: unknown }[];
   answer: (tool: string) => { status?: number; body?: Record<string, unknown> };
 }
 
 function runtime(net: Net): Runtime {
-  const r: Runtime = { opened: { grant: true, tools: TOOLS, skipped: [], all_risks: false, hub_waits: [] }, status: 201, ended: [], cancelled: [], called: [], answer: () => ({ body: { state: 'succeeded', text: 'two messages' } }) };
+  const r: Runtime = { opened: { grant: true, tools: TOOLS, skipped: [], all_risks: false, hub_waits: [] }, status: 201, ended: [], cancelled: [], sent: [], sendStatus: 200, called: [], answer: () => ({ body: { state: 'succeeded', text: 'two messages' } }) };
   net.also = (c) => {
     if (c.url === LIVE && c.method === 'POST') {
       const { session } = JSON.parse(c.body ?? '{}') as { session: string };
       return r.status === 201 ? Response.json({ session, secret: `secret-of-${session}`, until: '2026-12-07T00:00:00Z', ...r.opened }, { status: 201 }) : Response.json({ error: 'the session names no template Graft serves' }, { status: r.status });
+    }
+    const send = /\/v1\/live\/([^/]+)\/acts\/([^/]+)\/send$/.exec(c.url);
+    if (send && c.method === 'POST') {
+      r.sent.push(send[2]!);
+      return r.sendStatus === 200 ? Response.json({ act: send[2], state: 'sent' }) : Response.json({ error: 'the act is no longer held' }, { status: r.sendStatus });
     }
     const act = /\/v1\/live\/([^/]+)\/acts\/([^/]+)$/.exec(c.url);
     if (act && c.method === 'DELETE') return (r.cancelled.push(act[2]!), Response.json({ cancelled: true }));
@@ -202,14 +213,16 @@ describe("a person's live session", () => {
     await t.ctx.db.close();
   });
 
-  test("a conversation's tools are the hub's and the gate's, fixed when it opens; a held act is refused, and letting them go ends the session", async () => {
+  test("a conversation's tools are the hub's and the gate's, fixed when it opens; an act that reaches other people is kept as a card, and letting them go ends the session", async () => {
     const { t, ada, bob, rt, put } = await world();
     await put(ada.headers, 'mail', { on: true, version: 3 });
     rt.opened = { ...rt.opened, all_risks: true, hub_waits: ['vantage_publish', 'vantage_access'] };
     const owner = { orgId: bob.principal.orgId, userId: bob.principal.userId };
     const c = await createConversation(t.ctx.db, owner, '');
     const p = { ...(await personPrincipal(t.ctx.db, owner.userId))!, surface: 'mcp' as const, agent: SPROUT_AGENT, conversation: c.id };
-    const door = await conversationTools(t.ctx, p, c.id);
+    const cards: Parameters<Held>[0][] = [];
+    const held: Held = async (e) => void cards.push(e);
+    const door = await conversationTools(t.ctx, p, c.id, held);
     expect(Object.keys(door.servers)).toEqual(['vantage', 'gate']);
     expect(door.outside).toBe('You also hold outside tools, as the gate tools: mail_search, mail_send. Each acts as the person at its own product, never past what they may do there.');
     const session = (await t.ctx.db.query<{ id: string; conversation_id: string }>('select id, conversation_id from live_sessions where ended_at is null'))[0]!;
@@ -223,10 +236,20 @@ describe("a person's live session", () => {
     expect([found.isError, said(found)]).toEqual([undefined, 'two messages']);
     expect(rt.called).toEqual([{ tool: 'mail.search', secret: `Bearer secret-of-${session.id}`, inputs: { path: '/me/messages', query: { $top: '2' } } }]);
 
-    // An act the gate holds for the person's Send: no card shows it yet, so it is dropped at the runtime and Sprout is told.
+    // An act the gate holds for the person's Send is kept with its inputs, and its card says what will go and to whom. Nothing is dropped at the runtime.
     rt.answer = () => ({ body: { state: 'waiting', act: 'act-7', text: '' } });
-    const held = await gate.callTool({ name: 'mail_send', arguments: { method: 'POST', path: '/me/sendMail', body: { subject: 'Hello' } } });
-    expect([held.isError, said(held), rt.cancelled]).toEqual([true, HELD, ['act-7']]);
+    const mail = { method: 'POST', path: '/me/sendMail', body: { message: { subject: 'Hello', toRecipients: [{ emailAddress: { address: 'Cy@example.com' } }] } } };
+    const kept = await gate.callTool({ name: 'mail_send', arguments: mail });
+    expect([kept.isError, said(kept), rt.cancelled]).toEqual([undefined, HELD, []]);
+    expect(cards).toEqual([{ act: expect.stringMatching(/^act_/), tool: 'mail.send', body: { title: 'Sends a message.', to: ['cy@example.com'], lines: ['POST /me/sendMail', 'message:', '  subject: Hello', '  toRecipients:', '    1.', '      emailAddress:', '        address: Cy@example.com'] } }]);
+    expect(await t.ctx.db.query('select via, tool, args, gate_act, state from sprout_acts')).toEqual([{ via: 'gate', tool: 'mail.send', args: mail, gate_act: 'act-7', state: 'waiting' }]);
+    // The same call again is the same card.
+    expect(said(await gate.callTool({ name: 'mail_send', arguments: mail }))).toBe(HELD);
+    expect(cards.length).toBe(1);
+    // A gate that holds an act and does not say which leaves nothing a card could send.
+    rt.answer = () => ({ body: { state: 'waiting', text: '' } });
+    expect((await gate.callTool({ name: 'mail_send', arguments: { ...mail, path: '/me/other' } })).isError).toBe(true);
+    expect(cards.length).toBe(1);
     // Graft holds no grant for the person: Sprout hands them the way to sign in.
     rt.answer = () => ({ body: { state: 'failed', consent: true } });
     expect(said(await gate.callTool({ name: 'mail_search', arguments: {} }))).toContain('https://runtime.example.com/api/consent?silent=1&person=bob%40example.com');
@@ -236,13 +259,15 @@ describe("a person's live session", () => {
     expect(said(await gate.callTool({ name: 'mail_search', arguments: {} }))).toBe('The tool could not be called (502).');
     expect(said(await gate.callTool({ name: 'mail_delete', arguments: {} }))).toBe('no tool mail_delete in this conversation');
 
-    // The hub's own tools that send out wait too: sharing is refused, reading who holds a thing is not.
+    // The hub's own tools that send out wait too: sharing is kept as a card, reading who holds a thing is not.
     const hub = await connect(door.servers['vantage']!);
     const share = await hub.callTool({ name: 'vantage_tool', arguments: { tool: 'vantage_access', arguments: { act: 'restrict', address: 'shop-floor', readers: ['cy@example.com'] } } });
-    expect([share.isError, said(share)]).toEqual([true, HELD]);
+    expect([share.isError, said(share)]).toEqual([undefined, HELD]);
+    expect(cards[1]).toEqual({ act: expect.stringMatching(/^act_/), tool: 'vantage_access', body: { title: 'Keep shop-floor to the readers named', to: ['cy@example.com'], lines: ['Everyone else in its workspace stops seeing it. The readers named, and you, see it.'] } });
     expect(said(await hub.callTool({ name: 'vantage_tool', arguments: { tool: 'vantage_access', arguments: { act: 'show', address: 'shop-floor' } } }))).not.toBe(HELD);
+    expect(cards.length).toBe(2);
     // A door with nothing named holds nothing back.
-    const plain = sproutDoor(t.ctx, p);
+    const plain = sproutDoor(t.ctx, p, [], async () => 'never asked');
     expect(said(await (await connect(plain.server)).callTool({ name: 'vantage_tool', arguments: { tool: 'vantage_access', arguments: { act: 'show', address: 'shop-floor' } } }))).not.toBe(HELD);
 
     await gate.close();
@@ -251,12 +276,81 @@ describe("a person's live session", () => {
     expect(rt.ended).toEqual([session.id]);
     expect(await t.ctx.db.query('select 1 as x from live_sessions where ended_at is null')).toEqual([]);
 
-    // With nothing on, a conversation holds the hub's tools alone and is told nothing of outside ones.
+    // With nothing on, a conversation holds the hub's tools alone and is told nothing of outside ones. The hub's own that send out still wait: its set holds every risk by itself.
     await put(ada.headers, 'mail', { on: false });
-    const bare = await conversationTools(t.ctx, p, c.id);
+    const bare = await conversationTools(t.ctx, p, c.id, held);
     expect([Object.keys(bare.servers), bare.outside]).toEqual([['vantage'], undefined]);
+    const alone = await connect(bare.servers['vantage']!);
+    expect(said(await alone.callTool({ name: 'vantage_tool', arguments: { tool: 'vantage_workspaces', arguments: { action: 'owner', slug: 'shop-floor', owner: 'cy@example.com' } } }))).toBe(HELD);
+    expect(cards[2]?.body).toEqual({ title: 'Hand the workspace shop-floor to cy@example.com', to: ['cy@example.com'], lines: ['They become its owner. You keep it as an author.'] });
+    await alone.close();
     await bare.close();
     await plain.close();
+    await t.ctx.db.close();
+  });
+
+  test("the person's Send makes exactly the held call, once; Cancel drops it; Sprout is told how each ended", async () => {
+    const { t, ada, bob, rt, put } = await world();
+    await put(ada.headers, 'mail', { on: true, version: 3 });
+    const owner = { orgId: bob.principal.orgId, userId: bob.principal.userId };
+    const c = await createConversation(t.ctx.db, owner, '');
+    const o = { conversationId: c.id, ...owner };
+    const body = { title: 'Sends a message.', to: [], lines: [] };
+    const keep = async (args: Record<string, unknown>, gateAct: string): Promise<string> => ((await keepAct(t.ctx.db, o, { via: 'gate', tool: 'mail.send', args, gateAct, body })) as { id: string }).id;
+    const mail = { method: 'POST', path: '/me/sendMail', body: { subject: 'Hello' } };
+    const first = await keep(mail, 'act-7');
+    // The turn that made it ended, so the conversation waits on its card.
+    await append(t.ctx.db, c.id, [{ kind: 'state', state: 'waiting' }]);
+
+    // Bob has not signed in for the tool: nothing is spent at the runtime, and the card still waits.
+    rt.opened = { ...rt.opened, grant: false };
+    await expect(settleAct(t.ctx, o, first, true)).rejects.toThrow('You have not signed in for this tool yet');
+    expect([rt.sent, rt.called, rt.ended.length]).toEqual([[], [], 1]);
+    rt.opened = { ...rt.opened, grant: true };
+
+    // Two clicks at once send once, in a short session of the hub's own that it ends.
+    const clicks = await Promise.allSettled([settleAct(t.ctx, o, first, true), settleAct(t.ctx, o, first, true)]);
+    expect(clicks.filter((x) => x.status === 'fulfilled').map((x) => x.value)).toEqual([{ outcome: 'sent', text: 'two messages' }]);
+    expect(clicks.filter((x) => x.status === 'rejected').map((x) => (x.reason as Error).message)).toEqual(['that act no longer waits']);
+    expect(rt.sent).toEqual(['act-7']);
+    expect(rt.called).toEqual([{ tool: 'mail.send', secret: expect.stringMatching(/^Bearer secret-of-live_/), inputs: mail }]);
+    expect(rt.ended.length).toBe(2);
+    expect(await t.ctx.db.query('select 1 as x from live_sessions where ended_at is null')).toEqual([]);
+    // The card reads sent, and with no card left the conversation rests.
+    expect((await eventsAfter(t.ctx.db, c.id, 0, 100)).slice(-2)).toMatchObject([{ kind: 'act.settled', act: first, outcome: 'sent', text: 'two messages' }, { kind: 'state', state: 'done' }]);
+
+    // Cancel sends nothing. Another person's click finds no such act.
+    const second = await keep({ ...mail, path: '/me/events' }, 'act-8');
+    await expect(settleAct(t.ctx, { ...o, userId: ada.principal.userId }, second, true)).rejects.toThrow('that act no longer waits');
+    expect(await settleAct(t.ctx, o, second, false)).toEqual({ outcome: 'cancelled', text: '' });
+    expect(rt.called.length).toBe(1);
+
+    // A runtime that no longer holds the act refuses the send: the card ends as failed, and nothing is called.
+    const third = await keep({ ...mail, path: '/me/third' }, 'act-9');
+    rt.sendStatus = 403;
+    expect(await settleAct(t.ctx, o, third, true)).toEqual({ outcome: 'failed', text: 'It could not be sent: the act is no longer held.' });
+    rt.sendStatus = 200;
+    // A runtime that holds the call again did not take it as the one sent: the new hold is dropped there.
+    const fourth = await keep({ ...mail, path: '/me/fourth' }, 'act-10');
+    rt.answer = () => ({ body: { state: 'waiting', act: 'act-11', text: '' } });
+    expect(await settleAct(t.ctx, o, fourth, true)).toMatchObject({ outcome: 'failed' });
+    expect(rt.cancelled).toEqual(['act-11']);
+
+    // Sprout reads how each ended with the person's next message, once.
+    const told = (await untoldActs(t.ctx.db, c.id))!;
+    expect(told.split('\n').slice(1, 3)).toEqual(['- "Sends a message.": the person pressed Send and it went. It answered: two messages', '- "Sends a message.": the person cancelled it. It did not go. Do not make it again unless they ask.']);
+    expect(told).toContain('the person pressed Send and it did not go. It could not be sent: the act is no longer held.');
+    expect(await untoldActs(t.ctx.db, c.id)).toBeUndefined();
+
+    // One of the hub's own: Send makes the call as the person, past the hold, and what they may not do fails as it would for them.
+    const hers = { orgId: ada.principal.orgId, userId: ada.principal.userId };
+    const mine = { conversationId: (await createConversation(t.ctx.db, hers, '')).id, ...hers };
+    const add = (await keepAct(t.ctx.db, mine, { via: 'hub', tool: 'vantage_workspaces', args: { action: 'members', slug: 'shop-floor', members: [{ who: 'cy@example.com', role: 'viewer' }] }, body })) as { id: string };
+    const went = await settleAct(t.ctx, mine, add.id, true);
+    expect(went).toEqual({ outcome: 'sent', text: 'shop-floor: granted 1, invited 0 who have not signed in yet' });
+    const hand = (await keepAct(t.ctx.db, o, { via: 'hub', tool: 'vantage_workspaces', args: { action: 'owner', slug: 'shop-floor', owner: 'bob@example.com' }, body })) as { id: string };
+    expect(await settleAct(t.ctx, o, hand.id, true)).toMatchObject({ outcome: 'failed', text: expect.stringContaining('owner') });
+    expect((await t.ctx.db.query<{ state: string }>('select state from sprout_acts order by created_at, id')).map((r) => r.state).sort()).toEqual(['cancelled', 'failed', 'failed', 'failed', 'sent', 'sent']);
     await t.ctx.db.close();
   });
 

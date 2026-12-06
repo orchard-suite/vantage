@@ -152,17 +152,34 @@ export async function endLive(ctx: AppContext, orgId: string, id: string): Promi
   }
 }
 
-/** Says the person will not send an act the gate holds: the runtime drops it. */
-export async function cancelAct(ctx: AppContext, orgId: string, id: string, act: string): Promise<void> {
+/** Why the runtime did not take a person's answer to an act: `final` when it refused, not when it could not be reached. */
+export interface ActRefusal {
+  readonly why: string;
+  readonly final: boolean;
+}
+
+/**
+ * Tells the runtime what the person did with an act it holds, in a session
+ * of theirs: Send lets the next call of exactly that act through, once;
+ * Cancel drops it. Answers why the runtime did not take it, or nothing.
+ */
+export async function answerAct(ctx: AppContext, orgId: string, id: string, act: string, send: boolean): Promise<ActRefusal | undefined> {
   const runner = jobRunner(ctx.config);
-  if (!runner) return;
+  if (!runner) return { why: 'the hub names no runtime', final: false };
   const log = ctx.log.child({ task: 'live.act' });
+  const at = `/v1/live/${encodeURIComponent(id)}/acts/${encodeURIComponent(act)}`;
   try {
     const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, orgId, log)(runner.token);
-    const res = await ctx.fetch(eventsAt(runner, `/v1/live/${encodeURIComponent(id)}/acts/${encodeURIComponent(act)}`), { method: 'DELETE', headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
-    log.info('live.act.cancelled', { session: id, status: res.status });
+    const res = await ctx.fetch(eventsAt(runner, send ? `${at}/send` : at), { method: send ? 'POST' : 'DELETE', headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
+    log.info('live.act.answered', { session: id, send, status: res.status });
+    if (res.ok) return undefined;
+    const said = res.status === 403 ? z.object({ error: z.string() }).safeParse(await res.json().catch(() => undefined)) : undefined;
+    // The runtime read the answer and said no (403), or holds no such act (404): asking again changes nothing.
+    return { why: said?.success ? said.data.error : `the runtime answered ${res.status}`, final: res.status === 403 || res.status === 404 };
   } catch (err) {
-    log.warn('live.act.cancel.failed', { session: id, error: (err as Error).message });
+    const why = (err as Error).name === 'TimeoutError' ? 'the runtime did not answer in time' : (err as Error).message;
+    log.warn('live.act.answer.failed', { session: id, send, error: why });
+    return { why, final: false };
   }
 }
 

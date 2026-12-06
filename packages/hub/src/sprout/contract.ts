@@ -59,6 +59,19 @@ export interface Answer {
 
 export type TurnOutcome = 'done' | 'stopped' | 'failed';
 
+/** What a Send card says of an act that waits for its person (ORC-0068): what will go, and to whom. */
+export interface HeldAct {
+  /** What the act does, in one line. */
+  readonly title: string;
+  /** Who it reaches, when the act names them. */
+  readonly to: readonly string[];
+  /** What will go, line by line. */
+  readonly lines: readonly string[];
+}
+
+/** How a held act ended: the person sent it and it went, they cancelled it, or they sent it and it did not go. */
+export type ActOutcome = 'sent' | 'cancelled' | 'failed';
+
 /** One fact about a conversation, in the order it happened. */
 export type EventBody =
   /** A message the person wrote, now taken into the conversation. */
@@ -76,6 +89,9 @@ export type EventBody =
   | { readonly kind: 'tool.ended'; readonly call: string; readonly output: string; readonly error: boolean }
   | { readonly kind: 'ask'; readonly ask: string; readonly turn: string; readonly body: Ask }
   | { readonly kind: 'ask.answered'; readonly ask: string; readonly answer: Answer }
+  /** An act that reaches other people, held for the person's Send; `tool` is the tool that makes it. */
+  | { readonly kind: 'act.held'; readonly act: string; readonly turn: string; readonly tool: string; readonly body: HeldAct }
+  | { readonly kind: 'act.settled'; readonly act: string; readonly outcome: ActOutcome; readonly text: string }
   | { readonly kind: 'todos'; readonly turn: string; readonly todos: readonly Todo[] }
   /** A subagent or background task, and its end. */
   | { readonly kind: 'task.started'; readonly task: string; readonly description: string; readonly call?: string; readonly background: boolean }
@@ -105,6 +121,8 @@ export type Send =
   | { readonly type: 'send'; readonly text: string; readonly page?: PageRef | undefined }
   | { readonly type: 'stop' }
   | { readonly type: 'answer'; readonly ask: string; readonly answer: Answer }
+  /** The person's click on a held act's card: Send lets that one act through, Cancel drops it. */
+  | { readonly type: 'act'; readonly act: string; readonly send: boolean }
   | { readonly type: 'queue.edit'; readonly id: string; readonly text: string }
   | { readonly type: 'queue.drop'; readonly id: string }
   | { readonly type: 'model'; readonly model: string }
@@ -152,6 +170,8 @@ const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'tool.ended',
   'ask',
   'ask.answered',
+  'act.held',
+  'act.settled',
   'todos',
   'task.started',
   'task.ended',
@@ -185,6 +205,12 @@ function isAsk(v: unknown): boolean {
   return v['questions'].every((q: unknown) => isObject(q) && str(q, 'question') && str(q, 'header') && typeof q['multiSelect'] === 'boolean' && Array.isArray(q['options']) && q['options'].every((o: unknown) => isObject(o) && str(o, 'label') && str(o, 'description')));
 }
 
+const strings = (v: unknown): boolean => Array.isArray(v) && v.every((x) => typeof x === 'string');
+
+function isHeld(v: unknown): boolean {
+  return isObject(v) && str(v, 'title') && strings(v['to']) && strings(v['lines']);
+}
+
 function isAnswer(v: unknown): boolean {
   if (!isObject(v)) return false;
   const answers = v['answers'];
@@ -215,6 +241,10 @@ function bodyFits(o: Fields): boolean {
       return str(o, 'ask') && str(o, 'turn') && isAsk(o['body']);
     case 'ask.answered':
       return str(o, 'ask') && isAnswer(o['answer']);
+    case 'act.held':
+      return str(o, 'act') && str(o, 'turn') && str(o, 'tool') && isHeld(o['body']);
+    case 'act.settled':
+      return str(o, 'act') && str(o, 'text') && ['sent', 'cancelled', 'failed'].includes(String(o['outcome']));
     case 'todos':
       return str(o, 'turn') && Array.isArray(o['todos']) && o['todos'].every((t: unknown) => isObject(t) && str(t, 'content') && str(t, 'activeForm') && ['pending', 'in_progress', 'completed'].includes(String(t['status'])));
     case 'task.started':
