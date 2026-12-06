@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.9.1](https://github.com/orchard-suite/vantage/compare/v5.9.0...v5.9.1) (2026-12-06)
+
+### Bug Fixes
+
+* **vantage:** a lane head never splits a date ([0a02d14](https://github.com/orchard-suite/vantage/commit/0a02d14e9ecbbbef2de5a3e4635efbd512e26673))
+
 ## [5.9.0](https://github.com/orchard-suite/vantage/compare/v5.8.6...v5.9.0) (2026-12-06)
 
 ### Features
