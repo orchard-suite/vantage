@@ -254,6 +254,49 @@ describe.if(Boolean(url))('3006 on a real Postgres', () => {
     await db.close();
   }, 120_000);
 
+  test('3120: the feed holds back only its own open writes, never another lock on the server', async () => {
+    const base = await testContext();
+    const db = connectPostgres(url!, silentLogger, { max: 12 });
+    await db.exec('drop schema public cascade; create schema public;');
+    await migrate(db, silentLogger);
+    const ctx = { ...base, db, dbRead: db };
+    const me = (await testUser(ctx, 'author')).principal;
+    const ws = await personalWorkspace(ctx, me, 'author');
+    await saveDocument(ctx, { orgId: me.orgId, workspaceId: ws.id, yaml: REQUESTS, authorUserId: me.userId, who: me.userId, surface: 'api' });
+    await put(ctx, me, { kind: 'REQ', title: 'Written before the locks' }, 'a');
+    const free = await feedBound(db);
+    // Another app on the same server, in its own database, holding a lock whose key looks like a mark.
+    await db.exec('drop database if exists proof_neighbour');
+    await db.exec('create database proof_neighbour');
+    const neighbourUrl = new URL(url!);
+    neighbourUrl.pathname = '/proof_neighbour';
+    const neighbour = connectPostgres(neighbourUrl.toString(), silentLogger, { max: 2 });
+    let release = (): void => undefined;
+    const held = new Promise<void>((r) => (release = r));
+    let locked = 0;
+    let allLocked = (): void => undefined;
+    const isLocked = new Promise<void>((r) => (allLocked = r));
+    const hold = (on: typeof db, key: string) => on.transaction(async (tx) => {
+      await tx.query('select pg_advisory_xact_lock($1::bigint)', [key]);
+      if (++locked === 2) allLocked();
+      await held;
+    });
+    // A lock on a negative 64-bit hash in the hub's own database, as a request lock of another app is.
+    const open = [hold(neighbour, (2n ** 62n + 1n).toString()), hold(db, '-3579230552752057403')];
+    await isLocked;
+    let bound = 0;
+    try {
+      bound = await feedBound(db);
+    } finally {
+      release();
+      await Promise.all(open);
+      await neighbour.close();
+    }
+    expect(bound).toBe(free);
+    await db.exec('drop database proof_neighbour');
+    await db.close();
+  }, 120_000);
+
   test('3120: eight writers on one item each land, one at a time, with no lost write', async () => {
     const base = await testContext();
     const db = connectPostgres(url!, silentLogger, { max: 12 });
