@@ -178,6 +178,20 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
     }
   };
 
+  /** In a moment, tells the conversations still in line that they wait. A message too new to be told then is asked about again. */
+  function tellSoon(): void {
+    if (stopped) return;
+    tell ??= setTimeout(() => {
+      tell = undefined;
+      void tellWaiting(ctx.db, perPerson).then(
+        (t) => {
+          if (t.soon > 0) tellSoon();
+        },
+        (err: unknown) => log.error('sprout.tell.failed', { error: err }),
+      );
+    }, TELL_MS);
+  }
+
   /** One pass at a time; a wake during a pass runs one more after it. */
   function fill(): Promise<void> {
     if (filling) {
@@ -192,12 +206,7 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
         } while (again && !stopped);
       } finally {
         filling = undefined;
-        if (!stopped) {
-          tell ??= setTimeout(() => {
-            tell = undefined;
-            void tellWaiting(ctx.db, perPerson).catch((err: unknown) => log.error('sprout.tell.failed', { error: err }));
-          }, TELL_MS);
-        }
+        tellSoon();
       }
     })();
     return filling;

@@ -112,8 +112,9 @@ describe('the line of turns', () => {
     const fresh = await waiting(ctx, bob, -30);
     expect(await line(ctx.db)).toMatchObject({ depth: 3 });
     expect((await line(ctx.db)).waitSeconds).toBeGreaterThanOrEqual(10);
-    expect(await tellWaiting(ctx.db, 1)).toBe(2);
-    expect(await tellWaiting(ctx.db, 1)).toBe(0);
+    // The new one is left for the next look, and the caller hears that one is.
+    expect(await tellWaiting(ctx.db, 1)).toEqual({ told: 2, soon: 1 });
+    expect(await tellWaiting(ctx.db, 1)).toEqual({ told: 0, soon: 1 });
     const told = async (id: string) => (await eventsAfter(ctx.db, id, 0, 100)).flatMap((e) => (e.kind === 'queue.waiting' ? [e.why] : []));
     expect(await told(capped)).toEqual(['person']);
     expect(await told(crowded)).toEqual(['slots']);

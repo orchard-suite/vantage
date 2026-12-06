@@ -185,4 +185,17 @@ describe("an engine copy's slots", () => {
     expect(r.engine.load()).toEqual({ working: 2, warm: 1, slots: 4 });
     await r.close();
   });
+
+  test('a message that comes just before the engine looks at the line is still told it waits, a moment later', async () => {
+    const r = await rig(1);
+    const [ada, bob] = await Promise.all(['ada', 'bob'].map(r.conversation));
+    await r.run(ada!);
+    // A look at the line is set for a moment after this pass. Bob's message comes just before it, too new to be told then.
+    await r.engine.wake(ada!);
+    await Bun.sleep(1000);
+    await enqueue(r.ctx.db, bob!, 'go', undefined);
+    const waited = await until(() => r.kinds(bob!), (ks) => ks.includes('waits:slots'), 5000);
+    expect(waited).not.toContain('turn.started');
+    await r.close();
+  });
 });

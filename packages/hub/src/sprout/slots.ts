@@ -65,23 +65,35 @@ export async function endTurnMark(db: Db, conversationId: string, runner: string
   await db.query('update sprout_conversations set turn_at = null where id = $1 and runner = $2', [conversationId, runner]);
 }
 
+/** A waiting message this new is not told yet: most are let in within the moment. */
+const TOLD_AFTER = "interval '1 second'";
+/** A message that waits for a slot and was not told: the first of a conversation with no turn running. */
+const UNTOLD = `q.state = 'queued' and q.told_at is null
+  and not exists (select 1 from sprout_queue o where o.conversation_id = q.conversation_id and o.state = 'queued' and o.created_at < q.created_at)
+  and exists (select 1 from sprout_conversations c where c.id = q.conversation_id and ${FREE})`;
+
+export interface Told {
+  /** Conversations told now that they wait. */
+  readonly told: number;
+  /** Messages that wait and are too new to be told: the caller asks again in a moment. */
+  readonly soon: number;
+}
+
 /**
  * Tells each conversation whose message has waited over a second for a
  * slot that it waits, and why, once. A message behind its own
  * conversation's running turn is the ordinary queue and is told nothing.
  */
-export async function tellWaiting(db: Db, perPerson: number): Promise<number> {
+export async function tellWaiting(db: Db, perPerson: number): Promise<Told> {
   const rows = await db.query<{ id: string; conversation_id: string; busy: number }>(
     `with told as (
-       update sprout_queue q set told_at = now()
-        where q.state = 'queued' and q.told_at is null and q.created_at < now() - interval '1 second'
-          and not exists (select 1 from sprout_queue o where o.conversation_id = q.conversation_id and o.state = 'queued' and o.created_at < q.created_at)
-          and exists (select 1 from sprout_conversations c where c.id = q.conversation_id and ${FREE})
+       update sprout_queue q set told_at = now() where ${UNTOLD} and q.created_at < now() - ${TOLD_AFTER}
        returning q.id, q.conversation_id)
      select t.id, t.conversation_id, (select ${BUSY} from sprout_conversations c where c.id = t.conversation_id)::int as busy from told t`,
   );
   for (const r of rows) await append(db, r.conversation_id, [{ kind: 'queue.waiting', id: r.id, why: r.busy >= perPerson ? 'person' : 'slots' }]);
-  return rows.length;
+  const soon = await maybe<{ n: number }>(db, `select count(*)::int as n from sprout_queue q where ${UNTOLD} and q.created_at >= now() - ${TOLD_AFTER}`);
+  return { told: rows.length, soon: Number(soon?.n ?? 0) };
 }
 
 export interface Line {
