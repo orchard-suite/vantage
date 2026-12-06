@@ -119,6 +119,10 @@ app.kubernetes.io/component: {{ .component }}
   value: "false"
 - name: SPROUT_PERSON_SESSIONS
   value: {{ .Values.engine.personSessions | int | quote }}
+- name: SPROUT_TURN_STEPS
+  value: {{ .Values.engine.turn.steps | int | quote }}
+- name: SPROUT_TURN_USD
+  value: {{ .Values.engine.turn.usd | quote }}
 {{- with .Values.ai.baseUrl }}
 - name: AI_BASE_URL
   value: {{ . | quote }}
@@ -135,11 +139,18 @@ app.kubernetes.io/component: {{ .component }}
   value: {{ . | quote }}
 {{- end }}
 {{- end }}
+{{- if hasKey .Values.ai "dailyTokens" }}
+{{- fail "ai.dailyTokens is gone: limits are counted in US dollars. Set ai.dailyUsd in its place" }}
+{{- end }}
 {{- if or .Values.ai.baseUrl .Values.ai.keySecret.name }}
 - name: AI_KEY_KIND
   value: {{ .Values.ai.keyKind | quote }}
-- name: AI_DAILY_TOKENS
-  value: {{ .Values.ai.dailyTokens | int | quote }}
+- name: AI_DAILY_USD
+  value: {{ .Values.ai.dailyUsd | quote }}
+{{- with .Values.ai.prices }}
+- name: AI_PRICES
+  value: {{ toJson . | quote }}
+{{- end }}
 {{- end }}
 {{- with .Values.ai.keySecret.name }}
 - name: AI_KEY_FILE

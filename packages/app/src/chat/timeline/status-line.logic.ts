@@ -4,7 +4,8 @@
  * waits for the person, and what still runs behind the conversation. The
  * rows above say what happened; these say what is true this minute.
  */
-import type { Conversation } from '../state/conversation.ts';
+import type { TurnLimit } from '../../../../hub/src/sprout/contract.ts';
+import { lastLimit, type Conversation } from '../state/conversation.ts';
 import type { StreamStatus } from '../state/store.ts';
 
 /** One line's words. */
@@ -21,9 +22,17 @@ export interface ThreadNowLines {
   readonly work: NowLine | null;
   /** A message that waits in line for its turn to start, and why. */
   readonly line: NowLine | null;
+  /** The last turn ended at a limit, and nothing has been sent since. */
+  readonly limit: NowLine | null;
 }
 
-const NOTHING: ThreadNowLines = { attention: null, work: null, line: null };
+const NOTHING: ThreadNowLines = { attention: null, work: null, line: null, limit: null };
+
+const LIMITS: Readonly<Record<TurnLimit, NowLine>> = {
+  steps: { id: 'limit:steps', title: 'Sprout stopped at the step limit for one turn', description: 'Send a message to go on.' },
+  cost: { id: 'limit:cost', title: 'Sprout stopped at the cost limit for one turn', description: 'Send a message to go on.' },
+  allowance: { id: 'limit:allowance', title: 'Sprout stopped at the spending limit for the model', description: 'You can go on when the limit resets.' },
+};
 
 const WAITS: Readonly<Record<'slots' | 'person', NowLine>> = {
   slots: { id: 'line:slots', title: 'Sprout is busy', description: 'Your message is in line and starts when a place opens.' },
@@ -37,8 +46,10 @@ export function deriveThreadNow(conversation: Conversation | undefined): ThreadN
   const running = conversation.tasks.filter((task) => task.background && task.ended === undefined);
   const newest = running[running.length - 1];
   const waits = conversation.queue.find((queued) => queued.waits !== undefined)?.waits;
+  const limit = conversation.queue.length === 0 ? lastLimit(conversation) : undefined;
   return {
     line: waits === undefined ? null : WAITS[waits],
+    limit: limit === undefined ? null : LIMITS[limit],
     attention: asked ? { id: 'attention:ask', title: 'Sprout is waiting for your answer' } : held > 0 ? { id: 'attention:act', title: held === 1 ? 'One act waits for your Send' : `${held} acts wait for your Send` } : null,
     work: newest === undefined ? null : running.length === 1 ? { id: 'background-work', title: `Running · ${newest.description}` } : { id: 'background-work', title: `${running.length} tasks running in the background`, description: newest.description },
   };

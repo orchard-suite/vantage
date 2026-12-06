@@ -4,7 +4,7 @@ import { createWorker } from '../worker/loop.ts';
 import { GENERATE_TOOL, judge, splitPrompt, NOTES_MARK, unfence } from './generate.ts';
 import { validate } from '@vantage/server';
 
-const AI_ENV = { AI_BASE_URL: 'https://gateway.test/v1', AI_API_KEY: 'org-key', AI_MODEL: 'claude-test', AI_DAILY_TOKENS: '5000' };
+const AI_ENV = { AI_BASE_URL: 'https://gateway.test/v1', AI_API_KEY: 'org-key', AI_MODEL: 'claude-test', AI_DAILY_USD: '5' };
 
 const GOOD = `title: Checkout
 nodes:
@@ -75,7 +75,7 @@ describe('diagrams from a description', () => {
     expect(String((api.calls[1]!.body['messages'] as { content: string }[])[0]!.content)).toContain('nowhere');
 
     const done = await t.json(`/api/v1/generations/${asked.body['id'] as string}`, { headers });
-    expect(done.body).toMatchObject({ state: 'ready', model: 'claude-test', yaml: GOOD, tokens: { input: 2000, output: 400 } });
+    expect(done.body).toMatchObject({ state: 'ready', model: 'claude-test', yaml: GOOD, tokens: { input: 2000, output: 400 }, costUsd: 0.04 });
     expect(String(done.body['summary'])).toContain('A checkout.');
     // Nothing was saved: the space holds only the task list the hub gave it.
     expect(((await t.json(`/api/v1/workspaces/${ws}/documents`, { headers })).body['documents'] as { slug: string }[]).map((d) => d.slug)).toEqual(['tasks']);
@@ -85,16 +85,16 @@ describe('diagrams from a description', () => {
 
     const admin = await t.bearer('boss', { admin: true });
     const usage = await t.json('/api/v1/admin/ai-usage', { headers: admin.headers });
-    expect(usage.body['people']).toMatchObject([{ name: 'author', revisions: 0, generations: 1, total: 2400, models: [{ model: 'claude-test', kind: 'generate', requests: 1, total: 2400 }] }]);
+    expect(usage.body['people']).toMatchObject([{ name: 'author', revisions: 0, generations: 1, total: 2400, cost: 0.04, models: [{ model: 'claude-test', kind: 'generate', requests: 1, total: 2400 }] }]);
     const use = (await pageModel(t, '/admin/revisions', admin.headers, 'admin-revisions')).view.use!;
-    expect(use.rows[0]?.models).toEqual([{ model: 'claude-test', kind: 'drawn', total: '2.4k' }]);
+    expect(use.rows[0]?.models).toEqual([{ model: 'claude-test', kind: 'drawn', total: '$0.04' }]);
     await t.ctx.db.close();
   });
 
   test('generations spend against the same daily limit as revisions', async () => {
-    const { t, headers, ws } = await setup([GOOD], { ...AI_ENV, AI_DAILY_TOKENS: '1000' });
+    const { t, headers, ws } = await setup([GOOD], { ...AI_ENV, AI_DAILY_USD: '1' });
     const me = (await t.ctx.db.query<{ id: string }>("select id from users where subject = 'author'"))[0]!.id;
-    await t.ctx.db.query("insert into revisions (id, org_id, requested_by, comment_ids, model, state, input_tokens) values ('r1', 'default', $1, '{}', 'claude-test', 'accepted', 1000)", [me]);
+    await t.ctx.db.query("insert into revisions (id, org_id, requested_by, comment_ids, model, state, input_tokens, cost_usd) values ('r1', 'default', $1, '{}', 'claude-test', 'accepted', 1000, 1)", [me]);
     const refused = await t.json('/api/v1/generations', { method: 'POST', headers, body: JSON.stringify({ workspace: ws, description: 'Anything' }) });
     expect(refused.status).toBe(429);
     await t.ctx.db.close();
@@ -112,7 +112,7 @@ describe('diagrams from a description', () => {
     const { t, headers } = await setup([]);
     const offered = (await pageModel(t, '/new', headers, 'new')).view.describe;
     expect(offered?.models).toEqual(['claude-test', 'gpt-test']);
-    expect(offered?.allowance.daily).toBe(5000);
+    expect(offered?.allowance.daily).toBe(5);
     await t.ctx.db.close();
   });
 });

@@ -1717,21 +1717,50 @@ export interface IndexTarget {
   message a schedule sends is marked `scheduled`, and a repeating prompt
   runs at a minute inside its period that is its own
   (`spreadMinute`), so prompts never all start on the hour.
+- A limit on every Sprout turn (VAN-5033 point 6). A turn has a step
+  limit (`SPROUT_TURN_STEPS`; a step is one answer of the model, with the
+  tools it calls) and a cost limit in US dollars (`SPROUT_TURN_USD`). It
+  also never spends more than its person, or the organization, has left
+  under the limits below, when that is less. The hub works the cost out
+  as the turn runs, from the tokens each answer reports and its prices.
+  Past a limit every tool the turn asks for is refused, with words that
+  tell Sprout to stop and say what it did and what is left, so the turn
+  ends as `done` with its own account. A turn that goes on for three more
+  steps, or reaches one and a half times its cost limit, is stopped by
+  the hub and ends as `stopped`, with the number of tool calls it made.
+  `turn.ended` names the limit (`limit`: `steps`, `cost`, or
+  `allowance`), the chat says it under the turn until the next message,
+  and the turn's row keeps it. Two turns of one person running at once
+  each start from what the person has left, so together they can pass a
+  person's limit by at most one turn's cost limit.
 - Spend on the shared key: every revision, generation, and Sprout turn
-  records who asked, the model, its kind, and its tokens (fresh input,
-  output, cached input read, cached input written), and the rows outlive
-  their documents and conversations. The admin
+  records who asked, the model, its kind, its tokens (fresh input,
+  output, cached input read, cached input written), and what they cost
+  in US dollars, and the rows outlive
+  their documents and conversations. A Sprout turn's cost is the one
+  Claude Code reports; a revision's and a generation's is its tokens at
+  the hub's prices: the list price of each model it knows, with
+  `AI_PRICES` over it, and the dearest rate it knows for a model with no
+  price, so a limit is never reached late. The admin
   console's AI spend page shows a 12-month trend against the organization's monthly
   limit and each person's use in a picked month, split by model and
   kind (revise, drawn, or sprout), with a
   CSV of it (`/api/v1/admin/ai-usage`, `/api/v1/admin/ai-usage.csv`).
-  Admins set the limits there (`/api/v1/admin/ai-limits`): each person's
-  daily and monthly tokens, the organization's monthly tokens, and any
-  person's own limits or a block. Until an admin sets them,
-  `AI_DAILY_TOKENS` is each person's daily limit and nothing else is
-  capped. A day starts at midnight and a month on the first, in the
-  hub's `TIME_ZONE`. A person sees what they have used, a warning past
-  80% of any limit, and why a spent limit stops them.
+  Limits are counted in money (VAN-5033). Admins set them there, in US
+  dollars (`/api/v1/admin/ai-limits`): each person's
+  daily and monthly limit, the organization's monthly limit, and any
+  person's own limits or a block. A person reaches their own limit
+  before they can use up the organization's: where the organization has
+  a monthly limit, each person's monthly limit is set and below it, a
+  person's own is below it too, and the hub refuses a setting that
+  breaks this. Until an admin sets them,
+  `AI_DAILY_USD` is each person's daily limit and nothing else is
+  limited. A day starts at midnight and a month on the first, in the
+  hub's `TIME_ZONE`. A person sees what they have spent, a warning past
+  80% of any limit, and why a reached limit stops them. The gauge
+  `vantage.ai.spend` reports each person's spend today and this month,
+  by the person's id, and `vantage.sprout.turns.limited` counts the
+  turns a limit cut short.
 - Steer panel: reorder, collapse, expand, hide, pick a gesture, pin or unpin,
   add a note or callout, write the question, bind to an observed entity.
   Each action is a YAML edit saved as a version.
@@ -3461,7 +3490,7 @@ same anchors the page draws).
   `REVIEW_CRON` sets the nightly review minute; `TIME_ZONE` names the
   estate's zone, in which every day the hub fills in falls, every
   schedule reads its wall clock, every time the hub shows a person is
-  given with the zone's short name, and an AI token limit's day and
+  given with the zone's short name, and an AI limit's day and
   month reset; `EMBED_ORIGINS` lists the
   organization's allowed origins: the sites that may frame an embed, and
   that a published HTML copy may fetch the live bundle from.

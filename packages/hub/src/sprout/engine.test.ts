@@ -3,7 +3,7 @@ import { testContext, testUser } from '../testing.ts';
 import type { ConversationEvent } from './contract.ts';
 import { createSproutEngine, engineFront, type SproutEngine } from './engine.ts';
 import { conversationById, createConversation, enqueue, eventsAfter } from './store.ts';
-import { done, FakeClaude, failed, TEST_SESSION, until, type Step } from './testing.ts';
+import { answer, done, FakeClaude, failed, TEST_SESSION, until, type Step } from './testing.ts';
 
 const CONFIGURED = { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' };
 
@@ -92,6 +92,53 @@ describe('Sprout on several copies of the hub', () => {
     await front.control(c.id, { kind: 'stop' });
     expect(outcomes(await until(events, (es) => outcomes(es).length === 1))).toEqual(['stopped']);
     await front.stop();
+    await engine.stop();
+    await ctx.db.close();
+  });
+});
+
+describe("a turn's limits", () => {
+  test("a turn may cost the limit on one turn, or what its person has left when that is less; a person with nothing left is refused before Claude Code reads the message", async () => {
+    const ctx = await testContext({ env: { ...CONFIGURED, AI_DAILY_USD: '1', SPROUT_TURN_USD: '0.5', SPROUT_TURN_STEPS: '7' } });
+    const { principal } = await testUser(ctx, 'ada');
+    const c = await createConversation(ctx.db, { orgId: principal.orgId, userId: principal.userId }, '');
+    const events = () => eventsAfter(ctx.db, c.id, 0, 1000);
+    const refused: string[] = [];
+    // An answer that calls a tool, once the run has read it; the model has no price, so it counts at $10 for a million tokens in.
+    const calls = (id: string, call: string, input: number): Step => async ({ say, ask }) => {
+      say(answer(id, input, 0, { id: call, name: 'mcp__vantage__vantage_find', input: {} }));
+      await until(events, (es) => es.some((e) => e.kind === 'tool.started' && e.call === call));
+      const said = await ask('mcp__vantage__vantage_find', call, {});
+      if (said?.behavior === 'deny') refused.push(said.message);
+    };
+    const claude = new FakeClaude([
+      async (t) => {
+        await calls('m1', 'c1', 60_000)(t);
+        t.say(done(0.7));
+      },
+      async (t) => {
+        await calls('m2', 'c2', 35_000)(t);
+        t.say(done(1.05));
+      },
+    ]);
+    const engine = createSproutEngine(ctx, { start: claude.start, runner: 'a' });
+    await engine.start();
+    const ends = async (n: number) => (await until(events, (es) => outcomes(es).length === n)).flatMap((e) => (e.kind === 'turn.ended' ? [e] : []));
+
+    // With a dollar left today, the first turn stops at the limit on one turn.
+    await enqueue(ctx.db, c.id, 'one', undefined);
+    expect((await ends(1))[0]).toMatchObject({ outcome: 'done', limit: 'cost', costUsd: 0.7 });
+    expect(refused[0]).toStartWith('This turn reached its cost limit of $0.50.');
+    // Thirty cents are left: the second turn may spend those and no more.
+    await enqueue(ctx.db, c.id, 'two', undefined);
+    expect((await ends(2))[1]).toMatchObject({ outcome: 'done', limit: 'allowance' });
+    expect(refused[1]).toStartWith("This turn reached the money left under the model's limits ($0.30).");
+    // Nothing is left: the third is refused, and no limit is marked on a turn that never ran.
+    await enqueue(ctx.db, c.id, 'three', undefined);
+    const third = (await ends(3))[2]!;
+    expect(third).toMatchObject({ outcome: 'failed', error: "you have reached today's limit for the model ($1.00); it resets at midnight (UTC)" });
+    expect(third).not.toHaveProperty('limit');
+    expect(claude.received).toEqual(['one', 'two']);
     await engine.stop();
     await ctx.db.close();
   });

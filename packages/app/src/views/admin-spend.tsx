@@ -1,7 +1,7 @@
 /**
  * Agent spend and Model use in the admin console. Spend shows what agent
  * runs cost month by month, one month by agent, by space, and by person,
- * and the limits an admin keeps. Model use shows the hub model's tokens
+ * and the limits an admin keeps. Model use shows what the hub's model cost
  * month by month against its cap, each person's use, and the limits, each
  * a form that calls the admin API.
  */
@@ -180,16 +180,16 @@ export function AdminSpend({ view: m }: { readonly view: Spend }) {
 
 type Use = NonNullable<ViewOf<'admin-revisions'>['use']>;
 
-/** A number field for a cap: empty is no cap, or the default where `fallback` says what that is. */
+/** A field for a limit in US dollars: empty is no limit, or the default where `fallback` says what that is. */
 const Cap = ({ name, label, value, fallback }: { readonly name: string; readonly label: string; readonly value: number | null | undefined; readonly fallback: string }) => (
   <label className="cap">
     <span>{label}</span>
-    <input className="field" type="number" min={1} step={1} name={name} defaultValue={value ?? ''} placeholder={fallback} />
+    <input className="field" type="number" min={0.01} step={0.01} name={name} defaultValue={value ?? ''} placeholder={fallback} />
   </label>
 );
 
 const numOrNull = (v: FormDataEntryValue | null): number | null => (typeof v === 'string' && v !== '' ? Number(v) : null);
-const ownBody = (f: FormData) => ({ daily: numOrNull(f.get('daily')), monthly: numOrNull(f.get('monthly')), blocked: f.get('blocked') === 'on' });
+const ownBody = (f: FormData) => ({ dailyUsd: numOrNull(f.get('daily')), monthlyUsd: numOrNull(f.get('monthly')), blocked: f.get('blocked') === 'on' });
 
 function UseLine({ r }: { readonly r: UseRow }) {
   const { busy, call } = useCall();
@@ -220,8 +220,8 @@ function UseLine({ r }: { readonly r: UseRow }) {
         <details className="own">
           <summary className="btn sm">Limits</summary>
           <CallForm className="" method="PUT" url={r.url} body={ownBody} button="Save">
-            <Cap name="daily" label="Per day" value={r.own?.daily} fallback="Default" />
-            <Cap name="monthly" label="Per month" value={r.own?.monthly} fallback="Default" />
+            <Cap name="daily" label="Dollars per day" value={r.own?.dailyUsd} fallback="Default" />
+            <Cap name="monthly" label="Dollars per month" value={r.own?.monthlyUsd} fallback="Default" />
             <label className="cap check">
               <input type="checkbox" name="blocked" defaultChecked={r.own?.blocked ?? false} />
               <span>Block</span>
@@ -238,7 +238,7 @@ function UseLine({ r }: { readonly r: UseRow }) {
   );
 }
 
-/** Bars of the organization's tokens per month, the picked month in the accent, the monthly cap as a dashed line. */
+/** Bars of the organization's money per month, the picked month in the accent, the monthly limit as a dashed line. */
 function UseChart({ u }: { readonly u: Use }) {
   const W = 720;
   const H = 160;
@@ -247,7 +247,7 @@ function UseChart({ u }: { readonly u: Use }) {
   const step = W / Math.max(u.bars.length, 1);
   const y = (pct: number): number => base - (pct / 100) * (base - top);
   return (
-    <svg className="use-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Tokens per month for the last 12 months">
+    <svg className="use-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Dollars per month for the last 12 months">
       {u.bars.map((b, i) => {
         const h = base - y(b.pct);
         return (
@@ -293,11 +293,11 @@ function Usage({ u }: { readonly u: Use }) {
       <p className="f-hint">{u.total}</p>
       <UseChart u={u} />
       <h3>Limits</h3>
-      <p className="f-hint">Empty is no limit. A person's own limits, below, replace the defaults for them.</p>
-      <CallForm className="use-limits" method="PUT" url="/api/v1/admin/ai-limits" body={(f) => ({ daily: numOrNull(f.get('daily')), monthly: numOrNull(f.get('monthly')), orgMonthly: numOrNull(f.get('orgMonthly')) })} button="Save limits">
-        <Cap name="daily" label="Each person per day" value={u.limits.daily} fallback="No limit" />
-        <Cap name="monthly" label="Each person per month" value={u.limits.monthly} fallback="No limit" />
-        <Cap name="orgMonthly" label="Whole organization per month" value={u.limits.orgMonthly} fallback="No limit" />
+      <p className="f-hint">Limits are in US dollars. Empty is no limit. A person's own limits, below, replace the defaults for them. With a limit for the whole organization, each person's monthly limit is set and below it, so a person reaches their own limit first.</p>
+      <CallForm className="use-limits" method="PUT" url="/api/v1/admin/ai-limits" body={(f) => ({ dailyUsd: numOrNull(f.get('daily')), monthlyUsd: numOrNull(f.get('monthly')), orgMonthlyUsd: numOrNull(f.get('orgMonthly')) })} button="Save limits">
+        <Cap name="daily" label="Each person, dollars per day" value={u.limits.dailyUsd} fallback="No limit" />
+        <Cap name="monthly" label="Each person, dollars per month" value={u.limits.monthlyUsd} fallback="No limit" />
+        <Cap name="orgMonthly" label="Whole organization, dollars per month" value={u.limits.orgMonthlyUsd} fallback="No limit" />
       </CallForm>
       {u.keep ? (
         <>
@@ -332,8 +332,8 @@ function Usage({ u }: { readonly u: Use }) {
               </option>
             ))}
           </select>
-          <Cap name="daily" label="Per day" value={undefined} fallback="Default" />
-          <Cap name="monthly" label="Per month" value={undefined} fallback="Default" />
+          <Cap name="daily" label="Dollars per day" value={undefined} fallback="Default" />
+          <Cap name="monthly" label="Dollars per month" value={undefined} fallback="Default" />
           <label className="cap check">
             <input type="checkbox" name="blocked" />
             <span>Block</span>

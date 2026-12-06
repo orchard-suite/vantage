@@ -5,9 +5,10 @@ import type { AppContext } from '../context.ts';
 import { testContext, testUser } from '../testing.ts';
 import { keepAct } from './acts.ts';
 import type { ConversationEvent } from './contract.ts';
+import type { TurnBudget } from './meter.ts';
 import { ConversationRun, type Held } from './run.ts';
 import { createConversation, enqueue, eventsAfter, ownConversation, type ConversationRow, type Owner } from './store.ts';
-import { blockStart, done, FakeClaude, failed, messageStart, TEST_SESSION, textDelta, thinkingDelta, toolCall, toolResult, until, type Step } from './testing.ts';
+import { answer, blockStart, done, FakeClaude, failed, messageStart, TEST_SESSION, textDelta, thinkingDelta, toolCall, toolResult, until, type Step } from './testing.ts';
 
 interface Rig {
   readonly ctx: AppContext;
@@ -25,7 +26,10 @@ interface Rig {
   until(ok: (events: readonly ConversationEvent[]) => boolean): Promise<ConversationEvent[]>;
 }
 
-async function rig(steps: Step[], opts: { mode?: 'plan'; refuse?: string; hold?: Promise<void> } = {}): Promise<Rig> {
+/** A turn's limits far above anything a test's script spends. */
+const ROOMY: TurnBudget = { steps: 40, usd: 2, from: 'cost' };
+
+async function rig(steps: Step[], opts: { mode?: 'plan'; refuse?: string; hold?: Promise<void>; budget?: TurnBudget } = {}): Promise<Rig> {
   const ctx = await testContext();
   const { principal } = await testUser(ctx, 'ana');
   const owner = { orgId: principal.orgId, userId: principal.userId };
@@ -47,9 +51,9 @@ async function rig(steps: Step[], opts: { mode?: 'plan'; refuse?: string; hold?:
       },
       person: 'Ana',
       start: claude.start,
-      refuse: async () => {
+      allow: async () => {
         await opts.hold;
-        return opts.refuse;
+        return opts.refuse ? { refused: opts.refuse } : (opts.budget ?? ROOMY);
       },
       closed: (id) => void closed.push(id),
       ended: () => void run.pump(),
@@ -309,6 +313,102 @@ describe('a conversation running a turn', () => {
     await r.until(ended(2));
     expect(r.claude.received[1]).toBe('[On the page "Shop" (/w/shop)]\n\n[Since your last turn, of the acts that waited for the person\'s Send:\n- "Publish the shop map": the person cancelled it. It did not go. Do not make it again unless they ask.]\n\nWhat now?');
     expect((await r.events()).at(-1)).toEqual({ kind: 'state', state: 'done' });
+    await r.run.close('test');
+    await r.ctx.db.close();
+  });
+
+  test('a turn past its step limit has its tools refused, sums up, and ends done with the limit named', async () => {
+    const asked: (PermissionResult | null)[] = [];
+    const r: Rig = await rig(
+      [
+        async ({ say, ask }) => {
+          for (const call of ['c1', 'c2', 'c3']) {
+            say(toolCall(call, 'mcp__vantage__vantage_find', { q: call }));
+            await r.until((es) => es.some((e) => e.kind === 'tool.started' && e.call === call));
+            asked.push(await ask('mcp__vantage__vantage_find', call, { q: call }));
+          }
+          say(blockStart(0, 'text'));
+          say(textDelta(0, 'I read two things.'));
+          say(done(0.01));
+        },
+      ],
+      { budget: { steps: 2, usd: 2, from: 'cost' } },
+    );
+    await enqueue(r.ctx.db, r.row.id, 'Go', undefined);
+    await r.run.pump();
+    const es = await r.until(ended(1));
+    expect(asked.map((a) => a?.behavior)).toEqual(['allow', 'allow', 'deny']);
+    expect(asked[2]).toMatchObject({ message: expect.stringContaining('This turn reached its limit of 2 steps. Call no more tools in this turn.') });
+    expect(es.find((e) => e.kind === 'turn.ended')).toMatchObject({ outcome: 'done', limit: 'steps' });
+    expect(es.find((e) => e.kind === 'turn.ended')).not.toHaveProperty('error');
+    expect((await r.ctx.db.query<{ limit_hit: string | null }>('select limit_hit from sprout_turns where conversation_id = $1', [r.row.id]))).toEqual([{ limit_hit: 'steps' }]);
+    await r.run.close('test');
+    await r.ctx.db.close();
+  });
+
+  test("a turn that costs its limit, by the tokens its answers report, has its tools refused; a subagent's answers cost too", async () => {
+    const asked: (PermissionResult | null)[] = [];
+    const call = (id: string) => ({ id, name: 'mcp__vantage__vantage_find', input: {} });
+    const r: Rig = await rig(
+      [
+        async ({ say, ask }) => {
+          // A model with no price counts at the dearest: $10 for a million tokens in.
+          say(answer('m1', 40_000, 0, call('c1')));
+          await r.until((es) => es.some((e) => e.kind === 'tool.started' && e.call === 'c1'));
+          asked.push(await ask('mcp__vantage__vantage_find', 'c1', {}));
+          say(answer('s1', 30_000, 0, undefined, 'c1'));
+          say(answer('m2', 35_000, 0, call('c2')));
+          await r.until((es) => es.some((e) => e.kind === 'tool.started' && e.call === 'c2'));
+          asked.push(await ask('mcp__vantage__vantage_find', 'c2', {}));
+          say(done(0.9));
+        },
+      ],
+      { budget: { steps: 40, usd: 1, from: 'cost' } },
+    );
+    await enqueue(r.ctx.db, r.row.id, 'Go', undefined);
+    await r.run.pump();
+    const es = await r.until(ended(1));
+    expect(asked.map((a) => a?.behavior)).toEqual(['allow', 'deny']);
+    expect(asked[1]).toMatchObject({ message: expect.stringContaining('This turn reached its cost limit of $1.00.') });
+    expect(es.find((e) => e.kind === 'turn.ended')).toMatchObject({ outcome: 'done', limit: 'cost', costUsd: 0.9 });
+    await r.run.close('test');
+    await r.ctx.db.close();
+  });
+
+  test('a turn that keeps going past its limit is stopped by the hub, and its end says why', async () => {
+    const r = await rig(
+      [
+        async ({ say, stopped }) => {
+          // Tools that need no leave never ask, so nothing refuses them.
+          for (let i = 1; i <= 6; i++) say(toolCall(`c${i}`, 'Read', {}));
+          await stopped;
+          say(failed(0.02, ['interrupted']));
+        },
+      ],
+      { budget: { steps: 1, usd: 2, from: 'cost' } },
+    );
+    await enqueue(r.ctx.db, r.row.id, 'Go', undefined);
+    await r.run.pump();
+    const es = await r.until(ended(1));
+    expect(es.find((e) => e.kind === 'turn.ended')).toMatchObject({
+      outcome: 'stopped',
+      limit: 'steps',
+      error: 'This turn reached its limit of 1 step. Sprout was stopped before it summed up. It made 6 tool calls. Send a message to go on.',
+    });
+    expect((await ownConversation(r.ctx.db, r.owner, r.row.id)).state).toBe('done');
+    await r.run.close('test');
+    await r.ctx.db.close();
+  });
+
+  test('a turn that reaches a limit with its last answer, and is refused nothing, is not marked', async () => {
+    const r = await rig([async ({ say }) => {
+      say(answer('m1', 110_000, 0));
+      say(done(1.1));
+    }], { budget: { steps: 40, usd: 1, from: 'cost' } });
+    await enqueue(r.ctx.db, r.row.id, 'Go', undefined);
+    await r.run.pump();
+    const es = await r.until(ended(1));
+    expect(es.find((e) => e.kind === 'turn.ended')).not.toHaveProperty('limit');
     await r.run.close('test');
     await r.ctx.db.close();
   });

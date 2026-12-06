@@ -54,11 +54,11 @@ const use = (o: Partial<NonNullable<ViewOf<'admin-revisions'>['use']>> = {}): Vi
     month: 'December 2026',
     earlier: '?month=2026-11',
     csv: '/api/v1/admin/ai-usage.csv?month=2026-12',
-    total: '1.5k tokens this month.',
-    bars: [{ label: 'Dec', pct: 50, current: true, title: 'December 2026: 1.5k' }],
-    cap: { pct: 100, label: 'Monthly limit 3k' },
-    limits: { daily: 500, monthly: null, orgMonthly: 3000 },
-    rows: [{ id: 'u1', name: 'user@example.com', what: '1 revision', models: [{ model: 'claude-test', kind: 'revise', total: '155' }], pills: [{ text: '35 cached' }], url: '/api/v1/admin/ai-limits/users/u1', own: { daily: 10, monthly: null, blocked: false } }],
+    total: '$15.00 this month.',
+    bars: [{ label: 'Dec', pct: 50, current: true, title: 'December 2026: $15.00' }],
+    cap: { pct: 100, label: 'Monthly limit $30.00' },
+    limits: { dailyUsd: 5, monthlyUsd: 20, orgMonthlyUsd: 30 },
+    rows: [{ id: 'u1', name: 'user@example.com', what: '1 revision', models: [{ model: 'claude-test', kind: 'revise', total: '$0.15' }], pills: [{ text: '35 cached' }], url: '/api/v1/admin/ai-limits/users/u1', own: { dailyUsd: 2.5, monthlyUsd: null, blocked: false } }],
     none: 'No model use in December 2026.',
     others: [{ id: 'u2', name: 'Bo' }],
     ...o,
@@ -69,8 +69,8 @@ describe('admin Model use', () => {
   test('draws the chart with its cap, each person and their models, and no Later in this month', () => {
     const c = drawIn(<AdminRevisions view={use()} />).container;
     expect(c.querySelector('svg.use-chart rect')?.getAttribute('class')).toBe('now');
-    expect(c.querySelector('svg.use-chart text.cap')?.textContent).toBe('Monthly limit 3k');
-    expect(c.querySelector('.pub-what')?.textContent).toContain('claude-test revise 155');
+    expect(c.querySelector('svg.use-chart text.cap')?.textContent).toBe('Monthly limit $30.00');
+    expect(c.querySelector('.pub-what')?.textContent).toContain('claude-test revise $0.15');
     expect(texts(c, '.use-nav a')).toEqual(['Earlier', 'Download CSV']);
   });
 
@@ -84,13 +84,13 @@ describe('admin Model use', () => {
     expect(sent).toEqual([{ url: '/api/sprout/retention', method: 'PUT', body: { days: 30 } }]);
   });
 
-  test('the organization limits save an empty cap as null', async () => {
+  test('the organization limits save in dollars, an empty one as null', async () => {
     const sent = wire();
     const c = drawIn(<AdminRevisions view={use()} />).container;
     fireEvent.change(field(c, '.use-limits input[name=daily]'), { target: { value: '' } });
     fireEvent.submit(c.querySelector('.use-limits')!);
     await settle();
-    expect(sent).toEqual([{ url: '/api/v1/admin/ai-limits', method: 'PUT', body: { daily: null, monthly: null, orgMonthly: 3000 } }]);
+    expect(sent).toEqual([{ url: '/api/v1/admin/ai-limits', method: 'PUT', body: { dailyUsd: null, monthlyUsd: 20, orgMonthlyUsd: 30 } }]);
   });
 
   test('a person own limits save, reset to the defaults, and limit someone with none yet', async () => {
@@ -101,13 +101,13 @@ describe('admin Model use', () => {
     await settle();
     fireEvent.click(button(c, 'Use defaults'));
     await settle();
-    fireEvent.change(field(c, '.use-add input[name=monthly]'), { target: { value: '900' } });
+    fireEvent.change(field(c, '.use-add input[name=monthly]'), { target: { value: '12.5' } });
     fireEvent.submit(c.querySelector('.use-add')!);
     await settle();
     expect(sent).toEqual([
-      { url: '/api/v1/admin/ai-limits/users/u1', method: 'PUT', body: { daily: 10, monthly: null, blocked: true } },
+      { url: '/api/v1/admin/ai-limits/users/u1', method: 'PUT', body: { dailyUsd: 2.5, monthlyUsd: null, blocked: true } },
       { url: '/api/v1/admin/ai-limits/users/u1', method: 'DELETE', body: undefined },
-      { url: '/api/v1/admin/ai-limits/users/u2', method: 'PUT', body: { daily: null, monthly: 900, blocked: false } },
+      { url: '/api/v1/admin/ai-limits/users/u2', method: 'PUT', body: { dailyUsd: null, monthlyUsd: 12.5, blocked: false } },
     ]);
   });
 

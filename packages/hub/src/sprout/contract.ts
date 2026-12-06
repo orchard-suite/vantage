@@ -59,6 +59,9 @@ export interface Answer {
 
 export type TurnOutcome = 'done' | 'stopped' | 'failed';
 
+/** The limit that cut a turn short: its steps, its own cost, or what its person or the organization had left to spend (VAN-5033). */
+export type TurnLimit = 'steps' | 'cost' | 'allowance';
+
 /** What a Send card says of an act that waits for its person (ORC-0068): what will go, and to whom. */
 export interface HeldAct {
   /** What the act does, in one line. */
@@ -108,6 +111,8 @@ export type EventBody =
       readonly costUsd: number;
       readonly ms: number;
       readonly error?: string;
+      /** Set when a limit cut the turn short. A turn that summed up at its limit is `done`; one the hub had to stop is `stopped`. */
+      readonly limit?: TurnLimit;
     }
   | { readonly kind: 'state'; readonly state: ConversationState }
   | { readonly kind: 'model'; readonly model: string }
@@ -259,7 +264,7 @@ function bodyFits(o: Fields): boolean {
     case 'compacted':
       return (o['trigger'] === 'manual' || o['trigger'] === 'auto') && num(o, 'before') && (o['after'] === undefined || num(o, 'after'));
     case 'turn.ended':
-      return str(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error');
+      return str(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error') && (o['limit'] === undefined || ['steps', 'cost', 'allowance'].includes(String(o['limit'])));
     case 'state':
       return ['working', 'waiting', 'done', 'failed'].includes(String(o['state']));
     case 'model':

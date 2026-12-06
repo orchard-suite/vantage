@@ -58,7 +58,7 @@ governance:
 config:
   LOG_LEVEL: info
   # The estate's time zone (IANA). Days, months, and times the hub shows,
-  # schedules (REVIEW_CRON, publication crons), and the AI token limits'
+  # schedules (REVIEW_CRON, publication crons), and the AI limits'
   # day and month all count in it. Unset is UTC.
   # TIME_ZONE: Europe/Berlin
   FRESHNESS_DAYS: "7"
@@ -117,6 +117,15 @@ engine:
   slots: 4
   # Turns one person runs at once, across every pod; their next waits for one to end.
   personSessions: 2
+  # The limits on one turn. At either one Sprout is told to stop and say
+  # what it did, and a turn that keeps going is stopped. A turn also never
+  # spends more than its person, or the organization, has left (ai.dailyUsd
+  # and the limits an admin sets).
+  turn:
+    # Steps one turn may take: a step is one answer of the model, with the tools it calls.
+    steps: 40
+    # What one turn may cost, in US dollars.
+    usd: 2
   # One thread draws the pictures Sprout's tools ask for.
   renderThreads: 1
   # A stopping pod ends its turns and gives its conversations back; another pod takes what waits.
@@ -400,9 +409,17 @@ ai:
   keySecret:
     name: ""
     key: token
-  # Each person's daily token limit until an admin sets the limits on the
-  # admin page's Revisions tab, which then replace it.
-  dailyTokens: 1000000
+  # What each person may spend on the model in a day, in US dollars, until
+  # an admin sets the limits on the admin console's Model use page, which
+  # then replace it. Limits are counted in money.
+  dailyUsd: 5
+  # Prices the hub counts money by, where they differ from the list prices
+  # it knows, or for a model it does not know: a model id, or the start of
+  # one, to its US dollars for a million tokens. A model with no price is
+  # counted at the dearest the hub knows, so a limit is never reached late.
+  #   prices:
+  #     gateway-large: { input: 3, output: 12, cacheRead: 0.3, cacheWrite: 3.75 }
+  prices: {}
 
 # How readers connect an agent, shown in the sidebar's "Let an agent draw it"
 # box: one way per assistant your organization offers. A way has a client

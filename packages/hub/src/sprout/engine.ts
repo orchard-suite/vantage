@@ -19,7 +19,7 @@ import { randomId } from '../crypto.ts';
 import { maybe } from '../db/db.ts';
 import type { EngineLoad } from '../metrics.ts';
 import { conversationTools } from './tools.ts';
-import { allowance, refusal } from '../revise/limits.ts';
+import { allowance, left, refusal } from '../revise/limits.ts';
 import type { Answer, ConversationMode } from './contract.ts';
 import { currentKey } from '../ai-key.ts';
 import { credentialEnv, processEnv, sproutConfigured } from './credential.ts';
@@ -129,9 +129,15 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
         door: (held) => conversationTools(ctx, p, id, held),
         person: name?.name ?? 'a person',
         start,
-        refuse: async () => {
-          if (!sproutConfigured(ctx.config)) return 'Sprout is not set up on this hub: it has no model credential.';
-          return refusal(await allowance(ctx.db, ctx.config, row.org_id, row.user_id))?.message;
+        allow: async () => {
+          if (!sproutConfigured(ctx.config)) return { refused: 'Sprout is not set up on this hub: it has no model credential.' };
+          const a = await allowance(ctx.db, ctx.config, row.org_id, row.user_id);
+          const no = refusal(a);
+          if (no) return { refused: no.message };
+          // A turn never spends more than its person, or the organization, has left.
+          const room = left(a);
+          const cap = ctx.config.SPROUT_TURN_USD;
+          return { steps: ctx.config.SPROUT_TURN_STEPS, ...(room < cap ? { usd: room, from: 'allowance' as const } : { usd: cap, from: 'cost' as const }) };
         },
         closed,
         ended,

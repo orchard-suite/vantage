@@ -5,7 +5,7 @@
  * reads (a record's Last updated when a write leaves it out, an import's
  * date, a published copy's date, the dates and times on pages, outlines,
  * and text answers) or a boundary the hub counts from (the day and month
- * an AI token limit resets on, the wall clock a schedule reads).
+ * an AI limit resets on, the wall clock a schedule reads).
  * A day a person gave (a label, a record's decided date) is a calendar day
  * already and never passes through here.
  *

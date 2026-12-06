@@ -13,6 +13,7 @@ import type { AppContext } from '../context.ts';
 import type { JobLog, JobRow } from '../worker/jobs.ts';
 import { ModelError, type ModelProvider, type ToolSpec, type Usage } from './provider.ts';
 import { addUsage, moveRevision, revisionById, type RevisionRow } from './repo.ts';
+import { pricesOf } from './prices.ts';
 
 /** Output room for one answer: a whole document of a few dozen boxes and several views. */
 const MAX_OUTPUT_TOKENS = 16_000;
@@ -170,7 +171,7 @@ async function generate(ctx: AppContext, row: RevisionRow, jlog: JobLog, log: Ap
 /** One model call; its tokens are counted on the row whether or not it succeeds. */
 async function ask(ctx: AppContext, ai: ModelProvider, row: RevisionRow, system: string, prompt: string): Promise<{ value: Answer } | { error: string }> {
   const count = async (usage: Usage): Promise<void> => {
-    await addUsage(ctx.db, row.id, usage);
+    await addUsage(ctx.db, row.id, usage, pricesOf(ctx.config).cost(row.model, usage));
     ctx.metrics.aiTokens.add(usage.input, { model: row.model, direction: 'input' });
     ctx.metrics.aiTokens.add(usage.output, { model: row.model, direction: 'output' });
     ctx.metrics.aiTokens.add(usage.cacheRead, { model: row.model, direction: 'cache_read' });
