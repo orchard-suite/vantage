@@ -41,6 +41,6 @@ export function planModel(ws: AccessibleWorkspace, key: string, title: string, r
     title,
     self: `/w/${encodeURIComponent(ws.slug)}/work/${encodeURIComponent(key)}`,
     ...(parent ? { up: { key: parent.key, href: planHref(parent.workspace, parent.key) } } : {}),
-    mount: roadmapMountOf(ws, { prefix: '', name: `${key} ${title}` }, look, { query: `under: ${key}`, title: `${key} ${title}` }, undefined, false),
+    mount: roadmapMountOf({ prefix: '', name: `${key} ${title}` }, look, { query: `under: ${key}`, title: `${key} ${title}` }, undefined, false, look === 'path' ? key : undefined),
   };
 }

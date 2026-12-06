@@ -1,0 +1,182 @@
+/**
+ * A roadmap as its outcomes (VAN-3125): each item with parts on the scale
+ * is a lane, its parts are bars on one calendar, and one outcome reads as
+ * a line of stops. The export's layout and the page's surface both place
+ * from here, so the picture is the same wherever it draws.
+ */
+import { RULES } from '../style.ts';
+import { textWidth } from '../text/measure.ts';
+import { dayNumber, fit, isOpen } from './common.ts';
+import type { RoadmapData, RoadmapItem, SpanKind } from './types.ts';
+
+const O = RULES.roadmap.outcomes;
+const T = RULES.roadmap.text;
+
+/** Where an item sits on the calendar, in day numbers; ends are exclusive. */
+export interface Span {
+  readonly start: number;
+  /** Solid up to here: the day it finished, or today while it is under way. */
+  readonly solidTo?: number;
+  readonly end: number;
+  /** Its landing window, from the 50% to the 85% forecast. */
+  readonly window?: { readonly from: number; readonly to: number };
+  readonly kind: SpanKind;
+}
+
+/** An item's name on a bar or a stop: its short name, or its title cut to fit, which says it was cut. */
+export function nameOf(i: Pick<RoadmapItem, 'title' | 'short'>): { readonly text: string; readonly cut: boolean } {
+  if (i.short) return { text: i.short, cut: false };
+  const text = fit(i.title, T.small, 'medium', O.nameMax);
+  return { text, cut: text !== i.title };
+}
+
+/** Where an item sits between the day it began and the day it likely lands; none for an item with no day at all. */
+export function spanOf(i: RoadmapItem, today: number): Span | undefined {
+  if (i.ended) {
+    const end = dayNumber(i.ended) + 1;
+    return { start: Math.min(i.began ? dayNumber(i.began) : end - 1, end - 1), solidTo: end, end, kind: 'done' };
+  }
+  if (!isOpen(i)) return undefined;
+  const p50 = i.forecast ? dayNumber(i.forecast.p50) + 1 : undefined;
+  const p85 = i.forecast ? dayNumber(i.forecast.p85) + 1 : undefined;
+  const began = i.began ? dayNumber(i.began) : undefined;
+  const start = began ?? Math.max(today, (p50 ?? today + 1) - O.leadDays);
+  const end = Math.max(p85 ?? today + 1, start + 1);
+  return {
+    start,
+    ...(began !== undefined ? { solidTo: Math.max(start, today) } : {}),
+    end,
+    ...(p50 !== undefined && p85 !== undefined && p85 > today ? { window: { from: Math.max(start, Math.min(p50, p85 - 1)), to: p85 } } : {}),
+    kind: began !== undefined ? 'building' : 'planned',
+  };
+}
+
+export interface OutcomeBar {
+  readonly item: RoadmapItem;
+  readonly name: { readonly text: string; readonly cut: boolean };
+  readonly span: Span;
+  /** It waits on open work. */
+  readonly blocked: boolean;
+  /** It is an outcome with a lane of its own. */
+  readonly opens: boolean;
+  /** The row of its lane it sits on, from 0. */
+  readonly track: number;
+}
+
+export interface OutcomeLane {
+  /** The outcome; none for the lane of work under no outcome. */
+  readonly item?: RoadmapItem;
+  readonly name: string;
+  readonly depth: number;
+  readonly done: number;
+  readonly total: number;
+  /** The day it likely lands, or the day it finished. */
+  readonly lands?: string;
+  readonly landed: boolean;
+  /** Its color, one of the palette's hues, the same on every draw. */
+  readonly hue: number;
+  readonly bars: readonly OutcomeBar[];
+  readonly tracks: number;
+  /** Parts finished before the scale begins, on the list. */
+  readonly earlier: number;
+}
+
+/** Whether a finished item still shows: it finished inside the scale. */
+const shows = (i: RoadmapItem, start: number, today: number): boolean => {
+  const s = spanOf(i, today);
+  return s !== undefined && (s.kind !== 'done' || s.end > start);
+};
+
+/**
+ * The lanes, outcome by outcome: each item whose parts show is a lane, in
+ * the kind's order with an outcome's own outcomes after it. Bars pack into
+ * rows, each bar's name kept clear of the next, at `perDay` pixels a day.
+ */
+export function outcomeLanes(data: RoadmapData, start: number, perDay: number): OutcomeLane[] {
+  const today = dayNumber(data.today);
+  const drawn = new Set(data.items.map((i) => i.key));
+  const kids = new Map<string, RoadmapItem[]>();
+  for (const i of data.items) if (i.parent && drawn.has(i.parent)) kids.set(i.parent, [...(kids.get(i.parent) ?? []), i]);
+  const isLane = (i: RoadmapItem): boolean => (kids.get(i.key) ?? []).some((k) => shows(k, start, today));
+  const lanes: OutcomeLane[] = [];
+  const walk = (i: RoadmapItem, depth: number): void => {
+    if (!isLane(i)) return;
+    const parts = kids.get(i.key) ?? [];
+    const bars = pack(parts.filter((k) => shows(k, start, today)), today, perDay, isLane);
+    const lands = i.ended ?? i.forecast?.p85;
+    lanes.push({ item: i, name: nameOf(i).text, depth, done: i.parts.done, total: i.parts.total, ...(lands ? { lands } : {}), landed: i.ended !== undefined, hue: hueOf(i.key), bars, tracks: tracksOf(bars), earlier: parts.filter((k) => k.class === 'done' && !shows(k, start, today)).length });
+    for (const k of parts) walk(k, depth + 1);
+  };
+  const roots = data.items.filter((i) => !i.parent || !drawn.has(i.parent));
+  for (const r of roots) walk(r, 0);
+  const loose = roots.filter((r) => !isLane(r) && shows(r, start, today));
+  if (loose.length) {
+    const bars = pack(loose, today, perDay, () => false);
+    lanes.push({ name: 'Not under an outcome', depth: 0, done: loose.filter((i) => i.class === 'done').length, total: loose.length, landed: false, hue: -1, bars, tracks: tracksOf(bars), earlier: 0 });
+  }
+  return lanes;
+}
+
+const tracksOf = (bars: readonly OutcomeBar[]): number => bars.reduce((n, b) => Math.max(n, b.track + 1), 0);
+
+/** The color families outcomes cycle through, by name; a theme gives each its colors. Work under no outcome is slate. */
+export const OUTCOME_HUES = ['blue', 'violet', 'emerald', 'amber', 'teal', 'pink'] as const;
+export const hueName = (hue: number): (typeof OUTCOME_HUES)[number] | 'slate' => (hue < 0 ? 'slate' : OUTCOME_HUES[hue % OUTCOME_HUES.length]!);
+
+/** A stable hue for an outcome, so its color stays put as items move. */
+function hueOf(key: string): number {
+  let n = 0;
+  for (const c of key) n = (n * 31 + c.charCodeAt(0)) >>> 0;
+  return n % OUTCOME_HUES.length;
+}
+
+/** Bars in start order, each on the first row where it and its name fit after what is there. */
+function pack(items: readonly RoadmapItem[], today: number, perDay: number, opens: (i: RoadmapItem) => boolean): OutcomeBar[] {
+  const rows: number[] = [];
+  const out: OutcomeBar[] = [];
+  const placed = items.map((item) => ({ item, span: spanOf(item, today)! })).sort((a, b) => a.span.start - b.span.start || a.span.end - b.span.end);
+  for (const { item, span } of placed) {
+    const name = nameOf(item);
+    const blocked = isOpen(item) && item.waitsOn.length > 0;
+    const room = (textWidth(name.text, T.small, 'medium') + 2 * O.labelPad + (blocked ? O.blockRoom : 0)) / perDay;
+    const until = Math.max(span.end, span.start + room) + O.gap / perDay;
+    let track = rows.findIndex((r) => r <= span.start);
+    if (track < 0) track = rows.push(until) - 1;
+    else rows[track] = until;
+    out.push({ item, name, span, blocked, opens: opens(item), track });
+  }
+  return out;
+}
+
+export interface PathStop {
+  readonly item: RoadmapItem;
+  readonly name: { readonly text: string; readonly cut: boolean };
+  readonly kind: SpanKind;
+  readonly blocked: boolean;
+}
+
+export interface OutcomePath {
+  readonly item?: RoadmapItem;
+  readonly name: string;
+  readonly hue: number;
+  /** Its parts in the order they land: finished first, by the day they did, then open, by their forecast. */
+  readonly stops: readonly PathStop[];
+  /** The first stop not yet finished; the length when every stop is. */
+  readonly here: number;
+  readonly lands?: string;
+  readonly landed: boolean;
+}
+
+/** One outcome as a line of stops: the one named, else the milestone's, else the first outcome with parts. */
+export function outcomePath(data: RoadmapData, key?: string): OutcomePath | undefined {
+  const drawn = new Set(data.items.map((i) => i.key));
+  const hasKids = (k: string): boolean => data.items.some((i) => i.parent === k);
+  const pick = (key ? data.items.find((i) => i.key === key) : undefined) ?? data.items.find((i) => i.key === data.milestone?.key) ?? data.items.find((i) => (!i.parent || !drawn.has(i.parent)) && hasKids(i.key));
+  if (!pick) return undefined;
+  const parts = data.items.filter((i) => i.parent === pick.key && i.class !== 'parked');
+  const rank = (i: RoadmapItem): string => (i.ended ? `0${i.ended}` : `1${i.forecast?.p85 ?? '9999'}`);
+  const stops = [...parts].sort((a, b) => rank(a).localeCompare(rank(b)) || a.key.localeCompare(b.key)).map((item) => ({ item, name: nameOf(item), kind: (item.ended || item.class === 'done' ? 'done' : item.class === 'in-progress' ? 'building' : 'planned') as SpanKind, blocked: isOpen(item) && item.waitsOn.length > 0 }));
+  const here = stops.findIndex((s) => s.kind !== 'done');
+  const lands = pick.ended ?? pick.forecast?.p85;
+  return { item: pick, name: nameOf(pick).text, hue: hueOf(pick.key), stops, here: here < 0 ? stops.length : here, ...(lands ? { lands } : {}), landed: pick.ended !== undefined };
+}

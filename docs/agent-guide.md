@@ -1298,54 +1298,52 @@ every month beyond.
 A kind's items, live, for people (VAN-3036). The view holds no item: each
 time it is read, the hub answers the items the reader may see. On screen a
 roadmap is a page of its own, not a picture on the diagram canvas: it
-scrolls, its text keeps its size, and its bar (the look, the timeline's
-scale, how fresh it is) stays pinned. The same surface draws the Work
-tab's Timeline and Path, narrowed by the tab's filters; the tab draws its
-other views (List, Board, Backlog, Table, Tree) from the same items. A
-reader flips between three looks of the same items:
+scrolls, its text keeps its size, and its bar (the scale, how fresh it is)
+stays pinned. The same surface is a roadmap kind's Roadmap view in the Work
+tab, narrowed by the tab's filters; beside it the kind keeps List and Table,
+drawn from the same items (VAN-3125). It has two looks:
 
-- `lanes`: a column per horizon (or per state class when the kind has no
-  horizon), open items as cards in their place, done and parked folded
-  into a shelf. A card shows its state, parts done, proof age, owner, due,
-  and forecast; a done card shows its grade (proven, approved, attested,
-  or closed in its tracker) and `awaits proof` while the proof it names
-  has not certified it. On a phone one lane shows at a time, swiped between. A
-  person who writes the workspace drags a card to its place or horizon.
-- `timeline`: a row per item, its name pinned at the left and the dates on
-  top, at a week, month, or quarter scale. Before today a bar runs from
-  when it began to when its proof landed (a closed ticket counts; an
-  attested day is drawn hollow). After today a band runs from its 50% to
-  its 85% forecast. The plan, `start` and `end` or a parent's span over
-  its parts, draws as a thin track. The milestone stands at its date, red
-  when its chain's 85% passes it.
-- `path`: the open items by what they wait on, left to right, to the
-  milestone, with the critical chain bright and every other item's slack;
-  on a phone, numbered steps.
+- `timeline`: one calendar of the outcomes. Each top item is a lane, with
+  its parts as bars inside it, a lane under it for each part that has
+  parts of its own, and a last lane for items under no outcome. A lane's
+  head shows its name, parts done of total, and the day it lands. A done
+  bar runs from when it began to when it finished. An open bar runs from
+  when it began, or a little before its 50% forecast, to its 85% forecast,
+  hatched where it is only planned; a red dot marks one that waits. The
+  dates sit on top at a week, month, or quarter scale, with a line at
+  today. Tapping a bar opens its item; tapping a lane opens its path.
+- `path`: one outcome as a line of stops, its parts in the order they
+  land: done ones first, then the open ones by their 85% day. The line is
+  travelled up to the first stop not done, marked You are here, and ends
+  at the outcome with the day it lands. Parked parts are left out. On a
+  phone it reads top to bottom.
 
-Tapping an item opens a sheet with its parts, proof, dates, forecast, and
-what it waits on; a writer moves it up, down, or to another horizon there.
+Every color is the outcome's own, so a part reads as its outcome's in both
+looks. A bar names its item by its `short` label, else its title cut to
+fit: give each roadmap item a short name of two or three words, at most
+about 24 characters ("Cache warmup", not "The shop answers from the
+cache"). Fill it when you write the item.
 
 ```yaml
   - id: plan
     kind: roadmap
     title: Platform plan
     of: PLAN          # the kind; by default the one this document defines; leave it out with a query to draw across kinds
-    look: timeline    # where it opens: lanes (default), timeline, or path
-    toward: PLAN-30   # optional: the milestone; else the soonest one the items work toward
+    look: timeline    # where it opens: timeline (default) or path
+    toward: PLAN-30   # with look: path, the outcome to follow; else the first one with parts
     query: "label: team=north state: open"   # optional: the item query that narrows it (guide#queries)
 ```
 
-A document that defines a kind and has no views gets one roadmap view,
-`look: lanes`, so it never opens empty. Staleness is drawn: an item under
-way, or in the first lane, with no proof for seven days fades and says how
-long it has been quiet; an item that waits on an answer says so; an item
-whose 85% forecast passes its `promised` day reads late. An agent never
-reads the roadmap: read the kind as rows. An export draws a roadmap view as
-an SVG or a PNG of the items its reader may see; a PDF, draw.io, or Visio
-file leaves it out, and so does a scheduled publication, which has no
-reader. The CLI draws one from a file of items as the hub answers them
-(`GET /api/v1/kinds/<PREFIX>/roadmap`, which takes the list's filters):
-`vantage render plan.yaml --view plan --items items.json --look path`.
+`look: lanes`, from before, draws the timeline and warns
+(`roadmap-lanes`). A document that defines a kind and has no views gets
+one roadmap view, `look: timeline`, so it never opens empty. An agent
+never reads the roadmap: read the kind as rows. An export draws a roadmap
+view as an SVG or a PNG of the items its reader may see; a PDF, draw.io,
+or Visio file leaves it out, and so does a scheduled publication, which
+has no reader. The CLI draws one from a file of items as the hub answers
+them (`GET /api/v1/kinds/<PREFIX>/roadmap`, which takes the list's
+filters): `vantage render plan.yaml --view plan --items items.json --look
+path`.
 
 ### Entity and class diagrams
 
@@ -2801,8 +2799,8 @@ the item that replaced it.
   record's page before they accept it.
 - An item's page shows the same: its parent chain in the breadcrumb, a
   Parts section with a bar of done of total, and a Links section. Its plan,
-  `/w/<workspace>/work/SW-12/plan`, is the roadmap (lanes, timeline, path)
-  over `under: SW-12`.
+  `/w/<workspace>/work/SW-12/plan`, is the roadmap's timeline over
+  `under: SW-12`; `look=path` opens its path.
 - A new item is a `vantage_write` to the kind's prefix:
 
   ```markdown

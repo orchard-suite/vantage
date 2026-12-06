@@ -30,9 +30,9 @@ describe('the work display', () => {
     expect(table?.source.props.filter((p) => table.display.props.includes(p.id)).map((p) => p.text)).toContain('Size');
     expect(await view(ada, '&view=backlog')).toBe('backlog');
     expect(await view(ada, '&view=tree')).toBe('tree');
-    const path = (await page(ada, '&view=path')).list;
-    expect(path?.display.view).toBe('path');
-    expect(path?.source.mount?.path).toMatchObject({ look: 'path', query: {} });
+    // A work kind draws no timeline: its outcomes are in a roadmap kind (VAN-3125). An old Path link opens the board.
+    expect(board.list?.source.options.views).not.toContain('timeline');
+    expect(await view(ada, '&view=path')).toBe('board');
   });
 
   test("a reader's own display opens next time, and Reset leaves the space's default", async () => {

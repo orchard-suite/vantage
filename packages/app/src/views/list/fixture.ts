@@ -26,7 +26,7 @@ export const ROWS: readonly ListRow[] = [
 ];
 
 export const OPTIONS: DisplayOptions = {
-  views: ['list', 'board', 'backlog', 'timeline', 'path', 'table', 'tree'],
+  views: ['list', 'board', 'backlog', 'timeline', 'table', 'tree'],
   groups: [
     { id: 'state', text: 'State' },
     { id: 'l-size', text: 'Size' },
@@ -77,7 +77,7 @@ export function source(o: Partial<ListSource> = {}): ListSource {
     pick: true,
     add: { kind: 'SW', start: 'open' },
     ranked: true,
-    mount: { timeline: { kind: 'SW', title: 'Shop work', look: 'timeline', query: {}, memory: 'rm.SW', pick: false, fixed: true } },
+    mount: { timeline: { kind: 'SW', title: 'Shop work', look: 'timeline', query: {}, pick: false } },
     empty: { html: '<b>Nothing matches.</b> Clear the filter.' },
     ...o,
   };

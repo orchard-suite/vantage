@@ -361,17 +361,24 @@ export const RULES = {
   badges: { labelClear: 6, step: 14, discPad: 3, clearance: 6 },
   /** Timeline text and arrows: a lane title's inset, tick marks and labels, an item's label room, and where an arrow leaves and enters. */
   timelineText: { titleInset: 20, titleX: 12, tickRise: 6, tickLabelTop: 10, labelRoom: 20, labelInset: 16, exitMax: 12, entryClear: 6, entryInset: 10, near: 6 },
-  /** Roadmap views (VAN-3036): type sizes, the card in lanes, the timeline's rows and scale, and the path's nodes. Days are spans, not pixels. */
+  /** Roadmap views (VAN-3036, VAN-3125): type sizes, the outcome timeline's lanes and scale, and an outcome's path of stops. Days are spans, not pixels. */
   roadmap: {
     pad: 24,
-    /** A label's small step off its line, a ring's room round a bar, and the gap under a marker. */
+    /** A label's small step off its line, and the gap under a marker. */
     nudge: 4,
-    ring: 3,
     gap: 8,
     text: { title: 13, body: 12, small: 11, head: 13, line: 16 },
-    lanes: { width: 288, gap: 20, head: 34, cardGap: 10, inset: 12, stripe: 3, card: 106, partRow: 19, partsHead: 24, partsMax: 8, shelf: 32, bar: 90, barHeight: 5, edgeBow: 16 },
-    timeline: { label: 248, row: 26, group: 26, axis: 30, chart: 920, bar: 14, band: 8, history: 42, ahead: 21, reach: 180, tickRoom: 64, flag: 16, diamond: 8, foot: 40 },
-    path: { width: 240, height: 84, colGap: 72, rowGap: 14, milestone: 18, hint: 40, grid: 4 },
+    /**
+     * How outcomes place, the same on a page and in an export: the widest a
+     * name runs before it is cut, the days a bar not yet started leads its
+     * median by, the room round a bar's name, the room a waiting mark takes,
+     * and the gap between bars on one row.
+     */
+    outcomes: { nameMax: 220, leadDays: 2, labelPad: 8, blockRoom: 16, gap: 6 },
+    /** The exported timeline: the lane head's width, its room past the color stripe, its indent per level, a row of bars, a bar, a lane's padding and gap, its meter, the axis, and the scale's days. */
+    timeline: { head: 260, stripe: 16, indent: 14, row: 28, bar: 20, lanePad: 10, laneGap: 6, laneMin: 58, meter: 4, axis: 30, chart: 920, history: 21, ahead: 21, reach: 180, tickRoom: 64, diamond: 8, foot: 40 },
+    /** The exported path: the step between stops, a stop's dot and the one marked here, the rail, the room above the line, and a name's width. */
+    path: { step: 168, dot: 8, here: 12, rail: 4, top: 92, label: 152, terminus: 14 },
     quietDays: 7,
   },
   /** What legibility counts as a trip for the reader. */

@@ -158,12 +158,11 @@ describe('roadmap items work out their state from proof', () => {
     const bullets = parseRoadmap('## Now\n\n- [x] Ship the cache\n- Read through it\n\n## Later\n\n- Retire the old API');
     expect(bullets.map((r) => `${r.horizon}:${r.done}:${r.title}`)).toEqual(['now:true:Ship the cache', 'now:false:Read through it', 'later:false:Retire the old API']);
     const me = await t.bearer('author');
-    const board = (await workPage(t, `/w/${ws.slug}?tab=work&kind=PLAN`, me.headers)).list;
-    // A kind with horizons opens on its board of its lifecycle, its horizons as swimlanes (VAN-3101).
-    expect(board?.display).toMatchObject({ view: 'board', group: 'state' });
-    const lanes = board?.source.groupings.find((g) => g.id === board.display.lanes);
-    expect(lanes?.groups.map((g) => g.text)).toContain('Now');
-    expect(board?.source.groupings.find((g) => g.id === 'state')?.groups.map((g) => g.id)).toContain('planned');
+    const opened = (await workPage(t, `/w/${ws.slug}?tab=work&kind=PLAN`, me.headers)).list;
+    // A roadmap kind opens on its timeline of outcomes (VAN-3125), drawn by the roadmap surface.
+    expect(opened?.display.view).toBe('timeline');
+    expect(opened?.source.mount?.timeline).toMatchObject({ kind: 'PLAN', look: 'timeline' });
+    expect(opened?.source.groupings.find((g) => g.id === 'state')?.groups.map((g) => g.id)).toContain('planned');
     const roadmap = await roadmapOf(t.ctx, me.principal, 'PLAN');
     expect(roadmap.items.filter((i) => i.lane === 'now')).toHaveLength(1);
     expect(roadmap.items.map((i) => i.stateText)).toContain('Reported done');

@@ -1,104 +1,98 @@
 import { describe, expect, test } from 'bun:test';
 import { ROADMAP_FIXTURE as DATA } from './fixture.ts';
 import { layoutRoadmap } from './index.ts';
+import { outcomeLanes, outcomePath } from './outcomes.ts';
+import { roadmapWindow } from './timeline.ts';
 import type { Mark, RoadmapData } from './types.ts';
 
 const of = <T extends Mark['t']>(marks: readonly Mark[], t: T): Extract<Mark, { t: T }>[] => marks.filter((m): m is Extract<Mark, { t: T }> => m.t === t);
 
-describe('lanes', () => {
-  test('open items are cards in their lane, in place order; done and parked fold into a shelf', () => {
-    const l = layoutRoadmap(DATA, { look: 'lanes' });
-    const cards = of(l.marks, 'card');
-    expect(cards.map((c) => c.key)).toEqual(['CMT-9', 'CMT-23', 'CMT-24', 'CMT-22', 'CMT-26', 'CMT-10', 'CMT-14', 'CMT-16', 'CMT-11', 'CMT-12', 'CMT-20']);
-    const now = cards.filter((c) => c.x === cards[0]!.x);
-    expect(now.map((c) => c.key)).toEqual(['CMT-9', 'CMT-23', 'CMT-24', 'CMT-22']);
-    expect(of(l.marks, 'shelf').map((s) => s.id)).toEqual(['shelf:now', 'shelf:next']);
-    expect(of(l.marks, 'shelf')[0]!.label.text).toStartWith('3 done:');
-  });
-
-  test('an opened shelf shows its items dimmed, and an opened card lists its parts', () => {
-    const l = layoutRoadmap(DATA, { look: 'lanes', open: new Set(['shelf:now', 'CMT-9']) });
-    const cards = of(l.marks, 'card');
-    expect(cards.find((c) => c.key === 'CMT-1')?.dim).toBe(true);
-    const lab = cards.find((c) => c.key === 'CMT-9')!;
-    expect(lab.open).toBe(true);
-    expect(lab.lines.filter((x) => x.role === 'part-key').map((x) => x.text)).toEqual(['CMW-15', 'CMW-13', 'CMW-46', 'CMW-47', 'CMW-48']);
-    expect(lab.h).toBeGreaterThan(cards.find((c) => c.key === 'CMT-23')!.h);
-  });
-
-  test('warnings read on the card: waiting on an answer, quiet, and late against a promise', () => {
-    const cards = of(layoutRoadmap(DATA, { look: 'lanes' }).marks, 'card');
-    expect(cards.find((c) => c.key === 'CMT-23')!.tone).toBe('asking');
-    expect(cards.find((c) => c.key === 'CMT-22')!.lines.some((x) => x.text === 'quiet 10d')).toBe(true);
-    expect(cards.find((c) => c.key === 'CMT-24')!.tone).toBe('late');
-  });
-
-  test('an arrow runs from each item to the one that waits on it', () => {
-    expect(of(layoutRoadmap(DATA, { look: 'lanes' }).marks, 'edge')).toHaveLength(8);
-  });
-});
-
-describe('timeline', () => {
+describe('timeline of outcomes', () => {
   const l = layoutRoadmap(DATA, { look: 'timeline' });
+  const spans = of(l.marks, 'span');
+  const span = (k: string): Extract<Mark, { t: 'span' }> => spans.find((s) => s.key === k)!;
 
-  test('a done item stands on its proof, and an attested one is hollow', () => {
-    const bars = of(l.marks, 'bar');
-    expect(bars.find((b) => b.key === 'CMT-1')!.attested).toBe(false);
-    expect(bars.find((b) => b.key === 'CMT-3')!.attested).toBe(true);
+  test('each outcome is a lane by its short name, with its parts done and when it lands; loose work has a lane of its own', () => {
+    const lanes = of(l.marks, 'outcome');
+    expect(lanes.map((o) => o.name.text)).toEqual(['Early game', 'Late game', 'Not under an outcome']);
+    expect(lanes[0]!.facts.text).toBe('4 of 7 done · lands Mar 20');
+    expect(lanes[0]!.meter?.share).toBeCloseTo(4 / 7);
+    expect(lanes[2]!.hue).toBe(-1);
   });
 
-  test('open work runs to today and its forecast band from today to the 85th percentile, marked at the median', () => {
+  test('a lane holds its own parts: finished lately, under way, and not started; a dropped part and old finished ones leave', () => {
+    const lane = (k: string): string[] => {
+      const o = of(l.marks, 'outcome').find((x) => x.key === k)!;
+      return spans.filter((s) => s.y > o.y && s.y < o.y + o.h).map((s) => s.key);
+    };
+    expect(lane('CMT-40').sort()).toEqual(['CMT-23', 'CMT-24', 'CMT-6', 'CMT-9']);
+    expect(lane('CMT-41').sort()).toEqual(['CMT-10', 'CMT-11', 'CMT-14', 'CMT-16', 'CMT-20', 'CMT-26']);
+    expect(of(l.marks, 'note').some((n) => n.label.text.startsWith('3 more finished before'))).toBe(true);
+  });
+
+  test('work under way is solid to today, its landing window striped from the median to the 85th percentile', () => {
     const today = of(l.marks, 'today')[0]!.x;
-    const bar = of(l.marks, 'bar').find((b) => b.key === 'CMT-9')!;
-    expect(bar.x + bar.w).toBeCloseTo(today, 0);
-    const band = of(l.marks, 'band').find((b) => b.key === 'CMT-9')!;
-    expect(band.x).toBeCloseTo(today, 0);
-    expect(band.mid).toBeGreaterThan(band.x);
-    expect(band.x + band.w).toBeGreaterThan(band.mid);
+    const lab = span('CMT-9');
+    expect(lab.kind).toBe('building');
+    expect(lab.solid).toBeCloseTo(today, 0);
+    expect(lab.window!.x).toBeGreaterThan(lab.x);
+    expect(lab.window!.x + lab.window!.w).toBeCloseTo(lab.x + lab.w, 0);
   });
 
-  test('the milestone stands at risk, and its chain is ringed', () => {
+  test('work not started is planned, and what waits on open work says so', () => {
+    expect(span('CMT-24').kind).toBe('planned');
+    expect(span('CMT-24').blocked).toBe(true);
+    expect(span('CMT-9').blocked).toBe(false);
+    expect(span('CMT-6').kind).toBe('done');
+  });
+
+  test('bars on one row never meet, names included', () => {
+    for (const lane of outcomeLanes(DATA, roadmapWindow(DATA).start, 10)) {
+      const rows = new Map<number, typeof lane.bars>();
+      for (const b of lane.bars) rows.set(b.track, [...(rows.get(b.track) ?? []), b]);
+      for (const row of rows.values()) for (let k = 1; k < row.length; k++) expect(row[k]!.span.start).toBeGreaterThanOrEqual(row[k - 1]!.span.end);
+    }
+  });
+
+  test('the scale is set by the bars, not by an outcome that began long ago', () => {
+    const { start } = roadmapWindow(DATA);
+    expect(start).toBeGreaterThan(roadmapWindow({ ...DATA, items: DATA.items.map((i) => (i.key === 'CMT-22' ? { ...i, began: '2026-01-02' } : i)) }).start);
+  });
+
+  test('the milestone stands at risk', () => {
     expect(of(l.marks, 'milestone')[0]!.atRisk).toBe(true);
-    expect(of(l.marks, 'ring')).toHaveLength(5);
-  });
-
-  test('an item with no date and no forecast says so', () => {
-    expect(of(l.marks, 'note').some((n) => n.label.text === 'no forecast yet')).toBe(true);
   });
 });
 
-describe('path', () => {
-  test('items stand in columns by what they wait on, ending at the milestone', () => {
-    const l = layoutRoadmap(DATA, { look: 'path' });
-    const x = new Map(of(l.marks, 'card').map((c) => [c.key, c.x]));
-    expect(x.get('CMT-9')).toBeLessThan(x.get('CMT-26')!);
-    expect(x.get('CMT-26')).toBeLessThan(x.get('CMT-14')!);
-    expect(x.get('CMT-16')).toBeLessThan(x.get('CMT-20')!);
-    // Only what reaches the milestone stands.
-    expect(x.has('CMT-24')).toBe(false);
-    expect(of(l.marks, 'milestone')[0]!.x).toBeGreaterThan(x.get('CMT-20')!);
+describe('an outcome as its path', () => {
+  test('its parts stand in the order they land, finished first, and the first open one is here', () => {
+    const p = outcomePath(DATA)!;
+    expect(p.item!.key).toBe('CMT-40');
+    expect(p.stops.map((s) => s.item.key)).toEqual(['CMT-1', 'CMT-2', 'CMT-3', 'CMT-6', 'CMT-9', 'CMT-24', 'CMT-23']);
+    expect(p.stops[p.here]!.item.key).toBe('CMT-9');
+    expect(p.lands).toBe('2026-03-20');
   });
 
-  test('the critical chain is drawn hot, and the rest say their slack', () => {
-    const l = layoutRoadmap(DATA, { look: 'path' });
-    expect(of(l.marks, 'edge').filter((e) => e.critical).length).toBeGreaterThanOrEqual(4);
-    expect(of(l.marks, 'card').find((c) => c.key === 'CMT-11')!.lines.some((x) => x.text === 'slack 4d')).toBe(true);
+  test('the picture travels the line up to here, then ends at the outcome and its landing day', () => {
+    const l = layoutRoadmap(DATA, { look: 'path', toward: 'CMT-40' });
+    const rails = of(l.marks, 'rail');
+    expect(rails.map((r) => r.travelled)).toEqual([true, true, true, true, false, false, false]);
+    expect(of(l.marks, 'stop').find((s) => s.here)!.key).toBe('CMT-9');
+    expect(of(l.marks, 'note').some((n) => n.label.text === 'You are here')).toBe(true);
+    const end = of(l.marks, 'terminus')[0]!;
+    expect(end.date.text).toBe('lands Mar 20');
+    expect(end.x).toBeGreaterThan(Math.max(...of(l.marks, 'stop').map((s) => s.x)));
   });
 
-  test('with no milestone, the chain stands apart and items no arrow touches sit in a grid under it', () => {
+  test('a dropped part is no stop, and nothing finished puts here at the start', () => {
+    const p = outcomePath(DATA, 'CMT-41')!;
+    expect(p.stops.map((s) => s.item.key)).not.toContain('CMT-7');
+    expect(p.here).toBe(0);
+  });
+
+  test('with no outcome that has parts, it says so', () => {
     const { milestone: _m, ...rest } = DATA;
-    const l = layoutRoadmap(rest, { look: 'path' });
-    const cards = new Map(of(l.marks, 'card').map((c) => [c.key, c]));
-    const chainBottom = Math.max(...['CMT-9', 'CMT-26', 'CMT-14', 'CMT-16', 'CMT-20', 'CMT-23', 'CMT-24', 'CMT-10', 'CMT-11'].map((k) => cards.get(k)!.y + cards.get(k)!.h));
-    expect(cards.get('CMT-22')!.y).toBeGreaterThan(chainBottom);
-    expect(cards.get('CMT-12')!.y).toBeGreaterThan(chainBottom);
-    expect(of(l.marks, 'note').some((n) => n.label.text.startsWith('2 more wait on nothing'))).toBe(true);
-  });
-
-  test('with no links it says how to draw the path', () => {
-    const { milestone: _m, ...rest } = DATA;
-    const bare: RoadmapData = { ...rest, items: DATA.items.map((i) => ({ ...i, waitsOn: [] })) };
-    const l = layoutRoadmap(bare, { look: 'path' });
-    expect(of(l.marks, 'note')[0]!.label.text).toContain('waits-on');
+    const bare: RoadmapData = { ...rest, items: DATA.items.map(({ parent: _p, ...i }) => i) };
+    expect(of(layoutRoadmap(bare, { look: 'path' }).marks, 'note')[0]!.label.text).toContain('No outcome');
   });
 });

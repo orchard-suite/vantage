@@ -25,14 +25,14 @@ async function seeded() {
 }
 
 describe('a roadmap view reads its items for the reader (VAN-3036)', () => {
-  test('a document that defines a kind draws its items as a roadmap, opening on lanes', async () => {
+  test('a document that defines a kind draws its items as a roadmap, opening on its timeline', async () => {
     const { t, me, ws } = await seeded();
     await createWorker(t.ctx).drain();
     const bundle = await t.json(`/w/${ws.slug}/platform-roadmap/api/bundle`, { headers: me.headers });
     const listed = bundle.body['views'] as { id: string; digest: string }[];
     expect(listed.map((v) => v.id)).toEqual(['roadmap']);
     const entry = await t.json(`/w/${ws.slug}/platform-roadmap/api/bundle/view?view=roadmap&d=${listed[0]!.digest}`, { headers: me.headers });
-    expect([entry.body['kind'], entry.body['roadmap']]).toEqual(['roadmap', { of: 'PLAN', look: 'lanes' }]);
+    expect([entry.body['kind'], entry.body['roadmap']]).toEqual(['roadmap', { of: 'PLAN', look: 'timeline' }]);
     await t.ctx.db.close();
   });
 

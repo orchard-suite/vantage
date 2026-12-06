@@ -45,7 +45,7 @@ import { goalsModel } from './goal-view.ts';
 import { dayOf } from '../day.ts';
 import { approvalModel } from './approval-model.ts';
 import { keptApproval } from '../catalog/waits.ts';
-import { keysIn, ROADMAP_LOOKS, type RoadmapLook } from '@vantage/model';
+import { keysIn, type RoadmapLook } from '@vantage/model';
 import { linksFor } from '../text/links.ts';
 import { keysOf } from './decisions-page.ts';
 import { runQuery } from '../tracking/query-read.ts';
@@ -282,7 +282,8 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     if (!workspace) throw new HttpError(404, `no item ${f.item.key} that you may see`);
     const related = await relatedOf(ctx, p, f, 0);
     const asked = c.req.query('look') ?? '';
-    const look: RoadmapLook = (ROADMAP_LOOKS as readonly string[]).includes(asked) ? (asked as RoadmapLook) : 'path';
+    // It opens on the timeline of everything under the item; `look=path` opens the item's own path (VAN-3125).
+    const look: RoadmapLook = asked === 'path' ? 'path' : 'timeline';
     const plan = planModel(workspace, f.item.key, f.item.title, related, look);
     const crumbs = [
       { label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` },

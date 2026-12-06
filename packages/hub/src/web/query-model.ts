@@ -41,6 +41,6 @@ export function queryModel(q: SavedQuery, a: QueryAnswer, slug: string, board: s
     page: a.page,
     pages: a.pages,
     rows: look === 'list' ? a.rows.map(flatRowOf) : [],
-    mount: { kind: '', title: q.name, look: 'lanes', query: { query: `saved: ${slug}`, title: q.name }, memory: `vantage.roadmap.look.query.${slug}`, pick: false, fixed: false },
+    mount: { kind: '', title: q.name, look: 'timeline', query: { query: `saved: ${slug}`, title: q.name }, pick: false },
   };
 }

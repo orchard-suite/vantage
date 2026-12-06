@@ -115,12 +115,12 @@ describe('items keep an order inside a horizon', () => {
     const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ('g1', $1, $2, 'viewer', 'user', $3)", [DEFAULT_ORG, wsId, viewer.principal.userId]);
     expect((await refused(put(t.ctx, viewer.principal, { item: 'RM-1', place: 'first' }, 'v1'))).status).toBe(403);
-    // The board answers the items in their place, and says who may move them; only a writer's cards are picked and drag.
-    const seen = (await workPage(t, `/w/${ws.slug}?tab=work&kind=RM`, viewer.headers)).list;
-    expect(seen?.display.view).toBe('board');
+    // The list answers the items in their place, and says who may move them; only a writer's rows are picked and drag.
+    const seen = (await workPage(t, `/w/${ws.slug}?tab=work&kind=RM&view=list`, viewer.headers)).list;
+    expect(seen?.display.view).toBe('list');
     expect(seen?.source).toMatchObject({ pick: false, author: false });
     expect((await roadmapOf(t.ctx, viewer.principal, 'RM')).author).toBe(false);
-    const mine = (await workPage(t, `/w/${ws.slug}?tab=work&kind=RM`, me.headers)).list;
+    const mine = (await workPage(t, `/w/${ws.slug}?tab=work&kind=RM&view=list`, me.headers)).list;
     expect(mine?.source).toMatchObject({ pick: true, author: true });
     expect(mine?.source.rows.every((r) => r.movable)).toBe(true);
     const read = await roadmapOf(t.ctx, me.principal, 'RM');
@@ -128,13 +128,16 @@ describe('items keep an order inside a horizon', () => {
     expect(read.items.map((i) => i.key)).toEqual(['RM-2', 'RM-1']);
   });
 
-  test('a roadmap opens on its board by horizon, a link made before opens its view, and the filter keeps the view', async () => {
+  test('a roadmap opens on its timeline of outcomes, a link made before opens it too, and the filter keeps the view', async () => {
     const { t, p, ws, me } = await seeded();
     await put(t.ctx, p, { kind: 'RM', title: 'The cache ships', labels: { horizon: 'now' } }, 'l1');
     const page = (q: string) => workPage(t, `/w/${ws.slug}?tab=work&kind=RM${q}`, me.headers);
-    expect((await page('')).list?.display.view).toBe('board');
-    // A link made to the old board or timeline opens that view.
-    expect((await page('&look=board')).list?.display.view).toBe('board');
+    const opened = (await page('')).list;
+    expect(opened?.display.view).toBe('timeline');
+    expect(opened?.source.options.views).toEqual(['timeline', 'list', 'table']);
+    // A roadmap kind has no board and no path now (VAN-3125): a link made to either opens the timeline.
+    expect((await page('&look=board')).list?.display.view).toBe('timeline');
+    expect((await page('&look=path')).list?.display.view).toBe('timeline');
     const timeline = (await page('&look=timeline')).list;
     expect(timeline?.display.view).toBe('timeline');
     expect(timeline?.source.mount?.timeline?.look).toBe('timeline');
@@ -184,7 +187,7 @@ describe('an item has a start and an end', () => {
     await t.ctx.db.query("update item_kinds set definition = jsonb_set(definition, '{labels}', (select jsonb_agg(l) from jsonb_array_elements(definition -> 'labels') l where l ->> 'name' not in ('start', 'end'))) where prefix = 'RM'");
     expect(await relayKinds(t.ctx.db, silentLogger)).toBe(1);
     const def = (await t.ctx.db.query<{ definition: { labels: { name: string }[] } }>("select definition from item_kinds where prefix = 'RM'"))[0]!.definition;
-    expect(def.labels.map((l) => l.name)).toEqual(['horizon', 'promised', 'start', 'end']);
+    expect(def.labels.map((l) => l.name)).toEqual(['short', 'horizon', 'promised', 'start', 'end']);
     expect(await relayKinds(t.ctx.db, silentLogger)).toBe(0);
   });
 });

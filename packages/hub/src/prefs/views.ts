@@ -3,7 +3,7 @@
  * names the display preferences (display.ts) keep, and the page in the
  * browser reads. Pure.
  */
-export const VIEWS = ['list', 'board', 'backlog', 'timeline', 'path', 'table', 'tree'] as const;
+export const VIEWS = ['list', 'board', 'backlog', 'timeline', 'table', 'tree'] as const;
 export type ViewId = (typeof VIEWS)[number];
 export const isView = (v: string | undefined): v is ViewId => (VIEWS as readonly string[]).includes(v ?? '');
 

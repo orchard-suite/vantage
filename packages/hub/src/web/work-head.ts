@@ -1,13 +1,14 @@
 /**
  * The head every view of a space's work wears (VAN-5017): the board tile,
  * the kind's name, one subtitle line with the facts the hub works out as
- * chips, the actions at the right, and the view tabs: List, Board,
- * Backlog, Timeline, Path, Table, Tree, then Analytics and Lifecycle. The
+ * chips, the actions at the right, and the view tabs: a roadmap kind's Roadmap, List, and Table, or another kind's List, Board,
+ * Backlog, Table, and Tree, then Analytics and Lifecycle. The
  * Work tab, its analytics, and a kind's lifecycle editor all draw it, so
  * moving between them never moves the head. On a phone the facts fold to
  * one summary line and the tabs to one menu button.
  */
 import type { AccessibleWorkspace } from '../authz.ts';
+import { rootOf, type KindDef } from '../tracking/kinds.ts';
 import { type ViewTab } from './view-tabs.ts';
 import { VIEW_TEXT, VIEWS, type ViewId } from './list/display.ts';
 import type { IconName } from './icons.ts';
@@ -28,7 +29,7 @@ export function viewHref(ws: Pick<AccessibleWorkspace, 'slug'>, kind: string | u
   return `/w/${encodeURIComponent(ws.slug)}?${p.toString()}`;
 }
 
-const VIEW_ICON: Record<ViewId, IconName> = { list: 'list', board: 'board', backlog: 'rows', timeline: 'timeline', path: 'path', table: 'table', tree: 'tree' };
+const VIEW_ICON: Record<ViewId, IconName> = { list: 'list', board: 'board', backlog: 'rows', timeline: 'timeline', table: 'table', tree: 'tree' };
 
 /** The place a head stands on: a view of the rows, the lineup, analytics, or the lifecycle. */
 export type HeadPlace = ViewId | 'lineup' | 'analytics' | 'lifecycle';
@@ -60,5 +61,16 @@ export function workCrumbs(ws: Pick<AccessibleWorkspace, 'slug'>, kind: HeadKind
   return [{ label: kind ? `${kind.prefix} ${kind.name}` : 'Work', href: viewHref(ws, kind?.prefix) }, { label: here }];
 }
 
-/** The views every kind draws, and those of all a space's work, which has no one hand order to rank a backlog by. */
-export const viewsOf = (kind: HeadKind | undefined): readonly ViewId[] => (kind ? VIEWS : VIEWS.filter((v) => v !== 'backlog'));
+/** The views a roadmap kind draws (VAN-3125): its timeline of outcomes, which the tab names Roadmap, and its items as a list and a table. */
+const ROADMAP_VIEWS: readonly ViewId[] = ['timeline', 'list', 'table'];
+
+/**
+ * The views a kind draws: a roadmap kind its timeline, list, and table;
+ * any other kind its boards and lists, with no timeline, since its items'
+ * outcomes are in another kind; all of a space's work the same, less the
+ * backlog, which has no one hand order to rank by.
+ */
+export function viewsOf(kind: { readonly definition: Pick<KindDef, 'base' | 'root'> } | undefined): readonly ViewId[] {
+  if (kind && rootOf(kind.definition) === 'roadmap-item') return ROADMAP_VIEWS;
+  return VIEWS.filter((v) => v !== 'timeline' && (kind !== undefined || v !== 'backlog'));
+}

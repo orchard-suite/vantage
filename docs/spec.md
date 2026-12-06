@@ -2302,10 +2302,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   always, with no document to make: its Work tab opens on every kind it
   defines, the top items with their parts, levels joined by `part-of`, the
   query `workspace: <slug> parent: none` (VAN-3068). Any query reads as a
-  roadmap across kinds (`GET /roadmap?query=`), its lanes the horizons when
-  every kind drawn has one, else the state classes; a saved query shows as
-  a board or a timeline, and a roadmap view takes a query with or without
-  a kind. A kind's definition is setup: listed under the workspace's
+  roadmap across kinds (`GET /roadmap?query=`), its lanes the outcomes the
+  items sit under; a saved query shows as a board, and a roadmap view takes
+  a query with or without a kind. A kind's definition is setup: listed under the workspace's
   Settings with its flow, never as a roadmap among its documents (the form
   `kind`).
 - **Item.** An immutable id (a ULID) and a key people say: the kind's
@@ -2729,11 +2728,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   of its date. The roadmap and the list read the same items. A `roadmap` view
   shows a kind's items, live and never stored, as a page of its own, not
   a picture on the diagram canvas: a pinned bar, native scrolling, and
-  three looks the reader flips between, lanes by horizon, a timeline of
-  proof behind today and forecast bands ahead with names and dates
-  pinned, and a path by what each item waits on to its milestone. The
-  Work tab's Timeline and Path are the same surface, so a kind reads the
-  same everywhere. A document that defines a kind
+  one timeline of the outcomes (VAN-3125), each top item a lane with its
+  parts as bars on one calendar, done behind today and forecast ahead.
+  Opening an outcome draws its path: its parts as stops in the order they
+  land, travelled up to the first not done, to the day it lands. Each
+  item carries a short name the bars show, which agents fill in. A
+  roadmap kind's Work tab is the same surface, its Roadmap view beside
+  List and Table, so a kind reads the same everywhere. A document that defines a kind
   and has no views gets one, an open roadmap redraws when the kind's
   items move, and an export draws it as a picture (VAN-3036). The hub works out each
   item's state from its proof and shows the proof's age; no surface takes
@@ -3289,9 +3290,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   or label: one call per row, each its own event through the same gate.
 - **One list engine** (VAN-5017). Every view of the Work tab is one
   engine drawing the same rows: List, Board, Backlog, Table, and Tree on
-  the server, Timeline and Path from the roadmap surface. A kind opens on
-  its board, whose columns are its lifecycle for everyone (VAN-3101), with
-  horizons as swimlanes when it has them, its done columns only this
+  the server, and a roadmap kind's Roadmap from the roadmap surface. A
+  roadmap kind opens on its Roadmap and keeps only List and Table beside
+  it (VAN-3125). A work kind opens on its board, whose columns are its
+  lifecycle for everyone (VAN-3101), its done columns only this
   week's (VAN-3060); all of a space's work opens on its tree. A board
   carries shared named views that everyone picks from: each sets a query,
   swimlanes, card fields, order, and density, and may fold states into

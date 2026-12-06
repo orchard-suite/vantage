@@ -5,7 +5,7 @@ import { displayWords, resolveDisplay, type Display, type DisplayOptions } from 
 import { ROW_CELLS } from './model.ts';
 
 const options: DisplayOptions = {
-  views: ['list', 'board', 'backlog', 'table', 'tree', 'timeline', 'path'],
+  views: ['list', 'board', 'backlog', 'table', 'tree', 'timeline'],
   groups: [{ id: 'state', text: 'State' }, { id: 'owner', text: 'Owner' }, { id: 'none', text: 'None' }],
   orders: [{ id: 'rank', text: 'By hand' }, { id: 'updated', text: 'Updated' }],
   props: [{ id: 'size', text: 'Size' }, { id: 'owner', text: 'Owner' }],
@@ -47,6 +47,6 @@ describe('display', () => {
     expect(displayWords(options, shown({ view: 'board', lanes: 'owner' }))).toBe('board by state, lanes by owner');
     expect(displayWords(options, shown({ group: 'none' }))).toBe('one list');
     expect(displayWords(options, shown({ view: 'table', order: 'updated' }))).toBe('sorted by updated');
-    expect(displayWords(options, shown({ view: 'timeline' }))).toBe('timeline');
+    expect(displayWords(options, shown({ view: 'timeline' }))).toBe('roadmap');
   });
 });

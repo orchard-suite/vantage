@@ -63,7 +63,7 @@ export function DisplayPopover({ o, pop }: { readonly o: DisplayOptions; readonl
   const { refresh } = useActs();
   const [said, setSaid] = useState<string | null>(null);
   const d = pop.display;
-  const laid = d.view !== 'timeline' && d.view !== 'path';
+  const laid = d.view !== 'timeline';
   /** Draws the page again on the reader's display: the address no longer names a view. */
   const again = async (): Promise<void> => {
     const u = new URL(here(), location.origin);
