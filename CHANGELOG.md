@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.8.5](https://github.com/orchard-suite/vantage/compare/v5.8.4...v5.8.5) (2026-12-06)
+
+### Bug Fixes
+
+* **vantage:** a path's stops show their whole names ([6f6035b](https://github.com/orchard-suite/vantage/commit/6f6035b5fe9856e0ba302053e0cf5d1a2f95ec4d))
+
 ## [5.8.4](https://github.com/orchard-suite/vantage/compare/v5.8.3...v5.8.4) (2026-12-06)
 
 ### Bug Fixes
