@@ -64,6 +64,14 @@ export function renderPath(host: PathHost): HTMLElement {
   line.appendChild(end);
   wrap.appendChild(line);
   // Open where the outcome stands: the stop marked here, in the middle of the line's view.
-  requestAnimationFrame(() => line.querySelector('.rm-stop.here, .rm-terminus')?.scrollIntoView({ inline: 'center', block: 'nearest' }));
+  // Sideways only, so the head with its way back stays in view.
+  requestAnimationFrame(() => {
+    const here = line.querySelector('.rm-stop.here, .rm-terminus');
+    const scroller = line.closest('.rm-body');
+    if (!here || !scroller) return;
+    const a = here.getBoundingClientRect();
+    const b = scroller.getBoundingClientRect();
+    scroller.scrollLeft += a.left + a.width / 2 - (b.left + b.width / 2);
+  });
   return wrap;
 }
