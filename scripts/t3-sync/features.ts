@@ -57,14 +57,14 @@ export const FEATURES: readonly Feature[] = [
     ['timeline.files', 'A file the agent read or changed, with its lines highlighted', ['FileReadResult*', 'FileToolResult*', 'useFileReadHighlighting*'], NO_SHELL],
   ]),
   ...area('Markdown', [
-    ['markdown.render', 'Answers read as formatted text while they stream', ['ChatMarkdown.tsx', 'markdownRenderer*', 'markdownHast.logic*', 'markdownFragments*', 'markdownIslands*', 'markdownStreamBlocks*', 'markdownTextDirection*', 'markdownChipPunctuation*', 'markdownActionFailure*', 'MarkdownDetails*', 'markdown/markdownText*', 'markdown/wordsHast*', 'markdown/wordsWasm*']],
-    ['markdown.code', 'Code blocks with colour, a language, and copy', ['MarkdownCodeBlock*', 'HighlightedCodeLines*', 'HighlightedTokens*']],
+    ['markdown.render', 'Answers read as formatted text while they stream', ['ChatMarkdown.tsx', 'markdownRenderer*', 'markdownHast.logic*', 'markdownFragments*', 'markdownIslands*', 'markdownStreamBlocks*', 'markdownTextDirection*', 'markdownChipPunctuation*', 'markdownActionFailure*', 'MarkdownDetails*', 'markdown/markdownText*', 'markdown/wordsHast*', 'markdown/wordsWasm*', 'textDirection*', 'markdownFrontmatter*']],
+    ['markdown.code', 'Code blocks with colour, a language, and copy', ['MarkdownCodeBlock*', 'HighlightedCodeLines*', 'HighlightedTokens*', 'syntaxHighlighting*', 'incrementalHighlighting*', 'lruCache*']],
     ['markdown.mermaid', 'A mermaid block draws as a diagram', ['MarkdownMermaidCodeBlock*', 'MermaidDiagram*']],
     ['markdown.tables', 'Tables, with copy as a picture', ['MarkdownTable*', 'tablePng*']],
-    ['markdown.links', 'Links open outside, and a link to a thread opens it', ['MarkdownExternalLink*', 'externalLinkContextMenu*', 'markdown-links*', 'MarkdownThreadLink*']],
+    ['markdown.links', 'Links open outside, and a link to a thread opens it', ['MarkdownExternalLink*', 'externalLinkContextMenu*', 'MarkdownThreadLink*']],
     ['markdown.media', 'Pictures, video, and sound in an answer', ['ChatMarkdownMedia*', 'markdownImages*']],
     ['markdown.clipboard', 'Copied text keeps its Markdown', ['markdown-clipboard*']],
-    ['markdown.file-links', 'A link to a file in the workspace opens it', ['MarkdownFileLink*'], NO_SHELL],
+    ['markdown.file-links', 'A link to a file in the workspace opens it', ['MarkdownFileLink*', 'markdown-links*'], NO_SHELL],
   ]),
   ...area('Composer', [
     ['composer.editor', 'The message box: rich text as you type, lists, undo, paste, and focus', ['ChatComposer*', 'ComposerSurface*', 'ComposerPromptEditorTiptap*', 'composer-rich-text*', 'composer-logic*', 'composer-markdown-source*', 'composer-list-continuation*', 'composer-undo-grouping*', 'composer-text-direction*', 'composerPlaceholder*', 'composerHandleContext*', 'composerSelection*', 'useComposerSelection*', 'useComposerFocus*', 'composerFocusRedirect*', 'useFocusComposerOnThreadOpen*', 'usePasteToFocusComposer*', 'composerEventScope*', 'composerTypingGuard*', 'useComposerTypingGuard*', 'useComposerMultilinePrompt*', 'ComposerPromptLengthValidation*', 'textPaste*', 'composerInlineTokenPaste*', 'composerShortcuts*']],
@@ -141,7 +141,7 @@ export const FEATURES: readonly Feature[] = [
     ['sidebar.app-updates', 'Update the app and everything it runs', ['sidebar/DesktopUpdateStatusIcon*', 'sidebar/SidebarProviderUpdatePill*', 'sidebar/SidebarUpdate*', 'sidebar/UpdateEverythingDialog*', 'sidebar/updateEverything*', 'sidebar/useUpdateEverything*'], NO_HOST],
   ]),
   ...area('Foundation', [
-    ['kit.controls', 'The controls the chat is drawn with: buttons, menus, dialogs, tooltips, and toasts', ['ui/*', 'safePolygon*', 'useStableCallback*']],
+    ['kit.controls', 'The controls the chat is drawn with: buttons, menus, dialogs, tooltips, and toasts', ['ui/*', 'safePolygon*', 'useStableCallback*', 'RenderErrorBoundary*']],
     ['kit.motion', 'Height and width that ease when content changes', ['AnimatedHeight*', 'AnimatedWidth*', 'observeResize*']],
   ]),
 ];

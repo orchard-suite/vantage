@@ -7,6 +7,8 @@
 @layer theme, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities);
+/* Outside the layers: a reader's Markdown has no classes for a utility to hang on. */
+@import './chat/markdown/markdown.css';
 
 @theme inline {
   --color-*: initial;

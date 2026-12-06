@@ -1,11 +1,12 @@
 // upstream: t3code timeline.messages@67bcb9f534a8b47e70216b15a085c615296f94b3
 /**
- * What Sprout answered. The reply that ends a turn carries a copy button
+ * What Sprout answered, as formatted text. The reply that ends a turn carries a copy button
  * and the time the turn ended, shown while the pointer or the focus is on
  * it, and always on a touch screen. A reply the person cut short says so.
  * Its row is a `group/assistant`.
  */
 import { memo } from 'react';
+import { ChatMarkdown } from '../markdown/chat-markdown.tsx';
 import { MessageCopyButton } from './message-copy-button.tsx';
 import { MessageAuthorHeading, MessageTimestamp } from './row-parts.tsx';
 import type { AssistantMessageRow as AssistantMessageRowData } from './rows.ts';
@@ -14,8 +15,8 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({ row }: { 
   return (
     <div className="relative min-w-0 px-1 py-0.5">
       <MessageAuthorHeading>Sprout</MessageAuthorHeading>
-      <div className="whitespace-pre-wrap break-words text-ink" data-assistant-message-text="true" data-streaming={row.streaming ? 'true' : undefined}>
-        {row.text}
+      <div className="text-ink" data-assistant-message-text="true">
+        <ChatMarkdown text={row.text} isStreaming={row.streaming} streamingId={row.id} previewMarkdownFences />
       </div>
       {row.showMeta ? (
         <div className="mt-1.5 flex items-center gap-2 text-s tabular-nums">

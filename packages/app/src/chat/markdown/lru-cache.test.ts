@@ -1,0 +1,28 @@
+// upstream: t3code apps/web/src/lib/lruCache.test.ts@67bcb9f534a8b47e70216b15a085c615296f94b3
+import { describe, expect, it } from "bun:test";
+import { LRUCache } from "./lru-cache.ts";
+
+describe("LRUCache", () => {
+  it("promotes on get and evicts least recently used", () => {
+    const cache = new LRUCache<string>(2, 1_000);
+    cache.set("a", "A", 10);
+    cache.set("b", "B", 10);
+    expect(cache.get("a")).toBe("A");
+
+    cache.set("c", "C", 10);
+    expect(cache.get("a")).toBe("A");
+    expect(cache.get("b")).toBeNull();
+    expect(cache.get("c")).toBe("C");
+  });
+
+  it("evicts by memory budget", () => {
+    const cache = new LRUCache<string>(10, 25);
+    cache.set("a", "A", 10);
+    cache.set("b", "B", 10);
+    cache.set("c", "C", 10);
+
+    expect(cache.get("a")).toBeNull();
+    expect(cache.get("b")).toBe("B");
+    expect(cache.get("c")).toBe("C");
+  });
+});

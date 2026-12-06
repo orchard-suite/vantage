@@ -199,6 +199,8 @@ const STATIC = [
   '--star:#e8a317',
   `--ease:${EASE}`, '--ease-in:cubic-bezier(.4,0,.6,1)',
   '--d-1:120ms', '--d-2:180ms', '--d-3:260ms', `--d-glide:${GLIDE_MS}ms`, '--d-flash:1.6s',
+  // A block that arrives in a streaming answer fades in once.
+  '--d-fade:600ms',
   // Nothing repaints forever: a spinner turns a set number of times and rests as an open ring, a skeleton shines a few passes and rests, the sign-in art settles once.
   '--d-spin:.7s', '--spin-turns:8', '--d-shine:1.4s', '--shine-passes:3', '--d-art:900ms',
   '--ring:0 0 0 2px var(--panel),0 0 0 4px var(--accent)',

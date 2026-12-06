@@ -18,6 +18,7 @@ const FOREIGN = new Map([
   // CSS's named colors, as hex, for reading another tool's files.
   ['packages/import/src/css-colors.ts', 'the CSS named color table an import reads'],
   ['packages/import/src/pptx.ts', "PowerPoint's own colors for a theme slot a template leaves out"],
+  ['packages/app/src/chat/markdown/clipboard-tables.ts', 'the colors a copied table carries into another app, which has no tokens'],
 ]);
 
 /** Top-level numbers in the layout and the renderer that are not sizes: counts, ratios, times, and budgets. */
