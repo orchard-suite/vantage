@@ -38,6 +38,8 @@ const Settings = z
     journalBackgroundWriters: z.enum(['off', 'on']).optional(),
     /** Where drift, review, and publication failures go; secrets by name. */
     notifications: NotificationSettingsSchema.optional(),
+    /** The board the space's Boards line opens (VAN-5034): a kind of the space, by prefix; null unpins it. */
+    board: z.string().trim().min(1).max(32).nullable().optional(),
   })
   .strict();
 
@@ -75,7 +77,7 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     return c.json({ id: ws.id, slug: ws.slug, name: ws.name, kind: ws.kind, role: ws.role, owner: owner?.email ?? null, settings: ws.settings, level: levelOf(ws.level), workKind: ws.work_kind, disabledAt: ws.disabled_at, purgeAfter: ws.purge_after, standard, ...(await mirrorFacts(ctx, ws)), ...(grants ? { grants } : {}) });
   });
 
-  reg.add({ method: 'patch', path: '/workspaces/:workspace', summary: 'Rename a workspace or change its settings (retention, freshness threshold, guest links, notifications, who may delete diagrams, the team journal). Only the workspace owner and org admins change deleteDiagrams and journal', tag: 'workspaces', params: ['workspace'], body: { name: 'display name', settings: 'retentionVersions, freshnessDays, guestLinks, deleteDiagrams: authors|makers|owner, journal: off|on (a team workspace), journalBackgroundWriters: off|on (a personal workspace, its owner only), notifications: { to: [{ person: email } | { group: slug } | { chain: slug }], kinds }' }, auth: 'author', responses: { '200': 'changed', '403': 'deleteDiagrams changed by someone other than the owner or an org admin' } });
+  reg.add({ method: 'patch', path: '/workspaces/:workspace', summary: 'Rename a workspace or change its settings (retention, freshness threshold, guest links, notifications, who may delete diagrams, the team journal, the board its Boards line opens). Only the workspace owner and org admins change deleteDiagrams and journal', tag: 'workspaces', params: ['workspace'], body: { name: 'display name', settings: 'retentionVersions, freshnessDays, guestLinks, deleteDiagrams: authors|makers|owner, journal: off|on (a team workspace), journalBackgroundWriters: off|on (a personal workspace, its owner only), board: a kind prefix of the space or null, notifications: { to: [{ person: email } | { group: slug } | { chain: slug }], kinds }' }, auth: 'author', responses: { '200': 'changed', '403': 'deleteDiagrams changed by someone other than the owner or an org admin' } });
   app.patch('/workspaces/:workspace', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
@@ -85,7 +87,11 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     if (input.settings?.journal !== undefined && ws.kind !== 'team') throw badRequest('a personal space and its restricted area always keep their journal');
     if (input.settings?.journalBackgroundWriters !== undefined && ws.kind !== 'personal') throw badRequest("background writers is a personal workspace's setting; a team journal is written by its workspace agent");
     if (input.settings?.journalBackgroundWriters !== undefined && ws.owner_user_id !== p.userId) throw forbidden('only the owner of a personal workspace lets background runs write its journal');
-    const settings = { ...ws.settings, ...(input.settings ?? {}) };
+    if (typeof input.settings?.board === 'string' && !(await maybe(ctx.db, 'select 1 from item_kinds where workspace_id = $1 and prefix = $2', [ws.id, input.settings.board]))) throw badRequest(`${input.settings.board} is not a board of ${ws.slug}`);
+    const { board, ...rest } = input.settings ?? {};
+    const settings: Record<string, unknown> = { ...ws.settings, ...rest };
+    if (board === null) delete settings['board'];
+    else if (board !== undefined) settings['board'] = board;
     await ctx.db.query('update workspaces set name = $2, settings = $3 where id = $1', [ws.id, input.name ?? ws.name, JSON.stringify(settings)]);
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'workspace.update', surface: p.surface, target: `workspace:${ws.id}`, details: { name: input.name ?? null, settings: input.settings ?? null } });
     return c.json({ id: ws.id, slug: ws.slug, name: input.name ?? ws.name, settings });

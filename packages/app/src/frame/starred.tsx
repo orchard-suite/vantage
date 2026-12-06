@@ -1,7 +1,8 @@
 /**
  * Starred in the Spaces panel: the reader's own favorites in their order,
  * dragged or moved with Alt and an arrow, and the organization's pins; then
- * the starred documents, each with its space beside it.
+ * the starred documents, each with its space beside it when the names
+ * differ.
  */
 import { useEffect, useState, type DragEvent, type KeyboardEvent } from 'react';
 import type { FrameWorkspace } from '../../../hub/src/web/frame-model.ts';
@@ -52,7 +53,7 @@ export function StarredSpaces({ c, bySlug }: { readonly c: PanelCtx; readonly by
   const stars = c.frame.shell.starred;
   return (
     <>
-      <div className="spx-sec">Starred</div>
+      <div className="spx-sec rule">Starred</div>
       {rows.length ? (
         <nav className="spx-list" aria-label="Starred" data-favorites onDrop={(e) => drag && e.preventDefault()}>
           {rows.map((f, i) => {
@@ -96,7 +97,8 @@ export function StarredSpaces({ c, bySlug }: { readonly c: PanelCtx; readonly by
             <a key={d.href} className="nv" href={d.href}>
               <Icon name={FORM_ICON[d.form]} size={14} />
               <span className="t">
-                {d.name} <span className="sub">{d.space}</span>
+                {d.name}
+                {d.space === d.name ? null : <span className="sub"> {d.space}</span>}
               </span>
             </a>
           ))}

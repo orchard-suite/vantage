@@ -36,6 +36,7 @@ export const FRAME_CSS = `
 .spx-filter{display:flex;align-items:center;gap:6px;height:30px;margin:0 2px 6px;padding:0 8px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--panel);color:var(--muted)}
 .spx-filter input{border:0;outline:0;background:transparent;color:var(--ink);font:inherit;font-size:var(--fs-s);min-width:0;flex:1}
 .spx-sec{font-size:var(--fs-xs);font-weight:var(--w-medium);color:var(--muted);padding:12px 8px 4px}
+.spx-sec.rule{border-top:1px solid var(--line);margin-top:8px}
 .spx-list{display:flex;flex-direction:column;gap:1px}
 .spaces .nv{display:flex;align-items:flex-start;gap:7px;min-height:28px;width:100%;padding:5px 8px;border:0;border-radius:var(--r-s);background:none;color:var(--ink2);font:400 var(--fs-m)/1.35 var(--font);text-align:left;text-decoration:none;cursor:pointer;list-style:none}
 .spaces .nv::-webkit-details-marker{display:none}
@@ -43,8 +44,8 @@ export const FRAME_CSS = `
 .spaces .nv[aria-current=page]{background:var(--press);color:var(--ink);font-weight:var(--w-medium)}
 .spaces .nv>svg,.spaces .nv>.seal,.spaces .nv>.spacetile,.spaces .nv>.ring{flex:none;margin-top:1px;color:var(--muted)}
 .spaces .nv .t{flex:1;min-width:0;overflow-wrap:anywhere}
-.spaces .nv .ct{color:var(--muted);font-size:var(--fs-xs);font-variant-numeric:tabular-nums;margin-top:1px;white-space:nowrap}
 .spaces .nv .key{font-size:var(--fs-xs);margin-right:5px}
+.spaces .nv .ct{color:var(--muted);font-size:var(--fs-xs);font-variant-numeric:tabular-nums;margin-top:1px;white-space:nowrap}
 .spaces .nv.add{color:var(--muted)}
 .spaces .tw{flex:none;color:var(--muted);margin-top:2px;transition:transform var(--d-1) var(--ease)}
 .spaces details[open]>summary .tw{transform:rotate(90deg)}

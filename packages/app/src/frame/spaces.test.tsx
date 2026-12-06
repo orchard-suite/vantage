@@ -86,3 +86,52 @@ describe('a kind in the panel', () => {
     expect(shortKind('Platform Engineering', 'Platform Engineering')).toBe('Platform Engineering');
   });
 });
+
+describe('the panel reads as names (VAN-5034)', () => {
+  const base = testFrame();
+  const harbor = base.shell.spaces['harbor']!;
+  const two = (board?: string) => testFrame({ shell: { ...base.shell, spaces: { ...base.shell.spaces, harbor: { ...harbor, kinds: [...harbor.kinds, { prefix: 'HRM', name: 'Harbor roadmap', count: 7, goal: false }], ...(board ? { board } : {}) } } } });
+  const starring = (frame: ReturnType<typeof testFrame>) => ({ ...frame, user: { ...frame.user, favorites: { setting: { pinned: [], hideable: false }, own: { mine: [], hidden: [] } } } });
+  const draw = (frame: ReturnType<typeof testFrame>, open: string | undefined, node?: 'work:HRM') => drawIn(<SpacesPanel frame={frame} open={open} node={node} onClose={() => undefined} onCreate={() => undefined} />, frame).container;
+
+  test("the reader's own space takes no star, and another space does", () => {
+    const c = draw(starring(base), undefined);
+    expect(c.querySelector('.sp-you')?.closest('.side-row')?.querySelector('.sp-star')).toBeNull();
+    expect(c.querySelector('[aria-label="Star Harbor"]')).not.toBeNull();
+  });
+
+  test('every space follows a ruled All spaces heading', () => {
+    const head = [...draw(base, undefined).querySelectorAll('.spx-sec.rule')].find((e) => e.textContent === 'All spaces');
+    expect(head?.nextElementSibling?.getAttribute('aria-label')).toBe('Spaces');
+  });
+
+  test('boards and records show names, with the prefix on hover', () => {
+    const c = draw(two(), 'harbor');
+    const line = c.querySelector('a[href="/w/harbor?tab=work&kind=HRM"]')!;
+    expect(line.textContent).toBe('Roadmap7');
+    expect(line.getAttribute('title')).toBe('HRM');
+    const records = c.querySelector('a[href="/w/harbor/records"]')!;
+    expect(records.textContent).toBe('Records1');
+    expect(records.getAttribute('title')).toBe('HAR');
+  });
+
+  test('with no pinned board, Boards is a fold', () => {
+    expect(draw(two(), 'harbor').querySelector('summary.nv')?.textContent).toContain('Boards');
+  });
+
+  test('a pinned board is what Boards opens, and the boards list under it while one is open', () => {
+    const closed = draw(two('HRM'), 'harbor');
+    const boards = [...closed.querySelectorAll('a.nv')].find((a) => a.querySelector('.t')?.textContent === 'Boards')!;
+    expect(boards.getAttribute('href')).toBe('/w/harbor?tab=work&kind=HRM');
+    expect(closed.querySelector('a[href="/w/harbor?tab=work&kind=HBR"]')).toBeNull();
+    const open = draw(two('HRM'), 'harbor', 'work:HRM');
+    expect(open.querySelector('a[href="/w/harbor?tab=work&kind=HBR"]')).not.toBeNull();
+    expect(open.querySelector('a[href="/w/harbor?tab=work&kind=HRM"][aria-current=page]')).not.toBeNull();
+  });
+
+  test('a starred document names its space only when the names differ', () => {
+    const frame = testFrame({ shell: { ...base.shell, starred: [{ name: 'Harbor', href: '/w/harbor/harbor', form: 'diagram', space: 'Harbor' }, { name: 'Docks', href: '/w/harbor/docks', form: 'diagram', space: 'Harbor' }] } });
+    const docs = [...draw(starring(frame), undefined).querySelectorAll('nav[aria-label="Starred documents"] .t')].map((e) => e.textContent);
+    expect(docs).toEqual(['Harbor', 'Docks Harbor']);
+  });
+});

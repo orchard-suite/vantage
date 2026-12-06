@@ -38,7 +38,7 @@ import type { ItemPageModel } from './item-page.ts';
 import { itemModel } from './item-model.ts';
 import { itemAgents } from './item-runs-data.ts';
 import { timelineOf } from './item-timeline.ts';
-import { READINGS_MAX, historyOf, readingsOf } from '../tracking/goal.ts';
+import { READINGS_MAX, historyOf, isGoal, readingsOf } from '../tracking/goal.ts';
 import { attestRefusal } from '../tracking/attest.ts';
 import { goalsView } from '../tracking/goals-view.ts';
 import { goalsModel } from './goal-view.ts';
@@ -81,7 +81,7 @@ export async function kindSetup(ctx: AppContext, p: Principal, workspace: string
   const counts = (await find(ctx, p, { kinds: kinds.map((k) => k.prefix), countBy: 'kind' })).counts ?? {};
   return kinds.map((k) => {
     const doc = k.document_id ? slugOf.get(k.document_id) : undefined;
-    return { prefix: k.prefix, name: k.name, flow: flowHref(workspace, k.prefix), ...(doc ? { document: `/w/${encodeURIComponent(workspace)}/${encodeURIComponent(doc)}` } : {}), items: counts[k.prefix] ?? 0, ...(isRequest(k.definition) ? { door: true as const } : {}) };
+    return { prefix: k.prefix, name: k.name, flow: flowHref(workspace, k.prefix), ...(doc ? { document: `/w/${encodeURIComponent(workspace)}/${encodeURIComponent(doc)}` } : {}), items: counts[k.prefix] ?? 0, ...(isRequest(k.definition) ? { door: true as const } : {}), ...(isGoal(k.definition) ? { goal: true as const } : {}) };
   });
 }
 

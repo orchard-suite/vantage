@@ -115,9 +115,12 @@ function PlaceRows({ slug, p }: { readonly slug: string; readonly p: Place }) {
 function KeepingRows({ slug, k }: { readonly slug: string; readonly k: Space['general']['keeping'] }) {
   const { call } = useCall();
   const kept = k.keep ? `The last ${k.keep} versions of each diagram.` : 'As many as the hub keeps.';
+  const pinned = k.boards.find((b) => b.prefix === k.board)?.name;
+  const opens = `${pinned ? `${pinned}.` : 'The list of boards.'} What Boards opens in the side panel.`;
   if (!k.edit)
     return (
       <>
+        {k.boards.length > 1 ? <Row label="Boards open on" small={opens} /> : null}
         <Row label="Versions kept" small={kept} />
         <Row label="Guest links" small={k.hubGuest ? (k.guest ? 'Allowed.' : 'Off in this space.') : 'Off on this hub.'} />
       </>
@@ -125,6 +128,21 @@ function KeepingRows({ slug, k }: { readonly slug: string; readonly k: Space['ge
   const api = spaceApi(slug);
   return (
     <>
+      {k.boards.length > 1 ? (
+        <FormRow label="Boards open on" small={opens} method="PATCH" url={api} body={(f) => ({ settings: { board: orNull(f.get('board')) } })}>
+          <label className="sr-only" htmlFor="sp-board">
+            Boards open on
+          </label>
+          <select className="field" id="sp-board" name="board" defaultValue={k.board ?? ''}>
+            <option value="">The list of boards</option>
+            {k.boards.map((b) => (
+              <option key={b.prefix} value={b.prefix}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </FormRow>
+      ) : null}
       <FormRow label="Versions kept" small={`${kept} Older ones are cleared.`} method="PATCH" url={api} body={(f) => ({ settings: { retentionVersions: numOf(f.get('keep')) } })}>
         <label className="sr-only" htmlFor="sp-keep">
           Versions kept

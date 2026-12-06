@@ -888,7 +888,8 @@ export interface IndexTarget {
 - The hub's pages share one shell (VAN-5010, VAN-5017): a narrow rail with
   Desk, Floor, Spaces, Library, and Search, and Settings and the person's
   face at its foot; beside it the Spaces panel, a flat list: the
-  person's own space, Starred, then one heading per scope that owns a
+  person's own space (with no star: it always sits first), Starred, then,
+  under a rule and an All spaces heading (VAN-5034), one heading per scope that owns a
   space they see, the organization first and the rest A to Z, never
   nested. A heading is the scope's team space, the space it owns that
   bears its name, and opens its Room. A space serving a program sits
@@ -897,8 +898,11 @@ export interface IndexTarget {
   any space from the panel (`spaces.hidden`); a mirror they hold no item
   in starts hidden; hidden spaces wait under Show hidden at the foot,
   and search, the palette, and links still find them. The open space shows its Room; its Boards, one per kind,
-  named without the space's own name and folded unless the page is one of
-  them; its Goals (one line
+  named without the space's own name or its prefix (which shows on hover),
+  and folded unless the page is one of them; a space whose author pinned
+  a board (`settings.board`, VAN-5034) makes Boards a link to that board,
+  with the boards under it while one is open; a starred document names
+  its space only when the names differ; its Goals (one line
   for every kind built on goal, which leaves the Boards, to
   `/w/<slug>/goals`); its Records, its Standard, its Docs (one line to the space's
   documents in the Library), and its other parts under More, each with its count

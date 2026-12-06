@@ -107,3 +107,18 @@ describe('how a space keeps diagrams and who hears of it', () => {
     expect(seen.notify?.edit).toBe(false);
   });
 });
+
+describe('the board a space opens on (VAN-5034)', () => {
+  test('an author pins one of its boards, a board of no space is refused, and null unpins it', async () => {
+    const { t, ada } = await seeded();
+    const send = (body: unknown) => t.json('/api/v1/workspaces/shop', { method: 'PATCH', headers: ada.headers, body: JSON.stringify(body) });
+    for (const [name, prefix] of [['Shop work', 'SHW'], ['Shop roadmap', 'SHR']])
+      await t.json('/api/v1/workspaces/shop/documents', { method: 'POST', headers: { 'idempotency-key': randomId(), ...ada.headers }, body: JSON.stringify({ name: `${name} kind`, yaml: `title: ${name}\nkind: { prefix: ${prefix}, name: ${name}, base: work-item }\nviews: []\n` }) });
+    expect((await page(t, ada.headers)).general.keeping.boards.map((b) => b.prefix)).toEqual(['SHR', 'SHW']);
+    expect((await send({ settings: { board: 'SHR' } })).status).toBe(200);
+    expect((await page(t, ada.headers)).general.keeping.board).toBe('SHR');
+    expect((await send({ settings: { board: 'NOPE' } })).status).toBe(400);
+    expect((await send({ settings: { board: null } })).status).toBe(200);
+    expect((await page(t, ada.headers)).general.keeping.board).toBeUndefined();
+  });
+});

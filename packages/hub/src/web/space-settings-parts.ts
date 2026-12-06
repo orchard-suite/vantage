@@ -25,6 +25,8 @@ export interface KindSetup {
   readonly items: number;
   /** It is the space's request kind, its front door (VAN-3103), so the space names its filers (VAN-2027). */
   readonly door?: true;
+  /** Built on the shipped goal (VAN-3085): goals, not a board. */
+  readonly goal?: true;
 }
 
 /** The roles a member may hold: filer only where the space has a front door to file into (VAN-2027). */
