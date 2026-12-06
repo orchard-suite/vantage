@@ -90,8 +90,8 @@ button.rm-tl-head{cursor:pointer}button.rm-tl-head:hover{background:var(--hover)
 .rm-tl-foot span{position:sticky;left:16px;z-index:2}
 .rm-tl-foot.risk{color:var(--bad-ink);font-weight:590}
 
-.rm-path{padding:16px 24px 32px}
-.rm-path-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-bottom:28px}
+.rm-path{box-sizing:border-box;width:max-content;min-width:100%;padding:16px 24px 32px}
+.rm-path-head{position:sticky;left:0;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;width:max-content;max-width:calc(100vw - 48px);margin-bottom:28px}
 .rm-back,.rm-path-open{height:30px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--panel);color:var(--ink2);font:inherit;font-weight:590;cursor:pointer}
 .rm-back:hover,.rm-path-open:hover{border-color:var(--line2);background:var(--hover)}
 .rm-path-open{font-family:var(--mono);font-size:var(--fs-xs)}
@@ -143,7 +143,7 @@ button.rm-tl-head{cursor:pointer}button.rm-tl-head:hover{background:var(--hover)
   .rm-col h3{display:none}
   .rm-tl{--rm-name:minmax(132px,150px)}
   .rm-tl-head{padding:8px 10px 8px 12px}
-  .rm-path{padding:12px 16px 24px}
+  .rm-path{width:auto;padding:12px 16px 24px}
   .rm-metro{grid-auto-flow:row;grid-auto-columns:auto;padding:0;min-width:0}
   .rm-stop{justify-content:flex-start;min-height:64px}
   .rm-stop::before{top:24px;bottom:-24px;left:14px;right:auto;width:4px;height:auto;background:repeating-linear-gradient(180deg,var(--hue-line) 0 8px,transparent 8px 13px)}
