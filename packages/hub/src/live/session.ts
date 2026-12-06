@@ -1,0 +1,192 @@
+/**
+ * A live session at the runtime's gate (ORC-0063 point 6, ORC-0067 point
+ * 4): one person's whole set of outside tools, fixed when the session
+ * opens. The hub works out the set (each personal template the
+ * organization switched on, and each live template that is on in a
+ * workspace the person belongs to), keeps it as a row, and tells the
+ * runtime a session opened. The runtime takes that as a hint and reads the
+ * row back with its own token before it answers a secret, so the row is
+ * what the hub stands behind. The secret lives only in the memory of the
+ * copy of the hub that runs the conversation; no table holds it.
+ */
+import { z } from 'zod';
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { maybe } from '../db/db.ts';
+import { ulid } from '../decisions/ulid.ts';
+import { SEND_TIMEOUT_MS } from '../events/broker.ts';
+import { forbidden, notFound } from '../http.ts';
+import { secretResolver } from '../secrets.ts';
+import { memberOf } from '../jobs/belongs.ts';
+import { keepGrant } from '../jobs/grant.ts';
+import { isOn, liveInstalls } from '../jobs/install.ts';
+import { jobRunner, type JobRunner } from '../jobs/runner.ts';
+import { addressesOf, isRunner } from '../jobs/view.ts';
+import { hubDeclared, type HubDeclared } from './hub-tools.ts';
+import { switches } from './switches.ts';
+
+/** One template the hub gives a person in a session. A workspace template names the install that covers them; a personal one is named alone. */
+export interface LiveGrant {
+  readonly template: string;
+  /** The version the hub names; 0 takes the one the runtime serves. */
+  readonly version: number;
+  readonly install?: string;
+  readonly workspace?: string;
+}
+
+/** How long a session's row says it is open when nothing ended it: as long as the runtime keeps its secret. */
+export const LIVE_HOURS = 12;
+/** How long an ended session's row is kept, for the questions an admin asks later. */
+export const LIVE_KEPT_DAYS = 30;
+
+/**
+ * A person's whole set: their personal templates, then each live template
+ * on in a workspace they belong to, once each. A workspace whose owner
+ * stopped its jobs gives none.
+ */
+export async function setFor(ctx: Pick<AppContext, 'db'>, orgId: string, userId: string): Promise<LiveGrant[]> {
+  const personal = (await switches(ctx.db, orgId)).filter((s) => s.on).map((s): LiveGrant => ({ template: s.template, version: s.version }));
+  const installs = (await liveInstalls(ctx.db, orgId)).filter((i) => i.mode === 'live' && isOn(i));
+  if (!installs.length) return personal;
+  const mine = new Map((await memberOf(ctx.db, orgId, userId)).map((w) => [w.id, w.slug]));
+  const stopped = new Set((await ctx.db.query<{ workspace_id: string }>('select workspace_id from job_holds where workspace_id = any($1::text[])', [[...mine.keys()]])).map((r) => r.workspace_id));
+  const out = [...personal];
+  for (const i of installs) {
+    const slug = mine.get(i.workspaceId);
+    if (slug === undefined || stopped.has(i.workspaceId) || out.some((g) => g.template === i.template)) continue;
+    out.push({ template: i.template, version: 0, install: i.id, workspace: slug });
+  }
+  return out;
+}
+
+const ToolSchema = z
+  .object({
+    id: z.string().min(1),
+    description: z.string().optional(),
+    tier: z.string().default(''),
+    inputs: z.record(z.string(), z.record(z.string(), z.unknown())).nullish(),
+    waits: z.boolean().optional(),
+  })
+  .loose();
+export type GateTool = z.output<typeof ToolSchema>;
+
+const OpenedSchema = z
+  .object({
+    session: z.string().min(1),
+    secret: z.string().min(16),
+    until: z.string(),
+    grant: z.boolean().default(false),
+    tools: z.array(ToolSchema).nullish(),
+    skipped: z.array(z.object({ template: z.string(), why: z.string() }).loose()).nullish(),
+    all_risks: z.boolean().default(false),
+    hub_waits: z.array(z.string()).nullish(),
+  })
+  .loose();
+
+/** A session the runtime opened: what a conversation calls its outside tools with. */
+export interface LiveOpen {
+  readonly id: string;
+  /** The person, by sign-in address. */
+  readonly person: string;
+  readonly secret: string;
+  readonly gate: string;
+  /** Whether the runtime holds the person's grant; without it a tool that acts as them is refused until they sign in for it. */
+  readonly grant: boolean;
+  readonly tools: readonly GateTool[];
+  readonly skipped: readonly { readonly template: string; readonly why: string }[];
+  /** The hub's own tools that wait for the person's Send in this session (ORC-0068). */
+  readonly hubWaits: readonly string[];
+}
+
+/** What a conversation got when it asked for its outside tools: a session, why there is none, or nothing to open. */
+export type LiveResult = { readonly open: LiveOpen } | { readonly failed: string } | undefined;
+
+const eventsAt = (runner: JobRunner, path: string): string => new URL(path, runner.events).toString();
+
+/**
+ * Opens a person's live session, when the hub has a runtime with a gate
+ * and the person's set holds anything. A runtime that refuses or does not
+ * answer leaves the conversation its hub tools and says why.
+ */
+export async function openLive(ctx: AppContext, who: { readonly orgId: string; readonly userId: string; readonly conversationId?: string; readonly scheduled?: boolean }): Promise<LiveResult> {
+  const runner = jobRunner(ctx.config);
+  if (!runner?.gate) return undefined;
+  const grants = await setFor(ctx, who.orgId, who.userId);
+  if (!grants.length) return undefined;
+  const person = (await maybe<{ email: string | null }>(ctx.db, 'select lower(email) as email from users where id = $1 and org_id = $2', [who.userId, who.orgId]))?.email;
+  if (!person) return undefined;
+  const log = ctx.log.child({ task: 'live.open', user: who.userId });
+  const id = `live_${ulid().toLowerCase()}`;
+  await ctx.db.query('insert into live_sessions (id, org_id, user_id, conversation_id, scheduled, grants, hub) values ($1, $2, $3, $4, $5, $6, $7)', [id, who.orgId, who.userId, who.conversationId ?? null, who.scheduled === true, JSON.stringify(grants), JSON.stringify(hubDeclared())]);
+  try {
+    const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, who.orgId, log)(runner.token);
+    const res = await ctx.fetch(eventsAt(runner, '/v1/live'), { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ session: id, person }), signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
+    if (!res.ok) throw new Error(`the runtime answered ${res.status}${res.status === 403 ? `: ${(await res.text().catch(() => '')).slice(0, 200)}` : ''}`);
+    const said = OpenedSchema.parse(await res.json());
+    await keepGrant(ctx.db, who.userId, said.grant ? 'held' : 'none');
+    const open: LiveOpen = { id, person, secret: said.secret, gate: runner.gate, grant: said.grant, tools: said.tools ?? [], skipped: said.skipped ?? [], hubWaits: said.all_risks ? (said.hub_waits ?? []) : [] };
+    log.info('live.opened', { session: id, templates: grants.length, tools: open.tools.length, skipped: open.skipped.map((s) => `${s.template}: ${s.why}`), allRisks: said.all_risks, grant: said.grant });
+    ctx.metrics.liveSessions.add(1, { outcome: 'opened' });
+    return { open };
+  } catch (err) {
+    const why = (err as Error).name === 'TimeoutError' ? 'the runtime did not answer in time' : (err as Error).message;
+    await ctx.db.query('update live_sessions set ended_at = now() where id = $1', [id]);
+    log.warn('live.open.failed', { session: id, error: why });
+    ctx.metrics.liveSessions.add(1, { outcome: 'failed' });
+    return { failed: why };
+  }
+}
+
+/** Ends a session: its conversation let it go. The runtime is told, and its secret stops working; a runtime that does not hear still ends it on its own clock. */
+export async function endLive(ctx: AppContext, orgId: string, id: string): Promise<void> {
+  await ctx.db.query('update live_sessions set ended_at = now() where id = $1 and ended_at is null', [id]);
+  const runner = jobRunner(ctx.config);
+  if (!runner) return;
+  const log = ctx.log.child({ task: 'live.end' });
+  try {
+    const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, orgId, log)(runner.token);
+    const res = await ctx.fetch(eventsAt(runner, `/v1/live/${encodeURIComponent(id)}`), { method: 'DELETE', headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
+    log.info('live.ended', { session: id, status: res.status });
+  } catch (err) {
+    log.warn('live.end.failed', { session: id, error: (err as Error).message });
+  }
+}
+
+/** Says the person will not send an act the gate holds: the runtime drops it. */
+export async function cancelAct(ctx: AppContext, orgId: string, id: string, act: string): Promise<void> {
+  const runner = jobRunner(ctx.config);
+  if (!runner) return;
+  const log = ctx.log.child({ task: 'live.act' });
+  try {
+    const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, orgId, log)(runner.token);
+    const res = await ctx.fetch(eventsAt(runner, `/v1/live/${encodeURIComponent(id)}/acts/${encodeURIComponent(act)}`), { method: 'DELETE', headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
+    log.info('live.act.cancelled', { session: id, status: res.status });
+  } catch (err) {
+    log.warn('live.act.cancel.failed', { session: id, error: (err as Error).message });
+  }
+}
+
+/** A session as the runtime reads it back. */
+export interface LiveBack {
+  readonly id: string;
+  readonly person: string;
+  readonly open: boolean;
+  readonly scheduled: boolean;
+  readonly grants: readonly LiveGrant[];
+  readonly hub: HubDeclared;
+}
+
+/** One session, read back. Only the runtime's own agent or an org admin reads one: it names a person and what they hold. */
+export async function liveBack(ctx: AppContext, p: Principal, id: string): Promise<LiveBack> {
+  if (!p.admin && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or an org admin reads a live session back");
+  const r = await maybe<{ id: string; user_id: string; scheduled: boolean; grants: LiveGrant[]; hub: HubDeclared; opened_at: Date; ended_at: Date | null }>(ctx.db, 'select id, user_id, scheduled, grants, hub, opened_at, ended_at from live_sessions where org_id = $1 and id = $2', [p.orgId, id]);
+  if (!r) throw notFound(`live session ${id}`);
+  const person = (await addressesOf(ctx, [r.user_id])).get(r.user_id) ?? '';
+  const open = r.ended_at === null && Date.now() - new Date(r.opened_at).getTime() < LIVE_HOURS * 3_600_000;
+  return { id: r.id, person, open, scheduled: r.scheduled, grants: r.grants, hub: r.hub };
+}
+
+/** Deletes the session rows past what the hub keeps; answers how many. */
+export async function sweepLive(ctx: Pick<AppContext, 'db'>, orgId: string): Promise<number> {
+  return (await ctx.db.query('delete from live_sessions where org_id = $1 and opened_at < now() - make_interval(days => $2) returning id', [orgId, LIVE_KEPT_DAYS])).length;
+}

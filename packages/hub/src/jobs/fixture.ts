@@ -11,9 +11,11 @@ const briefing = { blueprint: 'agent_template', key: 'day-brief', title: 'Day br
 const classifier = { blueprint: 'agent_template', key: 'classifier', title: 'Classifier', fields: { version: 1, owner: 'lead@example.com', runs: 'personal', tools: 'vantage: machine', model: 'claude-model', tested: 'passed', fits: 'personal', fence: 'own' } };
 export const TEMPLATES = [template('goal-coach', 'personal', 'journal: person; items: machine'), template('tidy-up', 'workspace', 'items: machine'), template('brief-writer', 'item', 'items: machine'), briefing, classifier];
 
-/** What the fake network answers: the runtime's statuses for each event in turn (202 after they run out), the catalog's agent_run rows, and whether the runtime holds each person's grant (a person it does not name gets no answer, as from a runtime that knows no pass). */
+/** What the fake network answers: the runtime's statuses for each event in turn (202 after they run out), the catalog's templates and agent_run rows, and whether the runtime holds each person's grant (a person it does not name gets no answer, as from a runtime that knows no pass). A test answers a call of its own with `also`, before these. */
 export interface Net {
   readonly calls: FakeCall[];
+  templates: unknown[];
+  also?: (call: FakeCall) => Response | undefined;
   statuses: { status: number; error?: string }[];
   runs: unknown[][];
   grants: Map<string, boolean>;
@@ -21,11 +23,14 @@ export interface Net {
 }
 
 function network(): Net & { fetch: typeof fetch } {
-  const net: Net = { calls: [], statuses: [], runs: [], grants: new Map(), down: false };
+  const net: Net = { calls: [], templates: [...TEMPLATES], statuses: [], runs: [], grants: new Map(), down: false };
   const fetch = Object.assign(
     async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-      net.calls.push({ url, method: init?.method ?? 'GET', headers: Object.fromEntries(new Headers(init?.headers).entries()), body: typeof init?.body === 'string' ? init.body : undefined });
+      const call: FakeCall = { url, method: init?.method ?? 'GET', headers: Object.fromEntries(new Headers(init?.headers).entries()), body: typeof init?.body === 'string' ? init.body : undefined };
+      net.calls.push(call);
+      const own = net.also?.(call);
+      if (own) return own;
       if (url === RUNNER.events) {
         if (net.down) throw new TypeError('connection refused');
         const next = net.statuses.shift() ?? { status: 202 };
@@ -34,7 +39,7 @@ function network(): Net & { fetch: typeof fetch } {
       const pass = /^https:\/\/runtime-events\.example\.com\/v1\/people\/([^/]+)\/pass$/.exec(url);
       if (pass && net.grants.has(decodeURIComponent(pass[1]!))) return Response.json({ held: net.grants.get(decodeURIComponent(pass[1]!)) });
       if (url.includes('/v1/ingest/')) return Response.json(url.endsWith('/v1/ingest/runs') ? { id: 'run-1' } : {});
-      if (url.includes('/v1/entities')) return Response.json({ entities: TEMPLATES });
+      if (url.includes('/v1/entities')) return Response.json({ entities: net.templates });
       if (url.includes('/v1/query')) return Response.json({ columns: ['install', 'person', 'state', 'cost_usd', 'requested_at', 'run_id'], rows: net.runs.map((values) => ({ blueprint: 'agent_run', key: String(values[5]), values })) });
       return new Response('{"error":"no route"}', { status: 404 });
     },

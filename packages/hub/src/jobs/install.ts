@@ -8,6 +8,10 @@
  * it never runs a job itself. Like a routine (VAN-3054), an install is its
  * events: one pure fold turns them into the row, written in the same
  * transaction.
+ *
+ * A live template (ORC-0063) is installed the same way and is no job:
+ * nothing fires it. It gives Sprout its tools for each person who opens
+ * the workspace, and its owner turns it on as they do a workspace job.
  */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
@@ -21,7 +25,7 @@ import type { InstallBudget } from './budget.ts';
 /** Where text and links name the installs, and one by id. */
 export const INSTALLS = 'installs';
 
-export const MODES = ['workspace', 'personal'] as const;
+export const MODES = ['workspace', 'personal', 'live'] as const;
 export type Mode = (typeof MODES)[number];
 /** What a job does with what it finds: proposes it for a person to accept, or does it where the policy allows (VAN-3082). */
 export const ACTS = ['suggest', 'do'] as const;
@@ -41,7 +45,9 @@ export type JobTrigger =
   /** The times each person picked among its template's (VAN-3112); with each, it runs at every one, and otherwise only when something changed. */
   | { readonly on: 'times'; readonly each: boolean }
   /** Approved work in the install's workspace left stale by a change: once for each change, at the version it has now (VAN-3111). Workspace jobs only. */
-  | { readonly on: 'stale' };
+  | { readonly on: 'stale' }
+  /** Nothing fires it: a live template's tools are called in Sprout, by a person who is there (ORC-0063). */
+  | { readonly on: 'live' };
 
 /** One person a personal job names, and whether it is on for them. */
 export interface InstallPerson {
@@ -139,10 +145,10 @@ export function foldInstall(before: Install | undefined, e: InstallEvent, orgId:
   }
 }
 
-/** Whether a person is named and has the job on; for a workspace job, whether it is on. */
+/** Whether a person is named and has the job on; for a workspace job or a live template, whether it is on. */
 export function isOn(i: Pick<Install, 'mode' | 'onBy' | 'people' | 'removedAt'>, person?: string): boolean {
   if (i.removedAt) return false;
-  if (i.mode === 'workspace') return i.onBy !== null;
+  if (i.mode !== 'personal') return i.onBy !== null;
   return i.people.some((x) => x.user === person && x.on);
 }
 
@@ -276,14 +282,14 @@ export async function jobSettings(db: Db, orgId: string): Promise<JobSettings> {
   return { models: r?.models ?? [], cap: r?.cap === null || r?.cap === undefined ? null : Number(r.cap) };
 }
 
-/** For each of `workspaceIds`, the jobs a reader sees there (every workspace job, and the personal ones that name them) and how many of those are on. */
+/** For each of `workspaceIds`, what a reader sees on its Jobs page (every workspace job and live template, and the personal jobs that name them) and how many of those are on. */
 export async function jobCounts(db: Db, orgId: string, userId: string, workspaceIds: readonly string[]): Promise<Map<string, { readonly installed: number; readonly on: number }>> {
   if (!workspaceIds.length) return new Map();
   const named = JSON.stringify([{ user: userId }]);
   const rows = await db.query<{ workspace_id: string; installed: number; on: number }>(
     `select workspace_id,
-            count(*) filter (where mode = 'workspace' or people @> $3::jsonb)::int as installed,
-            count(*) filter (where (mode = 'workspace' and on_by is not null) or (mode = 'personal' and people @> $4::jsonb))::int as on
+            count(*) filter (where mode <> 'personal' or people @> $3::jsonb)::int as installed,
+            count(*) filter (where (mode <> 'personal' and on_by is not null) or (mode = 'personal' and people @> $4::jsonb))::int as on
        from job_installs where org_id = $1 and removed_at is null and workspace_id = any($2::text[]) group by workspace_id`,
     [orgId, [...workspaceIds], named, JSON.stringify([{ user: userId, on: true }])],
   );

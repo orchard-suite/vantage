@@ -2,7 +2,7 @@ import { withDom } from '../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import { fireEvent } from '@testing-library/react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import type { JobRow } from '../../../hub/src/web/job-card.ts';
+import type { JobRow, ToolRow } from '../../../hub/src/web/job-card.ts';
 import type { SettingsNavModel } from '../../../hub/src/web/settings-model.ts';
 import { drawIn } from '../testing/frame.tsx';
 import { Reply, settle, wire, withWire } from '../testing/wire.ts';
@@ -33,7 +33,7 @@ function job(o: Partial<JobRow> = {}): JobRow {
 
 describe('Your jobs', () => {
   test('draws each job: its lines, its last run with the items it made, its meter, its switch, and Run now', () => {
-    const c = drawIn(<JobsView view={{ kind: 'jobs', personal: [], spaces: [job()], stops: [{ slug: 'harbor', name: 'harbor', stopped: true }] }} />).container;
+    const c = drawIn(<JobsView view={{ kind: 'jobs', personal: [], spaces: [job()], tools: [], stops: [{ slug: 'harbor', name: 'harbor', stopped: true }] }} />).container;
     expect(texts(c, '#for-you .st-note')).toEqual(['No job is installed for you yet. An admin installs one when you ask.']);
     const r = c.querySelector('#spaces .st-tr')!;
     expect(texts(r, '.st-who > small')[0]).toStartWith('Works on harbor');
@@ -47,7 +47,7 @@ describe('Your jobs', () => {
 
   test('the switch, Run now, a pill, how it acts, and the stop each go through the jobs API', async () => {
     const sent = wire((url) => (url.endsWith('/run') ? { held: 'the cap is spent' } : {}));
-    const c = drawIn(<JobsView view={{ kind: 'jobs', personal: [], spaces: [job()], stops: [{ slug: 'harbor', name: 'harbor', stopped: false }] }} />).container;
+    const c = drawIn(<JobsView view={{ kind: 'jobs', personal: [], spaces: [job()], tools: [], stops: [{ slug: 'harbor', name: 'harbor', stopped: false }] }} />).container;
     fireEvent.click(c.querySelector('[role=switch]')!);
     await settle();
     expect(sent[0]).toEqual({ url: '/api/v1/installs/i-1/switch', method: 'POST', body: { on: false } });
@@ -69,7 +69,7 @@ describe('Your jobs', () => {
 
   test('the last pick of a setting stays', async () => {
     const sent = wire();
-    const c = drawIn(<JobsView view={{ kind: 'jobs', personal: [job()], spaces: [], stops: [] }} />).container;
+    const c = drawIn(<JobsView view={{ kind: 'jobs', personal: [job()], spaces: [], tools: [], stops: [] }} />).container;
     fireEvent.click([...c.querySelectorAll('.whoseg button')].find((b) => b.textContent === 'brief')!);
     await settle();
     expect(sent).toEqual([]);
@@ -78,7 +78,7 @@ describe('Your jobs', () => {
 });
 
 describe("a space's Jobs", () => {
-  const space = (o: Partial<ViewOf<'space-jobs'>> = {}): ViewOf<'space-jobs'> => ({ kind: 'space-jobs', slug: 'harbor', name: 'Harbor', summary: '1 of 2 jobs on.', holds: false, admin: false, space: [], mine: [], ...o });
+  const space = (o: Partial<ViewOf<'space-jobs'>> = {}): ViewOf<'space-jobs'> => ({ kind: 'space-jobs', slug: 'harbor', name: 'Harbor', summary: '1 of 2 jobs on.', holds: false, admin: false, space: [], mine: [], tools: [], ...o });
 
   test('a member reads a workspace job with no switch, and is told who adds one', () => {
     const { toggle: _, settings: __, ...read } = job({ state: 'On', runs: false, pills: [] });
@@ -93,6 +93,30 @@ describe("a space's Jobs", () => {
     const c = drawIn(<SpaceJobsView view={space({ holds: true, admin: true, space: [job()], stop: { slug: 'harbor', name: 'Harbor', stopped: false } })} />).container;
     expect(c.querySelector('#space .st-row b')?.textContent).toBe('Every job here');
     expect(c.querySelector('#add a')?.getAttribute('href')).toBe('/admin/jobs?workspace=harbor#install');
+  });
+});
+
+describe("Sprout's tools in a space", () => {
+  const tool = (o: Partial<ToolRow> = {}): ToolRow => ({ id: 'i-9', template: 'ledger', workspace: 'harbor', lines: ['Gives Sprout its tools in harbor, for each person who belongs there.', 'Off.'], toggle: { on: false, label: 'ledger in harbor' }, ...o });
+
+  test("its owner turns a live template on through the install's switch, with no Run now and no meter", async () => {
+    const sent = wire();
+    const c = drawIn(<JobsView view={{ kind: 'jobs', personal: [], spaces: [], tools: [tool()], stops: [] }} />).container;
+    const r = c.querySelector('#tools .st-tr')!;
+    expect(texts(r, '.st-who > small')).toEqual(['Gives Sprout its tools in harbor, for each person who belongs there.', 'Off.']);
+    expect([r.querySelector('.st-jsum'), r.querySelector('[aria-label^="Run "]')]).toEqual([null, null]);
+    fireEvent.click(r.querySelector('[role=switch]')!);
+    await settle();
+    expect(sent[0]).toEqual({ url: '/api/v1/installs/i-9/switch', method: 'POST', body: { on: true } });
+  });
+
+  test('a member reads whether it is on, and a space with none shows no section', () => {
+    const { toggle: _, ...read } = tool({ state: 'On' });
+    const space = (tools: ToolRow[]): ViewOf<'space-jobs'> => ({ kind: 'space-jobs', slug: 'harbor', name: 'Harbor', summary: 'No job works here yet.', holds: false, admin: false, space: [], mine: [], tools });
+    const c = drawIn(<SpaceJobsView view={space([read])} />).container;
+    expect(c.querySelector('#tools .st-td.end')?.textContent).toBe('On');
+    expect(c.querySelector('#tools [role=switch]')).toBeNull();
+    expect(drawIn(<SpaceJobsView view={space([])} />).container.querySelector('#tools')).toBeNull();
   });
 });
 

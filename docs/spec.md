@@ -1647,6 +1647,37 @@ export interface IndexTarget {
   file `AI_KEY_FILE` names, read on each turn so a rotated key is
   followed. Every turn's tokens and cost count toward the person's
   limits.
+- Sprout's outside tools (ORC-0063, ORC-0067, ORC-0068). A live template
+  in the catalog (`runs: live`) names tools the runtime serves at its
+  gate, and its `covers` says whose. A personal one (a person's mail,
+  calendar, files) is never installed: an org admin turns it on for the
+  whole organization at `/admin/tools` or `PUT
+  /api/v1/switches/<template>`, naming the version they read, and the
+  switch is every person's consent. A newer version serves nobody until
+  it is switched on. A workspace one is installed into a workspace like
+  a job, with no trigger, acts, model, budget, or people: it starts off,
+  its workspace's owner or an admin turns it on, and it covers each
+  person who belongs to the workspace, where an admin's reach is no
+  membership. When a conversation's Claude Code session opens, the hub
+  works out the person's whole set (each personal template switched on,
+  and each live template on in a workspace they belong to whose owner
+  has not stopped its jobs), keeps it as a row with the hub's own tools
+  and what each sends out (publish, access, and members do), and tells
+  the runtime's live port (`POST /v1/live` beside `JOB_RUNNER`'s
+  `events`). The runtime reads the row back at `/api/v1/live/<id>`, each
+  switch at `/api/v1/switches/<template>?person=`, and each install at
+  `/api/v1/installs/<id>?person=`, then answers a secret the hub keeps
+  only in memory. The set is fixed for the session: it does not change
+  as the person moves between pages. Sprout calls the tools on a second
+  server, `gate`, whose every call goes to `JOB_RUNNER`'s `gate` with
+  the secret; the hub logs a call's tool, state, and time, never its
+  inputs or its answer. A runtime that refuses or does not answer leaves
+  Sprout the hub's tools, and Sprout is told why. Where the runtime says
+  the set holds all three risks, the hub tools it names wait for the
+  person's Send: until the chat shows that card, a call of one that
+  sends out is refused with the reason, and an act the gate holds is
+  dropped at the runtime. Closing the session ends it at the runtime,
+  and its row is deleted 30 days after it opened.
 - Spend on the shared key: every revision, generation, and Sprout turn
   records who asked, the model, its kind, and its tokens (fresh input,
   output, cached input read, cached input written), and the rows outlive

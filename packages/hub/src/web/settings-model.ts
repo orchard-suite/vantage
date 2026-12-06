@@ -9,7 +9,7 @@
 import type { IconName } from './icons.ts';
 
 export type AccountPage = 'menu' | 'preferences' | 'notifications' | 'tokens' | 'jobs';
-export type AdminPage = 'overview' | 'people' | 'workspaces' | 'access' | 'governance' | 'revisions' | 'spend' | 'jobs' | 'load' | 'flows' | 'hub';
+export type AdminPage = 'overview' | 'people' | 'workspaces' | 'access' | 'governance' | 'revisions' | 'spend' | 'jobs' | 'tools' | 'load' | 'flows' | 'hub';
 /** Where a settings page sits in the nav: an account page, a space's settings by slug, or an admin section. */
 export type SettingsOn = { readonly account: AccountPage } | { readonly space: string } | { readonly admin: AdminPage };
 
@@ -29,6 +29,7 @@ export const ADMIN_LINKS: readonly (readonly [AdminPage, string, IconName, strin
   ['revisions', 'Model use', 'chart', '/admin/revisions'],
   ['spend', 'Agent spend', 'coin', '/admin/spend'],
   ['jobs', 'Jobs', 'play', '/admin/jobs'],
+  ['tools', "Sprout's tools", 'wrench', '/admin/tools'],
   ['load', 'Load', 'monitor', '/admin/load'],
   ['flows', 'Connectors and publications', 'updown', '/admin/flows'],
   ['hub', 'Hub settings', 'sliders', '/admin/settings'],
@@ -52,6 +53,7 @@ export const ADMIN_LINE: Readonly<Record<AdminPage, string>> = {
   revisions: 'What the hub model spent, against its limits',
   spend: 'What agent runs cost, by agent and by space',
   jobs: 'Install agent jobs into workspaces, and what each one spends',
+  tools: "Turn a person's outside tools on for everyone, and install a team's into a workspace",
   load: 'What the hub spends its time on and holds, with budgets',
   flows: 'What comes in through connectors and goes out in publications',
   hub: 'Organization pins and how the deployment is set',

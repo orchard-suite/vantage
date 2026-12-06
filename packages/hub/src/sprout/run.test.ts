@@ -35,9 +35,9 @@ async function rig(steps: Step[], opts: { mode?: 'plan'; refuse?: string; hold?:
   const run = new ConversationRun(
     {
       ctx,
-      door: () => {
+      door: async () => {
         doors.opened++;
-        return { server: new McpServer({ name: 'test', version: '0' }), close: async () => void doors.closed++ };
+        return { servers: { vantage: new McpServer({ name: 'test', version: '0' }) }, close: async () => void doors.closed++ };
       },
       person: 'Ana',
       start: claude.start,

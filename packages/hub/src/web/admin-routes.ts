@@ -2,7 +2,7 @@
  * The admin console's pages, mounted at /admin, for org admins only, each
  * a section under the Settings nav: the Overview, People and one person,
  * Workspaces (or a search) and one workspace, Access, Governance, Model
- * use, Agent spend, Jobs, Load, Connectors and publications, and Hub
+ * use, Agent spend, Jobs, Sprout's tools, Load, Connectors and publications, and Hub
  * settings. Each answers its model for the app to draw.
  */
 import { Hono, type Context } from 'hono';
@@ -26,6 +26,7 @@ import { adminLoadModel } from './admin-load.ts';
 import { loadView, windowOf } from '../load/view.ts';
 import { loadSignals } from '../load/signals.ts';
 import { adminJobsData } from './jobs-data.ts';
+import { toolsData, toolsPage } from './tools.ts';
 import { parseMonth } from '../day.ts';
 import { adminWorkspaceModel } from './admin-workspace.ts';
 import { adminPersonModel } from './admin-person.ts';
@@ -110,6 +111,11 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/jobs', async (c) => {
     const p = admin(c);
     return sendAdmin(ctx, c, p, 'jobs', 'Jobs', { kind: 'admin-jobs', ...adminJobsPage(await adminJobsData(ctx, p), c.req.query('workspace') || undefined) });
+  });
+
+  app.get('/tools', async (c) => {
+    const p = admin(c);
+    return sendAdmin(ctx, c, p, 'tools', "Sprout's tools", { kind: 'admin-tools', ...toolsPage(await toolsData(ctx, p)) });
   });
 
   app.get('/w/:workspace', async (c) => {

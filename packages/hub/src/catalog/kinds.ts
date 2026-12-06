@@ -245,10 +245,10 @@ export const BLUEPRINTS: readonly Blueprint[] = [
     id: `${PREFIX}install`,
     title: 'Job install',
     group: GROUP,
-    description: inventory('one agent template installed as a job in one workspace (VAN-3106): its mode, its settings, who installed it, the people it serves, and who turned it on.'),
+    description: inventory("one agent template installed in one workspace (VAN-3106), as a job or as a live template's tools for Sprout (ORC-0063): its mode, its settings, who installed it, the people it serves, and who turned it on."),
     fields: {
       template: { type: 'string', title: 'Agent template', description: "The key of the runtime's agent_template it runs; the relation rule to the runtime's templates matches on it." },
-      mode: { type: 'enum', title: 'Mode', values: ['workspace', 'personal'] },
+      mode: { type: 'enum', title: 'Mode', values: ['workspace', 'personal', 'live'] },
       acts: { type: 'enum', title: 'Acts', values: ['suggest', 'do'] },
       model: { type: 'string', title: 'Model', description: "The model it runs on, by the key of the estate's model entry; empty runs the template's own." },
       budget: { type: 'number', title: 'Budget, USD', description: 'What its runs may spend in its window (budget_per); empty for none of its own.' },

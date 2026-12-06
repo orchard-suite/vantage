@@ -30,6 +30,7 @@ import { registerTextTools } from './text-tools.ts';
 import { registerItemTools } from './item-tools.ts';
 import { JOURNAL_TOOLS, registerJournalTools } from './journal-tools.ts';
 import { savedDocuments } from './saved.ts';
+import { holding } from '../live/hub-tools.ts';
 import { MCP_SCOPE } from '../web/oauth-routes.ts';
 
 export const MCP_SERVER_VERSION = '1.0.0';
@@ -77,9 +78,15 @@ export function createHubMcpServer(ctx: AppContext, p: Principal, opts: { readon
   return { server, close: () => backend.close() };
 }
 
-/** Sprout's door (ORC-0063): the same front and the same measures, on a server Claude Code hosts in the hub's own process. */
-export function sproutDoor(ctx: AppContext, p: Principal): { readonly server: McpServer; close(): Promise<void> } {
-  const backend = inProcess(hubTools(ctx, p));
+/**
+ * Sprout's door (ORC-0063): the same front and the same measures, on a
+ * server Claude Code hosts in the hub's own process. `waits` are the hub
+ * tools the runtime's gate said wait for the person's Send in this
+ * conversation (ORC-0068): a call of one that sends out is held back.
+ */
+export function sproutDoor(ctx: AppContext, p: Principal, waits: readonly string[] = []): { readonly server: McpServer; close(): Promise<void> } {
+  const held = new Set(waits);
+  const backend = holding(inProcess(hubTools(ctx, p)), () => held, (tool) => ctx.log.info('sprout.hub.held', { tool, userId: p.userId }));
   const opts = frontOptions(ctx, p, {});
   const server = new McpServer({ name: opts.name, version: opts.version }, { capabilities: { tools: {} }, instructions: opts.instructions });
   createFront(backend, opts, server.server);

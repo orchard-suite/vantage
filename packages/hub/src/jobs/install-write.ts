@@ -72,6 +72,10 @@ const requireAdmin = (p: Principal): void => {
  */
 export function triggerOf(t: z.output<typeof TriggerSchema> | undefined, template: Pick<JobTemplate, 'mode' | 'options' | 'each' | 'name'>): JobTrigger {
   const mode = template.mode;
+  if (mode === 'live') {
+    if (t) throw badRequest(`${template.name} is a live template: Sprout calls its tools for a person who is there, and nothing fires it, so it takes no trigger`);
+    return { on: 'live' };
+  }
   if (template.options.some((o) => o.name === TIMES)) {
     if (t) throw badRequest(`${template.name} runs at the times each person picks; it takes no trigger`);
     return { on: 'times', each: template.each };
@@ -107,7 +111,7 @@ export async function templateOf(ctx: AppContext, p: Principal, name: string): P
   const read = await jobTemplate(ctx, p, name);
   if (!read) throw new HttpError(503, 'this hub reads no catalog (CATALOG_ASK), so it has no job templates to install');
   if (read.error) throw new HttpError(502, `The catalog did not answer: ${read.error}`);
-  if (!read.template) throw notFound(`job template ${name} (a catalog agent_template that runs as a workspace or personal job)`);
+  if (!read.template) throw notFound(`template ${name} (a catalog agent_template that runs as a workspace or personal job, or live)`);
   return read.template;
 }
 
@@ -182,6 +186,11 @@ export interface Made {
 export async function installInto(ctx: AppContext, p: Principal, ws: WorkspaceRow, template: JobTemplate, input: SettingsInput & { readonly people?: readonly string[] | undefined }, made: Made = {}): Promise<Install> {
   if (!templateFits(template.fits, ws)) throw badRequest(`${template.name} fits ${template.fits.join(', ')}; ${ws.slug} is none of them (VAN-3112)`);
   const mode = template.mode;
+  if (mode === 'live') {
+    if (template.covers !== 'workspace') throw badRequest(`${template.name} names a person's own tools: an org admin switches it on for the whole organization, and it is installed in no workspace (ORC-0067)`);
+    if (input.people?.length) throw badRequest(`${template.name} is a live template: it names no people, and covers each person who belongs to ${ws.slug}`);
+    if (input.acts !== undefined || input.model != null || input.budget != null || input.guidance) throw badRequest(`${template.name} is a live template: it runs no agent of its own, so it takes no acts, model, budget, or guidance`);
+  }
   if (mode === 'workspace' && input.people?.length) throw badRequest(`${template.name} is a workspace job: it works for no one person, so it names no people`);
   const people = mode === 'personal' ? await peopleOf(ctx, ws, input.people?.length ? input.people : ws.kind === 'personal' ? [await addressOf(ctx, ws.owner_user_id)] : []) : [];
   if (mode === 'personal' && !people.length) throw badRequest(`${template.name} is a personal job: name the people it serves (people), each of whom turns it on for themselves`);
@@ -230,6 +239,7 @@ export async function changeInstall(ctx: AppContext, p: Principal, id: string, i
   return ctx.db.transaction(async (tx) => {
     const { install, ws } = await forChange(tx, p.orgId, id);
     if (!isWorkspaceOwner(p, ws)) throw forbidden(`only ${ws.slug}'s owner or an org admin changes its jobs`);
+    if (install.mode === 'live') throw badRequest(`${install.template} is a live template: it has no settings to change. Turn it on or off, or remove it`);
     let at = install;
     const terms: Partial<Settings> = {
       ...(input.acts !== undefined && input.acts !== at.acts ? { acts: input.acts } : {}),
@@ -276,8 +286,8 @@ export async function switchInstall(ctx: AppContext, p: Principal, id: string, o
 async function flip(ctx: AppContext, p: Principal, id: string, on: boolean, person?: string): Promise<Install> {
   return ctx.db.transaction(async (tx) => {
     const { install, ws } = await forChange(tx, p.orgId, id);
-    if (install.mode === 'workspace') {
-      if (!isWorkspaceOwner(p, ws)) throw forbidden(`only ${ws.slug}'s owner or an org admin turns its workspace jobs on or off`);
+    if (install.mode !== 'personal') {
+      if (!isWorkspaceOwner(p, ws)) throw forbidden(`only ${ws.slug}'s owner or an org admin turns its ${install.mode === 'live' ? "tools for Sprout" : 'workspace jobs'} on or off`);
       if ((install.onBy !== null) === on) return install;
       return appendInstall(tx, p.orgId, id, install, { type: 'switched', on }, p);
     }
@@ -305,7 +315,7 @@ export async function setValues(ctx: AppContext, p: Principal, id: string, value
   const problem = checkValues(found.options, values);
   if (problem) throw badRequest(problem);
   const userId = found.mode === 'personal' ? (person ? await userByAddress(ctx, p.orgId, person) : p.userId) : undefined;
-  if (found.mode === 'workspace' && person) throw badRequest('a workspace job holds one set of values for the workspace; it takes no person');
+  if (found.mode !== 'personal' && person) throw badRequest('a workspace job holds one set of values for the workspace; it takes no person');
   if (userId !== undefined && userId !== p.userId && !p.admin) throw forbidden('only the person a personal job serves picks its values, or an org admin');
   return ctx.db.transaction(async (tx) => {
     const { install, ws } = await forChange(tx, p.orgId, id);

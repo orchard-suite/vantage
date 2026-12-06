@@ -65,7 +65,8 @@ export async function jobsData(ctx: AppContext, p: Principal): Promise<JobsData>
 /** Jobs for the admin: every install with its meter, the templates to install, and the workspaces to install into. */
 export async function adminJobsData(ctx: AppContext, p: Principal): Promise<AdminJobsData> {
   const [read, templates, settings, targets, rules, acts] = await Promise.all([
-    metered(ctx, p.orgId, await liveInstalls(ctx.db, p.orgId)),
+    // A live template is no job: the admin installs and reads one from Sprout's tools.
+    metered(ctx, p.orgId, (await liveInstalls(ctx.db, p.orgId)).filter((i) => i.mode !== 'live')),
     jobTemplates(ctx, p),
     jobSettings(ctx.db, p.orgId),
     ctx.db.query<{ slug: string; name: string }>('select slug, name from workspaces where org_id = $1 and disabled_at is null order by kind desc, name', [p.orgId]),
@@ -75,9 +76,9 @@ export async function adminJobsData(ctx: AppContext, p: Principal): Promise<Admi
   return { installs: read.installs, catalog: read.catalog, ...(read.error ? { error: read.error } : {}), ...(templates ? { templates } : {}), settings, targets, rules, acts };
 }
 
-/** One space's jobs: its workspace jobs, and its personal jobs that serve the reader, each with its last run. */
+/** One space's jobs: its workspace jobs, its live templates, and its personal jobs that serve the reader, each with its last run. */
 export async function spaceJobsData(ctx: AppContext, p: Principal, ws: AccessibleWorkspace): Promise<SpaceJobsData> {
-  const all = (await liveInstalls(ctx.db, p.orgId, ws.id)).filter((i) => i.mode === 'workspace' || i.people.some((x) => x.user === p.userId));
+  const all = (await liveInstalls(ctx.db, p.orgId, ws.id)).filter((i) => i.mode !== 'personal' || i.people.some((x) => x.user === p.userId));
   const [read, settings, me, held, last] = await Promise.all([metered(ctx, p.orgId, all), jobSettings(ctx.db, p.orgId), addressesOf(ctx, [p.userId]), heldWorkspace(ctx.db, ws.id), lastRuns(ctx, p.orgId, all, p.userId)]);
   return { slug: ws.slug, installs: read.installs, catalog: read.catalog, ...(read.error ? { error: read.error } : {}), me: me.get(p.userId) ?? '', holds: isWorkspaceOwner(p, ws), admin: p.admin, stopped: held !== undefined, models: settings.models, last };
 }

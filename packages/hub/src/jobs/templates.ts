@@ -3,8 +3,10 @@
  * `agent_template` entries that run as a job, which the runtime writes.
  * The hub keeps no list of its own and asks the catalog as itself, since
  * an admin installs for others. A template's `runs` says how it runs
- * (workspace or personal). Its `fits`, `settings`, and `work` say where it
- * may go, what each person picks, and what counts as work (VAN-3112).
+ * (workspace, personal, or live). Its `fits`, `settings`, and `work` say
+ * where it may go, what each person picks, and what counts as work
+ * (VAN-3112). A live template is no job: it names tools Sprout calls, and
+ * its `covers` says whose (ORC-0067).
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -24,7 +26,7 @@ const EntitySchema = z
   .object({
     key: z.string().min(1),
     title: z.string().nullish(),
-    fields: z.object({ version: z.number().nullish(), owner: text, runs: text, model: text, tested: text, fits: text, settings: text, work: text, fence: text }).loose().default({ version: null, owner: null, runs: null, model: null, tested: null, fits: null, settings: null, work: null, fence: null }),
+    fields: z.object({ version: z.number().nullish(), owner: text, runs: text, model: text, tested: text, fits: text, settings: text, work: text, fence: text, covers: text }).loose().default({ version: null, owner: null, runs: null, model: null, tested: null, fits: null, settings: null, work: null, fence: null, covers: null }),
     relations: z.record(z.string(), z.unknown()).nullish(),
   })
   .loose();
@@ -48,7 +50,14 @@ export interface JobTemplate {
   readonly each: boolean;
   /** Where its runs may write: `own` is only its person's own space and their area (VAN-2024); null is wherever its person may. */
   readonly fence: Fence | null;
+  /** A live template: whose tools it names. `personal` is one person's own things, switched on for the whole organization; `workspace` is a system a team uses, installed into a workspace (ORC-0067). Null for a job. */
+  readonly covers: Covers | null;
 }
+
+export const COVERS = ['personal', 'workspace'] as const;
+export type Covers = (typeof COVERS)[number];
+
+const coversOf = (runs: string | null, covers: string | null): Covers | null => (runs === 'live' ? (COVERS.find((c) => c === covers?.toLowerCase()) ?? null) : null);
 
 /** The model a template names: its field, or the key of the model entry it relates to. */
 function modelOf(e: z.output<typeof EntitySchema>): string | null {
@@ -64,10 +73,12 @@ export async function jobTemplates(ctx: AppContext, p: Principal): Promise<{ tem
   if (!setting) return undefined;
   const log = ctx.log.child({ task: 'jobs.templates' });
   try {
-    const listed = ListSchema.parse(await catalogCall(ctx, p.orgId, setting, 'GET', `/v1/entities?blueprint=${TEMPLATE_BLUEPRINT}&fields=version,owner,runs,model,tested,fits,settings,work,fence&relations=model&limit=${ROWS}`)).entities;
+    const listed = ListSchema.parse(await catalogCall(ctx, p.orgId, setting, 'GET', `/v1/entities?blueprint=${TEMPLATE_BLUEPRINT}&fields=version,owner,runs,model,tested,fits,settings,work,fence,covers&relations=model&limit=${ROWS}`)).entities;
     const templates = listed
       .filter((e) => (MODES as readonly string[]).includes(e.fields.runs ?? ''))
-      .map((e): JobTemplate => ({ name: e.key, title: e.title?.trim() || e.key, mode: e.fields.runs as Mode, version: e.fields.version ?? null, owner: e.fields.owner, model: modelOf(e), tested: e.fields.tested, fits: fitsOf(e.fields.fits), options: optionsOf(e.fields.settings), each: e.fields.work?.toLowerCase() === 'each', fence: e.fields.fence?.toLowerCase() === OWN ? OWN : null }))
+      // A live template that does not say whose tools it names is one the runtime would not load; the hub offers none.
+      .filter((e) => e.fields.runs !== 'live' || coversOf(e.fields.runs, e.fields.covers) !== null)
+      .map((e): JobTemplate => ({ name: e.key, title: e.title?.trim() || e.key, mode: e.fields.runs as Mode, version: e.fields.version ?? null, owner: e.fields.owner, model: modelOf(e), tested: e.fields.tested, fits: fitsOf(e.fields.fits), options: optionsOf(e.fields.settings), each: e.fields.work?.toLowerCase() === 'each', fence: e.fields.fence?.toLowerCase() === OWN ? OWN : null, covers: coversOf(e.fields.runs, e.fields.covers) }))
       .sort((a, b) => a.title.localeCompare(b.title));
     log.info('jobs.templates.read', { listed: listed.length, jobs: templates.length });
     return { templates };

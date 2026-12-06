@@ -3970,6 +3970,18 @@ Read them as text:
   (`/admin/jobs`) is the admin's. `POST /api/v1/installs`
   takes `{workspace, template, people, trigger, acts, model, budget,
   guidance, request}`; naming a request item accepts it with a note.
+- A live template is no job (ORC-0067): it names tools Sprout calls for
+  a person who is there, at the runtime's gate, as that person. One that
+  names a system a team uses installs like a job with `{workspace,
+  template}` alone, starts off, and its workspace's owner turns it on;
+  it then covers each person who belongs to the workspace. It reads in
+  `installs` with mode `live`, and shows on the space's Jobs page as
+  Sprout's tools. One that names a person's own things (mail, calendar,
+  files) is never installed: an org admin turns it on for the whole
+  organization at Admin, Sprout's tools (`/admin/tools`), or with `PUT
+  /api/v1/switches/<template>` and `{on, version}`, naming the version
+  `GET /api/v1/switches` offers. A newer version serves nobody until it
+  is turned on. An admin reads each switch at the end of `installs`.
 - `budget` is `{"amount": 100, "per": "7d"}`: what the install's runs
   may spend, in US dollars, over a rolling window of whole days or hours
   (`7d`, `36h`, at most `90d`), or null for none of its own (VAN-3119).

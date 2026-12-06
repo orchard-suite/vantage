@@ -15,7 +15,7 @@ import type { Principal } from '../auth/principal.ts';
 import { randomId } from '../crypto.ts';
 import { maybe } from '../db/db.ts';
 import { personPrincipal } from '../models/desk.ts';
-import { sproutDoor } from '../mcp/index.ts';
+import { conversationTools } from './tools.ts';
 import { allowance, refusal } from '../revise/limits.ts';
 import type { Answer, ConversationMode } from './contract.ts';
 import { currentKey } from '../ai-key.ts';
@@ -88,7 +88,7 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
     const run = new ConversationRun(
       {
         ctx,
-        door: () => sproutDoor(ctx, p),
+        door: () => conversationTools(ctx, p, id),
         person: name?.name ?? 'a person',
         start,
         refuse: async () => {
@@ -178,10 +178,10 @@ export function claudeSession(ctx: AppContext): StartSession {
         ...(o.model ? { model: o.model } : {}),
         ...(o.resume ? { resume: o.resume } : {}),
         tools: [...SPROUT_TOOLS],
-        mcpServers: { vantage: { type: 'sdk', name: 'vantage', instance: o.tools } },
+        mcpServers: Object.fromEntries(Object.entries(o.tools).map(([name, instance]) => [name, { type: 'sdk' as const, name, instance }])),
         strictMcpConfig: true,
         settingSources: [],
-        systemPrompt: sproutInstructions(o.person),
+        systemPrompt: sproutInstructions(o.person, o.outside),
         cwd,
         env: processEnv(home, credentialEnv(ctx.config, key), process.env),
         sessionStore: store,

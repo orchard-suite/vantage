@@ -19,6 +19,7 @@ import { withIds, type Entity } from './inventory.ts';
 const kept = (fields: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length)));
 
 function jobTrigger(t: JobTrigger): string {
+  if (t.on === 'live') return "nothing: Sprout calls its tools";
   if (t.on === 'stale') return 'stale work, once for each change';
   if (t.on === 'journal') return 'a journal day saved';
   if (t.on === 'schedule') return `schedule ${t.cron}`;
@@ -67,8 +68,8 @@ export async function runnersOf(db: Db, orgId: string, hub: string): Promise<Ent
   }
 
   for (const i of installs) {
-    const on = i.mode === 'workspace' ? i.on_by !== null : i.people.some((x) => x.on);
-    const turnedOn = i.mode === 'workspace' ? [who(i.on_by)] : i.people.filter((x) => x.on).map((x) => who(x.by));
+    const on = i.mode === 'personal' ? i.people.some((x) => x.on) : i.on_by !== null;
+    const turnedOn = i.mode === 'personal' ? i.people.filter((x) => x.on).map((x) => who(x.by)) : [who(i.on_by)];
     out.push({
       blueprint: `${PREFIX}install`,
       key: k('install', i.id),

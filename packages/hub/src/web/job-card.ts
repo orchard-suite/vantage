@@ -4,7 +4,7 @@
  * rows, so a job reads the same wherever it shows. The app draws them.
  */
 import type { Values } from '../jobs/fit.ts';
-import type { MeteredInstall } from '../jobs/view.ts';
+import type { InstallView, MeteredInstall } from '../jobs/view.ts';
 import type { JobTrigger } from '../jobs/install.ts';
 import type { LastRun } from '../jobs/last-run.ts';
 import { whenText } from '../day.ts';
@@ -16,6 +16,7 @@ export const usd = (amount: number): string => money({ currency: 'USD', amount }
 
 /** What fires a job, in words. */
 export function triggerWords(t: JobTrigger, you = true): string {
+  if (t.on === 'live') return 'gives Sprout its tools for each person who belongs to its workspace';
   if (t.on === 'stale') return 'runs once for each change that leaves approved work here stale';
   if (t.on === 'journal') return you ? 'runs once a day after you write in your journal' : 'runs once a day after its person writes in their journal';
   if (t.on === 'schedule') return `runs on the schedule ${t.cron} when something changed`;
@@ -138,6 +139,21 @@ export function workspaceRow(i: MeteredInstall, opts: { readonly holds: boolean;
     meter: meterOf(i, opts.catalog, opts.scale),
     ...(opts.holds ? { toggle: { on: i.on, label: `${i.template} in ${i.workspace}` } } : { state: i.on ? 'On' : 'Off' }),
     runs: opts.holds && i.on && !i.stopped,
+  };
+}
+
+/** A live template installed in a space (ORC-0067): tools for Sprout, and no job, so it has no run, meter, or settings. */
+export type ToolRow = Pick<JobRow, 'id' | 'template' | 'lines' | 'toggle' | 'state'> & { readonly workspace: string };
+
+/** A live install: the space's owner (or an admin) holds its switch; anyone else reads it. */
+export function toolRow(i: InstallView, holds: boolean): ToolRow {
+  const who = i.on ? `On since ${(i.at ?? '').slice(0, 10)}, by ${i.by ?? ''}` : 'Off';
+  return {
+    id: i.id,
+    template: i.template,
+    workspace: i.workspace,
+    lines: [`Gives Sprout its tools in ${i.workspace}, for each person who belongs there.`, `${who}${i.stopped ? '; stopped with every job here' : ''}.`],
+    ...(holds ? { toggle: { on: i.on, label: `${i.template} in ${i.workspace}` } } : { state: i.on ? 'On' : 'Off' }),
   };
 }
 

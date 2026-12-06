@@ -1,0 +1,92 @@
+/**
+ * Sprout's tools, at /admin/tools (ORC-0067): the outside tools Sprout
+ * holds for a person, which the runtime serves at its gate. A personal
+ * template (a person's mail, calendar, files) has one switch for the
+ * whole organization, at one version. A workspace template (a system a
+ * team uses) is installed into a workspace, where its owner turns it on.
+ * The hub calls no tool itself: it says who holds what, and the runtime
+ * reads that back.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { liveInstalls } from '../jobs/install.ts';
+import { jobRunner } from '../jobs/runner.ts';
+import { jobTemplates, type JobTemplate } from '../jobs/templates.ts';
+import { viewsOf, type InstallView } from '../jobs/view.ts';
+import { personalTools, serves, type PersonalTool } from '../live/switches.ts';
+import { toolRow, type ToolRow } from './job-card.ts';
+
+export interface ToolsData {
+  /** Whether the hub names the runtime's gate; without one no session holds an outside tool. */
+  readonly gate: boolean;
+  readonly catalog: boolean;
+  readonly error?: string;
+  readonly personal: readonly PersonalTool[];
+  /** The workspace live templates the catalog offers. */
+  readonly templates: readonly JobTemplate[];
+  readonly installs: readonly InstallView[];
+  readonly targets: readonly { readonly slug: string; readonly name: string }[];
+}
+
+export async function toolsData(ctx: AppContext, p: Principal): Promise<ToolsData> {
+  const [personal, templates, installs, targets] = await Promise.all([
+    personalTools(ctx, p),
+    jobTemplates(ctx, p),
+    liveInstalls(ctx.db, p.orgId).then((all) => viewsOf(ctx, all.filter((i) => i.mode === 'live'))),
+    ctx.db.query<{ slug: string; name: string }>('select slug, name from workspaces where org_id = $1 and disabled_at is null order by kind desc, name', [p.orgId]),
+  ]);
+  return {
+    gate: jobRunner(ctx.config)?.gate !== undefined,
+    catalog: personal.catalog,
+    ...(personal.error ? { error: personal.error } : {}),
+    personal: personal.tools,
+    templates: (templates?.templates ?? []).filter((t) => t.mode === 'live' && t.covers === 'workspace'),
+    installs,
+    targets,
+  };
+}
+
+/** One personal template as the admin sees it: what it is, where its switch stands, and what flipping it sends. */
+export interface SwitchRow {
+  readonly template: string;
+  readonly title: string;
+  readonly lines: readonly string[];
+  readonly on: boolean;
+  /** The version turning it on names: the one the catalog offers now. None when the catalog offers nothing to turn on. */
+  readonly offers: number | null;
+  /** It is on at an older version than the catalog offers, so it serves nobody until the newer one is turned on. */
+  readonly behind: boolean;
+}
+
+function switchRow(t: PersonalTool): SwitchRow {
+  const behind = t.on && t.offers !== null && t.version !== t.offers;
+  const offer = t.offers === null ? 'The catalog offers no version of it now.' : `The catalog offers version ${t.offers}.`;
+  const state = t.version === null ? 'Never turned on.' : `${t.on ? 'On' : 'Off'} for everyone at version ${t.version}, set by ${t.by ?? ''} on ${(t.at ?? '').slice(0, 10)}.`;
+  const gap = behind ? `Version ${t.offers} serves nobody until you turn it on.` : t.on && !serves(t) ? 'It serves nobody while the catalog offers no version.' : '';
+  return { template: t.template, title: t.title, lines: [offer, state, gap].filter(Boolean), on: t.on, offers: t.offers, behind };
+}
+
+export interface ToolsPage {
+  readonly summary: string;
+  /** Why no session holds an outside tool yet, whatever is on here. */
+  readonly notes: readonly string[];
+  readonly personal: readonly SwitchRow[];
+  readonly installs: readonly ToolRow[];
+  /** What the admin may install into a workspace; none with no template to offer. */
+  readonly offer?: { readonly templates: readonly { readonly name: string; readonly title: string }[]; readonly targets: readonly { readonly slug: string; readonly name: string }[] };
+}
+
+export function toolsPage(d: ToolsData): ToolsPage {
+  const on = d.personal.filter(serves).length;
+  return {
+    summary: `${on} of ${d.personal.length} personal ${d.personal.length === 1 ? 'template' : 'templates'} on for everyone; ${d.installs.filter((i) => i.on).length} of ${d.installs.length} workspace ${d.installs.length === 1 ? 'install' : 'installs'} on.`,
+    notes: [
+      d.gate ? '' : "This hub names no gate (JOB_RUNNER's gate), so Sprout holds no outside tool yet, whatever is on here.",
+      d.catalog ? '' : 'This hub reads no catalog (CATALOG_ASK), so it has no templates to turn on or install.',
+      d.error ? `The catalog did not answer: ${d.error}.` : '',
+    ].filter(Boolean),
+    personal: d.personal.map(switchRow),
+    installs: d.installs.map((i) => toolRow(i, true)),
+    ...(d.templates.length ? { offer: { templates: d.templates.map((t) => ({ name: t.name, title: t.title })), targets: d.targets } } : {}),
+  };
+}

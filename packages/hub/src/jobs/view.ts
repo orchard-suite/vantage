@@ -12,6 +12,7 @@ import { accessibleWorkspaces } from '../authz.ts';
 import { notFound } from '../http.ts';
 import { installById, isOn, liveInstalls, type Install, type JobTrigger } from './install.ts';
 import { jobRunner } from './runner.ts';
+import { belongs } from './belongs.ts';
 import { windowStart, type InstallBudget } from './budget.ts';
 import { hubCounts, jobRuns, metersOf, spentSince, type HubCounts, type InstallMeter } from './meter.ts';
 
@@ -70,7 +71,7 @@ export async function viewsOf(ctx: AppContext, installs: readonly Install[]): Pr
     budget: i.budget,
     guidance: i.guidance,
     trigger: i.trigger,
-    on: i.mode === 'workspace' && isOn(i),
+    on: i.mode !== 'personal' && isOn(i),
     by: name(i.onBy),
     at: i.onAt,
     people: i.people.map((x) => ({ address: name(x.user)!, on: x.on, waits: x.on && ungranted.has(x.user), by: name(x.by), at: x.at, values: { ...defaultValues(i.options), ...x.values } })),
@@ -118,7 +119,7 @@ export interface ReadBack {
 }
 
 /** Whether the caller is the runtime's own agent, made by an org admin: the one reader beside admins and the workspace's people. */
-async function isRunner(ctx: AppContext, p: Principal): Promise<boolean> {
+export async function isRunner(ctx: AppContext, p: Principal): Promise<boolean> {
   const runner = jobRunner(ctx.config);
   if (!runner || !p.agent || p.token?.kind !== 'automation') return false;
   const r = await ctx.db.query<{ ok: boolean }>('select (a.name = $2 and u.is_admin) as ok from agents a join users u on u.id = $3 where a.id = $1', [p.agent.id, runner.reader, p.userId]);
@@ -127,7 +128,7 @@ async function isRunner(ctx: AppContext, p: Principal): Promise<boolean> {
 
 /**
  * One install as the runtime reads it back, for a person when it is
- * personal. A workspace whose owner stopped its jobs reads as off. The
+ * personal or live. A workspace whose owner stopped its jobs reads as off. The
  * runtime's agent reads every install; anyone else reads only one they
  * may see.
  */
@@ -138,6 +139,9 @@ export async function readBack(ctx: AppContext, p: Principal, id: string, addres
   const stopped = view!.stopped;
   const want = address?.trim().toLowerCase();
   const named = want ? view!.people.find((x) => x.address === want) : undefined;
+  const on = !stopped && (i.mode === 'personal' ? view!.people.some((x) => x.on) : view!.on);
+  // A live template names no people: it covers each person who belongs to its workspace (ORC-0067).
+  const covered = i.mode === 'live' && want !== undefined && (await belongs(ctx.db, i.orgId, want, i.workspaceId));
   return {
     id: i.id,
     template: i.template,
@@ -145,9 +149,9 @@ export async function readBack(ctx: AppContext, p: Principal, id: string, addres
     mode: i.mode,
     model: i.model,
     budget: i.budget,
-    on: !stopped && (i.mode === 'workspace' ? view!.on : view!.people.some((x) => x.on)),
-    by: i.mode === 'workspace' ? view!.by : null,
-    person: i.mode === 'personal' && named ? { address: named.address, on: named.on && !stopped } : null,
+    on,
+    by: i.mode === 'personal' ? null : view!.by,
+    person: i.mode === 'personal' && named ? { address: named.address, on: named.on && !stopped } : covered ? { address: want, on } : null,
     acts: i.acts,
     guidance: i.guidance,
   };

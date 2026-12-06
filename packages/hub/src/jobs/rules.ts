@@ -80,6 +80,7 @@ export async function makeRule(ctx: AppContext, p: Principal, input: RuleInput):
   if (!isFit(input.fit)) throw badRequest('fit is personal, team, program, program:<key>, scope:<key>, or workspace:<slug>');
   const fit = input.fit.toLowerCase() as Fit;
   const template = await templateOf(ctx, p, input.template);
+  if (template.mode === 'live') throw badRequest(`${template.name} is a live template: it is installed into one workspace, on request, or switched on for the whole organization (ORC-0067)`);
   if (template.fits.length && !template.fits.includes(fit)) throw badRequest(`${template.name} fits ${template.fits.join(', ')}, not ${fit}`);
   const { template: _t, fit: _f, ...settings } = input;
   const id = `rule_${ulid().toLowerCase()}`;

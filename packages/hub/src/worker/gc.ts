@@ -19,6 +19,7 @@ import { assetKey, type Attachment } from '../documents/assets.ts';
 import { iconKey } from '../workspace-icons.ts';
 import { dropOrphanRecordings } from '../recordings.ts';
 import { sweepConversations } from '../sprout/retention.ts';
+import { sweepLive } from '../live/session.ts';
 
 export interface GcOutcome {
   readonly versionsRemoved: number;
@@ -120,6 +121,8 @@ async function pruneHistory(ctx: AppContext, orgId: string): Promise<{ jobsRemov
   const notificationsRemoved = await count("delete from notifications where org_id = $1 and created_at < now() - ($2 || ' days')::interval returning id");
   const signInsRemoved = await pruneOAuth(ctx.db, orgId);
   const conversationsRemoved = await sweepConversations(ctx, orgId);
+  const liveRemoved = await sweepLive(ctx, orgId);
+  if (liveRemoved) ctx.log.info('gc.live.removed', { orgId, removed: liveRemoved });
   const leasesRemoved = await pruneLeases(ctx.db, orgId);
   if (leasesRemoved) ctx.log.info('gc.leases.removed', { orgId, removed: leasesRemoved });
   return { jobsRemoved, runsRemoved, notificationsRemoved, signInsRemoved, conversationsRemoved };
