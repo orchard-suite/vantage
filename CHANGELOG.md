@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.10.0](https://github.com/orchard-suite/vantage/compare/v5.9.2...v5.10.0) (2026-12-06)
+
+### Features
+
+* **vantage:** name boards, pin one per space ([200a4f1](https://github.com/orchard-suite/vantage/commit/200a4f11892f6b9f3758c1f9fd4c22ee02c2dba2))
+
+### Bug Fixes
+
+* **vantage:** settings fixtures carry their boards ([a387ebf](https://github.com/orchard-suite/vantage/commit/a387ebf41faa89460270dd9d38de1d4e6031ef4a))
+
 ## [5.9.2](https://github.com/orchard-suite/vantage/compare/v5.9.1...v5.9.2) (2026-12-06)
 
 ### Bug Fixes
