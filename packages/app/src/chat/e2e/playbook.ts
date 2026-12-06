@@ -1,0 +1,110 @@
+/**
+ * What the stand-in Claude Code does with a message, by its words, so a
+ * browser test drives it by what it types:
+ *
+ * - "slowly": answers a word every tenth of a second, and stops when told.
+ * - "hold": starts an answer and goes on until it is stopped or moved.
+ * - "ask": asks which shop, then says what the person chose.
+ * - "plan": proposes a plan, and again after each change asked for,
+ *   until the person approves it (three tries).
+ * - a held turn taken up again: holds while the hub moves it, and says
+ *   it picked up where it left off when the test said Resume comes next.
+ * - anything else: says the words back at once.
+ */
+import type { Step, Turn } from '../../../../hub/src/sprout/testing.ts';
+import { answerUsing, blockStart, done, failed, messageStart, textDelta, toolCall, toolResult } from '../../../../hub/src/sprout/testing.ts';
+
+export const RESUMED_ANSWER = 'Picked up where it left off.';
+export const SLOW_WORDS = 30;
+
+/** The person's own words: the run sends them after the place they wrote from. */
+function words(text: string): string {
+  return text.split('\n').at(-1)?.trim() ?? text;
+}
+
+let answers = 0;
+
+function begin(say: Turn['say']): void {
+  say(messageStart());
+  say(blockStart(0, 'text'));
+}
+
+function finish(say: Turn['say'], cost: number): void {
+  say(answerUsing(`msg_${++answers}`, { input_tokens: 40, output_tokens: 12, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }));
+  say(done(cost));
+}
+
+const stopped = (t: Turn): Promise<'stopped'> => t.stopped.then(() => 'stopped' as const);
+
+const slowly: Step = async (t) => {
+  begin(t.say);
+  for (let i = 1; i <= SLOW_WORDS; i++) {
+    const tick = await Promise.race([stopped(t), Bun.sleep(100).then(() => 'tick' as const)]);
+    if (tick === 'stopped') return t.say(failed(0.001, ['interrupted']));
+    t.say(textDelta(0, `word${i} `));
+  }
+  finish(t.say, 0.002);
+};
+
+const hold: Step = async (t) => {
+  begin(t.say);
+  t.say(textDelta(0, 'Working on it'));
+  await t.stopped;
+  t.say(failed(0.001, ['interrupted']));
+};
+
+const ask: Step = async (t) => {
+  const questions = [{ question: 'Which shop?', header: 'Shop', options: [{ label: 'North', description: 'The north shop' }, { label: 'South', description: 'The south shop' }], multiSelect: false }];
+  t.say(toolCall('ask_1', 'AskUserQuestion', { questions }));
+  const got = await t.ask('AskUserQuestion', 'ask_1', { questions });
+  t.say(toolResult('ask_1', 'answered'));
+  const chosen = got?.behavior === 'allow' ? String((got.updatedInput?.['answers'] as Record<string, string> | undefined)?.['Which shop?'] ?? 'nothing') : 'nothing';
+  begin(t.say);
+  t.say(textDelta(0, `You chose ${chosen}.`));
+  finish(t.say, 0.001);
+};
+
+export const PLAN = '# Draw the shop\n\n## Summary\n\n1. Draw the shop floor.\n2. Add the dock.';
+
+/** Proposes a plan until it gets a yes; each no comes back with its note, and the plan is proposed again. */
+const plan: Step = async (t) => {
+  for (let round = 1; ; round++) {
+    const got = await t.ask('ExitPlanMode', `plan_${round}`, { plan: PLAN });
+    if (got?.behavior === 'allow') break;
+    if (got === null || round === 3) return t.say(failed(0.001, [`no yes to the plan: ${got?.message ?? 'no answer'}`]));
+    begin(t.say);
+    t.say(textDelta(0, `Changing the plan: ${got?.message?.split(': ').at(-1) ?? 'no answer'}`));
+  }
+  begin(t.say);
+  t.say(textDelta(0, 'Starting on the plan.'));
+  finish(t.say, 0.001);
+};
+
+const saying =
+  (text: string): Step =>
+  async (t) => {
+    begin(t.say);
+    for (const part of text.match(/.{1,8}/g) ?? []) t.say(textDelta(0, part));
+    finish(t.say, 0.001);
+  };
+
+let resuming = false;
+
+/** The test is about to press Resume: the next turn the hub sends again is that one, not a move. */
+export function expectResume(): void {
+  resuming = true;
+}
+
+export function play(text: string): Step {
+  const said = words(text);
+  if (resuming && text.includes('[From the hub, not the person:')) {
+    resuming = false;
+    return saying(RESUMED_ANSWER);
+  }
+  // A turn moved to another copy goes on as it was: only "hold" lives long enough to be moved.
+  if (text.includes('[From the hub, not the person:') || /\bhold\b/i.test(said)) return hold;
+  if (/\bslowly\b/i.test(said)) return slowly;
+  if (/\bask\b/i.test(said)) return ask;
+  if (/\bplan\b/i.test(said)) return plan;
+  return saying(`You said: ${said}`);
+}
