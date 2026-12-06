@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.1.0](https://github.com/orchard-suite/vantage/compare/v5.0.2...v5.1.0) (2026-12-06)
+
+### Features
+
+* **vantage:** a turn outlives its pod ([ae92455](https://github.com/orchard-suite/vantage/commit/ae924554acc1a06a9991890128509df06bff3e4d))
+
 ## [5.0.2](https://github.com/orchard-suite/vantage/compare/v5.0.1...v5.0.2) (2026-12-06)
 
 ### Bug Fixes
