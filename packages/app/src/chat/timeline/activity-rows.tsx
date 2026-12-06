@@ -1,8 +1,7 @@
 // upstream: t3code timeline.messages@67bcb9f534a8b47e70216b15a085c615296f94b3
 /**
  * The rows that stand for a state and not for something said: a turn at
- * work, Sprout thinking with nothing else to show for it, and a turn that
- * failed.
+ * work, and a turn that failed.
  */
 import { useMemo } from 'react';
 import { tickTextContent } from '../lib/tick-text.ts';
@@ -31,14 +30,6 @@ export function WorkingRow({ row }: { readonly row: TimelineRowOf<'working'> }) 
           )}
         </span>
       </div>
-    </div>
-  );
-}
-
-export function ThinkingRow() {
-  return (
-    <div className="px-1 text-m text-muted leading-relaxed" data-live-activity="true">
-      Thinking
     </div>
   );
 }

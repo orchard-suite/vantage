@@ -1,0 +1,99 @@
+// upstream: t3code timeline.work@67bcb9f534a8b47e70216b15a085c615296f94b3
+/**
+ * A thought as the one line the live row shows: its bold heading when it
+ * opens with one, else its first sentence, with the Markdown marks gone.
+ */
+
+const isBlank = (char: string) => char === '' || /\s/.test(char);
+const isPunctuation = (char: string) => /[\p{P}\p{S}]/u.test(char);
+const isPathSeparator = (char: string) => char === '/' || char === '\\';
+
+// Removes the `**` pairs Markdown reads as bold and keeps code spans, exponents (`2**3`) and
+// globstars (`src/**`). A pair whose ends could both be literal is bold around one word, or around
+// a path with no other asterisk in it (`**/my dir/**`), unless its paragraph has another globstar:
+// `**/*.ts, **/foo/** and dist/**` is three globs.
+function stripBoldMarkers(text: string): string {
+  if (!text.includes('**')) return text;
+  const codeSpans = [...text.matchAll(/(?<!`)(`+)(?!`)[^]*?(?<!`)\1(?!`)/g)].map((match) => [match.index, match.index + match[0].length] as const);
+  const removed = new Set<number>();
+  let pathPairs: number[] = [];
+  let pathRuns: number[] = [];
+  let openers: Array<{ index: number; end: number; certain: boolean; path: boolean; unclosed: boolean }> = [];
+  let scanned = 0;
+  // A thought is read while it streams, so bold that has not closed yet is still bold.
+  const endParagraph = () => {
+    for (const opener of openers) if (opener.unclosed) removed.add(opener.index);
+    if (pathRuns.every((index) => removed.has(index) || pathPairs.includes(index))) {
+      for (const index of pathPairs) removed.add(index);
+    }
+    openers = [];
+    pathPairs = [];
+    pathRuns = [];
+  };
+  for (const match of text.matchAll(/(?<!\*)\*{2,3}(?!\*)/g)) {
+    const index = match.index;
+    const end = index + match[0].length;
+    if (codeSpans.some(([start, stop]) => index > start && index < stop)) continue;
+    if (/\n[ \t]*\n/.test(text.slice(scanned, index))) endParagraph();
+    scanned = end;
+    const prev = text[index - 1] ?? '';
+    const next = text[end] ?? '';
+    if (isPathSeparator(prev) || isPathSeparator(next)) pathRuns.push(index);
+    // A backslash escapes the asterisk after it.
+    if (prev === '\\' || (prev === '/' && isPathSeparator(next))) continue;
+    const leftFlanking = !isBlank(next) && (!isPunctuation(next) || isBlank(prev) || isPunctuation(prev));
+    const rightFlanking = !isBlank(prev) && (!isPunctuation(prev) || isBlank(next) || isPunctuation(next));
+    const opener = openers.at(-1);
+    if (opener && rightFlanking) {
+      const inner = text.slice(opener.end, index);
+      const certain = opener.certain || (!leftFlanking && prev !== '/');
+      const aroundPath = opener.path && prev === '/' && !inner.includes('*');
+      if (certain || !/\s/.test(inner) || aroundPath) {
+        if (!certain && aroundPath) pathPairs.push(opener.index, index);
+        else removed.add(opener.index).add(index);
+        openers.pop();
+        continue;
+      }
+    }
+    if (!leftFlanking) continue;
+    openers.push({
+      index,
+      end,
+      // After a closing bracket it is an exponent: `(a+b)**2`.
+      certain: !rightFlanking && !isPathSeparator(next) && !/[)\]}]/.test(prev),
+      path: !rightFlanking && isPathSeparator(next),
+      unclosed: isBlank(prev) && /[\p{L}\p{N}`]/u.test(next),
+    });
+  }
+  endParagraph();
+  let stripped = '';
+  let from = 0;
+  for (const index of [...removed].sort((a, b) => a - b)) {
+    stripped += text.slice(from, index);
+    from = index + 2;
+  }
+  return stripped + text.slice(from);
+}
+
+export function liveThoughtLine(markdown: string): string {
+  const heading = /^\s*\*\*([^*\r\n]+)\*\*[ \t]*\r?(?:\n|$)/.exec(markdown)?.[1];
+  const text = stripBoldMarkers((heading ?? markdown).replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/^[ \t]*(?:#{1,6}|[-*+]|\d+\.)[ \t]+/gm, ''))
+    .replace(/`+|~~/g, '')
+    .replace(/(^|[^\w*])[*_](?!\s)([^*_\n]+)(?<!\s)[*_](?![\w*])/g, '$1$2')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (heading !== undefined) return text;
+  // CJK sentences end in full-width marks with no space after them.
+  const end = /[.?!]["'”’)]?(?=\s)|[。！？]["'”’）」』]?/.exec(text);
+  return end ? text.slice(0, end.index + end[0].length) : text;
+}
+
+/** A thought is read from its start: the line never needs more of it than this. */
+const THOUGHT_PREVIEW_SOURCE_MAX_LENGTH = 8_192;
+
+/** The start of a long thought, never cut inside one character. */
+export function sliceThoughtPreviewSource(text: string): string {
+  const code = text.charCodeAt(THOUGHT_PREVIEW_SOURCE_MAX_LENGTH - 1);
+  const splitsPair = text.length > THOUGHT_PREVIEW_SOURCE_MAX_LENGTH && code >= 0xd800 && code <= 0xdbff;
+  return text.slice(0, splitsPair ? THOUGHT_PREVIEW_SOURCE_MAX_LENGTH - 1 : THOUGHT_PREVIEW_SOURCE_MAX_LENGTH);
+}

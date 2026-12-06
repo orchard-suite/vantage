@@ -29,9 +29,11 @@ describe('the rows of a conversation', () => {
 
   test('a turn at work heads its rows with how long it has worked, and shows what arrives in order', () => {
     const rows = rowsOf([...sent('m1', 'Draw the shop'), { kind: 'thinking', turn: 't1', block: 0, delta: 'Three parts.' }, ...tool('t1', 'c1'), text('t1', 1, 'Here is the ')]);
-    expect(rows.map((row) => row.kind)).toEqual(['message', 'working', 'reasoning', 'work', 'message']);
+    // The thought and the call before the answer are one group, folded to a line.
+    expect(rows.map((row) => row.kind)).toEqual(['message', 'working', 'work-toggle', 'message']);
     expect(rows[1]).toMatchObject({ id: WORKING_ROW_ID, since: '2026-01-05T09:00:02.000Z' });
-    expect(rows[4]).toMatchObject({ role: 'assistant', text: 'Here is the ', streaming: true, showMeta: false });
+    expect(rows[2]).toMatchObject({ id: 'work-toggle:t1:0', hiddenCount: 2, expanded: false });
+    expect(rows[3]).toMatchObject({ role: 'assistant', text: 'Here is the ', streaming: true, showMeta: false });
   });
 
   test('folds settled-turn commentary and work behind a Worked-for row', () => {
@@ -79,12 +81,13 @@ describe('the rows of a conversation', () => {
     expect(streaming.some((row) => row.kind === 'thinking')).toBe(false);
   });
 
-  test('a running tool, a thought arriving, and a question waiting each show the work themselves', () => {
+  test('a tool call, a thought arriving, and a question waiting each show the work themselves', () => {
     const asked = sent('m1', 'Draw the shop');
     const running: EventBody = { kind: 'tool.started', turn: 't1', call: 'c1', name: 'vantage_read', input: {} };
     expect(rowsOf([...asked, running]).some((row) => row.kind === 'thinking')).toBe(false);
-    expect(rowsOf([...asked, ...tool('t1', 'c1')]).at(-1)?.kind).toBe('thinking');
-    expect(rowsOf([...asked, { kind: 'thinking', turn: 't1', block: 0, delta: 'Hm.' }]).at(-1)).toMatchObject({ kind: 'reasoning', live: true });
+    // A call that just finished keeps the row: Sprout is still at work on what it answered.
+    expect(rowsOf([...asked, ...tool('t1', 'c1')]).at(-1)).toMatchObject({ kind: 'work-live', id: LIVE_ACTIVITY_ROW_ID, active: true });
+    expect(rowsOf([...asked, { kind: 'thinking', turn: 't1', block: 0, delta: 'Hm.' }]).at(-1)).toMatchObject({ kind: 'work-live', id: LIVE_ACTIVITY_ROW_ID, active: true, entry: { itemType: 'reasoning', status: 'inProgress' } });
     const ask: EventBody = { kind: 'ask', ask: 'a1', turn: 't1', body: { kind: 'plan', plan: 'Draw it.' } };
     expect(rowsOf([...asked, ask]).at(-1)?.kind).toBe('ask');
     expect(rowsOf([...asked, ask, { kind: 'ask.answered', ask: 'a1', answer: { allow: true } }]).at(-1)?.kind).toBe('thinking');

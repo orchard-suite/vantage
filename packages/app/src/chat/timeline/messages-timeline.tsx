@@ -13,15 +13,18 @@ import type { Conversation } from '../state/conversation.ts';
 import { isAtEnd, type PendingSend } from '../thread/chat-view.logic.ts';
 import { cn } from '../ui/cn.ts';
 import { SharedTooltipProvider } from '../ui/shared-tooltip.tsx';
-import { FailureRow, ThinkingRow, WorkingRow } from './activity-rows.tsx';
+import { FailureRow, WorkingRow } from './activity-rows.tsx';
 import { AssistantMessageRow } from './assistant-message-row.tsx';
 import { ContextCompactionRow } from './compaction-row.tsx';
 import { deriveTimelineRows, keepUnchangedRows, type TimelineRow } from './rows.ts';
-import { AskRow, ReasoningRow, WorkRow } from './stand-in-rows.tsx';
+import { AskRow } from './stand-in-rows.tsx';
 import { deriveThreadNow } from './status-line.logic.ts';
 import { ThreadNow } from './status-line.tsx';
 import { TurnFoldRow } from './turn-fold-row.tsx';
 import { UserMessageRow } from './user-message-row.tsx';
+import { LiveWorkEntryTimelineRow, ThinkingTimelineRow, WorkGroupSection, WorkGroupToggleTimelineRow } from './work-group-rows.tsx';
+import { createWorkGroupViewState, WorkLogCtx, type WorkLogView } from './work-log-context.ts';
+import { WorkLogBlock } from './work-log.tsx';
 
 export interface MessagesTimelineHandle {
   scrollToEnd(): void;
@@ -43,12 +46,28 @@ export interface MessagesTimelineProps {
   readonly onIsAtEndChange: (atEnd: boolean) => void;
 }
 
-const NO_TURNS: ReadonlySet<string> = new Set();
+const NOTHING_OPEN: ReadonlySet<string> = new Set();
+
+/** What the reader opened in one conversation: its folded turns, and its groups of steps. */
+interface Opened {
+  readonly conversation: string | null;
+  readonly turns: ReadonlySet<string>;
+  readonly groups: ReadonlySet<string>;
+}
+
+/** The set with `id` in it if it was not, and out of it if it was. */
+function toggled(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const next = new Set(set);
+  if (!next.delete(id)) next.add(id);
+  return next;
+}
 
 /** The room under a row: rows that belong together sit closer. */
 function spacing(row: TimelineRow): string {
   if (row.kind === 'turn-fold' || row.kind === 'working') return 'pb-1.5';
-  if (row.kind === 'reasoning' || row.kind === 'work' || row.kind === 'ask' || row.kind === 'thinking') return 'pb-2';
+  // The rows of the work log own their trailing space: a group spans several of them.
+  if (row.kind === 'work' || row.kind === 'work-live' || row.kind === 'work-toggle') return '';
+  if (row.kind === 'ask' || row.kind === 'thinking') return 'pb-2';
   if (row.kind === 'message' && row.role === 'user') return row.groupedWithNext ? 'pb-1' : 'pb-4';
   if (row.kind === 'message' && !row.showMeta) return 'pb-2';
   return 'pb-4';
@@ -58,10 +77,24 @@ function content(row: TimelineRow, onToggleTurnFold: (turn: string) => void): Re
   switch (row.kind) {
     case 'message':
       return row.role === 'user' ? <UserMessageRow row={row} /> : <AssistantMessageRow row={row} />;
-    case 'reasoning':
-      return <ReasoningRow row={row} />;
     case 'work':
-      return <WorkRow row={row} />;
+      return (
+        <WorkLogBlock layout={row.isExpandedToolGroup ? 'group-content' : 'standalone'}>
+          <WorkGroupSection row={row} />
+        </WorkLogBlock>
+      );
+    case 'work-live':
+      return (
+        <WorkLogBlock layout={row.expanded ? 'group-header' : 'standalone'}>
+          <LiveWorkEntryTimelineRow row={row} />
+        </WorkLogBlock>
+      );
+    case 'work-toggle':
+      return (
+        <WorkLogBlock layout={row.expanded ? 'group-header' : 'standalone'}>
+          <WorkGroupToggleTimelineRow row={row} />
+        </WorkLogBlock>
+      );
     case 'ask':
       return <AskRow row={row} />;
     case 'turn-fold':
@@ -71,7 +104,7 @@ function content(row: TimelineRow, onToggleTurnFold: (turn: string) => void): Re
     case 'working':
       return <WorkingRow row={row} />;
     case 'thinking':
-      return <ThinkingRow />;
+      return <ThinkingTimelineRow row={row} />;
     case 'failure':
       return <FailureRow row={row} />;
   }
@@ -93,15 +126,17 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
   const held = useRef<{ readonly id: string; readonly top: number } | null>(null);
   const tellAtEnd = useRef(onIsAtEndChange);
   tellAtEnd.current = onIsAtEndChange;
-  const [opened, setOpened] = useState<{ readonly conversation: string | null; readonly turns: ReadonlySet<string> }>({ conversation: conversationId, turns: NO_TURNS });
-  const expandedTurns = opened.conversation === conversationId ? opened.turns : NO_TURNS;
+  const [opened, setOpened] = useState<Opened>({ conversation: conversationId, turns: NOTHING_OPEN, groups: NOTHING_OPEN });
+  const here = opened.conversation === conversationId;
+  const expandedTurns = here ? opened.turns : NOTHING_OPEN;
+  const expandedWorkGroups = here ? opened.groups : NOTHING_OPEN;
 
   const kept = useRef<ReadonlyMap<string, TimelineRow>>(new Map());
   const rows = useMemo(() => {
-    const next = keepUnchangedRows(kept.current, deriveTimelineRows({ conversation, pending, expandedTurns }));
+    const next = keepUnchangedRows(kept.current, deriveTimelineRows({ conversation, pending, expandedTurns, expandedWorkGroups }));
     kept.current = new Map(next.map((row) => [row.id, row]));
     return next;
-  }, [conversation, pending, expandedTurns]);
+  }, [conversation, pending, expandedTurns, expandedWorkGroups]);
   const now = useMemo(() => deriveThreadNow(conversation), [conversation]);
 
   const setAtEnd = (next: boolean): void => {
@@ -122,18 +157,25 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
   };
   useImperativeHandle(ref, () => ({ scrollToEnd: toEnd }));
 
+  /** Keeps a row the reader pressed where it is on the page while what it opens is drawn. A reader following a turn at work keeps following it. */
+  const holdRow = (id: string): void => {
+    const top = rowTop(id);
+    if (top !== undefined && !(conversation?.state === 'working' && atEnd.current)) held.current = { id, top };
+  };
+  const reopen = (change: (was: Opened) => Pick<Opened, 'turns' | 'groups'>): void => setOpened((was) => ({ conversation: conversationId, ...change(was.conversation === conversationId ? was : { conversation: conversationId, turns: NOTHING_OPEN, groups: NOTHING_OPEN }) }));
+
   // A fold shows or hides the rows after it. The fold's own row stays under the pointer that pressed it.
   const toggleTurnFold = useStableCallback((turn: string): void => {
-    const id = `turn-fold:${turn}`;
-    const top = rowTop(id);
-    // A reader following a turn at work keeps following it.
-    if (top !== undefined && !(conversation?.state === 'working' && atEnd.current)) held.current = { id, top };
-    setOpened((was) => {
-      const turns = new Set(was.conversation === conversationId ? was.turns : NO_TURNS);
-      if (!turns.delete(turn)) turns.add(turn);
-      return { conversation: conversationId, turns };
-    });
+    holdRow(`turn-fold:${turn}`);
+    reopen((was) => ({ turns: toggled(was.turns, turn), groups: was.groups }));
   });
+  // A group of steps opens under the row that names it.
+  const toggleWorkGroup = useStableCallback((groupId: string, rowId: string): void => {
+    holdRow(rowId);
+    reopen((was) => ({ turns: was.turns, groups: toggled(was.groups, groupId) }));
+  });
+  // What the reader opened inside the groups starts over with the conversation.
+  const workLog = useMemo<WorkLogView>(() => ({ state: createWorkGroupViewState(), onToggleWorkGroup: toggleWorkGroup }), [conversationId, toggleWorkGroup]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Another conversation opens at its end.
   useLayoutEffect(() => {
@@ -170,9 +212,11 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
         <div className="chat-lane">
           <div className="mx-auto flex min-h-full w-full max-w-(--chat-content-max-width) flex-col pt-6 font-sans text-m leading-relaxed" style={{ paddingBottom: endInset + 24 }} role="log" aria-label="Conversation">
             {rows.length === 0 && !hideEmpty ? <p className="m-0 py-10 text-center text-muted">{loading ? 'Loading the conversation.' : 'Nothing has been said here yet.'}</p> : null}
-            {rows.map((row) => (
-              <TimelineRowShell key={row.id} row={row} onToggleTurnFold={toggleTurnFold} />
-            ))}
+            <WorkLogCtx value={workLog}>
+              {rows.map((row) => (
+                <TimelineRowShell key={row.id} row={row} onToggleTurnFold={toggleTurnFold} />
+              ))}
+            </WorkLogCtx>
             <ThreadNow attention={now.attention} work={now.work} />
           </div>
         </div>

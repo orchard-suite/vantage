@@ -39,7 +39,7 @@ export const FEATURES: readonly Feature[] = [
     ['timeline.messages', 'Your messages and the answers, in order, with their times', ['MessagesTimeline*', 'ThreadTimeline*', 'TimelineRowParts*', 'timelineRowContext*', 'useTimelineRows*', 'TimelineUserMessageRow*', 'TimelineAssistantRows*', 'TimelineSystemDivider*', 'UserMessageContextChips*', 'optimisticUserMessages*', 'session-logic.ts', 'userMessage.ts', 'timestampFormat.ts', 'RelativeTime*', 'AgentElapsed*']],
     ['timeline.follow', 'The view follows new text, holds its place when you scroll up, and comes back where you left', ['useTimelineFollow*', 'timelineScrollAnchoring*', 'timelineScrollTarget*', 'timelineViewport*', 'pageScrollController*', 'useTimelinePositionRestore*', 'work-log/scrollAnchor*', 'ThreadVisitWatermark*']],
     ['timeline.minimap', 'A minimap of the conversation to jump by', ['TimelineMinimap*', 'timelineMinimap*']],
-    ['timeline.work', 'What the agent is doing: its tool calls, grouped by turn and folded', ['TimelineWorkGroupRows*', 'TimelineWorkEntryRow*', 'TimelineToolActivityIcon*', 'WorkLog*', 'work-log/commandLabel*', 'work-log/embeddedScripts*', 'work-log/itemDetail*', 'work-log/presentation*', 'work-log/t3ToolSentences*', 'work-log/threadFeed*', 'work-log/toolPresentation*', 'McpServerIconsContext*']],
+    ['timeline.work', 'What the agent is doing: its tool calls, grouped by turn and folded', ['TimelineWorkGroupRows*', 'TimelineWorkEntryRow*', 'TimelineToolActivityIcon*', 'WorkLog*', 'work-log/itemDetail*', 'work-log/presentation*', 'work-log/t3ToolSentences*', 'work-log/threadFeed*', 'work-log/toolPresentation*', 'McpServerIconsContext*']],
     ['timeline.status', 'A line at the end says what the thread is doing now', ['ThreadStatusLine*', 'ThreadNow*']],
     ['timeline.folds', 'Earlier turns and attempts fold away, and long messages fold', ['turnFoldReplies*', 'useTallEnoughToFold*']],
     ['timeline.compaction', 'The conversation shows when its context was compacted', ['compaction.logic*']],
@@ -53,7 +53,7 @@ export const FEATURES: readonly Feature[] = [
     ['timeline.html', 'A page the agent drew shows in the conversation', ['HtmlRender*']],
     ['timeline.mcp-apps', 'An MCP app shows in the conversation, with its sign-in', ['McpAppFrame*', 'mcpAppDocumentLink*', 'McpSignInAction*']],
     ['timeline.plan', 'A plan the agent proposes shows as a card to accept', ['ProposedPlanCard*', 'proposedPlan.ts']],
-    ['timeline.commands', 'A shell command the agent ran, with its output', ['ShellCommandBlock*', 'CommandOutputPanel*'], NO_SHELL],
+    ['timeline.commands', 'A shell command the agent ran, with its output', ['ShellCommandBlock*', 'CommandOutputPanel*', 'work-log/commandLabel*', 'work-log/embeddedScripts*'], NO_SHELL],
     ['timeline.files', 'A file the agent read or changed, with its lines highlighted', ['FileReadResult*', 'FileToolResult*', 'useFileReadHighlighting*'], NO_SHELL],
   ]),
   ...area('Markdown', [

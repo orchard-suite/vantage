@@ -181,13 +181,13 @@ function mergeCommits(lists: readonly (readonly Commit[])[]): Commit[] {
   return [...by.values()].map(({ commit, files }) => ({ ...commit, files: [...files].sort() })).sort((a, b) => b.date.localeCompare(a.date));
 }
 
-function ids(registry: Registry, text: string): Set<string> {
-  return new Set([...text.matchAll(registry.pattern)].map((m) => m[1]).filter((v): v is string => Boolean(v)));
+function ids(pattern: RegExp, text: string): Set<string> {
+  return new Set([...text.matchAll(pattern)].map((m) => m[1]).filter((v): v is string => Boolean(v)));
 }
 
 export function compareRegistry(registry: Registry, upstreamText: string, ported: readonly { file: string; text: string }[]): RegistryResult {
-  const theirs = ids(registry, upstreamText);
-  const ours = new Set(ported.flatMap((p) => [...ids(registry, p.text)]));
+  const theirs = ids(registry.pattern, upstreamText);
+  const ours = new Set(ported.flatMap((p) => [...ids(registry.ours?.pattern ?? registry.pattern, p.text)]));
   const skipped: { id: string; reason: string }[] = [];
   const missing: string[] = [];
   for (const id of [...theirs].sort()) {
@@ -242,7 +242,8 @@ export function compare(scope: Scope, up: Upstream, pins: readonly Pin[], readOu
   const unclaimed = chat.filter((path) => !l.featuresOf(path).length);
   const features = l.evidence.map(({ feature, match }) => featureStatus(up, feature, chat.filter(match), claims.get(feature.id) ?? [], ported, match, l.inChat));
   const registries = scope.registries.map((r) => {
-    const ours = (ported.get(r.upstream) ?? []).map((p) => ({ file: p.file, text: readOurs(p.file) }));
+    const files = r.ours?.files ?? (ported.get(r.upstream) ?? []).map((p) => p.file);
+    const ours = files.map((file) => ({ file, text: readOurs(file) }));
     return compareRegistry(r, up.files.has(r.upstream) ? up.read(r.upstream) : '', ours);
   });
   return {
