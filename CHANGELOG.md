@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.2.0](https://github.com/orchard-suite/vantage/compare/v5.1.0...v5.2.0) (2026-12-06)
+
+### Features
+
+* **vantage:** sprout knows the day and its person ([3b19af7](https://github.com/orchard-suite/vantage/commit/3b19af73970b8b0748f779d23af8b2ad9fcd9a08))
+
 ## [5.1.0](https://github.com/orchard-suite/vantage/compare/v5.0.2...v5.1.0) (2026-12-06)
 
 ### Features
