@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.8.1](https://github.com/orchard-suite/vantage/compare/v5.8.0...v5.8.1) (2026-12-06)
+
+### Bug Fixes
+
+* **vantage:** the roadmap bundle loads in a browser ([d37a8f5](https://github.com/orchard-suite/vantage/commit/d37a8f5915f05d6e708a526c35fffd1eca51eca7))
+
 ## [5.8.0](https://github.com/orchard-suite/vantage/compare/v5.7.0...v5.8.0) (2026-12-06)
 
 ### Features
