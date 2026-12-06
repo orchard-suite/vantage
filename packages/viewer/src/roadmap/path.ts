@@ -52,7 +52,7 @@ export function renderPath(host: PathHost): HTMLElement {
     b.type = 'button';
     b.title = `${s.item.key} ${s.item.title}: ${s.item.stateText}`;
     if (k === path.here) b.appendChild(h('em', undefined, 'You are here'));
-    b.append(h('i'), h('b', undefined, s.name.text), h('span', undefined, stopWords(s)));
+    b.append(h('i'), h('b', undefined, s.item.short ?? s.item.title), h('span', undefined, stopWords(s)));
     b.addEventListener('click', () => host.item(s.item.key));
     li.appendChild(b);
     line.appendChild(li);

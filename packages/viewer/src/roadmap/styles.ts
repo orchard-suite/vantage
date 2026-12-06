@@ -111,7 +111,7 @@ button.rm-tl-head{cursor:pointer}button.rm-tl-head:hover{background:var(--hover)
 .rm-stop.done i{background:var(--hue)}
 .rm-stop.blocked i{border-color:var(--bad-ink)}
 .rm-stop.here i{width:30px;height:30px;margin-top:0;border-width:5px}
-.rm-stop b{font-size:var(--fs-s);font-weight:590;line-height:1.3;overflow-wrap:anywhere}
+.rm-stop b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:var(--fs-s);font-weight:590;line-height:1.3;overflow-wrap:anywhere}
 .rm-stop.done b{color:var(--muted);font-weight:510}
 .rm-stop.here b{font-weight:700}
 .rm-stop span{color:var(--muted);font-size:var(--fs-xs)}
@@ -150,7 +150,7 @@ button.rm-tl-head{cursor:pointer}button.rm-tl-head:hover{background:var(--hover)
   .rm-stop>*{flex-direction:row;align-items:flex-start;flex-wrap:wrap;gap:2px 12px;max-width:none;padding:0;text-align:left}
   .rm-stop i,.rm-stop.here i,.rm-terminus i{flex:0 0 auto;margin:0 0 0 0;align-self:flex-start}
   .rm-stop i{margin-left:5px}
-  .rm-stop b{flex:1 1 60%;padding-top:4px}
+  .rm-stop b{display:block;-webkit-line-clamp:none;flex:1 1 60%;padding-top:4px}
   .rm-stop span{flex:1 0 100%;padding-left:42px}
   .rm-stop em{position:static;order:3;margin-left:42px}
   .rm-sheet{top:auto;left:0;width:100%;max-height:75%;border-left:0;border-top:1px solid var(--line2);border-radius:var(--r-xl) var(--r-xl) 0 0}
