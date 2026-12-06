@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.0.1](https://github.com/orchard-suite/vantage/compare/v5.0.0...v5.0.1) (2026-12-06)
+
+### Bug Fixes
+
+* **vantage:** count hour-long cache at its rate ([f8e60ae](https://github.com/orchard-suite/vantage/commit/f8e60aeddabf1ec68c69975d952c9eb66e4f656b))
+
 ## [5.0.0](https://github.com/orchard-suite/vantage/compare/v4.223.2...v5.0.0) (2026-12-06)
 
 ### ⚠ BREAKING CHANGES
