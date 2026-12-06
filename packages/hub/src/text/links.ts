@@ -147,10 +147,24 @@ export async function linksFor(ctx: AppContext, reader: LinkReader, keys: Iterab
 }
 
 /**
+ * What an answer writes after a key it links: the discarded item's pointer,
+ * or the thing's title, so a person reads what a key names without opening
+ * it (VAN-0005). A title the rest of the line already says is not repeated.
+ * Brackets in a title become parentheses, so the link stays one link.
+ */
+export function noteOf(link: KeyLink, after = ''): string {
+  if (link.aside) return asideOf(link, after);
+  const title = link.title?.trim().replace(/\[/g, '(').replace(/\]/g, ')');
+  if (!title || after.split('\n')[0]!.includes(title)) return '';
+  return ` (${title})`;
+}
+
+/**
  * Plain answer text with the first mention of each key that resolved as
- * `[KEY](url)`, so an agent hands a person the link as it reads (VAN-0005).
- * Code spans and existing links are left as they are; `seen` carries the
- * keys already linked earlier in the same answer, so no URL repeats.
+ * `[KEY (Title)](url)`, so an agent hands a person the link and its name as
+ * it reads (VAN-0005). Code spans and existing links are left as they are;
+ * `seen` carries the keys already linked earlier in the same answer, so no
+ * URL repeats.
  */
 export function linkKeys(text: string, links: KeyLinks, seen: Set<string> = new Set()): string {
   // Backtick spans, Markdown links, and bare addresses stay whole; the words between them are linked.
@@ -166,14 +180,14 @@ export function linkKeys(text: string, links: KeyLinks, seen: Set<string> = new 
           if (!hit || seen.has(p.key)) return p.key;
           seen.add(p.key);
           const next = pieces[n + 1];
-          return `[${p.key}${asideOf(hit, next && 'text' in next ? next.text : '')}](${hit.url})`;
+          return `[${p.key}${noteOf(hit, next && 'text' in next ? next.text : '')}](${hit.url})`;
         })
         .join('');
     })
     .join('');
 }
 
-/** A Markdown link back to the key it names, its aside dropped, so a text the hub linked compares with the text it holds. */
+/** A Markdown link back to the key it names, its title or aside dropped, so a text the hub linked compares with the text it holds. */
 export function unlinkKeys(text: string): string {
-  return text.replace(/\[([A-Z][A-Z0-9]{1,11}-\d{1,9})(?: \([^)\]\n]*\))?\]\(https?:\/\/[^)\s]+\)/g, '$1');
+  return text.replace(/\[([A-Z][A-Z0-9]{1,11}-\d{1,9})(?: \((?:[^()\]\n]|\([^()\]\n]*\))*\))?\]\(https?:\/\/[^)\s]+\)/g, '$1');
 }

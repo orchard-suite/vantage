@@ -77,7 +77,7 @@ describe('the criteria of an item', () => {
   test('an agent ticks with an item action, and a person over HTTP', async () => {
     const { t, ada } = await world();
     const hub = await agent(t, ada.headers);
-    expect(await hub.call('vantage_item', { actions: [{ item: 'SW-1', tick: { criterion: 3, note: 'Watched a change land in 40 seconds.' } }] })).toContain('SW-1 criterion 3 met (note: Watched a change land in 40 seconds.)');
+    expect(await hub.call('vantage_item', { actions: [{ item: 'SW-1', tick: { criterion: 3, note: 'Watched a change land in 40 seconds.' } }] })).toContain('SW-1 (Cache the prices) criterion 3 met (note: Watched a change land in 40 seconds.)');
     const r = await t.json('/api/v1/items/SW-1/ticks', { method: 'POST', headers: { ...ada.headers, 'idempotency-key': 'h1' }, body: JSON.stringify({ criterion: 1, check: 'deploy smoke' }) });
     expect(r.status).toBe(200);
     expect(r.body['line']).toContain('2 of 3 met');

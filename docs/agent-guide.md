@@ -1787,12 +1787,15 @@ Every answer that names an item, a record, a document, or a page gives
 its URL on the hub once: a read in its header (`url`) or, for an item or
 a record, as `url:` in its fields; a find above each thing's lines; a
 write or a move at the end of its line; a queue, an item action, a
-program, and a status edition's facts as `[KEY](url)` at the first
-mention. Name a thing to a person only as a link, `[KEY](url)` or
-`[Name](url)`, with the URL the answer gave. Never a bare key, never the
-thing's contents in place of the link, and never a URL built from a
-pattern. In text you write, write the bare key: the hub links it for each
-reader.
+program, and a status edition's facts as `[KEY (Title)](url)` at the
+first mention, with no title where the line already says it. Name a thing
+to a person only as a link, `[KEY (Title)](url)` or `[Name](url)`, with
+the URL the answer gave, at every mention. A key always carries its
+title, so a person knows what it names without opening it: `[DEV-12
+(Clone the test database)](url)`, never `[DEV-12](url)` alone. Never a
+bare key, never the thing's contents in place of the link, and never a
+URL built from a pattern. In text you write, write the bare key: the hub
+links it for each reader.
 
 `vantage_render`, `vantage_export`, `vantage_explore`, and
 `vantage_validate` take `address` for a saved document; the hub reads its

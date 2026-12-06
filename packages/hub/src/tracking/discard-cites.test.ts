@@ -71,7 +71,7 @@ describe('a citation of a discarded item (VAN-3109)', () => {
     expect(html).toContain('>the copy (discarded, see PER-1)</a> with it');
     // An answer to an agent, and the hub's own line, which says it already.
     const said = linkKeys('Moved from PER-3 to PER-1.', links);
-    expect(said).toBe(`Moved from [PER-3 (discarded, see PER-1)](${one}) to [PER-1](${one}).`);
+    expect(said).toBe(`Moved from [PER-3 (discarded, see PER-1)](${one}) to [PER-1 (Learn Go)](${one}).`);
     expect(unlinkKeys(said)).toBe('Moved from PER-3 to PER-1.');
     expect(linkKeys('PER-3 is discarded: it was a copy.', links)).toBe(`[PER-3](${one}) is discarded: it was a copy.`);
     // The viewer asks the same of the hub.

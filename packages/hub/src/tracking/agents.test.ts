@@ -175,7 +175,7 @@ describe('agents on items', () => {
     await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'SW-1', claim: true }, { item: 'SW-1', move: 'doing' }] } });
     await hub.call('vantage_read', { addresses: ['SW-1'] });
     const end = await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'SW-1', finish: { move: 'done', summary: 'Cached it.', proof: ['commit abc1234'] } }] } });
-    expect(end).toBe('SW-1 run recorded, moved doing → done, and released http://hub.test/w/author/work/SW-1');
+    expect(end).toBe('SW-1 (Cache the prices) run recorded, moved doing → done, and released http://hub.test/w/author/work/SW-1');
     expect(hub.cost.calls).toBe(4);
   });
 

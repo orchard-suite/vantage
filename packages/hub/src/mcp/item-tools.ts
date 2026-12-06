@@ -30,7 +30,7 @@ import { keysIn, parseDecisionRef } from '@vantage/model';
 import { registryByPrefix } from '../decisions/repo.ts';
 import { ruleDecision } from '../decisions/rule.ts';
 import { recordUrl } from '../decisions/read.ts';
-import { linkKeys, linksFor } from '../text/links.ts';
+import { linkKeys, linksFor, noteOf } from '../text/links.ts';
 
 interface Action {
   readonly item?: string | undefined;
@@ -181,8 +181,8 @@ async function linked(ctx: AppContext, p: Principal, answer: string): Promise<st
 }
 
 /**
- * One line per action, each ending with the URL of the item it acted on the
- * first time the answer names it, and every other thing it names linked
+ * One line per action, the item it acted on followed by its title, and the
+ * line ending with its URL, the first time the answer names it, and every other thing it names linked
  * once (VAN-0005). A line still starts with its item's key, as the bridge
  * reads it.
  */
@@ -191,11 +191,14 @@ async function actionLines(ctx: AppContext, p: Principal, said: readonly { reado
   const seen = new Set<string>();
   return said
     .map((s) => {
-      const url = s.key && !seen.has(s.key) ? links.get(s.key)?.url : undefined;
-      if (s.key) seen.add(s.key);
-      const at = s.key && s.line.startsWith(s.key) ? s.key.length : 0;
-      const line = `${s.line.slice(0, at)}${linkKeys(s.line.slice(at), links, seen)}`;
-      return url ? `${line} ${url}` : line;
+      const hit = s.key && !seen.has(s.key) ? links.get(s.key) : undefined;
+      if (!s.key) return linkKeys(s.line, links, seen);
+      seen.add(s.key);
+      const at = s.line.indexOf(s.key);
+      if (at < 0) return hit ? `${linkKeys(s.line, links, seen)} ${hit.url}` : linkKeys(s.line, links, seen);
+      const rest = s.line.slice(at + s.key.length);
+      const line = `${linkKeys(s.line.slice(0, at), links, seen)}${s.key}${hit ? noteOf(hit, rest) : ''}${linkKeys(rest, links, seen)}`;
+      return hit ? `${line} ${hit.url}` : line;
     })
     .join('\n');
 }
