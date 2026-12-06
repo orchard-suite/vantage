@@ -1,0 +1,103 @@
+import { describe, expect, test } from 'bun:test';
+import type { EventBody } from '../../../../hub/src/sprout/contract.ts';
+import { events } from '../testing/stream.ts';
+import { emptyConversation, fold, lastFailure, openTurn, type Conversation } from './conversation.ts';
+
+const TOKENS = { input: 10, output: 20, cacheRead: 0, cacheWrite: 0 };
+const run = (bodies: readonly EventBody[], from: Conversation = emptyConversation()): Conversation => events(bodies, from.seq + 1).reduce(fold, from);
+
+describe('a conversation folded from its events', () => {
+  test('a message, an answer in parts, and a tool call read in the order they happened', () => {
+    const c = run([
+      { kind: 'sent', id: 'm1', text: 'Draw the shop', page: { href: '/w/shop', title: 'Shop' } },
+      { kind: 'state', state: 'working' },
+      { kind: 'turn.started', turn: 't1', model: 'harbor-large' },
+      { kind: 'thinking', turn: 't1', block: 0, delta: 'The shop has ' },
+      { kind: 'thinking', turn: 't1', block: 0, delta: 'three parts.' },
+      { kind: 'text', turn: 't1', block: 1, delta: 'I will ' },
+      { kind: 'tool.started', turn: 't1', call: 'c1', name: 'vantage_read', input: { addresses: ['shop'] } },
+      { kind: 'text', turn: 't1', block: 1, delta: 'draw it.' },
+      { kind: 'tool.ended', call: 'c1', output: 'ok', error: false },
+      { kind: 'text', turn: 't1', block: 2, delta: 'Done.' },
+    ]);
+    expect(c.entries.map((e) => [e.kind, e.id])).toEqual([
+      ['message', 'm1'],
+      ['thinking', 't1:0'],
+      ['text', 't1:1'],
+      ['tool', 'c1'],
+      ['text', 't1:2'],
+    ]);
+    expect(c.entries[0]).toMatchObject({ text: 'Draw the shop', page: { href: '/w/shop', title: 'Shop' }, seq: 1 });
+    expect(c.entries[1]).toMatchObject({ text: 'The shop has three parts.' });
+    expect(c.entries[2]).toMatchObject({ text: 'I will draw it.', seq: 6 });
+    expect(c.entries[3]).toMatchObject({ name: 'vantage_read', ended: { output: 'ok', error: false } });
+    expect(c.state).toBe('working');
+    expect(openTurn(c)?.id).toBe('t1');
+    expect(c.seq).toBe(10);
+  });
+
+  test('a turn that ends carries what it cost, and a failed one says why until the next turn', () => {
+    const failed = run([
+      { kind: 'turn.started', turn: 't1', model: 'harbor-large' },
+      { kind: 'turn.ended', turn: 't1', outcome: 'failed', model: 'harbor-large', tokens: TOKENS, costUsd: 0.02, ms: 900, error: 'the model is out' },
+      { kind: 'state', state: 'failed' },
+    ]);
+    expect(openTurn(failed)).toBeUndefined();
+    expect(failed.turns[0]?.ended).toMatchObject({ outcome: 'failed', costUsd: 0.02, ms: 900 });
+    expect(lastFailure(failed)).toBe('the model is out');
+    const again = run([{ kind: 'turn.started', turn: 't2', model: 'harbor-large' }], failed);
+    expect(lastFailure(again)).toBeUndefined();
+  });
+
+  test('a message that waits can be edited or dropped, and leaves the queue when it is taken', () => {
+    const waiting = run([
+      { kind: 'queued', id: 'q1', text: 'And the dock' },
+      { kind: 'queued', id: 'q2', text: 'And the quay' },
+      { kind: 'queue.edited', id: 'q1', text: 'And the long dock' },
+      { kind: 'queue.dropped', id: 'q2' },
+    ]);
+    expect(waiting.queue.map((q) => [q.id, q.text])).toEqual([['q1', 'And the long dock']]);
+    expect(waiting.entries).toEqual([]);
+    const taken = run([{ kind: 'sent', id: 'q1', text: 'And the long dock' }], waiting);
+    expect(taken.queue).toEqual([]);
+    expect(taken.entries.map((e) => e.id)).toEqual(['q1']);
+  });
+
+  test('an ask waits for its answer; todos, tasks, the title, the model, and the mode are the latest said', () => {
+    const c = run([
+      { kind: 'ask', ask: 'a1', turn: 't1', body: { kind: 'plan', plan: 'Draw three boxes.' } },
+      { kind: 'state', state: 'waiting' },
+      { kind: 'ask.answered', ask: 'a1', answer: { allow: true } },
+      { kind: 'todos', turn: 't1', todos: [{ content: 'Draw', status: 'in_progress', activeForm: 'Drawing' }] },
+      { kind: 'task.started', task: 'k1', description: 'Read the shop', call: 'c9', background: false },
+      { kind: 'task.ended', task: 'k1', status: 'completed', summary: 'Read.' },
+      { kind: 'compacted', trigger: 'auto', before: 9000, after: 1200 },
+      { kind: 'titled', title: 'The shop' },
+      { kind: 'model', model: 'quay-fast' },
+      { kind: 'mode', mode: 'plan' },
+    ]);
+    expect(c.entries.map((e) => e.kind)).toEqual(['ask', 'compacted']);
+    expect(c.entries[0]).toMatchObject({ body: { kind: 'plan' }, answer: { allow: true } });
+    expect(c.entries[1]).toMatchObject({ trigger: 'auto', before: 9000, after: 1200 });
+    expect(c.todos).toHaveLength(1);
+    expect(c.tasks[0]).toMatchObject({ id: 'k1', call: 'c9', ended: { status: 'completed', summary: 'Read.' } });
+    expect([c.title, c.model, c.mode, c.state]).toEqual(['The shop', 'quay-fast', 'plan', 'waiting']);
+  });
+
+  test('an event at or before the place held changes nothing, and each fold leaves the last value whole', () => {
+    const [first, second] = events([
+      { kind: 'text', turn: 't1', block: 0, delta: 'One' },
+      { kind: 'text', turn: 't1', block: 0, delta: ' two' },
+    ]) as [ReturnType<typeof events>[number], ReturnType<typeof events>[number]];
+    const one = fold(emptyConversation(), first);
+    const two = fold(one, second);
+    expect(fold(two, first)).toBe(two);
+    expect(fold(two, second)).toBe(two);
+    expect(one.entries[0]).toMatchObject({ text: 'One' });
+    expect(two.entries[0]).toMatchObject({ text: 'One two' });
+  });
+
+  test('a conversation starts from what its summary says', () => {
+    expect(emptyConversation({ title: 'The shop', state: 'working', model: 'harbor-large', mode: 'plan' })).toMatchObject({ seq: 0, title: 'The shop', state: 'working', model: 'harbor-large', mode: 'plan', entries: [] });
+  });
+});

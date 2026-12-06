@@ -1,6 +1,6 @@
 /**
- * Sprout's routes (VANR-316): a person's conversations, each one's stream,
- * and what the chat sends on it. Every route reads only the caller's own
+ * Sprout's routes (VANR-316): its page, a person's conversations, each
+ * one's stream, and what the chat sends on it. Every route reads only the caller's own
  * conversations (VAN-5027): an admin viewing the hub as someone else is
  * refused, and a conversation that is someone else's answers as missing.
  * The stream sends every event after the last one the reader holds (the
@@ -16,7 +16,8 @@ import { body } from '../api/common.ts';
 import { createRateLimiter } from '../ratelimit.ts';
 import { setOrgSetting } from '../org-settings.ts';
 import { DEFAULT_RETENTION_DAYS, RETENTION_KEY, retentionDays } from './retention.ts';
-import { SPROUT_API, STREAM_EVENT, type ConversationEvent, type PageRef, type Send } from './contract.ts';
+import { SPROUT_API, SPROUT_PAGE, STREAM_EVENT, type ConversationEvent, type ConversationSummary, type PageRef, type Send } from './contract.ts';
+import { sendPage, type PageModel } from '../web/app-page.ts';
 import { sproutConfigured } from './credential.ts';
 import type { SproutEngine } from './engine.ts';
 import { append, createConversation, deleteConversations, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, summaryOf, type Owner } from './store.ts';
@@ -58,6 +59,20 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
   const app = new Hono<HubEnv>();
   const sends = createRateLimiter(SEND_LIMIT.requests, SEND_LIMIT.windowMs);
   const wake = (id: string): void => void engine.wake(id).catch((err: unknown) => ctx.log.error('sprout.wake.failed', { conversationId: id, error: err }));
+  const page = (conversation?: ConversationSummary): PageModel => ({
+    title: conversation?.title || 'Sprout',
+    place: { kind: 'other' },
+    crumbs: [{ label: 'Sprout' }],
+    view: { kind: 'sprout', configured: sproutConfigured(ctx.config), ...(conversation ? { conversation } : {}) },
+  });
+
+  // The page: the new chat, and one conversation by its id.
+  app.get(SPROUT_PAGE, (c) => {
+    owner(c);
+    return sendPage(ctx, c, page());
+  });
+
+  app.get(`${SPROUT_PAGE}/:id`, async (c) => sendPage(ctx, c, page(summaryOf(await ownConversation(ctx.db, owner(c), c.req.param('id'))))));
 
   app.get(SPROUT_API, async (c) => {
     const o = owner(c);

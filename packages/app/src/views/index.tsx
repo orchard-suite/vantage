@@ -52,6 +52,7 @@ import { AgentView } from './agent.tsx';
 import { DelegationView } from './delegation.tsx';
 import { RunView } from './run.tsx';
 import { KitView } from './kit.tsx';
+import { SproutView } from './sprout.tsx';
 
 type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };
 
@@ -116,7 +117,14 @@ const VIEWS: Views = {
   delegation: DelegationView,
   run: RunView,
   kit: KitView,
+  sprout: SproutView,
 };
+
+/** Kinds whose view reads the address itself, and stays mounted as the reader moves between its pages. */
+const STAYS: ReadonlySet<ViewKind> = new Set<ViewKind>(['sprout']);
+
+/** What a page's view is keyed by: its address, so another page starts fresh, or its kind when the view stays. */
+export const viewKey = (kind: ViewKind, href: string | undefined): string | undefined => (STAYS.has(kind) ? kind : href);
 
 /** The page's own body, under the frame. */
 export function PageView({ view }: { readonly view: View }) {

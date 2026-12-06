@@ -214,7 +214,7 @@ function ToastBodyContent({ stackedActionLayout, Icon, copyErrorText, actionProp
         <div className={cn('flex items-center gap-1.5', stackedActionLayout ? 'w-full flex-wrap justify-end' : 'shrink-0')}>
           {copyErrorText !== null ? <CopyErrorButton text={copyErrorText} /> : null}
           {additionalActions.map(({ id, props }) => (
-            <Button {...props} key={id} size="xs" type="button" variant={secondaryActionVariant} />
+            <Button key={id} {...props} size="xs" type="button" variant={secondaryActionVariant} />
           ))}
           {secondaryActionProps ? <Button {...secondaryActionProps} size="xs" type="button" variant={secondaryActionVariant} /> : null}
           {hasVisibleToastAction(actionProps) ? (

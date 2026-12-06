@@ -72,6 +72,7 @@ export const SCOPE: Scope = {
     'apps/web/src/timestampFormat.ts',
     'apps/web/src/lib/safePolygon*',
     'apps/web/src/lib/observeResize*',
+    'apps/web/src/hooks/useStableCallback*',
     'packages/client-runtime/src/work-log/**',
     'packages/client-runtime/src/userMessage.ts',
     'packages/client-runtime/src/turnFoldReplies.ts',

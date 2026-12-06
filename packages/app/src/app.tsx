@@ -21,7 +21,7 @@ import { TopBar, ViewingBanner, crumbsOf } from './frame/topbar.tsx';
 import { Palette, type PaletteAct } from './frame/palette.tsx';
 import { Create, type CreateAs, type CreateOpen } from './frame/create.tsx';
 import { HoverCards } from './kit/hover-card.tsx';
-import { PageView } from './views/index.tsx';
+import { PageView, viewKey } from './views/index.tsx';
 import { SettingsShell } from './kit/settings.tsx';
 import { ActsContext, Toast, useToast, type Acts } from './lib/acts.tsx';
 
@@ -288,7 +288,7 @@ export function App() {
             {fetched?.kind === 'error' ? (
               <Refusal status={fetched.status} message={fetched.message} />
             ) : model ? (
-              <PageBoundary key={drawn} kind={model.view.kind}>
+              <PageBoundary key={viewKey(model.view.kind, drawn)} kind={model.view.kind}>
                 <ActsContext.Provider value={acts}>
                   {model.settings ? (
                     <SettingsShell nav={model.settings}>

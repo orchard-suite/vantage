@@ -12,6 +12,9 @@ export const APP_CSS = `
 .crumbs .sep,.crumbs>svg{flex:none;color:var(--faint)}
 .crumbs [aria-current]{color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wrap{width:100%;max-width:1240px;margin:0 auto;padding:28px 32px 64px;display:flex;flex-direction:column;gap:28px}
+.main:has(>.wrap>.fills){height:100vh;height:100dvh}
+.wrap:has(>.fills){max-width:none;padding:0;gap:0;flex:1 1 0;min-height:0}
+.fills{flex:1 1 0;min-height:0;min-width:0;display:flex;flex-direction:column}
 .agent .way{display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid var(--line)}
 .agent .way-name{font-size:12.5px;font-weight:510;color:var(--ink)}
 .agent .way .btn{align-self:flex-start}

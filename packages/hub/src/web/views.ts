@@ -54,6 +54,7 @@ import type { FloorView } from './floor-page.ts';
 import type { AgentsView, AgentView } from './agents-page.ts';
 import type { DelegationView } from './delegation-editor.ts';
 import type { RunView } from './run-page.ts';
+import type { SproutView } from '../sprout/contract.ts';
 
 export type View =
   | ({ readonly kind: 'search' } & SearchModel)
@@ -114,6 +115,7 @@ export type View =
   | ({ readonly kind: 'agent' } & AgentView)
   | ({ readonly kind: 'delegation' } & DelegationView)
   | ({ readonly kind: 'run' } & RunView)
+  | ({ readonly kind: 'sprout' } & SproutView)
   | { readonly kind: 'kit' };
 
 export type ViewKind = View['kind'];

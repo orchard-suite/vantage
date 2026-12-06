@@ -1,0 +1,153 @@
+/**
+ * A conversation as the chat holds it: one fold turns the hub's events, in
+ * their order, into what the chat draws. Every event makes a new value and
+ * leaves the last one whole, so a reader holding one never sees it change.
+ */
+import type { Answer, Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, PageRef, Todo, Tokens, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
+
+/** What every row of the conversation carries: its own id, its place, and when. */
+interface Placed {
+  readonly id: string;
+  readonly seq: number;
+  readonly at: string;
+}
+
+/** One row of the conversation, in the order it happened. */
+export type Entry =
+  | (Placed & { readonly kind: 'message'; readonly text: string; readonly page?: PageRef })
+  | (Placed & { readonly kind: 'text'; readonly turn: string; readonly text: string })
+  | (Placed & { readonly kind: 'thinking'; readonly turn: string; readonly text: string })
+  | (Placed & { readonly kind: 'tool'; readonly turn: string; readonly name: string; readonly input: unknown; readonly parent?: string; readonly ended?: { readonly at: string; readonly output: string; readonly error: boolean } })
+  | (Placed & { readonly kind: 'ask'; readonly turn: string; readonly body: Ask; readonly answer?: Answer })
+  | (Placed & { readonly kind: 'compacted'; readonly trigger: 'manual' | 'auto'; readonly before: number; readonly after?: number });
+
+export type EntryOf<K extends Entry['kind']> = Extract<Entry, { readonly kind: K }>;
+
+/** One answer Sprout gave, or is giving: its rows name it. */
+export interface Turn {
+  readonly id: string;
+  readonly model: string;
+  readonly startedAt: string;
+  readonly ended?: { readonly at: string; readonly outcome: TurnOutcome; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string };
+}
+
+/** A message written while Sprout worked: it waits, and may still be edited or dropped. */
+export interface Queued {
+  readonly id: string;
+  readonly text: string;
+  readonly at: string;
+  readonly page?: PageRef;
+}
+
+/** A subagent or background task. */
+export interface Task {
+  readonly id: string;
+  readonly description: string;
+  readonly background: boolean;
+  readonly startedAt: string;
+  readonly call?: string;
+  readonly ended?: { readonly at: string; readonly status: 'completed' | 'failed' | 'stopped'; readonly summary: string };
+}
+
+export interface Conversation {
+  /** The last event folded in. */
+  readonly seq: number;
+  readonly title: string;
+  readonly state: ConversationState;
+  readonly model: string;
+  readonly mode: ConversationMode;
+  readonly entries: readonly Entry[];
+  readonly turns: readonly Turn[];
+  readonly queue: readonly Queued[];
+  readonly todos: readonly Todo[];
+  readonly tasks: readonly Task[];
+}
+
+/** A conversation before its first event; what its summary says stands until the events say otherwise. */
+export function emptyConversation(summary?: Pick<ConversationSummary, 'title' | 'state' | 'model' | 'mode'>): Conversation {
+  return { seq: 0, title: summary?.title ?? '', state: summary?.state ?? 'done', model: summary?.model ?? '', mode: summary?.mode ?? 'default', entries: [], turns: [], queue: [], todos: [], tasks: [] };
+}
+
+/** The list with its last item that passes `is` swapped for what `change` makes of it; the same list when none passes. */
+function swapLast<T>(list: readonly T[], is: (item: T) => boolean, change: (item: T) => T): readonly T[] {
+  for (let i = list.length - 1; i >= 0; i--) {
+    const item = list[i] as T;
+    if (!is(item)) continue;
+    const next = list.slice();
+    next[i] = change(item);
+    return next;
+  }
+  return list;
+}
+
+/** More of an answer's text or thinking: onto the part it belongs to, or a new part at the end. */
+function grow(entries: readonly Entry[], kind: 'text' | 'thinking', e: ConversationEvent & { readonly turn: string; readonly block: number; readonly delta: string }): readonly Entry[] {
+  const id = `${e.turn}:${e.block}`;
+  const grown = swapLast(
+    entries,
+    (x) => x.kind === kind && x.id === id,
+    (x) => ({ ...(x as EntryOf<'text' | 'thinking'>), text: (x as EntryOf<'text' | 'thinking'>).text + e.delta }),
+  );
+  return grown === entries ? [...entries, { kind, id, seq: e.seq, at: e.at, turn: e.turn, text: e.delta }] : grown;
+}
+
+const without = <T extends { readonly id: string }>(list: readonly T[], id: string): readonly T[] => (list.some((x) => x.id === id) ? list.filter((x) => x.id !== id) : list);
+
+/** The conversation after one more event. An event at or before the place it holds changes nothing, so a stream that repeats one is safe. */
+export function fold(c: Conversation, e: ConversationEvent): Conversation {
+  if (e.seq <= c.seq) return c;
+  const at = { seq: e.seq };
+  switch (e.kind) {
+    case 'sent':
+      return { ...c, ...at, queue: without(c.queue, e.id), entries: [...c.entries, { kind: 'message', id: e.id, seq: e.seq, at: e.at, text: e.text, ...(e.page ? { page: e.page } : {}) }] };
+    case 'queued':
+      return { ...c, ...at, queue: [...without(c.queue, e.id), { id: e.id, text: e.text, at: e.at, ...(e.page ? { page: e.page } : {}) }] };
+    case 'queue.edited':
+      return { ...c, ...at, queue: swapLast(c.queue, (q) => q.id === e.id, (q) => ({ ...q, text: e.text })) };
+    case 'queue.dropped':
+      return { ...c, ...at, queue: without(c.queue, e.id) };
+    case 'turn.started':
+      return { ...c, ...at, turns: [...c.turns, { id: e.turn, model: e.model, startedAt: e.at }] };
+    case 'text':
+    case 'thinking':
+      return { ...c, ...at, entries: grow(c.entries, e.kind, e) };
+    case 'tool.started':
+      return { ...c, ...at, entries: [...c.entries, { kind: 'tool', id: e.call, seq: e.seq, at: e.at, turn: e.turn, name: e.name, input: e.input, ...(e.parent ? { parent: e.parent } : {}) }] };
+    case 'tool.ended':
+      return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'tool' && x.id === e.call, (x) => ({ ...(x as EntryOf<'tool'>), ended: { at: e.at, output: e.output, error: e.error } })) };
+    case 'ask':
+      return { ...c, ...at, entries: [...c.entries, { kind: 'ask', id: e.ask, seq: e.seq, at: e.at, turn: e.turn, body: e.body }] };
+    case 'ask.answered':
+      return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'ask' && x.id === e.ask, (x) => ({ ...(x as EntryOf<'ask'>), answer: e.answer })) };
+    case 'todos':
+      return { ...c, ...at, todos: e.todos };
+    case 'task.started':
+      return { ...c, ...at, tasks: [...without(c.tasks, e.task), { id: e.task, description: e.description, background: e.background, startedAt: e.at, ...(e.call ? { call: e.call } : {}) }] };
+    case 'task.ended':
+      return { ...c, ...at, tasks: swapLast(c.tasks, (t) => t.id === e.task, (t) => ({ ...t, ended: { at: e.at, status: e.status, summary: e.summary } })) };
+    case 'compacted':
+      return { ...c, ...at, entries: [...c.entries, { kind: 'compacted', id: `compacted:${e.seq}`, seq: e.seq, at: e.at, trigger: e.trigger, before: e.before, ...(e.after === undefined ? {} : { after: e.after }) }] };
+    case 'turn.ended':
+      return { ...c, ...at, turns: swapLast(c.turns, (t) => t.id === e.turn, (t) => ({ ...t, ended: { at: e.at, outcome: e.outcome, tokens: e.tokens, costUsd: e.costUsd, ms: e.ms, ...(e.error ? { error: e.error } : {}) } })) };
+    case 'state':
+      return { ...c, ...at, state: e.state };
+    case 'model':
+      return { ...c, ...at, model: e.model };
+    case 'mode':
+      return { ...c, ...at, mode: e.mode };
+    case 'titled':
+      return { ...c, ...at, title: e.title };
+  }
+}
+
+/** The turn Sprout is in now, if it is in one. */
+export function openTurn(c: Conversation): Turn | undefined {
+  const last = c.turns[c.turns.length - 1];
+  return last && !last.ended ? last : undefined;
+}
+
+/** Why the last turn failed, in the hub's words, while nothing came after it. */
+export function lastFailure(c: Conversation): string | undefined {
+  const last = c.turns[c.turns.length - 1];
+  return last?.ended?.outcome === 'failed' ? (last.ended.error ?? 'Sprout could not finish its answer.') : undefined;
+}
