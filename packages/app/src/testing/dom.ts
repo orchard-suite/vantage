@@ -9,7 +9,7 @@
 import { afterAll, afterEach, beforeAll } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 
-const OPTIONS = { url: 'https://hub.example/' };
+export const OPTIONS = { url: 'https://hub.example/' };
 
 if (!GlobalRegistrator.isRegistered) GlobalRegistrator.register(OPTIONS);
 

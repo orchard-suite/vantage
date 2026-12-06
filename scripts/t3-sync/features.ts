@@ -141,7 +141,7 @@ export const FEATURES: readonly Feature[] = [
     ['sidebar.app-updates', 'Update the app and everything it runs', ['sidebar/DesktopUpdateStatusIcon*', 'sidebar/SidebarProviderUpdatePill*', 'sidebar/SidebarUpdate*', 'sidebar/UpdateEverythingDialog*', 'sidebar/updateEverything*', 'sidebar/useUpdateEverything*'], NO_HOST],
   ]),
   ...area('Foundation', [
-    ['kit.controls', 'The controls the chat is drawn with: buttons, menus, dialogs, tooltips, and toasts', ['ui/*']],
-    ['kit.motion', 'Height and width that ease when content changes', ['AnimatedHeight*', 'AnimatedWidth*']],
+    ['kit.controls', 'The controls the chat is drawn with: buttons, menus, dialogs, tooltips, and toasts', ['ui/*', 'safePolygon*']],
+    ['kit.motion', 'Height and width that ease when content changes', ['AnimatedHeight*', 'AnimatedWidth*', 'observeResize*']],
   ]),
 ];

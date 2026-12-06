@@ -1,6 +1,18 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { defineConfig, type Plugin } from 'vite';
+
+/** The chat is a rewrite of T3 Code's (VAN-5026), so its MIT notice ships beside the built app. */
+function notices(): Plugin {
+  return {
+    name: 'vantage-notices',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'licenses/t3code.txt', source: readFileSync(join(import.meta.dirname, 'src/chat/LICENSE-t3code'), 'utf8') });
+    },
+  };
+}
 
 /**
  * The hub's app (VAN-5026). The hub writes the HTML itself, with the first
@@ -10,7 +22,7 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   root: import.meta.dirname,
   base: '/app/',
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), notices()],
   build: {
     outDir: 'dist',
     emptyOutDir: true,
