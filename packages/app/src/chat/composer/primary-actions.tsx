@@ -11,6 +11,7 @@ import { memo, useEffect, useState, type MouseEvent, type PointerEventHandler, t
 import { CheckIcon, PlayIcon, QueueIcon, SendNowIcon } from '../ui/icons.tsx';
 import { cn } from '../ui/cn.ts';
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
+import { Button } from '../ui/button.tsx';
 import { Spinner } from '../ui/spinner.tsx';
 import { Tooltip, TooltipPopup, TooltipTrigger } from '../ui/tooltip.tsx';
 import { alternateComposerDispatchAction, isMac, resolveComposerDispatchMode, type ActiveTurnComposerAction } from './dispatch.ts';
@@ -20,12 +21,26 @@ export const STOP_PENDING_MAX_MS = 10_000;
 // The action that takes Stop's place ignores clicks this long, so repeat Stop clicks can't send.
 export const STOP_LANDED_CLICK_GUARD_MS = 500;
 
+/** Where the person stands in the questions Sprout waits on. */
+export interface PendingActionState {
+  readonly questionIndex: number;
+  readonly isLastQuestion: boolean;
+  readonly canAdvance: boolean;
+  readonly isResponding: boolean;
+  readonly isComplete: boolean;
+}
+
 export interface ComposerPrimaryActionsProps {
   /** Controls that always sit right before the primary button. */
   readonly children?: ReactNode;
   readonly canOperateThread: boolean;
   readonly isRunning: boolean;
   readonly canInterrupt: boolean;
+  /** Sprout waits on answers: the button goes to the next question, or submits them. */
+  readonly pendingAction?: PendingActionState | null;
+  readonly onPreviousPendingQuestion?: () => void;
+  /** Sprout waits on a yes to its plan: words in the box send it back with them as the change asked for. */
+  readonly planChanges?: boolean;
   /** The turn a Stop is for: a pending Stop resets when another turn starts. */
   readonly runId?: string | null;
   readonly followUpBehavior?: ActiveTurnComposerAction;
@@ -40,6 +55,12 @@ export interface ComposerPrimaryActionsProps {
   /** The click, and whether it asked for the other way. */
   readonly onSubmitMessage?: (event: MouseEvent<HTMLButtonElement>, alternate: boolean) => void;
   readonly onInterrupt: () => void;
+}
+
+export function pendingPrimaryActionLabel(input: { readonly isLastQuestion: boolean; readonly isResponding: boolean; readonly questionIndex: number }): string {
+  if (input.isResponding) return 'Submitting...';
+  if (!input.isLastQuestion) return 'Next question';
+  return input.questionIndex > 0 ? 'Submit answers' : 'Submit answer';
 }
 
 const preventPointerFocus: PointerEventHandler<HTMLElement> = (event) => {
@@ -107,6 +128,9 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   canOperateThread,
   isRunning,
   canInterrupt,
+  pendingAction = null,
+  onPreviousPendingQuestion,
+  planChanges = false,
   runId = null,
   followUpBehavior = 'queue',
   isSendBusy,
@@ -128,6 +152,35 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
 
   const renderStopGenerationButton = () => <StopGenerationButton key="interrupt" stopPhase={stopPhase} canOperateThread={canOperateThread} preserveComposerFocusOnPointerDown={preserveComposerFocusOnPointerDown} onStopRequested={() => setStopPhase('pending')} onInterrupt={onInterrupt} />;
 
+  if (pendingAction) {
+    return (
+      <div className="flex items-center justify-end gap-2">
+        {pendingAction.questionIndex > 0 ? (
+          <Button size="sm" variant="outline" {...pointerFocusProps} onClick={onPreviousPendingQuestion} disabled={pendingAction.isResponding}>
+            Previous
+          </Button>
+        ) : null}
+        {children}
+        <button
+          type="button"
+          className="h-8 cursor-pointer rounded-pill bg-accent px-4 font-medium text-on-accent text-s shadow-bevel transition-colors duration-150 hover:bg-accent-hover disabled:pointer-events-none disabled:bg-hover disabled:text-faint disabled:shadow-none sm:h-7"
+          {...pointerFocusProps}
+          onClick={(event) => {
+            if (stopPhase === 'landed') {
+              event.preventDefault();
+              return;
+            }
+            onSubmitMessage?.(event, false);
+          }}
+          disabled={!canOperateThread || pendingAction.isResponding || (pendingAction.isLastQuestion ? !pendingAction.isComplete : !pendingAction.canAdvance)}
+        >
+          {pendingPrimaryActionLabel(pendingAction)}
+        </button>
+        {canInterrupt || stopPhase === 'pending' || stopPhase === 'timedOut' ? renderStopGenerationButton() : null}
+      </div>
+    );
+  }
+
   if ((canInterrupt || stopPhase === 'pending' || stopPhase === 'timedOut') && !hasSendableContent && !isEditingQueuedMessage) {
     return (
       <>
@@ -138,7 +191,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   }
 
   const showResume = canResume && !hasSendableContent && !isEditingQueuedMessage;
-  const submitLabel = showResume ? 'Resume conversation' : isEditingQueuedMessage ? 'Update queued message' : mode === 'queue' ? 'Queue message' : mode === 'now' ? 'Send now' : 'Submit message';
+  const submitLabel = showResume ? 'Resume conversation' : planChanges && hasSendableContent ? 'Request changes to the plan' : isEditingQueuedMessage ? 'Update queued message' : mode === 'queue' ? 'Queue message' : mode === 'now' ? 'Send now' : 'Submit message';
   const submitStatus = sendDisabledReason ?? (isSendBusy ? (isEditingQueuedMessage ? 'Updating queued message' : 'Submitting message') : null);
   const modifier = isMac() ? '⌘' : 'Ctrl';
   const dispatchTooltip = alternateAction === 'queue' ? `Click to send now, ${modifier}-click to queue` : `Click to queue, ${modifier}-click to send now`;

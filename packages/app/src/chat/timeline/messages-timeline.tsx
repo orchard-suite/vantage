@@ -20,7 +20,7 @@ import { ContextCompactionRow } from './compaction-row.tsx';
 import { FreshSessionRow, ResumedRow, TurnMovedRow } from './lifecycle-rows.tsx';
 import { HeldActCtx, HeldActRow, type OnAct } from './held-act-row.tsx';
 import { deriveTimelineRows, keepUnchangedRows, type TimelineRow } from './rows.ts';
-import { AskRow } from './stand-in-rows.tsx';
+import { AskRow } from './ask-rows.tsx';
 import { deriveThreadNow } from './status-line.logic.ts';
 import { ThreadNow } from './status-line.tsx';
 import { readTimelinePosition } from './timeline-scroll-anchoring.ts';
