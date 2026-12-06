@@ -15,6 +15,7 @@
   --color-raise: var(--raise);
   --color-sunken: var(--sunken);
   --color-well: var(--well);
+  --color-message: var(--message);
   --color-hover: var(--hover);
   --color-press: var(--press);
   --color-ink: var(--ink);

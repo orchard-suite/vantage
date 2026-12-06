@@ -1,0 +1,128 @@
+// upstream: t3code timeline.folds@67bcb9f534a8b47e70216b15a085c615296f94b3
+/**
+ * Which finished turns fold, and what each fold hides. A turn that ended
+ * keeps its last reply in view and folds what led to it behind one row
+ * that says how long it took. A turn that failed stays whole, and so does
+ * one the person stopped, until a newer turn starts.
+ */
+import type { Conversation, Entry } from '../state/conversation.ts';
+import { formatDuration } from './timestamp-format.ts';
+import { selectRetainedTurnFoldAssistantIds, type TurnFoldReplyEntry } from './turn-fold-replies.ts';
+
+/** One turn's rows, in the order they happened. */
+export interface TurnGroup {
+  readonly turn: string;
+  readonly entries: readonly Entry[];
+}
+
+export interface TurnFold {
+  readonly turn: string;
+  /** The turn's first row: the fold's row goes before it. */
+  readonly anchorEntryId: string;
+  /** When the turn started. */
+  readonly at: string;
+  /** The rows out of view while the fold is closed. */
+  readonly hiddenEntryIds: ReadonlySet<string>;
+  readonly label: string;
+}
+
+const isBlank = (text: string): boolean => text.trim() === '';
+
+/**
+ * Each turn's rows under it. A message ends the turn before it, and a
+ * compaction joins the turn it happened in: the one running, or the one
+ * about to say its first word.
+ */
+export function groupEntriesByTurn(entries: readonly Entry[]): TurnGroup[] {
+  const groups: { turn: string; entries: Entry[] }[] = [];
+  const byTurn = new Map<string, { turn: string; entries: Entry[] }>();
+  let current: { turn: string; entries: Entry[] } | null = null;
+  let ahead: Entry[] = [];
+  for (const entry of entries) {
+    if (entry.kind === 'message') {
+      current = null;
+      ahead = [];
+      continue;
+    }
+    if (entry.kind === 'compacted') {
+      if (current) current.entries.push(entry);
+      else ahead.push(entry);
+      continue;
+    }
+    let group = byTurn.get(entry.turn);
+    if (!group) {
+      group = { turn: entry.turn, entries: ahead };
+      ahead = [];
+      byTurn.set(entry.turn, group);
+      groups.push(group);
+    }
+    group.entries.push(entry);
+    current = group;
+  }
+  return groups;
+}
+
+/** The last thing a turn said, if it said anything. */
+export function terminalReplyIndex(group: TurnGroup): number {
+  return group.entries.findLastIndex((entry) => entry.kind === 'text' && !isBlank(entry.text));
+}
+
+function replyEntry(entry: Entry): TurnFoldReplyEntry[] {
+  switch (entry.kind) {
+    case 'text':
+      return isBlank(entry.text) ? [] : [{ kind: 'assistant', id: entry.id, text: entry.text }];
+    case 'thinking':
+      return [{ kind: 'reasoning' }];
+    case 'ask':
+      return [{ kind: entry.answer === undefined ? 'interactive-pause' : 'question-answer' }];
+    default:
+      return [{ kind: 'work' }];
+  }
+}
+
+/** The fold of each finished turn that has something to fold, by the id of the turn's first row. */
+export function deriveTurnFolds(conversation: Pick<Conversation, 'turns'>, groups: readonly TurnGroup[]): ReadonlyMap<string, TurnFold> {
+  const turns = new Map(conversation.turns.map((turn) => [turn.id, turn] as const));
+  const latest = conversation.turns[conversation.turns.length - 1];
+  const folds = new Map<string, TurnFold>();
+  for (const group of groups) {
+    const turn = turns.get(group.turn);
+    const ended = turn?.ended;
+    const first = group.entries[0];
+    if (!turn || !ended || !first) continue;
+    // What failed stays in view with what led to it.
+    if (ended.outcome === 'failed') continue;
+    // A stopped turn stays itemized only until a newer turn starts.
+    if (ended.outcome === 'stopped' && latest?.id === turn.id) continue;
+
+    const terminalIndex = terminalReplyIndex(group);
+    const lastKept = terminalIndex >= 0 ? terminalIndex : group.entries.length;
+    // Folded dividers lose their place in the turn, so only the latest stays visible.
+    const visibleCompactionId = group.entries.findLast((entry) => entry.kind === 'compacted')?.id;
+    const retained = selectRetainedTurnFoldAssistantIds(group.entries.flatMap(replyEntry));
+    const hiddenEntryIds = new Set<string>();
+    let hidesWork = false;
+    for (const [index, entry] of group.entries.entries()) {
+      if (index === terminalIndex) continue;
+      const isCompaction = entry.kind === 'compacted';
+      const isFoldableTrailingActivity = entry.kind === 'tool' && entry.ended !== undefined && !entry.ended.error;
+      if (!isCompaction && index > lastKept && !isFoldableTrailingActivity) continue;
+      // A question and its answer stay where they were asked.
+      if (entry.id === visibleCompactionId || retained.has(entry.id) || entry.kind === 'ask') continue;
+      hiddenEntryIds.add(entry.id);
+      // A reply with nothing in it draws no row, so it is nothing to fold.
+      hidesWork ||= !isCompaction && !(entry.kind === 'text' && isBlank(entry.text));
+    }
+    if (!hidesWork) continue;
+
+    const duration = formatDuration(ended.ms);
+    folds.set(first.id, {
+      turn: turn.id,
+      anchorEntryId: first.id,
+      at: turn.startedAt,
+      hiddenEntryIds,
+      label: ended.outcome === 'stopped' ? `You stopped after ${duration}` : `Worked for ${duration}`,
+    });
+  }
+  return folds;
+}

@@ -1,0 +1,31 @@
+// upstream: t3code timeline.messages@67bcb9f534a8b47e70216b15a085c615296f94b3
+/**
+ * What Sprout answered. The reply that ends a turn carries a copy button
+ * and the time the turn ended, shown while the pointer or the focus is on
+ * it, and always on a touch screen. A reply the person cut short says so.
+ * Its row is a `group/assistant`.
+ */
+import { memo } from 'react';
+import { MessageCopyButton } from './message-copy-button.tsx';
+import { MessageAuthorHeading, MessageTimestamp } from './row-parts.tsx';
+import type { AssistantMessageRow as AssistantMessageRowData } from './rows.ts';
+
+export const AssistantMessageRow = memo(function AssistantMessageRow({ row }: { readonly row: AssistantMessageRowData }) {
+  return (
+    <div className="relative min-w-0 px-1 py-0.5">
+      <MessageAuthorHeading>Sprout</MessageAuthorHeading>
+      <div className="whitespace-pre-wrap break-words text-ink" data-assistant-message-text="true" data-streaming={row.streaming ? 'true' : undefined}>
+        {row.text}
+      </div>
+      {row.showMeta ? (
+        <div className="mt-1.5 flex items-center gap-2 text-s tabular-nums">
+          {row.stopped ? <span className="rounded-pill border border-line px-1.5 py-0.5 font-mono text-muted text-xs">Stopped</span> : null}
+          <div className="flex items-center gap-2 opacity-0 transition-opacity duration-(--d-2) pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/assistant:opacity-100">
+            <MessageCopyButton text={row.text} variant="ghost" />
+            <MessageTimestamp at={row.at} />
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+});

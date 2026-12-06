@@ -1,0 +1,180 @@
+import { describe, expect, test } from 'bun:test';
+import type { EventBody } from '../../../../hub/src/sprout/contract.ts';
+import { conversationOf } from '../testing/stream.ts';
+import type { PendingSend } from '../thread/chat-view.logic.ts';
+import { deriveTimelineRows, keepUnchangedRows, LIVE_ACTIVITY_ROW_ID, WORKING_ROW_ID, type TimelineRow } from './rows.ts';
+
+const TOKENS = { input: 10, output: 20, cacheRead: 0, cacheWrite: 0 };
+const sent = (id: string, text: string): EventBody[] => [{ kind: 'sent', id, text }, { kind: 'turn.started', turn: `t${id.slice(1)}`, model: 'harbor-large' }, { kind: 'state', state: 'working' }];
+const ended = (turn: string, ms: number, outcome: 'done' | 'stopped' | 'failed' = 'done', error?: string): EventBody[] => [
+  { kind: 'turn.ended', turn, outcome, model: 'harbor-large', tokens: TOKENS, costUsd: 0.01, ms, ...(error ? { error } : {}) },
+  { kind: 'state', state: outcome === 'failed' ? 'failed' : 'done' },
+];
+const text = (turn: string, block: number, delta: string): EventBody => ({ kind: 'text', turn, block, delta });
+const tool = (turn: string, call: string, error = false): EventBody[] => [
+  { kind: 'tool.started', turn, call, name: 'vantage_read', input: {} },
+  { kind: 'tool.ended', call, output: 'ok', error },
+];
+const ids = (rows: readonly TimelineRow[]): string[] => rows.map((row) => row.id);
+const rowsOf = (bodies: readonly EventBody[], expandedTurns?: ReadonlySet<string>): TimelineRow[] => deriveTimelineRows({ conversation: conversationOf(bodies), ...(expandedTurns ? { expandedTurns } : {}) });
+const pendingSend = (key: string, words: string): PendingSend => ({ key, text: words, conversation: 'c1', known: new Set() });
+
+const SUMMARY = 'Moved the till, the counter, and the kitchen onto one row, plus the stock room since it no longer crosses a line, each with a note; the slip printer was already in place, and the context view is now redrawn with the new order.';
+
+describe('the rows of a conversation', () => {
+  test('nothing said yet is no rows, and a conversation not read yet is none either', () => {
+    expect(deriveTimelineRows({ conversation: undefined })).toEqual([]);
+    expect(rowsOf([])).toEqual([]);
+  });
+
+  test('a turn at work heads its rows with how long it has worked, and shows what arrives in order', () => {
+    const rows = rowsOf([...sent('m1', 'Draw the shop'), { kind: 'thinking', turn: 't1', block: 0, delta: 'Three parts.' }, ...tool('t1', 'c1'), text('t1', 1, 'Here is the ')]);
+    expect(rows.map((row) => row.kind)).toEqual(['message', 'working', 'reasoning', 'work', 'message']);
+    expect(rows[1]).toMatchObject({ id: WORKING_ROW_ID, since: '2026-01-05T09:00:02.000Z' });
+    expect(rows[4]).toMatchObject({ role: 'assistant', text: 'Here is the ', streaming: true, showMeta: false });
+  });
+
+  test('folds settled-turn commentary and work behind a Worked-for row', () => {
+    const bodies = [...sent('m1', 'Build it'), text('t1', 0, 'Looking around first.'), ...tool('t1', 'c1'), text('t1', 1, 'Done'), ...ended('t1', 22_000)];
+    const collapsed = rowsOf(bodies);
+    expect(ids(collapsed)).toEqual(['m1', 'turn-fold:t1', 't1:1']);
+    expect(collapsed[1]).toMatchObject({ kind: 'turn-fold', turn: 't1', expanded: false, label: 'Worked for 22s', at: '2026-01-05T09:00:02.000Z' });
+    expect(collapsed[2]).toMatchObject({ role: 'assistant', showMeta: true, streaming: false, stopped: false });
+
+    const expanded = rowsOf(bodies, new Set(['t1']));
+    expect(ids(expanded)).toEqual(['m1', 'turn-fold:t1', 't1:0', 'c1', 't1:1']);
+    expect(expanded[1]).toMatchObject({ kind: 'turn-fold', expanded: true });
+  });
+
+  test('a turn with only its answer has nothing to fold', () => {
+    expect(ids(rowsOf([...sent('m1', 'Hello'), text('t1', 0, 'Hello.'), ...ended('t1', 900)]))).toEqual(['m1', 't1:0']);
+  });
+
+  test('keeps the answer before a short sign-off', () => {
+    const rows = rowsOf([...sent('m1', 'Tidy the shop'), ...tool('t1', 'c1'), text('t1', 0, SUMMARY), { kind: 'thinking', turn: 't1', block: 1, delta: 'Saving.' }, text('t1', 2, 'Saved the shop.'), ...ended('t1', 8_000)]);
+    expect(ids(rows)).toEqual(['m1', 'turn-fold:t1', 't1:0', 't1:2']);
+    // Only the turn's last reply carries the time and the copy button.
+    expect(rows.flatMap((row) => (row.kind === 'message' && row.role === 'assistant' ? [row.showMeta] : []))).toEqual([false, true]);
+  });
+
+  test('keeps the previous turn folded while a newly sent message awaits its turn', () => {
+    const before = conversationOf([...sent('m1', 'Build it'), ...tool('t1', 'c1'), text('t1', 0, 'Done'), ...ended('t1', 22_000)]);
+    const awaiting = deriveTimelineRows({ conversation: before, pending: [pendingSend('send-1', 'yooo')] });
+    expect(ids(awaiting)).toEqual(['m1', 'turn-fold:t1', 't1:0', 'send-1']);
+    expect(awaiting[3]).toMatchObject({ role: 'user', delivery: 'sending', at: null });
+
+    const started = deriveTimelineRows({ conversation: conversationOf(sent('m2', 'yooo'), before) });
+    expect(ids(started)).toEqual(['m1', 'turn-fold:t1', 't1:0', 'm2', WORKING_ROW_ID, LIVE_ACTIVITY_ROW_ID]);
+    expect(started[2]).toMatchObject({ showMeta: true });
+    expect(started[started.length - 1]).toMatchObject({ kind: 'thinking' });
+  });
+
+  test('does not show Thinking once the turn has ended or its reply is streaming', () => {
+    const asked = sent('m1', 'Take over the queue');
+    expect(rowsOf(asked).at(-1)?.kind).toBe('thinking');
+    expect(rowsOf([...asked, ...ended('t1', 500)]).some((row) => row.kind === 'thinking' || row.kind === 'working')).toBe(false);
+
+    const streaming = rowsOf([...asked, text('t1', 0, 'Here is the first paragraph of the answer')]);
+    expect(streaming.at(-1)?.id).toBe('t1:0');
+    expect(streaming.some((row) => row.kind === 'thinking')).toBe(false);
+  });
+
+  test('a running tool, a thought arriving, and a question waiting each show the work themselves', () => {
+    const asked = sent('m1', 'Draw the shop');
+    const running: EventBody = { kind: 'tool.started', turn: 't1', call: 'c1', name: 'vantage_read', input: {} };
+    expect(rowsOf([...asked, running]).some((row) => row.kind === 'thinking')).toBe(false);
+    expect(rowsOf([...asked, ...tool('t1', 'c1')]).at(-1)?.kind).toBe('thinking');
+    expect(rowsOf([...asked, { kind: 'thinking', turn: 't1', block: 0, delta: 'Hm.' }]).at(-1)).toMatchObject({ kind: 'reasoning', live: true });
+    const ask: EventBody = { kind: 'ask', ask: 'a1', turn: 't1', body: { kind: 'plan', plan: 'Draw it.' } };
+    expect(rowsOf([...asked, ask]).at(-1)?.kind).toBe('ask');
+    expect(rowsOf([...asked, ask, { kind: 'ask.answered', ask: 'a1', answer: { allow: true } }]).at(-1)?.kind).toBe('thinking');
+  });
+
+  test('a message whose turn has not started still says Sprout is at work', () => {
+    const rows = rowsOf([{ kind: 'sent', id: 'm1', text: 'Draw the shop' }, { kind: 'state', state: 'working' }]);
+    expect(ids(rows)).toEqual(['m1', WORKING_ROW_ID]);
+    expect(rows[1]).toMatchObject({ since: null });
+  });
+
+  test('folds a stopped turn once a newer turn has run after it', () => {
+    const stopped = [...sent('m1', 'Build it'), ...tool('t1', 'c1'), ...ended('t1', 4_000, 'stopped')];
+    // While it is the newest turn, what it did stays in view.
+    expect(ids(rowsOf(stopped))).toEqual(['m1', 'c1']);
+
+    const rows = rowsOf([...stopped, ...sent('m2', 'Try again'), ...tool('t2', 'c2'), text('t2', 0, 'Built.'), ...ended('t2', 4_000)]);
+    expect(rows.flatMap((row) => (row.kind === 'turn-fold' ? [row.turn] : []))).toEqual(['t1', 't2']);
+    expect(rows.some((row) => row.id === 'c1')).toBe(false);
+    expect(rows.find((row) => row.id === 'turn-fold:t1')).toMatchObject({ label: 'You stopped after 4s' });
+  });
+
+  test('a reply the person stopped says so while it is in view', () => {
+    const rows = rowsOf([...sent('m1', 'Build it'), text('t1', 0, 'Here is the first'), ...ended('t1', 1_200, 'stopped')]);
+    expect(rows.at(-1)).toMatchObject({ role: 'assistant', showMeta: true, stopped: true });
+  });
+
+  test('keeps answered questions in their own row outside turn folds', () => {
+    const rows = rowsOf([
+      ...sent('m1', 'Draw the shop'),
+      ...tool('t1', 'c1'),
+      text('t1', 0, 'The till could sit on either side.'),
+      { kind: 'ask', ask: 'a1', turn: 't1', body: { kind: 'question', questions: [{ question: 'Which side?', header: 'Side', options: [], multiSelect: false }] } },
+      { kind: 'ask.answered', ask: 'a1', answer: { answers: { 'Which side?': 'Right' } } },
+      ...tool('t1', 'c2'),
+      text('t1', 1, 'Drawn with the till on the right.'),
+      ...ended('t1', 30_000),
+    ]);
+    // The reply the question followed stays with it.
+    expect(ids(rows)).toEqual(['m1', 'turn-fold:t1', 't1:0', 'a1', 't1:1']);
+  });
+
+  test('a failed turn stays whole and says why under what led to it', () => {
+    const rows = rowsOf([...sent('m1', 'Draw the shop'), text('t1', 0, 'Reading the shop.'), ...tool('t1', 'c1', true), ...ended('t1', 300, 'failed', 'The model did not answer.')]);
+    expect(ids(rows)).toEqual(['m1', 't1:0', 'c1', 'failure:t1']);
+    expect(rows.at(-1)).toMatchObject({ kind: 'failure', text: 'The model did not answer.' });
+    // The next turn takes the failure's words away.
+    expect(rowsOf([...sent('m1', 'Draw'), ...ended('t1', 300, 'failed', 'No.'), ...sent('m2', 'Again')]).some((row) => row.kind === 'failure')).toBe(false);
+  });
+
+  test('a compaction joins the turn it happened in, and the latest one stays in view when the turn folds', () => {
+    const rows = rowsOf([
+      ...sent('m1', 'Carry on'),
+      { kind: 'compacted', trigger: 'auto', before: 182_400, after: 24_000 },
+      ...tool('t1', 'c1'),
+      { kind: 'compacted', trigger: 'auto', before: 150_000 },
+      text('t1', 0, 'Done.'),
+      ...ended('t1', 61_000),
+    ]);
+    expect(rows.map((row) => row.kind)).toEqual(['message', 'turn-fold', 'context-compaction', 'message']);
+    expect(rows[2]).toMatchObject({ label: 'Context compacted', tokens: null });
+    const open = rowsOf([{ kind: 'compacted', trigger: 'manual', before: 182_400, after: 24_000 }]);
+    expect(open).toMatchObject([{ kind: 'context-compaction', label: 'You compacted the context 182.4K → 24K tokens', tokens: { before: '182.4K', after: '24K' } }]);
+  });
+
+  test('a reply that ended with nothing in it says nothing', () => {
+    expect(ids(rowsOf([...sent('m1', 'Hello'), text('t1', 0, '  \n'), ...ended('t1', 200)]))).toEqual(['m1']);
+  });
+
+  test("the person's messages in a row read as one group, in the order they will be taken", () => {
+    const conversation = conversationOf([...sent('m1', 'Draw the shop'), { kind: 'queued', id: 'q1', text: 'And the till' }, { kind: 'queued', id: 'q2', text: 'And the kitchen' }]);
+    const rows = deriveTimelineRows({ conversation, pending: [pendingSend('send-1', 'And the stock room')] });
+    const mine = rows.flatMap((row) => (row.kind === 'message' && row.role === 'user' ? [[row.id, row.delivery, row.groupedWithPrevious, row.groupedWithNext]] : []));
+    expect(mine).toEqual([
+      ['m1', 'sent', false, false],
+      ['q1', 'waiting', false, true],
+      ['q2', 'waiting', true, true],
+      ['send-1', 'sending', true, false],
+    ]);
+  });
+});
+
+test('a row that says what it said before is the row it was, so only what changed draws again', () => {
+  const bodies = [...sent('m1', 'Build it'), { kind: 'compacted', trigger: 'auto', before: 182_400, after: 24_000 } as const, text('t1', 0, 'Looking around first.'), ...tool('t1', 'c1'), text('t1', 1, 'Here ')];
+  const conversation = conversationOf(bodies);
+  const before = deriveTimelineRows({ conversation });
+  const held = new Map(before.map((row) => [row.id, row] as const));
+  const after = keepUnchangedRows(held, deriveTimelineRows({ conversation: conversationOf([text('t1', 1, 'it is.')], conversation) }));
+  expect(ids(after)).toEqual(ids(before));
+  // Only the answer still arriving is a new row.
+  expect(after.map((row, index) => row === before[index])).toEqual(before.map((row) => row.id !== 't1:1'));
+  expect(after.at(-1)).toMatchObject({ text: 'Here it is.' });
+});

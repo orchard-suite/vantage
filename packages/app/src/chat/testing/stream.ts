@@ -5,6 +5,7 @@
  */
 import type { ConversationEvent, EventBody } from '../../../../hub/src/sprout/contract.ts';
 import { STREAM_EVENT } from '../../../../hub/src/sprout/contract.ts';
+import { emptyConversation, fold, type Conversation } from '../state/conversation.ts';
 import { Conversations, type Source } from '../state/store.ts';
 
 export class FakeSource implements Source {
@@ -71,4 +72,9 @@ export function fakeConversations(): { readonly conversations: Conversations; re
 /** Events in order from a place, each a second after the last. */
 export function events(bodies: readonly EventBody[], from = 1): ConversationEvent[] {
   return bodies.map((b, i) => ({ ...b, seq: from + i, at: new Date(Date.UTC(2026, 0, 5, 9, 0, from + i)).toISOString() }) as ConversationEvent);
+}
+
+/** The conversation after these events, in order, on top of what it already held. */
+export function conversationOf(bodies: readonly EventBody[], from: Conversation = emptyConversation()): Conversation {
+  return events(bodies, from.seq + 1).reduce(fold, from);
 }

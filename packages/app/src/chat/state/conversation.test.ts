@@ -1,10 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import type { EventBody } from '../../../../hub/src/sprout/contract.ts';
-import { events } from '../testing/stream.ts';
-import { emptyConversation, fold, lastFailure, openTurn, type Conversation } from './conversation.ts';
+import { conversationOf as run, events } from '../testing/stream.ts';
+import { emptyConversation, fold, lastFailure, openTurn } from './conversation.ts';
 
 const TOKENS = { input: 10, output: 20, cacheRead: 0, cacheWrite: 0 };
-const run = (bodies: readonly EventBody[], from: Conversation = emptyConversation()): Conversation => events(bodies, from.seq + 1).reduce(fold, from);
 
 describe('a conversation folded from its events', () => {
   test('a message, an answer in parts, and a tool call read in the order they happened', () => {

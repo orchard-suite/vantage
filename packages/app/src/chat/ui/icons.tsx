@@ -28,3 +28,7 @@ export const UpDownIcon = glyph('updown');
 export const ErrorIcon = glyph('error');
 export const WarningIcon = glyph('warn');
 export const InfoIcon = glyph('info');
+export const RefreshIcon = glyph('refresh');
+export const ShrinkIcon = glyph('shrink');
+export const BackgroundIcon = glyph('layers');
+export const BellIcon = glyph('bell');

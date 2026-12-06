@@ -7,9 +7,9 @@
  * hub's stream and knows nothing of the address bar: its host says which
  * conversation is shown and is told when another one should be.
  *
- * The rows and the message box are plain stand-ins. The find bar, the side
- * panel, questions, and the banners over the message box belong to the
- * features that build them.
+ * The message box is a plain stand-in. The find bar, the side panel,
+ * questions, and the banners over the message box belong to the features
+ * that build them.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -19,6 +19,9 @@ import { observeResize } from '../lib/observe-resize.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { deleteConversation, renameConversation, sendOn, startConversation } from '../state/api.ts';
 import { conversations, useConversation, type Conversations } from '../state/store.ts';
+import { MessagesTimeline, type MessagesTimelineHandle } from '../timeline/messages-timeline.tsx';
+import { syncPhase } from '../timeline/status-line.logic.ts';
+import { ThreadSyncStatus } from '../timeline/status-line.tsx';
 import { Button } from '../ui/button.tsx';
 import { AlertDialog, AlertDialogClose, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogPopup, AlertDialogTitle } from '../ui/dialog.tsx';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '../ui/small.tsx';
@@ -28,7 +31,6 @@ import { messageIds, resolveNewChatState, unsettledSends, type PendingSend } fro
 import { NewChatHeadline } from './new-chat-headline.tsx';
 import { MOBILE_COMPOSER_VIEW_TRANSITION_NAME, MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME, runMobileComposerTransition } from './new-chat-transition.ts';
 import { PlainMessageBox } from './plain-message-box.tsx';
-import { PlainTimeline, type PlainTimelineHandle } from './plain-timeline.tsx';
 import { ScrollToEndButton } from './timeline-overlays.tsx';
 import { useDraftHeroLayoutTransition } from './use-new-chat-layout-transition.ts';
 
@@ -88,7 +90,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   const [motion] = useState(layoutMotion);
   const [phone] = useState(() => (typeof window === 'undefined' ? false : (window.matchMedia?.('(max-width: 639px)').matches ?? false)));
   const sends = useRef(0);
-  const timeline = useRef<PlainTimelineHandle>(null);
+  const timeline = useRef<MessagesTimelineHandle>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const deleteAskedFrom = useRef<HTMLElement | null>(null);
@@ -97,6 +99,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   const setText = (k: string, value: string): void => setDrafts((d) => ({ ...d, [k]: value }));
   const unsettled = unsettledSends(pending, shown, conversation);
   const closed = held?.stream === 'closed';
+  const sync = syncPhase(held?.stream);
   const isWorking = conversation?.state === 'working';
   const hasTimelineEntries = (conversation ? conversation.entries.length + conversation.queue.length : 0) + unsettled.length > 0;
   const isNewChatState = resolveNewChatState({
@@ -216,7 +219,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
           </Empty>
         ) : (
           <>
-            <PlainTimeline ref={timeline} conversationId={shown} conversation={conversation} pending={unsettled} loading={held?.loading ?? false} endInset={isNewChatState ? 0 : overlayHeight} hideEmpty={isNewChatState} onIsAtEndChange={setAtEnd} />
+            <MessagesTimeline ref={timeline} conversationId={shown} conversation={conversation} pending={unsettled} loading={held?.loading ?? false} endInset={isNewChatState ? 0 : overlayHeight} hideEmpty={isNewChatState} onIsAtEndChange={setAtEnd} />
             {!atEnd && !isNewChatState ? <ScrollToEndButton bottom={overlayHeight + 4} onScrollToEnd={() => timeline.current?.scrollToEnd()} /> : null}
             <div data-chat-composer-overlay="true" data-new-chat={isNewChatState ? 'true' : undefined} className={isNewChatState ? HERO : DOCKED}>
               <div ref={transitionGroupRef} className="chat-lane w-full">
@@ -229,11 +232,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
                     </div>
                   ) : null}
                   <div ref={composerAnchorRef} className={isNewChatState ? 'relative z-10' : 'relative z-10 bg-panel'} style={phone ? { viewTransitionName: MOBILE_COMPOSER_VIEW_TRANSITION_NAME } : undefined}>
-                    {held?.stream === 'lost' ? (
-                      <p className="m-0 pb-1.5 text-center font-sans text-s text-muted" role="status">
-                        The connection dropped. Trying again.
-                      </p>
-                    ) : null}
+                    {sync === null ? null : <ThreadSyncStatus phase={sync} />}
                     <PlainMessageBox ref={box} value={text} onChange={(value) => setText(key, value)} onSend={send} onStop={stop} working={isWorking} blocked={blocked} roomy={isNewChatState} />
                   </div>
                 </div>

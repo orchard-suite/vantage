@@ -1,0 +1,172 @@
+// upstream: t3code timeline.messages@67bcb9f534a8b47e70216b15a085c615296f94b3
+/**
+ * The conversation as the rows the timeline draws, in order: what the
+ * person said, what Sprout answered, what it did on the way, and the rows
+ * that stand for a state: a turn at work, a turn folded, a turn that
+ * failed. The rules live here and the drawing in the components, so a row
+ * is plain data a test can read.
+ */
+import { lastFailure, openTurn, type Conversation, type Entry, type EntryOf } from '../state/conversation.ts';
+import type { PendingSend } from '../thread/chat-view.logic.ts';
+import { compactionLine, type CompactionLine } from './compaction.ts';
+import { deriveTurnFolds, groupEntriesByTurn, terminalReplyIndex, type TurnFold } from './turn-folds.ts';
+
+/** Where a message of the person's stands: in the conversation, waiting for the turn before it, or on its way to the hub. */
+export type Delivery = 'sent' | 'waiting' | 'sending';
+
+export type TimelineRow =
+  | {
+      readonly kind: 'message';
+      readonly role: 'user';
+      readonly id: string;
+      readonly text: string;
+      /** When it was sent; a message on its way has no time yet. */
+      readonly at: string | null;
+      readonly delivery: Delivery;
+      /** The person's own message sits right before or after: the two read as one group. */
+      readonly groupedWithPrevious: boolean;
+      readonly groupedWithNext: boolean;
+    }
+  | {
+      readonly kind: 'message';
+      readonly role: 'assistant';
+      readonly id: string;
+      readonly text: string;
+      /** When it began, or when its turn ended once it carries the turn's time. */
+      readonly at: string;
+      /** Its words are still arriving. */
+      readonly streaming: boolean;
+      /** The turn's last reply, once the turn has ended: it carries the time and the copy button. */
+      readonly showMeta: boolean;
+      /** The person stopped the turn this reply ends. */
+      readonly stopped: boolean;
+    }
+  | { readonly kind: 'reasoning'; readonly id: string; readonly text: string; readonly live: boolean }
+  | { readonly kind: 'work'; readonly id: string; readonly entry: EntryOf<'tool'> }
+  | { readonly kind: 'ask'; readonly id: string; readonly entry: EntryOf<'ask'> }
+  | { readonly kind: 'turn-fold'; readonly id: string; readonly turn: string; readonly at: string; readonly label: string; readonly expanded: boolean }
+  | ({ readonly kind: 'context-compaction'; readonly id: string; readonly at: string } & CompactionLine)
+  /** The head of the turn at work: where its fold will be once it ends. */
+  | { readonly kind: 'working'; readonly id: string; readonly since: string | null }
+  /** Sprout is at work and nothing on the page shows it: no reply arriving, no tool running. */
+  | { readonly kind: 'thinking'; readonly id: string }
+  | { readonly kind: 'failure'; readonly id: string; readonly text: string };
+
+export type TimelineRowOf<K extends TimelineRow['kind']> = Extract<TimelineRow, { readonly kind: K }>;
+export type UserMessageRow = Extract<TimelineRow, { readonly role: 'user' }>;
+export type AssistantMessageRow = Extract<TimelineRow, { readonly role: 'assistant' }>;
+
+export const WORKING_ROW_ID = 'working-indicator-row';
+export const LIVE_ACTIVITY_ROW_ID = 'live-activity-row';
+
+export interface TimelineRowsInput {
+  readonly conversation: Conversation | undefined;
+  /** Sends the hub has not shown yet. */
+  readonly pending?: readonly PendingSend[];
+  /** The folded turns the reader opened. */
+  readonly expandedTurns?: ReadonlySet<string>;
+}
+
+const isOwnUserMessage = (row: TimelineRow | undefined): row is UserMessageRow => row?.kind === 'message' && row.role === 'user';
+
+const userRow = (id: string, text: string, at: string | null, delivery: Delivery): UserMessageRow => ({ kind: 'message', role: 'user', id, text, at, delivery, groupedWithPrevious: false, groupedWithNext: false });
+
+export function deriveTimelineRows({ conversation, pending = [], expandedTurns }: TimelineRowsInput): TimelineRow[] {
+  const rows: TimelineRow[] = [];
+  if (conversation) {
+    const { entries } = conversation;
+    const groups = groupEntriesByTurn(entries);
+    const folds = deriveTurnFolds(conversation, groups);
+    const foldOf = new Map<string, TurnFold>();
+    for (const fold of folds.values()) for (const id of fold.hiddenEntryIds) foldOf.set(id, fold);
+    const turns = new Map(conversation.turns.map((turn) => [turn.id, turn] as const));
+    const terminalReplyIds = new Set(groups.flatMap((group) => group.entries[terminalReplyIndex(group)]?.id ?? []));
+    const last = entries[entries.length - 1];
+    const working = conversation.state === 'working';
+    const active = working ? openTurn(conversation) : undefined;
+    const activeAnchorId = active ? groups.find((group) => group.turn === active.id)?.entries[0]?.id : undefined;
+    const workingRow: TimelineRow = { kind: 'working', id: WORKING_ROW_ID, since: active?.startedAt ?? null };
+
+    const rowOf = (entry: Entry): TimelineRow | null => {
+      switch (entry.kind) {
+        case 'message':
+          return userRow(entry.id, entry.text, entry.at, 'sent');
+        case 'text': {
+          const ended = turns.get(entry.turn)?.ended;
+          // A reply that ended with nothing in it says nothing.
+          if (ended && entry.text.trim() === '') return null;
+          const showMeta = ended !== undefined && terminalReplyIds.has(entry.id);
+          return { kind: 'message', role: 'assistant', id: entry.id, text: entry.text, at: (showMeta ? ended?.at : undefined) ?? entry.at, streaming: !ended && entry === last, showMeta, stopped: showMeta && ended?.outcome === 'stopped' };
+        }
+        case 'thinking':
+          return { kind: 'reasoning', id: entry.id, text: entry.text, live: !turns.get(entry.turn)?.ended && entry === last };
+        case 'tool':
+          return { kind: 'work', id: entry.id, entry };
+        case 'ask':
+          return { kind: 'ask', id: entry.id, entry };
+        case 'compacted':
+          return { kind: 'context-compaction', id: entry.id, at: entry.at, ...compactionLine(entry) };
+      }
+    };
+
+    for (const entry of entries) {
+      if (entry.id === activeAnchorId) rows.push(workingRow);
+      const fold = folds.get(entry.id);
+      if (fold) rows.push({ kind: 'turn-fold', id: `turn-fold:${fold.turn}`, turn: fold.turn, at: fold.at, label: fold.label, expanded: expandedTurns?.has(fold.turn) ?? false });
+      const hiddenBy = foldOf.get(entry.id);
+      if (hiddenBy && !expandedTurns?.has(hiddenBy.turn)) continue;
+      const row = rowOf(entry);
+      if (row) rows.push(row);
+    }
+
+    // A turn that has shown nothing yet, or a message its turn has not started on, still says Sprout is at work.
+    if (working && activeAnchorId === undefined && (active !== undefined || last === undefined || last.kind === 'message')) rows.push(workingRow);
+    if (active && !activityShows(last, active.id)) rows.push({ kind: 'thinking', id: LIVE_ACTIVITY_ROW_ID });
+
+    const failure = lastFailure(conversation);
+    if (failure !== undefined) rows.push({ kind: 'failure', id: `failure:${conversation.turns[conversation.turns.length - 1]?.id ?? ''}`, text: failure });
+    for (const queued of conversation.queue) rows.push(userRow(queued.id, queued.text, queued.at, 'waiting'));
+  }
+  for (const send of pending) rows.push(userRow(send.key, send.text, null, 'sending'));
+
+  return rows.map((row, index) => {
+    if (!isOwnUserMessage(row)) return row;
+    const groupedWithNext = isOwnUserMessage(rows[index + 1]);
+    const groupedWithPrevious = isOwnUserMessage(rows[index - 1]);
+    return groupedWithNext || groupedWithPrevious ? { ...row, groupedWithNext, groupedWithPrevious } : row;
+  });
+}
+
+/** Whether the turn's newest row already shows Sprout at work: a reply or a thought arriving, a tool running, a question waiting. */
+function activityShows(last: Entry | undefined, turn: string): boolean {
+  if (!last) return false;
+  if (last.kind === 'text' || last.kind === 'thinking') return last.turn === turn;
+  if (last.kind === 'tool') return last.ended === undefined;
+  if (last.kind === 'ask') return last.answer === undefined;
+  return false;
+}
+
+const isRecord = (value: unknown): value is object => typeof value === 'object' && value !== null;
+
+function sameFields(a: object, b: object, same: (x: unknown, y: unknown) => boolean): boolean {
+  const mine = Object.entries(a);
+  const theirs = new Map<string, unknown>(Object.entries(b));
+  return mine.length === theirs.size && mine.every(([key, value]) => theirs.has(key) && same(value, theirs.get(key)));
+}
+
+/** Two rows that say the same thing: every field equal, a field that is a small record equal field by field. */
+function sameRow(a: TimelineRow, b: TimelineRow): boolean {
+  return sameFields(a, b, (x, y) => x === y || (isRecord(x) && isRecord(y) && sameFields(x, y, Object.is)));
+}
+
+/**
+ * The new rows, each one the row it was before when nothing about it
+ * changed, so a row that did not change is not drawn again while an
+ * answer arrives under it.
+ */
+export function keepUnchangedRows(before: ReadonlyMap<string, TimelineRow>, rows: readonly TimelineRow[]): TimelineRow[] {
+  return rows.map((row) => {
+    const was = before.get(row.id);
+    return was !== undefined && sameRow(was, row) ? was : row;
+  });
+}

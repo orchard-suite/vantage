@@ -1,0 +1,73 @@
+// upstream: t3code timeline.messages@67bcb9f534a8b47e70216b15a085c615296f94b3
+/**
+ * What the person said: a bubble at the right. Its time and a copy button
+ * show under it while the pointer or the focus is on it, and always on a
+ * touch screen. A long message folds to a few lines. A message that waits
+ * for the turn before it, or is still on its way to the hub, says so.
+ */
+import { memo, useState } from 'react';
+import { Button } from '../ui/button.tsx';
+import { cn } from '../ui/cn.ts';
+import { MessageCopyButton } from './message-copy-button.tsx';
+import { MessageAuthorHeading, MessageTimestamp } from './row-parts.tsx';
+import type { Delivery, UserMessageRow as UserMessageRowData } from './rows.ts';
+import { useTallEnoughToFold } from './use-tall-enough-to-fold.ts';
+
+const ACTIONS_REVEAL = 'items-center text-s tabular-nums opacity-0 transition-opacity duration-(--d-2) pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100';
+
+const DELIVERY_NOTE: Readonly<Record<Delivery, string | null>> = { sent: null, waiting: 'Waiting', sending: 'Sending' };
+
+/** The words as the person typed them, never as markup. A message twice the fold's height shows its first lines. */
+const MessageBody = memo(function MessageBody({ text }: { readonly text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const hasBody = text.trim().length > 0;
+  const { ref, tallEnough } = useTallEnoughToFold(hasBody);
+  const collapsed = tallEnough && !expanded;
+  return (
+    <div>
+      {hasBody ? (
+        <div className={cn('relative', collapsed && 'max-h-44 overflow-hidden mask-b-from-[calc(100%-1.75rem)]')} data-user-message-body="true" data-user-message-collapsed={collapsed ? 'true' : 'false'} data-user-message-collapsible={tallEnough ? 'true' : 'false'}>
+          <div ref={ref} className="whitespace-pre-wrap break-words">
+            {text}
+          </div>
+        </div>
+      ) : null}
+      {tallEnough ? (
+        <div className="mt-1.5 flex items-center justify-end gap-2" data-user-message-footer="true">
+          <Button type="button" size="xs" variant="ghost-muted" aria-expanded={expanded} data-scroll-anchor-ignore onClick={() => setExpanded((value) => !value)} className="-ml-1">
+            {expanded ? 'Show less' : 'Show full message'}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+});
+
+export const UserMessageRow = memo(function UserMessageRow({ row }: { readonly row: UserMessageRowData }) {
+  const note = DELIVERY_NOTE[row.delivery];
+  // With another of the person's messages right under it and room at its side, the actions sit beside the bubble.
+  const floatActions = row.groupedWithNext;
+  const actions = (
+    <div className={cn('flex items-center justify-end gap-x-2 gap-y-0.5', floatActions ? 'flex-wrap' : 'shrink-0')}>
+      {row.at === null ? null : <MessageTimestamp at={row.at} />}
+      <div className={cn('flex items-center gap-0.5', floatActions && 'flex-wrap justify-end')}>
+        <MessageCopyButton text={row.text} variant="ghost" />
+      </div>
+    </div>
+  );
+  return (
+    <div className="group @container flex flex-col items-end gap-1">
+      <div className={cn('relative min-w-0 max-w-[80%] rounded-xl bg-message p-3 text-ink', row.groupedWithPrevious && 'rounded-tr-s', row.groupedWithNext && 'rounded-br-s')} data-user-message-bubble="">
+        <MessageAuthorHeading>You</MessageAuthorHeading>
+        <MessageBody text={row.text} />
+        {floatActions ? <div className={cn('absolute end-full top-1/2 me-2 hidden w-max max-w-[calc(20cqw-0.5rem)] -translate-y-1/2 pointer-fine:@min-[37rem]:flex', ACTIONS_REVEAL)}>{actions}</div> : null}
+      </div>
+      {note === null ? null : (
+        <p className="m-0 pe-1 text-muted text-s" data-user-message-delivery={row.delivery}>
+          {note}
+        </p>
+      )}
+      <div className={cn('flex w-full max-w-[80%] justify-end pe-1', floatActions && 'pointer-fine:@min-[37rem]:hidden', ACTIONS_REVEAL)}>{actions}</div>
+    </div>
+  );
+});
