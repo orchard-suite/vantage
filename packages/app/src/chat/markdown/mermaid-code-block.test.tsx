@@ -81,4 +81,19 @@ describe('a mermaid block in an answer', () => {
     expect(drawing.innerHTML).not.toContain('onerror=');
     expect(drawing.innerHTML).not.toContain('href');
   });
+
+  test('sets a label written between dollar marks as math', async () => {
+    // The test DOM lays nothing out, so the formula's measured size is stood in: the renderer leaves a label with no size as its source.
+    const measure = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      return this.localName === 'math' ? new DOMRect(0, 0, 24, 18) : measure.call(this);
+    };
+    const { container } = await renderLoading(<ChatMarkdown text={'```mermaid\nflowchart LR\n  A["$$x^2$$"] --> B[Sum]\n```'} />);
+    const drawing = await drawn(container).finally(() => {
+      Element.prototype.getBoundingClientRect = measure;
+    });
+    expect(drawing.querySelector('math msup')).not.toBeNull();
+    expect(drawing.textContent).not.toContain('$$');
+    expect(drawing.querySelector('a, img, image, script, style, annotation')).toBeNull();
+  });
 });

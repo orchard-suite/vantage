@@ -9,7 +9,7 @@ import type { Element, Root } from 'hast';
 import { toHtml } from 'hast-util-to-html';
 import { markdownHast } from './markdown-hast.ts';
 
-const html = (markdown: string, breaks = false): string => toHtml(markdownHast(markdown, { breaks }));
+const html = (markdown: string, breaks = false): string => toHtml(markdownHast(markdown, { breaks, math: false }));
 
 const CASES: ReadonlyArray<readonly [markdown: string, html: string]> = [
   [
@@ -74,13 +74,13 @@ describe('markdownHast', () => {
         visit(child);
       }
     };
-    visit(markdownHast(markdown, { breaks: false }));
+    visit(markdownHast(markdown, { breaks: false, math: false }));
     expect(slices).toEqual(['```sh\nls\n```', '~~~\n> quoted\n> ~~~', '```\n  open']);
   });
 
   test('reads Windows line ends as it reads the others', () => {
     const markdown = 'one\r\n\r\n```sh\r\nls\r\n```\r\n\r\ntwo';
-    const pre = markdownHast(markdown, { breaks: false }).children[1];
+    const pre = markdownHast(markdown, { breaks: false, math: false }).children[1];
     expect(markdown.slice(pre?.position?.start.offset, pre?.position?.end.offset)).toBe('```sh\r\nls\r\n```');
   });
 });

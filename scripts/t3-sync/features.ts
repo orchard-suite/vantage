@@ -57,7 +57,7 @@ export const FEATURES: readonly Feature[] = [
     ['timeline.files', 'A file the agent read or changed, with its lines highlighted', ['FileReadResult*', 'FileToolResult*', 'useFileReadHighlighting*'], NO_SHELL],
   ]),
   ...area('Markdown', [
-    ['markdown.render', 'Answers read as formatted text while they stream', ['ChatMarkdown.tsx', 'markdownRenderer*', 'markdownHast.logic*', 'markdownFragments*', 'markdownIslands*', 'markdownStreamBlocks*', 'markdownTextDirection*', 'markdownChipPunctuation*', 'markdownActionFailure*', 'MarkdownDetails*', 'markdown/markdownText*', 'markdown/wordsHast*', 'markdown/wordsWasm*', 'textDirection*', 'markdownFrontmatter*']],
+    ['markdown.render', 'Answers read as formatted text while they stream', ['ChatMarkdown.tsx', 'markdownRenderer*', 'markdownHast.logic*', 'markdownFragments*', 'markdownIslands*', 'markdownStreamBlocks*', 'markdownTextDirection*', 'markdownChipPunctuation*', 'markdownActionFailure*', 'MarkdownDetails*', 'markdown/markdownText*', 'markdown/wordsHast*', 'markdown/wordsWasm*', 'textDirection*', 'markdownFrontmatter*', 'markdownMath*', 'micromark-extension-llm-math*']],
     ['markdown.code', 'Code blocks with colour, a language, and copy', ['MarkdownCodeBlock*', 'HighlightedCodeLines*', 'HighlightedTokens*', 'syntaxHighlighting*', 'incrementalHighlighting*', 'lruCache*']],
     ['markdown.mermaid', 'A mermaid block draws as a diagram', ['MarkdownMermaidCodeBlock*', 'MermaidDiagram*']],
     ['markdown.tables', 'Tables, with copy as a picture', ['MarkdownTable*', 'tablePng*']],

@@ -13,7 +13,9 @@ import { BASE_UI } from './testing/base-ui.ts';
 const MARKDOWN = ['markdown-it', 'hast-util-to-jsx-runtime', 'hast-util-to-html', 'html-url-attributes', 'property-information', 'shiki/core', 'shiki/engine/javascript', 'shiki/langs'];
 /** What draws a mermaid block: the renderer, one part per kind of diagram, and the guard its picture passes through. */
 const DIAGRAMS = ['pele/lazy', 'dompurify'];
-const SHIPS = new Set(['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', '@tanstack/react-query', 'class-variance-authority', 'tailwind-merge', ...BASE_UI, ...MARKDOWN, ...DIAGRAMS]);
+/** What sets a formula in type. Its styles and fonts are files the build serves beside the app. */
+const MATH = ['katex'];
+const SHIPS = new Set(['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', '@tanstack/react-query', 'class-variance-authority', 'tailwind-merge', ...BASE_UI, ...MARKDOWN, ...DIAGRAMS, ...MATH]);
 const ENTRY = resolve(import.meta.dir, 'main.tsx');
 
 /** Every module the entry reaches, each with the packages it imports. */

@@ -3,7 +3,8 @@
  * An answer's Markdown as a tree of elements. The parser is markdown-it,
  * the one the hub's pages are written with, so an answer and a page read
  * one dialect: CommonMark with tables, strikethrough, task lists, alerts
- * (`> [!NOTE]`), and bare web addresses as links. HTML written in an
+ * (`> [!NOTE]`), and bare web addresses as links, and with math: a formula
+ * is an element of its own that carries its source. HTML written in an
  * answer is shown as its text and never run. A Windows path keeps its
  * backslashes: `C:\Users\me\.config` reads as it is written.
  *
@@ -18,14 +19,18 @@ import type Token from 'markdown-it/lib/token.mjs';
 import { rehypeChipPunctuation } from './chip-punctuation.ts';
 import { rehypeHeadingIds } from './fragments.ts';
 import { rehypeTextDirection } from './markdown-text-direction.ts';
+import { isClosedMathFence, markdownMath, mathElement } from './math.logic.ts';
 import { markStandaloneImages } from './media.logic.ts';
 
 export interface MarkdownHastOptions {
   /** A line break inside a paragraph breaks the line, as a person's own message reads. */
   readonly breaks: boolean;
+  /** `$…$`, `\(…\)`, `$$…$$`, `\[…\]`, and a `math` code block are formulas. */
+  readonly math: boolean;
 }
 
-let shared: MarkdownIt | undefined;
+/** One parser for each way of reading formulas. */
+const parsers: { plain?: MarkdownIt; math?: MarkdownIt } = {};
 
 /** A Windows drive path, from its colon to the end of the word, is the path's own letters: no backslash in it escapes, and nothing in it is markup. */
 function drivePath(state: StateInline, silent: boolean): boolean {
@@ -46,9 +51,10 @@ function drivePath(state: StateInline, silent: boolean): boolean {
 /** The parser's own test of an address: false for one that runs a script. */
 let followable: (url: string) => boolean = () => false;
 
-function parser(): MarkdownIt {
-  if (shared) return shared;
-  shared = new MarkdownIt({ html: false, linkify: true, typographer: false });
+function parser(math: boolean): MarkdownIt {
+  const kept = math ? parsers.math : parsers.plain;
+  if (kept) return kept;
+  const shared = new MarkdownIt({ html: false, linkify: true, typographer: false });
   // Every link is read as a link, so one the browser must not follow is drawn as its words, not as its source. Its address is dropped where the tree is built.
   followable = shared.validateLink.bind(shared);
   shared.validateLink = () => true;
@@ -61,6 +67,8 @@ function parser(): MarkdownIt {
     },
   });
   shared.inline.ruler.after('text', 'drive_path', drivePath);
+  if (math) shared.use(markdownMath);
+  parsers[math ? 'math' : 'plain'] = shared;
   return shared;
 }
 
@@ -138,7 +146,17 @@ function leaf(token: Token, source: string, lines: Lines, options: MarkdownHastO
       return [element('br'), text('\n')];
     case 'code_inline':
       return [element('code', { dataInlineCode: '' }, [text(token.content)])];
-    case 'fence':
+    case 'math_inline':
+      return [mathElement(token.content, false)];
+    case 'math_display':
+    case 'math_block':
+      return [mathElement(token.content, true)];
+    case 'fence': {
+      // A closed fence of math is a formula; one still being written is its source.
+      const last = (token.map?.[1] ?? 0) - 1;
+      const closed = options.math && last > (token.map?.[0] ?? 0) && isClosedMathFence(token.info, token.markup, source.slice(lines.starts[last], lines.ends[last]));
+      return closed && token.content.trim() ? [mathElement(token.content.trim(), true)] : [codeBlock(token, source, lines)];
+    }
     case 'code_block':
       return [codeBlock(token, source, lines)];
     case 'hr':
@@ -241,7 +259,7 @@ function refine(nodes: readonly ElementContent[]): void {
 
 /** The tree an answer's Markdown draws as. */
 export function markdownHast(source: string, options: MarkdownHastOptions): Root {
-  const children = content(parser().parse(source, {}), source, linesOf(source), options);
+  const children = content(parser(options.math).parse(source, {}), source, linesOf(source), options);
   refine(children);
   const tree: Root = { type: 'root', children };
   markStandaloneImages(tree);
@@ -251,5 +269,5 @@ export function markdownHast(source: string, options: MarkdownHastOptions): Root
   return tree;
 }
 
-/** The tree with nothing switched on: what a test reads a block's shape from. */
-export const markdownTree = (source: string): Root => markdownHast(source, { breaks: false });
+/** The tree with nothing switched on, formulas too unless asked for: what a test reads a block's shape from. */
+export const markdownTree = (source: string, options: { readonly math?: boolean } = {}): Root => markdownHast(source, { breaks: false, math: options.math === true });

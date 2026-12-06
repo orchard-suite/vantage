@@ -4,7 +4,8 @@
  * kept, so a block that is finished is never read again while the rest
  * streams in: only the last block changes. Most of an answer is plain HTML
  * the browser builds on its own; a link, a code block, a table, a picture,
- * and an alert are the parts React draws, because each one does something.
+ * a formula, and an alert are the parts React draws, because each one does
+ * something.
  * A fence of Markdown can show its source or how that source reads.
  * A copy of a selection puts its Markdown on the clipboard.
  */
@@ -28,6 +29,7 @@ import { hastHasText, hastPlainTextDeep, plainHastText } from './hast.logic.ts';
 import { renderHastWithIslands, withProperties, type MarkdownIslandOptions } from './islands.ts';
 import type { MarkdownHastOptions } from './markdown-hast.ts';
 import { isInlineMediaAddress } from './media.logic.ts';
+import { MarkdownMath } from './math.tsx';
 import { MarkdownLinkContext, MarkdownMedia } from './media.tsx';
 import { MarkdownMermaidCodeBlock } from './mermaid-code-block.tsx';
 import { createMarkdownRenderer } from './renderer.ts';
@@ -134,6 +136,14 @@ function MarkdownImage({ node, src, alt, title }: Props<'img'>) {
   return <MarkdownMedia src={typeof src === 'string' ? src : ''} alt={alt ?? ''} title={title} standalone={node?.properties.dataStandalone === true} origin={hubOrigin()} />;
 }
 
+/** A formula is a span that carries its TeX; every other span is as it is written. */
+function MarkdownSpan({ node, children, ...props }: Props<'span'>) {
+  const kind = node?.properties.dataMarkdownMath;
+  if (kind !== 'inline' && kind !== 'display') return <span {...props}>{children}</span>;
+  const tex = node?.children[0];
+  return <MarkdownMath {...props} tex={tex?.type === 'text' ? tex.value : ''} display={kind === 'display'} />;
+}
+
 function MarkdownBlockquote({ node: _node, children, ...props }: Props<'blockquote'>) {
   const alertKind = String((props as Record<string, unknown>)['data-alert'] ?? '');
   const alert = ALERT_PRESENTATIONS[alertKind];
@@ -226,6 +236,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
   blockquote: MarkdownBlockquote,
   table: MarkdownTableIsland,
   pre: MarkdownPre,
+  span: MarkdownSpan,
 } satisfies Partial<Components>;
 
 /** Which elements need their component, and what a plain element's component would have added. */
@@ -241,6 +252,8 @@ const ISLAND_OPTIONS: MarkdownIslandOptions = {
         return true;
       case 'blockquote':
         return ALERT_PRESENTATIONS[String(node.properties.dataAlert ?? '')] !== undefined;
+      case 'span':
+        return node.properties.dataMarkdownMath !== undefined;
       default:
         return false;
     }
@@ -269,7 +282,7 @@ const renderers = new Map<boolean, Renderer>();
 function markdownRenderer(breaks: boolean): Renderer {
   let renderer = renderers.get(breaks);
   if (!renderer) {
-    const markdown: MarkdownHastOptions = { breaks };
+    const markdown: MarkdownHastOptions = { breaks, math: true };
     renderer = createMarkdownRenderer({ markdown, components: CHAT_MARKDOWN_COMPONENTS, urlTransform: safeUrl });
     renderers.set(breaks, renderer);
   }
