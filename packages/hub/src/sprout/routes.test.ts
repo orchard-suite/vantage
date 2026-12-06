@@ -3,7 +3,8 @@ import { createLive } from '../live.ts';
 import { pageModel, testApp } from '../testing.ts';
 import { VIEW_AS_COOKIE } from '../auth/view-as.ts';
 import { createHubApp } from '../web/app.ts';
-import { parseEvent, SPROUT_API, type ConversationEvent, type ConversationSummary } from './contract.ts';
+import { parseEvent, SPROUT_API, SPROUT_PAGE, type ConversationEvent, type ConversationSummary } from './contract.ts';
+import { PAGE_HEADER } from '../web/app-paths.ts';
 import type { Control, SproutEngine } from './engine.ts';
 import { append, CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './store.ts';
 
@@ -203,6 +204,25 @@ describe("Sprout's routes", () => {
     expect((await h.call(ANA, SPROUT_API, 'DELETE', {})).body).toEqual({ deleted: 1 });
     expect((await h.call(ANA, SPROUT_API)).body['conversations']).toEqual([]);
     expect(((await h.call(BEN, SPROUT_API)).body['conversations'] as unknown[]).length).toBe(1);
+    await h.t.ctx.db.close();
+  });
+
+  test("Sprout's page is the new chat at its address and one conversation at its id, for its owner alone", async () => {
+    const h = await hub();
+    const c = await h.open(ANA);
+    await h.call(ANA, `${SPROUT_API}/${c.id}`, 'PATCH', { title: 'Draw the shop' });
+    const fresh = await pageModel({ app: h.app }, SPROUT_PAGE, ANA, 'sprout');
+    expect(fresh.title).toBe('Sprout');
+    expect(fresh.view).toEqual({ kind: 'sprout', configured: true });
+    const open = await pageModel({ app: h.app }, `${SPROUT_PAGE}/${c.id}`, ANA, 'sprout');
+    expect(open.title).toBe('Draw the shop');
+    expect(open.view.conversation).toMatchObject({ id: c.id, title: 'Draw the shop', state: 'done' });
+    const asked = { [PAGE_HEADER]: '1' };
+    expect((await h.app.request(`${SPROUT_PAGE}/${c.id}`, { headers: { ...BEN, ...asked } })).status).toBe(404);
+    expect((await h.app.request(SPROUT_PAGE, { headers: asked })).status).toBe(401);
+    const off = await hub({});
+    expect((await pageModel({ app: off.app }, SPROUT_PAGE, ANA, 'sprout')).view.configured).toBe(false);
+    await off.t.ctx.db.close();
     await h.t.ctx.db.close();
   });
 

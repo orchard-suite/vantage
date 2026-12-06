@@ -1,0 +1,216 @@
+import { withDom } from '../testing/dom.ts';
+import { describe, expect, test } from 'bun:test';
+import { fireEvent, render } from '@testing-library/react';
+import type { ConversationSummary, Send } from '../../../../hub/src/sprout/contract.ts';
+import { page, settle } from '../testing/page.ts';
+import { events, fakeConversations } from '../testing/stream.ts';
+import { ToastProvider } from '../ui/toast.tsx';
+import { ChatView, type ChatApi } from './chat-view.tsx';
+
+withDom();
+
+/** Longer than a frame: what a store was sent is drawn by then. */
+const FRAME = 40;
+
+const summary = (over: Partial<ConversationSummary> = {}): ConversationSummary => ({ id: 'c1', title: '', state: 'done', model: 'harbor-large', mode: 'default', createdAt: '2026-01-05T09:00:00.000Z', updatedAt: '2026-01-05T09:00:00.000Z', seq: 0, ...over });
+
+interface Hub extends ChatApi {
+  readonly calls: string[];
+  /** Set to refuse the next send with these words. */
+  refuse: string | null;
+  /** Holds every send until released. */
+  hold: (() => void) | null;
+}
+
+function hub(): Hub {
+  const calls: string[] = [];
+  let made = 0;
+  const h: Hub = {
+    calls,
+    refuse: null,
+    hold: null,
+    start: async () => {
+      calls.push('start');
+      return summary({ id: `c${++made}` });
+    },
+    send: async (id: string, what: Send) => {
+      calls.push(`${what.type} ${id}${what.type === 'send' ? ` ${what.text}` : ''}`);
+      if (h.hold === null && h.refuse === null) return { id: 'm1' };
+      await new Promise<void>((release) => (h.hold = release));
+      if (h.refuse !== null) throw new Error(h.refuse);
+      return { id: 'm1' };
+    },
+    rename: async (id: string, title: string) => void calls.push(`rename ${id} ${title}`),
+    remove: async (id: string) => void calls.push(`remove ${id}`),
+  };
+  return h;
+}
+
+function mount(over: { id?: string | null; summary?: ConversationSummary; configured?: boolean } = {}) {
+  const f = fakeConversations();
+  const h = hub();
+  const moves: string[] = [];
+  let id = over.id ?? null;
+  const draw = () => (
+    <ToastProvider>
+      <ChatView
+        conversationId={id}
+        summary={over.summary}
+        configured={over.configured ?? true}
+        onOpen={(made) => {
+          moves.push(`open ${made.id}`);
+          id = made.id;
+          view.rerender(draw());
+        }}
+        onNew={() => {
+          moves.push('new');
+          id = null;
+          view.rerender(draw());
+        }}
+        api={h}
+        from={f.conversations}
+      />
+    </ToastProvider>
+  );
+  const view = render(draw());
+  return {
+    f,
+    h,
+    moves,
+    show: (next: string | null) => {
+      id = next;
+      view.rerender(draw());
+    },
+  };
+}
+
+const box = (): HTMLTextAreaElement => page().getByRole('textbox', { name: 'Message Sprout' }) as HTMLTextAreaElement;
+const type = (words: string): void => void fireEvent.change(box(), { target: { value: words } });
+const isNewChat = (): boolean => document.querySelector('[data-chat-composer-overlay]')?.getAttribute('data-new-chat') === 'true';
+
+describe('the chat page', () => {
+  test('the new chat is a heading over the message box, and it opens no stream', () => {
+    const { f } = mount();
+    expect(page().getByRole('heading', { name: 'What should we work on?' })).not.toBeNull();
+    expect(page().getByRole('heading', { name: 'New conversation' })).not.toBeNull();
+    expect(isNewChat()).toBe(true);
+    expect(f.sources).toHaveLength(0);
+    expect((page().getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  test('the first message starts a conversation, docks the box at once, and shows the words until the hub does', async () => {
+    const { f, h, moves } = mount();
+    h.hold = () => undefined;
+    type('Draw the shop');
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    // At once: the words are in the conversation, the box is empty and docked.
+    expect(isNewChat()).toBe(false);
+    expect(box().value).toBe('');
+    expect(page().getByText('Draw the shop')).not.toBeNull();
+    expect(page().getByText('Sending')).not.toBeNull();
+    await settle();
+    expect(h.calls).toEqual(['start', 'send c1 Draw the shop']);
+    expect(moves).toEqual(['open c1']);
+    expect(isNewChat()).toBe(false);
+    expect(f.sources.map((s) => s.url)).toEqual(['/api/sprout/conversations/c1/events']);
+
+    f.last().opens();
+    f.last().sends(...events([{ kind: 'sent', id: 'm1', text: 'Draw the shop' }, { kind: 'state', state: 'working' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }, { kind: 'text', turn: 't1', block: 0, delta: 'Drawing it now.' }]));
+    await settle(FRAME);
+    expect(page().getAllByText('Draw the shop')).toHaveLength(1);
+    expect(page().queryByText('Sending')).toBeNull();
+    expect(page().getByText('Drawing it now.')).not.toBeNull();
+
+    // While the turn runs, an empty box offers Stop.
+    fireEvent.click(page().getByRole('button', { name: 'Stop' }));
+    await settle();
+    expect(h.calls.at(-1)).toBe('stop c1');
+  });
+
+  test.each([false, true])('a refused send leaves the conversation and gives the words back, unless others were typed meanwhile (%p)', async (typedMeanwhile) => {
+    const { h } = mount({ id: 'c1', summary: summary({ seq: 0 }) });
+    h.refuse = 'Slow down: too many messages.';
+    type('Draw the shop');
+    fireEvent.click(page().getByRole('button', { name: 'Send' }));
+    await settle();
+    expect(page().getByText('Sending')).not.toBeNull();
+    if (typedMeanwhile) type('And the dock');
+    h.hold?.();
+    await settle();
+    expect(page().queryByText('Sending')).toBeNull();
+    expect(box().value).toBe(typedMeanwhile ? 'And the dock' : 'Draw the shop');
+    expect(page().getByText('The message was not sent')).not.toBeNull();
+    expect(page().getByText('Slow down: too many messages.')).not.toBeNull();
+  });
+
+  test('a conversation draws from its stream, and going back to one draws it at once', async () => {
+    const { f, show } = mount({ id: 'c1' });
+    f.last().sends(...events([{ kind: 'titled', title: 'The shop' }, { kind: 'sent', id: 'm1', text: 'Draw the shop' }, { kind: 'text', turn: 't1', block: 0, delta: 'Here it is.' }]));
+    await settle(FRAME);
+    expect(page().getByRole('button', { name: 'Conversation actions for The shop' })).not.toBeNull();
+    expect(page().getByText('Here it is.')).not.toBeNull();
+    expect(isNewChat()).toBe(false);
+
+    show('c2');
+    expect(page().queryByText('Here it is.')).toBeNull();
+    show('c1');
+    expect(page().getByText('Here it is.')).not.toBeNull();
+    expect(f.sources.at(-1)?.url).toBe('/api/sprout/conversations/c1/events?after=3');
+  });
+
+  test('a turn that fails says why under what was asked, and a delete called off hands the keyboard back to the title', async () => {
+    const { f } = mount({ id: 'c1' });
+    f.last().sends(
+      ...events([
+        { kind: 'titled', title: 'The shop' },
+        { kind: 'sent', id: 'm1', text: 'Draw the shop' },
+        { kind: 'turn.started', turn: 't1', model: 'harbor-large' },
+        { kind: 'turn.ended', turn: 't1', outcome: 'failed', model: 'harbor-large', tokens: { input: 1, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 1, error: 'The model did not answer.' },
+      ]),
+    );
+    await settle(FRAME);
+    expect(page().getByRole('alert').textContent).toBe('The model did not answer.');
+
+    fireEvent.click(page().getByRole('button', { name: 'Conversation actions for The shop' }));
+    await settle();
+    fireEvent.click(page().getByRole('menuitem', { name: 'Delete' }));
+    await settle(FRAME);
+    fireEvent.click(page().getByRole('button', { name: 'Cancel' }));
+    await settle(FRAME);
+    expect(document.activeElement).toBe(page().getByRole('button', { name: 'Conversation actions for The shop' }));
+  });
+
+  test('a conversation the hub refuses says so and offers a new one', async () => {
+    const { f, moves } = mount({ id: 'gone' });
+    f.last().refuses();
+    await settle(FRAME);
+    expect(page().getByText('This conversation is not here')).not.toBeNull();
+    expect(page().queryByRole('textbox', { name: 'Message Sprout' })).toBeNull();
+    fireEvent.click(page().getByRole('button', { name: 'New conversation' }));
+    expect(moves).toEqual(['new']);
+    expect(page().getByRole('heading', { name: 'What should we work on?' })).not.toBeNull();
+  });
+
+  test('deleting asks first, then removes the conversation and opens the new chat', async () => {
+    const { f, h, moves } = mount({ id: 'c1' });
+    f.last().sends(...events([{ kind: 'titled', title: 'The shop' }, { kind: 'sent', id: 'm1', text: 'Draw the shop' }]));
+    await settle(FRAME);
+    fireEvent.click(page().getByRole('button', { name: 'Conversation actions for The shop' }));
+    await settle();
+    fireEvent.click(page().getByRole('menuitem', { name: 'Delete' }));
+    await settle();
+    expect(page().getByRole('alertdialog')).not.toBeNull();
+    expect(h.calls).toEqual([]);
+    fireEvent.click(page().getByRole('button', { name: 'Delete' }));
+    await settle();
+    expect(h.calls).toEqual(['remove c1']);
+    expect(moves).toEqual(['new']);
+  });
+
+  test('a hub with no model says so in the box and sends nothing', () => {
+    const { h } = mount({ configured: false });
+    expect(box().disabled).toBe(true);
+    expect(box().placeholder).toMatch(/no model/);
+    expect(h.calls).toEqual([]);
+  });
+});

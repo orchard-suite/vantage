@@ -1589,8 +1589,11 @@ export interface IndexTarget {
   chat and the server share (`packages/hub/src/sprout/contract.ts`): a
   reader that opens late or comes back reads every event after the place
   it holds (the SSE id, or `after`), then the live ones, nothing doubled
-  or lost. A version Sprout saves names the conversation that asked for
-  it. A person deletes one conversation or all of theirs; the daily
+  or lost. Sprout has a page of its own, `/sprout`, which opens on a new
+  chat, and each conversation has an address, `/sprout/<id>`, that only
+  its person opens; the page reads that stream and stays in place as the
+  person moves between conversations. A version Sprout saves names the
+  conversation that asked for it. A person deletes one conversation or all of theirs; the daily
   clean-up deletes what is untouched longer than an admin keeps (90 days
   unless set, `/api/sprout/retention`). Sprout runs on the organization's
   one key (`AI_KEY_KIND` `key` through `AI_BASE_URL`), or a Claude

@@ -129,6 +129,17 @@ export const STREAM_EVENT = 'sprout';
 /** Where a conversation's parts live, from the hub's root. */
 export const SPROUT_API = '/api/sprout/conversations';
 
+/** Sprout's page: the new chat at this address, and a conversation at its id under it. */
+export const SPROUT_PAGE = '/sprout';
+
+/** What Sprout's page answers under the frame. */
+export interface SproutView {
+  /** Whether the hub holds a model credential; with none the page says so and sends nothing. */
+  readonly configured: boolean;
+  /** The conversation at this address; the new chat has none. */
+  readonly conversation?: ConversationSummary;
+}
+
 const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'sent',
   'queued',
