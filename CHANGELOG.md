@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.219.0](https://github.com/orchard-suite/vantage/compare/v4.218.0...v4.219.0) (2026-12-06)
+
+### Features
+
+* **vantage:** answers draw diagrams and media ([3745f93](https://github.com/orchard-suite/vantage/commit/3745f932b6d0bb7083f9c02195db689e45fd732d))
+
 ## [4.218.0](https://github.com/orchard-suite/vantage/compare/v4.217.0...v4.218.0) (2026-12-06)
 
 ### Features
