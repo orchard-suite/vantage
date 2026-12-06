@@ -23,13 +23,15 @@ import { randomId } from '../crypto.ts';
 import { maybe } from '../db/db.ts';
 import type { EngineLoad } from '../metrics.ts';
 import { conversationTools } from './tools.ts';
+import { readPrefs } from '../prefs/repo.ts';
 import { allowance, left, refusal } from '../revise/limits.ts';
 import type { Answer, ConversationMode } from './contract.ts';
 import { currentKey } from '../ai-key.ts';
 import { credentialEnv, processEnv, sproutConfigured, WARM_MS } from './credential.ts';
-import { sproutInstructions } from './instructions.ts';
+import { sproutInstructions, withPlace, zoneOf } from './instructions.ts';
 import { sproutPrincipal } from './principal.ts';
-import { ConversationRun, type Session, type StartSession } from './run.ts';
+import { ConversationRun } from './run.ts';
+import type { Session, StartSession } from './session.ts';
 import { claimTurn, endTurnMark, tellWaiting } from './slots.ts';
 import { conversationById, dropWaiting, releaseLease, renewLeases, SPROUT_WORK_CHANNEL } from './store.ts';
 import { transcriptStore } from './transcripts.ts';
@@ -133,12 +135,15 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
     const row = await conversationById(ctx.db, id);
     const p = row ? await sproutPrincipal(ctx.db, row.user_id, id) : undefined;
     if (!row || !p) return undefined;
-    const name = await maybe<{ name: string }>(ctx.db, 'select coalesce(display_name, subject) as name from users where id = $1', [row.user_id]);
+    const who = await maybe<{ name: string; email: string | null; admin: boolean }>(ctx.db, 'select coalesce(display_name, subject) as name, email, is_admin as admin from users where id = $1', [row.user_id]);
+    // Read as the session opens: a new session follows what the person wrote since, and an open one keeps what it began with.
+    const prefs = await readPrefs(ctx.db, row.user_id);
     const run = new ConversationRun(
       {
         ctx,
         door: (held) => conversationTools(ctx, p, id, held),
-        person: name?.name ?? 'a person',
+        person: { name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, standing: prefs['sprout.instructions'] },
+        words: (text, from) => withPlace(text, new Date(), zoneOf(prefs['time.zone'], ctx.config.TIME_ZONE, from.zone), from.page),
         start,
         runner,
         idleMs: WARM_MS[ctx.config.SPROUT_WARM],

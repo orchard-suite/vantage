@@ -4,7 +4,7 @@
  * in place of the real process.
  */
 import type { PermissionResult, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
-import type { Session, SessionOptions, StartSession } from './run.ts';
+import type { Session, SessionOptions, StartSession } from './session.ts';
 
 export const TEST_SESSION = 'ses_test';
 export const TEST_MODEL = 'claude-test';

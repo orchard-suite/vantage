@@ -17,6 +17,9 @@ export function knownZone(name: string): boolean {
   }
 }
 
+/** The longest standing instructions a person keeps for their Sprout, in characters. */
+export const STANDING_MAX = 4000;
+
 export const PREFS = {
   /** The Spaces panel beside the rail: open, or folded away. */
   'spaces.open': { schema: z.boolean(), fallback: true },
@@ -57,14 +60,27 @@ export const PREFS = {
   'keys.hints': { schema: z.boolean(), fallback: true },
   /** The person skipped the Welcome a first run shows (web/first-run.ts). */
   'welcome.seen': { schema: z.boolean(), fallback: false },
-} as const satisfies Record<string, { readonly schema: z.ZodType; readonly fallback: unknown }>;
+  /** What the person wrote for their own Sprout to follow in every conversation (VAN-5031). Theirs alone: an organization sets no default for it. */
+  'sprout.instructions': { schema: z.string().max(STANDING_MAX), fallback: '', personal: true },
+} as const satisfies Record<string, { readonly schema: z.ZodType; readonly fallback: unknown; readonly personal?: true }>;
 
 export type PrefName = keyof typeof PREFS;
 export type Prefs = { readonly [K in PrefName]: z.output<(typeof PREFS)[K]['schema']> };
 
 export const PREF_NAMES = Object.keys(PREFS) as PrefName[];
 
+/** The preferences every page carries. What a person wrote at length stays out: the page that edits it and the session that follows it read it for themselves. */
+export type PagePrefs = Omit<Prefs, 'sprout.instructions'>;
+
+export function pagePrefs(prefs: Prefs): PagePrefs {
+  const { 'sprout.instructions': _standing, ...rest } = prefs;
+  return rest;
+}
+
 export const isPrefName = (name: string): name is PrefName => Object.hasOwn(PREFS, name);
+
+/** A preference only its person sets: an organization keeps no default for it. */
+export const isPersonal = (name: PrefName): boolean => 'personal' in PREFS[name];
 
 /** Every preference at its default. */
 export function defaultPrefs(): Prefs {

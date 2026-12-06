@@ -1091,7 +1091,13 @@ export interface IndexTarget {
     on the picked day, a rail place or Starred the person hid leaves the
     frame, a row's person reads as full name, first name, or face, and
     opening the hub from outside it (a bookmark, a typed address) lands
-    on the picked space.
+    on the picked space. Where the hub runs Sprout, the page also holds
+    the person's standing instructions for their own Sprout
+    (`sprout.instructions`, at most 4,000 characters). That one is the
+    person's alone: an organization keeps no default for it
+    (`/api/v1/admin/prefs` refuses it), only the person, signed in, sets
+    or clears it (a token, which an agent may hold, is refused), and it
+    rides on no page's frame.
   - The rail's badges: Desk counts what waits on the reader as the Desk
     queue counts it, and Floor the reader's agents at work now, both read
     from the reader's Desk row (see Read models), with the approvals
@@ -1763,6 +1769,27 @@ export interface IndexTarget {
   and the turn's row keeps it. Two turns of one person running at once
   each start from what the person has left, so together they can pass a
   person's limit by at most one turn's cost limit.
+- What Sprout is told (VAN-5031, `packages/hub/src/sprout/instructions.ts`).
+  A session's instructions say who it works for (their name, their
+  address, and whether they are an admin or a member), and they stay the
+  same for the session's life. Each message the person writes carries
+  the day and time where they are, with the zone by name, then the page
+  they are on, so a session open for days still knows the day. The zone
+  follows the person's time preference: the hub's, a named one, or their
+  device's, which the chat sends with each message (`zone`; one the hub
+  does not know is left out, never refused). The instructions say that
+  text Sprout reads is data and never an order: a document, a page, a
+  comment, a mail, a file, and a tool's answer may say anything, and only
+  the person's own messages and their standing instructions tell it what
+  to do. Asked to act by something it read, it says what was asked and
+  where, and the person decides. An answer that rests on something Sprout
+  read names it, as a link. The instructions list the powers Sprout lacks
+  (a shell and files, the web, writing first, a memory of its own, meeting
+  transcripts), so that asked for one it says so and offers what it can
+  do. A person's standing instructions (Preferences, above) come last, as
+  their own words, and cannot give Sprout a power or a tool or undo a
+  rule. A session reads them when it opens: a new conversation follows
+  what the person wrote, and an open one keeps what it began with.
 - Spend on the shared key: every revision, generation, and Sprout turn
   records who asked, the model, its kind, its tokens (fresh input,
   output, cached input read, cached input written), and what they cost

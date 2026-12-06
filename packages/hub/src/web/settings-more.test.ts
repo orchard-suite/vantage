@@ -33,6 +33,28 @@ describe('the organization default layer', () => {
   });
 });
 
+describe("Sprout's standing instructions", () => {
+  test("are written on Preferences where the hub runs Sprout, on the reader's own tier, and ride on no page's frame", async () => {
+    const t = await testApp({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } });
+    // Ada signs in first, so she is the hub's admin.
+    const ada = { 'x-forwarded-user': 'ada@example.com', origin: new URL(t.ctx.config.PUBLIC_URL).origin };
+    expect((await t.json('/api/v1/me/prefs', { method: 'PUT', headers: ada, body: JSON.stringify({ 'sprout.instructions': 'Answer in French.' }) })).status).toBe(200);
+    const page = await pageModel(t, '/settings/preferences', ada, 'prefs');
+    expect([page.view.sprout, page.view.prefs['sprout.instructions'], page.view.sources['sprout.instructions']]).toEqual([{ max: 4000 }, 'Answer in French.', 'yours']);
+    expect(page.settings?.sections.map((s) => s.id)).toEqual(['appearance', 'time', 'keys', 'sprout', 'away']);
+    const org = await pageModel(t, '/settings/preferences?tier=organization', ada, 'prefs');
+    expect([org.view.tier, org.view.sprout, org.view.prefs['sprout.instructions']]).toEqual(['organization', undefined, '']);
+    expect(org.settings?.sections.map((s) => s.id)).toEqual(['appearance', 'time', 'keys']);
+    expect((await frameOf(t, ada)).shell.prefs).not.toHaveProperty('sprout.instructions');
+    // A hub with no model credential runs no Sprout, and shows no place to write to one.
+    const bare = await testApp();
+    const me = await bare.bearer('ada');
+    const none = await pageModel(bare, '/settings/preferences', me.headers, 'prefs');
+    expect(none.view.sprout).toBeUndefined();
+    expect(none.settings?.sections.map((s) => s.id)).toEqual(['appearance', 'time', 'keys', 'away']);
+  });
+});
+
 describe('time zone and week start', () => {
   test('a zone of the reader’s own rides on the shell; an unknown zone is refused', async () => {
     const t = await testApp();

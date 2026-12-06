@@ -2,11 +2,12 @@
  * Where preferences are kept: person_prefs, one row per person and name,
  * and org_prefs, the defaults an admin sets for everyone in the
  * organization. A person's own value wins, then the organization's, then
- * the built-in default (model.ts).
+ * the built-in default (model.ts). A personal preference is the person's
+ * alone: an organization keeps no default for one.
  */
 import { once } from '../load/loader.ts';
 import type { Db } from '../db/db.ts';
-import { defaultPrefs, isPrefName, PREFS, type PrefName, type Prefs, type PrefsPatch } from './model.ts';
+import { defaultPrefs, isPersonal, isPrefName, PREFS, type PrefName, type Prefs, type PrefsPatch } from './model.ts';
 
 /** Which layer a preference's value comes from. */
 export type PrefSource = 'yours' | 'organization' | 'default';
@@ -38,7 +39,7 @@ async function layered(db: Db, userId: string): Promise<Layered> {
   const sources: Record<string, PrefSource> = Object.fromEntries(Object.keys(prefs).map((n) => [n, 'default']));
   for (const tier of ['org', 'user'] as const) {
     for (const r of rows) {
-      if (r.tier !== tier || !isPrefName(r.name)) continue;
+      if (r.tier !== tier || !isPrefName(r.name) || (tier === 'org' && isPersonal(r.name))) continue;
       const v = fit(r.name, r.value);
       if (v === undefined) continue;
       prefs[r.name] = v;
@@ -80,7 +81,7 @@ export async function readOrgPrefs(db: Db, orgId: string): Promise<Partial<Prefs
   const rows = await db.query<{ name: string; value: unknown }>('select name, value from org_prefs where org_id = $1', [orgId]);
   const out: Record<string, unknown> = {};
   for (const r of rows) {
-    if (!isPrefName(r.name)) continue;
+    if (!isPrefName(r.name) || isPersonal(r.name)) continue;
     const v = fit(r.name, r.value);
     if (v !== undefined) out[r.name] = v;
   }

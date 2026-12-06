@@ -16,6 +16,8 @@ const summary = (over: Partial<ConversationSummary> = {}): ConversationSummary =
 
 interface Hub extends ChatApi {
   readonly calls: string[];
+  /** The zone each message was sent with. */
+  readonly zones: (string | undefined)[];
   /** Set to refuse the next send with these words. */
   refuse: string | null;
   /** Holds every send until released. */
@@ -24,9 +26,11 @@ interface Hub extends ChatApi {
 
 function hub(): Hub {
   const calls: string[] = [];
+  const zones: (string | undefined)[] = [];
   let made = 0;
   const h: Hub = {
     calls,
+    zones,
     refuse: null,
     hold: null,
     start: async () => {
@@ -35,6 +39,7 @@ function hub(): Hub {
     },
     send: async (id: string, what: Send) => {
       calls.push(`${what.type} ${id}${what.type === 'send' ? ` ${what.text}` : ''}`);
+      if (what.type === 'send') zones.push(what.zone);
       if (h.hold === null && h.refuse === null) return { id: 'm1' };
       await new Promise<void>((release) => (h.hold = release));
       if (h.refuse !== null) throw new Error(h.refuse);
@@ -110,6 +115,8 @@ describe('the chat page', () => {
     expect(page().getByText('Sending')).not.toBeNull();
     await settle();
     expect(h.calls).toEqual(['start', 'send c1 Draw the shop']);
+    // The message says which zone the device is in, so Sprout knows the person's day.
+    expect(h.zones).toEqual([Intl.DateTimeFormat().resolvedOptions().timeZone]);
     expect(moves).toEqual(['open c1']);
     expect(isNewChat()).toBe(false);
     expect(f.sources.map((s) => s.url)).toEqual(['/api/sprout/conversations/c1/events']);

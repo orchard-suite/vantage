@@ -3,8 +3,10 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { AppContext } from '../context.ts';
 import { testContext, testUser } from '../testing.ts';
 import type { ConversationEvent } from './contract.ts';
+import { withPage } from './instructions.ts';
 import type { Spent, TurnBudget } from './meter.ts';
-import { ConversationRun, type Held } from './run.ts';
+import { ConversationRun } from './run.ts';
+import type { Held } from './session.ts';
 import { createConversation, eventsAfter, ownConversation, type ConversationRow, type Owner } from './store.ts';
 import { FakeClaude, until, type Step } from './testing.ts';
 
@@ -66,7 +68,8 @@ export async function rig(steps: Step[], opts: CopyOptions & { mode?: 'plan' } =
           told.held = held;
           return { servers: { vantage: new McpServer({ name: 'test', version: '0' }) }, close: async () => void doors.closed++ };
         },
-        person: 'Ana',
+        person: { name: 'Ana', admin: false, standing: '' },
+        words: (text, from) => withPage(text, from.page),
         start: claude.start,
         runner,
         idleMs: 600_000,

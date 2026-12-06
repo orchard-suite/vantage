@@ -107,9 +107,14 @@ describe("Sprout's routes", () => {
     const h = await hub();
     const c = await h.open(ANA);
     const path = `${SPROUT_API}/${c.id}/send`;
-    const sent = await h.call(ANA, path, 'POST', { type: 'send', text: 'Draw the shop', page: { href: '/w/shop', title: 'Shop' } });
+    const sent = await h.call(ANA, path, 'POST', { type: 'send', text: 'Draw the shop', page: { href: '/w/shop', title: 'Shop' }, zone: 'Asia/Tokyo' });
     expect(sent.status).toBe(202);
-    expect(h.engine.woken).toEqual([c.id]);
+    // The device's zone goes with the message; one the hub does not know is left out, and the message is kept all the same.
+    const odd = await h.call(ANA, path, 'POST', { type: 'send', text: 'And the dock', zone: 'Mars/Olympus' });
+    expect(odd.status).toBe(202);
+    expect(await h.t.ctx.db.query<{ text: string; zone: string | null }>('select text, zone from sprout_queue where conversation_id = $1 order by created_at', [c.id])).toEqual([{ text: 'Draw the shop', zone: 'Asia/Tokyo' }, { text: 'And the dock', zone: null }]);
+    expect((await h.call(ANA, path, 'POST', { type: 'queue.drop', id: odd.body['id'] })).status).toBe(200);
+    expect(h.engine.woken).toEqual([c.id, c.id]);
     const id = sent.body['id'] as string;
     expect((await h.call(ANA, path, 'POST', { type: 'queue.edit', id, text: 'Draw the shop, big' })).status).toBe(200);
     expect((await h.call(ANA, path, 'POST', { type: 'queue.drop', id })).status).toBe(200);
@@ -121,9 +126,9 @@ describe("Sprout's routes", () => {
     expect((await h.call(ANA, path, 'POST', { type: 'shout' })).status).toBe(400);
     expect((await h.call(ANA, path, 'POST', { type: 'send', text: '   ' })).status).toBe(400);
     expect(h.engine.controls.map((x) => x.c)).toEqual([{ kind: 'stop' }, { kind: 'answer', ask: 'a1', answer: { answers: { 'Which?': 'North' } } }, { kind: 'model', model: 'claude-other' }, { kind: 'mode', mode: 'plan' }]);
-    expect((await h.call(ANA, `${SPROUT_API}/${c.id}`)).body).toMatchObject({ model: 'claude-other', mode: 'plan', seq: 5 });
+    expect((await h.call(ANA, `${SPROUT_API}/${c.id}`)).body).toMatchObject({ model: 'claude-other', mode: 'plan', seq: 7 });
     const history = (await h.call(ANA, `${SPROUT_API}/${c.id}/history`)).body['events'] as ConversationEvent[];
-    expect(history.map((e) => e.kind)).toEqual(['queued', 'queue.edited', 'queue.dropped', 'model', 'mode']);
+    expect(history.map((e) => e.kind)).toEqual(['queued', 'queued', 'queue.dropped', 'queue.edited', 'queue.dropped', 'model', 'mode']);
     await h.t.ctx.db.close();
   });
 

@@ -88,7 +88,7 @@ describe("a person's conversations", () => {
     const ctx = await testContext();
     const ana = await person(ctx, 'ana');
     const c = await createConversation(ctx.db, ana, '');
-    const one = await enqueue(ctx.db, c.id, 'first', { href: '/w/shop', title: 'Shop' });
+    const one = await enqueue(ctx.db, c.id, 'first', { href: '/w/shop', title: 'Shop' }, false, 'Asia/Tokyo');
     const two = await enqueue(ctx.db, c.id, 'second', undefined);
     const three = await enqueue(ctx.db, c.id, 'third', undefined);
     expect(await editQueued(ctx.db, c.id, two, 'second, better')).toBe(true);
@@ -96,13 +96,13 @@ describe("a person's conversations", () => {
     await runBy(ctx, c.id, 'a');
     expect(await takeNext(ctx.db, c.id, 'b')).toBeUndefined();
     const first = await takeNext(ctx.db, c.id, 'a');
-    expect(first).toMatchObject({ id: one, text: 'first', page: { href: '/w/shop', title: 'Shop' }, moves: 0, handed: false, spent: null });
+    expect(first).toMatchObject({ id: one, text: 'first', page: { href: '/w/shop', title: 'Shop' }, zone: 'Asia/Tokyo', moves: 0, handed: false, spent: null });
     expect(first!.turn).toMatch(/^trn_/);
     expect(await editQueued(ctx.db, c.id, one, 'too late')).toBe(false);
     expect(await dropQueued(ctx.db, c.id, one)).toBe(false);
     // The turn ended: its message is done, and the next is taken.
     await finishMessage(ctx.db, one);
-    expect(await takeNext(ctx.db, c.id, 'a')).toMatchObject({ id: two, text: 'second, better', page: null, moves: 0 });
+    expect(await takeNext(ctx.db, c.id, 'a')).toMatchObject({ id: two, text: 'second, better', page: null, zone: null, moves: 0 });
     await finishMessage(ctx.db, two);
     expect(await takeNext(ctx.db, c.id, 'a')).toBeUndefined();
     expect((await eventsAfter(ctx.db, c.id, 0, 10)).map((e) => e.kind)).toEqual(['queued', 'queued', 'queued', 'queue.edited', 'queue.dropped']);

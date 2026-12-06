@@ -130,7 +130,8 @@ export type ConversationEvent = EventBody & { readonly seq: number; readonly at:
 
 /** What the chat sends on a conversation. */
 export type Send =
-  | { readonly type: 'send'; readonly text: string; readonly page?: PageRef | undefined }
+  /** A message, with the page it was written on and the device's time zone, so Sprout knows the day where the person is. */
+  | { readonly type: 'send'; readonly text: string; readonly page?: PageRef | undefined; readonly zone?: string | undefined }
   | { readonly type: 'stop' }
   | { readonly type: 'answer'; readonly ask: string; readonly answer: Answer }
   /** The person's click on a held act's card: Send lets that one act through, Cancel drops it. */

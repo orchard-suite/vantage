@@ -182,7 +182,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
           });
           onOpen(made);
         }
-        const answer = await api.send(on, { type: 'send', text: said });
+        const answer = await api.send(on, { type: 'send', text: said, zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
         if (answer.id !== undefined) setPending((all) => all.map((p) => (p.key === sendKey ? { ...p, id: answer.id! } : p)));
       } catch (error) {
         const at = on ?? NEW;

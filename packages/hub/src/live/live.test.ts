@@ -9,7 +9,7 @@ import { sproutDoor } from '../mcp/index.ts';
 import { personPrincipal } from '../models/desk.ts';
 import { keepAct, settleAct, untoldActs } from '../sprout/acts.ts';
 import { SPROUT_AGENT } from '../sprout/principal.ts';
-import type { Held } from '../sprout/run.ts';
+import type { Held } from '../sprout/session.ts';
 import { append, createConversation, eventsAfter } from '../sprout/store.ts';
 import { conversationTools } from '../sprout/tools.ts';
 import { spaceJobsData } from '../web/jobs-data.ts';

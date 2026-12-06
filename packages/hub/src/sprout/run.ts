@@ -11,16 +11,16 @@
  * nothing more. A turn outlives the copy (takeover.ts): a copy that stops
  * hands its turn over, and a turn another copy began is taken up here.
  */
-import type { CanUseTool, PermissionMode, PermissionResult, SDKMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { CanUseTool, PermissionMode, PermissionResult, SDKMessage, SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { actsWaiting, untoldActs } from './acts.ts';
-import type { Answer, Ask, ConversationMode, EventBody, HeldAct, Tokens, TurnOutcome } from './contract.ts';
+import type { Answer, Ask, ConversationMode, EventBody, Tokens, TurnOutcome } from './contract.ts';
 import { pricesOf } from '../revise/prices.ts';
 import { Inbox, questionsOf, userMessage } from './inbox.ts';
-import { titleFrom, withPage } from './instructions.ts';
+import { titleFrom, type From, type Person } from './instructions.ts';
 import { TurnMeter, type Spent, type TurnBudget } from './meter.ts';
+import type { Door, Held, Session, StartSession } from './session.ts';
 import { append, finishMessage, handMessage, holdsLease, keepSpent, LeaseLost, setSession, takeNext, type ConversationRow } from './store.ts';
 import { didWork, HAND_MS, MAX_MOVES, resumeText, TOO_MANY_MOVES, turnSoFar } from './takeover.ts';
 import { TurnReader } from './translate.ts';
@@ -30,45 +30,13 @@ import { recordTurn } from './usage.ts';
 export const FLUSH_MS = 150;
 const NO_TOKENS: Tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
-/** The part of Claude Code's query a run uses. */
-export interface Session extends AsyncIterable<SDKMessage> {
-  interrupt(): Promise<unknown>;
-  setModel(model?: string): Promise<void>;
-  setPermissionMode(mode: PermissionMode): Promise<unknown>;
-  close(): void;
-}
-
-export interface SessionOptions {
-  readonly conversationId: string;
-  readonly model: string | undefined;
-  readonly resume: string | undefined;
-  readonly mode: ConversationMode;
-  /** Each MCP server the session holds, by the name Claude Code knows it by. */
-  readonly tools: Readonly<Record<string, McpServer>>;
-  /** What Sprout is told of its outside tools, when it has any to speak of. */
-  readonly outside: string | undefined;
-  readonly person: string;
-  readonly canUseTool: CanUseTool;
-}
-
-/** The tools a session holds, worked out when it opens, and how to let them go. */
-export interface Door {
-  readonly servers: Readonly<Record<string, McpServer>>;
-  readonly outside?: string | undefined;
-  close(): Promise<void>;
-}
-
-/** Tells the conversation a call was kept for its person's Send, so its card shows. */
-export type Held = (e: { readonly act: string; readonly tool: string; readonly body: HeldAct }) => Promise<void>;
-
-/** Starts Claude Code on a stream of messages: the engine's starts it for real, a test's plays a script. */
-export type StartSession = (input: AsyncIterable<SDKUserMessage>, o: SessionOptions) => Promise<Session>;
-
 export interface RunDeps {
   readonly ctx: AppContext;
   /** The person's own tools: the hub's, behind its door, and their outside tools at the runtime's gate. A call they hold for the person's Send is told through `held`. */
   readonly door: (held: Held) => Promise<Door>;
-  readonly person: string;
+  readonly person: Person;
+  /** The person's words as Sprout reads them, with where they wrote from before them: the day there, and the page. */
+  readonly words: (text: string, from: From) => string;
   readonly start: StartSession;
   /** The engine copy this run is on, as the conversation's lease names it. */
   readonly runner: string;
@@ -238,7 +206,9 @@ export class ConversationRun {
       // How the acts that waited ended goes to Sprout with the person's own words, once.
       const told = await untoldActs(ctx.db, this.id);
       const text = moved ? resumeText(next.text, next.handed, moved) : next.text;
-      this.inbox?.push(userMessage(withPage(told ? `${told}\n\n${text}` : text, moved && next.handed ? null : next.page)));
+      const said = told ? `${told}\n\n${text}` : text;
+      // A turn handed over goes on in Sprout's own memory of it; any other message says where it was written from.
+      this.inbox?.push(userMessage(moved && next.handed ? said : this.deps.words(said, next)));
       return true;
     } finally {
       this.pumping = false;
