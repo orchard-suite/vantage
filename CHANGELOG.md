@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.214.1](https://github.com/orchard-suite/vantage/compare/v4.214.0...v4.214.1) (2026-12-06)
+
+### Bug Fixes
+
+* **vantage:** load the controls where a page is ([8955c79](https://github.com/orchard-suite/vantage/commit/8955c798c55b5eb69011b0d66e2275216fff488c))
+
 ## [4.214.0](https://github.com/orchard-suite/vantage/compare/v4.213.1...v4.214.0) (2026-12-06)
 
 ### Features
