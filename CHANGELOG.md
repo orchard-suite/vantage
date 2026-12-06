@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.212.0](https://github.com/orchard-suite/vantage/compare/v4.211.1...v4.212.0) (2026-12-06)
+
+### Features
+
+* **vantage:** the chat's controls ([950ae44](https://github.com/orchard-suite/vantage/commit/950ae44562d881ecb65e6c43d0ccecb9532f74bb))
+
 ## [4.211.1](https://github.com/orchard-suite/vantage/compare/v4.211.0...v4.211.1) (2026-12-06)
 
 ### Bug Fixes
