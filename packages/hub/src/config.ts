@@ -167,7 +167,7 @@ export const ConfigSchema = z
     AI_DAILY_USD: money(5),
     /** The daily limit from when limits were counted in tokens. A hub that still sets it refuses to start, so a limit never changes without its admin knowing. */
     AI_DAILY_TOKENS: z.string().optional().refine((v) => v === undefined, 'is no longer read: limits are counted in US dollars. Set AI_DAILY_USD in its place'),
-    /** Prices the hub counts money by, as JSON: a model id, or the start of one, to its US dollars for a million tokens (`{"gpt-test": {"input": 3, "output": 12}}`; `cacheRead` and `cacheWrite` follow `input` when left out). They win over the list prices the hub knows (revise/prices.ts); a model with no price is counted at the dearest. */
+    /** Prices the hub counts money by, as JSON: a model id, or the start of one, to its US dollars for a million tokens (`{"gpt-test": {"input": 3, "output": 12}}`; `cacheRead`, `cacheWrite`, and `cacheWrite1h`, for input cached for an hour, follow `input` when left out). They win over the list prices the hub knows (revise/prices.ts); a model with no price is counted at the dearest. */
     AI_PRICES: z.string().min(2).optional(),
     /** Steps one Sprout turn may take: a step is one answer of the model, with the tools it calls. At the limit Sprout is told to stop and say what it did (VAN-5033). */
     SPROUT_TURN_STEPS: int(1, 40),

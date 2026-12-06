@@ -41,11 +41,19 @@ const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(
 function counted(usage: unknown): Counted {
   const u = fields(usage);
   if (!u) return NONE;
-  return { input: count(u['input_tokens']), output: count(u['output_tokens']), cacheRead: count(u['cache_read_input_tokens']), cacheWrite: count(u['cache_creation_input_tokens']) };
+  // Claude Code keeps what it caches for an hour, which costs more than the five minutes a plain write is kept.
+  const hour = count(fields(u['cache_creation'])?.['ephemeral_1h_input_tokens']);
+  return { input: count(u['input_tokens']), output: count(u['output_tokens']), cacheRead: count(u['cache_read_input_tokens']), cacheWrite: count(u['cache_creation_input_tokens']), cacheWrite1h: hour };
 }
 
 /** The most each count has been: an answer's usage grows as it streams, and is told more than once. */
-const most = (a: Counted, b: Counted): Counted => ({ input: Math.max(a.input, b.input), output: Math.max(a.output, b.output), cacheRead: Math.max(a.cacheRead, b.cacheRead), cacheWrite: Math.max(a.cacheWrite, b.cacheWrite) });
+const most = (a: Counted, b: Counted): Counted => ({
+  input: Math.max(a.input, b.input),
+  output: Math.max(a.output, b.output),
+  cacheRead: Math.max(a.cacheRead, b.cacheRead),
+  cacheWrite: Math.max(a.cacheWrite, b.cacheWrite),
+  cacheWrite1h: Math.max(a.cacheWrite1h ?? 0, b.cacheWrite1h ?? 0),
+});
 
 export class TurnMeter {
   /** The answers of the turn's own loop, by the model's id for each. */

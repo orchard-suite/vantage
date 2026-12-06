@@ -13,8 +13,10 @@ export interface Price {
   readonly output: number;
   /** Input read from the cache. */
   readonly cacheRead: number;
-  /** Input written to the cache. */
+  /** Input written to the cache, kept five minutes. */
   readonly cacheWrite: number;
+  /** Input written to the cache, kept an hour. */
+  readonly cacheWrite1h: number;
 }
 
 /** The tokens of one use of the model, by kind. */
@@ -22,16 +24,19 @@ export interface Counted {
   readonly input: number;
   readonly output: number;
   readonly cacheRead: number;
+  /** Every token written to the cache. */
   readonly cacheWrite: number;
+  /** The part of `cacheWrite` kept an hour, where the use says; the rest is kept five minutes. */
+  readonly cacheWrite1h?: number;
 }
 
 const Rate = z.number().nonnegative().max(100_000);
 /** AI_PRICES: model id, or the start of one, to its price. Cache rates left out follow the input rate. */
-export const PricesSchema = z.record(z.string().min(1), z.object({ input: Rate, output: Rate, cacheRead: Rate.optional(), cacheWrite: Rate.optional() }));
+export const PricesSchema = z.record(z.string().min(1), z.object({ input: Rate, output: Rate, cacheRead: Rate.optional(), cacheWrite: Rate.optional(), cacheWrite1h: Rate.optional() }));
 export type PricesInput = z.infer<typeof PricesSchema>;
 
-/** A cache read is a tenth of fresh input and a cache write a quarter more, where a price names neither. */
-const price = (input: number, output: number, cacheRead = input / 10, cacheWrite = input * 1.25): Price => ({ input, output, cacheRead, cacheWrite });
+/** Where a price names none: a cache read is a tenth of fresh input, a cache write a quarter more, and a write kept an hour twice the input. */
+const price = (input: number, output: number, cacheRead = input / 10, cacheWrite = input * 1.25, cacheWrite1h = input * 2): Price => ({ input, output, cacheRead, cacheWrite, cacheWrite1h });
 
 /** List prices by the start of a model's id. A model with a price that depends on the prompt's size is listed at its higher one. */
 const LIST: Readonly<Record<string, Price>> = {
@@ -58,11 +63,12 @@ export interface PriceTable {
 
 export function priceTable(own: PricesInput = {}): PriceTable {
   const rows: Record<string, Price> = { ...LIST };
-  for (const [model, p] of Object.entries(own)) rows[model] = price(p.input, p.output, p.cacheRead, p.cacheWrite);
+  for (const [model, p] of Object.entries(own)) rows[model] = price(p.input, p.output, p.cacheRead, p.cacheWrite, p.cacheWrite1h);
   // The longest start wins, so claude-opus-5-5 is never read as claude-opus-5.
   const starts = Object.keys(rows).sort((a, b) => b.length - a.length);
   const all = Object.values(rows);
-  const dearest: Price = { input: Math.max(...all.map((p) => p.input)), output: Math.max(...all.map((p) => p.output)), cacheRead: Math.max(...all.map((p) => p.cacheRead)), cacheWrite: Math.max(...all.map((p) => p.cacheWrite)) };
+  const most = (k: keyof Price): number => Math.max(...all.map((p) => p[k]));
+  const dearest: Price = { input: most('input'), output: most('output'), cacheRead: most('cacheRead'), cacheWrite: most('cacheWrite'), cacheWrite1h: most('cacheWrite1h') };
   const of = (model: string): { price: Price; known: boolean } => {
     const start = starts.find((s) => model.startsWith(s));
     return start ? { price: rows[start]!, known: true } : { price: dearest, known: false };
@@ -71,7 +77,8 @@ export function priceTable(own: PricesInput = {}): PriceTable {
     of,
     cost(model, t) {
       const p = of(model).price;
-      return (t.input * p.input + t.output * p.output + t.cacheRead * p.cacheRead + t.cacheWrite * p.cacheWrite) / 1_000_000;
+      const hour = Math.min(t.cacheWrite1h ?? 0, t.cacheWrite);
+      return (t.input * p.input + t.output * p.output + t.cacheRead * p.cacheRead + (t.cacheWrite - hour) * p.cacheWrite + hour * p.cacheWrite1h) / 1_000_000;
     },
   };
 }

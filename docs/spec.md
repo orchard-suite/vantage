@@ -1722,7 +1722,9 @@ export interface IndexTarget {
   tools it calls) and a cost limit in US dollars (`SPROUT_TURN_USD`). It
   also never spends more than its person, or the organization, has left
   under the limits below, when that is less. The hub works the cost out
-  as the turn runs, from the tokens each answer reports and its prices.
+  as the turn runs, from the tokens each answer reports and its prices,
+  with input cached for an hour at its own rate, and logs its count beside
+  the cost Claude Code reports when the turn ends (`meteredUsd`).
   Past a limit every tool the turn asks for is refused, with words that
   tell Sprout to stop and say what it did and what is left, so the turn
   ends as `done` with its own account. A turn that goes on for three more

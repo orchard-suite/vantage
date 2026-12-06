@@ -36,6 +36,8 @@ const usage = (input: number, output: number): Fields => ({ input_tokens: input,
 /** One whole answer of the model, as Claude Code reports it: the model's id for it, the tokens it used, and the tool it calls, if any. */
 export const answer = (id: string, input: number, output: number, call?: { readonly id: string; readonly name: string; readonly input: unknown }, parent: string | null = null): SDKMessage =>
   sdk({ type: 'assistant', message: { id, model: TEST_MODEL, usage: usage(input, output), content: call ? [{ type: 'tool_use', ...call }] : [] }, parent_tool_use_id: parent });
+/** A whole answer with the usage block as the model's API words it. */
+export const answerUsing = (id: string, used: Fields, model = TEST_MODEL): SDKMessage => sdk({ type: 'assistant', message: { id, model, usage: used, content: [] }, parent_tool_use_id: null });
 /** An answer starting to stream, and the count it gives as it grows. */
 export const answerStart = (id: string, input: number, parent: string | null = null): SDKMessage => stream({ type: 'message_start', message: { id, model: TEST_MODEL, usage: usage(input, 0) } }, parent);
 export const answerDelta = (output: number, parent: string | null = null): SDKMessage => stream({ type: 'message_delta', delta: {}, usage: { output_tokens: output } }, parent);
