@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.211.1](https://github.com/orchard-suite/vantage/compare/v4.211.0...v4.211.1) (2026-12-06)
+
+### Bug Fixes
+
+* **vantage:** a run's end rewrites runs' ticks ([e06478f](https://github.com/orchard-suite/vantage/commit/e06478f3589a2f87d5e5c5662c5d8974bbfddd9f))
+
 ## [4.211.0](https://github.com/orchard-suite/vantage/compare/v4.210.1...v4.211.0) (2026-12-06)
 
 ### Features
