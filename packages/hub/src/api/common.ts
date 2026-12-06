@@ -15,8 +15,14 @@ import { requireUser } from '../authz.ts';
 export async function body<T>(c: Context<HubEnv>, schema: ZodType<T>): Promise<T> {
   const raw = await c.req.json().catch(() => undefined);
   const parsed = schema.safeParse(raw);
-  if (!parsed.success) throw badRequest('invalid body', { issues: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`) });
+  if (!parsed.success) throw badRequest('invalid body', { issues: parsed.error.issues.map((i) => issueText(schema, i)) });
   return parsed.data;
+}
+
+/** One issue in words; a key the body's top level does not know names the keys it takes, so the caller mends it in one try. */
+function issueText(schema: ZodType, i: z.core.$ZodIssue): string {
+  if (i.code === 'unrecognized_keys' && !i.path.length && schema instanceof z.ZodObject) return `unknown key ${i.keys.join(', ')}; the body takes ${Object.keys(schema.shape).join(', ')}`;
+  return `${i.path.join('.')}: ${i.message}`;
 }
 
 export function principal(c: Context<HubEnv>): Principal {
