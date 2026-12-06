@@ -158,7 +158,8 @@ first mention, with no title where the line already says it. Name a thing
 to a person only as a link, `[KEY (Title)](url)` or `[Name](url)`, with
 the URL the answer gave, at every mention. A key always carries its
 title, so a person knows what it names without opening it: `[DEV-12
-(Clone the test database)](url)`, never `[DEV-12](url)` alone. Never a
+(Clone the test database)](url)`, never `[DEV-12](url)` alone; the
+plugin sends back a reply that names a key without its title. Never a
 bare key, never the thing's contents in place of the link, and never a
 URL built from a pattern. In text you write, write the bare key: the hub
 links it for each reader.

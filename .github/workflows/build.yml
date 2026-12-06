@@ -80,4 +80,5 @@ jobs:
             scripts/pointer.sh scripts/pointer.sh
             scripts/standard-check.sh scripts/standard-check.sh
             scripts/deck-route.sh scripts/deck-route.sh
+            scripts/key-titles.sh scripts/key-titles.sh
             hooks hooks
