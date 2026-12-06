@@ -62,28 +62,28 @@ describe('the Room', () => {
     expect(sub).toContain('Space in Platform');
     expect(sub).toContain('1 person, 1 agent at work');
     expect(container.querySelector('.pill')?.getAttribute('title')).toBe('Who can see it: everyone in the org');
-    expect(container.querySelector('.rm-views a[href="/w/harbor?tab=work"]')).toBeTruthy();
+    expect(container.querySelector('.room-views a[href="/w/harbor?tab=work"]')).toBeTruthy();
   });
 
   test('draws the work by class as one bar that adds up', () => {
     const { container } = drawIn(<RoomView view={room()} />);
-    expect(container.querySelector('.rm-strip')?.getAttribute('aria-label')).toBe('7 items: 2 not started, 5 in progress');
-    expect([...container.querySelectorAll('.rm-legend > span')].map((s) => s.textContent)).toEqual(['2 not started', '5 in progress']);
+    expect(container.querySelector('.room-strip')?.getAttribute('aria-label')).toBe('7 items: 2 not started, 5 in progress');
+    expect([...container.querySelectorAll('.room-legend > span')].map((s) => s.textContent)).toEqual(['2 not started', '5 in progress']);
   });
 
   test('lists who holds what, the reader first as You, four cards each, and the rest on the board', () => {
     const { container } = drawIn(<RoomView view={room()} />);
-    const rows = [...container.querySelectorAll('.rm-grid .rm-row')];
-    expect(rows[0]!.querySelector('.rm-you')?.textContent).toBe('You');
-    expect(rows[0]!.querySelectorAll('.rm-card')).toHaveLength(4);
-    expect(rows[0]!.querySelector('.rm-more')?.textContent).toBe('1 more on the board');
+    const rows = [...container.querySelectorAll('.room-grid .room-row')];
+    expect(rows[0]!.querySelector('.room-you')?.textContent).toBe('You');
+    expect(rows[0]!.querySelectorAll('.room-card')).toHaveLength(4);
+    expect(rows[0]!.querySelector('.room-more')?.textContent).toBe('1 more on the board');
     expect(rows[1]!.textContent).toContain('Agent for A User. Working on 1 item.');
-    expect(rows[1]!.querySelector('.rm-line')?.textContent).toBe('Working now');
+    expect(rows[1]!.querySelector('.room-line')?.textContent).toBe('Working now');
   });
 
   test('an agent that holds nothing here says where it works now, with its run', () => {
     const { container } = drawIn(<RoomView view={room()} />);
-    const away = container.querySelector('.rm-away')!;
+    const away = container.querySelector('.room-away')!;
     expect(away.textContent).toContain('Holds nothing here. Working SHOP-4 in Shop: claimed it');
     expect(away.textContent).toContain('$1.50');
     expect(away.querySelector('a[href="/runs/run-9"]')?.textContent).toBe('Open its run');
@@ -92,19 +92,19 @@ describe('the Room', () => {
   test('its lanes: up next with a link to all, decided lately with what waits, and the docs', () => {
     const { container } = drawIn(<RoomView view={room()} />);
     const lane = (id: string) => container.querySelector(`#${id}`)!.closest('section')!;
-    expect(lane('rm-next').querySelector('.rm-all')?.textContent).toBe('All 2');
-    expect(lane('rm-dec').querySelector('.rm-all')?.textContent).toBe('2 records proposed');
-    expect(lane('rm-dec').querySelector('time')?.getAttribute('datetime')).toBe('2026-11-20');
-    expect(lane('rm-docs').querySelector('a[href="/w/harbor/harbor-map"]')?.textContent).toBe('Harbor map');
-    expect(lane('rm-docs').querySelector('.rm-m')?.textContent).toBe('Diagram');
+    expect(lane('room-next').querySelector('.room-all')?.textContent).toBe('All 2');
+    expect(lane('room-dec').querySelector('.room-all')?.textContent).toBe('2 records proposed');
+    expect(lane('room-dec').querySelector('time')?.getAttribute('datetime')).toBe('2026-11-20');
+    expect(lane('room-docs').querySelector('a[href="/w/harbor/harbor-map"]')?.textContent).toBe('Harbor map');
+    expect(lane('room-docs').querySelector('.room-m')?.textContent).toBe('Diagram');
   });
 
   test('a space with no work has no boards, no holders, and no up next', () => {
     const { container } = drawIn(<RoomView view={room({ hasWork: false })} />);
-    expect(container.querySelector('.rm-views')).toBeNull();
-    expect(container.querySelector('#rm-h')).toBeNull();
-    expect(container.querySelector('#rm-next')).toBeNull();
-    expect(container.querySelector('#rm-dec')).toBeTruthy();
+    expect(container.querySelector('.room-views')).toBeNull();
+    expect(container.querySelector('#room-h')).toBeNull();
+    expect(container.querySelector('#room-next')).toBeNull();
+    expect(container.querySelector('#room-dec')).toBeTruthy();
   });
 
   test('a visiting admin is told, a copy shows its lock and source, and the scopes close the page', () => {
@@ -121,10 +121,10 @@ describe('the Room', () => {
     const goal = { progress: 0.5, attributed: 0.5, attested: 0 } as ViewOf<'room'>['goals'] extends infer G ? (G extends { goals: readonly (infer R)[] } ? R extends { goal: infer V } ? V : never : never) : never;
     const goals = { workspace: 'harbor', year: 2026, kinds: [{ prefix: 'HGL', name: 'Harbor goals' }], goals: [{ key: 'HGL-1', title: 'Ship faster', state: 'Open', class: 'in-progress' as const, weight: 60, goal, children: [] }], total: 1, years: [2026, 2027] };
     const { container } = drawIn(<RoomView view={room({ goals })} />);
-    expect(container.querySelector('#rm-goals')?.textContent).toContain('Goals for 2026');
-    expect(container.querySelector('.rm-next-year')?.getAttribute('href')).toBe('/w/harbor/goals?year=2027');
-    expect(container.querySelector('.rm-gcards .rm-size')?.textContent).toBe('60%');
-    expect(container.querySelector('.rm-gsum .gl-bar')?.getAttribute('aria-label')).toBe('Goals for 2026: 50%, 50% attributed, 0% attested');
+    expect(container.querySelector('#room-goals')?.textContent).toContain('Goals for 2026');
+    expect(container.querySelector('.room-next-year')?.getAttribute('href')).toBe('/w/harbor/goals?year=2027');
+    expect(container.querySelector('.room-gcards .room-size')?.textContent).toBe('60%');
+    expect(container.querySelector('.room-gsum .gl-bar')?.getAttribute('aria-label')).toBe('Goals for 2026: 50%, 50% attributed, 0% attested');
   });
 });
 
