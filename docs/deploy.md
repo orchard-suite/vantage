@@ -686,7 +686,7 @@ straight to the runtime over HTTPS, the one path in every estate, with or
 without a broker:
 
 ```json
-{ "events": "https://graft-events.example.com/v1/events", "token": "env:JOB_RUNNER_TOKEN", "pages": "https://graft.example.com", "reader": "Graft" }
+{ "events": "https://graft-events.example.com/v1/events", "token": "env:JOB_RUNNER_TOKEN", "pages": "https://graft.example.com", "gate": "https://graft-gate.example.com", "reader": "Graft" }
 ```
 
 | Setting | What it holds |
@@ -694,6 +694,7 @@ without a broker:
 | `events` | Where each fired job is POSTed, as `application/cloudevents+json` |
 | `token` | The secret that holds the bearer token the runtime takes from the hub: a stored secret's name or `env:NAME` |
 | `pages` | Optional; the runtime's page origin. A person's page load passes through `<pages>/api/consent` there, silently and once, when the runtime holds no grant for them (VAN-3114), and the hub asks the runtime `GET /v1/people/<address>/pass` beside `events` with the same token. Unset, the hub asks nothing and sends nobody |
+| `gate` | Optional; the runtime's gate, where Sprout calls a person's outside tools (ORC-0063, ORC-0067). With it, a conversation that opens tells the runtime `POST /v1/live` beside `events`, with the same token, and calls each tool at `<gate>/tools/<id>/call` with the secret the runtime answers. Unset, the hub opens no live session and Sprout holds the hub's tools alone |
 | `reader` | The name of the runtime's own agent here; default `Graft` |
 
 Each fire is written in the transaction that decides it and sent once
@@ -708,7 +709,14 @@ The runtime needs, in the same estate:
 - Its events port reachable from the hub's workers, taking the token.
 - A reader token: an automation token an org admin makes here with the
   agent name `reader`, pinned to one workspace as a viewer. It reads any
-  install back.
+  install back, and with a gate each live session
+  (`/api/v1/live/<id>`) and each switch on a person's tools
+  (`/api/v1/switches/<template>?person=`).
+- With `gate`: its gate reachable from the pods that run Sprout, and its
+  live port beside `events`. An org admin turns a personal live template
+  on for everyone, or installs a workspace one, at Admin, Sprout's tools
+  (`/admin/tools`). The session's secret is kept only in the memory of
+  the pod that runs the conversation.
 - For each template, its agent's automation token, made by an org admin
   with `workspace: installs`.
 - `CATALOG_ASK` on the hub, so the admin's install form lists the
@@ -942,7 +950,13 @@ No metric names a person, an agent, a token, or a workspace; the Load page
 answers who. Beside them: `vantage.build_info` (1, with `version`) and
 `vantage.settings.changes` (by `setting`), which a dashboard draws as marks
 where the hub changed; `vantage.jobs` (by `task` and `outcome`); and
-`vantage.jobs.due` (queued jobs whose time has passed).
+`vantage.jobs.due` (queued jobs whose time has passed). With a gate,
+`vantage.live.sessions` counts each live session the hub asked the
+runtime for, by `outcome` (opened, failed), and `vantage.live.calls` each
+call Sprout made to a tool there, by `state` (succeeded, failed, waiting,
+ended, unreachable). The log keeps each as `live.opened`,
+`live.open.failed`, and `live.call` with the tool and how long it took,
+never a call's inputs or its answer.
 
 Sprout's Claude Code sends its own token and cost metrics
 (`claude_code.token.usage`, `claude_code.cost.usage`) to the same endpoint,

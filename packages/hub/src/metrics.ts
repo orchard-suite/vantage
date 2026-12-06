@@ -37,6 +37,10 @@ export interface HubMetrics {
   readonly sproutCost: Counter;
   /** One per tool call a Sprout turn makes, by `outcome` (ok, error). */
   readonly sproutTools: Counter;
+  /** One per live session the hub asked the runtime's gate for, by `outcome` (opened, failed). */
+  readonly liveSessions: Counter;
+  /** One per call Sprout made to a tool at the runtime's gate, by `state` (succeeded, failed, waiting, ended, unreachable). */
+  readonly liveCalls: Counter;
   /** One per presence beat a viewer posts, by `outcome` (sent, limited, too_large). */
   readonly presenceBeats: Counter;
   /** One per presence change a viewer reports, by `event` (join, leave, follow, unfollow) and `reader` (member, guest). */
@@ -135,6 +139,8 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     sproutTurnTime: meter.createHistogram('vantage.sprout.turn.duration', { unit: 's', description: 'How long a Sprout turn ran, by outcome.' }),
     sproutCost: meter.createCounter('vantage.sprout.cost', { unit: 'USD', description: "What Sprout's turns cost on the organization's model API, by model." }),
     sproutTools: meter.createCounter('vantage.sprout.tools', { description: 'Tool calls Sprout turns made, by outcome.' }),
+    liveSessions: meter.createCounter('vantage.live.sessions', { description: "Live sessions the hub asked the runtime's gate for, by outcome." }),
+    liveCalls: meter.createCounter('vantage.live.calls', { description: "Calls Sprout made to a tool at the runtime's gate, by state." }),
     presenceBeats: meter.createCounter('vantage.presence.beats', { description: 'Presence beats viewers posted, by outcome.' }),
     presence: meter.createCounter('vantage.presence.events', { description: 'Readers joining, leaving, and following each other in a document, by event and reader kind.' }),
     decisionRulings: meter.createCounter('vantage.decision.rulings', { description: 'Rulings on proposed records, by outcome and by who acted (person, deputy, agent, admin).' }),

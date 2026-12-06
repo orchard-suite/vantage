@@ -1,0 +1,267 @@
+/** Sprout's outside tools (ORC-0067, ORC-0068): the organization's switch, a live template in a workspace, a person's whole set, the session the runtime reads back, and the calls that cross its gate. */
+import { describe, expect, test } from 'bun:test';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { RUNNER, seeded, type Net } from '../jobs/fixture.ts';
+import { installJob, switchInstall } from '../jobs/install-write.ts';
+import { sproutDoor } from '../mcp/index.ts';
+import { personPrincipal } from '../models/desk.ts';
+import { SPROUT_AGENT } from '../sprout/engine.ts';
+import { createConversation } from '../sprout/store.ts';
+import { conversationTools } from '../sprout/tools.ts';
+import { spaceJobsData } from '../web/jobs-data.ts';
+import { spaceJobsPage } from '../web/jobs.ts';
+import { toolsData, toolsPage } from '../web/tools.ts';
+import { gateServer, gateTools } from './gate.ts';
+import { HELD, hubDeclared } from './hub-tools.ts';
+import { openLive, setFor, sweepLive, type LiveOpen } from './session.ts';
+
+const GATE = 'https://runtime-gate.example.com';
+const LIVE = 'https://runtime-events.example.com/v1/live';
+const template = (key: string, covers: string | null, version = 3) => ({ blueprint: 'agent_template', key, title: key, fields: { version, owner: 'lead@example.com', runs: 'live', covers, tested: 'passed' } });
+const TOOLS = [
+  { id: 'mail.search', title: 'Search mail', description: 'Finds messages in the mailbox.', tier: 'person', inputs: { folder: { description: 'The folder to look in' } } },
+  { id: 'mail.send', description: 'Sends a message.', tier: 'person', waits: true },
+];
+
+/** The runtime's live port and gate, faked: what it was asked, and what it answers. */
+interface Runtime {
+  opened: Record<string, unknown>;
+  status: number;
+  readonly ended: string[];
+  readonly cancelled: string[];
+  readonly called: { tool: string; secret: string; inputs: unknown }[];
+  answer: (tool: string) => { status?: number; body?: Record<string, unknown> };
+}
+
+function runtime(net: Net): Runtime {
+  const r: Runtime = { opened: { grant: true, tools: TOOLS, skipped: [], all_risks: false, hub_waits: [] }, status: 201, ended: [], cancelled: [], called: [], answer: () => ({ body: { state: 'succeeded', text: 'two messages' } }) };
+  net.also = (c) => {
+    if (c.url === LIVE && c.method === 'POST') {
+      const { session } = JSON.parse(c.body ?? '{}') as { session: string };
+      return r.status === 201 ? Response.json({ session, secret: `secret-of-${session}`, until: '2026-12-07T00:00:00Z', ...r.opened }, { status: 201 }) : Response.json({ error: 'the session names no template Graft serves' }, { status: r.status });
+    }
+    const act = /\/v1\/live\/([^/]+)\/acts\/([^/]+)$/.exec(c.url);
+    if (act && c.method === 'DELETE') return (r.cancelled.push(act[2]!), Response.json({ cancelled: true }));
+    const end = /\/v1\/live\/([^/]+)$/.exec(c.url);
+    if (end && c.method === 'DELETE') return (r.ended.push(end[1]!), Response.json({ ended: true }));
+    const call = new RegExp(`^${GATE}/tools/([^/]+)/call$`).exec(c.url);
+    if (call) {
+      const tool = decodeURIComponent(call[1]!);
+      r.called.push({ tool, secret: c.headers['authorization'] ?? '', inputs: (JSON.parse(c.body ?? '{}') as { inputs: unknown }).inputs });
+      const a = r.answer(tool);
+      return Response.json(a.body ?? {}, { status: a.status ?? 200 });
+    }
+    return undefined;
+  };
+  return r;
+}
+
+async function world() {
+  const s = await seeded({ JOB_RUNNER: JSON.stringify({ ...RUNNER, gate: `${GATE}/` }) });
+  s.net.templates.push(template('mail', 'personal'), template('ledger', 'workspace'), template('nameless', null));
+  const minted = await s.t.json('/api/v1/tokens', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ name: 'runtime reader', kind: 'automation', workspace: 'shop-floor', role: 'viewer', agent: 'Graft' }) });
+  const put = (headers: Record<string, string>, name: string, body: unknown) => s.t.json(`/api/v1/switches/${name}`, { method: 'PUT', headers, body: JSON.stringify(body) });
+  return { ...s, rt: runtime(s.net), reader: { authorization: `Bearer ${minted.body['token'] as string}` }, put };
+}
+
+async function connect(server: McpServer): Promise<Client> {
+  const [client, wire] = InMemoryTransport.createLinkedPair();
+  await server.connect(wire);
+  const mcp = new Client({ name: 'test', version: '0' });
+  await mcp.connect(client);
+  return mcp;
+}
+
+const said = (r: Awaited<ReturnType<Client['callTool']>>): string => (r.content as { text: string }[])[0]!.text;
+
+describe("the organization's switch on a person's tools", () => {
+  test('an admin turns a personal template on for everyone at the version they read, and off again; the runtime reads it back', async () => {
+    const { t, net, ada, bob, reader, put } = await world();
+    expect((await put(bob.headers, 'mail', { on: true, version: 3 })).status).toBe(403);
+    expect((await t.json('/api/v1/switches', { headers: bob.headers })).status).toBe(403);
+    // A live template that does not say whose tools it names is offered nowhere.
+    expect((await t.json('/api/v1/switches', { headers: ada.headers })).body).toEqual({ tools: [{ template: 'mail', title: 'mail', offers: 3, on: false, version: null, by: null, at: null }], catalog: true });
+    expect((await put(ada.headers, 'mail', { on: true })).status).toBe(400);
+    expect((await put(ada.headers, 'mail', { on: true, version: 2 })).status).toBe(409);
+    expect((await put(ada.headers, 'ledger', { on: true, version: 3 })).status).toBe(400);
+    expect((await put(ada.headers, 'tidy-up', { on: true, version: 2 })).status).toBe(400);
+    expect((await put(ada.headers, 'mail', { on: false })).status).toBe(404);
+    expect((await t.json('/api/v1/switches/mail?person=bob@example.com', { headers: reader })).status).toBe(404);
+    expect((await put(ada.headers, 'mail', { on: true, version: 3 })).body).toMatchObject({ template: 'mail', version: 3, on: true });
+
+    expect((await t.json('/api/v1/switches/mail?person=bob@example.com', { headers: reader })).body).toEqual({ template: 'mail', version: 3, on: true, by: 'ada@example.com', covers: true });
+    expect((await t.json('/api/v1/switches/mail?person=eve@quay.example', { headers: reader })).body).toMatchObject({ covers: false });
+    expect((await t.json('/api/v1/switches/mail?person=bob@example.com', { headers: bob.headers })).status).toBe(403);
+
+    // The catalog offers a newer version: the switch still names the one the admin read, and only the new one can be turned on.
+    net.templates.splice(net.templates.findIndex((x) => (x as { key: string }).key === 'mail'), 1, template('mail', 'personal', 4));
+    const page = toolsPage(await toolsData(t.ctx, ada.principal));
+    expect(page.personal).toMatchObject([{ template: 'mail', on: true, offers: 4, behind: true }]);
+    expect(page.personal[0]!.lines.at(-1)).toBe('Version 4 serves nobody until you turn it on.');
+    expect(page.summary).toStartWith('0 of 1 personal template on for everyone');
+    expect((await put(ada.headers, 'mail', { on: true, version: 3 })).status).toBe(409);
+    expect((await put(ada.headers, 'mail', { on: true, version: 4 })).body).toMatchObject({ version: 4, on: true });
+    expect((await put(ada.headers, 'mail', { on: false })).body).toMatchObject({ version: 4, on: false });
+    const history = (await t.json('/api/v1/switches/mail/history', { headers: ada.headers })).body['events'] as { by: string; on: boolean; version: number }[];
+    expect(history.map((e) => [e.by, e.on, e.version])).toEqual([['ada@example.com', true, 3], ['ada@example.com', true, 4], ['ada@example.com', false, 4]]);
+    expect((await t.ctx.db.query<{ what: string }>("select what from audit where what like 'tools.switch.%' order by at")).map((r) => r.what)).toEqual(['tools.switch.on', 'tools.switch.on', 'tools.switch.off']);
+    await t.ctx.db.close();
+  });
+});
+
+describe('a live template in a workspace', () => {
+  test("is installed off and takes no job's settings; its owner turns it on, and it covers each person who belongs there", async () => {
+    const { t, ada, bob, cy, reader } = await world();
+    const post = (body: unknown) => t.json('/api/v1/installs', { method: 'POST', headers: ada.headers, body: JSON.stringify(body) });
+    expect((await post({ workspace: 'shop-floor', template: 'mail' })).body['error']).toContain('switches it on for the whole organization');
+    expect((await post({ workspace: 'shop-floor', template: 'nameless' })).status).toBe(404);
+    expect((await post({ workspace: 'shop-floor', template: 'ledger', people: ['bob@example.com'] })).status).toBe(400);
+    expect((await post({ workspace: 'shop-floor', template: 'ledger', acts: 'do' })).status).toBe(400);
+    expect((await post({ workspace: 'shop-floor', template: 'ledger', trigger: { on: 'schedule', cron: '0 7 * * *' } })).status).toBe(400);
+    expect((await t.json('/api/v1/jobs/rules', { method: 'POST', headers: ada.headers, body: JSON.stringify({ template: 'ledger', fit: 'team' }) })).status).toBe(400);
+    const made = await post({ workspace: 'shop-floor', template: 'ledger' });
+    expect([made.status, made.body]).toMatchObject([201, { mode: 'live', trigger: { on: 'live' }, on: false, people: [] }]);
+    const id = made.body['id'] as string;
+    expect((await t.json(`/api/v1/installs/${id}`, { method: 'PATCH', headers: ada.headers, body: JSON.stringify({ guidance: 'Be brief.' }) })).status).toBe(400);
+    expect((await t.json(`/api/v1/installs/${id}/run`, { method: 'POST', headers: ada.headers, body: '{}' })).status).toBe(400);
+
+    expect((await t.json(`/api/v1/installs/${id}?person=bob@example.com`, { headers: reader })).body).toMatchObject({ mode: 'live', on: false, person: { address: 'bob@example.com', on: false } });
+    expect((await t.json(`/api/v1/installs/${id}/switch`, { method: 'POST', headers: bob.headers, body: JSON.stringify({ on: true }) })).status).toBe(403);
+    expect((await t.json(`/api/v1/installs/${id}/switch`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ on: true }) })).body).toMatchObject({ on: true, by: 'ada@example.com' });
+    expect((await t.json(`/api/v1/installs/${id}?person=bob@example.com`, { headers: reader })).body).toMatchObject({ template: 'ledger', workspace: 'shop-floor', on: true, by: 'ada@example.com', person: { address: 'bob@example.com', on: true } });
+    // Cy opens no part of the workspace, and a read that names nobody covers nobody.
+    expect((await t.json(`/api/v1/installs/${id}?person=cy@example.com`, { headers: reader })).body).toMatchObject({ on: true, person: null });
+    expect((await t.json(`/api/v1/installs/${id}`, { headers: reader })).body).toMatchObject({ person: null });
+
+    // It is no job: the admin's Jobs leaves it out, the space's Jobs shows it as tools, and Sprout's tools lists it.
+    expect(((await t.json('/api/v1/installs', { headers: bob.headers })).body['installs'] as { template: string }[]).map((i) => i.template)).toEqual(['ledger']);
+    const ws = (await t.ctx.db.query<{ id: string; slug: string; name: string }>("select * from workspaces where slug = 'shop-floor'"))[0]!;
+    const space = spaceJobsPage(await spaceJobsData(t.ctx, bob.principal, ws as never), ws.name);
+    expect([space.space, space.summary]).toEqual([[], 'No job works here yet. 1 of 1 tool template on for Sprout.']);
+    expect(space.tools).toEqual([{ id, template: 'ledger', workspace: 'shop-floor', lines: ['Gives Sprout its tools in shop-floor, for each person who belongs there.', `On since ${new Date().toISOString().slice(0, 10)}, by ada@example.com.`], state: 'On' }]);
+    const page = toolsPage(await toolsData(t.ctx, ada.principal));
+    expect([page.installs.map((i) => [i.template, i.toggle?.on]), page.offer?.templates]).toEqual([[['ledger', true]], [{ name: 'ledger', title: 'ledger' }]]);
+    expect((await t.app.request('/admin/tools', { headers: { accept: 'text/html', ...ada.headers } })).status).toBe(200);
+    expect((await t.json('/api/v1/outline?address=installs', { headers: bob.headers })).status).toBeLessThan(500);
+    await t.ctx.db.close();
+  });
+});
+
+describe("a person's live session", () => {
+  test("holds their whole set, kept as a row the runtime reads back, and ends when its conversation lets it go", async () => {
+    const { t, net, ada, bob, cy, reader, rt, put } = await world();
+    const who = (p: typeof bob) => ({ orgId: p.principal.orgId, userId: p.principal.userId });
+    // Nothing is on: there is nothing to open, and the runtime is never asked.
+    expect(await openLive(t.ctx, who(bob))).toBeUndefined();
+    await put(ada.headers, 'mail', { on: true, version: 3 });
+    const ledger = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'ledger' });
+    expect(await setFor(t.ctx, bob.principal.orgId, bob.principal.userId)).toEqual([{ template: 'mail', version: 3 }]);
+    await switchInstall(t.ctx, ada.principal, ledger.id, true);
+    expect(await setFor(t.ctx, bob.principal.orgId, bob.principal.userId)).toEqual([{ template: 'mail', version: 3 }, { template: 'ledger', version: 0, install: ledger.id, workspace: 'shop-floor' }]);
+    // Cy belongs to no workspace that holds it; the personal template comes with every person.
+    expect(await setFor(t.ctx, cy.principal.orgId, cy.principal.userId)).toEqual([{ template: 'mail', version: 3 }]);
+    expect(net.calls.filter((c) => c.url === LIVE)).toEqual([]);
+
+    rt.opened = { ...rt.opened, grant: false, skipped: [{ template: 'ledger', why: 'the install is off' }], all_risks: true, hub_waits: ['vantage_publish', 'vantage_access', 'vantage_workspaces'] };
+    const got = await openLive(t.ctx, { ...who(bob), conversationId: (await createConversation(t.ctx.db, who(bob), '')).id });
+    const open = (got as { open: LiveOpen }).open;
+    expect(open).toMatchObject({ person: 'bob@example.com', secret: `secret-of-${open.id}`, gate: GATE, grant: false, skipped: [{ template: 'ledger', why: 'the install is off' }], hubWaits: ['vantage_publish', 'vantage_access', 'vantage_workspaces'] });
+    expect(open.id).toMatch(/^live_[0-9a-z]{26}$/);
+    const asked = net.calls.find((c) => c.url === LIVE)!;
+    expect([asked.headers['authorization'], JSON.parse(asked.body!)]).toEqual(['Bearer runner-secret', { session: open.id, person: 'bob@example.com' }]);
+    // The runtime holds no grant for Bob: his next visit to a page signs him in for it (VAN-3114).
+    expect((await t.ctx.db.query<{ runtime_grant: string }>('select runtime_grant from users where id = $1', [bob.principal.userId]))[0]!.runtime_grant).toBe('none');
+
+    const back = (await t.json(`/api/v1/live/${open.id}`, { headers: reader })).body as { hub: ReturnType<typeof hubDeclared> } & Record<string, unknown>;
+    expect(back).toMatchObject({ id: open.id, person: 'bob@example.com', open: true, scheduled: false, grants: [{ template: 'mail', version: 3 }, { template: 'ledger', version: 0, install: ledger.id, workspace: 'shop-floor' }], hub: { risks: { strangers: true, private: true, acts: true } } });
+    // The hub declares its own tools: publish, access, and members send out, and nothing else does (ORC-0068).
+    expect(back.hub.tools.filter((x) => x.sends_out).map((x) => x.id).sort()).toEqual(['vantage_access', 'vantage_publish', 'vantage_workspaces']);
+    expect(back.hub.tools.length).toBeGreaterThan(10);
+    expect(back.hub).toEqual(hubDeclared());
+    expect((await t.json(`/api/v1/live/${open.id}`, { headers: bob.headers })).status).toBe(403);
+    expect((await t.json('/api/v1/live/live_none', { headers: reader })).status).toBe(404);
+
+    // A workspace whose owner stopped its jobs gives no tools; the open session keeps the set it opened with.
+    await t.json('/api/v1/workspaces/shop-floor/jobs', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ stopped: true }) });
+    expect(await setFor(t.ctx, bob.principal.orgId, bob.principal.userId)).toEqual([{ template: 'mail', version: 3 }]);
+    expect(((await t.json(`/api/v1/live/${open.id}`, { headers: reader })).body['grants'] as unknown[]).length).toBe(2);
+
+    // A runtime that refuses leaves a row that reads as closed, and says why.
+    rt.status = 403;
+    const failed = await openLive(t.ctx, who(cy));
+    expect(failed).toEqual({ failed: 'the runtime answered 403: {"error":"the session names no template Graft serves"}' });
+    expect(await t.ctx.db.query('select 1 as x from live_sessions where user_id = $1 and ended_at is null', [cy.principal.userId])).toEqual([]);
+
+    // Thirty days on, the rows go.
+    expect(await sweepLive(t.ctx, bob.principal.orgId)).toBe(0);
+    await t.ctx.db.query("update live_sessions set opened_at = now() - interval '31 days'");
+    expect((await t.json(`/api/v1/live/${open.id}`, { headers: reader })).body).toMatchObject({ open: false });
+    expect(await sweepLive(t.ctx, bob.principal.orgId)).toBe(2);
+    await t.ctx.db.close();
+  });
+
+  test("a conversation's tools are the hub's and the gate's, fixed when it opens; a held act is refused, and letting them go ends the session", async () => {
+    const { t, ada, bob, rt, put } = await world();
+    await put(ada.headers, 'mail', { on: true, version: 3 });
+    rt.opened = { ...rt.opened, all_risks: true, hub_waits: ['vantage_publish', 'vantage_access'] };
+    const owner = { orgId: bob.principal.orgId, userId: bob.principal.userId };
+    const c = await createConversation(t.ctx.db, owner, '');
+    const p = { ...(await personPrincipal(t.ctx.db, owner.userId))!, surface: 'mcp' as const, agent: SPROUT_AGENT, conversation: c.id };
+    const door = await conversationTools(t.ctx, p, c.id);
+    expect(Object.keys(door.servers)).toEqual(['vantage', 'gate']);
+    expect(door.outside).toBe('You also hold outside tools, as the gate tools: mail_search, mail_send. Each acts as the person at its own product, never past what they may do there.');
+    const session = (await t.ctx.db.query<{ id: string; conversation_id: string }>('select id, conversation_id from live_sessions where ended_at is null'))[0]!;
+    expect(session.conversation_id).toBe(c.id);
+
+    const gate = await connect(door.servers['gate']!);
+    const listed = (await gate.listTools()).tools;
+    expect(listed.map((x) => [x.name, x.description])).toEqual([['mail_search', 'Finds messages in the mailbox.'], ['mail_send', "Sends a message. Each act of it waits for the person's own Send."]]);
+    expect(Object.keys(listed[0]!.inputSchema.properties ?? {})).toEqual(['method', 'path', 'query', 'body', 'folder']);
+    const found = await gate.callTool({ name: 'mail_search', arguments: { path: '/me/messages', query: { $top: '2' } } });
+    expect([found.isError, said(found)]).toEqual([undefined, 'two messages']);
+    expect(rt.called).toEqual([{ tool: 'mail.search', secret: `Bearer secret-of-${session.id}`, inputs: { path: '/me/messages', query: { $top: '2' } } }]);
+
+    // An act the gate holds for the person's Send: no card shows it yet, so it is dropped at the runtime and Sprout is told.
+    rt.answer = () => ({ body: { state: 'waiting', act: 'act-7', text: '' } });
+    const held = await gate.callTool({ name: 'mail_send', arguments: { method: 'POST', path: '/me/sendMail', body: { subject: 'Hello' } } });
+    expect([held.isError, said(held), rt.cancelled]).toEqual([true, HELD, ['act-7']]);
+    // Graft holds no grant for the person: Sprout hands them the way to sign in.
+    rt.answer = () => ({ body: { state: 'failed', consent: true } });
+    expect(said(await gate.callTool({ name: 'mail_search', arguments: {} }))).toContain('https://runtime.example.com/api/consent?silent=1&person=bob%40example.com');
+    rt.answer = () => ({ status: 401 });
+    expect(said(await gate.callTool({ name: 'mail_search', arguments: {} }))).toStartWith('This conversation no longer holds its outside tools');
+    rt.answer = () => ({ status: 502 });
+    expect(said(await gate.callTool({ name: 'mail_search', arguments: {} }))).toBe('The tool could not be called (502).');
+    expect(said(await gate.callTool({ name: 'mail_delete', arguments: {} }))).toBe('no tool mail_delete in this conversation');
+
+    // The hub's own tools that send out wait too: sharing is refused, reading who holds a thing is not.
+    const hub = await connect(door.servers['vantage']!);
+    const share = await hub.callTool({ name: 'vantage_tool', arguments: { tool: 'vantage_access', arguments: { act: 'restrict', address: 'shop-floor', readers: ['cy@example.com'] } } });
+    expect([share.isError, said(share)]).toEqual([true, HELD]);
+    expect(said(await hub.callTool({ name: 'vantage_tool', arguments: { tool: 'vantage_access', arguments: { act: 'show', address: 'shop-floor' } } }))).not.toBe(HELD);
+    // A door with nothing named holds nothing back.
+    const plain = sproutDoor(t.ctx, p);
+    expect(said(await (await connect(plain.server)).callTool({ name: 'vantage_tool', arguments: { tool: 'vantage_access', arguments: { act: 'show', address: 'shop-floor' } } }))).not.toBe(HELD);
+
+    await gate.close();
+    await hub.close();
+    await door.close();
+    expect(rt.ended).toEqual([session.id]);
+    expect(await t.ctx.db.query('select 1 as x from live_sessions where ended_at is null')).toEqual([]);
+
+    // With nothing on, a conversation holds the hub's tools alone and is told nothing of outside ones.
+    await put(ada.headers, 'mail', { on: false });
+    const bare = await conversationTools(t.ctx, p, c.id);
+    expect([Object.keys(bare.servers), bare.outside]).toEqual([['vantage'], undefined]);
+    await bare.close();
+    await plain.close();
+    await t.ctx.db.close();
+  });
+
+  test("two tools that would share a name keep the first, and a machine tool takes only its own inputs", () => {
+    const tools = gateTools([{ id: 'mail.search', tier: 'person' }, { id: 'mail search', tier: 'person' }, { id: 'ledger.balance', tier: 'machine', inputs: { account: { description: 'The account' } } }]);
+    expect([...tools].map(([name, t]) => [name, t.id, Object.keys(t.tool.inputSchema.properties ?? {})])).toEqual([['mail_search', 'mail.search', ['method', 'path', 'query', 'body']], ['ledger_balance', 'ledger.balance', ['account']]]);
+  });
+});

@@ -1,10 +1,12 @@
 /**
  * One job as a row (VAN-3112): what it is, its last run, its picks, how it
  * acts, its meter, and its switch and Run now. Your jobs, a space's Jobs,
- * and the admin's Jobs draw jobs with these, through the jobs API.
+ * and the admin's Jobs draw jobs with these, through the jobs API. A live
+ * template installed in a space draws as a smaller row with the same
+ * switch (ORC-0067): it gives Sprout tools and runs nothing.
  */
-import { useState, type CSSProperties, type FormEvent } from 'react';
-import type { JobMeter, JobPills, JobRow, JobStop } from '../../../hub/src/web/job-card.ts';
+import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import type { JobMeter, JobPills, JobRow, JobStop, ToolRow } from '../../../hub/src/web/job-card.ts';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { useWrite } from '../lib/write.ts';
@@ -146,7 +148,7 @@ function HowItActs({ r }: { readonly r: JobRow }) {
   );
 }
 
-function Acts({ r }: { readonly r: JobRow }) {
+function Acts({ r }: { readonly r: Pick<JobRow, 'id' | 'toggle' | 'state'> & { readonly runs?: boolean } }) {
   const { say, refresh } = useActs();
   const [busy, setBusy] = useState(false);
   if (!r.toggle) return <span className="st-num">{r.state}</span>;
@@ -206,6 +208,30 @@ export function JobTable({ rows }: { readonly rows: readonly JobRow[] }) {
     <div className="st-tbl" style={{ '--cols': 'minmax(0,1.6fr) minmax(0,1fr) 120px' } as CSSProperties}>
       {rows.map((r) => (
         <JobRowView key={r.id} r={r} />
+      ))}
+    </div>
+  );
+}
+
+/** A table of live templates installed in spaces: each one's switch, or its state for a reader who holds none, and what else the page lets them do with it. */
+export function ToolTable({ rows, more }: { readonly rows: readonly ToolRow[]; readonly more?: (r: ToolRow) => ReactNode }) {
+  return (
+    <div className="st-tbl" style={{ '--cols': `minmax(0,1fr) ${more ? 200 : 120}px` } as CSSProperties}>
+      {rows.map((r) => (
+        <div key={r.id} className="st-tr">
+          <div className="st-td">
+            <span className="st-who">
+              <b>{r.template}</b>
+              {r.lines.map((l, i) => (
+                <small key={i}>{l}</small>
+              ))}
+            </span>
+          </div>
+          <div className="st-td end">
+            {more?.(r)}
+            <Acts r={r} />
+          </div>
+        </div>
       ))}
     </div>
   );

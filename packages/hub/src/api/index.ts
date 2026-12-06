@@ -47,6 +47,7 @@ import { routineRoutes } from './routines.ts';
 import { deskActRoutes } from './desk.ts';
 import { feedRoutes } from './feed.ts';
 import { installRoutes } from './installs.ts';
+import { liveRoutes } from './live.ts';
 import { templateRoutes } from './templates.ts';
 import { policyRoutes } from './policies.ts';
 import { steeringRoutes } from './steering.ts';
@@ -114,6 +115,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', itemRoutes(ctx, reg));
   app.route('/', delegationRoutes(ctx, reg));
   app.route('/', installRoutes(ctx, reg));
+  app.route('/', liveRoutes(ctx, reg));
   app.route('/', routineRoutes(ctx, reg));
   app.route('/', deskActRoutes(ctx, reg));
   app.route('/', feedRoutes(ctx, reg));

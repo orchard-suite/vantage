@@ -6,7 +6,7 @@ import type { FormEvent, ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { Share } from '../../../hub/src/web/jobs.ts';
 import { PageHeader } from '../kit/marks.tsx';
-import { JobTable, Meter, StopRow } from '../kit/jobs.tsx';
+import { JobTable, Meter, StopRow, ToolTable } from '../kit/jobs.tsx';
 import { AdminAct, cols } from '../kit/admin.tsx';
 import { Note, Sec } from '../kit/settings.tsx';
 import { useWrite } from '../lib/write.ts';
@@ -27,6 +27,11 @@ export function JobsView({ view: m }: { readonly view: ViewOf<'jobs'> }) {
           <StopRow key={s.slug} s={s} />
         ))}
       </Sec>
+      {m.tools.length ? (
+        <Sec id="tools" title="Sprout's tools in your spaces" lead="Each gives Sprout tools for every person who belongs to its space, as that person. It runs nothing by itself. You turn it on.">
+          <ToolTable rows={m.tools} />
+        </Sec>
+      ) : null}
     </>
   );
 }
@@ -40,6 +45,11 @@ export function SpaceJobsView({ view: m }: { readonly view: ViewOf<'space-jobs'>
         {m.space.length ? <JobTable rows={m.space} /> : <Note>No workspace job is installed here.</Note>}
         {m.stop ? <StopRow s={{ ...m.stop, name: 'Every job here' }} /> : null}
       </Sec>
+      {m.tools.length ? (
+        <Sec id="tools" title="Sprout's tools here" lead={`Each gives Sprout tools for every person who belongs here, as that person. It runs nothing by itself.${m.holds ? ' You turn it on.' : ' Its owner turns it on.'}`}>
+          <ToolTable rows={m.tools} />
+        </Sec>
+      ) : null}
       {m.mine.length ? (
         <Sec id="for-you" title="Jobs for you" lead="Each works for you alone, and acts as you.">
           <JobTable rows={m.mine} />

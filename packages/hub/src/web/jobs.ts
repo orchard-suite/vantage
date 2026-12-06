@@ -7,16 +7,21 @@
  * switch, and each personal job there that serves the reader shows with
  * their own. Jobs, at /admin/jobs, is the admin's: install a template into
  * a workspace, every install with its spend and what its runs did, by
- * workspace, and the models and cap every job keeps to.
+ * workspace, and the models and cap every job keeps to. A live template
+ * installed in a space is no job (ORC-0067): it shows beside the jobs as
+ * tools Sprout holds there, with the same owner's switch, and the admin
+ * installs one from Sprout's tools, at /admin/tools.
  */
 import type { JobsData, AdminJobsData, SpaceJobsData } from './jobs-data.ts';
 import { plural } from './library.ts';
-import { meterOf, personalRow, triggerWords, usd, workspaceRow, type JobMeter, type JobRow, type JobStop } from './job-card.ts';
+import { meterOf, personalRow, toolRow, triggerWords, usd, workspaceRow, type JobMeter, type JobRow, type JobStop, type ToolRow } from './job-card.ts';
 
 export interface JobsPage {
   readonly error?: string;
   readonly personal: readonly JobRow[];
   readonly spaces: readonly JobRow[];
+  /** The live templates in spaces the reader owns: tools Sprout holds there. */
+  readonly tools: readonly ToolRow[];
   readonly stops: readonly JobStop[];
 }
 
@@ -30,6 +35,7 @@ export function jobsPage(d: JobsData): JobsPage {
     ...(d.error ? { error: d.error } : {}),
     personal: mine.map((i) => personalRow(i, d.me, d.catalog, scale, d.last.get(i.id))),
     spaces: owned.map((i) => workspaceRow(i, { holds: true, models: d.settings.models, catalog: d.catalog, scale, last: d.last.get(i.id) })),
+    tools: d.installs.filter((i) => i.mode === 'live' && d.owns.has(i.workspace)).map((i) => toolRow(i, true)),
     stops: [...d.owns].filter((slug) => d.installs.some((i) => i.workspace === slug)).map((slug) => ({ slug, name: slug, stopped: d.stopped.has(slug) })),
   };
 }
@@ -46,6 +52,8 @@ export interface SpaceJobsPage {
   readonly space: readonly JobRow[];
   /** Its personal jobs that serve the reader. */
   readonly mine: readonly JobRow[];
+  /** Its live templates: tools Sprout holds for each person who belongs here. */
+  readonly tools: readonly ToolRow[];
   readonly stop?: JobStop;
 }
 
@@ -53,18 +61,21 @@ export function spaceJobsPage(d: SpaceJobsData, name: string): SpaceJobsPage {
   const scale = scaleOf(d);
   const space = d.installs.filter((i) => i.mode === 'workspace');
   const mine = d.installs.filter((i) => i.mode === 'personal' && i.people.some((x) => x.address === d.me));
+  const tools = d.installs.filter((i) => i.mode === 'live');
+  const jobs = space.length + mine.length;
   const on = space.filter((i) => i.on).length + mine.filter((i) => i.people.some((x) => x.address === d.me && x.on)).length;
   const spent = d.installs.reduce((s, i) => s + (i.meter?.month ?? 0), 0);
   return {
     slug: d.slug,
     name,
-    summary: d.installs.length ? `${on} of ${plural(d.installs.length, 'job')} on${d.catalog ? `; ${usd(spent)} spent this month` : ''}.` : 'No job works here yet.',
+    summary: `${jobs ? `${on} of ${plural(jobs, 'job')} on${d.catalog ? `; ${usd(spent)} spent this month` : ''}.` : 'No job works here yet.'}${tools.length ? ` ${tools.filter((i) => i.on).length} of ${plural(tools.length, 'tool template')} on for Sprout.` : ''}`,
     ...(d.error ? { error: d.error } : {}),
     holds: d.holds,
     admin: d.admin,
     space: space.map((i) => workspaceRow(i, { holds: d.holds, models: d.models, catalog: d.catalog, scale, last: d.last.get(i.id) })),
     mine: mine.map((i) => personalRow(i, d.me, d.catalog, scale, d.last.get(i.id))),
-    ...(d.holds && space.length ? { stop: { slug: d.slug, name, stopped: d.stopped } } : {}),
+    tools: tools.map((i) => toolRow(i, d.holds)),
+    ...(d.holds && (space.length || tools.length) ? { stop: { slug: d.slug, name, stopped: d.stopped } } : {}),
   };
 }
 
@@ -107,7 +118,7 @@ export function adminJobsPage(d: AdminJobsData, into?: string): AdminJobsPage {
   return {
     summary: d.catalog ? `${usd(total)} spent this month across ${plural(d.installs.length, 'install')}${d.settings.cap !== null ? ` of a ${usd(d.settings.cap)} cap` : ''}.` : 'No catalog to meter spend.',
     ...(d.error ? { error: d.error } : {}),
-    offer: !t ? { kind: 'none' } : t.error ? { kind: 'error', error: t.error } : { kind: 'offer', templates: t.templates.map((x) => ({ name: x.name, title: x.title, mode: x.mode, fits: x.fits })), targets: d.targets, ...(into ? { into } : {}) },
+    offer: !t ? { kind: 'none' } : t.error ? { kind: 'error', error: t.error } : { kind: 'offer', templates: t.templates.filter((x) => x.mode !== 'live').map((x) => ({ name: x.name, title: x.title, mode: x.mode, fits: x.fits })), targets: d.targets, ...(into ? { into } : {}) },
     rules: d.rules.map((r) => ({ id: r.id, template: r.template, fit: fitWords(r.fit), since: r.madeAt.slice(0, 10) })),
     installs: d.installs.map((i) => {
       const status = i.mode === 'workspace' ? (i.on ? `On, by ${i.by ?? ''}` : 'Off') : `On for ${i.people.filter((x) => x.on).length} of the ${i.people.length} it serves: ${i.people.map((x) => `${x.address}${x.waits ? ' (on, starts after their next visit)' : x.on ? ' (on)' : ''}`).join(', ')}`;

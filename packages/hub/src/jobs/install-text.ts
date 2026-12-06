@@ -3,32 +3,38 @@
  * sees, one line each, and `installs/<id>` reads one with its settings,
  * whom it serves, its meter, and its history. Installing, switching, and
  * changing go through the jobs API and the pages, which call one service.
+ * A live template installed in a workspace reads here too: it is no job,
+ * so it has no acts, model, budget, or meter.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { INSTALLS, installEvents } from './install.ts';
 import { budgetText } from './budget.ts';
 import { addressesOf, metered, visibleInstall, visibleInstalls, type MeteredInstall } from './view.ts';
+import { switches } from '../live/switches.ts';
 
 const dollars = (n: number): string => `$${n.toFixed(2)}`;
 
 function trigger(i: MeteredInstall): string {
   const t = i.trigger;
-  return t.on === 'stale' ? 'stale work, once for each change' : t.on === 'journal' ? 'journal day' : t.on === 'schedule' ? `schedule ${t.cron}` : t.on === 'times' ? `times picked${t.each ? '' : ', when something changed'}` : `items ${t.events.join(', ')}${t.kinds?.length ? ` of ${t.kinds.join(', ')}` : ''}`;
+  return t.on === 'live' ? "nothing fires it: Sprout calls its tools" : t.on === 'stale' ? 'stale work, once for each change' : t.on === 'journal' ? 'journal day' : t.on === 'schedule' ? `schedule ${t.cron}` : t.on === 'times' ? `times picked${t.each ? '' : ', when something changed'}` : `items ${t.events.join(', ')}${t.kinds?.length ? ` of ${t.kinds.join(', ')}` : ''}`;
 }
 
 function state(i: MeteredInstall): string {
-  const on = i.mode === 'workspace' ? (i.on ? `on by ${i.by}` : 'off') : `on for ${i.people.filter((x) => x.on).length} of ${i.people.length}`;
+  const on = i.mode === 'personal' ? `on for ${i.people.filter((x) => x.on).length} of ${i.people.length}` : i.on ? `on by ${i.by}` : 'off';
   return `${on}${i.stopped ? ', workspace stopped' : ''}`;
 }
 
-/** One line per install: id, template, workspace, mode, whether it is on, and what it spent this month. */
+/** One line per install: id, template, workspace, mode, whether it is on, and what it spent this month. An admin reads the organization's switches on personal tools below them (ORC-0067). */
 export async function installsOutline(ctx: AppContext, p: Principal): Promise<string[]> {
   const read = await metered(ctx, p.orgId, await visibleInstalls(ctx, p));
-  if (!read.installs.length) return ['No job is installed where you can see it. An org admin installs one on request.'];
+  const set = p.admin ? await switches(ctx.db, p.orgId) : [];
+  const who = await addressesOf(ctx, set.map((s) => s.by));
   return [
-    ...read.installs.map((i) => `${INSTALLS}/${i.id}  ${i.template} in ${i.workspace}, ${i.mode}, ${state(i)}; ${trigger(i)}; ${i.meter ? `${dollars(i.meter.month)} this month, ${i.meter.runs} runs` : 'no meter'}`),
+    ...(read.installs.length ? [] : ['No job is installed where you can see it. An org admin installs one on request.']),
+    ...read.installs.map((i) => `${INSTALLS}/${i.id}  ${i.template} in ${i.workspace}, ${i.mode}, ${state(i)}; ${trigger(i)}${i.mode === 'live' ? '' : `; ${i.meter ? `${dollars(i.meter.month)} this month, ${i.meter.runs} runs` : 'no meter'}`}`),
     ...(read.error ? [`The meter could not be read: ${read.error}`] : []),
+    ...set.map((s) => `${s.template}  a person's own tools for Sprout, ${s.on ? 'on' : 'off'} for the whole organization at version ${s.version}, set by ${who.get(s.by) ?? s.by} on ${s.at.slice(0, 10)}`),
   ];
 }
 
@@ -39,19 +45,9 @@ export async function readInstall(ctx: AppContext, p: Principal, id: string): Pr
   const i = read.installs[0]!;
   const who = await addressesOf(ctx, events.flatMap((e) => [e.actorId, e.data.type === 'switched' ? (e.data.person ?? null) : null]));
   const m = i.meter;
-  const lines = [
-    `# ${i.template} in ${i.workspace}`,
-    '',
-    `- mode: ${i.mode}`,
-    `- state: ${state(i)}`,
-    `- acts: ${i.acts}`,
-    `- model: ${i.model ?? "the template's own"}`,
-    `- budget: ${i.budget === null ? "none of its own; the template's window holds" : `${budgetText(i.budget)}, ${dollars(i.spent ?? 0)} spent in it`}`,
-    `- trigger: ${trigger(i)}`,
-    ...(i.request ? [`- request: ${i.request}`] : []),
-    `- installed: ${i.installedAt.slice(0, 10)} by ${i.installedBy}`,
-    ...(i.guidance ? ['', '## Guidance', '', i.guidance] : []),
-    ...(i.mode === 'personal' ? ['', '## People', '', ...i.people.map((x) => `- ${x.address}: ${x.on ? 'on' : 'off'}${x.by ? `, by ${x.by}` : ''}`)] : []),
+  // A live template is no job: it has no acts, model, budget, or runs to meter.
+  const live = i.mode === 'live';
+  const meter = [
     '',
     '## Meter',
     '',
@@ -61,6 +57,19 @@ export async function readInstall(ctx: AppContext, p: Principal, id: string): Pr
     `- changes here: ${i.counts.changes}, ${i.counts.undone} undone; proposals ${i.counts.accepted} accepted, ${i.counts.declined} declined`,
     ...i.counts.people.map((r) => `- last run for ${r.address}: ${r.at.slice(0, 16).replace('T', ' ')} UTC, ${r.moved} moved, ${r.made} made, ${r.undone} undone, ${r.dismissed} dismissed`),
     ...(i.trigger.on === 'stale' ? [`- verdicts: ${i.counts.verdicts} stale items it said still hold, ${i.counts.overturned} of them sent back to be shaped by a person`] : []),
+  ];
+  const lines = [
+    `# ${i.template} in ${i.workspace}`,
+    '',
+    `- mode: ${i.mode}`,
+    `- state: ${state(i)}`,
+    ...(live ? [] : [`- acts: ${i.acts}`, `- model: ${i.model ?? "the template's own"}`, `- budget: ${i.budget === null ? "none of its own; the template's window holds" : `${budgetText(i.budget)}, ${dollars(i.spent ?? 0)} spent in it`}`]),
+    `- trigger: ${trigger(i)}`,
+    ...(i.request ? [`- request: ${i.request}`] : []),
+    `- installed: ${i.installedAt.slice(0, 10)} by ${i.installedBy}`,
+    ...(i.guidance ? ['', '## Guidance', '', i.guidance] : []),
+    ...(i.mode === 'personal' ? ['', '## People', '', ...i.people.map((x) => `- ${x.address}: ${x.on ? 'on' : 'off'}${x.by ? `, by ${x.by}` : ''}`)] : []),
+    ...(live ? [] : meter),
     '',
     '## History',
     '',

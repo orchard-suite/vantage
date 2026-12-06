@@ -35,9 +35,19 @@ export interface SessionOptions {
   readonly model: string | undefined;
   readonly resume: string | undefined;
   readonly mode: ConversationMode;
-  readonly tools: McpServer;
+  /** Each MCP server the session holds, by the name Claude Code knows it by. */
+  readonly tools: Readonly<Record<string, McpServer>>;
+  /** What Sprout is told of its outside tools, when it has any to speak of. */
+  readonly outside: string | undefined;
   readonly person: string;
   readonly canUseTool: CanUseTool;
+}
+
+/** The tools a session holds, worked out when it opens, and how to let them go. */
+export interface Door {
+  readonly servers: Readonly<Record<string, McpServer>>;
+  readonly outside?: string | undefined;
+  close(): Promise<void>;
 }
 
 /** Starts Claude Code on a stream of messages: the engine's starts it for real, a test's plays a script. */
@@ -45,8 +55,8 @@ export type StartSession = (input: AsyncIterable<SDKUserMessage>, o: SessionOpti
 
 export interface RunDeps {
   readonly ctx: AppContext;
-  /** The person's own tools, behind the hub's door, and how to close them. */
-  readonly door: () => { readonly server: McpServer; close(): Promise<void> };
+  /** The person's own tools: the hub's, behind its door, and their outside tools at the runtime's gate. */
+  readonly door: () => Promise<Door>;
   readonly person: string;
   readonly start: StartSession;
   /** Why the person may not run a turn now (their limit, no credential); undefined when they may. */
@@ -247,7 +257,7 @@ export class ConversationRun {
 
   private async open(): Promise<void> {
     if (this.session) return;
-    const door = this.deps.door();
+    const door = await this.deps.door();
     const inbox = new Inbox();
     try {
       this.session = await this.deps.start(inbox, {
@@ -255,7 +265,8 @@ export class ConversationRun {
         model: this.model || undefined,
         resume: this.row.session_id ?? undefined,
         mode: this.mode,
-        tools: door.server,
+        tools: door.servers,
+        outside: door.outside,
         person: this.deps.person,
         canUseTool: this.canUseTool,
       });

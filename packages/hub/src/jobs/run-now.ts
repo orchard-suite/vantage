@@ -25,6 +25,7 @@ export async function runNow(ctx: AppContext, p: Principal, id: string, input: R
   if (p.background) throw forbidden('a run by hand is asked for in a session, never by a background run');
   const i = await visibleInstall(ctx, p, id);
   let person: string | null = null;
+  if (i.mode === 'live') throw badRequest(`${i.template} is a live template: Sprout calls its tools for a person who is there, and it has no run to start`);
   if (i.mode === 'personal') {
     person = input.person ? await userByAddress(ctx, p.orgId, input.person) : p.userId;
     if (person !== p.userId && !p.admin) throw forbidden('only the person a personal job serves runs it for themselves, or an org admin');
