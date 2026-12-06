@@ -153,6 +153,21 @@ describe('the rows of a conversation', () => {
     expect(open).toMatchObject([{ kind: 'context-compaction', label: 'You compacted the context 182.4K → 24K tokens', tokens: { before: '182.4K', after: '24K' } }]);
   });
 
+  test('a turn that moved to another copy of the engine says so where it moved; the line folds with the work around it, and stays in view when it is all there is', () => {
+    const moved = (why: 'stopping' | 'lost'): EventBody => ({ kind: 'turn.moved', turn: 't1', why });
+    const live = rowsOf([...sent('m1', 'Build it'), text('t1', 0, 'Reading. '), moved('stopping')]);
+    expect(live.find((row) => row.kind === 'turn-moved')).toMatchObject({ label: 'The hub restarted. Sprout went on from where it was.' });
+
+    const bodies = [...sent('m1', 'Build it'), text('t1', 0, 'Half an ans'), moved('lost'), text('t1', 1, 'The whole answer.'), ...ended('t1', 9_000)];
+    expect(ids(rowsOf(bodies))).toEqual(['m1', 'turn-fold:t1', 't1:1']);
+    const open = rowsOf(bodies, new Set(['t1']));
+    expect(open.map((row) => row.kind)).toEqual(['message', 'turn-fold', 'message', 'turn-moved', 'message']);
+    expect(open[3]).toMatchObject({ label: 'The hub restarted. Sprout began this answer again.' });
+
+    const alone = rowsOf([...sent('m1', 'Build it'), moved('stopping'), text('t1', 0, 'Done.'), ...ended('t1', 9_000)]);
+    expect(alone.map((row) => row.kind)).toEqual(['message', 'turn-moved', 'message']);
+  });
+
   test('a reply that ended with nothing in it says nothing', () => {
     expect(ids(rowsOf([...sent('m1', 'Hello'), text('t1', 0, '  \n'), ...ended('t1', 200)]))).toEqual(['m1']);
   });

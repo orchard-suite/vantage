@@ -14,7 +14,7 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { Counted, PriceTable } from '../revise/prices.ts';
 import { usd } from '../revise/prices.ts';
-import type { TurnLimit } from './contract.ts';
+import type { Tokens, TurnLimit } from './contract.ts';
 
 /** What one turn may spend. */
 export interface TurnBudget {
@@ -24,6 +24,17 @@ export interface TurnBudget {
   readonly usd: number;
   /** Where `usd` comes from: the limit on every turn, or what the person or the organization has left, when that is less. */
   readonly from: 'cost' | 'allowance';
+}
+
+/** What a turn has taken of its limits so far. It goes with a turn that moves to another engine copy, so its limits hold across the move (VAN-5033 point 7). */
+export interface Spent {
+  readonly steps: number;
+  /** Tool calls it made. */
+  readonly calls: number;
+  readonly costUsd: number;
+  readonly tokens: Tokens;
+  /** How long it has run, in milliseconds. */
+  readonly ms: number;
 }
 
 /** Steps a turn may take past its limit, each with its tools refused, before the hub stops it. */
@@ -73,16 +84,30 @@ export class TurnMeter {
     private readonly prices: PriceTable,
     /** The model the turn runs on, for an answer that names none. */
     private readonly model: string,
+    /** What the turn spent on the copies that ran it before, for a turn that moved. */
+    private readonly before?: Spent,
   ) {}
 
-  /** Steps the turn has taken. */
+  /** Steps the turn has taken, on every copy that ran it. */
   get steps(): number {
-    return this.answers.size;
+    return (this.before?.steps ?? 0) + this.answers.size;
+  }
+
+  /** The tokens the turn has used, on every copy that ran it. */
+  get tokens(): Tokens {
+    const t = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, ...this.before?.tokens };
+    for (const a of this.spent.values()) {
+      t.input += a.tokens.input;
+      t.output += a.tokens.output;
+      t.cacheRead += a.tokens.cacheRead;
+      t.cacheWrite += a.tokens.cacheWrite;
+    }
+    return t;
   }
 
   /** What the turn has cost so far, in US dollars, by the deployment's prices. */
   get cost(): number {
-    let sum = 0;
+    let sum = this.before?.costUsd ?? 0;
     for (const a of this.spent.values()) sum += this.prices.cost(a.model, a.tokens);
     return sum;
   }

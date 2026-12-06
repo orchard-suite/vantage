@@ -163,6 +163,11 @@ describe('the conversation as rows', () => {
     expect(page().getByRole('separator', { name: 'Context compacted 182.4K → 24K tokens' })).not.toBeNull();
   });
 
+  test('a turn that moved to another copy of the engine is a rule that says so', () => {
+    show([...sent('m1', 'Draw the shop'), text('t1', 0, 'Reading. '), { kind: 'turn.moved', turn: 't1', why: 'stopping' }, text('t1', 1, 'Here it is.')]);
+    expect(page().getByRole('separator', { name: 'The hub restarted. Sprout went on from where it was.' })).not.toBeNull();
+  });
+
   test('a turn that failed says why, aloud', () => {
     show([...sent('m1', 'Draw the shop'), ...ended('t1', 10, 'failed', 'The model did not answer.')]);
     expect(page().getByRole('alert').textContent).toBe('The model did not answer.');

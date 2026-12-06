@@ -179,6 +179,10 @@ export const ConfigSchema = z
     SPROUT_SLOTS: int(1, 4),
     /** Turns one person runs at once; their next waits for one to end. */
     SPROUT_PERSON_SESSIONS: int(1, 2),
+    /** How long a Sprout session stays warm after a turn, and how long the model keeps what Claude Code cached for it: `1h` or `5m`. One setting for both, so a message inside the warm time reads from cache (VAN-5033 point 8). An hour's cache costs more to write and is read for an hour. */
+    SPROUT_WARM: z.enum(['5m', '1h']).default('1h'),
+    /** Seconds a stopping engine lets its running turns finish. A turn still running after that is handed to another engine copy, which goes on with it (VAN-5033 point 7). The pod's grace period must be longer by half a minute. */
+    SPROUT_DRAIN_SECONDS: int(0, 60),
     /** Dispatch's API base (https://dispatch-api.example.org); with DISPATCH_TOKEN, notifications are delivered through it. Without both they are stored only. */
     DISPATCH_URL: z.url().transform((u) => u.replace(/\/$/, '')).optional(),
     /** The slide renderer beside the hub, which draws a deck's HTML slides (VAN-3033); absent, an HTML slide shows as an empty frame. */

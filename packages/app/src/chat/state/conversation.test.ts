@@ -84,11 +84,14 @@ describe('a conversation folded from its events', () => {
       { kind: 'task.started', task: 'k1', description: 'Read the shop', call: 'c9', background: false },
       { kind: 'task.ended', task: 'k1', status: 'completed', summary: 'Read.' },
       { kind: 'compacted', trigger: 'auto', before: 9000, after: 1200 },
+      { kind: 'turn.moved', turn: 't1', why: 'lost' },
       { kind: 'titled', title: 'The shop' },
       { kind: 'model', model: 'quay-fast' },
       { kind: 'mode', mode: 'plan' },
     ]);
-    expect(c.entries.map((e) => e.kind)).toEqual(['ask', 'compacted']);
+    expect(c.entries.map((e) => e.kind)).toEqual(['ask', 'compacted', 'moved']);
+    // Where the turn moved to another copy of the engine is a row of its turn.
+    expect(c.entries[2]).toMatchObject({ turn: 't1', why: 'lost' });
     expect(c.entries[0]).toMatchObject({ body: { kind: 'plan' }, answer: { allow: true } });
     expect(c.entries[1]).toMatchObject({ trigger: 'auto', before: 9000, after: 1200 });
     expect(c.todos).toHaveLength(1);

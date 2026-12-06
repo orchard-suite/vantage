@@ -1,82 +1,9 @@
 import { describe, expect, test } from 'bun:test';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { PermissionResult } from '@anthropic-ai/claude-agent-sdk';
-import type { AppContext } from '../context.ts';
-import { testContext, testUser } from '../testing.ts';
 import { keepAct } from './acts.ts';
-import type { ConversationEvent } from './contract.ts';
-import type { TurnBudget } from './meter.ts';
-import { ConversationRun, type Held } from './run.ts';
-import { createConversation, enqueue, eventsAfter, ownConversation, type ConversationRow, type Owner } from './store.ts';
-import { answer, blockStart, done, FakeClaude, failed, messageStart, TEST_SESSION, textDelta, thinkingDelta, toolCall, toolResult, until, type Step } from './testing.ts';
-
-interface Rig {
-  readonly ctx: AppContext;
-  readonly owner: Owner;
-  readonly row: ConversationRow;
-  readonly run: ConversationRun;
-  readonly claude: FakeClaude;
-  readonly doors: { opened: number; closed: number };
-  /** How a tool behind the door tells the run it kept a call for the person's Send. */
-  readonly told: { held?: Held };
-  readonly closed: string[];
-  /** The conversation's events, without the place and time. */
-  events(): Promise<Record<string, unknown>[]>;
-  /** Waits for the conversation's events to reach a state. */
-  until(ok: (events: readonly ConversationEvent[]) => boolean): Promise<ConversationEvent[]>;
-}
-
-/** A turn's limits far above anything a test's script spends. */
-const ROOMY: TurnBudget = { steps: 40, usd: 2, from: 'cost' };
-
-async function rig(steps: Step[], opts: { mode?: 'plan'; refuse?: string; hold?: Promise<void>; budget?: TurnBudget } = {}): Promise<Rig> {
-  const ctx = await testContext();
-  const { principal } = await testUser(ctx, 'ana');
-  const owner = { orgId: principal.orgId, userId: principal.userId };
-  const created = await createConversation(ctx.db, owner, '');
-  if (opts.mode) await ctx.db.query("update sprout_conversations set mode = 'plan' where id = $1", [created.id]);
-  const row = await ownConversation(ctx.db, owner, created.id);
-  const claude = new FakeClaude(steps);
-  const doors = { opened: 0, closed: 0 };
-  const told: Rig['told'] = {};
-  const closed: string[] = [];
-  // With no engine above it, a run takes its own next message when a turn ends.
-  const run: ConversationRun = new ConversationRun(
-    {
-      ctx,
-      door: async (held) => {
-        doors.opened++;
-        told.held = held;
-        return { servers: { vantage: new McpServer({ name: 'test', version: '0' }) }, close: async () => void doors.closed++ };
-      },
-      person: 'Ana',
-      start: claude.start,
-      allow: async () => {
-        await opts.hold;
-        return opts.refuse ? { refused: opts.refuse } : (opts.budget ?? ROOMY);
-      },
-      closed: (id) => void closed.push(id),
-      ended: () => void run.pump(),
-    },
-    row,
-  );
-  const all = (): Promise<ConversationEvent[]> => eventsAfter(ctx.db, row.id, 0, 1000);
-  return {
-    ctx,
-    owner,
-    row,
-    run,
-    claude,
-    doors,
-    told,
-    closed,
-    events: async () => (await all()).map(({ seq: _s, at: _a, ...body }) => body),
-    until: (ok) => until(all, ok),
-  };
-}
-
-const ended = (n: number) => (es: readonly ConversationEvent[]) => es.filter((e) => e.kind === 'turn.ended').length >= n;
-const kinds = (es: readonly Record<string, unknown>[]): unknown[] => es.map((e) => e['kind']);
+import { ended, kinds, rig, type Rig } from './run-rig.ts';
+import { enqueue, ownConversation } from './store.ts';
+import { answer, blockStart, done, failed, messageStart, TEST_SESSION, textDelta, thinkingDelta, toolCall, toolResult, until } from './testing.ts';
 
 describe('a conversation running a turn', () => {
   test("writes what the person sent, Claude Code's thinking, text, and tool calls in order, and the turn's cost", async () => {
@@ -121,7 +48,7 @@ describe('a conversation running a turn', () => {
     expect((await ownConversation(r.ctx.db, r.owner, r.row.id)).session_id).toBe(TEST_SESSION);
     const used = await r.ctx.db.query<{ cost_usd: string | number; input_tokens: number; outcome: string }>('select cost_usd, input_tokens, outcome from sprout_turns where conversation_id = $1', [r.row.id]);
     expect(used.map((u) => ({ ...u, cost_usd: Number(u.cost_usd) }))).toEqual([{ cost_usd: 0.01, input_tokens: 100, outcome: 'done' }]);
-    await r.run.close('test');
+    await r.run.close();
     await r.ctx.db.close();
   });
 
@@ -136,7 +63,7 @@ describe('a conversation running a turn', () => {
     expect(r.claude.received.length).toBe(2);
     // Only the first message names the conversation.
     expect(es.filter((e) => e.kind === 'titled').length).toBe(1);
-    await r.run.close('test');
+    await r.run.close();
     await r.ctx.db.close();
   });
 
@@ -165,7 +92,7 @@ describe('a conversation running a turn', () => {
     expect(es[at]).toMatchObject({ kind: 'ask', ask: 'a1', body: { kind: 'question', questions } });
     // The ask is not drawn as a tool call too.
     expect(kinds(es)).not.toContain('tool.started');
-    await r.run.close('test');
+    await r.run.close();
     await r.ctx.db.close();
   });
 
@@ -194,7 +121,7 @@ describe('a conversation running a turn', () => {
       { behavior: 'allow', updatedInput: { plan: '1. Draw it bigger' } },
     ]);
     expect((await ownConversation(r.ctx.db, r.owner, r.row.id)).mode).toBe('default');
-    await r.run.close('test');
+    await r.run.close();
     await r.ctx.db.close();
   });
 
@@ -217,7 +144,7 @@ describe('a conversation running a turn', () => {
     expect(es.find((e) => e.kind === 'turn.ended')).toMatchObject({ outcome: 'stopped', costUsd: 0.002 });
     expect(asked).toEqual({ behavior: 'deny', message: 'The person did not answer.' });
     expect((await ownConversation(r.ctx.db, r.owner, r.row.id)).state).toBe('done');
-    await r.run.close('test');
+    await r.run.close();
     await r.ctx.db.close();
   });
 
@@ -233,7 +160,7 @@ describe('a conversation running a turn', () => {
     const es = await r.until(ended(1));
     expect(es.find((e) => e.kind === 'turn.ended')).toMatchObject({ outcome: 'stopped' });
     expect(r.claude.received).toEqual([]);
-    await r.run.close('test');
+    await r.run.close();
     await r.ctx.db.close();
   });
 
@@ -246,7 +173,7 @@ describe('a conversation running a turn', () => {
     expect(es.find((e) => e.kind === 'turn.ended')).toMatchObject({ outcome: 'failed', error: 'no credential' });
     expect((await ownConversation(r.ctx.db, r.owner, r.row.id)).state).toBe('failed');
     expect(r.doors).toEqual({ opened: 1, closed: 1 });
-    await r.run.close('test');
+    await r.run.close();
     await r.ctx.db.close();
   });
 
@@ -257,7 +184,7 @@ describe('a conversation running a turn', () => {
     const es = await r.until(ended(1));
     expect(es.find((e) => e.kind === 'turn.ended')).toMatchObject({ outcome: 'failed', error: 'You have used your tokens for today.' });
     expect(r.claude.starts.length).toBe(0);
-    await r.run.close('test');
+    await r.run.close();
     await r.ctx.db.close();
   });
 
@@ -270,7 +197,7 @@ describe('a conversation running a turn', () => {
     await r.run.apply({ mode: 'plan' });
     expect(r.claude.models).toEqual(['claude-other']);
     expect(r.claude.modes).toEqual(['plan']);
-    await r.run.close('test');
+    await r.run.close();
     await r.ctx.db.close();
   });
 
@@ -313,7 +240,7 @@ describe('a conversation running a turn', () => {
     await r.until(ended(2));
     expect(r.claude.received[1]).toBe('[On the page "Shop" (/w/shop)]\n\n[Since your last turn, of the acts that waited for the person\'s Send:\n- "Publish the shop map": the person cancelled it. It did not go. Do not make it again unless they ask.]\n\nWhat now?');
     expect((await r.events()).at(-1)).toEqual({ kind: 'state', state: 'done' });
-    await r.run.close('test');
+    await r.run.close();
     await r.ctx.db.close();
   });
 
@@ -342,7 +269,7 @@ describe('a conversation running a turn', () => {
     expect(es.find((e) => e.kind === 'turn.ended')).toMatchObject({ outcome: 'done', limit: 'steps' });
     expect(es.find((e) => e.kind === 'turn.ended')).not.toHaveProperty('error');
     expect((await r.ctx.db.query<{ limit_hit: string | null }>('select limit_hit from sprout_turns where conversation_id = $1', [r.row.id]))).toEqual([{ limit_hit: 'steps' }]);
-    await r.run.close('test');
+    await r.run.close();
     await r.ctx.db.close();
   });
 
@@ -371,7 +298,7 @@ describe('a conversation running a turn', () => {
     expect(asked.map((a) => a?.behavior)).toEqual(['allow', 'deny']);
     expect(asked[1]).toMatchObject({ message: expect.stringContaining('This turn reached its cost limit of $1.00.') });
     expect(es.find((e) => e.kind === 'turn.ended')).toMatchObject({ outcome: 'done', limit: 'cost', costUsd: 0.9 });
-    await r.run.close('test');
+    await r.run.close();
     await r.ctx.db.close();
   });
 
@@ -396,7 +323,7 @@ describe('a conversation running a turn', () => {
       error: 'This turn reached its limit of 1 step. Sprout was stopped before it summed up. It made 6 tool calls. Send a message to go on.',
     });
     expect((await ownConversation(r.ctx.db, r.owner, r.row.id)).state).toBe('done');
-    await r.run.close('test');
+    await r.run.close();
     await r.ctx.db.close();
   });
 
@@ -409,24 +336,8 @@ describe('a conversation running a turn', () => {
     await r.run.pump();
     const es = await r.until(ended(1));
     expect(es.find((e) => e.kind === 'turn.ended')).not.toHaveProperty('limit');
-    await r.run.close('test');
+    await r.run.close();
     await r.ctx.db.close();
   });
 
-  test('closing mid-turn ends the turn as stopped with the reason, lets the session go, and gives up the lease', async () => {
-    const r = await rig([async ({ stopped }) => stopped]);
-    await enqueue(r.ctx.db, r.row.id, 'Go', undefined);
-    await r.run.pump();
-    await until(
-      async () => r.claude.received.length,
-      (n) => n === 1,
-    );
-    await r.run.close('The hub restarted while this turn ran. Send it again.');
-    const es = await r.events();
-    expect(es.find((e) => e['kind'] === 'turn.ended')).toMatchObject({ outcome: 'stopped', error: 'The hub restarted while this turn ran. Send it again.' });
-    expect(r.claude.closes).toBe(1);
-    expect(r.doors.closed).toBe(1);
-    expect(r.closed).toEqual([r.row.id]);
-    await r.ctx.db.close();
-  });
 });

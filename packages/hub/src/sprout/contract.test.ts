@@ -24,6 +24,8 @@ const EVERY: readonly EventBody[] = [
   { kind: 'task.started', task: 't1', description: 'Look around', call: 'c2', background: false },
   { kind: 'task.ended', task: 't1', status: 'completed', summary: 'Looked' },
   { kind: 'compacted', trigger: 'auto', before: 100, after: 10 },
+  { kind: 'turn.moved', turn: 'trn_1', why: 'stopping' },
+  { kind: 'turn.moved', turn: 'trn_1', why: 'lost' },
   { kind: 'turn.ended', turn: 'trn_1', outcome: 'done', model: 'claude-test', tokens: TOKENS, costUsd: 0.01, ms: 900 },
   { kind: 'turn.ended', turn: 'trn_2', outcome: 'stopped', model: 'claude-test', tokens: TOKENS, costUsd: 2.1, ms: 900, error: 'Stopped.', limit: 'cost' },
   { kind: 'state', state: 'waiting' },
@@ -48,6 +50,8 @@ describe('the stream contract', () => {
     expect(parseEvent(wire({ kind: 'text', turn: 'trn_1', block: '1', delta: 'Hi' }))).toBeUndefined();
     expect(parseEvent(wire({ kind: 'state', state: 'asleep' }))).toBeUndefined();
     expect(parseEvent(wire({ kind: 'queue.waiting', id: 'm', why: 'mood' }))).toBeUndefined();
+    expect(parseEvent(wire({ kind: 'turn.moved', turn: 'trn_1', why: 'bored' }))).toBeUndefined();
+    expect(parseEvent(wire({ kind: 'turn.moved', why: 'lost' }))).toBeUndefined();
     expect(parseEvent(wire({ kind: 'turn.ended', turn: 'trn_1', outcome: 'done', model: 'm', tokens: { input: 1 }, costUsd: 0, ms: 1 }))).toBeUndefined();
     expect(parseEvent(wire({ kind: 'turn.ended', turn: 'trn_1', outcome: 'done', model: 'm', tokens: TOKENS, costUsd: 0, ms: 1, limit: 'patience' }))).toBeUndefined();
     expect(parseEvent(wire({ kind: 'ask', ask: 'a', turn: 't', body: { kind: 'question', questions: [{ question: 'Q' }] } }))).toBeUndefined();

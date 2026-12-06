@@ -128,8 +128,15 @@ engine:
     usd: 2
   # One thread draws the pictures Sprout's tools ask for.
   renderThreads: 1
-  # A stopping pod ends its turns and gives its conversations back; another pod takes what waits.
-  terminationGracePeriodSeconds: 30
+  # How long a session stays warm after a turn, and how long the model keeps
+  # the conversation in its cache: 1h or 5m, always the same for both, so a
+  # turn inside the warm time reads from cache. An hour costs more for each
+  # cache write and less for every turn that follows inside it.
+  warm: 1h
+  # How long a stopping pod lets its running turns end. A turn still running
+  # then is handed to another pod, which goes on with it. The pod is killed
+  # half a minute after this.
+  drainSeconds: 60
   resources:
     requests: { cpu: 500m, memory: 1Gi }
     limits: { cpu: "4", memory: 5Gi }

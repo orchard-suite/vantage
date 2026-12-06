@@ -9,7 +9,7 @@
  */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
-import { append } from './store.ts';
+import { append, RUNNING } from './store.ts';
 
 export interface Admission {
   /** The engine copy that asks. */
@@ -33,7 +33,9 @@ export async function holdLine(tx: Db): Promise<void> {
 
 /**
  * Lets the next turn in for this copy and answers its conversation, or
- * nothing when no turn it can run waits. A conversation warm on another
+ * nothing when no turn it can run waits. A turn a copy began and then left,
+ * because it stopped or died, goes ahead of every turn that has not begun
+ * (VAN-5033 point 7). A conversation warm on another
  * copy is that copy's to let in. Turns are let in one at a time across
  * every copy, so each reads the line as the one before left it: the order
  * holds exactly, and no person is let in one turn too many.
@@ -46,12 +48,12 @@ export async function claimTurn(db: Db, a: Admission): Promise<string | undefine
       `update sprout_conversations set runner = $1, runner_until = now() + make_interval(secs => $4::double precision / 1000), turn_at = now()
         where id = (
           select c.id from sprout_conversations c
-            join lateral (select min(q.created_at) as since, bool_and(q.scheduled) as scheduled from sprout_queue q where q.conversation_id = c.id and q.state = 'queued') w on w.since is not null
+            join lateral (select min(q.created_at) as since, bool_and(q.scheduled) as scheduled, bool_or(q.state = 'taken') as begun from sprout_queue q where q.conversation_id = c.id and (q.state = 'queued' or (${RUNNING}))) w on w.since is not null
            where ${FREE}
              and (c.runner = $1 or c.runner is null or c.runner_until is null or c.runner_until < now())
              and ($2::boolean or (c.runner = $1 and c.runner_until >= now()))
              and ${BUSY} < $3
-           order by w.scheduled, ${BUSY}, w.since, c.id
+           order by w.begun desc, w.scheduled, ${BUSY}, w.since, c.id
            limit 1)
         returning id`,
       [a.runner, a.room, a.perPerson, a.leaseMs],
@@ -101,15 +103,18 @@ export interface Line {
   readonly depth: number;
   /** How long the oldest of them has waited. */
   readonly waitSeconds: number;
+  /** Turns a copy began that no copy runs now: their copy stopped or died, and none has taken them up yet. */
+  readonly orphans: number;
 }
 
-/** The line as it stands: every conversation with a message waiting and no turn running. */
+/** The line as it stands: every conversation with a message waiting and no turn running, and the turns left with no copy. */
 export async function line(db: Db): Promise<Line> {
-  const rows = await db.query<{ depth: number; wait: number }>(
-    `select count(*)::int as depth, coalesce(extract(epoch from now() - min(w.since)), 0)::float8 as wait
+  const rows = await db.query<{ depth: number; wait: number; orphans: number }>(
+    `select count(*)::int as depth, coalesce(extract(epoch from now() - min(w.since)), 0)::float8 as wait,
+            (select count(*)::int from sprout_queue q join sprout_conversations c on c.id = q.conversation_id where ${RUNNING} and ${FREE}) as orphans
        from (select min(q.created_at) as since from sprout_queue q join sprout_conversations c on c.id = q.conversation_id where q.state = 'queued' and ${FREE} group by c.id) w`,
   );
-  return { depth: Number(rows[0]?.depth ?? 0), waitSeconds: Math.max(0, Number(rows[0]?.wait ?? 0)) };
+  return { depth: Number(rows[0]?.depth ?? 0), waitSeconds: Math.max(0, Number(rows[0]?.wait ?? 0)), orphans: Number(rows[0]?.orphans ?? 0) };
 }
 
 /**

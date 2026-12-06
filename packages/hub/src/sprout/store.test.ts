@@ -10,21 +10,35 @@ import {
   createConversation,
   deleteConversations,
   dropQueued,
+  dropWaiting,
   editQueued,
   enqueue,
   eventsAfter,
+  finishMessage,
+  handMessage,
+  holdsLease,
+  keepSpent,
+  LeaseLost,
   listConversations,
   ownConversation,
   setSession,
   takeNext,
   type Owner,
 } from './store.ts';
+import type { Spent } from './meter.ts';
 import { transcriptStore } from './transcripts.ts';
 
 async function person(ctx: AppContext, subject: string): Promise<Owner> {
   const { principal } = await testUser(ctx, subject);
   return { orgId: principal.orgId, userId: principal.userId };
 }
+
+/** The conversation runs on this engine copy from now. */
+async function runBy(ctx: AppContext, id: string, runner: string): Promise<void> {
+  await ctx.db.query("update sprout_conversations set runner = $2, runner_until = now() + interval '30 seconds' where id = $1", [id, runner]);
+}
+
+const SPENT: Spent = { steps: 3, calls: 2, costUsd: 0.25, tokens: { input: 100, output: 40, cacheRead: 10, cacheWrite: 5 }, ms: 4000 };
 
 describe("a person's conversations", () => {
   test('are their own: another person finds none of them, and a missing one answers the same', async () => {
@@ -70,7 +84,7 @@ describe("a person's conversations", () => {
     await ctx.db.close();
   });
 
-  test('a waiting message is taken once, oldest first; it can be edited or dropped only until it is taken', async () => {
+  test('a waiting message is taken once, oldest first, by the copy that runs the conversation; it can be edited or dropped only until it is taken', async () => {
     const ctx = await testContext();
     const ana = await person(ctx, 'ana');
     const c = await createConversation(ctx.db, ana, '');
@@ -79,12 +93,80 @@ describe("a person's conversations", () => {
     const three = await enqueue(ctx.db, c.id, 'third', undefined);
     expect(await editQueued(ctx.db, c.id, two, 'second, better')).toBe(true);
     expect(await dropQueued(ctx.db, c.id, three)).toBe(true);
-    expect(await takeNext(ctx.db, c.id)).toMatchObject({ id: one, text: 'first', page: { href: '/w/shop', title: 'Shop' } });
+    await runBy(ctx, c.id, 'a');
+    expect(await takeNext(ctx.db, c.id, 'b')).toBeUndefined();
+    const first = await takeNext(ctx.db, c.id, 'a');
+    expect(first).toMatchObject({ id: one, text: 'first', page: { href: '/w/shop', title: 'Shop' }, moves: 0, handed: false, spent: null });
+    expect(first!.turn).toMatch(/^trn_/);
     expect(await editQueued(ctx.db, c.id, one, 'too late')).toBe(false);
     expect(await dropQueued(ctx.db, c.id, one)).toBe(false);
-    expect(await takeNext(ctx.db, c.id)).toMatchObject({ id: two, text: 'second, better', page: null });
-    expect(await takeNext(ctx.db, c.id)).toBeUndefined();
+    // The turn ended: its message is done, and the next is taken.
+    await finishMessage(ctx.db, one);
+    expect(await takeNext(ctx.db, c.id, 'a')).toMatchObject({ id: two, text: 'second, better', page: null, moves: 0 });
+    await finishMessage(ctx.db, two);
+    expect(await takeNext(ctx.db, c.id, 'a')).toBeUndefined();
     expect((await eventsAfter(ctx.db, c.id, 0, 10)).map((e) => e.kind)).toEqual(['queued', 'queued', 'queued', 'queue.edited', 'queue.dropped']);
+    await ctx.db.close();
+  });
+
+  test('a turn its copy left is taken before any waiting message, keeps its id, counts its moves, and brings what it spent; handed over, it says so once', async () => {
+    const ctx = await testContext();
+    const ana = await person(ctx, 'ana');
+    const c = await createConversation(ctx.db, ana, '');
+    const one = await enqueue(ctx.db, c.id, 'first', undefined);
+    await enqueue(ctx.db, c.id, 'second', undefined);
+    await runBy(ctx, c.id, 'a');
+    const begun = (await takeNext(ctx.db, c.id, 'a'))!;
+    await keepSpent(ctx.db, c.id, 'a', one, SPENT);
+    // A copy that does not run the conversation keeps nothing.
+    await keepSpent(ctx.db, c.id, 'b', one, { ...SPENT, steps: 99 });
+    // Copy a died. Copy b has the conversation now, and takes the turn up.
+    await runBy(ctx, c.id, 'b');
+    expect(await takeNext(ctx.db, c.id, 'b')).toMatchObject({ id: one, text: 'first', turn: begun.turn, moves: 1, handed: false, spent: SPENT });
+    // Copy b is told to stop and hands the turn over.
+    await handMessage(ctx.db, one, { ...SPENT, steps: 5 });
+    await runBy(ctx, c.id, 'a');
+    expect(await takeNext(ctx.db, c.id, 'a')).toMatchObject({ id: one, turn: begun.turn, moves: 2, handed: true, spent: { ...SPENT, steps: 5 } });
+    await runBy(ctx, c.id, 'b');
+    expect(await takeNext(ctx.db, c.id, 'b')).toMatchObject({ id: one, moves: 3, handed: false });
+    await ctx.db.close();
+  });
+
+  test('only the copy that runs a conversation writes to it as its runner, and what it writes with the events is kept or dropped with them', async () => {
+    const ctx = await testContext();
+    const ana = await person(ctx, 'ana');
+    const c = await createConversation(ctx.db, ana, '');
+    await runBy(ctx, c.id, 'a');
+    await append(ctx.db, c.id, [{ kind: 'state', state: 'working' }], { runner: 'a' });
+    expect(await append(ctx.db, c.id, [{ kind: 'state', state: 'done' }], { runner: 'b' }).catch((e: unknown) => e)).toBeInstanceOf(LeaseLost);
+    const failed = await append(ctx.db, c.id, [{ kind: 'titled', title: 'never' }], {
+      runner: 'a',
+      also: async () => {
+        throw new Error('no');
+      },
+    }).catch((e: unknown) => e);
+    expect(failed).toMatchObject({ message: 'no' });
+    const row = await ownConversation(ctx.db, ana, c.id);
+    expect({ state: row.state, title: row.title, seq: Number(row.seq) }).toEqual({ state: 'working', title: '', seq: 1 });
+    expect([await holdsLease(ctx.db, c.id, 'a'), await holdsLease(ctx.db, c.id, 'b')]).toEqual([true, false]);
+    await setSession(ctx.db, c.id, 'ses_b', 'b');
+    expect((await ownConversation(ctx.db, ana, c.id)).session_id).toBeNull();
+    await setSession(ctx.db, c.id, 'ses_a', 'a');
+    expect((await ownConversation(ctx.db, ana, c.id)).session_id).toBe('ses_a');
+    await ctx.db.close();
+  });
+
+  test('what waits in a conversation that can run nothing more is dropped, a begun turn too, and the conversation says it failed', async () => {
+    const ctx = await testContext();
+    const ana = await person(ctx, 'ana');
+    const c = await createConversation(ctx.db, ana, '');
+    await enqueue(ctx.db, c.id, 'first', undefined);
+    const two = await enqueue(ctx.db, c.id, 'second', undefined);
+    await runBy(ctx, c.id, 'a');
+    await takeNext(ctx.db, c.id, 'a');
+    await dropWaiting(ctx.db, c.id);
+    expect(await takeNext(ctx.db, c.id, 'a')).toBeUndefined();
+    expect((await eventsAfter(ctx.db, c.id, 2, 10)).map(({ seq: _s, at: _a, ...e }) => e)).toEqual([{ kind: 'queue.dropped', id: two }, { kind: 'state', state: 'failed' }]);
     await ctx.db.close();
   });
 
@@ -96,7 +178,7 @@ describe("a person's conversations", () => {
     const mine = await Promise.all([createConversation(ctx.db, ana, ''), createConversation(ctx.db, ana, '')]);
     const theirs = await createConversation(ctx.db, ben, '');
     for (const [i, c] of [...mine, theirs].entries()) {
-      await setSession(ctx.db, c.id, `ses_${i}`);
+      await ctx.db.query("update sprout_conversations set session_id = $2 where id = $1", [c.id, `ses_${i}`]);
       await append(ctx.db, c.id, [{ kind: 'titled', title: `talk ${i}` }]);
       await store.append({ projectKey: 'p', sessionId: `ses_${i}` }, [{ type: 'user', uuid: `u${i}` }]);
     }
