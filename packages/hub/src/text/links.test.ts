@@ -70,11 +70,20 @@ describe('keys link to their things', () => {
     expect((await linksFor(t.ctx, { orgId: adaP.orgId, copy: true }, ['SW-1', 'SHOP-3001'])).size).toBe(2);
   });
 
-  test('an answer links the first mention of each key, and leaves code, links, and addresses whole', () => {
-    const links = new Map([['SW-1', { kind: 'item' as const, url: 'http://hub.test/w/x/work/SW-1', title: 'T' }]]);
+  test('an answer links the first mention of each key with its title, and leaves code, links, and addresses whole', () => {
+    const links = new Map([['SW-1', { kind: 'item' as const, url: 'http://hub.test/w/x/work/SW-1', title: 'Cache the price list' }]]);
     const out = linkKeys('SW-1 waits on SW-1; `SW-1` and [SW-1](http://a.test) and http://b.test/SW-1 and UTF-8', links);
-    expect(out).toBe('[SW-1](http://hub.test/w/x/work/SW-1) waits on SW-1; `SW-1` and [SW-1](http://a.test) and http://b.test/SW-1 and UTF-8');
+    expect(out).toBe('[SW-1 (Cache the price list)](http://hub.test/w/x/work/SW-1) waits on SW-1; `SW-1` and [SW-1](http://a.test) and http://b.test/SW-1 and UTF-8');
     expect(unlinkKeys(out)).toStartWith('SW-1 waits on SW-1;');
+  });
+
+  test('a title the line already says is not repeated, and one with brackets or parentheses unlinks whole', () => {
+    const links = new Map([
+      ['SW-1', { kind: 'item' as const, url: 'http://hub.test/w/x/work/SW-1', title: 'Cache the price list' }],
+      ['SW-2', { kind: 'item' as const, url: 'http://hub.test/w/x/work/SW-2', title: 'Retire [old] feed (v1)' }],
+    ]);
+    expect(linkKeys('SW-1  doing  Cache the price list\nthen SW-2', links)).toBe('[SW-1](http://hub.test/w/x/work/SW-1)  doing  Cache the price list\nthen [SW-2 (Retire (old) feed (v1))](http://hub.test/w/x/work/SW-2)');
+    expect(unlinkKeys(linkKeys('SW-2 ships.', links))).toBe('SW-2 ships.');
   });
 
   test('an item and a record read carry their URL once, and a find matches their words, not the URL', async () => {
@@ -92,9 +101,9 @@ describe('keys link to their things', () => {
 
   test('a move and a write answer name each thing with its URL, once', async () => {
     const moved = await ada.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'SW-1', move: 'doing' }, { item: 'SW-1', link: { rel: 'waits-on', target: 'SW-2' } }] } });
-    // A line starts with its item's key, as the bridge reads it, and ends with the item's URL the first time.
-    expect(moved.split('\n')[0]).toBe(`SW-1 moved open → doing (start) ${url}`);
-    expect(moved.split('\n')[1]).toMatch(/^SW-1 waits-on \[SW-2\]\(http:\/\/hub\.test\/w\/[^/]+\/work\/SW-2\)$/);
+    // A line starts with its item's key, as the bridge reads it, and names the item's title after its key and ends with its URL the first time.
+    expect(moved.split('\n')[0]).toBe(`SW-1 (Cache the price list) moved open → doing (start) ${url}`);
+    expect(moved.split('\n')[1]).toMatch(/^SW-1 waits-on \[SW-2 \([^)]+\)\]\(http:\/\/hub\.test\/w\/[^/]+\/work\/SW-2\)$/);
     expect(await ada.call('vantage_write', { writes: [{ address: 'SW', text: ITEM('Retire the old price feed', 'Once SW-1 is done.') }] })).toMatch(/^created SW-3: Retire the old price feed \(Open\) http:\/\/hub\.test\/w\/[^/]+\/work\/SW-3$/);
   });
 
