@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.212.1](https://github.com/orchard-suite/vantage/compare/v4.212.0...v4.212.1) (2026-12-06)
+
+### Bug Fixes
+
+* **vantage:** the feed counts only its own open writes ([0e5fd73](https://github.com/orchard-suite/vantage/commit/0e5fd737eaed0a9fe39c80d951b195d9db335702))
+
 ## [4.212.0](https://github.com/orchard-suite/vantage/compare/v4.211.1...v4.212.0) (2026-12-06)
 
 ### Features
