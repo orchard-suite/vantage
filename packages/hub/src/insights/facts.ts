@@ -13,7 +13,7 @@ import { TICKET_NOT_CLOSED, TICKET_UNREADABLE } from '../tracking/sql-rules.ts';
 import { forecastOf } from '../forecast/plan.ts';
 import { NOT_WORK } from '../forecast/not-work.ts';
 import { scopeName } from '../standards/model.ts';
-import type { DoubleKind, Facts, LostSteward, RunTrouble, SizeFit, StaleRef } from './detector.ts';
+import type { DoubleKind, EstimateFit, Facts, LostSteward, RunTrouble, SizeFit, StaleRef } from './detector.ts';
 import { jobOf, type KindDef } from '../tracking/kinds.ts';
 import { cameBackFacts, spendFacts, waitFacts } from './work-facts.ts';
 import { qualifiedRef } from '@vantage/model';
@@ -21,7 +21,7 @@ import type { Retire } from '../decisions/types.ts';
 import { stewardOf } from '../tracking/owner.ts';
 import { tallyRuns, type RunEvent } from './detectors/run-trouble.ts';
 import { inService } from '../in-service.ts';
-import { SIZE_DAYS } from '../tracking/sizes.ts';
+import { ITEM_TIME_SQL, SIZE_DAYS } from '../tracking/sizes.ts';
 
 const WORK = `coalesce(k.definition ->> 'root', k.definition ->> 'base', '') <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
 const SCOPE = 'coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id))';
@@ -168,7 +168,7 @@ export async function gatherFacts(db: Db, orgId: string, now = new Date()): Prom
   const departures = (await db.query<{ scope: string; version: number; problems: string[] }>("select scope, version, problems from standard_editions where org_id = $1 and state = 'refused'", [orgId]))
     .map((r) => ({ scope: scopeName(r.scope), version: Number(r.version), problems: r.problems.filter((x) => x.includes('departs from')) }))
     .filter((d) => d.problems.length);
-  return { today, ticketWaits, runs: await runs(db, orgId, now), spend: await spendFacts(db, orgId, today), cameBack: await cameBackFacts(db, orgId, today), waits: await waitFacts(db, orgId, today), milestones, underWay, departures, lostStewards: await lostStewards(db, orgId), stale: await staleRefs(db, orgId), doubles: await doubleKinds(db, orgId), sizes: await sizeFits(db, orgId) };
+  return { today, ticketWaits, runs: await runs(db, orgId, now), spend: await spendFacts(db, orgId, today), cameBack: await cameBackFacts(db, orgId, today), waits: await waitFacts(db, orgId, today), milestones, underWay, departures, lostStewards: await lostStewards(db, orgId), stale: await staleRefs(db, orgId), doubles: await doubleKinds(db, orgId), sizes: await sizeFits(db, orgId), estimates: await estimateFits(db, orgId) };
 }
 
 /** The spaces in service that hold two or more kinds of one job a space keeps one kind for (VAN-3103). */
@@ -200,4 +200,17 @@ async function sizeFits(db: Db, orgId: string): Promise<SizeFit[]> {
     [orgId, SIZE_DAYS],
   );
   return rows.map((r) => ({ scope: r.scope, kind: r.prefix, size: r.size, finished: Number(r.finished), over: Number(r.over), worst: (r.worst ?? []).map((w) => ({ key: w.split(' ')[0]!, runs: Number(w.split(' ')[1]) })) }));
+}
+
+/** Per scope and kind, the items finished lately whose claims carried an estimate, and how far over their real time those ran (VAN-3124). */
+async function estimateFits(db: Db, orgId: string): Promise<EstimateFit[]> {
+  const rows = await db.query<{ scope: string | null; prefix: string; scored: number; ratio: number; worst: string[] | null }>(
+    `select ${SCOPE} as scope, k.prefix, count(*)::int as scored, percentile_cont(0.5) within group (order by r.ratio) as ratio,
+            (array_agg(i.key || ' ' || r.ratio order by r.ratio desc, i.key))[1:5] as worst
+       from items i join item_kinds k on k.id = i.kind_id cross join lateral (${ITEM_TIME_SQL('i')}) r
+      where i.org_id = $1 and i.class = 'done' and i.runs > 0 and r.ratio is not null and i.state_since > now() - make_interval(days => $2) and ${inService('i.workspace_id')}
+      group by 1, 2 order by 2`,
+    [orgId, SIZE_DAYS],
+  );
+  return rows.map((r) => ({ scope: r.scope, kind: r.prefix, scored: Number(r.scored), ratio: Number(r.ratio), worst: (r.worst ?? []).map((w) => ({ key: w.split(' ')[0]!, ratio: Number(w.split(' ')[1]) })) }));
 }

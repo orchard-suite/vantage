@@ -48,6 +48,7 @@ interface Action {
   readonly place?: Place | undefined;
   readonly attach?: { name: string; data: string; contentType?: string | undefined } | undefined;
   readonly claim?: boolean | number | undefined;
+  readonly estimate?: number | undefined;
   readonly renew?: boolean | undefined;
   readonly handout?: HandOutInput | undefined;
   readonly finish?: { move?: string | undefined; summary: string; proof?: string[] | undefined; handoff?: string | undefined; seconds?: number | undefined; cost?: { amount: number; currency: string; tokens?: number | undefined } | undefined } | undefined;
@@ -108,6 +109,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   if ((a.note_edit || a.note_retract) && a.note !== undefined) throw badRequest('note_edit and note_retract carry their own words: text, or reason; leave out note');
   if (a.from !== undefined && (verbs.length || a.note === undefined)) throw badRequest('from goes with a note alone: the link to where the note came from');
   if (a.handout !== undefined && !a.claim) throw badRequest("handout goes with a claim: what the run was handed, sent with its first claim");
+  if (a.estimate !== undefined && !a.claim) throw badRequest('estimate goes with a claim: the minutes you told your person this sitting would take');
   const ruled = await recordRuling(ctx, p, item, verbs[0], a);
   if (ruled) return ruled;
   switch (verbs[0]) {
@@ -130,7 +132,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
     case 'unlink':
       return link(ctx, p, a.item, { ...a.unlink!, remove: true }, key);
     case 'claim':
-      return claim(ctx, p, a.item, typeof a.claim === 'number' ? a.claim : undefined, key, a.handout);
+      return claim(ctx, p, a.item, typeof a.claim === 'number' ? a.claim : undefined, key, a.handout, a.estimate);
     case 'renew':
       return renew(ctx, p, a.item, key);
     case 'finish': {

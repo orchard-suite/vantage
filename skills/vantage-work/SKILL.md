@@ -58,6 +58,12 @@ lifecycle moves it through, and the people and runs that hold it. Read
    A claim after a run that did not finish answers a resume card: how it
    ended, its git branch and commit, its notes, and its handoff. Start
    from where it stood.
+   When you told your person how long the work would take, send that
+   number with the claim, in minutes: `"claim": true, "estimate": 45`.
+   The hub scores it against the time the sitting takes (VAN-3124).
+   Send the number you said, never one made up later. Before you
+   estimate, read `<KIND>#sizes`: the agent time each size took, and how
+   far estimates there ran off.
 3. Read the item (`vantage_read SW-12`) and only the parts you need: the
    state's page, `SW-12#notes`, `SW-12#files`. Its card names the moves
    open to you; a refused move names them too, so you never read the

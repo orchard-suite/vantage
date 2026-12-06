@@ -13,15 +13,16 @@ import { DETECTORS } from './index.ts';
 import { staleReference } from './stale-reference.ts';
 import { doubleKind } from './double-kind.ts';
 import { sizeOverrun } from './size-overrun.ts';
+import { estimateHigh } from './estimate-high.ts';
 
-const NONE: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [], stale: [], doubles: [], sizes: [] };
+const NONE: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [], stale: [], doubles: [], sizes: [], estimates: [] };
 const facts = (x: Partial<Facts>): Facts => ({ ...NONE, ...x });
 
 describe('detectors', () => {
   test('every detector finds nothing in an estate with nothing wrong, and each has its own id', () => {
     for (const d of DETECTORS) expect(d.detect(NONE)).toEqual([]);
     expect(new Set(DETECTORS.map((d) => d.id)).size).toBe(DETECTORS.length);
-    expect(DETECTORS.length).toBe(12);
+    expect(DETECTORS.length).toBe(13);
     // A person's load is a fact shown to them, never an insight (VAN-3088).
     expect(DETECTORS.map((d) => d.id)).not.toContain('owner-load');
   });
@@ -160,5 +161,16 @@ describe('detectors', () => {
     expect(found[0]!.evidence.map((e) => e.address)).toEqual(['SW#sizes', 'SW-7#runs']);
     expect(await fingerprint('size-overrun', found[0]!)).toBe(await fingerprint('size-overrun', sizeOverrun.detect(facts({ sizes: [fit('small', 8, 5)] }))[0]!));
     expect(sizeOverrun.detect(facts({ sizes: [fit('small', 8, 7)] }))[0]!.severity).toBe('medium');
+  });
+
+  test('estimate-high: a kind whose scored estimates ran past twice the real time, on enough items; a whole multiple is what changes it', async () => {
+    const fit = (kind: string, scored: number, ratio: number) => ({ scope: 'payments', kind, scored, ratio, worst: [{ key: `${kind}-7`, ratio: 6.25 }] });
+    const found = estimateHigh.detect(facts({ estimates: [fit('SW', 6, 2.6), fit('OPS', 6, 1.8), fit('WEB', 4, 5)] }));
+    expect(found.map((x) => [x.subject, x.severity, x.facts['ratio']])).toEqual([['payments:SW', 'low', 2]]);
+    expect(found[0]!.title).toBe('SW estimates ran 2.6 times the real time');
+    expect(found[0]!.lead).toContain('Read SW#sizes and quote the agent time measured for the size');
+    expect(found[0]!.evidence.map((e) => e.line)).toEqual(['the median of 6 scored items finished in the last 90 days', 'SW-7 was estimated at 6.3 times its real time']);
+    expect(await fingerprint('estimate-high', found[0]!)).toBe(await fingerprint('estimate-high', estimateHigh.detect(facts({ estimates: [fit('SW', 9, 2.9)] }))[0]!));
+    expect(estimateHigh.detect(facts({ estimates: [fit('SW', 6, 4.5)] }))[0]!.severity).toBe('medium');
   });
 });

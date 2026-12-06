@@ -5,6 +5,7 @@ import { replaceScopes } from '../scopes/repo.ts';
 import type { Principal } from '../auth/principal.ts';
 import { gatherFacts } from '../insights/facts.ts';
 import { sizeOverrun } from '../insights/detectors/size-overrun.ts';
+import { estimateHigh } from '../insights/detectors/estimate-high.ts';
 import { read } from '../text/read.ts';
 import { outline } from '../text/outline.ts';
 import { parseAddress } from '../text/address.ts';
@@ -30,16 +31,16 @@ async function world() {
 
 let n = 0;
 /** One sitting on an item: a claim and a run record, and the move it ends with. */
-async function sitting(t: TestApp, p: Principal, key: string, to?: string, seconds?: number): Promise<void> {
-  await claim(t.ctx, p, key, undefined, `c${n++}`);
+async function sitting(t: TestApp, p: Principal, key: string, to?: string, seconds?: number, estimate?: number): Promise<void> {
+  await claim(t.ctx, p, key, undefined, `c${n++}`, undefined, estimate);
   await finish(t.ctx, p, key, { ...(to ? { move: to } : {}), run: { summary: 'Worked it.', proof: [], ...(seconds === undefined ? {} : { seconds }) } }, `f${n++}`);
 }
 
 /** An item of a size worked over `runs` sittings, done when `done`. */
-async function worked(t: TestApp, p: Principal, size: string, runs: number, done = true, seconds?: number): Promise<string> {
+async function worked(t: TestApp, p: Principal, size: string, runs: number, done = true, seconds?: number, estimate?: number): Promise<string> {
   const key = (await put(t.ctx, p, { kind: 'SW', title: `A ${size} change, ${runs} runs`, labels: { size }, scope: 'payments' }, `p${n++}`)).key;
   await move(t.ctx, p, key, { to: 'doing' }, `m${n++}`);
-  for (let i = 1; i <= runs; i++) await sitting(t, p, key, done && i === runs ? 'done' : undefined, seconds);
+  for (let i = 1; i <= runs; i++) await sitting(t, p, key, done && i === runs ? 'done' : undefined, seconds, estimate);
   return key;
 }
 
@@ -86,5 +87,27 @@ describe('sizes against runs', () => {
     const { t, p } = await world();
     await put(t.ctx, p, { kind: 'SW', title: 'Not run yet', labels: { size: 'small' } }, 'x1');
     expect(await outline(t.ctx, p, parseAddress('SW#sizes'))).toContain('none yet: no sized item has a run record');
+  });
+
+  test('an estimate sent with a claim is kept on it and scored against the time the sitting took', async () => {
+    const { t, p } = await world();
+    // Estimated at 60 m each: one took 20 m (3 times), one 30 m (2 times), and one two runs of 15 m (2 times).
+    await worked(t, p, 'small', 1, true, 1200, 60);
+    await worked(t, p, 'small', 1, true, 1800, 60);
+    const twice = await worked(t, p, 'small', 2, true, 900, 30);
+    // No estimate on its claim: timed, never scored.
+    await worked(t, p, 'small', 1, true, 600);
+    const sizes = await outline(t.ctx, p, parseAddress('SW#sizes'));
+    expect(sizes).toContain('how far estimates sent with a claim were off');
+    expect(sizes).toContain('  estimates: 3 scored, median 2.0 times the real time');
+    expect((await read(t.ctx, p, [`${twice}#history`])).text).toContain('estimated 30 m');
+  });
+
+  test('five scored items a median past twice their real time say so in the size and raise an insight', async () => {
+    const { t, p } = await world();
+    for (const s of [600, 600, 900, 1200, 1800]) await worked(t, p, 'medium', 1, true, s, 60);
+    expect(await outline(t.ctx, p, parseAddress('SW#sizes'))).toContain('  estimates: 5 scored, median 4.0 times the real time; they run high, so quote the agent time above');
+    const found = estimateHigh.detect(await gatherFacts(t.ctx.db, p.orgId));
+    expect(found.map((f) => [f.subject, f.title])).toEqual([['payments:SW', 'SW estimates ran 4.0 times the real time']]);
   });
 });

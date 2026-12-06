@@ -52,6 +52,7 @@ const action = {
     .strict()
     .optional()
     .describe("With claim: what this run was handed (guide#runs). Send it with the run's first claim; it is a field of the run, read at runs/<run>, and each item still ships alone"),
+  estimate: z.number().int().min(1).max(10080).optional().describe("With claim: the agent time, in minutes from go to shipped, you told your person this sitting would take (VAN-3124). The hub scores it against the time the sitting takes; <KIND>#sizes reads the score. Send the number you said, never one made up after"),
   renew: z.boolean().optional().describe('Keep your claim; the laptop does this for you while you work'),
   finish: z
     .object({

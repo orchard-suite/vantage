@@ -4970,6 +4970,12 @@ anyone for an estimate.
   size, in agent clock time. With no measure for a size, say so and
   give agent clock time. Never quote human days or weeks: agents work
   many times faster than the people those numbers came from.
+  When you told a person an estimate, send it with your claim, in
+  minutes (`"claim": true, "estimate": 45`). The hub keeps it on the
+  claim and scores it against the time the sitting took: `#sizes` reads,
+  per size, how many items were scored and the median of estimate over
+  real time, and the insight `estimate-high` flags a kind whose
+  estimates ran more than twice the real time over 5 items or more.
   Milestones, risks, requests, proposals, and insights are not work a
   lane finishes; flow and forecasts leave them out.
 - **An item's forecast.** Every open work item gets a range, `50% by
