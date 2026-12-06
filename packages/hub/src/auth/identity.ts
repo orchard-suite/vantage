@@ -85,7 +85,12 @@ export async function ensureUser(db: Db, log: Logger, orgId: string, signIn: Sig
   log.debug('identity.start', { subject: signIn.subject, groups: signIn.groups?.length ?? 0 });
   const addresses = addressesIn([signIn.email, ...(signIn.addresses ?? []), signIn.subject]);
   const identity = await db.transaction(async (tx) => {
-    const found = await samePerson(tx, log, orgId, signIn, addresses);
+    let found = await samePerson(tx, log, orgId, signIn, addresses);
+    if (!found) {
+      // A person's first requests come several at once. One makes their row; the rest wait here, then find it.
+      await tx.query("select pg_advisory_xact_lock(hashtext('vantage.users.' || $1))", [orgId]);
+      found = await samePerson(tx, log, orgId, signIn, addresses);
+    }
     let user = found?.user;
     if (!user) {
       const count = await tx.query<{ n: string }>('select count(*)::text as n from users where org_id = $1 and pending_since is null', [orgId]);
