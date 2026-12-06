@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.217.0](https://github.com/orchard-suite/vantage/compare/v4.216.0...v4.217.0) (2026-12-06)
+
+### Features
+
+* **vantage:** the chat shows sprout's steps ([2cbfa9b](https://github.com/orchard-suite/vantage/commit/2cbfa9b32ceb9747e0ea625679739e0b84a30e35))
+
 ## [4.216.0](https://github.com/orchard-suite/vantage/compare/v4.215.0...v4.216.0) (2026-12-06)
 
 ### Features
