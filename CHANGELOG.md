@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.223.0](https://github.com/orchard-suite/vantage/compare/v4.222.0...v4.223.0) (2026-12-06)
+
+### Features
+
+* **vantage:** sprout's engine in its own pods ([98fbcad](https://github.com/orchard-suite/vantage/commit/98fbcada3a2464ebe51d1618ffac5fd4f888231a))
+
+### Bug Fixes
+
+* **vantage:** first requests make one person ([cdeb054](https://github.com/orchard-suite/vantage/commit/cdeb0543f5791f50a387b183607bc8dce73dacb2))
+
 ## [4.222.0](https://github.com/orchard-suite/vantage/compare/v4.221.0...v4.222.0) (2026-12-06)
 
 ### Features
