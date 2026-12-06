@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.4.0](https://github.com/orchard-suite/vantage/compare/v5.3.0...v5.4.0) (2026-12-06)
+
+### Features
+
+* **vantage:** sprout's message box from t3 code ([7764617](https://github.com/orchard-suite/vantage/commit/776461705bed56f7f0cc889fa690da169da02e91))
+
 ## [5.3.0](https://github.com/orchard-suite/vantage/compare/v5.2.0...v5.3.0) (2026-12-06)
 
 ### Features
