@@ -8,7 +8,7 @@
  * draws marks its mount with `data-kind`, and the bundle mounts those on
  * load.
  */
-import { ROADMAP_LOOKS, type RoadmapLook } from '@vantage/model';
+import type { RoadmapLook } from '@vantage/model';
 import { hubSource } from './source.ts';
 import { RoadmapSurface } from './surface.ts';
 
@@ -33,7 +33,7 @@ export interface RoadmapBundle {
 }
 
 /** What a mount draws: a lineup's lanes, one outcome's path, or the timeline, which an old `lanes` view is too. */
-const lookOf = (o: RoadmapMountOptions): RoadmapLook => ((ROADMAP_LOOKS as readonly string[]).includes(o.look) ? (o.look as RoadmapLook) : 'timeline');
+const lookOf = (o: RoadmapMountOptions): RoadmapLook => (o.look === 'lanes' || o.look === 'path' ? o.look : 'timeline');
 
 function mount(el: HTMLElement, o: RoadmapMountOptions): () => void {
   const csrf = o.csrf ?? document.querySelector<HTMLMetaElement>('meta[name=csrf]')?.content;
