@@ -16,8 +16,14 @@ import type { Db } from '../db/db.ts';
 
 /** Sets a mark apart from the hub's other advisory locks, which are 32-bit hashes. */
 const TAG = 2n ** 62n;
-/** A mark's high word is at least this; another lock's is 0, or all ones for a negative hash. */
+/**
+ * A mark's high word is at least this and below MARK_HIGH_END. A lock on
+ * any other 64-bit key, the hub's or another app's on the same server,
+ * may fall anywhere, so the bound reads only marks in its own database
+ * with a high word in this range, where the shift below cannot overflow.
+ */
 const TAG_HIGH = 2 ** 30;
+const MARK_HIGH_END = 2 ** 31;
 const SEQUENCE = 'item_events_position_seq';
 
 /** The transactions that have marked where they start, so a write of many events marks once. */
@@ -39,8 +45,9 @@ export async function feedBound(db: Db): Promise<number> {
   const drawn = await db.query<{ n: string }>(`select (case when is_called then last_value else last_value - 1 end)::text as n from ${SEQUENCE}`);
   const open = await db.query<{ n: string | null }>(
     `select (min(((classid::text::bigint << 32) | objid::text::bigint) - $1::bigint) - 1)::text as n from pg_locks
-       where locktype = 'advisory' and objsubid = 1 and classid::text::bigint >= $2 and classid::text::bigint < 4294967295`,
-    [TAG.toString(), TAG_HIGH],
+       where locktype = 'advisory' and objsubid = 1 and database = (select oid from pg_database where datname = current_database())
+         and classid::text::bigint >= $2 and classid::text::bigint < $3`,
+    [TAG.toString(), TAG_HIGH, MARK_HIGH_END],
   );
   const last = Number(drawn[0]?.n ?? 0);
   const before = open[0]?.n;

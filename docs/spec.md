@@ -2152,7 +2152,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   from the start when another write won a race. Two writes can commit out
   of order, so every reader of the feed reads only up to the oldest write
   still open, and never finds an event before a position it has passed
-  (VAN-3120). The log is read by item or by position, never by content
+  (VAN-3120). It counts only the hub's own open writes, in its own
+  database: another lock on the same Postgres server, the hub's or
+  another app's, never holds the feed back. The log is read by item or by position, never by content
   across items, and is split by the month of the event; a worker makes
   each month's piece two months before it is needed. A rule that holds
   across the whole log lives in its own small table: an event's id in
