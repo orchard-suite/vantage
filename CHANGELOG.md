@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.221.0](https://github.com/orchard-suite/vantage/compare/v4.220.0...v4.221.0) (2026-12-06)
+
+### Features
+
+* **vantage:** sprout holds a person's own tools ([b31b007](https://github.com/orchard-suite/vantage/commit/b31b0074c5827fdfd6412d1f8427301ae0491c93))
+
 ## [4.220.0](https://github.com/orchard-suite/vantage/compare/v4.219.0...v4.220.0) (2026-12-06)
 
 ### Features
