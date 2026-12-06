@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.211.0](https://github.com/orchard-suite/vantage/compare/v4.210.1...v4.211.0) (2026-12-06)
+
+### Features
+
+* **vantage:** every linked key carries its title ([1336112](https://github.com/orchard-suite/vantage/commit/1336112f94871601e5172d59fd3467d6c3371b63))
+
 ## [4.210.1](https://github.com/orchard-suite/vantage/compare/v4.210.0...v4.210.1) (2026-12-05)
 
 ### Bug Fixes
