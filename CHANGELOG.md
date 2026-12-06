@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.0.2](https://github.com/orchard-suite/vantage/compare/v5.0.1...v5.0.2) (2026-12-06)
+
+### Bug Fixes
+
+* **vantage:** each pod reports its own metrics ([d9e395e](https://github.com/orchard-suite/vantage/commit/d9e395e9eb4b8e2ae8ae3fa940e38a00d52b8c02))
+
 ## [5.0.1](https://github.com/orchard-suite/vantage/compare/v5.0.0...v5.0.1) (2026-12-06)
 
 ### Bug Fixes
