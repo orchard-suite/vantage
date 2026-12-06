@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.3.0](https://github.com/orchard-suite/vantage/compare/v5.2.0...v5.3.0) (2026-12-06)
+
+### Features
+
+* **vantage:** send back replies with untitled keys ([7c4f2d8](https://github.com/orchard-suite/vantage/commit/7c4f2d8101d897ed5a4d64d22e7d93d9c025ac31))
+
 ## [5.2.0](https://github.com/orchard-suite/vantage/compare/v5.1.0...v5.2.0) (2026-12-06)
 
 ### Features
