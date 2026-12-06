@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.8.6](https://github.com/orchard-suite/vantage/compare/v5.8.5...v5.8.6) (2026-12-06)
+
+### Bug Fixes
+
+* **vantage:** chat tests use their own reply ids ([fba9e3a](https://github.com/orchard-suite/vantage/commit/fba9e3ac29cc8ef0b9af87136ab764e965aeabf3))
+* **vantage:** a held path name carries its whole text ([b7608f3](https://github.com/orchard-suite/vantage/commit/b7608f3e9c1cbfa9d3bc6d9a5a637ab9ac2eb138))
+
 ## [5.8.5](https://github.com/orchard-suite/vantage/compare/v5.8.4...v5.8.5) (2026-12-06)
 
 ### Bug Fixes
