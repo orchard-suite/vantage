@@ -1594,8 +1594,22 @@ export interface IndexTarget {
   its person opens; the page reads that stream and stays in place as the
   person moves between conversations. An answer reads as formatted text
   while it streams, with its code in color. HTML written in an answer shows
-  as its text, a picture from another site is not loaded and stands as a
-  link, and a link that would run a script is only words. A selection
+  as its text, and a link that would run a script is only words. A
+  mermaid block draws as a diagram in the hub's colors once it has
+  streamed, and a press shows its source; a block that cannot be drawn
+  says why, over its source. Nothing in a diagram is a link, loads a
+  picture, or runs a script. A table scrolls sideways on its own and
+  copies as Markdown, CSV, HTML, text for a chat app, or a picture. A
+  picture, a video, or a sound the hub itself serves is drawn in place: a
+  picture alone on its line holds its frame while it loads, a video plays
+  with the browser's controls, and a sound is a small player on the line.
+  Each loads only when it comes near the part of the page shown, and one
+  that fails says so. A picture carried in its own address draws too. A
+  picture, a video, or a sound from another site is never loaded and
+  stands as a link, so no other site learns who read an answer. Signing
+  in and signing out answer only a person who opens them (a browser's
+  `Sec-Fetch-Dest: document`, or a client that names none), never an
+  address loaded as a picture or by a script. A selection
   copied from an answer keeps its Markdown. What Sprout did on the way to
   an answer shows as steps: its thoughts and its tool calls, each one line
   in plain words ("Read shop/till", "Changed shop/till"). While a turn

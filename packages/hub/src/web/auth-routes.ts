@@ -22,6 +22,17 @@ function issuerSaid(err: unknown): Record<string, unknown> {
   return { issuerError: err.error, ...(err instanceof ResponseBodyError ? { issuerStatus: err.status } : {}), ...(typeof description === 'string' ? { issuerDescription: description.slice(0, 500) } : {}) };
 }
 
+/**
+ * Signing in and signing out are a person's own move to that address. A
+ * browser says what each request is for, and a page that loads an address as
+ * a picture, a video, a sound, or from a script is no person choosing to go
+ * there: a picture's address could otherwise sign its reader out. A client
+ * that is no browser says nothing, and is answered.
+ */
+function refuseUnlessNavigation(dest: string | undefined): void {
+  if (dest !== undefined && dest !== 'document') throw new HttpError(403, 'this address answers only a person who opens it');
+}
+
 export function authRoutes(ctx: AppContext, oidc: OidcProvider | undefined): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
   const secure = ctx.config.PUBLIC_URL.startsWith('https://');
@@ -36,6 +47,7 @@ export function authRoutes(ctx: AppContext, oidc: OidcProvider | undefined): Hon
   });
 
   app.get('/auth/login', async (c) => {
+    refuseUnlessNavigation(c.req.header('sec-fetch-dest'));
     if (!oidc) return c.html(messageHtml('Sign in', `Sign-in runs in ${ctx.config.AUTH_MODE} mode; there is no login page.`, c.get('nonce')));
     const { url, flowCookie } = await oidc.begin(c.req.query('return') ?? '/');
     return new Response(null, { status: 302, headers: { location: url, 'set-cookie': cookieHeader(FLOW_COOKIE, flowCookie, { maxAge: 600, secure }) } });
@@ -65,6 +77,7 @@ export function authRoutes(ctx: AppContext, oidc: OidcProvider | undefined): Hon
   });
 
   app.get('/auth/logout', async (c) => {
+    refuseUnlessNavigation(c.req.header('sec-fetch-dest'));
     const p = c.get('principal');
     if (p) await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'auth.signout', surface: 'browser', target: `user:${p.userId}` });
     const headers = new Headers({ location: '/' });

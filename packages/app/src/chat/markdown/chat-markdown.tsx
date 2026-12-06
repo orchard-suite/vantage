@@ -27,9 +27,13 @@ import { maskMarkdownFrontmatter } from './frontmatter.ts';
 import { hastHasText, hastPlainTextDeep, plainHastText } from './hast.logic.ts';
 import { renderHastWithIslands, withProperties, type MarkdownIslandOptions } from './islands.ts';
 import type { MarkdownHastOptions } from './markdown-hast.ts';
+import { isInlineMediaAddress } from './media.logic.ts';
+import { MarkdownLinkContext, MarkdownMedia } from './media.tsx';
+import { MarkdownMermaidCodeBlock } from './mermaid-code-block.tsx';
 import { createMarkdownRenderer } from './renderer.ts';
 import { splitMarkdownBlocks } from './stream-blocks.ts';
 import { CODE_THEME } from './syntax-highlighting.ts';
+import { MarkdownTable } from './table.tsx';
 
 export interface ChatMarkdownProps {
   readonly text: string;
@@ -75,9 +79,10 @@ function orderedListGutterStyle(itemValues: ReadonlyArray<unknown>, start: unkno
   return { '--list-gutter': `${markerWidth + 2}ch` };
 }
 
-// Relative addresses, and absolute ones with a protocol a click may follow.
+// Relative addresses, and absolute ones with a protocol a click may follow. A picture may also carry itself in its address.
 const SAFE_PROTOCOL = /^(?:https?|ircs?|mailto|xmpp)$/i;
-function safeUrl(value: string): string {
+function safeUrl(value: string, key: string, node: HastElement): string {
+  if (key === 'src' && node.tagName === 'img' && isInlineMediaAddress(value)) return value;
   const colon = value.indexOf(':');
   const before = (character: string) => {
     const at = value.indexOf(character);
@@ -110,14 +115,14 @@ function MarkdownAnchor({ node, href, children, title: _title, ...props }: Props
       // No target: the app moves to one of its own pages in place.
       return (
         <a {...props} href={target.href}>
-          {children}
+          <MarkdownLinkContext value>{children}</MarkdownLinkContext>
         </a>
       );
     case 'outside': {
       const hasText = hastHasText(node);
       const link = (
         <a {...props} href={target.href} target="_blank" rel="noopener noreferrer" data-markdown-image-link={!hasText || undefined}>
-          {target.host !== null && hasText ? <MarkdownExternalLinkContent plainText={plainHastText(node)}>{children}</MarkdownExternalLinkContent> : children}
+          <MarkdownLinkContext value>{target.host !== null && hasText ? <MarkdownExternalLinkContent plainText={plainHastText(node)}>{children}</MarkdownExternalLinkContent> : children}</MarkdownLinkContext>
         </a>
       );
       return target.host === null ? link : <SharedTooltipTrigger render={link} label={target.href} />;
@@ -125,17 +130,8 @@ function MarkdownAnchor({ node, href, children, title: _title, ...props }: Props
   }
 }
 
-/** A picture is not loaded from where an answer points: it is a link there, with the picture's own words. */
-function MarkdownImage({ src, alt }: Props<'img'>) {
-  const address = typeof src === 'string' ? src : '';
-  const label = alt?.trim() || 'Picture';
-  const target = markdownLinkTarget(address, hubOrigin());
-  if (target.kind !== 'outside' && target.kind !== 'page') return <span>{label}</span>;
-  return (
-    <a href={target.href} target="_blank" rel="noopener noreferrer" data-markdown-copy={`![${(alt ?? '').replace(/[\\[\]]/g, '\\$&')}](${address})`}>
-      {target.kind === 'outside' && target.host !== null ? <MarkdownExternalLinkContent plainText={label}>{label}</MarkdownExternalLinkContent> : label}
-    </a>
-  );
+function MarkdownImage({ node, src, alt, title }: Props<'img'>) {
+  return <MarkdownMedia src={typeof src === 'string' ? src : ''} alt={alt ?? ''} title={title} standalone={node?.properties.dataStandalone === true} origin={hubOrigin()} />;
 }
 
 function MarkdownBlockquote({ node: _node, children, ...props }: Props<'blockquote'>) {
@@ -153,13 +149,8 @@ function MarkdownBlockquote({ node: _node, children, ...props }: Props<'blockquo
   );
 }
 
-/** A table wider than the answer scrolls sideways on its own, so the answer keeps its width. */
-function MarkdownTable({ node: _node, ...props }: Props<'table'>) {
-  return (
-    <div className="chat-markdown-table">
-      <table {...props} />
-    </div>
-  );
+function MarkdownTableIsland({ node: _node, ...props }: Props<'table'>) {
+  return <MarkdownTable {...props} />;
 }
 
 function MarkdownPre({ node, children, ...props }: Props<'pre'>) {
@@ -188,6 +179,13 @@ function MarkdownPre({ node, children, ...props }: Props<'pre'>) {
       <PreviewableMarkdownFence code={codeBlock.code} language={language} fenceTitle={fenceTitle} isStreaming={isStreaming}>
         {highlightedCode}
       </PreviewableMarkdownFence>
+    );
+  }
+  if (language === 'mermaid') {
+    return (
+      <MarkdownMermaidCodeBlock code={codeBlock.code} fenceTitle={fenceTitle} isStreaming={isStreaming}>
+        {highlightedCode}
+      </MarkdownMermaidCodeBlock>
     );
   }
   return (
@@ -226,7 +224,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
   a: MarkdownAnchor,
   img: MarkdownImage,
   blockquote: MarkdownBlockquote,
-  table: MarkdownTable,
+  table: MarkdownTableIsland,
   pre: MarkdownPre,
 } satisfies Partial<Components>;
 

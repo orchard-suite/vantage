@@ -18,6 +18,7 @@ import type Token from 'markdown-it/lib/token.mjs';
 import { rehypeChipPunctuation } from './chip-punctuation.ts';
 import { rehypeHeadingIds } from './fragments.ts';
 import { rehypeTextDirection } from './markdown-text-direction.ts';
+import { markStandaloneImages } from './media.logic.ts';
 
 export interface MarkdownHastOptions {
   /** A line break inside a paragraph breaks the line, as a person's own message reads. */
@@ -243,6 +244,7 @@ export function markdownHast(source: string, options: MarkdownHastOptions): Root
   const children = content(parser().parse(source, {}), source, linesOf(source), options);
   refine(children);
   const tree: Root = { type: 'root', children };
+  markStandaloneImages(tree);
   rehypeHeadingIds()(tree);
   rehypeChipPunctuation()(tree);
   rehypeTextDirection()(tree);

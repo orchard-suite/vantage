@@ -141,6 +141,24 @@ describe('auth and grants', () => {
     await t.ctx.db.close();
   });
 
+  test('signing out answers a person who opens it, never a picture, a video, or a script that loads its address', async () => {
+    const t = await testApp();
+    const who = { 'x-forwarded-user': 'alpha@example.com' };
+    for (const dest of ['image', 'video', 'audio', 'empty', 'iframe']) {
+      const res = await t.app.request('/auth/logout', { headers: { ...who, 'sec-fetch-dest': dest } });
+      expect(res.status).toBe(403);
+      expect(res.headers.getSetCookie()).toEqual([]);
+    }
+    expect((await t.ctx.db.query("select 1 from audit where what = 'auth.signout'")).length).toBe(0);
+    expect((await t.app.request('/auth/login', { headers: { 'sec-fetch-dest': 'image' } })).status).toBe(403);
+
+    const opened = await t.app.request('/auth/logout', { headers: { ...who, 'sec-fetch-dest': 'document' } });
+    expect(opened.status).toBe(302);
+    // A client that is no browser names no purpose.
+    expect((await t.app.request('/auth/logout', { headers: who })).status).toBe(302);
+    await t.ctx.db.close();
+  });
+
   test('device code flow issues a personal token after browser approval', async () => {
     const t = await testApp();
     const admin = await t.bearer('person');

@@ -21,7 +21,7 @@
 .chat-markdown blockquote,
 .chat-markdown pre,
 .chat-markdown [data-markdown-alert],
-.chat-markdown .chat-markdown-table {
+.chat-markdown .chat-markdown-table-container {
   margin: 0.65rem 0;
 }
 
@@ -233,7 +233,8 @@
  */
 @media (prefers-reduced-motion: no-preference) {
   .chat-markdown[data-streaming] > *,
-  .chat-markdown[data-streaming] .chat-markdown-shiki {
+  .chat-markdown[data-streaming] .chat-markdown-shiki,
+  .chat-markdown[data-streaming] .chat-markdown-mermaid {
     transition: opacity var(--d-fade) var(--ease);
 
     @starting-style {
@@ -242,12 +243,9 @@
   }
 }
 
-/* A wide table scrolls on its own, and the answer keeps its width. */
-.chat-markdown .chat-markdown-table {
-  max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line2) transparent;
+/* A wide table scrolls on its own, and its bar stays in sight, since the fade at the edge can fall between two columns. */
+.chat-markdown .chat-markdown-table-container [data-slot='scroll-area-scrollbar'][data-orientation='horizontal'] {
+  opacity: 1;
 }
 
 /* The answer breaks a long word anywhere; a table breaks at words, so a column is never one letter wide. */
@@ -285,4 +283,29 @@
 
 .chat-markdown tbody td {
   border-bottom: 1px solid var(--line);
+}
+
+/* A diagram reads its colors through these, so a change of theme recolors it without drawing it again. */
+.chat-markdown .pele {
+  --pele-bg: var(--bg);
+  --pele-fg: var(--ink);
+  --pele-muted: var(--muted);
+  --pele-line: var(--muted);
+  --pele-surface: var(--sunken);
+  --pele-surface-alt: var(--hover);
+  --pele-border: var(--line2);
+  --pele-accent: var(--accent);
+  --pele-critical: var(--bad-line);
+  --pele-error: var(--bad-ink);
+  --pele-series-1: var(--path-blue);
+  --pele-series-2: var(--path-emerald);
+  --pele-series-3: var(--path-amber);
+  --pele-series-4: var(--path-violet);
+  --pele-series-5: var(--path-teal);
+  --pele-series-6: var(--path-pink);
+  --pele-series-7: var(--path-red);
+  --pele-series-8: var(--path-slate);
+  --pele-font: var(--font);
+  --pele-font-mono: var(--mono);
+  --pele-radius: var(--r-s);
 }
