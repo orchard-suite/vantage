@@ -39,22 +39,25 @@ export function hubDeclared(): HubDeclared {
   return { risks: HUB_RISKS, tools: names.map((id) => ({ id, sends_out: id in SENDS_OUT })) };
 }
 
-/** Why a held call did not go through, as the agent reads it. */
-export const HELD = "This sends something out, and in this conversation that waits for the person's own Send. The chat cannot show that card yet, so it was not done. Tell the person what you would have done, and that they can do it themselves on the page.";
+/**
+ * The hub tools that wait in a session the runtime did not check: one with
+ * no outside tools, or whose runtime did not answer. The hub's own set
+ * holds all three risks, so every tool of it that sends out waits.
+ */
+export function waitsAlone(): string[] {
+  return HUB_RISKS.strangers && HUB_RISKS.private && HUB_RISKS.acts ? Object.keys(SENDS_OUT) : [];
+}
 
 /**
- * The hub's tools with the calls that wait held back: a tool the gate
- * named, called in a way that sends out, answers why and does nothing.
- * `waits` is read at each call, so it may be filled after the door is made.
+ * The hub's tools with the calls that wait held back: a tool that waits,
+ * called in a way that sends out, is kept for the person's Send and
+ * answers what `hold` says in place of doing anything.
  */
-export function holding<B extends Backend>(backend: B, waits: () => ReadonlySet<string>, onHeld: (tool: string) => void): B {
+export function holding<B extends Backend>(backend: B, waits: ReadonlySet<string>, hold: (tool: string, args: Record<string, unknown>) => Promise<string>): B {
   return {
     ...backend,
     callTool: async (name, args) => {
-      if (waits().has(name) && SENDS_OUT[name]?.(args) === true) {
-        onHeld(name);
-        return { content: [{ type: 'text', text: HELD }], isError: true };
-      }
+      if (waits.has(name) && SENDS_OUT[name]?.(args) === true) return { content: [{ type: 'text', text: await hold(name, args) }] };
       return backend.callTool(name, args);
     },
   };

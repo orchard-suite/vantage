@@ -11,7 +11,8 @@ import type { CanUseTool, PermissionMode, PermissionResult, SDKMessage, SDKResul
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { AppContext } from '../context.ts';
 import { randomId } from '../crypto.ts';
-import type { Answer, Ask, ConversationMode, EventBody, Question, Tokens, TurnOutcome } from './contract.ts';
+import { actsWaiting, untoldActs } from './acts.ts';
+import type { Answer, Ask, ConversationMode, EventBody, HeldAct, Question, Tokens, TurnOutcome } from './contract.ts';
 import { titleFrom, withPage } from './instructions.ts';
 import { append, setSession, takeNext, type ConversationRow } from './store.ts';
 import { TurnReader } from './translate.ts';
@@ -50,13 +51,16 @@ export interface Door {
   close(): Promise<void>;
 }
 
+/** Tells the conversation a call was kept for its person's Send, so its card shows. */
+export type Held = (e: { readonly act: string; readonly tool: string; readonly body: HeldAct }) => Promise<void>;
+
 /** Starts Claude Code on a stream of messages: the engine's starts it for real, a test's plays a script. */
 export type StartSession = (input: AsyncIterable<SDKUserMessage>, o: SessionOptions) => Promise<Session>;
 
 export interface RunDeps {
   readonly ctx: AppContext;
-  /** The person's own tools: the hub's, behind its door, and their outside tools at the runtime's gate. */
-  readonly door: () => Promise<Door>;
+  /** The person's own tools: the hub's, behind its door, and their outside tools at the runtime's gate. A call they hold for the person's Send is told through `held`. */
+  readonly door: (held: Held) => Promise<Door>;
   readonly person: string;
   readonly start: StartSession;
   /** Why the person may not run a turn now (their limit, no credential); undefined when they may. */
@@ -205,7 +209,9 @@ export class ConversationRun {
         void this.pump();
         return;
       }
-      this.inbox?.push(userMessage(withPage(next.text, next.page)));
+      // How the acts that waited ended goes to Sprout with the person's own words, once.
+      const told = await untoldActs(this.deps.ctx.db, this.id);
+      this.inbox?.push(userMessage(withPage(told ? `${told}\n\n${next.text}` : next.text, next.page)));
     } finally {
       this.pumping = false;
     }
@@ -257,7 +263,7 @@ export class ConversationRun {
 
   private async open(): Promise<void> {
     if (this.session) return;
-    const door = await this.deps.door();
+    const door = await this.deps.door(this.held);
     const inbox = new Inbox();
     try {
       this.session = await this.deps.start(inbox, {
@@ -330,12 +336,14 @@ export class ConversationRun {
     const costUsd = end.costUsd ?? 0;
     const ms = Math.round(performance.now() - this.startedAt);
     const model = this.model || this.ran || 'unknown';
+    const { ctx } = this.deps;
     await this.flush();
+    // A turn that left a card for the person's Send leaves the conversation waiting on them.
+    const waits = end.outcome !== 'failed' && (await actsWaiting(ctx.db, this.id)) > 0;
     await this.write([
       { kind: 'turn.ended', turn: reader.turn, outcome: end.outcome, model, tokens, costUsd, ms, ...(end.error !== undefined ? { error: end.error } : {}) },
-      { kind: 'state', state: end.outcome === 'failed' ? 'failed' : 'done' },
+      { kind: 'state', state: end.outcome === 'failed' ? 'failed' : waits ? 'waiting' : 'done' },
     ]);
-    const { ctx } = this.deps;
     await recordTurn(ctx.db, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, model, outcome: end.outcome, tokens, costUsd });
     ctx.metrics.sproutTurns.add(1, { outcome: end.outcome, model });
     ctx.metrics.sproutTurnTime.record(ms / 1000, { outcome: end.outcome });
@@ -360,6 +368,12 @@ export class ConversationRun {
       return { behavior: 'allow', updatedInput: input };
     }
     return { behavior: 'allow', updatedInput: input };
+  };
+
+  /** A call was kept for the person's Send: its card goes into the conversation where the turn stands. */
+  private readonly held: Held = async (e) => {
+    await this.flush();
+    await this.write([{ kind: 'act.held', turn: this.reader?.turn ?? '', ...e }]);
   };
 
   private async ask(id: string, body: Ask, signal: AbortSignal): Promise<Answer | undefined> {

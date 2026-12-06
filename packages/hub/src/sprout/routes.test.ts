@@ -2,7 +2,9 @@ import { describe, expect, test } from 'bun:test';
 import { createLive } from '../live.ts';
 import { pageModel, testApp } from '../testing.ts';
 import { VIEW_AS_COOKIE } from '../auth/view-as.ts';
+import { createToken } from '../auth/tokens.ts';
 import { createHubApp } from '../web/app.ts';
+import { keepAct } from './acts.ts';
 import { parseEvent, SPROUT_API, SPROUT_PAGE, type ConversationEvent, type ConversationSummary } from './contract.ts';
 import { PAGE_HEADER } from '../web/app-paths.ts';
 import type { Control, SproutEngine } from './engine.ts';
@@ -122,6 +124,27 @@ describe("Sprout's routes", () => {
     expect((await h.call(ANA, `${SPROUT_API}/${c.id}`)).body).toMatchObject({ model: 'claude-other', mode: 'plan', seq: 5 });
     const history = (await h.call(ANA, `${SPROUT_API}/${c.id}/history`)).body['events'] as ConversationEvent[];
     expect(history.map((e) => e.kind)).toEqual(['queued', 'queue.edited', 'queue.dropped', 'model', 'mode']);
+    await h.t.ctx.db.close();
+  });
+
+  test("a held act is sent or cancelled by its person's own click, signed in: once, never by a token, never by another person", async () => {
+    const h = await hub();
+    const c = await h.open(ANA);
+    const path = `${SPROUT_API}/${c.id}/send`;
+    const ana = (await h.t.ctx.db.query<{ id: string; org_id: string }>("select id, org_id from users where subject = 'ana@example.com'"))[0]!;
+    const kept = await keepAct(h.t.ctx.db, { conversationId: c.id, orgId: ana.org_id, userId: ana.id }, { via: 'hub', tool: 'vantage_publish', args: { workspace: 'shop', publication: 'map' }, body: { title: 'Publish the shop map', to: [], lines: [] } });
+    const act = kept === 'full' ? '' : kept.id;
+    // A token is what an agent holds: it never stands in for the person's click.
+    const { plaintext } = await createToken(h.t.ctx.db, { orgId: ana.org_id, userId: ana.id, kind: 'personal', name: 'an agent' });
+    const byToken = await h.call({ authorization: `Bearer ${plaintext}` }, path, 'POST', { type: 'act', act, send: true });
+    expect([byToken.status, byToken.body['error']]).toEqual([403, 'only the person, signed in, sends or cancels an act that waits for them']);
+    expect((await h.call(BEN, path, 'POST', { type: 'act', act, send: true })).status).toBe(404);
+    expect((await h.call(ANA, path, 'POST', { type: 'act', act: 'act_none', send: true })).status).toBe(409);
+    expect((await h.call(ANA, path, 'POST', { type: 'act', act })).status).toBe(400);
+    expect((await h.call(ANA, path, 'POST', { type: 'act', act, send: false })).body).toEqual({ outcome: 'cancelled', text: '' });
+    expect((await h.call(ANA, path, 'POST', { type: 'act', act, send: true })).status).toBe(409);
+    const history = (await h.call(ANA, `${SPROUT_API}/${c.id}/history`)).body['events'] as ConversationEvent[];
+    expect(history).toMatchObject([{ kind: 'act.settled', act, outcome: 'cancelled', text: '' }]);
     await h.t.ctx.db.close();
   });
 

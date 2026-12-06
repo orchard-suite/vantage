@@ -80,8 +80,8 @@ export function turnDetail(conversation: Pick<Conversation, 'entries' | 'turns'>
       activity ??= null;
       continue;
     }
-    if (entry.kind === 'ask') {
-      // A question is spoken as the conversation's status; once answered, the step it was for goes on.
+    if (entry.kind === 'ask' || entry.kind === 'act') {
+      // A question, or an act that waits for the person's Send, is spoken as the conversation's status; once answered, the step it was for goes on.
       continuedTurns.add(entry.turn);
       continue;
     }

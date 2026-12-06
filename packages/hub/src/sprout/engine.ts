@@ -11,22 +11,19 @@ import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { query } from '@anthropic-ai/claude-agent-sdk';
 import type { AppContext } from '../context.ts';
-import type { Principal } from '../auth/principal.ts';
 import { randomId } from '../crypto.ts';
 import { maybe } from '../db/db.ts';
-import { personPrincipal } from '../models/desk.ts';
 import { conversationTools } from './tools.ts';
 import { allowance, refusal } from '../revise/limits.ts';
 import type { Answer, ConversationMode } from './contract.ts';
 import { currentKey } from '../ai-key.ts';
 import { credentialEnv, processEnv, sproutConfigured } from './credential.ts';
 import { sproutInstructions } from './instructions.ts';
+import { sproutPrincipal } from './principal.ts';
 import { ConversationRun, type Session, type StartSession } from './run.ts';
 import { conversationById, releaseLease, renewLeases, SPROUT_WORK_CHANNEL, takeLease, unattended } from './store.ts';
 import { transcriptStore } from './transcripts.ts';
 
-/** Who Sprout's calls name as the agent beside the person (VAN-2009). */
-export const SPROUT_AGENT = { id: 'sprout', label: 'Sprout' } as const;
 /** A copy that stops beating loses its conversations after this long. */
 export const LEASE_MS = 30_000;
 const BEAT_MS = 10_000;
@@ -78,17 +75,16 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
   const open = async (id: string): Promise<ConversationRun | undefined> => {
     if (!(await takeLease(ctx.db, id, runner, LEASE_MS))) return undefined;
     const row = await conversationById(ctx.db, id);
-    const person = row ? await personPrincipal(ctx.db, row.user_id) : undefined;
-    if (!row || !person) {
+    const p = row ? await sproutPrincipal(ctx.db, row.user_id, id) : undefined;
+    if (!row || !p) {
       await releaseLease(ctx.db, id, runner);
       return undefined;
     }
-    const p: Principal = { ...person, surface: 'mcp', agent: SPROUT_AGENT, conversation: id };
     const name = await maybe<{ name: string }>(ctx.db, 'select coalesce(display_name, subject) as name from users where id = $1', [row.user_id]);
     const run = new ConversationRun(
       {
         ctx,
-        door: () => conversationTools(ctx, p, id),
+        door: (held) => conversationTools(ctx, p, id, held),
         person: name?.name ?? 'a person',
         start,
         refuse: async () => {

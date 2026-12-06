@@ -75,6 +75,8 @@ function replyEntry(entry: Entry): TurnFoldReplyEntry[] {
       return [{ kind: 'reasoning' }];
     case 'ask':
       return [{ kind: entry.answer === undefined ? 'interactive-pause' : 'question-answer' }];
+    case 'act':
+      return [{ kind: 'interactive-pause' }];
     default:
       return [{ kind: 'work' }];
   }
@@ -107,8 +109,8 @@ export function deriveTurnFolds(conversation: Pick<Conversation, 'turns'>, group
       const isCompaction = entry.kind === 'compacted';
       const isFoldableTrailingActivity = entry.kind === 'tool' && entry.ended !== undefined && !entry.ended.error;
       if (!isCompaction && index > lastKept && !isFoldableTrailingActivity) continue;
-      // A question and its answer stay where they were asked.
-      if (entry.id === visibleCompactionId || retained.has(entry.id) || entry.kind === 'ask') continue;
+      // A question and its answer stay where they were asked, and so does an act held for the person's Send.
+      if (entry.id === visibleCompactionId || retained.has(entry.id) || entry.kind === 'ask' || entry.kind === 'act') continue;
       hiddenEntryIds.add(entry.id);
       // A reply with nothing in it draws no row, so it is nothing to fold.
       hidesWork ||= !isCompaction && !(entry.kind === 'text' && isBlank(entry.text));

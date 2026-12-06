@@ -200,6 +200,9 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
     api.send(shown, { type: 'stop' }).catch((error: unknown) => toastManager.add({ type: 'error', title: 'The turn did not stop', description: words(error) }));
   });
 
+  // A click on a held act's card: the hub makes or drops that one act, and the card shows what it answers.
+  const act = useStableCallback((id: string, go: boolean): Promise<unknown> => (shown === null ? Promise.resolve() : api.send(shown, { type: 'act', act: id, send: go })));
+
   const remove = useStableCallback((id: string): void => {
     setDeleting(null);
     api.remove(id).then(
@@ -235,7 +238,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
           </Empty>
         ) : (
           <>
-            <MessagesTimeline ref={timeline} conversationId={shown} conversation={conversation} pending={unsettled} loading={held?.loading ?? false} endInset={isNewChatState ? 0 : overlayHeight} hideEmpty={isNewChatState} onShowScrollToEndChange={setShowScrollToEnd} />
+            <MessagesTimeline ref={timeline} conversationId={shown} conversation={conversation} pending={unsettled} loading={held?.loading ?? false} endInset={isNewChatState ? 0 : overlayHeight} hideEmpty={isNewChatState} onShowScrollToEndChange={setShowScrollToEnd} onAct={act} />
             <ThreadActivityAnnouncer threadKey={shown} {...activity} detailBehind={held?.loading ?? false} level={ANNOUNCE} conversation={undefined} />
             {showScrollToEnd && !isNewChatState ? <ScrollToEndButton bottom={overlayHeight + 4} onScrollToEnd={() => timeline.current?.scrollToEnd(true)} /> : null}
             <div data-chat-composer-overlay="true" data-new-chat={isNewChatState ? 'true' : undefined} className={isNewChatState ? HERO : DOCKED}>

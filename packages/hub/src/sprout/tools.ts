@@ -3,17 +3,25 @@
  * (ORC-0063 point 7, ORC-0067 point 4): the hub's own, behind the person's
  * door, and their outside tools at the runtime's gate. The set is worked
  * out once, when the session opens, and never changes as the person moves
- * between pages. Letting the tools go ends the live session.
+ * between pages. Letting the tools go ends the live session. A call that
+ * reaches other people is kept for the person's Send (ORC-0068): the
+ * conversation hears of it through `held`, and Sprout reads that it waits.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { sproutDoor } from '../mcp/index.ts';
 import { GATE_SERVER, gateServer, toolName } from '../live/gate.ts';
+import { HELD, type Hold } from '../live/held.ts';
+import { waitsAlone } from '../live/hub-tools.ts';
 import { endLive, openLive, type LiveResult } from '../live/session.ts';
-import type { Door } from './run.ts';
+import { keepAct, MAX_WAITING } from './acts.ts';
+import type { Door, Held } from './run.ts';
 
 /** The server Claude Code knows the hub's own tools by. */
 export const HUB_SERVER = 'vantage';
+
+/** What Sprout reads when a conversation already holds as many cards as it may. */
+export const TOO_MANY = `This reaches other people, so it would wait for the person's own Send, but ${MAX_WAITING} acts already wait on them in this conversation. It was not kept and nothing has gone. Tell the person to send or cancel what waits first.`;
 
 /** What Sprout is told of the outside tools this conversation holds, or could not open. */
 export function outsideNote(live: LiveResult): string | undefined {
@@ -28,11 +36,22 @@ export function outsideNote(live: LiveResult): string | undefined {
   return lines.length ? lines.join(' ') : undefined;
 }
 
-export async function conversationTools(ctx: AppContext, p: Principal, conversationId: string): Promise<Door> {
+export async function conversationTools(ctx: AppContext, p: Principal, conversationId: string, held: Held): Promise<Door> {
   const live = await openLive(ctx, { orgId: p.orgId, userId: p.userId, conversationId });
   const open = live && 'open' in live ? live.open : undefined;
-  const hub = sproutDoor(ctx, p, open?.hubWaits);
-  const gate = open?.tools.length ? gateServer(ctx, p, open) : undefined;
+  const hold: Hold = async (h) => {
+    const kept = await keepAct(ctx.db, { conversationId, orgId: p.orgId, userId: p.userId }, h);
+    if (kept === 'full') return TOO_MANY;
+    if (kept.fresh) {
+      await held({ act: kept.id, tool: h.tool, body: h.body });
+      ctx.metrics.sproutActs.add(1, { outcome: 'held', via: h.via });
+      ctx.log.info('sprout.act.held', { conversationId, userId: p.userId, act: kept.id, tool: h.tool, via: h.via });
+    }
+    return HELD;
+  };
+  // The runtime names the hub tools that wait when it checked the whole set; with no session it checked nothing, and the hub's own set decides.
+  const hub = sproutDoor(ctx, p, open ? open.hubWaits : waitsAlone(), hold);
+  const gate = open?.tools.length ? gateServer(ctx, p, open, hold) : undefined;
   return {
     servers: { [HUB_SERVER]: hub.server, ...(gate ? { [GATE_SERVER]: gate } : {}) },
     outside: outsideNote(live),

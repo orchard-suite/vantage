@@ -3,8 +3,9 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { PermissionResult } from '@anthropic-ai/claude-agent-sdk';
 import type { AppContext } from '../context.ts';
 import { testContext, testUser } from '../testing.ts';
+import { keepAct } from './acts.ts';
 import type { ConversationEvent } from './contract.ts';
-import { ConversationRun } from './run.ts';
+import { ConversationRun, type Held } from './run.ts';
 import { createConversation, enqueue, eventsAfter, ownConversation, type ConversationRow, type Owner } from './store.ts';
 import { blockStart, done, FakeClaude, failed, messageStart, TEST_SESSION, textDelta, thinkingDelta, toolCall, toolResult, until, type Step } from './testing.ts';
 
@@ -15,6 +16,8 @@ interface Rig {
   readonly run: ConversationRun;
   readonly claude: FakeClaude;
   readonly doors: { opened: number; closed: number };
+  /** How a tool behind the door tells the run it kept a call for the person's Send. */
+  readonly told: { held?: Held };
   readonly closed: string[];
   /** The conversation's events, without the place and time. */
   events(): Promise<Record<string, unknown>[]>;
@@ -31,12 +34,14 @@ async function rig(steps: Step[], opts: { mode?: 'plan'; refuse?: string; hold?:
   const row = await ownConversation(ctx.db, owner, created.id);
   const claude = new FakeClaude(steps);
   const doors = { opened: 0, closed: 0 };
+  const told: Rig['told'] = {};
   const closed: string[] = [];
   const run = new ConversationRun(
     {
       ctx,
-      door: async () => {
+      door: async (held) => {
         doors.opened++;
+        told.held = held;
         return { servers: { vantage: new McpServer({ name: 'test', version: '0' }) }, close: async () => void doors.closed++ };
       },
       person: 'Ana',
@@ -57,6 +62,7 @@ async function rig(steps: Step[], opts: { mode?: 'plan'; refuse?: string; hold?:
     run,
     claude,
     doors,
+    told,
     closed,
     events: async () => (await all()).map(({ seq: _s, at: _a, ...body }) => body),
     until: (ok) => until(all, ok),
@@ -258,6 +264,49 @@ describe('a conversation running a turn', () => {
     await r.run.apply({ mode: 'plan' });
     expect(r.claude.models).toEqual(['claude-other']);
     expect(r.claude.modes).toEqual(['plan']);
+    await r.run.close('test');
+    await r.ctx.db.close();
+  });
+
+  test("a call kept for the person's Send shows as a card where the turn stands, leaves the conversation waiting, and Sprout hears how it ended with their next message", async () => {
+    const box: { r?: Rig } = {};
+    const body = { title: 'Publish the shop map', to: [], lines: ['It goes to the wiki, for people in the organization.'] };
+    let act = '';
+    const r = (box.r = await rig([
+      async ({ say }) => {
+        const me = box.r!;
+        say(toolCall('c1', 'mcp__vantage__vantage_publish', { workspace: 'shop', publication: 'map' }));
+        // The door keeps the call and tells the run, as the hub's own tools do.
+        const kept = await keepAct(me.ctx.db, { conversationId: me.row.id, ...me.owner }, { via: 'hub', tool: 'vantage_publish', args: { workspace: 'shop', publication: 'map' }, body });
+        act = kept === 'full' ? '' : kept.id;
+        await me.told.held!({ act, tool: 'vantage_publish', body });
+        say(toolResult('c1', 'It waits.'));
+        say(done(0.01));
+      },
+      async ({ say }) => say(done(0.02)),
+    ]));
+    await enqueue(r.ctx.db, r.row.id, 'Publish the map', undefined);
+    await r.run.pump();
+    await r.until(ended(1));
+    const es = await r.events();
+    const turn = es.find((e) => e['kind'] === 'turn.started')!['turn'];
+    expect(es.slice(4)).toEqual([
+      { kind: 'state', state: 'working' },
+      { kind: 'tool.started', turn, call: 'c1', name: 'mcp__vantage__vantage_publish', input: { workspace: 'shop', publication: 'map' } },
+      { kind: 'act.held', turn, act, tool: 'vantage_publish', body },
+      { kind: 'tool.ended', call: 'c1', output: 'It waits.', error: false },
+      expect.objectContaining({ kind: 'turn.ended', outcome: 'done' }),
+      { kind: 'state', state: 'waiting' },
+    ]);
+    expect((await ownConversation(r.ctx.db, r.owner, r.row.id)).state).toBe('waiting');
+
+    // The person cancels it, then writes again: Sprout reads what became of it before their words, once.
+    await r.ctx.db.query("update sprout_acts set state = 'cancelled' where id = $1", [act]);
+    await enqueue(r.ctx.db, r.row.id, 'What now?', { href: '/w/shop', title: 'Shop' });
+    await r.run.pump();
+    await r.until(ended(2));
+    expect(r.claude.received[1]).toBe('[On the page "Shop" (/w/shop)]\n\n[Since your last turn, of the acts that waited for the person\'s Send:\n- "Publish the shop map": the person cancelled it. It did not go. Do not make it again unless they ask.]\n\nWhat now?');
+    expect((await r.events()).at(-1)).toEqual({ kind: 'state', state: 'done' });
     await r.run.close('test');
     await r.ctx.db.close();
   });

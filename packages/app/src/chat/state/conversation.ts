@@ -3,7 +3,7 @@
  * their order, into what the chat draws. Every event makes a new value and
  * leaves the last one whole, so a reader holding one never sees it change.
  */
-import type { Answer, Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, PageRef, Todo, Tokens, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
+import type { ActOutcome, Answer, Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, HeldAct, PageRef, Todo, Tokens, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
 
 /** What every row of the conversation carries: its own id, its place, and when. */
 interface Placed {
@@ -19,6 +19,8 @@ export type Entry =
   | (Placed & { readonly kind: 'thinking'; readonly turn: string; readonly text: string })
   | (Placed & { readonly kind: 'tool'; readonly turn: string; readonly name: string; readonly input: unknown; readonly parent?: string; readonly ended?: { readonly at: string; readonly output: string; readonly error: boolean } })
   | (Placed & { readonly kind: 'ask'; readonly turn: string; readonly body: Ask; readonly answer?: Answer })
+  /** An act that reaches other people, held for the person's Send; `settled` once they sent or cancelled it. */
+  | (Placed & { readonly kind: 'act'; readonly turn: string; readonly tool: string; readonly body: HeldAct; readonly settled?: { readonly at: string; readonly outcome: ActOutcome; readonly text: string } })
   | (Placed & { readonly kind: 'compacted'; readonly trigger: 'manual' | 'auto'; readonly before: number; readonly after?: number });
 
 export type EntryOf<K extends Entry['kind']> = Extract<Entry, { readonly kind: K }>;
@@ -119,6 +121,10 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
       return { ...c, ...at, entries: [...c.entries, { kind: 'ask', id: e.ask, seq: e.seq, at: e.at, turn: e.turn, body: e.body }] };
     case 'ask.answered':
       return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'ask' && x.id === e.ask, (x) => ({ ...(x as EntryOf<'ask'>), answer: e.answer })) };
+    case 'act.held':
+      return { ...c, ...at, entries: [...c.entries, { kind: 'act', id: e.act, seq: e.seq, at: e.at, turn: e.turn, tool: e.tool, body: e.body }] };
+    case 'act.settled':
+      return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'act' && x.id === e.act, (x) => ({ ...(x as EntryOf<'act'>), settled: { at: e.at, outcome: e.outcome, text: e.text } })) };
     case 'todos':
       return { ...c, ...at, todos: e.todos };
     case 'task.started':

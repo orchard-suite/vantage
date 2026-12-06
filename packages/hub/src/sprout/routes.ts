@@ -19,6 +19,7 @@ import { DEFAULT_RETENTION_DAYS, RETENTION_KEY, retentionDays } from './retentio
 import { SPROUT_API, SPROUT_PAGE, STREAM_EVENT, type ConversationEvent, type ConversationSummary, type PageRef, type Send } from './contract.ts';
 import { sendPage, type PageModel } from '../web/app-page.ts';
 import { sproutConfigured } from './credential.ts';
+import { settleAct } from './acts.ts';
 import type { SproutEngine } from './engine.ts';
 import { append, createConversation, deleteConversations, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, summaryOf, type Owner } from './store.ts';
 
@@ -35,6 +36,7 @@ export const SendSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('send'), text: Text, page: Page.optional() }),
   z.object({ type: z.literal('stop') }),
   z.object({ type: z.literal('answer'), ask: z.string().min(1).max(200), answer: z.object({ answers: z.record(z.string().max(500), z.string().max(2000)).optional(), allow: z.boolean().optional(), note: z.string().max(2000).optional() }) }),
+  z.object({ type: z.literal('act'), act: z.string().min(1).max(100), send: z.boolean() }),
   z.object({ type: z.literal('queue.edit'), id: z.string().min(1).max(100), text: Text }),
   z.object({ type: z.literal('queue.drop'), id: z.string().min(1).max(100) }),
   z.object({ type: z.literal('model'), model: z.string().max(100) }),
@@ -141,6 +143,12 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
       case 'answer':
         await engine.control(row.id, { kind: 'answer', ask: s.ask, answer: s.answer });
         return c.json({ ok: true }, 202);
+      case 'act': {
+        // The click is the person's own (ORC-0068 point 3): a token, which an agent may hold, never sends or cancels for them.
+        const via = c.get('principal')?.via;
+        if (via === 'token' || via === 'issuer') throw new HttpError(403, 'only the person, signed in, sends or cancels an act that waits for them');
+        return c.json(await settleAct(ctx, { conversationId: row.id, ...o }, s.act, s.send));
+      }
       case 'queue.edit':
         if (!(await editQueued(ctx.db, row.id, s.id, s.text))) throw new HttpError(409, 'that message is already sent');
         return c.json({ ok: true });
