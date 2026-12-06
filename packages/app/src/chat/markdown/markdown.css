@@ -1,0 +1,288 @@
+/*
+ * How an answer's formatted text looks: its blocks, lists, links, code, and
+ * tables. These rules sit outside every layer on purpose. A reader's own
+ * Markdown has no classes to hang utilities on, and a rule outside a layer
+ * wins over the utilities, so each rule here names what it leaves alone
+ * (a chip, a code frame) instead of fighting one. Every color, radius, and
+ * time is a token.
+ */
+
+.chat-markdown > :first-child {
+  margin-top: 0;
+}
+
+.chat-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.chat-markdown p,
+.chat-markdown ul,
+.chat-markdown ol,
+.chat-markdown blockquote,
+.chat-markdown pre,
+.chat-markdown [data-markdown-alert],
+.chat-markdown .chat-markdown-table {
+  margin: 0.65rem 0;
+}
+
+/* Sizes follow the answer's own text size, so a heading keeps its step wherever the answer is drawn. */
+.chat-markdown :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1.25rem 0 0.5rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.chat-markdown h1 {
+  font-size: 1.35em;
+}
+
+.chat-markdown h2 {
+  font-size: 1.2em;
+}
+
+.chat-markdown h3 {
+  font-size: 1.07em;
+}
+
+.chat-markdown :is(h4, h5, h6) {
+  font-size: 0.93em;
+}
+
+.chat-markdown h6 {
+  color: var(--muted);
+}
+
+.chat-markdown ul {
+  /* Set again here, so a list under a widened numbered list does not inherit that list's gutter. */
+  --list-gutter: 1.25rem;
+  padding-inline-start: 1.25rem;
+  list-style-type: disc;
+}
+
+/* A marker draws outside the padding, so the gutter must fit it. The answer widens it for numbers of two digits or more. */
+.chat-markdown ol {
+  /* Set again here, so a list inside a widened one starts from the plain gutter. */
+  --list-gutter: 1.25rem;
+  padding-inline-start: var(--list-gutter, 1.25rem);
+  list-style-type: decimal;
+}
+
+.chat-markdown ol > li::marker {
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-markdown ul ul {
+  list-style-type: circle;
+}
+
+.chat-markdown ul ul ul {
+  list-style-type: square;
+}
+
+.chat-markdown ol ol {
+  list-style-type: lower-alpha;
+}
+
+.chat-markdown ol ol ol {
+  list-style-type: lower-roman;
+}
+
+.chat-markdown li + li {
+  margin-top: 0.25rem;
+}
+
+/* A task list: the checkbox stands where the marker would. */
+.chat-markdown li.task-list-item {
+  list-style-type: none;
+}
+
+.chat-markdown li.task-list-item input[type='checkbox'] {
+  margin-block: 0 0.15em;
+  margin-inline: calc(-1 * var(--list-gutter, 1.25rem)) 0.35em;
+  vertical-align: middle;
+}
+
+.chat-markdown a {
+  text-decoration: none;
+}
+
+/* A chip owns its color. */
+.chat-markdown a:not(:has([data-slot='context-chip-label'])) {
+  color: var(--accent-ink);
+}
+
+.chat-markdown a:not(:has([data-slot='context-chip-label'])):is(:hover, :focus-visible) {
+  background-image: radial-gradient(circle, currentcolor 0.75px, transparent 1px);
+  background-position: left bottom;
+  background-repeat: repeat-x;
+  background-size: 4px 2px;
+}
+
+.chat-markdown blockquote {
+  border-inline-start: 2px solid color-mix(in srgb, currentcolor 35%, transparent);
+  padding-inline-start: 0.8rem;
+  color: inherit;
+}
+
+/* An alert keeps the quote's bar in its own kind's color, which its classes name. */
+.chat-markdown [data-markdown-alert] {
+  border-inline-start-width: 2px;
+  border-inline-start-style: solid;
+  padding-inline-start: 0.8rem;
+}
+
+.chat-markdown [data-markdown-alert] > :last-child {
+  margin-bottom: 0;
+}
+
+.chat-markdown [data-markdown-alert-label] {
+  margin: 0 0 0.25rem;
+  font-weight: 600;
+}
+
+.chat-markdown hr {
+  margin: 1rem 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.chat-markdown :not(pre) > code {
+  border: 1px solid transparent;
+  border-radius: var(--r-xs);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  padding: 0.1em 0.35em;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 0.85em;
+}
+
+.chat-markdown strong {
+  font-weight: 700;
+}
+
+.chat-markdown pre {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  background: var(--sunken);
+  padding: 0.8rem 0.9rem;
+  font-family: var(--mono);
+  font-size: 0.9em;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line2) transparent;
+}
+
+.chat-markdown pre code {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+}
+
+/* In its frame, the frame draws the edge and the ground. */
+.chat-markdown .chat-markdown-codeblock pre {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.chat-markdown .chat-markdown-codeblock[data-wrap='true'] pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The highlighter's one theme reads these, so code wears the hub's code colors in light and in dark. */
+.chat-markdown .chat-markdown-shiki {
+  --shiki-foreground: var(--ink);
+  --shiki-background: transparent;
+  --shiki-token-keyword: var(--code-meta);
+  --shiki-token-string: var(--code-string);
+  --shiki-token-string-expression: var(--code-string);
+  --shiki-token-constant: var(--code-number);
+  --shiki-token-comment: var(--code-comment);
+  --shiki-token-function: var(--code-key);
+  --shiki-token-parameter: var(--ink);
+  --shiki-token-punctuation: var(--code-punct);
+  --shiki-token-link: var(--accent-ink);
+  --shiki-token-inserted: var(--ok-ink);
+  --shiki-token-deleted: var(--bad-ink);
+  --shiki-token-changed: var(--warn-ink);
+}
+
+/* A fence of plain text is one color, whatever the highlighter wrote on its spans. */
+.chat-markdown .chat-markdown-codeblock:is([data-language='text' i], [data-language='txt' i], [data-language='plain' i], [data-language='plaintext' i]) :is(pre, pre *) {
+  color: inherit !important;
+}
+
+/* A Markdown fence holds sentences: each line takes the direction of its own words, and ligatures drawn for left to right are off. */
+.chat-markdown .chat-markdown-codeblock:is([data-language='md' i], [data-language='markdown' i], [data-language='mdx' i]) pre {
+  unicode-bidi: plaintext;
+  font-variant-ligatures: none;
+}
+
+/*
+ * A block that arrives while an answer streams fades in once, so it does
+ * not pop. A starting style applies only when an element is first put in
+ * the page, and an answer shown before carries no streaming mark until new
+ * words arrive, so drawing it again never replays the fade.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .chat-markdown[data-streaming] > *,
+  .chat-markdown[data-streaming] .chat-markdown-shiki {
+    transition: opacity var(--d-fade) var(--ease);
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}
+
+/* A wide table scrolls on its own, and the answer keeps its width. */
+.chat-markdown .chat-markdown-table {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line2) transparent;
+}
+
+/* The answer breaks a long word anywhere; a table breaks at words, so a column is never one letter wide. */
+.chat-markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  overflow-wrap: normal;
+  word-break: normal;
+  font-size: 0.93em;
+}
+
+/* Top aligned, so wrapped rows share a first line; the outer columns sit flush with the text around the table. */
+.chat-markdown :is(th, td) {
+  max-width: 24rem;
+  padding: 0.45rem 0.75rem;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+  text-align: start;
+  vertical-align: top;
+}
+
+.chat-markdown :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+
+.chat-markdown :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+.chat-markdown thead th {
+  border-bottom: 1px solid var(--line);
+  padding-block: 0.55rem;
+  font-weight: 600;
+}
+
+.chat-markdown tbody td {
+  border-bottom: 1px solid var(--line);
+}

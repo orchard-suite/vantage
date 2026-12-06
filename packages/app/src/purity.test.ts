@@ -9,7 +9,9 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { BASE_UI } from './testing/base-ui.ts';
 
-const SHIPS = new Set(['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', '@tanstack/react-query', 'class-variance-authority', 'tailwind-merge', ...BASE_UI]);
+/** What draws an answer's formatted text: the Markdown reader, the tree it hands React, and the highlighter with its grammars. */
+const MARKDOWN = ['markdown-it', 'hast-util-to-jsx-runtime', 'hast-util-to-html', 'html-url-attributes', 'property-information', 'shiki/core', 'shiki/engine/javascript', 'shiki/langs'];
+const SHIPS = new Set(['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', '@tanstack/react-query', 'class-variance-authority', 'tailwind-merge', ...BASE_UI, ...MARKDOWN]);
 const ENTRY = resolve(import.meta.dir, 'main.tsx');
 
 /** Every module the entry reaches, each with the packages it imports. */

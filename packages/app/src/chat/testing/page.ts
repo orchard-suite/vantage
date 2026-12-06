@@ -4,9 +4,22 @@
  * Testing Library's own `screen` binds to the document when it loads, and a
  * test file's imports load before `withDom()` puts a document there.
  */
-import { act, within, type BoundFunctions, type queries } from '@testing-library/react';
+import { act, render, within, type BoundFunctions, type queries, type RenderResult } from '@testing-library/react';
+import type { ReactElement } from 'react';
 
 export const page = (): BoundFunctions<typeof queries> => within(document.body);
+
+/**
+ * Draws a tree that waits on something it loads, such as a grammar. React
+ * finishes such a draw only inside an `act` that is awaited; a plain
+ * `render` leaves every later draw in the file empty.
+ */
+export async function renderLoading(ui: ReactElement): Promise<RenderResult> {
+  let view: RenderResult | undefined;
+  await act(async () => void (view = render(ui)));
+  if (!view) throw new Error('nothing was drawn');
+  return view;
+}
 
 /**
  * Lets `ms` pass and draws what changed in that time. A control that opens

@@ -1,0 +1,338 @@
+// upstream: t3code markdown.render@67bcb9f534a8b47e70216b15a085c615296f94b3
+/**
+ * An answer as formatted text. Its Markdown is read once per block and
+ * kept, so a block that is finished is never read again while the rest
+ * streams in: only the last block changes. Most of an answer is plain HTML
+ * the browser builds on its own; a link, a code block, a table, a picture,
+ * and an alert are the parts React draws, because each one does something.
+ * A fence of Markdown can show its source or how that source reads.
+ * A copy of a selection puts its Markdown on the clipboard.
+ */
+import type { Element as HastElement } from 'hast';
+import type { Components } from 'hast-util-to-jsx-runtime';
+import { createContext, memo, Suspense, use, useEffect, useMemo, useState, type ClipboardEvent, type ComponentProps, type JSX, type ReactNode } from 'react';
+import { Button } from '../ui/button.tsx';
+import { cn } from '../ui/cn.ts';
+import { CodeIcon, ErrorIcon, EyeIcon, FlagIcon, InfoIcon, LightbulbIcon, WarningIcon } from '../ui/icons.tsx';
+import { RenderErrorBoundary } from '../ui/render-error-boundary.tsx';
+import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
+import { chatMarkdownClipboardPayload } from './clipboard.ts';
+import { extractCodeBlock, extractFenceLanguage, extractFenceTitle, extractPreCodeMeta } from './code-block.logic.ts';
+import { MarkdownCodeBlock, SuspenseShikiCodeBlock } from './code-block.tsx';
+import { MarkdownConversationLink } from './conversation-link.tsx';
+import { markdownLinkTarget } from './external-link.logic.ts';
+import { MarkdownExternalLinkContent } from './external-link.tsx';
+import { handleMarkdownFragmentClick } from './fragments.ts';
+import { maskMarkdownFrontmatter } from './frontmatter.ts';
+import { hastHasText, hastPlainTextDeep, plainHastText } from './hast.logic.ts';
+import { renderHastWithIslands, withProperties, type MarkdownIslandOptions } from './islands.ts';
+import type { MarkdownHastOptions } from './markdown-hast.ts';
+import { createMarkdownRenderer } from './renderer.ts';
+import { splitMarkdownBlocks } from './stream-blocks.ts';
+import { CODE_THEME } from './syntax-highlighting.ts';
+
+export interface ChatMarkdownProps {
+  readonly text: string;
+  /** The text is still being written. */
+  readonly isStreaming?: boolean;
+  /** Identifies a streaming reply across remounts, so text already shown does not fade in again. */
+  readonly streamingId?: string | undefined;
+  /** A line break inside a paragraph breaks the line, as a person's own message reads. */
+  readonly lineBreaks?: boolean;
+  /** A fence of Markdown gets a button that shows how its source reads. */
+  readonly previewMarkdownFences?: boolean;
+  readonly className?: string;
+}
+
+type Props<Tag extends keyof JSX.IntrinsicElements> = ComponentProps<Tag> & { node?: HastElement | undefined };
+
+/** The replies that have been shown streaming, by `streamingId`. */
+const shownStreamingIds = new Set<string>();
+
+const ChatMarkdownStreamingContext = createContext(false);
+const ChatMarkdownFencePreviewContext = createContext(false);
+
+const ALERT_PRESENTATIONS: Record<string, { label: string; Icon: typeof InfoIcon; borderClassName: string; titleClassName: string }> = {
+  note: { label: 'Note', Icon: InfoIcon, borderClassName: 'border-accent', titleClassName: 'text-accent-ink' },
+  tip: { label: 'Tip', Icon: LightbulbIcon, borderClassName: 'border-ok-line', titleClassName: 'text-ok-ink' },
+  important: { label: 'Important', Icon: FlagIcon, borderClassName: 'border-accent', titleClassName: 'text-accent-ink' },
+  warning: { label: 'Warning', Icon: WarningIcon, borderClassName: 'border-warn-line', titleClassName: 'text-warn-ink' },
+  caution: { label: 'Caution', Icon: ErrorIcon, borderClassName: 'border-bad-line', titleClassName: 'text-bad-ink' },
+};
+
+/** How wide the widest number of a numbered list is, when it is wider than one digit. */
+function orderedListGutterStyle(itemValues: ReadonlyArray<unknown>, start: unknown): { '--list-gutter': string } | undefined {
+  const parsedStart = Number.parseInt(String(start ?? 1), 10);
+  let number = Number.isNaN(parsedStart) ? 1 : parsedStart;
+  let markerWidth = String(number).length;
+  for (const value of itemValues) {
+    const written = Number.parseInt(String(value ?? ''), 10);
+    if (!Number.isNaN(written)) number = written;
+    markerWidth = Math.max(markerWidth, String(number).length);
+    number += 1;
+  }
+  if (markerWidth <= 1) return undefined;
+  return { '--list-gutter': `${markerWidth + 2}ch` };
+}
+
+// Relative addresses, and absolute ones with a protocol a click may follow.
+const SAFE_PROTOCOL = /^(?:https?|ircs?|mailto|xmpp)$/i;
+function safeUrl(value: string): string {
+  const colon = value.indexOf(':');
+  const before = (character: string) => {
+    const at = value.indexOf(character);
+    return at !== -1 && colon > at;
+  };
+  return colon === -1 || before('/') || before('?') || before('#') || SAFE_PROTOCOL.test(value.slice(0, colon)) ? value : '';
+}
+
+const hubOrigin = (): string => (typeof location === 'undefined' ? '' : location.origin);
+
+function MarkdownAnchor({ node, href, children, title: _title, ...props }: Props<'a'>) {
+  const origin = hubOrigin();
+  const target = markdownLinkTarget(href, origin);
+  switch (target.kind) {
+    case 'none':
+      return <span>{children}</span>;
+    case 'conversation': {
+      const written = hastPlainTextDeep(node);
+      // An address written bare is its own text, which is no label.
+      const label = written && markdownLinkTarget(written, origin).kind !== 'conversation' ? written : null;
+      return <MarkdownConversationLink id={target.id} href={target.href} label={label} />;
+    }
+    case 'fragment':
+      return (
+        <a {...props} href={target.href} onClick={(event) => handleMarkdownFragmentClick(event, target.href)}>
+          {children}
+        </a>
+      );
+    case 'page':
+      // No target: the app moves to one of its own pages in place.
+      return (
+        <a {...props} href={target.href}>
+          {children}
+        </a>
+      );
+    case 'outside': {
+      const hasText = hastHasText(node);
+      const link = (
+        <a {...props} href={target.href} target="_blank" rel="noopener noreferrer" data-markdown-image-link={!hasText || undefined}>
+          {target.host !== null && hasText ? <MarkdownExternalLinkContent plainText={plainHastText(node)}>{children}</MarkdownExternalLinkContent> : children}
+        </a>
+      );
+      return target.host === null ? link : <SharedTooltipTrigger render={link} label={target.href} />;
+    }
+  }
+}
+
+/** A picture is not loaded from where an answer points: it is a link there, with the picture's own words. */
+function MarkdownImage({ src, alt }: Props<'img'>) {
+  const address = typeof src === 'string' ? src : '';
+  const label = alt?.trim() || 'Picture';
+  const target = markdownLinkTarget(address, hubOrigin());
+  if (target.kind !== 'outside' && target.kind !== 'page') return <span>{label}</span>;
+  return (
+    <a href={target.href} target="_blank" rel="noopener noreferrer" data-markdown-copy={`![${(alt ?? '').replace(/[\\[\]]/g, '\\$&')}](${address})`}>
+      {target.kind === 'outside' && target.host !== null ? <MarkdownExternalLinkContent plainText={label}>{label}</MarkdownExternalLinkContent> : label}
+    </a>
+  );
+}
+
+function MarkdownBlockquote({ node: _node, children, ...props }: Props<'blockquote'>) {
+  const alertKind = String((props as Record<string, unknown>)['data-alert'] ?? '');
+  const alert = ALERT_PRESENTATIONS[alertKind];
+  if (!alert) return <blockquote {...props}>{children}</blockquote>;
+  return (
+    <div role="note" data-markdown-alert={alertKind} dir={props.dir} className={cn('my-1 border-s-2 ps-3', alert.borderClassName)}>
+      <p data-thread-find-ignore="true" data-markdown-alert-label="" className={cn('flex items-center gap-1.5 font-medium', alert.titleClassName)}>
+        <alert.Icon className="size-3.5 shrink-0" />
+        {alert.label}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+/** A table wider than the answer scrolls sideways on its own, so the answer keeps its width. */
+function MarkdownTable({ node: _node, ...props }: Props<'table'>) {
+  return (
+    <div className="chat-markdown-table">
+      <table {...props} />
+    </div>
+  );
+}
+
+function MarkdownPre({ node, children, ...props }: Props<'pre'>) {
+  const isStreaming = use(ChatMarkdownStreamingContext);
+  const previewMarkdownFences = use(ChatMarkdownFencePreviewContext);
+  const codeBlock = extractCodeBlock(children);
+  if (!codeBlock) return <pre {...props}>{children}</pre>;
+
+  const language = extractFenceLanguage(codeBlock.className);
+  const fenceTitle = extractFenceTitle(extractPreCodeMeta(node));
+  const highlightedCode = (
+    <RenderErrorBoundary resetKeys={[codeBlock.code, language, CODE_THEME, isStreaming]} fallback={<pre {...props}>{children}</pre>}>
+      <Suspense
+        fallback={
+          <pre {...props} className="invisible" aria-hidden>
+            {children}
+          </pre>
+        }
+      >
+        <SuspenseShikiCodeBlock className={codeBlock.className} code={codeBlock.code} isStreaming={isStreaming} />
+      </Suspense>
+    </RenderErrorBoundary>
+  );
+  if (previewMarkdownFences && /^(?:markdown|md)$/i.test(language)) {
+    return (
+      <PreviewableMarkdownFence code={codeBlock.code} language={language} fenceTitle={fenceTitle} isStreaming={isStreaming}>
+        {highlightedCode}
+      </PreviewableMarkdownFence>
+    );
+  }
+  return (
+    <MarkdownCodeBlock code={codeBlock.code} language={language} fenceTitle={fenceTitle}>
+      {highlightedCode}
+    </MarkdownCodeBlock>
+  );
+}
+
+/** A fence of Markdown: its source, or how that source reads. A fence still streaming shows only its source. */
+function PreviewableMarkdownFence({ code, language, fenceTitle, isStreaming, children }: { readonly code: string; readonly language: string; readonly fenceTitle: string | null; readonly isStreaming: boolean; readonly children: ReactNode }) {
+  const [showPreview, setShowPreview] = useState(false);
+  const rendered = showPreview && !isStreaming;
+  const label = rendered ? 'Show markdown source' : 'Show rendered markdown';
+
+  return (
+    <MarkdownCodeBlock
+      code={code}
+      language={language}
+      fenceTitle={fenceTitle}
+      canWrap={!rendered}
+      viewToggle={
+        isStreaming ? null : (
+          <SharedTooltipTrigger label={label} render={<Button type="button" variant="ghost-muted" size="icon-xs" onClick={() => setShowPreview(!showPreview)} aria-label={label} aria-pressed={rendered} />}>
+            {rendered ? <CodeIcon className="size-3" /> : <EyeIcon className="size-3" />}
+          </SharedTooltipTrigger>
+        )
+      }
+    >
+      {rendered ? <ChatMarkdown text={maskMarkdownFrontmatter(code)} className="mt-1 border-t border-line bg-bg px-3 py-3" /> : children}
+    </MarkdownCodeBlock>
+  );
+}
+
+const CHAT_MARKDOWN_COMPONENTS = {
+  a: MarkdownAnchor,
+  img: MarkdownImage,
+  blockquote: MarkdownBlockquote,
+  table: MarkdownTable,
+  pre: MarkdownPre,
+} satisfies Partial<Components>;
+
+/** Which elements need their component, and what a plain element's component would have added. */
+const ISLAND_OPTIONS: MarkdownIslandOptions = {
+  components: CHAT_MARKDOWN_COMPONENTS,
+  variant: '',
+  isIsland: (node) => {
+    switch (node.tagName) {
+      case 'a':
+      case 'img':
+      case 'pre':
+      case 'table':
+        return true;
+      case 'blockquote':
+        return ALERT_PRESENTATIONS[String(node.properties.dataAlert ?? '')] !== undefined;
+      default:
+        return false;
+    }
+  },
+  staticElement: (node) => {
+    switch (node.tagName) {
+      case 'ol': {
+        const itemValues = node.children.flatMap((child) => (child.type === 'element' && child.tagName === 'li' ? [child.properties.value] : []));
+        const gutter = orderedListGutterStyle(itemValues, node.properties.start);
+        if (!gutter) return node;
+        const authored = typeof node.properties.style === 'string' ? node.properties.style : '';
+        return withProperties(node, { style: `${authored}${authored ? ';' : ''}--list-gutter:${gutter['--list-gutter']}` });
+      }
+      case 'input':
+        return node.properties.type === 'checkbox' ? withProperties(node, { readOnly: true }) : node;
+      default:
+        return node;
+    }
+  },
+};
+
+type Renderer = ReturnType<typeof createMarkdownRenderer>;
+const renderers = new Map<boolean, Renderer>();
+
+/** One renderer, and so one kept set of read blocks, for each way of reading line breaks. */
+function markdownRenderer(breaks: boolean): Renderer {
+  let renderer = renderers.get(breaks);
+  if (!renderer) {
+    const markdown: MarkdownHastOptions = { breaks };
+    renderer = createMarkdownRenderer({ markdown, components: CHAT_MARKDOWN_COMPONENTS, urlTransform: safeUrl });
+    renderers.set(breaks, renderer);
+  }
+  return renderer;
+}
+
+const MarkdownSource = memo(function MarkdownSource({
+  text,
+  breaks,
+  cache,
+}: {
+  readonly text: string;
+  readonly breaks: boolean;
+  /** The text will not change again; streamed text would only fill the cache with prefixes. */
+  readonly cache: boolean;
+}) {
+  const render = markdownRenderer(breaks);
+  // Read once for each text: a draw that changes nothing else reads nothing again.
+  const entry = useMemo(() => render.parse(text), [render, text]);
+  // Kept after the draw: keeping it while drawing would change what the next draw of the same text reads.
+  useEffect(() => {
+    if (cache) render.remember(text, entry);
+  }, [render, text, entry, cache]);
+  return renderHastWithIslands(entry.tree, ISLAND_OPTIONS);
+});
+
+function handleCopy(event: ClipboardEvent<HTMLElement>): void {
+  const selection = window.getSelection();
+  if (!selection || selection.isCollapsed || !event.clipboardData) return;
+  const payload = chatMarkdownClipboardPayload(selection);
+  if (!payload) return;
+  event.preventDefault();
+  event.clipboardData.setData('text/plain', payload.text);
+  event.clipboardData.setData('text/html', payload.html);
+}
+
+export const ChatMarkdown = memo(function ChatMarkdown({ text, className, isStreaming = false, streamingId, lineBreaks = false, previewMarkdownFences = false }: ChatMarkdownProps) {
+  const [textAtMount] = useState(text);
+  const [remounted] = useState(() => streamingId !== undefined && shownStreamingIds.has(streamingId));
+  // Recorded outside React, so the next mount of the same reply (after a move between conversations, or a row scrolled back into view) knows it was shown.
+  useEffect(() => {
+    if (isStreaming && streamingId !== undefined) shownStreamingIds.add(streamingId);
+  }, [isStreaming, streamingId]);
+  // While it streams, only the last block is read again.
+  const blocks = isStreaming ? (splitMarkdownBlocks(text) ?? [text]) : [text];
+
+  return (
+    <div
+      className={cn('chat-markdown w-full min-w-0 leading-relaxed [overflow-wrap:anywhere] [word-break:break-word]', className)}
+      data-streaming={isStreaming && (!remounted || text !== textAtMount) ? '' : undefined}
+      onCopy={handleCopy}
+    >
+      <ChatMarkdownStreamingContext value={isStreaming}>
+        <ChatMarkdownFencePreviewContext value={previewMarkdownFences}>
+          {blocks.map((source, index) => (
+            // A streamed answer's blocks only change at the end, so a block's place is its identity.
+            // Every block before the last is finished, so its parse can be reused.
+            <MarkdownSource key={index} text={source} breaks={lineBreaks} cache={!isStreaming || index < blocks.length - 1} />
+          ))}
+        </ChatMarkdownFencePreviewContext>
+      </ChatMarkdownStreamingContext>
+    </div>
+  );
+});

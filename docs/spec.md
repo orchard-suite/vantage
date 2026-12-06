@@ -1592,7 +1592,11 @@ export interface IndexTarget {
   or lost. Sprout has a page of its own, `/sprout`, which opens on a new
   chat, and each conversation has an address, `/sprout/<id>`, that only
   its person opens; the page reads that stream and stays in place as the
-  person moves between conversations. A version Sprout saves names the
+  person moves between conversations. An answer reads as formatted text
+  while it streams, with its code in color. HTML written in an answer shows
+  as its text, a picture from another site is not loaded and stands as a
+  link, and a link that would run a script is only words. A selection
+  copied from an answer keeps its Markdown. A version Sprout saves names the
   conversation that asked for it. A person deletes one conversation or all of theirs; the daily
   clean-up deletes what is untouched longer than an admin keeps (90 days
   unless set, `/api/sprout/retention`). Sprout runs on the organization's
