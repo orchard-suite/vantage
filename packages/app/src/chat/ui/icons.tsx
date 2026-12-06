@@ -1,0 +1,30 @@
+// upstream: t3code kit.controls@9133a6ed9d5a6e6481f7f9ede2f1505c2a3272b6
+/**
+ * The glyphs the chat's controls draw, from the hub's own icon set. A glyph
+ * names no size of its own, so the control it sits in sizes it.
+ */
+import { Icon, type IconName } from '../../kit/icon.tsx';
+import { cn } from './cn.ts';
+
+export interface GlyphProps {
+  readonly className?: string | undefined;
+}
+
+function glyph(name: IconName, turn?: string) {
+  return function Glyph({ className }: GlyphProps) {
+    const classes = cn(turn, className);
+    return classes ? <Icon name={name} className={classes} /> : <Icon name={name} />;
+  };
+}
+
+export const CloseIcon = glyph('close');
+export const CheckIcon = glyph('check');
+export const SearchIcon = glyph('search');
+export const CopyIcon = glyph('copy');
+export const ChevronDownIcon = glyph('chevron');
+export const ChevronUpIcon = glyph('chevron', 'rotate-180');
+export const ChevronRightIcon = glyph('right');
+export const UpDownIcon = glyph('updown');
+export const ErrorIcon = glyph('error');
+export const WarningIcon = glyph('warn');
+export const InfoIcon = glyph('info');

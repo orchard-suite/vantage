@@ -37,6 +37,7 @@
   --color-ok-bg: var(--ok-bg);
   --color-ok-ink: var(--ok-ink);
   --color-ok-line: var(--ok-line);
+  --color-scrim: var(--scrim);
   --color-transparent: transparent;
   --color-current: currentColor;
   --font-*: initial;
@@ -65,8 +66,11 @@
   --shadow-1: var(--shadow);
   --shadow-2: var(--shadow2);
   --shadow-3: var(--shadow3);
+  --shadow-bevel: var(--bevel);
   --ease-*: initial;
   --ease-out: var(--ease);
   --ease-in: var(--ease-in);
   --animate-*: initial;
+  --default-transition-duration: var(--d-1);
+  --default-transition-timing-function: var(--ease);
 }

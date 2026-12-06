@@ -1,0 +1,102 @@
+// upstream: t3code kit.controls@9133a6ed9d5a6e6481f7f9ede2f1505c2a3272b6
+/**
+ * What the toast stack shows and where: which toasts have an action, which
+ * hide their words while stacked, each one's place in the stack, and which
+ * belong to the conversation on screen.
+ */
+
+/** Base UI updates omit undefined; clear actions with defined actionProps and empty children, treated as
+ * invisible. */
+export function hasVisibleToastAction(actionProps: unknown): boolean {
+  if (actionProps == null || typeof actionProps !== "object") {
+    return false;
+  }
+  if (!("children" in actionProps)) {
+    return false;
+  }
+  const children = actionProps.children;
+  return children != null && children !== false && children !== "";
+}
+
+export function shouldHideCollapsedToastContent(
+  visibleToastIndex: number,
+  visibleToastCount: number,
+): boolean {
+  if (visibleToastCount <= 1) return false;
+  return visibleToastIndex > 0;
+}
+
+type ToastWithHeight = {
+  height?: number | null | undefined;
+};
+
+type ToastWithTransitionStatus = {
+  transitionStatus?: "starting" | "ending" | undefined;
+};
+
+type ToastWithLayoutProps = ToastWithHeight & ToastWithTransitionStatus;
+
+type VisibleToastLayoutItem<TToast extends object> = {
+  toast: TToast;
+  visibleIndex: number;
+  offsetY: number;
+};
+
+export function buildVisibleToastLayout<TToast extends object>(
+  visibleToasts: readonly (TToast & ToastWithLayoutProps)[],
+): {
+  frontmostHeight: number;
+  items: VisibleToastLayoutItem<TToast & ToastWithLayoutProps>[];
+} {
+  let fullIndex = 0;
+  let fullOffsetY = 0;
+  let liveIndex = 0;
+  let liveOffsetY = 0;
+
+  const items: VisibleToastLayoutItem<TToast & ToastWithLayoutProps>[] = visibleToasts.map(
+    (toast) => {
+      const height = normalizeToastHeight(toast.height);
+
+      if (toast.transitionStatus === "ending") {
+        const item = {
+          toast,
+          visibleIndex: fullIndex,
+          offsetY: fullOffsetY,
+        };
+        fullOffsetY += height;
+        fullIndex += 1;
+        return item;
+      }
+
+      const item = {
+        toast,
+        visibleIndex: liveIndex,
+        offsetY: liveOffsetY,
+      };
+
+      fullOffsetY += height;
+      fullIndex += 1;
+      liveOffsetY += height;
+      liveIndex += 1;
+      return item;
+    },
+  );
+
+  const frontmostLiveToast = visibleToasts.find((toast) => toast.transitionStatus !== "ending");
+
+  return {
+    frontmostHeight: normalizeToastHeight(frontmostLiveToast?.height),
+    items,
+  };
+}
+
+function normalizeToastHeight(height: number | null | undefined): number {
+  return typeof height === "number" && Number.isFinite(height) && height > 0 ? height : 0;
+}
+
+/** A toast raised for one conversation shows only while that conversation is on screen; one raised for none shows everywhere. */
+export function shouldRenderConversationToast(data: { conversation?: string | null | undefined } | undefined, active: string | null): boolean {
+  const conversation = data?.conversation;
+  if (!conversation) return true;
+  return active === conversation;
+}
