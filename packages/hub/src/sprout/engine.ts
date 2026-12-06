@@ -46,7 +46,11 @@ export const SPROUT_TOOLS = ['AskUserQuestion', 'ExitPlanMode', 'TodoWrite'] as 
 /** Where a stop or an answer finds the copy that runs its conversation. */
 export const SPROUT_CONTROL_CHANNEL = 'vantage_sprout_control';
 
-export type Control = { readonly kind: 'stop' } | { readonly kind: 'answer'; readonly ask: string; readonly answer: Answer } | { readonly kind: 'model'; readonly model: string } | { readonly kind: 'mode'; readonly mode: ConversationMode };
+/**
+ * What reaches a running conversation. A stop with `unless` spares the turn that works on that message: it is the one sent now.
+ * A forced stop lets Claude Code go, for a turn that did not end on Stop.
+ */
+export type Control = { readonly kind: 'stop'; readonly unless?: string; readonly force?: boolean } | { readonly kind: 'answer'; readonly ask: string; readonly answer: Answer } | { readonly kind: 'model'; readonly model: string } | { readonly kind: 'mode'; readonly mode: ConversationMode };
 
 export interface SproutEngine {
   /** A message of this conversation waits: lets in every turn this copy can run, in the line's order. */
@@ -240,7 +244,7 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
   }
 
   const apply = async (run: ConversationRun, c: Control): Promise<void> => {
-    if (c.kind === 'stop') await run.stop();
+    if (c.kind === 'stop') await (c.force ? run.forceStop() : run.stop(c.unless));
     else if (c.kind === 'answer') run.answer(c.ask, c.answer);
     else await run.apply(c.kind === 'model' ? { model: c.model } : { mode: c.mode });
   };

@@ -75,6 +75,18 @@ describe('a conversation folded from its events', () => {
     expect(taken.entries.map((e) => e.id)).toEqual(['q1']);
   });
 
+  test('a message sent now goes to the front of those that wait; one already taken changes nothing', () => {
+    const waiting = run([
+      { kind: 'queued', id: 'q1', text: 'And the dock' },
+      { kind: 'queued', id: 'q2', text: 'And the quay' },
+      { kind: 'queued', id: 'q3', text: 'No, the yard' },
+      { kind: 'queue.ahead', id: 'q3' },
+      { kind: 'queue.ahead', id: 'gone' },
+    ]);
+    expect(waiting.queue.map((q) => q.id)).toEqual(['q3', 'q1', 'q2']);
+    expect(waiting.seq).toBe(5);
+  });
+
   test('an ask waits for its answer; todos, tasks, the title, the model, and the mode are the latest said', () => {
     const c = run([
       { kind: 'ask', ask: 'a1', turn: 't1', body: { kind: 'plan', plan: 'Draw three boxes.' } },

@@ -46,6 +46,7 @@ export const FEATURES: readonly Feature[] = [
     ['timeline.events', 'Run events in the conversation, and an inspector for one item', ['TimelineV2EventRow*', 'V2LifecycleRow*', 'V2ItemInspector*']],
     ['timeline.rewind', 'Go back to an earlier message and carry on from there', ['useTimelineRewind*']],
     ['timeline.copy', 'Copy a message', ['MessageCopyButton*']],
+    ['timeline.read-aloud', 'An answer can be read aloud, with a bar to pause and stop', ['ReadAloudBar*', 'ReadAloudButton*']],
     ['timeline.quote', 'Select part of an answer, comment on it, and send it back as a quote', ['AssistantSelectionToolbar*', 'AssistantCitation*', 'assistantCitation*', 'citationProcedure*', 'useAssistantCitationTarget*']],
     ['timeline.images', 'Images in a message open large, zoom, take marks, and copy with where they came from', ['ExpandedImage*', 'ZoomableImage*', 'markdownImageGallery*', 'ImageAnnotationOverlay*', 'hostImageUrl*', 'copySnapshot*']],
     ['timeline.announce', 'A screen reader hears what the agent does', ['ThreadActivityAnnouncer*', 'turnDetailAnnouncement*']],

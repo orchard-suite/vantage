@@ -16,13 +16,13 @@ import { body } from '../api/common.ts';
 import { createRateLimiter } from '../ratelimit.ts';
 import { setOrgSetting } from '../org-settings.ts';
 import { DEFAULT_RETENTION_DAYS, RETENTION_KEY, retentionDays } from './retention.ts';
-import { SPROUT_API, SPROUT_PAGE, STREAM_EVENT, type ConversationEvent, type ConversationSummary, type PageRef, type Send } from './contract.ts';
+import { MESSAGE_MAX_CHARS, SPROUT_API, SPROUT_PAGE, STREAM_EVENT, type ConversationEvent, type ConversationSummary, type PageRef, type Send } from './contract.ts';
 import { sendPage, type PageModel } from '../web/app-page.ts';
 import { sproutConfigured } from './credential.ts';
 import { knownZone } from '../prefs/model.ts';
 import { settleAct } from './acts.ts';
 import type { SproutEngine } from './engine.ts';
-import { append, createConversation, deleteConversations, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, summaryOf, type Owner } from './store.ts';
+import { aheadQueued, append, createConversation, deleteConversations, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, summaryOf, type Owner } from './store.ts';
 
 /** Events one read of the history sends at most before it reads again. */
 const PAGE = 500;
@@ -31,15 +31,16 @@ const PING_MS = 25_000;
 const SEND_LIMIT = { requests: 120, windowMs: 60_000 };
 
 const Page = z.object({ href: z.string().min(1).max(2000), title: z.string().max(300) }) satisfies z.ZodType<PageRef>;
-const Text = z.string().trim().min(1).max(20_000);
+const Text = z.string().trim().min(1).max(MESSAGE_MAX_CHARS);
 
 export const SendSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('send'), text: Text, page: Page.optional(), zone: z.string().max(64).optional() }),
-  z.object({ type: z.literal('stop') }),
+  z.object({ type: z.literal('send'), text: Text, page: Page.optional(), zone: z.string().max(64).optional(), now: z.boolean().optional() }),
+  z.object({ type: z.literal('stop'), force: z.boolean().optional() }),
   z.object({ type: z.literal('answer'), ask: z.string().min(1).max(200), answer: z.object({ answers: z.record(z.string().max(500), z.string().max(2000)).optional(), allow: z.boolean().optional(), note: z.string().max(2000).optional() }) }),
   z.object({ type: z.literal('act'), act: z.string().min(1).max(100), send: z.boolean() }),
   z.object({ type: z.literal('queue.edit'), id: z.string().min(1).max(100), text: Text }),
   z.object({ type: z.literal('queue.drop'), id: z.string().min(1).max(100) }),
+  z.object({ type: z.literal('queue.now'), id: z.string().min(1).max(100) }),
   z.object({ type: z.literal('model'), model: z.string().max(100) }),
   z.object({ type: z.literal('mode'), mode: z.enum(['default', 'plan']) }),
 ]) satisfies z.ZodType<Send>;
@@ -135,12 +136,14 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
       case 'send': {
         if (!sproutConfigured(ctx.config)) throw new HttpError(409, 'Sprout is not set up on this hub: it has no model credential');
         // A zone the hub does not know is left out, never a reason to refuse the message.
-        const id = await enqueue(ctx.db, row.id, s.text, s.page, false, s.zone && knownZone(s.zone) ? s.zone : undefined);
+        const id = await enqueue(ctx.db, row.id, s.text, s.page, false, s.zone && knownZone(s.zone) ? s.zone : undefined, s.now === true);
+        // Sent now, it does not wait for the answer under way: that one stops, unless it is already this message's own.
+        if (s.now) await engine.control(row.id, { kind: 'stop', unless: id });
         wake(row.id);
         return c.json({ id }, 202);
       }
       case 'stop':
-        await engine.control(row.id, { kind: 'stop' });
+        await engine.control(row.id, s.force ? { kind: 'stop', force: true } : { kind: 'stop' });
         return c.json({ ok: true }, 202);
       case 'answer':
         await engine.control(row.id, { kind: 'answer', ask: s.ask, answer: s.answer });
@@ -157,6 +160,11 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
       case 'queue.drop':
         if (!(await dropQueued(ctx.db, row.id, s.id))) throw new HttpError(409, 'that message is already sent');
         return c.json({ ok: true });
+      case 'queue.now':
+        if (!(await aheadQueued(ctx.db, row.id, s.id))) throw new HttpError(409, 'that message is already sent');
+        await engine.control(row.id, { kind: 'stop', unless: s.id });
+        wake(row.id);
+        return c.json({ ok: true }, 202);
       case 'model':
         await append(ctx.db, row.id, [{ kind: 'model', model: s.model }]);
         await engine.control(row.id, { kind: 'model', model: s.model });

@@ -86,6 +86,8 @@ export type EventBody =
   | { readonly kind: 'queued'; readonly id: string; readonly text: string; readonly page?: PageRef }
   | { readonly kind: 'queue.edited'; readonly id: string; readonly text: string }
   | { readonly kind: 'queue.dropped'; readonly id: string }
+  /** The person sent a waiting message now: it goes ahead of the rest that wait. */
+  | { readonly kind: 'queue.ahead'; readonly id: string }
   /** The message waits to be let in: every slot is taken (`slots`), or its person already runs as many turns as one person may (`person`). */
   | { readonly kind: 'queue.waiting'; readonly id: string; readonly why: 'slots' | 'person' }
   | { readonly kind: 'turn.started'; readonly turn: string; readonly model: string }
@@ -130,14 +132,20 @@ export type ConversationEvent = EventBody & { readonly seq: number; readonly at:
 
 /** What the chat sends on a conversation. */
 export type Send =
-  /** A message, with the page it was written on and the device's time zone, so Sprout knows the day where the person is. */
-  | { readonly type: 'send'; readonly text: string; readonly page?: PageRef | undefined; readonly zone?: string | undefined }
-  | { readonly type: 'stop' }
+  /**
+   * A message, with the page it was written on and the device's time zone, so Sprout knows the day where the person is.
+   * With `now`, it does not wait its turn: the answer Sprout is giving stops, and this message is the next one taken.
+   */
+  | { readonly type: 'send'; readonly text: string; readonly page?: PageRef | undefined; readonly zone?: string | undefined; readonly now?: boolean | undefined }
+  /** Stops the answer under way; `force` lets Claude Code go when a stop did not end it. */
+  | { readonly type: 'stop'; readonly force?: boolean | undefined }
   | { readonly type: 'answer'; readonly ask: string; readonly answer: Answer }
   /** The person's click on a held act's card: Send lets that one act through, Cancel drops it. */
   | { readonly type: 'act'; readonly act: string; readonly send: boolean }
   | { readonly type: 'queue.edit'; readonly id: string; readonly text: string }
   | { readonly type: 'queue.drop'; readonly id: string }
+  /** A message that waits goes now: the answer Sprout is giving stops, and this message is the next one taken. */
+  | { readonly type: 'queue.now'; readonly id: string }
   | { readonly type: 'model'; readonly model: string }
   | { readonly type: 'mode'; readonly mode: ConversationMode };
 
@@ -153,6 +161,9 @@ export interface ConversationSummary {
   /** The last event's place: a reader holding it is up to date. */
   readonly seq: number;
 }
+
+/** The longest message a person may send, in characters; the chat says so before the hub refuses one. */
+export const MESSAGE_MAX_CHARS = 20_000;
 
 /** The stream's SSE event name; the event's `seq` is its SSE id. */
 export const STREAM_EVENT = 'sprout';
@@ -176,6 +187,7 @@ const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'queued',
   'queue.edited',
   'queue.dropped',
+  'queue.ahead',
   'queue.waiting',
   'turn.started',
   'text',
@@ -242,6 +254,7 @@ function bodyFits(o: Fields): boolean {
     case 'queue.edited':
       return str(o, 'id') && str(o, 'text');
     case 'queue.dropped':
+    case 'queue.ahead':
       return str(o, 'id');
     case 'queue.waiting':
       return str(o, 'id') && (o['why'] === 'slots' || o['why'] === 'person');

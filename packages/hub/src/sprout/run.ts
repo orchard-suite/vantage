@@ -249,14 +249,23 @@ export class ConversationRun {
     this.leave();
   }
 
-  /** The person stopped the turn: Claude Code ends it, and it reads as stopped. */
-  async stop(): Promise<void> {
-    if (!this.busy) return;
+  /** The person stopped the turn: Claude Code ends it, and it reads as stopped. A turn that works on the message `unless` names goes on. */
+  async stop(unless?: string): Promise<void> {
+    if (!this.busy || this.message === unless) return;
     this.reader?.stop();
     for (const resolve of this.asks.values()) resolve(undefined);
     // Before its message reaches Claude Code, the turn ends where it is.
     if (this.pumping) this.halted = true;
     else await this.session?.interrupt();
+  }
+
+  /** The person stopped a turn that did not end on Stop: Claude Code is let go, and the turn reads as stopped. */
+  async forceStop(): Promise<void> {
+    if (!this.busy || this.pumping || !this.reader) return;
+    this.deps.ctx.log.warn('sprout.turn.forced', { conversationId: this.id, turn: this.reader.turn });
+    this.drop();
+    await this.endTurn({ outcome: 'stopped' });
+    this.rest();
   }
 
   /** The person's answer to what Sprout waits on; false when it waits on no such thing. */

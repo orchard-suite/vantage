@@ -1588,7 +1588,12 @@ export interface IndexTarget {
   viewing as them included. It keeps every event in order with its
   place (`seq`), follows the person from page to page and knows the page
   they wrote from, and several run at once. A message sent while a turn
-  runs waits in a queue the person may edit or empty. Any web copy of the
+  runs waits in a queue the person may edit or empty, or send now: a
+  message sent now goes ahead of the rest, and the answer under way stops
+  for it (a stop that names the message spares a turn already on it). A
+  stop Claude Code does not answer may be forced: the engine lets the
+  session go, the turn reads as stopped, and the next message resumes the
+  session. Any web copy of the
   hub takes a message; the engine copy that holds the conversation's
   lease runs it, a stop or an answer finds that copy, and a copy that
   stops hands its turns and what waits to another, which resumes the
@@ -1642,7 +1647,16 @@ export interface IndexTarget {
   view and stays there, through the turn's thoughts and tool calls, until
   what follows it fills the view. A conversation opens where the reader
   left it, with the folds they had opened. Page Up and Page Down in the
-  message box move the conversation once the box has nowhere to scroll. A
+  message box move the conversation once the box has nowhere to scroll.
+  The message box is T3 Code's (VAN-5026): a draft is kept for each
+  conversation in the browser, across tabs and a reload; Enter sends,
+  and while Sprout answers it queues, with Command or Control and Enter
+  to send now; Arrow Up on the first line brings back earlier messages;
+  a message longer than the hub takes (20,000 characters) stays in the
+  box with a notice; Stop shows it is stopping, and ten seconds on offers
+  Force stop; a toggle starts a conversation, or moves one, into plan
+  mode; and on a hub with no model a bar where the box would be says so.
+  A
   screen reader hears how a turn stands ("Working", "Needs your input",
   "Done", "Failed", "Stopped"); the conversation itself is a named region
   and not a live one, so an answer is not read out word by word as it

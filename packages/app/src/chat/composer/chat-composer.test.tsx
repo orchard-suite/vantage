@@ -1,0 +1,168 @@
+import { withDom } from '../../testing/dom.ts';
+import { afterEach, describe, expect, jest, test } from 'bun:test';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import type { ConversationMode } from '../../../../hub/src/sprout/contract.ts';
+import { MESSAGE_MAX_CHARS } from '../../../../hub/src/sprout/contract.ts';
+import type { Conversation, Entry } from '../state/conversation.ts';
+import { page } from '../testing/page.ts';
+import { ChatComposer } from './chat-composer.tsx';
+import { createDraftStore, type DraftStore } from './draft-store.ts';
+
+withDom();
+
+afterEach(() => {
+  cleanup();
+  jest.useRealTimers();
+});
+
+const said = (id: string, text: string): Entry => ({ kind: 'message', id, seq: 1, at: '2026-01-05T09:00:00.000Z', text });
+
+function conversation(over: Partial<Conversation> = {}): Conversation {
+  return { seq: 1, title: '', state: 'done', model: 'harbor-large', mode: 'default', entries: [], turns: [], queue: [], todos: [], tasks: [], ...over };
+}
+
+const working = (over: Partial<Conversation> = {}): Conversation => conversation({ state: 'working', turns: [{ id: 't1', model: 'harbor-large', startedAt: '2026-01-05T09:00:00.000Z' }], ...over });
+
+interface Seen {
+  sends: [string, boolean][];
+  stops: number;
+  forced: number;
+  modes: ConversationMode[];
+}
+
+function mount(over: { conversation?: Conversation; drafts?: DraftStore; draftKey?: string; refuse?: boolean } = {}) {
+  const seen: Seen = { sends: [], stops: 0, forced: 0, modes: [] };
+  const drafts = over.drafts ?? createDraftStore();
+  const draw = (c: Conversation | undefined, key = over.draftKey ?? 'c1') => (
+    <ChatComposer
+      draftKey={key}
+      conversation={c}
+      configured
+      roomy={false}
+      mode={c?.mode ?? 'default'}
+      onMode={(m) => void seen.modes.push(m)}
+      onSend={(text, now) => {
+        if (over.refuse) return false;
+        seen.sends.push([text, now]);
+        drafts.clear(key);
+        return true;
+      }}
+      onStop={() => void seen.stops++}
+      onForceStop={async () => void seen.forced++}
+      drafts={drafts}
+    />
+  );
+  const view = render(draw(over.conversation ?? conversation()));
+  return { seen, drafts, redraw: (c: Conversation | undefined, key?: string) => view.rerender(draw(c, key)) };
+}
+
+const box = (): HTMLTextAreaElement => page().getByRole('textbox', { name: 'Message Sprout' }) as HTMLTextAreaElement;
+const type = (words: string): void => void fireEvent.change(box(), { target: { value: words } });
+const caret = (at: number): void => box().setSelectionRange(at, at);
+const key = (k: string, mods: Partial<Record<'metaKey' | 'ctrlKey' | 'shiftKey', boolean>> = {}): boolean => fireEvent.keyDown(box(), { key: k, ...mods });
+
+describe('the message box', () => {
+  test('Enter sends the words without the space around them, and Shift and Enter is a new line', () => {
+    const { seen } = mount();
+    type('  Draw the shop  ');
+    expect(key('Enter', { shiftKey: true })).toBe(true);
+    expect(key('Enter')).toBe(false);
+    expect(seen.sends).toEqual([['Draw the shop', false]]);
+    expect(box().value).toBe('');
+  });
+
+  test('while Sprout answers, Enter queues, and Command or Control with Enter sends now', () => {
+    const { seen } = mount({ conversation: working() });
+    expect(box().placeholder).toBe('Ask a follow-up');
+    type('And the dock');
+    key('Enter');
+    type('No, the quay');
+    key('Enter', { metaKey: true, ctrlKey: true });
+    expect(seen.sends).toEqual([
+      ['And the dock', false],
+      ['No, the quay', true],
+    ]);
+  });
+
+  test('a message over the limit stays in the box with a notice that says by how much, until it is shortened', () => {
+    const { seen } = mount();
+    type('x'.repeat(MESSAGE_MAX_CHARS + 2));
+    key('Enter');
+    expect(seen.sends).toEqual([]);
+    expect(page().getByRole('alert').textContent).toContain('Message is 2 characters over the 20,000-character limit');
+    type('x');
+    expect(page().queryByRole('alert')).toBeNull();
+  });
+
+  test('a send the page refuses leaves the words in the box', () => {
+    mount({ refuse: true });
+    type('Draw the shop');
+    key('Enter');
+    expect(box().value).toBe('Draw the shop');
+  });
+
+  test('each conversation keeps its own draft', () => {
+    const { redraw } = mount();
+    type('for one');
+    redraw(conversation(), 'c2');
+    expect(box().value).toBe('');
+    type('for two');
+    redraw(conversation(), 'c1');
+    expect(box().value).toBe('for one');
+  });
+
+  test('Arrow Up on the first line walks back through earlier messages, and Arrow Down walks forward to an empty box', () => {
+    mount({ conversation: conversation({ entries: [said('m1', 'first'), said('m2', 'second line one\nline two')] }) });
+    expect(key('ArrowUp')).toBe(false);
+    expect(box().value).toBe('second line one\nline two');
+    caret(0);
+    key('ArrowUp');
+    expect(box().value).toBe('first');
+    caret(0);
+    // Nothing older: the arrow moves the caret as usual.
+    expect(key('ArrowUp')).toBe(true);
+    caret(5);
+    key('ArrowDown');
+    expect(box().value).toBe('second line one\nline two');
+    // Not on the last line yet: the caret moves down a line.
+    caret(0);
+    expect(key('ArrowDown')).toBe(true);
+    caret(box().value.length);
+    key('ArrowDown');
+    expect(box().value).toBe('');
+  });
+
+  test('a draft of the person\'s own is never walked over', () => {
+    mount({ conversation: conversation({ entries: [said('m1', 'first')] }) });
+    type('my own words');
+    caret(0);
+    expect(key('ArrowUp')).toBe(true);
+    expect(box().value).toBe('my own words');
+  });
+
+  test('Stop says it is stopping, and ten seconds on offers Force stop', () => {
+    jest.useFakeTimers();
+    const { seen, redraw } = mount({ conversation: working() });
+    fireEvent.click(page().getByRole('button', { name: 'Stop generation' }));
+    expect(seen.stops).toBe(1);
+    expect(page().getByText('Stopping')).toBeDefined();
+    act(() => void jest.advanceTimersByTime(10_000));
+    expect(page().getByText('Sprout is not answering Stop')).toBeDefined();
+    fireEvent.click(page().getByRole('button', { name: 'Force stop' }));
+    expect(seen.forced).toBe(1);
+    redraw(conversation({ turns: [{ id: 't1', model: 'harbor-large', startedAt: '2026-01-05T09:00:00.000Z', ended: { at: '2026-01-05T09:01:00.000Z', outcome: 'stopped', tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 60_000 } }] }));
+    expect(page().queryByText('Sprout is not answering Stop')).toBeNull();
+    expect(page().queryByText('Stopping')).toBeNull();
+  });
+
+  test('the plan toggle shows the mode and asks for the other one', () => {
+    const { seen, redraw } = mount();
+    const toggle = (): HTMLButtonElement => page().getByRole('button', { name: /Plan/ }) as HTMLButtonElement;
+    expect(toggle().getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(toggle());
+    redraw(conversation({ mode: 'plan' }));
+    expect(toggle().getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(toggle());
+    expect(seen.modes).toEqual(['plan', 'default']);
+  });
+});

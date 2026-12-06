@@ -71,7 +71,7 @@ export async function endTurnMark(db: Db, conversationId: string, runner: string
 const TOLD_AFTER = "interval '1 second'";
 /** A message that waits for a slot and was not told: the first of a conversation with no turn running. */
 const UNTOLD = `q.state = 'queued' and q.told_at is null
-  and not exists (select 1 from sprout_queue o where o.conversation_id = q.conversation_id and o.state = 'queued' and o.created_at < q.created_at)
+  and not exists (select 1 from sprout_queue o where o.conversation_id = q.conversation_id and o.state = 'queued' and (coalesce(o.ahead, 'infinity'), o.created_at) < (coalesce(q.ahead, 'infinity'), q.created_at))
   and exists (select 1 from sprout_conversations c where c.id = q.conversation_id and ${FREE})`;
 
 export interface Told {
