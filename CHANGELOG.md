@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.215.0](https://github.com/orchard-suite/vantage/compare/v4.214.1...v4.215.0) (2026-12-06)
+
+### Features
+
+* **vantage:** answers read as formatted text ([4a52826](https://github.com/orchard-suite/vantage/commit/4a528268ae93ce2c6f90117f8e71c2cbf78f34d0))
+
 ## [4.214.1](https://github.com/orchard-suite/vantage/compare/v4.214.0...v4.214.1) (2026-12-06)
 
 ### Bug Fixes
