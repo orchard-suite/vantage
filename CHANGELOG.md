@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.0.0](https://github.com/orchard-suite/vantage/compare/v4.223.2...v5.0.0) (2026-12-06)
+
+### ⚠ BREAKING CHANGES
+
+* **vantage:** turn limits, counted in money ([d636e17](https://github.com/orchard-suite/vantage/commit/d636e17dd3541fb2df7603c176e072d8c52a423c))
+
+### Features
+
+* **vantage:** turn limits, counted in money ([d636e17](https://github.com/orchard-suite/vantage/commit/d636e17dd3541fb2df7603c176e072d8c52a423c))
+
 ## [4.223.2](https://github.com/orchard-suite/vantage/compare/v4.223.1...v4.223.2) (2026-12-06)
 
 ### Bug Fixes
