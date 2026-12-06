@@ -12,8 +12,9 @@ import { stewardUnresolved } from './steward-unresolved.ts';
 import { staleReference } from './stale-reference.ts';
 import { doubleKind } from './double-kind.ts';
 import { sizeOverrun } from './size-overrun.ts';
+import { estimateHigh } from './estimate-high.ts';
 
-export const DETECTORS: readonly Detector[] = [ticketHold, runTrouble, spendRise, cameBack, waitRise, milestoneLate, quietItem, standardDeparture, stewardUnresolved, staleReference, doubleKind, sizeOverrun];
+export const DETECTORS: readonly Detector[] = [ticketHold, runTrouble, spendRise, cameBack, waitRise, milestoneLate, quietItem, standardDeparture, stewardUnresolved, staleReference, doubleKind, sizeOverrun, estimateHigh];
 
 /**
  * Detectors the hub no longer runs, each with why. A run ends every open

@@ -37,8 +37,10 @@ const until = (minutes: number): string => new Date(Date.now() + minutes * 60_00
  * went quiet, holds nothing, and the next claim ends it with how it ended
  * (VAN-3080). After a run ends unfinished, its item is held a short time
  * for the same agent; a claim after it answers where that run stood.
+ * `estimate` is the agent time in minutes the sitting was said to take,
+ * kept on the claim and scored against the time it took (VAN-3124).
  */
-export async function claim(ctx: AppContext, p: Principal, ref: string, minutes: number | undefined, key: string | undefined, handout?: HandOutInput): Promise<WriteAnswer> {
+export async function claim(ctx: AppContext, p: Principal, ref: string, minutes: number | undefined, key: string | undefined, handout?: HandOutInput, estimate?: number): Promise<WriteAnswer> {
   requirePerson(p, 'a claim');
   const again = await repeat(ctx, p, key);
   if (again) return again;
@@ -76,7 +78,7 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
     // A claim that no longer holds ends with how it ended, so the history says the run before stopped (VAN-3080).
     if (s.claim && !holds && !claimedBy(s.claim, p)) events.push({ id: s.id, data: { type: 'released', userId: s.claim.userId, how: Date.parse(s.claim.until) <= Date.now() ? 'lapsed' : 'lost' } });
     const run = runOf(p);
-    events.push({ id: s.id, data: { type: 'claimed', userId: p.userId, until: until(mins), agentId: p.agent?.id ?? null, run } });
+    events.push({ id: s.id, data: { type: 'claimed', userId: p.userId, until: until(mins), agentId: p.agent?.id ?? null, run, ...(estimate !== undefined ? { estimate: estimate * 60 } : {}) } });
     if (given) await keepHandout(tx, p.orgId, actor, given);
     // A run taking a claim it did not hold reads where the run before stopped; renewing its own reads nothing new.
     const card = s.claim && claimedBy(s.claim, p) ? '' : await resumeCard(tx, s.id, run);

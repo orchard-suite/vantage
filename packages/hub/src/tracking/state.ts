@@ -261,7 +261,7 @@ export type EventData =
   /** Its proof now earns a done item another grade, with no move (VAN-3079): a part it waits on was certified. Only the hub writes one. */
   | { readonly type: 'graded'; readonly grade: Grade; readonly note?: string }
   /** `back` marks a run taking back a claim its beats lost, once they come again (VAN-3080). */
-  | { readonly type: 'claimed'; readonly userId: string; readonly until: string; readonly agentId?: string | null; readonly run?: string; readonly back?: true }
+  | { readonly type: 'claimed'; readonly userId: string; readonly until: string; readonly agentId?: string | null; readonly run?: string; readonly back?: true; readonly estimate?: number }
   /** No longer written: a beat moves the claim's end in its row (VAN-3121). An old log still holds them, and they fold. */
   | { readonly type: 'renewed'; readonly until: string }
   | { readonly type: 'ran'; readonly run: RunRecord }

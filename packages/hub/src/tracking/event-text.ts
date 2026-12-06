@@ -9,6 +9,7 @@ import type { Grade } from './grade.ts';
 import { clockOf } from '../day.ts';
 import { evidenceText } from './criteria.ts';
 import { wasRenewed, type Renewals } from './renewals.ts';
+import { tookText } from './took.ts';
 
 /** The first line of a text, short enough for one line of history. */
 const line = (text: string): string => text.split('\n')[0]!.slice(0, 160);
@@ -113,7 +114,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'merged':
       return `took in ${d.key}, with its ${d.notes} note${d.notes === 1 ? '' : 's'} and ${d.links.length} link${d.links.length === 1 ? '' : 's'}`;
     case 'claimed':
-      return `${d.back ? 'picked it back up' : 'started working on it'}, until ${clockOf(wasRenewed(d.until, renewals) ? (renewals?.until ?? d.until) : d.until)}${renewals?.n ? `, extended ${renewals.n} time${renewals.n === 1 ? '' : 's'}` : wasRenewed(d.until, renewals) ? ', extended' : ''}`;
+      return `${d.back ? 'picked it back up' : 'started working on it'}, until ${clockOf(wasRenewed(d.until, renewals) ? (renewals?.until ?? d.until) : d.until)}${renewals?.n ? `, extended ${renewals.n} time${renewals.n === 1 ? '' : 's'}` : wasRenewed(d.until, renewals) ? ', extended' : ''}${d.estimate ? `, estimated ${tookText(d.estimate * 1000)}` : ''}`;
     case 'renewed':
       return `kept working on it, until ${clockOf(d.until)}`;
     case 'ran':

@@ -176,6 +176,17 @@ export interface SizeFit {
   readonly worst: readonly { readonly key: string; readonly runs: number }[];
 }
 
+/** One kind in one scope, over its items finished lately whose claims carried an estimate (VAN-3124). */
+export interface EstimateFit {
+  readonly scope: string | null;
+  readonly kind: string;
+  readonly scored: number;
+  /** The median of estimate over real time. */
+  readonly ratio: number;
+  /** Those whose estimates ran furthest over, most first. */
+  readonly worst: readonly { readonly key: string; readonly ratio: number }[];
+}
+
 /** What the detectors read, gathered once per run for one organization. */
 export interface Facts {
   readonly today: string;
@@ -191,6 +202,7 @@ export interface Facts {
   readonly stale: readonly StaleRef[];
   readonly doubles: readonly DoubleKind[];
   readonly sizes: readonly SizeFit[];
+  readonly estimates: readonly EstimateFit[];
 }
 
 export interface Detector {
