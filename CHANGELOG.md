@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.8.2](https://github.com/orchard-suite/vantage/compare/v5.8.1...v5.8.2) (2026-12-06)
+
+### Bug Fixes
+
+* **vantage:** denser roadmap lanes that read clearly ([8eb7211](https://github.com/orchard-suite/vantage/commit/8eb7211022d4486ad558aa02d2a838afe04fef3a))
+
 ## [5.8.1](https://github.com/orchard-suite/vantage/compare/v5.8.0...v5.8.1) (2026-12-06)
 
 ### Bug Fixes
