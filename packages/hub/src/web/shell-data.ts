@@ -20,6 +20,7 @@ import { jobOf, kindsIn, rootOf } from '../tracking/kinds.ts';
 import { startersFor } from '../tracking/stamp.ts';
 import type { BaseKind } from '@vantage/model';
 import { isGoal } from '../tracking/goal.ts';
+import { pinnedBoard } from './space-settings-general.ts';
 import { listRegistries } from '../decisions/read.ts';
 import { keepsJournal } from '../journal/text.ts';
 import { readPrefs } from '../prefs/repo.ts';
@@ -99,6 +100,8 @@ export interface ShellSpace {
   readonly held: boolean;
   /** The plans it marks as starters (VAN-0007), which create lists where people add work. */
   readonly starters?: readonly { readonly key: string; readonly title: string }[];
+  /** The board its Boards line opens, by prefix, when an author pinned one (VAN-5034). */
+  readonly board?: string;
 }
 
 /** A document the reader starred, for Starred in the Spaces panel: one star for any kind of thing. */
@@ -139,8 +142,10 @@ export async function readerScopes(ctx: AppContext, orgId: string, workspaces: r
 }
 
 function spaceOf(w: AccessibleWorkspace, userId: string, kinds: ShellSpace['kinds'], registries: ShellSpace['registries'], standard: number | undefined, held: boolean, jobs: ShellSpace['jobs'], starters: ShellSpace['starters']): ShellSpace {
+  const board = pinnedBoard(w.settings, kinds.filter((k) => !k.goal));
   return {
     slug: w.slug,
+    ...(board ? { board } : {}),
     ...(starters ? { starters } : {}),
     ...(jobs ? { jobs } : {}),
     ...(standard !== undefined ? { standard } : {}),

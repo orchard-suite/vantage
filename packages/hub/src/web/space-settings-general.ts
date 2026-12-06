@@ -52,6 +52,9 @@ export interface KeepingModel {
   readonly guest: boolean;
   readonly hubGuest: boolean;
   readonly area: boolean;
+  /** The boards an author may pin, and the one the space's Boards line opens (VAN-5034); absent when none is pinned. */
+  readonly boards: readonly { readonly prefix: string; readonly name: string }[];
+  readonly board?: string;
 }
 
 export interface GeneralModel {
@@ -62,6 +65,12 @@ export interface GeneralModel {
   readonly owner: { readonly who: string; readonly team: boolean; readonly handOver: boolean };
   readonly place: PlaceModel;
   readonly keeping: KeepingModel;
+}
+
+/** The board a space's settings pin (VAN-5034), while it is still one of its boards. */
+export function pinnedBoard(settings: Readonly<Record<string, unknown>>, boards: readonly { readonly prefix: string }[]): string | undefined {
+  const b = settings['board'];
+  return typeof b === 'string' && boards.some((k) => k.prefix === b) ? b : undefined;
 }
 
 function where(s: WorkspaceScope): string {
@@ -85,6 +94,8 @@ export function generalModel(m: {
   const p = m.ownerPerson;
   const keep = typeof s['retentionVersions'] === 'number' ? s['retentionVersions'] : undefined;
   const fresh = typeof s['freshnessDays'] === 'number' ? s['freshnessDays'] : undefined;
+  const boards = m.setup.filter((k) => !k.goal).map((k) => ({ prefix: k.prefix, name: k.name }));
+  const board = pinnedBoard(s, boards);
   return {
     name: m.name,
     ...(ws.role === 'author' && ws.kind === 'team' ? { rename: ws.name } : {}),
@@ -106,7 +117,7 @@ export function generalModel(m: {
             scopes: m.owner ? m.scopes : [],
             kinds: m.owner ? m.setup.map((k) => ({ prefix: k.prefix, name: k.name })) : [],
           },
-    keeping: { edit: ws.role === 'author', ...(keep !== undefined ? { keep } : {}), ...(fresh !== undefined ? { fresh } : {}), guest: s['guestLinks'] !== false, hubGuest: m.guestLinks, area: ws.kind === 'area' },
+    keeping: { edit: ws.role === 'author', ...(keep !== undefined ? { keep } : {}), ...(fresh !== undefined ? { fresh } : {}), guest: s['guestLinks'] !== false, hubGuest: m.guestLinks, area: ws.kind === 'area', boards, ...(board ? { board } : {}) },
   };
 }
 

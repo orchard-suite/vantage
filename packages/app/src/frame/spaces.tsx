@@ -50,10 +50,10 @@ export function shortKind(kind: string, space: string): string {
   return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : kind;
 }
 
-function Line({ lead, label, href, on, ct, children }: { readonly lead?: ReactNode; readonly label: ReactNode; readonly href: string; readonly on: boolean; readonly ct?: number | string | undefined; readonly children?: ReactNode }) {
+function Line({ lead, label, href, on, ct, hint, children }: { readonly lead?: ReactNode; readonly label: ReactNode; readonly href: string; readonly on: boolean; readonly ct?: number | string | undefined; readonly hint?: string; readonly children?: ReactNode }) {
   return (
     <>
-      <a className="nv" href={href} {...cur(on)}>
+      <a className="nv" href={href} title={hint} {...cur(on)}>
         {lead}
         <span className="t">{label}</span>
         {ct !== undefined ? <span className="ct">{String(ct)}</span> : null}
@@ -78,18 +78,44 @@ function Fold({ lead, label, ct, on, children }: { readonly lead?: ReactNode; re
   );
 }
 
+type Kind = ShellSpace['kinds'][number];
+
+/**
+ * A space's boards. With a pinned board (VAN-5034), Boards is a link to it,
+ * and the boards list under it while the page is one of them; with none, a
+ * fold the reader opens.
+ */
+function Boards({ kinds, pin, node, label, href, all }: { readonly kinds: readonly Kind[]; readonly pin: Kind | undefined; readonly node: FrameNode | undefined; readonly label: (k: Kind) => string; readonly href: (k: Kind) => string; readonly all: string }) {
+  const here = node === 'work' || kinds.some((k) => node === `work:${k.prefix}`);
+  const lines = (
+    <>
+      {kinds.map((k) => (
+        <Line key={k.prefix} label={label(k)} hint={k.prefix} href={href(k)} on={node === `work:${k.prefix}`} ct={k.count} />
+      ))}
+      <Line label="All boards" href={all} on={node === 'work'} />
+    </>
+  );
+  if (!pin)
+    return (
+      <Fold lead={<Icon name="board" size={14} />} label="Boards" ct={kinds.length} on={here}>
+        {lines}
+      </Fold>
+    );
+  return (
+    <Line lead={<Icon name="board" size={14} />} label="Boards" hint={`Opens ${label(pin)}`} href={href(pin)} on={false} ct={kinds.length}>
+      {here ? <div className="tree">{lines}</div> : null}
+    </Line>
+  );
+}
+
 /** The open space's lines. */
 function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: FrameWorkspace; readonly s: ShellSpace | undefined; readonly inner?: ReactNode }) {
   const base = `/w/${encodeURIComponent(w.slug)}`;
   const tab = (t: string, more = ''): string => `${base}?tab=${t}${more}`;
   const n = c.node;
-  // Inside the space, a kind reads by its job when the space keeps one kind for it (VAN-3103), else by its name without the space's own.
-  const kindLabel = (k: ShellSpace['kinds'][number]) => (
-    <>
-      <span className="key">{k.prefix}</span>
-      {(k.job && ONE_PER_SPACE[k.job]) ?? shortKind(k.name, w.name)}
-    </>
-  );
+  // Inside the space, a kind reads by its job when the space keeps one kind for it (VAN-3103), else by its name without the space's own; its prefix shows on hover (VAN-5034).
+  const kindLabel = (k: ShellSpace['kinds'][number]): string => (k.job && ONE_PER_SPACE[k.job]) ?? shortKind(k.name, w.name);
+  const board = (k: ShellSpace['kinds'][number]): string => tab('work', `&kind=${encodeURIComponent(k.prefix)}`);
   // Goals are not work (VAN-3085): their kinds leave the Boards for one Goals line.
   const kinds = (s?.kinds ?? []).filter((k) => !k.goal);
   const goals = (s?.kinds ?? []).filter((k) => k.goal);
@@ -102,25 +128,17 @@ function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: Fram
       <Line lead={<Icon name="layers" size={14} />} label="Room" href={base} on={n === 'room'} />
       {s?.journal ? <Line lead={<Icon name="clock" size={14} />} label="Journal" href={tab('journal')} on={n === 'part:journal'} /> : null}
       {kinds.length === 1 ? (
-        <Line lead={<Icon name="board" size={14} />} label={kindLabel(kinds[0]!)} href={tab('work', `&kind=${encodeURIComponent(kinds[0]!.prefix)}`)} on={n === 'work' || n === `work:${kinds[0]!.prefix}`} ct={kinds[0]!.count} />
+        <Line lead={<Icon name="board" size={14} />} label={kindLabel(kinds[0]!)} hint={kinds[0]!.prefix} href={board(kinds[0]!)} on={n === 'work' || n === `work:${kinds[0]!.prefix}`} ct={kinds[0]!.count} />
       ) : kinds.length > 1 ? (
-        <Fold lead={<Icon name="board" size={14} />} label="Boards" ct={kinds.length} on={n === 'work' || kinds.some((k) => n === `work:${k.prefix}`)}>
-          {kinds.map((k) => (
-            <Line key={k.prefix} label={kindLabel(k)} href={tab('work', `&kind=${encodeURIComponent(k.prefix)}`)} on={n === `work:${k.prefix}`} ct={k.count} />
-          ))}
-          <Line label="All boards" href={tab('work')} on={n === 'work'} />
-        </Fold>
+        <Boards kinds={kinds} pin={kinds.find((k) => k.prefix === s?.board)} node={n} label={kindLabel} href={board} all={tab('work')} />
       ) : null}
       {/* A personal space's Goals line is its owner's goals in every workspace (VAN-3108), so it shows with no goal kind of its own and counts none. */}
       {goals.length || s?.personal ? <Line lead={<Icon name="target" size={14} />} label="Goals" href={`${base}/goals`} on={n === 'goals' || goals.some((k) => n === `work:${k.prefix}`)} ct={s?.personal ? undefined : goals.reduce((t, k) => t + k.count, 0)} /> : null}
       {regs.length === 1 ? (
         <Line
           lead={<Seal />}
-          label={
-            <>
-              Records <span className="key">{regs[0]!.prefix}</span>
-            </>
-          }
+          label="Records"
+          hint={regs[0]!.prefix}
           href={records()}
           on={n === 'records' || n === `records:${regs[0]!.prefix}`}
           ct={regs[0]!.count}
@@ -131,12 +149,8 @@ function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: Fram
             {regs.map((r) => (
               <Line
                 key={r.prefix}
-                label={
-                  <>
-                    <span className="key">{r.prefix}</span>
-                    {r.name}
-                  </>
-                }
+                label={r.name}
+                hint={r.prefix}
                 href={records(r.prefix)}
                 on={n === `records:${r.prefix}`}
                 ct={r.count}
@@ -221,7 +235,8 @@ function HideButton({ c, slug, name, hidden }: { readonly c: PanelCtx; readonly 
 function SpaceRow({ c, w, cls, lead, label, hidden = false, area }: { readonly c: PanelCtx; readonly w: FrameWorkspace; readonly cls?: string; readonly lead?: ReactNode; readonly label?: string; readonly hidden?: boolean; readonly area?: FrameWorkspace }) {
   const inArea = area !== undefined && c.open === area.slug;
   const open = c.open === w.slug || inArea;
-  const star = c.frame.user.favorites && !hidden;
+  // The reader's own space always sits first, so it takes no star (VAN-5034).
+  const star = c.frame.user.favorites && !hidden && cls !== 'sp-you';
   const hide = lead === undefined;
   const name = label ?? w.name;
   const spaces = c.frame.shell.spaces;
@@ -357,6 +372,7 @@ export function SpacesPanel({ frame, open, node, onClose, onCreate }: { readonly
           </nav>
         ) : null}
         {frame.shell.prefs['panel.starred'] === 'hide' ? null : <StarredSpaces c={c} bySlug={bySlug} />}
+        <div className="spx-sec rule">All spaces</div>
         <nav className="spx-list spx-groups" aria-label="Spaces">
           {p.groups.map((g, i) => (
             <Group key={g.scope?.id ?? i} c={c} g={g} />
