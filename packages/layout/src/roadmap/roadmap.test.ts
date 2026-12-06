@@ -65,6 +65,16 @@ describe('timeline of outcomes', () => {
     for (const b of bars) expect(b.name.text.length).toBeLessThan(b.item.title.length);
   });
 
+  test('a roadmap with no outcome at all is laid out by horizon; beside outcomes, loose work is one lane', () => {
+    const flat: RoadmapData = { ...DATA, byHorizon: true, items: DATA.items.filter((i) => !i.parts.total).map(({ parent: _, ...i }) => i) };
+    const lanes = outcomeLanes(flat, roadmapWindow(flat).start, 10);
+    expect(lanes.map((l) => l.name)).toEqual(['Now', 'Next', 'Later'].filter((n) => lanes.some((l) => l.name === n)));
+    expect(lanes.length).toBeGreaterThan(1);
+    expect(lanes.every((l) => l.item === undefined)).toBe(true);
+    const nested = outcomeLanes({ ...DATA, byHorizon: true }, roadmapWindow(DATA).start, 10).map((l) => l.name);
+    expect(nested).toEqual(['Early game', 'Late game', 'Not under an outcome']);
+  });
+
   test('the scale is set by the bars, not by an outcome that began long ago', () => {
     const { start } = roadmapWindow(DATA);
     expect(start).toBeGreaterThan(roadmapWindow({ ...DATA, items: DATA.items.map((i) => (i.key === 'CMT-22' ? { ...i, began: '2026-01-02' } : i)) }).start);

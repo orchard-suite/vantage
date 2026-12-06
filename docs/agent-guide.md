@@ -1298,14 +1298,16 @@ every month beyond.
 A kind's items, live, for people (VAN-3036). The view holds no item: each
 time it is read, the hub answers the items the reader may see. On screen a
 roadmap is a page of its own, not a picture on the diagram canvas: it
-scrolls, its text keeps its size, and its bar (the scale, how fresh it is)
-stays pinned. The same surface is a roadmap kind's Roadmap view in the Work
+scrolls, its text keeps its size, and it gives its whole room to the items:
+no bar of its own, and the scale's switch sits in the timeline's corner,
+above the lane names. The same surface is a roadmap kind's Roadmap view in the Work
 tab, narrowed by the tab's filters; beside it the kind keeps List and Table,
 drawn from the same items (VAN-3125). It has two looks:
 
 - `timeline`: one calendar of the outcomes. Each top item is a lane, with
   its parts as bars inside it, a lane under it for each part that has
-  parts of its own, and a last lane for items under no outcome. A lane's
+  parts of its own, and a last lane for items under no outcome. A roadmap
+  with no outcome at all gets a lane per horizon instead. A lane's
   head shows its name, parts done of total, and the day it lands. A done
   bar runs from when it began to when it finished. An open bar runs from
   when it began, or a little before its 50% forecast, to its 85% forecast,

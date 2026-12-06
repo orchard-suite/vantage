@@ -16,6 +16,6 @@ export function roadmapMountOf(k: Pick<KindRow, 'prefix' | 'name'>, look: Roadma
 }
 
 export const WORK_VIEWS_CSS = `
-.rm-mount{height:calc(100vh - 240px);min-height:520px;border:1px solid var(--line);border-radius:var(--r-l);overflow:hidden}
-@media (max-width:720px){.rm-mount{height:calc(100vh - 160px);min-height:420px;margin:0 -12px;border-radius:0;border-width:1px 0}}
+.rm-mount{height:calc(100vh - 200px);min-height:520px;border-top:1px solid var(--line);overflow:hidden}
+@media (max-width:720px){.rm-mount{height:calc(100vh - 160px);min-height:420px;margin:0 -12px}}
 `;

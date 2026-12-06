@@ -91,6 +91,8 @@ const shows = (i: RoadmapItem, start: number, today: number): boolean => {
  * The lanes, outcome by outcome: each item whose parts show is a lane, in
  * the kind's order with an outcome's own outcomes after it. Bars pack into
  * rows, each bar's name kept clear of the next, at `perDay` pixels a day.
+ * Work under no outcome is one lane; with no outcome at all, a lane per
+ * horizon.
  */
 export function outcomeLanes(data: RoadmapData, start: number, perDay: number): OutcomeLane[] {
   const today = dayNumber(data.today);
@@ -110,9 +112,13 @@ export function outcomeLanes(data: RoadmapData, start: number, perDay: number): 
   const roots = data.items.filter((i) => !i.parent || !drawn.has(i.parent));
   for (const r of roots) walk(r, 0);
   const loose = roots.filter((r) => !isLane(r) && shows(r, start, today));
-  if (loose.length) {
-    const bars = pack(loose, today, perDay, () => false);
-    lanes.push({ name: 'Not under an outcome', depth: 0, done: loose.filter((i) => i.class === 'done').length, total: loose.length, landed: false, hue: -1, bars, tracks: tracksOf(bars), earlier: 0 });
+  // Beside outcomes, loose work is one lane. A roadmap with no outcome at all is laid out by when instead: a lane per horizon.
+  const groups = lanes.length || !data.byHorizon ? [{ name: 'Not under an outcome', hue: -1, items: loose }] : [...data.lanes.map((l) => ({ name: l.text, hue: hueOf(l.id), items: loose.filter((i) => i.lane === l.id) })), { name: 'No horizon', hue: -1, items: loose.filter((i) => !data.lanes.some((l) => l.id === i.lane)) }];
+  for (const g of groups) {
+    if (!g.items.length) continue;
+    const bars = pack(g.items, today, perDay, () => false);
+    const lands = g.items.filter(isOpen).map((i) => i.forecast?.p85).filter((d): d is string => d !== undefined).sort().at(-1);
+    lanes.push({ name: g.name, depth: 0, done: g.items.filter((i) => i.class === 'done').length, total: g.items.length, ...(lands ? { lands } : {}), landed: false, hue: g.hue, bars, tracks: tracksOf(bars), earlier: 0 });
   }
   return lanes;
 }

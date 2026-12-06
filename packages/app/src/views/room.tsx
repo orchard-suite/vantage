@@ -48,21 +48,21 @@ function Goal({ g, ws }: { readonly g: GoalCard; readonly ws: string }) {
   const href = itemHref(g.workspace ?? ws, g.key);
   const line = g.children?.length ? `${plural(g.children.length, 'goal')} under it` : g.above ? `Part of ${g.above}` : g.workspace && g.workspace !== ws ? `In ${g.workspace}` : '';
   return (
-    <article className="rm-card">
-      <div className="rm-ch">
+    <article className="room-card">
+      <div className="room-ch">
         <Ring cls={g.class} />
         <KeyChip k={g.key} href={href} card={{ title: g.title, mark: { ring: g.class } }} />
         {g.weight !== undefined ? (
-          <span className="rm-size" title="Its owner's review weight">
+          <span className="room-size" title="Its owner's review weight">
             {g.weight}%
           </span>
         ) : null}
       </div>
-      <a className="rm-t" href={href}>
+      <a className="room-t" href={href}>
         {g.title}
       </a>
       <GoalBar p={g.goal} label={g.key} />
-      {line ? <span className="rm-line">{line}</span> : null}
+      {line ? <span className="room-line">{line}</span> : null}
     </article>
   );
 }
@@ -74,35 +74,35 @@ function Goals({ v, ws }: { readonly v: GoalsView; readonly ws: string }) {
   const live = cards.filter((g) => g.state !== 'dropped');
   const all = rollupParts(live.map((g) => ({ ...(v.person && g.weight !== undefined ? { weight: g.weight } : {}), ...(g.goal.attributed !== undefined ? { attributed: g.goal.attributed } : {}), attested: g.goal.attested })));
   return (
-    <section className="rm-goals" aria-labelledby="rm-goals">
-      <h2 id="rm-goals">
+    <section className="room-goals" aria-labelledby="room-goals">
+      <h2 id="room-goals">
         {v.person ? 'My goals' : 'Goals'} for {v.year}
         <span className="ct">{cards.length}</span>
-        <a className="rm-all" href={page(v.year)}>
+        <a className="room-all" href={page(v.year)}>
           All goals
         </a>
         {v.years.includes(v.year + 1) ? (
-          <a className="rm-all rm-next-year" href={page(v.year + 1)}>
+          <a className="room-all room-next-year" href={page(v.year + 1)}>
             {v.year + 1} goals
           </a>
         ) : null}
       </h2>
       {!cards.length ? (
-        <p className="rm-none">No goals for {v.year} yet.</p>
+        <p className="room-none">No goals for {v.year} yet.</p>
       ) : (
         <>
           {live.length ? (
-            <p className="rm-gsum">
+            <p className="room-gsum">
               <GoalBar p={all ?? { attested: 0 }} label={`Goals for ${v.year}`} />
               <span>overall</span>
             </p>
           ) : null}
-          <div className="rm-cards rm-gcards">
+          <div className="room-cards room-gcards">
             {cards.slice(0, GOALS_SHOWN).map((g) => (
               <Goal key={g.key} g={g} ws={ws} />
             ))}
             {cards.length > GOALS_SHOWN ? (
-              <a className="btn sm rm-more" href={page(v.year)}>
+              <a className="btn sm room-more" href={page(v.year)}>
                 {cards.length - GOALS_SHOWN} more
               </a>
             ) : null}
@@ -118,13 +118,13 @@ function WorkBar({ r }: { readonly r: ViewOf<'room'>['room'] }) {
   if (!r.total) return null;
   const parts = CLASSES.map((c) => [c, r.counts[c] ?? 0] as const).filter(([, n]) => n);
   return (
-    <div className="rm-bar">
-      <div className="rm-strip" role="img" aria-label={`${plural(r.total, 'item')}: ${parts.map(([c, n]) => `${n} ${CLASS_WORD[c]}`).join(', ')}`}>
+    <div className="room-bar">
+      <div className="room-strip" role="img" aria-label={`${plural(r.total, 'item')}: ${parts.map(([c, n]) => `${n} ${CLASS_WORD[c]}`).join(', ')}`}>
         {parts.map(([c, n]) => (
           <i key={c} className={c} style={{ flex: n }} />
         ))}
       </div>
-      <p className="rm-legend">
+      <p className="room-legend">
         {parts.map(([c, n]) => (
           <span key={c}>
             <Ring cls={c} />
@@ -141,16 +141,16 @@ function Card({ r, agent }: { readonly r: Row; readonly agent: boolean }) {
   const size = r.labels['size'];
   const line = agent && r.run ? (r.beats ? 'Working now' : 'Agent paused') : r.state;
   return (
-    <article className="rm-card">
-      <div className="rm-ch">
+    <article className="room-card">
+      <div className="room-ch">
         <Ring cls={r.class} />
         <KeyChip k={r.key} href={itemHref(r.workspace, r.key)} card={{ title: r.title, mark: { ring: r.class } }} />
-        {typeof size === 'string' ? <span className="rm-size">{size}</span> : null}
+        {typeof size === 'string' ? <span className="room-size">{size}</span> : null}
       </div>
-      <a className="rm-t" href={itemHref(r.workspace, r.key)}>
+      <a className="room-t" href={itemHref(r.workspace, r.key)}>
         {r.title}
       </a>
-      {line ? <span className="rm-line">{line}</span> : null}
+      {line ? <span className="room-line">{line}</span> : null}
     </article>
   );
 }
@@ -159,8 +159,8 @@ function Card({ r, agent }: { readonly r: Row; readonly agent: boolean }) {
 function Member({ m, mine, work }: { readonly m: RoomMember; readonly mine: boolean; readonly work: string }) {
   const held = plural(m.held.length, 'item');
   return (
-    <div className="rm-row">
-      <div className="rm-who">
+    <div className="room-row">
+      <div className="room-who">
         {m.kind === 'agent' ? <AgentFace label={m.who} live={!!m.live} size="lg" /> : <PersonFace who={m.who} size="lg" />}
         <div>
           <b>
@@ -168,20 +168,20 @@ function Member({ m, mine, work }: { readonly m: RoomMember; readonly mine: bool
             {mine ? (
               <>
                 {' '}
-                <span className="rm-you">You</span>
+                <span className="room-you">You</span>
               </>
             ) : null}
           </b>
           <span>{m.kind === 'agent' ? `Agent for ${nameOf(m.for ?? 'a person')}. Working on ${held}.` : `${mine ? 'You are working on' : 'Working on'} ${held}.`}</span>
-          {m.kind === 'agent' && m.live ? <span className="rm-live">Working now</span> : null}
+          {m.kind === 'agent' && m.live ? <span className="room-live">Working now</span> : null}
         </div>
       </div>
-      <div className="rm-cards">
+      <div className="room-cards">
         {m.held.slice(0, SHOWN).map((r) => (
           <Card key={r.key} r={r} agent={m.kind === 'agent'} />
         ))}
         {m.held.length > SHOWN ? (
-          <a className="btn sm rm-more" href={work}>
+          <a className="btn sm room-more" href={work}>
             {m.held.length - SHOWN} more on the board
           </a>
         ) : null}
@@ -196,16 +196,16 @@ function Away({ a, names, now }: { readonly a: RoomAway; readonly names: Readonl
   const item = r.item!;
   const parts = [r.last?.what ?? '', tookText(now - Date.parse(r.started)), r.spend ? money(r.spend.amount, r.spend.currency) : ''].filter(Boolean).join(', ');
   return (
-    <div className="rm-row">
-      <div className="rm-who">
+    <div className="room-row">
+      <div className="room-who">
         <AgentFace label={a.agent} live={r.live} size="lg" />
         <div>
           <b>{a.agent}</b>
           <span>Agent for {nameOf(a.for)}.</span>
-          {r.live ? <span className="rm-live">Working now</span> : null}
+          {r.live ? <span className="room-live">Working now</span> : null}
         </div>
       </div>
-      <p className="rm-away">
+      <p className="room-away">
         Holds nothing here. Working <KeyChip k={item.key} href={itemHref(item.workspace, item.key)} card={{ title: item.title, mark: { ring: item.class } }} /> in {names[item.workspace] ?? item.workspace}
         {parts ? `: ${parts}` : ''}. <a href={runHref(r.id)}>Open its run</a>
       </p>
@@ -216,17 +216,17 @@ function Away({ a, names, now }: { readonly a: RoomAway; readonly names: Readonl
 /** A titled list with its count, the link to all of it, and what it says when it is empty. */
 function Lane({ id, title, count, all, none, children }: { readonly id: string; readonly title: string; readonly count: number; readonly all?: { readonly href: string; readonly text: string }; readonly none: string; readonly children: readonly React.ReactNode[] }) {
   return (
-    <section className="rm-lane" aria-labelledby={id}>
+    <section className="room-lane" aria-labelledby={id}>
       <h2 id={id}>
         {title}
         <span className="ct">{count}</span>
         {all ? (
-          <a className="rm-all" href={all.href}>
+          <a className="room-all" href={all.href}>
             {all.text}
           </a>
         ) : null}
       </h2>
-      {children.length ? <ul>{children}</ul> : <p className="rm-none">{none}</p>}
+      {children.length ? <ul>{children}</ul> : <p className="room-none">{none}</p>}
     </section>
   );
 }
@@ -243,7 +243,7 @@ export function RoomView({ view: m }: { readonly view: ViewOf<'room'> }) {
   const now = Date.now();
   const who = r.members.length ? (
     <>
-      <span className="rm-faces">{r.members.slice(0, FACES).map((x, i) => (x.kind === 'agent' ? <AgentFace key={i} label={x.who} live={!!x.live} size="sm" /> : <PersonFace key={i} who={x.who} size="sm" />))}</span>
+      <span className="room-faces">{r.members.slice(0, FACES).map((x, i) => (x.kind === 'agent' ? <AgentFace key={i} label={x.who} live={!!x.live} size="sm" /> : <PersonFace key={i} who={x.who} size="sm" />))}</span>
       {[people ? plural(people, 'person', 'people') : '', agents ? plural(agents, 'agent') : ''].filter(Boolean).join(', ')} at work
     </>
   ) : null;
@@ -253,7 +253,7 @@ export function RoomView({ view: m }: { readonly view: ViewOf<'room'> }) {
       <SpaceAbove h={h} />
       <SpaceHeader h={h} sub={[h.where ?? '', who, <SpaceBadges key="b" h={h} />]} />
       {m.hasWork ? (
-        <div className="rm-views">
+        <div className="room-views">
           <Segmented
             label="View"
             options={[
@@ -266,12 +266,12 @@ export function RoomView({ view: m }: { readonly view: ViewOf<'room'> }) {
       {m.goals ? <Goals v={m.goals} ws={h.slug} /> : null}
       <WorkBar r={r} />
       {m.hasWork ? (
-        <section className="rm-holds" aria-labelledby="rm-h">
-          <h2 id="rm-h">
-            Who is working on what<span className="rm-by">by person and agent</span>
+        <section className="room-holds" aria-labelledby="room-h">
+          <h2 id="room-h">
+            Who is working on what<span className="room-by">by person and agent</span>
           </h2>
           {r.members.length || r.away.length ? (
-            <div className="rm-grid">
+            <div className="room-grid">
               {r.members.map((x, i) => (
                 <Member key={i} m={x} mine={isMe(x)} work={work} />
               ))}
@@ -280,29 +280,29 @@ export function RoomView({ view: m }: { readonly view: ViewOf<'room'> }) {
               ))}
             </div>
           ) : (
-            <p className="rm-none">Nobody is working on anything here now. Open work is under Up next.</p>
+            <p className="room-none">Nobody is working on anything here now. Open work is under Up next.</p>
           )}
           {r.heldTotal > shown ? (
-            <p className="rm-none">
+            <p className="room-none">
               Showing the newest. <a href={work}>The board</a> shows all.
             </p>
           ) : null}
         </section>
       ) : null}
-      <div className="rm-lanes">
+      <div className="room-lanes">
         {m.hasWork ? (
-          <Lane id="rm-next" title="Up next" count={r.nextTotal} none="Nothing is waiting to be picked up." {...(r.nextTotal > r.next.length ? { all: { href: work, text: `All ${r.nextTotal}` } } : {})}>
+          <Lane id="room-next" title="Up next" count={r.nextTotal} none="Nothing is waiting to be picked up." {...(r.nextTotal > r.next.length ? { all: { href: work, text: `All ${r.nextTotal}` } } : {})}>
             {r.next.map((x) => (
               <li key={x.key}>
                 <Ring cls={x.class} />
                 <KeyChip k={x.key} href={itemHref(x.workspace, x.key)} card={{ title: x.title, mark: { ring: x.class } }} />
                 <a href={itemHref(x.workspace, x.key)}>{x.title}</a>
-                {typeof x.labels['size'] === 'string' ? <span className="rm-size">{x.labels['size']}</span> : null}
+                {typeof x.labels['size'] === 'string' ? <span className="room-size">{x.labels['size']}</span> : null}
               </li>
             ))}
           </Lane>
         ) : null}
-        <Lane id="rm-dec" title="Decided lately" count={r.decidedTotal} none={`Nothing accepted in the last ${DECIDED_DAYS} days.`} all={{ href: `${base}/records`, text: r.proposed ? `${plural(r.proposed, 'record')} proposed` : 'All records' }}>
+        <Lane id="room-dec" title="Decided lately" count={r.decidedTotal} none={`Nothing accepted in the last ${DECIDED_DAYS} days.`} all={{ href: `${base}/records`, text: r.proposed ? `${plural(r.proposed, 'record')} proposed` : 'All records' }}>
           {r.decided.map((d) => (
             <li key={d.ref}>
               <Seal status={d.status} />
@@ -312,20 +312,20 @@ export function RoomView({ view: m }: { readonly view: ViewOf<'room'> }) {
             </li>
           ))}
         </Lane>
-        <Lane id="rm-docs" title="Docs" count={m.docsTotal} none="No documents yet. Your agent can make one, or click New." {...(m.docsTotal ? { all: { href: `/library?space=${encodeURIComponent(h.slug)}`, text: 'All docs' } } : {})}>
+        <Lane id="room-docs" title="Docs" count={m.docsTotal} none="No documents yet. Your agent can make one, or click New." {...(m.docsTotal ? { all: { href: `/library?space=${encodeURIComponent(h.slug)}`, text: 'All docs' } } : {})}>
           {m.docs.map((d) => (
             <li key={d.slug}>
-              <span className="rm-ico">
+              <span className="room-ico">
                 <Icon name={FORM_ICON[d.form]} size={14} />
               </span>
               <a href={`${base}/${encodeURIComponent(d.slug)}`}>{d.name}</a>
-              <span className="rm-m">{FORM_WORD[d.form]}</span>
+              <span className="room-m">{FORM_WORD[d.form]}</span>
             </li>
           ))}
         </Lane>
       </div>
       {h.scopes.length ? (
-        <section className="rm-about" aria-label="About this space">
+        <section className="room-about" aria-label="About this space">
           <Scopes scopes={h.scopes} />
         </section>
       ) : null}
