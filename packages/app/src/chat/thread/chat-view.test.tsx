@@ -239,19 +239,20 @@ describe('the chat page', () => {
     await settle(FRAME);
     type('And the dock');
     fireEvent.keyDown(box(), { key: 'Enter' });
-    expect(page().getByText('Sending')).not.toBeNull();
+    // Sent while Sprout answers: it joins the queue, which says it is on its way.
+    expect(page().getByRole('listitem', { name: 'Queued message 1 of 1, not sent' }).textContent).toContain('Saving');
     await settle();
     // The hub took it, and it waits for the turn at work.
     f.last().sends(...events([{ kind: 'queued', id: 'm1', text: 'And the dock' }], 4));
     await settle(FRAME);
-    expect(page().queryByText('Sending')).toBeNull();
-    expect(page().getByText('Waiting')).not.toBeNull();
+    expect(page().queryByText('Saving')).toBeNull();
+    expect(page().getByRole('listitem', { name: 'Queued message 1 of 1, not sent' })).not.toBeNull();
     expect(page().getAllByText('And the dock')).toHaveLength(1);
 
     f.last().sends(...events([{ kind: 'queue.dropped', id: 'm1' }], 5));
     await settle(FRAME);
     expect(page().queryByText('And the dock')).toBeNull();
-    expect(page().queryByText('Sending')).toBeNull();
+    expect(page().queryByRole('region', { name: /queued/ })).toBeNull();
   });
 
   test('a dropped connection says so over the message box until it is back', async () => {

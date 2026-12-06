@@ -16,7 +16,7 @@ import { body } from '../api/common.ts';
 import { createRateLimiter } from '../ratelimit.ts';
 import { setOrgSetting } from '../org-settings.ts';
 import { DEFAULT_RETENTION_DAYS, RETENTION_KEY, retentionDays } from './retention.ts';
-import { MESSAGE_MAX_CHARS, SPROUT_API, SPROUT_PAGE, STREAM_EVENT, type ConversationEvent, type ConversationSummary, type PageRef, type Send } from './contract.ts';
+import { MESSAGE_MAX_CHARS, trimMessageText, SPROUT_API, SPROUT_PAGE, STREAM_EVENT, type ConversationEvent, type ConversationSummary, type PageRef, type Send } from './contract.ts';
 import { sendPage, type PageModel } from '../web/app-page.ts';
 import { sproutConfigured } from './credential.ts';
 import { knownZone } from '../prefs/model.ts';
@@ -31,7 +31,7 @@ const PING_MS = 25_000;
 const SEND_LIMIT = { requests: 120, windowMs: 60_000 };
 
 const Page = z.object({ href: z.string().min(1).max(2000), title: z.string().max(300) }) satisfies z.ZodType<PageRef>;
-const Text = z.string().trim().min(1).max(MESSAGE_MAX_CHARS);
+const Text = z.string().transform(trimMessageText).pipe(z.string().min(1).max(MESSAGE_MAX_CHARS));
 
 export const SendSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('send'), text: Text, page: Page.optional(), zone: z.string().max(64).optional(), now: z.boolean().optional() }),

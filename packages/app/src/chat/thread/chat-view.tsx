@@ -19,6 +19,7 @@ import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { ThreadActivityAnnouncer } from '../announce/thread-activity-announcer.tsx';
 import { threadActivitySnapshot } from '../announce/thread-activity-announcement.ts';
 import { deleteConversation, renameConversation, sendOn, startConversation } from '../state/api.ts';
+import type { Queued } from '../state/conversation.ts';
 import { conversations, useConversation, type Conversations } from '../state/store.ts';
 import { MessagesTimeline, type MessagesTimelineHandle } from '../timeline/messages-timeline.tsx';
 import { forgetTimelinePosition } from '../timeline/timeline-scroll-anchoring.ts';
@@ -31,6 +32,8 @@ import { toastManager } from '../ui/toast.tsx';
 import { ChatComposer, type ChatComposerHandle } from '../composer/chat-composer.tsx';
 import { composerDrafts, type DraftStore } from '../composer/draft-store.ts';
 import type { PageScrollKeys } from '../composer/prompt-editor.tsx';
+import { queuedEdits as sharedQueuedEdits, useQueuedEdit, type QueuedEdits } from '../composer/queued-edit.ts';
+import { QueuedRunsControl, type QueuedRunsControlHandle } from '../composer/queued-runs-control.tsx';
 import { ChatHeader } from './chat-header.tsx';
 import { messageIds, resolveNewChatState, unsettledSends, type PendingSend } from './chat-view.logic.ts';
 import { NewChatHeadline } from './new-chat-headline.tsx';
@@ -63,6 +66,8 @@ export interface ChatViewProps {
   readonly from?: Conversations;
   /** Where the words not sent yet are kept. */
   readonly drafts?: DraftStore;
+  /** The queued message each conversation has open in the box. */
+  readonly queuedEdits?: QueuedEdits;
 }
 
 /** The new chat's key among the conversations' ids. */
@@ -75,9 +80,19 @@ const DOCKED = 'pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:p
 // What a screen reader hears of a turn: how it stands. A person cannot choose more yet.
 const ANNOUNCE = 'status';
 
+const NO_QUEUE: readonly Queued[] = [];
+
+/** The same list as last time while it holds the same sends, so what it is handed to need not draw again. */
+function useSameSends(next: readonly PendingSend[]): readonly PendingSend[] {
+  const held = useRef(next);
+  const was = held.current;
+  if (was.length !== next.length || next.some((p, i) => p !== was[i])) held.current = next;
+  return held.current;
+}
+
 const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');
 
-export function ChatView({ conversationId, summary, configured, onOpen, onNew, api = hubApi, from = conversations, drafts = composerDrafts }: ChatViewProps) {
+export function ChatView({ conversationId, summary, configured, onOpen, onNew, api = hubApi, from = conversations, drafts = composerDrafts, queuedEdits = sharedQueuedEdits }: ChatViewProps) {
   // A conversation this view started is shown at once, before the host has moved to it.
   const [promoted, setPromoted] = useState<ConversationSummary | null>(null);
   if (promoted !== null && conversationId !== null) setPromoted(null);
@@ -102,6 +117,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   const timeline = useRef<MessagesTimelineHandle>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const box = useRef<ChatComposerHandle>(null);
+  const queueControl = useRef<QueuedRunsControlHandle>(null);
   const deleteAskedFrom = useRef<HTMLElement | null>(null);
   // The page keys of the message box move the conversation.
   const [pageKeys] = useState<PageScrollKeys>(() => ({
@@ -111,6 +127,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   }));
 
   const unsettled = unsettledSends(pending, shown, conversation);
+  const saving = useSameSends(unsettled.filter((p) => p.queued));
+  const onTimeline = saving.length === 0 ? unsettled : unsettled.filter((p) => !p.queued);
   const closed = held?.stream === 'closed';
   const sync = syncPhase(held?.stream);
   const isWorking = conversation?.state === 'working';
@@ -149,8 +167,25 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
     if (typeof window !== 'undefined' && (window.matchMedia?.('(pointer: fine)').matches ?? true)) box.current?.focus();
   }, [key]);
 
+  const queued = useQueuedEdit({
+    conversation: shown,
+    queue: conversation?.queue,
+    drafts,
+    edits: queuedEdits,
+    api: {
+      edit: (id, text) => (shown === null ? Promise.resolve() : api.send(shown, { type: 'queue.edit', id, text })),
+      now: (id) => (shown === null ? Promise.resolve() : api.send(shown, { type: 'queue.now', id })),
+    },
+    focus: () => box.current?.focus(),
+  });
+
   const send = useStableCallback((said: string, now: boolean): boolean => {
     if (!said || !configured) return false;
+    // With a queued message open, a send saves the words over it.
+    if (queued.editingId !== null) {
+      void queued.save(said, now && isWorking);
+      return true;
+    }
     const sendKey = `send-${++sends.current}`;
     const from0 = shown;
     const wasNew = isNewChatState;
@@ -158,7 +193,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
     // The box docks and the words show at once; the hub's answer follows.
     void runMobileComposerTransition(
       () => {
-        setPending((all) => [...all, { key: sendKey, text: said, conversation: from0, known: messageIds(conversation) }]);
+        setPending((all) => [...all, { key: sendKey, text: said, conversation: from0, known: messageIds(conversation), ...(isWorking && !now ? { queued: true } : {}) }]);
         drafts.clear(key);
         if (wasNew) setDockedFor(key);
       },
@@ -211,6 +246,14 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
     return api.send(shown, { type: 'stop', force: true }).catch((error: unknown) => toastManager.add({ type: 'error', title: 'The turn did not stop', description: words(error) }));
   });
 
+  const queueAct = useStableCallback((what: 'queue.now' | 'queue.drop', id: string): Promise<unknown> => {
+    if (shown === null) return Promise.resolve();
+    return api.send(shown, { type: what, id }).catch((error: unknown) => toastManager.add({ type: 'error', title: what === 'queue.now' ? 'Could not send queued message' : 'Could not remove queued message', description: words(error) }));
+  });
+
+  const sendQueuedNow = useStableCallback((id: string) => queueAct('queue.now', id));
+  const removeQueued = useStableCallback((id: string) => queueAct('queue.drop', id));
+
   const changeMode = useStableCallback((next: ConversationMode): void => {
     if (shown === null) return setNewMode(next);
     api.send(shown, { type: 'mode', mode: next }).catch((error: unknown) => toastManager.add({ type: 'error', title: 'The mode did not change', description: words(error) }));
@@ -254,7 +297,29 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
           </Empty>
         ) : (
           <>
-            <MessagesTimeline ref={timeline} conversationId={shown} conversation={conversation} pending={unsettled} loading={held?.loading ?? false} endInset={isNewChatState ? 0 : overlayHeight} hideEmpty={isNewChatState} onShowScrollToEndChange={setShowScrollToEnd} onAct={act} />
+            <MessagesTimeline
+              ref={timeline}
+              conversationId={shown}
+              conversation={conversation}
+              pending={onTimeline}
+              loading={held?.loading ?? false}
+              endInset={isNewChatState ? 0 : overlayHeight}
+              hideEmpty={isNewChatState}
+              onShowScrollToEndChange={setShowScrollToEnd}
+              onAct={act}
+              footer={
+                <QueuedRunsControl
+                  ref={queueControl}
+                  queue={conversation?.queue ?? NO_QUEUE}
+                  saving={saving}
+                  editingId={queued.editingId}
+                  onSendNow={sendQueuedNow}
+                  onRemove={removeQueued}
+                  onEdit={queued.begin}
+                  onCancelEdit={queued.cancel}
+                />
+              }
+            />
             <ThreadActivityAnnouncer threadKey={shown} {...activity} detailBehind={held?.loading ?? false} level={ANNOUNCE} conversation={undefined} />
             {showScrollToEnd && !isNewChatState ? <ScrollToEndButton bottom={overlayHeight + 4} onScrollToEnd={() => timeline.current?.scrollToEnd(true)} /> : null}
             <div data-chat-composer-overlay="true" data-new-chat={isNewChatState ? 'true' : undefined} className={isNewChatState ? HERO : DOCKED}>
@@ -269,7 +334,23 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
                   ) : null}
                   <div ref={composerAnchorRef} className={isNewChatState ? 'relative z-10' : 'relative z-10 bg-panel'} style={phone ? { viewTransitionName: MOBILE_COMPOSER_VIEW_TRANSITION_NAME } : undefined}>
                     {sync === null ? null : <ThreadSyncStatus phase={sync} />}
-                    <ChatComposer ref={box} draftKey={key} conversation={conversation} configured={configured} roomy={isNewChatState} mode={mode} onMode={changeMode} onSend={send} onStop={stop} onForceStop={forceStop} pageKeys={pageKeys} drafts={drafts} />
+                    <ChatComposer
+                      ref={box}
+                      draftKey={shown === null ? key : queued.draftKey}
+                      conversation={conversation}
+                      configured={configured}
+                      roomy={isNewChatState}
+                      mode={mode}
+                      onMode={changeMode}
+                      onSend={send}
+                      onStop={stop}
+                      onForceStop={forceStop}
+                      pageKeys={pageKeys}
+                      drafts={drafts}
+                      editingQueued={queued.editingId !== null}
+                      onSteerQueued={(repeat) => queueControl.current?.steerNext(repeat) ?? false}
+                      onEditLatestQueued={(repeat) => queueControl.current?.editLatest(repeat) ?? false}
+                    />
                   </div>
                 </div>
               </div>

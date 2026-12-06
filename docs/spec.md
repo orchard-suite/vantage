@@ -1656,7 +1656,13 @@ export interface IndexTarget {
   box with a notice; Stop shows it is stopping, and ten seconds on offers
   Force stop; a toggle starts a conversation, or moves one, into plan
   mode; and on a hub with no model a bar where the box would be says so.
-  A
+  The messages that wait sit at the conversation's end, each in full and
+  dashed, with Send now, Edit, and Remove; Command or Control with Shift
+  and Enter sends the first now, and Alt with Arrow Up at the start of
+  the box opens the last. Edit opens the message in the box in a draft
+  of its own; if Sprout takes it first, a changed edit moves into the
+  conversation's empty draft and is otherwise dropped, with a notice.
+  A message keeps its first line's indent when it has several lines. A
   screen reader hears how a turn stands ("Working", "Needs your input",
   "Done", "Failed", "Stopped"); the conversation itself is a named region
   and not a live one, so an answer is not read out word by word as it

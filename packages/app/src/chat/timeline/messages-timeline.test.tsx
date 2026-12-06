@@ -152,10 +152,11 @@ describe('the conversation as rows', () => {
     expect(body.dataset['userMessageCollapsed']).toBe('true');
   });
 
-  test('a message that waits, and one still on its way, each say so under their words', () => {
+  test('a message still on its way says so under its words, and one that waits is the queue\'s to show', () => {
     show([...sent('m1', 'Draw the shop'), { kind: 'queued', id: 'm2', text: 'And the dock' }], [{ key: 'send-1', text: 'And the quay', conversation: 'c1', known: new Set(['m1', 'm2']) }]);
     const notes = [...document.querySelectorAll<HTMLElement>('[data-user-message-delivery]')].map((note) => `${note.dataset['userMessageDelivery']}: ${note.textContent}`);
-    expect(notes).toEqual(['waiting: Waiting', 'sending: Sending']);
+    expect(notes).toEqual(['sending: Sending']);
+    expect(page().queryByText('And the dock')).toBeNull();
   });
 
   test('a compaction is a rule that says how much room it made', () => {

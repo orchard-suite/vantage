@@ -15,7 +15,7 @@ import { useTallEnoughToFold } from './use-tall-enough-to-fold.ts';
 
 const ACTIONS_REVEAL = 'items-center text-s tabular-nums opacity-0 transition-opacity duration-(--d-2) pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100';
 
-const DELIVERY_NOTE: Readonly<Record<Delivery, string | null>> = { sent: null, waiting: 'Waiting', sending: 'Sending' };
+const DELIVERY_NOTE: Readonly<Record<Delivery, string | null>> = { sent: null, sending: 'Sending' };
 
 /** The words as the person typed them, never as markup. A message twice the fold's height shows its first lines. */
 const MessageBody = memo(function MessageBody({ text }: { readonly text: string }) {

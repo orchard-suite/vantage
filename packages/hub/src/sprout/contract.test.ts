@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { parseEvent, type EventBody } from './contract.ts';
+import { parseEvent, trimMessageText, type EventBody } from './contract.ts';
 
 const TOKENS = { input: 1, output: 2, cacheRead: 3, cacheWrite: 4 };
 
@@ -61,5 +61,19 @@ describe('the stream contract', () => {
     expect(parseEvent(wire({ kind: 'act.settled', act: 'a', outcome: 'maybe', text: '' }))).toBeUndefined();
     expect(parseEvent(wire({ kind: 'todos', turn: 't', todos: [{ content: 'x', status: 'later', activeForm: 'x' }] }))).toBeUndefined();
     expect(parseEvent(wire({ kind: 'sent', id: 'm', text: 'hi', page: { href: '/' } }))).toBeUndefined();
+  });
+});
+
+describe('the words a message sends', () => {
+  test('one line loses the space around it', () => {
+    expect(trimMessageText('  Draw the shop  \n')).toBe('Draw the shop');
+  });
+
+  test("several lines keep the first line's indent, so a fragment of code keeps its shape", () => {
+    expect(trimMessageText('\n    if ready:\n        print("go")\n')).toBe('    if ready:\n        print("go")');
+  });
+
+  test('a command loses its indent even over several lines', () => {
+    expect(trimMessageText('  /plan the till\n  and the dock')).toBe('/plan the till\n  and the dock');
   });
 });

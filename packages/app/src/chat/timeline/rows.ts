@@ -13,8 +13,8 @@ import { compactionLine, type CompactionLine } from './compaction.ts';
 import { movedLabel } from './moved.ts';
 import { deriveTurnFolds, groupEntriesByTurn, terminalReplyIndex, type TurnFold } from './turn-folds.ts';
 
-/** Where a message of the person's stands: in the conversation, waiting for the turn before it, or on its way to the hub. */
-export type Delivery = 'sent' | 'waiting' | 'sending';
+/** Where a message of the person's stands: in the conversation, or on its way to the hub. Messages that wait in the queue are the queue's to show. */
+export type Delivery = 'sent' | 'sending';
 
 export type TimelineRow =
   | {
@@ -156,7 +156,6 @@ export function deriveTimelineRows({ conversation, pending = [], expandedTurns, 
 
     const failure = lastFailure(conversation);
     if (failure !== undefined) rows.push({ kind: 'failure', id: `failure:${conversation.turns[conversation.turns.length - 1]?.id ?? ''}`, text: failure });
-    for (const queued of conversation.queue) rows.push(userRow(queued.id, queued.text, queued.at, 'waiting'));
   }
   for (const send of pending) rows.push(userRow(send.key, send.text, null, 'sending'));
 

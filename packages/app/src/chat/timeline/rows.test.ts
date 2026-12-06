@@ -172,16 +172,20 @@ describe('the rows of a conversation', () => {
     expect(ids(rowsOf([...sent('m1', 'Hello'), text('t1', 0, '  \n'), ...ended('t1', 200)]))).toEqual(['m1']);
   });
 
-  test("the person's messages in a row read as one group, in the order they will be taken", () => {
-    const conversation = conversationOf([...sent('m1', 'Draw the shop'), { kind: 'queued', id: 'q1', text: 'And the till' }, { kind: 'queued', id: 'q2', text: 'And the kitchen' }]);
+  test("the person's messages in a row read as one group", () => {
+    const conversation = conversationOf([{ kind: 'sent', id: 'm1', text: 'Draw the shop' }, { kind: 'sent', id: 'm2', text: 'And the till' }]);
     const rows = deriveTimelineRows({ conversation, pending: [pendingSend('send-1', 'And the stock room')] });
     const mine = rows.flatMap((row) => (row.kind === 'message' && row.role === 'user' ? [[row.id, row.delivery, row.groupedWithPrevious, row.groupedWithNext]] : []));
     expect(mine).toEqual([
-      ['m1', 'sent', false, false],
-      ['q1', 'waiting', false, true],
-      ['q2', 'waiting', true, true],
+      ['m1', 'sent', false, true],
+      ['m2', 'sent', true, true],
       ['send-1', 'sending', true, false],
     ]);
+  });
+
+  test("the messages that wait in the queue are the queue's to show, not the conversation's", () => {
+    const conversation = conversationOf([...sent('m1', 'Draw the shop'), { kind: 'queued', id: 'q1', text: 'And the till' }]);
+    expect(ids(deriveTimelineRows({ conversation }))).not.toContain('q1');
   });
 });
 

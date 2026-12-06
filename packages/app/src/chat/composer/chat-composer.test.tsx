@@ -25,13 +25,14 @@ const working = (over: Partial<Conversation> = {}): Conversation => conversation
 
 interface Seen {
   sends: [string, boolean][];
+  queueKeys: string[];
   stops: number;
   forced: number;
   modes: ConversationMode[];
 }
 
-function mount(over: { conversation?: Conversation; drafts?: DraftStore; draftKey?: string; refuse?: boolean } = {}) {
-  const seen: Seen = { sends: [], stops: 0, forced: 0, modes: [] };
+function mount(over: { conversation?: Conversation; drafts?: DraftStore; draftKey?: string; refuse?: boolean; queueTakes?: boolean; editingQueued?: boolean } = {}) {
+  const seen: Seen = { sends: [], queueKeys: [], stops: 0, forced: 0, modes: [] };
   const drafts = over.drafts ?? createDraftStore();
   const draw = (c: Conversation | undefined, key = over.draftKey ?? 'c1') => (
     <ChatComposer
@@ -50,6 +51,9 @@ function mount(over: { conversation?: Conversation; drafts?: DraftStore; draftKe
       onStop={() => void seen.stops++}
       onForceStop={async () => void seen.forced++}
       drafts={drafts}
+      editingQueued={over.editingQueued ?? false}
+      onSteerQueued={(repeat) => (seen.queueKeys.push(`steer ${repeat}`), over.queueTakes ?? true)}
+      onEditLatestQueued={(repeat) => (seen.queueKeys.push(`edit ${repeat}`), over.queueTakes ?? true)}
     />
   );
   const view = render(draw(over.conversation ?? conversation()));
@@ -59,7 +63,7 @@ function mount(over: { conversation?: Conversation; drafts?: DraftStore; draftKe
 const box = (): HTMLTextAreaElement => page().getByRole('textbox', { name: 'Message Sprout' }) as HTMLTextAreaElement;
 const type = (words: string): void => void fireEvent.change(box(), { target: { value: words } });
 const caret = (at: number): void => box().setSelectionRange(at, at);
-const key = (k: string, mods: Partial<Record<'metaKey' | 'ctrlKey' | 'shiftKey', boolean>> = {}): boolean => fireEvent.keyDown(box(), { key: k, ...mods });
+const key = (k: string, mods: Partial<Record<'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey', boolean>> = {}): boolean => fireEvent.keyDown(box(), { key: k, ...mods });
 
 describe('the message box', () => {
   test('Enter sends the words without the space around them, and Shift and Enter is a new line', () => {
@@ -164,5 +168,35 @@ describe('the message box', () => {
     expect(toggle().getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(toggle());
     expect(seen.modes).toEqual(['plan', 'default']);
+  });
+
+  test('Command or Control with Shift and Enter sends the first queued message, and never a new line in its place', () => {
+    const { seen } = mount({ conversation: working() });
+    type('And the dock');
+    expect(key('Enter', { metaKey: true, ctrlKey: true, shiftKey: true })).toBe(false);
+    expect(seen.queueKeys).toEqual(['steer false']);
+    expect(seen.sends).toEqual([]);
+    expect(box().value).toBe('And the dock');
+  });
+
+  test('Alt and Arrow Up at the start of the box opens the last queued message', () => {
+    const { seen } = mount({ conversation: working() });
+    type('mine');
+    caret(2);
+    expect(key('ArrowUp', { altKey: true })).toBe(true);
+    caret(0);
+    expect(key('ArrowUp', { altKey: true })).toBe(false);
+    expect(seen.queueKeys).toEqual(['edit false']);
+  });
+
+  test('with a queued message open, the box offers to update it and does not walk the history', () => {
+    const { seen } = mount({ conversation: working({ entries: [said('m1', 'first')] }), editingQueued: true });
+    expect(page().getByRole('button', { name: 'Update queued message' })).toBeDefined();
+    caret(0);
+    expect(key('ArrowUp')).toBe(true);
+    expect(box().value).toBe('');
+    type('  indented\n  fragment  ');
+    key('Enter');
+    expect(seen.sends).toEqual([['  indented\n  fragment', false]]);
   });
 });

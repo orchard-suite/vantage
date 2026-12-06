@@ -96,7 +96,7 @@ export function PromptEditor({ ref, value, onChange, onCommandKeyDown, placehold
     pageKeyDown(event);
     // A key that finishes a word in an input method is the method's own.
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-    const command: PromptCommandKey | null = event.key === 'Enter' && !event.shiftKey ? 'enter' : event.key === 'ArrowUp' ? 'arrow-up' : event.key === 'ArrowDown' ? 'arrow-down' : null;
+    const command: PromptCommandKey | null = event.key === 'Enter' && (!event.shiftKey || event.metaKey || event.ctrlKey) ? 'enter' : event.key === 'ArrowUp' ? 'arrow-up' : event.key === 'ArrowDown' ? 'arrow-down' : null;
     if (command && onCommandKeyDown(command, event)) event.preventDefault();
   };
 
