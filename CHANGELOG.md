@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.10.1](https://github.com/orchard-suite/vantage/compare/v5.10.0...v5.10.1) (2026-12-06)
+
+### Bug Fixes
+
+* **vantage:** a refused body names the keys it takes ([89b2e53](https://github.com/orchard-suite/vantage/commit/89b2e53e47ce92f9854258bf5c99e876b5f493e8))
+
 ## [5.10.0](https://github.com/orchard-suite/vantage/compare/v5.9.2...v5.10.0) (2026-12-06)
 
 ### Features
