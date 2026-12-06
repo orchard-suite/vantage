@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.223.1](https://github.com/orchard-suite/vantage/compare/v4.223.0...v4.223.1) (2026-12-06)
+
+### Bug Fixes
+
+* **vantage:** the image starts the engine command ([bff3c73](https://github.com/orchard-suite/vantage/commit/bff3c73f0584162661aaf9387dff9895adde2d45))
+
 ## [4.223.0](https://github.com/orchard-suite/vantage/compare/v4.222.0...v4.223.0) (2026-12-06)
 
 ### Features
