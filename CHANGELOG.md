@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.216.0](https://github.com/orchard-suite/vantage/compare/v4.215.0...v4.216.0) (2026-12-06)
+
+### Features
+
+* **vantage:** show a run's result on your move ([656db2b](https://github.com/orchard-suite/vantage/commit/656db2bb86737d5aaa90a5c55e38924b32c62c9c))
+
 ## [4.215.0](https://github.com/orchard-suite/vantage/compare/v4.214.1...v4.215.0) (2026-12-06)
 
 ### Features
