@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.8.4](https://github.com/orchard-suite/vantage/compare/v5.8.3...v5.8.4) (2026-12-06)
+
+### Bug Fixes
+
+* **vantage:** a path's head stays put as it scrolls ([4146a9b](https://github.com/orchard-suite/vantage/commit/4146a9b675f24a80fafd0841237857d2f0afa25f))
+
 ## [5.8.3](https://github.com/orchard-suite/vantage/compare/v5.8.2...v5.8.3) (2026-12-06)
 
 ### Bug Fixes
