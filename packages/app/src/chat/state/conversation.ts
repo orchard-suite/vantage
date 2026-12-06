@@ -39,6 +39,8 @@ export interface Queued {
   readonly text: string;
   readonly at: string;
   readonly page?: PageRef;
+  /** The hub said it waits for a turn to start: every slot is taken, or its person runs as many turns as one may. */
+  readonly waits?: 'slots' | 'person';
 }
 
 /** A subagent or background task. */
@@ -108,6 +110,8 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
       return { ...c, ...at, queue: swapLast(c.queue, (q) => q.id === e.id, (q) => ({ ...q, text: e.text })) };
     case 'queue.dropped':
       return { ...c, ...at, queue: without(c.queue, e.id) };
+    case 'queue.waiting':
+      return { ...c, ...at, queue: swapLast(c.queue, (q) => q.id === e.id, (q) => ({ ...q, waits: e.why })) };
     case 'turn.started':
       return { ...c, ...at, turns: [...c.turns, { id: e.turn, model: e.model, startedAt: e.at }] };
     case 'text':

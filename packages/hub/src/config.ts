@@ -161,6 +161,12 @@ export const ConfigSchema = z
     AI_MODEL: z.string().min(1).optional(),
     /** Each person's daily token limit for revisions until an admin sets the limits on the admin page; then those stand. */
     AI_DAILY_TOKENS: int(1, 1_000_000),
+    /** `true` runs Sprout's engine inside the web process. A session is a Claude Code process of about 1 GiB, so only where one process is the whole hub (local development, a small single-process install); elsewhere the `engine` command runs it in pods of its own (VAN-5033). */
+    SPROUT_EMBEDDED: bool.default(false),
+    /** Sessions one engine process holds at once. A turn with no slot free anywhere waits in line. */
+    SPROUT_SLOTS: int(1, 4),
+    /** Turns one person runs at once; their next waits for one to end. */
+    SPROUT_PERSON_SESSIONS: int(1, 2),
     /** Dispatch's API base (https://dispatch-api.example.org); with DISPATCH_TOKEN, notifications are delivered through it. Without both they are stored only. */
     DISPATCH_URL: z.url().transform((u) => u.replace(/\/$/, '')).optional(),
     /** The slide renderer beside the hub, which draws a deck's HTML slides (VAN-3033); absent, an HTML slide shows as an empty frame. */

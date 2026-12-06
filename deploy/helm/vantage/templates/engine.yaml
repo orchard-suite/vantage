@@ -1,0 +1,81 @@
+{{- /* Sprout's engine (VAN-5033): the pods that hold Sprout's sessions, on the hub's image. Web pods hold none. */ -}}
+{{- if include "vantage.engine" . }}
+{{- $e := .Values.engine }}
+{{- $sel := dict "root" . "component" "engine" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "vantage.fullname" . }}-engine
+  labels:
+    {{- include "vantage.labels" . | nindent 4 }}
+    app.kubernetes.io/component: engine
+spec:
+  replicas: {{ $e.replicas }}
+  revisionHistoryLimit: 3
+  # A new pod comes up before an old one stops. A stopping pod ends its turns, and another takes what waits.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels:
+      {{- include "vantage.selector" $sel | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "vantage.selector" $sel | nindent 8 }}
+        app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+        {{- with $e.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      annotations:
+        checksum/config: {{ include "vantage.env" . | sha256sum }}
+        {{- with $e.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "vantage.serviceAccount" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      terminationGracePeriodSeconds: {{ $e.terminationGracePeriodSeconds }}
+      {{- include "vantage.spread" $sel | nindent 6 }}
+      initContainers:
+        {{- include "vantage.migrate" . | nindent 8 }}
+      containers:
+        - name: engine
+          image: {{ include "vantage.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["engine"]
+          env:
+            {{- include "vantage.env" . | nindent 12 }}
+            - { name: SPROUT_SLOTS, value: {{ $e.slots | int | quote }} }
+            - { name: RENDER_THREADS, value: {{ $e.renderThreads | quote }} }
+            {{- with $e.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          envFrom:
+            {{- include "vantage.envFrom" . | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml $e.resources | nindent 12 }}
+          volumeMounts:
+            {{- include "vantage.mounts" . | nindent 12 }}
+      volumes:
+        {{- include "vantage.volumes" . | nindent 8 }}
+      {{- with $e.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $e.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $e.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

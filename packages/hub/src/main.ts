@@ -9,7 +9,8 @@ import { ConfigError, loadConfig, type Config } from './config.ts';
 import { setTimeZone } from './day.ts';
 import { createLogger, type Logger } from './log.ts';
 import { startTelemetry } from './telemetry.ts';
-import { createHubMetrics, observeIndex, observeProcess, observeQueue } from './metrics.ts';
+import { createHubMetrics, observeIndex, observeProcess, observeQueue, observeSprout } from './metrics.ts';
+import { createSproutEngine } from './sprout/engine.ts';
 import { connectPostgres } from './db/postgres.ts';
 import { databasePassword } from './db/auth.ts';
 import { migrate } from './db/migrate.ts';
@@ -43,6 +44,8 @@ const HELP = `vantage-hub <command>
   web       Serve the hub (adds an in-process worker when WORKER_EMBEDDED=true; it
             stalls requests while it renders, so run worker beside it instead)
   worker    Run the render, connector, publication, and maintenance worker
+  engine    Run Sprout's sessions: SPROUT_SLOTS of them at once, each a Claude
+            Code process (web runs them itself only when SPROUT_EMBEDDED=true)
   migrate   Apply pending database migrations and exit
   restore <dump>
             Load a nightly dump (.sql or .sql.gz) into an empty database, count
@@ -52,7 +55,8 @@ const HELP = `vantage-hub <command>
             every one, and print what it found and queued; the worker pushes it
 `;
 
-async function buildContext(config: Config, log: Logger, cmd: string): Promise<AppContext & { shutdownTelemetry: () => Promise<void> }> {
+/** Everything a command of the hub works with, as that command needs it. */
+export async function buildContext(config: Config, log: Logger, cmd: string): Promise<AppContext & { shutdownTelemetry: () => Promise<void> }> {
   const telemetry = await startTelemetry(log);
   const password = await databasePassword(config);
   const primary = connectPostgres(config.DATABASE_URL, log, { max: config.DB_POOL, password });
@@ -124,7 +128,7 @@ export async function main(argv: string[]): Promise<number> {
   }
   const ctx = await buildContext(config, log, cmd === 'restore' ? 'migrate' : cmd);
   // A process that serves or works says how it is each minute; what it noted is stored before it stops.
-  if (cmd === 'web' || cmd === 'worker') sampleProcess(ctx.load.ledger, cmd);
+  if (cmd === 'web' || cmd === 'worker' || cmd === 'engine') sampleProcess(ctx.load.ledger, cmd);
   const stops: (() => Promise<void>)[] = [ctx.shutdownTelemetry, () => ctx.db.close(), ...(ctx.dbRead !== ctx.db ? [() => ctx.dbRead.close()] : []), () => ctx.render.close(), () => ctx.load.ledger.flush()];
   const shutdown = async (signal: string): Promise<void> => {
     log.info('hub.shutdown.start', { signal });
@@ -197,6 +201,14 @@ export async function main(argv: string[]): Promise<number> {
       stops.push(() => worker.stop());
       return await new Promise<number>(() => undefined);
     }
+    case 'engine': {
+      // Sprout's sessions run here, apart from the pages people read (VAN-5033).
+      const engine = createSproutEngine(ctx);
+      observeSprout(ctx.db, engine.load);
+      await engine.start();
+      stops.push(() => engine.stop());
+      return await new Promise<number>(() => undefined);
+    }
     case 'web': {
       const oidc = config.AUTH_MODE === 'oidc' ? await createOidcProvider(config, log) : undefined;
       // Each commit keeps its broker event only while a broker is set (VAN-6002).
@@ -210,8 +222,9 @@ export async function main(argv: string[]): Promise<number> {
       log.info('hub.index', { target: config.INDEX_TARGET ?? null });
       const lifecycle: Lifecycle = { draining: false };
       const live = createLive(ctx.db, log);
-      // Sprout runs in the web copies, beside the people it answers (ORC-0063).
+      // A web copy holds the engine's front; it runs sessions itself only where one process is the whole hub.
       const sprout = sproutParts(ctx);
+      if (config.SPROUT_EMBEDDED) observeSprout(ctx.db, sprout.engine.load);
       await sprout.engine.start();
       const app = createHubApp(ctx, { oidc, live, lifecycle, sprout });
       if (config.WORKER_EMBEDDED) {

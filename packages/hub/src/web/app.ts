@@ -25,7 +25,7 @@ import { PRESENCE_CHANNEL_PREFIX } from '../presence.ts';
 import { KIND_CHANNEL_PREFIX, PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import type { OidcProvider } from '../auth/oidc.ts';
 import { HUB_VERSION } from '../version.ts';
-import { createSproutEngine, type SproutEngine } from '../sprout/engine.ts';
+import { createSproutEngine, engineFront, type SproutEngine } from '../sprout/engine.ts';
 import { sproutRoutes } from '../sprout/routes.ts';
 import { CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from '../sprout/store.ts';
 
@@ -52,7 +52,7 @@ export interface SproutParts {
 }
 
 export function sproutParts(ctx: AppContext): SproutParts {
-  return { engine: createSproutEngine(ctx), conversations: createLive(ctx.db, ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(ctx.db, ctx.log, SPROUT_PERSON_PREFIX) };
+  return { engine: ctx.config.SPROUT_EMBEDDED ? createSproutEngine(ctx) : engineFront(ctx), conversations: createLive(ctx.db, ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(ctx.db, ctx.log, SPROUT_PERSON_PREFIX) };
 }
 
 export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<HubEnv> {

@@ -18,7 +18,7 @@ const CONFIGURED = { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token
 function recorder(): SproutEngine & { readonly woken: string[]; readonly controls: { id: string; c: Control }[] } {
   const woken: string[] = [];
   const controls: { id: string; c: Control }[] = [];
-  return { woken, controls, wake: async (id) => void woken.push(id), control: async (id, c) => void controls.push({ id, c }), start: async () => undefined, stop: async () => undefined, size: () => 0 };
+  return { woken, controls, wake: async (id) => void woken.push(id), control: async (id, c) => void controls.push({ id, c }), start: async () => undefined, stop: async () => undefined, size: () => 0, load: () => ({ working: 0, warm: 0, slots: 0 }) };
 }
 
 async function hub(env: Record<string, string> = CONFIGURED) {

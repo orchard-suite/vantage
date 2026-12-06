@@ -1,7 +1,10 @@
-{{- /* Disruption budgets: web, and the worker or each lane (VAN-4002). A lane whose floor is one pod gets none, since it would block every node drain. */ -}}
+{{- /* Disruption budgets: web, Sprout's engine, and the worker or each lane (VAN-4002). A tier whose floor is one pod gets none, since it would block every node drain. */ -}}
 {{- $budgets := list }}
 {{- if .Values.web.podDisruptionBudget }}
 {{- $budgets = append $budgets (dict "component" "web" "budget" .Values.web.podDisruptionBudget) }}
+{{- end }}
+{{- if and (include "vantage.engine" .) .Values.engine.podDisruptionBudget (gt (int .Values.engine.replicas) 1) }}
+{{- $budgets = append $budgets (dict "component" "engine" "budget" .Values.engine.podDisruptionBudget) }}
 {{- end }}
 {{- if not .Values.worker.lanes }}
 {{- if .Values.worker.podDisruptionBudget }}

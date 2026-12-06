@@ -19,9 +19,16 @@ export interface ThreadNowLines {
   readonly attention: NowLine | null;
   /** Work that runs behind the conversation, whether or not a turn is running. */
   readonly work: NowLine | null;
+  /** A message that waits in line for its turn to start, and why. */
+  readonly line: NowLine | null;
 }
 
-const NOTHING: ThreadNowLines = { attention: null, work: null };
+const NOTHING: ThreadNowLines = { attention: null, work: null, line: null };
+
+const WAITS: Readonly<Record<'slots' | 'person', NowLine>> = {
+  slots: { id: 'line:slots', title: 'Sprout is busy', description: 'Your message is in line and starts when a place opens.' },
+  person: { id: 'line:person', title: 'Your other conversations are running', description: 'This one starts when one of them ends.' },
+};
 
 export function deriveThreadNow(conversation: Conversation | undefined): ThreadNowLines {
   if (!conversation) return NOTHING;
@@ -29,7 +36,9 @@ export function deriveThreadNow(conversation: Conversation | undefined): ThreadN
   const held = conversation.entries.filter((entry) => entry.kind === 'act' && entry.settled === undefined).length;
   const running = conversation.tasks.filter((task) => task.background && task.ended === undefined);
   const newest = running[running.length - 1];
+  const waits = conversation.queue.find((queued) => queued.waits !== undefined)?.waits;
   return {
+    line: waits === undefined ? null : WAITS[waits],
     attention: asked ? { id: 'attention:ask', title: 'Sprout is waiting for your answer' } : held > 0 ? { id: 'attention:act', title: held === 1 ? 'One act waits for your Send' : `${held} acts wait for your Send` } : null,
     work: newest === undefined ? null : running.length === 1 ? { id: 'background-work', title: `Running · ${newest.description}` } : { id: 'background-work', title: `${running.length} tasks running in the background`, description: newest.description },
   };

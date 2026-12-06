@@ -115,6 +115,10 @@ app.kubernetes.io/component: {{ .component }}
   value: {{ .Values.database.pool | quote }}
 - name: WORKER_EMBEDDED
   value: "false"
+- name: SPROUT_EMBEDDED
+  value: "false"
+- name: SPROUT_PERSON_SESSIONS
+  value: {{ .Values.engine.personSessions | int | quote }}
 {{- with .Values.ai.baseUrl }}
 - name: AI_BASE_URL
   value: {{ . | quote }}
@@ -243,6 +247,14 @@ release working, because its pods serve until the rollout replaces them.
     limits: { memory: 512Mi }
   volumeMounts:
     {{- include "vantage.mounts" . | nindent 4 }}
+{{- end -}}
+
+{{/*
+Whether Sprout's engine deploys (VAN-5033): the hub has a model credential,
+so Sprout can run, and the engine has pods. Empty when not.
+*/}}
+{{- define "vantage.engine" -}}
+{{- if and (or .Values.ai.baseUrl .Values.ai.keySecret.name) (gt (int .Values.engine.replicas) 0) }}true{{ end }}
 {{- end -}}
 
 {{/* Spread a tier across nodes, so one node going down never takes all of it. */}}

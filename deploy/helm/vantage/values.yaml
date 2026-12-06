@@ -104,6 +104,34 @@ web:
   podLabels: {}
   extraEnv: []
 
+# Sprout's engine (VAN-5033): the pods that hold Sprout's Claude Code
+# sessions, on the hub's image. It deploys once the hub has a model credential
+# (ai.baseUrl or ai.keySecret.name). Web pods hold no session, so a page never
+# waits on one.
+engine:
+  # Two, so Sprout answers through an upgrade or a lost node.
+  replicas: 2
+  # Sessions one pod holds at once, working or at rest. A turn with no free
+  # slot waits in line, and its chat says so. Size the pod's limits from this:
+  # one CPU and 1Gi for each slot, and 1Gi for the hub itself.
+  slots: 4
+  # Turns one person runs at once, across every pod; their next waits for one to end.
+  personSessions: 2
+  # One thread draws the pictures Sprout's tools ask for.
+  renderThreads: 1
+  # A stopping pod ends its turns and gives its conversations back; another pod takes what waits.
+  terminationGracePeriodSeconds: 30
+  resources:
+    requests: { cpu: 500m, memory: 1Gi }
+    limits: { cpu: "4", memory: 5Gi }
+  podDisruptionBudget: { minAvailable: 1 }
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podAnnotations: {}
+  podLabels: {}
+  extraEnv: []
+
 worker:
   # Two, so renders and source runs go on through an upgrade or a lost node.
   replicas: 2

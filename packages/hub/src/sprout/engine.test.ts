@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { testContext, testUser } from '../testing.ts';
 import type { ConversationEvent } from './contract.ts';
-import { createSproutEngine, type SproutEngine } from './engine.ts';
+import { createSproutEngine, engineFront, type SproutEngine } from './engine.ts';
 import { conversationById, createConversation, enqueue, eventsAfter } from './store.ts';
 import { done, FakeClaude, failed, TEST_SESSION, until, type Step } from './testing.ts';
 
@@ -68,5 +68,121 @@ describe('Sprout on several copies of the hub', () => {
     expect(engine.size()).toBe(1);
     await engine.stop();
     await ctx.db.close();
+  });
+
+  test('a web copy holds no session: its stop reaches the engine copy that runs the turn', async () => {
+    const ctx = await testContext({ env: CONFIGURED });
+    const { principal } = await testUser(ctx, 'ada');
+    const c = await createConversation(ctx.db, { orgId: principal.orgId, userId: principal.userId }, '');
+    const claude = new FakeClaude([
+      async ({ stopped, say }) => {
+        await stopped;
+        say(failed(0, ['interrupted']));
+      },
+    ]);
+    const engine = createSproutEngine(ctx, { start: claude.start, runner: 'a' });
+    const front = engineFront(ctx);
+    await engine.start();
+    await front.start();
+    await enqueue(ctx.db, c.id, 'one', undefined);
+    await front.wake(c.id);
+    const events = () => eventsAfter(ctx.db, c.id, 0, 100);
+    await until(events, (es) => es.some((e) => e.kind === 'turn.started'));
+    expect(front.size()).toBe(0);
+    await front.control(c.id, { kind: 'stop' });
+    expect(outcomes(await until(events, (es) => outcomes(es).length === 1))).toEqual(['stopped']);
+    await front.stop();
+    await engine.stop();
+    await ctx.db.close();
+  });
+});
+
+describe("an engine copy's slots", () => {
+  /** A hub with one engine copy whose turns each run until the test lets them end, in the order they started. */
+  async function rig(slots: number, env: Record<string, string> = {}) {
+    const ctx = await testContext({ env: { ...CONFIGURED, ...env } });
+    const gates: (() => void)[] = [];
+    const held: Step = async ({ say }) => {
+      await new Promise<void>((resolve) => gates.push(resolve));
+      say(done(0.01));
+    };
+    const claude = new FakeClaude(Array.from({ length: 12 }, () => held));
+    const engine = createSproutEngine(ctx, { start: claude.start, runner: 'a', slots });
+    await engine.start();
+    const conversation = async (subject: string): Promise<string> => {
+      const { principal } = await testUser(ctx, subject);
+      return (await createConversation(ctx.db, { orgId: principal.orgId, userId: principal.userId }, '')).id;
+    };
+    const kinds = async (id: string): Promise<string[]> => (await eventsAfter(ctx.db, id, 0, 1000)).map((e) => (e.kind === 'queue.waiting' ? `waits:${e.why}` : e.kind));
+    const count = (of: string) => (ks: string[]) => ks.filter((k) => k === of).length;
+    /** Sends a message and waits for its turn to start. */
+    const run = async (id: string, turn = 1): Promise<void> => {
+      await enqueue(ctx.db, id, 'go', undefined);
+      await until(() => kinds(id), (ks) => count('turn.started')(ks) === turn);
+    };
+    /** Lets the oldest running turn end, and waits for the conversation to say so. */
+    const end = async (id: string, turn = 1): Promise<void> => {
+      gates.shift()?.();
+      await until(() => kinds(id), (ks) => count('turn.ended')(ks) === turn);
+    };
+    const close = async (): Promise<void> => {
+      for (const g of gates.splice(0)) g();
+      await engine.stop();
+      await ctx.db.close();
+    };
+    return { ctx, claude, engine, conversation, kinds, count, run, end, close };
+  }
+
+  test('a turn with no free slot waits in line and its chat says so; it starts when a turn ends, in the slot of the session that rested longest', async () => {
+    const r = await rig(2);
+    const [ada, bob, cy, dee] = await Promise.all(['ada', 'bob', 'cy', 'dee'].map(r.conversation));
+    await r.run(ada!);
+    await r.run(bob!);
+    expect(r.engine.load()).toEqual({ working: 2, warm: 0, slots: 2 });
+
+    // Both slots work. Cy's turn waits, and after a moment Cy's chat is told why.
+    await enqueue(r.ctx.db, cy!, 'go', undefined);
+    const waited = await until(() => r.kinds(cy!), (ks) => ks.includes('waits:slots'), 6000);
+    expect(waited).not.toContain('turn.started');
+    expect(r.engine.size()).toBe(2);
+
+    // Ada's turn ends. Her session is the only one at rest, so Cy's turn takes its slot.
+    await r.end(ada!);
+    await until(() => r.kinds(cy!), (ks) => ks.includes('turn.started'));
+    expect(r.claude.closes).toBe(1);
+    expect((await conversationById(r.ctx.db, ada!))!.runner).toBeNull();
+    expect(r.engine.load()).toEqual({ working: 2, warm: 0, slots: 2 });
+
+    // Bob's turn ends, then Cy's: both sessions rest, Bob's the longer. Dee's turn takes Bob's slot.
+    await r.end(bob!);
+    await r.end(cy!);
+    await until(async () => r.engine.load(), (l) => l.warm === 2);
+    await r.run(dee!);
+    expect((await conversationById(r.ctx.db, bob!))!.runner).toBeNull();
+    expect((await conversationById(r.ctx.db, cy!))!.runner).toBe('a');
+    expect(r.engine.load()).toEqual({ working: 1, warm: 1, slots: 2 });
+
+    // A session at rest takes its own next turn without a new start.
+    const starts = r.claude.starts.length;
+    await r.run(cy!, 2);
+    expect(r.claude.starts.length).toBe(starts);
+    await r.close();
+  });
+
+  test("a person's turn past their number waits though a slot is free, and its chat says that; it starts when one of theirs ends", async () => {
+    const r = await rig(4, { SPROUT_PERSON_SESSIONS: '1' });
+    const first = await r.conversation('ada');
+    const second = await r.conversation('ada');
+    const other = await r.conversation('bob');
+    await r.run(first);
+    await enqueue(r.ctx.db, second, 'go', undefined);
+    // Bob is not held back by Ada's line.
+    await r.run(other);
+    const waited = await until(() => r.kinds(second), (ks) => ks.includes('waits:person'), 6000);
+    expect(waited).not.toContain('turn.started');
+    await r.end(first);
+    await until(() => r.kinds(second), (ks) => ks.includes('turn.started'));
+    expect(r.engine.load()).toEqual({ working: 2, warm: 1, slots: 4 });
+    await r.close();
   });
 });

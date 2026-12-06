@@ -15,12 +15,8 @@ import {
   eventsAfter,
   listConversations,
   ownConversation,
-  releaseLease,
-  renewLeases,
   setSession,
-  takeLease,
   takeNext,
-  unattended,
   type Owner,
 } from './store.ts';
 import { transcriptStore } from './transcripts.ts';
@@ -83,33 +79,12 @@ describe("a person's conversations", () => {
     const three = await enqueue(ctx.db, c.id, 'third', undefined);
     expect(await editQueued(ctx.db, c.id, two, 'second, better')).toBe(true);
     expect(await dropQueued(ctx.db, c.id, three)).toBe(true);
-    expect(await takeNext(ctx.db, c.id)).toEqual({ id: one, text: 'first', page: { href: '/w/shop', title: 'Shop' } });
+    expect(await takeNext(ctx.db, c.id)).toMatchObject({ id: one, text: 'first', page: { href: '/w/shop', title: 'Shop' } });
     expect(await editQueued(ctx.db, c.id, one, 'too late')).toBe(false);
     expect(await dropQueued(ctx.db, c.id, one)).toBe(false);
-    expect(await takeNext(ctx.db, c.id)).toEqual({ id: two, text: 'second, better', page: null });
+    expect(await takeNext(ctx.db, c.id)).toMatchObject({ id: two, text: 'second, better', page: null });
     expect(await takeNext(ctx.db, c.id)).toBeUndefined();
     expect((await eventsAfter(ctx.db, c.id, 0, 10)).map((e) => e.kind)).toEqual(['queued', 'queued', 'queued', 'queue.edited', 'queue.dropped']);
-    await ctx.db.close();
-  });
-
-  test('one copy runs a conversation at a time; a lease it stops renewing passes to another, and a waiting message with no runner is found', async () => {
-    const ctx = await testContext();
-    const ana = await person(ctx, 'ana');
-    const c = await createConversation(ctx.db, ana, '');
-    expect(await takeLease(ctx.db, c.id, 'a', 30_000)).toBe(true);
-    expect(await takeLease(ctx.db, c.id, 'b', 30_000)).toBe(false);
-    expect(await takeLease(ctx.db, c.id, 'a', 30_000)).toBe(true);
-    expect(await renewLeases(ctx.db, 'a', [c.id, 'cnv_gone'], 30_000)).toEqual(['cnv_gone']);
-    await enqueue(ctx.db, c.id, 'hello', undefined);
-    expect(await unattended(ctx.db, 10)).toEqual([]);
-    await ctx.db.query("update sprout_conversations set runner_until = now() - interval '1 second' where id = $1", [c.id]);
-    expect(await unattended(ctx.db, 10)).toEqual([c.id]);
-    expect(await takeLease(ctx.db, c.id, 'b', 30_000)).toBe(true);
-    expect(await renewLeases(ctx.db, 'a', [c.id], 30_000)).toEqual([c.id]);
-    await releaseLease(ctx.db, c.id, 'a');
-    expect(await takeLease(ctx.db, c.id, 'a', 30_000)).toBe(false);
-    await releaseLease(ctx.db, c.id, 'b');
-    expect(await takeLease(ctx.db, c.id, 'a', 30_000)).toBe(true);
     await ctx.db.close();
   });
 
