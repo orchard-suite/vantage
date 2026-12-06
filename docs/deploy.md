@@ -956,7 +956,15 @@ sent on them.
 ## Telemetry
 
 With `OTEL_EXPORTER_OTLP_ENDPOINT` set the hub exports spans and metrics.
-Every request is a span named by its route pattern. What the load ledger
+Each process is an instance of its own: `service.instance.id` is its host's
+name, which in a cluster is the pod's, so a metrics store keeps one series
+for each pod and two pods never write over each other. A dashboard adds a
+counter up across instances. For a gauge each process reports for itself
+(the engine's sessions and free slots), it adds up only the instances that
+reported in the last minute or two, because a pod that is gone leaves its
+last value behind for as long as the store looks back.
+`OTEL_RESOURCE_ATTRIBUTES` names another instance where two processes
+share a host. Every request is a span named by its route pattern. What the load ledger
 times reaches the metrics by the minute (VAN-6005), each in seconds:
 
 | Metric | By |
