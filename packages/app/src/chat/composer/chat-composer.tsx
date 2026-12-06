@@ -8,7 +8,7 @@
  * that says so stands in the box's place.
  */
 import { useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, type Ref } from 'react';
-import { trimMessageText, type ConversationMode } from '../../../../hub/src/sprout/contract.ts';
+import { trimMessageText, type Answer, type ConversationMode, type Question } from '../../../../hub/src/sprout/contract.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { openTurn, type Conversation } from '../state/conversation.ts';
 import { LockIcon, WarningIcon } from '../ui/icons.tsx';
@@ -16,7 +16,10 @@ import { ComposerBannerStack, type ComposerBannerStackItem } from './banner.tsx'
 import { alternateModifierHeld, resolveComposerDispatchMode } from './dispatch.ts';
 import { composerDrafts, useComposerDraft, type DraftStore } from './draft-store.ts';
 import { ConversationModeToggle } from './mode.tsx';
+import { derivePendingUserInputProgress, pendingQuestions, sproutAnswer } from './pending-questions.ts';
+import { setPendingUserInputCustomAnswer, togglePendingUserInputOptionSelection, type PendingUserInputDraftAnswer } from './pending-user-input.ts';
 import { ComposerPrimaryActions } from './primary-actions.tsx';
+import { QuestionPanel } from './question-panel.tsx';
 import { PromptEditor, type PageScrollKeys, type PromptCommandKey, type PromptEditorHandle } from './prompt-editor.tsx';
 import { buildComposerPromptHistoryEntries, stepComposerPromptHistory, type ComposerPromptHistoryPosition } from './prompt-history.ts';
 import { ReadOnlyComposerBar, ReadOnlyComposerLead, ReadOnlyComposerStatus } from './read-only-bar.tsx';
@@ -57,13 +60,25 @@ export interface ChatComposerProps {
   readonly notices?: readonly ComposerBannerStackItem[];
   /** Goes on with the last turn, which the hub cut short; offered from an empty box when present. */
   readonly onResume?: (() => void) | undefined;
+  /** The questions Sprout waits on: a card above the box shows them, and the box takes the person's own answer. */
+  readonly question?: { readonly ask: string; readonly questions: readonly Question[] } | undefined;
+  /** Sends the answers; the card stays, disabled, until the hub has them. */
+  readonly onAnswer?: (ask: string, answer: Answer) => Promise<unknown>;
+  /** Sprout waits on a yes to its plan: words in the box go back as the change asked for. */
+  readonly planChanges?: boolean;
+}
+
+interface QuestionDrafts {
+  readonly ask: string;
+  readonly index: number;
+  readonly answers: Record<string, PendingUserInputDraftAnswer>;
 }
 
 export const NOT_CONFIGURED = 'Sprout has no model to talk to yet';
 const NO_NOTICES: readonly ComposerBannerStackItem[] = [];
 const NOT_CONFIGURED_STATUS = 'Whoever runs this hub can set one up.';
 
-export function ChatComposer({ ref, draftKey, conversation, configured, roomy, mode, onMode, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, editingQueued = false, onSteerQueued, onEditLatestQueued, notices: given = NO_NOTICES, onResume }: ChatComposerProps) {
+export function ChatComposer({ ref, draftKey, conversation, configured, roomy, mode, onMode, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, editingQueued = false, onSteerQueued, onEditLatestQueued, notices: given = NO_NOTICES, onResume, question, onAnswer, planChanges = false }: ChatComposerProps) {
   const prompt = useComposerDraft(draftKey, drafts).prompt;
   const editor = useRef<PromptEditorHandle>(null);
   useImperativeHandle(ref, () => ({ focus: () => editor.current?.focus() }), []);
@@ -78,7 +93,42 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
   const entries = useMemo(() => buildComposerPromptHistoryEntries((conversation?.entries ?? []).flatMap((e) => (e.kind === 'message' && !e.resumes ? [{ id: e.id, text: e.text }] : []))), [conversation?.entries]);
   const hasSendableContent = prompt.trim().length > 0;
 
+  // The questions Sprout waits on, and the person's answers so far, kept while the card is open.
+  const questions = useMemo(() => (question ? pendingQuestions(question.questions) : []), [question]);
+  const [held, setQuestionDrafts] = useState<QuestionDrafts | null>(null);
+  const [responding, setResponding] = useState<string | null>(null);
+  const asked = question && held?.ask === question.ask ? held : question ? { ask: question.ask, index: 0, answers: {} } : null;
+  const progress = asked ? derivePendingUserInputProgress(questions, asked.answers, asked.index) : null;
+  const answering = asked !== null && progress?.activeQuestion !== null && progress !== null;
+  const isResponding = asked !== null && responding === asked.ask;
+  const setAnswers = (f: (answers: Record<string, PendingUserInputDraftAnswer>) => Record<string, PendingUserInputDraftAnswer>, index?: number): void => {
+    if (!asked) return;
+    setQuestionDrafts({ ask: asked.ask, index: index ?? asked.index, answers: f(asked.answers) });
+  };
+  const toggleOption = (questionId: string, value: string): boolean => {
+    const q = questions.find((x) => x.id === questionId);
+    if (!q || isResponding) return false;
+    setAnswers((a) => ({ ...a, [questionId]: togglePendingUserInputOptionSelection(q, a[questionId], value) }));
+    return true;
+  };
+  const advanceQuestion = useStableCallback((): void => {
+    if (!asked || !progress || isResponding) return;
+    if (!progress.isLastQuestion) {
+      if (progress.canAdvance) setQuestionDrafts({ ...asked, index: progress.questionIndex + 1 });
+      return;
+    }
+    const answer = sproutAnswer(questions, asked.answers);
+    if (!answer || !onAnswer) return;
+    setResponding(asked.ask);
+    void onAnswer(asked.ask, answer).finally(() => setResponding((r) => (r === asked.ask ? null : r)));
+  });
+
   const submit = useStableCallback((alternate: boolean, event?: { preventDefault: () => void }): void => {
+    if (answering) {
+      event?.preventDefault();
+      advanceQuestion();
+      return;
+    }
     if (!configured || !hasSendableContent) return;
     const now = resolveComposerDispatchMode({ running, alternateModifier: alternate }) === 'now';
     const result = submitComposerDraft({ prompt, submissionTarget: 'turn', event, onSend: () => onSend(trimMessageText(prompt), now) });
@@ -102,6 +152,11 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
   };
 
   const commandKey = (key: PromptCommandKey, event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
+    if (key === 'enter' && answering) {
+      if (event.shiftKey || event.repeat) return event.shiftKey ? false : true;
+      advanceQuestion();
+      return true;
+    }
     if (key === 'enter') {
       if (event.shiftKey) return (event.metaKey || event.ctrlKey) && onSteerQueued !== undefined && onSteerQueued(event.repeat);
       // An empty box has nothing to send: Enter does what Resume does.
@@ -116,7 +171,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
       return true;
     }
     if (key === 'arrow-up' && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) return editor.current?.readSnapshot().cursor === 0 && onEditLatestQueued !== undefined && onEditLatestQueued(event.repeat);
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || answering) return false;
     const edge = key === 'arrow-up' ? 'start' : 'end';
     if (editingQueued || !editor.current?.isCaretOnVisualEdge(edge)) return false;
     return walk(key === 'arrow-up' ? 'backward' : 'forward');
@@ -147,14 +202,18 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
 
   return (
     <div className="pb-[calc(env(safe-area-inset-bottom)+0.75rem)]" data-chat-message-box="true">
-      <ComposerBannerStack items={notices} />
+      {answering && asked ? <QuestionPanel questions={questions} answers={asked.answers} questionIndex={asked.index} responding={isResponding} onToggleOption={toggleOption} onAdvance={advanceQuestion} /> : <ComposerBannerStack items={notices} />}
       <div className="relative flex flex-col gap-2 rounded-xl border border-line2 bg-raise p-2 shadow-2 focus-within:border-accent">
         <PromptEditor
           ref={editor}
-          value={prompt}
-          onChange={(value) => drafts.setPrompt(draftKey, value)}
+          value={answering ? (progress?.customAnswer ?? '') : prompt}
+          onChange={(value) => {
+            const q = progress?.activeQuestion;
+            if (answering && q) setAnswers((a) => ({ ...a, [q.id]: setPendingUserInputCustomAnswer(q, a[q.id], value) }));
+            else drafts.setPrompt(draftKey, value);
+          }}
           onCommandKeyDown={commandKey}
-          placeholder={running ? 'Ask a follow-up' : 'Ask Sprout anything'}
+          placeholder={answering ? 'Type your own answer, or pick a choice above' : planChanges ? 'Say what to change in the plan' : running ? 'Ask a follow-up' : 'Ask Sprout anything'}
           roomy={roomy}
           pageKeys={pageKeys}
         />
@@ -167,6 +226,9 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
               canInterrupt={running}
               runId={turn}
               isEditingQueuedMessage={editingQueued}
+              pendingAction={answering && progress ? { questionIndex: progress.questionIndex, isLastQuestion: progress.isLastQuestion, canAdvance: progress.canAdvance, isComplete: progress.isComplete, isResponding } : null}
+              onPreviousPendingQuestion={() => asked && setQuestionDrafts({ ...asked, index: Math.max(0, asked.index - 1) })}
+              planChanges={planChanges}
               canResume={onResume !== undefined}
               {...(onResume ? { onResume } : {})}
               isSendBusy={false}

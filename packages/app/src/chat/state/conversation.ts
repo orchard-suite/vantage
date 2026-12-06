@@ -172,12 +172,19 @@ export function lastLimit(c: Conversation): TurnLimit | undefined {
   return c.turns[c.turns.length - 1]?.ended?.limit;
 }
 
-/** Why the last turn failed, in the hub's words, while nothing came after it. */
 /** Whether Resume can go on with the last turn: the hub cut it short, and nothing came after it. */
 export function canResume(c: Conversation | undefined): boolean {
   return c !== undefined && c.state !== 'working' && c.queue.length === 0 && c.turns[c.turns.length - 1]?.ended?.resumable === true;
 }
 
+/** What Sprout waits on the person for now: its last ask, while unanswered and the conversation waits. */
+export function openAsk(c: Conversation | undefined): EntryOf<'ask'> | undefined {
+  if (c?.state !== 'waiting') return undefined;
+  const last = c.entries.findLast((e): e is EntryOf<'ask'> => e.kind === 'ask');
+  return last && last.answer === undefined ? last : undefined;
+}
+
+/** Why the last turn failed, in the hub's words, while nothing came after it. */
 export function lastFailure(c: Conversation): string | undefined {
   const last = c.turns[c.turns.length - 1];
   return last?.ended?.outcome === 'failed' ? (last.ended.error ?? 'Sprout could not finish its answer.') : undefined;

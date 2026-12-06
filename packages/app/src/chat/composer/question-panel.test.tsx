@@ -1,0 +1,95 @@
+// upstream: t3code asks.questions@93fe0b6f6c4544437916a8a9c025bf601ca6a4d4
+import { withDom } from '../../testing/dom.ts';
+import { afterEach, expect, jest, test } from 'bun:test';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import type { Answer, Question } from '../../../../hub/src/sprout/contract.ts';
+import type { Conversation } from '../state/conversation.ts';
+import { page } from '../testing/page.ts';
+import { ChatComposer } from './chat-composer.tsx';
+import { createDraftStore } from './draft-store.ts';
+
+withDom();
+
+afterEach(() => {
+  cleanup();
+  jest.useRealTimers();
+});
+
+const conversation: Conversation = { seq: 1, title: '', state: 'waiting', model: 'harbor-large', mode: 'default', entries: [], turns: [], queue: [], todos: [], tasks: [] };
+
+const shop: Question = { question: 'Which shop?', header: 'Shop', options: [{ label: 'North', description: 'The north shop' }, { label: 'South', description: 'The south shop' }], multiSelect: false };
+const dock: Question = { question: 'Which dock?', header: 'Dock', options: [{ label: 'East', description: 'The east dock' }], multiSelect: false };
+
+function mount(questions: Question[], extra?: React.ReactNode) {
+  const answers: [string, Answer][] = [];
+  render(
+    <>
+      {extra}
+      <ChatComposer
+        draftKey="c1"
+        conversation={conversation}
+        configured
+        roomy={false}
+        mode="default"
+        onMode={() => undefined}
+        onSend={() => true}
+        onStop={() => undefined}
+        onForceStop={async () => undefined}
+        drafts={createDraftStore()}
+        editingQueued={false}
+        onSteerQueued={() => false}
+        onEditLatestQueued={() => false}
+        question={{ ask: 'ask_1', questions }}
+        onAnswer={async (ask, answer) => void answers.push([ask, answer])}
+      />
+    </>,
+  );
+  return answers;
+}
+
+const box = (): HTMLTextAreaElement => page().getByRole('textbox', { name: 'Message Sprout' }) as HTMLTextAreaElement;
+const later = (ms: number): void => void act(() => void jest.advanceTimersByTime(ms));
+
+test('a single choice moves on by itself, and the last question sends the answers by their text', () => {
+  jest.useFakeTimers();
+  const answers = mount([shop, dock]);
+  fireEvent.click(page().getByRole('button', { name: /North/ }));
+  later(250);
+  expect(page().getByText('Which dock?')).toBeTruthy();
+  fireEvent.click(page().getByRole('button', { name: /East/ }));
+  later(250);
+  expect(answers).toEqual([['ask_1', { answers: { 'Which shop?': 'North', 'Which dock?': 'East' } }]]);
+});
+
+test('a digit picks its choice, unless the focus is in a dialog', () => {
+  jest.useFakeTimers();
+  const answers = mount(
+    [shop],
+    <div role="dialog">
+      <button type="button" aria-label="Focused" />
+    </div>,
+  );
+  const focused = page().getByRole('button', { name: 'Focused' });
+  focused.focus();
+  fireEvent.keyDown(focused, { key: '2' });
+  later(250);
+  expect(answers).toEqual([]);
+  fireEvent.keyDown(document.body, { key: '2' });
+  later(250);
+  expect(answers).toEqual([['ask_1', { answers: { 'Which shop?': 'South' } }]]);
+});
+
+test('Enter stays on a question with no answer, and words in the box are an answer of their own', () => {
+  const answers = mount([shop, dock]);
+  fireEvent.keyDown(box(), { key: 'Enter' });
+  expect(page().getByText('Which shop?')).toBeTruthy();
+  fireEvent.change(box(), { target: { value: 'The old shop' } });
+  fireEvent.keyDown(box(), { key: 'Enter' });
+  expect(page().getByText('Which dock?')).toBeTruthy();
+  fireEvent.click(page().getByRole('button', { name: 'Previous' }));
+  expect(box().value).toBe('The old shop');
+  fireEvent.keyDown(box(), { key: 'Enter' });
+  fireEvent.change(box(), { target: { value: 'Any dock' } });
+  fireEvent.click(page().getByRole('button', { name: 'Submit answers' }));
+  expect(answers).toEqual([['ask_1', { answers: { 'Which shop?': 'The old shop', 'Which dock?': 'Any dock' } }]]);
+});

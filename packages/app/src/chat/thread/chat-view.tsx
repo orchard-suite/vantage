@@ -12,14 +12,14 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { ConversationMode, ConversationSummary, Send } from '../../../../hub/src/sprout/contract.ts';
+import type { Answer, ConversationMode, ConversationSummary, Send } from '../../../../hub/src/sprout/contract.ts';
 import { layoutMotion } from '../lib/layout-motion.ts';
 import { observeResize } from '../lib/observe-resize.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { ThreadActivityAnnouncer } from '../announce/thread-activity-announcer.tsx';
 import { threadActivitySnapshot } from '../announce/thread-activity-announcement.ts';
 import { deleteConversation, renameConversation, sendOn, startConversation } from '../state/api.ts';
-import { canResume, type Queued } from '../state/conversation.ts';
+import { canResume, openAsk, type Queued } from '../state/conversation.ts';
 import { conversations, useConversation, type Conversations } from '../state/store.ts';
 import { MessagesTimeline, type MessagesTimelineHandle } from '../timeline/messages-timeline.tsx';
 import { forgetTimelinePosition } from '../timeline/timeline-scroll-anchoring.ts';
@@ -31,6 +31,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '
 import { toastManager } from '../ui/toast.tsx';
 import { ChatComposer, type ChatComposerHandle } from '../composer/chat-composer.tsx';
 import { composerDrafts, type DraftStore } from '../composer/draft-store.ts';
+import { planApprovalBannerItem } from '../composer/plan-approval.tsx';
 import { freshSessionArms, freshSessionBannerItem, isClearComposerCommand, useFreshSessionArmed, type FreshSessionArms } from '../composer/fresh-session.ts';
 import type { PageScrollKeys } from '../composer/prompt-editor.tsx';
 import { queuedEdits as sharedQueuedEdits, useQueuedEdit, type QueuedEdits } from '../composer/queued-edit.ts';
@@ -185,8 +186,28 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
     focus: () => box.current?.focus(),
   });
 
+  // What Sprout waits on: questions the box answers, or a plan that waits for a yes.
+  const waitingOn = openAsk(conversation);
+  const question = useMemo(() => (waitingOn?.body.kind === 'question' ? { ask: waitingOn.id, questions: waitingOn.body.questions } : undefined), [waitingOn]);
+  const planAsk = waitingOn?.body.kind === 'plan' ? waitingOn.id : undefined;
+  const [approving, setApproving] = useState<string | null>(null);
+  const answer = useStableCallback((ask: string, given: Answer): Promise<unknown> =>
+    shown === null ? Promise.resolve() : api.send(shown, { type: 'answer', ask, answer: given }).catch((error: unknown) => toastManager.add({ type: 'error', title: 'Sprout did not get the answer', description: words(error) })),
+  );
+  const approvePlan = useStableCallback((): void => {
+    if (planAsk === undefined) return;
+    setApproving(planAsk);
+    void answer(planAsk, { allow: true }).finally(() => setApproving((a) => (a === planAsk ? null : a)));
+  });
+
   const send = useStableCallback((said: string, now: boolean): boolean => {
     if (!said || !configured) return false;
+    // Words sent while a plan waits for a yes go back as the change asked for.
+    if (planAsk !== undefined && queued.editingId === null) {
+      void answer(planAsk, { allow: false, note: said });
+      drafts.clear(key);
+      return true;
+    }
     // With a queued message open, a send saves the words over it.
     if (queued.editingId !== null) {
       void queued.save(said, now && isWorking);
@@ -283,7 +304,11 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   });
 
   const keepSession = useStableCallback(() => freshArms.disarm(key));
-  const notices = useMemo(() => (freshArmed && queued.editingId === null ? [freshSessionBannerItem(keepSession)] : undefined), [freshArmed, queued.editingId, keepSession]);
+  const notices = useMemo(() => {
+    if (queued.editingId !== null) return undefined;
+    const all = [...(planAsk !== undefined ? [planApprovalBannerItem(approvePlan, approving === planAsk)] : []), ...(freshArmed ? [freshSessionBannerItem(keepSession)] : [])];
+    return all.length > 0 ? all : undefined;
+  }, [freshArmed, queued.editingId, keepSession, planAsk, approvePlan, approving]);
 
   const sendQueuedNow = useStableCallback((id: string) => queueAct('queue.now', id));
   const removeQueued = useStableCallback((id: string) => queueAct('queue.drop', id));
@@ -386,6 +411,9 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
                       onEditLatestQueued={(repeat) => queueControl.current?.editLatest(repeat) ?? false}
                       {...(notices ? { notices } : {})}
                       onResume={resumable ? resume : undefined}
+                      question={question}
+                      onAnswer={answer}
+                      planChanges={planAsk !== undefined}
                     />
                   </div>
                 </div>

@@ -1671,7 +1671,14 @@ export interface IndexTarget {
   times under it), the turn ends with Resume: the button, or Enter on
   the empty box, sends the same message again with what the cut turn
   had done so far, under a "Resumed" rule, and is offered only while
-  nothing came after that turn. A message keeps its first line's indent
+  nothing came after that turn. Questions Sprout asks take the message
+  box's place as T3 Code's card: one question at a time, a choice by
+  click or by its digit, the box for an answer of the person's own, and
+  Previous, Next question, and Submit; a single choice moves on by
+  itself. A plan Sprout proposes shows as its card, with Copy and
+  Download, and waits under an "Approve plan" notice: words sent from
+  the box ask for a change, and the conversation keeps each answer
+  beside the question or plan it answered. A message keeps its first line's indent
   when it has several lines. A
   screen reader hears how a turn stands ("Working", "Needs your input",
   "Done", "Failed", "Stopped"); the conversation itself is a named region

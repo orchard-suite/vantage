@@ -107,7 +107,11 @@ export class FakeClaude {
   /** Set to make the next start fail. */
   failStart: string | undefined;
 
-  constructor(private readonly steps: Step[]) {}
+  /** `play`: the step for a message the script has no step left for, chosen by its words. */
+  constructor(
+    private readonly steps: Step[],
+    private readonly play?: (text: string) => Step,
+  ) {}
 
   /** More steps, for turns the test sends later. */
   then(...steps: Step[]): this {
@@ -128,7 +132,7 @@ export class FakeClaude {
       for await (const m of input) {
         this.received.push(textOf(m));
         out.push(init(o.model ?? TEST_MODEL));
-        const step = this.steps.shift();
+        const step = this.steps.shift() ?? this.play?.(textOf(m));
         if (!step) break;
         ac = new AbortController();
         const stopped = new Promise<void>((resolve) => (interrupt = resolve));
