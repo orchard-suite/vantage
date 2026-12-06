@@ -18,11 +18,12 @@ export type TickEvidence = { readonly commit: string } | { readonly check: strin
 
 export const EVIDENCE_KINDS = ['commit', 'check', 'note'] as const;
 
-/** A criterion someone ticked: its words when they did, what met it, and when. */
+/** A criterion someone ticked: its words when they did, what met it, and when; and the run whose end ticked it, when one did. */
 export interface Tick {
   readonly text: string;
   readonly evidence: TickEvidence;
   readonly at: string;
+  readonly run?: string;
 }
 
 export interface Criterion {
@@ -114,13 +115,24 @@ export function criteriaText(key: string, list: readonly Criterion[]): string {
   return [`${key} criteria: ${met} of ${list.length} met`, ...list.map((c) => `${c.n}. [${c.tick ? 'x' : ' '}] ${c.text}${c.tick ? `; ${evidenceText(c.tick.evidence)}, ${dayOf(c.tick.at)}` : ''}`)].join('\n');
 }
 
-/** The ticks a run's end brings: each line of its evidence that names an open criterion and carries proof meets it, with that proof as its check. */
-export function runTicks(body: string, ticks: readonly Tick[], evidence: RunEnd['evidence']): Extract<EventData, { type: 'ticked' }>[] {
-  const open = new Set(criteriaOf(body, ticks).filter((c) => !c.tick).map((c) => c.text));
-  const out = new Map<string, Extract<EventData, { type: 'ticked' }>>();
+/**
+ * What a run's end does to the criteria its evidence names. A line with
+ * proof meets a criterion that is open, or that a run ticked before, with
+ * this run's proof; a line with none opens again a criterion a run ticked.
+ * A tick a person made stays: a run's account rewrites only runs' ticks.
+ */
+export function runTicks(body: string, ticks: readonly Tick[], evidence: RunEnd['evidence'], run: string): Extract<EventData, { type: 'ticked' } | { type: 'unticked' }>[] {
+  const now = new Map(criteriaOf(body, ticks).map((c) => [c.text, c.tick]));
+  const out = new Map<string, Extract<EventData, { type: 'ticked' } | { type: 'unticked' }>>();
   for (const e of evidence ?? []) {
     const text = criterionText(e.line);
-    if (e.proof.length && open.has(text)) out.set(text, { type: 'ticked', text, evidence: { check: e.proof.join(', ').slice(0, EVIDENCE_MAX) } });
+    const tick = now.get(text);
+    if (tick === undefined || (tick && !tick.run)) continue;
+    const check = e.proof.join(', ').slice(0, EVIDENCE_MAX);
+    if (e.proof.length) {
+      if (!tick || !('check' in tick.evidence) || tick.evidence.check !== check) out.set(text, { type: 'ticked', text, evidence: { check }, run });
+    }
+    else if (tick) out.set(text, { type: 'unticked', text, note: `run ${run} did not prove it` });
   }
   return [...out.values()];
 }

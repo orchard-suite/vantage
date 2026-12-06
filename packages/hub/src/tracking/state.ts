@@ -252,7 +252,7 @@ export type EventData =
   /** A verdict that an approved item still holds on what moved under it (VAN-3111): the versions it judged, which no longer make it stale. */
   | { readonly type: 'rechecked'; readonly judged: Judged; readonly note?: string }
   /** A criterion of its Done when met, by its words, with what met it; and one opened again, with why (VAN-0007). */
-  | { readonly type: 'ticked'; readonly text: string; readonly evidence: TickEvidence }
+  | { readonly type: 'ticked'; readonly text: string; readonly evidence: TickEvidence; readonly run?: string }
   | { readonly type: 'unticked'; readonly text: string; readonly note?: string }
   /** Its kind moved onto another lifecycle (VAN-3071): the state it stood in is no longer drawn, and the kind's restate map put it here; or the state it stands in changed class, and `from` and `to` are the same (VAN-3079). No gate is passed; the save of the kind is the act. */
   | { readonly type: 'restated'; readonly from: string; readonly to: string; readonly class: StateClass; readonly version: string }
@@ -481,7 +481,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, labels };
     }
     case 'ticked':
-      return { ...s, ticks: ticked(before.ticks, d.text, { text: d.text, evidence: d.evidence, at: e.at }) };
+      return { ...s, ticks: ticked(before.ticks, d.text, { text: d.text, evidence: d.evidence, at: e.at, ...(d.run ? { run: d.run } : {}) }) };
     case 'unticked':
       return { ...s, ticks: ticked(before.ticks, d.text, null), notes: before.notes + (d.note ? 1 : 0) };
     case 'rechecked':

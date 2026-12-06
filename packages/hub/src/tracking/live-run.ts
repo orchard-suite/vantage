@@ -50,6 +50,14 @@ export const RunReportSchema = z.discriminatedUnion('event', [
 export type RunReport = z.output<typeof RunReportSchema>;
 
 /** The fields a report set, leaving out the ones it did not: an event holds only the values it set. */
+/** What a run's end did to its item's criteria, as its history line says it. */
+function tickLine(met: readonly EventData[], key: string): string {
+  const n = met.filter((m) => m.type === 'ticked').length;
+  const open = met.length - n;
+  const parts = [...(n ? [`its evidence met ${n === 1 ? 'a criterion' : `${n} criteria`}`] : []), ...(open ? [`it opened ${open === 1 ? 'a criterion' : `${open} criteria`} again that it did not prove`] : [])];
+  return parts.length ? `; ${parts.join(', and ')} (${key}#criteria)` : '';
+}
+
 function given<T extends object>(o: T): { [K in keyof T]?: Exclude<T[K], undefined> } {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as { [K in keyof T]?: Exclude<T[K], undefined> };
 }
@@ -87,8 +95,8 @@ export async function reportRun(ctx: AppContext, p: Principal, ref: string, repo
       } else {
         const { event: _event, run: _run, outcome, cost, ...rest } = report;
         data = { type: 'run-ended', run, outcome, ...given(rest), ...(cost ? { cost: { amount: cost.amount, currency: cost.currency, ...(cost.tokens !== undefined ? { tokens: cost.tokens } : {}) } } : {}) };
-        met = runTicks(body, s.ticks, rest.evidence);
-        said = `run ${run} on ${s.key} ended ${outcome}${NEEDS_SOMEONE.includes(outcome) ? `; it asks for a person${rest.retry === false ? ', and trying again will not help' : ''}` : ''}${met.length ? `; its evidence met ${met.length === 1 ? 'a criterion' : `${met.length} criteria`} (${s.key}#criteria)` : ''}`;
+        met = runTicks(body, s.ticks, rest.evidence, run);
+        said = `run ${run} on ${s.key} ended ${outcome}${NEEDS_SOMEONE.includes(outcome) ? `; it asks for a person${rest.retry === false ? ', and trying again will not help' : ''}` : ''}${tickLine(met, s.key)}`;
       }
     }
     return { events: [{ id: s.id, data }, ...met.map((m) => ({ id: s.id, data: m }))], line: said, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };

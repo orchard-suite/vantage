@@ -2392,7 +2392,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   evidence (a commit, a check, or a note); `item_rows` keeps the fold.
   A reworded line reads as open again. A person ticks on the item's
   page, an agent with the `tick` item action, and a run's end ticks each
-  line its evidence names with proof. The card counts what is met, and
+  line its evidence names with proof. A run's tick names its run, and the
+  newest run's account rewrites runs' ticks: a line it proves takes its
+  proof, and a line it names with none opens again. A tick a person made
+  stays when a run ends. The card counts what is met, and
   `#criteria` lists each with its evidence. A pass with one open (a
   check's pass, or a move into done that proof does not make) needs a
   note, and its event keeps the criteria that were open. The Desk's
