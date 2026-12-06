@@ -11,6 +11,7 @@ import { link, move, put } from './write.ts';
 import { grantStanding } from './standing-write.ts';
 import { itemPart } from '../text/items.ts';
 import { runAction } from '../mcp/item-tools.ts';
+import { createWorker } from '../worker/loop.ts';
 
 const KINDS = [
   'title: Shop plan\nkind: { prefix: PLAN, name: Shop plan, base: roadmap-item }\nviews: []\n',
@@ -131,6 +132,26 @@ describe('proposals', () => {
     const plan1 = (await findItem(t.ctx, ada.principal, 'PLAN-1')).item.id;
     expect(w.links.some((l) => l.rel === 'proof' && l.target === plan1)).toBe(true);
     expect((await history(t.ctx, await findItem(t.ctx, ada.principal, 'SHOPW-1'))).lines.join('\n')).toContain('The alert rule is live and its release shipped.');
+  });
+
+  test('a report cites a commit its item already holds by a short hash, and is refused one it does not hold (VAN-3118)', async () => {
+    const { t, ada, bot } = await seeded();
+    await put(t.ctx, ada.principal, { kind: 'SHOPW', title: 'Alert on a price change' }, 'w1');
+    await move(t.ctx, ada.principal, 'SHOPW-1', { to: 'doing' }, 'w2');
+    const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    const source = (await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop code', slug: 'shop-code', connector: 'push', clientId: 'c-git' }) })).body['id'] as string;
+    const sha = 'a'.repeat(40);
+    const commits = [{ sha, at: '2026-11-01T10:00:00Z', title: 'alert on a price change', files: [{ path: 'src/alert.ts' }], work: ['SHOPW-1'], release: { tag: 'v1.0.0', at: '2026-11-02T12:00:00Z' } }];
+    expect((await t.json(`/api/v1/connector/${source}/batches`, { method: 'POST', headers: await t.connector('c-git'), body: JSON.stringify({ partial: true, entities: [], changes: [{ repository: 'github.com/acme/shop', branch: 'main', head: sha, commits }] }) })).status).toBe(202);
+    await createWorker(t.ctx).drain();
+    const held = (await findItem(t.ctx, ada.principal, 'SHOPW-1')).item.links.find((l) => l.rel === 'proof' && l.target.startsWith('commit:'))!.target;
+    const report = (proof: string) => proposal(`  - { id: c1, do: report, item: SHOPW-1, note: The alert shipped in v1.0.0., proof: ['${proof}'] }`, 'Shipped and nobody reported it done.');
+    expect((await refusal(put(t.ctx, bot, { kind: 'PROP', title: 'Close it', body: report(`commit:github.com/acme/shop@${'b'.repeat(8)}`) }, 'p0'))).message).toContain('SHOPW-1 holds no commit github.com/acme/shop@bbbbbbbb');
+    await put(t.ctx, bot, { kind: 'PROP', title: 'Close it', body: report(`commit:github.com/acme/shop@${sha.slice(0, 8)}`) }, 'p1');
+    expect((await runAction(t.ctx, ada.principal, { item: 'PROP-1', accept: true })).line).toContain('accepted 1 of 1 change');
+    const w = (await findItem(t.ctx, ada.principal, 'SHOPW-1')).item;
+    expect(w.state).toBe('done');
+    expect(w.links.filter((l) => l.rel === 'proof' && l.target.startsWith('commit:')).map((l) => l.target)).toEqual([held]);
   });
 
   test('a report on work its accepter does not answer for is refused, and the work stays where it was', async () => {

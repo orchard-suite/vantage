@@ -3734,7 +3734,9 @@ policy.
   one away), `drop` (to the parked state its lifecycle's drop
   reaches), or `report` (VAN-3118: the item reported done, with a
   `note` that says why, required, and `proof`, each as a `proof` link
-  takes it). Accepting a report links its proof and makes the item's
+  takes it, except a commit: it names one the item already holds, as
+  `commit:<host/owner/name>@<sha>` with the full hash or its first 7
+  or more characters). Accepting a report links its proof and makes the item's
   move into done as the person who accepts, through the gate: they
   stand in for a holder nobody is, and the item is attested until its
   proof certifies it. `promote` (`criterion`, `kind`), `demote`,
@@ -4679,8 +4681,9 @@ again only when something changed.
 4. Sort the items into two lists, by owner (the card's `owner:`):
    - **Done:** every line met. Its note says, in a sentence or two, what
      shows each line, for a person on a phone. Its proof is what you
-     cite that is not already linked: item keys, and commits as
-     `commit:<host/owner/name>@<sha>`.
+     cite: item keys, and the item's own commits as
+     `commit:<host/owner/name>@<sha>` (a short hash is enough). A
+     commit the item does not hold is refused.
    - **Not shown:** any line open. Say which line, and what is missing.
 5. For each owner with an item done, file one proposal in the kind whose
    base is `proposal` (`GET /kinds`), owned by that owner: title

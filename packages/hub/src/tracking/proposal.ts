@@ -16,6 +16,8 @@ import { badRequest, HttpError } from '../http.ts';
 import { findItem, type Found } from './access.ts';
 import { kindByPrefix, rootOf, stateOf, type KindDef, type KindRow } from './kinds.ts';
 import { heldLink, linkTarget } from './links.ts';
+import { namedCommit } from './commit-check.ts';
+import { parseCommitTarget } from './commit-target.ts';
 import { bodyOf } from './read.ts';
 import { groundOf, type Ground } from './ground.ts';
 import { horizonOf, type Place } from './rank.ts';
@@ -152,12 +154,29 @@ export async function resolveProposal(ctx: AppContext, p: Principal, block: Bloc
     else if (c.do === 'report') {
       if (target.item.class === 'done') fail(`${target.item.key} is already done`);
       const proofs: string[] = [];
-      for (const t of c.proof) proofs.push(await linkTarget(ctx, p, target, 'proof', t).catch((err: unknown) => (err instanceof HttpError ? fail(`proof ${t}: ${err.message}`) : Promise.reject(err))));
+      for (const t of c.proof) proofs.push(await reportProof(ctx, p, target, t).catch((err: unknown) => (err instanceof HttpError ? fail(`proof ${t}: ${err.message}`) : Promise.reject(err))));
       out.push({ change: c, target, to: reportMove(def, target.item), proofs, ground: await groundOf(ctx, target.item) });
     }
     else out.push({ change: c, target });
   }
   return out;
+}
+
+/**
+ * A report's proof as the hub keeps it. A commit it cites is one the item
+ * already holds, named by its hash or the first 7 or more characters of it:
+ * the git connector linked it with the time it landed, so the report names
+ * the evidence and adds no new claim.
+ */
+async function reportProof(ctx: AppContext, p: Principal, f: Found, t: string): Promise<string> {
+  const named = namedCommit(t);
+  if (!named) return linkTarget(ctx, p, f, 'proof', t);
+  const held = f.item.links.find((l) => {
+    const c = l.rel === 'proof' ? parseCommitTarget(l.target) : undefined;
+    return c?.repository === named.repository && c.sha.startsWith(named.sha);
+  });
+  if (!held) throw badRequest(`${f.item.key} holds no commit ${named.repository}@${named.sha.slice(0, 8)}; a report cites a commit its item already holds, and a new commit is linked as proof first`);
+  return held.target;
 }
 
 /** The items a proposal's text changes, once each change resolves against the plan now; a text that does not resolve is refused. */
