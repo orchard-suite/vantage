@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.218.0](https://github.com/orchard-suite/vantage/compare/v4.217.0...v4.218.0) (2026-12-06)
+
+### Features
+
+* **vantage:** the chat follows and is read aloud ([444fd9a](https://github.com/orchard-suite/vantage/commit/444fd9a3e60879491ec541a5625da5162fa645fb))
+
 ## [4.217.0](https://github.com/orchard-suite/vantage/compare/v4.216.0...v4.217.0) (2026-12-06)
 
 ### Features
