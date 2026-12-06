@@ -52,3 +52,4 @@ export const SendNowIcon = glyph('steer');
 export const PlanIcon = glyph('road');
 export const ActIcon = glyph('wrench');
 export const LockIcon = glyph('lock');
+export const ClockIcon = glyph('clock');

@@ -51,6 +51,8 @@ export interface MessagesTimelineProps {
   readonly onShowScrollToEndChange: (show: boolean) => void;
   /** The person's Send or Cancel on a held act's card; without it the cards only show. */
   readonly onAct?: OnAct | undefined;
+  /** What follows the rows at the conversation's end: the messages that wait in the queue. */
+  readonly footer?: ReactNode;
 }
 
 const NOTHING_OPEN: ReadonlySet<string> = new Set();
@@ -137,7 +139,7 @@ const TimelineRowShell = memo(function TimelineRowShell({ row, onToggleTurnFold 
   );
 });
 
-export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct }: MessagesTimelineProps) {
+export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct, footer }: MessagesTimelineProps) {
   const [openedBefore, setOpened] = useState<Opened>(() => openedIn(conversationId));
   let opened = openedBefore;
   if (opened.conversation !== conversationId) {
@@ -190,6 +192,7 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
               </WorkLogCtx>
             </HeldActCtx>
             <ThreadNow attention={now.attention} work={now.work} line={now.line} limit={now.limit} />
+            {footer}
             <div ref={spacer} aria-hidden="true" className="shrink-0" data-timeline-end-space="true" />
           </div>
         </div>

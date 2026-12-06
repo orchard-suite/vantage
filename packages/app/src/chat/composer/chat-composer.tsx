@@ -8,7 +8,7 @@
  * that says so stands in the box's place.
  */
 import { useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, type Ref } from 'react';
-import type { ConversationMode } from '../../../../hub/src/sprout/contract.ts';
+import { trimMessageText, type ConversationMode } from '../../../../hub/src/sprout/contract.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { openTurn, type Conversation } from '../state/conversation.ts';
 import { LockIcon, WarningIcon } from '../ui/icons.tsx';
@@ -47,12 +47,18 @@ export interface ChatComposerProps {
   readonly onForceStop: () => Promise<unknown>;
   readonly pageKeys?: PageScrollKeys | undefined;
   readonly drafts?: DraftStore;
+  /** The box holds a queued message open for editing: a send saves it over the queued one. */
+  readonly editingQueued?: boolean;
+  /** Command or Control with Shift and Enter: sends the first queued message now. True when the queue took the key. */
+  readonly onSteerQueued?: (repeat: boolean) => boolean;
+  /** Alt and Arrow Up at the start of the box: opens the last queued message. True when the queue took the key. */
+  readonly onEditLatestQueued?: (repeat: boolean) => boolean;
 }
 
 export const NOT_CONFIGURED = 'Sprout has no model to talk to yet';
 const NOT_CONFIGURED_STATUS = 'Whoever runs this hub can set one up.';
 
-export function ChatComposer({ ref, draftKey, conversation, configured, roomy, mode, onMode, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts }: ChatComposerProps) {
+export function ChatComposer({ ref, draftKey, conversation, configured, roomy, mode, onMode, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, editingQueued = false, onSteerQueued, onEditLatestQueued }: ChatComposerProps) {
   const prompt = useComposerDraft(draftKey, drafts).prompt;
   const editor = useRef<PromptEditorHandle>(null);
   useImperativeHandle(ref, () => ({ focus: () => editor.current?.focus() }), []);
@@ -70,7 +76,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
   const submit = useStableCallback((alternate: boolean, event?: { preventDefault: () => void }): void => {
     if (!configured || !hasSendableContent) return;
     const now = resolveComposerDispatchMode({ running, alternateModifier: alternate }) === 'now';
-    const result = submitComposerDraft({ prompt, submissionTarget: 'turn', event, onSend: () => onSend(prompt.trim(), now) });
+    const result = submitComposerDraft({ prompt, submissionTarget: 'turn', event, onSend: () => onSend(trimMessageText(prompt), now) });
     if (result.validationMessage) {
       setInvalid({ key: draftKey, prompt, message: result.validationMessage });
       return;
@@ -92,12 +98,14 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
 
   const commandKey = (key: PromptCommandKey, event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
     if (key === 'enter') {
+      if (event.shiftKey) return (event.metaKey || event.ctrlKey) && onSteerQueued !== undefined && onSteerQueued(event.repeat);
       submit(alternateModifierHeld(event), event);
       return true;
     }
+    if (key === 'arrow-up' && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) return editor.current?.readSnapshot().cursor === 0 && onEditLatestQueued !== undefined && onEditLatestQueued(event.repeat);
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
     const edge = key === 'arrow-up' ? 'start' : 'end';
-    if (!editor.current?.isCaretOnVisualEdge(edge)) return false;
+    if (editingQueued || !editor.current?.isCaretOnVisualEdge(edge)) return false;
     return walk(key === 'arrow-up' ? 'backward' : 'forward');
   };
 
@@ -145,6 +153,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
               isRunning={running}
               canInterrupt={running}
               runId={turn}
+              isEditingQueuedMessage={editingQueued}
               isSendBusy={false}
               sendDisabledReason={null}
               hasSendableContent={hasSendableContent}

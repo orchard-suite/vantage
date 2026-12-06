@@ -165,6 +165,20 @@ export interface ConversationSummary {
 /** The longest message a person may send, in characters; the chat says so before the hub refuses one. */
 export const MESSAGE_MAX_CHARS = 20_000;
 
+const SLASH_COMMAND_PATTERN = /^\/[^\s/]+(?:\s|$)/u;
+
+/**
+ * The words a message sends: blank lines around them go, and so do the
+ * spaces around one line. A message of several lines keeps its first line's
+ * indent, so a pasted fragment of code keeps its shape, unless it is a
+ * command.
+ */
+export function trimMessageText(text: string): string {
+  const trimmed = text.replace(/^\s*\n/u, '').trimEnd();
+  const body = trimmed.trimStart();
+  return trimmed.includes('\n') && !SLASH_COMMAND_PATTERN.test(body) ? trimmed : body;
+}
+
 /** The stream's SSE event name; the event's `seq` is its SSE id. */
 export const STREAM_EVENT = 'sprout';
 

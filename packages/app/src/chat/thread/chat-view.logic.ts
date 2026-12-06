@@ -26,6 +26,8 @@ export interface PendingSend {
   readonly known: ReadonlySet<string>;
   /** The id the hub gave it, once the hub answered. */
   readonly id?: string;
+  /** Sent while Sprout answered: it joins the queue, and the queue shows it. */
+  readonly queued?: boolean;
 }
 
 /** The ids of every message a conversation holds: those sent and those that wait. */
