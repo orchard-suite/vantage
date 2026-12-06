@@ -130,15 +130,22 @@ function hueOf(key: string): number {
   return n % OUTCOME_HUES.length;
 }
 
-/** Bars in start order, each on the first row where it and its name fit after what is there. */
+/**
+ * Bars in start order, each on the first row where it fits after what is
+ * there. An open bar keeps room for its whole name after it; a finished one
+ * keeps only its own width, its name cut to fit inside it, or left off when
+ * the bar is too short to hold one, so done work stays dense.
+ */
 function pack(items: readonly RoadmapItem[], today: number, perDay: number, opens: (i: RoadmapItem) => boolean): OutcomeBar[] {
   const rows: number[] = [];
   const out: OutcomeBar[] = [];
   const placed = items.map((item) => ({ item, span: spanOf(item, today)! })).sort((a, b) => a.span.start - b.span.start || a.span.end - b.span.end);
   for (const { item, span } of placed) {
-    const name = nameOf(item);
+    const full = nameOf(item);
     const blocked = isOpen(item) && item.waitsOn.length > 0;
-    const room = (textWidth(name.text, T.small, 'medium') + 2 * O.labelPad + (blocked ? O.blockRoom : 0)) / perDay;
+    const inside = (span.end - span.start) * perDay - 2 * O.labelPad;
+    const name = span.kind !== 'done' ? full : inside < O.nameMin ? { text: '', cut: true } : { text: fit(full.text, T.small, 'medium', inside), cut: true };
+    const room = span.kind === 'done' ? 0 : (textWidth(name.text, T.small, 'medium') + 2 * O.labelPad + (blocked ? O.blockRoom : 0)) / perDay;
     const until = Math.max(span.end, span.start + room) + O.gap / perDay;
     let track = rows.findIndex((r) => r <= span.start);
     if (track < 0) track = rows.push(until) - 1;

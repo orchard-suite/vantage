@@ -21,6 +21,8 @@ export type Scale = (typeof SCALES)[number]['id'];
 /** A row of bars and a lane's padding, in pixels: the page's own sizes, since text here keeps the reader's size. */
 const ROW = 34;
 const PAD = 10;
+/** Room the Today flag takes on the axis: a day this close gives up its words. */
+const FLAG = 44;
 
 /** The scale that shows the whole span without crowding: a week for a few weeks, a quarter for half a year and more. */
 export function scaleFor(data: RoadmapData): Scale {
@@ -74,7 +76,7 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
   }
   const lanes = outcomeLanes(data, start, day);
   const axis = h('div', 'rm-tl-axis');
-  for (const t of ticks) axis.appendChild(at(h('span', 'rm-tl-tick', t.text), t.at));
+  for (const t of ticks) axis.appendChild(at(h('span', 'rm-tl-tick', Math.abs(t.at - x(today)) < FLAG ? '' : t.text), t.at));
   axis.appendChild(at(h('span', 'rm-tl-flag', 'Today'), x(today) + day / 2));
   grid.append(h('div', 'rm-tl-corner', `${lanes.filter((l) => l.item).length} outcomes`), axis);
   const m = data.milestone;
@@ -94,7 +96,7 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
       if (s.solidTo !== undefined && s.solidTo > s.start) at(bar.appendChild(h('i', 'rm-span-solid')), 0, x(s.solidTo) - x(s.start));
       if (s.window) at(bar.appendChild(h('i', 'rm-span-window')), x(s.window.from) - x(s.start), x(s.window.to) - x(s.window.from));
       if (b.blocked) bar.appendChild(h('i', 'rm-span-wait'));
-      bar.appendChild(h('span', undefined, b.name.text));
+      if (b.name.text) bar.appendChild(h('span', undefined, b.name.text));
       const when = s.kind === 'done' ? `done ${shortDay(dayText(s.end - 1))}` : b.item.forecast ? `50% by ${shortDay(b.item.forecast.p50)}, 85% by ${shortDay(b.item.forecast.p85)}` : 'no forecast yet';
       bar.title = `${b.item.key} ${b.item.title}: ${b.item.stateText}, ${when}${b.blocked ? `, waits on ${b.item.waitsOn.join(', ')}` : ''}`;
       bar.addEventListener('click', () => host.item(b.item.key));

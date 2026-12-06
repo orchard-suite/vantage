@@ -54,6 +54,17 @@ describe('timeline of outcomes', () => {
     }
   });
 
+  test('finished parts a day apart share a row, each name cut to fit inside its bar', () => {
+    const done = DATA.items.find((i) => i.key === 'CMT-6')!;
+    const day = (n: number): string => `2026-03-${String(n).padStart(2, '0')}`;
+    const parts = [1, 2, 3, 4, 5, 6].map((n) => ({ ...done, key: `CMT-9${n}`, title: `A long finished part, number ${n}, whose name runs far past its bar`, began: day(n * 3), ended: day(n * 3 + 1) }));
+    const data: RoadmapData = { ...DATA, items: [...DATA.items, ...parts.map((p) => ({ ...p, parent: 'CMT-40' }))] };
+    const lane = outcomeLanes(data, roadmapWindow(data).start, 30).find((o) => o.item?.key === 'CMT-40')!;
+    const bars = lane.bars.filter((b) => b.item.key.startsWith('CMT-9') && b.item.key.length === 6);
+    expect(new Set(bars.map((b) => b.track)).size).toBe(1);
+    for (const b of bars) expect(b.name.text.length).toBeLessThan(b.item.title.length);
+  });
+
   test('the scale is set by the bars, not by an outcome that began long ago', () => {
     const { start } = roadmapWindow(DATA);
     expect(start).toBeGreaterThan(roadmapWindow({ ...DATA, items: DATA.items.map((i) => (i.key === 'CMT-22' ? { ...i, began: '2026-01-02' } : i)) }).start);

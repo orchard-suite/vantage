@@ -374,7 +374,7 @@ export const RULES = {
      * median by, the room round a bar's name, the room a waiting mark takes,
      * and the gap between bars on one row.
      */
-    outcomes: { nameMax: 220, leadDays: 2, labelPad: 8, blockRoom: 16, gap: 6 },
+    outcomes: { nameMax: 160, nameMin: 28, leadDays: 2, labelPad: 8, blockRoom: 16, gap: 6 },
     /** The exported timeline: the lane head's width, its room past the color stripe, its indent per level, a row of bars, a bar, a lane's padding and gap, its meter, the axis, and the scale's days. */
     timeline: { head: 260, stripe: 16, indent: 14, row: 28, bar: 20, lanePad: 10, laneGap: 6, laneMin: 58, meter: 4, axis: 30, chart: 920, history: 21, ahead: 21, reach: 180, tickRoom: 64, diamond: 8, foot: 40 },
     /** The exported path: the step between stops, a stop's dot and the one marked here, the rail, the room above the line, and a name's width. */

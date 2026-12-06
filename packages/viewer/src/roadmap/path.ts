@@ -63,5 +63,7 @@ export function renderPath(host: PathHost): HTMLElement {
   end.appendChild(endInner);
   line.appendChild(end);
   wrap.appendChild(line);
+  // Open where the outcome stands: the stop marked here, in the middle of the line's view.
+  requestAnimationFrame(() => line.querySelector('.rm-stop.here, .rm-terminus')?.scrollIntoView({ inline: 'center', block: 'nearest' }));
   return wrap;
 }

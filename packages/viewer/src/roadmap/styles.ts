@@ -60,7 +60,7 @@ export const RM_CSS = `
 .rm-tl-corner,.rm-tl-axis{position:sticky;top:0;z-index:3;height:40px;background:var(--panel);border-bottom:1px solid var(--line)}
 .rm-tl-corner{left:0;z-index:4;display:flex;align-items:flex-end;padding:0 16px 8px;color:var(--muted);font-size:var(--fs-xs);border-right:1px solid var(--line)}
 .rm-tl-tick{position:absolute;bottom:8px;color:var(--muted);font-size:var(--fs-xs);white-space:nowrap;transform:translateX(4px)}
-.rm-tl-head{position:sticky;left:0;z-index:2;display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:0;padding:10px 14px 10px 16px;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--panel);box-shadow:inset 3px 0 0 var(--hue);text-align:left;font:inherit;color:inherit}
+.rm-tl-head{position:sticky;left:0;z-index:2;display:flex;flex-direction:column;justify-content:flex-start;gap:4px;min-width:0;padding:10px 14px 10px 16px;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--panel);box-shadow:inset 3px 0 0 var(--hue);text-align:left;font:inherit;color:inherit}
 button.rm-tl-head{cursor:pointer}button.rm-tl-head:hover{background:var(--hover)}
 .rm-tl-head:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .rm-tl-head b{font-size:var(--fs-m);font-weight:650;line-height:1.3;overflow-wrap:anywhere}
@@ -78,7 +78,9 @@ button.rm-tl-head{cursor:pointer}button.rm-tl-head:hover{background:var(--hover)
 .rm-span.opens{font-weight:700}
 .rm-span:hover{border-color:var(--hue)}
 .rm-span:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.rm-span>span{position:relative}
+.rm-span>span{position:relative;padding:0 4px;margin:0 -4px;border-radius:var(--r-s);background:color-mix(in srgb,var(--panel) 82%,transparent)}
+.rm-span.done{overflow:hidden}
+.rm-span.done>span{overflow:hidden;text-overflow:ellipsis;background:none}
 .rm-span-solid,.rm-span-window{position:absolute;top:0;bottom:0;border-radius:inherit;pointer-events:none}
 .rm-span-solid{background:color-mix(in srgb,var(--hue) 38%,transparent)}
 .rm-span.done .rm-span-solid{background:color-mix(in srgb,var(--hue) 24%,transparent)}
