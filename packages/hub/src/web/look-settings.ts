@@ -95,6 +95,10 @@ ${themeSkins('.st-skin-light', '.st-skin-dark')}
 .st-num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .st-make{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:0 16px 14px}
 .st-make .field{min-width:0}
+.st-write{display:grid;gap:8px;padding:0 16px 14px}
+.st-write .field{width:100%;min-height:132px;resize:vertical;line-height:1.5}
+.st-write .foot{display:flex;align-items:center;gap:10px}
+.st-write .foot small{color:var(--muted);font-size:var(--fs-s);margin-right:auto}
 .st-once{margin:0 16px 14px;padding:12px;border:1px solid var(--ok-line);background:var(--ok-bg);border-radius:var(--r-m);display:flex;flex-direction:column;gap:8px;color:var(--ok-ink);font-size:var(--fs-s)}
 .st-code{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--sunken);min-width:0}
 .st-code code{flex:1;min-width:0;font:var(--fs-s)/1.5 var(--mono);color:var(--ink);overflow-wrap:anywhere}

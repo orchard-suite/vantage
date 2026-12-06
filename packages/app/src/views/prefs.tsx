@@ -4,9 +4,10 @@
  * so the look, the rows, the dates, and the names change everywhere,
  * samples included. Each row marks which value applies, with a way back. An
  * admin switches to the organization's defaults, where the same rows set
- * what everyone who never chose follows.
+ * what everyone who never chose follows. Where the hub runs Sprout, the
+ * reader writes the standing instructions their own Sprout follows.
  */
-import type { FormEvent, ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { PrefName } from '../../../hub/src/prefs/model.ts';
 import type { ReaderTheme } from '../../../hub/src/theme.ts';
@@ -285,6 +286,43 @@ function Keys({ m, s }: { readonly m: Prefs; readonly s: Saver }) {
   );
 }
 
+/** What the reader wrote for their own Sprout. A new conversation's session reads it, so the words here are an order only from the reader, signed in. */
+function Sprout({ m, s, max, busy }: { readonly m: Prefs; readonly s: Saver; readonly max: number; readonly busy: boolean }) {
+  const kept = m.prefs['sprout.instructions'];
+  const [text, setText] = useState(kept);
+  const submit = (e: FormEvent<HTMLFormElement>): void => {
+    e.preventDefault();
+    s.save('sprout.instructions', text.trim());
+  };
+  const mark = kept ? (
+    <span className="st-yours">
+      yours{' '}
+      <button type="button" onClick={() => s.reset('sprout.instructions')}>
+        Clear
+      </button>
+    </span>
+  ) : undefined;
+  return (
+    <Sec id="sprout" title="Sprout" lead="Sprout is the agent in Vantage. It works as you, with your access.">
+      <Row label="Standing instructions" small="Sprout follows these in every new conversation, as your own words. They cannot give it a tool or a power it lacks. A conversation already open keeps the ones it began with." mark={mark} />
+      <form className="st-write" onSubmit={submit}>
+        <label className="sr-only" htmlFor="sp-standing">
+          Standing instructions
+        </label>
+        <textarea className="field" id="sp-standing" rows={6} maxLength={max} placeholder="Like: Answer in short bullet points. Call the Harbor team by its full name. Ask before you change a decision record." value={text} onChange={(e) => setText(e.target.value)} />
+        <div className="foot">
+          <small>
+            {text.length} of {max} characters
+          </small>
+          <button className="btn primary" disabled={busy || text.trim() === kept}>
+            Save
+          </button>
+        </div>
+      </form>
+    </Sec>
+  );
+}
+
 function Away({ m }: { readonly m: Prefs }) {
   const w = useWrite();
   const submit = (e: FormEvent<HTMLFormElement>): void => {
@@ -368,6 +406,7 @@ export function PrefsView({ view: m }: { readonly view: Prefs }) {
       <Appearance m={m} s={s} w={w} />
       <Dates m={m} s={s} />
       <Keys m={m} s={s} />
+      {m.sprout ? <Sprout key={m.prefs['sprout.instructions']} m={m} s={s} max={m.sprout.max} busy={w.busy} /> : null}
       {org ? null : <Away m={m} />}
     </>
   );

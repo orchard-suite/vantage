@@ -19,6 +19,7 @@ import { DEFAULT_RETENTION_DAYS, RETENTION_KEY, retentionDays } from './retentio
 import { SPROUT_API, SPROUT_PAGE, STREAM_EVENT, type ConversationEvent, type ConversationSummary, type PageRef, type Send } from './contract.ts';
 import { sendPage, type PageModel } from '../web/app-page.ts';
 import { sproutConfigured } from './credential.ts';
+import { knownZone } from '../prefs/model.ts';
 import { settleAct } from './acts.ts';
 import type { SproutEngine } from './engine.ts';
 import { append, createConversation, deleteConversations, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, summaryOf, type Owner } from './store.ts';
@@ -33,7 +34,7 @@ const Page = z.object({ href: z.string().min(1).max(2000), title: z.string().max
 const Text = z.string().trim().min(1).max(20_000);
 
 export const SendSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('send'), text: Text, page: Page.optional() }),
+  z.object({ type: z.literal('send'), text: Text, page: Page.optional(), zone: z.string().max(64).optional() }),
   z.object({ type: z.literal('stop') }),
   z.object({ type: z.literal('answer'), ask: z.string().min(1).max(200), answer: z.object({ answers: z.record(z.string().max(500), z.string().max(2000)).optional(), allow: z.boolean().optional(), note: z.string().max(2000).optional() }) }),
   z.object({ type: z.literal('act'), act: z.string().min(1).max(100), send: z.boolean() }),
@@ -133,7 +134,8 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     switch (s.type) {
       case 'send': {
         if (!sproutConfigured(ctx.config)) throw new HttpError(409, 'Sprout is not set up on this hub: it has no model credential');
-        const id = await enqueue(ctx.db, row.id, s.text, s.page);
+        // A zone the hub does not know is left out, never a reason to refuse the message.
+        const id = await enqueue(ctx.db, row.id, s.text, s.page, false, s.zone && knownZone(s.zone) ? s.zone : undefined);
         wake(row.id);
         return c.json({ id }, 202);
       }

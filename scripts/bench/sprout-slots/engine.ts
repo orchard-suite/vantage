@@ -16,7 +16,7 @@ import { createLogger } from '../../../packages/hub/src/log.ts';
 import { buildContext } from '../../../packages/hub/src/main.ts';
 import { observeSprout } from '../../../packages/hub/src/metrics.ts';
 import { createSproutEngine } from '../../../packages/hub/src/sprout/engine.ts';
-import type { Session, StartSession } from '../../../packages/hub/src/sprout/run.ts';
+import type { Session, StartSession } from '../../../packages/hub/src/sprout/session.ts';
 import { blockStart, done, init, messageStart, textDelta } from '../../../packages/hub/src/sprout/testing.ts';
 
 /** One message of Claude Code's, as a session hands it to the run. */

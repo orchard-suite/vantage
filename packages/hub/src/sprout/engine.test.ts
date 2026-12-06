@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { testContext, testUser } from '../testing.ts';
 import type { ConversationEvent } from './contract.ts';
+import { writePrefs } from '../prefs/repo.ts';
 import { createSproutEngine, engineFront, type SproutEngine } from './engine.ts';
 import { conversationById, createConversation, enqueue, eventsAfter } from './store.ts';
 import { answer, done, FakeClaude, failed, TEST_SESSION, until, type Step } from './testing.ts';
@@ -34,7 +35,7 @@ describe('Sprout on several copies of the hub', () => {
     expect(engines[runner].size()).toBe(1);
     expect(engines[other].size()).toBe(0);
     // The person's calls go through the hub's own door, as them, with Sprout named beside them.
-    expect(claude[runner].starts[0]).toMatchObject({ conversationId: c.id, person: 'ana', resume: undefined });
+    expect(claude[runner].starts[0]).toMatchObject({ conversationId: c.id, person: { name: 'ana', admin: true, standing: '' }, resume: undefined });
 
     await engines[other].control(c.id, { kind: 'stop' });
     expect(outcomes(await until(events, (es) => outcomes(es).length === 1))).toEqual(['stopped']);
@@ -67,9 +68,32 @@ describe('Sprout on several copies of the hub', () => {
       async () => claude[other].received.length,
       (n) => n === 2,
     );
-    expect(claude[other].received[1]).toBe('three');
+    expect(claude[other].received[1]).toEndWith(')]\n\nthree');
 
     await engines[other].stop();
+    await ctx.db.close();
+  });
+
+  test("a session opens knowing its person and what they wrote for it; each message says the day where they are", async () => {
+    const ctx = await testContext({ env: { ...CONFIGURED, TIME_ZONE: 'America/Chicago' } });
+    const { principal } = await testUser(ctx, 'ana');
+    await writePrefs(ctx.db, principal.userId, { 'sprout.instructions': 'Answer in French.', 'time.zone': 'device' });
+    const c = await createConversation(ctx.db, { orgId: principal.orgId, userId: principal.userId }, '');
+    const claude = new FakeClaude([async ({ say }) => say(done(0.01)), async ({ say }) => say(done(0.01))]);
+    const engine = createSproutEngine(ctx, { start: claude.start, runner: 'a' });
+    await engine.start();
+    const received = (n: number) => until(async () => claude.received, (r) => r.length === n);
+    // The chat sent the device's zone, and the person's days follow their device.
+    await enqueue(ctx.db, c.id, 'What day is it?', { href: '/w/shop', title: 'Shop' }, false, 'Asia/Tokyo');
+    const first = (await received(1))[0]!.split('\n');
+    expect(claude.starts[0]?.person).toMatchObject({ name: 'ana', standing: 'Answer in French.' });
+    expect(first[0]).toMatch(/^\[\w+day, \w+ \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M \S+ \(Asia\/Tokyo\)\]$/);
+    expect(first.slice(1)).toEqual(['[On the page "Shop" (/w/shop)]', '', 'What day is it?']);
+    // A message that names no zone is told in the hub's.
+    await until(() => eventsAfter(ctx.db, c.id, 0, 100), (es) => outcomes(es).length === 1);
+    await enqueue(ctx.db, c.id, 'And now?', undefined);
+    expect((await received(2))[1]).toMatch(/ \(America\/Chicago\)\]\n\nAnd now\?$/);
+    await engine.stop();
     await ctx.db.close();
   });
 
@@ -159,7 +183,7 @@ describe("a turn's limits", () => {
     const third = (await ends(3))[2]!;
     expect(third).toMatchObject({ outcome: 'failed', error: "you have reached today's limit for the model ($1.00); it resets at midnight (UTC)" });
     expect(third).not.toHaveProperty('limit');
-    expect(claude.received).toEqual(['one', 'two']);
+    expect(claude.received.map((r) => r.split('\n').at(-1))).toEqual(['one', 'two']);
     await engine.stop();
     await ctx.db.close();
   });

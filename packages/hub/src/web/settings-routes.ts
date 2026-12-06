@@ -28,7 +28,8 @@ import { workspaceScope } from '../scopes/outline.ts';
 import { mirrorView } from '../workspace-mirror.ts';
 import { scopesState } from '../scopes/text.ts';
 import { maybe } from '../db/db.ts';
-import { PREFS_SECTIONS, prefsModel } from './settings-prefs.ts';
+import { prefsModel, prefsSections } from './settings-prefs.ts';
+import { sproutConfigured } from '../sprout/credential.ts';
 import { notifyModel } from './settings-notify.ts';
 import { tokensModel } from './settings-tokens.ts';
 import { jobsPage } from './jobs.ts';
@@ -74,9 +75,9 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
     const tier = org
       ? { prefs: { ...defaultPrefs(), ...orgPrefs }, sources: Object.fromEntries(PREF_NAMES.map((n) => [n, n in orgPrefs ? 'organization' : 'default'])) as Record<PrefName, PrefSource> }
       : layered;
-    const view = prefsModel({ org, admin: p.admin, prefs: tier.prefs, sources: tier.sources, hubZone: timeZone(), theme: readerTheme(p), spaces, rows: sample.rows, deputies, today: dayOf(), now: Date.now() });
+    const view = prefsModel({ org, admin: p.admin, prefs: tier.prefs, sources: tier.sources, hubZone: timeZone(), theme: readerTheme(p), spaces, rows: sample.rows, deputies, today: dayOf(), now: Date.now(), sprout: sproutConfigured(ctx.config) });
     const title = org ? 'Default preferences' : 'Preferences';
-    return sendSettings(ctx, c, p, { title, on: { account: 'preferences' }, sections: org ? PREFS_SECTIONS.slice(0, 3) : PREFS_SECTIONS, view: { kind: 'prefs', ...view } });
+    return sendSettings(ctx, c, p, { title, on: { account: 'preferences' }, sections: prefsSections({ org, sprout: sproutConfigured(ctx.config) }), view: { kind: 'prefs', ...view } });
   });
 
   app.get('/settings/notifications', async (c) => {

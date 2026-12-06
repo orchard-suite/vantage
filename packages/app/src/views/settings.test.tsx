@@ -174,6 +174,28 @@ describe('Preferences', () => {
     expect(sent[2]).toMatchObject({ url: '/api/v1/deputies/deputy%40example.com', method: 'DELETE' });
   });
 
+  test("the reader writes their Sprout's standing instructions where the hub runs Sprout, saves them, and clears them", async () => {
+    expect(drawIn(<PrefsView view={view()} />).container.querySelector('#sprout')).toBeNull();
+    const sent = wire();
+    const c = drawIn(<PrefsView view={view({ sprout: { max: 4000 }, prefs: { ...defaultPrefs(), 'sprout.instructions': 'Answer in French.' }, sources: sources({ 'sprout.instructions': 'yours' }) })} />).container;
+    const form = c.querySelector('#sprout form') as HTMLFormElement;
+    const box = form.querySelector('textarea')!;
+    const save = form.querySelector('button')!;
+    expect([box.value, box.maxLength, save.disabled, form.querySelector('small')?.textContent]).toEqual(['Answer in French.', 4000, true, '17 of 4000 characters']);
+    fireEvent.change(box, { target: { value: '  Answer in short bullet points.  ' } });
+    expect(save.disabled).toBe(false);
+    fireEvent.submit(form);
+    await settle();
+    expect(sent[0]).toEqual({ url: '/api/v1/me/prefs', method: 'PUT', body: { 'sprout.instructions': 'Answer in short bullet points.' } });
+    expect(c.querySelector('#sprout .st-yours')?.textContent).toBe('yours Clear');
+    fireEvent.click(c.querySelector('#sprout .st-yours button')!);
+    await settle();
+    expect(sent[1]).toMatchObject({ url: '/api/v1/me/prefs/sprout.instructions', method: 'DELETE' });
+    // With nothing written there is nothing to clear.
+    const empty = drawIn(<PrefsView view={view({ sprout: { max: 4000 } })} />).container;
+    expect([empty.querySelector('#sprout .st-yours'), empty.querySelector('#sprout textarea')?.textContent]).toEqual([null, '']);
+  });
+
   test('the sample names the reader as they picked to read names', () => {
     const frame = testFrame({ people: { 'user@example.com': 'Ada Example' }, shell: { ...testFrame().shell, prefs: { ...defaultPrefs(), 'names.show': 'first' } } });
     const c = drawIn(<PrefsView view={view()} />, frame).container;

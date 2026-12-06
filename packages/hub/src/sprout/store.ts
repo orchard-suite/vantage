@@ -139,6 +139,8 @@ export interface Waiting {
   readonly id: string;
   readonly text: string;
   readonly page: PageRef | null;
+  /** The time zone of the device it was written on, when the chat said. */
+  readonly zone: string | null;
   /** Seconds the message waited before a turn took it. */
   readonly waited: number;
   /** The turn that has the message: a new one, or the one a copy that stopped or died had begun. */
@@ -152,9 +154,9 @@ export interface Waiting {
 }
 
 /** Keeps a message until a turn takes it, and wakes the engine. A message a schedule sent is let in after every person's own. */
-export async function enqueue(db: Db, conversationId: string, text: string, page: PageRef | undefined, scheduled = false): Promise<string> {
+export async function enqueue(db: Db, conversationId: string, text: string, page: PageRef | undefined, scheduled = false, zone?: string): Promise<string> {
   const id = `msg_${randomId()}`;
-  await db.query('insert into sprout_queue (id, conversation_id, text, page, scheduled) values ($1, $2, $3, $4, $5)', [id, conversationId, text, page ? JSON.stringify(page) : null, scheduled]);
+  await db.query('insert into sprout_queue (id, conversation_id, text, page, scheduled, zone) values ($1, $2, $3, $4, $5, $6)', [id, conversationId, text, page ? JSON.stringify(page) : null, scheduled, zone ?? null]);
   await append(db, conversationId, [{ kind: 'queued', id, text, ...(page ? { page } : {}) }]);
   await db.notify(SPROUT_WORK_CHANNEL, conversationId);
   return id;
@@ -179,7 +181,7 @@ export async function takeNext(db: Db, conversationId: string, runner: string): 
         order by (q.state = 'taken') desc, q.created_at limit 1 for update of q skip locked)
      update sprout_queue q set state = 'taken', turn = coalesce(q.turn, $3), moves = q.moves + (pick.state = 'taken')::int, handed = false
        from pick where q.id = pick.id
-     returning q.id, q.text, q.page, extract(epoch from now() - q.created_at)::float8 as waited, q.turn, q.moves, pick.handed, q.spent`,
+     returning q.id, q.text, q.page, q.zone, extract(epoch from now() - q.created_at)::float8 as waited, q.turn, q.moves, pick.handed, q.spent`,
     [conversationId, runner, `trn_${randomId()}`],
   );
 }

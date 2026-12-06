@@ -1,0 +1,44 @@
+/**
+ * A Claude Code session as a conversation's run holds it: what the run uses
+ * of it, what it is started with, and the tools it holds. The engine starts
+ * one for real; a test plays a script.
+ */
+import type { CanUseTool, PermissionMode, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { ConversationMode, HeldAct } from './contract.ts';
+import type { Person } from './instructions.ts';
+
+/** The part of Claude Code's query a run uses. */
+export interface Session extends AsyncIterable<SDKMessage> {
+  interrupt(): Promise<unknown>;
+  setModel(model?: string): Promise<void>;
+  setPermissionMode(mode: PermissionMode): Promise<unknown>;
+  close(): void;
+}
+
+export interface SessionOptions {
+  readonly conversationId: string;
+  readonly model: string | undefined;
+  readonly resume: string | undefined;
+  readonly mode: ConversationMode;
+  /** Each MCP server the session holds, by the name Claude Code knows it by. */
+  readonly tools: Readonly<Record<string, McpServer>>;
+  /** What Sprout is told of its outside tools, when it has any to speak of. */
+  readonly outside: string | undefined;
+  /** Who the session works for, as its instructions say it. */
+  readonly person: Person;
+  readonly canUseTool: CanUseTool;
+}
+
+/** The tools a session holds, worked out when it opens, and how to let them go. */
+export interface Door {
+  readonly servers: Readonly<Record<string, McpServer>>;
+  readonly outside?: string | undefined;
+  close(): Promise<void>;
+}
+
+/** Tells the conversation a call was kept for its person's Send, so its card shows. */
+export type Held = (e: { readonly act: string; readonly tool: string; readonly body: HeldAct }) => Promise<void>;
+
+/** Starts Claude Code on a stream of messages: the engine's starts it for real, a test's plays a script. */
+export type StartSession = (input: AsyncIterable<SDKUserMessage>, o: SessionOptions) => Promise<Session>;

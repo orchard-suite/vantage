@@ -7,9 +7,11 @@
  * deputy, who rules in their place while they are away, closes the page.
  * An admin switches the page to the organization's defaults
  * (`?tier=organization`), where the same rows set what everyone who never
- * chose follows.
+ * chose follows. Where the hub runs Sprout, the reader also writes the
+ * standing instructions their own Sprout follows; those are theirs alone,
+ * so the organization's tier has no such section.
  */
-import type { Prefs, PrefName } from '../prefs/model.ts';
+import { STANDING_MAX, type Prefs, type PrefName } from '../prefs/model.ts';
 import type { PrefSource } from '../prefs/repo.ts';
 import type { ReaderTheme } from '../theme.ts';
 import type { Row } from '../tracking/read.ts';
@@ -51,14 +53,20 @@ export interface PrefsModel {
   readonly deputies: readonly MyDeputy[];
   /** The first day a deputy may run to. */
   readonly today: string;
+  /** The reader's own Sprout, where this hub runs one and the page is the reader's own tier: the longest standing instructions it keeps. */
+  readonly sprout?: { readonly max: number };
 }
 
-export const PREFS_SECTIONS: readonly SettingsSection[] = [
-  { label: 'Appearance', id: 'appearance' },
-  { label: 'Language and time', id: 'time' },
-  { label: 'Keyboard', id: 'keys' },
-  { label: 'While you are away', id: 'away' },
-];
+/** The page's sections: an organization's defaults stop at the keyboard, and Sprout shows only where the hub runs one. */
+export function prefsSections(o: { readonly org: boolean; readonly sprout: boolean }): readonly SettingsSection[] {
+  return [
+    { label: 'Appearance', id: 'appearance' },
+    { label: 'Language and time', id: 'time' },
+    { label: 'Keyboard', id: 'keys' },
+    ...(o.org || !o.sprout ? [] : [{ label: 'Sprout', id: 'sprout' }]),
+    ...(o.org ? [] : [{ label: 'While you are away', id: 'away' }]),
+  ];
+}
 
 /** Zones offered beside the hub's and the device's: one or more for each part of the world. */
 const ZONES = ['America/Los_Angeles', 'America/Denver', 'America/Phoenix', 'America/Chicago', 'America/New_York', 'America/Halifax', 'America/Anchorage', 'Pacific/Honolulu', 'America/Mexico_City', 'America/Bogota', 'America/Sao_Paulo', 'America/Argentina/Buenos_Aires', 'Europe/London', 'Europe/Dublin', 'Europe/Lisbon', 'Europe/Paris', 'Europe/Berlin', 'Europe/Madrid', 'Europe/Rome', 'Europe/Amsterdam', 'Europe/Stockholm', 'Europe/Warsaw', 'Europe/Athens', 'Europe/Helsinki', 'Europe/Istanbul', 'Africa/Lagos', 'Africa/Cairo', 'Africa/Johannesburg', 'Africa/Nairobi', 'Asia/Dubai', 'Asia/Karachi', 'Asia/Kolkata', 'Asia/Dhaka', 'Asia/Bangkok', 'Asia/Singapore', 'Asia/Shanghai', 'Asia/Hong_Kong', 'Asia/Tokyo', 'Asia/Seoul', 'Australia/Perth', 'Australia/Sydney', 'Pacific/Auckland', 'UTC'];
@@ -75,6 +83,8 @@ export function prefsModel(o: {
   readonly deputies: readonly MyDeputy[];
   readonly today: string;
   readonly now: number;
+  /** Whether this hub runs Sprout. */
+  readonly sprout: boolean;
 }): PrefsModel {
   const z = o.prefs['time.zone'];
   const updated = o.rows[0]?.updated;
@@ -98,5 +108,6 @@ export function prefsModel(o: {
     at: updated && !Number.isNaN(Date.parse(updated)) ? new Date(updated).toISOString() : new Date(o.now).toISOString(),
     deputies: o.deputies,
     today: o.today,
+    ...(o.sprout && !o.org ? { sprout: { max: STANDING_MAX } } : {}),
   };
 }

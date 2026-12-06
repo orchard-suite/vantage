@@ -23,7 +23,7 @@ import { isGoal } from '../tracking/goal.ts';
 import { listRegistries } from '../decisions/read.ts';
 import { keepsJournal } from '../journal/text.ts';
 import { readPrefs } from '../prefs/repo.ts';
-import { type Prefs } from '../prefs/model.ts';
+import { pagePrefs, type PagePrefs } from '../prefs/model.ts';
 import type { DocumentForm } from '../documents/form.ts';
 import { bindingKey } from '../standards/model.ts';
 
@@ -111,7 +111,7 @@ export interface ShellStar {
 }
 
 export interface ShellNav {
-  readonly prefs: Prefs;
+  readonly prefs: PagePrefs;
   /** The documents the reader starred, newest star first. */
   readonly starred: readonly ShellStar[];
   /** The scopes above the reader's spaces, parents first. */
@@ -191,7 +191,7 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: number): Pr
       ),
     ]),
   );
-  return { prefs, starred, scopes, spaces, badges };
+  return { prefs: pagePrefs(prefs), starred, scopes, spaces, badges };
 }
 
 /** The workspaces among `ids` where the reader owns, holds, asked, or is delegated an item. */

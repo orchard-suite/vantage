@@ -15,7 +15,7 @@ import { HELD, type Hold } from '../live/held.ts';
 import { waitsAlone } from '../live/hub-tools.ts';
 import { endLive, openLive, type LiveResult } from '../live/session.ts';
 import { keepAct, MAX_WAITING } from './acts.ts';
-import type { Door, Held } from './run.ts';
+import type { Door, Held } from './session.ts';
 
 /** The server Claude Code knows the hub's own tools by. */
 export const HUB_SERVER = 'vantage';
