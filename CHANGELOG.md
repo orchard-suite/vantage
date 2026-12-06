@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.8.0](https://github.com/orchard-suite/vantage/compare/v5.7.0...v5.8.0) (2026-12-06)
+
+### Features
+
+* **vantage:** a roadmap as one timeline of outcomes ([7617cad](https://github.com/orchard-suite/vantage/commit/7617cad44c26e3b3608ad5c8e778add9d4072f31))
+
 ## [5.7.0](https://github.com/orchard-suite/vantage/compare/v5.6.0...v5.7.0) (2026-12-06)
 
 ### Features
