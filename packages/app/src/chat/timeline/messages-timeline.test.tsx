@@ -1,4 +1,4 @@
-import { withDom } from '../testing/dom.ts';
+import { withDom } from '../../testing/dom.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { act, fireEvent, render } from '@testing-library/react';
 import type { EventBody } from '../../../../hub/src/sprout/contract.ts';

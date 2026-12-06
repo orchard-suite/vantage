@@ -1,4 +1,4 @@
-import { withDom } from '../testing/dom.ts';
+import { withDom } from '../../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import { render } from '@testing-library/react';
 import type { ConversationSummary } from '../../../../hub/src/sprout/contract.ts';

@@ -1,5 +1,5 @@
 // upstream: t3code apps/web/src/components/chat/ChatHeader.browser.test.tsx@9133a6ed9d5a6e6481f7f9ede2f1505c2a3272b6
-import { withDom } from '../testing/dom.ts';
+import { withDom } from '../../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import { act, fireEvent, render } from '@testing-library/react';
 import { page, settle } from '../testing/page.ts';
