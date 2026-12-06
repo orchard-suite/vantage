@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.6.0](https://github.com/orchard-suite/vantage/compare/v5.5.0...v5.6.0) (2026-12-06)
+
+### Features
+
+* **vantage:** sprout's fresh session and resume ([625841b](https://github.com/orchard-suite/vantage/commit/625841b69dd1cf7a411d050b76c908074c4edf9e))
+
 ## [5.5.0](https://github.com/orchard-suite/vantage/compare/v5.4.0...v5.5.0) (2026-12-06)
 
 ### Features
