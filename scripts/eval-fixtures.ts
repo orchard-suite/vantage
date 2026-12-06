@@ -2,10 +2,14 @@
  * What an eval's stand-in hub quotes from the engine: the lint of an
  * example, and guide topics as the hub answers them. Each is a file under
  * the case's mocks/vantage/fixtures/, so a case grades what Vantage says
- * today. `bun run goldens` rewrites them; the test fails when one is stale.
+ * today. A case that needs what a hub tells every agent when it connects,
+ * which a stand-in cannot send, carries it in its prompt's
+ * `append_system_prompt`. `bun run goldens` rewrites them; the test fails when one is stale.
  */
 import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { guidePart } from '../packages/mcp/src/guide-text.ts';
+import { agentInstructions } from '../packages/mcp/src/instructions.ts';
 
 const root = join(import.meta.dir, '..');
 
@@ -46,7 +50,18 @@ const LINTS: Record<string, Record<string, string>> = {
   'author-pages': { 'lint-sample.txt': 'evals/worlds/authoring/sample/payments.vantage.yaml', 'lint-sample-guide.txt': 'evals/worlds/authoring/sample/payments-guide.vantage.yaml' },
 };
 
+/** The cases that hear the connect instructions, as a hub sends them on connect. */
+const CONNECTED = ['names-keys-with-titles'];
+
+/** A case's prompt with its `append_system_prompt` set to the connect instructions, the rest as written. */
+function connected(kase: string): string {
+  const path = join(root, 'evals', kase, 'prompt.md');
+  const block = `append_system_prompt: |\n${agentInstructions().split('\n').map((l) => `  ${l}`).join('\n')}\n`;
+  return readFileSync(path, 'utf8').replace(/append_system_prompt: \|\n(?: {2}.*\n)*/, block);
+}
+
 export const EVAL_FIXTURES: EvalFixture[] = [
+  ...CONNECTED.map((kase) => ({ path: join(root, 'evals', kase, 'prompt.md'), make: () => connected(kase) })),
   ...Object.entries(LINTS).flatMap(([kase, files]) =>
     Object.entries(files).map(([file, doc]) => ({ path: join(fixtures(kase), file), make: () => lint(doc) })),
   ),

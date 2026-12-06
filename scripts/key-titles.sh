@@ -1,0 +1,31 @@
+#!/bin/sh
+# Runs when an agent ends its turn. A key named to a person carries its
+# title at every mention (VAN-0005). The reply is sent back to be
+# rewritten as [SW-12 (Title)](url) when it holds a link to a hub thing
+# whose text is the key alone, [SW-12](https://hub/w/shop/work/SW-12), or
+# a bare key of a kind the same reply links, so the key is surely a hub's
+# and not a look-alike such as UTF-8. A second stop passes, so a reply is
+# sent back at most once. It reads the hook's input on stdin only: no
+# network, no model, no jq.
+set -u
+input="$(tr -d '\n\r')"
+case "$input" in
+  *'"stop_hook_active": true'* | *'"stop_hook_active":true'*) exit 0 ;;
+esac
+KEY='[A-Z][A-Z0-9]{1,11}-[0-9]{1,9}'
+HUB='\(https?://[^)[:space:]"]*/w/[^)[:space:]"]*\)'
+links="$(printf '%s' "$input" | grep -oE "\[$KEY( \([^]\"]*\))?\]$HUB")"
+untitled="$(printf '%s\n' "$links" | grep -oE "^\[$KEY\]" | tr -d '[]')"
+prefixes="$(printf '%s\n' "$links" | grep -oE "^\[$KEY" | tr -d '[' | sed -E 's/-[0-9]+$//' | sort -u)"
+bare=""
+if [ -n "$prefixes" ]; then
+  # Every Markdown link and code span out, then the keys left are bare.
+  rest="$(printf '%s' "$input" | sed -E 's/\[[^]]*\]\([^)]*\)//g; s/`[^`]*`//g')"
+  for k in $(printf '%s' "$rest" | grep -oE "(^|[^A-Za-z0-9./#:@_-])$KEY" | grep -oE "$KEY"); do
+    printf '%s\n' "$prefixes" | grep -qx "${k%-*}" && bare="$bare $k"
+  done
+fi
+keys="$(printf '%s\n' $untitled $bare | grep . | sort -u | tr '\n' ' ' | sed 's/ $//')"
+[ -n "$keys" ] || exit 0
+reason="Your reply names $keys without its title. Name every key to a person as [KEY (Title)](url), at every mention, with the title and URL the hub's answer gave (vantage_read the key if you do not have them), so they know what it is without opening it. Send the reply again with every key titled."
+printf '{"decision":"block","reason":"%s"}\n' "$reason"

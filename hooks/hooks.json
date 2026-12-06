@@ -15,6 +15,11 @@
         "matcher": "Artifact|Skill",
         "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/deck-route.sh\"", "timeout": 5 }]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/key-titles.sh\"", "timeout": 5 }]
+      }
     ]
   }
 }
