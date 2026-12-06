@@ -70,6 +70,7 @@ export function MarkdownCodeBlock({
   language,
   fenceTitle,
   canWrap = true,
+  diagram = false,
   viewToggle,
   children,
 }: {
@@ -77,6 +78,8 @@ export function MarkdownCodeBlock({
   readonly language: string;
   readonly fenceTitle: string | null;
   readonly canWrap?: boolean;
+  /** The frame holds a drawing, not code: no border, no name, only its buttons. */
+  readonly diagram?: boolean;
   /** A button that changes what the frame shows, such as a fence's source or its drawn view. */
   readonly viewToggle?: ReactNode;
   readonly children: ReactNode;
@@ -94,6 +97,24 @@ export function MarkdownCodeBlock({
   // The fence's closing line break is the fence's, not the code's.
   const handleCopy = () => copy(code.endsWith('\n') ? code.slice(0, -1) : code);
 
+  const copyButton = (
+    <SharedTooltipTrigger label={copyLabel} render={<Button type="button" variant="ghost-muted" size="icon-xs" onClick={handleCopy} aria-label={copyLabel} ref={copyRef} />}>
+      {copied ? <CheckIcon className="size-3" /> : <CopyIcon className="size-3" />}
+    </SharedTooltipTrigger>
+  );
+
+  if (diagram) {
+    return (
+      <div className="my-[0.65rem] border border-transparent" data-language={language}>
+        <div className="flex select-none items-center justify-end gap-0.5 pt-1.5 pr-1.5" data-thread-find-ignore="">
+          {viewToggle}
+          {copyButton}
+        </div>
+        {children}
+      </div>
+    );
+  }
+
   return (
     <MarkdownCodeBlockFrame
       language={language}
@@ -108,9 +129,7 @@ export function MarkdownCodeBlock({
             </SharedTooltipTrigger>
           ) : null}
           {viewToggle}
-          <SharedTooltipTrigger label={copyLabel} render={<Button type="button" variant="ghost-muted" size="icon-xs" onClick={handleCopy} aria-label={copyLabel} ref={copyRef} />}>
-            {copied ? <CheckIcon className="size-3" /> : <CopyIcon className="size-3" />}
-          </SharedTooltipTrigger>
+          {copyButton}
         </span>
       }
     >

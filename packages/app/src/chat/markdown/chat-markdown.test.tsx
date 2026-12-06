@@ -85,7 +85,7 @@ describe('an answer as formatted text', () => {
     expect(frame.querySelector('.chat-markdown-codeblock-header')?.textContent).toBe('a.ts');
     await settle();
     expect(frame.querySelector('.chat-markdown-shiki pre.shiki')?.textContent).toBe('const a = 1;\n');
-    expect(container.querySelector('.chat-markdown-table > table td')?.textContent).toBe('1');
+    expect(container.querySelector('.chat-markdown-table-container table td')?.textContent).toBe('1');
   });
 
   test('while it streams, a finished block is not drawn again and the answer says it is streaming', () => {

@@ -19,6 +19,8 @@ const FOREIGN = new Map([
   ['packages/import/src/css-colors.ts', 'the CSS named color table an import reads'],
   ['packages/import/src/pptx.ts', "PowerPoint's own colors for a theme slot a template leaves out"],
   ['packages/app/src/chat/markdown/clipboard-tables.ts', 'the colors a copied table carries into another app, which has no tokens'],
+  ['packages/app/src/chat/markdown/table-png.ts', 'the white paper under a table copied as a picture, and the test that reads a color as see-through'],
+  ['packages/app/src/chat/markdown/table-png-paint.ts', 'the black or white a tick is drawn in over a fill of any color, in a table copied as a picture'],
 ]);
 
 /** Top-level numbers in the layout and the renderer that are not sizes: counts, ratios, times, and budgets. */
