@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.220.0](https://github.com/orchard-suite/vantage/compare/v4.219.0...v4.220.0) (2026-12-06)
+
+### Features
+
+* **vantage:** answers draw math formulas ([1f7c867](https://github.com/orchard-suite/vantage/commit/1f7c867846129789a025b4475aa45d4d67dcca73))
+
 ## [4.219.0](https://github.com/orchard-suite/vantage/compare/v4.218.0...v4.219.0) (2026-12-06)
 
 ### Features
