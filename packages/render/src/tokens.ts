@@ -22,6 +22,8 @@ export interface Surfaces {
   readonly sunken: string;
   /** The tray a miniature picture sits in: card thumbnails and list minis. Deeper than the page, so a picture's white boxes still read at a tenth of their size. */
   readonly well: string;
+  /** What a person said in a conversation: the bubble their words sit in, on a panel. */
+  readonly message: string;
   readonly hover: string;
   readonly press: string;
   readonly ink: string;
@@ -66,6 +68,7 @@ export const LIGHT: Surfaces = {
   raise: '#ffffff',
   sunken: '#f4f4f6',
   well: '#ececef',
+  message: '#f4f4f6',
   hover: '#f0f0f2',
   press: '#e7e7ea',
   ink: '#16171a',
@@ -98,6 +101,7 @@ export const DARK: Surfaces = {
   raise: '#17181a',
   sunken: '#0b0c0d',
   well: '#08090a',
+  message: '#17181a',
   hover: '#17181a',
   press: '#1e1f22',
   ink: '#f7f8f8',
@@ -205,7 +209,7 @@ function declarations(s: Surfaces, paths: Record<string, string>, brand: 'light'
   const code = CODE_COLORS[brand];
   return [
     `--blueprint:${BRAND.blueprint[brand]}`, `--on-blueprint:${BRAND.onBlueprint[brand]}`, `--plus:${plusTile(s.grid)}`,
-    `--bg:${s.bg}`, `--panel:${s.panel}`, `--raise:${s.raise}`, `--sunken:${s.sunken}`, `--well:${s.well}`, `--hover:${s.hover}`, `--press:${s.press}`,
+    `--bg:${s.bg}`, `--panel:${s.panel}`, `--raise:${s.raise}`, `--sunken:${s.sunken}`, `--well:${s.well}`, `--message:${s.message}`, `--hover:${s.hover}`, `--press:${s.press}`,
     `--ink:${s.ink}`, `--ink2:${s.ink2}`, `--muted:${s.muted}`, `--faint:${s.faint}`,
     `--line:${s.line}`, `--line2:${s.line2}`, `--grid:${s.grid}`,
     `--accent:${s.accent}`, `--accent-hover:${s.accentHover}`, `--accent-ink:${s.accentInk}`, `--accent-soft:${s.accentSoft}`, `--on-accent:${s.onAccent}`, `--hi:${s.hi}`,

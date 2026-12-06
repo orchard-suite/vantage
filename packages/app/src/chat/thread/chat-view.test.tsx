@@ -207,6 +207,41 @@ describe('the chat page', () => {
     expect(moves).toEqual(['new']);
   });
 
+  test('an acknowledged message stays gone after the hub drops its row', async () => {
+    const { f } = mount({ id: 'c1' });
+    f.last().sends(...events([{ kind: 'sent', id: 'm0', text: 'Draw the shop' }, { kind: 'state', state: 'working' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }]));
+    await settle(FRAME);
+    type('And the dock');
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    expect(page().getByText('Sending')).not.toBeNull();
+    await settle();
+    // The hub took it, and it waits for the turn at work.
+    f.last().sends(...events([{ kind: 'queued', id: 'm1', text: 'And the dock' }], 4));
+    await settle(FRAME);
+    expect(page().queryByText('Sending')).toBeNull();
+    expect(page().getByText('Waiting')).not.toBeNull();
+    expect(page().getAllByText('And the dock')).toHaveLength(1);
+
+    f.last().sends(...events([{ kind: 'queue.dropped', id: 'm1' }], 5));
+    await settle(FRAME);
+    expect(page().queryByText('And the dock')).toBeNull();
+    expect(page().queryByText('Sending')).toBeNull();
+  });
+
+  test('a dropped connection says so over the message box until it is back', async () => {
+    const { f } = mount({ id: 'c1' });
+    f.last().opens();
+    f.last().sends(...events([{ kind: 'sent', id: 'm1', text: 'Draw the shop' }]));
+    await settle(FRAME);
+    expect(page().queryByRole('status')).toBeNull();
+    f.last().drops();
+    await settle(FRAME);
+    expect(page().getByRole('status').textContent).toBe('The connection dropped. Trying again.');
+    f.last().opens();
+    await settle(FRAME);
+    expect(page().queryByRole('status')).toBeNull();
+  });
+
   test('a hub with no model says so in the box and sends nothing', () => {
     const { h } = mount({ configured: false });
     expect(box().disabled).toBe(true);
