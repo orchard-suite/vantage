@@ -26,7 +26,7 @@ const owner = (o: Partial<Space> = {}): Space => ({
     rename: 'Harbor',
     owner: { who: 'Ada (user@example.com)', team: true, handOver: true },
     place: { area: false, edit: true, scopeId: null, programId: null, level: 'internal', levelWho: 'everyone in the organization', levels: ['general', 'internal', 'restricted'], workKind: null, scopes: [{ id: 'retail', name: 'Retail', kind: 'department' }], kinds: [{ prefix: 'SHIP', name: 'Shipment' }] },
-    keeping: { edit: true, keep: 20, guest: true, hubGuest: true, area: false },
+    keeping: { edit: true, keep: 20, guest: true, hubGuest: true, area: false, boards: [] },
   },
   members: {
     team: true,
@@ -141,6 +141,23 @@ describe("a space's settings, for its owner", () => {
     ]);
   });
 
+  test('the board Boards opens saves as the space setting, and the list of boards unpins it (VAN-5034)', async () => {
+    const sent = wire();
+    const base = owner();
+    const view = owner({ general: { ...base.general, keeping: { ...base.general.keeping, boards: [{ prefix: 'SHIP', name: 'Shipment' }, { prefix: 'SHR', name: 'Roadmap' }], board: 'SHR' } } });
+    const c = drawIn(<SpaceSettingsView view={view} />).container;
+    const pick = c.querySelector('#sp-board') as HTMLSelectElement;
+    expect(pick.value).toBe('SHR');
+    fireEvent.submit(pick.closest('form')!);
+    fireEvent.change(pick, { target: { value: '' } });
+    fireEvent.submit(pick.closest('form')!);
+    await settle();
+    expect(sent).toEqual([
+      { url: API, method: 'PATCH', body: { settings: { board: 'SHR' } } },
+      { url: API, method: 'PATCH', body: { settings: { board: null } } },
+    ]);
+  });
+
   test('the journal turns on, and a connector runs and says it started', async () => {
     const sent = wire();
     const c = drawIn(<SpaceSettingsView view={owner()} />).container;
@@ -192,7 +209,7 @@ describe("a space's settings, for a reader", () => {
     const m = owner();
     const view = owner({
       sub: 'How this space is set. Its owner and authors change it.',
-      general: { name: 'Harbor', owner: { who: 'Ada', team: true, handOver: false }, place: { ...m.general.place, edit: false, scope: 'Retail', scopes: [], kinds: [] } as Space['general']['place'], keeping: { edit: false, keep: 20, guest: false, hubGuest: true, area: false } },
+      general: { name: 'Harbor', owner: { who: 'Ada', team: true, handOver: false }, place: { ...m.general.place, edit: false, scope: 'Retail', scopes: [], kinds: [] } as Space['general']['place'], keeping: { edit: false, keep: 20, guest: false, hubGuest: true, area: false, boards: [] } },
       kinds: { add: false, list: [] },
       notify: { edit: false, to: '', kinds: [{ kind: 'drift', words: 'A picture drifts from its source', on: true }] },
       journal: { team: true, setting: 'journal', on: true, owner: false },
@@ -216,7 +233,7 @@ describe("a space's settings, for a reader", () => {
       name: 'Restricted',
       spaceKind: 'area',
       sub: 'Only you and your own agents see this area. An org admin turns it on and off.',
-      general: { name: 'Restricted', owner: { who: 'Ada', team: false, handOver: false }, place: { area: true, level: 'restricted' }, keeping: { edit: true, guest: true, hubGuest: true, area: true } },
+      general: { name: 'Restricted', owner: { who: 'Ada', team: false, handOver: false }, place: { area: true, level: 'restricted' }, keeping: { edit: true, guest: true, hubGuest: true, area: true, boards: [] } },
       journal: { team: false, setting: 'backgroundWriters', on: false, owner: true },
       activity: [],
     };
