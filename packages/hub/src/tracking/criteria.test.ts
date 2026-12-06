@@ -119,6 +119,31 @@ describe("a run's end", () => {
     expect(ended.line).toBe('run g-1 on SW-1 ended done; its evidence met a criterion (SW-1#criteria)');
     expect((await itemPart(t.ctx, p, 'SW-1', 'criteria'))!).toMatch(/1\. \[x\] The cache warms on deploy\.; check https:\/\/ci\.example\.com\/runs\/91/);
   });
+  test("a later run's end rewrites the ticks runs made, and leaves a person's", async () => {
+    const { t, p } = await world();
+    const row = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'cache-builder', client: 'token' });
+    const runtime: Principal = { ...p, agent: { id: row.id, label: 'cache-builder' }, surface: 'mcp' };
+    await move(t.ctx, p, 'SW-1', { to: 'doing' }, 'm1');
+    await tick(t.ctx, p, 'SW-1', { criterion: 3, note: 'seen on the shop' }, 't1');
+    const lines = (proof: string[]) => [
+      { line: 'The cache warms on deploy.', proof },
+      { line: 'Pages load in under a second, measured on the slowest page.', proof: ['answer: 18'] },
+      { line: 'A price change shows within a minute.', proof: [] },
+    ];
+    await reportRun(t.ctx, runtime, 'SW-1', { event: 'started', run: 'g-1', runtime: 'graft', trigger: 'person' }, 'r1');
+    await reportRun(t.ctx, runtime, 'SW-1', { event: 'ended', run: 'g-1', outcome: 'done', evidence: lines(['answer: 5']) }, 'r2');
+    await reportRun(t.ctx, runtime, 'SW-1', { event: 'started', run: 'g-2', runtime: 'graft', trigger: 'person' }, 'r3');
+    const ended = await reportRun(t.ctx, runtime, 'SW-1', { event: 'ended', run: 'g-2', outcome: 'done', evidence: [
+      { line: 'The cache warms on deploy.', proof: ['answer: 25'] },
+      { line: 'Pages load in under a second, measured on the slowest page.', proof: [] },
+      { line: 'A price change shows within a minute.', proof: [] },
+    ] }, 'r4');
+    expect(ended.line).toBe('run g-2 on SW-1 ended done; its evidence met a criterion, and it opened a criterion again that it did not prove (SW-1#criteria)');
+    const criteria = (await itemPart(t.ctx, p, 'SW-1', 'criteria'))!;
+    expect(criteria).toMatch(/1\. \[x\] The cache warms on deploy\.; check answer: 25,/);
+    expect(criteria).toMatch(/2\. \[ \] Pages load/);
+    expect(criteria).toMatch(/3\. \[x\] A price change shows within a minute\.; note: seen on the shop/);
+  });
 });
 
 describe("the item's page", () => {
