@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.223.2](https://github.com/orchard-suite/vantage/compare/v4.223.1...v4.223.2) (2026-12-06)
+
+### Bug Fixes
+
+* **vantage:** tell a waiting turn in two seconds ([c15bd3a](https://github.com/orchard-suite/vantage/commit/c15bd3a21f23753f27a552ef588b2f2da2bf4a46))
+
 ## [4.223.1](https://github.com/orchard-suite/vantage/compare/v4.223.0...v4.223.1) (2026-12-06)
 
 ### Bug Fixes
