@@ -1,0 +1,119 @@
+import { withDom } from '../../testing/dom.ts';
+import { describe, expect, test } from 'bun:test';
+import '@testing-library/react';
+import { attachTimelineViewport, FOLLOWING, navigationReleasesFollow, resolveTimelineIsAtEnd, transitionTimelineFollow, type TimelineFollow, type TimelineNavigation } from './timeline-viewport.ts';
+
+withDom();
+
+describe('transitionTimelineFollow', () => {
+  const releasedAtEnd: TimelineFollow = { mode: 'released', atEnd: true };
+  const releasedAway: TimelineFollow = { mode: 'released', atEnd: false };
+
+  test('releases on navigation and stays released', () => {
+    expect(transitionTimelineFollow(FOLLOWING, { type: 'navigated' })).toEqual(releasedAtEnd);
+    expect(transitionTimelineFollow(releasedAway, { type: 'navigated' })).toBe(releasedAway);
+  });
+
+  test('ignores the end band flicker while following', () => {
+    expect(transitionTimelineFollow(FOLLOWING, { type: 'leftEnd' })).toBe(FOLLOWING);
+  });
+
+  test('re-arms only after the released view leaves the end and comes back', () => {
+    expect(transitionTimelineFollow(releasedAtEnd, { type: 'reachedEnd' })).toBe(releasedAtEnd);
+    const away = transitionTimelineFollow(releasedAtEnd, { type: 'leftEnd' });
+    expect(away).toEqual(releasedAway);
+    expect(transitionTimelineFollow(away, { type: 'reachedEnd' })).toBe(FOLLOWING);
+  });
+
+  test('a command to follow the end re-arms from anywhere', () => {
+    expect(transitionTimelineFollow(releasedAway, { type: 'followEnd' })).toBe(FOLLOWING);
+  });
+});
+
+describe('navigationReleasesFollow', () => {
+  const viewport = (contentScrollsUp: boolean, awayFromEnd: boolean) => ({ contentScrollsUp: () => contentScrollsUp, awayFromEnd: () => awayFromEnd });
+
+  test('releases on upward input only when the content can scroll up', () => {
+    const up = { source: 'wheel', direction: 'up' } as const;
+    expect(navigationReleasesFollow(up, viewport(true, false))).toBe(true);
+    expect(navigationReleasesFollow(up, viewport(false, true))).toBe(false);
+    expect(navigationReleasesFollow({ source: 'wheel', direction: 'down' }, viewport(true, true))).toBe(false);
+  });
+
+  test('releases on downward keys, touch and row clicks only away from the end', () => {
+    const down = { source: 'key', key: 'PageDown', direction: 'down' } as const;
+    expect(navigationReleasesFollow(down, viewport(true, false))).toBe(false);
+    expect(navigationReleasesFollow(down, viewport(false, true))).toBe(true);
+    expect(navigationReleasesFollow({ source: 'touch' }, viewport(true, false))).toBe(false);
+    expect(navigationReleasesFollow({ source: 'pointer', onScrollbar: false }, viewport(true, false))).toBe(false);
+    expect(navigationReleasesFollow({ source: 'pointer', onScrollbar: true }, viewport(true, false))).toBe(true);
+  });
+});
+
+test('the end is a band, so text that grows does not count as leaving it', () => {
+  expect(resolveTimelineIsAtEnd({ scrollTop: 400, scrollHeight: 1000, clientHeight: 600 })).toBe(true);
+  expect(resolveTimelineIsAtEnd({ scrollTop: 360, scrollHeight: 1000, clientHeight: 600 })).toBe(true);
+  expect(resolveTimelineIsAtEnd({ scrollTop: 300, scrollHeight: 1000, clientHeight: 600 })).toBe(false);
+});
+
+describe('attachTimelineViewport', () => {
+  function mount() {
+    const timeline = document.createElement('div');
+    const row = document.createElement('p');
+    const box = document.createElement('textarea');
+    timeline.append(row);
+    document.body.append(timeline, box);
+    const viewport = attachTimelineViewport(timeline);
+    const navigations: TimelineNavigation[] = [];
+    viewport.subscribe((navigation) => navigations.push(navigation));
+    return { timeline, row, box, viewport, navigations };
+  }
+  const key = (name: string, init: KeyboardEventInit = {}) => new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init });
+
+  test('hears a wheel, a touch, and a press, and says which way', () => {
+    const { timeline, row, viewport, navigations } = mount();
+    row.dispatchEvent(new WheelEvent('wheel', { deltaY: -30, bubbles: true }));
+    row.dispatchEvent(new WheelEvent('wheel', { deltaY: 30, bubbles: true }));
+    // A pinch, and a wheel that goes sideways, move nothing here.
+    // The test DOM's wheel event carries no modifier keys, so the pinch says so itself.
+    row.dispatchEvent(Object.defineProperty(new WheelEvent('wheel', { deltaY: -30, bubbles: true }), 'ctrlKey', { value: true }));
+    row.dispatchEvent(new WheelEvent('wheel', { deltaY: -30, deltaX: 80, bubbles: true }));
+    timeline.dispatchEvent(new Event('touchmove'));
+    row.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(navigations).toEqual([{ source: 'wheel', direction: 'up' }, { source: 'wheel', direction: 'down' }, { source: 'touch' }, { source: 'pointer', onScrollbar: false }]);
+    viewport.dispose();
+  });
+
+  test('hears scroll keys from the page and the conversation, and leaves typing alone', () => {
+    const { row, box, viewport, navigations } = mount();
+    document.body.dispatchEvent(key('PageUp'));
+    row.dispatchEvent(key('End'));
+    box.dispatchEvent(key('ArrowUp'));
+    document.body.dispatchEvent(key('PageUp', { shiftKey: true }));
+    document.body.dispatchEvent(key('a'));
+    const taken = key('PageDown');
+    taken.preventDefault();
+    document.body.dispatchEvent(taken);
+    expect(navigations).toEqual([
+      { source: 'key', key: 'PageUp', direction: 'up' },
+      { source: 'key', key: 'End', direction: 'down' },
+    ]);
+    viewport.dispose();
+  });
+
+  test('a command is a navigation, and a hold is let go once', () => {
+    const { viewport, navigations } = mount();
+    viewport.navigate({ releasesFollow: true });
+    expect(navigations).toEqual([{ source: 'command', releasesFollow: true }]);
+    let released = 0;
+    viewport.onFollowReleased(() => (released += 1));
+    viewport.followReleased();
+    expect(released).toBe(1);
+    const release = viewport.holdProgrammaticScroll();
+    release();
+    release();
+    viewport.dispose();
+    document.body.dispatchEvent(key('PageUp'));
+    expect(navigations).toHaveLength(1);
+  });
+});

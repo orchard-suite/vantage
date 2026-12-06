@@ -1,5 +1,5 @@
 import { withDom } from '../../testing/dom.ts';
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { act, fireEvent, render } from '@testing-library/react';
 import type { EventBody } from '../../../../hub/src/sprout/contract.ts';
 import { page, settle } from '../testing/page.ts';
@@ -7,6 +7,7 @@ import { conversationOf } from '../testing/stream.ts';
 import type { PendingSend } from '../thread/chat-view.logic.ts';
 import { ToastProvider } from '../ui/toast.tsx';
 import { MessagesTimeline } from './messages-timeline.tsx';
+import { forgetTimelinePosition } from './timeline-scroll-anchoring.ts';
 
 withDom();
 
@@ -38,6 +39,11 @@ beforeAll(() => {
 afterAll(() => {
   if (realResizeObserver) globalThis.ResizeObserver = realResizeObserver;
 });
+// What one test left open is not the next one's.
+afterEach(() => {
+  forgetTimelinePosition('c1');
+  forgetTimelinePosition('c2');
+});
 
 /** Tells the page an element is now this tall, as the browser would after layout. */
 function measures(target: Element, height: number): void {
@@ -59,7 +65,7 @@ const tool = (turn: string, call: string): EventBody[] => [
 function show(bodies: readonly EventBody[], pending: readonly PendingSend[] = []) {
   const draw = (events: readonly EventBody[]) => (
     <ToastProvider>
-      <MessagesTimeline conversationId="c1" conversation={conversationOf(events)} pending={pending} loading={false} endInset={0} hideEmpty={false} onIsAtEndChange={() => undefined} />
+      <MessagesTimeline conversationId="c1" conversation={conversationOf(events)} pending={pending} loading={false} endInset={0} hideEmpty={false} onShowScrollToEndChange={() => undefined} />
     </ToastProvider>
   );
   const view = render(draw(bodies));
@@ -172,5 +178,38 @@ describe('the conversation as rows', () => {
   test('nothing said yet says so', () => {
     show([]);
     expect(page().getByText('Nothing has been said here yet.')).not.toBeNull();
+  });
+
+  test('the conversation is a named region, and not a live one: what is read aloud is said elsewhere', () => {
+    show(sent('m1', 'Draw the shop'));
+    const region = page().getByRole('region', { name: 'Conversation' });
+    expect(region.getAttribute('aria-live')).toBeNull();
+    expect(page().queryByRole('log')).toBeNull();
+    // The room a framed message needs is kept by an element after the last row, out of a screen reader's way.
+    expect(region.lastElementChild?.getAttribute('data-timeline-end-space')).toBe('true');
+    expect(region.lastElementChild?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  test('a conversation opens with what the reader had opened when they left it', async () => {
+    const shop = conversationOf([...sent('m1', 'Draw the shop'), text('t1', 0, 'Looking around first.'), ...tool('t1', 'c1'), text('t1', 1, 'Here it is.'), ...ended('t1', 22_000)]);
+    const other = conversationOf([...sent('m1', 'Count the till'), text('t1', 0, 'Counting.'), ...tool('t1', 'c1'), text('t1', 1, 'Forty.'), ...ended('t1', 9_000)]);
+    const draw = (id: string) => (
+      <ToastProvider>
+        <MessagesTimeline conversationId={id} conversation={id === 'c1' ? shop : other} pending={[]} loading={false} endInset={0} hideEmpty={false} onShowScrollToEndChange={() => undefined} />
+      </ToastProvider>
+    );
+    const view = render(draw('c1'));
+    fireEvent.click(page().getByRole('button', { name: 'Worked for 22s' }));
+    expect(page().getByText('Looking around first.')).not.toBeNull();
+    // Where the reader is, and what they opened, is written down once the view has settled.
+    await settle(150);
+
+    view.rerender(draw('c2'));
+    expect(page().getByRole('button', { name: 'Worked for 9s' }).getAttribute('aria-expanded')).toBe('false');
+    expect(page().queryByText('Counting.')).toBeNull();
+
+    view.rerender(draw('c1'));
+    expect(page().getByRole('button', { name: 'Worked for 22s' }).getAttribute('aria-expanded')).toBe('true');
+    expect(page().getByText('Looking around first.')).not.toBeNull();
   });
 });

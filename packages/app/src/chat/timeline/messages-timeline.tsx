@@ -4,13 +4,14 @@
  * person said, what Sprout answered, what it did on the way, and the lines
  * that say what it is doing now. A finished turn folds behind one row, and
  * the reader opens the folds they want; a fold they open stays where it
- * is on the page. It keeps the reader at the end while they are there, and
- * says when they are not.
+ * is on the page. The view follows the newest text while the reader is at
+ * the end, frames a turn they just sent near the top, and opens a
+ * conversation where they left it, with what they had opened.
  */
-import { memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { memo, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import type { Conversation } from '../state/conversation.ts';
-import { isAtEnd, type PendingSend } from '../thread/chat-view.logic.ts';
+import type { PendingSend } from '../thread/chat-view.logic.ts';
 import { cn } from '../ui/cn.ts';
 import { SharedTooltipProvider } from '../ui/shared-tooltip.tsx';
 import { FailureRow, WorkingRow } from './activity-rows.tsx';
@@ -20,15 +21,16 @@ import { deriveTimelineRows, keepUnchangedRows, type TimelineRow } from './rows.
 import { AskRow } from './stand-in-rows.tsx';
 import { deriveThreadNow } from './status-line.logic.ts';
 import { ThreadNow } from './status-line.tsx';
+import { readTimelinePosition } from './timeline-scroll-anchoring.ts';
 import { TurnFoldRow } from './turn-fold-row.tsx';
+import { timelineRun, TIMELINE_END_PADDING, useTimelineFollow, type TimelineDisclosures, type TimelineFollower } from './use-timeline-follow.ts';
 import { UserMessageRow } from './user-message-row.tsx';
 import { LiveWorkEntryTimelineRow, ThinkingTimelineRow, WorkGroupSection, WorkGroupToggleTimelineRow } from './work-group-rows.tsx';
-import { createWorkGroupViewState, WorkLogCtx, type WorkLogView } from './work-log-context.ts';
+import { createWorkGroupViewState, WorkLogCtx, type WorkGroupViewState, type WorkLogView } from './work-log-context.ts';
 import { WorkLogBlock } from './work-log.tsx';
 
-export interface MessagesTimelineHandle {
-  scrollToEnd(): void;
-}
+/** What the page around the timeline asks of it: the way back to its end, a frame for a message just sent, and the page keys of the message box. */
+export type MessagesTimelineHandle = Pick<TimelineFollower, 'scrollToEnd' | 'anchorNewTurn' | 'onPageScrollKeyDown' | 'onPageScrollKeyUp' | 'onPageScrollRelease'>;
 
 export interface MessagesTimelineProps {
   readonly ref?: Ref<MessagesTimelineHandle>;
@@ -43,16 +45,24 @@ export interface MessagesTimelineProps {
   readonly endInset: number;
   /** The new chat draws its own heading in place of the empty words. */
   readonly hideEmpty: boolean;
-  readonly onIsAtEndChange: (atEnd: boolean) => void;
+  /** Whether to offer the way back to the end: the reader is away from it. */
+  readonly onShowScrollToEndChange: (show: boolean) => void;
 }
 
 const NOTHING_OPEN: ReadonlySet<string> = new Set();
 
-/** What the reader opened in one conversation: its folded turns, and its groups of steps. */
+/** What the reader opened in one conversation: its folded turns, its groups of steps, and the steps inside them. */
 interface Opened {
   readonly conversation: string | null;
   readonly turns: ReadonlySet<string>;
   readonly groups: ReadonlySet<string>;
+  readonly workGroupState: WorkGroupViewState;
+}
+
+/** A conversation opens with what the reader had opened when they left it. */
+function openedIn(conversation: string | null): Opened {
+  const left = conversation === null ? undefined : readTimelinePosition(conversation)?.disclosures;
+  return { conversation, turns: left?.turns ?? NOTHING_OPEN, groups: left?.workGroups ?? NOTHING_OPEN, workGroupState: left?.workGroupState ?? createWorkGroupViewState() };
 }
 
 /** The set with `id` in it if it was not, and out of it if it was. */
@@ -119,17 +129,14 @@ const TimelineRowShell = memo(function TimelineRowShell({ row, onToggleTurnFold 
   );
 });
 
-export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onIsAtEndChange }: MessagesTimelineProps) {
-  const scroller = useRef<HTMLDivElement>(null);
-  const atEnd = useRef(true);
-  /** A row to keep where it is on the page across the next draw, and where that was. */
-  const held = useRef<{ readonly id: string; readonly top: number } | null>(null);
-  const tellAtEnd = useRef(onIsAtEndChange);
-  tellAtEnd.current = onIsAtEndChange;
-  const [opened, setOpened] = useState<Opened>({ conversation: conversationId, turns: NOTHING_OPEN, groups: NOTHING_OPEN });
-  const here = opened.conversation === conversationId;
-  const expandedTurns = here ? opened.turns : NOTHING_OPEN;
-  const expandedWorkGroups = here ? opened.groups : NOTHING_OPEN;
+export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange }: MessagesTimelineProps) {
+  const [openedBefore, setOpened] = useState<Opened>(() => openedIn(conversationId));
+  let opened = openedBefore;
+  if (opened.conversation !== conversationId) {
+    opened = openedIn(conversationId);
+    setOpened(opened);
+  }
+  const { turns: expandedTurns, groups: expandedWorkGroups, workGroupState } = opened;
 
   const kept = useRef<ReadonlyMap<string, TimelineRow>>(new Map());
   const rows = useMemo(() => {
@@ -138,79 +145,34 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
     return next;
   }, [conversation, pending, expandedTurns, expandedWorkGroups]);
   const now = useMemo(() => deriveThreadNow(conversation), [conversation]);
+  const run = useMemo(() => timelineRun(conversation), [conversation]);
+  const disclosures = useMemo<TimelineDisclosures>(() => ({ turns: expandedTurns, workGroups: expandedWorkGroups, workGroupState }), [expandedTurns, expandedWorkGroups, workGroupState]);
 
-  const setAtEnd = (next: boolean): void => {
-    if (atEnd.current === next) return;
-    atEnd.current = next;
-    tellAtEnd.current(next);
-  };
-  const toEnd = (): void => {
-    const box = scroller.current;
-    if (!box) return;
-    box.scrollTop = box.scrollHeight;
-    setAtEnd(true);
-  };
-  const rowTop = (id: string): number | undefined => {
-    const all = scroller.current?.querySelectorAll<HTMLElement>('[data-timeline-row-id]') ?? [];
-    for (const row of all) if (row.dataset['timelineRowId'] === id) return row.getBoundingClientRect().top;
-    return undefined;
-  };
-  useImperativeHandle(ref, () => ({ scrollToEnd: toEnd }));
+  const { follower, scroller, column, spacer } = useTimelineFollow({ threadKey: conversationId, hydrated: !loading && conversation !== undefined, working: conversation?.state === 'working', rows, run, endInset, disclosures }, onShowScrollToEndChange);
+  useImperativeHandle(ref, () => follower, [follower]);
 
-  /** Keeps a row the reader pressed where it is on the page while what it opens is drawn. A reader following a turn at work keeps following it. */
-  const holdRow = (id: string): void => {
-    const top = rowTop(id);
-    if (top !== undefined && !(conversation?.state === 'working' && atEnd.current)) held.current = { id, top };
-  };
-  const reopen = (change: (was: Opened) => Pick<Opened, 'turns' | 'groups'>): void => setOpened((was) => ({ conversation: conversationId, ...change(was.conversation === conversationId ? was : { conversation: conversationId, turns: NOTHING_OPEN, groups: NOTHING_OPEN }) }));
-
+  const reopen = (change: (was: Opened) => Pick<Opened, 'turns' | 'groups'>): void =>
+    setOpened((was) => {
+      const here = was.conversation === conversationId ? was : openedIn(conversationId);
+      return { ...here, ...change(here) };
+    });
   // A fold shows or hides the rows after it. The fold's own row stays under the pointer that pressed it.
   const toggleTurnFold = useStableCallback((turn: string): void => {
-    holdRow(`turn-fold:${turn}`);
+    follower.holdRow(`turn-fold:${turn}`);
     reopen((was) => ({ turns: toggled(was.turns, turn), groups: was.groups }));
   });
   // A group of steps opens under the row that names it.
   const toggleWorkGroup = useStableCallback((groupId: string, rowId: string): void => {
-    holdRow(rowId);
+    follower.holdRow(rowId);
     reopen((was) => ({ turns: was.turns, groups: toggled(was.groups, groupId) }));
   });
-  // What the reader opened inside the groups starts over with the conversation.
-  const workLog = useMemo<WorkLogView>(() => ({ state: createWorkGroupViewState(), onToggleWorkGroup: toggleWorkGroup }), [conversationId, toggleWorkGroup]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Another conversation opens at its end.
-  useLayoutEffect(() => {
-    atEnd.current = true;
-    tellAtEnd.current(true);
-    toEnd();
-  }, [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // A reader at the end stays there as rows arrive and the message box grows.
-  useLayoutEffect(() => {
-    const box = scroller.current;
-    const hold = held.current;
-    held.current = null;
-    if (box && hold) {
-      const top = rowTop(hold.id);
-      if (top !== undefined) box.scrollTop += top - hold.top;
-      setAtEnd(isAtEnd(box));
-      return;
-    }
-    if (atEnd.current) toEnd();
-  });
-
-  useEffect(() => {
-    const box = scroller.current;
-    if (!box) return;
-    const scrolled = (): void => setAtEnd(isAtEnd(box));
-    box.addEventListener('scroll', scrolled, { passive: true });
-    return () => box.removeEventListener('scroll', scrolled);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const workLog = useMemo<WorkLogView>(() => ({ state: workGroupState, onToggleWorkGroup: toggleWorkGroup }), [workGroupState, toggleWorkGroup]);
 
   return (
     <div ref={scroller} className="absolute inset-0 overflow-y-auto overscroll-contain" data-chat-timeline="true">
       <SharedTooltipProvider>
         <div className="chat-lane">
-          <div className="mx-auto flex min-h-full w-full max-w-(--chat-content-max-width) flex-col pt-6 font-sans text-m leading-relaxed" style={{ paddingBottom: endInset + 24 }} role="log" aria-label="Conversation">
+          <div ref={column} className="mx-auto flex min-h-full w-full max-w-(--chat-content-max-width) flex-col pt-6 font-sans text-m leading-relaxed" style={{ paddingBottom: endInset + TIMELINE_END_PADDING }} role="region" aria-label="Conversation">
             {rows.length === 0 && !hideEmpty ? <p className="m-0 py-10 text-center text-muted">{loading ? 'Loading the conversation.' : 'Nothing has been said here yet.'}</p> : null}
             <WorkLogCtx value={workLog}>
               {rows.map((row) => (
@@ -218,6 +180,7 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
               ))}
             </WorkLogCtx>
             <ThreadNow attention={now.attention} work={now.work} />
+            <div ref={spacer} aria-hidden="true" className="shrink-0" data-timeline-end-space="true" />
           </div>
         </div>
       </SharedTooltipProvider>
