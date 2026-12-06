@@ -125,7 +125,10 @@ function head(lane: OutcomeLane, host: TimelineHost): HTMLElement {
   el.style.paddingLeft = `${16 + lane.depth * 14}px`;
   const meter = h('i', 'rm-tl-meter');
   meter.appendChild(h('b')).style.width = `${lane.total ? Math.round((100 * lane.done) / lane.total) : 0}%`;
-  el.append(h('b', undefined, lane.name), h('span', undefined, `${lane.done} of ${lane.total} done · ${landsWords(lane)}`), meter);
+  // Each fact keeps its words together; a narrow head breaks only between them.
+  const facts = h('span');
+  facts.append(h('em', undefined, `${lane.done} of ${lane.total} done`), ' · ', h('em', undefined, landsWords(lane)));
+  el.append(h('b', undefined, lane.name), facts, meter);
   const item = lane.item;
   if (item) {
     (el as HTMLButtonElement).type = 'button';

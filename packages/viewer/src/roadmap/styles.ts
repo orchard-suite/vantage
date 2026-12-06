@@ -58,7 +58,7 @@ export const RM_CSS = `
 button.rm-tl-head{cursor:pointer}button.rm-tl-head:hover{background:var(--hover)}
 .rm-tl-head:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .rm-tl-head b{font-size:var(--fs-m);font-weight:650;line-height:1.3;overflow-wrap:anywhere}
-.rm-tl-head span{color:var(--muted);font-size:var(--fs-xs)}
+.rm-tl-head span{color:var(--muted);font-size:var(--fs-xs)}.rm-tl-head em{font-style:normal;white-space:nowrap}
 .rm-tl-meter{display:block;height:4px;border-radius:var(--r-pill);background:var(--line)}
 .rm-tl-meter b{display:block;height:100%;border-radius:var(--r-pill);background:var(--hue)}
 .rm-tl-track{position:relative;border-bottom:1px solid var(--line)}
