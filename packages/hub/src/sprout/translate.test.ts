@@ -33,6 +33,12 @@ describe("reading Claude Code's turn as events", () => {
     ]);
   });
 
+  test('a turn another copy began numbers its parts on from the ones already written', () => {
+    const r = new TurnReader('trn_1', 0, 3);
+    const out = [messageStart(), blockStart(0, 'text'), textDelta(0, 'More')].flatMap((m) => r.read(m));
+    expect(out).toEqual([{ kind: 'text', turn: 'trn_1', block: 3, delta: 'More' }]);
+  });
+
   test('a tool call starts and ends; asks and their results are not calls; a todo list is its own event', () => {
     const r = new TurnReader('trn_1', 0);
     const out = [

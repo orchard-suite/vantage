@@ -12,7 +12,7 @@ metadata:
 spec:
   replicas: {{ $e.replicas }}
   revisionHistoryLimit: 3
-  # A new pod comes up before an old one stops. A stopping pod ends its turns, and another takes what waits.
+  # A new pod comes up before an old one stops. A stopping pod lets its turns end, and hands the rest to another.
   strategy:
     type: RollingUpdate
     rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
@@ -40,7 +40,8 @@ spec:
       {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
-      terminationGracePeriodSeconds: {{ $e.terminationGracePeriodSeconds }}
+      # The drain, then time to hand over what still runs and give the conversations back.
+      terminationGracePeriodSeconds: {{ add (int $e.drainSeconds) 30 }}
       {{- include "vantage.spread" $sel | nindent 6 }}
       initContainers:
         {{- include "vantage.migrate" . | nindent 8 }}
@@ -52,6 +53,8 @@ spec:
           env:
             {{- include "vantage.env" . | nindent 12 }}
             - { name: SPROUT_SLOTS, value: {{ $e.slots | int | quote }} }
+            - { name: SPROUT_WARM, value: {{ $e.warm | quote }} }
+            - { name: SPROUT_DRAIN_SECONDS, value: {{ $e.drainSeconds | int | quote }} }
             - { name: RENDER_THREADS, value: {{ $e.renderThreads | quote }} }
             {{- with $e.extraEnv }}
             {{- toYaml . | nindent 12 }}

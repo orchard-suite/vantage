@@ -27,6 +27,18 @@ describe("a turn's steps", () => {
     expect(m.steps).toBe(2);
   });
 
+  test('a turn that moved to another copy counts on from what it had spent: its steps, its cost, and its tokens', () => {
+    const before = { steps: 2, calls: 1, costUsd: 0.5, tokens: { input: 40_000, output: 2_000, cacheRead: 7, cacheWrite: 3 }, ms: 900 };
+    const m = new TurnMeter({ steps: 3, usd: 2, from: 'cost' }, prices, 'claude-test', before);
+    expect([m.steps, m.cost, m.reached]).toEqual([2, 0.5, undefined]);
+    m.read(answer('m1', 100_000, 0));
+    expect(m.steps).toBe(3);
+    expect(m.cost).toBeCloseTo(1.5, 6);
+    expect(m.tokens).toEqual({ input: 140_000, output: 2_000, cacheRead: 7, cacheWrite: 3 });
+    m.read(answer('m2', 1, 1));
+    expect(m.reached).toBe('steps');
+  });
+
   test('the turn is past its limit at the first step over it, and the limit is steps', () => {
     const m = meter({ steps: 2 });
     m.read(answer('m1', 1, 1));

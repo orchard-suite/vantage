@@ -76,6 +76,8 @@ malformed value stops the process with the variable named.
 | `SPROUT_TURN_USD` | Default 2; what one Sprout turn may cost, in US dollars. A turn never spends more than its person, or the organization, has left, when that is less. At the limit the turn ends the way it does at its step limit. The chart sets it from `engine.turn.usd` |
 | `SPROUT_SLOTS` | Default 4; the sessions one engine process holds at once, working or at rest. A turn with no free slot waits in line, and its chat says so. Size the process from it: one CPU and 1 GiB for each slot, and 1 GiB for the hub itself. The chart sets it from `engine.slots` |
 | `SPROUT_PERSON_SESSIONS` | Default 2; the turns one person runs at once, across every engine. Their next waits for one to end, and its chat says so. The chart sets it from `engine.personSessions` |
+| `SPROUT_WARM` | Default `1h`; how long a session stays warm after a turn, and how long the model keeps the conversation in its cache: `1h` or `5m`, always the same for both, so a turn inside the warm time reads from cache. An hour costs more for each cache write and less for every turn that follows inside it; `5m` suits a hub whose people rarely come back within the hour. A warm session holds a slot until a waiting turn needs it. The chart sets it from `engine.warm` |
+| `SPROUT_DRAIN_SECONDS` | Default 60; how long an engine process that is told to stop lets its running turns end. A session at rest goes at once. A turn still running after it is handed over: another engine process goes on with it. The process needs this long, and half a minute more, before it is killed; the chart sets both from `engine.drainSeconds`. With `SPROUT_EMBEDDED`, the web process waits this long when it stops, so set it to 0 for local work |
 | `SPROUT_EMBEDDED` | `true` runs Sprout's engine inside the web process, for an install of one process (local development). Unset, only the `engine` command runs sessions, and a hub with no engine process leaves every message waiting |
 | `RECORDING_MAX_SECONDS` | Default 900 (15 minutes); the longest voice walkthrough an author may save |
 | `RECORDING_MAX_MB` | Default 50; the largest voice walkthrough an author may save. The front door must let a request body this size through (for ingress-nginx, `nginx.ingress.kubernetes.io/proxy-body-size`); a take is about 4 MB per 15 minutes. Saved, refused, and deleted recordings are counted in `vantage.recordings` by outcome, and their bytes in `vantage.recording.bytes` |
@@ -117,7 +119,7 @@ cluster, so use `secrets.existingSecret`, never `secrets.generate`.
 |---|---|---|
 | Web | 2 pods, rolling `maxUnavailable: 0`, disruption budget 1, spread across nodes | An upgrade, a drained node, or a lost node never takes the site down |
 | Worker | 2 pods, 4 jobs each, 2 render threads each | Renders and source runs go on through an upgrade; a dead worker's jobs come back to the queue when their lease lapses |
-| Engine | 2 pods, 4 Sprout sessions each, rolling `maxUnavailable: 0`, disruption budget 1; only when the hub has a model credential (`ai.baseUrl` or `ai.keySecret.name`) | Sprout answers through an upgrade or a lost node, and a page never waits on a session. A stopping pod ends its turns, and another pod takes what waits |
+| Engine | 2 pods, 4 Sprout sessions each, rolling `maxUnavailable: 0`, disruption budget 1; only when the hub has a model credential (`ai.baseUrl` or `ai.keySecret.name`) | Sprout answers through an upgrade or a lost node, and a page never waits on a session. A stopping pod lets its turns end for `engine.drainSeconds` and hands the rest to another pod, which goes on with them; a lost pod's turns begin again on another |
 | Database | CloudNativePG, 2 instances on different nodes | The standby takes over when the primary's node goes; it also serves reads |
 | Files | One `ReadWriteMany` volume | Every pod reads and writes the same rendered files; a render swaps its files in one transaction |
 
@@ -296,6 +298,17 @@ and turns ready before an old one stops. A stopping web pod answers 503 on
 (the viewer reconnects to another pod and fetches anything it missed), and
 lets requests in flight finish. A stopping worker waits
 `shutdownGraceSeconds` for its jobs, then hands the rest back to the queue.
+A stopping engine pod takes no new turn and gives its running turns
+`engine.drainSeconds` to end. A turn still running then is handed over:
+the pod ends its work in Claude Code, which keeps the transcript, and
+another pod resumes the session and tells Sprout to go on from where it
+stopped. The person's chat shows one line where that happened, and the
+turn keeps its id and its limits. The pod is killed `drainSeconds` plus
+half a minute after it is told to stop. A pod that dies with no warning
+hands nothing over: its turns come back to the line when its lease runs
+out, half a minute later, and begin their answers again on another pod,
+told which tool calls they had already made. So keep two engine pods:
+with one, a turn waits for the new pod.
 The database's own upgrades restart the standby first, then switch the
 primary role over.
 
@@ -1005,6 +1018,19 @@ say its first word. The log keeps `sprout.engine.start` with the slots
 and each person's number, `sprout.run.open` with the sessions held, and
 `sprout.session.evicted` when a session at rest gave up its slot to a
 waiting turn.
+
+A turn that outlives its engine process is counted three ways.
+`vantage.sprout.turns.moved` counts the turns another process went on
+with, by `why`: `stopping` for one a stopping process handed over, `lost`
+for one whose process died. `vantage.sprout.turns.cut` counts the turns
+that ended unfinished because of it, which only a turn that moved more
+than twice does; a deploy leaves it at zero. `vantage.sprout.turns.orphaned`
+is the turns that began and that no process runs now: above zero for
+longer than half a minute means no engine process is taking them. The log
+keeps `sprout.engine.drain` when a process starts to stop, with the turns
+it runs, `sprout.engine.stop` with how many it handed over,
+`sprout.turn.handed` and `sprout.turn.taken` for each turn that moved, and
+`sprout.lease.lost` when a process found another running its conversation.
 
 Sprout's Claude Code sends its own token and cost metrics
 (`claude_code.token.usage`, `claude_code.cost.usage`) to the same endpoint,

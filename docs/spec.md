@@ -1585,8 +1585,9 @@ export interface IndexTarget {
   runs waits in a queue the person may edit or empty. Any web copy of the
   hub takes a message; the engine copy that holds the conversation's
   lease runs it, a stop or an answer finds that copy, and a copy that
-  stops hands what waits to another, which resumes the session from
-  Claude Code's transcript kept in the database. The stream is one typed contract the
+  stops hands its turns and what waits to another, which resumes the
+  session from Claude Code's transcript kept in the database (a turn
+  outlives its engine copy, below). The stream is one typed contract the
   chat and the server share (`packages/hub/src/sprout/contract.ts`): a
   reader that opens late or comes back reads every event after the place
   it holds (the SSE id, or `after`), then the live ones, nothing doubled
@@ -1717,6 +1718,33 @@ export interface IndexTarget {
   message a schedule sends is marked `scheduled`, and a repeating prompt
   runs at a minute inside its period that is its own
   (`spreadMinute`), so prompts never all start on the hour.
+- A turn outlives its engine copy (VAN-5033 points 7 and 8). The line
+  keeps the turn a message has: the message stays `taken` while its turn
+  runs, with the turn's id, how often it moved, and what it has spent,
+  and is `done` in the same write as `turn.ended`. A copy that is told
+  to stop lets in no new turn and gives its running turns
+  `SPROUT_DRAIN_SECONDS` to end. A session at rest goes at once, and so
+  does a turn that waits on its person. What still runs when the time is
+  up is handed over: the copy ends the turn's work in Claude Code, which
+  keeps its transcript, writes `turn.moved` (`why: stopping`), and lets
+  the conversation go; the next copy resumes the session and tells
+  Sprout to go on from where it stopped. A copy that died hands nothing
+  over. Once its lease runs out its turn is in the line again, ahead of
+  everything that only waits, and the copy that takes it closes the
+  calls left open as errors, writes `turn.moved` (`why: lost`), and
+  gives Sprout the message again with the tool calls it had made, since
+  Claude Code keeps a turn's transcript only when the turn ends. Either
+  way it is one turn: the same id, its parts numbered on, and its step
+  and cost limits counted across every copy that ran it. A turn moves
+  twice at most; a third move ends it as failed. Every write a copy
+  makes for a conversation names the copy and lands only while that copy
+  holds the lease, so a copy that lost it writes nothing, runs no tool,
+  and lets its session go. The chat shows a line where a turn moved. A
+  session stays warm as long as the model's cache lives (`SPROUT_WARM`,
+  an hour or five minutes): the engine sets the cache's life in Claude
+  Code and its own rest time from the one setting, so a turn inside the
+  warm time reads its conversation from cache. What waits for a person
+  who is gone or switched off is dropped, never left in the line.
 - A limit on every Sprout turn (VAN-5033 point 6). A turn has a step
   limit (`SPROUT_TURN_STEPS`; a step is one answer of the model, with the
   tools it calls) and a cost limit in US dollars (`SPROUT_TURN_USD`). It
@@ -1762,7 +1790,11 @@ export interface IndexTarget {
   80% of any limit, and why a reached limit stops them. The gauge
   `vantage.ai.spend` reports each person's spend today and this month,
   by the person's id, and `vantage.sprout.turns.limited` counts the
-  turns a limit cut short.
+  turns a limit cut short. `vantage.sprout.turns.moved` counts the turns
+  that went on on another copy (by `why`), `vantage.sprout.turns.cut`
+  the turns a stopping or lost copy ended unfinished, which a deploy
+  leaves at zero, and `vantage.sprout.turns.orphaned` the turns that
+  began and that no copy runs now.
 - Steer panel: reorder, collapse, expand, hide, pick a gesture, pin or unpin,
   add a note or callout, write the question, bind to an observed entity.
   Each action is a YAML edit saved as a version.

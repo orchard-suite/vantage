@@ -5,7 +5,7 @@ import { migrate } from '../db/migrate.ts';
 import { connectPostgres } from '../db/postgres.ts';
 import { silentLogger } from '../log.ts';
 import { claimTurn, endTurnMark, line, spreadMinute, tellWaiting, type Admission } from './slots.ts';
-import { createConversation, enqueue, eventsAfter, releaseLease, renewLeases, takeNext, type Owner } from './store.ts';
+import { append, createConversation, dropWaiting, enqueue, eventsAfter, finishMessage, handMessage, holdsLease, keepSpent, LeaseLost, releaseLease, renewLeases, takeNext, type Owner } from './store.ts';
 
 async function person(ctx: AppContext, subject: string): Promise<Owner> {
   const { principal } = await testUser(ctx, subject);
@@ -39,7 +39,7 @@ describe('the line of turns', () => {
     expect(await claimTurn(ctx.db, copy('a'))).toBeUndefined();
     await endTurnMark(ctx.db, a1, 'a');
     // A conversation whose turn ended and holds no message is not let in again.
-    await takeNext(ctx.db, a1);
+    await finishMessage(ctx.db, (await takeNext(ctx.db, a1, 'a'))!.id);
     expect(await claimTurn(ctx.db, copy('a'))).toBe(a3);
     expect(await claimTurn(ctx.db, copy('a'))).toBeUndefined();
     await ctx.db.close();
@@ -65,7 +65,7 @@ describe('the line of turns', () => {
     const ada = await person(ctx, 'ada');
     const c = await waiting(ctx, ada, 5);
     expect(await claimTurn(ctx.db, copy('a'))).toBe(c);
-    await takeNext(ctx.db, c);
+    await finishMessage(ctx.db, (await takeNext(ctx.db, c, 'a'))!.id);
     await endTurnMark(ctx.db, c, 'a');
     // The session rests on copy a. A new message is a's to run, though a has no slot free.
     await enqueue(ctx.db, c, 'more', undefined);
@@ -81,6 +81,26 @@ describe('the line of turns', () => {
     // Letting the session go frees the conversation for any copy.
     await releaseLease(ctx.db, c, 'b');
     expect(await claimTurn(ctx.db, copy('a'))).toBe(c);
+    await ctx.db.close();
+  });
+
+  test('a turn whose copy died is counted while nobody runs it, and is let in ahead of everything that waits', async () => {
+    const ctx = await testContext();
+    const ada = await person(ctx, 'ada');
+    const bob = await person(ctx, 'bob');
+    const left = await waiting(ctx, ada, 5);
+    expect(await claimTurn(ctx.db, copy('a'))).toBe(left);
+    await takeNext(ctx.db, left, 'a');
+    const older = await waiting(ctx, bob, 600);
+    // Copy a still beats: the turn is running, and nobody else may take it.
+    expect((await line(ctx.db)).orphans).toBe(0);
+    await ctx.db.query("update sprout_conversations set runner_until = now() - interval '1 second' where id = $1", [left]);
+    expect((await line(ctx.db)).orphans).toBe(1);
+    // Bob has waited far longer, and a turn that already began still goes first.
+    expect(await claimTurn(ctx.db, copy('b'))).toBe(left);
+    expect((await line(ctx.db)).orphans).toBe(0);
+    expect(await takeNext(ctx.db, left, 'b')).toMatchObject({ text: 'hello', moves: 1 });
+    expect(await claimTurn(ctx.db, copy('b'))).toBe(older);
     await ctx.db.close();
   });
 
@@ -102,7 +122,7 @@ describe('the line of turns', () => {
     const bob = await person(ctx, 'bob');
     const running = await waiting(ctx, ada, 30);
     expect(await claimTurn(ctx.db, copy('a', { perPerson: 1 }))).toBe(running);
-    await takeNext(ctx.db, running);
+    await takeNext(ctx.db, running, 'a');
     // Behind its own running turn: the ordinary queue.
     const behind = await enqueue(ctx.db, running, 'next', undefined);
     await ctx.db.query("update sprout_queue set created_at = now() - interval '20 seconds' where id = $1", [behind]);
@@ -147,6 +167,42 @@ describe.if(Boolean(url))('the line on a real Postgres', () => {
     const running = await db.query<{ n: number }>('select count(*)::int as n from sprout_conversations where turn_at is not null group by user_id');
     expect(running.map((r) => r.n)).toEqual([2, 2, 2, 2, 2, 2]);
     expect(new Set([...first, ...second]).size).toBe(12);
+    await db.close();
+    await base.db.close();
+  });
+
+  test('a turn moves from one copy to the next: what it spent is kept, the copy that lost it writes nothing, and it ends once', async () => {
+    const base = await testContext();
+    const db = connectPostgres(url!, silentLogger, { max: 4 });
+    await db.exec('drop schema public cascade; create schema public;');
+    await migrate(db, silentLogger);
+    const ctx = { ...base, db, dbRead: db };
+    const c = await waiting(ctx, await person(ctx, 'ada'), 5);
+    const spent = { steps: 2, calls: 1, costUsd: 0.125, tokens: { input: 100, output: 20, cacheRead: 3, cacheWrite: 4 }, ms: 900 };
+    expect(await claimTurn(db, copy('a'))).toBe(c);
+    const first = (await takeNext(db, c, 'a'))!;
+    expect(first).toMatchObject({ moves: 0, handed: false, spent: null });
+    await keepSpent(db, c, 'a', first.id, { ...spent, steps: 1 });
+    // Copy a hands the turn over and lets the conversation go.
+    await append(db, c, [{ kind: 'turn.moved', turn: first.turn, why: 'stopping' }], { runner: 'a', also: (tx) => handMessage(tx, first.id, spent) });
+    await releaseLease(db, c, 'a');
+    expect((await line(db)).orphans).toBe(1);
+    expect(await claimTurn(db, copy('b'))).toBe(c);
+    const next = (await takeNext(db, c, 'b'))!;
+    expect(next).toMatchObject({ id: first.id, turn: first.turn, moves: 1, handed: true, spent });
+    // Copy a has not heard: nothing of its write lands, the mark on the message included.
+    expect(await holdsLease(db, c, 'a')).toBe(false);
+    expect(append(db, c, [{ kind: 'state', state: 'done' }], { runner: 'a', also: (tx) => finishMessage(tx, first.id) })).rejects.toBeInstanceOf(LeaseLost);
+    await keepSpent(db, c, 'a', first.id, { ...spent, steps: 9 });
+    expect(await db.query('select state, spent from sprout_queue where id = $1', [first.id])).toEqual([{ state: 'taken', spent }]);
+    await append(db, c, [{ kind: 'state', state: 'done' }], { runner: 'b', also: (tx) => finishMessage(tx, first.id) });
+    await endTurnMark(db, c, 'b');
+    expect((await line(db)).orphans).toBe(0);
+    expect(await takeNext(db, c, 'b')).toBeUndefined();
+    // What waits for a conversation nobody can run is dropped.
+    await enqueue(db, c, 'more', undefined);
+    await dropWaiting(db, c);
+    expect(await claimTurn(db, copy('b'))).toBeUndefined();
     await db.close();
     await base.db.close();
   });

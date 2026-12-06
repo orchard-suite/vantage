@@ -28,7 +28,7 @@ export interface TurnTotals {
 
 export class TurnReader {
   /** The answer's parts so far, across every model call of the turn. */
-  private blocks = 0;
+  private blocks: number;
   /** This model call's content index to the turn's part. */
   private parts = new Map<number, { readonly block: number; readonly kind: 'text' | 'thinking' }>();
   /** Calls the chat draws apart, whose results it never shows as a tool's. */
@@ -39,11 +39,20 @@ export class TurnReader {
     readonly turn: string,
     /** Claude Code's running cost before this turn. */
     private readonly costBefore: number,
-  ) {}
+    /** The parts the answer already has, for a turn another copy began: this one numbers on from there. */
+    blocks = 0,
+  ) {
+    this.blocks = blocks;
+  }
 
   /** The person stopped the turn; its end reads as stopped, not failed. */
   stop(): void {
     this.stopped = true;
+  }
+
+  /** Whether the turn was stopped. */
+  get halted(): boolean {
+    return this.stopped;
   }
 
   read(m: SDKMessage): EventBody[] {

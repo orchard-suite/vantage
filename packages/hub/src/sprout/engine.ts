@@ -6,9 +6,13 @@
  * runs on one copy at a time, the one that holds its lease. A session
  * stays warm between turns, and the one that has rested longest is let go
  * when a waiting turn needs its slot. A stop or an answer goes to the copy
- * that runs the conversation. A copy that stops lets its leases go, and
- * another takes up what still waits. A web copy runs no session: it holds
- * the engine's front, which only passes a stop or an answer on.
+ * that runs the conversation. A turn outlives its copy (point 7): a copy
+ * that is told to stop lets no new turn in, gives its running turns a
+ * while to finish, and hands the rest to another copy, which goes on with
+ * them; a turn whose copy died is taken up once its lease runs out. A copy
+ * that lost a lease lets that session go and writes nothing more. A web
+ * copy runs no session: it holds the engine's front, which only passes a
+ * stop or an answer on.
  */
 import { mkdir, rm } from 'node:fs/promises';
 import { hostname, tmpdir } from 'node:os';
@@ -22,12 +26,12 @@ import { conversationTools } from './tools.ts';
 import { allowance, left, refusal } from '../revise/limits.ts';
 import type { Answer, ConversationMode } from './contract.ts';
 import { currentKey } from '../ai-key.ts';
-import { credentialEnv, processEnv, sproutConfigured } from './credential.ts';
+import { credentialEnv, processEnv, sproutConfigured, WARM_MS } from './credential.ts';
 import { sproutInstructions } from './instructions.ts';
 import { sproutPrincipal } from './principal.ts';
 import { ConversationRun, type Session, type StartSession } from './run.ts';
 import { claimTurn, endTurnMark, tellWaiting } from './slots.ts';
-import { conversationById, releaseLease, renewLeases, SPROUT_WORK_CHANNEL } from './store.ts';
+import { conversationById, dropWaiting, releaseLease, renewLeases, SPROUT_WORK_CHANNEL } from './store.ts';
 import { transcriptStore } from './transcripts.ts';
 
 /** A copy that stops beating loses its conversations after this long. */
@@ -49,7 +53,7 @@ export interface SproutEngine {
   control(conversationId: string, c: Control): Promise<void>;
   /** Listens for work and control, and beats its leases. */
   start(): Promise<void>;
-  /** Lets every conversation go, for another copy to take up. */
+  /** Lets no more turns in, gives the running ones a while to finish, then hands the rest to another copy and lets every session go. */
   stop(): Promise<void>;
   /** Sessions this copy holds. */
   size(): number;
@@ -62,6 +66,8 @@ export interface EngineOptions {
   readonly runner?: string;
   /** Sessions this copy holds at once; the hub's setting when absent. */
   readonly slots?: number;
+  /** How long a stopping copy lets its running turns finish before it hands them over; the hub's setting when absent. */
+  readonly drainMs?: number;
 }
 
 /** The engine as a web copy holds it. Keeping a message already woke the engine copies, so a wake here does nothing. */
@@ -93,13 +99,18 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
   let again = false;
   let stopped = false;
   const unlisten: (() => Promise<void>)[] = [];
+  const drainMs = opts.drainMs ?? ctx.config.SPROUT_DRAIN_SECONDS * 1000;
+  /** What is being given back now: a stopping copy waits for it, so another copy hears at once. */
+  const releasing = new Set<Promise<void>>();
 
   /** Gives something back, then tells every copy a slot or a turn came free. */
   const freed = (id: string, release: () => Promise<void>): void => {
-    void (async () => {
+    const done = (async () => {
       await release();
       await ctx.db.notify(SPROUT_WORK_CHANNEL, id);
     })().catch((err: unknown) => log.error('sprout.release.failed', { conversationId: id, error: err }));
+    releasing.add(done);
+    void done.finally(() => releasing.delete(done));
   };
 
   const closed = (id: string): void => {
@@ -129,6 +140,8 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
         door: (held) => conversationTools(ctx, p, id, held),
         person: name?.name ?? 'a person',
         start,
+        runner,
+        idleMs: WARM_MS[ctx.config.SPROUT_WARM],
         allow: async () => {
           if (!sproutConfigured(ctx.config)) return { refused: 'Sprout is not set up on this hub: it has no model credential.' };
           const a = await allowance(ctx.db, ctx.config, row.org_id, row.user_id);
@@ -163,10 +176,13 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
         const idle = runs.size >= slots ? warm().sort((a, b) => (rested.get(a) ?? 0) - (rested.get(b) ?? 0))[0] : undefined;
         if (idle) {
           log.info('sprout.session.evicted', { conversationId: idle, for: id });
-          await runs.get(idle)?.close('idle');
+          await runs.get(idle)?.close();
         }
-        run = runs.size < slots ? await open(id) : undefined;
+        const room = runs.size < slots;
+        run = room ? await open(id) : undefined;
         if (!run) {
+          // With a slot free, only a person who is gone or switched off cannot run: what waits for them is dropped, so it never holds the line.
+          if (room) await dropWaiting(ctx.db, id);
           turns.delete(id);
           await releaseLease(ctx.db, id, runner);
           continue;
@@ -243,10 +259,11 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
       beat = setInterval(() => {
         void (async () => {
           for (const lost of await renewLeases(ctx.db, runner, [...runs.keys()], LEASE_MS)) {
+            // Another copy runs it now: this one lets its session go and writes nothing more.
             log.warn('sprout.lease.lost', { conversationId: lost });
-            await runs.get(lost)?.close('Another copy of the hub took this conversation over.');
+            runs.get(lost)?.abandon();
           }
-          // What a copy that stopped left behind is in the line again once its lease runs out.
+          // What a copy that died left behind is in the line again once its lease runs out.
           await fill();
         })().catch((err: unknown) => log.error('sprout.beat.failed', { error: err }));
       }, BEAT_MS);
@@ -254,13 +271,30 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
       await fill();
     },
     async stop() {
+      if (stopped) return;
+      // No more turns are let in here. The leases keep beating while the running turns end.
       stopped = true;
-      clearInterval(beat);
       clearTimeout(tell);
       await filling?.catch(() => undefined);
-      await Promise.all([...runs.values()].map((r) => r.close('The hub restarted while this turn ran. Send it again.')));
+      const working = [...runs.values()].filter((r) => r.working).length;
+      log.info('sprout.engine.drain', { working, sessions: runs.size, drainSeconds: drainMs / 1000 });
+      const leaving = new Set<Promise<void>>();
+      const deadline = Date.now() + drainMs;
+      let handed = 0;
+      while (runs.size > 0) {
+        const late = Date.now() >= deadline;
+        // What still runs when the time is up is handed over: it stops here, and another copy goes on with it.
+        if (late) handed = [...runs.values()].filter((r) => r.working).length;
+        // A session at rest goes at once. So does a turn that waits on its person: it would not end in time.
+        for (const r of runs.values()) if (late || !r.working || r.asking) leaving.add(r.handOver());
+        if (late) break;
+        await Bun.sleep(50);
+      }
+      await Promise.all(leaving);
+      clearInterval(beat);
+      await Promise.all([...releasing]);
       await Promise.all(unlisten.splice(0).map((u) => u().catch(() => undefined)));
-      log.info('sprout.engine.stop', {});
+      log.info('sprout.engine.stop', { working, handed });
     },
     size: () => runs.size,
     load: () => ({ working: turns.size, warm: warm().length, slots }),
@@ -292,7 +326,7 @@ export function claudeSession(ctx: AppContext): StartSession {
         settingSources: [],
         systemPrompt: sproutInstructions(o.person, o.outside),
         cwd,
-        env: processEnv(home, credentialEnv(ctx.config, key), process.env),
+        env: processEnv(home, credentialEnv(ctx.config, key), process.env, ctx.config.SPROUT_WARM),
         sessionStore: store,
         includePartialMessages: true,
         // The chat shows what Sprout thought, as T3 Code's does, in summary.

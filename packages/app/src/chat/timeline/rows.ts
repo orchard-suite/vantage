@@ -10,6 +10,7 @@ import { lastFailure, openTurn, type Conversation, type Entry, type EntryOf } fr
 import { deriveActiveWork, isWorkSource, LIVE_ACTIVITY_ROW_ID, workGroupRows, type WorkSource, type WorkTimelineRow } from './work-rows.ts';
 import type { PendingSend } from '../thread/chat-view.logic.ts';
 import { compactionLine, type CompactionLine } from './compaction.ts';
+import { movedLabel } from './moved.ts';
 import { deriveTurnFolds, groupEntriesByTurn, terminalReplyIndex, type TurnFold } from './turn-folds.ts';
 
 /** Where a message of the person's stands: in the conversation, waiting for the turn before it, or on its way to the hub. */
@@ -48,6 +49,8 @@ export type TimelineRow =
   | { readonly kind: 'act'; readonly id: string; readonly entry: EntryOf<'act'> }
   | { readonly kind: 'turn-fold'; readonly id: string; readonly turn: string; readonly at: string; readonly label: string; readonly expanded: boolean }
   | ({ readonly kind: 'context-compaction'; readonly id: string; readonly at: string } & CompactionLine)
+  /** Where the hub's engine was replaced under the turn: what Sprout did about it, in one line. */
+  | { readonly kind: 'turn-moved'; readonly id: string; readonly at: string; readonly label: string }
   /** The head of the turn at work: where its fold will be once it ends. */
   | { readonly kind: 'working'; readonly id: string; readonly since: string | null }
   /** Sprout is at work and nothing on the page shows it: no reply arriving, no tool running. After a step that failed, it opens that step's group. */
@@ -111,6 +114,8 @@ export function deriveTimelineRows({ conversation, pending = [], expandedTurns, 
           return { kind: 'act', id: entry.id, entry };
         case 'compacted':
           return { kind: 'context-compaction', id: entry.id, at: entry.at, ...compactionLine(entry) };
+        case 'moved':
+          return { kind: 'turn-moved', id: entry.id, at: entry.at, label: movedLabel(entry.why) };
       }
     };
 

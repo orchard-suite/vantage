@@ -59,6 +59,9 @@ export interface Answer {
 
 export type TurnOutcome = 'done' | 'stopped' | 'failed';
 
+/** Why a turn moved to another engine copy: its copy was told to stop, or its copy was lost. */
+export type TurnMove = 'stopping' | 'lost';
+
 /** The limit that cut a turn short: its steps, its own cost, or what its person or the organization had left to spend (VAN-5033). */
 export type TurnLimit = 'steps' | 'cost' | 'allowance';
 
@@ -102,6 +105,8 @@ export type EventBody =
   | { readonly kind: 'task.started'; readonly task: string; readonly description: string; readonly call?: string; readonly background: boolean }
   | { readonly kind: 'task.ended'; readonly task: string; readonly status: 'completed' | 'failed' | 'stopped'; readonly summary: string }
   | { readonly kind: 'compacted'; readonly trigger: 'manual' | 'auto'; readonly before: number; readonly after?: number }
+  /** The engine copy that ran the turn stopped, or died, and another went on with it (VAN-5033 point 7). `stopping`: the copy was told to stop and handed the turn over, so Sprout goes on from where it was. `lost`: the copy died, so Sprout begins the answer again. */
+  | { readonly kind: 'turn.moved'; readonly turn: string; readonly why: TurnMove }
   | {
       readonly kind: 'turn.ended';
       readonly turn: string;
@@ -184,6 +189,7 @@ const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'task.started',
   'task.ended',
   'compacted',
+  'turn.moved',
   'turn.ended',
   'state',
   'model',
@@ -263,6 +269,8 @@ function bodyFits(o: Fields): boolean {
       return str(o, 'task') && str(o, 'summary') && ['completed', 'failed', 'stopped'].includes(String(o['status']));
     case 'compacted':
       return (o['trigger'] === 'manual' || o['trigger'] === 'auto') && num(o, 'before') && (o['after'] === undefined || num(o, 'after'));
+    case 'turn.moved':
+      return str(o, 'turn') && (o['why'] === 'stopping' || o['why'] === 'lost');
     case 'turn.ended':
       return str(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error') && (o['limit'] === undefined || ['steps', 'cost', 'allowance'].includes(String(o['limit'])));
     case 'state':

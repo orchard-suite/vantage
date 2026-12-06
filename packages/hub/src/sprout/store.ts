@@ -11,6 +11,7 @@ import { channelName, maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
 import type { ConversationEvent, ConversationMode, ConversationState, ConversationSummary, EventBody, PageRef } from './contract.ts';
+import type { Spent } from './meter.ts';
 
 /** A conversation's stream: its listeners hear the newest `seq`, then read what they lack. */
 export const CONVERSATION_CHANNEL_PREFIX = 'vantage_sprout';
@@ -83,13 +84,37 @@ function summaryChange(bodies: readonly EventBody[]): { sql: string; params: unk
   return { sql: [...last.keys()].map((c, i) => `, ${c} = $${i + 3}`).join(''), params: [...last.values()] };
 }
 
+/** The conversation is not this engine copy's to write: another copy took it over, or it is gone. */
+export class LeaseLost extends Error {
+  constructor(conversationId: string) {
+    super(`conversation ${conversationId} runs on another copy now`);
+    this.name = 'LeaseLost';
+  }
+}
+
+export interface AppendOptions {
+  /** The engine copy that writes, as the conversation's runner. A copy that no longer holds the lease writes nothing and gets `LeaseLost` (VAN-5033 point 7). */
+  readonly runner?: string;
+  /** More to change with the events, in their transaction: all of it is kept, or none. */
+  readonly also?: (tx: Db) => Promise<void>;
+}
+
 /** Appends events in order and answers them numbered. Listeners hear the last place after the commit. */
-export async function append(db: Db, conversationId: string, bodies: readonly EventBody[]): Promise<ConversationEvent[]> {
+export async function append(db: Db, conversationId: string, bodies: readonly EventBody[], o: AppendOptions = {}): Promise<ConversationEvent[]> {
   if (bodies.length === 0) return [];
   return db.transaction(async (tx) => {
     const change = summaryChange(bodies);
-    const row = await maybe<{ seq: string | number; user_id: string }>(tx, `update sprout_conversations set seq = seq + $2, updated_at = now()${change.sql} where id = $1 returning seq, user_id`, [conversationId, bodies.length, ...change.params]);
+    // Taking a conversation over changes its runner in one statement, so this one check is the whole fence.
+    const fence = o.runner === undefined ? '' : ` and runner = $${change.params.length + 3}`;
+    const row = await maybe<{ seq: string | number; user_id: string }>(tx, `update sprout_conversations set seq = seq + $2, updated_at = now()${change.sql} where id = $1${fence} returning seq, user_id`, [
+      conversationId,
+      bodies.length,
+      ...change.params,
+      ...(o.runner === undefined ? [] : [o.runner]),
+    ]);
+    if (!row && o.runner !== undefined) throw new LeaseLost(conversationId);
     if (!row) throw new HttpError(404, 'no such conversation');
+    await o.also?.(tx);
     const last = Number(row.seq);
     const first = last - bodies.length + 1;
     const at = await tx.query<{ at: Date }>('insert into sprout_events (conversation_id, seq, body) select $1, s, b from unnest($2::bigint[], $3::jsonb[]) as e(s, b) returning at', [
@@ -116,6 +141,14 @@ export interface Waiting {
   readonly page: PageRef | null;
   /** Seconds the message waited before a turn took it. */
   readonly waited: number;
+  /** The turn that has the message: a new one, or the one a copy that stopped or died had begun. */
+  readonly turn: string;
+  /** Times the turn moved to another copy: 0 for a turn that starts now. */
+  readonly moves: number;
+  /** The copy that had the turn handed it over, with Claude Code's transcript of it kept. */
+  readonly handed: boolean;
+  /** What the turn had spent when its copy was last heard from. */
+  readonly spent: Spent | null;
 }
 
 /** Keeps a message until a turn takes it, and wakes the engine. A message a schedule sent is let in after every person's own. */
@@ -127,13 +160,57 @@ export async function enqueue(db: Db, conversationId: string, text: string, page
   return id;
 }
 
-/** The oldest waiting message, marked taken so no other turn takes it. */
-export async function takeNext(db: Db, conversationId: string): Promise<Waiting | undefined> {
+/** A message a turn has: taken, naming its turn, and not done. With no copy running its conversation, the turn is one to take up. */
+export const RUNNING = "q.state = 'taken' and q.turn is not null";
+
+/**
+ * The message this copy's next turn works on, marked taken so no other turn
+ * takes it: the one a turn already had when its copy stopped or died, or
+ * else the oldest that waits. Only the copy that holds the conversation's
+ * lease takes one.
+ */
+export async function takeNext(db: Db, conversationId: string, runner: string): Promise<Waiting | undefined> {
   return maybe<Waiting>(
     db,
-    `update sprout_queue set state = 'taken' where id = (select id from sprout_queue where conversation_id = $1 and state = 'queued' order by created_at limit 1 for update skip locked) returning id, text, page, extract(epoch from now() - created_at)::float8 as waited`,
+    `with pick as (
+       select q.id, q.state, q.handed from sprout_queue q
+        where q.conversation_id = $1 and (q.state = 'queued' or (${RUNNING}))
+          and exists (select 1 from sprout_conversations c where c.id = $1 and c.runner = $2)
+        order by (q.state = 'taken') desc, q.created_at limit 1 for update of q skip locked)
+     update sprout_queue q set state = 'taken', turn = coalesce(q.turn, $3), moves = q.moves + (pick.state = 'taken')::int, handed = false
+       from pick where q.id = pick.id
+     returning q.id, q.text, q.page, extract(epoch from now() - q.created_at)::float8 as waited, q.turn, q.moves, pick.handed, q.spent`,
+    [conversationId, runner, `trn_${randomId()}`],
+  );
+}
+
+/** The turn that had the message ended. */
+export async function finishMessage(tx: Db, id: string): Promise<void> {
+  await tx.query("update sprout_queue set state = 'done' where id = $1", [id]);
+}
+
+/** The copy that runs the message's turn is stopping, and leaves it for another with Claude Code's transcript of it kept. */
+export async function handMessage(tx: Db, id: string, spent: Spent): Promise<void> {
+  await tx.query('update sprout_queue set handed = true, spent = $2 where id = $1', [id, JSON.stringify(spent)]);
+}
+
+/** Keeps what a running turn has spent, so a copy that takes it up after this one dies holds it to the same limits. */
+export async function keepSpent(db: Db, conversationId: string, runner: string, id: string, spent: Spent): Promise<void> {
+  await db.query('update sprout_queue q set spent = $4 where q.id = $3 and exists (select 1 from sprout_conversations c where c.id = $1 and c.runner = $2)', [conversationId, runner, id, JSON.stringify(spent)]);
+}
+
+/** A conversation whose person is gone or switched off runs nothing more: what waits in it is dropped, so it never holds the line. */
+export async function dropWaiting(db: Db, conversationId: string): Promise<void> {
+  const rows = await db.query<{ id: string; was: string }>(
+    `update sprout_queue q set state = 'dropped' from (select id, state from sprout_queue where conversation_id = $1 and state in ('queued', 'taken') for update) o where q.id = o.id returning o.id, o.state as was`,
     [conversationId],
   );
+  if (rows.length) await append(db, conversationId, [...rows.filter((r) => r.was === 'queued').map((r) => ({ kind: 'queue.dropped' as const, id: r.id })), { kind: 'state', state: 'failed' }]);
+}
+
+/** Whether this copy still runs the conversation. */
+export async function holdsLease(db: Db, conversationId: string, runner: string): Promise<boolean> {
+  return (await maybe(db, 'select 1 as held from sprout_conversations where id = $1 and runner = $2', [conversationId, runner])) !== undefined;
 }
 
 /** Changes a waiting message's text; false when a turn already took it. */
@@ -161,8 +238,9 @@ export async function releaseLease(db: Db, conversationId: string, runner: strin
   await db.query('update sprout_conversations set runner = null, runner_until = null, turn_at = null where id = $1 and runner = $2', [conversationId, runner]);
 }
 
-export async function setSession(db: Db, conversationId: string, sessionId: string): Promise<void> {
-  await db.query('update sprout_conversations set session_id = $2 where id = $1 and session_id is distinct from $2', [conversationId, sessionId]);
+/** Names the Claude Code session the conversation's runner opened. */
+export async function setSession(db: Db, conversationId: string, sessionId: string, runner: string): Promise<void> {
+  await db.query('update sprout_conversations set session_id = $2 where id = $1 and runner = $3 and session_id is distinct from $2', [conversationId, sessionId, runner]);
 }
 
 /** Deletes a person's conversations, with their Claude Code transcripts; all of them when `ids` is absent. */

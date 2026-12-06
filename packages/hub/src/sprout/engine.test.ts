@@ -10,7 +10,7 @@ const CONFIGURED = { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token
 const outcomes = (es: readonly ConversationEvent[]): string[] => es.flatMap((e) => (e.kind === 'turn.ended' ? [e.outcome] : []));
 
 describe('Sprout on several copies of the hub', () => {
-  test('one copy runs a conversation; a stop sent to another reaches it; a copy that stops hands what waits to the other, which resumes the session', async () => {
+  test('one copy runs a conversation; a stop sent to another reaches it; a copy that stops hands its running turn to the other, which goes on with it and then takes what waits', async () => {
     const ctx = await testContext({ env: CONFIGURED });
     const { principal } = await testUser(ctx, 'ana');
     const c = await createConversation(ctx.db, { orgId: principal.orgId, userId: principal.userId }, '');
@@ -20,7 +20,9 @@ describe('Sprout on several copies of the hub', () => {
       say(failed(0, ['interrupted']));
     }));
     const claude = { a: held(), b: held() };
-    const engines: Record<'a' | 'b', SproutEngine> = { a: createSproutEngine(ctx, { start: claude.a.start, runner: 'a' }), b: createSproutEngine(ctx, { start: claude.b.start, runner: 'b' }) };
+    // A copy told to stop gives its turns no time to end: it hands them over at once.
+    const copy = (runner: 'a' | 'b'): SproutEngine => createSproutEngine(ctx, { start: claude[runner].start, runner, drainMs: 0 });
+    const engines: Record<'a' | 'b', SproutEngine> = { a: copy('a'), b: copy('b') };
     await engines.a.start();
     await engines.b.start();
     const events = () => eventsAfter(ctx.db, c.id, 0, 1000);
@@ -40,13 +42,32 @@ describe('Sprout on several copies of the hub', () => {
     await enqueue(ctx.db, c.id, 'two', undefined);
     await until(events, (es) => es.filter((e) => e.kind === 'turn.started').length === 2);
     await enqueue(ctx.db, c.id, 'three', undefined);
+    const second = (await events()).findLast((e) => e.kind === 'turn.started');
     await engines[runner].stop();
-    const es = await until(events, (all) => all.filter((e) => e.kind === 'turn.started').length === 3);
-    expect(outcomes(es)).toEqual(['stopped', 'stopped']);
-    expect(es.find((e) => e.kind === 'turn.ended' && e.error !== undefined)).toMatchObject({ error: 'The hub restarted while this turn ran. Send it again.' });
+
+    // The turn was not ended: it moved, and the other copy has it in the session it resumed.
+    const moved = await until(events, (all) => all.some((e) => e.kind === 'turn.moved'));
+    expect(moved.findLast((e) => e.kind === 'turn.moved')).toMatchObject({ turn: second?.kind === 'turn.started' ? second.turn : '', why: 'stopping' });
+    expect(outcomes(moved)).toEqual(['stopped']);
+    await until(
+      async () => claude[other].received.length,
+      (n) => n === 1,
+    );
     expect((await conversationById(ctx.db, c.id))!.runner).toBe(other);
     expect(claude[other].starts[0]).toMatchObject({ resume: TEST_SESSION });
-    expect(claude[other].received).toEqual(['three']);
+    expect(claude[other].received[0]).toContain('Go on from where you stopped');
+    expect(engines[runner].size()).toBe(0);
+
+    // It ends there, under the turn it began as, and what waited behind it runs next.
+    await engines[other].control(c.id, { kind: 'stop' });
+    const es = await until(events, (all) => all.filter((e) => e.kind === 'turn.started').length === 3);
+    expect(es.flatMap((e) => (e.kind === 'turn.ended' ? [e.turn] : []))[1]).toBe(second?.kind === 'turn.started' ? second.turn : '');
+    expect(outcomes(es)).toEqual(['stopped', 'stopped']);
+    await until(
+      async () => claude[other].received.length,
+      (n) => n === 2,
+    );
+    expect(claude[other].received[1]).toBe('three');
 
     await engines[other].stop();
     await ctx.db.close();

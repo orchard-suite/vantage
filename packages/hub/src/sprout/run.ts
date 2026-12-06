@@ -6,25 +6,29 @@
  * plan) by waiting for them. Every other tool runs without asking
  * (ORC-0063 point 10), until the turn reaches its limit of steps or money
  * (meter.ts). Text streams in small batches; every other event is
- * written at once and in order.
+ * written at once and in order. It writes only while it holds the lease:
+ * once another copy has the conversation it lets its session go and writes
+ * nothing more. A turn outlives the copy (takeover.ts): a copy that stops
+ * hands its turn over, and a turn another copy began is taken up here.
  */
 import type { CanUseTool, PermissionMode, PermissionResult, SDKMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { AppContext } from '../context.ts';
-import { randomId } from '../crypto.ts';
+import type { Db } from '../db/db.ts';
 import { actsWaiting, untoldActs } from './acts.ts';
-import type { Answer, Ask, ConversationMode, EventBody, HeldAct, Question, Tokens, TurnOutcome } from './contract.ts';
+import type { Answer, Ask, ConversationMode, EventBody, HeldAct, Tokens, TurnOutcome } from './contract.ts';
 import { pricesOf } from '../revise/prices.ts';
+import { Inbox, questionsOf, userMessage } from './inbox.ts';
 import { titleFrom, withPage } from './instructions.ts';
-import { TurnMeter, type TurnBudget } from './meter.ts';
-import { append, setSession, takeNext, type ConversationRow } from './store.ts';
+import { TurnMeter, type Spent, type TurnBudget } from './meter.ts';
+import { append, finishMessage, handMessage, holdsLease, keepSpent, LeaseLost, setSession, takeNext, type ConversationRow } from './store.ts';
+import { didWork, HAND_MS, MAX_MOVES, resumeText, TOO_MANY_MOVES, turnSoFar } from './takeover.ts';
 import { TurnReader } from './translate.ts';
 import { recordTurn } from './usage.ts';
 
 /** Text waits this long for more before it is written, so a long answer is tens of events, not thousands. */
 export const FLUSH_MS = 150;
-/** A conversation with nothing to do keeps its session this long, warm for the next message, then lets it go. */
-export const IDLE_MS = 10 * 60_000;
+const NO_TOKENS: Tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
 /** The part of Claude Code's query a run uses. */
 export interface Session extends AsyncIterable<SDKMessage> {
@@ -66,59 +70,18 @@ export interface RunDeps {
   readonly door: (held: Held) => Promise<Door>;
   readonly person: string;
   readonly start: StartSession;
+  /** The engine copy this run is on, as the conversation's lease names it. */
+  readonly runner: string;
+  /** How long a session with nothing to do stays warm for the next message. */
+  readonly idleMs: number;
+  /** How long a stopping copy waits for Claude Code to end a turn it hands over; `HAND_MS` when absent. */
+  readonly handMs?: number;
   /** Whether the person may run a turn now: why not (their limit, no credential), or what the turn may spend. */
   readonly allow: () => Promise<{ readonly refused: string } | TurnBudget>;
   /** The run let its session go; the engine gives up the lease. */
   readonly closed: (id: string) => void;
   /** A turn ended: the engine lets the next one in, this conversation's or another's. */
   readonly ended: (id: string) => void;
-}
-
-/** Messages for Claude Code, handed over as they come. */
-class Inbox implements AsyncIterable<SDKUserMessage> {
-  private readonly items: SDKUserMessage[] = [];
-  private waiting: ((r: IteratorResult<SDKUserMessage>) => void) | undefined;
-  private ended = false;
-
-  push(m: SDKUserMessage): void {
-    const w = this.waiting;
-    this.waiting = undefined;
-    if (w) w({ value: m, done: false });
-    else this.items.push(m);
-  }
-
-  end(): void {
-    this.ended = true;
-    this.waiting?.({ value: undefined, done: true });
-    this.waiting = undefined;
-  }
-
-  [Symbol.asyncIterator](): AsyncIterator<SDKUserMessage> {
-    return {
-      next: () => {
-        const m = this.items.shift();
-        if (m) return Promise.resolve({ value: m, done: false });
-        if (this.ended) return Promise.resolve({ value: undefined, done: true });
-        return new Promise((resolve) => (this.waiting = resolve));
-      },
-    };
-  }
-}
-
-function userMessage(text: string): SDKUserMessage {
-  return { type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null, origin: { kind: 'human' } };
-}
-
-function questionsOf(input: Record<string, unknown>): Question[] {
-  const qs = input['questions'];
-  if (!Array.isArray(qs)) return [];
-  return qs.flatMap((q: unknown): Question[] => {
-    if (typeof q !== 'object' || q === null) return [];
-    const question = 'question' in q && typeof q.question === 'string' ? q.question : '';
-    const header = 'header' in q && typeof q.header === 'string' ? q.header : '';
-    const options = 'options' in q && Array.isArray(q.options) ? q.options.flatMap((o: unknown) => (typeof o === 'object' && o !== null && 'label' in o && typeof o.label === 'string' ? [{ label: o.label, description: 'description' in o && typeof o.description === 'string' ? o.description : '' }] : [])) : [];
-    return question ? [{ question, header, options, multiSelect: 'multiSelect' in q && q.multiSelect === true }] : [];
-  });
 }
 
 /** Text that grew in one batch is one event: each run of pieces of the same part, joined. */
@@ -157,12 +120,24 @@ export class ConversationRun {
   private cutOff: string | undefined;
   private pumping = false;
   private closed = false;
+  /** The queued message the running turn works on. */
+  private message = '';
+  /** What the running turn spent on the copies that ran it before, for a turn that moved here. */
+  private before: Spent | undefined;
+  /** The copy is stopping: the running turn is left for another copy, and no session stays warm. */
+  private handing = false;
+  private handTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Another copy has the conversation: nothing more is written. */
+  private lost = false;
   private titled: boolean;
   private readonly asks = new Map<string, (a: Answer | undefined) => void>();
   private pending: EventBody[] = [];
   private flushTimer: ReturnType<typeof setTimeout> | undefined;
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
   private writes: Promise<unknown> = Promise.resolve();
+  private leave: () => void = () => undefined;
+  /** Settles when the run has let its session go. */
+  private readonly gone = new Promise<void>((resolve) => (this.leave = resolve));
 
   constructor(
     private readonly deps: RunDeps,
@@ -182,38 +157,67 @@ export class ConversationRun {
     return this.busy;
   }
 
-  /** Takes the next waiting message into a turn, when none runs; false when it took none. */
+  /** Whether the running turn waits on its person's answer. */
+  get asking(): boolean {
+    return this.asks.size > 0;
+  }
+
+  /** Takes the next message into a turn, when none runs: the one a turn another copy left had, or else the oldest that waits. False when it took none. */
   async pump(): Promise<boolean> {
-    if (this.busy || this.pumping || this.closed) return false;
+    if (this.busy || this.pumping || this.closed || this.handing) return false;
     this.pumping = true;
     try {
-      const next = await takeNext(this.deps.ctx.db, this.id);
+      const { ctx } = this.deps;
+      const next = await takeNext(ctx.db, this.id, this.deps.runner);
       if (!next) {
-        this.armIdle();
+        // A copy that is stopping keeps no session warm.
+        if (this.handing) void this.close();
+        else this.armIdle();
         return false;
       }
       this.disarmIdle();
       this.busy = true;
       this.halted = false;
       this.spoke = false;
-      this.deps.ctx.metrics.sproutQueueTime.record(Math.max(0, next.waited));
-      const turn = `trn_${randomId()}`;
-      const head: EventBody[] = [{ kind: 'sent', id: next.id, text: next.text, ...(next.page ? { page: next.page } : {}) }];
-      if (!this.titled) {
-        this.titled = true;
-        head.push({ kind: 'titled', title: titleFrom(next.text) });
+      this.message = next.id;
+      const turn = next.turn;
+      // A turn another copy began and left, when it got as far as writing its start.
+      const begun = next.moves > 0 ? await turnSoFar(ctx.db, this.id, turn) : undefined;
+      const moved = begun?.started ? begun : undefined;
+      const head: EventBody[] = [];
+      if (!moved) {
+        if (next.moves === 0) ctx.metrics.sproutQueueTime.record(Math.max(0, next.waited));
+        head.push({ kind: 'sent', id: next.id, text: next.text, ...(next.page ? { page: next.page } : {}) });
+        if (!this.titled) {
+          this.titled = true;
+          head.push({ kind: 'titled', title: titleFrom(next.text) });
+        }
+        head.push({ kind: 'turn.started', turn, model: this.model || this.ran });
+      } else if (!next.handed) {
+        // Its copy died. A call that never got its result is closed, and the conversation says the answer begins again.
+        for (const c of moved.calls) if (!c.ended) head.push({ kind: 'tool.ended', call: c.call, output: 'The hub restarted before this call came back.', error: true });
+        if (didWork(moved)) head.push({ kind: 'turn.moved', turn, why: 'lost' });
+        ctx.metrics.sproutMoved.add(1, { why: 'lost' });
       }
-      head.push({ kind: 'turn.started', turn, model: this.model || this.ran }, { kind: 'state', state: 'working' });
+      head.push({ kind: 'state', state: 'working' });
       await this.write(head);
-      this.reader = new TurnReader(turn, this.cost);
+      if (this.closed) return true;
+      if (moved) ctx.log.info('sprout.turn.taken', { conversationId: this.id, turn, moves: next.moves, handed: next.handed });
+      this.reader = new TurnReader(turn, this.cost, moved?.blocks ?? 0);
       this.startedAt = performance.now();
+      this.before = moved ? (next.spent ?? undefined) : undefined;
+      this.calls = this.before?.calls ?? 0;
+      if (next.moves > MAX_MOVES) {
+        ctx.metrics.sproutCut.add(1);
+        await this.fail(TOO_MANY_MOVES);
+        return true;
+      }
       const allowed = await this.deps.allow();
       if ('refused' in allowed) {
         await this.fail(allowed.refused);
         return true;
       }
-      this.meter = new TurnMeter(allowed, pricesOf(this.deps.ctx.config), this.model || this.ran);
-      this.calls = 0;
+      this.meter = new TurnMeter(allowed, pricesOf(ctx.config), this.model || this.ran, this.before);
       try {
         await this.open();
       } catch (err) {
@@ -226,13 +230,53 @@ export class ConversationRun {
         this.rest();
         return true;
       }
+      // The copy is stopping before the message reached Claude Code: the next copy begins the turn.
+      if (this.handing) {
+        await this.letGo();
+        return true;
+      }
       // How the acts that waited ended goes to Sprout with the person's own words, once.
-      const told = await untoldActs(this.deps.ctx.db, this.id);
-      this.inbox?.push(userMessage(withPage(told ? `${told}\n\n${next.text}` : next.text, next.page)));
+      const told = await untoldActs(ctx.db, this.id);
+      const text = moved ? resumeText(next.text, next.handed, moved) : next.text;
+      this.inbox?.push(userMessage(withPage(told ? `${told}\n\n${text}` : text, moved && next.handed ? null : next.page)));
       return true;
     } finally {
       this.pumping = false;
     }
+  }
+
+  /**
+   * The copy is stopping: the running turn stops here for another copy to go
+   * on with, and a session at rest is let go (VAN-5033 point 7). Claude Code
+   * keeps a turn's transcript as the turn ends, so the turn is ended first.
+   * Settles once this run is gone.
+   */
+  handOver(): Promise<void> {
+    if (this.closed || this.handing) return this.gone;
+    this.handing = true;
+    // A turn still being taken is let go by `pump` when it sees this.
+    if (this.pumping) return this.gone;
+    if (!this.busy) return this.close();
+    for (const resolve of this.asks.values()) resolve(undefined);
+    // A turn that does not end in time is let go as it stands, and its answer begins again on the next copy.
+    this.handTimer = setTimeout(() => void this.letGo(), this.deps.handMs ?? HAND_MS);
+    void Promise.resolve(this.session?.interrupt()).catch(() => undefined);
+    return this.gone;
+  }
+
+  /** Another copy has the conversation, or it is gone: the session is let go and nothing more is written. */
+  abandon(): void {
+    if (this.closed) return;
+    this.closed = this.lost = true;
+    this.disarmIdle();
+    clearTimeout(this.flushTimer);
+    clearTimeout(this.handTimer);
+    this.pending = [];
+    this.reader = this.meter = this.before = undefined;
+    this.busy = false;
+    this.drop();
+    this.deps.closed(this.id);
+    this.leave();
   }
 
   /** The person stopped the turn: Claude Code ends it, and it reads as stopped. */
@@ -264,19 +308,17 @@ export class ConversationRun {
     }
   }
 
-  /** Lets the session go. A turn cut short by it reads as stopped, and its message can be sent again. */
-  async close(why: string): Promise<void> {
+  /** Lets the session go. A turn that still runs is handed to another copy first. */
+  async close(): Promise<void> {
     if (this.closed) return;
+    if (this.busy) return this.handOver();
     this.closed = true;
     this.disarmIdle();
-    if (this.busy && this.reader) {
-      this.reader.stop();
-      await this.endTurn({ outcome: 'stopped', error: why });
-    }
     await this.flush();
     await this.writes;
     this.drop();
     this.deps.closed(this.id);
+    this.leave();
   }
 
   private async open(): Promise<void> {
@@ -319,7 +361,7 @@ export class ConversationRun {
     if (m.type === 'system' && m.subtype === 'init') {
       this.ran = m.model;
       if (m.session_id !== this.row.session_id) {
-        await setSession(this.deps.ctx.db, this.id, m.session_id);
+        await setSession(this.deps.ctx.db, this.id, m.session_id, this.deps.runner);
         this.row = { ...this.row, session_id: m.session_id };
       }
       return;
@@ -337,7 +379,17 @@ export class ConversationRun {
     }
     this.queue(events);
     this.meter?.read(m);
+    // Each step, what the turn has spent is kept, so a copy that takes it up after this one dies holds it to the same limits.
+    if (m.type === 'assistant' && m.parent_tool_use_id === null) void keepSpent(this.deps.ctx.db, this.id, this.deps.runner, this.message, this.spent()).catch((err: unknown) => this.deps.ctx.log.error('sprout.spent.failed', { conversationId: this.id, error: err }));
     if (this.meter?.runaway && !this.cutOff) await this.cut(this.meter);
+  }
+
+  /** What the running turn has taken of its limits, on every copy that ran it. */
+  private spent(): Spent {
+    const ms = (this.before?.ms ?? 0) + Math.round(performance.now() - this.startedAt);
+    const m = this.meter;
+    if (m) return { steps: m.steps, calls: this.calls, costUsd: m.cost, tokens: m.tokens, ms };
+    return { steps: this.before?.steps ?? 0, calls: this.calls, costUsd: this.before?.costUsd ?? 0, tokens: this.before?.tokens ?? NO_TOKENS, ms };
   }
 
   /** The turn kept going past its limit: the hub stops it, and its end says why. */
@@ -352,11 +404,39 @@ export class ConversationRun {
   private async finish(r: SDKResultMessage): Promise<void> {
     const reader = this.reader;
     if (!reader) return;
-    const t = reader.totals(r);
     this.cost = r.total_cost_usd;
+    // The copy is stopping and ended the turn's work here, unless the turn ended by itself first, or its person or a limit had stopped it.
+    if (this.handing && !reader.halted && (r.subtype !== 'success' || r.is_error)) return this.hand(reader);
+    const t = reader.totals(r);
     const error = this.cutOff ?? t.error;
     await this.endTurn({ outcome: t.outcome, tokens: t.tokens, costUsd: t.costUsd, ...(error !== undefined ? { error } : {}) });
     this.rest();
+  }
+
+  /** Leaves the turn to another copy with Claude Code's transcript of it kept: that it moved, and what it spent, are written together. */
+  private async hand(reader: TurnReader): Promise<void> {
+    clearTimeout(this.handTimer);
+    const spent = this.spent();
+    const message = this.message;
+    this.reader = this.meter = undefined;
+    await this.flush();
+    if (await this.write([{ kind: 'turn.moved', turn: reader.turn, why: 'stopping' }], (tx) => handMessage(tx, message, spent))) {
+      this.deps.ctx.metrics.sproutMoved.add(1, { why: 'stopping' });
+      this.deps.ctx.log.info('sprout.turn.handed', { conversationId: this.id, turn: reader.turn, steps: spent.steps, costUsd: spent.costUsd });
+    }
+    this.busy = false;
+    await this.close();
+  }
+
+  /** Leaves the turn as it stands: the next copy begins its answer again. */
+  private async letGo(): Promise<void> {
+    if (!this.busy || this.closed) return;
+    clearTimeout(this.handTimer);
+    this.deps.ctx.log.warn('sprout.turn.let_go', { conversationId: this.id, turn: this.reader?.turn });
+    this.reader = this.meter = undefined;
+    await this.flush();
+    this.busy = false;
+    await this.close();
   }
 
   private async fail(error: string): Promise<void> {
@@ -368,6 +448,8 @@ export class ConversationRun {
   /** Between turns: the session stays warm for a while, and the engine picks who runs next. */
   private rest(): void {
     if (this.closed) return;
+    // A copy that is stopping keeps no session warm.
+    if (this.handing) return void this.close();
     this.armIdle();
     this.deps.ended(this.id);
   }
@@ -380,20 +462,32 @@ export class ConversationRun {
     const limit = end.outcome === 'failed' ? undefined : this.meter?.cut;
     // What the hub counted as the turn ran, to hold beside the cost Claude Code reports when it ends.
     const metered = this.meter?.cost;
-    this.meter = undefined;
-    this.cutOff = undefined;
-    const tokens = end.tokens ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
-    const costUsd = end.costUsd ?? 0;
-    const ms = Math.round(performance.now() - this.startedAt);
+    // A turn that moved here ends with what every copy spent on it.
+    const before = this.before;
+    this.meter = this.cutOff = this.before = undefined;
+    clearTimeout(this.handTimer);
+    const here = end.tokens ?? NO_TOKENS;
+    const tokens = before ? { input: before.tokens.input + here.input, output: before.tokens.output + here.output, cacheRead: before.tokens.cacheRead + here.cacheRead, cacheWrite: before.tokens.cacheWrite + here.cacheWrite } : here;
+    const costUsd = (before?.costUsd ?? 0) + (end.costUsd ?? 0);
+    const ms = (before?.ms ?? 0) + Math.round(performance.now() - this.startedAt);
     const model = this.model || this.ran || 'unknown';
     const { ctx } = this.deps;
     await this.flush();
     // A turn that left a card for the person's Send leaves the conversation waiting on them.
     const waits = end.outcome !== 'failed' && (await actsWaiting(ctx.db, this.id)) > 0;
-    await this.write([
-      { kind: 'turn.ended', turn: reader.turn, outcome: end.outcome, model, tokens, costUsd, ms, ...(end.error !== undefined ? { error: end.error } : {}), ...(limit ? { limit } : {}) },
-      { kind: 'state', state: end.outcome === 'failed' ? 'failed' : waits ? 'waiting' : 'done' },
-    ]);
+    const message = this.message;
+    // The turn's end and its message's are one write: a turn is never both ended and still to take up.
+    const kept = await this.write(
+      [
+        { kind: 'turn.ended', turn: reader.turn, outcome: end.outcome, model, tokens, costUsd, ms, ...(end.error !== undefined ? { error: end.error } : {}), ...(limit ? { limit } : {}) },
+        { kind: 'state', state: end.outcome === 'failed' ? 'failed' : waits ? 'waiting' : 'done' },
+      ],
+      (tx) => finishMessage(tx, message),
+    );
+    if (!kept) {
+      this.busy = false;
+      return;
+    }
     await recordTurn(ctx.db, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, model, outcome: end.outcome, tokens, costUsd, ...(limit ? { limit } : {}) });
     ctx.metrics.sproutTurns.add(1, { outcome: end.outcome, model });
     if (limit) ctx.metrics.sproutLimited.add(1, { limit });
@@ -405,6 +499,11 @@ export class ConversationRun {
   }
 
   private readonly canUseTool: CanUseTool = async (name, input, { signal, toolUseID }): Promise<PermissionResult> => {
+    // A copy that no longer has the conversation runs no tool for it.
+    if (!(await holdsLease(this.deps.ctx.db, this.id, this.deps.runner).catch(() => true))) {
+      this.abandon();
+      return { behavior: 'deny', message: 'Another copy of the hub runs this conversation now.' };
+    }
     // Past a limit no tool runs: Sprout is told to stop and say what it did.
     if (this.meter?.reached) return { behavior: 'deny', message: this.meter.refuse() };
     if (name === 'AskUserQuestion') {
@@ -457,10 +556,27 @@ export class ConversationRun {
     return batch.length ? this.write(batch) : this.writes;
   }
 
-  /** Writes in order: each batch after the one before it. */
-  private write(bodies: readonly EventBody[]): Promise<unknown> {
-    this.writes = this.writes.then(() => append(this.deps.ctx.db, this.id, bodies)).catch((err: unknown) => this.deps.ctx.log.error('sprout.write.failed', { conversationId: this.id, error: err }));
-    return this.writes;
+  /**
+   * Writes in order, as the conversation's runner: each batch after the one
+   * before it, with `also` in the same transaction. True once kept. A copy
+   * that lost the lease keeps nothing and lets its session go.
+   */
+  private write(bodies: readonly EventBody[], also?: (tx: Db) => Promise<void>): Promise<boolean> {
+    const kept = this.writes.then(async () => {
+      if (this.lost) return false;
+      try {
+        await append(this.deps.ctx.db, this.id, bodies, { runner: this.deps.runner, ...(also ? { also } : {}) });
+        return true;
+      } catch (err) {
+        if (err instanceof LeaseLost) {
+          this.deps.ctx.log.warn('sprout.lease.lost', { conversationId: this.id });
+          this.abandon();
+        } else this.deps.ctx.log.error('sprout.write.failed', { conversationId: this.id, error: err });
+        return false;
+      }
+    });
+    this.writes = kept;
+    return kept;
   }
 
   private drop(): void {
@@ -474,7 +590,7 @@ export class ConversationRun {
 
   private armIdle(): void {
     this.disarmIdle();
-    this.idleTimer = setTimeout(() => void this.close('idle'), IDLE_MS);
+    this.idleTimer = setTimeout(() => void this.close(), this.deps.idleMs);
   }
 
   private disarmIdle(): void {

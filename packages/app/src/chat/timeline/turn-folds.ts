@@ -113,7 +113,8 @@ export function deriveTurnFolds(conversation: Pick<Conversation, 'turns'>, group
       if (entry.id === visibleCompactionId || retained.has(entry.id) || entry.kind === 'ask' || entry.kind === 'act') continue;
       hiddenEntryIds.add(entry.id);
       // A reply with nothing in it draws no row, so it is nothing to fold.
-      hidesWork ||= !isCompaction && !(entry.kind === 'text' && isBlank(entry.text));
+      // Nor is the line where the turn moved to another copy of the engine: alone, it stays in view.
+      hidesWork ||= !isCompaction && entry.kind !== 'moved' && !(entry.kind === 'text' && isBlank(entry.text));
     }
     if (!hidesWork) continue;
 

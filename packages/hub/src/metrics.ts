@@ -39,6 +39,10 @@ export interface HubMetrics {
   readonly sproutCost: Counter;
   /** One per Sprout turn a limit cut short, by `limit` (steps, cost, allowance) (VAN-5033). */
   readonly sproutLimited: Counter;
+  /** One per Sprout turn that moved to another engine copy and went on, by `why` (stopping, lost) (VAN-5033 point 7). */
+  readonly sproutMoved: Counter;
+  /** One per Sprout turn the stops and deaths of engine copies cut short. */
+  readonly sproutCut: Counter;
   /** One per tool call a Sprout turn makes, by `outcome` (ok, error). */
   readonly sproutTools: Counter;
   /** One per step of an act held for its person's Send, by `outcome` (held, sent, cancelled, failed) and `via` (hub, gate). */
@@ -149,6 +153,8 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     sproutTurnTime: meter.createHistogram('vantage.sprout.turn.duration', { unit: 's', description: 'How long a Sprout turn ran, by outcome.' }),
     sproutCost: meter.createCounter('vantage.sprout.cost', { unit: 'USD', description: "What Sprout's turns cost on the organization's model API, by model." }),
     sproutLimited: meter.createCounter('vantage.sprout.turns.limited', { description: 'Sprout turns a limit cut short, by the limit: steps, the cost of one turn, or what its person or the organization had left.' }),
+    sproutMoved: meter.createCounter('vantage.sprout.turns.moved', { description: 'Sprout turns that moved to another engine copy and went on, by why: stopping (their copy was told to stop and handed them over) or lost (their copy died, and the answer began again).' }),
+    sproutCut: meter.createCounter('vantage.sprout.turns.cut', { description: 'Sprout turns cut short because engine copies stopped or died under them: they moved more times than a turn may, and ended as failed. A deploy leaves this at zero.' }),
     sproutTools: meter.createCounter('vantage.sprout.tools', { description: 'Tool calls Sprout turns made, by outcome.' }),
     sproutActs: meter.createCounter('vantage.sprout.acts', { description: "Acts Sprout made that waited for their person's Send, by outcome and by whose tool." }),
     sproutQueueTime: meter.createHistogram('vantage.sprout.queue.time', { unit: 's', description: 'How long a message waited before a Sprout turn took it.' }),
@@ -293,13 +299,15 @@ export function observeSprout(db: Db, load: () => EngineLoad, meter: Meter = hub
   );
   const depth = meter.createObservableGauge('vantage.sprout.queue.depth', { description: 'Sprout turns waiting to be let in: every slot is taken, or their person runs as many as one person may.' });
   const wait = meter.createObservableGauge('vantage.sprout.queue.wait', { unit: 's', description: 'How long the oldest waiting Sprout turn has waited.' });
+  const orphans = meter.createObservableGauge('vantage.sprout.turns.orphaned', { description: 'Sprout turns no engine copy runs: their copy stopped or died, and none has taken them up yet. Above zero for more than a moment, a conversation reads as working with nobody working it.' });
   meter.addBatchObservableCallback(
     async (r) => {
       const l = await line(db).catch(() => undefined);
       if (!l) return;
       r.observe(depth, l.depth);
       r.observe(wait, l.waitSeconds);
+      r.observe(orphans, l.orphans);
     },
-    [depth, wait],
+    [depth, wait, orphans],
   );
 }
