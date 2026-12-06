@@ -14,7 +14,11 @@ export function connectPostgres(url: string, log: Logger, opts: { max: number; p
     connect_timeout: 5,
     onnotice: (n) => log.debug('db.notice', { message: n.message }),
     // The hub passes json columns as already-encoded text; the driver's default would encode the string a second time.
-    types: { json: { to: 114, from: [114, 3802], serialize: (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v)), parse: (v: string) => JSON.parse(v) as unknown } },
+    types: {
+      json: { to: 114, from: [114, 3802], serialize: (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v)), parse: (v: string) => JSON.parse(v) as unknown },
+      // A time passed as text goes to the server as it is; the driver's default makes it a Date, which keeps only milliseconds, so a time read back as text would never equal itself.
+      date: { to: 1184, from: [1082, 1114, 1184], serialize: (v: unknown) => (typeof v === 'string' ? v : (v instanceof Date ? v : new Date(v as number)).toISOString()), parse: (v: string) => new Date(v) },
+    },
   });
   log.info('db.connect', { driver: 'postgres', host: safeHost(url), pool: opts.max, auth: opts.password ? 'token' : 'password' });
   return wrap(sql, sql, log);

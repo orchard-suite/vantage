@@ -33,6 +33,16 @@ describe.if(Boolean(url))('postgres driver', () => {
     await db.close();
   });
 
+  test('a time read as text binds back to the same microsecond', async () => {
+    const db = connectPostgres(url!, silentLogger);
+    const [row] = await db.query<{ at: string }>(`select '2026-01-02 03:04:05.123456+00'::timestamptz::text as at`);
+    const back = await db.query<{ same: boolean; at: string }>('select $1::timestamptz = $2::timestamptz as same, $1::timestamptz::text as at', [row!.at, '2026-01-02 03:04:05.123456+00']);
+    expect(back[0]).toEqual({ same: true, at: row!.at });
+    const day = await db.query<{ d: string }>('select $1::date::text as d', ['2026-01-02']);
+    expect(day[0]!.d).toBe('2026-01-02');
+    await db.close();
+  });
+
   test('a notify inside a transaction arrives once the transaction commits', async () => {
     const db = connectPostgres(url!, silentLogger);
     const got: string[] = [];
