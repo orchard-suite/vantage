@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.214.0](https://github.com/orchard-suite/vantage/compare/v4.213.1...v4.214.0) (2026-12-06)
+
+### Features
+
+* **vantage:** the chat's rows, folds, and copy ([340e1a0](https://github.com/orchard-suite/vantage/commit/340e1a016b70385216d71e20a1fb5aea5aba163e))
+
 ## [4.213.1](https://github.com/orchard-suite/vantage/compare/v4.213.0...v4.213.1) (2026-12-06)
 
 ### Bug Fixes
