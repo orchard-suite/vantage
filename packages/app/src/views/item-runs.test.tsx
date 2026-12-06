@@ -2,7 +2,8 @@ import { withDom } from '../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import type { Round } from '../../../hub/src/tracking/item-runs.ts';
 import type { LiveRun } from '../../../hub/src/tracking/state.ts';
-import type { RunsPanel } from '../../../hub/src/web/item-runs-data.ts';
+import type { RunsShown } from '../../../hub/src/web/item-model.ts';
+import { runResult, type ShownRound } from '../../../hub/src/web/run-result.ts';
 import { drawIn } from '../testing/frame.tsx';
 import { Delegation, HandMenu, Runs, YourMove } from './item-runs.tsx';
 import { item } from './item-fixture.ts';
@@ -10,14 +11,21 @@ import { item } from './item-fixture.ts';
 withDom();
 
 const API = '/api/v1/items/CR-1';
-const round = (n: number, end: Round['end']): Round => ({ run: `g-${n}`, runtime: 'graft', agent: 'brief-writer', stage: 'work', lane: null, round: n, trigger: 'person', at: '2026-12-01T15:00:00Z', position: n * 10, steps: [{ step: 'write the brief', status: end ? 'failed' : 'started', links: ['https://graft.example.com/runs/7'], at: '2026-12-01T15:01:00Z' }], earlier: 0, end, acted: null });
+const FILES = [
+  { id: 'f-9', name: 'summary.html' },
+  { id: 'f-7', name: 'brief.md' },
+];
+const round = (n: number, end: Round['end']): ShownRound => {
+  const r: Round = { run: `g-${n}`, runtime: 'graft', agent: 'brief-writer', stage: 'work', lane: null, round: n, trigger: 'person', at: '2026-12-01T15:00:00Z', position: n * 10, steps: [{ step: 'write the brief', status: end ? 'failed' : 'started', links: ['https://graft.example.com/runs/7'], at: '2026-12-01T15:01:00Z' }], earlier: 0, end, acted: null };
+  return { ...r, result: runResult(r, FILES, new Map(), API) };
+};
 const live = (over: Partial<LiveRun>): LiveRun => ({ run: 'g-2', runtime: 'graft', agent: 'brief-writer', stage: 'work', lane: null, round: 2, trigger: 'person', startedAt: '2026-12-01T15:00:00Z', step: 'write the brief', status: 'failed', steps: 1, outcome: 'failed', retry: true, endedAt: '2026-12-01T15:05:00Z', acted: null, ...over });
 const failed = { outcome: 'failed' as const, retry: true, at: '2026-12-01T15:05:00Z' };
-const panel = (o: Partial<RunsPanel> = {}): RunsPanel => ({ api: API, rounds: [round(2, failed)], total: 1, live: live({}), author: true, ...o });
+const panel = (o: Partial<RunsShown> = {}): RunsShown => ({ api: API, rounds: [round(2, failed)], total: 1, live: live({}), author: true, ...o });
 const texts = (root: ParentNode, sel: string): string[] => [...root.querySelectorAll(sel)].map((e) => e.textContent ?? '');
 
 /** Draws the reader's move for an item whose runs are `p`. */
-const move = (p: RunsPanel | undefined, o: { open?: string[]; done?: string } = {}) => drawIn(<YourMove item={item({ ...(p ? { agents: { runs: p } } : {}), move: { open: o.open ?? [], ...(o.done ? { done: o.done } : {}) } })} />).container;
+const move = (p: RunsShown | undefined, o: { open?: string[]; done?: string } = {}) => drawIn(<YourMove item={item({ ...(p ? { agents: { runs: p } } : {}), move: { open: o.open ?? [], ...(o.done ? { done: o.done } : {}) } })} />).container;
 
 describe('the runs panel', () => {
   test('shows the newest try open and earlier ones folded, and nothing when nothing ran', () => {
@@ -37,6 +45,20 @@ describe('the runs panel', () => {
     const a = c.querySelector('.run-links a');
     expect([a?.textContent, a?.getAttribute('href'), a?.getAttribute('target')]).toEqual(['Summary', `${API}/files/f-9/view`, '_blank']);
     expect(texts(c, '.run-links code')).toEqual(['abc1234']);
+  });
+
+  test('a done run asking for acceptance shows what it brought above the answers: its summary, each line with its proof by name, and its files', () => {
+    const ended = { outcome: 'done' as const, at: '2026-12-01T15:05:00Z', summary: 'A **sandbox** is a short-lived machine.', evidence: [{ line: 'The definition is on this item', proof: ['f-7'] }], files: ['f-7', 'f-9'], report: 'f-9' };
+    const c = move(panel({ rounds: [round(3, ended)], live: live({ outcome: 'done', retry: null }), question: { note: 'Done. Accept it, write what to change, or withdraw.', options: ['Accept', 'Withdraw'] } }));
+    const r = c.querySelector('.ym-result');
+    expect(r?.querySelector('.run-summary strong')?.textContent).toBe('sandbox');
+    expect(texts(r!, '.run-evidence li span')).toEqual(['The definition is on this item']);
+    const proof = r?.querySelector('.run-evidence small a');
+    expect([proof?.textContent, proof?.getAttribute('href')]).toEqual(['brief.md', `${API}/files/f-7/view`]);
+    expect(r?.querySelector('.run-links a')?.getAttribute('href')).toBe(`${API}/files/f-9/view`);
+    // The result comes before the answers.
+    expect(r!.compareDocumentPosition(c.querySelector('.ym-acts')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(texts(c, '.ym-acts > .btn')).toEqual(['Accept', 'Withdraw']);
   });
 
   test("a failed run is the reader's move: try again, change and try again, or cancel, with what is left", () => {

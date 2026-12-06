@@ -18,11 +18,16 @@ export const RUNS_CSS = `
 .run-bad::before{background:var(--bad-ink)!important}
 .run-now::before{background:var(--accent)!important}
 .run-end{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.run-summary{min-width:0;overflow-wrap:anywhere;color:var(--ink2);margin:0 0 8px}
+.run-summary>:first-child{margin-top:0}.run-summary>:last-child{margin-bottom:0}
+.run-links{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .ym{margin:0 0 20px;padding:18px 20px;border:1px solid var(--accent);border-radius:var(--r-xl);background:linear-gradient(180deg,var(--accent-soft),var(--panel) 75%);display:flex;flex-direction:column;gap:12px}
 .ym-top{margin:0;display:flex;align-items:center;gap:8px;font:600 12px var(--font);letter-spacing:.04em;text-transform:uppercase;color:var(--accent-ink)}
 .ym-top::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
 .ym h2{margin:0;font:600 var(--fs-xl)/1.4 var(--font);color:var(--ink);white-space:pre-line;max-width:80ch}
 .ym-why{margin:0;color:var(--ink2)}
+.ym-result{padding:12px 14px;border-radius:var(--r-l);background:var(--panel);border:1px solid var(--line2);display:grid;gap:10px;min-width:0}
+.ym-result>*{margin:0}
 .ym-left{list-style:none;margin:0;padding:10px 12px;border-radius:var(--r-l);background:var(--sunken);border:1px solid var(--line2);display:grid;gap:8px}
 .ym-left li{display:flex;gap:10px;align-items:flex-start;color:var(--ink2)}
 .ym-x{display:inline-grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;background:var(--bad-bg);color:var(--bad-ink);border:1px solid var(--bad-line)}

@@ -23,6 +23,7 @@ import type { StaleCard } from '../tracking/footing-read.ts';
 import type { ProposalView } from '../tracking/proposal.ts';
 import type { FloorRun } from '../floor/read.ts';
 import type { RunsPanel } from './item-runs-data.ts';
+import { runResult, type ShownRound } from './run-result.ts';
 import type { DelegationBox } from './item-runs-data.ts';
 import type { Prose } from './desk-stage-model.ts';
 import { bodyHtml, keyedHtml } from './decisions-page.ts';
@@ -83,6 +84,9 @@ export interface More {
   readonly read: string;
 }
 
+/** An item's runs as its page draws them: each round with what it brought laid out. */
+export type RunsShown = Omit<RunsPanel, 'rounds'> & { readonly rounds: readonly ShownRound[] };
+
 export interface ItemModel {
   readonly key: string;
   readonly title: string;
@@ -108,7 +112,7 @@ export interface ItemModel {
   readonly watching: boolean;
   /** Its Done when lines not yet met, and a move to done with no note, for the reader's move. */
   readonly move: { readonly open: readonly string[]; readonly done?: string };
-  readonly agents?: { readonly runs: RunsPanel; readonly floor?: FloorRun };
+  readonly agents?: { readonly runs: RunsShown; readonly floor?: FloorRun };
   readonly reader: string;
   readonly me?: string;
   readonly stale?: StaleCard;
@@ -258,7 +262,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     held: m.held,
     watching: m.watching,
     move: { open: (c.criteria ?? []).filter((x) => !x.tick).map((x) => x.text), ...(m.doneTo ? { done: m.doneTo } : {}) },
-    ...(m.agents ? { agents: { runs: m.agents.runs, ...(m.agents.floor ? { floor: m.agents.floor } : {}) } } : {}),
+    ...(m.agents ? { agents: { runs: { ...m.agents.runs, rounds: m.agents.runs.rounds.map((x) => ({ ...x, result: runResult(x, m.files, m.keys, api) })) }, ...(m.agents.floor ? { floor: m.agents.floor } : {}) } } : {}),
     reader: m.reader ?? '',
     ...(m.me ? { me: m.me } : {}),
     ...(c.stale ? { stale: c.stale } : {}),

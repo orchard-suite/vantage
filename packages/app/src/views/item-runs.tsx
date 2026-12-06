@@ -6,11 +6,10 @@
  * Every button calls the same item verbs the API and the agents call.
  */
 import type { FormEvent, ReactNode } from 'react';
-import type { RunsPanel } from '../../../hub/src/web/item-runs-data.ts';
-import type { Round } from '../../../hub/src/tracking/item-runs.ts';
+import type { RunResult, ShownRound } from '../../../hub/src/web/run-result.ts';
 import type { FloorRun } from '../../../hub/src/floor/read.ts';
 import type { DelegationBox } from '../../../hub/src/web/item-runs-data.ts';
-import type { ItemModel } from '../../../hub/src/web/item-model.ts';
+import type { ItemModel, RunsShown } from '../../../hub/src/web/item-model.ts';
 import { NEEDS_SOMEONE, type LiveRun } from '../../../hub/src/tracking/state.ts';
 import { RUN_ACTED, RUN_ENDED } from '../../../hub/src/tracking/event-text.ts';
 import { whenText } from '../../../hub/src/day.ts';
@@ -71,6 +70,13 @@ export function YourMove({ item: m }: { readonly item: ItemModel }) {
   const live = p.live;
   const needs = !q && !!live && live.outcome !== null && NEEDS_SOMEONE.includes(live.outcome) && live.acted === null && p.author;
   if (!q && !needs) return null;
+  // What the newest try brought, when it ended: the reader judges it here, not below.
+  const got = p.rounds[0]?.result;
+  const result = got ? (
+    <div className="ym-result">
+      <RunResultView x={got} />
+    </div>
+  ) : null;
   const left = m.move.open.length ? (
     <ul className="ym-left">
       {m.move.open.map((t, i) => (
@@ -89,6 +95,7 @@ export function YourMove({ item: m }: { readonly item: ItemModel }) {
       <section className="ym" aria-labelledby="ym-h">
         <p className="ym-top">Your move</p>
         <h2 id="ym-h">{q.note}</h2>
+        {result}
         {left}
         <div className="ym-acts">
           {q.options.map((o, i) => (
@@ -108,6 +115,7 @@ export function YourMove({ item: m }: { readonly item: ItemModel }) {
       <p className="ym-top">Your move</p>
       <h2 id="ym-h">{`Try ${run.round} ${RUN_ENDED[run.outcome!]}.`}</h2>
       <p className="ym-why">{run.retry === false ? "Trying again won't help. Change the instructions, or cancel it." : 'Try again, change the instructions, or cancel it.'}</p>
+      {result}
       {left}
       <div className="ym-acts">
         {run.retry === false ? null : <ActButton url={`${p.api}/runs/act`} body={{ act: 'retry' }} label="Try again" primary />}
@@ -122,9 +130,43 @@ export function YourMove({ item: m }: { readonly item: ItemModel }) {
   );
 }
 
+/** What a round brought: its summary, each Done when line with its proofs, and its summary page and files. */
+function RunResultView({ x }: { readonly x: RunResult }) {
+  return (
+    <>
+      {x.summary ? <div className="run-summary" dangerouslySetInnerHTML={{ __html: x.summary.html }} /> : null}
+      {x.lines.length ? (
+        <ul className="run-evidence">
+          {x.lines.map((l, i) => (
+            <li key={i} className={l.proofs.length ? 'run-ok' : 'run-bad'}>
+              <span>{l.text}</span>
+              {l.proofs.length ? <small dangerouslySetInnerHTML={{ __html: l.proofs.map((p) => p.html).join(', ') }} /> : <small>no evidence yet</small>}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {x.report || x.files.length ? (
+        <p className="run-links">
+          {x.report ? (
+            <a className="btn sm" href={x.report} target="_blank" rel="noopener">
+              <Icon name="book" size={13} />
+              Summary
+            </a>
+          ) : null}
+          {x.files.map((f) => (
+            <a key={f.href} className="link" href={f.href} target="_blank" rel="noopener">
+              {f.name}
+            </a>
+          ))}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 const STEP_MARK = { started: 'run-now', done: 'run-ok', failed: 'run-bad', skipped: 'run-skip' } as const;
 
-function RoundView({ r, api, working }: { readonly r: Round; readonly api: string; readonly working: boolean }) {
+function RoundView({ r, working }: { readonly r: ShownRound; readonly working: boolean }) {
   const e = r.end;
   const facts = e ? [e.tests ? `${e.tests.passed} tests passed, ${e.tests.failed} failed` : '', e.seconds !== undefined ? `${Math.max(1, Math.round(e.seconds / 60))} min` : '', e.cost ? `${e.cost.amount.toFixed(2)} ${e.cost.currency}` : ''].filter(Boolean) : [];
   const codes = e ? (['commits', 'pulls', 'pipelines'] as const).flatMap((k) => e[k] ?? []) : [];
@@ -166,29 +208,13 @@ function RoundView({ r, api, working }: { readonly r: Round; readonly api: strin
             <b>{cap(RUN_ENDED[e.outcome])}</b>
             {facts.length ? <span> {facts.join(', ')}</span> : null}
           </p>
-          {e.summary ? <p>{e.summary}</p> : null}
-          {e.report || codes.length ? (
+          {r.result ? <RunResultView x={r.result} /> : null}
+          {codes.length ? (
             <p className="run-links">
-              {e.report ? (
-                <a className="btn sm" href={`${api}/files/${encodeURIComponent(e.report)}/view`} target="_blank" rel="noopener">
-                  <Icon name="book" size={13} />
-                  Summary
-                </a>
-              ) : null}
               {codes.map((c) => (
                 <code key={c}>{c}</code>
               ))}
             </p>
-          ) : null}
-          {e.evidence?.length ? (
-            <ul className="run-evidence">
-              {e.evidence.map((x, i) => (
-                <li key={i} className={x.proof.length ? 'run-ok' : 'run-bad'}>
-                  <span>{x.line}</span>
-                  <small>{x.proof.length ? x.proof.join(', ') : 'no evidence yet'}</small>
-                </li>
-              ))}
-            </ul>
           ) : null}
         </>
       ) : null}
@@ -198,14 +224,14 @@ function RoundView({ r, api, working }: { readonly r: Round; readonly api: strin
 }
 
 /** The runs panel: the newest try open, earlier ones folded below; nothing when nothing ran and nothing asks. */
-export function Runs({ p }: { readonly p: RunsPanel }) {
+export function Runs({ p }: { readonly p: RunsShown }) {
   if (!p.rounds.length && !p.question) return null;
   const [newest, ...earlier] = p.rounds;
   const works = p.live?.outcome === null && !p.question;
   return (
     <section className="cs-card item-runs" id="runs" aria-labelledby="w-runs">
       <h2 id="w-runs">Agent runs</h2>
-      {newest ? <RoundView r={newest} api={p.api} working={works} /> : null}
+      {newest ? <RoundView r={newest} working={works} /> : null}
       {p.author && p.rounds.length ? <SayForm url={`${p.api}/notes`} body={{ to: 'run' }} id="run-note" placeholder={works ? 'Write to the agent' : "Write to the agent's next try"} label="Send to the agent" /> : null}
       {earlier.length ? (
         <details className="run-earlier">
@@ -214,7 +240,7 @@ export function Runs({ p }: { readonly p: RunsPanel }) {
             Earlier tries <span>{p.total - 1}</span>
           </summary>
           {earlier.map((r) => (
-            <RoundView key={r.round} r={r} api={p.api} working={false} />
+            <RoundView key={r.round} r={r} working={false} />
           ))}
         </details>
       ) : null}

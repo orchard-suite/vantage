@@ -209,7 +209,8 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const lifecycleUrl = drawn.shipped || !lifecycleDoc ? undefined : `/w/${encodeURIComponent(lifecycleDoc.ws)}/${encodeURIComponent(lifecycleDoc.slug)}#${encodeURIComponent(drawn.view)}`;
     const moves = openMoves(f.kind.definition, f.item, f.caller, members);
     const insight = isInsight(f.kind.definition) ? await insightView(ctx, f, ws?.slug ?? c.req.param('workspace'), body, moves.some((o) => o.to === 'dismissed')) : undefined;
-    const keys = await linksFor(ctx, p, [...keysOf(body, ...tl.entries.flatMap((e) => (e.text ? [e.text] : []))), ...keysIn(...tl.entries.flatMap((e) => [e.what, ...e.changes.map((x) => x.to ?? '')]), card.parent ?? '', ...Object.values(card.labels).map(String), ...(card.outlook?.waits.map((w) => w.key) ?? []))]);
+    const ends = working.runs.rounds.flatMap((r) => (r.end ? [r.end] : []));
+    const keys = await linksFor(ctx, p, [...keysOf(body, ...tl.entries.flatMap((e) => (e.text ? [e.text] : [])), ...ends.flatMap((e) => (e.summary ? [e.summary] : []))), ...keysIn(...tl.entries.flatMap((e) => [e.what, ...e.changes.map((x) => x.to ?? '')]), ...ends.flatMap((e) => (e.evidence ?? []).flatMap((x) => x.proof)), card.parent ?? '', ...Object.values(card.labels).map(String), ...(card.outlook?.waits.map((w) => w.key) ?? []))]);
     const page: ItemPageModel = {
       card,
       keys,

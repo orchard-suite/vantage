@@ -1,8 +1,7 @@
 import { withDom } from '../testing/dom.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent } from '@testing-library/react';
-import type { ItemModel } from '../../../hub/src/web/item-model.ts';
-import type { RunsPanel } from '../../../hub/src/web/item-runs-data.ts';
+import type { ItemModel, RunsShown } from '../../../hub/src/web/item-model.ts';
 import { drawIn } from '../testing/frame.tsx';
 import { ActsContext, type Acts } from '../lib/acts.tsx';
 import { ItemView } from './item.tsx';
@@ -96,7 +95,7 @@ describe('an item', () => {
   });
 
   test("the reader's move answers a run's question with its options, or in their own words", async () => {
-    const runs: RunsPanel = { api, rounds: [], total: 0, live: null, author: true, question: { note: 'Which cache should it use?', options: ['Redis', 'Memory'] } };
+    const runs: RunsShown = { api, rounds: [], total: 0, live: null, author: true, question: { note: 'Which cache should it use?', options: ['Redis', 'Memory'] } };
     const sent = wire();
     const { container } = drawWith(item({ agents: { runs }, move: { open: ['The cache warms on deploy.'], done: 'done' } }));
     expect(container.querySelector('.ym h2')?.textContent).toBe('Which cache should it use?');
