@@ -8,6 +8,7 @@ import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { metrics, type Counter, type Histogram, type Meter } from '@opentelemetry/api';
 import type { Db } from './db/db.ts';
 import { HUB_VERSION } from './version.ts';
+import { spendByPerson } from './revise/usage.ts';
 import { line } from './sprout/slots.ts';
 import { laneWaits, type Lane } from './worker/lanes.ts';
 
@@ -36,6 +37,8 @@ export interface HubMetrics {
   readonly sproutTurnTime: Histogram;
   /** What Sprout's turns cost on the organization's model API, in US dollars, by `model`. */
   readonly sproutCost: Counter;
+  /** One per Sprout turn a limit cut short, by `limit` (steps, cost, allowance) (VAN-5033). */
+  readonly sproutLimited: Counter;
   /** One per tool call a Sprout turn makes, by `outcome` (ok, error). */
   readonly sproutTools: Counter;
   /** One per step of an act held for its person's Send, by `outcome` (held, sent, cancelled, failed) and `via` (hub, gate). */
@@ -145,6 +148,7 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     sproutTurns: meter.createCounter('vantage.sprout.turns', { description: 'Sprout turns that ended, by outcome and model.' }),
     sproutTurnTime: meter.createHistogram('vantage.sprout.turn.duration', { unit: 's', description: 'How long a Sprout turn ran, by outcome.' }),
     sproutCost: meter.createCounter('vantage.sprout.cost', { unit: 'USD', description: "What Sprout's turns cost on the organization's model API, by model." }),
+    sproutLimited: meter.createCounter('vantage.sprout.turns.limited', { description: 'Sprout turns a limit cut short, by the limit: steps, the cost of one turn, or what its person or the organization had left.' }),
     sproutTools: meter.createCounter('vantage.sprout.tools', { description: 'Tool calls Sprout turns made, by outcome.' }),
     sproutActs: meter.createCounter('vantage.sprout.acts', { description: "Acts Sprout made that waited for their person's Send, by outcome and by whose tool." }),
     sproutQueueTime: meter.createHistogram('vantage.sprout.queue.time', { unit: 's', description: 'How long a message waited before a Sprout turn took it.' }),
@@ -252,6 +256,22 @@ export interface EngineLoad {
   /** Sessions kept warm between turns. */
   readonly warm: number;
   readonly slots: number;
+}
+
+/**
+ * Reports what each person spent on the model, in US dollars, at each
+ * export: today and this month, by `user` (the person's id) and `span`.
+ * This is the one metric that names who, on purpose (VAN-5033 point 9):
+ * a limit is a person's, so its gauge is too. It carries an id, never a
+ * name or an address, and only people who used the model this month.
+ */
+export function observeSpend(db: Db, meter: Meter = hubMeter()): void {
+  meter.createObservableGauge('vantage.ai.spend', { unit: 'USD', description: 'What a person spent on the model, by user id and span: day (since midnight) or month (since the first), in the estate time zone.' }).addCallback(async (r) => {
+    for (const p of (await spendByPerson(db).catch(() => undefined)) ?? []) {
+      r.observe(p.day, { user: p.userId, span: 'day' });
+      r.observe(p.month, { user: p.userId, span: 'month' });
+    }
+  });
 }
 
 /**

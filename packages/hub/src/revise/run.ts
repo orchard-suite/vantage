@@ -17,6 +17,7 @@ import { versionById } from '../documents/repo.ts';
 import type { CommentRow } from '../comments.ts';
 import { ModelError, type ModelProvider, type ToolSpec, type Usage } from './provider.ts';
 import { addUsage, moveRevision, revisionById, type RevisionRow } from './repo.ts';
+import { pricesOf } from './prices.ts';
 
 /** Output room for one answer: a long list of edits to a large document. */
 const MAX_OUTPUT_TOKENS = 16_000;
@@ -171,7 +172,7 @@ async function revise(ctx: AppContext, rev: RevisionRow, jlog: JobLog, log: AppC
 /** One model call; its tokens are counted on the revision whether or not it succeeds. */
 async function ask(ctx: AppContext, ai: ModelProvider, rev: RevisionRow, system: string, prompt: string): Promise<{ value: Answer } | { error: string }> {
   const count = async (usage: Usage): Promise<void> => {
-    await addUsage(ctx.db, rev.id, usage);
+    await addUsage(ctx.db, rev.id, usage, pricesOf(ctx.config).cost(rev.model, usage));
     ctx.metrics.aiTokens.add(usage.input, { model: rev.model, direction: 'input' });
     ctx.metrics.aiTokens.add(usage.output, { model: rev.model, direction: 'output' });
     ctx.metrics.aiTokens.add(usage.cacheRead, { model: rev.model, direction: 'cache_read' });

@@ -9,8 +9,23 @@ const task = (id: string, description: string, background = true): EventBody => 
 
 describe('what the conversation is doing now', () => {
   test('a conversation with nothing waiting and nothing running says nothing', () => {
-    expect(deriveThreadNow(undefined)).toEqual({ attention: null, work: null, line: null });
-    expect(deriveThreadNow(conversationOf(started))).toEqual({ attention: null, work: null, line: null });
+    expect(deriveThreadNow(undefined)).toEqual({ attention: null, work: null, line: null, limit: null });
+    expect(deriveThreadNow(conversationOf(started))).toEqual({ attention: null, work: null, line: null, limit: null });
+  });
+
+  test('a turn that ended at a limit says which, until the person sends again', () => {
+    const tokens = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 };
+    const ended = (limit?: 'steps' | 'cost' | 'allowance'): EventBody[] => [{ kind: 'turn.ended', turn: 't1', outcome: 'done', model: 'harbor-large', tokens, costUsd: 0.5, ms: 900, ...(limit ? { limit } : {}) }, { kind: 'state', state: 'done' }];
+    expect(deriveThreadNow(conversationOf([...started, ...ended()])).limit).toBeNull();
+    const steps = conversationOf([...started, ...ended('steps')]);
+    expect(deriveThreadNow(steps).limit).toEqual({ id: 'limit:steps', title: 'Sprout stopped at the step limit for one turn', description: 'Send a message to go on.' });
+    expect(deriveThreadNow(conversationOf([...started, ...ended('cost')])).limit?.id).toBe('limit:cost');
+    expect(deriveThreadNow(conversationOf([...started, ...ended('allowance')])).limit).toMatchObject({ id: 'limit:allowance', description: 'You can go on when the limit resets.' });
+    // The next message takes the line away, while it waits and once its turn starts.
+    const queued = conversationOf([{ kind: 'queued', id: 'm2', text: 'Go on' }], steps);
+    expect(deriveThreadNow(queued).limit).toBeNull();
+    const next = conversationOf([{ kind: 'sent', id: 'm2', text: 'Go on' }, { kind: 'turn.started', turn: 't2', model: 'harbor-large' }], queued);
+    expect(deriveThreadNow(next).limit).toBeNull();
   });
 
   test('a question Sprout waits on needs the person, until it is answered', () => {

@@ -186,7 +186,7 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
                 ))}
               </WorkLogCtx>
             </HeldActCtx>
-            <ThreadNow attention={now.attention} work={now.work} line={now.line} />
+            <ThreadNow attention={now.attention} work={now.work} line={now.line} limit={now.limit} />
             <div ref={spacer} aria-hidden="true" className="shrink-0" data-timeline-end-space="true" />
           </div>
         </div>

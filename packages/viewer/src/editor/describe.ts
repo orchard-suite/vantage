@@ -6,7 +6,7 @@
  * author to adjust and create. Spend counts against the same limits as
  * revisions, and the page says what is left.
  */
-import { allowanceNote, spend, tokens } from '../allowance.ts';
+import { allowanceNote, money, spend, tokens } from '../allowance.ts';
 import type { Allowance } from '../hub.ts';
 import { headers } from './http.ts';
 
@@ -43,6 +43,7 @@ interface Generation {
   readonly summary: string | null;
   readonly error: string | null;
   readonly tokens: { readonly input: number; readonly output: number; readonly cacheRead: number; readonly cacheWrite: number };
+  readonly costUsd: number;
 }
 
 export class Describe {
@@ -145,14 +146,14 @@ export class Describe {
   private finish(g: Generation): void {
     if (this.stopped) return;
     const used = g.tokens.input + g.tokens.output + g.tokens.cacheRead + g.tokens.cacheWrite;
-    this.allowance = spend(this.allowance, used);
+    this.allowance = spend(this.allowance, g.costUsd);
     if (g.state === 'failed' || !g.yaml) return this.say(`No diagram this time: ${g.error ?? 'no reason given'}`, 'bad');
     this.host.draft(g.yaml);
     this.draftNote.replaceChildren();
     const b = document.createElement('div');
     b.className = 'banner';
     const words = document.createElement('span');
-    words.textContent = `Draft from ${g.model}, ${tokens(used)} tokens. ${g.summary ?? ''} It is not saved yet: adjust it, then create the diagram.`;
+    words.textContent = `Draft from ${g.model}, ${tokens(used)} tokens, ${money(g.costUsd)}.${g.summary ?? ''} It is not saved yet: adjust it, then create the diagram.`;
     b.append(words);
     this.draftNote.append(b);
     this.say('The draft is in the editor.');

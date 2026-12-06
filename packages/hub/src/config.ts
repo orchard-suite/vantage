@@ -11,6 +11,7 @@ import { BROKERS } from './events/brokers/index.ts';
 import { CatalogAskSchema, CatalogPushSchema } from './catalog/setting.ts';
 import { JobRunnerSchema } from './jobs/runner.ts';
 import { LanesSchema } from './worker/lanes.ts';
+import { PricesSchema } from './revise/prices.ts';
 import { CommandChecksSchema } from '@vantage/publish';
 
 const bool = z
@@ -23,6 +24,9 @@ const list = z
   .transform((v) => v.split(',').map((o) => o.trim()).filter(Boolean));
 
 const int = (min: number, fallback: number) => z.coerce.number().int().min(min).default(fallback);
+
+/** An amount in US dollars, a cent or more. */
+const money = (fallback: number) => z.coerce.number().min(0.01).max(1_000_000).default(fallback);
 
 /**
  * The cores this process may use: the container's CPU limit (cgroup v2
@@ -159,8 +163,16 @@ export const ConfigSchema = z
     AI_KEY_KIND: z.enum(['key', 'claude-subscription']).default('key'),
     /** The model a revision uses unless the author picks another. */
     AI_MODEL: z.string().min(1).optional(),
-    /** Each person's daily token limit for revisions until an admin sets the limits on the admin page; then those stand. */
-    AI_DAILY_TOKENS: int(1, 1_000_000),
+    /** What each person may spend on the model in a day, in US dollars, until an admin sets the limits on the admin page; then those stand. */
+    AI_DAILY_USD: money(5),
+    /** The daily limit from when limits were counted in tokens. A hub that still sets it refuses to start, so a limit never changes without its admin knowing. */
+    AI_DAILY_TOKENS: z.string().optional().refine((v) => v === undefined, 'is no longer read: limits are counted in US dollars. Set AI_DAILY_USD in its place'),
+    /** Prices the hub counts money by, as JSON: a model id, or the start of one, to its US dollars for a million tokens (`{"gpt-test": {"input": 3, "output": 12}}`; `cacheRead` and `cacheWrite` follow `input` when left out). They win over the list prices the hub knows (revise/prices.ts); a model with no price is counted at the dearest. */
+    AI_PRICES: z.string().min(2).optional(),
+    /** Steps one Sprout turn may take: a step is one answer of the model, with the tools it calls. At the limit Sprout is told to stop and say what it did (VAN-5033). */
+    SPROUT_TURN_STEPS: int(1, 40),
+    /** What one Sprout turn may cost, in US dollars. A turn also never spends more than its person, or the organization, has left. */
+    SPROUT_TURN_USD: money(2),
     /** `true` runs Sprout's engine inside the web process. A session is a Claude Code process of about 1 GiB, so only where one process is the whole hub (local development, a small single-process install); elsewhere the `engine` command runs it in pods of its own (VAN-5033). */
     SPROUT_EMBEDDED: bool.default(false),
     /** Sessions one engine process holds at once. A turn with no slot free anywhere waits in line. */
@@ -239,6 +251,10 @@ export const ConfigSchema = z
     if (c.JOB_RUNNER) {
       const problem = brokerProblem(JobRunnerSchema, c.JOB_RUNNER);
       if (problem) ctx.addIssue({ code: 'custom', path: ['JOB_RUNNER'], message: `JOB_RUNNER: ${problem}` });
+    }
+    if (c.AI_PRICES) {
+      const problem = brokerProblem(PricesSchema, c.AI_PRICES);
+      if (problem) ctx.addIssue({ code: 'custom', path: ['AI_PRICES'], message: `AI_PRICES: ${problem}` });
     }
     if (c.WORKER_LANES) {
       const problem = brokerProblem(LanesSchema, c.WORKER_LANES);

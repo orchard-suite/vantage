@@ -35,6 +35,8 @@ export interface RevisionRow {
   readonly output_tokens: number;
   readonly cache_read_tokens: number;
   readonly cache_write_tokens: number;
+  /** What its tokens cost in US dollars; the database hands a numeric over as text. */
+  readonly cost_usd: string;
   readonly version_id: string | null;
   readonly created_at: Date;
   readonly updated_at: Date;
@@ -116,14 +118,18 @@ export function publicGeneration(r: RevisionRow): Record<string, unknown> {
     summary: r.summary,
     error: r.error,
     tokens: { input: r.input_tokens, output: r.output_tokens, cacheRead: r.cache_read_tokens, cacheWrite: r.cache_write_tokens },
+    costUsd: Number(r.cost_usd),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
 }
 
-/** Adds the tokens one model call spent to its revision. */
-export async function addUsage(db: Db, id: string, usage: Usage): Promise<void> {
-  await db.query('update revisions set input_tokens = input_tokens + $2, output_tokens = output_tokens + $3, cache_read_tokens = cache_read_tokens + $4, cache_write_tokens = cache_write_tokens + $5, updated_at = now() where id = $1', [id, usage.input, usage.output, usage.cacheRead, usage.cacheWrite]);
+/** Adds the tokens one model call spent to its revision, and what they cost in US dollars. */
+export async function addUsage(db: Db, id: string, usage: Usage, costUsd: number): Promise<void> {
+  await db.query(
+    'update revisions set input_tokens = input_tokens + $2, output_tokens = output_tokens + $3, cache_read_tokens = cache_read_tokens + $4, cache_write_tokens = cache_write_tokens + $5, cost_usd = cost_usd + $6, updated_at = now() where id = $1',
+    [id, usage.input, usage.output, usage.cacheRead, usage.cacheWrite, costUsd.toFixed(6)],
+  );
 }
 
 export function publicRevision(r: RevisionRow): Record<string, unknown> {
@@ -138,6 +144,7 @@ export function publicRevision(r: RevisionRow): Record<string, unknown> {
     addressed: r.addressed,
     error: r.error,
     tokens: { input: r.input_tokens, output: r.output_tokens, cacheRead: r.cache_read_tokens, cacheWrite: r.cache_write_tokens },
+    costUsd: Number(r.cost_usd),
     version: r.version_id,
     requestedBy: r.requested_by,
     createdAt: r.created_at,

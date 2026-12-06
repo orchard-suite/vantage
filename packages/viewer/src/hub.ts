@@ -139,9 +139,11 @@ export interface HubRevision {
   readonly addressed: readonly string[];
   readonly error: string | null;
   readonly tokens: { readonly input: number; readonly output: number; readonly cacheRead: number; readonly cacheWrite: number };
+  /** What those tokens cost, in US dollars. */
+  readonly costUsd: number;
 }
 
-/** What the reader has spent against each limit that applies to them; a null limit is none. Days and months are UTC. */
+/** What the reader has spent against each limit that applies to them, in US dollars; a null limit is none. */
 export interface Allowance {
   readonly blocked: boolean;
   readonly today: number;

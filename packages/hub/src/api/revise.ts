@@ -127,7 +127,7 @@ export function reviseRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     return m;
   };
 
-  reg.add({ method: 'get', path: '/admin/ai-usage', summary: "Each person's revisions and tokens in one month of the hub's time zone (default this one), split by model, the biggest spender first, with the organization's totals for the 12 months up to it", tag: 'admin', query: ['month'], auth: 'admin' });
+  reg.add({ method: 'get', path: '/admin/ai-usage', summary: "Each person's use of the model in one month of the hub's time zone (default this one), in tokens and US dollars, split by model, the biggest spender first, with the organization's totals for the 12 months up to it", tag: 'admin', query: ['month'], auth: 'admin' });
   app.get('/admin/ai-usage', async (c) => {
     const p = requireAdmin(principal(c));
     const month = askedMonth(c.req.query('month'));
@@ -143,14 +143,14 @@ export function reviseRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     return c.body(usageCsv(key, await usageForMonth(ctx.db, p.orgId, month)), 200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="vantage-revisions-${key}.csv"` });
   });
 
-  reg.add({ method: 'get', path: '/admin/ai-limits', summary: "What revisions may spend: each person's default daily and monthly tokens, the organization's monthly tokens, and the people with limits of their own", tag: 'admin', auth: 'admin' });
+  reg.add({ method: 'get', path: '/admin/ai-limits', summary: "What the model may spend, in US dollars: each person's default daily and monthly limit, the organization's monthly limit, and the people with limits of their own", tag: 'admin', auth: 'admin' });
   app.get('/admin/ai-limits', async (c) => {
     const p = requireAdmin(principal(c));
     const [defaults, people] = await Promise.all([orgLimits(ctx.db, ctx.config, p.orgId), personLimits(ctx.db, p.orgId)]);
     return c.json({ defaults, people });
   });
 
-  reg.add({ method: 'put', path: '/admin/ai-limits', summary: 'Set the default daily and monthly tokens for each person and the monthly tokens for the organization; null is no limit', tag: 'admin', body: { daily: 'tokens or null', monthly: 'tokens or null', orgMonthly: 'tokens or null' }, auth: 'admin' });
+  reg.add({ method: 'put', path: '/admin/ai-limits', summary: "Set each person's default daily and monthly limit and the organization's monthly limit, in US dollars; null is no limit. With a limit for the organization, each person's monthly limit is set and below it", tag: 'admin', body: { dailyUsd: 'US dollars or null', monthlyUsd: 'US dollars or null', orgMonthlyUsd: 'US dollars or null' }, auth: 'admin' });
   app.put('/admin/ai-limits', async (c) => {
     const p = requireAdmin(principal(c));
     const input = await body(c, OrgLimitsSchema);
@@ -159,7 +159,7 @@ export function reviseRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     return c.json({ defaults: await orgLimits(ctx.db, ctx.config, p.orgId) });
   });
 
-  reg.add({ method: 'put', path: '/admin/ai-limits/users/:user', summary: "Set one person's own daily and monthly tokens (left out or null keeps the default), or block them", tag: 'admin', params: ['user'], body: { daily: 'tokens or null', monthly: 'tokens or null', blocked: 'true or false' }, auth: 'admin' });
+  reg.add({ method: 'put', path: '/admin/ai-limits/users/:user', summary: "Set one person's own daily and monthly limit in US dollars (left out or null keeps the default; a monthly limit sits below the organization's), or block them", tag: 'admin', params: ['user'], body: { dailyUsd: 'US dollars or null', monthlyUsd: 'US dollars or null', blocked: 'true or false' }, auth: 'admin' });
   app.put('/admin/ai-limits/users/:user', async (c) => {
     const p = requireAdmin(principal(c));
     const input = await body(c, PersonLimitsSchema);

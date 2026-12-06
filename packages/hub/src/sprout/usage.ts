@@ -1,7 +1,7 @@
 /** What each Sprout turn spent, kept for the limits and the spend page (VAN-2011) through the ai_use view. */
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
-import type { Tokens, TurnOutcome } from './contract.ts';
+import type { Tokens, TurnLimit, TurnOutcome } from './contract.ts';
 
 export interface TurnUse {
   readonly orgId: string;
@@ -11,12 +11,14 @@ export interface TurnUse {
   readonly outcome: TurnOutcome;
   readonly tokens: Tokens;
   readonly costUsd: number;
+  /** The limit that cut the turn short, when one did. */
+  readonly limit?: TurnLimit;
 }
 
 export async function recordTurn(db: Db, t: TurnUse): Promise<void> {
   await db.query(
-    `insert into sprout_turns (id, org_id, user_id, conversation_id, model, outcome, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-    [`trn_${randomId()}`, t.orgId, t.userId, t.conversationId, t.model, t.outcome, t.tokens.input, t.tokens.output, t.tokens.cacheRead, t.tokens.cacheWrite, t.costUsd],
+    `insert into sprout_turns (id, org_id, user_id, conversation_id, model, outcome, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, limit_hit)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+    [`trn_${randomId()}`, t.orgId, t.userId, t.conversationId, t.model, t.outcome, t.tokens.input, t.tokens.output, t.tokens.cacheRead, t.tokens.cacheWrite, t.costUsd, t.limit ?? null],
   );
 }

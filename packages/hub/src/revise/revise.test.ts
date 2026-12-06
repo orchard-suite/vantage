@@ -11,7 +11,7 @@ import { providerFromConfig, wireFor } from './provider.ts';
 import { REVISE_TOOL, revisePrompt, tryAnswer } from './run.ts';
 import type { CommentRow } from '../comments.ts';
 
-const AI_ENV = { AI_BASE_URL: 'https://gateway.test/v1', AI_API_KEY: 'org-key', AI_MODEL: 'claude-test', AI_DAILY_TOKENS: '5000' };
+const AI_ENV = { AI_BASE_URL: 'https://gateway.test/v1', AI_API_KEY: 'org-key', AI_MODEL: 'claude-test', AI_DAILY_USD: '5' };
 
 const YAML = `title: Shop
 nodes:
@@ -88,7 +88,7 @@ describe('revise from comments', () => {
     const { t, api, headers, id, comments: ids } = await setup([(b) => claude(GOOD(comments))()]);
     comments = ids;
     const status = await t.json(`/api/v1/documents/${id}/revise`, { headers });
-    expect(status.body).toMatchObject({ enabled: true, canRevise: true, models: ['claude-test', 'gpt-test'], defaultModel: 'claude-test', allowance: { blocked: false, today: 0, daily: 5000, month: 0, monthly: null, orgMonth: 0, orgMonthly: null }, latest: null });
+    expect(status.body).toMatchObject({ enabled: true, canRevise: true, models: ['claude-test', 'gpt-test'], defaultModel: 'claude-test', allowance: { blocked: false, today: 0, daily: 5, month: 0, monthly: null, orgMonth: 0, orgMonthly: null }, latest: null });
 
     const asked = await t.json(`/api/v1/documents/${id}/revisions`, { method: 'POST', headers, body: JSON.stringify({ comments }) });
     expect(asked.status).toBe(202);
@@ -99,6 +99,8 @@ describe('revise from comments', () => {
     await createWorker(t.ctx).drain();
     const rev = await t.json(`/api/v1/documents/${id}/revisions/${asked.body['id'] as string}`, { headers });
     expect(rev.body).toMatchObject({ state: 'ready', model: 'claude-test', addressed: comments, tokens: { input: 100, output: 20, cacheRead: 30, cacheWrite: 5 } });
+    // A model with no price counts at the dearest rate of each kind.
+    expect(rev.body['costUsd']).toBeCloseTo(0.002093, 5);
 
     const call = api.calls[0]!;
     expect(call.url).toBe('https://gateway.test/v1/messages');
@@ -131,10 +133,11 @@ describe('revise from comments', () => {
     const admin = await t.bearer('boss', { admin: true });
     const usage = await t.json('/api/v1/admin/ai-usage', { headers: admin.headers });
     expect(usage.body['people']).toMatchObject([{ name: 'author', revisions: 1, accepted: 1, input: 100, output: 20, cacheRead: 30, cacheWrite: 5, total: 155, models: [{ model: 'claude-test', total: 155 }] }]);
+    expect((usage.body['people'] as { cost: number }[])[0]!.cost).toBeCloseTo(0.002093, 5);
     const row = (await pageModel(t, '/admin/revisions', admin.headers, 'admin-revisions')).view.use!.rows[0]!;
     expect(row.name).toBe('author');
     expect(row.what).toStartWith('1 revision, 1 accepted, 0 diagrams drawn');
-    expect(row.models).toEqual([{ model: 'claude-test', kind: 'revise', total: '155' }]);
+    expect(row.models).toEqual([{ model: 'claude-test', kind: 'revise', total: '$0.002' }]);
     expect(row.pills).toContainEqual({ text: '35 cached' });
     const home = (await pageModel(t, '/admin/settings', admin.headers, 'admin-hub')).view;
     expect(home.rules).toContainEqual(['AI revisions from comments', 'On, with claude-test']);
@@ -158,7 +161,7 @@ describe('revise from comments', () => {
   });
 
   test('a refused key fails the revision with what to say; the daily limit and bad requests are refused up front', async () => {
-    const { t, headers, id, comments } = await setup([() => ({ status: 401, json: { error: { message: 'bad key' } } })], { ...AI_ENV, AI_DAILY_TOKENS: '1' });
+    const { t, headers, id, comments } = await setup([() => ({ status: 401, json: { error: { message: 'bad key' } } })], { ...AI_ENV, AI_DAILY_USD: '0.01' });
     expect((await t.json(`/api/v1/documents/${id}/revisions`, { method: 'POST', headers, body: JSON.stringify({ comments: ['nope'] }) })).status).toBe(400);
     expect((await t.json(`/api/v1/documents/${id}/revisions`, { method: 'POST', headers, body: JSON.stringify({ comments, model: 'other' }) })).status).toBe(400);
     const asked = await t.json(`/api/v1/documents/${id}/revisions`, { method: 'POST', headers, body: JSON.stringify({ comments }) });
@@ -169,7 +172,7 @@ describe('revise from comments', () => {
     // A failed revision no longer holds the document; this person spent nothing, so the next one may run.
     const next = await t.json(`/api/v1/documents/${id}/revisions`, { method: 'POST', headers, body: JSON.stringify({ comments, model: 'gpt-test' }) });
     expect(next.status).toBe(202);
-    await t.ctx.db.query('update revisions set input_tokens = 5 where id = $1', [next.body['id']]);
+    await t.ctx.db.query('update revisions set cost_usd = 0.01 where id = $1', [next.body['id']]);
     await t.ctx.db.query("update revisions set state = 'failed' where id = $1", [next.body['id']]);
     const over = await t.json(`/api/v1/documents/${id}/revisions`, { method: 'POST', headers, body: JSON.stringify({ comments }) });
     expect(over.status).toBe(429);

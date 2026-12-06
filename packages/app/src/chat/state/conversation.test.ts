@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { conversationOf as run, events } from '../testing/stream.ts';
-import { emptyConversation, fold, lastFailure, openTurn } from './conversation.ts';
+import { emptyConversation, fold, lastFailure, lastLimit, openTurn } from './conversation.ts';
 
 const TOKENS = { input: 10, output: 20, cacheRead: 0, cacheWrite: 0 };
 
@@ -45,6 +45,20 @@ describe('a conversation folded from its events', () => {
     expect(lastFailure(failed)).toBe('the model is out');
     const again = run([{ kind: 'turn.started', turn: 't2', model: 'harbor-large' }], failed);
     expect(lastFailure(again)).toBeUndefined();
+  });
+
+  test('a turn a limit cut short says which, until the next turn', () => {
+    const cut = run([
+      { kind: 'turn.started', turn: 't1', model: 'harbor-large' },
+      { kind: 'turn.ended', turn: 't1', outcome: 'done', model: 'harbor-large', tokens: TOKENS, costUsd: 2.1, ms: 900, limit: 'cost' },
+      { kind: 'state', state: 'done' },
+    ]);
+    expect(cut.turns[0]?.ended).toMatchObject({ outcome: 'done', limit: 'cost' });
+    expect(lastLimit(cut)).toBe('cost');
+    expect(lastFailure(cut)).toBeUndefined();
+    const next = run([{ kind: 'turn.started', turn: 't2', model: 'harbor-large' }, { kind: 'turn.ended', turn: 't2', outcome: 'done', model: 'harbor-large', tokens: TOKENS, costUsd: 0.1, ms: 900 }], cut);
+    expect(lastLimit(next)).toBeUndefined();
+    expect(next.turns[1]?.ended).not.toHaveProperty('limit');
   });
 
   test('a message that waits can be edited or dropped, and leaves the queue when it is taken', () => {

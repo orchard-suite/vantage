@@ -33,6 +33,13 @@ export const toolResult = (id: string, content: string | readonly Fields[], isEr
 
 const usage = (input: number, output: number): Fields => ({ input_tokens: input, output_tokens: output, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 });
 
+/** One whole answer of the model, as Claude Code reports it: the model's id for it, the tokens it used, and the tool it calls, if any. */
+export const answer = (id: string, input: number, output: number, call?: { readonly id: string; readonly name: string; readonly input: unknown }, parent: string | null = null): SDKMessage =>
+  sdk({ type: 'assistant', message: { id, model: TEST_MODEL, usage: usage(input, output), content: call ? [{ type: 'tool_use', ...call }] : [] }, parent_tool_use_id: parent });
+/** An answer starting to stream, and the count it gives as it grows. */
+export const answerStart = (id: string, input: number, parent: string | null = null): SDKMessage => stream({ type: 'message_start', message: { id, model: TEST_MODEL, usage: usage(input, 0) } }, parent);
+export const answerDelta = (output: number, parent: string | null = null): SDKMessage => stream({ type: 'message_delta', delta: {}, usage: { output_tokens: output } }, parent);
+
 /** A turn's end; `cost` is Claude Code's running total for the session. */
 export const done = (cost: number, input = 10, output = 5): SDKMessage => sdk({ type: 'result', subtype: 'success', is_error: false, result: 'ok', total_cost_usd: cost, usage: usage(input, output) });
 export const failed = (cost: number, errors: readonly string[]): SDKMessage => sdk({ type: 'result', subtype: 'error_during_execution', is_error: true, errors, total_cost_usd: cost, usage: usage(0, 0) });

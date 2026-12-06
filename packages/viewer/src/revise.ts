@@ -8,7 +8,7 @@
 import type { BundleView } from './bundle.ts';
 import { button, h } from './dom.ts';
 import type { HubClient, HubRevision, ReviseStatus } from './hub.ts';
-import { allowanceNote, spend, tokens } from './allowance.ts';
+import { allowanceNote, money, spend, tokens } from './allowance.ts';
 
 export interface ReviseHost {
   readonly client: HubClient;
@@ -90,7 +90,7 @@ export class RevisePanel {
   private proposal(r: HubRevision): void {
     this.el.appendChild(h('p', 'v-revise-summary', r.summary ?? 'The model proposed changes.'));
     const missed = r.comments.length - r.addressed.length;
-    this.el.appendChild(h('p', 'v-muted', `Carries out ${plural(r.addressed.length, 'comment')}${missed ? `; ${missed} stay${missed === 1 ? 's' : ''} open` : ''}. ${tokens(total(r))} tokens.`));
+    this.el.appendChild(h('p', 'v-muted', `Carries out ${plural(r.addressed.length, 'comment')}${missed ? `; ${missed} stay${missed === 1 ? 's' : ''} open` : ''}. ${tokens(total(r))} tokens, ${money(r.costUsd)}.`));
     const row = h('div', 'v-row');
     row.append(button('Preview', () => this.preview(r), 'See the changes on this view', 'v-btn'), this.acceptButton(r), this.rejectButton(r));
     this.el.appendChild(row);
@@ -133,7 +133,7 @@ export class RevisePanel {
         (next) => {
           if (next.state !== r.state) {
             const done = next.state !== 'queued' && next.state !== 'running';
-            if (done && this.status) this.status = { ...this.status, allowance: spend(this.status.allowance, total(next)) };
+            if (done && this.status) this.status = { ...this.status, allowance: spend(this.status.allowance, next.costUsd) };
             if (next.state === 'ready') this.host.say('The proposal is ready. Preview it, then accept or reject.');
             if (next.state === 'failed') this.host.say(`The revision failed: ${next.error ?? 'no reason given'}`, 'error');
           }

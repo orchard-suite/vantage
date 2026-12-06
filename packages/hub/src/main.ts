@@ -9,7 +9,7 @@ import { ConfigError, loadConfig, type Config } from './config.ts';
 import { setTimeZone } from './day.ts';
 import { createLogger, type Logger } from './log.ts';
 import { startTelemetry } from './telemetry.ts';
-import { createHubMetrics, observeIndex, observeProcess, observeQueue, observeSprout } from './metrics.ts';
+import { createHubMetrics, observeIndex, observeProcess, observeQueue, observeSpend, observeSprout } from './metrics.ts';
 import { createSproutEngine } from './sprout/engine.ts';
 import { connectPostgres } from './db/postgres.ts';
 import { databasePassword } from './db/auth.ts';
@@ -71,6 +71,7 @@ export async function buildContext(config: Config, log: Logger, cmd: string): Pr
   const indexTargets = defaultIndexTargets();
   observeQueue(db, lanesOf(config));
   observeModels(db);
+  observeSpend(db);
   if (config.INDEX_TARGET) observeIndex(db);
   observeProcess();
   log.info('hub.plugins', { connectors: connectors.list().map((c) => c.id), targets: targets.list().map((t) => t.id), indexTargets: indexTargets.list().map((t) => t.id) });

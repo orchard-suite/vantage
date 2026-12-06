@@ -3,7 +3,7 @@
  * their order, into what the chat draws. Every event makes a new value and
  * leaves the last one whole, so a reader holding one never sees it change.
  */
-import type { ActOutcome, Answer, Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, HeldAct, PageRef, Todo, Tokens, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
+import type { ActOutcome, Answer, Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, HeldAct, PageRef, Todo, Tokens, TurnLimit, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
 
 /** What every row of the conversation carries: its own id, its place, and when. */
 interface Placed {
@@ -30,7 +30,7 @@ export interface Turn {
   readonly id: string;
   readonly model: string;
   readonly startedAt: string;
-  readonly ended?: { readonly at: string; readonly outcome: TurnOutcome; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string };
+  readonly ended?: { readonly at: string; readonly outcome: TurnOutcome; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string; readonly limit?: TurnLimit };
 }
 
 /** A message written while Sprout worked: it waits, and may still be edited or dropped. */
@@ -138,7 +138,7 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
     case 'compacted':
       return { ...c, ...at, entries: [...c.entries, { kind: 'compacted', id: `compacted:${e.seq}`, seq: e.seq, at: e.at, trigger: e.trigger, before: e.before, ...(e.after === undefined ? {} : { after: e.after }) }] };
     case 'turn.ended':
-      return { ...c, ...at, turns: swapLast(c.turns, (t) => t.id === e.turn, (t) => ({ ...t, ended: { at: e.at, outcome: e.outcome, tokens: e.tokens, costUsd: e.costUsd, ms: e.ms, ...(e.error ? { error: e.error } : {}) } })) };
+      return { ...c, ...at, turns: swapLast(c.turns, (t) => t.id === e.turn, (t) => ({ ...t, ended: { at: e.at, outcome: e.outcome, tokens: e.tokens, costUsd: e.costUsd, ms: e.ms, ...(e.error ? { error: e.error } : {}), ...(e.limit ? { limit: e.limit } : {}) } })) };
     case 'state':
       return { ...c, ...at, state: e.state };
     case 'model':
@@ -154,6 +154,11 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
 export function openTurn(c: Conversation): Turn | undefined {
   const last = c.turns[c.turns.length - 1];
   return last && !last.ended ? last : undefined;
+}
+
+/** The limit that cut the last turn short, while nothing came after it. */
+export function lastLimit(c: Conversation): TurnLimit | undefined {
+  return c.turns[c.turns.length - 1]?.ended?.limit;
 }
 
 /** Why the last turn failed, in the hub's words, while nothing came after it. */

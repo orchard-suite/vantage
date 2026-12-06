@@ -41,11 +41,12 @@ export function StatusLine({ icon, line, actions, announce = false }: StatusLine
   );
 }
 
-/** What the conversation is doing now, at its end: what needs the person, the line a message waits in, then the work behind it. */
-export function ThreadNow({ attention, work, line }: ThreadNowLines) {
+/** What the conversation is doing now, at its end: what needs the person, the limit its last turn stopped at, the line a message waits in, then the work behind it. */
+export function ThreadNow({ attention, work, line, limit }: ThreadNowLines) {
   return (
     <>
       {attention ? <StatusLine icon={<BellIcon />} line={attention} announce /> : null}
+      {limit ? <StatusLine icon={<PauseIcon />} line={limit} announce /> : null}
       {line ? <StatusLine icon={<PauseIcon />} line={line} /> : null}
       {work ? <StatusLine icon={<BackgroundIcon />} line={work} /> : null}
     </>

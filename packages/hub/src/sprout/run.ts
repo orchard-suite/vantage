@@ -4,7 +4,8 @@
  * Claude Code session it keeps open between turns, writes what the turn
  * does as events, and answers the tools a person answers (a question, a
  * plan) by waiting for them. Every other tool runs without asking
- * (ORC-0063 point 10). Text streams in small batches; every other event is
+ * (ORC-0063 point 10), until the turn reaches its limit of steps or money
+ * (meter.ts). Text streams in small batches; every other event is
  * written at once and in order.
  */
 import type { CanUseTool, PermissionMode, PermissionResult, SDKMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
@@ -13,7 +14,9 @@ import type { AppContext } from '../context.ts';
 import { randomId } from '../crypto.ts';
 import { actsWaiting, untoldActs } from './acts.ts';
 import type { Answer, Ask, ConversationMode, EventBody, HeldAct, Question, Tokens, TurnOutcome } from './contract.ts';
+import { pricesOf } from '../revise/prices.ts';
 import { titleFrom, withPage } from './instructions.ts';
+import { TurnMeter, type TurnBudget } from './meter.ts';
 import { append, setSession, takeNext, type ConversationRow } from './store.ts';
 import { TurnReader } from './translate.ts';
 import { recordTurn } from './usage.ts';
@@ -63,8 +66,8 @@ export interface RunDeps {
   readonly door: (held: Held) => Promise<Door>;
   readonly person: string;
   readonly start: StartSession;
-  /** Why the person may not run a turn now (their limit, no credential); undefined when they may. */
-  readonly refuse: () => Promise<string | undefined>;
+  /** Whether the person may run a turn now: why not (their limit, no credential), or what the turn may spend. */
+  readonly allow: () => Promise<{ readonly refused: string } | TurnBudget>;
   /** The run let its session go; the engine gives up the lease. */
   readonly closed: (id: string) => void;
   /** A turn ended: the engine lets the next one in, this conversation's or another's. */
@@ -134,6 +137,10 @@ export class ConversationRun {
   private inbox: Inbox | undefined;
   private tools: { close(): Promise<void> } | undefined;
   private reader: TurnReader | undefined;
+  /** The running turn's limits, and what it has taken of them. */
+  private meter: TurnMeter | undefined;
+  /** Tool calls the running turn has made. */
+  private calls = 0;
   private startedAt = 0;
   private model: string;
   private mode: ConversationMode;
@@ -146,6 +153,8 @@ export class ConversationRun {
   private spoke = false;
   /** The person stopped the turn before its message reached Claude Code. */
   private halted = false;
+  /** Why the hub stopped the running turn at its limit, once it has. */
+  private cutOff: string | undefined;
   private pumping = false;
   private closed = false;
   private titled: boolean;
@@ -198,11 +207,13 @@ export class ConversationRun {
       await this.write(head);
       this.reader = new TurnReader(turn, this.cost);
       this.startedAt = performance.now();
-      const refused = await this.deps.refuse();
-      if (refused) {
-        await this.fail(refused);
+      const allowed = await this.deps.allow();
+      if ('refused' in allowed) {
+        await this.fail(allowed.refused);
         return true;
       }
+      this.meter = new TurnMeter(allowed, pricesOf(this.deps.ctx.config), this.model || this.ran);
+      this.calls = 0;
       try {
         await this.open();
       } catch (err) {
@@ -320,8 +331,22 @@ export class ConversationRun {
       this.spoke = true;
       this.deps.ctx.metrics.sproutFirstWord.record((performance.now() - this.startedAt) / 1000);
     }
-    for (const e of events) if (e.kind === 'tool.ended') this.deps.ctx.metrics.sproutTools.add(1, { outcome: e.error ? 'error' : 'ok' });
+    for (const e of events) {
+      if (e.kind === 'tool.started') this.calls++;
+      if (e.kind === 'tool.ended') this.deps.ctx.metrics.sproutTools.add(1, { outcome: e.error ? 'error' : 'ok' });
+    }
     this.queue(events);
+    this.meter?.read(m);
+    if (this.meter?.runaway && !this.cutOff) await this.cut(this.meter);
+  }
+
+  /** The turn kept going past its limit: the hub stops it, and its end says why. */
+  private async cut(meter: TurnMeter): Promise<void> {
+    this.cutOff = meter.stopped(this.calls);
+    this.deps.ctx.log.warn('sprout.turn.cut', { conversationId: this.id, limit: meter.reached, steps: meter.steps, costUsd: meter.cost });
+    this.reader?.stop();
+    for (const resolve of this.asks.values()) resolve(undefined);
+    await this.session?.interrupt();
   }
 
   private async finish(r: SDKResultMessage): Promise<void> {
@@ -329,7 +354,8 @@ export class ConversationRun {
     if (!reader) return;
     const t = reader.totals(r);
     this.cost = r.total_cost_usd;
-    await this.endTurn({ outcome: t.outcome, tokens: t.tokens, costUsd: t.costUsd, ...(t.error !== undefined ? { error: t.error } : {}) });
+    const error = this.cutOff ?? t.error;
+    await this.endTurn({ outcome: t.outcome, tokens: t.tokens, costUsd: t.costUsd, ...(error !== undefined ? { error } : {}) });
     this.rest();
   }
 
@@ -350,6 +376,10 @@ export class ConversationRun {
     const reader = this.reader;
     if (!reader) return;
     this.reader = undefined;
+    // A limit counts only on a turn it cut short: one whose tools it refused, or that the hub stopped.
+    const limit = end.outcome === 'failed' ? undefined : this.meter?.cut;
+    this.meter = undefined;
+    this.cutOff = undefined;
     const tokens = end.tokens ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
     const costUsd = end.costUsd ?? 0;
     const ms = Math.round(performance.now() - this.startedAt);
@@ -359,19 +389,22 @@ export class ConversationRun {
     // A turn that left a card for the person's Send leaves the conversation waiting on them.
     const waits = end.outcome !== 'failed' && (await actsWaiting(ctx.db, this.id)) > 0;
     await this.write([
-      { kind: 'turn.ended', turn: reader.turn, outcome: end.outcome, model, tokens, costUsd, ms, ...(end.error !== undefined ? { error: end.error } : {}) },
+      { kind: 'turn.ended', turn: reader.turn, outcome: end.outcome, model, tokens, costUsd, ms, ...(end.error !== undefined ? { error: end.error } : {}), ...(limit ? { limit } : {}) },
       { kind: 'state', state: end.outcome === 'failed' ? 'failed' : waits ? 'waiting' : 'done' },
     ]);
-    await recordTurn(ctx.db, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, model, outcome: end.outcome, tokens, costUsd });
+    await recordTurn(ctx.db, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, model, outcome: end.outcome, tokens, costUsd, ...(limit ? { limit } : {}) });
     ctx.metrics.sproutTurns.add(1, { outcome: end.outcome, model });
+    if (limit) ctx.metrics.sproutLimited.add(1, { limit });
     ctx.metrics.sproutTurnTime.record(ms / 1000, { outcome: end.outcome });
     if (costUsd > 0) ctx.metrics.sproutCost.add(costUsd, { model });
     for (const [direction, n] of [['input', tokens.input], ['output', tokens.output], ['cache_read', tokens.cacheRead], ['cache_write', tokens.cacheWrite]] as const) if (n > 0) ctx.metrics.aiTokens.add(n, { model, direction });
-    ctx.log.info('sprout.turn', { conversationId: this.id, userId: this.row.user_id, outcome: end.outcome, model, ms, costUsd, input: tokens.input, output: tokens.output, ...(end.error !== undefined ? { error: end.error } : {}) });
+    ctx.log.info('sprout.turn', { conversationId: this.id, userId: this.row.user_id, outcome: end.outcome, model, ms, costUsd, input: tokens.input, output: tokens.output, ...(limit ? { limit } : {}), ...(end.error !== undefined ? { error: end.error } : {}) });
     this.busy = false;
   }
 
   private readonly canUseTool: CanUseTool = async (name, input, { signal, toolUseID }): Promise<PermissionResult> => {
+    // Past a limit no tool runs: Sprout is told to stop and say what it did.
+    if (this.meter?.reached) return { behavior: 'deny', message: this.meter.refuse() };
     if (name === 'AskUserQuestion') {
       const answer = await this.ask(toolUseID, { kind: 'question', questions: questionsOf(input) }, signal);
       if (!answer) return { behavior: 'deny', message: 'The person did not answer.' };

@@ -6,7 +6,7 @@ import { agent } from './mcp/testing.ts';
 import { put } from './tracking/write.ts';
 import { createWorker } from './worker/loop.ts';
 import { setOrgSetting } from './org-settings.ts';
-import { observeQueue } from './metrics.ts';
+import { observeQueue, observeSpend } from './metrics.ts';
 import { lanesOf } from './worker/lanes.ts';
 import type { Principal } from './auth/principal.ts';
 
@@ -94,5 +94,16 @@ describe('metrics', () => {
     const values = all.flatMap((m) => (m as HistogramMetricData).dataPoints.flatMap((p) => Object.values(p.attributes).map(String)));
     const who = [ada.principal.userId, ada.principal.orgId, 'ada', 'person:', 'agent:', 'token:', 'shop'];
     expect(values.filter((v) => who.some((w) => v.includes(w)))).toEqual([]);
+  });
+
+  test("each person's spend today and this month is a gauge in US dollars, by their id: the one metric that names a person (VAN-5033)", async () => {
+    await t.ctx.db.query("insert into revisions (id, org_id, requested_by, comment_ids, model, state, cost_usd) values ('rev_spend', $1, $2, '{}', 'harbor-large', 'accepted', 1.25)", [ada.principal.orgId, ada.principal.userId]);
+    observeSpend(t.ctx.db, provider.getMeter('spend'));
+    const spend = named(await read(), 'vantage.ai.spend');
+    expect(spend?.descriptor.unit).toBe('USD');
+    expect(spend?.dataPoints.map((p) => [p.attributes, p.value])).toEqual([
+      [{ user: ada.principal.userId, span: 'day' }, 1.25],
+      [{ user: ada.principal.userId, span: 'month' }, 1.25],
+    ]);
   });
 });

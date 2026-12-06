@@ -1,6 +1,6 @@
 /**
  * Model use at /admin/revisions, as a model the app draws: the
- * organization's tokens month by month against its monthly cap, each
+ * organization's money month by month against its monthly limit, each
  * person's use in the month picked (split by model and by kind, revisions
  * from comments, diagrams drawn from words, or Sprout's turns, with cached
  * input apart), a CSV of it, the default limits, any person's own limits
@@ -9,6 +9,7 @@
  */
 import type { Config } from '../config.ts';
 import type { OrgLimits, PersonLimits } from '../revise/limits.ts';
+import { usd } from '../revise/prices.ts';
 import type { MonthTotal, PersonUse } from '../revise/usage.ts';
 import { addMonths, monthKey, parseMonth, timeZone } from '../day.ts';
 import { plural, when } from './library.ts';
@@ -51,7 +52,8 @@ export interface UseRow {
   readonly models: readonly { readonly model: string; readonly kind: 'drawn' | 'revise' | 'sprout'; readonly total: string }[];
   readonly pills: readonly Pill[];
   readonly url: string;
-  readonly own?: { readonly daily: number | null; readonly monthly: number | null; readonly blocked: boolean };
+  /** Their own limits, in US dollars. */
+  readonly own?: { readonly dailyUsd: number | null; readonly monthlyUsd: number | null; readonly blocked: boolean };
 }
 
 export interface AdminRevisionsModel {
@@ -80,14 +82,14 @@ function useRow(p: PersonUse | undefined, own: PersonLimits | undefined, id: str
     id,
     name,
     what: p ? `${plural(p.revisions, 'revision')}, ${p.accepted} accepted, ${plural(p.generations, 'diagram')} drawn${p.turns ? `, ${plural(p.turns, 'Sprout turn')}` : ''}, last ${when(p.lastAt, now)}` : 'Nothing this month',
-    models: p ? p.models.map((m) => ({ model: m.model, kind: m.kind === 'generate' ? 'drawn' : m.kind, total: tokens(m.total) })) : [],
+    models: p ? p.models.map((m) => ({ model: m.model, kind: m.kind === 'generate' ? 'drawn' : m.kind, total: usd(m.cost) })) : [],
     pills: [
-      ...(p ? [{ text: `${tokens(p.total)} tokens` }] : []),
+      ...(p ? [{ text: usd(p.cost) }, { text: `${tokens(p.total)} tokens` }] : []),
       ...(p?.cacheRead || p?.cacheWrite ? [{ text: `${tokens(p.cacheRead + p.cacheWrite)} cached` }] : []),
       ...(own?.blocked ? [{ text: 'Blocked', tone: 'bad' }] : own ? [{ text: 'Own limits', tone: 'info' }] : []),
     ],
     url: `/api/v1/admin/ai-limits/users/${encodeURIComponent(id)}`,
-    ...(own ? { own: { daily: own.daily ?? null, monthly: own.monthly ?? null, blocked: own.blocked } } : {}),
+    ...(own ? { own: { dailyUsd: own.dailyUsd ?? null, monthlyUsd: own.monthlyUsd ?? null, blocked: own.blocked } } : {}),
   };
 }
 
@@ -95,7 +97,7 @@ function useRow(p: PersonUse | undefined, own: PersonLimits | undefined, id: str
 function introOf(r: RevisionsModel | undefined): string {
   if (!r) return 'Revisions from comments, diagrams drawn from words, and Sprout are off on this hub. The deployment turns them on with a model API and a key, or Sprout alone with a Claude subscription.';
   const uses = [...(r.revisions ? ["Authors may ask the organization's model to carry out open comments on a document, or to draw a new diagram from a description."] : []), ...(r.sprout ? ['Anyone may talk to Sprout.'] : [])];
-  return `${uses.join(' ')} Everyone shares one key, so the hub counts each person's tokens and holds them to the limits below. A day starts at midnight and a month on the first, in ${timeZone()}.`;
+  return `${uses.join(' ')} Everyone shares one key, so the hub counts what each person's use costs, in US dollars, and holds them to the limits below. A day starts at midnight and a month on the first, in ${timeZone()}.`;
 }
 
 export function adminRevisionsModel(r: RevisionsModel | undefined, now = Date.now()): AdminRevisionsModel {
@@ -104,10 +106,12 @@ export function adminRevisionsModel(r: RevisionsModel | undefined, now = Date.no
   const month = parseMonth(r.month)!;
   const link = (d: Date): string => `/admin/revisions?month=${monthKey(d)}`;
   const next = addMonths(month, 1);
-  const total = r.months.find((m) => m.month === r.month)?.tokens ?? 0;
+  const picked = r.months.find((m) => m.month === r.month);
+  const total = picked?.cost ?? 0;
   const l = r.limits;
-  const cap = l.orgMonthly;
-  const max = Math.max(1, cap ?? 0, ...r.months.map((m) => m.tokens));
+  const cap = l.orgMonthlyUsd;
+  // Bars are money. A scale of at least a cent keeps an empty year from dividing by nothing.
+  const max = Math.max(0.01, cap ?? 0, ...r.months.map((m) => m.cost));
   const ownBy = new Map(r.own.map((o) => [o.userId, o]));
   const shown = new Set(r.people.map((p) => p.userId));
   return {
@@ -117,9 +121,9 @@ export function adminRevisionsModel(r: RevisionsModel | undefined, now = Date.no
       earlier: link(addMonths(month, -1)),
       ...(next.getTime() <= now ? { later: link(next) } : {}),
       csv: `/api/v1/admin/ai-usage.csv?month=${r.month}`,
-      total: `${tokens(total)} tokens this month${cap !== null ? ` of the organization's ${tokens(cap)}` : ''}.`,
-      bars: r.months.map((m) => ({ label: monthName(m.month, true), pct: Number(((m.tokens / max) * 100).toFixed(1)), current: m.month === r.month, title: `${monthName(m.month)}: ${tokens(m.tokens)} tokens, ${plural(m.revisions, 'revision')}, ${plural(m.generations, 'diagram')} drawn, ${plural(m.turns, 'Sprout turn')}, ${plural(m.people, 'person', 'people')}` })),
-      ...(cap !== null ? { cap: { pct: Number(((cap / max) * 100).toFixed(1)), label: `Monthly limit ${tokens(cap)}` } } : {}),
+      total: `${usd(total)} this month${cap !== null ? ` of the organization's ${usd(cap)}` : ''}, for ${tokens(picked?.tokens ?? 0)} tokens.`,
+      bars: r.months.map((m) => ({ label: monthName(m.month, true), pct: Number(((m.cost / max) * 100).toFixed(1)), current: m.month === r.month, title: `${monthName(m.month)}: ${usd(m.cost)}, ${tokens(m.tokens)} tokens, ${plural(m.revisions, 'revision')}, ${plural(m.generations, 'diagram')} drawn, ${plural(m.turns, 'Sprout turn')}, ${plural(m.people, 'person', 'people')}` })),
+      ...(cap !== null ? { cap: { pct: Number(((cap / max) * 100).toFixed(1)), label: `Monthly limit ${usd(cap)}` } } : {}),
       limits: l,
       rows: [...r.people.map((p) => useRow(p, ownBy.get(p.userId), p.userId, p.name, now)), ...r.own.filter((o) => !shown.has(o.userId)).map((o) => useRow(undefined, o, o.userId, o.name, now))],
       none: `No model use in ${monthName(r.month)}.`,
