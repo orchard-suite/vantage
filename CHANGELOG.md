@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.213.1](https://github.com/orchard-suite/vantage/compare/v4.213.0...v4.213.1) (2026-12-06)
+
+### Bug Fixes
+
+* **vantage:** bind text times to the microsecond ([2c9554e](https://github.com/orchard-suite/vantage/commit/2c9554e71c3bc56c3bb95f7de986a7ba9d4bf03b))
+
 ## [4.213.0](https://github.com/orchard-suite/vantage/compare/v4.212.1...v4.213.0) (2026-12-06)
 
 ### Features
