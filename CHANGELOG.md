@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.222.0](https://github.com/orchard-suite/vantage/compare/v4.221.0...v4.222.0) (2026-12-06)
+
+### Features
+
+* **vantage:** a send card for acts that reach out ([850139b](https://github.com/orchard-suite/vantage/commit/850139ba73b46f7f031fdc46f88918910f53d40c))
+
 ## [4.221.0](https://github.com/orchard-suite/vantage/compare/v4.220.0...v4.221.0) (2026-12-06)
 
 ### Features
