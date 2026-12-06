@@ -7,13 +7,12 @@
  * hub's stream and knows nothing of the address bar: its host says which
  * conversation is shown and is told when another one should be.
  *
- * The message box is a plain stand-in. The find bar, the side panel,
- * questions, and the banners over the message box belong to the features
- * that build them.
+ * The find bar, the side panel, and questions belong to the features that
+ * build them.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { ConversationSummary, Send } from '../../../../hub/src/sprout/contract.ts';
+import type { ConversationMode, ConversationSummary, Send } from '../../../../hub/src/sprout/contract.ts';
 import { layoutMotion } from '../lib/layout-motion.ts';
 import { observeResize } from '../lib/observe-resize.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
@@ -29,11 +28,13 @@ import { Button } from '../ui/button.tsx';
 import { AlertDialog, AlertDialogClose, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogPopup, AlertDialogTitle } from '../ui/dialog.tsx';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '../ui/small.tsx';
 import { toastManager } from '../ui/toast.tsx';
+import { ChatComposer, type ChatComposerHandle } from '../composer/chat-composer.tsx';
+import { composerDrafts, type DraftStore } from '../composer/draft-store.ts';
+import type { PageScrollKeys } from '../composer/prompt-editor.tsx';
 import { ChatHeader } from './chat-header.tsx';
 import { messageIds, resolveNewChatState, unsettledSends, type PendingSend } from './chat-view.logic.ts';
 import { NewChatHeadline } from './new-chat-headline.tsx';
 import { MOBILE_COMPOSER_VIEW_TRANSITION_NAME, MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME, runMobileComposerTransition } from './new-chat-transition.ts';
-import { PlainMessageBox, type PageScrollKeys } from './plain-message-box.tsx';
 import { ScrollToEndButton } from './timeline-overlays.tsx';
 import { useDraftHeroLayoutTransition } from './use-new-chat-layout-transition.ts';
 
@@ -60,12 +61,13 @@ export interface ChatViewProps {
   readonly onNew: () => void;
   readonly api?: ChatApi;
   readonly from?: Conversations;
+  /** Where the words not sent yet are kept. */
+  readonly drafts?: DraftStore;
 }
 
 /** The new chat's key among the conversations' ids. */
 const NEW = '';
 const NEW_TITLE = 'New conversation';
-const NOT_CONFIGURED = 'Sprout has no model to talk to yet. Whoever runs this hub can set one up.';
 
 const HERO = 'pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]';
 const DOCKED = 'pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2';
@@ -75,7 +77,7 @@ const ANNOUNCE = 'status';
 
 const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');
 
-export function ChatView({ conversationId, summary, configured, onOpen, onNew, api = hubApi, from = conversations }: ChatViewProps) {
+export function ChatView({ conversationId, summary, configured, onOpen, onNew, api = hubApi, from = conversations, drafts = composerDrafts }: ChatViewProps) {
   // A conversation this view started is shown at once, before the host has moved to it.
   const [promoted, setPromoted] = useState<ConversationSummary | null>(null);
   if (promoted !== null && conversationId !== null) setPromoted(null);
@@ -87,7 +89,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
 
   const held = useConversation(shown, known, from);
   const conversation = held?.conversation;
-  const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
+  // The mode the new chat's first message starts its conversation in.
+  const [newMode, setNewMode] = useState<ConversationMode>('default');
   const [pending, setPending] = useState<readonly PendingSend[]>([]);
   const [dockedFor, setDockedFor] = useState<string | null>(null);
   const [showScrollToEnd, setShowScrollToEnd] = useState(false);
@@ -98,7 +101,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   const sends = useRef(0);
   const timeline = useRef<MessagesTimelineHandle>(null);
   const overlay = useRef<HTMLDivElement>(null);
-  const box = useRef<HTMLTextAreaElement>(null);
+  const box = useRef<ChatComposerHandle>(null);
   const deleteAskedFrom = useRef<HTMLElement | null>(null);
   // The page keys of the message box move the conversation.
   const [pageKeys] = useState<PageScrollKeys>(() => ({
@@ -107,8 +110,6 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
     onRelease: () => timeline.current?.onPageScrollRelease(),
   }));
 
-  const text = drafts[key] ?? '';
-  const setText = (k: string, value: string): void => setDrafts((d) => ({ ...d, [k]: value }));
   const unsettled = unsettledSends(pending, shown, conversation);
   const closed = held?.stream === 'closed';
   const sync = syncPhase(held?.stream);
@@ -122,7 +123,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
     dockRequested: dockedFor === key,
   });
   const { transitionGroupRef, composerAnchorRef, captureComposerRect } = useDraftHeroLayoutTransition(isNewChatState, motion.active, motion.durationMs);
-  const blocked = configured ? undefined : NOT_CONFIGURED;
+  const mode = shown === null ? newMode : (conversation?.mode ?? known?.mode ?? 'default');
   const activity = useMemo(() => threadActivitySnapshot(conversation), [conversation]);
   const title = conversation?.title || known?.title || NEW_TITLE;
 
@@ -145,12 +146,11 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
 
   // A reader with a keyboard starts typing at once, on the new chat and on each conversation opened.
   useEffect(() => {
-    if (typeof window !== 'undefined' && (window.matchMedia?.('(pointer: fine)').matches ?? true)) box.current?.focus({ preventScroll: true });
+    if (typeof window !== 'undefined' && (window.matchMedia?.('(pointer: fine)').matches ?? true)) box.current?.focus();
   }, [key]);
 
-  const send = useStableCallback((): void => {
-    const said = text.trim();
-    if (!said || blocked !== undefined) return;
+  const send = useStableCallback((said: string, now: boolean): boolean => {
+    if (!said || !configured) return false;
     const sendKey = `send-${++sends.current}`;
     const from0 = shown;
     const wasNew = isNewChatState;
@@ -159,7 +159,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
     void runMobileComposerTransition(
       () => {
         setPending((all) => [...all, { key: sendKey, text: said, conversation: from0, known: messageIds(conversation) }]);
-        setText(key, '');
+        drafts.clear(key);
         if (wasNew) setDockedFor(key);
       },
       { active: motion.active && wasNew, durationMs: motion.durationMs },
@@ -181,23 +181,39 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
             setDockedFor((d) => (d === NEW ? made.id : d));
           });
           onOpen(made);
+          // A new chat set to plan first starts its conversation in plan mode, before its first message.
+          if (newMode !== 'default') {
+            await api.send(made.id, { type: 'mode', mode: newMode });
+            setNewMode('default');
+          }
         }
-        const answer = await api.send(on, { type: 'send', text: said, zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+        const answer = await api.send(on, { type: 'send', text: said, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(now ? { now: true } : {}) });
         if (answer.id !== undefined) setPending((all) => all.map((p) => (p.key === sendKey ? { ...p, id: answer.id! } : p)));
       } catch (error) {
         const at = on ?? NEW;
         setPending((all) => all.filter((p) => p.key !== sendKey));
         setDockedFor((d) => (d === at ? null : d));
         // The words go back in the box, unless the person has typed others since.
-        setDrafts((d) => (d[at] ? d : { ...d, [at]: said }));
+        if (!drafts.read(at).prompt) drafts.setPrompt(at, said);
         toastManager.add({ type: 'error', title: 'The message was not sent', description: words(error) });
       }
     })();
+    return true;
   });
 
   const stop = useStableCallback((): void => {
     if (shown === null) return;
     api.send(shown, { type: 'stop' }).catch((error: unknown) => toastManager.add({ type: 'error', title: 'The turn did not stop', description: words(error) }));
+  });
+
+  const forceStop = useStableCallback((): Promise<unknown> => {
+    if (shown === null) return Promise.resolve();
+    return api.send(shown, { type: 'stop', force: true }).catch((error: unknown) => toastManager.add({ type: 'error', title: 'The turn did not stop', description: words(error) }));
+  });
+
+  const changeMode = useStableCallback((next: ConversationMode): void => {
+    if (shown === null) return setNewMode(next);
+    api.send(shown, { type: 'mode', mode: next }).catch((error: unknown) => toastManager.add({ type: 'error', title: 'The mode did not change', description: words(error) }));
   });
 
   // A click on a held act's card: the hub makes or drops that one act, and the card shows what it answers.
@@ -253,7 +269,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
                   ) : null}
                   <div ref={composerAnchorRef} className={isNewChatState ? 'relative z-10' : 'relative z-10 bg-panel'} style={phone ? { viewTransitionName: MOBILE_COMPOSER_VIEW_TRANSITION_NAME } : undefined}>
                     {sync === null ? null : <ThreadSyncStatus phase={sync} />}
-                    <PlainMessageBox ref={box} pageKeys={pageKeys} value={text} onChange={(value) => setText(key, value)} onSend={send} onStop={stop} working={isWorking} blocked={blocked} roomy={isNewChatState} />
+                    <ChatComposer ref={box} draftKey={key} conversation={conversation} configured={configured} roomy={isNewChatState} mode={mode} onMode={changeMode} onSend={send} onStop={stop} onForceStop={forceStop} pageKeys={pageKeys} drafts={drafts} />
                   </div>
                 </div>
               </div>

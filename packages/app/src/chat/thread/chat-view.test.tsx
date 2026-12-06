@@ -4,6 +4,7 @@ import { fireEvent, render } from '@testing-library/react';
 import type { ConversationSummary, Send } from '../../../../hub/src/sprout/contract.ts';
 import { page, settle } from '../testing/page.ts';
 import { events, fakeConversations } from '../testing/stream.ts';
+import { createDraftStore } from '../composer/draft-store.ts';
 import { ToastProvider } from '../ui/toast.tsx';
 import { ChatView, type ChatApi } from './chat-view.tsx';
 
@@ -38,7 +39,7 @@ function hub(): Hub {
       return summary({ id: `c${++made}` });
     },
     send: async (id: string, what: Send) => {
-      calls.push(`${what.type} ${id}${what.type === 'send' ? ` ${what.text}` : ''}`);
+      calls.push(`${what.type} ${id}${what.type === 'send' ? ` ${what.text}${what.now ? ' now' : ''}` : ''}`);
       if (what.type === 'send') zones.push(what.zone);
       if (h.hold === null && h.refuse === null) return { id: 'm1' };
       await new Promise<void>((release) => (h.hold = release));
@@ -55,6 +56,7 @@ function mount(over: { id?: string | null; summary?: ConversationSummary; config
   const f = fakeConversations();
   const h = hub();
   const moves: string[] = [];
+  const drafts = createDraftStore();
   let id = over.id ?? null;
   const draw = () => (
     <ToastProvider>
@@ -74,6 +76,7 @@ function mount(over: { id?: string | null; summary?: ConversationSummary; config
         }}
         api={h}
         from={f.conversations}
+        drafts={drafts}
       />
     </ToastProvider>
   );
@@ -100,7 +103,7 @@ describe('the chat page', () => {
     expect(page().getByRole('heading', { name: 'New conversation' })).not.toBeNull();
     expect(isNewChat()).toBe(true);
     expect(f.sources).toHaveLength(0);
-    expect((page().getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((page().getByRole('button', { name: 'Submit message' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   test('the first message starts a conversation, docks the box at once, and shows the words until the hub does', async () => {
@@ -129,16 +132,32 @@ describe('the chat page', () => {
     expect(page().getByText('Drawing it now.')).not.toBeNull();
 
     // While the turn runs, an empty box offers Stop.
-    fireEvent.click(page().getByRole('button', { name: 'Stop' }));
+    fireEvent.click(page().getByRole('button', { name: 'Stop generation' }));
     await settle();
     expect(h.calls.at(-1)).toBe('stop c1');
+  });
+
+  test('a new chat set to plan first starts its conversation in plan mode, and a message sent now while Sprout answers says so', async () => {
+    const { f, h } = mount();
+    fireEvent.click(page().getByRole('button', { name: /Plan/ }));
+    type('Plan the shop');
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    await settle();
+    expect(h.calls).toEqual(['start', 'mode c1', 'send c1 Plan the shop']);
+    f.last().opens();
+    f.last().sends(...events([{ kind: 'sent', id: 'm1', text: 'Plan the shop' }, { kind: 'state', state: 'working' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }]));
+    await settle(FRAME);
+    type('No, the dock');
+    fireEvent.keyDown(box(), { key: 'Enter', ctrlKey: true, metaKey: true });
+    await settle();
+    expect(h.calls.slice(3)).toEqual(['send c1 No, the dock now']);
   });
 
   test.each([false, true])('a refused send leaves the conversation and gives the words back, unless others were typed meanwhile (%p)', async (typedMeanwhile) => {
     const { h } = mount({ id: 'c1', summary: summary({ seq: 0 }) });
     h.refuse = 'Slow down: too many messages.';
     type('Draw the shop');
-    fireEvent.click(page().getByRole('button', { name: 'Send' }));
+    fireEvent.click(page().getByRole('button', { name: 'Submit message' }));
     await settle();
     expect(page().getByText('Sending')).not.toBeNull();
     if (typedMeanwhile) type('And the dock');
@@ -274,10 +293,11 @@ describe('the chat page', () => {
     expect(fireEvent.keyDown(box(), { key: 'ArrowUp' })).toBe(true);
   });
 
-  test('a hub with no model says so in the box and sends nothing', () => {
+  test('a hub with no model says so where the box would be, and sends nothing', () => {
     const { h } = mount({ configured: false });
-    expect(box().disabled).toBe(true);
-    expect(box().placeholder).toMatch(/no model/);
+    expect(page().queryByRole('textbox', { name: 'Message Sprout' })).toBeNull();
+    expect(page().getByText('Sprout has no model to talk to yet')).toBeDefined();
+    expect(page().getByText('Whoever runs this hub can set one up.')).toBeDefined();
     expect(h.calls).toEqual([]);
   });
 });

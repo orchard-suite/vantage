@@ -112,6 +112,10 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
       return { ...c, ...at, queue: swapLast(c.queue, (q) => q.id === e.id, (q) => ({ ...q, text: e.text })) };
     case 'queue.dropped':
       return { ...c, ...at, queue: without(c.queue, e.id) };
+    case 'queue.ahead': {
+      const ahead = c.queue.find((q) => q.id === e.id);
+      return ahead ? { ...c, ...at, queue: [ahead, ...without(c.queue, e.id)] } : { ...c, ...at };
+    }
     case 'queue.waiting':
       return { ...c, ...at, queue: swapLast(c.queue, (q) => q.id === e.id, (q) => ({ ...q, waits: e.why })) };
     case 'turn.started':

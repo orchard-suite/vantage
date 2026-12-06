@@ -24,8 +24,7 @@ describe("Sprout's page", () => {
   test('at its own address it draws the new chat, and says when the hub has no model', () => {
     drawIn(<SproutView view={{ kind: 'sprout', configured: false }} />);
     expect(page().getByRole('heading', { name: 'What should we work on?' })).not.toBeNull();
-    const box = page().getByRole('textbox', { name: 'Message Sprout' }) as HTMLTextAreaElement;
-    expect(box.disabled).toBe(true);
-    expect(box.placeholder).toMatch(/no model/);
+    expect(page().queryByRole('textbox', { name: 'Message Sprout' })).toBeNull();
+    expect(page().getByText('Sprout has no model to talk to yet')).not.toBeNull();
   });
 });

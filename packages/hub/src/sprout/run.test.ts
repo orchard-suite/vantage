@@ -148,6 +148,50 @@ describe('a conversation running a turn', () => {
     await r.ctx.db.close();
   });
 
+  test('a stop for a message sent now spares the turn that works on that message, and stops any other', async () => {
+    const r = await rig([
+      async ({ say, stopped }) => {
+        say(blockStart(0, 'text'));
+        await stopped;
+        say(failed(0.002, ['interrupted']));
+      },
+    ]);
+    const id = await enqueue(r.ctx.db, r.row.id, 'Go', undefined);
+    await r.run.pump();
+    await r.run.stop(id);
+    await Bun.sleep(30);
+    expect((await r.until((es) => es.some((e) => e.kind === 'turn.started'))).some((e) => e.kind === 'turn.ended')).toBe(false);
+    await r.run.stop('msg_another');
+    expect((await r.until(ended(1))).find((e) => e.kind === 'turn.ended')).toMatchObject({ outcome: 'stopped' });
+    await r.run.close();
+    await r.ctx.db.close();
+  });
+
+  test('a forced stop lets go of a Claude Code that ignores Stop: the turn reads as stopped, and the next message opens a new session', async () => {
+    const r = await rig([
+      async ({ say, stopped }) => {
+        say(blockStart(0, 'text'));
+        await stopped;
+        await new Promise(() => undefined);
+      },
+      async ({ say }) => say(done(0.01)),
+    ]);
+    await enqueue(r.ctx.db, r.row.id, 'Go', undefined);
+    await r.run.pump();
+    await r.run.stop();
+    await Bun.sleep(30);
+    expect((await r.until((es) => es.some((e) => e.kind === 'turn.started'))).some((e) => e.kind === 'turn.ended')).toBe(false);
+    await r.run.forceStop();
+    expect((await r.until(ended(1))).find((e) => e.kind === 'turn.ended')).toMatchObject({ outcome: 'stopped' });
+    expect(r.claude.closes).toBe(1);
+    await enqueue(r.ctx.db, r.row.id, 'Again', undefined);
+    await r.run.pump();
+    expect((await r.until(ended(2))).filter((e) => e.kind === 'turn.ended').map((e) => (e as { outcome: string }).outcome)).toEqual(['stopped', 'done']);
+    expect(r.claude.starts).toHaveLength(2);
+    await r.run.close();
+    await r.ctx.db.close();
+  });
+
   test('a stop before the message reaches Claude Code ends the turn as stopped, and Claude Code never reads it', async () => {
     let release = (): void => undefined;
     const r = await rig([async ({ say }) => say(done(0.01))], { hold: new Promise((resolve) => (release = resolve)) });

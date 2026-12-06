@@ -9,6 +9,7 @@ const EVERY: readonly EventBody[] = [
   { kind: 'queued', id: 'msg_2', text: 'later' },
   { kind: 'queue.edited', id: 'msg_2', text: 'sooner' },
   { kind: 'queue.dropped', id: 'msg_2' },
+  { kind: 'queue.ahead', id: 'msg_2' },
   { kind: 'queue.waiting', id: 'msg_2', why: 'slots' },
   { kind: 'turn.started', turn: 'trn_1', model: 'claude-test' },
   { kind: 'text', turn: 'trn_1', block: 1, delta: 'Hi' },

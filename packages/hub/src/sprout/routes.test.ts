@@ -103,6 +103,29 @@ describe("Sprout's routes", () => {
     await h.t.ctx.db.close();
   });
 
+  test('a message sent now goes ahead of the rest and stops the answer under way, sparing its own turn; a waiting one can be sent now until it is taken', async () => {
+    const h = await hub();
+    const c = await h.open(ANA);
+    const path = `${SPROUT_API}/${c.id}/send`;
+    const waits = (await h.call(ANA, path, 'POST', { type: 'send', text: 'Draw the shop' })).body['id'] as string;
+    const now = await h.call(ANA, path, 'POST', { type: 'send', text: 'No, the dock', now: true });
+    expect(now.status).toBe(202);
+    const id = now.body['id'] as string;
+    expect(await h.t.ctx.db.query<{ id: string }>('select id from sprout_queue where conversation_id = $1 order by ahead nulls last, created_at', [c.id])).toEqual([{ id }, { id: waits }]);
+    expect((await h.call(ANA, path, 'POST', { type: 'queue.now', id: waits })).status).toBe(202);
+    expect((await h.call(ANA, path, 'POST', { type: 'queue.drop', id: waits })).status).toBe(200);
+    expect((await h.call(ANA, path, 'POST', { type: 'queue.now', id: waits })).status).toBe(409);
+    expect((await h.call(BEN, path, 'POST', { type: 'queue.now', id })).status).toBe(404);
+    expect(h.engine.controls.map((x) => x.c)).toEqual([
+      { kind: 'stop', unless: id },
+      { kind: 'stop', unless: waits },
+    ]);
+    expect(h.engine.woken).toEqual([c.id, c.id, c.id]);
+    const history = (await h.call(ANA, `${SPROUT_API}/${c.id}/history`)).body['events'] as ConversationEvent[];
+    expect(history.map((e) => e.kind)).toEqual(['queued', 'queued', 'queue.ahead', 'queue.ahead', 'queue.dropped']);
+    await h.t.ctx.db.close();
+  });
+
   test('a message waits in the queue and wakes a runner; stops, answers, models, and modes go to the engine; a waiting message can be edited or dropped', async () => {
     const h = await hub();
     const c = await h.open(ANA);
@@ -120,12 +143,13 @@ describe("Sprout's routes", () => {
     expect((await h.call(ANA, path, 'POST', { type: 'queue.drop', id })).status).toBe(200);
     expect((await h.call(ANA, path, 'POST', { type: 'queue.edit', id, text: 'again' })).status).toBe(409);
     expect((await h.call(ANA, path, 'POST', { type: 'stop' })).status).toBe(202);
+    expect((await h.call(ANA, path, 'POST', { type: 'stop', force: true })).status).toBe(202);
     expect((await h.call(ANA, path, 'POST', { type: 'answer', ask: 'a1', answer: { answers: { 'Which?': 'North' } } })).status).toBe(202);
     expect((await h.call(ANA, path, 'POST', { type: 'model', model: 'claude-other' })).status).toBe(200);
     expect((await h.call(ANA, path, 'POST', { type: 'mode', mode: 'plan' })).status).toBe(200);
     expect((await h.call(ANA, path, 'POST', { type: 'shout' })).status).toBe(400);
     expect((await h.call(ANA, path, 'POST', { type: 'send', text: '   ' })).status).toBe(400);
-    expect(h.engine.controls.map((x) => x.c)).toEqual([{ kind: 'stop' }, { kind: 'answer', ask: 'a1', answer: { answers: { 'Which?': 'North' } } }, { kind: 'model', model: 'claude-other' }, { kind: 'mode', mode: 'plan' }]);
+    expect(h.engine.controls.map((x) => x.c)).toEqual([{ kind: 'stop' }, { kind: 'stop', force: true }, { kind: 'answer', ask: 'a1', answer: { answers: { 'Which?': 'North' } } }, { kind: 'model', model: 'claude-other' }, { kind: 'mode', mode: 'plan' }]);
     expect((await h.call(ANA, `${SPROUT_API}/${c.id}`)).body).toMatchObject({ model: 'claude-other', mode: 'plan', seq: 7 });
     const history = (await h.call(ANA, `${SPROUT_API}/${c.id}/history`)).body['events'] as ConversationEvent[];
     expect(history.map((e) => e.kind)).toEqual(['queued', 'queued', 'queue.dropped', 'queue.edited', 'queue.dropped', 'model', 'mode']);

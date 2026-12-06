@@ -11,6 +11,7 @@ import {
   deleteConversations,
   dropQueued,
   dropWaiting,
+  aheadQueued,
   editQueued,
   enqueue,
   eventsAfter,
@@ -106,6 +107,33 @@ describe("a person's conversations", () => {
     await finishMessage(ctx.db, two);
     expect(await takeNext(ctx.db, c.id, 'a')).toBeUndefined();
     expect((await eventsAfter(ctx.db, c.id, 0, 10)).map((e) => e.kind)).toEqual(['queued', 'queued', 'queued', 'queue.edited', 'queue.dropped']);
+    await ctx.db.close();
+  });
+
+  test('a message sent ahead is taken before the rest that wait, and one that waits can go ahead until a turn takes it', async () => {
+    const ctx = await testContext();
+    const ana = await person(ctx, 'ana');
+    const c = await createConversation(ctx.db, ana, '');
+    const one = await enqueue(ctx.db, c.id, 'first', undefined);
+    const two = await enqueue(ctx.db, c.id, 'second', undefined);
+    const three = await enqueue(ctx.db, c.id, 'third', undefined);
+    const now = await enqueue(ctx.db, c.id, 'now', undefined, false, undefined, true);
+    await runBy(ctx, c.id, 'a');
+    // A turn already under way is still taken up first: sending ahead never takes a turn's place.
+    expect(await takeNext(ctx.db, c.id, 'a')).toMatchObject({ id: now });
+    expect(await aheadQueued(ctx.db, c.id, now)).toBe(false);
+    expect(await takeNext(ctx.db, c.id, 'a')).toMatchObject({ id: now, moves: 1 });
+    await finishMessage(ctx.db, now);
+    expect(await aheadQueued(ctx.db, c.id, three)).toBe(true);
+    expect(await aheadQueued(ctx.db, (await createConversation(ctx.db, ana, '')).id, two)).toBe(false);
+    for (const id of [three, one, two]) {
+      expect(await takeNext(ctx.db, c.id, 'a')).toMatchObject({ id });
+      await finishMessage(ctx.db, id);
+    }
+    expect((await eventsAfter(ctx.db, c.id, 0, 10)).map(({ seq: _s, at: _a, ...e }) => e).filter((e) => e.kind === 'queue.ahead')).toEqual([
+      { kind: 'queue.ahead', id: now },
+      { kind: 'queue.ahead', id: three },
+    ]);
     await ctx.db.close();
   });
 

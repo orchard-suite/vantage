@@ -153,11 +153,15 @@ export interface Waiting {
   readonly spent: Spent | null;
 }
 
-/** Keeps a message until a turn takes it, and wakes the engine. A message a schedule sent is let in after every person's own. */
-export async function enqueue(db: Db, conversationId: string, text: string, page: PageRef | undefined, scheduled = false, zone?: string): Promise<string> {
+/**
+ * Keeps a message until a turn takes it, and wakes the engine. A message a
+ * schedule sent is let in after every person's own. One sent `ahead` is taken
+ * before the rest of its conversation that wait.
+ */
+export async function enqueue(db: Db, conversationId: string, text: string, page: PageRef | undefined, scheduled = false, zone?: string, ahead = false): Promise<string> {
   const id = `msg_${randomId()}`;
-  await db.query('insert into sprout_queue (id, conversation_id, text, page, scheduled, zone) values ($1, $2, $3, $4, $5, $6)', [id, conversationId, text, page ? JSON.stringify(page) : null, scheduled, zone ?? null]);
-  await append(db, conversationId, [{ kind: 'queued', id, text, ...(page ? { page } : {}) }]);
+  await db.query('insert into sprout_queue (id, conversation_id, text, page, scheduled, zone, ahead) values ($1, $2, $3, $4, $5, $6, case when $7 then now() end)', [id, conversationId, text, page ? JSON.stringify(page) : null, scheduled, zone ?? null, ahead]);
+  await append(db, conversationId, [{ kind: 'queued', id, text, ...(page ? { page } : {}) }, ...(ahead ? [{ kind: 'queue.ahead' as const, id }] : [])]);
   await db.notify(SPROUT_WORK_CHANNEL, conversationId);
   return id;
 }
@@ -168,8 +172,8 @@ export const RUNNING = "q.state = 'taken' and q.turn is not null";
 /**
  * The message this copy's next turn works on, marked taken so no other turn
  * takes it: the one a turn already had when its copy stopped or died, or
- * else the oldest that waits. Only the copy that holds the conversation's
- * lease takes one.
+ * else one its person sent ahead of the rest, or else the oldest that
+ * waits. Only the copy that holds the conversation's lease takes one.
  */
 export async function takeNext(db: Db, conversationId: string, runner: string): Promise<Waiting | undefined> {
   return maybe<Waiting>(
@@ -178,7 +182,7 @@ export async function takeNext(db: Db, conversationId: string, runner: string): 
        select q.id, q.state, q.handed from sprout_queue q
         where q.conversation_id = $1 and (q.state = 'queued' or (${RUNNING}))
           and exists (select 1 from sprout_conversations c where c.id = $1 and c.runner = $2)
-        order by (q.state = 'taken') desc, q.created_at limit 1 for update of q skip locked)
+        order by (q.state = 'taken') desc, q.ahead nulls last, q.created_at limit 1 for update of q skip locked)
      update sprout_queue q set state = 'taken', turn = coalesce(q.turn, $3), moves = q.moves + (pick.state = 'taken')::int, handed = false
        from pick where q.id = pick.id
      returning q.id, q.text, q.page, q.zone, extract(epoch from now() - q.created_at)::float8 as waited, q.turn, q.moves, pick.handed, q.spent`,
@@ -225,6 +229,13 @@ export async function editQueued(db: Db, conversationId: string, id: string, tex
 export async function dropQueued(db: Db, conversationId: string, id: string): Promise<boolean> {
   const rows = await db.query("update sprout_queue set state = 'dropped' where id = $2 and conversation_id = $1 and state = 'queued' returning id", [conversationId, id]);
   if (rows.length) await append(db, conversationId, [{ kind: 'queue.dropped', id }]);
+  return rows.length > 0;
+}
+
+/** Puts a waiting message ahead of the rest, so the next turn takes it; false when a turn already took it. */
+export async function aheadQueued(db: Db, conversationId: string, id: string): Promise<boolean> {
+  const rows = await db.query("update sprout_queue set ahead = now() where id = $2 and conversation_id = $1 and state = 'queued' returning id", [conversationId, id]);
+  if (rows.length) await append(db, conversationId, [{ kind: 'queue.ahead', id }]);
   return rows.length > 0;
 }
 
