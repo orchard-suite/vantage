@@ -1,7 +1,7 @@
 /**
- * A roadmap as a page of its own (VAN-3036, VAN-3125): a pinned bar with
- * the timeline's scale and how fresh it is, and a body that scrolls
- * natively and never shrinks to fit. It opens on one timeline of the
+ * A roadmap as a page of its own (VAN-3036, VAN-3125): all of its room
+ * goes to the items, in a body that scrolls natively and never shrinks to
+ * fit; the timeline's scale sits in its corner. It opens on one timeline of the
  * outcomes; a lane opens its outcome as a path, and Back returns. The
  * same surface stands on a document, in place of the diagram canvas, and
  * on the Work tab; a lineup mounts it as lanes to put items in order. It
@@ -38,41 +38,27 @@ function css(): void {
   document.head.appendChild(style);
 }
 
-const ago = (ms: number): string => {
-  const m = Math.round(ms / 60_000);
-  return m < 1 ? 'Updated just now' : m < 60 ? `Updated ${m} min ago` : `Updated ${Math.round(m / 60)} h ago`;
-};
-
 export class RoadmapSurface {
   readonly el: HTMLElement;
-  private readonly bar: HTMLElement;
   private readonly body: HTMLElement;
   private readonly sheet: HTMLElement;
   private readonly error: HTMLElement;
-  private readonly fresh: HTMLElement;
-  private readonly counts: HTMLElement;
   private data: RoadmapData | undefined;
   private scale: Scale | undefined;
   /** The outcome whose path is open, over the timeline. */
   private outcome: string | undefined;
   private readonly shelves = new Set<string>();
-  private readAt = 0;
   private reading = 0;
   private openKey: string | undefined;
-  private readonly ticker: ReturnType<typeof setInterval>;
 
   constructor(
     private readonly source: RoadmapSource,
     private readonly opts: SurfaceOptions,
   ) {
     css();
+    // No bar of its own: the page around it names it and counts it, and the scale sits in the timeline's corner.
     this.el = h('div', 'rm');
-    this.bar = h('div', 'rm-bar');
-    const title = h('div', 'rm-title');
-    this.counts = h('span');
-    title.append(h('b', undefined, opts.title ?? 'Roadmap'), this.counts);
-    this.fresh = h('span', 'rm-fresh', 'Reading');
-    this.bar.appendChild(title);
+    this.el.setAttribute('aria-label', opts.title ?? 'Roadmap');
     this.error = h('p', 'rm-error');
     this.error.hidden = true;
     this.error.setAttribute('role', 'alert');
@@ -80,18 +66,15 @@ export class RoadmapSurface {
     this.sheet = h('aside', 'rm-sheet');
     this.sheet.hidden = true;
     this.sheet.setAttribute('aria-label', 'Item');
-    this.el.append(this.bar, this.error, this.body, this.sheet);
+    this.el.append(this.error, this.body, this.sheet);
     this.outcome = opts.look === 'timeline' ? opts.outcome : undefined;
     this.el.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !this.sheet.hidden) this.closeSheet();
     });
-    // How fresh it reads, in words; only the words change, nothing moves.
-    this.ticker = setInterval(() => this.readAt && (this.fresh.textContent = ago(Date.now() - this.readAt)), 30_000);
   }
 
-  /** Stops it: no more words on how fresh it reads, and a read in flight is dropped. */
+  /** Stops it: a read in flight is dropped. */
   close(): void {
-    clearInterval(this.ticker);
     this.reading++;
   }
 
@@ -102,7 +85,6 @@ export class RoadmapSurface {
       const data = await this.source.read();
       if (n !== this.reading) return;
       this.data = data;
-      this.readAt = Date.now();
       this.error.hidden = true;
       this.draw();
     } catch (err) {
@@ -114,30 +96,20 @@ export class RoadmapSurface {
   private say(text: string): void {
     this.error.textContent = text;
     this.error.hidden = false;
-    this.fresh.textContent = 'Not current';
   }
 
   private draw(): void {
     const data = this.data;
     if (!data) return;
-    this.bar.querySelectorAll(':scope > .rm-seg, :scope > .rm-fresh').forEach((x) => x.remove());
     const timeline = this.opts.look === 'timeline' && this.outcome === undefined;
-    if (timeline) {
-      this.scale ??= scaleFor(data);
-      this.bar.appendChild(this.seg('Scale', SCALES, this.scale, (id) => ((this.scale = id), this.draw())));
-    }
-    this.fresh.textContent = ago(Date.now() - this.readAt);
-    this.bar.appendChild(this.fresh);
-    const open = data.items.filter(isOpen).length;
-    const done = data.items.filter((i) => i.class === 'done').length;
-    this.counts.textContent = open || done ? `${open} open · ${done} done` : 'Nothing open';
+    if (timeline) this.scale ??= scaleFor(data);
     const keep = { left: this.body.scrollLeft, top: this.body.scrollTop };
     const item = (k: string): void => this.item(k);
     const content =
       this.opts.look === 'lanes'
         ? renderLanes({ data, item, shelves: this.shelves, pick: this.opts.pick === true, place: (k, lane, place) => void this.place(k, data.byHorizon ? lane : undefined, place), redraw: () => this.draw() })
         : timeline
-          ? renderTimeline({ data, item, scale: this.scale ?? scaleFor(data), open: (k) => this.follow(k) }, this.body)
+          ? renderTimeline({ data, item, scale: this.scale ?? scaleFor(data), open: (k) => this.follow(k), scales: this.seg('Scale', SCALES, this.scale ?? scaleFor(data), (id) => ((this.scale = id), this.draw())) }, this.body)
           : renderPath({ data, item, ...((this.outcome ?? this.opts.outcome) ? { outcome: (this.outcome ?? this.opts.outcome)! } : {}), ...(this.opts.look === 'timeline' ? { back: () => this.follow(undefined) } : {}) });
     this.body.replaceChildren(content);
     if (!timeline) Object.assign(this.body, { scrollLeft: keep.left, scrollTop: keep.top });

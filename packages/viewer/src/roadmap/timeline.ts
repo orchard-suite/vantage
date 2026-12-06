@@ -37,6 +37,8 @@ export interface TimelineHost {
   item(key: string): void;
   /** Opens an outcome as its path. */
   open(key: string): void;
+  /** The scale's switch, set in the corner above the lane names. */
+  readonly scales: HTMLElement;
 }
 
 /** Position and width as CSS on one element. */
@@ -59,13 +61,13 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
   const { data } = host;
   const { start, end } = roadmapWindow(data);
   // A scale never leaves the track narrower than the room it has: a short plan stretches to fill it.
-  const room = scroller.clientWidth - Math.min(280, scroller.clientWidth / 2);
+  const room = scroller.clientWidth - Math.min(232, scroller.clientWidth / 2);
   const day = Math.max(SCALES.find((s) => s.id === host.scale)!.day, room / (end - start));
   const width = Math.round((end - start) * day);
   const x = (d: number): number => (d - start) * day;
   const today = dayNumber(data.today);
   const grid = h('div', 'rm-tl');
-  grid.style.gridTemplateColumns = `var(--rm-name, minmax(200px, 280px)) ${width}px`;
+  grid.style.gridTemplateColumns = `var(--rm-name, minmax(176px, 232px)) ${width}px`;
   // Ticks: Mondays at a week's scale, the first of each month otherwise.
   const ticks: { at: number; text: string }[] = [];
   for (let d = start + 1; d < end; d++) {
@@ -78,7 +80,9 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
   const axis = h('div', 'rm-tl-axis');
   for (const t of ticks) axis.appendChild(at(h('span', 'rm-tl-tick', Math.abs(t.at - x(today)) < FLAG ? '' : t.text), t.at));
   axis.appendChild(at(h('span', 'rm-tl-flag', 'Today'), x(today) + day / 2));
-  grid.append(h('div', 'rm-tl-corner', `${lanes.filter((l) => l.item).length} outcomes`), axis);
+  const corner = h('div', 'rm-tl-corner');
+  corner.appendChild(host.scales);
+  grid.append(corner, axis);
   const m = data.milestone;
   for (const lane of lanes) grid.append(head(lane, host), track(lane));
   function track(lane: OutcomeLane): HTMLElement {

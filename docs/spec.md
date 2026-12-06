@@ -2727,7 +2727,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   when they all have, and its card rolls them up with the items at risk
   of its date. The roadmap and the list read the same items. A `roadmap` view
   shows a kind's items, live and never stored, as a page of its own, not
-  a picture on the diagram canvas: a pinned bar, native scrolling, and
+  a picture on the diagram canvas: no bar of its own (the scale sits in
+  the timeline's corner), native scrolling, and
   one timeline of the outcomes (VAN-3125), each top item a lane with its
   parts as bars on one calendar, done behind today and forecast ahead.
   Opening an outcome draws its path: its parts as stops in the order they
