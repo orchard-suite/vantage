@@ -98,6 +98,8 @@ export interface RoadmapData {
   /** Today in the estate's time zone. */
   readonly today: string;
   readonly milestone?: RoadmapMilestone;
+  /** The keys drawn that wait on the reader to act: an answer, an approval (VAN-3126). */
+  readonly waiting?: readonly string[];
   /** Every open milestone the items work toward, soonest first (VAN-3053); the first is `milestone`. */
   readonly milestones?: readonly RoadmapMilestone[];
 }
