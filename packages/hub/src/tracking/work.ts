@@ -158,7 +158,15 @@ const NAMED_LINK = /\[[^\]\n]+\]\(\s*<?https?:\/\/[^)\s]+>?(?:\s+"[^"]*")?\s*\)/
 /** A question a person reads on the Desk is short and shaped, and names its links (VAN-0009); the refusal names the topic that says how. */
 export function plainQuestion(q: string): void {
   if (q.length > QUESTION_MAX) throw badRequest(`a question is at most ${QUESTION_MAX} characters: the ask in bold with its link, what it does, its risk, and what happens next, in short paragraphs; put the detail in a note or a file (guide#writing-for-a-person)`);
-  if (/https?:\/\//.test(q.replace(NAMED_LINK, ''))) throw badRequest('a question names each link, as [Orrery run 12](https://...), never a bare address (guide#writing-for-a-person)');
+  if (/https?:\/\//.test(q.replace(NAMED_LINK, ''))) throw badRequest('a question names each link, as [the dashboard](https://...), never a bare address (guide#writing-for-a-person)');
+}
+
+/** A run in the catalog, by its page or its link target. */
+const CATALOG_RUN = /\/actions\/runs\/[A-Za-z0-9_-]+|\brun:[a-z][a-z0-9-]*#[A-Za-z0-9_-]+/;
+
+/** An approval or a run in the catalog is waited on, never asked about (ORC-1019): the person decides it once, where it is. */
+export function refuseRunQuestion(q: string): void {
+  if (CATALOG_RUN.test(q)) throw badRequest('a question may not ask a person to decide a run in the catalog: link the item waits-on run:<catalog>#<id> and let it go; the person decides the run in their Inbox, and the item goes on when it ends (guide#waiting-on-a-run)');
 }
 
 /** Asks a person on the item: it moves to the state where its lifecycle waits for an answer, carrying the question and the answers it offers, when it offers some (VAN-3065). */
@@ -169,6 +177,7 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
   const q = question.trim();
   if (!q) throw badRequest('a question has words');
   plainQuestion(q);
+  refuseRunQuestion(q);
   const offered = optionsOf(options);
   const f = await findItem(ctx, p, ref);
   requireNotManaged(f);

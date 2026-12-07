@@ -64,6 +64,7 @@ export function approvalModel(a: Approval | undefined): ApprovalModel {
     ...(a.requester ? [['Asked by', a.requester] as [string, string]] : []),
     ...(a.needed ? [['Approvals', `${a.approvedBy.length} of ${a.needed}${a.approvedBy.length ? `: ${a.approvedBy.join(', ')}` : ''}`] as [string, string]] : []),
     ...(a.round && a.round > 1 ? [['Round', String(a.round)] as [string, string]] : []),
+    ...(a.frees?.length ? [['Frees', a.frees.map((f) => `${f.key} (${f.title})`).join(', ')] as [string, string]] : []),
   ];
   return {
     found: true,

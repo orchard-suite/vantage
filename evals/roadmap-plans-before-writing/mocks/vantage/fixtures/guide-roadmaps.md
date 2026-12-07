@@ -205,6 +205,8 @@ document.
   card (`unreadable`) and the program's waits name it, "waits on
   OPS-12, which the connector cannot read". Restore the access, or
   unlink the ticket once the work is truly done.
+- Work that waits on a run in the catalog, such as an approval or an
+  apply, waits on the run: `run:<catalog>#<id>` (Waiting on a run).
 - A milestone is a dated point items gather to, a kind built on the
   shipped milestone:
 

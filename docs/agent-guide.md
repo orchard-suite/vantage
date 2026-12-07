@@ -2724,7 +2724,7 @@ the item that replaced it.
   before its approval is not stale), `SW#quiet` (open with no event for
   the kind's `stale_days`, for a kind that sets them), and
   `SW#blocked` (open, with a waits-on link to an item not done or
-  parked, or a ticket not closed), `SW#released` (under way in a
+  parked, a ticket not closed, or a catalog run not ended), `SW#released` (under way in a
   state proof alone never moves on, nobody holds or claims it, and a
   release carries every commit that names it: shipped, and nobody
   closed it, VAN-3129), and `SW#orphan` (released, and nothing names
@@ -3236,8 +3236,9 @@ note you may change has Edit or retract under it.
   whether it works now or until when.
 - Every open item names its `next turn` on its card and outline
   (VAN-3129): its holder; the person its question waits on; the items it
-  waits on; the person an open `(person)` line names; for work under way
-  with a line a commit or a check meets, the agents acting for its
+  waits on; the catalog runs it waits on, with who decides each; the
+  person an open `(person)` line names; for work under way with a line
+  a commit or a check meets, the agents acting for its
   owner; else its owner. Shipped work with none of these is an orphan
   (`SW#orphan`), and its card says so.
 - `{"item": "SW-12", "claim": true}` takes the item. On a laptop the
@@ -4151,6 +4152,12 @@ never fires a run (ORC-4007):
   the last one, never on the job's own changes.
 - `{"on": "schedule", "cron": "0 9 * * 1"}` in the estate's time zone,
   only when something changed in the workspace since the last run.
+- `{"on": "nightly", "at": "21:00"}`, for a personal job: each night at
+  that clock time in each person's own time zone (the one they picked in
+  Settings, else the estate's), only when their journal changed since the
+  last run, once a day. Its trigger names `at` and `day`, the person's
+  date at that time, so a job that reads the journal reads the whole day.
+  A run by hand of a personal job names its person's `day` today too.
 - `{"on": "times"}`, set by a template that offers `times`: at each time
   its person picked. A template whose `work` is `each`, such as a
   briefing, runs at every one; any other only when something changed.
@@ -4638,12 +4645,16 @@ person's review weight; a share of the parent goes on the link.
 ### The goals job
 
 The goals job is a personal job (guide#jobs) that keeps one person's
-goals current from their journal, once a day, after they save it. An
+goals current from their journal, once a day. Install it on
+`{"on": "nightly", "at": "21:00"}` so it reads the whole day: on the
+journal trigger it fires 30 minutes after the first quiet spell, often
+long before the day ends. An
 estate's runtime runs it from a short template that points here, so this
 topic is the job's whole instruction. It acts as its person, through its
 own agent identity, so the history names the job beside them.
 
-**What it does, for the day that fired it** (the trigger's `day`):
+**What it does, for the day that fired it** (the trigger's `day`; a
+run by hand reads the day its ask names, else that `day`):
 
 1. Read the day: `~/journal/<day>`. A long day reads in parts
    (`#L1-200`). A day with no page, or none that serves a goal, ends the
@@ -5064,6 +5075,8 @@ document.
   card (`unreadable`) and the program's waits name it, "waits on
   OPS-12, which the connector cannot read". Restore the access, or
   unlink the ticket once the work is truly done.
+- Work that waits on a run in the catalog, such as an approval or an
+  apply, waits on the run: `run:<catalog>#<id>` (Waiting on a run).
 - A milestone is a dated point items gather to, a kind built on the
   shipped milestone:
 
@@ -5088,6 +5101,33 @@ document.
   see its live state there. A bare `PLAN-3` in a page, an item's body or
   note, a record, a status edition, a deck, or a box's words links to the
   item for each reader who may see it, and stays plain for anyone else.
+
+### Waiting on a run
+
+When your work needs an approval or a run in the catalog (an
+infrastructure apply, an action that waits for a person), the item
+waits on that run. Never ask a person on the item to say yes too: they
+decide the run once, where it is (ORC-1019).
+
+- Link it, then let go: `{"item": "SW-12", "link": {"rel": "waits-on",
+  "target": "run:orrery#635b22f5194e"}}`, the id the run's page or
+  `infra apply` names. A run is only ever waited on; any other link to
+  one is refused, and so is a question whose words link to one.
+- The item is blocked, and out of the queue, until the run ends. The
+  hub reads the run as the person who linked it, so its card and next
+  turn say where it stands and who decides it ("waiting for
+  ada@example.com to decide it"). The Inbox row of the run's approval
+  says which items it frees.
+- The catalog tells the hub when a run ends (`orrery.runs.ended`), and
+  a timed net reads every run no event ended. When it ends, each item
+  that waits on it gets one event, `waited`, with how it ended and its
+  page; the estate's broker carries it to whoever starts work on the
+  item, as `vantage.item.waited`.
+- Ended well, the wait is gone: the item is free to start, or its
+  holder goes on. Failed, declined, cancelled, or sent back, the hub
+  writes a note that names the item's owner, with the reason; what
+  follows is theirs to say.
+- A hub with no catalog (`CATALOG_ASK`) refuses the link.
 
 ### The map
 

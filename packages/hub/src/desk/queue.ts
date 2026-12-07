@@ -138,7 +138,7 @@ function conflictRow(c: WaitingConflict): Bare {
 
 function approvalRow(a: Approval): Bare {
   const enc = encodeURIComponent(a.key);
-  return { id: `approval:${a.key}`, lane: 'approve', form: 'approval', key: a.source, keyHref: a.url ?? `/approval?key=${enc}`, title: a.title, what: a.kind ?? 'approval', who: a.requester ? { kind: 'person', name: a.requester } : { kind: 'system', name: a.source }, where: a.needed && a.needed > 1 ? `${a.approvedBy.length} of ${a.needed} approvals` : `${a.source} approvals`, at: a.requestedAt, href: `/approval?key=${enc}` };
+  return { id: `approval:${a.key}`, lane: 'approve', form: 'approval', key: a.source, keyHref: a.url ?? `/approval?key=${enc}`, title: a.title, what: a.kind ?? 'approval', who: a.requester ? { kind: 'person', name: a.requester } : { kind: 'system', name: a.source }, where: `${a.needed && a.needed > 1 ? `${a.approvedBy.length} of ${a.needed} approvals` : `${a.source} approvals`}${a.frees?.length ? `, frees ${a.frees.map((f) => f.key).join(', ')}` : ''}`, at: a.requestedAt, href: `/approval?key=${enc}` };
 }
 
 function gateRow(g: Gate): Bare {

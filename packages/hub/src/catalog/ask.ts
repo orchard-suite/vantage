@@ -45,6 +45,8 @@ export interface Approval {
   readonly requester: string | null;
   readonly requestedAt: string;
   readonly actions: readonly ApprovalAction[];
+  /** The open items that wait on it, when it is a run an item waits on (ORC-1019); filled in when read, never kept. */
+  readonly frees?: readonly { readonly key: string; readonly title: string }[];
 }
 
 /** What waits elsewhere: the rows, how many in all, and why the catalog did not answer when it did not. */
