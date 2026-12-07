@@ -16,6 +16,7 @@
     "html-url-attributes": "3.0.1",
     "katex": "0.19.1",
     "markdown-it": "14.1.0",
+    "markdown-it-cjk-friendly": "3.0.0",
     "pele": "1.13.0",
     "property-information": "7.2.0",
     "react": "19.3.0",

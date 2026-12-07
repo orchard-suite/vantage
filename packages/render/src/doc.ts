@@ -21,6 +21,7 @@
  * Raw HTML in the Markdown is shown as text, never run. Runs in a browser too.
  */
 import MarkdownIt from 'markdown-it';
+import cjkFriendly from 'markdown-it-cjk-friendly';
 import type Token from 'markdown-it/lib/token.mjs';
 import { asideOf, isDocumentPath, KEYS_MAX, splitKeys, termKey, type KeyLinks } from '@vantage/model';
 import { awayHref, splitAway } from './away.ts';
@@ -170,6 +171,8 @@ function sameMention(a: AwayMention): (b: AwayMention) => boolean {
 function build(): MarkdownIt {
   const md = new MarkdownIt({ html: false, linkify: true, typographer: false });
   restrictedBlocks(md);
+  // CommonMark's flanking rules leave `**文本。**后续` unclosed; this lets CJK emphasis close.
+  md.use(cjkFriendly);
   // Only written addresses become links: a file name such as README.md is not a site.
   md.linkify.set({ fuzzyLink: false });
   const esc = md.utils.escapeHtml;

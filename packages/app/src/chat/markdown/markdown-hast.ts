@@ -14,6 +14,7 @@
  */
 import type { Element, ElementContent, Properties, Root, Text } from 'hast';
 import MarkdownIt from 'markdown-it';
+import cjkFriendly from 'markdown-it-cjk-friendly';
 import type StateInline from 'markdown-it/lib/rules_inline/state_inline.mjs';
 import type Token from 'markdown-it/lib/token.mjs';
 import { rehypeChipPunctuation } from './chip-punctuation.ts';
@@ -67,6 +68,8 @@ function parser(math: boolean): MarkdownIt {
       match.url = `http://${match.url}`;
     },
   });
+  // CommonMark's flanking rules leave `**文本。**后续` unclosed; this lets CJK emphasis close.
+  shared.use(cjkFriendly);
   shared.inline.ruler.after('text', 'drive_path', drivePath);
   if (math) shared.use(markdownMath);
   parsers[math ? 'math' : 'plain'] = shared;

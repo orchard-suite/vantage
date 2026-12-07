@@ -81,7 +81,7 @@ describe('the line of a step', () => {
 describe('what an opened tool row shows', () => {
   test('what the tool was given, then what it answered', () => {
     const body = buildToolCallExpandedBody(call('c1', 'mcp__vantage__vantage_read', { addresses: ['shop/till'] }, 'completed', 'The till takes cards.\n'), 'Read shop/till');
-    expect(body).toBe('vantage_read input\n{\n  "addresses": [\n    "shop/till"\n  ]\n}\n\nThe till takes cards.');
+    expect(body).toBe('vantage_read input\naddresses:\n[\n  "shop/till"\n]\n\nThe till takes cards.');
   });
 
   test('an answer the line already says is not said twice, and nothing to show is nothing', () => {

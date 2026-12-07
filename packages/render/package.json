@@ -17,6 +17,7 @@
     "@vantage/layout": "workspace:*",
     "@vantage/model": "workspace:*",
     "markdown-it": "14.1.0",
+    "markdown-it-cjk-friendly": "3.0.0",
     "yaml": "^2.9.1"
   },
   "devDependencies": {

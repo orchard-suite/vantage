@@ -95,7 +95,7 @@ describe('the steps of a turn at work', () => {
     expect(call.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(call);
     expect(step('c1').getAttribute('aria-expanded')).toBe('true');
-    expect(document.querySelector('[data-work-entry-id="c1"] pre')?.textContent).toBe('vantage_read input\n{\n  "addresses": [\n    "shop/till"\n  ]\n}\n\nThe till takes cards.');
+    expect(document.querySelector('[data-work-entry-id="c1"] pre')?.textContent).toBe('vantage_read input\naddresses:\n[\n  "shop/till"\n]\n\nThe till takes cards.');
 
     fireEvent.click(live());
     fireEvent.click(live());

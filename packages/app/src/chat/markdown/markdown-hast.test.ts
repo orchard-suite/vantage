@@ -27,6 +27,10 @@ const CASES: ReadonlyArray<readonly [markdown: string, html: string]> = [
   ['> [!NOTE]\n> An alert\n\n> [!warning] lower\n> case', '<blockquote data-alert="note" dir="ltr"><p>An alert</p></blockquote><blockquote dir="ltr"><p>[!warning] lower\ncase</p></blockquote>'],
   ['&copy; &#x1F600; &bogus; &#0; \\& *a **b** c*', '<p dir="ltr">© 😀 &#x26;bogus; � &#x26; <em>a <strong>b</strong> c</em></p>'],
   ['```ts title="a.ts"\nconst a = 1;\n```', '<pre><code class="language-ts" data-code-meta="title=&#x22;a.ts&#x22;">const a = 1;\n</code></pre>'],
+  [
+    '**已返回总部工作。**据美联社报道\n\n**英伟达宣布恢复其总裁、CEO 和董事职务。**公司于美国当地时间11月23日发布公告',
+    '<p dir="ltr"><strong>已返回总部工作。</strong>据美联社报道</p><p dir="ltr"><strong>英伟达宣布恢复其总裁、CEO 和董事职务。</strong>公司于美国当地时间11月23日发布公告</p>',
+  ],
   ['Cost ~5 and ~~gone~~ in an answer.', '<p dir="ltr">Cost ~5 and <del>gone</del> in an answer.</p>'],
   ['Hard  \nbreak and a\\\nbackslash', '<p dir="ltr">Hard<br>\nbreak and a<br>\nbackslash</p>'],
   ['## Step one\n\n## Step one', '<h2 id="user-content-step-one" dir="ltr">Step one</h2><h2 id="user-content-step-one-1" dir="ltr">Step one</h2>'],
