@@ -52,6 +52,14 @@ app.kubernetes.io/component: {{ .component }}
 {{- define "vantage.env" -}}
 - name: PUBLIC_URL
   value: {{ .Values.publicUrl | quote }}
+{{- with .Values.workloadIdentity.clientId }}
+- name: AZURE_CLIENT_ID
+  value: {{ . | quote }}
+- name: AZURE_TENANT_ID
+  value: {{ required "workloadIdentity.tenantId is required with workloadIdentity.clientId" $.Values.workloadIdentity.tenantId | quote }}
+- name: AZURE_FEDERATED_TOKEN_FILE
+  value: /var/run/secrets/azure/tokens/azure-identity-token
+{{- end }}
 {{- if .Values.worker.lanes }}
 - name: WORKER_LANES
   value: {{ include "vantage.lanesJson" . | quote }}
@@ -212,6 +220,15 @@ app.kubernetes.io/component: {{ .component }}
 {{- end }}
 - name: tmp
   emptyDir: {}
+{{- if .Values.workloadIdentity.clientId }}
+- name: azure-identity-token
+  projected:
+    sources:
+      - serviceAccountToken:
+          audience: {{ .Values.workloadIdentity.audience | quote }}
+          expirationSeconds: 3600
+          path: azure-identity-token
+{{- end }}
 {{- with .Values.ai.keySecret.name }}
 - name: ai-key
   secret:
@@ -229,6 +246,11 @@ app.kubernetes.io/component: {{ .component }}
 {{- end }}
 - name: tmp
   mountPath: /tmp
+{{- if .Values.workloadIdentity.clientId }}
+- name: azure-identity-token
+  mountPath: /var/run/secrets/azure/tokens
+  readOnly: true
+{{- end }}
 {{- if .Values.ai.keySecret.name }}
 - name: ai-key
   mountPath: /var/run/vantage/ai-key

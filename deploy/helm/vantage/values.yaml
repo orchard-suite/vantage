@@ -232,6 +232,20 @@ serviceAccount:
   annotations: {}
   labels: {}
 
+# The hub's pods sign in to Azure as one Entra identity that trusts the
+# service account above, on a cluster with no workload identity webhook:
+# the chart projects the service account's token into every hub pod and
+# names the identity, so the broker (BROKER azure-service-bus with auth
+# workload), Azure blob storage, and an Entra database sign in as it. On a
+# cluster with the webhook, leave this empty and use the annotation and
+# label instead.
+workloadIdentity:
+  # The identity's client id. Empty: the chart projects nothing.
+  clientId: ""
+  tenantId: ""
+  # The audience Entra's federated credential expects.
+  audience: api://AzureADTokenExchange
+
 # Workspace connectors this chart runs beside the hub (docs/deploy.md,
 # Connectors), with the hub's image, each signing in as the connector's own
 # app through workload identity. The shared pool runs every connector with an
