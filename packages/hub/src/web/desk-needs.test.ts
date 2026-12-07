@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { testApp } from '../testing.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
+import { setScopeSetting } from '../scopes/setting.ts';
 import { PAGE_HEADER } from './app-paths.ts';
 import type { PageModel } from './app-page.ts';
 import type { DeskModel } from './desk-model.ts';
@@ -13,15 +14,16 @@ const KINDS = [
 ];
 const scope = (id: string) => ({ id, name: id, kind: 'team', facets: [], profile: {}, topics: {} });
 
-async function seeded() {
+async function seeded(origin: 'hub' | 'catalog' = 'hub') {
   const t = await testApp();
   const ada = await t.bearer('ada');
   const browser = { 'x-forwarded-user': 'ada', 'x-forwarded-email': 'ada@example.com', origin: 'http://hub.test' };
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   for (const yaml of KINDS) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
-  await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [scope('payments'), scope('checkout')]);
-  await setWorkspaceScope(t.ctx.db, ada.principal.orgId, wsId, 'checkout');
+  if (origin === 'catalog') await setScopeSetting(t.ctx.db, ada.principal.orgId, { source: 'catalog', catalog: { connector: 'platform/catalog', kinds: ['team'], steward: {}, facets: 'facets', addresses: ['email'], gitIdentities: ['git'], groups: {}, groupClaim: 'name', serves: {} }, profile: ['description'] });
+  await replaceScopes(t.ctx.db, ada.principal.orgId, origin, [scope('payments'), scope('checkout')]);
+  if (origin === 'hub') await setWorkspaceScope(t.ctx.db, ada.principal.orgId, wsId, 'checkout');
   const call = async (method: string, path: string, body?: unknown) => {
     const r = await t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...ada.headers }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
     if (r.status >= 300) throw new Error(`${method} ${path} answered ${r.status}: ${JSON.stringify(r.body)}`);
@@ -83,5 +85,13 @@ describe('a card that asks for what its act needs', () => {
     expect(approve.needs?.inputs.map((i) => i.need)).toEqual(['label:size']);
     expect(approve.needs?.elsewhere).toEqual(['a Done when list, written on its page']);
     expect(missingOf(approve, { 'label:size': 'small' }).elsewhere).toHaveLength(1);
+  });
+  test('where the scopes come from the catalog, triage offers those scopes', async () => {
+    const s = await seeded('catalog');
+    await s.call('PUT', '/items', { kind: 'REQ', title: 'A price feed for the shop', owner: 'me' });
+    const triage = (await s.stage('item:REQ-1')).acts[0]!;
+    expect(triage.needs?.inputs.map((i) => i.need)).toEqual(['scope', 'label:size']);
+    const scopes = triage.needs!.inputs[0]!;
+    expect(scopes.kind === 'scope' ? scopes.options.map((o) => o.value).sort() : []).toEqual(['checkout', 'payments']);
   });
 });

@@ -2,6 +2,12 @@ import { describe, expect, test } from 'bun:test';
 import { liveThoughtLine, sliceThoughtPreviewSource } from './thought-line.ts';
 
 describe('liveThoughtLine', () => {
+  test('drops italic marks around a snake_case name and keeps the name whole', () => {
+    expect(liveThoughtLine('Check _tool_name_ now.')).toBe('Check tool_name now.');
+    expect(liveThoughtLine('Use *quick* and _slow_ reads, not snake_case_name.')).toBe('Use quick and slow reads, not snake_case_name.');
+    expect(liveThoughtLine('Read __init__ first.')).toBe('Read __init__ first.');
+  });
+
   test.each([
     ['Use **bold**, ***both***, 这是**重点**内容 and **Read**/**Write**.', 'Use bold, both, 这是重点内容 and Read/Write.'],
     ['Use foo**bar**baz now.', 'Use foobarbaz now.'],

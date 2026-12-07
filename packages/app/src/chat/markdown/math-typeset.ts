@@ -1,4 +1,4 @@
-// upstream: t3code markdown.render@67bcb9f534a8b47e70216b15a085c615296f94b3
+// upstream: t3code markdown.render@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 /**
  * Sets a formula in type. This is the one module that holds the typesetter,
  * its styles, and its fonts, so a page loads them only when it shows its

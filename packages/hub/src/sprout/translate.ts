@@ -34,6 +34,8 @@ export class TurnReader {
   /** Calls the chat draws apart, whose results it never shows as a tool's. */
   private hidden = new Set<string>();
   private stopped = false;
+  /** The model's usage limits as last told, so the chat hears only a change. */
+  private limits = '';
 
   constructor(
     readonly turn: string,
@@ -68,9 +70,20 @@ export class TurnReader {
         if (m.subtype === 'task_notification') return [{ kind: 'task.ended', task: m.task_id, status: m.status, summary: m.summary }];
         if (m.subtype === 'compact_boundary') return [{ kind: 'compacted', trigger: m.compact_metadata.trigger, before: m.compact_metadata.pre_tokens, ...(m.compact_metadata.post_tokens !== undefined ? { after: m.compact_metadata.post_tokens } : {}) }];
         return [];
+      case 'rate_limit_event':
+        return this.usage(m.rate_limit_info);
       default:
         return [];
     }
+  }
+
+  /** The model's usage limits for the credential Sprout spends, when they changed. */
+  private usage(i: Extract<SDKMessage, { type: 'rate_limit_event' }>['rate_limit_info']): EventBody[] {
+    const e: EventBody = { kind: 'limits', status: i.status, ...(i.rateLimitType ? { window: i.rateLimitType } : {}), ...(i.utilization !== undefined ? { used: i.utilization } : {}), ...(i.resetsAt ? { resetsAt: new Date(i.resetsAt * 1000).toISOString() } : {}) };
+    const said = JSON.stringify(e);
+    if (said === this.limits) return [];
+    this.limits = said;
+    return [e];
   }
 
   /** The turn's totals from its result. */

@@ -1,4 +1,4 @@
-// upstream: t3code markdown.media@67bcb9f534a8b47e70216b15a085c615296f94b3
+// upstream: t3code markdown.media@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 /**
  * What a picture's address in an answer is, and whether the page may draw
  * it. An answer can quote an address from anywhere, so the page loads one

@@ -64,6 +64,8 @@ export type TurnMove = 'stopping' | 'lost';
 
 /** The limit that cut a turn short: its steps, its own cost, or what its person or the organization had left to spend (VAN-5033). */
 export type TurnLimit = 'steps' | 'cost' | 'allowance';
+/** Where the model's usage limits stand: under them, near one, or out. */
+export type LimitStatus = 'allowed' | 'allowed_warning' | 'rejected';
 
 /** What a Send card says of an act that waits for its person (ORC-0068): what will go, and to whom. */
 export interface HeldAct {
@@ -145,7 +147,11 @@ export type EventBody =
   | { readonly kind: 'state'; readonly state: ConversationState }
   | { readonly kind: 'model'; readonly model: string }
   | { readonly kind: 'mode'; readonly mode: ConversationMode }
-  | { readonly kind: 'titled'; readonly title: string };
+  | { readonly kind: 'titled'; readonly title: string }
+  /** Claude Code's guess at the person's next message, after `turn` ended well. */
+  | { readonly kind: 'suggestion'; readonly turn: string; readonly text: string }
+  /** The model's usage limits for Sprout's credential: near one, or out until `resetsAt`. `used` is a fraction of the window. */
+  | { readonly kind: 'limits'; readonly status: LimitStatus; readonly window?: string; readonly used?: number; readonly resetsAt?: string };
 
 export type EventKind = EventBody['kind'];
 
@@ -247,7 +253,11 @@ const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'mode',
   'titled',
   'about',
+  'suggestion',
+  'limits',
 ]);
+
+const LIMIT_STATUSES: readonly string[] = ['allowed', 'allowed_warning', 'rejected'];
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -334,6 +344,10 @@ function bodyFits(o: Fields): boolean {
       return o['mode'] === 'default' || o['mode'] === 'plan';
     case 'titled':
       return str(o, 'title');
+    case 'suggestion':
+      return str(o, 'turn') && str(o, 'text');
+    case 'limits':
+      return LIMIT_STATUSES.includes(String(o['status'])) && optStr(o, 'window') && (o['used'] === undefined || num(o, 'used')) && optStr(o, 'resetsAt');
     case 'about':
       return isObject(o['about']) && str(o['about'], 'href') && str(o['about'], 'title') && str(o['about'], 'text');
     default:

@@ -1,4 +1,4 @@
-// upstream: t3code timeline.follow@67bcb9f534a8b47e70216b15a085c615296f94b3
+// upstream: t3code timeline.follow@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 /**
  * Keeps the conversation at its newest text while the reader follows it,
  * frames a newly sent turn near the top, lets the reader scroll away, and

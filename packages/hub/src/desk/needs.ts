@@ -13,6 +13,7 @@ import type { LabelType } from '../../../model/src/schema.ts';
 import type { Ground } from '../tracking/ground.ts';
 import { unmetNeeds, type Members } from '../tracking/gate.ts';
 import { listScopes, workspaceScopes } from '../scopes/repo.ts';
+import { scopeSetting } from '../scopes/setting.ts';
 
 /** One value the card asks for, named by the need it meets. */
 export type NeedInput =
@@ -54,7 +55,7 @@ async function owners(ctx: AppContext, f: Found): Promise<Option[]> {
 
 /** The scopes an item may serve, its workspace's own first. */
 async function scopes(ctx: AppContext, f: Found): Promise<Option[]> {
-  const [all, byWorkspace] = await Promise.all([listScopes(ctx.dbRead, f.item.orgId, 'hub'), workspaceScopes(ctx.dbRead, f.item.orgId)]);
+  const [all, byWorkspace] = await Promise.all([listScopes(ctx.dbRead, f.item.orgId, (await scopeSetting(ctx.dbRead, f.item.orgId)).source), workspaceScopes(ctx.dbRead, f.item.orgId)]);
   const own = byWorkspace.get(f.item.workspaceId);
   const options = all.map((s) => ({ value: s.id, name: s.name }));
   return own ? [...options.filter((o) => o.value === own), ...options.filter((o) => o.value !== own)] : options;

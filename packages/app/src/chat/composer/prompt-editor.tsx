@@ -24,7 +24,7 @@ export interface PromptEditorHandle {
   isCaretOnVisualEdge(edge: 'start' | 'end'): boolean;
 }
 
-export type PromptCommandKey = 'enter' | 'arrow-up' | 'arrow-down';
+export type PromptCommandKey = 'enter' | 'arrow-up' | 'arrow-down' | 'arrow-right' | 'tab' | 'escape';
 
 export interface PageScrollKeys {
   readonly onKeyDown: (key: PageScrollKey) => void;
@@ -53,6 +53,8 @@ export function caretOnEdge(value: string, start: number, end: number, edge: 'st
   if (start !== end) return false;
   return edge === 'start' ? !value.slice(0, start).includes('\n') : !value.slice(end).includes('\n');
 }
+
+const COMMANDS: Readonly<Record<string, PromptCommandKey>> = { ArrowUp: 'arrow-up', ArrowDown: 'arrow-down', ArrowRight: 'arrow-right', Tab: 'tab', Escape: 'escape' };
 
 export function PromptEditor({ ref, value, onChange, onCommandKeyDown, placeholder, disabled = false, roomy, pageKeys }: PromptEditorProps) {
   const area = useRef<HTMLTextAreaElement>(null);
@@ -96,7 +98,7 @@ export function PromptEditor({ ref, value, onChange, onCommandKeyDown, placehold
     pageKeyDown(event);
     // A key that finishes a word in an input method is the method's own.
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-    const command: PromptCommandKey | null = event.key === 'Enter' && (!event.shiftKey || event.metaKey || event.ctrlKey) ? 'enter' : event.key === 'ArrowUp' ? 'arrow-up' : event.key === 'ArrowDown' ? 'arrow-down' : null;
+    const command: PromptCommandKey | null = event.key === 'Enter' && (!event.shiftKey || event.metaKey || event.ctrlKey) ? 'enter' : (COMMANDS[event.key] ?? null);
     if (command && onCommandKeyDown(command, event)) event.preventDefault();
   };
 

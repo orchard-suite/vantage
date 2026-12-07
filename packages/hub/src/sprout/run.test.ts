@@ -3,7 +3,7 @@ import type { PermissionResult } from '@anthropic-ai/claude-agent-sdk';
 import { keepAct } from './acts.ts';
 import { ended, kinds, rig, type Rig } from './run-rig.ts';
 import { enqueue, ownConversation } from './store.ts';
-import { answer, blockStart, done, failed, messageStart, TEST_SESSION, textDelta, thinkingDelta, toolCall, toolResult, until } from './testing.ts';
+import { answer, blockStart, done, failed, suggestion, messageStart, TEST_SESSION, textDelta, thinkingDelta, toolCall, toolResult, until } from './testing.ts';
 
 describe('a conversation running a turn', () => {
   test("writes what the person sent, Claude Code's thinking, text, and tool calls in order, and the turn's cost", async () => {
@@ -63,6 +63,20 @@ describe('a conversation running a turn', () => {
     expect(r.claude.received.length).toBe(2);
     // Only the first message names the conversation.
     expect(es.filter((e) => e.kind === 'titled').length).toBe(1);
+    await r.run.close();
+    await r.ctx.db.close();
+  });
+
+  test("Claude Code's guess at the next message is kept after a turn that ended well, and not after one that failed", async () => {
+    const r = await rig([async ({ say }) => (say(done(0.01)), say(suggestion('  Now draw the till  '))), async ({ say }) => (say(failed(0.02, ['No.'])), say(suggestion('Try again')))]);
+    await enqueue(r.ctx.db, r.row.id, 'one', undefined);
+    await r.run.pump();
+    await r.until((es) => es.some((e) => e.kind === 'suggestion'));
+    await enqueue(r.ctx.db, r.row.id, 'two', undefined);
+    await r.run.pump();
+    const es = await r.until(ended(2));
+    const turns = es.flatMap((e) => (e.kind === 'turn.started' ? [e.turn] : []));
+    expect(es.filter((e) => e.kind === 'suggestion')).toMatchObject([{ turn: turns[0], text: 'Now draw the till' }]);
     await r.run.close();
     await r.ctx.db.close();
   });

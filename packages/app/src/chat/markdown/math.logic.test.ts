@@ -1,4 +1,4 @@
-// upstream: t3code packages/shared/src/markdownMath.test.ts@67bcb9f534a8b47e70216b15a085c615296f94b3
+// upstream: t3code packages/shared/src/markdownMath.test.ts@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 // The cases of upstream's math parser test, and the math cases of its tree
 // test, read from the tree this chat draws. Two are left out: where a formula
 // sits in the source, which upstream keeps for its editor and this parser does

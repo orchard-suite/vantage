@@ -1,9 +1,10 @@
-// upstream: t3code timeline.folds@67bcb9f534a8b47e70216b15a085c615296f94b3
+// upstream: t3code timeline.folds@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 /**
  * Which finished turns fold, and what each fold hides. A turn that ended
  * keeps its last reply in view and folds what led to it behind one row
- * that says how long it took. A turn that failed stays whole, and so does
- * one the person stopped, until a newer turn starts.
+ * that says how long it took; a failed turn folds the same way, and what
+ * failed after its last reply stays in view. A turn the person stopped stays
+ * whole until a newer turn starts.
  */
 import type { Conversation, Entry } from '../state/conversation.ts';
 import { formatDuration } from './timestamp-format.ts';
@@ -77,6 +78,8 @@ function replyEntry(entry: Entry): TurnFoldReplyEntry[] {
       return [{ kind: entry.answer === undefined ? 'interactive-pause' : 'question-answer' }];
     case 'act':
       return [{ kind: 'interactive-pause' }];
+    case 'tool':
+      return [{ kind: 'work', toolName: entry.name }];
     default:
       return [{ kind: 'work' }];
   }
@@ -92,8 +95,6 @@ export function deriveTurnFolds(conversation: Pick<Conversation, 'turns'>, group
     const ended = turn?.ended;
     const first = group.entries[0];
     if (!turn || !ended || !first) continue;
-    // What failed stays in view with what led to it.
-    if (ended.outcome === 'failed') continue;
     // A stopped turn stays itemized only until a newer turn starts.
     if (ended.outcome === 'stopped' && latest?.id === turn.id) continue;
 

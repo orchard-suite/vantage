@@ -1,4 +1,4 @@
-// upstream: t3code markdown.render@67bcb9f534a8b47e70216b15a085c615296f94b3
+// upstream: t3code markdown.render@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 /**
  * The engine's dialect, in the shapes an agent writes it. The cases are
  * T3 Code's engine test, kept where the dialect is ours too: this engine
@@ -27,6 +27,10 @@ const CASES: ReadonlyArray<readonly [markdown: string, html: string]> = [
   ['> [!NOTE]\n> An alert\n\n> [!warning] lower\n> case', '<blockquote data-alert="note" dir="ltr"><p>An alert</p></blockquote><blockquote dir="ltr"><p>[!warning] lower\ncase</p></blockquote>'],
   ['&copy; &#x1F600; &bogus; &#0; \\& *a **b** c*', '<p dir="ltr">© 😀 &#x26;bogus; � &#x26; <em>a <strong>b</strong> c</em></p>'],
   ['```ts title="a.ts"\nconst a = 1;\n```', '<pre><code class="language-ts" data-code-meta="title=&#x22;a.ts&#x22;">const a = 1;\n</code></pre>'],
+  [
+    '**已返回总部工作。**据美联社报道\n\n**英伟达宣布恢复其总裁、CEO 和董事职务。**公司于美国当地时间11月23日发布公告',
+    '<p dir="ltr"><strong>已返回总部工作。</strong>据美联社报道</p><p dir="ltr"><strong>英伟达宣布恢复其总裁、CEO 和董事职务。</strong>公司于美国当地时间11月23日发布公告</p>',
+  ],
   ['Cost ~5 and ~~gone~~ in an answer.', '<p dir="ltr">Cost ~5 and <del>gone</del> in an answer.</p>'],
   ['Hard  \nbreak and a\\\nbackslash', '<p dir="ltr">Hard<br>\nbreak and a<br>\nbackslash</p>'],
   ['## Step one\n\n## Step one', '<h2 id="user-content-step-one" dir="ltr">Step one</h2><h2 id="user-content-step-one-1" dir="ltr">Step one</h2>'],
@@ -53,6 +57,8 @@ describe('markdownHast', () => {
 
   test('keeps a Windows path as it is written', () => {
     expect(html(String.raw`see C:\me\.app\shot.png and D:\a*b*\[c].`)).toBe(String.raw`<p dir="ltr">see C:\me\.app\shot.png and D:\a*b*\[c].</p>`);
+    // A path can be a link's words: the path ends before the `]` that closes them.
+    expect(html(String.raw`[C:\work\page.tsx](https://example.com)`)).toBe(String.raw`<p dir="ltr"><a href="https://example.com">C:\work\page.tsx</a></p>`);
     // Emphasis around a path still closes, and a word that only ends in a colon is no path.
     expect(html(String.raw`**C:\Users\me** and note: \*kept\*`)).toBe(String.raw`<p dir="ltr"><strong>C:\Users\me</strong> and note: *kept*</p>`);
     expect(html('see https://example.com/a_b_ now')).toBe('<p dir="ltr">see <a href="https://example.com/a_b_">https://example.com/a_b_</a> now</p>');

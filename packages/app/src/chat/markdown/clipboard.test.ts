@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/markdown-clipboard.test.ts@67bcb9f534a8b47e70216b15a085c615296f94b3
+// upstream: t3code apps/web/src/markdown-clipboard.test.ts@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 
 import {
@@ -203,6 +203,7 @@ describe("serializeRenderedMarkdownFragment", () => {
 
   it.each([
     String.raw`see C:\me\.app\shot.png`,
+    String.raw`edit C:\proj\pkg\__init__.py and C:/temp/**bold**.txt`,
     "a*word*b and a_word_b; ~~literal~~ and ~single~",
     "- item\n+ item\n* item",
     "a | b\n---|---",
@@ -296,7 +297,12 @@ describe("serializeRenderedMarkdownFragment", () => {
     );
   });
 
-  it.each([["array[index]", "https://example.com"] as const])(
+  it.each([
+    ["array[index]", "https://example.com"],
+    [String.raw`C:\work\[id]\page.tsx`, "https://example.com"],
+    ["C:/work/a]b", "https://example.com"],
+    ["C:]", "https://example.com"],
+  ] as const)(
     "keeps the link label and destination: %s",
     (label, href) => {
       const anchor = new FakeElement("A", [], { href }).append(new FakeText(label));

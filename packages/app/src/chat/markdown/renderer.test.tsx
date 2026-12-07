@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/components/chat/markdownRenderer.test.tsx@67bcb9f534a8b47e70216b15a085c615296f94b3
+// upstream: t3code apps/web/src/components/chat/markdownRenderer.test.tsx@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "bun:test";
 

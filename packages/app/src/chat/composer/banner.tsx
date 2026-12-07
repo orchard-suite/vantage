@@ -1,4 +1,4 @@
-// upstream: t3code composer.banners@e970d685347be2ea6cf8ab5715f292b8d9cbd909
+// upstream: t3code composer.banners@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 /**
  * Notices above the message box, each its own card attached to the box:
  * what is wrong with the next send, and what the answer under way is

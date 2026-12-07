@@ -1,4 +1,4 @@
-// upstream: t3code kit.controls@9133a6ed9d5a6e6481f7f9ede2f1505c2a3272b6
+// upstream: t3code kit.controls@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 /**
  * A list a person filters by typing and picks from: one value or several.
  * The field can sit in the page or at the top of the popup, as a search
@@ -182,6 +182,17 @@ function ComboboxStatus({ className, ...props }: ComboboxPrimitive.Status.Props)
   return <ComboboxPrimitive.Status className={cn('px-3 py-2 font-medium text-muted text-s empty:m-0 empty:p-0', className)} data-slot="combobox-status" {...props} />;
 }
 
-const useComboboxFilter = ComboboxPrimitive.useFilter;
+type ComboboxFilter = ReturnType<typeof ComboboxPrimitive.useFilter>;
+
+// The filter compares query-length slices of the label, so an accent stored as a separate mark
+// (as in names from macOS) never lined up with the composed accent a keyboard types.
+function composeAccents(match: ComboboxFilter['contains']): ComboboxFilter['contains'] {
+  return (item, query, itemToString) => match(typeof item === 'string' ? (item.normalize('NFC') as typeof item) : item, query.normalize('NFC'), itemToString && ((value) => itemToString(value).normalize('NFC')));
+}
+
+function useComboboxFilter(options?: Parameters<typeof ComboboxPrimitive.useFilter>[0]): ComboboxFilter {
+  const filter = ComboboxPrimitive.useFilter(options);
+  return { contains: composeAccents(filter.contains), startsWith: composeAccents(filter.startsWith), endsWith: composeAccents(filter.endsWith) };
+}
 
 export { Combobox, ComboboxClear, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList, ComboboxListVirtualized, ComboboxPopup, ComboboxSearchInput, ComboboxStatus, ComboboxTrigger, useComboboxFilter };

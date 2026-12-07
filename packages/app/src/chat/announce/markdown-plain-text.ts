@@ -1,4 +1,4 @@
-// upstream: t3code timeline.announce@67bcb9f534a8b47e70216b15a085c615296f94b3
+// upstream: t3code timeline.announce@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 /** An answer's Markdown as the words a person would say: no marks, no link targets. */
 import type { Nodes } from 'hast';
 import { markdownLinkTarget } from '../markdown/external-link.logic.ts';

@@ -52,6 +52,8 @@ describe('a picture in an answer', () => {
     const shown = container.querySelector('img')!;
     expect(shown.className).not.toContain('invisible');
     expect(shown.getAttribute('src')).toBe('/files/till.png');
+    // A loaded picture can be dragged out of the conversation into another app.
+    expect(shown.getAttribute('draggable')).toBeNull();
   });
 
   test('that fails says so, in its frame or on its line', () => {

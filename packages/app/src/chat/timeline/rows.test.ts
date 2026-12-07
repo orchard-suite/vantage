@@ -59,6 +59,22 @@ describe('the rows of a conversation', () => {
     expect(rows.flatMap((row) => (row.kind === 'message' && row.role === 'assistant' ? [row.showMeta] : []))).toEqual([false, true]);
   });
 
+  test('folds completed activity after the terminal response, and keeps a failed one in view', () => {
+    const bodies = (error: boolean) => [...sent('m1', 'Check the shop'), ...tool('t1', 'c0'), text('t1', 0, 'The checks are running again. Waiting.'), ...tool('t1', 'c1', error), ...ended('t1', 10_000)];
+    expect(ids(rowsOf(bodies(false)))).toEqual(['m1', 'turn-fold:t1', 't1:0']);
+    expect(ids(rowsOf(bodies(false), new Set(['t1'])))).toContain('c1');
+    expect(ids(rowsOf(bodies(true)))).toContain('c1');
+  });
+
+  test('keeps the answer before a sign-off that only housekeeping tools separate', () => {
+    const watch: EventBody[] = [
+      { kind: 'tool.started', turn: 't1', call: 'c2', name: 'mcp__t3-code__watch_pull_request', input: {} },
+      { kind: 'tool.ended', call: 'c2', output: 'ok', error: false },
+    ];
+    const rows = rowsOf([...sent('m1', 'Ship the shop'), ...tool('t1', 'c1'), text('t1', 0, SUMMARY), ...watch, text('t1', 1, 'Watching the release.'), ...ended('t1', 8_000)]);
+    expect(ids(rows)).toEqual(['m1', 'turn-fold:t1', 't1:0', 't1:1']);
+  });
+
   test('keeps the previous turn folded while a newly sent message awaits its turn', () => {
     const before = conversationOf([...sent('m1', 'Build it'), ...tool('t1', 'c1'), text('t1', 0, 'Done'), ...ended('t1', 22_000)]);
     const awaiting = deriveTimelineRows({ conversation: before, pending: [pendingSend('send-1', 'yooo')] });
@@ -130,7 +146,15 @@ describe('the rows of a conversation', () => {
     expect(ids(rows)).toEqual(['m1', 'turn-fold:t1', 't1:0', 'a1', 't1:1']);
   });
 
-  test('a failed turn stays whole and says why under what led to it', () => {
+  test('a failed turn folds the work before its last reply, and keeps what failed after it in view', () => {
+    const bodies = [...sent('m1', 'Draw the shop'), ...tool('t1', 'c1'), text('t1', 0, 'Reading the shop.'), ...tool('t1', 'c2', true), ...ended('t1', 4_000, 'failed', 'The model did not answer.')];
+    const collapsed = rowsOf(bodies);
+    expect(ids(collapsed)).toEqual(['m1', 'turn-fold:t1', 't1:0', 'c2', 'failure:t1']);
+    expect(collapsed[1]).toMatchObject({ kind: 'turn-fold', label: 'Worked for 4s', expanded: false });
+    expect(ids(rowsOf(bodies, new Set(['t1'])))).toEqual(['m1', 'turn-fold:t1', 'c1', 't1:0', 'c2', 'failure:t1']);
+  });
+
+  test('a failed turn with nothing to fold stays whole and says why under what led to it', () => {
     const rows = rowsOf([...sent('m1', 'Draw the shop'), text('t1', 0, 'Reading the shop.'), ...tool('t1', 'c1', true), ...ended('t1', 300, 'failed', 'The model did not answer.')]);
     expect(ids(rows)).toEqual(['m1', 't1:0', 'c1', 'failure:t1']);
     expect(rows.at(-1)).toMatchObject({ kind: 'failure', text: 'The model did not answer.' });

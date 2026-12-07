@@ -1,4 +1,4 @@
-// upstream: t3code markdown.render@67bcb9f534a8b47e70216b15a085c615296f94b3
+// upstream: t3code markdown.render@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 /**
  * An answer's Markdown as a tree of elements. The parser is markdown-it,
  * the one the hub's pages are written with, so an answer and a page read
@@ -14,6 +14,7 @@
  */
 import type { Element, ElementContent, Properties, Root, Text } from 'hast';
 import MarkdownIt from 'markdown-it';
+import cjkFriendly from 'markdown-it-cjk-friendly';
 import type StateInline from 'markdown-it/lib/rules_inline/state_inline.mjs';
 import type Token from 'markdown-it/lib/token.mjs';
 import { rehypeChipPunctuation } from './chip-punctuation.ts';
@@ -39,7 +40,8 @@ function drivePath(state: StateInline, silent: boolean): boolean {
   const letter = src[pos - 1];
   const before = src[pos - 2];
   if (letter === undefined || !/[A-Za-z]/.test(letter) || (before !== undefined && /\w/.test(before))) return false;
-  const path = /^:[\\/]\S*/.exec(src.slice(pos, state.posMax))?.[0];
+  // A `]` ends the path, and a `\]` before it, so a path can close a link's words.
+  const path = /^:[\\/](?:[^\s\\\]]|\\(?!\]))*/.exec(src.slice(pos, state.posMax))?.[0];
   if (path === undefined) return false;
   // Emphasis that closes around the path, and the punctuation after it, stay markup.
   const literal = path.replace(/[*_~]+[)\]}>.,;:!?'"]*$/, '');
@@ -66,6 +68,8 @@ function parser(math: boolean): MarkdownIt {
       match.url = `http://${match.url}`;
     },
   });
+  // CommonMark's flanking rules leave `**文本。**后续` unclosed; this lets CJK emphasis close.
+  shared.use(cjkFriendly);
   shared.inline.ruler.after('text', 'drive_path', drivePath);
   if (math) shared.use(markdownMath);
   parsers[math ? 'math' : 'plain'] = shared;

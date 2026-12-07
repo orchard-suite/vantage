@@ -1,4 +1,4 @@
-// upstream: t3code kit.controls@9133a6ed9d5a6e6481f7f9ede2f1505c2a3272b6
+// upstream: t3code kit.controls@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 /**
  * The chat's smallest parts: a key hint, a rule, a fold, a placeholder
  * while something loads, and the words a list shows when it is empty.

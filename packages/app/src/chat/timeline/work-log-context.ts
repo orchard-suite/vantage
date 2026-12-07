@@ -1,4 +1,4 @@
-// upstream: t3code timeline.work@67bcb9f534a8b47e70216b15a085c615296f94b3
+// upstream: t3code timeline.work@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 /**
  * What the rows of the work log share with the timeline that draws them:
  * how a group opens and closes, and what the reader left open inside the

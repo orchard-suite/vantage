@@ -1,4 +1,4 @@
-// upstream: t3code kit.controls@9133a6ed9d5a6e6481f7f9ede2f1505c2a3272b6
+// upstream: t3code kit.controls@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 /**
  * A notice in the flow of the page: an icon, a title and words, and an
  * action at its end. Children sort themselves by slot, so a caller writes

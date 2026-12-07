@@ -1,4 +1,4 @@
-// upstream: t3code kit.controls@9133a6ed9d5a6e6481f7f9ede2f1505c2a3272b6
+// upstream: t3code kit.controls@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 /**
  * A tooltip on one trigger. Inside a `TooltipScrollDismissArea` a scroll
  * closes the tooltip the pointer opened, since its trigger has moved away;

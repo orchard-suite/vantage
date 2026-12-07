@@ -9,8 +9,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { BASE_UI } from './testing/base-ui.ts';
 
-/** What draws an answer's formatted text: the Markdown reader, the tree it hands React, and the highlighter with its grammars. */
-const MARKDOWN = ['markdown-it', 'hast-util-to-jsx-runtime', 'hast-util-to-html', 'html-url-attributes', 'property-information', 'shiki/core', 'shiki/engine/javascript', 'shiki/langs'];
+/** What draws an answer's formatted text: the Markdown reader and its CJK emphasis rule, the tree it hands React, and the highlighter with its grammars. */
+const MARKDOWN = ['markdown-it', 'markdown-it-cjk-friendly', 'hast-util-to-jsx-runtime', 'hast-util-to-html', 'html-url-attributes', 'property-information', 'shiki/core', 'shiki/engine/javascript', 'shiki/langs'];
 /** What draws a mermaid block: the renderer, one part per kind of diagram, and the guard its picture passes through. */
 const DIAGRAMS = ['pele/lazy', 'dompurify'];
 /** What sets a formula in type. Its styles and fonts are files the build serves beside the app. */

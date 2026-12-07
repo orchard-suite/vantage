@@ -1,8 +1,9 @@
-// upstream: t3code timeline.work@67bcb9f534a8b47e70216b15a085c615296f94b3
+// upstream: t3code timeline.work@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 /**
  * How a step of the work log reads: its one line, whether it failed, and
  * what a run of steps sums up to ("Read 3 things and changed 1 thing").
  */
+import { prettyJsonText, toolArgumentText, toolCallLines } from './tool-call-lines.ts';
 import type { ToolSource, WorkLogEntry, WorkLogEntryOf, WorkStatus } from './entry.ts';
 import { hubThing, hubToolAction, hubToolSentence, hubToolTargets } from './hub-tool-sentences.ts';
 import { liveThoughtLine, sliceThoughtPreviewSource } from './thought-line.ts';
@@ -70,8 +71,10 @@ export function buildToolCallExpandedBody(entry: ToolEntry, visibleLabel: string
     seen.add(text);
     blocks.push(text);
   };
-  if (entry.input !== undefined) addBlock(`${entry.toolName} input\n${JSON.stringify(entry.input, null, 2)}`);
-  addBlock(entry.output);
+  const lines = toolCallLines({ args: entry.input });
+  const given = lines.args ? lines.args.map(toolArgumentText).join('\n') : lines.argsText;
+  if (given) addBlock(`${entry.toolName} input\n${given}`);
+  addBlock(entry.output === undefined ? undefined : prettyJsonText(entry.output));
   return blocks.length > 0 ? blocks.join('\n\n') : null;
 }
 

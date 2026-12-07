@@ -1,4 +1,4 @@
-// upstream: t3code timeline.follow@67bcb9f534a8b47e70216b15a085c615296f94b3
+// upstream: t3code timeline.follow@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 /**
  * The conversation's scroller as one signal: every way a reader moves it
  * (wheel, touch, the scrollbar, the keys, a command) is one navigation, and
@@ -43,6 +43,8 @@ const SCROLLBAR_HIT_PX = 16;
 
 /** Where a key belongs to what is typed, not to the conversation. */
 const EDITABLE_SELECTOR = ['input', 'textarea', 'select', '[contenteditable="true"]', '[contenteditable="plaintext-only"]', '[role="textbox"]'].join(',');
+/** Controls where Space and Shift+Space press the control instead of scrolling the conversation. */
+const SPACE_ACTIVATED_SELECTOR = ['button', 'summary', 'audio[controls]', 'video[controls]', '[role="application"]', '[role="button"]', '[role="checkbox"]', '[role="menuitem"]', '[role="option"]', '[role="radio"]', '[role="switch"]', '[role="tab"]'].join(',');
 // Closed popups can stay mounted; match only open or closing layers.
 const FLOATING_LAYER_SELECTOR = [
   '[role="dialog"][aria-modal="true"]',
@@ -93,7 +95,9 @@ export function attachTimelineViewport(scrollNode: HTMLElement): TimelineViewpor
   // Clicking message text can leave DOM focus on body, and keyboard scrolling
   // bypasses wheel and pointer events, so scroll keys are heard page-wide.
   const handleKeyDown = (event: KeyboardEvent) => {
-    const direction = UP_KEYS.has(event.key) ? 'up' : DOWN_KEYS.has(event.key) ? 'down' : null;
+    // Shift+Space pages up, as a browser does.
+    const shiftSpace = event.key === ' ' && event.shiftKey;
+    const direction = UP_KEYS.has(event.key) || shiftSpace ? 'up' : DOWN_KEYS.has(event.key) ? 'down' : null;
     if (
       direction === null ||
       event.defaultPrevented ||
@@ -103,8 +107,9 @@ export function attachTimelineViewport(scrollNode: HTMLElement): TimelineViewpor
       event.altKey ||
       event.ctrlKey ||
       event.metaKey ||
-      event.shiftKey ||
+      (event.shiftKey && !shiftSpace) ||
       eventPathContainsSelector(event, EDITABLE_SELECTOR) ||
+      (event.key === ' ' && eventPathContainsSelector(event, SPACE_ACTIVATED_SELECTOR)) ||
       document.querySelector(FLOATING_LAYER_SELECTOR) ||
       (scrollNode.contains(event.target) && !isTimelineScrollTarget(event.target, scrollNode, direction === 'up' ? -1 : 1))
     ) {
