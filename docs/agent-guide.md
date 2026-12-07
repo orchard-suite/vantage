@@ -2564,6 +2564,10 @@ views:
   one is installed and on; elsewhere it is not shown and the hub
   refuses it. An item in a state marked `job: triage` waits on that
   agent and on no person.
+- `step: plan` or `step: check` marks a move as a step whose doer the
+  space sets (VAN-3135), read with triage as one kind of setting (see
+  guide#who-does-each-step). The move's own `who` names whose work it
+  is; the level decides who makes it.
   While nobody holds or claims an item, its owner stands in for the
   holder (VAN-3117): a `holder` move is open to them, and to an agent
   acting for them in their session. A move into done made that way
@@ -2574,7 +2578,9 @@ views:
   `owner` or `scope` (named on the item first), `label:<name>` (a label
   that must be set first), `link:<rel>` (a link the item must have,
   such as `link:duplicates`), `criteria` (a `## Done when` list in its
-  body), or `answered` (no open unknown it waits on). Needs joined by `|`
+  body), `ticked` (every line of that list ticked with its evidence, or
+  marked `(person)`; a refusal names the lines still open), or
+  `answered` (no open unknown it waits on). Needs joined by `|`
   ask for any one of them: `note|link:decision` is met by a note or by a
   decision link. A refusal names every need the move lacks at once.
 - `approval: true`: an approval (VAN-2031). A job's agent and a
@@ -2616,10 +2622,10 @@ on:
 | State | Class | Who moves it on |
 |---|---|---|
 | `triage` | not started | the owner, or an agent delegated triage: accept, decline (note), duplicate (`link:duplicates`) |
-| `shaping` | not started | an agent drafts; the owner, or their agent in a session they started, approves into `ready` once it has a Done when, a `size`, and no open unknown it waits on |
+| `shaping` | not started | an agent drafts; the plan step approves it into `ready` once it has a Done when, a `size`, and no open unknown it waits on |
 | `ready` | not started | an author starts it, unless it is stale; back to `shaping` with a note |
-| `building` | in progress | its holder asks for a check (note), or sends it back to `shaping` |
-| `verifying` | in progress | an independent checker passes it (note), or fails it to `building` or `shaping` (note) |
+| `building` | in progress | its holder asks for a check (note) once every line is ticked or marked `(person)`, or sends it back to `shaping` |
+| `verifying` | in progress | the check step passes it (by proof, the default), or a checker fails it to `building` or `shaping` (note) |
 | `shipping` | in progress | proof: a release tag carries every commit |
 | `releasing` | in progress, optional | proof: a production deployment, or the release for a program with no deployments |
 | `done` | done | reached by proof; a later commit links as proof and never reopens it |
@@ -2635,21 +2641,74 @@ kind:
 views: []
 ```
 
-The move into `ready` is the owner's approval. An agent in a session the
-owner started makes it when the owner told it to do the work; a job or a
-background run never does (VAN-2031). No agent passes the check on work
-its person's agents built; the owner may, unless self approval is off. A
-kind that ships on its deploy and has no rollout leaves out `releasing`
+The base has no gate a person must press (VAN-3135). Built work ships on
+its proof:
+
+- The move into `verifying` needs `ticked`: a builder never asks for the
+  check with a line open. Tick each line with its evidence as you meet
+  it. For logic, your word is the evidence: the test you ran and what it
+  said (`check`), or the commit (`commit`). For a change a person sees,
+  a picture of it. A line only a person can judge is marked `(person)`
+  and waits on them; it never holds back the ask.
+- At the default level the hub passes the check itself, with a note,
+  once every line is ticked, every commit that names the item landed, and
+  their pipeline is green: a release carries them, or a pipeline passed
+  verify for them. A repository the hub has seen no release of ships on
+  landing. Nobody presses it. A line marked `(person)` keeps the item at
+  the check until that person ticks it.
+- The plan is approved into `ready` by the agent: in a session its
+  person started, when they told it to do the work, or in a background
+  run under a standing delegation that covers it. A job never approves
+  it. Where neither can, the item's next turn says so: its owner, or
+  their agent in a session they start.
+- A person judges after it ships: the Desk shows what shipped lately,
+  each line with its evidence.
+
+A kind that ships on its deploy and has no rollout leaves out `releasing`
 by drawing its own lifecycle with a proof move from `shipping` to
 `done`. The base has no state that waits for a person, so `ask` is
 refused on it: note the question on the item instead.
+
+Every personal and team space has a work list on the base from its first
+day, a kind named Work the hub writes beside its Tasks (VAN-3135):
+`ADAW` for a person whose space is `ada`, `SEW` for a team space named
+Systems Engineering. Spaces made before get one too; a restricted area
+gets none. It is built on the base and draws nothing of its own, so a
+release that changes the base reshapes every list at once.
+
+#### Who does each step
+
+Three steps of the work have a doer a space sets, each at a level from
+the least friction to the most (VAN-3134, VAN-3135):
+
+| Step | Levels (first is the default) |
+|---|---|
+| triage | the triage agent installed in the space, else a person (guide#the-triage-job) |
+| `plan` | `agent`: the agent approves the plan, in its person's session or under a standing delegation; `person`: a person presses approve |
+| `check` | `proof`: the hub passes built work on its proof; `agent`: a second agent that never held the item checks it, even one for the same person; `person`: a person who did not work it |
+
+- The space's owner or an org admin sets plan and check, on the space's
+  settings page or with `PATCH /api/v1/workspaces/<slug>` and
+  `{"settings": {"steps": {"check": "agent"}}}`. Triage changes by
+  installing the triage job.
+- A kind may set them too, with `steps: { check: person }`. The stricter
+  of the kind's level and the space's holds, so a kind that adds a gate
+  keeps it.
+- At `agent`, each agent that claims an item is a worker of it by its
+  own identity, so the checker is a second agent, never one that held
+  the item.
+- The space's outline says who does each step, one line each.
+- When the hub started passing the check on proof, it judged every item
+  that waited at the check: one whose every line was ticked passed on its
+  proof, and one with a line short of evidence went back to `building`
+  with a note naming those lines.
 - Two moves never join the same two states; a move is named by where it
   goes.
 - `binding: true` on a lifecycle binds the kinds built on it. One that
   draws its own lifecycle may leave out a state marked `optional: true`,
   rename a state's text, narrow `who`, and add states and moves. It keeps
   every other state with its class, every move of the base with its
-  `approval`, `people`, `independent`, and `proof`, and every move into a
+  `approval`, `people`, `independent`, `proof`, and `step`, and every move into a
   state the base enters only through a gate carries that gate. A move out
   of a state only proof moves on is a proof move. Leaving out an optional
   state draws a proof move from each state before it to each after it.
@@ -2880,7 +2939,8 @@ the item that replaced it.
 - The hub finishes an item whose every line is met (VAN-3128). Once every
   criterion is ticked and a release carries every commit that names it,
   the hub makes the item's finish move: its report-done move, or the move
-  that asks for an independent check. An item with no Done when is never
+  that asks for the check. The check itself it makes only where proof
+  makes it (guide#who-does-each-step). An item with no Done when is never
   finished this way.
 - Work changes shape in one act each (VAN-0007), through `vantage_item`:
   - `{"item": "SW-12", "promote": {"criterion": 2}}` makes an open
@@ -4411,8 +4471,9 @@ and `done`, any move by the kind's authors or the task's owner, with a
   own. When your person asks you to note a thing they or their team must
   do, file it in that space's list with a `vantage_write` to its prefix,
   with `due` when they gave a date. Outline the space to find the
-  prefix. A project started in a new space brings its own kinds and gets
-  no second list.
+  prefix. Code a person or an agent builds goes in the space's work
+  list instead (guide#the-base-for-agentic-work). A project started in a
+  new space brings its own kinds and gets no second list.
 - A space may keep several task lists, one for each project; a task
   list is no front door, so a space is not limited to one.
 - A person starts a project in one act, from the Desk, a space, or

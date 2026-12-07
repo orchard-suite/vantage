@@ -3,7 +3,9 @@
  * out from what the item already holds, never stored. In order: whoever
  * holds or claims it; the person its state waits on for an answer; the job
  * its state waits on (VAN-3134); the items it
- * waits on; the catalog runs it waits on, with who decides each (ORC-1019); the person an open `(person)` line names; for work under way
+ * waits on; the catalog runs it waits on, with who decides each (ORC-1019); the person an open `(person)` line names; a plan
+ * that waits on its approval, by whoever the space's plan step names
+ * (VAN-3135), saying so when no agent may approve it alone; for work under way
  * with a line a commit or a check meets, the agents acting for its owner
  * (unless the owner held it back); and otherwise its owner. Shipped work
  * with none of these is an orphan, and says so.
@@ -15,11 +17,13 @@ import type { KindDef } from './kinds.ts';
 import type { ItemState } from './state.ts';
 import { runsWaitedOn, runText } from '../catalog/runs.ts';
 import { JOB_WORDS } from '../jobs/triage.ts';
+import { levelOf, stepsIn } from './steps.ts';
+import { anyCovering } from './standing.ts';
 
 /** What the turn is read from: the item, its kind, and what its card already says of it. */
 export interface TurnInput {
   readonly item: ItemState;
-  readonly def: Pick<KindDef, 'moves' | 'states'>;
+  readonly def: Pick<KindDef, 'moves' | 'states' | 'steps'>;
   readonly owner: string | null;
   readonly asker: string | null;
   readonly holders: readonly string[];
@@ -65,6 +69,21 @@ export interface Turn {
   readonly waits?: readonly string[];
 }
 
+/**
+ * Whose turn a plan that waits on its approval is (VAN-3135): a person's
+ * where the space has a person approve plans; else the agents acting for
+ * its owner under a standing delegation; else its owner or their agent in
+ * a session they start, saying that no delegation lets an agent approve it
+ * alone, so it never waits in silence.
+ */
+async function planTurn(ctx: AppContext, t: TurnInput, owner: string): Promise<Turn | undefined> {
+  const { item } = t;
+  if (!t.def.moves.some((m) => m.from === item.state && m.step === 'plan')) return undefined;
+  if (levelOf('plan', t.def.steps, (await stepsIn(ctx.dbRead, [item.workspaceId])).get(item.workspaceId)) === 'person') return { whose: 'owner', text: `${owner}, to approve its plan: this space has a person approve plans` };
+  if (await anyCovering(ctx.dbRead, item)) return { whose: 'agents', text: `the agents acting for ${owner}, to approve its plan under a standing delegation` };
+  return { whose: 'owner', text: `${owner}, or their agent in a session they start, to approve its plan: no standing delegation lets an agent approve it alone` };
+}
+
 /** The item's next turn; none for an item done or parked. */
 export async function turnOf(ctx: AppContext, t: TurnInput): Promise<Turn | undefined> {
   const { item } = t;
@@ -86,6 +105,8 @@ export async function turnOf(ctx: AppContext, t: TurnInput): Promise<Turn | unde
     return { whose: 'person', text: `${who.join(', ')}, to tick ${lineList(person)}` };
   }
   const owner = t.owner ?? 'nobody: it has no owner';
+  const plan = await planTurn(ctx, t, owner);
+  if (plan) return plan;
   if (item.class === 'in-progress' && work.length) return item.heldBack ? { whose: 'owner', text: `${owner}: held back from agents, with ${lineList(work)} open` } : { whose: 'agents', text: `the agents acting for ${owner}, to meet ${lineList(work)}` };
   if (item.class === 'in-progress' && (await hasFact(ctx.dbRead, item.id, 'orphan'))) return { whose: 'orphan', text: `nobody: an orphan; a release carries every commit, and no line says what is left (${item.key}#criteria)` };
   return { whose: 'owner', text: item.class === 'not-started' ? `${owner}, to start it or delegate it` : owner };

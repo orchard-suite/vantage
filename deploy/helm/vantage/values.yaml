@@ -192,7 +192,7 @@ worker:
   # A suggested start:
   # lanes:
   #   - name: people
-  #     kinds: [render, overlay, review, revise, generate, ingest, mirror-once, publication-run, due-notices, bundle-notices, task-list, job-check, job-grant, exception-end]
+  #     kinds: [render, overlay, review, revise, generate, ingest, mirror-once, publication-run, due-notices, bundle-notices, space-lists, job-check, job-grant, exception-end]
   #     scaling: { mode: keda, min: 2, max: 6, waitSeconds: 5 }
   #   - name: bulk
   #     kinds: [redraw, release-redraw, gc, purge, drop-files, load-census, insights, routines, job-pass, job-stale, job-rules]

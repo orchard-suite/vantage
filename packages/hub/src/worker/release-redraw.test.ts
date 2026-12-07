@@ -14,7 +14,7 @@ const TWO_VIEWS = `${SAMPLE_YAML}  - id: store
     include: { nodes: [shop-api, orders-db] }
 `;
 
-/** A hub with three drawn documents and the person's task list, all drawn by an older release, and the log lines it writes. */
+/** A hub with three drawn documents and the person's task and work lists, all drawn by an older release, and the log lines it writes. */
 async function drawnByAnOlderRelease(): Promise<{ ctx: AppContext; lines: Record<string, unknown>[]; docs: { id: string; version: string }[]; save: (doc: { id: string; version: string }, yaml: string) => Promise<string> }> {
   const base = await testContext();
   const lines: Record<string, unknown>[] = [];
@@ -56,7 +56,7 @@ describe('a new release redraws in the background', () => {
     await until(async () => msgs(lines, 'release.redraw.end').length === 1);
     await worker.stop();
     expect((await ctx.db.query<{ renderer: string }>('select distinct renderer from render_states rs join versions v on v.hash = rs.version_hash join documents d on d.head_version_id = v.id')).map((r) => r.renderer)).toEqual([RENDERER]);
-    expect(msgs(lines, 'release.redraw.end')[0]).toMatchObject({ documents: 4, drawn: 4, failed: 0 });
+    expect(msgs(lines, 'release.redraw.end')[0]).toMatchObject({ documents: 5, drawn: 5, failed: 0 });
     expect(typeof msgs(lines, 'release.redraw.end')[0]!['ms']).toBe('number');
 
     const version = await save(docs[0]!, TWO_VIEWS.replace('title: Sample', 'title: One, renamed'));
@@ -78,17 +78,17 @@ describe('a new release redraws in the background', () => {
     expect(msgs(lines, 'release.redraw.start')).toHaveLength(1);
     expect(msgs(lines, 'release.redraw.end')).toHaveLength(1);
     const redraws = await ctx.db.query<{ doc: string; n: number }>("select payload->>'documentId' as doc, count(*)::int as n from all_jobs where kind = 'redraw' and state = 'done' group by 1");
-    expect(redraws.map((r) => r.n)).toEqual([1, 1, 1, 1]);
+    expect(redraws.map((r) => r.n)).toEqual([1, 1, 1, 1, 1]);
   }, 30_000);
 
   test("a new drawing's workers take over the driver an older drawing left behind, and redraw every document", async () => {
     const { ctx, lines } = await drawnByAnOlderRelease();
     // The older drawing's driver still waits when the new workers start, so theirs cannot be queued beside it.
-    await enqueue(ctx.db, { orgId: 'default', kind: 'release-redraw', payload: { release: 'older', startedAt: new Date().toISOString(), documents: 4 }, dedupeKey: 'release-redraw:default' });
+    await enqueue(ctx.db, { orgId: 'default', kind: 'release-redraw', payload: { release: 'older', startedAt: new Date().toISOString(), documents: 5 }, dedupeKey: 'release-redraw:default' });
     expect(await startReleaseRedraw(ctx)).toBe(0);
     await createWorker(ctx).drain();
     expect(msgs(lines, 'release.redraw.taken')).toHaveLength(1);
-    expect(msgs(lines, 'release.redraw.end')[0]).toMatchObject({ documents: 4, drawn: 4, failed: 0 });
+    expect(msgs(lines, 'release.redraw.end')[0]).toMatchObject({ documents: 5, drawn: 5, failed: 0 });
   }, 30_000);
 
   test('a worker of an older drawing hands a newer driver back', async () => {

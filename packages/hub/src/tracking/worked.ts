@@ -35,6 +35,7 @@ import { GRADES, weakest, type Grade } from './grade.ts';
 import { isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, parseCarrierTarget, parseCommitTarget, parseReleaseTarget, parseVerifiedTarget, type CarriedProof, type CommitProof, type ReleaseProof, type VerifiedProof } from './commit-target.ts';
 import { deliverySteps, finishMove, hasDeliveryPath, stillCarried, type Step } from './delivery.ts';
 import { allMet, criteriaOf } from './criteria.ts';
+import { proofPass } from './proof-check.ts';
 import type { EvidenceContext } from './evidence.ts';
 import { parseTicket, ticketState } from './tickets.ts';
 import { itemTransaction, lockItems } from './feed.ts';
@@ -223,7 +224,10 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
     for (let round = 0; round < 3; round++) {
       const at: ItemState = s;
       const finish = await metFinish(tx, def, s, proof);
-      if (finish) s = await finishItem(tx, orgId, def, s, finish.to, proof, told, await namer());
+      if (finish) s = await hubMove(tx, orgId, def, s, finish.to, proof, told, await namer(), FINISHED);
+      // Where proof checks built work, it passes the check too (VAN-3135).
+      const pass = await proofPass(tx, orgId, def, s, proof);
+      if (pass) s = await hubMove(tx, orgId, def, s, pass.to, proof, told, await namer(), PASSED);
       const steps = await stepsFor(tx, orgId, def, s, proof);
       if (!steps.length) {
         const regrade = s === before ? gradeNow(def, s, proof) : undefined;
@@ -256,11 +260,15 @@ function proofSummary(proof: Proof): string {
   return `${proof.items.length} item${proof.items.length === 1 ? '' : 's'}, ${proof.boxes.length} box${proof.boxes.length === 1 ? '' : 'es'}${proof.commits.length ? `, ${proof.commits.length} commit${proof.commits.length === 1 ? '' : 's'}` : ''}${proof.releases.length ? `, released in ${[...new Set(proof.releases.map((r) => r.tag))].join(', ')}` : ''}${proof.deployments.length ? `, deployed to ${[...new Set(proof.deployments.map((d) => d.name))].join(', ')}` : ''}${proof.verified.length ? `, verified in pipeline ${proof.verified.map((v) => v.pipeline).join(', ')}` : ''}`;
 }
 
-/** The hub's finish move for an item whose every Done when line is met (VAN-3128). */
-async function finishItem(tx: Db, orgId: string, def: KindDef, s: ItemState, to: string, proof: Proof, told: Appended[], named: (x: ItemState) => ReturnType<typeof namedBy>): Promise<ItemState> {
+/** Why the hub made a move its proof did not walk: every line met finishes the work (VAN-3128), and proof passes its check (VAN-3135). */
+const FINISHED = { note: 'every line of its Done when is met', submits: true } as const;
+const PASSED = { note: 'its proof passed the check: every line of its Done when is ticked with its evidence, its commits landed, and their pipeline is green', submits: false } as const;
+
+/** The hub's own move for an item whose lines and proof say so: a finish, or a check passed. */
+async function hubMove(tx: Db, orgId: string, def: KindDef, s: ItemState, to: string, proof: Proof, told: Appended[], named: (x: ItemState) => ReturnType<typeof namedBy>, why: typeof FINISHED | typeof PASSED): Promise<ItemState> {
   const done = classOf(def, to) === 'done';
-  const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: 'every line of its Done when is met', ...(proof.at ? { proven: proof.at } : {}), submits: { userId: null, agentId: null }, ...(done ? { grade: 'attested' as const } : {}) } as const;
-  const after = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to}: every line of its Done when is met`, named });
+  const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: why.note, ...(proof.at ? { proven: proof.at } : {}), ...(why.submits ? { submits: { userId: null, agentId: null } } : {}), ...(done ? { grade: 'attested' as const } : {}) } as const;
+  const after = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to}: ${why.note}`, named });
   told.push({ before: s, after, data, actor: HUB });
   return after;
 }

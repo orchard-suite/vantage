@@ -1,4 +1,5 @@
 export * from './schema.ts';
+export * from './schema-steps.ts';
 export * from './types.ts';
 export * from './model.ts';
 export * from './diagnostics.ts';

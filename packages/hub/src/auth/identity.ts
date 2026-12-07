@@ -7,7 +7,7 @@
  * its admin.
  */
 import { queueRules } from '../jobs/rule-queue.ts';
-import { queueTaskList } from '../tracking/projects.ts';
+import { queueLists } from '../tracking/projects.ts';
 import { renameFor } from '../tracking/roster.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
@@ -249,7 +249,7 @@ async function createPersonalWorkspace(tx: Db, orgId: string, user: UserRow, log
   const id = randomId();
   await tx.query("insert into workspaces (id, org_id, kind, name, slug, owner_user_id) values ($1, $2, 'personal', $3, $4, $5)", [id, orgId, user.display_name ?? user.email ?? user.subject, s, user.id]);
   await queueRules(tx, orgId, id);
-  await queueTaskList(tx, orgId, id);
+  await queueLists(tx, orgId, id);
   log.info('identity.workspace.personal.created', { userId: user.id, workspaceId: id, slug: s });
 }
 

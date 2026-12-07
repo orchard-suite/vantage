@@ -8,6 +8,7 @@
  * per thing it is about, however often it is found.
  */
 import { jobActsFor } from '../jobs/triage.ts';
+import { stepsIn } from './steps.ts';
 import { scopeNamed } from '../scopes/repo.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -107,7 +108,8 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
       const scopeName = a.data.type === 'created' && a.after.scope ? (await scopeNamed(ctx.db, a.after.orgId, a.after.scope))?.name : undefined;
       const selfOff = (await selfApprovalOffIn(ctx.db, [a.after.workspaceId])).has(a.after.workspaceId);
       const jobs = await jobActsFor(ctx.db, def, a.after.workspaceId);
-      const notices = noticesOf({ def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', label }, askedBy, mentioned, ...(scopeName ? { scopeName } : {}), today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS, selfOff, jobs });
+      const steps = (await stepsIn(ctx.db, [a.after.workspaceId])).get(a.after.workspaceId);
+      const notices = noticesOf({ def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', label }, askedBy, mentioned, ...(scopeName ? { scopeName } : {}), today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS, selfOff, jobs, ...(steps ? { steps } : {}) });
       deliveries.push(...(await sendNotices(ctx, a.after, notices)));
     }
   } catch (err) {

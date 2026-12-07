@@ -136,17 +136,32 @@ you; these are the ones that differ:
   duplicate only for the owner (or as their agent in a session they
   started), or in a background run under a delegation that lists
   `triage`. In Shaping, draft the requirements and the design in the
-  item's body. The move into Ready is the owner's approval. In a session
-  the owner started, make it when they told you to do the work: what
-  they said in the conversation is the approval. A background run or a
-  job never makes it; stop there (VAN-2031).
+  item's body. The move into Ready approves the plan. In a session your
+  person started, make it when they told you to do the work: what they
+  said in the conversation is the approval. In a background run, make
+  it only under a standing delegation that covers the item. A job never
+  makes it. Where the space has a person approve plans, the item's next
+  turn says so; stop there (VAN-3135).
 - **Build only from Ready.** Start it (`"move": "building"`) and claim
-  it. Finish with `"move": "verifying"` and a note saying what to check.
-- **Never pass your own work.** The move out of Verifying is for a
-  checker who did not hold it before, and no agent acting for the
-  builder's person; that person may pass it themselves. As the checker, claim the item at Verifying, check
-  it, and pass it to Shipping with a note, or fail it to Building, or to
-  Shaping when the design was wrong, with what failed.
+  it. Tick every line of its Done when with its evidence as you meet it,
+  then finish with `"move": "verifying"` and a note saying what was
+  built. The hub refuses the move while a line is open, and names the
+  lines.
+- **What counts as evidence.** For logic, your word: the test you ran
+  and what it said (`"check": "bun run test cache.test.ts: 6 pass"`),
+  or the commit that does it (`"commit": "abc1234"`). For a change a
+  person sees, a picture of it. A line only a person can judge is marked
+  `(person)`; it waits on them and never holds back your ask.
+- **Proof passes the check.** By default nobody presses it: once every
+  line is ticked, your commits landed, and their pipeline is green, the
+  hub moves the item to Shipping with a note. A space or a kind may set
+  the check to a second agent or a person instead
+  (`guide#who-does-each-step`); the space's outline says which.
+- **Never pass your own work.** Where a second agent checks, it is one
+  that never held the item, even if it acts for the same person. As
+  that checker, claim the item at Verifying, check it, and pass it to
+  Shipping with a note, or fail it to Building, or to Shaping when the
+  design was wrong, with what failed.
 - **Shipping, Releasing, and Done move by proof.** Land, and the hub
   moves the item on the release and the deploy. Never type those moves.
 - **There is no waiting state.** `ask` is refused on the base; put the
@@ -219,8 +234,9 @@ you; these are the ones that differ:
 - The bullets under the item's `## Done when` are its criteria
   (`SW-12#criteria`). Tick each as you meet it, with one piece of
   evidence: `{"item": "SW-12", "tick": {"criterion": 2, "commit":
-  "abc1234"}}`, or `check`, or `note`. A pass with one still open needs a
-  note that says why. A line marked `(live)` needs a check against the
+  "abc1234"}}`, or `check`, or `note`. Every line is ticked, or marked
+  `(person)`, before you ask for a check; a pass with one still open
+  needs a note that says why. A line marked `(live)` needs a check against the
   running system: run it yourself and tick it with `check`. A line marked
   `(person)` is a person's alone; you cannot tick it. Write `(person)`
   only when no check can show the line.

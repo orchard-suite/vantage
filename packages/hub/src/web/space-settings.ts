@@ -2,7 +2,8 @@
  * A space's settings at /settings/spaces/:slug, under the one Settings nav
  * (VAN-5017): its name and where it sits, its members (authors only, as in
  * the API), its kinds of work, its connectors and publications, its
- * journal, who rules its records (VAN-2017), its source and access, and
+ * journal, who does each step of its work (VAN-3135), who rules its
+ * records (VAN-2017), its source and access, and
  * its activity. Its owner reaches it from Spaces you own; anyone who may
  * open the space may read it, and the old workspace tabs send here. A
  * restricted area keeps only its name and place, its journal, and its
@@ -19,6 +20,20 @@ import { authorityModel, type AuthorityModel } from './authority.ts';
 import { spaceName } from './library.ts';
 import { activityLines, connectorCards, journalModel, membersModel, publicationLines, type ActivityLine, type ConnectorCard, type JournalModel, type KindSetup, type MembersModel, type PublicationLine } from './space-settings-parts.ts';
 import { generalModel, spaceNotifyModel, type GeneralModel, type ScopeChoice, type SpaceNotifyModel } from './space-settings-general.ts';
+import type { StepLevels } from '@vantage/model';
+
+/**
+ * Who does each step of the space's work (VAN-3134, VAN-3135), read as one
+ * kind of setting: triage by its installed agent or a person, the plan
+ * approved by the agent or a person, built work checked by proof, a second
+ * agent, or a person. Only its owner and org admins change plan and check;
+ * triage changes by installing the triage job.
+ */
+export interface StepsModel {
+  readonly owner: boolean;
+  readonly triage: 'agent' | 'person';
+  readonly levels: StepLevels;
+}
 
 export interface SpaceSettingsModel {
   readonly slug: string;
@@ -36,6 +51,7 @@ export interface SpaceSettingsModel {
   readonly publications?: { readonly approval: boolean; readonly lines: readonly PublicationLine[] };
   readonly notify?: SpaceNotifyModel;
   readonly journal?: JournalModel;
+  readonly steps?: StepsModel;
   readonly authority?: AuthorityModel;
   readonly access?: AccessModel;
   readonly activity: readonly ActivityLine[];
@@ -63,12 +79,17 @@ export interface SpaceSettingsData {
   readonly ownerPerson?: { readonly name: string; readonly email: string | null };
   readonly scopes: readonly ScopeChoice[];
   readonly guestLinks: boolean;
+  /** Whether a triage job is installed and on in the space (VAN-3134). */
+  readonly triage: boolean;
+  /** The level each step stands at in the space (VAN-3135). */
+  readonly levels: StepLevels;
 }
 
 const SECTIONS: readonly SettingsSection[] = [
   { label: 'General', id: 'sp-general' },
   { label: 'Members', id: 'sp-members' },
   { label: 'Kinds of work', id: 'sp-kinds' },
+  { label: 'Who does each step', id: 'sp-steps' },
   { label: 'Connectors', id: 'sp-connectors' },
   { label: 'Publications', id: 'sp-pubs' },
   { label: 'Notifications', id: 'sp-notify' },
@@ -84,6 +105,7 @@ export function spaceSections(m: SpaceSettingsModel): SettingsSection[] {
     'sp-general': true,
     'sp-members': m.members !== undefined,
     'sp-kinds': m.kinds !== undefined,
+    'sp-steps': m.steps !== undefined,
     'sp-connectors': m.connectors !== undefined,
     'sp-pubs': m.publications !== undefined,
     'sp-notify': m.notify !== undefined,
@@ -115,6 +137,7 @@ export function spaceSettingsModel(d: SpaceSettingsData, now = Date.now()): Spac
       ? {}
       : {
           kinds: { add: ws.role === 'author', list: d.setup },
+          steps: { owner, triage: d.triage ? 'agent' : 'person', levels: d.levels },
           connectors: { approval: d.connectorApproval, cards: connectorCards(ws, d.sources, d.connectorApproval, now) },
           publications: { approval: d.approvalRequired, lines: publicationLines(ws, d.publications, d.approvalRequired, now) },
           notify: spaceNotifyModel(ws),

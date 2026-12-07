@@ -142,8 +142,9 @@ describe('standing delegations', () => {
     expect((await refusal(move(t.ctx, job, 'SF-1', { to: 'shaping' }, 'm1'))).message).toContain('does not let you triage');
     await grantStanding(t.ctx, ada.principal, { agent: row.id, scope: 'payments', policy: ['triage'], ends: nextYear });
     expect((await move(t.ctx, job, 'SF-1', { to: 'shaping' }, 'm2')).line).toContain('SF-1 moved triage → shaping');
-    // Ready is the owner's approval, and a background run never makes it (VAN-2031).
-    expect((await refusal(move(t.ctx, job, 'SF-1', { to: 'ready' }, 'm3'))).message).toContain('a background run never approves SF-1');
+    // The plan is approved by the agent its owner handed the work, under the standing delegation (VAN-3135).
+    await put(t.ctx, ada.principal, { item: 'SF-1', labels: { size: 'small' }, body: '## Done when\n\n- The payouts settle.\n' }, 'p3');
+    expect((await move(t.ctx, job, 'SF-1', { to: 'ready' }, 'm3')).line).toContain('SF-1 moved shaping → ready');
     // Ada's delegation gives the agent nothing of an item another person owns.
     expect((await refusal(move(t.ctx, job, 'SF-2', { to: 'shaping' }, 'm4'))).message).toContain('accept is for owner');
   });

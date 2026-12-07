@@ -6,7 +6,7 @@
  */
 import type { LifecycleMove } from '@vantage/model';
 import { parseCarrierTarget, parseReleaseTarget } from '../tracking/commit-target.ts';
-import { approvalBar, mayMake, type Caller, type Members } from '../tracking/gate.ts';
+import { approvalBar, mayMake, shapedMoves, type Caller, type Members } from '../tracking/gate.ts';
 import type { KindDef } from '../tracking/kinds.ts';
 import type { ItemState } from '../tracking/state.ts';
 
@@ -41,7 +41,7 @@ export interface Barred {
 /** Approvals out of where the item stands that the reader's role would let them make, but VAN-2031 does not. */
 export function barredApprovals(def: KindDef, item: ItemState, caller: Caller, members: Members): Barred[] {
   const out: Barred[] = [];
-  for (const m of def.moves.filter((x: LifecycleMove) => x.from === item.state && x.approval)) {
+  for (const m of shapedMoves(def, caller).filter((x: LifecycleMove) => x.from === item.state && x.approval)) {
     const why = approvalBar(m, item, caller);
     if (!why) continue;
     // Only a move the reader's role would open otherwise: say nothing of moves that were never theirs.

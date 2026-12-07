@@ -28,15 +28,16 @@ export function waitingState(def: KindDef): string | undefined {
 /**
  * The move that says an item's work is done, from a state (VAN-3128): the
  * kind's report done move, a finish into a done state, or the move that
- * asks for an independent check. Never a proof move, and never one only a
- * person given a role other than the worker's may make.
+ * asks for an independent check. Never a proof move, never the check, and
+ * never one only a person given a role other than the worker's may make.
  */
 export function finishMove(def: KindDef, from: string): KindDef['moves'][number] | undefined {
   return def.moves.find((m) => {
-    if (m.from !== from || (m.who ?? []).includes('proof')) return false;
+    // Never the check itself: proof passes it where its space says, and a checker elsewhere (VAN-3135).
+    if (m.from !== from || (m.who ?? []).includes('proof') || m.independent || m.step === 'check') return false;
     if (attests(def, m)) return true;
     if (!(m.who ?? ['author']).some((w) => w === 'holder' || w === 'author')) return false;
-    return classOf(def, m.to) === 'done' || def.moves.some((x) => x.from === m.to && x.independent);
+    return classOf(def, m.to) === 'done' || def.moves.some((x) => x.from === m.to && (x.independent || x.step === 'check'));
   });
 }
 

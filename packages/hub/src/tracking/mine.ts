@@ -7,6 +7,7 @@
  * and answers its total beside a page of rows.
  */
 import { jobActsIn } from '../jobs/triage.ts';
+import { stepsIn } from './steps.ts';
 import type { Elsewhere } from '../catalog/ask.ts';
 import { waitingElsewhere } from '../catalog/waits.ts';
 import type { AppContext } from '../context.ts';
@@ -76,13 +77,14 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
   const states = await statesByIds(ctx.dbRead, ids.map((r) => r.id));
   const selfOff = await selfApprovalOffIn(ctx.dbRead, states.map((s) => s.workspaceId));
   const jobs = await jobActsIn(ctx.dbRead, states.map((s) => s.workspaceId));
+  const steps = await stepsIn(ctx.dbRead, states.map((s) => s.workspaceId));
   for (const item of states) {
     if (!kinds.has(item.kindId)) {
       const kind = await kindById(ctx.dbRead, item.kindId);
       kinds.set(item.kindId, kind ? { kind, members: await membersOf(ctx.dbRead, p.orgId, kind.definition) } : undefined);
     }
     const k = kinds.get(item.kindId);
-    const labels = k ? waitsOn(k.kind.definition, item, p, k.members, selfOff.has(item.workspaceId), jobs.get(item.workspaceId)) : [];
+    const labels = k ? waitsOn(k.kind.definition, item, p, k.members, selfOff.has(item.workspaceId), jobs.get(item.workspaceId), steps.get(item.workspaceId)) : [];
     // Triage is an agent's job (VAN-3134): an item that waits on triage in a kind that names no job waits on no person (VANR-392).
     if (!labels.length || (k && awaitsTriage(k.kind.definition, item.state))) continue;
     if (k && isInsight(k.kind.definition) && isStaleCard(item.labels)) {

@@ -15,7 +15,7 @@ import { workspaceRole } from '../authz.ts';
 import { randomId } from '../crypto.ts';
 import { badRequest } from '../http.ts';
 import type { Logger } from '../log.ts';
-import { classOf, isShipped, jobOf, kindByPrefix, kindOf, prefixTaken, type KindDef, type KindRow } from './kinds.ts';
+import { classOf, isShipped, jobOf, kindByPrefix, kindOf, prefixTaken, shippedDef, type KindDef, type KindRow } from './kinds.ts';
 import { ONE_PER_SPACE } from './kind-words.ts';
 import { renameKinds } from './roster.ts';
 import { openDoor } from '../filers.ts';
@@ -136,32 +136,69 @@ export async function reclass(tx: Db, orgId: string, kind: Pick<KindRow, 'id'>, 
  */
 async function relayDependents(tx: Db, orgId: string, base: Pick<KindRow, 'prefix' | 'definition'>, problems: string[], actor: Actor, versionId: string, depth = 0): Promise<void> {
   if (depth >= CHAIN_MAX) return;
-  for (const d of await dependentsOf(tx, orgId, base.prefix)) {
-    let def: KindDef;
-    try {
-      const doc = parseDocumentText(d.yaml, 'kind.vantage.yaml').document;
-      const laid = doc ? kindOf(doc, base.definition) : undefined;
-      if (!laid) continue;
-      def = laid;
-    } catch (err) {
-      problems.push(`kind ${d.prefix}: ${(err as Error).message}`);
-      continue;
-    }
-    // A kind that follows its base's lifecycle moves with the base's restate map.
-    const follows = !(d.definition.drawnIn.shipped === undefined && d.definition.drawnIn.kind === undefined);
-    const restate = def.restate ?? (follows ? (base.definition.restate ?? {}) : {});
-    // Its labels come from its base, so a label the base takes off moves by the base's relabel map unless it names its own.
-    const relabel = def.relabel ?? base.definition.relabel ?? {};
-    problems.push(...(await stranded(tx, d, def, restate)), ...(await strandedLabels(tx, d, def, relabel)));
-    if (!problems.length) {
-      await restateItems(tx, orgId, d, def, restate, actor, versionId);
-      await relabelItems(tx, orgId, d, def, relabel, actor, versionId);
-    }
-    if (canonical(def) === canonical(d.definition)) continue;
-    await tx.query('update item_kinds set definition = $2, updated_at = now() where id = $1', [d.id, JSON.stringify(def)]);
-    if (JSON.stringify(d.definition.roles) !== JSON.stringify(def.roles) || JSON.stringify(d.definition.moves) !== JSON.stringify(def.moves)) await renameKinds(tx, orgId, [d.id]);
-    await relayDependents(tx, orgId, { prefix: d.prefix, definition: def }, problems, actor, versionId, depth + 1);
+  for (const d of await dependentsOf(tx, orgId, base.prefix)) await relayOne(tx, orgId, base, d, problems, actor, versionId, depth);
+}
+
+/** Lays one kind over its base again, and the kinds built on it; what that would strand goes into `problems`. Answers whether its definition changed. */
+async function relayOne(tx: Db, orgId: string, base: Pick<KindRow, 'prefix' | 'definition'>, d: KindRow & { yaml: string }, problems: string[], actor: Actor, versionId: string, depth: number): Promise<boolean> {
+  let def: KindDef;
+  try {
+    const doc = parseDocumentText(d.yaml, 'kind.vantage.yaml').document;
+    const laid = doc ? kindOf(doc, base.definition) : undefined;
+    if (!laid) return false;
+    def = laid;
+  } catch (err) {
+    problems.push(`kind ${d.prefix}: ${(err as Error).message}`);
+    return false;
   }
+  // A kind that follows its base's lifecycle moves with the base's restate map.
+  const follows = !(d.definition.drawnIn.shipped === undefined && d.definition.drawnIn.kind === undefined);
+  const restate = def.restate ?? (follows ? (base.definition.restate ?? {}) : {});
+  // Its labels come from its base, so a label the base takes off moves by the base's relabel map unless it names its own.
+  const relabel = def.relabel ?? base.definition.relabel ?? {};
+  problems.push(...(await stranded(tx, d, def, restate)), ...(await strandedLabels(tx, d, def, relabel)));
+  if (!problems.length) {
+    await restateItems(tx, orgId, d, def, restate, actor, versionId);
+    await relabelItems(tx, orgId, d, def, relabel, actor, versionId);
+  }
+  if (canonical(def) === canonical(d.definition)) return false;
+  await tx.query('update item_kinds set definition = $2, updated_at = now() where id = $1', [d.id, JSON.stringify(def)]);
+  if (JSON.stringify(d.definition.roles) !== JSON.stringify(def.roles) || JSON.stringify(d.definition.moves) !== JSON.stringify(def.moves)) await renameKinds(tx, orgId, [d.id]);
+  await relayDependents(tx, orgId, { prefix: d.prefix, definition: def }, problems, actor, versionId, depth + 1);
+  return true;
+}
+
+/**
+ * Lays every kind built on a shipped kind over the shipped kind this
+ * release carries, and the kinds built on those (VAN-3135): a release that
+ * changes a base reshapes every kind on it at once, as a save of a base
+ * kind reaches the kinds built on it. The worker runs it as it starts.
+ * Each kind goes in a transaction of its own, so one that the change would
+ * break keeps its definition, and its problem is logged, never the rest.
+ * Answers how many kinds changed.
+ */
+export async function relayShipped(db: Db, log: Logger): Promise<number> {
+  let changed = 0;
+  for (const base of BASE_KINDS) {
+    const shipped = { prefix: base, definition: shippedDef(base) };
+    const ids = await db.query<{ id: string }>("select id from item_kinds where definition ->> 'base' = $1 order by org_id, prefix", [base]);
+    for (const { id } of ids) {
+      const problems: string[] = [];
+      try {
+        const did = await db.transaction(async (tx) => {
+          const d = await maybe<KindRow & { yaml: string; version_id: string }>(tx, 'select k.*, v.yaml, v.id as version_id from item_kinds k join documents d on d.id = k.document_id join versions v on v.id = d.head_version_id where k.id = $1', [id]);
+          if (!d) return false;
+          const moved = await relayOne(tx, d.org_id, shipped, d, problems, HUB, d.version_id, 0);
+          if (problems.length) throw new Error(problems.join('; '));
+          return moved;
+        });
+        if (did) changed++;
+      } catch (err) {
+        log.warn('kinds.shipped-relay.failed', { kindId: id, base, error: err as Error });
+      }
+    }
+  }
+  return changed;
 }
 
 /**

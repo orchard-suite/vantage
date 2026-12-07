@@ -79,6 +79,8 @@ describe('what an act on a card will cause', () => {
 
   test("a check's acts each say what the item becomes, who works next, and whether it comes back to the reader (VANR-392)", async () => {
     const s = await seeded();
+    // A space whose built work a person checks (VAN-3135): by default proof does, and no person acts at the check.
+    await s.t.ctx.db.query(`update workspaces set settings = settings || '{"steps":{"check":"person"}}'::jsonb where id = (select workspace_id from item_kinds where prefix = 'SB')`);
     await put(s.t.ctx, s.ada.principal, { kind: 'SB', title: 'Settle the pile', owner: 'me' }, 'p1');
     const f = await s.found('SB-1');
     const line = async (to: string) => (await outcomeOf(s.t.ctx, f, { type: 'moved', to }, 'note')).before;

@@ -15,6 +15,7 @@ import { maybe } from '../db/db.ts';
 import { badRequest } from '../http.ts';
 import { LINK_RELS } from './state.ts';
 import { ONE_PER_SPACE } from './kind-words.ts';
+import { laySteps, type SomeLevels } from './steps.ts';
 
 /** A kind as the hub enforces it: the kind block with its base laid under it and its lifecycle read out of the view. */
 export interface KindDef {
@@ -43,6 +44,8 @@ export interface KindDef {
   readonly relabel?: Readonly<Record<string, string>>;
   /** A goal kind's own settings (VAN-3108), laid over its base's; the hub's defaults fill what neither names. */
   readonly goals?: GoalKindSettings;
+  /** Who does each step of its work (VAN-3135), at the stricter of its own and its base's levels; the space's setting lays over it the same way. */
+  readonly steps?: SomeLevels;
 }
 
 /** What a goal kind may tailor (VAN-3108): its review categories, whether personal goals roll up into it, and its review months. */
@@ -148,6 +151,8 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
   const staleDays = k.stale_days ?? base?.staleDays;
   if (k.goals && root !== 'goal') throw badRequest(`kind ${k.prefix} has a goals block, which only a kind built on goal takes (guide#goals)`);
   const goals = layGoals(base?.goals, k.goals);
+  // A kind may turn a step up from its base's level, never down (VAN-3135).
+  const steps = laySteps(base?.steps, k.steps);
   const def: KindDef = {
     prefix: k.prefix,
     name: k.name,
@@ -165,6 +170,7 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
     ...(k.restate && Object.keys(k.restate).length ? { restate: k.restate } : {}),
     ...(k.relabel && Object.keys(k.relabel).length ? { relabel: k.relabel } : {}),
     ...(goals ? { goals } : {}),
+    ...(steps ? { steps } : {}),
   };
   checkKind(def);
   // A kind that draws its own lifecycle over a binding one keeps what binds it.
@@ -186,14 +192,14 @@ function layGoals(base: GoalKindSettings | undefined, own: NonNullable<Document[
 }
 
 /** What a move keeps from its gate: an approval, people only, an independent review, and proof. */
-const GATES = ['approval', 'people', 'independent', 'proof'] as const;
+const GATES = ['approval', 'people', 'independent', 'proof', 'plan', 'check'] as const;
 type Gate = (typeof GATES)[number];
 
 function gatesOf(m: LifecycleMove): Gate[] {
-  return GATES.filter((g) => (g === 'proof' ? (m.who ?? []).includes('proof') : !!m[g]));
+  return GATES.filter((g) => (g === 'proof' ? (m.who ?? []).includes('proof') : g === 'plan' || g === 'check' ? m.step === g : !!m[g]));
 }
 
-const gateWords: Record<Gate, string> = { approval: 'approval: true', people: 'people: true', independent: 'independent: true', proof: 'who: [proof]' };
+const gateWords: Record<Gate, string> = { approval: 'approval: true', people: 'people: true', independent: 'independent: true', proof: 'who: [proof]', plan: 'step: plan', check: 'step: check' };
 
 /**
  * Whether a kind keeps the binding lifecycle it builds on (VAN-3071). It

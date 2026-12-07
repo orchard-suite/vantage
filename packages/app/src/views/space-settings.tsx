@@ -297,6 +297,42 @@ function JournalSec({ slug, j }: { readonly slug: string; readonly j: NonNullabl
   );
 }
 
+const PLAN_LEVELS = [
+  { label: 'The agent', value: 'agent' },
+  { label: 'A person', value: 'person' },
+] as const;
+const CHECK_LEVELS = [
+  { label: 'Proof', value: 'proof' },
+  { label: 'A second agent', value: 'agent' },
+  { label: 'A person', value: 'person' },
+] as const;
+
+/** Who does each step of the space's work (VAN-3134, VAN-3135): triage, the plan, and the check read as one kind of setting. */
+function StepsSec({ slug, s }: { readonly slug: string; readonly s: NonNullable<Space['steps']> }) {
+  const { call } = useCall();
+  const set = (step: 'plan' | 'check', v: string) => void call('PATCH', spaceApi(slug), { settings: { steps: { ...s.levels, [step]: v } } }, { then: { say: 'Saved.' } });
+  const pick = (step: 'plan' | 'check', levels: readonly { readonly label: string; readonly value: string }[], label: string) =>
+    s.owner ? (
+      <Segmented label={label} options={levels.map((l) => ({ label: l.label, value: l.value, pressed: s.levels[step] === l.value }))} onPick={(v) => set(step, v)} />
+    ) : (
+      <span className="pill">{levels.find((l) => l.value === s.levels[step])?.label}</span>
+    );
+  const only = s.owner ? '' : ' Only the owner and org admins change this.';
+  return (
+    <Sec id="sp-steps" title="Who does each step" lead="An agent does each step unless you turn one up here. A work type may turn a step up too.">
+      <Row label="Triage" small={s.triage === 'agent' ? 'The triage agent installed here sorts each new request.' : 'A person sorts each new request. Install the triage job to hand it to an agent.'}>
+        <span className="pill">{s.triage === 'agent' ? 'The agent' : 'A person'}</span>
+      </Row>
+      <Row label="Plan approved by" small={`The agent approves a plan for its person, in their session or under a standing delegation. Pick a person to make someone press approve.${only}`}>
+        {pick('plan', PLAN_LEVELS, 'Plan approved by')}
+      </Row>
+      <Row label="Built work checked by" small={`Proof passes work once every line is ticked with its evidence, the commits landed, and the pipeline is green. A second agent that never held it, or a person, adds a check.${only}`}>
+        {pick('check', CHECK_LEVELS, 'Built work checked by')}
+      </Row>
+    </Sec>
+  );
+}
+
 function AccessSec({ a }: { readonly a: NonNullable<Space['access']> }) {
   const s = a.source;
   return (
@@ -417,6 +453,7 @@ export function SpaceSettingsView({ view: m }: { readonly view: Space }) {
       <General m={m} />
       {m.members ? <MembersSec slug={m.slug} m={m.members} /> : null}
       {m.kinds ? <KindsSec slug={m.slug} k={m.kinds} /> : null}
+      {m.steps ? <StepsSec slug={m.slug} s={m.steps} /> : null}
       {m.connectors ? <ConnectorsSec c={m.connectors} /> : null}
       {m.publications ? <PublicationsSec p={m.publications} /> : null}
       {m.notify ? <NotifySec slug={m.slug} n={m.notify} /> : null}

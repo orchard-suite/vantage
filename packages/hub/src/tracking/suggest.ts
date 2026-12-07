@@ -19,7 +19,7 @@ import { badRequest } from '../http.ts';
 import { personLabels } from '../auth/people.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { findItem, requireAuthor } from './access.ts';
-import { jobHere, membersOf, namedBy } from './gate.ts';
+import { jobHere, membersOf, namedBy, shapedMoves } from './gate.ts';
 import { checkScope, ownerOf } from './owner.ts';
 import type { ItemState, LabelValue } from './state.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
@@ -101,7 +101,7 @@ export async function suggest(ctx: AppContext, p: Principal, ref: string, input:
   requireAuthor(f);
   const def = f.kind.definition;
   const s = f.item;
-  const here = def.moves.filter((m) => m.from === s.state && jobHere(m, f.caller));
+  const here = shapedMoves(def, f.caller).filter((m) => m.from === s.state && jobHere(m, f.caller));
   const move = here.find((m) => m.label === input.move || m.to === input.move);
   const open = here.map((m) => m.label ?? m.to);
   if (!move) throw badRequest(`${s.key} has no move ${input.move} from ${s.state}; from there: ${open.join(', ') || 'none'}`);

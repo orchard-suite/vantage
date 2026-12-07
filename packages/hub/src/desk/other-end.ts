@@ -13,7 +13,7 @@ import { maybe } from '../db/db.ts';
 import { agentLabels } from '../auth/agents.ts';
 import type { Found } from '../tracking/access.ts';
 import { classOf, stateOf, type KindDef } from '../tracking/kinds.ts';
-import { checkMove, mayMake, type Caller, type Members } from '../tracking/gate.ts';
+import { checkMove, mayMake, shapedMoves, type Caller, type Members } from '../tracking/gate.ts';
 import type { Ground } from '../tracking/ground.ts';
 import { working, type ItemState, type ReleaseHow } from '../tracking/state.ts';
 import { liveRoutines, type Routine } from '../tracking/routine.ts';
@@ -142,7 +142,7 @@ export async function outcomeOf(ctx: AppContext, f: Found, e: ActEffect, what: '
   // A move says what the item becomes, who works next, and whether it comes back to the reader (VANR-392).
   const s = f.item;
   const def = f.kind.definition;
-  const ahead = aheadOf(def, e.to, (role) => (role === 'owner' && isOwner(s.owner, f.caller)) || (role === 'asker' && s.askerId === f.caller.userId));
+  const ahead = aheadOf({ ...def, moves: shapedMoves(def, f.caller) }, e.to, (role) => (role === 'owner' && isOwner(s.owner, f.caller)) || (role === 'asker' && s.askerId === f.caller.userId));
   const who = ahead.kind === 'proof' && o.reach !== 'run' ? [] : [o.before];
   return { ...o, before: [becomes(def, s.key, e.to), ...who, aheadLine(def, s.key, ahead)].join(' ') };
 }
@@ -190,7 +190,7 @@ export async function partsOutcome(ctx: AppContext, f: Found): Promise<string> {
  */
 export function closedMoves(def: KindDef, item: ItemState, caller: Caller, members: Members, ground: Ground): Closed[] {
   const out: Closed[] = [];
-  for (const m of def.moves.filter((x) => x.from === item.state)) {
+  for (const m of shapedMoves(def, caller).filter((x) => x.from === item.state)) {
     if (!mayMake({ ...m, approval: false }, item, caller, members)) continue;
     const gate = checkMove(def, item, m.to, caller, members, { note: 'a note', ground });
     if (!gate.ok) out.push({ label: m.label ?? `to ${m.to}`, why: gate.reason });

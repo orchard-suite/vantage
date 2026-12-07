@@ -50,8 +50,8 @@ describe("a space's pages", () => {
   test('every count of a space comes from one place, so the panel and the pages agree', async () => {
     const records = (await pageModel(t, '/w/beacon/records', ada.headers, 'records')).view.list!;
     const panel = (await frameOf(t, ada.headers)).shell.spaces['beacon']!;
-    // Its own kind, and the Tasks list the hub gave it (VAN-3133).
-    expect(panel.kinds.map((k) => [k.prefix, k.count])).toEqual([['BCN', 3], ['BEACT', 0]]);
+    // Its own kind, and the Tasks and Work lists the hub gave it (VAN-3133, VAN-3135).
+    expect(panel.kinds.map((k) => [k.prefix, k.count])).toEqual([['BCN', 3], ['BEACT', 0], ['BEACW', 0]]);
     expect(panel.registries.map((r) => [r.prefix, r.count])).toEqual([['BEA', 3]]);
     expect(records.count).toBe('3 records in 2 categories');
     const room = (await pageModel(t, '/w/beacon', ada.headers, 'room')).view.room;
