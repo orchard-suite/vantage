@@ -60,6 +60,8 @@ export interface Principal {
   readonly conversation?: string;
   /** The run the call belongs to, as the caller sent it in the run header (RUN_HEADER in @vantage/mcp): one working session of one agent. */
   readonly run?: string;
+  /** The MCP session the hub's door named this connection with (mcp/index.ts), which the client sends back on every call: the run when the caller names none (VAN-2009). Never a job's run, since the hub, not a job, named it. */
+  readonly session?: string;
   /** A background run, as the caller sent it in the run kind header (RUN_KIND_HEADER in @vantage/mcp): a standing delegation's or a routine's (VAN-2018). Absent for a session a person started. */
   readonly background?: { readonly kind: 'delegation' | 'routine'; readonly ref: string };
   /** An org admin's call that asks for restricted workspaces on purpose (VAN-2023): estate reach includes them, read only, and each read is audited. */
@@ -94,8 +96,8 @@ export function describe(p: Principal): string {
  * none, its agent; with no agent either, the person. A claim belongs to one
  * run, so two runs for one person never both hold an item.
  */
-export function runOf(p: Pick<Principal, 'run' | 'agent' | 'userId'>): string {
-  return p.run ?? (p.agent ? `agent:${p.agent.id}` : `user:${p.userId}`);
+export function runOf(p: Pick<Principal, 'run' | 'session' | 'agent' | 'userId'>): string {
+  return p.run ?? p.session ?? (p.agent ? `agent:${p.agent.id}` : `user:${p.userId}`);
 }
 
 /** Whether an agent makes the call: its token names one, or it came through the agent door with a token an issuer signed. */

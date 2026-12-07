@@ -16,6 +16,9 @@ import { Hono } from 'hono';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
+import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
+import { randomUUID } from 'node:crypto';
+import { MCP_SESSION_HEADER } from '../auth/authenticate.ts';
 import { agentInstructions, CORE, createFront, inProcess, registerLocalTools, type CallMeasure, type FrontOptions, type LocalEngine } from '@vantage/mcp';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
@@ -129,11 +132,25 @@ export function mcpRoutes(ctx: AppContext): Hono<HubEnv> {
     const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
     await door.server.connect(transport);
     try {
-      return await transport.handleRequest(c.req.raw);
+      const body: unknown = await c.req.raw.clone().json().catch(() => undefined);
+      const res = await transport.handleRequest(c.req.raw, body === undefined ? undefined : { parsedBody: body });
+      return isInitializeRequest(body) && res.ok ? sessionNamed(res, p.run ?? p.session ?? `mcp:${randomUUID()}`) : res;
     } finally {
       await door.server.close().catch(() => undefined);
       await door.close();
     }
   });
   return app;
+}
+
+/**
+ * The door keeps no session, yet it names each connection as it starts: the
+ * client sends the name back on every call, and the hub takes it as the
+ * call's run when no run header names one (VAN-2009). A run header the
+ * client sent is the name, so both say the same run.
+ */
+function sessionNamed(res: Response, run: string): Response {
+  const headers = new Headers(res.headers);
+  headers.set(MCP_SESSION_HEADER, run);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }

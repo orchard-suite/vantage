@@ -3276,7 +3276,8 @@ note you may change has Edit or retract under it.
   laptop-1 for ada@example.com`, and you can do what your person can.
   A claim belongs to your run: on a laptop, the bridge's session, named
   by your runtime's own session id when it has one; over HTTP, the
-  `X-Vantage-Run` header you send with each call; with none, your agent. Another run is refused the item while your claim lives,
+  `X-Vantage-Run` header you send with each call, else the MCP session
+  the hub names your connection with; with neither, your agent. Another run is refused the item while your claim lives,
   even a run for the same person, and only your run renews or finishes
   it. A move that says `people: true` is refused to you: ask your person
   to make it.
@@ -3316,7 +3317,8 @@ note you may change has Edit or retract under it.
 ### Runs
 
 A run is one working session of one agent: on a laptop the bridge's
-session, over HTTP the `X-Vantage-Run` header. Every item event an agent
+session, over HTTP the `X-Vantage-Run` header, else the MCP session the
+hub's door names each connection with as it starts. Every item event an agent
 makes names its run; a person's own act names none. So a session's work
 reads as that session, never as the person, and two sessions read as two
 runs.

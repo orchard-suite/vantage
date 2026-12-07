@@ -2841,8 +2841,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   makes the item wait for a person (VAN-3010). Every event records the
   agent beside the person, and history reads "the agent for the person".
   A claim belongs to one run, named by the run header the bridge sends
-  (one per session); with none, the agent is the run, and with no agent,
-  the person. A second run is refused while a claim lives, even for the
+  (one per session), else by the MCP session the hub's door names each
+  HTTP connection with, which the client sends back on every call; with
+  neither, the agent is the run, and with no agent, the person. A second run is refused while a claim lives, even for the
   same person. A move that says `people: true` is refused to an agent
   (VAN-2009). The audit log does the same for every write: each row
   names the caller's agent, its run, and a background run's kind, read
