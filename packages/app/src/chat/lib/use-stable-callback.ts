@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/hooks/useStableCallback.ts@9133a6ed9d5a6e6481f7f9ede2f1505c2a3272b6
+// upstream: t3code apps/web/src/hooks/useStableCallback.ts@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 import { useInsertionEffect, useRef, useState } from "react";
 
 /** Call only from handlers and effects; render sees the previous commit's fn. */

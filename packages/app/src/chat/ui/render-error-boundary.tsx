@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/components/RenderErrorBoundary.tsx@67bcb9f534a8b47e70216b15a085c615296f94b3
+// upstream: t3code apps/web/src/components/RenderErrorBoundary.tsx@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 import { Component, type ReactNode } from "react";
 
 interface RenderErrorBoundaryProps {

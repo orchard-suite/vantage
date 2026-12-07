@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/components/chat/markdownHast.logic.ts@67bcb9f534a8b47e70216b15a085c615296f94b3
+// upstream: t3code apps/web/src/components/chat/markdownHast.logic.ts@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 export function plainHastText(node: unknown): string | null {
   if (!node || typeof node !== "object" || !("children" in node) || !Array.isArray(node.children)) {
     return null;

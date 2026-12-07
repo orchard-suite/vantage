@@ -1,4 +1,4 @@
-// upstream: t3code markdown.media@67bcb9f534a8b47e70216b15a085c615296f94b3
+// upstream: t3code markdown.media@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 /**
  * A picture, a video, or a sound in an answer. One the hub serves is drawn
  * in place: a picture holds its frame while it loads, a video plays with
@@ -83,7 +83,7 @@ function MarkdownPicture({ src, alt, copyMarkdown, standalone }: { readonly src:
   };
 
   if (!failed && (!standalone || loaded)) {
-    return <img ref={markLoadedIfComplete} src={src} alt={alt} data-markdown-copy={copyMarkdown} decoding="async" loading="lazy" draggable={false} className={cn('inline-block h-auto w-auto object-contain', MEDIA_BOUNDS, MEDIA_FRAME)} {...events} />;
+    return <img ref={markLoadedIfComplete} src={src} alt={alt} data-markdown-copy={copyMarkdown} decoding="async" loading="lazy" className={cn('inline-block h-auto w-auto object-contain', MEDIA_BOUNDS, MEDIA_FRAME)} {...events} />;
   }
   if (!standalone) return <MediaUnavailable kind="image" alt={alt} copyMarkdown={copyMarkdown} />;
   return (

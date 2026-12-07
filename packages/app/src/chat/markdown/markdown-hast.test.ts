@@ -1,4 +1,4 @@
-// upstream: t3code markdown.render@67bcb9f534a8b47e70216b15a085c615296f94b3
+// upstream: t3code markdown.render@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 /**
  * The engine's dialect, in the shapes an agent writes it. The cases are
  * T3 Code's engine test, kept where the dialect is ours too: this engine
@@ -53,6 +53,8 @@ describe('markdownHast', () => {
 
   test('keeps a Windows path as it is written', () => {
     expect(html(String.raw`see C:\me\.app\shot.png and D:\a*b*\[c].`)).toBe(String.raw`<p dir="ltr">see C:\me\.app\shot.png and D:\a*b*\[c].</p>`);
+    // A path can be a link's words: the path ends before the `]` that closes them.
+    expect(html(String.raw`[C:\work\page.tsx](https://example.com)`)).toBe(String.raw`<p dir="ltr"><a href="https://example.com">C:\work\page.tsx</a></p>`);
     // Emphasis around a path still closes, and a word that only ends in a colon is no path.
     expect(html(String.raw`**C:\Users\me** and note: \*kept\*`)).toBe(String.raw`<p dir="ltr"><strong>C:\Users\me</strong> and note: *kept*</p>`);
     expect(html('see https://example.com/a_b_ now')).toBe('<p dir="ltr">see <a href="https://example.com/a_b_">https://example.com/a_b_</a> now</p>');

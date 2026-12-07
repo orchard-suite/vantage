@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/components/chat/pageScrollController.ts@67bcb9f534a8b47e70216b15a085c615296f94b3
+// upstream: t3code apps/web/src/components/chat/pageScrollController.ts@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 const PAGE_SCROLL_ANIMATION_MS = 150;
 const PAGE_SCROLL_ACCELERATION_MS = 400;
 const PAGE_SCROLL_MAX_MULTIPLIER = 2;

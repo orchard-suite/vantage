@@ -1,4 +1,4 @@
-// upstream: t3code timeline.folds@67bcb9f534a8b47e70216b15a085c615296f94b3
+// upstream: t3code timeline.folds@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 /**
  * Which of a finished turn's replies stay in view when the turn folds,
  * besides its last one: the reply a question followed, and the answer a

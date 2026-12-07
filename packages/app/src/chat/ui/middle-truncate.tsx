@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/components/ui/middle-truncate.tsx@9133a6ed9d5a6e6481f7f9ede2f1505c2a3272b6
+// upstream: t3code apps/web/src/components/ui/middle-truncate.tsx@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 import { type ComponentProps, useLayoutEffect, useRef } from "react";
 
 import { observeResize } from "../lib/observe-resize.ts";

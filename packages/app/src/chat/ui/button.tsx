@@ -1,4 +1,4 @@
-// upstream: t3code kit.controls@9133a6ed9d5a6e6481f7f9ede2f1505c2a3272b6
+// upstream: t3code kit.controls@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 /**
  * The chat's button, in the sizes and kinds T3 Code's has, drawn with the
  * hub's tokens. `render` swaps the element it draws (a link, a menu

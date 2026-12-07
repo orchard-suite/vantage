@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/markdown-clipboard.ts@67bcb9f534a8b47e70216b15a085c615296f94b3
+// upstream: t3code markdown.clipboard@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 /**
  * A rendered answer, read back as the Markdown that draws it: what a copy
  * of a selection puts on the clipboard as plain text.
@@ -311,14 +311,12 @@ export function markdownAnchor(label: string, href: string, inTableCell: boolean
     href.replace(/[\\()]/g, "\\$&").replaceAll("&", "&amp;"),
     inTableCell,
   );
-  // Prose leaves `]` bare, but inside a label it would end the label. Drive paths stay literal.
+  // Prose leaves `]` bare, but inside a label it would end the label. A drive path ends before
+  // an escaped `]`; right after a bare drive (`C:]`) the escape would read as the path's slash.
   const text = outsideCode(label, (prose) =>
-    prose.replace(/\S+/g, (word) => {
-      const driveStart = driveStartOf(word);
-      return word.replace(/(?<!\\)(?:\\\\)*\]/g, (match: string, offset: number) =>
-        offset + match.length > driveStart ? match : `${match.slice(0, -1)}\\]`,
-      );
-    }),
+    prose.replace(/(?<!\\)((?:\\\\)*)\]/g, (_match: string, before: string, offset: number) =>
+      before === "" && /(?:^|\W)[A-Za-z]:$/.test(prose.slice(Math.max(0, offset - 3), offset)) ? "&#93;" : `${before}\\]`,
+    ),
   );
   return `[${text}](${destination})`;
 }

@@ -1,4 +1,4 @@
-// upstream: t3code markdown.render@67bcb9f534a8b47e70216b15a085c615296f94b3
+// upstream: t3code markdown.render@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 /**
  * An answer as formatted text. Its Markdown is read once per block and
  * kept, so a block that is finished is never read again while the rest

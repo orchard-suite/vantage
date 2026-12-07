@@ -84,6 +84,25 @@ describe('attachTimelineViewport', () => {
     viewport.dispose();
   });
 
+  test('Shift+Space pages up, and Space on a control presses it instead', () => {
+    const { timeline, viewport, navigations } = mount();
+    const link = document.createElement('a');
+    link.href = 'https://example.com';
+    const button = document.createElement('button');
+    timeline.append(link, button);
+    link.dispatchEvent(key(' ', { shiftKey: true }));
+    link.dispatchEvent(key(' '));
+    link.dispatchEvent(key('ArrowUp', { shiftKey: true }));
+    link.dispatchEvent(key(' ', { shiftKey: true, ctrlKey: true }));
+    button.dispatchEvent(key(' '));
+    button.dispatchEvent(key(' ', { shiftKey: true }));
+    expect(navigations).toEqual([
+      { source: 'key', key: ' ', direction: 'up' },
+      { source: 'key', key: ' ', direction: 'down' },
+    ]);
+    viewport.dispose();
+  });
+
   test('hears scroll keys from the page and the conversation, and leaves typing alone', () => {
     const { row, box, viewport, navigations } = mount();
     document.body.dispatchEvent(key('PageUp'));

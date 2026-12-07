@@ -1,4 +1,4 @@
-// upstream: t3code thread.view@1b9a7d73b98e4e95506904e3d893aac87656d148
+// upstream: t3code thread.view@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 /** What lies over the conversation: the button back to its end. */
 import { Button } from '../ui/button.tsx';
 import { ChevronDownIcon } from '../ui/icons.tsx';

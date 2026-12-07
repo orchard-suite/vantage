@@ -130,7 +130,15 @@ describe('the rows of a conversation', () => {
     expect(ids(rows)).toEqual(['m1', 'turn-fold:t1', 't1:0', 'a1', 't1:1']);
   });
 
-  test('a failed turn stays whole and says why under what led to it', () => {
+  test('a failed turn folds the work before its last reply, and keeps what failed after it in view', () => {
+    const bodies = [...sent('m1', 'Draw the shop'), ...tool('t1', 'c1'), text('t1', 0, 'Reading the shop.'), ...tool('t1', 'c2', true), ...ended('t1', 4_000, 'failed', 'The model did not answer.')];
+    const collapsed = rowsOf(bodies);
+    expect(ids(collapsed)).toEqual(['m1', 'turn-fold:t1', 't1:0', 'c2', 'failure:t1']);
+    expect(collapsed[1]).toMatchObject({ kind: 'turn-fold', label: 'Worked for 4s', expanded: false });
+    expect(ids(rowsOf(bodies, new Set(['t1'])))).toEqual(['m1', 'turn-fold:t1', 'c1', 't1:0', 'c2', 'failure:t1']);
+  });
+
+  test('a failed turn with nothing to fold stays whole and says why under what led to it', () => {
     const rows = rowsOf([...sent('m1', 'Draw the shop'), text('t1', 0, 'Reading the shop.'), ...tool('t1', 'c1', true), ...ended('t1', 300, 'failed', 'The model did not answer.')]);
     expect(ids(rows)).toEqual(['m1', 't1:0', 'c1', 'failure:t1']);
     expect(rows.at(-1)).toMatchObject({ kind: 'failure', text: 'The model did not answer.' });

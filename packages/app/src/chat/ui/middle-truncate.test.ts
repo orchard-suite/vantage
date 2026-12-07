@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/components/ui/middle-truncate.test.ts@9133a6ed9d5a6e6481f7f9ede2f1505c2a3272b6
+// upstream: t3code apps/web/src/components/ui/middle-truncate.test.ts@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 import { describe, expect, it } from 'bun:test';
 import { splitForMiddleTruncate } from './middle-truncate.tsx';
 

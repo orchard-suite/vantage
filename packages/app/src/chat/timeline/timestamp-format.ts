@@ -1,4 +1,4 @@
-// upstream: t3code timeline.messages@67bcb9f534a8b47e70216b15a085c615296f94b3
+// upstream: t3code timeline.messages@7c6d78336c9655ac43953bbe0d82c0fa165269a2
 /**
  * How the chat writes a time: a message's time of day, led by its day when
  * that is not today, the full date its tooltip gives, and a length of time
