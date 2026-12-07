@@ -16,13 +16,14 @@ import { body } from '../api/common.ts';
 import { createRateLimiter } from '../ratelimit.ts';
 import { setOrgSetting } from '../org-settings.ts';
 import { DEFAULT_RETENTION_DAYS, RETENTION_KEY, retentionDays } from './retention.ts';
-import { MESSAGE_MAX_CHARS, trimMessageText, SPROUT_API, SPROUT_PAGE, STREAM_EVENT, type ConversationEvent, type ConversationSummary, type PageRef, type Send } from './contract.ts';
+import { EFFORTS, MESSAGE_MAX_CHARS, trimMessageText, SPROUT_API, SPROUT_MODELS_API, SPROUT_PAGE, STREAM_EVENT, type ConversationEvent, type ConversationSummary, type Effort, type PageRef, type Send, type SproutModels } from './contract.ts';
 import { sendPage, type PageModel } from '../web/app-page.ts';
 import { sproutConfigured } from './credential.ts';
 import { knownZone } from '../prefs/model.ts';
 import { settleAct } from './acts.ts';
 import { aboutOf } from './about.ts';
 import type { SproutEngine } from './engine.ts';
+import { claudeModels, keptModels, type ListModels } from './models.ts';
 import { aheadQueued, append, createConversation, deleteConversations, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, resumeTurn, summaryOf, type Owner } from './store.ts';
 
 /** Events one read of the history sends at most before it reads again. */
@@ -45,6 +46,7 @@ export const SendSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('resume') }),
   z.object({ type: z.literal('model'), model: z.string().max(100) }),
   z.object({ type: z.literal('mode'), mode: z.enum(['default', 'plan']) }),
+  z.object({ type: z.literal('effort'), effort: z.enum(EFFORTS as [Effort, ...Effort[]]).nullable() }),
 ]) satisfies z.ZodType<Send>;
 
 const About = z.union([z.object({ item: z.string().min(1).max(100) }), z.object({ run: z.string().min(1).max(200) })]);
@@ -62,8 +64,9 @@ function owner(c: Context<HubEnv>): Owner {
   return { orgId: p.orgId, userId: p.userId };
 }
 
-export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversations: Live, lists: Live): Hono<HubEnv> {
+export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversations: Live, lists: Live, list: ListModels = claudeModels(ctx)): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
+  const models = keptModels(ctx, list);
   const sends = createRateLimiter(SEND_LIMIT.requests, SEND_LIMIT.windowMs);
   const wake = (id: string): void => void engine.wake(id).catch((err: unknown) => ctx.log.error('sprout.wake.failed', { conversationId: id, error: err }));
   const page = (conversation?: ConversationSummary): PageModel => ({
@@ -80,6 +83,12 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
   });
 
   app.get(`${SPROUT_PAGE}/:id`, async (c) => sendPage(ctx, c, page(summaryOf(await ownConversation(ctx.db, owner(c), c.req.param('id'))))));
+
+  // The models a person may pick, and the one a conversation that picked none answers with.
+  app.get(SPROUT_MODELS_API, async (c) => {
+    owner(c);
+    return c.json({ models: await models(), default: defaultModel(ctx) } satisfies SproutModels);
+  });
 
   app.get(SPROUT_API, async (c) => {
     const o = owner(c);
@@ -185,6 +194,10 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
       case 'mode':
         await append(ctx.db, row.id, [{ kind: 'mode', mode: s.mode }]);
         await engine.control(row.id, { kind: 'mode', mode: s.mode });
+        return c.json({ ok: true });
+      case 'effort':
+        await append(ctx.db, row.id, [{ kind: 'effort', effort: s.effort }]);
+        await engine.control(row.id, { kind: 'effort', effort: s.effort });
         return c.json({ ok: true });
     }
   });

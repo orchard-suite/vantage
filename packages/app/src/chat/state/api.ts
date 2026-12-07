@@ -4,7 +4,7 @@ import { send } from '../../lib/api.ts';
 
 const at = (id: string): string => `${SPROUT_API}/${encodeURIComponent(id)}`;
 
-export const startConversation = (): Promise<ConversationSummary> => send<ConversationSummary>('POST', SPROUT_API, {});
+export const startConversation = (model?: string): Promise<ConversationSummary> => send<ConversationSummary>('POST', SPROUT_API, model ? { model } : {});
 
 /** Sends on a conversation; a message answers with the id it waits under. */
 export const sendOn = (id: string, what: Send): Promise<{ readonly id?: string }> => send<{ readonly id?: string }>('POST', `${at(id)}/send`, what);

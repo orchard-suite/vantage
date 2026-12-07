@@ -13,6 +13,27 @@ export type ConversationState = 'working' | 'waiting' | 'done' | 'failed';
 /** Plan mode proposes a plan and waits; default acts. */
 export type ConversationMode = 'default' | 'plan';
 
+/** How hard the model thinks, as Claude Code names its levels; none is the model's own default. */
+export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+
+export const EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
+
+/** A model Sprout may answer with, as Claude Code lists it for the hub's credential. */
+export interface SproutModel {
+  /** What a conversation sends to pick it. */
+  readonly value: string;
+  readonly name: string;
+  readonly description: string;
+  /** The levels it thinks at; empty when it takes none. */
+  readonly efforts: readonly Effort[];
+}
+
+/** The models a person may pick, and the one a conversation that picked none answers with. */
+export interface SproutModels {
+  readonly models: readonly SproutModel[];
+  readonly default: string;
+}
+
 /** The page a person was on when they wrote, so Sprout knows it. */
 export interface PageRef {
   readonly href: string;
@@ -147,6 +168,8 @@ export type EventBody =
   | { readonly kind: 'state'; readonly state: ConversationState }
   | { readonly kind: 'model'; readonly model: string }
   | { readonly kind: 'mode'; readonly mode: ConversationMode }
+  /** The level the person picked; null goes back to the model's default. */
+  | { readonly kind: 'effort'; readonly effort: Effort | null }
   | { readonly kind: 'titled'; readonly title: string }
   /** Claude Code's guess at the person's next message, after `turn` ended well. */
   | { readonly kind: 'suggestion'; readonly turn: string; readonly text: string }
@@ -177,7 +200,8 @@ export type Send =
   /** Goes on with the conversation's last turn, which the hub cut short (`resumable`), ahead of what waits. */
   | { readonly type: 'resume' }
   | { readonly type: 'model'; readonly model: string }
-  | { readonly type: 'mode'; readonly mode: ConversationMode };
+  | { readonly type: 'mode'; readonly mode: ConversationMode }
+  | { readonly type: 'effort'; readonly effort: Effort | null };
 
 /** A conversation as its list and its header show it. */
 export interface ConversationSummary {
@@ -186,6 +210,8 @@ export interface ConversationSummary {
   readonly state: ConversationState;
   readonly model: string;
   readonly mode: ConversationMode;
+  /** The level the person picked; none is the model's default. */
+  readonly effort?: Effort;
   readonly createdAt: string;
   readonly updatedAt: string;
   /** The last event's place: a reader holding it is up to date. */
@@ -214,6 +240,9 @@ export const STREAM_EVENT = 'sprout';
 
 /** Where a conversation's parts live, from the hub's root. */
 export const SPROUT_API = '/api/sprout/conversations';
+
+/** The models a person may pick, as `SproutModels`. */
+export const SPROUT_MODELS_API = '/api/sprout/models';
 
 /** Sprout's page: the new chat at this address, and a conversation at its id under it. */
 export const SPROUT_PAGE = '/sprout';
@@ -251,6 +280,7 @@ const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'state',
   'model',
   'mode',
+  'effort',
   'titled',
   'about',
   'suggestion',
@@ -342,6 +372,8 @@ function bodyFits(o: Fields): boolean {
       return str(o, 'model');
     case 'mode':
       return o['mode'] === 'default' || o['mode'] === 'plan';
+    case 'effort':
+      return o['effort'] === null || (EFFORTS as readonly unknown[]).includes(o['effort']);
     case 'titled':
       return str(o, 'title');
     case 'suggestion':

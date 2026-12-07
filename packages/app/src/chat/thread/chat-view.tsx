@@ -12,7 +12,8 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { Answer, ConversationMode, ConversationSummary, Send } from '../../../../hub/src/sprout/contract.ts';
+import type { Answer, ConversationMode, ConversationSummary, Effort, Send, SproutModels } from '../../../../hub/src/sprout/contract.ts';
+import { readModels, useSproutModels } from '../model/use-models.ts';
 import { layoutMotion } from '../lib/layout-motion.ts';
 import { observeResize } from '../lib/observe-resize.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
@@ -45,7 +46,8 @@ import { useDraftHeroLayoutTransition } from './use-new-chat-layout-transition.t
 
 /** What the chat asks of the hub about a conversation. */
 export interface ChatApi {
-  start(): Promise<ConversationSummary>;
+  /** Starts a conversation, with the model the new chat picked, if it picked one. */
+  start(model?: string): Promise<ConversationSummary>;
   send(id: string, what: Send): Promise<{ readonly id?: string }>;
   rename(id: string, title: string): Promise<unknown>;
   remove(id: string): Promise<unknown>;
@@ -72,6 +74,8 @@ export interface ChatViewProps {
   readonly queuedEdits?: QueuedEdits;
   /** The conversations whose next message starts a fresh session. */
   readonly freshArms?: FreshSessionArms;
+  /** Reads the models a person may pick. */
+  readonly readModels?: () => Promise<SproutModels>;
 }
 
 /** The new chat's key among the conversations' ids. */
@@ -96,7 +100,7 @@ function useSameSends(next: readonly PendingSend[]): readonly PendingSend[] {
 
 const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');
 
-export function ChatView({ conversationId, summary, configured, onOpen, onNew, api = hubApi, from = conversations, drafts = composerDrafts, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms }: ChatViewProps) {
+export function ChatView({ conversationId, summary, configured, onOpen, onNew, api = hubApi, from = conversations, drafts = composerDrafts, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels }: ChatViewProps) {
   // A conversation this view started is shown at once, before the host has moved to it.
   const [promoted, setPromoted] = useState<ConversationSummary | null>(null);
   if (promoted !== null && conversationId !== null) setPromoted(null);
@@ -110,6 +114,10 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   const conversation = held?.conversation;
   // The mode the new chat's first message starts its conversation in.
   const [newMode, setNewMode] = useState<ConversationMode>('default');
+  // The model and level the new chat's first message starts its conversation with.
+  const [newModel, setNewModel] = useState('');
+  const [newEffort, setNewEffort] = useState<Effort | undefined>();
+  const modelList = useSproutModels(models);
   const [pending, setPending] = useState<readonly PendingSend[]>([]);
   const [dockedFor, setDockedFor] = useState<string | null>(null);
   const [showScrollToEnd, setShowScrollToEnd] = useState(false);
@@ -146,6 +154,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   });
   const { transitionGroupRef, composerAnchorRef, captureComposerRect } = useDraftHeroLayoutTransition(isNewChatState, motion.active, motion.durationMs);
   const mode = shown === null ? newMode : (conversation?.mode ?? known?.mode ?? 'default');
+  const model = shown === null ? newModel : (conversation?.model ?? known?.model ?? '');
+  const effort = shown === null ? newEffort : conversation ? conversation.effort : known?.effort;
   const activity = useMemo(() => threadActivitySnapshot(conversation), [conversation]);
   const title = conversation?.title || known?.title || NEW_TITLE;
   // Only a conversation with something said in it has a session to clear.
@@ -241,7 +251,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
     void (async () => {
       try {
         if (on === null) {
-          const made = await api.start();
+          const made = await api.start(newModel || undefined);
           on = made.id;
           started.current.set(made.id, made);
           // The new chat becomes this conversation in one commit, so the page never falls back to the heading.
@@ -256,6 +266,11 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
             await api.send(made.id, { type: 'mode', mode: newMode });
             setNewMode('default');
           }
+          if (newEffort !== undefined) {
+            await api.send(made.id, { type: 'effort', effort: newEffort });
+            setNewEffort(undefined);
+          }
+          setNewModel('');
         }
         const answer = await api.send(on, { type: 'send', text: said, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(now ? { now: true } : {}), ...(arm !== undefined ? { fresh: true } : {}) });
         if (arm !== undefined) freshArms.disarm(on, arm);
@@ -316,6 +331,16 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   const changeMode = useStableCallback((next: ConversationMode): void => {
     if (shown === null) return setNewMode(next);
     api.send(shown, { type: 'mode', mode: next }).catch((error: unknown) => toastManager.add({ type: 'error', title: 'The mode did not change', description: words(error) }));
+  });
+
+  const changeModel = useStableCallback((next: string): void => {
+    if (shown === null) return setNewModel(next);
+    api.send(shown, { type: 'model', model: next }).catch((error: unknown) => toastManager.add({ type: 'error', title: 'The model did not change', description: words(error) }));
+  });
+
+  const changeEffort = useStableCallback((next: Effort | null): void => {
+    if (shown === null) return setNewEffort(next ?? undefined);
+    api.send(shown, { type: 'effort', effort: next }).catch((error: unknown) => toastManager.add({ type: 'error', title: 'The level did not change', description: words(error) }));
   });
 
   // A click on a held act's card: the hub makes or drops that one act, and the card shows what it answers.
@@ -401,6 +426,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
                       roomy={isNewChatState}
                       mode={mode}
                       onMode={changeMode}
+                      modelPicker={{ models: modelList, model, effort, onModel: changeModel, onEffort: changeEffort }}
                       onSend={send}
                       onStop={stop}
                       onForceStop={forceStop}

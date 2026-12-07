@@ -265,15 +265,20 @@ describe('a conversation running a turn', () => {
     await r.ctx.db.close();
   });
 
-  test('a model or a mode the person picks reaches the running session', async () => {
+  test('a model, a level, or a mode the person picks reaches the running session', async () => {
     const r = await rig([async ({ say }) => say(done(0.01))]);
     await enqueue(r.ctx.db, r.row.id, 'Go', undefined);
     await r.run.pump();
     await r.until(ended(1));
+    // A conversation that picked no level starts at the model's own.
+    expect(r.claude.starts[0]?.effort).toBeUndefined();
     await r.run.apply({ model: 'claude-other' });
     await r.run.apply({ mode: 'plan' });
+    await r.run.apply({ effort: 'high' });
+    await r.run.apply({ effort: null });
     expect(r.claude.models).toEqual(['claude-other']);
     expect(r.claude.modes).toEqual(['plan']);
+    expect(r.claude.efforts).toEqual(['high', null]);
     await r.run.close();
     await r.ctx.db.close();
   });

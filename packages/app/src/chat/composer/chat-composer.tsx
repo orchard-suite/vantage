@@ -16,6 +16,7 @@ import { ComposerBannerStack, type ComposerBannerStackItem } from './banner.tsx'
 import { alternateModifierHeld, resolveComposerDispatchMode } from './dispatch.ts';
 import { composerDrafts, useComposerDraft, type DraftStore } from './draft-store.ts';
 import { ConversationModeToggle } from './mode.tsx';
+import { ModelPicker, type ModelPickerProps } from '../model/model-picker.tsx';
 import { derivePendingUserInputProgress, pendingQuestions, sproutAnswer } from './pending-questions.ts';
 import { setPendingUserInputCustomAnswer, togglePendingUserInputOptionSelection, type PendingUserInputDraftAnswer } from './pending-user-input.ts';
 import { ComposerPrimaryActions } from './primary-actions.tsx';
@@ -44,6 +45,8 @@ export interface ChatComposerProps {
   readonly roomy: boolean;
   readonly mode: ConversationMode;
   readonly onMode: (mode: ConversationMode) => void;
+  /** The model and its level, picked under the box; none shows no picker. */
+  readonly modelPicker?: ModelPickerProps;
   /**
    * Sends the words; `now` stops the answer under way and sends them next. The owner clears the
    * draft as it takes the words, so the box empties in the same draw that shows them sent. False when nothing was sent.
@@ -81,7 +84,7 @@ export const NOT_CONFIGURED = 'Sprout has no model to talk to yet';
 const NO_NOTICES: readonly ComposerBannerStackItem[] = [];
 const NOT_CONFIGURED_STATUS = 'Whoever runs this hub can set one up.';
 
-export function ChatComposer({ ref, draftKey, conversation, configured, roomy, mode, onMode, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, editingQueued = false, onSteerQueued, onEditLatestQueued, notices: given = NO_NOTICES, onResume, question, onAnswer, planChanges = false }: ChatComposerProps) {
+export function ChatComposer({ ref, draftKey, conversation, configured, roomy, mode, onMode, modelPicker, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, editingQueued = false, onSteerQueued, onEditLatestQueued, notices: given = NO_NOTICES, onResume, question, onAnswer, planChanges = false }: ChatComposerProps) {
   const prompt = useComposerDraft(draftKey, drafts).prompt;
   const editor = useRef<PromptEditorHandle>(null);
   useImperativeHandle(ref, () => ({ focus: () => editor.current?.focus() }), []);
@@ -242,6 +245,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
         />
         <div className="flex items-center gap-2">
           <ConversationModeToggle mode={mode} onChange={onMode} />
+          {modelPicker ? <ModelPicker {...modelPicker} /> : null}
           {suggestion !== null && !prompt ? (
             // Clicking it keeps the box's focus, as Tab would.
             <button type="button" tabIndex={-1} aria-label="Use suggested prompt" className="inline-flex cursor-pointer rounded" onPointerDown={(event) => event.preventDefault()} onClick={acceptSuggestion}>

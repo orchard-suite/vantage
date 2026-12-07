@@ -1,7 +1,7 @@
 import { withDom } from '../../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import { fireEvent, render } from '@testing-library/react';
-import type { ConversationSummary, Send } from '../../../../hub/src/sprout/contract.ts';
+import type { ConversationSummary, Send, SproutModels } from '../../../../hub/src/sprout/contract.ts';
 import { page, settle } from '../testing/page.ts';
 import { events, fakeConversations } from '../testing/stream.ts';
 import { createDraftStore } from '../composer/draft-store.ts';
@@ -35,12 +35,12 @@ function hub(): Hub {
     zones,
     refuse: null,
     hold: null,
-    start: async () => {
-      calls.push('start');
+    start: async (model?: string) => {
+      calls.push(model ? `start ${model}` : 'start');
       return summary({ id: `c${++made}` });
     },
     send: async (id: string, what: Send) => {
-      calls.push(`${what.type} ${id}${what.type === 'send' ? ` ${what.text}${what.now ? ' now' : ''}${what.fresh ? ' fresh' : ''}` : ''}`);
+      calls.push(`${what.type} ${id}${what.type === 'send' ? ` ${what.text}${what.now ? ' now' : ''}${what.fresh ? ' fresh' : ''}` : what.type === 'effort' ? ` ${what.effort}` : ''}`);
       if (what.type === 'send') zones.push(what.zone);
       if (h.hold === null && h.refuse === null) return { id: 'm1' };
       await new Promise<void>((release) => (h.hold = release));
@@ -53,12 +53,16 @@ function hub(): Hub {
   return h;
 }
 
-function mount(over: { id?: string | null; summary?: ConversationSummary; configured?: boolean } = {}) {
+/** A hub that has not answered which models it offers. */
+const unread = (): Promise<SproutModels> => new Promise(() => undefined);
+
+function mount(over: { id?: string | null; summary?: ConversationSummary; configured?: boolean; models?: SproutModels } = {}) {
   const f = fakeConversations();
   const h = hub();
   const moves: string[] = [];
   const drafts = createDraftStore();
   const freshArms = createFreshSessionArms();
+  const models = over.models;
   let id = over.id ?? null;
   const draw = () => (
     <ToastProvider>
@@ -80,6 +84,7 @@ function mount(over: { id?: string | null; summary?: ConversationSummary; config
         from={f.conversations}
         drafts={drafts}
         freshArms={freshArms}
+        readModels={models ? async () => models : unread}
       />
     </ToastProvider>
   );
@@ -362,5 +367,23 @@ describe('the chat page', () => {
     expect(page().getByText('Sprout has no model to talk to yet')).toBeDefined();
     expect(page().getByText('Whoever runs this hub can set one up.')).toBeDefined();
     expect(h.calls).toEqual([]);
+  });
+
+  test("a new chat's model and level go with its first message", async () => {
+    const models: SproutModels = { models: [{ value: 'harbor-large', name: 'Harbor Large', description: '', efforts: ['low', 'high'] }, { value: 'quay-fast', name: 'Quay Fast', description: '', efforts: ['low', 'high'] }], default: 'harbor-large' };
+    const { h } = mount({ models });
+    await settle();
+    fireEvent.click(page().getByRole('button', { name: 'Model: Harbor Large' }));
+    await settle();
+    fireEvent.click(page().getByRole('option', { name: 'Quay Fast' }));
+    await settle();
+    fireEvent.click(page().getByRole('radio', { name: 'High' }));
+    await settle();
+    expect(page().getByRole('button', { name: 'Model: Quay Fast, High thinking' })).toBeTruthy();
+    expect(h.calls).toEqual([]);
+    type('Plan the move');
+    fireEvent.click(page().getByRole('button', { name: 'Submit message' }));
+    await settle();
+    expect(h.calls.slice(0, 2)).toEqual(['start quay-fast', 'effort c1 high']);
   });
 });

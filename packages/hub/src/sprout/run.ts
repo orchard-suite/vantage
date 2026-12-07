@@ -16,7 +16,7 @@ import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { actsWaiting, untoldActs } from './acts.ts';
 import { aboutText, untoldAbout } from './about.ts';
-import type { Answer, Ask, ConversationMode, EventBody, Tokens, TurnOutcome } from './contract.ts';
+import type { Answer, Ask, ConversationMode, Effort, EventBody, Tokens, TurnOutcome } from './contract.ts';
 import { pricesOf } from '../revise/prices.ts';
 import { Inbox, questionsOf, userMessage } from './inbox.ts';
 import { titleFrom, type From, type Person } from './instructions.ts';
@@ -76,6 +76,7 @@ export class ConversationRun {
   private startedAt = 0;
   private model: string;
   private mode: ConversationMode;
+  private effort: Effort | null;
   /** The model Claude Code named when the session started, for a conversation that named none. */
   private ran = '';
   /** The last turn, while it ended well and no other began: Claude Code's guess at the next message, which comes after the turn's end and outside its lease, is about it. */
@@ -116,6 +117,7 @@ export class ConversationRun {
   ) {
     this.model = row.model;
     this.mode = row.mode;
+    this.effort = row.effort;
     this.titled = row.title !== '';
   }
 
@@ -286,11 +288,14 @@ export class ConversationRun {
     return true;
   }
 
-  /** A model or a mode the person picked, already written as an event, for the running session. */
-  async apply(change: { readonly model: string } | { readonly mode: ConversationMode }): Promise<void> {
+  /** A model, a level, or a mode the person picked, already written as an event, for the running session. */
+  async apply(change: { readonly model: string } | { readonly effort: Effort | null } | { readonly mode: ConversationMode }): Promise<void> {
     if ('model' in change) {
       this.model = change.model;
       await this.session?.setModel(change.model || undefined);
+    } else if ('effort' in change) {
+      this.effort = change.effort;
+      await this.session?.setEffort(change.effort);
     } else {
       this.mode = change.mode;
       await this.session?.setPermissionMode(change.mode === 'plan' ? 'plan' : 'default');
@@ -328,6 +333,7 @@ export class ConversationRun {
         model: this.model || undefined,
         resume: this.row.session_id ?? undefined,
         mode: this.mode,
+        effort: this.effort ?? undefined,
         tools: door.servers,
         outside: door.outside,
         person: this.deps.person,
