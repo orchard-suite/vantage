@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.24.0](https://github.com/orchard-suite/vantage/compare/v5.23.5...v5.24.0) (2026-12-07)
+
+### Features
+
+* **vantage:** give every team space a task list ([b65862f](https://github.com/orchard-suite/vantage/commit/b65862f876e550d219cdc442709fc2e83863d409))
+
+### Bug Fixes
+
+* **vantage:** keep kind files out of admin diagrams ([ef6e214](https://github.com/orchard-suite/vantage/commit/ef6e2149d60d7ba6978e076e5aa89cc1e37750c7))
+
 ## [5.23.5](https://github.com/orchard-suite/vantage/compare/v5.23.4...v5.23.5) (2026-12-07)
 
 ### Bug Fixes
