@@ -1,0 +1,200 @@
+/**
+ * The Desk's side panel (VAN-3135 point 8): what shipped lately, and a
+ * timeline of what the reader and their agents did. Working now is the
+ * Floor's own read, never a second count. Shipped work is to look at,
+ * never to act on: nothing here waits on the reader.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { agentLabels } from '../auth/agents.ts';
+import { classOf, kindById, stateOf, type KindDef } from '../tracking/kinds.ts';
+import type { EventData } from '../tracking/state.ts';
+import { eventWhat } from '../tracking/event-text.ts';
+import type { DeskRun, Act } from './acts.ts';
+import { actorRows } from '../models/actor-events.ts';
+import { parseCarrierTarget } from '../tracking/commit-target.ts';
+
+/** How far back the panel reads. */
+export const PANEL_DAYS = 14;
+/** The most shipped items and timeline entries the panel lists. */
+export const SHIPPED_SHOWN = 20;
+export const TIMELINE_SHOWN = 150;
+/** The most pictures a shipped item shows. */
+const PICTURES = 4;
+
+export interface Space {
+  readonly slug: string;
+  readonly name: string;
+}
+
+/** One item that shipped: its title, its pictures, and the live thing it names. */
+export interface Shipped {
+  readonly key: string;
+  readonly title: string;
+  readonly href: string;
+  readonly state: string;
+  readonly at: Date;
+  readonly space: Space;
+  readonly pictures: readonly { readonly name: string; readonly src: string }[];
+  /** Where the shipped thing runs: the address of the newest deployment that carried its commits. */
+  readonly live: string | null;
+}
+
+const itemHref = (slug: string, key: string): string => `/w/${encodeURIComponent(slug)}/work/${encodeURIComponent(key)}`;
+
+/** Whether an item's state is one it reaches only when its work shipped: done, or entered by a move the hub makes on proof. */
+export function shippedState(def: KindDef, state: string): boolean {
+  if (classOf(def, state) === 'done') return true;
+  return def.moves.some((m) => m.to === state && (m.who ?? []).length > 0 && (m.who ?? []).every((w) => w === 'proof'));
+}
+
+type ShippedRow = { id: string; key: string; title: string; state: string; kind_id: string; slug: string; name: string; at: Date };
+
+/** The reader's items that shipped in the last two weeks, newest first. */
+export async function shippedLately(ctx: AppContext, p: Principal): Promise<Shipped[]> {
+  if (p.viewAs) return [];
+  const rows = await ctx.dbRead.query<ShippedRow>(
+    `select i.id, i.key, i.title, i.state, i.kind_id, w.slug, w.name, e.at
+       from items i join workspaces w on w.id = i.workspace_id and w.disabled_at is null
+       join lateral (select at from item_events where item_id = i.id and type = 'moved' order by position desc limit 1) e on true
+      where i.org_id = $1 and i.owner_kind = 'user' and i.owner_id = $2 and i.class <> 'parked' and e.at > now() - make_interval(days => $3)
+      order by e.at desc limit $4`,
+    [p.orgId, p.userId, PANEL_DAYS, SHIPPED_SHOWN * 3],
+  );
+  const kinds = new Map<string, KindDef | undefined>();
+  const kept: ShippedRow[] = [];
+  for (const r of rows) {
+    if (!kinds.has(r.kind_id)) kinds.set(r.kind_id, (await kindById(ctx.dbRead, r.kind_id))?.definition);
+    const def = kinds.get(r.kind_id);
+    if (def && shippedState(def, r.state)) kept.push(r);
+    if (kept.length === SHIPPED_SHOWN) break;
+  }
+  if (!kept.length) return [];
+  const ids = kept.map((r) => r.id);
+  const [files, carried] = await Promise.all([
+    ctx.dbRead.query<{ item_id: string; id: string; name: string }>("select item_id, id, name from item_files where item_id = any($1::text[]) and content_type like 'image/%' order by created_at", [ids]),
+    ctx.dbRead.query<{ item_id: string; target: string }>("select item_id, target from item_links where item_id = any($1::text[]) and rel = 'proof' and target like 'deployed:%' order by ord desc", [ids]),
+  ]);
+  const live = await liveOf(ctx, p.orgId, carried);
+  return kept.map((r) => ({
+    key: r.key,
+    title: r.title,
+    href: itemHref(r.slug, r.key),
+    state: (kinds.get(r.kind_id) && stateOf(kinds.get(r.kind_id)!, r.state)?.text) ?? r.state,
+    at: r.at,
+    space: { slug: r.slug, name: r.name },
+    pictures: files.filter((f) => f.item_id === r.id).slice(0, PICTURES).map((f) => ({ name: f.name, src: `/api/v1/items/${encodeURIComponent(r.key)}/files/${encodeURIComponent(f.id)}` })),
+    live: live.get(r.id) ?? null,
+  }));
+}
+
+/** Each item's live address: the newest of its deployments whose catalog names one. */
+async function liveOf(ctx: AppContext, orgId: string, carried: readonly { readonly item_id: string; readonly target: string }[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const parsed = carried.map((c) => ({ item: c.item_id, d: parseCarrierTarget('deployed', c.target) })).filter((c): c is { item: string; d: NonNullable<typeof c.d> } => !!c.d);
+  if (!parsed.length) return out;
+  const urls = await ctx.dbRead.query<{ repository: string; environment: string; sha: string; url: string }>(
+    `select d.repository, d.environment, d.sha, d.url from deployments d
+      join unnest($2::text[], $3::text[], $4::text[]) as w(repository, environment, sha) on d.repository = w.repository and d.environment = w.environment and d.sha = w.sha
+      where d.org_id = $1 and d.status = 'succeeded' and d.url is not null order by d.at desc`,
+    [orgId, parsed.map((c) => c.d.repository), parsed.map((c) => c.d.name), parsed.map((c) => c.d.sha)],
+  );
+  for (const c of parsed) {
+    const u = urls.find((x) => x.repository === c.d.repository && x.environment === c.d.name && x.sha === c.d.sha);
+    if (u && !out.has(c.item)) out.set(c.item, u.url);
+  }
+  return out;
+}
+
+/** What a timeline entry is: a move, a change, an agent's run, or a job. */
+export type EntryKind = 'move' | 'change' | 'run' | 'job';
+
+/** Who did it: the reader, one of their agents, or one of their jobs. */
+export interface Who {
+  readonly id: string;
+  readonly label: string;
+  readonly kind: 'you' | 'agent' | 'job';
+}
+
+export interface Entry {
+  readonly id: string;
+  readonly at: Date;
+  readonly kind: EntryKind;
+  readonly who: Who;
+  readonly space: Space | null;
+  readonly text: string;
+  readonly href: string | null;
+  /** A job's run keeps its Ask: the run to ask about. */
+  readonly ask?: string;
+  /** A job's run: how it stands, what it made, how many moves, and its report (VAN-5022). */
+  readonly run?: { readonly state: string; readonly made: readonly { readonly title: string; readonly href: string }[]; readonly moved: number; readonly report: string | null };
+  /** A job's move or tick, with Undo when it can be undone (VAN-5022). */
+  readonly act?: { readonly id: string; readonly undo: boolean };
+  /** It came after the reader last looked. */
+  readonly fresh?: true;
+}
+
+/** Events that say nothing a person reads back: a claim kept alive, a step inside a run, a watch. */
+const QUIET = ['renewed', 'run-stepped', 'watched', 'unwatched', 'timed'];
+const RUNS = new Set(['claimed', 'held', 'released', 'run-started', 'run-ended', 'run-acted', 'ran']);
+const MOVES = new Set(['moved', 'graded']);
+
+/** The kind of entry an item event is. */
+export function entryKind(type: string): EntryKind {
+  return MOVES.has(type) ? 'move' : RUNS.has(type) ? 'run' : 'change';
+}
+
+type EventRow = { position: string; at: Date; type: string; data: EventData; agent_id: string | null; key: string; title: string; slug: string; name: string };
+
+/** What the reader and their agents did to items, newest first. */
+async function itemEntries(ctx: AppContext, p: Principal): Promise<Entry[]> {
+  // A person's newest events come from the kept rows, then the log is read by position alone (VAN-3122).
+  const mine = await ctx.dbRead.query<{ position: string }>(`select position from ${actorRows('$1', '$2')} a where a.at > now() - make_interval(days => $3) and a.type <> all($4::text[]) order by a.at desc limit $5`, [p.orgId, p.userId, PANEL_DAYS, QUIET, TIMELINE_SHOWN]);
+  if (!mine.length) return [];
+  const rows = await ctx.dbRead.query<EventRow>(
+    `select e.position, e.at, e.type, e.data, e.agent_id, i.key, i.title, w.slug, w.name
+       from item_events e join items i on i.id = e.item_id join workspaces w on w.id = i.workspace_id and w.disabled_at is null
+      where e.position = any($1::bigint[]) order by e.at desc`,
+    [mine.map((m) => m.position)],
+  );
+  const labels = await agentLabels(ctx.dbRead, rows.map((r) => r.agent_id));
+  return rows.map((r) => ({
+    id: `e${r.position}`,
+    at: r.at,
+    kind: entryKind(r.type),
+    who: r.agent_id ? { id: `agent:${r.agent_id}`, label: labels.get(r.agent_id) ?? 'an agent', kind: 'agent' } : { id: 'you', label: 'You', kind: 'you' },
+    space: { slug: r.slug, name: r.name },
+    text: `${r.key} (${r.title}): ${eventWhat(r.data)}`,
+    href: itemHref(r.slug, r.key),
+  }));
+}
+
+/** A job's run as one entry; `fresh` when it came after the reader last looked. */
+function runEntry(r: DeskRun, seen: Date | null): Entry {
+  return {
+    id: `r${r.run}`,
+    at: r.at,
+    kind: 'job',
+    who: jobWho(r.template),
+    space: null,
+    text: `${r.template} ran`,
+    href: r.open,
+    ask: r.run,
+    run: { state: r.state, made: r.made.map((m) => ({ title: m.title, href: m.href })), moved: r.moved, report: r.report },
+    ...(!seen || r.at > seen ? { fresh: true as const } : {}),
+  };
+}
+
+const jobWho = (template: string): Who => ({ id: `job:${template}`, label: template, kind: 'job' });
+
+/** A move or tick a job made that the reader has neither undone nor dismissed: Undo and Dismiss stay on it. */
+function actEntry(a: Act): Entry {
+  return { id: `a${a.id}`, at: a.at, kind: 'job', who: jobWho(a.template), space: null, text: a.title, href: a.href, act: { id: a.id, undo: a.undo } };
+}
+
+/** The reader's timeline: item events, job runs, and the job acts still open, newest first, up to the panel's length. */
+export async function timelineOf(ctx: AppContext, p: Principal, jobs: { readonly runs: readonly DeskRun[]; readonly acts: readonly Act[]; readonly seen: Date | null }): Promise<Entry[]> {
+  if (p.viewAs) return [];
+  const all = [...(await itemEntries(ctx, p)), ...jobs.runs.map((r) => runEntry(r, jobs.seen)), ...jobs.acts.map(actEntry)];
+  return all.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, TIMELINE_SHOWN);
+}

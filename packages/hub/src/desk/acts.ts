@@ -202,6 +202,18 @@ export async function runsSince(ctx: AppContext, p: Principal): Promise<DeskRun[
   return asRuns(ctx, p, fires);
 }
 
+/** The reader's job runs of the last `days` days, newest first. */
+export async function recentRuns(ctx: AppContext, p: Principal, days: number, limit: number): Promise<DeskRun[]> {
+  if (p.viewAs) return [];
+  const fires = await ctx.db.query<FireRow>(`${FIRES} and f.at > now() - make_interval(days => $3) order by f.at desc limit $4`, [p.orgId, p.userId, days, limit]);
+  return asRuns(ctx, p, fires);
+}
+
+/** When the reader last marked their runs seen. */
+export async function lastLook(db: Db, p: Principal): Promise<Date | null> {
+  return (await maybe<{ at: Date }>(db, 'select at from desk_looks where user_id = $1', [realUserId(p)]))?.at ?? null;
+}
+
 /** One of the reader's job runs, or a 404: a run is read only by the person it ran for. */
 export async function deskRun(ctx: AppContext, p: Principal, run: string): Promise<DeskRun> {
   const fires = p.viewAs ? [] : await ctx.db.query<FireRow>(`${FIRES} and f.run = $3`, [p.orgId, p.userId, run]);

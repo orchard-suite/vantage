@@ -118,27 +118,34 @@ export interface Told {
   readonly at: string;
 }
 
-/** A job's run since the reader last looked (VAN-5022). */
-export interface JobRun {
-  readonly run: string;
-  readonly template: string;
-  readonly at: string;
+/** An item of the reader's that shipped lately (VAN-3135): to look at, never to act on. */
+export interface ShippedView {
+  readonly key: string;
+  readonly title: string;
+  readonly href: string;
   readonly state: string;
-  readonly made: readonly { readonly title: string; readonly href: string }[];
-  readonly moved: number;
-  readonly report: string | null;
-  /** The run's page, once the run reached the hub. */
-  readonly open: string | null;
+  readonly at: string;
+  readonly space: { readonly slug: string; readonly name: string };
+  readonly pictures: readonly { readonly name: string; readonly src: string }[];
+  readonly live: string | null;
 }
 
-/** A move a job made for the reader, with Undo when it can be undone. */
-export interface JobAct {
+/** One thing the reader, an agent of theirs, or a job of theirs did, newest first in the timeline. */
+export interface EntryView {
   readonly id: string;
-  readonly template: string;
-  readonly title: string;
   readonly at: string;
-  readonly href: string;
-  readonly undo: boolean;
+  readonly kind: 'move' | 'change' | 'run' | 'job';
+  readonly who: { readonly id: string; readonly label: string; readonly kind: 'you' | 'agent' | 'job' };
+  readonly space: { readonly slug: string; readonly name: string } | null;
+  readonly text: string;
+  readonly href: string | null;
+  /** A job's run keeps its Ask. */
+  readonly ask?: string;
+  /** A job's run: how it stands, what it made, how many moves, and its report. */
+  readonly run?: { readonly state: string; readonly made: readonly { readonly title: string; readonly href: string }[]; readonly moved: number; readonly report: string | null };
+  /** A job's move or tick, with Undo when it can be undone and Dismiss always. */
+  readonly act?: { readonly id: string; readonly undo: boolean };
+  readonly fresh?: true;
 }
 
 /** How a run's state reads to a person. */
@@ -164,7 +171,8 @@ export interface DeskModel {
   /** Why approvals from other systems are not shown, when they are not. */
   readonly elsewhere?: string;
   readonly floor: { readonly working: readonly FloorRun[]; readonly stopped: readonly FloorRun[] };
-  readonly jobs: { readonly runs: readonly JobRun[]; readonly acts: readonly JobAct[] };
+  readonly shipped: readonly ShippedView[];
+  readonly timeline: readonly EntryView[];
   /** The reader's user id: a question waits on them. */
   readonly reader: string;
 }

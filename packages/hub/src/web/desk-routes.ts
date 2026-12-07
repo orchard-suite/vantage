@@ -17,7 +17,8 @@ import { deskOf } from '../desk/held.ts';
 import { LANES, type Desk, type DeskRow } from '../desk/queue.ts';
 import { stageOf } from '../desk/stage.ts';
 import type { Mine } from '../tracking/mine.ts';
-import { openActs, runsSince } from '../desk/acts.ts';
+import { lastLook, openActs, recentRuns } from '../desk/acts.ts';
+import { PANEL_DAYS, shippedLately, TIMELINE_SHOWN, timelineOf } from '../desk/panel.ts';
 import { personNotifications, type NotificationRow } from '../notify/notify.ts';
 import { floorGroups, floorRuns } from '../floor/read.ts';
 import { forWhom, noticeParts, spoken } from './marks.ts';
@@ -87,7 +88,8 @@ export async function deskModel(ctx: AppContext, p: Principal, i: DeskAsk): Prom
   const asked = i.open ? [...desk.rows, ...desk.mentioned].find((r) => r.id === i.open) : undefined;
   const row = asked ?? (i.open ? undefined : list[0]);
   const among = asked?.plain ? rowsOf(desk, 'mentioned') : list;
-  const [stage, told, runs, jobRuns, acts] = await Promise.all([i.open && !asked ? Promise.resolve<StageAt>({ empty: true, gone: true }) : stageAt(ctx, p, desk, mine, among, row), personNotifications(ctx, p.userId, 20), floorRuns(ctx, p, { person: p.userId }), runsSince(ctx, p), openActs(ctx, p)]);
+  const [stage, told, runs, jobRuns, acts] = await Promise.all([i.open && !asked ? Promise.resolve<StageAt>({ empty: true, gone: true }) : stageAt(ctx, p, desk, mine, among, row), personNotifications(ctx, p.userId, 20), floorRuns(ctx, p, { person: p.userId }), recentRuns(ctx, p, PANEL_DAYS, TIMELINE_SHOWN), openActs(ctx, p)]);
+  const [shipped, timeline] = await Promise.all([shippedLately(ctx, p), lastLook(ctx.db, p).then((seen) => timelineOf(ctx, p, { runs: jobRuns, acts, seen }))]);
   const floor = floorGroups(runs);
   ctx.log.debug('desk.render', { userId: p.userId, rows: desk.rows.length, tab, open: row?.id ?? null });
   return {
@@ -99,10 +101,8 @@ export async function deskModel(ctx: AppContext, p: Principal, i: DeskAsk): Prom
     ...(mine.load.open ? { load: { text: loadText(mine.load), over: mine.load.over } } : {}),
     ...(mine.elsewhere?.error ? { elsewhere: mine.elsewhere.error } : {}),
     floor: { working: floor.working, stopped: floor.stopped },
-    jobs: {
-      runs: jobRuns.map((r) => ({ run: r.run, template: r.template, at: r.at.toISOString(), state: r.state, made: r.made.map((m) => ({ title: m.title, href: m.href })), moved: r.moved, report: r.report, open: r.open })),
-      acts: acts.map((a) => ({ id: a.id, template: a.template, title: a.title, at: a.at.toISOString(), href: a.href, undo: a.undo })),
-    },
+    shipped: shipped.map((x) => ({ ...x, at: x.at.toISOString() })),
+    timeline: timeline.map((e) => ({ ...e, at: e.at.toISOString() })),
     reader: p.userId,
   };
 }
