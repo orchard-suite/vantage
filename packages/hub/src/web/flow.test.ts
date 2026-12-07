@@ -32,7 +32,8 @@ describe('a path read from a lifecycle and written back', () => {
     }
     const gated = lifecycleOf(templateSpec('gated'));
     expect(gated.moves).toContainEqual({ from: 'test', to: 'building', label: 'send back', who: ['approver'], approval: true, needs: ['note'] });
-    expect(gated.moves).toContainEqual({ from: 'shipped', to: 'building', label: 'proof reopens', who: ['proof'] });
+    expect(gated.moves.filter((m) => m.from === 'shipped' && (m.who ?? []).includes('proof'))).toEqual([]);
+    expect(gated.moves).toContainEqual({ from: 'shipped', to: 'building', label: 'reopen', who: ['author'], people: true, needs: ['note'] });
   });
 
   test('a gate may name a role every kind has, which names its own people', () => {

@@ -50,7 +50,11 @@ document.
   (items that are `part-of` it) and the items or boxes it names with a
   `proof` link. Building when any proof is under way, shipped when every
   piece is done and every proof box is seen by a connector. A box is proof
-  only when it is bound to something a connector reads.
+  only when it is bound to something a connector reads. Proof moves an
+  item forward, never back (VAN-3130): a commit that names a shipped item
+  links as follow-up proof, its release links too, and the item stays
+  shipped. A person reopens it, with a note; work that is more than a fix
+  gets its own item.
 - A commit names its item in any common style (VAN-3059): `#SW-12`, a
   bare `SW-12`, a `Work: SW-12` trailer, a forge's closing words (`Fixes
   SW-12`, `Closes`, `Resolves`, `Implements`, any form and case), Jira's

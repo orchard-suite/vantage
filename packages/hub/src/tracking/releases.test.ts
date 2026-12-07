@@ -67,9 +67,15 @@ describe('a release ships what was reported done', () => {
     const { reworkWorkspace } = await import('./worked.ts');
     await reworkWorkspace(t.ctx, p.orgId, (await findItem(t.ctx, p, 'PLAN-1')).item.workspaceId);
     expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('shipped');
-    // A new commit that no release carries yet reopens it.
+    // A follow-up commit no release carries yet is linked as proof, and never reopens it (VAN-3130); its release is linked too.
     await push([commit('a', '2026-11-01T10:00:00Z', ['PLAN-1'], { tag: 'v1.0.0', at: '2026-11-01T12:00:00Z' }), commit('b', '2026-11-02T10:00:00Z', ['PLAN-1'], v11), commit('d', '2026-11-04T10:00:00Z', ['PLAN-1'])]);
-    expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('building');
+    plan = (await findItem(t.ctx, p, 'PLAN-1')).item;
+    expect(plan.state).toBe('shipped');
+    expect(plan.links.some((l) => l.target.startsWith(`commit:${REPO}@${sha('d')}`))).toBe(true);
+    await push([commit('d', '2026-11-04T10:00:00Z', ['PLAN-1'], { tag: 'v1.2.0', at: '2026-11-05T09:00:00Z' })]);
+    plan = (await findItem(t.ctx, p, 'PLAN-1')).item;
+    expect(plan.state).toBe('shipped');
+    expect(plan.links.some((l) => l.target.startsWith(`release:${REPO}@v1.2.0@`))).toBe(true);
     await t.ctx.db.close();
   });
 

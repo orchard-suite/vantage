@@ -41,7 +41,7 @@ views:
       - { from: test, to: validated, label: approve, who: [approver], approval: true }
       - { from: test, to: building, label: send back, who: [approver], approval: true, needs: [note] }
       - { from: validated, to: shipped, label: shipped, who: [proof] }
-      - { from: shipped, to: building, label: proof reopens, who: [proof] }
+      - { from: shipped, to: building, label: reopen, who: [author], people: true, needs: [note] }
       - { from: planned, to: dropped, label: drop, who: [author], needs: [note] }
       - { from: building, to: dropped, label: drop, who: [author], needs: [note] }
       - { from: dropped, to: planned, label: restore, who: [author], needs: [note] }

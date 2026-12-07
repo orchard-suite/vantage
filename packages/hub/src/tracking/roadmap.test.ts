@@ -46,7 +46,7 @@ describe('a kind says which kinds take it as a part', () => {
 });
 
 describe('roadmap items work out their state from proof', () => {
-  test('parts move a roadmap item through building to shipped and back, as events the hub makes', async () => {
+  test('parts move a roadmap item through building to shipped, as events the hub makes, and never back', async () => {
     const s = await seeded();
     const { t, p } = s;
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', labels: { horizon: 'now' } }, 'r1');
@@ -62,11 +62,11 @@ describe('roadmap items work out their state from proof', () => {
       await move(t.ctx, p, k, { to: 'done' }, `m${i}`);
     }
     expect(await stateOf(s, 'PLAN-1')).toBe('shipped');
+    // Reopening a part needs no holder: it is for an author. Proof never moves the roadmap item back (VAN-3130).
     await move(t.ctx, p, 'SW-2', { to: 'doing', note: 'the cache misses' }, 'm4');
-    // Reopening needs no holder: it is for an author.
-    expect(await stateOf(s, 'PLAN-1')).toBe('building');
+    expect(await stateOf(s, 'PLAN-1')).toBe('shipped');
     const events = await t.ctx.db.query<{ actor_kind: string; data: { to: string } }>("select e.actor_kind, e.data from item_events e join items i on i.id = e.item_id where i.key = 'PLAN-1' and e.type = 'moved' order by e.position");
-    expect(events.map((e) => `${e.actor_kind}:${e.data.to}`)).toEqual(['system:building', 'system:shipped', 'system:building']);
+    expect(events.map((e) => `${e.actor_kind}:${e.data.to}`)).toEqual(['system:building', 'system:shipped']);
     const [card] = await get(t.ctx, p, ['PLAN-1']);
     if (!card || !('card' in card)) throw new Error('no card');
     expect(card.card.proof).toMatch(/^2 items \(1 done, 1 under way\); newest \d{4}-\d{2}-\d{2}$/);

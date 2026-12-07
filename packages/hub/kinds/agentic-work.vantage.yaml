@@ -57,6 +57,6 @@ views:
       - { from: verifying, to: shaping, label: fail the design, who: [author, owner], needs: [note] }
       - { from: shipping, to: releasing, label: released, who: [proof] }
       - { from: releasing, to: done, label: live, who: [proof] }
-      - { from: done, to: building, label: proof reopens, who: [proof] }
+      - { from: done, to: building, label: reopen, who: [author, owner], people: true, needs: [note] }
       - { from: declined, to: triage, label: restore, who: [owner], needs: [note] }
       - { from: duplicate, to: triage, label: restore, who: [owner], needs: [note] }

@@ -22,10 +22,10 @@ views:
     moves:
       - { from: planned, to: building, label: work starts, who: [proof] }
       - { from: building, to: shipped, label: proof lands, who: [proof] }
-      - { from: shipped, to: building, label: proof reopens, who: [proof] }
       - { from: planned, to: reported, label: report done, who: [author], needs: [note] }
       - { from: building, to: reported, label: report done, who: [author], needs: [note] }
       - { from: reported, to: shipped, label: proof lands, who: [proof] }
+      - { from: shipped, to: building, label: reopen, who: [author], people: true, needs: [note] }
       - { from: planned, to: dropped, label: drop, who: [author], needs: [note] }
       - { from: building, to: dropped, label: drop, who: [author], needs: [note] }
       - { from: dropped, to: planned, label: restore, who: [author], needs: [note] }

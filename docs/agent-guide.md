@@ -2595,7 +2595,7 @@ on:
 | `verifying` | in progress | an independent checker passes it (note), or fails it to `building` or `shaping` (note) |
 | `shipping` | in progress | proof: a release tag carries every commit |
 | `releasing` | in progress, optional | proof: a production deployment, or the release for a program with no deployments |
-| `done` | done | reached by proof; a new commit reopens it to `building` |
+| `done` | done | reached by proof; a later commit links as proof and never reopens it |
 | `declined`, `duplicate` | parked | the owner restores to `triage` (note) |
 
 ```yaml
@@ -4790,7 +4790,11 @@ document.
   (items that are `part-of` it) and the items or boxes it names with a
   `proof` link. Building when any proof is under way, shipped when every
   piece is done and every proof box is seen by a connector. A box is proof
-  only when it is bound to something a connector reads.
+  only when it is bound to something a connector reads. Proof moves an
+  item forward, never back (VAN-3130): a commit that names a shipped item
+  links as follow-up proof, its release links too, and the item stays
+  shipped. A person reopens it, with a note; work that is more than a fix
+  gets its own item.
 - A commit names its item in any common style (VAN-3059): `#SW-12`, a
   bare `SW-12`, a `Work: SW-12` trailer, a forge's closing words (`Fixes
   SW-12`, `Closes`, `Resolves`, `Implements`, any form and case), Jira's

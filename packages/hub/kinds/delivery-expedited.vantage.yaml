@@ -29,7 +29,7 @@ views:
       - { from: planned, to: delivery, label: report done, who: [author], needs: [note] }
       - { from: building, to: delivery, label: report done, who: [author], needs: [note] }
       - { from: delivery, to: shipped, label: deployed, who: [proof] }
-      - { from: shipped, to: building, label: proof reopens, who: [proof] }
+      - { from: shipped, to: building, label: reopen, who: [author], people: true, needs: [note] }
       - { from: planned, to: dropped, label: drop, who: [author], needs: [note] }
       - { from: building, to: dropped, label: drop, who: [author], needs: [note] }
       - { from: dropped, to: planned, label: restore, who: [author], needs: [note] }

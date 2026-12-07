@@ -292,9 +292,18 @@ export async function evidenceContext(db: Db, orgId: string, commits: readonly C
  * kind with a delivery path walks its stages for an item proven by commits
  * alone (VAN-3059); an item standing at a stage whose evidence no longer
  * carries every commit goes back by the proof move the kind draws. Every
- * other item moves by the class its proof says.
+ * other item moves by the class its proof says. Proof never takes a done
+ * item out of done (VAN-3130): a later commit is linked as its proof, and
+ * the item stays.
  */
 async function stepsFor(tx: Db, orgId: string, def: KindDef, s: ItemState, proof: Proof): Promise<Step[]> {
+  const steps = await proofSteps(tx, orgId, def, s, proof);
+  if (s.class !== 'done') return steps;
+  const out = steps.findIndex((x) => classOf(def, x.to) !== 'done');
+  return out < 0 ? steps : steps.slice(0, out);
+}
+
+async function proofSteps(tx: Db, orgId: string, def: KindDef, s: ItemState, proof: Proof): Promise<Step[]> {
   const byCommits = proof.commits.length > 0 && !proof.items.some((i) => i.class !== 'parked') && !proof.boxes.some((b) => b.seen !== 'unread') && !proof.verified.length;
   if (hasDeliveryPath(def) && byCommits) {
     const ctx = await evidenceContext(tx, orgId, proof.commits);
