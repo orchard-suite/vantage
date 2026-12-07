@@ -11,6 +11,7 @@ import { missingOf, needsBatch, type StageView } from './desk-stage-model.ts';
 const KINDS = [
   'title: Shop requests\nkind: { prefix: REQ, name: Shop requests, base: request }\nviews: []\n',
   'title: Shop builds\nkind: { prefix: SB, name: Shop builds, base: agentic-work }\nviews: []\n',
+  'title: Shop stands\nkind: { prefix: ST, name: Shop stands, lifecycle: life }\nviews:\n  - id: life\n    kind: lifecycle\n    title: How a stand moves\n    states:\n      - { id: open, text: Open, class: not-started }\n      - { id: placed, text: Placed, class: in-progress }\n      - { id: closed, text: Closed, class: done }\n    moves:\n      - { from: open, to: placed, label: place, who: [owner], needs: [scope] }\n      - { from: placed, to: closed, label: close, who: [owner] }\n',
 ];
 const scope = (id: string) => ({ id, name: id, kind: 'team', facets: [], profile: {}, topics: {} });
 
@@ -44,29 +45,25 @@ async function seeded(origin: 'hub' | 'catalog' = 'hub') {
 }
 
 describe('a card that asks for what its act needs', () => {
-  test('a request with no size: triage asks for one, offers every move its line names, and lands in one press', async () => {
+  test('a request that waits on triage reaches no Desk, and no card offers triage: no space has the triage agent', async () => {
     const s = await seeded();
-    await s.call('PUT', '/items', { kind: 'REQ', title: 'A price feed for the shop', owner: 'me' });
+    await s.call('PUT', '/items', { kind: 'REQ', title: 'A price feed for the shop', owner: 'me', labels: { size: 'medium' } });
+    expect((await s.desk('/')).desk.rows.map((r) => r.id)).not.toContain('item:REQ-1');
+    // Moved on by hand, it is a request like any item: its card offers what its line names, each with what it needs.
+    await s.call('POST', '/items/REQ-1/move', { to: 'triaged' });
     const row = (await s.desk('/')).desk.rows.find((r) => r.id === 'item:REQ-1')!;
-    // A triage is a decision, never an approval.
     expect(row.lane).toBe('decide');
     const st = await s.stage('item:REQ-1');
-    // Every move the line names is an act on the card.
-    expect(st.acts.map((a) => a.label)).toEqual(['Triage', 'Ask', 'Duplicate', 'Decline']);
-    const triage = st.acts[0]!;
-    // It took its workspace's scope when filed, so only its size is missing.
-    expect(triage.needs?.inputs.map((i) => i.need)).toEqual(['label:size']);
-    const size = triage.needs!.inputs[0]!;
-    expect(size.kind === 'label' ? size.choices : []).toContain('medium');
-    // Nothing filled in: the act waits and says on what.
-    expect(missingOf(triage, {}).inputs).toEqual(['Size']);
-    const vals = { 'label:size': 'medium' };
-    expect(missingOf(triage, vals)).toEqual({ inputs: [], elsewhere: [] });
-    const r = await s.t.json('/api/v1/items/batch', { method: 'POST', headers: { ...s.browser, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(needsBatch(triage, 'REQ-1', '', vals, 'k1')) });
+    expect(st.acts.map((a) => a.label)).toEqual(['Accept', 'Duplicate', 'Decline']);
+    expect(st.acts.flatMap((a) => a.needs?.inputs.map((i) => [i.need, i.kind]) ?? [])).toEqual([['link:duplicates', 'link']]);
+    const duplicate = st.acts[1]!;
+    expect(missingOf(duplicate, {}).inputs).toEqual(['A duplicates link, by key']);
+    await s.call('PUT', '/items', { kind: 'REQ', title: 'A price feed', owner: 'me' });
+    const vals = { 'link:duplicates': 'REQ-2' };
+    expect(missingOf(duplicate, vals)).toEqual({ inputs: [], elsewhere: [] });
+    const r = await s.t.json('/api/v1/items/batch', { method: 'POST', headers: { ...s.browser, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(needsBatch(duplicate, 'REQ-1', '', vals, 'k1')) });
     expect((r.body['results'] as { status: string }[]).map((x) => x.status)).not.toContain('refused');
-    const after = await s.card('REQ-1');
-    expect(after.state).toBe('triaged');
-    expect(after.labels['size']).toBe('medium');
+    expect((await s.card('REQ-1')).state).toBe('duplicate');
   });
 
   test("a shaping item its owner asked for, where the lane allows self approval: approve waits on the owner's yes, and a move on is never a send back", async () => {
@@ -86,12 +83,12 @@ describe('a card that asks for what its act needs', () => {
     expect(approve.needs?.elsewhere).toEqual(['a Done when list, written on its page']);
     expect(missingOf(approve, { 'label:size': 'small' }).elsewhere).toHaveLength(1);
   });
-  test('where the scopes come from the catalog, triage offers those scopes', async () => {
+  test('where the scopes come from the catalog, a move that needs a scope offers those scopes', async () => {
     const s = await seeded('catalog');
-    await s.call('PUT', '/items', { kind: 'REQ', title: 'A price feed for the shop', owner: 'me' });
-    const triage = (await s.stage('item:REQ-1')).acts[0]!;
-    expect(triage.needs?.inputs.map((i) => i.need)).toEqual(['scope', 'label:size']);
-    const scopes = triage.needs!.inputs[0]!;
+    await s.call('PUT', '/items', { kind: 'ST', title: 'A stand by the door', owner: 'me' });
+    const place = (await s.stage('item:ST-1')).acts[0]!;
+    expect(place.needs?.inputs.map((i) => i.need)).toEqual(['scope']);
+    const scopes = place.needs!.inputs[0]!;
     expect(scopes.kind === 'scope' ? scopes.options.map((o) => o.value).sort() : []).toEqual(['checkout', 'payments']);
   });
 });

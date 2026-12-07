@@ -17,7 +17,7 @@ import { findItem, type Found } from '../tracking/access.ts';
 import { bodyOf, people } from '../tracking/read.ts';
 import { criteriaOf, type Criterion } from '../tracking/criteria.ts';
 import { classOf, stateOf } from '../tracking/kinds.ts';
-import { asksNote, membersOf, openMoves, type MoveOption } from '../tracking/gate.ts';
+import { asksNote, isTriageMove, membersOf, openMoves, type MoveOption } from '../tracking/gate.ts';
 import { parseProposal, resolveProposal, staleKeys, againstOf, changedIds, type Resolved } from '../tracking/proposal.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { readDecision } from '../decisions/read.ts';
@@ -268,7 +268,8 @@ async function insightStage(ctx: AppContext, p: Principal, row: DeskRow): Promis
 async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: readonly string[]): Promise<Stage> {
   const f = await findItem(ctx, p, row.key);
   const item = await factsOf(ctx, p, f, row.href);
-  const moves = await movesOf(ctx, p, f);
+  // No card offers triage itself: it is an agent's job, and no space has the agent yet (VANR-392).
+  const moves = (await movesOf(ctx, p, f)).filter((m) => !isTriageMove(f.kind.definition, { from: f.item.state, to: m.to }));
   const move = itemApi(row.key, 'move');
   if (row.form === 'question') {
     const q = await questionOf(ctx, f);
@@ -304,7 +305,9 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
   if (row.form === 'move') {
     // Every move the row names is an act on the card (VANR-392), the first on its key, so the card offers what its line says.
     const named = moves.filter((m) => why.includes(m.label) || why.includes(`move it to ${m.toText}`));
-    const wanted = named.length ? named : moves.slice(0, 1);
+    // A move on leads; a move that parks the item (a duplicate, a decline) follows.
+    const parks = (m: MoveOption): number => (classOf(f.kind.definition, m.to) === 'parked' ? 1 : 0);
+    const wanted = named.length ? [...named].sort((a, b) => parks(a) - parks(b)) : moves.slice(0, 1);
     const back = backMove(f, moves.filter((m) => !wanted.includes(m)));
     const acts: Act[] = [
       ...wanted.map((m, i) => moveAct(move, m, { label: m.label[0]!.toUpperCase() + m.label.slice(1), icon: 'check', ...(i === 0 ? { key: 'a' as const, primary: true } : {}) })),

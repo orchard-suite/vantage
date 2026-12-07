@@ -1023,8 +1023,11 @@ export interface IndexTarget {
   no card can meet (a Done when list, an answered unknown) is named with
   the item's page, and its act cannot be pressed, so no button can only
   fail (VANR-392). A row lands in Approve only when its move is an
-  approval the reader may make; a triage is a decision. Send back is
-  only a move to an earlier state. Ask opens
+  approval the reader may make. Triage is an agent's job, installed per
+  space: where no triage agent is installed, an item that waits on
+  triage waits on no person's Desk, and no card offers the triage move.
+  A move on leads a card, and a move that parks the item follows. Send
+  back is only a move to an earlier state. Ask opens
   a Sprout conversation on the card's item, seeded with what the card
   shows; it moves nothing and wakes nothing. A note box on an item's page
   says the same before a note is sent. On a phone it is one review card

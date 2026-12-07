@@ -387,6 +387,21 @@ export function isInbox(def: KindDef, state: string): boolean {
 }
 
 /**
+ * Whether an item waits on triage: it sits in its kind's start state, not
+ * started, and moving it on is the triage act (VAN-3029, VAN-3071).
+ */
+export function awaitsTriage(def: KindDef, state: string): boolean {
+  const start = def.states[0];
+  return start?.id === state && start.class === 'not-started' && (kindAct(def) === 'triage' || isInbox(def, state));
+}
+
+/** Whether a move is triage itself: out of the triage state, into work not yet parked or done. */
+export function isTriageMove(def: KindDef, move: { readonly from: string; readonly to: string }): boolean {
+  const to = classOf(def, move.to);
+  return awaitsTriage(def, move.from) && (to === 'not-started' || to === 'in-progress');
+}
+
+/**
  * The acts one event is. `splits` says the same write makes the new item a
  * part of another, so filing it is a split. A move the lifecycle keeps for
  * people, or an approval, is always for people.
