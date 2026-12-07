@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.19.0](https://github.com/orchard-suite/vantage/compare/v5.18.0...v5.19.0) (2026-12-07)
+
+### Features
+
+* **vantage:** put the map on the rail ([df5a8db](https://github.com/orchard-suite/vantage/commit/df5a8db826ae720d9303ac357671a460167fb6a5))
+
 ## [5.18.0](https://github.com/orchard-suite/vantage/compare/v5.17.1...v5.18.0) (2026-12-07)
 
 ### Features
