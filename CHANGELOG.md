@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.23.4](https://github.com/orchard-suite/vantage/compare/v5.23.3...v5.23.4) (2026-12-07)
+
+### Bug Fixes
+
+* **vantage:** keep estate reach out of own views ([d5e3109](https://github.com/orchard-suite/vantage/commit/d5e3109cf3c8cf2e54c997cd6dc86b004f4eb9bf))
+
 ## [5.23.3](https://github.com/orchard-suite/vantage/compare/v5.23.2...v5.23.3) (2026-12-07)
 
 ### Bug Fixes
