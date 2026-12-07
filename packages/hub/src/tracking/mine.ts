@@ -11,7 +11,7 @@ import { waitingElsewhere } from '../catalog/waits.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { find, type Row } from './read.ts';
-import { membersOf, selfApprovalOffIn, type Members } from './gate.ts';
+import { awaitsTriage, membersOf, selfApprovalOffIn, type Members } from './gate.ts';
 import { kindById, type KindRow } from './kinds.ts';
 import { statesByIds } from './store.ts';
 import { waitsOn } from './notices.ts';
@@ -81,7 +81,8 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
     }
     const k = kinds.get(item.kindId);
     const labels = k ? waitsOn(k.kind.definition, item, p, k.members, selfOff.has(item.workspaceId)) : [];
-    if (!labels.length) continue;
+    // Triage is an agent's job, and no space has the agent yet: an item that waits on triage waits on no person (VANR-392).
+    if (!labels.length || (k && awaitsTriage(k.kind.definition, item.state))) continue;
     if (k && isInsight(k.kind.definition) && isStaleCard(item.labels)) {
       stale.push(item.key);
       continue;

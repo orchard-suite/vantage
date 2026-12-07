@@ -84,6 +84,21 @@ describe('attachTimelineViewport', () => {
     viewport.dispose();
   });
 
+  test("reports a scrollbar press but not a click on the scroller's empty padding", () => {
+    const { timeline, viewport, navigations } = mount();
+    // A 400 wide scroller with 42 of padding each side, whose scrollbar takes no layout space.
+    timeline.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 400, height: 300 });
+    Object.defineProperties(timeline, { offsetWidth: { value: 400 }, clientWidth: { value: 400 } });
+    const press = (clientX: number) => timeline.dispatchEvent(Object.assign(new Event('pointerdown', { bubbles: true }), { clientX }));
+    press(10);
+    press(398);
+    expect(navigations).toEqual([
+      { source: 'pointer', onScrollbar: false },
+      { source: 'pointer', onScrollbar: true },
+    ]);
+    viewport.dispose();
+  });
+
   test('Shift+Space pages up, and Space on a control presses it instead', () => {
     const { timeline, viewport, navigations } = mount();
     const link = document.createElement('a');
