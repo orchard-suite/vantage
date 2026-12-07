@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.23.5](https://github.com/orchard-suite/vantage/compare/v5.23.4...v5.23.5) (2026-12-07)
+
+### Bug Fixes
+
+* **vantage:** give each mcp connection its own run ([db26ef6](https://github.com/orchard-suite/vantage/commit/db26ef6a0028cb0d3a9f636a067121e6969347b2))
+
 ## [5.23.4](https://github.com/orchard-suite/vantage/compare/v5.23.3...v5.23.4) (2026-12-07)
 
 ### Bug Fixes
