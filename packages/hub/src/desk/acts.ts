@@ -23,6 +23,7 @@ import { fireOf } from '../jobs/fire.ts';
 import { passageBack, type PassageBack } from '../journal/passage.ts';
 import { undoRun } from '../tracking/undo.ts';
 import type { ItemState } from '../tracking/state.ts';
+import { runHref } from '../floor/words.ts';
 
 export type ActKind = 'made' | 'moved' | 'ticked';
 
@@ -150,27 +151,63 @@ export interface DeskRun {
   readonly moved: number;
   /** Where its report is kept, for a fenced job's run (VAN-2026). */
   readonly report: string | null;
+  /** The run's page, once the run reached the hub. */
+  readonly open: string | null;
+  /** Its moves and ticks, still standing or not. */
+  readonly moves: readonly Act[];
+  /** How many of them the person undid. */
+  readonly undone: number;
+}
+
+type FireRow = { run: string; template: string; at: Date; held: string | null; refused: string | null; report: string | null; area: string | null };
+
+const FIRES = `select f.run, i.template, f.at, f.held, f.refused, f.report, (select a.slug from workspaces a join workspaces h on h.id = a.area_of where h.owner_user_id = f.person and h.kind = 'personal' and a.disabled_at is null limit 1) as area
+      from job_fires f join job_installs i on i.id = f.install_id
+      where f.org_id = $1 and f.person = $2`;
+
+/** The runs of these fires as the Desk lists them: how each stands, what it made, and its page once the run reached the hub. */
+async function asRuns(ctx: AppContext, p: Principal, fires: readonly FireRow[]): Promise<DeskRun[]> {
+  if (!fires.length) return [];
+  const ids = fires.map((f) => f.run);
+  const [acts, catalog, seen] = await Promise.all([
+    ctx.db.query<ActRow>('select * from job_acts where person = $1 and run = any($2::text[]) order by at', [p.userId, ids]),
+    jobRuns(ctx, p.orgId),
+    ctx.db.query<{ id: string }>('select id from runs where org_id = $1 and id = any($2::text[])', [p.orgId, ids]),
+  ]);
+  const stateOf = new Map((catalog?.rows ?? []).filter((r) => r.run).map((r) => [r.run!, r.state]));
+  const pages = new Set(seen.map((r) => r.id));
+  const out: DeskRun[] = [];
+  for (const f of fires) {
+    const mine = acts.filter((a) => a.run === f.run);
+    out.push({
+      run: f.run,
+      template: f.template,
+      at: f.at,
+      state: f.refused ? 'refused' : f.held ? 'held' : (stateOf.get(f.run) ?? 'sent'),
+      made: await shown(ctx.db, mine.filter((a) => a.kind === 'made')),
+      moved: mine.filter((a) => a.kind !== 'made').length,
+      report: f.report && f.area ? `/w/${encodeURIComponent(f.area)}/${encodeURIComponent(f.report)}` : null,
+      open: pages.has(f.run) ? runHref(f.run) : null,
+      moves: await shown(ctx.db, mine.filter((a) => a.kind !== 'made')),
+      undone: mine.filter((a) => a.undone_at).length,
+    });
+  }
+  return out;
 }
 
 /** The reader's job runs since they last looked at them, newest first. */
 export async function runsSince(ctx: AppContext, p: Principal): Promise<DeskRun[]> {
   if (p.viewAs) return [];
-  const fires = await ctx.db.query<{ run: string; template: string; at: Date; held: string | null; refused: string | null; report: string | null; area: string | null }>(
-    `select f.run, i.template, f.at, f.held, f.refused, f.report, (select a.slug from workspaces a join workspaces h on h.id = a.area_of where h.owner_user_id = f.person and h.kind = 'personal' and a.disabled_at is null limit 1) as area
-      from job_fires f join job_installs i on i.id = f.install_id
-      where f.org_id = $1 and f.person = $2 and f.at > coalesce((select at from desk_looks where user_id = $2), now() - interval '7 days')
-      order by f.at desc limit $3`,
-    [p.orgId, p.userId, ACTS_SHOWN],
-  );
-  if (!fires.length) return [];
-  const [acts, catalog] = await Promise.all([ctx.db.query<ActRow>('select * from job_acts where person = $1 and run = any($2::text[]) order by at', [p.userId, fires.map((f) => f.run)]), jobRuns(ctx, p.orgId)]);
-  const stateOf = new Map((catalog?.rows ?? []).filter((r) => r.run).map((r) => [r.run!, r.state]));
-  const out: DeskRun[] = [];
-  for (const f of fires) {
-    const mine = acts.filter((a) => a.run === f.run);
-    out.push({ run: f.run, template: f.template, at: f.at, state: f.refused ? 'refused' : f.held ? 'held' : (stateOf.get(f.run) ?? 'sent'), made: await shown(ctx.db, mine.filter((a) => a.kind === 'made')), moved: mine.filter((a) => a.kind !== 'made').length, report: f.report && f.area ? `/w/${encodeURIComponent(f.area)}/${encodeURIComponent(f.report)}` : null });
-  }
-  return out;
+  const fires = await ctx.db.query<FireRow>(`${FIRES} and f.at > coalesce((select at from desk_looks where user_id = $2), now() - interval '7 days') order by f.at desc limit $3`, [p.orgId, p.userId, ACTS_SHOWN]);
+  return asRuns(ctx, p, fires);
+}
+
+/** One of the reader's job runs, or a 404: a run is read only by the person it ran for. */
+export async function deskRun(ctx: AppContext, p: Principal, run: string): Promise<DeskRun> {
+  const fires = p.viewAs ? [] : await ctx.db.query<FireRow>(`${FIRES} and f.run = $3`, [p.orgId, p.userId, run]);
+  const [r] = await asRuns(ctx, p, fires);
+  if (!r) throw notFound('job run');
+  return r;
 }
 
 /** The reader has seen their runs: the Desk lists only later ones from here. */

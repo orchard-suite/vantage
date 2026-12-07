@@ -30,6 +30,7 @@ import type { Asker, DeskRow } from './queue.ts';
 import { runHistory, type RunHistory } from './history.ts';
 import { gateApi, gateId, waitingGates, type Gate } from './gates.ts';
 import { personBody, subjectKey } from '../web/insight-view.ts';
+import { groundOf } from '../tracking/ground.ts';
 import { closedMoves, otherEndOf, outcomeOf, type ActEffect, type Closed, type OtherEnd, type Outcome } from './other-end.ts';
 
 /** One act on the stage: the call it makes, and what the reader adds to it. */
@@ -154,7 +155,7 @@ async function withOutcomes(ctx: AppContext, f: Found, acts: readonly Act[]): Pr
 /** Who is on the other end of an item's card, and the moves the reader may expect and may not make. */
 async function endsOf(ctx: AppContext, p: Principal, f: Found, asker: Asker | null): Promise<Ends> {
   const members = await membersOf(ctx.dbRead, p.orgId, f.kind.definition);
-  return { end: await otherEndOf(ctx, f, asker, (ids) => people(ctx, ids)), closed: closedMoves(f.kind.definition, f.item, f.caller, members) };
+  return { end: await otherEndOf(ctx, f, asker, (ids) => people(ctx, ids)), closed: closedMoves(f.kind.definition, f.item, f.caller, members, await groundOf(ctx, f.item)) };
 }
 
 const doneMove = (f: Found, moves: readonly MoveOption[]): MoveOption | undefined => moves.find((m) => classOf(f.kind.definition, m.to) === 'done');

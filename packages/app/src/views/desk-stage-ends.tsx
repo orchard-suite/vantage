@@ -80,7 +80,7 @@ export function Effects({ acts, closed, ask }: { readonly acts: readonly Act[]; 
 }
 
 /** Opens a Sprout conversation about the card's thing, then goes to it. */
-export function AskButton({ about }: { readonly about: { readonly item: string } | { readonly run: string } }) {
+export function AskButton({ about, small }: { readonly about: { readonly item: string } | { readonly run: string }; readonly small?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const open = (): void => {
@@ -95,7 +95,7 @@ export function AskButton({ about }: { readonly about: { readonly item: string }
   };
   return (
     <>
-      <button type="button" className="btn" disabled={busy} onClick={open} title={ASK_SAYS}>
+      <button type="button" className={small ? 'btn sm' : 'btn'} disabled={busy} onClick={open} title={ASK_SAYS}>
         <Icon name="chat" size={14} />
         <span className="lbl">Ask Sprout</span>
       </button>

@@ -127,6 +127,8 @@ export interface JobRun {
   readonly made: readonly { readonly title: string; readonly href: string }[];
   readonly moved: number;
   readonly report: string | null;
+  /** The run's page, once the run reached the hub. */
+  readonly open: string | null;
 }
 
 /** A move a job made for the reader, with Undo when it can be undone. */

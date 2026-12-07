@@ -259,12 +259,23 @@ describe('the Floor column', () => {
 
   test('lists what jobs did, each move with Undo', async () => {
     const { sent } = wire({});
-    const v = desk({ jobs: { runs: [{ run: 'r1', template: 'day-brief', at: AT, state: 'done', made: [], moved: 2, report: null }], acts: [{ id: 'x1', template: 'day-brief', title: 'Moved Salary notes', at: AT, href: '/w/me/salary-notes', undo: true }] } });
+    const v = desk({ jobs: { runs: [{ run: 'r1', template: 'day-brief', at: AT, state: 'done', made: [], moved: 2, report: null, open: '/runs/r1' }], acts: [{ id: 'x1', template: 'day-brief', title: 'Moved Salary notes', at: AT, href: '/w/me/salary-notes', undo: true }] } });
     const { getByText } = drawIn(<DeskView view={v} />);
     expect(getByText('Done for you')).toBeTruthy();
     expect(getByText('Runs since you last looked')).toBeTruthy();
     fireEvent.click(getByText('Undo'));
     await settle();
     expect(sent[0]?.url).toBe('/api/v1/desk/acts/x1/undo');
+  });
+
+  test('a job run opens its run in one click, and Ask opens Sprout on it (VAN-5039)', async () => {
+    const { sent } = wire({ id: 'cnv_2', title: 'About a run of day-brief', state: 'done', model: 'm', mode: 'default', updatedAt: AT });
+    const v = desk({ jobs: { runs: [{ run: 'r1', template: 'day-brief', at: AT, state: 'done', made: [], moved: 0, report: null, open: '/runs/r1' }], acts: [] } });
+    const { container, getByRole } = drawIn(<DeskView view={v} />);
+    expect(container.querySelector('.dj-run a.link')?.getAttribute('href')).toBe('/runs/r1');
+    fireEvent.click(getByRole('button', { name: 'Ask Sprout' }));
+    await settle();
+    expect(sent[0]).toMatchObject({ url: '/api/sprout/conversations', method: 'POST', body: { about: { run: 'r1' } } });
+    expect(location.pathname).toBe('/sprout/cnv_2');
   });
 });

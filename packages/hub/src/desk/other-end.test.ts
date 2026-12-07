@@ -10,9 +10,12 @@ import { move, put, release } from '../tracking/write.ts';
 import { ask, claim } from '../tracking/work.ts';
 import { grantStanding } from '../tracking/standing-write.ts';
 import { makeRoutine } from '../tracking/routine-write.ts';
-import { otherEndOf, outcomeOf } from './other-end.ts';
+import { membersOf } from '../tracking/gate.ts';
+import { groundOf } from '../tracking/ground.ts';
+import { closedMoves, otherEndOf, outcomeOf } from './other-end.ts';
 
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
+const AGENTIC = 'title: Shop builds\nkind: { prefix: SB, name: Shop builds, base: agentic-work }\nviews: []\n';
 const scope = (id: string, parent?: string, steward?: string) => ({ id, name: id, kind: 'team', ...(parent ? { parent } : {}), ...(steward ? { steward } : {}), facets: [], profile: {}, topics: {} });
 const nextYear = `${new Date().getUTCFullYear() + 1}-06-30`;
 
@@ -20,7 +23,7 @@ async function seeded() {
   const t = await testApp();
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
-  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
+  for (const yaml of [WORK, AGENTIC]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
   await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [scope('payments', undefined, 'ada@example.com'), scope('checkout', 'payments')]);
   await setWorkspaceScope(t.ctx.db, ada.principal.orgId, wsId, 'checkout');
@@ -72,5 +75,18 @@ describe('what an act on a card will cause', () => {
     expect(await outcomeOf(s.t.ctx, f, { type: 'moved', to: 'doing' }, 'answer')).toMatchObject({ reach: 'routine', before: 'Your answer starts a run: routine 1 (Start building) hands SW-1 to runner on box-1.' });
     // A move the routine does not name starts nothing.
     expect((await outcomeOf(s.t.ctx, f, { type: 'moved', to: 'done' }, 'move')).before).toBe('This moves SW-1 to Done, and no run starts.');
+  });
+
+  test("a card names each move the reader's role draws and the gate closes, with the gate's reason", async () => {
+    const s = await seeded();
+    await put(s.t.ctx, s.ada.principal, { kind: 'SB', title: 'Scaffold the repository', owner: 'me' }, 'p1');
+    await move(s.t.ctx, s.ada.principal, 'SB-1', { to: 'shaping' }, 'm1');
+    const f = await s.found('SB-1');
+    const closed = closedMoves(f.kind.definition, f.item, f.caller, await membersOf(s.t.ctx.dbRead, s.ada.principal.orgId, f.kind.definition), await groundOf(s.t.ctx, f.item));
+    // Approve is the owner's and allows self approval, yet the item lacks what approval needs: the card says so, never "your turn" with no reason.
+    expect(closed.map((c) => c.label)).toEqual(['approve']);
+    expect(closed[0]!.why).toContain('needs a Done when list first');
+    expect(closed[0]!.why).toContain('label size set first');
+    expect(closed[0]!.why).not.toContain('Open to you');
   });
 });

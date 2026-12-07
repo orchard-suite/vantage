@@ -13,8 +13,8 @@ import { maybe } from '../db/db.ts';
 import { agentLabels } from '../auth/agents.ts';
 import type { Found } from '../tracking/access.ts';
 import { classOf, stateOf, type KindDef } from '../tracking/kinds.ts';
-import type { Caller, Members } from '../tracking/gate.ts';
-import { barredApprovals } from '../web/work-evidence.ts';
+import { checkMove, mayMake, type Caller, type Members } from '../tracking/gate.ts';
+import type { Ground } from '../tracking/ground.ts';
 import { working, type ItemState, type ReleaseHow } from '../tracking/state.ts';
 import { liveRoutines, type Routine } from '../tracking/routine.ts';
 import { covering, inForce, standingById } from '../tracking/standing.ts';
@@ -154,10 +154,17 @@ export async function outcomeOf(ctx: AppContext, f: Found, e: ActEffect, what: '
 
 /**
  * The moves the reader may expect and may not make, each with the gate's
- * own reason: an approval their role would open but the gate closes, as
- * the item's page says it (work-evidence.ts). A move that was never theirs
- * is not named.
+ * own reason: every move out of where the item stands that the reader's
+ * role draws, checked as if they sent a note with it, that the gate still
+ * refuses (an approval of their own submission, a need the item lacks, a
+ * review of work they did). A move that was never theirs is not named.
  */
-export function closedMoves(def: KindDef, item: ItemState, caller: Caller, members: Members): Closed[] {
-  return barredApprovals(def, item, caller, members).map((b) => ({ label: b.label, why: b.why }));
+export function closedMoves(def: KindDef, item: ItemState, caller: Caller, members: Members, ground: Ground): Closed[] {
+  const out: Closed[] = [];
+  for (const m of def.moves.filter((x) => x.from === item.state)) {
+    if (!mayMake({ ...m, approval: false }, item, caller, members)) continue;
+    const gate = checkMove(def, item, m.to, caller, members, { note: 'a note', ground });
+    if (!gate.ok) out.push({ label: m.label ?? `to ${m.to}`, why: gate.reason });
+  }
+  return out;
 }

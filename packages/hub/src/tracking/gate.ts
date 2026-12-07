@@ -225,12 +225,12 @@ export function moveText(o: MoveOption): string {
   return `${o.label} → ${o.to}${o.needs.length ? ` (needs ${o.needs.join(', ')})` : ''}`;
 }
 
-export type GateAnswer = { readonly ok: true; readonly move: LifecycleMove } | { readonly ok: false; readonly why: string; readonly open: readonly MoveOption[]; /** The refusal in one short line for a person; `why` keeps the detail an agent needs. */ readonly say: string };
+export type GateAnswer = { readonly ok: true; readonly move: LifecycleMove } | { readonly ok: false; readonly why: string; readonly open: readonly MoveOption[]; /** The refusal in one short line for a person; `why` keeps the detail an agent needs. */ readonly say: string; /** The rule that closed the move, without the moves open instead. */ readonly reason: string };
 
 /** Lets a move through, or refuses it naming the moves this caller may make instead. */
 export function checkMove(def: KindDef, item: ItemState, to: string, caller: Caller, members: Members, given: Given): GateAnswer {
   const open = openMoves(def, item, caller, members);
-  const refuse = (why: string, say: string): GateAnswer => ({ ok: false, why: `${why}. ${open.length ? `Open to you from ${item.state}: ${open.map(moveText).join('; ')}` : `No move from ${item.state} is open to you`}`, open, say });
+  const refuse = (why: string, say: string): GateAnswer => ({ ok: false, why: `${why}. ${open.length ? `Open to you from ${item.state}: ${open.map(moveText).join('; ')}` : `No move from ${item.state} is open to you`}`, open, say, reason: why });
   const target = stateOf(def, to);
   if (!target) return refuse(`${def.prefix} has no state ${to}`, `There is no step called ${to}.`);
   const move = def.moves.find((m) => m.from === item.state && m.to === to);
