@@ -38,6 +38,12 @@ function drawWith(m: ItemModel) {
 }
 
 describe('an item', () => {
+  test('offers its owner a say on what is wrong only once it shipped', () => {
+    const said = (m: ItemModel) => [...drawIn(<ItemView view={{ kind: 'item', item: m }} />).container.querySelectorAll('button')].some((b) => b.textContent === 'Something is wrong');
+    expect(said(item())).toBe(false);
+    expect(said({ ...item(), feedback: true })).toBe(true);
+  });
+
   test('wears its chain, its header, its chips, and its properties folded into groups', () => {
     const { container } = drawIn(<ItemView view={{ kind: 'item', item: item() }} />);
     expect([...container.querySelectorAll('.cs-part a.key')].map((a) => a.textContent)).toEqual(['SW-1', 'SW-2']);

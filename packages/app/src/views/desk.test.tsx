@@ -332,14 +332,15 @@ describe('the Floor column', () => {
     expect(refreshed).toBe(1);
   });
 
-  test('the panel has three parts, and Shipped shows each title, its pictures, and the live thing, with nothing to press (VANR-396)', () => {
+  test('the panel has three parts, and Shipped shows each title, its pictures, and the live thing, with nothing that waits on the reader (VANR-396)', () => {
     const shipped: ShippedView = { key: 'SB-4', title: 'Settle the pile', href: '/w/shop/work/SB-4', state: 'Releasing', at: AT, space: { slug: 'shop', name: 'Shop' }, pictures: [{ name: 'pile.png', src: '/api/v1/items/SB-4/files/f1' }], live: 'https://shop.example.com/board' };
     const { container, getByRole } = drawIn(<DeskView view={desk({ floor: { working: [], stopped: [] }, shipped: [shipped] })} />);
     expect([...container.querySelectorAll('.df-parts button')].map((b) => b.querySelector('.seg-l')?.textContent ?? b.textContent)).toEqual(['Shipped', 'Working now', 'Timeline']);
     expect(getByRole('link', { name: 'Settle the pile' }).getAttribute('href')).toBe('/w/shop/work/SB-4');
     expect(container.querySelector('.dj-pics img')?.getAttribute('src')).toBe('/api/v1/items/SB-4/files/f1');
     expect(getByRole('link', { name: 'Open the live thing' }).getAttribute('href')).toBe('https://shop.example.com/board');
-    expect(container.querySelector('#desk-side .dj-run button')).toBeNull();
+    // Nothing waits on the reader: the one button opens a say on what is wrong, only when they want one.
+    expect([...container.querySelectorAll('#desk-side .dj-run button')].map((b) => b.textContent)).toEqual(['Something is wrong']);
   });
 
   test('the timeline lists what jobs did, each move with Undo, and a run opens in one click with its Ask (VAN-5039)', async () => {

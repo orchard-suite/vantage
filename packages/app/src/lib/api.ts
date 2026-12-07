@@ -56,6 +56,16 @@ export async function sendBytes<T>(url: string, bytes: Blob): Promise<T> {
   return j;
 }
 
+/** Sends form data, files and all, and reads the answer; a refusal throws. `extra` adds headers, such as an Idempotency-Key. */
+export async function sendForm<T>(url: string, form: FormData, extra: Readonly<Record<string, string>> = {}): Promise<T> {
+  const headers: Record<string, string> = { accept: 'application/json', ...extra };
+  if (csrf) headers['x-csrf-token'] = csrf;
+  const r = await fetch(url, { method: 'POST', headers, credentials: 'same-origin', body: form });
+  const j = (await r.json().catch(() => ({}))) as T & { error?: string; details?: { say?: string } };
+  if (!r.ok) throw refusal(r.status, j);
+  return j;
+}
+
 /** Reads JSON from the hub; a refusal throws. */
 export async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
   const r = await fetch(url, { headers: { accept: 'application/json' }, credentials: 'same-origin', ...(signal ? { signal } : {}) });

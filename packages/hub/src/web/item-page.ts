@@ -72,6 +72,8 @@ export interface ItemPageModel {
   readonly reader?: string | undefined;
   /** A move open to the reader, needing no note, that takes it to a done state: Mark done on the reader's move. */
   readonly doneTo?: string | undefined;
+  /** For its owner, once it shipped: they may say what is wrong with it, one row for each problem (VAN-3135). */
+  readonly feedback?: true | undefined;
   /** The reader's address, so the page names them as you. */
   readonly me?: string | undefined;
 }

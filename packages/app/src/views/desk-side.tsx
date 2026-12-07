@@ -16,6 +16,7 @@ import { RAIL } from '../frame/rail.tsx';
 import { Ago } from './desk-marks.tsx';
 import { AskButton } from './desk-stage-ends.tsx';
 import { FloorCard } from './floor-card.tsx';
+import { FeedbackOpener } from './feedback-form.tsx';
 
 export type SidePart = 'shipped' | 'working' | 'timeline';
 export const SIDE_PARTS: readonly { readonly part: SidePart; readonly label: string }[] = [
@@ -77,6 +78,7 @@ function ShippedRow({ s }: { readonly s: ShippedView }) {
           Open the live thing
         </a>
       ) : null}
+      <FeedbackOpener itemKey={s.key} />
     </li>
   );
 }
