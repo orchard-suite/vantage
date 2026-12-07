@@ -30,6 +30,9 @@ export function nameOf(i: Pick<RoadmapItem, 'title' | 'short'>): { readonly text
   return { text, cut: text !== i.title };
 }
 
+/** Open work with no day at all: not begun, no forecast, and no plan. It waits in the tray for a date (VAN-3053). */
+export const isUndated = (i: RoadmapItem): boolean => isOpen(i) && !i.began && !i.ended && !i.forecast && !i.planned?.start && !i.planned?.end;
+
 /** Where an item sits between the day it began and the day it likely lands; none for an item with no day at all. */
 export function spanOf(i: RoadmapItem, today: number): Span | undefined {
   if (i.ended) {
@@ -37,6 +40,12 @@ export function spanOf(i: RoadmapItem, today: number): Span | undefined {
     return { start: Math.min(i.began ? dayNumber(i.began) : end - 1, end - 1), solidTo: end, end, kind: 'done' };
   }
   if (!isOpen(i)) return undefined;
+  if (isUndated(i)) return undefined;
+  // Work with no forecast and no start stands where its plan puts it.
+  if (!i.forecast && !i.began && i.planned) {
+    const from = dayNumber((i.planned.start ?? i.planned.end)!);
+    return { start: from, end: Math.max(dayNumber((i.planned.end ?? i.planned.start)!) + 1, from + 1), kind: 'planned' };
+  }
   const p50 = i.forecast ? dayNumber(i.forecast.p50) + 1 : undefined;
   const p85 = i.forecast ? dayNumber(i.forecast.p85) + 1 : undefined;
   const began = i.began ? dayNumber(i.began) : undefined;
@@ -83,6 +92,10 @@ export interface OutcomeLane {
   readonly tracks: number;
   /** Parts finished before the scale begins, on the list. */
   readonly earlier: number;
+  /** The outcome's own plan, in day numbers, shaded behind its parts (VAN-3053). */
+  readonly plan?: { readonly from: number; readonly to: number };
+  /** The outcome's forecast band, its 50% to its 85% day. */
+  readonly band?: { readonly from: number; readonly to: number };
 }
 
 /** Whether a finished item still shows: it finished inside the scale. */
@@ -111,7 +124,7 @@ export function outcomeLanes(data: RoadmapData, start: number, perDay: number): 
     const parts = kids.get(i.key) ?? [];
     const bars = pack(parts.filter((k) => shows(k, start, today)), today, perDay, isLane);
     const lands = i.ended ?? i.forecast?.p85;
-    lanes.push({ item: i, name: nameOf(i).text, depth, done: i.parts.done, total: i.parts.total, ...(lands ? { lands } : {}), landed: i.ended !== undefined, hue: hueOf(i.key), bars, tracks: tracksOf(bars), earlier: parts.filter((k) => k.class === 'done' && !shows(k, start, today)).length });
+    lanes.push({ item: i, name: nameOf(i).text, depth, done: i.parts.done, total: i.parts.total, ...(lands ? { lands } : {}), landed: i.ended !== undefined, hue: hueOf(i.key), bars, tracks: tracksOf(bars), earlier: parts.filter((k) => k.class === 'done' && !shows(k, start, today)).length, ...windowsOf(i) });
     for (const k of parts) walk(k, depth + 1);
   };
   const roots = data.items.filter((i) => !i.parent || !drawn.has(i.parent));
@@ -140,6 +153,15 @@ export const landsWords = (l: { readonly lands?: string; readonly landed: boolea
 
 /** A lane's facts in one line: for a place, its open work; then its parts done and when it lands. */
 export const laneFacts = (l: OutcomeLane): string => `${l.place !== undefined ? `${l.work ?? 0} open · ` : ''}${l.done} of ${l.total} done · ${landsWords(l)}`;
+
+/** An outcome's own plan and, while it is open, its forecast band, in day numbers with exclusive ends. */
+function windowsOf(i: RoadmapItem): Pick<OutcomeLane, 'plan' | 'band'> {
+  const p = i.planned;
+  const from = p?.start ?? p?.end;
+  const plan = from ? { from: dayNumber(from), to: dayNumber((p?.end ?? from)!) + 1 } : undefined;
+  const band = i.forecast && isOpen(i) ? { from: dayNumber(i.forecast.p50), to: dayNumber(i.forecast.p85) + 1 } : undefined;
+  return { ...(plan ? { plan } : {}), ...(band ? { band } : {}) };
+}
 
 const tracksOf = (bars: readonly OutcomeBar[]): number => bars.reduce((n, b) => Math.max(n, b.track + 1), 0);
 

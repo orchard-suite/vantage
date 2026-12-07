@@ -2777,6 +2777,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the timeline's corner), native scrolling, and
   one timeline of the outcomes (VAN-3125), each top item a lane with its
   parts as bars on one calendar, done behind today and forecast ahead.
+  It shows the whole plan (VAN-3053): an outcome's plan and forecast band
+  shaded behind its parts, undated work in a tray a writer drags onto a
+  date to set its plan, every open milestone red when its path passes
+  it, live `waits-on` lines red when the upstream's forecast passes the
+  downstream's planned start, and a navigator that moves and zooms it.
+  An export draws the same.
   Opening an outcome draws its path: its parts as stops in the order they
   land, travelled up to the first not done, to the day it lands. Each
   item carries a short name the bars show, which agents fill in. A

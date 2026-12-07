@@ -9,6 +9,7 @@
 import { RULES } from '../style.ts';
 import { dayNumber, dayText, fit, isOpen, shortDay } from './common.ts';
 import { laneFacts, outcomeLanes, spanOf } from './outcomes.ts';
+import { milestonesOf, undatedOf, waitLines } from './plan.ts';
 import type { Mark, RoadmapData, RoadmapLayout } from './types.ts';
 
 const R = RULES.roadmap;
@@ -28,7 +29,7 @@ export function roadmapWindow(data: RoadmapData): { start: number; end: number }
   const bars = data.items.filter((i) => (i.parent && keys.has(i.parent)) || !parents.has(i.key));
   const spans = bars.map((i) => spanOf(i, today)).filter((s) => s !== undefined && (s.kind !== 'done' || s.end > recent));
   const start = Math.max(today - TL.reach, Math.min(today - WEEK, ...spans.map((s) => s!.start))) - 1;
-  const ends = data.items.flatMap((i) => (isOpen(i) ? [i.promised, i.planned?.end] : [])).concat(data.milestone ? [data.milestone.date, data.milestone.p85] : []);
+  const ends = data.items.flatMap((i) => (isOpen(i) ? [i.promised, i.planned?.end] : [])).concat(milestonesOf(data).flatMap((m) => [m.date, m.p85]));
   const end = Math.min(today + TL.reach, Math.max(today + TL.ahead, ...spans.map((s) => s!.end), ...ends.filter((d): d is string => d !== undefined).map(dayNumber))) + 1;
   return { start, end };
 }
@@ -47,6 +48,8 @@ export function layoutTimeline(data: RoadmapData): RoadmapLayout {
   const top = R.pad + TL.axis;
   let y = top;
   const lanes = outcomeLanes(data, start, perDay);
+  const shade = (s: { from: number; to: number }): { x: number; w: number } => ({ x: clamp(X(s.from)), w: Math.max(0, clamp(X(s.to)) - clamp(X(s.from))) });
+  const at = new Map<string, { x: number; y: number; w: number }>();
   for (const lane of lanes) {
     const h = Math.max(TL.laneMin, lane.tracks * TL.row + 2 * TL.lanePad);
     const inset = R.pad + TL.stripe + lane.depth * TL.indent;
@@ -64,6 +67,8 @@ export function layoutTimeline(data: RoadmapData): RoadmapLayout {
       name: { x: inset, y: y + TL.lanePad + T.head, text: fit(lane.name, T.head, 'semibold', room) },
       facts: { x: inset, y: y + TL.lanePad + T.head + R.gap + T.small - 2, text: fit(facts, T.small, 'regular', room) },
       ...(lane.total ? { meter: { x: inset, y: meterY, w: room, h: TL.meter, share: lane.done / lane.total } } : {}),
+      ...(lane.plan ? { plan: shade(lane.plan) } : {}),
+      ...(lane.band ? { band: shade(lane.band) } : {}),
     });
     if (lane.item) boxes.push({ id: lane.item.key, name: `${lane.item.key} ${lane.item.title}`, x: R.pad, y, w: TL.head, h });
     for (const b of lane.bars) {
@@ -87,10 +92,21 @@ export function layoutTimeline(data: RoadmapData): RoadmapLayout {
         h: TL.bar,
       });
       boxes.push({ id: b.item.key, name: `${b.item.key} ${b.item.title}`, x: a, y: by, w, h: TL.bar });
+      at.set(b.item.key, { x: a, y: by + TL.bar / 2, w });
     }
     y += h + TL.laneGap;
   }
+  for (const l of waitLines(lanes)) {
+    const a = at.get(l.from.item.key)!;
+    const b = at.get(l.to.item.key)!;
+    marks.push({ t: 'wait', from: l.from.item.key, to: l.to.item.key, x1: a.x + a.w, y1: a.y, x2: b.x, y2: b.y, late: l.late });
+  }
   const earlier = lanes.reduce((n, l) => n + l.earlier, 0);
+  const undated = undatedOf(data);
+  if (undated.length) {
+    marks.push({ t: 'note', label: { x: R.pad, y: y + TL.row / 2 + T.small / 2, text: fit(`${undated.length} not dated yet: ${undated.map((i) => i.key).join(', ')}`, T.small, 'regular', xEnd - 2 * R.pad) }, tone: 'muted' });
+    y += TL.row;
+  }
   if (earlier) {
     marks.push({ t: 'note', label: { x: R.pad, y: y + TL.row / 2 + T.small / 2, text: `${earlier} more finished before ${shortDay(dayText(start + 1))}, on the list` }, tone: 'muted' });
     y += TL.row;
@@ -102,14 +118,15 @@ export function layoutTimeline(data: RoadmapData): RoadmapLayout {
   const bottom = y;
   ticks(marks, start, end, X, top, bottom, X(today));
   marks.push({ t: 'today', x: X(today), y1: top - TL.axis / 2, y2: bottom, label: { x: X(today), y: top - TL.axis / 2 - R.nudge, text: 'Today', anchor: 'middle' } });
-  const m = data.milestone;
-  let height = bottom + R.pad;
-  if (m?.date !== undefined && dayNumber(m.date) <= end) {
-    const mx = X(dayNumber(m.date) + 1);
+  // Each milestone is a line across the lanes with its diamond and words on a row of its own below them.
+  const shown = milestonesOf(data).filter((m) => m.date !== undefined && dayNumber(m.date) <= end);
+  shown.forEach((m, k) => {
+    const mx = X(dayNumber(m.date!) + 1);
+    const my = bottom + k * TL.foot;
     const risk = m.atRisk && m.p85 ? `, at risk: 85% lands ${shortDay(m.p85)}` : '';
-    marks.push({ t: 'milestone', x: mx, y: bottom + TL.diamond + R.nudge, size: TL.diamond, atRisk: m.atRisk, label: { x: mx - TL.diamond - R.gap, y: bottom + TL.diamond + R.gap, text: `${m.title}, ${shortDay(m.date)}${risk}`, anchor: 'end' }, line: { y1: top, y2: bottom } });
-    height = bottom + TL.foot + R.pad;
-  }
+    marks.push({ t: 'milestone', x: mx, y: my + TL.diamond + R.nudge, size: TL.diamond, atRisk: m.atRisk, label: { x: mx - TL.diamond - R.gap, y: my + TL.diamond + R.gap, text: `${m.title}, ${shortDay(m.date!)}${risk}`, anchor: 'end' }, line: { y1: top, y2: my } });
+  });
+  const height = bottom + shown.length * TL.foot + R.pad;
   return { look: 'timeline', width: xEnd + R.pad, height, marks, boxes };
 }
 

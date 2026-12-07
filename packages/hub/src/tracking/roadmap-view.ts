@@ -193,7 +193,8 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
       ...(due ? { due: { date: due.date, overdue: due.overdue, soon: due.soon } } : {}),
     };
   });
-  const milestone = await milestoneOf(ctx, reach, p.orgId, kinds.map((k) => k.id), keyOf, toward);
+  const milestones = await milestonesOf(ctx, reach, p.orgId, kinds.map((k) => k.id), keyOf, toward);
+  const milestone = milestones[0];
   return {
     kind: title,
     author: lineup ? await maySteer(ctx, p, lineup) : kinds.length > 0 && kinds.every((k) => reach.roles.get(k.workspace_id) === 'author'),
@@ -203,6 +204,7 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
     items,
     today,
     ...(milestone ? { milestone } : {}),
+    ...(milestones.length > 1 ? { milestones } : {}),
     more: Math.max(0, rows.length - ROADMAP_MAX),
   };
 }
@@ -240,8 +242,11 @@ async function waitsOf(ctx: AppContext, reach: ReachOf, orgId: string, ids: read
   return out;
 }
 
-/** The milestone named, or else the soonest open one the kind's items work toward, with its chain kept to the keys drawn. */
-async function milestoneOf(ctx: AppContext, reach: ReachOf, orgId: string, kindIds: readonly string[], keyOf: ReadonlyMap<string, string>, toward: string | undefined): Promise<RoadmapMilestone | undefined> {
+/** The most milestones a timeline draws. */
+const MILESTONES_MAX = 12;
+
+/** The milestone named, or else every open one the kind's items work toward, soonest first (VAN-3053), each with its chain kept to the keys drawn. */
+async function milestonesOf(ctx: AppContext, reach: ReachOf, orgId: string, kindIds: readonly string[], keyOf: ReadonlyMap<string, string>, toward: string | undefined): Promise<RoadmapMilestone[]> {
   const vis = visibleWhere(reach, 3);
   const rows = await ctx.dbRead.query<{ id: string; key: string; title: string }>(
     toward
@@ -249,21 +254,23 @@ async function milestoneOf(ctx: AppContext, reach: ReachOf, orgId: string, kindI
       : `select distinct m.id, m.key, m.title from item_links l join items s on s.id = l.item_id join items m on m.id = l.target join items i on i.id = m.id where l.rel = 'toward' and s.org_id = $1 and s.kind_id = any($2::text[]) and m.class in ('not-started', 'in-progress') and ${vis.sql}`,
     [orgId, toward ?? [...kindIds], ...vis.params],
   );
-  if (!rows.length) return undefined;
+  if (!rows.length) return [];
   const fc = await forecastOf(ctx.db, orgId);
-  const pick = rows.map((r) => ({ r, m: fc.milestones[r.id] })).sort((a, b) => (a.m?.date ?? a.m?.p85 ?? '9999').localeCompare(b.m?.date ?? b.m?.p85 ?? '9999'))[0]!;
+  const picks = rows.map((r) => ({ r, m: fc.milestones[r.id] })).sort((a, b) => (a.m?.date ?? a.m?.p85 ?? '9999').localeCompare(b.m?.date ?? b.m?.p85 ?? '9999')).slice(0, MILESTONES_MAX);
   const drawn = new Set(keyOf.values());
-  const towardRows = await ctx.dbRead.query<{ item_id: string }>(`select l.item_id from item_links l where l.rel = 'toward' and l.target = $1`, [pick.r.id]);
-  const m = pick.m;
-  return {
-    key: pick.r.key,
-    title: pick.r.title,
-    ...(m?.date ? { date: m.date } : {}),
-    ...(m?.p50 ? { p50: m.p50 } : {}),
-    ...(m?.p85 ? { p85: m.p85 } : {}),
-    atRisk: m?.atRisk ?? false,
-    path: (m?.path ?? []).map((s) => s.key).filter((k) => drawn.has(k)),
-    slack: Object.fromEntries((m?.slack ?? []).filter((s) => drawn.has(s.key)).map((s) => [s.key, s.slack])),
-    toward: towardRows.map((t) => keyOf.get(t.item_id)).filter((k): k is string => k !== undefined),
-  };
+  const towardRows = await ctx.dbRead.query<{ item_id: string; target: string }>(`select l.item_id, l.target from item_links l where l.rel = 'toward' and l.target = any($1::text[])`, [picks.map((x) => x.r.id)]);
+  return picks.map((pick) => {
+    const m = pick.m;
+    return {
+      key: pick.r.key,
+      title: pick.r.title,
+      ...(m?.date ? { date: m.date } : {}),
+      ...(m?.p50 ? { p50: m.p50 } : {}),
+      ...(m?.p85 ? { p85: m.p85 } : {}),
+      atRisk: m?.atRisk ?? false,
+      path: (m?.path ?? []).map((s) => s.key).filter((k) => drawn.has(k)),
+      slack: Object.fromEntries((m?.slack ?? []).filter((s) => drawn.has(s.key)).map((s) => [s.key, s.slack])),
+      toward: towardRows.filter((t) => t.target === pick.r.id).map((t) => keyOf.get(t.item_id)).filter((k): k is string => k !== undefined),
+    };
+  });
 }
