@@ -5059,9 +5059,10 @@ workspace's), else the program its workspace serves, else its
 workspace. It has two modes:
 
 - **Mine** (Ours for a team or program space): the work its people own,
-  hold, or asked for, in any workspace. A person's own map also has what
-  their agents work now or hold to resume, and what waits on them to
-  act. A space's people are those its grants name, and its owner.
+  hold, or asked for. A person's own map also has what their agents work
+  now or hold to resume, and what waits on them to act, and reads only
+  the workspaces they belong to: an admin's reach over every space is
+  never their plan. A space's Ours reads any workspace. A space's people are those its grants name, and its owner.
 - **Everything**: the plan. For a person, every workspace they belong
   to; for a space, everything under its owner scope (else the space
   alone). Far out it draws only the top outcomes (kinds built on

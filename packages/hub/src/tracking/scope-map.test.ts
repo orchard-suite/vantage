@@ -100,6 +100,19 @@ describe('a person’s map', () => {
     expect(keysIn(await mapOf(t.ctx, ada.principal, personal, { mode: 'mine', days: 365 }))).toContain('DKW-1');
   });
 
+  test("Mine reads only the spaces they belong to, even for an admin who reaches every space", async () => {
+    const { t, ada } = await world();
+    const cy = await t.bearer('cy', { admin: true });
+    await put(t.ctx, ada.principal, { kind: 'SHW', title: 'Check the cranes', owner: 'cy@example.com' }, 'c1');
+    const own = ((await t.json('/api/v1/workspaces', { headers: cy.headers })).body['workspaces'] as { slug: string; kind: string }[]).find((w) => w.kind === 'personal')!.slug;
+    const m = await mapOf(t.ctx, cy.principal, own, { mode: 'mine' });
+    expect(keysIn(m)).toEqual([]);
+    expect(m.lanes).toEqual([]);
+    // Once they belong to the space, its work that names them is theirs.
+    await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g-cy', org_id, id, 'user', $1, 'viewer' from workspaces where slug = 'ships'", [cy.principal.userId]);
+    expect(keysIn(await mapOf(t.ctx, cy.principal, own, { mode: 'mine' }))).toEqual(['SHW-2']);
+  });
+
   test("is their own: another person's map is refused", async () => {
     const { t, bob, personal } = await world();
     await expect(mapOf(t.ctx, bob.principal, personal, { mode: 'mine' })).rejects.toThrow();
