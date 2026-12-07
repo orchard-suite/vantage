@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.18.0](https://github.com/orchard-suite/vantage/compare/v5.17.1...v5.18.0) (2026-12-07)
+
+### Features
+
+* **vantage:** a session works all it was handed ([3372b22](https://github.com/orchard-suite/vantage/commit/3372b22464c1e29fa083c3810bd7a8322638b1a6))
+
 ## [5.17.1](https://github.com/orchard-suite/vantage/compare/v5.17.0...v5.17.1) (2026-12-07)
 
 ### Bug Fixes
