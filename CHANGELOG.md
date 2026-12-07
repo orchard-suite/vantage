@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.20.0](https://github.com/orchard-suite/vantage/compare/v5.19.0...v5.20.0) (2026-12-07)
+
+### Features
+
+* **vantage:** show the whole plan on the timeline ([f97a4e2](https://github.com/orchard-suite/vantage/commit/f97a4e22e70d88f028ba7c59aaa42fe14077dcf8))
+
 ## [5.19.0](https://github.com/orchard-suite/vantage/compare/v5.18.0...v5.19.0) (2026-12-07)
 
 ### Features
