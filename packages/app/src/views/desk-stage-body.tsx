@@ -16,7 +16,7 @@ import { named } from '../lib/people.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
 import { FixCards, FixHeadline } from './conflict-fix.tsx';
-import { DeskGlyph, ProseBlock } from './desk-marks.tsx';
+import { ProseBlock } from './desk-marks.tsx';
 import { Time } from '../kit/time.tsx';
 
 const isUrl = (l: string): boolean => /^https?:\/\//.test(l);
@@ -166,6 +166,42 @@ export interface Ticks {
   readonly set: (id: string, on: boolean) => void;
 }
 
+/**
+ * What an item's card folds under its acts (VAN-5039): the last note and
+ * the item it asks about, each behind one line that says what is inside,
+ * so the ask, who asked, and the acts fit a phone's first screen.
+ */
+export function ItemFolds({ s }: { readonly s: StageView }) {
+  if (s.form !== 'question') return null;
+  return (
+    <>
+      {s.note ? (
+        <details className="sg-how">
+          <summary>
+            <Icon name="right" size={12} />
+            <b>Its last note</b>
+            <span className="sg-sum">{s.note.lead}</span>
+            <Time at={s.note.at}>{shortWhen(s.note.at)}</Time>
+          </summary>
+          <div className="sg-said">
+            <ProseBlock p={s.note.prose} />
+          </div>
+        </details>
+      ) : null}
+      <details className="sg-how">
+        <summary>
+          <Icon name="right" size={12} />
+          <b>What it asks about</b>
+          <span className="sg-sum">{`${s.item.key}, ${s.item.state}: ${s.item.title}`}</span>
+        </summary>
+        <div className="sg-said">
+          <ItemCard i={s.item} />
+        </div>
+      </details>
+    </>
+  );
+}
+
 export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks: Ticks }) {
   switch (s.form) {
     case 'record':
@@ -244,28 +280,6 @@ export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks:
           {/* The question as its agent wrote it, in Markdown: the ask and its link first (VAN-0009). */}
           <section className="sg-ask">
             <ProseBlock p={s.question} />
-          </section>
-          {/* An agent that asked and let go is not at work: say so, with what it left (VAN-5024). */}
-          {s.row.agent === 'stopped' ? (
-            <section className="sg-stop">
-              <DeskGlyph g="stopped" tone="red" size={18} />
-              <div>
-                <p className="sg-stop-t">The agent stopped and waits on you.</p>
-                <p className="sg-stop-d">It asked this, then let go of {s.item.key}. Nothing works on it until you answer.</p>
-              </div>
-            </section>
-          ) : null}
-          {s.note ? (
-            <section className="sg-said">
-              <h3 className="sg-h">
-                Its last note<Time at={s.note.at}>{shortWhen(s.note.at)}</Time>
-              </h3>
-              <ProseBlock p={s.note.prose} />
-            </section>
-          ) : null}
-          <section className="sg-ctx">
-            <h3>What it is asking about</h3>
-            <ItemCard i={s.item} />
           </section>
         </>
       );

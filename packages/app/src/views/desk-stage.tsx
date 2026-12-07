@@ -21,7 +21,8 @@ import { navigate } from '../lib/router.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
 import { Ago, AskerLine, DeskGlyph } from './desk-marks.tsx';
-import { StageBody } from './desk-stage-body.tsx';
+import { ItemFolds, StageBody } from './desk-stage-body.tsx';
+import { AskButton, Effects, EndLine } from './desk-stage-ends.tsx';
 import { Time } from '../kit/time.tsx';
 
 const KEYS: Record<NonNullable<Act['key']>, string> = { a: 'A', d: 'D', n: 'N' };
@@ -144,7 +145,7 @@ function History({ h }: { readonly h: HistoryView | null }) {
 /** The cards a proposal's tick may keep. */
 const tickable = (s: StageView): readonly string[] => (s.form === 'proposal' && s.acts.some((a) => a.ticks) ? s.cards.map((c) => c.id) : []);
 
-function Stage({ s, at, of, onDone }: { readonly s: StageView; readonly at: number; readonly of: number; readonly onDone: () => void }) {
+function Stage({ s, at, of, onDone }: { readonly s: StageView; readonly at: number; readonly of: number; readonly onDone: (said: Said) => void }) {
   const r = s.row;
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -169,7 +170,7 @@ function Stage({ s, at, of, onDone }: { readonly s: StageView; readonly at: numb
     send<{ readonly state?: string; readonly message?: string }>('POST', a.api, actBody(a, words, [...on], all.length), { 'idempotency-key': key })
       .then((j) => {
         if (j?.state === 'failed') throw new Error(j.message || 'It did not go through.');
-        onDone();
+        onDone({ text: a.outcome ? `${a.label}: ${a.outcome.after}` : `${a.label}: done.`, ...(a.outcome?.href ? { href: a.outcome.href } : {}), key: r.key, ...(r.keyHref ? { keyHref: r.keyHref } : {}) });
       })
       .catch((e: Error) => {
         keys.current.delete(a);
@@ -229,23 +230,24 @@ function Stage({ s, at, of, onDone }: { readonly s: StageView; readonly at: numb
         <span>{look.word}</span>
       </p>
       <h2 className="sg-title">{title}</h2>
+      {'end' in s ? <EndLine e={s} /> : null}
       <StageBody s={s} ticks={{ on, set: (id, v) => setOn((o) => (v ? new Set([...o, id]) : new Set([...o].filter((x) => x !== id)))) }} />
-      <Why r={r} />
-      {'item' in s ? <History h={s.item.history} /> : null}
       {box ? (
         <label className="sg-note">
           <span className="sg-nl">{box.label}</span>
           <textarea ref={noteRef} className="field" rows={3} maxLength={4000} placeholder={box.placeholder} />
         </label>
       ) : null}
+      {'end' in s ? <Effects acts={s.acts} closed={s.closed} ask /> : null}
       <div className="sg-bar">
         {s.acts.map((a) => (
-          <button key={a.label} type="button" className={`btn${a.primary ? ' primary' : ''}`} disabled={busy || Boolean(a.ticks && !on.size)} onClick={() => run(a)}>
+          <button key={a.label} type="button" className={`btn${a.primary ? ' primary' : ''}`} disabled={busy || Boolean(a.ticks && !on.size)} onClick={() => run(a)} {...(a.outcome ? { title: a.outcome.before } : {})}>
             <Icon name={a.icon} size={14} />
             <span className="lbl">{a.ticks ? tickLabel(on.size, all.length) : a.label}</span>
             {a.key ? <kbd>{KEYS[a.key]}</kbd> : null}
           </button>
         ))}
+        {'end' in s ? <AskButton about={{ item: r.key }} /> : null}
         <a className="btn" href={r.href}>
           <Icon name="out" size={14} />
           <span className="lbl">{openWord(r)}</span>
@@ -258,12 +260,46 @@ function Stage({ s, at, of, onDone }: { readonly s: StageView; readonly at: numb
           {err}
         </p>
       ) : null}
+      <ItemFolds s={s} />
+      <Why r={r} />
+      {'item' in s ? <History h={s.item.history} /> : null}
     </article>
   );
 }
 
+/** What the last act on the stage did, said once it landed (VAN-5039). */
+export interface Said {
+  readonly text: string;
+  readonly href?: string;
+  readonly key: string;
+  readonly keyHref?: string;
+}
+
+/** The line that says what the last act did, with the run or the Floor to open when one started. */
+export function SaidLine({ said, onClose }: { readonly said: Said; readonly onClose: () => void }) {
+  return (
+    <p className="sg-said-line" role="status">
+      <Icon name="check" size={14} />
+      <span>
+        <KeyChip k={said.key} {...(said.keyHref ? { href: said.keyHref } : {})} /> {said.text}
+        {said.href ? (
+          <>
+            {' '}
+            <a className="link" href={said.href}>
+              {said.href === '/floor' ? 'Open the Floor' : 'Open its run'}
+            </a>
+          </>
+        ) : null}
+      </span>
+      <button type="button" className="btn ghost sm icon" aria-label="Dismiss" onClick={onClose}>
+        <Icon name="close" size={12} />
+      </button>
+    </p>
+  );
+}
+
 /** The stage for the open row, or the line that says all is clear, or that the row stopped waiting. */
-export function DeskStage({ at, onDone }: { readonly at: StageAt; readonly onDone: () => void }) {
+export function DeskStage({ at, onDone }: { readonly at: StageAt; readonly onDone: (said: Said) => void }) {
   if ('empty' in at)
     return (
       <article className="stage sg-empty">

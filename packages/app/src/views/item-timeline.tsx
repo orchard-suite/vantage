@@ -88,7 +88,7 @@ function NoteFix({ api, note }: { readonly api: string; readonly note: { readonl
 }
 
 /** The box that adds a note, for a person who writes the item. */
-function NoteForm({ api }: { readonly api: string }) {
+function NoteForm({ api, reach }: { readonly api: string; readonly reach?: string | undefined }) {
   const w = useWrite();
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
@@ -100,10 +100,15 @@ function NoteForm({ api }: { readonly api: string }) {
       <label className="sr-only" htmlFor="work-note">
         Add a note
       </label>
-      <textarea className="field" id="work-note" name="text" rows={2} maxLength={4000} placeholder="Add a note" required />
+      <textarea className="field" id="work-note" name="text" rows={2} maxLength={4000} placeholder="Add a note" required {...(reach ? { 'aria-describedby': 'work-note-reach' } : {})} />
       <button className="btn sm" disabled={w.busy}>
         Add note
       </button>
+      {reach ? (
+        <p className="work-note-reach" id="work-note-reach">
+          {reach}
+        </p>
+      ) : null}
       <WriteError text={w.error} />
     </form>
   );
@@ -186,7 +191,7 @@ function Row({ r, api }: { readonly r: TlRow; readonly api: string }) {
   );
 }
 
-export function Timeline({ t, api, author }: { readonly t: TimelineModel; readonly api: string; readonly author: boolean }) {
+export function Timeline({ t, api, author, reach }: { readonly t: TimelineModel; readonly api: string; readonly author: boolean; readonly reach?: string | undefined }) {
   const [show, setShow] = useState<'all' | TimelineBy>('all');
   return (
     <section className="tl" aria-labelledby="tl-h">
@@ -196,7 +201,7 @@ export function Timeline({ t, api, author }: { readonly t: TimelineModel; readon
         </h2>
         {t.kinds.length > 1 ? <Segmented label="Show" options={[{ label: 'All', value: 'all', pressed: show === 'all' }, ...t.kinds.map((b) => ({ label: WORD[b], value: b, pressed: show === b }))]} onPick={(v) => setShow(v as 'all' | TimelineBy)} /> : null}
       </div>
-      {author ? <NoteForm api={api} /> : null}
+      {author ? <NoteForm api={api} reach={reach} /> : null}
       <ol className="tl-list">
         {t.rows
           .filter((r) => show === 'all' || (r.kind === 'fold' ? 'agent' : r.by) === show)

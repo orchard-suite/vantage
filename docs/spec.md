@@ -1005,8 +1005,19 @@ export interface IndexTarget {
   each card with Steer (a note on the item) and Stop (letting go of the
   claim). Mentions that ask nothing sit under a "Mentions, no reply needed" filter, the
   notices of the week fold under Updates, and `/work` and
-  `/?show=mentions` land on the Desk. On a phone it is one review card at
-  a time, its acts full width, then what comes next. A
+  `/?show=mentions` land on the Desk. Every card about an item says who
+  is on the other end first (an agent's run that works it or waits on the
+  answer, an agent that asked and let go or whose session ended, a
+  person, or nobody), what each act will cause before it is pressed (the
+  run that holds the item reads it, a routine starts a run, it waits in
+  the owner's agents' queue, or nobody reads it, with what would start a
+  run), each move the reader may expect and the gate closes, with the
+  gate's reason, and what the act did once it lands (VAN-5039). Ask opens
+  a Sprout conversation on the card's item, seeded with what the card
+  shows; it moves nothing and wakes nothing. A note box on an item's page
+  says the same before a note is sent. On a phone it is one review card
+  at a time: the ask, who is on the other end, and the acts first, its
+  last note and its item folded, then what comes next. A
   workspace opens on its Room (`/w/<slug>`): its goals for the year
   (next year's while this year holds none), together by weight and the
   heaviest as cards, each with its progress (VAN-3085); its work by class

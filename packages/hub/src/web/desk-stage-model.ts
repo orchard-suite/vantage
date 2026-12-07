@@ -7,13 +7,13 @@
  * and what proves it. Prose a person wrote comes as `Prose`, rendered and
  * escaped by the hub. Pure, so the page in the browser reads it.
  */
-import type { Act, ChangeCard } from '../desk/stage.ts';
+import type { Act, ChangeCard, Ends } from '../desk/stage.ts';
 import type { FixCard, FixPart } from './conflict-fix.ts';
 import type { Asker, DeskRow, RowForm } from '../desk/queue.ts';
 import type { Criterion } from '../tracking/criteria.ts';
 import type { Gate } from '../desk/gates.ts';
 
-export type { Act, ChangeCard };
+export type { Act, ChangeCard, Ends };
 
 /** Markdown a person wrote, as HTML the hub rendered: every key that resolves is a link, and nothing it holds runs. */
 export interface Prose {
@@ -52,14 +52,14 @@ export interface PositionView {
 export type StageView =
   | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: Prose | null; readonly position: PositionView | null; readonly changes: readonly string[]; readonly acts: readonly Act[] }
   | { readonly form: 'conflict'; readonly row: DeskRow; readonly headline: readonly FixPart[]; readonly sure: 'sure' | 'leaning' | 'split' | null; readonly cards: readonly FixCard[]; readonly reason: Prose | null; readonly against: Prose | null; readonly waits: string | null; readonly acts: readonly Act[] }
-  | { readonly form: 'question'; readonly row: DeskRow; readonly question: Prose; readonly by: Asker; readonly at: string; readonly item: ItemView; readonly note: { readonly at: string; readonly prose: Prose } | null; readonly acts: readonly Act[] }
-  | { readonly form: 'proposal'; readonly row: DeskRow; readonly reason: string; readonly evidence: readonly string[]; readonly cards: readonly ChangeCard[]; readonly stale: readonly string[]; readonly item: ItemView; readonly acts: readonly Act[] }
+  | ({ readonly form: 'question'; readonly row: DeskRow; readonly question: Prose; readonly by: Asker; readonly at: string; readonly item: ItemView; readonly note: { readonly at: string; readonly prose: Prose; readonly lead: string } | null; readonly acts: readonly Act[] } & Ends)
+  | ({ readonly form: 'proposal'; readonly row: DeskRow; readonly reason: string; readonly evidence: readonly string[]; readonly cards: readonly ChangeCard[]; readonly stale: readonly string[]; readonly item: ItemView; readonly acts: readonly Act[] } & Ends)
   | { readonly form: 'insight'; readonly row: DeskRow; readonly lead: string; readonly seen: readonly string[]; readonly about: ItemView | null; readonly acts: readonly Act[] }
-  | { readonly form: 'move'; readonly row: DeskRow; readonly item: ItemView; readonly moves: readonly string[]; readonly acts: readonly Act[] }
+  | ({ readonly form: 'move'; readonly row: DeskRow; readonly item: ItemView; readonly moves: readonly string[]; readonly acts: readonly Act[] } & Ends)
   | { readonly form: 'approval'; readonly row: DeskRow; readonly facts: readonly (readonly [string, string])[]; readonly reason: Prose | null; readonly elsewhere: { readonly url: string; readonly source: string } | null; readonly acts: readonly Act[] }
   | { readonly form: 'gate'; readonly row: DeskRow; readonly gate: Pick<Gate, 'kind' | 'what' | 'workspaceName' | 'by'>; readonly acts: readonly Act[] }
   | { readonly form: 'mention'; readonly row: DeskRow; readonly mention: { readonly text: string; readonly documentName: string; readonly link: string }; readonly acts: readonly Act[] }
-  | { readonly form: 'check'; readonly row: DeskRow; readonly item: ItemView; readonly run: { readonly summary: string; readonly proof: readonly string[] } | null; readonly proof: readonly string[]; readonly acts: readonly Act[] };
+  | ({ readonly form: 'check'; readonly row: DeskRow; readonly item: ItemView; readonly run: { readonly summary: string; readonly proof: readonly string[] } | null; readonly proof: readonly string[]; readonly acts: readonly Act[] } & Ends);
 
 /** The stage for an open row, where it sits in its list; or the line that says nothing is open, or that the row stopped waiting. */
 export type StageAt = { readonly stage: StageView; readonly at: number; readonly of: number } | { readonly empty: true; readonly gone: boolean };

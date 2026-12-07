@@ -109,6 +109,8 @@ export interface ItemModel {
   /** The agent templates the reader may hand it to. */
   readonly hand: readonly { readonly name: string; readonly title: string; readonly hint: string }[];
   readonly author: boolean;
+  /** Whether an agent will read a note sent now (VAN-5039). */
+  readonly noteReach?: string;
   readonly held: boolean;
   readonly watching: boolean;
   /** Its Done when lines not yet met, and a move to done with no note, for the reader's move. */
@@ -264,6 +266,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(horizon ? { horizon } : {}),
     ...(size ? { size } : {}),
     ...(m.stops ? { stops: m.stops } : {}),
+    ...(m.noteReach ? { noteReach: m.noteReach } : {}),
     hand: offer?.mayHand ? offer.templates.map((t) => ({ name: t.name, title: t.title, hint: [t.discipline === 'change' ? 'Changes a repository' : 'Does the work, and you accept it', t.version !== null ? `version ${t.version}` : '', t.tested === 'passed' ? '' : 'its tests have not passed yet'].filter(Boolean).join(', ') })) : [],
     author: m.author,
     held: m.held,

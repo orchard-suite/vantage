@@ -103,7 +103,7 @@ describe('the Desk', () => {
 
 describe('the stage', () => {
   const answer: Act = { label: 'Send the answer', key: 'a', icon: 'enter', method: 'POST', api: '/api/v1/items/SW-1/move', body: { answer: true }, note: 'note', needsNote: true, primary: true };
-  const question: StageView = { form: 'question', row: row('item:SW-1'), question: { html: '<p><strong>Should the cache live a week?</strong></p><p><a href="https://ci.example.com/runs/4">Run 4</a> shows the hit rate.</p>' }, by: { kind: 'person', name: 'bob@example.com' }, at: AT, item: item(), note: null, acts: [answer] };
+  const question: StageView = { form: 'question', row: row('item:SW-1'), question: { html: '<p><strong>Should the cache live a week?</strong></p><p><a href="https://ci.example.com/runs/4">Run 4</a> shows the hit rate.</p>' }, by: { kind: 'person', name: 'bob@example.com' }, at: AT, item: item(), note: null, acts: [answer], end: { where: 'person', line: 'bob@example.com asked this. No agent holds SW-1.' }, closed: [] };
 
   test('asks for the answer first, then sends it once with its own key, and the next row opens', async () => {
     const { sent } = wire({ state: 'done' });
@@ -155,7 +155,7 @@ describe('the stage', () => {
   test('a proposal keeps the ticked parts, and its act says how many', async () => {
     const { sent } = wire({});
     const accept: Act = { label: 'Approve', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/PROP-1/move', body: { to: 'accepted' }, ticks: 'accept', primary: true };
-    const s: StageView = { form: 'proposal', row: row('item:PROP-1', { lane: 'approve', form: 'proposal' }), reason: 'Too large.', evidence: [], cards: [{ id: 'c1', kind: 'new', title: 'Warm the cache' }, { id: 'c2', kind: 'new', title: 'Expire the cache' }], stale: [], item: item({ key: 'PROP-1' }), acts: [accept] };
+    const s: StageView = { form: 'proposal', row: row('item:PROP-1', { lane: 'approve', form: 'proposal' }), reason: 'Too large.', evidence: [], cards: [{ id: 'c1', kind: 'new', title: 'Warm the cache' }, { id: 'c2', kind: 'new', title: 'Expire the cache' }], stale: [], item: item({ key: 'PROP-1' }), acts: [accept], end: { where: 'nobody', line: 'No one holds PROP-1.' }, closed: [] };
     const { container, getByText } = drawIn(<DeskView view={desk({}, s)} />);
     expect(getByText('Approve all 2 parts')).toBeTruthy();
     fireEvent.click(container.querySelector('input[aria-label="Keep change c2"]')!);
@@ -167,7 +167,7 @@ describe('the stage', () => {
 
   test('a check asks its one question, shows what done means, and folds its proof', () => {
     const done = criteriaOf('## Done when\n\n- The cache warms on deploy.\n- Pages load in under a **second**.\n', [{ text: 'The cache warms on deploy.', evidence: { commit: 'abc1234' }, at: '2026-11-27T08:00:00Z' }]);
-    const s: StageView = { form: 'check', row: row('check:SW-5', { lane: 'check', form: 'orphan', title: 'Cache the prices' }), item: item({ done }), run: { summary: 'The cache is in.', proof: ['commit abc1234', 'https://ci.example/runs/88'] }, proof: ['commit abc1234'], acts: [] };
+    const s: StageView = { form: 'check', row: row('check:SW-5', { lane: 'check', form: 'orphan', title: 'Cache the prices' }), item: item({ done }), run: { summary: 'The cache is in.', proof: ['commit abc1234', 'https://ci.example/runs/88'] }, proof: ['commit abc1234'], acts: [], end: { where: 'nobody', line: 'No one holds SW-5.' }, closed: [] };
     const { container, getByText } = drawIn(<DeskView view={desk({}, s)} />);
     expect(getByText('It shipped, and nobody has a turn. Is it done?')).toBeTruthy();
     expect(container.querySelector('.sg-card h3')?.textContent).toBe('Done when 1 of 2 met');
@@ -180,10 +180,63 @@ describe('the stage', () => {
     const history = { id: 'run-1', name: 'run one', steps: 4, ms: 600_000, spend: { amount: 1.25, currency: 'USD' }, events: [{ key: 'SW-2', what: 'claimed it', at: AT }] };
     const s: StageView = { ...question, item: item({ history }) };
     const { container } = drawIn(<DeskView view={desk({}, s)} />);
-    const how = container.querySelector('.sg-how summary')!;
+    const how = [...container.querySelectorAll('.sg-how summary')].find((x) => x.textContent?.startsWith('How it got here'))!;
     expect(how.textContent).toContain('How it got here4 steps');
     expect(how.textContent).toContain('$1.25 spent');
     expect(container.querySelector('a[href="/runs/run-1"]')?.textContent).toBe('Open run one');
+  });
+});
+
+describe('a card says who is on the other end and what each act will cause (VAN-5039)', () => {
+  const outcome = { reach: 'nobody' as const, before: 'Your answer is kept on SW-1, and no agent will read it. Nothing starts a run.', after: 'Kept on SW-1. No agent will read it until someone takes it.' };
+  const answer: Act = { label: 'Send answer', key: 'a', icon: 'enter', method: 'POST', api: '/api/v1/items/SW-1/move', body: { to: 'doing' }, note: 'note', needsNote: true, primary: true, outcome };
+  const stopped: StageView = {
+    form: 'question',
+    row: row('item:SW-1'),
+    question: { html: '<p><strong>Approve the apply?</strong></p>' },
+    by: { kind: 'agent', name: 'vantage on laptop-1', live: false },
+    at: AT,
+    item: item(),
+    note: { at: AT, prose: { html: '<p>The token is made.</p>' }, lead: 'The token is made.' },
+    acts: [answer],
+    end: { where: 'stopped', line: 'vantage on laptop-1 asked this, then let go of SW-1. No session holds it.' },
+    closed: [{ label: 'approve', why: 'you submitted the work on SW-1, and nobody approves their own submission here' }],
+  };
+
+  test('says who asked and where that work is, what each act causes, why a move is closed, and folds the rest', () => {
+    const { container, getByRole } = drawIn(<DeskView view={desk({}, stopped)} />);
+    expect(container.querySelector('.sg-end')?.textContent).toBe('vantage on laptop-1 asked this, then let go of SW-1. No session holds it.');
+    // The old fixed words are gone: nothing claims work happens when it does not.
+    expect(container.textContent).not.toContain('Nothing works on it until you answer');
+    const fx = [...container.querySelectorAll('.sg-fx li')].map((li) => li.textContent);
+    expect(fx[0]).toBe(`Send answer${outcome.before}`);
+    expect(fx[1]).toContain('Asking moves nothing and wakes nothing.');
+    expect(fx[2]).toBe('ApproveNot open to you: you submitted the work on SW-1, and nobody approves their own submission here.');
+    expect(getByRole('button', { name: 'Ask Sprout' })).toBeTruthy();
+    // The last note and the item fold, each behind one line that says what is inside.
+    const folds = [...container.querySelectorAll('details.sg-how')];
+    expect(folds.map((d) => d.querySelector('summary b')?.textContent)).toEqual(['Its last note', 'What it asks about']);
+    expect(folds.every((d) => !(d as HTMLDetailsElement).open)).toBe(true);
+    expect(folds[0]!.querySelector('.sg-sum')?.textContent).toBe('The token is made.');
+  });
+
+  test('after an act, the Desk says what it did', async () => {
+    wire({ state: 'done' });
+    const { container, getByRole } = drawIn(<DeskView view={desk({}, stopped)} />);
+    container.querySelector('textarea')!.value = 'Yes, apply it.';
+    fireEvent.click(getByRole('button', { name: /^Send answer/ }));
+    await settle();
+    expect(container.querySelector('.sg-said-line')?.textContent).toContain(`Send answer: ${outcome.after}`);
+  });
+
+  test('Ask opens Sprout on the item and moves nothing', async () => {
+    const { sent } = wire({ id: 'cnv_1', title: 'About SW-1', state: 'done', model: 'm', mode: 'default', updatedAt: AT });
+    const { getByRole } = drawIn(<DeskView view={desk({}, stopped)} />);
+    fireEvent.click(getByRole('button', { name: 'Ask Sprout' }));
+    await settle();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ url: '/api/sprout/conversations', method: 'POST', body: { about: { item: 'SW-1' } } });
+    expect(location.pathname).toBe('/sprout/cnv_1');
   });
 });
 

@@ -21,6 +21,7 @@ import { sendPage, type PageModel } from '../web/app-page.ts';
 import { sproutConfigured } from './credential.ts';
 import { knownZone } from '../prefs/model.ts';
 import { settleAct } from './acts.ts';
+import { aboutOf } from './about.ts';
 import type { SproutEngine } from './engine.ts';
 import { aheadQueued, append, createConversation, deleteConversations, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, resumeTurn, summaryOf, type Owner } from './store.ts';
 
@@ -46,7 +47,8 @@ export const SendSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('mode'), mode: z.enum(['default', 'plan']) }),
 ]) satisfies z.ZodType<Send>;
 
-const NewSchema = z.object({ model: z.string().max(100).optional() });
+const About = z.union([z.object({ item: z.string().min(1).max(100) }), z.object({ run: z.string().min(1).max(200) })]);
+const NewSchema = z.object({ model: z.string().max(100).optional(), about: About.optional() });
 const RenameSchema = z.object({ title: z.string().trim().min(1).max(200) });
 const DeleteSchema = z.object({ ids: z.array(z.string().min(1).max(100)).max(500).optional() });
 const RetentionSchema = z.object({ days: z.number().int().min(1).max(3650) });
@@ -88,9 +90,13 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
   app.post(SPROUT_API, async (c) => {
     const o = owner(c);
     const input = await body(c, NewSchema);
+    // Opened from a card: what it shows is read first, so a thing the reader may not see is refused before anything is made.
+    const about = input.about ? await aboutOf(ctx, c.get('principal')!, input.about) : undefined;
     const row = await createConversation(ctx.db, o, input.model ?? defaultModel(ctx));
-    ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId });
-    return c.json(summaryOf(row), 201);
+    if (about) await append(ctx.db, row.id, [{ kind: 'about', about }, { kind: 'titled', title: `About ${about.title}`.slice(0, 200) }]);
+    ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId, ...(input.about ? { about: 'item' in input.about ? input.about.item : input.about.run } : {}) });
+    ctx.metrics.sproutOpened.add(1, { from: input.about ? ('item' in input.about ? 'item' : 'run') : 'new' });
+    return c.json(summaryOf(about ? await ownConversation(ctx.db, o, row.id) : row), 201);
   });
 
   app.delete(SPROUT_API, async (c) => {

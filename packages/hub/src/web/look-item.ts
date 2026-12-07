@@ -29,6 +29,7 @@ export const ITEM_CSS = `
 .item-say{margin:14px 0 0}
 .item-say .field{max-width:none}
 .work-note textarea{resize:vertical}
+.work-note-reach{margin:0;color:var(--muted);font-size:var(--fs-s);line-height:1.45}
 .rec-props .role{display:inline-flex;align-items:center;height:20px;padding:0 7px;border:1px solid var(--line2);border-radius:var(--r-pill);font-size:var(--fs-s);color:var(--ink2)}
 .rec-props .since{color:var(--muted)}
 .rec-props .none{color:var(--muted)}
