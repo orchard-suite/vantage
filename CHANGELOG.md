@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.33.1](https://github.com/orchard-suite/vantage/compare/v5.33.0...v5.33.1) (2026-12-07)
+
+### Bug Fixes
+
+* **vantage:** say where each act leaves the item ([4b17fcc](https://github.com/orchard-suite/vantage/commit/4b17fccf48699d6d4391d7e815b6d40286b215bc))
+
 ## [5.33.0](https://github.com/orchard-suite/vantage/compare/v5.32.0...v5.33.0) (2026-12-07)
 
 ### Features
