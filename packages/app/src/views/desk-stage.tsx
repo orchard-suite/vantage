@@ -155,17 +155,15 @@ function Stage({ s, at, of, onDone }: { readonly s: StageView; readonly at: numb
   const keys = useRef(new Map<Act, string>());
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const [vals, setVals] = useState<NeedValues>(() => suggestedValues(s.acts));
+  // An act that waits for words is not pressable until the note has some (VANR-392).
+  const [noted, setNoted] = useState(() => suggestedNote(s.acts).trim() !== '');
+  const can = (a: Act): boolean => ready(a, vals) && !(a.needsNote && !noted);
   const box = noteLabel(s);
   const look = lookOf(r);
 
   const run = (a: Act): void => {
     const words = noteRef.current?.value.trim() ?? '';
-    if (!ready(a, vals)) return;
-    if (a.needsNote && !words) {
-      setErr(/answer|reply/i.test(a.label) ? 'Write your answer first.' : 'Say why first, in the note.');
-      noteRef.current?.focus();
-      return;
-    }
+    if (!ready(a, vals) || (a.needsNote && !words)) return;
     const key = keys.current.get(a) ?? crypto.randomUUID();
     keys.current.set(a, key);
     setBusy(true);
@@ -198,7 +196,7 @@ function Stage({ s, at, of, onDone }: { readonly s: StageView; readonly at: numb
       if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || document.querySelector('dialog[open]')) return;
       if (e.key === 'a' || e.key === 'd' || e.key === 'n') {
         const a = s.acts.find((x) => x.key === e.key);
-        if (a && !busy && !(a.ticks && !on.size) && ready(a, vals)) {
+        if (a && !busy && !(a.ticks && !on.size) && can(a)) {
           e.preventDefault();
           runRef.current(a);
         }
@@ -212,7 +210,7 @@ function Stage({ s, at, of, onDone }: { readonly s: StageView; readonly at: numb
     };
     document.addEventListener('keydown', press);
     return () => document.removeEventListener('keydown', press);
-  }, [s, busy, on, vals, r.href]);
+  }, [s, busy, on, vals, noted, r.href]);
 
   const title = s.form === 'record' ? s.lead : r.title;
   return (
@@ -247,15 +245,15 @@ function Stage({ s, at, of, onDone }: { readonly s: StageView; readonly at: numb
       {box ? (
         <label className="sg-note">
           <span className="sg-nl">{box.label}</span>
-          <textarea ref={noteRef} className="field" rows={3} maxLength={4000} placeholder={box.placeholder} defaultValue={suggestedNote(s.acts)} />
+          <textarea ref={noteRef} className="field" rows={3} maxLength={4000} placeholder={box.placeholder} defaultValue={suggestedNote(s.acts)} onInput={(e) => setNoted(e.currentTarget.value.trim() !== '')} />
         </label>
       ) : null}
       <NeedFields acts={s.acts} vals={vals} set={(need, v) => setVals((o) => ({ ...o, [need]: v }))} />
       {'end' in s ? <Effects acts={s.acts} closed={s.closed} ask /> : null}
-      <NeedLines acts={s.acts} vals={vals} open={openWord(r)} />
+      <NeedLines acts={s.acts} vals={vals} open={openWord(r)} wordsSaid={noted || Boolean(box?.asks)} />
       <div className="sg-bar">
         {s.acts.map((a) => (
-          <button key={a.label} type="button" className={`btn${a.primary ? ' primary' : ''}`} disabled={busy || Boolean(a.ticks && !on.size) || !ready(a, vals)} onClick={() => run(a)} {...(a.outcome ? { title: a.outcome.before } : {})}>
+          <button key={a.label} type="button" className={`btn${a.primary ? ' primary' : ''}`} disabled={busy || Boolean(a.ticks && !on.size) || !can(a)} onClick={() => run(a)} {...(a.outcome ? { title: a.outcome.before } : {})}>
             <Icon name={a.icon} size={14} />
             <span className="lbl">{a.ticks ? tickLabel(on.size, all.length) : a.label}</span>
             {a.key ? <kbd>{KEYS[a.key]}</kbd> : null}

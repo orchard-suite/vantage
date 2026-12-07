@@ -105,7 +105,7 @@ describe('the stage', () => {
   const answer: Act = { label: 'Send the answer', key: 'a', icon: 'enter', method: 'POST', api: '/api/v1/items/SW-1/move', body: { answer: true }, note: 'note', needsNote: true, primary: true };
   const question: StageView = { form: 'question', row: row('item:SW-1'), question: { html: '<p><strong>Should the cache live a week?</strong></p><p><a href="https://ci.example.com/runs/4">Run 4</a> shows the hit rate.</p>' }, by: { kind: 'person', name: 'bob@example.com' }, at: AT, item: item(), note: null, acts: [answer], end: { where: 'person', line: 'bob@example.com asked this. No agent holds SW-1.' }, closed: [] };
 
-  test('asks for the answer first, then sends it once with its own key, and the next row opens', async () => {
+  test('holds the answer until it has words, then sends it once with its own key, and the next row opens', async () => {
     const { sent } = wire({ state: 'done' });
     let refreshed = 0;
     const { container, getByText, unmount, client } = drawIn(
@@ -118,11 +118,14 @@ describe('the stage', () => {
     expect(container.querySelector('.sg-ask strong')?.textContent).toBe('Should the cache live a week?');
     expect(container.querySelector('.sg-ask a')?.getAttribute('href')).toBe('https://ci.example.com/runs/4');
     expect(container.querySelector('.sg-nl')?.textContent).toBe('Your answer');
-    fireEvent.click(getByText('Send the answer'));
-    expect(getByText('Write your answer first.')).toBeTruthy();
-    expect(sent).toEqual([]);
-    container.querySelector('textarea')!.value = 'A day is enough.';
-    fireEvent.click(getByText('Send the answer'));
+    // The act waits for words: it is not pressable, and its box says it is needed.
+    const send = getByText('Send the answer').closest('button')!;
+    expect(send.disabled).toBe(true);
+    fireEvent.input(container.querySelector('textarea')!, { target: { value: '   ' } });
+    expect(send.disabled).toBe(true);
+    fireEvent.input(container.querySelector('textarea')!, { target: { value: 'A day is enough.' } });
+    expect(send.disabled).toBe(false);
+    fireEvent.click(send);
     await settle();
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ url: '/api/v1/items/SW-1/move', method: 'POST', body: { answer: true, note: 'A day is enough.' } });
@@ -150,11 +153,12 @@ describe('the stage', () => {
     const { container, getByRole } = drawIn(<DeskView view={desk({}, moved)} />);
     const button = () => getByRole('button', { name: /^Triage/ }) as HTMLButtonElement;
     expect(container.querySelector('.sg-needs legend')?.textContent).toBe('What it needs first');
-    expect(container.querySelector('.sg-wait')?.textContent).toBe('Triage needs Size set above.');
+    expect([...container.querySelectorAll('.sg-wait li')].map((li) => li.textContent)).toEqual(['Triage needs Size set above.', 'Decline needs a note first.']);
     expect(button().disabled).toBe(true);
     fireEvent.change(container.querySelector('.sg-needs select')!, { target: { value: 'medium' } });
-    expect(container.querySelector('.sg-wait')).toBeNull();
+    expect([...container.querySelectorAll('.sg-wait li')].map((li) => li.textContent)).toEqual(['Decline needs a note first.']);
     expect(button().disabled).toBe(false);
+    expect((getByRole('button', { name: /^Decline/ }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(button());
     await settle();
     expect(sent).toHaveLength(1);
@@ -201,7 +205,7 @@ describe('the stage', () => {
   test('a refusal shows on the stage and the act may be sent again', async () => {
     wire({ error: 'The item moved.' }, 409);
     const { container, getByText } = drawIn(<DeskView view={desk({}, question)} />);
-    container.querySelector('textarea')!.value = 'Yes.';
+    fireEvent.input(container.querySelector('textarea')!, { target: { value: 'Yes.' } });
     fireEvent.click(getByText('Send the answer'));
     await settle();
     expect(container.querySelector('.sg-err')?.textContent).toBe('The item moved.');
@@ -279,7 +283,7 @@ describe('a card says who is on the other end and what each act will cause (VAN-
   test('after an act, the Desk says what it did', async () => {
     wire({ state: 'done' });
     const { container, getByRole } = drawIn(<DeskView view={desk({}, stopped)} />);
-    container.querySelector('textarea')!.value = 'Yes, apply it.';
+    fireEvent.input(container.querySelector('textarea')!, { target: { value: 'Yes, apply it.' } });
     fireEvent.click(getByRole('button', { name: /^Send answer/ }));
     await settle();
     expect(container.querySelector('.sg-said-line')?.textContent).toContain(`Send answer: ${outcome.after}`);

@@ -81,12 +81,16 @@ export const ready = (a: Act, vals: NeedValues): boolean => {
   return !m.inputs.length && !m.elsewhere.length;
 };
 
-/** One line for each act that still waits, saying what it waits on. */
-export function NeedLines({ acts, vals, open }: { readonly acts: readonly Act[]; readonly vals: NeedValues; readonly open: string }) {
+/**
+ * One line for each act that still waits, saying what it waits on. An act
+ * that waits for words says so here unless the note box's own label does.
+ */
+export function NeedLines({ acts, vals, open, wordsSaid }: { readonly acts: readonly Act[]; readonly vals: NeedValues; readonly open: string; readonly wordsSaid: boolean }) {
   const lines = acts.flatMap((a) => {
     const m = missingOf(a, vals);
     if (m.elsewhere.length) return [`${a.label} needs ${m.elsewhere.join(', and ')}. ${open} to add it.`];
     if (m.inputs.length) return [`${a.label} needs ${m.inputs.join(', ')} set above.`];
+    if (a.needsNote && !wordsSaid) return [`${a.label} needs a note first.`];
     return [];
   });
   if (!lines.length) return null;
