@@ -4947,6 +4947,38 @@ document.
   note, a record, a status edition, a deck, or a box's words links to the
   item for each reader who may see it, and stays plain for anyone else.
 
+### The map
+
+A roadmap belongs to a scope, and a person is a scope (VAN-3126). The
+map is one timeline with a lane per program: an item falls in the
+nearest `program` scope at or above its own scope (else its
+workspace's), else the program its workspace serves, else its
+workspace. It has two modes:
+
+- **Mine** (Ours for a team or program space): the work its people own,
+  hold, or asked for, in any workspace. A person's own map also has what
+  their agents work now or hold to resume, and what waits on them to
+  act. A space's people are those its grants name, and its owner.
+- **Everything**: the plan. For a person, every workspace they belong
+  to; for a space, everything under its owner scope (else the space
+  alone). Far out it draws only the top outcomes (kinds built on
+  `roadmap-item` or `milestone`, part of nothing); opening a lane draws
+  its outcomes at every level, each with its parts.
+
+Both keep finished work for 90 days behind today. Each lane counts the
+open items of any kind it holds, so a lane with work and no outcome over
+it is a gap to raise. Read it as text:
+
+- `<workspace>#map`: Mine, or Ours.
+- `<workspace>#map:everything`: Everything.
+- `<workspace>#map:everything:program:<scope>`: one lane opened; a lane
+  is `program:<scope id>` or `space:<slug>`, as the map names it.
+
+A personal workspace's map is its person's own; nobody else reads it.
+`GET /workspaces/<workspace>/map?mode=mine|everything&open=<lane>&days=<n>`
+answers the same rows as the roadmap surface draws them, with each
+lane's counts and the keys that wait on the reader.
+
 ### Forecasts
 
 The hub says when work will finish, from its own events, and never asks

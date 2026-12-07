@@ -33,6 +33,7 @@ import { editNote, retractNote } from '../tracking/note-fix.ts';
 import { MARKS } from '../tracking/footing.ts';
 import { isGoal, readingsOf } from '../tracking/goal.ts';
 import { goalsView } from '../tracking/goals-view.ts';
+import { mapOf } from '../tracking/scope-map.ts';
 import { dayOf } from '../day.ts';
 import { MINE_PAGE } from '../tracking/mine.ts';
 import { openWork } from '../desk/held.ts';
@@ -284,6 +285,15 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
 
   reg.add({ method: 'get', path: '/workspaces/:workspace/goals', summary: "A workspace's goals for one year (VAN-3085), nested under their parents, each with its progress in two parts, attributed and attested (VAN-3105), its owner's review weight, measure, children and its owner's own work rolled up by share, and what works toward it. On a personal workspace, person is its owner's goals in every workspace, Department and Personal, with their review weights summed (VAN-3108); a manager reads a direct report's, read only", tag: 'items', params: ['workspace'], query: ['year'], auth: 'viewer' });
   app.get('/workspaces/:workspace/goals', async (c) => c.json(await goalsView(ctx, principal(c), c.req.param('workspace'), intParam(c.req.query('year'), 'year') ?? Number(dayOf().slice(0, 4)))));
+
+  reg.add({ method: 'get', path: '/workspaces/:workspace/map', summary: "A space's map (VAN-3126): a lane per program, each counting its open work, with the items drawn as a roadmap draws them. mode mine (a personal space: what its person owns, holds, asked for, their agents work, and what waits on them; a team or program space: what its people own, hold, or asked for) or everything (every program its person belongs to, or under the space's scope: the top outcomes, every level once open names a lane). days keeps finished work that long behind today (90). A person's map is their own", tag: 'items', params: ['workspace'], query: ['mode', 'open', 'days'], auth: 'viewer' });
+  app.get('/workspaces/:workspace/map', async (c) => {
+    const mode = c.req.query('mode') ?? 'mine';
+    if (mode !== 'mine' && mode !== 'ours' && mode !== 'everything') throw badRequest('mode is mine, ours, or everything');
+    const open = c.req.query('open');
+    const days = intParam(c.req.query('days'), 'days');
+    return c.json(await mapOf(ctx, principal(c), c.req.param('workspace'), { mode: mode === 'everything' ? 'everything' : 'mine', ...(open ? { open } : {}), ...(days !== undefined ? { days } : {}) }));
+  });
 
   reg.add({ method: 'post', path: '/items/:item/files', summary: 'attach: a file about the work, sent as the request body; the file is stored before the event', tag: 'items', params: ['item'], query: ['name'], auth: 'author' });
   app.post('/items/:item/files', async (c) => {

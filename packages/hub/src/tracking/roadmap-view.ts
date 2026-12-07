@@ -96,7 +96,7 @@ export async function roadmapOf(ctx: AppContext, p: Principal, prefix: string, o
   if (!kind) throw notFound(`kind ${prefix}`);
   const { toward, query, ...filters } = opts;
   const narrowed = query ? (await compileQuery(ctx, p, reach, query)).find : undefined;
-  const out = await drawn(ctx, p, reach, [kind], { ...filters, kinds: [kind.prefix], ...(narrowed ? { not: [{ not: [narrowed] }] } : {}) }, toward, { prefix: kind.prefix, name: kind.name });
+  const out = await drawRoadmap(ctx, p, reach, [kind], { ...filters, kinds: [kind.prefix], ...(narrowed ? { not: [{ not: [narrowed] }] } : {}) }, toward, { prefix: kind.prefix, name: kind.name });
   if (!out.items.length && !reach.roles.has(kind.workspace_id)) throw notFound(`kind ${prefix}`);
   return out;
 }
@@ -115,10 +115,10 @@ export async function queryRoadmap(ctx: AppContext, p: Principal, query: string,
   const { find } = await compileQuery(ctx, p, reach, query);
   const { where, params } = await itemWhere(ctx, p, find, reach);
   const kinds = await ctx.dbRead.query<KindRow>(`select * from item_kinds where id in (select distinct i.kind_id from items i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')}) order by prefix limit ${QUERY_KINDS}`, params);
-  return drawn(ctx, p, reach, kinds, find, opts.toward, { prefix: '', name: opts.title ?? 'Roadmap' });
+  return drawRoadmap(ctx, p, reach, kinds, find, opts.toward, { prefix: '', name: opts.title ?? 'Roadmap' });
 }
 
-async function drawn(ctx: AppContext, p: Principal, reach: ReachOf, kinds: readonly KindRow[], find: FindQuery, toward: string | undefined, title: RoadmapData['kind']): Promise<RoadmapData & { more: number }> {
+export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf, kinds: readonly KindRow[], find: FindQuery, toward: string | undefined, title: RoadmapData['kind']): Promise<RoadmapData & { more: number }> {
   const defs = new Map(kinds.map((k) => [k.id, k.definition]));
   const lists = kinds.map((k) => horizonOf(k.definition));
   // Lanes by horizon only when every kind drawn has one: an item with none would have no lane.
