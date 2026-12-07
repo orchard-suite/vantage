@@ -3,7 +3,7 @@
  * their order, into what the chat draws. Every event makes a new value and
  * leaves the last one whole, so a reader holding one never sees it change.
  */
-import type { About, ActOutcome, Answer, Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, HeldAct, PageRef, Todo, Tokens, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
+import type { About, ActOutcome, Answer, Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, HeldAct, LimitStatus, PageRef, Todo, Tokens, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
 
 /** What every row of the conversation carries: its own id, its place, and when. */
 interface Placed {
@@ -74,6 +74,8 @@ export interface Conversation {
   readonly tasks: readonly Task[];
   /** Claude Code's guess at the next message, and the turn it follows. */
   readonly suggestion?: { readonly turn: string; readonly text: string; readonly seq: number };
+  /** The model's usage limits as last told. */
+  readonly limits?: { readonly status: LimitStatus; readonly window?: string; readonly used?: number; readonly resetsAt?: string; readonly seq: number };
 }
 
 /** A conversation before its first event; what its summary says stands until the events say otherwise. */
@@ -166,6 +168,8 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
       return { ...c, ...at, entries: [...c.entries, { kind: 'about', id: `about:${e.seq}`, seq: e.seq, at: e.at, about: e.about }] };
     case 'suggestion':
       return { ...c, ...at, suggestion: { turn: e.turn, text: e.text, seq: e.seq } };
+    case 'limits':
+      return { ...c, ...at, limits: { status: e.status, seq: e.seq, ...(e.window ? { window: e.window } : {}), ...(e.used !== undefined ? { used: e.used } : {}), ...(e.resetsAt ? { resetsAt: e.resetsAt } : {}) } };
   }
 }
 

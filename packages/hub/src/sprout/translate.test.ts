@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
 import { OUTPUT_LIMIT, outputText, TurnReader } from './translate.ts';
-import { blockStart, compacted, done, failed, messageStart, taskEnded, taskStarted, textDelta, thinkingDelta, toolCall, toolResult } from './testing.ts';
+import { blockStart, compacted, done, failed, messageStart, taskEnded, taskStarted, textDelta, thinkingDelta, toolCall, toolResult, rateLimit } from './testing.ts';
 
 const result = (m: ReturnType<typeof done>): SDKResultMessage => {
   if (m.type !== 'result') throw new Error('not a result');
@@ -9,6 +9,13 @@ const result = (m: ReturnType<typeof done>): SDKResultMessage => {
 };
 
 describe("reading Claude Code's turn as events", () => {
+  test('tells the usage limits only when they change, with the reset as a time', () => {
+    const r = new TurnReader('trn_1', 0);
+    expect(r.read(rateLimit('allowed'))).toEqual([{ kind: 'limits', status: 'allowed' }]);
+    expect(r.read(rateLimit('allowed'))).toEqual([]);
+    expect(r.read(rateLimit('allowed_warning', { utilization: 0.85, resetsAt: 1_800_000_000, rateLimitType: 'five_hour' }))).toEqual([{ kind: 'limits', status: 'allowed_warning', window: 'five_hour', used: 0.85, resetsAt: '2027-01-15T08:00:00.000Z' }]);
+  });
+
   test("numbers the answer's parts across the turn's model calls, and skips empty pieces and a subagent's stream", () => {
     const r = new TurnReader('trn_1', 0);
     const out = [

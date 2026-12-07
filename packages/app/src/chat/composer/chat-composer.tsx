@@ -27,6 +27,7 @@ import { runStopItem, useStopRequest } from './stop-notice.tsx';
 import { submitComposerDraft } from './submission.ts';
 import { promptSuggestionToAccept, usePromptSuggestion } from './prompt-suggestion.ts';
 import { Kbd } from '../ui/small.tsx';
+import { usageLimitsItem } from './usage-limits.tsx';
 
 export interface ChatComposerHandle {
   focus(): void;
@@ -88,6 +89,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
   const position = history.key === draftKey ? history.position : null;
   const [invalid, setInvalid] = useState<{ readonly key: string; readonly prompt: string; readonly message: string } | null>(null);
   const [forcing, setForcing] = useState(false);
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
 
   const running = conversation?.state === 'working';
   const turn = (conversation && openTurn(conversation)?.id) ?? null;
@@ -217,6 +219,8 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
 
   const notices: ComposerBannerStackItem[] = [...given];
   if (invalid !== null && invalid.key === draftKey && invalid.prompt === prompt) notices.push({ id: 'too-long', variant: 'warning', icon: <WarningIcon />, title: invalid.message });
+  const limits = usageLimitsItem(conversation, Date.now(), (id) => setDismissed((d) => new Set(d).add(id)));
+  if (limits && !dismissed.has(limits.id)) notices.push(limits);
   if (stopRequest.asked) notices.push(runStopItem({ id: turn ?? draftKey, unresponsive: stopRequest.unresponsive, forcing, onForceStop: forceStop }));
 
   return (
