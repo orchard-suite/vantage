@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.31.1](https://github.com/orchard-suite/vantage/compare/v5.31.0...v5.31.1) (2026-12-07)
+
+### Bug Fixes
+
+* **vantage:** show no triage where no agent does it ([d3c5250](https://github.com/orchard-suite/vantage/commit/d3c525001b7f3da5c4058c826d71b11c14e94bfb))
+
 ## [5.31.0](https://github.com/orchard-suite/vantage/compare/v5.30.0...v5.31.0) (2026-12-07)
 
 ### Features
