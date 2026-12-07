@@ -9,7 +9,7 @@
 import { typing } from '../lib/keys.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { Act, HistoryView, StageAt, StageView } from '../../../hub/src/web/desk-stage-model.ts';
-import { VERB, actBody, noteLabel, openWord, tickLabel } from '../../../hub/src/web/desk-stage-model.ts';
+import { VERB, actBody, needsBatch, noteLabel, openWord, tickLabel, type NeedValues } from '../../../hub/src/web/desk-stage-model.ts';
 import { lookOf } from '../../../hub/src/web/desk-model.ts';
 import type { DeskRow } from '../../../hub/src/desk/queue.ts';
 import { LANE_WORD, daysTo } from '../../../hub/src/desk/words.ts';
@@ -23,6 +23,7 @@ import { KeyChip } from '../kit/marks.tsx';
 import { Ago, AskerLine, DeskGlyph } from './desk-marks.tsx';
 import { ItemFolds, StageBody } from './desk-stage-body.tsx';
 import { AskButton, Effects, EndLine } from './desk-stage-ends.tsx';
+import { NeedFields, NeedLines, ready } from './desk-stage-needs.tsx';
 import { Time } from '../kit/time.tsx';
 
 const KEYS: Record<NonNullable<Act['key']>, string> = { a: 'A', d: 'D', n: 'N' };
@@ -153,11 +154,13 @@ function Stage({ s, at, of, onDone }: { readonly s: StageView; readonly at: numb
   const [on, setOn] = useState<ReadonlySet<string>>(() => new Set(all));
   const keys = useRef(new Map<Act, string>());
   const noteRef = useRef<HTMLTextAreaElement>(null);
+  const [vals, setVals] = useState<NeedValues>({});
   const box = noteLabel(s);
   const look = lookOf(r);
 
   const run = (a: Act): void => {
     const words = noteRef.current?.value.trim() ?? '';
+    if (!ready(a, vals)) return;
     if (a.needsNote && !words) {
       setErr(/answer|reply/i.test(a.label) ? 'Write your answer first.' : 'Say why first, in the note.');
       noteRef.current?.focus();
@@ -167,8 +170,16 @@ function Stage({ s, at, of, onDone }: { readonly s: StageView; readonly at: numb
     keys.current.set(a, key);
     setBusy(true);
     setErr(null);
-    send<{ readonly state?: string; readonly message?: string }>('POST', a.api, actBody(a, words, [...on], all.length), { 'idempotency-key': key })
-      .then((j) => {
+    // An act whose move needs values sends them and the move as one request; a refusal the card could not know shows its reason.
+    const sent = a.needs?.inputs.length
+      ? send<{ readonly results: readonly { readonly status: string; readonly line: string }[] }>('POST', '/api/v1/items/batch', needsBatch(a, r.key, words, vals, key)).then((b) => {
+          const refused = b.results.find((x) => x.status === 'refused');
+          if (refused) throw new Error(refused.line);
+          return {};
+        })
+      : send<{ readonly state?: string; readonly message?: string }>('POST', a.api, actBody(a, words, [...on], all.length), { 'idempotency-key': key });
+    sent
+      .then((j: { readonly state?: string; readonly message?: string }) => {
         if (j?.state === 'failed') throw new Error(j.message || 'It did not go through.');
         onDone({ text: a.outcome ? `${a.label}: ${a.outcome.after}` : `${a.label}: done.`, ...(a.outcome?.href ? { href: a.outcome.href } : {}), key: r.key, ...(r.keyHref ? { keyHref: r.keyHref } : {}) });
       })
@@ -187,7 +198,7 @@ function Stage({ s, at, of, onDone }: { readonly s: StageView; readonly at: numb
       if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || document.querySelector('dialog[open]')) return;
       if (e.key === 'a' || e.key === 'd' || e.key === 'n') {
         const a = s.acts.find((x) => x.key === e.key);
-        if (a && !busy && !(a.ticks && !on.size)) {
+        if (a && !busy && !(a.ticks && !on.size) && ready(a, vals)) {
           e.preventDefault();
           runRef.current(a);
         }
@@ -201,7 +212,7 @@ function Stage({ s, at, of, onDone }: { readonly s: StageView; readonly at: numb
     };
     document.addEventListener('keydown', press);
     return () => document.removeEventListener('keydown', press);
-  }, [s, busy, on, r.href]);
+  }, [s, busy, on, vals, r.href]);
 
   const title = s.form === 'record' ? s.lead : r.title;
   return (
@@ -238,10 +249,12 @@ function Stage({ s, at, of, onDone }: { readonly s: StageView; readonly at: numb
           <textarea ref={noteRef} className="field" rows={3} maxLength={4000} placeholder={box.placeholder} />
         </label>
       ) : null}
+      <NeedFields acts={s.acts} vals={vals} set={(need, v) => setVals((o) => ({ ...o, [need]: v }))} />
       {'end' in s ? <Effects acts={s.acts} closed={s.closed} ask /> : null}
+      <NeedLines acts={s.acts} vals={vals} open={openWord(r)} />
       <div className="sg-bar">
         {s.acts.map((a) => (
-          <button key={a.label} type="button" className={`btn${a.primary ? ' primary' : ''}`} disabled={busy || Boolean(a.ticks && !on.size)} onClick={() => run(a)} {...(a.outcome ? { title: a.outcome.before } : {})}>
+          <button key={a.label} type="button" className={`btn${a.primary ? ' primary' : ''}`} disabled={busy || Boolean(a.ticks && !on.size) || !ready(a, vals)} onClick={() => run(a)} {...(a.outcome ? { title: a.outcome.before } : {})}>
             <Icon name={a.icon} size={14} />
             <span className="lbl">{a.ticks ? tickLabel(on.size, all.length) : a.label}</span>
             {a.key ? <kbd>{KEYS[a.key]}</kbd> : null}

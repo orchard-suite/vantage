@@ -158,7 +158,7 @@ export function firstWords(text: string, max = 90): string {
   return one.length > max ? `${one.slice(0, max - 3).trimEnd()}...` : one;
 }
 
-function waitingRow(r: Row, why: readonly string[], proposal: boolean, names: DeskInput['names'], q?: Question): Bare {
+function waitingRow(r: Row, why: readonly string[], proposal: boolean, approval: boolean, names: DeskInput['names'], q?: Question): Bare {
   const base = { key: r.key, keyHref: itemHref(r), title: r.title, who: itemAsker(r), at: r.updated, href: itemHref(r), space: names(r.workspace) };
   if (why.includes('answer its question')) {
     // The one who asked wants the answer; an agent that asked and let go reads as stopped, not as at work (VAN-5024).
@@ -166,7 +166,8 @@ function waitingRow(r: Row, why: readonly string[], proposal: boolean, names: De
     return { ...base, ...asked, id: `item:${r.key}`, lane: 'answer', form: 'question', what: 'question', where: names(r.workspace) };
   }
   if (proposal) return { ...base, id: `item:${r.key}`, lane: 'approve', form: 'proposal', what: 'plan change', where: `${names(r.workspace)}, needs your OK` };
-  return { ...base, id: `item:${r.key}`, lane: 'approve', form: 'move', what: r.state, where: why[0] ? `${names(r.workspace)}, your turn: ${why[0]}` : names(r.workspace) };
+  // An approval waits on the reader's yes; any other move of theirs (a triage, a start) is a choice they make, under Decide.
+  return { ...base, id: `item:${r.key}`, lane: approval ? 'approve' : 'decide', form: 'move', what: r.state, where: why[0] ? `${names(r.workspace)}, your turn: ${why[0]}` : names(r.workspace) };
 }
 
 function mentionRow(m: MentionItem): Bare {
@@ -223,11 +224,13 @@ export function deskQueue(i: DeskInput): Desk {
   const decide = once([...w.conflicts.rows.map(conflictRow), ...w.records.rows.map((r) => recordRow(r, i.names))]).map((r) => (r.form === 'record' ? weigh(r, recordIds.get(r.key)) : r));
   // An item free to start reads as that, not as one more move that waits on its owner.
   const freed = new Set(i.freed.map((r) => r.key));
-  const approve = once([...w.rows.filter((r) => !i.insights.has(r.key) && !freed.has(r.key) && !(w.why[r.key] ?? []).includes('answer its question')).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), i.names)), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow), ...(i.gates ?? []).map(gateRow)]);
+  const moves = once([...w.rows.filter((r) => !i.insights.has(r.key) && !freed.has(r.key) && !(w.why[r.key] ?? []).includes('answer its question')).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), w.approvals.includes(r.key), i.names)), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow), ...(i.gates ?? []).map(gateRow)]);
   const mentions = i.mentions.map(mentionRow);
-  const answer = once([...w.rows.filter((r) => (w.why[r.key] ?? []).includes('answer its question')).map((r) => waitingRow(r, w.why[r.key] ?? [], false, i.names, i.questions?.get(r.key))), ...mentions.filter((m) => !m.plain)]);
+  const answer = once([...w.rows.filter((r) => (w.why[r.key] ?? []).includes('answer its question')).map((r) => waitingRow(r, w.why[r.key] ?? [], false, false, i.names, i.questions?.get(r.key))), ...mentions.filter((m) => !m.plain)]);
   const stale = w.stale.map((g): Bare => ({ id: `stale:${g.first.key}`, lane: 'check', form: 'stale', key: g.first.key, keyHref: itemHref(g.first), title: g.total === 1 ? 'A record links to something that changed since it was written.' : `${g.total} records link to things that changed since they were written.`, what: g.total === 1 ? 'old link' : `${g.total} old links`, who: { kind: 'hub' }, where: i.names(g.workspace), space: i.names(g.workspace), at: g.first.updated, href: itemHref(g.first) }));
   const check = once([...w.rows.filter((r) => i.insights.has(r.key)).map((r) => insightRow(r, i.names)), ...i.orphan.map((r) => checkRow(r, 'orphan', i.names)), ...i.unproven.map((r) => checkRow(r, 'unproven', i.names)), ...i.freed.map((r) => checkRow(r, 'freed', i.names)), ...i.mine.stopped.rows.map((r) => checkRow(r, 'stopped', i.names)), ...stale, ...i.mine.due.rows.map((r) => checkRow(r, 'due', i.names))]);
+  const approve = moves.filter((r) => r.lane === 'approve');
+  decide.push(...moves.filter((r) => r.lane === 'decide'));
   const lanes: Record<Lane, DeskRow[]> = { decide: decide.sort(byWeight), approve: approve.sort(byWeight), answer: answer.sort(byWeight), check: check.sort(byWeight) };
   const rows = LANES.flatMap((l) => lanes[l]);
   const counts = { all: rows.length, decide: decide.length, approve: approve.length, answer: answer.length, check: check.length };

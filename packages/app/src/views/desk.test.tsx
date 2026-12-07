@@ -142,6 +142,37 @@ describe('the stage', () => {
     expect(again.querySelector('[data-row="item:SW-1"]')).toBeNull();
   });
 
+  test('asks for what an act needs, holds the act until it is set, and sends it with the move in one batch (VANR-392)', async () => {
+    const triage: Act = { label: 'Triage', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/REQ-1/move', body: { to: 'triaged' }, note: 'note', primary: true, needs: { inputs: [{ need: 'label:size', kind: 'label', name: 'size', title: 'Size', type: 'choice', choices: ['small', 'medium', 'large'] }], note: false, elsewhere: [] } };
+    const decline: Act = { label: 'Decline', icon: 'check', method: 'POST', api: '/api/v1/items/REQ-1/move', body: { to: 'declined' }, note: 'note', needsNote: true };
+    const moved: StageView = { form: 'move', row: row('item:REQ-1', { lane: 'decide', form: 'move' }), item: item({ key: 'REQ-1' }), moves: ['triage', 'decline'], acts: [triage, decline], end: { where: 'nobody', line: 'No one holds REQ-1.' }, closed: [] };
+    const { sent } = wire({ results: [{ status: 'ok', line: 'put' }, { status: 'ok', line: 'moved' }] });
+    const { container, getByRole } = drawIn(<DeskView view={desk({}, moved)} />);
+    const button = () => getByRole('button', { name: /^Triage/ }) as HTMLButtonElement;
+    expect(container.querySelector('.sg-needs legend')?.textContent).toBe('What it needs first');
+    expect(container.querySelector('.sg-wait')?.textContent).toBe('Triage needs Size set above.');
+    expect(button().disabled).toBe(true);
+    fireEvent.change(container.querySelector('.sg-needs select')!, { target: { value: 'medium' } });
+    expect(container.querySelector('.sg-wait')).toBeNull();
+    expect(button().disabled).toBe(false);
+    fireEvent.click(button());
+    await settle();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ url: '/api/v1/items/batch', method: 'POST' });
+    const actions = (sent[0]!.body as { actions: Record<string, unknown>[] }).actions;
+    expect(actions.map((a) => [a['verb'], a['item']])).toEqual([['put', 'REQ-1'], ['move', 'REQ-1']]);
+    expect(actions[0]!['labels']).toEqual({ size: 'medium' });
+    expect(actions[1]!['to']).toBe('triaged');
+  });
+
+  test('an act that needs what only its page can give says so, and its button cannot be pressed', () => {
+    const approve: Act = { label: 'Approve', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/SB-1/move', body: { to: 'ready' }, note: 'note', primary: true, needs: { inputs: [], note: false, elsewhere: ['a Done when list, written on its page'] } };
+    const moved: StageView = { form: 'move', row: row('item:SB-1', { lane: 'approve', form: 'move' }), item: item({ key: 'SB-1' }), moves: ['approve'], acts: [approve], end: { where: 'nobody', line: 'No one holds SB-1.' }, closed: [] };
+    const { container, getByRole } = drawIn(<DeskView view={desk({}, moved)} />);
+    expect(container.querySelector('.sg-wait')?.textContent).toContain('Approve needs a Done when list, written on its page.');
+    expect((getByRole('button', { name: /^Approve/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   test('a refusal shows on the stage and the act may be sent again', async () => {
     wire({ error: 'The item moved.' }, 409);
     const { container, getByText } = drawIn(<DeskView view={desk({}, question)} />);

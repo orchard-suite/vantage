@@ -245,6 +245,14 @@ function needsOf(def: KindDef, move: LifecycleMove, item: ItemState, caller: Cal
   return closesForHolder(def, move, item, caller, members) && !asksNote(needs) ? [...needs, 'note'] : needs;
 }
 
+/**
+ * The needs of a move the item does not meet yet, before anything is
+ * given: each as the kind writes it (`label:size`, `owner`, `note|link:decision`).
+ */
+export function unmetNeeds(def: KindDef, move: LifecycleMove, item: ItemState, caller: Caller, members: Members, ground: Ground): string[] {
+  return needsOf(def, move, item, caller, members).filter((n) => !n.split('|').some((x) => met(x, item, { ground })));
+}
+
 /** Whether the caller may make this move on this item, need aside. */
 export function mayMake(move: LifecycleMove, item: ItemState, caller: Caller, members: Members): boolean {
   if (approvalBar(move, item, caller)) return false;

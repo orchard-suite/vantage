@@ -34,7 +34,7 @@ export interface Mine {
   /** Items an agent of theirs stopped on before it finished, held for it to resume (VAN-3080). */
   readonly stopped: MineList;
   /** Items that wait on the person, each with what it waits for, and the proposed records they accept or decline. */
-  readonly waiting: MineList & { readonly why: Readonly<Record<string, readonly string[]>>; readonly records: { readonly rows: readonly WaitingRecord[]; readonly total: number }; readonly conflicts: { readonly rows: readonly WaitingConflict[]; readonly total: number }; readonly stale: readonly StaleGroup[] };
+  readonly waiting: MineList & { readonly why: Readonly<Record<string, readonly string[]>>; /** The keys among them whose move the person makes is an approval: work waits on their yes. */ readonly approvals: readonly string[]; readonly records: { readonly rows: readonly WaitingRecord[]; readonly total: number }; readonly conflicts: { readonly rows: readonly WaitingConflict[]; readonly total: number }; readonly stale: readonly StaleGroup[] };
   /** Items the person watches. */
   readonly watched: MineList;
   /** Items the person owns, holds, or watches that are overdue, then those due soon. */
@@ -58,7 +58,7 @@ export const MINE_PAGE = 20;
 /** The most items read to find what waits on a person; past it the oldest go unread. */
 const WAIT_SCAN = 200;
 
-export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number): Promise<{ keys: string[]; why: Record<string, string[]>; stale: string[] }> {
+export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number): Promise<{ keys: string[]; why: Record<string, string[]>; approvals: string[]; stale: string[] }> {
   // Candidates are the open items that name the person or a team of theirs as owner, asker, or a role; the rules then say which wait on them.
   const ids = await ctx.dbRead.query<{ id: string }>(
     `select i.id from items i where i.org_id = $1 and i.class <> 'done' and (
@@ -71,6 +71,7 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
   const keys: string[] = [];
   const stale: string[] = [];
   const why: Record<string, string[]> = {};
+  const approvals: string[] = [];
   const states = await statesByIds(ctx.dbRead, ids.map((r) => r.id));
   const selfOff = await selfApprovalOffIn(ctx.dbRead, states.map((s) => s.workspaceId));
   for (const item of states) {
@@ -87,9 +88,10 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
     }
     keys.push(item.key);
     why[item.key] = labels;
+    if (k!.kind.definition.moves.some((m) => m.from === item.state && m.approval && labels.includes(m.label ?? ''))) approvals.push(item.key);
     if (keys.length >= limit) break;
   }
-  return { keys, why, stale };
+  return { keys, why, approvals, stale };
 }
 
 /** Stale-reference cards by workspace, each group's cards in the order they were raised. */
@@ -116,7 +118,7 @@ export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE, opt
   const records = await recordsWaitingOn(ctx, p, limit);
   const conflicts = await conflictsWaitingOn(ctx, p, limit);
   const staleRows = w.stale.length ? await find(ctx, p, { keys: w.stale, limit: Math.min(w.stale.length, 100) }) : { rows: [], total: 0 };
-  const waiting = { rows: [...waitRows.rows].sort((a, b) => order.get(a.key)! - order.get(b.key)!).slice(0, limit), total: waitRows.total, why: w.why, records, conflicts, stale: staleGroups(staleRows.rows) };
+  const waiting = { rows: [...waitRows.rows].sort((a, b) => order.get(a.key)! - order.get(b.key)!).slice(0, limit), total: waitRows.total, why: w.why, approvals: w.approvals, records, conflicts, stale: staleGroups(staleRows.rows) };
   const watched = await list(await find(ctx, p, { watcher: 'me', ...page }));
   // What is due among the person's own: owned, held, or watched, overdue first.
   const theirs = [...new Set([...owned.rows, ...(await find(ctx, p, { holder: 'me', open: true, limit: 100 })).rows, ...watched.rows].map((r) => r.key))];

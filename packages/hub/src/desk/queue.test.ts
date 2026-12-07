@@ -12,8 +12,8 @@ const load: Load = { userId: 'u', name: 'ada', email: null, open: 0, mirrored: 0
 
 const row = (key: string, updated: string, extra: Partial<Row> = {}): Row => ({ key, title: `Title of ${key}`, state: 'doing', class: 'in-progress', workspace: 'shop', holders: [], labels: {}, updated, ...extra });
 
-function mine(over: Partial<Mine> & { readonly waitRows?: readonly Row[]; readonly why?: Record<string, string[]> } = {}): Mine {
-  const { waitRows = [], why = {}, ...rest } = over;
+function mine(over: Partial<Mine> & { readonly waitRows?: readonly Row[]; readonly why?: Record<string, string[]>; readonly approvals?: string[] } = {}): Mine {
+  const { waitRows = [], why = {}, approvals = [], ...rest } = over;
   return {
     owned: none,
     running: none,
@@ -21,7 +21,7 @@ function mine(over: Partial<Mine> & { readonly waitRows?: readonly Row[]; readon
     watched: none,
     due: none,
     load,
-    waiting: { rows: waitRows, total: waitRows.length, why, records: { rows: [], total: 0 }, conflicts: { rows: [], total: 0 }, stale: [] },
+    waiting: { rows: waitRows, total: waitRows.length, why, approvals, records: { rows: [], total: 0 }, conflicts: { rows: [], total: 0 }, stale: [] },
     ...rest,
   };
 }
@@ -33,6 +33,7 @@ describe('the Desk queue', () => {
     const m = mine({
       waitRows: [row('SW-1', '2026-11-30T10:00:00Z'), row('SW-2', '2026-11-30T12:00:00Z'), row('PROP-1', '2026-11-30T09:00:00Z', { state: 'proposed', class: 'not-started' }), row('SW-3', '2026-11-30T11:00:00Z')],
       why: { 'SW-1': ['answer its question'], 'SW-2': ['approve'], 'PROP-1': ['accept'], 'SW-3': ['answer its question'] },
+      approvals: ['SW-2'],
       stopped: { rows: [row('SW-9', '2026-11-29T08:00:00Z', { agent: 'vantage on laptop-1', resume: 'held for vantage on laptop-1 to resume until 9:00' })], total: 1 },
       due: { rows: [row('SW-7', '2026-11-28T08:00:00Z', { due: { date: '2026-12-02', overdue: false, soon: true } }), row('SW-2', '2026-11-30T12:00:00Z')], total: 2 },
     });
@@ -77,7 +78,7 @@ describe('the Desk queue', () => {
   test('puts the row that moves the most work first, an approval another system waits on before all', () => {
     const heavy: Weight = { score: 9, frees: 3, freed: [], urgency: 'now', milestone: { key: 'SW-50', title: 'Launch', url: '/w/shop/work/SW-50', date: '2026-12-12' } };
     const light: Weight = { score: 2, frees: 0, freed: [], urgency: null, milestone: null };
-    const m = mine({ waitRows: [row('SW-1', '2026-11-20T10:00:00Z'), row('SW-2', '2026-11-30T10:00:00Z'), row('SW-4', '2026-11-30T10:00:00Z')], why: { 'SW-1': ['answer its question'], 'SW-2': ['answer its question'], 'SW-4': ['approve'] } });
+    const m = mine({ waitRows: [row('SW-1', '2026-11-20T10:00:00Z'), row('SW-2', '2026-11-30T10:00:00Z'), row('SW-4', '2026-11-30T10:00:00Z')], why: { 'SW-1': ['answer its question'], 'SW-2': ['answer its question'], 'SW-4': ['approve'] }, approvals: ['SW-4'] });
     const away: Mine = { ...m, elsewhere: { blueprint: 'it_approval', total: 1, rows: [{ key: 'orrery/run/r1', title: 'Apply: shop network', source: 'orrery', kind: 'action run', reason: undefined, url: undefined, round: undefined, needed: 1, approvedBy: [], requester: null, requestedAt: '2026-12-01T10:00:00Z', actions: [] }] } };
     const questions = new Map([['SW-2', { text: 'The mail tools failed, so I could not save the draft. Should I try again?', by: { kind: 'agent' as const, name: 'vantage on laptop-1', live: false }, working: false }], ['SW-1', { text: 'Which region?', by: { kind: 'agent' as const, name: 'vantage on laptop-1', live: true }, working: true }]]);
     const d = deskQueue({ mine: away, proposals: new Set(), insights: new Set(), mentions: [], orphan: [], unproven: [], freed: [], names: (s) => s, weights: new Map([['SW-2', heavy], ['SW-1', light], ['SW-4', heavy]]), questions });
@@ -110,4 +111,11 @@ describe('the Desk queue', () => {
     const now = Date.parse('2026-12-01T12:00:00Z');
     expect([ageOf('2026-12-01T11:48:00Z', now), ageOf('2026-12-01T09:00:00Z', now), ageOf('2026-11-27T12:00:00Z', now), ageOf('2026-12-01T12:00:00Z', now)]).toEqual(['12m', '3h', '4d', '1m']);
   });
+
+  test('a move that is not an approval, such as a triage, waits under Decide, never under Approve (VANR-392)', () => {
+    const m = mine({ waitRows: [row('REQ-1', '2026-11-30T10:00:00Z', { state: 'new', class: 'not-started' }), row('SW-4', '2026-11-30T09:00:00Z')], why: { 'REQ-1': ['triage'], 'SW-4': ['approve'] }, approvals: ['SW-4'] });
+    const d = deskQueue({ mine: m, proposals: new Set(), insights: new Set(), mentions: [], orphan: [], unproven: [], freed: [], names: (s) => s });
+    expect(d.rows.map((r) => [r.id, r.lane])).toEqual([['item:SW-4', 'approve'], ['item:REQ-1', 'decide']]);
+  });
 });
+

@@ -135,6 +135,45 @@ export function actBody(a: Act, note: string, ticked: readonly string[], all: nu
   return body;
 }
 
+/** The values a person gave for an act's needs, by the need each meets (VANR-392). */
+export type NeedValues = Readonly<Record<string, string>>;
+
+/** The inputs of an act the person has not filled, and what only the item's page gives. */
+export function missingOf(a: Act, vals: NeedValues): { readonly inputs: readonly string[]; readonly elsewhere: readonly string[] } {
+  const n = a.needs;
+  if (!n) return { inputs: [], elsewhere: [] };
+  return { inputs: n.inputs.filter((i) => !vals[i.need]?.trim()).map((i) => i.title), elsewhere: n.elsewhere };
+}
+
+/**
+ * An act whose move needs values, as one request to the batch route: the
+ * labels, owner, and scope in one change, each link, then the move with
+ * its note. Each write carries its own key from the act's, so a press sent
+ * twice lands once.
+ */
+export function needsBatch(a: Act, item: string, note: string, vals: NeedValues, key: string): { readonly actions: readonly Record<string, unknown>[] } {
+  const inputs = a.needs?.inputs ?? [];
+  const labels: Record<string, string> = {};
+  const put: Record<string, unknown> = {};
+  const links: Record<string, unknown>[] = [];
+  for (const i of inputs) {
+    const v = vals[i.need]?.trim();
+    if (!v) continue;
+    if (i.kind === 'label') labels[i.name] = v;
+    else if (i.kind === 'owner') put['owner'] = v;
+    else if (i.kind === 'scope') put['scope'] = v;
+    else links.push({ verb: 'link', key: `${key}:link:${i.rel}`, item, rel: i.rel, target: v });
+  }
+  const set = Object.keys(labels).length ? { ...put, labels } : put;
+  return {
+    actions: [
+      ...(Object.keys(set).length ? [{ verb: 'put', key: `${key}:put`, item, ...set }] : []),
+      ...links,
+      { verb: 'move', key: `${key}:move`, item, ...actBody(a, note, [], 0) },
+    ],
+  };
+}
+
 /** The label on an act that keeps ticked parts: Approve, Approve all 3 parts, Approve 2 of 3. */
 export function tickLabel(on: number, all: number): string {
   return on === all ? (all === 1 ? 'Approve' : `Approve all ${all} parts`) : `Approve ${on} of ${all}`;

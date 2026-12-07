@@ -1015,7 +1015,16 @@ export interface IndexTarget {
   run that holds the item reads it, a routine starts a run, it waits in
   the owner's agents' queue, or nobody reads it, with what would start a
   run), each move the reader may expect and the gate closes, with the
-  gate's reason, and what the act did once it lands (VAN-5039). Ask opens
+  gate's reason, and what the act did once it lands (VAN-5039). A card
+  offers every move its line names, and asks for what each move's
+  `needs` in the kind wants that the item lacks: a choice label as a
+  list, an owner, a scope, a date, a number, a link by key. The act sends
+  them with its move in one batch, and waits until they are set. A need
+  no card can meet (a Done when list, an answered unknown) is named with
+  the item's page, and its act cannot be pressed, so no button can only
+  fail (VANR-392). A row lands in Approve only when its move is an
+  approval the reader may make; a triage is a decision. Send back is
+  only a move to an earlier state. Ask opens
   a Sprout conversation on the card's item, seeded with what the card
   shows; it moves nothing and wakes nothing. A note box on an item's page
   says the same before a note is sent. On a phone it is one review card
