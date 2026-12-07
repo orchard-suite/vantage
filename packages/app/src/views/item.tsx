@@ -313,6 +313,8 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
                 <Icon name="layers" size={14} />
               </ActButton>
             </p>
+          ) : m.charting ? (
+            <p className="item-quiet">Handed to your agents to plan. The next agent that takes it charts it.</p>
           ) : null}
           {m.stamp ? <Stamp k={m.key} s={m.stamp} /> : null}
           {m.steps ? <Steps s={m.steps} /> : null}

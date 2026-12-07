@@ -2667,6 +2667,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   this: one batch that delegates it to the owner's agents
   and leaves a note to the next round. The queue card carries that note
   (`for the next run`), and the roadmap skill's chart mode answers it.
+  While the item is delegated and that note is still the newest word
+  for the next run, its page says it waits for an agent in place of
+  Plan this; a run's end or taking it back offers Plan this again.
 - **Follow-ups.** A person's promises are items (VAN-3116): the hub
   ships a base kind `follow-up`, which a space keeps one kind of: open,
   done (done), and dropped (parked), with `way` (owe, waiting), `who`,

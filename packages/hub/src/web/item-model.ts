@@ -128,6 +128,8 @@ export interface ItemModel {
   readonly parts?: { readonly total: number; readonly done: number; readonly rows: readonly { readonly key: string; readonly url: string; readonly title: string; readonly cls: Card['class']; readonly state: string; readonly owner: string; readonly when: string; readonly setsDate: boolean; readonly away?: string }[]; readonly more?: More; readonly hidden: number; readonly add?: string };
   /** Plan this: the batch that hands it to the owner's agents to chart. */
   readonly chart?: Readonly<Record<string, unknown>>;
+  /** Handed to the owner's agents to chart, and waiting for one to take it. */
+  readonly charting?: true;
   readonly stamp?: { readonly starter: boolean; readonly open: string };
   readonly steps?: { readonly copies: number; readonly rows: readonly { readonly key: string; readonly href: string; readonly title: string; readonly words: string }[]; readonly hidden: number };
   readonly frontier?: { readonly groups: readonly { readonly title: string; readonly rows: readonly FrontRow[] }[]; readonly more?: More; readonly hidden: number };
@@ -298,6 +300,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
           },
         }
       : {}),
+    ...(m.charting ? { charting: true as const } : {}),
     ...(m.chart !== undefined ? { chart: { actions: [{ verb: 'put', item: c.key, delegate: true, key: `chart-${c.key}-${m.chart}-d` }, { verb: 'note', item: c.key, text: CHART_NOTE, to: 'next', key: `chart-${c.key}-${m.chart}-n` }] } } : {}),
     ...(m.stamp ? { stamp: { starter: m.stamp.starter, open: `/w/${encodeURIComponent(r.workspace)}/work/` } } : {}),
     ...(m.steps?.copies

@@ -7,6 +7,7 @@ import { CHART_NOTE } from '../web/item-tree.ts';
 import { itemOutline, itemPart } from '../text/items.ts';
 import { queue, queueText } from './queue.ts';
 import { link, put } from './write.ts';
+import { claim, finish } from './work.ts';
 
 const opened: TestApp[] = [];
 afterEach(async () => {
@@ -44,6 +45,25 @@ describe('a foggy outcome', () => {
     const text = queueText(await queue(t.ctx, agent, {}));
     expect(text).toContain('PLAN-1');
     expect(text).toContain(`for the next run: ${CHART_NOTE}`);
+  });
+
+  test('once handed off, the page says it waits in place of Plan this, until a run ends on it or it is taken back', async () => {
+    const { t, p, page, send, agent } = await world();
+    expect((await send('/api/v1/items/batch', (await page()).chart, 'b1')).status).toBe(200);
+    const waiting = await page();
+    expect(waiting.chart).toBeUndefined();
+    expect(waiting.charting).toBe(true);
+    // A run that ends on it leaves its handoff as the newest word: Plan this comes back.
+    await claim(t.ctx, agent, 'PLAN-1', 20, 'c1');
+    await finish(t.ctx, agent, 'PLAN-1', { run: { summary: 'Named the destination and filed two unknowns.', proof: [] } }, 'f1');
+    expect((await page()).chart).toBeDefined();
+    expect((await send('/api/v1/items/batch', (await page()).chart, 'b2')).status).toBe(200);
+    expect((await page()).charting).toBe(true);
+    // Taken back from the agents, it offers Plan this again.
+    await put(t.ctx, p, { item: 'PLAN-1', delegate: false }, 'd1');
+    const back = await page();
+    expect(back.charting).toBeUndefined();
+    expect(back.chart).toBeDefined();
   });
 
   test('its page answers an open unknown it waits on, on its frontier, through the one move', async () => {

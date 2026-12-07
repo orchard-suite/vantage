@@ -93,7 +93,8 @@
   the same, under its parts, and its owner answers an open unknown there
   in one move. An open outcome whose kind takes parts has Plan this on
   its owner's view of its page: it delegates the outcome to the owner's agents with a
-  note to the next round to chart it (guide#unknowns).
+  note to the next round to chart it (guide#unknowns). Until a run ends
+  on it or it is taken back, the page says it waits for an agent instead.
   A stale item's card says what moved, each with its link (`stale:`),
   and `SW-12#footing` lists what its approval rests on and what moved
   since. Its owner, or an agent that writes its workspace, reads what

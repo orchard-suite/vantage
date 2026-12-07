@@ -8,7 +8,7 @@
  */
 import type { AppContext } from '../context.ts';
 import { runOf, type Principal } from '../auth/principal.ts';
-import { maybe } from '../db/db.ts';
+import { maybe, type Db } from '../db/db.ts';
 import { NEXT_ROUND, RUN_TEXT_MAX } from './state.ts';
 import type { KindDef } from './kinds.ts';
 import { climb, climbReach } from './climb.ts';
@@ -98,6 +98,13 @@ export interface QueueCard {
  * at its limit on work in flight waits (VAN-3043). An automation token is
  * offered only what lies in the workspaces its scope covers (VAN-2014).
  */
+/** The newest word for an item's next run: the last run's handoff, or a note a person left for the next run since, whole. */
+export async function lastWord(db: Db, itemId: string): Promise<{ readonly handoff?: string; readonly next?: string }> {
+  const last = await maybe<{ type: string; data: { run?: { handoff?: string }; text?: string } }>(db, `select type, data from item_events where item_id = $1 and (type = 'ran' or (type = 'noted' and data ->> 'to' = '${NEXT_ROUND}')) order by position desc limit 1`, [itemId]);
+  if (last?.type === 'ran') return last.data.run?.handoff ? { handoff: last.data.run.handoff } : {};
+  return last?.type === 'noted' && last.data.text ? { next: last.data.text } : {};
+}
+
 export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: readonly string[]; limit?: number } = {}): Promise<QueueAnswer> {
   // An agent at its budget, or its routine's, is given no work (VAN-3054).
   const stop = await budgetStop(ctx, p);
@@ -152,9 +159,9 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
     }
     read.push(...(await climb(ctx, p, reach!, { id: r.id, parentId: r.parent_id, workspaceId: r.workspace_id, scope: r.scope })));
     if (r.files) read.push(`${r.key}#files (${r.files})`);
-    const last = await maybe<{ type: string; data: { run?: { handoff?: string }; text?: string } }>(ctx.db, `select type, data from item_events where item_id = $1 and (type = 'ran' or (type = 'noted' and data ->> 'to' = '${NEXT_ROUND}')) order by position desc limit 1`, [r.id]);
-    const handoff = last?.type === 'ran' ? last.data.run?.handoff : undefined;
-    const next = last?.type === 'noted' && last.data.text ? (last.data.text.length > RUN_TEXT_MAX ? `${last.data.text.slice(0, RUN_TEXT_MAX - 1)}… (${r.key}#notes)` : last.data.text) : undefined;
+    const last = await lastWord(ctx.db, r.id);
+    const handoff = last.handoff;
+    const next = last.next ? (last.next.length > RUN_TEXT_MAX ? `${last.next.slice(0, RUN_TEXT_MAX - 1)}… (${r.key}#notes)` : last.next) : undefined;
     cards.push({ key: r.key, title: r.title, state: r.state, kind: r.prefix, read, ...(handoff ? { handoff } : {}), ...(next ? { next } : {}), ...(r.resume_until ? { resume: clockOf(r.resume_until) } : {}), ...(r.class === 'in-progress' && r.open_work ? { open: r.open_work } : {}) });
   }
   return { cards, total: total - (steer?.held ?? 0), ...(steer ? { steered: true, held: steer.held } : {}), ...(waiting ? { limited: waiting } : {}) };

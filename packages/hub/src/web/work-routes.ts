@@ -23,13 +23,14 @@ import { HttpError, unauthorized } from '../http.ts';
 import { spaceName } from './library.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { claimHolds } from '../tracking/liveness.ts';
+import { lastWord } from '../tracking/queue.ts';
 import { asksNote, membersOf, openMoves } from '../tracking/gate.ts';
 import { barredApprovals, evidenceRows } from './work-evidence.ts';
 import { outcomeOf } from '../desk/other-end.ts';
 import { flowHref } from './flow-page.ts';
 import { bodyOf, cardOf, filesOf, find, people } from '../tracking/read.ts';
 import { relatedOf } from '../tracking/related.ts';
-import { planModel } from './item-tree.ts';
+import { CHART_NOTE, planModel } from './item-tree.ts';
 import { classOf, jobKindOf, kindByPrefix, type KindRow } from '../tracking/kinds.ts';
 import { startersOf } from '../tracking/stamp.ts';
 import { isRequest } from '../tracking/risk.ts';
@@ -200,6 +201,9 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     if (ws && ws.slug !== c.req.param('workspace')) return c.redirect(itemUrl(ws.slug, f.item.key));
     // The page lists every part the reader may see, up to the most one page draws.
     const card = await cardOf(ctx, p, f, ITEM_PAGE_PARTS);
+    // Plan this is for its owner, on an open item whose kind takes parts; once handed off to be charted, the page says it waits (VAN-0007).
+    const chartable = !!f.kind.definition.parts.length && !card.goal && f.item.class !== 'done' && f.item.class !== 'parked' && f.item.owner?.kind === 'user' && f.item.owner.id === p.userId && !f.locked;
+    const charting = chartable && f.item.delegate !== null && (await lastWord(ctx.db, f.item.id)).next === CHART_NOTE;
     const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
     const [tl, files, body, working] = await Promise.all([timelineOf(ctx, f, p), filesOf(ctx, f), bodyOf(ctx, f.item), itemAgents(ctx, p, f, f.caller.role === 'author')]);
     // The lifecycle is drawn in the kind's own file, or in the file of the kind it builds on.
@@ -234,7 +238,8 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       partKinds: card.goal ? [f.kind.prefix, ...f.kind.definition.parts] : f.kind.definition.parts,
       // An outcome being charted waits on its unknowns before it has parts; its frontier starts with them.
       frontier: (card.related.partsTotal || f.item.links.some((l) => l.rel === 'waits-on')) && !card.goal ? await frontierOf(ctx, p, f) : undefined,
-      chart: f.kind.definition.parts.length && !card.goal && f.item.class !== 'done' && f.item.class !== 'parked' && f.item.owner?.kind === 'user' && f.item.owner.id === p.userId && !f.locked ? f.item.events : undefined,
+      chart: chartable && !charting ? f.item.events : undefined,
+      charting: charting || undefined,
       stamp: card.related.partsTotal && !card.goal && f.caller.role === 'author' && !f.locked ? { starter: startersOf(ws?.settings ?? {}).includes(f.item.id) } : undefined,
       steps: card.related.partsTotal && !card.goal ? await stepsOf(ctx, p, f) : undefined,
       unknownKind: f.caller.role === 'author' ? unknownOffer(await jobKindOf(ctx.db, p.orgId, { id: f.item.workspaceId }, 'unknown')) : undefined,
