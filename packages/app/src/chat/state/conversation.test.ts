@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { conversationOf as run, events } from '../testing/stream.ts';
-import { emptyConversation, fold, lastFailure, lastLimit, openTurn } from './conversation.ts';
+import { emptyConversation, fold, lastFailure, lastLimit, offeredSuggestion, openTurn } from './conversation.ts';
 
 const TOKENS = { input: 10, output: 20, cacheRead: 0, cacheWrite: 0 };
 
@@ -137,5 +137,22 @@ describe('a conversation folded from its events', () => {
 
   test('a conversation starts from what its summary says', () => {
     expect(emptyConversation({ title: 'The shop', state: 'working', model: 'harbor-large', mode: 'plan' })).toMatchObject({ seq: 0, title: 'The shop', state: 'working', model: 'harbor-large', mode: 'plan', entries: [] });
+  });
+});
+
+describe('the suggested next message', () => {
+  const ended = (outcome: 'done' | 'failed') => ({ kind: 'turn.ended' as const, turn: 't1', outcome, model: 'harbor-large', tokens: TOKENS, costUsd: 0, ms: 10, ...(outcome === 'failed' ? { error: 'No.' } : {}) });
+  const base = [{ kind: 'sent' as const, id: 'm1', text: 'Draw the shop' }, { kind: 'turn.started' as const, turn: 't1', model: 'harbor-large' }];
+
+  test('is offered after a turn that ended well, until the person writes again', () => {
+    const c = run([...base, ended('done'), { kind: 'suggestion', turn: 't1', text: 'Now draw the till' }]);
+    expect(offeredSuggestion(c)).toEqual({ turn: 't1', text: 'Now draw the till' });
+    expect(offeredSuggestion(run([...base, ended('done'), { kind: 'suggestion', turn: 't1', text: 'Now draw the till' }, { kind: 'sent', id: 'm2', text: 'Something else' }]))).toBeUndefined();
+    expect(offeredSuggestion(run([...base, ended('done'), { kind: 'suggestion', turn: 't1', text: 'x' }, { kind: 'queued', id: 'm2', text: 'Next' }]))).toBeUndefined();
+  });
+
+  test('is never offered after a failed turn, or once a newer turn starts', () => {
+    expect(offeredSuggestion(run([...base, ended('failed'), { kind: 'suggestion', turn: 't1', text: 'x' }]))).toBeUndefined();
+    expect(offeredSuggestion(run([...base, ended('done'), { kind: 'suggestion', turn: 't1', text: 'x' }, { kind: 'turn.started', turn: 't2', model: 'harbor-large' }]))).toBeUndefined();
   });
 });

@@ -44,6 +44,8 @@ export const answerDelta = (output: number, parent: string | null = null): SDKMe
 
 /** A turn's end; `cost` is Claude Code's running total for the session. */
 export const done = (cost: number, input = 10, output = 5): SDKMessage => sdk({ type: 'result', subtype: 'success', is_error: false, result: 'ok', total_cost_usd: cost, usage: usage(input, output) });
+/** Claude Code's guess at the next message, which it sends after a turn's result. */
+export const suggestion = (text: string): SDKMessage => sdk({ type: 'prompt_suggestion', suggestion: text });
 export const failed = (cost: number, errors: readonly string[]): SDKMessage => sdk({ type: 'result', subtype: 'error_during_execution', is_error: true, errors, total_cost_usd: cost, usage: usage(0, 0) });
 
 export const taskStarted = (task: string, description: string, call?: string): SDKMessage => sdk({ type: 'system', subtype: 'task_started', task_id: task, description, ...(call ? { tool_use_id: call } : {}) });

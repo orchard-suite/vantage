@@ -212,3 +212,40 @@ describe('the message box', () => {
     expect(seen.sends).toEqual([['  indented\n  fragment', false]]);
   });
 });
+
+// Ported from upstream's composerCommandKey prompt suggestion keys.
+describe('the suggested next message', () => {
+  const TOKENS = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 };
+  const suggested = (): Conversation => conversation({ turns: [{ id: 't1', model: 'harbor-large', startedAt: '2026-01-05T09:00:00.000Z', ended: { at: '2026-01-05T09:01:00.000Z', outcome: 'done', tokens: TOKENS, costUsd: 0, ms: 10 } }], suggestion: { turn: 't1', text: 'Run the checks', seq: 2 } });
+
+  test.each(['Tab', 'ArrowRight'])('shows as the placeholder, and plain %s takes it without sending', (k) => {
+    const { seen } = mount({ conversation: suggested(), draftKey: `c-${k}` });
+    expect(box().placeholder).toBe('Run the checks');
+    expect(key(k)).toBe(false);
+    expect(box().value).toBe('Run the checks');
+    expect(seen.sends).toEqual([]);
+  });
+
+  test('a modifier, or words already in the box, leave the key to the box', () => {
+    mount({ conversation: suggested(), draftKey: 'c-mods' });
+    for (const mod of ['shiftKey', 'ctrlKey', 'altKey', 'metaKey'] as const) expect(key('ArrowRight', { [mod]: true })).toBe(true);
+    expect(box().value).toBe('');
+    type('my draft');
+    expect(key('Tab')).toBe(true);
+    expect(box().value).toBe('my draft');
+  });
+
+  test('Escape sets it aside, and the plain placeholder comes back', () => {
+    mount({ conversation: suggested(), draftKey: 'c-esc' });
+    expect(key('Escape')).toBe(false);
+    expect(box().placeholder).toBe('Ask Sprout anything');
+    expect(key('Tab')).toBe(true);
+  });
+
+  test('the Tab hint takes it on a click', () => {
+    mount({ conversation: suggested(), draftKey: 'c-hint' });
+    fireEvent.click(page().getByRole('button', { name: 'Use suggested prompt' }));
+    expect(box().value).toBe('Run the checks');
+  });
+});
+

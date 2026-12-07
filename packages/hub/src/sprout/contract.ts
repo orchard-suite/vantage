@@ -145,7 +145,9 @@ export type EventBody =
   | { readonly kind: 'state'; readonly state: ConversationState }
   | { readonly kind: 'model'; readonly model: string }
   | { readonly kind: 'mode'; readonly mode: ConversationMode }
-  | { readonly kind: 'titled'; readonly title: string };
+  | { readonly kind: 'titled'; readonly title: string }
+  /** Claude Code's guess at the person's next message, after `turn` ended well. */
+  | { readonly kind: 'suggestion'; readonly turn: string; readonly text: string };
 
 export type EventKind = EventBody['kind'];
 
@@ -247,6 +249,7 @@ const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'mode',
   'titled',
   'about',
+  'suggestion',
 ]);
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -334,6 +337,8 @@ function bodyFits(o: Fields): boolean {
       return o['mode'] === 'default' || o['mode'] === 'plan';
     case 'titled':
       return str(o, 'title');
+    case 'suggestion':
+      return str(o, 'turn') && str(o, 'text');
     case 'about':
       return isObject(o['about']) && str(o['about'], 'href') && str(o['about'], 'title') && str(o['about'], 'text');
     default:

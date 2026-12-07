@@ -78,6 +78,8 @@ export class ConversationRun {
   private mode: ConversationMode;
   /** The model Claude Code named when the session started, for a conversation that named none. */
   private ran = '';
+  /** The last turn, while it ended well and no other began: Claude Code's guess at the next message, which comes after the turn's end and outside its lease, is about it. */
+  private done: string | undefined;
   /** Claude Code's running cost for this session, before the turn now running. */
   private cost = 0;
   private busy = false;
@@ -178,6 +180,7 @@ export class ConversationRun {
       await this.write(head);
       if (this.closed) return true;
       if (moved) ctx.log.info('sprout.turn.taken', { conversationId: this.id, turn, moves: next.moves, handed: next.handed });
+      this.done = undefined;
       this.reader = new TurnReader(turn, this.cost, moved?.blocks ?? 0);
       this.startedAt = performance.now();
       this.before = moved ? (next.spent ?? undefined) : undefined;
@@ -360,6 +363,7 @@ export class ConversationRun {
       }
       return;
     }
+    if (m.type === 'prompt_suggestion') return void (this.done && m.suggestion.trim() && append(this.deps.ctx.db, this.id, [{ kind: 'suggestion', turn: this.done, text: m.suggestion.trim() }]).catch((err: unknown) => this.deps.ctx.log.error('sprout.suggestion.failed', { conversationId: this.id, error: err })));
     if (!this.reader) return;
     if (m.type === 'result') return this.finish(m);
     const events = this.reader.read(m);
@@ -453,6 +457,7 @@ export class ConversationRun {
     const reader = this.reader;
     if (!reader) return;
     this.reader = undefined;
+    this.done = end.outcome === 'done' ? reader.turn : undefined;
     // A limit counts only on a turn it cut short: one whose tools it refused, or that the hub stopped.
     const limit = end.outcome === 'failed' ? undefined : this.meter?.cut;
     // What the hub counted as the turn ran, to hold beside the cost Claude Code reports when it ends.

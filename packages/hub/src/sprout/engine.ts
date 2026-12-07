@@ -338,6 +338,8 @@ export function claudeSession(ctx: AppContext): StartSession {
         env: processEnv(home, credentialEnv(ctx.config, key), process.env, ctx.config.SPROUT_WARM),
         sessionStore: store,
         includePartialMessages: true,
+        // Claude Code's guess at the person's next message, offered as ghost text in the box.
+        promptSuggestions: true,
         // The chat shows what Sprout thought, as T3 Code's does, in summary.
         thinking: { type: 'adaptive', display: 'summarized' },
         permissionMode: o.mode === 'plan' ? 'plan' : 'default',

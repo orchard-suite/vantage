@@ -25,6 +25,8 @@ import { buildComposerPromptHistoryEntries, stepComposerPromptHistory, type Comp
 import { ReadOnlyComposerBar, ReadOnlyComposerLead, ReadOnlyComposerStatus } from './read-only-bar.tsx';
 import { runStopItem, useStopRequest } from './stop-notice.tsx';
 import { submitComposerDraft } from './submission.ts';
+import { promptSuggestionToAccept, usePromptSuggestion } from './prompt-suggestion.ts';
+import { Kbd } from '../ui/small.tsx';
 
 export interface ChatComposerHandle {
   focus(): void;
@@ -100,6 +102,16 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
   const asked = question && held?.ask === question.ask ? held : question ? { ask: question.ask, index: 0, answers: {} } : null;
   const progress = asked ? derivePendingUserInputProgress(questions, asked.answers, asked.index) : null;
   const answering = asked !== null && progress?.activeQuestion !== null && progress !== null;
+  // Offered only where the plain placeholder would show, so it never hides a question or a plan change.
+  const offered = usePromptSuggestion(draftKey, conversation);
+  const suggestion = !running && !answering && !planChanges && !editingQueued ? offered.suggestion : null;
+  const acceptSuggestion = (): boolean => {
+    const accepted = promptSuggestionToAccept(suggestion, prompt);
+    if (accepted === null) return false;
+    drafts.setPrompt(draftKey, accepted);
+    requestAnimationFrame(() => editor.current?.focusAtEnd());
+    return true;
+  };
   const isResponding = asked !== null && responding === asked.ask;
   const setAnswers = (f: (answers: Record<string, PendingUserInputDraftAnswer>) => Record<string, PendingUserInputDraftAnswer>, index?: number): void => {
     if (!asked) return;
@@ -170,6 +182,13 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
       submit(alternate, event);
       return true;
     }
+    if (key === 'escape' || key === 'tab' || key === 'arrow-right') {
+      if (suggestion === null || event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) return false;
+      if (key !== 'escape') return acceptSuggestion();
+      if (prompt.length) return false;
+      offered.dismiss();
+      return true;
+    }
     if (key === 'arrow-up' && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) return editor.current?.readSnapshot().cursor === 0 && onEditLatestQueued !== undefined && onEditLatestQueued(event.repeat);
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || answering) return false;
     const edge = key === 'arrow-up' ? 'start' : 'end';
@@ -213,12 +232,18 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
             else drafts.setPrompt(draftKey, value);
           }}
           onCommandKeyDown={commandKey}
-          placeholder={answering ? 'Type your own answer, or pick a choice above' : planChanges ? 'Say what to change in the plan' : running ? 'Ask a follow-up' : 'Ask Sprout anything'}
+          placeholder={answering ? 'Type your own answer, or pick a choice above' : planChanges ? 'Say what to change in the plan' : running ? 'Ask a follow-up' : (suggestion ?? 'Ask Sprout anything')}
           roomy={roomy}
           pageKeys={pageKeys}
         />
         <div className="flex items-center gap-2">
           <ConversationModeToggle mode={mode} onChange={onMode} />
+          {suggestion !== null && !prompt ? (
+            // Clicking it keeps the box's focus, as Tab would.
+            <button type="button" tabIndex={-1} aria-label="Use suggested prompt" className="inline-flex cursor-pointer rounded" onPointerDown={(event) => event.preventDefault()} onClick={acceptSuggestion}>
+              <Kbd dir="ltr">Tab</Kbd>
+            </button>
+          ) : null}
           <div className="ms-auto flex items-center gap-2">
             <ComposerPrimaryActions
               canOperateThread
