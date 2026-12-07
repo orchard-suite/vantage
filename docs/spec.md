@@ -972,6 +972,20 @@ export interface IndexTarget {
   a person's events from a kept table (`actor_events`, VAN-3123), then
   the log by position. It opens on Working now when an agent works, else
   Shipped. On a phone a bar above the queue reaches each part in one tap.
+- A person says what is wrong with their own shipped work (VAN-3135),
+  from its row in Shipped or from its page: one row for each problem,
+  each a choice (it does not work, it is not what I asked for, it looks
+  wrong, something else), a comment, and any number of files, a photo
+  taken on the phone among them. Before the send the form says what it
+  will do, in the hub's words (`GET /api/v1/desk/feedback/:item`): one
+  problem reopens the item by the move back into the work its kind opens
+  to the person, with the row as the move's note; several, or one on an
+  item the person may not reopen, each become a new item of its kind that
+  came from it, handed to the agents it was handed to. The form says
+  whether a run starts at once (a routine on a hand-off to that agent) or
+  the work waits in the agents' queue. The send (`POST`, multipart, with
+  an Idempotency-Key) writes through the item verbs. Shipped work needs
+  no press to accept: a person with nothing to say sends nothing.
 - What jobs did for a person shows in that timeline (VAN-5022): each job
   run (how it ended and what it made, its run's page one click away once
   the run reached the hub, and Ask), the runs since they last looked

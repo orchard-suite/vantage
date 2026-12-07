@@ -1,12 +1,18 @@
 /**
- * What jobs did for a person, over HTTP (VAN-5022): undo or dismiss one
- * act, and say the runs were seen. The Desk's buttons call these.
+ * The Desk over HTTP. What jobs did for a person (VAN-5022): undo or
+ * dismiss one act, and say the runs were seen. What is wrong with shipped
+ * work (VAN-3135): the plan before a send, and the send. The Desk's
+ * buttons and the feedback form call these.
  */
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { principal, who } from './common.ts';
+import { badRequest } from '../http.ts';
+import { z } from 'zod';
+import { feedbackPlan, ROWS_MAX, sendFeedback, type FeedbackRow } from '../desk/feedback.ts';
+import { PROBLEM_IDS } from '../desk/feedback-words.ts';
 import { dismissAct, look, undoAct } from '../desk/acts.ts';
 
 export function deskActRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
@@ -30,5 +36,34 @@ export function deskActRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json({ state: 'seen' });
   });
 
+  reg.add({ method: 'get', path: '/desk/feedback/:item', summary: "What saying something is wrong with your shipped item will do (VAN-3135): the move that reopens it for one problem, and what each new item from it causes for several, each saying whether a run starts", tag: 'desk', params: ['item'], auth: 'viewer', responses: { '200': 'the plan', '400': 'the item has not shipped', '403': 'not its owner' } });
+  app.get('/desk/feedback/:item', async (c) => c.json(await feedbackPlan(ctx, principal(c), c.req.param('item'))));
+
+  reg.add({ method: 'post', path: '/desk/feedback/:item', summary: "Say what is wrong with your shipped item, one row for each problem (VAN-3135), as multipart form data: rows, a JSON list of {problem: broken, asked, looks, or other; comment}, and each row's files under file-<row>. One problem reopens it where its kind lets you; several each become a new item that came from it, handed to your agents", tag: 'desk', params: ['item'], auth: 'viewer', responses: { '200': 'what the send did: its way, the items, and a line', '400': 'no rows, a bad row, or the item has not shipped', '403': 'not its owner' } });
+  app.post('/desk/feedback/:item', async (c) => {
+    const key = c.req.header('idempotency-key')?.trim();
+    if (!key || key.length > 200) throw badRequest('a send carries an Idempotency-Key header of at most 200 characters, so a send made twice lands once');
+    const form = await c.req.parseBody({ all: true });
+    return c.json(await sendFeedback(ctx, principal(c), c.req.param('item'), rowsOf(form), key));
+  });
+
   return app;
+}
+
+const Rows = z.array(z.object({ problem: z.enum(PROBLEM_IDS), comment: z.string().max(4000).default('') })).max(ROWS_MAX);
+
+/** The rows of a feedback form: each one's problem, comment, and files. */
+function rowsOf(form: Record<string, unknown>): FeedbackRow[] {
+  let listed: unknown;
+  try {
+    listed = JSON.parse(typeof form['rows'] === 'string' ? form['rows'] : '');
+  } catch {
+    listed = undefined;
+  }
+  const rows = Rows.safeParse(listed);
+  if (!rows.success) throw badRequest(`rows is a JSON list of at most ${ROWS_MAX} {problem: ${PROBLEM_IDS.join(', ')}; comment: at most 4000 characters}`);
+  return rows.data.map((r, i) => {
+    const sent = form[`file-${i}`];
+    return { ...r, files: (Array.isArray(sent) ? sent : [sent]).filter((x): x is File => x instanceof File) };
+  });
 }

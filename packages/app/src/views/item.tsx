@@ -9,6 +9,7 @@
  * call; a peek of the Work tab draws the same view.
  */
 import { Fragment, useState, type FormEvent } from 'react';
+import { FeedbackOpener } from './feedback-form.tsx';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { ItemModel, MoveModel, Prop } from '../../../hub/src/web/item-model.ts';
 import { useWrite } from '../lib/write.ts';
@@ -300,6 +301,11 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
           {runs ? <LiveStrip floor={m.agents?.floor} live={runs.live} reader={m.reader} asking={!!runs.question} /> : null}
           {m.stale ? <Stale s={m.stale} /> : null}
           {m.waits ? <Waits p={m.waits} /> : null}
+          {m.feedback ? (
+            <div className="item-quiet">
+              <FeedbackOpener itemKey={m.key} />
+            </div>
+          ) : null}
           {runs ? <Runs p={runs} /> : null}
           {m.standing ? <Standing s={m.standing} /> : null}
           {m.proposal ? <Proposal api={m.api} p={m.proposal} /> : null}

@@ -54,8 +54,8 @@ export interface Closed {
   readonly why: string;
 }
 
-/** What an act does to the item: a move to a state, a note, or letting go of it. */
-export type ActEffect = { readonly type: 'moved'; readonly to: string } | { readonly type: 'noted' } | { readonly type: 'released' };
+/** What an act does to the item: a move to a state, a note, letting go of it, or handing it to an agent. */
+export type ActEffect = { readonly type: 'moved'; readonly to: string } | { readonly type: 'noted' } | { readonly type: 'released' } | { readonly type: 'delegated'; readonly agentId: string };
 
 const live = (s: ItemState, now: number): boolean => !!s.claim && Date.parse(s.claim.until) > now;
 
@@ -101,7 +101,7 @@ function names(r: Routine, def: KindDef, e: ActEffect): boolean {
   const t = r.trigger;
   if (t.on === 'moved') return e.type === 'moved' && t.kind === def.prefix && t.to === e.to;
   if (t.on === 'event') return t.events.includes(e.type);
-  return false;
+  return t.on === 'delegated' && e.type === 'delegated';
 }
 
 /** The routine in force that would start a run on this item for this act, and its agent's name. */
@@ -111,6 +111,8 @@ async function routineFor(ctx: AppContext, f: Found, e: ActEffect): Promise<{ re
     if (r.stamp || !names(r, f.kind.definition, e)) continue;
     const st = await standingById(ctx.dbRead, r.delegationId);
     if (!st || !inForce(st)) continue;
+    // A new item's hand-off is read only against routines that fire on a hand-off to their own agent; a query cannot be read on an item not made yet.
+    if (e.type === 'delegated' && (r.trigger.on !== 'delegated' || e.agentId !== st.agentId)) continue;
     const given = await covering(ctx.dbRead, st.agentId, { orgId: s.orgId, kindId: s.kindId, scope: s.scope, workspaceId: s.workspaceId });
     if (!given.some((d) => d.id === st.id)) continue;
     const agent = (await agentLabels(ctx.dbRead, [st.agentId])).get(st.agentId) ?? 'its agent';
@@ -164,6 +166,19 @@ async function reachOf(ctx: AppContext, f: Found, e: ActEffect, what: 'answer' |
   }
   if (queued(f, e)) return { reach: 'queue', before: `${word} is kept on ${s.key}, and it waits in your agents' queue. No run starts now; the next agent session that takes ${s.key} reads it.`, after: `Kept on ${s.key}. It waits for your agents' next session.` };
   return { reach: 'nobody', before: `${word} is kept on ${s.key}, and no agent will read it. ${NOBODY_STARTS}`, after: `Kept on ${s.key}. No agent will read it until someone takes it.` };
+}
+
+/**
+ * What each new item a person files from this one will cause (VAN-3135
+ * point 7): it goes to the agents this item is handed to, and a run starts
+ * at once only where a routine starts one when its agent is handed work.
+ */
+export async function partsOutcome(ctx: AppContext, f: Found): Promise<string> {
+  const s = f.item;
+  const agent = s.delegate?.agentId;
+  const fires = agent ? await routineFor(ctx, f, { type: 'delegated', agentId: agent }) : undefined;
+  if (fires) return `Each becomes its own new item, linked back to ${s.key}, and goes to ${fires.agent}. Routine ${fires.r.number} (${fires.r.name}) starts a run on each at once; it shows on the Floor.`;
+  return `Each becomes its own new item, linked back to ${s.key}, and goes to your agents. No run starts now: each waits in your agents' queue, and their next session takes it.`;
 }
 
 /**
