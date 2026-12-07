@@ -1,10 +1,10 @@
-/** Work a person reads is short and plain, and the hub holds its length (VAN-0006). */
+/** Work a person reads is short and plain, and the hub holds its length (VAN-0009). */
 import { describe, expect, test } from 'bun:test';
 import { testApp } from '../testing.ts';
 import type { HttpError } from '../http.ts';
-import { put } from './write.ts';
-import { claim, finish } from './work.ts';
-import { WRITTEN_TITLE_MAX, RUN_TEXT_MAX } from './state.ts';
+import { move, put } from './write.ts';
+import { ask, claim, finish } from './work.ts';
+import { QUESTION_MAX, WRITTEN_TITLE_MAX, RUN_TEXT_MAX } from './state.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -41,5 +41,19 @@ describe('plain work text', () => {
     expect((await refusal(finish(t.ctx, me.principal, 'SW-1', { run: { summary: wall, proof: [] } }, 'f1'))).message).toContain(`at most ${RUN_TEXT_MAX}`);
     expect((await refusal(finish(t.ctx, me.principal, 'SW-1', { run: { summary: 'Cached the prices.', handoff: wall, proof: [] } }, 'f2'))).message).toContain(`at most ${RUN_TEXT_MAX}`);
     expect((await finish(t.ctx, me.principal, 'SW-1', { run: { summary: 'Cached the prices. Pages load faster.', proof: [] } }, 'f3')).line).toContain('SW-1');
+  });
+
+  test('a question past its limit, or with a bare address, is refused with the topic; a shaped one waits for its answer', async () => {
+    const { t, me } = await seeded();
+    await put(t.ctx, me.principal, { kind: 'SW', title: 'Move the cache to Redis' }, 'q0');
+    await claim(t.ctx, me.principal, 'SW-1', undefined, 'q1');
+    await move(t.ctx, me.principal, 'SW-1', { to: 'doing' }, 'q1m');
+    const long = refusal(ask(t.ctx, me.principal, 'SW-1', 'word '.repeat(QUESTION_MAX / 5 + 1), 'q2'));
+    expect((await long).message).toContain('guide#writing-for-a-person');
+    const bare = await refusal(ask(t.ctx, me.principal, 'SW-1', 'Approve the apply (https://ci.example.com/runs/12)?', 'q3'));
+    expect(bare.message).toContain('never a bare address');
+    expect(bare.message).toContain('guide#writing-for-a-person');
+    const shaped = '**Please approve the cache change:**\n[Run 12](https://ci.example.com/runs/12)\n\nIt moves the cache to Redis.\n\n**Risk is small.** Undo it by applying the commit before.';
+    expect((await ask(t.ctx, me.principal, 'SW-1', shaped, 'q4', ['Approved', 'Not yet'])).line).toContain('for an answer');
   });
 });

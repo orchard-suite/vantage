@@ -127,7 +127,8 @@ describe('the Desk', () => {
   test('answers a question, and the item goes back to its asker', async () => {
     const s = await seeded();
     const st = (await s.stage('item:SW-1'))!;
-    expect(st.form === 'question' ? st.question : '').toBe('Should the cache live a week?');
+    // The stage draws the question as the Markdown its agent wrote (VAN-0009).
+    expect(st.form === 'question' ? st.question.html : '').toBe('<p>Should the cache live a week?</p>\n');
     const [answer] = st.acts;
     expect(answer).toMatchObject({ api: '/api/v1/items/SW-1/move', note: 'note', needsNote: true });
     expect((await s.send(answer!, 'A day is enough.')).status).toBe(200);

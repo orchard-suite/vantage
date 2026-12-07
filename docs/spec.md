@@ -980,7 +980,9 @@ export interface IndexTarget {
   (VAN-2028) first, then
   proposals and moves that wait on their yes; Answer: questions on items
   and mentions that ask them something, each question naming the agent
-  that asked it and whether it still works or stopped; Decide: proposed
+  that asked it and whether it still works or stopped, and drawn as the
+  Markdown its agent wrote: at most 600 characters, the ask in bold with
+  its link by name first, never a bare address (VAN-0009); Decide: proposed
   records and conflicts they rule on; Review: what the hub noticed (an
   insight, shown with what it means, what it saw, and the item it is
   about, and two choices: follow up in that item, or nothing to do with a

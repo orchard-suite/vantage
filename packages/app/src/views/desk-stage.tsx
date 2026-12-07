@@ -202,7 +202,7 @@ function Stage({ s, at, of, onDone }: { readonly s: StageView; readonly at: numb
     return () => document.removeEventListener('keydown', press);
   }, [s, busy, on, r.href]);
 
-  const title = s.form === 'record' ? s.lead : s.form === 'question' ? s.question : r.title;
+  const title = s.form === 'record' ? s.lead : r.title;
   return (
     <article className="stage" aria-label={`${LANE_WORD[r.lane]}: ${r.title}`}>
       <header className="sg-head">

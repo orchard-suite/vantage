@@ -85,7 +85,8 @@ export interface More {
 }
 
 /** An item's runs as its page draws them: each round with what it brought laid out. */
-export type RunsShown = Omit<RunsPanel, 'rounds'> & { readonly rounds: readonly ShownRound[] };
+/** The runs as the page draws them: each round with what it brought, and the question rendered from its Markdown. */
+export type RunsShown = Omit<RunsPanel, 'rounds' | 'question'> & { readonly rounds: readonly ShownRound[]; readonly question?: { readonly prose: Prose; readonly options: readonly string[] } };
 
 export interface ItemModel {
   readonly key: string;
@@ -142,6 +143,12 @@ const list = (parts: readonly string[]): string => (parts.length < 3 ? parts.joi
 const days = (n: number): string => `${n} day${n === 1 ? '' : 's'}`;
 /** A scope the tree does not name, as a person says it: "program:shop" is "shop, a program". */
 const scopeWords = (scope: string): string => scope.replace(/^([a-z-]+):(.+)$/, (_, kind: string, name: string) => `${name}, a ${kind}`);
+
+/** The runs as the page draws them: each round with what it brought, and the question it waits on as Markdown with its keys resolved. */
+function runsShown(r: RunsPanel, m: ItemPageModel, api: string): RunsShown {
+  const { question, ...rest } = r;
+  return { ...rest, rounds: r.rounds.map((x) => ({ ...x, result: runResult(x, m.files, m.keys, api) })), ...(question ? { question: { prose: { html: bodyHtml('ym-ask', question.note, m.keys) }, options: question.options } } : {}) };
+}
 
 /** A warning when the forecast waits on work that has not started or is parked: this item cannot finish before it. */
 function waitsProse(c: Card, keys: KeyLinks): Prose | undefined {
@@ -262,7 +269,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     held: m.held,
     watching: m.watching,
     move: { open: (c.criteria ?? []).filter((x) => !x.tick).map((x) => x.text), ...(m.doneTo ? { done: m.doneTo } : {}) },
-    ...(m.agents ? { agents: { runs: { ...m.agents.runs, rounds: m.agents.runs.rounds.map((x) => ({ ...x, result: runResult(x, m.files, m.keys, api) })) }, ...(m.agents.floor ? { floor: m.agents.floor } : {}) } } : {}),
+    ...(m.agents ? { agents: { runs: runsShown(m.agents.runs, m, api), ...(m.agents.floor ? { floor: m.agents.floor } : {}) } } : {}),
     reader: m.reader ?? '',
     ...(m.me ? { me: m.me } : {}),
     ...(c.stale ? { stale: c.stale } : {}),

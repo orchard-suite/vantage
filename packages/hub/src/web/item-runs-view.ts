@@ -24,13 +24,19 @@ export const RUNS_CSS = `
 .ym{margin:0 0 20px;padding:18px 20px;border:1px solid var(--accent);border-radius:var(--r-xl);background:linear-gradient(180deg,var(--accent-soft),var(--panel) 75%);display:flex;flex-direction:column;gap:12px}
 .ym-top{margin:0;display:flex;align-items:center;gap:8px;font:600 12px var(--font);letter-spacing:.04em;text-transform:uppercase;color:var(--accent-ink)}
 .ym-top::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
-.ym h2{margin:0;font:600 var(--fs-xl)/1.4 var(--font);color:var(--ink);white-space:pre-line;max-width:80ch}
+.ym h2{margin:0;font:600 var(--fs-xl)/1.4 var(--font);color:var(--ink);max-width:80ch}
+.ym-ask{font:var(--fs-l)/1.5 var(--font);color:var(--ink);max-width:80ch;min-width:0;overflow-wrap:anywhere}
+.ym-ask>*{margin:0 0 10px}.ym-ask>:last-child{margin-bottom:0}
+.ym-ask strong{font-weight:600}
+.ym-ask a{color:var(--accent-ink);text-decoration:underline;text-underline-offset:2px}
 .ym-why{margin:0;color:var(--ink2)}
 .ym-result{padding:12px 14px;border-radius:var(--r-l);background:var(--panel);border:1px solid var(--line2);display:grid;gap:10px;min-width:0}
 .ym-result>*{margin:0}
-.ym-left{list-style:none;margin:0;padding:10px 12px;border-radius:var(--r-l);background:var(--sunken);border:1px solid var(--line2);display:grid;gap:8px}
+.ym-lh{margin:0;font:600 var(--fs-xs) var(--font);letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.ym-left{margin:0;padding:10px 12px;border-radius:var(--r-l);background:var(--sunken);border:1px solid var(--line2);display:grid;gap:8px}
+.ym-left ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .ym-left li{display:flex;gap:10px;align-items:flex-start;color:var(--ink2)}
-.ym-x{display:inline-grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;background:var(--bad-bg);color:var(--bad-ink);border:1px solid var(--bad-line)}
+.ym-o{flex:none;width:14px;height:14px;margin-top:.2em;border-radius:50%;border:1.5px solid var(--muted)}
 .ym-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
 .ym-say{flex-basis:100%}
 .ym-say[open]>summary{margin-bottom:8px}

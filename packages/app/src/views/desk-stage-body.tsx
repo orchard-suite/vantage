@@ -241,6 +241,10 @@ export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks:
     case 'question':
       return (
         <>
+          {/* The question as its agent wrote it, in Markdown: the ask and its link first (VAN-0009). */}
+          <section className="sg-ask">
+            <ProseBlock p={s.question} />
+          </section>
           {/* An agent that asked and let go is not at work: say so, with what it left (VAN-5024). */}
           {s.row.agent === 'stopped' ? (
             <section className="sg-stop">

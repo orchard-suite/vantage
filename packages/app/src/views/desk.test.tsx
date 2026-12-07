@@ -103,7 +103,7 @@ describe('the Desk', () => {
 
 describe('the stage', () => {
   const answer: Act = { label: 'Send the answer', key: 'a', icon: 'enter', method: 'POST', api: '/api/v1/items/SW-1/move', body: { answer: true }, note: 'note', needsNote: true, primary: true };
-  const question: StageView = { form: 'question', row: row('item:SW-1'), question: 'Should the cache live a week?', by: { kind: 'person', name: 'bob@example.com' }, at: AT, item: item(), note: null, acts: [answer] };
+  const question: StageView = { form: 'question', row: row('item:SW-1'), question: { html: '<p><strong>Should the cache live a week?</strong></p><p><a href="https://ci.example.com/runs/4">Run 4</a> shows the hit rate.</p>' }, by: { kind: 'person', name: 'bob@example.com' }, at: AT, item: item(), note: null, acts: [answer] };
 
   test('asks for the answer first, then sends it once with its own key, and the next row opens', async () => {
     const { sent } = wire({ state: 'done' });
@@ -113,7 +113,10 @@ describe('the stage', () => {
         <DeskView view={desk({}, question)} />
       </ActsContext.Provider>,
     );
-    expect(container.querySelector('.sg-title')?.textContent).toBe('Should the cache live a week?');
+    // The item's title heads the stage; the question follows as its agent wrote it, its link a link (VAN-0009).
+    expect(container.querySelector('.sg-title')?.textContent).toBe('Title of item:SW-1');
+    expect(container.querySelector('.sg-ask strong')?.textContent).toBe('Should the cache live a week?');
+    expect(container.querySelector('.sg-ask a')?.getAttribute('href')).toBe('https://ci.example.com/runs/4');
     expect(container.querySelector('.sg-nl')?.textContent).toBe('Your answer');
     fireEvent.click(getByText('Send the answer'));
     expect(getByText('Write your answer first.')).toBeTruthy();

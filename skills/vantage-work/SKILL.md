@@ -177,7 +177,10 @@ you; these are the ones that differ:
   owner may; the history keeps the old words. Never add a correction note
   (guide#notes-on-an-item).
 - Stuck on a decision only a person can make? Ask on the item:
-  `{"item": "SW-12", "ask": "Which region holds the cache?"}`. The item
+  `{"item": "SW-12", "ask": "**Which region holds the cache?**\n\nEast is closer to the shop. West is cheaper."}`.
+  Write it for a person on a phone, in Markdown: the ask in bold with
+  its link by name, what it does, its risk and undo, and what follows,
+  in short paragraphs (`guide#writing-for-a-person`). The item
   waits for an answer and leaves the queue. Stop; do not guess. The hub
   tells the item's owner through Dispatch, and tells your person when it
   is answered; you never send the notice yourself.

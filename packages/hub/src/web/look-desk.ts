@@ -92,6 +92,9 @@ export const DESK_CSS = `
 .sg-stop{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:var(--r-l);background:var(--bad-bg);box-shadow:inset 0 0 0 1px var(--bad-line)}
 .sg-stop p{margin:0}.sg-stop-t{color:var(--ink);font-weight:var(--w-strong)}.sg-stop-d{margin-top:2px;color:var(--bad-ink);font-size:var(--fs-s)}
 .sg-said{display:flex;flex-direction:column;gap:8px}
+.sg-ask .sg-prose{font:var(--fs-l)/1.5 var(--font);color:var(--ink);max-width:80ch}
+.sg-ask .sg-prose>*{margin:0 0 10px}.sg-ask .sg-prose>:last-child{margin-bottom:0}
+.sg-ask .sg-prose a{color:var(--accent-ink);text-decoration:underline;text-underline-offset:2px}
 .sg-said .sg-prose{padding:12px 14px;border-radius:var(--r-l);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
 .stage .sg-h{font:var(--w-strong) var(--fs-xs)/1.2 var(--font);letter-spacing:.04em;text-transform:uppercase;color:var(--faint)}
 .sg-h time{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400}

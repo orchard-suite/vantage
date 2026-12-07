@@ -1,4 +1,4 @@
-/** A check card reads what done means from the item's Done when bullets (VAN-0006); the app draws the card. */
+/** A check card reads what done means from the item's Done when bullets (VAN-0009); the app draws the card. */
 import { describe, expect, test } from 'bun:test';
 import { criteriaLines } from '../tracking/criteria.ts';
 

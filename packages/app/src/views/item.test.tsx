@@ -95,11 +95,11 @@ describe('an item', () => {
   });
 
   test("the reader's move answers a run's question with its options, or in their own words", async () => {
-    const runs: RunsShown = { api, rounds: [], total: 0, live: null, author: true, question: { note: 'Which cache should it use?', options: ['Redis', 'Memory'] } };
+    const runs: RunsShown = { api, rounds: [], total: 0, live: null, author: true, question: { prose: { html: '<p>Which cache should it use?</p>' }, options: ['Redis', 'Memory'] } };
     const sent = wire();
     const { container } = drawWith(item({ agents: { runs }, move: { open: ['The cache warms on deploy.'], done: 'done' } }));
-    expect(container.querySelector('.ym h2')?.textContent).toBe('Which cache should it use?');
-    expect(container.querySelector('.ym-left')?.textContent).toBe('The cache warms on deploy.');
+    expect(container.querySelector('.ym-ask')?.textContent).toBe('Which cache should it use?');
+    expect(container.querySelector('.ym-left li')?.textContent).toBe('The cache warms on deploy.');
     expect([...container.querySelectorAll('.ym-acts > button')].map((b) => b.textContent)).toEqual(['Redis', 'Memory', 'Mark done']);
     fireEvent.click(container.querySelector('.ym-acts > button')!);
     await settle();

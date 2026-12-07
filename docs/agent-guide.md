@@ -3082,8 +3082,9 @@ a command sent twice makes each change once.
 ### Writing for a person
 
 People read items on the Desk, often on a phone, and decide from what they
-read (VAN-0006). Write every title, run summary, handoff, note, and
-question for them:
+read (VAN-0009). Write every title, run summary, handoff, note, and
+question for them: what it is, whether it worked, and what they do next.
+Small words, short sentences, one fact per sentence.
 
 - **A title is one line, at most 80 characters.** Say the outcome a person
   sees: "Search finds what you may open". The detail goes in the body.
@@ -3092,14 +3093,37 @@ question for them:
   fact per sentence. Explain a big word right after you use it.
 - **A handoff is at most 400 characters.** What the next run must know,
   nothing it can read for itself.
+- **A question is at most 600 characters, in Markdown, in four short
+  parts.** The ask in bold, with the link to what it is about. What it
+  does, in a sentence or two. The risk and how to undo it, when there is
+  one. What happens after the person answers. Short paragraphs, never one
+  block. A link has a name, `[Run 12](https://...)`, never a bare address.
 - **No evidence in the prose.** Commits, runs, and test names go in
   `proof`; a long account is a file on the item.
 
-The hub refuses a title or a run note past its limit and names this topic.
+The hub refuses a title, a run note, or a question past its limit, and a
+question with a bare address, and names this topic.
 
 ```text
 Bad:  v4.131.2: the graph-connector target's held check counts any answer for one item other than 200 or 404 as unknown with its reason, never thrown.
 Good: One bad answer from Microsoft no longer stops the nightly check. It marks that item unknown and checks the rest.
+```
+
+A question:
+
+```text
+Bad:  Approve the access apply, run 12 (https://ci.example.com/runs/12). It swaps the deploy job's vault read from shop-api-key to shop-deploy-key, so the job can make the split keys. Small risk; rollback is an apply of the commit before. Then answer, and the next session asks for the key apply.
+```
+
+```markdown
+**Please approve this change:**
+[Run 12](https://ci.example.com/runs/12)
+
+It switches which secret the deploy job reads (`shop-api-key` to `shop-deploy-key`). That lets the job make the split keys.
+
+**Risk is small.** If anything goes wrong, apply the commit before.
+
+After you approve, answer here. The next session asks for the key apply.
 ```
 
 ### Notes on an item
