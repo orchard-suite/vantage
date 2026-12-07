@@ -85,7 +85,7 @@ export function NotifyView({ view: m }: { readonly view: ViewOf<'notify'> }) {
       {m.groups.map((g) => (
         <Sec key={g.start} id={`n-${g.start}`} title={g.title} count={g.kinds.length} lead={g.line}>
           {g.kinds.map((k) => (
-            <Row key={k.kind} label={k.words} mark={k.yours ? <span className="st-yours">yours</span> : null}>
+            <Row key={k.kind} label={k.words} {...(k.note ? { small: k.note } : {})} mark={k.yours ? <span className="st-yours">yours</span> : null}>
               <span className="st-pick">
                 <Segmented label={k.words} options={CHANNELS.map(([value, label]) => ({ label, value, pressed: value === k.picked }))} onPick={(v) => pick(k.kind, v)} />
               </span>
@@ -101,6 +101,7 @@ export function NotifyView({ view: m }: { readonly view: ViewOf<'notify'> }) {
         </Row>
         <Row label="Email" small={m.email ? `Sent to ${m.email}.` : 'Your account has no email address, so nothing is emailed.'} />
         <Row label="Your own agents" small="What your agents do never notifies you, unless they ask you something or wait for your review." />
+        <Row label="Your jobs" small="A job's run tells you on the Desk, and never by email, unless you pick email for your jobs above." />
       </Sec>
     </>
   );

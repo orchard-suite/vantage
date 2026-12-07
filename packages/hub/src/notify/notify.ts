@@ -13,6 +13,11 @@
  * (people by email, groups and chains by slug), and by default sends only
  * the kinds that ask someone to act; every event also carries the label
  * `workspace`, so a Dispatch subscription can take them without a `to`.
+ *
+ * A job's run (VAN-6006) reaches people in the hub alone: every notice a
+ * call of a run this hub fired causes is stored for the inbox and never
+ * emailed, unless its person picked email for the `job` kind, and a
+ * workspace's own notice it causes is never sent to Dispatch.
  */
 import { noticeReach, withinReach } from './reach.ts';
 import { z } from 'zod';
@@ -24,6 +29,7 @@ import { ITEM_NOTICE_KINDS } from '../tracking/notice-kinds.ts';
 import { inService } from '../in-service.ts';
 import { displayNames } from '../auth/people.ts';
 import { namesIn } from '../auth/address.ts';
+import { currentCaller } from '../audit.ts';
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
 
@@ -37,7 +43,7 @@ export const TargetSchema = z.union([
 export type Target = z.output<typeof TargetSchema>;
 
 /** Every kind of notification: a workspace's own, then an item's. */
-export const NOTIFICATION_KINDS = ['drift', 'review', 'publication-failed', 'status', ...ITEM_NOTICE_KINDS, 'bundle', 'bundle-ask'] as const;
+export const NOTIFICATION_KINDS = ['drift', 'review', 'publication-failed', 'status', 'job', ...ITEM_NOTICE_KINDS, 'bundle', 'bundle-ask'] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 /** Each kind in the words the Notifications settings show a person choosing what they hear. */
@@ -46,6 +52,7 @@ export const KIND_WORDS: Readonly<Record<NotificationKind, string>> = {
   review: 'A workspace review changed something',
   'publication-failed': 'Something failed to publish',
   status: 'A status update you follow is out',
+  job: 'A job of yours finished, with its report',
   mention: 'Someone mentions you',
   assigned: 'You are given an item',
   delegated: 'An item is handed to your agents',
@@ -72,13 +79,15 @@ export type Channel = (typeof CHANNELS)[number];
  * they must make, a question, a mention, and work of theirs that is late.
  * Everything else is news, and news stays in the inbox. A refused act is
  * news: the agent is told to propose, and the proposal is what waits.
- * Drift is already on the diagram, so it starts off.
+ * Drift is already on the diagram, so it starts off. A job's run is news
+ * (VAN-6006): email for it is the person's own opt in.
  */
 export const DEFAULT_CHANNEL: Readonly<Record<NotificationKind, Channel>> = {
   drift: 'off',
   review: 'inbox',
   'publication-failed': 'email',
   status: 'inbox',
+  job: 'inbox',
   mention: 'email',
   assigned: 'inbox',
   delegated: 'inbox',
@@ -100,6 +109,17 @@ export type ChannelPicks = Partial<Record<NotificationKind, Channel>>;
 
 /** The channel a kind reaches a person on: their pick when they made one, else the kind's default. */
 const channelOf = (picks: ChannelPicks | null, kind: NotificationKind): Channel => picks?.[kind] ?? DEFAULT_CHANNEL[kind];
+
+/**
+ * The job run a notice comes from (VAN-6006): the call's own run, when
+ * the call names its install as its background kind and this hub fired
+ * that run. Undefined for every other call, and outside a call.
+ */
+async function jobRunOf(ctx: AppContext, orgId: string): Promise<string | undefined> {
+  const c = currentCaller();
+  if (!c?.run || c.background?.kind !== 'routine') return undefined;
+  return (await maybe<{ run: string }>(ctx.db, 'select run from job_fires where org_id = $1 and run = $2', [orgId, c.run]))?.run;
+}
 
 /** Whether a workspace sends a kind to Dispatch: the kinds it names, or by default the kinds that ask someone to act. */
 const workspaceSends = (settings: NotificationSettings, kind: NotificationKind): boolean => (settings.kinds ? settings.kinds.includes(kind) : DEFAULT_CHANNEL[kind] === 'email');
@@ -235,8 +255,9 @@ export async function notify(ctx: AppContext, n: WorkspaceNotification): Promise
   const reach = await noticeReach(ctx.db, n.orgId);
   const all = ws.settings.to ?? [];
   const to: readonly Target[] = reach ? (await withinReach(ctx.db, n.orgId, reach, all.flatMap((t) => ('person' in t ? [t.person] : [])))).map((person) => ({ person })) : all;
-  const send = wanted && Boolean(ctx.config.DISPATCH_URL) && (!reach || to.length > 0);
-  log.info('notify.start', { title: n.title, to: to.length, heldBack: all.length - to.length, limited: Boolean(reach), wanted, dispatch: Boolean(ctx.config.DISPATCH_URL) });
+  const job = await jobRunOf(ctx, n.orgId);
+  const send = wanted && !job && Boolean(ctx.config.DISPATCH_URL) && (!reach || to.length > 0);
+  log.info('notify.start', { title: n.title, to: to.length, heldBack: all.length - to.length, limited: Boolean(reach), wanted, dispatch: Boolean(ctx.config.DISPATCH_URL), ...(job ? { job } : {}) });
   const id = randomId();
   const text = n.link ? `${n.body}\n\n${n.link}` : n.body;
   await ctx.db.query('insert into notifications (id, org_id, workspace_id, kind, title, body) values ($1, $2, $3, $4, $5, $6)', [id, n.orgId, n.workspaceId, n.kind, n.title, text]);
@@ -271,8 +292,8 @@ export async function notifyPerson(ctx: AppContext, n: PersonNotification): Prom
   const log = ctx.log.child({ workspaceId: n.workspaceId, kind: n.kind, userId: n.userId });
   // A pending person (VAN-3024) has not signed in, so the hub does not write to them yet.
   const person = await maybe<{ email: string | null; notify: ChannelPicks | null }>(ctx.db, 'select email, notify from users where id = $1 and disabled_at is null and pending_since is null', [n.userId]);
-  const channel = person ? channelOf(person.notify, n.kind) : 'off';
-  if (!person || channel === 'off') {
+  const picked = person ? channelOf(person.notify, n.kind) : 'off';
+  if (!person || picked === 'off') {
     log.info('notify.person.skipped', { reason: person ? 'kind turned off' : 'no such person, or not signed in yet' });
     return { row: null, delivery: Promise.resolve() };
   }
@@ -282,6 +303,9 @@ export async function notifyPerson(ctx: AppContext, n: PersonNotification): Prom
     log.info('notify.person.skipped', { reason: "not on the organization's notice list" });
     return { row: null, delivery: Promise.resolve() };
   }
+  // A job's run reaches its people by email only when they asked for job email (VAN-6006).
+  const job = n.kind === 'job' ? undefined : await jobRunOf(ctx, n.orgId);
+  const channel = picked === 'email' && job && channelOf(person.notify, 'job') !== 'email' ? 'inbox' : picked;
   const ws = await workspaceNotifying(ctx, n.workspaceId);
   const wanted = channel === 'email' && (ws.settings.kinds === undefined || ws.settings.kinds.includes(n.kind));
   const address = wanted && ctx.config.DISPATCH_URL && person.email ? person.email : undefined;
@@ -292,7 +316,7 @@ export async function notifyPerson(ctx: AppContext, n: PersonNotification): Prom
     log.info('notify.person.skipped', { reason: 'sent once already', once: n.once });
     return { row: null, delivery: Promise.resolve() };
   }
-  log.info('notify.person', { id, channel, send: Boolean(address), wanted, hasAddress: Boolean(person.email) });
+  log.info('notify.person', { id, channel, ...(job ? { job, picked } : {}), send: Boolean(address), wanted, hasAddress: Boolean(person.email) });
   const row = (await maybe<NotificationRow>(ctx.db, `select ${COLUMNS} from notifications where id = $1`, [id]))!;
   const delivery = address
     ? dispatch(ctx, log, id, n, ws.slug, [{ person: address }])

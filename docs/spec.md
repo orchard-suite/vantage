@@ -1116,7 +1116,8 @@ export interface IndexTarget {
     other systems hold, as last read, beside it; the Desk page hands in
     the count it read, so nothing is read twice.
   - Notifications (`/settings/notifications`): each kind as one row with
-    its channel: Desk and email, Desk only, or off.
+    its channel: Desk and email, Desk only, or off. The `job` row says
+    that email there is the opt in to email from the person's jobs.
   - Tokens and connections (`/settings/tokens`): the agents acting for the
     person (disconnect one; what each may do alone is on its agent page),
     tokens (make one and see it once, revoke one), connected apps, how to
@@ -2775,7 +2776,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   off: a reader who turns it on hears it alone, only when a document's
   disagreements with its sources change. A person changes any kind's
   channel in their Notifications settings (`PUT /me/notifications`); a workspace's
-  settings still choose the kinds it sends and its routes. A notice
+  settings still choose the kinds it sends and its routes. A job's run
+  (VAN-6006) tells its person, or its workspace's owner, once as it ends
+  (`job`, in the inbox); every notice a run causes reaches the inbox
+  only, and email only for a person who picked email for `job`. A notice
   carries a title, a text of at most 280 characters a Teams card shows
   whole, a link to the item, and the item's key as a label.
 - **Roadmaps.** A roadmap item names its outcome, who owes it, a horizon

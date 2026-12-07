@@ -2495,7 +2495,9 @@ views: []
   agent's event goes to its person, who did not make it. Due soon and
   overdue are found once a day in the hub's time zone and on any change
   to `due`, and each is sent once per item and date. A person picks the
-  kinds they hear in their Notifications settings.
+  kinds they hear in their Notifications settings. A notice a job's run
+  causes reaches the inbox only, unless its person picked email for
+  `job` (VAN-6006, `guide#jobs`).
 - A kind with items keeps its prefix and every state an item is in. It
   lives in its document's workspace, and moves with it (`vantage_move`).
 - Deleting a kind's document (`vantage_delete`) drops the kind with it.
@@ -4201,6 +4203,26 @@ person overturned by sending the item back to be shaped.
 
 A job's agent never makes an approval move, in any kind: it judges and
 proposes, and a person approves.
+
+A job's run tells its people in the hub, never by email, unless they ask
+for it (VAN-6006):
+
+- When a run ends, the hub reads its end from the runtime's `agent_run`
+  entry in the catalog and stores one `job` notice: for the person a
+  personal job serves, or the workspace's owner for a workspace job. It
+  links the run's report when the run kept one, else the run's page, else
+  the job's list. A run the catalog never shows ended within a day is let
+  go untold.
+- Every notice a run causes, of any kind (a mention, a question, an item
+  that waits), reaches the inbox and the Desk only. A call is the run's
+  when it names the run (`x-vantage-run`) and its install
+  (`x-vantage-run-kind: routine:<install>`), and the hub fired that run.
+  A workspace's own notice it causes is stored and never sent to
+  Dispatch.
+- A person opts in to job email by picking email for `job` ("A job of
+  yours finished") under News in their Notifications settings. Then the
+  run's notices reach them by email as each kind allows. Nobody else gets
+  email from a job, so turning a job on for many people sends no mail.
 
 A template's agent signs in with an automation token an admin makes with
 `workspace: installs`: it reaches each workspace its template is
