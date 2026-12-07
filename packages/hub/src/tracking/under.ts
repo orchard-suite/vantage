@@ -79,7 +79,7 @@ export class Underway {
       title: `${agent} needs your OK on ${what}`,
       text: clip(`${agent}, acting for ${await email(this.tx, this.p.userId)}, tried something on ${what} that needs your OK. It will ask you instead.`),
       // One notice per run and delegation (VAN-6003): a run that trips the same rule on many items tells it once.
-      once: `refused:${first!.s.id}:${this.p.run ?? `${agentId}:${new Date().toISOString().slice(0, 10)}`}`,
+      once: `refused:${first!.s.id}:${this.p.run ?? this.p.session ?? `${agentId}:${new Date().toISOString().slice(0, 10)}`}`,
     });
   }
 

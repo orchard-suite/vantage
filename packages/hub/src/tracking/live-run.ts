@@ -71,7 +71,7 @@ export async function reportRun(ctx: AppContext, p: Principal, ref: string, repo
   const f = await findItem(ctx, p, ref);
   requireAuthor(f);
   if (report.event === 'ended' && report.report !== undefined && !report.files?.includes(report.report)) throw badRequest(`report names ${report.report}, which is not one of the run's files; name it in files too`);
-  const run = report.run ?? (p.run || (p.agent ? runOf(p) : undefined));
+  const run = report.run ?? (p.run || p.session || (p.agent ? runOf(p) : undefined));
   if (!run) throw badRequest('name the run: run, or the run header your session sends');
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   const body = report.event === 'ended' && report.evidence?.length ? await bodyOf(ctx, f.item) : '';

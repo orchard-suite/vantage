@@ -23,6 +23,8 @@ import { appOf } from '../tracking/apps.ts';
 import { installById, installedWorkspaces } from '../jobs/install.ts';
 
 export const DEFAULT_ORG = 'default';
+/** The MCP session header (Streamable HTTP): the hub's door names each connection with it, and the client sends it back on every call. */
+export const MCP_SESSION_HEADER = 'mcp-session-id';
 
 /** Whether SIGN_IN_GROUPS keeps this person out: it names groups and the sign-in carries none of them. */
 export function refusedSignIn(config: Pick<Config, 'SIGN_IN_GROUPS'>, groups: readonly string[] | undefined): boolean {
@@ -245,6 +247,7 @@ async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, s
     scope = { ...scope, workspaceIds: [install.workspaceId] };
   }
   const run = runHeader(req);
+  const session = sessionHeader(req);
   const background = runKind(req);
   log.debug('auth.bearer', { tokenId: token.id, kind: token.kind, agentId: agent?.id ?? null });
   return {
@@ -259,6 +262,7 @@ async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, s
       token: { id: token.id, kind: token.kind, scope },
       ...(agent ? { agent: { id: agent.id, label: agentLabel(agent) } } : {}),
       ...(run ? { run } : {}),
+      ...(session ? { session } : {}),
       ...(background ? { background } : {}),
       ...(importing(req) ? { importing: true as const } : {}),
       ...pick(user),
@@ -282,7 +286,16 @@ function bearersOf(req: Request): string[] {
 }
 
 function runHeader(req: Request): string | undefined {
-  const raw = req.headers.get(RUN_HEADER)?.trim();
+  return headerId(req, RUN_HEADER);
+}
+
+/** The MCP session the hub's door named the connection with (mcp/index.ts), as an HTTP client sends it back on every call. */
+function sessionHeader(req: Request): string | undefined {
+  return headerId(req, MCP_SESSION_HEADER);
+}
+
+function headerId(req: Request, name: string): string | undefined {
+  const raw = req.headers.get(name)?.trim();
   return raw && /^[\w.:-]{1,100}$/.test(raw) ? raw : undefined;
 }
 
@@ -290,8 +303,9 @@ function runHeader(req: Request): string | undefined {
 function withCallerHeaders(a: Authenticated, req: Request): Authenticated {
   const background = runKind(req);
   const run = runHeader(req);
-  if (!a.principal || (!background && !run && !importing(req))) return a;
-  return { ...a, principal: { ...a.principal, ...(run ? { run } : {}), ...(background ? { background } : {}), ...(importing(req) ? { importing: true as const } : {}) } };
+  const session = sessionHeader(req);
+  if (!a.principal || (!background && !run && !session && !importing(req))) return a;
+  return { ...a, principal: { ...a.principal, ...(run ? { run } : {}), ...(session ? { session } : {}), ...(background ? { background } : {}), ...(importing(req) ? { importing: true as const } : {}) } };
 }
 
 /** Whether the caller marks the call as an import's (VAN-3027). It only says who wrote, never lets a call do more. */

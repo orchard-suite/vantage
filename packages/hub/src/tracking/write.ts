@@ -62,7 +62,7 @@ export function actorOf(p: Principal): Actor {
   // An agent's act names its run (VAN-3074): the one it sent, else its agent's own; a person's own act names none.
   // A person is only a person's own sign-in: a key with no agent, or an issuer bearer from no named client, is a token, since a script holds one as easily as a person.
   const agent = isAgent(p);
-  const run = agent ? (p.run ?? (p.agent ? runOf(p) : null)) : null;
+  const run = agent ? (p.run ?? p.session ?? (p.agent ? runOf(p) : null)) : null;
   const key = !agent && (p.via === 'token' || (p.via === 'issuer' && !p.client));
   const kind: ActorKind = p.importing ? 'import' : agent ? 'agent' : key ? 'token' : 'person';
   return { userId: p.userId, kind, agentId: p.agent?.id ?? null, ...(run ? { run } : {}), ...(p.token ? { tokenId: p.token.id } : {}), surface: p.client ? `${p.surface}:${p.client}` : p.surface };

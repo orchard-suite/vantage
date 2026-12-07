@@ -137,7 +137,7 @@ describe("Sprout's chat in a browser", () => {
       await send(page, 'Start over');
       await page.getByText('You said: Start over').waitFor();
       await page.getByRole('separator', { name: 'New session' }).waitFor();
-      expect(await page.getByText('Your next message starts a fresh session').count()).toBe(0);
+      await page.getByText('Your next message starts a fresh session').waitFor({ state: 'detached' });
       // The fresh turn began a session of its own, not the old one resumed.
       expect(hub.claude.starts.length).toBe(before + 1);
       expect(hub.claude.starts.at(-1)?.resume).toBeUndefined();
