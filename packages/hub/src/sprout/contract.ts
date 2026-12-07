@@ -28,10 +28,18 @@ export interface SproutModel {
   readonly efforts: readonly Effort[];
 }
 
-/** The models a person may pick, and the one a conversation that picked none answers with. */
+/** Whether Claude answered the hub's last ask for its models: `error` says why not, in Claude Code's words. */
+export interface SproutReach {
+  readonly state: 'ready' | 'error';
+  readonly message?: string;
+  readonly checkedAt: string;
+}
+
+/** The models a person may pick, the one a conversation that picked none answers with, and whether Claude answered. */
 export interface SproutModels {
   readonly models: readonly SproutModel[];
   readonly default: string;
+  readonly reach: SproutReach;
 }
 
 /** The page a person was on when they wrote, so Sprout knows it. */
@@ -66,16 +74,24 @@ export interface Todo {
   readonly activeForm: string;
 }
 
-/** What Sprout waits on: answers to its questions, or a yes to the plan it proposed. */
+/**
+ * What Sprout waits on: answers to its questions, a yes to the plan it
+ * proposed, or a secret the person types into a private card. A secret
+ * goes from the card to the hub's sealed store under `name`; Sprout and
+ * the conversation only ever hold the name. `replaces` says a secret of
+ * that name is already stored.
+ */
 export type Ask =
   | { readonly kind: 'question'; readonly questions: readonly Question[] }
-  | { readonly kind: 'plan'; readonly plan: string };
+  | { readonly kind: 'plan'; readonly plan: string }
+  | { readonly kind: 'secret'; readonly name: string; readonly label: string; readonly reason: string; readonly replaces: boolean };
 
-/** The person's answer: each question's text to its answer, or a yes or no to a plan with an optional note. */
+/** The person's answer: each question's text to its answer, a yes or no to a plan with an optional note, or whether a secret was saved. */
 export interface Answer {
   readonly answers?: Readonly<Record<string, string>> | undefined;
   readonly allow?: boolean | undefined;
   readonly note?: string | undefined;
+  readonly saved?: boolean | undefined;
 }
 
 export type TurnOutcome = 'done' | 'stopped' | 'failed';
@@ -307,6 +323,7 @@ function isTokens(v: unknown): boolean {
 function isAsk(v: unknown): boolean {
   if (!isObject(v)) return false;
   if (v['kind'] === 'plan') return str(v, 'plan');
+  if (v['kind'] === 'secret') return str(v, 'name') && str(v, 'label') && str(v, 'reason') && typeof v['replaces'] === 'boolean';
   if (v['kind'] !== 'question' || !Array.isArray(v['questions'])) return false;
   return v['questions'].every((q: unknown) => isObject(q) && str(q, 'question') && str(q, 'header') && typeof q['multiSelect'] === 'boolean' && Array.isArray(q['options']) && q['options'].every((o: unknown) => isObject(o) && str(o, 'label') && str(o, 'description')));
 }
@@ -321,7 +338,7 @@ function isAnswer(v: unknown): boolean {
   if (!isObject(v)) return false;
   const answers = v['answers'];
   const answersOk = answers === undefined || (isObject(answers) && Object.values(answers).every((a) => typeof a === 'string'));
-  return answersOk && (v['allow'] === undefined || typeof v['allow'] === 'boolean') && optStr(v, 'note');
+  return answersOk && (v['allow'] === undefined || typeof v['allow'] === 'boolean') && (v['saved'] === undefined || typeof v['saved'] === 'boolean') && optStr(v, 'note');
 }
 
 /** Whether each field an event of its kind needs is there with its type. */

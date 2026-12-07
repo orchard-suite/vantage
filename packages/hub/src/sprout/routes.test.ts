@@ -165,7 +165,7 @@ describe("Sprout's routes", () => {
     await h.t.ctx.db.close();
   });
 
-  test('a person reads the models they may pick, asked of Claude Code once and kept; one that cannot be read answers none', async () => {
+  test('a person reads the models they may pick, asked of Claude Code once and kept or again on Refresh; one that cannot be read says why', async () => {
     let asked = 0;
     const h = await hub(CONFIGURED, async () => {
       asked++;
@@ -173,15 +173,41 @@ describe("Sprout's routes", () => {
     });
     const first = await h.call(ANA, SPROUT_MODELS_API);
     expect(first.status).toBe(200);
-    expect(first.body).toEqual({ models: [HARBOR], default: '' });
+    expect(first.body).toMatchObject({ models: [HARBOR], default: '', reach: { state: 'ready' } });
     await h.call(BEN, SPROUT_MODELS_API);
     expect(asked).toBe(1);
+    await h.call(BEN, `${SPROUT_MODELS_API}?fresh=1`);
+    expect(asked).toBe(2);
     await h.t.ctx.db.close();
     const down = await hub(CONFIGURED, async () => {
       throw new Error('no answer');
     });
-    expect((await down.call(ANA, SPROUT_MODELS_API)).body).toEqual({ models: [], default: '' });
+    expect((await down.call(ANA, SPROUT_MODELS_API)).body).toMatchObject({ models: [], default: '', reach: { state: 'error', message: 'no answer' } });
     await down.t.ctx.db.close();
+  });
+
+  test('a secret Sprout waits on goes from its card to the sealed store, only from an org admin signed in, and Sprout hears only that it was saved', async () => {
+    const h = await hub();
+    const c = await h.open(ANA);
+    const path = `${SPROUT_API}/${c.id}/secret`;
+    expect((await h.call(ANA, path, 'POST', { ask: 's1', value: 'tok-1' })).status).toBe(409);
+    await append(h.t.ctx.db, c.id, [{ kind: 'ask', ask: 's1', turn: 't1', body: { kind: 'secret', name: 'orrery/read', label: 'The read token', reason: 'For the connector.', replaces: false } }]);
+    // Ben is no admin, and a token never types a secret for its person.
+    const bens = await h.open(BEN);
+    await append(h.t.ctx.db, bens.id, [{ kind: 'ask', ask: 's2', turn: 't1', body: { kind: 'secret', name: 'ben/token', label: 'A token', reason: 'For a connector.', replaces: false } }]);
+    expect((await h.call(BEN, `${SPROUT_API}/${bens.id}/secret`, 'POST', { ask: 's2', value: 'tok' })).status).toBe(403);
+    const { headers } = await h.t.bearer('ana@example.com');
+    expect((await h.call(headers, path, 'POST', { ask: 's1', value: 'tok-1' })).status).toBe(403);
+    expect((await h.call(ANA, path, 'POST', { ask: 's1', value: 'tok-1' })).status).toBe(202);
+    expect(h.engine.controls.at(-1)).toEqual({ id: c.id, c: { kind: 'answer', ask: 's1', answer: { saved: true } } });
+    const stored = await h.t.ctx.db.query<{ name: string }>("select name from secrets where name = 'orrery/read'");
+    expect(stored).toHaveLength(1);
+    // The value is in no event of the conversation, and the answer route cannot claim a save.
+    const events = await h.t.ctx.db.query<{ body: unknown }>('select body from sprout_events where conversation_id = $1', [c.id]);
+    expect(JSON.stringify(events)).not.toContain('tok-1');
+    await h.call(ANA, `${SPROUT_API}/${c.id}/send`, 'POST', { type: 'answer', ask: 's1', answer: { saved: true } });
+    expect(h.engine.controls.at(-1)?.c).toEqual({ kind: 'answer', ask: 's1', answer: {} });
+    await h.t.ctx.db.close();
   });
 
   test("a held act is sent or cancelled by its person's own click, signed in: once, never by a token, never by another person", async () => {

@@ -47,6 +47,7 @@ function hub(): Hub {
       if (h.refuse !== null) throw new Error(h.refuse);
       return { id: 'm1' };
     },
+    secret: async (id: string, ask: string, value: string) => void calls.push(`secret ${id} ${ask} ${value.length}`),
     rename: async (id: string, title: string) => void calls.push(`rename ${id} ${title}`),
     remove: async (id: string) => void calls.push(`remove ${id}`),
   };
@@ -370,7 +371,7 @@ describe('the chat page', () => {
   });
 
   test("a new chat's model and level go with its first message", async () => {
-    const models: SproutModels = { models: [{ value: 'harbor-large', name: 'Harbor Large', description: '', efforts: ['low', 'high'] }, { value: 'quay-fast', name: 'Quay Fast', description: '', efforts: ['low', 'high'] }], default: 'harbor-large' };
+    const models: SproutModels = { models: [{ value: 'harbor-large', name: 'Harbor Large', description: '', efforts: ['low', 'high'] }, { value: 'quay-fast', name: 'Quay Fast', description: '', efforts: ['low', 'high'] }], default: 'harbor-large', reach: { state: 'ready', checkedAt: '2026-01-05T09:00:00.000Z' } };
     const { h } = mount({ models });
     await settle();
     fireEvent.click(page().getByRole('button', { name: 'Model: Harbor Large' }));
@@ -385,5 +386,24 @@ describe('the chat page', () => {
     fireEvent.click(page().getByRole('button', { name: 'Submit message' }));
     await settle();
     expect(h.calls.slice(0, 2)).toEqual(['start quay-fast', 'effort c1 high']);
+  });
+
+  test('a hub that cannot reach Claude says so over the box; Refresh asks again, and the notice goes once Claude answers', async () => {
+    const down: SproutModels = { models: [], default: '', reach: { state: 'error', message: 'Credential refused', checkedAt: '2026-01-05T09:00:00.000Z' } };
+    const up: SproutModels = { ...down, reach: { state: 'ready', checkedAt: '2026-01-05T09:01:00.000Z' } };
+    const reads: boolean[] = [];
+    const f = fakeConversations();
+    render(
+      <ToastProvider>
+        <ChatView conversationId={null} configured onOpen={() => undefined} onNew={() => undefined} api={hub()} from={f.conversations} drafts={createDraftStore()} freshArms={createFreshSessionArms()} readModels={async (fresh) => (reads.push(fresh ?? false), fresh ? up : down)} />
+      </ToastProvider>,
+    );
+    await settle();
+    expect(page().getByText('Claude provider status')).toBeTruthy();
+    expect(page().getByText('Credential refused')).toBeTruthy();
+    fireEvent.click(page().getByRole('button', { name: 'Refresh Claude provider status' }));
+    await settle();
+    expect(reads).toEqual([false, true]);
+    expect(page().queryByText('Claude provider status')).toBeNull();
   });
 });

@@ -18,7 +18,8 @@ import { actsWaiting, untoldActs } from './acts.ts';
 import { aboutText, untoldAbout } from './about.ts';
 import type { Answer, Ask, ConversationMode, Effort, EventBody, Tokens, TurnOutcome } from './contract.ts';
 import { pricesOf } from '../revise/prices.ts';
-import { Inbox, questionsOf, userMessage } from './inbox.ts';
+import { Inbox, userMessage } from './inbox.ts';
+import { answerTool } from './tool-asks.ts';
 import { titleFrom, type From, type Person } from './instructions.ts';
 import { TurnMeter, type Spent, type TurnBudget } from './meter.ts';
 import type { Door, Held, Session, StartSession } from './session.ts';
@@ -512,20 +513,9 @@ export class ConversationRun {
     }
     // Past a limit no tool runs: Sprout is told to stop and say what it did.
     if (this.meter?.reached) return { behavior: 'deny', message: this.meter.refuse() };
-    if (name === 'AskUserQuestion') {
-      const answer = await this.ask(toolUseID, { kind: 'question', questions: questionsOf(input) }, signal);
-      if (!answer) return { behavior: 'deny', message: 'The person did not answer.' };
-      return { behavior: 'allow', updatedInput: { ...input, answers: answer.answers ?? {}, ...(answer.note ? { response: answer.note } : {}) } };
-    }
-    if (name === 'ExitPlanMode') {
-      const plan = typeof input['plan'] === 'string' ? input['plan'] : '';
-      const answer = await this.ask(toolUseID, { kind: 'plan', plan }, signal);
-      if (!answer?.allow) return { behavior: 'deny', message: answer?.note ? `The person wants the plan changed: ${answer.note}` : 'The person did not take the plan.' };
-      this.mode = 'default';
-      await this.write([{ kind: 'mode', mode: 'default' }]);
-      return { behavior: 'allow', updatedInput: input };
-    }
-    return { behavior: 'allow', updatedInput: input };
+    const ask = (body: Ask): Promise<Answer | undefined> => this.ask(toolUseID, body, signal);
+    const planTaken = async (): Promise<void> => void (await this.write([{ kind: 'mode', mode: (this.mode = 'default') }]));
+    return (await answerTool(name, input, { db: this.deps.ctx.db, orgId: this.row.org_id, ask, planTaken })) ?? { behavior: 'allow', updatedInput: input };
   };
 
   /** A call was kept for the person's Send: its card goes into the conversation where the turn stands. */

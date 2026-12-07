@@ -10,7 +10,7 @@ import type { Db } from '../db/db.ts';
 import { channelName, maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
-import type { ConversationEvent, ConversationMode, ConversationState, ConversationSummary, Effort, EventBody, PageRef } from './contract.ts';
+import type { Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, Effort, EventBody, PageRef } from './contract.ts';
 import type { Spent } from './meter.ts';
 
 /** A conversation's stream: its listeners hear the newest `seq`, then read what they lack. */
@@ -135,6 +135,18 @@ export async function append(db: Db, conversationId: string, bodies: readonly Ev
 export async function eventsAfter(db: Db, conversationId: string, after: number, limit: number): Promise<ConversationEvent[]> {
   const rows = await db.query<{ seq: string | number; at: Date; body: EventBody }>('select seq, at, body from sprout_events where conversation_id = $1 and seq > $2 order by seq limit $3', [conversationId, after, limit]);
   return rows.map((r) => ({ ...r.body, seq: Number(r.seq), at: r.at.toISOString() }));
+}
+
+/** What Sprout still waits on for this ask: its body, while no answer is written. */
+export async function waitingAsk(db: Db, conversationId: string, ask: string): Promise<Ask | undefined> {
+  const rows = await db.query<{ body: EventBody }>(
+    `select body from sprout_events where conversation_id = $1 and body->>'kind' = 'ask' and body->>'ask' = $2
+       and not exists (select 1 from sprout_events a where a.conversation_id = $1 and a.body->>'kind' = 'ask.answered' and a.body->>'ask' = $2)
+     limit 1`,
+    [conversationId, ask],
+  );
+  const body = rows[0]?.body;
+  return body?.kind === 'ask' ? body.body : undefined;
 }
 
 export interface Waiting {

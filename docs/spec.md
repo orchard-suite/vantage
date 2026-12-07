@@ -1724,7 +1724,18 @@ export interface IndexTarget {
   itself. A plan Sprout proposes shows as its card, with Copy and
   Download, and waits under an "Approve plan" notice: words sent from
   the box ask for a change, and the conversation keeps each answer
-  beside the question or plan it answered. A message keeps its first line's indent
+  beside the question or plan it answered. In an org admin's
+  conversation Sprout may ask for a secret (a connector's token, say)
+  with its own `request_secret` tool: a private card with one masked
+  field, Save securely, and Decline. The value goes from the card to the
+  sealed store under the name Sprout gave (`POST
+  /api/sprout/<id>/secret`, signed in, never by token), the card says
+  when it replaces a stored one, and Sprout and the conversation hold
+  only the name. The box under the conversation picks the model and how
+  hard it thinks, from the models Claude Code lists for the hub's
+  credential (`/api/sprout/models`, kept an hour); when that list cannot
+  be read, a notice over the box says Claude is out of reach, in Claude
+  Code's words, with Refresh. A message keeps its first line's indent
   when it has several lines. A
   screen reader hears how a turn stands ("Working", "Needs your input",
   "Done", "Failed", "Stopped"); the conversation itself is a named region

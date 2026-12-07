@@ -18,6 +18,7 @@ import { FailureRow, WorkingRow } from './activity-rows.tsx';
 import { AssistantMessageRow } from './assistant-message-row.tsx';
 import { ContextCompactionRow } from './compaction-row.tsx';
 import { FreshSessionRow, ResumedRow, TurnMovedRow } from './lifecycle-rows.tsx';
+import { SecretAskCtx, type OnSecret } from './secret-request-card.tsx';
 import { HeldActCtx, HeldActRow, type OnAct } from './held-act-row.tsx';
 import { deriveTimelineRows, keepUnchangedRows, type TimelineRow } from './rows.ts';
 import { AskRow } from './ask-rows.tsx';
@@ -52,6 +53,8 @@ export interface MessagesTimelineProps {
   readonly onShowScrollToEndChange: (show: boolean) => void;
   /** The person's Send or Cancel on a held act's card; without it the cards only show. */
   readonly onAct?: OnAct | undefined;
+  /** Saves or declines the secret Sprout waits on, from its private card. */
+  readonly onSecret?: OnSecret | undefined;
   /** What follows the rows at the conversation's end: the messages that wait in the queue. */
   readonly footer?: ReactNode;
 }
@@ -146,7 +149,7 @@ const TimelineRowShell = memo(function TimelineRowShell({ row, onToggleTurnFold 
   );
 });
 
-export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct, footer }: MessagesTimelineProps) {
+export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct, onSecret, footer }: MessagesTimelineProps) {
   const [openedBefore, setOpened] = useState<Opened>(() => openedIn(conversationId));
   let opened = openedBefore;
   if (opened.conversation !== conversationId) {
@@ -192,11 +195,13 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
           <div ref={column} className="mx-auto flex min-h-full w-full max-w-(--chat-content-max-width) flex-col pt-6 font-sans text-m leading-relaxed" style={{ paddingBottom: endInset + TIMELINE_END_PADDING }} role="region" aria-label="Conversation">
             {rows.length === 0 && !hideEmpty ? <p className="m-0 py-10 text-center text-muted">{loading ? 'Loading the conversation.' : 'Nothing has been said here yet.'}</p> : null}
             <HeldActCtx value={onAct ?? null}>
-              <WorkLogCtx value={workLog}>
-                {rows.map((row) => (
-                  <TimelineRowShell key={row.id} row={row} onToggleTurnFold={toggleTurnFold} />
-                ))}
-              </WorkLogCtx>
+              <SecretAskCtx value={onSecret ?? null}>
+                <WorkLogCtx value={workLog}>
+                  {rows.map((row) => (
+                    <TimelineRowShell key={row.id} row={row} onToggleTurnFold={toggleTurnFold} />
+                  ))}
+                </WorkLogCtx>
+              </SecretAskCtx>
             </HeldActCtx>
             <ThreadNow attention={now.attention} work={now.work} line={now.line} limit={now.limit} />
             {footer}

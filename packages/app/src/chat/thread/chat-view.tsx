@@ -13,13 +13,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Answer, ConversationMode, ConversationSummary, Effort, Send, SproutModels } from '../../../../hub/src/sprout/contract.ts';
-import { readModels, useSproutModels } from '../model/use-models.ts';
+import { providerStatusBannerKey, providerStatusItem, useProviderStatusBannerDismissed } from '../model/provider-status.tsx';
+import { readModels, useSproutModels, type ReadModels } from '../model/use-models.ts';
 import { layoutMotion } from '../lib/layout-motion.ts';
 import { observeResize } from '../lib/observe-resize.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { ThreadActivityAnnouncer } from '../announce/thread-activity-announcer.tsx';
 import { threadActivitySnapshot } from '../announce/thread-activity-announcement.ts';
-import { deleteConversation, renameConversation, sendOn, startConversation } from '../state/api.ts';
+import { deleteConversation, renameConversation, saveSecret, sendOn, startConversation } from '../state/api.ts';
 import { canResume, openAsk, type Queued } from '../state/conversation.ts';
 import { conversations, useConversation, type Conversations } from '../state/store.ts';
 import { MessagesTimeline, type MessagesTimelineHandle } from '../timeline/messages-timeline.tsx';
@@ -49,11 +50,13 @@ export interface ChatApi {
   /** Starts a conversation, with the model the new chat picked, if it picked one. */
   start(model?: string): Promise<ConversationSummary>;
   send(id: string, what: Send): Promise<{ readonly id?: string }>;
+  /** Saves the secret Sprout waits on into the hub's sealed store. */
+  secret(id: string, ask: string, value: string): Promise<unknown>;
   rename(id: string, title: string): Promise<unknown>;
   remove(id: string): Promise<unknown>;
 }
 
-const hubApi: ChatApi = { start: startConversation, send: sendOn, rename: renameConversation, remove: deleteConversation };
+const hubApi: ChatApi = { start: startConversation, send: sendOn, secret: saveSecret, rename: renameConversation, remove: deleteConversation };
 
 export interface ChatViewProps {
   /** The conversation shown; none is the new chat. */
@@ -75,7 +78,7 @@ export interface ChatViewProps {
   /** The conversations whose next message starts a fresh session. */
   readonly freshArms?: FreshSessionArms;
   /** Reads the models a person may pick. */
-  readonly readModels?: () => Promise<SproutModels>;
+  readonly readModels?: ReadModels;
 }
 
 /** The new chat's key among the conversations' ids. */
@@ -117,7 +120,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   // The model and level the new chat's first message starts its conversation with.
   const [newModel, setNewModel] = useState('');
   const [newEffort, setNewEffort] = useState<Effort | undefined>();
-  const modelList = useSproutModels(models);
+  const { models: modelList, refreshing: refreshingModels, refresh: refreshModels } = useSproutModels(models);
+  const providerDismissed = useProviderStatusBannerDismissed(providerStatusBannerKey(modelList));
   const [pending, setPending] = useState<readonly PendingSend[]>([]);
   const [dockedFor, setDockedFor] = useState<string | null>(null);
   const [showScrollToEnd, setShowScrollToEnd] = useState(false);
@@ -321,9 +325,10 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   const keepSession = useStableCallback(() => freshArms.disarm(key));
   const notices = useMemo(() => {
     if (queued.editingId !== null) return undefined;
-    const all = [...(planAsk !== undefined ? [planApprovalBannerItem(approvePlan, approving === planAsk)] : []), ...(freshArmed ? [freshSessionBannerItem(keepSession)] : [])];
+    const provider = providerStatusItem({ models: modelList, dismissed: providerDismissed, refreshing: refreshingModels, onRefresh: refreshModels });
+    const all = [...(provider ? [provider] : []), ...(planAsk !== undefined ? [planApprovalBannerItem(approvePlan, approving === planAsk)] : []), ...(freshArmed ? [freshSessionBannerItem(keepSession)] : [])];
     return all.length > 0 ? all : undefined;
-  }, [freshArmed, queued.editingId, keepSession, planAsk, approvePlan, approving]);
+  }, [freshArmed, queued.editingId, keepSession, planAsk, approvePlan, approving, modelList, providerDismissed, refreshingModels, refreshModels]);
 
   const sendQueuedNow = useStableCallback((id: string) => queueAct('queue.now', id));
   const removeQueued = useStableCallback((id: string) => queueAct('queue.drop', id));
@@ -345,6 +350,10 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
 
   // A click on a held act's card: the hub makes or drops that one act, and the card shows what it answers.
   const act = useStableCallback((id: string, go: boolean): Promise<unknown> => (shown === null ? Promise.resolve() : api.send(shown, { type: 'act', act: id, send: go })));
+  const saveAsked = useStableCallback((ask: string, value: string): Promise<unknown> => (shown === null ? Promise.resolve() : api.secret(shown, ask, value)));
+  const declineAsked = useStableCallback((ask: string): Promise<unknown> => (shown === null ? Promise.resolve() : api.send(shown, { type: 'answer', ask, answer: {} })));
+  const secretAsk = waitingOn?.body.kind === 'secret' ? waitingOn.id : undefined;
+  const onSecret = useMemo(() => ({ waiting: secretAsk, save: saveAsked, decline: declineAsked }), [secretAsk, saveAsked, declineAsked]);
 
   const remove = useStableCallback((id: string): void => {
     setDeleting(null);
@@ -391,6 +400,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
               hideEmpty={isNewChatState}
               onShowScrollToEndChange={setShowScrollToEnd}
               onAct={act}
+              onSecret={onSecret}
               footer={
                 <QueuedRunsControl
                   ref={queueControl}

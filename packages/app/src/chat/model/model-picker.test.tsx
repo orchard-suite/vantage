@@ -1,7 +1,7 @@
 // upstream: t3code model.picker@5860bfcc94085d5f1496f85ad251960f8606aa6e
 import { withDom } from '../../testing/dom.ts';
 import { afterEach, expect, test } from 'bun:test';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { Effort, SproutModels } from '../../../../hub/src/sprout/contract.ts';
 import { page, settle } from '../testing/page.ts';
 import { ModelPicker } from './model-picker.tsx';
@@ -20,6 +20,7 @@ const MODELS: SproutModels = {
     { value: 'quay-fast', name: 'Quay Fast', description: 'Fastest', efforts: ['low', 'high'] },
   ],
   default: 'harbor-large',
+  reach: { state: 'ready', checkedAt: '2026-01-05T09:00:00.000Z' },
 };
 
 function mount(model = '', effort?: Effort) {
@@ -77,6 +78,7 @@ test('Default goes back to the level the model picks for itself', async () => {
   const { levels } = mount('harbor-large', 'low');
   await open();
   fireEvent.click(page().getByRole('radio', { name: /^Default/ }));
+  await settle();
   expect(levels).toEqual([null]);
 });
 
@@ -84,9 +86,10 @@ test('Up and Down move between levels, and a typed letter finds one', async () =
   mount('harbor-large', 'low');
   await open();
   const low = page().getByRole('radio', { name: 'Low' });
-  low.focus();
-  fireEvent.keyDown(low, { key: 'ArrowDown' });
+  act(() => low.focus());
+  act(() => void fireEvent.keyDown(low, { key: 'ArrowDown' }));
   expect(document.activeElement?.getAttribute('data-effort-level')).toBe('Medium');
-  fireEvent.keyDown(document.activeElement!, { key: 'm' });
+  act(() => void fireEvent.keyDown(document.activeElement!, { key: 'm' }));
   expect(document.activeElement?.getAttribute('data-effort-level')).toBe('Max');
+  await settle();
 });
