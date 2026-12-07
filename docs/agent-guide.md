@@ -3317,6 +3317,16 @@ runs.
   a kind of thing: it has no states, and each item still ships alone. A
   later hand-out replaces it. Send the words you were given; the brief
   itself stays where it was written.
+- A run works all it was handed (VAN-3131), one piece after another, until nothing
+  left is its own. Name a parent and the hub brings its open parts and
+  the open work it waits on, unless another owner answers for them.
+  `GET /api/v1/runs/<run>/left` answers what is left: `next` (the run's
+  turn), `after` (waits on other pieces of the hand-out), and `person`
+  (a person's turn, or another run's), each with why. The plugin's Stop
+  hook reads it at every stop and sends the session back while `next`
+  holds anything. A piece becomes a person's turn when you ask on it, or,
+  where its kind has no ask, when a `(person)` line of its Done when
+  names who must act.
 - On a laptop, whoever starts a session can hand it out instead:
   `VANTAGE_HANDOUT` in the bridge's environment holds the hand-out as
   JSON, or plain words, and the bridge sends it with the session's first

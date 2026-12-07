@@ -63,6 +63,15 @@
     "body": []
   },
   {
+    "method": "get",
+    "path": "/runs/:id/left",
+    "params": [
+      "id"
+    ],
+    "query": [],
+    "body": []
+  },
+  {
     "method": "post",
     "path": "/runs/beat",
     "params": [],

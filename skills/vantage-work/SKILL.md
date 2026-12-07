@@ -101,6 +101,30 @@ tracked before its first change, not after it lands.
    `Meets: none`: the hub ticks each with the commit, and once every line
    is met and a release carries the work, it finishes the item for you.
 
+## Work all you were handed
+
+What your person hands you is the whole job, never its first piece. A
+"go" on a plan, a parent with parts, a list of items, or a query: work
+every piece, one after another, each claimed, built, landed, and
+finished, until nothing left is yours (VAN-3131). Never end a turn to report one
+piece, and never to ask whether to go on.
+
+1. **Record the hand-out with your first claim**: `handout` with your
+   person's words and every item they handed (`items`), or the query
+   that names them. Name a parent, not only its first part: the hub
+   brings its open parts and the open work it waits on, unless another
+   owner answers for them. `runs/<run>` shows what you were handed.
+2. **The turn does not end while a piece is yours.** At each stop the
+   plugin's hook reads what is left (`GET /runs/<run>/left`) and sends
+   you back with the next pieces, titled and linked. Take the next one.
+3. **Stop only where a person must act**: an answer, an approval, a
+   sign-in, an apply. Ask on the item (`ask`) where its kind can; where
+   it cannot, add a `(person)` line to its Done when that names who must
+   do what. Either makes the turn theirs. Do everything else you can
+   first, including the pieces that do not wait on it.
+4. **Report every piece** at the end: what shipped, and what waits on
+   whom.
+
 ## On the agentic base
 
 A work kind built on `agentic-work` (VAN-3071) moves Triage, Shaping,

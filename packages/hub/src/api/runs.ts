@@ -10,6 +10,7 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { principal } from './common.ts';
 import { runsThing } from '../tracking/runs-text.ts';
+import { leftOf } from '../tracking/left.ts';
 import { z } from 'zod';
 import { body } from './common.ts';
 import { beat, endRun } from '../tracking/liveness.ts';
@@ -34,6 +35,8 @@ export function runRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
     const part = events !== undefined ? `events@${events}` : c.req.query('w') || undefined;
     return c.json({ address: `runs/${id}${part ? `#${part}` : ''}`, text: await runsThing(ctx, principal(c), id, part) });
   });
+  reg.add({ method: 'get', path: '/runs/:id/left', summary: "What is left of a run's hand-out (VAN-3131), for its own person: the open pieces whose turn is the run's (next), those that wait on other pieces of it (after), and those whose turn is a person's or another run's (person), each with why. A parent brings its open parts and an item the open items it waits on, unless they answer to another owner. A run with no hand-out answers empty lists", tag: 'items', params: ['id'], auth: 'user', responses: { '200': '{ handout?, next, after, person, more }' } });
+  app.get('/runs/:id/left', async (c) => c.json(await leftOf(ctx, principal(c), c.req.param('id'))));
   reg.add({ method: 'post', path: '/runs/beat', summary: "A bridged run's beat (VAN-3080): the run the run header names is alive, with where its session stands in git. It renews the run's half-spent claims, and when the run was lost it takes back each claim nobody took. Answers the items taken back and those another run took, and what people said and did to the run since its beat before: notes on the items it claims (heard), stops (stopped), and a resume (resumed)", tag: 'items', auth: 'user', responses: { '200': '{ back, taken, heard?, stopped?, resumed? }' } });
   app.post('/runs/beat', async (c) => c.json(await beat(ctx, principal(c), (await body(c, BeatBody)).facts)));
   reg.add({ method: 'post', path: '/runs/end', summary: "Ends the run the run header names, as its session closes (VAN-3080): each claim it holds ends as exited, and the people its items name hear of work left open", tag: 'items', auth: 'user', responses: { '200': '{ released }' } });

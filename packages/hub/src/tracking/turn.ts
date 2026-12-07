@@ -47,24 +47,39 @@ const namedIn = (c: Criterion): string | undefined => {
   return how.how === 'person' ? how.who : undefined;
 };
 
-/** The item's next turn, in one line; none for an item done or parked. */
-export async function turnOf(ctx: AppContext, t: TurnInput): Promise<string | undefined> {
+/**
+ * Whose the turn is, as a kind: its holder; a person, to answer its
+ * question or tick a `(person)` line; the items it waits on; the agents
+ * acting for its owner; its owner, to start it, delegate it, or because
+ * it is held back from agents; or nobody, for an orphan.
+ */
+export type Whose = 'holder' | 'person' | 'waits' | 'agents' | 'owner' | 'orphan';
+
+/** An item's next turn: whose it is, in one line, and the open items it waits on when those hold it. */
+export interface Turn {
+  readonly whose: Whose;
+  readonly text: string;
+  readonly waits?: readonly string[];
+}
+
+/** The item's next turn; none for an item done or parked. */
+export async function turnOf(ctx: AppContext, t: TurnInput): Promise<Turn | undefined> {
   const { item } = t;
   if (item.class === 'done' || item.class === 'parked') return undefined;
-  if (t.claim) return `its holder: ${t.claim}`;
-  if (t.holders.length) return `its holder: ${t.holders.join(', ')}`;
-  if (t.def.states.find((st) => st.id === item.state)?.waits) return `${answerer(t)}, to answer its question`;
+  if (t.claim) return { whose: 'holder', text: `its holder: ${t.claim}` };
+  if (t.holders.length) return { whose: 'holder', text: `its holder: ${t.holders.join(', ')}` };
+  if (t.def.states.find((st) => st.id === item.state)?.waits) return { whose: 'person', text: `${answerer(t)}, to answer its question` };
   const waits = await waitingOn(ctx, item);
-  if (waits.length) return `the items it waits on: ${waits.join(', ')}`;
+  if (waits.length) return { whose: 'waits', text: `the items it waits on: ${waits.join(', ')}`, waits };
   const open = (t.criteria ?? []).filter((c) => !c.tick);
   const person = open.filter((c) => lineHow(c.text).how === 'person');
   const work = open.filter((c) => lineHow(c.text).how !== 'person');
   if (person.length) {
     const who = [...new Set(person.map((c) => namedIn(c) ?? t.owner ?? 'its owner'))];
-    return `${who.join(', ')}, to tick ${lineList(person)}`;
+    return { whose: 'person', text: `${who.join(', ')}, to tick ${lineList(person)}` };
   }
   const owner = t.owner ?? 'nobody: it has no owner';
-  if (item.class === 'in-progress' && work.length) return item.heldBack ? `${owner}: held back from agents, with ${lineList(work)} open` : `the agents acting for ${owner}, to meet ${lineList(work)}`;
-  if (item.class === 'in-progress' && (await hasFact(ctx.dbRead, item.id, 'orphan'))) return `nobody: an orphan; a release carries every commit, and no line says what is left (${item.key}#criteria)`;
-  return item.class === 'not-started' ? `${owner}, to start it or delegate it` : owner;
+  if (item.class === 'in-progress' && work.length) return item.heldBack ? { whose: 'owner', text: `${owner}: held back from agents, with ${lineList(work)} open` } : { whose: 'agents', text: `the agents acting for ${owner}, to meet ${lineList(work)}` };
+  if (item.class === 'in-progress' && (await hasFact(ctx.dbRead, item.id, 'orphan'))) return { whose: 'orphan', text: `nobody: an orphan; a release carries every commit, and no line says what is left (${item.key}#criteria)` };
+  return { whose: 'owner', text: item.class === 'not-started' ? `${owner}, to start it or delegate it` : owner };
 }

@@ -1,11 +1,11 @@
 #!/usr/bin/env bun
-/** The vantage command: render, import, lint, serve, schema, icons, mcp, login, logout, standard, landed, bundle, init, connector run, connector pool. */
+/** The vantage command: render, import, lint, serve, schema, icons, mcp, login, logout, standard, landed, left, bundle, init, connector run, connector pool. */
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { formatDiagnostic, type RoadmapLook } from '@vantage/model';
 import type { RoadmapData } from '@vantage/layout';
 import { createApp, documentTitleBlock, explore, exportDocument, fileProducer, formatReport, importableFiles, importFile, load, render, schema, searchIcons, validate, type DocumentFormat, type Format, type Orientation, type PageSize, type Theme, type TitleBlock } from '@vantage/server';
-import { bindingOf, claimsLines, loginToHub, readHubLink, refreshStandard, removeHubLink, restOf, startMcp, textApiOf, writeHubLink } from '@vantage/mcp';
+import { bindingOf, claimsLines, leftCheck, loginToHub, readHubLink, refreshStandard, removeHubLink, restOf, startMcp, textApiOf, writeHubLink } from '@vantage/mcp';
 import { defaultTargets, runPublication, PublicationSchema } from '@vantage/publish';
 import { consoleLogger, defaultRegistry, runConnectorOnce, runPool } from '@vantage/connectors';
 import { STARTER } from './starter.ts';
@@ -58,6 +58,9 @@ const HELP = `vantage <command> [options]
   landed --transcript <file> --repo <dir> --workspace <slug> --kinds A,B [--hub <url>]  The Stop hook's check: the items
                   this session's landed commits name that are still under way with a Done when line open, as the hook's
                   answer that stops the turn once. Silent when there are none, or this machine is not signed in to that hub.
+  left --session <id>  The Stop hook's other check: while the open pieces of what this session's run was handed are
+                  still its own turn, the hook's answer that sends the session back to them. Silent when none are, the run
+                  has no hand-out, or this machine is not signed in.
 ${BUNDLE_HELP}
   init <file>     Write a starter document
   connector run <id>  Run one workspace connector outside the hub and push what it finds. It signs in as its own OAuth client:
@@ -256,6 +259,15 @@ async function main(argv: string[]): Promise<number> {
       const kinds = (str('kinds') ?? '').split(',').map((k) => k.trim()).filter(Boolean);
       const out = await landedCommand(link, { root: repo, transcript, hub: link.url, workspace, kinds }).catch(() => '');
       if (out) console.log(out);
+      return 0;
+    }
+    case 'left': {
+      const link = readHubLink();
+      const session = str('session');
+      if (!link || !session) return 0;
+      const rest = restOf(link, (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(8_000) }));
+      const reason = await leftCheck(rest, session).catch(() => undefined);
+      if (reason) console.log(JSON.stringify({ decision: 'block', reason }));
       return 0;
     }
     case 'connector': {
