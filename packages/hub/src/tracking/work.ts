@@ -16,7 +16,7 @@ import { classOf } from './kinds.ts';
 import { attests, checkMove, membersOf, namedBy, passes } from './gate.ts';
 import { groundOf } from './ground.ts';
 import { gradeOfMove } from './grade.ts';
-import { CLAIM_MINUTES, NOTE_MAX, RUN_TEXT_MAX, type Claim, type EventData, type ItemState, type RunRecord } from './state.ts';
+import { CLAIM_MINUTES, QUESTION_MAX, RUN_TEXT_MAX, type Claim, type EventData, type ItemState, type RunRecord } from './state.ts';
 import { findItem, requireNotManaged, requireWorker } from './access.ts';
 import { requirePerson } from './apps.ts';
 import { clockOf } from '../day.ts';
@@ -152,6 +152,15 @@ export function optionsOf(options: readonly string[] | undefined): readonly stri
   return out;
 }
 
+/** A Markdown link with its name, which a question may carry; any other web address in it is bare. */
+const NAMED_LINK = /\[[^\]\n]+\]\(\s*<?https?:\/\/[^)\s]+>?(?:\s+"[^"]*")?\s*\)/g;
+
+/** A question a person reads on the Desk is short and shaped, and names its links (VAN-0009); the refusal names the topic that says how. */
+export function plainQuestion(q: string): void {
+  if (q.length > QUESTION_MAX) throw badRequest(`a question is at most ${QUESTION_MAX} characters: the ask in bold with its link, what it does, its risk, and what happens next, in short paragraphs; put the detail in a note or a file (guide#writing-for-a-person)`);
+  if (/https?:\/\//.test(q.replace(NAMED_LINK, ''))) throw badRequest('a question names each link, as [Orrery run 12](https://...), never a bare address (guide#writing-for-a-person)');
+}
+
 /** Asks a person on the item: it moves to the state where its lifecycle waits for an answer, carrying the question and the answers it offers, when it offers some (VAN-3065). */
 export async function ask(ctx: AppContext, p: Principal, ref: string, question: string, key: string | undefined, options?: readonly string[]): Promise<WriteAnswer> {
   requirePerson(p, 'asking on an item');
@@ -159,7 +168,7 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
   if (again) return again;
   const q = question.trim();
   if (!q) throw badRequest('a question has words');
-  if (q.length > NOTE_MAX) throw badRequest(`a question is at most ${NOTE_MAX} characters`);
+  plainQuestion(q);
   const offered = optionsOf(options);
   const f = await findItem(ctx, p, ref);
   requireNotManaged(f);

@@ -49,7 +49,7 @@ describe('the runs panel', () => {
 
   test('a done run asking for acceptance shows what it brought above the answers: its summary, each line with its proof by name, and its files', () => {
     const ended = { outcome: 'done' as const, at: '2026-12-01T15:05:00Z', summary: 'A **sandbox** is a short-lived machine.', evidence: [{ line: 'The definition is on this item', proof: ['f-7'] }], files: ['f-7', 'f-9'], report: 'f-9' };
-    const c = move(panel({ rounds: [round(3, ended)], live: live({ outcome: 'done', retry: null }), question: { note: 'Done. Accept it, write what to change, or withdraw.', options: ['Accept', 'Withdraw'] } }));
+    const c = move(panel({ rounds: [round(3, ended)], live: live({ outcome: 'done', retry: null }), question: { prose: { html: '<p>Done. Accept it, write what to change, or withdraw.</p>' }, options: ['Accept', 'Withdraw'] } }));
     const r = c.querySelector('.ym-result');
     expect(r?.querySelector('.run-summary strong')?.textContent).toBe('sandbox');
     expect(texts(r!, '.run-evidence li span')).toEqual(['The definition is on this item']);
@@ -65,7 +65,11 @@ describe('the runs panel', () => {
     const c = move(panel(), { open: ['A brief exists'] });
     expect(c.querySelector('.ym-top')?.textContent).toBe('Your move');
     expect(c.querySelector('h2')?.textContent).toBe('Try 2 failed.');
+    // What is left reads as still to do, marked open, never with a cross.
     expect(texts(c, '.ym-left li')).toEqual(['A brief exists']);
+    expect(c.querySelector('.ym-lh')?.textContent).toBe('Still to do');
+    expect(c.querySelector('.ym-left .ym-o')).toBeTruthy();
+    expect(c.querySelector('.ym-left svg')).toBeNull();
     expect(texts(c, '.ym-acts > .btn')).toEqual(['Try again', 'Cancel']);
     expect(c.querySelector('.ym-say summary')?.textContent).toBe('Change and try again');
     // Mark done only where a done move is open to the reader.
@@ -84,9 +88,11 @@ describe('the runs panel', () => {
   });
 
   test("a question is the reader's move with its answers as buttons; the run that asked no longer shows as working", () => {
-    const asked = panel({ rounds: [round(1, null)], live: live({ outcome: null, retry: null, endedAt: null, status: 'started' }), question: { note: 'Which logo?', options: ['Blue', 'Green'] } });
+    const asked = panel({ rounds: [round(1, null)], live: live({ outcome: null, retry: null, endedAt: null, status: 'started' }), question: { prose: { html: '<p><strong>Which logo?</strong></p><p>See <a href="https://design.example.com/logos">the two logos</a>.</p>' }, options: ['Blue', 'Green'] } });
     const c = move(asked);
-    expect(c.querySelector('h2')?.textContent).toBe('Which logo?');
+    // The question renders as Markdown: its bold is bold and its link a link (VAN-0009).
+    expect(c.querySelector('.ym-ask strong')?.textContent).toBe('Which logo?');
+    expect(c.querySelector('.ym-ask a')?.getAttribute('href')).toBe('https://design.example.com/logos');
     expect(texts(c, '.ym-acts > .btn')).toEqual(['Blue', 'Green']);
     expect(c.querySelector('.ym-say summary')?.textContent).toBe('Or write what to do');
     c.remove();

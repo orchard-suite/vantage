@@ -60,7 +60,7 @@ export function SayForm({ url, body, id, placeholder, label, className = 'run-sa
 
 /**
  * The reader's move: what the agent asks or what its ended run needs, the
- * Done when lines still open, and every act that answers it. Nothing when
+ * Done when lines still to do, and every act that answers it. Nothing when
  * nothing waits on the reader.
  */
 export function YourMove({ item: m }: { readonly item: ItemModel }) {
@@ -77,24 +77,29 @@ export function YourMove({ item: m }: { readonly item: ItemModel }) {
       <RunResultView x={got} />
     </div>
   ) : null;
+  // What is still to do, marked open: never a cross, which reads as failed (VAN-0009).
   const left = m.move.open.length ? (
-    <ul className="ym-left">
-      {m.move.open.map((t, i) => (
-        <li key={i}>
-          <span className="ym-x" aria-hidden="true">
-            <Icon name="close" size={12} />
-          </span>
-          <span>{t}</span>
-        </li>
-      ))}
-    </ul>
+    <div className="ym-left">
+      <p className="ym-lh">Still to do</p>
+      <ul>
+        {m.move.open.map((t, i) => (
+          <li key={i}>
+            <span className="ym-o" aria-hidden="true" />
+            <span>{t}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   ) : null;
   const done = m.move.done && p.author ? <ActButton url={`${p.api}/move`} body={{ to: m.move.done }} label="Mark done" plain /> : null;
   if (q)
     return (
       <section className="ym" aria-labelledby="ym-h">
-        <p className="ym-top">Your move</p>
-        <h2 id="ym-h">{q.note}</h2>
+        <p className="ym-top" id="ym-h">
+          Your move
+        </p>
+        {/* The question as its agent wrote it, in Markdown: the ask and its link, what it does, its risk, what follows (VAN-0009). */}
+        <div className="ym-ask" dangerouslySetInnerHTML={{ __html: q.prose.html }} />
         {result}
         {left}
         <div className="ym-acts">

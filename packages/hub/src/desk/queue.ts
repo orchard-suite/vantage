@@ -21,6 +21,7 @@ import type { MentionItem } from '../mentions.ts';
 import type { WaitingRecord } from '../decisions/rule.ts';
 import type { WaitingConflict } from '../conflicts/waiting.ts';
 import type { Approval } from '../catalog/ask.ts';
+import { plainText } from '../decisions/lead.ts';
 import { gateId, GATES_HREF, type Gate } from './gates.ts';
 import { NO_WEIGHT, type Weight } from './weight.ts';
 import { LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
@@ -151,7 +152,8 @@ function insightRow(r: Row, names: DeskInput['names']): Bare {
 
 /** A question's first sentence, cut short, as a row says what is stuck. */
 export function firstWords(text: string, max = 90): string {
-  const plain = text.replace(/[`*_>#]/g, '').replace(/\s+/g, ' ').trim();
+  // The first paragraph leads (the ask in a question, VAN-0009), as the words a person reads: a link's name, never its address.
+  const plain = plainText(text.trim().split(/\n\s*\n/)[0] ?? '').replace(/[`*_>#]/g, '');
   const one = plain.split(/(?<=[.?!])\s/)[0] ?? plain;
   return one.length > max ? `${one.slice(0, max - 3).trimEnd()}...` : one;
 }
