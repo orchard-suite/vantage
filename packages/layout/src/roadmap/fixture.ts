@@ -57,7 +57,8 @@ export const ROADMAP_FIXTURE: RoadmapData = {
     item('CMT-14', 'Slice 14: Fuels and plants', 'later', 'not-started', { parent: 'CMT-41', note: 'Burn it, refine it, or sell it?', waitsOn: ['CMT-9', 'CMT-26'], forecast: { p50: '2026-03-22', p85: '2026-03-25' } }),
     item('CMT-16', 'Slice 16: The region', 'later', 'not-started', { parent: 'CMT-41', note: 'Ship the fuel, or ship the power?', waitsOn: ['CMT-14'], forecast: { p50: '2026-03-30', p85: '2026-04-04' } }),
     item('CMT-11', 'Slice 11: Blueprints', 'later', 'not-started', { parent: 'CMT-41', note: 'Does the snowball feel earned?', waitsOn: ['CMT-10'], forecast: { p50: '2026-03-26', p85: '2026-03-31' } }),
-    item('CMT-12', 'Slice 12: The campaign', 'later', 'not-started', { note: 'Do you always know what to do next?' }),
+    item('CMT-12', 'Slice 12: The campaign', 'later', 'not-started', { note: 'Do you always know what to do next?', planned: { start: '2026-03-23', end: '2026-03-27' } }),
+    item('CMT-15', 'Slice 15: The tutorial', 'later', 'not-started', { note: 'Does the first minute teach the game?' }),
     item('CMT-20', 'Slice 20: The finish', 'later', 'in-progress', { parent: 'CMT-41', note: 'Does it feel like a finished game?', parts: { done: 2, total: 9 }, proofAt: '2026-03-10', began: '2026-03-10', waitsOn: ['CMT-16', 'CMT-11'], forecast: { p50: '2026-04-06', p85: '2026-04-10' } }),
   ],
   milestone: {

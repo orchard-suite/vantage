@@ -8,8 +8,10 @@
  * opens its item. The lanes and bars are placed by the same code an export
  * uses, so the page and the picture agree.
  */
-import { dayNumber, dayText, hueName, laneFacts, outcomeLanes, roadmapWindow, shortDay, type OutcomeLane, type RoadmapData } from '@vantage/layout/core';
+import { dayNumber, dayText, hueName, laneFacts, milestonesOf, outcomeLanes, roadmapWindow, shortDay, undatedOf, waitLines, type OutcomeLane, type RoadmapData } from '@vantage/layout/core';
 import { h } from '../dom.ts';
+import { renderNavigator } from './navigator.ts';
+import { renderTray } from './tray.ts';
 
 export const SCALES = [
   { id: 'week', text: 'Week', day: 32 },
@@ -41,6 +43,10 @@ export interface TimelineHost {
   openPlace?(id: string): void;
   /** The scale's switch, set in the corner above the lane names. */
   readonly scales: HTMLElement;
+  /** Steps the scale from the navigator: -1 shows more days, 1 fewer. */
+  zoom(step: -1 | 1): void;
+  /** Sets an item's plan from the tray; none when the reader may not write. */
+  date?(key: string, start: string, end: string): void;
 }
 
 /** Position and width as CSS on one element. */
@@ -69,6 +75,7 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
   const x = (d: number): number => (d - start) * day;
   const today = dayNumber(data.today);
   const grid = h('div', 'rm-tl');
+  const wrap = h('div', 'rm-tl-wrap');
   grid.style.gridTemplateColumns = `var(--rm-name, minmax(176px, 232px)) ${width}px`;
   // Ticks: Mondays at a week's scale, the first of each month otherwise.
   const ticks: { at: number; text: string }[] = [];
@@ -85,18 +92,23 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
   const corner = h('div', 'rm-tl-corner');
   corner.appendChild(host.scales);
   grid.append(corner, axis);
-  const m = data.milestone;
+  const stones = milestonesOf(data);
+  for (const m of stones) if (m.date) axis.appendChild(at(h('span', `rm-tl-stone${m.atRisk ? ' risk' : ''}`), x(dayNumber(m.date) + 1))).title = `${m.title}, ${shortDay(m.date)}${m.atRisk && m.p85 ? `: at risk, 85% lands ${shortDay(m.p85)}` : ''}`;
   for (const lane of lanes) grid.append(head(lane, host), track(lane));
   function track(lane: OutcomeLane): HTMLElement {
     const el = hued(h('div', 'rm-tl-track'), lane.hue);
     el.style.height = `${Math.max(lane.tracks, 1) * ROW + 2 * PAD}px`;
     for (const t of ticks) el.appendChild(at(h('span', 'rm-tl-line'), t.at));
+    // The outcome's own plan, and its forecast band, behind its parts (VAN-3053).
+    if (lane.plan) el.appendChild(at(h('span', 'rm-tl-plan'), x(lane.plan.from), x(lane.plan.to) - x(lane.plan.from)));
+    if (lane.band) el.appendChild(at(h('span', 'rm-tl-band'), x(lane.band.from), x(lane.band.to) - x(lane.band.from)));
     el.appendChild(at(h('span', 'rm-tl-today'), x(today) + day / 2));
-    if (m?.date) el.appendChild(at(h('span', `rm-tl-ms${m.atRisk ? ' risk' : ''}`), x(dayNumber(m.date) + 1)));
+    for (const m of stones) if (m.date) el.appendChild(at(h('span', `rm-tl-ms${m.atRisk ? ' risk' : ''}`), x(dayNumber(m.date) + 1)));
     for (const b of lane.bars) {
       const s = b.span;
       const bar = h('button', `rm-span ${s.kind}${b.opens ? ' opens' : ''}`);
       bar.type = 'button';
+      bar.dataset['key'] = b.item.key;
       at(bar, x(s.start), x(s.end) - x(s.start));
       bar.style.top = `${PAD + b.track * ROW}px`;
       if (s.solidTo !== undefined && s.solidTo > s.start) at(bar.appendChild(h('i', 'rm-span-solid')), 0, x(s.solidTo) - x(s.start));
@@ -113,12 +125,52 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
   const earlier = lanes.reduce((n, l) => n + l.earlier, 0);
   if (!lanes.length) grid.appendChild(wrapped('rm-tl-foot', 'Nothing open, and nothing finished lately.'));
   if (earlier) grid.appendChild(wrapped('rm-tl-foot', `${earlier} more finished before ${shortDay(dayText(start + 1))}; the list has them.`));
-  if (m) grid.appendChild(wrapped(`rm-tl-foot${m.atRisk ? ' risk' : ''}`, `${m.title}${m.date ? `, ${shortDay(m.date)}` : ''}${m.p85 ? `: 85% lands ${shortDay(m.p85)}` : ''}${m.atRisk ? ', at risk' : ''}`));
+  for (const m of stones) grid.appendChild(wrapped(`rm-tl-foot${m.atRisk ? ' risk' : ''}`, `◆ ${m.title}${m.date ? `, ${shortDay(m.date)}` : ''}${m.p85 ? `: 85% lands ${shortDay(m.p85)}` : ''}${m.atRisk ? ', at risk' : ''}`));
+  const undated = undatedOf(data);
+  // A day under a point on a lane's track, for a drop from the tray.
+  const dayAt = (cx: number, cy: number): number | undefined => {
+    const t = document.elementsFromPoint(cx, cy).find((e) => e.classList.contains('rm-tl-track'));
+    if (!t) return undefined;
+    return start + Math.floor((cx - t.getBoundingClientRect().left) / day);
+  };
+  if (undated.length) wrap.appendChild(renderTray(undated, { item: (k) => host.item(k), ...(host.date && data.author ? { date: host.date } : {}) }, dayAt));
+  const scale = SCALES.findIndex((s) => s.id === host.scale);
+  wrap.append(grid, renderNavigator({ start, end, lanes, scroller, width, name: () => (corner.getBoundingClientRect().width), zoom: (step) => host.zoom(step), wider: scale < SCALES.length - 1, closer: scale > 0 }));
   // Open on today, a little in from the left, so the recent past and what comes next both show.
   requestAnimationFrame(() => {
     scroller.scrollLeft = Math.max(0, x(today) - scroller.clientWidth / 4);
+    drawWaits(grid, lanes);
   });
-  return grid;
+  return wrap;
+}
+
+const SVG = 'http://www.w3.org/2000/svg';
+
+/** Each waits-on link between two bars as a line from the end of one to the start of the other, red when it will be late (VAN-3053). Placed from the bars as drawn. */
+function drawWaits(grid: HTMLElement, lanes: readonly OutcomeLane[]): void {
+  const lines = waitLines(lanes);
+  if (!lines.length) return;
+  const g = grid.getBoundingClientRect();
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('class', 'rm-tl-waits');
+  svg.setAttribute('width', String(g.width));
+  svg.setAttribute('height', String(g.height));
+  const box = (key: string): DOMRect | undefined => grid.querySelector<HTMLElement>(`.rm-span[data-key="${CSS.escape(key)}"]`)?.getBoundingClientRect();
+  for (const l of lines) {
+    const a = box(l.from.item.key);
+    const b = box(l.to.item.key);
+    if (!a || !b) continue;
+    const [x1, y1, x2, y2] = [a.right - g.left, a.top + a.height / 2 - g.top, b.left - g.left, b.top + b.height / 2 - g.top];
+    const mid = (x1 + x2) / 2;
+    const p = document.createElementNS(SVG, 'path');
+    p.setAttribute('d', `M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}`);
+    p.setAttribute('class', l.late ? 'late' : '');
+    const t = document.createElementNS(SVG, 'title');
+    t.textContent = `${l.to.item.key} waits on ${l.from.item.key}${l.late ? `, which lands after ${l.to.item.key} is planned to start` : ''}`;
+    p.appendChild(t);
+    svg.appendChild(p);
+  }
+  grid.appendChild(svg);
 }
 
 /** A lane's head: its name, its parts done and when it lands, and a meter. An outcome's head opens its path; a place's opens its outcomes. */

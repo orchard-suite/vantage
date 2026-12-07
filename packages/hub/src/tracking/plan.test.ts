@@ -244,4 +244,17 @@ describe('a milestone gathers items to one date', () => {
     expect(await state()).toBe('building');
     expect((await roadmapOf(t.ctx, p, 'RM')).milestone).toMatchObject({ key: 'RMM-1', title: 'Checkout is live', date: '2026-03-01', toward: ['RM-1'] });
   });
+
+  test('a roadmap draws every open milestone its items work toward, soonest first, each with its own work', async () => {
+    const { t, p } = await seeded();
+    await put(t.ctx, p, { kind: 'RMM', title: 'Beta', labels: { date: '2026-05-01' } }, 'm1');
+    await put(t.ctx, p, { kind: 'RMM', title: 'Launch', labels: { date: '2026-04-01' } }, 'm2');
+    await put(t.ctx, p, { kind: 'RM', title: 'Search' }, 'r1');
+    await put(t.ctx, p, { kind: 'RM', title: 'Checkout' }, 'r2');
+    await link(t.ctx, p, 'RM-1', { rel: 'toward', target: 'RMM-1' }, 'l1');
+    await link(t.ctx, p, 'RM-2', { rel: 'toward', target: 'RMM-2' }, 'l2');
+    const r = await roadmapOf(t.ctx, p, 'RM');
+    expect(r.milestones?.map((m) => [m.title, m.toward])).toEqual([['Launch', ['RM-2']], ['Beta', ['RM-1']]]);
+    expect(r.milestone?.title).toBe('Launch');
+  });
 });

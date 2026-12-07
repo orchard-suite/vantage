@@ -5,7 +5,8 @@ import type { RoadmapData, RoadmapLayout, RoadmapOptions } from './types.ts';
 
 export * from './types.ts';
 export { dayNumber, dayText, finishWords, fit, isLate, isOpen, isQuiet, proofWords, quietFor, shortDay, toneOf } from './common.ts';
-export { hueName, laneFacts, landsWords, nameOf, OUTCOME_HUES, outcomeLanes, outcomePath, spanOf, type OutcomeBar, type OutcomeLane, type OutcomePath, type PathStop, type Span } from './outcomes.ts';
+export { milestonesOf, undatedOf, waitLines, type WaitLine } from './plan.ts';
+export { hueName, isUndated, laneFacts, landsWords, nameOf, OUTCOME_HUES, outcomeLanes, outcomePath, spanOf, type OutcomeBar, type OutcomeLane, type OutcomePath, type PathStop, type Span } from './outcomes.ts';
 export { layoutPath, stopWords } from './path.ts';
 export { roadmapWindow } from './timeline.ts';
 

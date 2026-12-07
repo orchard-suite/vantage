@@ -26,7 +26,10 @@ function mark(m: Mark, theme: Theme): string {
     case 'outcome': {
       const f = hueOf(theme, m.hue);
       const meter = m.meter ? `<rect x="${n(m.meter.x)}" y="${n(m.meter.y)}" width="${n(m.meter.w)}" height="${n(m.meter.h)}" rx="${n(m.meter.h / 2)}" fill="${theme.laneAlt}"/><rect x="${n(m.meter.x)}" y="${n(m.meter.y)}" width="${n(Math.max(m.meter.h, m.meter.w * m.meter.share))}" height="${n(m.meter.h)}" rx="${n(m.meter.h / 2)}" fill="${f.stroke}"/>` : '';
-      return `<g class="v-rm-outcome"${m.key ? ` data-id="${esc(m.key)}"` : ''}><rect x="${n(m.x)}" y="${n(m.y)}" width="${n(m.w)}" height="${n(m.h)}" rx="8" fill="${theme.lane}"/><rect x="${n(m.x)}" y="${n(m.y + 8)}" width="3" height="${n(m.h - 16)}" rx="1.5" fill="${f.stroke}"/>${link(m.url, text(m.name, T.head, theme.ink, 650))}${text(m.facts, T.small, theme.muted)}${meter}</g>`;
+      // The outcome's own plan, and its forecast band hatched, behind its parts.
+      const plan = m.plan && m.plan.w > 0 ? `<rect x="${n(m.plan.x)}" y="${n(m.y + 2)}" width="${n(m.plan.w)}" height="${n(m.h - 4)}" fill="${f.soft}" opacity="0.7"/>` : '';
+      const band = m.band && m.band.w > 0 ? `<rect x="${n(m.band.x)}" y="${n(m.y + 2)}" width="${n(m.band.w)}" height="${n(m.h - 4)}" fill="url(#v-rm-hatch-${m.hue < 0 ? 's' : m.hue % OUTCOME_HUES.length})" opacity="0.5"/>` : '';
+      return `<g class="v-rm-outcome"${m.key ? ` data-id="${esc(m.key)}"` : ''}><rect x="${n(m.x)}" y="${n(m.y)}" width="${n(m.w)}" height="${n(m.h)}" rx="8" fill="${theme.lane}"/>${plan}${band}<rect x="${n(m.x)}" y="${n(m.y + 8)}" width="3" height="${n(m.h - 16)}" rx="1.5" fill="${f.stroke}"/>${link(m.url, text(m.name, T.head, theme.ink, 650))}${text(m.facts, T.small, theme.muted)}${meter}</g>`;
     }
     case 'span': {
       const f = hueOf(theme, m.hue);
@@ -51,6 +54,12 @@ function mark(m: Mark, theme: Theme): string {
     case 'terminus': {
       const f = hueOf(theme, m.hue);
       return `<g class="v-rm-terminus"><circle cx="${n(m.x)}" cy="${n(m.y)}" r="${n(m.r)}" fill="${m.landed ? f.stroke : theme.canvas}" stroke="${f.stroke}" stroke-width="4"/><circle cx="${n(m.x)}" cy="${n(m.y)}" r="${n(m.r / 2.5)}" fill="${f.stroke}"/>${text(m.label, T.body, theme.ink, 650)}${text(m.date, T.small, theme.ink, 600)}</g>`;
+    }
+    case 'wait': {
+      // From the end of the work waited on to the start of the work that waits, bending between them; red when it will be late.
+      const c = m.late ? theme.families.red.stroke : theme.muted;
+      const mid = (m.x1 + m.x2) / 2;
+      return `<path class="v-rm-wait" data-from="${esc(m.from)}" data-to="${esc(m.to)}" d="M${n(m.x1)},${n(m.y1)} C${n(mid)},${n(m.y1)} ${n(mid)},${n(m.y2)} ${n(m.x2)},${n(m.y2)}" fill="none" stroke="${c}" stroke-width="${m.late ? 1.6 : 1.1}"${m.late ? '' : ' stroke-dasharray="3 3"'}/>`;
     }
     case 'tick':
       return `<line x1="${n(m.x)}" x2="${n(m.x)}" y1="${n(m.y1)}" y2="${n(m.y2)}" stroke="${theme.containerStroke}" stroke-width="1"/>${text(m.label, T.small, theme.muted)}`;
@@ -77,7 +86,7 @@ const hatch = (id: string, color: string): string => `<pattern id="${id}" width=
 /** The roadmap's SVG: lanes and ticks under the bars, so a line never crosses a word. */
 export function drawRoadmap(layout: RoadmapLayout, themeName: ThemeName, opts: { background?: boolean } = {}): string {
   const theme = THEMES[themeName];
-  const layer = (m: Mark): number => (m.t === 'outcome' ? 0 : m.t === 'tick' || m.t === 'rail' || m.t === 'today' ? 1 : 2);
+  const layer = (m: Mark): number => (m.t === 'outcome' ? 0 : m.t === 'tick' || m.t === 'rail' || m.t === 'today' || m.t === 'wait' ? 1 : 2);
   const drawn = [0, 1, 2].flatMap((k) => layout.marks.filter((m) => layer(m) === k));
   const bg = opts.background === false ? '' : `<rect width="100%" height="100%" fill="${theme.canvas}"/>`;
   const defs = OUTCOME_HUES.map((h, k) => hatch(`v-rm-hatch-${k}`, theme.families[h].stroke)).join('') + hatch('v-rm-hatch-s', theme.families.slate.stroke);

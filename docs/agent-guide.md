@@ -1314,6 +1314,19 @@ drawn from the same items (VAN-3125). It has two looks:
   hatched where it is only planned; a red dot marks one that waits. The
   dates sit on top at a week, month, or quarter scale, with a line at
   today. Tapping a bar opens its item; tapping a lane opens its path.
+  The whole plan shows (VAN-3053). An outcome's own plan (its `start`
+  and `end`) is shaded behind its parts, and its forecast band hatched,
+  so a part outside its window shows. Open work with no forecast stands
+  where its plan puts it; work with no day at all waits in a tray above
+  the lanes, and a person who writes the kind drags one onto a lane to
+  set its plan, a week from the day it lands on. Every open milestone
+  the items work toward draws its line, red when the 85% day of its path
+  passes it. Each `waits-on` link between two bars is a line from the
+  end of one to the start of the other, red when the first's forecast
+  passes the second's planned start. A navigator under the lanes shows
+  the whole range, shaded by how much work stands in each week: press or
+  drag on it to move, and its buttons zoom between the scales. An export
+  draws the same, with the undated work named under the lanes.
 - `path`: one outcome as a line of stops, its parts in the order they
   land: done ones first, then the open ones by their 85% day. The line is
   travelled up to the first stop not done, marked You are here, and ends

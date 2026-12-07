@@ -98,6 +98,8 @@ export interface RoadmapData {
   /** Today in the estate's time zone. */
   readonly today: string;
   readonly milestone?: RoadmapMilestone;
+  /** Every open milestone the items work toward, soonest first (VAN-3053); the first is `milestone`. */
+  readonly milestones?: readonly RoadmapMilestone[];
 }
 
 /** The reader's choices: the look, and for a path the outcome it follows. */
@@ -128,7 +130,7 @@ interface Linked {
 
 export type Mark =
   /** An outcome's lane: its band across the scale, and at the left its name, its parts done, when it lands, and a meter. Hue -1 is the lane of work under no outcome. */
-  | ({ readonly t: 'outcome'; readonly key?: string; readonly url?: string; readonly hue: number; readonly name: Label; readonly facts: Label; readonly meter?: Rect & { readonly share: number } } & Rect)
+  | ({ readonly t: 'outcome'; readonly key?: string; readonly url?: string; readonly hue: number; readonly name: Label; readonly facts: Label; readonly meter?: Rect & { readonly share: number }; /** The outcome's own plan and its forecast band, shaded behind its parts (VAN-3053). */ readonly plan?: { readonly x: number; readonly w: number }; readonly band?: { readonly x: number; readonly w: number } } & Rect)
   /** One part on the scale: solid to `solid`, its landing window striped, dashed when not started, and its name on it. */
   | ({ readonly t: 'span'; readonly hue: number; readonly kind: SpanKind; readonly solid?: number; readonly window?: { readonly x: number; readonly w: number }; readonly blocked: boolean; readonly opens: boolean; readonly label: Label } & Linked & Rect)
   /** A stop on an outcome's path; the first not finished is marked here. */
@@ -139,6 +141,8 @@ export type Mark =
   | { readonly t: 'terminus'; readonly hue: number; readonly x: number; readonly y: number; readonly r: number; readonly landed: boolean; readonly label: Label; readonly date: Label }
   | { readonly t: 'tick'; readonly x: number; readonly y1: number; readonly y2: number; readonly label: Label }
   | { readonly t: 'today'; readonly x: number; readonly y1: number; readonly y2: number; readonly label: Label }
+  /** A waits-on link, from the end of the work waited on to the start of the work that waits; late when the first's forecast passes the second's planned start (VAN-3053). */
+  | { readonly t: 'wait'; readonly from: string; readonly to: string; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number; readonly late: boolean }
   | { readonly t: 'milestone'; readonly x: number; readonly y: number; readonly size: number; readonly atRisk: boolean; readonly label: Label; readonly line?: { readonly y1: number; readonly y2: number } }
   | { readonly t: 'note'; readonly label: Label; readonly tone: Tone | 'muted' };
 

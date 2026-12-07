@@ -116,7 +116,7 @@ export class RoadmapSurface {
       this.opts.look === 'lanes'
         ? renderLanes({ data, item, shelves: this.shelves, pick: this.opts.pick === true, place: (k, lane, place) => void this.place(k, data.byHorizon ? lane : undefined, place), redraw: () => this.draw() })
         : timeline
-          ? renderTimeline({ data, item, scale: this.scale ?? scaleFor(data), open: (k) => this.follow(k), ...(data.byPlace ? { openPlace: (id: string) => void this.openPlace(id) } : {}), scales: this.seg('Scale', SCALES, this.scale ?? scaleFor(data), (id) => ((this.scale = id), this.draw())) }, this.body)
+          ? renderTimeline({ data, item, scale: this.scale ?? scaleFor(data), open: (k) => this.follow(k), ...(data.byPlace ? { openPlace: (id: string) => void this.openPlace(id) } : {}), zoom: (step) => this.zoom(step), date: (k, s, e) => void this.date(k, s, e), scales: this.seg('Scale', SCALES, this.scale ?? scaleFor(data), (id) => ((this.scale = id), this.draw())) }, this.body)
           : renderPath({ data, item, ...((this.outcome ?? this.opts.outcome) ? { outcome: (this.outcome ?? this.opts.outcome)! } : {}), ...(this.opts.look === 'timeline' ? { back: () => this.follow(undefined) } : {}) });
     // An opened place keeps its way back to every place above its outcomes.
     const lane = this.opened !== undefined && timeline ? data.lanes.find((l) => l.id === this.opened) : undefined;
@@ -131,6 +131,22 @@ export class RoadmapSurface {
     this.opts.onOutcome?.(key);
     this.body.scrollTo(0, 0);
     this.draw();
+  }
+
+  /** Steps the scale, from the navigator: -1 shows more days, 1 fewer. */
+  private zoom(step: -1 | 1): void {
+    const now = SCALES.findIndex((s) => s.id === (this.scale ?? (this.data ? scaleFor(this.data) : 'month')));
+    const next = SCALES[Math.min(SCALES.length - 1, Math.max(0, now - step))];
+    if (!next) return;
+    this.scale = next.id;
+    this.draw();
+  }
+
+  /** Sets an item's plan from the tray, then reads again. */
+  private async date(key: string, start: string, end: string): Promise<void> {
+    const why = await this.source.date(key, start, end);
+    if (why) return this.say(why);
+    await this.load();
   }
 
   /** Opens a place of a map to its outcomes, or goes back to every place. */

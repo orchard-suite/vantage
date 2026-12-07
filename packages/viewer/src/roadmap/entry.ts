@@ -49,7 +49,7 @@ function mount(el: HTMLElement, o: RoadmapMountOptions): () => void {
     else u.searchParams.delete(name);
     history.replaceState(history.state, '', u);
   };
-  const source = o.map ? mapSource('/api/v1', o.map) : hubSource('/api/v1', o.kind, { ...o.query }, csrf);
+  const source = o.map ? mapSource('/api/v1', o.map, csrf) : hubSource('/api/v1', o.kind, { ...o.query }, csrf);
   const surface = new RoadmapSurface(source, {
     ...(o.title ? { title: o.title } : {}),
     look,
