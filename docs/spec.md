@@ -1015,7 +1015,12 @@ export interface IndexTarget {
   run that holds the item reads it, a routine starts a run, it waits in
   the owner's agents' queue, or nobody reads it, with what would start a
   run), each move the reader may expect and the gate closes, with the
-  gate's reason, and what the act did once it lands (VAN-5039). A card
+  gate's reason, and what the act did once it lands (VAN-5039). A move's
+  line leads with the state the item goes to, and ends with whether it
+  comes back to the reader, read from the kind's way on from that state:
+  the first later move only people make that names the reader's role, or
+  that its release moves it on proof, or that nothing more comes to them.
+  A check with no proof says so. A card
   offers every move its line names, and asks for what each move's
   `needs` in the kind wants that the item lacks: a choice label as a
   list, an owner, a scope, a date, a number, a link by key. The act sends

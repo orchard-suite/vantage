@@ -155,7 +155,7 @@ async function withOutcomes(ctx: AppContext, f: Found, acts: readonly Act[]): Pr
     const e = effectOf(a);
     if (!e) return a;
     const needs = e.type === 'moved' && members && ground ? await needsOf(ctx, f, e.to, members, ground) : undefined;
-    return { ...a, outcome: await outcomeOf(ctx, f, e, /answer/i.test(a.label) ? 'answer' : 'move'), ...(needs ? { needs, ...(needs.note ? { needsNote: true } : {}) } : {}) };
+    return { ...a, outcome: await outcomeOf(ctx, f, e, /answer/i.test(a.label) ? 'answer' : a.note ? 'note' : 'move'), ...(needs ? { needs, ...(needs.note ? { needsNote: true } : {}) } : {}) };
   }));
 }
 
