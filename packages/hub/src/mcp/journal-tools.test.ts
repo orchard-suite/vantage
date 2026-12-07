@@ -80,4 +80,26 @@ describe('the journal tool contract on the hub', () => {
     expect(await a.call('read_journal', { from: next, to: '2026-10-31' })).toContain('# Day 12');
     await t.ctx.db.close();
   });
+
+  test('a long day takes edits on the whole stored day, and refuses a page composed from a cut read', async () => {
+    const t = await testApp();
+    const me = await t.bearer('ada');
+    const a = await agent(t, me.headers);
+    const long = `# 2026-10-01\n\n${Array.from({ length: 40 }, (_, i) => `## Subject ${i + 1}\n\n${'Words of the day. '.repeat(60)}`).join('\n\n')}\n\n## The tail\n\nThe last subject.`;
+    await a.call('write_journal', { date: '2026-10-01', revision: 'e3b0c44298fc', page: long });
+    const read = await a.attempt('read_journal', { date: '2026-10-01' });
+    expect(read.text).toContain('--- stopped at the size limit');
+    const revision = journalRevision(long);
+    const cut = await a.attempt('write_journal', { date: '2026-10-01', revision, page: `${read.text.split('\n\n').slice(1).join('\n\n')}\n\n## New\n\nAdded.` });
+    expect(cut.isError).toBe(true);
+    expect(cut.text).toContain('composed from a cut read');
+    const added = await a.attempt('write_journal', { date: '2026-10-01', revision, edits: [{ old: '', new: '## New\n\nAdded.' }] });
+    expect(added.isError).toBe(false);
+    // Every subject past the read limit is still on the stored day, and the new one follows the last.
+    const tail = await a.call('vantage_find', { query: 'The last subject.', in: '~/journal/2026-10-01' });
+    const newLine = await a.call('vantage_find', { query: 'Added.', in: '~/journal/2026-10-01' });
+    const lineOf = (s: string): number => Number(/:(\d+): /.exec(s)![1]);
+    expect(lineOf(newLine)).toBe(lineOf(tail) + 4);
+    await t.ctx.db.close();
+  });
 });
