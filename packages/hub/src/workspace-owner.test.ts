@@ -54,6 +54,13 @@ describe('workspace owner', () => {
     expect(await hub.call('vantage_workspaces', { action: 'owner', slug: 'shop', owner: 'cy@example.com' })).toBe('cy@example.com already owns shop');
   });
 
+  test('~ names the caller\'s own personal workspace and its owner', async () => {
+    const { t, bo } = await seeded();
+    const r = await t.json('/api/v1/workspaces/~', { headers: bo.headers });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ kind: 'personal', owner: 'bo@example.com' });
+  });
+
   test('a member who is not the owner is refused, even an author', async () => {
     const { t, ada, bo, handOver } = await seeded();
     await t.json('/api/v1/workspaces/shop/members', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ members: [{ who: 'bo@example.com', role: 'author' }] }) });
