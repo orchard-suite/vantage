@@ -10,7 +10,7 @@ import type { Principal } from '../auth/principal.ts';
 import { likeText, maybe } from '../db/db.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { requireDecision } from '../decisions/read.ts';
-import { findItem, visibleWhere, type Reach } from './access.ts';
+import { blended, findItem, visibleWhere, type Reach } from './access.ts';
 import { checkScope, ownerOf, scopeSql } from './owner.ts';
 import { dueWhere, type DueFilter } from './due.ts';
 import { factWhere, type Fact } from './facts.ts';
@@ -238,7 +238,14 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
  * what the caller may see, over `items i join item_kinds k`, with `$1` the
  * caller's organization. A list, a count, and a roadmap narrow the same way.
  */
-export async function itemWhere(ctx: AppContext, p: Principal, q: FindQuery, reach: Reach): Promise<{ where: string[]; params: unknown[] }> {
+/** Whether a query names where it reads: a space, a scope, a kind, or items by key or place in a tree. */
+function namesPlace(q: FindQuery): boolean {
+  return Boolean(q.workspaces?.length || q.scope || q.kinds?.length || q.keys?.length || q.ids?.length || (q.parent && q.parent !== 'none') || q.under || q.restsOn);
+}
+
+export async function itemWhere(ctx: AppContext, p: Principal, q: FindQuery, wide: Reach): Promise<{ where: string[]; params: unknown[] }> {
+  // Estate reach opens the place a query names; a query across the hub reads as its person's own (VAN-3132).
+  const reach = namesPlace(q) ? wide : blended(wide);
   const params: unknown[] = [p.orgId];
   const where = ['i.org_id = $1', ...(await conditions(ctx, p, q, reach, params))];
   const vis = visibleWhere(reach, params.length + 1);

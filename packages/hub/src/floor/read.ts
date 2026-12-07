@@ -9,7 +9,7 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { dayOf, instantOf } from '../day.ts';
-import { reachOf, visibleWhere } from '../tracking/access.ts';
+import { blended, reachOf, visibleWhere } from '../tracking/access.ts';
 import { scopeSql } from '../tracking/owner.ts';
 import { eventWhat } from '../tracking/event-text.ts';
 import { RUN_GONE_SQL } from '../tracking/liveness.ts';
@@ -120,7 +120,10 @@ interface RunRow {
 export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = {}): Promise<FloorRun[]> {
   const params: unknown[] = [p.orgId, f.since ?? new Date(Date.now() - FLOOR_DAYS * DAY)];
   const at = (v: unknown): string => `$${params.push(v)}`;
-  const vis = visibleWhere(await reachOf(ctx, p), params.length + 1);
+  // The whole Floor reads as its person's own; estate reach opens a scope, a space, or an item it names (VAN-3132).
+  const wide = await reachOf(ctx, p);
+  const reach = f.scope || f.workspace || f.item ? wide : blended(wide);
+  const vis = visibleWhere(reach, params.length + 1);
   params.push(...vis.params);
   const where = [vis.sql, ...(f.scope ? [scopeSql(1, params.push(f.scope))] : []), ...(f.workspace ? [`i.workspace_id = ${at(f.workspace)}`] : []), ...(f.item ? [`i.id = ${at(f.item)}`] : [])].join(' and ');
   const runs = await ctx.dbRead.query<RunRow>(
@@ -134,7 +137,7 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
   );
   if (!runs.length) return [];
   const ids = runs.map((r) => r.id);
-  const seen = visibleWhere(await reachOf(ctx, p), 3);
+  const seen = visibleWhere(reach, 3);
   const q = <T extends object>(sql: string): Promise<T[]> => ctx.dbRead.query<T>(sql, [p.orgId, ids, ...seen.params]);
   // The events of these runs, found by their keys and read by position.
   const ofRuns = `${keyed('$1', runKeys('$2'), true)} k ${eventOf('k', 'e')} join items i on i.id = e.item_id`;

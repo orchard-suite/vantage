@@ -10,7 +10,7 @@ import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError } from '../http.ts';
 import { dayOf, instantOf, timeZone } from '../day.ts';
-import { reachOf, visibleWhere } from '../tracking/access.ts';
+import { blended, reachOf, visibleWhere } from '../tracking/access.ts';
 import { standingState, type PolicyAct, type Standing } from '../tracking/standing.ts';
 import { floorRuns, type FloorRun } from './read.ts';
 import { acts } from '../models/agent-acts.ts';
@@ -55,7 +55,7 @@ interface Row {
 
 /** The agents the reader may see, each with what it holds and how it stands. */
 export async function agentCards(ctx: AppContext, p: Principal, only?: string): Promise<AgentCard[]> {
-  const vis = visibleWhere(await reachOf(ctx, p), 4);
+  const vis = visibleWhere(blended(await reachOf(ctx, p)), 4);
   const since = new Date(Date.now() - AGENT_DAYS * DAY);
   const rows = await ctx.dbRead.query<Row>(
     `select a.id, a.name, a.host, a.client, a.user_id, coalesce(u.display_name, u.email, u.subject, 'a person') as person, a.created_at,
@@ -65,17 +65,18 @@ export async function agentCards(ctx: AppContext, p: Principal, only?: string): 
         and ($2::boolean or a.user_id = $3 or exists (select 1 from runs r where r.org_id = $1 and r.agent_id = a.id and r.last_at >= $${4 + vis.params.length}
           and exists (select 1 from ${keyed('$1', "'run:' || r.id")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id where ${vis.sql})))
       order by a.created_at`,
-    [p.orgId, p.admin, p.userId, ...vis.params, since, ...(only ? [only] : [])],
+    // An admin opens any agent by its id; the Floor's list is theirs as anyone's (VAN-3132).
+    [p.orgId, p.admin && only !== undefined, p.userId, ...vis.params, since, ...(only ? [only] : [])],
   );
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
   const runs = await floorRuns(ctx, p, { since, limit: 200 });
   const [holds, handed, month] = await Promise.all([
-    ctx.dbRead.query<{ agent: string; key: string }>(`select i.claim_agent as agent, i.key from items i where i.org_id = $1 and i.claim_agent = any($2::text[]) and i.claim_until > now() and ${visibleWhere(await reachOf(ctx, p), 3).sql} order by i.key`, [p.orgId, ids, ...vis.params]),
-    ctx.dbRead.query<{ agent: string; key: string; title: string }>(`select i.delegated_agent as agent, i.key, i.title from items i where i.org_id = $1 and i.delegated_agent = any($2::text[]) and i.class in ('not-started', 'in-progress') and (i.claim_until is null or i.claim_until < now()) and ${visibleWhere(await reachOf(ctx, p), 3).sql} order by i.key`, [p.orgId, ids, ...vis.params]),
+    ctx.dbRead.query<{ agent: string; key: string }>(`select i.claim_agent as agent, i.key from items i where i.org_id = $1 and i.claim_agent = any($2::text[]) and i.claim_until > now() and ${visibleWhere(blended(await reachOf(ctx, p)), 3).sql} order by i.key`, [p.orgId, ids, ...vis.params]),
+    ctx.dbRead.query<{ agent: string; key: string; title: string }>(`select i.delegated_agent as agent, i.key, i.title from items i where i.org_id = $1 and i.delegated_agent = any($2::text[]) and i.class in ('not-started', 'in-progress') and (i.claim_until is null or i.claim_until < now()) and ${visibleWhere(blended(await reachOf(ctx, p)), 3).sql} order by i.key`, [p.orgId, ids, ...vis.params]),
     ctx.dbRead.query<{ agent: string; amount: number; currency: string }>(
       `select a.agent_id as agent, sum(a.amount::double precision) as amount, min(a.currency) as currency
-         from ${acts('$1')} a join items i on i.id = a.item_id where a.agent_id = any($2::text[]) and a.type = 'ran' and a.at >= $${3 + vis.params.length} and a.priced and ${visibleWhere(await reachOf(ctx, p), 3).sql}
+         from ${acts('$1')} a join items i on i.id = a.item_id where a.agent_id = any($2::text[]) and a.type = 'ran' and a.at >= $${3 + vis.params.length} and a.priced and ${visibleWhere(blended(await reachOf(ctx, p)), 3).sql}
         group by a.agent_id`,
       [p.orgId, ids, ...vis.params, monthStart()],
     ),

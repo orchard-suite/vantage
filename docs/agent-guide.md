@@ -5888,6 +5888,13 @@ restored. A live mirror is cut over before it is archived.
 
 ### Org readers
 
+An org admin's and an org reader's wider reach opens a place a read
+names: a space, a scope, a kind, or an item by key (VAN-3132). A read
+that names none (a query across the hub, the Map, the Desk, the Floor)
+holds their own work, as anyone's: their own spaces, their teams', the
+organization's, and the items that name them. To read work in a space
+they do not belong to, name the space.
+
 An org reader (VAN-3081) opens every workspace as a viewer and changes
 nothing there. What their own grants give them stays as it was: their
 own workspace is still theirs to write. Everywhere else they read, and

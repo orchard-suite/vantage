@@ -884,7 +884,10 @@ export interface IndexTarget {
   takes it away (`PATCH /api/v1/admin/users/:user` with `reader`, or
   Make org reader on the person's admin page). Every token of a reader's
   carries the role, and a token never holds more than its maker, so it
-  never reaches past viewer where only the role lets them in.
+  never reaches past viewer where only the role lets them in. An
+  admin's or reader's wider reach opens a place a read names (a space, a
+  scope, a kind, an item); a read that names none, and every view of a
+  person's own work, holds what a person without it would see (VAN-3132).
 - The hub's pages share one shell (VAN-5010, VAN-5017): a narrow rail with
   Desk, Floor, Spaces, Library, and Search, and Settings and the person's
   face at its foot; beside it the Spaces panel, a flat list: the
