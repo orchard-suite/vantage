@@ -127,7 +127,8 @@ function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: Fram
   return (
     <div className="tree">
       <Line lead={<Icon name="layers" size={14} />} label="Room" href={base} on={n === 'room'} />
-      {roadmaps.length || kinds.length || s?.personal ? <Line lead={<Icon name="road" size={14} />} label="Roadmap" href={`${base}/map`} on={n === 'map' || roadmaps.some((k) => n === `work:${k.prefix}`)} ct={s?.personal ? undefined : roadmaps.reduce((t, k) => t + k.count, 0)} /> : null}
+      {/* Every space has a Map, read from the work that serves it wherever it lives (VAN-3068, VAN-3133). */}
+      <Line lead={<Icon name="road" size={14} />} label="Roadmap" href={`${base}/map`} on={n === 'map' || roadmaps.some((k) => n === `work:${k.prefix}`)} ct={s?.personal ? undefined : roadmaps.reduce((t, k) => t + k.count, 0)} />
       {s?.journal ? <Line lead={<Icon name="clock" size={14} />} label="Journal" href={tab('journal')} on={n === 'part:journal'} /> : null}
       {kinds.length === 1 ? (
         <Line lead={<Icon name="board" size={14} />} label={kindLabel(kinds[0]!)} hint={kinds[0]!.prefix} href={board(kinds[0]!)} on={n === 'work' || n === `work:${kinds[0]!.prefix}`} ct={kinds[0]!.count} />

@@ -1,8 +1,8 @@
 /**
  * A project in one act (VAN-0007): a person names it and picks a starter,
  * and the hub writes the kinds it needs behind it, so nobody meets a kind
- * file. Every personal space gets its task list the same way, from the
- * worker, as soon as the space is made.
+ * file. Every personal and team space gets its task list the same way,
+ * from the worker, as soon as the space is made (VAN-3133).
  */
 import { slug as slugOf } from '@vantage/model';
 import type { AppContext } from '../context.ts';
@@ -17,7 +17,7 @@ import { createTeamWorkspace } from '../workspace-create.ts';
 import { kindsIn, prefixTaken, rootOf, type KindRow } from './kinds.ts';
 import { PROJECT_STARTERS, type ProjectStarter } from './project-starters.ts';
 
-/** A personal space's task list is called this. */
+/** The task list the hub gives a space is called this. */
 export const TASK_LIST = 'Tasks';
 
 interface KindSpec {
@@ -27,10 +27,11 @@ interface KindSpec {
   readonly parts?: readonly string[];
 }
 
-/** Who writes the kinds: a person through a page or a tool, or the hub for a personal space. */
+/** Who writes the kinds: a person through a page or a tool, or the hub for a space it gives a task list. */
 interface Writer {
   readonly orgId: string;
-  readonly userId: string;
+  /** The person named as the kinds' author; none when the hub writes them for a team space nobody owns. */
+  readonly userId: string | null;
   readonly principal?: Principal;
   readonly who: string;
   readonly surface: Surface;
@@ -95,7 +96,7 @@ export interface StartedProject {
 export async function startProject(ctx: AppContext, p: Principal, who: string, input: { name: string; starter: ProjectStarter; space?: string | undefined }): Promise<StartedProject> {
   const name = input.name.trim();
   if (!name) throw badRequest('a project needs a name');
-  const ws = input.space ? await requireWorkspace(ctx.db, p, input.space, 'author') : await createTeamWorkspace(ctx, p, who, { name });
+  const ws = input.space ? await requireWorkspace(ctx.db, p, input.space, 'author') : await createTeamWorkspace(ctx, p, who, { name }, { taskList: false });
   const specs = await kindsFor(ctx.db, p.orgId, name, input.starter, await kindsIn(ctx.db, p.orgId, [ws.id]));
   await writeKinds(ctx, { orgId: p.orgId, userId: p.userId, principal: p, who, surface: p.surface }, ws.id, specs, `New project: ${name}`);
   ctx.log.info('project.started', { workspaceId: ws.id, starter: input.starter, kinds: specs.map((k) => k.prefix) });
@@ -104,28 +105,34 @@ export async function startProject(ctx: AppContext, p: Principal, who: string, i
   return { space: ws.slug, kinds, line: `${name}: ${input.space ? `in ${ws.slug}` : `a new space, ${ws.slug}`}, with ${kinds.map((k) => `${k.prefix} (${k.name})`).join(', ')}` };
 }
 
-/** Gives a personal space its task list, unless it keeps one already; the worker runs it for each personal space made. */
+/** The spaces the hub gives a task list: a person's own and a team's; a restricted area keeps none of its own (VAN-3133). */
+const LISTED = ['personal', 'team'] as const;
+
+/** Gives a personal or team space its task list, unless it keeps one already; the worker runs it for each such space made. */
 export async function taskListFor(ctx: AppContext, workspaceId: string): Promise<string | undefined> {
-  const ws = await maybe<{ org_id: string; slug: string; owner_user_id: string | null }>(ctx.db, "select org_id, slug, owner_user_id from workspaces where id = $1 and kind = 'personal' and disabled_at is null", [workspaceId]);
-  if (!ws?.owner_user_id) return undefined;
+  const ws = await maybe<{ org_id: string; kind: string; name: string; slug: string; owner_user_id: string | null }>(ctx.db, 'select org_id, kind, name, slug, owner_user_id from workspaces where id = $1 and kind = any($2::text[]) and disabled_at is null', [workspaceId, LISTED]);
+  if (!ws || (ws.kind === 'personal' && !ws.owner_user_id)) return undefined;
   if ((await kindsIn(ctx.db, ws.org_id, [workspaceId])).some((k) => rootOf(k.definition) === 'task')) return undefined;
-  const spec: KindSpec = { title: TASK_LIST, prefix: await freePrefix(ctx.db, ws.org_id, stemOf(ws.slug.replace(/-/g, '')), 'T'), base: 'task' };
+  // A person's prefix grows from their slug, never from the initials of their name; a team's from its name.
+  const stem = stemOf(ws.kind === 'personal' ? ws.slug.replace(/-/g, '') : ws.name);
+  const spec: KindSpec = { title: TASK_LIST, prefix: await freePrefix(ctx.db, ws.org_id, stem, 'T'), base: 'task' };
   await writeKinds(ctx, { orgId: ws.org_id, userId: ws.owner_user_id, who: 'hub', surface: 'worker' }, workspaceId, [spec], 'a task list for this space');
-  ctx.log.info('project.task-list', { workspaceId, prefix: spec.prefix });
+  ctx.log.info('project.task-list', { workspaceId, kind: ws.kind, prefix: spec.prefix });
   return spec.prefix;
 }
 
-/** Queues a personal space's task list; call inside the transaction that made the space. */
+/** Queues a space's task list; call inside the transaction that made the space. */
 export async function queueTaskList(db: Db, orgId: string, workspaceId: string): Promise<void> {
   await enqueue(db, { orgId, kind: 'task-list', payload: { workspace: workspaceId }, dedupeKey: `task-list:${workspaceId}` });
 }
 
-/** Queues a task list for every personal space that keeps none: run after the migrations, so spaces made before task lists get one. */
+/** Queues a task list for every personal and team space that keeps none: run after the migrations, so spaces made before task lists get one. */
 export async function backfillTaskLists(db: Db): Promise<number> {
   const rows = await db.query<{ id: string; org_id: string }>(
     `select w.id, w.org_id from workspaces w
-      where w.kind = 'personal' and w.disabled_at is null and w.owner_user_id is not null
+      where w.kind = any($1::text[]) and w.disabled_at is null and (w.kind <> 'personal' or w.owner_user_id is not null)
         and not exists (select 1 from item_kinds k where k.workspace_id = w.id and coalesce(k.definition->>'root', k.definition->>'base') = 'task')`,
+    [LISTED],
   );
   for (const r of rows) await queueTaskList(db, r.org_id, r.id);
   return rows.length;
