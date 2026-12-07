@@ -1,0 +1,96 @@
+/**
+ * A job's run tells its person when it ends (VAN-6006). The runtime
+ * records every run in the catalog, where the meter reads its state
+ * (meter.ts). Every few minutes, while an organization has a sent run not
+ * yet told, this pass reads those runs' states, and for each that ended
+ * stores one `job` notice: to the person a personal job serves, or to the
+ * workspace's owner for a workspace job. It links the run's report in the
+ * person's area when the run kept one (report.ts), else the run's page
+ * when the run reached the hub, else the job's list. A run the catalog
+ * never shows ended is let go untold after a day.
+ */
+import type { AppContext } from '../context.ts';
+import type { Db } from '../db/db.ts';
+import { notifyPerson } from '../notify/notify.ts';
+import { areaOf } from '../areas/area.ts';
+import { clockOf } from '../day.ts';
+import { jobRuns, runEnd } from './meter.ts';
+
+/** How long a sent run waits to be seen ended before it is let go untold. */
+export const TELL_WITHIN_HOURS = 24;
+/** How many open runs one pass reads. */
+const PASS_RUNS = 200;
+
+interface OpenRun {
+  readonly run: string;
+  readonly template: string;
+  readonly mode: 'workspace' | 'personal';
+  readonly person: string | null;
+  readonly at: Date;
+  readonly report: string | null;
+  readonly workspace_id: string;
+  readonly slug: string;
+  readonly owner: string | null;
+  readonly page: boolean;
+}
+
+/** The organizations with a sent run not yet told: what the scheduler's net looks at. */
+export async function untoldOrgs(db: Db): Promise<string[]> {
+  return (await db.query<{ org_id: string }>('select distinct org_id from job_fires where sent_at is not null and told_at is null')).map((r) => r.org_id);
+}
+
+export interface Told {
+  readonly told: number;
+  readonly dropped: number;
+  readonly open: number;
+}
+
+/** Tells each of an organization's sent runs that ended, once, and lets go of those past a day. */
+export async function endsPass(ctx: AppContext, orgId: string, now = new Date()): Promise<Told> {
+  const log = ctx.log.child({ task: 'jobs.ends', orgId });
+  const open = await ctx.db.query<OpenRun>(
+    `select f.run, i.template, i.mode, f.person, f.at, f.report, w.id as workspace_id, w.slug, w.owner_user_id as owner,
+            exists (select 1 from runs r where r.org_id = f.org_id and r.id = f.run) as page
+       from job_fires f join job_installs i on i.id = f.install_id join workspaces w on w.id = i.workspace_id
+      where f.org_id = $1 and f.sent_at is not null and f.told_at is null order by f.at limit $2`,
+    [orgId, PASS_RUNS],
+  );
+  if (!open.length) return { told: 0, dropped: 0, open: 0 };
+  const runs = await jobRuns(ctx, orgId, now);
+  if (runs?.error) log.warn('jobs.ends.catalog', { error: runs.error });
+  const stateOf = new Map((runs?.rows ?? []).filter((r) => r.run).map((r) => [r.run!, r.state]));
+  const oldest = now.getTime() - TELL_WITHIN_HOURS * 3_600_000;
+  let told = 0;
+  let dropped = 0;
+  for (const r of open) {
+    const end = runEnd(stateOf.get(r.run) ?? '');
+    if (!end) {
+      if (new Date(r.at).getTime() >= oldest) continue;
+      await ctx.db.query('update job_fires set told_at = $3 where org_id = $1 and run = $2', [orgId, r.run, now]);
+      log.info('jobs.ends.dropped', { run: r.run, state: stateOf.get(r.run) ?? null });
+      dropped++;
+      continue;
+    }
+    await tell(ctx, orgId, r, end);
+    await ctx.db.query('update job_fires set told_at = $3 where org_id = $1 and run = $2', [orgId, r.run, now]);
+    told++;
+  }
+  log.info('jobs.ends', { open: open.length, told, dropped });
+  return { told, dropped, open: open.length - told - dropped };
+}
+
+/** Stores the run's one `job` notice for whom the job serves; a job with nobody to tell tells nobody. */
+async function tell(ctx: AppContext, orgId: string, r: OpenRun, end: 'done' | 'failed'): Promise<void> {
+  const userId = r.mode === 'personal' ? r.person : r.owner;
+  if (!userId) {
+    ctx.log.info('jobs.ends.nobody', { run: r.run, mode: r.mode });
+    return;
+  }
+  const base = ctx.config.PUBLIC_URL;
+  const area = r.report ? await areaOf(ctx.db, orgId, userId) : undefined;
+  const link = area && r.report ? `${base}/w/${encodeURIComponent(area.slug)}/${encodeURIComponent(r.report)}` : r.page ? `${base}/runs/${encodeURIComponent(r.run)}` : r.mode === 'personal' ? `${base}/settings/jobs` : `${base}/w/${encodeURIComponent(r.slug)}/jobs`;
+  const started = clockOf(r.at);
+  const title = end === 'done' ? `${r.template} finished its run` : `${r.template} ended its run with work left`;
+  const body = `${end === 'done' ? `Its run from ${started} is done.` : `Its run from ${started} did not finish everything.`} ${area && r.report ? 'Its report is in your area.' : 'Open it to see what it did.'}`;
+  await notifyPerson(ctx, { orgId, workspaceId: r.workspace_id, userId, kind: 'job', title, body, link, once: `job:${r.run}` });
+}

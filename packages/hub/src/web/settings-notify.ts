@@ -2,7 +2,8 @@
  * Notifications at /settings/notifications: each kind of notice the hub
  * sends (notify/notify.ts) as one row with its channel, grouped by where it
  * starts: what asks the reader to act reaches their email, news stays on
- * the Desk, and a few start off. A pick saves at once through the API.
+ * the Desk, and a few start off. A pick saves at once through the API. A
+ * job's row says that email for it is the reader's opt in (VAN-6006).
  */
 import { DEFAULT_CHANNEL, KIND_WORDS, NOTIFICATION_KINDS, type Channel, type NotificationKind } from '../notify/notify.ts';
 
@@ -12,6 +13,8 @@ export interface NotifyKind {
   readonly picked: Channel;
   /** The reader moved it off where it starts. */
   readonly yours: boolean;
+  /** What the pick means beyond the kind's words, for a kind whose pick reaches further. */
+  readonly note?: string;
 }
 
 export interface NotifyModel {
@@ -26,9 +29,13 @@ const GROUPS: readonly (readonly [Channel, string, string])[] = [
   ['off', 'Starts off', 'Turn one on to hear it.'],
 ];
 
+const NOTES: Partial<Record<NotificationKind, string>> = {
+  job: 'Email here is your opt in to email from your jobs: their runs, and anything a run asks of you. Until you pick it, a job never emails you.',
+};
+
 export function notifyModel(channels: Readonly<Record<NotificationKind, Channel>>, email: string | null): NotifyModel {
   return {
-    groups: GROUPS.map(([start, title, line]) => ({ start, title, line, kinds: NOTIFICATION_KINDS.filter((k) => DEFAULT_CHANNEL[k] === start).map((k) => ({ kind: k, words: KIND_WORDS[k], picked: channels[k], yours: channels[k] !== DEFAULT_CHANNEL[k] })) })).filter((g) => g.kinds.length),
+    groups: GROUPS.map(([start, title, line]) => ({ start, title, line, kinds: NOTIFICATION_KINDS.filter((k) => DEFAULT_CHANNEL[k] === start).map((k) => ({ kind: k, words: KIND_WORDS[k], picked: channels[k], yours: channels[k] !== DEFAULT_CHANNEL[k], ...(NOTES[k] ? { note: NOTES[k] } : {}) })) })).filter((g) => g.kinds.length),
     email,
   };
 }

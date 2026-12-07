@@ -32,6 +32,9 @@ export function calledBy<T>(caller: Caller | undefined, fn: () => T): T {
   return caller ? calling.run(caller, fn) : fn();
 }
 
+/** The caller of the call this runs inside: its agent, run, and run kind; undefined outside a call. */
+export const currentCaller = (): Caller | undefined => calling.getStore();
+
 /** The caller's agent, run, and run kind as an audit row and a log line carry them; empty for a person's own act. */
 export function callerFields(caller: Caller | undefined = calling.getStore()): { agent?: string; run?: string; runKind?: string } {
   return {

@@ -120,6 +120,9 @@ export const spentSince = (rows: readonly JobRun[], install: string, since: Date
 const DONE = new Set(['done', 'succeeded', 'accepted', 'landed', 'released']);
 const FAILED = new Set(['failed', 'stalled', 'withdrawn', 'declined', 'refused', 'cancelled']);
 
+/** How a run ended, by its state in the catalog: done, failed, or undefined while it goes on. */
+export const runEnd = (state: string): 'done' | 'failed' | undefined => (DONE.has(state) ? 'done' : FAILED.has(state) ? 'failed' : undefined);
+
 /** Folds the runs into one meter per install. */
 export function metersOf(rows: readonly JobRun[], now = new Date()): Map<string, InstallMeter> {
   const thisMonth = monthKey(now);

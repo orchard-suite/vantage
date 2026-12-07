@@ -23,6 +23,7 @@ import { waitingOutboxes } from '../events/outbox.ts';
 import { dueRoutines } from '../tracking/routine-fire.ts';
 import { dueInstalls } from '../jobs/fire.ts';
 import { waitingFires } from '../jobs/runner.ts';
+import { untoldOrgs } from '../jobs/ends.ts';
 import { queueReconcile } from '../indexing/reconcile.ts';
 import { keptOrgs } from '../catalog/waits.ts';
 
@@ -100,6 +101,8 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   for (const i of await dueInstalls(ctx.db, at)) await enqueue(ctx.db, { orgId: i.orgId, kind: 'job-check', payload: { install: i.id, schedule: minute }, scheduleKey: `job:${i.id}:${minute}` });
   if (cronMatches(CENSUS_CRON, at)) await queueCensus(ctx, `day:${dayOf(at)}`);
   if (ctx.config.JOB_RUNNER && cronMatches(NET_CRON, at)) for (const orgId of await waitingFires(ctx, at)) await enqueue(ctx.db, { orgId, kind: 'job-send', payload: {}, dedupeKey: `job-send:${orgId}` });
+  // A job's run tells its person as it ends (VAN-6006): while a sent run is untold, the catalog is read for its end.
+  if (ctx.config.CATALOG_ASK && cronMatches(NET_CRON, at)) for (const orgId of await untoldOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'job-ends', payload: {}, dedupeKey: `job-ends:${orgId}` });
   for (const s of await scheduledConnectors(ctx.db)) {
     if (!dueAt(s, at)) continue;
     const refused = runRefusal(s, ctx);

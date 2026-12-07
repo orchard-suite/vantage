@@ -44,6 +44,13 @@ describe('Notifications', () => {
     await settle();
     expect(sent[0]).toEqual({ url: '/api/v1/me/notifications', method: 'PUT', body: { channels: { review: 'off' } } });
   });
+
+  test("a job's row says email is the opt in to email from jobs (VAN-6006)", () => {
+    const note = 'Email here is your opt in to email from your jobs.';
+    const jobs: ViewOf<'notify'> = { kind: 'notify', groups: [{ start: 'inbox', title: 'News', line: 'These wait on the Desk.', kinds: [{ kind: 'job', words: 'A job of yours finished, with its report', picked: 'inbox', yours: false, note }] }], email: 'user@example.com' };
+    const c = drawIn(<NotifyView view={jobs} />).container;
+    expect(texts(c, '#n-inbox small')).toEqual([note]);
+  });
 });
 
 describe('Tokens and connections', () => {
