@@ -1,6 +1,7 @@
 /**
  * The Map (VAN-3126): a person's own, or a space's, on one timeline. Mine
- * (Ours for a space) and Everything switch what it draws; far out a lane
+ * (a person's work) or Ours (the work that serves a space) and Everything
+ * switch what it draws; far out a lane
  * is a program, a lane opens to its outcomes, and an outcome to its path.
  * The timeline takes the whole frame: one thin bar names it above.
  */

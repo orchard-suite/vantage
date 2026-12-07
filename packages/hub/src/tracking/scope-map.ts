@@ -1,8 +1,10 @@
 /**
  * The Map (VAN-3126): the roadmap of a scope, a person's or a space's, on
- * one timeline with a lane per program. Two modes. Mine (Ours for a team or
- * program space) is the work its people own, hold, or asked for, what their
- * agents work, and what waits on them. Everything is the plan of every
+ * one timeline with a lane per program. Two modes. A person's Mine is the
+ * work they own, hold, or asked for, what their agents work, and what waits
+ * on them, in the spaces they belong to. A team or program space's Ours is
+ * the work that serves it, at every level, never its members' own work
+ * elsewhere. Everything is the plan of every
  * program the person belongs to, or under the space's scope: far out it
  * draws only the top outcomes, and an opened lane draws its outcomes, with
  * their parts, at every level. Each lane counts the open work it holds, so a program with
@@ -85,18 +87,6 @@ export function laneOf(place: Place, tree: Tree, names: ReadonlyMap<string, stri
   return { id: `space:${place.slug}`, text: place.name, kind: 'space' };
 }
 
-/** The people and teams a space's grants name, its owner among them; a grant to the whole organization names nobody. */
-async function peopleOf(ctx: AppContext, ws: AccessibleWorkspace): Promise<{ users: string[]; teams: string[] }> {
-  const rows = await ctx.dbRead.query<{ kind: 'user' | 'team'; id: string }>(
-    `select 'user' as kind, g.subject_id as id from grants g where g.workspace_id = $1 and g.subject_kind = 'user'
-     union select 'user', tm.user_id from grants g join team_members tm on tm.team_id = g.subject_id where g.workspace_id = $1 and g.subject_kind = 'team'
-     union select 'team', g.subject_id from grants g where g.workspace_id = $1 and g.subject_kind = 'team'
-     union select 'user', w.owner_user_id from workspaces w where w.id = $1 and w.owner_user_id is not null`,
-    [ws.id],
-  );
-  return { users: rows.filter((r) => r.kind === 'user').map((r) => r.id), teams: rows.filter((r) => r.kind === 'team').map((r) => r.id) };
-}
-
 /** Where the map's plan lives: the person's spaces, or the space's scope (else the space alone). */
 async function placeOf(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, person: boolean): Promise<FindQuery> {
   if (person) return { workspaces: (await memberWorkspaces(ctx.db, p)).map((w) => w.id) };
@@ -115,11 +105,11 @@ export async function mapOf(ctx: AppContext, p: Principal, slug: string, q: MapQ
   const place = await placeOf(ctx, p, ws, person);
   const waits = person ? (await waitingOnMe(ctx, p, WAIT_SCAN)).keys : [];
   const done: FindQuery = { classes: ['done'], dates: [{ field: 'moved', from: since }] };
-  const whom: FindQuery = person
-    ? { any: [{ involves: { users: [p.userId], teams: [...p.teamIds] } }, { working: 'me' }, { resuming: 'me' }, ...(waits.length ? [{ keys: waits }] : [])] }
-    : { involves: await peopleOf(ctx, ws) };
   // A person's Mine is the work that names them in the spaces they belong to: an admin's reach is never their plan.
-  const mine: FindQuery = person ? { ...place, ...whom } : whom;
+  // A space's Ours is the work that serves it, at every level: its members' work elsewhere is theirs, not the space's.
+  const mine: FindQuery = person
+    ? { ...place, any: [{ involves: { users: [p.userId], teams: [...p.teamIds] } }, { working: 'me' }, { resuming: 'me' }, ...(waits.length ? [{ keys: waits }] : [])] }
+    : place;
   const tree = await treeOf(ctx.dbRead, p.orgId);
   const names = new Map((await ctx.dbRead.query<{ id: string; name: string }>('select id, name from scopes where org_id = $1', [p.orgId])).map((r) => [r.id, r.name]));
   // The lanes come from the place's open work, so a lane with work and no outcomes still shows.

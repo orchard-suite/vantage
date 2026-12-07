@@ -2314,10 +2314,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 - **The map** (VAN-3126). A roadmap belongs to a scope, and a person is
   a scope. `GET /workspaces/<workspace>/map` and `<workspace>#map` draw
   one timeline with a lane per program, each counting its open work.
-  Mine (Ours for a space) is the work its people own, hold, or asked
-  for, with a person's agents' work and what waits on them, in the
-  workspaces the person belongs to (an admin's reach is not their
-  plan); Everything
+  A person's Mine is the work they own, hold, or asked for, with their
+  agents' work and what waits on them, in the workspaces they belong to
+  (an admin's reach is not their plan). A space's Ours is all the work
+  that serves it, at every level, under its scope (else the space
+  alone), never its members' work elsewhere; Everything
   is every program the person belongs to, or under the space's scope,
   top outcomes first and every level once a lane opens. Finished work
   stays 90 days behind today. A person's map is their own: Map on the
