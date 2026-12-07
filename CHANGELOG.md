@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.25.2](https://github.com/orchard-suite/vantage/compare/v5.25.1...v5.25.2) (2026-12-07)
+
+### Bug Fixes
+
+* **vantage:** add a journal subject with an empty old ([c795ac7](https://github.com/orchard-suite/vantage/commit/c795ac7e17e454474ac21ad06d7f3739869b694e))
+
 ## [5.25.1](https://github.com/orchard-suite/vantage/compare/v5.25.0...v5.25.1) (2026-12-07)
 
 ### Bug Fixes
