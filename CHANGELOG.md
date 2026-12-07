@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.31.3](https://github.com/orchard-suite/vantage/compare/v5.31.2...v5.31.3) (2026-12-07)
+
+### Bug Fixes
+
+* **vantage:** fold a turn below the plan it kept ([ecd2caa](https://github.com/orchard-suite/vantage/commit/ecd2caa8635947f75ce2477ee7ffe00553a9d3fb))
+* **vantage:** show each failed step after the answer ([336de19](https://github.com/orchard-suite/vantage/commit/336de194510fc73c2a42b3cd4d4f253c85636530))
+* **vantage:** name the move on in a card's line ([0b7035a](https://github.com/orchard-suite/vantage/commit/0b7035a01a973b208f87931e52f83cb609020faf))
+
 ## [5.31.2](https://github.com/orchard-suite/vantage/compare/v5.31.1...v5.31.2) (2026-12-07)
 
 ### Bug Fixes
