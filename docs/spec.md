@@ -2666,9 +2666,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   todo, doing, done, with a `due` date, any move by authors or the
   owner. A space may keep several. Every personal and team space has
   one, named Tasks, from its first day (VAN-3133): making the space
-  queues a `task-list` job that writes the kind's file, and after the
-  migrations the hub queues one for every personal and team space that
-  keeps none. A person's prefix grows from their space's slug, a team's
+  queues a `task-list` job that writes the kind's file, and the worker,
+  as it starts, writes one for every personal and team space that keeps
+  none, so a worker of the release before never decides which. A person's prefix grows from their space's slug, a team's
   from its name. A restricted area keeps none of its own, and a project
   started in a new space writes its own kinds and queues none. Every
   space's panel shows its Roadmap line, since every space has a Map. New project (the Desk,

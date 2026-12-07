@@ -126,14 +126,27 @@ export async function queueTaskList(db: Db, orgId: string, workspaceId: string):
   await enqueue(db, { orgId, kind: 'task-list', payload: { workspace: workspaceId }, dedupeKey: `task-list:${workspaceId}` });
 }
 
-/** Queues a task list for every personal and team space that keeps none: run after the migrations, so spaces made before task lists get one. */
-export async function backfillTaskLists(db: Db): Promise<number> {
-  const rows = await db.query<{ id: string; org_id: string }>(
-    `select w.id, w.org_id from workspaces w
+/**
+ * Gives every personal and team space that keeps none its task list. The
+ * worker runs it as it starts, so the code that writes the lists is the
+ * release that decided which spaces get one, never a worker still running
+ * the one before. Two workers that start at once pick the same slug and
+ * prefix for a space, so the second write is refused and the space keeps one.
+ */
+export async function backfillTaskLists(ctx: AppContext): Promise<number> {
+  const rows = await ctx.db.query<{ id: string }>(
+    `select w.id from workspaces w
       where w.kind = any($1::text[]) and w.disabled_at is null and (w.kind <> 'personal' or w.owner_user_id is not null)
         and not exists (select 1 from item_kinds k where k.workspace_id = w.id and coalesce(k.definition->>'root', k.definition->>'base') = 'task')`,
     [LISTED],
   );
-  for (const r of rows) await queueTaskList(db, r.org_id, r.id);
-  return rows.length;
+  let made = 0;
+  for (const r of rows) {
+    try {
+      if (await taskListFor(ctx, r.id)) made++;
+    } catch (err) {
+      ctx.log.warn('project.task-list.failed', { workspaceId: r.id, error: err as Error });
+    }
+  }
+  return made;
 }

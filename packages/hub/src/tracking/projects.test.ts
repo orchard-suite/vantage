@@ -50,7 +50,7 @@ describe('a task list', () => {
     expect([kind.name, kind.workspace_id, kind.definition.root]).toEqual(['Tasks', own.id, 'task']);
     // A second pass, or the backfill after a migration, makes nothing more.
     expect(await taskListFor(t.ctx, own.id)).toBeUndefined();
-    expect(await backfillTaskLists(t.ctx.db)).toBe(0);
+    expect(await backfillTaskLists(t.ctx)).toBe(0);
 
     // Any page's create dialog offers the task list first; its one line is this write.
     const offered = createData(await page('/')).spaces.find((s) => s.slug === own.slug)!;
@@ -84,7 +84,7 @@ describe("a team space's task list", () => {
     expect((await t.ctx.db.query("select prefix from item_kinds k join workspaces w on w.id = k.workspace_id where w.slug = 'store-opening'")).length).toBe(1);
   });
 
-  test('spaces made before task lists get one after the migrations; a restricted area and a space with one get none', async () => {
+  test('spaces made before task lists get one when the worker starts; a restricted area and a space with one get none', async () => {
     const { t, ada, send, work } = await world();
     await work();
     expect((await send('POST', '/api/v1/workspaces', { name: 'Harbor' }, 'w1')).status).toBe(201);
@@ -92,10 +92,9 @@ describe("a team space's task list", () => {
     await t.ctx.db.query("delete from jobs where kind = 'task-list'");
     await t.ctx.db.query("update workspaces set owner_user_id = null where slug = 'harbor'");
     await t.ctx.db.query("insert into workspaces (id, org_id, kind, name, slug, owner_user_id, level, area_of) select 'area1', org_id, 'area', 'Harbor (restricted)', 'harbor-restricted', $1, 'restricted', id from workspaces where slug = 'harbor'", [ada.principal.userId]);
-    expect(await backfillTaskLists(t.ctx.db)).toBe(1);
-    expect(await work()).toBe(1);
+    expect(await backfillTaskLists(t.ctx)).toBe(1);
     expect((await kindByPrefix(t.ctx.db, ada.principal.orgId, 'HARBT'))?.name).toBe('Tasks');
-    expect(await backfillTaskLists(t.ctx.db)).toBe(0);
+    expect(await backfillTaskLists(t.ctx)).toBe(0);
     expect(await taskListFor(t.ctx, 'area1')).toBeUndefined();
   });
 });
