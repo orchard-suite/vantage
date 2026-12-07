@@ -11,7 +11,10 @@ import { hold, link, move, put } from '../tracking/write.ts';
 import { itemPart } from '../text/items.ts';
 import { outline } from '../text/outline.ts';
 import { parseAddress } from '../text/address.ts';
-import { forecastOf } from './plan.ts';
+import { forecastOf, keepForecast } from './plan.ts';
+
+/** The forecast job, as the worker runs it after a change. */
+const kept = (t: { ctx: { db: Parameters<typeof keepForecast>[0] } }, orgId: string) => keepForecast(t.ctx.db, orgId);
 
 const KINDS = [
   'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n',
@@ -66,9 +69,11 @@ describe('forecasts in the hub', () => {
     await put(t.ctx, a, { kind: 'PLAN', title: 'Faster checkout', owner: 'bob@example.com', labels: { horizon: 'now', start: today, end: addDays(today, 6) } }, 'p2');
     await put(t.ctx, a, { kind: 'PLAN', title: 'A side task', owner: 'carol@example.com', labels: { horizon: 'now', start: today, end: addDays(today, 6) } }, 'p3');
     for (const k of ['PLAN-1', 'PLAN-2', 'PLAN-3']) await link(t.ctx, a, k, { rel: 'toward', target: 'PLANM-1' }, `t-${k}`);
+    await kept(t, a.orgId);
     const lone = await itemPart(t.ctx, a, 'PLAN-2', 'forecast');
     expect(lone).toContain(`PLAN-2 forecast: 50% by ${addDays(today, 4)}`);
     await link(t.ctx, a, 'PLAN-2', { rel: 'waits-on', target: 'PLAN-1' }, 'w1');
+    await kept(t, a.orgId);
     const [c] = await get(t.ctx, a, ['PLAN-2']);
     expect(c && 'card' in c && c.card.forecast).toBe(`50% by ${addDays(today, 8)}, 85% by ${addDays(today, 8)}; from 6 cycle times of all work; after PLAN-1`);
     expect(await itemPart(t.ctx, a, 'PLAN-2', 'forecast')).toContain('waits on: PLAN-1');
@@ -89,12 +94,13 @@ describe('forecasts in the hub', () => {
     expect(roadmap.milestone).toMatchObject({ key: 'PLANM-1', atRisk: true, path: ['PLAN-1', 'PLAN-2'] });
     // A later date puts it back on track, and nothing wrote the items' own dates.
     await put(t.ctx, a, { item: 'PLANM-1', labels: { date: addDays(today, 40) } }, 'm2');
+    // A milestone's own date counts at once, before the job keeps the next forecast.
     const [later] = await get(t.ctx, a, ['PLANM-1']);
     expect(later && 'card' in later && later.card.milestone?.status).toBe('on track');
     expect((await findItem(t.ctx, a, 'PLAN-2')).item.labels).toEqual({ horizon: 'now', start: today, end: addDays(today, 6) });
   });
 
-  test('a forecast is cached at the feed position and computed again after an event', async () => {
+  test('a forecast is kept at the feed position; after an event a read serves the kept one and asks the worker once', async () => {
     const { t, a } = await seeded();
     await put(t.ctx, a, { kind: 'SW', title: 'Open work' }, 'o1');
     const first = await forecastOf(t.ctx.db, a.orgId);
@@ -102,8 +108,14 @@ describe('forecasts in the hub', () => {
     const stored = await t.ctx.db.query<{ position: string }>('select position from forecasts where org_id = $1', [a.orgId]);
     expect(stored.length).toBe(1);
     await put(t.ctx, a, { kind: 'SW', title: 'More work' }, 'o2');
+    const jobs = () => t.ctx.db.query<{ n: number }>("select count(*)::int as n from jobs where kind = 'forecast' and org_id = $1 and state = 'queued'", [a.orgId]);
+    const queued = (await jobs())[0]!.n;
+    // A request never computes it: it serves the kept forecast and queues the job, once.
+    expect(Object.values((await forecastOf(t.ctx.db, a.orgId)).items).map((f) => f.key)).toEqual(['SW-7']);
+    await forecastOf(t.ctx.db, a.orgId);
+    expect((await jobs())[0]!.n).toBe(queued + 1);
+    await kept(t, a.orgId);
     const second = await forecastOf(t.ctx.db, a.orgId);
-    expect(second).not.toBe(first);
     expect(Object.values(second.items).map((f) => f.key).sort()).toEqual(['SW-7', 'SW-8']);
   });
 

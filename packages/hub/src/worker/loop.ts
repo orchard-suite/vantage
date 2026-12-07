@@ -18,6 +18,7 @@ import { sendFires } from '../jobs/runner.ts';
 import { askGrant } from '../jobs/grant.ts';
 import { endsPass } from '../jobs/ends.ts';
 import { runDetectors } from '../insights/run.ts';
+import { keepForecast } from '../forecast/plan.ts';
 import type { AppContext } from '../context.ts';
 import { SpanStatusCode } from '@opentelemetry/api';
 import { within } from '../load/work.ts';
@@ -150,6 +151,8 @@ export function createWorker(ctx: AppContext): Worker {
     // What waits on a person in other systems, kept (VAN-5013): one person's read, or the net over every kept person.
     if (job.kind === 'catalog-read') return readWaits(ctx, job.org_id, String(job.payload['user']), readCause(job.payload['cause']));
     if (job.kind === 'catalog-net') return waitsNet(ctx, job.org_id);
+    // The organization's forecast, kept so no request computes it (VAN-3030).
+    if (job.kind === 'forecast') return keepForecast(ctx.db, job.org_id);
     if (job.kind === 'index') return runIndex(ctx, job.org_id);
     if (job.kind === 'index-reconcile') return reconcileIndex(ctx, job.org_id);
     // A routine's schedule fires its one routine for its minute; any other pass reads the item events since the bookmark (VAN-3054).

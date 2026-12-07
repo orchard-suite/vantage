@@ -3255,8 +3255,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   finishes no faster than its measured pace). A milestone whose
   85th percentile passes its date is at risk. The critical path to each
   milestone runs through `waits-on` links and parts with each item's
-  slack. Forecasts are cached per organization against the feed's last
-  position, the day, and the release that made them, and never write an item's dates. Agents read them at
+  slack. A worker job keeps each organization's forecast against the
+  feed's last position, the day, and the release that made it; a request
+  serves the kept one and queues the job when it is behind, so no write
+  or read computes it while one from this release is kept. Forecasts
+  never write an item's dates. Agents read them at
   `<key>#forecast`, `<KIND>#flow`, and `<KIND>#critical-path`, and what
   each size took in run records at `<KIND>#sizes` (VAN-0007). A part of a
   stamped plan forecasts first from its step's earlier runs: its line of

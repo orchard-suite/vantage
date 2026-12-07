@@ -14,7 +14,7 @@ import { HUB_VERSION } from '../version.ts';
 import { parseTicket } from '../tracking/tickets.ts';
 import { TICKET_NOT_CLOSED } from '../tracking/sql-rules.ts';
 import { FLOW_WINDOW_DAYS, measureFlow, type Flow, type FlowEvent, type ItemLog } from './flow.ts';
-import { simulate, type Forecast, type Plan, type PlanItem, type PlanMilestone } from './simulate.ts';
+import { simulate, type Forecast, type MilestoneForecast, type Plan, type PlanItem, type PlanMilestone } from './simulate.ts';
 import { sizeWeight } from './flow.ts';
 import { waitsOnPerson, waitsOnProof } from '../tracking/worked.ts';
 import type { KindDef } from '../tracking/kinds.ts';
@@ -23,6 +23,7 @@ import { feedHead } from '../tracking/feed.ts';
 import { EVENT_AT, linesOf, stepTimes } from './steps.ts';
 import { eventOf, keyed } from '../models/event-keys.ts';
 import { firstAt } from '../models/event-tallies.ts';
+import { enqueue } from '../worker/jobs.ts';
 
 
 const ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base', '')";
@@ -112,12 +113,7 @@ export async function openPlan(db: Db, orgId: string, today = dayOf(), lines?: R
       ...(r.size ? { size: r.size, ...(sizeWeight(r.definition.labels, r.size) ? { weight: sizeWeight(r.definition.labels, r.size)! } : {}) } : {}),
     };
   });
-  const ms = await db.query<{ id: string; key: string; date: string | null; toward: string[] | null }>(
-    `select i.id, i.key, i.labels ->> 'date' as date, (select array_agg(l.item_id order by l.item_id) from item_links l where l.rel = 'toward' and l.target = i.id) as toward
-       from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.class in ('not-started', 'in-progress') and ${ROOT} = 'milestone' and ${inService('i.workspace_id')} order by i.key`,
-    [orgId],
-  );
-  const milestones: PlanMilestone[] = ms.map((m) => ({ id: m.id, key: m.key, date: m.date && /^\d{4}-\d{2}-\d{2}$/.test(m.date) ? m.date : null, toward: m.toward ?? [] }));
+  const milestones = await openMilestones(db, orgId);
   return { today, items, milestones };
 }
 
@@ -130,30 +126,102 @@ export async function statedCapacity(_db: Db, _orgId: string): Promise<Map<strin
   return new Map();
 }
 
-const memo = new WeakMap<Db, Map<string, { position: number; day: string; version: string; forecast: Forecast }>>();
+interface Kept {
+  readonly position: number;
+  readonly day: string;
+  readonly version: string;
+}
+
+const memo = new WeakMap<Db, Map<string, Kept & { readonly forecast: Forecast }>>();
+/** The feed position each organization's refresh was last asked for, so a burst of reads asks once. */
+const asked = new WeakMap<Db, Map<string, string>>();
+
+/** Stores a forecast made at `at`; a slower run that started earlier never replaces a newer one. */
+async function store(db: Db, orgId: string, at: Kept, forecast: Forecast): Promise<void> {
+  await db.query(
+    `insert into forecasts (org_id, position, day, version, body, computed_at) values ($1, $2, $3, $4, $5, now())
+       on conflict (org_id) do update set position = excluded.position, day = excluded.day, version = excluded.version, body = excluded.body, computed_at = now()
+       where forecasts.version is distinct from excluded.version or excluded.position > forecasts.position or (excluded.position = forecasts.position and excluded.day > forecasts.day)`,
+    [orgId, at.position, at.day, at.version, JSON.stringify(forecast)],
+  );
+}
+
+/** Computes the organization's forecast at the feed's head and keeps it: the forecast job's whole work. */
+export async function keepForecast(db: Db, orgId: string, now = new Date(), version = HUB_VERSION): Promise<{ position: number }> {
+  const at = { position: await feedHead(db, orgId), day: dayOf(now), version };
+  await store(db, orgId, at, await computeForecast(db, orgId, now));
+  return { position: at.position };
+}
 
 /**
- * The organization's forecast now: the cached one while no event landed
- * since, the day is the same, and this release made it; else computed and
- * cached again. A forecast another release made is never served, since a
- * release may change how forecasts are made.
+ * The organization's forecast: the one the forecast job keeps (VAN-3030).
+ * A request never computes it while one this release made is kept: it
+ * computes the whole open plan and its flow, seconds on a busy hub, and
+ * every event would make the next request do it again. A kept forecast an
+ * event or a new day left behind is served as it stands, and the job is
+ * asked to make the next one, once for each feed position. Only a hub with
+ * none kept by this release computes it here, since a release may change
+ * how forecasts are made.
  */
 export async function forecastOf(db: Db, orgId: string, now = new Date(), version = HUB_VERSION): Promise<Forecast> {
   const day = dayOf(now);
   const position = await feedHead(db, orgId);
   const mine = memo.get(db) ?? memo.set(db, new Map()).get(db)!;
   const hit = mine.get(orgId);
-  if (hit && hit.position === position && hit.day === day && hit.version === version) return hit.forecast;
-  // The stored body is read only when it is current: it holds every open item, and a stale one is computed again anyway.
-  const stored = await maybe<{ body: Forecast }>(db, 'select body from forecasts where org_id = $1 and position = $2 and day = $3 and version = $4', [orgId, position, day, version]);
+  const current = (k: Kept): boolean => k.position === position && k.day === day && k.version === version;
+  if (hit && current(hit)) return hit.forecast;
+  const kept = await maybe<{ position: string; day: string; version: string | null }>(db, 'select position, day, version from forecasts where org_id = $1', [orgId]);
   let forecast: Forecast;
-  if (stored) forecast = stored.body;
-  else {
+  let at: Kept;
+  if (kept?.version === version) {
+    at = { position: Number(kept.position), day: kept.day, version };
+    // The body holds every open item, so it is read only when this process holds another.
+    forecast = hit && hit.position === at.position && hit.day === at.day && hit.version === version ? hit.forecast : (await maybe<{ body: Forecast }>(db, 'select body from forecasts where org_id = $1', [orgId]))!.body;
+    if (!current(at)) {
+      await askRefresh(db, orgId, `${position}/${day}`);
+      mine.set(orgId, { ...at, forecast });
+      return withMilestonesNow(db, orgId, forecast);
+    }
+  } else {
+    at = { position, day, version };
     forecast = await computeForecast(db, orgId, now);
-    await db.query('insert into forecasts (org_id, position, day, version, body, computed_at) values ($1, $2, $3, $4, $5, now()) on conflict (org_id) do update set position = excluded.position, day = excluded.day, version = excluded.version, body = excluded.body, computed_at = now()', [orgId, position, day, version, JSON.stringify(forecast)]);
+    await store(db, orgId, at, forecast);
   }
-  mine.set(orgId, { position, day, version, forecast });
+  mine.set(orgId, { ...at, forecast });
   return forecast;
+}
+
+/** The organization's open milestones, each with its own date and the items toward it. */
+async function openMilestones(db: Db, orgId: string): Promise<PlanMilestone[]> {
+  const ms = await db.query<{ id: string; key: string; date: string | null; toward: string[] | null }>(
+    `select i.id, i.key, i.labels ->> 'date' as date, (select array_agg(l.item_id order by l.item_id) from item_links l where l.rel = 'toward' and l.target = i.id) as toward
+       from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.class in ('not-started', 'in-progress') and ${ROOT} = 'milestone' and ${inService('i.workspace_id')} order by i.key`,
+    [orgId],
+  );
+  return ms.map((m) => ({ id: m.id, key: m.key, date: m.date && /^\d{4}-\d{2}-\d{2}$/.test(m.date) ? m.date : null, toward: m.toward ?? [] }));
+}
+
+/**
+ * A kept forecast with each milestone as it stands now: its own date, the risk
+ * judged against that date, and only the open ones. A milestone the kept
+ * forecast never saw has its date and no range until the job runs.
+ */
+async function withMilestonesNow(db: Db, orgId: string, forecast: Forecast): Promise<Forecast> {
+  const milestones: Record<string, MilestoneForecast> = {};
+  for (const m of await openMilestones(db, orgId)) {
+    const kept = forecast.milestones[m.id];
+    const p85 = kept?.p85 ?? null;
+    milestones[m.id] = { key: m.key, date: m.date, p50: kept?.p50 ?? null, p85, atRisk: !!(p85 && m.date && p85 > m.date), unforecast: kept?.unforecast ?? [], path: kept?.path ?? [], slack: kept?.slack ?? [] };
+  }
+  return { ...forecast, milestones };
+}
+
+/** Asks the forecast job to make the organization's next forecast, once for each mark this process sees. */
+async function askRefresh(db: Db, orgId: string, mark: string): Promise<void> {
+  const mine = asked.get(db) ?? asked.set(db, new Map()).get(db)!;
+  if (mine.get(orgId) === mark) return;
+  mine.set(orgId, mark);
+  await enqueue(db, { orgId, kind: 'forecast', payload: {}, dedupeKey: `forecast:${orgId}` });
 }
 
 /** A forecast computed now, from flow and the open plan; a plan given is forecast in its place, as a proposal would leave it. */
