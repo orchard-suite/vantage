@@ -43,6 +43,14 @@ describe('replies a folded turn keeps in view', () => {
       expect(retained({ kind: 'assistant', id: 'note', text: "I'm checking each view of the shop for a box that no longer has a line to it, one at a time, starting with the context view and then the two container views, and after that the deployment view and the page that explains how an order moves." })).toEqual([]);
     });
 
+    test('keeps the answer before a sign-off that only housekeeping tools separate', () => {
+      expect(retained(answer, { kind: 'work', toolName: 'mcp__t3-code__watch_pull_request' })).toEqual(['answer']);
+      const tidy = { kind: 'work', toolName: 'TaskStop' } as const;
+      expect(retained(answer, tidy, tidy, tidy, tidy)).toEqual(['answer']);
+      expect(retained(answer, tidy, tidy, tidy, tidy, tidy)).toEqual([]);
+      expect(retained(answer, { kind: 'work', toolName: 'mcp__vantage__vantage_patch' })).toEqual([]);
+    });
+
     test('a last reply that is an answer itself keeps nothing else', () => {
       expect([...selectRetainedTurnFoldAssistantIds([answer, { kind: 'assistant', id: 'final', text: `${answer.text} ${answer.text}` }])]).toEqual([]);
     });

@@ -59,6 +59,22 @@ describe('the rows of a conversation', () => {
     expect(rows.flatMap((row) => (row.kind === 'message' && row.role === 'assistant' ? [row.showMeta] : []))).toEqual([false, true]);
   });
 
+  test('folds completed activity after the terminal response, and keeps a failed one in view', () => {
+    const bodies = (error: boolean) => [...sent('m1', 'Check the shop'), ...tool('t1', 'c0'), text('t1', 0, 'The checks are running again. Waiting.'), ...tool('t1', 'c1', error), ...ended('t1', 10_000)];
+    expect(ids(rowsOf(bodies(false)))).toEqual(['m1', 'turn-fold:t1', 't1:0']);
+    expect(ids(rowsOf(bodies(false), new Set(['t1'])))).toContain('c1');
+    expect(ids(rowsOf(bodies(true)))).toContain('c1');
+  });
+
+  test('keeps the answer before a sign-off that only housekeeping tools separate', () => {
+    const watch: EventBody[] = [
+      { kind: 'tool.started', turn: 't1', call: 'c2', name: 'mcp__t3-code__watch_pull_request', input: {} },
+      { kind: 'tool.ended', call: 'c2', output: 'ok', error: false },
+    ];
+    const rows = rowsOf([...sent('m1', 'Ship the shop'), ...tool('t1', 'c1'), text('t1', 0, SUMMARY), ...watch, text('t1', 1, 'Watching the release.'), ...ended('t1', 8_000)]);
+    expect(ids(rows)).toEqual(['m1', 'turn-fold:t1', 't1:0', 't1:1']);
+  });
+
   test('keeps the previous turn folded while a newly sent message awaits its turn', () => {
     const before = conversationOf([...sent('m1', 'Build it'), ...tool('t1', 'c1'), text('t1', 0, 'Done'), ...ended('t1', 22_000)]);
     const awaiting = deriveTimelineRows({ conversation: before, pending: [pendingSend('send-1', 'yooo')] });

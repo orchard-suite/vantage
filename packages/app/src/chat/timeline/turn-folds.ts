@@ -78,6 +78,8 @@ function replyEntry(entry: Entry): TurnFoldReplyEntry[] {
       return [{ kind: entry.answer === undefined ? 'interactive-pause' : 'question-answer' }];
     case 'act':
       return [{ kind: 'interactive-pause' }];
+    case 'tool':
+      return [{ kind: 'work', toolName: entry.name }];
     default:
       return [{ kind: 'work' }];
   }

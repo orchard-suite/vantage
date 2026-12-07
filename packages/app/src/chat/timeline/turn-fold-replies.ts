@@ -12,13 +12,19 @@ export type TurnFoldReplyEntry =
   | { readonly kind: 'question-answer' }
   | { readonly kind: 'interactive-pause' }
   | { readonly kind: 'reasoning' }
-  | { readonly kind: 'work' };
+  | { readonly kind: 'work'; readonly toolName?: string | undefined };
 
 type AssistantReply = Extract<TurnFoldReplyEntry, { readonly kind: 'assistant' }>;
 
 const RICH_STRUCTURE_RE = /(?:^#{1,6}\s+\S|^```|^\|.+\|\s*$)/m;
 const LIST_ITEM_RE = /^\s*(?:[-*+]|\d+\.)\s+\S/gm;
+// Tools an agent calls to wait or tidy up after it has already answered.
+const HOUSEKEEPING_TOOL_RE =
+  /(?:^|[._:/-])(?:watch_pull_request|unwatch_pull_request|link_pull_requests?|link_issue|t3_background_wait|taskstop|manage_task|t3_preview_close|preview_close|device_close|t3_thread_organize)$/i;
+const MAX_HOUSEKEEPING_TOOLS = 4;
 const MIN_ANSWER_LENGTH = 180;
+
+const toolMatches = (entry: TurnFoldReplyEntry, pattern: RegExp): boolean => entry.kind === 'work' && entry.toolName !== undefined && pattern.test(entry.toolName);
 
 const INTERIM_NARRATION_START_RE =
   /^(?:now )?(?:let me|i(?:['’]ll| will| am|['’]m) (?:now |going to )?(?:check|read|look|inspect|run|search|edit|update|fix|test|verify|start|open|create|write|build|investigate|fetch|pull|push|commit|wait|watch|review|compare|trace|find|grep|scan|query|continue|proceed|try|clean|kill|stop)|i(?:['’]m| am) (?:now |still |currently )?(?:checking|reading|looking|inspecting|running|searching|editing|updating|fixing|testing|verifying|starting|opening|creating|writing|building|investigating|fetching|pulling|pushing|committing|waiting|watching|reviewing|comparing|tracing|finding|grepping|scanning|querying|continuing|proceeding|trying|cleaning|killing|stopping))\b/i;
@@ -67,7 +73,13 @@ export function selectRetainedTurnFoldAssistantIds(entries: ReadonlyArray<TurnFo
   if (terminal?.kind !== 'assistant') return retained;
   const terminalText = terminal.text.trim();
   if (!isThinReply(terminalText)) return retained;
-  const reply = replyBefore(entries, terminalIndex, (skipped) => skipped.kind === 'assistant' && skipped.text.trim().length < MIN_ANSWER_LENGTH);
+  let housekeepingTools = 0;
+  const reply = replyBefore(entries, terminalIndex, (skipped) => {
+    if (skipped.kind === 'assistant') return skipped.text.trim().length < MIN_ANSWER_LENGTH;
+    if (!toolMatches(skipped, HOUSEKEEPING_TOOL_RE)) return false;
+    housekeepingTools += 1;
+    return housekeepingTools <= MAX_HOUSEKEEPING_TOOLS;
+  });
   if (reply === null) return retained;
   const text = reply.text.trim();
   if (text.length >= terminalText.length * 1.5 && !isShortInterimNarration(text)) retained.add(reply.id);
