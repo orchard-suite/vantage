@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.26.0](https://github.com/orchard-suite/vantage/compare/v5.25.2...v5.26.0) (2026-12-07)
+
+### Features
+
+* **vantage:** say who is on the other end of a card ([d078147](https://github.com/orchard-suite/vantage/commit/d07814701266d35c87a8e8b0d7c7e6e66a1cb7d5))
+
 ## [5.25.2](https://github.com/orchard-suite/vantage/compare/v5.25.1...v5.25.2) (2026-12-07)
 
 ### Bug Fixes
