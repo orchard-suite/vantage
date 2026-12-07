@@ -9,12 +9,13 @@ import { insights } from '../insights/queue.ts';
 import { eventKeys } from './event-keys.ts';
 import { agentActs } from './agent-acts.ts';
 import { eventTallies } from './event-tallies.ts';
+import { actorEvents } from './actor-events.ts';
 import type { Meter } from '@opentelemetry/api';
 import type { Db } from '../db/db.ts';
 import { hubMeter } from '../metrics.ts';
 import { lags, type Model } from './model.ts';
 
-export const MODELS: readonly Model[] = [teller, kindCounts, desks, insights, eventKeys, agentActs, eventTallies];
+export const MODELS: readonly Model[] = [teller, kindCounts, desks, insights, eventKeys, agentActs, eventTallies, actorEvents];
 
 /** Reports each model's lag behind the feed, and the Desks that wait to be built, read at each export. */
 export function observeModels(db: Db, meter: Meter = hubMeter()): void {

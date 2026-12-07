@@ -198,6 +198,12 @@ export const DESK_CSS = `
 .dj-by,.dj-n{color:var(--muted)}
 .dj-acts{display:flex;gap:6px}
 .dj-seen{align-self:flex-start}
+.df-parts{position:sticky;top:-18px;z-index:1;align-self:stretch;background:var(--sunken)}.df-parts>button{flex:1 1 0}
+.df-sum{display:flex;align-items:center;gap:8px;margin:0;color:var(--muted);font-size:var(--fs-s)}.df-sum .link{margin-left:auto}
+.dj-pics{display:flex;gap:6px;flex-wrap:wrap}.dj-pics img{display:block;width:72px;height:54px;object-fit:cover;border:1px solid var(--line);border-radius:var(--r-s)}
+.dj-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.dj-filters .field{min-width:0}
+.dj-act.fresh{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent-soft)}
+.df-jump{display:none}
 @container main (max-width:1279px){.desk{grid-template-columns:minmax(300px,380px) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,auto);grid-template-areas:"q s" "f s"}.df{max-height:42dvh;border-left:0;border-right:1px solid var(--line);border-top:1px solid var(--line)}}
 @container main (max-width:899px){
 .main:has(>.wrap>.desk){height:auto}
@@ -215,6 +221,8 @@ export const DESK_CSS = `
 .dq-row{padding:12px}
 .sg-stats{grid-template-columns:minmax(0,1fr)}.sg-stat+.sg-stat{box-shadow:inset 0 1px 0 var(--line)}
 .df{order:6;max-height:none;overflow:visible;border:0;margin-top:18px;background:none;padding:12px 16px 24px}
+.df-jump{display:flex;order:1;gap:6px;padding:0 16px 8px;overflow-x:auto}.df-jump .btn{min-height:44px;flex:1 0 auto}.df-jump [aria-pressed="true"]{color:var(--ink);border-color:var(--line)}
+.df-parts{position:static}.dj-filters{grid-template-columns:minmax(0,1fr)}
 .stage{min-height:0;border:1px solid var(--line);border-radius:var(--r-xl);padding:16px;background:var(--raise);gap:14px}
 .sg-key{margin-left:0;order:2;flex-basis:auto;padding:0;border:0}
 .stage .sg-why{padding:12px}

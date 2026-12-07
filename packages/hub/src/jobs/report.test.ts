@@ -4,7 +4,7 @@ import { seeded } from './fixture.ts';
 import { makeRule } from './rules.ts';
 import { liveInstalls } from './install.ts';
 import { switchInstall } from './install-write.ts';
-import { runsSince } from '../desk/acts.ts';
+import { recentRuns } from '../desk/acts.ts';
 
 const REPORT = { summary: 'Moved one passage.', review: ['the pay paragraph'], left: [], files: [{ name: 'notes.txt', text: 'a ``` fence inside' }] };
 
@@ -47,7 +47,7 @@ describe("a fenced job's run report", () => {
     // A second hand-in keeps the first.
     expect((await hand(as(bob, 'run-1', fenced.id), 'run-1')).body['url']).toBe(url);
 
-    const runs = await runsSince(t.ctx, bob.principal);
+    const runs = await recentRuns(t.ctx, bob.principal, 14, 20);
     expect(runs.find((r) => r.run === 'run-1')?.report).toBe(new URL(url).pathname);
     expect(runs.find((r) => r.run === 'run-2')?.report).toBeNull();
   });

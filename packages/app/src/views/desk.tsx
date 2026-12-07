@@ -1,7 +1,7 @@
 /**
  * The Desk, the hub's home (VAN-5017, VAN-5024): the queue of what waits on
  * the reader by what they must do, heaviest first; the open row's stage;
- * and the Floor of their agents at work, under their jobs. A row opens its
+ * and the side panel: what shipped, their agents at work, and a timeline. A row opens its
  * stage in place and keeps the address, so a reload or a shared link opens
  * the same row. When an act goes through, its row leaves and the next one
  * opens. j and k step through the rows.
@@ -11,20 +11,16 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { DeskRow } from '../../../hub/src/desk/queue.ts';
 import { LANES, LANE_WORD, type Lane } from '../../../hub/src/desk/words.ts';
-import { AskButton } from './desk-stage-ends.tsx';
-import { HINT, deskHref, detailOf, foldAt, lookOf, rowsOf, stateWord, withoutRows, type DeskModel, type DeskTab, type JobAct, type JobRun } from '../../../hub/src/web/desk-model.ts';
+import { HINT, deskHref, detailOf, foldAt, lookOf, rowsOf, withoutRows, type DeskModel, type DeskTab } from '../../../hub/src/web/desk-model.ts';
 import { plural } from '../../../hub/src/web/library-model.ts';
-import { money, spendOf } from '../../../hub/src/floor/words.ts';
-import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { navigate } from '../lib/router.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
-import { RAIL } from '../frame/rail.tsx';
 import { Ago, AskerLine, DeskGlyph, WhyTokens } from './desk-marks.tsx';
 import { DeskStage, SaidLine, type Said } from './desk-stage.tsx';
 import { typing } from '../lib/keys.ts';
-import { FloorCard } from './floor-card.tsx';
+import { DeskSide, firstPart, SideJump, type SidePart } from './desk-side.tsx';
 
 /** One row: its mark, what it asks, how long it waited, its key and state, who asked, and why it sits here. */
 function Row({ r, tab, open }: { readonly r: DeskRow; readonly tab: DeskTab; readonly open: string | undefined }) {
@@ -224,158 +220,6 @@ function Queue({ m }: { readonly m: DeskModel }) {
   );
 }
 
-/** A button that posts once, then reads the page again; it says why when it fails. */
-function PostButton({ api, label, className }: { readonly api: string; readonly label: string; readonly className: string }) {
-  const { refresh, say } = useActs();
-  const [busy, setBusy] = useState(false);
-  return (
-    <button
-      type="button"
-      className={className}
-      disabled={busy}
-      onClick={() => {
-        setBusy(true);
-        send('POST', api, {})
-          .then(() => refresh())
-          .catch((e: Error) => say(e.message || 'That did not work.'))
-          .finally(() => setBusy(false));
-      }}
-    >
-      {label}
-    </button>
-  );
-}
-
-function RunRow({ r }: { readonly r: JobRun }) {
-  const s = stateWord(r.state);
-  return (
-    <li className="dj-run">
-      <span className="dj-top">
-        {r.open ? (
-          <a className="link" href={r.open}>
-            <b>{r.template}</b>
-          </a>
-        ) : (
-          <b>{r.template}</b>
-        )}
-        <span className={`pill${s.tone ? ` ${s.tone}` : ''}`}>{s.word}</span>
-        <Ago at={r.at} />
-      </span>
-      {r.made.length || r.moved || r.report ? (
-        <span className="dj-made">
-          {r.made.map((x) => (
-            <a key={x.href} className="link" href={x.href}>
-              {x.title}
-            </a>
-          ))}
-          {r.moved ? <span className="dj-n">{`${r.moved} ${r.moved === 1 ? 'move' : 'moves'}`}</span> : null}
-          {r.report ? (
-            <a className="link" href={r.report}>
-              Report
-            </a>
-          ) : null}
-        </span>
-      ) : null}
-      <span className="dj-acts">
-        <AskButton about={{ run: r.run }} small />
-      </span>
-    </li>
-  );
-}
-
-function ActRow({ a }: { readonly a: JobAct }) {
-  const api = `/api/v1/desk/acts/${encodeURIComponent(a.id)}`;
-  return (
-    <li className="dj-act">
-      <span className="dj-top">
-        <a className="link" href={a.href}>
-          {a.title}
-        </a>
-        <Ago at={a.at} />
-      </span>
-      <span className="dj-by">{a.template}</span>
-      <span className="dj-acts">
-        {a.undo ? <PostButton api={`${api}/undo`} label="Undo" className="btn sm" /> : null}
-        <PostButton api={`${api}/dismiss`} label="Dismiss" className="btn sm ghost" />
-      </span>
-    </li>
-  );
-}
-
-/** What jobs did for the reader (VAN-5022); nothing at all when there is nothing to show. */
-function Jobs({ j }: { readonly j: DeskModel['jobs'] }) {
-  if (!j.runs.length && !j.acts.length) return null;
-  return (
-    <section className="dj" aria-labelledby="dj-h">
-      <header className="df-head">
-        <Icon name="clock" size={16} />
-        <h2 id="dj-h">Your jobs</h2>
-      </header>
-      {j.acts.length ? (
-        <>
-          <h3 className="df-sub">Done for you</h3>
-          <ul className="dj-list">
-            {j.acts.map((a) => (
-              <ActRow key={a.id} a={a} />
-            ))}
-          </ul>
-        </>
-      ) : null}
-      {j.runs.length ? (
-        <>
-          <h3 className="df-sub">Runs since you last looked</h3>
-          <ul className="dj-list">
-            {j.runs.map((r) => (
-              <RunRow key={r.run} r={r} />
-            ))}
-          </ul>
-          <PostButton api="/api/v1/desk/look" label="Mark seen" className="btn sm ghost dj-seen" />
-        </>
-      ) : null}
-    </section>
-  );
-}
-
-/** The Floor column: the reader's agents at work now, then the ones that stopped before they finished. */
-function Floor({ m }: { readonly m: DeskModel }) {
-  const f = m.floor;
-  const spend = spendOf([...f.working, ...f.stopped])
-    .map((x) => money(x.amount, x.currency))
-    .join(', ');
-  return (
-    <aside className="df" aria-label="Floor">
-      <Jobs j={m.jobs} />
-      <header className="df-head">
-        <Icon name="floor" size={16} />
-        <h2>Floor</h2>
-        <span>{f.working.length ? `${f.working.length} at work` : 'nobody at work'}</span>
-        {spend ? <span className="df-spend">{spend}</span> : null}
-        <a className="link" href={RAIL.floor}>
-          All runs
-        </a>
-      </header>
-      {f.working.length ? (
-        <div className="fcards">
-          {f.working.map((r) => (
-            <FloorCard key={r.id} r={r} reader={m.reader} />
-          ))}
-        </div>
-      ) : null}
-      {f.stopped.length ? (
-        <>
-          <h3 className="df-sub">Stopped before it finished</h3>
-          <div className="fcards">
-            {f.stopped.map((r) => (
-              <FloorCard key={r.id} r={r} reader={m.reader} />
-            ))}
-          </div>
-        </>
-      ) : null}
-      {!f.working.length && !f.stopped.length ? <p className="df-none">No agents are working. Open an item and hand it to an agent.</p> : null}
-    </aside>
-  );
-}
-
 const GONE_KEY = ['desk', 'gone'] as const;
 
 /**
@@ -419,6 +263,7 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
 
   // The row that went through leaves; the one after it opens, or the one before when it was last.
   const [said, setSaid] = useState<Said | null>(null);
+  const [part, setPart] = useState<SidePart>(() => firstPart(view));
   const done = (what: Said): void => {
     setSaid(what);
     const i = list.findIndex((r) => r.id === m.open);
@@ -434,8 +279,9 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
         {said ? <SaidLine said={said} onClose={() => setSaid(null)} /> : null}
         <DeskStage at={m.stage} onDone={done} />
       </div>
+      <SideJump part={part} onPart={setPart} />
       <Queue m={m} />
-      <Floor m={m} />
+      <DeskSide m={m} part={part} onPart={setPart} />
     </div>
   );
 }
