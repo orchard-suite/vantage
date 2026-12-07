@@ -36,6 +36,7 @@ export const TriggerSchema = z.discriminatedUnion('on', [
   z.object({ on: z.literal('item'), events: z.array(z.enum(JOB_EVENTS as [string, ...string[]])).min(1).optional(), kinds: z.array(z.string().min(1).max(20)).max(20).optional() }).strict(),
   z.object({ on: z.literal('schedule'), cron: z.string().min(1) }).strict(),
   z.object({ on: z.literal('stale') }).strict(),
+  z.object({ on: z.literal('released') }).strict(),
 ]);
 
 export const SettingsSchema = z
@@ -87,6 +88,10 @@ export function triggerOf(t: z.output<typeof TriggerSchema> | undefined, templat
   }
   if (t.on === 'stale') {
     if (mode !== 'workspace') throw badRequest("stale work starts only a workspace job: a change is judged once for the workspace, never once for each person");
+    return t;
+  }
+  if (t.on === 'released') {
+    if (mode !== 'workspace') throw badRequest('released work starts only a workspace job: shipped work is closed once for the workspace, never once for each person');
     return t;
   }
   if (t.on === 'schedule') {

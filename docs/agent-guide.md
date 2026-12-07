@@ -2701,10 +2701,11 @@ the item that replaced it.
   before its approval is not stale), `SW#quiet` (open with no event for
   the kind's `stale_days`, for a kind that sets them), and
   `SW#blocked` (open, with a waits-on link to an item not done or
-  parked, or a ticket not closed), and `SW#orphan` (under way in a
-  state proof alone never moves on, nobody holds or claims it, a
-  release carries every commit that names it, and nothing names whose
-  turn it is: no open line of its Done when, no item it waits on, no
+  parked, or a ticket not closed), `SW#released` (under way in a
+  state proof alone never moves on, nobody holds or claims it, and a
+  release carries every commit that names it: shipped, and nobody
+  closed it, VAN-3129), and `SW#orphan` (released, and nothing names
+  whose turn it is: no open line of its Done when, no item it waits on, no
   question waiting, VAN-3129; `unreported`, its old name, reads the same
   set), and
   `SW#unproven` (done on a person's word, in a state proof moves on to
@@ -3014,7 +3015,7 @@ them makes alternatives, and parentheses group them:
 | `under` | an item's key: the item and every item below it, at any depth, in any workspace you may read (VAN-5011) |
 | `link` | a relation (`waits-on`, `toward`, `decision`, `relates`, ...), with `=target` for one target: `link: waits-on=SW-12` |
 | `due` | `soon` or `overdue` |
-| `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `quiet`, `blocked`, `orphan` (or its old name `unreported`), `unproven`, or `freed`; or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
+| `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `quiet`, `blocked`, `released`, `orphan` (or its old name `unreported`), `unproven`, or `freed`; or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
 | `created`, `updated`, `moved` | a day, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
 | `forecast` | the 85% forecast, as a date clause; `none` for open work with no forecast |
 | `saved` | a saved query, read in place |
@@ -4097,6 +4098,13 @@ never fires a run (ORC-4007):
   for that version. Its trigger names `change`, `version`, `items`, and
   `read`. Turning it on judges what is stale there now
   (guide#the-recheck-job).
+- `{"on": "released"}`, for a workspace job: when work in the workspace
+  ships and nobody closed it (`is: released`, VAN-3129), 30 seconds
+  after the write that made it, once with every item it has not handed
+  the install before. An item comes again only with a new release, or
+  when it becomes an orphan; the run's own ticks never fire it. Its
+  trigger names `items` (each `key`, `release`, and `orphan`) and `read`
+  (guide#the-close-shipped-job).
 
 What a run reads (VAN-3115): a job that reads its workspace reads it as
 a feed, from a cursor of its own, so it never guesses what it has not
@@ -4687,76 +4695,76 @@ An HTTP write sends an `Idempotency-Key` header.
 
 ### The close-shipped job
 
-The close-shipped job is a workspace job (guide#jobs) that checks
-shipped work nobody reported done (VAN-3118). It finds the workspace's
-orphans (`is: orphan`: in progress, nobody holds them, a release
-carries every commit that names them, and nothing names whose turn it
-is), judges each one's Done
-when against what the hub holds, and files one proposal for each owner
-with a `report` change for each item it finds done. An estate's runtime
-runs it from a short template that points here, so this topic is the
-job's whole instruction. It acts as its template's own agent, in its
-install's workspace alone. Run now runs it at once; a trigger runs it
-again only when something changed.
+The close-shipped job is a workspace job (guide#jobs) that closes
+shipped work nobody closed (VAN-3118, VAN-3129). It runs on
+`{"on": "released"}`: when a release carries an item's last commit with
+lines of its Done when still open, and when an item becomes an orphan
+(nothing names its turn), within a minute. It ticks each line the hub
+holds evidence for, so the hub finishes the item when every line is
+met, and says what would show each line it leaves open. An estate's
+runtime runs it from a short template that points here, so this topic
+is the job's whole instruction. It acts as its template's own agent, in
+its install's workspace alone. Run now runs it at once.
 
 **What it does:**
 
-1. List the work: `?is: orphan`. A long list comes in pages. Work a
-   page at a time and stop at your budget: what you leave stays on its
-   owner's Desk, and nothing is lost.
-2. For each item, read its card (`SW-12`), its criteria (`SW-12#criteria`),
-   its runs (`SW-12#runs`), its notes (`SW-12#notes`), and its links
-   (`SW-12#links`). The card's `proof:` line says what proof it names and
-   whether a release carries it.
-3. Judge each line of its Done when. A line is met when something the
-   hub holds shows it: a ticked criterion with its evidence, a run's
-   evidence for that line, a note with a link that shows it, a proof
-   item that is done, or the release for a line that only asks for the
-   change to ship. A line that asks for something only a live system or
-   a portal shows is not met by a commit; leave it open and say what a
-   person must look at. An item with no Done when is judged by its title
-   and body against its runs and commits.
-4. Sort the items into two lists, by owner (the card's `owner:`):
-   - **Done:** every line met. Its note says, in a sentence or two, what
-     shows each line, for a person on a phone. Its proof is what you
-     cite: item keys, and the item's own commits as
-     `commit:<host/owner/name>@<sha>` (a short hash is enough). A
-     commit the item does not hold is refused.
-   - **Not shown:** any line open. Say which line, and what is missing.
-5. For each owner with an item done, file one proposal in the kind whose
-   base is `proposal` (`GET /kinds`), owned by that owner: title
-   `Close <n> shipped items`, and a `body` whose text is a short
-   paragraph and then a fenced `proposal` block (three backticks and
-   the word `proposal`), whose reason names the items not shown and what
-   each lacks, and whose changes are one `report` per item done
-   (guide#delegations-and-proposals). The block lives in the body's text,
-   never as a key of its own.
-   An owner with nothing done gets no proposal.
-6. End with a summary: how many it checked, how many it proposed to
-   close, and each proposal's link.
+1. List the work: the fire's `items`, or `?is: released`. A long list
+   comes in pages. Work a page at a time and stop at your budget: what
+   you leave stays released, and nothing is lost.
+2. For each item, read its criteria (`SW-12#criteria`), its card
+   (`SW-12`), its runs (`SW-12#runs`), its notes (`SW-12#notes`), and its
+   links (`SW-12#links`). The card's `proof:` line says what proof it
+   names and whether a release carries it.
+3. Judge each open line against what the hub holds: a run's evidence
+   for that line, a note with a link that shows it, a proof item that is
+   done, or the item's own commit for a line that only asks for the
+   change to ship. A commit shows code shipped, not that a line is met.
+   A `(live)` line is met only by a check against the running system,
+   and a `(person)` line only by its person: leave those open.
+4. Tick each line you can show, with that evidence and nothing else:
+   `vantage_item {"actions":[{"item":"SW-12","tick":{"criterion":2,"check":"<the run or link that showed it>"}}]}`
+   (one of `commit`, `check`, or `note`). When every line is met and a
+   release carries every commit, the hub finishes it; you never move it.
+   Your ticks on an item are one act on its owner's Desk, which they
+   undo in one click.
+5. For each line you leave open, write one note on the item: which
+   line, and what would show it (the check to run, the page to look at,
+   or the person to ask).
+6. An orphan has no open line. If its Done when is all met but the hub
+   holds a release it cannot see, or it has no Done when, file one
+   proposal for each owner in the kind whose base is `proposal`
+   (`GET /kinds`), owned by that owner: title `Close <n> shipped items`,
+   and a `body` whose text is a short paragraph and then a fenced
+   `proposal` block (three backticks and the word `proposal`), whose
+   changes are one `report` per item its title, body, runs, and commits
+   show done, and whose reason names the rest and the Done when line
+   each should get (guide#delegations-and-proposals).
+7. End with a summary: how many it read, how many lines it ticked, how
+   many items finished, and each proposal's link.
 
 **Its rules.**
 
-- **It only proposes.** It never moves, claims, holds, or edits an item,
-  and never accepts a proposal, whatever the install's acts say. The
-  owner's acceptance is the close.
-- **Evidence only.** Each note names what shows the work done. A commit
-  shows that code shipped, not that a line is met.
+- **Evidence only.** Every tick and every note names what shows it.
+- **It never moves, claims, holds, or edits an item**, and never
+  accepts a proposal. Ticks and notes are its only writes on an item.
 - **One proposal per owner per run.** An open proposal of its own that
   already reports an item is left as it stands; that item is skipped.
 - **Small.** Read the list and each item's parts, and nothing else
   unless a link points to it.
 
 The install's meter counts its runs, their cost, and how many of its
-proposals people accepted and declined (`installs/<id>`).
+acts and proposals people undid, accepted, and declined
+(`installs/<id>`).
 
 **Its calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
 the run has:
 
 | Step | Hub's tools | HTTP |
 |---|---|---|
-| List the work | `vantage_outline ?is: orphan` | `GET /items?query=is%3A%20orphan` |
-| Read an item | `vantage_read SW-12`, `SW-12#criteria`, `#runs`, `#notes`, `#links` | `GET /text/read?address=SW-12` (or `SW-12%23criteria`) |
+| List the work | `vantage_outline ?is: released` | `GET /items?query=is%3A%20released` |
+| Read an item | `vantage_read SW-12#criteria`, `SW-12`, `#runs`, `#notes`, `#links` | `GET /text/read?address=SW-12%23criteria` |
+| Tick a line | `vantage_item` with `tick` | `POST /items/SW-12/ticks` `{"criterion": 2, "check": "..."}` |
+| Note what is left | `vantage_item` with `note` | `POST /items/SW-12/notes` `{"text": "..."}` |
 | Its own open proposals | `vantage_outline ?base: proposal state: open` | `GET /items?query=base%3A%20proposal%20state%3A%20open` |
 | The proposal kind | `vantage_outline` the workspace | `GET /kinds` |
 | File a proposal | `vantage_write` to the kind, with `owner:` | `PUT /items` `{"kind": "PROP", "title": "...", "owner": "<owner>", "body": "..."}` |

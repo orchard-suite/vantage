@@ -106,7 +106,7 @@ export interface WorkView {
   readonly remember?: ViewId;
 }
 
-const FACT_TONE: Record<Fact, WorkFact['tone']> = { blocked: 'bad', freed: 'ok', stale: 'bad', orphan: 'warn', unproven: 'ok', quiet: 'warn', backlog: '' };
+const FACT_TONE: Record<Fact, WorkFact['tone']> = { blocked: 'bad', freed: 'ok', stale: 'bad', released: 'warn', orphan: 'warn', unproven: 'ok', quiet: 'warn', backlog: '' };
 
 /** The facts the hub works out, each a chip that narrows the list to it, and the same in words for a phone. */
 function facts(ws: AccessibleWorkspace, m: WorkTabModel, view: ViewId | undefined): { chips: WorkFact[]; words: string } {

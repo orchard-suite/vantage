@@ -6,6 +6,9 @@
  * back only where the lifecycle draws the move and the gate lets the person
  * make it. Talk on the item (notes, files, the run's own record and claims)
  * stays as it was. Each item an undo touches takes a note naming the run.
+ * A tick opens its line again, and a move the hub made in the same write
+ * as one of the run's changes (the finish a last tick earned) goes back
+ * with it.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -60,6 +63,9 @@ function fields(d: EventData): string[] {
     case 'watched':
     case 'unwatched':
       return [`watch:${d.userId}`];
+    case 'ticked':
+    case 'unticked':
+      return [`tick:${d.text}`];
     case 'linked':
     case 'unlinked':
       return [`link:${d.rel}:${d.target}`];
@@ -131,6 +137,8 @@ function reversal(d: EventData, before: ItemState, def: KindDef, now: ItemState,
       return { type: 'scoped', scope: before.scope };
     case 'placed':
       return { type: 'placed', rank: before.rank };
+    case 'ticked':
+      return { type: 'unticked', text: d.text, note };
     case 'watched':
       return { type: 'unwatched', userId: d.userId };
     case 'unwatched':
@@ -158,15 +166,33 @@ interface Item {
   now: ItemState;
 }
 
+/** How far an undo reaches: one item of the run's alone, its ticks alone, and whether the caller's leave is already shown (the person's own act on their Desk). */
+export interface UndoScope {
+  readonly item?: string | undefined;
+  readonly ticks?: boolean | undefined;
+  readonly vouched?: boolean | undefined;
+}
+
 /** What undoing the run would do, change by change, newest first. `picked` names positions to undo even where someone changed the field since. */
-export async function undoPlan(ctx: AppContext, p: Principal, run: string, picked?: readonly number[]): Promise<{ changes: UndoChange[]; items: Map<string, Item>; more: number }> {
-  await mayUndo(ctx, p, run);
-  const rows = await ctx.db.query<{ position: string; item_id: string; key: string; data: EventData }>(
-    `select e.position, e.item_id, i.key, e.data from ${keyed('$1', "'run:' || $2::text")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id
-      where not exists (select 1 from undone_events u where u.event_id = e.id) order by e.position desc limit ${UNDO_MAX + 1}`,
-    [p.orgId, run],
+export async function undoPlan(ctx: AppContext, p: Principal, run: string, picked?: readonly number[], scope: UndoScope = {}): Promise<{ changes: UndoChange[]; items: Map<string, Item>; more: number }> {
+  if (!scope.vouched) await mayUndo(ctx, p, run);
+  const own = await ctx.db.query<{ position: string; item_id: string; key: string; data: EventData; at: Date }>(
+    `select e.position, e.item_id, i.key, e.data, e.at from ${keyed('$1', "'run:' || $2::text")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id
+      where ($3::text is null or e.item_id = $3) and (not $4::boolean or e.type = 'ticked') and not exists (select 1 from undone_events u where u.event_id = e.id) order by e.position desc limit ${UNDO_MAX + 1}`,
+    [p.orgId, run, scope.item ?? null, scope.ticks === true],
   );
-  const more = Math.max(0, rows.length - UNDO_MAX);
+  // The hub's moves in the same write as one of the run's changes: an event's time is its transaction's.
+  const ticks = own.filter((r) => r.data.type === 'ticked');
+  const hub = ticks.length
+    ? await ctx.db.query<{ position: string; item_id: string; key: string; data: EventData; at: Date }>(
+        `select e.position, e.item_id, i.key, e.data, e.at from item_events e join items i on i.id = e.item_id
+          where e.item_id = any($1::text[]) and e.at = any($2::timestamptz[]) and e.actor_kind = 'system' and e.type = 'moved' and not exists (select 1 from undone_events u where u.event_id = e.id)`,
+        [[...new Set(ticks.map((r) => r.item_id))], ticks.map((r) => r.at)],
+      )
+    : [];
+  const rows = [...own, ...hub].sort((a, b) => Number(b.position) - Number(a.position));
+  const planned = new Set(rows.map((r) => Number(r.position)));
+  const more = Math.max(0, own.length - UNDO_MAX);
   const items = new Map<string, Item>();
   const logs = new Map<string, Awaited<ReturnType<typeof logOf>>>();
   const runs = new Map<number, string | null>();
@@ -179,7 +205,7 @@ export async function undoPlan(ctx: AppContext, p: Principal, run: string, picke
       const found = await findItem(ctx, p, r.key);
       items.set(r.item_id, { found, members: await membersOf(ctx.db, p.orgId, found.kind.definition), now: found.item });
       logs.set(r.item_id, await logOf(ctx.db, r.item_id));
-      for (const e of await ctx.db.query<{ position: string; run: string | null }>('select position, run from item_events where item_id = $1', [r.item_id])) runs.set(Number(e.position), e.run);
+      for (const e of await ctx.db.query<{ position: string; run: string | null }>('select position, run from item_events where item_id = $1', [r.item_id])) runs.set(Number(e.position), planned.has(Number(e.position)) ? run : e.run);
     }
     const it = items.get(r.item_id)!;
     const log = logs.get(r.item_id)!;
@@ -231,11 +257,11 @@ export function planLines(run: string, changes: readonly UndoChange[], more: num
  * reversal its own event, a note on each item touched, and the undone
  * events kept so a second undo leaves them alone.
  */
-export async function undoRun(ctx: AppContext, p: Principal, run: string, opts: { readonly positions?: readonly number[] | undefined; readonly preview?: boolean | undefined }, key: string | undefined): Promise<WriteAnswer> {
+export async function undoRun(ctx: AppContext, p: Principal, run: string, opts: { readonly positions?: readonly number[] | undefined; readonly preview?: boolean | undefined } & UndoScope, key: string | undefined): Promise<WriteAnswer> {
   if (!/^[\w.:-]{1,100}$/.test(run)) throw badRequest(`${run} is not a run id; vantage_read runs/~ lists runs`);
   const again = await repeat(ctx, p, key);
   if (again) return again;
-  const plan = await undoPlan(ctx, p, run, opts.positions);
+  const plan = await undoPlan(ctx, p, run, opts.positions, opts);
   const chosen = plan.changes.filter((c) => c.reverse && (!opts.positions?.length || opts.positions.includes(c.position)));
   const lines = planLines(run, opts.positions?.length ? plan.changes.filter((c) => opts.positions!.includes(c.position)) : plan.changes, plan.more, !opts.preview);
   if (opts.preview || !chosen.length) return { status: 'unchanged', line: opts.preview ? lines.join('\n') : `nothing to undo in run ${run}${lines.length > 1 ? `\n${lines.slice(1).join('\n')}` : ''}`, key: '' };
@@ -245,7 +271,7 @@ export async function undoRun(ctx: AppContext, p: Principal, run: string, opts: 
     const it = [...plan.items.values()].find((i) => i.found.item.kindId === s.kindId)!;
     return namedBy(it.found.kind.definition, s, it.members);
   };
-  const ids = await ctx.db.query<{ position: string; id: string }>('select position, id from item_events where org_id = $1 and run = $2 and position = any($3::bigint[])', [p.orgId, run, chosen.map((c) => c.position)]);
+  const ids = await ctx.db.query<{ position: string; id: string }>('select position, id from item_events where org_id = $1 and position = any($2::bigint[])', [p.orgId, chosen.map((c) => c.position)]);
   const idAt = new Map(ids.map((r) => [Number(r.position), r.id]));
   return commit({ ctx, p, key }, undefined, async (tx) => {
     const events: Pending[] = chosen.map((c) => ({ id: byKey.get(c.key)!.found.item.id, data: c.reverse! }));

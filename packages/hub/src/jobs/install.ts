@@ -46,6 +46,8 @@ export type JobTrigger =
   | { readonly on: 'times'; readonly each: boolean }
   /** Approved work in the install's workspace left stale by a change: once for each change, at the version it has now (VAN-3111). Workspace jobs only. */
   | { readonly on: 'stale' }
+  /** Work in the workspace released with nobody closing it (VAN-3129): once for each item at each release, and again when it becomes an orphan. */
+  | { readonly on: 'released' }
   /** Nothing fires it: a live template's tools are called in Sprout, by a person who is there (ORC-0063). */
   | { readonly on: 'live' };
 

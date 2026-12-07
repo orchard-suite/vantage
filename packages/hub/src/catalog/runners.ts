@@ -21,6 +21,7 @@ const kept = (fields: Record<string, unknown>): Record<string, unknown> => Objec
 function jobTrigger(t: JobTrigger): string {
   if (t.on === 'live') return "nothing: Sprout calls its tools";
   if (t.on === 'stale') return 'stale work, once for each change';
+  if (t.on === 'released') return 'released work nobody closed, once for each release';
   if (t.on === 'journal') return 'a journal day saved';
   if (t.on === 'schedule') return `schedule ${t.cron}`;
   if (t.on === 'times') return t.each ? 'each time its person picked' : 'the times its person picked, when something changed';
