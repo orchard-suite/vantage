@@ -83,18 +83,18 @@ export type DeskParts = Omit<DeskInput, 'mine' | 'names'>;
 /** What the reader's Desk is folded from, with the work it reads. With elsewhere false, only what the hub holds. */
 export async function deskParts(ctx: AppContext, p: Principal, opts: { readonly elsewhere?: boolean } = {}): Promise<{ parts: DeskParts; mine: Mine }> {
   const m = await mine(ctx, p, undefined, opts);
-  const [{ proposals, insights }, mentions, unreported, unproven, freed, gates] = await Promise.all([
+  const [{ proposals, insights }, mentions, orphan, unproven, freed, gates] = await Promise.all([
     formKeys(ctx, p.orgId, m.waiting.rows.map((r) => r.key)),
     unansweredMentions(ctx, p),
-    find(ctx, p, { owner: 'me', fact: 'unreported', limit: CHECK_PAGE }),
+    find(ctx, p, { owner: 'me', fact: 'orphan', limit: CHECK_PAGE }),
     find(ctx, p, { owner: 'me', fact: 'unproven', limit: CHECK_PAGE }),
     find(ctx, p, { owner: 'me', fact: 'freed', limit: CHECK_PAGE }),
     waitingGates(ctx, p),
   ]);
   const asking = m.waiting.rows.filter((r) => (m.waiting.why[r.key] ?? []).includes('answer its question'));
-  const keys = [...new Set([...m.waiting.rows, ...unreported.rows, ...unproven.rows, ...freed.rows, ...m.stopped.rows, ...m.due.rows, ...m.waiting.stale.map((g) => g.first)].map((r) => r.key))];
+  const keys = [...new Set([...m.waiting.rows, ...orphan.rows, ...unproven.rows, ...freed.rows, ...m.stopped.rows, ...m.due.rows, ...m.waiting.stale.map((g) => g.first)].map((r) => r.key))];
   const [weights, questions] = await Promise.all([weighRows(ctx, p, keys, m.waiting.records.rows.map((r) => r.id)), questionsOf(ctx, p.orgId, asking)]);
-  return { parts: { proposals, insights, mentions, unreported: unreported.rows, unproven: unproven.rows, freed: freed.rows, weights, questions, gates }, mine: m };
+  return { parts: { proposals, insights, mentions, orphan: orphan.rows, unproven: unproven.rows, freed: freed.rows, weights, questions, gates }, mine: m };
 }
 
 /** The reader's Desk read from its sources, with the work it was folded from for the Floor column. With elsewhere false, only the rows the hub holds. */

@@ -57,7 +57,9 @@ export async function programThing(ctx: AppContext, p: Principal, id: string): P
 export const isProgramPart = (part: string): part is ProgramPart => (PROGRAM_PARTS as readonly string[]).includes(part);
 
 /** One part of a program whole, or the change since the caller's bookmark. */
-export async function programPartText(ctx: AppContext, p: Principal, id: string, part: string): Promise<string> {
+export async function programPartText(ctx: AppContext, p: Principal, id: string, asked: string): Promise<string> {
+  // `unreported` is the old name of the orphan part (VAN-3129).
+  const part = asked === 'unreported' ? 'orphan' : asked;
   if (!isProgramPart(part)) throw badRequest(`a program's parts are ${PROGRAM_PARTS.map((x) => `#${x}`).join(', ')}`);
   if (part === 'since') {
     if (!(await scopesState(ctx, p)).scopes.some((s) => s.id === id)) throw new HttpError(404, `no scope ${id}; vantage_outline scopes lists them`);

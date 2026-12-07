@@ -256,9 +256,10 @@ work, and open insights below, and names the read for each part.
 - each `now` outcome's `#frontier`: what under it can be worked now,
   what waits and on what, and the parts not shaped yet; an outcome
   whose frontier is empty and not done is stuck;
-- `#unreported` items on each level: their commits all shipped, but
-  nobody reported them done, so no release will move them; each needs
-  its owner to report it done or say what is left;
+- `#orphan` items on each level: their commits all shipped, and
+  nothing names whose turn it is, so nothing will move them; each needs
+  its owner to report it done or write what is left as lines of its
+  Done when; and `#closing`, how long released work took to close;
 - open insights on the scope (`<insight kind>#open`), most severe first,
   and what each would change in the plan;
 - items with no decision where the level's rule needs one;

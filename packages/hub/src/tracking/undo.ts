@@ -126,7 +126,7 @@ function reversal(d: EventData, before: ItemState, def: KindDef, now: ItemState,
     case 'assigned':
       return { type: 'assigned', owner: before.owner };
     case 'delegated':
-      return { type: 'delegated', to: before.delegate };
+      return { type: 'delegated', to: before.delegate, ...(before.heldBack ? { held: true as const } : {}) };
     case 'scoped':
       return { type: 'scoped', scope: before.scope };
     case 'placed':

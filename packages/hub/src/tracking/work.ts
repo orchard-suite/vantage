@@ -6,7 +6,7 @@
  */
 import { accessibleWorkspaces } from '../authz.ts';
 import { isStale, movedLines, movedUnder, staleCard } from './footing-read.ts';
-import { unreportedHint } from './facts.ts';
+import { orphanHint } from './facts.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { runOf, type Principal } from '../auth/principal.ts';
@@ -135,7 +135,7 @@ export async function finish(ctx: AppContext, p: Principal, ref: string, input: 
     if (s.holders.includes(p.userId) || s.claim?.userId === p.userId) events.push({ id: s.id, data: { type: 'released', userId: p.userId, ...(s.claim?.userId === p.userId ? { how: 'finished' as const } : {}) } });
     return { events, line: `${s.key} run recorded${moved}, and released`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
-  return out.status === 'done' ? { ...out, line: `${out.line}${await unreportedHint(ctx.db, f.item.id, out.key)}` } : out;
+  return out.status === 'done' ? { ...out, line: `${out.line}${await orphanHint(ctx.db, f.item.id, out.key)}` } : out;
 }
 
 /** The most answers a question offers, and the longest one. */

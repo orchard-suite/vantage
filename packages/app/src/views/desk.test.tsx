@@ -164,9 +164,9 @@ describe('the stage', () => {
 
   test('a check asks its one question, shows what done means, and folds its proof', () => {
     const done = criteriaOf('## Done when\n\n- The cache warms on deploy.\n- Pages load in under a **second**.\n', [{ text: 'The cache warms on deploy.', evidence: { commit: 'abc1234' }, at: '2026-11-27T08:00:00Z' }]);
-    const s: StageView = { form: 'check', row: row('check:SW-5', { lane: 'check', form: 'unreported', title: 'Cache the prices' }), item: item({ done }), run: { summary: 'The cache is in.', proof: ['commit abc1234', 'https://ci.example/runs/88'] }, proof: ['commit abc1234'], acts: [] };
+    const s: StageView = { form: 'check', row: row('check:SW-5', { lane: 'check', form: 'orphan', title: 'Cache the prices' }), item: item({ done }), run: { summary: 'The cache is in.', proof: ['commit abc1234', 'https://ci.example/runs/88'] }, proof: ['commit abc1234'], acts: [] };
     const { container, getByText } = drawIn(<DeskView view={desk({}, s)} />);
-    expect(getByText('It shipped. Is it done?')).toBeTruthy();
+    expect(getByText('It shipped, and nobody has a turn. Is it done?')).toBeTruthy();
     expect(container.querySelector('.sg-card h3')?.textContent).toBe('Done when 1 of 2 met');
     expect([...container.querySelectorAll('.crit')].map((c) => c.querySelector('.crit-ev')?.textContent)).toEqual(['commit abc1234, 2026-11-27', 'open']);
     expect(container.querySelector('.sg-how summary')?.textContent).toBe('Proof2 links');

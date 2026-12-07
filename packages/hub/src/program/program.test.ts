@@ -11,6 +11,7 @@ import { outline } from '../text/outline.ts';
 import { parseAddress } from '../text/address.ts';
 import { write } from '../text/change.ts';
 import { PROGRAM_PARTS } from './card.ts';
+import { linkCommits } from '../tracking/commits.ts';
 import { worstFirst, type Health, type ProgramRow } from './rollup.ts';
 
 const KINDS = [
@@ -90,6 +91,16 @@ describe('the program read', () => {
     expect(one.back?.href).toBe('/program/shop');
     // A program with nothing under it has no programs part to read.
     expect(await text(t, a, 'program/search#programs')).toContain('search has no scopes under it');
+  });
+
+  test('the closing lag says how long released work took to close, by kind; #unreported reads the orphans', async () => {
+    const { t, a } = await seeded();
+    await put(t.ctx, a, { kind: 'PLAN', title: 'Prices answer from a cache', scope: 'checkout', body: '## Done when\n\n- Prices answer from the cache.\n' }, 'c1');
+    const released = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    const commit = { sha: 'a'.repeat(40), at: released, title: 'cache prices', files: [{ path: 'src/a.ts' }], work: ['PLAN-1'], meets: ['PLAN-1#1'], release: { tag: 'v1.0.0', at: released } };
+    await linkCommits(t.ctx, a.orgId, [{ repository: 'github.com/acme/shop', branch: 'main', head: commit.sha, commits: [commit] }], new Date().toISOString());
+    expect(await text(t, a, 'program/checkout#closing')).toContain('- PLAN: 1 item, 2 days in the middle, 2 at most');
+    expect(await text(t, a, 'program/checkout#unreported')).toContain('Orphans');
   });
 
   test('worst first orders by grade, then weight, then name', () => {

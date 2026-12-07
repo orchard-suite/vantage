@@ -20,7 +20,7 @@ import { kindByPrefix, type KindDef } from '../tracking/kinds.ts';
 import { horizonOf } from '../tracking/rank.ts';
 import { spanText } from '../tracking/dates.ts';
 import { dueText, readsDue, type DueFilter } from '../tracking/due.ts';
-import { factMeaning, factsOf, isFact, type Fact } from '../tracking/facts.ts';
+import { factMeaning, factNamed, factsOf, type Fact } from '../tracking/facts.ts';
 import { rollupText } from '../tracking/milestone.ts';
 import { goalText, isGoal } from '../tracking/goal.ts';
 import { proposalText } from '../tracking/proposal.ts';
@@ -139,7 +139,7 @@ function orderWords(def: KindDef): string {
 /** The parts of a kind's outline that list its items by their due date, for a kind that reads one. */
 const DUE_PARTS: Readonly<Record<string, DueFilter>> = { overdue: 'overdue', 'due-soon': 'soon' };
 
-/** A kind's outline: its states with live counts, its labels, how many are overdue and due soon, the facts the hub works out (VAN-3071), and its items as rows in the kind's order. A part names a state, a class, a fact (backlog, stale, quiet, blocked, unreported, unproven, freed), a label choice, or overdue or due-soon. */
+/** A kind's outline: its states with live counts, its labels, how many are overdue and due soon, the facts the hub works out (VAN-3071), and its items as rows in the kind's order. A part names a state, a class, a fact (backlog, stale, quiet, blocked, orphan, unproven, freed), a label choice, or overdue or due-soon. */
 export async function kindOutline(ctx: AppContext, p: Principal, prefix: string, part: string | undefined): Promise<string> {
   const { kind, counts } = await describeKind(ctx, p, prefix);
   const def = kind.definition;
@@ -153,11 +153,12 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
   const facts = factsOf(def);
   if (part !== undefined) {
     const cls = def.states.find((s) => s.class === part)?.class;
+    const named = factNamed(part);
     const choice = def.labels.find((l) => l.type === 'choice' && l.choices?.includes(part));
     if (goal && /^\d{4}$/.test(part)) filter.year = Number(part);
     else if (def.states.some((s) => s.id === part)) filter.state = part;
     else if (cls) filter.class = cls;
-    else if (isFact(part) && facts.includes(part)) filter.fact = part;
+    else if (named && facts.includes(named)) filter.fact = named;
     else if (choice) filter.labels = { [choice.name]: part };
     else if (dated && DUE_PARTS[part]) filter.due = DUE_PARTS[part];
     else throw badRequest(`${kind.prefix} has no state, class, fact, or label choice ${part}${goal ? ', and it is not a year' : ''}${dated ? ', and it is not overdue or due-soon' : ''}; its states: ${def.states.map((s) => s.id).join(', ')}; its facts: ${facts.join(', ')}${def.labels.some((l) => l.choices) ? `; its choices: ${def.labels.flatMap((l) => l.choices ?? []).join(', ')}` : ''}`);
@@ -202,6 +203,7 @@ export async function itemOutline(ctx: AppContext, p: Principal, key: string): P
     `${c.state} (${c.stateText}) since ${c.since}; asked by ${c.asker ?? 'nobody'}; owner ${c.owner ?? 'none'}; held by ${c.holders.join(', ') || 'nobody'}`,
     ...(c.delegated ? [`delegated ${c.delegated}`] : []),
     ...(c.claim ? [`working now: ${c.claim}`] : []),
+    ...(c.turn ? [`next turn: ${c.turn}`] : []),
     `moves open to you: ${c.moves.join('; ') || 'none'}`,
     ...(c.span ? [`span: ${spanText(c.span)}`] : []),
     ...(c.due ? [`due: ${dueText(c.due)}`] : []),

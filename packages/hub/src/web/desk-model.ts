@@ -80,7 +80,7 @@ export function lookOf(r: DeskRow): { readonly glyph: Glyph; readonly tone: Tone
       return { glyph: 'decide', tone: 'blue', word: r.what === 'revision' ? 'Revision' : r.what === 'move' ? 'Record move' : 'Proposed record' };
     case 'conflict':
       return { glyph: 'decide', tone: 'blue', word: 'Conflict' };
-    case 'unreported':
+    case 'orphan':
       return { glyph: 'review', tone: 'green', word: 'Shipped, not marked done' };
     case 'unproven':
       return { glyph: 'review', tone: 'green', word: 'Done, not proven' };

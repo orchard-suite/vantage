@@ -18,7 +18,7 @@ import type { Surface } from '../audit.ts';
 import { fold, parentOf, replay, type Discarded, type EventData, type ItemEvent, type ItemLink, type ItemState, type LabelValue, type LinkRel, type LiveRun, type Submitted } from './state.ts';
 import type { Grade } from './grade.ts';
 import type { Footing } from './footing.ts';
-import type { Tick } from './criteria.ts';
+import { criteriaOf, lineHow, type Tick } from './criteria.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { toOutbox } from '../events/outbox.ts';
 import { openWrite, VersionConflict } from './feed.ts';
@@ -89,6 +89,7 @@ interface ItemRow {
   readonly delegated_agent: string | null;
   readonly delegated_user: string | null;
   readonly delegated_by: string | null;
+  readonly held_back: boolean;
   readonly scope: string | null;
   readonly worked_by: string[];
   readonly worked_in: Record<string, string> | null;
@@ -173,6 +174,7 @@ function stateOf(row: ItemRow, links: ItemLink[]): ItemState {
     resume: row.resume_agent && row.resume_run && row.resume_until ? { agentId: row.resume_agent, run: row.resume_run, until: iso(row.resume_until) } : null,
     owner: row.owner_kind && row.owner_id ? { kind: row.owner_kind, id: row.owner_id } : null,
     delegate: row.delegated_by ? { agentId: row.delegated_agent, userId: row.delegated_user, by: row.delegated_by } : null,
+    heldBack: row.held_back,
     live: row.live ?? null,
     scope: row.scope,
     workedBy: row.worked_by ?? [],
@@ -362,6 +364,27 @@ export async function indexWorkspaceItems(db: Db, workspaceId: string, on: boole
   await db.query(`update item_rows set search = ${on ? searchSql('title', 'key', 'labels', 'body_id') : 'null'} where workspace_id = $1`, [workspaceId]);
 }
 
+/** How many lines of its Done when are open, and how many of those a commit or a check meets rather than a person (VAN-3129); none for an item with no body. */
+async function openLines(db: Db, s: Pick<ItemState, 'bodyId' | 'ticks'>): Promise<{ readonly all: number; readonly work: number }> {
+  if (!s.bodyId) return { all: 0, work: 0 };
+  const text = (await maybe<{ text: string }>(db, 'select text from item_bodies where id = $1', [s.bodyId]))?.text ?? '';
+  const open = criteriaOf(text, s.ticks).filter((c) => !c.tick);
+  return { all: open.length, work: open.filter((c) => lineHow(c.text).how !== 'person').length };
+}
+
+/**
+ * Counts the open lines of each item that has no count yet (VAN-3129): the
+ * items written before the hub kept them. Answers how many it counted.
+ */
+export async function backfillLines(db: Db): Promise<number> {
+  const rows = await db.query<{ id: string; body_id: string | null; ticks: ItemState['ticks'] }>('select id, body_id, ticks from item_rows where open_lines is null order by id');
+  for (const r of rows) {
+    const open = await openLines(db, { bodyId: r.body_id, ticks: r.ticks });
+    await db.query('update item_rows set open_lines = $2, open_work = $3 where id = $1 and open_lines is null', [r.id, open.all, open.work]);
+  }
+  return rows.length;
+}
+
 /**
  * Writes an item's row: a new one when `read` is undefined, otherwise over
  * the version (its count of events) the write read. A beat moves a live
@@ -369,13 +392,14 @@ export async function indexWorkspaceItems(db: Db, workspaceId: string, on: boole
  * later of its two ends.
  */
 async function writeState(tx: Db, s: ItemState, read: number | undefined): Promise<void> {
-  const values = [s.id, s.orgId, s.kindId, s.workspaceId, s.number, s.key, s.ref, s.title, s.state, s.class, s.askerId, JSON.stringify(s.holders), JSON.stringify(s.labels), s.revision, s.bodyId, parentOf(s), s.position, s.events, s.notes, s.files, s.stateSince, s.createdAt, s.updatedAt, s.claim?.userId ?? null, s.claim?.until ?? null, s.runs, s.rank, s.claim?.agentId ?? null, s.claim?.run ?? null, s.owner?.kind ?? null, s.owner?.id ?? null, s.delegate?.agentId ?? null, s.delegate?.userId ?? null, s.delegate?.by ?? null, s.scope, JSON.stringify(s.workedBy), JSON.stringify(s.watchers), s.began, s.attested, s.askerAgent, s.submitted ? JSON.stringify(s.submitted) : null, s.enteredFrom, JSON.stringify(s.workedIn), s.grade, s.resume?.agentId ?? null, s.resume?.run ?? null, s.resume?.until ?? null, s.live ? JSON.stringify(s.live) : null, s.discarded ? JSON.stringify(s.discarded) : null, s.footing ? JSON.stringify(s.footing) : null, JSON.stringify(s.ticks)];
+  const open = await openLines(tx, s);
+  const values = [s.id, s.orgId, s.kindId, s.workspaceId, s.number, s.key, s.ref, s.title, s.state, s.class, s.askerId, JSON.stringify(s.holders), JSON.stringify(s.labels), s.revision, s.bodyId, parentOf(s), s.position, s.events, s.notes, s.files, s.stateSince, s.createdAt, s.updatedAt, s.claim?.userId ?? null, s.claim?.until ?? null, s.runs, s.rank, s.claim?.agentId ?? null, s.claim?.run ?? null, s.owner?.kind ?? null, s.owner?.id ?? null, s.delegate?.agentId ?? null, s.delegate?.userId ?? null, s.delegate?.by ?? null, s.scope, JSON.stringify(s.workedBy), JSON.stringify(s.watchers), s.began, s.attested, s.askerAgent, s.submitted ? JSON.stringify(s.submitted) : null, s.enteredFrom, JSON.stringify(s.workedIn), s.grade, s.resume?.agentId ?? null, s.resume?.run ?? null, s.resume?.until ?? null, s.live ? JSON.stringify(s.live) : null, s.discarded ? JSON.stringify(s.discarded) : null, s.footing ? JSON.stringify(s.footing) : null, JSON.stringify(s.ticks), open.all, open.work, s.heldBack];
   const search = searchSql('$8', '$6', '$13::jsonb', '$15');
   if (read === undefined) {
-    await tx.query(`insert into item_rows (id, org_id, kind_id, workspace_id, number, key, ref, title, state, class, asker_id, holders, labels, revision, body_id, parent_id, position, events, notes, files, state_since, created_at, updated_at, claim_user, claim_until, runs, rank, claim_agent, claim_run, owner_kind, owner_id, delegated_agent, delegated_user, delegated_by, scope, worked_by, watchers, began, attested, asker_agent, submitted, entered_from, worked_in, grade, resume_agent, resume_run, resume_until, live, discarded, footing, ticks, search) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45, $46, $47, $48, $49, $50, $51, ${search})`, values);
+    await tx.query(`insert into item_rows (id, org_id, kind_id, workspace_id, number, key, ref, title, state, class, asker_id, holders, labels, revision, body_id, parent_id, position, events, notes, files, state_since, created_at, updated_at, claim_user, claim_until, runs, rank, claim_agent, claim_run, owner_kind, owner_id, delegated_agent, delegated_user, delegated_by, scope, worked_by, watchers, began, attested, asker_agent, submitted, entered_from, worked_in, grade, resume_agent, resume_run, resume_until, live, discarded, footing, ticks, open_lines, open_work, held_back, search) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45, $46, $47, $48, $49, $50, $51, $52, $53, $54, ${search})`, values);
   } else {
     const written = await tx.query(
-      `update item_rows set kind_id = $3, workspace_id = $4, number = $5, key = $6, ref = $7, title = $8, state = $9, class = $10, asker_id = $11, holders = $12, labels = $13, revision = $14, body_id = $15, parent_id = $16, position = $17, events = $18, notes = $19, files = $20, state_since = $21, created_at = $22, updated_at = $23, claim_user = $24, claim_until = case when claim_user is not distinct from $24 and coalesce(claim_run, 'user:' || claim_user) is not distinct from $29 then greatest(claim_until, $25::timestamptz) else $25 end, runs = $26, rank = $27, claim_agent = $28, claim_run = $29, owner_kind = $30, owner_id = $31, delegated_agent = $32, delegated_user = $33, delegated_by = $34, scope = $35, worked_by = $36, watchers = $37, began = $38, attested = $39, asker_agent = $40, submitted = $41, entered_from = $42, worked_in = $43, grade = $44, resume_agent = $45, resume_run = $46, resume_until = $47, live = $48, discarded = $49, footing = $50, ticks = $51, search = ${search} where id = $1 and org_id = $2 and events = $52 returning id`,
+      `update item_rows set kind_id = $3, workspace_id = $4, number = $5, key = $6, ref = $7, title = $8, state = $9, class = $10, asker_id = $11, holders = $12, labels = $13, revision = $14, body_id = $15, parent_id = $16, position = $17, events = $18, notes = $19, files = $20, state_since = $21, created_at = $22, updated_at = $23, claim_user = $24, claim_until = case when claim_user is not distinct from $24 and coalesce(claim_run, 'user:' || claim_user) is not distinct from $29 then greatest(claim_until, $25::timestamptz) else $25 end, runs = $26, rank = $27, claim_agent = $28, claim_run = $29, owner_kind = $30, owner_id = $31, delegated_agent = $32, delegated_user = $33, delegated_by = $34, scope = $35, worked_by = $36, watchers = $37, began = $38, attested = $39, asker_agent = $40, submitted = $41, entered_from = $42, worked_in = $43, grade = $44, resume_agent = $45, resume_run = $46, resume_until = $47, live = $48, discarded = $49, footing = $50, ticks = $51, open_lines = $52, open_work = $53, held_back = $54, search = ${search} where id = $1 and org_id = $2 and events = $55 returning id`,
       [...values, read],
     );
     if (!written.length) throw new VersionConflict(s.id);

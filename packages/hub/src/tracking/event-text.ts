@@ -128,7 +128,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'assigned':
       return d.owner ? 'gave it an owner' : 'left it with no owner';
     case 'delegated':
-      return d.to ? (d.to.agentId ? 'gave it to one agent' : "gave it to the owner's agents") : 'took it back from the agents';
+      return d.to ? (d.to.agentId ? 'gave it to one agent' : "gave it to the owner's agents") : d.held ? 'held it back from the agents' : 'took it back from the agents';
     case 'scoped':
       return d.scope ? `moved it to area ${d.scope}` : 'moved it back to its workspace';
     case 'timed':

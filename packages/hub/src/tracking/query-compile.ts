@@ -14,7 +14,7 @@ import { requireDecision } from '../decisions/read.ts';
 import { forecastOf } from '../forecast/plan.ts';
 import { findItem, type Reach } from './access.ts';
 import { DUE_FILTERS, type DueFilter } from './due.ts';
-import { FACTS, isFact } from './facts.ts';
+import { FACTS, factNamed } from './facts.ts';
 import { LINK_RELS, type LinkRel } from './state.ts';
 import { ITEM_RELS } from './links.ts';
 import { dateRange, parseQuery, type Clause, type ParsedQuery, type QueryBranch } from './query.ts';
@@ -122,8 +122,9 @@ async function clauseQuery(ctx: AppContext, p: Principal, reach: Reach, c: Claus
         return { discarded: true };
       }
       // A fact the hub works out (VAN-3071), never a stored field.
-      if (!isFact(v)) throw badRequest(`is: is ${FACTS.join(', ')}, or discarded`);
-      return { fact: v };
+      const fact = factNamed(v);
+      if (!fact) throw badRequest(`is: is ${FACTS.join(', ')}, or discarded`);
+      return { fact };
     case 'created':
     case 'updated':
     case 'moved':

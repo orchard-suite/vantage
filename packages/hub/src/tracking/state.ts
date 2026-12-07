@@ -47,6 +47,8 @@ export interface ItemState {
   readonly owner: Owner | null;
   /** Who the owner handed it to: the owner's agents, or one named agent. */
   readonly delegate: Delegation | null;
+  /** The owner held it back from their agents (VAN-3129): started work stays out of their queue until it is delegated again or has a new owner. */
+  readonly heldBack: boolean;
   /** The newest run a runtime reported on it (VAN-3065): working, or how it ended and what a person did about it. */
   readonly live: LiveRun | null;
   /** The scope it serves, from the scope tree; null serves its workspace's. */
@@ -300,7 +302,8 @@ export type EventData =
   /** An item took another in (VAN-0007): the other, by id and key, the links it carried over, and how many notes. */
   | { readonly type: 'merged'; readonly from: string; readonly key: string; readonly links: readonly ItemLink[]; readonly notes: number }
   | { readonly type: 'assigned'; readonly owner: Owner | null }
-  | { readonly type: 'delegated'; readonly to: Delegation | null }
+  /** `held` marks an owner holding it back from their agents (VAN-3129), not only taking a delegation back. */
+  | { readonly type: 'delegated'; readonly to: Delegation | null; readonly held?: true }
   | { readonly type: 'scoped'; readonly scope: string | null }
   /** A person's hours on the item for one day (VAN-3095): the newest for a person and day counts, and 0 takes it back. `line` is the charge line they picked when more than one fits. */
   | { readonly type: 'timed'; readonly userId: string; readonly day: string; readonly hours: number; readonly note?: string; readonly line?: string }
@@ -408,6 +411,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       resume: null,
       owner: d.owner ?? null,
       delegate: null,
+      heldBack: false,
       live: null,
       scope: d.scope ?? null,
       workedBy: [],
@@ -540,9 +544,9 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, links: [...before.links, ...add.filter((l, i) => !before.links.some((b) => b.rel === l.rel && b.target === l.target) && add.findIndex((x) => x.rel === l.rel && x.target === l.target) === i)] };
     }
     case 'assigned':
-      return { ...s, owner: d.owner };
+      return { ...s, owner: d.owner, heldBack: false };
     case 'delegated':
-      return { ...s, delegate: d.to };
+      return { ...s, delegate: d.to, heldBack: !d.to && d.held === true };
     case 'run-started':
       return { ...s, live: { run: d.run, runtime: d.runtime, agent: d.agent ?? null, stage: d.stage ?? null, lane: d.lane ?? null, round: d.round, trigger: d.trigger, startedAt: e.at, step: null, status: null, steps: 0, outcome: null, retry: null, endedAt: null, acted: null } };
     case 'run-stepped':

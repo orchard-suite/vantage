@@ -92,8 +92,10 @@ export interface ProgramFacts {
   readonly overruns: Page<ItemLine>;
   /** Outcomes spent past their budget or forecast to pass it, to a reader of numbers about people in their workspace (VAN-0007, VAN-3094). */
   readonly budgets: Page<ItemLine>;
-  /** Shipped work nobody reported done, which no release will move (VAN-3071). */
-  readonly unreported: Page<ItemLine>;
+  /** Shipped work with no next turn, which nothing will move (VAN-3129). */
+  readonly orphan: Page<ItemLine>;
+  /** How long released work took to close, by kind, over the last CLOSING_DAYS (VAN-3129). */
+  readonly closing: readonly ClosingLag[];
   /** Done on a person's word, waiting on proof it names that has not certified it (VAN-3079). */
   readonly unproven: Page<ItemLine>;
   readonly asks: Page<ItemLine>;
@@ -223,9 +225,39 @@ async function overBudget(ctx: AppContext, p: Principal, w: Where): Promise<Page
   return { rows: over.slice(0, PART_ROWS), total: over.length };
 }
 
-async function unreported(ctx: AppContext, w: Where, today: string): Promise<Page<ItemLine>> {
-  const r = await page(ctx, w, ITEMS, factWhere('unreported'), 'i.state_since, i.key', `${BASIC}, i.state_since`);
-  return { rows: r.rows.map((x) => line(x, `released, not reported done, ${days(x['state_since'], today)} days in ${String(x['state'])}`)), total: r.total };
+async function orphan(ctx: AppContext, w: Where, today: string): Promise<Page<ItemLine>> {
+  const r = await page(ctx, w, ITEMS, factWhere('orphan'), 'i.state_since, i.key', `${BASIC}, i.state_since`);
+  return { rows: r.rows.map((x) => line(x, `released, nobody has a turn, ${days(x['state_since'], today)} days in ${String(x['state'])}`)), total: r.total };
+}
+
+/** The days a closing lag is measured over. */
+export const CLOSING_DAYS = 90;
+
+/** How long one kind's released work took to close: from the release that carried its last commit to when its done move was made. A move proof makes carries the proof's own time, so the lag reads when the hub recorded it. */
+export interface ClosingLag {
+  readonly kind: string;
+  readonly items: number;
+  /** The middle lag, in days. */
+  readonly median: number;
+  /** The longest, in days. */
+  readonly worst: number;
+}
+
+/** The release time a release proof link carries: `release:<repository>@<tag>@<time>@<commit>`. */
+const RELEASED_AT = "(regexp_match(l.target, '^release:[^@]+@[^@]+@([^@]+)@'))[1]::timestamptz";
+
+async function closing(ctx: AppContext, w: Where): Promise<ClosingLag[]> {
+  const rows = await ctx.dbRead.query<{ kind: string; items: number; median: number; worst: number }>(
+    `select x.prefix as kind, count(*)::int as items, percentile_cont(0.5) within group (order by x.lag)::float as median, max(x.lag)::float as worst
+       from (select k.prefix, greatest(0, extract(epoch from d.at - max(${RELEASED_AT})) / 86400) as lag
+               from ${ITEMS} join item_links l on l.item_id = i.id and l.rel = 'proof' and l.target like 'release:%'
+               cross join lateral (select max(e.at) as at from item_events e where e.item_id = i.id and e.type = 'moved' and e.data ->> 'class' = 'done') d
+              where ${w.sql} and i.class = 'done' and d.at > now() - make_interval(days => ${CLOSING_DAYS})
+              group by i.id, k.prefix, d.at) x
+      group by x.prefix order by x.prefix`,
+    w.params,
+  );
+  return rows.map((r) => ({ kind: r.kind, items: r.items, median: Math.round(r.median * 10) / 10, worst: Math.round(r.worst * 10) / 10 }));
 }
 
 async function unproven(ctx: AppContext, w: Where, today: string): Promise<Page<ItemLine>> {
@@ -275,14 +307,15 @@ async function agents(ctx: AppContext, w: Where): Promise<ProgramFacts['agents']
 export async function programFacts(ctx: AppContext, p: Principal, scope: string, now = new Date()): Promise<ProgramFacts> {
   const today = dayOf(now);
   const w = await inScope(ctx, p, scope);
-  const [road, ms, wait, lateWork, over, money, shipped, uncertified, ask, props, risks, requests, insights, dep, load] = await Promise.all([
+  const [road, ms, wait, lateWork, over, money, shipped, closed, uncertified, ask, props, risks, requests, insights, dep, load] = await Promise.all([
     roadmap(ctx, w),
     milestones(ctx, p, w, today),
     waits(ctx, w),
     late(ctx, w, today),
     overruns(ctx, w),
     overBudget(ctx, p, w),
-    unreported(ctx, w, today),
+    orphan(ctx, w, today),
+    closing(ctx, w),
     unproven(ctx, w, today),
     asks(ctx, w, today),
     proposals(ctx, w, today),
@@ -292,5 +325,5 @@ export async function programFacts(ctx: AppContext, p: Principal, scope: string,
     departures(ctx, p.orgId, scope, today),
     agents(ctx, w),
   ]);
-  return { today, roadmap: road, milestones: ms, waits: wait, overdue: lateWork.overdue, aging: lateWork.aging, overruns: over, budgets: money, unreported: shipped, unproven: uncertified, asks: ask, proposals: props, risks, requests, insights, departures: dep, agents: load };
+  return { today, roadmap: road, milestones: ms, waits: wait, overdue: lateWork.overdue, aging: lateWork.aging, overruns: over, budgets: money, orphan: shipped, closing: closed, unproven: uncertified, asks: ask, proposals: props, risks, requests, insights, departures: dep, agents: load };
 }

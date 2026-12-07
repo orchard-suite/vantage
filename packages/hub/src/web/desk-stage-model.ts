@@ -75,7 +75,7 @@ export const VERB: Record<RowForm, string> = {
   gate: 'changed it, and it waits for an admin',
   question: 'asks you',
   mention: 'mentioned you',
-  unreported: 'shipped this, nobody marked it done',
+  orphan: 'shipped this, and nothing says whose turn it is',
   unproven: "says it's done, nothing shows it yet",
   freed: 'is free to start: what it waited on is done',
   stopped: 'stopped before it finished',
@@ -85,7 +85,7 @@ export const VERB: Record<RowForm, string> = {
 
 /** The one question a check card asks its reader (VAN-0006). */
 export const ASK: Partial<Record<RowForm, string>> = {
-  unreported: 'It shipped. Is it done?',
+  orphan: 'It shipped, and nobody has a turn. Is it done?',
   unproven: 'Marked done, but nothing proves it yet. Is it really done?',
   freed: 'What this waited on is done. Start it?',
   stopped: 'The agent stopped before it finished. Pick it up, or give it back?',
