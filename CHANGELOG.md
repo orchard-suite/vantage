@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.22.0](https://github.com/orchard-suite/vantage/compare/v5.21.0...v5.22.0) (2026-12-07)
+
+### Features
+
+* **vantage:** show the gaps in a plan ([7e84d7e](https://github.com/orchard-suite/vantage/commit/7e84d7e6c012f85e876314d8a958cbad9be2c27f))
+
 ## [5.21.0](https://github.com/orchard-suite/vantage/compare/v5.20.1...v5.21.0) (2026-12-07)
 
 ### Features
