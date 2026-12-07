@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.29.1](https://github.com/orchard-suite/vantage/compare/v5.29.0...v5.29.1) (2026-12-07)
+
+### Bug Fixes
+
+* **vantage:** ask on a card for what an act needs ([73368f8](https://github.com/orchard-suite/vantage/commit/73368f84bd9acc04d9e116c65fe5d9e75d75b37b))
+
 ## [5.29.0](https://github.com/orchard-suite/vantage/compare/v5.28.1...v5.29.0) (2026-12-07)
 
 ### Features
