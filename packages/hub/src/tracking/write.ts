@@ -259,7 +259,8 @@ export async function put(ctx: AppContext, p: Principal, input: PutInput, key: s
     const ws = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === kind.workspace_id);
     if (ws?.role !== 'author' && !isRequest(kind.definition)) throw forbidden(`a new ${kind.prefix} item needs the author role in the workspace that holds the kind`);
     if (!ws) await requireFiles(ctx.db, p, kind.workspace_id);
-    const set = (['labels', 'parent', 'place', 'owner', 'scope', 'delegate', 'revision'] as const).filter((k) => input[k] !== undefined);
+    // A label map with nothing in it sets nothing, as the text write sends for a request with no labels.
+    const set = (['labels', 'parent', 'place', 'owner', 'scope', 'delegate', 'revision'] as const).filter((k) => input[k] !== undefined && !(k === 'labels' && !Object.keys(input.labels!).length));
     if (ws?.role !== 'author' && set.length) throw forbidden(`a ${kind.prefix} request is filed with its title and body; its ${set.join(', ')} are set in triage`);
   }
   if (!input.title?.trim()) throw badRequest('a new item needs a title');

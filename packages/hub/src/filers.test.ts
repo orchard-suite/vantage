@@ -9,6 +9,7 @@ import { grantUser } from './library/invites.ts';
 import { put } from './tracking/write.ts';
 import { findItem } from './tracking/access.ts';
 import { cardOf } from './tracking/read.ts';
+import { agent } from './mcp/testing.ts';
 
 const ASKS = `title: Shop requests
 kind: { prefix: ASK, name: Shop requests, base: request }
@@ -105,5 +106,16 @@ describe('filers', () => {
     expect((await t.json(`/api/v1/workspaces/${slug}/invites`, { method: 'POST', headers: (await t.bearer('ada')).headers, body: JSON.stringify({ email: 'eve@example.com', role: 'filer' }) })).status).toBe(201);
     const eve = await t.bearer('eve');
     expect(await roles(eve.principal.userId)).toEqual(['filer']);
+  });
+  test("a filer's agent files a title-and-body request through vantage_write, and setting what triage sets is refused", async () => {
+    const { t, bob, stands } = await seeded();
+    const hub = await agent(t, bob.headers);
+    const filed = await hub.call('vantage_write', { writes: [{ address: 'ASK', text: '---\ntitle: A refund page\n---\n\nCustomers ask for one.\n' }] });
+    expect(filed).toContain('ASK-1');
+    expect(await stands('ASK-1')).toBe('filer');
+    for (const [field, head] of [['labels', 'labels:\n  size: small'], ['owner', 'owner: bob@example.com'], ['scope', 'scope: program:shop']] as const) {
+      const refused = (await hub.attempt('vantage_write', { writes: [{ address: 'ASK', text: `---\ntitle: Set ${field}\n${head}\n---\n\nA body.\n` }] })).text;
+      expect(refused).toContain(`its ${field} are set in triage`);
+    }
   });
 });
