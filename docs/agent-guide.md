@@ -3892,7 +3892,8 @@ Pick up whatever starts building.
 
 - `on: moved` fires when an item of `kind` moves into `to`; `on:
   delegated` when an owner delegates an item to its agent by name; `on:
-  event` on the item events in `events: [created, moved]` whose item
+  event` on the item events in `events: [created, moved]` (or `waited`,
+  when a run it waits on ends) whose item
   matches `query: "label: size=large"`; `on: schedule` on a five-field
   `cron` in the estate's time zone, with the open items its `query`
   matches then, or with none for work that needs no item (a weekly
@@ -5125,7 +5126,9 @@ decide the run once, where it is (ORC-1019).
   page; the estate's broker carries it to whoever starts work on the
   item, as `vantage.item.waited`.
 - Ended well, the wait is gone: the item is free to start, or its
-  holder goes on. Failed, declined, cancelled, or sent back, the hub
+  holder goes on. A routine `on: event` with `events: [waited]` starts
+  the owner's agent on it then; with none, its next turn reads its
+  owner. Failed, declined, cancelled, or sent back, the hub
   writes a note that names the item's owner, with the reason; what
   follows is theirs to say.
 - A hub with no catalog (`CATALOG_ASK`) refuses the link.
