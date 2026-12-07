@@ -2571,13 +2571,16 @@ views:
   body), or `answered` (no open unknown it waits on). Needs joined by `|`
   ask for any one of them: `note|link:decision` is met by a note or by a
   decision link. A refusal names every need the move lacks at once.
-- `approval: true`: an approval (VAN-2013). The agent that asked for the
-  item never makes it. The person who asked may approve an agent's
-  submission. A person approves their own submission (the report-done
-  move into the state, theirs and not an agent's) only where the move says
-  `self_approve: true` or the workspace's settings say
-  `approvals.self_approve: true`; otherwise another person in the role
-  does. An approval keeps what the item rests on (VAN-3111), each with
+- `approval: true`: an approval (VAN-2031). A job's agent and a
+  background run never make it. Anyone else in the move's role makes it,
+  on their own submission and their agents' too, and an agent in a
+  session its person started makes it for them: what the person told it
+  in the conversation is the approval. A move that says
+  `self_approve: false`, or a workspace whose settings say
+  `approvals.self_approve: false`, turns that off: then nobody approves
+  their own submission (the report-done move into the state, or before
+  one, the request), the agent that asked never approves, and the person
+  who asked still approves what their agent submitted. An approval keeps what the item rests on (VAN-3111), each with
   the version it had: every item above it, every record it and that
   chain link, every box it adds, changes, or retires, and the edition
   of the standard for its scope. Read it at `SW-12#footing`. Code moves
@@ -2590,11 +2593,14 @@ views:
   is refused. `people: { by: [talk, prototype] }` does so only where the
   item's label `by` holds one of those values; the label is the kind's,
   and the values its choices.
-- `independent: true`: a review by someone other than the worker. Anyone
-  who held or claimed the item before it reached the state the move
-  leaves, and any agent acting for them, is refused. A checker who holds
-  or claims it there is not refused. The shipped work item's `approve`
-  says it, and is the owner's or an author's.
+- `independent: true`: a review by someone other than the worker. No
+  agent makes it on work that it or its person's agents held or claimed
+  before the item reached the state the move leaves. The person makes it
+  on their own work and their agents' unless the move says
+  `self_approve: false` or the workspace turns self approval off
+  (VAN-2031). A checker who holds or claims it there is not refused.
+  The shipped work item's `approve` says it, and is the owner's or an
+  author's.
 
 #### The base for agentic work
 
@@ -2604,7 +2610,7 @@ on:
 | State | Class | Who moves it on |
 |---|---|---|
 | `triage` | not started | the owner, or an agent delegated triage: accept, decline (note), duplicate (`link:duplicates`) |
-| `shaping` | not started | an agent drafts; the owner approves into `ready` (people only), once it has a Done when, a `size`, and no open unknown it waits on |
+| `shaping` | not started | an agent drafts; the owner, or their agent in a session they started, approves into `ready` once it has a Done when, a `size`, and no open unknown it waits on |
 | `ready` | not started | an author starts it, unless it is stale; back to `shaping` with a note |
 | `building` | in progress | its holder asks for a check (note), or sends it back to `shaping` |
 | `verifying` | in progress | an independent checker passes it (note), or fails it to `building` or `shaping` (note) |
@@ -2623,8 +2629,10 @@ kind:
 views: []
 ```
 
-An agent never makes the move into `ready`: it is the owner's approval.
-The builder, and any agent acting for them, never passes the check. A
+The move into `ready` is the owner's approval. An agent in a session the
+owner started makes it when the owner told it to do the work; a job or a
+background run never does (VAN-2031). No agent passes the check on work
+its person's agents built; the owner may, unless self approval is off. A
 kind that ships on its deploy and has no rollout leaves out `releasing`
 by drawing its own lifecycle with a proof move from `shipping` to
 `done`. The base has no state that waits for a person, so `ask` is

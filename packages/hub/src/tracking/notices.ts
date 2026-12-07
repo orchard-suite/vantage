@@ -10,7 +10,7 @@
  */
 import { BUILT_IN_ROLES } from '@vantage/model';
 import { rootOf, stateOf, type KindDef } from './kinds.ts';
-import { workedBefore, type Members } from './gate.ts';
+import { personBarred, type Members } from './gate.ts';
 import { dueOf } from './due.ts';
 import type { EventData, ItemState, Owner } from './state.ts';
 import type { ItemNoticeKind } from './notice-kinds.ts';
@@ -46,6 +46,8 @@ export interface NoticeInput {
   readonly scopeName?: string;
   readonly today: string;
   readonly soonDays: number;
+  /** The item's workspace turns self approval off (VAN-2031). */
+  readonly selfOff?: boolean;
 }
 
 /** The longest text a notice carries, so a card shows it whole. */
@@ -98,8 +100,7 @@ function waitingFor(input: NoticeInput): Map<string, string[]> {
       }
     }
     for (const u of who) {
-      if (m.approval && after.askerId === u) continue;
-      if (m.independent && workedBefore(after, u, m.from)) continue;
+      if (personBarred(m, after, u, input.selfOff)) continue;
       out.set(u, [...(out.get(u) ?? []), m.label ?? `move it to ${stateOf(def, m.to)?.text ?? m.to}`]);
     }
   }
@@ -110,10 +111,11 @@ function waitingFor(input: NoticeInput): Map<string, string[]> {
  * What an item waits on one person to do, by the same rules a waiting
  * notice follows: answer its question when it waits and they answer for
  * it, or each move out of its state a role of theirs names (the owner, the
- * asker, or a role the kind declares), less an approval of their own ask
- * and a review of their own work. Empty when it waits on them for nothing.
+ * asker, or a role the kind declares), less an approval of their own
+ * submission and a review of their own work where self approval is off
+ * (VAN-2031). Empty when it waits on them for nothing.
  */
-export function waitsOn(def: KindDef, item: ItemState, caller: { readonly userId: string; readonly teamIds: readonly string[] }, members: Members): string[] {
+export function waitsOn(def: KindDef, item: ItemState, caller: { readonly userId: string; readonly teamIds: readonly string[] }, members: Members, selfOff?: boolean): string[] {
   if (item.class === 'done') return [];
   const mineOwner = item.owner ? (item.owner.kind === 'user' ? item.owner.id === caller.userId : caller.teamIds.includes(item.owner.id)) : false;
   const answers = rootOf(def) === 'request' ? item.askerId === caller.userId : mineOwner || (!item.owner && item.askerId === caller.userId);
@@ -127,7 +129,7 @@ export function waitsOn(def: KindDef, item: ItemState, caller: { readonly userId
       const r = members.get(role);
       return !!r && (r.users.has(caller.userId) || caller.teamIds.some((t) => r.teams.has(t)));
     });
-    if (!named || (m.approval && item.askerId === caller.userId) || (m.independent && workedBefore(item, caller.userId, m.from))) continue;
+    if (!named || personBarred(m, item, caller.userId, selfOff)) continue;
     out.push(m.label ?? `move it to ${stateOf(def, m.to)?.text ?? m.to}`);
   }
   return out;

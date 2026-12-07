@@ -4,7 +4,7 @@
  * lifecycle and written back as one, so the picture, the editor, and the
  * gate read the same states and moves. Planned, building, and in delivery
  * open every path; then each stage is reached by evidence (VAN-3059) or by
- * an approval (VAN-2013); the last is done. A lifecycle of any other shape
+ * an approval (VAN-2031); the last is done. A lifecycle of any other shape
  * is drawn but not edited here.
  */
 import { evidenceOf, slug, type EvidenceEntry, type LifecycleMove, type LifecycleState } from '@vantage/model';
@@ -43,7 +43,7 @@ export function templateSpec(t: Template): FlowSpec {
   return {
     stages: [
       { id: 'test', text: 'In test', entry: { by: 'evidence', evidence: [{ deployment: 'test' }] } },
-      { id: 'validated', text: 'Validated', entry: { by: 'approval', role: 'approver', approvers: [], selfApprove: false, sendBack: true } },
+      { id: 'validated', text: 'Validated', entry: { by: 'approval', role: 'approver', approvers: [], selfApprove: true, sendBack: true } },
       shipped([{ branch: 'release/*' }, { deployment: 'production' }]),
     ],
   };
@@ -54,7 +54,7 @@ export function testGate(taken: ReadonlySet<string>): Stage[] {
   const id = (base: string): string => (taken.has(base) ? `${base}-${[...taken].filter((x) => x.startsWith(base)).length + 1}` : base);
   return [
     { id: id('test'), text: 'In test', entry: { by: 'evidence', evidence: [{ deployment: 'test' }] } },
-    { id: id('validated'), text: 'Validated', entry: { by: 'approval', role: 'approver', approvers: [], selfApprove: false, sendBack: true } },
+    { id: id('validated'), text: 'Validated', entry: { by: 'approval', role: 'approver', approvers: [], selfApprove: true, sendBack: true } },
   ];
 }
 
@@ -73,7 +73,7 @@ export function specOf(states: readonly LifecycleState[], moves: readonly Lifecy
     if (!m) return undefined;
     if (m.approval) {
       const role = (m.who ?? ['author'])[0]!;
-      stages.push({ id: s.id, text: s.text, description: s.description, entry: { by: 'approval', role, approvers: [...(roles[role] ?? [])], selfApprove: !!m.self_approve, sendBack: !!moves.find((x) => x.from === prev && x.to === 'building' && x.approval) } });
+      stages.push({ id: s.id, text: s.text, description: s.description, entry: { by: 'approval', role, approvers: [...(roles[role] ?? [])], selfApprove: m.self_approve !== false, sendBack: !!moves.find((x) => x.from === prev && x.to === 'building' && x.approval) } });
     } else if (has(m, 'proof') && s.evidence?.length) {
       stages.push({ id: s.id, text: s.text, description: s.description, entry: { by: 'evidence', evidence: s.evidence } });
     } else return undefined;
@@ -141,8 +141,8 @@ export function lifecycleOf(spec: FlowSpec, opening: readonly LifecycleState[] =
     } else {
       const e = s.entry;
       states.push({ id: s.id, text: s.text.trim(), class: last ? 'done' : 'in-progress', ...(desc ? { description: desc } : {}) });
-      moves.push({ from: prev, to: s.id, label: 'approve', who: [e.role], approval: true, ...(e.selfApprove ? { self_approve: true } : {}) });
-      if (e.sendBack) moves.push({ from: prev, to: 'building', label: 'send back', who: [e.role], approval: true, ...(e.selfApprove ? { self_approve: true } : {}), needs: ['note'] });
+      moves.push({ from: prev, to: s.id, label: 'approve', who: [e.role], approval: true, ...(e.selfApprove ? {} : { self_approve: false }) });
+      if (e.sendBack) moves.push({ from: prev, to: 'building', label: 'send back', who: [e.role], approval: true, ...(e.selfApprove ? {} : { self_approve: false }), needs: ['note'] });
       // A built-in role (author: anyone who writes the workspace; owner: the item's owner) names its people itself.
       if (!BUILT_IN.includes(e.role)) roles[e.role] = [...new Set([...(roles[e.role] ?? []), ...e.approvers.map((a) => a.trim()).filter(Boolean)])];
     }

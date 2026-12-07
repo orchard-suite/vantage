@@ -40,7 +40,7 @@ export interface ItemPageModel {
   readonly keys: KeyLinks;
   /** The releases, branches, and deployments that carried its commits (VAN-3059). */
   readonly evidence?: readonly EvidenceRow[];
-  /** Approvals the reader's role would open that VAN-2013 bars, with why. */
+  /** Approvals the reader's role would open that VAN-2031 bars, with why. */
   readonly barred?: readonly Barred[];
   /** How its kind flows. */
   readonly flowUrl?: string | undefined;

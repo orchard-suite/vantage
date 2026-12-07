@@ -170,7 +170,7 @@ export const BLUEPRINTS: readonly Blueprint[] = [
       prefix: { type: 'string', title: 'Prefix' },
       base: { type: 'string', title: 'Builds on', description: 'The shipped kind its chain ends at: work-item, roadmap-item, milestone, goal, proposal, risk, request, or insight.' },
       stages: { type: 'array', title: 'Stages', description: 'Its lifecycle states in order, each as id (class).' },
-      lifecycle: { type: 'markdown', title: 'Workflow', description: 'Every move its lifecycle draws: from, to, who may make it, and what it needs. An approval says who approves and whether a person may approve their own submission (VAN-2013).' },
+      lifecycle: { type: 'markdown', title: 'Workflow', description: 'Every move its lifecycle draws: from, to, who may make it, and what it needs. An approval says who approves and whether a person may approve their own submission (VAN-2031).' },
       delivery_path: { type: 'markdown', title: 'Delivery path', description: 'Each stage reached by evidence and the evidence that puts an item there: a branch, a release tag, or a deployment to an environment (VAN-3059). Empty when the kind ships on a release.' },
       gates: { type: 'array', title: 'Gates', description: 'Each approval as stage: role, and whether self approval is allowed.' },
       url,

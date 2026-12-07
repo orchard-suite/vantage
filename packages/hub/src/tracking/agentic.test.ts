@@ -30,7 +30,7 @@ describe('the shipped base for agentic engineering', () => {
   test('draws triage through done, with the gates and proof moves the workflow needs', () => {
     expect(base.states.map((s) => `${s.id}:${s.class}`)).toEqual(['triage:not-started', 'shaping:not-started', 'ready:not-started', 'building:in-progress', 'verifying:in-progress', 'shipping:in-progress', 'releasing:in-progress', 'done:done', 'declined:parked', 'duplicate:parked']);
     const into = (to: string) => base.moves.filter((m) => m.to === to);
-    expect(into('ready').every((m) => m.approval && m.people)).toBe(true);
+    expect(into('ready').every((m) => m.approval && !m.people && m.self_approve === undefined)).toBe(true);
     expect(into('shipping').every((m) => m.independent)).toBe(true);
     expect(into('releasing').every((m) => m.who?.join() === 'proof')).toBe(true);
     expect(into('done').every((m) => m.who?.join() === 'proof')).toBe(true);
@@ -57,7 +57,6 @@ describe('the shipped base for agentic engineering', () => {
   test('the hub refuses a kind built on it that drops a gate, a state, a class, or a proof move', () => {
     const refused = (edit: (l: string) => string | null, extra = '') => () => kind(on('  lifecycle: flow\n', drawn(edit).replace('    moves:\n', `    moves:\n${extra}`)));
     expect(refused((l) => l.replace(', approval: true', ''))).toThrow('its move from shaping to ready drops approval: true');
-    expect(refused((l) => (l.includes('from: shaping, to: ready') ? l.replace(', people: true', '') : l))).toThrow('drops people: true');
     expect(refused((l) => l.replace(', independent: true', ''))).toThrow('its move from verifying to shipping drops independent: true');
     expect(refused((l) => l, '      - { from: building, to: done, label: skip, who: [holder] }\n')).toThrow('its move from building to done, a state the base enters only through who: [proof], drops who: [proof]');
     expect(refused((l) => l, '      - { from: building, to: shipping, label: skip, who: [holder] }\n')).toThrow('drops independent: true');
@@ -109,16 +108,18 @@ async function seeded(yaml = TEAM) {
 }
 
 describe('an item on the base, end to end', () => {
-  test('an agent is refused the move into ready, the builder the move out of verifying, and a checker who holds it at the check passes it', async () => {
+  test('the owner\'s agent in their session approves into ready, a background run may not, no agent of the builder passes the check, and a checker who holds it at the check passes it', async () => {
     const { t, owner, builder, checker, ownersAgent } = await seeded();
     await put(t.ctx, owner.principal, { kind: 'TW', title: 'Cache the prices', owner: 'me', labels: { size: 'small' }, body: SHAPED }, 'p1');
     await move(t.ctx, ownersAgent, 'TW-1', { to: 'shaping' }, 'm1');
-    expect((await refusal(move(t.ctx, ownersAgent, 'TW-1', { to: 'ready' }, 'm2'))).message).toContain('is for people only; an agent never makes it');
-    await move(t.ctx, owner.principal, 'TW-1', { to: 'ready' }, 'm3');
+    expect((await refusal(move(t.ctx, { ...ownersAgent, background: { kind: 'routine', ref: 'r1' } }, 'TW-1', { to: 'ready' }, 'm2'))).message).toContain('a background run never approves TW-1');
+    expect((await move(t.ctx, ownersAgent, 'TW-1', { to: 'ready' }, 'm3')).line).toContain('ready');
     await move(t.ctx, builder.principal, 'TW-1', { to: 'building' }, 'm4');
     await claim(t.ctx, builder.principal, 'TW-1', undefined, 'c1');
     await move(t.ctx, builder.principal, 'TW-1', { to: 'verifying', note: 'Built in a worktree; tests pass.' }, 'm5');
-    expect((await refusal(move(t.ctx, builder.principal, 'TW-1', { to: 'shipping', note: 'Looks good to me.' }, 'm6'))).message).toContain('is a review by someone other than the worker');
+    const row = await createAgent(t.ctx.db, { orgId: builder.principal.orgId, userId: builder.principal.userId, name: 'vantage', client: 'vantage', host: 'laptop-2' });
+    const buildersAgent = { ...builder.principal, agent: { id: row.id, label: 'vantage on laptop-2' } };
+    expect((await refusal(move(t.ctx, buildersAgent, 'TW-1', { to: 'shipping', note: 'Looks good to me.' }, 'm6'))).message).toContain('an agent never reviews work its person or their agents did');
     await release(t.ctx, builder.principal, 'TW-1', undefined, 'x1');
     await claim(t.ctx, checker.principal, 'TW-1', undefined, 'c2');
     expect((await move(t.ctx, checker.principal, 'TW-1', { to: 'shipping', note: 'Checked against the spec.' }, 'm7')).line).toContain('shipping');

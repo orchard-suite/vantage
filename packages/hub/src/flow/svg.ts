@@ -26,7 +26,7 @@ export interface RailInput {
   readonly roles: Readonly<Record<string, readonly string[]>>;
   /** Items in each state, when the page knows them. */
   readonly counts?: Readonly<Record<string, number>>;
-  /** Whether the workspace lets a person approve their own submission. */
+  /** Whether the workspace lets a person approve their own submission; unset, it does (VAN-2031). */
   readonly workspaceSelf?: boolean;
 }
 
@@ -54,7 +54,7 @@ const chipH = (c: Chip): number => lines(c.text).length * LINE_H + 6;
 /** Who approves a gate, in words. */
 export function gateText(m: LifecycleMove, roles: Readonly<Record<string, readonly string[]>>, workspaceSelf: boolean): { who: string; self: string } {
   const named = (m.who ?? ['author']).map((r) => { const people = roles[r]; return people === undefined ? r : people.length ? `${r}: ${people.join(', ')}` : `${r}: nobody yet`; });
-  return { who: named.join('; '), self: m.self_approve || workspaceSelf ? 'may approve their own' : 'never their own' };
+  return { who: named.join('; '), self: m.self_approve !== false && workspaceSelf ? 'may approve their own' : 'never their own' };
 }
 
 /**
@@ -63,7 +63,7 @@ export function gateText(m: LifecycleMove, roles: Readonly<Record<string, readon
  * the hub's proof, or a person's move. A new kind of evidence or of mover
  * draws with no change here.
  */
-export function chipsFor(state: LifecycleState, into: readonly LifecycleMove[], roles: Readonly<Record<string, readonly string[]>> = {}, workspaceSelf = false): Chip[] {
+export function chipsFor(state: LifecycleState, into: readonly LifecycleMove[], roles: Readonly<Record<string, readonly string[]>> = {}, workspaceSelf = true): Chip[] {
   if (state.evidence?.length) return state.evidence.map((e) => { const { kind, value } = evidenceOf(e); return { kind, text: `${kind === 'deployment' ? 'deployed to' : kind} ${value}${e.undeployed ? ' (for code that never deploys)' : ''}` }; });
   const out: Chip[] = [];
   for (const m of into) {
@@ -85,7 +85,7 @@ export function railSvg(r: RailInput): string {
   const parked = r.states.filter((s) => s.class === 'parked');
   const index = new Map(path.map((s, i) => [s.id, i]));
   // What puts an item in each stage comes from the stages before it on the path, never from a parked state.
-  const chips = path.map((s, i) => chipsFor(s, r.moves.filter((m) => m.to === s.id && index.has(m.from) && index.get(m.from)! < i), r.roles, !!r.workspaceSelf));
+  const chips = path.map((s, i) => chipsFor(s, r.moves.filter((m) => m.to === s.id && index.has(m.from) && index.get(m.from)! < i), r.roles, r.workspaceSelf !== false));
   const xs: number[] = [];
   const colW = (i: number): number => Math.max(width(path[i]!.text), ...chips[i]!.map(chipW));
   let x = 24;

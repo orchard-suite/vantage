@@ -1,5 +1,5 @@
 /**
- * What the admin console says about tracked work (VAN-3059, VAN-2013,
+ * What the admin console says about tracked work (VAN-3059, VAN-2031,
  * VAN-3062): each kind's flow in a line with a link to its flow page, who
  * may approve in this hub, and for each connector that reads a catalog's
  * deployments, how many it read and where they ran.
@@ -33,7 +33,7 @@ export function deploymentsText(d: ReadDeployments, now: number): string {
 }
 
 /** The hub's approval rule, as the admin console states it. */
-export const APPROVAL_RULE = 'The agent that asked for an item never approves it. The person who asked approves an agent\'s submission. A person approves their own submission only where a gate or the workspace allows it.';
+export const APPROVAL_RULE = 'A person approves their own submission and their agents\', and an agent in their session approves for them, unless a gate or the workspace turns self approval off. A job or a background run never approves.';
 
 /** A kind of work and how it flows, as the admin console lists it. */
 export interface KindLine {
@@ -49,7 +49,7 @@ export interface KindLine {
   readonly gates: readonly string[];
 }
 
-/** A workspace's kinds of work, each with how it flows; `selfApprove` is whether the workspace allows self approval at every gate. */
+/** A workspace's kinds of work, each with how it flows; `selfApprove` is whether the workspace allows self approval (VAN-2031). */
 export function kindLines(slug: string, kinds: readonly KindRow[], selfApprove: boolean): KindLine[] {
   return kinds.map((k) => {
     const d = k.definition;

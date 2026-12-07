@@ -1,4 +1,4 @@
-/** The gate's rules about who makes a move: an approval never by whoever submitted it (VAN-2013), a move for people never by an agent (VAN-2009). */
+/** The gate's rules about who makes a move: who approves and reviews (VAN-2031), and a move for people never by an agent (VAN-2009). */
 import { describe, expect, test } from 'bun:test';
 import { parseDocumentText } from '@vantage/model';
 import { kindOf } from './kinds.ts';
@@ -47,8 +47,8 @@ describe('the gate judges the person, and a move for people refuses the agent', 
   });
 });
 
-/** Who may approve (VAN-2013): never the agent that asked, never a person on their own submission unless it is allowed, and the person who asked on an agent's. */
-const review = (selfApprove: boolean): ReturnType<typeof kindOf> =>
+/** Who may approve (VAN-2031): a person on their own work and their agents' unless self approval is off, a session agent for its person, never a job or a background run. */
+const review = (selfApprove: boolean | undefined): ReturnType<typeof kindOf> =>
   kindOf(parseDocumentText(`title: Reviews
 kind: { prefix: REV, name: Reviews, lifecycle: flow }
 views:
@@ -61,52 +61,102 @@ views:
       - { id: done, text: Done, class: done }
     moves:
       - { from: doing, to: review, label: submit, who: [author] }
-      - { from: review, to: done, label: approve, who: [author], approval: true${selfApprove ? ', self_approve: true' : ''} }
-      - { from: review, to: doing, label: send back, who: [author], approval: true, needs: [note] }
+      - { from: review, to: done, label: approve, who: [author], approval: true${selfApprove === undefined ? '' : `, self_approve: ${selfApprove}`} }
+      - { from: review, to: doing, label: send back, who: [author], approval: true${selfApprove === undefined ? '' : `, self_approve: ${selfApprove}`}, needs: [note] }
 `).document!)!;
 
-describe('who may approve (VAN-2013)', () => {
+describe('who may approve (VAN-2031)', () => {
   const ada: Caller = { userId: 'ada', teamIds: [], role: 'author', agent: false };
   const adasAgent: Caller = { ...ada, agent: true, agentId: 'agent-1' };
   const bea: Caller = { userId: 'bea', teamIds: [], role: 'author', agent: false };
   const waiting = (submitted: ItemState['submitted'], over: Partial<ItemState> = {}): ItemState => item({ key: 'REV-1', state: 'review', class: 'in-progress', askerId: 'ada', submitted, ...over });
+  const own = waiting({ userId: 'ada', agentId: null, at: '2026-01-02T00:00:00.000Z' });
+  const byAgent = waiting({ userId: 'ada', agentId: 'agent-1', at: '2026-01-02T00:00:00.000Z' });
 
-  test('the person who asked approves the work an agent submitted for them', () => {
-    expect(checkMove(review(false)!, waiting({ userId: 'ada', agentId: 'agent-1', at: '2026-01-02T00:00:00.000Z' }), 'done', ada, new Map(), { ground }).ok).toBe(true);
+  test('with no setting, a person approves their own submission and their agent\'s', () => {
+    expect(checkMove(review(undefined)!, own, 'done', ada, new Map(), { ground }).ok).toBe(true);
+    expect(checkMove(review(undefined)!, byAgent, 'done', ada, new Map(), { ground }).ok).toBe(true);
   });
 
-  test('the agent that asked never approves, even work another agent submitted', () => {
-    const answer = checkMove(review(true)!, waiting({ userId: 'ada', agentId: 'agent-2', at: '2026-01-02T00:00:00.000Z' }, { askerAgent: 'agent-1' }), 'done', adasAgent, new Map(), { ground });
-    expect(answer.ok).toBe(false);
-    if (!answer.ok) expect(answer.why).toContain('the agent that asked for REV-1 never approves it');
+  test('an agent in a session its person started approves for them, even what it asked for and submitted', () => {
+    expect(checkMove(review(undefined)!, waiting(null, { askerAgent: 'agent-1' }), 'done', adasAgent, new Map(), { ground }).ok).toBe(true);
+    expect(checkMove(review(undefined)!, byAgent, 'doing', adasAgent, new Map(), { note: 'redo it', ground }).ok).toBe(true);
   });
 
-  test('a person never approves their own submission, unless the lane allows it; someone else always may', () => {
-    const own = waiting({ userId: 'ada', agentId: null, at: '2026-01-02T00:00:00.000Z' });
+  test('a job and a background run never approve', () => {
+    const job = checkMove(review(undefined)!, byAgent, 'done', { ...adasAgent, job: true }, new Map(), { ground });
+    expect(job.ok).toBe(false);
+    if (!job.ok) expect(job.why).toContain('a job never approves REV-1');
+    const background = checkMove(review(undefined)!, byAgent, 'done', { ...adasAgent, background: true }, new Map(), { ground });
+    expect(background.ok).toBe(false);
+    if (!background.ok) expect(background.why).toContain('a background run never approves REV-1');
+  });
+
+  test('a lane that turns self approval off: nobody approves their own submission, someone else may, and the asker approves their agent\'s', () => {
     const refused = checkMove(review(false)!, own, 'done', ada, new Map(), { ground });
     expect(refused.ok).toBe(false);
     if (!refused.ok) {
-      expect(refused.why).toContain('nobody approves their own submission here');
+      expect(refused.why).toContain('the lane turns self approval off');
       expect(refused.open.map((o) => o.to)).toEqual([]);
     }
     expect(checkMove(review(false)!, own, 'done', bea, new Map(), { ground }).ok).toBe(true);
-    expect(checkMove(review(true)!, own, 'done', ada, new Map(), { ground }).ok).toBe(true);
+    expect(checkMove(review(false)!, byAgent, 'done', ada, new Map(), { ground }).ok).toBe(true);
   });
 
-  test('a workspace that allows self approval lets a person approve their own submission on any lane', () => {
-    const own = waiting({ userId: 'ada', agentId: null, at: '2026-01-02T00:00:00.000Z' });
-    expect(checkMove(review(false)!, own, 'done', { ...ada, selfApprove: true }, new Map(), { ground }).ok).toBe(true);
-  });
-
-  test('an agent never approves what it submitted, and a send back is an approval too', () => {
-    const byAgent = waiting({ userId: 'ada', agentId: 'agent-1', at: '2026-01-02T00:00:00.000Z' });
+  test('where self approval is off, an agent never approves what it submitted or asked for, and a send back is an approval too', () => {
     expect(checkMove(review(false)!, byAgent, 'done', adasAgent, new Map(), { ground }).ok).toBe(false);
     expect(checkMove(review(false)!, byAgent, 'doing', adasAgent, new Map(), { note: 'redo it', ground }).ok).toBe(false);
-    expect(checkMove(review(false)!, byAgent, 'doing', ada, new Map(), { note: 'redo it', ground }).ok).toBe(true);
+    const asked = checkMove(review(false)!, waiting({ userId: 'ada', agentId: 'agent-2', at: '2026-01-02T00:00:00.000Z' }, { askerAgent: 'agent-1' }), 'done', adasAgent, new Map(), { ground });
+    expect(asked.ok).toBe(false);
+    if (!asked.ok) expect(asked.why).toContain('the agent that asked for REV-1 never approves it');
+  });
+
+  test('a workspace that turns self approval off holds on every lane, even one that says true', () => {
+    const off: Caller = { ...ada, selfApproveOff: true };
+    const refused = checkMove(review(true)!, own, 'done', off, new Map(), { ground });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.why).toContain('the workspace turns self approval off');
+    expect(checkMove(review(undefined)!, own, 'done', off, new Map(), { ground }).ok).toBe(false);
   });
 
   test('work the hub submitted from a closing commit is no one person\'s own', () => {
     expect(checkMove(review(false)!, waiting({ userId: null, agentId: null, at: '2026-01-02T00:00:00.000Z' }), 'done', ada, new Map(), { ground }).ok).toBe(true);
+  });
+});
+
+/** A review by someone other than the worker (VAN-3024, VAN-2031): the person passes their agents' work, no agent does. */
+describe('who may review work', () => {
+  const checked = (selfApprove: boolean | undefined): ReturnType<typeof kindOf> =>
+    kindOf(parseDocumentText(`title: Checks
+kind: { prefix: CHK, name: Checks, lifecycle: flow }
+views:
+  - id: flow
+    kind: lifecycle
+    title: How a check moves
+    states:
+      - { id: building, text: Building, class: in-progress }
+      - { id: verifying, text: Verifying, class: in-progress }
+      - { id: done, text: Done, class: done }
+    moves:
+      - { from: building, to: verifying, label: ask for a check, who: [author] }
+      - { from: verifying, to: done, label: pass, who: [author], independent: true${selfApprove === undefined ? '' : `, self_approve: ${selfApprove}`} }
+`).document!)!;
+  const built = item({ key: 'CHK-1', state: 'verifying', class: 'in-progress', workedBy: ['ada'], workedIn: { ada: 'building' } });
+  const ada: Caller = { userId: 'ada', teamIds: [], role: 'author', agent: false };
+
+  test('the person passes work their agents built', () => {
+    expect(checkMove(checked(undefined)!, built, 'done', ada, new Map(), { ground }).ok).toBe(true);
+  });
+
+  test('no agent of the builder\'s person passes it', () => {
+    const refused = checkMove(checked(undefined)!, built, 'done', { ...ada, agent: true, agentId: 'agent-2' }, new Map(), { ground });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.say).toBe('A person has to review this.');
+  });
+
+  test('where self approval is off, the person who worked it does not pass it either', () => {
+    expect(checkMove(checked(false)!, built, 'done', ada, new Map(), { ground }).ok).toBe(false);
+    expect(checkMove(checked(undefined)!, built, 'done', { ...ada, selfApproveOff: true }, new Map(), { ground }).ok).toBe(false);
   });
 });
 
@@ -152,7 +202,7 @@ views:
 
   test('standing in opens no approval the owner may not make', () => {
     const reviewed = owned({ state: 'review', workedBy: ['ada'], workedIn: { ada: 'doing' } });
-    expect(checkMove(work, reviewed, 'done', person, new Map(), { note: 'looks right', ground }).ok).toBe(false);
+    expect(checkMove(work, reviewed, 'done', { ...person, selfApproveOff: true }, new Map(), { note: 'looks right', ground }).ok).toBe(false);
   });
 });
 

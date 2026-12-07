@@ -103,7 +103,7 @@ export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageMod
     head: workHeadModel({ kind, spaceName: wsName, words: `The steps for ${k.name}`, tabs: workTabList(ws, kind, viewsOf(k), 'lifecycle') }),
     summary: flowSummaryText(def.states, def.moves, def.roles),
     origin,
-    self: m.workspaceSelf ? 'Here, people can approve their own work at every check.' : 'Here, nobody approves their own work unless a check allows it.',
+    self: m.workspaceSelf ? 'Here, people can approve their own work unless a check turns it off.' : 'Here, nobody approves their own work at any check.',
     picture: railSvg({ states: def.states, moves: def.moves, roles: def.roles, counts: m.counts, workspaceSelf: m.workspaceSelf }),
     rules: stageSentences(def.states, def.moves, def.roles, m.workspaceSelf).map((html) => ({ html })),
     ...(m.author

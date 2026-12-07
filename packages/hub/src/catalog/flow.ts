@@ -1,7 +1,7 @@
 /**
  * A kind's flow as the catalog shows it (VAN-3021): its stages, every move
  * its lifecycle draws, its delivery path (VAN-3059), and its gates
- * (VAN-2013), as text read from the same definition the gate enforces. An
+ * (VAN-2031), as text read from the same definition the gate enforces. An
  * item's evidence is each release, branch, and deployment that carried its
  * commits, read from its proof links.
  */
@@ -18,7 +18,7 @@ const who = (m: LifecycleMove): string => (m.who ?? ['author']).join(' or ');
 
 function moveLine(m: LifecycleMove, text: (id: string) => string): string {
   const needs = m.needs?.length ? `, needs ${m.needs.join(', ')}` : '';
-  const kind = m.approval ? `, an approval${m.self_approve ? ', self approval allowed' : ''}` : m.people === true ? ', people only' : m.people ? `, people only where ${Object.entries(m.people).map(([l, v]) => `${l} is ${v.join(' or ')}`).join(', or ')}` : m.independent ? ', by someone other than the worker' : '';
+  const kind = m.approval ? `, an approval${m.self_approve === false ? ', self approval off' : ''}` : m.people === true ? ', people only' : m.people ? `, people only where ${Object.entries(m.people).map(([l, v]) => `${l} is ${v.join(' or ')}`).join(', or ')}` : m.independent ? ', by someone other than the worker' : '';
   return `- ${text(m.from)} to ${text(m.to)}${m.label ? ` (${m.label})` : ''}: ${who(m)}${kind}${needs}`;
 }
 
@@ -38,7 +38,7 @@ export function kindFlow(states: readonly LifecycleState[], moves: readonly Life
         return `- ${s.text}: ${any.join(', or ')}`;
       })
       .join('\n'),
-    gates: moves.filter((m) => m.approval).map((m) => `${text(m.from)} to ${text(m.to)}: ${who(m)}, self approval ${m.self_approve ? 'allowed' : 'off'}`),
+    gates: moves.filter((m) => m.approval).map((m) => `${text(m.from)} to ${text(m.to)}: ${who(m)}, self approval ${m.self_approve === false ? 'off' : 'allowed'}`),
   };
 }
 

@@ -11,7 +11,7 @@ import { waitingElsewhere } from '../catalog/waits.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { find, type Row } from './read.ts';
-import { membersOf, type Members } from './gate.ts';
+import { membersOf, selfApprovalOffIn, type Members } from './gate.ts';
 import { kindById, type KindRow } from './kinds.ts';
 import { statesByIds } from './store.ts';
 import { waitsOn } from './notices.ts';
@@ -71,13 +71,15 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
   const keys: string[] = [];
   const stale: string[] = [];
   const why: Record<string, string[]> = {};
-  for (const item of await statesByIds(ctx.dbRead, ids.map((r) => r.id))) {
+  const states = await statesByIds(ctx.dbRead, ids.map((r) => r.id));
+  const selfOff = await selfApprovalOffIn(ctx.dbRead, states.map((s) => s.workspaceId));
+  for (const item of states) {
     if (!kinds.has(item.kindId)) {
       const kind = await kindById(ctx.dbRead, item.kindId);
       kinds.set(item.kindId, kind ? { kind, members: await membersOf(ctx.dbRead, p.orgId, kind.definition) } : undefined);
     }
     const k = kinds.get(item.kindId);
-    const labels = k ? waitsOn(k.kind.definition, item, p, k.members) : [];
+    const labels = k ? waitsOn(k.kind.definition, item, p, k.members, selfOff.has(item.workspaceId)) : [];
     if (!labels.length) continue;
     if (k && isInsight(k.kind.definition) && isStaleCard(item.labels)) {
       stale.push(item.key);
