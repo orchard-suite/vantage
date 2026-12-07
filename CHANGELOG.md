@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.28.1](https://github.com/orchard-suite/vantage/compare/v5.28.0...v5.28.1) (2026-12-07)
+
+### Bug Fixes
+
+* **vantage:** source chip opens the approval at home ([9564fba](https://github.com/orchard-suite/vantage/commit/9564fba6eed7e6b0aa5ae566551ce48e9385abe0))
+
 ## [5.28.0](https://github.com/orchard-suite/vantage/compare/v5.27.0...v5.28.0) (2026-12-07)
 
 ### Features
