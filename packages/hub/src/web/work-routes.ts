@@ -25,6 +25,7 @@ import { findItem, type Found } from '../tracking/access.ts';
 import { claimHolds } from '../tracking/liveness.ts';
 import { asksNote, membersOf, openMoves } from '../tracking/gate.ts';
 import { barredApprovals, evidenceRows } from './work-evidence.ts';
+import { outcomeOf } from '../desk/other-end.ts';
 import { flowHref } from './flow-page.ts';
 import { bodyOf, cardOf, filesOf, find, people } from '../tracking/read.ts';
 import { relatedOf } from '../tracking/related.ts';
@@ -238,6 +239,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       steps: card.related.partsTotal && !card.goal ? await stepsOf(ctx, p, f) : undefined,
       unknownKind: f.caller.role === 'author' ? unknownOffer(await jobKindOf(ctx.db, p.orgId, { id: f.item.workspaceId }, 'unknown')) : undefined,
       stops: await stopsFor(ctx, p, f),
+      ...(f.caller.role === 'author' && f.item.class !== 'done' && f.item.class !== 'parked' ? { noteReach: (await outcomeOf(ctx, f, { type: 'noted' }, 'note')).before } : {}),
       scopeText: await scopeWords(ctx, p.orgId, f.item.scope),
       insight,
       agents: working,

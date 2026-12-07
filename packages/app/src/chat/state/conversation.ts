@@ -3,7 +3,7 @@
  * their order, into what the chat draws. Every event makes a new value and
  * leaves the last one whole, so a reader holding one never sees it change.
  */
-import type { ActOutcome, Answer, Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, HeldAct, PageRef, Todo, Tokens, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
+import type { About, ActOutcome, Answer, Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, HeldAct, PageRef, Todo, Tokens, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
 
 /** What every row of the conversation carries: its own id, its place, and when. */
 interface Placed {
@@ -23,6 +23,8 @@ export type Entry =
   /** An act that reaches other people, held for the person's Send; `settled` once they sent or cancelled it. */
   | (Placed & { readonly kind: 'act'; readonly turn: string; readonly tool: string; readonly body: HeldAct; readonly settled?: { readonly at: string; readonly outcome: ActOutcome; readonly text: string } })
   | (Placed & { readonly kind: 'compacted'; readonly trigger: 'manual' | 'auto'; readonly before: number; readonly after?: number })
+  /** The card the conversation was opened from, with what it showed (VAN-5039). */
+  | (Placed & { readonly kind: 'about'; readonly about: About })
   /** The hub's engine was replaced under the turn, and another copy went on with it. */
   | (Placed & { readonly kind: 'moved'; readonly turn: string; readonly why: TurnMove });
 
@@ -158,6 +160,8 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
       return { ...c, ...at, mode: e.mode };
     case 'titled':
       return { ...c, ...at, title: e.title };
+    case 'about':
+      return { ...c, ...at, entries: [...c.entries, { kind: 'about', id: `about:${e.seq}`, seq: e.seq, at: e.at, about: e.about }] };
   }
 }
 

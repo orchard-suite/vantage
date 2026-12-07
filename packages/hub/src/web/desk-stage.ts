@@ -4,6 +4,7 @@
  * way the conflict page draws it, and each run step put in words.
  */
 import type { ItemFacts, Stage } from '../desk/stage.ts';
+import { excerptOf } from '../desk/stage.ts';
 import type { RunHistory } from '../desk/history.ts';
 import { eventWhat } from '../tracking/event-text.ts';
 import { bodyHtml } from './decisions-page.ts';
@@ -42,13 +43,13 @@ export function stageView(s: Stage): StageView {
       };
     }
     case 'question':
-      return { form: 'question', row: s.row, question: prose(bodyHtml(`desk-ask-${s.item.key}`, s.question, new Map())), by: s.by, at: s.at, item: item(s.item), note: s.note ? { at: s.note.at, prose: prose(bodyHtml(`desk-note-${s.item.key}`, s.note.text, new Map())) } : null, acts: s.acts };
+      return { form: 'question', row: s.row, question: prose(bodyHtml(`desk-ask-${s.item.key}`, s.question, new Map())), by: s.by, at: s.at, item: item(s.item), note: s.note ? { at: s.note.at, prose: prose(bodyHtml(`desk-note-${s.item.key}`, s.note.text, new Map())), lead: excerptOf(s.note.text) } : null, acts: s.acts, end: s.end, closed: s.closed };
     case 'proposal':
-      return { form: 'proposal', row: s.row, reason: s.reason, evidence: s.evidence, cards: s.cards, stale: s.stale, item: item(s.item), acts: s.acts };
+      return { form: 'proposal', row: s.row, reason: s.reason, evidence: s.evidence, cards: s.cards, stale: s.stale, item: item(s.item), acts: s.acts, end: s.end, closed: s.closed };
     case 'insight':
       return { form: 'insight', row: s.row, lead: s.lead, seen: s.seen, about: s.about ? item(s.about) : null, acts: s.acts };
     case 'move':
-      return { form: 'move', row: s.row, item: item(s.item), moves: s.moves, acts: s.acts };
+      return { form: 'move', row: s.row, item: item(s.item), moves: s.moves, acts: s.acts, end: s.end, closed: s.closed };
     case 'approval': {
       const a = s.approval;
       const facts: [string, string][] = [...(a.kind ? [['Type', a.kind] as [string, string]] : []), ...(a.requester ? [['Asked by', a.requester] as [string, string]] : []), ...(a.needed ? [['Approvals', `${a.approvedBy.length} of ${a.needed}`] as [string, string]] : []), ...(a.round ? [['Try', String(a.round)] as [string, string]] : [])];
@@ -59,6 +60,6 @@ export function stageView(s: Stage): StageView {
     case 'mention':
       return { form: 'mention', row: s.row, mention: { text: s.mention.text, documentName: s.mention.documentName, link: s.mention.link }, acts: s.acts };
     case 'check':
-      return { form: 'check', row: s.row, item: item(s.item), run: s.run ? { summary: s.run.summary, proof: s.run.proof } : null, proof: s.proof, acts: s.acts };
+      return { form: 'check', row: s.row, item: item(s.item), run: s.run ? { summary: s.run.summary, proof: s.run.proof } : null, proof: s.proof, acts: s.acts, end: s.end, closed: s.closed };
   }
 }

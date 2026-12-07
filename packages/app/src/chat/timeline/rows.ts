@@ -51,6 +51,8 @@ export type TimelineRow =
   | ({ readonly kind: 'context-compaction'; readonly id: string; readonly at: string } & CompactionLine)
   /** Where the hub's engine was replaced under the turn: what Sprout did about it, in one line. */
   | { readonly kind: 'turn-moved'; readonly id: string; readonly at: string; readonly label: string }
+  /** The card the conversation was opened from: its thing, linked, and what it showed, folded. */
+  | { readonly kind: 'about'; readonly id: string; readonly entry: EntryOf<'about'> }
   /** Where the person cleared the session: Sprout sees nothing above it. */
   | { readonly kind: 'fresh-session'; readonly id: string; readonly at: string }
   /** Where the person pressed Resume on a turn the hub cut short: the turn that goes on with it follows. */
@@ -120,6 +122,8 @@ export function deriveTimelineRows({ conversation, pending = [], expandedTurns, 
           return { kind: 'context-compaction', id: entry.id, at: entry.at, ...compactionLine(entry) };
         case 'moved':
           return { kind: 'turn-moved', id: entry.id, at: entry.at, label: movedLabel(entry.why) };
+        case 'about':
+          return { kind: 'about', id: entry.id, entry };
       }
     };
 

@@ -15,6 +15,7 @@ import type { CanUseTool, PermissionMode, PermissionResult, SDKMessage, SDKResul
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { actsWaiting, untoldActs } from './acts.ts';
+import { aboutText, untoldAbout } from './about.ts';
 import type { Answer, Ask, ConversationMode, EventBody, Tokens, TurnOutcome } from './contract.ts';
 import { pricesOf } from '../revise/prices.ts';
 import { Inbox, questionsOf, userMessage } from './inbox.ts';
@@ -156,6 +157,8 @@ export class ConversationRun {
       if (next.fresh && !moved) await this.clear();
       // The person pressed Resume: Sprout is told what the turn the hub cut short had done.
       const cut = next.resumes !== null && !moved ? await turnSoFar(ctx.db, this.id, next.resumes) : undefined;
+      // A conversation opened from a card: Sprout reads what the card showed once, before the first turn after it starts (VAN-5039).
+      const about = moved ? undefined : await untoldAbout(ctx.db, this.id);
       const head: EventBody[] = [];
       if (!moved) {
         if (next.moves === 0) ctx.metrics.sproutQueueTime.record(Math.max(0, next.waited));
@@ -210,7 +213,7 @@ export class ConversationRun {
       // How the acts that waited ended goes to Sprout with the person's own words, once.
       const told = await untoldActs(ctx.db, this.id);
       const text = moved ? resumeText(next.text, next.handed, moved) : cut ? resumeText(next.text, false, cut) : next.text;
-      const said = told ? `${told}\n\n${text}` : text;
+      const said = [about ? aboutText(about) : '', told ?? '', text].filter((x) => x).join('\n\n');
       // A turn handed over goes on in Sprout's own memory of it; any other message says where it was written from.
       this.inbox?.push(userMessage(moved && next.handed ? said : this.deps.words(said, next)));
       return true;

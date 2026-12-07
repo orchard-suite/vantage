@@ -78,8 +78,24 @@ export interface HeldAct {
 /** How a held act ended: the person sent it and it went, they cancelled it, or they sent it and it did not go. */
 export type ActOutcome = 'sent' | 'cancelled' | 'failed';
 
+/**
+ * The thing a conversation was opened from (VAN-5039): a card's item or a
+ * job's run, its link and title, and what the card showed, as Markdown
+ * Sprout reads before the person's first words. Opening it moves nothing.
+ */
+export interface About {
+  readonly href: string;
+  readonly title: string;
+  readonly text: string;
+}
+
+/** What a conversation may be opened from: an item by key, or a job's run by id. */
+export type AboutRef = { readonly item: string } | { readonly run: string };
+
 /** One fact about a conversation, in the order it happened. */
 export type EventBody =
+  /** The conversation was opened from a thing, with what its card showed. */
+  | { readonly kind: 'about'; readonly about: About }
   /**
    * A message the person wrote, now taken into the conversation. `fresh`: its turn began a new session, which sees nothing said before it.
    * `resumes`: the person pressed Resume on the turn it names, which the hub had cut short, and wrote nothing; its text is that turn's message.
@@ -230,6 +246,7 @@ const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'model',
   'mode',
   'titled',
+  'about',
 ]);
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -317,6 +334,8 @@ function bodyFits(o: Fields): boolean {
       return o['mode'] === 'default' || o['mode'] === 'plan';
     case 'titled':
       return str(o, 'title');
+    case 'about':
+      return isObject(o['about']) && str(o['about'], 'href') && str(o['about'], 'title') && str(o['about'], 'text');
     default:
       return false;
   }

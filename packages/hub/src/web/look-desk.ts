@@ -89,8 +89,14 @@ export const DESK_CSS = `
 .sg-title{margin:0;font:650 var(--fs-2xl)/1.25 var(--display);letter-spacing:-.01em;overflow-wrap:anywhere;text-wrap:pretty}
 .sg-state{display:inline-flex;align-self:flex-start;align-items:center;gap:7px;height:24px;margin:0 0 -8px;padding:0 10px 0 8px;border-radius:var(--r-pill);font:var(--w-medium) var(--fs-s)/1 var(--font);background:color-mix(in srgb,currentColor 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 28%,transparent)}
 .sg-state span{color:var(--ink2)}
-.sg-stop{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:var(--r-l);background:var(--bad-bg);box-shadow:inset 0 0 0 1px var(--bad-line)}
-.sg-stop p{margin:0}.sg-stop-t{color:var(--ink);font-weight:var(--w-strong)}.sg-stop-d{margin-top:2px;color:var(--bad-ink);font-size:var(--fs-s)}
+.sg-end{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:var(--fs-s);line-height:1.45}
+.sg-end>span{color:var(--ink2)}.sg-end>svg{flex:none;margin-top:2px}
+.sg-fx ul{list-style:none;margin:0;padding:10px 12px;display:flex;flex-direction:column;gap:6px;border-radius:var(--r-m);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);font-size:var(--fs-s);line-height:1.45}
+.sg-fx li b{color:var(--ink);font-weight:var(--w-medium);margin-right:6px}.sg-fx li span{color:var(--ink2)}
+.sg-fx li.closed span{color:var(--muted)}
+.sg-sum{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sg-said-line{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:8px 12px;border-radius:var(--r-m);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);font-size:var(--fs-s)}
+.sg-said-line>span{flex:1;min-width:0;color:var(--ink2)}.sg-said-line>svg{color:var(--path-emerald);flex:none}
 .sg-said{display:flex;flex-direction:column;gap:8px}
 .sg-ask .sg-prose{font:var(--fs-l)/1.5 var(--font);color:var(--ink);max-width:80ch}
 .sg-ask .sg-prose>*{margin:0 0 10px}.sg-ask .sg-prose>:last-child{margin-bottom:0}
@@ -206,8 +212,8 @@ export const DESK_CSS = `
 .sg-key{margin-left:0;order:2;flex-basis:auto;padding:0;border:0}
 .stage .sg-why{padding:12px}
 .sg-title{font-size:var(--fs-xl)}
-.sg-bar{position:static;flex-direction:column;align-items:stretch;padding:4px 0 0;border-top:0;background:none}
-.sg-bar .btn{width:100%;min-height:48px;justify-content:center}
+.sg-bar{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:4px 0 0;border-top:0;background:none}
+.sg-bar .btn{width:100%;min-height:48px;justify-content:center}.sg-bar .btn.primary{grid-column:1/-1}
 .sg-bar kbd,.sg-keys{display:none}
 .sg-err{margin:0}
 .sg-steps li{align-items:center}.sg-step{display:flex;flex-wrap:wrap;align-items:center;column-gap:6px}

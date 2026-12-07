@@ -21,7 +21,7 @@ import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
 import { RAIL } from '../frame/rail.tsx';
 import { Ago, AskerLine, DeskGlyph, WhyTokens } from './desk-marks.tsx';
-import { DeskStage } from './desk-stage.tsx';
+import { DeskStage, SaidLine, type Said } from './desk-stage.tsx';
 import { typing } from '../lib/keys.ts';
 import { FloorCard } from './floor-card.tsx';
 
@@ -408,7 +408,9 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
   }, [list, m.open, m.tab]);
 
   // The row that went through leaves; the one after it opens, or the one before when it was last.
-  const done = (): void => {
+  const [said, setSaid] = useState<Said | null>(null);
+  const done = (what: Said): void => {
+    setSaid(what);
     const i = list.findIndex((r) => r.id === m.open);
     const next = list[i + 1] ?? list[i - 1];
     if (m.open) setGone(new Set([...gone, m.open]));
@@ -419,6 +421,7 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
   return (
     <div className="desk" data-tab={m.tab}>
       <div className="ds" id="desk-stage" aria-live="polite">
+        {said ? <SaidLine said={said} onClose={() => setSaid(null)} /> : null}
         <DeskStage at={m.stage} onDone={done} />
       </div>
       <Queue m={m} />

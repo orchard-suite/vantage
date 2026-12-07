@@ -1,0 +1,76 @@
+/** Who is on the other end of a card, and what an act on it will cause (VAN-5039): each case from the hub's own facts. */
+import { describe, expect, test } from 'bun:test';
+import { testApp } from '../testing.ts';
+import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
+import { createAgent } from '../auth/agents.ts';
+import type { Principal } from '../auth/principal.ts';
+import { findItem } from '../tracking/access.ts';
+import { people } from '../tracking/read.ts';
+import { move, put, release } from '../tracking/write.ts';
+import { ask, claim } from '../tracking/work.ts';
+import { grantStanding } from '../tracking/standing-write.ts';
+import { makeRoutine } from '../tracking/routine-write.ts';
+import { otherEndOf, outcomeOf } from './other-end.ts';
+
+const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
+const scope = (id: string, parent?: string, steward?: string) => ({ id, name: id, kind: 'team', ...(parent ? { parent } : {}), ...(steward ? { steward } : {}), facets: [], profile: {}, topics: {} });
+const nextYear = `${new Date().getUTCFullYear() + 1}-06-30`;
+
+async function seeded() {
+  const t = await testApp();
+  const ada = await t.bearer('ada');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
+  const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
+  await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [scope('payments', undefined, 'ada@example.com'), scope('checkout', 'payments')]);
+  await setWorkspaceScope(t.ctx.db, ada.principal.orgId, wsId, 'checkout');
+  const agent = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'runner', client: 'runner', host: 'box-1' });
+  const runner: Principal = { ...ada.principal, agent: { id: agent.id, label: 'runner on box-1' }, surface: 'mcp', run: 'run-1' };
+  const found = (key: string) => findItem(t.ctx, ada.principal, key);
+  const end = async (key: string, asker: Parameters<typeof otherEndOf>[2] = null) => otherEndOf(t.ctx, await found(key), asker, (ids) => people(t.ctx, ids));
+  return { t, ada, agentId: agent.id, runner, found, end };
+}
+
+describe('what an act on a card will cause', () => {
+  test('nobody: an item no one owns or holds keeps the note, and the card says what would start a run', async () => {
+    const s = await seeded();
+    await put(s.t.ctx, s.ada.principal, { kind: 'SW', title: 'Cache the prices' }, 'p1');
+    expect(await s.end('SW-1')).toEqual({ where: 'nobody', line: 'No one holds SW-1.' });
+    const o = await outcomeOf(s.t.ctx, await s.found('SW-1'), { type: 'noted' }, 'note');
+    expect(o.reach).toBe('nobody');
+    expect(o.before).toBe('Your note is kept on SW-1, and no agent will read it. Nothing starts a run. To start one, take it yourself, delegate it to your agents, or turn on a routine.');
+  });
+
+  test("the queue: an owned item in progress waits for the owner's agents' next session", async () => {
+    const s = await seeded();
+    await put(s.t.ctx, s.ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
+    await move(s.t.ctx, s.ada.principal, 'SW-1', { to: 'doing' }, 'm1');
+    const o = await outcomeOf(s.t.ctx, await s.found('SW-1'), { type: 'noted' }, 'note');
+    expect(o).toMatchObject({ reach: 'queue', after: "Kept on SW-1. It waits for your agents' next session." });
+  });
+
+  test('a run: an agent that holds the item reads the answer now, and the card links its run', async () => {
+    const s = await seeded();
+    await put(s.t.ctx, s.ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
+    await claim(s.t.ctx, s.runner, 'SW-1', 60, 'c1');
+    await move(s.t.ctx, s.runner, 'SW-1', { to: 'doing' }, 'm1');
+    expect(await s.end('SW-1')).toMatchObject({ where: 'running', line: 'runner on box-1 holds SW-1 and works on it now.', run: expect.stringContaining('run-1') });
+    expect(await outcomeOf(s.t.ctx, await s.found('SW-1'), { type: 'noted' }, 'note')).toMatchObject({ reach: 'run', before: 'Your note goes to the run that holds SW-1, and it goes on.' });
+
+    // The agent asks and lets go: the card says it stopped, never that it waits.
+    await ask(s.t.ctx, s.runner, 'SW-1', 'Should the cache live a week?', 'a1');
+    await release(s.t.ctx, s.runner, 'SW-1', undefined, 'r1');
+    expect(await s.end('SW-1', { kind: 'agent', name: 'runner on box-1', live: false })).toEqual({ where: 'stopped', line: 'runner on box-1 asked this, then let go of SW-1. No session holds it.' });
+  });
+
+  test('a routine: a move a routine in force fires on names the routine and the agent it hands the item to', async () => {
+    const s = await seeded();
+    const st = await grantStanding(s.t.ctx, s.ada.principal, { agent: s.agentId, scope: 'payments', policy: ['file', 'link', 'status'], ends: nextYear });
+    await makeRoutine(s.t.ctx, s.ada.principal, { delegation: st.number, name: 'Start building', on: 'moved', kind: 'SW', to: 'doing' });
+    await put(s.t.ctx, s.ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
+    const f = await s.found('SW-1');
+    expect(await outcomeOf(s.t.ctx, f, { type: 'moved', to: 'doing' }, 'answer')).toMatchObject({ reach: 'routine', before: 'Your answer starts a run: routine 1 (Start building) hands SW-1 to runner on box-1.' });
+    // A move the routine does not name starts nothing.
+    expect((await outcomeOf(s.t.ctx, f, { type: 'moved', to: 'done' }, 'move')).before).toBe('This moves SW-1 to Done, and no run starts.');
+  });
+});

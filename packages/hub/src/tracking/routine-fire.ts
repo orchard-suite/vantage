@@ -60,14 +60,14 @@ interface EventRow {
 export type Cause = { readonly event: string; readonly type: EventType; readonly item: string } | { readonly schedule: string };
 
 /** The person a routine's agent acts for, as a principal: what they may see bounds what a query matches. */
-async function asAgentPerson(db: Db, s: Standing, agentLabel: string): Promise<Principal> {
+export async function asAgentPerson(db: Db, s: Standing, agentLabel: string): Promise<Principal> {
   const u = await maybe<{ subject: string; is_admin: boolean }>(db, 'select subject, is_admin from users where id = $1', [s.agentUser]);
   const teamIds = (await db.query<{ team_id: string }>('select team_id from team_members where user_id = $1', [s.agentUser])).map((t) => t.team_id);
   return { userId: s.agentUser, orgId: s.orgId, subject: u?.subject ?? s.agentUser, admin: u?.is_admin ?? false, teamIds, surface: 'system', via: 'none', agent: { id: s.agentId, label: agentLabel }, background: { kind: 'routine', ref: '' } };
 }
 
 /** The items among `ids` a query matches, as the agent's person may see them. */
-async function matching(ctx: AppContext, as: Principal, query: string, ids: readonly string[]): Promise<Set<string>> {
+export async function matching(ctx: AppContext, as: Principal, query: string, ids: readonly string[]): Promise<Set<string>> {
   if (!ids.length) return new Set();
   const reach = await reachOf(ctx, as);
   const c = await compileQuery(ctx, as, reach, query);

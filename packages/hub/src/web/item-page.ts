@@ -25,6 +25,8 @@ export interface ItemPageModel {
   readonly files: readonly { id: string; name: string; size: number }[];
   /** Whether the reader writes the workspace: notes and holds are theirs to make. */
   readonly author: boolean;
+  /** Whether an agent will read a note sent now, said before it is sent (VAN-5039). */
+  readonly noteReach?: string;
   readonly held: boolean;
   /** Whether the reader watches it, to hear about it without holding it. */
   readonly watching: boolean;

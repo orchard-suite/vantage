@@ -320,7 +320,7 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
           {m.unknown ? <Unknown k={m.key} u={m.unknown} /> : null}
           {m.links ? <Links l={m.links} /> : null}
           <Files files={m.files} />
-          <Timeline t={m.timeline} api={m.api} author={m.author} />
+          <Timeline t={m.timeline} api={m.api} author={m.author} reach={m.noteReach} />
         </div>
         <Side m={m} />
       </div>
