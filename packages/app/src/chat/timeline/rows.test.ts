@@ -66,6 +66,20 @@ describe('the rows of a conversation', () => {
     expect(ids(rowsOf(bodies(true)))).toContain('c1');
   });
 
+  test.each([[['failed']], [['running']], [['running', 'running']], [['failed', 'failed']], [['failed', 'running']], [['completed', 'failed']], [['failed', 'completed']], [['completed', 'running']], [['running', 'completed']], [['completed', 'completed']], [['failed', 'completed', 'completed']]] as const)(
+    'keeps trailing %j tools after the final reply visible while preceding work collapses',
+    (statuses) => {
+      const trailing = statuses.flatMap((status, i): EventBody[] => [
+        { kind: 'tool.started', turn: 't1', call: `after-${i}`, name: 'vantage_read', input: {} },
+        ...(status === 'running' ? [] : [{ kind: 'tool.ended', call: `after-${i}`, output: 'ok', error: status === 'failed' } as const]),
+      ]);
+      const rows = ids(rowsOf([...sent('m1', 'Check the shop'), ...tool('t1', 'before'), text('t1', 0, 'Checked.'), ...trailing, ...ended('t1', 5_000, 'failed', 'The model stopped this turn.')]));
+      expect(rows).toContain('turn-fold:t1');
+      expect(rows).not.toContain('before');
+      statuses.forEach((status, i) => expect(rows.includes(`after-${i}`)).toBe(status !== 'completed'));
+    },
+  );
+
   test('keeps the answer before a sign-off that only housekeeping tools separate', () => {
     const watch: EventBody[] = [
       { kind: 'tool.started', turn: 't1', call: 'c2', name: 'mcp__t3-code__watch_pull_request', input: {} },
