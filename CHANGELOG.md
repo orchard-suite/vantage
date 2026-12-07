@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.24.1](https://github.com/orchard-suite/vantage/compare/v5.24.0...v5.24.1) (2026-12-07)
+
+### Bug Fixes
+
+* **vantage:** fill missing task lists from the worker ([1ecd638](https://github.com/orchard-suite/vantage/commit/1ecd638c538f22d2ecb95eddc79151e27081a21b))
+
 ## [5.24.0](https://github.com/orchard-suite/vantage/compare/v5.23.5...v5.24.0) (2026-12-07)
 
 ### Features
