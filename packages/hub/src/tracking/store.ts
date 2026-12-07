@@ -11,6 +11,7 @@ import { wrote, wroteAt } from '../load/work.ts';
 import { queueRoutines } from './routine.ts';
 import { queueJobPass } from '../jobs/fire.ts';
 import { queueStalePass } from '../jobs/stale-queue.ts';
+import { queueReleasedPass } from '../jobs/released-queue.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError } from '../http.ts';
@@ -283,6 +284,8 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
   await queueJobPass(tx, input.orgId);
   // An install on stale work reads it once this transaction commits (VAN-3111).
   await queueStalePass(tx, input.orgId);
+  // An install on released work reads it once this transaction commits (VAN-3129).
+  await queueReleasedPass(tx, input.orgId);
   // Its kind's roadmaps and the people it concerns hear of it from the feed's teller (VAN-3120), never from inside this write.
   return after;
 }

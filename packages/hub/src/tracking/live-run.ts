@@ -6,6 +6,7 @@
  * an item event through the one append, so it goes onto the broker as
  * every item event does, and the runtime hears it there.
  */
+import { tickedAct } from '../desk/acts.ts';
 import { pinOf } from './footing-read.ts';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -74,7 +75,8 @@ export async function reportRun(ctx: AppContext, p: Principal, ref: string, repo
   if (!run) throw badRequest('name the run: run, or the run header your session sends');
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   const body = report.event === 'ended' && report.evidence?.length ? await bodyOf(ctx, f.item) : '';
-  return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
+  let ticked = false;
+  const out = await commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
     const s = before!;
     const live = s.live;
     let data: EventData;
@@ -96,11 +98,14 @@ export async function reportRun(ctx: AppContext, p: Principal, ref: string, repo
         const { event: _event, run: _run, outcome, cost, ...rest } = report;
         data = { type: 'run-ended', run, outcome, ...given(rest), ...(cost ? { cost: { amount: cost.amount, currency: cost.currency, ...(cost.tokens !== undefined ? { tokens: cost.tokens } : {}) } } : {}) };
         met = runTicks(body, s.ticks, rest.evidence, run);
+        ticked = met.some((m) => m.type === 'ticked');
         said = `run ${run} on ${s.key} ended ${outcome}${NEEDS_SOMEONE.includes(outcome) ? `; it asks for a person${rest.retry === false ? ', and trying again will not help' : ''}` : ''}${tickLine(met, s.key)}`;
       }
     }
     return { events: [{ id: s.id, data }, ...met.map((m) => ({ id: s.id, data: m }))], line: said, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };
   });
+  if (ticked && out.status === 'done') await tickedAct(ctx, p, f.item);
+  return out;
 }
 
 /** The question an item waits on, when the newest move made it wait for one: its words and the answers it offers. */

@@ -24,10 +24,11 @@
   before its approval is not stale), `SW#quiet` (open with no event for
   the kind's `stale_days`, for a kind that sets them), and
   `SW#blocked` (open, with a waits-on link to an item not done or
-  parked, or a ticket not closed), and `SW#orphan` (under way in a
-  state proof alone never moves on, nobody holds or claims it, a
-  release carries every commit that names it, and nothing names whose
-  turn it is: no open line of its Done when, no item it waits on, no
+  parked, or a ticket not closed), `SW#released` (under way in a
+  state proof alone never moves on, nobody holds or claims it, and a
+  release carries every commit that names it: shipped, and nobody
+  closed it, VAN-3129), and `SW#orphan` (released, and nothing names
+  whose turn it is: no open line of its Done when, no item it waits on, no
   question waiting, VAN-3129; `unreported`, its old name, reads the same
   set), and
   `SW#unproven` (done on a person's word, in a state proof moves on to

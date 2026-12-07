@@ -6,6 +6,8 @@
  * back, with a note that says why. A line marked `(person)` is the one
  * exception (VAN-3128): only the person it names, or the item's owner when
  * it names no one, ticks it or takes its tick back, and never an agent.
+ * A job's run that ticks a line leaves an act on the item owner's Desk,
+ * one per item per run, whose Undo opens the run's ticks again (VAN-3129).
  */
 import type { AppContext } from '../context.ts';
 import { isAgent, type Principal } from '../auth/principal.ts';
@@ -19,6 +21,7 @@ import { membersOf, namedBy } from './gate.ts';
 import { bodyOf } from './read.ts';
 import { NOTE_MAX, type ItemState } from './state.ts';
 import { commit, repeat, type Pending, type WriteAnswer } from './write.ts';
+import { tickedAct } from '../desk/acts.ts';
 
 export interface TickInput {
   /** Its place in the list, from 1, or its words. */
@@ -76,7 +79,7 @@ export async function tick(ctx: AppContext, p: Principal, ref: string, input: Ti
   const evidence = input.open ? undefined : evidenceOf(input);
   const body = await bodyOf(ctx, f.item);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-  return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
+  const out = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     const c = named(criteriaOf(body, s.ticks), s.key, input.criterion);
     await mayTick(tx, p, s, c);
@@ -90,4 +93,6 @@ export async function tick(ctx: AppContext, p: Principal, ref: string, input: Ti
     const after = criteriaOf(body, [...s.ticks.filter((t) => t.text !== c.text), { text: c.text, evidence, at: '' }]);
     return answer([{ id: s.id, data: { type: 'ticked', text: c.text, evidence } }], `${s.key} criterion ${c.n} met (${evidenceText(evidence)}): ${c.text}; ${met(after)}`);
   });
+  if (evidence && out.status === 'done') await tickedAct(ctx, p, f.item);
+  return out;
 }

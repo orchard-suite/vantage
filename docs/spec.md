@@ -964,8 +964,11 @@ export interface IndexTarget {
   made for them with Undo and Dismiss. A job's run that makes a document,
   writes a journal day, or moves a document to another workspace leaves
   an act (`job_acts`, `packages/hub/src/desk/acts.ts`), found by the
-  run's fire. Undo moves the thing back as the person's own act (`POST
-  /api/v1/desk/acts/:act/undo`); Dismiss keeps it and clears it
+  run's fire. A run that ticks lines of an item's Done when leaves one
+  act for each item on the item owner's Desk (VAN-3129). Undo moves the
+  thing back as the person's own act (`POST
+  /api/v1/desk/acts/:act/undo`), or opens the run's ticks on the item
+  again and takes back the finish the hub made in the same write; Dismiss keeps it and clears it
   (`.../dismiss`); one left alone stays and counts as accepted. The admin
   Jobs page shows, per template, the share of moves people undid, and
   the hub counts each act and what became of it (`vantage.job.acts`, by
@@ -2585,6 +2588,19 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   person overturned by sending the item back before another approval.
   Its instruction is the guide's topic; the runtime's template points
   there.
+- **The close-shipped job.** A workspace job on `{"on": "released"}`
+  closes shipped work nobody closed (VAN-3118, VAN-3129). The `released`
+  fact is work under way, nobody at it, and a release carries every
+  commit that names it; an orphan is released work with nothing naming
+  its turn. Every item event queues one pass, held back thirty seconds;
+  the pass fires each install once with every released item it has not
+  handed it before, keyed by the item, the release that carries its
+  newest commit, and whether it is an orphan, so an item comes back only
+  with a new release or when it becomes an orphan, and the run's own
+  ticks never fire it again. The run ticks a line only with evidence the
+  hub holds, notes what would show each line it leaves open, and
+  proposes a report or a Done when for an orphan; its ticks are one act
+  on the owner's Desk.
 - **Unknowns.** A plan names what it does not know (VAN-0007): the hub
   ships a base kind `unknown`, which a space keeps one kind of. It has
   no building state: open, answered (done), and dropped (parked), with a
