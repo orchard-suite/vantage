@@ -7,7 +7,8 @@ import { requireWorkspace } from '../authz.ts';
 import { makeRule } from '../jobs/rules.ts';
 import { liveInstalls } from '../jobs/install.ts';
 import { moveDocument } from '../documents/move.ts';
-import { actCounts, movedAct, openActs, runsSince } from './acts.ts';
+import { actCounts, deskRun, movedAct, openActs, runsSince } from './acts.ts';
+import { aboutOf } from '../sprout/about.ts';
 
 async function world() {
   const s = await seeded();
@@ -67,5 +68,21 @@ describe('what jobs did for a person', () => {
     expect(await runsSince(t.ctx, bob.principal)).toEqual([]);
     await fire('run-2', new Date(Date.now() + 60_000));
     expect((await runsSince(t.ctx, bob.principal)).map((r) => r.run)).toEqual(['run-2']);
+  });
+
+  test('a run read alone, as Ask hands it to Sprout: what it moved, what the person undid, and only for its person (VAN-5039)', async () => {
+    const { t, ada, bob, fire, page, moveIn, job } = await world();
+    await fire('run-1');
+    await moveIn(job('run-1'), await page('Salary notes'));
+    const salary = (await openActs(t.ctx, bob.principal))[0]!;
+    expect((await t.json(`/api/v1/desk/acts/${salary.id}/undo`, { method: 'POST', headers: bob.headers })).status).toBe(200);
+    expect(await deskRun(t.ctx, bob.principal, 'run-1')).toMatchObject({ run: 'run-1', template: 'day-brief', moved: 1, undone: 1, open: null });
+    const about = await aboutOf(t.ctx, bob.principal, { run: 'run-1' });
+    expect(about.title).toBe('a run of day-brief');
+    expect(about.text).toContain('## What it moved or ticked for them');
+    expect(about.text).toContain('The person already undid 1 of its moves.');
+    expect(about.text).toContain('Undo on the Desk');
+    // Another person's Ask on it finds nothing.
+    await expect(aboutOf(t.ctx, ada.principal, { run: 'run-1' })).rejects.toThrow();
   });
 });

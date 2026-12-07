@@ -11,7 +11,6 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
-import { HttpError } from '../http.ts';
 import { findItem } from '../tracking/access.ts';
 import { people } from '../tracking/read.ts';
 import { stateOf } from '../tracking/kinds.ts';
@@ -19,6 +18,8 @@ import { membersOf, openMoves } from '../tracking/gate.ts';
 import { workspaceSlug } from '../text/links.ts';
 import { lastNoteOf, questionOf } from '../desk/stage.ts';
 import { otherEndOf, outcomeOf } from '../desk/other-end.ts';
+import { deskRun } from '../desk/acts.ts';
+import { stateWord } from '../web/desk-model.ts';
 import type { About, AboutRef } from './contract.ts';
 
 /** What Sprout is told to do with a card it was opened from. */
@@ -53,10 +54,31 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string): Promise<Ab
   return { href, title: `${s.key}: ${s.title}`, text: lines.join('\n') };
 }
 
+/** What Sprout is told to do with a job's run it was opened from. */
+const HOW_RUN =
+  'The person opened this conversation from a run of one of their jobs, to ask about it or to correct it. Opening it moved nothing and woke nothing. Explain what the run did and made, in plain words. When they want something it made or moved changed, make that change as them with the hub tools and say what it caused. A move the run made is put back with Undo on the Desk; say so when they ask to reverse one. Never accept a record, approve a proposal, or rule on anything for them.';
+
+/** A job's run as Sprout reads it: how it ended, what it made, and each move it made with whether it still stands (VAN-5022). */
+async function aboutRun(ctx: AppContext, p: Principal, run: string): Promise<About> {
+  const r = await deskRun(ctx, p, run);
+  const state = stateWord(r.state).word;
+  const lines = [
+    `# A run of ${r.template}`,
+    ...(r.open ? [`Link: ${r.open}`] : []),
+    `Ran: ${r.at.toISOString()}. It ${state.toLowerCase() === 'sent' ? 'was sent and has not reported yet' : `reads ${state}`}.`,
+    ...(r.report ? [`Its report: ${r.report}`] : []),
+    ...(r.made.length ? ['', '## What it made', ...r.made.map((m) => `- [${m.title}](${m.href})`)] : []),
+    ...(r.moves.length ? ['', '## What it moved or ticked for them', ...r.moves.map((m) => `- [${m.title}](${m.href})`)] : []),
+    ...(r.undone ? [`The person already undid ${r.undone} of its moves.`] : []),
+    '',
+    HOW_RUN,
+  ];
+  return { href: r.open ?? r.report ?? '/', title: `a run of ${r.template}`, text: lines.join('\n') };
+}
+
 /** What a conversation opened from this thing starts with. */
 export async function aboutOf(ctx: AppContext, p: Principal, ref: AboutRef): Promise<About> {
-  if ('item' in ref) return aboutItem(ctx, p, ref.item);
-  throw new HttpError(400, 'a conversation opens from an item');
+  return 'item' in ref ? aboutItem(ctx, p, ref.item) : aboutRun(ctx, p, ref.run);
 }
 
 /**

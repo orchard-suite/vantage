@@ -100,7 +100,7 @@ export async function deskModel(ctx: AppContext, p: Principal, i: DeskAsk): Prom
     ...(mine.elsewhere?.error ? { elsewhere: mine.elsewhere.error } : {}),
     floor: { working: floor.working, stopped: floor.stopped },
     jobs: {
-      runs: jobRuns.map((r) => ({ run: r.run, template: r.template, at: r.at.toISOString(), state: r.state, made: r.made.map((m) => ({ title: m.title, href: m.href })), moved: r.moved, report: r.report })),
+      runs: jobRuns.map((r) => ({ run: r.run, template: r.template, at: r.at.toISOString(), state: r.state, made: r.made.map((m) => ({ title: m.title, href: m.href })), moved: r.moved, report: r.report, open: r.open })),
       acts: acts.map((a) => ({ id: a.id, template: a.template, title: a.title, at: a.at.toISOString(), href: a.href, undo: a.undo })),
     },
     reader: p.userId,

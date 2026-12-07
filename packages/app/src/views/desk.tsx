@@ -11,6 +11,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { DeskRow } from '../../../hub/src/desk/queue.ts';
 import { LANES, LANE_WORD, type Lane } from '../../../hub/src/desk/words.ts';
+import { AskButton } from './desk-stage-ends.tsx';
 import { HINT, deskHref, detailOf, foldAt, lookOf, rowsOf, stateWord, withoutRows, type DeskModel, type DeskTab, type JobAct, type JobRun } from '../../../hub/src/web/desk-model.ts';
 import { plural } from '../../../hub/src/web/library-model.ts';
 import { money, spendOf } from '../../../hub/src/floor/words.ts';
@@ -250,7 +251,13 @@ function RunRow({ r }: { readonly r: JobRun }) {
   return (
     <li className="dj-run">
       <span className="dj-top">
-        <b>{r.template}</b>
+        {r.open ? (
+          <a className="link" href={r.open}>
+            <b>{r.template}</b>
+          </a>
+        ) : (
+          <b>{r.template}</b>
+        )}
         <span className={`pill${s.tone ? ` ${s.tone}` : ''}`}>{s.word}</span>
         <Ago at={r.at} />
       </span>
@@ -269,6 +276,9 @@ function RunRow({ r }: { readonly r: JobRun }) {
           ) : null}
         </span>
       ) : null}
+      <span className="dj-acts">
+        <AskButton about={{ run: r.run }} small />
+      </span>
     </li>
   );
 }

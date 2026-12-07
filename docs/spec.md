@@ -963,7 +963,8 @@ export interface IndexTarget {
   stays on the account (`/api/v1/me/theme`).
 - What jobs did for a person shows on their Desk (VAN-5022), above the
   Floor: their job runs since they last looked (each with how it ended and
-  what it made, one click to open, and Mark seen), and each move a job
+  what it made, its run's page one click away once the run reached the
+  hub, Ask, and Mark seen), and each move a job
   made for them with Undo and Dismiss. A job's run that makes a document,
   writes a journal day, or moves a document to another workspace leaves
   an act (`job_acts`, `packages/hub/src/desk/acts.ts`), found by the
@@ -975,7 +976,9 @@ export interface IndexTarget {
   (`.../dismiss`); one left alone stays and counts as accepted. The admin
   Jobs page shows, per template, the share of moves people undid, and
   the hub counts each act and what became of it (`vantage.job.acts`, by
-  template and outcome).
+  template and outcome). Ask on a run opens Sprout seeded with the run:
+  how it ended, what it made and moved, and what the person undid, so
+  they correct it as themselves (VAN-5039).
 - Home is the Desk (VAN-5017, VAN-5024): a queue of what waits on the
   person by what they must do, with tabs and counts, in the order that
   unblocks the most (Approve: approvals from other systems and, for an
