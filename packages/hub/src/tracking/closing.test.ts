@@ -7,8 +7,10 @@ import type { HttpError } from '../http.ts';
 import { findItem } from './access.ts';
 import { linkCommits } from './commits.ts';
 import { criteriaOf } from './criteria.ts';
+import { beat } from './liveness.ts';
 import { bodyOf } from './read.ts';
 import { tick } from './tick.ts';
+import { claim } from './work.ts';
 import { move, put } from './write.ts';
 
 const KINDS = `title: Platform roadmap
@@ -122,6 +124,32 @@ describe('commits meet lines, and the hub finishes', () => {
       `commit ${REPO}@${sha('a').slice(0, 8)} says it meets PLAN-1#4, a person line: only a person ticks it`,
     ]);
     expect((await lines(t, p, 'PLAN-1')).every((c) => !c.tick)).toBe(true);
+  });
+});
+
+describe('a commit claims for its session', () => {
+  test('a commit a beating run stands on claims the item nobody holds for that run; one held stays with its holder', async () => {
+    const { t, p, agent, push } = await seeded();
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', body: BODY }, 'r1');
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices empty on a change', body: BODY }, 'r2');
+    const other = { ...agent, run: 'run-b' };
+    await beat(t.ctx, other, { repository: REPO, commit: sha('c') });
+    await claim(t.ctx, other, 'PLAN-2', undefined, 'c1');
+    const session = { ...agent, run: 'run-a' };
+    await beat(t.ctx, session, { repository: REPO, branch: 'main', commit: sha('b') });
+    await push([commit('a', ['PLAN-1', 'PLAN-2'], []), commit('b', ['PLAN-1', 'PLAN-2'], [])]);
+    expect((await findItem(t.ctx, p, 'PLAN-2')).item.claim?.run).toBe('run-b');
+    const claimed = (await findItem(t.ctx, p, 'PLAN-1')).item;
+    expect(claimed.claim?.run).toBe('run-a');
+    expect(claimed.claim?.agentId).toBe(agent.agent.id);
+  });
+
+  test('a commit no live run stands on claims nothing', async () => {
+    const { t, p, agent, push } = await seeded();
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', body: BODY }, 'r1');
+    await beat(t.ctx, { ...agent, run: 'run-a' }, { repository: REPO, commit: sha('f') });
+    await push([commit('a', ['PLAN-1'], [])]);
+    expect((await findItem(t.ctx, p, 'PLAN-1')).item.claim).toBeNull();
   });
 });
 

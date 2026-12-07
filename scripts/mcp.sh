@@ -1,6 +1,8 @@
 #!/bin/sh
 # Starts the Vantage MCP server from a checkout, installing dependencies and building the viewer on first run.
 set -e
+# The session's own folder, read before the move into the plugin: its git facts ride on the run's beats (VAN-3080).
+export VANTAGE_SESSION_DIR="${VANTAGE_SESSION_DIR:-$PWD}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 if ! command -v bun >/dev/null 2>&1; then

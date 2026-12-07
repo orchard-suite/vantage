@@ -51,6 +51,16 @@ export async function claimHolds(db: Db, orgId: string, c: Claim): Promise<boole
   return !gone?.gone;
 }
 
+/** The live run whose last beat stood on this commit in this repository (VAN-5035), when one does: the session that made it. */
+export async function runAtCommit(db: Db, orgId: string, repository: string, sha: string): Promise<{ readonly run: string; readonly userId: string; readonly agentId: string | null } | undefined> {
+  const row = await maybe<{ id: string; user_id: string; agent_id: string | null }>(
+    db,
+    `select r.id, r.user_id, r.agent_id from runs r where r.org_id = $1 and r.beats and r.user_id is not null and r.facts ->> 'repository' = $2 and r.facts ->> 'commit' = $3 and not ${RUN_GONE_SQL} order by r.seen_at desc limit 1`,
+    [orgId, repository, sha],
+  );
+  return row ? { run: row.id, userId: row.user_id, agentId: row.agent_id } : undefined;
+}
+
 /** Whether a run beats: its bridge keeps it alive, so its claims end with it, not with their timer. */
 export async function runBeats(db: Db, orgId: string, run: string): Promise<boolean> {
   return !!(await maybe<{ beats: boolean }>(db, 'select beats from runs where org_id = $1 and id = $2', [orgId, run]))?.beats;
