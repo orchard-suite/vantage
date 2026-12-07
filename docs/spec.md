@@ -2835,7 +2835,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 - **Runs.** Every item event an agent makes names its run; a person's own
   act names none. A run may carry its hand-out, sent with its first
   claim: who handed it out, the words, and the items or the query it
-  named; it is a field of the run, never a kind of thing. `runs/<scope>`
+  named; it is a field of the run, never a kind of thing. A run works its
+  hand-out to the end: `GET /api/v1/runs/<run>/left` answers the open
+  pieces (a parent brings its parts and the work it waits on) as the
+  run's turn, after other pieces, or a person's, and the plugin's Stop
+  hook sends the session back while any piece is its turn. `runs/<scope>`
   answers the runs that acted in a scope or workspace in a day or a week,
   newest first, twenty a page, naming the windows beside it and the read
   that goes on; `runs/<run>` answers one run whole: agent, machine,

@@ -20,3 +20,4 @@ export { ITEM, LEASE, QUEUE, WORK_IMPORT } from './item-tool.ts';
 export { WORKSPACE_ICONS, iconFormatOf, type IconFormat } from './icon-tool.ts';
 export * from './import-answer.ts';
 export { commitsIn, landedCheck, landedIn, landedReason, type Landed } from './landed.ts';
+export { leftCheck, leftReason, type LeftAnswer } from './left.ts';

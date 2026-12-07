@@ -22,6 +22,9 @@
       },
       {
         "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/landed-check.sh\"", "timeout": 10 }]
+      },
+      {
+        "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/left-check.sh\"", "timeout": 15 }]
       }
     ]
   }

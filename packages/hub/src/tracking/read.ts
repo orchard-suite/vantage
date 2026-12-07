@@ -257,7 +257,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     ...criteria,
     ...(await staleOf(ctx, p, item)),
     ...claim,
-    ...(turn ? { turn } : {}),
+    ...(turn ? { turn: turn.text } : {}),
     ...(await resumeOf(ctx, item)),
     runs: item.runs,
     ...(span ? { span } : {}),
