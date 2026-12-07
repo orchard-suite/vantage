@@ -118,14 +118,16 @@ export async function mapOf(ctx: AppContext, p: Principal, slug: string, q: MapQ
   const whom: FindQuery = person
     ? { any: [{ involves: { users: [p.userId], teams: [...p.teamIds] } }, { working: 'me' }, { resuming: 'me' }, ...(waits.length ? [{ keys: waits }] : [])] }
     : { involves: await peopleOf(ctx, ws) };
+  // A person's Mine is the work that names them in the spaces they belong to: an admin's reach is never their plan.
+  const mine: FindQuery = person ? { ...place, ...whom } : whom;
   const tree = await treeOf(ctx.dbRead, p.orgId);
   const names = new Map((await ctx.dbRead.query<{ id: string; name: string }>('select id, name from scopes where org_id = $1', [p.orgId])).map((r) => [r.id, r.name]));
   // The lanes come from the place's open work, so a lane with work and no outcomes still shows.
-  const lanes = await laneWork(ctx, p, reach, q.mode === 'mine' ? whom : place, tree, names);
+  const lanes = await laneWork(ctx, p, reach, q.mode === 'mine' ? mine : place, tree, names);
   const opened = q.open ? lanes.get(q.open) : undefined;
   if (q.open && !opened) throw badRequest(`${q.open} is not a lane of this map; its lanes are ${[...lanes.keys()].join(', ') || 'none'}`);
   // Far out only the top outcomes; an opened lane draws every level with the parts under each.
-  const find: FindQuery = q.mode === 'mine' ? whom : { ...place, ...(opened ? {} : { bases: OUTCOMES, parent: 'none' }) };
+  const find: FindQuery = q.mode === 'mine' ? mine : { ...place, ...(opened ? {} : { bases: OUTCOMES, parent: 'none' }) };
   // An opened lane reads its spaces; an item there that falls in another lane is left out below.
   const narrowed: FindQuery = opened ? { ...find, workspaces: [...new Set(opened.places)] } : find;
   const { where, params } = await itemWhere(ctx, p, { ...narrowed, not: [{ not: [{ any: [{ open: true }, done] }] }] }, reach);
