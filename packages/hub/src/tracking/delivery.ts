@@ -25,6 +25,21 @@ export function waitingState(def: KindDef): string | undefined {
   return def.moves.find((m) => attests(def, m))?.to;
 }
 
+/**
+ * The move that says an item's work is done, from a state (VAN-3128): the
+ * kind's report done move, a finish into a done state, or the move that
+ * asks for an independent check. Never a proof move, and never one only a
+ * person given a role other than the worker's may make.
+ */
+export function finishMove(def: KindDef, from: string): KindDef['moves'][number] | undefined {
+  return def.moves.find((m) => {
+    if (m.from !== from || (m.who ?? []).includes('proof')) return false;
+    if (attests(def, m)) return true;
+    if (!(m.who ?? ['author']).some((w) => w === 'holder' || w === 'author')) return false;
+    return classOf(def, m.to) === 'done' || def.moves.some((x) => x.from === m.to && x.independent);
+  });
+}
+
 /** One step of the walk: the stage reached, and when its evidence carried the last commit. */
 export interface Step {
   readonly to: string;

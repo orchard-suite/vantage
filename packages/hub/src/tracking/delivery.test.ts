@@ -83,9 +83,9 @@ describe('an expedited path ships on a production deployment, or a release where
     await reworkWorkspace(t.ctx, me.principal.orgId, item.workspaceId);
     await reworkWorkspace(t.ctx, me.principal.orgId, item.workspaceId);
     expect((await findItem(t.ctx, me.principal, 'SHOP-1')).item).toMatchObject({ state: 'shipped', stateSince: '2026-11-01T15:00:00.000Z' });
-    // A new commit its release does not carry reopens it.
+    // A new commit its release does not carry is follow-up proof, and never reopens it (VAN-3130).
     await push(LIB, [commit('c', '2026-11-01T10:00:00Z', ['SHOP-1'], ['SHOP-1'], { release: { tag: 'v2.0.0', at: '2026-11-01T15:00:00Z' } }), commit('d', '2026-11-02T10:00:00Z', ['SHOP-1'])]);
-    expect((await findItem(t.ctx, me.principal, 'SHOP-1')).item.state).toBe('building');
+    expect((await findItem(t.ctx, me.principal, 'SHOP-1')).item.state).toBe('shipped');
     await t.ctx.db.close();
   });
 });

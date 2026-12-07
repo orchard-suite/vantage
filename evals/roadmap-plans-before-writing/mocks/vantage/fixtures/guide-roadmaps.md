@@ -50,7 +50,11 @@ document.
   (items that are `part-of` it) and the items or boxes it names with a
   `proof` link. Building when any proof is under way, shipped when every
   piece is done and every proof box is seen by a connector. A box is proof
-  only when it is bound to something a connector reads.
+  only when it is bound to something a connector reads. Proof moves an
+  item forward, never back (VAN-3130): a commit that names a shipped item
+  links as follow-up proof, its release links too, and the item stays
+  shipped. A person reopens it, with a note; work that is more than a fix
+  gets its own item.
 - A commit names its item in any common style (VAN-3059): `#SW-12`, a
   bare `SW-12`, a `Work: SW-12` trailer, a forge's closing words (`Fixes
   SW-12`, `Closes`, `Resolves`, `Implements`, any form and case), Jira's
@@ -64,6 +68,12 @@ document.
   part is done: the hub moves the item to the state its report-done move
   leads to (`reported`), as your finish call does. A commit never ships
   an item by itself.
+- A commit says which lines of its item's Done when it meets, in a
+  `Meets:` trailer (VAN-3128): `Meets: SW-12#1, SW-12#3`, each line by
+  its place in the list, from 1. The hub ticks each with the commit as
+  its evidence when it first links the commit. A place the list lacks, a
+  `(live)` line, or a `(person)` line is a warning on the run, and stays
+  open. A commit that meets no line says `Meets: none`.
 - A release ships what was reported done. The `git` connector's
   `releases` says how a repository releases: a glob of the tags that are
   releases (`v*` unless it says otherwise), `false` for none, or

@@ -4,6 +4,7 @@ import { testApp } from '../testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { hold, move, put, watch } from './write.ts';
 import { linkCommits } from './commits.ts';
+import { findItem } from './access.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -28,7 +29,7 @@ async function seeded() {
 }
 
 describe('proof moves tell the people an item names', () => {
-  test('a roadmap item its parts ship tells its owner and watchers, and one its parts reopen tells them again', async () => {
+  test('a roadmap item its parts ship tells its owner and watchers, and a part reopened after never moves it back', async () => {
     const { t, ada, bob, carol, told } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Prices answer from a cache', owner: 'bob@example.com' }, 'r1');
     await watch(t.ctx, carol.principal, 'PLAN-1', true, 'w0');
@@ -41,8 +42,10 @@ describe('proof moves tell the people an item names', () => {
     expect(shipped.title).toBe('PLAN-1 shipped: Prices answer from a cache');
     expect(shipped.body).toContain('Vantage moved it from Building to Shipped. Based on: 1 item, 0 boxes.');
     expect((await told(carol)).map((n) => n.title)).toEqual(['PLAN-1 moved to Building: Prices answer from a cache', 'PLAN-1 shipped: Prices answer from a cache']);
+    // Proof moves an item forward, never back (VAN-3130): a person reopens the roadmap item, if it is open again.
     await move(t.ctx, ada.principal, 'SW-1', { to: 'doing', note: 'The cache misses on a cold start.' }, 'm3');
-    expect((await told(bob))[2]!.title).toBe('PLAN-1 reopened: Prices answer from a cache');
+    expect((await findItem(t.ctx, ada.principal, 'PLAN-1')).item.state).toBe('shipped');
+    expect(await told(bob)).toHaveLength(2);
     // The person who moved the part hears nothing of the move the proof made: it is the item's news, not theirs.
     expect(await told(ada)).toEqual([]);
   });

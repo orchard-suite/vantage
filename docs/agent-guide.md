@@ -2595,7 +2595,7 @@ on:
 | `verifying` | in progress | an independent checker passes it (note), or fails it to `building` or `shaping` (note) |
 | `shipping` | in progress | proof: a release tag carries every commit |
 | `releasing` | in progress, optional | proof: a production deployment, or the release for a program with no deployments |
-| `done` | done | reached by proof; a new commit reopens it to `building` |
+| `done` | done | reached by proof; a later commit links as proof and never reopens it |
 | `declined`, `duplicate` | parked | the owner restores to `triage` (note) |
 
 ```yaml
@@ -2836,6 +2836,19 @@ the item that replaced it.
   that says why, and the history keeps which were open. The item's page
   and the Desk's check show each criterion with what met it; a person who
   writes the workspace ticks or opens one on the page.
+- A line says how it is met (VAN-3128). A line with no mark is met by a
+  commit: the change itself shows it. A line that starts `(live)` is met
+  by a check against a running system: run the check yourself and tick
+  it with `check`. A line that starts `(person)` is met only by a person:
+  the owner, or the one it names (`(person: ada@example.com)`); an agent's
+  tick of it is refused. Mark a line `(person)` only when no check can
+  show it, such as a judgment or a sign-off; each one waits on a person's
+  Desk.
+- The hub finishes an item whose every line is met (VAN-3128). Once every
+  criterion is ticked and a release carries every commit that names it,
+  the hub makes the item's finish move: its report-done move, or the move
+  that asks for an independent check. An item with no Done when is never
+  finished this way.
 - Work changes shape in one act each (VAN-0007), through `vantage_item`:
   - `{"item": "SW-12", "promote": {"criterion": 2}}` makes an open
     criterion a part: a new item under SW-12, the line's words its title,
@@ -4777,7 +4790,11 @@ document.
   (items that are `part-of` it) and the items or boxes it names with a
   `proof` link. Building when any proof is under way, shipped when every
   piece is done and every proof box is seen by a connector. A box is proof
-  only when it is bound to something a connector reads.
+  only when it is bound to something a connector reads. Proof moves an
+  item forward, never back (VAN-3130): a commit that names a shipped item
+  links as follow-up proof, its release links too, and the item stays
+  shipped. A person reopens it, with a note; work that is more than a fix
+  gets its own item.
 - A commit names its item in any common style (VAN-3059): `#SW-12`, a
   bare `SW-12`, a `Work: SW-12` trailer, a forge's closing words (`Fixes
   SW-12`, `Closes`, `Resolves`, `Implements`, any form and case), Jira's
@@ -4791,6 +4808,12 @@ document.
   part is done: the hub moves the item to the state its report-done move
   leads to (`reported`), as your finish call does. A commit never ships
   an item by itself.
+- A commit says which lines of its item's Done when it meets, in a
+  `Meets:` trailer (VAN-3128): `Meets: SW-12#1, SW-12#3`, each line by
+  its place in the list, from 1. The hub ticks each with the commit as
+  its evidence when it first links the commit. A place the list lacks, a
+  `(live)` line, or a `(person)` line is a warning on the run, and stays
+  open. A commit that meets no line says `Meets: none`.
 - A release ships what was reported done. The `git` connector's
   `releases` says how a repository releases: a glob of the tags that are
   releases (`v*` unless it says otherwise), `false` for none, or

@@ -36,6 +36,24 @@ export interface Criterion {
 /** A criterion as a tick names it: its words, with no Markdown marks and one space between words. */
 export const criterionText = (line: string): string => line.replace(/^\[[ xX]\]\s*/, '').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
 
+/**
+ * How a line is met (VAN-3128): a line with no mark by a commit; one that
+ * starts `(live)` by a check against a running system; one that starts
+ * `(person)` only by a person's tick, the one it names (`(person:
+ * ada@example.com)`) or else the item's owner.
+ */
+export type LineHow = { readonly how: 'code' } | { readonly how: 'live' } | { readonly how: 'person'; readonly who?: string };
+
+export function lineHow(text: string): LineHow {
+  const m = /^\((live|person)(?::\s*([^)\s]+))?\)/i.exec(text);
+  if (!m) return { how: 'code' };
+  if (m[1]!.toLowerCase() === 'live') return { how: 'live' };
+  return m[2] ? { how: 'person', who: m[2].toLowerCase() } : { how: 'person' };
+}
+
+/** Whether every line of a Done when is met: a list with at least one line, each ticked. */
+export const allMet = (list: readonly Criterion[]): boolean => list.length > 0 && list.every((c) => c.tick);
+
 /** The bullets under a body's Done when heading, in order: a wrapped line joins the bullet above it, and a nested bullet is a detail of it. */
 export function criteriaLines(body: string): string[] {
   const part = body.split(/^#{1,2} /m).find((x) => /^done when\b/i.test(x));

@@ -96,6 +96,8 @@ export function batchWarnings(all: readonly string[]): string[] {
 
 /** An item's key as a commit names it, in any form, such as SW-12 (VAN-3059). */
 export const WORK_KEY = /^[A-Z][A-Z0-9]{1,11}-\d{1,9}$/;
+/** One Done when line of an item, as a commit's Meets line names it: the key and the line's place, from 1 (VAN-3128). */
+export const MEETS_LINE = /^[A-Z][A-Z0-9]{1,11}-\d{1,9}#[1-9]\d{0,2}$/;
 
 /** The release that first carried a commit (VAN-3057): its tag, and when its commit landed on the branch. */
 export const ReleaseSchema = z.object({ tag: z.string().min(1).max(200), at: z.string().datetime({ offset: true }) }).strict();
@@ -147,6 +149,7 @@ export const CommitSchema = z
     author: z.object({ name: z.string().max(200).optional(), email: z.string().max(320).optional() }).strict().optional().describe('Who wrote it, as git records it (VAN-3098): the hub counts the commit for the person whose git identity or work email this is'),
     work: z.array(z.string().regex(WORK_KEY)).max(50).optional().describe('The item keys it names in any form (VAN-3059): its message, its pull or merge request, and that request\'s branch; the hub links the commit to the item of each known kind as proof'),
     closes: z.array(z.string().regex(WORK_KEY)).max(50).optional().describe('The keys among work it says are done: a closing word, or #done'),
+    meets: z.array(z.string().regex(MEETS_LINE)).max(50).optional().describe('The Done when lines it says it meets, each as KEY#n with n the line\'s place from 1: a Meets line (VAN-3128)'),
     release: ReleaseSchema.optional().describe('The first release that carries it, read for a commit that names an item'),
     ...carried,
     files: z.array(z.object({ path: z.string().min(1), patch: z.string().max(PATCH_MAX + 100).optional() }).strict()).max(300),
