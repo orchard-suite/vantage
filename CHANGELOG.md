@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.30.0](https://github.com/orchard-suite/vantage/compare/v5.29.1...v5.30.0) (2026-12-07)
+
+### Features
+
+* **vantage:** an item waits on a run in the catalog ([d5f9a2b](https://github.com/orchard-suite/vantage/commit/d5f9a2bd785e5aba0f21e7c1640cc14ef2daef6a))
+* **vantage:** a personal job fires each night ([ce99f76](https://github.com/orchard-suite/vantage/commit/ce99f760a9b0c16b97d95b85ed0dc684f4512142))
+
 ## [5.29.1](https://github.com/orchard-suite/vantage/compare/v5.29.0...v5.29.1) (2026-12-07)
 
 ### Bug Fixes
