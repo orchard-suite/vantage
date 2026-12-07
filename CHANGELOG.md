@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.13.1](https://github.com/orchard-suite/vantage/compare/v5.13.0...v5.13.1) (2026-12-07)
+
+### Bug Fixes
+
+* **vantage:** finish an item proof just started ([41dfe2a](https://github.com/orchard-suite/vantage/commit/41dfe2a7823609dce99f68899297532c23e733d6))
+
 ## [5.13.0](https://github.com/orchard-suite/vantage/compare/v5.12.1...v5.13.0) (2026-12-07)
 
 ### Features
