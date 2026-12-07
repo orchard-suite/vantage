@@ -85,7 +85,7 @@ function replyEntry(entry: Entry): TurnFoldReplyEntry[] {
   }
 }
 
-/** The fold of each finished turn that has something to fold, by the id of the turn's first row. */
+/** The fold of each finished turn that has something to fold, by the id of the first row it hides. */
 export function deriveTurnFolds(conversation: Pick<Conversation, 'turns'>, groups: readonly TurnGroup[]): ReadonlyMap<string, TurnFold> {
   const turns = new Map(conversation.turns.map((turn) => [turn.id, turn] as const));
   const latest = conversation.turns[conversation.turns.length - 1];
@@ -120,9 +120,11 @@ export function deriveTurnFolds(conversation: Pick<Conversation, 'turns'>, group
     if (!hidesWork) continue;
 
     const duration = formatDuration(ended.ms);
-    folds.set(first.id, {
+    // The fold sits where its first hidden step was, so what stays in view before it (a plan, a question) stays above it.
+    const anchor = group.entries.find((entry) => hiddenEntryIds.has(entry.id)) ?? first;
+    folds.set(anchor.id, {
       turn: turn.id,
-      anchorEntryId: first.id,
+      anchorEntryId: anchor.id,
       at: turn.startedAt,
       hiddenEntryIds,
       label: ended.outcome === 'stopped' ? `You stopped after ${duration}` : `Worked for ${duration}`,

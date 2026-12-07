@@ -146,6 +146,23 @@ describe('the rows of a conversation', () => {
     expect(ids(rows)).toEqual(['m1', 'turn-fold:t1', 't1:0', 'a1', 't1:1']);
   });
 
+  test('puts the live fold after a plan the settled fold leaves in view', () => {
+    const planned: EventBody[] = [
+      ...sent('m1', 'Plan the shop'),
+      { kind: 'ask', ask: 'p1', turn: 't1', body: { kind: 'plan', plan: 'The plan' } },
+      { kind: 'ask.answered', ask: 'p1', answer: { allow: true } },
+      { kind: 'thinking', turn: 't1', block: 0, delta: 'Going ahead.' },
+      text('t1', 1, 'Done as planned.'),
+    ];
+    const settled = ids(rowsOf([...planned, ...ended('t1', 9_000)]));
+    const fold = settled.indexOf('turn-fold:t1');
+    expect(fold).toBeGreaterThan(1);
+    expect(settled.indexOf('p1')).toBeLessThan(fold);
+    // While the turn works, the plan holds the same place: before the work that followed it, where the fold will sit.
+    const live = ids(rowsOf(planned));
+    expect(live.indexOf('p1')).toBeLessThan(live.indexOf('t1:0'));
+  });
+
   test('a failed turn folds the work before its last reply, and keeps what failed after it in view', () => {
     const bodies = [...sent('m1', 'Draw the shop'), ...tool('t1', 'c1'), text('t1', 0, 'Reading the shop.'), ...tool('t1', 'c2', true), ...ended('t1', 4_000, 'failed', 'The model did not answer.')];
     const collapsed = rowsOf(bodies);

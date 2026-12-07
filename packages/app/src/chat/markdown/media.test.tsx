@@ -144,7 +144,7 @@ describe('a sound in an answer', () => {
   const playable = (audio: HTMLAudioElement): { paused: boolean } => {
     const state = { paused: true };
     Object.defineProperty(audio, 'paused', { get: () => state.paused });
-    Object.defineProperty(audio, 'duration', { get: () => 75 });
+    Object.defineProperty(audio, 'duration', { get: () => 75, configurable: true });
     audio.play = async () => {
       state.paused = false;
       fireEvent.play(audio);
@@ -179,6 +179,34 @@ describe('a sound in an answer', () => {
     const { container } = render(<ChatMarkdown text="Listen: ![The stand-up](/files/stand-up.mp3)" />);
     expect(container.querySelector('audio')).toBeNull();
     expect(container.textContent).toContain('stand-up.mp3');
+  });
+
+  test('plays with an unknown length after its metadata, and shows the total once it is known', async () => {
+    const { container } = render(<ChatMarkdown text="Listen: ![A recording](/files/recording.ogg)" />);
+    const audio = container.querySelector('audio')!;
+    playable(audio);
+    let length = Infinity;
+    Object.defineProperty(audio, 'duration', { get: () => length });
+    expect(page().getByRole('button', { name: 'Loading recording.ogg' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.loadedMetadata(audio);
+    expect(page().getByRole('button', { name: 'Play recording.ogg' }).hasAttribute('disabled')).toBe(false);
+    expect(container.textContent).toContain('0:00');
+    expect(container.textContent).not.toContain('/');
+    await act(async () => void fireEvent.click(page().getByRole('button', { name: 'Play recording.ogg' })));
+    Object.defineProperty(audio, 'currentTime', { get: () => 3, configurable: true });
+    fireEvent.timeUpdate(audio);
+    expect(container.textContent).toContain('0:03');
+    const progress = container.querySelector<HTMLElement>('span[aria-hidden]')!;
+    expect(progress.style.width).toBe('0%');
+    length = 10;
+    fireEvent.durationChange(audio);
+    expect(container.textContent).toContain('0:03 / 0:10');
+    expect(progress.style.width).toBe('30%');
+    length = NaN;
+    fireEvent.durationChange(audio);
+    expect(container.textContent).not.toContain('/');
+    expect(progress.style.width).toBe('0%');
+    expect(page().getByRole('button', { name: 'Pause recording.ogg' }).hasAttribute('disabled')).toBe(false);
   });
 
   test('that fails says so, and a press asks again', () => {

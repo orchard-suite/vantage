@@ -49,3 +49,16 @@ describe('sliceThoughtPreviewSource', () => {
     expect(cut).toBe('a'.repeat(8_191));
   });
 });
+
+describe('formulas and escaped asterisks in a thought line', () => {
+  test.each([
+    ['## Reasoning\n\nUse **norm** $|x|$ and \\[x^2\\]', 'Reasoning Use norm $|x|$ and \\[x^2\\]'],
+    ['**x** $a*b$', 'x $a*b$'],
+  ])('keeps formulas while flattening the line: %j', (source, line) => {
+    expect(liveThoughtLine(source)).toBe(line);
+  });
+
+  test.each(['Compare **/foo/**, build\\** and 2**3 * 4.', 'Compare build\\** and dist\\** now.', 'path\\\\*glob'])('keeps escaped asterisks, globs, and exponents literal: %j', (source) => {
+    expect(liveThoughtLine(source)).toBe(source);
+  });
+});
