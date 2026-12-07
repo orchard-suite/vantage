@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { compare, compareRegistry, parsePins, placeOf, stringsOf, tally, whatMoved, type Commit, type Pin, type Upstream } from './compare.ts';
+import { CASE_SKIPS } from './case-skips.ts';
+import { FEATURES } from './features.ts';
 import { renderReport } from './report.ts';
 import type { Scope } from './scope.ts';
 
@@ -189,4 +191,12 @@ describe('renderReport', () => {
     expect(md.indexOf('change 29')).toBeLessThan(md.indexOf('Older (2)'));
     expect(md.indexOf('change 30')).toBeGreaterThan(md.indexOf('Older (2)'));
   });
+});
+
+test('every upstream case skipped on purpose names a feature the list has, and says why', () => {
+  const ids = new Set(FEATURES.map((f) => f.id));
+  for (const s of CASE_SKIPS) {
+    expect(ids.has(s.feature)).toBe(true);
+    expect(s.why.length).toBeGreaterThan(10);
+  }
 });

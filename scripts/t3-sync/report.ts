@@ -3,6 +3,7 @@
  * judge, what moved since the last run, and where the feature list itself
  * has fallen out of step with upstream.
  */
+import { CASE_SKIPS } from './case-skips.ts';
 import { tally, type Commit, type Comparison, type FeatureStatus, type FileStatus, type Moved, type Pin } from './compare.ts';
 
 export interface ReportInput {
@@ -119,6 +120,12 @@ function skippedSection(features: readonly FeatureStatus[]): string {
   return parts.join('\n');
 }
 
+function caseSection(): string {
+  const parts = ['## Upstream tests not ported, on purpose', '', 'Each is a choice. Change one in `scripts/t3-sync/case-skips.ts`.'];
+  for (const s of CASE_SKIPS) parts.push(`- ${code(s.feature)}, ${code(s.file)}: ${s.cases}. ${s.why}.`);
+  return parts.join('\n');
+}
+
 export function renderReport(input: ReportInput): string {
   const c = input.comparison;
   const t = tally(c.features);
@@ -127,7 +134,7 @@ export function renderReport(input: ReportInput): string {
     '',
     `Upstream ${code(short(c.head))}, ${c.headDate}. Parity ${pct(t.parity)}: ${t.have} features here, ${t.started} started, ${t.missing} missing, ${t.skipped} skipped. ${t.toJudge} to judge.`,
   ].join('\n');
-  return [head, judgeSection(c.features, input.diffs), input.moved ? movedSection(input.moved, c.features) : '', featureSection(c.features), registrySection(c), careSection(c), portSection(c.ports, input.diffs), skippedSection(c.features)]
+  return [head, judgeSection(c.features, input.diffs), input.moved ? movedSection(input.moved, c.features) : '', featureSection(c.features), registrySection(c), careSection(c), portSection(c.ports, input.diffs), skippedSection(c.features), caseSection()]
     .filter(Boolean)
     .join('\n\n') + '\n';
 }
