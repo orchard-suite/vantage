@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.31.2](https://github.com/orchard-suite/vantage/compare/v5.31.1...v5.31.2) (2026-12-07)
+
+### Bug Fixes
+
+* **vantage:** hide plan this once handed off ([90d8fbe](https://github.com/orchard-suite/vantage/commit/90d8fbe05c3f9b4277797f11e55ec678766e14b2))
+
 ## [5.31.1](https://github.com/orchard-suite/vantage/compare/v5.31.0...v5.31.1) (2026-12-07)
 
 ### Bug Fixes
