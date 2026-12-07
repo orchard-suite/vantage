@@ -281,7 +281,7 @@ export async function adminWorkspaceDetail(db: Db, fp: Footprint, slug: string):
          from documents d
          left join users u on u.id = d.created_by
          left join versions h on h.id = d.head_version_id
-        where d.workspace_id = $1`,
+        where d.workspace_id = $1 and not exists (select 1 from item_kinds k where k.document_id = d.id)`,
       [workspace.id],
     ),
     db.query<{ document: string; document_slug: string; author: string | null; surface: string; message: string; created_at: Date }>(

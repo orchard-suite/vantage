@@ -21,7 +21,8 @@ describe('the admin footprint', () => {
     const fp = await adminFootprint(t.ctx.db, 'default');
     const ws = fp.workspaces.find((w) => w.slug === team.slug)!;
     expect(ws.diagrams).toBe(1);
-    expect(ws.versions).toBe(2);
+    // Two of the diagram's, and one of the Tasks list the hub gave the space (VAN-3133).
+    expect(ws.versions).toBe(3);
     expect(ws.disk.history).toBeGreaterThan(SAMPLE_YAML.length * 2);
     expect(ws.disk.renders).toBeGreaterThan(0);
     expect(ws.disk.observed).toBe('{"name": "web"}'.length);
@@ -44,7 +45,8 @@ describe('the admin footprint', () => {
     expect(detail.diagrams).toMatchObject([{ slug: doc.slug, versions: 2, views: 1 }]);
     expect(detail.diagrams[0]!.bytes).toBe(detail.diagrams[0]!.disk.renders + detail.diagrams[0]!.disk.history);
     expect(detail.grants.map((g) => [g.kind, g.role, g.people])).toEqual([['user', 'author', 1], ['user', 'author', 1], ['org', 'viewer', 2]]);
-    expect(detail.recent.length).toBe(2);
+    // The diagram's two saves, and the hub's write of the space's Tasks list.
+    expect(detail.recent.length).toBe(3);
     await t.ctx.db.close();
   });
 
