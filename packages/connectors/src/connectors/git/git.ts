@@ -199,7 +199,7 @@ export const gitConnector: Connector<GitConfig> = {
         if (!c) {
           const d = await reader.commit(sha);
           const named = namedKeys({ message: d.message, pulls: await reader.pulls(d.sha) });
-          c = { sha: d.sha, ...(d.at ? { at: new Date(d.at).toISOString() } : {}), ...(d.author ? { author: d.author } : {}), title: d.message.split('\n')[0]!.slice(0, 500), files: d.files.slice(0, 300).map((f) => ({ path: f.path, ...(cut(f.patch) !== undefined ? { patch: cut(f.patch)! } : {}) })), work: named.work, ...(named.closes.length ? { closes: named.closes } : {}), read: READ };
+          c = { sha: d.sha, ...(d.at ? { at: new Date(d.at).toISOString() } : {}), ...(d.author ? { author: d.author } : {}), title: d.message.split('\n')[0]!.slice(0, 500), files: d.files.slice(0, 300).map((f) => ({ path: f.path, ...(cut(f.patch) !== undefined ? { patch: cut(f.patch)! } : {}) })), work: named.work, ...(named.closes.length ? { closes: named.closes } : {}), ...(named.meets.length ? { meets: named.meets } : {}), read: READ };
           read++;
         }
         if (ofKinds(c.work, config.delivery?.kinds).length) named++;
@@ -238,13 +238,14 @@ export const gitConnector: Connector<GitConfig> = {
       }
       if (budget.left <= 0) log.warn('git delivery evidence cut short', { repository: repo, calls: EVIDENCE_CALLS });
       const bounded = boundHistory(
-        seen.map(({ commit: { work: all, closes: allCloses, read: _read, ...rest } }) => {
+        seen.map(({ commit: { work: all, closes: allCloses, meets: allMeets, read: _read, ...rest } }) => {
           const work = ofKinds(all, config.delivery?.kinds);
           const closes = ofKinds(allCloses ?? [], config.delivery?.kinds);
+          const meets = (allMeets ?? []).filter((m) => work.includes(m.slice(0, m.indexOf('#'))));
           // Landing is the release: one named after the branch, cut when the commit landed. It is never kept, so a changed rule reads anew.
           const release = landing ? (work.length && rest.at ? { tag: branch, at: rest.at } : undefined) : rest.release;
           const { release: _kept, ...plain } = rest;
-          return { ...plain, ...(release ? { release } : {}), ...(work.length ? { work } : {}), ...(closes.length ? { closes } : {}), files: rest.files.filter((f) => watches(config.paths, f.path)) };
+          return { ...plain, ...(release ? { release } : {}), ...(work.length ? { work } : {}), ...(closes.length ? { closes } : {}), ...(meets.length ? { meets } : {}), files: rest.files.filter((f) => watches(config.paths, f.path)) };
         }),
       );
       const commits = bounded.commits;
