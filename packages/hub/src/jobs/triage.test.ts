@@ -1,0 +1,97 @@
+/** The triage agent (VAN-3134): installed into a space, it does the whole triage; where it is not, nothing of triage shows. */
+import { describe, expect, test } from 'bun:test';
+import { seeded } from './fixture.ts';
+import { installJob, removeInstall, switchInstall } from './install-write.ts';
+import { check, jobPass } from './fire.ts';
+import { waitingOnMe } from '../tracking/mine.ts';
+import { replaceScopes } from '../scopes/repo.ts';
+
+const REQUESTS = 'title: Shop requests\nkind: { prefix: REQ, name: Shop requests, base: request }\nviews: []\n';
+const TRIAGE = { blueprint: 'agent_template', key: 'triage', title: 'Triage', fields: { version: 1, owner: 'lead@example.com', runs: 'workspace', tools: 'items: machine', model: 'claude-model', tested: 'passed' } };
+
+async function shop() {
+  const s = await seeded();
+  s.net.templates.push(TRIAGE);
+  expect((await s.t.json('/api/v1/workspaces/shop-floor/documents', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ yaml: REQUESTS }) })).status).toBe(201);
+  await replaceScopes(s.t.ctx.db, s.ada.principal.orgId, 'hub', [{ id: 'payments', name: 'Payments', kind: 'team', facets: [], profile: {}, topics: {} }]);
+  const as = (headers: Record<string, string>) => (method: string, path: string, body?: unknown) => s.t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...headers }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+  const bob = as(s.bob.headers);
+  const card = async (key: string) => (await bob('GET', `/items/${key}`)).body['card'] as { state: string; moves: string[]; turn?: string; labels: Record<string, unknown> };
+  const waits = async () => (await waitingOnMe(s.t.ctx, s.bob.principal, 20)).why;
+  const org = s.ada.principal.orgId;
+  return { ...s, as, bob, card, waits, org };
+}
+
+/** The template's agent, signed in by its installs token for one install. */
+async function agentOf(s: Awaited<ReturnType<typeof shop>>, install: string) {
+  const minted = await s.t.json('/api/v1/tokens', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ name: 'triage', kind: 'automation', workspace: 'installs', role: 'author', agent: 'triage' }) });
+  expect(minted.status).toBe(201);
+  return s.as({ authorization: `Bearer ${minted.body['token'] as string}`, 'x-vantage-install': install });
+}
+
+describe('the triage agent', () => {
+  test('where none is installed, nothing of triage shows, and a person accepts straight from new', async () => {
+    const s = await shop();
+    await s.bob('PUT', '/items', { kind: 'REQ', title: 'A price feed for the shop', owner: 'me' });
+    const c = await s.card('REQ-1');
+    expect(c.moves.join('; ')).not.toContain('triage');
+    expect(c.moves.join('; ')).toContain('accept → accepted');
+    expect((await s.waits())['REQ-1']).toEqual(['accept', 'ask', 'duplicate', 'decline']);
+    const refused = await s.bob('POST', '/items/REQ-1/move', { to: 'triaging' });
+    expect(refused.status).toBe(409);
+    expect(refused.body['error']).toContain('VAN-3134');
+    expect((await s.bob('POST', '/items/REQ-1/move', { to: 'accepted', note: 'It fits the shop roadmap.' })).status).toBe(200);
+  });
+
+  test('a person sends a request with one press; it waits on the agent, which triages it, and no person may', async () => {
+    const s = await shop();
+    const triage = await installJob(s.t.ctx, s.ada.principal, { workspace: 'shop-floor', template: 'triage', trigger: { on: 'triage' } });
+    await switchInstall(s.t.ctx, s.ada.principal, triage.id, true);
+    await jobPass(s.t.ctx, s.org);
+    await s.bob('PUT', '/items', { kind: 'REQ', title: 'A price feed for the shop', owner: 'me' });
+    expect((await s.card('REQ-1')).moves).toContain('triage → triaging');
+    expect((await s.waits())['REQ-1']).toContain('triage');
+    expect((await s.bob('POST', '/items/REQ-1/move', { to: 'triaging' })).status).toBe(200);
+    const sent = await s.card('REQ-1');
+    expect(sent.turn).toContain('the triage agent');
+    expect(await s.waits()).not.toHaveProperty('REQ-1');
+    // The press fires the agent.
+    expect((await jobPass(s.t.ctx, s.org)).checks).toBe(1);
+    const [queued] = await s.t.ctx.db.query<{ payload: Record<string, unknown> }>("select payload from jobs where kind = 'job-check' and state = 'queued'");
+    expect(await check(s.t.ctx, queued!.payload, s.org)).toMatchObject({ install: triage.id });
+    const [fire] = await s.t.ctx.db.query<{ event: { data: { trigger: unknown } } }>('select event from job_fires');
+    expect(fire!.event.data.trigger).toMatchObject({ on: 'item', items: 1, first: 'REQ-1' });
+    // Only the agent makes the triage move.
+    const bobs = await s.bob('POST', '/items/REQ-1/move', { to: 'triaged' });
+    expect(bobs.status).toBe(409);
+    expect(bobs.body['error']).toContain('is for job');
+    const agent = await agentOf(s, triage.id);
+    const put = await agent('PUT', '/items', { item: 'REQ-1', scope: 'payments', labels: { size: 'small' } });
+    expect(put.body['line']).toBe('saved REQ-1 (labels, scope)');
+    const moved = await agent('POST', '/items/REQ-1/move', { to: 'triaged', note: 'One feed, read once a day; prices are the payments team\'s.' });
+    expect(moved.status).toBe(200);
+    expect(await s.card('REQ-1')).toMatchObject({ state: 'triaged', labels: { size: 'small' } });
+  });
+
+  test('an install that triages by itself is sent each new request, and turned off it gives them back', async () => {
+    const s = await shop();
+    const triage = await installJob(s.t.ctx, s.ada.principal, { workspace: 'shop-floor', template: 'triage', trigger: { on: 'triage', itself: true } });
+    await switchInstall(s.t.ctx, s.ada.principal, triage.id, true);
+    expect(await jobPass(s.t.ctx, s.org)).toEqual({ read: 0, checks: 0 });
+    await s.bob('PUT', '/items', { kind: 'REQ', title: 'Show the sale price', owner: 'me' });
+    expect((await jobPass(s.t.ctx, s.org)).checks).toBe(1);
+    expect((await s.card('REQ-1')).state).toBe('triaging');
+    expect(await s.waits()).not.toHaveProperty('REQ-1');
+    await switchInstall(s.t.ctx, s.ada.principal, triage.id, false);
+    const back = await s.card('REQ-1');
+    expect(back.state).toBe('new');
+    expect(back.moves.join('; ')).not.toContain('triage');
+    const [note] = await s.t.ctx.db.query<{ note: string }>("select data->>'note' as note from item_events where type = 'moved' order by position desc limit 1");
+    expect(note!.note).toBe('The triage agent was turned off, so this comes back to be worked here.');
+    // Removed, the same: what waits on it comes back.
+    await switchInstall(s.t.ctx, s.ada.principal, triage.id, true);
+    await s.bob('POST', '/items/REQ-1/move', { to: 'triaging' });
+    await removeInstall(s.t.ctx, s.ada.principal, triage.id);
+    expect((await s.card('REQ-1')).state).toBe('new');
+  });
+});

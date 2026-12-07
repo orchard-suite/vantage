@@ -2557,7 +2557,13 @@ views:
   leads into a full state, and says how many wait for that.
 - `who` names `author` (anyone who writes the workspace, the default),
   `holder`, `asker`, `owner` (the person or team that answers for the
-  item), or a role the kind declares.
+  item), `job` (the agent of a job installed in the item's space; a
+  person never holds it), or a role the kind declares.
+- `job: triage` on a move or a state ties it to a triage agent
+  installed in the space (VAN-3134). Such a move is offered only where
+  one is installed and on; elsewhere it is not shown and the hub
+  refuses it. An item in a state marked `job: triage` waits on that
+  agent and on no person.
   While nobody holds or claims an item, its owner stands in for the
   holder (VAN-3117): a `holder` move is open to them, and to an agent
   acting for them in their session. A move into done made that way
@@ -3892,7 +3898,8 @@ Pick up whatever starts building.
 
 - `on: moved` fires when an item of `kind` moves into `to`; `on:
   delegated` when an owner delegates an item to its agent by name; `on:
-  event` on the item events in `events: [created, moved]` whose item
+  event` on the item events in `events: [created, moved]` (or `waited`,
+  when a run it waits on ends) whose item
   matches `query: "label: size=large"`; `on: schedule` on a five-field
   `cron` in the estate's time zone, with the open items its `query`
   matches then, or with none for work that needs no item (a weekly
@@ -4151,6 +4158,14 @@ never fires a run (ORC-4007):
 - `{"on": "item", "events": ["created", "moved"], "kinds": ["SW"]}`, a
   workspace job's default: item events in the workspace, 5 minutes after
   the last one, never on the job's own changes.
+- `{"on": "triage", "itself": true}`, for a workspace job: the install
+  is the space's triage agent (VAN-3134). It fires 5 minutes after a
+  request moves into `triaging`, and its check fires it while any wait
+  there; the trigger names `items` and `first`. With `itself: true` the
+  hub sends each new request, and each one answered by its asker, to
+  the agent; with `itself: false` a person sends one with the Triage
+  button. Turning it off, removing it, or changing its trigger moves
+  every request still with it back to `new`, with a note.
 - `{"on": "schedule", "cron": "0 9 * * 1"}` in the estate's time zone,
   only when something changed in the workspace since the last run.
 - `{"on": "nightly", "at": "21:00"}`, for a personal job: each night at
@@ -4294,14 +4309,21 @@ kind: { prefix: PAYR, name: Payments risks, base: risk }
   read: `asker stands: member`, `filer`, or `neither` (their way in was
   taken away after they filed). A member's request may go straight to
   work; shape a filer's against the space's standards and records
-  first. Its lifecycle: `new`, `waiting` (triage asked the
-  asker; the question goes to the person who filed it), `triaged`,
-  `accepted`, `declined`, and `duplicate`.
-- Triage names the request's scope, its owner, and its `size` (small,
-  medium, large) with a `vantage_patch`, then moves it to `triaged`,
-  which needs all three; or links `duplicates` to the request it repeats
-  and moves it to `duplicate`. The work it becomes links `came-from` it,
-  and then the request is `accepted`.
+  first. Its lifecycle: `new`, `triaging` (with the triage agent),
+  `waiting` (someone asked the asker; the question goes to the person
+  who filed it), `triaged`, `accepted`, `declined`, and `duplicate`.
+- With no triage agent installed in the space, nothing of triage shows
+  there. A person sets the request's owner, scope, and `size` as on any
+  item, and accepts it (note), declines it (note), marks it a duplicate
+  (`link:duplicates`), or asks the asker, straight from `new`.
+- Where a triage agent is installed (VAN-3134, guide#the-triage-job), a
+  request goes to it: by itself when the install says so, or with one
+  press of Triage, which needs nothing from the person. In `triaging`
+  only the agent moves it: to `triaged` (owner, scope, and size set), to
+  `waiting`, to `duplicate`, or back to `new` with what it tried and
+  what it needs. A person then makes only the decision, accept or
+  decline, from the agent's pick. The work a request becomes links
+  `came-from` it, and then the request is `accepted`.
 - Under a standing delegation every change to a request is the `triage`
   act and accepting one is `file`; every change to a risk is the `risk`
   act. Either kind may be a base for an estate's own.
@@ -4869,6 +4891,87 @@ the run has:
 
 An HTTP write sends an `Idempotency-Key` header.
 
+
+### The triage job
+
+The triage job is the space's triage agent (VAN-3134): a workspace job
+(guide#jobs) a person installs into a space, so nobody triages a request
+by hand. It is never on by default; where it is not installed, nothing
+of triage shows (guide#risks-and-requests). Its trigger is
+`{"on": "triage", "itself": true}`: with `itself`, the hub sends it each
+new request; without, a person presses Triage on one. Either way the
+request moves to `triaging`, waits on the agent and on no person, and
+fires the job 5 minutes later. An estate's runtime runs it from a short
+template that points here, so this topic is the job's whole instruction.
+It acts as its template's own agent, in its install's workspace alone.
+
+**What it does:**
+
+1. Read its install (`installs/<id>`): `guidance` weighs over this
+   topic, and `acts` says who accepts a request into the roadmap: a
+   person (`suggest`), or the agent itself (`do`).
+2. List the work: `?kind: <prefix> state: triaging`, oldest first. Work
+   a page at a time and stop at your budget; what you leave waits for
+   the next run.
+3. Read each request (`REQ-12`), then what it touches: the code it
+   names, the records that govern it (`vantage_find` in the program's
+   registry), and the roadmap (`program/<scope>`, its roadmap kind).
+4. Find repeats: `vantage_find` its key words in the same kind, open
+   ones first. A true repeat links `duplicates` and moves to
+   `duplicate`, with a note that says why.
+5. When its words do not say what it asks for, ask the asker: move it to
+   `waiting` with the question as the note. Their answer brings it back.
+6. Set its values with a `vantage_patch`, never a guess you cannot say
+   why:
+   - **size**: small (one sitting), medium (a few), or large (needs
+     splitting).
+   - **scope**: the scope the work serves (`vantage_outline scopes`);
+     the workspace's own when nothing names another.
+   - **owner**: the steward of that scope (`scopes/<id>`), unless the
+     request names who answers for it.
+7. Fit it into the roadmap: the roadmap item it widens, or the new item
+   it would become; where in the order it goes; what it waits on. Write
+   that, and why for each value, in one note, then move it to
+   `triaged`.
+8. Then the decision. With `acts: suggest`, suggest it for the person:
+   `vantage_item {"actions":[{"item":"REQ-12","suggest":{"move":"accept","values":{"note":"<the analysis and your pick>"},"why":{"note":"<one line>"}}}]}`,
+   or `"move": "decline"` the same way. The request's card on its
+   owner's Desk shows your pick with the note filled in, and one press
+   sends it. With `acts: do`, accept it yourself: file or widen the
+   work, link it `came-from` the request, and move the request to
+   `accepted` with the note.
+9. When you cannot work one out, hand it back: move it to `new` with a
+   note of what you tried and what you would need. A person works it
+   from there.
+10. End with a summary: how many it read, triaged, asked, handed back,
+    and sent to a person to decide.
+
+**Its rules.**
+
+- **Only you move it on.** In `triaging` no person may; a person sees
+  only the decision.
+- **Why for every value.** A suggestion with no reason is refused.
+- **One card per request.** Suggest one decision, never several; a newer
+  suggestion replaces the last.
+- **When the install is turned off or removed,** every request still
+  with it goes back to `new`, with a note that says so.
+
+**Its calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
+the run has:
+
+| Step | Hub's tools | HTTP |
+|---|---|---|
+| List the work | `vantage_outline ?kind: REQ state: triaging` | `GET /items?query=kind%3A%20REQ%20state%3A%20triaging` |
+| Read a request | `vantage_read REQ-12` | `GET /text/read?address=REQ-12` |
+| Find a repeat | `vantage_find` with `in: REQ` | `GET /items?query=kind%3A%20REQ%20state%3A%20open`, compared by title |
+| Read the scopes | `vantage_outline scopes`, `vantage_read scopes/<id>` | `GET /text/read?address=scopes` |
+| Set its values | `vantage_patch` the labels, owner, and scope | `PUT /items` `{"item": "REQ-12", "owner": "...", "scope": "...", "labels": {"size": "small"}}` |
+| Move it on | `vantage_item` with `move` and `note` | `POST /items/REQ-12/move` `{"to": "triaged", "note": "..."}` |
+| Suggest the decision | `vantage_item` with `suggest` | `POST /items/REQ-12/suggest` `{"move": "accept", "values": {"note": "..."}, "why": {"note": "..."}}` |
+
+An HTTP write sends an `Idempotency-Key` header.
+
+
 ### Roadmaps
 
 A roadmap is items of a kind built on the shipped roadmap item. Its
@@ -5125,7 +5228,9 @@ decide the run once, where it is (ORC-1019).
   page; the estate's broker carries it to whoever starts work on the
   item, as `vantage.item.waited`.
 - Ended well, the wait is gone: the item is free to start, or its
-  holder goes on. Failed, declined, cancelled, or sent back, the hub
+  holder goes on. A routine `on: event` with `events: [waited]` starts
+  the owner's agent on it then; with none, its next turn reads its
+  owner. Failed, declined, cancelled, or sent back, the hub
   writes a note that names the item's owner, with the reason; what
   follows is theirs to say.
 - A hub with no catalog (`CATALOG_ASK`) refuses the link.

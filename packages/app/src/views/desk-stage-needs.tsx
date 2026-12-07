@@ -32,6 +32,31 @@ function Field({ i, value, set }: { readonly i: NeedInput; readonly value: strin
   return <input className="field" type={type} value={value} onChange={(e) => set(e.target.value)} aria-label={i.title} placeholder={i.kind === 'link' ? 'A key, such as SW-12' : ''} />;
 }
 
+/** The values an agent proposed for the acts' needs (VANR-391), filled in for the reader to change or send. */
+export function suggestedValues(acts: readonly Act[]): NeedValues {
+  return Object.fromEntries(inputsOf(acts).flatMap((i) => (i.suggested ? [[i.need, i.suggested.value]] : [])));
+}
+
+/** The note the agent wrote for the act it picked, which the note box starts with (VAN-3134). */
+export function suggestedNote(acts: readonly Act[]): string {
+  return acts.find((a) => a.needs?.suggestion?.note)?.needs?.suggestion?.note ?? '';
+}
+
+/** Who proposed the values or picked the act, the item it may repeat, and what it could not tell. */
+export function SuggestionLines({ acts }: { readonly acts: readonly Act[] }) {
+  const a = acts.find((x) => x.needs?.suggestion);
+  const g = a?.needs?.suggestion;
+  if (!a || !g) return null;
+  const filled = a.needs!.inputs.some((i) => i.suggested);
+  return (
+    <p className="sg-sug">
+      {filled ? `${g.by} filled these in. Change any of them, or send it as it is.` : `${g.by} picks ${a.label}.${g.note ? ' Its reasons are in the note.' : ''}`}
+      {g.duplicate ? ` It looks like a repeat of ${g.duplicate}.` : ''}
+      {g.unsure ? ` It could not tell: ${g.unsure}` : ''}
+    </p>
+  );
+}
+
 /** The inputs the card's acts need, each set once for every act that needs it. */
 export function NeedFields({ acts, vals, set }: { readonly acts: readonly Act[]; readonly vals: NeedValues; readonly set: (need: string, v: string) => void }) {
   const inputs = inputsOf(acts);
@@ -43,6 +68,7 @@ export function NeedFields({ acts, vals, set }: { readonly acts: readonly Act[];
         <label key={i.need} className="sg-need">
           <span className="sg-nl">{i.title}</span>
           <Field i={i} value={vals[i.need] ?? ''} set={(v) => set(i.need, v)} />
+          {i.suggested?.why ? <span className="sg-nwhy">{i.suggested.why}</span> : null}
         </label>
       ))}
     </fieldset>

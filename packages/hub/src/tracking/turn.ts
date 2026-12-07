@@ -1,7 +1,8 @@
 /**
  * Every open item has a next turn (VAN-3129): whose move it is now, worked
  * out from what the item already holds, never stored. In order: whoever
- * holds or claims it; the person its state waits on for an answer; the items it
+ * holds or claims it; the person its state waits on for an answer; the job
+ * its state waits on (VAN-3134); the items it
  * waits on; the catalog runs it waits on, with who decides each (ORC-1019); the person an open `(person)` line names; for work under way
  * with a line a commit or a check meets, the agents acting for its owner
  * (unless the owner held it back); and otherwise its owner. Shipped work
@@ -13,6 +14,7 @@ import { hasFact } from './facts.ts';
 import type { KindDef } from './kinds.ts';
 import type { ItemState } from './state.ts';
 import { runsWaitedOn, runText } from '../catalog/runs.ts';
+import { JOB_WORDS } from '../jobs/triage.ts';
 
 /** What the turn is read from: the item, its kind, and what its card already says of it. */
 export interface TurnInput {
@@ -70,6 +72,8 @@ export async function turnOf(ctx: AppContext, t: TurnInput): Promise<Turn | unde
   if (t.claim) return { whose: 'holder', text: `its holder: ${t.claim}` };
   if (t.holders.length) return { whose: 'holder', text: `its holder: ${t.holders.join(', ')}` };
   if (t.def.states.find((st) => st.id === item.state)?.waits) return { whose: 'person', text: `${answerer(t)}, to answer its question` };
+  const job = t.def.states.find((st) => st.id === item.state)?.job;
+  if (job) return { whose: 'agents', text: `${JOB_WORDS[job]} installed in its space, which works it out and moves it on (VAN-3134)` };
   const waits = await waitingOn(ctx, item);
   if (waits.length) return { whose: 'waits', text: `the items it waits on: ${waits.join(', ')}`, waits };
   const runs = await runsWaitedOn(ctx.dbRead, item.orgId, item.links);

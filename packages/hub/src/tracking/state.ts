@@ -299,6 +299,8 @@ export type EventData =
   /** A run in the catalog the item waits on ended (ORC-1019): how, why when not well, and its page. */
   | { readonly type: 'waited'; readonly target: string; readonly state: string; readonly well: boolean; readonly reason?: string; readonly link?: string }
   | { readonly type: 'unlinked'; readonly rel: LinkRel; readonly target: string }
+  /** Values proposed for a move's needs, with why; it changes nothing (VANR-391). */
+  | { readonly type: 'suggested'; readonly from: string; readonly to: string; readonly values: Readonly<Record<string, LabelValue>>; readonly why: Readonly<Record<string, string>>; readonly duplicate?: string; readonly unsure?: string }
   /** A piece an item split into (VAN-0007): its source, by id and key, and the links the splitter chose for it. */
   | { readonly type: 'split'; readonly from: string; readonly key: string; readonly links: readonly ItemLink[] }
   /** An item took another in (VAN-0007): the other, by id and key, the links it carried over, and how many notes. */
@@ -524,6 +526,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, notes: before.notes + 1 };
     case 'note-edited':
     case 'waited':
+    case 'suggested':
       return s;
     case 'note-retracted':
       return { ...s, notes: Math.max(0, before.notes - 1) };

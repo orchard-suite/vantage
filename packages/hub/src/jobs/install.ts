@@ -50,6 +50,8 @@ export type JobTrigger =
   | { readonly on: 'stale' }
   /** Work in the workspace released with nobody closing it (VAN-3129): once for each item at each release, and again when it becomes an orphan. */
   | { readonly on: 'released' }
+  /** The space's requests (VAN-3134): the install is the space's triage agent. It fires on each one sent to it; with itself, the hub sends it each one that reaches new. Workspace jobs only. */
+  | { readonly on: 'triage'; readonly itself: boolean }
   /** Nothing fires it: a live template's tools are called in Sprout, by a person who is there (ORC-0063). */
   | { readonly on: 'live' };
 

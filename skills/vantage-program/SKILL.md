@@ -61,13 +61,16 @@ a clock (`guide#events-on-the-broker`).
   propose it, with no record. Only one that adds or changes a block or a
   seam needs a record (`decide`), which changes the spine in the same
   pass. One that contradicts a line is a question for the owner.
-- **Triage new requests** (`#requests`, act `triage`;
-  `guide#risks-and-requests`). Find a duplicate first: link it
-  `duplicates` the request it repeats and move it to `duplicate`. Ask the asker when
-  it is unclear; never guess. Name its scope, owner, and size in one
-  patch, then move it to `triaged`; its owner is the scope's steward
-  unless the request or the data names another. Accepting it is filing work: with
-  `file`, write the item `came-from` it; without, propose the item.
+- **Work new requests** (`#requests`, act `triage`;
+  `guide#risks-and-requests`). Where the space has a triage agent
+  installed, a request with it (`triaging`) is its work: leave it.
+  Otherwise find a duplicate first: link it `duplicates` the request it
+  repeats and move it to `duplicate`. Ask the asker when it is unclear;
+  never guess. Name its scope, owner, and size in one patch; its owner is
+  the scope's steward unless the request or the data names another.
+  Accepting it is filing work: with `file`, write the item `came-from`
+  it and move the request to `accepted` with a note; without, propose
+  the item.
 - **Work each insight to an act or a dismissal** (`#insights`;
   `guide#insights`). Read its evidence first. File what it calls for (an
   item, a risk, or a proposal) linked `came-from` it, or link it `became`

@@ -31,7 +31,6 @@ describe('what runs on its own, in the catalog', () => {
     const standing = await grantStanding(t.ctx, ada.principal, { agent: agent.id, scope: 'shop', policy: ['file'], ends: nextYear });
     await makeRoutine(t.ctx, ada.principal, { delegation: standing.number, name: 'Take what starts', on: 'moved', kind: 'SW', to: 'doing' });
     await put(t.ctx, ada.principal, { kind: 'ASK', title: 'A coach for my goals', owner: 'me', scope: 'shop', labels: { size: 'small' } }, 'a1');
-    await move(t.ctx, ada.principal, 'ASK-1', { to: 'triaged' }, 'a2');
 
     const tidy = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'tidy-up', budget: { amount: 20, per: '7d' } });
     await switchInstall(t.ctx, ada.principal, tidy.id, true);

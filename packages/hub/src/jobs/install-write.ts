@@ -6,6 +6,7 @@
  * turns it on for themselves, or an admin, whose act the history keeps as
  * theirs and for whom. The switch asks no one anything (VAN-3114).
  */
+import { handBack } from './triage.ts';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -17,7 +18,7 @@ import { findItem } from '../tracking/access.ts';
 import { rootOf, stateOf } from '../tracking/kinds.ts';
 import { move } from '../tracking/write.ts';
 import type { EventType } from '../tracking/state.ts';
-import { ACTS, appendInstall, heldWorkspace, installById, INSTALLS, JOB_EVENTS, jobSettings, newInstallId, type Install, type InstallData, type JobTrigger, type Settings } from './install.ts';
+import { ACTS, appendInstall, heldWorkspace, installById, INSTALLS, isOn, JOB_EVENTS, jobSettings, newInstallId, type Install, type InstallData, type JobTrigger, type Settings } from './install.ts';
 import { queueGrant } from './grant.ts';
 import { visibleInstall } from './view.ts';
 import { jobTemplate, type JobTemplate } from './templates.ts';
@@ -38,6 +39,7 @@ export const TriggerSchema = z.discriminatedUnion('on', [
   z.object({ on: z.literal('nightly'), at: z.string() }).strict(),
   z.object({ on: z.literal('stale') }).strict(),
   z.object({ on: z.literal('released') }).strict(),
+  z.object({ on: z.literal('triage'), itself: z.boolean().optional() }).strict(),
 ]);
 
 export const SettingsSchema = z
@@ -95,6 +97,10 @@ export function triggerOf(t: z.output<typeof TriggerSchema> | undefined, templat
   if (t.on === 'stale') {
     if (mode !== 'workspace') throw badRequest("stale work starts only a workspace job: a change is judged once for the workspace, never once for each person");
     return t;
+  }
+  if (t.on === 'triage') {
+    if (mode !== 'workspace') throw badRequest("triage starts only a workspace job: a space has one triage agent, never one for each person");
+    return { on: 'triage', itself: t.itself ?? false };
   }
   if (t.on === 'released') {
     if (mode !== 'workspace') throw badRequest('released work starts only a workspace job: shipped work is closed once for the workspace, never once for each person');
@@ -233,10 +239,18 @@ async function forChange(tx: AppContext['db'], orgId: string, id: string): Promi
 /** Takes an install out: it fires no more, and its agent no longer reaches the workspace through it. */
 export async function removeInstall(ctx: AppContext, p: Principal, id: string): Promise<Install> {
   requireAdmin(p);
-  return ctx.db.transaction(async (tx) => {
+  const removed = await ctx.db.transaction(async (tx) => {
     const { install } = await forChange(tx, p.orgId, id);
     return appendInstall(tx, p.orgId, id, install, { type: 'removed' }, p);
   });
+  await leaves(ctx, removed, 'was removed from this space');
+  return removed;
+}
+
+/** When the space's triage agent stops, what waits on it comes back to people (VAN-3134). */
+async function leaves(ctx: AppContext, before: Install, why: string, after?: Install): Promise<void> {
+  if (before.trigger.on !== 'triage' || (after && after.trigger.on === 'triage' && isOn(after))) return;
+  await handBack(ctx.db, before.orgId, before.workspaceId, 'triage', why);
 }
 
 /**
@@ -247,8 +261,10 @@ export async function removeInstall(ctx: AppContext, p: Principal, id: string): 
 export async function changeInstall(ctx: AppContext, p: Principal, id: string, input: SettingsInput & { readonly people?: readonly string[] | undefined }): Promise<Install> {
   if ((input.trigger !== undefined || input.people !== undefined) && !p.admin) throw forbidden('only an org admin changes what fires a job and whom it serves; its workspace owner sets how it acts, its model, its budget, and its guidance');
   const model = await modelOf(ctx, p.orgId, input.model);
-  return ctx.db.transaction(async (tx) => {
+  let was: Install | undefined;
+  const changed = await ctx.db.transaction(async (tx) => {
     const { install, ws } = await forChange(tx, p.orgId, id);
+    was = install;
     if (!isWorkspaceOwner(p, ws)) throw forbidden(`only ${ws.slug}'s owner or an org admin changes its jobs`);
     if (install.mode === 'live') throw badRequest(`${install.template} is a live template: it has no settings to change. Turn it on or off, or remove it`);
     let at = install;
@@ -270,6 +286,8 @@ export async function changeInstall(ctx: AppContext, p: Principal, id: string, i
     }
     return at;
   });
+  if (was) await leaves(ctx, was, 'no longer triages here', changed);
+  return changed;
 }
 
 /**
@@ -290,7 +308,9 @@ export async function switchInstall(ctx: AppContext, p: Principal, id: string, o
     return flipped;
   }
   if (person) throw badRequest('a workspace job is on or off for the whole workspace; it takes no person');
-  return flip(ctx, p, id, on);
+  const flipped = await flip(ctx, p, id, on);
+  if (!on) await leaves(ctx, found, 'was turned off', flipped);
+  return flipped;
 }
 
 /** Records the switch, checked again under the lock. */

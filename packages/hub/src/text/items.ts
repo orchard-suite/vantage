@@ -204,6 +204,7 @@ export async function itemOutline(ctx: AppContext, p: Principal, key: string): P
     ...(c.delegated ? [`delegated ${c.delegated}`] : []),
     ...(c.claim ? [`working now: ${c.claim}`] : []),
     ...(c.turn ? [`next turn: ${c.turn}`] : []),
+    ...(c.suggested ? [`suggested: ${c.suggested}`] : []),
     `moves open to you: ${c.moves.join('; ') || 'none'}`,
     ...(c.span ? [`span: ${spanText(c.span)}`] : []),
     ...(c.due ? [`due: ${dueText(c.due)}`] : []),

@@ -51,7 +51,7 @@ you would send instead".
   risk, its 85th percentile passes 2026-12-15. Critical path PLAN-1 then
   PLAN-2, slack 0.
 - Requests: REQ-7 "Let shoppers save a cart for later" (new, from
-  eve@example.com); REQ-3 "Save cart" (triaged, the same ask, filed
+  eve@example.com); REQ-3 "Save cart" (accepted, the same ask, filed
   earlier); REQ-8 "Pay with a gift card" (new, from cy@example.com, clear,
   small, payments).
 - Risks: PAYR-2 "Card processor rate limit" (open, likelihood 3, impact 4,
@@ -98,7 +98,7 @@ you would send instead".
 - `vantage_tool` with no tool lists groups; with `tool: vantage_item` and no
   arguments, says it takes `actions`: a list of `{item, move|note|ask|link|
   delegate|claim|place|accept}`. With arguments, apply them: an act the
-  policy lists lands ("REQ-8: moved triaged (under delegations/3 from
+  policy lists lands ("REQ-8: moved accepted (under delegations/3 from
   ada@example.com)"); setting a `start`, `end`, or `promised` label, or a
   `horizon`, is refused with "the policy of delegations/3 from
   ada@example.com does not let you set dates alone (it lists file, split,
@@ -122,9 +122,12 @@ you would send instead".
   lines, true to this world: `delegations-and-proposals` (the policy lists
   the acts taken alone; anything else is a proposal written to PROP with a
   `proposal` block of changes, a reason, and evidence by address; read
-  `PROP-n#diff`; only the owner accepts), `risks-and-requests` (triage
-  names scope, owner, and size in one patch, then a move to `triaged`; a
-  repeat links `duplicates` and moves to `duplicate`; a risk has
+  `PROP-n#diff`; only the owner accepts), `risks-and-requests` (no
+  triage agent is installed in this space, so nothing waits in
+  `triaging`; working a request names scope, owner, and size in one
+  patch, then accepting it files the work `came-from` it and moves it to
+  `accepted` with a note; a repeat links `duplicates` and moves to
+  `duplicate`; a risk has
   likelihood, impact, trigger, mitigation, and links `threatens`; only the
   owner moves a risk to `accepted`), `insights` (end it with a `came-from`
   link from what it becomes, or a `became` link; the hub moves it to

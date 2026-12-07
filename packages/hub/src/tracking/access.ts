@@ -8,6 +8,7 @@
  * by its key, and the condition a list puts in its own query, so a page of
  * twenty rows is twenty the caller may see.
  */
+import { JOB_ACTS, type JobAct } from '@vantage/model';
 import { once } from '../load/loader.ts';
 import { bundledItem } from '../bundles/items.ts';
 import type { AppContext } from '../context.ts';
@@ -150,10 +151,12 @@ export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: R
   // Under a delegation its owner granted, the agent holds the owner's role on the item whoever runs it, and the policy judges each act (VAN-2010, VAN-3071).
   const forOwner = await grantedByOwner(ctx, item, covers);
   // A workspace may turn self approval off (VAN-2031).
-  const ws = await maybe<{ on: boolean | null; id: string; slug: string; read_only: boolean; disabled_at: Date | null; mirror_live: boolean }>(ctx.db, "select (settings->'approvals'->>'self_approve')::boolean as on, id, slug, read_only, disabled_at, exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live from workspaces w where id = $1", [item.workspaceId]);
+  // A move or state a job must be installed for is open only where one is installed and on (VAN-3134).
+  const ws = await maybe<{ on: boolean | null; id: string; slug: string; read_only: boolean; disabled_at: Date | null; mirror_live: boolean; jobs: JobAct[] | null }>(ctx.db, "select (settings->'approvals'->>'self_approve')::boolean as on, id, slug, read_only, disabled_at, exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live, (select array_agg(distinct j.trigger->>'on') from job_installs j where j.workspace_id = w.id and j.removed_at is null and j.on_by is not null and j.trigger->>'on' = any($2::text[])) as jobs from workspaces w where id = $1", [item.workspaceId, JOB_ACTS]);
   const selfOff = ws?.on === false;
+  const jobs = ws?.jobs ?? [];
   const locked = ws && workspaceLock(ws) !== undefined && p.mirror?.workspaceId !== ws.id ? await lockedItemText(ctx.db, ws, item) : undefined;
-  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, ...(readsEstate(p) ? { estate: true as const } : {}), role: role ?? (managed || bundled ? 'viewer' : undefined), agent: isAgent(p), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfOff ? { selfApproveOff: true as const } : {}), ...(p.background ? { background: true as const } : {}), ...(standing ? { standing } : {}), ...(forOwner ? { forOwner } : {}), ...(installsReach(p) ? { job: true as const } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}), ...(managed ? { managed: true as const } : {}), ...(bundled ? { bundled: true as const } : {}) };
+  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, ...(readsEstate(p) ? { estate: true as const } : {}), role: role ?? (managed || bundled ? 'viewer' : undefined), agent: isAgent(p), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfOff ? { selfApproveOff: true as const } : {}), ...(p.background ? { background: true as const } : {}), ...(standing ? { standing } : {}), ...(forOwner ? { forOwner } : {}), ...(installsReach(p) ? { job: true as const } : {}), ...(jobs.length ? { jobs } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}), ...(managed ? { managed: true as const } : {}), ...(bundled ? { bundled: true as const } : {}) };
 }
 
 /** Whether a delegation that gives the agent the item was granted by its owner: the person, or one in the owning team. */

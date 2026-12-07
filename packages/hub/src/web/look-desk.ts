@@ -173,6 +173,8 @@ export const DESK_CSS = `
 .sg-need .field{width:100%;box-sizing:border-box}
 .sg-wait{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:var(--fs-s);color:var(--warn-ink)}
 .sg-nl{font-size:var(--fs-s);font-weight:var(--w-medium);color:var(--ink2)}
+.sg-nwhy{font-size:var(--fs-xs);color:var(--muted)}
+.sg-sug{grid-column:1/-1;margin:0;font-size:var(--fs-s);color:var(--ink2)}
 .sg-note textarea{width:100%;box-sizing:border-box;min-height:84px;resize:vertical}
 .sg-bar{position:sticky;bottom:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:auto;padding:14px 0 18px;background:var(--panel);border-top:1px solid var(--line)}
 .sg-bar kbd{margin-left:2px}

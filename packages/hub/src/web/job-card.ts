@@ -19,6 +19,7 @@ export function triggerWords(t: JobTrigger, you = true): string {
   if (t.on === 'live') return 'gives Sprout its tools for each person who belongs to its workspace';
   if (t.on === 'stale') return 'runs once for each change that leaves approved work here stale';
   if (t.on === 'released') return 'runs when work here ships and nobody closed it';
+  if (t.on === 'triage') return t.itself ? 'triages each new request here by itself' : 'triages each request a person here sends it';
   if (t.on === 'journal') return you ? 'runs once a day after you write in your journal' : 'runs once a day after its person writes in their journal';
   if (t.on === 'schedule') return `runs on the schedule ${t.cron} when something changed`;
   if (t.on === 'nightly') return `runs each night at ${t.at}, in its person's own time zone, when their journal changed that day`;

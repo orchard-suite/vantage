@@ -14,6 +14,8 @@ import { actOnRoutine, makeRoutine } from './routine-write.ts';
 import { rebuildRoutine } from './routine.ts';
 import { fireRoutines, fireScheduled } from './routine-fire.ts';
 import { undoRun } from './undo.ts';
+import { append, HUB, stateById } from './store.ts';
+import { itemTransaction } from './feed.ts';
 import { read } from '../text/read.ts';
 import { patch, write } from '../text/change.ts';
 import { readThing } from '../text/things.ts';
@@ -116,6 +118,19 @@ describe('routines', () => {
     const got = await fireRoutines(t.ctx, ada.principal.orgId);
     expect(got.fired.map((f) => [f.routine, f.items])).toEqual([[1, ['SW-1']], [2, ['SW-2', 'SW-3']], [2, ['SW-4']]]);
     expect((await fires()).every((f) => f.held === null)).toBe(true);
+  });
+
+  test("a run the item waited on ending fires a routine on waited, so the owner's agent goes on (VANR-380)", async () => {
+    const { t, ada, delegation } = await seeded();
+    await makeRoutine(t.ctx, ada.principal, { delegation, name: 'Go on after a run', on: 'event', events: ['waited'], query: 'state: open' });
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Put the shop behind the gateway', owner: 'me' }, 'p1');
+    await fireRoutines(t.ctx, ada.principal.orgId);
+    const id = (await findItem(t.ctx, ada.principal, 'SW-1')).item.id;
+    await itemTransaction(t.ctx.db, async (tx) => {
+      const before = (await stateById(tx, id, true))!;
+      await append(tx, { orgId: ada.principal.orgId, itemId: id, before, data: { type: 'waited', target: 'run:orrery#r1', state: 'succeeded', well: true }, actor: HUB, key: undefined, answer: 'ended well', named: () => [] });
+    });
+    expect((await fireRoutines(t.ctx, ada.principal.orgId)).fired.map((f) => f.items)).toEqual([['SW-1']]);
   });
 
   test('a schedule fires on its minute, with the open items its query matches, or with none', async () => {

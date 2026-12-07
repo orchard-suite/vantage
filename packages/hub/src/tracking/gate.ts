@@ -4,7 +4,7 @@
  * with that same list, so a refusal and the way forward cannot disagree.
  * A lifecycle that does not draw a move makes it impossible.
  */
-import { BUILT_IN_ROLES, type LifecycleMove } from '@vantage/model';
+import { BUILT_IN_ROLES, type JobAct, type LifecycleMove } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import type { Role } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
@@ -37,6 +37,8 @@ export interface Caller {
   readonly background?: true;
   /** A job's agent, signed in by its template's token (VAN-3106): it judges and proposes, and never approves (VAN-3111). */
   readonly job?: true;
+  /** What the jobs installed and on in the item's space do (VAN-3134): a move or a state marked with one is open only where it is here. */
+  readonly jobs?: readonly JobAct[];
   /** For an agent: a delegation in force that gives it the item was granted by the item's owner, so it holds the owner's role there (VAN-2010, VAN-3071). */
   readonly forOwner?: true;
 }
@@ -209,6 +211,8 @@ function holds(who: string, item: ItemState, caller: Caller, members: Members): 
       return item.askerId === caller.userId;
     case 'owner':
       return isOwner(item.owner, caller) || caller.forOwner === true;
+    case 'job':
+      return caller.job === true;
   }
   const m = members.get(who);
   return !!m && (m.users.has(caller.userId) || caller.teamIds.some((t) => m.teams.has(t)));
@@ -253,8 +257,12 @@ export function unmetNeeds(def: KindDef, move: LifecycleMove, item: ItemState, c
   return needsOf(def, move, item, caller, members).filter((n) => !n.split('|').some((x) => met(x, item, { ground })));
 }
 
+/** Whether a move a job must be installed for is open in the item's space: nothing of it shows where none is (VAN-3134). */
+export const jobHere = (move: Pick<LifecycleMove, 'job'>, caller: { readonly jobs?: readonly JobAct[] | undefined }): boolean => !move.job || (caller.jobs ?? []).includes(move.job);
+
 /** Whether the caller may make this move on this item, need aside. */
 export function mayMake(move: LifecycleMove, item: ItemState, caller: Caller, members: Members): boolean {
+  if (!jobHere(move, caller)) return false;
   if (approvalBar(move, item, caller)) return false;
   if (peopleOnly(move, item.labels) && caller.agent) return false;
   if (reviewBar(move, item, caller)) return false;
@@ -289,6 +297,7 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
   if (!target) return refuse(`${def.prefix} has no state ${to}`, `There is no step called ${to}.`);
   const move = def.moves.find((m) => m.from === item.state && m.to === to);
   if (!move) return refuse(`the lifecycle draws no move from ${item.state} to ${to}`, `It can't go from ${stateOf(def, item.state)?.text ?? item.state} to ${target.text}.`);
+  if (!jobHere(move, caller)) return refuse(`the lifecycle draws no move from ${item.state} to ${to} in this space: it is for a ${move.job} agent installed here, and none is (VAN-3134)`, `It can't go from ${stateOf(def, item.state)?.text ?? item.state} to ${target.text}.`);
   const bar = approvalBar(move, item, caller);
   if (bar) return refuse(`${move.label ?? 'this move'} is an approval, and ${bar}`, 'Someone else has to approve this.');
   const review = reviewBar(move, item, caller);
@@ -388,9 +397,12 @@ export function isInbox(def: KindDef, state: string): boolean {
 
 /**
  * Whether an item waits on triage: it sits in its kind's start state, not
- * started, and moving it on is the triage act (VAN-3029, VAN-3071).
+ * started, and moving it on is the triage act (VAN-3029, VAN-3071). A kind
+ * that marks its triage `job: triage` says where the agent sits itself
+ * (VAN-3134): its start state is a person's to work, and never this.
  */
 export function awaitsTriage(def: KindDef, state: string): boolean {
+  if (def.moves.some((m) => m.job) || def.states.some((s) => s.job)) return false;
   const start = def.states[0];
   return start?.id === state && start.class === 'not-started' && (kindAct(def) === 'triage' || isInbox(def, state));
 }
