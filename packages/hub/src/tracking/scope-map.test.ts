@@ -68,7 +68,7 @@ describe('a person’s map', () => {
   test('an opened lane draws its outcomes at every level, and only that lane', async () => {
     const { t, ada, personal } = await world();
     const m = await mapOf(t.ctx, ada.principal, personal, { mode: 'everything', open: 'p-ships' });
-    expect(keysIn(m)).toEqual(['SHR-1', 'SHR-2']);
+    expect(keysIn(m)).toEqual(['SHR-1', 'SHR-2', 'SHW-1']);
     expect(m.lanes.map((l) => l.id)).toEqual(['p-ships']);
     await expect(mapOf(t.ctx, ada.principal, personal, { mode: 'everything', open: 'nowhere' })).rejects.toThrow('not a lane');
     // Far out each lane is a place; an opened lane draws its outcomes.
