@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.23.1](https://github.com/orchard-suite/vantage/compare/v5.23.0...v5.23.1) (2026-12-07)
+
+### Bug Fixes
+
+* **vantage:** ~ names your own workspace on read ([697f1a5](https://github.com/orchard-suite/vantage/commit/697f1a54fec8e668a26630ca0b81a6cab019f28e))
+
 ## [5.23.0](https://github.com/orchard-suite/vantage/compare/v5.22.1...v5.23.0) (2026-12-07)
 
 ### Features
