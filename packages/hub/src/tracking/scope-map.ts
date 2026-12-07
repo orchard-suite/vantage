@@ -18,7 +18,7 @@ import { badRequest, forbidden } from '../http.ts';
 import { reachOf } from './access.ts';
 import { itemWhere, type FindQuery } from './where.ts';
 import type { KindRow } from './kinds.ts';
-import { drawRoadmap } from './roadmap-view.ts';
+import { drawRoadmap, ROADMAP_MAX } from './roadmap-view.ts';
 import { waitingOnMe } from './mine.ts';
 import { treeOf, type Tree } from '../steering/rules.ts';
 
@@ -42,7 +42,7 @@ export interface MapQuery {
   readonly days?: number;
 }
 
-/** A lane: a program, or a space that serves none. */
+/** A lane: a program, by its scope's id, or a space that serves none, as `space:<slug>`. */
 export interface MapLane {
   readonly id: string;
   readonly text: string;
@@ -78,9 +78,9 @@ export function laneOf(place: Place, tree: Tree, names: ReadonlyMap<string, stri
   const seen = new Set<string>();
   for (let at = place.scope; at && !seen.has(at); at = tree.parents.get(at) ?? null) {
     seen.add(at);
-    if (tree.kinds.get(at)?.trim().toLowerCase() === 'program') return { id: `program:${at}`, text: names.get(at) ?? at, kind: 'program' };
+    if (tree.kinds.get(at)?.trim().toLowerCase() === 'program') return { id: at, text: names.get(at) ?? at, kind: 'program' };
   }
-  if (place.program) return { id: `program:${place.program}`, text: names.get(place.program) ?? place.program, kind: 'program' };
+  if (place.program) return { id: place.program, text: names.get(place.program) ?? place.program, kind: 'program' };
   return { id: `space:${place.slug}`, text: place.name, kind: 'space' };
 }
 
@@ -113,7 +113,7 @@ export async function mapOf(ctx: AppContext, p: Principal, slug: string, q: MapQ
   const reach = await reachOf(ctx, p);
   const place = await placeOf(ctx, p, ws, person);
   const waits = person ? (await waitingOnMe(ctx, p, WAIT_SCAN)).keys : [];
-  const live: FindQuery = { any: [{ open: true }, { classes: ['done'], dates: [{ field: 'moved', from: since }] }] };
+  const done: FindQuery = { classes: ['done'], dates: [{ field: 'moved', from: since }] };
   const whom: FindQuery = person
     ? { any: [{ involves: { users: [p.userId], teams: [...p.teamIds] } }, { working: 'me' }, { resuming: 'me' }, ...(waits.length ? [{ keys: waits }] : [])] }
     : { involves: await peopleOf(ctx, ws) };
@@ -123,12 +123,17 @@ export async function mapOf(ctx: AppContext, p: Principal, slug: string, q: MapQ
   const lanes = await laneWork(ctx, p, reach, q.mode === 'mine' ? whom : place, tree, names);
   const opened = q.open ? lanes.get(q.open) : undefined;
   if (q.open && !opened) throw badRequest(`${q.open} is not a lane of this map; its lanes are ${[...lanes.keys()].join(', ') || 'none'}`);
-  const find: FindQuery = q.mode === 'mine' ? { ...whom, not: [{ not: [live] }] } : { ...place, bases: OUTCOMES, ...(opened ? {} : { parent: 'none' }), not: [{ not: [live] }] };
+  const find: FindQuery = q.mode === 'mine' ? whom : { ...place, bases: OUTCOMES, ...(opened ? {} : { parent: 'none' }) };
   // An opened lane reads its spaces; an item there that falls in another lane is left out below.
   const narrowed: FindQuery = opened ? { ...find, workspaces: [...new Set(opened.places)] } : find;
-  const { where, params } = await itemWhere(ctx, p, narrowed, reach);
+  const { where, params } = await itemWhere(ctx, p, { ...narrowed, not: [{ not: [{ any: [{ open: true }, done] }] }] }, reach);
   const kinds = await ctx.dbRead.query<KindRow>(`select * from item_kinds where id in (select distinct i.kind_id from items i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')})`, params);
-  const data = await drawRoadmap(ctx, p, reach, kinds, narrowed, undefined, { prefix: '', name: person ? 'Your map' : `${ws.name} map` });
+  // Open work is drawn first and finished work fills the room left, so the cap never hides open work behind done.
+  const title = { prefix: '', name: person ? 'Your map' : `${ws.name} map` };
+  const ahead = await drawRoadmap(ctx, p, reach, kinds, { ...narrowed, open: true }, undefined, title);
+  const behind = await drawRoadmap(ctx, p, reach, kinds, { ...narrowed, ...done }, undefined, title);
+  const room = Math.max(0, ROADMAP_MAX - ahead.items.length);
+  const data = { ...ahead, items: [...ahead.items, ...behind.items.slice(0, room)], more: ahead.more + behind.more + Math.max(0, behind.items.length - room) };
   const placed = await placesOf(ctx, data.items.map((i) => i.key));
   const items = data.items
     .map((i) => {

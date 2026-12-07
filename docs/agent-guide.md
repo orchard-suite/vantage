@@ -4971,8 +4971,13 @@ it is a gap to raise. Read it as text:
 
 - `<workspace>#map`: Mine, or Ours.
 - `<workspace>#map:everything`: Everything.
-- `<workspace>#map:everything:program:<scope>`: one lane opened; a lane
-  is `program:<scope id>` or `space:<slug>`, as the map names it.
+- `<workspace>#map:everything:<lane>`: one lane opened, at every level;
+  `#map:<lane>` opens one of Mine. A lane is its program scope's id (the
+  one `program/<scope>` reads), or `space:<slug>`, as the map names it.
+
+Open work comes first in each lane and finished work after it. Past 400
+items the map draws open work first, so the cap leaves out finished work
+before it leaves out open work, and it says how many it left out.
 
 A personal workspace's map is its person's own; nobody else reads it.
 `GET /workspaces/<workspace>/map?mode=mine|everything&open=<lane>&days=<n>`

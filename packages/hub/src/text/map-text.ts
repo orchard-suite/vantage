@@ -15,7 +15,7 @@ import { MAP_PART } from './address.ts';
 const LINES = 120;
 const OPEN_LINES = 300;
 
-/** A part's mode and lane: `map`, `map:everything`, `map:ours:program:retail`. */
+/** A part's mode and lane: `map`, `map:everything`, `map:everything:retail`. */
 export function mapPart(part: string): { readonly mode: MapMode; readonly open?: string } {
   const m = MAP_PART.exec(part);
   if (!m) throw badRequest(`${part} is not a map; read #map, #map:everything, or either with :<lane> after it`);
