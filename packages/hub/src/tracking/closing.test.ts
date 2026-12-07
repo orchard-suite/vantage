@@ -87,6 +87,14 @@ describe('commits meet lines, and the hub finishes', () => {
     expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('shipped');
   });
 
+  test('a planned item whose first commits arrive released, meeting every line, starts and ships in one pass', async () => {
+    const { t, p, push } = await seeded();
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', body: '## Done when\n\n- Prices answer from the cache.\n- The cache empties on a price change.\n' }, 'r1');
+    expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('planned');
+    await push([commit('a', ['PLAN-1'], ['PLAN-1#1', 'PLAN-1#2'], V1)]);
+    expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('shipped');
+  });
+
   test('an item with no Done when is never finished by the hub', async () => {
     const { t, p, push } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', body: 'The shop reads prices from a cache.' }, 'r1');

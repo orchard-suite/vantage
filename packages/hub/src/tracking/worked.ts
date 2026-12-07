@@ -212,42 +212,57 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
     if (!kind || !isWorked(kind.definition)) continue;
     const def = kind.definition;
     const proof = await readProof(tx, s);
-    // Every line of its Done when met and every commit released: the hub says its work is done (VAN-3128).
-    const finish = await metFinish(tx, def, s, proof);
-    if (finish) {
-      const members = await membersOf(tx, orgId, def);
-      const before = s;
-      const done = classOf(def, finish.to) === 'done';
-      const data = { type: 'moved', from: s.state, to: finish.to, class: classOf(def, finish.to)!, note: 'every line of its Done when is met', ...(proof.at ? { proven: proof.at } : {}), submits: { userId: null, agentId: null }, ...(done ? { grade: 'attested' as const } : {}) } as const;
-      s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${finish.to}: every line of its Done when is met`, named: (x) => namedBy(def, x, members) });
-      told.push({ before, after: s, data, actor: HUB });
-      moved.push(s.key);
-      changed.push(s.id);
+    // The people a move names are read once, and only when it moves.
+    let members: Awaited<ReturnType<typeof membersOf>> | undefined;
+    const namer = async (): Promise<(x: ItemState) => ReturnType<typeof namedBy>> => {
+      const m = (members ??= await membersOf(tx, orgId, def));
+      return (x) => namedBy(def, x, m);
+    };
+    const before: ItemState = s;
+    // Proof and a met Done when take turns: proof starts it, every line met finishes it, and proof may then ship it (VAN-3128).
+    for (let round = 0; round < 3; round++) {
+      const at: ItemState = s;
+      const finish = await metFinish(tx, def, s, proof);
+      if (finish) s = await finishItem(tx, orgId, def, s, finish.to, proof, told, await namer());
+      const steps = await stepsFor(tx, orgId, def, s, proof);
+      if (!steps.length) {
+        const regrade = s === before ? gradeNow(def, s, proof) : undefined;
+        if (regrade) {
+          const data = { type: 'graded', grade: regrade, note: `its proof now earns ${regrade}` } as const;
+          const was = s;
+          s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} is done, ${regrade}, by its proof`, named: await namer() });
+          told.push({ before: was, after: s, data, actor: HUB });
+        }
+        break;
+      }
+      const summary = proofSummary(proof);
+      for (const { to, at: when } of steps) {
+        const was = s;
+        const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: `worked out from its proof (${summary})`, ...(when ? { proven: when } : {}), ...(classOf(def, to) === 'done' ? { grade: proofGrade(proof) } : {}) } as const;
+        s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to} by its proof`, named: await namer() });
+        told.push({ before: was, after: s, data, actor: HUB });
+      }
+      if (s === at) break;
     }
-    const steps = await stepsFor(tx, orgId, def, s, proof);
-    const regrade = steps.length ? undefined : gradeNow(def, s, proof);
-    if (!steps.length && !regrade) continue;
-    const members = await membersOf(tx, orgId, def);
-    if (regrade) {
-      const before = s;
-      const data = { type: 'graded', grade: regrade, note: `its proof now earns ${regrade}` } as const;
-      s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} is done, ${regrade}, by its proof`, named: (x) => namedBy(def, x, members) });
-      told.push({ before, after: s, data, actor: HUB });
-      moved.push(s.key);
-      changed.push(s.id);
-      continue;
-    }
-    const summary = `${proof.items.length} item${proof.items.length === 1 ? '' : 's'}, ${proof.boxes.length} box${proof.boxes.length === 1 ? '' : 'es'}${proof.commits.length ? `, ${proof.commits.length} commit${proof.commits.length === 1 ? '' : 's'}` : ''}${proof.releases.length ? `, released in ${[...new Set(proof.releases.map((r) => r.tag))].join(', ')}` : ''}${proof.deployments.length ? `, deployed to ${[...new Set(proof.deployments.map((d) => d.name))].join(', ')}` : ''}${proof.verified.length ? `, verified in pipeline ${proof.verified.map((v) => v.pipeline).join(', ')}` : ''}`;
-    for (const { to, at } of steps) {
-      const before = s;
-      const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: `worked out from its proof (${summary})`, ...(at ? { proven: at } : {}), ...(classOf(def, to) === 'done' ? { grade: proofGrade(proof) } : {}) } as const;
-      s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to} by its proof`, named: (x) => namedBy(def, x, members) });
-      told.push({ before, after: s, data, actor: HUB });
-    }
+    if (s === before) continue;
     moved.push(s.key);
     changed.push(s.id);
   }
   return changed;
+}
+
+/** What an item's proof holds, in one line, for the note on a move it makes. */
+function proofSummary(proof: Proof): string {
+  return `${proof.items.length} item${proof.items.length === 1 ? '' : 's'}, ${proof.boxes.length} box${proof.boxes.length === 1 ? '' : 'es'}${proof.commits.length ? `, ${proof.commits.length} commit${proof.commits.length === 1 ? '' : 's'}` : ''}${proof.releases.length ? `, released in ${[...new Set(proof.releases.map((r) => r.tag))].join(', ')}` : ''}${proof.deployments.length ? `, deployed to ${[...new Set(proof.deployments.map((d) => d.name))].join(', ')}` : ''}${proof.verified.length ? `, verified in pipeline ${proof.verified.map((v) => v.pipeline).join(', ')}` : ''}`;
+}
+
+/** The hub's finish move for an item whose every Done when line is met (VAN-3128). */
+async function finishItem(tx: Db, orgId: string, def: KindDef, s: ItemState, to: string, proof: Proof, told: Appended[], named: (x: ItemState) => ReturnType<typeof namedBy>): Promise<ItemState> {
+  const done = classOf(def, to) === 'done';
+  const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: 'every line of its Done when is met', ...(proof.at ? { proven: proof.at } : {}), submits: { userId: null, agentId: null }, ...(done ? { grade: 'attested' as const } : {}) } as const;
+  const after = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to}: every line of its Done when is met`, named });
+  told.push({ before: s, after, data, actor: HUB });
+  return after;
 }
 
 /**
