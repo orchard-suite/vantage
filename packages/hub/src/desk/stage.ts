@@ -31,6 +31,7 @@ import { runHistory, type RunHistory } from './history.ts';
 import { gateApi, gateId, waitingGates, type Gate } from './gates.ts';
 import { personBody, subjectKey } from '../web/insight-view.ts';
 import { groundOf } from '../tracking/ground.ts';
+import { needsOf, type ActNeeds } from './needs.ts';
 import { closedMoves, otherEndOf, outcomeOf, type ActEffect, type Closed, type OtherEnd, type Outcome } from './other-end.ts';
 
 /** One act on the stage: the call it makes, and what the reader adds to it. */
@@ -50,6 +51,8 @@ export interface Act {
   readonly primary?: boolean;
   /** What pressing it will cause, and what it did once it lands (VAN-5039). */
   readonly outcome?: Outcome;
+  /** What its move needs that the item lacks: inputs the card shows, and what only the item's page gives (VANR-392). */
+  readonly needs?: ActNeeds;
 }
 
 /** Who is on the other end of an item's card, and the moves the reader may expect and may not make (VAN-5039). */
@@ -144,11 +147,15 @@ function effectOf(a: Act): ActEffect | undefined {
   return undefined;
 }
 
-/** Each act on the item with what it will cause (VAN-5039). */
+/** Each act on the item with what it will cause (VAN-5039), and what its move needs that the item lacks (VANR-392). */
 async function withOutcomes(ctx: AppContext, f: Found, acts: readonly Act[]): Promise<Act[]> {
+  const moving = acts.some((a) => effectOf(a)?.type === 'moved');
+  const [members, ground] = moving ? await Promise.all([membersOf(ctx.dbRead, f.item.orgId, f.kind.definition), groundOf(ctx, f.item)]) : [undefined, undefined];
   return Promise.all(acts.map(async (a) => {
     const e = effectOf(a);
-    return e ? { ...a, outcome: await outcomeOf(ctx, f, e, /answer/i.test(a.label) ? 'answer' : 'move') } : a;
+    if (!e) return a;
+    const needs = e.type === 'moved' && members && ground ? await needsOf(ctx, f, e.to, members, ground) : undefined;
+    return { ...a, outcome: await outcomeOf(ctx, f, e, /answer/i.test(a.label) ? 'answer' : 'move'), ...(needs ? { needs, ...(needs.note ? { needsNote: true } : {}) } : {}) };
   }));
 }
 
@@ -159,7 +166,11 @@ async function endsOf(ctx: AppContext, p: Principal, f: Found, asker: Asker | nu
 }
 
 const doneMove = (f: Found, moves: readonly MoveOption[]): MoveOption | undefined => moves.find((m) => classOf(f.kind.definition, m.to) === 'done');
-const backMove = (f: Found, moves: readonly MoveOption[]): MoveOption | undefined => moves.find((m) => { const c = classOf(f.kind.definition, m.to); return c === 'not-started' || c === 'in-progress'; });
+/** A move back: to a state the lifecycle lists before the item's own, short of done or parked. A move on is never offered as a send back. */
+const backMove = (f: Found, moves: readonly MoveOption[]): MoveOption | undefined => {
+  const at = (id: string): number => f.kind.definition.states.findIndex((s) => s.id === id);
+  return moves.find((m) => { const c = classOf(f.kind.definition, m.to); return (c === 'not-started' || c === 'in-progress') && at(m.to) < at(f.item.state); });
+};
 
 /** The act that makes one move: the note box fills its note, and a move its lifecycle says needs a note waits for words. */
 const moveAct = (api: string, m: MoveOption, act: Pick<Act, 'label' | 'key' | 'icon' | 'primary'>): Act => ({ ...act, method: 'POST', api, body: { to: m.to }, note: 'note', ...(asksNote(m.needs) ? { needsNote: true } : {}) });
@@ -291,11 +302,12 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
     return { form: 'proposal', row, reason, evidence, cards, stale, item, acts: await withOutcomes(ctx, f, acts), ...(await endsOf(ctx, p, f, row.who)) };
   }
   if (row.form === 'move') {
-    const wanted = moves.filter((m) => why.includes(m.label) || why.includes(`move it to ${m.toText}`));
-    const first = wanted[0] ?? moves[0];
-    const back = backMove(f, moves.filter((m) => m !== first));
+    // Every move the row names is an act on the card (VANR-392), the first on its key, so the card offers what its line says.
+    const named = moves.filter((m) => why.includes(m.label) || why.includes(`move it to ${m.toText}`));
+    const wanted = named.length ? named : moves.slice(0, 1);
+    const back = backMove(f, moves.filter((m) => !wanted.includes(m)));
     const acts: Act[] = [
-      ...(first ? [moveAct(move, first, { label: first.label[0]!.toUpperCase() + first.label.slice(1), key: 'a', icon: 'check', primary: true })] : []),
+      ...wanted.map((m, i) => moveAct(move, m, { label: m.label[0]!.toUpperCase() + m.label.slice(1), icon: 'check', ...(i === 0 ? { key: 'a' as const, primary: true } : {}) })),
       ...(back ? [{ label: 'Send back with a note', key: 'd' as const, icon: 'left' as const, method: 'POST' as const, api: move, body: { to: back.to }, note: 'note', needsNote: true }] : []),
     ];
     return { form: 'move', row, item, moves: wanted.map((m) => m.label), acts: await withOutcomes(ctx, f, acts), ...(await endsOf(ctx, p, f, row.who)) };
