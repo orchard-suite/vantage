@@ -66,6 +66,20 @@ describe('the rows of a conversation', () => {
     expect(ids(rowsOf(bodies(true)))).toContain('c1');
   });
 
+  test.each([[['failed']], [['running']], [['running', 'running']], [['failed', 'failed']], [['failed', 'running']], [['completed', 'failed']], [['failed', 'completed']], [['completed', 'running']], [['running', 'completed']], [['completed', 'completed']], [['failed', 'completed', 'completed']]] as const)(
+    'keeps trailing %j tools after the final reply visible while preceding work collapses',
+    (statuses) => {
+      const trailing = statuses.flatMap((status, i): EventBody[] => [
+        { kind: 'tool.started', turn: 't1', call: `after-${i}`, name: 'vantage_read', input: {} },
+        ...(status === 'running' ? [] : [{ kind: 'tool.ended', call: `after-${i}`, output: 'ok', error: status === 'failed' } as const]),
+      ]);
+      const rows = ids(rowsOf([...sent('m1', 'Check the shop'), ...tool('t1', 'before'), text('t1', 0, 'Checked.'), ...trailing, ...ended('t1', 5_000, 'failed', 'The model stopped this turn.')]));
+      expect(rows).toContain('turn-fold:t1');
+      expect(rows).not.toContain('before');
+      statuses.forEach((status, i) => expect(rows.includes(`after-${i}`)).toBe(status !== 'completed'));
+    },
+  );
+
   test('keeps the answer before a sign-off that only housekeeping tools separate', () => {
     const watch: EventBody[] = [
       { kind: 'tool.started', turn: 't1', call: 'c2', name: 'mcp__t3-code__watch_pull_request', input: {} },
@@ -144,6 +158,23 @@ describe('the rows of a conversation', () => {
     ]);
     // The reply the question followed stays with it.
     expect(ids(rows)).toEqual(['m1', 'turn-fold:t1', 't1:0', 'a1', 't1:1']);
+  });
+
+  test('puts the live fold after a plan the settled fold leaves in view', () => {
+    const planned: EventBody[] = [
+      ...sent('m1', 'Plan the shop'),
+      { kind: 'ask', ask: 'p1', turn: 't1', body: { kind: 'plan', plan: 'The plan' } },
+      { kind: 'ask.answered', ask: 'p1', answer: { allow: true } },
+      { kind: 'thinking', turn: 't1', block: 0, delta: 'Going ahead.' },
+      text('t1', 1, 'Done as planned.'),
+    ];
+    const settled = ids(rowsOf([...planned, ...ended('t1', 9_000)]));
+    const fold = settled.indexOf('turn-fold:t1');
+    expect(fold).toBeGreaterThan(1);
+    expect(settled.indexOf('p1')).toBeLessThan(fold);
+    // While the turn works, the plan holds the same place: before the work that followed it, where the fold will sit.
+    const live = ids(rowsOf(planned));
+    expect(live.indexOf('p1')).toBeLessThan(live.indexOf('t1:0'));
   });
 
   test('a failed turn folds the work before its last reply, and keeps what failed after it in view', () => {

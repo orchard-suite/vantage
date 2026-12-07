@@ -132,4 +132,25 @@ describe('a component that reads a conversation', () => {
     expect(f.sources.map((s) => s.url)).toEqual(['/api/sprout/conversations/c1/events', '/api/sprout/conversations/c2/events']);
     expect(page().queryByText('Untitled (0)')).not.toBeNull();
   });
+  test('a mounted view lets go of the conversations it has replaced', async () => {
+    const f = fakeConversations();
+    const view = render(<Title id="c2" from={f.conversations} />);
+    const shown: WeakRef<object>[] = [];
+    let seq = 1;
+    // Each round, a new answer arrives while the conversation is shown, then the reader switches away.
+    for (let round = 0; round < 6; round++) {
+      view.rerender(<Title id="c1" from={f.conversations} />);
+      f.last().sends(...events([{ kind: 'sent', id: `m${round}`, text: `Update ${round}.` }], seq));
+      seq += 1;
+      await settle(FRAME);
+      expect(page().queryByText(`Untitled (${round + 1})`)).not.toBeNull();
+      shown.push(new WeakRef(f.conversations.of('c1').read().conversation));
+      view.rerender(<Title id="c2" from={f.conversations} />);
+      await settle(FRAME);
+    }
+    // The store keeps the latest, and the view may remember the one before it.
+    await settle(FRAME);
+    Bun.gc(true);
+    expect(shown.slice(0, -2).flatMap((c, round) => (c.deref() ? [round] : []))).toEqual([]);
+  });
 });

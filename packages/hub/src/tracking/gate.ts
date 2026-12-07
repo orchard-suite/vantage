@@ -395,6 +395,12 @@ export function awaitsTriage(def: KindDef, state: string): boolean {
   return start?.id === state && start.class === 'not-started' && (kindAct(def) === 'triage' || isInbox(def, state));
 }
 
+/** Moves in the order a person meets them: a move on leads, and a move that parks the item (a duplicate, a decline) follows. */
+export function movesOnFirst<M extends { readonly to: string }>(def: KindDef, moves: readonly M[]): M[] {
+  const parks = (m: M): number => (classOf(def, m.to) === 'parked' ? 1 : 0);
+  return [...moves].sort((a, b) => parks(a) - parks(b));
+}
+
 /** Whether a move is triage itself: out of the triage state, into work not yet parked or done. */
 export function isTriageMove(def: KindDef, move: { readonly from: string; readonly to: string }): boolean {
   const to = classOf(def, move.to);

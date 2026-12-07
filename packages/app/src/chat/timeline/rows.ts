@@ -127,9 +127,11 @@ export function deriveTimelineRows({ conversation, pending = [], expandedTurns, 
       }
     };
 
-    /** The steps that follow this one in its turn, on the same side of its fold, and are not the live group's. */
+    const foldedTurns = new Set([...folds.values()].map((fold) => fold.turn));
+    /** The steps that follow this one in its turn, on the same side of its fold, and are not the live group's. A step a fold leaves in view (one that failed or never ended) stands alone. */
     const groupFrom = (index: number, first: WorkSource): WorkSource[] => {
       const group = [first];
+      if (foldedTurns.has(first.turn) && !foldOf.has(first.id)) return group;
       for (let next = entries[index + group.length]; isWorkSource(next) && next.turn === first.turn && !activeWork.entryIds.has(next.id) && foldOf.get(next.id) === foldOf.get(first.id); next = entries[index + group.length]) group.push(next);
       return group;
     };
