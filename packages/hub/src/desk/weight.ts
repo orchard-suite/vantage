@@ -8,7 +8,7 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { reachOf, visibleWhere } from '../tracking/access.ts';
+import { blended, reachOf, visibleWhere } from '../tracking/access.ts';
 import { itemLink } from '../text/links.ts';
 import { urgencyOf } from './words.ts';
 
@@ -100,7 +100,8 @@ export function weighReached(seeds: readonly string[], reached: readonly Reached
  */
 export async function weighRows(ctx: AppContext, p: Principal, itemKeys: readonly string[], recordIds: readonly string[]): Promise<Map<string, Weight>> {
   if (!itemKeys.length && !recordIds.length) return new Map();
-  const reach = await reachOf(ctx, p);
+  // The Desk is the reader's own: what a row frees counts in their own reach (VAN-3132).
+  const reach = blended(await reachOf(ctx, p));
   const vis = visibleWhere(reach, 4);
   // A record's seeds are the open items that name it as their decision; each then frees what waits on it.
   const reached = await ctx.dbRead.query<Reached>(

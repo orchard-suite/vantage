@@ -123,6 +123,15 @@ export async function accessibleWorkspaces(db: Db, p: Principal): Promise<Access
 }
 
 /**
+ * The workspaces the principal opens as a person without estate reach would: their own grants,
+ * their teams', and the organization's (VAN-5008). For anyone but an org admin or reader it is
+ * every workspace they may open. A list that blends many workspaces reads these (VAN-3132).
+ */
+export async function ownWorkspaces(db: Db, p: Principal): Promise<AccessibleWorkspace[]> {
+  return once(`workspaces:own\n${JSON.stringify(p)}`, WORKSPACE_TABLES, () => listWorkspaces(db, p, { reach: false, listing: false })).then((all) => [...all]);
+}
+
+/**
  * The principal's own library: the workspaces they own or were shared, by name, team, or the
  * whole organization. The same for an admin as for anyone; the rest is the admin console's.
  */

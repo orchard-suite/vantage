@@ -12,7 +12,7 @@ import { once } from '../load/loader.ts';
 import { bundledItem } from '../bundles/items.ts';
 import type { AppContext } from '../context.ts';
 import { isAgent, type Principal, type Role, type TokenScope } from '../auth/principal.ts';
-import { accessibleWorkspaces, installsReach, readsEstate, workspaceLock } from '../authz.ts';
+import { accessibleWorkspaces, installsReach, ownWorkspaces, readsEstate, workspaceLock } from '../authz.ts';
 import { lockedItemText } from './mirrored.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError, forbidden } from '../http.ts';
@@ -41,7 +41,16 @@ export interface Reach {
   readonly within?: readonly string[];
   /** The caller manages someone (VAN-3108): they read the goals in each direct report's personal workspace. */
   readonly manages?: true;
+  /**
+   * For an org admin or org reader: the reach of a person without it, which a read that blends
+   * many workspaces uses (VAN-3132). Estate reach opens a place the read names, and never fills
+   * a person's own work, Map, Desk, or Floor with every workspace there is.
+   */
+  readonly own?: Reach;
 }
+
+/** The reach a read that names no place uses: a person's own, without estate reach (VAN-3132). */
+export const blended = (r: Reach): Reach => r.own ?? r;
 
 /** The items (aliased `i`) a manager reads as one (VAN-3108): goals in a direct report's personal workspace, while it is in service. `user` is the parameter that holds the caller's id. */
 const managedSql = (user: string): string =>
@@ -69,7 +78,10 @@ export async function reachOf(ctx: AppContext, p: Principal): Promise<Reach> {
   const roles = new Map(ws.map((w) => [w.id, w.role]));
   const within = p.token?.kind === 'automation' ? covered(p.token.scope, [...roles.keys()]) : undefined;
   const manages = !within && (await managesAnyone(ctx, p));
-  return { roles, userId: p.userId, teamIds: p.teamIds, ...(within ? { within } : {}), ...(manages ? { manages: true as const } : {}) };
+  const base = { userId: p.userId, teamIds: p.teamIds, ...(within ? { within } : {}), ...(manages ? { manages: true as const } : {}) };
+  // A token's scope already bounds what it reads; a person reading the estate keeps their own reach beside it.
+  const own = readsEstate(p) && !within ? { ...base, roles: new Map((await ownWorkspaces(ctx.db, p)).map((w) => [w.id, w.role])) } : undefined;
+  return { ...base, roles, ...(own ? { own } : {}) };
 }
 
 /**
