@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.23.2](https://github.com/orchard-suite/vantage/compare/v5.23.1...v5.23.2) (2026-12-07)
+
+### Bug Fixes
+
+* **vantage:** give the map the whole frame ([cf04e91](https://github.com/orchard-suite/vantage/commit/cf04e91926aef2298078769fa482ef6b57432d66))
+
 ## [5.23.1](https://github.com/orchard-suite/vantage/compare/v5.23.0...v5.23.1) (2026-12-07)
 
 ### Bug Fixes
