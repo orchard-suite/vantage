@@ -53,6 +53,8 @@ describe('a card that asks for what its act needs', () => {
     await s.call('POST', '/items/REQ-1/move', { to: 'triaged' });
     const row = (await s.desk('/')).desk.rows.find((r) => r.id === 'item:REQ-1')!;
     expect(row.lane).toBe('decide');
+    // Its line names the move on, the act the card leads with, never a duplicate or a decline.
+    expect(row.where).toEndWith('your turn: accept');
     const st = await s.stage('item:REQ-1');
     expect(st.acts.map((a) => a.label)).toEqual(['Accept', 'Duplicate', 'Decline']);
     expect(st.acts.flatMap((a) => a.needs?.inputs.map((i) => [i.need, i.kind]) ?? [])).toEqual([['link:duplicates', 'link']]);

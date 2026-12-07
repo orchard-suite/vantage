@@ -10,7 +10,7 @@
  */
 import { BUILT_IN_ROLES } from '@vantage/model';
 import { rootOf, stateOf, type KindDef } from './kinds.ts';
-import { personBarred, type Members } from './gate.ts';
+import { movesOnFirst, personBarred, type Members } from './gate.ts';
 import { dueOf } from './due.ts';
 import type { EventData, ItemState, Owner } from './state.ts';
 import type { ItemNoticeKind } from './notice-kinds.ts';
@@ -113,7 +113,8 @@ function waitingFor(input: NoticeInput): Map<string, string[]> {
  * it, or each move out of its state a role of theirs names (the owner, the
  * asker, or a role the kind declares), less an approval of their own
  * submission and a review of their own work where self approval is off
- * (VAN-2031). Empty when it waits on them for nothing.
+ * (VAN-2031), a move on before a move that parks it. Empty when it waits on
+ * them for nothing.
  */
 export function waitsOn(def: KindDef, item: ItemState, caller: { readonly userId: string; readonly teamIds: readonly string[] }, members: Members, selfOff?: boolean): string[] {
   if (item.class === 'done') return [];
@@ -121,7 +122,7 @@ export function waitsOn(def: KindDef, item: ItemState, caller: { readonly userId
   const answers = rootOf(def) === 'request' ? item.askerId === caller.userId : mineOwner || (!item.owner && item.askerId === caller.userId);
   if (stateOf(def, item.state)?.waits) return answers ? ['answer its question'] : [];
   const out: string[] = [];
-  for (const m of def.moves.filter((x) => x.from === item.state)) {
+  for (const m of movesOnFirst(def, def.moves.filter((x) => x.from === item.state))) {
     const named = (m.who ?? []).some((role) => {
       if (role === 'owner') return mineOwner;
       if (role === 'asker') return item.askerId === caller.userId;
