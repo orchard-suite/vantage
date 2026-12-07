@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.34.0](https://github.com/orchard-suite/vantage/compare/v5.33.1...v5.34.0) (2026-12-07)
+
+### Features
+
+* **vantage:** desk panel shows shipped and a log ([587cfca](https://github.com/orchard-suite/vantage/commit/587cfcaccf44321f1828f10822ce278947c8cb15))
+
+### Bug Fixes
+
+* **vantage:** read the desk panel in fewer queries ([b8d7c43](https://github.com/orchard-suite/vantage/commit/b8d7c439474b31a62ab511392a10ead3de05e9f5))
+
 ## [5.33.1](https://github.com/orchard-suite/vantage/compare/v5.33.0...v5.33.1) (2026-12-07)
 
 ### Bug Fixes
