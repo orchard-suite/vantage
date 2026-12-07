@@ -364,7 +364,12 @@ export const STATE_CLASSES = ['not-started', 'in-progress', 'done', 'parked'] as
 export type StateClass = (typeof STATE_CLASSES)[number];
 
 /** Who a move may name without the kind declaring it: `owner` is the person or team that answers for the item; `proof` is the hub, moving an item when its proof says so. */
-export const BUILT_IN_ROLES: readonly string[] = ['author', 'holder', 'asker', 'owner', 'proof'];
+/** `job` is the agent of a job installed in the item's space; a person never holds it (VAN-3134). */
+export const BUILT_IN_ROLES: readonly string[] = ['author', 'holder', 'asker', 'owner', 'proof', 'job'];
+
+/** What a job installed in a space does, which a lifecycle state or move may name (VAN-3134). */
+export const JOB_ACTS = ['triage'] as const;
+export type JobAct = (typeof JOB_ACTS)[number];
 
 /**
  * The kinds of evidence a lifecycle state may name (VAN-3059). Each is one
@@ -402,6 +407,7 @@ export const LifecycleStateSchema = z
     class: z.enum(STATE_CLASSES).describe('not-started, in-progress, done, or parked'),
     page: z.string().optional().describe('A Markdown page beside the document that says how to do the work in this state'),
     waits: z.boolean().optional().describe('Where an item waits for a person to answer a question asked on it; an agent asks by moving it here'),
+    job: z.enum(JOB_ACTS).optional().describe('Where an item waits on the job installed in its space that does this (VAN-3134): triage. It waits on no person there; a move into it fires that job, and the job moves it on'),
     evidence: z.array(EvidenceEntrySchema).min(1).max(10).optional().describe('What puts an item here on its own (VAN-3059): any one entry that carries every commit naming the item. A state with evidence is a stage of the kind\'s delivery path'),
     optional: z.boolean().optional().describe('In a binding lifecycle: a kind built on it may leave this state out, joining each proof move into it to the proof moves out of it'),
     limit: z.number().int().min(1).max(10000).optional().describe('Work in flight this state holds (VAN-3043): past it, every board that shows it is marked, and the agent queue gives out no item whose next step would be into it. A person\'s move still lands'),
@@ -418,12 +424,13 @@ export const LifecycleMoveSchema = z
     from: z.string(),
     to: z.string(),
     label: text.optional().describe('The move as people say it: approve, send back'),
-    who: z.array(z.string()).optional().describe('Who may make it: author (anyone who writes the workspace), holder, asker, owner (the person or team that answers for the item), proof (the hub, when the item\'s proof says so), or a role the kind names. Default author'),
+    who: z.array(z.string()).optional().describe('Who may make it: author (anyone who writes the workspace), holder, asker, owner (the person or team that answers for the item), proof (the hub, when the item\'s proof says so), job (the agent of a job installed in the item\'s space), or a role the kind names. Default author'),
     needs: z.array(z.string().regex(NEED, 'note, revision, owner, scope, criteria, answered, label:<name>, or link:<rel>, or several joined by |')).optional().describe('What the move needs: a note, a content revision to pin, an owner or a scope named on the item, a Done when list (criteria), every unknown it waits on answered or dropped (answered), a label that must be set, or a link the item must have; needs joined by | ask for any one of them (note|link:decision)'),
     approval: z.boolean().optional().describe('An approval (VAN-2031): never made by a job or a background run; a person makes it on their own submission and their agents\', and an agent in their session for them, unless self_approve is false or the workspace turns self approval off'),
     self_approve: z.boolean().optional().describe('On an approval or an independent review: false keeps a person from approving or reviewing their own work here; unset, they may (VAN-2031)'),
     people: z.union([z.boolean(), z.record(z.string().regex(/^[a-z][a-z0-9_]*$/), z.array(z.string().min(1)).min(1))]).optional().describe('For people only: an agent never makes it, so a person makes it themselves. true always, or a label and the values that make it so: { by: [talk, prototype] }'),
     independent: z.boolean().optional().describe('A review by someone other than the worker: refused to anyone who held or claimed the item, and to agents acting for them'),
+    job: z.enum(JOB_ACTS).optional().describe('Offered only where the item\'s space has a job installed and on that does this (VAN-3134): triage. Elsewhere the move is left out of every list of moves, and the hub refuses it'),
   })
   .strict();
 

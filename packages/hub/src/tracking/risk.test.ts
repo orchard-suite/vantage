@@ -84,7 +84,7 @@ describe('risks', () => {
     expect(risks.rows.map((r) => [r.key, r.exposure ?? null])).toEqual([['VRSK-1', 20], ['RSK-1', 2], ['RSK-2', null]]);
     for (const [i, title] of ['Export the ledger', 'A refund button', 'Old ask'].entries()) await put(t.ctx, carol.principal, { kind: 'REQ', title }, `q${i}`);
     await put(t.ctx, a, { item: 'REQ-3', owner: 'me', scope: 'payments', labels: { size: 'small' } }, 'q3');
-    await move(t.ctx, a, 'REQ-3', { to: 'triaged' }, 'q4');
+    await move(t.ctx, a, 'REQ-3', { to: 'accepted', note: 'It fits.' }, 'q4');
     await ask(t.ctx, a, 'REQ-2', 'Which orders?', 'q5');
     expect((await untriagedRequests(t.ctx, a, 'payments')).rows.map((r) => [r.key, r.state])).toEqual([['REQ-1', 'new'], ['REQ-2', 'waiting']]);
   });
@@ -117,16 +117,15 @@ describe('requests', () => {
     expect((await post('title: Shop chores\nkind: { prefix: CHORE, name: Shop chores, base: work-item }\nviews: []\n')).status).toBe(201);
   });
 
-  test('triage names a scope, an owner, and a size, or what it duplicates; an agent triages under a delegation whose policy lists triage', async () => {
+  test('with no triage agent in the space, an agent under a delegation whose policy lists triage sets its scope, owner, and size, or marks what it duplicates, as an edit (VAN-3134)', async () => {
     const { t, ada, carol, bot, agentId } = await seeded();
     for (const [i, title] of ['Export the ledger', 'Ledger export, monthly', 'A refund button'].entries()) await put(t.ctx, carol.principal, { kind: 'REQ', title }, `q${i}`);
     await grantStanding(t.ctx, ada.principal, { agent: agentId, scope: 'payments', policy: ['file'], ends: nextYear });
     expect((await refusal(put(t.ctx, bot, { item: 'REQ-1', labels: { size: 'small' } }, 'x1'))).message).toContain('does not let you triage a request or an item in an inbox alone');
     await revokeStanding(t.ctx, ada.principal, 1);
     await grantStanding(t.ctx, ada.principal, { agent: agentId, scope: 'payments', policy: ['triage', 'ask'], ends: nextYear });
-    expect((await refusal(move(t.ctx, bot, 'REQ-1', { to: 'triaged' }, 't0'))).message).toContain('triage needs label size set first');
+    expect((await refusal(move(t.ctx, bot, 'REQ-1', { to: 'triaged' }, 't0'))).message).toContain('the lifecycle draws no move from new to triaged');
     expect((await put(t.ctx, bot, { item: 'REQ-1', owner: 'me', scope: 'checkout', labels: { size: 'medium' } }, 't1')).line).toBe('saved REQ-1 (labels, scope)');
-    expect((await move(t.ctx, bot, 'REQ-1', { to: 'triaged' }, 't2')).line).toContain('REQ-1 moved new → triaged');
     await link(t.ctx, bot, 'REQ-2', { rel: 'duplicates', target: 'REQ-1' }, 't3');
     expect((await move(t.ctx, bot, 'REQ-2', { to: 'duplicate' }, 't4')).line).toContain('new → duplicate');
     // Unclear, it asks the asker, who hears the question.
@@ -137,8 +136,8 @@ describe('requests', () => {
     expect((await refusal(move(t.ctx, bot, 'REQ-1', { to: 'accepted', note: 'Planned.' }, 't6'))).message).toContain('does not let you file an item alone');
     await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Monthly ledger export' }, 'p1');
     await link(t.ctx, ada.principal, 'PLAN-1', { rel: 'came-from', target: 'REQ-1' }, 'p2');
-    expect((await move(t.ctx, ada.principal, 'REQ-1', { to: 'accepted', note: 'PLAN-1.' }, 'p3')).line).toContain('triaged → accepted');
+    expect((await move(t.ctx, ada.principal, 'REQ-1', { to: 'accepted', note: 'PLAN-1.' }, 'p3')).line).toContain('new → accepted');
     const under = await t.ctx.db.query<{ n: number }>("select count(*)::int as n from item_events e join items i on i.id = e.item_id where i.key like 'REQ-%' and e.under_delegation is not null");
-    expect(under[0]!.n).toBeGreaterThanOrEqual(6);
+    expect(under[0]!.n).toBeGreaterThanOrEqual(5);
   });
 });

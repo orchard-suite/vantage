@@ -176,13 +176,24 @@ const action = {
     .strict()
     .optional()
     .describe('Take a note back, by the people who may edit it: it leaves the notes, the item page, and every count, and its history line stays'),
+  suggest: z
+    .object({
+      move: z.string().describe('The move, by its label or the state it reaches, such as triage'),
+      values: z.record(z.string(), z.string()).optional().describe('A value for each need of the move, by the need\'s name: owner (an email), scope, label:<name>, link:<rel>; a number as its digits'),
+      why: z.record(z.string(), z.string()).optional().describe('One line of why for each value, by the same names'),
+      duplicate: z.string().optional().describe('An item in the same workspace this one looks like a repeat of'),
+      unsure: z.string().optional().describe('For a need you could not fill: what you would need to know'),
+    })
+    .strict()
+    .optional()
+    .describe("Propose the values a move needs, each with why, for a person to accept in one press (guide#the-triage-job). It changes nothing on the item, so any policy allows it; it stands until the item moves"),
   key: z.string().max(200).optional().describe('Set by the door; leave it out'),
 };
 
 export const ITEM = {
   name: 'vantage_item',
   description:
-    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), move it, ask a person a question on it, finish a run on it, hold or release it, watch it, place it in order, delegate it to agents, accept a proposal, measure a goal, say a stale item still holds, tick a criterion of its Done when, make a criterion a part or a part a criterion, split or merge items, start a new plan like one (stamp) or mark one a starter, discard an item made by mistake or restore it, note, edit or retract a note, attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
+    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), move it, ask a person a question on it, finish a run on it, hold or release it, watch it, place it in order, delegate it to agents, accept a proposal, measure a goal, say a stale item still holds, tick a criterion of its Done when, make a criterion a part or a part a criterion, split or merge items, start a new plan like one (stamp) or mark one a starter, discard an item made by mistake or restore it, note, edit or retract a note, suggest the values a move needs, attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
   shape: {
     actions: z
       .array(z.object({ ...action, attach: z.object({ name: z.string(), data: z.string().describe('The file in base64'), contentType: z.string().optional() }).optional() }).strict())

@@ -21,6 +21,7 @@ import { tick, type TickInput } from '../tracking/tick.ts';
 import { reshape, type Piece } from '../tracking/reshape.ts';
 import { markStarter, stamp, type StampInput } from '../tracking/stamp.ts';
 import { editNote, retractNote } from '../tracking/note-fix.ts';
+import { suggest, type SuggestInput } from '../tracking/suggest.ts';
 import type { HandOutInput } from '../tracking/handout.ts';
 import { commandText, runCommand } from '../tracking/command.ts';
 import type { Place } from '../tracking/rank.ts';
@@ -70,6 +71,7 @@ interface Action {
   readonly starter?: boolean | undefined;
   readonly note_edit?: { id: number; text: string } | undefined;
   readonly note_retract?: { id: number; reason?: string | undefined } | undefined;
+  readonly suggest?: SuggestInput | undefined;
   readonly key?: string | undefined;
 }
 
@@ -88,7 +90,7 @@ async function recordRuling(ctx: AppContext, p: Principal, item: string, verb: s
   return { status: 'done', line: `${d.ref} ${decline ? 'declined what waited on it' : 'accepted'}; it is ${d.status}${d.revision ? ', and a revision still waits' : ''} ${ctx.config.PUBLIC_URL}${recordUrl(d.workspace, d.ref)}`, key: '' };
 }
 
-/** Runs one action: exactly one of move, hold, release, watch, place, delegate, measure, discard, restore, holds, tick, promote, demote, split, merge, stamp, starter, note_edit, note_retract, link, unlink, attach, or a note alone. */
+/** Runs one action: exactly one of move, hold, release, watch, place, delegate, measure, discard, restore, holds, tick, promote, demote, split, merge, stamp, starter, note_edit, note_retract, suggest, link, unlink, attach, or a note alone. */
 export async function runAction(ctx: AppContext, p: Principal, a: Action): Promise<WriteAnswer> {
   const key = a.key ?? randomId();
   if (a.command !== undefined) {
@@ -102,7 +104,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   }
   if (!a.item) throw badRequest('an action names its item, or is a command');
   const item = a.item;
-  const verbs = (['move', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'delegate', 'watch', 'accept', 'measure', 'discard', 'restore', 'holds', 'tick', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'watch' || v === 'starter'));
+  const verbs = (['move', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'delegate', 'watch', 'accept', 'measure', 'discard', 'restore', 'holds', 'tick', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'watch' || v === 'starter'));
   if (verbs.length > 1) throw badRequest(`one action does one thing; ${verbs.join(' and ')} go in separate actions`);
   if (a.revision !== undefined && !a.move) throw badRequest('revision goes with a move; to set it alone, the owner puts the item');
   if (a.on !== undefined && !a.move) throw badRequest('on goes with a report-done move: the day the work was done');
@@ -168,6 +170,8 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
       return editNote(ctx, p, a.item, a.note_edit!, key);
     case 'note_retract':
       return retractNote(ctx, p, a.item, a.note_retract!, key);
+    case 'suggest':
+      return suggest(ctx, p, a.item, a.suggest!, key);
     case 'attach': {
       const body = Uint8Array.from(Buffer.from(a.attach!.data, 'base64'));
       return attach(ctx, p, a.item, { name: a.attach!.name, contentType: a.attach!.contentType ?? 'application/octet-stream', body }, key);

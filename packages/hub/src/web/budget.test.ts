@@ -9,7 +9,7 @@ import { SAMPLE_YAML, settleModels, testApp } from '../testing.ts';
 const BUDGETS: Record<string, number> = {
   '/': 25,
   '/w/beacon': 39,
-  '/w/beacon/work/BCN-1': 56,
+  '/w/beacon/work/BCN-1': 57,
   '/w/beacon/beacon-map': 25,
 };
 

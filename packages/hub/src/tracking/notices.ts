@@ -8,9 +8,9 @@
  * person only when the agent asks them to act, by a move that waits on them
  * or a question.
  */
-import { BUILT_IN_ROLES } from '@vantage/model';
+import { BUILT_IN_ROLES, type JobAct } from '@vantage/model';
 import { rootOf, stateOf, type KindDef } from './kinds.ts';
-import { movesOnFirst, personBarred, type Members } from './gate.ts';
+import { jobHere, movesOnFirst, personBarred, type Members } from './gate.ts';
 import { dueOf } from './due.ts';
 import type { EventData, ItemState, Owner } from './state.ts';
 import type { ItemNoticeKind } from './notice-kinds.ts';
@@ -48,6 +48,8 @@ export interface NoticeInput {
   readonly soonDays: number;
   /** The item's workspace turns self approval off (VAN-2031). */
   readonly selfOff?: boolean;
+  /** What the jobs installed and on in the item's space do (VAN-3134). */
+  readonly jobs?: readonly JobAct[];
 }
 
 /** The longest text a notice carries, so a card shows it whole. */
@@ -88,7 +90,7 @@ export function dueNotice(item: Pick<ItemState, 'id' | 'key' | 'title' | 'owner'
 function waitingFor(input: NoticeInput): Map<string, string[]> {
   const { def, after, members, teams } = input;
   const out = new Map<string, string[]>();
-  for (const m of def.moves.filter((x) => x.from === after.state)) {
+  for (const m of def.moves.filter((x) => x.from === after.state && jobHere(x, input))) {
     const who = new Set<string>();
     for (const role of m.who ?? []) {
       if (role === 'owner') ownerPeople(after.owner, teams).forEach((u) => who.add(u));
@@ -116,13 +118,13 @@ function waitingFor(input: NoticeInput): Map<string, string[]> {
  * (VAN-2031), a move on before a move that parks it. Empty when it waits on
  * them for nothing.
  */
-export function waitsOn(def: KindDef, item: ItemState, caller: { readonly userId: string; readonly teamIds: readonly string[] }, members: Members, selfOff?: boolean): string[] {
+export function waitsOn(def: KindDef, item: ItemState, caller: { readonly userId: string; readonly teamIds: readonly string[] }, members: Members, selfOff?: boolean, jobs?: readonly JobAct[]): string[] {
   if (item.class === 'done') return [];
   const mineOwner = item.owner ? (item.owner.kind === 'user' ? item.owner.id === caller.userId : caller.teamIds.includes(item.owner.id)) : false;
   const answers = rootOf(def) === 'request' ? item.askerId === caller.userId : mineOwner || (!item.owner && item.askerId === caller.userId);
   if (stateOf(def, item.state)?.waits) return answers ? ['answer its question'] : [];
   const out: string[] = [];
-  for (const m of movesOnFirst(def, def.moves.filter((x) => x.from === item.state))) {
+  for (const m of movesOnFirst(def, def.moves.filter((x) => x.from === item.state && jobHere(x, { jobs })))) {
     const named = (m.who ?? []).some((role) => {
       if (role === 'owner') return mineOwner;
       if (role === 'asker') return item.askerId === caller.userId;

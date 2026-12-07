@@ -23,7 +23,7 @@ import { KeyChip } from '../kit/marks.tsx';
 import { Ago, AskerLine, DeskGlyph } from './desk-marks.tsx';
 import { ItemFolds, StageBody } from './desk-stage-body.tsx';
 import { AskButton, Effects, EndLine } from './desk-stage-ends.tsx';
-import { NeedFields, NeedLines, ready } from './desk-stage-needs.tsx';
+import { NeedFields, NeedLines, ready, SuggestionLines, suggestedNote, suggestedValues } from './desk-stage-needs.tsx';
 import { Time } from '../kit/time.tsx';
 
 const KEYS: Record<NonNullable<Act['key']>, string> = { a: 'A', d: 'D', n: 'N' };
@@ -154,7 +154,7 @@ function Stage({ s, at, of, onDone }: { readonly s: StageView; readonly at: numb
   const [on, setOn] = useState<ReadonlySet<string>>(() => new Set(all));
   const keys = useRef(new Map<Act, string>());
   const noteRef = useRef<HTMLTextAreaElement>(null);
-  const [vals, setVals] = useState<NeedValues>({});
+  const [vals, setVals] = useState<NeedValues>(() => suggestedValues(s.acts));
   const box = noteLabel(s);
   const look = lookOf(r);
 
@@ -243,10 +243,11 @@ function Stage({ s, at, of, onDone }: { readonly s: StageView; readonly at: numb
       <h2 className="sg-title">{title}</h2>
       {'end' in s ? <EndLine e={s} /> : null}
       <StageBody s={s} ticks={{ on, set: (id, v) => setOn((o) => (v ? new Set([...o, id]) : new Set([...o].filter((x) => x !== id)))) }} />
+      <SuggestionLines acts={s.acts} />
       {box ? (
         <label className="sg-note">
           <span className="sg-nl">{box.label}</span>
-          <textarea ref={noteRef} className="field" rows={3} maxLength={4000} placeholder={box.placeholder} />
+          <textarea ref={noteRef} className="field" rows={3} maxLength={4000} placeholder={box.placeholder} defaultValue={suggestedNote(s.acts)} />
         </label>
       ) : null}
       <NeedFields acts={s.acts} vals={vals} set={(need, v) => setVals((o) => ({ ...o, [need]: v }))} />

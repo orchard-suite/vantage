@@ -7,6 +7,7 @@
  * (VAN-3080). A notice about a due date or a lapse is sent once per person
  * per thing it is about, however often it is found.
  */
+import { jobActsFor } from '../jobs/triage.ts';
 import { scopeNamed } from '../scopes/repo.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -105,7 +106,8 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
       const askedBy = a.data.type === 'moved' && !a.data.question ? (await maybe<{ actor_id: string | null }>(ctx.db, "select actor_id from item_events where item_id = $1 and type = 'moved' and data ? 'question' order by position desc limit 1", [a.after.id]))?.actor_id ?? null : null;
       const scopeName = a.data.type === 'created' && a.after.scope ? (await scopeNamed(ctx.db, a.after.orgId, a.after.scope))?.name : undefined;
       const selfOff = (await selfApprovalOffIn(ctx.db, [a.after.workspaceId])).has(a.after.workspaceId);
-      const notices = noticesOf({ def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', label }, askedBy, mentioned, ...(scopeName ? { scopeName } : {}), today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS, selfOff });
+      const jobs = await jobActsFor(ctx.db, def, a.after.workspaceId);
+      const notices = noticesOf({ def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', label }, askedBy, mentioned, ...(scopeName ? { scopeName } : {}), today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS, selfOff, jobs });
       deliveries.push(...(await sendNotices(ctx, a.after, notices)));
     }
   } catch (err) {

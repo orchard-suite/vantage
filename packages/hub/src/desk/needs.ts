@@ -14,13 +14,21 @@ import type { Ground } from '../tracking/ground.ts';
 import { unmetNeeds, type Members } from '../tracking/gate.ts';
 import { listScopes, workspaceScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
+import { suggestionOn } from '../tracking/suggest.ts';
 
 /** One value the card asks for, named by the need it meets. */
-export type NeedInput =
+export type NeedInput = (
   | { readonly need: string; readonly kind: 'label'; readonly name: string; readonly title: string; readonly type: LabelType; readonly choices?: readonly string[] }
   | { readonly need: 'owner'; readonly kind: 'owner'; readonly title: string; readonly options: readonly Option[] }
   | { readonly need: 'scope'; readonly kind: 'scope'; readonly title: string; readonly options: readonly Option[] }
-  | { readonly need: string; readonly kind: 'link'; readonly rel: string; readonly title: string };
+  | { readonly need: string; readonly kind: 'link'; readonly rel: string; readonly title: string }
+) & { readonly suggested?: Suggested };
+
+/** A value proposed for a need (VANR-391), which the card fills in and its reader may change. */
+export interface Suggested {
+  readonly value: string;
+  readonly why: string;
+}
 
 export interface Option {
   readonly value: string;
@@ -33,6 +41,8 @@ export interface ActNeeds {
   readonly note: boolean;
   /** Needs the card cannot meet, in plain words; while any is here, the act waits. */
   readonly elsewhere: readonly string[];
+  /** Who proposed the values filled in, the item it may repeat, and what it could not tell (VANR-391). */
+  readonly suggestion?: { readonly by: string; readonly duplicate?: string; readonly unsure?: string; /** The note it wrote for the move: its analysis and why it picks it (VAN-3134). */ readonly note?: string };
 }
 
 const ELSEWHERE: Readonly<Record<string, string>> = {
@@ -87,11 +97,16 @@ export async function needsOf(ctx: AppContext, f: Found, to: string, members: Me
   const inputs: NeedInput[] = [];
   const elsewhere: string[] = [];
   let note = false;
+  const g = await suggestionOn(ctx.dbRead, f.item);
+  const mine = g?.to === to ? g : undefined;
   for (const n of unmet) {
     const i = await inputOf(ctx, f, n);
+    const v = mine && typeof i === 'object' ? mine.values[i.need] : undefined;
     if (i === 'note') note = true;
     else if (typeof i === 'string') elsewhere.push(i);
-    else inputs.push(i);
+    else inputs.push(v !== undefined ? { ...i, suggested: { value: String(v), why: mine!.why[i.need] ?? '' } } : i);
   }
-  return { inputs, note, elsewhere };
+  const said = mine?.values['note'];
+  const suggestion = mine ? { by: mine.by, ...(note && typeof said === 'string' ? { note: said } : {}), ...(mine.duplicate ? { duplicate: mine.duplicate } : {}), ...(mine.unsure ? { unsure: mine.unsure } : {}) } : undefined;
+  return { inputs, note, elsewhere, ...(suggestion ? { suggestion } : {}) };
 }

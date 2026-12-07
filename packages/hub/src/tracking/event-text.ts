@@ -14,6 +14,12 @@ import { tookText } from './took.ts';
 /** The first line of a text, short enough for one line of history. */
 const line = (text: string): string => text.split('\n')[0]!.slice(0, 160);
 
+/** A suggestion in one line: each value, then the repeat, then what it could not tell (VANR-391). */
+export function suggestionText(d: { readonly values: Readonly<Record<string, string | number>>; readonly duplicate?: string | undefined; readonly unsure?: string | undefined }): string {
+  const parts = Object.entries(d.values).filter(([need]) => need !== 'note').map(([need, v]) => `${need.replace(/^(label|link):/, '')} ${v}`);
+  return [parts.join(', '), d.duplicate ? `looks like a repeat of ${d.duplicate}` : '', d.unsure ? `unsure: ${d.unsure}` : ''].filter(Boolean).join('; ');
+}
+
 /** A state as a person reads it: its id with spaces for dashes. */
 export const stateWords = (id: string): string => id.replace(/-/g, ' ');
 
@@ -87,6 +93,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `${d.to ? (d.to === NEXT_ROUND ? "wrote to the agent's next try" : 'wrote to the agent') : 'added a note'}: ${line(d.text)}${d.from ? ` (from ${d.from})` : ''}`;
     case 'note-edited':
       return `edited note ${d.note}: ${line(d.text)} (it said: ${line(d.was)})`;
+    case 'suggested':
+      return `suggested for the move to ${stateWords(d.to)}: ${line(suggestionText(d))}`;
     case 'note-retracted':
       return `retracted note ${d.note}${d.reason ? `: ${line(d.reason)}` : ''}`;
     case 'run-started':

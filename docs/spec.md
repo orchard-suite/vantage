@@ -1022,12 +1022,19 @@ export interface IndexTarget {
   them with its move in one batch, and waits until they are set. A need
   no card can meet (a Done when list, an answered unknown) is named with
   the item's page, and its act cannot be pressed, so no button can only
-  fail (VANR-392). A row lands in Approve only when its move is an
-  approval the reader may make. Triage is an agent's job, installed per
-  space: where no triage agent is installed, an item that waits on
-  triage waits on no person's Desk, and no card offers the triage move.
-  A move on leads a card, and a move that parks the item follows. Send
-  back is only a move to an earlier state. Ask opens
+  fail (VANR-392). Where a `suggested` event stands on the item (values
+  proposed for a move's needs, each with one line of why, the item it may
+  repeat, and what it could not tell; it changes nothing and stands until
+  the item moves), the card fills its inputs with them and says who
+  proposed them, so one press sends them (VANR-391). A row lands in
+  Approve only when its move is an approval the reader may make.
+  Triage is an agent's job, installed per space (VAN-3134). A kind that
+  marks its triage moves `job: triage`, as the request does, shows them
+  only where the agent is installed, and a person works its items from
+  the start state otherwise. In a kind that names no job, an item that
+  waits on triage waits on no person's Desk, and no card offers the
+  triage move. A move on leads a card, and a move that parks the item
+  follows. Send back is only a move to an earlier state. Ask opens
   a Sprout conversation on the card's item, seeded with what the card
   shows; it moves nothing and wakes nothing. A note box on an item's page
   says the same before a note is sent. On a phone it is one review card
@@ -3214,7 +3221,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `/request/<space>` (or `/request/<PREFIX>`), the verbs, or a module; triage names its scope,
   owner, and size (a move may need `owner` and `scope`), or what it
   duplicates, asks the asker when it is unclear, and the work it became
-  links `came-from` it. Its lifecycle is new, waiting, triaged,
+  links `came-from` it. Its lifecycle is new, triaging, waiting, triaged,
   accepted, declined, duplicate. A space keeps one kind built on each of
   request, risk, insight, proposal, goal, unknown, and follow-up (VAN-3103): a kind document
   that would add a second is refused, naming the one the space has, and
@@ -3222,6 +3229,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   is triage and accepting one is filing. A module or the estate's
   forwarder may file one through the event door. The program read lists
   a scope's open risks by exposure and its untriaged requests (VAN-3029).
+  Triage is an agent's work (VAN-3134): a triage agent is a workspace
+  job a person installs, never on by default. Where none is installed,
+  nothing of triage shows, and a person accepts, declines, marks a
+  duplicate, or asks straight from new. Where one is, a request goes to
+  it by itself or with one press of Triage, waits in `triaging` on the
+  agent alone, and the agent sets its scope, owner, and size, finds
+  duplicates, asks the asker, fits it to the roadmap, or hands it back
+  with what it needs. A person sees only the decision, as one card with
+  the agent's pick and analysis (VANR-391). Turning the install off or
+  removing it brings its requests back to new.
 - **Goals.** The hub ships `goal`, a kind a workspace builds on. A goal
   has a year or a period, a weight (its owner's review weight, in
   percent, VAN-3108), a category, a

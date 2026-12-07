@@ -165,6 +165,31 @@ describe('the stage', () => {
     expect(actions[1]!['to']).toBe('triaged');
   });
 
+  test("an agent's suggestion is filled in with why, and its act sends it in one press (VANR-391)", async () => {
+    const dup: Act = { label: 'Duplicate', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/REQ-2/move', body: { to: 'duplicate' }, note: 'note', primary: true, needs: { inputs: [{ need: 'link:duplicates', kind: 'link', rel: 'duplicates', title: 'A duplicates link, by key', suggested: { value: 'REQ-1', why: 'Both ask for the same daily feed.' } }], note: false, elsewhere: [], suggestion: { by: 'the triage agent' } } };
+    const moved: StageView = { form: 'move', row: row('item:REQ-2', { lane: 'decide', form: 'move' }), item: item({ key: 'REQ-2' }), moves: ['duplicate'], acts: [dup], end: { where: 'nobody', line: 'No one holds REQ-2.' }, closed: [] };
+    const { sent } = wire({ results: [{ status: 'ok', line: 'linked' }, { status: 'ok', line: 'moved' }] });
+    const { container, getByRole } = drawIn(<DeskView view={desk({}, moved)} />);
+    expect((container.querySelector('.sg-needs input') as HTMLInputElement).value).toBe('REQ-1');
+    expect(container.querySelector('.sg-nwhy')?.textContent).toBe('Both ask for the same daily feed.');
+    expect(container.querySelector('.sg-sug')?.textContent).toBe('the triage agent filled these in. Change any of them, or send it as it is.');
+    fireEvent.click(getByRole('button', { name: /^Duplicate/ }));
+    await settle();
+    expect(JSON.stringify(sent[0]!.body)).toContain('REQ-1');
+  });
+
+  test("an agent's pick for a decision starts the note with its analysis, and one press makes it (VAN-3134)", async () => {
+    const accept: Act = { label: 'Accept', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/REQ-1/move', body: { to: 'accepted' }, note: 'note', primary: true, needs: { inputs: [], note: true, elsewhere: [], suggestion: { by: 'the triage agent', note: 'It widens SHOP-4, the price display.' } } };
+    const moved: StageView = { form: 'move', row: row('item:REQ-1', { lane: 'decide', form: 'move' }), item: item({ key: 'REQ-1' }), moves: ['accept'], acts: [accept], end: { where: 'nobody', line: 'No one holds REQ-1.' }, closed: [] };
+    const { sent } = wire({ results: [{ status: 'ok', line: 'moved' }] });
+    const { container, getByRole } = drawIn(<DeskView view={desk({}, moved)} />);
+    expect(container.querySelector('.sg-sug')?.textContent).toBe('the triage agent picks Accept. Its reasons are in the note.');
+    expect((container.querySelector('.sg-note textarea') as HTMLTextAreaElement).value).toBe('It widens SHOP-4, the price display.');
+    fireEvent.click(getByRole('button', { name: /^Accept/ }));
+    await settle();
+    expect(JSON.stringify(sent[0]!.body)).toContain('It widens SHOP-4, the price display.');
+  });
+
   test('an act that needs what only its page can give says so, and its button cannot be pressed', () => {
     const approve: Act = { label: 'Approve', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/SB-1/move', body: { to: 'ready' }, note: 'note', primary: true, needs: { inputs: [], note: false, elsewhere: ['a Done when list, written on its page'] } };
     const moved: StageView = { form: 'move', row: row('item:SB-1', { lane: 'approve', form: 'move' }), item: item({ key: 'SB-1' }), moves: ['approve'], acts: [approve], end: { where: 'nobody', line: 'No one holds SB-1.' }, closed: [] };

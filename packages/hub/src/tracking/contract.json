@@ -264,6 +264,21 @@
   },
   {
     "method": "post",
+    "path": "/items/:item/suggest",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": [
+      "move",
+      "values",
+      "why",
+      "duplicate",
+      "unsure"
+    ]
+  },
+  {
+    "method": "post",
     "path": "/items/:item/runs",
     "params": [
       "item"

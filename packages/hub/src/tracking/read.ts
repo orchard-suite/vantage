@@ -50,6 +50,7 @@ import { lineupOf } from '../steering/rules.ts';
 import { RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
 import { eventWhat } from './event-text.ts';
 import { turnOf } from './turn.ts';
+import { suggestedOf } from './suggest.ts';
 import { criteriaOf, type Criterion } from './criteria.ts';
 import { feedBound } from './feed.ts';
 
@@ -106,6 +107,8 @@ export interface Card {
   readonly claim?: string;
   /** For an open item: whose move it is now (VAN-3129). */
   readonly turn?: string;
+  /** For an item with a suggestion that stands: the values proposed for a move, in one line (VANR-391). */
+  readonly suggested?: string;
   /** The same run for its page: who works it, the instant the claim ends, and, for a run whose bridge beats (VAN-3080), when it was last heard. */
   readonly working?: Working;
   /** After a run ended unfinished: the agent it is held for, and until when (VAN-3080). */
@@ -258,6 +261,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     ...(await staleOf(ctx, p, item)),
     ...claim,
     ...(turn ? { turn: turn.text } : {}),
+    ...(await suggestedOf(ctx.dbRead, item)),
     ...(await resumeOf(ctx, item)),
     runs: item.runs,
     ...(span ? { span } : {}),

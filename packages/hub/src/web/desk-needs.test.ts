@@ -45,27 +45,25 @@ async function seeded(origin: 'hub' | 'catalog' = 'hub') {
 }
 
 describe('a card that asks for what its act needs', () => {
-  test('a request that waits on triage reaches no Desk, and no card offers triage: no space has the triage agent', async () => {
+  test('a request in a space with no triage agent: no act names triage, and a move that needs a link asks for it and lands in one press (VAN-3134)', async () => {
     const s = await seeded();
-    await s.call('PUT', '/items', { kind: 'REQ', title: 'A price feed for the shop', owner: 'me', labels: { size: 'medium' } });
-    expect((await s.desk('/')).desk.rows.map((r) => r.id)).not.toContain('item:REQ-1');
-    // Moved on by hand, it is a request like any item: its card offers what its line names, each with what it needs.
-    await s.call('POST', '/items/REQ-1/move', { to: 'triaged' });
-    const row = (await s.desk('/')).desk.rows.find((r) => r.id === 'item:REQ-1')!;
+    await s.call('PUT', '/items', { kind: 'REQ', title: 'A price feed for the shop', owner: 'me' });
+    await s.call('PUT', '/items', { kind: 'REQ', title: 'A daily price feed', owner: 'me' });
+    const row = (await s.desk('/')).desk.rows.find((r) => r.id === 'item:REQ-2')!;
+    // Its moves are decisions, never approvals.
     expect(row.lane).toBe('decide');
-    // Its line names the move on, the act the card leads with, never a duplicate or a decline.
-    expect(row.where).toEndWith('your turn: accept');
-    const st = await s.stage('item:REQ-1');
-    expect(st.acts.map((a) => a.label)).toEqual(['Accept', 'Duplicate', 'Decline']);
-    expect(st.acts.flatMap((a) => a.needs?.inputs.map((i) => [i.need, i.kind]) ?? [])).toEqual([['link:duplicates', 'link']]);
-    const duplicate = st.acts[1]!;
-    expect(missingOf(duplicate, {}).inputs).toEqual(['A duplicates link, by key']);
-    await s.call('PUT', '/items', { kind: 'REQ', title: 'A price feed', owner: 'me' });
-    const vals = { 'link:duplicates': 'REQ-2' };
-    expect(missingOf(duplicate, vals)).toEqual({ inputs: [], elsewhere: [] });
-    const r = await s.t.json('/api/v1/items/batch', { method: 'POST', headers: { ...s.browser, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(needsBatch(duplicate, 'REQ-1', '', vals, 'k1')) });
+    const st = await s.stage('item:REQ-2');
+    // Every move the line names is an act on the card, none is triage, and the move on leads.
+    expect(st.acts.map((a) => a.label)).toEqual(['Accept', 'Ask', 'Duplicate', 'Decline']);
+    const dup = st.acts[2]!;
+    expect(dup.needs?.inputs.map((i) => i.need)).toEqual(['link:duplicates']);
+    // Nothing filled in: the act waits and says on what.
+    expect(missingOf(dup, {}).inputs).toEqual(['A duplicates link, by key']);
+    const vals = { 'link:duplicates': 'REQ-1' };
+    expect(missingOf(dup, vals)).toEqual({ inputs: [], elsewhere: [] });
+    const r = await s.t.json('/api/v1/items/batch', { method: 'POST', headers: { ...s.browser, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(needsBatch(dup, 'REQ-2', '', vals, 'k1')) });
     expect((r.body['results'] as { status: string }[]).map((x) => x.status)).not.toContain('refused');
-    expect((await s.card('REQ-1')).state).toBe('duplicate');
+    expect((await s.card('REQ-2')).state).toBe('duplicate');
   });
 
   test("a shaping item its owner asked for, where the lane allows self approval: approve waits on the owner's yes, and a move on is never a send back", async () => {

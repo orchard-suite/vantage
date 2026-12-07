@@ -11,6 +11,8 @@
  * past its install's budget, or the organization's cap, holds back and
  * keeps why. What a fire sends is its own outbox (runner.ts).
  */
+import { itemsWithJob, jobOfState, namesJob, sendToJob } from './triage.ts';
+import { kindById, type KindDef } from '../tracking/kinds.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -109,7 +111,7 @@ async function templateAgents(db: Db, orgId: string, template: string): Promise<
 
 /** One pass over the item events since the bookmark: each install they concern checks once its quiet spell is over. */
 export async function jobPass(ctx: AppContext, orgId: string, now = new Date()): Promise<{ read: number; checks: number }> {
-  const installs = (await liveInstalls(ctx.db, orgId)).filter((i) => i.trigger.on === 'item');
+  const installs = (await liveInstalls(ctx.db, orgId)).filter((i) => i.trigger.on === 'item' || i.trigger.on === 'triage');
   const mark = await maybe<{ position: string }>(ctx.db, 'select position from job_cursors where org_id = $1', [orgId]);
   // The first pass starts at the newest event: an install fires on what happens after it, never on history.
   if (!mark) {
@@ -118,16 +120,22 @@ export async function jobPass(ctx: AppContext, orgId: string, now = new Date()):
   }
   // Up to the oldest write still open: the bookmark never passes an event that has yet to commit (VAN-3120).
   const bound = await feedBound(ctx.db);
-  const events = await ctx.db.query<{ position: string; workspace_id: string; actor_id: string | null; agent_id: string | null; type: string; prefix: string }>(
-    `select e.position, i.workspace_id, e.actor_id, e.agent_id, e.type, k.prefix from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
+  const events = await ctx.db.query<{ position: string; item_id: string; kind_id: string; workspace_id: string; actor_id: string | null; agent_id: string | null; type: string; prefix: string; from: string | null; to: string | null }>(
+    `select e.position, e.item_id, i.kind_id, i.workspace_id, e.actor_id, e.agent_id, e.type, k.prefix, e.data->>'from' as from, e.data->>'to' as to from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
       where e.org_id = $1 and e.position > $2 and e.position <= $3 order by e.position limit ${PASS_BATCH}`,
     [orgId, mark.position, bound],
   );
   let checks = 0;
   if (jobRunner(ctx.config)) {
+    const defs = new Map<string, KindDef | undefined>();
+    const defOf = async (kindId: string): Promise<KindDef | undefined> => {
+      if (!defs.has(kindId)) defs.set(kindId, (await kindById(ctx.db, kindId))?.definition);
+      return defs.get(kindId);
+    };
     for (const i of installs) {
       const own = new Set(await templateAgents(ctx.db, orgId, i.template));
-      const hits = events.filter((e) => e.workspace_id === i.workspaceId && matchesItem(i.trigger, e.type, e.prefix) && !(e.agent_id && own.has(e.agent_id)));
+      const mine = events.filter((e) => e.workspace_id === i.workspaceId && !(e.agent_id && own.has(e.agent_id)));
+      const hits = i.trigger.on === 'triage' ? await triageHits(ctx, orgId, i, mine, defOf) : mine.filter((e) => matchesItem(i.trigger, e.type, e.prefix));
       const people = i.mode === 'workspace' ? (hits.length && isOn(i) ? [null] : []) : [...new Set(hits.map((e) => e.actor_id).filter((u): u is string => !!u && isOn(i, u)))];
       for (const person of people) {
         await queueCheck(ctx.db, orgId, { install: i.id, person, items: true }, `job-check:${i.id}:${person ?? 'workspace'}:items`, new Date(now.getTime() + ITEM_QUIET_MINUTES * 60_000), false);
@@ -139,6 +147,23 @@ export async function jobPass(ctx: AppContext, orgId: string, now = new Date()):
   if (last) await ctx.db.query('update job_cursors set position = greatest(position, $2) where org_id = $1', [orgId, last]);
   if (events.length === PASS_BATCH) await enqueue(ctx.db, { orgId, kind: 'job-pass', payload: {}, dedupeKey: passKey(orgId) });
   return { read: events.length, checks };
+}
+
+/**
+ * What fires the space's triage agent in a pass (VAN-3134): each item moved
+ * into a state that waits on it. When it triages by itself, the hub first
+ * sends it each item filed or answered in the space, so the sending is a
+ * hit too; an item it gave back stays with people.
+ */
+async function triageHits<E extends { item_id: string; kind_id: string; type: string; from: string | null; to: string | null }>(ctx: AppContext, orgId: string, i: Install, events: readonly E[], defOf: (kindId: string) => Promise<KindDef | undefined>): Promise<E[]> {
+  const hits: E[] = [];
+  for (const e of events) {
+    const def = await defOf(e.kind_id);
+    if (!def || !namesJob(def)) continue;
+    if (e.type === 'moved' && e.to && jobOfState(def, e.to) === 'triage') hits.push(e);
+    else if (i.trigger.on === 'triage' && i.trigger.itself && isOn(i) && (e.type === 'created' || (e.type === 'moved' && e.from && def.states.find((s) => s.id === e.from)?.waits)) && (await sendToJob(ctx.db, orgId, e.item_id, 'triage'))) hits.push(e);
+  }
+  return hits;
 }
 
 function matchesItem(t: JobTrigger, type: string, prefix: string): boolean {
@@ -257,6 +282,12 @@ export async function check(ctx: AppContext, payload: Record<string, unknown>, o
       return { install: i.id, person, skipped: `their journal did not change since ${from.toISOString()}` };
     }
     return fireInstall(ctx, i, person, { night: payload['night'], minute: String(payload['schedule'] ?? '') }, `night:${i.id}:${person ?? ''}:${payload['night']}`);
+  }
+  // The triage agent is due while anything in its space waits on it (VAN-3134).
+  if (i.trigger.on === 'triage') {
+    const waiting = await itemsWithJob(ctx.db, i.workspaceId, 'triage');
+    if (!waiting.length) return { install: id, person, skipped: 'nothing in its space waits on it' };
+    return fireInstall(ctx, i, person, { items: waiting.length, first: waiting[0]!.key });
   }
   // A job that reads its feed is due while anything in it is unfinished (VAN-3115).
   const behind = await feedBehind(ctx.db, i, person);
