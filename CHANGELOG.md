@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.33.0](https://github.com/orchard-suite/vantage/compare/v5.32.0...v5.33.0) (2026-12-07)
+
+### Features
+
+* **vantage:** pick sprout's model and level ([d425b9f](https://github.com/orchard-suite/vantage/commit/d425b9fab3f87979a701d342356f45f43cf1b095))
+* **vantage:** secret card and provider notice ([ca1714c](https://github.com/orchard-suite/vantage/commit/ca1714cbdb110d1bfc0db8e7a22e424f4f1ed302))
+
+### Bug Fixes
+
+* **vantage:** leave question digits to the panel ([ba39807](https://github.com/orchard-suite/vantage/commit/ba398072cc7182bfd4fd08b0a03a362df091e202))
+* **vantage:** hold an act that needs a note ([f15f956](https://github.com/orchard-suite/vantage/commit/f15f9564f7eaf28ff19a419c9e4397d339fb336a))
+
 ## [5.32.0](https://github.com/orchard-suite/vantage/compare/v5.31.3...v5.32.0) (2026-12-07)
 
 ### Features
