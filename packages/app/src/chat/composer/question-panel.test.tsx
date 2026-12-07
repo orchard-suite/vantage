@@ -1,4 +1,4 @@
-// upstream: t3code asks.questions@93fe0b6f6c4544437916a8a9c025bf601ca6a4d4
+// upstream: t3code asks.questions@5860bfcc94085d5f1496f85ad251960f8606aa6e
 import { withDom } from '../../testing/dom.ts';
 import { afterEach, expect, jest, test } from 'bun:test';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
@@ -77,6 +77,18 @@ test('a digit picks its choice, unless the focus is in a dialog', () => {
   fireEvent.keyDown(document.body, { key: '2' });
   later(250);
   expect(answers).toEqual([['ask_1', { answers: { 'Which shop?': 'South' } }]]);
+});
+
+test('the panel says how many digits answer it, so the message box leaves them alone, and none once it is folded', () => {
+  jest.useFakeTimers();
+  const answers = mount([shop]);
+  const options = (): string | null => document.querySelector('[data-pending-question]')!.getAttribute('data-pending-user-input-options');
+  expect(options()).toBe('2');
+  fireEvent.click(page().getByTitle('Hide the question and its options'));
+  expect(options()).toBeNull();
+  fireEvent.keyDown(document.body, { key: '1' });
+  later(250);
+  expect(answers).toEqual([]);
 });
 
 test('Enter stays on a question with no answer, and words in the box are an answer of their own', () => {
