@@ -48,6 +48,7 @@ import { kindsIn } from '../tracking/kinds.ts';
 import { workRoutes } from './work-routes.ts';
 import { workTabModel } from './work-model.ts';
 import { floorRoutes } from './floor-routes.ts';
+import { mapRoutes } from './map-page.ts';
 import { flowRoutes } from './flow-routes.ts';
 import { conflictRoutes } from './conflict-routes.ts';
 import { governanceRoutes } from './governance-routes.ts';
@@ -221,6 +222,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.route('/', settingsRoutes(ctx));
   app.route('/', workRoutes(ctx));
   app.route('/', floorRoutes(ctx));
+  app.route('/', mapRoutes(ctx));
   app.route('/', flowRoutes(ctx));
   app.route('/', conflictRoutes(ctx));
   app.route('/', governanceRoutes(ctx));

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { ROADMAP_FIXTURE as DATA } from './fixture.ts';
 import { layoutRoadmap } from './index.ts';
-import { outcomeLanes, outcomePath } from './outcomes.ts';
+import { laneFacts, outcomeLanes, outcomePath } from './outcomes.ts';
 import { roadmapWindow } from './timeline.ts';
 import type { Mark, RoadmapData } from './types.ts';
 
@@ -73,6 +73,18 @@ describe('timeline of outcomes', () => {
     expect(lanes.every((l) => l.item === undefined)).toBe(true);
     const nested = outcomeLanes({ ...DATA, byHorizon: true }, roadmapWindow(DATA).start, 10).map((l) => l.name);
     expect(nested).toEqual(['Early game', 'Late game', 'Not under an outcome']);
+  });
+
+  test('a map far out is a lane per place, its top items as bars, an outcome among them opening; a place with no items still shows its work', () => {
+    const roots = new Set(DATA.items.filter((i) => !i.parent).map((i) => i.key));
+    const map: RoadmapData = { ...DATA, byPlace: true, lanes: [{ id: 'p-cmt', text: 'Camp', work: 9 }, { id: 'p-dry', text: 'Dry dock', work: 2 }], items: DATA.items.map((i) => ({ ...i, lane: 'p-cmt' })) };
+    const lanes = outcomeLanes(map, roadmapWindow(map).start, 10);
+    expect(lanes.map((l) => [l.place, l.name])).toEqual([['p-cmt', 'Camp'], ['p-dry', 'Dry dock']]);
+    expect(lanes[0]!.bars.map((b) => b.item.key).every((k) => roots.has(k))).toBe(true);
+    expect(lanes[0]!.bars.some((b) => b.opens)).toBe(true);
+    expect(lanes[1]!.bars).toEqual([]);
+    expect(laneFacts(lanes[1]!)).toBe('2 open · 0 of 0 done · no forecast yet');
+    expect(laneFacts(lanes[0]!).startsWith('9 open · ')).toBe(true);
   });
 
   test('the scale is set by the bars, not by an outcome that began long ago', () => {

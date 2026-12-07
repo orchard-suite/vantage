@@ -2314,7 +2314,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   for, with a person's agents' work and what waits on them; Everything
   is every program the person belongs to, or under the space's scope,
   top outcomes first and every level once a lane opens. Finished work
-  stays 90 days behind today. A person's map is their own.
+  stays 90 days behind today. A person's map is their own: Map on the
+  rail beside the Desk (`/map`). A space's is its Roadmap line in the
+  Spaces panel (`/w/<space>/map`), above its Boards, which its roadmap
+  kinds leave. Far out a lane is a program, its top outcomes as bars; a
+  lane opens to its outcomes, and an outcome to its path.
 - **A workspace's roadmap.** A workspace with work has its roadmap
   always, with no document to make: its Work tab opens on every kind it
   defines, the top items with their parts, levels joined by `part-of`, the

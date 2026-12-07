@@ -9,7 +9,7 @@
  * load.
  */
 import type { RoadmapLook } from '@vantage/model';
-import { hubSource } from './source.ts';
+import { hubSource, mapSource, type MapOf } from './source.ts';
 import { RoadmapSurface } from './surface.ts';
 
 /** What a mount is of: the kind, what it draws, the filters, and the live stream. */
@@ -22,6 +22,8 @@ export interface RoadmapMountOptions {
   readonly query: Readonly<Record<string, string>>;
   readonly events?: string;
   readonly pick: boolean;
+  /** A space's map in place of a kind's roadmap (VAN-3126); an opened place stays in the address as `lane`. */
+  readonly map?: MapOf;
   /** The session's CSRF token, for a write the surface makes; else the page's meta tag. */
   readonly csrf?: string;
 }
@@ -40,17 +42,22 @@ function mount(el: HTMLElement, o: RoadmapMountOptions): () => void {
   const look = lookOf(o);
   const asked = new URL(location.href).searchParams.get('outcome') ?? undefined;
   const outcome = look === 'path' ? o.toward : asked;
-  const surface = new RoadmapSurface(hubSource('/api/v1', o.kind, { ...o.query }, csrf), {
+  const place = o.map ? (new URL(location.href).searchParams.get('lane') ?? undefined) : undefined;
+  const keep = (name: string, value: string | undefined): void => {
+    const u = new URL(location.href);
+    if (value) u.searchParams.set(name, value);
+    else u.searchParams.delete(name);
+    history.replaceState(history.state, '', u);
+  };
+  const source = o.map ? mapSource('/api/v1', o.map) : hubSource('/api/v1', o.kind, { ...o.query }, csrf);
+  const surface = new RoadmapSurface(source, {
     ...(o.title ? { title: o.title } : {}),
     look,
     ...(outcome ? { outcome } : {}),
     pick: o.pick,
-    onOutcome: (key) => {
-      const u = new URL(location.href);
-      if (key) u.searchParams.set('outcome', key);
-      else u.searchParams.delete('outcome');
-      history.replaceState(history.state, '', u);
-    },
+    onOutcome: (key) => keep('outcome', key),
+    ...(place ? { place } : {}),
+    ...(o.map ? { onPlace: (id: string | undefined) => keep('lane', id) } : {}),
   });
   el.replaceChildren(surface.el);
   void surface.load();

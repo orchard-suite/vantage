@@ -153,6 +153,8 @@ export async function mapOf(ctx: AppContext, p: Principal, slug: string, q: MapQ
     ...data,
     author: false,
     byHorizon: false,
+    // Far out each lane is a place, its top items as bars; an opened lane draws its outcomes.
+    ...(opened ? {} : { byPlace: true }),
     items,
     lanes: shown,
     whose: { kind: person ? 'person' : 'space', space: ws.slug, name: person ? 'you' : ws.name },

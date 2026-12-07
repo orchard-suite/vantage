@@ -8,7 +8,7 @@
  */
 import { RULES } from '../style.ts';
 import { dayNumber, dayText, fit, isOpen, shortDay } from './common.ts';
-import { outcomeLanes, spanOf } from './outcomes.ts';
+import { laneFacts, outcomeLanes, spanOf } from './outcomes.ts';
 import type { Mark, RoadmapData, RoadmapLayout } from './types.ts';
 
 const R = RULES.roadmap;
@@ -33,8 +33,6 @@ export function roadmapWindow(data: RoadmapData): { start: number; end: number }
   return { start, end };
 }
 
-/** Words for when an outcome lands: the day it did, or its 85% day. */
-export const landsWords = (l: { readonly lands?: string; readonly landed: boolean }): string => (l.lands ? `${l.landed ? 'landed' : 'lands'} ${shortDay(l.lands)}` : 'no forecast yet');
 
 export function layoutTimeline(data: RoadmapData): RoadmapLayout {
   const { start, end } = roadmapWindow(data);
@@ -53,7 +51,7 @@ export function layoutTimeline(data: RoadmapData): RoadmapLayout {
     const h = Math.max(TL.laneMin, lane.tracks * TL.row + 2 * TL.lanePad);
     const inset = R.pad + TL.stripe + lane.depth * TL.indent;
     const room = TL.head - TL.stripe - lane.depth * TL.indent - R.gap * 2;
-    const facts = `${lane.done} of ${lane.total} done · ${landsWords(lane)}`;
+    const facts = laneFacts(lane);
     const meterY = y + TL.lanePad + T.head + R.gap + T.small + R.gap;
     marks.push({
       t: 'outcome',

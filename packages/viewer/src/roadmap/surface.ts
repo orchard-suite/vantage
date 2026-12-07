@@ -29,6 +29,10 @@ export interface SurfaceOptions {
   readonly pick?: boolean;
   /** Told when the reader opens an outcome's path or goes back, so a page can keep it in its address. */
   readonly onOutcome?: (key: string | undefined) => void;
+  /** On a map, the place opened to its outcomes (VAN-3126). */
+  readonly place?: string;
+  /** Told when the reader opens a place or goes back to every place. */
+  readonly onPlace?: (id: string | undefined) => void;
 }
 
 function css(): void {
@@ -47,6 +51,8 @@ export class RoadmapSurface {
   private scale: Scale | undefined;
   /** The outcome whose path is open, over the timeline. */
   private outcome: string | undefined;
+  /** On a map, the place opened to its outcomes. */
+  private opened: string | undefined;
   private readonly shelves = new Set<string>();
   private reading = 0;
   private openKey: string | undefined;
@@ -68,6 +74,7 @@ export class RoadmapSurface {
     this.sheet.setAttribute('aria-label', 'Item');
     this.el.append(this.error, this.body, this.sheet);
     this.outcome = opts.look === 'timeline' ? opts.outcome : undefined;
+    this.opened = opts.place;
     this.el.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !this.sheet.hidden) this.closeSheet();
     });
@@ -82,7 +89,7 @@ export class RoadmapSurface {
   async load(): Promise<void> {
     const n = ++this.reading;
     try {
-      const data = await this.source.read();
+      const data = await this.source.read(this.opened);
       if (n !== this.reading) return;
       this.data = data;
       this.error.hidden = true;
@@ -109,9 +116,11 @@ export class RoadmapSurface {
       this.opts.look === 'lanes'
         ? renderLanes({ data, item, shelves: this.shelves, pick: this.opts.pick === true, place: (k, lane, place) => void this.place(k, data.byHorizon ? lane : undefined, place), redraw: () => this.draw() })
         : timeline
-          ? renderTimeline({ data, item, scale: this.scale ?? scaleFor(data), open: (k) => this.follow(k), scales: this.seg('Scale', SCALES, this.scale ?? scaleFor(data), (id) => ((this.scale = id), this.draw())) }, this.body)
+          ? renderTimeline({ data, item, scale: this.scale ?? scaleFor(data), open: (k) => this.follow(k), ...(data.byPlace ? { openPlace: (id: string) => void this.openPlace(id) } : {}), scales: this.seg('Scale', SCALES, this.scale ?? scaleFor(data), (id) => ((this.scale = id), this.draw())) }, this.body)
           : renderPath({ data, item, ...((this.outcome ?? this.opts.outcome) ? { outcome: (this.outcome ?? this.opts.outcome)! } : {}), ...(this.opts.look === 'timeline' ? { back: () => this.follow(undefined) } : {}) });
-    this.body.replaceChildren(content);
+    // An opened place keeps its way back to every place above its outcomes.
+    const lane = this.opened !== undefined && timeline ? data.lanes.find((l) => l.id === this.opened) : undefined;
+    this.body.replaceChildren(...(this.opened !== undefined && timeline ? [this.placeBar(lane?.text ?? this.opened)] : []), content);
     if (!timeline) Object.assign(this.body, { scrollLeft: keep.left, scrollTop: keep.top });
     if (this.openKey) this.item(this.openKey);
   }
@@ -122,6 +131,28 @@ export class RoadmapSurface {
     this.opts.onOutcome?.(key);
     this.body.scrollTo(0, 0);
     this.draw();
+  }
+
+  /** Opens a place of a map to its outcomes, or goes back to every place. */
+  private async openPlace(id: string | undefined): Promise<void> {
+    this.opened = id;
+    this.outcome = undefined;
+    this.scale = undefined;
+    this.opts.onPlace?.(id);
+    this.opts.onOutcome?.(undefined);
+    this.body.scrollTo(0, 0);
+    await this.load();
+  }
+
+  private placeBar(name: string): HTMLElement {
+    const bar = h('div', 'rm-path-head rm-place');
+    const back = h('button', 'rm-back', '← Whole map');
+    back.type = 'button';
+    back.addEventListener('click', () => void this.openPlace(undefined));
+    const title = h('div', 'rm-path-title');
+    title.appendChild(h('b', undefined, name));
+    bar.append(back, title);
+    return bar;
   }
 
   private seg<T extends string>(label: string, options: readonly { readonly id: T; readonly text: string }[], on: T, pick: (id: T) => void): HTMLElement {

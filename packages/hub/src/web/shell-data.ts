@@ -77,7 +77,7 @@ export interface ShellSpace {
   readonly scope?: string;
   readonly program?: string;
   /** Its kinds, by prefix and name, with how many items of each the reader may see, the job a kind does when the space keeps one kind for it (VAN-3103), and `goal` for a kind built on the shipped goal (VAN-3085), which the panel shows as Goals, not as a board. */
-  readonly kinds: readonly { readonly prefix: string; readonly name: string; readonly count: number; readonly job?: BaseKind; readonly goal: boolean; /** Built on the shipped task: a task list (VAN-0007), which create offers first. */ readonly task?: true }[];
+  readonly kinds: readonly { readonly prefix: string; readonly name: string; readonly count: number; readonly job?: BaseKind; readonly goal: boolean; /** Built on the shipped roadmap item: its outcomes draw on the space's Map (VAN-3126), not as a board. */ readonly roadmap?: true; /** Built on the shipped task: a task list (VAN-0007), which create offers first. */ readonly task?: true }[];
   /** Its decision registries, by prefix and name, with how many records each holds and the categories a record is filed under. */
   readonly registries: readonly { readonly prefix: string; readonly name: string; readonly count: number; readonly categories: readonly { readonly digit: number; readonly name: string }[] }[];
   /** The newest published edition of the standard that binds it, by number; absent while none is published. */
@@ -142,7 +142,7 @@ export async function readerScopes(ctx: AppContext, orgId: string, workspaces: r
 }
 
 function spaceOf(w: AccessibleWorkspace, userId: string, kinds: ShellSpace['kinds'], registries: ShellSpace['registries'], standard: number | undefined, held: boolean, jobs: ShellSpace['jobs'], starters: ShellSpace['starters']): ShellSpace {
-  const board = pinnedBoard(w.settings, kinds.filter((k) => !k.goal));
+  const board = pinnedBoard(w.settings, kinds.filter((k) => !k.goal && !k.roadmap));
   return {
     slug: w.slug,
     ...(board ? { board } : {}),
@@ -186,7 +186,7 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: number): Pr
         p.userId,
         kinds.filter((k) => k.workspace_id === w.id).map((k) => {
           const job = jobOf(k.definition);
-          return { prefix: k.prefix, name: k.name, count: counts.items[k.prefix] ?? 0, goal: isGoal(k.definition), ...(job ? { job } : {}), ...(rootOf(k.definition) === 'task' ? { task: true as const } : {}) };
+          return { prefix: k.prefix, name: k.name, count: counts.items[k.prefix] ?? 0, goal: isGoal(k.definition), ...(job ? { job } : {}), ...(rootOf(k.definition) === 'task' ? { task: true as const } : {}), ...(rootOf(k.definition) === 'roadmap-item' ? { roadmap: true as const } : {}) };
         }),
         registries.filter((r) => r.workspaceId === w.id).map((r) => ({ prefix: r.prefix, name: r.name, count: counts.records.get(r.id) ?? 0, categories: r.categories.map((c) => ({ digit: c.digit, name: c.name })) })),
         counts.editions.get(bindingKey(w.scope !== null && ids.has(w.scope) ? w.scope : '', w.program !== null && ids.has(w.program) ? w.program : null)),

@@ -5,9 +5,9 @@ import type { RoadmapData, RoadmapLayout, RoadmapOptions } from './types.ts';
 
 export * from './types.ts';
 export { dayNumber, dayText, finishWords, fit, isLate, isOpen, isQuiet, proofWords, quietFor, shortDay, toneOf } from './common.ts';
-export { hueName, nameOf, OUTCOME_HUES, outcomeLanes, outcomePath, spanOf, type OutcomeBar, type OutcomeLane, type OutcomePath, type PathStop, type Span } from './outcomes.ts';
+export { hueName, laneFacts, landsWords, nameOf, OUTCOME_HUES, outcomeLanes, outcomePath, spanOf, type OutcomeBar, type OutcomeLane, type OutcomePath, type PathStop, type Span } from './outcomes.ts';
 export { layoutPath, stopWords } from './path.ts';
-export { landsWords, roadmapWindow } from './timeline.ts';
+export { roadmapWindow } from './timeline.ts';
 
 /** The path when the reader follows one outcome; else the timeline. A view that still names lanes draws the timeline. */
 export function layoutRoadmap(data: RoadmapData, opts: RoadmapOptions): RoadmapLayout {

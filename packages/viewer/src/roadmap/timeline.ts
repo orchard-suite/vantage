@@ -8,7 +8,7 @@
  * opens its item. The lanes and bars are placed by the same code an export
  * uses, so the page and the picture agree.
  */
-import { dayNumber, dayText, hueName, landsWords, outcomeLanes, roadmapWindow, shortDay, type OutcomeLane, type RoadmapData } from '@vantage/layout/core';
+import { dayNumber, dayText, hueName, laneFacts, outcomeLanes, roadmapWindow, shortDay, type OutcomeLane, type RoadmapData } from '@vantage/layout/core';
 import { h } from '../dom.ts';
 
 export const SCALES = [
@@ -37,6 +37,8 @@ export interface TimelineHost {
   item(key: string): void;
   /** Opens an outcome as its path. */
   open(key: string): void;
+  /** Opens a map's place to its outcomes. */
+  openPlace?(id: string): void;
   /** The scale's switch, set in the corner above the lane names. */
   readonly scales: HTMLElement;
 }
@@ -119,18 +121,23 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
   return grid;
 }
 
-/** A lane's head: its name, its parts done and when it lands, and a meter. An outcome's head opens its path. */
+/** A lane's head: its name, its parts done and when it lands, and a meter. An outcome's head opens its path; a place's opens its outcomes. */
 function head(lane: OutcomeLane, host: TimelineHost): HTMLElement {
-  const el = hued(h(lane.item ? 'button' : 'div', 'rm-tl-head'), lane.hue);
+  const place = lane.place !== undefined && host.openPlace ? lane.place : undefined;
+  const el = hued(h(lane.item || place !== undefined ? 'button' : 'div', 'rm-tl-head'), lane.hue);
   el.style.paddingLeft = `${16 + lane.depth * 14}px`;
   const meter = h('i', 'rm-tl-meter');
   meter.appendChild(h('b')).style.width = `${lane.total ? Math.round((100 * lane.done) / lane.total) : 0}%`;
   // Each fact keeps its words together; a narrow head breaks only between them.
   const facts = h('span');
-  facts.append(h('em', undefined, `${lane.done} of ${lane.total} done`), ' · ', h('em', undefined, landsWords(lane)));
+  for (const [n, f] of laneFacts(lane).split(' · ').entries()) facts.append(...(n ? [' · '] : []), h('em', undefined, f));
   el.append(h('b', undefined, lane.name), facts, meter);
   const item = lane.item;
-  if (item) {
+  if (place !== undefined) {
+    (el as HTMLButtonElement).type = 'button';
+    el.title = `${lane.name}: open its outcomes`;
+    el.addEventListener('click', () => host.openPlace!(place));
+  } else if (item) {
     (el as HTMLButtonElement).type = 'button';
     el.title = `${item.key} ${item.title}: open its path`;
     el.addEventListener('click', () => host.open(item.key));
