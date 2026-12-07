@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.25.1](https://github.com/orchard-suite/vantage/compare/v5.25.0...v5.25.1) (2026-12-07)
+
+### Bug Fixes
+
+* **vantage:** keep the forecast in a worker job ([996d09a](https://github.com/orchard-suite/vantage/commit/996d09a494b86bb66529d063f3752c61339c19b6))
+
 ## [5.25.0](https://github.com/orchard-suite/vantage/compare/v5.24.1...v5.25.0) (2026-12-07)
 
 ### Features
