@@ -1,4 +1,4 @@
-/** A project in one act (VAN-0007): a personal space has a task list from its first day, a task goes in from any page in one line, and New project writes the kinds behind it; nobody meets a kind file. */
+/** A project in one act (VAN-0007): a personal or team space has a task list from its first day (VAN-3133), a task goes in from any page in one line, and New project writes the kinds behind it; nobody meets a kind file. */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { bootOf, pageModel, testApp, type TestApp } from '../testing.ts';
 import { createSpaces, type CreateSpace } from '../web/create-model.ts';
@@ -22,6 +22,7 @@ async function world(env?: Record<string, string>) {
   const work = async () => {
     const jobs = await t.ctx.db.query<{ payload: { workspace: string } }>("select payload from jobs where kind = 'task-list' and state = 'queued'");
     for (const j of jobs) await taskListFor(t.ctx, j.payload.workspace);
+    await t.ctx.db.query("delete from jobs where kind = 'task-list'");
     return jobs.length;
   };
   return { t, ada, own, send, page, work };
@@ -60,6 +61,42 @@ describe('a task list', () => {
 
     // The kind's file stays out of the library.
     expect(await page(`/library?space=${own.slug}`)).not.toContain(`href="/w/${own.slug}/tasks"`);
+  });
+});
+
+describe("a team space's task list", () => {
+  test('a new team space has one from its first day, named for the space, where its members file work', async () => {
+    const { t, ada, send, work } = await world();
+    await work();
+    expect((await send('POST', '/api/v1/workspaces', { name: 'Systems Engineering' }, 'w1')).status).toBe(201);
+    expect(await work()).toBe(1);
+    const kind = (await kindByPrefix(t.ctx.db, ada.principal.orgId, 'SET'))!;
+    const space = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'systems-engineering'"))[0]!.id;
+    expect([kind.name, kind.workspace_id, kind.definition.root]).toEqual(['Tasks', space, 'task']);
+    expect((await send('PUT', '/api/v1/items', { kind: 'SET', title: 'Move the build agents', owner: 'me' }, 'k1')).body['key']).toBe('SET-1');
+  });
+
+  test('a project in a new space brings its own kinds and gets no second list', async () => {
+    const { t, send, work } = await world();
+    await work();
+    expect((await send('POST', '/api/v1/projects', { name: 'Store opening', starter: 'tasks' })).status).toBe(201);
+    expect(await work()).toBe(0);
+    expect((await t.ctx.db.query("select prefix from item_kinds k join workspaces w on w.id = k.workspace_id where w.slug = 'store-opening'")).length).toBe(1);
+  });
+
+  test('spaces made before task lists get one after the migrations; a restricted area and a space with one get none', async () => {
+    const { t, ada, send, work } = await world();
+    await work();
+    expect((await send('POST', '/api/v1/workspaces', { name: 'Harbor' }, 'w1')).status).toBe(201);
+    // The space was made before team spaces got lists: its job never ran, and the space has no owner.
+    await t.ctx.db.query("delete from jobs where kind = 'task-list'");
+    await t.ctx.db.query("update workspaces set owner_user_id = null where slug = 'harbor'");
+    await t.ctx.db.query("insert into workspaces (id, org_id, kind, name, slug, owner_user_id, level, area_of) select 'area1', org_id, 'area', 'Harbor (restricted)', 'harbor-restricted', $1, 'restricted', id from workspaces where slug = 'harbor'", [ada.principal.userId]);
+    expect(await backfillTaskLists(t.ctx.db)).toBe(1);
+    expect(await work()).toBe(1);
+    expect((await kindByPrefix(t.ctx.db, ada.principal.orgId, 'HARBT'))?.name).toBe('Tasks');
+    expect(await backfillTaskLists(t.ctx.db)).toBe(0);
+    expect(await taskListFor(t.ctx, 'area1')).toBeUndefined();
   });
 });
 

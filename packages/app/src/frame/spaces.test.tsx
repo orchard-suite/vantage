@@ -93,6 +93,14 @@ describe('a space with a roadmap in the panel', () => {
     expect(html).not.toContain('kind=HBRR');
   });
 
+  test('a space with no kinds of its own still shows its Roadmap, since its Map reads the work that serves it', () => {
+    const base = testFrame();
+    const harbor = base.shell.spaces['harbor']!;
+    const frame = testFrame({ shell: { ...base.shell, spaces: { ...base.shell.spaces, harbor: { ...harbor, kinds: [] } } } });
+    const c = drawIn(<SpacesPanel frame={frame} open="harbor" node={undefined} onClose={() => undefined} onCreate={() => undefined} />, frame).container;
+    expect(c.querySelector('a[href="/w/harbor/map"]')?.textContent).toContain('Roadmap');
+  });
+
   test('lights while its map is open', () => {
     const frame = testFrame();
     const c = drawIn(<SpacesPanel frame={frame} open="harbor" node="map" onClose={() => undefined} onCreate={() => undefined} />, frame).container;

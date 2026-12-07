@@ -4341,11 +4341,15 @@ A task is a thing a person does, with no shaping and no proof behind it
 and `done`, any move by the kind's authors or the task's owner, with a
 `due` date the hub reads like any due date.
 
-- Every personal space has a task list from its first day, a kind
-  named Tasks the hub writes for it (`ADAT` for a person whose space is
-  `ada`). When your person asks you to note a thing they must do, file it
-  there with a `vantage_write` to its prefix, with `due` when they gave a
-  date. Outline their space to find the prefix.
+- Every personal and team space has a task list from its first day, a
+  kind named Tasks the hub writes for it (VAN-3133): `ADAT` for a person
+  whose space is `ada`, `SET` for a team space named Systems Engineering.
+  Spaces made before get one too; a restricted area keeps none of its
+  own. When your person asks you to note a thing they or their team must
+  do, file it in that space's list with a `vantage_write` to its prefix,
+  with `due` when they gave a date. Outline the space to find the
+  prefix. A project started in a new space brings its own kinds and gets
+  no second list.
 - A space may keep several task lists, one for each project; a task
   list is no front door, so a space is not limited to one.
 - A person starts a project in one act, from the Desk, a space, or
