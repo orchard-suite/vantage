@@ -159,6 +159,19 @@
   that says why, and the history keeps which were open. The item's page
   and the Desk's check show each criterion with what met it; a person who
   writes the workspace ticks or opens one on the page.
+- A line says how it is met (VAN-3128). A line with no mark is met by a
+  commit: the change itself shows it. A line that starts `(live)` is met
+  by a check against a running system: run the check yourself and tick
+  it with `check`. A line that starts `(person)` is met only by a person:
+  the owner, or the one it names (`(person: ada@example.com)`); an agent's
+  tick of it is refused. Mark a line `(person)` only when no check can
+  show it, such as a judgment or a sign-off; each one waits on a person's
+  Desk.
+- The hub finishes an item whose every line is met (VAN-3128). Once every
+  criterion is ticked and a release carries every commit that names it,
+  the hub makes the item's finish move: its report-done move, or the move
+  that asks for an independent check. An item with no Done when is never
+  finished this way.
 - Work changes shape in one act each (VAN-0007), through `vantage_item`:
   - `{"item": "SW-12", "promote": {"criterion": 2}}` makes an open
     criterion a part: a new item under SW-12, the line's words its title,

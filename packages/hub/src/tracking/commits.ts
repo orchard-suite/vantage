@@ -6,7 +6,8 @@
  * the hub makes. Only a key whose prefix is a kind the organization has
  * counts; one of a known kind that no item has is answered as a warning for
  * the connector's run, never guessed. A commit that says an item is done
- * moves it, once, to the state its report done move leads to. The items linked, and what names them as proof or
+ * moves it, once, to the state its report done move leads to. A commit
+ * whose Meets line names a line of the item's Done when ticks it (VAN-3128). The items linked, and what names them as proof or
  * holds them as parts, are worked out again in the same transaction, and
  * the people each move names are told once it commits.
  */
@@ -23,6 +24,8 @@ import { dependents, rework, tellReworked } from './worked.ts';
 import { hasDeliveryPath } from './delivery.ts';
 import { inService } from '../in-service.ts';
 import { itemTransaction, lockItems } from './feed.ts';
+import { criteriaOf, lineHow } from './criteria.ts';
+import type { Db } from '../db/db.ts';
 
 export interface CommitLinks {
   /** One line per link made: the item and the commit. */
@@ -40,7 +43,8 @@ export async function linkCommits(ctx: AppContext, orgId: string, changes: reado
     for (const commit of c.commits) {
       for (const key of commit.work ?? []) {
         const list = wanted.get(key) ?? [];
-        if (!list.some((x) => x.repository === c.repository && x.sha === commit.sha)) list.push({ repository: c.repository, sha: commit.sha, at: commit.at ?? observed, release: commit.release, branches: commit.branches, deployed: commit.deployed });
+        const meets = (commit.meets ?? []).filter((m) => m.startsWith(`${key}#`)).map((m) => Number(m.slice(key.length + 1)));
+        if (!list.some((x) => x.repository === c.repository && x.sha === commit.sha)) list.push({ repository: c.repository, sha: commit.sha, at: commit.at ?? observed, release: commit.release, branches: commit.branches, deployed: commit.deployed, ...(meets.length ? { meets } : {}) });
         wanted.set(key, list);
       }
       for (const key of commit.closes ?? []) closing.add(`${key}|${c.repository}@${commit.sha}`);
@@ -55,7 +59,7 @@ export async function linkCommits(ctx: AppContext, orgId: string, changes: reado
   const unknown = [...wanted].filter(([key]) => !found.has(key)).flatMap(([key, list]) => list.map((c) => `commit ${c.repository}@${c.sha.slice(0, 8)} names ${key}, which no item has`));
   const proofs = new Map([...found].map(([key, id]) => [id, wanted.get(key)!.map((c) => (closing.has(`${key}|${c.repository}@${c.sha}`) ? { ...c, closes: true } : c))]));
   const out = await proveItems(ctx, orgId, proofs);
-  return { ...out, unknown };
+  return { linked: out.linked, moved: out.moved, unknown: [...unknown, ...out.warnings] };
 }
 
 /** A line the hub notes on an item, by its id. */
@@ -71,10 +75,11 @@ export interface HubNote {
  * whatever time it carries. What the new proof moves is worked out again
  * in the same transaction, and the people each move names are told.
  */
-export async function proveItems(ctx: AppContext, orgId: string, proofs: ReadonlyMap<string, readonly CommitProof[]>, notes: readonly HubNote[] = []): Promise<{ linked: string[]; moved: string[] }> {
+export async function proveItems(ctx: AppContext, orgId: string, proofs: ReadonlyMap<string, readonly CommitProof[]>, notes: readonly HubNote[] = []): Promise<{ linked: string[]; moved: string[]; warnings: string[] }> {
   const told: Appended[] = [];
   const out = await itemTransaction(ctx.db, async (tx) => {
     const linked: string[] = [];
+    const warnings: string[] = [];
     const touched: string[] = [];
     const ids = [...new Set([...proofs.keys(), ...notes.map((n) => n.itemId)])];
     await lockItems(tx, ids);
@@ -92,6 +97,12 @@ export async function proveItems(ctx: AppContext, orgId: string, proofs: Readonl
           s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'linked', rel: 'proof', target: commitTarget(c) }, actor: HUB, key: undefined, answer: line, named });
           linked.push(line);
           if (!touched.includes(id)) touched.push(id);
+          // The Done when lines it says it meets are ticked with it as evidence, once, when it is first linked (VAN-3128).
+          if (c.meets?.length) {
+            const ticked = await tickLines(tx, s, c, named, orgId);
+            s = ticked.state;
+            warnings.push(...ticked.warnings);
+          }
           // A commit that says the item is done submits it, once, when it is first linked (VAN-3059).
           const done = c.closes ? kind.definition.moves.find((m) => m.from === s!.state && attests(kind.definition, m)) : undefined;
           if (done) {
@@ -135,8 +146,37 @@ export async function proveItems(ctx: AppContext, orgId: string, proofs: Readonl
       for (const n of notes.filter((x) => x.itemId === id)) s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'noted', text: n.text }, actor: HUB, key: undefined, answer: `noted on ${s.key}`, named });
     }
     const moved = touched.length ? await rework(tx, orgId, [...touched, ...(await dependents(tx, touched))], told) : [];
-    return { linked, moved };
+    return { linked, moved, warnings };
   });
   await tellReworked(ctx, told);
   return out;
+}
+
+/**
+ * Ticks the Done when lines a commit says it meets, with the commit as
+ * evidence (VAN-3128). A line it cannot meet is a warning for the run: a
+ * place the list does not have, or a line marked to be met by a check or
+ * by a person.
+ */
+async function tickLines(tx: Db, s: ItemState, c: CommitProof, named: (x: ItemState) => ReturnType<typeof namedBy>, orgId: string): Promise<{ state: ItemState; warnings: string[] }> {
+  const body = s.bodyId ? ((await maybe<{ text: string }>(tx, 'select text from item_bodies where id = $1', [s.bodyId]))?.text ?? '') : '';
+  const list = criteriaOf(body, s.ticks);
+  const short = `${c.repository}@${c.sha.slice(0, 8)}`;
+  const warnings: string[] = [];
+  let state = s;
+  for (const n of c.meets ?? []) {
+    const line = list[n - 1];
+    if (!line) {
+      warnings.push(`commit ${short} says it meets ${s.key}#${n}, and ${s.key} has ${list.length} line${list.length === 1 ? '' : 's'} in its Done when`);
+      continue;
+    }
+    const how = lineHow(line.text).how;
+    if (how !== 'code') {
+      warnings.push(`commit ${short} says it meets ${s.key}#${n}, a ${how} line: ${how === 'live' ? 'a check against a running system meets it' : 'only a person ticks it'}`);
+      continue;
+    }
+    if (line.tick && 'commit' in line.tick.evidence) continue;
+    state = await append(tx, { orgId, itemId: s.id, before: state, data: { type: 'ticked', text: line.text, evidence: { commit: short } }, actor: HUB, key: undefined, answer: `${s.key} criterion ${n} met by commit ${short}`, named });
+  }
+  return { state, warnings };
 }

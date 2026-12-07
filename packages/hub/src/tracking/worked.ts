@@ -33,7 +33,8 @@ import type { AppContext } from '../context.ts';
 import type { ItemState } from './state.ts';
 import { GRADES, weakest, type Grade } from './grade.ts';
 import { isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, parseCarrierTarget, parseCommitTarget, parseReleaseTarget, parseVerifiedTarget, type CarriedProof, type CommitProof, type ReleaseProof, type VerifiedProof } from './commit-target.ts';
-import { deliverySteps, hasDeliveryPath, stillCarried, type Step } from './delivery.ts';
+import { deliverySteps, finishMove, hasDeliveryPath, stillCarried, type Step } from './delivery.ts';
+import { allMet, criteriaOf } from './criteria.ts';
 import type { EvidenceContext } from './evidence.ts';
 import { parseTicket, ticketState } from './tickets.ts';
 import { itemTransaction, lockItems } from './feed.ts';
@@ -211,6 +212,18 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
     if (!kind || !isWorked(kind.definition)) continue;
     const def = kind.definition;
     const proof = await readProof(tx, s);
+    // Every line of its Done when met and every commit released: the hub says its work is done (VAN-3128).
+    const finish = await metFinish(tx, def, s, proof);
+    if (finish) {
+      const members = await membersOf(tx, orgId, def);
+      const before = s;
+      const done = classOf(def, finish.to) === 'done';
+      const data = { type: 'moved', from: s.state, to: finish.to, class: classOf(def, finish.to)!, note: 'every line of its Done when is met', ...(proof.at ? { proven: proof.at } : {}), submits: { userId: null, agentId: null }, ...(done ? { grade: 'attested' as const } : {}) } as const;
+      s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${finish.to}: every line of its Done when is met`, named: (x) => namedBy(def, x, members) });
+      told.push({ before, after: s, data, actor: HUB });
+      moved.push(s.key);
+      changed.push(s.id);
+    }
     const steps = await stepsFor(tx, orgId, def, s, proof);
     const regrade = steps.length ? undefined : gradeNow(def, s, proof);
     if (!steps.length && !regrade) continue;
@@ -235,6 +248,21 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
     changed.push(s.id);
   }
   return changed;
+}
+
+/**
+ * The finish the hub makes for an item in progress whose every Done when
+ * line is met and whose every commit a release carries (VAN-3128); none for
+ * an item with no Done when, or whose kind draws no finish from where it
+ * stands.
+ */
+async function metFinish(tx: Db, def: KindDef, s: ItemState, proof: Proof): Promise<ReturnType<typeof finishMove>> {
+  if (s.class !== 'in-progress' || !s.bodyId) return undefined;
+  if (!proof.commits.every((c) => proof.releases.some((r) => r.repository === c.repository && r.sha === c.sha))) return undefined;
+  const move = finishMove(def, s.state);
+  if (!move) return undefined;
+  const body = (await maybe<{ text: string }>(tx, 'select text from item_bodies where id = $1', [s.bodyId]))?.text ?? '';
+  return allMet(criteriaOf(body, s.ticks)) ? move : undefined;
 }
 
 /**

@@ -64,6 +64,12 @@ document.
   part is done: the hub moves the item to the state its report-done move
   leads to (`reported`), as your finish call does. A commit never ships
   an item by itself.
+- A commit says which lines of its item's Done when it meets, in a
+  `Meets:` trailer (VAN-3128): `Meets: SW-12#1, SW-12#3`, each line by
+  its place in the list, from 1. The hub ticks each with the commit as
+  its evidence when it first links the commit. A place the list lacks, a
+  `(live)` line, or a `(person)` line is a warning on the run, and stays
+  open. A commit that meets no line says `Meets: none`.
 - A release ships what was reported done. The `git` connector's
   `releases` says how a repository releases: a glob of the tags that are
   releases (`v*` unless it says otherwise), `false` for none, or

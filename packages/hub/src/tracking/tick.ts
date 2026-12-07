@@ -3,13 +3,18 @@
  * names its words and what met it, a commit, a check, or a note. Anyone
  * who writes the item's workspace ticks one, a person on the page or an
  * agent with an item action; a tick approves nothing. `open` takes a tick
- * back, with a note that says why.
+ * back, with a note that says why. A line marked `(person)` is the one
+ * exception (VAN-3128): only the person it names, or the item's owner when
+ * it names no one, ticks it or takes its tick back, and never an agent.
  */
 import type { AppContext } from '../context.ts';
-import type { Principal } from '../auth/principal.ts';
+import { isAgent, type Principal } from '../auth/principal.ts';
+import { personByAddress } from '../auth/people.ts';
+import type { Db } from '../db/db.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { findItem, requireAuthor } from './access.ts';
-import { criteriaOf, criterionText, EVIDENCE_MAX, evidenceText, type Criterion, type TickEvidence } from './criteria.ts';
+import { criteriaOf, criterionText, EVIDENCE_MAX, evidenceText, lineHow, type Criterion, type TickEvidence } from './criteria.ts';
+import { isOwner } from './owner.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { bodyOf } from './read.ts';
 import { NOTE_MAX, type ItemState } from './state.ts';
@@ -46,6 +51,16 @@ function named(list: readonly Criterion[], key: string, which: number | string):
   return c;
 }
 
+/** Refuses a tick of a `(person)` line by anyone but its person (VAN-3128). */
+async function mayTick(db: Db, p: Principal, s: ItemState, c: Criterion): Promise<void> {
+  const how = lineHow(c.text);
+  if (how.how !== 'person') return;
+  const whose = how.who ? `${how.who}'s` : `the owner's`;
+  if (isAgent(p)) throw new HttpError(403, `${s.key} criterion ${c.n} is a person line: only ${how.who ?? 'its owner'} ticks it, never an agent; ask them, and leave it open`);
+  const mine = how.who ? (await personByAddress(db, p.orgId, how.who)) === p.userId : isOwner(s.owner, p);
+  if (!mine) throw new HttpError(403, `${s.key} criterion ${c.n} is ${whose} to tick: ${c.text}`);
+}
+
 const met = (list: readonly Criterion[]): string => {
   const n = list.filter((c) => c.tick).length;
   return n === list.length ? `all ${n} met` : `${n} of ${list.length} met`;
@@ -61,9 +76,10 @@ export async function tick(ctx: AppContext, p: Principal, ref: string, input: Ti
   const evidence = input.open ? undefined : evidenceOf(input);
   const body = await bodyOf(ctx, f.item);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-  return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
+  return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     const c = named(criteriaOf(body, s.ticks), s.key, input.criterion);
+    await mayTick(tx, p, s, c);
     const answer = (events: Pending[], line: string) => ({ events, line, key: s.key, named: (x: ItemState) => namedBy(f.kind.definition, x, members) });
     if (!evidence) {
       if (!c.tick) return answer([], `unchanged: ${s.key} criterion ${c.n} is open`);

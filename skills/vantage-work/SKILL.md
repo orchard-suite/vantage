@@ -96,7 +96,10 @@ tracked before its first change, not after it lands.
    `Fixes SW-12` once your part is done. The repository's commit rules
    may refuse a commit that names none. When the `git` connector reads the
    commit, the hub links it to the item as proof, so a commit a person
-   lands counts as well as yours.
+   lands counts as well as yours. Say which Done when lines the commit
+   meets in a `Meets:` trailer (`Meets: SW-12#1, SW-12#3`), or
+   `Meets: none`: the hub ticks each with the commit, and once every line
+   is met and a release carries the work, it finishes the item for you.
 
 ## On the agentic base
 
@@ -188,7 +191,10 @@ you; these are the ones that differ:
   (`SW-12#criteria`). Tick each as you meet it, with one piece of
   evidence: `{"item": "SW-12", "tick": {"criterion": 2, "commit":
   "abc1234"}}`, or `check`, or `note`. A pass with one still open needs a
-  note that says why.
+  note that says why. A line marked `(live)` needs a check against the
+  running system: run it yourself and tick it with `check`. A line marked
+  `(person)` is a person's alone; you cannot tick it. Write `(person)`
+  only when no check can show the line.
 - A criterion that turns out to be work of its own becomes a part
   (`"promote": {"criterion": 2}`); an item bigger than one sitting is
   split, not worked past (`"split"`); work that is the same as another

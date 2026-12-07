@@ -26,6 +26,8 @@ export interface CommitProof {
   readonly deployed?: readonly { readonly environment: string; readonly at: string }[] | undefined;
   /** It says the item is done: a closing word, or `KEY #done`. */
   readonly closes?: boolean | undefined;
+  /** The places of the item's Done when lines it says it meets, from 1: its Meets line (VAN-3128). */
+  readonly meets?: readonly number[] | undefined;
   /** The pipeline that passed release-damnit verify for it, when it was named as a pipeline (VAN-3070). */
   readonly verified?: { readonly pipeline: string; readonly at: string } | undefined;
 }
