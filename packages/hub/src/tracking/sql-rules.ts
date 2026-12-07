@@ -17,6 +17,9 @@ import { UNREADABLE_TICKET_FACT } from '@vantage/connectors';
 export const TICKET_NOT_CLOSED = `(exists (select 1 from observed_items o where o.source_id = split_part(l.target, ':', 2) and strpos(o.key, ':' || substr(l.target, length(split_part(l.target, ':', 2)) + 9) || '@') > 0)
   or not exists (select 1 from source_runs r where r.source_id = split_part(l.target, ':', 2) and r.status = 'ok' and r.finished_at > coalesce((select max(e.at) from item_events e where e.item_id = l.item_id and e.type = 'linked' and e.data ->> 'rel' = l.rel and e.data ->> 'target' = l.target), now())))`;
 
+/** SQL for whether the catalog run an `item_links` row (aliased `l`) names has not ended, as the hub last read it (ORC-1019). */
+export const RUN_NOT_ENDED = `(l.target like 'run:%' and not exists (select 1 from catalog_runs cr where cr.run_id = split_part(l.target, '#', 2) and cr.ended_at is not null and cr.org_id = (select ri.org_id from item_rows ri where ri.id = l.item_id)))`;
+
 /** SQL for whether the ticket an `item_links` row (aliased `l`) names is one its connector last reported it cannot read. */
 export const TICKET_UNREADABLE = `exists (select 1 from observed_items o where o.source_id = split_part(l.target, ':', 2) and strpos(o.key, ':' || substr(l.target, length(split_part(l.target, ':', 2)) + 9) || '@${UNREADABLE_TICKET_FACT}=') > 0)`;
 

@@ -296,6 +296,8 @@ export type EventData =
   | { readonly type: 'placed'; readonly rank: string | null }
   /** A goal's link up may carry its share of that parent (VAN-3104); linking the same target again with another share changes it. */
   | { readonly type: 'linked'; readonly rel: LinkRel; readonly target: string; readonly share?: number }
+  /** A run in the catalog the item waits on ended (ORC-1019): how, why when not well, and its page. */
+  | { readonly type: 'waited'; readonly target: string; readonly state: string; readonly well: boolean; readonly reason?: string; readonly link?: string }
   | { readonly type: 'unlinked'; readonly rel: LinkRel; readonly target: string }
   /** A piece an item split into (VAN-0007): its source, by id and key, and the links the splitter chose for it. */
   | { readonly type: 'split'; readonly from: string; readonly key: string; readonly links: readonly ItemLink[] }
@@ -521,6 +523,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'noted':
       return { ...s, notes: before.notes + 1 };
     case 'note-edited':
+    case 'waited':
       return s;
     case 'note-retracted':
       return { ...s, notes: Math.max(0, before.notes - 1) };

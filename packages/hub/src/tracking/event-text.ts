@@ -107,6 +107,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return d.rank === null ? 'took it out of the list order' : 'moved it in the list';
     case 'linked':
       return `linked ${relWords(d.rel)}`;
+    case 'waited':
+      return d.well ? `heard that ${d.target} it waits on ended well` : `heard that ${d.target} it waits on ended ${d.state}${d.reason ? `: ${line(d.reason)}` : ''}`;
     case 'unlinked':
       return `removed the link to ${relWords(d.rel)}`;
     case 'split':

@@ -23,6 +23,7 @@ import { prefixTaken, type KindRow } from './kinds.ts';
 import { isRisk } from './risk.ts';
 import { carrierText, commitText, isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, releaseText, verifiedText } from './commit-target.ts';
 import { isTicketTarget, ticketTarget } from './tickets.ts';
+import { isRunTarget, runTarget } from '../catalog/runs.ts';
 import { isInsight, RECORD_TARGET } from '../insights/insight.ts';
 
 /** The relations that name another item: where it came from, what it is part of or waits on, the milestone it works toward, an item it relates to or duplicates, and for a risk, what it threatens. */
@@ -49,6 +50,7 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
     return other.item.id;
   }
   if (isTicketTarget(t)) return ticketTarget(ctx, p, f.item.workspaceId, rel, t);
+  if (isRunTarget(t)) return runTarget(ctx.config, rel, t);
   if (ITEM_RELS.includes(rel)) {
     const other = await findItem(ctx, p, t);
     if (other.item.id === f.item.id) throw badRequest(`${f.item.key} cannot link to itself`);
@@ -113,7 +115,7 @@ export async function linkText(ctx: AppContext, rel: LinkRel, target: string): P
   if (isReleaseTarget(target)) return releaseText(target);
   if (isCarrierTarget(target)) return carrierText(target);
   if (isVerifiedTarget(target)) return verifiedText(target);
-  if (INCIDENT.test(target)) return target;
+  if (INCIDENT.test(target) || isRunTarget(target)) return target;
   const record = RECORD_TARGET.exec(target);
   if (record) return linkText(ctx, 'decision', record[1]!);
   if (target.startsWith('ticket:')) {

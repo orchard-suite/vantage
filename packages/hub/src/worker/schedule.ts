@@ -26,6 +26,7 @@ import { waitingFires } from '../jobs/runner.ts';
 import { untoldOrgs } from '../jobs/ends.ts';
 import { queueReconcile } from '../indexing/reconcile.ts';
 import { keptOrgs } from '../catalog/waits.ts';
+import { waitingOrgs } from '../catalog/runs.ts';
 
 /** How often the net under the broker's outbox runs. */
 const NET_CRON = parseCron('*/5 * * * *');
@@ -94,6 +95,7 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   if (ctx.config.BROKER && cronMatches(NET_CRON, at)) for (const orgId of await waitingOutboxes(ctx.db, at)) await enqueue(ctx.db, { orgId, kind: 'broker', payload: {}, dedupeKey: `broker:${orgId}` });
   // The net under the catalog's event (VAN-5013): what waits on each kept person, read again where no event or act read it lately.
   if (ctx.config.CATALOG_ASK && cronMatches(NET_CRON, at)) for (const orgId of await keptOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'catalog-net', payload: {}, dedupeKey: `catalog-net:${orgId}` });
+  if (ctx.config.CATALOG_ASK && cronMatches(NET_CRON, at)) for (const orgId of await waitingOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'catalog-runs', payload: {}, dedupeKey: `catalog-runs:${orgId}` });
   // A routine on a schedule fires once in its minute (VAN-3054); the net every few minutes reads any item events a pass missed.
   for (const r of await dueRoutines(ctx.db, at)) await enqueue(ctx.db, { orgId: r.orgId, kind: 'routines', payload: { routine: r.id, minute }, scheduleKey: `routine:${r.id}:${minute}` });
   if (cronMatches(NET_CRON, at)) for (const o of await ctx.db.query<{ org_id: string }>("select distinct org_id from routines where ended_at is null and not paused and trigger ->> 'on' <> 'schedule'")) await enqueue(ctx.db, { orgId: o.org_id, kind: 'routines', payload: {}, dedupeKey: `routines:${o.org_id}` });

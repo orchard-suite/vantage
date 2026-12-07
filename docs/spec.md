@@ -3381,6 +3381,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   every five minutes as the net. A row the net finds that no event named
   is logged as a missed event (`catalog.waits.missed`). An act reads the
   record live before it runs.
+  An item may wait on a run in the catalog (ORC-1019): a `waits-on` link
+  to `run:<catalog>#<id>`, and only that relation. It is blocked until
+  the run ends. The hub reads the run as the person who linked it when
+  the link is made, when the catalog's `orrery.runs.ended` event names
+  it, and every five minutes as the net; an end the net finds first is
+  logged as a missed event (`catalog.run.missed`). Each end appends one
+  `waited` event to every open item that waits on the run, which the
+  broker carries; an end that is not well adds a note naming the
+  item's owner with the reason. An Inbox row of the run's approval names
+  the items it frees, and a question whose words link a catalog run is
+  refused.
   The stage draws the acts that ask nothing or one line of words; the rest open in the owning system. An agent reads the
   same as `vantage_outline @me`, and HTTP as `GET /items?list=mine`
   (the records under `waiting.records`, the other systems' approvals

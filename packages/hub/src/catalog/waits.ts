@@ -16,6 +16,7 @@ import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { askCatalog, type Approval, type Elsewhere } from './ask.ts';
 import { catalogAsk } from './setting.ts';
+import { itemsWaitingOn, runIdOfPage } from './runs.ts';
 
 /** The catalog's event that what waits on some people changed; its data names them by address. */
 export const WAITS_EVENT = 'orrery.approvals.changed';
@@ -54,8 +55,11 @@ export async function waitingElsewhere(ctx: AppContext, p: Principal): Promise<E
     await queueRead(ctx.db, p.orgId, p.userId, 'first');
     return { blueprint: null, rows: [], total: 0, error: NOT_READ };
   }
+  // Each row of a run an item waits on names that item, read now: the wait is the hub's, never the catalog's.
+  const waiting = await itemsWaitingOn(ctx.db, p.orgId, kept.rows.map((r) => runIdOfPage(r.url)).filter((x): x is string => !!x));
+  const rows = waiting.size ? kept.rows.map((r) => { const frees = waiting.get(runIdOfPage(r.url) ?? ''); return frees ? { ...r, frees } : r; }) : kept.rows;
   // A failed read keeps the rows of the read before it; only with none to show does the page say why.
-  return { blueprint: kept.blueprint, rows: kept.rows, total: kept.total, ...(kept.error && !kept.rows.length ? { error: kept.error } : {}) };
+  return { blueprint: kept.blueprint, rows, total: kept.total, ...(kept.error && !kept.rows.length ? { error: kept.error } : {}) };
 }
 
 /** One approval that waits on the reader, as last read: the pane draws it from the copy. */

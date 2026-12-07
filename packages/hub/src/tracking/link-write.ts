@@ -16,6 +16,7 @@ import { membersOf, namedBy } from './gate.ts';
 import { isGoal } from './goal.ts';
 import type { KindRow } from './kinds.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
+import { isRunTarget, queueRunRead, runIdOf } from '../catalog/runs.ts';
 
 /** Links an item to another item, a box, a view, or a decision record; `remove` takes the link away. */
 export async function link(ctx: AppContext, p: Principal, ref: string, input: { rel: string; target: string; remove?: boolean | undefined; share?: number | undefined }, key: string | undefined): Promise<WriteAnswer> {
@@ -38,7 +39,7 @@ export async function link(ctx: AppContext, p: Principal, ref: string, input: { 
   if (share !== undefined && (input.remove || !goalUp)) throw badRequest('a share belongs only on a goal linked part-of a goal: its share of that parent, 0 to 100 (VAN-3104)');
   if (share !== undefined && !(Number.isFinite(share) && share >= 0 && share <= 100)) throw badRequest(`a share is a number from 0 to 100; got ${share}`);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-  return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
+  const answer = await commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
     const s = before!;
     const has = s.links.some((l) => l.rel === rel && l.target === target);
     const named = (x: ItemState): ReturnType<typeof namedBy> => namedBy(f.kind.definition, x, members);
@@ -54,6 +55,10 @@ export async function link(ctx: AppContext, p: Principal, ref: string, input: { 
     events.push({ id: s.id, data: { type: 'linked', rel, target, ...(share !== undefined ? { share } : {}) } });
     return { events, line: `${s.key} ${rel} ${input.target}${shareText}`, key: s.key, named };
   });
+  // A run waited on is read at once, so the card says where it stands and who decides it (ORC-1019).
+  const run = !input.remove && target && isRunTarget(target) ? runIdOf(target) : undefined;
+  if (run) await queueRunRead(ctx.db, p.orgId, run, 'linked');
+  return answer;
 }
 
 /** The goal kind of a kept item id, or undefined when it names no goal. */

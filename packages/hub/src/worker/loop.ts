@@ -44,6 +44,7 @@ import { PASS_SECONDS, runsPass } from '../tracking/liveness.ts';
 import { deliverOutbox } from '../events/outbox.ts';
 import { pushCatalog } from '../catalog/push.ts';
 import { readCause, readWaits, waitsNet } from '../catalog/waits.ts';
+import { readRun, runCause, runsNet } from '../catalog/runs.ts';
 import { runIndex } from '../indexing/feed.ts';
 import { reconcileIndex } from '../indexing/reconcile.ts';
 import { backfillTaskLists, taskListFor } from '../tracking/projects.ts';
@@ -151,6 +152,9 @@ export function createWorker(ctx: AppContext): Worker {
     // What waits on a person in other systems, kept (VAN-5013): one person's read, or the net over every kept person.
     if (job.kind === 'catalog-read') return readWaits(ctx, job.org_id, String(job.payload['user']), readCause(job.payload['cause']));
     if (job.kind === 'catalog-net') return waitsNet(ctx, job.org_id);
+    // A run in the catalog that items wait on (ORC-1019): one run's read, or the net over every run not yet ended.
+    if (job.kind === 'catalog-run') return readRun(ctx, job.org_id, String(job.payload['run']), runCause(job.payload['cause']));
+    if (job.kind === 'catalog-runs') return runsNet(ctx, job.org_id);
     // The organization's forecast, kept so no request computes it (VAN-3030).
     if (job.kind === 'forecast') return keepForecast(ctx.db, job.org_id);
     if (job.kind === 'index') return runIndex(ctx, job.org_id);
