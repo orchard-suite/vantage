@@ -235,6 +235,13 @@ export async function covering(db: Db, agentId: string, at: Reached, today = day
   return rows.map(fromRow);
 }
 
+/** Whether any delegation in force gives some agent the item, over its kind or its scope: what lets a background run approve its plan (VAN-3135). */
+export async function anyCovering(db: Db, at: Reached, today = dayOf()): Promise<boolean> {
+  const scope = at.scope ?? (await maybe<{ scope: string | null }>(db, 'select scope from workspaces where id = $1', [at.workspaceId]))?.scope ?? null;
+  const above = scope ? (await lineage(db, at.orgId, scope)).map((s) => s.id) : [];
+  return !!(await maybe(db, 'select 1 as x from standing_delegations where org_id = $1 and revoked_at is null and ends >= $2::date and (kind_id = $3 or scope = any($4::text[])) limit 1', [at.orgId, today, at.kindId, above]));
+}
+
 /**
  * The condition a list of items (aliased `i`) adds to hold the items a
  * delegation in force gives this agent. `org`, `agent`, and `day` are the

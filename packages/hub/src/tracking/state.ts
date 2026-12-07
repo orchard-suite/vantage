@@ -10,6 +10,7 @@ import { rechecked, type Footing, type Judged, type Pin } from './footing.ts';
 import { ticked, type TickEvidence, type Tick } from './criteria.ts';
 import type { ActorKind } from './store.ts';
 
+/** The key an agent's claim adds to who worked an item, beside its person, so a second agent's check is by identity (VAN-3135). */ export const agentWorker = (agentId: string): string => `agent:${agentId}`;
 export const LINK_RELS = ['came-from', 'part-of', 'waits-on', 'toward', 'relates', 'duplicates', 'threatens', 'became', 'box', 'view', 'decision', 'proof', 'adds', 'changes', 'retires'] as const;
 export type LinkRel = (typeof LINK_RELS)[number];
 
@@ -53,7 +54,7 @@ export interface ItemState {
   readonly live: LiveRun | null;
   /** The scope it serves, from the scope tree; null serves its workspace's. */
   readonly scope: string | null;
-  /** Everyone who held or claimed it, in the order they first did; a review is never theirs. */
+  /** Everyone who held or claimed it, in the order they first did, and each agent that claimed it as `agent:<id>`; a review is never theirs. */
   readonly workedBy: readonly string[];
   /** The state each of them first held or claimed it in (VAN-3071): a checker who takes it at the review is not one who worked it. Empty for an item whose holds came before this was kept. */
   readonly workedIn: Readonly<Record<string, string>>;
@@ -448,8 +449,9 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
   }
   if (!before) throw new Error(`event ${e.id} comes before item ${e.itemId} was created`);
   const s = { ...before, position: e.position, events: before.events + 1, updatedAt: e.at };
-  const worked = (userId: string): readonly string[] => (before.workedBy.includes(userId) ? before.workedBy : [...before.workedBy, userId]);
-  const workedIn = (userId: string): Readonly<Record<string, string>> => (before.workedBy.includes(userId) ? before.workedIn : { ...before.workedIn, [userId]: before.state });
+  const keysOf = (userId: string, agentId?: string | null): string[] => [userId, ...(agentId ? [agentWorker(agentId)] : [])];
+  const worked = (userId: string, agentId?: string | null): readonly string[] => [...before.workedBy, ...keysOf(userId, agentId).filter((k) => !before.workedBy.includes(k))];
+  const workedIn = (userId: string, agentId?: string | null): Readonly<Record<string, string>> => ({ ...Object.fromEntries(keysOf(userId, agentId).filter((k) => !before.workedBy.includes(k)).map((k) => [k, before.state])), ...before.workedIn });
   switch (d.type) {
     case 'changed': {
       const labels: Record<string, LabelValue> = { ...before.labels };
@@ -511,7 +513,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'unwatched':
       return { ...s, watchers: before.watchers.filter((w) => w !== d.userId) };
     case 'claimed':
-      return { ...s, holders: before.holders.includes(d.userId) ? before.holders : [...before.holders, d.userId], workedBy: worked(d.userId), workedIn: workedIn(d.userId), claim: { userId: d.userId, agentId: d.agentId ?? null, run: d.run ?? `user:${d.userId}`, until: d.until }, resume: null };
+      return { ...s, holders: before.holders.includes(d.userId) ? before.holders : [...before.holders, d.userId], workedBy: worked(d.userId, d.agentId), workedIn: workedIn(d.userId, d.agentId), claim: { userId: d.userId, agentId: d.agentId ?? null, run: d.run ?? `user:${d.userId}`, until: d.until }, resume: null };
     case 'renewed':
       return { ...s, claim: before.claim ? { ...before.claim, until: d.until } : null };
     case 'ran':

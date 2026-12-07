@@ -13,7 +13,7 @@ import { maybe } from '../db/db.ts';
 import { agentLabels } from '../auth/agents.ts';
 import type { Found } from '../tracking/access.ts';
 import { classOf, stateOf, type KindDef } from '../tracking/kinds.ts';
-import { checkMove, mayMake, type Caller, type Members } from '../tracking/gate.ts';
+import { checkMove, mayMake, shapedMoves, type Caller, type Members } from '../tracking/gate.ts';
 import type { Ground } from '../tracking/ground.ts';
 import { working, type ItemState, type ReleaseHow } from '../tracking/state.ts';
 import { liveRoutines, type Routine } from '../tracking/routine.ts';
@@ -161,7 +161,7 @@ export async function outcomeOf(ctx: AppContext, f: Found, e: ActEffect, what: '
  */
 export function closedMoves(def: KindDef, item: ItemState, caller: Caller, members: Members, ground: Ground): Closed[] {
   const out: Closed[] = [];
-  for (const m of def.moves.filter((x) => x.from === item.state)) {
+  for (const m of shapedMoves(def, caller).filter((x) => x.from === item.state)) {
     if (!mayMake({ ...m, approval: false }, item, caller, members)) continue;
     const gate = checkMove(def, item, m.to, caller, members, { note: 'a note', ground });
     if (!gate.ok) out.push({ label: m.label ?? `to ${m.to}`, why: gate.reason });

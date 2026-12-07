@@ -35,6 +35,8 @@ import { tokensModel } from './settings-tokens.ts';
 import { jobsPage } from './jobs.ts';
 import { ownedTeamSpaces, sendSettings } from './settings-send.ts';
 import { jobsData } from './jobs-data.ts';
+import { jobActsIn } from '../jobs/triage.ts';
+import { levelsOf, spaceSteps } from '../tracking/steps.ts';
 import { spaceSections, spaceSettingsModel } from './space-settings.ts';
 
 /** The workspace tabs whose content is a space's settings now, and the section each one opens. */
@@ -117,7 +119,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
     const author = workspace.granted === 'author';
     const kinds = await kindsIn(ctx.dbRead, p.orgId, [workspace.id]);
     const owner = isWorkspaceOwner(p, workspace);
-    const [workspaces, sources, publications, members, invites, activity, setup, authority, source, scope, program, ownerPerson, scopes] = await Promise.all([
+    const [workspaces, sources, publications, members, invites, activity, setup, authority, source, scope, program, ownerPerson, scopes, jobs] = await Promise.all([
       memberWorkspaces(ctx.db, p),
       workspaceSources(ctx, workspace),
       workspacePublications(ctx.db, workspace),
@@ -131,6 +133,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
       workspaceScope(ctx, p.orgId, workspace.program),
       workspace.owner_user_id ? maybe<{ name: string; email: string | null }>(ctx.dbRead, 'select coalesce(display_name, email, subject) as name, email from users where id = $1', [workspace.owner_user_id]) : Promise.resolve(undefined),
       owner ? scopesState(ctx, p).then((s) => s.scopes.map((x) => ({ id: x.id, name: x.name, kind: x.kind }))) : Promise.resolve([]),
+      jobActsIn(ctx.dbRead, [workspace.id]),
     ]);
     ctx.log.debug('settings.space', { userId: p.userId, workspace: workspace.slug, owner });
     const view = spaceSettingsModel({
@@ -146,6 +149,8 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
       source,
       scopes,
       guestLinks: ctx.config.GUEST_LINKS,
+      triage: (jobs.get(workspace.id) ?? []).includes('triage'),
+      levels: levelsOf(undefined, spaceSteps(workspace.settings)),
       ...(ownerPerson ? { ownerPerson } : {}),
       ...(members ? { members } : {}),
       ...(invites ? { invites } : {}),

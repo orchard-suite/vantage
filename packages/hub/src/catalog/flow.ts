@@ -19,7 +19,9 @@ const who = (m: LifecycleMove): string => (m.who ?? ['author']).join(' or ');
 function moveLine(m: LifecycleMove, text: (id: string) => string): string {
   const needs = m.needs?.length ? `, needs ${m.needs.join(', ')}` : '';
   const kind = m.approval ? `, an approval${m.self_approve === false ? ', self approval off' : ''}` : m.people === true ? ', people only' : m.people ? `, people only where ${Object.entries(m.people).map(([l, v]) => `${l} is ${v.join(' or ')}`).join(', or ')}` : m.independent ? ', by someone other than the worker' : '';
-  return `- ${text(m.from)} to ${text(m.to)}${m.label ? ` (${m.label})` : ''}: ${who(m)}${kind}${needs}`;
+  // A step's move: who makes it follows the level its space and kind set (VAN-3135).
+  const step = m.step ? `, the ${m.step} step: its space sets who makes it` : '';
+  return `- ${text(m.from)} to ${text(m.to)}${m.label ? ` (${m.label})` : ''}: ${who(m)}${kind}${step}${needs}`;
 }
 
 /** The flow of a kind with these states and moves. */

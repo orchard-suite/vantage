@@ -1,9 +1,9 @@
-/** A project in one act (VAN-0007): a personal or team space has a task list from its first day (VAN-3133), a task goes in from any page in one line, and New project writes the kinds behind it; nobody meets a kind file. */
+/** A project in one act (VAN-0007): a personal or team space has a task list and a work list from its first day (VAN-3133, VAN-3135), a task goes in from any page in one line, and New project writes the kinds behind it; nobody meets a kind file. */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { bootOf, pageModel, testApp, type TestApp } from '../testing.ts';
 import { createSpaces, type CreateSpace } from '../web/create-model.ts';
 import { PROJECT_STARTERS } from './project-starters.ts';
-import { backfillTaskLists, stemOf, taskListFor } from './projects.ts';
+import { backfillLists, listsFor, stemOf } from './projects.ts';
 import { kindByPrefix } from './kinds.ts';
 
 const opened: TestApp[] = [];
@@ -18,11 +18,11 @@ async function world(env?: Record<string, string>) {
   const own = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { id: string; slug: string; kind: string }[]).find((w) => w.kind === 'personal')!;
   const send = (method: string, path: string, body: unknown, key?: string) => t.json(path, { method, headers: { ...ada.headers, ...(key ? { 'idempotency-key': key } : {}) }, body: JSON.stringify(body) });
   const page = async (path: string) => (await t.app.request(path, { headers: ada.headers })).text();
-  /** The worker's task-list jobs, run as the worker runs them. */
+  /** The worker's space-lists jobs, run as the worker runs them. */
   const work = async () => {
-    const jobs = await t.ctx.db.query<{ payload: { workspace: string } }>("select payload from jobs where kind = 'task-list' and state = 'queued'");
-    for (const j of jobs) await taskListFor(t.ctx, j.payload.workspace);
-    await t.ctx.db.query("delete from jobs where kind = 'task-list'");
+    const jobs = await t.ctx.db.query<{ payload: { workspace: string } }>("select payload from jobs where kind = 'space-lists' and state = 'queued'");
+    for (const j of jobs) await listsFor(t.ctx, j.payload.workspace);
+    await t.ctx.db.query("delete from jobs where kind = 'space-lists'");
     return jobs.length;
   };
   return { t, ada, own, send, page, work };
@@ -48,9 +48,13 @@ describe('a task list', () => {
     expect(bootOf(await page('/')).page.view.kind).toBe('welcome');
     const kind = (await kindByPrefix(t.ctx.db, ada.principal.orgId, 'ADAT'))!;
     expect([kind.name, kind.workspace_id, kind.definition.root]).toEqual(['Tasks', own.id, 'task']);
+    // Beside it, a work list on the agentic base, whose check is its proof (VAN-3135).
+    const listed = (await kindByPrefix(t.ctx.db, ada.principal.orgId, 'ADAW'))!;
+    expect([listed.name, listed.workspace_id, listed.definition.base]).toEqual(['Work', own.id, 'agentic-work']);
+    expect(listed.definition.moves.find((m) => m.from === 'verifying' && m.to === 'shipping')?.step).toBe('check');
     // A second pass, or the backfill after a migration, makes nothing more.
-    expect(await taskListFor(t.ctx, own.id)).toBeUndefined();
-    expect(await backfillTaskLists(t.ctx)).toBe(0);
+    expect(await listsFor(t.ctx, own.id)).toEqual([]);
+    expect(await backfillLists(t.ctx)).toBe(0);
 
     // Any page's create dialog offers the task list first; its one line is this write.
     const offered = createData(await page('/')).spaces.find((s) => s.slug === own.slug)!;
@@ -84,18 +88,19 @@ describe("a team space's task list", () => {
     expect((await t.ctx.db.query("select prefix from item_kinds k join workspaces w on w.id = k.workspace_id where w.slug = 'store-opening'")).length).toBe(1);
   });
 
-  test('spaces made before task lists get one when the worker starts; a restricted area and a space with one get none', async () => {
+  test('spaces made before the lists get each they lack when the worker starts; a restricted area and a space with both get none', async () => {
     const { t, ada, send, work } = await world();
     await work();
     expect((await send('POST', '/api/v1/workspaces', { name: 'Harbor' }, 'w1')).status).toBe(201);
     // The space was made before team spaces got lists: its job never ran, and the space has no owner.
-    await t.ctx.db.query("delete from jobs where kind = 'task-list'");
+    await t.ctx.db.query("delete from jobs where kind = 'space-lists'");
     await t.ctx.db.query("update workspaces set owner_user_id = null where slug = 'harbor'");
     await t.ctx.db.query("insert into workspaces (id, org_id, kind, name, slug, owner_user_id, level, area_of) select 'area1', org_id, 'area', 'Harbor (restricted)', 'harbor-restricted', $1, 'restricted', id from workspaces where slug = 'harbor'", [ada.principal.userId]);
-    expect(await backfillTaskLists(t.ctx)).toBe(1);
+    expect(await backfillLists(t.ctx)).toBe(2);
     expect((await kindByPrefix(t.ctx.db, ada.principal.orgId, 'HARBT'))?.name).toBe('Tasks');
-    expect(await backfillTaskLists(t.ctx)).toBe(0);
-    expect(await taskListFor(t.ctx, 'area1')).toBeUndefined();
+    expect((await kindByPrefix(t.ctx.db, ada.principal.orgId, 'HARBW'))?.name).toBe('Work');
+    expect(await backfillLists(t.ctx)).toBe(0);
+    expect(await listsFor(t.ctx, 'area1')).toEqual([]);
   });
 });
 

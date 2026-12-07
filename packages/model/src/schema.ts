@@ -9,6 +9,7 @@
 import { DeckStyleSchema } from './schema-style.ts';
 import { ArtifactSchema, DocsSchema, EvidenceSchema } from './schema-docs.ts';
 import { z } from 'zod';
+import { JOB_ACTS, STEPS, StepLevelsSchema } from './schema-steps.ts';
 import { AnnotationSchema, FactSchema, FrameSchema, HighlightSchema, MatrixSchema, PanelSchema, PathSchema, PinsSchema, SizeSchema } from './schema-story.ts';
 import { ObserveSchema } from './schema-observe.ts';
 import { NodeOpenItemSchema } from './schema-open.ts';
@@ -368,9 +369,6 @@ export type StateClass = (typeof STATE_CLASSES)[number];
 export const BUILT_IN_ROLES: readonly string[] = ['author', 'holder', 'asker', 'owner', 'proof', 'job'];
 
 /** What a job installed in a space does, which a lifecycle state or move may name (VAN-3134). */
-export const JOB_ACTS = ['triage'] as const;
-export type JobAct = (typeof JOB_ACTS)[number];
-
 /**
  * The kinds of evidence a lifecycle state may name (VAN-3059). Each is one
  * key on an evidence entry, whose value says which one of its kind: a branch
@@ -416,7 +414,7 @@ export const LifecycleStateSchema = z
   .strict();
 
 /** One need a move names, or several joined by `|`, any one of which meets it. */
-const NEED_ATOM = '(note|revision|owner|scope|criteria|answered|label:[a-z][a-z0-9_]*|link:[a-z][a-z-]*)';
+const NEED_ATOM = '(note|revision|owner|scope|criteria|ticked|answered|label:[a-z][a-z0-9_]*|link:[a-z][a-z-]*)';
 const NEED = new RegExp(`^${NEED_ATOM}(\\|${NEED_ATOM})*$`);
 
 export const LifecycleMoveSchema = z
@@ -425,12 +423,13 @@ export const LifecycleMoveSchema = z
     to: z.string(),
     label: text.optional().describe('The move as people say it: approve, send back'),
     who: z.array(z.string()).optional().describe('Who may make it: author (anyone who writes the workspace), holder, asker, owner (the person or team that answers for the item), proof (the hub, when the item\'s proof says so), job (the agent of a job installed in the item\'s space), or a role the kind names. Default author'),
-    needs: z.array(z.string().regex(NEED, 'note, revision, owner, scope, criteria, answered, label:<name>, or link:<rel>, or several joined by |')).optional().describe('What the move needs: a note, a content revision to pin, an owner or a scope named on the item, a Done when list (criteria), every unknown it waits on answered or dropped (answered), a label that must be set, or a link the item must have; needs joined by | ask for any one of them (note|link:decision)'),
+    needs: z.array(z.string().regex(NEED, 'note, revision, owner, scope, criteria, ticked, answered, label:<name>, or link:<rel>, or several joined by |')).optional().describe('What the move needs: a note, a content revision to pin, an owner or a scope named on the item, a Done when list (criteria), every line of it ticked with its evidence or marked (person) (ticked, VAN-3135), every unknown it waits on answered or dropped (answered), a label that must be set, or a link the item must have; needs joined by | ask for any one of them (note|link:decision)'),
     approval: z.boolean().optional().describe('An approval (VAN-2031): never made by a job or a background run; a person makes it on their own submission and their agents\', and an agent in their session for them, unless self_approve is false or the workspace turns self approval off'),
     self_approve: z.boolean().optional().describe('On an approval or an independent review: false keeps a person from approving or reviewing their own work here; unset, they may (VAN-2031)'),
     people: z.union([z.boolean(), z.record(z.string().regex(/^[a-z][a-z0-9_]*$/), z.array(z.string().min(1)).min(1))]).optional().describe('For people only: an agent never makes it, so a person makes it themselves. true always, or a label and the values that make it so: { by: [talk, prototype] }'),
     independent: z.boolean().optional().describe('A review by someone other than the worker: refused to anyone who held or claimed the item, and to agents acting for them'),
     job: z.enum(JOB_ACTS).optional().describe('Offered only where the item\'s space has a job installed and on that does this (VAN-3134): triage. Elsewhere the move is left out of every list of moves, and the hub refuses it'),
+    step: z.enum(STEPS).optional().describe('A step whose doer the space sets (VAN-3135): plan or check. Who makes the move follows the level the space and the kind set for it, never this move\'s own rules alone: the check at proof is made by the hub alone, at agent by an agent that never held the item, at person by a person who did not work it; the plan at agent by its owner or an agent for them, at person by a person'),
   })
   .strict();
 
@@ -501,6 +500,7 @@ export const KindSchema = z
       .strict()
       .optional()
       .describe('For a kind built on goal (VAN-3108): its review categories, whether personal goals may roll up into its goals, and its review months'),
+    steps: StepLevelsSchema.optional().describe('Who does each step of this kind\'s work (VAN-3135): plan and check, each at a level. The stricter of this and the workspace\'s own setting holds'),
     stale_days: z.number().int().min(1).max(365).optional().describe('An open item with no event for this many days is stale; the hub works it out and never stores it. Taken from the base unless named here'),
     restate: z
       .record(z.string().regex(/^[a-z][a-z0-9-]*$/), z.string().regex(/^[a-z][a-z0-9-]*$/))

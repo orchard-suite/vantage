@@ -47,6 +47,7 @@ export interface ActNeeds {
 
 const ELSEWHERE: Readonly<Record<string, string>> = {
   criteria: 'a Done when list, written on its page',
+  ticked: 'every line of its Done when ticked with its evidence',
   answered: 'every unknown it waits on answered or dropped',
   revision: 'the version of the content it is about',
 };

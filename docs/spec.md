@@ -2564,14 +2564,36 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   roadmap item, and milestone (VAN-3015).
 - **The base for agentic work.** The hub ships `agentic-work`, built on
   the work item: triage, shaping, ready, building, verifying, shipping,
-  releasing (optional), done, declined, duplicate (VAN-3071). The move
-  into ready is the owner's approval and people only, and a contract
-  (VAN-0007): it needs a Done when, a size, and every unknown the item
-  waits on answered or dropped. Stale work cannot start until its owner
-  says it still holds or sends it back to shaping. The move out of
-  verifying is independent, judged by where each person first held or
-  claimed the item, so a checker who takes it at verifying may pass it;
-  shipping, releasing, and done move by proof. Its lifecycle is binding:
+  releasing (optional), done, declined, duplicate (VAN-3071). It has no
+  gate a person must press (VAN-3135). The move into ready is the plan
+  step and a contract (VAN-0007): it needs a Done when, a size, and every
+  unknown the item waits on answered or dropped. Stale work cannot start
+  until its owner says it still holds or sends it back to shaping. The
+  move into verifying needs every line ticked with its evidence or
+  marked `(person)`, and a refusal names the lines. The move out of
+  verifying is the check step; shipping, releasing, and done move by
+  proof.
+- **Who does each step.** Triage, the plan, and the check each have a
+  doer a space sets, read as one kind of setting (VAN-3134, VAN-3135):
+  triage by the triage job installed in the space or a person; the plan
+  approved by the agent (in its person's session, or a background run
+  under a standing delegation that covers the item) or a person; built
+  work checked by proof (the default), a second agent that never held
+  it, or a person who did not work it. A move marked `step:` is shaped
+  into the gates its level asks for, in one place, so the gate, the
+  moves an item offers, its next turn, and every notice read one move.
+  The space's owner or an org admin sets the levels in the workspace's
+  `settings.steps`; a kind may set `steps` too, and the stricter holds.
+  At proof the hub makes the check move, with a note, once every line is
+  ticked, every commit that names the item landed, and its pipeline is
+  green (a release carries it, or a pipeline passed verify; a repository
+  with no release seen ships on landing); the every-line-met finish never
+  makes the check. At agent an agent's claim adds the agent itself to who
+  worked the item, so the checker differs by identity. The worker, as it
+  starts, rewrites every saved kind built on a shipped kind from the
+  shipped definition, and then judges each item that waits at a check
+  proof makes: fully ticked ones pass on their proof, and the rest go
+  back to building with a note naming the lines that lack evidence. Its lifecycle is binding:
   a kind built on it that draws its own may leave out an optional state
   and rename a state, and the save is refused when it drops a state, a
   class, a gate, or a proof move, or draws a move around a gate. A move
@@ -2714,9 +2736,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 - **Tasks and projects.** The hub ships a base kind `task` (VAN-0007):
   todo, doing, done, with a `due` date, any move by authors or the
   owner. A space may keep several. Every personal and team space has
-  one, named Tasks, from its first day (VAN-3133): making the space
-  queues a `task-list` job that writes the kind's file, and the worker,
-  as it starts, writes one for every personal and team space that keeps
+  one, named Tasks, from its first day (VAN-3133), and a work list on
+  `agentic-work`, named Work (VAN-3135): making the space queues a
+  `space-lists` job that writes each kind's file, and the worker, as it
+  starts, writes each list for every personal and team space that keeps
   none, so a worker of the release before never decides which. A person's prefix grows from their space's slug, a team's
   from its name. A restricted area keeps none of its own, and a project
   started in a new space writes its own kinds and queues none. Every

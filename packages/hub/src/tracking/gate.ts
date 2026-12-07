@@ -10,11 +10,13 @@ import type { Role } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
 import { classOf, rootOf, stateOf, type KindDef } from './kinds.ts';
 import type { Ground } from './ground.ts';
-import type { EventData, ItemState } from './state.ts';
+import { agentWorker, type EventData, type ItemState } from './state.ts';
 import type { Named } from './store.ts';
 import { isOwner } from './owner.ts';
 import { ACT_WORDS, DELEGATIONS, type PolicyAct, type Standing } from './standing.ts';
 import { peopleByAddress } from '../auth/people.ts';
+import { levelsOf, shapeMove, type ShapedMove, type SomeLevels } from './steps.ts';
+import { lineHow } from './criteria.ts';
 import { normalAddress } from '../auth/address.ts';
 
 /** What the gate knows of the caller. */
@@ -41,7 +43,15 @@ export interface Caller {
   readonly jobs?: readonly JobAct[];
   /** For an agent: a delegation in force that gives it the item was granted by the item's owner, so it holds the owner's role there (VAN-2010, VAN-3071). */
   readonly forOwner?: true;
+  /** Who does each step in the item's space (`steps` in its settings, VAN-3135): a move marked with a step takes the gates its level asks for. */
+  readonly steps?: SomeLevels;
 }
+
+/** The item's kind's moves as the levels of the caller's space shape them (VAN-3135). */
+export const shapedMoves = (def: KindDef, caller: Pick<Caller, 'steps'>): ShapedMove[] => {
+  const levels = levelsOf(def.steps, caller.steps);
+  return def.moves.map((m) => shapeMove(m, levels));
+};
 
 /** Whether the move or the workspace turns self approval off (VAN-2031). Unset, a person approves their own work and their agents' work. */
 export const selfApprovalOff = (move: LifecycleMove, workspaceOff: boolean | undefined): boolean => move.self_approve === false || workspaceOff === true;
@@ -61,10 +71,11 @@ const offAt = (move: LifecycleMove): string => (move.self_approve === false ? 't
  * approves their own submission, and the person who asked still approves
  * what an agent submitted for them.
  */
-export function approvalBar(move: LifecycleMove, item: ItemState, caller: Caller): string | undefined {
+export function approvalBar(move: ShapedMove, item: ItemState, caller: Caller): string | undefined {
   if (!move.approval) return undefined;
   if (caller.job) return `a job never approves ${item.key}; a person in the role does`;
-  if (caller.background) return `a background run never approves ${item.key}; its person or someone else in the role does`;
+  // The plan at the agent level: a run under a standing delegation approves it as the agent its person handed the work (VAN-3135).
+  if (caller.background && !(move.byStanding && caller.standing)) return `a background run never approves ${item.key}; its person or someone else in the role does`;
   if (!selfApprovalOff(move, caller.selfApproveOff)) return undefined;
   if (caller.agentId && item.askerAgent === caller.agentId) return `the agent that asked for ${item.key} never approves it, because ${offAt(move)} turns self approval off`;
   const sub = submitterOf(item);
@@ -79,7 +90,13 @@ export function approvalBar(move: LifecycleMove, item: ItemState, caller: Caller
  * agents held. A person reviews their own work and their agents' work
  * unless the move or the workspace turns self approval off.
  */
-export function reviewBar(move: LifecycleMove, item: ItemState, caller: Caller): string | undefined {
+export function reviewBar(move: ShapedMove, item: ItemState, caller: Caller): string | undefined {
+  // The check at the agent level (VAN-3135): an agent that never held the item, told apart by identity, even when it acts for the same person.
+  if (move.agentsOnly) {
+    if (!caller.agent) return `${move.label ?? 'this move'} is the check, and this space has a second agent check built work: an agent that never held ${item.key} makes it, never a person`;
+    if (!caller.agentId || workedBefore(item, agentWorker(caller.agentId), move.from)) return `${move.label ?? 'this move'} is the check, and an agent that held ${item.key} never checks it; a second agent that never held it does`;
+    return undefined;
+  }
   if (!move.independent || !workedBefore(item, caller.userId, move.from)) return undefined;
   if (caller.agent) return `${move.label ?? 'this move'} is a review by someone other than the worker, and an agent never reviews work its person or their agents did on ${item.key}`;
   if (selfApprovalOff(move, caller.selfApproveOff)) return `${move.label ?? 'this move'} is a review by someone other than the worker, you or an agent acting for you worked ${item.key}, and ${offAt(move)} turns self approval off`;
@@ -92,7 +109,9 @@ export function reviewBar(move: LifecycleMove, item: ItemState, caller: Caller):
  * where self approval is off. What a waiting notice and the Desk ask of a
  * person follow it, so they never ask for a move the gate refuses.
  */
-export function personBarred(move: LifecycleMove, item: ItemState, userId: string, workspaceOff: boolean | undefined): boolean {
+export function personBarred(move: ShapedMove, item: ItemState, userId: string, workspaceOff: boolean | undefined): boolean {
+  // A step a person never makes at its level: the check by proof or by a second agent (VAN-3135).
+  if (move.agentsOnly || (move.step && (move.who ?? []).includes('proof'))) return true;
   if (!selfApprovalOff(move, workspaceOff)) return false;
   const sub = submitterOf(item);
   if (move.approval && sub.userId === userId && sub.agentId === null) return true;
@@ -163,6 +182,7 @@ function needWords(n: string, ground: Ground): { readonly why: string; readonly 
     owner: { why: 'an owner named first (owner: me, an email, or team:<slug>)', say: 'Set an owner first.' },
     scope: { why: 'a scope named first (scope: <id> from the scope tree)', say: 'Set an area first.' },
     criteria: { why: 'a Done when list first: the bullets under a "## Done when" heading in its body are its criteria', say: 'Say what done looks like first.' },
+    ticked: { why: `every line of its Done when ticked with its evidence, or marked (person), first (VAN-3135); not yet: ${unticked(ground).join('; ')}`, say: 'Tick every line with its evidence first.' },
   };
   return words[n] ?? { why: n, say: `Add ${n} first.` };
 }
@@ -176,9 +196,13 @@ function met(n: string, item: ItemState, given: Given): boolean {
   if (n.startsWith('label:')) return item.labels[n.slice(6)] !== undefined;
   if (n.startsWith('link:')) return item.links.some((l) => l.rel === n.slice(5));
   if (n === 'criteria') return given.ground.criteria > 0;
+  if (n === 'ticked') return unticked(given.ground).length === 0;
   if (n === 'answered') return given.ground.unknowns.length === 0;
   return true;
 }
+
+/** The open lines of a Done when that hold up a check (VAN-3135): every one not marked as waiting on a person, as `n. words`. */
+export const unticked = (ground: Pick<Ground, 'open'>): string[] => ground.open.filter((l) => lineHow(l.replace(/^\d+\.\s*/, '')).how !== 'person');
 
 /** Resolves the roles a kind declares to the people (by email) and teams (by slug) the organization has. */
 export async function membersOf(db: Db, orgId: string, def: KindDef): Promise<Members> {
@@ -261,7 +285,7 @@ export function unmetNeeds(def: KindDef, move: LifecycleMove, item: ItemState, c
 export const jobHere = (move: Pick<LifecycleMove, 'job'>, caller: { readonly jobs?: readonly JobAct[] | undefined }): boolean => !move.job || (caller.jobs ?? []).includes(move.job);
 
 /** Whether the caller may make this move on this item, need aside. */
-export function mayMake(move: LifecycleMove, item: ItemState, caller: Caller, members: Members): boolean {
+export function mayMake(move: ShapedMove, item: ItemState, caller: Caller, members: Members): boolean {
   if (!jobHere(move, caller)) return false;
   if (approvalBar(move, item, caller)) return false;
   if (peopleOnly(move, item.labels) && caller.agent) return false;
@@ -279,7 +303,7 @@ const option = (def: KindDef, m: LifecycleMove, item: ItemState, needs: readonly
 
 /** The moves open to this caller from where the item stands. */
 export function openMoves(def: KindDef, item: ItemState, caller: Caller, members: Members): MoveOption[] {
-  return def.moves.filter((m) => m.from === item.state && mayMake(m, item, caller, members)).map((m) => option(def, m, item, needsOf(def, m, item, caller, members)));
+  return shapedMoves(def, caller).filter((m) => m.from === item.state && mayMake(m, item, caller, members)).map((m) => option(def, m, item, needsOf(def, m, item, caller, members)));
 }
 
 /** How a move reads in one line: `finish → done`, with what it needs. */
@@ -295,13 +319,14 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
   const refuse = (why: string, say: string): GateAnswer => ({ ok: false, why: `${why}. ${open.length ? `Open to you from ${item.state}: ${open.map(moveText).join('; ')}` : `No move from ${item.state} is open to you`}`, open, say, reason: why });
   const target = stateOf(def, to);
   if (!target) return refuse(`${def.prefix} has no state ${to}`, `There is no step called ${to}.`);
-  const move = def.moves.find((m) => m.from === item.state && m.to === to);
+  const move = shapedMoves(def, caller).find((m) => m.from === item.state && m.to === to);
   if (!move) return refuse(`the lifecycle draws no move from ${item.state} to ${to}`, `It can't go from ${stateOf(def, item.state)?.text ?? item.state} to ${target.text}.`);
   if (!jobHere(move, caller)) return refuse(`the lifecycle draws no move from ${item.state} to ${to} in this space: it is for a ${move.job} agent installed here, and none is (VAN-3134)`, `It can't go from ${stateOf(def, item.state)?.text ?? item.state} to ${target.text}.`);
+  if (move.step === 'check' && (move.who ?? []).includes('proof')) return refuse(`${move.label ?? 'this move'} is the check, and here proof makes it (VAN-3135): the hub passes ${item.key} once every line of its Done when is ticked with its evidence, the commits that name it landed, and their pipeline is green. Tick each line with its evidence; nobody presses it`, 'Its proof passes it once every line is ticked.');
   const bar = approvalBar(move, item, caller);
   if (bar) return refuse(`${move.label ?? 'this move'} is an approval, and ${bar}`, 'Someone else has to approve this.');
   const review = reviewBar(move, item, caller);
-  if (review) return refuse(review, caller.agent ? 'A person has to review this.' : 'Someone who did not work on it has to review it.');
+  if (review) return refuse(review, move.agentsOnly ? 'A second agent has to check this.' : caller.agent ? 'A person has to review this.' : 'Someone who did not work on it has to review it.');
   if (peopleOnly(move, item.labels) && caller.agent) return refuse(`${move.label ?? 'this move'} is for people only; an agent never makes it, so ask your person to make it themselves`, 'Only a person can do this.');
   if (!mayMake(move, item, caller, members)) return refuse(`${move.label ?? `the move to ${to}`} is for ${(move.who ?? ['author']).join(' or ')}`, "You can't make this move.");
   if (closesForHolder(def, move, item, caller, members) && !given.note?.trim()) return refuse(`nobody holds ${item.key}, so you ${move.label ?? 'close'} it for its holder as its owner, and that needs a note that says why it is done (VAN-3117)`, 'Say why it is done.');
@@ -336,7 +361,7 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
  * proof instead.
  */
 export function passes(def: KindDef, move: LifecycleMove): boolean {
-  return !!move.independent || (classOf(def, move.to) === 'done' && !(move.who ?? []).includes('proof'));
+  return !!move.independent || move.step === 'check' || (classOf(def, move.to) === 'done' && !(move.who ?? []).includes('proof'));
 }
 
 /** Who an item names: its asker, its owner, the person whose agent it is delegated to, its holders, and the people and teams a role on a move out of its state resolves to. */
@@ -439,6 +464,8 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
     }
     case 'moved': {
       const move = def.moves.find((m) => m.from === d.from && m.to === d.to);
+      // A step's move: its level already said who makes it, at the gate (VAN-3135).
+      if (move?.step) return ['work'];
       if ((move && peopleOnly(move, before?.labels ?? {})) || move?.approval) return ['people'];
       if (stateOf(def, d.to)?.waits) return ['ask'];
       // Sorting what arrived in an inbox, short of starting it, is triage (VAN-3071).

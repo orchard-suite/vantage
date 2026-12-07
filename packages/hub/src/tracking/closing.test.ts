@@ -104,14 +104,17 @@ describe('commits meet lines, and the hub finishes', () => {
     expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('building');
   });
 
-  test('agentic work whose lines are met goes to its independent check, never past it', async () => {
+  test('agentic work whose lines are met and released passes its check by proof and ships (VAN-3135)', async () => {
     const { t, p, checker, push } = await seeded();
     await put(t.ctx, p, { kind: 'TW', title: 'Cache the prices', owner: 'me', labels: { size: 'small' }, body: '## Done when\n\n- A price shows in a second.\n' }, 'p1');
     await move(t.ctx, p, 'TW-1', { to: 'shaping' }, 'm1');
     await move(t.ctx, p, 'TW-1', { to: 'ready' }, 'm2');
     await move(t.ctx, checker, 'TW-1', { to: 'building' }, 'm3');
     await push([commit('a', ['TW-1'], ['TW-1#1'], V1)]);
-    expect((await findItem(t.ctx, p, 'TW-1')).item.state).toBe('verifying');
+    const moves = (await t.ctx.db.query<{ m: string }>("select (data->>'from') || ' > ' || (data->>'to') || ': ' || coalesce(data->>'note', '') as m from item_events where type = 'moved' and item_id = (select id from items where key = 'TW-1') order by position")).map((r) => r.m);
+    expect(moves).toContain('building > verifying: every line of its Done when is met');
+    expect(moves.some((m) => m.startsWith('verifying > shipping: its proof passed the check'))).toBe(true);
+    expect((await findItem(t.ctx, p, 'TW-1')).item.state).toBe('done');
   });
 
   test('a line the commit cannot meet is a warning for the run: a place the list lacks, a live line, a person line', async () => {

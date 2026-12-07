@@ -10,6 +10,7 @@ import { actsOf, isInbox } from './gate.ts';
 import { kindOf, shippedDef } from './kinds.ts';
 import { find, history } from './read.ts';
 import { claim } from './work.ts';
+import { tick } from './tick.ts';
 import { runQuery } from './query-read.ts';
 import { hold, link, move, put, release } from './write.ts';
 import { SHAPED } from './footing-kit.ts';
@@ -21,7 +22,7 @@ const base = shippedDef('agentic-work');
 /** The base's own lifecycle as a kind's own view, with each line changed by `edit`. */
 function drawn(edit: (line: string) => string | null = (l) => l): string {
   const states = base.states.map((s) => `      - { id: ${s.id}, text: ${s.text}, class: ${s.class}${s.evidence ? `, evidence: [${s.evidence.map((e) => JSON.stringify(e)).join(', ')}]` : ''} }`);
-  const moves = base.moves.map((m) => `      - { from: ${m.from}, to: ${m.to}, label: ${m.label}, who: [${(m.who ?? []).join(', ')}]${m.needs ? `, needs: [${m.needs.map((n) => `'${n}'`).join(', ')}]` : ''}${m.approval ? ', approval: true' : ''}${m.self_approve ? ', self_approve: true' : ''}${m.people ? ', people: true' : ''}${m.independent ? ', independent: true' : ''} }`);
+  const moves = base.moves.map((m) => `      - { from: ${m.from}, to: ${m.to}, label: ${m.label}, who: [${(m.who ?? []).join(', ')}]${m.needs ? `, needs: [${m.needs.map((n) => `'${n}'`).join(', ')}]` : ''}${m.approval ? ', approval: true' : ''}${m.self_approve ? ', self_approve: true' : ''}${m.people ? ', people: true' : ''}${m.independent ? ', independent: true' : ''}${m.step ? `, step: ${m.step}` : ''} }`);
   const lines = [...states.map((l) => `S${l}`), ...moves.map((l) => `M${l}`)].map(edit).filter((l): l is string => l !== null);
   return `  - id: flow\n    kind: lifecycle\n    title: How team work moves\n    states:\n${lines.filter((l) => l.startsWith('S')).map((l) => l.slice(1)).join('\n')}\n    moves:\n${lines.filter((l) => l.startsWith('M')).map((l) => l.slice(1)).join('\n')}\n`;
 }
@@ -30,8 +31,10 @@ describe('the shipped base for agentic engineering', () => {
   test('draws triage through done, with the gates and proof moves the workflow needs', () => {
     expect(base.states.map((s) => `${s.id}:${s.class}`)).toEqual(['triage:not-started', 'shaping:not-started', 'ready:not-started', 'building:in-progress', 'verifying:in-progress', 'shipping:in-progress', 'releasing:in-progress', 'done:done', 'declined:parked', 'duplicate:parked']);
     const into = (to: string) => base.moves.filter((m) => m.to === to);
-    expect(into('ready').every((m) => m.approval && !m.people && m.self_approve === undefined)).toBe(true);
-    expect(into('shipping').every((m) => m.independent)).toBe(true);
+    expect(into('ready').every((m) => m.approval && m.step === 'plan' && !m.people && m.self_approve === undefined)).toBe(true);
+    // The check is a step its space sets, proof by default, and nobody asks for it with a line unticked (VAN-3135).
+    expect(into('shipping').every((m) => m.step === 'check' && !m.independent && !m.people)).toBe(true);
+    expect(into('verifying').every((m) => m.needs?.includes('ticked'))).toBe(true);
     expect(into('releasing').every((m) => m.who?.join() === 'proof')).toBe(true);
     expect(into('done').every((m) => m.who?.join() === 'proof')).toBe(true);
     expect(base.binding).toBe(true);
@@ -57,9 +60,10 @@ describe('the shipped base for agentic engineering', () => {
   test('the hub refuses a kind built on it that drops a gate, a state, a class, or a proof move', () => {
     const refused = (edit: (l: string) => string | null, extra = '') => () => kind(on('  lifecycle: flow\n', drawn(edit).replace('    moves:\n', `    moves:\n${extra}`)));
     expect(refused((l) => l.replace(', approval: true', ''))).toThrow('its move from shaping to ready drops approval: true');
-    expect(refused((l) => l.replace(', independent: true', ''))).toThrow('its move from verifying to shipping drops independent: true');
+    expect(refused((l) => l.replace(', step: check', ''))).toThrow('its move from verifying to shipping drops step: check');
+    expect(refused((l) => l.replace(', step: plan', ''))).toThrow('its move from shaping to ready drops step: plan');
     expect(refused((l) => l, '      - { from: building, to: done, label: skip, who: [holder] }\n')).toThrow('its move from building to done, a state the base enters only through who: [proof], drops who: [proof]');
-    expect(refused((l) => l, '      - { from: building, to: shipping, label: skip, who: [holder] }\n')).toThrow('drops independent: true');
+    expect(refused((l) => l, '      - { from: building, to: shipping, label: skip, who: [holder] }\n')).toThrow('drops step: check');
     expect(refused((l) => (l.includes('verifying') ? null : l))).toThrow('it leaves out state verifying, which is not optional');
     expect(refused((l) => l.replace('id: ready, text: Ready, class: not-started', 'id: ready, text: Ready, class: in-progress'))).toThrow('its state ready is in-progress');
     expect(refused((l) => (l.includes('id: releasing') || l.includes('to: releasing') || l.includes('from: releasing') ? null : l), '      - { from: verifying, to: done, label: live, who: [proof] }\n')).toThrow('it leaves out releasing and draws no proof move from shipping to done in its place');
@@ -70,7 +74,8 @@ describe('the shipped base for agentic engineering', () => {
     const item = { holders: [] } as never;
     expect(actsOf(base, item, { type: 'moved', from: 'triage', to: 'shaping', class: 'not-started' }, { userId: 'u' })).toEqual(['triage']);
     expect(actsOf(base, item, { type: 'moved', from: 'triage', to: 'declined', class: 'parked', note: 'no' }, { userId: 'u' })).toEqual(['triage']);
-    expect(actsOf(base, item, { type: 'moved', from: 'shaping', to: 'ready', class: 'not-started' }, { userId: 'u' })).toEqual(['people']);
+    // The plan's approval is a step: its level, at the gate, said who makes it (VAN-3135).
+    expect(actsOf(base, item, { type: 'moved', from: 'shaping', to: 'ready', class: 'not-started' }, { userId: 'u' })).toEqual(['work']);
     expect(actsOf(shippedDef('work-item'), item, { type: 'moved', from: 'open', to: 'dropped', class: 'parked', note: 'no' }, { userId: 'u' })).toEqual(['close']);
   });
 
@@ -108,22 +113,56 @@ async function seeded(yaml = TEAM) {
 }
 
 describe('an item on the base, end to end', () => {
-  test('the owner\'s agent in their session approves into ready, a background run may not, no agent of the builder passes the check, and a checker who holds it at the check passes it', async () => {
+  test('the owner\'s agent in their session approves the plan, a builder asks for the check only with every line ticked, and proof passes it (VAN-3135)', async () => {
     const { t, owner, builder, checker, ownersAgent } = await seeded();
-    await put(t.ctx, owner.principal, { kind: 'TW', title: 'Cache the prices', owner: 'me', labels: { size: 'small' }, body: SHAPED }, 'p1');
+    await put(t.ctx, owner.principal, { kind: 'TW', title: 'Cache the prices', owner: 'me', labels: { size: 'small' }, body: `${SHAPED}- (person) The shop's owner likes the speed.\n` }, 'p1');
     await move(t.ctx, ownersAgent, 'TW-1', { to: 'shaping' }, 'm1');
+    // A background run with no standing delegation never approves; the agent in its person's session does.
     expect((await refusal(move(t.ctx, { ...ownersAgent, background: { kind: 'routine', ref: 'r1' } }, 'TW-1', { to: 'ready' }, 'm2'))).message).toContain('a background run never approves TW-1');
     expect((await move(t.ctx, ownersAgent, 'TW-1', { to: 'ready' }, 'm3')).line).toContain('ready');
     await move(t.ctx, builder.principal, 'TW-1', { to: 'building' }, 'm4');
     await claim(t.ctx, builder.principal, 'TW-1', undefined, 'c1');
-    await move(t.ctx, builder.principal, 'TW-1', { to: 'verifying', note: 'Built in a worktree; tests pass.' }, 'm5');
-    const row = await createAgent(t.ctx.db, { orgId: builder.principal.orgId, userId: builder.principal.userId, name: 'vantage', client: 'vantage', host: 'laptop-2' });
-    const buildersAgent = { ...builder.principal, agent: { id: row.id, label: 'vantage on laptop-2' } };
-    expect((await refusal(move(t.ctx, buildersAgent, 'TW-1', { to: 'shipping', note: 'Looks good to me.' }, 'm6'))).message).toContain('an agent never reviews work its person or their agents did');
-    await release(t.ctx, builder.principal, 'TW-1', undefined, 'x1');
-    await claim(t.ctx, checker.principal, 'TW-1', undefined, 'c2');
-    expect((await move(t.ctx, checker.principal, 'TW-1', { to: 'shipping', note: 'Checked against the spec.' }, 'm7')).line).toContain('shipping');
-    expect((await findItem(t.ctx, owner.principal, 'TW-1')).item.workedIn).toEqual({ [builder.principal.userId]: 'building', [checker.principal.userId]: 'verifying' });
+    // The check waits on every line ticked with evidence, or marked (person); the refusal names the lines.
+    const short = await refusal(move(t.ctx, builder.principal, 'TW-1', { to: 'verifying', note: 'Built.' }, 'm5'));
+    expect(short.message).toContain('every line of its Done when ticked with its evidence, or marked (person), first (VAN-3135); not yet: 1. A price shows in a second.');
+    expect(short.message).not.toContain('2. (person)');
+    await tick(t.ctx, builder.principal, 'TW-1', { criterion: 1, check: 'bun test prices: 4 pass' }, 't1');
+    await move(t.ctx, builder.principal, 'TW-1', { to: 'verifying', note: 'Built in a worktree; tests pass.' }, 'm6');
+    // Nobody presses the check: a person is refused, and the line waiting on a person holds it there.
+    expect((await refusal(move(t.ctx, checker.principal, 'TW-1', { to: 'shipping', note: 'Looks good.' }, 'm7'))).message).toContain('here proof makes it');
+    expect((await findItem(t.ctx, owner.principal, 'TW-1')).item.state).toBe('verifying');
+    await tick(t.ctx, owner.principal, 'TW-1', { criterion: 2, note: 'Faster, thanks.' }, 't2');
+    expect((await findItem(t.ctx, owner.principal, 'TW-1')).item.state).toBe('shipping');
+  });
+
+  test('where a space has a second agent check, an agent that never held the item passes it, even for the same person; at person, a person does', async () => {
+    const { t, ws, owner, builder, checker } = await seeded();
+    expect((await t.json(`/api/v1/workspaces/${ws}`, { method: 'PATCH', headers: owner.headers, body: JSON.stringify({ settings: { steps: { check: 'agent' } } }) })).status).toBe(200);
+    expect((await t.json(`/api/v1/workspaces/${ws}`, { method: 'PATCH', headers: builder.headers, body: JSON.stringify({ settings: { steps: { check: 'proof' } } }) })).status).toBe(403);
+    await put(t.ctx, owner.principal, { kind: 'TW', title: 'Cache the prices', owner: 'me', labels: { size: 'small' }, body: SHAPED }, 'p1');
+    for (const [i, to] of ['shaping', 'ready'].entries()) await move(t.ctx, owner.principal, 'TW-1', { to }, `m${i}`);
+    const agentOf = async (p: typeof builder.principal, host: string) => ({ ...p, agent: { id: (await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'vantage', client: 'vantage', host })).id, label: `vantage on ${host}` } });
+    const building = await agentOf(builder.principal, 'laptop-2');
+    await move(t.ctx, building, 'TW-1', { to: 'building' }, 'm2');
+    await claim(t.ctx, building, 'TW-1', undefined, 'c1');
+    await tick(t.ctx, building, 'TW-1', { criterion: 1, check: 'bun test prices: 4 pass' }, 't1');
+    await move(t.ctx, building, 'TW-1', { to: 'verifying', note: 'Built; tests pass.' }, 'm3');
+    expect((await findItem(t.ctx, owner.principal, 'TW-1')).item.state).toBe('verifying');
+    await release(t.ctx, building, 'TW-1', undefined, 'x1');
+    expect((await refusal(move(t.ctx, building, 'TW-1', { to: 'shipping', note: 'Mine looks good.' }, 'm4'))).message).toContain('an agent that held TW-1 never checks it');
+    expect((await refusal(move(t.ctx, checker.principal, 'TW-1', { to: 'shipping', note: 'Checked.' }, 'm5'))).message).toContain('never a person');
+    // A second agent of the same person, that never held it, checks it.
+    const second = await agentOf(builder.principal, 'laptop-3');
+    expect((await move(t.ctx, second, 'TW-1', { to: 'shipping', note: 'Read the diff and ran the tests.' }, 'm6')).line).toContain('shipping');
+    // At person, an agent is refused, and a person who did not work it passes it.
+    expect((await t.json(`/api/v1/workspaces/${ws}`, { method: 'PATCH', headers: owner.headers, body: JSON.stringify({ settings: { steps: { check: 'person' } } }) })).status).toBe(200);
+    await put(t.ctx, owner.principal, { kind: 'TW', title: 'Cache the stock', owner: 'me', labels: { size: 'small' }, body: SHAPED }, 'p2');
+    for (const [i, to] of ['shaping', 'ready', 'building'].entries()) await move(t.ctx, owner.principal, 'TW-2', { to }, `n${i}`);
+    await tick(t.ctx, owner.principal, 'TW-2', { criterion: 1, check: 'bun test stock: 2 pass' }, 't2');
+    await move(t.ctx, owner.principal, 'TW-2', { to: 'verifying', note: 'Built.' }, 'n3');
+    const third = await agentOf(checker.principal, 'laptop-4');
+    expect((await refusal(move(t.ctx, third, 'TW-2', { to: 'shipping', note: 'Fine.' }, 'n4'))).message).toContain('for people only');
+    expect((await move(t.ctx, checker.principal, 'TW-2', { to: 'shipping', note: 'Checked against the spec.' }, 'n5')).line).toContain('shipping');
   });
 
   test('backlog, stale, and blocked are worked out, as filters and outline parts', async () => {

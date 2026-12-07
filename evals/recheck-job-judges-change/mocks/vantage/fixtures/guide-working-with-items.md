@@ -174,7 +174,8 @@
 - The hub finishes an item whose every line is met (VAN-3128). Once every
   criterion is ticked and a release carries every commit that names it,
   the hub makes the item's finish move: its report-done move, or the move
-  that asks for an independent check. An item with no Done when is never
+  that asks for the check. The check itself it makes only where proof
+  makes it (guide#who-does-each-step). An item with no Done when is never
   finished this way.
 - Work changes shape in one act each (VAN-0007), through `vantage_item`:
   - `{"item": "SW-12", "promote": {"criterion": 2}}` makes an open

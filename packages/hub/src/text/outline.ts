@@ -3,6 +3,8 @@
  * is the first rung of the climb: an agent reads an outline, then asks for
  * the one part it needs.
  */
+import { levelsOf, spaceSteps, stepsText } from '../tracking/steps.ts';
+import { jobActsIn } from '../jobs/triage.ts';
 import { bundlesRead } from '../bundles/repo.ts';
 import { narrowPage, narrowYaml, shownPages } from '../access/narrow.ts';
 import { accessView, documentShown, readerNarrowing } from '../access/narrowing.ts';
@@ -139,7 +141,9 @@ async function workspace(ctx: AppContext, p: Principal, slug: string): Promise<s
   const docs = await documentLines(ctx, p, ws.id);
   const registries = await listRegistries(ctx, p, ws.slug);
   const scope = await scopeLines(ctx, p.orgId, ws);
-  const lines = [`${ws.slug}: ${ws.name} (${ws.kind}, you are ${ws.role}), ${n(docs.length)} document${docs.length === 1 ? '' : 's'}`, ...(await profileLines(ctx.db, ws)), ...(scope.length ? scope : ['scope: none, so the whole estate (vantage_outline scopes)'])];
+  // Who does each step of its work, one kind of setting (VAN-3134, VAN-3135).
+  const steps = stepsText(levelsOf(undefined, spaceSteps(ws.settings)), (await jobActsIn(ctx.db, [ws.id])).get(ws.id) ?? []);
+  const lines = [`${ws.slug}: ${ws.name} (${ws.kind}, you are ${ws.role}), ${n(docs.length)} document${docs.length === 1 ? '' : 's'}`, ...(await profileLines(ctx.db, ws)), ...(scope.length ? scope : ['scope: none, so the whole estate (vantage_outline scopes)']), `who does each step: ${steps.join('; ')} (its owner sets plan and check in its settings; a kind may turn one up)`];
   const leased = await leasesAt(ctx.db, p.orgId, docs.map((d) => `${ws.slug}/${d.slug}`));
   for (const d of docs) lines.push(`  ${ws.slug}/${d.slug}  ${d.name}${d.form ? `  (${d.form})` : ''}  ${d.chars === null ? 'no version yet' : `${n(d.chars)} chars`}${d.pages ? `, ${d.pages} page${d.pages === 1 ? '' : 's'}` : ''}  updated ${dayOf(d.updated_at)}${d.folder ? `  in ${d.folder}` : ''}${leasesText(leased, `${ws.slug}/${d.slug}`, p)}`);
   if (keepsJournal(ws)) lines.push(`  ${ws.slug}/${JOURNAL}  the journal, ${plural(await countDays(ctx, ws.id), 'day')} written (outline it for its days)`);

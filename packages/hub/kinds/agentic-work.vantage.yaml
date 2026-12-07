@@ -1,6 +1,6 @@
 vantage: 1
 title: Agentic work
-description: The base work kind the hub ships for agentic engineering (VAN-3071). Triage, shaping, ready on the owner's approval, building, an independent check, shipping and releasing on proof, done on proof. A workspace builds on it with a kind block of its own (prefix, name, base agentic-work). Its lifecycle is binding, so a kind built on it may leave out releasing and rename a state, and keeps the classes, the gates, and the proof moves.
+description: The base work kind the hub ships for agentic engineering (VAN-3071, VAN-3135). A person plans the work and hands it to an agent; the agent builds it, proves it, and ships it, and no move on the way needs a person's press. Triage, shaping, ready once the plan is approved (by the agent for its person, or under a standing delegation), building, verifying, shipping and releasing on proof, done on proof. The agent asks for the check only with every line of its Done when ticked with evidence, or marked (person), and proof passes the check once the commits landed and their pipeline is green. A space, or a kind built on this one, turns friction up with its steps setting, a second agent or a person for the check and a person for the plan, and a kind that adds a gate keeps it. A workspace builds on it with a kind block of its own (prefix, name, base agentic-work). Its lifecycle is binding, so a kind built on it may leave out releasing and rename a state, and keeps the classes, the gates, and the proof moves.
 kind:
   prefix: AWORK
   name: Agentic work
@@ -19,9 +19,9 @@ views:
     states:
       - { id: triage, text: Triage, class: not-started, description: 'Filed, not yet vetted. The owner, or an agent the owner delegated triage to, accepts it, declines it, or marks it a duplicate' }
       - { id: shaping, text: Shaping, class: not-started, description: 'The planning work: requirements, design, and its fit with the roadmap; it may change other items. An agent drafts, and the owner reviews' }
-      - { id: ready, text: Ready, class: not-started, description: "Vetted and approved to build as written. Only the owner's approval brings it here: theirs, or their agent's in a session they started" }
+      - { id: ready, text: Ready, class: not-started, description: "Vetted and approved to build as written. The plan's approval brings it here: the owner's, their agent's in a session they started, or an agent's under a standing delegation; a person's alone where the space sets the plan step to person" }
       - { id: building, text: Building, class: in-progress, description: 'Built by its holder: an agent under the owner''s delegation, or a person. The owner stays accountable' }
-      - { id: verifying, text: Verifying, class: in-progress, description: 'An independent check. Its holder is the checker; nobody who held it before, and no agent acting for them, passes it' }
+      - { id: verifying, text: Verifying, class: in-progress, description: 'The check. By default proof passes it: every line of its Done when ticked with evidence, the commits that name it landed, and their pipeline green. Where the space sets the check step, a second agent that never held it, or a person who did not work it, passes it' }
       - id: shipping
         text: Shipping
         class: in-progress
@@ -46,13 +46,13 @@ views:
       - { from: triage, to: shaping, label: accept, who: [owner] }
       - { from: triage, to: declined, label: decline, who: [owner], needs: [note] }
       - { from: triage, to: duplicate, label: duplicate, who: [owner], needs: ['link:duplicates'] }
-      - { from: shaping, to: ready, label: approve, who: [owner], approval: true, needs: [criteria, 'label:size', answered] }
+      - { from: shaping, to: ready, label: approve, who: [owner], approval: true, step: plan, needs: [criteria, 'label:size', answered] }
       - { from: shaping, to: declined, label: decline, who: [owner], needs: [note] }
       - { from: ready, to: shaping, label: reshape, who: [owner, author], needs: [note] }
       - { from: ready, to: building, label: start, who: [author] }
-      - { from: building, to: verifying, label: ask for a check, who: [holder], needs: [note] }
+      - { from: building, to: verifying, label: ask for a check, who: [holder], needs: [note, ticked] }
       - { from: building, to: shaping, label: reshape, who: [holder, owner], needs: [note] }
-      - { from: verifying, to: shipping, label: pass, who: [author, owner], independent: true, needs: [note] }
+      - { from: verifying, to: shipping, label: pass, who: [author, owner], step: check, needs: [note] }
       - { from: verifying, to: building, label: fail, who: [author, owner], needs: [note] }
       - { from: verifying, to: shaping, label: fail the design, who: [author, owner], needs: [note] }
       - { from: shipping, to: releasing, label: released, who: [proof] }
