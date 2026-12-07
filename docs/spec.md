@@ -2318,7 +2318,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   rail beside the Desk (`/map`). A space's is its Roadmap line in the
   Spaces panel (`/w/<space>/map`), above its Boards, which its roadmap
   kinds leave. Far out a lane is a program, its top outcomes as bars; a
-  lane opens to its outcomes, and an outcome to its path.
+  lane opens to its outcomes, and an outcome to its path. Wait lines,
+  milestones, agents at work, what waits on the reader, done history
+  with each item's grade, and gaps are layers a reader toggles.
 - **A workspace's roadmap.** A workspace with work has its roadmap
   always, with no document to make: its Work tab opens on every kind it
   defines, the top items with their parts, levels joined by `part-of`, the

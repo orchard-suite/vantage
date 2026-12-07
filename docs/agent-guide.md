@@ -5094,6 +5094,13 @@ line. Far out each lane is a place (`byPlace` in the answer), its top
 items as bars; a lane opens to its outcomes, and an outcome to its path.
 Link a person to `/map?mode=everything&lane=<lane>` to open one lane.
 
+The timeline draws layers over its bars, each one a reader turns on or
+off under Layers, kept in their browser: wait lines, milestones, agents
+at work (a still mark on the bar an agent holds), waits on you (a flag on
+work that waits on the reader to answer or approve), done history (each
+finished bar with a dot for how sure it is: proven, approved, or
+attested), and gaps.
+
 ### Forecasts
 
 The hub says when work will finish, from its own events, and never asks

@@ -62,3 +62,35 @@ describe('the timeline page', () => {
     expect(asked).toEqual(['zoom 1', 'zoom -1']);
   });
 });
+
+describe('the layers', () => {
+  const live: RoadmapData = { ...DATA, waiting: ['CMT-24'], items: DATA.items.map((i) => (i.key === 'CMT-26' ? { ...i, run: 'shop on laptop-1' } : i)) };
+
+  test('an agent at work is a still mark on its bar, and work that waits on the reader is flagged', () => {
+    const { el } = draw(live);
+    expect(el.querySelector('.rm-span[data-key="CMT-26"] .rm-span-agent')?.getAttribute('title')).toBe('shop on laptop-1 works it');
+    expect(el.querySelector('.rm-span[data-key="CMT-24"] .rm-span-you')?.textContent).toBe('You');
+    expect(el.querySelector('.rm-span[data-key="CMT-24"]')?.getAttribute('title')).toContain('waits on you');
+  });
+
+  test('finished work behind today shows how sure it is', () => {
+    const { el } = draw(DATA);
+    const grade = (k: string) => el.querySelector(`.rm-span[data-key="${k}"] .rm-span-grade`)?.className;
+    expect(grade('CMT-6')).toBe('rm-span-grade proven');
+    expect(el.querySelector('.rm-span[data-key="CMT-6"]')?.getAttribute('title')).toContain('proven');
+  });
+
+  test('each layer turns off and on, and the choice is kept', () => {
+    localStorage.clear();
+    const { el } = draw(live);
+    const box = (text: string) => [...el.querySelectorAll<HTMLLabelElement>('.rm-layers label')].find((l) => l.textContent?.includes(text))!.querySelector('input')!;
+    expect([...el.querySelectorAll('.rm-layers label')].map((l) => l.textContent?.trim())).toEqual(['Wait lines', 'Milestones', 'Agents at work', 'Waits on you', 'Done history', 'Gaps']);
+    box('Agents at work').click();
+    box('Done history').click();
+    expect(el.classList.contains('no-agents')).toBe(true);
+    expect(el.classList.contains('no-done')).toBe(true);
+    expect(draw(live).el.classList.contains('no-agents')).toBe(true);
+    box('Agents at work').click();
+    expect(el.classList.contains('no-agents')).toBe(false);
+  });
+});

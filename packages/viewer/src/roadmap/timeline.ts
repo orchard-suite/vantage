@@ -10,6 +10,7 @@
  */
 import { dayNumber, dayText, hueName, laneFacts, milestonesOf, outcomeLanes, roadmapWindow, shortDay, undatedOf, waitLines, type OutcomeLane, type RoadmapData } from '@vantage/layout/core';
 import { h } from '../dom.ts';
+import { renderLayers } from './layers.ts';
 import { renderNavigator } from './navigator.ts';
 import { renderTray } from './tray.ts';
 
@@ -74,6 +75,7 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
   const width = Math.round((end - start) * day);
   const x = (d: number): number => (d - start) * day;
   const today = dayNumber(data.today);
+  const yours = new Set(data.waiting ?? []);
   const grid = h('div', 'rm-tl');
   const wrap = h('div', 'rm-tl-wrap');
   grid.style.gridTemplateColumns = `var(--rm-name, minmax(176px, 232px)) ${width}px`;
@@ -115,8 +117,14 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
       if (s.window) at(bar.appendChild(h('i', 'rm-span-window')), x(s.window.from) - x(s.start), x(s.window.to) - x(s.window.from));
       if (b.blocked) bar.appendChild(h('i', 'rm-span-wait'));
       if (b.name.text) bar.appendChild(h('span', undefined, b.name.text));
-      const when = s.kind === 'done' ? `done ${shortDay(dayText(s.end - 1))}` : b.item.forecast ? `50% by ${shortDay(b.item.forecast.p50)}, 85% by ${shortDay(b.item.forecast.p85)}` : 'no forecast yet';
-      bar.title = `${b.item.key} ${b.item.title}: ${b.item.stateText}, ${when}${b.blocked ? `, waits on ${b.item.waitsOn.join(', ')}` : ''}`;
+      // The layers (VAN-3126): the agent at work, the reader's turn, and how sure finished work is.
+      const grade = s.kind === 'done' ? GRADE[b.item.endedBy ?? 'attested'] : undefined;
+      if (grade) bar.appendChild(h('i', `rm-span-grade ${grade}`)).title = grade;
+      if (b.item.run && s.kind !== 'done') bar.appendChild(h('i', 'rm-span-agent')).title = `${b.item.run} works it`;
+      if (yours.has(b.item.key)) bar.appendChild(h('i', 'rm-span-you', 'You'));
+      const when = s.kind === 'done' ? `done ${shortDay(dayText(s.end - 1))}, ${grade}` : b.item.forecast ? `50% by ${shortDay(b.item.forecast.p50)}, 85% by ${shortDay(b.item.forecast.p85)}` : 'no forecast yet';
+      const marks = [b.blocked ? `waits on ${b.item.waitsOn.join(', ')}` : '', b.item.run && s.kind !== 'done' ? `${b.item.run} works it` : '', yours.has(b.item.key) ? 'waits on you' : ''].filter(Boolean);
+      bar.title = `${b.item.key} ${b.item.title}: ${b.item.stateText}, ${when}${marks.map((w) => `, ${w}`).join('')}`;
       bar.addEventListener('click', () => host.item(b.item.key));
       el.appendChild(bar);
     }
@@ -125,7 +133,7 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
   const earlier = lanes.reduce((n, l) => n + l.earlier, 0);
   if (!lanes.length) grid.appendChild(wrapped('rm-tl-foot', 'Nothing open, and nothing finished lately.'));
   if (earlier) grid.appendChild(wrapped('rm-tl-foot', `${earlier} more finished before ${shortDay(dayText(start + 1))}; the list has them.`));
-  for (const m of stones) grid.appendChild(wrapped(`rm-tl-foot${m.atRisk ? ' risk' : ''}`, `◆ ${m.title}${m.date ? `, ${shortDay(m.date)}` : ''}${m.p85 ? `: 85% lands ${shortDay(m.p85)}` : ''}${m.atRisk ? ', at risk' : ''}`));
+  for (const m of stones) grid.appendChild(wrapped(`rm-tl-foot ms${m.atRisk ? ' risk' : ''}`, `◆ ${m.title}${m.date ? `, ${shortDay(m.date)}` : ''}${m.p85 ? `: 85% lands ${shortDay(m.p85)}` : ''}${m.atRisk ? ', at risk' : ''}`));
   const undated = undatedOf(data);
   // A day under a point on a lane's track, for a drop from the tray.
   const dayAt = (cx: number, cy: number): number | undefined => {
@@ -135,7 +143,9 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
   };
   if (undated.length) wrap.appendChild(renderTray(undated, { item: (k) => host.item(k), ...(host.date && data.author ? { date: host.date } : {}) }, dayAt));
   const scale = SCALES.findIndex((s) => s.id === host.scale);
-  wrap.append(grid, renderNavigator({ start, end, lanes, scroller, width, name: () => (corner.getBoundingClientRect().width), zoom: (step) => host.zoom(step), wider: scale < SCALES.length - 1, closer: scale > 0 }));
+  const nav = renderNavigator({ start, end, lanes, scroller, width, name: () => corner.getBoundingClientRect().width, zoom: (step) => host.zoom(step), wider: scale < SCALES.length - 1, closer: scale > 0 });
+  nav.appendChild(renderLayers(wrap));
+  wrap.append(grid, nav);
   // Open on today, a little in from the left, so the recent past and what comes next both show.
   requestAnimationFrame(() => {
     scroller.scrollLeft = Math.max(0, x(today) - scroller.clientWidth / 4);
@@ -143,6 +153,9 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
   });
   return wrap;
 }
+
+/** How sure finished work is (VAN-3079), as its mark names it. */
+const GRADE = { proof: 'proven', approved: 'approved', ticket: 'attested', attested: 'attested' } as const;
 
 const SVG = 'http://www.w3.org/2000/svg';
 
