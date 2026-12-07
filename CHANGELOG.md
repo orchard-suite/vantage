@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.15.0](https://github.com/orchard-suite/vantage/compare/v5.14.0...v5.15.0) (2026-12-07)
+
+### Features
+
+* **vantage:** every open item names its next turn ([cdd2c01](https://github.com/orchard-suite/vantage/commit/cdd2c012a420ee650c0fc9db175a5b647f9ad405))
+
 ## [5.14.0](https://github.com/orchard-suite/vantage/compare/v5.13.1...v5.14.0) (2026-12-07)
 
 ### Features
