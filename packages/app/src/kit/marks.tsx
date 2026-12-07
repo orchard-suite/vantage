@@ -31,7 +31,7 @@ export function KeyChip({ k, href, card }: { readonly k: string; readonly href?:
   const to = href ?? `/search?q=${encodeURIComponent(k)}`;
   const data = card?.title ? { 'data-card-title': card.title, ...(card.line ? { 'data-card-line': card.line } : {}), ...(card.mark ? { 'data-card-mark': 'ring' in card.mark ? `ring ${card.mark.ring}` : `seal ${card.mark.seal}` } : {}) } : {};
   return (
-    <a className="key" href={to} {...data}>
+    <a className="key" href={to} {...(/^https?:/.test(to) ? { target: '_blank', rel: 'noopener' } : {})} {...data}>
       {k}
     </a>
   );

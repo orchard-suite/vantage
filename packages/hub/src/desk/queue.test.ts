@@ -65,8 +65,12 @@ describe('the Desk queue', () => {
   test('counts what it did not read past each page, and approvals from other systems wait under Approve', () => {
     const m = mine({ stopped: { rows: [], total: 4 } });
     const away: Mine = { ...m, elsewhere: { blueprint: 'it_approval', total: 3, rows: [{ key: 'orrery/run/r1', title: 'Apply: shop network', source: 'orrery', kind: 'action run', reason: undefined, url: undefined, round: undefined, needed: 2, approvedBy: ['bo@example.com'], requester: 'cy@example.com', requestedAt: '2026-11-30T17:48:00Z', actions: [] }] } };
-    const d = deskQueue({ mine: away, proposals: new Set(), insights: new Set(), mentions: [], orphan: [], unproven: [], freed: [], names: (s) => s });
+    const args = { mine: away, proposals: new Set<string>(), insights: new Set<string>(), mentions: [], orphan: [], unproven: [], freed: [], names: (s: string) => s };
+    const d = deskQueue(args);
     expect(d.rows.map((r) => [r.lane, r.form, r.key, r.where])).toEqual([['approve', 'approval', 'orrery', '1 of 2 approvals']]);
+    expect(d.rows[0]!.keyHref).toBe('/approval?key=orrery%2Frun%2Fr1');
+    const linked = deskQueue({ ...args, mine: { ...away, elsewhere: { ...away.elsewhere!, rows: [{ ...away.elsewhere!.rows[0]!, url: 'https://orrery.example.com/runs/r1' }] } } });
+    expect(linked.rows[0]!.keyHref).toBe('https://orrery.example.com/runs/r1');
     expect(d.more).toBe(2 + 4);
   });
 
