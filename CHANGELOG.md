@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.31.0](https://github.com/orchard-suite/vantage/compare/v5.30.0...v5.31.0) (2026-12-07)
+
+### Features
+
+* **vantage:** offer sprout's guess at the next message ([2f0915e](https://github.com/orchard-suite/vantage/commit/2f0915eb703dba0ac18e5e208e84ce3679a7052e))
+* **vantage:** show sprout's usage limits ([8423ce1](https://github.com/orchard-suite/vantage/commit/8423ce127e5772497d7b464bf7e01992faae4981))
+
+### Bug Fixes
+
+* **vantage:** match sprout's transcript to t3 head ([53de529](https://github.com/orchard-suite/vantage/commit/53de529364ee5737a9020b785540a3902d86737c))
+* **vantage:** offer catalog scopes on a desk card ([de29f56](https://github.com/orchard-suite/vantage/commit/de29f56e26962545e6a5baa2853d377044a4b5fd))
+* **vantage:** close cjk emphasis, show tool args ([807bce9](https://github.com/orchard-suite/vantage/commit/807bce995ac858a1eb7a381e89b2ec3da4b9e903))
+* **vantage:** keep an answer before tidy-up tools ([1d0ef77](https://github.com/orchard-suite/vantage/commit/1d0ef77135bb3a4655d1500efc0ea17ad6d79779))
+
 ## [5.30.0](https://github.com/orchard-suite/vantage/compare/v5.29.1...v5.30.0) (2026-12-07)
 
 ### Features
