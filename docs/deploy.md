@@ -681,6 +681,14 @@ An Azure Service Bus topic:
 | `secret` | With `connection`: the secret reference that holds the connection string, a stored secret's name or `env:NAME` |
 | `endpoint` | Optional; another endpoint, for an emulator |
 
+The workload identity is the one the hub's pods sign in as. On a cluster
+with Azure's workload identity webhook, that is the service account's
+`azure.workload.identity/client-id` annotation and the pods' label. On a
+cluster without it, set `workloadIdentity.clientId` and
+`workloadIdentity.tenantId` in the chart: it projects the service
+account's token into every hub pod and names the identity, which trusts
+`system:serviceaccount:<namespace>:<the hub's service account>`.
+
 Any endpoint that takes CloudEvents over HTTP (an estate's own forwarder,
 Event Grid's CloudEvents endpoint):
 
