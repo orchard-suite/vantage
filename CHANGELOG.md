@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.25.0](https://github.com/orchard-suite/vantage/compare/v5.24.1...v5.25.0) (2026-12-07)
+
+### Features
+
+* **vantage:** job runs notify in the hub, email opt in ([aa00d48](https://github.com/orchard-suite/vantage/commit/aa00d48247ca756652c61f2440833edf2c96a0c2))
+
+### Bug Fixes
+
+* **vantage:** keep a team map to its own work ([c59edc4](https://github.com/orchard-suite/vantage/commit/c59edc44c154e102a0e151c5a349417a07f162df))
+
 ## [5.24.1](https://github.com/orchard-suite/vantage/compare/v5.24.0...v5.24.1) (2026-12-07)
 
 ### Bug Fixes
