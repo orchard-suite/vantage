@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.23.3](https://github.com/orchard-suite/vantage/compare/v5.23.2...v5.23.3) (2026-12-07)
+
+### Bug Fixes
+
+* **vantage:** keep mine to the spaces you belong to ([c94496a](https://github.com/orchard-suite/vantage/commit/c94496a605c289dd587dbfef984cf4996add05c1))
+
 ## [5.23.2](https://github.com/orchard-suite/vantage/compare/v5.23.1...v5.23.2) (2026-12-07)
 
 ### Bug Fixes
