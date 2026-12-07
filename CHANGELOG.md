@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.17.1](https://github.com/orchard-suite/vantage/compare/v5.17.0...v5.17.1) (2026-12-07)
+
+### Bug Fixes
+
+* **vantage:** let a filer file a request by text ([2bdf552](https://github.com/orchard-suite/vantage/commit/2bdf552c37ed323ad975d6c89e01bc65a8896073))
+
 ## [5.17.0](https://github.com/orchard-suite/vantage/compare/v5.16.0...v5.17.0) (2026-12-07)
 
 ### Features
