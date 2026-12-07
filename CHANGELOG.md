@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.12.1](https://github.com/orchard-suite/vantage/compare/v5.12.0...v5.12.1) (2026-12-07)
+
+### Bug Fixes
+
+* **vantage:** map lanes use scope ids, open work first ([5acc6bf](https://github.com/orchard-suite/vantage/commit/5acc6bf6f73caddb5bf43d84f4c561812d161505))
+
 ## [5.12.0](https://github.com/orchard-suite/vantage/compare/v5.11.0...v5.12.0) (2026-12-07)
 
 ### Features
