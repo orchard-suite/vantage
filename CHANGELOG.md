@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.17.0](https://github.com/orchard-suite/vantage/compare/v5.16.0...v5.17.0) (2026-12-07)
+
+### Features
+
+* **vantage:** an agent's question reads plainly ([a38629f](https://github.com/orchard-suite/vantage/commit/a38629f25bf2041c54fa85f614f795068dd05c0e))
+
 ## [5.16.0](https://github.com/orchard-suite/vantage/compare/v5.15.0...v5.16.0) (2026-12-07)
 
 ### Features
