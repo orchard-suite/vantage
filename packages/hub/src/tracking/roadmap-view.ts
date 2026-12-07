@@ -55,6 +55,8 @@ interface ItemRow {
   readonly attested: string | null;
   readonly grade: Grade | null;
   readonly awaits: boolean;
+  readonly stale: boolean;
+  readonly quiet: boolean;
   readonly workspace: string;
   readonly claim_agent: string | null;
   readonly proof_at: Date | null;
@@ -130,7 +132,7 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
   const ahead = lineup ? `${lineupSql(await lineupPlaces(ctx.db, await lineupOf(ctx.db, p.orgId, lineup)), params)}, ` : '';
   const order = `${ahead}${orderSql(horizons ? params.length - (lineup ? 3 : 0) : undefined)}`;
   const rows = await ctx.dbRead.query<ItemRow>(
-    `select i.id, i.kind_id, i.parent_id, i.key, i.title, i.state, i.class, i.labels, i.state_since, i.began, i.attested::text as attested, i.grade, ${factWhere('unproven')} as awaits,
+    `select i.id, i.kind_id, i.parent_id, i.key, i.title, i.state, i.class, i.labels, i.state_since, i.began, i.attested::text as attested, i.grade, ${factWhere('unproven')} as awaits, ${factWhere('stale')} as stale, ${factWhere('quiet')} as quiet,
             (select w.slug from workspaces w where w.id = i.workspace_id) as workspace,
             case when i.claim_until > now() then i.claim_agent end as claim_agent,
             greatest(
@@ -149,6 +151,7 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
   const keyOf = new Map(shown.map((r) => [r.id, r.key]));
   const parts = await partsOf(ctx, reach, p.orgId, ids);
   const waits = await waitsOf(ctx, reach, p.orgId, ids);
+  const unheld = await unheldWaitsOf(ctx, p.orgId, ids);
   const agents = await agentLabels(ctx.dbRead, shown.map((r) => r.claim_agent));
   const owners = await ownerLabels(ctx.dbRead, shown.map((r) => (r.owner_kind && r.owner_id ? { kind: r.owner_kind, id: r.owner_id } : null)));
   const fc = await forecastOf(ctx.db, p.orgId);
@@ -157,6 +160,7 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
     const def = defs.get(r.kind_id)!;
     const f = forecastsWork(def) && (r.class === 'not-started' || r.class === 'in-progress') ? fc.items[r.id] : undefined;
     const list = parts.get(r.id) ?? [];
+    const open = r.class === 'not-started' || r.class === 'in-progress';
     const note = noteOf(def, r.labels);
     const promised = r.labels['promised'];
     // The plan is the item's own start and end, or for a parent the span its parts give it.
@@ -191,6 +195,8 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
       ...(state?.waits ? { asking: true } : {}),
       ...(owner ? { owner } : {}),
       ...(due ? { due: { date: due.date, overdue: due.overdue, soon: due.soon } } : {}),
+      ...listed('facts', [r.stale && 'stale', r.quiet && 'quiet', open && (waits.get(r.id) ?? []).length > 0 && 'blocked', r.awaits && 'unproven']),
+      ...listed('gaps', [open && r.root === 'roadmap-item' && !list.length && 'no-parts', open && !r.began && !f && !start && !end && 'undated', open && unheld.has(r.id) && 'wait-unheld']),
     };
   });
   const milestones = await milestonesOf(ctx, reach, p.orgId, kinds.map((k) => k.id), keyOf, toward);
@@ -207,6 +213,24 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
     ...(milestones.length > 1 ? { milestones } : {}),
     more: Math.max(0, rows.length - ROADMAP_MAX),
   };
+}
+
+/** A list kept only when it holds something, as one field of an item. */
+function listed<K extends 'facts' | 'gaps', T extends string>(name: K, xs: readonly (T | false)[]): Partial<Record<K, T[]>> {
+  const kept = xs.filter((x): x is T => x !== false);
+  return kept.length ? ({ [name]: kept } as Partial<Record<K, T[]>>) : {};
+}
+
+/** The items that wait on open work nobody holds, owns, or has claimed (VAN-3126): nobody will move what they wait on. */
+async function unheldWaitsOf(ctx: AppContext, orgId: string, ids: readonly string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const rows = await ctx.dbRead.query<{ item_id: string }>(
+    `select distinct l.item_id from item_links l join items w on w.id = l.target
+      where l.rel = 'waits-on' and w.org_id = $1 and l.item_id = any($2::text[]) and w.class in ('not-started', 'in-progress')
+        and w.holders = '[]'::jsonb and w.owner_id is null and not (w.claim_until is not null and w.claim_until > now())`,
+    [orgId, ids],
+  );
+  return new Set(rows.map((r) => r.item_id));
 }
 
 /** Each item's parts the reader may see, with their state in their own kind's words. */

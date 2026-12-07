@@ -17,6 +17,23 @@ export interface RoadmapPart {
   readonly url?: string;
 }
 
+/** What the hub knows of an open or finished item (VAN-3071), as a timeline shows it. */
+export type ItemFact = 'stale' | 'quiet' | 'blocked' | 'unproven';
+
+/** A hole in an item's plan (VAN-3126): an outcome with no parts, open work with no day at all, or a wait on work nobody holds. */
+export type ItemGap = 'no-parts' | 'undated' | 'wait-unheld';
+
+/** A hole in a whole plan (VAN-3126): a milestone its path passes, a decision that owes work no roadmap holds, a program gone quiet, or a goal no work moves. */
+export interface PlanGap {
+  readonly kind: 'milestone-late' | 'decision-owes' | 'quiet-program' | 'goal-unmoved';
+  /** The item, record, or lane it is about. */
+  readonly key: string;
+  readonly title: string;
+  readonly url?: string;
+  /** What is missing, in words. */
+  readonly why: string;
+}
+
 /** How sure a finished item is, and so where its date comes from (VAN-3079): proof a machine read, a ticket the tracker closed, a person's approval, or a person's word. */
 export type EndedBy = 'proof' | 'ticket' | 'approved' | 'attested';
 
@@ -64,6 +81,10 @@ export interface RoadmapItem {
   readonly owner?: string;
   /** For a kind that reads a due day: the day, and whether it is overdue or due soon. */
   readonly due?: { readonly date: string; readonly overdue: boolean; readonly soon: boolean };
+  /** What the hub knows of it (VAN-3071): stale, quiet, blocked, awaits proof. */
+  readonly facts?: readonly ItemFact[];
+  /** Where its plan has a hole (VAN-3126). */
+  readonly gaps?: readonly ItemGap[];
 }
 
 export interface RoadmapMilestone {
@@ -98,6 +119,8 @@ export interface RoadmapData {
   /** Today in the estate's time zone. */
   readonly today: string;
   readonly milestone?: RoadmapMilestone;
+  /** The holes in the whole plan (VAN-3126), each with what is missing. */
+  readonly gaps?: readonly PlanGap[];
   /** The keys drawn that wait on the reader to act: an answer, an approval (VAN-3126). */
   readonly waiting?: readonly string[];
   /** Every open milestone the items work toward, soonest first (VAN-3053); the first is `milestone`. */

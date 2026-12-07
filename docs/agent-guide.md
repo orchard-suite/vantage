@@ -5101,6 +5101,22 @@ work that waits on the reader to answer or approve), done history (each
 finished bar with a dot for how sure it is: proven, approved, or
 attested), and gaps.
 
+Gaps are the holes in a plan, worked out from what the hub holds. An
+item carries its own in `gaps`: `no-parts` (an open outcome with no
+parts), `undated` (open work with no plan and no forecast, which sits in
+the tray), and `wait-unheld` (it waits on open work nobody holds, owns,
+or has claimed); the bar gets a ring and its title says which. The
+plan's own are the answer's `gaps`, each with a `kind`, a `key`, and
+`why`: `milestone-late` (its path lands after its date),
+`decision-owes` (an accepted record in the plan's spaces whose Decision
+says what it means for the code, and that no item links), `quiet-program`
+(a lane with open work and no change in 14 days), and `goal-unmoved` (an
+open goal no open work moves, by `toward` or as a part). They are listed
+under the grid, and in the map's text after its lanes. An item's facts
+(`stale`, `quiet`, `blocked`, `unproven`) read in `facts`, the same as
+the facts a query filters on. File the work a gap names, or link it, and
+the gap goes.
+
 ### Forecasts
 
 The hub says when work will finish, from its own events, and never asks

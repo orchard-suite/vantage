@@ -5,6 +5,7 @@ import { replaceScopes } from '../scopes/repo.ts';
 import { read } from '../text/read.ts';
 import { hold, move, put } from './write.ts';
 import { mapOf } from './scope-map.ts';
+import { link } from './link-write.ts';
 
 const scope = (id: string, name: string, kind: string, parent?: string) => ({ id, name, kind, ...(parent ? { parent } : {}), steward: 'ada@example.com', facets: [], profile: {}, topics: {} });
 
@@ -157,5 +158,43 @@ describe('the map on the rail and in a space', () => {
     expect(m.view.modes.map((o) => o.text)).toEqual(['Ours', 'Everything']);
     expect(m.view.mount.map).toEqual({ space: 'team', mode: 'mine' });
     expect((await t.app.request(`/w/${personal}/map`, { headers: bob.headers })).status).toBe(404);
+  });
+});
+
+describe('the gaps in a plan', () => {
+  test('marks an outcome with no parts, a quiet program, a decision that owes work, and a goal nothing moves', async () => {
+    const { t, ada, personal } = await world();
+    const send = (path: string, body: unknown) => t.json(`/api/v1${path}`, { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID(), ...ada.headers }, body: JSON.stringify(body) });
+    expect((await send('/workspaces/docks/registries', { prefix: 'DOC', name: 'Docking decisions' })).status).toBe(201);
+    const owes = { category: 2, deciders: ['ada@example.com'], decidedOn: '2026-11-01', context: 'Berths fill.', consequences: 'More room.' };
+    expect((await send('/registries/DOC/decisions', { ...owes, title: 'Build a second berth', decision: 'We build one.\n\nWhat this means for the code: a berth service.' })).status).toBe(201);
+    expect((await send('/registries/DOC/decisions', { ...owes, title: 'Name the berths', decision: 'Berths take numbers.' })).status).toBe(201);
+    await t.ctx.db.query("update decisions set status = 'accepted'");
+    expect((await send('/workspaces/docks/documents', { yaml: 'title: Docking goals\nkind: { prefix: DKG, name: Docking goals, base: goal }\nviews: []\n' })).status).toBe(201);
+    await put(t.ctx, ada.principal, { kind: 'DKG', title: 'Turn ships in a day', owner: 'me' }, 'g1');
+    await t.ctx.db.query("update item_rows set updated_at = now() - interval '30 days' where key like 'DK%'");
+    const m = await mapOf(t.ctx, ada.principal, personal, { mode: 'everything' });
+    expect(m.items.find((i) => i.key === 'DKR-1')?.gaps).toContain('no-parts');
+    expect(m.items.find((i) => i.key === 'SHR-1')?.gaps ?? []).not.toContain('no-parts');
+    const gaps = (m.gaps ?? []).map((g) => `${g.kind} ${g.key}`);
+    expect(gaps).toContain('quiet-program p-docks');
+    expect(gaps).not.toContain('quiet-program p-ships');
+    expect(gaps).toContain('goal-unmoved DKG-1');
+    expect((m.gaps ?? []).filter((g) => g.kind === 'decision-owes').map((g) => g.title)).toEqual(['Build a second berth']);
+    // Work toward the goal moves it, and its gap goes.
+    await put(t.ctx, ada.principal, { kind: 'DKW', title: 'Faster mooring', owner: 'me' }, 'w9');
+    await link(t.ctx, ada.principal, 'DKW-2', { rel: 'toward', target: 'DKG-1' }, 'l9');
+    expect(((await mapOf(t.ctx, ada.principal, personal, { mode: 'everything' })).gaps ?? []).map((g) => g.key)).not.toContain('DKG-1');
+  });
+
+  test('marks a wait on work nobody holds, and the map text lists the gaps', async () => {
+    const { t, ada, bob, personal } = await world();
+    await put(t.ctx, bob.principal, { kind: 'SHW', title: 'Order the steel', owner: 'me' }, 'b9');
+    await link(t.ctx, bob.principal, 'SHW-2', { rel: 'waits-on', target: 'SHW-1' }, 'l8');
+    await t.ctx.db.query("update item_rows set holders = '[]'::jsonb, owner_kind = null, owner_id = null where key = 'SHW-1'");
+    const m = await mapOf(t.ctx, ada.principal, personal, { mode: 'everything', open: 'p-ships' });
+    expect(m.items.find((i) => i.key === 'SHW-2')?.gaps).toContain('wait-unheld');
+    const text = (await read(t.ctx, ada.principal, [`${personal}#map:everything`])).text;
+    expect(text).toContain('gap: no-parts');
   });
 });

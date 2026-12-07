@@ -1,7 +1,7 @@
 /**
  * The Map as text (VAN-3126), `<workspace>#map`: a lane per program, each
  * with its open work and the items drawn in it, and the read that opens a
- * lane. `#map` is Mine (Ours for a space), `#map:everything` the whole
+ * lane, then the plan's gaps (VAN-3126). `#map` is Mine (Ours for a space), `#map:everything` the whole
  * plan, and `:<lane>` after either opens one lane.
  */
 import type { RoadmapItem } from '@vantage/layout';
@@ -37,6 +37,8 @@ function itemLine(i: RoadmapItem, waiting: ReadonlySet<string>): string {
     i.run ? `agent at work: ${i.run}` : '',
     waiting.has(i.key) ? 'waits on you' : '',
     i.owner ? `owner ${i.owner}` : '',
+    ...(i.facts ?? []).filter((f) => f !== 'blocked'),
+    ...(i.gaps ?? []).map((g) => `gap: ${g}`),
   ].filter(Boolean);
   return `  ${i.key}  ${i.stateText}  ${i.short ?? i.title}  ${when(i)}${facts.length ? `  ${facts.join('  ')}` : ''}`;
 }
@@ -61,6 +63,7 @@ export function mapLines(m: MapData, slug: string): string {
     out.push(...items.slice(0, per).map((i) => itemLine(i, waiting)));
     if (items.length > per) out.push(`  ${items.length - per} more. more: vantage_read ${base}:${lane.id}`);
   }
+  if (m.gaps?.length) out.push('', `${m.gaps.length} gaps in the plan:`, ...m.gaps.map((g) => `  ${g.kind}  ${g.key}  ${g.title}: ${g.why}`));
   if (m.more) out.push('', `${m.more} more items past the cap; open a lane: vantage_read ${base}:<lane>`);
   out.push('', `read one: vantage_read <key>; the other mode: vantage_read ${m.mode === 'everything' ? `${slug}#map` : `${slug}#map:everything`}`);
   return out.join('\n');
