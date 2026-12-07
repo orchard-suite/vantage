@@ -2302,6 +2302,14 @@ item, the nine verbs, the change feed, the agent's text form and action
 tool, and the work pages. Phases 11 to 13 land the rest, in the order
 VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 
+- **The map** (VAN-3126). A roadmap belongs to a scope, and a person is
+  a scope. `GET /workspaces/<workspace>/map` and `<workspace>#map` draw
+  one timeline with a lane per program, each counting its open work.
+  Mine (Ours for a space) is the work its people own, hold, or asked
+  for, with a person's agents' work and what waits on them; Everything
+  is every program the person belongs to, or under the space's scope,
+  top outcomes first and every level once a lane opens. Finished work
+  stays 90 days behind today. A person's map is their own.
 - **A workspace's roadmap.** A workspace with work has its roadmap
   always, with no document to make: its Work tab opens on every kind it
   defines, the top items with their parts, levels joined by `part-of`, the

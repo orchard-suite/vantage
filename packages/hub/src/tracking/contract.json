@@ -409,6 +409,19 @@
     "body": []
   },
   {
+    "method": "get",
+    "path": "/workspaces/:workspace/map",
+    "params": [
+      "workspace"
+    ],
+    "query": [
+      "mode",
+      "open",
+      "days"
+    ],
+    "body": []
+  },
+  {
     "method": "post",
     "path": "/items/:item/files",
     "params": [

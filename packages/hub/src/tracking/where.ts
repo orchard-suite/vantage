@@ -96,6 +96,10 @@ export interface FindQuery {
   readonly after?: string;
   /** Items each of these does not match. */
   readonly not?: readonly FindQuery[];
+  /** Items at least one of these matches. */
+  readonly any?: readonly FindQuery[];
+  /** Items these people own, hold, or asked for, or these teams own, by id (VAN-3126). */
+  readonly involves?: { readonly users: readonly string[]; readonly teams: readonly string[] };
   /** Only the discarded items (VAN-3109), read from `item_rows`: every other read leaves them out. */
   readonly discarded?: boolean;
   /**
@@ -208,6 +212,19 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     where.push(d.sql);
   }
   if (q.fact) where.push(factWhere(q.fact));
+  if (q.involves) {
+    params.push([...q.involves.users], [...q.involves.teams]);
+    const [u, t] = [params.length - 1, params.length];
+    where.push(`((i.owner_kind = 'user' and i.owner_id = any($${u}::text[])) or (i.owner_kind = 'team' and i.owner_id = any($${t}::text[])) or i.holders ?| $${u}::text[] or i.asker_id = any($${u}::text[]))`);
+  }
+  if (q.any?.length) {
+    const subs: string[] = [];
+    for (const n of q.any) {
+      const sub = await conditions(ctx, p, n, reach, params);
+      subs.push(sub.length ? `coalesce((${sub.join(' and ')}), false)` : 'true');
+    }
+    where.push(`(${subs.join(' or ')})`);
+  }
   // A clause that does not hold, null included: a missing label is not the label.
   for (const n of q.not ?? []) {
     const sub = await conditions(ctx, p, n, reach, params);

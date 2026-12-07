@@ -58,7 +58,7 @@ export const MINE_PAGE = 20;
 /** The most items read to find what waits on a person; past it the oldest go unread. */
 const WAIT_SCAN = 200;
 
-async function waitingOnMe(ctx: AppContext, p: Principal, limit: number): Promise<{ keys: string[]; why: Record<string, string[]>; stale: string[] }> {
+export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number): Promise<{ keys: string[]; why: Record<string, string[]>; stale: string[] }> {
   // Candidates are the open items that name the person or a team of theirs as owner, asker, or a role; the rules then say which wait on them.
   const ids = await ctx.dbRead.query<{ id: string }>(
     `select i.id from items i where i.org_id = $1 and i.class <> 'done' and (
