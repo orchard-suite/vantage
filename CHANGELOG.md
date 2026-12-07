@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.23.0](https://github.com/orchard-suite/vantage/compare/v5.22.1...v5.23.0) (2026-12-07)
+
+### Features
+
+* **vantage:** team journals take member writers ([a54f081](https://github.com/orchard-suite/vantage/commit/a54f0813e02703fa1ea6224e74096eac1a7ec7de))
+
 ## [5.22.1](https://github.com/orchard-suite/vantage/compare/v5.22.0...v5.22.1) (2026-12-07)
 
 ### Bug Fixes
