@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.21.0](https://github.com/orchard-suite/vantage/compare/v5.20.1...v5.21.0) (2026-12-07)
+
+### Features
+
+* **vantage:** draw the map's layers ([c10634f](https://github.com/orchard-suite/vantage/commit/c10634f7574b6dabbacacca0c08decc451a4bdea))
+
 ## [5.20.1](https://github.com/orchard-suite/vantage/compare/v5.20.0...v5.20.1) (2026-12-07)
 
 ### Bug Fixes
