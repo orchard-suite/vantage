@@ -42,6 +42,8 @@ export type JobTrigger =
   | { readonly on: 'item'; readonly events: readonly EventType[]; readonly kinds?: readonly string[] }
   /** A five-field cron in the estate's time zone; it fires only when something changed since the last run. */
   | { readonly on: 'schedule'; readonly cron: string }
+  /** A clock time (`HH:MM`) every night, read in each person's own time zone; it fires only when their journal changed since its last run, and hands the job that day. Personal jobs only. */
+  | { readonly on: 'nightly'; readonly at: string }
   /** The times each person picked among its template's (VAN-3112); with each, it runs at every one, and otherwise only when something changed. */
   | { readonly on: 'times'; readonly each: boolean }
   /** Approved work in the install's workspace left stale by a change: once for each change, at the version it has now (VAN-3111). Workspace jobs only. */

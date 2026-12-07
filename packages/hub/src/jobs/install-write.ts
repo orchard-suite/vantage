@@ -35,6 +35,7 @@ export const TriggerSchema = z.discriminatedUnion('on', [
   z.object({ on: z.literal('journal') }).strict(),
   z.object({ on: z.literal('item'), events: z.array(z.enum(JOB_EVENTS as [string, ...string[]])).min(1).optional(), kinds: z.array(z.string().min(1).max(20)).max(20).optional() }).strict(),
   z.object({ on: z.literal('schedule'), cron: z.string().min(1) }).strict(),
+  z.object({ on: z.literal('nightly'), at: z.string() }).strict(),
   z.object({ on: z.literal('stale') }).strict(),
   z.object({ on: z.literal('released') }).strict(),
 ]);
@@ -68,8 +69,8 @@ const requireAdmin = (p: Principal): void => {
 /**
  * A trigger checked against the template: one that offers times runs at
  * the times each person picks (VAN-3112), so no other trigger is set for
- * it; a journal day starts only a personal job, and a schedule needs a
- * valid cron.
+ * it; a journal day and a night start only a personal job, and a schedule
+ * needs a valid cron.
  */
 export function triggerOf(t: z.output<typeof TriggerSchema> | undefined, template: Pick<JobTemplate, 'mode' | 'options' | 'each' | 'name'>): JobTrigger {
   const mode = template.mode;
@@ -84,6 +85,11 @@ export function triggerOf(t: z.output<typeof TriggerSchema> | undefined, templat
   if (!t) return mode === 'personal' ? { on: 'journal' } : { on: 'item', events: ['created', 'moved'] };
   if (t.on === 'journal') {
     if (mode !== 'personal') throw badRequest("a journal day starts only a personal job: it is one person's day");
+    return t;
+  }
+  if (t.on === 'nightly') {
+    if (mode !== 'personal') throw badRequest("a night starts only a personal job: it is one person's night, read in their own time zone");
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t.at)) throw badRequest(`at: ${t.at} is not a clock time; a night is HH:MM in each person's own time zone, such as 21:00`);
     return t;
   }
   if (t.on === 'stale') {

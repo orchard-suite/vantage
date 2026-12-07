@@ -4152,6 +4152,12 @@ never fires a run (ORC-4007):
   the last one, never on the job's own changes.
 - `{"on": "schedule", "cron": "0 9 * * 1"}` in the estate's time zone,
   only when something changed in the workspace since the last run.
+- `{"on": "nightly", "at": "21:00"}`, for a personal job: each night at
+  that clock time in each person's own time zone (the one they picked in
+  Settings, else the estate's), only when their journal changed since the
+  last run, once a day. Its trigger names `at` and `day`, the person's
+  date at that time, so a job that reads the journal reads the whole day.
+  A run by hand of a personal job names its person's `day` today too.
 - `{"on": "times"}`, set by a template that offers `times`: at each time
   its person picked. A template whose `work` is `each`, such as a
   briefing, runs at every one; any other only when something changed.
@@ -4639,12 +4645,16 @@ person's review weight; a share of the parent goes on the link.
 ### The goals job
 
 The goals job is a personal job (guide#jobs) that keeps one person's
-goals current from their journal, once a day, after they save it. An
+goals current from their journal, once a day. Install it on
+`{"on": "nightly", "at": "21:00"}` so it reads the whole day: on the
+journal trigger it fires 30 minutes after the first quiet spell, often
+long before the day ends. An
 estate's runtime runs it from a short template that points here, so this
 topic is the job's whole instruction. It acts as its person, through its
 own agent identity, so the history names the job beside them.
 
-**What it does, for the day that fired it** (the trigger's `day`):
+**What it does, for the day that fired it** (the trigger's `day`; a
+run by hand reads the day its ask names, else that `day`):
 
 1. Read the day: `~/journal/<day>`. A long day reads in parts
    (`#L1-200`). A day with no page, or none that serves a goal, ends the

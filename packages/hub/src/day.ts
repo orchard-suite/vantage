@@ -46,6 +46,13 @@ export function setTimeZone(tz: string): void {
 /** The estate's time zone. */
 export const timeZone = (): string => zone;
 
+/** The calendar day and the clock (`HH:MM`) an instant reads in a zone: a person's own, for a job that runs at their night (VAN-3112). */
+export function clockIn(tz: string, at: Date | number): { readonly day: string; readonly clock: string } {
+  const p: Record<string, string> = {};
+  for (const part of formatFor(tz).formatToParts(at)) p[part.type] = part.value;
+  return { day: `${p['year']}-${p['month']}-${p['day']}`, clock: `${p['hour']}:${p['minute']}` };
+}
+
 type When = Date | string | number;
 
 const ms = (at: When): number => (typeof at === 'string' ? Date.parse(at) : +at);

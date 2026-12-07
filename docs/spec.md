@@ -3145,12 +3145,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   that also reaches each workspace made or changed to fit later; taking
   the rule away removes the installs it made. A template that offers
   `times` fires at the times each person picked, in the estate's time
-  zone. A job that is on also runs once by hand, with no schedule and
+  zone. A personal job installed on `{on: nightly, at: HH:MM}` fires each
+  night at that clock time in each person's own time zone (their
+  `time.zone`, else the estate's), once a day, only when their journal
+  changed since its last run; its trigger names the person's `day` there.
+  A job that is on also runs once by hand, with no schedule and
   no check for work (`POST /api/v1/installs/<id>/run` with `{person,
   ask}`, or Run now on a space's Jobs page or Your jobs): its person for themselves, an admin
   for a person it serves, a workspace job's owner or an admin; never a
   background run. The fire keeps who asked, its event's trigger is
-  `{on: hand, ask}`, and a budget still holds it back. A template with `fence: own` is fenced (VAN-2024): the hub lets
+  `{on: hand, ask}` (with its person's `day` today, for a personal job), and a budget still holds it back. A template with `fence: own` is fenced (VAN-2024): the hub lets
   its run write only in its person's personal workspace and their
   restricted area, whatever its person may write. Turning a fenced job
   on lets background runs write the journal of both. A fenced run moves
