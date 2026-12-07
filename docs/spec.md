@@ -961,11 +961,22 @@ export interface IndexTarget {
   /api/v1/me/prefs`, each name with its own shape, an unknown name or a
   value of the wrong shape refused. The first is `spaces.open`; the look
   stays on the account (`/api/v1/me/theme`).
-- What jobs did for a person shows on their Desk (VAN-5022), above the
-  Floor: their job runs since they last looked (each with how it ended and
-  what it made, its run's page one click away once the run reached the
-  hub, Ask, and Mark seen), and each move a job
-  made for them with Undo and Dismiss. A job's run that makes a document,
+- The Desk's side panel has three parts, one shown at a time (VAN-3135):
+  Shipped, the reader's own items that reached a shipped state (done, or
+  a state entered only on proof) in the last two weeks, each with its
+  title, its pictures, and a link to the live thing (the address of the
+  newest deployment that carried its commits), with nothing to act on;
+  Working now, the Floor; and Timeline, what the reader and their agents
+  and jobs did in the last two weeks, newest first, filtered by who, what
+  kind (moves, changes, runs, jobs), and which space. The timeline reads
+  a person's events from a kept table (`actor_events`, VAN-3123), then
+  the log by position. It opens on Working now when an agent works, else
+  Shipped. On a phone a bar above the queue reaches each part in one tap.
+- What jobs did for a person shows in that timeline (VAN-5022): each job
+  run (how it ended and what it made, its run's page one click away once
+  the run reached the hub, and Ask), the runs since they last looked
+  marked new with Mark seen, and each move a job made for them with Undo
+  and Dismiss. A job's run that makes a document,
   writes a journal day, or moves a document to another workspace leaves
   an act (`job_acts`, `packages/hub/src/desk/acts.ts`), found by the
   run's fire. A run that ticks lines of an item's Done when leaves one
@@ -1015,7 +1026,12 @@ export interface IndexTarget {
   run that holds the item reads it, a routine starts a run, it waits in
   the owner's agents' queue, or nobody reads it, with what would start a
   run), each move the reader may expect and the gate closes, with the
-  gate's reason, and what the act did once it lands (VAN-5039). A card
+  gate's reason, and what the act did once it lands (VAN-5039). A move's
+  line leads with the state the item goes to, and ends with whether it
+  comes back to the reader, read from the kind's way on from that state:
+  the first later move only people make that names the reader's role, or
+  that its release moves it on proof, or that nothing more comes to them.
+  A check with no proof says so. A card
   offers every move its line names, and asks for what each move's
   `needs` in the kind wants that the item lacks: a choice label as a
   list, an owner, a scope, a date, a number, a link by key. The act sends

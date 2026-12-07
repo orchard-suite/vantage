@@ -21,6 +21,8 @@ import { covering, inForce, standingById } from '../tracking/standing.ts';
 import { asAgentPerson, matching } from '../tracking/routine-fire.ts';
 import { runHref } from '../floor/words.ts';
 import type { Asker } from './queue.ts';
+import { aheadLine, aheadOf, becomes } from './ahead.ts';
+import { isOwner } from '../tracking/owner.ts';
 
 /** Where the work on the other end is now. */
 export type Where = 'running' | 'waiting' | 'stopped' | 'ended' | 'person' | 'nobody';
@@ -133,6 +135,18 @@ const NOBODY_STARTS = 'Nothing starts a run. To start one, take it yourself, del
  * an answer, so a card reads as the reader will press it.
  */
 export async function outcomeOf(ctx: AppContext, f: Found, e: ActEffect, what: 'answer' | 'note' | 'move', now = Date.now()): Promise<Outcome> {
+  const { done, ...o } = await reachOf(ctx, f, e, what, now);
+  if (e.type !== 'moved' || done) return o;
+  // A move says what the item becomes, who works next, and whether it comes back to the reader (VANR-392).
+  const s = f.item;
+  const def = f.kind.definition;
+  const ahead = aheadOf(def, e.to, (role) => (role === 'owner' && isOwner(s.owner, f.caller)) || (role === 'asker' && s.askerId === f.caller.userId));
+  const who = ahead.kind === 'proof' && o.reach !== 'run' ? [] : [o.before];
+  return { ...o, before: [becomes(def, s.key, e.to), ...who, aheadLine(def, s.key, ahead)].join(' ') };
+}
+
+/** Where the act's words go and who works next; `done` when the move ends the item. */
+async function reachOf(ctx: AppContext, f: Found, e: ActEffect, what: 'answer' | 'note' | 'move', now: number): Promise<Outcome & { readonly done?: true }> {
   const s = f.item;
   const word = what === 'answer' ? 'Your answer' : what === 'note' ? 'Your note' : 'This';
   if (e.type === 'released') return { reach: 'nobody', before: `The agent stops and lets go of ${s.key}.`, after: `The agent let go of ${s.key}.` };
@@ -146,7 +160,7 @@ export async function outcomeOf(ctx: AppContext, f: Found, e: ActEffect, what: '
   const ends = e.type === 'moved' ? classOf(f.kind.definition, e.to) : undefined;
   if (ends === 'done' || ends === 'parked') {
     const to = stateOf(f.kind.definition, (e as Extract<ActEffect, { type: 'moved' }>).to)?.text ?? 'closed';
-    return { reach: 'nobody', before: `This moves ${s.key} to ${to}, and no run starts.`, after: `${s.key} is ${to}.` };
+    return { reach: 'nobody', before: `This moves ${s.key} to ${to}, and no run starts.`, after: `${s.key} is ${to}.`, done: true };
   }
   if (queued(f, e)) return { reach: 'queue', before: `${word} is kept on ${s.key}, and it waits in your agents' queue. No run starts now; the next agent session that takes ${s.key} reads it.`, after: `Kept on ${s.key}. It waits for your agents' next session.` };
   return { reach: 'nobody', before: `${word} is kept on ${s.key}, and no agent will read it. ${NOBODY_STARTS}`, after: `Kept on ${s.key}. No agent will read it until someone takes it.` };

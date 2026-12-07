@@ -90,9 +90,9 @@ function CheckCard({ i }: { readonly i: ItemView }) {
   );
 }
 
-/** Proof folded to a count, each one a link when it is one. */
+/** Proof folded to a count, each one a link when it is one; a check with none says so, so its acts are judged knowing it. */
 function ProofFold({ links }: { readonly links: readonly string[] }) {
-  if (!links.length) return null;
+  if (!links.length) return <p className="sg-ex">No proof: no commit, check, or file names this work.</p>;
   return (
     <details className="sg-how">
       <summary>

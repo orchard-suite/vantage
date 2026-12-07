@@ -5,6 +5,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { DeskRow } from '../../../hub/src/desk/queue.ts';
 import type { FloorRun } from '../../../hub/src/floor/read.ts';
+import type { EntryView, ShippedView } from '../../../hub/src/web/desk-model.ts';
 import type { Act, ItemView, StageView } from '../../../hub/src/web/desk-stage-model.ts';
 import { NO_WEIGHT } from '../../../hub/src/desk/weight.ts';
 import { criteriaOf } from '../../../hub/src/tracking/criteria.ts';
@@ -32,11 +33,15 @@ function desk(o: Partial<ViewOf<'desk'>> = {}, stage?: StageView): ViewOf<'desk'
     stage: stage ? { stage, at: 1, of: 3 } : { empty: true, gone: false },
     told: [],
     floor: { working: [run()], stopped: [] },
-    jobs: { runs: [], acts: [] },
+    shipped: [],
+    timeline: [],
     reader: 'u-1',
     ...o,
   };
 }
+
+/** The panel's own button for one of its parts. */
+const partButton = (c: HTMLElement, label: string): HTMLElement => [...c.querySelectorAll<HTMLElement>('.df-parts button')].find((b) => b.textContent?.startsWith(label))!;
 
 const acts = (o: Partial<Acts> = {}): Acts => ({ act: () => undefined, say: () => undefined, refresh: async () => undefined, ...o });
 
@@ -236,6 +241,16 @@ describe('the stage', () => {
     expect(container.querySelector('a[href="https://ci.example/runs/88"]')).toBeTruthy();
   });
 
+  test('a check with no proof says so, and each act says where it leaves the item (VANR-392)', () => {
+    const pass: Act = { label: 'Pass', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/SB-3/move', body: { to: 'shipping' }, note: 'note', primary: true, outcome: { reach: 'nobody', before: 'SB-3 goes to Shipping. Its release moves it on, on proof: nothing more comes to you.', after: 'Kept.' } };
+    const fail: Act = { label: 'Fail', key: 'd', icon: 'left', method: 'POST', api: '/api/v1/items/SB-3/move', body: { to: 'building' }, note: 'note', outcome: { reach: 'queue', before: 'SB-3 goes to Building. It comes back to you at Verifying, to pass.', after: 'Kept.' } };
+    const s: StageView = { form: 'check', row: row('check:SB-3', { lane: 'check', form: 'unproven', title: 'Settle the pile' }), item: item({ key: 'SB-3' }), run: null, proof: [], acts: [pass, fail], end: { where: 'nobody', line: 'No one holds SB-3.' }, closed: [] };
+    const { container } = drawIn(<DeskView view={desk({}, s)} />);
+    expect(container.textContent).toContain('No proof: no commit, check, or file names this work.');
+    expect(container.textContent).toContain('SB-3 goes to Shipping.');
+    expect(container.textContent).toContain('SB-3 goes to Building.');
+  });
+
   test('says how the item got here: its run, steps, time, and spend', () => {
     const history = { id: 'run-1', name: 'run one', steps: 4, ms: 600_000, spend: { amount: 1.25, currency: 'USD' }, events: [{ key: 'SW-2', what: 'claimed it', at: AT }] };
     const s: StageView = { ...question, item: item({ history }) };
@@ -317,25 +332,58 @@ describe('the Floor column', () => {
     expect(refreshed).toBe(1);
   });
 
-  test('lists what jobs did, each move with Undo', async () => {
-    const { sent } = wire({});
-    const v = desk({ jobs: { runs: [{ run: 'r1', template: 'day-brief', at: AT, state: 'done', made: [], moved: 2, report: null, open: '/runs/r1' }], acts: [{ id: 'x1', template: 'day-brief', title: 'Moved Salary notes', at: AT, href: '/w/me/salary-notes', undo: true }] } });
-    const { getByText } = drawIn(<DeskView view={v} />);
-    expect(getByText('Done for you')).toBeTruthy();
-    expect(getByText('Runs since you last looked')).toBeTruthy();
+  test('the panel has three parts, and Shipped shows each title, its pictures, and the live thing, with nothing to press (VANR-396)', () => {
+    const shipped: ShippedView = { key: 'SB-4', title: 'Settle the pile', href: '/w/shop/work/SB-4', state: 'Releasing', at: AT, space: { slug: 'shop', name: 'Shop' }, pictures: [{ name: 'pile.png', src: '/api/v1/items/SB-4/files/f1' }], live: 'https://shop.example.com/board' };
+    const { container, getByRole } = drawIn(<DeskView view={desk({ floor: { working: [], stopped: [] }, shipped: [shipped] })} />);
+    expect([...container.querySelectorAll('.df-parts button')].map((b) => b.querySelector('.seg-l')?.textContent ?? b.textContent)).toEqual(['Shipped', 'Working now', 'Timeline']);
+    expect(getByRole('link', { name: 'Settle the pile' }).getAttribute('href')).toBe('/w/shop/work/SB-4');
+    expect(container.querySelector('.dj-pics img')?.getAttribute('src')).toBe('/api/v1/items/SB-4/files/f1');
+    expect(getByRole('link', { name: 'Open the live thing' }).getAttribute('href')).toBe('https://shop.example.com/board');
+    expect(container.querySelector('#desk-side .dj-run button')).toBeNull();
+  });
+
+  test('the timeline lists what jobs did, each move with Undo, and a run opens in one click with its Ask (VAN-5039)', async () => {
+    const { sent } = wire({ id: 'cnv_2', title: 'About a run of day-brief', state: 'done', model: 'm', mode: 'default', updatedAt: AT });
+    const timeline: EntryView[] = [
+      { id: 'rr1', at: AT, kind: 'job', who: { id: 'job:day-brief', label: 'day-brief', kind: 'job' }, space: null, text: 'day-brief ran', href: '/runs/r1', ask: 'r1', run: { state: 'done', made: [], moved: 2, report: null }, fresh: true },
+      { id: 'ax1', at: AT, kind: 'job', who: { id: 'job:day-brief', label: 'day-brief', kind: 'job' }, space: null, text: 'Moved Salary notes', href: '/w/me/salary-notes', act: { id: 'x1', undo: true } },
+    ];
+    const { container, getByRole, getByText } = drawIn(<DeskView view={desk({ floor: { working: [], stopped: [] }, timeline })} />);
+    fireEvent.click(partButton(container, 'Timeline'));
+    expect(getByRole('link', { name: 'day-brief ran' }).getAttribute('href')).toBe('/runs/r1');
+    expect(container.textContent).toContain('2 moves');
+    expect(getByText('Mark seen')).toBeTruthy();
     fireEvent.click(getByText('Undo'));
     await settle();
     expect(sent[0]?.url).toBe('/api/v1/desk/acts/x1/undo');
-  });
-
-  test('a job run opens its run in one click, and Ask opens Sprout on it (VAN-5039)', async () => {
-    const { sent } = wire({ id: 'cnv_2', title: 'About a run of day-brief', state: 'done', model: 'm', mode: 'default', updatedAt: AT });
-    const v = desk({ jobs: { runs: [{ run: 'r1', template: 'day-brief', at: AT, state: 'done', made: [], moved: 0, report: null, open: '/runs/r1' }], acts: [] } });
-    const { container, getByRole } = drawIn(<DeskView view={v} />);
-    expect(container.querySelector('.dj-run a.link')?.getAttribute('href')).toBe('/runs/r1');
     fireEvent.click(getByRole('button', { name: 'Ask Sprout' }));
     await settle();
-    expect(sent[0]).toMatchObject({ url: '/api/sprout/conversations', method: 'POST', body: { about: { run: 'r1' } } });
-    expect(location.pathname).toBe('/sprout/cnv_2');
+    expect(sent[1]).toMatchObject({ url: '/api/sprout/conversations', method: 'POST', body: { about: { run: 'r1' } } });
+  });
+
+  test('the timeline filters by who did it, what kind, and which space', () => {
+    const e = (id: string, who: EntryView['who'], kind: EntryView['kind'], space: string): EntryView => ({ id, at: AT, kind, who, space: { slug: space, name: space }, text: id, href: null });
+    const you = { id: 'you', label: 'You', kind: 'you' as const };
+    const agent = { id: 'agent:a1', label: 'runner on box-1', kind: 'agent' as const };
+    const timeline = [e('moved SW-1', you, 'move', 'shop'), e('changed SW-2', agent, 'change', 'shop'), e('moved SB-1', agent, 'move', 'lab')];
+    const { container, getByRole, getByLabelText } = drawIn(<DeskView view={desk({ floor: { working: [], stopped: [] }, timeline })} />);
+    fireEvent.click(partButton(container, 'Timeline'));
+    const shown = () => [...container.querySelectorAll('#desk-side .dj-act .dj-top span:first-child')].map((x) => x.textContent);
+    expect(shown()).toEqual(['moved SW-1', 'changed SW-2', 'moved SB-1']);
+    fireEvent.change(getByLabelText('Who did it'), { target: { value: 'agent:a1' } });
+    expect(shown()).toEqual(['changed SW-2', 'moved SB-1']);
+    fireEvent.change(getByLabelText('What kind'), { target: { value: 'move' } });
+    expect(shown()).toEqual(['moved SB-1']);
+    fireEvent.change(getByLabelText('Which space'), { target: { value: 'shop' } });
+    expect(container.textContent).toContain('Nothing matches these filters.');
+  });
+
+  test("the phone's bar opens each part of the panel in one tap", () => {
+    const { container, getByRole } = drawIn(<DeskView view={desk()} />);
+    const jump = container.querySelector('.df-jump')!;
+    expect(container.querySelector('.df-parts [aria-pressed="true"]')?.textContent).toContain('Working now');
+    fireEvent.click([...jump.querySelectorAll('button')].find((b) => b.textContent === 'Timeline')!);
+    expect(container.querySelector('.df-parts [aria-pressed="true"]')?.textContent).toBe('Timeline');
+    expect(getByRole('combobox', { name: 'Who did it' })).toBeTruthy();
   });
 });
