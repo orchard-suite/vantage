@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.29.0](https://github.com/orchard-suite/vantage/compare/v5.28.1...v5.29.0) (2026-12-07)
+
+### Features
+
+* **vantage:** self approval is the default ([d03a515](https://github.com/orchard-suite/vantage/commit/d03a515f6be33c54d177ed45608656eb4b11f3f3))
+
 ## [5.28.1](https://github.com/orchard-suite/vantage/compare/v5.28.0...v5.28.1) (2026-12-07)
 
 ### Bug Fixes
