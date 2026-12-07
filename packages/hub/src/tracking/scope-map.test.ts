@@ -50,8 +50,8 @@ describe('a person’s map', () => {
     const { t, ada, personal } = await world();
     const m = await mapOf(t.ctx, ada.principal, personal, { mode: 'mine' });
     expect(keysIn(m)).toEqual(['DKW-1', 'SHR-1']);
-    expect(keysIn(m, 'program:p-ships')).toEqual(['SHR-1']);
-    expect(keysIn(m, 'program:p-docks')).toEqual(['DKW-1']);
+    expect(keysIn(m, 'p-ships')).toEqual(['SHR-1']);
+    expect(keysIn(m, 'p-docks')).toEqual(['DKW-1']);
     expect(m.lanes.map((l) => l.text)).toEqual(['Docking', 'Shipping']);
     expect(m.whose.kind).toBe('person');
   });
@@ -61,16 +61,16 @@ describe('a person’s map', () => {
     const m = await mapOf(t.ctx, ada.principal, personal, { mode: 'everything' });
     expect(keysIn(m)).toEqual(['DKR-1', 'SHR-1']);
     const lane = (id: string) => m.lanes.find((l) => l.id === id);
-    expect(lane('program:p-ships')).toMatchObject({ text: 'Shipping', drawn: 1, work: 3 });
+    expect(lane('p-ships')).toMatchObject({ text: 'Shipping', drawn: 1, work: 3 });
     expect(lane('space:loose')).toMatchObject({ kind: 'space', drawn: 0, work: 1 });
   });
 
   test('an opened lane draws its outcomes at every level, and only that lane', async () => {
     const { t, ada, personal } = await world();
-    const m = await mapOf(t.ctx, ada.principal, personal, { mode: 'everything', open: 'program:p-ships' });
+    const m = await mapOf(t.ctx, ada.principal, personal, { mode: 'everything', open: 'p-ships' });
     expect(keysIn(m)).toEqual(['SHR-1', 'SHR-2']);
-    expect(m.lanes.map((l) => l.id)).toEqual(['program:p-ships']);
-    await expect(mapOf(t.ctx, ada.principal, personal, { mode: 'everything', open: 'program:nowhere' })).rejects.toThrow('not a lane');
+    expect(m.lanes.map((l) => l.id)).toEqual(['p-ships']);
+    await expect(mapOf(t.ctx, ada.principal, personal, { mode: 'everything', open: 'nowhere' })).rejects.toThrow('not a lane');
   });
 
   test('Mine flags what waits on them, and keeps finished work for a window', async () => {
@@ -87,7 +87,10 @@ describe('a person’s map', () => {
     await hold(t.ctx, ada.principal, 'DKW-1', 'me', 'h2');
     await move(t.ctx, ada.principal, 'DKW-1', { to: 'doing' }, 'm2');
     await move(t.ctx, ada.principal, 'DKW-1', { to: 'done' }, 'd2');
-    expect(keysIn(await mapOf(t.ctx, ada.principal, personal, { mode: 'mine' }))).toContain('DKW-1');
+    const after = await mapOf(t.ctx, ada.principal, personal, { mode: 'mine' });
+    expect(keysIn(after)).toContain('DKW-1');
+    // Open work comes first, so the cap leaves out finished work before open work.
+    expect(after.items.map((i) => Boolean(i.ended))).toEqual([...after.items].map((i) => Boolean(i.ended)).sort((a, b) => Number(a) - Number(b)));
     await t.ctx.db.query("update item_rows set state_since = now() - interval '200 days' where key = 'DKW-1'");
     expect(keysIn(await mapOf(t.ctx, ada.principal, personal, { mode: 'mine' }))).not.toContain('DKW-1');
     expect(keysIn(await mapOf(t.ctx, ada.principal, personal, { mode: 'mine', days: 365 }))).toContain('DKW-1');
@@ -119,7 +122,7 @@ describe('the map as text and over the API', () => {
     expect(text).toContain('Your map, Everything: 2 items in 3 lanes');
     expect(text).toContain('Loose (space:loose): 0 drawn, 1 open items of any kind; work with no outcome over it');
     expect(text).toContain('SHR-1');
-    const lane = (await read(t.ctx, ada.principal, [`${personal}#map:everything:program:p-ships`])).text;
+    const lane = (await read(t.ctx, ada.principal, [`${personal}#map:everything:p-ships`])).text;
     expect(lane).toContain('SHR-2');
     expect(lane).not.toContain('DKR-1');
   });
