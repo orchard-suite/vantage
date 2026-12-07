@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.13.0](https://github.com/orchard-suite/vantage/compare/v5.12.1...v5.13.0) (2026-12-07)
+
+### Features
+
+* **vantage:** read the meets trailer ([c5d9db1](https://github.com/orchard-suite/vantage/commit/c5d9db1bd9c4e6d0a43766182582ad9ee7df719a))
+* **vantage:** commits meet lines, the hub closes ([64cad2c](https://github.com/orchard-suite/vantage/commit/64cad2c19f1838b34cd35973220492b6180ec25f))
+* **vantage:** proof never reopens done work ([4774566](https://github.com/orchard-suite/vantage/commit/47745664e11b2899fd6d7603ed3e924d3d8fec8e))
+
 ## [5.12.1](https://github.com/orchard-suite/vantage/compare/v5.12.0...v5.12.1) (2026-12-07)
 
 ### Bug Fixes
