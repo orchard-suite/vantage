@@ -11,6 +11,7 @@
 import { dayNumber, dayText, hueName, laneFacts, milestonesOf, outcomeLanes, roadmapWindow, shortDay, undatedOf, waitLines, type ItemFact, type ItemGap, type OutcomeLane, type PlanGap, type RoadmapData } from '@vantage/layout/core';
 import { h } from '../dom.ts';
 import { renderLayers } from './layers.ts';
+import { menu } from './menu.ts';
 import { renderNavigator } from './navigator.ts';
 import { renderTray } from './tray.ts';
 
@@ -137,7 +138,6 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
   if (!lanes.length) grid.appendChild(wrapped('rm-tl-foot', 'Nothing open, and nothing finished lately.'));
   if (earlier) grid.appendChild(wrapped('rm-tl-foot', `${earlier} more finished before ${shortDay(dayText(start + 1))}; the list has them.`));
   for (const m of stones) grid.appendChild(wrapped(`rm-tl-foot ms${m.atRisk ? ' risk' : ''}`, `◆ ${m.title}${m.date ? `, ${shortDay(m.date)}` : ''}${m.p85 ? `: 85% lands ${shortDay(m.p85)}` : ''}${m.atRisk ? ', at risk' : ''}`));
-  if (data.gaps?.length) grid.appendChild(planGapsRow(data.gaps));
   const undated = undatedOf(data);
   // A day under a point on a lane's track, for a drop from the tray.
   const dayAt = (cx: number, cy: number): number | undefined => {
@@ -145,9 +145,11 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
     if (!t) return undefined;
     return start + Math.floor((cx - t.getBoundingClientRect().left) / day);
   };
-  if (undated.length) wrap.appendChild(renderTray(undated, { item: (k) => host.item(k), ...(host.date && data.author ? { date: host.date } : {}) }, dayAt));
+
   const scale = SCALES.findIndex((s) => s.id === host.scale);
   const nav = renderNavigator({ start, end, lanes, scroller, width, name: () => corner.getBoundingClientRect().width, zoom: (step) => host.zoom(step), wider: scale < SCALES.length - 1, closer: scale > 0 });
+  if (undated.length) nav.appendChild(renderTray(undated, { item: (k) => host.item(k), ...(host.date && data.author ? { date: host.date } : {}) }, dayAt));
+  if (data.gaps?.length) nav.appendChild(planGapsMenu(data.gaps));
   nav.appendChild(renderLayers(wrap));
   wrap.append(grid, nav);
   // Open on today, a little in from the left, so the recent past and what comes next both show.
@@ -163,19 +165,17 @@ const GAP_WORDS: Record<ItemGap, string> = { 'no-parts': 'no parts yet', undated
 const FACT_WORDS: Record<ItemFact, string> = { stale: 'stale', quiet: 'quiet', blocked: 'blocked', unproven: 'awaits proof' };
 const PLAN_GAP_WORDS: Record<PlanGap['kind'], string> = { 'milestone-late': 'Milestone late', 'decision-owes': 'Decision owes work', 'quiet-program': 'Quiet program', 'goal-unmoved': 'Goal nothing moves' };
 
-/** The whole plan's gaps, under the grid: each names what it is about and what is missing. */
-function planGapsRow(gaps: readonly PlanGap[]): HTMLElement {
-  const row = h('div', 'rm-tl-foot rm-gap rm-gaps');
-  const list = row.appendChild(h('span'));
-  list.appendChild(h('b', undefined, `${gaps.length} gap${gaps.length === 1 ? '' : 's'} in the plan`));
+/** The whole plan's gaps, a menu in the bottom bar: each names what it is about and what is missing. */
+function planGapsMenu(gaps: readonly PlanGap[]): HTMLElement {
+  const m = menu('rm-gaps rm-gap', 'Gaps', gaps.length);
   for (const g of gaps) {
-    const one = list.appendChild(h('span', 'rm-gaps-one'));
+    const one = m.list.appendChild(h('div', 'rm-gaps-one'));
     one.appendChild(h('em', undefined, PLAN_GAP_WORDS[g.kind]));
     const name = one.appendChild(h(g.url ? 'a' : 'span', undefined, `${g.key} ${g.title}`));
     if (g.url) (name as HTMLAnchorElement).href = g.url;
-    one.append(`: ${g.why}`);
+    name.title = g.why;
   }
-  return row;
+  return m.el;
 }
 
 /** How sure finished work is (VAN-3079), as its mark names it. */
