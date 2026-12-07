@@ -120,15 +120,19 @@ describe('a person’s map', () => {
 });
 
 describe('a space’s map', () => {
-  test('Everything draws the outcomes under its scope; Ours draws its people’s work', async () => {
+  test('Everything draws the outcomes under its scope; Ours draws all the work that serves it, never its members\' work elsewhere', async () => {
     const { t, ada, bob } = await world();
     const all = await mapOf(t.ctx, ada.principal, 'team', { mode: 'everything' });
     expect(keysIn(all)).toEqual(['DKR-1', 'SHR-1']);
     expect(all.lanes.some((l) => l.id === 'space:loose')).toBe(false);
-    expect(keysIn(await mapOf(t.ctx, ada.principal, 'team', { mode: 'mine' }))).toEqual(['DKW-1', 'SHR-1']);
+    // Ours is every level of the work under the space's scope.
+    expect(keysIn(await mapOf(t.ctx, ada.principal, 'team', { mode: 'mine' }))).toEqual(['DKR-1', 'DKW-1', 'SHR-1', 'SHR-2', 'SHW-1']);
+    // A member's work in a space the scope does not hold is theirs, not the space's: Ada's and Bob's loose work stay out.
+    await put(t.ctx, ada.principal, { kind: 'LSW', title: 'Mend the fence', owner: 'me' }, 'a9');
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g-bob-team', org_id, id, 'user', $1, 'viewer' from workspaces where slug = 'team'", [bob.principal.userId]);
-    // Ours is its people's work wherever it sits, Bob's loose work too.
-    expect(keysIn(await mapOf(t.ctx, ada.principal, 'team', { mode: 'mine' }))).toEqual(['DKR-1', 'DKW-1', 'LSW-1', 'SHR-1', 'SHR-2', 'SHW-1']);
+    const ours = await mapOf(t.ctx, ada.principal, 'team', { mode: 'mine' });
+    expect(keysIn(ours)).toEqual(['DKR-1', 'DKW-1', 'SHR-1', 'SHR-2', 'SHW-1']);
+    expect(ours.lanes.some((l) => l.id === 'space:loose')).toBe(false);
   });
 });
 
