@@ -1,7 +1,7 @@
 import { withDom } from '../../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import { fireEvent, render } from '@testing-library/react';
-import type { ConversationSummary, Send } from '../../../../hub/src/sprout/contract.ts';
+import type { ConversationSummary, Send, SproutModels } from '../../../../hub/src/sprout/contract.ts';
 import { page, settle } from '../testing/page.ts';
 import { events, fakeConversations } from '../testing/stream.ts';
 import { createDraftStore } from '../composer/draft-store.ts';
@@ -35,30 +35,35 @@ function hub(): Hub {
     zones,
     refuse: null,
     hold: null,
-    start: async () => {
-      calls.push('start');
+    start: async (model?: string) => {
+      calls.push(model ? `start ${model}` : 'start');
       return summary({ id: `c${++made}` });
     },
     send: async (id: string, what: Send) => {
-      calls.push(`${what.type} ${id}${what.type === 'send' ? ` ${what.text}${what.now ? ' now' : ''}${what.fresh ? ' fresh' : ''}` : ''}`);
+      calls.push(`${what.type} ${id}${what.type === 'send' ? ` ${what.text}${what.now ? ' now' : ''}${what.fresh ? ' fresh' : ''}` : what.type === 'effort' ? ` ${what.effort}` : ''}`);
       if (what.type === 'send') zones.push(what.zone);
       if (h.hold === null && h.refuse === null) return { id: 'm1' };
       await new Promise<void>((release) => (h.hold = release));
       if (h.refuse !== null) throw new Error(h.refuse);
       return { id: 'm1' };
     },
+    secret: async (id: string, ask: string, value: string) => void calls.push(`secret ${id} ${ask} ${value.length}`),
     rename: async (id: string, title: string) => void calls.push(`rename ${id} ${title}`),
     remove: async (id: string) => void calls.push(`remove ${id}`),
   };
   return h;
 }
 
-function mount(over: { id?: string | null; summary?: ConversationSummary; configured?: boolean } = {}) {
+/** A hub that has not answered which models it offers. */
+const unread = (): Promise<SproutModels> => new Promise(() => undefined);
+
+function mount(over: { id?: string | null; summary?: ConversationSummary; configured?: boolean; models?: SproutModels } = {}) {
   const f = fakeConversations();
   const h = hub();
   const moves: string[] = [];
   const drafts = createDraftStore();
   const freshArms = createFreshSessionArms();
+  const models = over.models;
   let id = over.id ?? null;
   const draw = () => (
     <ToastProvider>
@@ -80,6 +85,7 @@ function mount(over: { id?: string | null; summary?: ConversationSummary; config
         from={f.conversations}
         drafts={drafts}
         freshArms={freshArms}
+        readModels={models ? async () => models : unread}
       />
     </ToastProvider>
   );
@@ -362,5 +368,42 @@ describe('the chat page', () => {
     expect(page().getByText('Sprout has no model to talk to yet')).toBeDefined();
     expect(page().getByText('Whoever runs this hub can set one up.')).toBeDefined();
     expect(h.calls).toEqual([]);
+  });
+
+  test("a new chat's model and level go with its first message", async () => {
+    const models: SproutModels = { models: [{ value: 'harbor-large', name: 'Harbor Large', description: '', efforts: ['low', 'high'] }, { value: 'quay-fast', name: 'Quay Fast', description: '', efforts: ['low', 'high'] }], default: 'harbor-large', reach: { state: 'ready', checkedAt: '2026-01-05T09:00:00.000Z' } };
+    const { h } = mount({ models });
+    await settle();
+    fireEvent.click(page().getByRole('button', { name: 'Model: Harbor Large' }));
+    await settle();
+    fireEvent.click(page().getByRole('option', { name: 'Quay Fast' }));
+    await settle();
+    fireEvent.click(page().getByRole('radio', { name: 'High' }));
+    await settle();
+    expect(page().getByRole('button', { name: 'Model: Quay Fast, High thinking' })).toBeTruthy();
+    expect(h.calls).toEqual([]);
+    type('Plan the move');
+    fireEvent.click(page().getByRole('button', { name: 'Submit message' }));
+    await settle();
+    expect(h.calls.slice(0, 2)).toEqual(['start quay-fast', 'effort c1 high']);
+  });
+
+  test('a hub that cannot reach Claude says so over the box; Refresh asks again, and the notice goes once Claude answers', async () => {
+    const down: SproutModels = { models: [], default: '', reach: { state: 'error', message: 'Credential refused', checkedAt: '2026-01-05T09:00:00.000Z' } };
+    const up: SproutModels = { ...down, reach: { state: 'ready', checkedAt: '2026-01-05T09:01:00.000Z' } };
+    const reads: boolean[] = [];
+    const f = fakeConversations();
+    render(
+      <ToastProvider>
+        <ChatView conversationId={null} configured onOpen={() => undefined} onNew={() => undefined} api={hub()} from={f.conversations} drafts={createDraftStore()} freshArms={createFreshSessionArms()} readModels={async (fresh) => (reads.push(fresh ?? false), fresh ? up : down)} />
+      </ToastProvider>,
+    );
+    await settle();
+    expect(page().getByText('Claude provider status')).toBeTruthy();
+    expect(page().getByText('Credential refused')).toBeTruthy();
+    fireEvent.click(page().getByRole('button', { name: 'Refresh Claude provider status' }));
+    await settle();
+    expect(reads).toEqual([false, true]);
+    expect(page().queryByText('Claude provider status')).toBeNull();
   });
 });

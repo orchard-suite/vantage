@@ -5,7 +5,7 @@ import { VIEW_AS_COOKIE } from '../auth/view-as.ts';
 import { createToken } from '../auth/tokens.ts';
 import { createHubApp } from '../web/app.ts';
 import { keepAct } from './acts.ts';
-import { parseEvent, SPROUT_API, SPROUT_PAGE, type ConversationEvent, type ConversationSummary } from './contract.ts';
+import { parseEvent, SPROUT_API, SPROUT_MODELS_API, SPROUT_PAGE, type ConversationEvent, type ConversationSummary, type SproutModel } from './contract.ts';
 import { PAGE_HEADER } from '../web/app-paths.ts';
 import type { Control, SproutEngine } from './engine.ts';
 import { append, CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './store.ts';
@@ -21,10 +21,12 @@ function recorder(): SproutEngine & { readonly woken: string[]; readonly control
   return { woken, controls, wake: async (id) => void woken.push(id), control: async (id, c) => void controls.push({ id, c }), start: async () => undefined, stop: async () => undefined, size: () => 0, load: () => ({ working: 0, warm: 0, slots: 0 }) };
 }
 
-async function hub(env: Record<string, string> = CONFIGURED) {
+const HARBOR: SproutModel = { value: 'harbor-large', name: 'Harbor Large', description: 'The most able', efforts: ['low', 'medium', 'high', 'max'] };
+
+async function hub(env: Record<string, string> = CONFIGURED, models: () => Promise<readonly SproutModel[]> = async () => [HARBOR]) {
   const t = await testApp({ env });
   const engine = recorder();
-  const app = createHubApp(t.ctx, { sprout: { engine, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX) } });
+  const app = createHubApp(t.ctx, { sprout: { engine, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX), models } });
   const origin = new URL(t.ctx.config.PUBLIC_URL).origin;
   const call = async (as: Record<string, string>, path: string, method = 'GET', body?: unknown): Promise<{ status: number; body: Record<string, unknown> }> => {
     const res = await app.request(path, { method, headers: { ...as, origin, 'content-type': 'application/json' }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
@@ -149,12 +151,62 @@ describe("Sprout's routes", () => {
     expect((await h.call(ANA, path, 'POST', { type: 'answer', ask: 'a1', answer: { answers: { 'Which?': 'North' } } })).status).toBe(202);
     expect((await h.call(ANA, path, 'POST', { type: 'model', model: 'claude-other' })).status).toBe(200);
     expect((await h.call(ANA, path, 'POST', { type: 'mode', mode: 'plan' })).status).toBe(200);
+    expect((await h.call(ANA, path, 'POST', { type: 'effort', effort: 'high' })).status).toBe(200);
+    expect((await h.call(ANA, path, 'POST', { type: 'effort', effort: 'loud' })).status).toBe(400);
     expect((await h.call(ANA, path, 'POST', { type: 'shout' })).status).toBe(400);
     expect((await h.call(ANA, path, 'POST', { type: 'send', text: '   ' })).status).toBe(400);
-    expect(h.engine.controls.map((x) => x.c)).toEqual([{ kind: 'stop' }, { kind: 'stop', force: true }, { kind: 'answer', ask: 'a1', answer: { answers: { 'Which?': 'North' } } }, { kind: 'model', model: 'claude-other' }, { kind: 'mode', mode: 'plan' }]);
-    expect((await h.call(ANA, `${SPROUT_API}/${c.id}`)).body).toMatchObject({ model: 'claude-other', mode: 'plan', seq: 7 });
+    expect(h.engine.controls.map((x) => x.c)).toEqual([{ kind: 'stop' }, { kind: 'stop', force: true }, { kind: 'answer', ask: 'a1', answer: { answers: { 'Which?': 'North' } } }, { kind: 'model', model: 'claude-other' }, { kind: 'mode', mode: 'plan' }, { kind: 'effort', effort: 'high' }]);
+    expect((await h.call(ANA, `${SPROUT_API}/${c.id}`)).body).toMatchObject({ model: 'claude-other', mode: 'plan', effort: 'high', seq: 8 });
     const history = (await h.call(ANA, `${SPROUT_API}/${c.id}/history`)).body['events'] as ConversationEvent[];
-    expect(history.map((e) => e.kind)).toEqual(['queued', 'queued', 'queue.dropped', 'queue.edited', 'queue.dropped', 'model', 'mode']);
+    expect(history.map((e) => e.kind)).toEqual(['queued', 'queued', 'queue.dropped', 'queue.edited', 'queue.dropped', 'model', 'mode', 'effort']);
+    // Back to the model's own level: the summary names none.
+    expect((await h.call(ANA, path, 'POST', { type: 'effort', effort: null })).status).toBe(200);
+    expect((await h.call(ANA, `${SPROUT_API}/${c.id}`)).body['effort']).toBeUndefined();
+    await h.t.ctx.db.close();
+  });
+
+  test('a person reads the models they may pick, asked of Claude Code once and kept or again on Refresh; one that cannot be read says why', async () => {
+    let asked = 0;
+    const h = await hub(CONFIGURED, async () => {
+      asked++;
+      return [HARBOR];
+    });
+    const first = await h.call(ANA, SPROUT_MODELS_API);
+    expect(first.status).toBe(200);
+    expect(first.body).toMatchObject({ models: [HARBOR], default: '', reach: { state: 'ready' } });
+    await h.call(BEN, SPROUT_MODELS_API);
+    expect(asked).toBe(1);
+    await h.call(BEN, `${SPROUT_MODELS_API}?fresh=1`);
+    expect(asked).toBe(2);
+    await h.t.ctx.db.close();
+    const down = await hub(CONFIGURED, async () => {
+      throw new Error('no answer');
+    });
+    expect((await down.call(ANA, SPROUT_MODELS_API)).body).toMatchObject({ models: [], default: '', reach: { state: 'error', message: 'no answer' } });
+    await down.t.ctx.db.close();
+  });
+
+  test('a secret Sprout waits on goes from its card to the sealed store, only from an org admin signed in, and Sprout hears only that it was saved', async () => {
+    const h = await hub();
+    const c = await h.open(ANA);
+    const path = `${SPROUT_API}/${c.id}/secret`;
+    expect((await h.call(ANA, path, 'POST', { ask: 's1', value: 'tok-1' })).status).toBe(409);
+    await append(h.t.ctx.db, c.id, [{ kind: 'ask', ask: 's1', turn: 't1', body: { kind: 'secret', name: 'orrery/read', label: 'The read token', reason: 'For the connector.', replaces: false } }]);
+    // Ben is no admin, and a token never types a secret for its person.
+    const bens = await h.open(BEN);
+    await append(h.t.ctx.db, bens.id, [{ kind: 'ask', ask: 's2', turn: 't1', body: { kind: 'secret', name: 'ben/token', label: 'A token', reason: 'For a connector.', replaces: false } }]);
+    expect((await h.call(BEN, `${SPROUT_API}/${bens.id}/secret`, 'POST', { ask: 's2', value: 'tok' })).status).toBe(403);
+    const { headers } = await h.t.bearer('ana@example.com');
+    expect((await h.call(headers, path, 'POST', { ask: 's1', value: 'tok-1' })).status).toBe(403);
+    expect((await h.call(ANA, path, 'POST', { ask: 's1', value: 'tok-1' })).status).toBe(202);
+    expect(h.engine.controls.at(-1)).toEqual({ id: c.id, c: { kind: 'answer', ask: 's1', answer: { saved: true } } });
+    const stored = await h.t.ctx.db.query<{ name: string }>("select name from secrets where name = 'orrery/read'");
+    expect(stored).toHaveLength(1);
+    // The value is in no event of the conversation, and the answer route cannot claim a save.
+    const events = await h.t.ctx.db.query<{ body: unknown }>('select body from sprout_events where conversation_id = $1', [c.id]);
+    expect(JSON.stringify(events)).not.toContain('tok-1');
+    await h.call(ANA, `${SPROUT_API}/${c.id}/send`, 'POST', { type: 'answer', ask: 's1', answer: { saved: true } });
+    expect(h.engine.controls.at(-1)?.c).toEqual({ kind: 'answer', ask: 's1', answer: {} });
     await h.t.ctx.db.close();
   });
 

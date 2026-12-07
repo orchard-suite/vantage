@@ -28,6 +28,11 @@ export async function putSecret(db: Db, key: string, orgId: string, name: string
   return (await maybe<SecretRow>(db, 'select id, name, created_at, updated_at from secrets where org_id = $1 and name = $2', [orgId, name]))!;
 }
 
+/** Whether a secret of this name is stored; never its value. */
+export async function hasSecret(db: Db, orgId: string, name: string): Promise<boolean> {
+  return (await maybe<{ id: string }>(db, 'select id from secrets where org_id = $1 and name = $2', [orgId, name])) !== undefined;
+}
+
 export async function listSecrets(db: Db, orgId: string): Promise<SecretRow[]> {
   return db.query<SecretRow>('select id, name, created_at, updated_at from secrets where org_id = $1 order by name', [orgId]);
 }

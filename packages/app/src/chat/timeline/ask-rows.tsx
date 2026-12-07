@@ -1,13 +1,15 @@
-// upstream: t3code asks.questions@93fe0b6f6c4544437916a8a9c025bf601ca6a4d4
+// upstream: t3code asks.questions@5860bfcc94085d5f1496f85ad251960f8606aa6e
 /**
  * What Sprout asked the person, where it asked it. A plan shows as its
  * card, with what became of it once answered. Questions show as one line
  * each with the answer given; while they wait, the card over the message
- * box takes the answers.
+ * box takes the answers. A secret shows as its private card while Sprout
+ * waits for it, then as one line that says how it ended.
  */
 import type { Answer } from '../../../../hub/src/sprout/contract.ts';
 import { ChatIcon, CheckIcon } from '../ui/icons.tsx';
 import { ProposedPlanCard } from './proposed-plan-card.tsx';
+import { SecretRequestCard } from './secret-request-card.tsx';
 import type { TimelineRowOf } from './rows.ts';
 
 function planOutcome(answer: Answer | undefined): string | null {
@@ -32,6 +34,7 @@ export function AskRow({ row }: { readonly row: TimelineRowOf<'ask'> }) {
       </div>
     );
   }
+  if (body.kind === 'secret') return <SecretRequestCard id={row.entry.id} body={body} answer={answer} />;
   return (
     <div className="flex flex-col gap-1 px-1 text-s" data-row="ask">
       {body.questions.map((q) => {

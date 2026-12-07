@@ -101,7 +101,7 @@ export const FEATURES: readonly Feature[] = [
     ['asks.machines', 'Link another machine, or hand a thread to one', ['LinkRequestCard*', 'HandoffRequestCard*', 'ThreadHandoff*', 'useHandoffProject*'], NO_HOST],
   ]),
   ...area('Model', [
-    ['model.picker', 'Pick the model, with search and keys', ['ProviderModelPicker*', 'ModelPickerContent*', 'ModelPickerSidebar*', 'ModelListRow*', 'modelPickerKeys*', 'modelOrdering*', 'modelPickerVisibility*', 'modelSearch*', 'useComposerProviderModel*', 'useApplyThreadModelPick*', 'composerProviderState*']],
+    ['model.picker', 'Pick the model, with search and keys', ['ProviderModelPicker*', 'ModelPickerContent*', 'ModelPickerSidebar*', 'ModelListRow*', 'modelPickerKeys*', 'modelOrdering*', 'modelPickerVisibility*', 'modelSearch*', 'searchRanking*', 'useComposerProviderModel*', 'useApplyThreadModelPick*', 'composerProviderState*']],
     ['model.effort', 'Pick how hard the model thinks, and its speed', ['ComposerModelEffort*', 'EffortGlyph*', 'TraitsPicker*', 'TraitsSpeed*', 'modelTraits*']],
     ['model.providers', 'A banner when the model is out: here, when Sprout\'s key is spent or unreachable', ['ProviderInstanceIcon*', 'ProviderPackageIcon*', 'ProviderStartingIcon*', 'providerIconUtils*', 'ProviderStatusBanner*', 'ChatGptSharingControl*']],
   ]),

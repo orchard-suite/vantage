@@ -107,6 +107,7 @@ export class FakeClaude {
   readonly received: string[] = [];
   readonly models: (string | undefined)[] = [];
   readonly modes: string[] = [];
+  readonly efforts: (string | null)[] = [];
   closes = 0;
   /** Set to make the next start fail. */
   failStart: string | undefined;
@@ -160,6 +161,7 @@ export class FakeClaude {
       },
       setModel: async (m) => void this.models.push(m),
       setPermissionMode: async (m) => void this.modes.push(m),
+      setEffort: async (e) => void this.efforts.push(e),
       close: () => {
         this.closes++;
         out.end();

@@ -105,13 +105,17 @@ export const PLACEHOLDER: Record<StageView['form'], string> = {
   check: 'A note for the history',
 };
 
-/** The words on the note box: an answer, why it is fine, why (needed) when the first act cannot go without words, or a note. */
-export function noteLabel(s: StageView): { readonly label: string; readonly placeholder: string } | null {
+/**
+ * The words on the note box: an answer, why it is fine, why (needed) when
+ * the first act cannot go without words, or a note. `asks` is whether the
+ * label itself asks for words, so an act that needs them says no more.
+ */
+export function noteLabel(s: StageView): { readonly label: string; readonly placeholder: string; readonly asks: boolean } | null {
   if (!s.acts.some((a) => a.note)) return null;
   const first = s.acts[0];
-  const why = (s.form === 'move' || s.form === 'check') && first?.needsNote;
+  const why = (s.form === 'move' || s.form === 'check') && Boolean(first?.needsNote);
   const label = s.form === 'question' || s.form === 'mention' ? 'Your answer' : s.form === 'insight' ? 'Why it is fine' : why ? 'Why? (needed)' : 'A note';
-  return { label, placeholder: why ? 'Say why' : PLACEHOLDER[s.form] };
+  return { label, placeholder: why ? 'Say why' : PLACEHOLDER[s.form], asks: label !== 'A note' };
 }
 
 /** What Open says: Open alone for a thing with no key of its own to name. */

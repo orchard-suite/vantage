@@ -98,6 +98,7 @@ const standIn: StartSession = async (input, o) => {
     [Symbol.asyncIterator]: () => out[Symbol.asyncIterator](),
     interrupt: async () => undefined,
     setModel: async () => undefined,
+    setEffort: async () => undefined,
     setPermissionMode: async () => undefined,
     close: () => {
       child.kill();

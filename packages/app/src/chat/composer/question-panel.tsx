@@ -1,4 +1,4 @@
-// upstream: t3code asks.questions@93fe0b6f6c4544437916a8a9c025bf601ca6a4d4
+// upstream: t3code asks.questions@5860bfcc94085d5f1496f85ad251960f8606aa6e
 /**
  * The question Sprout waits on, in a card above the message box: its
  * header, the question, and its choices, one question at a time. A choice
@@ -71,8 +71,11 @@ export const QuestionPanel = memo(function QuestionPanel({ questions, answers, q
   };
   const chooseByDigit = useEffectEvent(choose);
 
+  // How many options a digit answers now; the message box leaves those digits to the question (data-pending-user-input-options).
+  const shortcutOptionCount = active && !responding && !collapsed ? Math.min(active.options.length, 9) : 0;
+
   useEffect(() => {
-    if (!active || responding || collapsed) return;
+    if (!active || shortcutOptionCount === 0) return;
     const onKey = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || isEditable(event.target)) return;
       if (event.target instanceof HTMLElement && event.target.closest('[role="dialog"], [aria-modal="true"], [role="menu"], [role="combobox"], [data-slot$="popup"]')) return;
@@ -84,12 +87,14 @@ export const QuestionPanel = memo(function QuestionPanel({ questions, answers, q
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [active, collapsed, responding]);
+  }, [active, shortcutOptionCount]);
 
   if (!active) return null;
   return (
     <div data-composer-banner-stack="true" className="mx-3 -mb-3 flex flex-col">
-      <Collapsible open={!collapsed} onOpenChange={(open) => setCollapsedId(open ? null : active.id)} className="rounded-t-xl border border-b-0 border-line2 bg-raise pb-3 text-s" data-pending-question={active.id}>
+      <Collapsible open={!collapsed} onOpenChange={(open) => setCollapsedId(open ? null : active.id)} className="rounded-t-xl border border-b-0 border-line2 bg-raise pb-3 text-s" data-pending-question={active.id}
+        data-pending-user-input-options={shortcutOptionCount > 0 ? shortcutOptionCount : undefined}
+      >
         <CollapsibleTrigger
           render={<button type="button" />}
           title={collapsed ? 'Show the question and its options' : 'Hide the question and its options'}

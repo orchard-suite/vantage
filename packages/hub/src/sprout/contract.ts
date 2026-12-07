@@ -13,6 +13,35 @@ export type ConversationState = 'working' | 'waiting' | 'done' | 'failed';
 /** Plan mode proposes a plan and waits; default acts. */
 export type ConversationMode = 'default' | 'plan';
 
+/** How hard the model thinks, as Claude Code names its levels; none is the model's own default. */
+export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+
+export const EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
+
+/** A model Sprout may answer with, as Claude Code lists it for the hub's credential. */
+export interface SproutModel {
+  /** What a conversation sends to pick it. */
+  readonly value: string;
+  readonly name: string;
+  readonly description: string;
+  /** The levels it thinks at; empty when it takes none. */
+  readonly efforts: readonly Effort[];
+}
+
+/** Whether Claude answered the hub's last ask for its models: `error` says why not, in Claude Code's words. */
+export interface SproutReach {
+  readonly state: 'ready' | 'error';
+  readonly message?: string;
+  readonly checkedAt: string;
+}
+
+/** The models a person may pick, the one a conversation that picked none answers with, and whether Claude answered. */
+export interface SproutModels {
+  readonly models: readonly SproutModel[];
+  readonly default: string;
+  readonly reach: SproutReach;
+}
+
 /** The page a person was on when they wrote, so Sprout knows it. */
 export interface PageRef {
   readonly href: string;
@@ -45,16 +74,24 @@ export interface Todo {
   readonly activeForm: string;
 }
 
-/** What Sprout waits on: answers to its questions, or a yes to the plan it proposed. */
+/**
+ * What Sprout waits on: answers to its questions, a yes to the plan it
+ * proposed, or a secret the person types into a private card. A secret
+ * goes from the card to the hub's sealed store under `name`; Sprout and
+ * the conversation only ever hold the name. `replaces` says a secret of
+ * that name is already stored.
+ */
 export type Ask =
   | { readonly kind: 'question'; readonly questions: readonly Question[] }
-  | { readonly kind: 'plan'; readonly plan: string };
+  | { readonly kind: 'plan'; readonly plan: string }
+  | { readonly kind: 'secret'; readonly name: string; readonly label: string; readonly reason: string; readonly replaces: boolean };
 
-/** The person's answer: each question's text to its answer, or a yes or no to a plan with an optional note. */
+/** The person's answer: each question's text to its answer, a yes or no to a plan with an optional note, or whether a secret was saved. */
 export interface Answer {
   readonly answers?: Readonly<Record<string, string>> | undefined;
   readonly allow?: boolean | undefined;
   readonly note?: string | undefined;
+  readonly saved?: boolean | undefined;
 }
 
 export type TurnOutcome = 'done' | 'stopped' | 'failed';
@@ -147,6 +184,8 @@ export type EventBody =
   | { readonly kind: 'state'; readonly state: ConversationState }
   | { readonly kind: 'model'; readonly model: string }
   | { readonly kind: 'mode'; readonly mode: ConversationMode }
+  /** The level the person picked; null goes back to the model's default. */
+  | { readonly kind: 'effort'; readonly effort: Effort | null }
   | { readonly kind: 'titled'; readonly title: string }
   /** Claude Code's guess at the person's next message, after `turn` ended well. */
   | { readonly kind: 'suggestion'; readonly turn: string; readonly text: string }
@@ -177,7 +216,8 @@ export type Send =
   /** Goes on with the conversation's last turn, which the hub cut short (`resumable`), ahead of what waits. */
   | { readonly type: 'resume' }
   | { readonly type: 'model'; readonly model: string }
-  | { readonly type: 'mode'; readonly mode: ConversationMode };
+  | { readonly type: 'mode'; readonly mode: ConversationMode }
+  | { readonly type: 'effort'; readonly effort: Effort | null };
 
 /** A conversation as its list and its header show it. */
 export interface ConversationSummary {
@@ -186,6 +226,8 @@ export interface ConversationSummary {
   readonly state: ConversationState;
   readonly model: string;
   readonly mode: ConversationMode;
+  /** The level the person picked; none is the model's default. */
+  readonly effort?: Effort;
   readonly createdAt: string;
   readonly updatedAt: string;
   /** The last event's place: a reader holding it is up to date. */
@@ -214,6 +256,9 @@ export const STREAM_EVENT = 'sprout';
 
 /** Where a conversation's parts live, from the hub's root. */
 export const SPROUT_API = '/api/sprout/conversations';
+
+/** The models a person may pick, as `SproutModels`. */
+export const SPROUT_MODELS_API = '/api/sprout/models';
 
 /** Sprout's page: the new chat at this address, and a conversation at its id under it. */
 export const SPROUT_PAGE = '/sprout';
@@ -251,6 +296,7 @@ const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'state',
   'model',
   'mode',
+  'effort',
   'titled',
   'about',
   'suggestion',
@@ -277,6 +323,7 @@ function isTokens(v: unknown): boolean {
 function isAsk(v: unknown): boolean {
   if (!isObject(v)) return false;
   if (v['kind'] === 'plan') return str(v, 'plan');
+  if (v['kind'] === 'secret') return str(v, 'name') && str(v, 'label') && str(v, 'reason') && typeof v['replaces'] === 'boolean';
   if (v['kind'] !== 'question' || !Array.isArray(v['questions'])) return false;
   return v['questions'].every((q: unknown) => isObject(q) && str(q, 'question') && str(q, 'header') && typeof q['multiSelect'] === 'boolean' && Array.isArray(q['options']) && q['options'].every((o: unknown) => isObject(o) && str(o, 'label') && str(o, 'description')));
 }
@@ -291,7 +338,7 @@ function isAnswer(v: unknown): boolean {
   if (!isObject(v)) return false;
   const answers = v['answers'];
   const answersOk = answers === undefined || (isObject(answers) && Object.values(answers).every((a) => typeof a === 'string'));
-  return answersOk && (v['allow'] === undefined || typeof v['allow'] === 'boolean') && optStr(v, 'note');
+  return answersOk && (v['allow'] === undefined || typeof v['allow'] === 'boolean') && (v['saved'] === undefined || typeof v['saved'] === 'boolean') && optStr(v, 'note');
 }
 
 /** Whether each field an event of its kind needs is there with its type. */
@@ -342,6 +389,8 @@ function bodyFits(o: Fields): boolean {
       return str(o, 'model');
     case 'mode':
       return o['mode'] === 'default' || o['mode'] === 'plan';
+    case 'effort':
+      return o['effort'] === null || (EFFORTS as readonly unknown[]).includes(o['effort']);
     case 'titled':
       return str(o, 'title');
     case 'suggestion':

@@ -27,6 +27,7 @@ import type { OidcProvider } from '../auth/oidc.ts';
 import { HUB_VERSION } from '../version.ts';
 import { createSproutEngine, engineFront, type SproutEngine } from '../sprout/engine.ts';
 import { sproutRoutes } from '../sprout/routes.ts';
+import type { ListModels } from '../sprout/models.ts';
 import { CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from '../sprout/store.ts';
 
 /** Shared with the process: set when the pod is stopping, so /readyz takes it out of the load balancer first. */
@@ -49,6 +50,8 @@ export interface SproutParts {
   readonly engine: SproutEngine;
   readonly conversations: Live;
   readonly lists: Live;
+  /** Reads the models a person may pick; Claude Code's own list when not given. */
+  readonly models?: ListModels;
 }
 
 export function sproutParts(ctx: AppContext): SproutParts {
@@ -110,7 +113,7 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
   app.route('/', browserTelemetryRoutes(ctx));
   app.route('/', liveRoutes(ctx, live, presence, kinds, people));
   const sprout = opts.sprout ?? sproutParts(ctx);
-  app.route('/', sproutRoutes(ctx, sprout.engine, sprout.conversations, sprout.lists));
+  app.route('/', sproutRoutes(ctx, sprout.engine, sprout.conversations, sprout.lists, sprout.models));
   app.route('/', frameRoutes(ctx));
   app.route('/', pageRoutes(ctx, api.routes));
   app.notFound((c) => (isPageRequest(c) ? pageError(c, ctx.config, 404) : c.json({ error: 'not found', path: c.req.path }, 404)));

@@ -16,14 +16,19 @@ import { body } from '../api/common.ts';
 import { createRateLimiter } from '../ratelimit.ts';
 import { setOrgSetting } from '../org-settings.ts';
 import { DEFAULT_RETENTION_DAYS, RETENTION_KEY, retentionDays } from './retention.ts';
-import { MESSAGE_MAX_CHARS, trimMessageText, SPROUT_API, SPROUT_PAGE, STREAM_EVENT, type ConversationEvent, type ConversationSummary, type PageRef, type Send } from './contract.ts';
+import { EFFORTS, MESSAGE_MAX_CHARS, trimMessageText, SPROUT_API, SPROUT_MODELS_API, SPROUT_PAGE, STREAM_EVENT, type ConversationEvent, type ConversationSummary, type Effort, type PageRef, type Send, type SproutModels } from './contract.ts';
 import { sendPage, type PageModel } from '../web/app-page.ts';
 import { sproutConfigured } from './credential.ts';
 import { knownZone } from '../prefs/model.ts';
 import { settleAct } from './acts.ts';
 import { aboutOf } from './about.ts';
 import type { SproutEngine } from './engine.ts';
-import { aheadQueued, append, createConversation, deleteConversations, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, resumeTurn, summaryOf, type Owner } from './store.ts';
+import { claudeModels, keptModels, type ListModels } from './models.ts';
+import { aheadQueued, append, createConversation, deleteConversations, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, resumeTurn, summaryOf, waitingAsk, type Owner } from './store.ts';
+import { requireAdmin } from '../authz.ts';
+import { audit } from '../audit.ts';
+import { who } from '../api/common.ts';
+import { putSecret } from '../secrets.ts';
 
 /** Events one read of the history sends at most before it reads again. */
 const PAGE = 500;
@@ -45,6 +50,7 @@ export const SendSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('resume') }),
   z.object({ type: z.literal('model'), model: z.string().max(100) }),
   z.object({ type: z.literal('mode'), mode: z.enum(['default', 'plan']) }),
+  z.object({ type: z.literal('effort'), effort: z.enum(EFFORTS as [Effort, ...Effort[]]).nullable() }),
 ]) satisfies z.ZodType<Send>;
 
 const About = z.union([z.object({ item: z.string().min(1).max(100) }), z.object({ run: z.string().min(1).max(200) })]);
@@ -62,8 +68,9 @@ function owner(c: Context<HubEnv>): Owner {
   return { orgId: p.orgId, userId: p.userId };
 }
 
-export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversations: Live, lists: Live): Hono<HubEnv> {
+export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversations: Live, lists: Live, list: ListModels = claudeModels(ctx)): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
+  const models = keptModels(ctx, list);
   const sends = createRateLimiter(SEND_LIMIT.requests, SEND_LIMIT.windowMs);
   const wake = (id: string): void => void engine.wake(id).catch((err: unknown) => ctx.log.error('sprout.wake.failed', { conversationId: id, error: err }));
   const page = (conversation?: ConversationSummary): PageModel => ({
@@ -80,6 +87,13 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
   });
 
   app.get(`${SPROUT_PAGE}/:id`, async (c) => sendPage(ctx, c, page(summaryOf(await ownConversation(ctx.db, owner(c), c.req.param('id'))))));
+
+  // The models a person may pick, the one a conversation that picked none answers with, and whether Claude answered; `fresh` asks again now.
+  app.get(SPROUT_MODELS_API, async (c) => {
+    owner(c);
+    const { models: list, reach } = await models(c.req.query('fresh') === '1');
+    return c.json({ models: list, default: defaultModel(ctx), reach } satisfies SproutModels);
+  });
 
   app.get(SPROUT_API, async (c) => {
     const o = owner(c);
@@ -134,6 +148,21 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     return c.json({ events, ...(last < Number(row.seq) ? { more: `${SPROUT_API}/${row.id}/history?after=${last}` } : {}) });
   });
 
+  // A secret Sprout asked for, typed into its private card: it goes to the sealed store under the name Sprout gave, and Sprout hears only that it was saved.
+  app.post(`${SPROUT_API}/:id/secret`, async (c) => {
+    const o = owner(c);
+    const p = requireAdmin(c.get('principal'));
+    if (p.via === 'token' || p.via === 'issuer') throw new HttpError(403, 'only the person, signed in, types a secret into its card');
+    const row = await ownConversation(ctx.db, o, c.req.param('id'));
+    const s = await body(c, z.object({ ask: z.string().min(1).max(200), value: z.string().min(1).max(100_000) }).strict());
+    const ask = await waitingAsk(ctx.db, row.id, s.ask);
+    if (ask?.kind !== 'secret') throw new HttpError(409, 'Sprout no longer waits for that secret');
+    await putSecret(ctx.db, ctx.config.SECRETS_KEY, p.orgId, ask.name, s.value);
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'secret.put', surface: p.surface, target: `secret:${ask.name}`, details: { bytes: s.value.length, conversation: row.id } });
+    await engine.control(row.id, { kind: 'answer', ask: s.ask, answer: { saved: true } });
+    return c.json({ ok: true }, 202);
+  });
+
   app.post(`${SPROUT_API}/:id/send`, async (c) => {
     const o = owner(c);
     const row = await ownConversation(ctx.db, o, c.req.param('id'));
@@ -185,6 +214,10 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
       case 'mode':
         await append(ctx.db, row.id, [{ kind: 'mode', mode: s.mode }]);
         await engine.control(row.id, { kind: 'mode', mode: s.mode });
+        return c.json({ ok: true });
+      case 'effort':
+        await append(ctx.db, row.id, [{ kind: 'effort', effort: s.effort }]);
+        await engine.control(row.id, { kind: 'effort', effort: s.effort });
         return c.json({ ok: true });
     }
   });

@@ -10,7 +10,7 @@ import type { Db } from '../db/db.ts';
 import { channelName, maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
-import type { ConversationEvent, ConversationMode, ConversationState, ConversationSummary, EventBody, PageRef } from './contract.ts';
+import type { Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, Effort, EventBody, PageRef } from './contract.ts';
 import type { Spent } from './meter.ts';
 
 /** A conversation's stream: its listeners hear the newest `seq`, then read what they lack. */
@@ -28,6 +28,7 @@ export interface ConversationRow {
   readonly state: ConversationState;
   readonly model: string;
   readonly mode: ConversationMode;
+  readonly effort: Effort | null;
   readonly session_id: string | null;
   /** The copy of the hub that runs it now, and until when, if any does. */
   readonly runner: string | null;
@@ -39,7 +40,7 @@ export interface ConversationRow {
 }
 
 export function summaryOf(r: ConversationRow): ConversationSummary {
-  return { id: r.id, title: r.title, state: r.state, model: r.model, mode: r.mode, createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(), seq: Number(r.seq) };
+  return { id: r.id, title: r.title, state: r.state, model: r.model, mode: r.mode, ...(r.effort ? { effort: r.effort } : {}), createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(), seq: Number(r.seq) };
 }
 
 export interface Owner {
@@ -74,12 +75,13 @@ export async function conversationById(db: Db, id: string): Promise<Conversation
 /** The summary columns an event moves, beside the place and the time every event moves. */
 function summaryChange(bodies: readonly EventBody[]): { sql: string; params: unknown[] } {
   // The last event of a kind in the batch is the one that holds.
-  const last = new Map<string, string>();
+  const last = new Map<string, string | null>();
   for (const b of bodies) {
     if (b.kind === 'state') last.set('state', b.state);
     else if (b.kind === 'titled') last.set('title', b.title);
     else if (b.kind === 'model') last.set('model', b.model);
     else if (b.kind === 'mode') last.set('mode', b.mode);
+    else if (b.kind === 'effort') last.set('effort', b.effort);
   }
   return { sql: [...last.keys()].map((c, i) => `, ${c} = $${i + 3}`).join(''), params: [...last.values()] };
 }
@@ -133,6 +135,18 @@ export async function append(db: Db, conversationId: string, bodies: readonly Ev
 export async function eventsAfter(db: Db, conversationId: string, after: number, limit: number): Promise<ConversationEvent[]> {
   const rows = await db.query<{ seq: string | number; at: Date; body: EventBody }>('select seq, at, body from sprout_events where conversation_id = $1 and seq > $2 order by seq limit $3', [conversationId, after, limit]);
   return rows.map((r) => ({ ...r.body, seq: Number(r.seq), at: r.at.toISOString() }));
+}
+
+/** What Sprout still waits on for this ask: its body, while no answer is written. */
+export async function waitingAsk(db: Db, conversationId: string, ask: string): Promise<Ask | undefined> {
+  const rows = await db.query<{ body: EventBody }>(
+    `select body from sprout_events where conversation_id = $1 and body->>'kind' = 'ask' and body->>'ask' = $2
+       and not exists (select 1 from sprout_events a where a.conversation_id = $1 and a.body->>'kind' = 'ask.answered' and a.body->>'ask' = $2)
+     limit 1`,
+    [conversationId, ask],
+  );
+  const body = rows[0]?.body;
+  return body?.kind === 'ask' ? body.body : undefined;
 }
 
 export interface Waiting {

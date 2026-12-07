@@ -5,13 +5,15 @@
  */
 import type { CanUseTool, PermissionMode, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { ConversationMode, HeldAct } from './contract.ts';
+import type { ConversationMode, Effort, HeldAct } from './contract.ts';
 import type { Person } from './instructions.ts';
 
 /** The part of Claude Code's query a run uses. */
 export interface Session extends AsyncIterable<SDKMessage> {
   interrupt(): Promise<unknown>;
   setModel(model?: string): Promise<void>;
+  /** A level, or null for the model's default. */
+  setEffort(effort: Effort | null): Promise<void>;
   setPermissionMode(mode: PermissionMode): Promise<unknown>;
   close(): void;
 }
@@ -21,6 +23,7 @@ export interface SessionOptions {
   readonly model: string | undefined;
   readonly resume: string | undefined;
   readonly mode: ConversationMode;
+  readonly effort: Effort | undefined;
   /** Each MCP server the session holds, by the name Claude Code knows it by. */
   readonly tools: Readonly<Record<string, McpServer>>;
   /** What Sprout is told of its outside tools, when it has any to speak of. */

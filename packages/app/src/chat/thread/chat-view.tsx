@@ -12,13 +12,15 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { Answer, ConversationMode, ConversationSummary, Send } from '../../../../hub/src/sprout/contract.ts';
+import type { Answer, ConversationMode, ConversationSummary, Effort, Send, SproutModels } from '../../../../hub/src/sprout/contract.ts';
+import { providerStatusBannerKey, providerStatusItem, useProviderStatusBannerDismissed } from '../model/provider-status.tsx';
+import { readModels, useSproutModels, type ReadModels } from '../model/use-models.ts';
 import { layoutMotion } from '../lib/layout-motion.ts';
 import { observeResize } from '../lib/observe-resize.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { ThreadActivityAnnouncer } from '../announce/thread-activity-announcer.tsx';
 import { threadActivitySnapshot } from '../announce/thread-activity-announcement.ts';
-import { deleteConversation, renameConversation, sendOn, startConversation } from '../state/api.ts';
+import { deleteConversation, renameConversation, saveSecret, sendOn, startConversation } from '../state/api.ts';
 import { canResume, openAsk, type Queued } from '../state/conversation.ts';
 import { conversations, useConversation, type Conversations } from '../state/store.ts';
 import { MessagesTimeline, type MessagesTimelineHandle } from '../timeline/messages-timeline.tsx';
@@ -45,13 +47,16 @@ import { useDraftHeroLayoutTransition } from './use-new-chat-layout-transition.t
 
 /** What the chat asks of the hub about a conversation. */
 export interface ChatApi {
-  start(): Promise<ConversationSummary>;
+  /** Starts a conversation, with the model the new chat picked, if it picked one. */
+  start(model?: string): Promise<ConversationSummary>;
   send(id: string, what: Send): Promise<{ readonly id?: string }>;
+  /** Saves the secret Sprout waits on into the hub's sealed store. */
+  secret(id: string, ask: string, value: string): Promise<unknown>;
   rename(id: string, title: string): Promise<unknown>;
   remove(id: string): Promise<unknown>;
 }
 
-const hubApi: ChatApi = { start: startConversation, send: sendOn, rename: renameConversation, remove: deleteConversation };
+const hubApi: ChatApi = { start: startConversation, send: sendOn, secret: saveSecret, rename: renameConversation, remove: deleteConversation };
 
 export interface ChatViewProps {
   /** The conversation shown; none is the new chat. */
@@ -72,6 +77,8 @@ export interface ChatViewProps {
   readonly queuedEdits?: QueuedEdits;
   /** The conversations whose next message starts a fresh session. */
   readonly freshArms?: FreshSessionArms;
+  /** Reads the models a person may pick. */
+  readonly readModels?: ReadModels;
 }
 
 /** The new chat's key among the conversations' ids. */
@@ -96,7 +103,7 @@ function useSameSends(next: readonly PendingSend[]): readonly PendingSend[] {
 
 const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');
 
-export function ChatView({ conversationId, summary, configured, onOpen, onNew, api = hubApi, from = conversations, drafts = composerDrafts, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms }: ChatViewProps) {
+export function ChatView({ conversationId, summary, configured, onOpen, onNew, api = hubApi, from = conversations, drafts = composerDrafts, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels }: ChatViewProps) {
   // A conversation this view started is shown at once, before the host has moved to it.
   const [promoted, setPromoted] = useState<ConversationSummary | null>(null);
   if (promoted !== null && conversationId !== null) setPromoted(null);
@@ -110,6 +117,11 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   const conversation = held?.conversation;
   // The mode the new chat's first message starts its conversation in.
   const [newMode, setNewMode] = useState<ConversationMode>('default');
+  // The model and level the new chat's first message starts its conversation with.
+  const [newModel, setNewModel] = useState('');
+  const [newEffort, setNewEffort] = useState<Effort | undefined>();
+  const { models: modelList, refreshing: refreshingModels, refresh: refreshModels } = useSproutModels(models);
+  const providerDismissed = useProviderStatusBannerDismissed(providerStatusBannerKey(modelList));
   const [pending, setPending] = useState<readonly PendingSend[]>([]);
   const [dockedFor, setDockedFor] = useState<string | null>(null);
   const [showScrollToEnd, setShowScrollToEnd] = useState(false);
@@ -146,6 +158,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   });
   const { transitionGroupRef, composerAnchorRef, captureComposerRect } = useDraftHeroLayoutTransition(isNewChatState, motion.active, motion.durationMs);
   const mode = shown === null ? newMode : (conversation?.mode ?? known?.mode ?? 'default');
+  const model = shown === null ? newModel : (conversation?.model ?? known?.model ?? '');
+  const effort = shown === null ? newEffort : conversation ? conversation.effort : known?.effort;
   const activity = useMemo(() => threadActivitySnapshot(conversation), [conversation]);
   const title = conversation?.title || known?.title || NEW_TITLE;
   // Only a conversation with something said in it has a session to clear.
@@ -241,7 +255,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
     void (async () => {
       try {
         if (on === null) {
-          const made = await api.start();
+          const made = await api.start(newModel || undefined);
           on = made.id;
           started.current.set(made.id, made);
           // The new chat becomes this conversation in one commit, so the page never falls back to the heading.
@@ -256,6 +270,11 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
             await api.send(made.id, { type: 'mode', mode: newMode });
             setNewMode('default');
           }
+          if (newEffort !== undefined) {
+            await api.send(made.id, { type: 'effort', effort: newEffort });
+            setNewEffort(undefined);
+          }
+          setNewModel('');
         }
         const answer = await api.send(on, { type: 'send', text: said, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(now ? { now: true } : {}), ...(arm !== undefined ? { fresh: true } : {}) });
         if (arm !== undefined) freshArms.disarm(on, arm);
@@ -306,9 +325,10 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   const keepSession = useStableCallback(() => freshArms.disarm(key));
   const notices = useMemo(() => {
     if (queued.editingId !== null) return undefined;
-    const all = [...(planAsk !== undefined ? [planApprovalBannerItem(approvePlan, approving === planAsk)] : []), ...(freshArmed ? [freshSessionBannerItem(keepSession)] : [])];
+    const provider = providerStatusItem({ models: modelList, dismissed: providerDismissed, refreshing: refreshingModels, onRefresh: refreshModels });
+    const all = [...(provider ? [provider] : []), ...(planAsk !== undefined ? [planApprovalBannerItem(approvePlan, approving === planAsk)] : []), ...(freshArmed ? [freshSessionBannerItem(keepSession)] : [])];
     return all.length > 0 ? all : undefined;
-  }, [freshArmed, queued.editingId, keepSession, planAsk, approvePlan, approving]);
+  }, [freshArmed, queued.editingId, keepSession, planAsk, approvePlan, approving, modelList, providerDismissed, refreshingModels, refreshModels]);
 
   const sendQueuedNow = useStableCallback((id: string) => queueAct('queue.now', id));
   const removeQueued = useStableCallback((id: string) => queueAct('queue.drop', id));
@@ -318,8 +338,22 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
     api.send(shown, { type: 'mode', mode: next }).catch((error: unknown) => toastManager.add({ type: 'error', title: 'The mode did not change', description: words(error) }));
   });
 
+  const changeModel = useStableCallback((next: string): void => {
+    if (shown === null) return setNewModel(next);
+    api.send(shown, { type: 'model', model: next }).catch((error: unknown) => toastManager.add({ type: 'error', title: 'The model did not change', description: words(error) }));
+  });
+
+  const changeEffort = useStableCallback((next: Effort | null): void => {
+    if (shown === null) return setNewEffort(next ?? undefined);
+    api.send(shown, { type: 'effort', effort: next }).catch((error: unknown) => toastManager.add({ type: 'error', title: 'The level did not change', description: words(error) }));
+  });
+
   // A click on a held act's card: the hub makes or drops that one act, and the card shows what it answers.
   const act = useStableCallback((id: string, go: boolean): Promise<unknown> => (shown === null ? Promise.resolve() : api.send(shown, { type: 'act', act: id, send: go })));
+  const saveAsked = useStableCallback((ask: string, value: string): Promise<unknown> => (shown === null ? Promise.resolve() : api.secret(shown, ask, value)));
+  const declineAsked = useStableCallback((ask: string): Promise<unknown> => (shown === null ? Promise.resolve() : api.send(shown, { type: 'answer', ask, answer: {} })));
+  const secretAsk = waitingOn?.body.kind === 'secret' ? waitingOn.id : undefined;
+  const onSecret = useMemo(() => ({ waiting: secretAsk, save: saveAsked, decline: declineAsked }), [secretAsk, saveAsked, declineAsked]);
 
   const remove = useStableCallback((id: string): void => {
     setDeleting(null);
@@ -366,6 +400,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
               hideEmpty={isNewChatState}
               onShowScrollToEndChange={setShowScrollToEnd}
               onAct={act}
+              onSecret={onSecret}
               footer={
                 <QueuedRunsControl
                   ref={queueControl}
@@ -401,6 +436,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
                       roomy={isNewChatState}
                       mode={mode}
                       onMode={changeMode}
+                      modelPicker={{ models: modelList, model, effort, onModel: changeModel, onEffort: changeEffort }}
                       onSend={send}
                       onStop={stop}
                       onForceStop={forceStop}

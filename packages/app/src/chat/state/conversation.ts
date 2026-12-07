@@ -3,7 +3,7 @@
  * their order, into what the chat draws. Every event makes a new value and
  * leaves the last one whole, so a reader holding one never sees it change.
  */
-import type { About, ActOutcome, Answer, Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, HeldAct, LimitStatus, PageRef, Todo, Tokens, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
+import type { About, ActOutcome, Answer, Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, Effort, HeldAct, LimitStatus, PageRef, Todo, Tokens, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
 
 /** What every row of the conversation carries: its own id, its place, and when. */
 interface Placed {
@@ -67,6 +67,8 @@ export interface Conversation {
   readonly state: ConversationState;
   readonly model: string;
   readonly mode: ConversationMode;
+  /** The level the person picked; none is the model's default. */
+  readonly effort?: Effort;
   readonly entries: readonly Entry[];
   readonly turns: readonly Turn[];
   readonly queue: readonly Queued[];
@@ -79,8 +81,8 @@ export interface Conversation {
 }
 
 /** A conversation before its first event; what its summary says stands until the events say otherwise. */
-export function emptyConversation(summary?: Pick<ConversationSummary, 'title' | 'state' | 'model' | 'mode'>): Conversation {
-  return { seq: 0, title: summary?.title ?? '', state: summary?.state ?? 'done', model: summary?.model ?? '', mode: summary?.mode ?? 'default', entries: [], turns: [], queue: [], todos: [], tasks: [] };
+export function emptyConversation(summary?: Pick<ConversationSummary, 'title' | 'state' | 'model' | 'mode' | 'effort'>): Conversation {
+  return { seq: 0, title: summary?.title ?? '', state: summary?.state ?? 'done', model: summary?.model ?? '', mode: summary?.mode ?? 'default', ...(summary?.effort ? { effort: summary.effort } : {}), entries: [], turns: [], queue: [], todos: [], tasks: [] };
 }
 
 /** The list with its last item that passes `is` swapped for what `change` makes of it; the same list when none passes. */
@@ -162,6 +164,10 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
       return { ...c, ...at, model: e.model };
     case 'mode':
       return { ...c, ...at, mode: e.mode };
+    case 'effort': {
+      const { effort: _was, ...rest } = c;
+      return { ...rest, ...at, ...(e.effort ? { effort: e.effort } : {}) };
+    }
     case 'titled':
       return { ...c, ...at, title: e.title };
     case 'about':
