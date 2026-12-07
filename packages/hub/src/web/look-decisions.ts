@@ -91,7 +91,7 @@ export const DECISIONS_CSS = `
 .peek-b .rec{display:flex;flex-direction:column;gap:22px}.peek-b .rec>:not(.rec-rail){margin:0}
 .peek-b .rec-rail{display:contents}.peek-b .rec>*,.peek-b .rec-rail>*{order:3}.peek-b .rec>.rec-head{order:0}.peek-b .rec>.banner,.peek-b .rec>.rec-rule,.peek-b .rec>.item-wait{order:1}.peek-b .rec-rail>.item-acts,.peek-b .rec-rail>.item-when{order:2}.peek-b .rec-rail>.rec-props{order:2}.peek-b .rec-props{padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-l)}.peek-b .rec-links{order:5!important;padding-top:18px;border-top:1px solid var(--line)}.peek-b .rec-around{order:6!important}
 @media (max-width:760px){.rec-head h1{font-size:25px}.rec-body{font-size:15px}.rec-rule .btn{height:36px}}
-.dec-page{display:flex;flex-direction:column;gap:18px;max-width:860px}
+.dec-page{display:flex;flex-direction:column;gap:18px;max-width:860px}.dec-page.wide{max-width:none}
 .dec-head{display:flex;flex-direction:column;gap:10px}
 .dec-head h1{margin:0;font-size:22px;line-height:28px;letter-spacing:var(--tight)}
 .dec-head .ref{font:590 var(--fs-s) var(--mono);color:var(--muted)}

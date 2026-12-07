@@ -4,8 +4,8 @@
  * program space) is the work its people own, hold, or asked for, what their
  * agents work, and what waits on them. Everything is the plan of every
  * program the person belongs to, or under the space's scope: far out it
- * draws only the top outcomes, and an opened lane draws its outcomes at
- * every level. Each lane counts the open work it holds, so a program with
+ * draws only the top outcomes, and an opened lane draws its outcomes, with
+ * their parts, at every level. Each lane counts the open work it holds, so a program with
  * work and no outcomes shows as one. It reads through the one item filter,
  * so it holds only what the reader may see.
  */
@@ -123,7 +123,8 @@ export async function mapOf(ctx: AppContext, p: Principal, slug: string, q: MapQ
   const lanes = await laneWork(ctx, p, reach, q.mode === 'mine' ? whom : place, tree, names);
   const opened = q.open ? lanes.get(q.open) : undefined;
   if (q.open && !opened) throw badRequest(`${q.open} is not a lane of this map; its lanes are ${[...lanes.keys()].join(', ') || 'none'}`);
-  const find: FindQuery = q.mode === 'mine' ? whom : { ...place, bases: OUTCOMES, ...(opened ? {} : { parent: 'none' }) };
+  // Far out only the top outcomes; an opened lane draws every level with the parts under each.
+  const find: FindQuery = q.mode === 'mine' ? whom : { ...place, ...(opened ? {} : { bases: OUTCOMES, parent: 'none' }) };
   // An opened lane reads its spaces; an item there that falls in another lane is left out below.
   const narrowed: FindQuery = opened ? { ...find, workspaces: [...new Set(opened.places)] } : find;
   const { where, params } = await itemWhere(ctx, p, { ...narrowed, not: [{ not: [{ any: [{ open: true }, done] }] }] }, reach);
