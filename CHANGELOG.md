@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.27.0](https://github.com/orchard-suite/vantage/compare/v5.26.0...v5.27.0) (2026-12-07)
+
+### Features
+
+* **vantage:** sign the hub's pods in with no webhook ([cb60c62](https://github.com/orchard-suite/vantage/commit/cb60c626886ddaa1f64988708d91dd2df3210744))
+
 ## [5.26.0](https://github.com/orchard-suite/vantage/compare/v5.25.2...v5.26.0) (2026-12-07)
 
 ### Features
