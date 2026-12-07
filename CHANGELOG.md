@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.28.0](https://github.com/orchard-suite/vantage/compare/v5.27.0...v5.28.0) (2026-12-07)
+
+### Features
+
+* **vantage:** open and ask about a job run ([04d273e](https://github.com/orchard-suite/vantage/commit/04d273e410658652cfa4c3cc7bd48e51a195f160))
+
+### Bug Fixes
+
+* **vantage:** name every move the gate closes ([3619da2](https://github.com/orchard-suite/vantage/commit/3619da25a8da4d169e76c6c4aa5a56455b005c23))
+
 ## [5.27.0](https://github.com/orchard-suite/vantage/compare/v5.26.0...v5.27.0) (2026-12-07)
 
 ### Features
