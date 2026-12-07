@@ -44,7 +44,7 @@ import { pushCatalog } from '../catalog/push.ts';
 import { readCause, readWaits, waitsNet } from '../catalog/waits.ts';
 import { runIndex } from '../indexing/feed.ts';
 import { reconcileIndex } from '../indexing/reconcile.ts';
-import { taskListFor } from '../tracking/projects.ts';
+import { backfillTaskLists, taskListFor } from '../tracking/projects.ts';
 import { FOLD_MS, follow } from '../models/model.ts';
 import { MODELS } from '../models/models.ts';
 import { buildDesks, markMoved, MARKS_MS } from '../models/desk.ts';
@@ -333,6 +333,10 @@ export function createWorker(ctx: AppContext): Worker {
       if (!(await ctx.db.query('select 1 from load_census where day >= current_date - 1 limit 1')).length) await queueCensus(ctx, `start:${new Date().toISOString().slice(0, 10)}`);
       // A new drawing redraws in the background what an older one drew, so no save pays for its new cache keys.
       log.info('worker.release.redraw', { release: RENDERER, started: await startReleaseRedraw(ctx) });
+      // Spaces with no task list get one from this release's code (VAN-3133); a worker of the release before would skip some.
+      void backfillTaskLists(ctx)
+        .then((made) => log.info('worker.task-lists', { made }))
+        .catch((err: unknown) => log.warn('worker.task-lists.failed', { error: err as Error }));
       busy = loop();
       folding = setInterval(fold, FOLD_MS);
       building = setInterval(build, FOLD_MS);
