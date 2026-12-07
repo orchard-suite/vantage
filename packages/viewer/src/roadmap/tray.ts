@@ -4,10 +4,12 @@
  * who writes the kind drags one onto a lane's track, and the day it lands
  * on becomes its plan's start, a week its end. A plan is never proof and
  * never a status (VAN-3009). Pointer events, so a finger drags as a mouse
- * does; a click opens the item.
+ * does; a click opens the item. It is a menu in the bottom bar, so a
+ * plan with many undated items never pushes the timeline down.
  */
 import { dayText, type RoadmapItem } from '@vantage/layout/core';
 import { h } from '../dom.ts';
+import { menu } from './menu.ts';
 
 /** Days a dropped item's plan runs, its start included. */
 const PLAN_DAYS = 7;
@@ -25,15 +27,14 @@ export interface TrayHost {
 export type DayAt = (x: number, y: number) => number | undefined;
 
 export function renderTray(items: readonly RoadmapItem[], host: TrayHost, dayAt: DayAt): HTMLElement {
-  const tray = h('div', 'rm-tray');
-  tray.setAttribute('aria-label', 'Not dated yet');
-  const words = host.date ? 'Not dated yet: drag one onto a lane to plan it' : 'Not dated yet';
-  tray.appendChild(h('span', 'rm-tray-head', `${words} (${items.length})`));
-  for (const i of items) tray.appendChild(chip(i, host, dayAt));
-  return tray;
+  const m = menu('rm-tray', 'Not dated', items.length);
+  m.el.setAttribute('aria-label', 'Not dated yet');
+  m.list.appendChild(h('p', 'rm-menu-note', host.date ? 'Drag one onto a lane to plan it.' : 'Open one to give it a date.'));
+  for (const i of items) m.list.appendChild(chip(i, host, dayAt, () => (m.el.open = false)));
+  return m.el;
 }
 
-function chip(i: RoadmapItem, host: TrayHost, dayAt: DayAt): HTMLElement {
+function chip(i: RoadmapItem, host: TrayHost, dayAt: DayAt, away: () => void): HTMLElement {
   const b = h('button', 'rm-chip');
   b.type = 'button';
   b.title = `${i.key} ${i.title}: ${i.stateText}`;
@@ -50,6 +51,7 @@ function chip(i: RoadmapItem, host: TrayHost, dayAt: DayAt): HTMLElement {
     b.setPointerCapture(e.pointerId);
     const move = (m: PointerEvent): void => {
       if (!ghost && Math.hypot(m.clientX - from.x, m.clientY - from.y) < SLOP) return;
+      if (!ghost) away();
       ghost ??= document.body.appendChild(Object.assign(b.cloneNode(true) as HTMLElement, { className: 'rm-chip rm-ghost' }));
       ghost.style.left = `${m.clientX + 8}px`;
       ghost.style.top = `${m.clientY + 8}px`;

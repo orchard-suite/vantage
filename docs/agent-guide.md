@@ -1317,8 +1317,8 @@ drawn from the same items (VAN-3125). It has two looks:
   The whole plan shows (VAN-3053). An outcome's own plan (its `start`
   and `end`) is shaded behind its parts, and its forecast band hatched,
   so a part outside its window shows. Open work with no forecast stands
-  where its plan puts it; work with no day at all waits in a tray above
-  the lanes, and a person who writes the kind drags one onto a lane to
+  where its plan puts it; work with no day at all waits under Not
+  dated, a menu in the bar below the lanes, and a person who writes the kind drags one onto a lane to
   set its plan, a week from the day it lands on. Every open milestone
   the items work toward draws its line, red when the 85% day of its path
   passes it. Each `waits-on` link between two bars is a line from the
@@ -5087,7 +5087,9 @@ A personal workspace's map is its person's own; nobody else reads it.
 answers the same rows as the roadmap surface draws them, with each
 lane's counts and the keys that wait on the reader.
 
-On the hub a person's map is Map on the rail, beside the Desk, at
+The Map gives the timeline the whole frame: one thin bar above names
+it and switches its mode, and one thin bar below holds the navigator,
+Not dated, Gaps, and Layers. On the hub a person's map is Map on the rail, beside the Desk, at
 `/map`; a space's is its Roadmap line in the Spaces panel, at
 `/w/<space>/map`, and a space's roadmap kinds leave its Boards for that
 line. Far out each lane is a place (`byPlace` in the answer), its top
@@ -5112,7 +5114,7 @@ plan's own are the answer's `gaps`, each with a `kind`, a `key`, and
 says what it means for the code, and that no item links), `quiet-program`
 (a lane with open work and no change in 14 days), and `goal-unmoved` (an
 open goal no open work moves, by `toward` or as a part). They are listed
-under the grid, and in the map's text after its lanes. An item's facts
+under Gaps, a menu in the bar below the lanes, and in the map's text after its lanes. An item's facts
 (`stale`, `quiet`, `blocked`, `unproven`) read in `facts`, the same as
 the facts a query filters on. File the work a gap names, or link it, and
 the gap goes.

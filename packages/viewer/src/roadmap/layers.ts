@@ -5,6 +5,7 @@
  * by a class on the timeline; nothing is drawn again.
  */
 import { h } from '../dom.ts';
+import { menu } from './menu.ts';
 
 export const LAYERS = [
   { id: 'waits', text: 'Wait lines' },
@@ -37,9 +38,7 @@ export function applyLayers(el: HTMLElement, off: ReadonlySet<Layer>): void {
 export function renderLayers(target: HTMLElement): HTMLElement {
   const off = layersOff();
   applyLayers(target, off);
-  const menu = h('details', 'rm-layers');
-  menu.appendChild(h('summary', undefined, 'Layers'));
-  const list = menu.appendChild(h('div', 'rm-layers-list'));
+  const { el, list } = menu('rm-layers', 'Layers');
   for (const l of LAYERS) {
     const row = list.appendChild(h('label'));
     const box = row.appendChild(h('input'));
@@ -57,5 +56,5 @@ export function renderLayers(target: HTMLElement): HTMLElement {
     });
     row.append(' ', l.text);
   }
-  return menu;
+  return el;
 }

@@ -15,6 +15,10 @@ export const APP_CSS = `
 .main:has(>.wrap>.fills){height:100vh;height:100dvh}
 .wrap:has(>.fills){max-width:none;padding:0;gap:0;flex:1 1 0;min-height:0}
 .fills{flex:1 1 0;min-height:0;min-width:0;display:flex;flex-direction:column}
+.map-bar{flex:none;display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-bottom:1px solid var(--line)}
+.map-bar h1{margin:0;font-size:var(--fs-m);font-weight:650;line-height:1;white-space:nowrap}
+.map-bar .seg{flex-wrap:nowrap;padding:1px}.map-bar .seg>a{height:22px;padding:0 8px}
+.map-page>.rm-mount{flex:1 1 0;height:auto;min-height:0;margin:0;border-top:0}
 .agent .way{display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid var(--line)}
 .agent .way-name{font-size:12.5px;font-weight:510;color:var(--ink)}
 .agent .way .btn{align-self:flex-start}

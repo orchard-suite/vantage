@@ -25,10 +25,11 @@ describe('the timeline page', () => {
     expect(el.querySelectorAll('.rm-tl-band').length).toBe(2);
   });
 
-  test('keeps work with no date in a tray, which a reader who may not write only opens', () => {
+  test('keeps work with no date in a menu in the bottom bar, which a reader who may not write only opens', () => {
     const { el, asked } = draw(DATA);
-    const tray = el.querySelector('.rm-tray')!;
-    expect(tray.textContent).toContain('Not dated yet (1)');
+    const tray = el.querySelector('.rm-nav details.rm-tray')!;
+    expect(tray.querySelector('summary')?.textContent).toBe('Not dated1');
+    expect(el.querySelector('.rm-tl-wrap > .rm-tray')).toBeNull();
     expect(el.querySelector('.rm-span[data-key="CMT-15"]')).toBeNull();
     (tray.querySelector('.rm-chip') as HTMLButtonElement).click();
     expect(asked).toEqual(['item CMT-15']);
@@ -36,7 +37,7 @@ describe('the timeline page', () => {
 
   test('tells an author the tray drags onto a lane', () => {
     const { el } = draw({ ...DATA, author: true }, { date: () => undefined });
-    expect(el.querySelector('.rm-tray')!.textContent).toContain('drag one onto a lane to plan it');
+    expect(el.querySelector('.rm-tray')!.textContent).toContain('Drag one onto a lane to plan it');
   });
 
   test('draws every milestone on the axis and in the foot, red at risk', () => {
@@ -94,7 +95,7 @@ describe('the layers', () => {
     expect(el.classList.contains('no-agents')).toBe(false);
   });
 
-  test("the gaps layer marks an item's own gaps and lists the plan's, and the facts read on the bar", () => {
+  test("the gaps layer marks an item's own gaps and lists the plan's in a menu, and the facts read on the bar", () => {
     const gappy: RoadmapData = {
       ...DATA,
       items: DATA.items.map((i) => (i.key === 'CMT-24' ? { ...i, gaps: ['wait-unheld' as const], facts: ['stale' as const, 'blocked' as const] } : i)),
@@ -105,8 +106,9 @@ describe('the layers', () => {
     const title = el.querySelector('.rm-span[data-key="CMT-24"]')?.getAttribute('title') ?? '';
     expect(title).toContain('stale');
     expect(title).toContain('waits on work nobody holds');
-    const row = el.querySelector('.rm-gaps');
-    expect(row?.textContent).toContain('1 gap in the plan');
+    const row = el.querySelector('.rm-nav details.rm-gaps');
+    expect(row?.querySelector('summary')?.textContent).toBe('Gaps1');
+    expect(row?.querySelector('a')?.getAttribute('title')).toContain('no item carries it');
     expect(row?.querySelector('a')?.getAttribute('href')).toBe('/w/shop/decisions/SHOP-2001');
     expect(row?.classList.contains('rm-gap')).toBe(true);
   });
