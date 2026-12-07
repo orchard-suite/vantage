@@ -7,7 +7,9 @@
  * counts; one of a known kind that no item has is answered as a warning for
  * the connector's run, never guessed. A commit that says an item is done
  * moves it, once, to the state its report done move leads to. A commit
- * whose Meets line names a line of the item's Done when ticks it (VAN-3128). The items linked, and what names them as proof or
+ * whose Meets line names a line of the item's Done when ticks it (VAN-3128).
+ * A commit a beating run stands on claims an item nobody holds for that run
+ * (VAN-5035). The items linked, and what names them as proof or
  * holds them as parts, are worked out again in the same transaction, and
  * the people each move names are told once it commits.
  */
@@ -25,6 +27,8 @@ import { hasDeliveryPath } from './delivery.ts';
 import { inService } from '../in-service.ts';
 import { itemTransaction, lockItems } from './feed.ts';
 import { criteriaOf, lineHow } from './criteria.ts';
+import { claimHolds, runAtCommit } from './liveness.ts';
+import { CLAIM_MINUTES } from './state.ts';
 import type { Db } from '../db/db.ts';
 
 export interface CommitLinks {
@@ -97,6 +101,8 @@ export async function proveItems(ctx: AppContext, orgId: string, proofs: Readonl
           s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'linked', rel: 'proof', target: commitTarget(c) }, actor: HUB, key: undefined, answer: line, named });
           linked.push(line);
           if (!touched.includes(id)) touched.push(id);
+          // A commit from a beating run claims the item for that run when nobody holds it (VAN-5035), so its work happens under a claim.
+          s = await claimForRun(tx, orgId, s, c, named);
           // The Done when lines it says it meets are ticked with it as evidence, once, when it is first linked (VAN-3128).
           if (c.meets?.length) {
             const ticked = await tickLines(tx, s, c, named, orgId);
@@ -150,6 +156,16 @@ export async function proveItems(ctx: AppContext, orgId: string, proofs: Readonl
   });
   await tellReworked(ctx, told);
   return out;
+}
+
+/** Claims an open item nobody holds for the live run whose head is this commit (VAN-5035); the state unchanged otherwise. */
+async function claimForRun(tx: Db, orgId: string, s: ItemState, c: CommitProof, named: (x: ItemState) => ReturnType<typeof namedBy>): Promise<ItemState> {
+  if (s.class === 'done' || s.class === 'parked' || s.holders.length) return s;
+  if (s.claim && (await claimHolds(tx, orgId, s.claim))) return s;
+  const r = await runAtCommit(tx, orgId, c.repository, c.sha);
+  if (!r) return s;
+  const until = new Date(Date.now() + CLAIM_MINUTES * 60_000).toISOString();
+  return append(tx, { orgId, itemId: s.id, before: s, data: { type: 'claimed', userId: r.userId, until, agentId: r.agentId, run: r.run }, actor: HUB, key: undefined, answer: `${s.key} is claimed for the run that made commit ${c.repository}@${c.sha.slice(0, 8)}`, named });
 }
 
 /**

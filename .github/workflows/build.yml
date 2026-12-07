@@ -81,4 +81,5 @@ jobs:
             scripts/standard-check.sh scripts/standard-check.sh
             scripts/deck-route.sh scripts/deck-route.sh
             scripts/key-titles.sh scripts/key-titles.sh
+            scripts/landed-check.sh scripts/landed-check.sh
             hooks hooks

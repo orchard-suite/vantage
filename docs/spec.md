@@ -2924,7 +2924,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   session that closes ends its claims as `exited` at once; a person stops
   a run by letting go of its claim (`stopped`), and the run's next write
   to the item is refused. A lost run that beats again takes back each
-  claim nobody took. While a run's claim holds, another agent run's
+  claim nobody took. A commit the git connector reads that a live run's
+  last beat stood on (its repository and commit) claims each item it
+  names that nobody holds for that run; the bridge reads git in the
+  session's folder, not the plugin's (VAN-5035). The plugin's Stop hook
+  (`scripts/landed-check.sh`) stops a turn once when the session landed
+  commits for an item under way with Done when lines still open. While a run's claim holds, another agent run's
   writes to the item are refused. After an unfinished end the item is
   held two minutes for the same agent, and the next claim answers a
   resume card. A person's pages (the Desk, an item) listen on

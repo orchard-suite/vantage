@@ -221,7 +221,7 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
   );
 
   // The session's run beats while it lives (VAN-3080): the hub keeps its claims while the beats arrive and renews them, so a claim never costs the model a turn, and ends them soon after the beats stop.
-  const facts = opts.facts ?? (() => gitFacts());
+  const facts = opts.facts ?? (() => gitFacts(process.env['VANTAGE_SESSION_DIR'] ?? process.cwd()));
   let beating = true;
   let quiet = false;
   const beatOnce = async (): Promise<void> => {
