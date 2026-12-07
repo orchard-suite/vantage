@@ -260,7 +260,7 @@ function NotifySec({ slug, n }: { readonly slug: string; readonly n: NonNullable
 
 function JournalSec({ slug, j }: { readonly slug: string; readonly j: NonNullable<Space['journal']> }) {
   const { call } = useCall();
-  const words = j.team ? "One page a day, written by the space's agent." : 'Let agents running in the background write your journal too.';
+  const words = j.team ? "One page a day, written by the space's agent and whoever you let in below." : 'Let agents running in the background write your journal too.';
   return (
     <Sec id="sp-journal" title="Journal">
       <Row label={j.team ? 'Keep a journal' : 'Background writers'} small={`${words}${j.owner ? '' : ' Only the owner and org admins change this.'}`}>
@@ -277,6 +277,22 @@ function JournalSec({ slug, j }: { readonly slug: string; readonly j: NonNullabl
           <span className="pill">{j.on ? 'On' : 'Off'}</span>
         )}
       </Row>
+      {j.writers?.map((w) => (
+        <Row key={w.setting} label={w.label} small={w.words}>
+          {j.owner ? (
+            <Segmented
+              label={w.label}
+              options={[
+                { label: 'Off', value: 'off', pressed: !w.on },
+                { label: 'On', value: 'on', pressed: w.on },
+              ]}
+              onPick={(v) => void call('PATCH', spaceApi(slug), { settings: { [w.setting]: v } }, { then: { say: 'Saved.' } })}
+            />
+          ) : (
+            <span className="pill">{w.on ? 'On' : 'Off'}</span>
+          )}
+        </Row>
+      ))}
     </Sec>
   );
 }

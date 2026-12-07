@@ -11,7 +11,7 @@ import { spaceApi, type MemberRole } from './space-words.ts';
 import type { Activity, Member, PendingInvite, WorkspacePublication, WorkspaceSource } from './workspace-data.ts';
 import { blockedReason } from '../publishing/repo.ts';
 import { connectorBlocked } from '../sources/repo.ts';
-import { BACKGROUND_WRITERS, backgroundWritersOn } from '../journal/writers.ts';
+import { BACKGROUND_WRITERS, MEMBER_WRITERS, TOKEN_WRITERS, backgroundWritersOn } from '../journal/writers.ts';
 import { plural, when } from './library.ts';
 
 /** A kind of work the space defines (VAN-3068): its prefix and name, its lifecycle in the flow editor, and the file that keeps it. */
@@ -190,11 +190,21 @@ export interface JournalModel {
   readonly setting: string;
   readonly on: boolean;
   readonly owner: boolean;
+  /** A team journal that is on: who its owner lets write it besides its workspace agent (VAN-2030), each a setting. */
+  readonly writers?: readonly { readonly setting: string; readonly label: string; readonly words: string; readonly on: boolean }[];
 }
 
 export function journalModel(ws: AccessibleWorkspace, owner: boolean): JournalModel {
   const team = ws.kind === 'team';
-  return { team, setting: team ? 'journal' : BACKGROUND_WRITERS, on: team ? ws.settings['journal'] === 'on' : backgroundWritersOn(ws), owner };
+  const on = team ? ws.settings['journal'] === 'on' : backgroundWritersOn(ws);
+  const writers =
+    team && on
+      ? [
+          { setting: MEMBER_WRITERS, label: 'Member writers', words: 'Its authors, and agents acting for them in a session they started, write the journal.', on: ws.settings[MEMBER_WRITERS] === 'on' },
+          { setting: TOKEN_WRITERS, label: 'Token writers', words: 'An automation token made for this space alone, at author, writes the journal.', on: ws.settings[TOKEN_WRITERS] === 'on' },
+        ]
+      : undefined;
+  return { team, setting: team ? 'journal' : BACKGROUND_WRITERS, on, owner, ...(writers ? { writers } : {}) };
 }
 
 const SAID: Readonly<Record<string, string>> = {

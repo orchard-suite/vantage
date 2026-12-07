@@ -137,7 +137,7 @@ describe('the journal through the five verbs', () => {
     await t.ctx.db.close();
   });
 
-  test('a team workspace keeps no journal until its owner turns one on, and nobody writes it yet', async () => {
+  test('a team workspace keeps no journal until its owner turns one on, and nobody writes it until its owner lets them', async () => {
     const t = await testApp();
     const me = await t.bearer('ada');
     await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Team', slug: 'team' }) });
@@ -146,7 +146,7 @@ describe('the journal through the five verbs', () => {
     expect((await t.json('/api/v1/workspaces/team', { method: 'PATCH', headers: me.headers, body: JSON.stringify({ settings: { journal: 'on' } }) })).status).toBe(200);
     expect(await a.call('vantage_read', { addresses: [`team/journal/${DAY}`] })).toContain(`version ${EMPTY_REVISION}`);
     expect(await a.call('vantage_outline', { address: 'team' })).toContain('team/journal  the journal');
-    expect((await a.attempt('vantage_write', { writes: [{ address: `team/journal/${DAY}`, text: 'x' }] })).text).toContain('nobody writes a team journal');
+    expect((await a.attempt('vantage_write', { writes: [{ address: `team/journal/${DAY}`, text: 'x' }] })).text).toContain('journal: member writers');
     await t.ctx.db.close();
   });
 });

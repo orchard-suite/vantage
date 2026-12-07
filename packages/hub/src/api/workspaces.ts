@@ -36,6 +36,10 @@ const Settings = z
     journal: z.enum(['off', 'on']).optional(),
     /** A personal workspace's journal (VAN-2018): whether background runs, a delegation's or a routine's, may write it. Off by default; only its owner changes it. */
     journalBackgroundWriters: z.enum(['off', 'on']).optional(),
+    /** A team journal's writers (VAN-2030): its authors and their agents in a session; off by default; only its owner and org admins change it. */
+    journalMemberWriters: z.enum(['off', 'on']).optional(),
+    /** A team journal's writers (VAN-2030): an automation token made for it alone; off by default; only its owner and org admins change it. */
+    journalTokenWriters: z.enum(['off', 'on']).optional(),
     /** Where drift, review, and publication failures go; secrets by name. */
     notifications: NotificationSettingsSchema.optional(),
     /** The board the space's Boards line opens (VAN-5034): a kind of the space, by prefix; null unpins it. */
@@ -77,7 +81,7 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     return c.json({ id: ws.id, slug: ws.slug, name: ws.name, kind: ws.kind, role: ws.role, owner: owner?.email ?? null, settings: ws.settings, level: levelOf(ws.level), workKind: ws.work_kind, disabledAt: ws.disabled_at, purgeAfter: ws.purge_after, standard, ...(await mirrorFacts(ctx, ws)), ...(grants ? { grants } : {}) });
   });
 
-  reg.add({ method: 'patch', path: '/workspaces/:workspace', summary: 'Rename a workspace or change its settings (retention, freshness threshold, guest links, notifications, who may delete diagrams, the team journal, the board its Boards line opens). Only the workspace owner and org admins change deleteDiagrams and journal', tag: 'workspaces', params: ['workspace'], body: { name: 'display name', settings: 'retentionVersions, freshnessDays, guestLinks, deleteDiagrams: authors|makers|owner, journal: off|on (a team workspace), journalBackgroundWriters: off|on (a personal workspace, its owner only), board: a kind prefix of the space or null, notifications: { to: [{ person: email } | { group: slug } | { chain: slug }], kinds }' }, auth: 'author', responses: { '200': 'changed', '403': 'deleteDiagrams changed by someone other than the owner or an org admin' } });
+  reg.add({ method: 'patch', path: '/workspaces/:workspace', summary: 'Rename a workspace or change its settings (retention, freshness threshold, guest links, notifications, who may delete diagrams, the team journal, the board its Boards line opens). Only the workspace owner and org admins change deleteDiagrams and journal', tag: 'workspaces', params: ['workspace'], body: { name: 'display name', settings: 'retentionVersions, freshnessDays, guestLinks, deleteDiagrams: authors|makers|owner, journal: off|on (a team workspace), journalMemberWriters and journalTokenWriters: off|on (who writes a team journal, VAN-2030; its owner and org admins only), journalBackgroundWriters: off|on (a personal workspace, its owner only), board: a kind prefix of the space or null, notifications: { to: [{ person: email } | { group: slug } | { chain: slug }], kinds }' }, auth: 'author', responses: { '200': 'changed', '403': 'deleteDiagrams changed by someone other than the owner or an org admin' } });
   app.patch('/workspaces/:workspace', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
@@ -85,7 +89,10 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     if (input.settings?.deleteDiagrams !== undefined && input.settings.deleteDiagrams !== deleteRule(ws) && !isWorkspaceOwner(p, ws)) throw forbidden('only the workspace owner and org admins decide who may delete diagrams');
     if (input.settings?.journal !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the workspace owner and org admins turn its journal on or off');
     if (input.settings?.journal !== undefined && ws.kind !== 'team') throw badRequest('a personal space and its restricted area always keep their journal');
-    if (input.settings?.journalBackgroundWriters !== undefined && ws.kind !== 'personal') throw badRequest("background writers is a personal workspace's setting; a team journal is written by its workspace agent");
+    const teamWriters = input.settings?.journalMemberWriters ?? input.settings?.journalTokenWriters;
+    if (teamWriters !== undefined && ws.kind !== 'team') throw badRequest("member and token writers are a team journal's settings; a personal journal is written by its owner");
+    if (teamWriters !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the workspace owner and org admins decide who writes its journal');
+    if (input.settings?.journalBackgroundWriters !== undefined && ws.kind !== 'personal') throw badRequest("background writers is a personal workspace's setting; a team journal's writers are journalMemberWriters and journalTokenWriters");
     if (input.settings?.journalBackgroundWriters !== undefined && ws.owner_user_id !== p.userId) throw forbidden('only the owner of a personal workspace lets background runs write its journal');
     if (typeof input.settings?.board === 'string' && !(await maybe(ctx.db, 'select 1 from item_kinds where workspace_id = $1 and prefix = $2', [ws.id, input.settings.board]))) throw badRequest(`${input.settings.board} is not a board of ${ws.slug}`);
     const { board, ...rest } = input.settings ?? {};
