@@ -2320,7 +2320,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   kinds leave. Far out a lane is a program, its top outcomes as bars; a
   lane opens to its outcomes, and an outcome to its path. Wait lines,
   milestones, agents at work, what waits on the reader, done history
-  with each item's grade, and gaps are layers a reader toggles.
+  with each item's grade, and gaps are layers a reader toggles. Gaps
+  are worked out, never stored: an outcome with no parts, open work with
+  no date or forecast, a wait on work nobody holds, a milestone its path
+  passes, an accepted decision that owes work no item carries, a program
+  quiet for 14 days, and a goal no open work moves. Each item reads its
+  facts (stale, quiet, blocked, awaits proof) from the same facts a query
+  filters on.
 - **A workspace's roadmap.** A workspace with work has its roadmap
   always, with no document to make: its Work tab opens on every kind it
   defines, the top items with their parts, levels joined by `part-of`, the

@@ -8,7 +8,7 @@
  * opens its item. The lanes and bars are placed by the same code an export
  * uses, so the page and the picture agree.
  */
-import { dayNumber, dayText, hueName, laneFacts, milestonesOf, outcomeLanes, roadmapWindow, shortDay, undatedOf, waitLines, type OutcomeLane, type RoadmapData } from '@vantage/layout/core';
+import { dayNumber, dayText, hueName, laneFacts, milestonesOf, outcomeLanes, roadmapWindow, shortDay, undatedOf, waitLines, type ItemFact, type ItemGap, type OutcomeLane, type PlanGap, type RoadmapData } from '@vantage/layout/core';
 import { h } from '../dom.ts';
 import { renderLayers } from './layers.ts';
 import { renderNavigator } from './navigator.ts';
@@ -122,8 +122,11 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
       if (grade) bar.appendChild(h('i', `rm-span-grade ${grade}`)).title = grade;
       if (b.item.run && s.kind !== 'done') bar.appendChild(h('i', 'rm-span-agent')).title = `${b.item.run} works it`;
       if (yours.has(b.item.key)) bar.appendChild(h('i', 'rm-span-you', 'You'));
+      const holes = (b.item.gaps ?? []).map((g) => GAP_WORDS[g]);
+      if (holes.length) bar.appendChild(h('i', 'rm-gap')).title = holes.join(', ');
+      const facts = (b.item.facts ?? []).filter((f) => f !== 'blocked').map((f) => FACT_WORDS[f]);
       const when = s.kind === 'done' ? `done ${shortDay(dayText(s.end - 1))}, ${grade}` : b.item.forecast ? `50% by ${shortDay(b.item.forecast.p50)}, 85% by ${shortDay(b.item.forecast.p85)}` : 'no forecast yet';
-      const marks = [b.blocked ? `waits on ${b.item.waitsOn.join(', ')}` : '', b.item.run && s.kind !== 'done' ? `${b.item.run} works it` : '', yours.has(b.item.key) ? 'waits on you' : ''].filter(Boolean);
+      const marks = [b.blocked ? `waits on ${b.item.waitsOn.join(', ')}` : '', b.item.run && s.kind !== 'done' ? `${b.item.run} works it` : '', yours.has(b.item.key) ? 'waits on you' : '', ...facts, ...holes].filter(Boolean);
       bar.title = `${b.item.key} ${b.item.title}: ${b.item.stateText}, ${when}${marks.map((w) => `, ${w}`).join('')}`;
       bar.addEventListener('click', () => host.item(b.item.key));
       el.appendChild(bar);
@@ -134,6 +137,7 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
   if (!lanes.length) grid.appendChild(wrapped('rm-tl-foot', 'Nothing open, and nothing finished lately.'));
   if (earlier) grid.appendChild(wrapped('rm-tl-foot', `${earlier} more finished before ${shortDay(dayText(start + 1))}; the list has them.`));
   for (const m of stones) grid.appendChild(wrapped(`rm-tl-foot ms${m.atRisk ? ' risk' : ''}`, `◆ ${m.title}${m.date ? `, ${shortDay(m.date)}` : ''}${m.p85 ? `: 85% lands ${shortDay(m.p85)}` : ''}${m.atRisk ? ', at risk' : ''}`));
+  if (data.gaps?.length) grid.appendChild(planGapsRow(data.gaps));
   const undated = undatedOf(data);
   // A day under a point on a lane's track, for a drop from the tray.
   const dayAt = (cx: number, cy: number): number | undefined => {
@@ -152,6 +156,26 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
     drawWaits(grid, lanes);
   });
   return wrap;
+}
+
+/** An item's own gaps and facts (VAN-3126), in words. */
+const GAP_WORDS: Record<ItemGap, string> = { 'no-parts': 'no parts yet', undated: 'no date and no forecast', 'wait-unheld': 'waits on work nobody holds' };
+const FACT_WORDS: Record<ItemFact, string> = { stale: 'stale', quiet: 'quiet', blocked: 'blocked', unproven: 'awaits proof' };
+const PLAN_GAP_WORDS: Record<PlanGap['kind'], string> = { 'milestone-late': 'Milestone late', 'decision-owes': 'Decision owes work', 'quiet-program': 'Quiet program', 'goal-unmoved': 'Goal nothing moves' };
+
+/** The whole plan's gaps, under the grid: each names what it is about and what is missing. */
+function planGapsRow(gaps: readonly PlanGap[]): HTMLElement {
+  const row = h('div', 'rm-tl-foot rm-gap rm-gaps');
+  const list = row.appendChild(h('span'));
+  list.appendChild(h('b', undefined, `${gaps.length} gap${gaps.length === 1 ? '' : 's'} in the plan`));
+  for (const g of gaps) {
+    const one = list.appendChild(h('span', 'rm-gaps-one'));
+    one.appendChild(h('em', undefined, PLAN_GAP_WORDS[g.kind]));
+    const name = one.appendChild(h(g.url ? 'a' : 'span', undefined, `${g.key} ${g.title}`));
+    if (g.url) (name as HTMLAnchorElement).href = g.url;
+    one.append(`: ${g.why}`);
+  }
+  return row;
 }
 
 /** How sure finished work is (VAN-3079), as its mark names it. */

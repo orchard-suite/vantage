@@ -21,6 +21,7 @@ import type { KindRow } from './kinds.ts';
 import { drawRoadmap, ROADMAP_MAX } from './roadmap-view.ts';
 import { waitingOnMe } from './mine.ts';
 import { treeOf, type Tree } from '../steering/rules.ts';
+import { planGaps } from './map-gaps.ts';
 
 /** Mine draws people's work; Everything draws places' plans. */
 export type MapMode = 'mine' | 'everything';
@@ -150,6 +151,9 @@ export async function mapOf(ctx: AppContext, p: Principal, slug: string, q: MapQ
     .map(([id, l]) => ({ id, text: l.text, kind: l.kind, work: l.work, drawn: count.get(id) ?? 0 }))
     .sort((a, b) => a.text.localeCompare(b.text));
   const keys = new Set(items.map((i) => i.key));
+  // The plan's own gaps (VAN-3126) read the spaces its open work lives in, for the lanes it draws.
+  const drawnLanes = [...lanes.values()].filter((l) => !opened || l.id === q.open);
+  const gaps = await planGaps(ctx, p.orgId, reach, { milestones: data.milestones ?? (data.milestone ? [data.milestone] : []), lanes: drawnLanes, workspaces: [...new Set(drawnLanes.flatMap((l) => l.places))], today: data.today });
   return {
     ...data,
     author: false,
@@ -162,19 +166,22 @@ export async function mapOf(ctx: AppContext, p: Principal, slug: string, q: MapQ
     mode: q.mode,
     ...(q.open ? { open: q.open } : {}),
     waiting: waits.filter((k) => keys.has(k)),
+    ...(gaps.length ? { gaps } : {}),
   };
 }
 
 interface LaneWork extends Pick<MapLane, 'id' | 'text' | 'kind' | 'work'> {
   /** The spaces whose items fall in it, by id, for opening it. */
   readonly places: readonly string[];
+  /** The day its newest open item last changed. */
+  readonly last?: string;
 }
 
 /** Each lane the open work under `base` falls in, with how much. */
 async function laneWork(ctx: AppContext, p: Principal, reach: Awaited<ReturnType<typeof reachOf>>, base: FindQuery, tree: Tree, names: ReadonlyMap<string, string>): Promise<Map<string, LaneWork>> {
   const { where, params } = await itemWhere(ctx, p, { ...base, open: true }, reach);
-  const rows = await ctx.dbRead.query<Place & { workspace: string; n: string }>(
-    `select coalesce(i.scope, w.scope) as scope, w.program, w.slug, w.name, w.id as workspace, count(*) as n
+  const rows = await ctx.dbRead.query<Place & { workspace: string; n: string; last: string | null }>(
+    `select coalesce(i.scope, w.scope) as scope, w.program, w.slug, w.name, w.id as workspace, count(*) as n, max(i.updated_at)::date::text as last
        from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
       where ${where.join(' and ')} group by 1, 2, 3, 4, 5`,
     params,
@@ -183,7 +190,8 @@ async function laneWork(ctx: AppContext, p: Principal, reach: Awaited<ReturnType
   for (const r of rows) {
     const lane = laneOf(r, tree, names);
     const was = out.get(lane.id);
-    out.set(lane.id, { ...lane, work: (was?.work ?? 0) + Number(r.n), places: [...(was?.places ?? []), r.workspace] });
+    const last = [was?.last, r.last ?? undefined].filter((d): d is string => d !== undefined).sort().at(-1);
+    out.set(lane.id, { ...lane, work: (was?.work ?? 0) + Number(r.n), places: [...(was?.places ?? []), r.workspace], ...(last ? { last } : {}) });
   }
   return out;
 }

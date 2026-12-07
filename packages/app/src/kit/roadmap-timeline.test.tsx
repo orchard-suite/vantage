@@ -93,4 +93,21 @@ describe('the layers', () => {
     box('Agents at work').click();
     expect(el.classList.contains('no-agents')).toBe(false);
   });
+
+  test("the gaps layer marks an item's own gaps and lists the plan's, and the facts read on the bar", () => {
+    const gappy: RoadmapData = {
+      ...DATA,
+      items: DATA.items.map((i) => (i.key === 'CMT-24' ? { ...i, gaps: ['wait-unheld' as const], facts: ['stale' as const, 'blocked' as const] } : i)),
+      gaps: [{ kind: 'decision-owes', key: 'SHOP-2001', title: 'One cart service', url: '/w/shop/decisions/SHOP-2001', why: 'it says what it means for the code, and no item carries it' }],
+    };
+    const { el } = draw(gappy);
+    expect(el.querySelector('.rm-span[data-key="CMT-24"] .rm-gap')?.getAttribute('title')).toBe('waits on work nobody holds');
+    const title = el.querySelector('.rm-span[data-key="CMT-24"]')?.getAttribute('title') ?? '';
+    expect(title).toContain('stale');
+    expect(title).toContain('waits on work nobody holds');
+    const row = el.querySelector('.rm-gaps');
+    expect(row?.textContent).toContain('1 gap in the plan');
+    expect(row?.querySelector('a')?.getAttribute('href')).toBe('/w/shop/decisions/SHOP-2001');
+    expect(row?.classList.contains('rm-gap')).toBe(true);
+  });
 });

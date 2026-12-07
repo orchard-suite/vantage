@@ -105,6 +105,10 @@ button.rm-tl-head{cursor:pointer}button.rm-tl-head:hover{background:var(--hover)
 .rm-span-grade{position:absolute;top:2px;right:2px;width:6px;height:6px;border-radius:var(--r-pill)}
 .rm-span-grade.proven{background:var(--ok-ink)}.rm-span-grade.approved{background:var(--accent)}.rm-span-grade.attested{box-shadow:inset 0 0 0 1.5px var(--muted)}
 .no-waits .rm-tl-waits,.no-milestones .rm-tl-ms,.no-milestones .rm-tl-stone,.no-milestones .rm-tl-foot.ms,.no-agents .rm-span-agent,.no-yours .rm-span-you,.no-done .rm-span.done,.no-gaps .rm-gap{display:none}
+.rm-gap{position:relative;flex:0 0 auto;width:8px;height:8px;border-radius:var(--r-pill);box-shadow:0 0 0 2px var(--warn-ink)}
+.rm-gaps>span{display:flex;flex-direction:column;gap:4px}
+.rm-gaps-one em{margin-right:6px;color:var(--warn-ink);font-style:normal;font-weight:590}
+.rm-gaps-one a{color:inherit}
 .rm-layers{position:relative;flex:none}
 .rm-layers summary{height:28px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--panel);color:var(--ink2);font-size:var(--fs-xs);font-weight:590;line-height:26px;list-style:none;cursor:pointer}
 .rm-layers summary::-webkit-details-marker{display:none}
