@@ -21,6 +21,7 @@ describe('the rail', () => {
   test('each rail place lights its own button, and a page in a space lights none', () => {
     expect(railOf({ kind: 'home' }, false)).toBe('desk');
     expect(railOf({ kind: 'runs' }, false)).toBe('floor');
+    expect(railOf({ kind: 'map' }, false)).toBe('map');
     expect(railOf({ kind: 'library' }, false)).toBe('library');
     expect(railOf({ kind: 'workspace', slug: 'harbor' }, false)).toBeUndefined();
     expect(railOf({ kind: 'account' }, false)).toBe('settings');
@@ -33,9 +34,9 @@ describe('the rail', () => {
       return drawIn(<Rail frame={frame} on={undefined} panelOpen onPanel={() => undefined} onPalette={() => undefined} />, frame).container;
     };
     const places = (c: HTMLElement): string[] => [...c.querySelectorAll('[data-rail]')].map((e) => e.getAttribute('data-rail')!);
-    expect(places(at({}))).toEqual(['desk', 'floor', 'library', 'search', 'settings']);
-    expect(places(at({ 'rail.floor': 'hide', 'rail.library': 'hide' }))).toEqual(['desk', 'search', 'settings']);
-    expect(places(at({ 'rail.floor': 'badged', 'rail.desk': 'badged' }))).toEqual(['library', 'search', 'settings']);
+    expect(places(at({}))).toEqual(['desk', 'map', 'floor', 'library', 'search', 'settings']);
+    expect(places(at({ 'rail.floor': 'hide', 'rail.library': 'hide' }))).toEqual(['desk', 'map', 'search', 'settings']);
+    expect(places(at({ 'rail.floor': 'badged', 'rail.desk': 'badged' }))).toEqual(['map', 'library', 'search', 'settings']);
     const busy = at({ 'rail.floor': 'badged' }, { desk: 0, floor: 1 });
     expect(busy.querySelector('[data-rail=floor] .rb-badge')?.getAttribute('aria-label')).toBe('1 of your agents at work');
   });
@@ -94,11 +95,12 @@ describe('viewing as someone', () => {
 });
 
 describe('the phone bar', () => {
-  test('holds Desk, Floor, Create, the Spaces sheet, and Search, with the Desk lit at home', () => {
+  test('holds Desk, Map, Floor, Create, the Spaces sheet, and Search, with the Desk lit at home', () => {
     const asked: string[] = [];
     const { container, getByLabelText, getByText } = drawIn(<TabBar on="desk" inSpace={false} badges={{ desk: 3, floor: 0 }} onPanel={() => void asked.push('panel')} onCreate={() => void asked.push('create')} />);
     const bar = container.querySelector('nav.tabbar')!;
-    expect([...bar.querySelectorAll('span:not(.rb-badge)')].map((s) => s.textContent)).toEqual(['Desk', 'Floor', 'Spaces', 'Search']);
+    expect([...bar.querySelectorAll('span:not(.rb-badge)')].map((s) => s.textContent)).toEqual(['Desk', 'Map', 'Floor', 'Spaces', 'Search']);
+    expect(bar.querySelector('a[href="/map"]')).toBeTruthy();
     expect(bar.querySelector('a[href="/"]')?.getAttribute('aria-current')).toBe('page');
     expect(bar.querySelector('a[href="/search"]')).toBeTruthy();
     expect(bar.querySelector('.rb-badge')?.textContent).toBe('3');

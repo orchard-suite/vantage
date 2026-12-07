@@ -89,8 +89,10 @@ export interface RoadmapData {
   readonly lineup?: string;
   /** Whether the lanes are the kind's horizons, which a person moves an item between; else they are its state classes, which only its proof moves. */
   readonly byHorizon?: boolean;
-  /** The lanes in order: the horizon's choices, or the state classes. */
-  readonly lanes: readonly { readonly id: string; readonly text: string }[];
+  /** The lanes in order: the horizon's choices, the state classes, or the map's places. */
+  readonly lanes: readonly { readonly id: string; readonly text: string; /** Open items of any kind in a place, drawn or not. */ readonly work?: number }[];
+  /** The lanes are places (VAN-3126): a program or a space each, every item's lane names its place, and the timeline draws a lane per place with its top items as bars. */
+  readonly byPlace?: boolean;
   /** Every item the reader may see, in the kind's order: lane, then place, then newest. */
   readonly items: readonly RoadmapItem[];
   /** Today in the estate's time zone. */

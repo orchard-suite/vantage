@@ -5074,6 +5074,13 @@ A personal workspace's map is its person's own; nobody else reads it.
 answers the same rows as the roadmap surface draws them, with each
 lane's counts and the keys that wait on the reader.
 
+On the hub a person's map is Map on the rail, beside the Desk, at
+`/map`; a space's is its Roadmap line in the Spaces panel, at
+`/w/<space>/map`, and a space's roadmap kinds leave its Boards for that
+line. Far out each lane is a place (`byPlace` in the answer), its top
+items as bars; a lane opens to its outcomes, and an outcome to its path.
+Link a person to `/map?mode=everything&lane=<lane>` to open one lane.
+
 ### Forecasts
 
 The hub says when work will finish, from its own events, and never asks

@@ -1,6 +1,6 @@
 /** The Map (VAN-3126): a person's or a space's roadmap, a lane per program, Mine or Everything. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { pageModel, testApp } from '../testing.ts';
 import { replaceScopes } from '../scopes/repo.ts';
 import { read } from '../text/read.ts';
 import { hold, move, put } from './write.ts';
@@ -71,6 +71,9 @@ describe('a person’s map', () => {
     expect(keysIn(m)).toEqual(['SHR-1', 'SHR-2']);
     expect(m.lanes.map((l) => l.id)).toEqual(['p-ships']);
     await expect(mapOf(t.ctx, ada.principal, personal, { mode: 'everything', open: 'nowhere' })).rejects.toThrow('not a lane');
+    // Far out each lane is a place; an opened lane draws its outcomes.
+    expect((await mapOf(t.ctx, ada.principal, personal, { mode: 'everything' })).byPlace).toBe(true);
+    expect(m.byPlace).toBeUndefined();
   });
 
   test('Mine flags what waits on them, and keeps finished work for a window', async () => {
@@ -133,5 +136,26 @@ describe('the map as text and over the API', () => {
     expect(r.status).toBe(200);
     expect((r.body['items'] as { key: string }[]).map((i) => i.key).sort()).toEqual(['DKR-1', 'SHR-1']);
     expect((await t.json('/api/v1/workspaces/team/map?mode=all', { headers: ada.headers })).status).toBe(400);
+  });
+});
+
+describe('the map on the rail and in a space', () => {
+  test('/map is the reader\'s own, lighting the rail, with Mine and Everything; their own space\'s map leads there', async () => {
+    const { t, ada, personal } = await world();
+    const m = await pageModel(t, '/map?mode=everything', ada.headers, 'map');
+    expect(m.place).toEqual({ kind: 'map' });
+    expect(m.view.modes.map((o) => [o.text, o.href, o.on])).toEqual([['Mine', '/map', false], ['Everything', '/map?mode=everything', true]]);
+    expect(m.view.mount.map).toEqual({ space: personal, mode: 'everything' });
+    const r = await t.app.request(`/w/${personal}/map`, { headers: ada.headers });
+    expect(r.headers.get('location')).toBe('/map');
+  });
+
+  test("a space's map is its Roadmap line's page, with Ours and Everything; another person's space has none", async () => {
+    const { t, ada, bob, personal } = await world();
+    const m = await pageModel(t, '/w/team/map', ada.headers, 'map');
+    expect(m.node).toBe('map');
+    expect(m.view.modes.map((o) => o.text)).toEqual(['Ours', 'Everything']);
+    expect(m.view.mount.map).toEqual({ space: 'team', mode: 'mine' });
+    expect((await t.app.request(`/w/${personal}/map`, { headers: bob.headers })).status).toBe(404);
   });
 });

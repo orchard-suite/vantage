@@ -22,6 +22,7 @@ import { QueryView } from './query.tsx';
 import { RequestView } from './request.tsx';
 import { ApprovalView } from './approval.tsx';
 import { PlanView } from './plan.tsx';
+import { MapView } from './map.tsx';
 import { GoalsView } from './goals.tsx';
 import { StyleBuilder } from './style-builder.tsx';
 import { TimeView } from './time.tsx';
@@ -75,6 +76,7 @@ const VIEWS: Views = {
   request: RequestView,
   approval: ApprovalView,
   plan: PlanView,
+  map: MapView,
   goals: GoalsView,
   style: StyleBuilder,
   time: TimeView,

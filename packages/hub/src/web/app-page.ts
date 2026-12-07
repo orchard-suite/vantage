@@ -17,14 +17,14 @@ import { appShellHtml } from './app-shell.ts';
 import { unauthorized } from '../http.ts';
 import { PAGE_HEADER } from './app-paths.ts';
 
-export type FramePlace = { readonly kind: 'home' } | { readonly kind: 'library' } | { readonly kind: 'shared' } | { readonly kind: 'starred' } | { readonly kind: 'mentions' } | { readonly kind: 'work' } | { readonly kind: 'runs' } | { readonly kind: 'analytics' } | { readonly kind: 'workspace'; readonly slug: string } | { readonly kind: 'admin' } | { readonly kind: 'account' } | { readonly kind: 'other' };
+export type FramePlace = { readonly kind: 'home' } | { readonly kind: 'library' } | { readonly kind: 'shared' } | { readonly kind: 'starred' } | { readonly kind: 'mentions' } | { readonly kind: 'work' } | { readonly kind: 'map' } | { readonly kind: 'runs' } | { readonly kind: 'analytics' } | { readonly kind: 'workspace'; readonly slug: string } | { readonly kind: 'admin' } | { readonly kind: 'account' } | { readonly kind: 'other' };
 
 /**
  * The row of the open space a page is: its Room, a kind's work, its
  * records (or one registry's), its docs, or another of its parts by tab.
  * A page in a space that names none lights the space's own row.
  */
-export type FrameNode = 'room' | 'work' | 'goals' | `work:${string}` | 'records' | `records:${string}` | 'standard' | 'docs' | 'jobs' | `part:${string}`;
+export type FrameNode = 'room' | 'work' | 'goals' | 'map' | `work:${string}` | 'records' | `records:${string}` | 'standard' | 'docs' | 'jobs' | `part:${string}`;
 
 /** One step of the breadcrumb; the last one is the page itself. A label shaped like a key draws as a key chip. */
 export interface Crumb {

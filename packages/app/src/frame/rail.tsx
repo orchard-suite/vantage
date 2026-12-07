@@ -16,9 +16,9 @@ import { send } from '../lib/api.ts';
 import type { FrameModel } from '../lib/frame.ts';
 
 /** Where each rail place opens. */
-export const RAIL = { desk: '/', floor: '/floor', library: '/library', search: '/search', settings: '/settings' } as const;
+export const RAIL = { desk: '/', map: '/map', floor: '/floor', library: '/library', search: '/search', settings: '/settings' } as const;
 
-export type RailPlace = 'desk' | 'floor' | 'library' | 'search' | 'settings';
+export type RailPlace = 'desk' | 'map' | 'floor' | 'library' | 'search' | 'settings';
 
 /** The rail place a page is, if it is one; every other page lights its row in the Spaces panel instead. */
 export function railOf(place: FramePlace, searching: boolean): RailPlace | undefined {
@@ -28,6 +28,8 @@ export function railOf(place: FramePlace, searching: boolean): RailPlace | undef
     case 'work':
     case 'mentions':
       return 'desk';
+    case 'map':
+      return 'map';
     case 'runs':
       return 'floor';
     case 'library':
@@ -180,6 +182,7 @@ export function Rail({ frame, on, panelOpen, onPanel, onPalette }: { readonly fr
     <nav className="rail" aria-label="Main">
       <a className="logo" href={RAIL.desk} aria-label="Vantage, your Desk" dangerouslySetInnerHTML={{ __html: MARK }} />
       {shown('desk') ? <RailLink place="desk" icon="desk" label="Desk" on={on} badge={badges.desk} says="wait on you" /> : null}
+      <RailLink place="map" icon="road" label="Map" on={on} />
       {shown('floor') ? <RailLink place="floor" icon="floor" label="Floor" on={on} badge={badges.floor} says="of your agents at work" /> : null}
       <button type="button" className="rb" aria-controls="spaces" aria-pressed={panelOpen} title="Spaces  [ " onClick={onPanel}>
         <span className="ri">
@@ -221,6 +224,10 @@ export function TabBar({ on, inSpace, badges, onPanel, onCreate }: { readonly on
         <Icon name="desk" size={20} />
         {b(badges.desk)}
         <span>Desk</span>
+      </a>
+      <a href={RAIL.map} {...cur('map')}>
+        <Icon name="road" size={20} />
+        <span>Map</span>
       </a>
       <a href={RAIL.floor} {...cur('floor')}>
         <Icon name="floor" size={20} />

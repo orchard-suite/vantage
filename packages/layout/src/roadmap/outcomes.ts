@@ -6,7 +6,7 @@
  */
 import { RULES } from '../style.ts';
 import { textWidth } from '../text/measure.ts';
-import { dayNumber, fit, isOpen } from './common.ts';
+import { dayNumber, fit, isOpen, shortDay } from './common.ts';
 import type { RoadmapData, RoadmapItem, SpanKind } from './types.ts';
 
 const O = RULES.roadmap.outcomes;
@@ -64,8 +64,12 @@ export interface OutcomeBar {
 }
 
 export interface OutcomeLane {
-  /** The outcome; none for the lane of work under no outcome. */
+  /** The outcome; none for the lane of work under no outcome, or of a place. */
   readonly item?: RoadmapItem;
+  /** The place a map's lane stands for, which opens to its outcomes. */
+  readonly place?: string;
+  /** A place's open items of any kind, drawn or not. */
+  readonly work?: number;
   readonly name: string;
   readonly depth: number;
   readonly done: number;
@@ -100,6 +104,7 @@ export function outcomeLanes(data: RoadmapData, start: number, perDay: number): 
   const kids = new Map<string, RoadmapItem[]>();
   for (const i of data.items) if (i.parent && drawn.has(i.parent)) kids.set(i.parent, [...(kids.get(i.parent) ?? []), i]);
   const isLane = (i: RoadmapItem): boolean => (kids.get(i.key) ?? []).some((k) => shows(k, start, today));
+  if (data.byPlace) return data.lanes.map((l) => placeLane(l, data.items.filter((i) => i.lane === l.id && (!i.parent || !drawn.has(i.parent))), start, today, perDay, isLane));
   const lanes: OutcomeLane[] = [];
   const walk = (i: RoadmapItem, depth: number): void => {
     if (!isLane(i)) return;
@@ -122,6 +127,19 @@ export function outcomeLanes(data: RoadmapData, start: number, perDay: number): 
   }
   return lanes;
 }
+
+/** A map's place as a lane: its top items as bars, each outcome among them opening to its parts. */
+function placeLane(l: RoadmapData['lanes'][number], items: readonly RoadmapItem[], start: number, today: number, perDay: number, opens: (i: RoadmapItem) => boolean): OutcomeLane {
+  const bars = pack(items.filter((i) => shows(i, start, today)), today, perDay, opens);
+  const lands = items.filter(isOpen).map((i) => i.forecast?.p85).filter((d): d is string => d !== undefined).sort().at(-1);
+  return { place: l.id, ...(l.work !== undefined ? { work: l.work } : {}), name: l.text, depth: 0, done: items.filter((i) => i.class === 'done').length, total: items.length, ...(lands ? { lands } : {}), landed: false, hue: hueOf(l.id), bars, tracks: tracksOf(bars), earlier: items.filter((i) => i.class === 'done' && !shows(i, start, today)).length };
+}
+
+/** Words for when an outcome lands: the day it did, or its 85% day. */
+export const landsWords = (l: { readonly lands?: string; readonly landed: boolean }): string => (l.lands ? `${l.landed ? 'landed' : 'lands'} ${shortDay(l.lands)}` : 'no forecast yet');
+
+/** A lane's facts in one line: for a place, its open work; then its parts done and when it lands. */
+export const laneFacts = (l: OutcomeLane): string => `${l.place !== undefined ? `${l.work ?? 0} open · ` : ''}${l.done} of ${l.total} done · ${landsWords(l)}`;
 
 const tracksOf = (bars: readonly OutcomeBar[]): number => bars.reduce((n, b) => Math.max(n, b.track + 1), 0);
 

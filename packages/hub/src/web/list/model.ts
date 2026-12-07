@@ -118,6 +118,8 @@ export interface RoadmapMount {
   readonly events?: string;
   /** Rows carry a box for the acts on many. */
   readonly pick: boolean;
+  /** A space's map in place of a kind's roadmap (VAN-3126): its space and mode. */
+  readonly map?: { readonly space: string; readonly mode: string };
 }
 
 /** Everything a list hands the engine. */

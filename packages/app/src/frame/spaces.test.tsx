@@ -79,6 +79,27 @@ describe('a space with goals in the panel', () => {
   });
 });
 
+describe('a space with a roadmap in the panel', () => {
+  test('shows one Roadmap line above the boards, opening its map, and its roadmap kind leaves the boards', () => {
+    const base = testFrame();
+    const harbor = base.shell.spaces['harbor']!;
+    const frame = testFrame({ shell: { ...base.shell, spaces: { ...base.shell.spaces, harbor: { ...harbor, kinds: [...harbor.kinds, { prefix: 'HBRR', name: 'Harbor roadmap', count: 4, goal: false, roadmap: true }] } } } });
+    const c = drawIn(<SpacesPanel frame={frame} open="harbor" node={undefined} onClose={() => undefined} onCreate={() => undefined} />, frame).container;
+    const line = c.querySelector('a[href="/w/harbor/map"]')!;
+    expect(line.textContent).toContain('Roadmap');
+    expect(line.textContent).toContain('4');
+    const html = c.innerHTML;
+    expect(html.indexOf('href="/w/harbor/map"')).toBeLessThan(html.indexOf('kind=HBR'));
+    expect(html).not.toContain('kind=HBRR');
+  });
+
+  test('lights while its map is open', () => {
+    const frame = testFrame();
+    const c = drawIn(<SpacesPanel frame={frame} open="harbor" node="map" onClose={() => undefined} onCreate={() => undefined} />, frame).container;
+    expect(c.querySelector('a[href="/w/harbor/map"]')?.getAttribute('aria-current')).toBe('page');
+  });
+});
+
 describe('a kind in the panel', () => {
   test('a kind inside its own space drops the space name', () => {
     expect(shortKind('Platform Engineering goals', 'Platform Engineering')).toBe('Goals');

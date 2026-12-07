@@ -20,6 +20,7 @@ import type { QueryModel } from './query-model.ts';
 import type { RequestModel } from './request-model.ts';
 import type { ApprovalModel } from './approval-model.ts';
 import type { PlanModel } from './item-tree.ts';
+import type { MapModel } from './map-page.ts';
 import type { GoalsModel } from './goal-view.ts';
 import type { StyleBuilderModel } from './style-builder.ts';
 import type { TimeModel } from './time-model.ts';
@@ -74,6 +75,7 @@ export type View =
   | ({ readonly kind: 'request' } & RequestModel)
   | { readonly kind: 'approval'; readonly approval: ApprovalModel }
   | ({ readonly kind: 'plan' } & PlanModel)
+  | ({ readonly kind: 'map' } & MapModel)
   | ({ readonly kind: 'goals' } & GoalsModel)
   | ({ readonly kind: 'style' } & StyleBuilderModel)
   | ({ readonly kind: 'time' } & TimeModel)

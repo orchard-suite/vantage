@@ -9,9 +9,32 @@ import type { RoadmapData } from '@vantage/layout/core';
 export type Place = 'first' | 'last' | { readonly before: string } | { readonly after: string };
 
 export interface RoadmapSource {
-  read(): Promise<RoadmapData>;
+  /** Reads the items; a map reads one place opened when `place` names it. */
+  read(place?: string): Promise<RoadmapData>;
   /** Puts an item in its place, in another horizon when `horizon` is given, and in a scope's lineup when `lineup` names one (VAN-3086); answers why when the hub refuses. */
   place(key: string, horizon: string | undefined, place: Place, lineup?: string): Promise<string | undefined>;
+}
+
+/** What a map mount reads (VAN-3126): a space's map in one mode. */
+export interface MapOf {
+  readonly space: string;
+  readonly mode: string;
+}
+
+/** A source over a space's map: every place, or one place opened. A map is read, never put in order here. */
+export function mapSource(api: string, map: MapOf): RoadmapSource {
+  return {
+    async read(place) {
+      const q = new URLSearchParams({ mode: map.mode, ...(place ? { open: place } : {}) });
+      const res = await fetch(`${api}/workspaces/${encodeURIComponent(map.space)}/map?${q.toString()}`, { headers: { accept: 'application/json' }, credentials: 'same-origin' });
+      if (!res.ok) {
+        const j = (await res.json().catch(() => ({}))) as { message?: string };
+        throw new Error(j.message ?? `The map could not be read (${res.status}).`);
+      }
+      return (await res.json()) as RoadmapData;
+    },
+    place: async () => 'A map is read here; order the work on its own roadmap.',
+  };
 }
 
 /** A source over the hub's routes from a page with a session: the roadmap read, narrowed by the query, and the put verb. */
