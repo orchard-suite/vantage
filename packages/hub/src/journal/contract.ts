@@ -21,11 +21,18 @@ export function writeArgs(revision: string | undefined, page: string | undefined
   return r;
 }
 
-/** Replaces, in order, the one passage each edit names. */
+/** The line the MCP front ends a cut answer with (`packages/mcp/src/front.ts`). A page that holds it was composed from a cut read. */
+const CUT_LINE = /^--- stopped at the size limit\b.*---$/m;
+
+/** Replaces, in order, the one passage each edit names. An edit with no old text adds its new text at the end of the page, after a blank line: the way a new subject joins the day. */
 export function applyEdits(page: string, edits: readonly Edit[]): string {
   let out = page;
   edits.forEach((e, i) => {
-    if (!e.old) throw badRequest(`edit ${i + 1} has no old text; to add a passage, replace the passage it follows`);
+    if (!e.old) {
+      if (!e.new.trim()) throw badRequest(`edit ${i + 1} has neither old nor new text`);
+      out = `${out}\n\n${e.new.trim()}`.trim();
+      return;
+    }
     const n = out.split(e.old).length - 1;
     if (n === 0) throw badRequest(`edit ${i + 1}: its old text is not on the page`);
     if (n > 1) throw badRequest(`edit ${i + 1}: its old text appears ${n} times; include more of the passage around it`);
@@ -38,6 +45,8 @@ export function applyEdits(page: string, edits: readonly Edit[]): string {
 export function composed(current: string, page: string | undefined, edits: readonly Edit[] | undefined): string {
   const next = (edits?.length ? applyEdits(current, edits) : (page ?? '')).trim();
   if (!next) throw badRequest('the page would be empty; a page is never cleared');
+  // A writer that composed its page from a read the size limit cut would save the cut as the whole page.
+  if (CUT_LINE.test(next) && !CUT_LINE.test(current)) throw badRequest('the page holds the line that ends a read cut at the size limit, so it was composed from a cut read and would drop everything past the cut. Send edits instead: they apply to the whole stored page. A journal plugin that composes its page from the read is out of date: update it, and start a new session');
   return next;
 }
 

@@ -289,6 +289,20 @@
       },
       "error": true,
       "answer": "Error: pass either page (the whole page) or edits, not both and not neither"
+    },
+    {
+      "tool": "write_journal",
+      "args": {
+        "date": "2026-11-28",
+        "revision": "{rev:# Saturday}",
+        "edits": [
+          {
+            "old": "",
+            "new": "## Next\n\nShip the plugin."
+          }
+        ]
+      },
+      "answer": "Wrote the journal for 2026-11-28. Revision {rev:# Saturday\n\n## Next\n\nShip the plugin.}. The page went from 2 to 7 words.\n{path}\n{verified}"
     }
   ]
 }
