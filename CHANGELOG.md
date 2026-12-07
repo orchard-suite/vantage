@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.16.0](https://github.com/orchard-suite/vantage/compare/v5.15.0...v5.16.0) (2026-12-07)
+
+### Features
+
+* **vantage:** close-shipped fires on release ([9619b99](https://github.com/orchard-suite/vantage/commit/9619b9917144eafccb2e9c2b6cf7e05e019b7e9e))
+
 ## [5.15.0](https://github.com/orchard-suite/vantage/compare/v5.14.0...v5.15.0) (2026-12-07)
 
 ### Features
