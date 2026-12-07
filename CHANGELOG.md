@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.12.0](https://github.com/orchard-suite/vantage/compare/v5.11.0...v5.12.0) (2026-12-07)
+
+### Features
+
+* **vantage:** read a map of a person or a space ([71f9c93](https://github.com/orchard-suite/vantage/commit/71f9c932640d284b7f807bc8b6198251ee229042))
+
 ## [5.11.0](https://github.com/orchard-suite/vantage/compare/v5.10.1...v5.11.0) (2026-12-07)
 
 ### Features
