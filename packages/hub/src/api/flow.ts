@@ -91,8 +91,8 @@ export function flowRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   return app;
 }
 
-/** Whether a workspace's settings let a person approve their own submission (VAN-2013). */
+/** Whether a workspace's settings let a person approve their own submission: yes unless they say `approvals.self_approve: false` (VAN-2031). */
 export function selfOf(settings: unknown): boolean {
   const a = (settings as { approvals?: { self_approve?: unknown } } | null)?.approvals;
-  return a?.self_approve === true;
+  return a?.self_approve !== false;
 }

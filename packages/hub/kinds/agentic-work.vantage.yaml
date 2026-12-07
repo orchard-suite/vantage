@@ -19,7 +19,7 @@ views:
     states:
       - { id: triage, text: Triage, class: not-started, description: 'Filed, not yet vetted. The owner, or an agent the owner delegated triage to, accepts it, declines it, or marks it a duplicate' }
       - { id: shaping, text: Shaping, class: not-started, description: 'The planning work: requirements, design, and its fit with the roadmap; it may change other items. An agent drafts, and the owner reviews' }
-      - { id: ready, text: Ready, class: not-started, description: "Vetted and approved to build as written. Only the owner's own approval brings it here" }
+      - { id: ready, text: Ready, class: not-started, description: "Vetted and approved to build as written. Only the owner's approval brings it here: theirs, or their agent's in a session they started" }
       - { id: building, text: Building, class: in-progress, description: 'Built by its holder: an agent under the owner''s delegation, or a person. The owner stays accountable' }
       - { id: verifying, text: Verifying, class: in-progress, description: 'An independent check. Its holder is the checker; nobody who held it before, and no agent acting for them, passes it' }
       - id: shipping
@@ -46,7 +46,7 @@ views:
       - { from: triage, to: shaping, label: accept, who: [owner] }
       - { from: triage, to: declined, label: decline, who: [owner], needs: [note] }
       - { from: triage, to: duplicate, label: duplicate, who: [owner], needs: ['link:duplicates'] }
-      - { from: shaping, to: ready, label: approve, who: [owner], approval: true, self_approve: true, people: true, needs: [criteria, 'label:size', answered] }
+      - { from: shaping, to: ready, label: approve, who: [owner], approval: true, needs: [criteria, 'label:size', answered] }
       - { from: shaping, to: declined, label: decline, who: [owner], needs: [note] }
       - { from: ready, to: shaping, label: reshape, who: [owner, author], needs: [note] }
       - { from: ready, to: building, label: start, who: [author] }

@@ -129,17 +129,24 @@ describe('owner, delegation, and scope', () => {
     expect(working?.kind === 'agent' ? working.words : '').toStartWith('claude-code on laptop-1 for ada, until');
   });
 
-  test('review is by someone other than the worker: the shipped approve refuses whoever held the item, and agents acting for them', async () => {
+  test('review is by someone other than the worker: the shipped approve refuses agents acting for whoever held the item, and the worker too where self approval is off (VAN-2031)', async () => {
     const { t, ada, bob } = await seeded();
     await put(t.ctx, bob.principal, { kind: 'SW', title: 'Cache the prices' }, 'p1');
-    await move(t.ctx, ada.principal, 'SW-1', { to: 'doing' }, 'm1');
-    await hold(t.ctx, ada.principal, 'SW-1', 'me', 'h1');
-    await move(t.ctx, ada.principal, 'SW-1', { to: 'review', note: 'Ready.' }, 'm2');
+    await put(t.ctx, bob.principal, { kind: 'SW', title: 'Cache the stock' }, 'p2');
+    for (const key of ['SW-1', 'SW-2']) {
+      await move(t.ctx, ada.principal, key, { to: 'doing' }, `d${key}`);
+      await hold(t.ctx, ada.principal, key, 'me', `h${key}`);
+      await move(t.ctx, ada.principal, key, { to: 'review', note: 'Ready.' }, `r${key}`);
+    }
     const asAgent = { ...ada.principal, agent: { id: 'agt_x', label: 'claude-code' } };
-    for (const who of [ada.principal, asAgent]) expect((await refusal(move(t.ctx, who, 'SW-1', { to: 'done' }, `x${who === ada.principal ? 1 : 2}`))).message).toContain('a review by someone other than the worker');
-    // Bob asked for it, and approval never goes to the asker; a third author who did not work it approves.
+    expect((await refusal(move(t.ctx, asAgent, 'SW-1', { to: 'done' }, 'x1'))).message).toContain('a review by someone other than the worker');
+    // The worker passes their own work, as nothing turns self approval off.
+    expect((await move(t.ctx, ada.principal, 'SW-1', { to: 'done' }, 'x2')).line).toBe('SW-1 moved review → done (approve), done, approved');
+    await t.ctx.db.query(`update workspaces set settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{approvals}', '{"self_approve": false}'::jsonb) where id = (select workspace_id from items where key = 'SW-2')`);
+    expect((await refusal(move(t.ctx, ada.principal, 'SW-2', { to: 'done' }, 'x3'))).message).toContain('the workspace turns self approval off');
+    // Bob asked for it; with self approval off, a third author who did not work it approves.
     const cy = await t.bearer('cy');
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g2', org_id, workspace_id, 'user', $1, 'author' from grants where id = 'g1'", [cy.principal.userId]);
-    expect((await move(t.ctx, cy.principal, 'SW-1', { to: 'done' }, 'm3')).line).toBe('SW-1 moved review → done (approve), done, approved');
+    expect((await move(t.ctx, cy.principal, 'SW-2', { to: 'done' }, 'm3')).line).toBe('SW-2 moved review → done (approve), done, approved');
   });
 });

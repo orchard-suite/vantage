@@ -84,7 +84,7 @@ describe('tracked items', () => {
     expect(notDrawn.status).toBe(409);
     expect(notDrawn.message).toContain('draws no move from asked to done');
     const own = await refused(move(t.ctx, me, 'REQ-1', { to: 'approved' }, 'm2'));
-    expect(own.message).toContain('nobody approves their own submission here');
+    expect(own.message).toContain('is for approver');
     const coauthor = (await testUser(t.ctx, 'coauthor')).principal;
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ('g2', $1, $2, 'user', $3, 'author')", [me.orgId, (await findItem(t.ctx, me, 'REQ-1')).item.workspaceId, coauthor.userId]);
     const notYours = await refused(move(t.ctx, coauthor, 'REQ-1', { to: 'approved' }, 'm5'));
@@ -95,14 +95,17 @@ describe('tracked items', () => {
     expect((await move(t.ctx, boss, 'REQ-1', { to: 'approved' }, 'm4')).line).toBe('REQ-1 moved asked → approved (approve)');
   });
 
-  test('the person who asked never approves their own request, even when a role names them (VAN-2013)', async () => {
+  test('the person who asked approves their own request when a role names them, unless the workspace turns self approval off (VAN-2031)', async () => {
     const { t, boss, ws, headers } = await seeded();
     // The boss writes the workspace too, so the boss may ask.
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g1', org_id, id, 'user', $2, 'author' from workspaces where slug = $1", [ws.slug, boss.userId]);
     expect(headers).toBeDefined();
     await put(t.ctx, boss, { kind: 'REQ', title: 'My own raise' }, 'k1');
-    const own = await refused(move(t.ctx, boss, 'REQ-1', { to: 'approved' }, 'm1'));
-    expect(own.message).toContain('nobody approves their own submission here');
+    await put(t.ctx, boss, { kind: 'REQ', title: 'My own desk' }, 'k2');
+    expect((await move(t.ctx, boss, 'REQ-1', { to: 'approved' }, 'm1')).line).toContain('approved');
+    await t.ctx.db.query(`update workspaces set settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{approvals}', '{"self_approve": false}'::jsonb) where slug = $1`, [ws.slug]);
+    const own = await refused(move(t.ctx, boss, 'REQ-2', { to: 'approved' }, 'm2'));
+    expect(own.message).toContain('the workspace turns self approval off');
   });
 
   test('a person named on an item sees that item and nothing else; a person named nowhere sees nothing', async () => {

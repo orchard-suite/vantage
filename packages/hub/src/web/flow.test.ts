@@ -40,7 +40,7 @@ describe('a path read from a lifecycle and written back', () => {
     const spec = { stages: [{ id: 'ok', text: 'Signed off', entry: { by: 'approval' as const, role: 'author', approvers: ['ignored@example.com'], selfApprove: false, sendBack: true } }, { id: 'shipped', text: 'Shipped', entry: { by: 'evidence' as const, evidence: [{ deployment: 'production' }] } }] };
     const w = lifecycleOf(spec);
     expect(w.roles).toEqual({});
-    expect(w.moves).toContainEqual({ from: 'delivery', to: 'ok', label: 'approve', who: ['author'], approval: true });
+    expect(w.moves).toContainEqual({ from: 'delivery', to: 'ok', label: 'approve', who: ['author'], approval: true, self_approve: false });
     expect(specOf(w.states, w.moves, w.roles)!.stages[0]!.entry).toEqual({ by: 'approval', role: 'author', approvers: [], selfApprove: false, sendBack: true });
   });
 
@@ -71,7 +71,7 @@ describe('the flow pages', () => {
     const v = page.view;
     expect(v.picture).toContain('deployed to test');
     expect(v.rules.map((r) => r.html).join(' ')).toContain('approver: ada@example.com');
-    expect(v.rules.map((r) => r.html).join(' ')).toContain('the person who submitted it never approves it');
+    expect(v.rules.map((r) => r.html).join(' ')).toContain('the person who submitted it may approve it');
     expect(v.origin).toEqual({ follows: 'gated', prefix: 'SHOP' });
     expect(v.editor?.spec?.stages.map((s) => s.id)).toContain('validated');
     expect(v.head.tabs.find((x) => x.current)?.label).toBe('Lifecycle');
@@ -95,7 +95,7 @@ describe('the flow pages', () => {
     expect(saved.status).toBe(200);
     const kind = (await kindByPrefix(t.ctx.db, me.principal.orgId, 'SHOP'))!;
     expect(kind.definition.roles['approver']).toEqual(['team:qa']);
-    expect(kind.definition.moves).toContainEqual({ from: 'test', to: 'validated', label: 'approve', who: ['approver'], approval: true, self_approve: true });
+    expect(kind.definition.moves).toContainEqual({ from: 'test', to: 'validated', label: 'approve', who: ['approver'], approval: true });
     expect(kind.definition.states.find((s) => s.id === 'shipped')!.evidence).toEqual([{ deployment: 'production' }]);
     expect((await headOf(t, 'SHOP', me.principal.orgId)).message).toContain('set how its work flows');
   });

@@ -52,7 +52,7 @@ export function payload(stages: readonly Draft[]): Omit<Draft, 'fresh'>[] {
   });
 }
 
-const gateEntry = (): Entry => ({ by: 'approval', role: 'approver', approvers: [], selfApprove: false, sendBack: true });
+const gateEntry = (): Entry => ({ by: 'approval', role: 'approver', approvers: [], selfApprove: true, sendBack: true });
 
 function EvidenceRow({ e, onSet, onRemove }: { readonly e: Evidence; readonly onSet: (e: Evidence) => void; readonly onRemove: () => void }) {
   const kind = kindOf(e);

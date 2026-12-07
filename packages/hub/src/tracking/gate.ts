@@ -29,33 +29,79 @@ export interface Caller {
   readonly agent: boolean;
   /** For an agent: the standing delegation in force that gives it the item (VAN-2010), when one does. */
   readonly standing?: string;
-  /** The agent acting for the person, by id, when one is (VAN-2013): it never approves an item it asked for. */
+  /** The agent acting for the person, by id, when one is: where self approval is off, it never approves an item it asked for (VAN-2031). */
   readonly agentId?: string;
-  /** The item's workspace lets a person approve their own submission (`approvals.self_approve`, VAN-2013). */
-  readonly selfApprove?: boolean;
+  /** The item's workspace turns self approval off (`approvals.self_approve: false`, VAN-2031). */
+  readonly selfApproveOff?: true;
+  /** A background run, a standing delegation's or a routine's (VAN-2010): a headless agent, which never approves (VAN-2031). */
+  readonly background?: true;
   /** A job's agent, signed in by its template's token (VAN-3106): it judges and proposes, and never approves (VAN-3111). */
   readonly job?: true;
   /** For an agent: a delegation in force that gives it the item was granted by the item's owner, so it holds the owner's role there (VAN-2010, VAN-3071). */
   readonly forOwner?: true;
 }
 
+/** Whether the move or the workspace turns self approval off (VAN-2031). Unset, a person approves their own work and their agents' work. */
+export const selfApprovalOff = (move: LifecycleMove, workspaceOff: boolean | undefined): boolean => move.self_approve === false || workspaceOff === true;
+
+/** Who submitted the work an approval judges: the move into its state, or before any move submitted it, the request itself. */
+const submitterOf = (item: ItemState): { readonly userId: string | null; readonly agentId: string | null } => item.submitted ?? { userId: item.askerId, agentId: item.askerAgent };
+
+/** The words that name where self approval was turned off. */
+const offAt = (move: LifecycleMove): string => (move.self_approve === false ? 'the lane' : 'the workspace');
+
 /**
- * Why an approval is not this caller's to make, or nothing (VAN-2013). The
- * agent that asked for an item never approves it. A person never approves
- * their own submission, unless the move or the workspace allows it; the
- * person who asked may approve what an agent submitted for them. Before
- * any move submits work, the request is the asker's own submission.
+ * Why an approval is not this caller's to make, or nothing (VAN-2031). A
+ * job's agent and a background run never approve. Anyone else may approve
+ * their own submission and their agents', and an agent in a session its
+ * person started approves for them, unless the move or the workspace turns
+ * self approval off. Then the agent that asked never approves, nobody
+ * approves their own submission, and the person who asked still approves
+ * what an agent submitted for them.
  */
 export function approvalBar(move: LifecycleMove, item: ItemState, caller: Caller): string | undefined {
   if (!move.approval) return undefined;
   if (caller.job) return `a job never approves ${item.key}; a person in the role does`;
-  if (caller.agentId && item.askerAgent === caller.agentId) return `the agent that asked for ${item.key} never approves it`;
-  // Before any move submitted work, the request itself is the asker's submission.
-  const sub = item.submitted ?? { userId: item.askerId, agentId: item.askerAgent };
-  if (move.self_approve || caller.selfApprove) return undefined;
-  const own = caller.agentId ? sub.agentId === caller.agentId : sub.userId === caller.userId && sub.agentId === null;
-  if (own) return `${caller.agentId ? 'this agent' : 'you'} submitted the work on ${item.key}, and nobody approves their own submission here; someone else in the role approves it, or the lane or the workspace allows self approval`;
+  if (caller.background) return `a background run never approves ${item.key}; its person or someone else in the role does`;
+  if (!selfApprovalOff(move, caller.selfApproveOff)) return undefined;
+  if (caller.agentId && item.askerAgent === caller.agentId) return `the agent that asked for ${item.key} never approves it, because ${offAt(move)} turns self approval off`;
+  const sub = submitterOf(item);
+  const own = sub.userId === caller.userId && (sub.agentId === null || sub.agentId === caller.agentId);
+  if (own) return `${caller.agentId ? 'this agent' : 'you'} submitted the work on ${item.key}, and ${offAt(move)} turns self approval off; someone else in the role approves it`;
   return undefined;
+}
+
+/**
+ * Why a review by someone other than the worker is not this caller's, or
+ * nothing (VAN-3024, VAN-2031). No agent reviews work it or its person's
+ * agents held. A person reviews their own work and their agents' work
+ * unless the move or the workspace turns self approval off.
+ */
+export function reviewBar(move: LifecycleMove, item: ItemState, caller: Caller): string | undefined {
+  if (!move.independent || !workedBefore(item, caller.userId, move.from)) return undefined;
+  if (caller.agent) return `${move.label ?? 'this move'} is a review by someone other than the worker, and an agent never reviews work its person or their agents did on ${item.key}`;
+  if (selfApprovalOff(move, caller.selfApproveOff)) return `${move.label ?? 'this move'} is a review by someone other than the worker, you or an agent acting for you worked ${item.key}, and ${offAt(move)} turns self approval off`;
+  return undefined;
+}
+
+/**
+ * Whether a person may never make this move on this item themselves, for
+ * the rules above: their own submission, or their own work under review,
+ * where self approval is off. What a waiting notice and the Desk ask of a
+ * person follow it, so they never ask for a move the gate refuses.
+ */
+export function personBarred(move: LifecycleMove, item: ItemState, userId: string, workspaceOff: boolean | undefined): boolean {
+  if (!selfApprovalOff(move, workspaceOff)) return false;
+  const sub = submitterOf(item);
+  if (move.approval && sub.userId === userId && sub.agentId === null) return true;
+  return !!move.independent && workedBefore(item, userId, move.from);
+}
+
+/** The workspaces among these that turn self approval off (`approvals.self_approve: false`, VAN-2031). */
+export async function selfApprovalOffIn(db: Db, workspaceIds: readonly string[]): Promise<Set<string>> {
+  if (!workspaceIds.length) return new Set();
+  const rows = await db.query<{ id: string }>("select id from workspaces where id = any($1::text[]) and settings->'approvals'->>'self_approve' = 'false'", [[...new Set(workspaceIds)]]);
+  return new Set(rows.map((r) => r.id));
 }
 
 /** The people and teams each role the kind declares resolves to. */
@@ -203,7 +249,7 @@ function needsOf(def: KindDef, move: LifecycleMove, item: ItemState, caller: Cal
 export function mayMake(move: LifecycleMove, item: ItemState, caller: Caller, members: Members): boolean {
   if (approvalBar(move, item, caller)) return false;
   if (peopleOnly(move, item.labels) && caller.agent) return false;
-  if (move.independent && workedBefore(item, caller.userId, move.from)) return false;
+  if (reviewBar(move, item, caller)) return false;
   return (move.who ?? ['author']).some((w) => holds(w, item, caller, members));
 }
 
@@ -237,7 +283,8 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
   if (!move) return refuse(`the lifecycle draws no move from ${item.state} to ${to}`, `It can't go from ${stateOf(def, item.state)?.text ?? item.state} to ${target.text}.`);
   const bar = approvalBar(move, item, caller);
   if (bar) return refuse(`${move.label ?? 'this move'} is an approval, and ${bar}`, 'Someone else has to approve this.');
-  if (move.independent && workedBefore(item, caller.userId, move.from)) return refuse(`${move.label ?? 'this move'} is a review by someone other than the worker, and you or an agent acting for you worked ${item.key}`, 'Someone who did not work on it has to review it.');
+  const review = reviewBar(move, item, caller);
+  if (review) return refuse(review, caller.agent ? 'A person has to review this.' : 'Someone who did not work on it has to review it.');
   if (peopleOnly(move, item.labels) && caller.agent) return refuse(`${move.label ?? 'this move'} is for people only; an agent never makes it, so ask your person to make it themselves`, 'Only a person can do this.');
   if (!mayMake(move, item, caller, members)) return refuse(`${move.label ?? `the move to ${to}`} is for ${(move.who ?? ['author']).join(' or ')}`, "You can't make this move.");
   if (closesForHolder(def, move, item, caller, members) && !given.note?.trim()) return refuse(`nobody holds ${item.key}, so you ${move.label ?? 'close'} it for its holder as its owner, and that needs a note that says why it is done (VAN-3117)`, 'Say why it is done.');

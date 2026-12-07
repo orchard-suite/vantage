@@ -27,9 +27,9 @@ export interface ItemState {
   readonly state: string;
   readonly class: StateClass;
   readonly askerId: string | null;
-  /** The agent that asked for it, when an agent did (VAN-2013): it never approves it. */
+  /** The agent that asked for it, when an agent did: where self approval is off, it never approves it (VAN-2031). */
   readonly askerAgent: string | null;
-  /** Who submitted the work it waits on: the newest move that submitted it, by a person, their agent, or the hub from a closing commit (VAN-2013). */
+  /** Who submitted the work it waits on: the newest move that submitted it, by a person, their agent, or the hub from a closing commit (VAN-2031). */
   readonly submitted: Submitted | null;
   /** The state it came from into the one it stands in; null for one never moved. */
   readonly enteredFrom: string | null;
@@ -246,7 +246,7 @@ export type EventData =
   | { readonly type: 'tracked'; readonly said: Said; readonly changes: readonly TrackedChange[] }
   | { readonly type: 'changed'; readonly title?: string; readonly labels?: Readonly<Record<string, LabelValue | null>>; readonly revision?: string; readonly bodyId?: string }
   /** `on` is the day the mover attests the work was done, on a report-done move only (VAN-3038). */
-  /** `submits` names who submitted the work, on a move into the state that waits on proof: a report done, a finish, or a closing commit the hub read (VAN-2013). */
+  /** `submits` names who submitted the work, on a move into the state that waits on proof: a report done, a finish, or a closing commit the hub read (VAN-2031). */
   /** `grade` is how sure a move into a done state is (VAN-3079); a move made before grades is graded from who made it. */
   /** `options` are the answers a question offers; `answer` is the one a person picked, on the move that answers it (VAN-3065). */
   /** `pin` is what an approval keeps: the item's climb, each thing with its version (VAN-3111). */

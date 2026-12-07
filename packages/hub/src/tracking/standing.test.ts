@@ -114,7 +114,7 @@ describe('standing delegations', () => {
     await hold(t.ctx, bob.principal, 'SW-1', undefined, 'h1');
     await move(t.ctx, bob.principal, 'SW-1', { to: 'doing' }, 'm1');
     await move(t.ctx, bob.principal, 'SW-1', { to: 'review', note: 'Ready.' }, 'm2');
-    expect((await refusal(move(t.ctx, bot, 'SW-1', { to: 'done' }, 'm3'))).message).toContain('that move is for people only: under delegations/1 from ada@example.com an agent never approves');
+    expect((await refusal(move(t.ctx, bot, 'SW-1', { to: 'done' }, 'm3'))).message).toContain('a background run never approves SW-1');
     const def = kindOf(parseDocumentText(WORK.replace('views: []', 'views: []')).document!, undefined)!;
     expect(actsOf(def, undefined, { type: 'moved', from: 'review', to: 'done', class: 'done' }, { userId: 'x' })).toEqual(['people']);
     const slug = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where scope = 'checkout'"))[0]!.slug;
@@ -142,8 +142,8 @@ describe('standing delegations', () => {
     expect((await refusal(move(t.ctx, job, 'SF-1', { to: 'shaping' }, 'm1'))).message).toContain('does not let you triage');
     await grantStanding(t.ctx, ada.principal, { agent: row.id, scope: 'payments', policy: ['triage'], ends: nextYear });
     expect((await move(t.ctx, job, 'SF-1', { to: 'shaping' }, 'm2')).line).toContain('SF-1 moved triage → shaping');
-    // Ready is the owner's approval, and stays with people under any delegation.
-    expect((await refusal(move(t.ctx, job, 'SF-1', { to: 'ready' }, 'm3'))).message).toContain('approve is for people only');
+    // Ready is the owner's approval, and a background run never makes it (VAN-2031).
+    expect((await refusal(move(t.ctx, job, 'SF-1', { to: 'ready' }, 'm3'))).message).toContain('a background run never approves SF-1');
     // Ada's delegation gives the agent nothing of an item another person owns.
     expect((await refusal(move(t.ctx, job, 'SF-2', { to: 'shaping' }, 'm4'))).message).toContain('accept is for owner');
   });

@@ -1,5 +1,5 @@
 /**
- * What an item page says about where the item stands (VAN-3059, VAN-2013):
+ * What an item page says about where the item stands (VAN-3059, VAN-2031):
  * the evidence that carried its commits, as rows (each release, branch, and
  * deployment, newest first), and the approvals the reader may not make and
  * why.
@@ -38,7 +38,7 @@ export interface Barred {
   readonly why: string;
 }
 
-/** Approvals out of where the item stands that the reader's role would let them make, but VAN-2013 does not. */
+/** Approvals out of where the item stands that the reader's role would let them make, but VAN-2031 does not. */
 export function barredApprovals(def: KindDef, item: ItemState, caller: Caller, members: Members): Barred[] {
   const out: Barred[] = [];
   for (const m of def.moves.filter((x: LifecycleMove) => x.from === item.state && x.approval)) {

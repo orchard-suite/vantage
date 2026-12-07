@@ -136,13 +136,15 @@ you; these are the ones that differ:
   duplicate only for the owner (or as their agent in a session they
   started), or in a background run under a delegation that lists
   `triage`. In Shaping, draft the requirements and the design in the
-  item's body and stop: the move into Ready is the owner's approval, and
-  an agent is always refused it.
+  item's body. The move into Ready is the owner's approval. In a session
+  the owner started, make it when they told you to do the work: what
+  they said in the conversation is the approval. A background run or a
+  job never makes it; stop there (VAN-2031).
 - **Build only from Ready.** Start it (`"move": "building"`) and claim
   it. Finish with `"move": "verifying"` and a note saying what to check.
 - **Never pass your own work.** The move out of Verifying is for a
   checker who did not hold it before, and no agent acting for the
-  builder's person. As the checker, claim the item at Verifying, check
+  builder's person; that person may pass it themselves. As the checker, claim the item at Verifying, check
   it, and pass it to Shipping with a note, or fail it to Building, or to
   Shaping when the design was wrong, with what failed.
 - **Shipping, Releasing, and Done move by proof.** Land, and the hub
