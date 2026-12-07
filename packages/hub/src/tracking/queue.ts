@@ -77,6 +77,8 @@ export interface QueueCard {
   readonly next?: string;
   /** Held for this agent to resume after its run before ended unfinished (VAN-3080), until when. */
   readonly resume?: string;
+  /** For work already started: how many lines of its Done when a commit or a check still has to meet (VAN-3129). */
+  readonly open?: number;
 }
 
 /**
@@ -85,8 +87,11 @@ export interface QueueCard {
  * claim of another run, and given to the caller: delegated to the agents
  * of an owner the caller is or belongs to, or to the caller's own agent
  * (VAN-3024), waiting on a role the caller holds, or in a scope or a kind
- * a standing delegation in force gives the agent (VAN-2010). An item
- * nobody delegated is never offered. Oldest first, so nothing starves,
+ * a standing delegation in force gives the agent (VAN-2010). Work its
+ * owner's people started, with a line of its Done when open that a commit
+ * or a check meets, is already work the owner's agents may finish
+ * (VAN-3129), unless the owner held it back. Any other item nobody
+ * delegated is never offered. Oldest first, so nothing starves,
  * unless a scope above the items steers (VAN-3086): then floors, its
  * lineup, and a rotation across its programs set the order, and a program
  * at its cap holds back new work. An item whose work would start in a state
@@ -111,21 +116,24 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
   const full = await fullStarts(ctx, p.orgId);
   params.push(full);
   const limited = `(i.kind_id || ':' || i.state) = any($${params.length}::text[])`;
+  // The caller is, or belongs to, the item's owner.
+  const OWNED = "((i.owner_kind = 'user' and i.owner_id = $3) or (i.owner_kind = 'team' and i.owner_id = any($4::text[])))";
   const open = `i.org_id = $1 and i.class in ('not-started', 'in-progress')${kinds} and ${within.sql} and ${inService('i.workspace_id')}
       and (i.claim_until is null or i.claim_until < now() or (i.claim_user = $3 and coalesce(i.claim_run, 'user:' || i.claim_user) = $5))
       and (i.resume_until is null or i.resume_until < now() or i.resume_agent = $2)
       and not exists (select 1 from jsonb_array_elements(k.definition -> 'states') st where st ->> 'id' = i.state and coalesce((st ->> 'waits')::boolean, false))
       and not ${WAITS}
       and not ${STALE}
-      and ((i.delegated_by is not null and ((i.delegated_agent is null and ((i.owner_kind = 'user' and i.owner_id = $3) or (i.owner_kind = 'team' and i.owner_id = any($4::text[])))) or i.delegated_agent = $2))
+      and ((i.delegated_by is not null and ((i.delegated_agent is null and ${OWNED}) or i.delegated_agent = $2))
+        or (i.class = 'in-progress' and coalesce(i.open_work, 0) > 0 and not i.held_back and i.delegated_by is null and ${OWNED})
         or exists (select 1 from item_named n where n.item_id = i.id and n.why like 'role:%' and ((n.subject_kind = 'user' and n.subject_id = $3) or (n.subject_kind = 'team' and n.subject_id = any($4::text[]))))${covered})`;
   const where = `${open} and not ${limited}`;
   const total = Number((await ctx.db.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where ${where}`, params))[0]?.n ?? 0);
   const waiting = full.length ? Number((await ctx.db.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where ${open} and ${limited}`, params))[0]?.n ?? 0) : 0;
   const limit = Math.min(Math.max(1, opts.limit ?? 5), 20);
   const steers = await anySteering(ctx.db, p.orgId);
-  const found = await ctx.db.query<{ id: string; key: string; title: string; state: string; class: string; prefix: string; files: number; definition: KindDef; document_id: string; parent_id: string | null; workspace_id: string; scope: string | null; serves: string | null; resume_until: Date | null }>(
-    `select i.id, i.key, i.title, i.state, i.class, k.prefix, i.files, k.definition, k.document_id, i.parent_id, i.workspace_id, i.scope, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as serves, case when i.resume_agent = $2 and i.resume_until > now() then i.resume_until end as resume_until
+  const found = await ctx.db.query<{ id: string; key: string; title: string; state: string; class: string; prefix: string; files: number; definition: KindDef; document_id: string; parent_id: string | null; workspace_id: string; scope: string | null; serves: string | null; resume_until: Date | null; open_work: number | null }>(
+    `select i.open_work, i.id, i.key, i.title, i.state, i.class, k.prefix, i.files, k.definition, k.document_id, i.parent_id, i.workspace_id, i.scope, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as serves, case when i.resume_agent = $2 and i.resume_until > now() then i.resume_until end as resume_until
        from items i join item_kinds k on k.id = i.kind_id where ${where} order by (i.resume_agent = $2 and i.resume_until > now()) desc nulls last, i.updated_at asc, i.key limit ${steers ? CANDIDATES : limit}`,
     params,
   );
@@ -147,7 +155,7 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
     const last = await maybe<{ type: string; data: { run?: { handoff?: string }; text?: string } }>(ctx.db, `select type, data from item_events where item_id = $1 and (type = 'ran' or (type = 'noted' and data ->> 'to' = '${NEXT_ROUND}')) order by position desc limit 1`, [r.id]);
     const handoff = last?.type === 'ran' ? last.data.run?.handoff : undefined;
     const next = last?.type === 'noted' && last.data.text ? (last.data.text.length > RUN_TEXT_MAX ? `${last.data.text.slice(0, RUN_TEXT_MAX - 1)}… (${r.key}#notes)` : last.data.text) : undefined;
-    cards.push({ key: r.key, title: r.title, state: r.state, kind: r.prefix, read, ...(handoff ? { handoff } : {}), ...(next ? { next } : {}), ...(r.resume_until ? { resume: clockOf(r.resume_until) } : {}) });
+    cards.push({ key: r.key, title: r.title, state: r.state, kind: r.prefix, read, ...(handoff ? { handoff } : {}), ...(next ? { next } : {}), ...(r.resume_until ? { resume: clockOf(r.resume_until) } : {}), ...(r.class === 'in-progress' && r.open_work ? { open: r.open_work } : {}) });
   }
   return { cards, total: total - (steer?.held ?? 0), ...(steer ? { steered: true, held: steer.held } : {}), ...(waiting ? { limited: waiting } : {}) };
 }
@@ -161,6 +169,7 @@ export function queueText(q: QueueAnswer): string {
   if (held) lines.push(held);
   for (const c of q.cards) {
     lines.push('', `${c.key}  ${c.state}  ${c.title}`, `  read first: ${c.read.join('; ')}`);
+    if (c.open) lines.push(`  started; ${c.open} line${c.open === 1 ? '' : 's'} of its Done when still open for a commit or a check: meet them and tick each with its evidence (${c.key}#criteria)`);
     if (c.resume) lines.push(`  yours to resume first, until ${c.resume}: a run of yours stopped on it before it finished, and claiming it reads where it stood`);
     if (c.handoff) lines.push(`  last handoff: ${c.handoff}`);
     if (c.next) lines.push(`  for the next run: ${c.next}`);

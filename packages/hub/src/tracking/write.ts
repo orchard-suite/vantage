@@ -11,7 +11,7 @@ import type { Marks } from './footing.ts';
 import { applyMarks, requireMarks } from './shaken.ts';
 import { bodyOf } from './read.ts';
 import { mediaType } from '@vantage/connectors';
-import { unreportedHint } from './facts.ts';
+import { orphanHint } from './facts.ts';
 import type { AppContext } from '../context.ts';
 import { isAgent, runOf, type Principal } from '../auth/principal.ts';
 import { maybe, type Db } from '../db/db.ts';
@@ -367,9 +367,11 @@ function ownership(s: ItemState, owner: ItemState['owner'] | undefined, scope: s
     what.push('owner');
   }
   const next = delegation !== undefined ? delegation : owner !== undefined && !same(owner, s.owner) ? null : s.delegate;
-  if (!same(next, s.delegate) && !(next && s.delegate && next.agentId === s.delegate.agentId && next.userId === s.delegate.userId)) {
-    events.push({ id: s.id, data: { type: 'delegated', to: next } });
-    what.push(next ? 'delegated' : 'delegation taken back');
+  // An owner's `delegate: false` holds it back from their agents (VAN-3129), even with nothing delegated.
+  const hold = delegation === null && !s.heldBack;
+  if ((!same(next, s.delegate) && !(next && s.delegate && next.agentId === s.delegate.agentId && next.userId === s.delegate.userId)) || hold) {
+    events.push({ id: s.id, data: { type: 'delegated', to: next, ...(hold ? { held: true as const } : {}) } });
+    what.push(next ? 'delegated' : hold ? 'held back from agents' : 'delegation taken back');
   }
   if (scope !== undefined && scope !== s.scope) {
     events.push({ id: s.id, data: { type: 'scoped', scope } });
@@ -515,7 +517,7 @@ export async function release(ctx: AppContext, p: Principal, ref: string, person
     return { events: [{ id: s.id, data: { type: 'released', userId, ...(how ? { how } : {}) } }], line: how === 'stopped' ? `${s.key}: the run of ${await holderLabel(_tx, s.claim!)} is stopped, and the item is free` : `${s.key} is released by ${name}`, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };
   });
   // Letting go of shipped work nobody reported done leaves it short of shipped for good; the one letting go hears it now (VAN-3071).
-  return out.status === 'done' ? { ...out, line: `${out.line}${await unreportedHint(ctx.db, f.item.id, out.key)}` } : out;
+  return out.status === 'done' ? { ...out, line: `${out.line}${await orphanHint(ctx.db, f.item.id, out.key)}` } : out;
 }
 
 /**

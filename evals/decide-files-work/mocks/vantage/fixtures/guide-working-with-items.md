@@ -24,18 +24,20 @@
   before its approval is not stale), `SW#quiet` (open with no event for
   the kind's `stale_days`, for a kind that sets them), and
   `SW#blocked` (open, with a waits-on link to an item not done or
-  parked, or a ticket not closed), and `SW#unreported` (under way in a
-  state proof alone never moves on, nobody holds or claims it, and a
-  release carries every commit that names it: the work shipped, but
-  nobody reported it done, so no release will ever move it), and
+  parked, or a ticket not closed), and `SW#orphan` (under way in a
+  state proof alone never moves on, nobody holds or claims it, a
+  release carries every commit that names it, and nothing names whose
+  turn it is: no open line of its Done when, no item it waits on, no
+  question waiting, VAN-3129; `unreported`, its old name, reads the same
+  set), and
   `SW#unproven` (done on a person's word, in a state proof moves on to
   another done state, and the proof it names has not certified it yet;
   an item that names no proof never is, VAN-3079), and `SW#freed` (not
   started, nobody holds or claims it, not stale, and everything it
   waited on is done or parked: the work just became free to start,
   VAN-0007). Letting go of an
-  unreported item, or finishing a run on it, answers with the call that
-  reports it done. A move that closes an item answers with the items it
+  orphan, or finishing a run on it, answers with the calls that give it
+  a turn. A move that closes an item answers with the items it
   freed (`frees SW-14, free to start now`), and each freed item shows on
   its owner's Desk, with no email. The outline counts each. The query
   names each as `is: blocked` (and `-is: quiet`), `find` takes `fact`

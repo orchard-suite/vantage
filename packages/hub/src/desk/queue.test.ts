@@ -37,7 +37,7 @@ describe('the Desk queue', () => {
       due: { rows: [row('SW-7', '2026-11-28T08:00:00Z', { due: { date: '2026-12-02', overdue: false, soon: true } }), row('SW-2', '2026-11-30T12:00:00Z')], total: 2 },
     });
     const withRecords: Mine = { ...m, waiting: { ...m.waiting, records: { rows: [{ id: 'adr:1', ref: 'SHOP-2001', title: 'Cache prices', workspace: 'shop', url: '/w/shop/decisions/SHOP-2001', updated: '2026-11-29', amends: [], supersedes: null, promotion: null, revision: null, lead: 'Prices are cached for a day.', by: 'bob@example.com' }], total: 1 }, conflicts: { rows: [{ number: 3, records: ['SHOP-2001', 'SHOP-2002'], way: 'amend', confidence: 'sure', declined: false, filed: '2026-11-30', url: '/conflicts/3' }], total: 1 } } };
-    const d = deskQueue({ mine: withRecords, proposals: new Set(['PROP-1']), insights: new Set(), mentions: [mention('c1', 'Should the cache live a week?', '2026-11-30T13:00:00Z'), mention('c2', 'Nice picture, <@ada>.', '2026-11-30T14:00:00Z')], unreported: [row('SW-5', '2026-11-27T08:00:00Z')], unproven: [], freed: [], names: (s) => (s === 'shop' ? 'Shop' : s) });
+    const d = deskQueue({ mine: withRecords, proposals: new Set(['PROP-1']), insights: new Set(), mentions: [mention('c1', 'Should the cache live a week?', '2026-11-30T13:00:00Z'), mention('c2', 'Nice picture, <@ada>.', '2026-11-30T14:00:00Z')], orphan: [row('SW-5', '2026-11-27T08:00:00Z')], unproven: [], freed: [], names: (s) => (s === 'shop' ? 'Shop' : s) });
     expect(d.rows.map((r) => [r.lane, r.form, r.id])).toEqual([
       ['approve', 'proposal', 'item:PROP-1'],
       ['approve', 'move', 'item:SW-2'],
@@ -46,7 +46,7 @@ describe('the Desk queue', () => {
       ['answer', 'mention', 'mention:c1'],
       ['decide', 'record', 'record:SHOP-2001'],
       ['decide', 'conflict', 'conflict:3'],
-      ['check', 'unreported', 'check:SW-5'],
+      ['check', 'orphan', 'check:SW-5'],
       ['check', 'due', 'check:SW-7'],
       ['check', 'stopped', 'check:SW-9'],
     ]);
@@ -65,7 +65,7 @@ describe('the Desk queue', () => {
   test('counts what it did not read past each page, and approvals from other systems wait under Approve', () => {
     const m = mine({ stopped: { rows: [], total: 4 } });
     const away: Mine = { ...m, elsewhere: { blueprint: 'it_approval', total: 3, rows: [{ key: 'orrery/run/r1', title: 'Apply: shop network', source: 'orrery', kind: 'action run', reason: undefined, url: undefined, round: undefined, needed: 2, approvedBy: ['bo@example.com'], requester: 'cy@example.com', requestedAt: '2026-11-30T17:48:00Z', actions: [] }] } };
-    const d = deskQueue({ mine: away, proposals: new Set(), insights: new Set(), mentions: [], unreported: [], unproven: [], freed: [], names: (s) => s });
+    const d = deskQueue({ mine: away, proposals: new Set(), insights: new Set(), mentions: [], orphan: [], unproven: [], freed: [], names: (s) => s });
     expect(d.rows.map((r) => [r.lane, r.form, r.key, r.where])).toEqual([['approve', 'approval', 'orrery', '1 of 2 approvals']]);
     expect(d.more).toBe(2 + 4);
   });
@@ -76,7 +76,7 @@ describe('the Desk queue', () => {
     const m = mine({ waitRows: [row('SW-1', '2026-11-20T10:00:00Z'), row('SW-2', '2026-11-30T10:00:00Z'), row('SW-4', '2026-11-30T10:00:00Z')], why: { 'SW-1': ['answer its question'], 'SW-2': ['answer its question'], 'SW-4': ['approve'] } });
     const away: Mine = { ...m, elsewhere: { blueprint: 'it_approval', total: 1, rows: [{ key: 'orrery/run/r1', title: 'Apply: shop network', source: 'orrery', kind: 'action run', reason: undefined, url: undefined, round: undefined, needed: 1, approvedBy: [], requester: null, requestedAt: '2026-12-01T10:00:00Z', actions: [] }] } };
     const questions = new Map([['SW-2', { text: 'The mail tools failed, so I could not save the draft. Should I try again?', by: { kind: 'agent' as const, name: 'vantage on laptop-1', live: false }, working: false }], ['SW-1', { text: 'Which region?', by: { kind: 'agent' as const, name: 'vantage on laptop-1', live: true }, working: true }]]);
-    const d = deskQueue({ mine: away, proposals: new Set(), insights: new Set(), mentions: [], unreported: [], unproven: [], freed: [], names: (s) => s, weights: new Map([['SW-2', heavy], ['SW-1', light], ['SW-4', heavy]]), questions });
+    const d = deskQueue({ mine: away, proposals: new Set(), insights: new Set(), mentions: [], orphan: [], unproven: [], freed: [], names: (s) => s, weights: new Map([['SW-2', heavy], ['SW-1', light], ['SW-4', heavy]]), questions });
     expect(d.rows.map((r) => r.id)).toEqual(['approval:orrery/run/r1', 'item:SW-4', 'item:SW-2', 'item:SW-1']);
     // The one who asked is who wants the answer; an agent that let go reads as stopped.
     expect(d.rows.find((r) => r.id === 'item:SW-2')).toMatchObject({ agent: 'stopped', who: { kind: 'agent', name: 'vantage on laptop-1' }, asks: 'The mail tools failed, so I could not save the draft.', weight: heavy });

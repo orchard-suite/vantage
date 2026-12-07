@@ -12,10 +12,11 @@
  * - quiet: open, with no event for the kind's `stale_days`.
  * - blocked: open, with a waits-on link to an item that is not done or
  *   parked, or to a ticket in another tracker that is not closed.
- * - unreported: under way in a state proof alone never moves on, nobody
- *   holds it or claims it, and a release carries every commit that names
- *   it. Its work shipped, but nobody reported it done, so no release will
- *   ever move it (VAN-3057).
+ * - orphan: under way in a state proof alone never moves on, nobody
+ *   holds it or claims it, a release carries every commit that names it,
+ *   and nothing names whose turn it is (VAN-3129): no open line of its
+ *   Done when, no item it waits on, no question waiting. Its work shipped,
+ *   but nobody will move it. `unreported`, its old name, reads the same set.
  * - unproven: done on a person's word (attested or approved), in a state
  *   proof moves on from, and it names proof (a part, an item, a box, a
  *   ticket, a commit, or a pipeline) that has not certified it yet
@@ -29,11 +30,14 @@ import type { Db } from '../db/db.ts';
 import type { KindDef } from './kinds.ts';
 import { STALE, TICKET_NOT_CLOSED } from './sql-rules.ts';
 
-export const FACTS = ['backlog', 'stale', 'quiet', 'blocked', 'freed', 'unreported', 'unproven'] as const;
+export const FACTS = ['backlog', 'stale', 'quiet', 'blocked', 'freed', 'orphan', 'unproven'] as const;
 export type Fact = (typeof FACTS)[number];
 
 /** Whether a word names a fact. */
 export const isFact = (v: string): v is Fact => (FACTS as readonly string[]).includes(v);
+
+/** The fact a word names, the old `unreported` as `orphan` (VAN-3129); none for a word that names no fact. */
+export const factNamed = (v: string): Fact | undefined => (v === 'unreported' ? 'orphan' : isFact(v) ? v : undefined);
 
 /** The states of a kind its backlog is read in: not started, and reached by an approval. */
 export function backlogStates(def: Pick<KindDef, 'states' | 'moves'>): string[] {
@@ -52,9 +56,9 @@ const certifiedBy = (def: Pick<KindDef, 'states' | 'moves'>): boolean => {
 /** Whether a kind draws an approval, so its items pin a footing (VAN-3111). */
 const approves = (def: Pick<KindDef, 'moves'>): boolean => def.moves.some((m) => m.approval);
 
-/** The facts a kind's items can have: backlog when an approval leads to a state not started, stale when it draws an approval, quiet when the kind sets its days, unreported when proof moves it, unproven when a person can make it done where proof moves it on, and blocked always. */
+/** The facts a kind's items can have: backlog when an approval leads to a state not started, stale when it draws an approval, quiet when the kind sets its days, orphan when proof moves it, unproven when a person can make it done where proof moves it on, and blocked always. */
 export function factsOf(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>): Fact[] {
-  return FACTS.filter((f) => (f === 'backlog' ? backlogStates(def).length > 0 : f === 'stale' ? approves(def) : f === 'quiet' ? def.staleDays !== undefined : f === 'unreported' ? provedBy(def) : f === 'unproven' ? certifiedBy(def) : true));
+  return FACTS.filter((f) => (f === 'backlog' ? backlogStates(def).length > 0 : f === 'stale' ? approves(def) : f === 'quiet' ? def.staleDays !== undefined : f === 'orphan' ? provedBy(def) : f === 'unproven' ? certifiedBy(def) : true));
 }
 
 /** Whether the item's state waits only on proof: it has moves out, and every one is a proof move. */
@@ -62,9 +66,6 @@ const WAITS_ON_PROOF = "(exists (select 1 from jsonb_array_elements(k.definition
 
 /** A commit proof link with no release proof link for the same repository and commit; each commit's release pattern is worked out once, not once for every link it is compared with. */
 const UNRELEASED = `exists (select 1 from item_links c cross join lateral (select 'release:' || m[1] || '@%@' || m[2] as released from regexp_match(c.target, '^commit:(.+)@([0-9a-f]+)@[^@]+$') as m) x where c.item_id = i.id and c.rel = 'proof' and c.target like 'commit:%' and not exists (select 1 from item_links r where r.item_id = i.id and r.rel = 'proof' and r.target like x.released))`;
-
-/** Shipped work nobody reported done: under way, nobody at it, and a release carries every commit that names it. */
-const UNREPORTED = `(i.class = 'in-progress' and not ${WAITS_ON_PROOF} and i.holders = '[]'::jsonb and not (i.claim_until is not null and i.claim_until > now()) and exists (select 1 from item_links c where c.item_id = i.id and c.rel = 'proof' and c.target like 'commit:%') and not ${UNRELEASED})`;
 
 /** The item names proof: a part, an item toward it, or a proof link of any kind. */
 const NAMES_PROOF = "(exists (select 1 from item_links p where p.item_id = i.id and p.rel = 'proof') or exists (select 1 from items c where c.parent_id = i.id and c.class <> 'parked') or exists (select 1 from item_links t where t.rel = 'toward' and t.target = i.id))";
@@ -83,6 +84,12 @@ export const WAITS = `exists (select 1 from item_links l where l.item_id = i.id 
 /** Nobody holds the item (aliased `i`) and no claim on it is live. */
 export const UNCLAIMED = "(i.holders = '[]'::jsonb and not (i.claim_until is not null and i.claim_until > now()))";
 
+/** The item stands in a state that waits on a person's answer: that person has the turn. */
+const ASKED = "exists (select 1 from jsonb_array_elements(k.definition -> 'states') st where st ->> 'id' = i.state and coalesce((st ->> 'waits')::boolean, false))";
+
+/** Shipped work with no next turn (VAN-3129): under way, nobody at it, a release carries every commit that names it, and no open line, wait, or question names whose turn it is. */
+const ORPHAN = `(i.class = 'in-progress' and not ${WAITS_ON_PROOF} and ${UNCLAIMED} and exists (select 1 from item_links c where c.item_id = i.id and c.rel = 'proof' and c.target like 'commit:%') and not ${UNRELEASED} and coalesce(i.open_lines, 0) = 0 and not ${WAITS} and not ${ASKED})`;
+
 /** Free to start: not started, nobody at it, not stale, and every item it waits on done or parked, with at least one (VAN-0007). */
 const FREED = `(i.class = 'not-started' and ${UNCLAIMED} and not ${WAITS} and not ${STALE} and exists (select 1 from item_links l join items w on w.id = l.target where l.item_id = i.id and l.rel = 'waits-on'))`;
 
@@ -99,15 +106,15 @@ export function factWhere(fact: Fact): string {
       return `(${OPEN} and ${WAITS})`;
     case 'freed':
       return FREED;
-    case 'unreported':
-      return UNREPORTED;
+    case 'orphan':
+      return ORPHAN;
     case 'unproven':
       return UNPROVEN;
   }
 }
 
 /** A fact as a person says it. */
-export const FACT_TEXT: Readonly<Record<Fact, string>> = { backlog: 'Backlog', stale: 'Stale', quiet: 'Quiet', blocked: 'Blocked', freed: 'Free to start', unreported: 'Released, not reported', unproven: 'Awaits proof' };
+export const FACT_TEXT: Readonly<Record<Fact, string>> = { backlog: 'Backlog', stale: 'Stale', quiet: 'Quiet', blocked: 'Blocked', freed: 'Free to start', orphan: 'Orphan', unproven: 'Awaits proof' };
 
 /** What a fact means for a kind, in one line, for an outline or a refusal. */
 export function factMeaning(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>, fact: Fact): string {
@@ -122,8 +129,8 @@ export function factMeaning(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>
       return 'open and waiting on an item or a ticket that is not closed';
     case 'freed':
       return 'not started, unheld, its waits all closed';
-    case 'unreported':
-      return 'under way, nobody holds it, and a release carries every commit that names it, but nobody reported it done';
+    case 'orphan':
+      return 'under way, nobody holds it, a release carries every commit that names it, and nothing names whose turn it is';
     case 'unproven':
       return 'done on a person\'s word, and the proof it names has not certified it yet';
   }
@@ -135,8 +142,8 @@ export async function hasFact(db: Db, itemId: string, fact: Fact): Promise<boole
   return rows.length > 0;
 }
 
-/** What an agent that lets go of shipped work nobody reported done is told, with the call that reports it. */
-export async function unreportedHint(db: Db, itemId: string, key: string): Promise<string> {
-  if (!(await hasFact(db, itemId, 'unreported'))) return '';
-  return `; ${key} stays where it is: a release carries every commit that names it, but nobody reported it done, so no release will move it. If your part is done, report it: vantage_item {"actions":[{"item":"${key}","move":"<its report-done state>","note":"what shipped"}]} (its moves are on its card), or name it as Fixes ${key} in the commit that finishes it. If work is left, say what in a note`;
+/** What an agent that lets go of shipped work with no next turn is told, with the calls that give it one. */
+export async function orphanHint(db: Db, itemId: string, key: string): Promise<string> {
+  if (!(await hasFact(db, itemId, 'orphan'))) return '';
+  return `; ${key} is an orphan: a release carries every commit that names it, and nothing names whose turn it is, so nothing will move it. If your part is done, report it: vantage_item {"actions":[{"item":"${key}","move":"<its report-done state>","note":"what shipped"}]} (its moves are on its card). If work is left, write it as lines of its Done when, so its next turn is named`;
 }

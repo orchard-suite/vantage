@@ -19,7 +19,7 @@ import { find, type Row } from '../tracking/read.ts';
 import { allOf, parseQuery } from '../tracking/query.ts';
 import { columnsFor, forecastsFor, runQuery } from '../tracking/query-read.ts';
 import { DUE_FILTERS, readsDue, type DueFilter } from '../tracking/due.ts';
-import { factsOf, isFact } from '../tracking/facts.ts';
+import { factNamed, factsOf } from '../tracking/facts.ts';
 import { listSaved } from '../tracking/saved-query.ts';
 import type { Sort } from '../tracking/query.ts';
 import { readPrefs } from '../prefs/repo.ts';
@@ -133,7 +133,8 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const dated = def ? readsDue(def) : false;
   const due = dated && (DUE_FILTERS as readonly string[]).includes(q['due'] ?? '') ? (q['due'] as DueFilter) : undefined;
   const facts = def ? factsOf(def) : [];
-  const fact = q['fact'] && isFact(q['fact']) && facts.includes(q['fact']) ? q['fact'] : undefined;
+  const named = q['fact'] ? factNamed(q['fact']) : undefined;
+  const fact = named && facts.includes(named) ? named : undefined;
   const within: FindQuery = current ? { kinds: [current.prefix], ...(state ? { state } : {}), ...(due ? { due } : {}), ...(fact ? { fact } : {}) } : {};
   const sort = sortOf(display.order);
   let error: string | undefined;

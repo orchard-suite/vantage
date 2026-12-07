@@ -28,7 +28,7 @@ import { LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
 export { LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
 
 /** What a row is, which picks the stage that draws it. */
-export type RowForm = 'record' | 'conflict' | 'proposal' | 'insight' | 'move' | 'approval' | 'gate' | 'question' | 'mention' | 'unreported' | 'unproven' | 'freed' | 'stopped' | 'stale' | 'due';
+export type RowForm = 'record' | 'conflict' | 'proposal' | 'insight' | 'move' | 'approval' | 'gate' | 'question' | 'mention' | 'orphan' | 'unproven' | 'freed' | 'stopped' | 'stale' | 'due';
 
 /** Who wants the reader's act: a person, an agent, another system, or the hub itself. */
 export type Asker = { readonly kind: 'person'; readonly name: string } | { readonly kind: 'agent'; readonly name: string; readonly live: boolean } | { readonly kind: 'system'; readonly name: string } | { readonly kind: 'hub' };
@@ -87,7 +87,7 @@ export interface DeskInput {
   /** Mentions the reader has not answered: open, recent, and with no reply of theirs. */
   readonly mentions: readonly MentionItem[];
   /** Items the reader owns that a release carried and nobody reported done. */
-  readonly unreported: readonly Row[];
+  readonly orphan: readonly Row[];
   /** Items the reader owns, done on a word, whose named proof has not certified them. */
   readonly unproven: readonly Row[];
   /** Items the reader owns that are free to start: everything they waited on is done (VAN-0007). */
@@ -173,10 +173,10 @@ function mentionRow(m: MentionItem): Bare {
   return { id: `mention:${m.commentId}`, lane: 'answer', form: 'mention', key, keyHref: m.link, title: m.text, what: 'mention', who: m.authorLabel ? { kind: 'person', name: m.authorLabel } : { kind: 'hub' }, where: `in ${m.documentName}`, at: m.createdAt.toISOString(), href: m.link, ...(plain ? { plain: true as const } : {}) };
 }
 
-function checkRow(r: Row, form: 'unreported' | 'unproven' | 'freed' | 'stopped' | 'due', names: DeskInput['names']): Bare {
+function checkRow(r: Row, form: 'orphan' | 'unproven' | 'freed' | 'stopped' | 'due', names: DeskInput['names']): Bare {
   const where = names(r.workspace);
   const words = {
-    unreported: { what: 'unreported', where: `${where}, shipped, but nobody marked it done` },
+    orphan: { what: 'orphan', where: `${where}, shipped, and nothing says whose turn it is` },
     unproven: { what: 'not checked', where: `${where}, marked done, nothing shows it works yet` },
     freed: { what: 'free to start', where: `${where}, what it waited on is done` },
     stopped: { what: 'stopped', where: `${where}, ${r.resume ?? 'waiting for its agent to come back'}` },
@@ -202,7 +202,7 @@ export function byWeight(a: DeskRow, b: DeskRow): number {
 }
 
 /** Forms whose key is an item's, so the item's weight is theirs. */
-const ITEM_FORMS: ReadonlySet<RowForm> = new Set(['proposal', 'move', 'question', 'insight', 'unreported', 'unproven', 'freed', 'stopped', 'due', 'stale']);
+const ITEM_FORMS: ReadonlySet<RowForm> = new Set(['proposal', 'move', 'question', 'insight', 'orphan', 'unproven', 'freed', 'stopped', 'due', 'stale']);
 
 /** The queue: every row once, by lane in the order that unblocks the most, the heaviest first in each lane. */
 export function deskQueue(i: DeskInput): Desk {
@@ -225,7 +225,7 @@ export function deskQueue(i: DeskInput): Desk {
   const mentions = i.mentions.map(mentionRow);
   const answer = once([...w.rows.filter((r) => (w.why[r.key] ?? []).includes('answer its question')).map((r) => waitingRow(r, w.why[r.key] ?? [], false, i.names, i.questions?.get(r.key))), ...mentions.filter((m) => !m.plain)]);
   const stale = w.stale.map((g): Bare => ({ id: `stale:${g.first.key}`, lane: 'check', form: 'stale', key: g.first.key, keyHref: itemHref(g.first), title: g.total === 1 ? 'A record links to something that changed since it was written.' : `${g.total} records link to things that changed since they were written.`, what: g.total === 1 ? 'old link' : `${g.total} old links`, who: { kind: 'hub' }, where: i.names(g.workspace), space: i.names(g.workspace), at: g.first.updated, href: itemHref(g.first) }));
-  const check = once([...w.rows.filter((r) => i.insights.has(r.key)).map((r) => insightRow(r, i.names)), ...i.unreported.map((r) => checkRow(r, 'unreported', i.names)), ...i.unproven.map((r) => checkRow(r, 'unproven', i.names)), ...i.freed.map((r) => checkRow(r, 'freed', i.names)), ...i.mine.stopped.rows.map((r) => checkRow(r, 'stopped', i.names)), ...stale, ...i.mine.due.rows.map((r) => checkRow(r, 'due', i.names))]);
+  const check = once([...w.rows.filter((r) => i.insights.has(r.key)).map((r) => insightRow(r, i.names)), ...i.orphan.map((r) => checkRow(r, 'orphan', i.names)), ...i.unproven.map((r) => checkRow(r, 'unproven', i.names)), ...i.freed.map((r) => checkRow(r, 'freed', i.names)), ...i.mine.stopped.rows.map((r) => checkRow(r, 'stopped', i.names)), ...stale, ...i.mine.due.rows.map((r) => checkRow(r, 'due', i.names))]);
   const lanes: Record<Lane, DeskRow[]> = { decide: decide.sort(byWeight), approve: approve.sort(byWeight), answer: answer.sort(byWeight), check: check.sort(byWeight) };
   const rows = LANES.flatMap((l) => lanes[l]);
   const counts = { all: rows.length, decide: decide.length, approve: approve.length, answer: answer.length, check: check.length };

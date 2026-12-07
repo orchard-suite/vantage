@@ -49,6 +49,7 @@ import { lineupPlaces, lineupSql } from '../steering/load.ts';
 import { lineupOf } from '../steering/rules.ts';
 import { RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
 import { eventWhat } from './event-text.ts';
+import { turnOf } from './turn.ts';
 import { criteriaOf, type Criterion } from './criteria.ts';
 import { feedBound } from './feed.ts';
 
@@ -103,6 +104,8 @@ export interface Card {
   readonly stale?: StaleCard;
   /** The live run: which agent works it, for whom, until when, while the claim holds. */
   readonly claim?: string;
+  /** For an open item: whose move it is now (VAN-3129). */
+  readonly turn?: string;
   /** The same run for its page: who works it, the instant the claim ends, and, for a run whose bridge beats (VAN-3080), when it was last heard. */
   readonly working?: Working;
   /** After a run ended unfinished: the agent it is held for, and until when (VAN-3080). */
@@ -215,6 +218,11 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
   const unreadable = await unreadableLines(ctx.db, item);
   const related = await relatedOf(ctx, p, f, parts);
   const source = await mirroredSource(ctx.db, item);
+  const claim = await claimOf(ctx, item);
+  const criteria = await criteriaCard(ctx, item, !def.owner);
+  const asker = item.askerId ? (who.get(item.askerId) ?? 'a person') : null;
+  const holders = item.holders.map((h) => who.get(h) ?? 'a person');
+  const turn = await turnOf(ctx, { item, def, owner, asker, holders, claim: claim.claim, criteria: criteria.criteria });
   return {
     key: item.key,
     kind: kind.prefix,
@@ -224,12 +232,12 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     stateText: stateOf(def, item.state)?.text ?? item.state,
     class: item.class,
     since: dayOf(item.stateSince),
-    asker: item.askerId ? (who.get(item.askerId) ?? 'a person') : null,
+    asker,
     ...(isRequest(def) && item.askerId ? { askerStands: await askerStanding(ctx.db, item.workspaceId, item.askerId) } : {}),
     owner,
     scope,
     ...(delegated ? { delegated } : {}),
-    holders: item.holders.map((h) => who.get(h) ?? 'a person'),
+    holders,
     watchers: item.watchers.map((w) => who.get(w) ?? 'a person'),
     watching: item.watchers.includes(f.caller.userId),
     labels: item.labels,
@@ -246,9 +254,10 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     ...(item.attested ? { attested: item.attested } : {}),
     ...(item.grade ? { grade: item.grade } : {}),
     ...(item.grade && item.grade !== 'proven' && (await hasFact(ctx.db, item.id, 'unproven')) ? { awaitsProof: true } : {}),
-    ...(await criteriaCard(ctx, item, !def.owner)),
+    ...criteria,
     ...(await staleOf(ctx, p, item)),
-    ...(await claimOf(ctx, item)),
+    ...claim,
+    ...(turn ? { turn } : {}),
     ...(await resumeOf(ctx, item)),
     runs: item.runs,
     ...(span ? { span } : {}),

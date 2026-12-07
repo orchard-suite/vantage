@@ -269,8 +269,10 @@ One action ends the run: the run record, the move, and the release.
   report-done state. Reported done is done on your word, graded
   attested, until the proof it names certifies it (VAN-3079). Never move
   a state proof moves (shipped, released).
-  An item whose commits all shipped and that nobody reported done reads
-  as `SW#unreported`, and the answer that lets go of it says so.
+  An item whose commits all shipped with nothing naming whose turn it
+  is reads as `SW#orphan`, and the answer that lets go of it says so.
+  Work you started with a line still open stays in your person's
+  agents' queue until it is met (VAN-3129).
 - A team moving in from another tracker brings its open work once with
   `vantage_work_import` (group work), reader `youtrack`, `github`, or
   `jira`, the tracker, a token file, and the path of a mapping file. It

@@ -2701,18 +2701,20 @@ the item that replaced it.
   before its approval is not stale), `SW#quiet` (open with no event for
   the kind's `stale_days`, for a kind that sets them), and
   `SW#blocked` (open, with a waits-on link to an item not done or
-  parked, or a ticket not closed), and `SW#unreported` (under way in a
-  state proof alone never moves on, nobody holds or claims it, and a
-  release carries every commit that names it: the work shipped, but
-  nobody reported it done, so no release will ever move it), and
+  parked, or a ticket not closed), and `SW#orphan` (under way in a
+  state proof alone never moves on, nobody holds or claims it, a
+  release carries every commit that names it, and nothing names whose
+  turn it is: no open line of its Done when, no item it waits on, no
+  question waiting, VAN-3129; `unreported`, its old name, reads the same
+  set), and
   `SW#unproven` (done on a person's word, in a state proof moves on to
   another done state, and the proof it names has not certified it yet;
   an item that names no proof never is, VAN-3079), and `SW#freed` (not
   started, nobody holds or claims it, not stale, and everything it
   waited on is done or parked: the work just became free to start,
   VAN-0007). Letting go of an
-  unreported item, or finishing a run on it, answers with the call that
-  reports it done. A move that closes an item answers with the items it
+  orphan, or finishing a run on it, answers with the calls that give it
+  a turn. A move that closes an item answers with the items it
   freed (`frees SW-14, free to start now`), and each freed item shows on
   its owner's Desk, with no email. The outline counts each. The query
   names each as `is: blocked` (and `-is: quiet`), `find` takes `fact`
@@ -3012,7 +3014,7 @@ them makes alternatives, and parentheses group them:
 | `under` | an item's key: the item and every item below it, at any depth, in any workspace you may read (VAN-5011) |
 | `link` | a relation (`waits-on`, `toward`, `decision`, `relates`, ...), with `=target` for one target: `link: waits-on=SW-12` |
 | `due` | `soon` or `overdue` |
-| `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `quiet`, `blocked`, `unreported`, `unproven`, or `freed`; or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
+| `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `quiet`, `blocked`, `orphan` (or its old name `unreported`), `unproven`, or `freed`; or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
 | `created`, `updated`, `moved` | a day, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
 | `forecast` | the 85% forecast, as a date clause; `none` for open work with no forecast |
 | `saved` | a saved query, read in place |
@@ -3151,9 +3153,12 @@ note you may change has Edit or retract under it.
   oldest first, each with what to read first, the last handoff note,
   and a note its owner left for the next run (`for the next run:`):
   the items an owner delegated to agents acting for your person or to you
-  by name, and the items a role you hold waits on. An item nobody
-  delegated is never offered; you take work a person kept only when they
-  ask you to. An item that waits on a ticket in another tracker is not
+  by name, and the items a role you hold waits on. Work already started
+  for your person, with a line of its Done when a commit or a check
+  meets still open, is offered too, with how many lines are left
+  (`started; 2 lines of its Done when still open`), unless its owner held
+  it back (VAN-3129). Any other item nobody delegated is never offered;
+  you take work a person kept only when they ask you to. An item that waits on a ticket in another tracker is not
   offered until that ticket is closed. A stale item (`SW#stale`) is
   not offered, and a claim of it is refused with what moved, until its
   owner says it still holds or sends it back to be shaped.
@@ -3176,9 +3181,17 @@ note you may change has Edit or retract under it.
 - The owner delegates: `{"item": "SW-12", "delegate": true}` hands it to
   any agent acting for the owner; `"delegate": "agt_..."` (or the name of
   one of your person's agents) to that agent alone; `"delegate": false`
-  takes it back. A new owner ends the old owner's delegation. The card
-  says who owns it, who it is delegated to and by whom, and the live run:
-  which agent works it, for whom, and whether it works now or until when.
+  takes it back and holds started work back from the owner's agents
+  until it is delegated again or has a new owner. A new owner ends the
+  old owner's delegation. The card says who owns it, who it is delegated
+  to and by whom, and the live run: which agent works it, for whom, and
+  whether it works now or until when.
+- Every open item names its `next turn` on its card and outline
+  (VAN-3129): its holder; the person its question waits on; the items it
+  waits on; the person an open `(person)` line names; for work under way
+  with a line a commit or a check meets, the agents acting for its
+  owner; else its owner. Shipped work with none of these is an orphan
+  (`SW#orphan`), and its card says so.
 - `{"item": "SW-12", "claim": true}` takes the item. On a laptop the
   bridge beats for your session every 15 seconds, and the claim lasts
   while the beats arrive: you never renew it, and never send a heartbeat
@@ -4676,8 +4689,9 @@ An HTTP write sends an `Idempotency-Key` header.
 
 The close-shipped job is a workspace job (guide#jobs) that checks
 shipped work nobody reported done (VAN-3118). It finds the workspace's
-unreported items (`is: unreported`: in progress, nobody holds them, and
-a release carries every commit that names them), judges each one's Done
+orphans (`is: orphan`: in progress, nobody holds them, a release
+carries every commit that names them, and nothing names whose turn it
+is), judges each one's Done
 when against what the hub holds, and files one proposal for each owner
 with a `report` change for each item it finds done. An estate's runtime
 runs it from a short template that points here, so this topic is the
@@ -4687,7 +4701,7 @@ again only when something changed.
 
 **What it does:**
 
-1. List the work: `?is: unreported`. A long list comes in pages. Work a
+1. List the work: `?is: orphan`. A long list comes in pages. Work a
    page at a time and stop at your budget: what you leave stays on its
    owner's Desk, and nothing is lost.
 2. For each item, read its card (`SW-12`), its criteria (`SW-12#criteria`),
@@ -4741,7 +4755,7 @@ the run has:
 
 | Step | Hub's tools | HTTP |
 |---|---|---|
-| List the work | `vantage_outline ?is: unreported` | `GET /items?query=is%3A%20unreported` |
+| List the work | `vantage_outline ?is: orphan` | `GET /items?query=is%3A%20orphan` |
 | Read an item | `vantage_read SW-12`, `SW-12#criteria`, `#runs`, `#notes`, `#links` | `GET /text/read?address=SW-12` (or `SW-12%23criteria`) |
 | Its own open proposals | `vantage_outline ?base: proposal state: open` | `GET /items?query=base%3A%20proposal%20state%3A%20open` |
 | The proposal kind | `vantage_outline` the workspace | `GET /kinds` |
@@ -5290,7 +5304,10 @@ A program is a scope in the tree. Start from one read, at
   list, with its total and the call that reads past it). The parts:
   `#outcome`, `#roadmap`, `#milestones`, `#critical-path`, `#waits`,
   `#late`, `#overruns`, `#budgets` (outcomes spent past their budget
-  or forecast to pass it, to readers of numbers about people), `#unreported`, `#unproven`, `#asks`, `#risks`, `#requests`, `#proposals`, `#insights`,
+  or forecast to pass it, to readers of numbers about people), `#orphan` (shipped work with no
+  next turn; `#unreported` reads it too), `#closing` (the closing lag
+  by kind over 90 days: from the release that carried an item's last
+  commit to when its done move was made), `#unproven`, `#asks`, `#risks`, `#requests`, `#proposals`, `#insights`,
   `#standard`, `#agents`, `#programs`, and `#since`. On a large program
   the card gives up rows, never a part.
 - **At any level.** A department or the organization is read the same

@@ -23,7 +23,7 @@ export interface HeldJson {
   readonly proposals: readonly string[];
   readonly insights: readonly string[];
   readonly mentions: readonly (Omit<MentionItem, 'createdAt'> & { readonly createdAt: string })[];
-  readonly unreported: DeskParts['unreported'];
+  readonly orphan: DeskParts['orphan'];
   readonly unproven: DeskParts['unproven'];
   readonly freed: DeskParts['freed'];
   readonly weights: readonly (readonly [string, Weight])[];
@@ -36,7 +36,7 @@ export function heldJson(p: DeskParts): HeldJson {
     proposals: [...p.proposals],
     insights: [...p.insights],
     mentions: p.mentions.map((m) => ({ ...m, createdAt: m.createdAt.toISOString() })),
-    unreported: p.unreported,
+    orphan: p.orphan,
     unproven: p.unproven,
     freed: p.freed,
     weights: [...(p.weights ?? new Map<string, Weight>())],
@@ -46,7 +46,7 @@ export function heldJson(p: DeskParts): HeldJson {
 }
 
 export function partsOf(j: HeldJson): DeskParts {
-  return { proposals: new Set(j.proposals), insights: new Set(j.insights), mentions: j.mentions.map((m) => ({ ...m, createdAt: new Date(m.createdAt) })), unreported: j.unreported, unproven: j.unproven, freed: j.freed, weights: new Map(j.weights), questions: new Map(j.questions), gates: j.gates };
+  return { proposals: new Set(j.proposals), insights: new Set(j.insights), mentions: j.mentions.map((m) => ({ ...m, createdAt: new Date(m.createdAt) })), orphan: j.orphan, unproven: j.unproven, freed: j.freed, weights: new Map(j.weights), questions: new Map(j.questions), gates: j.gates };
 }
 
 /** Whether the caller sees what the person's own sign-in sees, so the person's row is theirs to read: never a token scoped narrower, an app, or a read of restricted spaces. */

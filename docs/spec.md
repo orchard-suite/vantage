@@ -2521,7 +2521,19 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   waits-on link to an item not done or parked, or a ticket not closed)
   are read from the item and its kind, never stored. The lists and the
   roadmap answer `fact=`, a kind's outline counts each and lists it as a
-  part, and the Work tab has a chip for each (VAN-3071).
+  part, and the Work tab has a chip for each (VAN-3071). Orphan (under
+  way, unheld, every commit released, and nothing names whose turn it
+  is) reads two counts the row keeps, worked out from the body and the
+  ticks on every write: open lines, and open lines a commit or a check
+  meets (VAN-3129).
+- **Next turn.** Every open item names whose move it is on its card:
+  its holder, the person its question waits on, the items it waits on,
+  the person an open `(person)` line names, the agents acting for its
+  owner for started work with a line a commit or a check meets, or its
+  owner. The agent queue offers that started work to the owner's
+  agents unless the owner held it back (`delegate: false`, a `held`
+  mark on the `delegated` event). The program read shows the orphan
+  count and the closing lag by kind (VAN-3129).
 - **Footing.** A move marked `approval` keeps, on its event, what the
   item rests on, each with a version that moves only when what it says
   moves: each item above it (its body), each record it and that chain
