@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.11.0](https://github.com/orchard-suite/vantage/compare/v5.10.1...v5.11.0) (2026-12-07)
+
+### Features
+
+* **vantage:** score estimates sent with a claim ([d9b1c0a](https://github.com/orchard-suite/vantage/commit/d9b1c0a3db3c2d1f178e9dcb5dd13aa9836599ea))
+
 ## [5.10.1](https://github.com/orchard-suite/vantage/compare/v5.10.0...v5.10.1) (2026-12-06)
 
 ### Bug Fixes
