@@ -105,7 +105,7 @@ button.rm-tl-head{cursor:pointer}button.rm-tl-head:hover{background:var(--hover)
 .rm-span-grade{position:absolute;top:2px;right:2px;width:6px;height:6px;border-radius:var(--r-pill)}
 .rm-span-grade.proven{background:var(--ok-ink)}.rm-span-grade.approved{background:var(--accent)}.rm-span-grade.attested{box-shadow:inset 0 0 0 1.5px var(--muted)}
 .no-waits .rm-tl-waits,.no-milestones .rm-tl-ms,.no-milestones .rm-tl-stone,.no-milestones .rm-tl-foot.ms,.no-agents .rm-span-agent,.no-yours .rm-span-you,.no-done .rm-span.done,.no-gaps .rm-gap{display:none}
-.rm-gap{position:relative;flex:0 0 auto;width:8px;height:8px;border-radius:var(--r-pill);box-shadow:0 0 0 2px var(--warn-ink)}
+i.rm-gap{position:relative;flex:0 0 auto;width:8px;height:8px;border-radius:var(--r-pill);box-shadow:0 0 0 2px var(--warn-ink)}
 .rm-gaps>span{display:flex;flex-direction:column;gap:4px}
 .rm-gaps-one em{margin-right:6px;color:var(--warn-ink);font-style:normal;font-weight:590}
 .rm-gaps-one a{color:inherit}
@@ -115,7 +115,7 @@ button.rm-tl-head{cursor:pointer}button.rm-tl-head:hover{background:var(--hover)
 .rm-layers-list{position:absolute;right:0;bottom:36px;z-index:6;display:flex;flex-direction:column;gap:6px;min-width:180px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--panel);box-shadow:var(--shadow2);font-size:var(--fs-xs)}
 .rm-layers-list label{display:flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer}
 .rm-tl-foot{grid-column:1 / -1;padding:10px 0;color:var(--muted);font-size:var(--fs-xs)}
-.rm-tl-foot span{position:sticky;left:16px;z-index:2}
+.rm-tl-foot>span{position:sticky;left:16px;z-index:2}
 .rm-tl-foot.risk{color:var(--bad-ink);font-weight:590}
 
 .rm-path{box-sizing:border-box;width:max-content;min-width:100%;padding:16px 24px 32px}
