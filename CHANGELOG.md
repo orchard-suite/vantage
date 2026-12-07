@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.32.0](https://github.com/orchard-suite/vantage/compare/v5.31.3...v5.32.0) (2026-12-07)
+
+### Features
+
+* **vantage:** a routine goes on when a run ends ([242748f](https://github.com/orchard-suite/vantage/commit/242748f4eb6fc5360c6466cab8fb067b5c5c8972))
+* **vantage:** a triage agent installed into a space ([cf3aa68](https://github.com/orchard-suite/vantage/commit/cf3aa68c2161f1396d2128243b95afdc437b814b))
+
 ## [5.31.3](https://github.com/orchard-suite/vantage/compare/v5.31.2...v5.31.3) (2026-12-07)
 
 ### Bug Fixes
