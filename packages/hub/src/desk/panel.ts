@@ -149,13 +149,12 @@ type EventRow = { position: string; at: Date; type: string; data: EventData; age
 /** What the reader and their agents did to items, newest first. */
 async function itemEntries(ctx: AppContext, p: Principal): Promise<Entry[]> {
   // A person's newest events come from the kept rows, then the log is read by position alone (VAN-3122).
-  const mine = await ctx.dbRead.query<{ position: string }>(`select position from ${actorRows('$1', '$2')} a where a.at > now() - make_interval(days => $3) and a.type <> all($4::text[]) order by a.at desc limit $5`, [p.orgId, p.userId, PANEL_DAYS, QUIET, TIMELINE_SHOWN]);
-  if (!mine.length) return [];
   const rows = await ctx.dbRead.query<EventRow>(
     `select e.position, e.at, e.type, e.data, e.agent_id, i.key, i.title, w.slug, w.name
-       from item_events e join items i on i.id = e.item_id join workspaces w on w.id = i.workspace_id and w.disabled_at is null
-      where e.position = any($1::bigint[]) order by e.at desc`,
-    [mine.map((m) => m.position)],
+       from (select a.position from ${actorRows('$1', '$2')} a where a.at > now() - make_interval(days => $3) and a.type <> all($4::text[]) order by a.at desc limit $5) mine
+       join item_events e on e.position = mine.position join items i on i.id = e.item_id join workspaces w on w.id = i.workspace_id and w.disabled_at is null
+      order by e.at desc`,
+    [p.orgId, p.userId, PANEL_DAYS, QUIET, TIMELINE_SHOWN],
   );
   const labels = await agentLabels(ctx.dbRead, rows.map((r) => r.agent_id));
   return rows.map((r) => ({
@@ -169,8 +168,8 @@ async function itemEntries(ctx: AppContext, p: Principal): Promise<Entry[]> {
   }));
 }
 
-/** A job's run as one entry; `fresh` when it came after the reader last looked. */
-function runEntry(r: DeskRun, seen: Date | null): Entry {
+/** A job's run as one entry, new when it ran after the reader last looked. */
+function runEntry(r: DeskRun): Entry {
   return {
     id: `r${r.run}`,
     at: r.at,
@@ -181,7 +180,7 @@ function runEntry(r: DeskRun, seen: Date | null): Entry {
     href: r.open,
     ask: r.run,
     run: { state: r.state, made: r.made.map((m) => ({ title: m.title, href: m.href })), moved: r.moved, report: r.report },
-    ...(!seen || r.at > seen ? { fresh: true as const } : {}),
+    ...(r.fresh ? { fresh: true as const } : {}),
   };
 }
 
@@ -193,8 +192,8 @@ function actEntry(a: Act): Entry {
 }
 
 /** The reader's timeline: item events, job runs, and the job acts still open, newest first, up to the panel's length. */
-export async function timelineOf(ctx: AppContext, p: Principal, jobs: { readonly runs: readonly DeskRun[]; readonly acts: readonly Act[]; readonly seen: Date | null }): Promise<Entry[]> {
+export async function timelineOf(ctx: AppContext, p: Principal, jobs: { readonly runs: readonly DeskRun[]; readonly acts: readonly Act[] }): Promise<Entry[]> {
   if (p.viewAs) return [];
-  const all = [...(await itemEntries(ctx, p)), ...jobs.runs.map((r) => runEntry(r, jobs.seen)), ...jobs.acts.map(actEntry)];
+  const all = [...(await itemEntries(ctx, p)), ...jobs.runs.map(runEntry), ...jobs.acts.map(actEntry)];
   return all.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, TIMELINE_SHOWN);
 }

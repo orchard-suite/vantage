@@ -52,7 +52,7 @@ describe("the Desk's side panel", () => {
     await claim(s.t.ctx, s.runner, 'SW-1', 60, 'c1');
     await move(s.t.ctx, s.runner, 'SW-1', { to: 'doing' }, 'm1');
     await note(s.t.ctx, s.ada.principal, 'SW-1', 'Keep it a week.', 'n1');
-    const list = await timelineOf(s.t.ctx, s.ada.principal, { runs: [], acts: [], seen: null });
+    const list = await timelineOf(s.t.ctx, s.ada.principal, { runs: [], acts: [] });
     expect(list.map((e) => [e.kind, e.who.kind])).toEqual([
       ['change', 'you'],
       ['move', 'agent'],

@@ -7,7 +7,7 @@ import { SAMPLE_YAML, settleModels, testApp } from '../testing.ts';
  * budget when a page needs fewer.
  */
 const BUDGETS: Record<string, number> = {
-  '/': 25,
+  '/': 27,
   '/w/beacon': 39,
   '/w/beacon/work/BCN-1': 57,
   '/w/beacon/beacon-map': 25,

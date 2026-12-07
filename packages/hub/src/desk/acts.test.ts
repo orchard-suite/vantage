@@ -7,7 +7,7 @@ import { requireWorkspace } from '../authz.ts';
 import { makeRule } from '../jobs/rules.ts';
 import { liveInstalls } from '../jobs/install.ts';
 import { moveDocument } from '../documents/move.ts';
-import { actCounts, deskRun, movedAct, openActs, runsSince } from './acts.ts';
+import { actCounts, deskRun, movedAct, openActs, recentRuns } from './acts.ts';
 import { aboutOf } from '../sprout/about.ts';
 
 async function world() {
@@ -48,8 +48,8 @@ describe('what jobs did for a person', () => {
     expect(acts.map((a) => a.title).sort()).toEqual([`Moved Review notes into ${(await requireWorkspace(t.ctx.db, bob.principal, area, 'viewer')).name}`, `Moved Salary notes into ${(await requireWorkspace(t.ctx.db, bob.principal, area, 'viewer')).name}`].sort());
     expect(acts.every((a) => a.undo && a.template === 'day-brief' && a.href.startsWith(`/w/${area}/`))).toBe(true);
     expect(await openActs(t.ctx, ada.principal)).toEqual([]);
-    const runs = await runsSince(t.ctx, bob.principal);
-    expect(runs).toMatchObject([{ run: 'run-1', template: 'day-brief', moved: 2 }]);
+    const runs = await recentRuns(t.ctx, bob.principal, 14, 20);
+    expect(runs).toMatchObject([{ run: 'run-1', template: 'day-brief', moved: 2, fresh: true }]);
 
     const salary = acts.find((a) => a.title.includes('Salary'))!;
     // Another person undoes nothing.
@@ -63,11 +63,11 @@ describe('what jobs did for a person', () => {
     expect(await openActs(t.ctx, bob.principal)).toEqual([]);
     expect((await actCounts(t.ctx.db, ada.principal.orgId)).get('day-brief')).toEqual({ moved: 2, undone: 1, dismissed: 1 });
 
-    // Once seen, the Desk lists only later runs.
+    // Once seen, only later runs are new.
     expect((await t.json('/api/v1/desk/look', { method: 'POST', headers: bob.headers })).status).toBe(200);
-    expect(await runsSince(t.ctx, bob.principal)).toEqual([]);
+    expect((await recentRuns(t.ctx, bob.principal, 14, 20)).map((r) => [r.run, r.fresh])).toEqual([['run-1', false]]);
     await fire('run-2', new Date(Date.now() + 60_000));
-    expect((await runsSince(t.ctx, bob.principal)).map((r) => r.run)).toEqual(['run-2']);
+    expect((await recentRuns(t.ctx, bob.principal, 14, 20)).map((r) => [r.run, r.fresh])).toEqual([['run-2', true], ['run-1', false]]);
   });
 
   test('a run read alone, as Ask hands it to Sprout: what it moved, what the person undid, and only for its person (VAN-5039)', async () => {

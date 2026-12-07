@@ -157,9 +157,11 @@ export interface DeskRun {
   readonly moves: readonly Act[];
   /** How many of them the person undid. */
   readonly undone: number;
+  /** It ran after the person last marked their runs seen; read only where the Desk lists runs it marks new. */
+  readonly fresh?: boolean;
 }
 
-type FireRow = { run: string; template: string; at: Date; held: string | null; refused: string | null; report: string | null; area: string | null };
+type FireRow = { run: string; template: string; at: Date; held: string | null; refused: string | null; report: string | null; area: string | null; fresh?: boolean };
 
 const FIRES = `select f.run, i.template, f.at, f.held, f.refused, f.report, (select a.slug from workspaces a join workspaces h on h.id = a.area_of where h.owner_user_id = f.person and h.kind = 'personal' and a.disabled_at is null limit 1) as area
       from job_fires f join job_installs i on i.id = f.install_id
@@ -190,28 +192,20 @@ async function asRuns(ctx: AppContext, p: Principal, fires: readonly FireRow[]):
       open: pages.has(f.run) ? runHref(f.run) : null,
       moves: await shown(ctx.db, mine.filter((a) => a.kind !== 'made')),
       undone: mine.filter((a) => a.undone_at).length,
+      ...(f.fresh !== undefined ? { fresh: f.fresh } : {}),
     });
   }
   return out;
 }
 
-/** The reader's job runs since they last looked at them, newest first. */
-export async function runsSince(ctx: AppContext, p: Principal): Promise<DeskRun[]> {
-  if (p.viewAs) return [];
-  const fires = await ctx.db.query<FireRow>(`${FIRES} and f.at > coalesce((select at from desk_looks where user_id = $2), now() - interval '7 days') order by f.at desc limit $3`, [p.orgId, p.userId, ACTS_SHOWN]);
-  return asRuns(ctx, p, fires);
-}
-
-/** The reader's job runs of the last `days` days, newest first. */
+/** The reader's job runs of the last `days` days, newest first, each marked fresh when it ran after they last looked. */
 export async function recentRuns(ctx: AppContext, p: Principal, days: number, limit: number): Promise<DeskRun[]> {
   if (p.viewAs) return [];
-  const fires = await ctx.db.query<FireRow>(`${FIRES} and f.at > now() - make_interval(days => $3) order by f.at desc limit $4`, [p.orgId, p.userId, days, limit]);
+  const fires = await ctx.db.query<FireRow>(
+    `select x.*, x.at > coalesce((select at from desk_looks where user_id = $5), '-infinity') as fresh from (${FIRES} and f.at > now() - make_interval(days => $3) order by f.at desc limit $4) x`,
+    [p.orgId, p.userId, days, limit, realUserId(p)],
+  );
   return asRuns(ctx, p, fires);
-}
-
-/** When the reader last marked their runs seen. */
-export async function lastLook(db: Db, p: Principal): Promise<Date | null> {
-  return (await maybe<{ at: Date }>(db, 'select at from desk_looks where user_id = $1', [realUserId(p)]))?.at ?? null;
 }
 
 /** One of the reader's job runs, or a 404: a run is read only by the person it ran for. */
