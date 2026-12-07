@@ -236,6 +236,16 @@ describe('the stage', () => {
     expect(container.querySelector('a[href="https://ci.example/runs/88"]')).toBeTruthy();
   });
 
+  test('a check with no proof says so, and each act says where it leaves the item (VANR-392)', () => {
+    const pass: Act = { label: 'Pass', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/SB-3/move', body: { to: 'shipping' }, note: 'note', primary: true, outcome: { reach: 'nobody', before: 'SB-3 goes to Shipping. Its release moves it on, on proof: nothing more comes to you.', after: 'Kept.' } };
+    const fail: Act = { label: 'Fail', key: 'd', icon: 'left', method: 'POST', api: '/api/v1/items/SB-3/move', body: { to: 'building' }, note: 'note', outcome: { reach: 'queue', before: 'SB-3 goes to Building. It comes back to you at Verifying, to pass.', after: 'Kept.' } };
+    const s: StageView = { form: 'check', row: row('check:SB-3', { lane: 'check', form: 'unproven', title: 'Settle the pile' }), item: item({ key: 'SB-3' }), run: null, proof: [], acts: [pass, fail], end: { where: 'nobody', line: 'No one holds SB-3.' }, closed: [] };
+    const { container } = drawIn(<DeskView view={desk({}, s)} />);
+    expect(container.textContent).toContain('No proof: no commit, check, or file names this work.');
+    expect(container.textContent).toContain('SB-3 goes to Shipping.');
+    expect(container.textContent).toContain('SB-3 goes to Building.');
+  });
+
   test('says how the item got here: its run, steps, time, and spend', () => {
     const history = { id: 'run-1', name: 'run one', steps: 4, ms: 600_000, spend: { amount: 1.25, currency: 'USD' }, events: [{ key: 'SW-2', what: 'claimed it', at: AT }] };
     const s: StageView = { ...question, item: item({ history }) };

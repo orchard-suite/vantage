@@ -72,9 +72,22 @@ describe('what an act on a card will cause', () => {
     await makeRoutine(s.t.ctx, s.ada.principal, { delegation: st.number, name: 'Start building', on: 'moved', kind: 'SW', to: 'doing' });
     await put(s.t.ctx, s.ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
     const f = await s.found('SW-1');
-    expect(await outcomeOf(s.t.ctx, f, { type: 'moved', to: 'doing' }, 'answer')).toMatchObject({ reach: 'routine', before: 'Your answer starts a run: routine 1 (Start building) hands SW-1 to runner on box-1.' });
+    expect(await outcomeOf(s.t.ctx, f, { type: 'moved', to: 'doing' }, 'answer')).toMatchObject({ reach: 'routine', before: 'SW-1 goes to Doing. Your answer starts a run: routine 1 (Start building) hands SW-1 to runner on box-1. It comes back to you at In review, to approve.' });
     // A move the routine does not name starts nothing.
     expect((await outcomeOf(s.t.ctx, f, { type: 'moved', to: 'done' }, 'move')).before).toBe('This moves SW-1 to Done, and no run starts.');
+  });
+
+  test("a check's acts each say what the item becomes, who works next, and whether it comes back to the reader (VANR-392)", async () => {
+    const s = await seeded();
+    await put(s.t.ctx, s.ada.principal, { kind: 'SB', title: 'Settle the pile', owner: 'me' }, 'p1');
+    const f = await s.found('SB-1');
+    const line = async (to: string) => (await outcomeOf(s.t.ctx, f, { type: 'moved', to }, 'note')).before;
+    // Pass: it ships on proof, and nothing more comes to the owner.
+    expect(await line('shipping')).toBe('SB-1 goes to Shipping. Its release moves it on, on proof: nothing more comes to you.');
+    // Fail: the agents build it again, and it comes back for the check.
+    expect(await line('building')).toBe("SB-1 goes to Building. Your note is kept on SB-1, and it waits in your agents' queue. No run starts now; the next agent session that takes SB-1 reads it. It comes back to you at Verifying, to pass.");
+    // Fail the design: its plan waits on the owner's approval before any build.
+    expect(await line('shaping')).toBe('SB-1 goes to Shaping. Your note is kept on SB-1, and no agent will read it. Nothing starts a run. To start one, take it yourself, delegate it to your agents, or turn on a routine. Then SB-1 waits on you, at Shaping, to approve.');
   });
 
   test("a card names each move the reader's role draws and the gate closes, with the gate's reason", async () => {
