@@ -227,7 +227,7 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
 
   return (
     <>
-      <div ref={scroller} className="absolute inset-0 overflow-y-auto overscroll-contain" data-chat-timeline="true" data-assistant-citation-viewport="true">
+      <div ref={scroller} className="absolute inset-0 overflow-y-auto overscroll-contain outline-none" data-chat-timeline="true" tabIndex={-1} data-workspace-focus-default data-assistant-citation-viewport="true">
         <SharedTooltipProvider>
           <div className="chat-lane">
             <div ref={column} className="mx-auto flex min-h-full w-full max-w-(--chat-content-max-width) flex-col pt-6 font-sans text-m leading-relaxed" style={{ paddingBottom: endInset + TIMELINE_END_PADDING }} role="region" aria-label="Conversation">

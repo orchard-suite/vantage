@@ -11,7 +11,10 @@ import { SPROUT_PAGE, type ConversationSummary } from '../../../hub/src/sprout/c
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { addressOf, ConversationList } from '../chat/list/conversation-list.tsx';
 import { useConversation } from '../chat/state/store.ts';
+import { usePageShell } from '../chat/keys/use-page-shell.ts';
+import { workspaceAreaProps } from '../chat/keys/workspace-focus.ts';
 import { ChatView } from '../chat/thread/chat-view.tsx';
+import { cn } from '../chat/ui/cn.ts';
 import { ToastProvider } from '../chat/ui/toast.tsx';
 import { pageKey } from '../lib/api.ts';
 import { navigate, useHere } from '../lib/router.ts';
@@ -28,6 +31,7 @@ export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
   const here = useHere();
   const client = useQueryClient();
   const id = conversationAt(here);
+  const shell = usePageShell();
   // While the next page's model is on its way, the one held is the last conversation's.
   const summary = view.conversation?.id === id ? view.conversation : undefined;
 
@@ -42,11 +46,12 @@ export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
     <div className="fills">
       <ToastProvider>
         <div className="flex min-h-0 flex-1">
-          <aside className="hidden w-64 shrink-0 md:flex">
+          {/* Hidden, never unmounted: the list's keys work while it is out of sight. */}
+          <aside {...workspaceAreaProps('sidebar', 0, 'Conversations')} hidden={!shell.listOpen} className={cn('hidden w-64 shrink-0 outline-none', shell.listOpen && 'md:flex')}>
             <ConversationList openId={id} onOpen={(open) => navigate(open ? addressOf(open) : SPROUT_PAGE)} onNew={() => navigate(SPROUT_PAGE)} />
           </aside>
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <ChatView conversationId={id} summary={summary} configured={view.configured} onOpen={(made: ConversationSummary) => navigate(addressOf(made.id), { replace: true })} onNew={() => navigate(SPROUT_PAGE)} onFork={(made: ConversationSummary) => navigate(addressOf(made.id))} />
+            <ChatView conversationId={id} summary={summary} configured={view.configured} onOpen={(made: ConversationSummary) => navigate(addressOf(made.id), { replace: true })} onNew={() => navigate(SPROUT_PAGE)} onFork={(made: ConversationSummary) => navigate(addressOf(made.id))} commands={shell.commands} addressOf={addressOf} />
           </div>
         </div>
       </ToastProvider>

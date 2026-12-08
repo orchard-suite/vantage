@@ -1,27 +1,25 @@
 // upstream: t3code apps/web/src/components/chat/useComposerStash.ts@5860bfcc94085d5f1496f85ad251960f8606aa6e
 /**
- * The stash in the box: Mod+S sets the draft aside and empties the box, and
- * with an empty box brings back the one draft the stash holds, or opens the
- * drawer when it holds more. A draft goes into the stash before the box is
+ * The stash in the box: its key, Mod+S unless the person moved it, sets the
+ * draft aside and empties the box, and with an empty box brings back the one
+ * draft the stash holds, or opens the drawer when it holds more. A draft goes into the stash before the box is
  * cleared, so nothing is lost if the tab closes between. While a queued
  * message is open for editing, a stash takes it out of the queue.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { toastManager } from '../ui/toast.tsx';
-import { isMac } from './dispatch.ts';
+import { isKeyCommand, shortcutLabelFor } from '../keys/keys.ts';
+import type { ShortcutEventLike } from '../keys/matching.ts';
 import { restoreTrailingTokenSpace } from './mentions.ts';
 import { MAX_STASH_ENTRIES, promptStash, usePromptStash, type PromptStashEntry, type PromptStashStore } from './stash-store.ts';
 
 const OPEN_MODAL_DIALOG_SELECTOR = ':is([data-slot="dialog-popup"], [data-slot="alert-dialog-popup"], [data-slot="command-dialog-popup"]):is([data-open],[data-ending-style])';
 
-/** Mod+S: Command on a Mac, Control elsewhere, and nothing else held. */
-export function isStashShortcut(event: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey'>, mac: boolean = isMac()): boolean {
-  const mod = mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
-  return mod && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 's';
-}
+/** The key the stash is bound to, Mod+S unless the person moved it. */
+export const isStashShortcut = (event: KeyboardEvent | ShortcutEventLike, platform?: string): boolean => isKeyCommand(event, 'composer.stash', platform === undefined ? {} : { platform });
 
-export const stashShortcutLabel = (mac: boolean = isMac()): string => (mac ? '⌘S' : 'Ctrl+S');
+export const stashShortcutLabel = (): string | null => shortcutLabelFor('composer.stash');
 
 const isEditable = (target: Element): boolean => target.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]') !== null;
 

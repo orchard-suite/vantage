@@ -1,13 +1,16 @@
 /**
  * What each act on the list asks of the hub, and what offers to undo it.
  * Settling takes a conversation out of every other place; undoing it puts
- * it back where it stood. A settled or snoozed conversation on screen stays
- * there, on its shelf; only a deleted one gives way to its neighbour.
+ * it back where it stood. Settling or snoozing the conversation on screen
+ * moves on to the next one in play; deleting it gives way to its neighbour.
  */
 import type { ConversationChange, ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
 import type { RowAct } from './list-row.tsx';
 import type { UndoAction } from './undo.ts';
 import { UNDO_BACK } from './use-list.ts';
+
+/** Acts that park a conversation: the one on screen moves on to the next. */
+export const PARKS: ReadonlySet<RowAct['kind']> = new Set(['settle', 'snooze']);
 
 export interface ActPlan {
   readonly change: ConversationChange;

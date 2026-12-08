@@ -4,7 +4,8 @@
  * a search across titles and what was said, an unsent draft, the pinned in
  * the order the person placed them, the rest, then the snoozed and settled
  * shelves. Rows select with Cmd and Shift, drag to a new place, and open a
- * menu on a right click. An act that takes a row away offers to undo it.
+ * menu on a right click. An act that takes a row away offers to undo it;
+ * settling or snoozing the one on screen moves on to the next.
  */
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useDeferredValue, useEffect, useMemo, useState, type DragEvent, type MouseEvent } from 'react';
@@ -15,7 +16,7 @@ import { cn } from '../ui/cn.ts';
 import { ChevronDownIcon, ChevronRightIcon, SearchIcon, SquarePenIcon } from '../ui/icons.tsx';
 import { Input } from '../ui/input.tsx';
 import { SharedTooltipProvider, SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
-import { planAct } from './acts.ts';
+import { PARKS, planAct } from './acts.ts';
 import { DraftBlock, useDraftKeys } from './draft-block.tsx';
 import { dropChanges, insertAt, planDrop, type DropSection } from './drag.ts';
 import { DeleteDialog, ListMenu, type MenuTarget } from './list-menu.tsx';
@@ -27,6 +28,7 @@ import { CustomSnoozeDialog } from './snooze-menu.tsx';
 import { UndoNotice } from './undo-notice.tsx';
 import { undoStore, useConversationList, useListActions } from './use-list.ts';
 import { useListClock, useVisitTracking } from './use-list-clock.ts';
+import { useListKeys } from './use-list-keys.ts';
 
 const DRAG_TYPE = 'application/x-sprout-conversation';
 /** A search of what was said starts at this many letters. */
@@ -116,19 +118,26 @@ export function ConversationList({ openId, onOpen, onNew }: ConversationListProp
 
   const targetsOf = useCallback((id: string): readonly string[] => (selected.has(id) ? [...selected] : [id]), [selected]);
 
+  const rowIds = useMemo(() => (found ? [...found.titleMatches, ...found.contentMatches] : [...list.pinned, ...list.active, ...shelves.visibleSnoozed, ...shelves.visibleSettled]).map((c) => c.id), [found, list.pinned, list.active, shelves.visibleSnoozed, shelves.visibleSettled]);
+  const { planForward } = useListKeys({ ordered: list.ordered, rowIds, openId, onOpen, onNew, act: (ids, a) => act(ids, a) });
+
   const act = useCallback(
-    (ids: readonly string[], a: RowAct) => {
-      if (a.kind === 'delete') return setDoomed(ids.flatMap((id) => byId.get(id) ?? []));
-      if (a.kind === 'custom-snooze') return setSnoozing(ids);
+    (ids: readonly string[], a: RowAct): Promise<boolean> => {
+      if (a.kind === 'delete') return (setDoomed(ids.flatMap((id) => byId.get(id) ?? [])), Promise.resolve(true));
+      if (a.kind === 'custom-snooze') return (setSnoozing(ids), Promise.resolve(true));
       const plan = planAct(a);
-      if (!plan) return;
+      if (!plan) return Promise.resolve(false);
       if (a.kind !== 'rename' && a.kind !== 'seen') selection.clear();
-      void actions.change(
-        ids.map((id) => ({ id, change: plan.change })),
-        plan.undo,
-      );
+      // Parking the conversation on screen moves on once the hub takes it.
+      const go = PARKS.has(a.kind) ? planForward(ids) : null;
+      return actions
+        .change(
+          ids.map((id) => ({ id, change: plan.change })),
+          plan.undo,
+        )
+        .then((ok) => (ok && go?.(), ok));
     },
-    [actions, byId],
+    [actions, byId, planForward],
   );
   const onRowAct = useCallback((id: string, a: RowAct) => act(a.kind === 'rename' || a.kind === 'seen' ? [id] : targetsOf(id), a), [act, targetsOf]);
 
@@ -194,8 +203,10 @@ export function ConversationList({ openId, onOpen, onNew }: ConversationListProp
       activeKeys: keys(list.active, (c) => c.activeKey),
     });
     const changes = dropChanges(plan, moved);
-    if (plan.kind === 'settle') void actions.change(changes, planAct({ kind: 'settle' })?.undo);
-    else void actions.change(changes);
+    if (plan.kind === 'settle') {
+      const go = planForward([moved]);
+      void actions.change(changes, planAct({ kind: 'settle' })?.undo).then((ok) => ok && go?.());
+    } else void actions.change(changes);
   };
   const dropZone = (to: DropSection, rows: readonly ConversationSummary[]) => ({
     onDragOver: (e: DragEvent) => {

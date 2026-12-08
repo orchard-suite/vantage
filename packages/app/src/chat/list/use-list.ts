@@ -54,16 +54,16 @@ function patchList(client: QueryClient, edit: (list: readonly ConversationSummar
 }
 
 export interface ListActions {
-  /** Changes conversations at once on screen and on the hub; with an undo action, offers to undo it. */
-  change(changes: ReadonlyArray<{ readonly id: string; readonly change: ConversationChange }>, undo?: { readonly action: UndoAction; readonly back: (c: ConversationSummary) => ConversationChange }): Promise<void>;
+  /** Changes conversations at once on screen and on the hub; with an undo action, offers to undo it. Answers whether the hub took every change. */
+  change(changes: ReadonlyArray<{ readonly id: string; readonly change: ConversationChange }>, undo?: { readonly action: UndoAction; readonly back: (c: ConversationSummary) => ConversationChange }): Promise<boolean>;
   remove(ids: readonly string[]): Promise<void>;
 }
 
 export function useListActions(): ListActions {
   const client = useQueryClient();
 
-  const change = useStableCallback(async (changes: ReadonlyArray<{ readonly id: string; readonly change: ConversationChange }>, undo?: { readonly action: UndoAction; readonly back: (c: ConversationSummary) => ConversationChange }) => {
-    if (changes.length === 0) return;
+  const change = useStableCallback(async (changes: ReadonlyArray<{ readonly id: string; readonly change: ConversationChange }>, undo?: { readonly action: UndoAction; readonly back: (c: ConversationSummary) => ConversationChange }): Promise<boolean> => {
+    if (changes.length === 0) return true;
     const before = new Map((client.getQueryData<ConversationList>(LIST_KEY)?.conversations ?? []).map((c) => [c.id, c]));
     const now = new Date().toISOString();
     const byId = new Map(changes.map((c) => [c.id, c.change]));
@@ -82,6 +82,7 @@ export function useListActions(): ListActions {
       void client.invalidateQueries({ queryKey: LIST_KEY });
       toastManager.add({ type: 'error', title: 'The list did not change', description: words(failed.reason) });
     }
+    return failed === undefined;
   });
 
   const remove = useStableCallback(async (ids: readonly string[]) => {

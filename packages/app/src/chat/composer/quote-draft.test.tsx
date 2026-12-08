@@ -38,7 +38,7 @@ function renderBox(sent: string[]) {
     drafts.clear('c-1');
     return true;
   };
-  render(<ChatComposer ref={ref} draftKey="c-1" conversation={conversation} configured roomy={false} mode="default" onMode={() => undefined} onSend={onSend} onStop={() => undefined} onForceStop={async () => undefined} drafts={drafts} editingQueued={false} onSteerQueued={() => false} onEditLatestQueued={() => false} />);
+  render(<ChatComposer ref={ref} draftKey="c-1" conversation={conversation} configured roomy={false} mode="default" onMode={() => undefined} onSend={onSend} onStop={() => undefined} onForceStop={async () => undefined} drafts={drafts} editingQueued={false} />);
   const anchor = findQuoteSourceAnchor(document, quote);
   if (!anchor) throw new Error('the quote source did not resolve');
   return { ref, anchor };

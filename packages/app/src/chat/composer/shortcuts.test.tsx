@@ -8,7 +8,8 @@ import { page, settle } from '../testing/page.ts';
 import { ChatComposer, type ChatComposerHandle } from './chat-composer.tsx';
 import { isMac } from './dispatch.ts';
 import { createDraftStore } from './draft-store.ts';
-import { composerShortcutCommand, useComposerShortcuts } from './shortcuts.ts';
+import { keyCommandOf } from '../keys/keys.ts';
+import { useChatShortcuts } from '../keys/use-chat-shortcuts.ts';
 
 withDom();
 afterEach(async () => {
@@ -21,7 +22,7 @@ const MODELS: SproutModels = { models: [{ value: 'harbor-large', name: 'Harbor L
 
 function Probe({ modes }: { readonly modes: ConversationMode[] }) {
   const box = useRef<ChatComposerHandle>(null);
-  useComposerShortcuts(box, true);
+  useChatShortcuts({ enabled: true, getContext: () => ({}), findActive: false, closeFind: () => undefined, composerRef: box, commands: {} });
   return (
     <div data-slot="composer-shell">
       <ChatComposer ref={box} draftKey="c1" conversation={conversation} configured roomy={false} mode="default" onMode={(m) => void modes.push(m)} modelPicker={{ models: MODELS, model: '', effort: undefined, onModel: () => undefined, onEffort: () => undefined }} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} drafts={createDraftStore()} />
@@ -34,10 +35,10 @@ const chord = (key: string): void => {
 };
 
 test('Command or Control with Shift and a letter names a control, and nothing else does', () => {
-  expect(composerShortcutCommand({ key: 'M', metaKey: true, ctrlKey: false, shiftKey: true, altKey: false }, true)).toBe('modelPicker.toggle');
-  expect(composerShortcutCommand({ key: 'e', metaKey: false, ctrlKey: true, shiftKey: true, altKey: false }, false)).toBe('composer.effort');
-  expect(composerShortcutCommand({ key: 'a', metaKey: false, ctrlKey: true, shiftKey: true, altKey: false }, true)).toBeNull();
-  expect(composerShortcutCommand({ key: 'a', metaKey: true, ctrlKey: false, shiftKey: false, altKey: false }, true)).toBeNull();
+  expect(keyCommandOf({ key: 'M', metaKey: true, ctrlKey: false, shiftKey: true, altKey: false }, { platform: 'MacIntel' })).toBe('modelPicker.toggle');
+  expect(keyCommandOf({ key: 'e', metaKey: false, ctrlKey: true, shiftKey: true, altKey: false }, { platform: 'Win32' })).toBe('composer.effort');
+  expect(keyCommandOf({ key: 'a', metaKey: false, ctrlKey: true, shiftKey: true, altKey: false }, { platform: 'MacIntel' })).toBeNull();
+  expect(keyCommandOf({ key: 'a', metaKey: true, ctrlKey: false, shiftKey: false, altKey: false }, { platform: 'MacIntel' })).toBeNull();
 });
 
 test('the plan chord presses the plan toggle', () => {

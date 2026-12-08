@@ -91,3 +91,14 @@ export function adjacentAfterRemoval<T extends { readonly id: string }>(ordered:
   for (let i = at - 1; i >= 0; i--) if (!removed.has(ordered[i]!.id)) return ordered[i]!.id;
   return null;
 }
+
+/** The conversation before or after the one on screen; with none on screen, the last or the first. No wrap at either end. */
+export function resolveAdjacentThreadId<T>(input: { readonly threadIds: readonly T[]; readonly currentThreadId: T | null; readonly direction: 'previous' | 'next' }): T | null {
+  const { currentThreadId, direction, threadIds } = input;
+  if (threadIds.length === 0) return null;
+  if (currentThreadId === null) return direction === 'previous' ? (threadIds.at(-1) ?? null) : (threadIds[0] ?? null);
+  const currentIndex = threadIds.indexOf(currentThreadId);
+  if (currentIndex === -1) return null;
+  if (direction === 'previous') return currentIndex > 0 ? (threadIds[currentIndex - 1] ?? null) : null;
+  return currentIndex < threadIds.length - 1 ? (threadIds[currentIndex + 1] ?? null) : null;
+}

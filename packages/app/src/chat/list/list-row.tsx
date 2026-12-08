@@ -119,6 +119,7 @@ export const ListRow = memo(function ListRow(props: RowProps) {
           <a
             href={props.href}
             draggable={!renaming}
+            data-sidebar-row
             aria-current={open ? 'page' : undefined}
             aria-selected={selected || undefined}
             className={cn('relative mx-1 flex min-h-8 min-w-0 cursor-pointer flex-col justify-center rounded-m px-2 py-1 text-ink no-underline outline-none hover:bg-hover focus-visible:shadow-(--halo)', open && 'bg-raise shadow-1', selected && 'bg-accent-soft', section === 'settled' && !open && 'text-muted')}

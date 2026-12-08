@@ -13,7 +13,9 @@ import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { openTurn, type Conversation } from '../state/conversation.ts';
 import { LockIcon, PaperclipIcon } from '../ui/icons.tsx';
 import { ComposerBannerStack, type ComposerBannerStackItem } from './banner.tsx';
-import { alternateModifierHeld, resolveComposerDispatchMode } from './dispatch.ts';
+import { resolveComposerDispatchMode } from './dispatch.ts';
+import { composerSubmissionIntentForKey, type ComposerSubmissionIntent } from '../keys/intent.ts';
+import type { ShortcutContext } from '../keys/shortcut.ts';
 import { composerDrafts, useComposerDraft, type DraftStore } from './draft-store.ts';
 import type { ModelPickerProps } from '../model/model-picker.tsx';
 import { ComposerControlsBar } from './controls-bar.tsx';
@@ -44,7 +46,9 @@ import { useMobileComposerCollapse } from './use-mobile-collapse.ts';
 import { ComposerCommandMenu } from './command-menu.tsx';
 import { DeferredComposerCommandMenuLayer } from './command-menu-layer.tsx';
 import { useComposerMenu } from './use-composer-menu.ts';
-import { openComposerControl, type ComposerShortcutCommand } from './shortcuts.ts';
+import { openComposerControl, type ComposerControlCommand } from './shortcuts.ts';
+import { effortOn, stepEffort } from '../model/effort.ts';
+import { modelOf } from '../model/use-models.ts';
 import { flushSync } from 'react-dom';
 import { useComposerMentionDrop } from './mention-drag.ts';
 import { ComposerStashBadge, ComposerStashMenu } from './stash-menu.tsx';
@@ -61,7 +65,11 @@ export interface ChatComposerHandle extends RedirectTarget {
   focus(): void;
   focusAtEnd(): void;
   /** Opens or presses the control a chord names. */
-  openControl(command: ComposerShortcutCommand): void;
+  openControl(command: ComposerControlCommand): void;
+  /** Steps the thinking level up or down the model's levels. */
+  stepEffort(direction: 1 | -1): void;
+  /** Whether the caret sits at the very start of the words. */
+  isCaretAtStart(): boolean;
   /** Cites a passage of an answer at the caret, with its comment editor open; false when the box cannot take it. */
   citeQuote(quote: Quote, sourceAnchor: QuoteSourceAnchor): boolean;
 }
@@ -80,10 +88,16 @@ export interface ChatComposerProps {
   /** The model and its level, picked under the box; none shows no picker. */
   readonly modelPicker?: ModelPickerProps;
   /**
-   * Sends the words; `now` stops the answer under way and sends them next. The owner clears the
-   * draft as it takes the words, so the box empties in the same draw that shows them sent. False when nothing was sent.
+   * Sends the words; `now` stops the answer under way and sends them next, and `intent` says
+   * where the page goes after: it stays, starts in the background, or moves on. The owner clears
+   * the draft as it takes the words, so the box empties in the same draw that shows them sent.
+   * False when nothing was sent.
    */
-  readonly onSend: (text: string, now: boolean) => boolean | void;
+  readonly onSend: (text: string, now: boolean, intent: ComposerSubmissionIntent) => boolean | void;
+  /** The box belongs to the new chat, where a send can start in the background. */
+  readonly draft?: boolean;
+  /** The page's state the key bindings read, so Enter reads a press as the page's keys do. */
+  readonly shortcutContext?: ((target: EventTarget | null) => ShortcutContext) | undefined;
   /** The files in each draft; the owner takes them out on a send. */
   readonly files?: AttachmentStore;
   readonly onStop: () => void;
@@ -92,10 +106,6 @@ export interface ChatComposerProps {
   readonly drafts?: DraftStore;
   /** The box holds a queued message open for editing: a send saves it over the queued one. */
   readonly editingQueued?: boolean;
-  /** Command or Control with Shift and Enter: sends the first queued message now. True when the queue took the key. */
-  readonly onSteerQueued?: (repeat: boolean) => boolean;
-  /** Alt and Arrow Up at the start of the box: opens the last queued message. True when the queue took the key. */
-  readonly onEditLatestQueued?: (repeat: boolean) => boolean;
   /** While a queued message is open in the box: takes it out of the queue, as a stash of it does. False when it stays queued. */
   readonly onMoveQueuedToStash?: () => Promise<boolean>;
   /** The owner's notices about the next send, above the box's own. */
@@ -126,12 +136,12 @@ const NO_NOTICES: readonly ComposerBannerStackItem[] = [];
 const NO_ASKS: readonly string[] = [];
 const NOT_CONFIGURED_STATUS = 'Whoever runs this hub can set one up.';
 
-export function ChatComposer({ ref, draftKey, conversation, configured, roomy, mode, onMode, modelPicker, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, files: fileStore = draftFiles, editingQueued = false, onSteerQueued, onEditLatestQueued, onMoveQueuedToStash, notices: given = NO_NOTICES, onResume, question: incoming, onAnswer, planChanges = false, onFreshSession }: ChatComposerProps) {
+export function ChatComposer({ ref, draftKey, conversation, configured, roomy, mode, onMode, modelPicker, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, files: fileStore = draftFiles, editingQueued = false, onMoveQueuedToStash, draft = false, shortcutContext, notices: given = NO_NOTICES, onResume, question: incoming, onAnswer, planChanges = false, onFreshSession }: ChatComposerProps) {
   const prompt = useComposerDraft(draftKey, drafts).prompt;
   const editor = useRef<PromptEditorHandle>(null);
   const handle = useRef<ChatComposerHandle | null>(null);
   const surface = useRef<HTMLDivElement>(null);
-  const handleOf = (): ChatComposerHandle => ({ focus: () => editor.current?.focus(), focusAtEnd: () => editor.current?.focusAtEnd(), insertTextAtEnd: (text) => editor.current?.insertTextAtEnd(text) ?? false, pasteTextAtEnd: (data) => editor.current?.pasteAtEnd(data) ?? false, openControl: (command) => openControlNow(command), citeQuote: (quote, anchor) => citeNow(quote, anchor) });
+  const handleOf = (): ChatComposerHandle => ({ focus: () => editor.current?.focus(), focusAtEnd: () => editor.current?.focusAtEnd(), insertTextAtEnd: (text) => editor.current?.insertTextAtEnd(text) ?? false, pasteTextAtEnd: (data) => editor.current?.pasteAtEnd(data) ?? false, openControl: (command) => openControlNow(command), stepEffort: (direction) => stepEffortNow(direction), isCaretAtStart: () => editor.current?.readSnapshot().cursor === 0, citeQuote: (quote, anchor) => citeNow(quote, anchor) });
   useImperativeHandle(ref, handleOf, []);
   useImperativeHandle(handle, handleOf, []);
   const [history, setHistory] = useState<{ readonly key: string; readonly position: ComposerPromptHistoryPosition | null }>({ key: draftKey, position: null });
@@ -227,9 +237,15 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
     />
   );
   // A folded box shows no controls, so a chord opens the box first.
-  const openControlNow = useStableCallback((command: ComposerShortcutCommand): void => {
+  const openControlNow = useStableCallback((command: ComposerControlCommand): void => {
     flushSync(() => collapse.onFocus());
     openComposerControl(surface.current?.closest('[data-slot="composer-shell"]') ?? surface.current, command);
+  });
+  const stepEffortNow = useStableCallback((direction: 1 | -1): void => {
+    if (!modelPicker || answering || editingQueued) return;
+    const efforts = modelOf(modelPicker.models, modelPicker.model)?.efforts ?? [];
+    const next = stepEffort(efforts, effortOn(efforts, modelPicker.effort), direction);
+    if (next !== undefined) modelPicker.onEffort(next);
   });
   // A folded box has no editor; open it before the quote lands.
   const citeNow = useStableCallback((quote: Quote, anchor: QuoteSourceAnchor): boolean => {
@@ -266,7 +282,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
   });
 
   // A quote's comment editor sends the words the editor holds: its own save has not drawn yet.
-  const submit = useStableCallback((alternate: boolean, event?: { preventDefault: () => void }, text: string = prompt): boolean => {
+  const submit = useStableCallback((alternate: boolean, event?: { preventDefault: () => void }, text: string = prompt, intent: ComposerSubmissionIntent = 'foreground'): boolean => {
     if (answering) {
       event?.preventDefault();
       advanceQuestion();
@@ -274,7 +290,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
     }
     if (!configured || !(text.trim().length > 0 || attached.length > 0)) return false;
     const now = resolveComposerDispatchMode({ running, alternateModifier: alternate }) === 'now';
-    const result = submitComposerDraft({ prompt: text, submissionTarget: 'turn', event, onSend: () => onSend(trimMessageText(text), now) });
+    const result = submitComposerDraft({ prompt: text, submissionTarget: 'turn', event, onSend: () => onSend(trimMessageText(text), now, intent) });
     if (result.validationMessage) {
       setInvalidKey(draftKey);
       return false;
@@ -304,16 +320,21 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
       return true;
     }
     if (key === 'enter') {
-      if (event.shiftKey) return (event.metaKey || event.ctrlKey) && onSteerQueued !== undefined && onSteerQueued(event.repeat);
+      const intent = composerSubmissionIntentForKey({
+        event,
+        context: () => ({ ...shortcutContext?.(event.target), composerEmpty: !hasSendableContent && !editingQueued && !answering }),
+        isSoftwareKeyboardOpen: false,
+        isDraftThread: draft,
+        isRunning: running,
+      });
+      // A key no way of sending is bound to is the box's own, as Shift and Enter's new line is; a held Enter sends once.
+      if (intent === null) return event.repeat && !event.shiftKey;
       // An empty box has nothing to send: Enter does what Resume does.
-      if (onResume && !hasSendableContent && !editingQueued && !event.repeat) {
+      if (intent === 'foreground' && onResume && !hasSendableContent && !editingQueued) {
         onResume();
         return true;
       }
-      const alternate = alternateModifierHeld(event);
-      // The other way of sending, from an empty box while Sprout answers, sends the first queued message now.
-      if (alternate && running && !editingQueued && !hasSendableContent && onSteerQueued?.(event.repeat)) return true;
-      submit(alternate, event);
+      submit(intent === 'alternate', event, prompt, intent);
       return true;
     }
     if (key === 'escape' || key === 'tab' || key === 'arrow-right') {
@@ -323,7 +344,6 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
       offered.dismiss();
       return true;
     }
-    if (key === 'arrow-up' && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) return editor.current?.readSnapshot().cursor === 0 && onEditLatestQueued !== undefined && onEditLatestQueued(event.repeat);
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || answering) return false;
     const edge = key === 'arrow-up' ? 'start' : 'end';
     if (editingQueued || !editor.current?.isCaretOnVisualEdge(edge)) return false;

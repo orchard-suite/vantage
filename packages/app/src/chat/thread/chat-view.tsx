@@ -54,7 +54,12 @@ import { useRedirectToComposer } from '../composer/use-redirect-to-composer.ts';
 import { useFocusComposerOnThreadOpen } from '../composer/use-focus-on-open.ts';
 import { useComposerFocus } from '../composer/use-composer-focus.ts';
 import { ComposerSurface } from '../composer/surface.tsx';
-import { useComposerShortcuts } from '../composer/shortcuts.ts';
+import type { ComposerSubmissionIntent } from '../keys/intent.ts';
+import type { ChatShortcutCommands } from '../keys/use-chat-shortcuts.ts';
+import { planAdvanceToNext } from '../list/advance.ts';
+import { startInBackground } from './background-send.ts';
+import { threadShortcutContext, useThreadCommands } from './use-thread-commands.ts';
+import { workspaceAreaProps } from '../keys/workspace-focus.ts';
 
 /** What the chat asks of the hub about a conversation. */
 export interface ChatApi extends RewindApi {
@@ -96,19 +101,24 @@ export interface ChatViewProps {
   readonly freshArms?: FreshSessionArms;
   /** Reads the models a person may pick. */
   readonly readModels?: ReadModels;
+  /** The page's own keyboard commands: the list, the panel. */
+  readonly commands?: ChatShortcutCommands;
+  /** A conversation's address, for the link a copy puts on the clipboard. */
+  readonly addressOf?: (id: string) => string;
 }
 
 /** The new chat's key among the conversations' ids. */
 const NEW = '';
 const NEW_TITLE = 'New conversation';
 
-const HERO = 'pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]';
-const DOCKED = 'pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2';
+const HERO = 'pointer-events-none outline-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]';
+const DOCKED = 'pointer-events-none outline-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2';
 
 // What a screen reader hears of a turn: how it stands. A person cannot choose more yet.
 const ANNOUNCE = 'status';
 
 const NO_QUEUE: readonly Queued[] = [];
+const NO_FIND = { active: false, open: () => false, close: () => undefined };
 
 /** The same list as last time while it holds the same sends, so what it is handed to need not draw again. */
 function useSameSends(next: readonly PendingSend[]): readonly PendingSend[] {
@@ -120,7 +130,7 @@ function useSameSends(next: readonly PendingSend[]): readonly PendingSend[] {
 
 const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');
 
-export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels }: ChatViewProps) {
+export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels, commands: pageCommands, addressOf }: ChatViewProps) {
   // A conversation this view started is shown at once, before the host has moved to it.
   const [promoted, setPromoted] = useState<ConversationSummary | null>(null);
   if (promoted !== null && conversationId !== null) setPromoted(null);
@@ -161,7 +171,6 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   });
   const rewind = useTimelineRewind({ shown, conversation, api, drafts, files, focusBox: () => box.current?.focusAtEnd(), onFork });
   useRedirectToComposer(box, true);
-  useComposerShortcuts(box, true);
   const queueControl = useRef<QueuedRunsControlHandle>(null);
   const deleteAskedFrom = useRef<HTMLElement | null>(null);
   // The page keys of the message box move the conversation.
@@ -243,7 +252,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     void answer(planAsk, { allow: true }).finally(() => setApproving((a) => (a === planAsk ? null : a)));
   });
 
-  const send = useStableCallback((said: string, now: boolean): boolean => {
+  const send = useStableCallback((said: string, now: boolean, intent: ComposerSubmissionIntent = 'foreground'): boolean => {
     if (!configured) return false;
     // Files go only with a new message, never as an answer or over a queued one.
     const withFiles = planAsk === undefined && queued.editingId === null && files.files(key).length > 0;
@@ -265,6 +274,10 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
       drafts.clear(key);
       return true;
     }
+    // The new chat's words start a conversation the person stays off.
+    if (intent === 'background' && shown === null) return sendInBackground(said);
+    // Where the page goes once the words are on their way, read from the list as it stands now.
+    const after = shown === null ? null : intent === 'next' ? planAdvanceToNext(shown) : intent === 'background' ? onNew : null;
     // Read once: an arm made while this send is on its way belongs to the next message.
     const arm = freshAvailable ? freshArms.read(key) : undefined;
     const sendKey = `send-${++sends.current}`;
@@ -315,6 +328,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
         sent.current.push(...sending);
         if (arm !== undefined) freshArms.disarm(on, arm);
         if (answer.id !== undefined) setPending((all) => all.map((p) => (p.key === sendKey ? { ...p, id: answer.id! } : p)));
+        after?.();
       } catch (error) {
         const at = on ?? NEW;
         setPending((all) => all.filter((p) => p.key !== sendKey));
@@ -327,6 +341,20 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     })();
     return true;
   });
+
+  const sendInBackground = (said: string): boolean => {
+    const sending = files.take(key);
+    drafts.clear(key);
+    startInBackground(api, { text: said, files: sending, model: newModel, mode: newMode, effort: newEffort }).then(
+      () => sent.current.push(...sending),
+      (error: unknown) => {
+        if (!drafts.read(NEW).prompt) drafts.setPrompt(NEW, said);
+        files.restore(NEW, sending);
+        toastManager.add({ type: 'error', title: 'The conversation did not start', description: words(error) });
+      },
+    );
+    return true;
+  };
 
   const stop = useStableCallback((): void => {
     if (shown === null) return;
@@ -392,6 +420,24 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const secretAsk = waitingOn?.body.kind === 'secret' ? waitingOn.id : undefined;
   const onSecret = useMemo(() => ({ waiting: secretAsk, save: saveAsked, decline: declineAsked }), [secretAsk, saveAsked, declineAsked]);
 
+  const shortcutState = {
+    shown,
+    turnRunning: isWorking,
+    composerEmpty: () => queued.editingId === null && question === undefined && !drafts.read(key).prompt.trim() && files.files(key).length === 0,
+  };
+  useThreadCommands({
+    ...shortcutState,
+    enabled: !closed,
+    box,
+    queue: queueControl,
+    canStop: isWorking,
+    onStop: stop,
+    onNew,
+    ...(addressOf ? { addressOf } : {}),
+    find: NO_FIND,
+    ...(pageCommands ? { extra: pageCommands } : {}),
+  });
+
   const remove = useStableCallback((id: string): void => {
     setDeleting(null);
     api.remove(id).then(
@@ -412,7 +458,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
           setDeleting(shown);
         }}
       />
-      <div className="relative min-h-0 flex-1" data-chat-canvas="true">
+      <div {...workspaceAreaProps('conversation', 1)} className="relative min-h-0 flex-1 outline-none" data-chat-canvas="true">
         {closed ? (
           <Empty className="absolute inset-0">
             <EmptyHeader>
@@ -455,7 +501,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
             />
             <ThreadActivityAnnouncer threadKey={shown} {...activity} detailBehind={held?.loading ?? false} level={ANNOUNCE} conversation={undefined} />
             {showScrollToEnd && !isNewChatState ? <ScrollToEndButton bottom={overlayHeight + 4} onScrollToEnd={() => timeline.current?.scrollToEnd(true)} /> : null}
-            <div data-chat-composer-overlay="true" data-new-chat={isNewChatState ? 'true' : undefined} className={isNewChatState ? HERO : DOCKED}>
+            <div {...workspaceAreaProps('composer', 2)} data-chat-composer-overlay="true" data-new-chat={isNewChatState ? 'true' : undefined} className={isNewChatState ? HERO : DOCKED}>
               <div ref={transitionGroupRef} className="chat-lane w-full">
                 <ComposerSurface.Shell ref={overlay} data-chat-composer-stack="true" className="pointer-events-auto z-10">
                   {isNewChatState ? (
@@ -484,8 +530,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
                       files={files}
                       editingQueued={queued.editingId !== null}
                       onMoveQueuedToStash={queued.drop}
-                      onSteerQueued={(repeat) => queueControl.current?.steerNext(repeat) ?? false}
-                      onEditLatestQueued={(repeat) => queueControl.current?.editLatest(repeat) ?? false}
+                      draft={shown === null}
+                      shortcutContext={(target) => threadShortcutContext(shortcutState, target)}
                       {...(notices ? { notices } : {})}
                       onResume={resumable ? resume : undefined}
                       question={question}
