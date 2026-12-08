@@ -1,4 +1,4 @@
-// upstream: t3code packages/shared/src/htmlRender.test.ts@81067ae2c3be73c6986eb40c315527df1d700d67
+// upstream: t3code packages/shared/src/htmlRender.test.ts@116ca367d20207b4c586f6d5e17a76e356e4bde9
 import { describe, expect, test } from 'bun:test';
 import { PAGE_FRAME } from '../../../render/src/tokens.ts';
 import { htmlPageFileName, htmlPageFrameHeight, injectHtmlPageBootstrap, isHtmlPageEscape, pageThemeFragment, pageThemeMessage, readHtmlPageContentHeight } from './page.ts';
@@ -32,6 +32,13 @@ describe('injectHtmlPageBootstrap', () => {
   test('never puts its markup inside a script or a comment that names a head', () => {
     const html = '<!-- <head> --><script>var s="<head>"</script><p>x</p>';
     expect(injectHtmlPageBootstrap(html).startsWith('<!doctype html><head>')).toBe(true);
+  });
+
+  test.each(['<!-->', '<!--->', '<!-- x --!>'])('finds the head and viewport after the comment %s', (comment) => {
+    const html = `${comment}<html><head><meta name="viewport" content="width=1"></head><body><!-- --></body></html>`;
+    const injected = injectHtmlPageBootstrap(html);
+    expect(injected.indexOf('<meta charset="utf-8">')).toBe(html.indexOf('<head>') + '<head>'.length);
+    expect(injected.match(/name="viewport"/g)).toHaveLength(1);
   });
 });
 

@@ -1,4 +1,4 @@
-// upstream: t3code timeline.html@81067ae2c3be73c6986eb40c315527df1d700d67
+// upstream: t3code timeline.html@116ca367d20207b4c586f6d5e17a76e356e4bde9
 /**
  * A page Sprout drew, as the hub serves it to its frame: a small script
  * goes in at the head of the page, ahead of its own styles, so the page
@@ -118,7 +118,7 @@ function bootstrapMarkup(markup: string): string {
 
 // Blank inert content without shifting offsets so it cannot receive the bootstrap.
 const blankNonMarkup = (html: string): string => {
-  const scan = html.replace(/<!--[\s\S]*?(?:-->|$)|<(script|style|textarea|title|xmp|iframe|noembed|noframes|noscript)\b[\s\S]*?(?:<\/\1\s*>|$)|<plaintext\b[\s\S]*$/gi, (match) => ' '.repeat(match.length));
+  const scan = html.replace(/<!--(?:-?>|[\s\S]*?(?:--!?>|$))|<(script|style|textarea|title|xmp|iframe|noembed|noframes|noscript)\b[\s\S]*?(?:<\/\1\s*>|$)|<plaintext\b[\s\S]*$/gi, (match) => ' '.repeat(match.length));
   const parts: string[] = [];
   let depth = 0;
   let start = 0;
