@@ -40,10 +40,14 @@ import { useMobileComposerCollapse } from './use-mobile-collapse.ts';
 import { ComposerCommandMenu } from './command-menu.tsx';
 import { DeferredComposerCommandMenuLayer } from './command-menu-layer.tsx';
 import { useComposerMenu } from './use-composer-menu.ts';
+import { openComposerControl, type ComposerShortcutCommand } from './shortcuts.ts';
+import { flushSync } from 'react-dom';
 
 export interface ChatComposerHandle extends RedirectTarget {
   focus(): void;
   focusAtEnd(): void;
+  /** Opens or presses the control a chord names. */
+  openControl(command: ComposerShortcutCommand): void;
 }
 
 export interface ChatComposerProps {
@@ -107,7 +111,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
   const editor = useRef<PromptEditorHandle>(null);
   const handle = useRef<ChatComposerHandle | null>(null);
   const surface = useRef<HTMLDivElement>(null);
-  const handleOf = (): ChatComposerHandle => ({ focus: () => editor.current?.focus(), focusAtEnd: () => editor.current?.focusAtEnd(), insertTextAtEnd: (text) => editor.current?.insertTextAtEnd(text) ?? false, pasteTextAtEnd: (data) => editor.current?.pasteAtEnd(data) ?? false });
+  const handleOf = (): ChatComposerHandle => ({ focus: () => editor.current?.focus(), focusAtEnd: () => editor.current?.focusAtEnd(), insertTextAtEnd: (text) => editor.current?.insertTextAtEnd(text) ?? false, pasteTextAtEnd: (data) => editor.current?.pasteAtEnd(data) ?? false, openControl: (command) => openControlNow(command) });
   useImperativeHandle(ref, handleOf, []);
   useImperativeHandle(handle, handleOf, []);
   const [history, setHistory] = useState<{ readonly key: string; readonly position: ComposerPromptHistoryPosition | null }>({ key: draftKey, position: null });
@@ -161,6 +165,11 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
     onFreshSession: () => onFreshSession?.(),
   });
   const collapse = useMobileComposerCollapse({ surface, focusAtEnd: () => editor.current?.focusAtEnd(), prompt, holdOpen: question !== undefined || planChanges });
+  // A folded box shows no controls, so a chord opens the box first.
+  const openControlNow = useStableCallback((command: ComposerShortcutCommand): void => {
+    flushSync(() => collapse.onFocus());
+    openComposerControl(surface.current?.closest('[data-slot="composer-shell"]') ?? surface.current, command);
+  });
   const isResponding = asked !== null && responding === asked.ask;
   const setAnswers = (f: (answers: Record<string, PendingUserInputDraftAnswer>) => Record<string, PendingUserInputDraftAnswer>, index?: number): void => {
     if (!asked) return;

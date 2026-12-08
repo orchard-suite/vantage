@@ -7,6 +7,7 @@
  * keys, and its docked level column are.
  */
 import { useRef, useState, type KeyboardEvent } from 'react';
+import { takeOpenTarget } from '../composer/event-scope.ts';
 import type { Effort, SproutModel, SproutModels } from '../../../../hub/src/sprout/contract.ts';
 import { Button } from '../ui/button.tsx';
 import { cn } from '../ui/cn.ts';
@@ -75,6 +76,7 @@ export function ModelPicker({ models, model, effort, disabled, onModel, onEffort
   const [query, setQuery] = useState('');
   const search = useRef<HTMLInputElement>(null);
   const column = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const highlighted = useRef<string | null>(null);
 
   const current = modelOf(models, model);
@@ -112,8 +114,12 @@ export function ModelPicker({ models, model, effort, disabled, onModel, onEffort
         setOpen(next);
         if (!next) setQuery('');
       }}
+      onOpenChangeComplete={(next) => {
+        // The effort chord opens the picker on its levels.
+        if (next && takeOpenTarget(trigger.current) === 'effort') focusLevels();
+      }}
     >
-      <PopoverTrigger render={<Button size="xs" variant="ghost-muted" disabled={disabled} aria-label={`Model: ${label}`} data-chat-provider-model-picker />}>
+      <PopoverTrigger render={<Button ref={trigger} size="xs" variant="ghost-muted" disabled={disabled} aria-label={`Model: ${label}`} data-chat-provider-model-picker data-composer-shortcut="modelPicker.toggle composer.effort" />}>
         <span className="min-w-0 max-w-56 truncate">{name}</span>
         {glyph ? glyph.special ? <span className="text-xs">{glyph.special}</span> : <EffortGlyph count={glyph.count} filled={glyph.filled} /> : null}
       </PopoverTrigger>
