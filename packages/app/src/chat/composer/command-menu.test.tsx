@@ -1,13 +1,14 @@
 import { withDom } from '../../testing/dom.ts';
 import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import type { SproutModels } from '../../../../hub/src/sprout/contract.ts';
+import { SPROUT_API, type ConversationSummary, type SproutModels } from '../../../../hub/src/sprout/contract.ts';
 import type { PaletteAnswer } from '../../../../hub/src/palette/search.ts';
 import type { Conversation } from '../state/conversation.ts';
 import { page, settle } from '../testing/page.ts';
 import { promptBox, promptValue, typeInto } from '../testing/prompt-box.ts';
 import { wire, withWire } from '../../testing/wire.ts';
 import { ChatComposer } from './chat-composer.tsx';
+import { createAttachmentStore, type AttachmentStore } from './attachment-store.ts';
 import { createDraftStore } from './draft-store.ts';
 import { mentionAddress, mentionSource } from './menu-items.ts';
 
@@ -28,7 +29,7 @@ const conversation: Conversation = { seq: 1, title: '', state: 'done', model: 'h
 const MODELS: SproutModels = { models: [{ value: 'harbor-large', name: 'Harbor Large', description: 'The most able', efforts: [] }], default: 'harbor-large', reach: { state: 'ready', checkedAt: '2026-01-05T09:00:00.000Z' } };
 const ANSWER: PaletteAnswer = { q: 'shop', spaces: [], items: [{ key: 'SHOP-12', title: 'Paint the shop', href: '/w/harbor/items/SHOP-12', where: 'Harbor', mark: { ring: 'in-progress' } }], records: [], docs: [{ title: 'Shop floor', href: '/w/harbor/shop-floor', where: 'Harbor', mark: { icon: 'diagram' } }], people: [] };
 
-function mount(over: { fresh?: boolean } = {}) {
+function mount(over: { fresh?: boolean; files?: AttachmentStore } = {}) {
   const seen = { fresh: 0, sends: [] as string[] };
   render(
     <ChatComposer
@@ -44,6 +45,7 @@ function mount(over: { fresh?: boolean } = {}) {
       onForceStop={async () => undefined}
       drafts={createDraftStore()}
       onFreshSession={over.fresh ? () => void seen.fresh++ : undefined}
+      {...(over.files ? { files: over.files } : {})}
     />,
   );
   return seen;
@@ -104,16 +106,36 @@ test('Escape closes the menu until the word changes, and Arrow keys move the hig
 });
 
 test('an @ word searches the hub, and Enter writes the mention into the draft with a space after it', async () => {
-  const sent = wire(() => ANSWER);
+  const sent = wire((url) => (url === SPROUT_API ? { conversations: [] } : ANSWER));
   mount();
   await typeInto('Look at @shop');
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 200));
   });
-  expect(sent.map((s) => s.url)).toEqual(['/api/v1/palette?q=shop']);
+  expect(sent.map((s) => s.url)).toEqual(['/api/v1/palette?q=shop', SPROUT_API]);
   expect(options()).toHaveLength(2);
   key('Enter');
   expect(promptValue()).toBe('Look at @SHOP-12 ');
+});
+
+const summary = (id: string, title: string): ConversationSummary => ({ id, title, state: 'done', model: 'harbor-large', mode: 'default', createdAt: '2026-01-05T09:00:00.000Z', updatedAt: '2026-01-05T09:00:00.000Z', seq: 4 });
+
+test("an @ word offers the person's own conversations by title, never the one the box is in, and picking one adds its transcript as a file", async () => {
+  const files = createAttachmentStore();
+  const sent = wire((url) => (url === SPROUT_API ? { conversations: [summary('c1', 'Shop here'), summary('c2', 'Shop prices'), summary('c3', 'Garden')] } : url.endsWith('/transcript') ? '# Shop prices' : { ...ANSWER, items: [], docs: [] }));
+  mount({ files });
+  await typeInto('Compare @shop');
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  });
+  expect(options()).toEqual(['Shop pricesConversation, added as its transcript']);
+  await act(async () => {
+    key('Enter');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  });
+  expect(promptValue()).toBe('Compare ');
+  expect(sent.at(-1)?.url).toBe(`${SPROUT_API}/c2/transcript`);
+  expect(files.files('c1').map((f) => [f.file.name.replace(/-[0-9a-f]{16}\.md$/, '.md'), f.file.type])).toEqual([['Shop prices.md', 'text/markdown']]);
 });
 
 test('a mention names an item or a record by key, a document by its space and name, and quotes one with a space', () => {

@@ -5,7 +5,7 @@ import { VIEW_AS_COOKIE } from '../auth/view-as.ts';
 import { createToken } from '../auth/tokens.ts';
 import { createHubApp } from '../web/app.ts';
 import { keepAct } from './acts.ts';
-import { parseEvent, SPROUT_API, SPROUT_MODELS_API, SPROUT_PAGE, type ConversationEvent, type ConversationSummary, type SproutModel } from './contract.ts';
+import { ATTACHMENT_MAX_BYTES, parseEvent, SPROUT_API, SPROUT_MODELS_API, SPROUT_PAGE, type ConversationEvent, type ConversationSummary, type SproutModel } from './contract.ts';
 import { PAGE_HEADER } from '../web/app-paths.ts';
 import type { Control, SproutEngine } from './engine.ts';
 import { append, CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './store.ts';
@@ -330,6 +330,20 @@ describe("Sprout's routes", () => {
     expect(queued).toMatchObject({ kind: 'queued', text: '', attachments: [kept.body] });
     expect((await h.call(ANA, `${SPROUT_API}/${c.id}`, 'DELETE')).status).toBe(200);
     expect(await h.t.ctx.blob.list(`sprout/${c.id}/`)).toEqual([]);
+    await h.t.ctx.db.close();
+  });
+
+  test('a conversation reads whole as Markdown for its owner alone, and one too long for a text file is refused', async () => {
+    const h = await hub();
+    const c = await h.open(ANA);
+    await append(h.t.ctx.db, c.id, [{ kind: 'sent', id: 'm1', text: 'What does the shop charge?' }, { kind: 'text', turn: 't1', block: 0, delta: 'Four coins.' }]);
+    const url = `${SPROUT_API}/${c.id}/transcript`;
+    const read = await h.app.request(url, { headers: { ...ANA, origin: h.origin } });
+    expect([read.status, read.headers.get('content-type')]).toEqual([200, 'text/markdown; charset=utf-8']);
+    expect(await read.text()).toContain('## You\n\nWhat does the shop charge?\n\n## Sprout\n\nFour coins.\n');
+    expect((await h.app.request(url, { headers: { ...BEN, origin: h.origin } })).status).toBe(404);
+    await append(h.t.ctx.db, c.id, [{ kind: 'text', turn: 't1', block: 0, delta: 'x'.repeat(ATTACHMENT_MAX_BYTES.text) }]);
+    expect((await h.app.request(url, { headers: { ...ANA, origin: h.origin } })).status).toBe(413);
     await h.t.ctx.db.close();
   });
 

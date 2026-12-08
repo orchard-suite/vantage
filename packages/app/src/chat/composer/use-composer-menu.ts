@@ -6,6 +6,7 @@
  * the draft in the word's place, or runs the command it names.
  */
 import { useId, useState } from 'react';
+import type { ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { composerSuggestionOptionId } from './command-menu.tsx';
 import { collapseExpandedComposerCursor, detectComposerTrigger, extendReplacementRangeForTrailingSpace, replaceTextRange, type ComposerTrigger } from './composer-logic.ts';
@@ -25,6 +26,10 @@ export interface ComposerMenuInput {
   readonly sideChatDisabledReason: string | null;
   readonly onModel: () => void;
   readonly onFreshSession: () => void;
+  /** The conversation the box is in, which the menu never offers as context. */
+  readonly conversationId: string | null;
+  /** Adds a picked conversation to the message as context. */
+  readonly onConversation: (conversation: ConversationSummary) => void;
 }
 
 const searchKeyOf = (trigger: ComposerTrigger | null): string | null => (trigger ? `${trigger.kind}:${trigger.query}` : null);
@@ -33,7 +38,7 @@ export function useComposerMenu(input: ComposerMenuInput) {
   const listId = useId();
   const triggers = useComposerTriggerState(() => null);
   const trigger = input.disabled ? null : triggers.trigger;
-  const { items, isLoading } = useComposerMenuItems({ trigger, modelAvailable: input.modelAvailable, freshSessionAvailable: input.freshSessionAvailable, sideChatDisabledReason: input.sideChatDisabledReason });
+  const { items, isLoading } = useComposerMenuItems({ trigger, modelAvailable: input.modelAvailable, freshSessionAvailable: input.freshSessionAvailable, sideChatDisabledReason: input.sideChatDisabledReason, conversationId: input.conversationId });
   const [highlighted, setHighlighted] = useState<{ readonly id: string | null; readonly searchKey: string | null }>({ id: null, searchKey: null });
   const searchKey = searchKeyOf(trigger);
   const activeItemId = resolveComposerMenuActiveItemId({ items, highlightedItemId: highlighted.id, currentSearchKey: searchKey, highlightedSearchKey: highlighted.searchKey });
@@ -56,6 +61,11 @@ export function useComposerMenu(input: ComposerMenuInput) {
   const select = useStableCallback((item: ComposerCommandItem): void => {
     if (!trigger) return;
     if (item.type === 'mention') return replace(trigger, `${mentionSource(item.address)} `);
+    if (item.type === 'conversation') {
+      replace(trigger, '', false);
+      input.onConversation(item.conversation);
+      return;
+    }
     if (item.command === 'model') {
       replace(trigger, '', false);
       input.onModel();

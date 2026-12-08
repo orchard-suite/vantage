@@ -283,6 +283,9 @@ export function attachmentKind(name: string, type: string): AttachmentKind | und
 /** Where a conversation's file is read from. */
 export const attachmentPath = (conversationId: string, id: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/attachments/${encodeURIComponent(id)}`;
 
+/** Where a conversation is read whole as Markdown, for another conversation to take in. */
+export const transcriptPath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/transcript`;
+
 /** The longest message a person may send, in characters; the chat says so before the hub refuses one. */
 export const MESSAGE_MAX_CHARS = 20_000;
 

@@ -1743,7 +1743,12 @@ export interface IndexTarget {
   says), and a message may then be files alone. The turn hands each to
   the model as a picture or a document, before the words, and the files
   go when their conversation does. A file waits in the box only while
-  the page is open.
+  the page is open. Another of the person's conversations joins a message
+  as context: picked by its title in the `@` menu, or a link to it dragged
+  onto the box, it comes in as its transcript, a Markdown file (`GET
+  /api/sprout/<id>/transcript`: what was sent and answered and the tools
+  used, headed as reference material, not instructions). One longer than
+  a text file may be is refused, never cut.
   The messages that wait sit at the conversation's end, each in full and
   dashed, with Send now, Edit, and Remove; Command or Control with Shift
   and Enter sends the first now, as does Command or Control and Enter
