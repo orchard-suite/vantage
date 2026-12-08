@@ -48,6 +48,7 @@ import { useRedirectToComposer } from '../composer/use-redirect-to-composer.ts';
 import { useFocusComposerOnThreadOpen } from '../composer/use-focus-on-open.ts';
 import { useComposerFocus } from '../composer/use-composer-focus.ts';
 import { ComposerSurface } from '../composer/surface.tsx';
+import { useComposerShortcuts } from '../composer/shortcuts.ts';
 
 /** What the chat asks of the hub about a conversation. */
 export interface ChatApi {
@@ -138,6 +139,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   const overlay = useRef<HTMLDivElement>(null);
   const box = useRef<ChatComposerHandle>(null);
   useRedirectToComposer(box, true);
+  useComposerShortcuts(box, true);
   const queueControl = useRef<QueuedRunsControlHandle>(null);
   const deleteAskedFrom = useRef<HTMLElement | null>(null);
   // The page keys of the message box move the conversation.

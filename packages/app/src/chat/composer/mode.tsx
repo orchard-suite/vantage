@@ -28,7 +28,7 @@ export function ConversationModeToggle({ mode, disabled, onChange }: { readonly 
   const { icon: Glyph } = conversationModeConfig.plan;
   return (
     <SharedTooltipTrigger
-      render={<Button size="xs" variant={plan ? 'secondary' : 'ghost-muted'} aria-pressed={plan} disabled={disabled} onClick={() => onChange(nextConversationMode(mode))} />}
+      render={<Button size="xs" variant={plan ? 'secondary' : 'ghost-muted'} aria-pressed={plan} disabled={disabled} data-composer-shortcut="composer.mode" onClick={() => onChange(nextConversationMode(mode))} />}
       label={plan ? `${conversationModeConfig.plan.description} Click to act without a plan.` : `${conversationModeConfig.default.description} Click to plan first.`}
     >
       <Glyph />

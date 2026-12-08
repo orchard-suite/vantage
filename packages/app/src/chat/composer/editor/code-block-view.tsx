@@ -1,4 +1,5 @@
 // upstream: t3code apps/web/src/components/chat/ComposerCodeBlockNodeView.tsx@5860bfcc94085d5f1496f85ad251960f8606aa6e
+// upstream: t3code composer.code-blocks@5860bfcc94085d5f1496f85ad251960f8606aa6e
 /** A code block in the message box, framed as the transcript frames one, with its language picker in the header. */
 import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
 import { MarkdownCodeBlockFrame } from '../../markdown/code-block.tsx';
