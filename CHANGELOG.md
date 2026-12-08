@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.48.0](https://github.com/orchard-suite/vantage/compare/v5.47.2...v5.48.0) (2026-12-08)
+
+### Features
+
+* **vantage:** building means someone is on it ([47b2e3c](https://github.com/orchard-suite/vantage/commit/47b2e3cc901cf213d0297c0eb97b5672045e8bb6))
+
+### Bug Fixes
+
+* **vantage:** stop hook names each item once ([cd742e5](https://github.com/orchard-suite/vantage/commit/cd742e5401f1543f72a4f591907dec3b059465f2))
+
 ## [5.47.2](https://github.com/orchard-suite/vantage/compare/v5.47.1...v5.47.2) (2026-12-08)
 
 ### Bug Fixes
