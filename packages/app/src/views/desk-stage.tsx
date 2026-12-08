@@ -261,7 +261,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
           </button>
         ))}
         {'end' in s ? <AskButton about={{ item: r.key }} /> : null}
-        {snooze ? <SnoozeMenu item={r.key} choices={snooze} onDone={(until) => onDone({ text: `Snoozed: off your Desk until ${until}.`, key: r.key, ...(r.keyHref ? { keyHref: r.keyHref } : {}) })} /> : null}
+        {snooze ? <SnoozeMenu item={r.key} choices={snooze} onDone={(until) => onDone({ text: `Snoozed: off your Desk until ${until.charAt(0).toLowerCase()}${until.slice(1)}.`, key: r.key, ...(r.keyHref ? { keyHref: r.keyHref } : {}) })} /> : null}
         <a className="btn" href={r.href}>
           <Icon name="out" size={14} />
           <span className="lbl">{openWord(r)}</span>
