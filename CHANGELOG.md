@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.59.2](https://github.com/orchard-suite/vantage/compare/v5.59.1...v5.59.2) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** typing an answer no longer kills the page ([90ab1f1](https://github.com/orchard-suite/vantage/commit/90ab1f1dc20384e30a14622fdc7322d9af92c3f8))
+
 ## [5.59.1](https://github.com/orchard-suite/vantage/compare/v5.59.0...v5.59.1) (2026-12-08)
 
 ### Bug Fixes
