@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.60.4](https://github.com/orchard-suite/vantage/compare/v5.60.3...v5.60.4) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** insights fold by detector on desk ([126ce84](https://github.com/orchard-suite/vantage/commit/126ce84b1b90d1e713aafb8774adc0f196b4b90b))
+
 ## [5.60.3](https://github.com/orchard-suite/vantage/compare/v5.60.2...v5.60.3) (2026-12-08)
 
 ### Bug Fixes
