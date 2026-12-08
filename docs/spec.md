@@ -3142,7 +3142,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   claim it holds ends as `stopped`), or resumes one a person stopped while
   it still beats (its fence lifts and it may claim those items again),
   through `POST /api/v1/runs/<run>/steer|stop|resume`; the run hears each
-  on its next beat, once. `/agents` lists every agent the reader may see
+  on its next beat, once. An agent steers one too, with a note on the
+  item addressed to the run (`to: run`, the run whose claim holds it, or a
+  run by its id): the run hears a note addressed to it whoever wrote it,
+  and never its own. `/agents` lists every agent the reader may see
   (theirs, those whose runs they can read, every one for an admin) with
   what it holds, how it stands, and this month's spend; `/agents/<agent>`
   shows its runs, its spend by day, and its standing delegations. A
@@ -3337,7 +3340,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   reader the templates offered on its kind whose agent reaches its
   workspace and that the catalog lets the reader see (`lets-in` with the
   entity), so a template held for vetting reaches its vetting audience
-  alone (ORY-2005). Its owner hands the item to one from the item page, which delegates it
+  alone (ORY-2005). Its owner hands the item to one from the item page,
+  or an agent acting as them reads the offer (`<KEY>#templates`) and
+  delegates the item to a template by its name. Either delegates it
   to the template's agent: the routines on that delegation fire and the
   event goes onto the broker. The hub starts no sandbox and calls no
   runtime.
@@ -4134,7 +4139,11 @@ Required additions, in order:
   from its config), `vantage-work` (take an item from the queue,
   claim it, ask a person when stuck, and finish the run), `vantage-program`
   (run a program for its owner from `program/<scope>#since`: triage,
-  insights, replans by proposal, risks, and status drafts), and `roadmap`
+  insights, replans by proposal, risks, and status drafts), `orchestrate`
+  (a person's chief of staff for one program, VAN-5041: it keeps the
+  roadmap from what they say, hands out the next single goal and lets
+  the hub build the hand-out, reads the runs at work, and steers one
+  with a note addressed to it), and `roadmap`
   (plan a roadmap at its level and the ones above and below it, reading
   the estate's rules from its config).
 - Eval cases per skill under `evals/`, each against a stand-in hub, and

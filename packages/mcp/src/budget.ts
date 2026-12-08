@@ -30,8 +30,8 @@ export const BUDGET = {
     instructions: 1_500,
     /** The first paragraph of the instructions. Codex asks that the first 512 characters stand alone. */
     instructionsLead: 512,
-    /** The descriptions of every skill the plugin ships. Measured 1,962. */
-    skillDescriptions: 2_000,
+    /** The descriptions of every skill the plugin ships. Measured 2,197 with eleven skills. */
+    skillDescriptions: 2_250,
     /** The one line the session hook prints in a mapped repository: how many lines bind it, the copy's path, and the held check (VAN-5007). */
     sessionLine: 400,
   },
