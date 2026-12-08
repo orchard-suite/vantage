@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.56.0](https://github.com/orchard-suite/vantage/compare/v5.55.3...v5.56.0) (2026-12-08)
+
+### Features
+
+* **vantage:** items carry a start day and a due day ([294cf15](https://github.com/orchard-suite/vantage/commit/294cf15f362c1090f86301db282c026e4f16d7e6))
+
 ## [5.55.3](https://github.com/orchard-suite/vantage/compare/v5.55.2...v5.55.3) (2026-12-08)
 
 ### Bug Fixes
