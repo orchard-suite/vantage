@@ -169,8 +169,6 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
       await tx.query('insert into documents (id, org_id, workspace_id, name, slug, created_by) values ($1, $2, $3, $4, $5, $6)', [id, input.orgId, input.workspaceId, name, slug, input.authorUserId]);
       doc = (await maybe<DocumentRow>(tx, 'select * from documents where id = $1', [id]))!;
       log.info('save.document.created', { documentId: id, slug });
-      // A document a job's run makes shows on its person's Desk (VAN-5022).
-      if (input.writer) await recordAct(ctx, tx, input.writer, { kind: 'made', title: name, thing: `document:${id}`, workspaceId: input.workspaceId });
     }
     const hash = await sha256(JSON.stringify(attachments.length ? { yaml, imports, attachments: attachments.map((a) => [a.path, a.hash]) } : { yaml, imports }));
     if (head && head.hash === hash && JSON.stringify(input.pins ?? head.pins) === JSON.stringify(head.pins)) {
@@ -178,6 +176,8 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
       return { status: 'unchanged', document: doc, version: head, moved: await movedCitationsOf(tx, doc.id), broken: [], stranded: [] } satisfies SaveResult;
     }
     const id = randomId();
+    // A document a job's run makes or writes shows in its delivery on its person's Desk, once per run (VAN-5022, VAN-5040).
+    if (input.writer) await recordAct(ctx, tx, input.writer, { kind: 'made', title: doc.name, thing: `document:${doc.id}`, workspaceId: doc.workspace_id });
     await tx.query('insert into versions (id, org_id, document_id, hash, yaml, imports, pins, attachments, author_user_id, surface, message, parent_id, conversation_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)', [
       id,
       input.orgId,

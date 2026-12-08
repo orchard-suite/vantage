@@ -978,7 +978,8 @@ export interface IndexTarget {
   above the queue reaches each part in one tap.
 - A job run's delivery (VAN-5040) is read, never stored: one function
   (`packages/hub/src/desk/delivery.ts`) folds the run's item events
-  (notes, measures, moves, files, items filed), the pages it made, its
+  (notes, measures, moves, files, items filed), the pages it made or
+  wrote (one act per page per run), its
   moves and ticks, and its report into things one tap away and plain
   words ("2 notes, a measure"). Delivered lists each run's delivery
   newest first, grouped by day, each a fold; a kind with more than three
