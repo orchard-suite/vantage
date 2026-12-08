@@ -151,7 +151,8 @@
   nested bullet is a detail of it. A criterion is met when someone ticks
   it with one piece of evidence: `{"item": "SW-12", "tick": {"criterion":
   2, "commit": "shop@4f2a9c1"}}`, or `check` (the check that showed it, a
-  name or a link), or `note` (how it was met). `criterion` is its place
+  name or a link), `note` (how it was met), or `picture` (a picture of it
+  attached to the item, by its file name). `criterion` is its place
   in the list or its words; `open: true` takes a tick back, with a note
   that says why. Over HTTP it is `POST /items/SW-12/ticks`. A tick names
   the line's words, so a reworded line is open again until it is ticked
@@ -161,12 +162,17 @@
   its check. Tick each as you meet it. A pass with one still open (a
   check's pass, or a move into done that is not proof's) needs a note
   that says why, and the history keeps which were open. The item's page
-  and the Desk's check show each criterion with what met it; a person who
-  writes the workspace ticks or opens one on the page.
+  and the Desk's check show each criterion with what met it, a picture
+  beside its line, and the Desk's shipped work shows each line with its
+  evidence; a person who writes the workspace ticks or opens one on the
+  page.
 - A line says how it is met (VAN-3128). A line with no mark is met by a
   commit: the change itself shows it. A line that starts `(live)` is met
   by a check against a running system: run the check yourself and tick
-  it with `check`. A line that starts `(person)` is met only by a person:
+  it with `check`. A line that starts `(picture)` is met only by a
+  picture of it (VAN-3135): take the picture, attach it, and tick the
+  line with `picture` in the same call; any other evidence is refused,
+  and the check waits until it has one (guide#pictures-as-proof). A line that starts `(person)` is met only by a person:
   the owner, or the one it names (`(person: ada@example.com)`); an agent's
   tick of it is refused. Mark a line `(person)` only when no check can
   show it, such as a judgment or a sign-off; each one waits on a person's

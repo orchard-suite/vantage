@@ -1,7 +1,8 @@
 /**
  * An item's criteria (VAN-0007): the bullets under its body's `## Done
  * when`, read from the text, never kept apart from it. A criterion is met
- * when an event ticked it with its evidence: a commit, a check, or a note.
+ * when an event ticked it with its evidence: a commit, a check, a note,
+ * or a picture attached to the item.
  * A tick names the criterion's words, so a line that is reworded reads as
  * open again until someone ticks it as it says now.
  */
@@ -13,10 +14,8 @@ export const CRITERIA_MAX = 50;
 /** The longest evidence a tick keeps: a commit, a check's name or link, or a short note. */
 export const EVIDENCE_MAX = 400;
 
-/** What met a criterion: the commit that did it, the check that showed it, or a note that says how. */
-export type TickEvidence = { readonly commit: string } | { readonly check: string } | { readonly note: string };
-
-export const EVIDENCE_KINDS = ['commit', 'check', 'note'] as const;
+/** What met a criterion: the commit that did it, the check that showed it, a note that says how, or a picture of it: a file attached to the item, by id, with its name (VAN-3135). */
+export type TickEvidence = { readonly commit: string } | { readonly check: string } | { readonly note: string } | { readonly picture: string; readonly name: string };
 
 /** A criterion someone ticked: its words when they did, what met it, and when; and the run whose end ticked it, when one did. */
 export interface Tick {
@@ -40,16 +39,21 @@ export const criterionText = (line: string): string => line.replace(/^\[[ xX]\]\
  * How a line is met (VAN-3128): a line with no mark by a commit; one that
  * starts `(live)` by a check against a running system; one that starts
  * `(person)` only by a person's tick, the one it names (`(person:
- * ada@example.com)`) or else the item's owner.
+ * ada@example.com)`) or else the item's owner; one that starts
+ * `(picture)` only by a picture of it attached to the item (VAN-3135).
  */
-export type LineHow = { readonly how: 'code' } | { readonly how: 'live' } | { readonly how: 'person'; readonly who?: string };
+export type LineHow = { readonly how: 'code' } | { readonly how: 'live' } | { readonly how: 'picture' } | { readonly how: 'person'; readonly who?: string };
 
 export function lineHow(text: string): LineHow {
-  const m = /^\((live|person)(?::\s*([^)\s]+))?\)/i.exec(text);
+  const m = /^\((live|picture|person)(?::\s*([^)\s]+))?\)/i.exec(text);
   if (!m) return { how: 'code' };
-  if (m[1]!.toLowerCase() === 'live') return { how: 'live' };
+  const how = m[1]!.toLowerCase();
+  if (how === 'live' || how === 'picture') return { how };
   return m[2] ? { how: 'person', who: m[2].toLowerCase() } : { how: 'person' };
 }
+
+/** Whether a tick proves its line: a picture line only by a picture. */
+export const proves = (text: string, tick: Tick): boolean => lineHow(text).how !== 'picture' || 'picture' in tick.evidence;
 
 /** Whether every line of a Done when is met: a list with at least one line, each ticked. */
 export const allMet = (list: readonly Criterion[]): boolean => list.length > 0 && list.every((c) => c.tick);
@@ -107,18 +111,24 @@ export function withCriterion(body: string, text: string): string {
   return [...lines.slice(0, at), ...blank, `- ${text}`, ...lines.slice(at)].join('\n');
 }
 
-/** Each criterion of a body, with the tick that met it when one did. */
+/** Each criterion of a body, with the tick that met it when one did; a tick that does not prove its line (a picture line with no picture) leaves it open. */
 export function criteriaOf(body: string, ticks: readonly Tick[]): Criterion[] {
   const met = new Map(ticks.map((t) => [t.text, t]));
-  return criteriaLines(body).map((text, i) => ({ n: i + 1, text, tick: met.get(text) ?? null }));
+  return criteriaLines(body).map((text, i) => {
+    const t = met.get(text);
+    return { n: i + 1, text, tick: t && proves(text, t) ? t : null };
+  });
 }
 
 /** The criteria not met yet, each as `n. words`, the way a pass names them. */
 export const openCriteria = (body: string, ticks: readonly Tick[]): string[] => criteriaOf(body, ticks).filter((c) => !c.tick).map((c) => `${c.n}. ${c.text}`);
 
+/** Where a picture a tick names is read: the item's file. */
+export const pictureSrc = (key: string, e: TickEvidence): string | undefined => ('picture' in e ? `/api/v1/items/${encodeURIComponent(key)}/files/${encodeURIComponent(e.picture)}` : undefined);
+
 /** The evidence as a line says it. */
 export function evidenceText(e: TickEvidence): string {
-  return 'commit' in e ? `commit ${e.commit}` : 'check' in e ? `check ${e.check}` : `note: ${e.note}`;
+  return 'commit' in e ? `commit ${e.commit}` : 'check' in e ? `check ${e.check}` : 'picture' in e ? `picture ${e.name}` : `note: ${e.note}`;
 }
 
 /** The fold of a tick or a reopen: one tick for each criterion's words, the newest. */

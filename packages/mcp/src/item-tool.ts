@@ -104,6 +104,7 @@ const action = {
       commit: z.string().optional().describe('Evidence: the SHA, or repository@sha, that met it'),
       check: z.string().optional().describe('Evidence: the check that showed it, a name or a link'),
       note: z.string().optional().describe('Evidence: how it was met; with open, why it is open again'),
+      picture: z.string().optional().describe('Evidence: a picture of it attached to the item, by its file name; attach it in an action before this one, in the same call. A (picture) line takes only this'),
       open: z.boolean().optional().describe('true takes the tick back'),
     })
     .strict()

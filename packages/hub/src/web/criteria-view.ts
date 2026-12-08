@@ -11,6 +11,8 @@ export const CRITERIA_CSS = `
 .crit.met .crit-mark{border-color:var(--ok-line);background:var(--ok-bg)}
 .crit-t{flex:1 1 260px;min-width:0}
 .crit-ev{color:var(--muted);font-size:var(--fs-s);overflow-wrap:anywhere}
+.crit-pic{flex-basis:100%;display:block;max-width:min(480px,100%)}
+.crit-pic img{display:block;max-width:100%;max-height:320px;border:1px solid var(--line);border-radius:var(--r-s)}
 .crit-tick{flex-basis:100%}
 .crit-tick summary{cursor:pointer;color:var(--muted);font-size:var(--fs-s)}
 .work-tick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}

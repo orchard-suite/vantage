@@ -16,7 +16,13 @@ import { spanText } from '../tracking/dates.ts';
 import { rollupText } from '../tracking/milestone.ts';
 import { dueText } from '../tracking/due.ts';
 import { moneyLine } from '../money/outcome.ts';
-import { evidenceText } from '../tracking/criteria.ts';
+import { evidenceText, pictureSrc, type TickEvidence } from '../tracking/criteria.ts';
+
+/** A tick's picture, to draw beside its line. */
+const pictureOf = (key: string, e: TickEvidence): { picture?: { src: string; name: string } } => {
+  const src = pictureSrc(key, e);
+  return src && 'name' in e ? { picture: { src, name: e.name } } : {};
+};
 import { dayOf, dayText, whenText } from '../day.ts';
 import type { LinkGroup } from '../tracking/related.ts';
 import type { StaleCard } from '../tracking/footing-read.ts';
@@ -124,7 +130,7 @@ export interface ItemModel {
   readonly proposal?: { readonly view: ProposalView; readonly open: boolean };
   readonly body?: { readonly kind: 'insight'; readonly lead?: Prose; readonly rest?: Prose; readonly acts?: InsightActs } | { readonly kind: 'work'; readonly prose?: Prose };
   readonly goal?: GoalModel;
-  readonly criteria?: { readonly words: string; readonly rows: readonly { readonly n: number; readonly text: string; readonly met?: string }[] };
+  readonly criteria?: { readonly words: string; readonly rows: readonly { readonly n: number; readonly text: string; readonly met?: string; readonly picture?: { readonly src: string; readonly name: string } }[] };
   readonly parts?: { readonly total: number; readonly done: number; readonly rows: readonly { readonly key: string; readonly url: string; readonly title: string; readonly cls: Card['class']; readonly state: string; readonly owner: string; readonly when: string; readonly setsDate: boolean; readonly away?: string }[]; readonly more?: More; readonly hidden: number; readonly add?: string };
   /** Plan this: the batch that hands it to the owner's agents to chart. */
   readonly chart?: Readonly<Record<string, unknown>>;
@@ -287,7 +293,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
       ? { body: { kind: 'insight' as const, ...(m.insight.lead ? { lead: { html: keyedHtml(m.insight.lead, m.keys) } } : {}), ...(m.insight.rest ? { rest: { html: bodyHtml(`${c.key}-b`, m.insight.rest, m.keys) } } : {}), ...(m.insight.acts ? { acts: m.insight.acts } : {}) } }
       : c.hasBody ? { body: { kind: 'work' as const, ...(m.body.trim() ? { prose: { html: bodyHtml(`${c.key}-b`, m.body, m.keys) } } : {}) } } : {}),
     ...(goal ? { goal } : {}),
-    ...(c.criteria?.length ? { criteria: { words: c.criteria.every((x) => x.tick) ? `all ${c.criteria.length} met` : `${c.criteria.filter((x) => x.tick).length} of ${c.criteria.length} met`, rows: c.criteria.map((x) => ({ n: x.n, text: x.text, ...(x.tick ? { met: `${evidenceText(x.tick.evidence)}, ${dayOf(x.tick.at)}` } : {}) })) } } : {}),
+    ...(c.criteria?.length ? { criteria: { words: c.criteria.every((x) => x.tick) ? `all ${c.criteria.length} met` : `${c.criteria.filter((x) => x.tick).length} of ${c.criteria.length} met`, rows: c.criteria.map((x) => ({ n: x.n, text: x.text, ...(x.tick ? { met: `${evidenceText(x.tick.evidence)}, ${dayOf(x.tick.at)}`, ...pictureOf(c.key, x.tick.evidence) } : {}) })) } } : {}),
     ...(partsTotal || partsHidden || add
       ? {
           parts: {

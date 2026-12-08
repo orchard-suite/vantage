@@ -1,0 +1,56 @@
+/** A line about a screen is proved by a picture (VAN-3135): a `(picture)` line takes only a picture attached to the item, and the check waits until it has one. */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { testApp, type TestApp } from '../testing.ts';
+import { findItem } from './access.ts';
+import { criteriaOf, evidenceText, lineHow, pictureSrc } from './criteria.ts';
+import { bodyOf } from './read.ts';
+import { tick } from './tick.ts';
+import { attach, move, put } from './write.ts';
+import { TEAM } from './footing-kit.ts';
+
+const opened: TestApp[] = [];
+afterEach(async () => {
+  for (const t of opened.splice(0)) await t.ctx.db.close();
+});
+
+const BODY = '## Done when\n\n- Prices answer from the cache.\n- (picture) The price board shows the cached price.\n';
+const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const refused = (run: Promise<unknown>): Promise<string> => run.then(() => 'landed', (e: Error) => e.message);
+
+async function building() {
+  const t = await testApp();
+  opened.push(t);
+  const owner = await t.bearer('author');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: owner.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
+  expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ yaml: TEAM }) })).status).toBe(201);
+  const p = owner.principal;
+  await put(t.ctx, p, { kind: 'TW', title: 'Cache the prices', owner: 'me', labels: { size: 'small' }, body: BODY }, 'p1');
+  for (const to of ['shaping', 'ready', 'building']) await move(t.ctx, p, 'TW-1', { to }, to);
+  return { t, p };
+}
+
+describe('a picture line', () => {
+  test('reads as one, and a tick of it by anything but a picture is refused, as is a picture never attached or a file that is no picture', async () => {
+    expect(lineHow('(picture) The board shows it.')).toEqual({ how: 'picture' });
+    const { t, p } = await building();
+    expect(await refused(tick(t.ctx, p, 'TW-1', { criterion: 2, check: 'I looked' }, 'k1'))).toContain('TW-1 criterion 2 is a picture line: tick it with a picture of it attached to the item (picture), never check I looked');
+    expect(await refused(tick(t.ctx, p, 'TW-1', { criterion: 2, picture: 'board.png' }, 'k2'))).toContain('TW-1 has no file board.png; attach the picture first, in the same call as the tick');
+    await attach(t.ctx, p, 'TW-1', { name: 'board.txt', contentType: 'text/plain', body: new TextEncoder().encode('a board') }, 'a1');
+    expect(await refused(tick(t.ctx, p, 'TW-1', { criterion: 2, picture: 'board.txt' }, 'k3'))).toContain('board.txt on TW-1 is text/plain, not a picture');
+  });
+
+  test('the check waits on it: the ask is refused naming it until a picture ticks it, the tick shows the picture beside its line, and then proof passes the check', async () => {
+    const { t, p } = await building();
+    await tick(t.ctx, p, 'TW-1', { criterion: 1, check: 'bun test cache.test.ts: 6 pass' }, 'k1');
+    expect(await refused(move(t.ctx, p, 'TW-1', { to: 'verifying', note: 'Built.' }, 'v1'))).toContain('2. (picture) The price board shows the cached price.');
+    await attach(t.ctx, p, 'TW-1', { name: 'board.png', contentType: 'image/png', body: PNG }, 'a1');
+    expect((await tick(t.ctx, p, 'TW-1', { criterion: 2, picture: 'board.png' }, 'k2')).line).toContain('TW-1 criterion 2 met (picture board.png)');
+    const f = await findItem(t.ctx, p, 'TW-1');
+    const line = criteriaOf(await bodyOf(t.ctx, f.item), f.item.ticks)[1]!;
+    expect(evidenceText(line.tick!.evidence)).toBe('picture board.png');
+    const file = (await t.ctx.db.query<{ id: string }>("select id from item_files where name = 'board.png'"))[0]!.id;
+    expect(pictureSrc('TW-1', line.tick!.evidence)).toBe(`/api/v1/items/TW-1/files/${file}`);
+    // Every line proved: the hub asks for the check, and proof passes it.
+    expect(f.item.state).toBe('shipping');
+  });
+});
