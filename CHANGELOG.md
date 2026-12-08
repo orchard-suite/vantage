@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.43.0](https://github.com/orchard-suite/vantage/compare/v5.42.0...v5.43.0) (2026-12-08)
+
+### Features
+
+* **vantage:** drag a hub link into the box ([6f2e062](https://github.com/orchard-suite/vantage/commit/6f2e06258f73e1fcc49a7b7c7c819218ad279acc))
+
+### Bug Fixes
+
+* **vantage:** desk holds only the reader's turn ([d1a9c15](https://github.com/orchard-suite/vantage/commit/d1a9c1519200fbf495e7e11d7088072ee1850fe6))
+
 ## [5.42.0](https://github.com/orchard-suite/vantage/compare/v5.41.0...v5.42.0) (2026-12-08)
 
 ### Features
