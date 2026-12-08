@@ -3,11 +3,13 @@
  * conversation's under it. The view reads which conversation is shown from
  * the address, so it moves at once and stays mounted between them; the
  * page's model says only what the hub knew of that conversation when asked.
+ * The person's conversations list beside it on a wide screen.
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { SPROUT_PAGE, type ConversationSummary } from '../../../hub/src/sprout/contract.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
+import { addressOf, ConversationList } from '../chat/list/conversation-list.tsx';
 import { useConversation } from '../chat/state/store.ts';
 import { ChatView } from '../chat/thread/chat-view.tsx';
 import { ToastProvider } from '../chat/ui/toast.tsx';
@@ -21,8 +23,6 @@ export function conversationAt(href: string): string | null {
   const id = path.slice(SPROUT_PAGE.length + 1);
   return id ? decodeURIComponent(id) : null;
 }
-
-const addressOf = (id: string): string => `${SPROUT_PAGE}/${encodeURIComponent(id)}`;
 
 export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
   const here = useHere();
@@ -41,7 +41,14 @@ export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
   return (
     <div className="fills">
       <ToastProvider>
-        <ChatView conversationId={id} summary={summary} configured={view.configured} onOpen={(made: ConversationSummary) => navigate(addressOf(made.id), { replace: true })} onNew={() => navigate(SPROUT_PAGE)} onFork={(made: ConversationSummary) => navigate(addressOf(made.id))} />
+        <div className="flex min-h-0 flex-1">
+          <aside className="hidden w-64 shrink-0 md:flex">
+            <ConversationList openId={id} onOpen={(open) => navigate(open ? addressOf(open) : SPROUT_PAGE)} onNew={() => navigate(SPROUT_PAGE)} />
+          </aside>
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <ChatView conversationId={id} summary={summary} configured={view.configured} onOpen={(made: ConversationSummary) => navigate(addressOf(made.id), { replace: true })} onNew={() => navigate(SPROUT_PAGE)} onFork={(made: ConversationSummary) => navigate(addressOf(made.id))} />
+          </div>
+        </div>
       </ToastProvider>
     </div>
   );

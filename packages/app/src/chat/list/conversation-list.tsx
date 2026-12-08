@@ -1,0 +1,320 @@
+// upstream: t3code sidebar.list@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
+/**
+ * The person's conversations beside the chat, as T3 Code lists threads:
+ * a search across titles and what was said, an unsent draft, the pinned in
+ * the order the person placed them, the rest, then the snoozed and settled
+ * shelves. Rows select with Cmd and Shift, drag to a new place, and open a
+ * menu on a right click. An act that takes a row away offers to undo it.
+ */
+import { useQuery } from '@tanstack/react-query';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState, type DragEvent, type MouseEvent } from 'react';
+import { SPROUT_PAGE, type ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
+import { searchConversations } from '../state/api.ts';
+import { Button } from '../ui/button.tsx';
+import { cn } from '../ui/cn.ts';
+import { ChevronDownIcon, ChevronRightIcon, SearchIcon, SquarePenIcon } from '../ui/icons.tsx';
+import { Input } from '../ui/input.tsx';
+import { SharedTooltipProvider, SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
+import { planAct } from './acts.ts';
+import { DraftBlock, useDraftKeys } from './draft-block.tsx';
+import { dropChanges, insertAt, planDrop, type DropSection } from './drag.ts';
+import { DeleteDialog, ListMenu, type MenuTarget } from './list-menu.tsx';
+import { ListRow, type RowAct } from './list-row.tsx';
+import { adjacentAfterRemoval, deriveShelves, partitionList, SETTLED_INITIAL_COUNT, SETTLED_PAGE_COUNT, type ListSection } from './sections.ts';
+import { searchList } from './search.ts';
+import { selection, useSelection } from './selection.ts';
+import { CustomSnoozeDialog } from './snooze-menu.tsx';
+import { UndoNotice } from './undo-notice.tsx';
+import { undoStore, useConversationList, useListActions } from './use-list.ts';
+import { useListClock, useVisitTracking } from './use-list-clock.ts';
+
+const DRAG_TYPE = 'application/x-sprout-conversation';
+/** A search of what was said starts at this many letters. */
+const CONTENT_SEARCH_MIN = 2;
+
+export const addressOf = (id: string): string => `${SPROUT_PAGE}/${encodeURIComponent(id)}`;
+
+export interface ConversationListProps {
+  /** The conversation on screen; none on the new chat. */
+  readonly openId: string | null;
+  readonly onOpen: (id: string | null) => void;
+  readonly onNew: () => void;
+}
+
+interface Placed {
+  readonly conversation: ConversationSummary;
+  readonly section: ListSection;
+}
+
+function SectionHeader({ label, count, open, onToggle }: { readonly label: string; readonly count?: number; readonly open?: boolean; readonly onToggle?: () => void }) {
+  const inner = (
+    <>
+      {onToggle ? open ? <ChevronDownIcon className="size-3" /> : <ChevronRightIcon className="size-3" /> : null}
+      <span>{label}</span>
+      {count !== undefined ? <span className="text-faint tabular-nums">{count}</span> : null}
+    </>
+  );
+  return onToggle ? (
+    <button type="button" aria-expanded={open} className="mx-1 mt-2 flex cursor-pointer items-center gap-1 rounded-xs border-0 bg-transparent px-2 py-1 font-sans text-muted text-xs hover:text-ink" onClick={onToggle}>
+      {inner}
+    </button>
+  ) : (
+    <div className="mx-1 mt-2 flex items-center gap-1 px-2 py-1 text-muted text-xs">{inner}</div>
+  );
+}
+
+export function ConversationList({ openId, onOpen, onNew }: ConversationListProps) {
+  const { conversations, loading } = useConversationList();
+  const actions = useListActions();
+  const { selected } = useSelection();
+  const drafts = useDraftKeys();
+  const [query, setQuery] = useState('');
+  const deferred = useDeferredValue(query.trim());
+  const [snoozedOpen, setSnoozedOpen] = useState(false);
+  const [settledOpen, setSettledOpen] = useState(false);
+  const [settledLimit, setSettledLimit] = useState(SETTLED_INITIAL_COUNT);
+  const [menu, setMenu] = useState<MenuTarget | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [doomed, setDoomed] = useState<readonly ConversationSummary[]>([]);
+  const [snoozing, setSnoozing] = useState<readonly string[]>([]);
+  const [dropAt, setDropAt] = useState<DropSection | null>(null);
+
+  const now = useListClock(conversations);
+  const list = useMemo(() => partitionList(conversations, now), [conversations, now]);
+  const shelves = deriveShelves({ snoozed: list.snoozed, settled: list.settled, snoozedExpanded: snoozedOpen, settledExpanded: settledOpen, shown: openId, settledLimit });
+  const byId = useMemo(() => new Map(conversations.map((c) => [c.id, c])), [conversations]);
+  const sectionById = useMemo(() => {
+    const at = new Map<string, ListSection>();
+    for (const s of ['pinned', 'active', 'snoozed', 'settled'] as const) for (const c of list[s]) at.set(c.id, s);
+    return at;
+  }, [list]);
+  useVisitTracking(openId ? byId.get(openId) : undefined);
+
+  const searching = deferred.length > 0;
+  const content = useQuery({
+    queryKey: ['sprout', 'search', deferred],
+    queryFn: ({ signal }) => searchConversations(deferred, signal),
+    enabled: deferred.length >= CONTENT_SEARCH_MIN,
+    staleTime: 10_000,
+  });
+  const matches = useMemo(() => new Map((content.data?.matches ?? []).map((m) => [m.id, m])), [content.data]);
+  const found = useMemo(() => (searching ? searchList(list.ordered, deferred, [...matches.keys()]) : null), [searching, list.ordered, deferred, matches]);
+
+  // Conversations that left the list leave the selection too.
+  useEffect(() => {
+    const gone = [...selected].filter((id) => !byId.has(id));
+    if (gone.length > 0) selection.remove(gone);
+  }, [byId, selected]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && selection.hasSelection()) selection.clear();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const targetsOf = useCallback((id: string): readonly string[] => (selected.has(id) ? [...selected] : [id]), [selected]);
+
+  const act = useCallback(
+    (ids: readonly string[], a: RowAct) => {
+      if (a.kind === 'delete') return setDoomed(ids.flatMap((id) => byId.get(id) ?? []));
+      if (a.kind === 'custom-snooze') return setSnoozing(ids);
+      const plan = planAct(a);
+      if (!plan) return;
+      if (a.kind !== 'rename' && a.kind !== 'seen') selection.clear();
+      void actions.change(
+        ids.map((id) => ({ id, change: plan.change })),
+        plan.undo,
+      );
+    },
+    [actions, byId],
+  );
+  const onRowAct = useCallback((id: string, a: RowAct) => act(a.kind === 'rename' || a.kind === 'seen' ? [id] : targetsOf(id), a), [act, targetsOf]);
+
+  const remove = () => {
+    const ids = doomed.map((c) => c.id);
+    setDoomed([]);
+    selection.clear();
+    const next = adjacentAfterRemoval(list.ordered, new Set(ids), openId);
+    if (next !== openId) onOpen(next);
+    void actions.remove(ids);
+  };
+
+  const onRowOpen = useCallback(
+    (id: string, e: MouseEvent) => {
+      if (e.metaKey || e.ctrlKey) {
+        e.preventDefault();
+        selection.toggle(id, openId);
+      } else if (e.shiftKey) {
+        e.preventDefault();
+        selection.rangeSelectTo(
+          id,
+          list.ordered.map((c) => c.id),
+          openId,
+        );
+      } else if (e.button === 0 && !e.altKey) {
+        e.preventDefault();
+        selection.clear();
+        onOpen(id);
+      }
+    },
+    [list.ordered, onOpen, openId],
+  );
+
+  const onMenu = useCallback((id: string, x: number, y: number) => setMenu({ x, y, targets: targetsOf(id).flatMap((t) => (byId.has(t) ? [{ conversation: byId.get(t)!, section: sectionById.get(t) ?? 'active' }] : [])) }), [byId, sectionById, targetsOf]);
+  const onDragStart = useCallback((id: string, e: DragEvent) => {
+    e.dataTransfer.setData(DRAG_TYPE, id);
+    e.dataTransfer.effectAllowed = 'move';
+  }, []);
+
+  const drop = (to: DropSection, rows: readonly ConversationSummary[]) => (e: DragEvent) => {
+    setDropAt(null);
+    const moved = e.dataTransfer.getData(DRAG_TYPE);
+    const from = sectionById.get(moved);
+    if (!moved || !from) return;
+    e.preventDefault();
+    const over = (e.target as Element).closest('[data-conversation]');
+    const overId = over?.getAttribute('data-conversation');
+    const ids = rows.map((c) => c.id).filter((id) => id !== moved);
+    let index = ids.length;
+    if (over && overId) {
+      const box = over.getBoundingClientRect();
+      index = ids.indexOf(overId) + (e.clientY > box.top + box.height / 2 ? 1 : 0);
+    }
+    const keys = (rs: readonly ConversationSummary[], key: (c: ConversationSummary) => string | undefined) => new Map(rs.map((c) => [c.id, key(c)]));
+    const plan = planDrop({
+      moved,
+      from,
+      to,
+      order: insertAt(ids, moved, index),
+      pinnedOrder: list.pinned.map((c) => c.id),
+      pinnedKeys: keys(list.pinned, (c) => c.pinKey),
+      activeOrder: list.active.map((c) => c.id),
+      activeKeys: keys(list.active, (c) => c.activeKey),
+    });
+    const changes = dropChanges(plan, moved);
+    if (plan.kind === 'settle') void actions.change(changes, planAct({ kind: 'settle' })?.undo);
+    else void actions.change(changes);
+  };
+  const dropZone = (to: DropSection, rows: readonly ConversationSummary[]) => ({
+    onDragOver: (e: DragEvent) => {
+      if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      if (dropAt !== to) setDropAt(to);
+    },
+    onDragLeave: (e: DragEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropAt(null);
+    },
+    onDrop: drop(to, rows),
+    'data-drop': dropAt === to || undefined,
+  });
+
+  const row = (c: ConversationSummary, section: ListSection) => (
+    <ListRow
+      key={c.id}
+      conversation={c}
+      section={section}
+      open={c.id === openId}
+      selected={selected.has(c.id)}
+      query={deferred}
+      match={found ? matches.get(c.id) : undefined}
+      from={c.forkedFrom ? byId.get(c.forkedFrom)?.title : undefined}
+      hasDraft={drafts.has(c.id)}
+      now={now}
+      href={addressOf(c.id)}
+      renaming={renaming === c.id}
+      onRenaming={setRenaming}
+      onOpen={onRowOpen}
+      onAct={onRowAct}
+      onMenu={onMenu}
+      onDragStart={onDragStart}
+    />
+  );
+  const rows = (placed: readonly Placed[]) => placed.map((p) => row(p.conversation, p.section));
+  const placed = (cs: readonly ConversationSummary[], section: ListSection): Placed[] => cs.map((conversation) => ({ conversation, section }));
+  const ZONE = 'm-0 flex flex-col gap-px p-0 data-drop:rounded-m data-drop:bg-accent-soft';
+  const empty = !loading && list.ordered.length === 0;
+
+  return (
+    <SharedTooltipProvider>
+      <nav aria-label="Conversations" className="flex h-full min-h-0 w-full flex-col border-line border-r bg-sunken">
+        <div className="flex items-center gap-1 px-2 pt-2">
+          <span className="flex-1 px-1 font-medium text-ink text-s">Conversations</span>
+          <SharedTooltipTrigger render={<Button size="icon-sm" variant="ghost" aria-label="New conversation" onClick={onNew} />} label="New conversation">
+            <SquarePenIcon className="size-4" />
+          </SharedTooltipTrigger>
+        </div>
+        <div className="relative mx-2 my-2 flex items-center rounded-s border border-line bg-bg text-s focus-within:border-accent">
+          <SearchIcon className="pointer-events-none ml-2 size-3.5 shrink-0 text-muted" />
+          <Input
+            unstyled
+            type="search"
+            size="compact"
+            aria-label="Search conversations"
+            placeholder="Search conversations"
+            value={query}
+            onChange={(e) => setQuery(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && query) {
+                e.stopPropagation();
+                setQuery('');
+              }
+            }}
+          />
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto pb-2">
+          <DraftBlock open={openId === null} onOpen={() => onOpen(null)} undo={undoStore} />
+          {found ? (
+            <ul className={ZONE} aria-label="Search results">
+              {rows([...found.titleMatches, ...found.contentMatches].map((c) => ({ conversation: c, section: sectionById.get(c.id) ?? 'active' })))}
+              {found.titleMatches.length + found.contentMatches.length === 0 ? <li className="list-none px-3 py-2 text-muted text-s">{content.isFetching ? 'Searching…' : 'Nothing matches.'}</li> : null}
+            </ul>
+          ) : (
+            <>
+              {list.pinned.length > 0 ? (
+                <>
+                  <SectionHeader label="Pinned" />
+                  <ul className={ZONE} aria-label="Pinned" {...dropZone('pinned', list.pinned)}>
+                    {rows(placed(list.pinned, 'pinned'))}
+                  </ul>
+                  <div className="mx-3 my-1 border-line border-t" />
+                </>
+              ) : null}
+              <ul className={cn(ZONE, 'min-h-6')} aria-label="Conversations" {...dropZone('active', list.active)}>
+                {rows(placed(list.active, 'active'))}
+              </ul>
+              {empty ? <p className="px-3 py-2 text-muted text-s">No conversations yet. Start one with the pen above.</p> : null}
+              {list.snoozed.length > 0 ? (
+                <>
+                  <SectionHeader label="Snoozed" count={list.snoozed.length} open={snoozedOpen} onToggle={() => setSnoozedOpen((o) => !o)} />
+                  <ul className={ZONE} aria-label="Snoozed">
+                    {rows(placed(shelves.visibleSnoozed, 'snoozed'))}
+                  </ul>
+                </>
+              ) : null}
+              {list.settled.length > 0 ? (
+                <>
+                  <SectionHeader label="Settled" count={list.settled.length} open={settledOpen} onToggle={() => setSettledOpen((o) => !o)} />
+                  <ul className={cn(ZONE, 'min-h-4')} aria-label="Settled" {...dropZone('settled', shelves.visibleSettled)}>
+                    {rows(placed(shelves.visibleSettled, 'settled'))}
+                  </ul>
+                  {shelves.hiddenSettledCount > 0 ? (
+                    <Button variant="ghost-muted" size="xs" className="mx-2 mt-1" onClick={() => setSettledLimit((n) => n + SETTLED_PAGE_COUNT)}>
+                      Show {Math.min(SETTLED_PAGE_COUNT, shelves.hiddenSettledCount)} more
+                    </Button>
+                  ) : null}
+                </>
+              ) : null}
+            </>
+          )}
+        </div>
+        <UndoNotice store={undoStore} />
+      </nav>
+      <ListMenu at={menu} onClose={() => setMenu(null)} onAct={act} onRename={setRenaming} />
+      <DeleteDialog doomed={doomed} onCancel={() => setDoomed([])} onDelete={remove} />
+      <CustomSnoozeDialog open={snoozing.length > 0} onOpenChange={(open) => !open && setSnoozing([])} count={snoozing.length} onSnooze={(until) => act(snoozing, { kind: 'snooze', until })} />
+    </SharedTooltipProvider>
+  );
+}
