@@ -19,7 +19,8 @@ import { randomId } from '../crypto.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import { accessibleWorkspaces, lockText, workspaceLock, type LockedWorkspace } from '../authz.ts';
 import { lockedItemText } from './mirrored.ts';
-import { classOf, kindByPrefix, startState, type KindDef, type KindRow } from './kinds.ts';
+import { classOf, kindByPrefix, rootOf, startState, type KindDef, type KindRow } from './kinds.ts';
+import { dayNames } from '../journal/goal-notes.ts';
 import { attests, checkMove, membersOf, namedBy, passes, type Members } from './gate.ts';
 import { groundOf } from './ground.ts';
 import { gradeOfMove } from './grade.ts';
@@ -544,7 +545,7 @@ export async function watch(ctx: AppContext, p: Principal, ref: string, on: bool
  * run by id. It lands on the item as any note does, and the broker carries
  * its addressee to the runtime.
  */
-export async function note(ctx: AppContext, p: Principal, ref: string, text: string, key: string | undefined, from?: string, to?: string): Promise<WriteAnswer> {
+export async function note(ctx: AppContext, p: Principal, ref: string, text: string, key: string | undefined, from?: string, to?: string, dayOwn = false): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
   if (again) return again;
   const f = await findItem(ctx, p, ref);
@@ -553,6 +554,8 @@ export async function note(ctx: AppContext, p: Principal, ref: string, text: str
   if (!t) throw badRequest('a note has text');
   if (t.length > NOTE_MAX) throw badRequest(`a note is at most ${NOTE_MAX} characters; attach a longer text as a file`);
   if (from !== undefined && !/^https?:\/\/\S{1,2000}$/.test(from)) throw badRequest('from is the link to where the note came from, an http or https URL');
+  // A journal day that names a goal by key notes it itself; no other note from that day replaces its lines (VAN-3085).
+  if (from && !dayOwn && rootOf(f.kind.definition) === 'goal' && (await dayNames(ctx, p.orgId, from, f.item.key))) return { status: 'unchanged', line: `${f.item.key}: the day names it by key, so its own note stands; nothing noted`, key: f.item.key };
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   if (to !== undefined && !/^[\w:.-]{1,120}$/.test(to)) throw badRequest('to is run, for the run working the item or its next round, or a run by its id');
   return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {

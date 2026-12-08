@@ -4819,18 +4819,27 @@ run by hand reads the day its ask names, else that `day`):
    read each one the day may serve (its card, and `#measure` before
    any measure). `~#goals:<year>` shows one year as its person sees it.
 3. For each goal the day's work serves, and only those, a next year's
-   draft by the same rules as any other:
+   draft by the same rules as any other. One piece of work often serves
+   a goal of this year and a draft of next year at once: note each. A
+   note on each goal is not counting the work twice; each goal's own
+   number is judged on its own. Never leave a draft because the work
+   already served this year's goal.
    - **Note it** with what the work was and why it counts, from the
      day: `{"item": "GOAL-3", "note": "...", "from": "<the day's link>"}`.
      The `from` is the day's link as its read answers it, so a run again
      on the same day replaces its note rather than adding one. A goal the
-     day names by key is already noted by the journal itself; leave it.
+     day names by key is already noted by the journal itself: the hub
+     answers a note on it from that day unchanged, so the day's own lines
+     stand. Leave it.
    - **Measure it** only when the evidence moved its number: a new
      value in the goal's `unit`, between its `baseline` and `target`,
      with a note that says what counts toward it now and what is still
      owed. A number that did not move is not measured.
-4. End with a summary: each goal noted or measured, and the value and
-   why.
+4. End with a summary that lists every goal step 2 found that the day
+   may serve, each with its verdict (noted, measured, or left) and why:
+   the value for a measure, and for a goal left, what kept it out (named
+   by key, no evidence, a number that did not move). A run keeps only
+   its writes; the summary is how a person sees what it read.
 
 **Its rules.**
 
