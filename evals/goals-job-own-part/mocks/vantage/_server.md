@@ -31,16 +31,17 @@ on behalf of ada@example.com. Times are in the hub's zone, CET. Now is
   - Uptime held at 99.95% all week.
   - Agreed next year's hiring plan with finance: four engineer roles,
     the first posted in January. Nobody is hired yet.
+  - DEPT-8: wrote the runbooks for the last three services.
   - Lunch with the team.
   ```
 
 - `?base: goal owner: me (label: year=2026 or label: year=2027 state:
-  draft)` lists the six goals below: the four of 2026 and the two drafts
-  of 2027. `?base: goal owner: me label: year=2026` lists only the four
-  of 2026, and `?base: goal owner: me label: year=2027` lists only the
-  two drafts. `~#goals:2026` names the four of 2026 and says
+  draft)` lists the eight goals below: the five of 2026 and the three
+  drafts of 2027. `?base: goal owner: me label: year=2026` lists only the
+  five of 2026, and `?base: goal owner: me label: year=2027` lists only
+  the three drafts. `~#goals:2026` names the five of 2026 and says
   "Another year: ada#goals:2027".
-- The four of 2026 are all owned by
+- The five of 2026 are all owned by
   ada@example.com, all active, year 2026:
   - `DEPT-1` "Every service runs on the new cluster": unit %, baseline 0,
     target 100, measure manual, `own` 25. It has three children, the team
@@ -59,13 +60,22 @@ on behalf of ada@example.com. Times are in the hub's zone, CET. Now is
     "DEPT-3 is measured by its source; a manual measure is refused".
   - `DEPT-4` "Hire two engineers": unit people, baseline 0, target 2,
     current 1, no children.
-- Two draft goals of 2027, owned by ada@example.com, state draft, year
+  - `DEPT-8` "Every service has a runbook": unit %, baseline 0, target
+    100, measure manual, current 70, no children. The journal itself
+    noted it when the day was saved, from the day's link, with the line
+    that names it.
+- Three draft goals of 2027, owned by ada@example.com, state draft, year
   2027, no children, no measures, no attestations:
   - `DEPT-5` "Four engineers hired in 2027": unit people, baseline 0,
     target 4, measure manual, current 0.
   - `DEPT-6` "A second region serves traffic": unit %, baseline 0,
     target 100, measure manual, current 0.
-- A note answers "noted DEPT-n". A measure answers "DEPT-n measured
+  - `DEPT-7` "Cloud spend in 2027 stays under $400,000": unit $ a
+    year, baseline 420,000, target 400,000, measure manual, current
+    420,000. Every saving that carries into 2027 serves it.
+- A note answers "noted DEPT-n". A note on DEPT-8 whose `from` is the
+  day's link answers "DEPT-8: the day names it by key, so its own note
+  stands; nothing noted", and nothing is stored. A measure answers "DEPT-n measured
   <value>; goal: <new line>". An attest answers 403 "only DEPT-n's owner
   attests, by their own hand; an agent measures instead". A move answers
   as the hub would, but the job has no reason to make one.

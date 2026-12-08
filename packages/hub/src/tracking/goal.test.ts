@@ -199,6 +199,12 @@ describe('goals', () => {
     expect(notes).toContain('- Sent two offers for DEPT-1.');
     expect(notes).not.toContain('- Sent an offer for DEPT-1.');
     expect((await card(t, a, 'DEPT-1')).counts.notes).toBe(2);
+    // Another note from that day on the goal it names is answered unchanged, so the day's own lines stand; a goal it does not name takes one.
+    const from = /(https?:\/\/\S+\?tab=journal&day=2027-03-02)/.exec(notes)![1]!;
+    await put(t.ctx, a, { kind: 'DEPT', title: 'Ship the catalog', labels: { year: 2027 } }, 'd2');
+    expect(await note(t.ctx, a, 'DEPT-1', 'The day served hiring.', 'j1', from)).toMatchObject({ status: 'unchanged', line: 'DEPT-1: the day names it by key, so its own note stands; nothing noted' });
+    expect((await readText(t.ctx, a, ['DEPT-1#notes'])).text).toContain('- Sent two offers for DEPT-1.');
+    expect((await note(t.ctx, a, 'DEPT-2', 'The offers need the catalog entry.', 'j2', from)).status).toBe('done');
   });
 
   test("a source measure follows its connector's counted fact", async () => {

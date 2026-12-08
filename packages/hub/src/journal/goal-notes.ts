@@ -5,7 +5,8 @@
  * the goal, the day, and those lines, so a save that leaves them as they
  * were notes nothing; a save that changes them notes again, and the goal
  * shows the newest note from the day. A goal the writer may not note is
- * passed over.
+ * passed over. Since the day's own note stands, any other note on that
+ * goal from the same day is answered unchanged (`dayNames`).
  */
 import { createHash } from 'node:crypto';
 import { keysIn, keyPrefix } from '@vantage/model';
@@ -13,6 +14,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { NOTE_MAX } from '../tracking/state.ts';
 import { note } from '../tracking/write.ts';
+import { dayText } from './store.ts';
 
 /** The lines of a day that name a key, as written, with their bullets. */
 export function linesNaming(text: string, key: string): string {
@@ -26,6 +28,18 @@ export function linesNaming(text: string, key: string): string {
 
 /** The link to one journal day on the hub. */
 export const dayLink = (ctx: Pick<AppContext, 'config'>, slug: string, day: string): string => `${ctx.config.PUBLIC_URL}/w/${encodeURIComponent(slug)}?tab=journal&day=${day}`;
+
+/** Whether a link is a day of a journal on this hub whose text names the key: that day's own note on the goal stands. */
+export async function dayNames(ctx: AppContext, orgId: string, link: string, key: string): Promise<boolean> {
+  const base = `${ctx.config.PUBLIC_URL}/w/`;
+  if (!link.startsWith(base)) return false;
+  const url = new URL(link);
+  const day = url.searchParams.get('day');
+  const slug = decodeURIComponent(url.pathname.split('/')[2] ?? '');
+  if (url.searchParams.get('tab') !== 'journal' || !day || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !slug) return false;
+  const ws = (await ctx.db.query<{ id: string; org_id: string }>('select id, org_id from workspaces where org_id = $1 and slug = $2', [orgId, slug]))[0];
+  return ws ? linesNaming((await dayText(ctx, ws, day)).text, key) !== '' : false;
+}
 
 /** Notes each goal a saved day names; answers the goals it noted. */
 export async function noteGoals(ctx: AppContext, p: Principal, ws: { readonly id: string; readonly org_id: string }, day: string, text: string): Promise<string[]> {
@@ -46,7 +60,7 @@ export async function noteGoals(ctx: AppContext, p: Principal, ws: { readonly id
     const body = `From the journal, ${day}:\n\n${lines}`.slice(0, NOTE_MAX);
     const key = `journal:${ws.id}:${day}:${g.key}:${createHash('sha256').update(lines).digest('hex').slice(0, 16)}`;
     try {
-      const r = await note(ctx, p, g.key, body, key, from);
+      const r = await note(ctx, p, g.key, body, key, from, undefined, true);
       if (r.status === 'done') noted.push(g.key);
     } catch (err) {
       ctx.log.info('journal.goal.skipped', { workspaceId: ws.id, day, goal: g.key, reason: (err as Error).message });
