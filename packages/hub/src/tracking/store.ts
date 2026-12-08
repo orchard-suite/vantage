@@ -19,7 +19,7 @@ import type { Surface } from '../audit.ts';
 import { fold, parentOf, replay, type Discarded, type EventData, type ItemEvent, type ItemLink, type ItemState, type LabelValue, type LinkRel, type LiveRun, type Question, type Submitted } from './state.ts';
 import type { Grade } from './grade.ts';
 import type { Footing } from './footing.ts';
-import { criteriaOf, lineHow, type Tick } from './criteria.ts';
+import { criteriaOf, type Tick } from './criteria.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { toOutbox } from '../events/outbox.ts';
 import { openWrite, VersionConflict } from './feed.ts';
@@ -369,12 +369,12 @@ export async function indexWorkspaceItems(db: Db, workspaceId: string, on: boole
   await db.query(`update item_rows set search = ${on ? searchSql('title', 'key', 'labels', 'body_id') : 'null'} where workspace_id = $1`, [workspaceId]);
 }
 
-/** How many lines of its Done when are open, and how many of those a commit or a check meets rather than a person (VAN-3129); none for an item with no body. */
+/** How many lines of its Done when are open, and how many of those its work meets: every one, since proof meets each line (VAN-3129, VAN-3138); none for an item with no body. */
 async function openLines(db: Db, s: Pick<ItemState, 'bodyId' | 'ticks'>): Promise<{ readonly all: number; readonly work: number }> {
   if (!s.bodyId) return { all: 0, work: 0 };
   const text = (await maybe<{ text: string }>(db, 'select text from item_bodies where id = $1', [s.bodyId]))?.text ?? '';
   const open = criteriaOf(text, s.ticks).filter((c) => !c.tick);
-  return { all: open.length, work: open.filter((c) => lineHow(c.text).how !== 'person').length };
+  return { all: open.length, work: open.length };
 }
 
 /**

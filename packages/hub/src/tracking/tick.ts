@@ -4,20 +4,17 @@
  * picture attached to the item (VAN-3135). Anyone
  * who writes the item's workspace ticks one, a person on the page or an
  * agent with an item action; a tick approves nothing. `open` takes a tick
- * back, with a note that says why. A line marked `(person)` is the one
- * exception (VAN-3128): only the person it names, or the item's owner when
- * it names no one, ticks it or takes its tick back, and never an agent.
+ * back, with a note that says why. A line is met by proof alone, so no
+ * line waits on a person's tick (VAN-3138).
  * A job's run that ticks a line leaves an act on the item owner's Desk,
  * one per item per run, whose Undo opens the run's ticks again (VAN-3129).
  */
 import type { AppContext } from '../context.ts';
-import { isAgent, type Principal } from '../auth/principal.ts';
-import { personByAddress } from '../auth/people.ts';
+import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { findItem, requireAuthor } from './access.ts';
 import { criteriaOf, criterionText, EVIDENCE_MAX, evidenceText, lineHow, type Criterion, type TickEvidence } from './criteria.ts';
-import { isOwner } from './owner.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { bodyOf } from './read.ts';
 import { NOTE_MAX, type ItemState } from './state.ts';
@@ -60,16 +57,6 @@ function named(list: readonly Criterion[], key: string, which: number | string):
   return c;
 }
 
-/** Refuses a tick of a `(person)` line by anyone but its person (VAN-3128). */
-async function mayTick(db: Db, p: Principal, s: ItemState, c: Criterion): Promise<void> {
-  const how = lineHow(c.text);
-  if (how.how !== 'person') return;
-  const whose = how.who ? `${how.who}'s` : `the owner's`;
-  if (isAgent(p)) throw new HttpError(403, `${s.key} criterion ${c.n} is a person line: only ${how.who ?? 'its owner'} ticks it, never an agent; ask them, and leave it open`);
-  const mine = how.who ? (await personByAddress(db, p.orgId, how.who)) === p.userId : isOwner(s.owner, p);
-  if (!mine) throw new HttpError(403, `${s.key} criterion ${c.n} is ${whose} to tick: ${c.text}`);
-}
-
 /** A picture on the item as evidence: the newest image file of that name, or the file of that id. */
 async function pictureOf(db: Db, s: ItemState, ref: string): Promise<TickEvidence> {
   const f = (await db.query<{ id: string; name: string; content_type: string }>('select id, name, content_type from item_files where item_id = $1 and (id = $2 or name = $2) order by created_at desc limit 1', [s.id, ref]))[0];
@@ -96,7 +83,6 @@ export async function tick(ctx: AppContext, p: Principal, ref: string, input: Ti
   const out = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     const c = named(criteriaOf(body, s.ticks), s.key, input.criterion);
-    await mayTick(tx, p, s, c);
     const evidence = given && ('pictureRef' in given ? await pictureOf(tx, s, given.pictureRef) : given);
     if (evidence && lineHow(c.text).how === 'picture' && !('picture' in evidence)) throw badRequest(`${s.key} criterion ${c.n} is a picture line: tick it with a picture of it attached to the item (picture), never ${evidenceText(evidence)}: ${c.text}`);
     const answer = (events: Pending[], line: string) => ({ events, line, key: s.key, named: (x: ItemState) => namedBy(f.kind.definition, x, members) });

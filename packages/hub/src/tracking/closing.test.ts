@@ -12,6 +12,7 @@ import { bodyOf } from './read.ts';
 import { tick } from './tick.ts';
 import { claim } from './work.ts';
 import { move, put } from './write.ts';
+import { retirePersonLines } from './person-lines.ts';
 
 const KINDS = `title: Platform roadmap
 kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item }
@@ -118,14 +119,13 @@ describe('commits meet lines, and the hub finishes', () => {
     expect((await findItem(t.ctx, p, 'TW-1')).item.state).toBe('done');
   });
 
-  test('a line the commit cannot meet is a warning for the run: a place the list lacks, a live line, a person line', async () => {
+  test('a line the commit cannot meet is a warning for the run: a place the list lacks, a live line', async () => {
     const { t, p } = await seeded();
-    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', body: `${BODY}- (person) The shop's owner likes the new speed.\n` }, 'r1');
-    const out = await linkCommits(t.ctx, p.orgId, [{ repository: REPO, branch: 'main', head: sha('a'), commits: [commit('a', ['PLAN-1'], ['PLAN-1#9', 'PLAN-1#3', 'PLAN-1#4'])] }], '2026-11-02T10:00:00Z');
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', body: BODY }, 'r1');
+    const out = await linkCommits(t.ctx, p.orgId, [{ repository: REPO, branch: 'main', head: sha('a'), commits: [commit('a', ['PLAN-1'], ['PLAN-1#9', 'PLAN-1#3'])] }], '2026-11-02T10:00:00Z');
     expect(out.unknown).toEqual([
-      `commit ${REPO}@${sha('a').slice(0, 8)} says it meets PLAN-1#9, and PLAN-1 has 4 lines in its Done when`,
+      `commit ${REPO}@${sha('a').slice(0, 8)} says it meets PLAN-1#9, and PLAN-1 has 3 lines in its Done when`,
       `commit ${REPO}@${sha('a').slice(0, 8)} says it meets PLAN-1#3, a live line: a check against a running system meets it`,
-      `commit ${REPO}@${sha('a').slice(0, 8)} says it meets PLAN-1#4, a person line: only a person ticks it`,
     ]);
     expect((await lines(t, p, 'PLAN-1')).every((c) => !c.tick)).toBe(true);
   });
@@ -157,22 +157,32 @@ describe('a commit claims for its session', () => {
   });
 });
 
-describe('a person line', () => {
-  test('only its owner ticks an unnamed one, never an agent', async () => {
-    const { t, p, checker, agent } = await seeded();
-    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', owner: 'me', body: '## Done when\n\n- (person) The shop owner likes the speed.\n- Prices answer from the cache.\n' }, 'r1');
-    expect((await refusal(tick(t.ctx, agent, 'PLAN-1', { criterion: 1, note: 'they said so' }, 't1'))).message).toContain('never an agent');
-    expect((await refusal(tick(t.ctx, checker, 'PLAN-1', { criterion: 1, note: 'they said so' }, 't2'))).message).toContain("the owner's to tick");
-    await tick(t.ctx, agent, 'PLAN-1', { criterion: 2, commit: sha('a') }, 't3');
-    await tick(t.ctx, p, 'PLAN-1', { criterion: 1, note: 'I tried it; it is fast' }, 't4');
-    expect((await lines(t, p, 'PLAN-1')).every((c) => !!c.tick)).toBe(true);
+describe('a person line retires (VAN-3138)', () => {
+  test('a write that adds one is refused, naming the three ways to ask instead; an agent ticks any line', async () => {
+    const { t, p, agent } = await seeded();
+    const made = await refusal(put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', owner: 'me', body: '## Done when\n\n- (person) The shop owner likes the speed.\n' }, 'r1'));
+    expect(made.message).toContain('never by a person\'s tick');
+    for (const way of ['(ask)', 'waits-on run:', 'check level']) expect(made.message).toContain(way);
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', owner: 'me', body: '## Done when\n\n- Prices answer from the cache.\n' }, 'r2');
+    expect((await refusal(put(t.ctx, p, { item: 'PLAN-1', edits: [{ old: '- Prices', new: '- (person: checker@example.com) The prices look right.\n- Prices' }] }, 'r3'))).status).toBe(400);
+    await tick(t.ctx, agent, 'PLAN-1', { criterion: 1, note: 'the owner said so in the session' }, 't1');
+    expect((await lines(t, p, 'PLAN-1'))[0]!.tick).toBeTruthy();
   });
 
-  test('a named one is ticked by that person alone, not even the owner', async () => {
+  test('the pass asks each open one of the person it names, or the owner, in its words, takes it out of the Done when, and runs once', async () => {
     const { t, p, checker } = await seeded();
-    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', owner: 'me', body: '## Done when\n\n- (person: checker@example.com) The prices look right.\n' }, 'r1');
-    expect((await refusal(tick(t.ctx, p, 'PLAN-1', { criterion: 1, note: 'looks right' }, 't1'))).message).toContain("checker@example.com's to tick");
-    await tick(t.ctx, checker, 'PLAN-1', { criterion: 1, note: 'checked the list' }, 't2');
-    expect((await lines(t, p, 'PLAN-1'))[0]!.tick).toBeDefined();
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', owner: 'me', body: '## Done when\n\n- Prices answer from the cache.\n' }, 'r1');
+    // As an item stood before VAN-3138, written when the mark was allowed.
+    const legacy = '## Done when\n\n- (person) The shop owner likes the speed.\n- Prices answer from the cache.\n- (person: checker@example.com) The prices look right.\n';
+    await t.ctx.db.query("insert into item_bodies (id, item_id, text) select 'legacy', id, $1 from item_rows where key = 'PLAN-1'", [legacy]);
+    await t.ctx.db.query("update item_rows set body_id = 'legacy' where key = 'PLAN-1'");
+    expect(await retirePersonLines(t.ctx.db)).toBe(2);
+    const { item } = await findItem(t.ctx, p, 'PLAN-1');
+    expect(item.questions.map((q) => [q.text, q.to])).toEqual([
+      ['The shop owner likes the speed.', [{ kind: 'user', id: p.userId }]],
+      ['The prices look right.', [{ kind: 'user', id: checker.userId }]],
+    ]);
+    expect((await lines(t, p, 'PLAN-1')).map((c) => c.text)).toEqual(['Prices answer from the cache.']);
+    expect(await retirePersonLines(t.ctx.db)).toBe(0);
   });
 });

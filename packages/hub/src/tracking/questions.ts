@@ -109,7 +109,11 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
 
 /** The hub asks on an item in its own write, as no person (a catalog run that failed, VANR-380; a waiting state retired, VAN-3137). Answers the state after, or the state before when it asks nobody. */
 export async function hubAsks(tx: Db, orgId: string, before: ItemState, def: KindDef, text: string, named: (s: ItemState) => ReturnType<typeof namedBy>, options?: readonly string[], asker?: Pick<Principal, 'userId' | 'agent' | 'run'> | null): Promise<ItemState> {
-  const to = askedOf(def, before, asker?.userId);
+  return hubAsksOf(tx, orgId, before, askedOf(def, before, asker?.userId), text, named, options, asker);
+}
+
+/** The hub asks the people named on the item, in its own write; the state before when it names nobody. */
+export async function hubAsksOf(tx: Db, orgId: string, before: ItemState, to: readonly Owner[], text: string, named: (s: ItemState) => ReturnType<typeof namedBy>, options?: readonly string[], asker?: Pick<Principal, 'userId' | 'agent' | 'run'> | null): Promise<ItemState> {
   if (!to.length) return before;
   return append(tx, { orgId, itemId: before.id, before, data: askedEvent(asker ?? null, text.slice(0, QUESTION_MAX), to, options), actor: HUB, key: undefined, answer: `${before.key}: asked its person`, named });
 }

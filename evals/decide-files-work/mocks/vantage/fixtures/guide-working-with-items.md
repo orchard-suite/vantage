@@ -175,11 +175,12 @@
   it with `check`. A line that starts `(picture)` is met only by a
   picture of it (VAN-3135): take the picture, attach it, and tick the
   line with `picture` in the same call; any other evidence is refused,
-  and the check waits until it has one (guide#pictures-as-proof). A line that starts `(person)` is met only by a person:
-  the owner, or the one it names (`(person: ada@example.com)`); an agent's
-  tick of it is refused. Mark a line `(person)` only when no check can
-  show it, such as a judgment or a sign-off; each one waits on a person's
-  Desk.
+  and the check waits until it has one (guide#pictures-as-proof). Every
+  line is met by proof (VAN-3138). A person decides by answering, never
+  by ticking: a judgment or a sign-off is a question on the item
+  (`ask`), and an approval in the catalog is a wait on its run
+  (`waits-on run:<catalog>#<id>`, guide#waiting-on-a-run). A write that
+  adds a line marked `(person)` is refused, and names both.
 - The hub finishes an item whose every line is met (VAN-3128). Once every
   criterion is ticked and a release carries every commit that names it,
   the hub makes the item's finish move: its report-done move, or the move

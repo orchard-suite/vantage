@@ -16,7 +16,6 @@ import { isOwner } from './owner.ts';
 import { ACT_WORDS, DELEGATIONS, type PolicyAct, type Standing } from './standing.ts';
 import { peopleByAddress } from '../auth/people.ts';
 import { levelsOf, shapeMove, type ShapedMove, type SomeLevels } from './steps.ts';
-import { lineHow } from './criteria.ts';
 import { normalAddress } from '../auth/address.ts';
 
 /** What the gate knows of the caller. */
@@ -182,7 +181,7 @@ function needWords(n: string, ground: Ground): { readonly why: string; readonly 
     owner: { why: 'an owner named first (owner: me, an email, or team:<slug>)', say: 'Set an owner first.' },
     scope: { why: 'a scope named first (scope: <id> from the scope tree)', say: 'Set an area first.' },
     criteria: { why: 'a Done when list first: the bullets under a "## Done when" heading in its body are its criteria', say: 'Say what done looks like first.' },
-    ticked: { why: `every line of its Done when ticked with its evidence, or marked (person), first (VAN-3135); not yet: ${unticked(ground).join('; ')}`, say: 'Tick every line with its evidence first.' },
+    ticked: { why: `every line of its Done when ticked with its evidence first (VAN-3135); not yet: ${unticked(ground).join('; ')}`, say: 'Tick every line with its evidence first.' },
   };
   return words[n] ?? { why: n, say: `Add ${n} first.` };
 }
@@ -202,7 +201,7 @@ function met(n: string, item: ItemState, given: Given): boolean {
 }
 
 /** The open lines of a Done when that hold up a check (VAN-3135): every one not marked as waiting on a person, as `n. words`. */
-export const unticked = (ground: Pick<Ground, 'open'>): string[] => ground.open.filter((l) => lineHow(l.replace(/^\d+\.\s*/, '')).how !== 'person');
+export const unticked = (ground: Pick<Ground, 'open'>): string[] => [...ground.open];
 
 /** Resolves the roles a kind declares to the people (by email) and teams (by slug) the organization has. */
 export async function membersOf(db: Db, orgId: string, def: KindDef): Promise<Members> {

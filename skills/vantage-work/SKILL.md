@@ -119,9 +119,10 @@ piece, and never to ask whether to go on.
    you back with the next pieces, titled and linked. Take the next one.
 3. **Stop only where a person must act**: an answer, an approval, a
    sign-in, an apply. Ask on the item (`ask`), on any kind and in any
-   state; or add a `(person)` line to its Done when that names who must
-   do what. Either makes the turn theirs. Do everything else you can
-   first, including the pieces that do not wait on it.
+   state; or, for an approval in the catalog, link it `waits-on
+   run:<catalog>#<id>`. Either makes the turn theirs, and moves nothing.
+   Never write a `(person)` line: the hub refuses it. Do everything
+   else you can first, including the pieces that do not wait on it.
 4. **Report every piece** at the end: what shipped, and what waits on
    whom.
 
@@ -151,8 +152,8 @@ you; these are the ones that differ:
   and what it said (`"check": "bun run test cache.test.ts: 6 pass"`),
   or the commit that does it (`"commit": "abc1234"`). For a change a
   person sees, a picture of it, on a line marked `(picture)` (below). A
-  line only a person can judge is marked `(person)`; it waits on them
-  and never holds back your ask.
+  judgment only a person can make is a question on the item, never a
+  line.
 - **A picture for a screen.** A `(picture)` line takes only a picture,
   and the check waits for it. You need no screen: run the app or page
   on test or demo data and capture it headless, such as
@@ -245,12 +246,11 @@ you; these are the ones that differ:
 - The bullets under the item's `## Done when` are its criteria
   (`SW-12#criteria`). Tick each as you meet it, with one piece of
   evidence: `{"item": "SW-12", "tick": {"criterion": 2, "commit":
-  "abc1234"}}`, or `check`, `note`, or `picture`. Every line is ticked, or marked
-  `(person)`, before you ask for a check; a pass with one still open
-  needs a note that says why. A line marked `(live)` needs a check against the
-  running system: run it yourself and tick it with `check`. A line marked
-  `(person)` is a person's alone; you cannot tick it. Write `(person)`
-  only when no check can show the line.
+  "abc1234"}}`, or `check`, `note`, or `picture`. Every line is ticked
+  before you ask for a check; a pass with one still open needs a note
+  that says why. A line marked `(live)` needs a check against the
+  running system: run it yourself and tick it with `check`. Every line
+  is met by proof; a person decides by answering, never by ticking.
 - A criterion that turns out to be work of its own becomes a part
   (`"promote": {"criterion": 2}`); an item bigger than one sitting is
   split, not worked past (`"split"`); work that is the same as another

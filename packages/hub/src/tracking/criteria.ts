@@ -7,6 +7,7 @@
  * open again until someone ticks it as it says now.
  */
 import { dayOf } from '../day.ts';
+import { badRequest } from '../http.ts';
 import type { EventData, ItemState, RunEnd } from './state.ts';
 
 /** The most criteria an item reads; a longer list is a plan, and its lines past this are parts to make. */
@@ -38,18 +39,32 @@ export const criterionText = (line: string): string => line.replace(/^\[[ xX]\]\
 /**
  * How a line is met (VAN-3128): a line with no mark by a commit; one that
  * starts `(live)` by a check against a running system; one that starts
- * `(person)` only by a person's tick, the one it names (`(person:
- * ada@example.com)`) or else the item's owner; one that starts
  * `(picture)` only by a picture of it attached to the item (VAN-3135).
+ * Every line is met by proof: a person decides by answering a question,
+ * never by a tick (VAN-3138).
  */
-export type LineHow = { readonly how: 'code' } | { readonly how: 'live' } | { readonly how: 'picture' } | { readonly how: 'person'; readonly who?: string };
+export type LineHow = { readonly how: 'code' } | { readonly how: 'live' } | { readonly how: 'picture' };
 
 export function lineHow(text: string): LineHow {
-  const m = /^\((live|picture|person)(?::\s*([^)\s]+))?\)/i.exec(text);
-  if (!m) return { how: 'code' };
-  const how = m[1]!.toLowerCase();
-  if (how === 'live' || how === 'picture') return { how };
-  return m[2] ? { how: 'person', who: m[2].toLowerCase() } : { how: 'person' };
+  const m = /^\((live|picture)\)/i.exec(text);
+  return m ? { how: m[1]!.toLowerCase() as 'live' | 'picture' } : { how: 'code' };
+}
+
+/** The retired mark that left a line to a person's tick, with the person it named (VAN-3138). */
+const PERSON_MARK = /^\(person(?::\s*([^)\s]+))?\)\s*/i;
+
+/** A line the retired mark leaves to a person: its words without the mark, and whom it named. */
+export function personLine(text: string): { readonly words: string; readonly who?: string } | undefined {
+  const m = PERSON_MARK.exec(text);
+  if (!m) return undefined;
+  return { words: text.slice(m[0].length).trim() || text, ...(m[1] ? { who: m[1].toLowerCase() } : {}) };
+}
+
+/** Refuses a body that adds a line marked for a person's tick (VAN-3138), naming the three ways a person decides instead. */
+export function refusePersonLines(key: string, before: string, next: string): void {
+  const had = new Set(criteriaLines(before));
+  const added = criteriaLines(next).filter((l) => personLine(l) && !had.has(l));
+  if (added.length) throw badRequest(`${key}: a Done when line is met by proof, never by a person's tick (VAN-3138); "${added[0]}" is refused. Where a person must decide, ask them a question on the item (ask); where a run in another system must be approved, link the item waits-on run:<catalog>#<id> (guide#waiting-on-a-run); where a person must judge the work, the space's check level says so (guide#who-does-each-step)`);
 }
 
 /** Whether a tick proves its line: a picture line only by a picture. */

@@ -2637,8 +2637,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   step and a contract (VAN-0007): it needs a Done when, a size, and every
   unknown the item waits on answered or dropped. Stale work cannot start
   until its owner says it still holds or sends it back to shaping. The
-  move into verifying needs every line ticked with its evidence or
-  marked `(person)`, and a refusal names the lines. The move out of
+  move into verifying needs every line ticked with its evidence, and a
+  refusal names the lines. Every line is met by proof; a person decides
+  by answering a question on the item, never by ticking, and a write
+  that adds a `(person)` line is refused (VAN-3138). The move out of
   verifying is the check step; shipping, releasing, and done move by
   proof.
 - **Who does each step.** Triage, the plan, and the check each have a
@@ -2688,7 +2690,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   meets (VAN-3129).
 - **Next turn.** Every open item names whose move it is on its card:
   its holder, the person an open question on it asks (VAN-3137), the items it waits on,
-  the person an open `(person)` line names, the agents acting for its
+  the catalog runs it waits on, the agents acting for its
   owner for started work with a line a commit or a check meets, or its
   owner. The agent queue offers that started work to the owner's
   agents unless the owner held it back (`delegate: false`, a `held`

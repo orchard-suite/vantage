@@ -9,6 +9,7 @@ import { runQuery } from './query-read.ts';
 import { createAgent } from '../auth/agents.ts';
 import { claim, finish } from './work.ts';
 import { hold, move, put, release } from './write.ts';
+import { ask } from './questions.ts';
 
 const PLAN = `title: Platform roadmap
 kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item }
@@ -88,18 +89,19 @@ describe('an orphan', () => {
     expect((await move(t.ctx, p, 'SHOPW-1', { to: 'done', note: 'The alert is live and fired once.' }, 'w4')).line).toContain('SHOPW-1 moved open → done (finish), done, attested');
   });
 
-  test('an open line names its next turn, so released work with one is no orphan; the old word reads the same set', async () => {
+  test('an open line or an open question names its next turn, so released work with one is no orphan; the old word reads the same set', async () => {
     const { t, p, push, orphan, headers } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', owner: 'me', body: '## Done when\n\n- Prices answer from the cache.\n' }, 'r1');
-    await put(t.ctx, p, { kind: 'PLAN', title: 'Orders retry a failed payment', owner: 'me', body: '## Done when\n\n- (person: checker@example.com) Payments look right.\n' }, 'r2');
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Orders retry a failed payment', owner: 'me', body: '## Done when\n\n- Payments retry once.\n' }, 'r2');
     await put(t.ctx, p, { kind: 'PLAN', title: 'Baskets keep their items', owner: 'me' }, 'r3');
     for (const k of ['PLAN-1', 'PLAN-2', 'PLAN-3']) await hold(t.ctx, p, k, 'me', `h-${k}`);
     await push([commit('a', '2026-11-01T10:00:00Z', ['PLAN-1'], V1), commit('b', '2026-11-01T11:00:00Z', ['PLAN-2'], V1), commit('c', '2026-11-01T12:00:00Z', ['PLAN-3'], V1)]);
     for (const k of ['PLAN-1', 'PLAN-2', 'PLAN-3']) await release(t.ctx, p, k, 'me', `x-${k}`);
+    await ask(t.ctx, p, 'PLAN-2', '**Do payments look right?**', 'a2');
     expect(await orphan()).toEqual(['PLAN-3']);
     const turn = async (key: string): Promise<string | undefined> => (await cardOf(t.ctx, p, await findItem(t.ctx, p, key))).turn;
     expect(await turn('PLAN-1')).toMatch(/^the agents acting for .+, to meet #1$/);
-    expect(await turn('PLAN-2')).toBe('checker@example.com, to tick #1');
+    expect(await turn('PLAN-2')).toContain('to answer its question');
     expect(await turn('PLAN-3')).toContain('nobody: an orphan');
     expect(((await t.json('/api/v1/items?fact=unreported&kind=PLAN', { headers })).body['rows'] as { key: string }[]).map((x) => x.key)).toEqual(['PLAN-3']);
     expect((await runQuery(t.ctx, p, 'kind: PLAN is: unreported')).rows.map((r) => r.key)).toEqual(['PLAN-3']);

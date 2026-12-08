@@ -2584,8 +2584,8 @@ views:
   `owner` or `scope` (named on the item first), `label:<name>` (a label
   that must be set first), `link:<rel>` (a link the item must have,
   such as `link:duplicates`), `criteria` (a `## Done when` list in its
-  body), `ticked` (every line of that list ticked with its evidence, or
-  marked `(person)`; a refusal names the lines still open), or
+  body), `ticked` (every line of that list ticked with its evidence; a
+  refusal names the lines still open), or
   `answered` (no open unknown it waits on). Needs joined by `|`
   ask for any one of them: `note|link:decision` is met by a note or by a
   decision link. A refusal names every need the move lacks at once.
@@ -2648,7 +2648,7 @@ on:
 | `triage` | not started | the owner, or an agent delegated triage: accept, decline (note), duplicate (`link:duplicates`) |
 | `shaping` | not started | an agent drafts; the plan step approves it into `ready` once it has a Done when, a `size`, and no open unknown it waits on |
 | `ready` | not started | an author starts it, unless it is stale; back to `shaping` with a note |
-| `building` | in progress | its holder asks for a check (note) once every line is ticked or marked `(person)`, or sends it back to `shaping` |
+| `building` | in progress | its holder asks for a check (note) once every line is ticked, or sends it back to `shaping` |
 | `verifying` | in progress | the check step passes it (by proof, the default), or a checker fails it to `building` or `shaping` (note) |
 | `shipping` | in progress | proof: a release tag carries every commit |
 | `releasing` | in progress, optional | proof: a production deployment, or the release for a program with no deployments |
@@ -2673,14 +2673,13 @@ its proof:
   it. For logic, your word is the evidence: the test you ran and what it
   said (`check`), or the commit (`commit`). For a change a person sees,
   a picture of it: mark that line `(picture)` (guide#pictures-as-proof).
-  A line only a person can judge is marked `(person)`
-  and waits on them; it never holds back the ask.
+  What only a person can judge is never a line: ask them on the item.
+  The question waits on them and holds back no move.
 - At the default level the hub passes the check itself, with a note,
   once every line is ticked, every commit that names the item landed, and
   their pipeline is green: a release carries them, or a pipeline passed
   verify for them. A repository the hub has seen no release of ships on
-  landing. Nobody presses it. A line marked `(person)` keeps the item at
-  the check until that person ticks it.
+  landing. Nobody presses it.
 - The plan is approved into `ready` by the agent: in a session its
   person started, when they told it to do the work, or in a background
   run under a standing delegation that covers it. A job never approves
@@ -2968,11 +2967,12 @@ the item that replaced it.
   it with `check`. A line that starts `(picture)` is met only by a
   picture of it (VAN-3135): take the picture, attach it, and tick the
   line with `picture` in the same call; any other evidence is refused,
-  and the check waits until it has one (guide#pictures-as-proof). A line that starts `(person)` is met only by a person:
-  the owner, or the one it names (`(person: ada@example.com)`); an agent's
-  tick of it is refused. Mark a line `(person)` only when no check can
-  show it, such as a judgment or a sign-off; each one waits on a person's
-  Desk.
+  and the check waits until it has one (guide#pictures-as-proof). Every
+  line is met by proof (VAN-3138). A person decides by answering, never
+  by ticking: a judgment or a sign-off is a question on the item
+  (`ask`), and an approval in the catalog is a wait on its run
+  (`waits-on run:<catalog>#<id>`, guide#waiting-on-a-run). A write that
+  adds a line marked `(person)` is refused, and names both.
 - The hub finishes an item whose every line is met (VAN-3128). Once every
   criterion is ticked and a release carries every commit that names it,
   the hub makes the item's finish move: its report-done move, or the move
@@ -3142,7 +3142,7 @@ them makes alternatives, and parentheses group them:
 | `under` | an item's key: the item and every item below it, at any depth, in any workspace you may read (VAN-5011) |
 | `link` | a relation (`waits-on`, `toward`, `decision`, `relates`, ...), with `=target` for one target: `link: waits-on=SW-12` |
 | `due` | `soon` or `overdue` |
-| `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `quiet`, `blocked`, `released`, `orphan` (or its old name `unreported`), `unproven`, or `freed`; or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
+| `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `quiet`, `blocked`, `released`, `orphan` (or its old name `unreported`), `unproven`, `freed`, or `waiting` (an open question on it, VAN-3137); or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
 | `created`, `updated`, `moved` | a day, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
 | `forecast` | the 85% forecast, as a date clause; `none` for open work with no forecast |
 | `saved` | a saved query, read in place |
@@ -3342,7 +3342,7 @@ note you may change has Edit or retract under it.
   (VAN-3129): the person its question waits on, and the person an
   approval out of its state waits on, even while its worker holds it;
   its holder; the items it waits on; the catalog runs it waits
-  on, with who decides each; the person an open `(person)` line names;
+  on, with who decides each;
   for work under way with a line a commit or a check meets, the agents
   acting for its owner; for approved work not started that is
   delegated, the agents it is delegated to; else its owner. Shipped work
@@ -3469,8 +3469,8 @@ runs.
   (a person's turn, or another run's), each with why. The plugin's Stop
   hook reads it at every stop and sends the session back while `next`
   holds anything. A piece becomes a person's turn when you ask on it
-  (any kind, any state), or when a `(person)` line of its Done when
-  names who must act.
+  (any kind, any state), or link it waits-on the catalog run they
+  decide.
 - On a laptop, whoever starts a session can hand it out instead:
   `VANTAGE_HANDOUT` in the bridge's environment holds the hand-out as
   JSON, or plain words, and the bridge sends it with the session's first
@@ -4972,8 +4972,8 @@ its install's workspace alone. Run now runs it at once.
    for that line, a note with a link that shows it, a proof item that is
    done, or the item's own commit for a line that only asks for the
    change to ship. A commit shows code shipped, not that a line is met.
-   A `(live)` line is met only by a check against the running system,
-   and a `(person)` line only by its person: leave those open.
+   A `(live)` line is met only by a check against the running system:
+   leave it open.
 4. Tick each line you can show, with that evidence and nothing else:
    `vantage_item {"actions":[{"item":"SW-12","tick":{"criterion":2,"check":"<the run or link that showed it>"}}]}`
    (one of `commit`, `check`, `note`, or `picture`). When every line is met and a
@@ -5190,8 +5190,8 @@ document.
 - A commit says which lines of its item's Done when it meets, in a
   `Meets:` trailer (VAN-3128): `Meets: SW-12#1, SW-12#3`, each line by
   its place in the list, from 1. The hub ticks each with the commit as
-  its evidence when it first links the commit. A place the list lacks, a
-  `(live)` line, or a `(person)` line is a warning on the run, and stays
+  its evidence when it first links the commit. A place the list lacks,
+  or a `(live)` or `(picture)` line, is a warning on the run, and stays
   open. A commit that meets no line says `Meets: none`.
 - A release ships what was reported done. The `git` connector's
   `releases` says how a repository releases: a glob of the tags that are

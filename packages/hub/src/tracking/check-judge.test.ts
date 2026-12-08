@@ -44,7 +44,7 @@ describe('levels of a step', () => {
     expect(levelsOf(undefined, undefined)).toEqual({ plan: 'agent', check: 'proof' });
     expect(spaceSteps({ steps: { check: 'nobody' } })).toBeUndefined();
     expect(stepsText(levelsOf(undefined, { check: 'agent' }), ['triage'])).toEqual(['triage: the triage agent installed here', "plan approved by: the agent, in its person's session or under a standing delegation", 'checked by: a second agent that never held the item']);
-    expect(lacking(`${SHAPED}- (person) The owner likes it.\n- It is fast.\n`, [])).toEqual(['1. A price shows in a second.', '3. It is fast.']);
+    expect(lacking(`${SHAPED}- (person) The owner likes it.\n- It is fast.\n`, [])).toEqual(['1. A price shows in a second.', '2. (person) The owner likes it.', '3. It is fast.']);
     expect(lacking('Cache the prices.', [])).toBeUndefined();
   });
 });
