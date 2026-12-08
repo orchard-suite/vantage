@@ -20,7 +20,7 @@ import { DUE_FILTERS, type DueFilter } from '../tracking/due.ts';
 import { FACTS, factNamed } from '../tracking/facts.ts';
 import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
 import { claim, finish, renew } from '../tracking/work.ts';
-import { answerQuestion, ask } from '../tracking/questions.ts';
+import { answerQuestion, ask, withdrawQuestion } from '../tracking/questions.ts';
 import { actOnRun, reportRun, RunReportSchema } from '../tracking/live-run.ts';
 import { RUN_ACTS } from '../tracking/state.ts';
 import { queue } from '../tracking/queue.ts';
@@ -73,6 +73,7 @@ const NoteEditBody = z.object({ text: z.string() }).strict();
 const NoteRetractBody = z.object({ reason: z.string().optional() }).strict();
 const SuggestBody = z.object({ move: z.string(), values: z.record(z.string(), z.string()).optional(), why: z.record(z.string(), z.string()).optional(), duplicate: z.string().optional(), unsure: z.string().optional() }).strict();
 const AnswerBody = z.object({ option: z.string().max(200).optional(), text: z.string().optional(), question: z.string().max(64).optional() }).strict();
+const WithdrawBody = z.object({ note: z.string(), question: z.string().max(64).optional() }).strict();
 const RunActBody = z.object({ act: z.enum(RUN_ACTS), text: z.string().optional() }).strict();
 const MeasureBody = z.object({ value: z.number(), note: z.string().optional() }).strict();
 const AttestBody = z.object({ points: z.number(), note: z.string() }).strict();
@@ -257,6 +258,8 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   app.post('/items/:item/runs', async (c) => answer(c, await reportRun(ctx, principal(c), item(c), await body(c, RunReportSchema), idempotencyKey(c))));
   reg.add({ method: 'post', path: '/items/:item/answer', summary: 'answer: a question open on the item, with one of the answers it offers (option), words (text), or both; it clears the question, moves nothing, and tells who asked and who holds it. A person answers; an agent asks', tag: 'items', params: ['item'], body: { option: 'optional: one of the answers offered', text: 'optional: words', question: 'optional: which open question, by id; else the newest that asks you' }, auth: 'viewer' });
   app.post('/items/:item/answer', async (c) => answer(c, await answerQuestion(ctx, principal(c), item(c), await body(c, AnswerBody), idempotencyKey(c))));
+  reg.add({ method: 'post', path: '/items/:item/withdraw', summary: "withdraw: the side that asked takes back an open question it no longer needs (VAN-3137), with a note that says why: the fact that settled it, or that it was asked in error. It answers nothing; it clears the question and tells the people it asked and the item's holder. The one who asked, an agent acting for the same person, or for a question the hub asked, the item's owner and their agents", tag: 'items', params: ['item'], body: { note: 'why it is withdrawn', question: 'optional: which open question, by id; else the newest your side asked' }, auth: 'viewer' });
+  app.post('/items/:item/withdraw', async (c) => answer(c, await withdrawQuestion(ctx, principal(c), item(c), await body(c, WithdrawBody), idempotencyKey(c))));
   reg.add({ method: 'post', path: '/items/:item/runs/act', summary: "act on a run that ended asking for a person: retry it, refine it (text: what the next round should do differently, a note to it, then retry), or withdraw it. Each is an event on the broker for the runtime", tag: 'items', params: ['item'], body: { act: 'retry|refine|withdraw', text: 'with refine: what to do differently' }, auth: 'author' });
   app.post('/items/:item/runs/act', async (c) => {
     const b = await body(c, RunActBody);

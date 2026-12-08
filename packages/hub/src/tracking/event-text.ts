@@ -119,6 +119,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `asked: ${line(d.text)}${d.options ? ` (${d.options.join(' / ')})` : ''}`;
     case 'answered':
       return `answered${d.answer !== undefined ? `: ${line(d.answer)}` : ''}${d.text ? `${d.answer !== undefined ? '.' : ':'} ${line(d.text)}` : ''}`;
+    case 'withdrawn':
+      return `withdrew its question: ${line(d.note)}`;
     case 'waited':
       return d.well ? `heard that ${d.target} it waits on ended well` : `heard that ${d.target} it waits on ended ${d.state}${d.reason ? `: ${line(d.reason)}` : ''}`;
     case 'unlinked':

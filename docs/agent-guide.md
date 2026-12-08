@@ -3419,6 +3419,17 @@ note you may change has Edit or retract under it.
   run while it holds the item, a run a routine starts, the queue of the
   owner's agents, or nobody. The person may open Sprout from the card to
   ask what you meant before they answer.
+- `{"item": "SW-12", "withdraw": {"note": "..."}}` takes back an open
+  question your side no longer needs (VAN-3137): the fact that settles
+  it landed (a record, a run, a release), or it was asked in error. The
+  note says which. It answers nothing and picks no option; it clears the
+  question from the person's Desk and the waiting fact, and tells the
+  people it asked and the item's holder. You may withdraw a question you
+  or another agent of your person asked, or one the hub asked on an item
+  your person owns; `question` names one by id, else it takes the newest
+  your side asked. Only the person asked ever answers, and an agent never
+  answers for them. Withdraw rather than leave a question that waits on
+  nothing.
 - `finish` ends a run in one action: `{"item": "SW-12", "finish": {"move":
   "review", "summary": "...", "proof": ["commit abc1234"], "handoff":
   "...", "seconds": 640, "cost": {"amount": 0.42, "currency": "USD"}}}`.
@@ -3433,7 +3444,9 @@ note you may change has Edit or retract under it.
   /items/SW-12/hold` with `{"claim": true}` or `{"claim": 30}` claims and
   `{"renew": true}` renews; `POST /items/SW-12/move` with `{"ask": "..."}`
   asks, and `POST /items/SW-12/answer` with `{"text": "..."}` or
-  `{"option": "..."}` answers (a person only); `POST /items/SW-12/release` with `{"run": {...}, "move": "review"}`
+  `{"option": "..."}` answers (a person only), and `POST
+  /items/SW-12/withdraw` with `{"note": "..."}` withdraws one your side
+  asked; `POST /items/SW-12/release` with `{"run": {...}, "move": "review"}`
   finishes; `PUT /items/roadmap?kind=PLAN` brings a Markdown roadmap in.
   `get` and `find` take `fields=title,state` and answer only those; a
   `put` changes a body by `edits: [{"old", "new"}]`, never the whole body.
