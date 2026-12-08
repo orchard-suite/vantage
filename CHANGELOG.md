@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.57.0](https://github.com/orchard-suite/vantage/compare/v5.56.0...v5.57.0) (2026-12-08)
+
+### Features
+
+* **vantage:** snooze items off your desk ([df72d06](https://github.com/orchard-suite/vantage/commit/df72d0611b444c5575e284ea0d91892d866d459f))
+
 ## [5.56.0](https://github.com/orchard-suite/vantage/compare/v5.55.3...v5.56.0) (2026-12-08)
 
 ### Features
