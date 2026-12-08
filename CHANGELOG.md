@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.55.0](https://github.com/orchard-suite/vantage/compare/v5.54.1...v5.55.0) (2026-12-08)
+
+### Features
+
+* **vantage:** a person's step is a task to do ([e317142](https://github.com/orchard-suite/vantage/commit/e3171426f467c8f48b91764dca445a81a184719b))
+
 ## [5.54.1](https://github.com/orchard-suite/vantage/compare/v5.54.0...v5.54.1) (2026-12-08)
 
 ### Bug Fixes
