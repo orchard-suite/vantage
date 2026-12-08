@@ -21,6 +21,8 @@ const EDITOR = ['@tiptap/core', '@tiptap/react', '@tiptap/starter-kit', '@tiptap
 const SHARED = ['@vantage/model/too-long'];
 const SHIPS = new Set(['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', '@tanstack/react-query', 'class-variance-authority', 'tailwind-merge', ...BASE_UI, ...MARKDOWN, ...DIAGRAMS, ...MATH, ...EDITOR, ...SHARED]);
 const ENTRY = resolve(import.meta.dir, 'main.tsx');
+/** Files the build serves beside the app, which import nothing: styles and sounds. */
+const ASSET = /\.(css|mp3)$/;
 
 /** Every module the entry reaches, each with the packages it imports. */
 function reach(): Map<string, string[]> {
@@ -33,7 +35,7 @@ function reach(): Map<string, string[]> {
     const imports = new Bun.Transpiler({ loader }).scanImports(readFileSync(file, 'utf8'));
     const packages: string[] = [];
     for (const i of imports) {
-      if (i.path.endsWith('.css')) continue;
+      if (ASSET.test(i.path)) continue;
       if (i.path.startsWith('.')) todo.push(resolve(dirname(file), i.path));
       else packages.push(i.path);
     }

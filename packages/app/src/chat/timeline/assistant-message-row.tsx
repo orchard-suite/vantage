@@ -20,7 +20,7 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({ row, conv
     <div className="relative min-w-0 px-1 py-0.5">
       <MessageAuthorHeading>Sprout</MessageAuthorHeading>
       {/* The words a quote is taken from, and found in again when its link is followed. */}
-      <div className="text-ink outline-none" data-assistant-message-text="true" tabIndex={-1} data-assistant-citation-source={row.id} data-assistant-citation-conversation={conversationId ?? undefined}>
+      <div className="text-ink outline-none" data-thread-find-text="true" data-assistant-message-text="true" tabIndex={-1} data-assistant-citation-source={row.id} data-assistant-citation-conversation={conversationId ?? undefined}>
         <ChatMarkdown text={row.text} isStreaming={row.streaming} streamingId={row.id} previewMarkdownFences />
       </div>
       {row.showMeta ? <AssistantMessageMeta text={row.text} at={row.at} stopped={row.stopped} fork={row.fork} className="mt-1.5" /> : null}

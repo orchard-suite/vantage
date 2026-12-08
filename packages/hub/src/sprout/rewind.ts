@@ -11,7 +11,7 @@ import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { HttpError } from '../http.ts';
 import { copyAttachments } from './attachments.ts';
-import type { EventBody } from './contract.ts';
+import { SIDE_CHAT_TITLE, type EventBody } from './contract.ts';
 import { append, createConversation, type ConversationRow, type Owner } from './store.ts';
 
 /** Where the session stands before a message: after a turn, at none (the session's first message), or unknown. */
@@ -88,7 +88,7 @@ const LEFT: ReadonlySet<string> = new Set(['act.held', 'act.settled', 'queued', 
  * turn's point, in a session of its own; the turns it copied cannot be
  * gone back to there.
  */
-export async function forkConversation(ctx: Pick<AppContext, 'db' | 'blob'>, owner: Owner, source: ConversationRow, turn: string): Promise<ConversationRow> {
+export async function forkConversation(ctx: Pick<AppContext, 'db' | 'blob'>, owner: Owner, source: ConversationRow, turn: string, side = false): Promise<ConversationRow> {
   const rows = await ctx.db.query<{ seq: string | number; body: EventBody }>('select seq, body from sprout_events where conversation_id = $1 order by seq', [source.id]);
   const end = rows.find((r) => r.body.kind === 'turn.ended' && r.body.turn === turn);
   const point = end?.body.kind === 'turn.ended' ? end.body.point : undefined;
@@ -102,12 +102,12 @@ export async function forkConversation(ctx: Pick<AppContext, 'db' | 'blob'>, own
       const { point: _point, ...rest } = r.body;
       return rest;
     });
-  const title = `${source.title} fork`.slice(0, 200);
+  const title = side ? SIDE_CHAT_TITLE : `${source.title} fork`.slice(0, 200);
   const fork = await createConversation(ctx.db, owner, source.model);
-  await ctx.db.query('update sprout_conversations set session_id = $2 where id = $1', [fork.id, source.session_id]);
+  await ctx.db.query('update sprout_conversations set session_id = $2, forked_from = $3, side = $4 where id = $1', [fork.id, source.session_id, source.id, side]);
   await copyAttachments(ctx.blob, source.id, fork.id);
   await append(ctx.db, fork.id, [...copied, { kind: 'forked', from: source.id, title: source.title, point }, { kind: 'titled', title }, { kind: 'state', state: 'done' }]);
-  return { ...fork, title, session_id: source.session_id };
+  return { ...fork, title, session_id: source.session_id, forked_from: source.id, side };
 }
 
 /** How the next turn's session starts: from the latest point gone back to, or the fork's, unless a turn already started after it. */

@@ -1805,7 +1805,25 @@ export interface IndexTarget {
   person's (`POST /api/sprout/<id>/fork`), files and all, under a
   "Forked from" rule, and opens it; its first turn forks the session at
   that point. Neither is offered while Sprout works or a message waits,
-  after `/clear` or Resume, or across a fork. Questions Sprout asks take the message
+  after `/clear` or Resume, or across a fork. A side chat asks a question
+  off to one side while the conversation keeps working: `/side` or
+  `/btw` with the question, Side chat in the conversation's panel, or Ask
+  in side chat on words selected in an answer, which leaves them unsent
+  in the side chat's box. It forks the conversation after its last
+  answer (`POST /api/sprout/<id>/fork` with `side`), shows as a tab in
+  the conversation's panel and never in the list, and starts no side
+  chat of its own. The panel sits beside the chat, as wide as a drag on
+  its edge leaves it, fills the page on request, and is a sheet over the
+  chat on a narrow screen; closing the tab of a side chat nobody wrote
+  in deletes it. The conversation's details card sits at the top right
+  of the chat, which makes room for it, or opens from the header's
+  toggle (`mod+shift+b`) as a popover when the chat is too narrow. It
+  shows the conversation's lineage (the one it was forked from and its
+  forks), its agents running and finished, its side chats, and the items
+  its hub tools changed, read from the hub and linked to their pages;
+  the agent's task list, token use, and context are there on request. A
+  right click chooses what shows, and each block moves by its grip with
+  the pointer or the keys; both choices stay in the browser. Questions Sprout asks take the message
   box's place as T3 Code's card: one question at a time, a choice by
   click or by its digit, the box for an answer of the person's own, and
   Previous, Next question, and Submit; a single choice moves on by

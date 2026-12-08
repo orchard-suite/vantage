@@ -14,6 +14,9 @@ import { useQuoteRequest } from '../quote/quote-link.ts';
 import { QuoteSelectionToolbar } from '../quote/selection-toolbar.tsx';
 import type { QuoteSourceAnchor } from '../quote/text-selection.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
+import { MarkdownFindContext } from '../find/markdown-find-context.ts';
+import { useTimelineFind } from '../find/use-timeline-find.ts';
+import type { TimelineFind } from '../find/use-thread-find.ts';
 import type { Conversation } from '../state/conversation.ts';
 import type { PendingSend } from '../thread/chat-view.logic.ts';
 import { cn } from '../ui/cn.ts';
@@ -69,9 +72,13 @@ export interface MessagesTimelineProps {
   readonly onSecret?: OnSecret | undefined;
   /** Puts a passage of an answer in the message box as a quote; false when the box cannot take it. */
   readonly onCite?: ((quote: Quote, sourceAnchor: QuoteSourceAnchor) => boolean) | undefined;
+  /** Starts a side chat whose unsent words quote the selection; false keeps the selection. */
+  readonly onAskInSideChat?: ((quote: Quote) => boolean) | undefined;
   /** Goes back to before a message, or forks after a turn; without it neither button shows. */
   readonly rewind?: TimelineRewind | undefined;
   /** What follows the rows at the conversation's end: the messages that wait in the queue. */
+  /** Find in the conversation, while its bar is open. */
+  readonly find?: TimelineFind | null;
   readonly footer?: ReactNode;
 }
 
@@ -177,7 +184,7 @@ const TimelineRowShell = memo(function TimelineRowShell({ row, onToggleFold, con
   );
 });
 
-export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct, onSecret, onCite, rewind, footer }: MessagesTimelineProps) {
+export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct, onSecret, onCite, onAskInSideChat, rewind, footer, find = null }: MessagesTimelineProps) {
   const [openedBefore, setOpened] = useState<Opened>(() => openedIn(conversationId));
   let opened = openedBefore;
   if (opened.conversation !== conversationId) {
@@ -223,15 +230,17 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
   useQuoteReveal({ request: useQuoteRequest(), conversationId, conversation, loading, scroller, openTurn, releaseFollow: follower.releaseFollow });
   const [viewport, setViewport] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => setViewport(scroller.current), [scroller]);
+  useTimelineFind(viewport, find, endInset, follower.releaseFollow);
   const workLog = useMemo<WorkLogView>(() => ({ state: workGroupState, onToggleWorkGroup: toggleWorkGroup }), [workGroupState, toggleWorkGroup]);
 
   return (
     <>
-      <div ref={scroller} className="absolute inset-0 overflow-y-auto overscroll-contain" data-chat-timeline="true" data-assistant-citation-viewport="true">
+      <div ref={scroller} className="absolute inset-0 overflow-y-auto overscroll-contain outline-none" data-chat-timeline="true" tabIndex={-1} data-workspace-focus-default data-assistant-citation-viewport="true">
         <SharedTooltipProvider>
           <div className="chat-lane">
             <div ref={column} className="mx-auto flex min-h-full w-full max-w-(--chat-content-max-width) flex-col pt-6 font-sans text-m leading-relaxed" style={{ paddingBottom: endInset + TIMELINE_END_PADDING }} role="region" aria-label="Conversation">
               {rows.length === 0 && !hideEmpty ? <p className="m-0 py-10 text-center text-muted">{loading ? 'Loading the conversation.' : 'Nothing has been said here yet.'}</p> : null}
+              <MarkdownFindContext value={find !== null}>
               <HeldActCtx value={onAct ?? null}>
                 <SecretAskCtx value={onSecret ?? null}>
                   <WorkLogCtx value={workLog}>
@@ -243,6 +252,7 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
                   </WorkLogCtx>
                 </SecretAskCtx>
               </HeldActCtx>
+              </MarkdownFindContext>
               <ThreadNow {...now} />
               {footer}
               <div ref={spacer} aria-hidden="true" className="shrink-0" data-timeline-end-space="true" />
@@ -250,7 +260,7 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
           </div>
         </SharedTooltipProvider>
       </div>
-      <QuoteSelectionToolbar viewport={viewport} onCite={onCite} />
+      <QuoteSelectionToolbar viewport={viewport} onCite={onCite} onAskInSideChat={onAskInSideChat} />
       <SharedTooltipProvider>
         <TimelineMinimap {...minimap} onWheel={forwardMinimapWheel} onSelect={(item) => follower.jumpToRow(item.id, TIMELINE_MINIMAP_TARGET_OFFSET)} />
       </SharedTooltipProvider>

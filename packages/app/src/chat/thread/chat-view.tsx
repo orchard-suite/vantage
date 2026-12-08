@@ -1,4 +1,4 @@
-// upstream: t3code thread.view@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
+// upstream: t3code thread.view@7d506d4d63e9dedb4fa6feee44b38ed2ed41436b
 /**
  * The chat page: a conversation over its message box, under its header.
  * One view serves the new chat and every conversation, and it stays
@@ -7,14 +7,14 @@
  * hub's stream and knows nothing of the address bar: its host says which
  * conversation is shown and is told when another one should be.
  *
- * The find bar, the side panel, and questions belong to the features that
- * build them.
+ * Embedded, it is a side chat in its conversation's panel: no header, and
+ * its keys answer only inside its pane.
  */
 import { ExpandedImageDialogHost } from '../media/expanded-image-dialog.tsx';
 import { ImageExpandContext, openExpandedImage } from '../media/expanded-image.ts';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import type { Answer, ConversationMode, ConversationSummary, Effort, Send, SproutAttachment, SproutModels } from '../../../../hub/src/sprout/contract.ts';
+import type { Answer, ConversationMode, ConversationSummary, Effort, Send, SproutAttachment } from '../../../../hub/src/sprout/contract.ts';
 import { providerStatusBannerKey, providerStatusItem, useProviderStatusBannerDismissed } from '../model/provider-status.tsx';
 import { readModels, useSproutModels, type ReadModels } from '../model/use-models.ts';
 import { layoutMotion } from '../lib/layout-motion.ts';
@@ -25,16 +25,15 @@ import { threadActivitySnapshot } from '../announce/thread-activity-announcement
 import { attachFile, deleteConversation, forkConversation, readAttachment, renameConversation, saveSecret, sendOn, startConversation } from '../state/api.ts';
 import { useTimelineRewind, type RewindApi } from './use-timeline-rewind.ts';
 import { draftFiles, releaseDraftFiles, shownDraftFiles, type AttachmentStore, type DraftFile } from '../composer/attachment-store.ts';
-import { canResume, openAsk, type Queued } from '../state/conversation.ts';
+import { openAsk, type Queued } from '../state/conversation.ts';
 import { conversations, useConversation, type Conversations } from '../state/store.ts';
 import { MessagesTimeline, type MessagesTimelineHandle } from '../timeline/messages-timeline.tsx';
 import { forgetTimelinePosition } from '../timeline/timeline-scroll-anchoring.ts';
 import { syncPhase } from '../timeline/status-line.logic.ts';
 import { ThreadSyncStatus } from '../timeline/status-line.tsx';
 import { Button } from '../ui/button.tsx';
-import { AlertDialog, AlertDialogClose, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogPopup, AlertDialogTitle } from '../ui/dialog.tsx';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '../ui/small.tsx';
-import type { Quote } from '../../../../hub/src/sprout/quotes.ts';
+import { serializeQuote, type Quote } from '../../../../hub/src/sprout/quotes.ts';
 import type { QuoteSourceAnchor } from '../quote/text-selection.ts';
 import { toastManager } from '../ui/toast.tsx';
 import { ChatComposer, type ChatComposerHandle } from '../composer/chat-composer.tsx';
@@ -54,7 +53,18 @@ import { useRedirectToComposer } from '../composer/use-redirect-to-composer.ts';
 import { useFocusComposerOnThreadOpen } from '../composer/use-focus-on-open.ts';
 import { useComposerFocus } from '../composer/use-composer-focus.ts';
 import { ComposerSurface } from '../composer/surface.tsx';
-import { useComposerShortcuts } from '../composer/shortcuts.ts';
+import type { ComposerSubmissionIntent } from '../keys/intent.ts';
+import type { ChatShortcutCommands } from '../keys/use-chat-shortcuts.ts';
+import { planAdvanceToNext } from '../list/advance.ts';
+import { startInBackground } from './background-send.ts';
+import { threadShortcutContext, useThreadCommands } from './use-thread-commands.ts';
+import { ThreadFindBar } from '../find/find-bar.tsx';
+import { useThreadFind } from '../find/use-thread-find.ts';
+import { workspaceAreaProps } from '../keys/workspace-focus.ts';
+import { NO_SIDE_CHAT, parseSideChatCommand, type SideChat } from '../panel/side-chat.ts';
+import { DeleteConversationDialog } from './delete-conversation-dialog.tsx';
+import { useConversationActs } from './use-conversation-acts.ts';
+import { useThreadDetails } from '../details/use-thread-details.tsx';
 
 /** What the chat asks of the hub about a conversation. */
 export interface ChatApi extends RewindApi {
@@ -96,14 +106,24 @@ export interface ChatViewProps {
   readonly freshArms?: FreshSessionArms;
   /** Reads the models a person may pick. */
   readonly readModels?: ReadModels;
+  /** The page's own keyboard commands: the list, the panel. */
+  readonly commands?: ChatShortcutCommands;
+  /** A conversation's address, for the link a copy puts on the clipboard. */
+  readonly addressOf?: (id: string) => string;
+  /** Starts side chats from the conversation shown; none offers none. */
+  readonly sideChat?: SideChat;
+  /** The header's own controls, after the title: the panel's toggle. */
+  readonly headerControls?: ReactNode;
+  /** A side chat in its conversation's panel: no header, and keys only inside its pane. */
+  readonly embedded?: boolean;
 }
 
 /** The new chat's key among the conversations' ids. */
 const NEW = '';
 const NEW_TITLE = 'New conversation';
 
-const HERO = 'pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]';
-const DOCKED = 'pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2';
+const HERO = 'pointer-events-none outline-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]';
+const DOCKED = 'pointer-events-none outline-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2';
 
 // What a screen reader hears of a turn: how it stands. A person cannot choose more yet.
 const ANNOUNCE = 'status';
@@ -120,7 +140,7 @@ function useSameSends(next: readonly PendingSend[]): readonly PendingSend[] {
 
 const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');
 
-export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels }: ChatViewProps) {
+export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels, commands: pageCommands, addressOf, sideChat = NO_SIDE_CHAT, headerControls, embedded = false }: ChatViewProps) {
   // A conversation this view started is shown at once, before the host has moved to it.
   const [promoted, setPromoted] = useState<ConversationSummary | null>(null);
   if (promoted !== null && conversationId !== null) setPromoted(null);
@@ -160,8 +180,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     return cited;
   });
   const rewind = useTimelineRewind({ shown, conversation, api, drafts, files, focusBox: () => box.current?.focusAtEnd(), onFork });
-  useRedirectToComposer(box, true);
-  useComposerShortcuts(box, true);
+  useRedirectToComposer(box, !embedded);
   const queueControl = useRef<QueuedRunsControlHandle>(null);
   const deleteAskedFrom = useRef<HTMLElement | null>(null);
   // The page keys of the message box move the conversation.
@@ -175,6 +194,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const saving = useSameSends(unsettled.filter((p) => p.queued));
   const onTimeline = saving.length === 0 ? unsettled : unsettled.filter((p) => !p.queued);
   const closed = held?.stream === 'closed';
+  const find = useThreadFind(closed ? null : shown);
   const sync = syncPhase(held?.stream);
   const isWorking = conversation?.state === 'working';
   const hasTimelineEntries = (conversation ? conversation.entries.length + conversation.queue.length : 0) + unsettled.length > 0;
@@ -243,11 +263,14 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     void answer(planAsk, { allow: true }).finally(() => setApproving((a) => (a === planAsk ? null : a)));
   });
 
-  const send = useStableCallback((said: string, now: boolean): boolean => {
+  const send = useStableCallback((said: string, now: boolean, intent: ComposerSubmissionIntent = 'foreground'): boolean => {
     if (!configured) return false;
     // Files go only with a new message, never as an answer or over a queued one.
     const withFiles = planAsk === undefined && queued.editingId === null && files.files(key).length > 0;
     if (!said && !withFiles) return false;
+    // `/side` beats an open question and a plan's change, which would send the words here.
+    const side = queued.editingId === null ? parseSideChatCommand(said) : null;
+    if (side) return sendToSideChat(side.prompt);
     // Words sent while a plan waits for a yes go back as the change asked for.
     if (planAsk !== undefined && queued.editingId === null) {
       void answer(planAsk, { allow: false, note: said });
@@ -265,6 +288,10 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
       drafts.clear(key);
       return true;
     }
+    // The new chat's words start a conversation the person stays off.
+    if (intent === 'background' && shown === null) return sendInBackground(said);
+    // Where the page goes once the words are on their way, read from the list as it stands now.
+    const after = shown === null ? null : intent === 'next' ? planAdvanceToNext(shown) : intent === 'background' ? onNew : null;
     // Read once: an arm made while this send is on its way belongs to the next message.
     const arm = freshAvailable ? freshArms.read(key) : undefined;
     const sendKey = `send-${++sends.current}`;
@@ -315,6 +342,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
         sent.current.push(...sending);
         if (arm !== undefined) freshArms.disarm(on, arm);
         if (answer.id !== undefined) setPending((all) => all.map((p) => (p.key === sendKey ? { ...p, id: answer.id! } : p)));
+        after?.();
       } catch (error) {
         const at = on ?? NEW;
         setPending((all) => all.filter((p) => p.key !== sendKey));
@@ -328,36 +356,40 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     return true;
   });
 
-  const stop = useStableCallback((): void => {
-    if (shown === null) return;
-    api.send(shown, { type: 'stop' }).catch((error: unknown) => toastManager.add({ type: 'error', title: 'The turn did not stop', description: words(error) }));
-  });
+  const sendToSideChat = (prompt: string): boolean => {
+    if (sideChat.disabledReason !== null) {
+      toastManager.add({ type: 'warning', title: 'Side chat not started', description: sideChat.disabledReason });
+      return false;
+    }
+    if (files.files(key).length > 0) {
+      toastManager.add({ type: 'warning', title: 'Side chat not started', description: 'Remove the attachments, then send it again.' });
+      return false;
+    }
+    drafts.clear(key);
+    void sideChat.open(prompt ? { text: prompt } : undefined).then((started) => {
+      if (!started && !drafts.read(key).prompt) drafts.setPrompt(key, prompt ? `/side ${prompt}` : '/side ');
+    });
+    return true;
+  };
+  // The quote goes to the side chat's own box, unsent; this conversation's box stays as it is.
+  const askInSideChat = useStableCallback((quote: Quote): boolean => sideChat.openDraft(`${serializeQuote(quote)} `));
 
-  const forceStop = useStableCallback((): Promise<unknown> => {
-    if (shown === null) return Promise.resolve();
-    return api.send(shown, { type: 'stop', force: true }).catch((error: unknown) => toastManager.add({ type: 'error', title: 'The turn did not stop', description: words(error) }));
-  });
-
-  const queueAct = useStableCallback((what: 'queue.now' | 'queue.drop', id: string): Promise<unknown> => {
-    if (shown === null) return Promise.resolve();
-    return api.send(shown, { type: what, id }).catch((error: unknown) => toastManager.add({ type: 'error', title: what === 'queue.now' ? 'Could not send queued message' : 'Could not remove queued message', description: words(error) }));
-  });
-
-  // A Resume on its way is not offered again, so a second press sends nothing.
-  const [resuming, setResuming] = useState<string | null>(null);
-  const resumable = shown !== null && canResume(conversation) && resuming !== shown;
-  const resume = useStableCallback((): void => {
-    if (shown === null) return;
-    const on = shown;
-    setResuming(on);
-    api.send(on, { type: 'resume' }).then(
-      () => setResuming((r) => (r === on ? null : r)),
+  const sendInBackground = (said: string): boolean => {
+    const sending = files.take(key);
+    drafts.clear(key);
+    startInBackground(api, { text: said, files: sending, model: newModel, mode: newMode, effort: newEffort }).then(
+      () => sent.current.push(...sending),
       (error: unknown) => {
-        setResuming((r) => (r === on ? null : r));
-        toastManager.add({ type: 'error', title: 'Could not resume the conversation', description: words(error) });
+        if (!drafts.read(NEW).prompt) drafts.setPrompt(NEW, said);
+        files.restore(NEW, sending);
+        toastManager.add({ type: 'error', title: 'The conversation did not start', description: words(error) });
       },
     );
-  });
+    return true;
+  };
+
+  const acts = useConversationActs({ shown, conversation, api, newChat: { setMode: setNewMode, setModel: setNewModel, setEffort: setNewEffort } });
+  const { stop, resumable, resume } = acts;
 
   const keepSession = useStableCallback(() => freshArms.disarm(key));
   const notices = useMemo(() => {
@@ -367,30 +399,29 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     return all.length > 0 ? all : undefined;
   }, [freshArmed, queued.editingId, keepSession, planAsk, approvePlan, approving, modelList, providerDismissed, refreshingModels, refreshModels]);
 
-  const sendQueuedNow = useStableCallback((id: string) => queueAct('queue.now', id));
-  const removeQueued = useStableCallback((id: string) => queueAct('queue.drop', id));
-
-  const changeMode = useStableCallback((next: ConversationMode): void => {
-    if (shown === null) return setNewMode(next);
-    api.send(shown, { type: 'mode', mode: next }).catch((error: unknown) => toastManager.add({ type: 'error', title: 'The mode did not change', description: words(error) }));
-  });
-
-  const changeModel = useStableCallback((next: string): void => {
-    if (shown === null) return setNewModel(next);
-    api.send(shown, { type: 'model', model: next }).catch((error: unknown) => toastManager.add({ type: 'error', title: 'The model did not change', description: words(error) }));
-  });
-
-  const changeEffort = useStableCallback((next: Effort | null): void => {
-    if (shown === null) return setNewEffort(next ?? undefined);
-    api.send(shown, { type: 'effort', effort: next }).catch((error: unknown) => toastManager.add({ type: 'error', title: 'The level did not change', description: words(error) }));
-  });
-
-  // A click on a held act's card: the hub makes or drops that one act, and the card shows what it answers.
-  const act = useStableCallback((id: string, go: boolean): Promise<unknown> => (shown === null ? Promise.resolve() : api.send(shown, { type: 'act', act: id, send: go })));
-  const saveAsked = useStableCallback((ask: string, value: string): Promise<unknown> => (shown === null ? Promise.resolve() : api.secret(shown, ask, value)));
-  const declineAsked = useStableCallback((ask: string): Promise<unknown> => (shown === null ? Promise.resolve() : api.send(shown, { type: 'answer', ask, answer: {} })));
   const secretAsk = waitingOn?.body.kind === 'secret' ? waitingOn.id : undefined;
-  const onSecret = useMemo(() => ({ waiting: secretAsk, save: saveAsked, decline: declineAsked }), [secretAsk, saveAsked, declineAsked]);
+  const onSecret = useMemo(() => ({ waiting: secretAsk, save: acts.saveAsked, decline: acts.declineAsked }), [secretAsk, acts.saveAsked, acts.declineAsked]);
+
+  const shortcutState = {
+    shown,
+    turnRunning: isWorking,
+    composerEmpty: () => queued.editingId === null && question === undefined && !drafts.read(key).prompt.trim() && files.files(key).length === 0,
+  };
+  const [composerElement, setComposerElement] = useState<HTMLDivElement | null>(null);
+  const details = useThreadDetails({ shown, conversation, off: embedded || closed, onOpen });
+  useThreadCommands({
+    ...shortcutState,
+    enabled: !closed,
+    ...(embedded ? { embedded: true, composerElement } : {}),
+    box,
+    queue: queueControl,
+    canStop: isWorking,
+    onStop: stop,
+    onNew,
+    ...(addressOf ? { addressOf } : {}),
+    find,
+    ...(embedded ? {} : { extra: { ...details.commands, ...pageCommands } }),
+  });
 
   const remove = useStableCallback((id: string): void => {
     setDeleting(null);
@@ -407,12 +438,14 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
 
   return (
     <div ref={setRoot} className="relative flex min-h-0 min-w-0 flex-1 flex-col" data-chat-view="true">
-      <ChatHeader conversationId={closed ? null : shown} title={closed ? 'Conversation' : title} onRename={(next) => (shown === null ? Promise.resolve() : api.rename(shown, next))} onNew={onNew} onDelete={(from) => {
-          deleteAskedFrom.current = from;
-          setDeleting(shown);
-        }}
-      />
-      <div className="relative min-h-0 flex-1" data-chat-canvas="true">
+      {embedded ? null : (
+        <ChatHeader conversationId={closed ? null : shown} title={closed ? 'Conversation' : title} controls={<>{details.toggle}{headerControls}</>} onRename={(next) => (shown === null ? Promise.resolve() : api.rename(shown, next))} onNew={onNew} onDelete={(from) => {
+            deleteAskedFrom.current = from;
+            setDeleting(shown);
+          }}
+        />
+      )}
+      <div ref={details.setCanvas} style={details.canvasStyle} {...(embedded ? {} : workspaceAreaProps('conversation', 1))} className="relative min-h-0 flex-1 outline-none" data-chat-canvas="true">
         {closed ? (
           <Empty className="absolute inset-0">
             <EmptyHeader>
@@ -426,6 +459,9 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
             </EmptyContent>
           </Empty>
         ) : (
+          <>
+          <ThreadFindBar {...find.bar} />
+          {details.card}
           <ImageExpandContext value={(preview) => openExpandedImage(shown ?? key, preview)}>
             <MessagesTimeline
               ref={timeline}
@@ -436,18 +472,20 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
               endInset={isNewChatState ? 0 : overlayHeight}
               hideEmpty={isNewChatState}
               onShowScrollToEndChange={setShowScrollToEnd}
-              onAct={act}
+              onAct={acts.act}
               onSecret={onSecret}
               onCite={citeQuote}
+              {...(sideChat.available ? { onAskInSideChat: askInSideChat } : {})}
               rewind={rewind}
+              find={find.timeline}
               footer={
                 <QueuedRunsControl
                   ref={queueControl}
                   queue={conversation?.queue ?? NO_QUEUE}
                   saving={saving}
                   editingId={queued.editingId}
-                  onSendNow={sendQueuedNow}
-                  onRemove={removeQueued}
+                  onSendNow={acts.sendQueuedNow}
+                  onRemove={acts.removeQueued}
                   onEdit={queued.begin}
                   onCancelEdit={queued.cancel}
                 />
@@ -455,7 +493,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
             />
             <ThreadActivityAnnouncer threadKey={shown} {...activity} detailBehind={held?.loading ?? false} level={ANNOUNCE} conversation={undefined} />
             {showScrollToEnd && !isNewChatState ? <ScrollToEndButton bottom={overlayHeight + 4} onScrollToEnd={() => timeline.current?.scrollToEnd(true)} /> : null}
-            <div data-chat-composer-overlay="true" data-new-chat={isNewChatState ? 'true' : undefined} className={isNewChatState ? HERO : DOCKED}>
+            <div {...(embedded ? {} : workspaceAreaProps('composer', 2))} ref={setComposerElement} data-chat-composer-overlay="true" data-new-chat={isNewChatState ? 'true' : undefined} className={isNewChatState ? HERO : DOCKED}>
               <div ref={transitionGroupRef} className="chat-lane w-full">
                 <ComposerSurface.Shell ref={overlay} data-chat-composer-stack="true" className="pointer-events-auto z-10">
                   {isNewChatState ? (
@@ -474,24 +512,25 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
                       configured={configured}
                       roomy={isNewChatState}
                       mode={mode}
-                      onMode={changeMode}
-                      modelPicker={{ models: modelList, model, effort, onModel: changeModel, onEffort: changeEffort }}
+                      onMode={acts.changeMode}
+                      modelPicker={{ models: modelList, model, effort, onModel: acts.changeModel, onEffort: acts.changeEffort }}
                       onSend={send}
                       onStop={stop}
-                      onForceStop={forceStop}
+                      onForceStop={acts.forceStop}
                       pageKeys={pageKeys}
                       drafts={drafts}
                       files={files}
                       editingQueued={queued.editingId !== null}
                       onMoveQueuedToStash={queued.drop}
-                      onSteerQueued={(repeat) => queueControl.current?.steerNext(repeat) ?? false}
-                      onEditLatestQueued={(repeat) => queueControl.current?.editLatest(repeat) ?? false}
+                      draft={shown === null}
+                      shortcutContext={(target) => threadShortcutContext(shortcutState, target)}
                       {...(notices ? { notices } : {})}
                       onResume={resumable ? resume : undefined}
                       question={question}
                       onAnswer={answer}
                       planChanges={planAsk !== undefined}
                       onFreshSession={freshAvailable ? () => freshArms.arm(key) : undefined}
+                      sideChatDisabledReason={sideChat.disabledReason}
                     />
                   </div>
                 </ComposerSurface.Shell>
@@ -499,22 +538,10 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
             </div>
             <ExpandedImageDialogHost conversation={shown ?? key} />
           </ImageExpandContext>
+          </>
         )}
       </div>
-      <AlertDialog open={deleting !== null && deleting === shown} onOpenChange={(open) => (open ? undefined : setDeleting(null))}>
-        <AlertDialogPopup finalFocus={deleteAskedFrom}>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete this conversation?</AlertDialogTitle>
-            <AlertDialogDescription>"{title}" and everything said in it is removed for good.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>Cancel</AlertDialogClose>
-            <Button variant="destructive" onClick={() => (deleting === null ? undefined : remove(deleting))}>
-              Delete
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogPopup>
-      </AlertDialog>
+      <DeleteConversationDialog open={deleting !== null && deleting === shown} title={title} askedFrom={deleteAskedFrom} onCancel={() => setDeleting(null)} onDelete={() => (deleting === null ? undefined : remove(deleting))} />
     </div>
   );
 }

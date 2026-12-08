@@ -25,6 +25,7 @@ import { PageView, viewKey } from './views/index.tsx';
 import { SettingsShell } from './kit/settings.tsx';
 import { ActsContext, Toast, useToast, type Acts } from './lib/acts.tsx';
 import { SURFACE_LAUNCHER_KEYS_ATTRIBUTE } from './chat/composer/focus-redirect.ts';
+import { isKeyCommand } from './chat/keys/keys.ts';
 
 /** How long the app waits after a word on the reader's stream before it reads again, so a burst reads once. */
 const SETTLE_MS = 300;
@@ -245,9 +246,9 @@ export function App() {
 
   useEffect(() => {
     const keys = (e: KeyboardEvent): void => {
-      if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)) {
+      if (isKeyCommand(e, 'commandPalette.toggle')) {
         e.preventDefault();
-        setPalette('');
+        setPalette((p) => (p === null ? '' : null));
         return;
       }
       if (e.key === 'Escape' && panelOver && !document.querySelector('dialog[open]')) {

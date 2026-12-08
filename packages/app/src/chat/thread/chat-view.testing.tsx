@@ -1,0 +1,181 @@
+/**
+ * The chat page as its tests mount it: a stand-in hub that records each
+ * call, a stream of made-up events, and stores of its own.
+ */
+import { render } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type {
+  ConversationSummary,
+  Send,
+  SproutAttachment,
+  SproutModels,
+} from "../../../../hub/src/sprout/contract.ts";
+import { fakeConversations } from "../testing/stream.ts";
+import { createDraftStore } from "../composer/draft-store.ts";
+import { createFreshSessionArms } from "../composer/fresh-session.ts";
+import { createAttachmentStore } from "../composer/attachment-store.ts";
+import type { ChatShortcutCommands } from "../keys/use-chat-shortcuts.ts";
+import { ToastProvider } from "../ui/toast.tsx";
+import { LIST_KEY } from "../list/use-list.ts";
+import type { SideChat } from "../panel/side-chat.ts";
+import { ChatView, type ChatApi } from "./chat-view.tsx";
+
+/** Longer than a frame: what a store was sent is drawn by then. */
+export const FRAME = 40;
+
+export const summary = (
+  over: Partial<ConversationSummary> = {},
+): ConversationSummary => ({
+  id: "c1",
+  title: "",
+  state: "done",
+  model: "harbor-large",
+  mode: "default",
+  createdAt: "2026-01-05T09:00:00.000Z",
+  updatedAt: "2026-01-05T09:00:00.000Z",
+  seq: 0,
+  ...over,
+});
+
+export interface Hub extends ChatApi {
+  readonly calls: string[];
+  /** The zone each message was sent with. */
+  readonly zones: (string | undefined)[];
+  /** Set to refuse the next send with these words. */
+  refuse: string | null;
+  /** Holds every send until released. */
+  hold: (() => void) | null;
+}
+
+export function hub(): Hub {
+  const calls: string[] = [];
+  const zones: (string | undefined)[] = [];
+  let made = 0;
+  const h: Hub = {
+    calls,
+    zones,
+    refuse: null,
+    hold: null,
+    start: async (model?: string) => {
+      calls.push(model ? `start ${model}` : "start");
+      return summary({ id: `c${++made}` });
+    },
+    send: async (id: string, what: Send) => {
+      calls.push(
+        `${what.type} ${id}${what.type === "rewind" ? ` ${what.message}` : ""}${what.type === "send" ? ` ${what.text}${what.now ? " now" : ""}${what.fresh ? " fresh" : ""}${what.attachments?.length ? ` +${what.attachments.map((a) => a.name).join(",")}` : ""}` : what.type === "effort" ? ` ${what.effort}` : ""}`,
+      );
+      if (what.type === "send") zones.push(what.zone);
+      if (h.hold === null && h.refuse === null) return { id: "m1" };
+      await new Promise<void>((release) => (h.hold = release));
+      if (h.refuse !== null) throw new Error(h.refuse);
+      return { id: "m1" };
+    },
+    attach: async (id: string, file: File) => {
+      calls.push(`attach ${id} ${file.name}`);
+      return {
+        id: `${"a".repeat(64)}.png`,
+        name: file.name,
+        mimeType: file.type,
+        size: file.size,
+      };
+    },
+    file: async (id: string, attachment: SproutAttachment) => {
+      calls.push(`file ${id} ${attachment.name}`);
+      return new File(["# Orders"], attachment.name, {
+        type: attachment.mimeType,
+      });
+    },
+    fork: async (id: string, turn: string) => {
+      calls.push(`fork ${id} ${turn}`);
+      if (h.hold !== null)
+        await new Promise<void>((release) => (h.hold = release));
+      return summary({ id: `c${++made}`, title: "The shop fork" });
+    },
+    secret: async (id: string, ask: string, value: string) =>
+      void calls.push(`secret ${id} ${ask} ${value.length}`),
+    rename: async (id: string, title: string) =>
+      void calls.push(`rename ${id} ${title}`),
+    remove: async (id: string) => void calls.push(`remove ${id}`),
+  };
+  return h;
+}
+
+/** A hub that has not answered which models it offers. */
+const unread = (): Promise<SproutModels> => new Promise(() => undefined);
+
+export function mount(
+  over: {
+    id?: string | null;
+    summary?: ConversationSummary;
+    configured?: boolean;
+    models?: SproutModels;
+    commands?: ChatShortcutCommands;
+    addressOf?: (id: string) => string;
+    sideChat?: SideChat;
+    embedded?: boolean;
+  } = {},
+) {
+  const f = fakeConversations();
+  const h = hub();
+  const moves: string[] = [];
+  const drafts = createDraftStore();
+  const freshArms = createFreshSessionArms();
+  const files = createAttachmentStore();
+  const models = over.models;
+  let id = over.id ?? null;
+  // The app's root gives the chat a query client; the details card reads the list from it.
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  });
+  client.setQueryData(LIST_KEY, {
+    configured: true,
+    conversations: over.summary ? [over.summary] : [],
+  });
+  const draw = () => (
+    <QueryClientProvider client={client}>
+      <ToastProvider>
+        <ChatView
+          conversationId={id}
+          summary={over.summary}
+          configured={over.configured ?? true}
+          onOpen={(made) => {
+            moves.push(`open ${made.id}`);
+            id = made.id;
+            view.rerender(draw());
+          }}
+          onNew={() => {
+            moves.push("new");
+            id = null;
+            view.rerender(draw());
+          }}
+          onFork={(made) => {
+            moves.push(`fork ${made.id}`);
+            id = made.id;
+            view.rerender(draw());
+          }}
+          api={h}
+          from={f.conversations}
+          drafts={drafts}
+          files={files}
+          freshArms={freshArms}
+          readModels={models ? async () => models : unread}
+          {...(over.commands ? { commands: over.commands } : {})}
+          {...(over.addressOf ? { addressOf: over.addressOf } : {})}
+          {...(over.sideChat ? { sideChat: over.sideChat } : {})}
+          {...(over.embedded ? { embedded: true } : {})}
+        />
+      </ToastProvider>
+    </QueryClientProvider>
+  );
+  const view = render(draw());
+  return {
+    f,
+    h,
+    files,
+    moves,
+    show: (next: string | null) => {
+      id = next;
+      view.rerender(draw());
+    },
+  };
+}

@@ -37,10 +37,41 @@ export interface ConversationRow {
   readonly seq: string | number;
   readonly created_at: Date;
   readonly updated_at: Date;
+  readonly pinned_at: Date | null;
+  readonly pin_key: string | null;
+  readonly active_key: string | null;
+  readonly settled_at: Date | null;
+  readonly unsettled_at: Date | null;
+  readonly snoozed_until: Date | null;
+  readonly snoozed_at: Date | null;
+  readonly visited_at: Date | null;
+  readonly sent_at: Date | null;
+  readonly ended_at: Date | null;
+  readonly state_at: Date | null;
+  readonly forked_from: string | null;
+  readonly side: boolean;
 }
 
+const iso = (d: Date | null | undefined): string | undefined => (d ? d.toISOString() : undefined);
+
 export function summaryOf(r: ConversationRow): ConversationSummary {
-  return { id: r.id, title: r.title, state: r.state, model: r.model, mode: r.mode, ...(r.effort ? { effort: r.effort } : {}), createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(), seq: Number(r.seq) };
+  const list: Record<string, string | undefined> = {
+    pinnedAt: iso(r.pinned_at),
+    pinKey: r.pin_key ?? undefined,
+    activeKey: r.active_key ?? undefined,
+    settledAt: iso(r.settled_at),
+    unsettledAt: iso(r.unsettled_at),
+    snoozedUntil: iso(r.snoozed_until),
+    snoozedAt: iso(r.snoozed_at),
+    visitedAt: iso(r.visited_at),
+    sentAt: iso(r.sent_at),
+    endedAt: iso(r.ended_at),
+    stateAt: iso(r.state_at),
+    forkedFrom: r.forked_from ?? undefined,
+  };
+  // Only what is set goes on the wire.
+  const set = Object.fromEntries(Object.entries(list).filter(([, v]) => v !== undefined));
+  return { id: r.id, title: r.title, state: r.state, model: r.model, mode: r.mode, ...(r.effort ? { effort: r.effort } : {}), createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(), seq: Number(r.seq), ...set, ...(r.side ? { side: true as const } : {}) };
 }
 
 export interface Owner {
@@ -55,9 +86,9 @@ export async function createConversation(db: Db, owner: Owner, model: string): P
   return rows[0]!;
 }
 
-/** A person's conversations, newest first. */
+/** A person's conversations, newest first, every one not settled before any settled one, so a long settled shelf never pushes out a pinned one. */
 export async function listConversations(db: Db, owner: Owner, limit: number): Promise<ConversationRow[]> {
-  return db.query<ConversationRow>('select * from sprout_conversations where org_id = $1 and user_id = $2 order by updated_at desc limit $3', [owner.orgId, owner.userId, limit]);
+  return db.query<ConversationRow>('select * from sprout_conversations where org_id = $1 and user_id = $2 order by (settled_at is null) desc, updated_at desc limit $3', [owner.orgId, owner.userId, limit]);
 }
 
 /** The owner's conversation; one that is missing and one that is someone else's answer alike, so neither is told from the other. */
@@ -83,7 +114,14 @@ function summaryChange(bodies: readonly EventBody[]): { sql: string; params: unk
     else if (b.kind === 'mode') last.set('mode', b.mode);
     else if (b.kind === 'effort') last.set('effort', b.effort);
   }
-  return { sql: [...last.keys()].map((c, i) => `, ${c} = $${i + 3}`).join(''), params: [...last.values()] };
+  // The times the list reads. A message brings a settled conversation back, from the time it came back.
+  const times = new Set<string>();
+  for (const b of bodies) {
+    if (b.kind === 'sent' || b.kind === 'queued') times.add(', sent_at = now(), unsettled_at = case when settled_at is null then unsettled_at else now() end, settled_at = null');
+    else if (b.kind === 'turn.ended') times.add(', ended_at = now()');
+    else if (b.kind === 'state') times.add(', state_at = now()');
+  }
+  return { sql: [...last.keys()].map((c, i) => `, ${c} = $${i + 3}`).join('') + [...times].join(''), params: [...last.values()] };
 }
 
 /** The conversation is not this engine copy's to write: another copy took it over, or it is gone. */
@@ -126,7 +164,7 @@ export async function append(db: Db, conversationId: string, bodies: readonly Ev
     ]);
     const when = (at[0]?.at ?? new Date()).toISOString();
     await tx.notify(channelName(CONVERSATION_CHANNEL_PREFIX, conversationId), String(last));
-    if (change.params.length) await tx.notify(channelName(SPROUT_PERSON_PREFIX, row.user_id), conversationId);
+    if (change.sql) await tx.notify(channelName(SPROUT_PERSON_PREFIX, row.user_id), conversationId);
     return bodies.map((b, i) => ({ ...b, seq: first + i, at: when }));
   });
 }

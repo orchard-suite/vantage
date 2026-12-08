@@ -31,7 +31,9 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({ planMarkdown }:
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <Badge variant="secondary">Plan</Badge>
-          <h3 className="truncate font-medium text-ink text-m">{title}</h3>
+          <h3 className="truncate font-medium text-ink text-m" data-thread-find-text="true">
+            {title}
+          </h3>
         </div>
         <Menu>
           <MenuTrigger render={<Button aria-label="Plan actions" size="icon-xs" variant="outline" />}>
@@ -44,7 +46,7 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({ planMarkdown }:
         </Menu>
       </div>
       <div className="mt-4">
-        <div className={cn('relative', collapsed && 'max-h-104 overflow-hidden')}>
+        <div className={cn('relative', collapsed && 'max-h-104 overflow-hidden')} data-thread-find-text="true">
           <ChatMarkdown text={collapsed ? buildCollapsedProposedPlanPreviewMarkdown(planMarkdown, { maxLines: 10 }) : stripDisplayedPlanMarkdown(planMarkdown)} />
           {collapsed ? <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-raise via-raise/80 to-transparent" /> : null}
         </div>

@@ -38,8 +38,6 @@ function mount(questions: Question[], extra?: React.ReactNode) {
         onForceStop={async () => undefined}
         drafts={createDraftStore()}
         editingQueued={false}
-        onSteerQueued={() => false}
-        onEditLatestQueued={() => false}
         question={{ ask: 'ask_1', questions }}
         onAnswer={async (ask, answer) => void answers.push([ask, answer])}
       />

@@ -8,7 +8,7 @@
 export const SPROUT_CSS = `
 :root{--chat-content-max-width:46rem}
 .chat-lane{padding-inline-start:calc(env(safe-area-inset-left) + .75rem);padding-inline-end:calc(env(safe-area-inset-right) + .75rem)}
-@media (min-width:640px){.chat-lane{padding-inline-start:calc(env(safe-area-inset-left) + 3rem);padding-inline-end:calc(env(safe-area-inset-right) + 3rem)}}
+@media (min-width:640px){.chat-lane{padding-inline-start:calc(env(safe-area-inset-left) + 3rem);padding-inline-end:calc(env(safe-area-inset-right) + 3rem + var(--chat-lane-end-inset,0px))}}
 html[data-mobile-composer-route-transition="true"]::view-transition-old(root),html[data-mobile-composer-route-transition="true"]::view-transition-new(root){animation:none}
 html[data-mobile-composer-route-transition="true"]::view-transition-group(chat-phone-composer){animation-duration:var(--mobile-composer-transition-duration);animation-timing-function:var(--ease)}
 html[data-mobile-composer-route-transition="true"]::view-transition-image-pair(chat-phone-composer){isolation:isolate}

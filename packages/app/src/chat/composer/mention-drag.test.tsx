@@ -91,7 +91,7 @@ describe('a mention dropped on the box', () => {
   const conversation: Conversation = { seq: 1, title: '', state: 'done', model: 'harbor-large', mode: 'default', entries: [], turns: [], queue: [], todos: [], tasks: [] };
 
   test('lands at the end of the draft as a mention', async () => {
-    const view = render(<ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} mode="default" onMode={() => undefined} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} drafts={createDraftStore()} editingQueued={false} onSteerQueued={() => false} onEditLatestQueued={() => false} />);
+    const view = render(<ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} mode="default" onMode={() => undefined} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} drafts={createDraftStore()} editingQueued={false} />);
     const surface = view.container.querySelector<HTMLElement>('[data-chat-composer-surface]');
     if (!surface) throw new Error('no surface');
     const dataTransfer = { types: [COMPOSER_MENTION_DRAG_TYPE], getData: (format: string) => (format === COMPOSER_MENTION_DRAG_TYPE ? '@SHOP-12' : ''), dropEffect: 'none' };

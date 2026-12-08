@@ -42,3 +42,11 @@ export function effortGlyph(efforts: readonly Effort[], current: Effort | undefi
 export function effortOn(efforts: readonly Effort[], picked: Effort | undefined): Effort | undefined {
   return picked !== undefined && efforts.includes(picked) ? picked : undefined;
 }
+
+/** The next level a key steps to, round the model's levels in order; none when the model has fewer than two. */
+export function stepEffort(efforts: readonly Effort[], current: Effort | undefined, direction: 1 | -1): Effort | undefined {
+  if (efforts.length < 2) return undefined;
+  const ordered = direction > 0 ? efforts : [...efforts].reverse();
+  const position = current === undefined ? -1 : ordered.indexOf(current);
+  return [...ordered.slice(position + 1), ...ordered.slice(0, Math.max(position, 0))][0];
+}

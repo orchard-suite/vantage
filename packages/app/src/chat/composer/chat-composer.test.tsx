@@ -7,6 +7,7 @@ import type { Conversation, Entry } from '../state/conversation.ts';
 import { page } from '../testing/page.ts';
 import { ChatComposer } from './chat-composer.tsx';
 import { createDraftStore, type DraftStore } from './draft-store.ts';
+import { isMac } from './dispatch.ts';
 import { placeCaret, promptBox, promptPlaceholder, promptValue, typeInto } from '../testing/prompt-box.ts';
 
 withDom();
@@ -26,14 +27,13 @@ const working = (over: Partial<Conversation> = {}): Conversation => conversation
 
 interface Seen {
   sends: [string, boolean][];
-  queueKeys: string[];
   stops: number;
   forced: number;
   modes: ConversationMode[];
 }
 
-function mount(over: { conversation?: Conversation; drafts?: DraftStore; draftKey?: string; refuse?: boolean; queueTakes?: boolean; editingQueued?: boolean } = {}) {
-  const seen: Seen = { sends: [], queueKeys: [], stops: 0, forced: 0, modes: [] };
+function mount(over: { conversation?: Conversation; drafts?: DraftStore; draftKey?: string; refuse?: boolean; editingQueued?: boolean } = {}) {
+  const seen: Seen = { sends: [], stops: 0, forced: 0, modes: [] };
   const drafts = over.drafts ?? createDraftStore();
   const draw = (c: Conversation | undefined, key = over.draftKey ?? 'c1') => (
     <ChatComposer
@@ -53,8 +53,6 @@ function mount(over: { conversation?: Conversation; drafts?: DraftStore; draftKe
       onForceStop={async () => void seen.forced++}
       drafts={drafts}
       editingQueued={over.editingQueued ?? false}
-      onSteerQueued={(repeat) => (seen.queueKeys.push(`steer ${repeat}`), over.queueTakes ?? true)}
-      onEditLatestQueued={(repeat) => (seen.queueKeys.push(`edit ${repeat}`), over.queueTakes ?? true)}
     />
   );
   const view = render(draw(over.conversation ?? conversation()));
@@ -64,7 +62,9 @@ function mount(over: { conversation?: Conversation; drafts?: DraftStore; draftKe
 const box = promptBox;
 const type = typeInto;
 const caret = placeCaret;
-const key = (k: string, mods: Partial<Record<'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey', boolean>> = {}): boolean => fireEvent.keyDown(box(), { key: k, ...mods });
+const key = (k: string, mods: Partial<Record<'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey', boolean>> = {}): boolean => fireEvent.keyDown(box(), { key: k, code: k, ...mods });
+/** Command on a Mac, Control elsewhere. */
+const mod = (): { metaKey: boolean } | { ctrlKey: boolean } => (isMac() ? { metaKey: true } : { ctrlKey: true });
 
 describe('the message box', () => {
   test('Enter sends the words without the space around them, and Shift and Enter is a new line', async () => {
@@ -85,7 +85,7 @@ describe('the message box', () => {
     await type('And the dock');
     key('Enter');
     await type('No, the quay');
-    key('Enter', { metaKey: true, ctrlKey: true });
+    key('Enter', mod());
     expect(seen.sends).toEqual([
       ['And the dock', false],
       ['No, the quay', true],
@@ -174,37 +174,6 @@ describe('the message box', () => {
     expect(toggle().getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(toggle());
     expect(seen.modes).toEqual(['plan', 'default']);
-  });
-
-  test('Command or Control with Shift and Enter sends the first queued message, and never a new line in its place', async () => {
-    const { seen } = mount({ conversation: working() });
-    await type('And the dock');
-    expect(key('Enter', { metaKey: true, ctrlKey: true, shiftKey: true })).toBe(false);
-    expect(seen.queueKeys).toEqual(['steer false']);
-    expect(seen.sends).toEqual([]);
-    expect(promptValue()).toBe('And the dock');
-  });
-
-  test('the other way of sending, from an empty box while Sprout answers, sends the first queued message now', async () => {
-    const { seen, redraw } = mount({ conversation: working() });
-    expect(key('Enter', { metaKey: true, ctrlKey: true })).toBe(false);
-    expect(seen.queueKeys).toEqual(['steer false']);
-    // Plain Enter on an empty box sends nothing and steers nothing.
-    key('Enter');
-    redraw(conversation());
-    key('Enter', { metaKey: true, ctrlKey: true });
-    expect(seen.queueKeys).toEqual(['steer false']);
-    expect(seen.sends).toEqual([]);
-  });
-
-  test('Alt and Arrow Up at the start of the box opens the last queued message', async () => {
-    const { seen } = mount({ conversation: working() });
-    await type('mine');
-    await caret(2);
-    expect(key('ArrowUp', { altKey: true })).toBe(true);
-    await caret(0);
-    expect(key('ArrowUp', { altKey: true })).toBe(false);
-    expect(seen.queueKeys).toEqual(['edit false']);
   });
 
   test('with a queued message open, the box offers to update it and does not walk the history', async () => {

@@ -4,7 +4,7 @@
  * the conversation. A click on the title opens its menu; a double click
  * renames it in place. The new chat has a plain heading and no menu.
  */
-import { useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { ChevronDownIcon } from '../ui/icons.tsx';
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from '../ui/menu.tsx';
@@ -27,11 +27,13 @@ export interface ChatHeaderProps {
   readonly onNew: () => void;
   /** Asks to delete; the asker hands focus back to `from` when it is done asking. */
   readonly onDelete: (from: HTMLElement | null) => void;
+  /** The page's controls at the header's end, such as the panel's toggle. */
+  readonly controls?: ReactNode;
 }
 
 const TITLE = 'm-0 min-w-0 truncate font-sans text-m leading-5 font-medium text-ink';
 
-export function ChatHeader({ conversationId, title, onRename, onNew, onDelete }: ChatHeaderProps) {
+export function ChatHeader({ conversationId, title, onRename, onNew, onDelete, controls }: ChatHeaderProps) {
   const [renaming, setRenaming] = useState<{ readonly conversation: string; readonly title: string } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const renameCommitted = useRef(false);
@@ -156,6 +158,7 @@ export function ChatHeader({ conversationId, title, onRename, onNew, onDelete }:
           </MenuPopup>
         </Menu>
       )}
+      {controls ? <div className="ms-auto flex shrink-0 items-center gap-1">{controls}</div> : null}
     </header>
   );
 }

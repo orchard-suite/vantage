@@ -7,122 +7,12 @@ import { promptBox, promptValue, typeInto } from '../testing/prompt-box.ts';
 import { events, fakeConversations } from '../testing/stream.ts';
 import { createDraftStore } from '../composer/draft-store.ts';
 import { createFreshSessionArms } from '../composer/fresh-session.ts';
-import { createAttachmentStore } from '../composer/attachment-store.ts';
+import { isMac } from '../composer/dispatch.ts';
 import { ToastProvider } from '../ui/toast.tsx';
-import { ChatView, type ChatApi } from './chat-view.tsx';
+import { ChatView } from './chat-view.tsx';
+import { FRAME, hub, mount, summary } from './chat-view.testing.tsx';
 
 withDom();
-
-/** Longer than a frame: what a store was sent is drawn by then. */
-const FRAME = 40;
-
-const summary = (over: Partial<ConversationSummary> = {}): ConversationSummary => ({ id: 'c1', title: '', state: 'done', model: 'harbor-large', mode: 'default', createdAt: '2026-01-05T09:00:00.000Z', updatedAt: '2026-01-05T09:00:00.000Z', seq: 0, ...over });
-
-interface Hub extends ChatApi {
-  readonly calls: string[];
-  /** The zone each message was sent with. */
-  readonly zones: (string | undefined)[];
-  /** Set to refuse the next send with these words. */
-  refuse: string | null;
-  /** Holds every send until released. */
-  hold: (() => void) | null;
-}
-
-function hub(): Hub {
-  const calls: string[] = [];
-  const zones: (string | undefined)[] = [];
-  let made = 0;
-  const h: Hub = {
-    calls,
-    zones,
-    refuse: null,
-    hold: null,
-    start: async (model?: string) => {
-      calls.push(model ? `start ${model}` : 'start');
-      return summary({ id: `c${++made}` });
-    },
-    send: async (id: string, what: Send) => {
-      calls.push(`${what.type} ${id}${what.type === 'rewind' ? ` ${what.message}` : ''}${what.type === 'send' ? ` ${what.text}${what.now ? ' now' : ''}${what.fresh ? ' fresh' : ''}${what.attachments?.length ? ` +${what.attachments.map((a) => a.name).join(',')}` : ''}` : what.type === 'effort' ? ` ${what.effort}` : ''}`);
-      if (what.type === 'send') zones.push(what.zone);
-      if (h.hold === null && h.refuse === null) return { id: 'm1' };
-      await new Promise<void>((release) => (h.hold = release));
-      if (h.refuse !== null) throw new Error(h.refuse);
-      return { id: 'm1' };
-    },
-    attach: async (id: string, file: File) => {
-      calls.push(`attach ${id} ${file.name}`);
-      return { id: `${'a'.repeat(64)}.png`, name: file.name, mimeType: file.type, size: file.size };
-    },
-    file: async (id: string, attachment: SproutAttachment) => {
-      calls.push(`file ${id} ${attachment.name}`);
-      return new File(['# Orders'], attachment.name, { type: attachment.mimeType });
-    },
-    fork: async (id: string, turn: string) => {
-      calls.push(`fork ${id} ${turn}`);
-      if (h.hold !== null) await new Promise<void>((release) => (h.hold = release));
-      return summary({ id: `c${++made}`, title: 'The shop fork' });
-    },
-    secret: async (id: string, ask: string, value: string) => void calls.push(`secret ${id} ${ask} ${value.length}`),
-    rename: async (id: string, title: string) => void calls.push(`rename ${id} ${title}`),
-    remove: async (id: string) => void calls.push(`remove ${id}`),
-  };
-  return h;
-}
-
-/** A hub that has not answered which models it offers. */
-const unread = (): Promise<SproutModels> => new Promise(() => undefined);
-
-function mount(over: { id?: string | null; summary?: ConversationSummary; configured?: boolean; models?: SproutModels } = {}) {
-  const f = fakeConversations();
-  const h = hub();
-  const moves: string[] = [];
-  const drafts = createDraftStore();
-  const freshArms = createFreshSessionArms();
-  const files = createAttachmentStore();
-  const models = over.models;
-  let id = over.id ?? null;
-  const draw = () => (
-    <ToastProvider>
-      <ChatView
-        conversationId={id}
-        summary={over.summary}
-        configured={over.configured ?? true}
-        onOpen={(made) => {
-          moves.push(`open ${made.id}`);
-          id = made.id;
-          view.rerender(draw());
-        }}
-        onNew={() => {
-          moves.push('new');
-          id = null;
-          view.rerender(draw());
-        }}
-        onFork={(made) => {
-          moves.push(`fork ${made.id}`);
-          id = made.id;
-          view.rerender(draw());
-        }}
-        api={h}
-        from={f.conversations}
-        drafts={drafts}
-        files={files}
-        freshArms={freshArms}
-        readModels={models ? async () => models : unread}
-      />
-    </ToastProvider>
-  );
-  const view = render(draw());
-  return {
-    f,
-    h,
-    files,
-    moves,
-    show: (next: string | null) => {
-      id = next;
-      view.rerender(draw());
-    },
-  };
-}
 
 /** A message Sprout answered in a turn that ended where the session can go back to. */
 const answered = (id: string, text: string, turn: string, point: string, attachments?: readonly SproutAttachment[]) =>
@@ -164,7 +54,7 @@ describe('the chat page', () => {
     const { f, h, moves } = mount();
     h.hold = () => undefined;
     await type('Draw the shop');
-    fireEvent.keyDown(box(), { key: 'Enter' });
+    fireEvent.keyDown(box(), { key: 'Enter', code: 'Enter' });
     // At once: the words are in the conversation, the box is empty and docked.
     expect(isNewChat()).toBe(false);
     expect(promptValue()).toBe('');
@@ -195,14 +85,14 @@ describe('the chat page', () => {
     const { f, h } = mount();
     fireEvent.click(page().getByRole('button', { name: /Plan/ }));
     await type('Plan the shop');
-    fireEvent.keyDown(box(), { key: 'Enter' });
+    fireEvent.keyDown(box(), { key: 'Enter', code: 'Enter' });
     await settle();
     expect(h.calls).toEqual(['start', 'mode c1', 'send c1 Plan the shop']);
     f.last().opens();
     f.last().sends(...events([{ kind: 'sent', id: 'm1', text: 'Plan the shop' }, { kind: 'state', state: 'working' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }]));
     await settle(FRAME);
     await type('No, the dock');
-    fireEvent.keyDown(box(), { key: 'Enter', ctrlKey: true, metaKey: true });
+    fireEvent.keyDown(box(), { key: 'Enter', code: 'Enter', ...(isMac() ? { metaKey: true } : { ctrlKey: true }) });
     await settle();
     expect(h.calls.slice(3)).toEqual(['send c1 No, the dock now']);
   });
@@ -278,7 +168,7 @@ describe('the chat page', () => {
     await act(async () => void fireEvent.paste(box(), { clipboardData }));
     expect(page().getByRole('button', { name: 'Remove shop.png' })).not.toBeNull();
     expect((page().getByRole('button', { name: 'Submit message' }) as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.keyDown(box(), { key: 'Enter' });
+    fireEvent.keyDown(box(), { key: 'Enter', code: 'Enter' });
     await waitFor(() => expect(h.calls).toEqual(['start', 'attach c1 shop.png', 'send c1  +shop.png']));
     expect(page().queryByRole('button', { name: 'Remove shop.png' })).toBeNull();
     expect(page().getByRole('button', { name: 'Preview shop.png' })).not.toBeNull();
@@ -319,7 +209,7 @@ describe('the chat page', () => {
     f.last().sends(...events([{ kind: 'sent', id: 'm0', text: 'Draw the shop' }, { kind: 'state', state: 'working' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }]));
     await settle(FRAME);
     await type('And the dock');
-    fireEvent.keyDown(box(), { key: 'Enter' });
+    fireEvent.keyDown(box(), { key: 'Enter', code: 'Enter' });
     // Sent while Sprout answers: it joins the queue, which says it is on its way.
     expect(page().getByRole('listitem', { name: 'Queued message 1 of 1, not sent' }).textContent).toContain('Saving');
     await settle();
@@ -341,16 +231,16 @@ describe('the chat page', () => {
     f.last().sends(...events([{ kind: 'sent', id: 'm0', text: 'Draw the shop' }, { kind: 'state', state: 'done' }]));
     await settle(FRAME);
     await type('/clear');
-    fireEvent.keyDown(box(), { key: 'Enter' });
+    fireEvent.keyDown(box(), { key: 'Enter', code: 'Enter' });
     expect(promptValue()).toBe('');
     expect(page().getByText('Your next message starts a fresh session')).not.toBeNull();
     fireEvent.click(page().getByRole('button', { name: 'Keep the current session' }));
     expect(page().queryByText('Your next message starts a fresh session')).toBeNull();
 
     await type('/clear ');
-    fireEvent.keyDown(box(), { key: 'Enter' });
+    fireEvent.keyDown(box(), { key: 'Enter', code: 'Enter' });
     await type('Start over');
-    fireEvent.keyDown(box(), { key: 'Enter' });
+    fireEvent.keyDown(box(), { key: 'Enter', code: 'Enter' });
     await settle(FRAME);
     expect(h.calls).toEqual(['send c1 Start over fresh']);
     expect(page().queryByText('Your next message starts a fresh session')).toBeNull();
@@ -362,7 +252,7 @@ describe('the chat page', () => {
 
     show(null);
     await type('/clear');
-    fireEvent.keyDown(box(), { key: 'Enter' });
+    fireEvent.keyDown(box(), { key: 'Enter', code: 'Enter' });
     await settle(FRAME);
     expect(promptValue()).toBe('');
     expect(h.calls).toEqual(['send c1 Start over fresh']);
@@ -384,7 +274,7 @@ describe('the chat page', () => {
     expect(h.calls).toEqual(['resume c1']);
 
     // Enter on the empty box resumes too, once the first press is answered.
-    fireEvent.keyDown(box(), { key: 'Enter' });
+    fireEvent.keyDown(box(), { key: 'Enter', code: 'Enter' });
     await settle(FRAME);
     expect(h.calls).toEqual(['resume c1', 'resume c1']);
 

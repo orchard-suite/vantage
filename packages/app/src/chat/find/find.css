@@ -1,0 +1,15 @@
+/* upstream: t3code thread.find@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c */
+/* Find's matches, painted without changing the words or what a copy takes.
+   A bare ::highlight rule makes every element work out a highlight style each
+   time it restyles, so each rule sits under the marker find sets only while it paints. */
+[data-thread-find-highlights]::highlight(t3-thread-find),
+[data-thread-find-highlights] ::highlight(t3-thread-find) {
+  color: var(--warn-ink);
+  background-color: var(--warn-bg);
+}
+
+[data-thread-find-highlights]::highlight(t3-thread-find-active),
+[data-thread-find-highlights] ::highlight(t3-thread-find-active) {
+  color: var(--warn-ink);
+  background-color: var(--warn-line);
+}

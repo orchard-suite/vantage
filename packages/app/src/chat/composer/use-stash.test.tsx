@@ -27,16 +27,16 @@ const drawer = () => page().queryByRole('list', { name: 'Stashed prompts' });
 
 function box(props: { readonly editingQueued?: boolean; readonly onMoveQueuedToStash?: () => Promise<boolean> } = {}) {
   return render(
-    <ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} mode="default" onMode={() => undefined} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} drafts={createDraftStore()} editingQueued={props.editingQueued ?? false} onSteerQueued={() => false} onEditLatestQueued={() => false} {...(props.onMoveQueuedToStash ? { onMoveQueuedToStash: props.onMoveQueuedToStash } : {})} />,
+    <ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} mode="default" onMode={() => undefined} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} drafts={createDraftStore()} editingQueued={props.editingQueued ?? false} {...(props.onMoveQueuedToStash ? { onMoveQueuedToStash: props.onMoveQueuedToStash } : {})} />,
   );
 }
 
 describe('the stash shortcut', () => {
   test('is Mod+S alone', () => {
-    expect(isStashShortcut({ key: 's', metaKey: true, ctrlKey: false, shiftKey: false, altKey: false }, true)).toBe(true);
-    expect(isStashShortcut({ key: 's', metaKey: false, ctrlKey: true, shiftKey: false, altKey: false }, false)).toBe(true);
-    expect(isStashShortcut({ key: 'S', metaKey: true, ctrlKey: false, shiftKey: true, altKey: false }, true)).toBe(false);
-    expect(isStashShortcut({ key: 's', metaKey: false, ctrlKey: true, shiftKey: false, altKey: false }, true)).toBe(false);
+    expect(isStashShortcut({ key: 's', metaKey: true, ctrlKey: false, shiftKey: false, altKey: false }, 'MacIntel')).toBe(true);
+    expect(isStashShortcut({ key: 's', metaKey: false, ctrlKey: true, shiftKey: false, altKey: false }, 'Win32')).toBe(true);
+    expect(isStashShortcut({ key: 'S', metaKey: true, ctrlKey: false, shiftKey: true, altKey: false }, 'MacIntel')).toBe(false);
+    expect(isStashShortcut({ key: 's', metaKey: false, ctrlKey: true, shiftKey: false, altKey: false }, 'MacIntel')).toBe(false);
   });
 });
 
