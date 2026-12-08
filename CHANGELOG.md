@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.46.0](https://github.com/orchard-suite/vantage/compare/v5.45.0...v5.46.0) (2026-12-08)
+
+### Features
+
+* **vantage:** send pictures and files to sprout ([4df353f](https://github.com/orchard-suite/vantage/commit/4df353f8a9c97b65cb22292d5fd1dc806184a0b7))
+
 ## [5.45.0](https://github.com/orchard-suite/vantage/compare/v5.44.0...v5.45.0) (2026-12-08)
 
 ### Features
