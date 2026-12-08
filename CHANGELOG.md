@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.40.0](https://github.com/orchard-suite/vantage/compare/v5.39.0...v5.40.0) (2026-12-08)
+
+### Features
+
+* **vantage:** type or paste into the box anywhere ([c22accd](https://github.com/orchard-suite/vantage/commit/c22accd376027a6a1fea44a74da0f03afb184580))
+
 ## [5.39.0](https://github.com/orchard-suite/vantage/compare/v5.38.1...v5.39.0) (2026-12-08)
 
 ### Features
