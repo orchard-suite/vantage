@@ -5,6 +5,7 @@ import { TaskList } from '@tiptap/extension-task-list';
 import { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { EditorState, TextSelection } from '@tiptap/pm/state';
 import { afterEach, describe, expect, test } from 'bun:test';
+import { collapseExpandedComposerCursor } from './composer-logic.ts';
 
 import { ComposerBlockExtensions, ComposerCodeBlockExtension, ComposerListExtensions, ComposerTaskItemExtension } from './rich-doc/blocks.ts';
 import { buildDocJson } from './rich-doc/build.ts';
@@ -111,6 +112,9 @@ describe('literal editor answers', () => {
     const serialized = serializeEditorDoc(doc);
     expect(serialized.value).toBe(value);
     expect(serializeSelection(doc, 1, doc.content.size - 1)).toBe(value);
+    for (let offset = 0; offset <= value.length; offset += 1) {
+      expect(collapseExpandedComposerCursor(value, flatToMarkdown(serialized, offset), true)).toBe(offset);
+    }
   });
 });
 
