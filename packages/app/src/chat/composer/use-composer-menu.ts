@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/components/chat/composerCommandKey.ts@5860bfcc94085d5f1496f85ad251960f8606aa6e
+// upstream: t3code apps/web/src/components/chat/composerCommandKey.ts@26b1b48a743ceaf7d83c5de478b10f87448b4bfd
 /**
  * The menu over the box, run from the box's own edits and keys. A `/` or `@`
  * word at the caret opens it; moving the caret off the word closes it, and

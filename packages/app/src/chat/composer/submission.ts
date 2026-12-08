@@ -1,4 +1,4 @@
-// upstream: t3code composer.send@e970d685347be2ea6cf8ab5715f292b8d9cbd909
+// upstream: t3code composer.send@26b1b48a743ceaf7d83c5de478b10f87448b4bfd
 /**
  * The last check before a draft is sent: a message longer than the hub
  * takes stays in the box with a line that says by how much, and a send the

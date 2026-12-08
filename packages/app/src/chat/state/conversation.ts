@@ -257,5 +257,19 @@ export function openAsk(c: Conversation | undefined): EntryOf<'ask'> | undefined
 /** Why the last turn failed, in the hub's words, while nothing came after it. */
 export function lastFailure(c: Conversation): string | undefined {
   const last = c.turns[c.turns.length - 1];
-  return last?.ended?.outcome === 'failed' ? (last.ended.error ?? 'Sprout could not finish its answer.') : undefined;
+  return last?.ended?.outcome === 'failed' ? (last.ended.error === undefined ? 'Sprout could not finish its answer.' : readableError(last.ended.error)) : undefined;
+}
+
+/** A model's error, as T3's error banner reads it: the message inside a JSON error body, else the words as they came. */
+export function readableError(error: string): string {
+  let payload: unknown;
+  try {
+    payload = JSON.parse(error);
+  } catch {
+    return error;
+  }
+  if (typeof payload !== 'object' || payload === null || !('error' in payload)) return error;
+  const nested = payload.error;
+  if (typeof nested !== 'object' || nested === null || !('message' in nested)) return error;
+  return typeof nested.message === 'string' && nested.message.trim().length > 0 ? nested.message : error;
 }

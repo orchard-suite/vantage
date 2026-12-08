@@ -78,6 +78,29 @@ test('typing narrows the list, and Enter on /clear arms a fresh session and empt
   expect(promptValue()).toBe('');
 });
 
+for (const modifier of ['ctrlKey', 'altKey', 'metaKey'] as const) {
+  test(`an Arrow key with ${modifier} held leaves the highlight where it was`, async () => {
+    mount({ fresh: true });
+    await typeInto('/');
+    await menuOpens();
+    fireEvent.keyDown(promptBox(), { key: 'ArrowDown', [modifier]: true });
+    expect(page().getAllByRole('option')[0]?.getAttribute('aria-selected')).toBe('true');
+  });
+}
+
+for (const modifier of ['ctrlKey', 'metaKey'] as const) {
+  test(`a ${modifier} Enter sends the draft instead of picking the highlighted command`, async () => {
+    const seen = mount({ fresh: true });
+    await typeInto('/cl');
+    await menuOpens();
+    expect(options()).toHaveLength(1);
+    fireEvent.keyDown(promptBox(), { key: 'Enter', [modifier]: true });
+    await settle();
+    expect(seen.fresh).toBe(0);
+    expect(seen.sends).toEqual(['/cl']);
+  });
+}
+
 test('/clear is offered only where there is a session to clear, and a command later in the message offers only /model', async () => {
   mount();
   await typeInto('Draw the shop /');

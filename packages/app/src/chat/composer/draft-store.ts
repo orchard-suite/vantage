@@ -1,4 +1,4 @@
-// upstream: t3code composer.drafts@e970d685347be2ea6cf8ab5715f292b8d9cbd909
+// upstream: t3code composer.drafts@26b1b48a743ceaf7d83c5de478b10f87448b4bfd
 /**
  * What a person has written and not sent, kept for each conversation and
  * for the new chat. A draft survives leaving the page and coming back: it
