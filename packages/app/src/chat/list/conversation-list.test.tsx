@@ -26,7 +26,8 @@ describe('the conversation list', () => {
     fireEvent.click(within(document.querySelector('[data-conversation="till"]')!).getByRole('button', { name: 'Settle' }));
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0]).toEqual({ url: `${SPROUT_API}/till`, method: 'PATCH', body: { settled: true, pinned: false, activeKey: null, snoozedUntil: null } });
-    await waitFor(() => expect(document.querySelector(`[data-conversation="till"]`)).toBeNull());
+    // A yes or no: a failed check that prints an element costs seconds on a slow machine, and the undo notice lasts five.
+    await waitFor(() => expect(document.querySelector(`[data-conversation="till"]`) === null).toBe(true));
     await act(async () => fireEvent.click(page().getByRole('button', { name: /Undo/ })));
     await waitFor(() => expect(writes()).toHaveLength(2));
     expect(writes()[1]!.body).toEqual({ settled: false });
