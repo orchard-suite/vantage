@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.53.2](https://github.com/orchard-suite/vantage/compare/v5.53.1...v5.53.2) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** too-long refusals name the length ([7591264](https://github.com/orchard-suite/vantage/commit/75912641909621f5bbb2c19b6a8a6d53125f4858))
+
 ## [5.53.1](https://github.com/orchard-suite/vantage/compare/v5.53.0...v5.53.1) (2026-12-08)
 
 ### Bug Fixes
