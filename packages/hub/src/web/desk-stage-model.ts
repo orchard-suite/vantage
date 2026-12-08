@@ -8,6 +8,7 @@
  * escaped by the hub. Pure, so the page in the browser reads it.
  */
 import type { Act, ChangeCard, Ends } from '../desk/stage.ts';
+import type { AskCard } from '../tracking/questions.ts';
 import type { FixCard, FixPart } from './conflict-fix.ts';
 import type { Asker, DeskRow, RowForm } from '../desk/queue.ts';
 import type { Criterion } from '../tracking/criteria.ts';
@@ -52,7 +53,7 @@ export interface PositionView {
 export type StageView =
   | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: Prose | null; readonly position: PositionView | null; readonly changes: readonly string[]; readonly acts: readonly Act[] }
   | { readonly form: 'conflict'; readonly row: DeskRow; readonly headline: readonly FixPart[]; readonly sure: 'sure' | 'leaning' | 'split' | null; readonly cards: readonly FixCard[]; readonly reason: Prose | null; readonly against: Prose | null; readonly waits: string | null; readonly acts: readonly Act[] }
-  | ({ readonly form: 'question'; readonly row: DeskRow; readonly question: Prose; readonly by: Asker; readonly at: string; readonly item: ItemView; readonly note: { readonly at: string; readonly prose: Prose; readonly lead: string } | null; readonly acts: readonly Act[] } & Ends)
+  | ({ readonly form: 'question'; readonly row: DeskRow; readonly card: AskCard; readonly by: Asker; readonly at: string; readonly item: ItemView; readonly note: { readonly at: string; readonly prose: Prose; readonly lead: string } | null; readonly acts: readonly Act[] } & Ends)
   | ({ readonly form: 'proposal'; readonly row: DeskRow; readonly reason: string; readonly evidence: readonly string[]; readonly cards: readonly ChangeCard[]; readonly stale: readonly string[]; readonly item: ItemView; readonly acts: readonly Act[] } & Ends)
   | { readonly form: 'insight'; readonly row: DeskRow; readonly lead: string; readonly seen: readonly string[]; readonly about: ItemView | null; readonly acts: readonly Act[] }
   | ({ readonly form: 'move'; readonly row: DeskRow; readonly item: ItemView; readonly moves: readonly string[]; readonly acts: readonly Act[] } & Ends)
@@ -62,7 +63,7 @@ export type StageView =
   | ({ readonly form: 'check'; readonly row: DeskRow; readonly item: ItemView; readonly run: { readonly summary: string; readonly proof: readonly string[] } | null; readonly proof: readonly string[]; readonly acts: readonly Act[] } & Ends);
 
 /** The stage for an open row, where it sits in its list; or the line that says nothing is open, or that the row stopped waiting. */
-export type StageAt = { readonly stage: StageView; readonly at: number; readonly of: number } | { readonly empty: true; readonly gone: boolean };
+export type StageAt = { readonly stage: StageView; readonly at: number; readonly of: number; /** For a row about one item: the snooze choices of its workspace (VAN-3141). */ readonly snooze?: readonly string[] } | { readonly empty: true; readonly gone: boolean };
 
 /** What the asker did, after their name. */
 export const VERB: Record<RowForm, string> = {
@@ -71,6 +72,7 @@ export const VERB: Record<RowForm, string> = {
   proposal: 'suggests a plan change',
   insight: 'noticed something',
   move: 'needs you to act',
+  task: 'needs you to do this',
   approval: 'asks for your approval',
   gate: 'changed it, and it waits for an admin',
   question: 'asks you',
@@ -115,7 +117,9 @@ export function noteLabel(s: StageView): { readonly label: string; readonly plac
   const first = s.acts[0];
   const why = (s.form === 'move' || s.form === 'check') && Boolean(first?.needsNote);
   const label = s.form === 'question' || s.form === 'mention' ? 'Your answer' : s.form === 'insight' ? 'Why it is fine' : why ? 'Why? (needed)' : 'A note';
-  return { label, placeholder: why ? 'Say why' : PLACEHOLDER[s.form], asks: label !== 'A note' };
+  // A step finished with Done takes a note if the reader likes one, never an answer (VAN-3139).
+  const placeholder = why ? 'Say why' : s.row.form === 'task' ? 'How it went, if you like' : PLACEHOLDER[s.form];
+  return { label, placeholder, asks: label !== 'A note' };
 }
 
 /** What Open says: Open alone for a thing with no key of its own to name. */

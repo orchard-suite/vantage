@@ -7,6 +7,7 @@
  */
 import type { Db } from '../db/db.ts';
 import type { ConversationEvent, ConversationSummary } from './contract.ts';
+import { renderQuotesAsText } from './quotes.ts';
 import { eventsAfter } from './store.ts';
 
 /** The words that open a transcript: what it is, and how to read it. */
@@ -40,7 +41,7 @@ export class Transcript {
   add(e: ConversationEvent): void {
     if (e.kind === 'sent') {
       const files = e.attachments?.length ? `\n\nFiles: ${e.attachments.map((f) => f.name).join(', ')}` : '';
-      this.push({ who: 'you', text: `${e.text}${files}` });
+      this.push({ who: 'you', text: `${renderQuotesAsText(e.text)}${files}` });
       this.turn = null;
       return;
     }

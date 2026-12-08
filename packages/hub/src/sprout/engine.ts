@@ -41,8 +41,12 @@ export const LEASE_MS = 30_000;
 const BEAT_MS = 10_000;
 /** After letting in what it can, a copy waits this long, then tells the conversations still in line that they wait. */
 const TELL_MS = 1_500;
-/** The tools of Claude Code's own Sprout keeps: asking the person, proposing a plan, and its todo list. No shell, no files. */
-export const SPROUT_TOOLS = ['AskUserQuestion', 'ExitPlanMode', 'TodoWrite'] as const;
+/**
+ * The tools of Claude Code's own Sprout keeps: asking the person, proposing a
+ * plan, its todo list, and handing a part of the work to a subagent, which
+ * works with the same tools and the same holds. No shell, no files.
+ */
+export const SPROUT_TOOLS = ['AskUserQuestion', 'ExitPlanMode', 'TodoWrite', 'Agent'] as const;
 /** Where a stop or an answer finds the copy that runs its conversation. */
 export const SPROUT_CONTROL_CHANNEL = 'vantage_sprout_control';
 
@@ -330,6 +334,7 @@ export function claudeSession(ctx: AppContext): StartSession {
         ...(o.model ? { model: o.model } : {}),
         ...(o.effort ? { effort: o.effort } : {}),
         ...(o.resume ? { resume: o.resume } : {}),
+        ...(o.resume && o.from?.point ? { resumeSessionAt: o.from.point, ...(o.from.fork ? { forkSession: true } : {}) } : {}),
         tools: [...SPROUT_TOOLS],
         mcpServers: Object.fromEntries(Object.entries(o.tools).map(([name, instance]) => [name, { type: 'sdk' as const, name, instance }])),
         strictMcpConfig: true,

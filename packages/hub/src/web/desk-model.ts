@@ -56,9 +56,9 @@ export function foldAt(rows: readonly DeskRow[], lane: Lane): number {
 }
 
 /** What each lane's heading says of its order. */
-export const HINT: Record<Lane, string> = { approve: 'Waits on your yes', answer: 'By what your answer frees', decide: 'By what waits on it', check: 'By what it frees' };
+export const HINT: Record<Lane, string> = { approve: 'Waits on your yes', answer: 'By what your answer frees', do: 'By what finishing frees', decide: 'By what waits on it', check: 'By what it frees' };
 
-export type Glyph = 'approve' | 'waiting' | 'stopped' | 'decide' | 'review' | 'freed' | 'noticed' | 'mention';
+export type Glyph = 'approve' | 'waiting' | 'stopped' | 'decide' | 'review' | 'freed' | 'noticed' | 'mention' | 'task';
 export type Tone = 'amber' | 'red' | 'vio' | 'blue' | 'green' | 'slate';
 
 /** A row's mark, its tone, and its one word. */
@@ -72,6 +72,8 @@ export function lookOf(r: DeskRow): { readonly glyph: Glyph; readonly tone: Tone
       return { glyph: 'approve', tone: 'amber', word: 'Plan change' };
     case 'move':
       return { glyph: 'approve', tone: 'amber', word: 'Your move' };
+    case 'task':
+      return { glyph: 'task', tone: 'blue', word: 'To do' };
     case 'question':
       return r.agent === 'stopped' ? { glyph: 'stopped', tone: 'red', word: 'Stopped' } : { glyph: 'waiting', tone: 'vio', word: 'Needs your answer' };
     case 'mention':
@@ -195,4 +197,16 @@ export interface DeskModel {
   readonly side?: { readonly part: 'delivered'; readonly run?: string };
   /** The reader's user id: a question waits on them. */
   readonly reader: string;
+  /** What the reader snoozed, or what snoozed itself, soonest back first (VAN-3141). */
+  readonly snoozed: readonly SnoozedView[];
+}
+
+/** One snoozed item on the Desk's Snoozed list. */
+export interface SnoozedView {
+  readonly key: string;
+  readonly title: string;
+  readonly href: string;
+  /** When it comes back, as a person reads it. */
+  readonly until: string;
+  readonly auto: boolean;
 }

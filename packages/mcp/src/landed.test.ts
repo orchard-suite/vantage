@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { commitsIn, landedIn, landedReason, remember, unasked, type LandedCard } from './landed.ts';
+import { REPLY_SHOWN } from './shown.ts';
 
 const link = (key: string): string => `https://hub.example.com/w/shop/work/${key}`;
 
@@ -58,6 +59,10 @@ describe('the reason a turn stops', () => {
     expect(named).toEqual(['SW-12']);
     expect(reason).toContain('- [SW-12 (Cache the prices)](https://hub.example.com/w/shop/work/SW-12): #2 (live) A price shows in a second.');
     expect(reason).not.toContain('#1 Prices');
+  });
+
+  test('ends by saying the last reply is on screen, so the next one never repeats it', () => {
+    expect(landedReason([card({})], [{ key: 'SW-12', meets: [] }], link)!.reason).toEndWith(REPLY_SHOWN);
   });
 
   test('passes an item finished, not started, met by its commits, or with no Done when', () => {

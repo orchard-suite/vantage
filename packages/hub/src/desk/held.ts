@@ -17,11 +17,14 @@ import { readDesk, type DeskParts } from './read.ts';
 import { currentWork } from '../load/work.ts';
 import { reached, waitFor } from '../models/model.ts';
 import { DESK_MODEL, wantDesks } from '../models/desk.ts';
+import { snoozeMine, snoozeParts } from './snoozed-view.ts';
 
 /** The parts as a row keeps them: sets and maps as lists, times as text. */
 export interface HeldJson {
   readonly proposals: readonly string[];
   readonly insights: readonly string[];
+  /** Absent in a row built before the Do lane (VAN-3139). */
+  readonly tasks?: readonly string[];
   readonly mentions: readonly (Omit<MentionItem, 'createdAt'> & { readonly createdAt: string })[];
   readonly orphan: DeskParts['orphan'];
   readonly unproven: DeskParts['unproven'];
@@ -35,6 +38,7 @@ export function heldJson(p: DeskParts): HeldJson {
   return {
     proposals: [...p.proposals],
     insights: [...p.insights],
+    tasks: [...(p.tasks ?? [])],
     mentions: p.mentions.map((m) => ({ ...m, createdAt: m.createdAt.toISOString() })),
     orphan: p.orphan,
     unproven: p.unproven,
@@ -46,7 +50,7 @@ export function heldJson(p: DeskParts): HeldJson {
 }
 
 export function partsOf(j: HeldJson): DeskParts {
-  return { proposals: new Set(j.proposals), insights: new Set(j.insights), mentions: j.mentions.map((m) => ({ ...m, createdAt: new Date(m.createdAt) })), orphan: j.orphan, unproven: j.unproven, freed: j.freed, weights: new Map(j.weights), questions: new Map(j.questions), gates: j.gates };
+  return { proposals: new Set(j.proposals), insights: new Set(j.insights), tasks: new Set(j.tasks ?? []), mentions: j.mentions.map((m) => ({ ...m, createdAt: new Date(m.createdAt) })), orphan: j.orphan, unproven: j.unproven, freed: j.freed, weights: new Map(j.weights), questions: new Map(j.questions), gates: j.gates };
 }
 
 /** Whether the caller sees what the person's own sign-in sees, so the person's row is theirs to read: never a token scoped narrower, an app, or a read of restricted spaces. */
@@ -113,14 +117,19 @@ export async function deskOf(ctx: AppContext, p: Principal, names: (slug: string
   const held = await heldDesk(ctx, p);
   if (!held) return readDesk(ctx, p, names);
   const elsewhere = await waitingElsewhere(ctx, p);
-  const m: Mine = elsewhere ? { ...held.mine, elsewhere } : held.mine;
-  return { desk: deskQueue({ ...held.parts, mine: m, names }), mine: m };
+  return heldQueue(ctx, p, held, names, elsewhere ? { ...held.mine, elsewhere } : held.mine);
+}
+
+/** The Desk folded from the reader's row and their work, without what they snoozed (VAN-3141). */
+export async function heldQueue(ctx: AppContext, p: Principal, held: Held, names: (slug: string) => string, work: Mine = held.mine): Promise<{ desk: Desk; mine: Mine }> {
+  const m = await snoozeMine(ctx, p, work, held.parts);
+  return { desk: deskQueue({ ...snoozeParts(held.parts, m), mine: m, names }), mine: m };
 }
 
 /** The reader's own work (VAN-3024) from their row, with the approvals another system holds as last read; a page of another size is read from the sources. */
 export async function openWork(ctx: AppContext, p: Principal, limit = MINE_PAGE): Promise<Mine> {
   const held = limit === MINE_PAGE ? await heldDesk(ctx, p) : undefined;
-  if (!held) return mine(ctx, p, limit);
+  if (!held) return snoozeMine(ctx, p, await mine(ctx, p, limit));
   const elsewhere = await waitingElsewhere(ctx, p);
-  return elsewhere ? { ...held.mine, elsewhere } : held.mine;
+  return snoozeMine(ctx, p, elsewhere ? { ...held.mine, elsewhere } : held.mine, held.parts);
 }

@@ -213,7 +213,7 @@ describe("a person's live session", () => {
     await t.ctx.db.close();
   });
 
-  test("a conversation's tools are the hub's and the gate's, fixed when it opens; an act that reaches other people is kept as a card, and letting them go ends the session", async () => {
+  test("a conversation's tools are the hub's, the gate's, and Sprout's own, fixed when it opens; an act that reaches other people is kept as a card, and letting them go ends the session", async () => {
     const { t, ada, bob, rt, put } = await world();
     await put(ada.headers, 'mail', { on: true, version: 3 });
     rt.opened = { ...rt.opened, all_risks: true, hub_waits: ['vantage_publish', 'vantage_access'] };
@@ -223,7 +223,7 @@ describe("a person's live session", () => {
     const cards: Parameters<Held>[0][] = [];
     const held: Held = async (e) => void cards.push(e);
     const door = await conversationTools(t.ctx, p, c.id, held);
-    expect(Object.keys(door.servers)).toEqual(['vantage', 'gate']);
+    expect(Object.keys(door.servers)).toEqual(['vantage', 'gate', 'sprout']);
     expect(door.outside).toBe('You also hold outside tools, as the gate tools: mail_search, mail_send. Each acts as the person at its own product, never past what they may do there.');
     const session = (await t.ctx.db.query<{ id: string; conversation_id: string }>('select id, conversation_id from live_sessions where ended_at is null'))[0]!;
     expect(session.conversation_id).toBe(c.id);
@@ -279,7 +279,7 @@ describe("a person's live session", () => {
     // With nothing on, a conversation holds the hub's tools alone and is told nothing of outside ones. The hub's own that send out still wait: its set holds every risk by itself.
     await put(ada.headers, 'mail', { on: false });
     const bare = await conversationTools(t.ctx, p, c.id, held);
-    expect([Object.keys(bare.servers), bare.outside]).toEqual([['vantage'], undefined]);
+    expect([Object.keys(bare.servers), bare.outside]).toEqual([['vantage', 'sprout'], undefined]);
     const alone = await connect(bare.servers['vantage']!);
     expect(said(await alone.callTool({ name: 'vantage_tool', arguments: { tool: 'vantage_workspaces', arguments: { action: 'owner', slug: 'shop-floor', owner: 'cy@example.com' } } }))).toBe(HELD);
     expect(cards[2]?.body).toEqual({ title: 'Hand the workspace shop-floor to cy@example.com', to: ['cy@example.com'], lines: ['They become its owner. You keep it as an author.'] });

@@ -9,7 +9,7 @@ import type { Principal } from '../auth/principal.ts';
 import type { Found } from '../tracking/access.ts';
 import { floorRuns, type FloorRun } from '../floor/read.ts';
 import { roundsOf, type Round } from '../tracking/item-runs.ts';
-import { questionOf } from '../tracking/questions.ts';
+import { questionOf, type QuestionCard } from '../tracking/questions.ts';
 import { offerFor, type Offer } from '../catalog/templates.ts';
 import { ACT_WORDS, POLICY_ACTS, covering } from '../tracking/standing.ts';
 import { agentLabels } from '../auth/agents.ts';
@@ -26,7 +26,7 @@ export interface RunsPanel {
   /** Whether the reader writes the item: notes and acts are theirs to make. */
   readonly author: boolean;
   /** The question the item waits on, when the newest move asked one. */
-  readonly question?: { readonly note: string; readonly options: readonly string[] } | undefined;
+  readonly question?: QuestionCard | undefined;
 }
 
 /** What an item's delegation lets its agent do: alone, never, and the rest it asks first. */

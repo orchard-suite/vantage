@@ -18,8 +18,8 @@ import { HttpError, badRequest } from '../http.ts';
 import { headingOutline } from '@vantage/mcp';
 import { kindByPrefix, type KindDef } from '../tracking/kinds.ts';
 import { horizonOf } from '../tracking/rank.ts';
-import { spanText } from '../tracking/dates.ts';
-import { dueText, readsDue, type DueFilter } from '../tracking/due.ts';
+import { partDaysText, spanText } from '../tracking/dates.ts';
+import { dueText, type DueFilter } from '../tracking/due.ts';
 import { factMeaning, factNamed, factsOf, type Fact } from '../tracking/facts.ts';
 import { rollupText } from '../tracking/milestone.ts';
 import { goalText, isGoal } from '../tracking/goal.ts';
@@ -149,7 +149,6 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
   const within = (await kindsFor(ctx, p)).filter((k) => k.prefix !== kind.prefix && k.definition.parts.includes(kind.prefix)).map((k) => k.prefix);
   const filter: { state?: string; class?: (typeof def.states)[number]['class']; labels?: Record<string, string>; due?: DueFilter; fact?: Fact; year?: number } = {};
   const goal = isGoal(def);
-  const dated = readsDue(def);
   const facts = factsOf(def);
   if (part !== undefined) {
     const cls = def.states.find((s) => s.class === part)?.class;
@@ -160,8 +159,8 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
     else if (cls) filter.class = cls;
     else if (named && facts.includes(named)) filter.fact = named;
     else if (choice) filter.labels = { [choice.name]: part };
-    else if (dated && DUE_PARTS[part]) filter.due = DUE_PARTS[part];
-    else throw badRequest(`${kind.prefix} has no state, class, fact, or label choice ${part}${goal ? ', and it is not a year' : ''}${dated ? ', and it is not overdue or due-soon' : ''}; its states: ${def.states.map((s) => s.id).join(', ')}; its facts: ${facts.join(', ')}${def.labels.some((l) => l.choices) ? `; its choices: ${def.labels.flatMap((l) => l.choices ?? []).join(', ')}` : ''}`);
+    else if (DUE_PARTS[part]) filter.due = DUE_PARTS[part];
+    else throw badRequest(`${kind.prefix} has no state, class, fact, or label choice ${part}${goal ? ', and it is not a year' : ''}, and it is not overdue or due-soon; its states: ${def.states.map((s) => s.id).join(', ')}; its facts: ${facts.join(', ')}${def.labels.some((l) => l.choices) ? `; its choices: ${def.labels.flatMap((l) => l.choices ?? []).join(', ')}` : ''}`);
   }
   const total = Object.values(counts).reduce((s, x) => s + x, 0);
   const mirror = await mirrorOfWorkspace(ctx.db, kind.workspace_id);
@@ -175,7 +174,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
     ...(Object.keys(def.roles).length ? [`roles: ${Object.entries(def.roles).map(([r, w]) => `${r} = ${w.join(', ')}`).join('; ')}`] : []),
     ...(def.parts.length ? [`parts may be: ${def.parts.join(', ')}`] : []),
     ...(within.length ? [`part of: ${within.join(', ')}`] : []),
-    ...(dated ? [`due: ${n((await findItems(ctx, p, { kinds: [kind.prefix], due: 'overdue', limit: 1 })).total)} overdue (${kind.prefix}#overdue), ${n((await findItems(ctx, p, { kinds: [kind.prefix], due: 'soon', limit: 1 })).total)} due within ${ctx.config.DUE_SOON_DAYS} days (${kind.prefix}#due-soon)`] : []),
+    `due: ${n((await findItems(ctx, p, { kinds: [kind.prefix], due: 'overdue', limit: 1 })).total)} overdue (${kind.prefix}#overdue), ${n((await findItems(ctx, p, { kinds: [kind.prefix], due: 'soon', limit: 1 })).total)} due within ${ctx.config.DUE_SOON_DAYS} days (${kind.prefix}#due-soon)`,
     factsLine(kind.prefix, def, await Promise.all(facts.map(async (f) => [f, (await findItems(ctx, p, { kinds: [kind.prefix], fact: f, limit: 1 })).total] as const))),
     `board: ${boardLink(ctx, await workspaceSlug(ctx, kind.workspace_id), kind.prefix)}`,
     `query: vantage_outline "?kind: ${kind.prefix} owner: me state: open" names any set of its items; guide#queries`,
@@ -208,6 +207,7 @@ export async function itemOutline(ctx: AppContext, p: Principal, key: string): P
     `moves open to you: ${c.moves.join('; ') || 'none'}`,
     ...(c.span ? [`span: ${spanText(c.span)}`] : []),
     ...(c.due ? [`due: ${dueText(c.due)}`] : []),
+    ...(c.partDays ? [`parts: ${partDaysText(c.partDays)}`] : []),
     ...(c.milestone ? [`milestone: ${rollupText(c.milestone)}`] : []),
     ...(c.goal ? [`goal: ${goalText(c.goal)}`] : []),
     ...(c.forecast ? [`forecast: ${c.forecast} (${c.key}#forecast)`] : []),

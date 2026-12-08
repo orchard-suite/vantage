@@ -12,7 +12,8 @@
  * - quiet: open, with no event for the kind's `stale_days`.
  * - blocked: open, with a waits-on link to an item that is not done or
  *   parked, to a ticket in another tracker that is not closed, or to a run
- *   in the catalog that has not ended (ORC-1019).
+ *   in the catalog that has not ended (ORC-1019); or not started before
+ *   the day it starts (VAN-3140).
  * - waiting: not done, with a question open on it (VAN-3137): it waits on
  *   the person the question asks, in whatever state it stands.
  * - released: under way in a state proof alone never moves on, nobody
@@ -28,12 +29,13 @@
  *   (VAN-3079). An item that names no proof is never unproven: nothing
  *   more will come, and its grade says so.
  * - freed: not started, nobody holds or claims it, not stale, and it
- *   waited on items now all done or parked, or runs now ended (VAN-0007): free to
- *   start. It stays until someone starts it.
+ *   waited on items now all done or parked, or runs now ended (VAN-0007),
+ *   or on the day it starts, which has come (VAN-3140): free to start. It
+ *   stays until someone starts it.
  */
 import type { Db } from '../db/db.ts';
 import type { KindDef } from './kinds.ts';
-import { RUN_NOT_ENDED, STALE, TICKET_NOT_CLOSED } from './sql-rules.ts';
+import { RUN_NOT_ENDED, STALE, stepPartSql, TICKET_NOT_CLOSED } from './sql-rules.ts';
 
 export const FACTS = ['backlog', 'stale', 'quiet', 'blocked', 'waiting', 'freed', 'released', 'orphan', 'unproven'] as const;
 export type Fact = (typeof FACTS)[number];
@@ -72,8 +74,8 @@ const WAITS_ON_PROOF = "(exists (select 1 from jsonb_array_elements(k.definition
 /** A commit proof link with no release proof link for the same repository and commit; each commit's release pattern is worked out once, not once for every link it is compared with. */
 const UNRELEASED = `exists (select 1 from item_links c cross join lateral (select 'release:' || m[1] || '@%@' || m[2] as released from regexp_match(c.target, '^commit:(.+)@([0-9a-f]+)@[^@]+$') as m) x where c.item_id = i.id and c.rel = 'proof' and c.target like 'commit:%' and not exists (select 1 from item_links r where r.item_id = i.id and r.rel = 'proof' and r.target like x.released))`;
 
-/** The item names proof: a part, an item toward it, or a proof link of any kind. */
-const NAMES_PROOF = "(exists (select 1 from item_links p where p.item_id = i.id and p.rel = 'proof') or exists (select 1 from items c where c.parent_id = i.id and c.class <> 'parked') or exists (select 1 from item_links t where t.rel = 'toward' and t.target = i.id))";
+/** The item names proof: a part that is not a step (VAN-3139), an item toward it, or a proof link of any kind. */
+const NAMES_PROOF = `(exists (select 1 from item_links p where p.item_id = i.id and p.rel = 'proof') or exists (select 1 from items c where c.parent_id = i.id and c.class <> 'parked' and not ${stepPartSql('i.id')}) or exists (select 1 from item_links t where t.rel = 'toward' and t.target = i.id))`;
 
 /** Whether proof moves the item on from its state to another done state: it is done on a person's word, and proof certifies it. */
 const PROOF_MOVES_ON = "exists (select 1 from jsonb_array_elements(k.definition -> 'moves') mo where mo ->> 'from' = i.state and coalesce(mo -> 'who' ? 'proof', false) and exists (select 1 from jsonb_array_elements(k.definition -> 'states') st where st ->> 'id' = mo ->> 'to' and st ->> 'class' = 'done'))";
@@ -83,8 +85,29 @@ const UNPROVEN = `(i.class = 'done' and i.grade in ('attested', 'approved') and 
 
 const OPEN = "i.class not in ('done', 'parked')";
 
-/** The item (aliased `i`) waits on an item that is not done or parked, on a ticket in another tracker that is not closed, or on a catalog run that has not ended. The blocked fact and the agent queue read this one rule. */
-export const WAITS = `exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'waits-on' and ((l.target like 'ticket:%' and ${TICKET_NOT_CLOSED}) or ${RUN_NOT_ENDED} or exists (select 1 from items w where w.id = l.target and w.class not in ('done', 'parked'))))`;
+/** The item (aliased `i`) names a day it starts; false, never null, when it names none. */
+const START_DAY = "coalesce(i.labels ->> 'start' ~ '^\\d{4}-\\d{2}-\\d{2}$', false)";
+
+/**
+ * The item (aliased `i`) waits on the date (VAN-3140): it names a day it
+ * starts that has not come in the estate's zone, and nobody started it. A
+ * person who starts it early, or finishes it, clears the wait; the day
+ * stays on it.
+ */
+export const DATE_WAIT = `(${START_DAY} and i.labels ->> 'start' > hub_today() and i.class = 'not-started' and i.began is null)`;
+
+/** The item (aliased `i`) waits on an item that is not done or parked, on a ticket in another tracker that is not closed, on a catalog run that has not ended, or on the day it starts. The blocked fact and the agent queue read this one rule. */
+export const WAITS = waitsSql();
+
+/** The waits rule, leaving out a wait on the item whose id is `beside`: what still holds the item once that one closes. */
+export function waitsSql(beside?: string): string {
+  return `(${DATE_WAIT} or exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'waits-on'${beside ? ` and l.target <> ${beside}` : ''} and ((l.target like 'ticket:%' and ${TICKET_NOT_CLOSED}) or ${RUN_NOT_ENDED} or exists (select 1 from items w where w.id = l.target and w.class not in ('done', 'parked')))))`;
+}
+
+/** The open items that wait on this one and on nothing else open: what closing it frees, by key. */
+export async function freesOnClose(db: Db, itemId: string): Promise<{ readonly key: string; readonly held: boolean }[]> {
+  return db.query<{ key: string; held: boolean }>(`select i.key, (i.claim_run is not null and i.claim_until > now()) as held from items i where i.class not in ('done', 'parked') and exists (select 1 from item_links l0 where l0.item_id = i.id and l0.rel = 'waits-on' and l0.target = $1) and not ${waitsSql('$1')} order by i.key`, [itemId]);
+}
 
 /** Work on the item (aliased `i`) started: it stands under way, or it was and went back when nobody held it (VAN-3136). The agent queue and the turn read this one rule. */
 export const STARTED = "(i.class = 'in-progress' or (i.class = 'not-started' and i.began is not null))";
@@ -101,8 +124,8 @@ const RELEASED = `(${OPEN} and not ${WAITS_ON_PROOF} and ${UNCLAIMED} and exists
 /** Shipped work with no next turn (VAN-3129): released, and no open line, wait, or question names whose turn it is. */
 const ORPHAN = `(${RELEASED} and coalesce(i.open_lines, 0) = 0 and not ${WAITS} and not ${ASKED})`;
 
-/** Free to start: not started, nobody at it, not stale, and every item it waits on done or parked, with at least one (VAN-0007). */
-const FREED = `(i.class = 'not-started' and ${UNCLAIMED} and not ${WAITS} and not ${STALE} and exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'waits-on' and (exists (select 1 from catalog_runs cr where l.target like 'run:%' and cr.run_id = split_part(l.target, '#', 2) and cr.state = 'succeeded') or exists (select 1 from items w where w.id = l.target))))`;
+/** Free to start: not started, nobody at it, not stale, and every item it waits on done or parked, with at least one (VAN-0007), or the day it starts has come (VAN-3140). */
+const FREED = `(i.class = 'not-started' and ${UNCLAIMED} and not ${WAITS} and not ${STALE} and (${START_DAY} or exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'waits-on' and (exists (select 1 from catalog_runs cr where l.target like 'run:%' and cr.run_id = split_part(l.target, '#', 2) and cr.state = 'succeeded') or exists (select 1 from items w where w.id = l.target)))))`;
 
 /** The condition a list of items (aliased `i`, its kind `k`) adds to hold only the items with a fact. */
 export function factWhere(fact: Fact): string {
@@ -141,11 +164,11 @@ export function factMeaning(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>
     case 'quiet':
       return `open with no event for ${def.staleDays} days`;
     case 'blocked':
-      return 'open and waiting on an item or a ticket that is not closed, or a catalog run that has not ended';
+      return 'open and waiting on an item or a ticket that is not closed, a catalog run that has not ended, or the day it starts';
     case 'waiting':
       return 'a question is open on it, and it waits on the person it asks';
     case 'freed':
-      return 'not started, unheld, its waits all closed';
+      return 'not started, unheld, its waits all closed or the day it starts come';
     case 'released':
       return 'under way, nobody holds it, and a release carries every commit that names it';
     case 'orphan':

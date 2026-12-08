@@ -22,7 +22,7 @@ function conversation(over: Partial<Conversation> = {}): Conversation {
   return { seq: 1, title: '', state: 'done', model: 'harbor-large', mode: 'default', entries: [], turns: [], queue: [], todos: [], tasks: [], ...over };
 }
 
-const working = (over: Partial<Conversation> = {}): Conversation => conversation({ state: 'working', turns: [{ id: 't1', model: 'harbor-large', startedAt: '2026-01-05T09:00:00.000Z' }], ...over });
+const working = (over: Partial<Conversation> = {}): Conversation => conversation({ state: 'working', turns: [{ id: 't1', seq: 1, model: 'harbor-large', startedAt: '2026-01-05T09:00:00.000Z' }], ...over });
 
 interface Seen {
   sends: [string, boolean][];
@@ -160,7 +160,7 @@ describe('the message box', () => {
     expect(page().getByText('Sprout is not answering Stop')).toBeDefined();
     fireEvent.click(page().getByRole('button', { name: 'Force stop' }));
     expect(seen.forced).toBe(1);
-    redraw(conversation({ turns: [{ id: 't1', model: 'harbor-large', startedAt: '2026-01-05T09:00:00.000Z', ended: { at: '2026-01-05T09:01:00.000Z', outcome: 'stopped', tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 60_000 } }] }));
+    redraw(conversation({ turns: [{ id: 't1', seq: 1, model: 'harbor-large', startedAt: '2026-01-05T09:00:00.000Z', ended: { at: '2026-01-05T09:01:00.000Z', outcome: 'stopped', tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 60_000 } }] }));
     expect(page().queryByText('Sprout is not answering Stop')).toBeNull();
     expect(page().queryByText('Stopping')).toBeNull();
   });
@@ -222,7 +222,7 @@ describe('the message box', () => {
 // Ported from upstream's composerCommandKey prompt suggestion keys.
 describe('the suggested next message', () => {
   const TOKENS = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 };
-  const suggested = (): Conversation => conversation({ turns: [{ id: 't1', model: 'harbor-large', startedAt: '2026-01-05T09:00:00.000Z', ended: { at: '2026-01-05T09:01:00.000Z', outcome: 'done', tokens: TOKENS, costUsd: 0, ms: 10 } }], suggestion: { turn: 't1', text: 'Run the checks', seq: 2 } });
+  const suggested = (): Conversation => conversation({ turns: [{ id: 't1', seq: 1, model: 'harbor-large', startedAt: '2026-01-05T09:00:00.000Z', ended: { at: '2026-01-05T09:01:00.000Z', outcome: 'done', tokens: TOKENS, costUsd: 0, ms: 10 } }], suggestion: { turn: 't1', text: 'Run the checks', seq: 2 } });
 
   test.each(['Tab', 'ArrowRight'])('shows as the placeholder, and plain %s takes it without sending', async (k) => {
     const { seen } = mount({ conversation: suggested(), draftKey: `c-${k}` });

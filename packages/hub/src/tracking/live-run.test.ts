@@ -16,6 +16,10 @@ import { itemAgents } from '../web/item-runs-data.ts';
 import { grantStanding } from './standing-write.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 
+/** Choices of the chat's question shape, each with a line (VAN-3142). */
+const choose = (...labels: string[]) => ({ choices: labels.map((label) => ({ label, line: `Pick ${label}.` })) });
+
+
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
 views: []
@@ -85,8 +89,8 @@ describe('the live run on an item', () => {
     const run = { ...runtime, run: 'g-7' };
     await claim(t.ctx, run, 'SW-1', undefined, 'c1');
     const state = (await item()).state;
-    expect((await refusal(ask(t.ctx, run, 'SW-1', 'Which logo?', 'a0', ['Blue']))).message).toContain('2 to 8 answers');
-    expect((await ask(t.ctx, run, 'SW-1', 'Which logo?', 'a1', ['Blue', 'Green'])).line).toBe(`SW-1 asks a person: Blue, Green; it stays in ${state} and waits on their answer`);
+    expect((await refusal(ask(t.ctx, run, 'SW-1', 'Which logo?', 'a0', choose('Blue')))).message).toContain('2 to 8 choices');
+    expect((await ask(t.ctx, run, 'SW-1', 'Which logo?', 'a1', choose('Blue', 'Green'))).line).toBe(`SW-1 asks a person: Blue, Green; it stays in ${state} and waits on their answer`);
     expect((await item()).questions).toHaveLength(1);
     expect((await refusal(answerQuestion(t.ctx, run, 'SW-1', { option: 'Blue' }, 'q0'))).status).toBe(403);
     expect((await refusal(answerQuestion(t.ctx, ada.principal, 'SW-1', { option: 'Red' }, 'q1'))).message).toContain('offers Blue, Green');
@@ -95,8 +99,8 @@ describe('the live run on an item', () => {
     expect((await item()).questions).toEqual([]);
     const said = (await broker()).filter((e) => e.type === 'vantage.item.asked' || e.type === 'vantage.item.answered').map((e) => e.data);
     const asked = (await item()).questions;
-    expect(said.at(-2)).toMatchObject({ options: ['Blue', 'Green'], run: 'g-7' });
-    expect(said.at(-1)).toMatchObject({ question: said.at(-2)!['question'], answer: 'Green' });
+    expect(said.at(-2)).toMatchObject({ choices: [{ label: 'Blue', line: 'Pick Blue.' }, { label: 'Green', line: 'Pick Green.' }], run: 'g-7' });
+    expect(said.at(-1)).toMatchObject({ question: said.at(-2)!['question'], answer: 'Green', text: 'The one from spring.' });
     expect(asked).toEqual([]);
     expect((await refusal(answerQuestion(t.ctx, ada.principal, 'SW-1', { text: 'again' }, 'q3'))).status).toBe(409);
   });
@@ -130,11 +134,11 @@ describe('the live run on an item', () => {
     const run = { ...runtime, run: 'g-7' };
     await claim(t.ctx, run, 'SW-1', undefined, 'c1');
     await reportRun(t.ctx, run, 'SW-1', { event: 'started', runtime: 'graft', trigger: 'person' }, 'r1');
-    await ask(t.ctx, run, 'SW-1', 'Which logo?', 'a1', ['Blue', 'Green']);
+    await ask(t.ctx, run, 'SW-1', 'Which logo?', 'a1', choose('Blue', 'Green'));
     const f = await findItem(t.ctx, ada.principal, 'SW-1');
     const got = await itemAgents(t.ctx, ada.principal, f, true);
     expect(got.runs.rounds.map((r) => r.run)).toEqual(['g-7']);
-    expect(got.runs.question).toEqual({ note: 'Which logo?', options: ['Blue', 'Green'] });
+    expect(got.runs.question).toEqual({ id: expect.any(String), header: 'Question', text: 'Which logo?', choices: [{ label: 'Blue', line: 'Pick Blue.' }, { label: 'Green', line: 'Pick Green.' }], multi: false });
     expect(got.delegation).toMatchObject({ agent: 'brief-writer', may: ['link items', expect.stringContaining('status update')], mayNot: [expect.stringContaining('close an item')] });
     expect(got.delegation!.href).toBe(`/agents/${agentId}/delegations/1`);
     // The hub reads no catalog here, so it offers no template.

@@ -5,10 +5,11 @@ import { VIEW_AS_COOKIE } from '../auth/view-as.ts';
 import { createToken } from '../auth/tokens.ts';
 import { createHubApp } from '../web/app.ts';
 import { keepAct } from './acts.ts';
-import { ATTACHMENT_MAX_BYTES, parseEvent, SPROUT_API, SPROUT_MODELS_API, SPROUT_PAGE, type ConversationEvent, type ConversationSummary, type SproutModel } from './contract.ts';
+import { ATTACHMENT_MAX_BYTES, pagePath, parseEvent, SHOW_TOOLS, SPROUT_API, SPROUT_MODELS_API, SPROUT_PAGE, type ConversationEvent, type ConversationSummary, type SproutModel } from './contract.ts';
 import { PAGE_HEADER } from '../web/app-paths.ts';
 import type { Control, SproutEngine } from './engine.ts';
 import { append, CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './store.ts';
+import { PAGE_POLICY } from './page.ts';
 
 const ANA = { 'x-forwarded-user': 'ana@example.com' };
 const BEN = { 'x-forwarded-user': 'ben@example.com' };
@@ -344,6 +345,24 @@ describe("Sprout's routes", () => {
     expect((await h.app.request(url, { headers: { ...BEN, origin: h.origin } })).status).toBe(404);
     await append(h.t.ctx.db, c.id, [{ kind: 'text', turn: 't1', block: 0, delta: 'x'.repeat(ATTACHMENT_MAX_BYTES.text) }]);
     expect((await h.app.request(url, { headers: { ...ANA, origin: h.origin } })).status).toBe(413);
+    await h.t.ctx.db.close();
+  });
+
+  test('a page Sprout drew is served from its call to its owner alone, sandboxed and reaching nothing outside itself', async () => {
+    const h = await hub();
+    const c = await h.open(ANA);
+    await append(h.t.ctx.db, c.id, [
+      { kind: 'tool.started', turn: 't1', call: 'h1', name: SHOW_TOOLS.page, input: { html: '<p>Till</p>', title: 'Till' } },
+      { kind: 'tool.started', turn: 't1', call: 'r1', name: 'mcp__vantage__vantage_read', input: { html: '<p>Not a page</p>' } },
+    ]);
+    const read = await h.app.request(pagePath(c.id, 'h1'), { headers: { ...ANA, origin: h.origin } });
+    expect([read.status, read.headers.get('content-type'), read.headers.get('content-security-policy')]).toEqual([200, 'text/html; charset=utf-8', PAGE_POLICY]);
+    const html = await read.text();
+    expect(html.startsWith('<!doctype html><head>')).toBe(true);
+    expect(html.endsWith('<p>Till</p>')).toBe(true);
+    // Only a page call draws a page, and only its owner reads it.
+    expect((await h.app.request(pagePath(c.id, 'r1'), { headers: { ...ANA, origin: h.origin } })).status).toBe(404);
+    expect((await h.app.request(pagePath(c.id, 'h1'), { headers: { ...BEN, origin: h.origin } })).status).toBe(404);
     await h.t.ctx.db.close();
   });
 

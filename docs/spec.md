@@ -129,7 +129,8 @@ These are built in the first phase they can apply to and never deferred.
    chains, and every event carries the workspace's label for Dispatch
    subscriptions. A mention, an item's notice, and drift are addressed to
    one person each. Every kind lands in the person's inbox; email starts
-   only for what waits on them to act, and drift starts off (VAN-6003).
+   only for what an admin must handle, and drift starts off (VAN-6003,
+   VAN-6007).
 9. **Layout regression tests.** Golden renders of every example set compared
    in CI. A layout change that alters a golden fails the build unless the
    golden is updated in the same commit.
@@ -1038,7 +1039,10 @@ export interface IndexTarget {
   and mentions that ask them something, each question naming the agent
   that asked it and whether it still works or stopped, and drawn as the
   Markdown its agent wrote: at most 600 characters, the ask in bold with
-  its link by name first, never a bare address (VAN-0009); Decide: proposed
+  its link by name first, never a bare address (VAN-0009); Do: the steps
+  only they can do, each a task an agent or a plan filed under the work it
+  serves, which waits on it (VAN-3139), with one act, Done, and a note if
+  they like, that says what finishing frees; Decide: proposed
   records and conflicts they rule on; Review: what the hub noticed (an
   insight, shown with what it means, what it saw, and the item it is
   about, and two choices: follow up in that item, or nothing to do with a
@@ -1790,7 +1794,18 @@ export interface IndexTarget {
   times under it), the turn ends with Resume: the button, or Enter on
   the empty box, sends the same message again with what the cut turn
   had done so far, under a "Resumed" rule, and is offered only while
-  nothing came after that turn. Questions Sprout asks take the message
+  nothing came after that turn. Each turn's end keeps the point Claude
+  Code's session reached. Edit from here, on a message of the person's,
+  asks first, then goes back to before it (`{type: 'rewind'}` on send):
+  the message and all after it leave, its words and files return to the
+  box, and the next turn resumes the session at the point before it, so
+  Sprout forgets what the person no longer sees; before the first
+  message, a new session. Fork from this response, on a turn's last
+  answer, copies the conversation up to that turn into a new one of the
+  person's (`POST /api/sprout/<id>/fork`), files and all, under a
+  "Forked from" rule, and opens it; its first turn forks the session at
+  that point. Neither is offered while Sprout works or a message waits,
+  after `/clear` or Resume, or across a fork. Questions Sprout asks take the message
   box's place as T3 Code's card: one question at a time, a choice by
   click or by its digit, the box for an answer of the person's own, and
   Previous, Next question, and Submit; a single choice moves on by
@@ -2646,7 +2661,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   move into verifying needs every line ticked with its evidence, and a
   refusal names the lines. Every line is met by proof; a person decides
   by answering a question on the item, never by ticking, and a write
-  that adds a `(person)` line is refused (VAN-3138). The move out of
+  that adds a `(person)` line is refused (VAN-3138); a step only a person
+  can do is their task under the item, and the item waits on it
+  (VAN-3139). A task under an item is never proof of it. The move out of
   verifying is the check step; shipping, releasing, and done move by
   proof.
 - **Who does each step.** Triage, the plan, and the check each have a
@@ -2871,15 +2888,43 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   lifecycle has no parked state from an approved one goes back to be
   shaped first. Reshaped approved work is approved again. A proposal
   carries each as a change (VAN-3028).
-- **Due dates.** The hub reads the dates a shipped base declares. A work
-  item's `due` is when it is owed: overdue when it falls before today,
+- **Start and due days.** Every item may carry `start`, the day work on
+  it may begin, and `due`, the day it is owed (VAN-3140): every kind has
+  both, laid over its own labels, and one write sets them. A due day
+  before the start day is refused. Before its start day, an item not
+  started waits on the date: `blocked`, out of every queue and off every
+  Desk, its turn the day it starts. `hub_today()` answers the day in the
+  estate's time zone, so the wait closes at the start of that day with
+  no job and no event, and the item is `freed`. Starting or finishing it
+  early clears the wait; the day stays. A parent's card names the
+  earliest start among its open parts still waiting on their day and
+  the latest due; a forecast starts a dated item no sooner than its day.
+  The item page shows both days in one chip, and a person who may write
+  the item sets them in one form. `due` is when it is owed: overdue when it falls before today,
   due soon from today through `DUE_SOON_DAYS` (default 3) after it, both
   in the hub's time zone, and neither once the item is done or parked.
   The lists answer `due=soon` and `due=overdue`; the card shows the date
   and whether it is overdue; the Work tab marks overdue items and filters
   by them; a kind's outline counts them. One function names the items
   that became due soon or overdue since a given day, for the daily
-  notices. A module's own labels stay unread (VAN-3025, VAN-3005).
+  notices. A module's other labels stay unread (VAN-3025, VAN-3005).
+- **Snooze.** A person takes an open item off their own Desk and lists
+  until a time (VAN-3141): one of its workspace's choices (by default
+  Later today, three hours on; Tomorrow; Next week, the next Monday) or a
+  day they pick. A workspace's owner and org admins replace the choices
+  (`settings.snooze`, each `{label, hours | days | weekday}`). A snooze is
+  the person's own row (`item_snoozes`), never an event: the item, its
+  history, and every other reader's view stay as they were. It is read
+  with the page, never kept in the Desk's held row, so it ends at its
+  time with no job. A notice that needs the person wakes it at once: a
+  question, a task given to them or a move that waits on them (on the
+  task, and on the work that waits on it), a mention, a run that
+  stopped, or the item going overdue. An item its person owns whose every
+  open part waits on its start day snoozes itself until the earliest of
+  those days, and comes back when a part starts early; unsnoozing it
+  keeps it on the Desk until that day. The Desk's stage and the item page
+  offer Snooze; the Desk lists what is snoozed, with when each comes back
+  and Unsnooze. The verbs are `hold {snooze}` and `release {snooze: true}`.
 - **The item page.** An item's page reads as sentences before fields:
   its state, since when, who owns, holds, and works it; a warning when
   the forecast waits on an item that has not started or is parked; the
@@ -2902,7 +2947,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   before it finished, lost, lapsed, or exited (the claim's person, the
   owner, and the watchers), and a move the hub made on the item's proof, when it landed
   or reopened (the owner, the holders, and the watchers, beside anyone a
-  move out of the new state waits for), told once the transaction that
+  move out of the new state waits for, by the same rule the Desk shows
+  it: never on a done item or for a move that only takes work back,
+  VAN-6007), told once the transaction that
   moved it commits, from a write, a commit, a connector run, a drift
   report, or the nightly review alike. None goes to the person who made the event, whether
   they made it or an agent made it for them, unless that agent asks them
@@ -2915,12 +2962,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   person on one channel (VAN-6003): email, the inbox alone, or off. While an
   organization names who its notices reach, anyone else hears nothing, and a
   workspace's list reaches only its people on that list (VAN-6004). Email
-  starts only for what waits on them to act and stays waiting until they
-  do: a move they must make, a question, a mention, overdue work, and a
-  failed publication. Being given an item, a delegation, an answer, due
+  starts only for what an admin must handle (VAN-6007): a failed
+  publication and a request to read a bundle they steward. Every other
+  kind starts in the inbox: a move that waits on them, a question, a
+  mention, overdue work, being given an item, a delegation, an answer, due
   soon, a lapsed run, an insight, a move by proof, a status update, a
-  review, and an act refused under a standing delegation start in the
-  inbox; a run's refusals under one delegation are told once, since the
+  review, and an act refused under a standing delegation; a run's refusals under one delegation are told once, since the
   agent is told to propose and the proposal is what waits. Drift starts
   off: a reader who turns it on hears it alone, only when a document's
   disagreements with its sources change. A person changes any kind's
@@ -3219,9 +3266,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   done-when line, files, the one file that is its summary page, time,
   and cost), in one shape for every runtime
   (ORC-4007). The item folds its newest run. A note may be addressed to
-  the run working it, or to its next round; a question may offer answers,
-  and a person picks one, or answers in words, which clears the question
-  and moves nothing (VAN-3137). The side that asked (the one who asked,
+  the run working it, or to its next round; a question takes the chat's
+  question shape (VAN-3142): a header, the question, and choices, each
+  with a label and a line that says what it does and costs, one marked
+  as the asker's pick, and several picks when it allows them. A question
+  that lists choices in its words and sends none is refused with the
+  shape. A person picks a choice, or answers in words, which clears the
+  question and moves nothing (VAN-3137); the answer records the pick or
+  the words, and the event to the asking run carries both. The Desk, the
+  item page, and Sprout draw every item question with the chat's
+  question card, an old question's bare labels as choices with no line. The side that asked (the one who asked,
   an agent of the same person, or for a question the hub asked, the
   item's owner and their agents) may withdraw one it no longer needs,
   with a note that says why; a withdrawal answers nothing; a
@@ -3229,7 +3283,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   refines, or withdraws it. Each is an item event, so the broker carries
   it to the runtime. An agent reads the rounds at `<key>#runs`. The item
   page draws the run working it with its newest step, a runs panel with
-  earlier rounds folded, the question's answers as buttons, retry,
+  earlier rounds folded, the question in the chat's question card, retry,
   refine, and withdraw, and what its agent's delegation lets it do alone
   and never.
 - **Agent templates** (ORC-0060). An estate's agent templates are entries

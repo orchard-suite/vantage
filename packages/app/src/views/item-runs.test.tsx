@@ -49,16 +49,16 @@ describe('the runs panel', () => {
 
   test('a done run asking for acceptance shows what it brought above the answers: its summary, each line with its proof by name, and its files', () => {
     const ended = { outcome: 'done' as const, at: '2026-12-01T15:05:00Z', summary: 'A **sandbox** is a short-lived machine.', evidence: [{ line: 'The definition is on this item', proof: ['f-7'] }], files: ['f-7', 'f-9'], report: 'f-9' };
-    const c = move(panel({ rounds: [round(3, ended)], live: live({ outcome: 'done', retry: null }), question: { prose: { html: '<p>Done. Accept it, write what to change, or withdraw.</p>' }, options: ['Accept', 'Withdraw'] } }));
+    const c = move(panel({ rounds: [round(3, ended)], live: live({ outcome: 'done', retry: null }), question: { id: 'q1', header: 'Question', text: 'Done. Accept it, write what to change, or withdraw.', choices: [{ label: 'Accept', line: '' }, { label: 'Withdraw', line: '' }], multi: false } }));
     const r = c.querySelector('.ym-result');
     expect(r?.querySelector('.run-summary strong')?.textContent).toBe('sandbox');
     expect(texts(r!, '.run-evidence li span')).toEqual(['The definition is on this item']);
     const proof = r?.querySelector('.run-evidence small a');
     expect([proof?.textContent, proof?.getAttribute('href')]).toEqual(['brief.md', `${API}/files/f-7/view`]);
     expect(r?.querySelector('.run-links a')?.getAttribute('href')).toBe(`${API}/files/f-9/view`);
-    // The result comes before the answers.
-    expect(r!.compareDocumentPosition(c.querySelector('.ym-acts')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(texts(c, '.ym-acts > .btn')).toEqual(['Accept', 'Withdraw']);
+    // The question's card comes before the result.
+    expect(c.querySelector('.iq')!.compareDocumentPosition(r!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(texts(c, '.iq [role="group"] button .font-medium')).toEqual(['Accept', 'Withdraw']);
   });
 
   test("a failed run is the reader's move: try again, change and try again, or cancel, with what is left", () => {
@@ -87,14 +87,14 @@ describe('the runs panel', () => {
     expect(texts(move(panel({ live: live({ retry: false }) })), '.ym-acts > .btn')).toEqual(['Cancel']);
   });
 
-  test("a question is the reader's move with its answers as buttons; the run that asked no longer shows as working", () => {
-    const asked = panel({ rounds: [round(1, null)], live: live({ outcome: null, retry: null, endedAt: null, status: 'started' }), question: { prose: { html: '<p><strong>Which logo?</strong></p><p>See <a href="https://design.example.com/logos">the two logos</a>.</p>' }, options: ['Blue', 'Green'] } });
+  test("a question is the reader's move in the chat's question card; the run that asked no longer shows as working", () => {
+    const asked = panel({ rounds: [round(1, null)], live: live({ outcome: null, retry: null, endedAt: null, status: 'started' }), question: { id: 'q1', header: 'Logo', text: '**Which logo?**\n\nSee [the two logos](https://design.example.com/logos).', choices: [{ label: 'Blue', line: 'Matches the site.', pick: true }, { label: 'Green', line: 'Matches the sign.' }], multi: false } });
     const c = move(asked);
     // The question renders as Markdown: its bold is bold and its link a link (VAN-0009).
-    expect(c.querySelector('.ym-ask strong')?.textContent).toBe('Which logo?');
-    expect(c.querySelector('.ym-ask a')?.getAttribute('href')).toBe('https://design.example.com/logos');
-    expect(texts(c, '.ym-acts > .btn')).toEqual(['Blue', 'Green']);
-    expect(c.querySelector('.ym-say summary')?.textContent).toBe('Or write what to do');
+    expect(c.querySelector('.iq strong')?.textContent).toBe('Which logo?');
+    expect(c.querySelector('.iq a')?.getAttribute('href')).toBe('https://design.example.com/logos');
+    expect(texts(c, '.iq [role="group"] button .font-medium')).toEqual(['Blue (Recommended)', 'Green']);
+    expect(c.querySelector('.iq-box textarea')).toBeTruthy();
     c.remove();
     const p = drawIn(<Runs p={asked} />).container;
     expect(p.querySelector('.pill')).toBeNull();

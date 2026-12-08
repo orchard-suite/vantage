@@ -81,8 +81,8 @@ export async function flowNow(db: Db, orgId: string, now = new Date(), days = FL
 export async function openPlan(db: Db, orgId: string, today = dayOf(), lines?: ReadonlyMap<string, string>): Promise<Plan> {
   // Each kind's definition is read once, not once an item.
   const kinds = new Map((await db.query<{ id: string; definition: KindDef }>(`select k.id, k.definition from item_kinds k where k.org_id = $1 and ${WORK}`, [orgId])).map((k) => [k.id, k.definition]));
-  const found = await db.query<{ id: string; key: string; prefix: string; owner_kind: string | null; owner_id: string | null; class: PlanItem['class']; parent_id: string | null; started: Date | null; state: string; kind_id: string; size: string | null }>(
-    `select i.id, i.key, k.prefix, i.owner_kind, i.owner_id, i.class, i.parent_id, i.state, i.kind_id, i.labels ->> 'size' as size,
+  const found = await db.query<{ id: string; key: string; prefix: string; owner_kind: string | null; owner_id: string | null; class: PlanItem['class']; parent_id: string | null; started: Date | null; state: string; kind_id: string; size: string | null; start: string | null }>(
+    `select i.id, i.key, k.prefix, i.owner_kind, i.owner_id, i.class, i.parent_id, i.state, i.kind_id, i.labels ->> 'size' as size, i.labels ->> 'start' as start,
             (select min(e.at) from item_events e where e.item_id = i.id and e.type in ('created', 'moved') and e.data ->> 'class' = 'in-progress') as started
        from items i join item_kinds k on k.id = i.kind_id
       where i.org_id = $1 and i.class in ('not-started', 'in-progress') and ${WORK} and ${inService('i.workspace_id')}
@@ -107,6 +107,7 @@ export async function openPlan(db: Db, orgId: string, today = dayOf(), lines?: R
       class: r.class,
       ...(r.class === 'in-progress' && r.started ? { started: new Date(r.started).toISOString() } : {}),
       waits: mine.filter((l) => !l.target.startsWith('ticket:')).map((l) => l.target),
+      ...(r.class === 'not-started' && r.start && /^\d{4}-\d{2}-\d{2}$/.test(r.start) && r.start > today ? { starts: r.start } : {}),
       tickets: mine.filter((l) => l.target.startsWith('ticket:') && l.open).map((l) => parseTicket(l.target)?.key ?? l.target),
       parts: parts.get(r.id) ?? [],
       ...(lines?.has(r.id) ? { step: lines.get(r.id)! } : {}),

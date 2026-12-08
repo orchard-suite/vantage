@@ -24,6 +24,14 @@ describe('forecasts', () => {
     expect(done.items['b']).toMatchObject({ p50: '2026-12-06', tickets: ['ticket:jira#OPS-1'], waits: [] });
   });
 
+  test('an item that waits on the day it starts begins that day, and the items after it move out with it (VAN-3140)', () => {
+    const dated = simulate({ today: TODAY, items: [item('a', { starts: '2026-12-11' }), item('b', { waits: ['a'] })], milestones: [] }, FIVE, { capacity: wide });
+    expect(dated.items['a']!.p50).toBe('2026-12-16');
+    expect(dated.items['b']!.p50).toBe('2026-12-21');
+    // A day already past holds nothing back.
+    expect(simulate({ today: TODAY, items: [item('a', { starts: '2026-11-20' })], milestones: [] }, FIVE, { capacity: wide }).items['a']!.p50).toBe('2026-12-06');
+  });
+
   test("an owner's lane works as many items at once as the estate states, or as Little's law measures", () => {
     const items = [item('a', { owner: 'user:ada' }), item('b', { owner: 'user:ada' }), item('c', { owner: 'user:ada' })];
     const one = simulate({ today: TODAY, items, milestones: [] }, FIVE, { capacity: new Map([['user:ada', 1]]) });

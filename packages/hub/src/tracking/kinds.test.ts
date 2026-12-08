@@ -7,12 +7,12 @@ const kind = (block: string) => kindOf(parseDocumentText(`title: Slices\nkind:\n
 describe('a kind built on a shipped base', () => {
   test('adds its own labels to the base labels, and one it names again takes the base label place', () => {
     const k = kind(`  prefix: KS\n  name: Slices\n  base: roadmap-item\n  labels:\n    - { name: slice, type: number }\n    - { name: horizon, type: choice, choices: [now, later] }\n`);
-    expect(k.labels.map((l) => l.name)).toEqual(['short', 'promised', 'start', 'end', 'slice', 'horizon']);
+    expect(k.labels.map((l) => l.name)).toEqual(['short', 'promised', 'start', 'end', 'due', 'slice', 'horizon']);
     expect(k.labels.find((l) => l.name === 'horizon')?.choices).toEqual(['now', 'later']);
   });
 
   test('with no labels of its own, it takes the base labels', () => {
-    expect(kind(`  prefix: KS\n  name: Slices\n  base: roadmap-item\n`).labels.map((l) => l.name)).toEqual(['short', 'horizon', 'promised', 'start', 'end']);
+    expect(kind(`  prefix: KS\n  name: Slices\n  base: roadmap-item\n`).labels.map((l) => l.name)).toEqual(['short', 'horizon', 'promised', 'start', 'end', 'due']);
   });
 });
 
@@ -22,7 +22,7 @@ describe('a kind built on another kind', () => {
 
   test('adds to the kind as it adds to a shipped one, and ends its chain at the shipped kind', () => {
     const k = on(`  prefix: CW\n  name: Checkout work\n  base: SW\n  labels: [{ name: area, type: choice, choices: [till, web] }]\n  parts: [CW]\n`);
-    expect(k.labels.map((l) => l.name)).toEqual(['due', 'size', 'area']);
+    expect(k.labels.map((l) => l.name)).toEqual(['due', 'size', 'start', 'area']);
     expect(k.labels.find((l) => l.name === 'area')?.type).toBe('choice');
     expect(k.roles).toEqual({ reviewer: ['lead@example.com'] });
     expect(k.parts).toEqual(['SW', 'CW']);

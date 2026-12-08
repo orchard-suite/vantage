@@ -41,7 +41,7 @@ export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
   return (
     <div className="fills">
       <ToastProvider>
-        <ChatView conversationId={id} summary={summary} configured={view.configured} onOpen={(made: ConversationSummary) => navigate(addressOf(made.id), { replace: true })} onNew={() => navigate(SPROUT_PAGE)} />
+        <ChatView conversationId={id} summary={summary} configured={view.configured} onOpen={(made: ConversationSummary) => navigate(addressOf(made.id), { replace: true })} onNew={() => navigate(SPROUT_PAGE)} onFork={(made: ConversationSummary) => navigate(addressOf(made.id))} />
       </ToastProvider>
     </div>
   );

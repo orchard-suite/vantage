@@ -1,8 +1,10 @@
 #!/bin/sh
 # Runs when an agent ends its turn. A key named to a person carries its
-# title at every mention (VAN-0005). The reply is sent back to be
-# rewritten as [SW-12 (Title)](url) when it holds a link to a hub thing
-# whose text is the key alone, [SW-12](https://hub/w/shop/work/SW-12), or
+# title at every mention (VAN-0005). The reply is already on screen and a
+# hook cannot change it, so the turn is sent back for one short line that
+# titles each key as [SW-12 (Title)](url), never the reply again. It goes
+# back when the reply holds a link to a hub thing whose text is the key
+# alone, [SW-12](https://hub/w/shop/work/SW-12), or
 # a bare key of a kind the same reply links, so the key is surely a hub's
 # and not a look-alike such as UTF-8. A second stop passes, so a reply is
 # sent back at most once. It reads the hook's input on stdin only: no
@@ -27,5 +29,5 @@ if [ -n "$prefixes" ]; then
 fi
 keys="$(printf '%s\n' $untitled $bare | grep . | sort -u | tr '\n' ' ' | sed 's/ $//')"
 [ -n "$keys" ] || exit 0
-reason="Your reply names $keys without its title. Name every key to a person as [KEY (Title)](url), at every mention, with the title and URL the hub's answer gave (vantage_read the key if you do not have them), so they know what it is without opening it. Send the reply again with every key titled."
+reason="Your reply names $keys without its title. It is already on screen, so never send it again. Send one short line that titles each one as [KEY (Title)](url), with the title and URL the hub's answer gave (vantage_read the key if you do not have them), and title every mention of a key from now on."
 printf '{"decision":"block","reason":"%s"}\n' "$reason"

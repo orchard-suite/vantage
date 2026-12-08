@@ -640,9 +640,10 @@ again; nothing held back is sent later. `GET /api/v1/admin/notices` reads it.
 
 Each person picks a channel per kind under "What you hear" on the
 Notifications settings (`PUT /me/notifications`): email, the inbox alone, or off
-(VAN-6003). Email starts only for what waits on them to act: a move they
-must make, a question, a mention, and overdue work. The rest starts in
-the inbox, a refused act under a standing delegation among it: the agent
+(VAN-6003). Email starts only for what an admin must handle (VAN-6007):
+a failed publication and a request to read a bundle they steward. The
+rest starts in the inbox, the moves and questions that wait on them
+among it, since the Desk shows those; a refused act is news too: the agent
 is told to propose, and its proposal is what waits. A run's refusals under
 one delegation are told once. Drift starts off; it is
 sent only when the disagreements change, never again for the same ones.

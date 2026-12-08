@@ -7,7 +7,7 @@
   has one, then by each item's place, then newest first. An item nobody
   placed comes after the placed ones, so a kind nobody orders reads newest
   first.
-- A kind that reads `due` has two more parts: `SW#overdue` and
+- Every kind has two more parts: `SW#overdue` and
   `SW#due-soon`. Its outline counts both, and a row says `OVERDUE` or
   `due soon`. The card has `due: 2026-11-30, overdue`; set the date in
   `labels.due`. The Work tab marks overdue cards and rows and filters by
@@ -24,7 +24,8 @@
   before its approval is not stale), `SW#quiet` (open with no event for
   the kind's `stale_days`, for a kind that sets them), and
   `SW#blocked` (open, with a waits-on link to an item not done or
-  parked, a ticket not closed, or a catalog run not ended), `SW#waiting`
+  parked, a ticket not closed, or a catalog run not ended, or not
+  started before the day it starts, VAN-3140), `SW#waiting`
   (not done, with a question open on it: it waits on the person the
   question asks, in whatever state it stands, VAN-3137), `SW#released` (open, in a
   state proof alone never moves on, nobody holds or claims it, and a
@@ -37,8 +38,8 @@
   another done state, and the proof it names has not certified it yet;
   an item that names no proof never is, VAN-3079), and `SW#freed` (not
   started, nobody holds or claims it, not stale, and everything it
-  waited on is done or parked: the work just became free to start,
-  VAN-0007). Letting go of an
+  waited on is done or parked, or the day it starts has come: the work
+  just became free to start, VAN-0007, VAN-3140). Letting go of an
   orphan, or finishing a run on it, answers with the calls that give it
   a turn. A move that closes an item answers with the items it
   freed (`frees SW-14, free to start now`), and each freed item shows on
@@ -178,9 +179,10 @@
   and the check waits until it has one (guide#pictures-as-proof). Every
   line is met by proof (VAN-3138). A person decides by answering, never
   by ticking: a judgment or a sign-off is a question on the item
-  (`ask`), and an approval in the catalog is a wait on its run
+  (`ask`), a step only a person can do is their task under the item
+  (`task`, VAN-3139), and an approval in the catalog is a wait on its run
   (`waits-on run:<catalog>#<id>`, guide#waiting-on-a-run). A write that
-  adds a line marked `(person)` is refused, and names both.
+  adds a line marked `(person)` is refused, and names all three.
 - The hub finishes an item whose every line is met (VAN-3128). Once every
   criterion is ticked and a release carries every commit that names it,
   the hub makes the item's finish move: its report-done move, or the move
@@ -297,6 +299,18 @@
   item, like a hold, and anyone who may see the item may watch it. The
   card lists its `watchers`. Over HTTP it is `POST /items/SW-12/hold`
   with `{"watch": true}`, and `release` with the same to stop.
+- `{"item": "SW-12", "snooze": "Tomorrow"}` takes the item off your
+  person's own Desk and lists until one of its workspace's choices (by
+  default `Later today`, `Tomorrow`, `Next week`) or a day
+  (`"2026-12-20"`); `"snooze": false` brings it back now (VAN-3141).
+  Snooze only when your person asks. It is theirs alone: the item, its
+  history, and everyone else's view stay as they were. A question to
+  them, a task or a move that waits on them, a mention, a stopped run, or
+  the item going overdue brings it back early. An item they own whose
+  open parts all wait on their start day snoozes itself until the first
+  of those days. `vantage_outline @me` lists what is snoozed. Over HTTP
+  it is `POST /items/SW-12/hold` with `{"snooze": "Tomorrow"}`, and
+  `release` with `{"snooze": true}`.
 - To name a person in a note, write `@ada@example.com` or
   `<@ada@example.com>`; a person who may read the workspace is told.
 - People see an item when they can open its workspace, or when it names

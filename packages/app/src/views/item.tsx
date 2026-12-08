@@ -19,6 +19,7 @@ import { AgentFace, KeyChip, Nobody, PageHeader, PersonFace, PersonLine, Ring } 
 import { ActButton, Delegation, HandMenu, LiveStrip, Runs, YourMove } from './item-runs.tsx';
 import { Body, Criteria, Files, Frontier, Links, Parts, Proposal, Stale, Stamp, Standing, Steps, Unknown, Waits } from './item-sections.tsx';
 import { GoalSection } from './item-goal.tsx';
+import { SnoozeMenu, UnsnoozeButton } from './snooze-menu.tsx';
 import { Timeline } from './item-timeline.tsx';
 
 function PartOf({ p }: { readonly p: NonNullable<ItemModel['partOf']> }) {
@@ -116,6 +117,46 @@ function MoreMenu({ m }: { readonly m: ItemModel }) {
   );
 }
 
+/** The day it starts and the day it is due (VAN-3140): one chip, and for a reader who may set them, one form that sends both. */
+function Days({ m }: { readonly m: ItemModel }) {
+  const w = useWrite();
+  const [open, setOpen] = useState(false);
+  const d = m.days;
+  const words = [d.start ? `Starts ${d.start}` : '', d.due ? `Due ${d.due}` : ''].filter(Boolean).join(', ');
+  if (!d.edit) return words ? <span className="cs-chip">{words}</span> : null;
+  const submit = (e: FormEvent<HTMLFormElement>): void => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const day = (name: string): string | null => String(f.get(name) ?? '') || null;
+    void w.run('PUT', '/api/v1/items', { item: m.key, labels: { start: day('start'), due: day('due') } }).then((ok) => ok && setOpen(false));
+  };
+  return (
+    <>
+      <button type="button" className="cs-chip btn sm ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name="clock" size={14} />
+        {words || 'Set dates'}
+      </button>
+      {open ? (
+        <form className="work-move cs-note cs-days" onSubmit={submit}>
+          <label>
+            Starts <input className="field" type="date" name="start" defaultValue={d.start ?? ''} />
+          </label>
+          <label>
+            Due <input className="field" type="date" name="due" defaultValue={d.due ?? ''} />
+          </label>
+          <button className="btn sm primary" disabled={w.busy}>
+            Save dates
+          </button>
+          <button type="button" className="btn sm ghost" onClick={() => setOpen(false)}>
+            Cancel
+          </button>
+          <WriteError text={w.error} />
+        </form>
+      ) : null}
+    </>
+  );
+}
+
 function Chips({ m }: { readonly m: ItemModel }) {
   const [open, setOpen] = useState<string | null>(null);
   const note = m.state.moves.find((o) => o.to === open);
@@ -125,12 +166,20 @@ function Chips({ m }: { readonly m: ItemModel }) {
       <span className="cs-chip">{m.owner ? <PersonLine who={m.owner} /> : <Nobody />}</span>
       {m.horizon ? <span className="cs-chip">{m.horizon}</span> : null}
       {m.size ? <span className="cs-chip">Size {m.size}</span> : null}
+      <Days m={m} />
       {m.stops ? (
         <ActButton url={`${m.api}/release`} body={{ person: m.stops }} label="Stop this run" title="Stop the agent from changing this item">
           <Icon name="close" size={14} />
         </ActButton>
       ) : null}
       <HandMenu api={m.api} hand={m.hand} />
+      {m.snooze?.until ? (
+        <span className="cs-chip">
+          {m.snooze.auto ? `Snoozed until ${m.snooze.until}, the day its first part starts` : `Snoozed until ${m.snooze.until}`} <UnsnoozeButton item={m.key} />
+        </span>
+      ) : m.snooze ? (
+        <SnoozeMenu item={m.key} choices={m.snooze.choices} />
+      ) : null}
       <MoreMenu m={m} />
       {note ? <MoveNote key={note.to} api={m.api} o={note} close={() => setOpen(null)} /> : null}
     </div>

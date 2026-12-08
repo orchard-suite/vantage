@@ -2,6 +2,93 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.58.2](https://github.com/orchard-suite/vantage/compare/v5.58.1...v5.58.2) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** a test file's toasts end with it ([6d5a73d](https://github.com/orchard-suite/vantage/commit/6d5a73da0e85c32179b19db7f76ec3227ed5c686))
+
+## [5.58.1](https://github.com/orchard-suite/vantage/compare/v5.58.0...v5.58.1) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** question card look and plain ask ([504a397](https://github.com/orchard-suite/vantage/commit/504a3973a2dd3804d415f3b2183857149772d9b3))
+
+## [5.58.0](https://github.com/orchard-suite/vantage/compare/v5.57.0...v5.58.0) (2026-12-08)
+
+### Features
+
+* **vantage:** one question card everywhere ([f81fb33](https://github.com/orchard-suite/vantage/commit/f81fb33c1e63bc639d6c45e6e5efed2db724a942))
+
+### Bug Fixes
+
+* **vantage:** snoozed list and menu layout ([748bfd8](https://github.com/orchard-suite/vantage/commit/748bfd8eb2ba7d5e455484d932c525b95b6e1571))
+
+## [5.57.0](https://github.com/orchard-suite/vantage/compare/v5.56.0...v5.57.0) (2026-12-08)
+
+### Features
+
+* **vantage:** snooze items off your desk ([df72d06](https://github.com/orchard-suite/vantage/commit/df72d0611b444c5575e284ea0d91892d866d459f))
+
+## [5.56.0](https://github.com/orchard-suite/vantage/compare/v5.55.3...v5.56.0) (2026-12-08)
+
+### Features
+
+* **vantage:** items carry a start day and a due day ([294cf15](https://github.com/orchard-suite/vantage/commit/294cf15f362c1090f86301db282c026e4f16d7e6))
+
+## [5.55.3](https://github.com/orchard-suite/vantage/compare/v5.55.2...v5.55.3) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** email only admin kinds; asks match desk ([c01e396](https://github.com/orchard-suite/vantage/commit/c01e396897be246945d30fbc9a653c84953d5716))
+
+## [5.55.2](https://github.com/orchard-suite/vantage/compare/v5.55.1...v5.55.2) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** an attached png is a picture by name ([e050790](https://github.com/orchard-suite/vantage/commit/e05079097b7f4817291b83b86b00a4739a49f016))
+
+## [5.55.1](https://github.com/orchard-suite/vantage/compare/v5.55.0...v5.55.1) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** done on a step names the run it wakes ([485c52f](https://github.com/orchard-suite/vantage/commit/485c52f167325e3343bc95293a942e07b69b7083))
+
+## [5.55.0](https://github.com/orchard-suite/vantage/compare/v5.54.1...v5.55.0) (2026-12-08)
+
+### Features
+
+* **vantage:** a person's step is a task to do ([e317142](https://github.com/orchard-suite/vantage/commit/e3171426f467c8f48b91764dca445a81a184719b))
+
+## [5.54.1](https://github.com/orchard-suite/vantage/compare/v5.54.0...v5.54.1) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** proof-only states are the hub's turn ([ec92605](https://github.com/orchard-suite/vantage/commit/ec926057b5fa1c9f5cf247e03f5b5fa6c2b8bdac))
+
+## [5.54.0](https://github.com/orchard-suite/vantage/compare/v5.53.3...v5.54.0) (2026-12-08)
+
+### Features
+
+* **vantage:** a minimap to jump through sprout ([b6b1bd3](https://github.com/orchard-suite/vantage/commit/b6b1bd3d1cdf95051b44b6fc22c5f96826097931))
+* **vantage:** quote an answer in sprout ([d3cc11a](https://github.com/orchard-suite/vantage/commit/d3cc11afd51a2077ffef90e809673e65d64f165e))
+* **vantage:** open pictures large in sprout ([b105be5](https://github.com/orchard-suite/vantage/commit/b105be5d122df90f48cbdcfc0d3ab732963cdcc8))
+* **vantage:** show subagents in sprout ([a28154d](https://github.com/orchard-suite/vantage/commit/a28154de2afada77fdcf3a0eecb594145b001cb7))
+* **vantage:** plan, meta, and retry rows in sprout ([1e01f59](https://github.com/orchard-suite/vantage/commit/1e01f59866e7bf3591e1f0124d5942674a12908a))
+* **vantage:** sprout shows pages and sent words ([862d71d](https://github.com/orchard-suite/vantage/commit/862d71da45a81276c02784528624b3a1bc20ae5e))
+* **vantage:** sprout shows pictures tools return ([2570b88](https://github.com/orchard-suite/vantage/commit/2570b884752361643b667436f1a8bea6d6a516ed))
+* **vantage:** go back and fork in sprout ([cf923bd](https://github.com/orchard-suite/vantage/commit/cf923bdddf3e6a86dc4ae5fa90afb12b2fe3f541))
+
+### Bug Fixes
+
+* **vantage:** drawn pages share the one viewport ([416184d](https://github.com/orchard-suite/vantage/commit/416184d2e9d5f47b0bc3453f0955cc058aa2ec6d))
+
+## [5.53.3](https://github.com/orchard-suite/vantage/compare/v5.53.2...v5.53.3) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** stop hooks never ask for a repeat A Stop hook runs after the reply is already on screen, and it cannot change it. The key-titles hook asked the agent to send the reply again, so a single bare key made it rewrite its whole answer. It now asks for one short line that titles the keys it found, says the reply must not be sent again, and asks for every mention titled from then on. ([f514b36](https://github.com/orchard-suite/vantage/commit/f514b363effc065ba2436f7da82c4500478e8895))
+
 ## [5.53.2](https://github.com/orchard-suite/vantage/compare/v5.53.1...v5.53.2) (2026-12-08)
 
 ### Bug Fixes

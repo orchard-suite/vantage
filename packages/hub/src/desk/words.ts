@@ -5,11 +5,11 @@
  */
 import { dayOf } from '../day.ts';
 
-export const LANES = ['approve', 'answer', 'decide', 'check'] as const;
+export const LANES = ['approve', 'answer', 'do', 'decide', 'check'] as const;
 export type Lane = (typeof LANES)[number];
 
 /** Each lane's word, as the tabs, the rows, and the stage show it. */
-export const LANE_WORD: Record<Lane, string> = { decide: 'Decide', approve: 'Approve', answer: 'Answer', check: 'Review' };
+export const LANE_WORD: Record<Lane, string> = { decide: 'Decide', approve: 'Approve', answer: 'Answer', do: 'Do', check: 'Review' };
 
 /** How long a row has waited, in its largest unit: 12m, 3h, 4d. */
 export function ageOf(at: string, now = Date.now()): string {

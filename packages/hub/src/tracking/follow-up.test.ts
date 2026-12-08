@@ -15,7 +15,7 @@ describe('the follow-up kind', () => {
   test('is open, done, or dropped, says which way it runs, and is not work', () => {
     const def = shippedDef('follow-up');
     expect(def.states.map((s) => `${s.id}:${s.class}`)).toEqual(['open:not-started', 'done:done', 'dropped:parked']);
-    expect(def.labels.map((l) => `${l.name}:${l.type}`)).toEqual(['way:choice', 'who:text', 'due:date', 'from:text']);
+    expect(def.labels.map((l) => `${l.name}:${l.type}`)).toEqual(['way:choice', 'who:text', 'due:date', 'from:text', 'start:date']);
     expect(def.labels.find((l) => l.name === 'way')?.choices).toEqual(['owe', 'waiting']);
     expect(forecastsWork({ base: 'follow-up' })).toBe(false);
   });

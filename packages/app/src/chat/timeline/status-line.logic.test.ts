@@ -9,8 +9,8 @@ const task = (id: string, description: string, background = true): EventBody => 
 
 describe('what the conversation is doing now', () => {
   test('a conversation with nothing waiting and nothing running says nothing', () => {
-    expect(deriveThreadNow(undefined)).toEqual({ attention: null, work: null, line: null, limit: null });
-    expect(deriveThreadNow(conversationOf(started))).toEqual({ attention: null, work: null, line: null, limit: null });
+    expect(deriveThreadNow(undefined)).toEqual({ attention: null, work: null, line: null, limit: null, background: [] });
+    expect(deriveThreadNow(conversationOf(started))).toEqual({ attention: null, work: null, line: null, limit: null, background: [] });
   });
 
   test('a turn that ended at a limit says which, until the person sends again', () => {

@@ -2,6 +2,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { markSvg } from './kit.ts';
+import { VIEWPORT } from './viewport.ts';
+
+export { VIEWPORT };
 
 const VIEWER_DIST = join(import.meta.dir, '..', '..', 'viewer', 'dist', 'viewer.js');
 const ENGINE_DIST = join(import.meta.dir, '..', '..', 'viewer', 'dist', 'engine.js');
@@ -13,13 +16,6 @@ const SITE_DIST = join(import.meta.dir, '..', '..', 'viewer', 'dist', 'site.js')
 /** The color mark as an inline favicon, so no page asks the server for one; it reads down to 16px. */
 export const FAVICON = `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(markSvg(128).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))}">`;
 
-/**
- * The one viewport every page sets. It fills the phone's width and never
- * zooms in on its own: Safari on a phone zooms a page when a field smaller
- * than 16px takes focus, and the fields here are smaller. A person can still
- * pinch to zoom, which Safari keeps for reading.
- */
-export const VIEWPORT = '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">';
 
 export function viewerScript(): string {
   if (!existsSync(VIEWER_DIST)) throw new Error(`viewer not built: expected ${VIEWER_DIST}; run \`bun run build\``);

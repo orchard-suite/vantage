@@ -5,6 +5,7 @@
  * and a person who may not see it is answered as if it did not exist.
  */
 import { shownDocument } from '../access/narrowing.ts';
+import { snoozedFor } from '../desk/snooze.ts';
 import { programPartText, programThing } from '../program/thing.ts';
 import { programModel, statusModel } from './text-page.ts';
 import { analyticsHref, analyticsModel, analyticsView } from './analytics-page.ts';
@@ -217,7 +218,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const moves = openMoves(f.kind.definition, f.item, f.caller, members);
     const insight = isInsight(f.kind.definition) ? await insightView(ctx, f, ws?.slug ?? c.req.param('workspace'), body, moves.some((o) => o.to === 'dismissed')) : undefined;
     const ends = working.runs.rounds.flatMap((r) => (r.end ? [r.end] : []));
-    const keys = await linksFor(ctx, p, [...keysOf(body, ...tl.entries.flatMap((e) => (e.text ? [e.text] : [])), ...ends.flatMap((e) => (e.summary ? [e.summary] : [])), working.runs.question?.note ?? ''), ...keysIn(...tl.entries.flatMap((e) => [e.what, ...e.changes.map((x) => x.to ?? '')]), ...ends.flatMap((e) => (e.evidence ?? []).flatMap((x) => x.proof)), card.parent ?? '', ...Object.values(card.labels).map(String), ...(card.outlook?.waits.map((w) => w.key) ?? []))]);
+    const keys = await linksFor(ctx, p, [...keysOf(body, ...tl.entries.flatMap((e) => (e.text ? [e.text] : [])), ...ends.flatMap((e) => (e.summary ? [e.summary] : [])), working.runs.question?.text ?? ''), ...keysIn(...tl.entries.flatMap((e) => [e.what, ...e.changes.map((x) => x.to ?? '')]), ...ends.flatMap((e) => (e.evidence ?? []).flatMap((x) => x.proof)), card.parent ?? '', ...Object.values(card.labels).map(String), ...(card.outlook?.waits.map((w) => w.key) ?? []))]);
     const page: ItemPageModel = {
       card,
       keys,
@@ -229,6 +230,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       author: f.caller.role === 'author',
       held: f.item.holders.includes(p.userId),
       watching: f.item.watchers.includes(p.userId),
+      snoozed: (await snoozedFor(ctx.dbRead, p, [f.item.key])).get(f.item.key),
       lifecycleUrl,
       shipped: f.kind.definition.drawnIn.shipped,
       // The owner of a proposal accepts the changes they check: a move open to them to its done state.

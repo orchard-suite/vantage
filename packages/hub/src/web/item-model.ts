@@ -8,11 +8,12 @@
  * in prose come as links the hub rendered.
  */
 import type { AccessibleWorkspace } from '../authz.ts';
+import { choicesOf, untilText } from '../desk/snooze.ts';
 import type { KeyLinks } from '@vantage/model';
 import type { Card } from '../tracking/read.ts';
 import { asksNote, type MoveOption } from '../tracking/gate.ts';
 import type { Waited } from '../forecast/read.ts';
-import { spanText } from '../tracking/dates.ts';
+import { partDaysText, spanText } from '../tracking/dates.ts';
 import { rollupText } from '../tracking/milestone.ts';
 import { dueText } from '../tracking/due.ts';
 import { moneyLine } from '../money/outcome.ts';
@@ -92,7 +93,7 @@ export interface More {
 
 /** An item's runs as its page draws them: each round with what it brought laid out. */
 /** The runs as the page draws them: each round with what it brought, and the question rendered from its Markdown. */
-export type RunsShown = Omit<RunsPanel, 'rounds' | 'question'> & { readonly rounds: readonly ShownRound[]; readonly question?: { readonly prose: Prose; readonly options: readonly string[] } };
+export type RunsShown = Omit<RunsPanel, 'rounds'> & { readonly rounds: readonly ShownRound[] };
 
 export interface ItemModel {
   readonly key: string;
@@ -110,6 +111,8 @@ export interface ItemModel {
   readonly owner: string | null;
   readonly horizon?: string;
   readonly size?: string;
+  /** The day it starts and the day it is due (VAN-3140), and whether the reader may set them. */
+  readonly days: { readonly start?: string; readonly due?: string; readonly edit: boolean };
   /** Who an agent's live claim is for, when the reader may stop its run. */
   readonly stops?: string;
   /** The agent templates the reader may hand it to. */
@@ -119,6 +122,8 @@ export interface ItemModel {
   readonly noteReach?: string;
   readonly held: boolean;
   readonly watching: boolean;
+  /** For an open item: the snooze choices of its workspace, and when it comes back if the reader snoozed it (VAN-3141). */
+  readonly snooze?: { readonly choices: readonly string[]; readonly until?: string; readonly auto?: boolean };
   /** Its Done when lines not yet met, and a move to done with no note, for the reader's move. */
   readonly move: { readonly open: readonly string[]; readonly done?: string };
   readonly agents?: { readonly runs: RunsShown; readonly floor?: FloorRun };
@@ -156,10 +161,9 @@ const days = (n: number): string => `${n} day${n === 1 ? '' : 's'}`;
 /** A scope the tree does not name, as a person says it: "program:shop" is "shop, a program". */
 const scopeWords = (scope: string): string => scope.replace(/^([a-z-]+):(.+)$/, (_, kind: string, name: string) => `${name}, a ${kind}`);
 
-/** The runs as the page draws them: each round with what it brought, and the question it waits on as Markdown with its keys resolved. */
+/** The runs as the page draws them: each round with what it brought; the question goes to the chat's question card as it was asked (VAN-3142). */
 function runsShown(r: RunsPanel, m: ItemPageModel, api: string): RunsShown {
-  const { question, ...rest } = r;
-  return { ...rest, rounds: r.rounds.map((x) => ({ ...x, result: runResult(x, m.files, m.keys, api) })), ...(question ? { question: { prose: { html: bodyHtml('ym-ask', question.note, m.keys) }, options: question.options } } : {}) };
+  return { ...r, rounds: r.rounds.map((x) => ({ ...x, result: runResult(x, m.files, m.keys, api) })) };
 }
 
 /** A warning when the forecast waits on work that has not started or is parked: this item cannot finish before it. */
@@ -210,6 +214,7 @@ function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan' | 'whe
     ...(c.due ? [row('Due', { kind: 'text', text: dueText(c.due), ...(c.due.overdue ? { bad: 'Overdue' } : {}) })] : []),
     ...shown.map(([k, v]) => row(cap(k), keyed(String(v)))),
     ...(c.span ? [row('Dates', { kind: 'text', text: spanText(c.span) })] : []),
+    ...(c.partDays ? [row('Parts', { kind: 'text', text: partDaysText(c.partDays) })] : []),
     ...(c.milestone ? [row('Milestone', { kind: 'text', text: rollupText(c.milestone) })] : []),
     ...(c.exposure ? [row('Risk', { kind: 'text', text: c.exposure })] : []),
     // A milestone's forecast has no outlook yet: its line stays here.
@@ -275,12 +280,14 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     owner: c.owner,
     ...(horizon ? { horizon } : {}),
     ...(size ? { size } : {}),
+    days: { ...(label('start') ? { start: label('start')! } : {}), ...(label('due') ? { due: label('due')! } : {}), edit: m.author && !c.mirrored },
     ...(m.stops ? { stops: m.stops } : {}),
     ...(m.noteReach ? { noteReach: m.noteReach } : {}),
     hand: offer?.mayHand ? offer.templates.map((t) => ({ name: t.name, title: t.title, hint: [t.discipline === 'change' ? 'Changes a repository' : 'Does the work, and you accept it', t.version !== null ? `version ${t.version}` : '', t.tested === 'passed' ? '' : 'its tests have not passed yet'].filter(Boolean).join(', ') })) : [],
     author: m.author,
     held: m.held,
     watching: m.watching,
+    ...(c.class === 'done' || c.class === 'parked' ? {} : { snooze: { choices: choicesOf(ws?.settings).map((x) => x.label), ...(m.snoozed ? { until: untilText(m.snoozed.until), ...(m.snoozed.auto ? { auto: true } : {}) } : {}) } }),
     move: { open: (c.criteria ?? []).filter((x) => !x.tick).map((x) => x.text), ...(m.doneTo ? { done: m.doneTo } : {}) },
     ...(m.agents ? { agents: { runs: runsShown(m.agents.runs, m, api), ...(m.agents.floor ? { floor: m.agents.floor } : {}) } } : {}),
     reader: m.reader ?? '',

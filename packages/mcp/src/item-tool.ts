@@ -67,8 +67,32 @@ const action = {
     .optional()
     .describe('End the run in one action: its record, its move, and letting the item go'),
   ask: z.string().optional().describe('A question for a person, on any item in any state; it moves nothing, and the item waits on that person until they answer. At most 600 characters of Markdown: the ask in bold with its link by name, what it does, its risk and undo, and what follows, in short paragraphs (guide#writing-for-a-person)'),
-  options: z.array(z.string().max(120, tooLongError('answer', 'each answer a question offers is at most 120 characters'))).min(2).max(8).optional().describe('With ask: the answers a person picks one of; they may answer in words instead'),
+  header: z.string().max(40, tooLongError('header', 'a question\'s header is at most 40 characters')).optional().describe('With ask: a short header for the question card, such as "Cache life"'),
+  choices: z
+    .array(
+      z.object({
+        label: z.string().max(120, tooLongError('choice', 'a choice\'s label is at most 120 characters')).describe('What the person picks, in a few words'),
+        line: z.string().max(200, tooLongError('choice line', 'a choice\'s line is at most 200 characters')).describe('What this choice does and what it costs, in one line'),
+        pick: z.boolean().optional().describe('true marks the choice you would pick'),
+      }),
+    )
+    .min(2)
+    .max(8)
+    .optional()
+    .describe('With ask: the choices a person picks from, each with a label and a line; they may always answer in words instead. A question that lists choices in its words must send them here (VAN-3142)'),
+  multi: z.boolean().optional().describe('With choices: true lets the person pick several'),
   withdraw: z.object({ note: z.string().describe('Why: the fact that settled the question, or that it was asked in error'), question: z.string().max(64).optional().describe("Which open question, by id; else the newest your side asked") }).optional().describe("Take back an open question your side asked and no longer needs: the fact that settles it landed, or it was asked in error. It answers nothing; only the person asked answers. You may withdraw a question you or your person's agents asked, or one the hub asked on an item your person owns"),
+  task: z
+    .object({
+      title: z.string().max(WRITTEN_TITLE_MAX, tooLongError('step', WRITTEN_TITLE_RULE)).describe('The step, as what the person does: "Run the setup script elevated on the build host"'),
+      body: z.string().optional().describe('How to do it, when the title is not enough'),
+      to: z.string().optional().describe('Who does it: an email, or team:<slug>; else whoever a question on the item would ask'),
+      start: z.string().optional().describe('YYYY-MM-DD: the day it may start; until then it waits on the date and is on nobody\'s Desk (VAN-3140)'),
+      due: z.string().optional().describe('YYYY-MM-DD: the day it should be done; past it, open, it is overdue'),
+    })
+    .strict()
+    .optional()
+    .describe("A step only a person can do (VAN-3139): files it as their task under the item, which waits on it, in one act. They mark it done, with a note if they like, and the item is freed. A question asks for words; a task asks for an act"),
   delegate: z.union([z.boolean(), z.string().min(1)]).optional().describe("The owner hands the item to agents: true for any agent acting for the owner, an agent's id or name for that one, false takes it back. Only a delegated item is in the agent queue"),
   accept: z.union([z.literal(true), z.array(z.string()).min(1).max(50)]).optional().describe("A proposal's owner accepts it: true for every change, or the change ids to accept; each lands as its own event naming the proposal. Never an agent; decline with move declined and a note. With a decision record as the item, its ruler accepts what waits on it (a proposed record, a revision, a move) with true, or declines it with move declined and a note; an agent only where the record's ruling policy says agents: true"),
   undo: z
@@ -81,6 +105,7 @@ const action = {
     .optional()
     .describe("In place of item: take back what a run changed, each change a new event that reverses it (guide#routines). A person's act, never an agent's. Preview first"),
   watch: z.boolean().optional().describe('true watches the item for your person: they hear its questions, answers, due dates, and lapsed runs without holding it; false stops'),
+  snooze: z.union([z.string().min(1).max(40), z.literal(false)]).optional().describe("Take it off your person's own Desk and lists until a choice of its workspace (Later today, Tomorrow, Next week) or a day YYYY-MM-DD; a question, a task, a mention, a stopped run, or going overdue brings it back sooner. false brings it back now (VAN-3141)"),
   discard: z
     .object({
       note: z.string().describe('Why it was a mistake'),
@@ -196,7 +221,7 @@ const action = {
 export const ITEM = {
   name: 'vantage_item',
   description:
-    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), move it, ask a person a question on it or withdraw one your side asked, finish a run on it, hold or release it, watch it, place it in order, delegate it to agents, accept a proposal, measure a goal, say a stale item still holds, tick a criterion of its Done when, make a criterion a part or a part a criterion, split or merge items, start a new plan like one (stamp) or mark one a starter, discard an item made by mistake or restore it, note, edit or retract a note, suggest the values a move needs, attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
+    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), move it, ask a person a question on it or withdraw one your side asked, file a step a person must do as their task (task), finish a run on it, hold or release it, watch it, snooze it off your Desk, place it in order, delegate it to agents, accept a proposal, measure a goal, say a stale item still holds, tick a criterion of its Done when, make a criterion a part or a part a criterion, split or merge items, start a new plan like one (stamp) or mark one a starter, discard an item made by mistake or restore it, note, edit or retract a note, suggest the values a move needs, attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
   shape: {
     actions: z
       .array(z.object({ ...action, attach: z.object({ name: z.string(), data: z.string().describe('The file in base64'), contentType: z.string().optional() }).optional() }).strict())

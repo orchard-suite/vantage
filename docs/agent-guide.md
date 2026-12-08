@@ -2485,11 +2485,24 @@ views: []
   label one of their moves needs, is refused, naming the kinds and the
   items it would strand. A base keeps its prefix and its kind block while
   a kind builds on it.
-- A kind built on the work item has a `due` date. The hub reads it: an
-  item is overdue when its due day is before today, and due soon from
-  today through the hub's window (3 days unless the estate sets
-  another), both in the hub's time zone. A done or parked item is
-  neither. Other date labels are shown and sorted, never read.
+- Every kind has two days the hub reads (VAN-3140), whether or not its
+  file names them: `start`, the day work on it may begin, and `due`, the
+  day it should be done. Set both in one write, as `YYYY-MM-DD` labels:
+  `{"item": "SW-12", "labels": {"start": "2026-12-10", "due":
+  "2026-12-12"}}`, or `null` to clear one. A due day before the start day
+  is refused. Before its start day an open item that nobody started
+  waits on the date: it reads `SW#blocked`, no queue offers it, and it
+  is on nobody's Desk; its card's turn says `the day it starts`. At the
+  start of that day, in the hub's time zone, the wait closes by itself
+  and the item is `SW#freed`. Its owner or holder may start it or finish
+  it early; that clears the wait, and the day stays in its history. The
+  due day never holds work back: an item is overdue when its due day is
+  before today, and due soon from today through the hub's window (3
+  days unless the estate sets another). A done or parked item is
+  neither. A parent's card says `parts:` with the earliest start among
+  its open parts still waiting on their day, and the latest due, and a
+  forecast counts a date's wait as any wait. Other date labels are shown
+  and sorted, never read.
 - `owner: forms` says another system keeps the content: its items have
   no body, and the system puts them by its own key.
 - The hub tells the people an item names about it, through the estate's
@@ -2809,7 +2822,7 @@ the item that replaced it.
   has one, then by each item's place, then newest first. An item nobody
   placed comes after the placed ones, so a kind nobody orders reads newest
   first.
-- A kind that reads `due` has two more parts: `SW#overdue` and
+- Every kind has two more parts: `SW#overdue` and
   `SW#due-soon`. Its outline counts both, and a row says `OVERDUE` or
   `due soon`. The card has `due: 2026-11-30, overdue`; set the date in
   `labels.due`. The Work tab marks overdue cards and rows and filters by
@@ -2826,7 +2839,8 @@ the item that replaced it.
   before its approval is not stale), `SW#quiet` (open with no event for
   the kind's `stale_days`, for a kind that sets them), and
   `SW#blocked` (open, with a waits-on link to an item not done or
-  parked, a ticket not closed, or a catalog run not ended), `SW#waiting`
+  parked, a ticket not closed, or a catalog run not ended, or not
+  started before the day it starts, VAN-3140), `SW#waiting`
   (not done, with a question open on it: it waits on the person the
   question asks, in whatever state it stands, VAN-3137), `SW#released` (open, in a
   state proof alone never moves on, nobody holds or claims it, and a
@@ -2839,8 +2853,8 @@ the item that replaced it.
   another done state, and the proof it names has not certified it yet;
   an item that names no proof never is, VAN-3079), and `SW#freed` (not
   started, nobody holds or claims it, not stale, and everything it
-  waited on is done or parked: the work just became free to start,
-  VAN-0007). Letting go of an
+  waited on is done or parked, or the day it starts has come: the work
+  just became free to start, VAN-0007, VAN-3140). Letting go of an
   orphan, or finishing a run on it, answers with the calls that give it
   a turn. A move that closes an item answers with the items it
   freed (`frees SW-14, free to start now`), and each freed item shows on
@@ -2980,9 +2994,10 @@ the item that replaced it.
   and the check waits until it has one (guide#pictures-as-proof). Every
   line is met by proof (VAN-3138). A person decides by answering, never
   by ticking: a judgment or a sign-off is a question on the item
-  (`ask`), and an approval in the catalog is a wait on its run
+  (`ask`), a step only a person can do is their task under the item
+  (`task`, VAN-3139), and an approval in the catalog is a wait on its run
   (`waits-on run:<catalog>#<id>`, guide#waiting-on-a-run). A write that
-  adds a line marked `(person)` is refused, and names both.
+  adds a line marked `(person)` is refused, and names all three.
 - The hub finishes an item whose every line is met (VAN-3128). Once every
   criterion is ticked and a release carries every commit that names it,
   the hub makes the item's finish move: its report-done move, or the move
@@ -3099,6 +3114,18 @@ the item that replaced it.
   item, like a hold, and anyone who may see the item may watch it. The
   card lists its `watchers`. Over HTTP it is `POST /items/SW-12/hold`
   with `{"watch": true}`, and `release` with the same to stop.
+- `{"item": "SW-12", "snooze": "Tomorrow"}` takes the item off your
+  person's own Desk and lists until one of its workspace's choices (by
+  default `Later today`, `Tomorrow`, `Next week`) or a day
+  (`"2026-12-20"`); `"snooze": false` brings it back now (VAN-3141).
+  Snooze only when your person asks. It is theirs alone: the item, its
+  history, and everyone else's view stay as they were. A question to
+  them, a task or a move that waits on them, a mention, a stopped run, or
+  the item going overdue brings it back early. An item they own whose
+  open parts all wait on their start day snoozes itself until the first
+  of those days. `vantage_outline @me` lists what is snoozed. Over HTTP
+  it is `POST /items/SW-12/hold` with `{"snooze": "Tomorrow"}`, and
+  `release` with `{"snooze": true}`.
 - To name a person in a note, write `@ada@example.com` or
   `<@ada@example.com>`; a person who may read the workspace is told.
 - People see an item when they can open its workspace, or when it names
@@ -3431,6 +3458,37 @@ note you may change has Edit or retract under it.
   run while it holds the item, a run a routine starts, the queue of the
   owner's agents, or nobody. The person may open Sprout from the card to
   ask what you meant before they answer.
+- A question takes the chat's question shape (VAN-3142): `header` (at
+  most 40 characters), the question in `ask`, and `choices`, 2 to 8, each
+  `{"label": "...", "line": "..."}`: the label in a few words, the line
+  what it does and costs. `"pick": true` marks the one you would pick;
+  `"multi": true` lets the person pick several. Every choice needs its
+  line. A question that lists choices in its words (two or more lines
+  that start `-`, `1.`, or `A)`) and sends none is refused with the
+  shape; a question with no choices asks in words. The person always
+  may answer in their own words instead. The Desk, the item page, and
+  Sprout draw it with the chat's question card: digits pick a choice,
+  and one choice sends at once.
+
+  ```json
+  {"item": "SW-12", "ask": "**How long should the price cache live?**", "header": "Cache life",
+   "choices": [{"label": "A day", "line": "Prices stay fresh; twice the calls to the supplier.", "pick": true},
+               {"label": "A week", "line": "The fewest calls; a price can be six days old."}]}
+  ```
+- `{"item": "SW-12", "task": {"title": "Run the setup script elevated on the build host"}}`
+  files a step only a person can do (VAN-3139). A question asks for
+  words; a task asks for an act. It makes, in one write, an item of the
+  space's task kind (its `Tasks` list; else the person's own), owned by
+  the person a question would ask (or `to`: an email, or
+  `team:<slug>`), part of the item, and the item waits on it. Add `body`
+  when the title is not enough, and `start` and `due` (`YYYY-MM-DD`)
+  when the step belongs on a day: before `start` it is on nobody's Desk. The item stays in its state and reads
+  `SW#blocked`; the step is never proof of it. The person sees it under
+  Do on their Desk and finishes it with Done, and a note if they like.
+  That frees the item, and your run hears it on its next beat
+  (`... marked ST-4 done, the step SW-12 waited on`). The same step
+  filed again changes nothing. Use a question for a fact or a choice,
+  a task for an act, and a wait on a run for an approval in the catalog.
 - `{"item": "SW-12", "withdraw": {"note": "..."}}` takes back an open
   question your side no longer needs (VAN-3137): the fact that settles
   it landed (a record, a run, a release), or it was asked in error. The
@@ -4153,17 +4211,21 @@ runtime hears what people do without polling:
   id, or `next` for the next round. Hand it to the live session. A
   person writes one with `to: "run"` on the note; a steer from the Floor
   is one too.
-- `vantage.item.asked` with `question` (its id), `options`, and `run`:
-  a question went to a person; the item stays where it is.
-- `vantage.item.answered` with `question` and `answer` when they picked
-  one: the person answered your question, and the item never moved.
-  Read their words on the item, then resume the run, or start the next
-  round.
+- `vantage.item.asked` with `question` (its id), `header`, `choices`,
+  `multi`, and `run`: a question went to a person; the item stays where
+  it is.
+- `vantage.item.answered` with `question`, `answer` (the choice they
+  picked) or `picks` (several, on a `multi` question), and `text` (their
+  words): the person answered your question, and the item never moved.
+  Resume the run, or start the next round.
 - `vantage.item.run-acted` with `act`: retry, refine, or withdraw.
 
-Ask with choices: `{"item": "SW-1", "ask": "Which logo?", "options":
-["Blue", "Green"]}` in `vantage_item`. A person answers with one, or in
-words, with `POST /api/v1/items/<key>/answer` and `{"option": "Green"}`
+Ask with choices: `{"item": "SW-1", "ask": "Which logo?", "header":
+"Logo", "choices": [{"label": "Blue", "line": "Matches the site."},
+{"label": "Green", "line": "Matches the shop sign."}]}` in
+`vantage_item`. A person answers with one, several on a `multi`
+question, or in words, with `POST /api/v1/items/<key>/answer` and
+`{"option": "Green"}`, `{"options": [...]}`, or `{"text": "..."}`
 (`question` names one when several are open; else the newest that asks
 them).
 
@@ -4173,8 +4235,8 @@ a time.
 
 A person sees the same on the item's page: the run working it under the
 header, with its newest step, Steer, and Stop; the runs panel with the
-newest round open and earlier ones folded; the question with its answers
-as buttons; and, beside the properties, what the agent's delegation lets
+newest round open and earlier ones folded; the question in the chat's
+question card; and, beside the properties, what the agent's delegation lets
 it do alone and never.
 
 ### Agent templates

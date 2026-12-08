@@ -3,7 +3,9 @@ import type { PermissionResult } from '@anthropic-ai/claude-agent-sdk';
 import { keepAct } from './acts.ts';
 import { keepAttachment } from './attachments.ts';
 import { ended, kinds, rig, type Rig } from './run-rig.ts';
+import { serializeQuote } from './quotes.ts';
 import { enqueue, ownConversation } from './store.ts';
+import { rewindTo } from './rewind.ts';
 import { answer, blockStart, done, failed, suggestion, messageStart, TEST_SESSION, textDelta, thinkingDelta, toolCall, toolResult, until } from './testing.ts';
 
 describe('a conversation running a turn', () => {
@@ -40,7 +42,7 @@ describe('a conversation running a turn', () => {
       { kind: 'tool.started', turn, call: 'c1', name: 'mcp__vantage__vantage_find', input: { q: 'orders' } },
       { kind: 'tool.ended', call: 'c1', output: 'found', error: false },
       { kind: 'text', turn, block: 2, delta: 'Done' },
-      { kind: 'turn.ended', turn, outcome: 'done', model: 'claude-test', tokens: { input: 100, output: 20, cacheRead: 0, cacheWrite: 0 }, costUsd: 0.01, ms: expect.any(Number) },
+      { kind: 'turn.ended', turn, outcome: 'done', model: 'claude-test', tokens: { input: 100, output: 20, cacheRead: 0, cacheWrite: 0 }, costUsd: 0.01, ms: expect.any(Number), point: '00000000-0000-4000-8000-000000000000' },
       { kind: 'state', state: 'done' },
     ]);
     // Claude Code reads the page the person was on with their words.
@@ -63,6 +65,21 @@ describe('a conversation running a turn', () => {
     expect(es.find((e) => e.kind === 'titled')).toMatchObject({ title: 'shop.png' });
     const content = r.claude.messages[0]!.message.content;
     expect(Array.isArray(content) ? content.map((b) => b.type) : content).toEqual(['image']);
+    await r.run.close();
+    await r.ctx.db.close();
+  });
+
+  test("a quote of an answer reaches Claude Code as reference material bound to its comment, and the conversation is named by its words", async () => {
+    const r = await rig([async ({ say }) => say(done(0.01))]);
+    const quote = serializeQuote({ version: 1, conversationId: r.row.id, messageId: 'turn-1', text: 'Ship it on Friday.', start: 0, end: 18, prefix: '', suffix: '', comment: 'Why Friday?' });
+    await enqueue(r.ctx.db, r.row.id, `About ${quote}`);
+    await r.run.pump();
+    const es = await r.until(ended(1));
+    expect(es.find((e) => e.kind === 'sent')).toMatchObject({ text: `About ${quote}` });
+    expect(es.find((e) => e.kind === 'titled')).toMatchObject({ title: 'About Ship it on Friday. Comment: Why Friday?' });
+    expect(r.claude.received[0]).toContain('About [assistant-quote-1]');
+    expect(r.claude.received[0]).toContain('"comment": "Why Friday?"');
+    expect(r.claude.received[0]).not.toContain('sprout-quote://');
     await r.run.close();
     await r.ctx.db.close();
   });
@@ -92,6 +109,33 @@ describe('a conversation running a turn', () => {
     const es = await r.until(ended(2));
     const turns = es.flatMap((e) => (e.kind === 'turn.started' ? [e.turn] : []));
     expect(es.filter((e) => e.kind === 'suggestion')).toMatchObject([{ turn: turns[0], text: 'Now draw the till' }]);
+    await r.run.close();
+    await r.ctx.db.close();
+  });
+
+  test('a message after going back resumes the session at the point it went back to; going back before the first starts a new session', async () => {
+    const said = async ({ say }: { readonly say: (m: ReturnType<typeof done>) => void }) => (say(answer('msg_1', 10, 5)), say(done(0.01)));
+    const r = await rig([said, said, said, said]);
+    const point = '00000000-0000-4000-8000-000000000000';
+    for (const text of ['one', 'two']) {
+      await enqueue(r.ctx.db, r.row.id, text, undefined);
+      await r.run.pump();
+    }
+    let es = await r.until(ended(2));
+    const sent = es.flatMap((e) => (e.kind === 'sent' ? [e.id] : []));
+    await rewindTo(r.ctx.db, r.row.id, sent[1]!);
+    await enqueue(r.ctx.db, r.row.id, 'three', undefined);
+    await r.run.pump();
+    es = await r.until(ended(3));
+    expect(r.claude.starts.map((s) => [s.resume, s.from])).toEqual([
+      [undefined, undefined],
+      [TEST_SESSION, { point, fork: false }],
+    ]);
+    await rewindTo(r.ctx.db, r.row.id, sent[0]!);
+    await enqueue(r.ctx.db, r.row.id, 'four', undefined);
+    await r.run.pump();
+    await r.until(ended(4));
+    expect(r.claude.starts.map((s) => s.resume)).toEqual([undefined, TEST_SESSION, undefined]);
     await r.run.close();
     await r.ctx.db.close();
   });

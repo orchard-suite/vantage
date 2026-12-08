@@ -22,7 +22,7 @@ const FLOW = '```mermaid\nflowchart LR\n  Counter[Front counter] --> Kitchen\n  
  */
 const drawn = async (container: HTMLElement): Promise<HTMLElement> => {
   for (let tries = 0; tries < 40; tries += 1) {
-    const drawing = container.querySelector<HTMLElement>('.chat-markdown-mermaid [role="img"]');
+    const drawing = container.querySelector<HTMLElement>('.chat-markdown-mermaid [role="img"], .chat-markdown-mermaid button[aria-label="Expand diagram"]');
     if (drawing?.querySelector('.pele-edges')) return drawing;
     await settle(50);
   }
@@ -38,10 +38,20 @@ describe('a mermaid block in an answer', () => {
 
     const block = container.querySelector('[data-markdown-mermaid]')!;
     expect(block.getAttribute('data-markdown-copy')).toBe('```mermaid\nflowchart LR\n  Counter[Front counter] --> Kitchen\n  Kitchen --> Till\n```\n\n');
-    // A drawing has no lines to wrap, and nothing opens it large yet.
+    // A drawing has no lines to wrap.
     expect(page().queryByRole('button', { name: 'Disable line wrap' })).toBeNull();
-    expect(page().queryByRole('button', { name: 'Expand diagram' })).toBeNull();
-    expect(page().getByRole('img', { name: 'Diagram' })).toBeTruthy();
+    // In the conversation, the drawing is a button that opens it large.
+    expect(page().getByRole('button', { name: 'Expand diagram' })).toBeTruthy();
+  });
+
+  test('opens large as a picture', async () => {
+    const { container } = await renderLoading(<ChatMarkdown text={FLOW} />);
+    const drawing = await drawn(container);
+    // The test DOM's parser drops the drawing's own <svg>; the picture opened large is read from it.
+    if (!drawing.querySelector('svg')) drawing.querySelector('span')?.append(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
+    await press('Expand diagram');
+    expect(page().getByRole('dialog').textContent).toContain('Mermaid diagram');
+    expect(page().getByRole('dialog').querySelector('img')?.getAttribute('src')).toStartWith('blob:');
   });
 
   test('shows its source at the press of a button, and the diagram again at the next', async () => {

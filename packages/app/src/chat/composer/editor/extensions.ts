@@ -1,6 +1,6 @@
 // upstream: t3code apps/web/src/components/ComposerPromptEditorTiptap.tsx@5860bfcc94085d5f1496f85ad251960f8606aa6e
 /**
- * The editor's parts: the mention chip, the highlight a chip gets inside
+ * The editor's parts: the mention and quote chips, the highlight a chip gets inside
  * a selection, undo steps grouped by the kind of change, and the block
  * Markdown a person types. Plain mode keeps the same engine with no
  * styling, so markers stay literal characters.
@@ -20,6 +20,7 @@ import { ComposerCodeBlockNodeView } from './code-block-view.tsx';
 import { ComposerCodeBlockHighlightExtension } from './code-highlight.ts';
 import { blockquoteInputRule, bulletToTaskInputRule, headingInputRule, horizontalRuleInputRule, listMarkerInputRule, taskInputRule } from './input-rules.ts';
 import { ComposerMentionNodeView } from './mention-chip.tsx';
+import { ComposerQuoteExtension } from './quote-node.tsx';
 
 const ComposerMentionExtension = Node.create({
   name: 'composer-mention',
@@ -122,6 +123,7 @@ function createComposerExtensions(richText: boolean) {
     ComposerUndoGroupingExtension,
     ComposerTextDirectionExtension,
     ComposerMentionExtension,
+    ComposerQuoteExtension,
     ComposerChipSelectionExtension,
     ...(richText
       ? [

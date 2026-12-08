@@ -16,18 +16,20 @@ import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { actsWaiting, untoldActs } from './acts.ts';
 import { aboutText, untoldAbout } from './about.ts';
+import { expandQuotesForModel, quotesToPlainText } from './quotes.ts';
 import type { Answer, Ask, ConversationMode, Effort, EventBody, Tokens, TurnOutcome } from './contract.ts';
 import { pricesOf } from '../revise/prices.ts';
 import { Inbox, userMessage } from './inbox.ts';
 import { answerTool } from './tool-asks.ts';
-import { attachmentBlocks } from './attachments.ts';
+import { attachmentBlocks, readKeepingPictures } from './attachments.ts';
 import { titleFrom, type From, type Person } from './instructions.ts';
 import { TurnMeter, type Spent, type TurnBudget } from './meter.ts';
 import type { Door, Held, Session, StartSession } from './session.ts';
 import { append, clearSession, finishMessage, handMessage, holdsLease, keepSpent, LeaseLost, setSession, takeNext, type ConversationRow } from './store.ts';
 import { didWork, HAND_MS, MAX_MOVES, resumeText, TOO_MANY_MOVES, turnSoFar } from './takeover.ts';
-import { TurnReader } from './translate.ts';
+import { joinText, TurnReader } from './translate.ts';
 import { recordTurn } from './usage.ts';
+import { sessionStart, type SessionStart } from './rewind.ts';
 
 /** Text waits this long for more before it is written, so a long answer is tens of events, not thousands. */
 export const FLUSH_MS = 150;
@@ -55,17 +57,6 @@ export interface RunDeps {
   readonly ended: (id: string) => void;
 }
 
-/** Text that grew in one batch is one event: each run of pieces of the same part, joined. */
-export function joinText(events: readonly EventBody[]): EventBody[] {
-  const out: EventBody[] = [];
-  for (const e of events) {
-    const last = out.at(-1);
-    if ((e.kind === 'text' || e.kind === 'thinking') && last?.kind === e.kind && last.turn === e.turn && last.block === e.block) out[out.length - 1] = { ...last, delta: last.delta + e.delta };
-    else out.push(e);
-  }
-  return out;
-}
-
 export class ConversationRun {
   private session: Session | undefined;
   private inbox: Inbox | undefined;
@@ -85,6 +76,8 @@ export class ConversationRun {
   private done: string | undefined;
   /** Claude Code's running cost for this session, before the turn now running. */
   private cost = 0;
+  /** Where the next session goes on from, when the person went back or forked; its first message clears it. */
+  private from: SessionStart | undefined;
   private busy = false;
   /** The turn now running has said its first word. */
   private spoke = false;
@@ -159,8 +152,8 @@ export class ConversationRun {
       // A turn another copy began and left, when it got as far as writing its start.
       const begun = next.moves > 0 ? await turnSoFar(ctx.db, this.id, turn) : undefined;
       const moved = begun?.started ? begun : undefined;
-      // The person cleared the session: this turn begins a new one, and the warm one goes.
-      if (next.fresh && !moved) await this.clear();
+      // The person cleared the session, went back, or forked: the warm session goes, and the next starts where they chose.
+      if (!moved) await this.restart(next.fresh ? { point: null, fork: false } : await sessionStart(ctx.db, this.id));
       // The person pressed Resume: Sprout is told what the turn the hub cut short had done.
       const cut = next.resumes !== null && !moved ? await turnSoFar(ctx.db, this.id, next.resumes) : undefined;
       // A conversation opened from a card: Sprout reads what the card showed once, before the first turn after it starts (VAN-5039).
@@ -171,7 +164,7 @@ export class ConversationRun {
         head.push({ kind: 'sent', id: next.id, text: next.text, ...(next.page ? { page: next.page } : {}), ...(next.fresh ? { fresh: true as const } : {}), ...(next.resumes !== null ? { resumes: next.resumes } : {}), ...(next.attachments.length ? { attachments: next.attachments } : {}) });
         if (!this.titled) {
           this.titled = true;
-          head.push({ kind: 'titled', title: titleFrom(next.text || next.attachments.map((a) => a.name).join(', ')) });
+          head.push({ kind: 'titled', title: titleFrom(quotesToPlainText(next.text) || next.attachments.map((a) => a.name).join(', ')) });
         }
         head.push({ kind: 'turn.started', turn, model: this.model || this.ran });
       } else if (!next.handed) {
@@ -217,9 +210,10 @@ export class ConversationRun {
         await this.letGo();
         return true;
       }
-      // How the acts that waited ended goes to Sprout with the person's own words, once.
+      // How the acts that waited ended goes to Sprout with the person's own words, once; a quote of an answer goes as reference material bound to its comment.
       const told = await untoldActs(ctx.db, this.id);
-      const text = moved ? resumeText(next.text, next.handed, moved) : cut ? resumeText(next.text, false, cut) : next.text;
+      const words = expandQuotesForModel(next.text);
+      const text = moved ? resumeText(words, next.handed, moved) : cut ? resumeText(words, false, cut) : words;
       const said = [about ? aboutText(about) : '', told ?? '', text].filter((x) => x).join('\n\n');
       // A turn handed over goes on in Sprout's own memory of it, files and all; any other message says where it was written from.
       const handed = moved !== undefined && next.handed;
@@ -318,12 +312,14 @@ export class ConversationRun {
     this.leave();
   }
 
-  /** Lets the session go and forgets it, so the next turn begins a new one that sees nothing said before. */
-  private async clear(): Promise<void> {
+  /** Lets the session go: the next turn begins a new one that sees nothing said before, or goes on from the point the person chose. */
+  private async restart(start: SessionStart | undefined): Promise<void> {
+    if (!start) return;
     this.drop();
+    this.cost = 0;
+    if (start.point !== null) return void (this.from = start);
     await clearSession(this.deps.ctx.db, this.id, this.deps.runner);
     this.row = { ...this.row, session_id: null };
-    this.cost = 0;
   }
 
   private async open(): Promise<void> {
@@ -335,6 +331,7 @@ export class ConversationRun {
         conversationId: this.id,
         model: this.model || undefined,
         resume: this.row.session_id ?? undefined,
+        from: this.from,
         mode: this.mode,
         effort: this.effort ?? undefined,
         tools: door.servers,
@@ -366,6 +363,7 @@ export class ConversationRun {
   private async read(m: SDKMessage): Promise<void> {
     if (m.type === 'system' && m.subtype === 'init') {
       this.ran = m.model;
+      this.from = undefined;
       if (m.session_id !== this.row.session_id) {
         await setSession(this.deps.ctx.db, this.id, m.session_id, this.deps.runner);
         this.row = { ...this.row, session_id: m.session_id };
@@ -375,7 +373,7 @@ export class ConversationRun {
     if (m.type === 'prompt_suggestion') return void (this.done && m.suggestion.trim() && append(this.deps.ctx.db, this.id, [{ kind: 'suggestion', turn: this.done, text: m.suggestion.trim() }]).catch((err: unknown) => this.deps.ctx.log.error('sprout.suggestion.failed', { conversationId: this.id, error: err })));
     if (!this.reader) return;
     if (m.type === 'result') return this.finish(m);
-    const events = this.reader.read(m);
+    const events = await readKeepingPictures(this.deps.ctx, this.id, this.reader, m);
     if (!this.spoke && events.some((e) => e.kind === 'text')) {
       this.spoke = true;
       this.deps.ctx.metrics.sproutFirstWord.record((performance.now() - this.startedAt) / 1000);
@@ -488,7 +486,7 @@ export class ConversationRun {
     // The turn's end and its message's are one write: a turn is never both ended and still to take up.
     const kept = await this.write(
       [
-        { kind: 'turn.ended', turn: reader.turn, outcome: end.outcome, model, tokens, costUsd, ms, ...(end.error !== undefined ? { error: end.error } : {}), ...(limit ? { limit } : {}), ...(end.resumable ? { resumable: true as const } : {}) },
+        { kind: 'turn.ended', turn: reader.turn, outcome: end.outcome, model, tokens, costUsd, ms, ...(end.error !== undefined ? { error: end.error } : {}), ...(limit ? { limit } : {}), ...(end.resumable ? { resumable: true as const } : {}), ...(reader.point ? { point: reader.point } : {}) },
         { kind: 'state', state: end.outcome === 'failed' ? 'failed' : waits ? 'waiting' : 'done' },
       ],
       (tx) => finishMessage(tx, message),

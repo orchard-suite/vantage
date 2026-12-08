@@ -29,7 +29,8 @@ describe("a job's run and email", () => {
     const mention = { orgId, workspaceId: wsId, userId: cy.principal.userId, kind: 'mention' as const, title: 'You are named', body: 'In a note.' };
     const asRun = <T>(fn: () => Promise<T>) => calledBy({ run: 'run-1', background: { kind: 'routine', ref: install.id } }, fn);
 
-    // A person's own call mails a mention, as it always did.
+    // A person who picked email for mentions is mailed one from their own call.
+    await setChannels(t.ctx, cy.principal.userId, { mention: 'email' });
     await (await notifyPerson(t.ctx, mention)).delivery;
     expect(mailed()).toBe(1);
 
@@ -95,9 +96,9 @@ describe("a job's run that ends", () => {
 });
 
 describe('the Notifications settings', () => {
-  test('show the job kind under News, starting in the inbox, with its opt in', async () => {
+  test('show the job kind on the Desk group, starting in the inbox, with its opt in', async () => {
     const { t, bob } = await seeded();
-    const news = notifyModel(await channels(t.ctx, bob.principal.userId), null).groups.find((g) => g.title === 'News')!;
+    const news = notifyModel(await channels(t.ctx, bob.principal.userId), null).groups.find((g) => g.title === 'On your Desk')!;
     const job = news.kinds.find((k) => k.kind === 'job')!;
     expect(job).toMatchObject({ picked: 'inbox', yours: false });
     expect(job.note).toContain('opt in');

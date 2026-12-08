@@ -191,7 +191,9 @@
       "revision",
       "on",
       "ask",
-      "options",
+      "header",
+      "choices",
+      "multi",
       "accept"
     ]
   },
@@ -208,6 +210,7 @@
       "estimate",
       "renew",
       "watch",
+      "snooze",
       "handout"
     ]
   },
@@ -222,7 +225,8 @@
       "person",
       "run",
       "move",
-      "watch"
+      "watch",
+      "snooze"
     ]
   },
   {
@@ -319,6 +323,7 @@
     "query": [],
     "body": [
       "option",
+      "options",
       "text",
       "question"
     ]

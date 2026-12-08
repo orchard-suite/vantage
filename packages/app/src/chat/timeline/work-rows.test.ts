@@ -141,3 +141,25 @@ describe('shouldFollowWorkGroupAppend', () => {
     expect(shouldFollowWorkGroupAppend(steps('a', 'b'), steps('x', 'b', 'c'), 0)).toBe(false);
   });
 });
+
+describe('the pictures a turn looked at', () => {
+  test('shows images the agent viewed outside their collapsed tool group', () => {
+    const viewed = (call: string, images: readonly string[], error = false): EventBody[] => [started('t1', call), { kind: 'tool.ended', call, output: error ? 'No such view.' : 'ok', error, images }];
+    const steps = [
+      ...sent('m1', 'Show me the dock views'),
+      ...viewed('read-dock', ['dock.png']),
+      ...tool('t1', 'read-notes'),
+      ...viewed('read-missing', ['missing.png'], true),
+      ...viewed('read-dock-again', ['dock.png']),
+      ...viewed('read-till', ['till.png']),
+    ];
+    const settled = [...steps, text('t1', 0, 'Here are both views'), ...ended('t1')];
+    const viewedImages = (rows: readonly TimelineRow[]) => rows.flatMap((row, index) => (row.kind === 'viewed-images' ? [{ after: rows[index - 1]?.kind, images: row.images }] : []));
+    const images = ['dock.png', 'till.png'];
+
+    expect(viewedImages(rowsOf(steps))).toEqual([{ after: 'work-live', images }]);
+    // A settled turn's fold keeps hiding its work, images included, until it is opened.
+    expect(viewedImages(rowsOf(settled))).toEqual([]);
+    expect(viewedImages(rowsOf(settled, { turns: ['t1'] }))).toEqual([{ after: 'work-toggle', images }]);
+  });
+});

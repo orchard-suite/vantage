@@ -12,6 +12,7 @@ import { cn } from '../ui/cn.ts';
 import { OpenIcon, PauseIcon, PlayIcon, RefreshIcon, WarningIcon } from '../ui/icons.tsx';
 import { MiddleTruncate } from '../ui/middle-truncate.tsx';
 import { Spinner } from '../ui/spinner.tsx';
+import { ImageExpandContext, markdownImageGallery, markdownImageItems } from '../media/expanded-image.ts';
 import { MarkdownExternalLinkContent } from './external-link.tsx';
 import { audioTime, classifyMarkdownMediaSource, markdownImageCopy, mediaFileName, mediaKindFromPath, prepareVideoFirstFrame, type MarkdownMediaKind } from './media.logic.ts';
 
@@ -67,10 +68,19 @@ function MediaUnavailable({ kind, alt, copyMarkdown }: { readonly kind: Markdown
 function MarkdownPicture({ src, alt, copyMarkdown, standalone }: { readonly src: string; readonly alt: string; readonly copyMarkdown: string; readonly standalone: boolean }) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  const expand = use(ImageExpandContext);
+  const insideLink = use(MarkdownLinkContext);
+  const item = { src, name: alt.trim() || mediaFileName(src) || 'Image' };
   // A picture the browser already holds is complete before `onLoad` can fire.
   const markLoadedIfComplete = (image: HTMLImageElement | null) => {
     if (image?.complete && image.naturalWidth > 0) setLoaded(true);
+    if (!image) return;
+    // The answer's gallery reads its pictures from the page, each by the element that shows it.
+    markdownImageItems.set(image, item);
+    return () => void markdownImageItems.delete(image);
   };
+  // Inside a link, a press follows the link; elsewhere it opens the picture large among the answer's others.
+  const open = expand && !insideLink ? { role: 'button', tabIndex: 0, 'aria-label': `Expand ${item.name}`, onClick: (event: React.MouseEvent<HTMLImageElement>) => expand(markdownImageGallery(event.currentTarget, item)), onKeyDown: (event: React.KeyboardEvent<HTMLImageElement>) => { if (event.key !== 'Enter' && event.key !== ' ') return; event.preventDefault(); expand(markdownImageGallery(event.currentTarget, item)); } } : {};
   const events = {
     onLoad: () => {
       setLoaded(true);
@@ -83,7 +93,7 @@ function MarkdownPicture({ src, alt, copyMarkdown, standalone }: { readonly src:
   };
 
   if (!failed && (!standalone || loaded)) {
-    return <img ref={markLoadedIfComplete} src={src} alt={alt} data-markdown-copy={copyMarkdown} decoding="async" loading="lazy" className={cn('inline-block h-auto w-auto object-contain', MEDIA_BOUNDS, MEDIA_FRAME)} {...events} />;
+    return <img ref={markLoadedIfComplete} src={src} alt={alt} data-markdown-copy={copyMarkdown} decoding="async" loading="lazy" className={cn('inline-block h-auto w-auto object-contain', MEDIA_BOUNDS, MEDIA_FRAME, open.onClick && 'cursor-zoom-in')} {...events} {...open} />;
   }
   if (!standalone) return <MediaUnavailable kind="image" alt={alt} copyMarkdown={copyMarkdown} />;
   return (

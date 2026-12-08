@@ -118,9 +118,16 @@ piece, and never to ask whether to go on.
    plugin's hook reads what is left (`GET /runs/<run>/left`) and sends
    you back with the next pieces, titled and linked. Take the next one.
 3. **Stop only where a person must act**: an answer, an approval, a
-   sign-in, an apply. Ask on the item (`ask`), on any kind and in any
-   state; or, for an approval in the catalog, link it `waits-on
-   run:<catalog>#<id>`. Either makes the turn theirs, and moves nothing.
+   sign-in, an apply. For words (a fact, a choice), ask on the item
+   (`ask`), on any kind and in any state. For an act only they can do
+   (run a script elevated, sign a form), file it as their task under the
+   item: `{"item": "SW-12", "task": {"title": "Run the setup script
+   elevated"}}`; the item waits on it, and your beat says when they mark
+   it done. A step that belongs on a day takes `start` and `due`
+   (`YYYY-MM-DD`): before its start day it is on nobody's Desk, and it
+   frees itself that morning. Any item takes the same two days as
+   labels (`guide#kinds-and-items`). For an approval in the catalog,
+   link it `waits-on run:<catalog>#<id>`. Each makes the turn theirs, and moves nothing.
    Never write a `(person)` line: the hub refuses it. Do everything
    else you can first, including the pieces that do not wait on it.
 4. **Report every piece** at the end: what shipped, and what waits on
@@ -232,9 +239,13 @@ you; these are the ones that differ:
   `{"item": "SW-12", "ask": "**Which region holds the cache?**\n\nEast is closer to the shop. West is cheaper."}`.
   Write it for a person on a phone, in Markdown: the ask in bold with
   its link by name, what it does, its risk and undo, and what follows,
-  in short paragraphs (`guide#writing-for-a-person`). It moves
-  nothing: the item stays in its state, reads as waiting on that
-  person, and leaves the queue until they answer. Stop; do not guess. The hub
+  in short paragraphs (`guide#writing-for-a-person`). When it has
+  choices, send them in the chat's question shape: `"header": "Region"`,
+  `"choices": [{"label": "East", "line": "Closer to the shop."}, {"label":
+  "West", "line": "Cheaper.", "pick": true}]`; every choice needs a
+  line, and a question that lists choices in its words but sends none is
+  refused. It moves nothing: the item stays in its state, reads as
+  waiting on that person, and leaves the queue until they answer. Stop; do not guess. The hub
   tells the item's owner through Dispatch, and tells your person when it
   is answered; you never send the notice yourself.
 - A question you asked is no longer needed: the fact that settles it
@@ -243,6 +254,9 @@ you; these are the ones that differ:
 - Name a person in a note to tell them: `@ada@example.com`.
 - Your person wants to follow an item they do not hold? Watch it for them:
   `{"item": "SW-12", "watch": true}`.
+- Your person wants one off their Desk for now? Snooze it for them:
+  `{"item": "SW-12", "snooze": "Tomorrow"}`, or a day; `false` brings it
+  back. Only when they ask.
 - Never log milestones as notes. If your session dies, the claim's
   resume card and your handoff carry what the next run needs: how the
   run ended, its git branch and commit, and what it said to do next.

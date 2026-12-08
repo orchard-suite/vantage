@@ -27,7 +27,7 @@ function desk(o: Partial<ViewOf<'desk'>> = {}, stage?: StageView): ViewOf<'desk'
   const rows = [row('item:PROP-1', { lane: 'approve', form: 'proposal' }), row('item:SW-1', { asks: 'Should the cache live a week?', weight: { ...NO_WEIGHT, frees: 2, urgency: 'high' } }), row('record:SHOP-3001', { lane: 'decide', form: 'record' })];
   return {
     kind: 'desk',
-    desk: { rows, mentioned: [], counts: { all: 3, approve: 1, answer: 1, decide: 1, check: 0 }, more: 0 },
+    desk: { rows, mentioned: [], counts: { all: 3, approve: 1, answer: 1, do: 0, decide: 1, check: 0 }, more: 0 },
     tab: 'all',
     open: stage?.row.id ?? 'item:PROP-1',
     stage: stage ? { stage, at: 1, of: 3 } : { empty: true, gone: false },
@@ -37,6 +37,7 @@ function desk(o: Partial<ViewOf<'desk'>> = {}, stage?: StageView): ViewOf<'desk'
     timeline: [],
     delivered: [],
     reader: 'u-1',
+    snoozed: [],
     ...o,
   };
 }
@@ -77,7 +78,7 @@ describe('the Desk', () => {
   });
 
   test('names an agent that asked and let go as stopped, in red', () => {
-    const v = desk({ desk: { rows: [row('item:SW-2', { agent: 'stopped', who: { kind: 'agent', name: 'vantage on laptop-1', live: false } })], mentioned: [], counts: { all: 1, approve: 0, answer: 1, decide: 0, check: 0 }, more: 0 } });
+    const v = desk({ desk: { rows: [row('item:SW-2', { agent: 'stopped', who: { kind: 'agent', name: 'vantage on laptop-1', live: false } })], mentioned: [], counts: { all: 1, approve: 0, answer: 1, do: 0, decide: 0, check: 0 }, more: 0 } });
     const { container } = drawIn(<DeskView view={v} />);
     expect(container.querySelector('.dq-st')?.className).toBe('dq-st t-red');
     expect(container.querySelector('.dq-st')?.textContent).toBe('Stopped');
@@ -94,7 +95,7 @@ describe('the Desk', () => {
   });
 
   test('says nothing waits, and how heavy the reader\'s load is', () => {
-    const v = desk({ desk: { rows: [], mentioned: [], counts: { all: 0, approve: 0, answer: 0, decide: 0, check: 0 }, more: 0 }, load: { text: '9 open, none finished in 30 days', over: true } });
+    const v = desk({ desk: { rows: [], mentioned: [], counts: { all: 0, approve: 0, answer: 0, do: 0, decide: 0, check: 0 }, more: 0 }, load: { text: '9 open, none finished in 30 days', over: true } });
     const { container, getAllByText } = drawIn(<DeskView view={v} />);
     expect(getAllByText('Nothing waits on you').length).toBe(1);
     expect(container.querySelector('.sg-empty .sg-title')?.textContent).toBe('All clear.');
@@ -108,40 +109,37 @@ describe('the Desk', () => {
 });
 
 describe('the stage', () => {
-  const answer: Act = { label: 'Send the answer', key: 'a', icon: 'enter', method: 'POST', api: '/api/v1/items/SW-1/move', body: { answer: true }, note: 'note', needsNote: true, primary: true };
-  const question: StageView = { form: 'question', row: row('item:SW-1'), question: { html: '<p><strong>Should the cache live a week?</strong></p><p><a href="https://ci.example.com/runs/4">Run 4</a> shows the hit rate.</p>' }, by: { kind: 'person', name: 'bob@example.com' }, at: AT, item: item(), note: null, acts: [answer], end: { where: 'person', line: 'bob@example.com asked this. No agent holds SW-1.' }, closed: [] };
+  const card = { id: 'q1', header: 'Cache life', text: '**Should the cache live a week?**\n\n[Run 4](https://ci.example.com/runs/4) shows the hit rate.', choices: [{ label: 'A day', line: 'Prices stay fresh.', pick: true as const }, { label: 'A week', line: 'The fewest calls.' }], multi: false, api: '/api/v1/items/SW-1/answer' };
+  const question: StageView = { form: 'question', row: row('item:SW-1'), card, by: { kind: 'person', name: 'bob@example.com' }, at: AT, item: item(), note: null, acts: [], end: { where: 'person', line: 'bob@example.com asked this. No agent holds SW-1.' }, closed: [] };
+  const choices = (c: HTMLElement): string[] => [...c.querySelectorAll('.iq [role="group"] button')].map((b) => b.textContent ?? '');
 
-  test('holds the answer until it has words, then sends it once with its own key, and the next row opens', async () => {
+  test("draws the question with the chat's question card, sends the choice a number key picks once with its own key, and the next row opens (VAN-3142)", async () => {
     const { sent } = wire({ state: 'done' });
     let refreshed = 0;
-    const { container, getByText, unmount, client } = drawIn(
+    const { container, unmount, client } = drawIn(
       <ActsContext.Provider value={acts({ refresh: async () => void refreshed++ })}>
         <DeskView view={desk({}, question)} />
       </ActsContext.Provider>,
     );
-    // The item's title heads the stage; the question follows as its agent wrote it, its link a link (VAN-0009).
+    // The item's title heads the stage; the card shows the header, the question as its agent wrote it, and each choice with its line, the asker's pick marked.
     expect(container.querySelector('.sg-title')?.textContent).toBe('Title of item:SW-1');
-    expect(container.querySelector('.sg-ask strong')?.textContent).toBe('Should the cache live a week?');
-    expect(container.querySelector('.sg-ask a')?.getAttribute('href')).toBe('https://ci.example.com/runs/4');
-    expect(container.querySelector('.sg-nl')?.textContent).toBe('Your answer');
-    // The act waits for words: it is not pressable, and its box says it is needed.
-    const send = getByText('Send the answer').closest('button')!;
-    expect(send.disabled).toBe(true);
-    fireEvent.input(container.querySelector('textarea')!, { target: { value: '   ' } });
-    expect(send.disabled).toBe(true);
-    fireEvent.input(container.querySelector('textarea')!, { target: { value: 'A day is enough.' } });
-    expect(send.disabled).toBe(false);
-    fireEvent.click(send);
+    expect(container.querySelector('.iq')?.textContent).toContain('Cache life');
+    expect(container.querySelector('.iq strong')?.textContent).toBe('Should the cache live a week?');
+    expect(container.querySelector('.iq a')?.getAttribute('href')).toBe('https://ci.example.com/runs/4');
+    expect(choices(container)).toEqual(['A day (Recommended)Prices stay fresh.1', 'A weekThe fewest calls.2']);
+    // The free answer is always open.
+    expect(container.querySelector<HTMLTextAreaElement>('.iq-box textarea')?.placeholder).toBe('Or answer in your own words');
+    fireEvent.keyDown(document.body, { key: '2' });
+    await act(() => new Promise((r) => setTimeout(r, 260)));
     await settle();
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ url: '/api/v1/items/SW-1/move', method: 'POST', body: { answer: true, note: 'A day is enough.' } });
+    expect(sent[0]).toMatchObject({ url: '/api/v1/items/SW-1/answer', method: 'POST', body: { question: 'q1', option: 'A week' } });
     expect(sent[0]!.headers['idempotency-key']).toBeTruthy();
     expect(location.search).toBe('?open=record%3ASHOP-3001');
     expect(refreshed).toBe(1);
     // The row leaves at once, though the model the page holds still lists it.
     expect(container.querySelector('[data-row="item:SW-1"]')).toBeNull();
     expect(container.querySelector('.dq-head h1')?.textContent).toBe('2wait on you');
-    // The next row opens at a new address, which draws the page again: the row stays gone.
     unmount();
     const again = render(
       <QueryClientProvider client={client}>
@@ -149,6 +147,34 @@ describe('the stage', () => {
       </QueryClientProvider>,
     ).container;
     expect(again.querySelector('[data-row="item:SW-1"]')).toBeNull();
+  });
+
+  test('takes words in place of a choice, and several picks on a question that allows them', async () => {
+    const { sent } = wire({ state: 'done' });
+    const first = drawIn(<DeskView view={desk({}, question)} />);
+    const send = (c: HTMLElement): HTMLButtonElement => c.querySelector<HTMLButtonElement>('.iq-box button')!;
+    expect(send(first.container).disabled).toBe(true);
+    fireEvent.change(first.container.querySelector('.iq-box textarea')!, { target: { value: 'Two days.' } });
+    fireEvent.click(send(first.container));
+    await settle();
+    expect(sent[0]).toMatchObject({ body: { question: 'q1', text: 'Two days.' } });
+    first.unmount();
+    history.replaceState(null, '', '/');
+    const several: StageView = { ...question, card: { ...card, multi: true, choices: [...card.choices, { label: 'A month', line: 'Stale prices.' }] } };
+    const { container } = drawIn(<DeskView view={desk({}, several)} />);
+    fireEvent.click(container.querySelectorAll('.iq [role="group"] button')[0]!);
+    fireEvent.click(container.querySelectorAll('.iq [role="group"] button')[2]!);
+    fireEvent.click(send(container));
+    await settle();
+    expect(sent[1]).toMatchObject({ body: { question: 'q1', options: ['A day', 'A month'] } });
+  });
+
+  test('a question with no choices asks in words alone, and an old question with bare labels draws in the same card', () => {
+    const words = drawIn(<DeskView view={desk({}, { ...question, card: { ...card, header: 'Question', choices: [] } })} />).container;
+    expect(choices(words)).toEqual([]);
+    expect(words.querySelector<HTMLTextAreaElement>('.iq-box textarea')?.placeholder).toBe('Your answer');
+    const old = drawIn(<DeskView view={desk({}, { ...question, card: { ...card, choices: [{ label: 'Blue', line: '' }, { label: 'Green', line: '' }] } })} />).container;
+    expect(choices(old)).toEqual(['Blue1', 'Green2']);
   });
 
   test('asks for what an act needs, holds the act until it is set, and sends it with the move in one batch (VANR-392)', async () => {
@@ -208,14 +234,14 @@ describe('the stage', () => {
     expect((getByRole('button', { name: /^Approve/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  test('a refusal shows on the stage and the act may be sent again', async () => {
+  test('a refusal shows on the card and the answer may be sent again', async () => {
     wire({ error: 'The item moved.' }, 409);
-    const { container, getByText } = drawIn(<DeskView view={desk({}, question)} />);
-    fireEvent.input(container.querySelector('textarea')!, { target: { value: 'Yes.' } });
-    fireEvent.click(getByText('Send the answer'));
+    const { container } = drawIn(<DeskView view={desk({}, question)} />);
+    fireEvent.change(container.querySelector('.iq-box textarea')!, { target: { value: 'Yes.' } });
+    fireEvent.click(container.querySelector('.iq-box button')!);
     await settle();
-    expect(container.querySelector('.sg-err')?.textContent).toBe('The item moved.');
-    expect((getByText('Send the answer').closest('button') as HTMLButtonElement).disabled).toBe(false);
+    expect(container.querySelector('.iq .work-error')?.textContent).toBe('The item moved.');
+    expect(container.querySelector<HTMLButtonElement>('.iq-box button')!.disabled).toBe(false);
   });
 
   test('a proposal keeps the ticked parts, and its act says how many', async () => {
@@ -265,16 +291,15 @@ describe('the stage', () => {
 
 describe('a card says who is on the other end and what each act will cause (VAN-5039)', () => {
   const outcome = { reach: 'nobody' as const, before: 'Your answer is kept on SW-1, and no agent will read it. Nothing starts a run.', after: 'Kept on SW-1. No agent will read it until someone takes it.' };
-  const answer: Act = { label: 'Send answer', key: 'a', icon: 'enter', method: 'POST', api: '/api/v1/items/SW-1/move', body: { to: 'doing' }, note: 'note', needsNote: true, primary: true, outcome };
   const stopped: StageView = {
     form: 'question',
     row: row('item:SW-1'),
-    question: { html: '<p><strong>Approve the apply?</strong></p>' },
+    card: { id: 'q1', header: 'Question', text: '**Approve the apply?**', choices: [], multi: false, api: '/api/v1/items/SW-1/answer', outcome },
     by: { kind: 'agent', name: 'vantage on laptop-1', live: false },
     at: AT,
     item: item(),
     note: { at: AT, prose: { html: '<p>The token is made.</p>' }, lead: 'The token is made.' },
-    acts: [answer],
+    acts: [],
     end: { where: 'stopped', line: 'vantage on laptop-1 asked this, then let go of SW-1. No session holds it.' },
     closed: [{ label: 'approve', why: 'you submitted the work on SW-1, and nobody approves their own submission here' }],
   };
@@ -284,10 +309,10 @@ describe('a card says who is on the other end and what each act will cause (VAN-
     expect(container.querySelector('.sg-end')?.textContent).toBe('vantage on laptop-1 asked this, then let go of SW-1. No session holds it.');
     // The old fixed words are gone: nothing claims work happens when it does not.
     expect(container.textContent).not.toContain('Nothing works on it until you answer');
+    expect(container.querySelector('.iq-said')?.textContent).toBe(outcome.before);
     const fx = [...container.querySelectorAll('.sg-fx li')].map((li) => li.textContent);
-    expect(fx[0]).toBe(`Send answer${outcome.before}`);
-    expect(fx[1]).toContain('Asking moves nothing and wakes nothing.');
-    expect(fx[2]).toBe('ApproveNot open to you: you submitted the work on SW-1, and nobody approves their own submission here.');
+    expect(fx[0]).toContain('Asking moves nothing and wakes nothing.');
+    expect(fx[1]).toBe('ApproveNot open to you: you submitted the work on SW-1, and nobody approves their own submission here.');
     expect(getByRole('button', { name: 'Ask Sprout' })).toBeTruthy();
     // The last note and the item fold, each behind one line that says what is inside.
     const folds = [...container.querySelectorAll('details.sg-how')];
@@ -299,10 +324,10 @@ describe('a card says who is on the other end and what each act will cause (VAN-
   test('after an act, the Desk says what it did', async () => {
     wire({ state: 'done' });
     const { container, getByRole } = drawIn(<DeskView view={desk({}, stopped)} />);
-    fireEvent.input(container.querySelector('textarea')!, { target: { value: 'Yes, apply it.' } });
-    fireEvent.click(getByRole('button', { name: /^Send answer/ }));
+    fireEvent.change(container.querySelector('.iq-box textarea')!, { target: { value: 'Yes, apply it.' } });
+    fireEvent.click(getByRole('button', { name: 'Send' }));
     await settle();
-    expect(container.querySelector('.sg-said-line')?.textContent).toContain(`Send answer: ${outcome.after}`);
+    expect(container.querySelector('.sg-said-line')?.textContent).toContain(`Answered in your words. ${outcome.after}`);
   });
 
   test('Ask opens Sprout on the item and moves nothing', async () => {
@@ -389,5 +414,60 @@ describe('the Floor column', () => {
     fireEvent.click([...jump.querySelectorAll('button')].find((b) => b.textContent === 'Timeline')!);
     expect(container.querySelector('.df-parts [aria-pressed="true"]')?.textContent).toBe('Timeline');
     expect(getByRole('combobox', { name: 'Who did it' })).toBeTruthy();
+  });
+});
+
+describe('snooze (VAN-3141)', () => {
+  const question: StageView = { form: 'question', row: row('item:SW-1'), card: { id: 'q1', header: 'Question', text: 'Should the cache live a week?', choices: [], multi: false, api: '/api/v1/items/SW-1/answer' }, by: { kind: 'person', name: 'bob@example.com' }, at: AT, item: item(), note: null, acts: [], end: { where: 'person', line: 'bob@example.com asked this.' }, closed: [] };
+
+  test("the stage offers the item's workspace's choices and a picked day, and sends the one taken as a hold", async () => {
+    const { sent } = wire({ status: 'done' });
+    const draw = () =>
+      drawIn(
+        <ActsContext.Provider value={acts()}>
+          <DeskView view={desk({ stage: { stage: question, at: 1, of: 3, snooze: ['Later today', 'Tomorrow', 'After the release'] } }, question)} />
+        </ActsContext.Provider>,
+      );
+    const first = draw();
+    expect([...first.container.querySelectorAll('.snooze [role="menuitem"]')].map((b) => b.textContent)).toEqual(['Later today', 'Tomorrow', 'After the release']);
+    fireEvent.click(first.getByText('After the release'));
+    await settle();
+    expect(sent[0]).toMatchObject({ url: '/api/v1/items/SW-1/hold', method: 'POST', body: { snooze: 'After the release' } });
+    // The snoozed row leaves the Desk at once.
+    expect(first.container.querySelector('[data-row="item:SW-1"]')).toBeNull();
+    first.unmount();
+    const { container } = draw();
+    fireEvent.input(container.querySelector('.snooze-day input')!, { target: { value: '2026-12-20' } });
+    fireEvent.submit(container.querySelector('.snooze-day')!);
+    await settle();
+    expect(sent[1]).toMatchObject({ url: '/api/v1/items/SW-1/hold', body: { snooze: '2026-12-20' } });
+  });
+
+  test('a row about something other than one item offers no snooze', () => {
+    const { container } = drawIn(<DeskView view={desk({}, question)} />);
+    expect(container.querySelector('.snooze')).toBeNull();
+  });
+
+  test('lists what is snoozed with when each comes back, says which snoozed itself, and brings one back', async () => {
+    const { sent } = wire({ status: 'done' });
+    const snoozed = [
+      { key: 'ST-2', title: 'Call the bank', href: '/w/shop/work/ST-2', until: 'Thu Dec 10, 9:00 AM', auto: false },
+      { key: 'SR-1', title: 'Open the shop', href: '/w/shop/work/SR-1', until: 'Mon Dec 14', auto: true },
+    ];
+    const { container } = drawIn(
+      <ActsContext.Provider value={acts()}>
+        <DeskView view={desk({ snoozed })} />
+      </ActsContext.Provider>,
+    );
+    const list = container.querySelector('.dq-snoozed')!;
+    expect(list.querySelector('summary')?.textContent).toBe('Snoozed2');
+    expect([...list.querySelectorAll('.dq-told-w')].map((w) => w.textContent)).toEqual(['Until Thu Dec 10, 9:00 AM', 'Until Mon Dec 14, the day its first part starts']);
+    fireEvent.click(list.querySelector('button')!);
+    await settle();
+    expect(sent[0]).toMatchObject({ url: '/api/v1/items/ST-2/release', method: 'POST', body: { snooze: true } });
+  });
+
+  test('lists nothing when nothing is snoozed', () => {
+    expect(drawIn(<DeskView view={desk()} />).container.querySelector('.dq-snoozed')).toBeNull();
   });
 });

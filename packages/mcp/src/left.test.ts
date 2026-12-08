@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { leftReason, type LeftAnswer, type LeftPiece } from './left.ts';
+import { REPLY_SHOWN } from './shown.ts';
 
 const piece = (key: string, title: string, why = 'its holder'): LeftPiece => ({ key, title, url: `https://hub.example.com/w/shop/work/${key}`, why });
 const left = (over: Partial<LeftAnswer>): LeftAnswer => ({ handout: 'Open the shop', next: [], after: [], person: [], more: 0, ...over });
@@ -12,6 +13,10 @@ describe('the reason a session goes on with its hand-out', () => {
     expect(reason).toContain('Then these, which wait on the pieces above:\n- [SW-2 (Price the stock)]');
     expect(reason).toContain('Do not stop to report one piece');
     expect(reason).toContain('ask on the item (vantage_item ask)');
+  });
+
+  test('ends by saying the last reply is on screen, so the next one never repeats it', () => {
+    expect(leftReason(left({ next: [piece('SW-1', 'Stock the shelves')] }))).toEndWith(REPLY_SHOWN);
   });
 
   test('lets the turn end when nothing left is the run’s: all done, or all waiting on a person', () => {

@@ -51,7 +51,7 @@ describe('an item', () => {
     expect(container.querySelector('.psub a.key')?.getAttribute('href')).toBe('/w/shop/work/SW-4');
     expect(container.querySelector('.psub a[href="/w/shop/flow/SW"]')?.textContent).toBe('How Shop work flows');
     expect(container.querySelector('.cs-statebtn .selbtn')?.getAttribute('aria-label')).toBe('Doing: move it');
-    expect([...container.querySelectorAll('.cs-chip')].map((c) => c.textContent)).toEqual(['AUA User', 'Size M']);
+    expect([...container.querySelectorAll('.cs-chip')].map((c) => c.textContent)).toEqual(['AUA User', 'Size M', 'Set dates']);
     const groups = [...container.querySelectorAll('details.cs-group')] as HTMLDetailsElement[];
     expect(groups.map((g) => [g.querySelector('b')?.textContent, g.open])).toEqual([
       ['People', true],
@@ -100,21 +100,21 @@ describe('an item', () => {
     expect(sent[1]!.key).not.toBe(sent[0]!.key);
   });
 
-  test("the reader's move answers a run's question with its options, or in their own words", async () => {
-    const runs: RunsShown = { api, rounds: [], total: 0, live: null, author: true, question: { prose: { html: '<p>Which cache should it use?</p>' }, options: ['Redis', 'Memory'] } };
+  test("the reader's move answers a question in the chat's question card: a number key picks, or their own words (VAN-3142)", async () => {
+    const runs: RunsShown = { api, rounds: [], total: 0, live: null, author: true, question: { id: 'q1', header: 'Cache', text: 'Which cache should it use?', choices: [{ label: 'Redis', line: 'Shared by every server.' }, { label: 'Memory', line: 'Fastest; lost on restart.' }], multi: false } };
     const sent = wire();
     const { container } = drawWith(item({ agents: { runs }, move: { open: ['The cache warms on deploy.'], done: 'done' } }));
-    expect(container.querySelector('.ym-ask')?.textContent).toBe('Which cache should it use?');
+    expect(container.querySelector('.iq')?.textContent).toContain('Which cache should it use?');
     expect(container.querySelector('.ym-left li')?.textContent).toBe('The cache warms on deploy.');
-    expect([...container.querySelectorAll('.ym-acts > button')].map((b) => b.textContent)).toEqual(['Redis', 'Memory', 'Mark done']);
-    fireEvent.click(container.querySelector('.ym-acts > button')!);
+    expect([...container.querySelectorAll('.ym-acts > button')].map((b) => b.textContent)).toEqual(['Mark done']);
+    fireEvent.keyDown(document.body, { key: '1' });
+    await act(() => new Promise((r) => setTimeout(r, 260)));
     await settle();
-    expect(sent[0]).toMatchObject({ url: `${api}/answer`, body: { option: 'Redis' } });
-    const say = container.querySelector('.ym-say form')!;
-    fireEvent.change(say.querySelector('textarea')!, { target: { value: 'Use both' } });
-    fireEvent.submit(say);
+    expect(sent[0]).toMatchObject({ url: `${api}/answer`, body: { question: 'q1', option: 'Redis' } });
+    fireEvent.change(container.querySelector('.iq-box textarea')!, { target: { value: 'Use both' } });
+    fireEvent.submit(container.querySelector('.iq-box')!);
     await settle();
-    expect(sent[1]).toMatchObject({ url: `${api}/answer`, body: { text: 'Use both' } });
+    expect(sent[1]).toMatchObject({ url: `${api}/answer`, body: { question: 'q1', text: 'Use both' } });
   });
 });
 
@@ -144,6 +144,23 @@ describe("an item's sections", () => {
     await settle();
     expect(sent[0]).toMatchObject({ url: `${api}/move`, body: { accept: ['c1'] } });
     expect(container.querySelector('.dec-body h3')?.textContent).toBe('Milestones');
+  });
+
+  test('a person sets the day it starts and the day it is due in one act, and clears one by leaving it empty (VAN-3140)', async () => {
+    const sent = wire();
+    const { container } = drawWith(item({ days: { start: '2026-12-10', due: '2026-12-18', edit: true } }));
+    const chip = [...container.querySelectorAll('button.cs-chip')].find((b) => b.textContent === 'Starts 2026-12-10, Due 2026-12-18')!;
+    fireEvent.click(chip);
+    const form = container.querySelector('form.cs-days')!;
+    fireEvent.change(form.querySelector('input[name=start]')!, { target: { value: '2026-12-11' } });
+    fireEvent.change(form.querySelector('input[name=due]')!, { target: { value: '' } });
+    fireEvent.submit(form);
+    await settle();
+    expect(sent.map((s) => [s.method, s.url, s.body])).toEqual([['PUT', '/api/v1/items', { item: 'SW-4', labels: { start: '2026-12-11', due: null } }]]);
+    // A reader who may not set them sees the days, and no form.
+    const read = drawIn(<ItemView view={{ kind: 'item', item: item({ days: { due: '2026-12-18', edit: false } }) }} />).container;
+    expect([...read.querySelectorAll('.cs-chip')].map((c) => c.textContent)).toContain('Due 2026-12-18');
+    expect(read.querySelector('button.cs-chip')).toBeNull();
   });
 
   test('adding an unknown files it in the space kind, then the item waits on it', async () => {
@@ -231,5 +248,22 @@ describe("an item's activity", () => {
     fireEvent.submit(edit);
     await settle();
     expect(sent[1]).toMatchObject({ url: `${api}/notes/7`, method: 'PATCH', body: { text: 'Looks right to me.' } });
+  });
+
+  test('offers snooze on an open item, and once snoozed says until when and brings it back (VAN-3141)', async () => {
+    const sent = wire();
+    const open = drawWith(item({ snooze: { choices: ['Later today', 'Tomorrow', 'Next week'] } }));
+    expect([...open.container.querySelectorAll('.snooze [role="menuitem"]')].map((b) => b.textContent)).toEqual(['Later today', 'Tomorrow', 'Next week']);
+    fireEvent.click(open.getByText('Next week'));
+    await settle();
+    expect(sent[0]).toMatchObject({ url: `${api}/hold`, method: 'POST', body: { snooze: 'Next week' } });
+    open.unmount();
+    const snoozed = drawWith(item({ snooze: { choices: ['Tomorrow'], until: 'Mon Dec 14', auto: true } }));
+    expect(snoozed.container.querySelector('.snooze')).toBeNull();
+    expect(snoozed.getByText(/Snoozed until Mon Dec 14, the day its first part starts/)).toBeTruthy();
+    fireEvent.click(snoozed.getByText('Unsnooze'));
+    await settle();
+    expect(sent[1]).toMatchObject({ url: `${api}/release`, body: { snooze: true } });
+    expect(snoozed.refreshed()).toBe(1);
   });
 });

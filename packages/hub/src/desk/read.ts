@@ -8,12 +8,13 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { mine, type Mine } from '../tracking/mine.ts';
 import { find, people, type Row } from '../tracking/read.ts';
-import { kindByPrefix } from '../tracking/kinds.ts';
+import { kindByPrefix, rootOf } from '../tracking/kinds.ts';
 import { isProposal } from '../tracking/proposal.ts';
 import { isInsight } from '../insights/insight.ts';
 import { listMentions, type MentionItem } from '../mentions.ts';
 import { deskQueue, type Desk, type DeskInput, type Question } from './queue.ts';
 import { weighRows } from './weight.ts';
+import { snoozeMine, snoozeParts } from './snoozed-view.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { waitingGates } from './gates.ts';
 import { questionFor } from '../tracking/questions.ts';
@@ -25,22 +26,24 @@ export const MENTION_DAYS = 7;
 /** The most rows each check list reads. */
 const CHECK_PAGE = 20;
 
-/** The keys among these whose kind is a proposal, and those whose kind is an insight, each kind read once. */
-async function formKeys(ctx: AppContext, orgId: string, keys: readonly string[]): Promise<{ proposals: Set<string>; insights: Set<string> }> {
-  const kinds = new Map<string, 'proposal' | 'insight' | undefined>();
+/** The keys among these whose kind is a proposal, an insight, or a task, each kind read once. */
+async function formKeys(ctx: AppContext, orgId: string, keys: readonly string[]): Promise<{ proposals: Set<string>; insights: Set<string>; tasks: Set<string> }> {
+  const kinds = new Map<string, 'proposal' | 'insight' | 'task' | undefined>();
   const proposals = new Set<string>();
   const insights = new Set<string>();
+  const tasks = new Set<string>();
   for (const key of keys) {
     const prefix = key.slice(0, key.lastIndexOf('-'));
     if (!kinds.has(prefix)) {
       const kind = await kindByPrefix(ctx.dbRead, orgId, prefix);
-      kinds.set(prefix, !kind ? undefined : isProposal(kind.definition) ? 'proposal' : isInsight(kind.definition) ? 'insight' : undefined);
+      kinds.set(prefix, !kind ? undefined : isProposal(kind.definition) ? 'proposal' : isInsight(kind.definition) ? 'insight' : rootOf(kind.definition) === 'task' ? 'task' : undefined);
     }
     const form = kinds.get(prefix);
     if (form === 'proposal') proposals.add(key);
     else if (form === 'insight') insights.add(key);
+    else if (form === 'task') tasks.add(key);
   }
-  return { proposals, insights };
+  return { proposals, insights, tasks };
 }
 
 /** The open, recent mentions of the reader that they have not replied to in the comment's thread. */
@@ -84,7 +87,7 @@ export type DeskParts = Omit<DeskInput, 'mine' | 'names'>;
 /** What the reader's Desk is folded from, with the work it reads. With elsewhere false, only what the hub holds. */
 export async function deskParts(ctx: AppContext, p: Principal, opts: { readonly elsewhere?: boolean } = {}): Promise<{ parts: DeskParts; mine: Mine }> {
   const m = await mine(ctx, p, undefined, opts);
-  const [{ proposals, insights }, mentions, orphan, unproven, freed, gates] = await Promise.all([
+  const [{ proposals, insights, tasks }, mentions, orphan, unproven, freed, gates] = await Promise.all([
     formKeys(ctx, p.orgId, m.waiting.rows.map((r) => r.key)),
     unansweredMentions(ctx, p),
     find(ctx, p, { owner: 'me', fact: 'orphan', limit: CHECK_PAGE }),
@@ -95,11 +98,12 @@ export async function deskParts(ctx: AppContext, p: Principal, opts: { readonly 
   const asking = m.waiting.rows.filter((r) => (m.waiting.why[r.key] ?? []).includes('answer its question'));
   const keys = [...new Set([...m.waiting.rows, ...orphan.rows, ...unproven.rows, ...freed.rows, ...m.stopped.rows, ...m.due.rows, ...m.waiting.stale.map((g) => g.first)].map((r) => r.key))];
   const [weights, questions] = await Promise.all([weighRows(ctx, p, keys, m.waiting.records.rows.map((r) => r.id)), questionsOf(ctx, p, asking)]);
-  return { parts: { proposals, insights, mentions, orphan: orphan.rows, unproven: unproven.rows, freed: freed.rows, weights, questions, gates }, mine: m };
+  return { parts: { proposals, insights, tasks, mentions, orphan: orphan.rows, unproven: unproven.rows, freed: freed.rows, weights, questions, gates }, mine: m };
 }
 
 /** The reader's Desk read from its sources, with the work it was folded from for the Floor column. With elsewhere false, only the rows the hub holds. */
 export async function readDesk(ctx: AppContext, p: Principal, names: (slug: string) => string, opts: { readonly elsewhere?: boolean } = {}): Promise<{ desk: Desk; mine: Mine }> {
-  const { parts, mine: m } = await deskParts(ctx, p, opts);
-  return { desk: deskQueue({ ...parts, mine: m, names }), mine: m };
+  const { parts, mine: work } = await deskParts(ctx, p, opts);
+  const m = await snoozeMine(ctx, p, work, parts);
+  return { desk: deskQueue({ ...snoozeParts(parts, m), mine: m, names }), mine: m };
 }

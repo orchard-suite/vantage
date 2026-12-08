@@ -45,7 +45,7 @@ export function expandCollapsedComposerCursor(text: string, cursorInput: number,
   let remaining = collapsed;
   let expanded = 0;
   for (const segment of splitPromptIntoComposerSegments(text)) {
-    if (segment.type === 'mention') {
+    if (segment.type !== 'text') {
       if (remaining <= 1) return expanded + (remaining === 0 ? 0 : segment.source.length);
       remaining -= 1;
       expanded += segment.source.length;
@@ -75,7 +75,7 @@ export function collapseExpandedComposerCursor(text: string, cursorInput: number
   let remaining = expanded;
   let collapsed = 0;
   for (const segment of splitPromptIntoComposerSegments(text)) {
-    if (segment.type === 'mention') {
+    if (segment.type !== 'text') {
       if (remaining === 0) return collapsed;
       if (remaining <= segment.source.length) return collapsed + 1;
       remaining -= segment.source.length;

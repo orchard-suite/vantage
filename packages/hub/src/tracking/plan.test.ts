@@ -187,7 +187,7 @@ describe('an item has a start and an end', () => {
     await t.ctx.db.query("update item_kinds set definition = jsonb_set(definition, '{labels}', (select jsonb_agg(l) from jsonb_array_elements(definition -> 'labels') l where l ->> 'name' not in ('start', 'end'))) where prefix = 'RM'");
     expect(await relayKinds(t.ctx.db, silentLogger)).toBe(1);
     const def = (await t.ctx.db.query<{ definition: { labels: { name: string }[] } }>("select definition from item_kinds where prefix = 'RM'"))[0]!.definition;
-    expect(def.labels.map((l) => l.name)).toEqual(['short', 'horizon', 'promised', 'start', 'end']);
+    expect(def.labels.map((l) => l.name)).toEqual(['short', 'horizon', 'promised', 'start', 'end', 'due']);
     expect(await relayKinds(t.ctx.db, silentLogger)).toBe(0);
   });
 });

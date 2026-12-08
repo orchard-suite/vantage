@@ -14,6 +14,7 @@ import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { notifyPerson } from '../notify/notify.ts';
+import { wake } from '../desk/snooze.ts';
 import { documentReaders } from '../mentions.ts';
 import { MENTION_TOKEN } from '../comments.ts';
 import { agentLabels } from '../auth/agents.ts';
@@ -73,6 +74,7 @@ export async function sendNotices(ctx: AppContext, item: Pick<ItemState, 'orgId'
   const link = itemLink(ctx, await workspaceSlug(ctx, item.workspaceId), item.key);
   const deliveries: Promise<void>[] = [];
   for (const n of notices) {
+    await wake(ctx.db, item.orgId, item.key, n.kind, n.to);
     for (const userId of n.to) {
       const sent = await notifyPerson(ctx, { orgId: item.orgId, workspaceId: item.workspaceId, userId, kind: n.kind, title: n.title, body: n.text, link, item: item.key, ...(n.once ? { once: n.once } : {}) });
       deliveries.push(sent.delivery);
