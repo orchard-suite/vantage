@@ -9,6 +9,7 @@
  * a card that leads back to it, with its comment under it.
  */
 import { memo, useState, type ReactNode } from 'react';
+import { findRevealRef } from '../find/markdown-find-context.ts';
 import { collectQuotes } from '../../../../hub/src/sprout/quotes.ts';
 import { QuoteEmbed } from '../quote/quote-chip.tsx';
 import { AttachmentTiles } from '../composer/attachment-strip.tsx';
@@ -48,10 +49,12 @@ const MessageBody = memo(function MessageBody({ text }: { readonly text: string 
   const hasBody = text.trim().length > 0;
   const { ref, tallEnough } = useTallEnoughToFold(hasBody);
   const collapsed = tallEnough && !expanded;
+  // Find opens the fold when its match is inside.
+  const [revealRef] = useState(() => findRevealRef(() => setExpanded(true)));
   return (
     <div>
       {hasBody ? (
-        <div className={cn('relative', collapsed && 'max-h-44 overflow-hidden mask-b-from-[calc(100%-1.75rem)]')} data-user-message-body="true" data-user-message-collapsed={collapsed ? 'true' : 'false'} data-user-message-collapsible={tallEnough ? 'true' : 'false'}>
+        <div ref={revealRef} className={cn('relative', collapsed && 'max-h-44 overflow-hidden mask-b-from-[calc(100%-1.75rem)]')} data-thread-find-text="true" data-thread-find-fold={collapsed ? '' : undefined} data-user-message-body="true" data-user-message-collapsed={collapsed ? 'true' : 'false'} data-user-message-collapsible={tallEnough ? 'true' : 'false'}>
           <div ref={ref} className="whitespace-pre-wrap break-words">
             {withQuotes(text)}
           </div>

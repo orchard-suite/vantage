@@ -59,6 +59,8 @@ import type { ChatShortcutCommands } from '../keys/use-chat-shortcuts.ts';
 import { planAdvanceToNext } from '../list/advance.ts';
 import { startInBackground } from './background-send.ts';
 import { threadShortcutContext, useThreadCommands } from './use-thread-commands.ts';
+import { ThreadFindBar } from '../find/find-bar.tsx';
+import { useThreadFind } from '../find/use-thread-find.ts';
 import { workspaceAreaProps } from '../keys/workspace-focus.ts';
 
 /** What the chat asks of the hub about a conversation. */
@@ -118,7 +120,6 @@ const DOCKED = 'pointer-events-none outline-none absolute inset-x-0 bottom-0 z-2
 const ANNOUNCE = 'status';
 
 const NO_QUEUE: readonly Queued[] = [];
-const NO_FIND = { active: false, open: () => false, close: () => undefined };
 
 /** The same list as last time while it holds the same sends, so what it is handed to need not draw again. */
 function useSameSends(next: readonly PendingSend[]): readonly PendingSend[] {
@@ -184,6 +185,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const saving = useSameSends(unsettled.filter((p) => p.queued));
   const onTimeline = saving.length === 0 ? unsettled : unsettled.filter((p) => !p.queued);
   const closed = held?.stream === 'closed';
+  const find = useThreadFind(closed ? null : shown);
   const sync = syncPhase(held?.stream);
   const isWorking = conversation?.state === 'working';
   const hasTimelineEntries = (conversation ? conversation.entries.length + conversation.queue.length : 0) + unsettled.length > 0;
@@ -434,7 +436,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     onStop: stop,
     onNew,
     ...(addressOf ? { addressOf } : {}),
-    find: NO_FIND,
+    find,
     ...(pageCommands ? { extra: pageCommands } : {}),
   });
 
@@ -472,6 +474,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
             </EmptyContent>
           </Empty>
         ) : (
+          <>
+          <ThreadFindBar {...find.bar} />
           <ImageExpandContext value={(preview) => openExpandedImage(shown ?? key, preview)}>
             <MessagesTimeline
               ref={timeline}
@@ -486,6 +490,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
               onSecret={onSecret}
               onCite={citeQuote}
               rewind={rewind}
+              find={find.timeline}
               footer={
                 <QueuedRunsControl
                   ref={queueControl}
@@ -545,6 +550,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
             </div>
             <ExpandedImageDialogHost conversation={shown ?? key} />
           </ImageExpandContext>
+          </>
         )}
       </div>
       <AlertDialog open={deleting !== null && deleting === shown} onOpenChange={(open) => (open ? undefined : setDeleting(null))}>
