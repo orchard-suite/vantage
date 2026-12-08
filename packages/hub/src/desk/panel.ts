@@ -214,7 +214,7 @@ function runEntry(r: DeskRun, d: Delivery | undefined): Entry {
     kind: 'job',
     who: jobWho(r.template),
     space: null,
-    text: d ? `${r.template} made ${d.words}` : `${r.template} ran`,
+    text: `${r.template}${r.space ? ` in ${r.space}` : ''} ${d ? `made ${d.words}` : 'ran'}`,
     href: d ? deliveryHref(r.run) : r.open,
     ask: r.run,
     run: { state: r.state, made: d ? d.words : null },

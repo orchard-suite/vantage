@@ -991,7 +991,12 @@ export interface IndexTarget {
   notes and pages stay). The Timeline shows the run as one line that
   opens its delivery and leaves out the run's own events and acts. The
   run's one notice opens it, and the hub tells the person's open pages at
-  once. A run that made nothing is not listed and tells nobody.
+  once. A run that made nothing is not listed and tells nobody. A
+  workspace job's run (no person) is its workspace's admins' (VAN-5040
+  point 8): its owner and the org admins each read it in Delivered with
+  the workspace's name, each get its notice, and any of them may undo
+  it in their own name; other members do not see it. A personal job's
+  run stays its person's alone.
 - A person says what is wrong with their own shipped work (VAN-3135),
   from its row in Shipped or from its page: one row for each problem,
   each a choice (it does not work, it is not what I asked for, it looks
@@ -2920,7 +2925,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   disagreements with its sources change. A person changes any kind's
   channel in their Notifications settings (`PUT /me/notifications`); a workspace's
   settings still choose the kinds it sends and its routes. A job's run
-  (VAN-6006) tells its person, or its workspace's owner, once as it ends
+  (VAN-6006) tells its person, or each admin of its workspace, once as it ends
   (`job`, in the inbox); every notice a run causes reaches the inbox
   only, and email only for a person who picked email for `job`. A notice
   carries a title, a text of at most 280 characters a Teams card shows

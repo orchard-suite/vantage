@@ -3,8 +3,9 @@
  * records every run in the catalog, where the meter reads its state
  * (meter.ts). Every few minutes, while an organization has a sent run not
  * yet told, this pass reads those runs' states, and for each that ended
- * stores at most one `job` notice, as `tell` says: to the person a
- * personal job serves, or to the workspace's owner for a workspace job.
+ * stores at most one `job` notice each, as `tell` says: to the person a
+ * personal job serves, or to every admin of the workspace for a workspace
+ * job (VAN-5040 point 8).
  * A run the catalog
  * never shows ended is let go untold after a day.
  */
@@ -31,6 +32,7 @@ interface OpenRun {
   readonly report: string | null;
   readonly workspace_id: string;
   readonly slug: string;
+  readonly space: string;
   readonly owner: string | null;
   readonly page: boolean;
 }
@@ -50,7 +52,7 @@ export interface Told {
 export async function endsPass(ctx: AppContext, orgId: string, now = new Date()): Promise<Told> {
   const log = ctx.log.child({ task: 'jobs.ends', orgId });
   const open = await ctx.db.query<OpenRun>(
-    `select f.run, i.template, i.mode, f.person, f.at, f.report, w.id as workspace_id, w.slug, w.owner_user_id as owner,
+    `select f.run, i.template, i.mode, f.person, f.at, f.report, w.id as workspace_id, w.slug, w.name as space, w.owner_user_id as owner,
             exists (select 1 from runs r where r.org_id = f.org_id and r.id = f.run) as page
        from job_fires f join job_installs i on i.id = f.install_id join workspaces w on w.id = i.workspace_id
       where f.org_id = $1 and f.sent_at is not null and f.told_at is null order by f.at limit $2`,
@@ -80,20 +82,27 @@ export async function endsPass(ctx: AppContext, orgId: string, now = new Date())
   return { told, dropped, open: open.length - told - dropped };
 }
 
+/** Whom a run tells: a personal job's person, or each admin of a workspace job's workspace, its owner and the org admins. */
+async function toldOf(db: Db, orgId: string, r: OpenRun): Promise<string[]> {
+  if (r.mode === 'personal') return r.person ? [r.person] : [];
+  const admins = await db.query<{ id: string }>('select id from users where org_id = $1 and disabled_at is null and (is_admin or id = $2) order by id', [orgId, r.owner]);
+  return admins.map((a) => a.id);
+}
+
 /**
- * Stores the run's one `job` notice for whom the job serves, in the hub and
- * never by email (VAN-5040): a run that made something opens its delivery
- * on the Desk, a run that failed says so, and a run that finished with
- * nothing made tells nobody. A job with nobody to tell tells nobody. An
- * open hub hears it at once.
+ * Stores the run's one `job` notice for each person the job serves, in the
+ * hub and never by email (VAN-5040): a run that made something opens its
+ * delivery on the Desk, a run that failed says so, and a run that finished
+ * with nothing made tells nobody. A job with nobody to tell tells nobody.
+ * An open hub hears it at once.
  */
 async function tell(ctx: AppContext, orgId: string, r: OpenRun, end: 'done' | 'failed'): Promise<void> {
-  const userId = r.mode === 'personal' ? r.person : r.owner;
-  if (!userId) {
+  const people = await toldOf(ctx.db, orgId, r);
+  if (!people.length) {
     ctx.log.info('jobs.ends.nobody', { run: r.run, mode: r.mode });
     return;
   }
-  const made = await deliveredWords(ctx.db, orgId, userId, r.run, r.report !== null);
+  const made = await deliveredWords(ctx.db, orgId, r.mode === 'personal' ? r.person : null, r.run, r.report !== null);
   if (!made && end === 'done') {
     ctx.log.info('jobs.ends.nothing', { run: r.run, template: r.template });
     return;
@@ -101,8 +110,11 @@ async function tell(ctx: AppContext, orgId: string, r: OpenRun, end: 'done' | 'f
   const base = ctx.config.PUBLIC_URL;
   const link = made ? `${base}${deliveryHref(r.run)}` : r.page ? `${base}/runs/${encodeURIComponent(r.run)}` : r.mode === 'personal' ? `${base}/settings/jobs` : `${base}/w/${encodeURIComponent(r.slug)}/jobs`;
   const started = clockOf(r.at);
-  const title = end === 'done' ? `${r.template} finished its run` : `${r.template} ended its run with work left`;
+  const job = r.mode === 'workspace' ? `${r.template} in ${r.space}` : r.template;
+  const title = end === 'done' ? `${job} finished its run` : `${job} ended its run with work left`;
   const body = `${end === 'done' ? `Its run from ${started} is done.` : `Its run from ${started} did not finish everything.`} ${made ? `It made ${made}; it waits on your Desk with its undo.` : 'Open it to see what it did.'}`;
-  const told = await notifyPerson(ctx, { orgId, workspaceId: r.workspace_id, userId, kind: 'job', title, body, link, once: `job:${r.run}` });
-  if (told.row) await ctx.db.notify(channelName(PERSON_CHANNEL_PREFIX, userId), '{"delivered":true}');
+  for (const userId of people) {
+    const told = await notifyPerson(ctx, { orgId, workspaceId: r.workspace_id, userId, kind: 'job', title, body, link, once: `job:${r.run}` });
+    if (told.row) await ctx.db.notify(channelName(PERSON_CHANNEL_PREFIX, userId), '{"delivered":true}');
+  }
 }

@@ -26,6 +26,7 @@ const delivery = (o: Partial<DeliveryView> = {}): DeliveryView => ({
   ],
   acts: [],
   fresh: true,
+  space: null,
   ...o,
 });
 
@@ -53,6 +54,11 @@ describe('the Delivered part', () => {
     expect(container.querySelectorAll('.pill.info').length).toBe(1);
     expect(getAllByRole('link', { name: 'GOAL-2 (Spend less)', hidden: true }).map((a) => a.getAttribute('href'))).toEqual(['/w/me/work/GOAL-2', '/w/me/work/GOAL-2']);
     expect(dayOf(AT, NOW)).toBe('Today');
+  });
+
+  test("a workspace job's delivery names its workspace (VAN-5040 point 8)", () => {
+    const { container } = drawIn(<Delivered list={[delivery({ template: 'triage', space: 'Shop floor' })]} />);
+    expect(container.querySelector('summary .dv-what')?.textContent).toBe('triage in Shop floor made 2 notes, a measure');
   });
 
   test('a long kind folds with one line that says how many', () => {
