@@ -1,0 +1,48 @@
+/**
+ * The Desk and lists as the reader sees them with their snoozes (VAN-3141).
+ * Snoozes are read when the page is, never folded into the worker's row,
+ * so one that runs out returns the item at once, with no job to wake it.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import type { Mine, MineList } from '../tracking/mine.ts';
+import type { Row } from '../tracking/read.ts';
+import type { DeskParts } from './read.ts';
+import { snoozesOf, type Snoozed } from './snooze.ts';
+
+/** The reader's own work without what they snoozed, and what they snoozed, soonest back first. */
+export async function snoozeMine(ctx: AppContext, p: Principal, m: Mine, parts?: Pick<DeskParts, 'freed'>): Promise<Mine> {
+  const w = m.waiting;
+  const asks = (r: Row): boolean => (w.why[r.key] ?? []).includes('answer its question') || w.approvals.includes(r.key);
+  const urgent = new Set([...m.due.rows, ...m.stopped.rows].map((r) => r.key));
+  // An item snoozes itself only when it asks nothing else of the reader.
+  const candidates = [...new Set([...m.owned.rows, ...w.rows.filter((r) => !asks(r)), ...(parts?.freed ?? [])].map((r) => r.key))].filter((k) => !urgent.has(k));
+  const { now: snoozed, back } = await snoozesOf(ctx.dbRead, p, candidates);
+  if (!snoozed.size && !back.size) return m.snoozed ? { ...m, snoozed: [] } : m;
+  // An item back from a snooze comes back as new: its row reads from when it came back.
+  const fresh = (r: Row): Row => {
+    const at = back.get(r.key);
+    return at && at > r.updated ? { ...r, updated: at } : r;
+  };
+  const keep = (l: MineList): MineList => {
+    const rows = l.rows.filter((r) => !snoozed.has(r.key)).map(fresh);
+    return { rows, total: l.total - (l.rows.length - rows.length) };
+  };
+  const waitRows = keep(w);
+  return {
+    ...m,
+    owned: keep(m.owned),
+    watched: keep(m.watched),
+    due: keep(m.due),
+    waiting: { ...w, ...waitRows },
+    snoozed: [...snoozed.values()].sort((a: Snoozed, b: Snoozed) => a.until.localeCompare(b.until)),
+  };
+}
+
+/** The Desk's other lists without what the reader snoozed. */
+export function snoozeParts<P extends Pick<DeskParts, 'freed' | 'orphan' | 'unproven'>>(parts: P, m: Mine): P {
+  const hidden = new Set((m.snoozed ?? []).map((s) => s.key));
+  if (!hidden.size) return parts;
+  const keep = (rows: readonly Row[]): Row[] => rows.filter((r) => !hidden.has(r.key));
+  return { ...parts, freed: keep(parts.freed), orphan: keep(parts.orphan), unproven: keep(parts.unproven) };
+}

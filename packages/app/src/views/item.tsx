@@ -19,6 +19,7 @@ import { AgentFace, KeyChip, Nobody, PageHeader, PersonFace, PersonLine, Ring } 
 import { ActButton, Delegation, HandMenu, LiveStrip, Runs, YourMove } from './item-runs.tsx';
 import { Body, Criteria, Files, Frontier, Links, Parts, Proposal, Stale, Stamp, Standing, Steps, Unknown, Waits } from './item-sections.tsx';
 import { GoalSection } from './item-goal.tsx';
+import { SnoozeMenu, UnsnoozeButton } from './snooze-menu.tsx';
 import { Timeline } from './item-timeline.tsx';
 
 function PartOf({ p }: { readonly p: NonNullable<ItemModel['partOf']> }) {
@@ -172,6 +173,13 @@ function Chips({ m }: { readonly m: ItemModel }) {
         </ActButton>
       ) : null}
       <HandMenu api={m.api} hand={m.hand} />
+      {m.snooze?.until ? (
+        <span className="cs-chip">
+          {m.snooze.auto ? `Snoozed until ${m.snooze.until}, the day its first part starts` : `Snoozed until ${m.snooze.until}`} <UnsnoozeButton item={m.key} />
+        </span>
+      ) : m.snooze ? (
+        <SnoozeMenu item={m.key} choices={m.snooze.choices} />
+      ) : null}
       <MoreMenu m={m} />
       {note ? <MoveNote key={note.to} api={m.api} o={note} close={() => setOpen(null)} /> : null}
     </div>

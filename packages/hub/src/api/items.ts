@@ -6,6 +6,7 @@
  * caller's own key (VAN:forms/1842, encoded in the path).
  */
 import { tooLongError } from '@vantage/model/too-long';
+import { snooze, unsnooze } from '../desk/snooze.ts';
 import { mediaType } from '@vantage/connectors';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
@@ -65,10 +66,10 @@ const PutBody = z.object({ touches: z.record(z.string(), z.enum(MARKS)).optional
 const MoveBody = z.object({ to: z.string().optional(), note: z.string().optional(), revision: z.string().optional(), on: z.string().max(10).optional(), ask: z.string().optional(), options: z.array(z.string().max(200)).max(20).optional(), accept: z.union([z.literal(true), z.array(z.string().min(1).max(40)).min(1).max(50)]).optional() }).strict();
 // A claim is a hold that runs out; renew keeps one; a watch is a hold that hears about the item and does none of the work.
 const HandOutBody = z.object({ name: z.string().max(80, tooLongError('name', `a hand-out's name is at most 80 characters`)).optional(), words: z.string().max(2000, tooLongError('hand-out', `a hand-out's words are at most 2000 characters`)), items: z.array(z.string()).max(50).optional(), query: z.string().max(2000, tooLongError('query', `a hand-out's query is at most 2000 characters`)).optional(), by: z.string().optional(), from: z.string().max(200).optional() }).strict();
-const HoldBody = z.object({ person: z.string().optional(), claim: z.union([z.literal(true), z.number().int().min(1).max(240)]).optional(), estimate: z.number().int().min(1).max(10080).optional(), renew: z.literal(true).optional(), watch: z.literal(true).optional(), handout: HandOutBody.optional() }).strict();
+const HoldBody = z.object({ person: z.string().optional(), claim: z.union([z.literal(true), z.number().int().min(1).max(240)]).optional(), estimate: z.number().int().min(1).max(10080).optional(), renew: z.literal(true).optional(), watch: z.literal(true).optional(), snooze: z.string().min(1).max(40).optional(), handout: HandOutBody.optional() }).strict();
 const Run = z.object({ summary: z.string(), proof: z.array(z.string()).optional(), handoff: z.string().optional(), seconds: z.number().nonnegative().optional(), cost: z.object({ amount: z.number(), currency: z.string().min(1).max(10), tokens: z.number().int().nonnegative().optional() }).strict().optional() }).strict();
 // Finishing a run is a release that carries the run record, and the move it ends with.
-const ReleaseBody = z.object({ person: z.string().optional(), run: Run.optional(), move: z.string().optional(), watch: z.literal(true).optional() }).strict();
+const ReleaseBody = z.object({ person: z.string().optional(), run: Run.optional(), move: z.string().optional(), watch: z.literal(true).optional(), snooze: z.literal(true).optional() }).strict();
 const NoteBody = z.object({ text: z.string(), from: z.string().max(2000).optional(), to: z.string().max(120).optional() }).strict();
 const NoteEditBody = z.object({ text: z.string() }).strict();
 const NoteRetractBody = z.object({ reason: z.string().optional() }).strict();
@@ -144,6 +145,10 @@ function holdVerb(ctx: Ctx, p: P, ref: string, b: z.infer<typeof HoldBody>, key:
   if (b.claim !== undefined && b.renew) throw badRequest('claim takes the item; renew keeps a claim you hold; send one');
   if ((b.claim !== undefined || b.renew) && b.person !== undefined && b.person !== 'me') throw badRequest('a claim is always your own; leave out person');
   if (b.watch && (b.claim !== undefined || b.renew || (b.person !== undefined && b.person !== 'me'))) throw badRequest('a watch is your own and takes nothing else; send watch: true alone');
+  if (b.snooze !== undefined) {
+    if (b.watch || b.claim !== undefined || b.renew || b.person !== undefined) throw badRequest('a snooze is your own and takes nothing else; send snooze alone');
+    return snooze(ctx, p, ref, b.snooze);
+  }
   if (b.watch) return watch(ctx, p, ref, true, key);
   if (b.renew) return renew(ctx, p, ref, key);
   if (b.handout && b.claim === undefined) throw badRequest("handout goes with a claim: what the run was handed, sent with its first claim");
@@ -154,6 +159,10 @@ function holdVerb(ctx: Ctx, p: P, ref: string, b: z.infer<typeof HoldBody>, key:
 
 /** release, or its finish form: the run record, its move, and letting go. */
 function releaseVerb(ctx: Ctx, p: P, ref: string, b: z.infer<typeof ReleaseBody>, key: string): Promise<WriteAnswer> {
+  if (b.snooze) {
+    if (b.watch || b.run || b.move !== undefined || b.person !== undefined) throw badRequest('unsnoozing is your own and takes nothing else; send snooze: true alone');
+    return unsnooze(ctx, p, ref);
+  }
   if (b.watch) {
     if (b.run || b.move !== undefined || (b.person !== undefined && b.person !== 'me')) throw badRequest('stopping a watch is your own and takes nothing else; send watch: true alone');
     return watch(ctx, p, ref, false, key);
@@ -235,10 +244,10 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'post', path: '/items/:item/move', summary: 'move: change state through the lifecycle; a refusal (409) names the moves open. ask: a question for a person, on any item in any state; it moves nothing, and the item waits on the person it asks until they answer (VAN-3137)', tag: 'items', params: ['item'], body: { to: 'a state id', note: 'optional; some moves need one', revision: 'optional; some moves pin one', on: 'optional, YYYY-MM-DD, on a report-done move only: the day the work was done, attested and never proof', ask: 'optional, in place of to: a question for a person', options: 'optional, with ask: 2 to 8 answers a person picks one of', accept: "for a proposal: true for every change, or the change ids; to may be left out" }, auth: 'viewer', responses: { '409': 'the lifecycle refuses it; details.open lists the moves open' } });
   app.post('/items/:item/move', async (c) => answer(c, await moveVerb(ctx, principal(c), item(c), await body(c, MoveBody), idempotencyKey(c))));
 
-  reg.add({ method: 'post', path: '/items/:item/hold', summary: 'hold: who has it now; person is me or an email. claim: hold it for a while (true: 20 minutes, or minutes), offered again when it runs out; renew: keep your claim; watch: hear what the people it names hear, without holding it; handout, with a claim: what the run was handed; estimate, with a claim: the minutes it was said to take, scored in #sizes', tag: 'items', params: ['item'], body: { person: 'optional: me or an email', claim: 'optional: true or minutes', estimate: 'optional, with claim: the agent time in minutes the caller said this sitting would take (VAN-3124)', renew: 'optional: true', watch: 'optional: true', handout: "optional, with claim: what the caller's run was handed (VAN-3074): { name?, words, items?, query?, by?: me or an email, from?: the run that handed it out }" }, auth: 'viewer' });
+  reg.add({ method: 'post', path: '/items/:item/hold', summary: 'hold: who has it now; person is me or an email. claim: hold it for a while (true: 20 minutes, or minutes), offered again when it runs out; renew: keep your claim; watch: hear what the people it names hear, without holding it; snooze: take it off your own Desk and lists until a choice of its workspace (Later today, Tomorrow, Next week) or a day YYYY-MM-DD, VAN-3141; handout, with a claim: what the run was handed; estimate, with a claim: the minutes it was said to take, scored in #sizes', tag: 'items', params: ['item'], body: { person: 'optional: me or an email', claim: 'optional: true or minutes', estimate: 'optional, with claim: the agent time in minutes the caller said this sitting would take (VAN-3124)', renew: 'optional: true', watch: 'optional: true', snooze: 'optional: a choice of its workspace, or a day YYYY-MM-DD', handout: "optional, with claim: what the caller's run was handed (VAN-3074): { name?, words, items?, query?, by?: me or an email, from?: the run that handed it out }" }, auth: 'viewer' });
   app.post('/items/:item/hold', async (c) => answer(c, await holdVerb(ctx, principal(c), item(c), await body(c, HoldBody), idempotencyKey(c))));
 
-  reg.add({ method: 'post', path: '/items/:item/release', summary: 'release: let go of an item. run: finish a run as you let go, with its record and the move it ends with. watch: stop watching it', tag: 'items', params: ['item'], body: { person: 'optional: me or an email', run: 'optional: {summary, proof, handoff, seconds, cost}', move: 'optional, with run: the state to end in', watch: 'optional: true' }, auth: 'viewer' });
+  reg.add({ method: 'post', path: '/items/:item/release', summary: 'release: let go of an item. run: finish a run as you let go, with its record and the move it ends with. watch: stop watching it. snooze: bring it back to your Desk now', tag: 'items', params: ['item'], body: { person: 'optional: me or an email', run: 'optional: {summary, proof, handoff, seconds, cost}', move: 'optional, with run: the state to end in', watch: 'optional: true', snooze: 'optional: true' }, auth: 'viewer' });
   app.post('/items/:item/release', async (c) => answer(c, await releaseVerb(ctx, principal(c), item(c), await body(c, ReleaseBody), idempotencyKey(c))));
 
   reg.add({ method: 'post', path: '/items/:item/notes', summary: 'note: a note on the item; a longer text is a file. from: the link to where it came from; the item shows the newest note from each place', tag: 'items', params: ['item'], body: { text: 'the note', from: 'optional: an http or https link to where it came from', to: 'optional: run, to the run working the item (or its next round when none works it), or a run by its id; the broker carries it to the runtime' }, auth: 'author' });

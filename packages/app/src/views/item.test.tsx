@@ -249,4 +249,21 @@ describe("an item's activity", () => {
     await settle();
     expect(sent[1]).toMatchObject({ url: `${api}/notes/7`, method: 'PATCH', body: { text: 'Looks right to me.' } });
   });
+
+  test('offers snooze on an open item, and once snoozed says until when and brings it back (VAN-3141)', async () => {
+    const sent = wire();
+    const open = drawWith(item({ snooze: { choices: ['Later today', 'Tomorrow', 'Next week'] } }));
+    expect([...open.container.querySelectorAll('.snooze [role="menuitem"]')].map((b) => b.textContent)).toEqual(['Later today', 'Tomorrow', 'Next week']);
+    fireEvent.click(open.getByText('Next week'));
+    await settle();
+    expect(sent[0]).toMatchObject({ url: `${api}/hold`, method: 'POST', body: { snooze: 'Next week' } });
+    open.unmount();
+    const snoozed = drawWith(item({ snooze: { choices: ['Tomorrow'], until: 'Mon Dec 14', auto: true } }));
+    expect(snoozed.container.querySelector('.snooze')).toBeNull();
+    expect(snoozed.getByText(/Snoozed until Mon Dec 14, the day its first part starts/)).toBeTruthy();
+    fireEvent.click(snoozed.getByText('Unsnooze'));
+    await settle();
+    expect(sent[1]).toMatchObject({ url: `${api}/release`, body: { snooze: true } });
+    expect(snoozed.refreshed()).toBe(1);
+  });
 });

@@ -8,6 +8,7 @@
  * in prose come as links the hub rendered.
  */
 import type { AccessibleWorkspace } from '../authz.ts';
+import { choicesOf, untilText } from '../desk/snooze.ts';
 import type { KeyLinks } from '@vantage/model';
 import type { Card } from '../tracking/read.ts';
 import { asksNote, type MoveOption } from '../tracking/gate.ts';
@@ -121,6 +122,8 @@ export interface ItemModel {
   readonly noteReach?: string;
   readonly held: boolean;
   readonly watching: boolean;
+  /** For an open item: the snooze choices of its workspace, and when it comes back if the reader snoozed it (VAN-3141). */
+  readonly snooze?: { readonly choices: readonly string[]; readonly until?: string; readonly auto?: boolean };
   /** Its Done when lines not yet met, and a move to done with no note, for the reader's move. */
   readonly move: { readonly open: readonly string[]; readonly done?: string };
   readonly agents?: { readonly runs: RunsShown; readonly floor?: FloorRun };
@@ -285,6 +288,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     author: m.author,
     held: m.held,
     watching: m.watching,
+    ...(c.class === 'done' || c.class === 'parked' ? {} : { snooze: { choices: choicesOf(ws?.settings).map((x) => x.label), ...(m.snoozed ? { until: untilText(m.snoozed.until), ...(m.snoozed.auto ? { auto: true } : {}) } : {}) } }),
     move: { open: (c.criteria ?? []).filter((x) => !x.tick).map((x) => x.text), ...(m.doneTo ? { done: m.doneTo } : {}) },
     ...(m.agents ? { agents: { runs: runsShown(m.agents.runs, m, api), ...(m.agents.floor ? { floor: m.agents.floor } : {}) } } : {}),
     reader: m.reader ?? '',

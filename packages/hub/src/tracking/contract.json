@@ -208,6 +208,7 @@
       "estimate",
       "renew",
       "watch",
+      "snooze",
       "handout"
     ]
   },
@@ -222,7 +223,8 @@
       "person",
       "run",
       "move",
-      "watch"
+      "watch",
+      "snooze"
     ]
   },
   {
