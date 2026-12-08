@@ -2,7 +2,7 @@
 /**
  * A fact of the conversation's life, drawn by its type: one subagent's
  * card, a group of subagents started together, or a rule where the
- * session changed. A group opens to each subagent, and stays as the reader
+ * session changed or the conversation was forked from another. A group opens to each subagent, and stays as the reader
  * left it. Sprout's request cards (a secret, a held act) stay their own
  * rows, where the turn asked for them.
  */
@@ -10,7 +10,7 @@ import { memo, useState } from 'react';
 import { cn } from '../ui/cn.ts';
 import { ChevronDownIcon } from '../ui/icons.tsx';
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '../ui/small.tsx';
-import { FreshSessionRow, MovedRow, ResumedRow, SubagentAvatar, SubagentElapsed, SubagentTimelineLink } from './lifecycle-row.tsx';
+import { ForkedRow, FreshSessionRow, MovedRow, ResumedRow, SubagentAvatar, SubagentElapsed, SubagentTimelineLink } from './lifecycle-row.tsx';
 import type { TimelineRowOf } from './rows.ts';
 import { subagentGroupSummary, subagentGroupTiming, summarizeSubagentStatuses, type Subagent } from './subagents.ts';
 import { useWorkLog } from './work-log-context.ts';
@@ -33,6 +33,8 @@ export function EventTimelineRow({ row }: { readonly row: TimelineRowOf<'event'>
       return <ResumedRow />;
     case 'moved':
       return <MovedRow label={event.label} />;
+    case 'forked':
+      return <ForkedRow title={event.title} />;
   }
 }
 

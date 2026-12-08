@@ -27,8 +27,9 @@ import { TurnMeter, type Spent, type TurnBudget } from './meter.ts';
 import type { Door, Held, Session, StartSession } from './session.ts';
 import { append, clearSession, finishMessage, handMessage, holdsLease, keepSpent, LeaseLost, setSession, takeNext, type ConversationRow } from './store.ts';
 import { didWork, HAND_MS, MAX_MOVES, resumeText, TOO_MANY_MOVES, turnSoFar } from './takeover.ts';
-import { TurnReader } from './translate.ts';
+import { joinText, TurnReader } from './translate.ts';
 import { recordTurn } from './usage.ts';
+import { sessionStart, type SessionStart } from './rewind.ts';
 
 /** Text waits this long for more before it is written, so a long answer is tens of events, not thousands. */
 export const FLUSH_MS = 150;
@@ -56,17 +57,6 @@ export interface RunDeps {
   readonly ended: (id: string) => void;
 }
 
-/** Text that grew in one batch is one event: each run of pieces of the same part, joined. */
-export function joinText(events: readonly EventBody[]): EventBody[] {
-  const out: EventBody[] = [];
-  for (const e of events) {
-    const last = out.at(-1);
-    if ((e.kind === 'text' || e.kind === 'thinking') && last?.kind === e.kind && last.turn === e.turn && last.block === e.block) out[out.length - 1] = { ...last, delta: last.delta + e.delta };
-    else out.push(e);
-  }
-  return out;
-}
-
 export class ConversationRun {
   private session: Session | undefined;
   private inbox: Inbox | undefined;
@@ -86,6 +76,8 @@ export class ConversationRun {
   private done: string | undefined;
   /** Claude Code's running cost for this session, before the turn now running. */
   private cost = 0;
+  /** Where the next session goes on from, when the person went back or forked; its first message clears it. */
+  private from: SessionStart | undefined;
   private busy = false;
   /** The turn now running has said its first word. */
   private spoke = false;
@@ -160,8 +152,8 @@ export class ConversationRun {
       // A turn another copy began and left, when it got as far as writing its start.
       const begun = next.moves > 0 ? await turnSoFar(ctx.db, this.id, turn) : undefined;
       const moved = begun?.started ? begun : undefined;
-      // The person cleared the session: this turn begins a new one, and the warm one goes.
-      if (next.fresh && !moved) await this.clear();
+      // The person cleared the session, went back, or forked: the warm session goes, and the next starts where they chose.
+      if (!moved) await this.restart(next.fresh ? { point: null, fork: false } : await sessionStart(ctx.db, this.id));
       // The person pressed Resume: Sprout is told what the turn the hub cut short had done.
       const cut = next.resumes !== null && !moved ? await turnSoFar(ctx.db, this.id, next.resumes) : undefined;
       // A conversation opened from a card: Sprout reads what the card showed once, before the first turn after it starts (VAN-5039).
@@ -320,12 +312,14 @@ export class ConversationRun {
     this.leave();
   }
 
-  /** Lets the session go and forgets it, so the next turn begins a new one that sees nothing said before. */
-  private async clear(): Promise<void> {
+  /** Lets the session go: the next turn begins a new one that sees nothing said before, or goes on from the point the person chose. */
+  private async restart(start: SessionStart | undefined): Promise<void> {
+    if (!start) return;
     this.drop();
+    this.cost = 0;
+    if (start.point !== null) return void (this.from = start);
     await clearSession(this.deps.ctx.db, this.id, this.deps.runner);
     this.row = { ...this.row, session_id: null };
-    this.cost = 0;
   }
 
   private async open(): Promise<void> {
@@ -337,6 +331,7 @@ export class ConversationRun {
         conversationId: this.id,
         model: this.model || undefined,
         resume: this.row.session_id ?? undefined,
+        from: this.from,
         mode: this.mode,
         effort: this.effort ?? undefined,
         tools: door.servers,
@@ -368,6 +363,7 @@ export class ConversationRun {
   private async read(m: SDKMessage): Promise<void> {
     if (m.type === 'system' && m.subtype === 'init') {
       this.ran = m.model;
+      this.from = undefined;
       if (m.session_id !== this.row.session_id) {
         await setSession(this.deps.ctx.db, this.id, m.session_id, this.deps.runner);
         this.row = { ...this.row, session_id: m.session_id };
@@ -490,7 +486,7 @@ export class ConversationRun {
     // The turn's end and its message's are one write: a turn is never both ended and still to take up.
     const kept = await this.write(
       [
-        { kind: 'turn.ended', turn: reader.turn, outcome: end.outcome, model, tokens, costUsd, ms, ...(end.error !== undefined ? { error: end.error } : {}), ...(limit ? { limit } : {}), ...(end.resumable ? { resumable: true as const } : {}) },
+        { kind: 'turn.ended', turn: reader.turn, outcome: end.outcome, model, tokens, costUsd, ms, ...(end.error !== undefined ? { error: end.error } : {}), ...(limit ? { limit } : {}), ...(end.resumable ? { resumable: true as const } : {}), ...(reader.point ? { point: reader.point } : {}) },
         { kind: 'state', state: end.outcome === 'failed' ? 'failed' : waits ? 'waiting' : 'done' },
       ],
       (tx) => finishMessage(tx, message),

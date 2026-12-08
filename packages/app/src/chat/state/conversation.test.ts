@@ -140,6 +140,40 @@ describe('a conversation folded from its events', () => {
   });
 });
 
+const ended = (turn: string, point?: string) => ({ kind: 'turn.ended', turn, outcome: 'done', model: 'harbor-large', tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 1, ...(point ? { point } : {}) }) as const;
+const answered = (id: string, turn: string, point?: string) => [{ kind: 'sent', id, text: `Draw the ${id}` }, { kind: 'turn.started', turn, model: 'harbor-large' }, { kind: 'text', turn, block: 0, delta: 'Done.' }, ended(turn, point)] as const;
+
+describe('going back in a conversation', () => {
+  test("the person's messages in a session can be gone back to; one after /clear, or after a turn with no point, cannot", () => {
+    const c = run([...answered('m1', 't1', 'p1'), ...answered('m2', 't2'), ...answered('m3', 't3', 'p3'), { kind: 'sent', id: 'm4', text: 'Again', fresh: true }]);
+    expect(c.entries.filter((e) => e.kind === 'message').map((e) => [e.id, e.kind === 'message' && e.back === true])).toEqual([
+      ['m1', true],
+      ['m2', true],
+      ['m3', false],
+      ['m4', false],
+    ]);
+  });
+
+  test('going back drops the message and all after it, with their turns and plan', () => {
+    const c = run([...answered('m1', 't1', 'p1'), ...answered('m2', 't2', 'p2'), { kind: 'todos', turn: 't2', todos: [{ content: 'Draw the dock', activeForm: 'Drawing the dock', status: 'pending' }] }, { kind: 'rewound', message: 'm2', point: 'p1' }]);
+    expect(c.entries.map((e) => e.id).every((id) => !id.includes('m2'))).toBe(true);
+    expect(c.entries.filter((e) => e.kind === 'message').map((e) => e.id)).toEqual(['m1']);
+    expect(c.turns.map((t) => t.id)).toEqual(['t1']);
+    expect(c.todos).toEqual([]);
+    expect(c.session).toEqual({ point: 'p1' });
+  });
+
+  test("a fork marks where it begins; its copied messages, and its first own one, cannot be gone back to", () => {
+    const c = run([...answered('m1', 't1'), { kind: 'forked', from: 'c1', title: 'Shop', point: 'p1' }, ...answered('m2', 't2', 'p2'), ...answered('m3', 't3', 'p3')]);
+    expect(c.entries.map((e) => e.kind)).toContain('forked');
+    expect(c.entries.filter((e) => e.kind === 'message').map((e) => [e.id, e.kind === 'message' && e.back === true])).toEqual([
+      ['m1', false],
+      ['m2', false],
+      ['m3', true],
+    ]);
+  });
+});
+
 describe('the suggested next message', () => {
   const ended = (outcome: 'done' | 'failed') => ({ kind: 'turn.ended' as const, turn: 't1', outcome, model: 'harbor-large', tokens: TOKENS, costUsd: 0, ms: 10, ...(outcome === 'failed' ? { error: 'No.' } : {}) });
   const base = [{ kind: 'sent' as const, id: 'm1', text: 'Draw the shop' }, { kind: 'turn.started' as const, turn: 't1', model: 'harbor-large' }];

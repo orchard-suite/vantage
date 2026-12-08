@@ -68,6 +68,7 @@ export const PaperclipIcon = glyph('clip');
 export const BotIcon = glyph('bot');
 export const ExpandIcon = glyph('expand');
 export const MinusIcon = glyph('minus');
+export const ForkIcon = glyph('fork');
 export const PlusIcon = glyph('plus');
 export const ListTreeIcon = glyph('tree');
 export const StopIcon = glyph('stop');

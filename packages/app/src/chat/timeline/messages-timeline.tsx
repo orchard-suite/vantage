@@ -18,6 +18,7 @@ import type { Conversation } from '../state/conversation.ts';
 import type { PendingSend } from '../thread/chat-view.logic.ts';
 import { cn } from '../ui/cn.ts';
 import { SharedTooltipProvider } from '../ui/shared-tooltip.tsx';
+import { TimelineRewindCtx, type TimelineRewind } from './rewind-controls.tsx';
 import { FailureRow, WorkingRow } from './activity-rows.tsx';
 import { AssistantMessageRow, AssistantMetaTimelineRow } from './assistant-message-row.tsx';
 import { ContextCompactionRow } from './compaction-row.tsx';
@@ -68,6 +69,8 @@ export interface MessagesTimelineProps {
   readonly onSecret?: OnSecret | undefined;
   /** Puts a passage of an answer in the message box as a quote; false when the box cannot take it. */
   readonly onCite?: ((quote: Quote, sourceAnchor: QuoteSourceAnchor) => boolean) | undefined;
+  /** Goes back to before a message, or forks after a turn; without it neither button shows. */
+  readonly rewind?: TimelineRewind | undefined;
   /** What follows the rows at the conversation's end: the messages that wait in the queue. */
   readonly footer?: ReactNode;
 }
@@ -174,7 +177,7 @@ const TimelineRowShell = memo(function TimelineRowShell({ row, onToggleFold, con
   );
 });
 
-export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct, onSecret, onCite, footer }: MessagesTimelineProps) {
+export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct, onSecret, onCite, rewind, footer }: MessagesTimelineProps) {
   const [openedBefore, setOpened] = useState<Opened>(() => openedIn(conversationId));
   let opened = openedBefore;
   if (opened.conversation !== conversationId) {
@@ -232,9 +235,11 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
               <HeldActCtx value={onAct ?? null}>
                 <SecretAskCtx value={onSecret ?? null}>
                   <WorkLogCtx value={workLog}>
-                    {rows.map((row) => (
-                      <TimelineRowShell key={row.id} row={row} onToggleFold={toggleFold} conversationId={conversationId} />
-                    ))}
+                    <TimelineRewindCtx value={rewind ?? null}>
+                      {rows.map((row) => (
+                        <TimelineRowShell key={row.id} row={row} onToggleFold={toggleFold} conversationId={conversationId} />
+                      ))}
+                    </TimelineRewindCtx>
                   </WorkLogCtx>
                 </SecretAskCtx>
               </HeldActCtx>

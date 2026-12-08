@@ -102,6 +102,7 @@ export const PATHS = {
   bot: 'M8 5.5V3H5.5M3.5 5.5h9v7h-9ZM1.5 9h2M12.5 9h2M10 8.5v1.5M6 8.5v1.5',
   expand: 'M9.5 2.5h4v4M13.5 2.5l-4 4M6.5 13.5h-4v-4M2.5 13.5l4-4',
   minus: 'M3 8h10',
+  fork: 'M4.5 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3ZM11.5 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3ZM8 11a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3ZM4.5 5v.5a2 2 0 0 0 2 2h3a2 2 0 0 0 2-2V5M8 7.5V11',
 } as const;
 
 export type IconName = keyof typeof PATHS;

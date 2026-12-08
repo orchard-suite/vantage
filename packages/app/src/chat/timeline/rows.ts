@@ -35,6 +35,8 @@ export type TimelineRow =
       /** The person's own message sits right before or after: the two read as one group. */
       readonly groupedWithPrevious: boolean;
       readonly groupedWithNext: boolean;
+      /** The person may go back to before it, and write it again. */
+      readonly back?: true;
     }
   | {
       readonly kind: 'message';
@@ -49,9 +51,11 @@ export type TimelineRow =
       readonly showMeta: boolean;
       /** The person stopped the turn this reply ends. */
       readonly stopped: boolean;
+      /** The turn it ends, when the conversation may be forked after it. */
+      readonly fork?: string;
     }
   /** The time, the copy button, and the Stopped mark of a turn's last reply, moved under the steps that followed it. */
-  | { readonly kind: 'assistant-meta'; readonly id: string; readonly at: string; readonly text: string; readonly stopped: boolean }
+  | { readonly kind: 'assistant-meta'; readonly id: string; readonly at: string; readonly text: string; readonly stopped: boolean; readonly fork?: string }
   | WorkTimelineRow
   | ShownRow
   /** Questions Sprout asked, or a secret it waits on. */
@@ -82,7 +86,9 @@ export type TimelineEvent =
   /** Where the person pressed Resume on a turn the hub cut short: the turn that goes on with it follows. */
   | { readonly type: 'resumed' }
   /** Where the hub's engine was replaced under the turn: what Sprout did about it, in one line. */
-  | { readonly type: 'moved'; readonly label: string };
+  | { readonly type: 'moved'; readonly label: string }
+  /** Where the conversation was forked from another: what came before is a copy. */
+  | { readonly type: 'forked'; readonly from: string; readonly title: string };
 
 export type TimelineRowOf<K extends TimelineRow['kind']> = Extract<TimelineRow, { readonly kind: K }>;
 export type UserMessageRow = Extract<TimelineRow, { readonly role: 'user' }>;
@@ -144,13 +150,14 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
     const rowOf = (entry: Exclude<Entry, WorkSource>): TimelineRow | null => {
       switch (entry.kind) {
         case 'message':
-          return entry.resumes ? { kind: 'event', id: entry.id, at: entry.at, event: { type: 'resumed' } } : userRow(entry.id, entry.text, entry.at, 'sent', sentFiles(conversationId, entry.attachments));
+          if (entry.resumes) return { kind: 'event', id: entry.id, at: entry.at, event: { type: 'resumed' } };
+          return { ...userRow(entry.id, entry.text, entry.at, 'sent', sentFiles(conversationId, entry.attachments)), ...(entry.back && !working ? { back: true } : {}) };
         case 'text': {
           const ended = turns.get(entry.turn)?.ended;
           // A reply that ended with nothing in it says nothing.
           if (ended && entry.text.trim() === '') return null;
           const showMeta = ended !== undefined && terminalReplyIds.has(entry.id);
-          return { kind: 'message', role: 'assistant', id: entry.id, text: entry.text, at: (showMeta ? ended?.at : undefined) ?? entry.at, streaming: !ended && entry === last, showMeta, stopped: showMeta && ended?.outcome === 'stopped' };
+          return { kind: 'message', role: 'assistant', id: entry.id, text: entry.text, at: (showMeta ? ended?.at : undefined) ?? entry.at, streaming: !ended && entry === last, showMeta, stopped: showMeta && ended?.outcome === 'stopped', ...(showMeta && ended?.point ? { fork: entry.turn } : {}) };
         }
         case 'ask': {
           const { body } = entry;
@@ -164,6 +171,8 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
           return { kind: 'event', id: entry.id, at: entry.at, event: { type: 'moved', label: movedLabel(entry.why) } };
         case 'about':
           return { kind: 'about', id: entry.id, entry };
+        case 'forked':
+          return { kind: 'event', id: entry.id, at: entry.at, event: { type: 'forked', from: entry.from, title: entry.title } };
       }
     };
 
@@ -285,7 +294,7 @@ function metaAfterTrailingWork(rows: readonly TimelineRow[]): TimelineRow[] {
     }
     if (last < 0) return;
     moved.add(row.id);
-    metaAfter.set(last, { kind: 'assistant-meta', id: `assistant-meta:${row.id}`, at: row.at, text: row.text, stopped: row.stopped });
+    metaAfter.set(last, { kind: 'assistant-meta', id: `assistant-meta:${row.id}`, at: row.at, text: row.text, stopped: row.stopped, ...(row.fork ? { fork: row.fork } : {}) });
   });
   if (moved.size === 0) return [...rows];
   return rows.flatMap((row, index) => {

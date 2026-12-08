@@ -374,5 +374,6 @@ export async function deleteOlderThan(db: Db, orgId: string, days: number): Prom
 
 async function forgetSessions(tx: Db, gone: readonly { session_id: string | null }[]): Promise<void> {
   const sessions = gone.map((g) => g.session_id).filter((s): s is string => s !== null);
-  if (sessions.length) await tx.query('delete from sprout_transcripts where session_id = any($1::text[])', [sessions]);
+  // A fork that has not run yet still resumes the session it came from.
+  if (sessions.length) await tx.query('delete from sprout_transcripts t where t.session_id = any($1::text[]) and not exists (select 1 from sprout_conversations c where c.session_id = t.session_id)', [sessions]);
 }

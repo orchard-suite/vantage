@@ -4,7 +4,8 @@
  * show under it while the pointer or the focus is on it, and always on a
  * touch screen. A long message folds to a few lines. A message that waits
  * for the turn before it, or is still on its way to the hub, says so. The
- * files sent with it show above its words. A quote of an answer shows as
+ * files sent with it show above its words. One the conversation can go
+ * back to before carries Edit from here. A quote of an answer shows as
  * a card that leads back to it, with its comment under it.
  */
 import { memo, useState, type ReactNode } from 'react';
@@ -14,6 +15,7 @@ import { AttachmentTiles } from '../composer/attachment-strip.tsx';
 import { Button } from '../ui/button.tsx';
 import { cn } from '../ui/cn.ts';
 import { MessageCopyButton } from './message-copy-button.tsx';
+import { EditFromHereButton } from './rewind-controls.tsx';
 import { MessageAuthorHeading, MessageTimestamp } from './row-parts.tsx';
 import type { Delivery, UserMessageRow as UserMessageRowData } from './rows.ts';
 import { useTallEnoughToFold } from './use-tall-enough-to-fold.ts';
@@ -75,6 +77,7 @@ export const UserMessageRow = memo(function UserMessageRow({ row }: { readonly r
       {row.at === null ? null : <MessageTimestamp at={row.at} />}
       <div className={cn('flex items-center gap-0.5', floatActions && 'flex-wrap justify-end')}>
         <MessageCopyButton text={row.text} variant="ghost" />
+        {row.back ? <EditFromHereButton message={row.id} /> : null}
       </div>
     </div>
   );

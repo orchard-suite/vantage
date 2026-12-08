@@ -1790,7 +1790,18 @@ export interface IndexTarget {
   times under it), the turn ends with Resume: the button, or Enter on
   the empty box, sends the same message again with what the cut turn
   had done so far, under a "Resumed" rule, and is offered only while
-  nothing came after that turn. Questions Sprout asks take the message
+  nothing came after that turn. Each turn's end keeps the point Claude
+  Code's session reached. Edit from here, on a message of the person's,
+  asks first, then goes back to before it (`{type: 'rewind'}` on send):
+  the message and all after it leave, its words and files return to the
+  box, and the next turn resumes the session at the point before it, so
+  Sprout forgets what the person no longer sees; before the first
+  message, a new session. Fork from this response, on a turn's last
+  answer, copies the conversation up to that turn into a new one of the
+  person's (`POST /api/sprout/<id>/fork`), files and all, under a
+  "Forked from" rule, and opens it; its first turn forks the session at
+  that point. Neither is offered while Sprout works or a message waits,
+  after `/clear` or Resume, or across a fork. Questions Sprout asks take the message
   box's place as T3 Code's card: one question at a time, a choice by
   click or by its digit, the box for an answer of the person's own, and
   Previous, Next question, and Submit; a single choice moves on by

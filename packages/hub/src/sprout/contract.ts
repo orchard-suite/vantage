@@ -181,7 +181,13 @@ export type EventBody =
       readonly limit?: TurnLimit;
       /** The hub cut the turn short before it ended by itself, so Resume goes on with it. */
       readonly resumable?: true;
+      /** Where Claude Code's session stood at the turn's end, so a person can go back to it. */
+      readonly point?: string;
     }
+  /** The person went back to before `message`: it and all after it leave the conversation, and the next turn goes on from `point`, or begins a new session at none. */
+  | { readonly kind: 'rewound'; readonly message: string; readonly point: string | null }
+  /** This conversation was forked from `from` after one of its turns: what came before is a copy, and its first turn goes on from `point` in a session of its own. */
+  | { readonly kind: 'forked'; readonly from: string; readonly title: string; readonly point: string }
   | { readonly kind: 'state'; readonly state: ConversationState }
   | { readonly kind: 'model'; readonly model: string }
   | { readonly kind: 'mode'; readonly mode: ConversationMode }
@@ -211,6 +217,8 @@ export type Send =
   | { readonly type: 'answer'; readonly ask: string; readonly answer: Answer }
   /** The person's click on a held act's card: Send lets that one act through, Cancel drops it. */
   | { readonly type: 'act'; readonly act: string; readonly send: boolean }
+  /** Goes back to before one of the person's messages: it and all after it leave the conversation, and its words return to the box. */
+  | { readonly type: 'rewind'; readonly message: string }
   | { readonly type: 'queue.edit'; readonly id: string; readonly text: string }
   | { readonly type: 'queue.drop'; readonly id: string }
   /** A message that waits goes now: the answer Sprout is giving stops, and this message is the next one taken. */
@@ -297,6 +305,8 @@ export const attachmentPath = (conversationId: string, id: string): string => `$
 export const pagePath = (conversationId: string, call: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/pages/${encodeURIComponent(call)}`;
 
 /** Where a conversation is read whole as Markdown, for another conversation to take in. */
+/** Where a conversation is forked after one of its turns: a POST makes the copy. */
+export const forkPath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/fork`;
 export const transcriptPath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/transcript`;
 
 /** The longest message a person may send, in characters; the chat says so before the hub refuses one. */
@@ -358,6 +368,8 @@ const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'compacted',
   'turn.moved',
   'turn.ended',
+  'rewound',
+  'forked',
   'state',
   'model',
   'mode',
@@ -449,7 +461,11 @@ function bodyFits(o: Fields): boolean {
     case 'turn.moved':
       return str(o, 'turn') && (o['why'] === 'stopping' || o['why'] === 'lost');
     case 'turn.ended':
-      return str(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error') && (o['limit'] === undefined || ['steps', 'cost', 'allowance'].includes(String(o['limit']))) && (o['resumable'] === undefined || o['resumable'] === true);
+      return str(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error') && (o['limit'] === undefined || ['steps', 'cost', 'allowance'].includes(String(o['limit']))) && (o['resumable'] === undefined || o['resumable'] === true) && optStr(o, 'point');
+    case 'rewound':
+      return str(o, 'message') && (o['point'] === null || str(o, 'point'));
+    case 'forked':
+      return str(o, 'from') && str(o, 'title') && str(o, 'point');
     case 'state':
       return ['working', 'waiting', 'done', 'failed'].includes(String(o['state']));
     case 'model':

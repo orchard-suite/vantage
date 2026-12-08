@@ -11,7 +11,7 @@
 import { useMemo, useState, type ComponentType } from 'react';
 import { tickTextContent } from '../lib/tick-text.ts';
 import { cn } from '../ui/cn.ts';
-import { BotIcon, ChevronRightIcon, EraserIcon, PlayIcon, RefreshIcon } from '../ui/icons.tsx';
+import { BotIcon, ChevronRightIcon, EraserIcon, ForkIcon, PlayIcon, RefreshIcon } from '../ui/icons.tsx';
 import { MiddleTruncate } from '../ui/middle-truncate.tsx';
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
 import { formatSubagentElapsed, isSubagentActive, SUBAGENT_STATUS_LABEL, subagentCardDetail, type Subagent, type SubagentStatus } from './subagents.ts';
@@ -34,6 +34,11 @@ function TimelineSystemDivider({ label, icon: Glyph }: { readonly label: string;
 /** Where the hub's engine was replaced under the turn. */
 export function MovedRow({ label }: { readonly label: string }) {
   return <TimelineSystemDivider label={label} icon={RefreshIcon} />;
+}
+
+/** Marks where a fork begins: everything above it was copied from the conversation it names. */
+export function ForkedRow({ title }: { readonly title: string }) {
+  return <TimelineSystemDivider label={`Forked from ${title}`} icon={ForkIcon} />;
 }
 
 /** Marks where the person pressed Resume on a turn the hub cut short. */

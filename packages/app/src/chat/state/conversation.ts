@@ -14,8 +14,8 @@ interface Placed {
 
 /** One row of the conversation, in the order it happened. */
 export type Entry =
-  /** `fresh`: it began a new session, which sees nothing said before it. `resumes`: the person pressed Resume on that turn, and wrote nothing. */
-  | (Placed & { readonly kind: 'message'; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[] })
+  /** `fresh`: it began a new session, which sees nothing said before it. `resumes`: the person pressed Resume on that turn, and wrote nothing. `back`: the person may go back to before it. */
+  | (Placed & { readonly kind: 'message'; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[]; readonly back?: true })
   | (Placed & { readonly kind: 'text'; readonly turn: string; readonly text: string })
   | (Placed & { readonly kind: 'thinking'; readonly turn: string; readonly text: string })
   | (Placed & { readonly kind: 'tool'; readonly turn: string; readonly name: string; readonly input: unknown; readonly parent?: string; readonly ended?: { readonly at: string; readonly output: string; readonly error: boolean; readonly images?: readonly string[] } })
@@ -26,16 +26,19 @@ export type Entry =
   /** The card the conversation was opened from, with what it showed (VAN-5039). */
   | (Placed & { readonly kind: 'about'; readonly about: About })
   /** The hub's engine was replaced under the turn, and another copy went on with it. */
-  | (Placed & { readonly kind: 'moved'; readonly turn: string; readonly why: TurnMove });
+  | (Placed & { readonly kind: 'moved'; readonly turn: string; readonly why: TurnMove })
+  /** The conversation is a copy of `from` up to here, and goes on from here on its own. */
+  | (Placed & { readonly kind: 'forked'; readonly from: string; readonly title: string });
 
 export type EntryOf<K extends Entry['kind']> = Extract<Entry, { readonly kind: K }>;
 
 /** One answer Sprout gave, or is giving: its rows name it. */
 export interface Turn {
   readonly id: string;
+  readonly seq: number;
   readonly model: string;
   readonly startedAt: string;
-  readonly ended?: { readonly at: string; readonly outcome: TurnOutcome; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string; readonly limit?: TurnLimit; readonly resumable?: true };
+  readonly ended?: { readonly at: string; readonly outcome: TurnOutcome; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string; readonly limit?: TurnLimit; readonly resumable?: true; readonly point?: string };
 }
 
 /** A message written while Sprout worked: it waits, and may still be edited or dropped. */
@@ -78,6 +81,8 @@ export interface Conversation {
   readonly tasks: readonly Task[];
   /** Claude Code's guess at the next message, and the turn it follows. */
   readonly suggestion?: { readonly turn: string; readonly text: string; readonly seq: number };
+  /** Where the session stands for the next message: after a turn's point, at none (its first message, and when absent), or unknown (null), when the next message cannot be gone back to. */
+  readonly session?: { readonly point: string | null } | null;
   /** The model's usage limits as last told. */
   readonly limits?: { readonly status: LimitStatus; readonly window?: string; readonly used?: number; readonly resetsAt?: string; readonly seq: number };
 }
@@ -110,6 +115,31 @@ function grow(entries: readonly Entry[], kind: 'text' | 'thinking', e: Conversat
   return grown === entries ? [...entries, { kind, id, seq: e.seq, at: e.at, turn: e.turn, text: e.delta }] : grown;
 }
 
+/** The turns, none of which can be forked any more: the session they ran in is gone. */
+const pointless = (turns: readonly Turn[]): readonly Turn[] =>
+  turns.some((t) => t.ended?.point)
+    ? turns.map((t) => {
+        if (!t.ended?.point) return t;
+        const { point: _point, ...ended } = t.ended;
+        return { ...t, ended };
+      })
+    : turns;
+
+/** The entry, no longer one the person may go back to before. */
+const closed = (x: Entry): Entry => {
+  if (x.kind !== 'message' || !x.back) return x;
+  const { back: _back, ...rest } = x;
+  return rest;
+};
+
+/** The conversation gone back to before one of its messages: it, and all after it, leave. */
+function rewound(c: Conversation, message: string, point: string | null): Omit<Conversation, 'seq'> {
+  const from = c.entries.find((x) => x.kind === 'message' && x.id === message);
+  if (!from) return c;
+  const { suggestion: _suggestion, ...rest } = c;
+  return { ...rest, entries: c.entries.filter((x) => x.seq < from.seq), turns: point === null ? pointless(c.turns.filter((t) => t.seq < from.seq)) : c.turns.filter((t) => t.seq < from.seq), tasks: c.tasks.filter((t) => t.startedAt < from.at), todos: [], session: { point } };
+}
+
 const without = <T extends { readonly id: string }>(list: readonly T[], id: string): readonly T[] => (list.some((x) => x.id === id) ? list.filter((x) => x.id !== id) : list);
 
 /** The conversation after one more event. An event at or before the place it holds changes nothing, so a stream that repeats one is safe. */
@@ -117,8 +147,12 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
   if (e.seq <= c.seq) return c;
   const at = { seq: e.seq };
   switch (e.kind) {
-    case 'sent':
-      return { ...c, ...at, queue: without(c.queue, e.id), entries: [...c.entries, { kind: 'message', id: e.id, seq: e.seq, at: e.at, text: e.text, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}), ...(e.resumes ? { resumes: e.resumes } : {}), ...(e.attachments?.length ? { attachments: e.attachments } : {}) }] };
+    case 'sent': {
+      // A message after `/clear` begins a session: the turns before it ran in one that is gone.
+      const turns = e.fresh ? pointless(c.turns) : c.turns;
+      const back = !e.fresh && !e.resumes && c.session !== null;
+      return { ...c, ...at, turns, ...(e.fresh ? { session: { point: null } } : {}), queue: without(c.queue, e.id), entries: [...c.entries, { kind: 'message', id: e.id, seq: e.seq, at: e.at, text: e.text, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}), ...(e.resumes ? { resumes: e.resumes } : {}), ...(e.attachments?.length ? { attachments: e.attachments } : {}), ...(back ? { back: true } : {}) }] };
+    }
     case 'queued':
       return { ...c, ...at, queue: [...without(c.queue, e.id), { id: e.id, text: e.text, at: e.at, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}), ...(e.attachments?.length ? { attachments: e.attachments } : {}) }] };
     case 'queue.edited':
@@ -132,7 +166,7 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
     case 'queue.waiting':
       return { ...c, ...at, queue: swapLast(c.queue, (q) => q.id === e.id, (q) => ({ ...q, waits: e.why })) };
     case 'turn.started':
-      return { ...c, ...at, turns: [...c.turns, { id: e.turn, model: e.model, startedAt: e.at }] };
+      return { ...c, ...at, turns: [...c.turns, { id: e.turn, seq: e.seq, model: e.model, startedAt: e.at }] };
     case 'text':
     case 'thinking':
       return { ...c, ...at, entries: grow(c.entries, e.kind, e) };
@@ -159,7 +193,12 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
     case 'turn.moved':
       return { ...c, ...at, entries: [...c.entries, { kind: 'moved', id: `moved:${e.seq}`, seq: e.seq, at: e.at, turn: e.turn, why: e.why }] };
     case 'turn.ended':
-      return { ...c, ...at, turns: swapLast(c.turns, (t) => t.id === e.turn, (t) => ({ ...t, ended: { at: e.at, outcome: e.outcome, tokens: e.tokens, costUsd: e.costUsd, ms: e.ms, ...(e.error ? { error: e.error } : {}), ...(e.limit ? { limit: e.limit } : {}), ...(e.resumable ? { resumable: true } : {}) } })) };
+      return { ...c, ...at, session: e.point ? { point: e.point } : null, turns: swapLast(c.turns, (t) => t.id === e.turn, (t) => ({ ...t, ended: { at: e.at, outcome: e.outcome, tokens: e.tokens, costUsd: e.costUsd, ms: e.ms, ...(e.error ? { error: e.error } : {}), ...(e.limit ? { limit: e.limit } : {}), ...(e.resumable ? { resumable: true } : {}), ...(e.point ? { point: e.point } : {}) } })) };
+    case 'rewound':
+      return { ...rewound(c, e.message, e.point), ...at };
+    case 'forked':
+      // The copy's turns ran in the session it came from: none of them is gone back to, or forked again, here.
+      return { ...c, ...at, session: null, turns: pointless(c.turns), entries: [...c.entries.map(closed), { kind: 'forked', id: `forked:${e.seq}`, seq: e.seq, at: e.at, from: e.from, title: e.title }] };
     case 'state':
       return { ...c, ...at, state: e.state };
     case 'model':

@@ -1,7 +1,7 @@
 import { withDom } from '../../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
-import { act, fireEvent, render, waitFor } from '@testing-library/react';
-import type { ConversationSummary, Send, SproutModels } from '../../../../hub/src/sprout/contract.ts';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
+import type { ConversationSummary, Send, SproutAttachment, SproutModels } from '../../../../hub/src/sprout/contract.ts';
 import { page, settle } from '../testing/page.ts';
 import { promptBox, promptValue, typeInto } from '../testing/prompt-box.ts';
 import { events, fakeConversations } from '../testing/stream.ts';
@@ -42,7 +42,7 @@ function hub(): Hub {
       return summary({ id: `c${++made}` });
     },
     send: async (id: string, what: Send) => {
-      calls.push(`${what.type} ${id}${what.type === 'send' ? ` ${what.text}${what.now ? ' now' : ''}${what.fresh ? ' fresh' : ''}${what.attachments?.length ? ` +${what.attachments.map((a) => a.name).join(',')}` : ''}` : what.type === 'effort' ? ` ${what.effort}` : ''}`);
+      calls.push(`${what.type} ${id}${what.type === 'rewind' ? ` ${what.message}` : ''}${what.type === 'send' ? ` ${what.text}${what.now ? ' now' : ''}${what.fresh ? ' fresh' : ''}${what.attachments?.length ? ` +${what.attachments.map((a) => a.name).join(',')}` : ''}` : what.type === 'effort' ? ` ${what.effort}` : ''}`);
       if (what.type === 'send') zones.push(what.zone);
       if (h.hold === null && h.refuse === null) return { id: 'm1' };
       await new Promise<void>((release) => (h.hold = release));
@@ -52,6 +52,15 @@ function hub(): Hub {
     attach: async (id: string, file: File) => {
       calls.push(`attach ${id} ${file.name}`);
       return { id: `${'a'.repeat(64)}.png`, name: file.name, mimeType: file.type, size: file.size };
+    },
+    file: async (id: string, attachment: SproutAttachment) => {
+      calls.push(`file ${id} ${attachment.name}`);
+      return new File(['# Orders'], attachment.name, { type: attachment.mimeType });
+    },
+    fork: async (id: string, turn: string) => {
+      calls.push(`fork ${id} ${turn}`);
+      if (h.hold !== null) await new Promise<void>((release) => (h.hold = release));
+      return summary({ id: `c${++made}`, title: 'The shop fork' });
     },
     secret: async (id: string, ask: string, value: string) => void calls.push(`secret ${id} ${ask} ${value.length}`),
     rename: async (id: string, title: string) => void calls.push(`rename ${id} ${title}`),
@@ -88,6 +97,11 @@ function mount(over: { id?: string | null; summary?: ConversationSummary; config
           id = null;
           view.rerender(draw());
         }}
+        onFork={(made) => {
+          moves.push(`fork ${made.id}`);
+          id = made.id;
+          view.rerender(draw());
+        }}
         api={h}
         from={f.conversations}
         drafts={drafts}
@@ -109,6 +123,16 @@ function mount(over: { id?: string | null; summary?: ConversationSummary; config
     },
   };
 }
+
+/** A message Sprout answered in a turn that ended where the session can go back to. */
+const answered = (id: string, text: string, turn: string, point: string, attachments?: readonly SproutAttachment[]) =>
+  [
+    { kind: 'sent', id, text, ...(attachments ? { attachments } : {}) },
+    { kind: 'turn.started', turn, model: 'harbor-large' },
+    { kind: 'text', turn, block: 0, delta: `Done: ${text}.` },
+    { kind: 'turn.ended', turn, outcome: 'done', model: 'harbor-large', tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 1, point },
+    { kind: 'state', state: 'done' },
+  ] as const;
 
 const box = promptBox;
 const type = typeInto;
@@ -369,6 +393,48 @@ describe('the chat page', () => {
     expect(page().getByRole('separator', { name: 'Resumed' })).not.toBeNull();
     expect(page().getAllByText('Draw the dock')).toHaveLength(1);
     expect(page().queryByRole('button', { name: 'Resume conversation' })).toBeNull();
+  });
+
+  test('Edit from here asks first, then goes back before the message and returns its words and files to the box', async () => {
+    const { f, h, files } = mount({ id: 'c1' });
+    const notes = { id: `${'b'.repeat(64)}.md`, name: 'notes.md', mimeType: 'text/markdown', size: 8 };
+    f.last().sends(...events([...answered('m1', 'Draw the shop', 't1', 'p1'), ...answered('m2', 'Read the dock notes', 't2', 'p2', [notes])]));
+    await settle(FRAME);
+    const edits = page().getAllByRole('button', { name: 'Edit from here' });
+    expect(edits).toHaveLength(2);
+    fireEvent.click(edits[1]!);
+    await settle();
+    expect(page().getByRole('alertdialog')).not.toBeNull();
+    expect(h.calls).toEqual([]);
+    fireEvent.click(within(page().getByRole('alertdialog')).getByRole('button', { name: 'Edit from here' }));
+    await settle(FRAME);
+    expect(h.calls).toEqual(['file c1 notes.md', 'rewind c1 m2']);
+    expect(promptValue()).toBe('Read the dock notes');
+    expect(files.files('c1').map((file) => file.file.name)).toEqual(['notes.md']);
+  });
+
+  test('a fork opens when the person stays in its source conversation, and not once they left it', async () => {
+    const { f, h, moves, show } = mount({ id: 'c1' });
+    f.last().sends(...events([...answered('m1', 'Draw the shop', 't1', 'p1')]));
+    await settle(FRAME);
+    fireEvent.click(page().getByRole('button', { name: 'Fork from this response' }));
+    await settle(FRAME);
+    expect(h.calls).toEqual(['fork c1 t1']);
+    expect(moves).toEqual(['fork c1']);
+
+    show('c9');
+    await settle(FRAME);
+    show('c2');
+    f.last().sends(...events([...answered('m1', 'Draw the till', 't1', 'p1')]));
+    await settle(FRAME);
+    h.hold = () => undefined;
+    fireEvent.click(page().getByRole('button', { name: 'Fork from this response' }));
+    await settle();
+    show('c9');
+    h.hold();
+    await settle(FRAME);
+    expect(h.calls).toEqual(['fork c1 t1', 'fork c2 t1']);
+    expect(moves).toEqual(['fork c1']);
   });
 
   test('a dropped connection says so over the message box until it is back', async () => {

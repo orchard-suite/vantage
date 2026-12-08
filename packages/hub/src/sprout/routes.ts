@@ -24,6 +24,7 @@ import { sproutConfigured } from './credential.ts';
 import { knownZone } from '../prefs/model.ts';
 import { settleAct } from './acts.ts';
 import { aboutOf } from './about.ts';
+import { forkConversation, rewindTo } from './rewind.ts';
 import { conversationTranscript } from './transcript.ts';
 import type { SproutEngine } from './engine.ts';
 import { claudeModels, keptModels, type ListModels } from './models.ts';
@@ -57,6 +58,7 @@ export const SendSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('queue.drop'), id: z.string().min(1).max(100) }),
   z.object({ type: z.literal('queue.now'), id: z.string().min(1).max(100) }),
   z.object({ type: z.literal('resume') }),
+  z.object({ type: z.literal('rewind'), message: z.string().min(1).max(100) }),
   z.object({ type: z.literal('model'), model: z.string().max(100) }),
   z.object({ type: z.literal('mode'), mode: z.enum(['default', 'plan']) }),
   z.object({ type: z.literal('effort'), effort: z.enum(EFFORTS as [Effort, ...Effort[]]).nullable() }),
@@ -64,6 +66,7 @@ export const SendSchema = z.discriminatedUnion('type', [
 
 const About = z.union([z.object({ item: z.string().min(1).max(100) }), z.object({ run: z.string().min(1).max(200) })]);
 const NewSchema = z.object({ model: z.string().max(100).optional(), about: About.optional() });
+const ForkSchema = z.object({ turn: z.string().min(1).max(100) });
 const RenameSchema = z.object({ title: z.string().trim().min(1).max(200) });
 const DeleteSchema = z.object({ ids: z.array(z.string().min(1).max(100)).max(500).optional() });
 const RetentionSchema = z.object({ days: z.number().int().min(1).max(3650) });
@@ -150,6 +153,15 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
   });
 
   // The history after a place, as one page of JSON: for a reader that is not a browser.
+  // A copy of the conversation up to the end of one of its turns, which goes on from there on its own.
+  app.post(`${SPROUT_API}/:id/fork`, async (c) => {
+    const o = owner(c);
+    const source = await ownConversation(ctx.db, o, c.req.param('id'));
+    const fork = await forkConversation(ctx, o, source, (await body(c, ForkSchema)).turn);
+    ctx.log.info('sprout.conversation.forked', { conversationId: fork.id, from: source.id, userId: o.userId });
+    return c.json(summaryOf(await ownConversation(ctx.db, o, fork.id)), 201);
+  });
+
   app.get(`${SPROUT_API}/:id/history`, async (c) => {
     const row = await ownConversation(ctx.db, owner(c), c.req.param('id'));
     const after = placeOf(c.req.query('after'));
@@ -274,6 +286,9 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
         wake(row.id);
         return c.json({ id }, 202);
       }
+      case 'rewind':
+        await rewindTo(ctx.db, row.id, s.message);
+        return c.json({ ok: true });
       case 'model':
         await append(ctx.db, row.id, [{ kind: 'model', model: s.model }]);
         await engine.control(row.id, { kind: 'model', model: s.model });

@@ -38,6 +38,8 @@ export class TurnReader {
   private stopped = false;
   /** The model's usage limits as last told, so the chat hears only a change. */
   private limits = '';
+  /** The newest entry of the session's own chain this turn wrote: where a person may go back to. */
+  private last: string | undefined;
   /** Pictures tools returned that the run has not kept yet. */
   private pictures: ViewedPicture[] = [];
 
@@ -63,12 +65,18 @@ export class TurnReader {
     return taken;
   }
 
+  /** Where the session stood at the turn's newest entry, once the turn wrote one. */
+  get point(): string | undefined {
+    return this.last;
+  }
+
   /** Whether the turn was stopped. */
   get halted(): boolean {
     return this.stopped;
   }
 
   read(m: SDKMessage): EventBody[] {
+    if ((m.type === 'assistant' || m.type === 'user') && m.parent_tool_use_id === null && m.uuid && !('isReplay' in m && m.isReplay)) this.last = m.uuid;
     switch (m.type) {
       case 'stream_event':
         return m.parent_tool_use_id === null ? this.stream(m.event) : [];
@@ -185,4 +193,15 @@ function todosOf(input: unknown): Todo[] {
     const activeForm = 'activeForm' in t && typeof t.activeForm === 'string' ? t.activeForm : content;
     return content && status && activeForm ? [{ content, status, activeForm }] : [];
   });
+}
+
+/** Text that grew in one batch is one event: each run of pieces of the same part, joined. */
+export function joinText(events: readonly EventBody[]): EventBody[] {
+  const out: EventBody[] = [];
+  for (const e of events) {
+    const last = out.at(-1);
+    if ((e.kind === 'text' || e.kind === 'thinking') && last?.kind === e.kind && last.turn === e.turn && last.block === e.block) out[out.length - 1] = { ...last, delta: last.delta + e.delta };
+    else out.push(e);
+  }
+  return out;
 }

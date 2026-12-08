@@ -1,4 +1,4 @@
-// upstream: t3code thread.view@7c6d78336c9655ac43953bbe0d82c0fa165269a2
+// upstream: t3code thread.view@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
 /**
  * The chat page: a conversation over its message box, under its header.
  * One view serves the new chat and every conversation, and it stays
@@ -22,7 +22,8 @@ import { observeResize } from '../lib/observe-resize.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { ThreadActivityAnnouncer } from '../announce/thread-activity-announcer.tsx';
 import { threadActivitySnapshot } from '../announce/thread-activity-announcement.ts';
-import { attachFile, deleteConversation, renameConversation, saveSecret, sendOn, startConversation } from '../state/api.ts';
+import { attachFile, deleteConversation, forkConversation, readAttachment, renameConversation, saveSecret, sendOn, startConversation } from '../state/api.ts';
+import { useTimelineRewind, type RewindApi } from './use-timeline-rewind.ts';
 import { draftFiles, releaseDraftFiles, shownDraftFiles, type AttachmentStore, type DraftFile } from '../composer/attachment-store.ts';
 import { canResume, openAsk, type Queued } from '../state/conversation.ts';
 import { conversations, useConversation, type Conversations } from '../state/store.ts';
@@ -56,7 +57,7 @@ import { ComposerSurface } from '../composer/surface.tsx';
 import { useComposerShortcuts } from '../composer/shortcuts.ts';
 
 /** What the chat asks of the hub about a conversation. */
-export interface ChatApi {
+export interface ChatApi extends RewindApi {
   /** Starts a conversation, with the model the new chat picked, if it picked one. */
   start(model?: string): Promise<ConversationSummary>;
   send(id: string, what: Send): Promise<{ readonly id?: string }>;
@@ -68,7 +69,7 @@ export interface ChatApi {
   remove(id: string): Promise<unknown>;
 }
 
-const hubApi: ChatApi = { start: startConversation, send: sendOn, attach: attachFile, secret: saveSecret, rename: renameConversation, remove: deleteConversation };
+const hubApi: ChatApi = { start: startConversation, send: sendOn, attach: attachFile, file: readAttachment, fork: forkConversation, secret: saveSecret, rename: renameConversation, remove: deleteConversation };
 
 export interface ChatViewProps {
   /** The conversation shown; none is the new chat. */
@@ -81,6 +82,8 @@ export interface ChatViewProps {
   readonly onOpen: (summary: ConversationSummary) => void;
   /** The reader asked for the new chat. */
   readonly onNew: () => void;
+  /** The person forked the conversation: the host shows the fork, as a new place to go back from. */
+  readonly onFork?: (made: ConversationSummary) => void;
   readonly api?: ChatApi;
   readonly from?: Conversations;
   /** Where the words not sent yet are kept. */
@@ -117,7 +120,7 @@ function useSameSends(next: readonly PendingSend[]): readonly PendingSend[] {
 
 const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');
 
-export function ChatView({ conversationId, summary, configured, onOpen, onNew, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels }: ChatViewProps) {
+export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels }: ChatViewProps) {
   // A conversation this view started is shown at once, before the host has moved to it.
   const [promoted, setPromoted] = useState<ConversationSummary | null>(null);
   if (promoted !== null && conversationId !== null) setPromoted(null);
@@ -156,6 +159,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
     if (!cited) toastManager.add({ type: 'warning', title: 'The message box is not ready', description: 'Answer the question first, or try again once Sprout is set up.' });
     return cited;
   });
+  const rewind = useTimelineRewind({ shown, conversation, api, drafts, files, focusBox: () => box.current?.focusAtEnd(), onFork });
   useRedirectToComposer(box, true);
   useComposerShortcuts(box, true);
   const queueControl = useRef<QueuedRunsControlHandle>(null);
@@ -435,6 +439,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
               onAct={act}
               onSecret={onSecret}
               onCite={citeQuote}
+              rewind={rewind}
               footer={
                 <QueuedRunsControl
                   ref={queueControl}

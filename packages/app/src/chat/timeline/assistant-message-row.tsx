@@ -10,6 +10,7 @@
 import { memo } from 'react';
 import { ChatMarkdown } from '../markdown/chat-markdown.tsx';
 import { MessageCopyButton } from './message-copy-button.tsx';
+import { ForkFromResponseButton } from './rewind-controls.tsx';
 import { MessageAuthorHeading, MessageTimestamp } from './row-parts.tsx';
 import { cn } from '../ui/cn.ts';
 import type { AssistantMessageRow as AssistantMessageRowData, TimelineRowOf } from './rows.ts';
@@ -22,18 +23,19 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({ row, conv
       <div className="text-ink outline-none" data-assistant-message-text="true" tabIndex={-1} data-assistant-citation-source={row.id} data-assistant-citation-conversation={conversationId ?? undefined}>
         <ChatMarkdown text={row.text} isStreaming={row.streaming} streamingId={row.id} previewMarkdownFences />
       </div>
-      {row.showMeta ? <AssistantMessageMeta text={row.text} at={row.at} stopped={row.stopped} className="mt-1.5" /> : null}
+      {row.showMeta ? <AssistantMessageMeta text={row.text} at={row.at} stopped={row.stopped} fork={row.fork} className="mt-1.5" /> : null}
     </div>
   );
 });
 
-/** A reply's Stopped mark, copy button, and time. They show on hover, unless they stand on their own row. */
-function AssistantMessageMeta({ text, at, stopped, className, alwaysVisible = false }: { readonly text: string; readonly at: string; readonly stopped: boolean; readonly className?: string; readonly alwaysVisible?: boolean }) {
+/** A reply's Stopped mark, copy button, fork button, and time. They show on hover, unless they stand on their own row. */
+function AssistantMessageMeta({ text, at, stopped, fork, className, alwaysVisible = false }: { readonly text: string; readonly at: string; readonly stopped: boolean; readonly fork: string | undefined; readonly className?: string; readonly alwaysVisible?: boolean }) {
   return (
     <div className={cn('flex items-center gap-2 text-s tabular-nums', className)}>
       {stopped ? <span className="rounded-pill border border-line px-1.5 py-0.5 font-mono text-muted text-xs">Stopped</span> : null}
       <div className={cn('flex items-center gap-2 transition-opacity duration-(--d-2)', alwaysVisible ? 'opacity-100' : 'opacity-0 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/assistant:opacity-100')}>
         <MessageCopyButton text={text} variant="ghost" />
+        {fork ? <ForkFromResponseButton turn={fork} /> : null}
         <MessageTimestamp at={at} />
       </div>
     </div>
@@ -44,7 +46,7 @@ function AssistantMessageMeta({ text, at, stopped, className, alwaysVisible = fa
 export function AssistantMetaTimelineRow({ row }: { readonly row: TimelineRowOf<'assistant-meta'> }) {
   return (
     <div className="px-1">
-      <AssistantMessageMeta text={row.text} at={row.at} stopped={row.stopped} className="mt-0.5" alwaysVisible />
+      <AssistantMessageMeta text={row.text} at={row.at} stopped={row.stopped} fork={row.fork} className="mt-0.5" alwaysVisible />
     </div>
   );
 }

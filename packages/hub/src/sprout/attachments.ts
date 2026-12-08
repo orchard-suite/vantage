@@ -127,6 +127,16 @@ export async function attachmentBlocks(blob: BlobStore, conversationId: string, 
   return blocks;
 }
 
+/** Copies a conversation's files to its fork, so the copy's messages and pictures still show. */
+export async function copyAttachments(blob: BlobStore, from: string, to: string): Promise<void> {
+  for (const key of await blob.list(prefix(from))) {
+    const id = key.slice(prefix(from).length);
+    const served = servedAs(id);
+    const bytes = served ? await blob.get(key) : undefined;
+    if (served && bytes) await blob.put(keyOf(to, id), bytes, served.type);
+  }
+}
+
 /** Deletes the files of conversations that are gone. */
 export async function forgetAttachments(blob: BlobStore, conversationIds: readonly string[]): Promise<void> {
   for (const id of conversationIds) {

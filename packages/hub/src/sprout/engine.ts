@@ -334,6 +334,7 @@ export function claudeSession(ctx: AppContext): StartSession {
         ...(o.model ? { model: o.model } : {}),
         ...(o.effort ? { effort: o.effort } : {}),
         ...(o.resume ? { resume: o.resume } : {}),
+        ...(o.resume && o.from?.point ? { resumeSessionAt: o.from.point, ...(o.from.fork ? { forkSession: true } : {}) } : {}),
         tools: [...SPROUT_TOOLS],
         mcpServers: Object.fromEntries(Object.entries(o.tools).map(([name, instance]) => [name, { type: 'sdk' as const, name, instance }])),
         strictMcpConfig: true,
