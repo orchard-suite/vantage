@@ -5,6 +5,7 @@
  * earlier file in the process took them away, and takes them away when the
  * file ends, so a hub test sharing the process never meets them. A module
  * runs once per process, so the hooks are bound per file by that call.
+ * A file's toasts end with it too.
  */
 import { afterAll, afterEach, beforeAll } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
@@ -29,6 +30,9 @@ export function withDom(): void {
   });
   afterEach(() => cleanup());
   afterAll(async () => {
+    // A toast raised with no toast area on screen waits for the next one; drop this file's, so a later file never shows them.
+    const { anchoredToastManager, toastManager } = await import('../chat/ui/toast.tsx');
+    for (const manager of [toastManager, anchoredToastManager]) manager[' subscribe'](() => undefined)();
     if (GlobalRegistrator.isRegistered) await GlobalRegistrator.unregister();
   });
 }
