@@ -2512,6 +2512,9 @@ views: []
   an item left with no state in the map refuses the save. A kind that
   follows its base's lifecycle moves with its base's map. Leave the map
   in the file; it is the record of what moved.
+- A save that changes a kind's moves works its open items out again
+  under the moves it draws now, once the save commits: a kind that
+  gains `work stops` sends an item nobody is on back at once (VAN-3136).
 - A save that takes a label off a kind, by itself or by moving onto
   another base, names where its items' values go: `kind.relabel: {
   horizon: drop, promised: due }`. Each label the kind no longer has goes

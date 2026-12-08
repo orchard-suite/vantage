@@ -24,6 +24,7 @@ import { append, HUB, stateById, type Actor } from './store.ts';
 import { actorOf } from './write.ts';
 import { relabelItems, strandedLabels } from './relabel.ts';
 import { lockItems } from './feed.ts';
+import { enqueue } from '../worker/jobs.ts';
 
 export interface Registering {
   readonly orgId: string;
@@ -164,6 +165,7 @@ async function relayOne(tx: Db, orgId: string, base: Pick<KindRow, 'prefix' | 'd
   if (canonical(def) === canonical(d.definition)) return false;
   await tx.query('update item_kinds set definition = $2, updated_at = now() where id = $1', [d.id, JSON.stringify(def)]);
   if (JSON.stringify(d.definition.roles) !== JSON.stringify(def.roles) || JSON.stringify(d.definition.moves) !== JSON.stringify(def.moves)) await renameKinds(tx, orgId, [d.id]);
+  if (JSON.stringify(d.definition.moves) !== JSON.stringify(def.moves)) await reworkLater(tx, orgId, d.id);
   await relayDependents(tx, orgId, { prefix: d.prefix, definition: def }, problems, actor, versionId, depth + 1);
   return true;
 }
@@ -246,6 +248,7 @@ export async function registerKind(tx: Db, input: Registering): Promise<KindRow 
     await tx.query('update item_kinds set prefix = $2, name = $3, definition = $4, version_id = $5, workspace_id = $6, updated_at = now() where id = $1', [existing.id, def.prefix, def.name, JSON.stringify(def), input.versionId, input.workspaceId]);
     // A changed roster or lifecycle names the kind's items again, so who sees them follows the file.
     if (items && (JSON.stringify(existing.definition.roles) !== JSON.stringify(def.roles) || JSON.stringify(existing.definition.moves) !== JSON.stringify(def.moves))) await renameKinds(tx, input.orgId, [existing.id]);
+    if (items && JSON.stringify(existing.definition.moves) !== JSON.stringify(def.moves)) await reworkLater(tx, input.orgId, existing.id);
     await restateItems(tx, input.orgId, existing, def, def.restate ?? {}, actor, input.versionId);
     await relabelItems(tx, input.orgId, existing, def, def.relabel ?? {}, actor, input.versionId);
     const problems: string[] = [];
@@ -256,6 +259,11 @@ export async function registerKind(tx: Db, input: Registering): Promise<KindRow 
   const id = randomId();
   await tx.query('insert into item_kinds (id, org_id, workspace_id, document_id, prefix, name, definition, version_id) values ($1, $2, $3, $4, $5, $6, $7, $8)', [id, input.orgId, input.workspaceId, input.documentId, def.prefix, def.name, JSON.stringify(def), input.versionId]);
   return { id, org_id: input.orgId, workspace_id: input.workspaceId, document_id: input.documentId, prefix: def.prefix, name: def.name, definition: def, version_id: input.versionId, next_number: 1 };
+}
+
+/** Queues the kind's open items to be worked out again once the save commits: moves it draws now may put them elsewhere (VAN-3136). */
+async function reworkLater(tx: Db, orgId: string, kindId: string): Promise<void> {
+  await enqueue(tx, { orgId, kind: 'kind-rework', payload: { kind: kindId }, dedupeKey: `kind-rework:${kindId}` });
 }
 
 /** JSON with every object's keys in order, so a definition read back from jsonb compares equal to the same one built here. */

@@ -440,6 +440,13 @@ export async function reworkDocument(ctx: AppContext, orgId: string, documentId:
   return reworkAlone(ctx, orgId, (tx) => boxDependents(tx, documentId));
 }
 
+/** After a kind's lifecycle changed: every open item of the kind, worked out again under the moves it draws now. */
+export async function reworkKind(ctx: AppContext, orgId: string, kindId: string): Promise<string[]> {
+  const moved = await reworkAlone(ctx, orgId, async (tx) => (await tx.query<{ id: string }>("select id from items where kind_id = $1 and class in ('in-progress', 'not-started')", [kindId])).map((r) => r.id));
+  ctx.log.info('tracking.kind-reworked', { kind: kindId, moved: moved.length });
+  return moved;
+}
+
 /** The nightly review's pass: every worked item in a workspace, worked out again from its proof. */
 export async function reworkWorkspace(ctx: AppContext, orgId: string, workspaceId: string): Promise<string[]> {
   return reworkAlone(ctx, orgId, async (tx) => (await tx.query<{ id: string }>("select i.id from items i where i.workspace_id = $1 and i.class <> 'parked'", [workspaceId])).map((r) => r.id));
