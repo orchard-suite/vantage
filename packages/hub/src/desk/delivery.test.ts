@@ -11,6 +11,8 @@ import { stateById } from '../tracking/store.ts';
 import { recentRuns } from './acts.ts';
 import { deliveriesOf, deliveryHref, deliveryWords } from './delivery.ts';
 import { timelineOf } from './panel.ts';
+import { saveDocument } from '../documents/save.ts';
+import { SAMPLE_YAML } from '../testing.ts';
 
 const WORK = 'title: Home work\nkind: { prefix: HW, name: Home work, base: work-item }\nviews: []\n';
 
@@ -47,6 +49,22 @@ describe("a job's delivery", () => {
     ]);
     expect(list[0]!.fresh).toBe(true);
     expect(deliveryWords([], 0)).toBe('nothing');
+  });
+
+  test('a page a run writes is in its delivery, once, whether the run made it or wrote it again', async () => {
+    const { t, bob, home, fire, job, delivered } = await world();
+    await fire('run-1');
+    const made = await t.json(`/api/v1/workspaces/${home}/documents`, { method: 'POST', headers: bob.headers, body: JSON.stringify({ name: 'Morning brief', yaml: SAMPLE_YAML }) });
+    expect(made.status).toBe(201);
+    const doc = (await t.ctx.db.query<{ id: string; workspace_id: string }>("select id, workspace_id from documents where name = 'Morning brief'"))[0]!;
+    // Nothing the person wrote by hand is a delivery.
+    expect(await delivered()).toEqual([]);
+    const write = (title: string) => saveDocument(t.ctx, { orgId: bob.principal.orgId, workspaceId: doc.workspace_id, documentId: doc.id, yaml: SAMPLE_YAML.replace('title: Sample', `title: ${title}`), authorUserId: bob.principal.userId, writer: job('run-1'), who: bob.principal.userId, surface: 'mcp' });
+    await write('Brief for Monday');
+    await write('Brief for Monday, again');
+    const list = await delivered();
+    expect(list.map((d) => [d.run, d.words])).toEqual([['run-1', 'a page']]);
+    expect(list[0]!.things[0]).toMatchObject({ kind: 'page', title: 'Morning brief' });
   });
 
   test('the timeline shows the run as one line that opens its delivery, and never its notes or moves again', async () => {

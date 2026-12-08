@@ -4345,7 +4345,7 @@ for it (VAN-6006):
   Saying nothing accepts it.
 - **What a run made is its delivery**, read from the run's own events:
   the notes, measures, files, and items it wrote, the moves it made, the
-  pages it made, and its report. It shows in one place, Delivered, a part
+  pages it made or wrote, and its report. It shows in one place, Delivered, a part
   of its person's Desk side panel, grouped by the day it ran, new until
   they open it, with Undo for the whole run (it says first what it takes
   back) and each move's own Undo and Dismiss. The Timeline keeps the run
