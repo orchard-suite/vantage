@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.59.0](https://github.com/orchard-suite/vantage/compare/v5.58.2...v5.59.0) (2026-12-08)
+
+### Features
+
+* **vantage:** sprout keeps each conversation's place ([076af0d](https://github.com/orchard-suite/vantage/commit/076af0deed27d53be3ff1dc112f2e7bae3190a3e))
+* **vantage:** sprout lists conversations as t3 does ([b3f28fb](https://github.com/orchard-suite/vantage/commit/b3f28fb7bc96eb55b8e5e00a8ddcd769baf34f7d))
+* **vantage:** sprout reads keys as t3 does ([7101d2b](https://github.com/orchard-suite/vantage/commit/7101d2bf8d6a6e0fe8e2f8269be3d4bab3487ee6))
+* **vantage:** sprout finds words as t3 does ([2064fb0](https://github.com/orchard-suite/vantage/commit/2064fb08bb8066a25009829b76a69b7af125e208))
+* **vantage:** sprout tells you as t3 does ([ab2ac21](https://github.com/orchard-suite/vantage/commit/ab2ac21ae07c772b3c0cda4931c37cd10027131f))
+* **vantage:** sprout opens side chats as t3 does ([ad70ffe](https://github.com/orchard-suite/vantage/commit/ad70ffed91a7e6807757af14634084341790cf7f))
+* **vantage:** sprout shows conversation details ([3bdad01](https://github.com/orchard-suite/vantage/commit/3bdad0187e7e64ee2a9293b4598261273a19c741))
+
 ## [5.58.2](https://github.com/orchard-suite/vantage/compare/v5.58.1...v5.58.2) (2026-12-08)
 
 ### Bug Fixes
