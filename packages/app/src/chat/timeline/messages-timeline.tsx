@@ -19,18 +19,18 @@ import type { PendingSend } from '../thread/chat-view.logic.ts';
 import { cn } from '../ui/cn.ts';
 import { SharedTooltipProvider } from '../ui/shared-tooltip.tsx';
 import { FailureRow, WorkingRow } from './activity-rows.tsx';
-import { AssistantMessageRow } from './assistant-message-row.tsx';
+import { AssistantMessageRow, AssistantMetaTimelineRow } from './assistant-message-row.tsx';
 import { ContextCompactionRow } from './compaction-row.tsx';
 import { EventTimelineRow } from './event-row.tsx';
 import { SecretAskCtx, type OnSecret } from './secret-request-card.tsx';
 import { HeldActCtx, HeldActRow, type OnAct } from './held-act-row.tsx';
 import { deriveTimelineRows, keepUnchangedRows, type TimelineRow } from './rows.ts';
-import { AskRow } from './ask-rows.tsx';
+import { AskRow, ProposedPlanRow } from './ask-rows.tsx';
 import { AboutRow } from './about-row.tsx';
 import { deriveThreadNow } from './status-line.logic.ts';
 import { ThreadNow } from './status-line.tsx';
 import { readTimelinePosition } from './timeline-scroll-anchoring.ts';
-import { TurnFoldRow } from './turn-fold-row.tsx';
+import { AttemptFoldRow, TurnFoldRow } from './turn-fold-row.tsx';
 import { useQuoteReveal } from './use-quote-reveal.ts';
 import { timelineRun, TIMELINE_END_PADDING, useTimelineFollow, type TimelineDisclosures, type TimelineFollower } from './use-timeline-follow.ts';
 import { UserMessageRow } from './user-message-row.tsx';
@@ -98,16 +98,21 @@ function spacing(row: TimelineRow): string {
   if (row.kind === 'turn-fold' || row.kind === 'working') return 'pb-1.5';
   // The rows of the work log own their trailing space: a group spans several of them.
   if (row.kind === 'work' || row.kind === 'work-live' || row.kind === 'work-toggle') return '';
-  if (row.kind === 'ask' || row.kind === 'thinking') return 'pb-2';
+  if (row.kind === 'ask' || row.kind === 'thinking' || row.kind === 'attempt-fold') return 'pb-2';
   if (row.kind === 'message' && row.role === 'user') return row.groupedWithNext ? 'pb-1' : 'pb-4';
   if (row.kind === 'message' && !row.showMeta) return 'pb-2';
   return 'pb-4';
 }
 
-function content(row: TimelineRow, onToggleTurnFold: (turn: string) => void, conversationId: string | null): ReactNode {
+/** Opens or closes a fold: a turn's, or an attempt's. */
+type OnToggleFold = (fold: string, rowId: string) => void;
+
+function content(row: TimelineRow, onToggleFold: OnToggleFold, conversationId: string | null): ReactNode {
   switch (row.kind) {
     case 'message':
       return row.role === 'user' ? <UserMessageRow row={row} /> : <AssistantMessageRow row={row} conversationId={conversationId} />;
+    case 'assistant-meta':
+      return <AssistantMetaTimelineRow row={row} />;
     case 'work':
       return (
         <WorkLogBlock layout={row.isExpandedToolGroup ? 'group-content' : 'standalone'}>
@@ -128,10 +133,14 @@ function content(row: TimelineRow, onToggleTurnFold: (turn: string) => void, con
       );
     case 'ask':
       return <AskRow row={row} />;
+    case 'proposed-plan':
+      return <ProposedPlanRow row={row} />;
     case 'act':
       return <HeldActRow row={row} />;
     case 'turn-fold':
-      return <TurnFoldRow row={row} onToggle={onToggleTurnFold} />;
+      return <TurnFoldRow row={row} onToggle={(turn) => onToggleFold(turn, row.id)} />;
+    case 'attempt-fold':
+      return <AttemptFoldRow row={row} onToggle={(attempt) => onToggleFold(attempt, row.id)} />;
     case 'context-compaction':
       return <ContextCompactionRow row={row} />;
     case 'event':
@@ -147,11 +156,11 @@ function content(row: TimelineRow, onToggleTurnFold: (turn: string) => void, con
   }
 }
 
-const TimelineRowShell = memo(function TimelineRowShell({ row, onToggleTurnFold, conversationId }: { readonly row: TimelineRow; readonly onToggleTurnFold: (turn: string) => void; readonly conversationId: string | null }) {
+const TimelineRowShell = memo(function TimelineRowShell({ row, onToggleFold, conversationId }: { readonly row: TimelineRow; readonly onToggleFold: OnToggleFold; readonly conversationId: string | null }) {
   const message = row.kind === 'message';
   return (
-    <div className={cn(spacing(row), message && row.role === 'assistant' && 'group/assistant')} data-timeline-row-id={row.id} data-timeline-row-kind={row.kind} data-message-id={message ? row.id : undefined} data-message-role={message ? row.role : undefined}>
-      {content(row, onToggleTurnFold, conversationId)}
+    <div className={cn(spacing(row), ((message && row.role === 'assistant') || row.kind === 'assistant-meta') && 'group/assistant')} data-timeline-row-id={row.id} data-timeline-row-kind={row.kind} data-message-id={message ? row.id : undefined} data-message-role={message ? row.role : undefined}>
+      {content(row, onToggleFold, conversationId)}
     </div>
   );
 });
@@ -184,9 +193,9 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
       return { ...here, ...change(here) };
     });
   // A fold shows or hides the rows after it. The fold's own row stays under the pointer that pressed it.
-  const toggleTurnFold = useStableCallback((turn: string): void => {
-    follower.holdRow(`turn-fold:${turn}`);
-    reopen((was) => ({ turns: toggled(was.turns, turn), groups: was.groups }));
+  const toggleFold = useStableCallback((fold: string, rowId: string): void => {
+    follower.holdRow(rowId);
+    reopen((was) => ({ turns: toggled(was.turns, fold), groups: was.groups }));
   });
   // A group of steps opens under the row that names it.
   const toggleWorkGroup = useStableCallback((groupId: string, rowId: string): void => {
@@ -215,7 +224,7 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
                 <SecretAskCtx value={onSecret ?? null}>
                   <WorkLogCtx value={workLog}>
                     {rows.map((row) => (
-                      <TimelineRowShell key={row.id} row={row} onToggleTurnFold={toggleTurnFold} conversationId={conversationId} />
+                      <TimelineRowShell key={row.id} row={row} onToggleFold={toggleFold} conversationId={conversationId} />
                     ))}
                   </WorkLogCtx>
                 </SecretAskCtx>

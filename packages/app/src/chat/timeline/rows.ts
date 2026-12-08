@@ -7,13 +7,14 @@
  * is plain data a test can read.
  */
 import { lastFailure, openTurn, type Conversation, type Entry, type EntryOf } from '../state/conversation.ts';
+import type { Answer, Ask } from '../../../../hub/src/sprout/contract.ts';
 import { deriveActiveWork, isWorkSource, LIVE_ACTIVITY_ROW_ID, workGroupRows, type WorkSource, type WorkTimelineRow } from './work-rows.ts';
 import type { PendingSend } from '../thread/chat-view.logic.ts';
 import type { ShownFile } from '../composer/attachment-strip.tsx';
 import { ATTACHMENT_IMAGE_TYPES, attachmentPath, type SproutAttachment } from '../../../../hub/src/sprout/contract.ts';
 import { compactionLine, type CompactionLine } from './compaction.ts';
 import { movedLabel } from './moved.ts';
-import { deriveTurnFolds, groupEntriesByTurn, terminalReplyIndex, type TurnFold } from './turn-folds.ts';
+import { deriveTurnFolds, groupEntriesByTurn, terminalReplyIndex, type TurnFold, type TurnGroup } from './turn-folds.ts';
 import { isSubagentCall, isSubagentStep, subagentOf, type Subagent } from './subagents.ts';
 
 /** Where a message of the person's stands: in the conversation, or on its way to the hub. Messages that wait in the queue are the queue's to show. */
@@ -48,8 +49,15 @@ export type TimelineRow =
       /** The person stopped the turn this reply ends. */
       readonly stopped: boolean;
     }
+  /** The time, the copy button, and the Stopped mark of a turn's last reply, moved under the steps that followed it. */
+  | { readonly kind: 'assistant-meta'; readonly id: string; readonly at: string; readonly text: string; readonly stopped: boolean }
   | WorkTimelineRow
-  | { readonly kind: 'ask'; readonly id: string; readonly entry: EntryOf<'ask'> }
+  /** Questions Sprout asked, or a secret it waits on. */
+  | { readonly kind: 'ask'; readonly id: string; readonly entry: EntryOf<'ask'> & { readonly body: Exclude<Ask, { kind: 'plan' }> } }
+  /** A plan Sprout proposed: its card, and what the person made of it. */
+  | { readonly kind: 'proposed-plan'; readonly id: string; readonly at: string; readonly plan: string; readonly answer?: Answer }
+  /** What Sprout did before the hub lost its engine and Sprout began the answer again, folded. */
+  | { readonly kind: 'attempt-fold'; readonly id: string; readonly attempt: string; readonly at: string; readonly label: string; readonly expanded: boolean }
   /** An act held for the person's Send: its card, where the turn made it. */
   | { readonly kind: 'act'; readonly id: string; readonly entry: EntryOf<'act'> }
   | { readonly kind: 'turn-fold'; readonly id: string; readonly turn: string; readonly at: string; readonly label: string; readonly expanded: boolean }
@@ -87,7 +95,7 @@ export interface TimelineRowsInput {
   readonly conversationId?: string | null;
   /** Sends the hub has not shown yet. */
   readonly pending?: readonly PendingSend[];
-  /** The folded turns the reader opened. */
+  /** The folds the reader opened: turns, and attempts the hub lost, by their moved line. */
   readonly expandedTurns?: ReadonlySet<string>;
   /** The groups of steps the reader opened. */
   readonly expandedWorkGroups?: ReadonlySet<string>;
@@ -142,8 +150,10 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
           const showMeta = ended !== undefined && terminalReplyIds.has(entry.id);
           return { kind: 'message', role: 'assistant', id: entry.id, text: entry.text, at: (showMeta ? ended?.at : undefined) ?? entry.at, streaming: !ended && entry === last, showMeta, stopped: showMeta && ended?.outcome === 'stopped' };
         }
-        case 'ask':
-          return { kind: 'ask', id: entry.id, entry };
+        case 'ask': {
+          const { body } = entry;
+          return body.kind === 'plan' ? { kind: 'proposed-plan', id: entry.id, at: entry.at, plan: body.plan, ...(entry.answer ? { answer: entry.answer } : {}) } : { kind: 'ask', id: entry.id, entry: { ...entry, body } };
+        }
         case 'act':
           return { kind: 'act', id: entry.id, entry };
         case 'compacted':
@@ -155,12 +165,17 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
       }
     };
 
+    const attemptOf = supersededAttempts(groups);
+    // An attempt's fold goes before its first row.
+    const anchorOf = new Map<string, string>();
+    const anchored = new Set<string>();
+    for (const [id, attempt] of attemptOf) if (!anchored.has(attempt)) anchored.add(attempt) && anchorOf.set(id, attempt);
     const foldedTurns = new Set([...folds.values()].map((fold) => fold.turn));
     /** The steps that follow this one in its turn, on the same side of its fold, and are not the live group's. A step a fold leaves in view (one that failed or never ended) stands alone. */
     const groupFrom = (index: number, first: WorkSource): WorkSource[] => {
       const group = [first];
       if (foldedTurns.has(first.turn) && !foldOf.has(first.id)) return group;
-      for (let next = entries[index + group.length]; isWorkSource(next) && !isSubagentCall(next) && next.turn === first.turn && !activeWork.entryIds.has(next.id) && foldOf.get(next.id) === foldOf.get(first.id); next = entries[index + group.length]) group.push(next);
+      for (let next = entries[index + group.length]; isWorkSource(next) && !isSubagentCall(next) && next.turn === first.turn && !activeWork.entryIds.has(next.id) && foldOf.get(next.id) === foldOf.get(first.id) && attemptOf.get(next.id) === attemptOf.get(first.id); next = entries[index + group.length]) group.push(next);
       return group;
     };
 
@@ -172,11 +187,15 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
       if (fold) rows.push({ kind: 'turn-fold', id: `turn-fold:${fold.turn}`, turn: fold.turn, at: fold.at, label: fold.label, expanded: expandedTurns?.has(fold.turn) ?? false });
       if (activeWork.entryIds.has(entry.id)) continue;
       const hiddenBy = foldOf.get(entry.id);
-      const hidden = hiddenBy !== undefined && !expandedTurns?.has(hiddenBy.turn);
+      const folded = hiddenBy !== undefined && !expandedTurns?.has(hiddenBy.turn);
+      const opens = anchorOf.get(entry.id);
+      if (opens && !folded) rows.push({ kind: 'attempt-fold', id: `attempt-fold:${opens}`, attempt: opens, at: entry.at, label: 'Earlier try', expanded: expandedTurns?.has(opens) ?? false });
+      const attempt = attemptOf.get(entry.id);
+      const hidden = folded || (attempt !== undefined && !expandedTurns?.has(attempt));
       if (isSubagentCall(entry)) {
         // Subagents started one after another read as one group.
         const calls = [entry];
-        for (let next = entries[index + 1]; isSubagentCall(next) && next.turn === entry.turn && foldOf.get(next.id) === hiddenBy; next = entries[index + 1]) {
+        for (let next = entries[index + 1]; isSubagentCall(next) && next.turn === entry.turn && foldOf.get(next.id) === hiddenBy && attemptOf.get(next.id) === attempt; next = entries[index + 1]) {
           calls.push(next);
           index += 1;
         }
@@ -210,11 +229,60 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
   }
   for (const send of pending) rows.push(userRow(send.key, send.text, null, 'sending', send.files));
 
-  return rows.map((row, index) => {
+  return metaAfterTrailingWork(rows).map((row, index) => {
     if (!isOwnUserMessage(row)) return row;
     const groupedWithNext = isOwnUserMessage(rows[index + 1]);
     const groupedWithPrevious = isOwnUserMessage(rows[index - 1]);
     return groupedWithNext || groupedWithPrevious ? { ...row, groupedWithNext, groupedWithPrevious } : row;
+  });
+}
+
+/**
+ * Each answer the hub lost and Sprout began again: the steps and words of
+ * its turn before the line that says so, by the id of that line. What the
+ * person said or did there (an answer, a Send) stays in view.
+ */
+function supersededAttempts(groups: readonly TurnGroup[]): ReadonlyMap<string, string> {
+  const attemptOf = new Map<string, string>();
+  for (const group of groups) {
+    let tried: string[] = [];
+    for (const entry of group.entries) {
+      if (entry.kind === 'moved') {
+        if (entry.why === 'lost') for (const id of tried) attemptOf.set(id, entry.id);
+        tried = [];
+      } else if (entry.kind === 'text' || entry.kind === 'thinking' || entry.kind === 'tool') tried.push(entry.id);
+    }
+  }
+  return attemptOf;
+}
+
+const isTrailingWork = (row: TimelineRow): boolean => row.kind === 'work' || row.kind === 'work-toggle' || (row.kind === 'event' && row.event.type === 'subagent');
+
+/**
+ * A turn's last reply keeps its time and copy button where the turn ends:
+ * when steps followed the reply in its turn, they move to their own row
+ * under those steps.
+ */
+function metaAfterTrailingWork(rows: readonly TimelineRow[]): TimelineRow[] {
+  const metaAfter = new Map<number, TimelineRow>();
+  const moved = new Set<string>();
+  rows.forEach((row, at) => {
+    if (row.kind !== 'message' || row.role !== 'assistant' || !row.showMeta) return;
+    let last = -1;
+    for (let index = at + 1; index < rows.length; index += 1) {
+      const next = rows[index] as TimelineRow;
+      if (next.kind === 'message' || (next.kind === 'event' && next.event.type !== 'subagent')) break;
+      if (isTrailingWork(next)) last = index;
+    }
+    if (last < 0) return;
+    moved.add(row.id);
+    metaAfter.set(last, { kind: 'assistant-meta', id: `assistant-meta:${row.id}`, at: row.at, text: row.text, stopped: row.stopped });
+  });
+  if (moved.size === 0) return [...rows];
+  return rows.flatMap((row, index) => {
+    const here = row.kind === 'message' && moved.has(row.id) ? { ...row, showMeta: false, stopped: false } : row;
+    const meta = metaAfter.get(index);
+    return meta ? [here, meta] : [here];
   });
 }
 
