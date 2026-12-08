@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.47.0](https://github.com/orchard-suite/vantage/compare/v5.46.0...v5.47.0) (2026-12-08)
+
+### Features
+
+* **vantage:** add a conversation to a message ([5380868](https://github.com/orchard-suite/vantage/commit/53808682a7b88501014a17543fb1c87162782732))
+
 ## [5.46.0](https://github.com/orchard-suite/vantage/compare/v5.45.0...v5.46.0) (2026-12-08)
 
 ### Features
