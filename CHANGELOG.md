@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.60.6](https://github.com/orchard-suite/vantage/compare/v5.60.5...v5.60.6) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** my own work leaves out insight cards ([1f2392c](https://github.com/orchard-suite/vantage/commit/1f2392c7fe3bdf570c8745b84fc727365d50c7b8))
+
 ## [5.60.5](https://github.com/orchard-suite/vantage/compare/v5.60.4...v5.60.5) (2026-12-08)
 
 ### Bug Fixes
