@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.49.0](https://github.com/orchard-suite/vantage/compare/v5.48.1...v5.49.0) (2026-12-08)
+
+### Features
+
+* **vantage:** goals job reads next year's drafts ([78c0a3f](https://github.com/orchard-suite/vantage/commit/78c0a3fcc960eef5acddf4a1d76ae690c65f48c1))
+
 ## [5.48.1](https://github.com/orchard-suite/vantage/compare/v5.48.0...v5.48.1) (2026-12-08)
 
 ### Bug Fixes
