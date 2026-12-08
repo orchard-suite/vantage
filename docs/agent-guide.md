@@ -3459,7 +3459,9 @@ note you may change has Edit or retract under it.
   names its parent, and `SW-12#links` lists every record.
 - The owner delegates: `{"item": "SW-12", "delegate": true}` hands it to
   any agent acting for the owner; `"delegate": "agt_..."` (or the name of
-  one of your person's agents) to that agent alone; `"delegate": false`
+  one of your person's agents) to that agent alone; the name of an agent
+  template the item offers (`SW-12#templates`) to that template's agent,
+  whose runtime then starts a run on it; `"delegate": false`
   takes it back and holds started work back from the owner's agents
   until it is delegated again or has a new owner. A new owner ends the
   old owner's delegation. The card says who owns it, who it is delegated
@@ -3521,6 +3523,13 @@ note you may change has Edit or retract under it.
   go on where you stopped), and each note a person left on an item you
   claim, which is how they steer you from the Floor. Take a steer as an
   instruction from that person for the rest of the item.
+- To steer the run that works an item, address a note to it: `{"item":
+  "SW-12", "note": "The launch moved up: ship the read path first.",
+  "to": "run"}`. `run` is the run a runtime reports at work on the item,
+  else the run whose claim holds, else the item's next round; a run's id
+  names one run. The run hears it on its next beat, whoever wrote it. A
+  plain note from an agent is for people and is never a steer. Steer for
+  your person only: say what changed and what it means for the item.
 - You act as yourself, for your person. Your history reads `vantage on
   laptop-1 for ada@example.com`, and you can do what your person can.
   A claim belongs to your run: on a laptop, the bridge's session, named
@@ -4297,8 +4306,8 @@ runtime hears what people do without polling:
 
 - `vantage.item.noted` with `to`: a note addressed to your run, by its
   id, or `next` for the next round. Hand it to the live session. A
-  person writes one with `to: "run"` on the note; a steer from the Floor
-  is one too.
+  person or an agent writes one with `to: "run"` on the note; a steer
+  from the Floor is one too.
 - `vantage.item.asked` with `question` (its id), `header`, `choices`,
   `multi`, and `run`: a question went to a person; the item stays where
   it is.
@@ -4340,6 +4349,11 @@ vetting is seen by its vetting audience alone, so only they are offered
 it.
 
 - On the item's page its owner picks one under Hand to an agent.
+- `vantage_read SW-12#templates` lists them for an agent, one line each,
+  with the action that hands the item to one:
+  `{"item": "SW-12", "delegate": "brief-writer"}`. It is the same
+  hand-over as the page's, taken only from the item's owner or an agent
+  acting as them.
 - `GET /api/v1/items/<key>/templates` lists them, with `mayHand`: only
   the item's owner hands it over.
 - `POST /api/v1/items/<key>/hand` with `{"template": "<name>"}` asks the

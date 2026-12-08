@@ -144,10 +144,48 @@ export async function handTo(ctx: AppContext, p: Principal, ref: string, name: s
   const offer = await offerFor(ctx, p, found.item);
   if (!offer) throw new HttpError(404, 'this hub reads no catalog, so it offers no agent templates');
   if (offer.error) throw new HttpError(502, `The catalog did not answer: ${offer.error}`);
-  if (!offer.mayHand) throw new HttpError(403, `only ${found.item.key}'s owner hands it to an agent`);
+  return handOver(ctx, p, found.item, offer, name, key);
+}
+
+/** The hand-over itself, from an offer just read. */
+async function handOver(ctx: AppContext, p: Principal, item: ItemState, offer: Offer, name: string, key: string | undefined): Promise<WriteAnswer & { readonly template: string }> {
+  if (!offer.mayHand) throw new HttpError(403, `only ${item.key}'s owner hands it to an agent`);
   const template = offer.templates.find((t) => t.name === name);
-  if (!template) throw new HttpError(404, `no agent template ${name} is offered to you on ${found.item.key}; ${offer.templates.length ? `it offers ${offer.templates.map((t) => t.name).join(', ')}` : 'it offers none'}`);
-  const r = await put(ctx, p, { item: found.item.key, delegate: template.agentId }, key);
-  ctx.log.info('catalog.templates.handed', { item: found.item.key, template: template.name, agent: template.agentId, status: r.status });
+  if (!template) throw new HttpError(404, `no agent template ${name} is offered to you on ${item.key}; ${offer.templates.length ? `it offers ${offer.templates.map((t) => t.name).join(', ')}` : 'it offers none'}`);
+  const r = await put(ctx, p, { item: item.key, delegate: template.agentId }, key);
+  ctx.log.info('catalog.templates.handed', { item: item.key, template: template.name, agent: template.agentId, status: r.status });
   return { ...r, template: template.name };
+}
+
+/**
+ * Delegates an item to the agent a name means: a template offered on it,
+ * by the template's name, else an agent by its id or by its name among the
+ * person's own. So a tool call hands an item over the way the item's page
+ * does.
+ */
+export async function delegateTo(ctx: AppContext, p: Principal, ref: string, to: string, key: string | undefined): Promise<WriteAnswer> {
+  if (to.startsWith('agt_') || !catalogAsk(ctx.config)) return put(ctx, p, { item: ref, delegate: to }, key);
+  const found = await findItem(ctx, p, ref);
+  const offer = await offerFor(ctx, p, found.item);
+  if (offer?.templates.some((t) => t.name === to)) return handOver(ctx, p, found.item, offer, to, key);
+  try {
+    return await put(ctx, p, { item: found.item.key, delegate: to }, key);
+  } catch (err) {
+    if (err instanceof HttpError && err.status === 400) throw new HttpError(offer?.error ? 502 : 400, `${err.message}. ${offer?.error ? `The catalog did not answer for its agent templates: ${offer.error}` : `${found.item.key} offers you ${offer?.templates.length ? `the agent templates ${offer.templates.map((t) => t.name).join(', ')}` : 'no agent template'}`}`);
+    throw err;
+  }
+}
+
+/** The templates an item offers its reader, as `<KEY>#templates` reads them, with the action that hands it to one. */
+export async function templatesText(ctx: AppContext, p: Principal, ref: string): Promise<string> {
+  const found = await findItem(ctx, p, ref);
+  const key = found.item.key;
+  const any = `{"item": "${key}", "delegate": true} hands it to any agent acting for its owner`;
+  const offer = await offerFor(ctx, p, found.item);
+  if (!offer) return `${key} agent templates: none, this hub reads no catalog\n${any}`;
+  if (offer.error) return `${key} agent templates: the catalog did not answer (${offer.error}); read again\n${any}`;
+  if (!offer.templates.length) return `${key} agent templates: none is offered to you on its kind\n${any}`;
+  const rows = offer.templates.map((t) => `  ${t.name}  ${t.title}${t.discipline ? `  ${t.discipline}` : ''}${t.model ? `  ${t.model}` : ''}${t.version !== null ? `  v${t.version}` : ''}${t.tested ? `  tests ${t.tested}` : ''}`);
+  const how = offer.mayHand ? `hand it to one: {"item": "${key}", "delegate": "<name>"}; its runtime hears of it and starts a run` : `only ${key}'s owner hands it to one`;
+  return [`${key} agent templates: ${offer.templates.length} offered to you`, ...rows, how].join('\n');
 }

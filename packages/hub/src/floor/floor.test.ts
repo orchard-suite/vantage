@@ -4,7 +4,7 @@ import { testApp } from '../testing.ts';
 import type { HttpError } from '../http.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
-import { put } from '../tracking/write.ts';
+import { note, put } from '../tracking/write.ts';
 import { claim, finish } from '../tracking/work.ts';
 import { beat, endRun } from '../tracking/liveness.ts';
 import { resumeRun, steerRun, stopRun } from './control.ts';
@@ -110,6 +110,22 @@ describe('a person stops, resumes, and steers a run, and the run hears it on its
     expect((await steerRun(t.ctx, me.principal, 'run-a', 'Keep the old reads until the cache is warm.')).line).toBe('noted on SW-2, to run run-a');
     expect(await beat(t.ctx, a, undefined)).toEqual({ back: [], taken: [], heard: [{ item: 'SW-2', by: 'author', text: 'Keep the old reads until the cache is warm.' }] });
     expect(await beat(t.ctx, a, undefined)).toEqual({ back: [], taken: [] });
+  });
+
+  test('another agent steers a run with a note to it; a plain note from an agent, and the run\'s own notes, are not steers', async () => {
+    const { t, run } = await seeded();
+    const a = run('run-a');
+    const chief = run('run-chief');
+    await beat(t.ctx, a, undefined);
+    await claim(t.ctx, a, 'SW-2', undefined, 'c1');
+    // A note to `run` reaches the run whose claim holds, though no runtime reports it at work.
+    expect((await note(t.ctx, chief, 'SW-2', 'The owner moved the launch up: ship the read path first.', 'n1', undefined, 'run')).line).toBe('noted on SW-2, to run run-a');
+    await note(t.ctx, chief, 'SW-2', 'A finding for whoever reads this later.', 'n2');
+    await note(t.ctx, a, 'SW-2', 'Where I stopped.', 'n3', undefined, 'run');
+    expect(await beat(t.ctx, a, undefined)).toEqual({ back: [], taken: [], heard: [{ item: 'SW-2', by: 'author', text: 'The owner moved the launch up: ship the read path first.' }] });
+    expect(await beat(t.ctx, a, undefined)).toEqual({ back: [], taken: [] });
+    // With no run on the item, the note waits for the next round.
+    expect((await note(t.ctx, chief, 'SW-3', 'Start from the cache key.', 'n4', undefined, 'run')).line).toBe('noted on SW-3, for the next round');
   });
 
   test('only a person acts on a run, and someone who does not write the item may not stop another person\'s run', async () => {

@@ -25,6 +25,7 @@ const action = {
   move: z.string().optional().describe('The state to move to. A refusal names the moves open to you'),
   note: z.string().optional().describe('A note; with move or measure, the note it carries'),
   from: z.string().max(2000, tooLongError('link', 'a note\'s from is at most 2000 characters')).optional().describe('With a note alone: the link to where it came from (a journal day, a page); the item shows the newest note from each place'),
+  to: z.string().max(120).optional().describe('With a note alone: run addresses it to the run that works the item now, which hears it on its next beat and takes it as a steer; or a run by its id'),
   measure: z.number().optional().describe("A goal's value now (VAN-3085), with a note that says why; only a measure sets its current. A goal whose measure reads a source takes its value from there"),
   revision: z.string().optional().describe('With move: the content revision the move is about'),
   on: z
@@ -93,7 +94,7 @@ const action = {
     .strict()
     .optional()
     .describe("A step only a person can do (VAN-3139): files it as their task under the item, which waits on it, in one act. They mark it done, with a note if they like, and the item is freed. A question asks for words; a task asks for an act"),
-  delegate: z.union([z.boolean(), z.string().min(1)]).optional().describe("The owner hands the item to agents: true for any agent acting for the owner, an agent's id or name for that one, false takes it back. Only a delegated item is in the agent queue"),
+  delegate: z.union([z.boolean(), z.string().min(1)]).optional().describe("The owner hands the item to agents: true for any agent acting for the owner, an agent's id or name for that one, the name of an agent template the item offers (<KEY>#templates) for that template's agent, false takes it back. Only a delegated item is in the agent queue"),
   accept: z.union([z.literal(true), z.array(z.string()).min(1).max(50)]).optional().describe("A proposal's owner accepts it: true for every change, or the change ids to accept; each lands as its own event naming the proposal. Never an agent; decline with move declined and a note. With a decision record as the item, its ruler accepts what waits on it (a proposed record, a revision, a move) with true, or declines it with move declined and a note; an agent only where the record's ruling policy says agents: true"),
   undo: z
     .object({

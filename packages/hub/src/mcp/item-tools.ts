@@ -15,6 +15,7 @@ import { badRequest } from '../http.ts';
 import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
 import { attachmentType } from '../sprout/contract.ts';
 import { showcase } from '../tracking/showcase.ts';
+import { delegateTo } from '../catalog/templates.ts';
 import type { ShotInput } from '../tracking/showcase-shape.ts';
 import { claim, finish, renew } from '../tracking/work.ts';
 import { ask, withdrawQuestion } from '../tracking/questions.ts';
@@ -45,6 +46,7 @@ interface Action {
   readonly move?: string | undefined;
   readonly note?: string | undefined;
   readonly from?: string | undefined;
+  readonly to?: string | undefined;
   readonly measure?: number | undefined;
   readonly revision?: string | undefined;
   readonly on?: string | undefined;
@@ -122,6 +124,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   if (a.on !== undefined && !a.move) throw badRequest('on goes with a report-done move: the day the work was done');
   if ((a.note_edit || a.note_retract) && a.note !== undefined) throw badRequest('note_edit and note_retract carry their own words: text, or reason; leave out note');
   if (a.from !== undefined && (verbs.length || a.note === undefined)) throw badRequest('from goes with a note alone: the link to where the note came from');
+  if (a.to !== undefined && (verbs.length || a.note === undefined)) throw badRequest('to goes with a note alone: run, for the run that works the item now, or a run by its id');
   if (a.handout !== undefined && !a.claim) throw badRequest("handout goes with a claim: what the run was handed, sent with its first claim");
   if (a.estimate !== undefined && !a.claim) throw badRequest('estimate goes with a claim: the minutes you told your person this sitting would take');
   const ruled = await recordRuling(ctx, p, item, verbs[0], a);
@@ -136,7 +139,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
     case 'place':
       return put(ctx, p, { item: a.item, place: a.place! }, key);
     case 'delegate':
-      return put(ctx, p, { item: a.item, delegate: a.delegate! }, key);
+      return typeof a.delegate === 'string' ? delegateTo(ctx, p, a.item, a.delegate, key) : put(ctx, p, { item: a.item, delegate: a.delegate! }, key);
     case 'watch':
       return watch(ctx, p, a.item, a.watch!, key);
     case 'snooze':
@@ -198,7 +201,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
     }
   }
   if (a.note === undefined) throw badRequest('an action names what to do: move, hold, release, watch, place, measure, note, attach, link, or unlink');
-  return note(ctx, p, a.item, a.note, key, a.from);
+  return note(ctx, p, a.item, a.note, key, a.from, a.to);
 }
 
 /** An answer with each thing it names linked once, as the reader may open it (VAN-0005). */

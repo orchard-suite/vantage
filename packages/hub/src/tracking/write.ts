@@ -561,7 +561,9 @@ export async function note(ctx: AppContext, p: Principal, ref: string, text: str
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   if (to !== undefined && !/^[\w:.-]{1,120}$/.test(to)) throw badRequest('to is run, for the run working the item or its next round, or a run by its id');
   return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
-    const run = to === 'run' ? (working(before!.live) ? before!.live.run : NEXT_ROUND) : to;
+    // The run a note to `run` reaches: the one a runtime reports at work, else the one whose claim holds, else the next round.
+    const held = before!.claim && Date.parse(before!.claim.until) > Date.now() ? before!.claim.run : undefined;
+    const run = to === 'run' ? (working(before!.live) ? before!.live.run : (held ?? NEXT_ROUND)) : to;
     const said = run === undefined ? '' : run === NEXT_ROUND ? ', for the next round' : `, to run ${run}`;
     return { events: [{ id: before!.id, data: { type: 'noted', text: t, ...(from ? { from } : {}), ...(run ? { to: run } : {}) } }], line: `noted on ${before!.key}${said}${from ? `, from ${from}` : ''}`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
   });
