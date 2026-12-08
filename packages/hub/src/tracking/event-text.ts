@@ -7,6 +7,7 @@ import type { EventData, LinkRel, ReleaseHow, RunAct, RunOutcome } from './state
 import { NEXT_ROUND } from './state.ts';
 import type { Grade } from './grade.ts';
 import { clockOf } from '../day.ts';
+import { plainText } from '../decisions/lead.ts';
 import { evidenceText } from './criteria.ts';
 import { wasRenewed, type Renewals } from './renewals.ts';
 import { tookText } from './took.ts';
@@ -116,7 +117,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'linked':
       return `linked ${relWords(d.rel)}`;
     case 'asked':
-      return `asked: ${line(d.text)}${d.choices ? ` (${d.choices.map((c) => c.label).join(' / ')})` : d.options ? ` (${d.options.join(' / ')})` : ''}`;
+      return `asked: ${plainText(line(d.text))}${d.choices ? ` (${d.choices.map((c) => c.label).join(' / ')})` : d.options ? ` (${d.options.join(' / ')})` : ''}`;
     case 'answered':
       {
       const picked = d.answer ?? d.picks?.join(', ');
