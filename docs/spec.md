@@ -3541,7 +3541,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   zoom, counted over what the reader may open, to those who may read
   numbers about people (VAN-3094); the catalog carries it as
   `vantage_person`. It is a fact to read, never an item. A finding is filed in the insight kind
-  nearest its scope and its owner is told. It ends acted on once an item
+  nearest its scope, else the organization's first, and its owner is told.
+  The owner's `@me` and Desk fold open cards by workspace and detector,
+  one line or row each with its count and first card, read past a work
+  wait's scan, so a detector's first run never buries a question. It ends acted on once an item
   links `came-from` it or it links `became` to an item or a record (the
   hub links the other end), or dismissed with a note; the same facts
   never raise it again. A detector of how things are set up (a steward

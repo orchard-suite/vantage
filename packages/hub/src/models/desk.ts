@@ -133,7 +133,7 @@ async function buildOne(ctx: AppContext, userId: string, started: string): Promi
   const floor = await ctx.db.query<{ n: number }>('select count(distinct claim_run)::int as n from items where org_id = $1 and claim_user = $2 and claim_agent is not null and claim_until > now()', [p.orgId, p.userId]);
   const lists = [mine.owned, mine.running, mine.stopped, mine.waiting, mine.watched, mine.due].flatMap((l) => l.rows.map((r) => r.key));
   const weighed = [...(parts.weights?.values() ?? [])].flatMap((w) => [...w.freed.map((f) => f.key), ...(w.milestone ? [w.milestone.key] : [])]);
-  const reads = [...new Set([...lists, ...mine.waiting.stale.map((g) => g.first.key), ...parts.orphan.map((r) => r.key), ...parts.unproven.map((r) => r.key), ...parts.freed.map((r) => r.key), ...weighed])];
+  const reads = [...new Set([...lists, ...mine.waiting.insights.map((g) => g.first.key), ...parts.orphan.map((r) => r.key), ...parts.unproven.map((r) => r.key), ...parts.freed.map((r) => r.key), ...weighed])];
   const until = untilOf(parts.mentions.map((m) => m.createdAt.getTime()), Date.now());
   await ctx.db.query(
     `insert into desk_rows (user_id, org_id, desk, open_work, count, floor, reads, position, until, marks, built_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::timestamptz)

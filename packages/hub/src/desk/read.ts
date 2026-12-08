@@ -96,7 +96,7 @@ export async function deskParts(ctx: AppContext, p: Principal, opts: { readonly 
     waitingGates(ctx, p),
   ]);
   const asking = m.waiting.rows.filter((r) => (m.waiting.why[r.key] ?? []).includes('answer its question'));
-  const keys = [...new Set([...m.waiting.rows, ...orphan.rows, ...unproven.rows, ...freed.rows, ...m.stopped.rows, ...m.due.rows, ...m.waiting.stale.map((g) => g.first)].map((r) => r.key))];
+  const keys = [...new Set([...m.waiting.rows, ...orphan.rows, ...unproven.rows, ...freed.rows, ...m.stopped.rows, ...m.due.rows, ...m.waiting.insights.map((g) => g.first)].map((r) => r.key))];
   const [weights, questions] = await Promise.all([weighRows(ctx, p, keys, m.waiting.records.rows.map((r) => r.id)), questionsOf(ctx, p, asking)]);
   return { parts: { proposals, insights, tasks, mentions, orphan: orphan.rows, unproven: unproven.rows, freed: freed.rows, weights, questions, gates }, mine: m };
 }

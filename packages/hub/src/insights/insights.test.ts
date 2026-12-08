@@ -5,7 +5,9 @@ import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { findItem } from '../tracking/access.ts';
-import { link, move, put } from '../tracking/write.ts';
+import { hold, link, move, put } from '../tracking/write.ts';
+import { ask } from '../tracking/questions.ts';
+import { mine } from '../tracking/mine.ts';
 import { grantStanding } from '../tracking/standing-write.ts';
 import { bodyOf } from '../tracking/read.ts';
 import type { Detector, Finding } from './detector.ts';
@@ -23,13 +25,14 @@ const nextYear = `${new Date().getUTCFullYear() + 1}-06-30`;
 async function seeded() {
   const t = await testApp();
   const ada = await t.bearer('ada');
-  await t.bearer('bob');
+  const bob = await t.bearer('bob');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   for (const yaml of KINDS) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
   await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [{ id: 'payments', name: 'Payments', kind: 'team', steward: 'ada@example.com', facets: [], profile: {}, topics: {} }]);
   await setWorkspaceScope(t.ctx.db, ada.principal.orgId, wsId, 'payments');
-  return { t, ada, a: ada.principal };
+  await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ('g1', $1, $2, 'user', $3, 'author')", [ada.principal.orgId, wsId, bob.principal.userId]);
+  return { t, ada, bob, a: ada.principal };
 }
 
 /** A detector whose finding is whatever the test says now. */
@@ -129,5 +132,18 @@ describe('insights', () => {
     const note = (await t.ctx.db.query<{ note: string }>("select e.data ->> 'note' as note from item_events e join items i on i.id = e.item_id where i.key = 'INS-1' and e.type = 'moved'"))[0]!.note;
     expect(note).toContain('VAN-3088');
     expect((await openInsights(t.ctx, a, 'payments')).total).toBe(0);
+  });
+  test("a detector's first run folds into one group on my desk, and never crowds out a question that waits on me", async () => {
+    const { t, bob, a } = await seeded();
+    await put(t.ctx, bob.principal, { kind: 'SW', title: 'Bob asks ada', owner: 'ada@example.com' }, 'p1');
+    await hold(t.ctx, bob.principal, 'SW-1', 'me', 'h1');
+    await move(t.ctx, bob.principal, 'SW-1', { to: 'doing' }, 'm1');
+    await ask(t.ctx, bob.principal, 'SW-1', 'Which cache?', 'q1');
+    // More cards than the wait scan reads, all changed after the question.
+    const many = Array.from({ length: 230 }, (_, i) => ({ ...finding({ n: i }), subject: `SW-${i + 2}`, title: `SW-${i + 2} looks stuck` }));
+    expect((await runDetectors(t.ctx, a.orgId, 'event', [fixed(() => many)])).raised).toHaveLength(230);
+    const m = await mine(t.ctx, a);
+    expect(m.waiting.rows.map((r) => r.key)).toEqual(['SW-1']);
+    expect(m.waiting.insights.map((g) => [g.detector, g.total, g.first.key])).toEqual([['test-detector', 230, 'INS-1']]);
   });
 });
