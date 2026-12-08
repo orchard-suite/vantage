@@ -13,7 +13,7 @@ import type { Principal } from '../auth/principal.ts';
 import { realUserId } from '../auth/principal.ts';
 import { eventOf, keyed, runKeys } from '../models/event-keys.ts';
 import type { EventData } from '../tracking/state.ts';
-import { undoRun } from '../tracking/undo.ts';
+import { planLines, undoPlan, undoRun } from '../tracking/undo.ts';
 import { deskRun, undoAct, type Act, type DeskRun } from './acts.ts';
 
 export type ThingKind = 'note' | 'measure' | 'move' | 'file' | 'filed' | 'page' | 'report';
@@ -137,13 +137,22 @@ export async function lookAt(ctx: AppContext, p: Principal, run: string): Promis
   await ctx.db.query('insert into delivery_looks (user_id, run, at) values ($1, $2, now()) on conflict (user_id, run) do update set at = excluded.at', [realUserId(p), run]);
 }
 
-/** What undoing a whole delivery takes back, in lines, before it does. */
-export async function undoPreview(ctx: AppContext, p: Principal, run: string): Promise<string[]> {
+/** What undoing a whole delivery would take back, in lines, and whether anything would go back at all. */
+export interface UndoPreview {
+  readonly lines: readonly string[];
+  readonly undoable: boolean;
+}
+
+/** What undoing a whole delivery takes back, before it does. A run that only wrote notes and pages has nothing to take back, and says so. */
+export async function undoPreview(ctx: AppContext, p: Principal, run: string): Promise<UndoPreview> {
   const r = await deskRun(ctx, p, run);
   // A run that never reached the hub changed no item; only its moves go back.
-  const items = r.open ? [(await undoRun(ctx, p, run, { preview: true }, undefined)).line] : [];
+  const plan = r.open ? await undoPlan(ctx, p, run) : undefined;
+  const changes = plan?.changes.filter((c) => c.reverse).length ?? 0;
+  const items = plan ? planLines(run, plan.changes, plan.more, false).slice(changes ? 0 : 1) : [];
   const moves = r.moves.filter((a) => a.open && a.kind === 'moved' && a.undo).map((a) => `would put back: ${a.title}`);
-  return [...items, ...moves];
+  const undoable = changes + moves.length > 0;
+  return { lines: [...items, ...moves, ...(undoable ? [] : ['Nothing in this run can be undone: what it wrote and made stays.'])], undoable };
 }
 
 /**

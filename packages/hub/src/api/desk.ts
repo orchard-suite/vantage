@@ -43,8 +43,8 @@ export function deskActRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json({ state: 'seen' });
   });
 
-  reg.add({ method: 'get', path: '/desk/deliveries/:run/undo', summary: "What undoing a whole job run would take back, before it does (VAN-5040)", tag: 'jobs', params: ['run'], auth: 'viewer', responses: { '200': 'the lines it would undo', '404': 'not your run' } });
-  app.get('/desk/deliveries/:run/undo', async (c) => c.json({ lines: await undoPreview(ctx, principal(c), c.req.param('run')) }));
+  reg.add({ method: 'get', path: '/desk/deliveries/:run/undo', summary: "What undoing a whole job run would take back, before it does (VAN-5040)", tag: 'jobs', params: ['run'], auth: 'viewer', responses: { '200': 'the lines it would undo, and whether anything would go back', '404': 'not your run' } });
+  app.get('/desk/deliveries/:run/undo', async (c) => c.json(await undoPreview(ctx, principal(c), c.req.param('run'))));
 
   reg.add({ method: 'post', path: '/desk/deliveries/:run/undo', summary: "Undo a whole job run as your own act: every change it made on items, and each move that can go back (VAN-5040, VAN-5019)", tag: 'jobs', params: ['run'], auth: 'viewer', responses: { '200': 'what it undid', '403': 'not yours to undo', '404': 'not your run' } });
   app.post('/desk/deliveries/:run/undo', async (c) => {

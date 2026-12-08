@@ -79,6 +79,12 @@ describe("a job's delivery", () => {
     expect((await t.json('/api/v1/desk/deliveries/run-1/undo', { headers: ada.headers })).status).toBe(404);
     const plan = await t.json('/api/v1/desk/deliveries/run-1/undo', { headers: bob.headers });
     expect(String((plan.body['lines'] as string[])[0])).toContain('would undo 1 change');
+    expect(plan.body['undoable']).toBe(true);
+    // A run that only wrote notes has nothing to take back, and says so.
+    await fire('run-2');
+    await note(t.ctx, job('run-2'), 'HW-2', 'Only a note.', 'n2');
+    const talk = await t.json('/api/v1/desk/deliveries/run-2/undo', { headers: bob.headers });
+    expect(talk.body).toEqual({ lines: ['Nothing in this run can be undone: what it wrote and made stays.'], undoable: false });
     const hw1 = async () => stateById(t.ctx.db, (await t.ctx.db.query<{ id: string }>("select id from items where key = 'HW-1'"))[0]!.id);
     expect((await hw1())!.labels['due']).toBe('2027-01-15');
     const done = await t.json('/api/v1/desk/deliveries/run-1/undo', { method: 'POST', headers: { ...bob.headers, 'idempotency-key': 'u1' } });
