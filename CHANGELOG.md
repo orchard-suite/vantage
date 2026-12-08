@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.50.0](https://github.com/orchard-suite/vantage/compare/v5.49.0...v5.50.0) (2026-12-08)
+
+### Features
+
+* **vantage:** the desk shows what each job made ([15eab3f](https://github.com/orchard-suite/vantage/commit/15eab3feb41c41a15919f3edcca432dc06e2d966))
+
 ## [5.49.0](https://github.com/orchard-suite/vantage/compare/v5.48.1...v5.49.0) (2026-12-08)
 
 ### Features
