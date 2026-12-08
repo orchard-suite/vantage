@@ -23,6 +23,7 @@ import { runsWaitedOn, runText } from '../catalog/runs.ts';
 import { JOB_WORDS } from '../jobs/triage.ts';
 import { levelOf, stepsIn } from './steps.ts';
 import { anyCovering } from './standing.ts';
+import { ownerKey, ownerLabels } from './owner.ts';
 
 /** What the turn is read from: the item, its kind, and what its card already says of it. */
 export interface TurnInput {
@@ -43,11 +44,12 @@ async function waitingOn(ctx: AppContext, item: ItemState): Promise<string[]> {
   return rows.map((r) => r.key);
 }
 
-/** Who answers the question its state waits on: the roles that move it on, as people where the card names them. */
-function answerer(t: TurnInput): string {
-  const roles = new Set(t.def.moves.filter((m) => m.from === t.item.state).flatMap((m) => m.who ?? []));
-  const named = [...(roles.has('asker') && t.asker ? [t.asker] : []), ...(roles.has('owner') && t.owner ? [t.owner] : [])];
-  return named.length ? [...new Set(named)].join(' or ') : `whoever may move it on from ${t.item.state}`;
+/** Whom its open questions ask, by name (VAN-3137). */
+async function answerer(ctx: AppContext, item: ItemState): Promise<string> {
+  const to = item.questions.flatMap((q) => q.to);
+  const labels = await ownerLabels(ctx.dbRead, to);
+  const names = [...new Set(to.map((o) => labels.get(ownerKey(o)) ?? 'its person'))];
+  return names.length ? names.join(' or ') : 'its person';
 }
 
 const lineList = (lines: readonly Criterion[]): string => lines.map((c) => `#${c.n}`).join(', ');
@@ -119,11 +121,11 @@ async function planTurn(ctx: AppContext, t: TurnInput, owner: string): Promise<T
   return { whose: 'owner', text: `${owner}, or their agent in a session they start, to approve its plan: no standing delegation lets an agent approve it alone`, person: { as: 'owner' } };
 }
 
-/** The item's next turn; none for an item done, or parked other than on a question. */
+/** The item's next turn; none for an item done, or parked with no question open. */
 export async function turnOf(ctx: AppContext, t: TurnInput): Promise<Turn | undefined> {
   const { item } = t;
-  // A question parks an item and waits on a person, even while its worker still holds it.
-  if (item.class !== 'done' && t.def.states.find((st) => st.id === item.state)?.waits) return { whose: 'person', text: `${answerer(t)}, to answer its question`, person: { as: 'answerer' } };
+  // An open question waits on the person it asks, in any state, even while its worker still holds it (VAN-3137).
+  if (item.class !== 'done' && item.questions.length) return { whose: 'person', text: `${await answerer(ctx, item)}, to answer its question`, person: { as: 'answerer' } };
   if (item.class === 'done' || item.class === 'parked') return undefined;
   // Work handed in for approval waits on the approver the same way.
   const approvals = approvalsOut(t);

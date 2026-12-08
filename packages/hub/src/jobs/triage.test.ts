@@ -36,7 +36,7 @@ describe('the triage agent', () => {
     const c = await s.card('REQ-1');
     expect(c.moves.join('; ')).not.toContain('triage');
     expect(c.moves.join('; ')).toContain('accept → accepted');
-    expect((await s.waits())['REQ-1']).toEqual(['accept', 'ask', 'duplicate', 'decline']);
+    expect((await s.waits())['REQ-1']).toEqual(['accept', 'duplicate', 'decline']);
     const refused = await s.bob('POST', '/items/REQ-1/move', { to: 'triaging' });
     expect(refused.status).toBe(409);
     expect(refused.body['error']).toContain('VAN-3134');
@@ -71,6 +71,26 @@ describe('the triage agent', () => {
     const moved = await agent('POST', '/items/REQ-1/move', { to: 'triaged', note: 'One feed, read once a day; prices are the payments team\'s.' });
     expect(moved.status).toBe(200);
     expect(await s.card('REQ-1')).toMatchObject({ state: 'triaged', labels: { size: 'small' } });
+  });
+
+  test('the agent asks its asker and stops; the answer sends the request to it again, still in triaging (VAN-3137)', async () => {
+    const s = await shop();
+    const triage = await installJob(s.t.ctx, s.ada.principal, { workspace: 'shop-floor', template: 'triage', trigger: { on: 'triage' } });
+    await switchInstall(s.t.ctx, s.ada.principal, triage.id, true);
+    await jobPass(s.t.ctx, s.org);
+    await s.bob('PUT', '/items', { kind: 'REQ', title: 'A price feed for the shop', owner: 'me' });
+    await s.bob('POST', '/items/REQ-1/move', { to: 'triaging' });
+    expect((await jobPass(s.t.ctx, s.org)).checks).toBe(1);
+    await s.t.ctx.db.query("delete from jobs where kind = 'job-check'");
+    const agent = await agentOf(s, triage.id);
+    const asked = await agent('POST', '/items/REQ-1/move', { ask: '**Which prices does the feed carry?** Sale prices, or the list price too.' });
+    expect(asked.body['line']).toBe('REQ-1 asks a person; it stays in triaging and waits on their answer');
+    // It waits on its asker now, and the pass sends the agent nothing.
+    expect((await s.waits())['REQ-1']).toEqual(['answer its question']);
+    expect((await jobPass(s.t.ctx, s.org)).checks).toBe(0);
+    expect((await s.bob('POST', '/items/REQ-1/answer', { text: 'Both.' })).status).toBe(200);
+    expect((await s.card('REQ-1')).state).toBe('triaging');
+    expect((await jobPass(s.t.ctx, s.org)).checks).toBe(1);
   });
 
   test('a request filed after the install queues the pass, and the first pass sends it', async () => {

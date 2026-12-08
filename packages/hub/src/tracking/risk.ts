@@ -86,10 +86,8 @@ export async function openRisks(ctx: AppContext, p: Principal, scope: string, li
   };
 }
 
-/** A scope's requests nobody triaged yet (new, or waiting on the asker), the oldest first. */
+/** A scope's requests nobody triaged yet, the oldest first; one with a question open on its asker stays where it was (VAN-3137). */
 export async function untriagedRequests(ctx: AppContext, p: Principal, scope: string, limit = 20): Promise<{ rows: RequestRow[]; total: number }> {
-  // A request that waits on its asker is parked, beside one declined or a duplicate; only the waiting one is untriaged.
-  const untriaged = "exists (select 1 from jsonb_array_elements(k.definition -> 'states') st where st ->> 'id' = i.state and (i.class = 'not-started' or coalesce((st ->> 'waits')::boolean, false)))";
-  const r = await inScope<{ key: string; title: string; state: string; created_at: Date }>(ctx, p, 'request', scope, ['not-started', 'parked'], 'i.created_at, i.key', 'i.key, i.title, i.state, i.created_at', limit, untriaged);
+  const r = await inScope<{ key: string; title: string; state: string; created_at: Date }>(ctx, p, 'request', scope, ['not-started'], 'i.created_at, i.key', 'i.key, i.title, i.state, i.created_at', limit);
   return { total: r.total, rows: r.rows.map((x) => ({ key: x.key, title: x.title, state: x.state, asked: new Date(x.created_at).toISOString().slice(0, 10) })) };
 }

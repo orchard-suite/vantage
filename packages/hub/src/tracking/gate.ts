@@ -364,13 +364,14 @@ export function passes(def: KindDef, move: LifecycleMove): boolean {
   return !!move.independent || move.step === 'check' || (classOf(def, move.to) === 'done' && !(move.who ?? []).includes('proof'));
 }
 
-/** Who an item names: its asker, its owner, the person whose agent it is delegated to, its holders, and the people and teams a role on a move out of its state resolves to. */
+/** Who an item names: its asker, its owner, the person whose agent it is delegated to, its holders, the people and teams an open question asks (VAN-3137), and the people and teams a role on a move out of its state resolves to. */
 export function namedBy(def: KindDef, item: ItemState, members: Members): Named[] {
   const out: Named[] = [];
   if (item.askerId) out.push({ kind: 'user', id: item.askerId, why: 'asker' });
   if (item.owner) out.push({ kind: item.owner.kind, id: item.owner.id, why: 'owner' });
   if (item.delegate?.userId) out.push({ kind: 'user', id: item.delegate.userId, why: 'delegate' });
   for (const h of item.holders) out.push({ kind: 'user', id: h, why: 'holder' });
+  for (const q of item.questions) for (const o of q.to) out.push({ kind: o.kind, id: o.id, why: 'asked' });
   for (const m of def.moves.filter((x) => x.from === item.state)) {
     for (const role of (m.who ?? []).filter((w) => !BUILT_IN_ROLES.includes(w))) {
       const r = members.get(role);
@@ -467,7 +468,6 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
       // A step's move: its level already said who makes it, at the gate (VAN-3135).
       if (move?.step) return ['work'];
       if ((move && peopleOnly(move, before?.labels ?? {})) || move?.approval) return ['people'];
-      if (stateOf(def, d.to)?.waits) return ['ask'];
       // Sorting what arrived in an inbox, short of starting it, is triage (VAN-3071).
       if (!own && isInbox(def, d.from) && d.class !== 'in-progress' && d.class !== 'done') return ['triage'];
       // Accepting a request makes it work in a roadmap, which is filing.
@@ -484,6 +484,10 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
     case 'measured':
     case 'attested':
       return [own ?? 'status'];
+    case 'asked':
+      return ['ask'];
+    case 'answered':
+      return ['people'];
     case 'placed':
       return ['order'];
     case 'delegated':

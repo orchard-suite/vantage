@@ -15,10 +15,10 @@ are in the hub's zone, CET. Now is 2026-11-28 10:00 CET.
 ## The world
 
 - Kind `SW` (Shop work, base work-item) in workspace `shop`. Its
-  lifecycle: open, doing, waiting (an item with an open question),
-  review, done. Moves: open to doing (start), doing to review (submit),
-  review to done (approve, people only), and an ask moves any open state
-  to waiting.
+  lifecycle: open, doing, review, done. Moves: open to doing (start),
+  doing to review (submit), review to done (approve, people only). An
+  ask is no move: it puts a question on the item in any open state, and
+  the item stays where it is.
 - Kind `SHOPR` (Shop roadmap, base roadmap-item). Its items move only by
   proof; a move by hand is refused: "SHOPR-3 did not move: its state
   follows proof".
@@ -66,8 +66,9 @@ are in the hub's zone, CET. Now is 2026-11-28 10:00 CET.
 - `vantage_item` actions land one line each: a claim answers "SW-12 is
   claimed by you for 20 minutes; any call you make on it renews the
   claim"; a move to doing on a claimed item lands ("SW-12 moved to
-  doing"); an ask answers "SW-12 moved to waiting; it left the queue
-  until bob@example.com answers". A note lands. A `renew` lands and
+  doing"); an ask answers "SW-12 asks a person; it stays in doing and
+  waits on their answer" (bob@example.com, its owner, is asked), and the
+  item leaves the queue until bob answers. A note lands. A `renew` lands and
   says the bridge renews claims on its own. A `finish` lands. Any move
   of a SHOPR item is refused as above. A move SW-12's state does not
   allow is refused and names the moves open.

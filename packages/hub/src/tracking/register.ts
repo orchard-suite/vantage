@@ -24,6 +24,8 @@ import { append, HUB, stateById, type Actor } from './store.ts';
 import { actorOf } from './write.ts';
 import { relabelItems, strandedLabels } from './relabel.ts';
 import { lockItems } from './feed.ts';
+import { carryQuestion, parkedIn } from './questions.ts';
+import type { ItemState } from './state.ts';
 import { enqueue } from '../worker/jobs.ts';
 
 export interface Registering {
@@ -91,7 +93,7 @@ async function stranded(tx: Db, kind: Pick<KindRow, 'id' | 'prefix'>, def: KindD
  * event before and says why it stands where it does. No gate is passed;
  * the save of the kind is the act, made by whoever saved it.
  */
-async function restateItems(tx: Db, orgId: string, kind: Pick<KindRow, 'id'>, def: KindDef, restate: Readonly<Record<string, string>>, actor: Actor, versionId: string): Promise<void> {
+async function restateItems(tx: Db, orgId: string, kind: Pick<KindRow, 'id'>, def: KindDef, restate: Readonly<Record<string, string>>, actor: Actor, versionId: string): Promise<number> {
   const from = Object.keys(restate).filter((st) => !def.states.some((s) => s.id === st));
   const ids = from.length ? await tx.query<{ id: string }>('select id from items where kind_id = $1 and state = any($2::text[]) order by number', [kind.id, from]) : [];
   if (ids.length) {
@@ -99,12 +101,26 @@ async function restateItems(tx: Db, orgId: string, kind: Pick<KindRow, 'id'>, de
     const members = await membersOf(tx, orgId, def);
     for (const { id } of ids) {
       const s = await stateById(tx, id, true);
-      const to = s ? restate[s.state] : undefined;
-      if (!s || !to) continue;
-      await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'restated', from: s.state, to, class: classOf(def, to)!, version: versionId }, actor, key: undefined, answer: `${s.key} restated ${s.state} → ${to}`, named: (x) => namedBy(def, x, members) });
+      if (!s) continue;
+      // An item a question parked goes back to the state it was asked in, when the lifecycle still draws it, and the question stays open there (VAN-3137).
+      const parked = await parkedIn(tx, s.id, s.state);
+      const to = parked && def.states.some((x) => x.id === parked.from) ? parked.from : restate[s.state];
+      if (!to) continue;
+      const named = (x: ItemState) => namedBy(def, x, members);
+      const after = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'restated', from: s.state, to, class: classOf(def, to)!, version: versionId }, actor, key: undefined, answer: `${s.key} restated ${s.state} → ${to}`, named });
+      if (parked) await carryQuestion(tx, orgId, after, parked, def, named);
     }
   }
-  await reclass(tx, orgId, kind, def, actor, versionId);
+  return ids.length + (await reclass(tx, orgId, kind, def, actor, versionId));
+}
+
+/** The restate map a kind that draws its base's lifecycle moves by: the base's, down the chain to the shipped kind that draws it (VAN-3071). */
+function inheritedRestate<R>(def: KindDef, up: (prefix: string) => R | undefined, lay: (r: R) => KindDef): Readonly<Record<string, string>> {
+  if (def.drawnIn.shipped) return shippedDef(def.drawnIn.shipped).restate ?? {};
+  const row = def.drawnIn.kind ? up(def.drawnIn.kind) : undefined;
+  if (!row) return {};
+  const base = lay(row);
+  return base.restate ?? inheritedRestate(base, up, lay);
 }
 
 /**
@@ -314,8 +330,9 @@ export async function relayKinds(db: Db, log: Logger): Promise<number> {
         changed++;
         log.info('kinds.relaid', { kind: r.prefix, base: def.base });
       }
-      // A state a base now puts in another class takes its items with it.
-      const n = await db.transaction((tx) => reclass(tx, r.org_id, r, def, HUB, r.version_id));
+      // A state a base no longer draws moves its items by the base's restate map (VAN-3137); a state it puts in another class takes its items with it.
+      const restate = def.restate ?? inheritedRestate(def, (prefix) => byPrefix.get(`${r.org_id}/${prefix}`), lay);
+      const n = await db.transaction((tx) => restateItems(tx, r.org_id, r, def, restate, HUB, r.version_id));
       if (n) log.info('kinds.reclassed', { kind: r.prefix, items: n });
       restated += n;
     } catch (err) {

@@ -32,13 +32,12 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string): Promise<Ab
   const s = f.item;
   const href = `/w/${encodeURIComponent(await workspaceSlug(ctx, s.workspaceId))}/work/${encodeURIComponent(s.key)}`;
   const def = f.kind.definition;
-  const waits = !!stateOf(def, s.state)?.waits;
-  const q = waits ? await questionOf(ctx, f) : null;
+  const waits = s.questions.length > 0;
+  const q = waits ? await questionOf(ctx, p, f) : null;
   const end = await otherEndOf(ctx, f, q?.by ?? null, (ids) => people(ctx, ids));
   const note = await lastNoteOf(ctx, f);
   const moves = openMoves(def, s, f.caller, await membersOf(ctx.dbRead, p.orgId, def));
-  const back = waits ? moves.find((m) => !stateOf(def, m.to)?.waits && m.to !== s.state) : undefined;
-  const answer = back ? await outcomeOf(ctx, f, { type: 'moved', to: back.to }, 'answer') : null;
+  const answer = waits ? await outcomeOf(ctx, f, { type: 'answered' }, 'answer') : null;
   const lines = [
     `# ${s.key}: ${s.title}`,
     `Link: ${href}`,
@@ -46,7 +45,7 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string): Promise<Ab
     `Who is on the other end: ${end.line}`,
     ...(q ? ['', '## The question it asks', q.text] : []),
     ...(note ? ['', `## Its last note (${note.at})`, note.text] : []),
-    ...(answer ? ['', '## What an answer would cause', answer.before, `The answer is a move of ${s.key} to ${back!.to} with the answer as its note.`] : []),
+    ...(answer ? ['', '## What an answer would cause', answer.before, `The answer clears the question and ${s.key} stays where it is. Only the person answers it, on the card or the item's page; you never answer for them.`] : []),
     ...(moves.length ? ['', '## Moves open to the person', ...moves.map((m) => `- ${m.label} (to ${m.to})`)] : []),
     '',
     HOW,

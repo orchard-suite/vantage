@@ -11,7 +11,8 @@ import { createAgent } from '../auth/agents.ts';
 import { get } from './read.ts';
 import { queue } from './queue.ts';
 import { hold, move, note, put } from './write.ts';
-import { ask, claim, finish, renew } from './work.ts';
+import { claim, finish, renew } from './work.ts';
+import { answerQuestion, ask } from './questions.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -155,13 +156,14 @@ describe('agents on items', () => {
     expect(next?.handoff).toBe('The cache warms on deploy; check the miss rate.');
   });
 
-  test('a question makes the item wait for a person, out of the queue, until the answer moves it on', async () => {
+  test('a question keeps the item where it is and waits on a person, out of the queue, until the answer clears it', async () => {
     const { t, me, other } = await seeded();
     await claim(t.ctx, other.principal, 'SW-2', undefined, 'c1');
     await move(t.ctx, other.principal, 'SW-2', { to: 'doing' }, 'm1');
-    expect((await ask(t.ctx, other.principal, 'SW-2', 'Which region holds the cache?', 'a1')).line).toBe('SW-2 waits in waiting for an answer');
+    expect((await ask(t.ctx, other.principal, 'SW-2', 'Which region holds the cache?', 'a1')).line).toBe('SW-2 asks a person; it stays in doing and waits on their answer');
     expect((await queue(t.ctx, me.principal)).cards.map((c) => c.key)).not.toContain('SW-2');
-    await move(t.ctx, me.principal, 'SW-2', { to: 'doing', note: 'Central US.' }, 'm2');
+    expect((await queue(t.ctx, other.principal)).cards.map((c) => c.key)).not.toContain('SW-2');
+    expect((await answerQuestion(t.ctx, me.principal, 'SW-2', { text: 'Central US.' }, 'a2')).line).toBe('SW-2 answered; it stays in doing');
     // Answered, it is back with the run that asked, which still holds its claim.
     expect((await queue(t.ctx, other.principal)).cards.map((c) => c.key)).toContain('SW-2');
     expect((await queue(t.ctx, me.principal)).cards.map((c) => c.key)).not.toContain('SW-2');

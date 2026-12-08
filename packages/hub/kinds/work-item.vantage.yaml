@@ -8,6 +8,8 @@ kind:
     - { name: due, type: date, title: Due }
     - { name: size, type: choice, title: Size, choices: [small, medium, large] }
   lifecycle: lifecycle
+  # A question is a fact on the item, never a state (VAN-3137): an item that waited here goes back to the state it was asked in (Doing when that is gone), its question still open.
+  restate: { waiting: doing }
 views:
   - id: lifecycle
     kind: lifecycle
@@ -18,7 +20,6 @@ views:
       - { id: open, text: Open, class: not-started }
       - { id: doing, text: Doing, class: in-progress, description: 'Someone is on it now. When nobody holds it, it goes back to Open and keeps its progress (VAN-3136)' }
       - { id: review, text: In review, class: in-progress }
-      - { id: waiting, text: Waiting on a person, class: parked, waits: true, description: A question is asked on the item and it waits for an answer }
       - { id: done, text: Done, class: done }
       - { id: dropped, text: Dropped, class: parked }
     moves:
@@ -29,7 +30,5 @@ views:
       - { from: review, to: done, label: approve, who: [author, owner], approval: true, independent: true }
       - { from: review, to: doing, label: send back, who: [author], needs: [note] }
       - { from: doing, to: done, label: finish, who: [holder] }
-      - { from: doing, to: waiting, label: ask, who: [holder], needs: [note] }
-      - { from: waiting, to: doing, label: answer, who: [author, asker, owner], needs: [note] }
       - { from: open, to: dropped, label: drop, who: [author], needs: [note] }
       - { from: done, to: doing, label: reopen, who: [author], needs: [note] }

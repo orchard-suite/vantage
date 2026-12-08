@@ -86,7 +86,7 @@ describe('items through the doors', () => {
     expect(counts.body['counts']).toEqual({ doing: 1 });
   });
 
-  test('over HTTP the nine verbs carry the agent work: claim and renew are holds, ask is a move, finish is a release, the queue is a find, a roadmap is a put', async () => {
+  test('over HTTP the nine verbs carry the agent work: claim and renew are holds, ask is a question on a move, finish is a release, the queue is a find, a roadmap is a put', async () => {
     const { t, me } = await seeded();
     const send = (path: string, method: string, key: string, body: unknown) => t.json(path, { method, headers: { ...me.headers, 'idempotency-key': key }, body: JSON.stringify(body) });
     await send('/api/v1/items', 'PUT', 'p1', { kind: 'SW', title: 'Cache the price list', owner: 'me', delegate: true });
@@ -95,8 +95,8 @@ describe('items through the doors', () => {
     expect((await send('/api/v1/items/SW-1/hold', 'POST', 'c1', { claim: 30 })).body['line']).toBe('SW-1 is claimed by you for 30 minutes; any call you make on it renews the claim; note only what a teammate needs (guide#notes-on-an-item)');
     expect((await send('/api/v1/items/SW-1/hold', 'POST', 'c2', { renew: true })).body['line']).toBe('SW-1 is claimed by you for 20 more minutes');
     await send('/api/v1/items/SW-1/move', 'POST', 'm1', { to: 'doing' });
-    expect((await send('/api/v1/items/SW-1/move', 'POST', 'a1', { ask: 'Which region holds the cache?' })).body['line']).toBe('SW-1 waits in waiting for an answer');
-    await send('/api/v1/items/SW-1/move', 'POST', 'm2', { to: 'doing', note: 'Central US.' });
+    expect((await send('/api/v1/items/SW-1/move', 'POST', 'a1', { ask: 'Which region holds the cache?' })).body['line']).toBe('SW-1 asks a person; it stays in doing and waits on their answer');
+    expect((await send('/api/v1/items/SW-1/answer', 'POST', 'a2', { text: 'Central US.' })).body['line']).toBe('SW-1 answered; it stays in doing');
     const done = await send('/api/v1/items/SW-1/release', 'POST', 'f1', { move: 'done', run: { summary: 'Cached it.', proof: ['commit abc1234'], handoff: 'Watch the miss rate.' } });
     expect(done.body['line']).toBe('SW-1 run recorded, moved doing → done, and released');
     const roadmap = await t.app.request('/api/v1/items/roadmap?kind=SW&dryRun=true', { method: 'PUT', headers: { ...me.headers, 'content-type': 'text/markdown' }, body: '## Now\n\n- Warm the cache on deploy\n' });

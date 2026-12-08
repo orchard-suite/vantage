@@ -7,7 +7,7 @@ const titles = (w: WorkView): string[] => (w.list?.source.rows ?? []).map((r) =>
 const column = (w: WorkView, name: string) => w.list?.source.groupings.find((g) => g.id === 'state')?.groups.find((c) => c.text === name);
 
 const KIND = 'title: Shop work\nkind: { prefix: SHOP, name: Shop work, base: work-item, labels: [{ name: size, type: choice, choices: [S, M, L] }] }\nviews: []\n';
-const ALL_STATES = { columns: [{ name: 'To do', states: ['open'] }, { name: 'Working', states: ['doing', 'review'] }, { name: 'Set aside', states: ['waiting', 'dropped'] }, { name: 'Done', states: ['done'] }] };
+const ALL_STATES = { columns: [{ name: 'To do', states: ['open'] }, { name: 'Working', states: ['doing', 'review'] }, { name: 'Set aside', states: ['dropped'] }, { name: 'Done', states: ['done'] }] };
 
 async function seeded() {
   const t = await testApp();

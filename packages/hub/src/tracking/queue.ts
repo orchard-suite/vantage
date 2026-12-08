@@ -12,7 +12,7 @@ import { maybe, type Db } from '../db/db.ts';
 import { NEXT_ROUND, RUN_TEXT_MAX } from './state.ts';
 import type { KindDef } from './kinds.ts';
 import { climb, climbReach } from './climb.ts';
-import { STARTED, WAITS } from './facts.ts';
+import { ASKED, STARTED, WAITS } from './facts.ts';
 import { STALE } from './sql-rules.ts';
 import { boundAgent, coveredSql } from './standing.ts';
 import { reachOf, withinWhere } from './access.ts';
@@ -128,7 +128,7 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
   const open = `i.org_id = $1 and i.class in ('not-started', 'in-progress')${kinds} and ${within.sql} and ${inService('i.workspace_id')}
       and (i.claim_until is null or i.claim_until < now() or (i.claim_user = $3 and coalesce(i.claim_run, 'user:' || i.claim_user) = $5))
       and (i.resume_until is null or i.resume_until < now() or i.resume_agent = $2)
-      and not exists (select 1 from jsonb_array_elements(k.definition -> 'states') st where st ->> 'id' = i.state and coalesce((st ->> 'waits')::boolean, false))
+      and not ${ASKED}
       and not ${WAITS}
       and not ${STALE}
       and ((i.delegated_by is not null and ((i.delegated_agent is null and ${OWNED}) or i.delegated_agent = $2))

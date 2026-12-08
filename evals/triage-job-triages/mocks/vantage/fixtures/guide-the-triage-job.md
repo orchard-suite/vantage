@@ -28,8 +28,9 @@ It acts as its template's own agent, in its install's workspace alone.
 4. Find repeats: `vantage_find` its key words in the same kind, open
    ones first. A true repeat links `duplicates` and moves to
    `duplicate`, with a note that says why.
-5. When its words do not say what it asks for, ask the asker: move it to
-   `waiting` with the question as the note. Their answer brings it back.
+5. When its words do not say what it asks for, ask the asker
+   (`{"item": "REQ-12", "ask": "..."}`) and stop. It stays in
+   `triaging`, and their answer sends it to you again.
 6. Set its values with a `vantage_patch`, never a guess you cannot say
    why:
    - **size**: small (one sitting), medium (a few), or large (needs

@@ -9,7 +9,8 @@ import { findItem } from './access.ts';
 import { addDays } from './due.ts';
 import { rebuild } from './store.ts';
 import { hold, move, note, put, watch } from './write.ts';
-import { ask, claim } from './work.ts';
+import { claim } from './work.ts';
+import { answerQuestion, ask } from './questions.ts';
 import { duePass } from './notify-items.ts';
 import { runsPass } from './liveness.ts';
 import { get } from './read.ts';
@@ -57,7 +58,7 @@ describe('item notices', () => {
     expect(await kinds(bob)).toEqual(['assigned', 'question']);
     expect((await told(bob))[1]!.title).toBe('claude-code on laptop-1 for ada@example.com asks you on SW-1: Read through the cache');
     expect(await kinds(carol)).toEqual(['question']);
-    await move(t.ctx, bob.principal, 'SW-1', { to: 'doing', note: 'The new one.' }, 'a1');
+    await answerQuestion(t.ctx, bob.principal, 'SW-1', { text: 'The new one.' }, 'a1');
     // The agent asked for ada, and bob answered, so ada hears it; bob made the answer and hears nothing of it.
     expect(await kinds(ada)).toEqual(['answered']);
     expect((await told(ada))[0]!.body).toStartWith('The new one.');

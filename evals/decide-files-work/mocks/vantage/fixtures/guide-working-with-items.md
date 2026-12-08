@@ -12,7 +12,7 @@
   `due soon`. The card has `due: 2026-11-30, overdue`; set the date in
   `labels.due`. The Work tab marks overdue cards and rows and filters by
   Overdue and Due soon.
-- The hub works out six facts and never stores them (VAN-3071):
+- The hub works out these facts and never stores them (VAN-3071):
   `SW#backlog` (in a state not started that an approval leads to, such
   as `ready`, with no horizon and no milestone), `SW#stale` (approved,
   open, and something its approval rests on moved since, VAN-3111: an
@@ -24,7 +24,9 @@
   before its approval is not stale), `SW#quiet` (open with no event for
   the kind's `stale_days`, for a kind that sets them), and
   `SW#blocked` (open, with a waits-on link to an item not done or
-  parked, a ticket not closed, or a catalog run not ended), `SW#released` (open, in a
+  parked, a ticket not closed, or a catalog run not ended), `SW#waiting`
+  (not done, with a question open on it: it waits on the person the
+  question asks, in whatever state it stands, VAN-3137), `SW#released` (open, in a
   state proof alone never moves on, nobody holds or claims it, and a
   release carries every commit that names it: shipped, and nobody
   closed it, VAN-3129), and `SW#orphan` (released, and nothing names
@@ -40,7 +42,8 @@
   orphan, or finishing a run on it, answers with the calls that give it
   a turn. A move that closes an item answers with the items it
   freed (`frees SW-14, free to start now`), and each freed item shows on
-  its owner's Desk, with no email. The outline counts each. The query
+  its owner's Desk, with no email. The outline counts each, with what
+  it means; the facts no item has share one `none` clause. The query
   names each as `is: blocked` (and `-is: quiet`), `find` takes `fact`
   (`GET /items?fact=blocked`, and the roadmap's `fact=`), and the Work
   tab has a chip for each. Nobody sets them; move, label, or link
@@ -279,8 +282,8 @@
   named columns that together hold every state once. Read them with
   `GET /api/v1/workspaces/<ws>/boards/<KIND>`; an author of the workspace
   (also of a locked mirror) saves one with `PUT .../boards/<KIND>/views/<id>`
-  and `{"name": "Client review", "query": "state: waiting", "columns":
-  [{"name": "Waiting", "states": ["waiting"]}, ...]}`, and removes it with
+  and `{"name": "Waiting on people", "query": "is: waiting", "columns":
+  [{"name": "Working", "states": ["doing", "review"]}, ...]}`, and removes it with
   `DELETE`. A link opens a view with `bv=<id>` (`bv=all` for the whole
   board) and the reader's own items with `mine=1`. To slice items for
   yourself, use a query, not a view. A view's column may carry its own

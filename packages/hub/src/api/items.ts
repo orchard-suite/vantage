@@ -19,8 +19,9 @@ import { bodyOf, cardOf, changes, describeKind, find, get, history, kindsFor, no
 import { DUE_FILTERS, type DueFilter } from '../tracking/due.ts';
 import { FACTS, factNamed } from '../tracking/facts.ts';
 import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
-import { ask, claim, finish, renew } from '../tracking/work.ts';
-import { actOnRun, answerQuestion, reportRun, RunReportSchema } from '../tracking/live-run.ts';
+import { claim, finish, renew } from '../tracking/work.ts';
+import { answerQuestion, ask } from '../tracking/questions.ts';
+import { actOnRun, reportRun, RunReportSchema } from '../tracking/live-run.ts';
 import { RUN_ACTS } from '../tracking/state.ts';
 import { queue } from '../tracking/queue.ts';
 import { measure } from '../tracking/measure.ts';
@@ -57,7 +58,7 @@ const BodyEdit = z.object({ old: z.string().min(1), new: z.string() }).strict();
 // A place puts an item in order among its kind in its horizon; with labels.horizon in the same put it moves to another.
 const Place = z.union([z.enum(['first', 'last']), z.object({ before: z.string().min(1) }).strict(), z.object({ after: z.string().min(1) }).strict()]);
 const PutBody = z.object({ touches: z.record(z.string(), z.enum(MARKS)).optional(), kind: z.string().optional(), item: z.string().optional(), ref: z.string().min(1).max(200).optional(), title: z.string().optional(), labels: Labels.optional(), revision: z.string().min(1).max(200).optional(), body: z.string().max(200_000).optional(), edits: z.array(BodyEdit).min(1).max(50).optional(), parent: z.string().optional(), place: Place.optional(), owner: z.string().min(1).max(200).nullable().optional(), scope: z.string().min(1).max(200).nullable().optional(), delegate: z.union([z.boolean(), z.string().min(1).max(200)]).optional() }).strict();
-// ask is a move whose lifecycle picks the state that waits for a person.
+// ask is a question for a person on the item, in any state; it moves nothing (VAN-3137).
 // accept answers a proposal: every change, or the ones named, land with the move to its accepted state.
 // on is the day the work was done, attested on a report-done move (VAN-3038).
 const MoveBody = z.object({ to: z.string().optional(), note: z.string().optional(), revision: z.string().optional(), on: z.string().max(10).optional(), ask: z.string().optional(), options: z.array(z.string().max(200)).max(20).optional(), accept: z.union([z.literal(true), z.array(z.string().min(1).max(40)).min(1).max(50)]).optional() }).strict();
@@ -71,7 +72,7 @@ const NoteBody = z.object({ text: z.string(), from: z.string().max(2000).optiona
 const NoteEditBody = z.object({ text: z.string() }).strict();
 const NoteRetractBody = z.object({ reason: z.string().optional() }).strict();
 const SuggestBody = z.object({ move: z.string(), values: z.record(z.string(), z.string()).optional(), why: z.record(z.string(), z.string()).optional(), duplicate: z.string().optional(), unsure: z.string().optional() }).strict();
-const AnswerBody = z.object({ option: z.string().max(200).optional(), text: z.string().optional() }).strict();
+const AnswerBody = z.object({ option: z.string().max(200).optional(), text: z.string().optional(), question: z.string().max(64).optional() }).strict();
 const RunActBody = z.object({ act: z.enum(RUN_ACTS), text: z.string().optional() }).strict();
 const MeasureBody = z.object({ value: z.number(), note: z.string().optional() }).strict();
 const AttestBody = z.object({ points: z.number(), note: z.string() }).strict();
@@ -128,7 +129,7 @@ type P = ReturnType<typeof principal>;
 /** move, or its ask form. */
 function moveVerb(ctx: Ctx, p: P, ref: string, b: z.infer<typeof MoveBody>, key: string): Promise<WriteAnswer> {
   if (b.ask !== undefined) {
-    if (b.to !== undefined || b.revision !== undefined || b.on !== undefined) throw badRequest('ask moves to the state its lifecycle waits in; leave out to, revision, and on');
+    if (b.to !== undefined || b.revision !== undefined || b.on !== undefined) throw badRequest('ask moves nothing: the question is open on the item where it stands; leave out to, revision, and on');
     return ask(ctx, p, ref, b.ask, key, b.options);
   }
   if (b.options !== undefined) throw badRequest('options go with ask: the answers a question offers');
@@ -229,7 +230,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'put', path: '/items/import', summary: "put many: an import (VAN-3027). reader markdown takes a roadmap as text; a tracker reader's tickets come in batches, placed by the mapping file, items first and then their links. Matched by ref, sent twice it makes nothing twice; dryRun answers the same counts and writes nothing", tag: 'items', body: { kind: 'the kind a ticket goes to when the mapping picks no other', reader: 'markdown, youtrack, github, or jira', text: 'for markdown: the roadmap', from: 'where the tickets came from', mapping: 'the mapping file as YAML', tickets: 'a batch of tickets in the ticket shape', known: 'every ticket key the whole import brings', phase: 'items or links', dryRun: 'true answers and writes nothing' }, auth: 'author' });
   app.put('/items/import', async (c) => c.json(await runImport(ctx, principal(c), await body(c, ImportBody))));
 
-  reg.add({ method: 'post', path: '/items/:item/move', summary: 'move: change state through the lifecycle; a refusal (409) names the moves open. ask: a question for a person moves the item to the state its lifecycle waits in', tag: 'items', params: ['item'], body: { to: 'a state id', note: 'optional; some moves need one', revision: 'optional; some moves pin one', on: 'optional, YYYY-MM-DD, on a report-done move only: the day the work was done, attested and never proof', ask: 'optional, in place of to: a question for a person', options: 'optional, with ask: 2 to 8 answers a person picks one of', accept: "for a proposal: true for every change, or the change ids; to may be left out" }, auth: 'viewer', responses: { '409': 'the lifecycle refuses it; details.open lists the moves open' } });
+  reg.add({ method: 'post', path: '/items/:item/move', summary: 'move: change state through the lifecycle; a refusal (409) names the moves open. ask: a question for a person, on any item in any state; it moves nothing, and the item waits on the person it asks until they answer (VAN-3137)', tag: 'items', params: ['item'], body: { to: 'a state id', note: 'optional; some moves need one', revision: 'optional; some moves pin one', on: 'optional, YYYY-MM-DD, on a report-done move only: the day the work was done, attested and never proof', ask: 'optional, in place of to: a question for a person', options: 'optional, with ask: 2 to 8 answers a person picks one of', accept: "for a proposal: true for every change, or the change ids; to may be left out" }, auth: 'viewer', responses: { '409': 'the lifecycle refuses it; details.open lists the moves open' } });
   app.post('/items/:item/move', async (c) => answer(c, await moveVerb(ctx, principal(c), item(c), await body(c, MoveBody), idempotencyKey(c))));
 
   reg.add({ method: 'post', path: '/items/:item/hold', summary: 'hold: who has it now; person is me or an email. claim: hold it for a while (true: 20 minutes, or minutes), offered again when it runs out; renew: keep your claim; watch: hear what the people it names hear, without holding it; handout, with a claim: what the run was handed; estimate, with a claim: the minutes it was said to take, scored in #sizes', tag: 'items', params: ['item'], body: { person: 'optional: me or an email', claim: 'optional: true or minutes', estimate: 'optional, with claim: the agent time in minutes the caller said this sitting would take (VAN-3124)', renew: 'optional: true', watch: 'optional: true', handout: "optional, with claim: what the caller's run was handed (VAN-3074): { name?, words, items?, query?, by?: me or an email, from?: the run that handed it out }" }, auth: 'viewer' });
@@ -254,7 +255,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   // The live run on an item (VAN-3065): a runtime reports it, and a person answers it and acts on how it ended.
   reg.add({ method: 'post', path: '/items/:item/runs', summary: "report: a runtime's run on the item as it goes, one event at a time, in one shape for every runtime (ORC-4007). started: runtime, agent, stage, lane, round, trigger. stepped: step, status (started, done, failed, skipped), links. ended: outcome (done, failed, waiting, aborted, budget), retry (whether trying again can help), summary, commits, pulls, pipelines, tests, evidence [{line, proof}], files, report (the one of its files that is its summary page), seconds, cost. run names it, or the run header the session sends. Only an agent or a module reports", tag: 'items', params: ['item'], body: { event: 'started|stepped|ended', run: 'optional: the run id', runtime: 'started: the runtime, such as graft', agent: 'optional', stage: 'optional', lane: 'optional', round: 'optional: the next by default', trigger: 'optional: person, event, or clock', step: 'stepped: its name', status: 'stepped', links: 'optional', outcome: 'ended', retry: 'optional', summary: 'optional', commits: 'optional', pulls: 'optional', pipelines: 'optional', tests: 'optional: {passed, failed}', evidence: 'optional', files: 'optional: file ids on the item', report: 'optional: one of files, the run\'s summary page', seconds: 'optional', cost: 'optional: {amount, currency, tokens?}' }, auth: 'author' });
   app.post('/items/:item/runs', async (c) => answer(c, await reportRun(ctx, principal(c), item(c), await body(c, RunReportSchema), idempotencyKey(c))));
-  reg.add({ method: 'post', path: '/items/:item/answer', summary: 'answer: the question the item waits on, with one of the answers it offers (option), words (text), or both; the item moves back where it was asked from, which resumes the run. A person answers; an agent asks', tag: 'items', params: ['item'], body: { option: 'optional: one of the answers offered', text: 'optional: words' }, auth: 'viewer' });
+  reg.add({ method: 'post', path: '/items/:item/answer', summary: 'answer: a question open on the item, with one of the answers it offers (option), words (text), or both; it clears the question, moves nothing, and tells who asked and who holds it. A person answers; an agent asks', tag: 'items', params: ['item'], body: { option: 'optional: one of the answers offered', text: 'optional: words', question: 'optional: which open question, by id; else the newest that asks you' }, auth: 'viewer' });
   app.post('/items/:item/answer', async (c) => answer(c, await answerQuestion(ctx, principal(c), item(c), await body(c, AnswerBody), idempotencyKey(c))));
   reg.add({ method: 'post', path: '/items/:item/runs/act', summary: "act on a run that ended asking for a person: retry it, refine it (text: what the next round should do differently, a note to it, then retry), or withdraw it. Each is an event on the broker for the runtime", tag: 'items', params: ['item'], body: { act: 'retry|refine|withdraw', text: 'with refine: what to do differently' }, auth: 'author' });
   app.post('/items/:item/runs/act', async (c) => {

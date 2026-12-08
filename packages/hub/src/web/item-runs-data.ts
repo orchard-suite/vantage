@@ -9,7 +9,7 @@ import type { Principal } from '../auth/principal.ts';
 import type { Found } from '../tracking/access.ts';
 import { floorRuns, type FloorRun } from '../floor/read.ts';
 import { roundsOf, type Round } from '../tracking/item-runs.ts';
-import { questionOf } from '../tracking/live-run.ts';
+import { questionOf } from '../tracking/questions.ts';
 import { offerFor, type Offer } from '../catalog/templates.ts';
 import { ACT_WORDS, POLICY_ACTS, covering } from '../tracking/standing.ts';
 import { agentLabels } from '../auth/agents.ts';
@@ -60,9 +60,9 @@ async function delegationOf(ctx: AppContext, f: Found): Promise<DelegationBox | 
 
 /** Everything the item page shows of its agents, read for the reader. */
 export async function itemAgents(ctx: AppContext, p: Principal, f: Found, author: boolean): Promise<ItemAgents> {
-  const [rounds, question, floor, offer, delegation] = await Promise.all([
+  const question = questionOf(f.item);
+  const [rounds, floor, offer, delegation] = await Promise.all([
     roundsOf(ctx, f),
-    questionOf(ctx.db, f.item.id, f.item.state),
     floorRuns(ctx, p, { item: f.item.id, limit: 5 }),
     offerFor(ctx, p, f.item),
     delegationOf(ctx, f),

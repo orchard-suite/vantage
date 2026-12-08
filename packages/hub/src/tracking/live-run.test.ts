@@ -7,8 +7,9 @@ import { BUNDLE_POLICY, HttpError } from '../http.ts';
 import { findItem } from './access.ts';
 import { rebuild } from './store.ts';
 import { move, note, put } from './write.ts';
-import { ask, claim } from './work.ts';
-import { actOnRun, answerQuestion, reportRun } from './live-run.ts';
+import { claim } from './work.ts';
+import { answerQuestion, ask } from './questions.ts';
+import { actOnRun, reportRun } from './live-run.ts';
 import { read } from '../text/read.ts';
 import { itemAgents } from '../web/item-runs-data.ts';
 import { grantStanding } from './standing-write.ts';
@@ -76,21 +77,26 @@ describe('the live run on an item', () => {
     expect((await broker()).filter((e) => e.type === 'vantage.item.noted').map((e) => e.data['to'] ?? null)).toEqual(['next', 'g-7', null]);
   });
 
-  test('a question offers answers; a person picks one, which moves the item back to where it was asked', async () => {
+  test('a question offers answers; a person picks one, which clears it and leaves the item where it was', async () => {
     const { t, ada, runtime, agentId, item, broker } = await seeded();
     // The owner hands the item to the template's agent, whose run holds it while it asks.
     await put(t.ctx, ada.principal, { item: 'SW-1', delegate: agentId }, 'd1');
     const run = { ...runtime, run: 'g-7' };
     await claim(t.ctx, run, 'SW-1', undefined, 'c1');
+    const state = (await item()).state;
     expect((await refusal(ask(t.ctx, run, 'SW-1', 'Which logo?', 'a0', ['Blue']))).message).toContain('2 to 8 answers');
-    expect((await ask(t.ctx, run, 'SW-1', 'Which logo?', 'a1', ['Blue', 'Green'])).line).toBe('SW-1 waits in waiting for an answer: Blue, Green');
+    expect((await ask(t.ctx, run, 'SW-1', 'Which logo?', 'a1', ['Blue', 'Green'])).line).toBe(`SW-1 asks a person: Blue, Green; it stays in ${state} and waits on their answer`);
+    expect((await item()).questions).toHaveLength(1);
     expect((await refusal(answerQuestion(t.ctx, run, 'SW-1', { option: 'Blue' }, 'q0'))).status).toBe(403);
     expect((await refusal(answerQuestion(t.ctx, ada.principal, 'SW-1', { option: 'Red' }, 'q1'))).message).toContain('offers Blue, Green');
-    expect((await answerQuestion(t.ctx, ada.principal, 'SW-1', { option: 'Green', text: 'The one from spring.' }, 'q2')).line).toBe('SW-1 answered: Green, back in doing');
-    expect((await item()).state).toBe('doing');
-    const moved = (await broker()).filter((e) => e.type === 'vantage.item.moved').map((e) => e.data);
-    expect(moved.at(-2)).toMatchObject({ to: 'waiting', options: ['Blue', 'Green'] });
-    expect(moved.at(-1)).toMatchObject({ from: 'waiting', to: 'doing', answer: 'Green' });
+    expect((await answerQuestion(t.ctx, ada.principal, 'SW-1', { option: 'Green', text: 'The one from spring.' }, 'q2')).line).toBe(`SW-1 answered: Green; it stays in ${state}`);
+    expect((await item()).state).toBe(state);
+    expect((await item()).questions).toEqual([]);
+    const said = (await broker()).filter((e) => e.type === 'vantage.item.asked' || e.type === 'vantage.item.answered').map((e) => e.data);
+    const asked = (await item()).questions;
+    expect(said.at(-2)).toMatchObject({ options: ['Blue', 'Green'], run: 'g-7' });
+    expect(said.at(-1)).toMatchObject({ question: said.at(-2)!['question'], answer: 'Green' });
+    expect(asked).toEqual([]);
     expect((await refusal(answerQuestion(t.ctx, ada.principal, 'SW-1', { text: 'again' }, 'q3'))).status).toBe(409);
   });
 

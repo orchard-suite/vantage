@@ -1,6 +1,6 @@
 /**
  * An agent's forms of the verbs (VAN-3010, VAN-2009): claim and renew are
- * forms of hold, finish of release, ask of move. A claim belongs to one
+ * forms of hold, and finish of release. A claim belongs to one
  * run. A second run is refused while the first claim lives, even when both
  * act for the same person; a call from the same run renews it.
  */
@@ -8,7 +8,6 @@ import { accessibleWorkspaces } from '../authz.ts';
 import { isStale, movedLines, movedUnder, staleCard } from './footing-read.ts';
 import { orphanHint } from './facts.ts';
 import type { AppContext } from '../context.ts';
-import type { Db } from '../db/db.ts';
 import { runOf, type Principal } from '../auth/principal.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { HttpError, badRequest } from '../http.ts';
@@ -16,8 +15,8 @@ import { classOf } from './kinds.ts';
 import { attests, checkMove, membersOf, namedBy, passes } from './gate.ts';
 import { groundOf } from './ground.ts';
 import { gradeOfMove } from './grade.ts';
-import { CLAIM_MINUTES, QUESTION_MAX, RUN_TEXT_MAX, type Claim, type EventData, type ItemState, type RunRecord } from './state.ts';
-import { findItem, requireNotManaged, requireWorker } from './access.ts';
+import { CLAIM_MINUTES, RUN_TEXT_MAX, type EventData, type ItemState, type RunRecord } from './state.ts';
+import { findItem, requireWorker } from './access.ts';
 import { requirePerson } from './apps.ts';
 import { clockOf } from '../day.ts';
 import { actorOf, claimedBy, commit, repeat, type WriteAnswer } from './write.ts';
@@ -136,61 +135,4 @@ export async function finish(ctx: AppContext, p: Principal, ref: string, input: 
     return { events, line: `${s.key} run recorded${moved}, and released`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
   return out.status === 'done' ? { ...out, line: `${out.line}${await orphanHint(ctx.db, f.item.id, out.key)}` } : out;
-}
-
-/** The most answers a question offers, and the longest one. */
-export const OPTIONS_MAX = 8;
-export const OPTION_MAX = 120;
-
-/** A question's options, checked: two to eight distinct answers of a line each; none when it offers none. */
-export function optionsOf(options: readonly string[] | undefined): readonly string[] | undefined {
-  if (options === undefined || options.length === 0) return undefined;
-  const out = options.map((o) => o.trim());
-  if (out.length < 2 || out.length > OPTIONS_MAX) throw badRequest(`a question offers 2 to ${OPTIONS_MAX} answers, or none`);
-  if (out.some((o) => !o || o.length > OPTION_MAX || o.includes('\n'))) throw badRequest(`each answer a question offers is one line of 1 to ${OPTION_MAX} characters`);
-  if (new Set(out).size !== out.length) throw badRequest('the answers a question offers differ from each other');
-  return out;
-}
-
-/** A Markdown link with its name, which a question may carry; any other web address in it is bare. */
-const NAMED_LINK = /\[[^\]\n]+\]\(\s*<?https?:\/\/[^)\s]+>?(?:\s+"[^"]*")?\s*\)/g;
-
-/** A question a person reads on the Desk is short and shaped, and names its links (VAN-0009); the refusal names the topic that says how. */
-export function plainQuestion(q: string): void {
-  if (q.length > QUESTION_MAX) throw badRequest(`a question is at most ${QUESTION_MAX} characters: the ask in bold with its link, what it does, its risk, and what happens next, in short paragraphs; put the detail in a note or a file (guide#writing-for-a-person)`);
-  if (/https?:\/\//.test(q.replace(NAMED_LINK, ''))) throw badRequest('a question names each link, as [the dashboard](https://...), never a bare address (guide#writing-for-a-person)');
-}
-
-/** A run in the catalog, by its page or its link target. */
-const CATALOG_RUN = /\/actions\/runs\/[A-Za-z0-9_-]+|\brun:[a-z][a-z0-9-]*#[A-Za-z0-9_-]+/;
-
-/** An approval or a run in the catalog is waited on, never asked about (ORC-1019): the person decides it once, where it is. */
-export function refuseRunQuestion(q: string): void {
-  if (CATALOG_RUN.test(q)) throw badRequest('a question may not ask a person to decide a run in the catalog: link the item waits-on run:<catalog>#<id> and let it go; the person decides the run in their Inbox, and the item goes on when it ends (guide#waiting-on-a-run)');
-}
-
-/** Asks a person on the item: it moves to the state where its lifecycle waits for an answer, carrying the question and the answers it offers, when it offers some (VAN-3065). */
-export async function ask(ctx: AppContext, p: Principal, ref: string, question: string, key: string | undefined, options?: readonly string[]): Promise<WriteAnswer> {
-  requirePerson(p, 'asking on an item');
-  const again = await repeat(ctx, p, key);
-  if (again) return again;
-  const q = question.trim();
-  if (!q) throw badRequest('a question has words');
-  plainQuestion(q);
-  refuseRunQuestion(q);
-  const offered = optionsOf(options);
-  const f = await findItem(ctx, p, ref);
-  requireNotManaged(f);
-  const def = f.kind.definition;
-  const members = await membersOf(ctx.db, p.orgId, def);
-  const ground = await groundOf(ctx, f.item);
-  return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
-    const s = before!;
-    const waits = def.states.filter((x) => x.waits).map((x) => x.id);
-    const to = def.moves.find((m) => m.from === s.state && waits.includes(m.to))?.to;
-    if (!to) throw new HttpError(409, `${s.key}'s lifecycle draws no move from ${s.state} to a state that waits for a person; note the question instead`);
-    const gate = checkMove(def, s, to, f.caller, members, { note: q, ground });
-    if (!gate.ok) throw new HttpError(409, `${s.key} did not move: ${gate.why}`, { open: gate.open, say: gate.say });
-    return { events: [{ id: s.id, data: { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: q, question: true, ...(offered ? { options: offered } : {}) } }], line: `${s.key} waits in ${to} for an answer${offered ? `: ${offered.join(', ')}` : ''}`, key: s.key, named: (x) => namedBy(def, x, members) };
-  });
 }
