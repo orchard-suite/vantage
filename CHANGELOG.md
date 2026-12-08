@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.58.0](https://github.com/orchard-suite/vantage/compare/v5.57.0...v5.58.0) (2026-12-08)
+
+### Features
+
+* **vantage:** one question card everywhere ([f81fb33](https://github.com/orchard-suite/vantage/commit/f81fb33c1e63bc639d6c45e6e5efed2db724a942))
+
+### Bug Fixes
+
+* **vantage:** snoozed list and menu layout ([748bfd8](https://github.com/orchard-suite/vantage/commit/748bfd8eb2ba7d5e455484d932c525b95b6e1571))
+
 ## [5.57.0](https://github.com/orchard-suite/vantage/compare/v5.56.0...v5.57.0) (2026-12-08)
 
 ### Features
