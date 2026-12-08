@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.50.2](https://github.com/orchard-suite/vantage/compare/v5.50.1...v5.50.2) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** say when a job run has nothing to undo ([3bd0085](https://github.com/orchard-suite/vantage/commit/3bd0085dbf9208c9493528b6ad7c92bcc1f5ddd9))
+
 ## [5.50.1](https://github.com/orchard-suite/vantage/compare/v5.50.0...v5.50.1) (2026-12-08)
 
 ### Bug Fixes
