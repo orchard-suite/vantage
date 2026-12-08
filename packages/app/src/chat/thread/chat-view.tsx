@@ -44,6 +44,7 @@ import { NewChatHeadline } from './new-chat-headline.tsx';
 import { MOBILE_COMPOSER_VIEW_TRANSITION_NAME, MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME, runMobileComposerTransition } from './new-chat-transition.ts';
 import { ScrollToEndButton } from './timeline-overlays.tsx';
 import { useDraftHeroLayoutTransition } from './use-new-chat-layout-transition.ts';
+import { useRedirectToComposer } from '../composer/use-redirect-to-composer.ts';
 
 /** What the chat asks of the hub about a conversation. */
 export interface ChatApi {
@@ -133,6 +134,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   const timeline = useRef<MessagesTimelineHandle>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const box = useRef<ChatComposerHandle>(null);
+  useRedirectToComposer(box, true);
   const queueControl = useRef<QueuedRunsControlHandle>(null);
   const deleteAskedFrom = useRef<HTMLElement | null>(null);
   // The page keys of the message box move the conversation.

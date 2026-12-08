@@ -24,6 +24,7 @@ import { HoverCards } from './kit/hover-card.tsx';
 import { PageView, viewKey } from './views/index.tsx';
 import { SettingsShell } from './kit/settings.tsx';
 import { ActsContext, Toast, useToast, type Acts } from './lib/acts.tsx';
+import { SURFACE_LAUNCHER_KEYS_ATTRIBUTE } from './chat/composer/focus-redirect.ts';
 
 /** How long the app waits after a word on the reader's stream before it reads again, so a burst reads once. */
 const SETTLE_MS = 300;
@@ -278,7 +279,7 @@ export function App() {
   const settings = place.kind === 'account' || place.kind === 'admin';
   return (
     <>
-      <div className={`shell${panelOpen ? ' panel-open' : ''}${panelOver ? ' panel-over' : ''}`} {...prefAttrs(frame)} aria-busy={loading || undefined}>
+      <div className={`shell${panelOpen ? ' panel-open' : ''}${panelOver ? ' panel-over' : ''}`} {...prefAttrs(frame)} {...{ [SURFACE_LAUNCHER_KEYS_ATTRIBUTE]: creates ? '/[c' : '/[' }} aria-busy={loading || undefined}>
         <Rail frame={frame} on={here} panelOpen={shown} onPanel={togglePanel} onPalette={() => setPalette(model?.query ?? '')} />
         <SpacesPanel frame={frame} open={here ? undefined : open} node={here ? undefined : model?.node} onClose={togglePanel} onCreate={(o) => setCreate(o)} />
         <div className="main">
