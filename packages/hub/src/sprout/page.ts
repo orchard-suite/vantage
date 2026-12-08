@@ -11,6 +11,7 @@
  * and holds none of the person's sign-in even when opened on its own, and
  * reaching nothing outside itself.
  */
+import { VIEWPORT } from '../../../render/src/viewport.ts';
 import { PAGE_FRAME } from '../../../render/src/tokens.ts';
 
 /** What a page posts when its height changes, as an MCP app does. */
@@ -109,7 +110,7 @@ function hasViewportMeta(markup: string): boolean {
 function bootstrapMarkup(markup: string): string {
   return [
     /<meta\s[^<>]*charset/i.test(markup.slice(0, 4096)) ? '' : '<meta charset="utf-8">',
-    hasViewportMeta(markup) ? '' : '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    hasViewportMeta(markup) ? '' : VIEWPORT,
     `<style id="sprout-theme">${BASE_CSS}</style>`,
     `<script>${BOOTSTRAP_SCRIPT}</script>`,
   ].join('');
