@@ -50,7 +50,7 @@ describe("Sprout's chat in a browser", () => {
       await send(page, 'Draw the shop');
       await page.waitForURL(/\/sprout\/[^/]+$/);
       await page.getByText('You said: Draw the shop').waitFor();
-      expect(await box(page).inputValue()).toBe('');
+      expect(await box(page).textContent()).toBe('');
       await page.reload();
       await page.getByText('You said: Draw the shop').waitFor();
       expect(await page.getByText('Draw the shop', { exact: true }).count()).toBeGreaterThan(0);

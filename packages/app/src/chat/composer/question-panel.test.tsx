@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { Answer, Question } from '../../../../hub/src/sprout/contract.ts';
 import type { Conversation } from '../state/conversation.ts';
 import { page } from '../testing/page.ts';
+import { promptBox, promptValue, typeInto } from '../testing/prompt-box.ts';
 import { ChatComposer } from './chat-composer.tsx';
 import { createDraftStore } from './draft-store.ts';
 
@@ -47,10 +48,10 @@ function mount(questions: Question[], extra?: React.ReactNode) {
   return answers;
 }
 
-const box = (): HTMLTextAreaElement => page().getByRole('textbox', { name: 'Message Sprout' }) as HTMLTextAreaElement;
+const box = promptBox;
 const later = (ms: number): void => void act(() => void jest.advanceTimersByTime(ms));
 
-test('a single choice moves on by itself, and the last question sends the answers by their text', () => {
+test('a single choice moves on by itself, and the last question sends the answers by their text', async () => {
   jest.useFakeTimers();
   const answers = mount([shop, dock]);
   fireEvent.click(page().getByRole('button', { name: /North/ }));
@@ -61,7 +62,7 @@ test('a single choice moves on by itself, and the last question sends the answer
   expect(answers).toEqual([['ask_1', { answers: { 'Which shop?': 'North', 'Which dock?': 'East' } }]]);
 });
 
-test('a digit picks its choice, unless the focus is in a dialog', () => {
+test('a digit picks its choice, unless the focus is in a dialog', async () => {
   jest.useFakeTimers();
   const answers = mount(
     [shop],
@@ -79,7 +80,7 @@ test('a digit picks its choice, unless the focus is in a dialog', () => {
   expect(answers).toEqual([['ask_1', { answers: { 'Which shop?': 'South' } }]]);
 });
 
-test('the panel says how many digits answer it, so the message box leaves them alone, and none once it is folded', () => {
+test('the panel says how many digits answer it, so the message box leaves them alone, and none once it is folded', async () => {
   jest.useFakeTimers();
   const answers = mount([shop]);
   const options = (): string | null => document.querySelector('[data-pending-question]')!.getAttribute('data-pending-user-input-options');
@@ -91,17 +92,17 @@ test('the panel says how many digits answer it, so the message box leaves them a
   expect(answers).toEqual([]);
 });
 
-test('Enter stays on a question with no answer, and words in the box are an answer of their own', () => {
+test('Enter stays on a question with no answer, and words in the box are an answer of their own', async () => {
   const answers = mount([shop, dock]);
   fireEvent.keyDown(box(), { key: 'Enter' });
   expect(page().getByText('Which shop?')).toBeTruthy();
-  fireEvent.change(box(), { target: { value: 'The old shop' } });
+  await typeInto('The old shop');
   fireEvent.keyDown(box(), { key: 'Enter' });
   expect(page().getByText('Which dock?')).toBeTruthy();
   fireEvent.click(page().getByRole('button', { name: 'Previous' }));
-  expect(box().value).toBe('The old shop');
+  expect(promptValue()).toBe('The old shop');
   fireEvent.keyDown(box(), { key: 'Enter' });
-  fireEvent.change(box(), { target: { value: 'Any dock' } });
+  await typeInto('Any dock');
   fireEvent.click(page().getByRole('button', { name: 'Submit answers' }));
   expect(answers).toEqual([['ask_1', { answers: { 'Which shop?': 'The old shop', 'Which dock?': 'Any dock' } }]]);
 });

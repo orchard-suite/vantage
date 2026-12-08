@@ -7,7 +7,7 @@
  * and a Stop under way sit above the box. On a hub with no model, a bar
  * that says so stands in the box's place.
  */
-import { useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, type Ref } from 'react';
+import { useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { trimMessageText, type Answer, type ConversationMode, type Question } from '../../../../hub/src/sprout/contract.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { openTurn, type Conversation } from '../state/conversation.ts';
@@ -168,7 +168,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
     return true;
   };
 
-  const commandKey = (key: PromptCommandKey, event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
+  const commandKey = (key: PromptCommandKey, event: KeyboardEvent): boolean => {
     if (key === 'enter' && answering) {
       if (event.shiftKey || event.repeat) return event.shiftKey ? false : true;
       advanceQuestion();
@@ -232,8 +232,11 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
       <div className="relative flex flex-col gap-2 rounded-xl border border-line2 bg-raise p-2 shadow-2 focus-within:border-accent">
         <PromptEditor
           ref={editor}
+          draftKey={draftKey}
+          answeringQuestion={answering}
           value={answering ? (progress?.customAnswer ?? '') : prompt}
-          onChange={(value) => {
+          onChange={({ value, textChanged }) => {
+            if (!textChanged) return;
             const q = progress?.activeQuestion;
             if (answering && q) setAnswers((a) => ({ ...a, [q.id]: setPendingUserInputCustomAnswer(q, a[q.id], value) }));
             else drafts.setPrompt(draftKey, value);
