@@ -1,12 +1,13 @@
 import { withDom } from '../../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import type { ConversationSummary, Send, SproutModels } from '../../../../hub/src/sprout/contract.ts';
 import { page, settle } from '../testing/page.ts';
 import { promptBox, promptValue, typeInto } from '../testing/prompt-box.ts';
 import { events, fakeConversations } from '../testing/stream.ts';
 import { createDraftStore } from '../composer/draft-store.ts';
 import { createFreshSessionArms } from '../composer/fresh-session.ts';
+import { createAttachmentStore } from '../composer/attachment-store.ts';
 import { ToastProvider } from '../ui/toast.tsx';
 import { ChatView, type ChatApi } from './chat-view.tsx';
 
@@ -41,12 +42,16 @@ function hub(): Hub {
       return summary({ id: `c${++made}` });
     },
     send: async (id: string, what: Send) => {
-      calls.push(`${what.type} ${id}${what.type === 'send' ? ` ${what.text}${what.now ? ' now' : ''}${what.fresh ? ' fresh' : ''}` : what.type === 'effort' ? ` ${what.effort}` : ''}`);
+      calls.push(`${what.type} ${id}${what.type === 'send' ? ` ${what.text}${what.now ? ' now' : ''}${what.fresh ? ' fresh' : ''}${what.attachments?.length ? ` +${what.attachments.map((a) => a.name).join(',')}` : ''}` : what.type === 'effort' ? ` ${what.effort}` : ''}`);
       if (what.type === 'send') zones.push(what.zone);
       if (h.hold === null && h.refuse === null) return { id: 'm1' };
       await new Promise<void>((release) => (h.hold = release));
       if (h.refuse !== null) throw new Error(h.refuse);
       return { id: 'm1' };
+    },
+    attach: async (id: string, file: File) => {
+      calls.push(`attach ${id} ${file.name}`);
+      return { id: `${'a'.repeat(64)}.png`, name: file.name, mimeType: file.type, size: file.size };
     },
     secret: async (id: string, ask: string, value: string) => void calls.push(`secret ${id} ${ask} ${value.length}`),
     rename: async (id: string, title: string) => void calls.push(`rename ${id} ${title}`),
@@ -64,6 +69,7 @@ function mount(over: { id?: string | null; summary?: ConversationSummary; config
   const moves: string[] = [];
   const drafts = createDraftStore();
   const freshArms = createFreshSessionArms();
+  const files = createAttachmentStore();
   const models = over.models;
   let id = over.id ?? null;
   const draw = () => (
@@ -85,6 +91,7 @@ function mount(over: { id?: string | null; summary?: ConversationSummary; config
         api={h}
         from={f.conversations}
         drafts={drafts}
+        files={files}
         freshArms={freshArms}
         readModels={models ? async () => models : unread}
       />
@@ -94,6 +101,7 @@ function mount(over: { id?: string | null; summary?: ConversationSummary; config
   return {
     f,
     h,
+    files,
     moves,
     show: (next: string | null) => {
       id = next;
@@ -237,6 +245,33 @@ describe('the chat page', () => {
     fireEvent.click(page().getByRole('button', { name: 'New conversation' }));
     expect(moves).toEqual(['new']);
     expect(page().getByRole('heading', { name: 'What should we work on?' })).not.toBeNull();
+  });
+
+  test('a picture pasted in the box sends with no words: it goes up first, and the message names it and shows it', async () => {
+    const { h } = mount();
+    const clipboardData = new DataTransfer();
+    clipboardData.items.add(new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'shop.png', { type: 'image/png' }));
+    await act(async () => void fireEvent.paste(box(), { clipboardData }));
+    expect(page().getByRole('button', { name: 'Remove shop.png' })).not.toBeNull();
+    expect((page().getByRole('button', { name: 'Submit message' }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    await waitFor(() => expect(h.calls).toEqual(['start', 'attach c1 shop.png', 'send c1  +shop.png']));
+    expect(page().queryByRole('button', { name: 'Remove shop.png' })).toBeNull();
+    expect(page().getByRole('button', { name: 'Preview shop.png' })).not.toBeNull();
+  });
+
+  test('a send the hub refuses puts its files back in the box beside its words', async () => {
+    const { h, files } = mount({ id: 'c1', summary: summary({ seq: 0 }) });
+    h.refuse = 'no room';
+    act(() => void files.add('c1', [new File(['# Orders'], 'notes.md', { type: 'text/markdown' })]));
+    await type('Read this');
+    fireEvent.click(page().getByRole('button', { name: 'Submit message' }));
+    await settle();
+    expect(h.calls).toEqual(['attach c1 notes.md', 'send c1 Read this +notes.md']);
+    h.hold?.();
+    await settle();
+    expect(promptValue()).toBe('Read this');
+    expect(files.files('c1').map((f) => f.file.name)).toEqual(['notes.md']);
   });
 
   test('deleting asks first, then removes the conversation and opens the new chat', async () => {

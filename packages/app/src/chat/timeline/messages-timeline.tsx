@@ -160,10 +160,10 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
 
   const kept = useRef<ReadonlyMap<string, TimelineRow>>(new Map());
   const rows = useMemo(() => {
-    const next = keepUnchangedRows(kept.current, deriveTimelineRows({ conversation, pending, expandedTurns, expandedWorkGroups }));
+    const next = keepUnchangedRows(kept.current, deriveTimelineRows({ conversation, conversationId, pending, expandedTurns, expandedWorkGroups }));
     kept.current = new Map(next.map((row) => [row.id, row]));
     return next;
-  }, [conversation, pending, expandedTurns, expandedWorkGroups]);
+  }, [conversation, conversationId, pending, expandedTurns, expandedWorkGroups]);
   const now = useMemo(() => deriveThreadNow(conversation), [conversation]);
   const run = useMemo(() => timelineRun(conversation), [conversation]);
   const disclosures = useMemo<TimelineDisclosures>(() => ({ turns: expandedTurns, workGroups: expandedWorkGroups, workGroupState }), [expandedTurns, expandedWorkGroups, workGroupState]);

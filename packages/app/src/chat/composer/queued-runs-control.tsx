@@ -65,6 +65,15 @@ const editLabel = (mac: boolean): string => (mac ? '⌥↑' : 'Alt+Up');
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 /** Drawn again only when the queue or what acts on it changes, not on every word of an answer. */
+/** A waiting message's words, with how many files go with it. */
+function withFiles(q: Queued): string {
+  const files = q.attachments ?? [];
+  const first = files[0];
+  if (!first) return q.text;
+  const label = files.length === 1 ? `1 file: ${first.name}` : `${files.length} files`;
+  return q.text ? `${q.text}\n${label}` : label;
+}
+
 export const QueuedRunsControl = memo(function QueuedRunsControl({ ref, queue, saving, editingId, onSendNow, onRemove, onEdit, onCancelEdit }: QueuedRunsControlProps) {
   const [showAll, setShowAll] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -72,7 +81,7 @@ export const QueuedRunsControl = memo(function QueuedRunsControl({ ref, queue, s
   const listId = useId();
   const mac = isMac();
 
-  const items: readonly Item[] = [...queue.map((q) => ({ key: q.id, id: q.id, text: q.text })), ...saving.map((s) => ({ key: s.key, id: null, text: s.text }))];
+  const items: readonly Item[] = [...queue.map((q) => ({ key: q.id, id: q.id, text: withFiles(q) })), ...saving.map((s) => ({ key: s.key, id: null, text: s.text }))];
 
   const sendNow = async (id: string): Promise<void> => {
     if (sendInFlight.current) return;

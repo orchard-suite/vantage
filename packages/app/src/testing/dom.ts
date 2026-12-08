@@ -20,14 +20,14 @@ const OPTIONS ={ url: 'https://hub.example/' };
 
 if (!GlobalRegistrator.isRegistered) GlobalRegistrator.register(OPTIONS);
 
+// Loaded once the globals stand, as the file loads: Testing Library binds its own hooks on load, which it may not do inside a test.
+const { cleanup } = await import('@testing-library/react');
+
 export function withDom(): void {
   beforeAll(() => {
     if (!GlobalRegistrator.isRegistered) GlobalRegistrator.register(OPTIONS);
   });
-  afterEach(async () => {
-    const { cleanup } = await import('@testing-library/react');
-    cleanup();
-  });
+  afterEach(() => cleanup());
   afterAll(async () => {
     if (GlobalRegistrator.isRegistered) await GlobalRegistrator.unregister();
   });

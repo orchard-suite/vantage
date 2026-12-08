@@ -1,5 +1,6 @@
 /** What a run hands Claude Code, and reads from what Claude Code asks: its stream of messages, and a question's shape. */
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { ContentBlockParam } from './attachments.ts';
 import type { Question } from './contract.ts';
 
 /** Messages for Claude Code, handed over as they come. */
@@ -33,8 +34,10 @@ export class Inbox implements AsyncIterable<SDKUserMessage> {
   }
 }
 
-export function userMessage(text: string): SDKUserMessage {
-  return { type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null, origin: { kind: 'human' } };
+/** A person's words, after the files they sent with them. */
+export function userMessage(text: string, files: readonly ContentBlockParam[] = []): SDKUserMessage {
+  const content = files.length ? [...files, ...(text ? [{ type: 'text' as const, text }] : [])] : text;
+  return { type: 'user', message: { role: 'user', content }, parent_tool_use_id: null, origin: { kind: 'human' } };
 }
 
 /** The questions an AskUserQuestion call asks, as the chat shows them. */

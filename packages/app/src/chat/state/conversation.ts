@@ -3,7 +3,7 @@
  * their order, into what the chat draws. Every event makes a new value and
  * leaves the last one whole, so a reader holding one never sees it change.
  */
-import type { About, ActOutcome, Answer, Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, Effort, HeldAct, LimitStatus, PageRef, Todo, Tokens, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
+import type { About, ActOutcome, Answer, Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, Effort, HeldAct, LimitStatus, PageRef, SproutAttachment, Todo, Tokens, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
 
 /** What every row of the conversation carries: its own id, its place, and when. */
 interface Placed {
@@ -15,7 +15,7 @@ interface Placed {
 /** One row of the conversation, in the order it happened. */
 export type Entry =
   /** `fresh`: it began a new session, which sees nothing said before it. `resumes`: the person pressed Resume on that turn, and wrote nothing. */
-  | (Placed & { readonly kind: 'message'; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string })
+  | (Placed & { readonly kind: 'message'; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[] })
   | (Placed & { readonly kind: 'text'; readonly turn: string; readonly text: string })
   | (Placed & { readonly kind: 'thinking'; readonly turn: string; readonly text: string })
   | (Placed & { readonly kind: 'tool'; readonly turn: string; readonly name: string; readonly input: unknown; readonly parent?: string; readonly ended?: { readonly at: string; readonly output: string; readonly error: boolean } })
@@ -46,6 +46,8 @@ export interface Queued {
   readonly page?: PageRef;
   /** It begins a new session when its turn takes it. */
   readonly fresh?: true;
+  /** The files sent with it. */
+  readonly attachments?: readonly SproutAttachment[];
   /** The hub said it waits for a turn to start: every slot is taken, or its person runs as many turns as one may. */
   readonly waits?: 'slots' | 'person';
 }
@@ -116,9 +118,9 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
   const at = { seq: e.seq };
   switch (e.kind) {
     case 'sent':
-      return { ...c, ...at, queue: without(c.queue, e.id), entries: [...c.entries, { kind: 'message', id: e.id, seq: e.seq, at: e.at, text: e.text, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}), ...(e.resumes ? { resumes: e.resumes } : {}) }] };
+      return { ...c, ...at, queue: without(c.queue, e.id), entries: [...c.entries, { kind: 'message', id: e.id, seq: e.seq, at: e.at, text: e.text, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}), ...(e.resumes ? { resumes: e.resumes } : {}), ...(e.attachments?.length ? { attachments: e.attachments } : {}) }] };
     case 'queued':
-      return { ...c, ...at, queue: [...without(c.queue, e.id), { id: e.id, text: e.text, at: e.at, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}) }] };
+      return { ...c, ...at, queue: [...without(c.queue, e.id), { id: e.id, text: e.text, at: e.at, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}), ...(e.attachments?.length ? { attachments: e.attachments } : {}) }] };
     case 'queue.edited':
       return { ...c, ...at, queue: swapLast(c.queue, (q) => q.id === e.id, (q) => ({ ...q, text: e.text })) };
     case 'queue.dropped':

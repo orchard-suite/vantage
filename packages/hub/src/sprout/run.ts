@@ -20,6 +20,7 @@ import type { Answer, Ask, ConversationMode, Effort, EventBody, Tokens, TurnOutc
 import { pricesOf } from '../revise/prices.ts';
 import { Inbox, userMessage } from './inbox.ts';
 import { answerTool } from './tool-asks.ts';
+import { attachmentBlocks } from './attachments.ts';
 import { titleFrom, type From, type Person } from './instructions.ts';
 import { TurnMeter, type Spent, type TurnBudget } from './meter.ts';
 import type { Door, Held, Session, StartSession } from './session.ts';
@@ -167,10 +168,10 @@ export class ConversationRun {
       const head: EventBody[] = [];
       if (!moved) {
         if (next.moves === 0) ctx.metrics.sproutQueueTime.record(Math.max(0, next.waited));
-        head.push({ kind: 'sent', id: next.id, text: next.text, ...(next.page ? { page: next.page } : {}), ...(next.fresh ? { fresh: true as const } : {}), ...(next.resumes !== null ? { resumes: next.resumes } : {}) });
+        head.push({ kind: 'sent', id: next.id, text: next.text, ...(next.page ? { page: next.page } : {}), ...(next.fresh ? { fresh: true as const } : {}), ...(next.resumes !== null ? { resumes: next.resumes } : {}), ...(next.attachments.length ? { attachments: next.attachments } : {}) });
         if (!this.titled) {
           this.titled = true;
-          head.push({ kind: 'titled', title: titleFrom(next.text) });
+          head.push({ kind: 'titled', title: titleFrom(next.text || next.attachments.map((a) => a.name).join(', ')) });
         }
         head.push({ kind: 'turn.started', turn, model: this.model || this.ran });
       } else if (!next.handed) {
@@ -220,8 +221,9 @@ export class ConversationRun {
       const told = await untoldActs(ctx.db, this.id);
       const text = moved ? resumeText(next.text, next.handed, moved) : cut ? resumeText(next.text, false, cut) : next.text;
       const said = [about ? aboutText(about) : '', told ?? '', text].filter((x) => x).join('\n\n');
-      // A turn handed over goes on in Sprout's own memory of it; any other message says where it was written from.
-      this.inbox?.push(userMessage(moved && next.handed ? said : this.deps.words(said, next)));
+      // A turn handed over goes on in Sprout's own memory of it, files and all; any other message says where it was written from.
+      const handed = moved !== undefined && next.handed;
+      this.inbox?.push(userMessage(handed ? said : this.deps.words(said, next), handed ? [] : await attachmentBlocks(ctx.blob, this.id, next.attachments)));
       return true;
     } finally {
       this.pumping = false;

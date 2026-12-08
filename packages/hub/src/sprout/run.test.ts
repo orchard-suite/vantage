@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { PermissionResult } from '@anthropic-ai/claude-agent-sdk';
 import { keepAct } from './acts.ts';
+import { keepAttachment } from './attachments.ts';
 import { ended, kinds, rig, type Rig } from './run-rig.ts';
 import { enqueue, ownConversation } from './store.ts';
 import { answer, blockStart, done, failed, suggestion, messageStart, TEST_SESSION, textDelta, thinkingDelta, toolCall, toolResult, until } from './testing.ts';
@@ -48,6 +49,20 @@ describe('a conversation running a turn', () => {
     expect((await ownConversation(r.ctx.db, r.owner, r.row.id)).session_id).toBe(TEST_SESSION);
     const used = await r.ctx.db.query<{ cost_usd: string | number; input_tokens: number; outcome: string }>('select cost_usd, input_tokens, outcome from sprout_turns where conversation_id = $1', [r.row.id]);
     expect(used.map((u) => ({ ...u, cost_usd: Number(u.cost_usd) }))).toEqual([{ cost_usd: 0.01, input_tokens: 100, outcome: 'done' }]);
+    await r.run.close();
+    await r.ctx.db.close();
+  });
+
+  test('the files sent with a message reach Claude Code before its words, and the message with no words is named for them', async () => {
+    const r = await rig([async ({ say }) => say(done(0.01))]);
+    const png = await keepAttachment(r.ctx.blob, r.row.id, 'shop.png', 'image/png', new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
+    await enqueue(r.ctx.db, r.row.id, '', { attachments: [png] });
+    await r.run.pump();
+    const es = await r.until(ended(1));
+    expect(es.find((e) => e.kind === 'sent')).toMatchObject({ text: '', attachments: [png] });
+    expect(es.find((e) => e.kind === 'titled')).toMatchObject({ title: 'shop.png' });
+    const content = r.claude.messages[0]!.message.content;
+    expect(Array.isArray(content) ? content.map((b) => b.type) : content).toEqual(['image']);
     await r.run.close();
     await r.ctx.db.close();
   });

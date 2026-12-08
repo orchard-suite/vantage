@@ -10,7 +10,7 @@ import type { Db } from '../db/db.ts';
 import { channelName, maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
-import type { Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, Effort, EventBody, PageRef } from './contract.ts';
+import type { Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, Effort, EventBody, PageRef, SproutAttachment } from './contract.ts';
 import type { Spent } from './meter.ts';
 
 /** A conversation's stream: its listeners hear the newest `seq`, then read what they lack. */
@@ -169,6 +169,8 @@ export interface Waiting {
   readonly fresh: boolean;
   /** The turn the hub cut short that this message's turn goes on with, when the person pressed Resume. */
   readonly resumes: string | null;
+  /** The files sent with it. */
+  readonly attachments: readonly SproutAttachment[];
 }
 
 /**
@@ -188,13 +190,16 @@ export interface Enqueue {
   readonly ahead?: boolean;
   /** Its turn begins a new session. */
   readonly fresh?: boolean;
+  /** The files sent with it, already kept under the conversation. */
+  readonly attachments?: readonly SproutAttachment[] | undefined;
 }
 
 export async function enqueue(db: Db, conversationId: string, text: string, o: Enqueue = {}): Promise<string> {
   const id = `msg_${randomId()}`;
   const { page, scheduled = false, zone, ahead = false, fresh = false } = o;
-  await db.query('insert into sprout_queue (id, conversation_id, text, page, scheduled, zone, ahead, fresh) values ($1, $2, $3, $4, $5, $6, case when $7 then now() end, $8)', [id, conversationId, text, page ? JSON.stringify(page) : null, scheduled, zone ?? null, ahead, fresh]);
-  await append(db, conversationId, [{ kind: 'queued', id, text, ...(page ? { page } : {}), ...(fresh ? { fresh: true as const } : {}) }, ...(ahead ? [{ kind: 'queue.ahead' as const, id }] : [])]);
+  const files = o.attachments?.length ? o.attachments : undefined;
+  await db.query('insert into sprout_queue (id, conversation_id, text, page, scheduled, zone, ahead, fresh, attachments) values ($1, $2, $3, $4, $5, $6, case when $7 then now() end, $8, $9)', [id, conversationId, text, page ? JSON.stringify(page) : null, scheduled, zone ?? null, ahead, fresh, files ? JSON.stringify(files) : null]);
+  await append(db, conversationId, [{ kind: 'queued', id, text, ...(page ? { page } : {}), ...(fresh ? { fresh: true as const } : {}), ...(files ? { attachments: files } : {}) }, ...(ahead ? [{ kind: 'queue.ahead' as const, id }] : [])]);
   await db.notify(SPROUT_WORK_CHANNEL, conversationId);
   return id;
 }
@@ -218,7 +223,7 @@ export async function takeNext(db: Db, conversationId: string, runner: string): 
         order by (q.state = 'taken') desc, q.ahead nulls last, q.created_at limit 1 for update of q skip locked)
      update sprout_queue q set state = 'taken', turn = coalesce(q.turn, $3), moves = q.moves + (pick.state = 'taken')::int, handed = false
        from pick where q.id = pick.id
-     returning q.id, q.text, q.page, q.zone, extract(epoch from now() - q.created_at)::float8 as waited, q.turn, q.moves, pick.handed, q.spent, q.fresh, q.resumes`,
+     returning q.id, q.text, q.page, q.zone, extract(epoch from now() - q.created_at)::float8 as waited, q.turn, q.moves, pick.handed, q.spent, q.fresh, q.resumes, coalesce(q.attachments, '[]'::jsonb) as attachments`,
     [conversationId, runner, `trn_${randomId()}`],
   );
 }
@@ -309,10 +314,10 @@ export async function resumeTurn(db: Db, conversationId: string): Promise<string
     if (!last?.resumable) return undefined;
     const waiting = await tx.query("select 1 from sprout_queue where conversation_id = $1 and state in ('queued', 'taken')", [conversationId]);
     if (waiting.length > 0) return undefined;
-    const [m] = await tx.query<{ text: string; page: PageRef | null; zone: string | null }>('select text, page, zone from sprout_queue where conversation_id = $1 and turn = $2', [conversationId, last.turn]);
+    const [m] = await tx.query<{ text: string; page: PageRef | null; zone: string | null; attachments: readonly SproutAttachment[] | null }>('select text, page, zone, attachments from sprout_queue where conversation_id = $1 and turn = $2', [conversationId, last.turn]);
     if (!m) return undefined;
     const id = `msg_${randomId()}`;
-    await tx.query("insert into sprout_queue (id, conversation_id, text, page, zone, ahead, resumes) values ($1, $2, $3, $4, $5, now(), $6)", [id, conversationId, m.text, m.page ? JSON.stringify(m.page) : null, m.zone, last.turn]);
+    await tx.query("insert into sprout_queue (id, conversation_id, text, page, zone, ahead, resumes, attachments) values ($1, $2, $3, $4, $5, now(), $6, $7)", [id, conversationId, m.text, m.page ? JSON.stringify(m.page) : null, m.zone, last.turn, m.attachments ? JSON.stringify(m.attachments) : null]);
     await tx.notify(SPROUT_WORK_CHANNEL, conversationId);
     return id;
   });
@@ -333,27 +338,27 @@ export async function clearSession(db: Db, conversationId: string, runner: strin
   });
 }
 
-/** Deletes a person's conversations, with their Claude Code transcripts; all of them when `ids` is absent. */
-export async function deleteConversations(db: Db, owner: Owner, ids?: readonly string[]): Promise<number> {
+/** Deletes a person's conversations, with their Claude Code transcripts; all of them when `ids` is absent. Answers the ids it deleted, whose files go next. */
+export async function deleteConversations(db: Db, owner: Owner, ids?: readonly string[]): Promise<string[]> {
   return db.transaction(async (tx) => {
     const gone = ids
       ? await tx.query<{ id: string; session_id: string | null }>('delete from sprout_conversations where org_id = $1 and user_id = $2 and id = any($3::text[]) returning id, session_id', [owner.orgId, owner.userId, ids])
       : await tx.query<{ id: string; session_id: string | null }>('delete from sprout_conversations where org_id = $1 and user_id = $2 returning id, session_id', [owner.orgId, owner.userId]);
     await forgetSessions(tx, gone);
     if (gone.length) await tx.notify(channelName(SPROUT_PERSON_PREFIX, owner.userId), gone.map((g) => g.id).join(','));
-    return gone.length;
+    return gone.map((g) => g.id);
   });
 }
 
-/** Deletes every conversation in the organization untouched for `days`; answers how many. */
-export async function deleteOlderThan(db: Db, orgId: string, days: number): Promise<number> {
+/** Deletes every conversation in the organization untouched for `days`; answers their ids. */
+export async function deleteOlderThan(db: Db, orgId: string, days: number): Promise<string[]> {
   return db.transaction(async (tx) => {
     const gone = await tx.query<{ id: string; session_id: string | null }>(
       `delete from sprout_conversations where org_id = $1 and updated_at < now() - make_interval(days => $2) and state <> 'working' returning id, session_id`,
       [orgId, days],
     );
     await forgetSessions(tx, gone);
-    return gone.length;
+    return gone.map((g) => g.id);
   });
 }
 

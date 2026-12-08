@@ -3,9 +3,11 @@
  * What the person said: a bubble at the right. Its time and a copy button
  * show under it while the pointer or the focus is on it, and always on a
  * touch screen. A long message folds to a few lines. A message that waits
- * for the turn before it, or is still on its way to the hub, says so.
+ * for the turn before it, or is still on its way to the hub, says so. The
+ * files sent with it show above its words.
  */
 import { memo, useState } from 'react';
+import { AttachmentTiles } from '../composer/attachment-strip.tsx';
 import { Button } from '../ui/button.tsx';
 import { cn } from '../ui/cn.ts';
 import { MessageCopyButton } from './message-copy-button.tsx';
@@ -59,6 +61,7 @@ export const UserMessageRow = memo(function UserMessageRow({ row }: { readonly r
     <div className="group @container flex flex-col items-end gap-1">
       <div className={cn('relative min-w-0 max-w-[80%] rounded-xl bg-message p-3 text-ink', row.groupedWithPrevious && 'rounded-tr-s', row.groupedWithNext && 'rounded-br-s')} data-user-message-bubble="">
         <MessageAuthorHeading>You</MessageAuthorHeading>
+        {row.files ? <AttachmentTiles files={row.files} className={row.text.trim() ? 'mb-2' : undefined} /> : null}
         <MessageBody text={row.text} />
         {floatActions ? <div className={cn('absolute end-full top-1/2 me-2 hidden w-max max-w-[calc(20cqw-0.5rem)] -translate-y-1/2 pointer-fine:@min-[37rem]:flex', ACTIONS_REVEAL)}>{actions}</div> : null}
       </div>

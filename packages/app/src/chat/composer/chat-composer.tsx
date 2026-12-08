@@ -11,7 +11,7 @@ import { useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
 import { trimMessageText, type Answer, type ConversationMode, type Question } from '../../../../hub/src/sprout/contract.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { openTurn, type Conversation } from '../state/conversation.ts';
-import { LockIcon } from '../ui/icons.tsx';
+import { LockIcon, PaperclipIcon } from '../ui/icons.tsx';
 import { ComposerBannerStack, type ComposerBannerStackItem } from './banner.tsx';
 import { alternateModifierHeld, resolveComposerDispatchMode } from './dispatch.ts';
 import { composerDrafts, useComposerDraft, type DraftStore } from './draft-store.ts';
@@ -49,6 +49,10 @@ import { flushSync } from 'react-dom';
 import { useComposerMentionDrop } from './mention-drag.ts';
 import { ComposerStashBadge, ComposerStashMenu } from './stash-menu.tsx';
 import { stashShortcutLabel, useComposerStash } from './use-stash.ts';
+import { draftFiles, shownDraftFiles, useDraftFiles, type AttachmentStore } from './attachment-store.ts';
+import { AttachmentTiles } from './attachment-strip.tsx';
+import { useComposerAttachmentIntake } from './use-attachment-intake.ts';
+import { Button } from '../ui/button.tsx';
 
 export interface ChatComposerHandle extends RedirectTarget {
   focus(): void;
@@ -75,6 +79,8 @@ export interface ChatComposerProps {
    * draft as it takes the words, so the box empties in the same draw that shows them sent. False when nothing was sent.
    */
   readonly onSend: (text: string, now: boolean) => boolean | void;
+  /** The files in each draft; the owner takes them out on a send. */
+  readonly files?: AttachmentStore;
   readonly onStop: () => void;
   readonly onForceStop: () => Promise<unknown>;
   readonly pageKeys?: PageScrollKeys | undefined;
@@ -115,7 +121,7 @@ const NO_NOTICES: readonly ComposerBannerStackItem[] = [];
 const NO_ASKS: readonly string[] = [];
 const NOT_CONFIGURED_STATUS = 'Whoever runs this hub can set one up.';
 
-export function ChatComposer({ ref, draftKey, conversation, configured, roomy, mode, onMode, modelPicker, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, editingQueued = false, onSteerQueued, onEditLatestQueued, onMoveQueuedToStash, notices: given = NO_NOTICES, onResume, question: incoming, onAnswer, planChanges = false, onFreshSession }: ChatComposerProps) {
+export function ChatComposer({ ref, draftKey, conversation, configured, roomy, mode, onMode, modelPicker, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, files: fileStore = draftFiles, editingQueued = false, onSteerQueued, onEditLatestQueued, onMoveQueuedToStash, notices: given = NO_NOTICES, onResume, question: incoming, onAnswer, planChanges = false, onFreshSession }: ChatComposerProps) {
   const prompt = useComposerDraft(draftKey, drafts).prompt;
   const editor = useRef<PromptEditorHandle>(null);
   const handle = useRef<ChatComposerHandle | null>(null);
@@ -138,7 +144,9 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
   const turn = (conversation && openTurn(conversation)?.id) ?? null;
   const stopRequest = useStopRequest(turn, running);
   const entries = useMemo(() => buildComposerPromptHistoryEntries((conversation?.entries ?? []).flatMap((e) => (e.kind === 'message' && !e.resumes ? [{ id: e.id, text: e.text }] : []))), [conversation?.entries]);
-  const hasSendableContent = prompt.trim().length > 0;
+  const attached = useDraftFiles(draftKey, fileStore);
+  const shownFiles = useMemo(() => shownDraftFiles(attached), [attached]);
+  const hasSendableContent = prompt.trim().length > 0 || attached.length > 0;
 
   // A question that arrives while the person types waits until they pause, so a key meant for the draft never answers it.
   const guard = useComposerTypingGuard(draftKey, incoming ? [incoming.ask] : NO_ASKS);
@@ -173,6 +181,8 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
     onModel: () => setPickerOpen(true),
     onFreshSession: () => onFreshSession?.(),
   });
+  // Files join a message, never an answer to a question or a queued message open for editing.
+  const intake = useComposerAttachmentIntake({ draftKey, promptLength: prompt.length, disabled: answering || editingQueued, store: fileStore });
   const collapse = useMobileComposerCollapse({ surface, focusAtEnd: () => editor.current?.focusAtEnd(), prompt, holdOpen: question !== undefined || planChanges });
   const stash = useComposerStash({
     prompt,
@@ -373,7 +383,16 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
           </>
         )}
         <div ref={mainSurface} data-chat-composer-main-surface="true" data-inline-resting-controls="true">
-        <ComposerSurface.Host ref={surface} {...mentionDrop.props} data-mention-drop={mentionDrop.active || undefined} data-chat-composer-surface="true" data-chat-composer-mobile-collapsed={collapse.collapsed ? 'true' : 'false'}>
+        <ComposerSurface.Host
+          ref={surface}
+          onPasteCapture={intake.onPasteCapture}
+          onDragEnterCapture={(event) => (intake.dropProps.onDragEnterCapture(event), mentionDrop.props.onDragEnterCapture(event))}
+          onDragOverCapture={(event) => (intake.dropProps.onDragOverCapture(event), mentionDrop.props.onDragOverCapture(event))}
+          onDragLeaveCapture={(event) => (intake.dropProps.onDragLeaveCapture(event), mentionDrop.props.onDragLeaveCapture(event))}
+          onDropCapture={(event) => (intake.dropProps.onDropCapture(event), mentionDrop.props.onDropCapture(event))}
+          data-mention-drop={mentionDrop.active || undefined}
+          data-file-drop={intake.dragging || undefined}
+          data-chat-composer-surface="true" data-chat-composer-mobile-collapsed={collapse.collapsed ? 'true' : 'false'}>
           {collapse.collapsed ? (
             <CollapsedComposerRow prompt={prompt} placeholder={placeholder} onExpand={collapse.expand}>
               {primaryActions}
@@ -404,6 +423,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
             data-chat-composer-body="true"
             className={collapse.collapsed ? 'hidden' : undefined}
           >
+            {answering ? null : <AttachmentTiles files={shownFiles} onRemove={(id) => fileStore.remove(draftKey, id)} className="mb-2 px-1 pt-1" />}
             <DeferredComposerCommandMenuLayer open={menu.open} anchor={menuAnchor}>
               <ComposerCommandMenu listId={menu.listId} items={menu.items} isLoading={menu.isLoading} triggerKind={menu.trigger?.kind ?? null} activeItemId={menu.activeItemId} onHighlightedItemChange={menu.highlight} onSelect={menu.select} />
             </DeferredComposerCommandMenuLayer>
@@ -441,6 +461,10 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
           {collapse.collapsed ? null : (
             <div className="flex items-center gap-2" data-chat-composer-footer="true">
               <div ref={expanded.attachControls} data-chat-composer-controls="footer" data-chat-composer-footer-controls="true" className="relative flex min-w-0 flex-1 items-center gap-0.5">
+                <input {...intake.pickerProps} />
+                <Button type="button" variant="ghost-muted" size="icon-sm" aria-label="Attach files" disabled={answering || editingQueued} onClick={intake.openPicker} onPointerDown={(event) => event.preventDefault()}>
+                  <PaperclipIcon />
+                </Button>
                 {controls}
               </div>
               {suggestion !== null && !prompt ? (
