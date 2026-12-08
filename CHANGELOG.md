@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.55.3](https://github.com/orchard-suite/vantage/compare/v5.55.2...v5.55.3) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** email only admin kinds; asks match desk ([c01e396](https://github.com/orchard-suite/vantage/commit/c01e396897be246945d30fbc9a653c84953d5716))
+
 ## [5.55.2](https://github.com/orchard-suite/vantage/compare/v5.55.1...v5.55.2) (2026-12-08)
 
 ### Bug Fixes
