@@ -202,6 +202,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
     api: {
       edit: (id, text) => (shown === null ? Promise.resolve() : api.send(shown, { type: 'queue.edit', id, text })),
       now: (id) => (shown === null ? Promise.resolve() : api.send(shown, { type: 'queue.now', id })),
+      drop: (id) => (shown === null ? Promise.resolve() : api.send(shown, { type: 'queue.drop', id })),
     },
     focus: () => box.current?.focus(),
   });
@@ -449,6 +450,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
                       pageKeys={pageKeys}
                       drafts={drafts}
                       editingQueued={queued.editingId !== null}
+                      onMoveQueuedToStash={queued.drop}
                       onSteerQueued={(repeat) => queueControl.current?.steerNext(repeat) ?? false}
                       onEditLatestQueued={(repeat) => queueControl.current?.editLatest(repeat) ?? false}
                       {...(notices ? { notices } : {})}

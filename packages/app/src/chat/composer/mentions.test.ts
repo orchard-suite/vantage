@@ -1,6 +1,6 @@
 // upstream: t3code apps/web/src/composer-editor-mentions.test.ts@5860bfcc94085d5f1496f85ad251960f8606aa6e
 import { describe, expect, test } from 'bun:test';
-import { selectionTouchesMentionBoundary, splitPromptIntoComposerSegments } from './mentions.ts';
+import { selectionTouchesMentionBoundary, splitPromptIntoComposerSegments, restoreTrailingTokenSpace } from './mentions.ts';
 
 // T3's cases for file links, citations, skills, and models are not ported: Sprout reads none of them.
 describe('splitPromptIntoComposerSegments', () => {
@@ -41,5 +41,15 @@ describe('selectionTouchesMentionBoundary', () => {
 
   test('returns false when selection starts after the mention boundary whitespace', () => {
     expect(selectionTouchesMentionBoundary('hi @SW-12 there', 'hi @SW-12 '.length, 'hi @SW-12 there'.length)).toBe(false);
+  });
+});
+
+describe('restoreTrailingTokenSpace', () => {
+  test("gives a sent prompt's trailing mention back the space that makes it a chip", () => {
+    expect(restoreTrailingTokenSpace('look at @SHOP-12')).toBe('look at @SHOP-12 ');
+    expect(restoreTrailingTokenSpace('look at @SHOP-12.')).toBe('look at @SHOP-12. ');
+    expect(restoreTrailingTokenSpace('look at @SHOP-12 ')).toBe('look at @SHOP-12 ');
+    expect(restoreTrailingTokenSpace('no mention here')).toBe('no mention here');
+    expect(restoreTrailingTokenSpace('@SHOP-12 then words')).toBe('@SHOP-12 then words');
   });
 });
