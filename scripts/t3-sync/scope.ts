@@ -99,6 +99,7 @@ export const SCOPE: Scope = {
     'packages/client-runtime/src/userMessage.ts',
     'packages/client-runtime/src/turnFoldReplies.ts',
     'packages/client-runtime/src/modelTraits.ts',
+    'packages/client-runtime/src/state/subagentDisplay*',
     'packages/client-runtime/src/modelSearch*',
     'packages/client-runtime/src/textPaste.ts',
     'packages/client-runtime/src/markdownImages.ts',

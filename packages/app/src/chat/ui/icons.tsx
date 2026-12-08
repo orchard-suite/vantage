@@ -65,3 +65,6 @@ export const EllipsisIcon = glyph('more');
 export const BookmarkIcon = glyph('bookmark');
 export const RecordIcon = glyph('record');
 export const PaperclipIcon = glyph('clip');
+export const BotIcon = glyph('bot');
+export const ListTreeIcon = glyph('tree');
+export const StopIcon = glyph('stop');

@@ -125,7 +125,8 @@ export class TurnReader {
       if (ASK_TOOLS.has(call.name)) this.hidden.add(call.id);
       else if (call.name === TODO_TOOL) {
         this.hidden.add(call.id);
-        out.push({ kind: 'todos', turn: this.turn, todos: todosOf(call.input) });
+        // A subagent's own list is its own: the conversation's list is Sprout's.
+        if (!m.parent_tool_use_id) out.push({ kind: 'todos', turn: this.turn, todos: todosOf(call.input) });
       } else out.push({ kind: 'tool.started', turn: this.turn, call: call.id, name: call.name, input: call.input, ...(m.parent_tool_use_id ? { parent: m.parent_tool_use_id } : {}) });
     }
     return out;

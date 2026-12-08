@@ -21,7 +21,7 @@ import { SharedTooltipProvider } from '../ui/shared-tooltip.tsx';
 import { FailureRow, WorkingRow } from './activity-rows.tsx';
 import { AssistantMessageRow } from './assistant-message-row.tsx';
 import { ContextCompactionRow } from './compaction-row.tsx';
-import { FreshSessionRow, ResumedRow, TurnMovedRow } from './lifecycle-rows.tsx';
+import { EventTimelineRow } from './event-row.tsx';
 import { SecretAskCtx, type OnSecret } from './secret-request-card.tsx';
 import { HeldActCtx, HeldActRow, type OnAct } from './held-act-row.tsx';
 import { deriveTimelineRows, keepUnchangedRows, type TimelineRow } from './rows.ts';
@@ -134,14 +134,10 @@ function content(row: TimelineRow, onToggleTurnFold: (turn: string) => void, con
       return <TurnFoldRow row={row} onToggle={onToggleTurnFold} />;
     case 'context-compaction':
       return <ContextCompactionRow row={row} />;
-    case 'turn-moved':
-      return <TurnMovedRow row={row} />;
-    case 'fresh-session':
-      return <FreshSessionRow />;
+    case 'event':
+      return <EventTimelineRow row={row} />;
     case 'about':
       return <AboutRow row={row} />;
-    case 'resumed':
-      return <ResumedRow />;
     case 'working':
       return <WorkingRow row={row} />;
     case 'thinking':
@@ -224,7 +220,7 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
                   </WorkLogCtx>
                 </SecretAskCtx>
               </HeldActCtx>
-              <ThreadNow attention={now.attention} work={now.work} line={now.line} limit={now.limit} />
+              <ThreadNow {...now} />
               {footer}
               <div ref={spacer} aria-hidden="true" className="shrink-0" data-timeline-end-space="true" />
             </div>

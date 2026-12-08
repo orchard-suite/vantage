@@ -58,6 +58,8 @@ describe("reading Claude Code's turn as events", () => {
       toolCall('p1', 'ExitPlanMode', { plan: 'x' }),
       toolCall('t1', 'TodoWrite', { todos: [{ content: 'Read', status: 'in_progress', activeForm: 'Reading' }, { content: 'bad', status: 'later' }, { content: 'Write', status: 'pending' }] }),
       toolResult('t1', 'ok'),
+      toolCall('t2', 'TodoWrite', { todos: [{ content: 'Its own', status: 'pending' }] }, 'c0'),
+      toolResult('t2', 'ok'),
     ].flatMap((m) => r.read(m));
     expect(out).toEqual([
       { kind: 'tool.started', turn: 'trn_1', call: 'c1', name: 'mcp__vantage__vantage_find', input: { q: 'orders' } },

@@ -14,6 +14,7 @@ import { ATTACHMENT_IMAGE_TYPES, attachmentPath, type SproutAttachment } from '.
 import { compactionLine, type CompactionLine } from './compaction.ts';
 import { movedLabel } from './moved.ts';
 import { deriveTurnFolds, groupEntriesByTurn, terminalReplyIndex, type TurnFold } from './turn-folds.ts';
+import { isSubagentCall, isSubagentStep, subagentOf, type Subagent } from './subagents.ts';
 
 /** Where a message of the person's stands: in the conversation, or on its way to the hub. Messages that wait in the queue are the queue's to show. */
 export type Delivery = 'sent' | 'sending';
@@ -53,19 +54,25 @@ export type TimelineRow =
   | { readonly kind: 'act'; readonly id: string; readonly entry: EntryOf<'act'> }
   | { readonly kind: 'turn-fold'; readonly id: string; readonly turn: string; readonly at: string; readonly label: string; readonly expanded: boolean }
   | ({ readonly kind: 'context-compaction'; readonly id: string; readonly at: string } & CompactionLine)
-  /** Where the hub's engine was replaced under the turn: what Sprout did about it, in one line. */
-  | { readonly kind: 'turn-moved'; readonly id: string; readonly at: string; readonly label: string }
+  /** A fact of the conversation's life drawn on its own: a subagent at work, a session cleared, a turn resumed or moved. */
+  | { readonly kind: 'event'; readonly id: string; readonly at: string; readonly event: TimelineEvent }
   /** The card the conversation was opened from: its thing, linked, and what it showed, folded. */
   | { readonly kind: 'about'; readonly id: string; readonly entry: EntryOf<'about'> }
-  /** Where the person cleared the session: Sprout sees nothing above it. */
-  | { readonly kind: 'fresh-session'; readonly id: string; readonly at: string }
-  /** Where the person pressed Resume on a turn the hub cut short: the turn that goes on with it follows. */
-  | { readonly kind: 'resumed'; readonly id: string; readonly at: string }
   /** The head of the turn at work: where its fold will be once it ends. */
   | { readonly kind: 'working'; readonly id: string; readonly since: string | null }
   /** Sprout is at work and nothing on the page shows it: no reply arriving, no tool running. After a step that failed, it opens that step's group. */
   | { readonly kind: 'thinking'; readonly id: string; readonly groupId?: string; readonly expanded?: boolean }
   | { readonly kind: 'failure'; readonly id: string; readonly text: string };
+
+export type TimelineEvent =
+  /** Subagents Sprout started one after another: one card, or a group that opens to each. */
+  | { readonly type: 'subagent'; readonly agents: readonly Subagent[] }
+  /** Where the person cleared the session: Sprout sees nothing above it. */
+  | { readonly type: 'fresh-session' }
+  /** Where the person pressed Resume on a turn the hub cut short: the turn that goes on with it follows. */
+  | { readonly type: 'resumed' }
+  /** Where the hub's engine was replaced under the turn: what Sprout did about it, in one line. */
+  | { readonly type: 'moved'; readonly label: string };
 
 export type TimelineRowOf<K extends TimelineRow['kind']> = Extract<TimelineRow, { readonly kind: K }>;
 export type UserMessageRow = Extract<TimelineRow, { readonly role: 'user' }>;
@@ -107,7 +114,8 @@ function sentFiles(conversationId: string | null | undefined, attachments: reado
 export function deriveTimelineRows({ conversation, conversationId, pending = [], expandedTurns, expandedWorkGroups }: TimelineRowsInput): TimelineRow[] {
   const rows: TimelineRow[] = [];
   if (conversation) {
-    const { entries } = conversation;
+    // A subagent's steps are its own: its card opens them.
+    const entries = conversation.entries.some(isSubagentStep) ? conversation.entries.filter((entry) => !isSubagentStep(entry)) : conversation.entries;
     const groups = groupEntriesByTurn(entries);
     const folds = deriveTurnFolds(conversation, groups);
     const foldOf = new Map<string, TurnFold>();
@@ -126,7 +134,7 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
     const rowOf = (entry: Exclude<Entry, WorkSource>): TimelineRow | null => {
       switch (entry.kind) {
         case 'message':
-          return entry.resumes ? { kind: 'resumed', id: entry.id, at: entry.at } : userRow(entry.id, entry.text, entry.at, 'sent', sentFiles(conversationId, entry.attachments));
+          return entry.resumes ? { kind: 'event', id: entry.id, at: entry.at, event: { type: 'resumed' } } : userRow(entry.id, entry.text, entry.at, 'sent', sentFiles(conversationId, entry.attachments));
         case 'text': {
           const ended = turns.get(entry.turn)?.ended;
           // A reply that ended with nothing in it says nothing.
@@ -141,7 +149,7 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
         case 'compacted':
           return { kind: 'context-compaction', id: entry.id, at: entry.at, ...compactionLine(entry) };
         case 'moved':
-          return { kind: 'turn-moved', id: entry.id, at: entry.at, label: movedLabel(entry.why) };
+          return { kind: 'event', id: entry.id, at: entry.at, event: { type: 'moved', label: movedLabel(entry.why) } };
         case 'about':
           return { kind: 'about', id: entry.id, entry };
       }
@@ -152,7 +160,7 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
     const groupFrom = (index: number, first: WorkSource): WorkSource[] => {
       const group = [first];
       if (foldedTurns.has(first.turn) && !foldOf.has(first.id)) return group;
-      for (let next = entries[index + group.length]; isWorkSource(next) && next.turn === first.turn && !activeWork.entryIds.has(next.id) && foldOf.get(next.id) === foldOf.get(first.id); next = entries[index + group.length]) group.push(next);
+      for (let next = entries[index + group.length]; isWorkSource(next) && !isSubagentCall(next) && next.turn === first.turn && !activeWork.entryIds.has(next.id) && foldOf.get(next.id) === foldOf.get(first.id); next = entries[index + group.length]) group.push(next);
       return group;
     };
 
@@ -165,6 +173,18 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
       if (activeWork.entryIds.has(entry.id)) continue;
       const hiddenBy = foldOf.get(entry.id);
       const hidden = hiddenBy !== undefined && !expandedTurns?.has(hiddenBy.turn);
+      if (isSubagentCall(entry)) {
+        // Subagents started one after another read as one group.
+        const calls = [entry];
+        for (let next = entries[index + 1]; isSubagentCall(next) && next.turn === entry.turn && foldOf.get(next.id) === hiddenBy; next = entries[index + 1]) {
+          calls.push(next);
+          index += 1;
+        }
+        if (hidden) continue;
+        const open = turns.get(entry.turn)?.ended === undefined;
+        rows.push({ kind: 'event', id: `subagent:${entry.id}`, at: entry.at, event: { type: 'subagent', agents: calls.map((call) => subagentOf(call, conversation, open)) } });
+        continue;
+      }
       if (isWorkSource(entry)) {
         const group = groupFrom(index, entry);
         index += group.length - 1;
@@ -175,7 +195,7 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
         continue;
       }
       if (hidden) continue;
-      if (entry.kind === 'message' && entry.fresh) rows.push({ kind: 'fresh-session', id: `fresh-session:${entry.id}`, at: entry.at });
+      if (entry.kind === 'message' && entry.fresh) rows.push({ kind: 'event', id: `fresh-session:${entry.id}`, at: entry.at, event: { type: 'fresh-session' } });
       const row = rowOf(entry);
       if (row) rows.push(row);
     }
@@ -203,6 +223,8 @@ function activityShows(last: Entry | undefined, turn: string): boolean {
   if (!last) return false;
   if (last.kind === 'text') return last.turn === turn;
   if (last.kind === 'ask') return last.answer === undefined;
+  // A subagent at work shows on its card.
+  if (isSubagentCall(last)) return last.turn === turn && last.ended === undefined;
   return false;
 }
 
@@ -216,9 +238,11 @@ function sameFields(a: object, b: object, same: (x: unknown, y: unknown) => bool
 
 const sameList = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((item, index) => Object.is(item, b[index]));
 
+const sameItem = (x: unknown, y: unknown): boolean => Object.is(x, y) || (Array.isArray(x) && Array.isArray(y) && sameList(x, y));
+
 /** Two rows that say the same thing: every field equal, a field that is a small record equal field by field, a list equal item by item. */
 function sameRow(a: TimelineRow, b: TimelineRow): boolean {
-  return sameFields(a, b, (x, y) => x === y || (Array.isArray(x) && Array.isArray(y) ? sameList(x, y) : isRecord(x) && isRecord(y) && sameFields(x, y, Object.is)));
+  return sameFields(a, b, (x, y) => x === y || (Array.isArray(x) && Array.isArray(y) ? sameList(x, y) : isRecord(x) && isRecord(y) && sameFields(x, y, sameItem)));
 }
 
 /**

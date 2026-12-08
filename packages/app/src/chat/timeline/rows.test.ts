@@ -211,16 +211,50 @@ describe('the rows of a conversation', () => {
   test('a turn that moved to another copy of the engine says so where it moved; the line folds with the work around it, and stays in view when it is all there is', () => {
     const moved = (why: 'stopping' | 'lost'): EventBody => ({ kind: 'turn.moved', turn: 't1', why });
     const live = rowsOf([...sent('m1', 'Build it'), text('t1', 0, 'Reading. '), moved('stopping')]);
-    expect(live.find((row) => row.kind === 'turn-moved')).toMatchObject({ label: 'The hub restarted. Sprout went on from where it was.' });
+    expect(live.find((row) => row.kind === 'event')).toMatchObject({ event: { type: 'moved', label: 'The hub restarted. Sprout went on from where it was.' } });
 
     const bodies = [...sent('m1', 'Build it'), text('t1', 0, 'Half an ans'), moved('lost'), text('t1', 1, 'The whole answer.'), ...ended('t1', 9_000)];
     expect(ids(rowsOf(bodies))).toEqual(['m1', 'turn-fold:t1', 't1:1']);
     const open = rowsOf(bodies, new Set(['t1']));
-    expect(open.map((row) => row.kind)).toEqual(['message', 'turn-fold', 'message', 'turn-moved', 'message']);
-    expect(open[3]).toMatchObject({ label: 'The hub restarted. Sprout began this answer again.' });
+    expect(open.map((row) => row.kind)).toEqual(['message', 'turn-fold', 'message', 'event', 'message']);
+    expect(open[3]).toMatchObject({ event: { type: 'moved', label: 'The hub restarted. Sprout began this answer again.' } });
 
     const alone = rowsOf([...sent('m1', 'Build it'), moved('stopping'), text('t1', 0, 'Done.'), ...ended('t1', 9_000)]);
-    expect(alone.map((row) => row.kind)).toEqual(['message', 'turn-moved', 'message']);
+    expect(alone.map((row) => row.kind)).toEqual(['message', 'event', 'message']);
+  });
+
+  test('a subagent is one card that holds its own steps, and subagents started together are one group', () => {
+    const agent = (call: string, description: string): EventBody[] => [
+      { kind: 'tool.started', turn: 't1', call, name: 'Agent', input: { description, prompt: `Look at ${description}`, subagent_type: 'general-purpose' } },
+      { kind: 'task.started', task: `task-${call}`, description, call, background: false },
+    ];
+    const step = (call: string, parent: string): EventBody => ({ kind: 'tool.started', turn: 't1', call, name: 'mcp__vantage__vantage_read', input: { addresses: ['harbor/shop'] }, parent });
+    const one = rowsOf([...sent('m1', 'Check the shop'), ...agent('a1', 'Read the shop'), step('s1', 'a1')]);
+    expect(one.map((row) => row.kind)).toEqual(['message', 'working', 'event']);
+    const card = one[2] as Extract<TimelineRow, { kind: 'event' }>;
+    expect(card.event).toMatchObject({ type: 'subagent', agents: [{ id: 'a1', title: 'Read the shop', kind: 'general-purpose', prompt: 'Look at Read the shop', status: 'running', steps: [{ id: 's1', status: 'inProgress' }] }] });
+
+    const both = rowsOf([
+      ...sent('m1', 'Check the shop'),
+      ...agent('a1', 'Read the shop'),
+      ...agent('a2', 'Read the till'),
+      step('s1', 'a1'),
+      { kind: 'tool.ended', call: 's1', output: 'ok', error: false },
+      { kind: 'tool.ended', call: 'a1', output: 'The shop is fine.', error: false },
+      { kind: 'task.ended', task: 'task-a1', status: 'completed', summary: 'The shop is fine.' },
+      { kind: 'tool.ended', call: 'a2', output: 'No till.', error: true },
+      text('t1', 0, 'Both read.'),
+      ...ended('t1', 9_000),
+    ], new Set(['t1']));
+    const group = both.find((row): row is Extract<TimelineRow, { kind: 'event' }> => row.kind === 'event');
+    expect(group?.event).toMatchObject({ type: 'subagent', agents: [{ id: 'a1', status: 'completed', result: 'The shop is fine.' }, { id: 'a2', status: 'failed', result: 'No till.' }] });
+    // A subagent's steps never draw in the conversation's own work.
+    expect(ids(both)).not.toContain('s1');
+  });
+
+  test('a cleared session and a resumed turn are events of their own', () => {
+    const rows = rowsOf([{ kind: 'sent', id: 'm1', text: 'Start over', fresh: true }, { kind: 'sent', id: 'm2', text: 'Start over', resumes: 't1' }]);
+    expect(rows.flatMap((row) => (row.kind === 'event' ? [row.event.type] : []))).toEqual(['fresh-session', 'resumed']);
   });
 
   test('a reply that ended with nothing in it says nothing', () => {

@@ -1,0 +1,202 @@
+// upstream: t3code timeline.subagents@81067ae2c3be73c6986eb40c315527df1d700d67
+// upstream: t3code apps/web/src/components/chat/TimelineV2EventRow.logic.ts@81067ae2c3be73c6986eb40c315527df1d700d67
+// upstream: t3code packages/client-runtime/src/state/subagentDisplay.ts@81067ae2c3be73c6986eb40c315527df1d700d67
+/**
+ * A subagent Sprout handed part of its work to: Claude Code's Agent tool,
+ * read from its call, the steps it took under that call, and the task the
+ * hub saw start and end for it. Sprout's subagents run inside the turn on
+ * the same model and tools; none is a conversation of its own, so a person
+ * reads its work, never writes to it.
+ */
+import type { Conversation, Entry, EntryOf, Task } from '../state/conversation.ts';
+import { workEntryOf, type WorkLogEntry } from '../work-log/entry.ts';
+import { workEntryDisplayLabel } from '../work-log/presentation.ts';
+
+/** The Claude Code tool that starts a subagent. */
+export const SUBAGENT_TOOL = 'Agent';
+
+export type SubagentStatus = 'running' | 'completed' | 'failed' | 'stopped';
+
+export interface Subagent {
+  /** The call that started it. */
+  readonly id: string;
+  readonly title: string;
+  /** The kind of subagent Sprout asked for, when it named one. */
+  readonly kind: string | null;
+  /** What Sprout told it to do. */
+  readonly prompt: string;
+  /** It runs on after the call answers, and the turn goes on without it. */
+  readonly background: boolean;
+  readonly status: SubagentStatus;
+  readonly startedAt: string;
+  readonly completedAt: string | null;
+  /** What it answered, once it has. */
+  readonly result: string | null;
+  /** Its newest step, as one line. */
+  readonly progress: string | null;
+  readonly steps: readonly WorkLogEntry[];
+}
+
+/** A call that starts a subagent of Sprout's own; one a subagent makes is a step of that subagent. */
+export const isSubagentCall = (entry: Entry | undefined): entry is EntryOf<'tool'> => entry?.kind === 'tool' && entry.name === SUBAGENT_TOOL && entry.parent === undefined;
+
+/** A step a subagent took: it shows under its subagent, never in the conversation's own work. */
+export const isSubagentStep = (entry: Entry): boolean => entry.kind === 'tool' && entry.parent !== undefined;
+
+const text = (input: unknown, key: string): string | undefined => {
+  const value = typeof input === 'object' && input !== null ? (input as Record<string, unknown>)[key] : undefined;
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+};
+
+const ENDED: Readonly<Record<NonNullable<Task['ended']>['status'], SubagentStatus>> = { completed: 'completed', failed: 'failed', stopped: 'stopped' };
+
+function statusOf(call: EntryOf<'tool'>, task: Task | undefined, background: boolean, turnOpen: boolean): SubagentStatus {
+  if (task?.ended) return ENDED[task.ended.status];
+  if (background) return task || turnOpen ? 'running' : 'stopped';
+  if (call.ended) return call.ended.error ? 'failed' : 'completed';
+  return turnOpen ? 'running' : 'stopped';
+}
+
+/** One subagent per call and reading, so one that did not change is the same value on every reading. */
+const made = new WeakMap<EntryOf<'tool'>, { readonly key: string; readonly agent: Subagent }>();
+
+/** The subagent a call started, as the conversation tells it now; `turnOpen` says the call's turn still works. */
+export function subagentOf(call: EntryOf<'tool'>, conversation: Pick<Conversation, 'entries' | 'tasks'>, turnOpen: boolean): Subagent {
+  const task = conversation.tasks.findLast((candidate) => candidate.call === call.id);
+  const children = conversation.entries.filter((entry): entry is EntryOf<'tool'> => entry.kind === 'tool' && entry.parent === call.id);
+  const key = [turnOpen, task?.ended?.at, task?.startedAt, ...children.map((child) => `${child.id}:${child.ended?.at ?? ''}`)].join('|');
+  const cached = made.get(call);
+  if (cached?.key === key) return cached.agent;
+  const background = task?.background ?? (typeof call.input === 'object' && call.input !== null && (call.input as Record<string, unknown>)['run_in_background'] === true);
+  const steps = children.map((child, index) => workEntryOf(child, turnOpen, index === children.length - 1));
+  const newest = steps[steps.length - 1];
+  const status = statusOf(call, task, background, turnOpen);
+  const answered = background ? undefined : call.ended;
+  const agent: Subagent = {
+    id: call.id,
+    title: formatSubagentDisplayTitle(text(call.input, 'description') ?? task?.description ?? 'Subagent'),
+    kind: text(call.input, 'subagent_type') ?? null,
+    prompt: text(call.input, 'prompt') ?? '',
+    background,
+    status,
+    startedAt: task?.startedAt ?? call.at,
+    completedAt: task?.ended?.at ?? answered?.at ?? null,
+    result: task?.ended?.summary || answered?.output || null,
+    progress: newest ? workEntryDisplayLabel(newest) : null,
+    steps,
+  };
+  made.set(call, { key, agent });
+  return agent;
+}
+
+export const isSubagentActive = (status: SubagentStatus): boolean => status === 'running';
+
+export const SUBAGENT_STATUS_LABEL: Readonly<Record<SubagentStatus, string>> = { running: 'Running', completed: 'Completed', failed: 'Failed', stopped: 'Stopped' };
+
+/** When a set of subagents began, and when the last ended once none still runs. */
+export function subagentGroupTiming(agents: readonly Pick<Subagent, 'status' | 'startedAt' | 'completedAt'>[]): Pick<Subagent, 'status' | 'startedAt' | 'completedAt'> {
+  let startMs: number | null = null;
+  let endMs: number | null = null;
+  let endUnknown = false;
+  for (const agent of agents) {
+    const started = Date.parse(agent.startedAt);
+    if (!Number.isNaN(started)) startMs = startMs === null ? started : Math.min(startMs, started);
+    if (agent.completedAt) {
+      const ms = Date.parse(agent.completedAt);
+      endMs = endMs === null ? ms : Math.max(endMs, ms);
+    } else {
+      endUnknown = true;
+    }
+  }
+  const live = agents.some(({ status }) => isSubagentActive(status));
+  return {
+    status: live ? 'running' : 'completed',
+    startedAt: startMs === null ? '' : new Date(startMs).toISOString(),
+    completedAt: live || endUnknown || endMs === null ? null : new Date(endMs).toISOString(),
+  };
+}
+
+export function subagentGroupSummary(members: readonly Pick<Subagent, 'status'>[]): { readonly label: string; readonly active: boolean; readonly failed: boolean } {
+  const active = members.some(({ status }) => isSubagentActive(status));
+  const count = members.length;
+  const noun = count === 1 ? 'subagent' : 'subagents';
+  return { label: active ? `Kicked off ${count} ${noun}` : `Ran ${count} ${noun}`, active, failed: members.some(({ status }) => status === 'failed') };
+}
+
+export function summarizeSubagentStatuses(statuses: readonly SubagentStatus[]): string {
+  const counts = { working: 0, done: 0, failed: 0, stopped: 0 };
+  for (const status of statuses) {
+    if (status === 'running') counts.working += 1;
+    else if (status === 'completed') counts.done += 1;
+    else if (status === 'failed') counts.failed += 1;
+    else counts.stopped += 1;
+  }
+  return (Object.keys(counts) as (keyof typeof counts)[])
+    .filter((key) => counts[key] > 0)
+    .map((key) => `${counts[key]} ${key}`)
+    .join(' · ');
+}
+
+export function formatSubagentDisplayTitle(title: string): string {
+  const displayTitle = title.replace(/^Subagent:\s*/i, '');
+  const path = /^\/root\/(?:[^/]+\/)*([^/]+)\/?$/u.exec(displayTitle);
+  if (path === null) return displayTitle;
+  const name = (path[1] ?? '').replace(/[_\s]+/gu, ' ').trim();
+  return name.replace(/(^|\s)\S/gu, (letter) => letter.toUpperCase()) || displayTitle;
+}
+
+/** What the subagent says now, in a line or a few: its result once it ended, else its newest step. */
+export function subagentDetailPreview(input: { readonly status: SubagentStatus; readonly result?: string | null | undefined; readonly progress?: string | null | undefined }): string | null {
+  const terminal = !isSubagentActive(input.status);
+  const preferred = terminal ? input.result : input.progress;
+  const fallback = terminal ? input.progress : input.result;
+  const detail = preferred?.trimStart() || fallback?.trimStart() || '';
+  if (detail.length <= 280) return detail.trimEnd().replace(/\s+/gu, ' ') || null;
+  const whitespace = /\s+/uy;
+  let compact = '';
+  for (let index = 0; index < detail.length; index += 1) {
+    whitespace.lastIndex = index;
+    const gap = whitespace.exec(detail);
+    if (gap) {
+      index += gap[0].length;
+      if (index === detail.length) break;
+      if (compact.length > 0) compact += ' ';
+    }
+    compact += detail[index];
+    if (compact.length > 280) {
+      let end = 280;
+      const previous = compact.charCodeAt(end - 1);
+      const next = compact.charCodeAt(end);
+      if (previous >= 0xd800 && previous <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) end -= 1;
+      return `${compact.slice(0, end).trimEnd()}…`;
+    }
+  }
+  return compact || null;
+}
+
+/** A subagent's line on its card: Markdown links and list marks dropped, on one line. */
+export function subagentCardDetail(detail: string | null | undefined): string | null {
+  if (!detail || /^Child task ended with status\b/i.test(detail)) return null;
+  return (
+    detail
+      .replace(/!?\[([^\]]+)\]\((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*\)/g, '$1')
+      .replace(/`/g, '')
+      .replace(/^[ \t]*[-*][ \t]+/gm, '')
+      .replace(/\s+/g, ' ')
+      .trim() || null
+  );
+}
+
+/** How long a subagent ran, or has run so far: `42s`, `3m 05s`, `1h 07m`. Null before it has a start. */
+export function formatSubagentElapsed(agent: Pick<Subagent, 'status' | 'startedAt' | 'completedAt'>, nowMs: number): string | null {
+  const started = Date.parse(agent.startedAt);
+  if (Number.isNaN(started)) return null;
+  const ended = agent.completedAt ? Date.parse(agent.completedAt) : isSubagentActive(agent.status) ? nowMs : Number.NaN;
+  if (Number.isNaN(ended)) return null;
+  const seconds = Math.max(0, Math.floor((ended - started) / 1000));
+  const minutes = Math.floor(seconds / 60);
+  if (minutes === 0) return `${seconds}s`;
+  const hours = Math.floor(minutes / 60);
+  if (hours === 0) return `${minutes}m ${String(seconds % 60).padStart(2, '0')}s`;
+  return `${hours}h ${String(minutes % 60).padStart(2, '0')}m`;
+}
