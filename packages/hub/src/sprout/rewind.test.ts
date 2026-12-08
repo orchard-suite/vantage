@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createLive } from '../live.ts';
 import { testApp } from '../testing.ts';
 import { createHubApp } from '../web/app.ts';
@@ -106,5 +108,20 @@ describe('going back and forking, through the routes', () => {
     expect(row?.session_id).toBe('harbor-session');
     // The source goes on as it was.
     expect((await h.kinds(c.id)).at(-1)?.kind).toBe('queued');
+  });
+
+  test('a fork made before the list kept its source gets it from its own fork event, and a fork of a fork names its own', async () => {
+    const h = await hub();
+    const c = (await h.call(ANA, SPROUT_API, 'POST', {})).body as unknown as ConversationSummary;
+    await append(h.t.ctx.db, c.id, [{ kind: 'titled', title: 'Dock' }, ...answered('m1', 't1', 'p1')]);
+    await h.t.ctx.db.query("update sprout_conversations set session_id = 'harbor-session' where id = $1", [c.id]);
+    const fork = (await h.call(ANA, forkPath(c.id), 'POST', { turn: 't1' })).body as unknown as ConversationSummary;
+    await append(h.t.ctx.db, fork.id, answered('m2', 't2', 'p2'));
+    const again = (await h.call(ANA, forkPath(fork.id), 'POST', { turn: 't2' })).body as unknown as ConversationSummary;
+    await h.t.ctx.db.query('update sprout_conversations set forked_from = null');
+    await h.t.ctx.db.exec(readFileSync(join(import.meta.dir, '../../migrations/0166_sprout_fork_lineage.sql'), 'utf8'));
+    const rows = await h.t.ctx.db.query<{ id: string; forked_from: string | null }>('select id, forked_from from sprout_conversations');
+    const from = new Map(rows.map((r) => [r.id, r.forked_from]));
+    expect([from.get(c.id), from.get(fork.id), from.get(again.id)]).toEqual([null, c.id, fork.id]);
   });
 });
