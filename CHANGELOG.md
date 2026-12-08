@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.48.1](https://github.com/orchard-suite/vantage/compare/v5.48.0...v5.48.1) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** rework items when a kind's moves change ([6ffca3e](https://github.com/orchard-suite/vantage/commit/6ffca3e759dda2722ae578adab01af7111a9e541))
+
 ## [5.48.0](https://github.com/orchard-suite/vantage/compare/v5.47.2...v5.48.0) (2026-12-08)
 
 ### Features
