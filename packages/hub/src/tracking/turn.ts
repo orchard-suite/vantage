@@ -16,6 +16,7 @@
  * here alone, so they never disagree on whose turn it is (VANR-398).
  */
 import type { AppContext } from '../context.ts';
+import { dayOf } from '../day.ts';
 import type { Criterion } from './criteria.ts';
 import { hasFact } from './facts.ts';
 import { rootOf, type KindDef } from './kinds.ts';
@@ -122,6 +123,12 @@ async function planTurn(ctx: AppContext, t: TurnInput, owner: string): Promise<T
   return { whose: 'owner', text: `${owner}, or their agent in a session they start, to approve its plan: no standing delegation lets an agent approve it alone`, person: { as: 'owner' } };
 }
 
+/** The day a not-started item starts, when that day has not come in the estate's zone (VAN-3140). */
+export function startsLater(item: Pick<ItemState, 'class' | 'began' | 'labels'>, today = dayOf()): string | undefined {
+  const start = item.labels['start'];
+  return item.class === 'not-started' && item.began === null && typeof start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(start) && start > today ? start : undefined;
+}
+
 /** The item's next turn; none for an item done, or parked with no question open. */
 export async function turnOf(ctx: AppContext, t: TurnInput): Promise<Turn | undefined> {
   const { item } = t;
@@ -133,6 +140,9 @@ export async function turnOf(ctx: AppContext, t: TurnInput): Promise<Turn | unde
   if (approvals.length) return { whose: 'person', text: `${approverWords(t, [...new Set(approvals.flatMap((a) => a.who))].filter((r) => r !== 'holder'))}, to ${[...new Set(approvals.map((a) => a.label))].join(' or ')}`, person: { as: 'approver' } };
   if (t.claim) return { whose: 'holder', text: `its holder: ${t.claim}` };
   if (t.holders.length) return { whose: 'holder', text: `its holder: ${t.holders.join(', ')}` };
+  // Before the day it starts, it waits on the date; its owner may start it early (VAN-3140).
+  const starts = startsLater(item);
+  if (starts) return { whose: 'waits', text: `the day it starts, ${starts}; ${t.owner ?? 'its owner'} may start it early` };
   // A task is a thing a person does (VAN-3135, VAN-3139): its owner's to do and mark done, unless they handed it to agents.
   if (rootOf(t.def) === 'task' && !(item.delegate && !item.heldBack)) return { whose: 'person', text: `${t.owner ?? 'its owner'}, to do it and mark it done`, person: { as: 'owner' } };
   const job = t.def.states.find((st) => st.id === item.state)?.job;

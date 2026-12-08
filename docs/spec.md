@@ -2887,15 +2887,26 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   lifecycle has no parked state from an approved one goes back to be
   shaped first. Reshaped approved work is approved again. A proposal
   carries each as a change (VAN-3028).
-- **Due dates.** The hub reads the dates a shipped base declares. A work
-  item's `due` is when it is owed: overdue when it falls before today,
+- **Start and due days.** Every item may carry `start`, the day work on
+  it may begin, and `due`, the day it is owed (VAN-3140): every kind has
+  both, laid over its own labels, and one write sets them. A due day
+  before the start day is refused. Before its start day, an item not
+  started waits on the date: `blocked`, out of every queue and off every
+  Desk, its turn the day it starts. `hub_today()` answers the day in the
+  estate's time zone, so the wait closes at the start of that day with
+  no job and no event, and the item is `freed`. Starting or finishing it
+  early clears the wait; the day stays. A parent's card names the
+  earliest start among its open parts still waiting on their day and
+  the latest due; a forecast starts a dated item no sooner than its day.
+  The item page shows both days in one chip, and a person who may write
+  the item sets them in one form. `due` is when it is owed: overdue when it falls before today,
   due soon from today through `DUE_SOON_DAYS` (default 3) after it, both
   in the hub's time zone, and neither once the item is done or parked.
   The lists answer `due=soon` and `due=overdue`; the card shows the date
   and whether it is overdue; the Work tab marks overdue items and filters
   by them; a kind's outline counts them. One function names the items
   that became due soon or overdue since a given day, for the daily
-  notices. A module's own labels stay unread (VAN-3025, VAN-3005).
+  notices. A module's other labels stay unread (VAN-3025, VAN-3005).
 - **The item page.** An item's page reads as sentences before fields:
   its state, since when, who owns, holds, and works it; a warning when
   the forecast waits on an item that has not started or is parked; the

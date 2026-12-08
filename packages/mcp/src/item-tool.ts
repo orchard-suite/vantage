@@ -74,6 +74,8 @@ const action = {
       title: z.string().max(WRITTEN_TITLE_MAX, tooLongError('step', WRITTEN_TITLE_RULE)).describe('The step, as what the person does: "Run the setup script elevated on the build host"'),
       body: z.string().optional().describe('How to do it, when the title is not enough'),
       to: z.string().optional().describe('Who does it: an email, or team:<slug>; else whoever a question on the item would ask'),
+      start: z.string().optional().describe('YYYY-MM-DD: the day it may start; until then it waits on the date and is on nobody\'s Desk (VAN-3140)'),
+      due: z.string().optional().describe('YYYY-MM-DD: the day it should be done; past it, open, it is overdue'),
     })
     .strict()
     .optional()

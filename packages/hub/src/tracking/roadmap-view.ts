@@ -168,7 +168,7 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
     const span = spanFrom(r.span);
     const [start, end] = [r.labels['start'] ?? span?.start, r.labels['end'] ?? span?.end].map((v) => (typeof v === 'string' ? v : undefined));
     const owner = r.owner_kind && r.owner_id ? owners.get(`${r.owner_kind}:${r.owner_id}`) : undefined;
-    const due = dueOf(r.root ?? undefined, r.labels, r.class, today, ctx.config.DUE_SOON_DAYS);
+    const due = dueOf(r.labels, r.class, today, ctx.config.DUE_SOON_DAYS);
     const short = r.labels['short'];
     const parent = r.parent_id ? keyOf.get(r.parent_id) : undefined;
     return {

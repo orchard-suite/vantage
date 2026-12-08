@@ -107,6 +107,12 @@ export function jobOf(def: Pick<KindDef, 'base' | 'root'>): BaseKind | undefined
   return root !== undefined && ONE_PER_SPACE[root] !== undefined ? root : undefined;
 }
 
+/** The two days every kind carries (VAN-3140): `start`, before which an item waits on the date, and `due`, after which an open one is overdue. */
+export const DAY_LABELS: readonly KindLabel[] = [
+  { name: 'start', type: 'date', title: 'Starts' },
+  { name: 'due', type: 'date', title: 'Due' },
+];
+
 const shippedDefs = new Map<BaseKind, KindDef>();
 
 /** A shipped kind as the hub enforces it. */
@@ -136,7 +142,9 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
   if (!own && !base) throw badRequest(`kind ${k.prefix} names no lifecycle; name a lifecycle view with lifecycle: <view id>, or build on a shipped kind with base: work-item`);
   // A kind adds its labels, roles, and parts to its base's; a label or a role it names again takes the base's place.
   const ownLabels = k.labels ?? [];
-  const labels = [...(base?.labels ?? []).filter((b) => !ownLabels.some((l) => l.name === b.name)), ...ownLabels];
+  const laid = [...(base?.labels ?? []).filter((b) => !ownLabels.some((l) => l.name === b.name)), ...ownLabels];
+  // Every item carries the day it starts and the day it is due (VAN-3140), whether or not its kind names them.
+  const labels = [...laid, ...DAY_LABELS.filter((d) => !laid.some((l) => l.name === d.name))];
   const roles = { ...(base?.roles ?? {}), ...(k.roles ?? {}) };
   const parts = [...new Set([...(base?.parts ?? []), ...(k.parts ?? [])])];
   // A shipped kind may itself build on another, as the delivery paths build on roadmap-item: the root is where the chain ends.

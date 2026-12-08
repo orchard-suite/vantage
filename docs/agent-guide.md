@@ -2475,11 +2475,24 @@ views: []
   label one of their moves needs, is refused, naming the kinds and the
   items it would strand. A base keeps its prefix and its kind block while
   a kind builds on it.
-- A kind built on the work item has a `due` date. The hub reads it: an
-  item is overdue when its due day is before today, and due soon from
-  today through the hub's window (3 days unless the estate sets
-  another), both in the hub's time zone. A done or parked item is
-  neither. Other date labels are shown and sorted, never read.
+- Every kind has two days the hub reads (VAN-3140), whether or not its
+  file names them: `start`, the day work on it may begin, and `due`, the
+  day it should be done. Set both in one write, as `YYYY-MM-DD` labels:
+  `{"item": "SW-12", "labels": {"start": "2026-12-10", "due":
+  "2026-12-12"}}`, or `null` to clear one. A due day before the start day
+  is refused. Before its start day an open item that nobody started
+  waits on the date: it reads `SW#blocked`, no queue offers it, and it
+  is on nobody's Desk; its card's turn says `the day it starts`. At the
+  start of that day, in the hub's time zone, the wait closes by itself
+  and the item is `SW#freed`. Its owner or holder may start it or finish
+  it early; that clears the wait, and the day stays in its history. The
+  due day never holds work back: an item is overdue when its due day is
+  before today, and due soon from today through the hub's window (3
+  days unless the estate sets another). A done or parked item is
+  neither. A parent's card says `parts:` with the earliest start among
+  its open parts still waiting on their day, and the latest due, and a
+  forecast counts a date's wait as any wait. Other date labels are shown
+  and sorted, never read.
 - `owner: forms` says another system keeps the content: its items have
   no body, and the system puts them by its own key.
 - The hub tells the people an item names about it, through the estate's
@@ -2799,7 +2812,7 @@ the item that replaced it.
   has one, then by each item's place, then newest first. An item nobody
   placed comes after the placed ones, so a kind nobody orders reads newest
   first.
-- A kind that reads `due` has two more parts: `SW#overdue` and
+- Every kind has two more parts: `SW#overdue` and
   `SW#due-soon`. Its outline counts both, and a row says `OVERDUE` or
   `due soon`. The card has `due: 2026-11-30, overdue`; set the date in
   `labels.due`. The Work tab marks overdue cards and rows and filters by
@@ -2816,7 +2829,8 @@ the item that replaced it.
   before its approval is not stale), `SW#quiet` (open with no event for
   the kind's `stale_days`, for a kind that sets them), and
   `SW#blocked` (open, with a waits-on link to an item not done or
-  parked, a ticket not closed, or a catalog run not ended), `SW#waiting`
+  parked, a ticket not closed, or a catalog run not ended, or not
+  started before the day it starts, VAN-3140), `SW#waiting`
   (not done, with a question open on it: it waits on the person the
   question asks, in whatever state it stands, VAN-3137), `SW#released` (open, in a
   state proof alone never moves on, nobody holds or claims it, and a
@@ -2829,8 +2843,8 @@ the item that replaced it.
   another done state, and the proof it names has not certified it yet;
   an item that names no proof never is, VAN-3079), and `SW#freed` (not
   started, nobody holds or claims it, not stale, and everything it
-  waited on is done or parked: the work just became free to start,
-  VAN-0007). Letting go of an
+  waited on is done or parked, or the day it starts has come: the work
+  just became free to start, VAN-0007, VAN-3140). Letting go of an
   orphan, or finishing a run on it, answers with the calls that give it
   a turn. A move that closes an item answers with the items it
   freed (`frees SW-14, free to start now`), and each freed item shows on
@@ -3428,7 +3442,8 @@ note you may change has Edit or retract under it.
   space's task kind (its `Tasks` list; else the person's own), owned by
   the person a question would ask (or `to`: an email, or
   `team:<slug>`), part of the item, and the item waits on it. Add `body`
-  when the title is not enough. The item stays in its state and reads
+  when the title is not enough, and `start` and `due` (`YYYY-MM-DD`)
+  when the step belongs on a day: before `start` it is on nobody's Desk. The item stays in its state and reads
   `SW#blocked`; the step is never proof of it. The person sees it under
   Do on their Desk and finishes it with Done, and a note if they like.
   That frees the item, and your run hears it on its next beat

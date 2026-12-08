@@ -3,27 +3,29 @@ import { itemPage, testApp, workPage, type TestApp } from '../testing.ts';
 import type { WorkView } from '../web/work-page.ts';
 import { dayOf } from '../day.ts';
 import { kindOutline, itemOutline } from '../text/items.ts';
-import { addDays, dueOf, newlyDue, readsDue } from './due.ts';
+import { addDays, dueOf, newlyDue } from './due.ts';
+import { kindOf } from './kinds.ts';
+import { parseDocumentText } from '@vantage/model';
 import { find, get } from './read.ts';
 import { move, put } from './write.ts';
 
 describe('which kinds read a due date', () => {
-  test('a kind whose chain ends at the shipped work item reads due; a module label of the same name stays unread', () => {
-    expect(readsDue({ base: 'work-item' })).toBe(true);
-    expect(readsDue({ base: 'SW', root: 'work-item' })).toBe(true);
-    expect(readsDue({ base: 'roadmap-item' })).toBe(false);
-    expect(readsDue({})).toBe(false);
+  test('every kind carries a start day and a due day, whether or not it names them (VAN-3140)', () => {
+    for (const yaml of ['title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n', 'title: Shop roadmap\nkind: { prefix: SR, name: Shop roadmap, base: roadmap-item }\nviews: []\n']) {
+      const def = kindOf(parseDocumentText(yaml).document!)!;
+      expect(def.labels.filter((l) => l.name === 'start' || l.name === 'due').map((l) => [l.name, l.type]).sort()).toEqual([['due', 'date'], ['start', 'date']]);
+    }
   });
 
   test('overdue is before today, due soon is today through the window, and done or parked is neither', () => {
     const today = '2026-12-30';
     expect(addDays(today, 3)).toBe('2027-01-02');
-    expect(dueOf('work-item', { due: '2026-12-29' }, 'in-progress', today, 3)).toEqual({ date: '2026-12-29', overdue: true, soon: false });
-    expect(dueOf('work-item', { due: today }, 'not-started', today, 3)).toEqual({ date: today, overdue: false, soon: true });
-    expect(dueOf('work-item', { due: '2027-01-02' }, 'not-started', today, 3)?.soon).toBe(true);
-    expect(dueOf('work-item', { due: '2027-01-03' }, 'not-started', today, 3)).toEqual({ date: '2027-01-03', overdue: false, soon: false });
-    expect(dueOf('work-item', { due: '2026-12-29' }, 'done', today, 3)).toEqual({ date: '2026-12-29', overdue: false, soon: false });
-    expect(dueOf(undefined, { due: '2026-12-29' }, 'in-progress', today, 3)).toBeUndefined();
+    expect(dueOf({ due: '2026-12-29' }, 'in-progress', today, 3)).toEqual({ date: '2026-12-29', overdue: true, soon: false });
+    expect(dueOf({ due: today }, 'not-started', today, 3)).toEqual({ date: today, overdue: false, soon: true });
+    expect(dueOf({ due: '2027-01-02' }, 'not-started', today, 3)?.soon).toBe(true);
+    expect(dueOf({ due: '2027-01-03' }, 'not-started', today, 3)).toEqual({ date: '2027-01-03', overdue: false, soon: false });
+    expect(dueOf({ due: '2026-12-29' }, 'done', today, 3)).toEqual({ date: '2026-12-29', overdue: false, soon: false });
+    expect(dueOf({}, 'in-progress', today, 3)).toBeUndefined();
   });
 });
 

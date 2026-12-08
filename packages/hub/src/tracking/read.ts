@@ -19,7 +19,7 @@ import { findItem, reachOf, visibleWhere, type Found, type Reach } from './acces
 import { linkText } from './links.ts';
 import { isWorked, readProof, type Proof } from './worked.ts';
 import { NEXT_ROUND, type EventData, type ItemState, type LabelValue, type LinkRel } from './state.ts';
-import { proofAtSql, spanFrom, spanOf, spanSql, type Span } from './dates.ts';
+import { partDaysOf, proofAtSql, spanFrom, spanOf, spanSql, type PartDays, type Span } from './dates.ts';
 import { horizonOf, orderSql } from './rank.ts';
 import { isMilestone, rollupOf, type Rollup } from './milestone.ts';
 import { goalOf, isGoal, type GoalView } from './goal.ts';
@@ -116,9 +116,11 @@ export interface Card {
   readonly runs: number;
   /** For a parent: the span its parts give it, from the earliest start to the latest end. */
   readonly span?: Span;
+  /** For a parent: the earliest day a part that waits on the date starts, and the latest day a part is due (VAN-3140). */
+  readonly partDays?: PartDays;
   /** For a milestone: what links toward it, rolled up. */
   readonly milestone?: Rollup;
-  /** For a kind that reads `due`: the day it is owed, and whether it is overdue or due soon today. */
+  /** The day it is owed, when it names one, and whether it is overdue or due soon today (VAN-3140). */
   readonly due?: Due;
   /** For a proposal: its changes read against the plan now (VAN-3028). */
   readonly proposal?: ProposalView;
@@ -177,6 +179,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
   const parentId = item.links.find((l) => l.rel === 'part-of')?.target;
   const members = await membersOf(ctx.db, item.orgId, def);
   const span = await spanOf(ctx.db, item.id);
+  const partDays = await partDaysOf(ctx.db, item.id);
   const delegated = await delegationText(ctx.db, item);
   const scope = item.scope ?? (await maybe<{ scope: string | null }>(ctx.db, 'select scope from workspaces where id = $1', [item.workspaceId]))?.scope ?? null;
   const forecast = await cardForecast(ctx, p, item, def);
@@ -224,13 +227,14 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     ...(await resumeOf(ctx, item)),
     runs: item.runs,
     ...(span ? { span } : {}),
+    ...(partDays ? { partDays } : {}),
     ...(isMilestone(def) ? { milestone: await rollupOf(ctx.db, item, forecast.range) } : {}),
     ...(isGoal(def) ? { goal: await goalOf(ctx, p, item) } : {}),
     ...(forecast.line ? { forecast: forecast.line } : {}),
     ...(forecast.outlook ? { outlook: forecast.outlook } : {}),
     ...(await moneyOf(ctx, p, item, def).then((money) => (money ? { money } : {}))),
     ...(unreadable.length ? { unreadable } : {}),
-    ...withDue(dueOf(rootOf(def), item.labels, item.class, dayOf(), ctx.config.DUE_SOON_DAYS)),
+    ...withDue(dueOf(item.labels, item.class, dayOf(), ctx.config.DUE_SOON_DAYS)),
     ...(isRisk(def) && exposureText(item.labels) ? { exposure: exposureText(item.labels)! } : {}),
     ...(isProposal(def) ? { proposal: await proposalView(ctx, p, item, await bodyOf(ctx, item)) } : {}),
     related,
@@ -333,7 +337,7 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
       const owner = x.owner_kind && x.owner_id ? owners.get(`${x.owner_kind}:${x.owner_id}`) : undefined;
       const run = x.claim_user && x.claim_until ? `${actingText(who.get(x.claim_user) ?? 'a person', x.claim_agent ? agents.get(x.claim_agent) : undefined)} ${x.claim_beats ? 'working now' : `until ${clockOf(x.claim_until)}`}` : undefined;
       const resume = x.resume_agent && x.resume_until ? `held for ${agents.get(x.resume_agent) ?? 'its agent'} to resume until ${clockOf(x.resume_until)}` : undefined;
-      return { key: x.key, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), ...(run && x.claim_beats ? { beats: true as const } : {}), ...(resume ? { resume } : {}), ...(x.claim_agent && run ? { agent: agents.get(x.claim_agent) ?? 'an agent', agentFor: who.get(x.claim_user!) ?? 'a person' } : x.resume_agent && resume ? { agent: agents.get(x.resume_agent) ?? 'an agent' } : {}), labels: x.labels, updated: dayOf(x.updated_at), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(x.attested ? { attested: x.attested } : {}), ...(x.grade ? { grade: x.grade } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.root ?? undefined, x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)), ...(x.root === 'risk' && exposureOf(x.labels) !== undefined ? { exposure: exposureOf(x.labels)! } : {}) };
+      return { key: x.key, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), ...(run && x.claim_beats ? { beats: true as const } : {}), ...(resume ? { resume } : {}), ...(x.claim_agent && run ? { agent: agents.get(x.claim_agent) ?? 'an agent', agentFor: who.get(x.claim_user!) ?? 'a person' } : x.resume_agent && resume ? { agent: agents.get(x.resume_agent) ?? 'an agent' } : {}), labels: x.labels, updated: dayOf(x.updated_at), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(x.attested ? { attested: x.attested } : {}), ...(x.grade ? { grade: x.grade } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)), ...(x.root === 'risk' && exposureOf(x.labels) !== undefined ? { exposure: exposureOf(x.labels)! } : {}) };
     }),
     total,
   };

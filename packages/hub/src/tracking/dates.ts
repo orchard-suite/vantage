@@ -17,12 +17,15 @@ export interface Span {
   readonly parts: number;
 }
 
-/** Refuses labels that end before they start, when the kind has both. */
+/** Refuses labels that end, or fall due, before the item starts, when the kind has both. */
 export function checkDates(def: KindDef, labels: Readonly<Record<string, LabelValue>>): void {
   const has = (n: string): boolean => def.labels.some((l) => l.name === n && l.type === 'date');
-  if (!has('start') || !has('end')) return;
-  const start = labels['start'], end = labels['end'];
-  if (typeof start === 'string' && typeof end === 'string' && end < start) throw badRequest(`end ${end} is before start ${start}; an item ends on or after the day it starts`);
+  const start = labels['start'];
+  if (!has('start') || typeof start !== 'string') return;
+  for (const [name, words] of [['end', 'ends'], ['due', 'is due']] as const) {
+    const v = labels[name];
+    if (has(name) && typeof v === 'string' && v < start) throw badRequest(`${name} ${v} is before start ${start}; an item ${words} on or after the day it starts`);
+  }
 }
 
 const DATE = "'^\\d{4}-\\d{2}-\\d{2}$'";
@@ -43,6 +46,30 @@ export async function spanOf(db: Db, itemId: string): Promise<Span | undefined> 
 export function spanFrom(raw: Span | null): Span | undefined {
   if (!raw || (raw.start === null && raw.end === null)) return undefined;
   return { start: raw.start, end: raw.end, parts: Number(raw.parts) };
+}
+
+/** What a parent's open parts say of its days (VAN-3140): the earliest day one that waits on the date starts, and the latest day one is due. */
+export interface PartDays {
+  readonly start?: string;
+  readonly due?: string;
+}
+
+/** The days a parent's open parts roll up to, at any depth; undefined when no open part names one. */
+export async function partDaysOf(db: Db, itemId: string): Promise<PartDays | undefined> {
+  const row = (await db.query<{ start: string | null; due: string | null }>(
+    `with recursive d(id) as (select c.id from items c where c.parent_id = $1 union select c.id from items c join d on c.parent_id = d.id)
+     select min(i.labels ->> 'start') filter (where i.labels ->> 'start' ~ ${DATE} and i.labels ->> 'start' > hub_today() and i.class = 'not-started' and i.began is null) as start,
+            max(i.labels ->> 'due') filter (where i.labels ->> 'due' ~ ${DATE}) as due
+       from items i where i.id in (select id from d) and i.class not in ('done', 'parked')`,
+    [itemId],
+  ))[0];
+  if (!row?.start && !row?.due) return undefined;
+  return { ...(row.start ? { start: row.start } : {}), ...(row.due ? { due: row.due } : {}) };
+}
+
+/** A parent's part days in one line: `the first waiting part starts 2026-12-11; the last part is due 2026-12-20`. */
+export function partDaysText(d: PartDays): string {
+  return [d.start ? `the first waiting part starts ${d.start}` : '', d.due ? `the last part is due ${d.due}` : ''].filter(Boolean).join('; ');
 }
 
 /** A span in one line: `2026-01-05 to 2026-03-20, from 3 parts`. */

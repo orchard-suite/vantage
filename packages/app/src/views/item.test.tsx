@@ -51,7 +51,7 @@ describe('an item', () => {
     expect(container.querySelector('.psub a.key')?.getAttribute('href')).toBe('/w/shop/work/SW-4');
     expect(container.querySelector('.psub a[href="/w/shop/flow/SW"]')?.textContent).toBe('How Shop work flows');
     expect(container.querySelector('.cs-statebtn .selbtn')?.getAttribute('aria-label')).toBe('Doing: move it');
-    expect([...container.querySelectorAll('.cs-chip')].map((c) => c.textContent)).toEqual(['AUA User', 'Size M']);
+    expect([...container.querySelectorAll('.cs-chip')].map((c) => c.textContent)).toEqual(['AUA User', 'Size M', 'Set dates']);
     const groups = [...container.querySelectorAll('details.cs-group')] as HTMLDetailsElement[];
     expect(groups.map((g) => [g.querySelector('b')?.textContent, g.open])).toEqual([
       ['People', true],
@@ -144,6 +144,23 @@ describe("an item's sections", () => {
     await settle();
     expect(sent[0]).toMatchObject({ url: `${api}/move`, body: { accept: ['c1'] } });
     expect(container.querySelector('.dec-body h3')?.textContent).toBe('Milestones');
+  });
+
+  test('a person sets the day it starts and the day it is due in one act, and clears one by leaving it empty (VAN-3140)', async () => {
+    const sent = wire();
+    const { container } = drawWith(item({ days: { start: '2026-12-10', due: '2026-12-18', edit: true } }));
+    const chip = [...container.querySelectorAll('button.cs-chip')].find((b) => b.textContent === 'Starts 2026-12-10, Due 2026-12-18')!;
+    fireEvent.click(chip);
+    const form = container.querySelector('form.cs-days')!;
+    fireEvent.change(form.querySelector('input[name=start]')!, { target: { value: '2026-12-11' } });
+    fireEvent.change(form.querySelector('input[name=due]')!, { target: { value: '' } });
+    fireEvent.submit(form);
+    await settle();
+    expect(sent.map((s) => [s.method, s.url, s.body])).toEqual([['PUT', '/api/v1/items', { item: 'SW-4', labels: { start: '2026-12-11', due: null } }]]);
+    // A reader who may not set them sees the days, and no form.
+    const read = drawIn(<ItemView view={{ kind: 'item', item: item({ days: { due: '2026-12-18', edit: false } }) }} />).container;
+    expect([...read.querySelectorAll('.cs-chip')].map((c) => c.textContent)).toContain('Due 2026-12-18');
+    expect(read.querySelector('button.cs-chip')).toBeNull();
   });
 
   test('adding an unknown files it in the space kind, then the item waits on it', async () => {
