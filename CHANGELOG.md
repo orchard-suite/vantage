@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.50.3](https://github.com/orchard-suite/vantage/compare/v5.50.2...v5.50.3) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** a page a job rewrites is in its run ([44a7023](https://github.com/orchard-suite/vantage/commit/44a7023dfd8a3b09e01b378a533a89903e48ba2d))
+
 ## [5.50.2](https://github.com/orchard-suite/vantage/compare/v5.50.1...v5.50.2) (2026-12-08)
 
 ### Bug Fixes
