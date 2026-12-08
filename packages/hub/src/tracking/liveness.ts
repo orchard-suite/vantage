@@ -29,6 +29,7 @@ import { itemTransaction } from './feed.ts';
 import { dependents, rework, tellReworked } from './worked.ts';
 import type { Appended } from './notify-items.ts';
 import { keyed } from '../models/event-keys.ts';
+import type { Seat } from './wake-shape.ts';
 
 /** How often the bridge beats. */
 export const BEAT_SECONDS = 15;
@@ -103,18 +104,18 @@ export interface BeatAnswer extends Partial<RunNews> {
  * claim already lasts while it beats; a run is listed only once it acts on
  * an item. A run id another person's run holds is left as it is.
  */
-export async function beat(ctx: AppContext, p: Principal, facts: GitFacts | undefined): Promise<BeatAnswer> {
+export async function beat(ctx: AppContext, p: Principal, facts: GitFacts | undefined, seat?: Seat): Promise<BeatAnswer> {
   if (!p.agent) throw new HttpError(403, 'only an agent beats; its run is the session its bridge keeps');
   const run = runOf(p);
   const row = await maybe<{ was: string | null; kept: number }>(
     ctx.db,
     `with old as (select ended from runs where org_id = $1 and id = $2),
-          kept as (insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, seen_at, beats, facts) values ($1, $2, $3, $5, now(), now(), 0, now(), true, $4::jsonb)
-                     on conflict (org_id, id) do update set seen_at = now(), beats = true, facts = coalesce(excluded.facts, runs.facts), agent_id = coalesce(runs.agent_id, excluded.agent_id),
+          kept as (insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, seen_at, beats, facts, seat) values ($1, $2, $3, $5, now(), now(), 0, now(), true, $4::jsonb, $6::jsonb)
+                     on conflict (org_id, id) do update set seen_at = now(), beats = true, facts = coalesce(excluded.facts, runs.facts), seat = coalesce(excluded.seat, runs.seat), agent_id = coalesce(runs.agent_id, excluded.agent_id),
                        ended = case when runs.ended = 'lost' then null else runs.ended end, ended_at = case when runs.ended = 'lost' then null else runs.ended_at end
                      where runs.user_id is not distinct from excluded.user_id returning 1)
      select (select ended from old) as was, (select count(*)::int from kept) as kept`,
-    [p.orgId, run, p.userId, facts ? JSON.stringify(facts) : null, p.agent.id],
+    [p.orgId, run, p.userId, facts ? JSON.stringify(facts) : null, p.agent.id, seat ? JSON.stringify(seat) : null],
   );
   if (!row?.kept) return { back: [], taken: [] };
   const back: string[] = [];

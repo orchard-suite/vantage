@@ -25,6 +25,7 @@ import { membersOf, namedBy } from '../tracking/gate.ts';
 import { QUESTION_MAX, type EventData, type LinkRel } from '../tracking/state.ts';
 import { hubAsks } from '../tracking/questions.ts';
 import { clip } from '../tracking/notices.ts';
+import { wakePass } from '../tracking/wake.ts';
 
 /** The catalog's event that runs ended; its data names them by id. */
 export const RUNS_EVENT = 'orrery.runs.ended';
@@ -156,6 +157,8 @@ export async function readRun(ctx: AppContext, orgId: string, runId: string, cau
   const missed = cause === 'net' && !kept?.heard_at;
   if (missed) log.warn('catalog.run.missed', { state: run.state });
   for (const w of items) await tellItem(ctx, orgId, w.id, { type: 'waited', target: w.target, state: run.state, well: ENDED_WELL.has(run.state), ...(reason ? { reason } : {}), ...(run.link ? { link: run.link } : {}) });
+  // The session that waited on it is woken now, not on the next pass (ORC-1021).
+  await wakePass(ctx, orgId);
   return { ended: true, missed, items: items.length };
 }
 

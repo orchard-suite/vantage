@@ -3632,6 +3632,21 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   again, change the work), and the item stays where it is (VAN-3137). An Inbox row of the run's approval names
   the items it frees, and a question whose words link a catalog run is
   refused.
+  The session that waited resumes (ORC-1021). The event that makes a
+  wait (a `waits-on` link, a question, a start day) keeps the agent run
+  that made it, and the item keeps that run as its waiter. Once the item
+  waits on nothing and nobody claims it, a pass appends one `woke` event
+  that names the run, its session, and its seat (the machine, the app,
+  and the app's session or thread the bridge sends with its beat). The
+  item is held for that session: another agent run's claim is refused
+  for ten minutes, and past that while the waiting run still beats or
+  its machine's listener sleeps or woke less than ten minutes ago, for
+  at most two days. A claim after a wake records whether the session
+  that waited resumed it or a new one took it. An opt-in listener on a
+  person's machine (`vantage listen --install`, `POST /listeners/beat`)
+  beats like a bridge and hears only the wakes of its person's sessions
+  started on that machine; it resumes a T3 Code thread with `t3 thread
+  send` and a terminal Claude Code session with `claude --resume`.
   The stage draws the acts that ask nothing or one line of words; the rest open in the owning system. An agent reads the
   same as `vantage_outline @me`, and HTTP as `GET /items?list=mine`
   (the records under `waiting.records`, the other systems' approvals

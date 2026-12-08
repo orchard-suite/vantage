@@ -41,6 +41,7 @@ import { RENDERER } from '../render/renderer.ts';
 import { endException } from '../standards/exception-write.ts';
 import { duePass, lastDuePass } from '../tracking/notify-items.ts';
 import { PASS_SECONDS, runsPass } from '../tracking/liveness.ts';
+import { wakePass } from '../tracking/wake.ts';
 import { deliverOutbox } from '../events/outbox.ts';
 import { pushCatalog } from '../catalog/push.ts';
 import { readCause, readWaits, waitsNet } from '../catalog/waits.ts';
@@ -122,6 +123,8 @@ export function createWorker(ctx: AppContext): Worker {
     if (Date.now() - lastPass < PASS_SECONDS * 1000) return;
     lastPass = Date.now();
     await runsPass(ctx);
+    // A session that waited is named when its wait ends, and the item is held for it (ORC-1021).
+    await wakePass(ctx);
     // The log's month pieces are made before they are needed, an hour at a time (VAN-3122).
     if (Date.now() - lastMonths < MONTHS_EVERY_MS) return;
     lastMonths = Date.now();

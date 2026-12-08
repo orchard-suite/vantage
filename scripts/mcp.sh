@@ -5,6 +5,9 @@ set -e
 export VANTAGE_SESSION_DIR="${VANTAGE_SESSION_DIR:-$PWD}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
+# An installed listener (ORCR-233) starts from the plugin folder the bridge last ran from.
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}/vantage"
+if [ -f "$cfg/listener.json" ]; then printf '%s\n' "$root" > "$cfg/plugin-root"; fi
 if ! command -v bun >/dev/null 2>&1; then
   echo "vantage: bun is required (https://bun.sh)" >&2
   exit 1

@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-/** The vantage command: render, import, lint, serve, schema, icons, mcp, login, logout, standard, landed, left, bundle, init, connector run, connector pool. */
+/** The vantage command: render, import, lint, serve, schema, icons, mcp, login, logout, standard, landed, left, listen, bundle, init, connector run, connector pool. */
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { formatDiagnostic, type RoadmapLook } from '@vantage/model';
@@ -12,6 +12,7 @@ import { STARTER } from './starter.ts';
 import { observedTransform } from './observed.ts';
 import { BUNDLE_HELP, bundleCommand } from './bundle.ts';
 import { landedCommand } from './landed.ts';
+import { install, listen, uninstall } from './listen.ts';
 
 interface Args {
   readonly cmd: string;
@@ -61,6 +62,10 @@ const HELP = `vantage <command> [options]
   left --session <id>  The Stop hook's other check: while the open pieces of what this session's run was handed are
                   still its own turn, the hook's answer that sends the session back to them. Silent when none are, the run
                   has no hand-out, or this machine is not signed in.
+  listen          The opt-in listener (ORCR-233): resumes this machine's own agent sessions when a wait they made ends.
+                  --install sets it up as a login agent that runs while the machine is awake; --uninstall takes it away;
+                  --once beats once and says what it resumed. A T3 Code thread resumes by t3 thread send, a terminal
+                  Claude Code session by claude --resume.
 ${BUNDLE_HELP}
   init <file>     Write a starter document
   connector run <id>  Run one workspace connector outside the hub and push what it finds. It signs in as its own OAuth client:
@@ -259,6 +264,12 @@ async function main(argv: string[]): Promise<number> {
       const kinds = (str('kinds') ?? '').split(',').map((k) => k.trim()).filter(Boolean);
       const out = await landedCommand(link, { root: repo, transcript, hub: link.url, workspace, kinds }).catch(() => '');
       if (out) console.log(out);
+      return 0;
+    }
+    case 'listen': {
+      if (flags['install']) console.log(install());
+      else if (flags['uninstall']) console.log(await uninstall());
+      else return listen(process.env, flags['once'] === true);
       return 0;
     }
     case 'left': {

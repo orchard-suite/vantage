@@ -30,6 +30,7 @@ import { restOf, textApiOf } from './hub-http.ts';
 import { staleCopies } from './standard-copy.ts';
 import { sessionRun, type CostOf } from './run-cost.ts';
 import { gitFacts, type GitFacts } from './session-facts.ts';
+import { seatOf, type Seat } from './seat.ts';
 
 export interface BridgeOptions {
   /** Where bridge events go; stdout belongs to the protocol, so the CLI passes stderr. */
@@ -45,6 +46,8 @@ export interface BridgeOptions {
   readonly beatEveryMs?: number;
   /** Where the session stands in git, sent with each beat; the folder the bridge runs in by default. */
   readonly facts?: () => Promise<GitFacts | undefined>;
+  /** Where the session sits: this machine, its app, and the app's session or thread; read from the environment by default. */
+  readonly seat?: Seat;
   /** This session's run; the agent runtime's own session id by default (sessionRun), else a new one. */
   readonly run?: string;
   /** Asks the estate's meter what the run cost, for a finish that names no cost; the CLI passes VANTAGE_RUN_COST's command. */
@@ -223,13 +226,15 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
 
   // The session's run beats while it lives (VAN-3080): the hub keeps its claims while the beats arrive and renews them, so a claim never costs the model a turn, and ends them soon after the beats stop.
   const facts = opts.facts ?? (() => gitFacts(process.env['VANTAGE_SESSION_DIR'] ?? process.cwd()));
+  // Where the session sits (ORC-1021), so a listener on this machine resumes it when a wait it made ends.
+  const seat = opts.seat ?? seatOf();
   let beating = true;
   let quiet = false;
   const beatOnce = async (): Promise<void> => {
     if (!beating) return;
     try {
       const where = await facts();
-      const answer = (await (await rest('POST', '/runs/beat', where ? { facts: where } : {})).json()) as Parameters<typeof beatNews>[0];
+      const answer = (await (await rest('POST', '/runs/beat', { ...(where ? { facts: where } : {}), seat })).json()) as Parameters<typeof beatNews>[0];
       const news = beatNews(answer);
       if (news) {
         tell.push(news);

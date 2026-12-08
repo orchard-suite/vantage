@@ -10,6 +10,7 @@ import { rechecked, type Footing, type Judged, type Pin } from './footing.ts';
 import { ticked, type TickEvidence, type Tick } from './criteria.ts';
 import type { ActorKind } from './store.ts';
 import type { LiveRun, RunAct, RunEnd, RunStart, RunStep } from './run-shape.ts';
+import type { WaitBy, Waiter, WakeAfter, Woke } from './wake-shape.ts';
 
 /** The key an agent's claim adds to who worked an item, beside its person, so a second agent's check is by identity (VAN-3135). */ export const agentWorker = (agentId: string): string => `agent:${agentId}`;
 export const LINK_RELS = ['came-from', 'part-of', 'waits-on', 'toward', 'relates', 'duplicates', 'threatens', 'became', 'box', 'view', 'decision', 'proof', 'adds', 'changes', 'retires'] as const;
@@ -45,6 +46,8 @@ export interface ItemState {
   readonly claim: Claim | null;
   /** Who may resume it first, after a run ended unfinished (VAN-3080): that run's agent, until a short time after. */
   readonly resume: Resume | null;
+  /** The agent run whose act made its newest wait (ORC-1021): when the wait ends, the wake names it, and its session resumes the item. */
+  readonly waiter: Waiter | null;
   /** Who answers for it (VAN-3024): a person or a team, set by assigning it. */
   readonly owner: Owner | null;
   /** Who the owner handed it to: the owner's agents, or one named agent. */
@@ -119,6 +122,8 @@ export interface Resume {
   readonly agentId: string;
   readonly run: string;
   readonly until: string;
+  /** A wake made the hold (ORC-1021): only the session that waited may claim it, not any run of its agent. */
+  readonly woke?: true;
 }
 
 /**
@@ -189,7 +194,7 @@ export type EventData =
   | { readonly type: 'mirrored'; readonly at: string; readonly title?: string; readonly state?: string; readonly class?: StateClass; readonly labels?: Readonly<Record<string, LabelValue>>; readonly owner?: Owner | null; readonly askerId?: string | null; readonly bodyId?: string }
   /** One entry of the tracker's own history (VAN-3090): who changed which fields there, and when. It reports; the item's state comes from `mirrored`. */
   | { readonly type: 'tracked'; readonly said: Said; readonly changes: readonly TrackedChange[] }
-  | { readonly type: 'changed'; readonly title?: string; readonly labels?: Readonly<Record<string, LabelValue | null>>; readonly revision?: string; readonly bodyId?: string }
+  | { readonly type: 'changed'; readonly title?: string; readonly labels?: Readonly<Record<string, LabelValue | null>>; readonly revision?: string; readonly bodyId?: string; readonly by?: WaitBy }
   /** `on` is the day the mover attests the work was done, on a report-done move only (VAN-3038). */
   /** `submits` names who submitted the work, on a move into the state that waits on proof: a report done, a finish, or a closing commit the hub read (VAN-2031). */
   /** `grade` is how sure a move into a done state is (VAN-3079); a move made before grades is graded from who made it. */
@@ -208,7 +213,7 @@ export type EventData =
   /** Its proof now earns a done item another grade, with no move (VAN-3079): a part it waits on was certified. Only the hub writes one. */
   | { readonly type: 'graded'; readonly grade: Grade; readonly note?: string }
   /** `back` marks a run taking back a claim its beats lost, once they come again (VAN-3080). */
-  | { readonly type: 'claimed'; readonly userId: string; readonly until: string; readonly agentId?: string | null; readonly run?: string; readonly back?: true; readonly estimate?: number }
+  | { readonly type: 'claimed'; readonly userId: string; readonly until: string; readonly agentId?: string | null; readonly run?: string; readonly back?: true; readonly estimate?: number; readonly after?: WakeAfter }
   /** No longer written: a beat moves the claim's end in its row (VAN-3121). An old log still holds them, and they fold. */
   | { readonly type: 'renewed'; readonly until: string }
   | { readonly type: 'ran'; readonly run: RunRecord }
@@ -240,7 +245,7 @@ export type EventData =
   | { readonly type: 'attached'; readonly fileId: string; readonly name: string; readonly size: number; readonly contentType: string }
   | { readonly type: 'placed'; readonly rank: string | null }
   /** A goal's link up may carry its share of that parent (VAN-3104); linking the same target again with another share changes it. */
-  | { readonly type: 'linked'; readonly rel: LinkRel; readonly target: string; readonly share?: number }
+  | { readonly type: 'linked'; readonly rel: LinkRel; readonly target: string; readonly share?: number; readonly by?: WaitBy }
   /** A question asked on the item, of the people `to` names (VAN-3137); it moves nothing. */
   | { readonly type: 'asked'; readonly id: string; readonly text: string; readonly header?: string; readonly choices?: readonly Choice[]; readonly multi?: true; readonly options?: readonly string[]; readonly to: readonly Owner[]; readonly by: string | null; readonly agent?: string | null; readonly run?: string }
   /** An open question answered: the option picked, the words, or both; it moves nothing and clears the question. */
@@ -250,6 +255,8 @@ export type EventData =
   /** A run in the catalog the item waits on ended (ORC-1019): how, why when not well, and its page. */
   | { readonly type: 'waited'; readonly target: string; readonly state: string; readonly well: boolean; readonly reason?: string; readonly link?: string }
   | { readonly type: 'unlinked'; readonly rel: LinkRel; readonly target: string }
+  /** The wait an agent run made ended (ORC-1021): the run's session resumes the item. */
+  | ({ readonly type: 'woke' } & Woke)
   /** Values proposed for a move's needs, with why; it changes nothing (VANR-391). */
   | { readonly type: 'suggested'; readonly from: string; readonly to: string; readonly values: Readonly<Record<string, LabelValue>>; readonly why: Readonly<Record<string, string>>; readonly duplicate?: string; readonly unsure?: string }
   /** A piece an item split into (VAN-0007): its source, by id and key, and the links the splitter chose for it. */
@@ -363,6 +370,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       holders: [],
       claim: null,
       resume: null,
+      waiter: null,
       owner: d.owner ?? null,
       delegate: null,
       heldBack: false,
@@ -407,7 +415,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
         if (v === null) delete labels[k];
         else labels[k] = v;
       }
-      return { ...s, ...(d.title !== undefined ? { title: d.title } : {}), labels, ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.bodyId !== undefined ? { bodyId: d.bodyId } : {}) };
+      return { ...s, ...(d.title !== undefined ? { title: d.title } : {}), labels, ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.bodyId !== undefined ? { bodyId: d.bodyId } : {}), ...(d.by ? { waiter: { ...d.by, at: e.at } } : {}) };
     }
     case 'moved': {
       // A move made from proof is placed when its newest proof landed (VAN-3057), never later than the move itself.
@@ -461,7 +469,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'unwatched':
       return { ...s, watchers: before.watchers.filter((w) => w !== d.userId) };
     case 'claimed':
-      return { ...s, holders: before.holders.includes(d.userId) ? before.holders : [...before.holders, d.userId], workedBy: worked(d.userId, d.agentId), workedIn: workedIn(d.userId, d.agentId), claim: { userId: d.userId, agentId: d.agentId ?? null, run: d.run ?? `user:${d.userId}`, until: d.until }, resume: null };
+      return { ...s, holders: before.holders.includes(d.userId) ? before.holders : [...before.holders, d.userId], workedBy: worked(d.userId, d.agentId), workedIn: workedIn(d.userId, d.agentId), claim: { userId: d.userId, agentId: d.agentId ?? null, run: d.run ?? `user:${d.userId}`, until: d.until }, resume: null, waiter: before.waiter?.run === d.run ? null : before.waiter };
     case 'renewed':
       return { ...s, claim: before.claim ? { ...before.claim, until: d.until } : null };
     case 'ran':
@@ -475,7 +483,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'noted':
       return { ...s, notes: before.notes + 1 };
     case 'asked':
-      return { ...s, questions: [...before.questions.filter((q) => q.id !== d.id), { id: d.id, text: d.text, ...(d.header ? { header: d.header } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.options ? { options: d.options } : {}), to: d.to, by: d.by, agent: d.agent ?? null, run: d.run ?? null, at: e.at }] };
+      return { ...s, questions: [...before.questions.filter((q) => q.id !== d.id), { id: d.id, text: d.text, ...(d.header ? { header: d.header } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.options ? { options: d.options } : {}), to: d.to, by: d.by, agent: d.agent ?? null, run: d.run ?? null, at: e.at }], ...(d.agent && d.run && d.by ? { waiter: { run: d.run, agentId: d.agent, userId: d.by, at: e.at } } : {}) };
     case 'answered':
     case 'withdrawn':
       return { ...s, questions: before.questions.filter((q) => q.id !== d.asked) };
@@ -496,11 +504,14 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'linked': {
       const link: ItemLink = { rel: d.rel, target: d.target, ...(d.share !== undefined ? { share: d.share } : {}) };
       const at = before.links.findIndex((l) => l.rel === d.rel && l.target === d.target);
-      if (at < 0) return { ...s, links: [...before.links, link] };
-      return d.share === undefined || before.links[at]!.share === d.share ? s : { ...s, links: before.links.map((l, i) => (i === at ? link : l)) };
+      const waiter = d.by ? { waiter: { ...d.by, at: e.at } } : {};
+      if (at < 0) return { ...s, links: [...before.links, link], ...waiter };
+      return d.share === undefined || before.links[at]!.share === d.share ? { ...s, ...waiter } : { ...s, links: before.links.map((l, i) => (i === at ? link : l)), ...waiter };
     }
     case 'unlinked':
       return { ...s, links: before.links.filter((l) => !(l.rel === d.rel && l.target === d.target)) };
+    case 'woke':
+      return { ...s, waiter: null, resume: { agentId: d.agentId, run: d.run, until: d.until, woke: true } };
     case 'split':
     case 'merged': {
       const add = [...(d.type === 'split' ? [{ rel: 'came-from' as const, target: d.from }] : []), ...d.links];
