@@ -272,7 +272,7 @@ describe('a quote link', () => {
     const rect = (): DOMRect => ({ x: 0, y: 0, top: 0, left: 0, right: 320, bottom: 20, width: 320, height: 20, toJSON: () => ({}) });
     stub(Range.prototype, 'getBoundingClientRect', rect);
     stub(Element.prototype, 'getBoundingClientRect', rect);
-    const clientHeight = Object.getOwnPropertyDescriptor(Element.prototype, 'clientHeight');
+    const clientHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight');
     Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 400 });
     restore.push(() => (clientHeight ? Object.defineProperty(HTMLElement.prototype, 'clientHeight', clientHeight) : delete (HTMLElement.prototype as { clientHeight?: number }).clientHeight));
     stub(HTMLElement.prototype, 'animate', (() => ({ currentTime: 0, finished: new Promise(() => {}), cancel: () => {} })) as unknown as HTMLElement['animate']);
