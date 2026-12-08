@@ -14,7 +14,8 @@ export interface DocLine {
 }
 
 /** The chip a mention becomes. */
-export function atomJsonForSegment(segment: Extract<ComposerPromptSegment, { type: 'mention' }>): AtomJson {
+export function atomJsonForSegment(segment: Exclude<ComposerPromptSegment, { type: 'text' }>): AtomJson {
+  if (segment.type === 'citation') return { type: 'composer-citation', attrs: { quote: segment.quote, source: segment.source, citeKey: '' } };
   return { type: 'composer-mention', attrs: { address: segment.address, source: segment.source } };
 }
 

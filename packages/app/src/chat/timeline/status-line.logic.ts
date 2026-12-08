@@ -7,6 +7,7 @@
 import type { TurnLimit } from '../../../../hub/src/sprout/contract.ts';
 import { lastLimit, type Conversation } from '../state/conversation.ts';
 import type { StreamStatus } from '../state/store.ts';
+import { isSubagentCall, subagentOf, type Subagent } from './subagents.ts';
 
 /** One line's words. */
 export interface NowLine {
@@ -24,9 +25,11 @@ export interface ThreadNowLines {
   readonly line: NowLine | null;
   /** The last turn ended at a limit, and nothing has been sent since. */
   readonly limit: NowLine | null;
+  /** The subagents that run behind the conversation, which the work line's Details opens. */
+  readonly background: readonly Subagent[];
 }
 
-const NOTHING: ThreadNowLines = { attention: null, work: null, line: null, limit: null };
+const NOTHING: ThreadNowLines = { attention: null, work: null, line: null, limit: null, background: [] };
 
 const LIMITS: Readonly<Record<TurnLimit, NowLine>> = {
   steps: { id: 'limit:steps', title: 'Sprout stopped at the step limit for one turn', description: 'Send a message to go on.' },
@@ -47,7 +50,12 @@ export function deriveThreadNow(conversation: Conversation | undefined): ThreadN
   const newest = running[running.length - 1];
   const waits = conversation.queue.find((queued) => queued.waits !== undefined)?.waits;
   const limit = conversation.queue.length === 0 ? lastLimit(conversation) : undefined;
+  const background = running.flatMap((task) => {
+    const call = conversation.entries.find((entry) => entry.id === task.call);
+    return isSubagentCall(call) ? [subagentOf(call, conversation, conversation.state === 'working')] : [];
+  });
   return {
+    background,
     line: waits === undefined ? null : WAITS[waits],
     limit: limit === undefined ? null : LIMITS[limit],
     attention: asked ? { id: 'attention:ask', title: 'Sprout is waiting for your answer' } : held > 0 ? { id: 'attention:act', title: held === 1 ? 'One act waits for your Send' : `${held} acts wait for your Send` } : null,

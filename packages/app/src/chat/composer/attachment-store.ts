@@ -23,6 +23,8 @@ export interface AttachmentStore {
   /** Adds what the box can send; answers why each other file was left out. */
   add(key: string, files: readonly File[]): { readonly added: number; readonly refused: readonly string[] };
   remove(key: string, id: string): void;
+  /** Swaps a draft picture's bytes for new ones, as drawing on it does; answers its new preview address. */
+  replace(key: string, id: string, file: File): string | null;
   /** Takes the draft's files out for a send: their previews stay until the send releases them. */
   take(key: string): readonly DraftFile[];
   /** Puts files back after a send that failed, ahead of any added since. */
@@ -94,6 +96,15 @@ export function createAttachmentStore(): AttachmentStore {
       releaseDraftFiles(gone);
       set(key, have.filter((f) => f.id !== id));
     },
+    replace(key, id, file) {
+      const have = byKey.get(key) ?? NONE;
+      const was = have.find((f) => f.id === id);
+      if (!was) return null;
+      const preview = was.kind === 'image' ? previewOf(file) : null;
+      releaseDraftFiles([was]);
+      set(key, have.map((f) => (f.id === id ? { ...f, file, preview } : f)));
+      return preview;
+    },
     take(key) {
       const have = byKey.get(key) ?? NONE;
       if (have.length) set(key, NONE);
@@ -111,7 +122,7 @@ export function createAttachmentStore(): AttachmentStore {
 
 /** Draft files as the strip and a message on its way show them. */
 export function shownDraftFiles(files: readonly DraftFile[]): ShownFile[] {
-  return files.map((f) => ({ id: f.id, name: f.file.name, size: f.file.size, kind: f.kind, src: f.preview }));
+  return files.map((f) => ({ id: f.id, name: f.file.name, size: f.file.size, kind: f.kind, src: f.preview, file: f.file }));
 }
 
 /** This page's draft files. */

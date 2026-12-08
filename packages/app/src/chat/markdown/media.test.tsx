@@ -30,6 +30,21 @@ beforeEach(() => watchWith(InViewObserver));
 afterEach(() => void (globalThis.IntersectionObserver = real));
 
 describe('a picture in an answer', () => {
+  test('opens large among the answer\'s other pictures, one press at a time', async () => {
+    const { container } = render(<ChatMarkdown text={'![The till](/files/till.png) and ![The door](/files/door.png)'} />);
+    const pictures = container.querySelectorAll('img');
+    expect(pictures).toHaveLength(2);
+    await act(async () => void fireEvent.click(page().getByRole('button', { name: 'Expand The door' })));
+    expect(page().getByRole('dialog').textContent).toContain('The door (2/2)');
+    fireEvent.click(page().getByRole('button', { name: 'Next media' }));
+    expect(page().getByRole('dialog').textContent).toContain('The till (1/2)');
+  });
+
+  test('inside a link follows the link, and opens nothing', () => {
+    const { container } = render(<ChatMarkdown text="[![The till](/files/till.png)](/w/harbor)" />);
+    expect(container.querySelector('img')?.getAttribute('role')).toBeNull();
+  });
+
   test('the hub serves draws in place, and copies as the Markdown its author wrote', () => {
     const { container } = render(<ChatMarkdown text={'See ![The till](/files/till.png "Front counter") here.'} />);
     const picture = container.querySelector('img')!;

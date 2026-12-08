@@ -1,11 +1,11 @@
-/** Every page sets the one viewport in html.ts, so no page zooms in on its own when a field takes focus. */
+/** Every page sets the one viewport in viewport.ts, so no page zooms in on its own when a field takes focus. */
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { VIEWPORT } from './html.ts';
+import { VIEWPORT } from './viewport.ts';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');
-const HOME = join('packages', 'render', 'src', 'html.ts');
+const HOME = join('packages', 'render', 'src', 'viewport.ts');
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {

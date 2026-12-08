@@ -7,6 +7,7 @@ import type { CanUseTool, PermissionMode, SDKMessage, SDKUserMessage } from '@an
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ConversationMode, Effort, HeldAct } from './contract.ts';
 import type { Person } from './instructions.ts';
+import type { SessionStart } from './rewind.ts';
 
 /** The part of Claude Code's query a run uses. */
 export interface Session extends AsyncIterable<SDKMessage> {
@@ -22,6 +23,8 @@ export interface SessionOptions {
   readonly conversationId: string;
   readonly model: string | undefined;
   readonly resume: string | undefined;
+  /** Where in the resumed session to go on from, after the person went back or forked; a fork goes on in a session of its own. */
+  readonly from?: SessionStart | undefined;
   readonly mode: ConversationMode;
   readonly effort: Effort | undefined;
   /** Each MCP server the session holds, by the name Claude Code knows it by. */

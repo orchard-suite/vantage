@@ -119,7 +119,7 @@ describe('the rows of a conversation', () => {
     expect(rowsOf([...asked, ...tool('t1', 'c1')]).at(-1)).toMatchObject({ kind: 'work-live', id: LIVE_ACTIVITY_ROW_ID, active: true });
     expect(rowsOf([...asked, { kind: 'thinking', turn: 't1', block: 0, delta: 'Hm.' }]).at(-1)).toMatchObject({ kind: 'work-live', id: LIVE_ACTIVITY_ROW_ID, active: true, entry: { itemType: 'reasoning', status: 'inProgress' } });
     const ask: EventBody = { kind: 'ask', ask: 'a1', turn: 't1', body: { kind: 'plan', plan: 'Draw it.' } };
-    expect(rowsOf([...asked, ask]).at(-1)?.kind).toBe('ask');
+    expect(rowsOf([...asked, ask]).at(-1)).toMatchObject({ kind: 'proposed-plan', plan: 'Draw it.' });
     expect(rowsOf([...asked, ask, { kind: 'ask.answered', ask: 'a1', answer: { allow: true } }]).at(-1)?.kind).toBe('thinking');
   });
 
@@ -180,14 +180,14 @@ describe('the rows of a conversation', () => {
   test('a failed turn folds the work before its last reply, and keeps what failed after it in view', () => {
     const bodies = [...sent('m1', 'Draw the shop'), ...tool('t1', 'c1'), text('t1', 0, 'Reading the shop.'), ...tool('t1', 'c2', true), ...ended('t1', 4_000, 'failed', 'The model did not answer.')];
     const collapsed = rowsOf(bodies);
-    expect(ids(collapsed)).toEqual(['m1', 'turn-fold:t1', 't1:0', 'c2', 'failure:t1']);
+    expect(ids(collapsed)).toEqual(['m1', 'turn-fold:t1', 't1:0', 'c2', 'assistant-meta:t1:0', 'failure:t1']);
     expect(collapsed[1]).toMatchObject({ kind: 'turn-fold', label: 'Worked for 4s', expanded: false });
-    expect(ids(rowsOf(bodies, new Set(['t1'])))).toEqual(['m1', 'turn-fold:t1', 'c1', 't1:0', 'c2', 'failure:t1']);
+    expect(ids(rowsOf(bodies, new Set(['t1'])))).toEqual(['m1', 'turn-fold:t1', 'c1', 't1:0', 'c2', 'assistant-meta:t1:0', 'failure:t1']);
   });
 
   test('a failed turn with nothing to fold stays whole and says why under what led to it', () => {
     const rows = rowsOf([...sent('m1', 'Draw the shop'), text('t1', 0, 'Reading the shop.'), ...tool('t1', 'c1', true), ...ended('t1', 300, 'failed', 'The model did not answer.')]);
-    expect(ids(rows)).toEqual(['m1', 't1:0', 'c1', 'failure:t1']);
+    expect(ids(rows)).toEqual(['m1', 't1:0', 'c1', 'assistant-meta:t1:0', 'failure:t1']);
     expect(rows.at(-1)).toMatchObject({ kind: 'failure', text: 'The model did not answer.' });
     // The next turn takes the failure's words away.
     expect(rowsOf([...sent('m1', 'Draw'), ...ended('t1', 300, 'failed', 'No.'), ...sent('m2', 'Again')]).some((row) => row.kind === 'failure')).toBe(false);
@@ -208,19 +208,91 @@ describe('the rows of a conversation', () => {
     expect(open).toMatchObject([{ kind: 'context-compaction', label: 'You compacted the context 182.4K → 24K tokens', tokens: { before: '182.4K', after: '24K' } }]);
   });
 
+  test('the time and copy button of a reply that steps followed move under those steps, and the reply loses them', () => {
+    const rows = rowsOf([...sent('m1', 'Draw the shop'), text('t1', 0, 'Checking the shop.'), ...tool('t1', 'c1'), ...tool('t1', 'c2'), ...ended('t1', 300, 'stopped')]);
+    expect(rows.map((row) => row.kind)).toEqual(['message', 'message', 'work-toggle', 'assistant-meta']);
+    expect(rows[1]).toMatchObject({ showMeta: false, stopped: false });
+    expect(rows.at(-1)).toMatchObject({ id: 'assistant-meta:t1:0', text: 'Checking the shop.', stopped: true });
+    // A reply that ends its turn keeps them.
+    const plain = rowsOf([...sent('m1', 'Draw the shop'), ...tool('t1', 'c1'), text('t1', 0, 'Drawn.'), ...ended('t1', 300)]);
+    expect(plain.some((row) => row.kind === 'assistant-meta')).toBe(false);
+    expect(plain.at(-1)).toMatchObject({ showMeta: true });
+  });
+
+  test('words Sprout sent and a page it drew are rows of their own, never steps, and a call that failed stays a step', () => {
+    const show = (call: string, name: string, input: unknown, error = false): EventBody[] => [
+      { kind: 'tool.started', turn: 't1', call, name, input },
+      { kind: 'tool.ended', call, output: error ? 'refused' : 'Shown to the person.', error },
+    ];
+    const bodies = [
+      ...sent('m1', 'Chart the till'),
+      ...tool('t1', 'c1'),
+      ...show('s1', 'mcp__sprout__send_to_user', { message: 'Reading the **till** first.' }),
+      ...tool('t1', 'c2'),
+      ...show('h1', 'mcp__sprout__html_render', { html: '<p>Till</p>', title: 'Till by week' }),
+      ...show('h2', 'mcp__sprout__html_render', { html: '<p>x</p>', title: 'Broken' }, true),
+    ];
+    const rows = rowsOf(bodies);
+    // The failed page is the turn's newest step: Sprout is still at work after it, as after any failed step.
+    expect(rows.map((row) => row.kind)).toEqual(['message', 'working', 'work', 'sent-message', 'work', 'html-render', 'thinking']);
+    expect(rows.at(-1)).toMatchObject({ groupId: 'work-group:h2' });
+    expect(rows[3]).toMatchObject({ id: 's1', text: 'Reading the **till** first.' });
+    expect(rows[5]).toEqual({ kind: 'html-render', id: 'h1', at: expect.any(String), title: 'Till by week' });
+    // Once the turn ends they fold with its work, as T3's do; an earlier try never takes them.
+    const settled = rowsOf([...bodies, text('t1', 0, 'Drawn.'), ...ended('t1', 2_000)], new Set(['t1']));
+    expect(settled.filter((row) => row.kind === 'sent-message' || row.kind === 'html-render').map((row) => row.id)).toEqual(['s1', 'h1']);
+  });
+
   test('a turn that moved to another copy of the engine says so where it moved; the line folds with the work around it, and stays in view when it is all there is', () => {
     const moved = (why: 'stopping' | 'lost'): EventBody => ({ kind: 'turn.moved', turn: 't1', why });
     const live = rowsOf([...sent('m1', 'Build it'), text('t1', 0, 'Reading. '), moved('stopping')]);
-    expect(live.find((row) => row.kind === 'turn-moved')).toMatchObject({ label: 'The hub restarted. Sprout went on from where it was.' });
+    expect(live.find((row) => row.kind === 'event')).toMatchObject({ event: { type: 'moved', label: 'The hub restarted. Sprout went on from where it was.' } });
 
     const bodies = [...sent('m1', 'Build it'), text('t1', 0, 'Half an ans'), moved('lost'), text('t1', 1, 'The whole answer.'), ...ended('t1', 9_000)];
     expect(ids(rowsOf(bodies))).toEqual(['m1', 'turn-fold:t1', 't1:1']);
+    // What Sprout did before the hub lost it folds as an earlier try, inside the opened turn.
     const open = rowsOf(bodies, new Set(['t1']));
-    expect(open.map((row) => row.kind)).toEqual(['message', 'turn-fold', 'message', 'turn-moved', 'message']);
-    expect(open[3]).toMatchObject({ label: 'The hub restarted. Sprout began this answer again.' });
+    expect(open.map((row) => row.kind)).toEqual(['message', 'turn-fold', 'attempt-fold', 'event', 'message']);
+    expect(open[2]).toMatchObject({ id: 'attempt-fold:moved:5', label: 'Earlier try', expanded: false });
+    expect(open[3]).toMatchObject({ event: { type: 'moved', label: 'The hub restarted. Sprout began this answer again.' } });
+    expect(ids(rowsOf(bodies, new Set(['t1', 'moved:5'])))).toEqual(['m1', 'turn-fold:t1', 'attempt-fold:moved:5', 't1:0', 'moved:5', 't1:1']);
 
     const alone = rowsOf([...sent('m1', 'Build it'), moved('stopping'), text('t1', 0, 'Done.'), ...ended('t1', 9_000)]);
-    expect(alone.map((row) => row.kind)).toEqual(['message', 'turn-moved', 'message']);
+    expect(alone.map((row) => row.kind)).toEqual(['message', 'event', 'message']);
+  });
+
+  test('a subagent is one card that holds its own steps, and subagents started together are one group', () => {
+    const agent = (call: string, description: string): EventBody[] => [
+      { kind: 'tool.started', turn: 't1', call, name: 'Agent', input: { description, prompt: `Look at ${description}`, subagent_type: 'general-purpose' } },
+      { kind: 'task.started', task: `task-${call}`, description, call, background: false },
+    ];
+    const step = (call: string, parent: string): EventBody => ({ kind: 'tool.started', turn: 't1', call, name: 'mcp__vantage__vantage_read', input: { addresses: ['harbor/shop'] }, parent });
+    const one = rowsOf([...sent('m1', 'Check the shop'), ...agent('a1', 'Read the shop'), step('s1', 'a1')]);
+    expect(one.map((row) => row.kind)).toEqual(['message', 'working', 'event']);
+    const card = one[2] as Extract<TimelineRow, { kind: 'event' }>;
+    expect(card.event).toMatchObject({ type: 'subagent', agents: [{ id: 'a1', title: 'Read the shop', kind: 'general-purpose', prompt: 'Look at Read the shop', status: 'running', steps: [{ id: 's1', status: 'inProgress' }] }] });
+
+    const both = rowsOf([
+      ...sent('m1', 'Check the shop'),
+      ...agent('a1', 'Read the shop'),
+      ...agent('a2', 'Read the till'),
+      step('s1', 'a1'),
+      { kind: 'tool.ended', call: 's1', output: 'ok', error: false },
+      { kind: 'tool.ended', call: 'a1', output: 'The shop is fine.', error: false },
+      { kind: 'task.ended', task: 'task-a1', status: 'completed', summary: 'The shop is fine.' },
+      { kind: 'tool.ended', call: 'a2', output: 'No till.', error: true },
+      text('t1', 0, 'Both read.'),
+      ...ended('t1', 9_000),
+    ], new Set(['t1']));
+    const group = both.find((row): row is Extract<TimelineRow, { kind: 'event' }> => row.kind === 'event');
+    expect(group?.event).toMatchObject({ type: 'subagent', agents: [{ id: 'a1', status: 'completed', result: 'The shop is fine.' }, { id: 'a2', status: 'failed', result: 'No till.' }] });
+    // A subagent's steps never draw in the conversation's own work.
+    expect(ids(both)).not.toContain('s1');
+  });
+
+  test('a cleared session and a resumed turn are events of their own', () => {
+    const rows = rowsOf([{ kind: 'sent', id: 'm1', text: 'Start over', fresh: true }, { kind: 'sent', id: 'm2', text: 'Start over', resumes: 't1' }]);
+    expect(rows.flatMap((row) => (row.kind === 'event' ? [row.event.type] : []))).toEqual(['fresh-session', 'resumed']);
   });
 
   test('a reply that ended with nothing in it says nothing', () => {

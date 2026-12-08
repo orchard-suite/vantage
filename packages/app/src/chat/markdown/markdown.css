@@ -332,3 +332,19 @@
 .chat-markdown :is(th, td):has([data-markdown-math]) {
   max-width: none;
 }
+
+/* A quote's source: pulsed once when its link is followed, and lit while its comment is written. The answer carries the animated strength. */
+@property --assistant-citation-highlight-opacity {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+[data-citation-highlighted]::highlight(sprout-quote),
+[data-citation-highlighted] ::highlight(sprout-quote) {
+  background-color: color-mix(in oklab, var(--accent) calc(var(--assistant-citation-highlight-opacity) * 100%), transparent);
+}
+
+:root[data-citation-comment-highlights] ::highlight(sprout-quote-comment) {
+  background-color: var(--accent-soft);
+}

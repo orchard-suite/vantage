@@ -1,0 +1,85 @@
+// upstream: t3code apps/web/src/lib/assistantCitationNavigation.ts@81067ae2c3be73c6986eb40c315527df1d700d67
+/**
+ * Where a quote leads: its conversation's address with the quote in the
+ * hash, base64url so the address keeps the quote's whitespace and ids as
+ * they are. Each click is a new activation, so the same link shows its
+ * source again after the reader dismissed it.
+ */
+import { useSyncExternalStore } from 'react';
+import { SPROUT_PAGE } from '../../../../hub/src/sprout/contract.ts';
+import { formatQuoteHref, parseQuoteHref, type Quote } from '../../../../hub/src/sprout/quotes.ts';
+import { navigate, useHash } from '../../lib/router.ts';
+
+const QUOTE_HASH_PREFIX = 'assistant-citation=';
+/** A hash longer than the longest quote's link can hold is not read. */
+const QUOTE_HASH_MAX_LENGTH = 140_000;
+
+function encodeBase64Url(text: string): string {
+  let binary = '';
+  for (const byte of new TextEncoder().encode(text)) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeBase64Url(text: string): string {
+  const binary = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
+  return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(binary, (char) => char.charCodeAt(0)));
+}
+
+/** The hash that opens a quote's source. */
+export function quoteHash(quote: Quote): string {
+  return `${QUOTE_HASH_PREFIX}${encodeBase64Url(formatQuoteHref(quote))}`;
+}
+
+/** The address of a quote's source: its conversation, with the quote in the hash. */
+export function quoteAddress(quote: Quote): string {
+  return `${SPROUT_PAGE}/${encodeURIComponent(quote.conversationId)}#${quoteHash(quote)}`;
+}
+
+/** The quote an address's hash names, or null. */
+export function quoteFromLocation(href: string): Quote | null {
+  const hashIndex = href.indexOf('#');
+  if (hashIndex === -1) return null;
+  const hash = href.slice(hashIndex + 1);
+  if (!hash.startsWith(QUOTE_HASH_PREFIX) || hash.length > QUOTE_HASH_MAX_LENGTH) return null;
+  try {
+    return parseQuoteHref(decodeBase64Url(hash.slice(QUOTE_HASH_PREFIX.length)));
+  } catch {
+    return null;
+  }
+}
+
+/** An address without its quote, so going back does not show the source again. */
+export function withoutQuoteHash(href: string): string {
+  const hashIndex = href.indexOf('#');
+  return hashIndex !== -1 && href.startsWith(QUOTE_HASH_PREFIX, hashIndex + 1) ? href.slice(0, hashIndex) : href;
+}
+
+let activation = 0;
+const listeners = new Set<() => void>();
+
+/** Goes to a quote's source, as a new activation even when the address is the same. */
+export function openQuote(quote: Quote): void {
+  activation += 1;
+  for (const listener of listeners) listener();
+  navigate(quoteAddress(quote));
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** One request to show a quote's source. */
+export interface QuoteRequest {
+  readonly quote: Quote;
+  /** Changes with each activation: a reload's is its hash alone. */
+  readonly key: string;
+}
+
+/** The quote the address asks to show, with the activation that asked. */
+export function useQuoteRequest(): QuoteRequest | null {
+  const hash = useHash();
+  const count = useSyncExternalStore(subscribe, () => activation, () => 0);
+  const quote = quoteFromLocation(hash);
+  return quote ? { quote, key: `${count}:${hash}` } : null;
+}

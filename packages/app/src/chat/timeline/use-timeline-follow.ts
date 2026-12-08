@@ -414,6 +414,22 @@ export function createTimelineFollower(onShowScrollToEnd: (show: boolean) => voi
       const row = v ? rowElement(id) : null;
       if (v && row && !(drawn?.working === true && v.follow.mode === 'following')) v.held = { id, top: row.getBoundingClientRect().top };
     },
+    /** Puts a row `offset` pixels under the top of the view, as the reader's own move: the view stops following the end. */
+    jumpToRow(id: string, offset: number): void {
+      const v = visit;
+      const row = rowElement(id);
+      if (!v || !nodes || !row) return;
+      v.glide?.();
+      nodes.viewport.navigate({ releasesFollow: true });
+      const { scroller } = nodes;
+      const top = Math.min(endOffset(scroller), Math.max(0, offsetOf(row, scroller) - offset));
+      scroller.scrollTo({ top, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
+    },
+    /** The reader's own move somewhere else: the view stops following the end, and a glide under way stops. */
+    releaseFollow(): void {
+      visit?.glide?.();
+      nodes?.viewport.navigate({ releasesFollow: true });
+    },
     onPageScrollKeyDown: (key: PageScrollKey): void => nodes?.pageKeys.handleKeyDown(key),
     onPageScrollKeyUp: (key: string): void => nodes?.pageKeys.handleKeyUp(key),
     onPageScrollRelease: (): void => nodes?.pageKeys.releaseActiveKey(),

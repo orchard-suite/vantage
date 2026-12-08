@@ -168,6 +168,18 @@ export const BRAND = {
 export const EASE = 'cubic-bezier(.2,.7,.2,1)';
 /** How long the camera glides to a new frame, in milliseconds. */
 export const GLIDE_MS = 450;
+/** How a quote's source shows when its link is followed, in milliseconds: two pulses, a hold, and a fade, once. */
+/** The pens for marks drawn on a picture. A mark is baked into the picture's pixels, so each pen is a fixed color; `accent` reads the theme's as it draws. */
+export const MARK_INK = { accent: 'var(--accent)', red: '#ef4444', orange: '#f59e0b', green: '#22c55e', white: '#ffffff', black: '#000000' } as const;
+/** The halo round a text mark, so it reads on any picture: light round the accent and black, dark round the rest. */
+export const MARK_HALO = { light: 'rgba(255,255,255,0.85)', dark: 'rgba(0,0,0,0.6)' } as const;
+/** How a mark is drawn, in screen pixels at the picture's fitted size. */
+export const MARK_SIZE = { stroke: 4, label: 20 } as const;
+/** A page Sprout drew, in the conversation: its frame's least and most height, the most it grows to fit its page, the column it is written for, and how far it zooms full screen. */
+export const PAGE_FRAME = { min: 80, max: 2000, maxFit: 20_000, column: 728, zoomMin: 0.5, zoomMax: 2, zoomStep: 0.25 } as const;
+/** The theme a page Sprout drew reads, as its own variables: each takes the value of the chat's variable named beside it. */
+export const PAGE_THEME = { '--background': '--panel', '--foreground': '--ink', '--muted-foreground': '--muted', '--border': '--line', '--primary': '--accent', '--success': '--ok-ink', '--warning': '--warn-ink', '--destructive': '--bad-ink', '--font-sans': '--font', '--font-mono': '--mono' } as const;
+export const QUOTE_PULSE = { pulseMs: 650, holdMs: 1575, fadeMs: 450, peak: 0.45 } as const;
 
 const MARK = BRAND.mark;
 

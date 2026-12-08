@@ -16,6 +16,8 @@ import { ChevronDownIcon, ClockIcon, CloseIcon, SendNowIcon, SquarePenIcon } fro
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
 import { Kbd, KbdGroup } from '../ui/small.tsx';
 import { isMac } from './dispatch.ts';
+import { collectQuotes } from '../../../../hub/src/sprout/quotes.ts';
+import { QuoteChip } from '../quote/quote-chip.tsx';
 
 /** A longer queue shows its first messages and a button that shows the rest. */
 export const QUEUE_VISIBLE_ROWS = 3;
@@ -201,12 +203,24 @@ export const QueuedRunsControl = memo(function QueuedRunsControl({ ref, queue, s
   );
 });
 
+/** The words with each quote as its chip, which leads to the quoted answer. */
+function withQuoteChips(text: string): ReactNode {
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  for (const { quote, start, end } of collectQuotes(text)) {
+    parts.push(text.slice(cursor, start), <QuoteChip key={start} quote={quote} />);
+    cursor = end;
+  }
+  parts.push(text.slice(cursor));
+  return parts;
+}
+
 /** A queued message in full, like a sent one: it is read before it is sent. Dashed and unfilled: it has not been sent yet. */
 function QueuedMessage({ text, editing, children }: { readonly text: string; readonly editing: boolean; readonly children: ReactNode }) {
   return (
     <>
       <div className={cn('flex max-w-[80%] min-w-0 flex-col rounded-xl border border-dashed px-3 py-2 text-s', editing ? 'border-accent text-ink' : 'border-line2 text-muted')}>
-        <p className="m-0 whitespace-pre-wrap wrap-anywhere">{text}</p>
+        <p className="m-0 whitespace-pre-wrap wrap-anywhere">{withQuoteChips(text)}</p>
       </div>
       <div className="flex items-center gap-0.5 pe-1 text-xs text-muted">{children}</div>
     </>

@@ -40,7 +40,7 @@ export function groupEntriesByTurn(entries: readonly Entry[]): TurnGroup[] {
   let current: { turn: string; entries: Entry[] } | null = null;
   let ahead: Entry[] = [];
   for (const entry of entries) {
-    if (entry.kind === 'message' || entry.kind === 'about') {
+    if (entry.kind === 'message' || entry.kind === 'about' || entry.kind === 'forked') {
       current = null;
       ahead = [];
       continue;

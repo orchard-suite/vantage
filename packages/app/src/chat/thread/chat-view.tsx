@@ -1,4 +1,4 @@
-// upstream: t3code thread.view@7c6d78336c9655ac43953bbe0d82c0fa165269a2
+// upstream: t3code thread.view@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
 /**
  * The chat page: a conversation over its message box, under its header.
  * One view serves the new chat and every conversation, and it stays
@@ -10,6 +10,8 @@
  * The find bar, the side panel, and questions belong to the features that
  * build them.
  */
+import { ExpandedImageDialogHost } from '../media/expanded-image-dialog.tsx';
+import { ImageExpandContext, openExpandedImage } from '../media/expanded-image.ts';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Answer, ConversationMode, ConversationSummary, Effort, Send, SproutAttachment, SproutModels } from '../../../../hub/src/sprout/contract.ts';
@@ -20,7 +22,8 @@ import { observeResize } from '../lib/observe-resize.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { ThreadActivityAnnouncer } from '../announce/thread-activity-announcer.tsx';
 import { threadActivitySnapshot } from '../announce/thread-activity-announcement.ts';
-import { attachFile, deleteConversation, renameConversation, saveSecret, sendOn, startConversation } from '../state/api.ts';
+import { attachFile, deleteConversation, forkConversation, readAttachment, renameConversation, saveSecret, sendOn, startConversation } from '../state/api.ts';
+import { useTimelineRewind, type RewindApi } from './use-timeline-rewind.ts';
 import { draftFiles, releaseDraftFiles, shownDraftFiles, type AttachmentStore, type DraftFile } from '../composer/attachment-store.ts';
 import { canResume, openAsk, type Queued } from '../state/conversation.ts';
 import { conversations, useConversation, type Conversations } from '../state/store.ts';
@@ -31,6 +34,8 @@ import { ThreadSyncStatus } from '../timeline/status-line.tsx';
 import { Button } from '../ui/button.tsx';
 import { AlertDialog, AlertDialogClose, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogPopup, AlertDialogTitle } from '../ui/dialog.tsx';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '../ui/small.tsx';
+import type { Quote } from '../../../../hub/src/sprout/quotes.ts';
+import type { QuoteSourceAnchor } from '../quote/text-selection.ts';
 import { toastManager } from '../ui/toast.tsx';
 import { ChatComposer, type ChatComposerHandle } from '../composer/chat-composer.tsx';
 import { composerDrafts, type DraftStore } from '../composer/draft-store.ts';
@@ -52,7 +57,7 @@ import { ComposerSurface } from '../composer/surface.tsx';
 import { useComposerShortcuts } from '../composer/shortcuts.ts';
 
 /** What the chat asks of the hub about a conversation. */
-export interface ChatApi {
+export interface ChatApi extends RewindApi {
   /** Starts a conversation, with the model the new chat picked, if it picked one. */
   start(model?: string): Promise<ConversationSummary>;
   send(id: string, what: Send): Promise<{ readonly id?: string }>;
@@ -64,7 +69,7 @@ export interface ChatApi {
   remove(id: string): Promise<unknown>;
 }
 
-const hubApi: ChatApi = { start: startConversation, send: sendOn, attach: attachFile, secret: saveSecret, rename: renameConversation, remove: deleteConversation };
+const hubApi: ChatApi = { start: startConversation, send: sendOn, attach: attachFile, file: readAttachment, fork: forkConversation, secret: saveSecret, rename: renameConversation, remove: deleteConversation };
 
 export interface ChatViewProps {
   /** The conversation shown; none is the new chat. */
@@ -77,6 +82,8 @@ export interface ChatViewProps {
   readonly onOpen: (summary: ConversationSummary) => void;
   /** The reader asked for the new chat. */
   readonly onNew: () => void;
+  /** The person forked the conversation: the host shows the fork, as a new place to go back from. */
+  readonly onFork?: (made: ConversationSummary) => void;
   readonly api?: ChatApi;
   readonly from?: Conversations;
   /** Where the words not sent yet are kept. */
@@ -113,7 +120,7 @@ function useSameSends(next: readonly PendingSend[]): readonly PendingSend[] {
 
 const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');
 
-export function ChatView({ conversationId, summary, configured, onOpen, onNew, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels }: ChatViewProps) {
+export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels }: ChatViewProps) {
   // A conversation this view started is shown at once, before the host has moved to it.
   const [promoted, setPromoted] = useState<ConversationSummary | null>(null);
   if (promoted !== null && conversationId !== null) setPromoted(null);
@@ -146,6 +153,13 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   const timeline = useRef<MessagesTimelineHandle>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const box = useRef<ChatComposerHandle>(null);
+  // Cite puts the selected words in the message box; a box that cannot take them says why.
+  const citeQuote = useStableCallback((quote: Quote, anchor: QuoteSourceAnchor): boolean => {
+    const cited = box.current?.citeQuote(quote, anchor) ?? false;
+    if (!cited) toastManager.add({ type: 'warning', title: 'The message box is not ready', description: 'Answer the question first, or try again once Sprout is set up.' });
+    return cited;
+  });
+  const rewind = useTimelineRewind({ shown, conversation, api, drafts, files, focusBox: () => box.current?.focusAtEnd(), onFork });
   useRedirectToComposer(box, true);
   useComposerShortcuts(box, true);
   const queueControl = useRef<QueuedRunsControlHandle>(null);
@@ -412,7 +426,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
             </EmptyContent>
           </Empty>
         ) : (
-          <>
+          <ImageExpandContext value={(preview) => openExpandedImage(shown ?? key, preview)}>
             <MessagesTimeline
               ref={timeline}
               conversationId={shown}
@@ -424,6 +438,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
               onShowScrollToEndChange={setShowScrollToEnd}
               onAct={act}
               onSecret={onSecret}
+              onCite={citeQuote}
+              rewind={rewind}
               footer={
                 <QueuedRunsControl
                   ref={queueControl}
@@ -481,7 +497,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
                 </ComposerSurface.Shell>
               </div>
             </div>
-          </>
+            <ExpandedImageDialogHost conversation={shown ?? key} />
+          </ImageExpandContext>
         )}
       </div>
       <AlertDialog open={deleting !== null && deleting === shown} onOpenChange={(open) => (open ? undefined : setDeleting(null))}>

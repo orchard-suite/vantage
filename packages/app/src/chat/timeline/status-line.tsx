@@ -7,6 +7,7 @@
 import type { ReactNode } from 'react';
 import { cn } from '../ui/cn.ts';
 import { BackgroundIcon, BellIcon, PauseIcon, RefreshIcon } from '../ui/icons.tsx';
+import { BackgroundWorkDetails } from './background-work-details.tsx';
 import { SYNC_LABEL, type NowLine, type SyncPhase, type ThreadNowLines } from './status-line.logic.ts';
 
 const LINE = cn(
@@ -42,13 +43,13 @@ export function StatusLine({ icon, line, actions, announce = false }: StatusLine
 }
 
 /** What the conversation is doing now, at its end: what needs the person, the limit its last turn stopped at, the line a message waits in, then the work behind it. */
-export function ThreadNow({ attention, work, line, limit }: ThreadNowLines) {
+export function ThreadNow({ attention, work, line, limit, background }: ThreadNowLines) {
   return (
     <>
       {attention ? <StatusLine icon={<BellIcon />} line={attention} announce /> : null}
       {limit ? <StatusLine icon={<PauseIcon />} line={limit} announce /> : null}
       {line ? <StatusLine icon={<PauseIcon />} line={line} /> : null}
-      {work ? <StatusLine icon={<BackgroundIcon />} line={work} /> : null}
+      {work ? <StatusLine icon={<BackgroundIcon />} line={work} actions={background.length > 0 ? <BackgroundWorkDetails agents={background} /> : undefined} /> : null}
     </>
   );
 }

@@ -1,4 +1,4 @@
-// upstream: t3code timeline.work@7c6d78336c9655ac43953bbe0d82c0fa165269a2
+// upstream: t3code timeline.work@6628e205ec27a2f2b179def12fdceba4525dd5e3
 /**
  * The parts every row of the work log is made of: a line with a glyph, a
  * label, and what trails it; the row around the line, as a button or as a

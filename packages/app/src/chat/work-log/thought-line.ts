@@ -1,4 +1,4 @@
-// upstream: t3code timeline.work@7c6d78336c9655ac43953bbe0d82c0fa165269a2
+// upstream: t3code timeline.work@6628e205ec27a2f2b179def12fdceba4525dd5e3
 /**
  * A thought as the one line the live row shows: its bold heading when it
  * opens with one, else its first sentence, with the Markdown marks gone.
@@ -77,7 +77,7 @@ function stripBoldMarkers(text: string): string {
 
 export function liveThoughtLine(markdown: string): string {
   const heading = /^\s*\*\*([^*\r\n]+)\*\*[ \t]*\r?(?:\n|$)/.exec(markdown)?.[1];
-  const text = stripBoldMarkers((heading ?? markdown).replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/^[ \t]*(?:#{1,6}|[-*+]|\d+\.)[ \t]+/gm, ''))
+  const text = stripBoldMarkers((heading ?? markdown).replace(/!?\[([^\]]*)\]\((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*\)/g, '$1').replace(/^[ \t]*(?:#{1,6}|[-*+]|\d+\.)[ \t]+/gm, ''))
     .replace(/`+|~~/g, '')
     .replace(/(^|[^\w*])\*(?!\s)([^*\n]+)(?<!\s)\*(?![\w*])/g, '$1$2')
     // An underscore inside a word (snake_case) stays; only the marks around it go.

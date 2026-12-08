@@ -17,6 +17,7 @@ import type { Db } from '../db/db.ts';
 import { hasSecret, SECRET_NAME } from '../secrets.ts';
 import type { Answer, Ask } from './contract.ts';
 import { questionsOf } from './inbox.ts';
+import { registerShowTools } from './show.ts';
 
 /** The server Claude Code knows Sprout's own tools by. */
 export const SPROUT_SERVER = 'sprout';
@@ -30,9 +31,11 @@ const SECRET_INPUT = {
   reason: z.string().min(1).max(600).describe('Why it is needed and where it goes, in a sentence or two'),
 };
 
-/** Sprout's own tools: the secret ask. Its call returns only once the person saved the value. */
-export function sproutServer(): McpServer {
+/** Sprout's own tools: what it shows the person, and for an org admin the secret ask, whose call returns only once the person saved the value. */
+export function sproutServer(admin: boolean): McpServer {
   const server = new McpServer({ name: SPROUT_SERVER, version: '1.0.0' });
+  registerShowTools(server);
+  if (!admin) return server;
   server.registerTool(
     SECRET_TOOL,
     {

@@ -4,9 +4,11 @@
  * they grow; a tool call comes whole from the assistant's message, and its
  * end from the result Claude Code hands back. The tools a person answers
  * (a question, a plan) are told by the engine as asks, and a todo list as
- * its own event, so none of them shows as a plain tool call.
+ * its own event, so none of them shows as a plain tool call. A picture a
+ * tool returns is named on its end and held for the run to keep.
  */
 import type { SDKAssistantMessage, SDKMessage, SDKPartialAssistantMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import { viewedPicture, type ViewedPicture } from './attachments.ts';
 import type { EventBody, Todo, Tokens, TurnOutcome } from './contract.ts';
 
 /** Tools the chat draws as something other than a call: asks and the todo list. */
@@ -36,6 +38,10 @@ export class TurnReader {
   private stopped = false;
   /** The model's usage limits as last told, so the chat hears only a change. */
   private limits = '';
+  /** The newest entry of the session's own chain this turn wrote: where a person may go back to. */
+  private last: string | undefined;
+  /** Pictures tools returned that the run has not kept yet. */
+  private pictures: ViewedPicture[] = [];
 
   constructor(
     readonly turn: string,
@@ -52,12 +58,25 @@ export class TurnReader {
     this.stopped = true;
   }
 
+  /** The pictures tools returned since the last take, for the run to keep before it writes the events that name them. */
+  takePictures(): ViewedPicture[] {
+    const taken = this.pictures;
+    this.pictures = [];
+    return taken;
+  }
+
+  /** Where the session stood at the turn's newest entry, once the turn wrote one. */
+  get point(): string | undefined {
+    return this.last;
+  }
+
   /** Whether the turn was stopped. */
   get halted(): boolean {
     return this.stopped;
   }
 
   read(m: SDKMessage): EventBody[] {
+    if ((m.type === 'assistant' || m.type === 'user') && m.parent_tool_use_id === null && m.uuid && !('isReplay' in m && m.isReplay)) this.last = m.uuid;
     switch (m.type) {
       case 'stream_event':
         return m.parent_tool_use_id === null ? this.stream(m.event) : [];
@@ -125,7 +144,8 @@ export class TurnReader {
       if (ASK_TOOLS.has(call.name)) this.hidden.add(call.id);
       else if (call.name === TODO_TOOL) {
         this.hidden.add(call.id);
-        out.push({ kind: 'todos', turn: this.turn, todos: todosOf(call.input) });
+        // A subagent's own list is its own: the conversation's list is Sprout's.
+        if (!m.parent_tool_use_id) out.push({ kind: 'todos', turn: this.turn, todos: todosOf(call.input) });
       } else out.push({ kind: 'tool.started', turn: this.turn, call: call.id, name: call.name, input: call.input, ...(m.parent_tool_use_id ? { parent: m.parent_tool_use_id } : {}) });
     }
     return out;
@@ -137,7 +157,10 @@ export class TurnReader {
     const out: EventBody[] = [];
     for (const b of content) {
       if (b.type !== 'tool_result' || this.hidden.has(b.tool_use_id)) continue;
-      out.push({ kind: 'tool.ended', call: b.tool_use_id, output: outputText(b.content), error: b.is_error ?? false });
+      const pictures = picturesOf(b.content);
+      this.pictures.push(...pictures);
+      const images = [...new Set(pictures.map((p) => p.id))];
+      out.push({ kind: 'tool.ended', call: b.tool_use_id, output: outputText(b.content), error: b.is_error ?? false, ...(images.length ? { images } : {}) });
     }
     return out;
   }
@@ -156,6 +179,11 @@ export function outputText(c: ResultContent): string {
   return text.length > OUTPUT_LIMIT ? `${text.slice(0, OUTPUT_LIMIT)}\n[cut at ${OUTPUT_LIMIT} characters]` : text;
 }
 
+function picturesOf(c: ResultContent): ViewedPicture[] {
+  if (!Array.isArray(c)) return [];
+  return c.flatMap((p) => (p.type === 'image' && p.source?.type === 'base64' ? (viewedPicture(p.source.media_type, p.source.data) ?? []) : []));
+}
+
 function todosOf(input: unknown): Todo[] {
   if (typeof input !== 'object' || input === null || !('todos' in input) || !Array.isArray(input.todos)) return [];
   return input.todos.flatMap((t: unknown): Todo[] => {
@@ -165,4 +193,15 @@ function todosOf(input: unknown): Todo[] {
     const activeForm = 'activeForm' in t && typeof t.activeForm === 'string' ? t.activeForm : content;
     return content && status && activeForm ? [{ content, status, activeForm }] : [];
   });
+}
+
+/** Text that grew in one batch is one event: each run of pieces of the same part, joined. */
+export function joinText(events: readonly EventBody[]): EventBody[] {
+  const out: EventBody[] = [];
+  for (const e of events) {
+    const last = out.at(-1);
+    if ((e.kind === 'text' || e.kind === 'thinking') && last?.kind === e.kind && last.turn === e.turn && last.block === e.block) out[out.length - 1] = { ...last, delta: last.delta + e.delta };
+    else out.push(e);
+  }
+  return out;
 }
