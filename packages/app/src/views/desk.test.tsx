@@ -37,6 +37,7 @@ function desk(o: Partial<ViewOf<'desk'>> = {}, stage?: StageView): ViewOf<'desk'
     timeline: [],
     delivered: [],
     reader: 'u-1',
+    snoozed: [],
     ...o,
   };
 }
@@ -389,5 +390,60 @@ describe('the Floor column', () => {
     fireEvent.click([...jump.querySelectorAll('button')].find((b) => b.textContent === 'Timeline')!);
     expect(container.querySelector('.df-parts [aria-pressed="true"]')?.textContent).toBe('Timeline');
     expect(getByRole('combobox', { name: 'Who did it' })).toBeTruthy();
+  });
+});
+
+describe('snooze (VAN-3141)', () => {
+  const question: StageView = { form: 'question', row: row('item:SW-1'), question: { html: '<p>Should the cache live a week?</p>' }, by: { kind: 'person', name: 'bob@example.com' }, at: AT, item: item(), note: null, acts: [], end: { where: 'person', line: 'bob@example.com asked this.' }, closed: [] };
+
+  test("the stage offers the item's workspace's choices and a picked day, and sends the one taken as a hold", async () => {
+    const { sent } = wire({ status: 'done' });
+    const draw = () =>
+      drawIn(
+        <ActsContext.Provider value={acts()}>
+          <DeskView view={desk({ stage: { stage: question, at: 1, of: 3, snooze: ['Later today', 'Tomorrow', 'After the release'] } }, question)} />
+        </ActsContext.Provider>,
+      );
+    const first = draw();
+    expect([...first.container.querySelectorAll('.snooze [role="menuitem"]')].map((b) => b.textContent)).toEqual(['Later today', 'Tomorrow', 'After the release']);
+    fireEvent.click(first.getByText('After the release'));
+    await settle();
+    expect(sent[0]).toMatchObject({ url: '/api/v1/items/SW-1/hold', method: 'POST', body: { snooze: 'After the release' } });
+    // The snoozed row leaves the Desk at once.
+    expect(first.container.querySelector('[data-row="item:SW-1"]')).toBeNull();
+    first.unmount();
+    const { container } = draw();
+    fireEvent.input(container.querySelector('.snooze-day input')!, { target: { value: '2026-12-20' } });
+    fireEvent.submit(container.querySelector('.snooze-day')!);
+    await settle();
+    expect(sent[1]).toMatchObject({ url: '/api/v1/items/SW-1/hold', body: { snooze: '2026-12-20' } });
+  });
+
+  test('a row about something other than one item offers no snooze', () => {
+    const { container } = drawIn(<DeskView view={desk({}, question)} />);
+    expect(container.querySelector('.snooze')).toBeNull();
+  });
+
+  test('lists what is snoozed with when each comes back, says which snoozed itself, and brings one back', async () => {
+    const { sent } = wire({ status: 'done' });
+    const snoozed = [
+      { key: 'ST-2', title: 'Call the bank', href: '/w/shop/work/ST-2', until: 'Thu Dec 10, 9:00 AM', auto: false },
+      { key: 'SR-1', title: 'Open the shop', href: '/w/shop/work/SR-1', until: 'Mon Dec 14', auto: true },
+    ];
+    const { container } = drawIn(
+      <ActsContext.Provider value={acts()}>
+        <DeskView view={desk({ snoozed })} />
+      </ActsContext.Provider>,
+    );
+    const list = container.querySelector('.dq-snoozed')!;
+    expect(list.querySelector('summary')?.textContent).toBe('Snoozed2');
+    expect([...list.querySelectorAll('.dq-told-w')].map((w) => w.textContent)).toEqual(['Until Thu Dec 10, 9:00 AM', 'Until Mon Dec 14, the day its first part starts']);
+    fireEvent.click(list.querySelector('button')!);
+    await settle();
+    expect(sent[0]).toMatchObject({ url: '/api/v1/items/ST-2/release', method: 'POST', body: { snooze: true } });
+  });
+
+  test('lists nothing when nothing is snoozed', () => {
+    expect(drawIn(<DeskView view={desk()} />).container.querySelector('.dq-snoozed')).toBeNull();
   });
 });

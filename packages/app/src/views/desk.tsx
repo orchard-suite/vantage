@@ -21,6 +21,7 @@ import { Ago, AskerLine, DeskGlyph, WhyTokens } from './desk-marks.tsx';
 import { DeskStage, SaidLine, type Said } from './desk-stage.tsx';
 import { typing } from '../lib/keys.ts';
 import { DeskSide, firstPart, SideJump, type SidePart } from './desk-side.tsx';
+import { UnsnoozeButton } from './snooze-menu.tsx';
 
 /** One row: its mark, what it asks, how long it waited, its key and state, who asked, and why it sits here. */
 function Row({ r, tab, open }: { readonly r: DeskRow; readonly tab: DeskTab; readonly open: string | undefined }) {
@@ -164,6 +165,31 @@ function Told({ m }: { readonly m: DeskModel }) {
   );
 }
 
+/** What the reader snoozed, or what snoozed itself, with the time each comes back and Unsnooze (VAN-3141). */
+function SnoozedList({ m }: { readonly m: DeskModel }) {
+  if (!m.snoozed.length) return null;
+  return (
+    <details className="dq-told dq-snoozed">
+      <summary>
+        <Icon name="clock" size={14} />
+        Snoozed<span>{m.snoozed.length}</span>
+      </summary>
+      <ul>
+        {m.snoozed.map((s) => (
+          <li key={s.key}>
+            <KeyChip k={s.key} href={s.href} />
+            <a className="dq-told-t" href={s.href}>
+              {s.title}
+            </a>
+            <span className="dq-told-w">{s.auto ? `Until ${s.until}, the day its first part starts` : `Until ${s.until}`}</span>
+            <UnsnoozeButton item={s.key} />
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 function Queue({ m }: { readonly m: DeskModel }) {
   const d = m.desk;
   const list = rowsOf(d, m.tab);
@@ -211,6 +237,7 @@ function Queue({ m }: { readonly m: DeskModel }) {
         </p>
       ) : null}
       {m.tab === 'all' ? <Told m={m} /> : null}
+      {m.tab === 'all' ? <SnoozedList m={m} /> : null}
       {m.load ? (
         <p className={`dq-load${m.load.over ? ' over' : ''}`} title="Your open items, against how fast you usually finish.">
           {`Your load: ${m.load.text}${m.load.over ? '. More than you usually finish soon.' : ''}`}

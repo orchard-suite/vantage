@@ -19,6 +19,8 @@ import { itemTurn } from './item-turn.ts';
 import { turnIsReaders } from './turn.ts';
 import type { ItemState } from './state.ts';
 import { maybe } from '../db/db.ts';
+import type { Snoozed } from '../desk/snooze.ts';
+import { clockOf } from '../day.ts';
 import { statesByIds } from './store.ts';
 import { waitsOn } from './notices.ts';
 import { changesOf, recordsWaitingOn, type WaitingRecord } from '../decisions/rule.ts';
@@ -49,6 +51,8 @@ export interface Mine {
   readonly load: Load;
   /** What waits on them in the estate's approvals inbox from other systems (VAN-5013), when the hub reads one. */
   readonly elsewhere?: Elsewhere;
+  /** What they snoozed, or what snoozed itself, soonest back first (VAN-3141); read with the page, never held. */
+  readonly snoozed?: readonly Snoozed[];
 }
 
 /** The stale-reference cards that wait on a person in one workspace (VAN-3072), kept apart so they never bury the other waits: how many, and the first to open. */
@@ -201,5 +205,8 @@ export function mineText(m: Mine, root = ''): string {
     ...section('Overdue or due soon, of yours', m.due, 'GET /api/v1/items?owner=me&due=overdue'),
     '',
     ...section('You watch', m.watched, 'GET /api/v1/items?watcher=me'),
+    ...(m.snoozed?.length
+      ? ['', `Snoozed, off your Desk and lists until the time each names; unsnooze with {"item": "<key>", "snooze": false} (${m.snoozed.length}):`, ...m.snoozed.map((s) => `  ${s.key}  ${s.title}  in ${s.workspace}  until ${clockOf(s.until)}${s.auto ? '  snoozed itself: every open part waits on its start day' : ''}`)]
+      : []),
   ].join('\n');
 }

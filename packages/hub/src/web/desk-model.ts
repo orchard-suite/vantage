@@ -197,4 +197,16 @@ export interface DeskModel {
   readonly side?: { readonly part: 'delivered'; readonly run?: string };
   /** The reader's user id: a question waits on them. */
   readonly reader: string;
+  /** What the reader snoozed, or what snoozed itself, soonest back first (VAN-3141). */
+  readonly snoozed: readonly SnoozedView[];
+}
+
+/** One snoozed item on the Desk's Snoozed list. */
+export interface SnoozedView {
+  readonly key: string;
+  readonly title: string;
+  readonly href: string;
+  /** When it comes back, as a person reads it. */
+  readonly until: string;
+  readonly auto: boolean;
 }

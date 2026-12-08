@@ -19,6 +19,7 @@ export const ITEM_CSS = `
 .item-more:not(.item-hand)>summary{width:28px;padding:0;justify-content:center}
 .item-more>summary::-webkit-details-marker{display:none}
 .item-hand+.item-more{margin-left:0}
+.snooze-day{display:flex;flex-wrap:wrap;align-items:end;gap:6px;padding:8px;border-top:1px solid var(--line)}.snooze-day label{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-s);color:var(--muted)}
 .item-more>.menu{position:absolute;right:0;top:calc(100% + 4px);z-index:6;min-width:180px}
 .item-quiet>summary{list-style:none;display:inline-flex;align-items:center;gap:6px;min-height:28px;color:var(--muted);font-size:var(--fs-s);cursor:pointer}
 .item-quiet>summary::-webkit-details-marker{display:none}

@@ -112,6 +112,7 @@ describe('the Delivered part', () => {
       timeline: [],
       delivered: [delivery(), delivery({ run: 'r2' }), delivery({ run: 'r3', fresh: false })],
       reader: 'u-1',
+      snoozed: [],
     };
     const { container } = drawIn(<DeskSide m={m} part="delivered" onPart={() => undefined} />);
     const tab = [...container.querySelectorAll<HTMLElement>('.df-parts button')].find((b) => b.textContent?.startsWith('Delivered'))!;

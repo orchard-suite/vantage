@@ -62,7 +62,7 @@ export type StageView =
   | ({ readonly form: 'check'; readonly row: DeskRow; readonly item: ItemView; readonly run: { readonly summary: string; readonly proof: readonly string[] } | null; readonly proof: readonly string[]; readonly acts: readonly Act[] } & Ends);
 
 /** The stage for an open row, where it sits in its list; or the line that says nothing is open, or that the row stopped waiting. */
-export type StageAt = { readonly stage: StageView; readonly at: number; readonly of: number } | { readonly empty: true; readonly gone: boolean };
+export type StageAt = { readonly stage: StageView; readonly at: number; readonly of: number; /** For a row about one item: the snooze choices of its workspace (VAN-3141). */ readonly snooze?: readonly string[] } | { readonly empty: true; readonly gone: boolean };
 
 /** What the asker did, after their name. */
 export const VERB: Record<RowForm, string> = {

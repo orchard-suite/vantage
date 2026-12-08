@@ -2907,6 +2907,23 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   by them; a kind's outline counts them. One function names the items
   that became due soon or overdue since a given day, for the daily
   notices. A module's other labels stay unread (VAN-3025, VAN-3005).
+- **Snooze.** A person takes an open item off their own Desk and lists
+  until a time (VAN-3141): one of its workspace's choices (by default
+  Later today, three hours on; Tomorrow; Next week, the next Monday) or a
+  day they pick. A workspace's owner and org admins replace the choices
+  (`settings.snooze`, each `{label, hours | days | weekday}`). A snooze is
+  the person's own row (`item_snoozes`), never an event: the item, its
+  history, and every other reader's view stay as they were. It is read
+  with the page, never kept in the Desk's held row, so it ends at its
+  time with no job. A notice that needs the person wakes it at once: a
+  question, a task given to them or a move that waits on them (on the
+  task, and on the work that waits on it), a mention, a run that
+  stopped, or the item going overdue. An item its person owns whose every
+  open part waits on its start day snoozes itself until the earliest of
+  those days, and comes back when a part starts early; unsnoozing it
+  keeps it on the Desk until that day. The Desk's stage and the item page
+  offer Snooze; the Desk lists what is snoozed, with when each comes back
+  and Unsnooze. The verbs are `hold {snooze}` and `release {snooze: true}`.
 - **The item page.** An item's page reads as sentences before fields:
   its state, since when, who owns, holds, and works it; a warning when
   the forecast waits on an item that has not started or is parked; the

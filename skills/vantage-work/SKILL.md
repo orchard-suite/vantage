@@ -250,6 +250,9 @@ you; these are the ones that differ:
 - Name a person in a note to tell them: `@ada@example.com`.
 - Your person wants to follow an item they do not hold? Watch it for them:
   `{"item": "SW-12", "watch": true}`.
+- Your person wants one off their Desk for now? Snooze it for them:
+  `{"item": "SW-12", "snooze": "Tomorrow"}`, or a day; `false` brings it
+  back. Only when they ask.
 - Never log milestones as notes. If your session dies, the claim's
   resume card and your handoff carry what the next run needs: how the
   run ended, its git branch and commit, and what it said to do next.

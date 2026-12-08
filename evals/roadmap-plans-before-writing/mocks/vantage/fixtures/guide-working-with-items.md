@@ -299,6 +299,18 @@
   item, like a hold, and anyone who may see the item may watch it. The
   card lists its `watchers`. Over HTTP it is `POST /items/SW-12/hold`
   with `{"watch": true}`, and `release` with the same to stop.
+- `{"item": "SW-12", "snooze": "Tomorrow"}` takes the item off your
+  person's own Desk and lists until one of its workspace's choices (by
+  default `Later today`, `Tomorrow`, `Next week`) or a day
+  (`"2026-12-20"`); `"snooze": false` brings it back now (VAN-3141).
+  Snooze only when your person asks. It is theirs alone: the item, its
+  history, and everyone else's view stay as they were. A question to
+  them, a task or a move that waits on them, a mention, a stopped run, or
+  the item going overdue brings it back early. An item they own whose
+  open parts all wait on their start day snoozes itself until the first
+  of those days. `vantage_outline @me` lists what is snoozed. Over HTTP
+  it is `POST /items/SW-12/hold` with `{"snooze": "Tomorrow"}`, and
+  `release` with `{"snooze": true}`.
 - To name a person in a note, write `@ada@example.com` or
   `<@ada@example.com>`; a person who may read the workspace is told.
 - People see an item when they can open its workspace, or when it names

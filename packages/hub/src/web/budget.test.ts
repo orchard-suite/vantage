@@ -4,13 +4,14 @@ import { SAMPLE_YAML, settleModels, testApp } from '../testing.ts';
 /**
  * Each page's statement budget (VAN-3123 point 6): how many statements one
  * request of the page may send. A page over its budget fails here; lower a
- * budget when a page needs fewer.
+ * budget when a page needs fewer. The rail's Desk count reads the reader's
+ * snoozes on every page, one statement (VAN-3141); the item page reads its own.
  */
 const BUDGETS: Record<string, number> = {
-  '/': 27,
-  '/w/beacon': 39,
-  '/w/beacon/work/BCN-1': 57,
-  '/w/beacon/beacon-map': 25,
+  '/': 28,
+  '/w/beacon': 40,
+  '/w/beacon/work/BCN-1': 59,
+  '/w/beacon/beacon-map': 26,
 };
 
 test('each page sends no more statements than its budget, and none twice', async () => {

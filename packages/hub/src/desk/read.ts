@@ -14,6 +14,7 @@ import { isInsight } from '../insights/insight.ts';
 import { listMentions, type MentionItem } from '../mentions.ts';
 import { deskQueue, type Desk, type DeskInput, type Question } from './queue.ts';
 import { weighRows } from './weight.ts';
+import { snoozeMine, snoozeParts } from './snoozed-view.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { waitingGates } from './gates.ts';
 import { questionFor } from '../tracking/questions.ts';
@@ -102,6 +103,7 @@ export async function deskParts(ctx: AppContext, p: Principal, opts: { readonly 
 
 /** The reader's Desk read from its sources, with the work it was folded from for the Floor column. With elsewhere false, only the rows the hub holds. */
 export async function readDesk(ctx: AppContext, p: Principal, names: (slug: string) => string, opts: { readonly elsewhere?: boolean } = {}): Promise<{ desk: Desk; mine: Mine }> {
-  const { parts, mine: m } = await deskParts(ctx, p, opts);
-  return { desk: deskQueue({ ...parts, mine: m, names }), mine: m };
+  const { parts, mine: work } = await deskParts(ctx, p, opts);
+  const m = await snoozeMine(ctx, p, work, parts);
+  return { desk: deskQueue({ ...snoozeParts(parts, m), mine: m, names }), mine: m };
 }

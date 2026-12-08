@@ -14,7 +14,8 @@ import { HttpError } from '../http.ts';
 import { spaceName } from './library.ts';
 import { unansweredMentions } from '../desk/read.ts';
 import { deskOf } from '../desk/held.ts';
-import { LANES, type Desk, type DeskRow } from '../desk/queue.ts';
+import { ITEM_FORMS, LANES, type Desk, type DeskRow } from '../desk/queue.ts';
+import { choicesOf, untilText } from '../desk/snooze.ts';
 import { stageOf } from '../desk/stage.ts';
 import type { Mine } from '../tracking/mine.ts';
 import { openActs, recentRuns } from '../desk/acts.ts';
@@ -58,12 +59,15 @@ export function toldOf(rows: readonly NotificationRow[], now: number): Told[] {
 }
 
 /** A row's stage, or the line that says it stopped waiting. */
-async function stageAt(ctx: AppContext, p: Principal, desk: Desk, m: Mine, list: readonly DeskRow[], row: DeskRow | undefined): Promise<StageAt> {
+async function stageAt(ctx: AppContext, p: Principal, desk: Desk, m: Mine, list: readonly DeskRow[], row: DeskRow | undefined, workspaces: readonly AccessibleWorkspace[]): Promise<StageAt> {
   if (!row) return { empty: true, gone: false };
   try {
     const mentions = row.form === 'mention' ? await unansweredMentions(ctx, p) : [];
     const stage = await stageOf(ctx, p, row, m, mentions);
-    return { stage: stageView(stage), at: list.indexOf(row) + 1 || 1, of: list.length || desk.rows.length };
+    // A row about one item snoozes it with the choices of the item's workspace (VAN-3141).
+    const slug = ITEM_FORMS.has(row.form) ? /^\/w\/([^/]+)\/work\//.exec(row.keyHref)?.[1] : undefined;
+    const ws = slug ? workspaces.find((w) => w.slug === decodeURIComponent(slug)) : undefined;
+    return { stage: stageView(stage), at: list.indexOf(row) + 1 || 1, of: list.length || desk.rows.length, ...(ws ? { snooze: choicesOf(ws.settings).map((c) => c.label) } : {}) };
   } catch (err) {
     // A thing that moved since the queue was read, or that the reader may no longer see, stopped waiting on them.
     if (err instanceof HttpError && (err.status === 404 || err.status === 403)) return { empty: true, gone: true };
@@ -92,7 +96,7 @@ export async function deskModel(ctx: AppContext, p: Principal, i: DeskAsk): Prom
   const asked = i.open ? [...desk.rows, ...desk.mentioned].find((r) => r.id === i.open) : undefined;
   const row = asked ?? (i.open ? undefined : list[0]);
   const among = asked?.plain ? rowsOf(desk, 'mentioned') : list;
-  const [stage, told, runs, jobRuns, acts] = await Promise.all([i.open && !asked ? Promise.resolve<StageAt>({ empty: true, gone: true }) : stageAt(ctx, p, desk, mine, among, row), personNotifications(ctx, p.userId, 20), floorRuns(ctx, p, { person: p.userId }), recentRuns(ctx, p, PANEL_DAYS, TIMELINE_SHOWN), openActs(ctx, p)]);
+  const [stage, told, runs, jobRuns, acts] = await Promise.all([i.open && !asked ? Promise.resolve<StageAt>({ empty: true, gone: true }) : stageAt(ctx, p, desk, mine, among, row, i.workspaces), personNotifications(ctx, p.userId, 20), floorRuns(ctx, p, { person: p.userId }), recentRuns(ctx, p, PANEL_DAYS, TIMELINE_SHOWN), openActs(ctx, p)]);
   const delivered = await deliveriesOf(ctx, p, jobRuns);
   const [shipped, timeline] = await Promise.all([shippedLately(ctx, p), timelineOf(ctx, p, { runs: jobRuns, acts, delivered })]);
   const floor = floorGroups(runs);
@@ -111,6 +115,7 @@ export async function deskModel(ctx: AppContext, p: Principal, i: DeskAsk): Prom
     delivered: delivered.map((d) => ({ run: d.run, template: d.template, at: d.at.toISOString(), state: d.state, words: d.words, things: d.things, acts: d.acts.map((a) => ({ id: a.id, title: a.title, href: a.href, undo: a.undo })), fresh: d.fresh, space: d.space })),
     ...(i.part === 'delivered' ? { side: { part: 'delivered' as const, ...(i.run ? { run: i.run } : {}) } } : {}),
     reader: p.userId,
+    snoozed: (mine.snoozed ?? []).map((s) => ({ key: s.key, title: s.title, href: `/w/${encodeURIComponent(s.workspace)}/work/${encodeURIComponent(s.key)}`, until: untilText(s.until), auto: !!s.auto })),
   };
 }
 

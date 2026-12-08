@@ -4,6 +4,7 @@
  * for the app, which draws it as a case file.
  */
 import type { BaseKind, KeyLinks } from '@vantage/model';
+import type { Snoozed } from '../desk/snooze.ts';
 import type { Card } from '../tracking/read.ts';
 import type { MoveOption } from '../tracking/gate.ts';
 import type { GoalPage } from './goal-view.ts';
@@ -30,6 +31,8 @@ export interface ItemPageModel {
   readonly held: boolean;
   /** Whether the reader watches it, to hear about it without holding it. */
   readonly watching: boolean;
+  /** When the reader snoozed it, or it snoozed itself, until (VAN-3141). */
+  readonly snoozed?: Snoozed | undefined;
   /** Where the kind's lifecycle is drawn; absent for one that follows the hub's shipped lifecycle. */
   readonly lifecycleUrl?: string | undefined;
   /** The shipped kind whose lifecycle it follows, when it draws none of its own. */

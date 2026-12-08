@@ -5,6 +5,7 @@
  * and a person who may not see it is answered as if it did not exist.
  */
 import { shownDocument } from '../access/narrowing.ts';
+import { snoozedFor } from '../desk/snooze.ts';
 import { programPartText, programThing } from '../program/thing.ts';
 import { programModel, statusModel } from './text-page.ts';
 import { analyticsHref, analyticsModel, analyticsView } from './analytics-page.ts';
@@ -229,6 +230,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       author: f.caller.role === 'author',
       held: f.item.holders.includes(p.userId),
       watching: f.item.watchers.includes(p.userId),
+      snoozed: (await snoozedFor(ctx.dbRead, p, [f.item.key])).get(f.item.key),
       lifecycleUrl,
       shipped: f.kind.definition.drawnIn.shipped,
       // The owner of a proposal accepts the changes they check: a move open to them to its done state.

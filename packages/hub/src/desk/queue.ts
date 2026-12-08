@@ -213,7 +213,7 @@ export function byWeight(a: DeskRow, b: DeskRow): number {
 }
 
 /** Forms whose key is an item's, so the item's weight is theirs. */
-const ITEM_FORMS: ReadonlySet<RowForm> = new Set(['proposal', 'move', 'task', 'question', 'insight', 'orphan', 'unproven', 'freed', 'stopped', 'due', 'stale']);
+export const ITEM_FORMS: ReadonlySet<RowForm> = new Set(['proposal', 'move', 'task', 'question', 'insight', 'orphan', 'unproven', 'freed', 'stopped', 'due', 'stale']);
 
 /** The queue: every row once, by lane in the order that unblocks the most, the heaviest first in each lane. */
 export function deskQueue(i: DeskInput): Desk {

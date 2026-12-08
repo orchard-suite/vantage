@@ -7,6 +7,7 @@
  * the full page; none of them fires while the reader types.
  */
 import { typing } from '../lib/keys.ts';
+import { SnoozeMenu } from './snooze-menu.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { Act, HistoryView, StageAt, StageView } from '../../../hub/src/web/desk-stage-model.ts';
 import { VERB, actBody, needsBatch, noteLabel, openWord, tickLabel, type NeedValues } from '../../../hub/src/web/desk-stage-model.ts';
@@ -146,7 +147,7 @@ function History({ h }: { readonly h: HistoryView | null }) {
 /** The cards a proposal's tick may keep. */
 const tickable = (s: StageView): readonly string[] => (s.form === 'proposal' && s.acts.some((a) => a.ticks) ? s.cards.map((c) => c.id) : []);
 
-function Stage({ s, at, of, onDone }: { readonly s: StageView; readonly at: number; readonly of: number; readonly onDone: (said: Said) => void }) {
+function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly at: number; readonly of: number; readonly snooze?: readonly string[] | undefined; readonly onDone: (said: Said) => void }) {
   const r = s.row;
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -260,6 +261,7 @@ function Stage({ s, at, of, onDone }: { readonly s: StageView; readonly at: numb
           </button>
         ))}
         {'end' in s ? <AskButton about={{ item: r.key }} /> : null}
+        {snooze ? <SnoozeMenu item={r.key} choices={snooze} onDone={(until) => onDone({ text: `Snoozed: off your Desk until ${until}.`, key: r.key, ...(r.keyHref ? { keyHref: r.keyHref } : {}) })} /> : null}
         <a className="btn" href={r.href}>
           <Icon name="out" size={14} />
           <span className="lbl">{openWord(r)}</span>
@@ -321,5 +323,5 @@ export function DeskStage({ at, onDone }: { readonly at: StageAt; readonly onDon
         </p>
       </article>
     );
-  return <Stage key={at.stage.row.id} s={at.stage} at={at.at} of={at.of} onDone={onDone} />;
+  return <Stage key={at.stage.row.id} s={at.stage} at={at.at} of={at.of} snooze={at.snooze} onDone={onDone} />;
 }
