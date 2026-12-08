@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.61.1](https://github.com/orchard-suite/vantage/compare/v5.61.0...v5.61.1) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** stop hooks let a paused session rest ([a23c28a](https://github.com/orchard-suite/vantage/commit/a23c28a168eb3c31f8b3f29399e9368a707297a6))
+
 ## [5.61.0](https://github.com/orchard-suite/vantage/compare/v5.60.7...v5.61.0) (2026-12-08)
 
 ### Features
