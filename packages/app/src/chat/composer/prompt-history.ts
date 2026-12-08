@@ -4,6 +4,7 @@
  * arrow down walks forward again to an empty box. A recalled message the
  * person then edits is a fresh draft: the arrows leave it alone.
  */
+import { restoreTrailingTokenSpace } from './mentions.ts';
 
 /** One earlier message, as the box can hold it again. */
 export interface ComposerPromptHistoryEntry {
@@ -30,7 +31,7 @@ export interface WrittenMessage {
 
 /** A sent message's text as the box takes it back. */
 export function recallableComposerPrompt(messageText: string): string {
-  return messageText.trim();
+  return restoreTrailingTokenSpace(messageText.trim());
 }
 
 /** The person's own messages, oldest first; one sent twice in a row is one entry, at its newest id. */

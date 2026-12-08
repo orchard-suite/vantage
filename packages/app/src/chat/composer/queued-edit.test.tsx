@@ -19,6 +19,7 @@ function setup(api: Partial<QueuedEditApi> = {}) {
   const full: QueuedEditApi = {
     edit: async (id, text) => void calls.push(`edit ${id} ${text}`),
     now: async (id) => void calls.push(`now ${id}`),
+    drop: async (id) => void calls.push(`drop ${id}`),
     ...api,
   };
   let hook: QueuedEditState | null = null;

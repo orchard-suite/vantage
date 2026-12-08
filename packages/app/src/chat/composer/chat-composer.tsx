@@ -47,6 +47,8 @@ import { useComposerMenu } from './use-composer-menu.ts';
 import { openComposerControl, type ComposerShortcutCommand } from './shortcuts.ts';
 import { flushSync } from 'react-dom';
 import { useComposerMentionDrop } from './mention-drag.ts';
+import { ComposerStashBadge, ComposerStashMenu } from './stash-menu.tsx';
+import { stashShortcutLabel, useComposerStash } from './use-stash.ts';
 
 export interface ChatComposerHandle extends RedirectTarget {
   focus(): void;
@@ -83,6 +85,8 @@ export interface ChatComposerProps {
   readonly onSteerQueued?: (repeat: boolean) => boolean;
   /** Alt and Arrow Up at the start of the box: opens the last queued message. True when the queue took the key. */
   readonly onEditLatestQueued?: (repeat: boolean) => boolean;
+  /** While a queued message is open in the box: takes it out of the queue, as a stash of it does. False when it stays queued. */
+  readonly onMoveQueuedToStash?: () => Promise<boolean>;
   /** The owner's notices about the next send, above the box's own. */
   readonly notices?: readonly ComposerBannerStackItem[];
   /** Goes on with the last turn, which the hub cut short; offered from an empty box when present. */
@@ -111,7 +115,7 @@ const NO_NOTICES: readonly ComposerBannerStackItem[] = [];
 const NO_ASKS: readonly string[] = [];
 const NOT_CONFIGURED_STATUS = 'Whoever runs this hub can set one up.';
 
-export function ChatComposer({ ref, draftKey, conversation, configured, roomy, mode, onMode, modelPicker, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, editingQueued = false, onSteerQueued, onEditLatestQueued, notices: given = NO_NOTICES, onResume, question: incoming, onAnswer, planChanges = false, onFreshSession }: ChatComposerProps) {
+export function ChatComposer({ ref, draftKey, conversation, configured, roomy, mode, onMode, modelPicker, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, editingQueued = false, onSteerQueued, onEditLatestQueued, onMoveQueuedToStash, notices: given = NO_NOTICES, onResume, question: incoming, onAnswer, planChanges = false, onFreshSession }: ChatComposerProps) {
   const prompt = useComposerDraft(draftKey, drafts).prompt;
   const editor = useRef<PromptEditorHandle>(null);
   const handle = useRef<ChatComposerHandle | null>(null);
@@ -170,6 +174,21 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
     onFreshSession: () => onFreshSession?.(),
   });
   const collapse = useMobileComposerCollapse({ surface, focusAtEnd: () => editor.current?.focusAtEnd(), prompt, holdOpen: question !== undefined || planChanges });
+  const stash = useComposerStash({
+    prompt,
+    clearPrompt: () => drafts.clear(draftKey),
+    setPrompt: (next) => {
+      setCaret({ prompt: next, cursor: next.length });
+      drafts.setPrompt(draftKey, next);
+      requestAnimationFrame(() => editor.current?.focusAtEnd());
+    },
+    composerRef: surface,
+    answering,
+    composerMenuOpen: menu.open,
+    collapsed: collapse.collapsed,
+    expand: collapse.expand,
+    moveQueuedToStash: editingQueued ? onMoveQueuedToStash : undefined,
+  });
   const [restingHost, setRestingHost] = useState<HTMLDivElement | null>(null);
   const resting = useRestingComposerControlsLayout(restingHost);
   const expanded = useRestingComposerControlsLayout(null, true);
@@ -338,7 +357,21 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
   return (
     <ComposerHandleContext value={handle}>
       <div className="pb-[calc(env(safe-area-inset-bottom)+0.75rem)]" data-chat-message-box="true">
-        {answering && asked ? <QuestionPanel questions={questions} answers={asked.answers} questionIndex={asked.index} responding={isResponding} onToggleOption={toggleOption} onAdvance={advanceQuestion} /> : <ComposerBannerStack items={notices} />}
+        {answering && asked ? (
+          <QuestionPanel questions={questions} answers={asked.answers} questionIndex={asked.index} responding={isResponding} onToggleOption={toggleOption} onAdvance={advanceQuestion} />
+        ) : stash.open ? (
+          <ComposerStashMenu entries={stash.entries} stashShortcutLabel={stashShortcutLabel()} composerRef={surface} onRestore={stash.restore} onDelete={stash.remove} onClose={stash.close} />
+        ) : (
+          <>
+            {stash.entries.length > 0 ? (
+              // The tab tucks under the first notice, or under the box when there is none.
+              <div className={cn('mx-3 flex', notices.length > 0 ? '-mb-4' : '-mb-3')}>
+                <ComposerStashBadge count={stash.entries.length} menuOpen={false} pulseKey={stash.pulseKey} onToggleMenu={stash.toggleMenu} />
+              </div>
+            ) : null}
+            <ComposerBannerStack items={notices} />
+          </>
+        )}
         <div ref={mainSurface} data-chat-composer-main-surface="true" data-inline-resting-controls="true">
         <ComposerSurface.Host ref={surface} {...mentionDrop.props} data-mention-drop={mentionDrop.active || undefined} data-chat-composer-surface="true" data-chat-composer-mobile-collapsed={collapse.collapsed ? 'true' : 'false'}>
           {collapse.collapsed ? (

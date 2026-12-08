@@ -55,3 +55,5 @@ export const LockIcon = glyph('lock');
 export const ClockIcon = glyph('clock');
 export const EraserIcon = glyph('eraser');
 export const EllipsisIcon = glyph('more');
+export const BookmarkIcon = glyph('bookmark');
+export const RecordIcon = glyph('record');

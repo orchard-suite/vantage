@@ -77,6 +77,7 @@ export const queuedEdits: QueuedEdits = createQueuedEdits();
 export interface QueuedEditApi {
   edit(id: string, text: string): Promise<unknown>;
   now(id: string): Promise<unknown>;
+  drop(id: string): Promise<unknown>;
 }
 
 export interface QueuedEditState {
@@ -88,6 +89,8 @@ export interface QueuedEditState {
   cancel(): void;
   /** Saves the words over the queued message; `now` then sends it now. False when nothing was saved. */
   save(text: string, now: boolean): Promise<boolean>;
+  /** Takes the open message out of the queue and ends the edit, as a stash of it does. False when it stays queued. */
+  drop(): Promise<boolean>;
 }
 
 const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');
@@ -153,5 +156,20 @@ export function useQueuedEdit(input: { readonly conversation: string | null; rea
     return true;
   };
 
-  return { editingId: edit?.id ?? null, draftKey, begin, cancel, save };
+  const drop = async (): Promise<boolean> => {
+    if (conversation === null || edit === null || edit.saving) return false;
+    const { id } = edit;
+    edits.begin(conversation, { ...edit, saving: true });
+    try {
+      await api.drop(id);
+    } catch (error) {
+      edits.begin(conversation, { ...edit, saving: false });
+      toastManager.add({ type: 'error', title: 'Could not remove queued message', description: words(error) });
+      return false;
+    }
+    close(conversation, id);
+    return true;
+  };
+
+  return { editingId: edit?.id ?? null, draftKey, begin, cancel, save, drop };
 }

@@ -92,3 +92,12 @@ export function splitPromptIntoComposerSegments(prompt: string): ComposerPromptS
   if (cursor < prompt.length) pushTextSegment(segments, prompt.slice(cursor));
   return segments;
 }
+
+// A mention ends before whitespace, so only its own trailing punctuation may follow it at the end.
+const TRAILING_TOKEN_DELIMITER = /^[.,!?;:)]*$/;
+
+/** A prompt trimmed of its end gets back the one space that keeps a last mention a chip. */
+export function restoreTrailingTokenSpace(text: string): string {
+  const endsInToken = (value: string) => collectComposerPromptInlineTokens(value).some((token) => TRAILING_TOKEN_DELIMITER.test(text.slice(token.end)));
+  return !endsInToken(text) && endsInToken(`${text} `) ? `${text} ` : text;
+}
