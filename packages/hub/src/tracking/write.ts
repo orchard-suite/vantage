@@ -28,7 +28,7 @@ import { gradeOfMove } from './grade.ts';
 import { answered, append, beatClaims, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
 import { CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE, working, type Claim, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
 import { findItem, requireAuthor, requireNotManaged, type Found } from './access.ts';
-import { goalUnderGoal, refuseContributor, refuseLoop } from './links.ts';
+import { goalUnderGoal, refuseContributor, refuseLoop, refuseNotPart } from './links.ts';
 import { requireApp, requirePerson } from './apps.ts';
 import { dependents, rework } from './worked.ts';
 import { takeOn } from './take-on.ts';
@@ -424,7 +424,7 @@ async function parentLink(ctx: AppContext, p: Principal, kind: KindRow, parent: 
   const f = await findItem(ctx, p, parent);
   if (child) await refuseLoop(ctx, child, f);
   if (goalUnderGoal(kind, f.kind)) await refuseContributor(ctx.db, workspaceId, f.kind, f.item.key);
-  if (!goalUnderGoal(kind, f.kind) && !f.kind.definition.parts.includes(kind.prefix)) throw badRequest(`a ${kind.prefix} item cannot be part of ${f.item.key}: kind ${f.kind.prefix} lists ${f.kind.definition.parts.join(', ') || 'no kinds'} as its parts`);
+  refuseNotPart(kind, f.kind, f.item.key);
   return f.item.id;
 }
 

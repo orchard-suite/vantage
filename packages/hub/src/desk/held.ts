@@ -22,6 +22,8 @@ import { DESK_MODEL, wantDesks } from '../models/desk.ts';
 export interface HeldJson {
   readonly proposals: readonly string[];
   readonly insights: readonly string[];
+  /** Absent in a row built before the Do lane (VAN-3139). */
+  readonly tasks?: readonly string[];
   readonly mentions: readonly (Omit<MentionItem, 'createdAt'> & { readonly createdAt: string })[];
   readonly orphan: DeskParts['orphan'];
   readonly unproven: DeskParts['unproven'];
@@ -35,6 +37,7 @@ export function heldJson(p: DeskParts): HeldJson {
   return {
     proposals: [...p.proposals],
     insights: [...p.insights],
+    tasks: [...(p.tasks ?? [])],
     mentions: p.mentions.map((m) => ({ ...m, createdAt: m.createdAt.toISOString() })),
     orphan: p.orphan,
     unproven: p.unproven,
@@ -46,7 +49,7 @@ export function heldJson(p: DeskParts): HeldJson {
 }
 
 export function partsOf(j: HeldJson): DeskParts {
-  return { proposals: new Set(j.proposals), insights: new Set(j.insights), mentions: j.mentions.map((m) => ({ ...m, createdAt: new Date(m.createdAt) })), orphan: j.orphan, unproven: j.unproven, freed: j.freed, weights: new Map(j.weights), questions: new Map(j.questions), gates: j.gates };
+  return { proposals: new Set(j.proposals), insights: new Set(j.insights), tasks: new Set(j.tasks ?? []), mentions: j.mentions.map((m) => ({ ...m, createdAt: new Date(m.createdAt) })), orphan: j.orphan, unproven: j.unproven, freed: j.freed, weights: new Map(j.weights), questions: new Map(j.questions), gates: j.gates };
 }
 
 /** Whether the caller sees what the person's own sign-in sees, so the person's row is theirs to read: never a token scoped narrower, an app, or a read of restricted spaces. */

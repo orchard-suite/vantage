@@ -2970,9 +2970,10 @@ the item that replaced it.
   and the check waits until it has one (guide#pictures-as-proof). Every
   line is met by proof (VAN-3138). A person decides by answering, never
   by ticking: a judgment or a sign-off is a question on the item
-  (`ask`), and an approval in the catalog is a wait on its run
+  (`ask`), a step only a person can do is their task under the item
+  (`task`, VAN-3139), and an approval in the catalog is a wait on its run
   (`waits-on run:<catalog>#<id>`, guide#waiting-on-a-run). A write that
-  adds a line marked `(person)` is refused, and names both.
+  adds a line marked `(person)` is refused, and names all three.
 - The hub finishes an item whose every line is met (VAN-3128). Once every
   criterion is ticked and a release carries every commit that names it,
   the hub makes the item's finish move: its report-done move, or the move
@@ -3421,6 +3422,19 @@ note you may change has Edit or retract under it.
   run while it holds the item, a run a routine starts, the queue of the
   owner's agents, or nobody. The person may open Sprout from the card to
   ask what you meant before they answer.
+- `{"item": "SW-12", "task": {"title": "Run the setup script elevated on the build host"}}`
+  files a step only a person can do (VAN-3139). A question asks for
+  words; a task asks for an act. It makes, in one write, an item of the
+  space's task kind (its `Tasks` list; else the person's own), owned by
+  the person a question would ask (or `to`: an email, or
+  `team:<slug>`), part of the item, and the item waits on it. Add `body`
+  when the title is not enough. The item stays in its state and reads
+  `SW#blocked`; the step is never proof of it. The person sees it under
+  Do on their Desk and finishes it with Done, and a note if they like.
+  That frees the item, and your run hears it on its next beat
+  (`... marked ST-4 done, the step SW-12 waited on`). The same step
+  filed again changes nothing. Use a question for a fact or a choice,
+  a task for an act, and a wait on a run for an approval in the catalog.
 - `{"item": "SW-12", "withdraw": {"note": "..."}}` takes back an open
   question your side no longer needs (VAN-3137): the fact that settles
   it landed (a record, a run, a release), or it was asked in error. The

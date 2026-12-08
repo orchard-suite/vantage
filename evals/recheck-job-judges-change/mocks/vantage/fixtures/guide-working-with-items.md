@@ -178,9 +178,10 @@
   and the check waits until it has one (guide#pictures-as-proof). Every
   line is met by proof (VAN-3138). A person decides by answering, never
   by ticking: a judgment or a sign-off is a question on the item
-  (`ask`), and an approval in the catalog is a wait on its run
+  (`ask`), a step only a person can do is their task under the item
+  (`task`, VAN-3139), and an approval in the catalog is a wait on its run
   (`waits-on run:<catalog>#<id>`, guide#waiting-on-a-run). A write that
-  adds a line marked `(person)` is refused, and names both.
+  adds a line marked `(person)` is refused, and names all three.
 - The hub finishes an item whose every line is met (VAN-3128). Once every
   criterion is ticked and a release carries every commit that names it,
   the hub makes the item's finish move: its report-done move, or the move

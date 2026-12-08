@@ -303,6 +303,12 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
     ];
     return { form: 'proposal', row, reason, evidence, cards, stale, item, acts: await withOutcomes(ctx, f, acts), ...(await endsOf(ctx, p, f, row.who)) };
   }
+  if (row.form === 'task') {
+    // A step is finished in one act (VAN-3139): Done, with a note if the reader likes one. Nobody waits on an answer.
+    const done = doneMove(f, moves);
+    const acts: Act[] = done ? [moveAct(move, done, { label: 'Done', key: 'a', icon: 'check', primary: true })] : [];
+    return { form: 'move', row, item, moves: done ? [done.label] : [], acts: await withOutcomes(ctx, f, acts), ...(await endsOf(ctx, p, f, row.who)) };
+  }
   if (row.form === 'move') {
     // Every move the row names is an act on the card (VANR-392), the first on its key, so the card offers what its line says.
     const named = moves.filter((m) => why.includes(m.label) || why.includes(`move it to ${m.toText}`));

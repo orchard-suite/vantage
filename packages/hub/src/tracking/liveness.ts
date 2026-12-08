@@ -123,7 +123,7 @@ export async function beat(ctx: AppContext, p: Principal, facts: GitFacts | unde
   await beatClaims(ctx.db, { orgId: p.orgId, userId: p.userId, run, minutes: CLAIM_MINUTES, within: CLAIM_MINUTES / 2 });
   if (row.was === 'lost') await takeBack(ctx, p, run, back, taken);
   const news = await newsOf(ctx.db, p.orgId, run);
-  return { back, taken, ...(news.heard.length ? { heard: news.heard } : {}), ...(news.stopped.length ? { stopped: news.stopped } : {}), ...(news.resumed ? { resumed: news.resumed } : {}) };
+  return { back, taken, ...(news.heard.length ? { heard: news.heard } : {}), ...(news.done.length ? { done: news.done } : {}), ...(news.stopped.length ? { stopped: news.stopped } : {}), ...(news.resumed ? { resumed: news.resumed } : {}) };
 }
 
 /** A lost run beats again: each claim the pass ended as lost is its own again, unless another run took it. */

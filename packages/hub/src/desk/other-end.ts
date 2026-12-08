@@ -23,6 +23,7 @@ import { runHref } from '../floor/words.ts';
 import type { Asker } from './queue.ts';
 import { aheadLine, aheadOf, becomes } from './ahead.ts';
 import { isOwner } from '../tracking/owner.ts';
+import { freesOnClose } from '../tracking/facts.ts';
 
 /** Where the work on the other end is now. */
 export type Where = 'running' | 'waiting' | 'stopped' | 'ended' | 'person' | 'nobody';
@@ -162,7 +163,10 @@ async function reachOf(ctx: AppContext, f: Found, e: ActEffect, what: 'answer' |
   const ends = e.type === 'moved' ? classOf(f.kind.definition, e.to) : undefined;
   if (ends === 'done' || ends === 'parked') {
     const to = stateOf(f.kind.definition, (e as Extract<ActEffect, { type: 'moved' }>).to)?.text ?? 'closed';
-    return { reach: 'nobody', before: `This moves ${s.key} to ${to}, and no run starts.`, after: `${s.key} is ${to}.`, done: true };
+    // What waits on it alone goes on once it closes (VAN-3139), so the card says what finishing frees.
+    const frees = await freesOnClose(ctx.dbRead, s.id);
+    const freed = frees.length ? `, and frees ${frees.join(', ')}` : '';
+    return { reach: 'nobody', before: `This moves ${s.key} to ${to}${freed}, and no run starts.`, after: `${s.key} is ${to}${freed}.`, done: true };
   }
   if (queued(f, e)) return { reach: 'queue', before: `${word} is kept on ${s.key}, and it waits in your agents' queue. No run starts now; the next agent session that takes ${s.key} reads it.`, after: `Kept on ${s.key}. It waits for your agents' next session.` };
   return { reach: 'nobody', before: `${word} is kept on ${s.key}, and no agent will read it. ${NOBODY_STARTS}`, after: `Kept on ${s.key}. No agent will read it until someone takes it.` };

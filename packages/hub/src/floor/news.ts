@@ -1,7 +1,8 @@
 /**
  * What a run hears on its beat (VAN-5017, VAN-3080): what people said and
  * did to it since its beat before. A note a person left on an item it
- * claims (a steer), a person stopping it on an item, and a person resuming
+ * claims (a steer), a step a person finished that an item it claims waits
+ * on (VAN-3139), a person stopping it on an item, and a person resuming
  * it. Each is told once: the beat keeps when it last told the run.
  */
 import type { Db } from '../db/db.ts';
@@ -11,6 +12,8 @@ import { keyed } from '../models/event-keys.ts';
 /** What a beat tells its run of people's acts. */
 export interface RunNews {
   readonly heard: readonly { readonly item: string; readonly by: string; readonly text: string }[];
+  /** Steps a person closed that an item the run claims waits on: the item, the step, who, and their note. */
+  readonly done: readonly { readonly item: string; readonly step: string; readonly by: string; readonly text: string | null }[];
   readonly stopped: readonly { readonly item: string; readonly by: string }[];
   readonly resumed: { readonly by: string; readonly items: readonly string[] } | null;
 }
@@ -37,12 +40,20 @@ export async function stoppedOn(db: Db, orgId: string, run: string, since: Date 
 /** What happened to a run since it was last told, and marks it told up to now. */
 export async function newsOf(db: Db, orgId: string, run: string): Promise<RunNews> {
   const r = await maybe<{ told: Date | null; started: Date; resumed_at: Date | null; resumed_by: string | null; now: Date }>(db, 'select told_at as told, started_at as started, resumed_at, resumed_by, now() as now from runs where org_id = $1 and id = $2', [orgId, run]);
-  if (!r) return { heard: [], stopped: [], resumed: null };
+  if (!r) return { heard: [], done: [], stopped: [], resumed: null };
   const since = r.told ?? r.started;
   const heard = await db.query<{ item: string; by: string; text: string }>(
     `select i.key as item, ${PERSON} as by, e.data ->> 'text' as text
        from items i cross join lateral (select * from item_events n where n.item_id = i.id and n.type = 'noted' and n.actor_kind in ('person', 'token') offset 0) e left join users u on u.id = e.actor_id
       where i.org_id = $1 and i.claim_run = $2 and i.claim_until > now() and e.at > $3 and e.at <= $4 order by e.position limit 20`,
+    [orgId, run, since, r.now],
+  );
+  // A step a person closed wakes the run whose claimed item waits on it (VAN-3139): its newest move, into done or parked, by a person.
+  const done = await db.query<{ item: string; step: string; by: string; text: string | null }>(
+    `select i.key as item, t.key as step, ${PERSON} as by, e.data ->> 'note' as text
+       from items i join item_links l on l.item_id = i.id and l.rel = 'waits-on' join items t on t.id = l.target
+       cross join lateral (select * from item_events m where m.item_id = t.id and m.type = 'moved' order by m.position desc limit 1) e left join users u on u.id = e.actor_id
+      where i.org_id = $1 and i.claim_run = $2 and i.claim_until > now() and t.class in ('done', 'parked') and e.actor_kind in ('person', 'token') and e.at > $3 and e.at <= $4 order by e.at limit 20`,
     [orgId, run, since, r.now],
   );
   const stopped = await db.query<{ item: string; by: string }>(
@@ -56,5 +67,5 @@ export async function newsOf(db: Db, orgId: string, run: string): Promise<RunNew
     resumed = { by: by?.label ?? 'a person', items: await stoppedOn(db, orgId, run, null) };
   }
   await db.query('update runs set told_at = $3 where org_id = $1 and id = $2', [orgId, run, r.now]);
-  return { heard, stopped, resumed };
+  return { heard, done, stopped, resumed };
 }

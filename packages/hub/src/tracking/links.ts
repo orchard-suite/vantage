@@ -19,7 +19,7 @@ import { discardedMark } from './discarded.ts';
 import { isMilestone } from './milestone.ts';
 import { isGoal } from './goal.ts';
 import { goalSettings } from './goal-settings.ts';
-import { prefixTaken, type KindRow } from './kinds.ts';
+import { prefixTaken, rootOf, type KindRow } from './kinds.ts';
 import { isRisk } from './risk.ts';
 import { carrierText, commitText, isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, releaseText, verifiedText } from './commit-target.ts';
 import { isTicketTarget, ticketTarget } from './tickets.ts';
@@ -56,7 +56,7 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
     if (other.item.id === f.item.id) throw badRequest(`${f.item.key} cannot link to itself`);
     if (rel === 'toward' && !isMilestone(other.kind.definition) && !isGoal(other.kind.definition)) throw badRequest(`${other.item.key} is neither a milestone nor a goal; toward names an item of a kind built on base: milestone or base: goal`);
     if (rel === 'part-of') await refuseLoop(ctx, f.item, other);
-    if (rel === 'part-of' && !goalUnderGoal(f.kind, other.kind) && !other.kind.definition.parts.includes(f.kind.prefix)) throw badRequest(`a ${f.kind.prefix} item cannot be part of ${other.item.key}: kind ${other.kind.prefix} lists ${other.kind.definition.parts.join(', ') || 'no kinds'} as its parts`);
+    if (rel === 'part-of') refuseNotPart(f.kind, other.kind, other.item.key);
     return other.item.id;
   }
   if (rel === 'decision') {
@@ -91,6 +91,18 @@ export async function heldLink(ctx: AppContext, p: Principal, f: Found, rel: Lin
   // A name in another form (an item by its owner key, a record by its slug) resolves as a new link would; one that no longer resolves names no link held.
   const kept = await linkTarget(ctx, p, f, rel, t).catch((err: unknown) => (err instanceof HttpError ? undefined : Promise.reject(err)));
   return held.find((l) => l.target === kept)?.target;
+}
+
+/** A task is a step a person does, and sits under any item as one (VAN-3139); it is never proof of that item. */
+export const isStep = (child: Pick<KindRow, 'definition'>): boolean => rootOf(child.definition) === 'task';
+
+/** A step's kind is not one the parent's kind lists as its parts: it sits under the item as a step, not as a piece of its proof (VAN-3139). */
+export const stepUnder = (child: Pick<KindRow, 'prefix' | 'definition'>, parent: Pick<KindRow, 'definition'>): boolean => isStep(child) && !parent.definition.parts.includes(child.prefix);
+
+/** Refuses an item of one kind under an item of another, unless the parent's kind lists it, it is a goal under a goal, or it is a step (VAN-3139). */
+export function refuseNotPart(child: Pick<KindRow, 'prefix' | 'definition'>, parent: Pick<KindRow, 'prefix' | 'definition'>, parentRef: string): void {
+  if (goalUnderGoal(child, parent) || isStep(child) || parent.definition.parts.includes(child.prefix)) return;
+  throw badRequest(`a ${child.prefix} item cannot be part of ${parentRef}: kind ${parent.prefix} lists ${parent.definition.parts.join(', ') || 'no kinds'} as its parts`);
 }
 
 /** A goal is part of a goal of any kind, in any workspace its writer may read (VAN-3085). */

@@ -60,11 +60,11 @@ export function personLine(text: string): { readonly words: string; readonly who
   return { words: text.slice(m[0].length).trim() || text, ...(m[1] ? { who: m[1].toLowerCase() } : {}) };
 }
 
-/** Refuses a body that adds a line marked for a person's tick (VAN-3138), naming the three ways a person decides instead. */
+/** Refuses a body that adds a line marked for a person's tick (VAN-3138), naming the four places a person's part goes instead (VAN-3139). */
 export function refusePersonLines(key: string, before: string, next: string): void {
   const had = new Set(criteriaLines(before));
   const added = criteriaLines(next).filter((l) => personLine(l) && !had.has(l));
-  if (added.length) throw badRequest(`${key}: a Done when line is met by proof, never by a person's tick (VAN-3138); "${added[0]}" is refused. Where a person must decide, ask them a question on the item (ask); where a run in another system must be approved, link the item waits-on run:<catalog>#<id> (guide#waiting-on-a-run); where a person must judge the work, the space's check level says so (guide#who-does-each-step)`);
+  if (added.length) throw badRequest(`${key}: a Done when line is met by proof, never by a person's tick (VAN-3138); "${added[0]}" is refused. Where a person must decide or tell you a fact, ask them a question on the item (ask); where a person must do a step, file it as their task under the item, which waits on it (task); where a run in another system must be approved, link the item waits-on run:<catalog>#<id> (guide#waiting-on-a-run); where a person must judge the work, the space's check level says so (guide#who-does-each-step)`);
 }
 
 /** Whether a tick proves its line: a picture line only by a picture. */

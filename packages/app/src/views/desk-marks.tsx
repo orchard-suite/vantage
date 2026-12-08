@@ -59,6 +59,12 @@ const PATHS: Record<Glyph, ReactNode> = {
       <circle cx="8" cy="11" r=".9" className="gf" />
     </>
   ),
+  task: (
+    <>
+      <rect x="2.6" y="2.6" width="10.8" height="10.8" rx="2.4" className="gs" />
+      <path d="M5.4 8.2l1.8 1.8 3.4-3.6" className="gs" />
+    </>
+  ),
   mention: (
     <>
       <circle cx="8" cy="8" r="2.4" className="gs" />

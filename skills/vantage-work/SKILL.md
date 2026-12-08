@@ -118,9 +118,13 @@ piece, and never to ask whether to go on.
    plugin's hook reads what is left (`GET /runs/<run>/left`) and sends
    you back with the next pieces, titled and linked. Take the next one.
 3. **Stop only where a person must act**: an answer, an approval, a
-   sign-in, an apply. Ask on the item (`ask`), on any kind and in any
-   state; or, for an approval in the catalog, link it `waits-on
-   run:<catalog>#<id>`. Either makes the turn theirs, and moves nothing.
+   sign-in, an apply. For words (a fact, a choice), ask on the item
+   (`ask`), on any kind and in any state. For an act only they can do
+   (run a script elevated, sign a form), file it as their task under the
+   item: `{"item": "SW-12", "task": {"title": "Run the setup script
+   elevated"}}`; the item waits on it, and your beat says when they mark
+   it done. For an approval in the catalog, link it `waits-on
+   run:<catalog>#<id>`. Each makes the turn theirs, and moves nothing.
    Never write a `(person)` line: the hub refuses it. Do everything
    else you can first, including the pieces that do not wait on it.
 4. **Report every piece** at the end: what shipped, and what waits on

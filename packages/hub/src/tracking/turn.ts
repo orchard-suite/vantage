@@ -4,7 +4,7 @@
  * person an open question on it asks (VAN-3137), and the person an approval out
  * of its state waits on, even while someone holds it; whoever holds or
  * claims it; the job
- * its state waits on (VAN-3134); the items it
+ * its state waits on (VAN-3134); a task's owner, who does it (VAN-3139); the items it
  * waits on; the catalog runs it waits on, with who decides each (ORC-1019); a plan
  * that waits on its approval, by whoever the space's plan step names
  * (VAN-3135), saying so when no agent may approve it alone; for work under way
@@ -18,7 +18,7 @@
 import type { AppContext } from '../context.ts';
 import type { Criterion } from './criteria.ts';
 import { hasFact } from './facts.ts';
-import type { KindDef } from './kinds.ts';
+import { rootOf, type KindDef } from './kinds.ts';
 import type { ItemState } from './state.ts';
 import { runsWaitedOn, runText } from '../catalog/runs.ts';
 import { JOB_WORDS } from '../jobs/triage.ts';
@@ -29,7 +29,7 @@ import { ownerKey, ownerLabels } from './owner.ts';
 /** What the turn is read from: the item, its kind, and what its card already says of it. */
 export interface TurnInput {
   readonly item: ItemState;
-  readonly def: Pick<KindDef, 'moves' | 'states' | 'steps'>;
+  readonly def: Pick<KindDef, 'moves' | 'states' | 'steps' | 'base' | 'root'>;
   readonly owner: string | null;
   readonly asker: string | null;
   readonly holders: readonly string[];
@@ -133,6 +133,8 @@ export async function turnOf(ctx: AppContext, t: TurnInput): Promise<Turn | unde
   if (approvals.length) return { whose: 'person', text: `${approverWords(t, [...new Set(approvals.flatMap((a) => a.who))].filter((r) => r !== 'holder'))}, to ${[...new Set(approvals.map((a) => a.label))].join(' or ')}`, person: { as: 'approver' } };
   if (t.claim) return { whose: 'holder', text: `its holder: ${t.claim}` };
   if (t.holders.length) return { whose: 'holder', text: `its holder: ${t.holders.join(', ')}` };
+  // A task is a thing a person does (VAN-3135, VAN-3139): its owner's to do and mark done, unless they handed it to agents.
+  if (rootOf(t.def) === 'task' && !(item.delegate && !item.heldBack)) return { whose: 'person', text: `${t.owner ?? 'its owner'}, to do it and mark it done`, person: { as: 'owner' } };
   const job = t.def.states.find((st) => st.id === item.state)?.job;
   if (job) return { whose: 'agents', text: `${JOB_WORDS[job]} installed in its space, which works it out and moves it on (VAN-3134)` };
   const waits = await waitingOn(ctx, item);

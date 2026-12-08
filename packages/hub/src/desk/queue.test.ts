@@ -53,7 +53,7 @@ describe('the Desk queue', () => {
     ]);
     // A thing that waits twice shows once: SW-2 waits for approval and is due.
     expect(d.rows.filter((r) => r.key === 'SW-2')).toHaveLength(1);
-    expect(d.counts).toEqual({ all: 10, decide: 2, approve: 2, answer: 3, check: 3 });
+    expect(d.counts).toEqual({ all: 10, decide: 2, approve: 2, answer: 3, do: 0, check: 3 });
     // A mention that asks nothing waits under the Mentioned filter, not in the queue.
     expect(d.mentioned.map((r) => r.id)).toEqual(['mention:c2']);
     const rec = d.rows.find((r) => r.form === 'record')!;

@@ -17,6 +17,14 @@ import { UNREADABLE_TICKET_FACT } from '@vantage/connectors';
 export const TICKET_NOT_CLOSED = `(exists (select 1 from observed_items o where o.source_id = split_part(l.target, ':', 2) and strpos(o.key, ':' || substr(l.target, length(split_part(l.target, ':', 2)) + 9) || '@') > 0)
   or not exists (select 1 from source_runs r where r.source_id = split_part(l.target, ':', 2) and r.status = 'ok' and r.finished_at > coalesce((select max(e.at) from item_events e where e.item_id = l.item_id and e.type = 'linked' and e.data ->> 'rel' = l.rel and e.data ->> 'target' = l.target), now())))`;
 
+/**
+ * SQL for a part (aliased `c`) that is a step under the item whose id is
+ * `parentSql` (VAN-3139): a task whose kind the parent's kind does not list
+ * as its parts. The parent waits on it, and it is never proof of the parent.
+ */
+export const stepPartSql = (parentSql: string): string =>
+  `(exists (select 1 from item_kinds ck where ck.id = c.kind_id and coalesce(ck.definition ->> 'root', ck.definition ->> 'base') = 'task') and not exists (select 1 from item_rows pi join item_kinds pk on pk.id = pi.kind_id join item_kinds ck on ck.id = c.kind_id where pi.id = ${parentSql} and coalesce(pk.definition -> 'parts', '[]'::jsonb) ? ck.prefix))`;
+
 /** SQL for whether the catalog run an `item_links` row (aliased `l`) names has not ended, as the hub last read it (ORC-1019). */
 export const RUN_NOT_ENDED = `(l.target like 'run:%' and not exists (select 1 from catalog_runs cr where cr.run_id = split_part(l.target, '#', 2) and cr.ended_at is not null and cr.org_id = (select ri.org_id from item_rows ri where ri.id = l.item_id)))`;
 

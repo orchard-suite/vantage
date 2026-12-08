@@ -4,7 +4,8 @@
  * Approve: approvals from other systems and connectors and publications that
  * wait for an admin (VAN-2028) first, then proposals and moves that wait on
  * their yes. Answer: questions agents and people asked them, on
- * items and in comments. Decide: proposed records they rule on and conflicts
+ * items and in comments. Do: steps only they can do, filed as their tasks
+ * (VAN-3139), each finished with Done. Decide: proposed records they rule on and conflicts
  * between records they settle. Check (shown as Review): what
  * Vantage noticed (insights), work nobody reported done, work marked done
  * that nothing shows works yet, runs that stopped before they finished, old
@@ -29,7 +30,7 @@ import { LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
 export { LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
 
 /** What a row is, which picks the stage that draws it. */
-export type RowForm = 'record' | 'conflict' | 'proposal' | 'insight' | 'move' | 'approval' | 'gate' | 'question' | 'mention' | 'orphan' | 'unproven' | 'freed' | 'stopped' | 'stale' | 'due';
+export type RowForm = 'record' | 'conflict' | 'proposal' | 'insight' | 'move' | 'task' | 'approval' | 'gate' | 'question' | 'mention' | 'orphan' | 'unproven' | 'freed' | 'stopped' | 'stale' | 'due';
 
 /** Who wants the reader's act: a person, an agent, another system, or the hub itself. */
 export type Asker = { readonly kind: 'person'; readonly name: string } | { readonly kind: 'agent'; readonly name: string; readonly live: boolean } | { readonly kind: 'system'; readonly name: string } | { readonly kind: 'hub' };
@@ -85,6 +86,8 @@ export interface DeskInput {
   readonly proposals: ReadonlySet<string>;
   /** Keys among the items that wait on the reader whose kind is an insight (VAN-3032). */
   readonly insights: ReadonlySet<string>;
+  /** Keys among the items that wait on the reader whose kind is a task: a thing they do (VAN-3139). */
+  readonly tasks?: ReadonlySet<string>;
   /** Mentions the reader has not answered: open, recent, and with no reply of theirs. */
   readonly mentions: readonly MentionItem[];
   /** Items the reader owns that a release carried and nobody reported done. */
@@ -170,6 +173,11 @@ function waitingRow(r: Row, why: readonly string[], proposal: boolean, approval:
   return { ...base, id: `item:${r.key}`, lane: approval ? 'approve' : 'decide', form: 'move', what: r.state, where: why[0] ? `${names(r.workspace)}, your turn: ${why[0]}` : names(r.workspace) };
 }
 
+/** A step the reader does (VAN-3139): what it frees is its weight's, and Done is its one act. */
+function taskRow(r: Row, names: DeskInput['names']): Bare {
+  return { id: `item:${r.key}`, lane: 'do', form: 'task', key: r.key, keyHref: itemHref(r), title: r.title, what: 'to do', who: itemAsker(r), where: names(r.workspace), space: names(r.workspace), at: r.updated, href: itemHref(r) };
+}
+
 function mentionRow(m: MentionItem): Bare {
   const plain = !asksSomething(m.text);
   const key = m.record ?? m.documentName;
@@ -205,7 +213,7 @@ export function byWeight(a: DeskRow, b: DeskRow): number {
 }
 
 /** Forms whose key is an item's, so the item's weight is theirs. */
-const ITEM_FORMS: ReadonlySet<RowForm> = new Set(['proposal', 'move', 'question', 'insight', 'orphan', 'unproven', 'freed', 'stopped', 'due', 'stale']);
+const ITEM_FORMS: ReadonlySet<RowForm> = new Set(['proposal', 'move', 'task', 'question', 'insight', 'orphan', 'unproven', 'freed', 'stopped', 'due', 'stale']);
 
 /** The queue: every row once, by lane in the order that unblocks the most, the heaviest first in each lane. */
 export function deskQueue(i: DeskInput): Desk {
@@ -224,16 +232,19 @@ export function deskQueue(i: DeskInput): Desk {
   const decide = once([...w.conflicts.rows.map(conflictRow), ...w.records.rows.map((r) => recordRow(r, i.names))]).map((r) => (r.form === 'record' ? weigh(r, recordIds.get(r.key)) : r));
   // An item free to start reads as that, not as one more move that waits on its owner.
   const freed = new Set(i.freed.map((r) => r.key));
-  const moves = once([...w.rows.filter((r) => !i.insights.has(r.key) && !freed.has(r.key) && !(w.why[r.key] ?? []).includes('answer its question')).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), w.approvals.includes(r.key), i.names)), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow), ...(i.gates ?? []).map(gateRow)]);
+  const asked = (r: Row): boolean => (w.why[r.key] ?? []).includes('answer its question');
+  const tasks = i.tasks ?? new Set<string>();
+  const todo = once(w.rows.filter((r) => tasks.has(r.key) && !asked(r)).map((r) => taskRow(r, i.names)));
+  const moves = once([...w.rows.filter((r) => !i.insights.has(r.key) && !freed.has(r.key) && !tasks.has(r.key) && !asked(r)).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), w.approvals.includes(r.key), i.names)), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow), ...(i.gates ?? []).map(gateRow)]);
   const mentions = i.mentions.map(mentionRow);
   const answer = once([...w.rows.filter((r) => (w.why[r.key] ?? []).includes('answer its question')).map((r) => waitingRow(r, w.why[r.key] ?? [], false, false, i.names, i.questions?.get(r.key))), ...mentions.filter((m) => !m.plain)]);
   const stale = w.stale.map((g): Bare => ({ id: `stale:${g.first.key}`, lane: 'check', form: 'stale', key: g.first.key, keyHref: itemHref(g.first), title: g.total === 1 ? 'A record links to something that changed since it was written.' : `${g.total} records link to things that changed since they were written.`, what: g.total === 1 ? 'old link' : `${g.total} old links`, who: { kind: 'hub' }, where: i.names(g.workspace), space: i.names(g.workspace), at: g.first.updated, href: itemHref(g.first) }));
   const check = once([...w.rows.filter((r) => i.insights.has(r.key)).map((r) => insightRow(r, i.names)), ...i.orphan.map((r) => checkRow(r, 'orphan', i.names)), ...i.unproven.map((r) => checkRow(r, 'unproven', i.names)), ...i.freed.map((r) => checkRow(r, 'freed', i.names)), ...i.mine.stopped.rows.map((r) => checkRow(r, 'stopped', i.names)), ...stale, ...i.mine.due.rows.map((r) => checkRow(r, 'due', i.names))]);
   const approve = moves.filter((r) => r.lane === 'approve');
   decide.push(...moves.filter((r) => r.lane === 'decide'));
-  const lanes: Record<Lane, DeskRow[]> = { decide: decide.sort(byWeight), approve: approve.sort(byWeight), answer: answer.sort(byWeight), check: check.sort(byWeight) };
+  const lanes: Record<Lane, DeskRow[]> = { decide: decide.sort(byWeight), approve: approve.sort(byWeight), answer: answer.sort(byWeight), do: todo.sort(byWeight), check: check.sort(byWeight) };
   const rows = LANES.flatMap((l) => lanes[l]);
-  const counts = { all: rows.length, decide: decide.length, approve: approve.length, answer: answer.length, check: check.length };
+  const counts = { all: rows.length, decide: decide.length, approve: approve.length, answer: answer.length, do: todo.length, check: check.length };
   const more = Math.max(0, w.records.total - w.records.rows.length) + Math.max(0, w.conflicts.total - w.conflicts.rows.length) + Math.max(0, w.total - w.rows.length) + Math.max(0, (i.mine.elsewhere?.total ?? 0) - (i.mine.elsewhere?.rows.length ?? 0)) + Math.max(0, i.mine.stopped.total - i.mine.stopped.rows.length);
   return { rows, mentioned: mentions.filter((m) => m.plain).map((m) => weigh(m)).sort(byAge), counts, more };
 }
