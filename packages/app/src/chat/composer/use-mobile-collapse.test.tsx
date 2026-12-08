@@ -19,12 +19,12 @@ const phone = (on: boolean): void => (on ? setViewport(390, 844) : setViewport(1
 beforeEach(() => phone(true));
 afterEach(() => phone(false));
 
-function mount(prompt = '', files: readonly File[] = []) {
+function mount(prompt = '', files: readonly File[] = [], shown: Conversation = conversation, onStop: () => void = () => undefined) {
   const drafts = createDraftStore();
   if (prompt) drafts.setPrompt('c1', prompt);
   const store = createAttachmentStore();
   store.add('c1', files);
-  render(<ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} mode="default" onMode={() => undefined} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} drafts={drafts} files={store} />);
+  render(<ChatComposer draftKey="c1" conversation={shown} configured roomy={false} mode="default" onMode={() => undefined} onSend={() => true} onStop={onStop} onForceStop={async () => undefined} drafts={drafts} files={store} />);
 }
 
 const note = (name: string) => new File(['stock'], name, { type: 'text/markdown' });
@@ -60,4 +60,21 @@ test('the box folds again when focus leaves it', async () => {
 test('a draft with a new line never folds', () => {
   mount('Draw the shop\nand the dock');
   expect(page().queryByRole('button', { name: 'Expand composer' })).toBeNull();
+});
+
+// upstream: t3code apps/web/src/components/chat/ComposerPrimaryActions.browser.test.tsx (the collapsed composer's Stop)
+test("swaps the folded box's send button for Stop while a turn can be stopped", () => {
+  const working: Conversation = { ...conversation, state: 'working', turns: [{ id: 't1', seq: 1, model: 'harbor-large', startedAt: '2026-01-05T09:00:00.000Z' }] };
+  let stops = 0;
+  mount('Draw the shop', [], working);
+  expect(page().getByRole('button', { name: 'Queue message' })).toBeTruthy();
+  expect(page().queryByRole('button', { name: 'Stop generation' })).toBeNull();
+  cleanup();
+  mount('', [], working, () => void stops++);
+  fireEvent.click(page().getByRole('button', { name: 'Stop generation' }));
+  expect(stops).toBe(1);
+  expect((page().getByRole('button', { name: 'Stopping' }) as HTMLButtonElement).disabled).toBe(true);
+  cleanup();
+  mount('', [], conversation);
+  expect(page().queryByRole('button', { name: 'Stop generation' })).toBeNull();
 });
