@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.38.0](https://github.com/orchard-suite/vantage/compare/v5.37.0...v5.38.0) (2026-12-08)
+
+### Features
+
+* **vantage:** a picture ticks a line about a screen ([a29f9bd](https://github.com/orchard-suite/vantage/commit/a29f9bdbb0ff2404a899bb0cfc77500fb2ca36a5))
+
 ## [5.37.0](https://github.com/orchard-suite/vantage/compare/v5.36.0...v5.37.0) (2026-12-08)
 
 ### Features
