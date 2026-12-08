@@ -26,34 +26,34 @@
 }
 
 /* Sizes follow the answer's own text size, so a heading keeps its step wherever the answer is drawn. */
-.chat-markdown :is(h1, h2, h3, h4, h5, h6) {
+:is(.chat-markdown, .composer-tiptap) :is(h1, h2, h3, h4, h5, h6) {
   margin: 1.25rem 0 0.5rem;
   font-weight: 600;
   line-height: 1.3;
   color: var(--ink);
 }
 
-.chat-markdown h1 {
+:is(.chat-markdown, .composer-tiptap) h1 {
   font-size: 1.35em;
 }
 
-.chat-markdown h2 {
+:is(.chat-markdown, .composer-tiptap) h2 {
   font-size: 1.2em;
 }
 
-.chat-markdown h3 {
+:is(.chat-markdown, .composer-tiptap) h3 {
   font-size: 1.07em;
 }
 
-.chat-markdown :is(h4, h5, h6) {
+:is(.chat-markdown, .composer-tiptap) :is(h4, h5, h6) {
   font-size: 0.93em;
 }
 
-.chat-markdown h6 {
+:is(.chat-markdown, .composer-tiptap) h6 {
   color: var(--muted);
 }
 
-.chat-markdown ul {
+:is(.chat-markdown, .composer-tiptap) ul {
   /* Set again here, so a list under a widened numbered list does not inherit that list's gutter. */
   --list-gutter: 1.25rem;
   padding-inline-start: 1.25rem;
@@ -61,22 +61,22 @@
 }
 
 /* A marker draws outside the padding, so the gutter must fit it. The answer widens it for numbers of two digits or more. */
-.chat-markdown ol {
+:is(.chat-markdown, .composer-tiptap) ol {
   /* Set again here, so a list inside a widened one starts from the plain gutter. */
   --list-gutter: 1.25rem;
   padding-inline-start: var(--list-gutter, 1.25rem);
   list-style-type: decimal;
 }
 
-.chat-markdown ol > li::marker {
+:is(.chat-markdown, .composer-tiptap) ol > li::marker {
   font-variant-numeric: tabular-nums;
 }
 
-.chat-markdown ul ul {
+:is(.chat-markdown, .composer-tiptap) ul ul {
   list-style-type: circle;
 }
 
-.chat-markdown ul ul ul {
+:is(.chat-markdown, .composer-tiptap) ul ul ul {
   list-style-type: square;
 }
 
@@ -119,7 +119,7 @@
   background-size: 4px 2px;
 }
 
-.chat-markdown blockquote {
+:is(.chat-markdown, .composer-tiptap) blockquote {
   border-inline-start: 2px solid color-mix(in srgb, currentcolor 35%, transparent);
   padding-inline-start: 0.8rem;
   color: inherit;
@@ -141,7 +141,7 @@
   font-weight: 600;
 }
 
-.chat-markdown hr {
+:is(.chat-markdown, .composer-tiptap) hr {
   margin: 1rem 0;
   border: 0;
   border-top: 1px solid var(--line);
@@ -163,7 +163,7 @@
   font-weight: 700;
 }
 
-.chat-markdown pre {
+:is(.chat-markdown, .composer-tiptap) pre {
   max-width: 100%;
   overflow-x: auto;
   border: 1px solid var(--line);
@@ -176,7 +176,7 @@
   scrollbar-color: var(--line2) transparent;
 }
 
-.chat-markdown pre code {
+:is(.chat-markdown, .composer-tiptap) pre code {
   border: none;
   background: transparent;
   padding: 0;
@@ -184,20 +184,21 @@
 }
 
 /* In its frame, the frame draws the edge and the ground. */
-.chat-markdown .chat-markdown-codeblock pre {
+:is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock pre {
   margin: 0;
   border: none;
   border-radius: 0;
   background: transparent;
 }
 
-.chat-markdown .chat-markdown-codeblock[data-wrap='true'] pre {
+:is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock[data-wrap='true'] pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 /* The highlighter's one theme reads these, so code wears the hub's code colors in light and in dark. */
-.chat-markdown .chat-markdown-shiki {
+.chat-markdown .chat-markdown-shiki,
+.composer-tiptap .chat-markdown-codeblock {
   --shiki-foreground: var(--ink);
   --shiki-background: transparent;
   --shiki-token-keyword: var(--code-meta);
@@ -215,12 +216,12 @@
 }
 
 /* A fence of plain text is one color, whatever the highlighter wrote on its spans. */
-.chat-markdown .chat-markdown-codeblock:is([data-language='text' i], [data-language='txt' i], [data-language='plain' i], [data-language='plaintext' i]) :is(pre, pre *) {
+:is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock:is([data-language='text' i], [data-language='txt' i], [data-language='plain' i], [data-language='plaintext' i]) :is(pre, pre *) {
   color: inherit !important;
 }
 
 /* A Markdown fence holds sentences: each line takes the direction of its own words, and ligatures drawn for left to right are off. */
-.chat-markdown .chat-markdown-codeblock:is([data-language='md' i], [data-language='markdown' i], [data-language='mdx' i]) pre {
+:is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock:is([data-language='md' i], [data-language='markdown' i], [data-language='mdx' i]) pre {
   unicode-bidi: plaintext;
   font-variant-ligatures: none;
 }

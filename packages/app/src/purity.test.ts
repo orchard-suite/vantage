@@ -15,7 +15,9 @@ const MARKDOWN = ['markdown-it', 'markdown-it-cjk-friendly', 'hast-util-to-jsx-r
 const DIAGRAMS = ['pele/lazy', 'dompurify'];
 /** What sets a formula in type. Its styles and fonts are files the build serves beside the app. */
 const MATH = ['katex'];
-const SHIPS = new Set(['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', '@tanstack/react-query', 'class-variance-authority', 'tailwind-merge', ...BASE_UI, ...MARKDOWN, ...DIAGRAMS, ...MATH]);
+/** What the message box writes with: the rich text editor, its parts, and the document model under it. */
+const EDITOR = ['@tiptap/core', '@tiptap/react', '@tiptap/starter-kit', '@tiptap/extension-blockquote', '@tiptap/extension-bold', '@tiptap/extension-code', '@tiptap/extension-code-block', '@tiptap/extension-heading', '@tiptap/extension-horizontal-rule', '@tiptap/extension-italic', '@tiptap/extension-list', '@tiptap/extension-paragraph', '@tiptap/extension-strike', '@tiptap/extension-task-item', '@tiptap/extension-task-list', '@tiptap/pm/commands', '@tiptap/pm/history', '@tiptap/pm/model', '@tiptap/pm/state', '@tiptap/pm/transform', '@tiptap/pm/view'];
+const SHIPS = new Set(['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', '@tanstack/react-query', 'class-variance-authority', 'tailwind-merge', ...BASE_UI, ...MARKDOWN, ...DIAGRAMS, ...MATH, ...EDITOR]);
 const ENTRY = resolve(import.meta.dir, 'main.tsx');
 
 /** Every module the entry reaches, each with the packages it imports. */

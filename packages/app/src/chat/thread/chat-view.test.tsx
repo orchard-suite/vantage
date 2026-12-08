@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { fireEvent, render } from '@testing-library/react';
 import type { ConversationSummary, Send, SproutModels } from '../../../../hub/src/sprout/contract.ts';
 import { page, settle } from '../testing/page.ts';
+import { promptBox, promptValue, typeInto } from '../testing/prompt-box.ts';
 import { events, fakeConversations } from '../testing/stream.ts';
 import { createDraftStore } from '../composer/draft-store.ts';
 import { createFreshSessionArms } from '../composer/fresh-session.ts';
@@ -101,12 +102,12 @@ function mount(over: { id?: string | null; summary?: ConversationSummary; config
   };
 }
 
-const box = (): HTMLTextAreaElement => page().getByRole('textbox', { name: 'Message Sprout' }) as HTMLTextAreaElement;
-const type = (words: string): void => void fireEvent.change(box(), { target: { value: words } });
+const box = promptBox;
+const type = typeInto;
 const isNewChat = (): boolean => document.querySelector('[data-chat-composer-overlay]')?.getAttribute('data-new-chat') === 'true';
 
 describe('the chat page', () => {
-  test('the new chat is a heading over the message box, and it opens no stream', () => {
+  test('the new chat is a heading over the message box, and it opens no stream', async () => {
     const { f } = mount();
     expect(page().getByRole('heading', { name: 'What should we work on?' })).not.toBeNull();
     expect(page().getByRole('heading', { name: 'New conversation' })).not.toBeNull();
@@ -118,11 +119,11 @@ describe('the chat page', () => {
   test('the first message starts a conversation, docks the box at once, and shows the words until the hub does', async () => {
     const { f, h, moves } = mount();
     h.hold = () => undefined;
-    type('Draw the shop');
+    await type('Draw the shop');
     fireEvent.keyDown(box(), { key: 'Enter' });
     // At once: the words are in the conversation, the box is empty and docked.
     expect(isNewChat()).toBe(false);
-    expect(box().value).toBe('');
+    expect(promptValue()).toBe('');
     expect(page().getByText('Draw the shop')).not.toBeNull();
     expect(page().getByText('Sending')).not.toBeNull();
     await settle();
@@ -149,14 +150,14 @@ describe('the chat page', () => {
   test('a new chat set to plan first starts its conversation in plan mode, and a message sent now while Sprout answers says so', async () => {
     const { f, h } = mount();
     fireEvent.click(page().getByRole('button', { name: /Plan/ }));
-    type('Plan the shop');
+    await type('Plan the shop');
     fireEvent.keyDown(box(), { key: 'Enter' });
     await settle();
     expect(h.calls).toEqual(['start', 'mode c1', 'send c1 Plan the shop']);
     f.last().opens();
     f.last().sends(...events([{ kind: 'sent', id: 'm1', text: 'Plan the shop' }, { kind: 'state', state: 'working' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }]));
     await settle(FRAME);
-    type('No, the dock');
+    await type('No, the dock');
     fireEvent.keyDown(box(), { key: 'Enter', ctrlKey: true, metaKey: true });
     await settle();
     expect(h.calls.slice(3)).toEqual(['send c1 No, the dock now']);
@@ -165,15 +166,15 @@ describe('the chat page', () => {
   test.each([false, true])('a refused send leaves the conversation and gives the words back, unless others were typed meanwhile (%p)', async (typedMeanwhile) => {
     const { h } = mount({ id: 'c1', summary: summary({ seq: 0 }) });
     h.refuse = 'Slow down: too many messages.';
-    type('Draw the shop');
+    await type('Draw the shop');
     fireEvent.click(page().getByRole('button', { name: 'Submit message' }));
     await settle();
     expect(page().getByText('Sending')).not.toBeNull();
-    if (typedMeanwhile) type('And the dock');
+    if (typedMeanwhile) await type('And the dock');
     h.hold?.();
     await settle();
     expect(page().queryByText('Sending')).toBeNull();
-    expect(box().value).toBe(typedMeanwhile ? 'And the dock' : 'Draw the shop');
+    expect(promptValue()).toBe(typedMeanwhile ? 'And the dock' : 'Draw the shop');
     expect(page().getByText('The message was not sent')).not.toBeNull();
     expect(page().getByText('Slow down: too many messages.')).not.toBeNull();
   });
@@ -246,7 +247,7 @@ describe('the chat page', () => {
     const { f } = mount({ id: 'c1' });
     f.last().sends(...events([{ kind: 'sent', id: 'm0', text: 'Draw the shop' }, { kind: 'state', state: 'working' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }]));
     await settle(FRAME);
-    type('And the dock');
+    await type('And the dock');
     fireEvent.keyDown(box(), { key: 'Enter' });
     // Sent while Sprout answers: it joins the queue, which says it is on its way.
     expect(page().getByRole('listitem', { name: 'Queued message 1 of 1, not sent' }).textContent).toContain('Saving');
@@ -268,16 +269,16 @@ describe('the chat page', () => {
     const { f, h, show } = mount({ id: 'c1' });
     f.last().sends(...events([{ kind: 'sent', id: 'm0', text: 'Draw the shop' }, { kind: 'state', state: 'done' }]));
     await settle(FRAME);
-    type('/clear');
+    await type('/clear');
     fireEvent.keyDown(box(), { key: 'Enter' });
-    expect(box().value).toBe('');
+    expect(promptValue()).toBe('');
     expect(page().getByText('Your next message starts a fresh session')).not.toBeNull();
     fireEvent.click(page().getByRole('button', { name: 'Keep the current session' }));
     expect(page().queryByText('Your next message starts a fresh session')).toBeNull();
 
-    type('/clear ');
+    await type('/clear ');
     fireEvent.keyDown(box(), { key: 'Enter' });
-    type('Start over');
+    await type('Start over');
     fireEvent.keyDown(box(), { key: 'Enter' });
     await settle(FRAME);
     expect(h.calls).toEqual(['send c1 Start over fresh']);
@@ -289,10 +290,10 @@ describe('the chat page', () => {
     expect(page().getByRole('separator', { name: 'New session' })).not.toBeNull();
 
     show(null);
-    type('/clear');
+    await type('/clear');
     fireEvent.keyDown(box(), { key: 'Enter' });
     await settle(FRAME);
-    expect(box().value).toBe('');
+    expect(promptValue()).toBe('');
     expect(h.calls).toEqual(['send c1 Start over fresh']);
     expect(page().queryByText('Your next message starts a fresh session')).toBeNull();
   });
@@ -362,7 +363,7 @@ describe('the chat page', () => {
     expect(fireEvent.keyDown(box(), { key: 'ArrowUp' })).toBe(true);
   });
 
-  test('a hub with no model says so where the box would be, and sends nothing', () => {
+  test('a hub with no model says so where the box would be, and sends nothing', async () => {
     const { h } = mount({ configured: false });
     expect(page().queryByRole('textbox', { name: 'Message Sprout' })).toBeNull();
     expect(page().getByText('Sprout has no model to talk to yet')).toBeDefined();
@@ -382,7 +383,7 @@ describe('the chat page', () => {
     await settle();
     expect(page().getByRole('button', { name: 'Model: Quay Fast, High thinking' })).toBeTruthy();
     expect(h.calls).toEqual([]);
-    type('Plan the move');
+    await type('Plan the move');
     fireEvent.click(page().getByRole('button', { name: 'Submit message' }));
     await settle();
     expect(h.calls.slice(0, 2)).toEqual(['start quay-fast', 'effort c1 high']);

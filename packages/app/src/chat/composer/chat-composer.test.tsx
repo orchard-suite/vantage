@@ -7,6 +7,7 @@ import type { Conversation, Entry } from '../state/conversation.ts';
 import { page } from '../testing/page.ts';
 import { ChatComposer } from './chat-composer.tsx';
 import { createDraftStore, type DraftStore } from './draft-store.ts';
+import { placeCaret, promptBox, promptPlaceholder, promptValue, typeInto } from '../testing/prompt-box.ts';
 
 withDom();
 
@@ -60,27 +61,30 @@ function mount(over: { conversation?: Conversation; drafts?: DraftStore; draftKe
   return { seen, drafts, redraw: (c: Conversation | undefined, key?: string) => view.rerender(draw(c, key)) };
 }
 
-const box = (): HTMLTextAreaElement => page().getByRole('textbox', { name: 'Message Sprout' }) as HTMLTextAreaElement;
-const type = (words: string): void => void fireEvent.change(box(), { target: { value: words } });
-const caret = (at: number): void => box().setSelectionRange(at, at);
+const box = promptBox;
+const type = typeInto;
+const caret = placeCaret;
 const key = (k: string, mods: Partial<Record<'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey', boolean>> = {}): boolean => fireEvent.keyDown(box(), { key: k, ...mods });
 
 describe('the message box', () => {
-  test('Enter sends the words without the space around them, and Shift and Enter is a new line', () => {
+  test('Enter sends the words without the space around them, and Shift and Enter is a new line', async () => {
     const { seen } = mount();
-    type('  Draw the shop  ');
-    expect(key('Enter', { shiftKey: true })).toBe(true);
+    await type('  Draw the shop  ');
+    // The box makes the new line itself.
+    expect(key('Enter', { shiftKey: true })).toBe(false);
+    expect(promptValue()).toBe('  Draw the shop  \n');
+    expect(seen.sends).toEqual([]);
     expect(key('Enter')).toBe(false);
     expect(seen.sends).toEqual([['Draw the shop', false]]);
-    expect(box().value).toBe('');
+    expect(promptValue()).toBe('');
   });
 
-  test('while Sprout answers, Enter queues, and Command or Control with Enter sends now', () => {
+  test('while Sprout answers, Enter queues, and Command or Control with Enter sends now', async () => {
     const { seen } = mount({ conversation: working() });
-    expect(box().placeholder).toBe('Ask a follow-up');
-    type('And the dock');
+    expect(promptPlaceholder()).toBe('Ask a follow-up');
+    await type('And the dock');
     key('Enter');
-    type('No, the quay');
+    await type('No, the quay');
     key('Enter', { metaKey: true, ctrlKey: true });
     expect(seen.sends).toEqual([
       ['And the dock', false],
@@ -88,63 +92,63 @@ describe('the message box', () => {
     ]);
   });
 
-  test('a message over the limit stays in the box with a notice that says by how much, until it is shortened', () => {
+  test('a message over the limit stays in the box with a notice that says by how much, until it is shortened', async () => {
     const { seen } = mount();
-    type('x'.repeat(MESSAGE_MAX_CHARS + 2));
+    await type('x'.repeat(MESSAGE_MAX_CHARS + 2));
     key('Enter');
     expect(seen.sends).toEqual([]);
     expect(page().getByRole('alert').textContent).toContain('Message is 2 characters over the 20,000-character limit');
-    type('x');
+    await type('x');
     expect(page().queryByRole('alert')).toBeNull();
   });
 
-  test('a send the page refuses leaves the words in the box', () => {
+  test('a send the page refuses leaves the words in the box', async () => {
     mount({ refuse: true });
-    type('Draw the shop');
+    await type('Draw the shop');
     key('Enter');
-    expect(box().value).toBe('Draw the shop');
+    expect(promptValue()).toBe('Draw the shop');
   });
 
-  test('each conversation keeps its own draft', () => {
+  test('each conversation keeps its own draft', async () => {
     const { redraw } = mount();
-    type('for one');
+    await type('for one');
     redraw(conversation(), 'c2');
-    expect(box().value).toBe('');
-    type('for two');
+    expect(promptValue()).toBe('');
+    await type('for two');
     redraw(conversation(), 'c1');
-    expect(box().value).toBe('for one');
+    expect(promptValue()).toBe('for one');
   });
 
-  test('Arrow Up on the first line walks back through earlier messages, and Arrow Down walks forward to an empty box', () => {
+  test('Arrow Up on the first line walks back through earlier messages, and Arrow Down walks forward to an empty box', async () => {
     mount({ conversation: conversation({ entries: [said('m1', 'first'), said('m2', 'second line one\nline two')] }) });
     expect(key('ArrowUp')).toBe(false);
-    expect(box().value).toBe('second line one\nline two');
-    caret(0);
+    expect(promptValue()).toBe('second line one\nline two');
+    await caret(0);
     key('ArrowUp');
-    expect(box().value).toBe('first');
-    caret(0);
+    expect(promptValue()).toBe('first');
+    await caret(0);
     // Nothing older: the arrow moves the caret as usual.
     expect(key('ArrowUp')).toBe(true);
-    caret(5);
+    await caret(5);
     key('ArrowDown');
-    expect(box().value).toBe('second line one\nline two');
+    expect(promptValue()).toBe('second line one\nline two');
     // Not on the last line yet: the caret moves down a line.
-    caret(0);
+    await caret(0);
     expect(key('ArrowDown')).toBe(true);
-    caret(box().value.length);
+    await caret(promptValue().length);
     key('ArrowDown');
-    expect(box().value).toBe('');
+    expect(promptValue()).toBe('');
   });
 
-  test('a draft of the person\'s own is never walked over', () => {
+  test('a draft of the person\'s own is never walked over', async () => {
     mount({ conversation: conversation({ entries: [said('m1', 'first')] }) });
-    type('my own words');
-    caret(0);
+    await type('my own words');
+    await caret(0);
     expect(key('ArrowUp')).toBe(true);
-    expect(box().value).toBe('my own words');
+    expect(promptValue()).toBe('my own words');
   });
 
-  test('Stop says it is stopping, and ten seconds on offers Force stop', () => {
+  test('Stop says it is stopping, and ten seconds on offers Force stop', async () => {
     jest.useFakeTimers();
     const { seen, redraw } = mount({ conversation: working() });
     fireEvent.click(page().getByRole('button', { name: 'Stop generation' }));
@@ -159,7 +163,7 @@ describe('the message box', () => {
     expect(page().queryByText('Stopping')).toBeNull();
   });
 
-  test('the plan toggle shows the mode and asks for the other one', () => {
+  test('the plan toggle shows the mode and asks for the other one', async () => {
     const { seen, redraw } = mount();
     const toggle = (): HTMLButtonElement => page().getByRole('button', { name: /Plan/ }) as HTMLButtonElement;
     expect(toggle().getAttribute('aria-pressed')).toBe('false');
@@ -170,16 +174,16 @@ describe('the message box', () => {
     expect(seen.modes).toEqual(['plan', 'default']);
   });
 
-  test('Command or Control with Shift and Enter sends the first queued message, and never a new line in its place', () => {
+  test('Command or Control with Shift and Enter sends the first queued message, and never a new line in its place', async () => {
     const { seen } = mount({ conversation: working() });
-    type('And the dock');
+    await type('And the dock');
     expect(key('Enter', { metaKey: true, ctrlKey: true, shiftKey: true })).toBe(false);
     expect(seen.queueKeys).toEqual(['steer false']);
     expect(seen.sends).toEqual([]);
-    expect(box().value).toBe('And the dock');
+    expect(promptValue()).toBe('And the dock');
   });
 
-  test('the other way of sending, from an empty box while Sprout answers, sends the first queued message now', () => {
+  test('the other way of sending, from an empty box while Sprout answers, sends the first queued message now', async () => {
     const { seen, redraw } = mount({ conversation: working() });
     expect(key('Enter', { metaKey: true, ctrlKey: true })).toBe(false);
     expect(seen.queueKeys).toEqual(['steer false']);
@@ -191,23 +195,23 @@ describe('the message box', () => {
     expect(seen.sends).toEqual([]);
   });
 
-  test('Alt and Arrow Up at the start of the box opens the last queued message', () => {
+  test('Alt and Arrow Up at the start of the box opens the last queued message', async () => {
     const { seen } = mount({ conversation: working() });
-    type('mine');
-    caret(2);
+    await type('mine');
+    await caret(2);
     expect(key('ArrowUp', { altKey: true })).toBe(true);
-    caret(0);
+    await caret(0);
     expect(key('ArrowUp', { altKey: true })).toBe(false);
     expect(seen.queueKeys).toEqual(['edit false']);
   });
 
-  test('with a queued message open, the box offers to update it and does not walk the history', () => {
+  test('with a queued message open, the box offers to update it and does not walk the history', async () => {
     const { seen } = mount({ conversation: working({ entries: [said('m1', 'first')] }), editingQueued: true });
     expect(page().getByRole('button', { name: 'Update queued message' })).toBeDefined();
-    caret(0);
+    await caret(0);
     expect(key('ArrowUp')).toBe(true);
-    expect(box().value).toBe('');
-    type('  indented\n  fragment  ');
+    expect(promptValue()).toBe('');
+    await type('  indented\n  fragment  ');
     key('Enter');
     expect(seen.sends).toEqual([['  indented\n  fragment', false]]);
   });
@@ -218,34 +222,34 @@ describe('the suggested next message', () => {
   const TOKENS = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 };
   const suggested = (): Conversation => conversation({ turns: [{ id: 't1', model: 'harbor-large', startedAt: '2026-01-05T09:00:00.000Z', ended: { at: '2026-01-05T09:01:00.000Z', outcome: 'done', tokens: TOKENS, costUsd: 0, ms: 10 } }], suggestion: { turn: 't1', text: 'Run the checks', seq: 2 } });
 
-  test.each(['Tab', 'ArrowRight'])('shows as the placeholder, and plain %s takes it without sending', (k) => {
+  test.each(['Tab', 'ArrowRight'])('shows as the placeholder, and plain %s takes it without sending', async (k) => {
     const { seen } = mount({ conversation: suggested(), draftKey: `c-${k}` });
-    expect(box().placeholder).toBe('Run the checks');
+    expect(promptPlaceholder()).toBe('Run the checks');
     expect(key(k)).toBe(false);
-    expect(box().value).toBe('Run the checks');
+    expect(promptValue()).toBe('Run the checks');
     expect(seen.sends).toEqual([]);
   });
 
-  test('a modifier, or words already in the box, leave the key to the box', () => {
+  test('a modifier, or words already in the box, leave the key to the box', async () => {
     mount({ conversation: suggested(), draftKey: 'c-mods' });
     for (const mod of ['shiftKey', 'ctrlKey', 'altKey', 'metaKey'] as const) expect(key('ArrowRight', { [mod]: true })).toBe(true);
-    expect(box().value).toBe('');
-    type('my draft');
+    expect(promptValue()).toBe('');
+    await type('my draft');
     expect(key('Tab')).toBe(true);
-    expect(box().value).toBe('my draft');
+    expect(promptValue()).toBe('my draft');
   });
 
-  test('Escape sets it aside, and the plain placeholder comes back', () => {
+  test('Escape sets it aside, and the plain placeholder comes back', async () => {
     mount({ conversation: suggested(), draftKey: 'c-esc' });
     expect(key('Escape')).toBe(false);
-    expect(box().placeholder).toBe('Ask Sprout anything');
+    expect(promptPlaceholder()).toBe('Ask Sprout anything');
     expect(key('Tab')).toBe(true);
   });
 
-  test('the Tab hint takes it on a click', () => {
+  test('the Tab hint takes it on a click', async () => {
     mount({ conversation: suggested(), draftKey: 'c-hint' });
     fireEvent.click(page().getByRole('button', { name: 'Use suggested prompt' }));
-    expect(box().value).toBe('Run the checks');
+    expect(promptValue()).toBe('Run the checks');
   });
 });
 
