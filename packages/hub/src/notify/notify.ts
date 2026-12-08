@@ -7,11 +7,11 @@
  * owns delivery: email, Teams, people, groups, and escalation chains.
  *
  * Each kind reaches a person on one channel (VAN-6003): email, through
- * Dispatch, for what waits on them to act; the inbox alone, stored and
- * never sent, for news; or off. A person changes any kind's channel in their
+ * Dispatch; the inbox alone, stored and never sent; or off. Email starts
+ * only for what an admin must handle (VAN-6007). A person changes any kind's channel in their
  * Notifications settings. A workspace addresses its own notifications with `to`
  * (people by email, groups and chains by slug), and by default sends only
- * the kinds that ask someone to act; every event also carries the label
+ * the kinds that start on email; every event also carries the label
  * `workspace`, so a Dispatch subscription can take them without a `to`.
  *
  * A job's run (VAN-6006) reaches people in the hub alone: every notice a
@@ -74,13 +74,12 @@ export const CHANNELS = ['email', 'inbox', 'off'] as const;
 export type Channel = (typeof CHANNELS)[number];
 
 /**
- * Each kind's channel until a person changes it (VAN-6003). Email is for
- * what waits on the person to act and stays waiting until they do: a move
- * they must make, a question, a mention, and work of theirs that is late.
- * Everything else is news, and news stays in the inbox. A refused act is
- * news: the agent is told to propose, and the proposal is what waits.
- * Drift is already on the diagram, so it starts off. A job's run is news
- * (VAN-6006): email for it is the person's own opt in.
+ * Each kind's channel until a person changes it (VAN-6003, VAN-6007). Email
+ * is for what an admin must handle and has no other place a person looks:
+ * a failed publication and a request to read a bundle they steward. Every
+ * other kind, an ask included, starts in the inbox, where the Desk already
+ * shows what waits on the person. Drift is already on the diagram, so it
+ * starts off. Any kind is one pick away from email.
  */
 export const DEFAULT_CHANNEL: Readonly<Record<NotificationKind, Channel>> = {
   drift: 'off',
@@ -88,14 +87,14 @@ export const DEFAULT_CHANNEL: Readonly<Record<NotificationKind, Channel>> = {
   'publication-failed': 'email',
   status: 'inbox',
   job: 'inbox',
-  mention: 'email',
+  mention: 'inbox',
   assigned: 'inbox',
   delegated: 'inbox',
-  waiting: 'email',
-  question: 'email',
+  waiting: 'inbox',
+  question: 'inbox',
   answered: 'inbox',
   'due-soon': 'inbox',
-  overdue: 'email',
+  overdue: 'inbox',
   lapsed: 'inbox',
   refused: 'inbox',
   insight: 'inbox',
@@ -121,7 +120,7 @@ async function jobRunOf(ctx: AppContext, orgId: string): Promise<string | undefi
   return (await maybe<{ run: string }>(ctx.db, 'select run from job_fires where org_id = $1 and run = $2', [orgId, c.run]))?.run;
 }
 
-/** Whether a workspace sends a kind to Dispatch: the kinds it names, or by default the kinds that ask someone to act. */
+/** Whether a workspace sends a kind to Dispatch: the kinds it names, or by default the kinds that start on email. */
 const workspaceSends = (settings: NotificationSettings, kind: NotificationKind): boolean => (settings.kinds ? settings.kinds.includes(kind) : DEFAULT_CHANNEL[kind] === 'email');
 
 export const NotificationSettingsSchema = z

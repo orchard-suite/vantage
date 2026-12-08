@@ -51,7 +51,7 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ theme });
   });
 
-  reg.add({ method: 'get', path: '/me/notifications', summary: "Each kind of notification's channel for the caller (VAN-6003): email through Dispatch, the inbox alone, or off; and each kind's default, email only for what waits on them to act", tag: 'auth' });
+  reg.add({ method: 'get', path: '/me/notifications', summary: "Each kind of notification's channel for the caller (VAN-6003): email through Dispatch, the inbox alone, or off; and each kind's default, email only for what an admin must handle (VAN-6007)", tag: 'auth' });
   app.get('/me/notifications', async (c) => c.json({ channels: await channels(ctx, principal(c).userId), defaults: DEFAULT_CHANNEL }));
 
   reg.add({ method: 'put', path: '/me/notifications', summary: 'Change the channel of the kinds named for the caller (VAN-6003); a kind left out keeps its channel, and a workspace still chooses its own kinds and routes', tag: 'auth', body: { channels: `{ <kind>: ${CHANNELS.join(' | ')} }, kinds ${NOTIFICATION_KINDS.join(', ')}` } });

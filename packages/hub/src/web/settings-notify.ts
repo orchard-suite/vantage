@@ -1,8 +1,8 @@
 /**
  * Notifications at /settings/notifications: each kind of notice the hub
  * sends (notify/notify.ts) as one row with its channel, grouped by where it
- * starts: what asks the reader to act reaches their email, news stays on
- * the Desk, and a few start off. A pick saves at once through the API. A
+ * starts: what an admin must handle reaches their email, the rest stays on
+ * the Desk, and a few start off (VAN-6007). A pick saves at once through the API. A
  * job's row says that email for it is the reader's opt in (VAN-6006).
  */
 import { DEFAULT_CHANNEL, KIND_WORDS, NOTIFICATION_KINDS, type Channel, type NotificationKind } from '../notify/notify.ts';
@@ -24,8 +24,8 @@ export interface NotifyModel {
 }
 
 const GROUPS: readonly (readonly [Channel, string, string])[] = [
-  ['email', 'Asks you to act', 'These reach your email as well as the Desk, so nothing that waits on you is missed.'],
-  ['inbox', 'News', 'These wait on the Desk until you look.'],
+  ['email', 'Needs an admin', 'These reach your email as well as the Desk: something broke, or someone asks for access.'],
+  ['inbox', 'On your Desk', 'These wait on the Desk until you look, what asks you to act among them. Pick email for any you want mailed.'],
   ['off', 'Starts off', 'Turn one on to hear it.'],
 ];
 

@@ -11,7 +11,7 @@ async function seeded() {
   const bob = await t.bearer('bob');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string; id: string }[])[0]!;
   const reach = (only: string[] | null, headers = admin.headers) => t.json('/api/v1/admin/notices', { method: 'PUT', headers, body: JSON.stringify({ only }) });
-  const tell = (userId: string) => notifyPerson(t.ctx, { orgId: DEFAULT_ORG, workspaceId: ws.id, userId, kind: 'mention', title: 'Look', body: 'At this.' });
+  const tell = (userId: string) => notifyPerson(t.ctx, { orgId: DEFAULT_ORG, workspaceId: ws.id, userId, kind: 'bundle-ask', title: 'May I read it', body: 'The bundle.' });
   const told = async () => (await t.ctx.db.query<{ user_id: string | null }>('select user_id from notifications order by created_at')).map((r) => r.user_id);
   const sentTo = () => dispatch.calls.map((c) => (JSON.parse(c.body!) as { to?: unknown }).to);
   return { t, admin, ada, bob, ws, reach, tell, told, sentTo };

@@ -129,7 +129,8 @@ These are built in the first phase they can apply to and never deferred.
    chains, and every event carries the workspace's label for Dispatch
    subscriptions. A mention, an item's notice, and drift are addressed to
    one person each. Every kind lands in the person's inbox; email starts
-   only for what waits on them to act, and drift starts off (VAN-6003).
+   only for what an admin must handle, and drift starts off (VAN-6003,
+   VAN-6007).
 9. **Layout regression tests.** Golden renders of every example set compared
    in CI. A layout change that alters a golden fails the build unless the
    golden is updated in the same commit.
@@ -2917,7 +2918,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   before it finished, lost, lapsed, or exited (the claim's person, the
   owner, and the watchers), and a move the hub made on the item's proof, when it landed
   or reopened (the owner, the holders, and the watchers, beside anyone a
-  move out of the new state waits for), told once the transaction that
+  move out of the new state waits for, by the same rule the Desk shows
+  it: never on a done item or for a move that only takes work back,
+  VAN-6007), told once the transaction that
   moved it commits, from a write, a commit, a connector run, a drift
   report, or the nightly review alike. None goes to the person who made the event, whether
   they made it or an agent made it for them, unless that agent asks them
@@ -2930,12 +2933,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   person on one channel (VAN-6003): email, the inbox alone, or off. While an
   organization names who its notices reach, anyone else hears nothing, and a
   workspace's list reaches only its people on that list (VAN-6004). Email
-  starts only for what waits on them to act and stays waiting until they
-  do: a move they must make, a question, a mention, overdue work, and a
-  failed publication. Being given an item, a delegation, an answer, due
+  starts only for what an admin must handle (VAN-6007): a failed
+  publication and a request to read a bundle they steward. Every other
+  kind starts in the inbox: a move that waits on them, a question, a
+  mention, overdue work, being given an item, a delegation, an answer, due
   soon, a lapsed run, an insight, a move by proof, a status update, a
-  review, and an act refused under a standing delegation start in the
-  inbox; a run's refusals under one delegation are told once, since the
+  review, and an act refused under a standing delegation; a run's refusals under one delegation are told once, since the
   agent is told to propose and the proposal is what waits. Drift starts
   off: a reader who turns it on hears it alone, only when a document's
   disagreements with its sources change. A person changes any kind's

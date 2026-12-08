@@ -68,6 +68,47 @@ describe('item notices', () => {
     expect((await told(bob))[2]!.title).toBe('SW-1 needs you: Read through the cache');
   });
 
+  test('a waiting notice asks only what the Desk shows: never a move that takes work back, and never on a done item (VAN-6007)', async () => {
+    const { t, ada, bob, kinds, told, ws } = await seeded();
+    const FLOW = `title: Checked work
+kind:
+  prefix: CW
+  name: Checked work
+  roles:
+    checker: [bob@example.com]
+  lifecycle: flow
+views:
+  - id: flow
+    kind: lifecycle
+    title: How checked work moves
+    states:
+      - { id: open, text: Open, class: not-started }
+      - { id: doing, text: Doing, class: in-progress }
+      - { id: check, text: Checking, class: in-progress }
+      - { id: done, text: Done, class: done }
+    moves:
+      - { from: open, to: doing, label: start, who: [author] }
+      - { from: doing, to: check, label: ask for a check, who: [holder] }
+      - { from: doing, to: open, label: send back, who: [checker] }
+      - { from: check, to: done, label: pass, who: [checker] }
+      - { from: check, to: doing, label: fail, who: [checker] }
+      - { from: done, to: doing, label: reopen, who: [author, checker] }
+`;
+    expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: FLOW }) })).status).toBe(201);
+    await put(t.ctx, ada.principal, { kind: 'CW', title: 'Tune the search' }, 'p1');
+    await hold(t.ctx, ada.principal, 'CW-1', 'me', 'h1');
+    // In Doing, bob may only send it back, which asks nothing of him.
+    await move(t.ctx, ada.principal, 'CW-1', { to: 'doing' }, 'm1');
+    expect(await kinds(bob)).toEqual([]);
+    await move(t.ctx, ada.principal, 'CW-1', { to: 'check' }, 'm2');
+    expect(await kinds(bob)).toEqual(['waiting']);
+    expect((await told(bob))[0]!.body).toStartWith('It needs you to pass.');
+    // Done waits on nobody, though bob may reopen it.
+    await move(t.ctx, bob.principal, 'CW-1', { to: 'done' }, 'm3');
+    await move(t.ctx, ada.principal, 'CW-1', { to: 'doing', note: 'One more case.' }, 'm4');
+    expect(await kinds(bob)).toEqual(['waiting']);
+  });
+
   test('a note that names a person who may read the workspace tells them', async () => {
     const { t, ada, bob, kinds, told } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Price the basket' }, 'p1');
@@ -114,12 +155,12 @@ describe('item notices', () => {
     expect(await kinds(bob)).toEqual([]);
   });
 
-  test('email starts only for what waits on a person; news starts in the inbox, drift starts off, and a change to the default is all that is stored', async () => {
+  test('email starts only for what an admin must handle; the rest starts in the inbox, drift starts off, and a change to the default is all that is stored', async () => {
     const { t, bob } = await seeded();
     const read = async (): Promise<Record<string, string>> => (await t.json('/api/v1/me/notifications', { headers: bob.headers })).body['channels'] as Record<string, string>;
     expect(await read()).toEqual(DEFAULT_CHANNEL);
-    expect(Object.entries(DEFAULT_CHANNEL).filter(([, c]) => c === 'email').map(([k]) => k).sort()).toEqual(['bundle-ask', 'mention', 'overdue', 'publication-failed', 'question', 'waiting']);
-    expect((await t.json('/api/v1/me/notifications', { method: 'PUT', headers: bob.headers, body: JSON.stringify({ channels: { assigned: 'email', insight: 'off' } }) })).body['channels']).toMatchObject({ assigned: 'email', insight: 'off', question: 'email' });
+    expect(Object.entries(DEFAULT_CHANNEL).filter(([, c]) => c === 'email').map(([k]) => k).sort()).toEqual(['bundle-ask', 'publication-failed']);
+    expect((await t.json('/api/v1/me/notifications', { method: 'PUT', headers: bob.headers, body: JSON.stringify({ channels: { assigned: 'email', insight: 'off' } }) })).body['channels']).toMatchObject({ assigned: 'email', insight: 'off', question: 'inbox' });
     expect((await t.ctx.db.query<{ notify: unknown }>('select notify from users where id = $1', [bob.principal.userId]))[0]!.notify).toEqual({ assigned: 'email', insight: 'off' });
     // Moving every kind back to its default is no pick at all, so a default changed later reaches them.
     await t.json('/api/v1/me/notifications', { method: 'PUT', headers: bob.headers, body: JSON.stringify({ channels: { assigned: 'inbox', insight: 'inbox' } }) });
@@ -164,6 +205,11 @@ describe('item notices', () => {
     // Being given an item is news: it waits in the inbox and is not mailed.
     await new Promise((r) => setTimeout(r, 50));
     expect(calls).toHaveLength(0);
+    // A mention starts in the inbox too (VAN-6007); bob turns it up to email.
+    await note(t.ctx, ada.principal, 'SW-1', 'Have a look, @bob@example.com.', 'n0');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls).toHaveLength(0);
+    await setChannels(t.ctx, bob.principal.userId, { mention: 'email' });
     await note(t.ctx, ada.principal, 'SW-1', 'Over to you, @bob@example.com.', 'n1');
     await new Promise((r) => setTimeout(r, 50));
     const sent = calls.filter((c) => c.url.endsWith('/v1/events')).map((c) => JSON.parse(c.body!) as Record<string, unknown>);

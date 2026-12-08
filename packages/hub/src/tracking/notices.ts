@@ -89,11 +89,22 @@ export function dueNotice(item: Pick<ItemState, 'id' | 'key' | 'title' | 'owner'
   };
 }
 
-/** The people each move out of the item's state waits for, by the roles it names: the owner, the asker, and the kind's own roles. */
+/**
+ * The moves out of an item's state that wait on a person (VAN-6007), the one
+ * list the Desk and a waiting notice both read: none on a done item, and
+ * never a move that only takes work back (VANR-398); a move on comes before
+ * a move that parks it.
+ */
+function movesThatWait(def: KindDef, item: ItemState, jobs: readonly JobAct[] | undefined, steps: SomeLevels | undefined): ReturnType<typeof shapedMoves> {
+  if (item.class === 'done') return [];
+  return movesOnFirst(def, shapedMoves(def, { ...(steps ? { steps } : {}) }).filter((x) => x.from === item.state && jobHere(x, { jobs }) && !takesBack(def, x)));
+}
+
+/** The people each move that waits names, by its roles: the owner, the asker, and the kind's own roles, less those it bars (VAN-2031). */
 function waitingFor(input: NoticeInput): Map<string, string[]> {
   const { def, after, members, teams } = input;
   const out = new Map<string, string[]>();
-  for (const m of shapedMoves(def, input).filter((x) => x.from === after.state && jobHere(x, input))) {
+  for (const m of movesThatWait(def, after, input.jobs, input.steps)) {
     const who = new Set<string>();
     for (const role of m.who ?? []) {
       if (role === 'owner') ownerPeople(after.owner, teams).forEach((u) => who.add(u));
@@ -115,18 +126,17 @@ function waitingFor(input: NoticeInput): Map<string, string[]> {
 /**
  * What an item waits on one person to do, by the same rules a waiting
  * notice follows: answer a question open on it that asks them (VAN-3137),
- * or each move out of its state a role of theirs names (the owner, the
- * asker, or a role the kind declares), less an approval of their own
- * submission and a review of their own work where self approval is off
- * (VAN-2031), and a move that only takes work back (VANR-398), a move on
- * before a move that parks it. Empty when it waits on them for nothing.
+ * or each move that waits a role of theirs names (the owner, the asker, or
+ * a role the kind declares), less an approval of their own submission and
+ * a review of their own work where self approval is off (VAN-2031). Empty
+ * when it waits on them for nothing.
  */
 export function waitsOn(def: KindDef, item: ItemState, caller: { readonly userId: string; readonly teamIds: readonly string[] }, members: Members, selfOff?: boolean, jobs?: readonly JobAct[], steps?: SomeLevels): string[] {
   if (item.class === 'done') return [];
   const mineOwner = item.owner ? (item.owner.kind === 'user' ? item.owner.id === caller.userId : caller.teamIds.includes(item.owner.id)) : false;
   if (item.questions.some((q) => asks(q, caller))) return ['answer its question'];
   const out: string[] = [];
-  for (const m of movesOnFirst(def, shapedMoves(def, { ...(steps ? { steps } : {}) }).filter((x) => x.from === item.state && jobHere(x, { jobs })))) {
+  for (const m of movesThatWait(def, item, jobs, steps)) {
     const named = (m.who ?? []).some((role) => {
       if (role === 'owner') return mineOwner;
       if (role === 'asker') return item.askerId === caller.userId;
@@ -134,7 +144,7 @@ export function waitsOn(def: KindDef, item: ItemState, caller: { readonly userId
       const r = members.get(role);
       return !!r && (r.users.has(caller.userId) || caller.teamIds.some((t) => r.teams.has(t)));
     });
-    if (!named || personBarred(m, item, caller.userId, selfOff) || takesBack(def, m)) continue;
+    if (!named || personBarred(m, item, caller.userId, selfOff)) continue;
     out.push(m.label ?? `move it to ${stateOf(def, m.to)?.text ?? m.to}`);
   }
   return out;
