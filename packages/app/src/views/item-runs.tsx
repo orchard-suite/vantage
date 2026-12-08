@@ -18,6 +18,7 @@ import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { AgentFace } from '../kit/marks.tsx';
 import { FloorCard } from './floor-card.tsx';
+import { ItemQuestion } from './item-question.tsx';
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -98,20 +99,11 @@ export function YourMove({ item: m }: { readonly item: ItemModel }) {
         <p className="ym-top" id="ym-h">
           Your move
         </p>
-        {/* The question as its agent wrote it, in Markdown: the ask and its link, what it does, its risk, what follows (VAN-0009). */}
-        <div className="ym-ask" dangerouslySetInnerHTML={{ __html: q.prose.html }} />
+        {/* The question as it was asked, with the chat's question card (VAN-3142). */}
+        <ItemQuestion card={{ ...q, api: `${p.api}/answer` }} />
         {result}
         {left}
-        <div className="ym-acts">
-          {q.options.map((o, i) => (
-            <ActButton key={o} url={`${p.api}/answer`} body={{ option: o }} label={o} primary={i === 0} />
-          ))}
-          {done}
-          <details className="ym-say">
-            <summary className="btn ghost">{q.options.length ? 'Or write what to do' : 'Answer'}</summary>
-            <SayForm url={`${p.api}/answer`} body={{}} id="ym-answer" placeholder="What should it do?" label="Send" />
-          </details>
-        </div>
+        {done ? <div className="ym-acts">{done}</div> : null}
       </section>
     );
   const run = live!;

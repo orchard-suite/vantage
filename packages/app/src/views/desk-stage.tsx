@@ -8,6 +8,7 @@
  */
 import { typing } from '../lib/keys.ts';
 import { SnoozeMenu } from './snooze-menu.tsx';
+import { ItemQuestion } from './item-question.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { Act, HistoryView, StageAt, StageView } from '../../../hub/src/web/desk-stage-model.ts';
 import { VERB, actBody, needsBatch, noteLabel, openWord, tickLabel, type NeedValues } from '../../../hub/src/web/desk-stage-model.ts';
@@ -241,6 +242,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
       </p>
       <h2 className="sg-title">{title}</h2>
       {'end' in s ? <EndLine e={s} /> : null}
+      {s.form === 'question' ? <ItemQuestion card={s.card} onDone={(text) => onDone({ text, key: r.key, ...(r.keyHref ? { keyHref: r.keyHref } : {}) })} /> : null}
       <StageBody s={s} ticks={{ on, set: (id, v) => setOn((o) => (v ? new Set([...o, id]) : new Set([...o].filter((x) => x !== id)))) }} />
       <SuggestionLines acts={s.acts} />
       {box ? (

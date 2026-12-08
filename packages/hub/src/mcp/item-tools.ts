@@ -58,7 +58,9 @@ interface Action {
   readonly handout?: HandOutInput | undefined;
   readonly finish?: { move?: string | undefined; summary: string; proof?: string[] | undefined; handoff?: string | undefined; seconds?: number | undefined; cost?: { amount: number; currency: string; tokens?: number | undefined } | undefined } | undefined;
   readonly ask?: string | undefined;
-  readonly options?: string[] | undefined;
+  readonly header?: string | undefined;
+  readonly choices?: { readonly label: string; readonly line: string; readonly pick?: boolean | undefined }[] | undefined;
+  readonly multi?: boolean | undefined;
   readonly withdraw?: { readonly note: string; readonly question?: string | undefined } | undefined;
   readonly task?: StepInput | undefined;
   readonly delegate?: boolean | string | undefined;
@@ -152,7 +154,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
       return finish(ctx, p, a.item, { move: f.move, run: { summary: f.summary, proof: f.proof ?? [], ...(f.handoff !== undefined ? { handoff: f.handoff } : {}), ...(f.seconds !== undefined ? { seconds: f.seconds } : {}), ...(cost ? { cost } : {}) } }, key);
     }
     case 'ask':
-      return ask(ctx, p, a.item, a.ask!, key, a.options);
+      return ask(ctx, p, a.item, a.ask!, key, { header: a.header, choices: a.choices, multi: a.multi });
     case 'withdraw':
       return withdrawQuestion(ctx, p, a.item, a.withdraw!, key);
     case 'task':

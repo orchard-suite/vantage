@@ -194,7 +194,7 @@ function eventNotices(input: NoticeInput): Notice[] {
     case 'answered': {
       // An answer tells whoever asked, the item's holders, and its watchers, so the work goes on.
       const q = before?.questions.find((x) => x.id === data.asked);
-      const said = [data.answer, data.text].filter(Boolean).join(': ');
+      const said = [data.answer ?? data.picks?.join(', '), data.text].filter(Boolean).join(': ');
       out.push({ kind: 'answered', to: [...(q?.by ? [q.by] : []), ...after.holders, ...(after.claim ? [after.claim.userId] : []), ...after.watchers], title: `${by} answered on ${k}: ${title}`, text: clip(said || 'The question on it is answered.') });
       if (data.text) mention(data.text);
       break;

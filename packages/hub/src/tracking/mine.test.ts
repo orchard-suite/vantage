@@ -86,7 +86,7 @@ describe('my work', () => {
     expect(row?.lane).toBe('answer');
     expect(JSON.stringify(row)).toContain('Bob asks me');
     const stage = JSON.stringify((await pageModel(t, '/?tab=answer&open=item:SW-4', ada.headers, 'desk')).view.stage);
-    expect(stage).toContain('<p>Which cache?</p>');
+    expect(stage).toContain('"text":"Which cache?"');
     expect(stage).toContain('/api/v1/items/SW-4/answer');
     expect(page.place).toEqual({ kind: 'home' });
     expect(page.view.tab).toBe('answer');

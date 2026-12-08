@@ -100,21 +100,21 @@ describe('an item', () => {
     expect(sent[1]!.key).not.toBe(sent[0]!.key);
   });
 
-  test("the reader's move answers a run's question with its options, or in their own words", async () => {
-    const runs: RunsShown = { api, rounds: [], total: 0, live: null, author: true, question: { prose: { html: '<p>Which cache should it use?</p>' }, options: ['Redis', 'Memory'] } };
+  test("the reader's move answers a question in the chat's question card: a number key picks, or their own words (VAN-3142)", async () => {
+    const runs: RunsShown = { api, rounds: [], total: 0, live: null, author: true, question: { id: 'q1', header: 'Cache', text: 'Which cache should it use?', choices: [{ label: 'Redis', line: 'Shared by every server.' }, { label: 'Memory', line: 'Fastest; lost on restart.' }], multi: false } };
     const sent = wire();
     const { container } = drawWith(item({ agents: { runs }, move: { open: ['The cache warms on deploy.'], done: 'done' } }));
-    expect(container.querySelector('.ym-ask')?.textContent).toBe('Which cache should it use?');
+    expect(container.querySelector('.iq')?.textContent).toContain('Which cache should it use?');
     expect(container.querySelector('.ym-left li')?.textContent).toBe('The cache warms on deploy.');
-    expect([...container.querySelectorAll('.ym-acts > button')].map((b) => b.textContent)).toEqual(['Redis', 'Memory', 'Mark done']);
-    fireEvent.click(container.querySelector('.ym-acts > button')!);
+    expect([...container.querySelectorAll('.ym-acts > button')].map((b) => b.textContent)).toEqual(['Mark done']);
+    fireEvent.keyDown(document.body, { key: '1' });
+    await act(() => new Promise((r) => setTimeout(r, 260)));
     await settle();
-    expect(sent[0]).toMatchObject({ url: `${api}/answer`, body: { option: 'Redis' } });
-    const say = container.querySelector('.ym-say form')!;
-    fireEvent.change(say.querySelector('textarea')!, { target: { value: 'Use both' } });
-    fireEvent.submit(say);
+    expect(sent[0]).toMatchObject({ url: `${api}/answer`, body: { question: 'q1', option: 'Redis' } });
+    fireEvent.change(container.querySelector('.iq-box textarea')!, { target: { value: 'Use both' } });
+    fireEvent.submit(container.querySelector('.iq-box')!);
     await settle();
-    expect(sent[1]).toMatchObject({ url: `${api}/answer`, body: { text: 'Use both' } });
+    expect(sent[1]).toMatchObject({ url: `${api}/answer`, body: { question: 'q1', text: 'Use both' } });
   });
 });
 

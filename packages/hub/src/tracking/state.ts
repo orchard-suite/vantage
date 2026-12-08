@@ -126,9 +126,22 @@ export interface Resume {
  * whom it asks, who asked it (a person, and the agent that asked for them
  * when one did, and its run), and when.
  */
+/** One choice a question offers (VAN-3142): its label, a line that says what it does and costs, and whether it is the asker's pick. */
+export interface Choice {
+  readonly label: string;
+  readonly line: string;
+  readonly pick?: true;
+}
+
 export interface Question {
   readonly id: string;
   readonly text: string;
+  /** A short header, as the chat's question card shows it (VAN-3142). */
+  readonly header?: string;
+  readonly choices?: readonly Choice[];
+  /** The person may pick several choices. */
+  readonly multi?: true;
+  /** A question asked before VAN-3142: bare labels. */
   readonly options?: readonly string[];
   readonly to: readonly Owner[];
   readonly by: string | null;
@@ -229,9 +242,9 @@ export type EventData =
   /** A goal's link up may carry its share of that parent (VAN-3104); linking the same target again with another share changes it. */
   | { readonly type: 'linked'; readonly rel: LinkRel; readonly target: string; readonly share?: number }
   /** A question asked on the item, of the people `to` names (VAN-3137); it moves nothing. */
-  | { readonly type: 'asked'; readonly id: string; readonly text: string; readonly options?: readonly string[]; readonly to: readonly Owner[]; readonly by: string | null; readonly agent?: string | null; readonly run?: string }
+  | { readonly type: 'asked'; readonly id: string; readonly text: string; readonly header?: string; readonly choices?: readonly Choice[]; readonly multi?: true; readonly options?: readonly string[]; readonly to: readonly Owner[]; readonly by: string | null; readonly agent?: string | null; readonly run?: string }
   /** An open question answered: the option picked, the words, or both; it moves nothing and clears the question. */
-  | { readonly type: 'answered'; readonly asked: string; readonly answer?: string; readonly text?: string }
+  | { readonly type: 'answered'; readonly asked: string; readonly answer?: string; readonly picks?: readonly string[]; readonly text?: string }
   /** An open question withdrawn by the side that asked it, with why: the fact that settled it, or that it was asked in error. It answers nothing and clears the question. */
   | { readonly type: 'withdrawn'; readonly asked: string; readonly note: string }
   /** A run in the catalog the item waits on ended (ORC-1019): how, why when not well, and its page. */
@@ -462,7 +475,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'noted':
       return { ...s, notes: before.notes + 1 };
     case 'asked':
-      return { ...s, questions: [...before.questions.filter((q) => q.id !== d.id), { id: d.id, text: d.text, ...(d.options ? { options: d.options } : {}), to: d.to, by: d.by, agent: d.agent ?? null, run: d.run ?? null, at: e.at }] };
+      return { ...s, questions: [...before.questions.filter((q) => q.id !== d.id), { id: d.id, text: d.text, ...(d.header ? { header: d.header } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.options ? { options: d.options } : {}), to: d.to, by: d.by, agent: d.agent ?? null, run: d.run ?? null, at: e.at }] };
     case 'answered':
     case 'withdrawn':
       return { ...s, questions: before.questions.filter((q) => q.id !== d.asked) };

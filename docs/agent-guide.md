@@ -3448,6 +3448,23 @@ note you may change has Edit or retract under it.
   run while it holds the item, a run a routine starts, the queue of the
   owner's agents, or nobody. The person may open Sprout from the card to
   ask what you meant before they answer.
+- A question takes the chat's question shape (VAN-3142): `header` (at
+  most 40 characters), the question in `ask`, and `choices`, 2 to 8, each
+  `{"label": "...", "line": "..."}`: the label in a few words, the line
+  what it does and costs. `"pick": true` marks the one you would pick;
+  `"multi": true` lets the person pick several. Every choice needs its
+  line. A question that lists choices in its words (two or more lines
+  that start `-`, `1.`, or `A)`) and sends none is refused with the
+  shape; a question with no choices asks in words. The person always
+  may answer in their own words instead. The Desk, the item page, and
+  Sprout draw it with the chat's question card: digits pick a choice,
+  and one choice sends at once.
+
+  ```json
+  {"item": "SW-12", "ask": "**How long should the price cache live?**", "header": "Cache life",
+   "choices": [{"label": "A day", "line": "Prices stay fresh; twice the calls to the supplier.", "pick": true},
+               {"label": "A week", "line": "The fewest calls; a price can be six days old."}]}
+  ```
 - `{"item": "SW-12", "task": {"title": "Run the setup script elevated on the build host"}}`
   files a step only a person can do (VAN-3139). A question asks for
   words; a task asks for an act. It makes, in one write, an item of the
@@ -4184,17 +4201,21 @@ runtime hears what people do without polling:
   id, or `next` for the next round. Hand it to the live session. A
   person writes one with `to: "run"` on the note; a steer from the Floor
   is one too.
-- `vantage.item.asked` with `question` (its id), `options`, and `run`:
-  a question went to a person; the item stays where it is.
-- `vantage.item.answered` with `question` and `answer` when they picked
-  one: the person answered your question, and the item never moved.
-  Read their words on the item, then resume the run, or start the next
-  round.
+- `vantage.item.asked` with `question` (its id), `header`, `choices`,
+  `multi`, and `run`: a question went to a person; the item stays where
+  it is.
+- `vantage.item.answered` with `question`, `answer` (the choice they
+  picked) or `picks` (several, on a `multi` question), and `text` (their
+  words): the person answered your question, and the item never moved.
+  Resume the run, or start the next round.
 - `vantage.item.run-acted` with `act`: retry, refine, or withdraw.
 
-Ask with choices: `{"item": "SW-1", "ask": "Which logo?", "options":
-["Blue", "Green"]}` in `vantage_item`. A person answers with one, or in
-words, with `POST /api/v1/items/<key>/answer` and `{"option": "Green"}`
+Ask with choices: `{"item": "SW-1", "ask": "Which logo?", "header":
+"Logo", "choices": [{"label": "Blue", "line": "Matches the site."},
+{"label": "Green", "line": "Matches the shop sign."}]}` in
+`vantage_item`. A person answers with one, several on a `multi`
+question, or in words, with `POST /api/v1/items/<key>/answer` and
+`{"option": "Green"}`, `{"options": [...]}`, or `{"text": "..."}`
 (`question` names one when several are open; else the newest that asks
 them).
 
@@ -4204,8 +4225,8 @@ a time.
 
 A person sees the same on the item's page: the run working it under the
 header, with its newest step, Steer, and Stop; the runs panel with the
-newest round open and earlier ones folded; the question with its answers
-as buttons; and, beside the properties, what the agent's delegation lets
+newest round open and earlier ones folded; the question in the chat's
+question card; and, beside the properties, what the agent's delegation lets
 it do alone and never.
 
 ### Agent templates

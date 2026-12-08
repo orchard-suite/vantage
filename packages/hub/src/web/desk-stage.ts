@@ -43,7 +43,7 @@ export function stageView(s: Stage): StageView {
       };
     }
     case 'question':
-      return { form: 'question', row: s.row, question: prose(bodyHtml(`desk-ask-${s.item.key}`, s.question, new Map())), by: s.by, at: s.at, item: item(s.item), note: s.note ? { at: s.note.at, prose: prose(bodyHtml(`desk-note-${s.item.key}`, s.note.text, new Map())), lead: excerptOf(s.note.text) } : null, acts: s.acts, end: s.end, closed: s.closed };
+      return { form: 'question', row: s.row, card: s.card, by: s.by, at: s.at, item: item(s.item), note: s.note ? { at: s.note.at, prose: prose(bodyHtml(`desk-note-${s.item.key}`, s.note.text, new Map())), lead: excerptOf(s.note.text) } : null, acts: s.acts, end: s.end, closed: s.closed };
     case 'proposal':
       return { form: 'proposal', row: s.row, reason: s.reason, evidence: s.evidence, cards: s.cards, stale: s.stale, item: item(s.item), acts: s.acts, end: s.end, closed: s.closed };
     case 'insight':
