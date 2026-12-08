@@ -8,7 +8,7 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Approval } from '../catalog/ask.ts';
-import type { Mine } from '../tracking/mine.ts';
+import { START_IT, type Mine } from '../tracking/mine.ts';
 import type { MentionItem } from '../mentions.ts';
 import type { RunRecord } from '../tracking/state.ts';
 import type { Position } from '../decisions/types.ts';
@@ -16,7 +16,7 @@ import type { ConflictView } from '../web/conflict-page.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { bodyOf, people } from '../tracking/read.ts';
 import { criteriaOf, type Criterion } from '../tracking/criteria.ts';
-import { classOf, stateOf } from '../tracking/kinds.ts';
+import { classOf, stateOf, takesBack } from '../tracking/kinds.ts';
 import { asksNote, isTriageMove, membersOf, movesOnFirst, openMoves, type MoveOption } from '../tracking/gate.ts';
 import { parseProposal, resolveProposal, staleKeys, againstOf, changedIds, type Resolved } from '../tracking/proposal.ts';
 import { agentLabels } from '../auth/agents.ts';
@@ -305,8 +305,10 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
   if (row.form === 'move') {
     // Every move the row names is an act on the card (VANR-392), the first on its key, so the card offers what its line says.
     const named = moves.filter((m) => why.includes(m.label) || why.includes(`move it to ${m.toText}`));
-    const wanted = named.length ? movesOnFirst(f.kind.definition, named) : moves.slice(0, 1);
-    const back = backMove(f, moves.filter((m) => !wanted.includes(m)));
+    // A move that takes work back is never the card's ask (VANR-398); approved work nobody started offers its start alone.
+    const onward = moves.filter((m) => !takesBack(f.kind.definition, { from: f.item.state, to: m.to }));
+    const wanted = named.length ? movesOnFirst(f.kind.definition, named) : onward.slice(0, 1);
+    const back = why.includes(START_IT) ? undefined : backMove(f, moves.filter((m) => !wanted.includes(m)));
     const acts: Act[] = [
       ...wanted.map((m, i) => moveAct(move, m, { label: m.label[0]!.toUpperCase() + m.label.slice(1), icon: 'check', ...(i === 0 ? { key: 'a' as const, primary: true } : {}) })),
       ...(back ? [{ label: 'Send back with a note', key: 'd' as const, icon: 'left' as const, method: 'POST' as const, api: move, body: { to: back.to }, note: 'note', needsNote: true }] : []),

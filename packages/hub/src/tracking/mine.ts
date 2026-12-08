@@ -14,7 +14,11 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { find, type Row } from './read.ts';
 import { awaitsTriage, membersOf, selfApprovalOffIn, type Members } from './gate.ts';
-import { kindById, type KindRow } from './kinds.ts';
+import { kindById, type KindDef, type KindRow } from './kinds.ts';
+import { itemTurn } from './item-turn.ts';
+import { turnIsReaders } from './turn.ts';
+import type { ItemState } from './state.ts';
+import { maybe } from '../db/db.ts';
 import { statesByIds } from './store.ts';
 import { waitsOn } from './notices.ts';
 import { changesOf, recordsWaitingOn, type WaitingRecord } from '../decisions/rule.ts';
@@ -60,6 +64,14 @@ export const MINE_PAGE = 20;
 /** The most items read to find what waits on a person; past it the oldest go unread. */
 const WAIT_SCAN = 200;
 
+/** What the Desk says of approved work nobody will start: the reader starts it, or hands it to agents (VANR-398). */
+export const START_IT = 'start it, or hand it to your agents';
+
+/** Approved and not started: a state a plan is approved into. Whether anyone will start it is its turn's to say. */
+function idleApproved(def: KindDef, item: ItemState): boolean {
+  return item.class === 'not-started' && def.moves.some((m) => m.to === item.state && (m.approval || m.step === 'plan'));
+}
+
 export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number): Promise<{ keys: string[]; why: Record<string, string[]>; approvals: string[]; stale: string[] }> {
   // Candidates are the open items that name the person or a team of theirs as owner, asker, or a role; the rules then say which wait on them.
   const ids = await ctx.dbRead.query<{ id: string }>(
@@ -70,6 +82,8 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
     [p.orgId, p.userId, [...p.teamIds]],
   );
   const kinds = new Map<string, { kind: KindRow; members: Members } | undefined>();
+  let address: Promise<string | null> | undefined;
+  const email = (): Promise<string | null> => (address ??= maybe<{ email: string | null }>(ctx.dbRead, 'select email from users where id = $1', [p.userId]).then((r) => r?.email ?? null));
   const keys: string[] = [];
   const stale: string[] = [];
   const why: Record<string, string[]> = {};
@@ -84,16 +98,26 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
       kinds.set(item.kindId, kind ? { kind, members: await membersOf(ctx.dbRead, p.orgId, kind.definition) } : undefined);
     }
     const k = kinds.get(item.kindId);
-    const labels = k ? waitsOn(k.kind.definition, item, p, k.members, selfOff.has(item.workspaceId), jobs.get(item.workspaceId), steps.get(item.workspaceId)) : [];
+    if (!k) continue;
+    const def = k.kind.definition;
     // Triage is an agent's job (VAN-3134): an item that waits on triage in a kind that names no job waits on no person (VANR-392).
-    if (!labels.length || (k && awaitsTriage(k.kind.definition, item.state))) continue;
-    if (k && isInsight(k.kind.definition) && isStaleCard(item.labels)) {
+    if (awaitsTriage(def, item.state)) continue;
+    const moves = waitsOn(def, item, p, k.members, selfOff.has(item.workspaceId), jobs.get(item.workspaceId), steps.get(item.workspaceId));
+    const approves = def.moves.some((m) => m.from === item.state && m.approval && moves.includes(m.label ?? ''));
+    const owns = item.owner ? (item.owner.kind === 'user' ? item.owner.id === p.userId : p.teamIds.includes(item.owner.id)) : false;
+    if (!moves.length && !idleApproved(def, item)) continue;
+    // A move the reader may make is not one they must: the item's next turn says whose it is, as its card does (VANR-398).
+    const { turn } = await itemTurn(ctx, item, def);
+    const theirs = turnIsReaders(turn, { owns, answers: moves.includes('answer its question'), approves, email: await email() });
+    const labels = theirs && moves.length ? moves : theirs && idleApproved(def, item) ? [START_IT] : [];
+    if (!labels.length) continue;
+    if (isInsight(def) && isStaleCard(item.labels)) {
       stale.push(item.key);
       continue;
     }
     keys.push(item.key);
     why[item.key] = labels;
-    if (k!.kind.definition.moves.some((m) => m.from === item.state && m.approval && labels.includes(m.label ?? ''))) approvals.push(item.key);
+    if (approves) approvals.push(item.key);
     if (keys.length >= limit) break;
   }
   return { keys, why, approvals, stale };

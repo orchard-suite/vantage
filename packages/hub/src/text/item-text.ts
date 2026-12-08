@@ -73,7 +73,7 @@ const FIXED: Readonly<Record<string, string>> = {
   stale: "stale is the hub's: what the item was approved against moved since (VAN-3111). vantage_read <key>#footing lists it; its owner says it still holds, or moves it back to be shaped",
   money: "an outcome's money is the hub's: its budget is a line of budgets (- outcome <key>: 40000 USD), and its spend is read from logged hours at the time settings' rate and from its runs' costs",
   suggested: 'a suggestion is proposed with vantage_item {"actions":[{"item":"<key>","suggest":{"move":"triage","values":{"label:size":"small"},"why":{"label:size":"..."}}}]}; it changes nothing, and the move takes its values',
-  'next turn': "the next turn is the hub's, worked out from who holds it, its question, its waits, and its open lines (VAN-3129); claim it, link a wait, or change its Done when to move it",
+  'next turn': "the next turn is the hub's, worked out from who holds it, the approval or question it waits on, its waits, its open lines, and whether it is delegated (VAN-3129); claim it, link a wait, delegate it, or change its Done when to move it",
   forecast: "a forecast is the hub's, from measured flow and the waits; it never sets an item's dates. vantage_read <key>#forecast says why",
   proof: 'proof is read from the parts and the proof links; link one with vantage_item {"actions":[{"item":"<key>","link":{"rel":"proof","target":"VAN-12"}}]}, or a commit as commit:<host/owner/name>@<sha>, or its release pipeline as pipeline:<host/owner/name>@<sha>, done proof once it passed release-damnit verify; a day you attest rides on the report-done move as on',
 };
