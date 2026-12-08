@@ -12,7 +12,7 @@ function Shell({ contextRow = false, className, ...props }: ComponentProps<'div'
 }
 
 function Host({ className, ...props }: ComponentProps<'div'>) {
-  return <div data-slot="composer-host" className={cn('relative z-10 flex w-full flex-col gap-2 rounded-xl border border-line2 bg-raise p-2 shadow-2 focus-within:border-accent', className)} {...props} />;
+  return <div data-slot="composer-host" className={cn('relative z-10 flex w-full flex-col gap-2 rounded-xl border border-line2 bg-raise p-2 shadow-2 focus-within:border-accent data-mention-drop:border-accent data-mention-drop:bg-accent-soft', className)} {...props} />;
 }
 
 /** A row under the card, for what the next message carries along. */

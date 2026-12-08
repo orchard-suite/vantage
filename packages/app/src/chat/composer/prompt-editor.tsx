@@ -55,6 +55,8 @@ export interface PromptEditorHandle {
   insertTextAtEnd(text: string): boolean;
   /** Pastes at the end of the draft, verbatim inside a code block that ends it; false when the box is read-only. */
   pasteAtEnd(clipboardData: DataTransfer): boolean;
+  /** Inserts Markdown at the end of the draft as a paste of it would, so a mention lands as a chip; false when the box is read-only. */
+  insertMarkdownAtEnd(text: string): boolean;
   /** Whether the caret, with nothing selected, sits on the first line (`start`) or the last (`end`). */
   isCaretOnVisualEdge(edge: 'start' | 'end'): boolean;
 }
@@ -334,6 +336,13 @@ function PromptEditorInner(props: PromptEditorProps & { readonly cursor: number;
       view.focus();
       view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
       return insertClipboardText(view, readPastedComposerClipboard(clipboardData, isInCode(view)));
+    },
+    insertMarkdownAtEnd: (text) => {
+      if (!editor?.isEditable) return false;
+      const { view } = editor;
+      view.focus();
+      view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
+      return insertClipboardText(view, { text });
     },
     isCaretOnVisualEdge: (edge) => {
       const snapshot = readSnapshot();
