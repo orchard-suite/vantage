@@ -116,9 +116,12 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'linked':
       return `linked ${relWords(d.rel)}`;
     case 'asked':
-      return `asked: ${line(d.text)}${d.options ? ` (${d.options.join(' / ')})` : ''}`;
+      return `asked: ${line(d.text)}${d.choices ? ` (${d.choices.map((c) => c.label).join(' / ')})` : d.options ? ` (${d.options.join(' / ')})` : ''}`;
     case 'answered':
-      return `answered${d.answer !== undefined ? `: ${line(d.answer)}` : ''}${d.text ? `${d.answer !== undefined ? '.' : ':'} ${line(d.text)}` : ''}`;
+      {
+      const picked = d.answer ?? d.picks?.join(', ');
+      return `answered${picked !== undefined ? `: ${line(picked)}` : ''}${d.text ? `${picked !== undefined ? '.' : ':'} ${line(d.text)}` : ''}`;
+    }
     case 'withdrawn':
       return `withdrew its question: ${line(d.note)}`;
     case 'waited':

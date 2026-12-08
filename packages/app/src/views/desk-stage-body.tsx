@@ -277,14 +277,8 @@ export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks:
         </>
       );
     case 'question':
-      return (
-        <>
-          {/* The question as its agent wrote it, in Markdown: the ask and its link first (VAN-0009). */}
-          <section className="sg-ask">
-            <ProseBlock p={s.question} />
-          </section>
-        </>
-      );
+      // The stage draws it with the chat's question card (VAN-3142).
+      return null;
     case 'proposal': {
       const tick = s.acts.some((a) => a.ticks);
       return (

@@ -14,7 +14,7 @@ import { HttpError, badRequest, forbidden } from '../http.ts';
 import { randomId } from '../crypto.ts';
 import { rootOf, type KindDef } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
-import { NOTE_MAX, QUESTION_MAX, type EventData, type ItemState, type Owner, type Question } from './state.ts';
+import { NOTE_MAX, QUESTION_MAX, type Choice, type EventData, type ItemState, type Owner, type Question } from './state.ts';
 import { findItem, requireNotManaged, requireWorker } from './access.ts';
 import { requirePerson } from './apps.ts';
 import { append, HUB } from './store.ts';
@@ -35,6 +35,75 @@ export function optionsOf(options: readonly string[] | undefined): readonly stri
   if (out.some((o) => !o || o.includes('\n'))) throw badRequest(rule);
   if (new Set(out).size !== out.length) throw badRequest('the answers a question offers differ from each other');
   return out;
+}
+
+/** A question's header, and a choice's line, at their longest. */
+export const HEADER_MAX = 40;
+export const LINE_MAX = 200;
+
+/** The shape a question takes (VAN-3142), as the refusals name it. */
+export const ASK_SHAPE = `header: at most ${HEADER_MAX} characters; the question; choices: [{label, line, pick?}], 2 to ${OPTIONS_MAX}, each label one line of 1 to ${OPTION_MAX} characters and each line one line of 1 to ${LINE_MAX} that says what it does and costs; pick: true marks your pick; multi: true lets the person pick several (guide#agents-on-items)`;
+
+/** A choice as an asker sends it. */
+export interface ChoiceInput {
+  readonly label: string;
+  readonly line: string;
+  readonly pick?: boolean | undefined;
+}
+
+/** What an ask sends beside its words: the chat's question shape (VAN-3142). */
+export interface AskShape {
+  readonly header?: string | undefined;
+  readonly choices?: readonly ChoiceInput[] | undefined;
+  readonly multi?: boolean | undefined;
+}
+
+/** A question as every surface draws it with the chat's question card: an old question's bare labels are choices with no line. */
+export interface QuestionCard {
+  readonly id: string | null;
+  readonly header: string;
+  readonly text: string;
+  readonly choices: readonly Choice[];
+  readonly multi: boolean;
+}
+
+/** A question card a page draws: where its answer goes, and what answering causes, when the hub can say. */
+export interface AskCard extends QuestionCard {
+  readonly api: string;
+  readonly outcome?: { readonly before: string; readonly after: string; readonly href?: string } | undefined;
+}
+
+export function cardOf(q: Pick<Question, 'id' | 'text'> & Partial<Pick<Question, 'header' | 'choices' | 'multi' | 'options'>>): QuestionCard {
+  return { id: q.id, header: q.header ?? 'Question', text: q.text, choices: q.choices ?? (q.options ?? []).map((label) => ({ label, line: '' })), multi: q.multi === true };
+}
+
+/** Two or more lines of the question that read as a list: choices named in its words. */
+const LISTED = /^\s*(?:[-*+]|\d{1,2}[.)]|[A-Ha-h][.)]|\([A-Ha-h1-9]\))\s+\S/;
+export function namesChoices(q: string): boolean {
+  return q.split('\n').filter((l) => LISTED.test(l)).length >= 2;
+}
+
+/** The ask's shape, checked: a choice needs its label and its line; a question that lists choices in its words sends them. */
+export function shapeOf(q: string, s: AskShape | undefined): { header?: string; choices?: readonly Choice[]; multi?: true } {
+  const header = s?.header?.trim() || undefined;
+  if (header && (header.length > HEADER_MAX || header.includes('\n'))) throw badRequest(header.length > HEADER_MAX ? tooLong('header', header.length, ASK_SHAPE) : ASK_SHAPE);
+  const given = s?.choices ?? [];
+  if (!given.length) {
+    if (namesChoices(q)) throw badRequest(`the question lists choices in its words but sends none; send each as a choice with a label and a line, or ask without a list. ${ASK_SHAPE}`);
+    if (s?.multi) throw badRequest(`multi goes with choices. ${ASK_SHAPE}`);
+    return header ? { header } : {};
+  }
+  if (given.length < 2 || given.length > OPTIONS_MAX) throw badRequest(`a question offers 2 to ${OPTIONS_MAX} choices, or none. ${ASK_SHAPE}`);
+  const choices = given.map((c): Choice => ({ label: c.label.trim(), line: c.line.trim(), ...(c.pick ? { pick: true as const } : {}) }));
+  const long = choices.find((c) => c.label.length > OPTION_MAX);
+  if (long) throw badRequest(tooLong('choice', long.label.length, ASK_SHAPE));
+  const longLine = choices.find((c) => c.line.length > LINE_MAX);
+  if (longLine) throw badRequest(tooLong('choice line', longLine.line.length, ASK_SHAPE));
+  if (choices.some((c) => !c.label || c.label.includes('\n'))) throw badRequest(ASK_SHAPE);
+  if (choices.some((c) => !c.line || c.line.includes('\n'))) throw badRequest(`every choice needs a line that says what it does and costs. ${ASK_SHAPE}`);
+  if (new Set(choices.map((c) => c.label)).size !== choices.length) throw badRequest('the choices a question offers differ from each other');
+  if (!s?.multi && choices.filter((c) => c.pick).length > 1) throw badRequest(`a question with one answer marks at most one pick; send multi: true to let the person pick several. ${ASK_SHAPE}`);
+  return { ...(header ? { header } : {}), choices, ...(s?.multi ? { multi: true as const } : {}) };
 }
 
 /** A Markdown link with its name, which a question may carry; any other web address in it is bare. */
@@ -71,23 +140,24 @@ export function questionFor(s: Pick<ItemState, 'questions'>, who: { readonly use
   return open.find((q) => asks(q, who)) ?? open[0];
 }
 
-/** The question an item waits on, and the answers it offers. */
-export function questionOf(s: Pick<ItemState, 'questions'>): { readonly note: string; readonly options: readonly string[] } | undefined {
+/** The question an item waits on, as the chat's question card draws it. */
+export function questionOf(s: Pick<ItemState, 'questions'>): QuestionCard | undefined {
   const q = s.questions.at(-1);
-  return q ? { note: q.text, options: q.options ?? [] } : undefined;
+  return q ? cardOf(q) : undefined;
 }
 
-/** The `asked` event a question makes, from the principal that asks. */
-function askedEvent(p: Pick<Principal, 'userId' | 'agent' | 'run'> | null, text: string, to: readonly Owner[], options?: readonly string[]): Extract<EventData, { type: 'asked' }> {
-  return { type: 'asked', id: randomId(), text, ...(options ? { options } : {}), to, by: p?.userId ?? null, ...(p?.agent ? { agent: p.agent.id } : {}), ...(p?.run ? { run: p.run } : {}) };
+/** The `asked` event a question makes, from the principal that asks: a question of the chat's shape, or the hub's own with bare labels. */
+function askedEvent(p: Pick<Principal, 'userId' | 'agent' | 'run'> | null, text: string, to: readonly Owner[], shape: ReturnType<typeof shapeOf> | readonly string[] | undefined): Extract<EventData, { type: 'asked' }> {
+  const asked = shape === undefined ? {} : Array.isArray(shape) ? { options: shape as readonly string[] } : (shape as ReturnType<typeof shapeOf>);
+  return { type: 'asked', id: randomId(), text, ...asked, to, by: p?.userId ?? null, ...(p?.agent ? { agent: p.agent.id } : {}), ...(p?.run ? { run: p.run } : {}) };
 }
 
 /**
- * Asks a person on the item (VAN-3137): any kind, in any state, with the
- * answers it offers when it offers some (VAN-3065). It moves nothing. The
- * item reads as waiting on the person it asks until they answer.
+ * Asks a person on the item (VAN-3137): any kind, in any state, in the
+ * chat's question shape (VAN-3142). It moves nothing. The item reads as
+ * waiting on the person it asks until they answer.
  */
-export async function ask(ctx: AppContext, p: Principal, ref: string, question: string, key: string | undefined, options?: readonly string[]): Promise<WriteAnswer> {
+export async function ask(ctx: AppContext, p: Principal, ref: string, question: string, key: string | undefined, shape?: AskShape): Promise<WriteAnswer> {
   requirePerson(p, 'asking on an item');
   const again = await repeat(ctx, p, key);
   if (again) return again;
@@ -95,7 +165,7 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
   if (!q) throw badRequest('a question has words');
   plainQuestion(q);
   refuseRunQuestion(q);
-  const offered = optionsOf(options);
+  const asked = shapeOf(q, shape);
   const f = await findItem(ctx, p, ref);
   requireNotManaged(f);
   const def = f.kind.definition;
@@ -106,8 +176,8 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
   return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
     const s = before!;
     const to = askedOf(def, s, p.userId);
-    const data = askedEvent(p, q, to, offered);
-    return { events: [{ id: s.id, data }], line: `${s.key} asks a person${offered ? `: ${offered.join(', ')}` : ''}; it stays in ${s.state} and waits on their answer`, key: s.key, named: (x) => namedBy(def, x, members) };
+    const data = askedEvent(p, q, to, asked);
+    return { events: [{ id: s.id, data }], line: `${s.key} asks a person${asked.choices ? `: ${asked.choices.map((c) => c.label).join(', ')}` : ''}; it stays in ${s.state} and waits on their answer`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
 }
 
@@ -123,16 +193,18 @@ export async function hubAsksOf(tx: Db, orgId: string, before: ItemState, to: re
 }
 
 /**
- * A person answers a question open on the item: with one of the answers it
- * offers, with words, or both. It clears the question and moves nothing;
- * the item's holder hears it, and a run that waits on it goes on.
+ * A person answers a question open on the item: with a choice it offers
+ * (several, when it lets them), with words, or both. It clears the
+ * question and moves nothing; the item's holder hears what was picked and
+ * said, and a run that waits on it goes on.
  */
-export async function answerQuestion(ctx: AppContext, p: Principal, ref: string, input: { readonly option?: string | undefined; readonly text?: string | undefined; readonly question?: string | undefined }, key: string | undefined): Promise<WriteAnswer> {
+export async function answerQuestion(ctx: AppContext, p: Principal, ref: string, input: { readonly option?: string | undefined; readonly options?: readonly string[] | undefined; readonly text?: string | undefined; readonly question?: string | undefined }, key: string | undefined): Promise<WriteAnswer> {
   if (isAgent(p) || p.module) throw forbidden('a person answers a question; an agent asks one');
   const again = await repeat(ctx, p, key);
   if (again) return again;
   const words = input.text?.trim() || undefined;
-  if (!input.option && !words) throw badRequest('an answer picks one of the answers offered (option), or says words (text), or both');
+  const picked = [...new Set(input.options ?? (input.option !== undefined ? [input.option] : []))];
+  if (!picked.length && !words) throw badRequest('an answer picks a choice offered (option; options when it lets you pick several), or says words (text), or both');
   if (words && words.length > NOTE_MAX) throw badRequest(tooLong('answer', words.length, `an answer is at most ${NOTE_MAX} characters; attach a longer text as a file`));
   const f = await findItem(ctx, p, ref);
   requireNotManaged(f);
@@ -144,9 +216,12 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
     if (!q) throw new HttpError(409, input.question ? `${s.key} has no open question ${input.question}` : `${s.key} has no open question; write a note instead`);
     const owns = s.owner ? (s.owner.kind === 'user' ? s.owner.id === p.userId : p.teamIds.includes(s.owner.id)) : false;
     if (!asks(q, p) && !owns && f.caller.role !== 'author') throw forbidden(`${s.key}'s question asks someone else; its owner, the people it asks, and the people who write its space answer it`);
-    if (input.option !== undefined && !(q.options ?? []).includes(input.option)) throw badRequest(`${s.key}'s question offers ${q.options?.length ? q.options.join(', ') : 'no answers to pick; answer it in words'}`);
-    const data: EventData = { type: 'answered', asked: q.id, ...(input.option !== undefined ? { answer: input.option } : {}), ...(words ? { text: words } : {}) };
-    return { events: [{ id: s.id, data }], line: `${s.key} answered${input.option ? `: ${input.option}` : ''}; it stays in ${s.state}`, key: s.key, named: (x) => namedBy(def, x, members) };
+    const labels = cardOf(q).choices.map((c) => c.label);
+    if (picked.some((o) => !labels.includes(o))) throw badRequest(`${s.key}'s question offers ${labels.length ? labels.join(', ') : 'no choices to pick; answer it in words'}`);
+    if (picked.length > 1 && !q.multi) throw badRequest(`${s.key}'s question takes one choice`);
+    const chosen = picked.length ? (q.multi ? { picks: picked } : { answer: picked[0]! }) : {};
+    const data: EventData = { type: 'answered', asked: q.id, ...chosen, ...(words ? { text: words } : {}) };
+    return { events: [{ id: s.id, data }], line: `${s.key} answered${picked.length ? `: ${picked.join(', ')}` : ''}; it stays in ${s.state}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
 }
 

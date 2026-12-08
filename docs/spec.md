@@ -3265,9 +3265,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   done-when line, files, the one file that is its summary page, time,
   and cost), in one shape for every runtime
   (ORC-4007). The item folds its newest run. A note may be addressed to
-  the run working it, or to its next round; a question may offer answers,
-  and a person picks one, or answers in words, which clears the question
-  and moves nothing (VAN-3137). The side that asked (the one who asked,
+  the run working it, or to its next round; a question takes the chat's
+  question shape (VAN-3142): a header, the question, and choices, each
+  with a label and a line that says what it does and costs, one marked
+  as the asker's pick, and several picks when it allows them. A question
+  that lists choices in its words and sends none is refused with the
+  shape. A person picks a choice, or answers in words, which clears the
+  question and moves nothing (VAN-3137); the answer records the pick or
+  the words, and the event to the asking run carries both. The Desk, the
+  item page, and Sprout draw every item question with the chat's
+  question card, an old question's bare labels as choices with no line. The side that asked (the one who asked,
   an agent of the same person, or for a question the hub asked, the
   item's owner and their agents) may withdraw one it no longer needs,
   with a note that says why; a withdrawal answers nothing; a
@@ -3275,7 +3282,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   refines, or withdraws it. Each is an item event, so the broker carries
   it to the runtime. An agent reads the rounds at `<key>#runs`. The item
   page draws the run working it with its newest step, a runs panel with
-  earlier rounds folded, the question's answers as buttons, retry,
+  earlier rounds folded, the question in the chat's question card, retry,
   refine, and withdraw, and what its agent's delegation lets it do alone
   and never.
 - **Agent templates** (ORC-0060). An estate's agent templates are entries

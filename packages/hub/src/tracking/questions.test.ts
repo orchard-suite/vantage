@@ -15,6 +15,10 @@ import { timelineOf } from '../web/item-timeline.ts';
 import { retirePersonLines } from './person-lines.ts';
 import type { KindDef } from './kinds.ts';
 
+/** Choices of the chat's question shape, each with a line (VAN-3142). */
+const choose = (...labels: string[]) => ({ choices: labels.map((label) => ({ label, line: `Pick ${label}.` })) });
+
+
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
 const PLAN = 'title: Shop roadmap\nkind: { prefix: PLAN, name: Shop roadmap, base: roadmap-item }\nviews: []\n';
 
@@ -63,7 +67,7 @@ describe('a question on an item', () => {
     expect((await find(t.ctx, me.principal, { kinds: ['SW'], fact: 'waiting' })).rows.map((r) => r.key)).toEqual(['SW-1']);
     // Under way, a second question stands beside the first.
     await move(t.ctx, me.principal, 'SW-1', { to: 'doing' }, 'm1');
-    await ask(t.ctx, me.principal, 'SW-1', 'How long does a price live?', 'a2', ['A day', 'A week']);
+    await ask(t.ctx, me.principal, 'SW-1', 'How long does a price live?', 'a2', choose('A day', 'A week'));
     expect((await item('SW-1')).questions).toHaveLength(2);
     // An answer names the question, or takes the newest that asks the person.
     expect((await answerQuestion(t.ctx, me.principal, 'SW-1', { option: 'A day' }, 'q1')).line).toBe('SW-1 answered: A day; it stays in doing');
@@ -83,7 +87,7 @@ describe('a question on an item', () => {
     const state = (await item('PLAN-1')).state;
     const laptop = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
     const agent: Principal = { ...me.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run: 'run-1' };
-    expect((await ask(t.ctx, agent, 'PLAN-1', '**Which lane comes first?**', 'a1', ['Lane 1', 'Lane 3'])).line).toBe(`PLAN-1 asks a person: Lane 1, Lane 3; it stays in ${state} and waits on their answer`);
+    expect((await ask(t.ctx, agent, 'PLAN-1', '**Which lane comes first?**', 'a1', choose('Lane 1', 'Lane 3'))).line).toBe(`PLAN-1 asks a person: Lane 1, Lane 3; it stays in ${state} and waits on their answer`);
     const f = await findItem(t.ctx, me.principal, 'PLAN-1');
     expect(f.item.state).toBe(state);
     expect((await cardOf(t.ctx, me.principal, f)).turn).toContain('to answer its question');
@@ -133,7 +137,7 @@ describe('a question withdrawn (VAN-3137)', () => {
     await put(t.ctx, me.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
     const laptop = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
     const agent: Principal = { ...me.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run: 'run-1' };
-    await ask(t.ctx, agent, 'SW-1', 'Which region holds the cache?', 'a1', ['East', 'West']);
+    await ask(t.ctx, agent, 'SW-1', 'Which region holds the cache?', 'a1', choose('East', 'West'));
     // No agent answers, and nobody from another side withdraws.
     expect((await refusal(answerQuestion(t.ctx, agent, 'SW-1', { option: 'East' }, 'q1'))).status).toBe(403);
     expect((await refusal(withdrawQuestion(t.ctx, bob.principal, 'SW-1', { note: 'Not needed.' }, 'w0'))).status).toBe(409);

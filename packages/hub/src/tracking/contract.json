@@ -191,7 +191,9 @@
       "revision",
       "on",
       "ask",
-      "options",
+      "header",
+      "choices",
+      "multi",
       "accept"
     ]
   },
@@ -321,6 +323,7 @@
     "query": [],
     "body": [
       "option",
+      "options",
       "text",
       "question"
     ]

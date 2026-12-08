@@ -17,7 +17,7 @@ import { findItem, type Found } from '../tracking/access.ts';
 import { bodyOf, people } from '../tracking/read.ts';
 import { criteriaOf, type Criterion } from '../tracking/criteria.ts';
 import { classOf, stateOf, takesBack } from '../tracking/kinds.ts';
-import { askedOf, questionFor } from '../tracking/questions.ts';
+import { askedOf, cardOf, questionFor, type AskCard, type QuestionCard } from '../tracking/questions.ts';
 import { asksNote, isTriageMove, membersOf, movesOnFirst, openMoves, type MoveOption } from '../tracking/gate.ts';
 import { parseProposal, resolveProposal, staleKeys, againstOf, changedIds, type Resolved } from '../tracking/proposal.ts';
 import { agentLabels } from '../auth/agents.ts';
@@ -95,7 +95,7 @@ export interface ChangeCard {
 export type Stage =
   | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: string; readonly links: KeyLinks; readonly position: Position | null; readonly changes: readonly string[]; readonly acts: readonly Act[] }
   | { readonly form: 'conflict'; readonly row: DeskRow; readonly view: ConflictView; readonly acts: readonly Act[] }
-  | ({ readonly form: 'question'; readonly row: DeskRow; readonly question: string; readonly by: Asker; readonly at: string; readonly item: ItemFacts; readonly note: LastNote | null; readonly acts: readonly Act[] } & Ends)
+  | ({ readonly form: 'question'; readonly row: DeskRow; readonly card: AskCard; readonly by: Asker; readonly at: string; readonly item: ItemFacts; readonly note: LastNote | null; readonly acts: readonly Act[] } & Ends)
   | ({ readonly form: 'proposal'; readonly row: DeskRow; readonly reason: string; readonly evidence: readonly string[]; readonly cards: readonly ChangeCard[]; readonly stale: readonly string[]; readonly item: ItemFacts; readonly acts: readonly Act[] } & Ends)
   | { readonly form: 'insight'; readonly row: DeskRow; readonly lead: string; readonly seen: readonly string[]; readonly about: ItemFacts | null; readonly acts: readonly Act[] }
   | ({ readonly form: 'move'; readonly row: DeskRow; readonly item: ItemFacts; readonly moves: readonly string[]; readonly acts: readonly Act[] } & Ends)
@@ -177,14 +177,14 @@ const backMove = (f: Found, moves: readonly MoveOption[]): MoveOption | undefine
 /** The act that makes one move: the note box fills its note, and a move its lifecycle says needs a note waits for words. */
 const moveAct = (api: string, m: MoveOption, act: Pick<Act, 'label' | 'key' | 'icon' | 'primary'>): Act => ({ ...act, method: 'POST', api, body: { to: m.to }, note: 'note', ...(asksNote(m.needs) ? { needsNote: true } : {}) });
 
-/** The open question on the item for the reader (VAN-3137): its words, the answers it offers, who asked it, and when. */
-export async function questionOf(ctx: AppContext, who: { readonly userId: string; readonly teamIds: readonly string[] }, f: Found): Promise<{ id: string | null; text: string; options: readonly string[]; by: Asker; at: string }> {
+/** The open question on the item for the reader (VAN-3137), as the chat's question card draws it (VAN-3142), who asked it, and when. */
+export async function questionOf(ctx: AppContext, who: { readonly userId: string; readonly teamIds: readonly string[] }, f: Found): Promise<{ card: QuestionCard; by: Asker; at: string }> {
   const q = questionFor(f.item, who);
-  if (!q) return { id: null, text: 'It waits on your answer.', options: [], by: { kind: 'hub' }, at: f.item.updatedAt };
+  if (!q) return { card: cardOf({ id: '', text: 'It waits on your answer.' }), by: { kind: 'hub' }, at: f.item.updatedAt };
   const agent = q.agent ? (await agentLabels(ctx.dbRead, [q.agent])).get(q.agent) : undefined;
   const person = q.by ? (await people(ctx, [q.by])).get(q.by) : undefined;
   const by: Asker = agent ? { kind: 'agent', name: agent, live: !!f.item.claim } : person ? { kind: 'person', name: person } : { kind: 'hub' };
-  return { id: q.id, text: q.text, options: q.options ?? [], by, at: q.at };
+  return { card: cardOf(q), by, at: q.at };
 }
 
 /** The newest note on an item: what an agent that let go says is left (VAN-5024). */
@@ -271,14 +271,12 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
   const moves = (await movesOf(ctx, p, f)).filter((m) => !isTriageMove(f.kind.definition, { from: f.item.state, to: m.to }));
   const move = itemApi(row.key, 'move');
   if (row.form === 'question') {
-    // An answer clears the question and moves nothing (VAN-3137): one act for each answer it offers, and one for words.
+    // An answer clears the question and moves nothing (VAN-3137); the chat's question card takes it, a choice or words (VAN-3142).
     const q = await questionOf(ctx, p, f);
-    const answer = itemApi(row.key, 'answer');
-    const which = q.id ? { question: q.id } : {};
-    const picks: Act[] = q.options.map((o, i) => ({ label: o, ...(i === 0 ? { key: 'a' as const, primary: true } : {}), icon: 'check', method: 'POST', api: answer, body: { ...which, option: o }, note: 'text' }));
-    const acts: Act[] = [...picks, { label: 'Send answer', ...(picks.length ? {} : { key: 'a' as const, primary: true }), icon: 'enter', method: 'POST', api: answer, body: which, note: 'text', needsNote: true }];
-    if (f.item.claim) acts.push({ label: 'Stop the agent', icon: 'close', method: 'POST', api: itemApi(row.key, 'release'), body: {} });
-    return { form: 'question', row, question: q.text, by: q.by, at: q.at, item, note: await lastNoteOf(ctx, f), acts: await withOutcomes(ctx, f, acts), ...(await endsOf(ctx, p, f, q.by)) };
+    const acts: Act[] = f.item.claim ? [{ label: 'Stop the agent', icon: 'close', method: 'POST', api: itemApi(row.key, 'release'), body: {} }] : [];
+    const said = await outcomeOf(ctx, f, { type: 'answered' }, 'answer');
+    const card: AskCard = { ...q.card, id: q.card.id || null, api: itemApi(row.key, 'answer'), ...(said ? { outcome: said } : {}) };
+    return { form: 'question', row, card, by: q.by, at: q.at, item, note: await lastNoteOf(ctx, f), acts: await withOutcomes(ctx, f, acts), ...(await endsOf(ctx, p, f, q.by)) };
   }
   if (row.form === 'proposal') {
     let cards: ChangeCard[] = [];

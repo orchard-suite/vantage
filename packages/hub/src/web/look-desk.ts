@@ -80,6 +80,7 @@ export const DESK_CSS = `
 .dq-told ul{list-style:none;margin:6px 0 4px;padding:0;display:flex;flex-direction:column;gap:10px}
 .dq-told li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}
 .dq-told-t{color:var(--ink2);overflow-wrap:anywhere}.dq-told-w{grid-column:1;overflow-wrap:anywhere}.dq-told time{grid-column:2;grid-row:1}
+.dq-snoozed li{grid-template-columns:auto minmax(0,1fr) auto;align-items:center}.dq-snoozed .dq-told-w{grid-column:2}.dq-snoozed li>.btn{grid-column:3;grid-row:1/span 2}
 .stage{display:flex;flex-direction:column;gap:18px;max-width:980px;margin:0 auto;min-height:100%}
 .sg-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:var(--fs-s);color:var(--muted)}
 .sg-by{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}

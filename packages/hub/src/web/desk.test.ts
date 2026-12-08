@@ -127,11 +127,11 @@ describe('the Desk', () => {
   test('answers a question, which clears it and leaves the item where it was (VAN-3137)', async () => {
     const s = await seeded();
     const st = (await s.stage('item:SW-1'))!;
-    // The stage draws the question as the Markdown its agent wrote (VAN-0009).
-    expect(st.form === 'question' ? st.question.html : '').toBe('<p>Should the cache live a week?</p>\n');
-    const [answer] = st.acts;
-    expect(answer).toMatchObject({ api: '/api/v1/items/SW-1/answer', note: 'text', needsNote: true });
-    expect((await s.send(answer!, 'A day is enough.')).status).toBe(200);
+    // The stage hands the chat's question card the question as it was asked, and where its answer goes (VAN-3142).
+    if (st.form !== 'question') throw new Error('not a question');
+    expect(st.card).toMatchObject({ header: 'Question', text: 'Should the cache live a week?', choices: [], multi: false, api: '/api/v1/items/SW-1/answer' });
+    expect(st.acts).toEqual([]);
+    expect((await s.t.json(st.card.api, { method: 'POST', headers: { ...s.browser, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ question: st.card.id, text: 'A day is enough.' }) })).status).toBe(200);
     const item = (await s.t.json('/api/v1/items/SW-1', { headers: s.ada.headers })).body['card'] as { state: string };
     expect(item.state).toBe('doing');
     expect(ids(await s.desk('/'))).not.toContain('item:SW-1');

@@ -67,7 +67,20 @@ const action = {
     .optional()
     .describe('End the run in one action: its record, its move, and letting the item go'),
   ask: z.string().optional().describe('A question for a person, on any item in any state; it moves nothing, and the item waits on that person until they answer. At most 600 characters of Markdown: the ask in bold with its link by name, what it does, its risk and undo, and what follows, in short paragraphs (guide#writing-for-a-person)'),
-  options: z.array(z.string().max(120, tooLongError('answer', 'each answer a question offers is at most 120 characters'))).min(2).max(8).optional().describe('With ask: the answers a person picks one of; they may answer in words instead'),
+  header: z.string().max(40, tooLongError('header', 'a question\'s header is at most 40 characters')).optional().describe('With ask: a short header for the question card, such as "Cache life"'),
+  choices: z
+    .array(
+      z.object({
+        label: z.string().max(120, tooLongError('choice', 'a choice\'s label is at most 120 characters')).describe('What the person picks, in a few words'),
+        line: z.string().max(200, tooLongError('choice line', 'a choice\'s line is at most 200 characters')).describe('What this choice does and what it costs, in one line'),
+        pick: z.boolean().optional().describe('true marks the choice you would pick'),
+      }),
+    )
+    .min(2)
+    .max(8)
+    .optional()
+    .describe('With ask: the choices a person picks from, each with a label and a line; they may always answer in words instead. A question that lists choices in its words must send them here (VAN-3142)'),
+  multi: z.boolean().optional().describe('With choices: true lets the person pick several'),
   withdraw: z.object({ note: z.string().describe('Why: the fact that settled the question, or that it was asked in error'), question: z.string().max(64).optional().describe("Which open question, by id; else the newest your side asked") }).optional().describe("Take back an open question your side asked and no longer needs: the fact that settles it landed, or it was asked in error. It answers nothing; only the person asked answers. You may withdraw a question you or your person's agents asked, or one the hub asked on an item your person owns"),
   task: z
     .object({
