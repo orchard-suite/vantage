@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.52.0](https://github.com/orchard-suite/vantage/compare/v5.51.1...v5.52.0) (2026-12-08)
+
+### Features
+
+* **vantage:** withdraw a question no longer needed ([eeccd5c](https://github.com/orchard-suite/vantage/commit/eeccd5c4613a3c26d5b332085e933316c459a3ef))
+
 ## [5.51.1](https://github.com/orchard-suite/vantage/compare/v5.51.0...v5.51.1) (2026-12-08)
 
 ### Bug Fixes
