@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.55.2](https://github.com/orchard-suite/vantage/compare/v5.55.1...v5.55.2) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** an attached png is a picture by name ([e050790](https://github.com/orchard-suite/vantage/commit/e05079097b7f4817291b83b86b00a4739a49f016))
+
 ## [5.55.1](https://github.com/orchard-suite/vantage/compare/v5.55.0...v5.55.1) (2026-12-08)
 
 ### Bug Fixes
