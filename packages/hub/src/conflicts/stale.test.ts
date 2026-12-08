@@ -10,7 +10,7 @@ import type { Facts } from '../insights/detector.ts';
 import { raiseFindings } from '../insights/raise.ts';
 import { staleReference } from '../insights/detectors/stale-reference.ts';
 
-const EMPTY: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [], stale: [], doubles: [], sizes: [], estimates: [] };
+const EMPTY: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [], stale: [], doubles: [], sizes: [], estimates: [], health: { roadmaps: [], shipped: [], owed: [], seamless: [] } };
 const BASE = { category: 3, deciders: ['maintainers@example.com'], context: 'Why it was needed.', consequences: 'What follows.', alternatives: [] };
 
 /** A hub with an insight kind and the registry ARC, and a way to write an accepted record to it. */

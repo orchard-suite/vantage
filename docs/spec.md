@@ -3446,9 +3446,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `packages/hub/src/insights/detectors/`, each a pure function from the
   facts the hub gathers (waits on outside tickets, agents' runs, and from the counted facts run spend, items
   that came back, and waits per scope and week, the forecast's
-  milestones, work under way, refused standard editions, and what each
-  size of a kind took in run records) with fixture
-  tests. They run after events, once per burst, and nightly as a net that
+  milestones, work under way, refused standard editions, what each
+  size of a kind took in run records, and roadmap health: each kind with a
+  horizon and its open items, the records that owe work, and the records
+  on no seam of the spine) with fixture tests. Roadmap health (VAN-3067)
+  is nine detectors, each ending its own card once the roadmap no longer
+  shows it. They run after events, once per burst, and nightly as a net that
   reports what no event raised. The insights model reads the item feed
   from its own bookmark and queues one run for each organization a
   stretch touched; a write never queues one, and a change off the feed

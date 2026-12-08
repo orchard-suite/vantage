@@ -5668,6 +5668,21 @@ views: []
   and, when it has a fix, the acts that end it under `## Acts`. A person
   sees the title, that line, and the evidence; the detector, the subject,
   the fingerprint, the facts, and the edit stay in the text for agents.
+  - Roadmap health (VAN-3067), on every kind with a horizon:
+    `owed-work`, an accepted record that says what it means for the
+    code and no item links, decided since its registry's first record an
+    item links; `shipped-open`, work a release carries whole that nobody
+    reported done for two days; `no-outcome`, an item under no outcome
+    where other items of its kind sit under one; `big-unsplit`, an XL
+    with no parts; `wait-order`, an item in now that waits on one in a
+    later horizon, or placed before one it waits on; `wait-broken`, waits
+    that loop, or a wait on a dropped item; `now-unready`, an item in now
+    with no size or no change for a week; `now-unordered`, a kind with
+    two or more items in now and none placed; `seamless-record`, a record
+    filed since the spine that sits on none of its seams (only an idea
+    that adds or changes a seam needs a record; any other is an item
+    under its outcome). Each ends itself once the roadmap no longer shows
+    it: fix the roadmap, and the hub dismisses the card with that reason.
   An open card takes its detector's words as they are now: when a
   detector says it better, the hub rewords the cards still open. Its scope is the
   finding's, and its owner that scope's steward. A detector files into

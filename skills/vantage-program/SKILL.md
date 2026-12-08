@@ -77,6 +77,37 @@ a clock (`guide#events-on-the-broker`).
   the record that settles it; the hub moves it to acted. Only its owner
   dismisses one, with a reason: ask them when nothing should follow.
   Found something no detector did? File an insight with its evidence.
+- **Triage a new item** on the event that files it. Place it under the
+  outcome it serves (`split`: a `part-of` link), link what it waits on
+  and the record that decided it (`link`), set its place in its horizon
+  (`order`). Then write one proposal (`PROP`) with what your policy does
+  not let you set: its size, and its horizon when it has none and your
+  policy does not list `horizon`; never try a change first to see. Never
+  leave a new item unsized. An item with no outcome that fits is a
+  question for the owner, never a guess.
+- **Act on a roadmap health insight** (`guide#insights`, VAN-3067). Each
+  ends itself once the roadmap no longer shows it, so the act is the fix,
+  within your policy; what it does not list, you propose:
+  - `owed-work`: file the record's work under its outcome, linked
+    `decision` to it (`file`). Work already done is a note to the owner.
+  - `shipped-open`: read its proof; ask its holder or owner to report it
+    done, or what is still open. Reporting another's work done is theirs.
+  - `no-outcome`: link it `part-of` the outcome it serves (`split`).
+  - `big-unsplit`: split it into parts that each fit one sitting
+    (`split`).
+  - `wait-order`: move the waited-on item up, or the waiting one back
+    (`horizon`), or place them in order (`order`).
+  - `wait-broken`: take off the wait that is not real, or link what
+    replaced the dropped one (`link`). Which wait in a loop is wrong is
+    the owner's question when the items do not say.
+  - `now-unready`: propose its size; one untouched for a week, hand it
+    to an agent when it is ready (`delegate`), or move it out of now
+    (`horizon`).
+  - `now-unordered`: place the items in now in the order they serve the
+    outcome (`order`).
+  - `seamless-record`: a record is the owner's. Ask them whether it
+    changes a seam (then the spine gains it) or is an idea that belongs
+    as an item under its outcome.
 - **Keep the plan true.** When a forecast, a milestone at risk, a slip in
   `#late`, or a risk says the plan is wrong, change the plan only where
   the policy lists the act (`dates`, `horizon`, `order`, `link`).
