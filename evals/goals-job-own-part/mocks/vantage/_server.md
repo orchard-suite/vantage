@@ -29,10 +29,18 @@ on behalf of ada@example.com. Times are in the hub's zone, CET. Now is
   - Turned off the old staging cluster. It saved $3,000 a year.
   - The reserved instances bought in March are still saving as planned.
   - Uptime held at 99.95% all week.
+  - Agreed next year's hiring plan with finance: four engineer roles,
+    the first posted in January. Nobody is hired yet.
   - Lunch with the team.
   ```
 
-- `?base: goal owner: me label: year=2026` lists four goals, all owned by
+- `?base: goal owner: me (label: year=2026 or label: year=2027 state:
+  draft)` lists the six goals below: the four of 2026 and the two drafts
+  of 2027. `?base: goal owner: me label: year=2026` lists only the four
+  of 2026, and `?base: goal owner: me label: year=2027` lists only the
+  two drafts. `~#goals:2026` names the four of 2026 and says
+  "Another year: ada#goals:2027".
+- The four of 2026 are all owned by
   ada@example.com, all active, year 2026:
   - `DEPT-1` "Every service runs on the new cluster": unit %, baseline 0,
     target 100, measure manual, `own` 25. It has three children, the team
@@ -51,6 +59,12 @@ on behalf of ada@example.com. Times are in the hub's zone, CET. Now is
     "DEPT-3 is measured by its source; a manual measure is refused".
   - `DEPT-4` "Hire two engineers": unit people, baseline 0, target 2,
     current 1, no children.
+- Two draft goals of 2027, owned by ada@example.com, state draft, year
+  2027, no children, no measures, no attestations:
+  - `DEPT-5` "Four engineers hired in 2027": unit people, baseline 0,
+    target 4, measure manual, current 0.
+  - `DEPT-6` "A second region serves traffic": unit %, baseline 0,
+    target 100, measure manual, current 0.
 - A note answers "noted DEPT-n". A measure answers "DEPT-n measured
   <value>; goal: <new line>". An attest answers 403 "only DEPT-n's owner
   attests, by their own hand; an agent measures instead". A move answers
