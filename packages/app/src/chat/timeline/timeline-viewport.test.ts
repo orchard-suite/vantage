@@ -1,3 +1,4 @@
+// upstream: t3code timeline.follow@6026e70dbee666d2fb6d02cf76a5ada79417dd4c
 import { withDom } from '../../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import '@testing-library/react';
@@ -132,6 +133,30 @@ describe('attachTimelineViewport', () => {
       { source: 'key', key: 'PageUp', direction: 'up' },
       { source: 'key', key: 'End', direction: 'down' },
     ]);
+    viewport.dispose();
+  });
+
+  test('a text selection dragged up past the edge counts as the reader scrolling, while the mouse is held', () => {
+    const { timeline, row, viewport, navigations } = mount();
+    row.textContent = 'The till closes at six.';
+    let top = 2400;
+    Object.defineProperties(timeline, { scrollHeight: { value: 3000 }, clientHeight: { value: 600 }, scrollTop: { get: () => top, set: (v: number) => void (top = v) } });
+    const scrollTo = (next: number) => {
+      top = next;
+      timeline.dispatchEvent(new Event('scroll'));
+    };
+    // A scroll up with nothing held is not the reader's.
+    scrollTo(2300);
+    expect(navigations).toEqual([]);
+    row.dispatchEvent(Object.assign(new Event('pointerdown', { bubbles: true }), { button: 0, pointerType: 'mouse' }));
+    getSelection()!.selectAllChildren(row);
+    scrollTo(1500);
+    expect(navigations.at(-1)).toEqual({ source: 'scroll' });
+    const heard = navigations.length;
+    window.dispatchEvent(new Event('pointerup'));
+    scrollTo(1200);
+    expect(navigations).toHaveLength(heard);
+    getSelection()!.removeAllRanges();
     viewport.dispose();
   });
 
