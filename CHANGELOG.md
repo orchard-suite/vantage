@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.59.1](https://github.com/orchard-suite/vantage/compare/v5.59.0...v5.59.1) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** sprout drag-select keeps its place ([4c1ce99](https://github.com/orchard-suite/vantage/commit/4c1ce99c61011f1c463174308b175d21433d449a))
+
 ## [5.59.0](https://github.com/orchard-suite/vantage/compare/v5.58.2...v5.59.0) (2026-12-08)
 
 ### Features
