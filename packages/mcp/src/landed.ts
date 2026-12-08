@@ -6,7 +6,9 @@
  * items of the repository's kinds they name. Each item still under way
  * with a Done when line open, past the lines those commits say they meet,
  * stops the turn once, with its open lines: tick what is met, finish, or
- * say in a note what is left and whose turn it is.
+ * say in a note what is left and whose turn it is. The session remembers
+ * what it was asked, so an item is named again only once a new commit for
+ * it lands (VAN-3136).
  */
 import type { Rest } from './hub-http.ts';
 
@@ -20,32 +22,59 @@ export function commitsIn(transcript: string): string[] {
   return out;
 }
 
-/** An item a landed commit names, with the lines its commits say they meet. */
+/** A commit a session landed: its full SHA and its message. */
+export interface LandedCommit {
+  readonly sha: string;
+  readonly message: string;
+}
+
+/** An item a landed commit names, with the lines its commits say they meet and the commits that name it. */
 export interface Landed {
   readonly key: string;
   readonly meets: readonly number[];
+  readonly shas: readonly string[];
 }
 
-/** The items of these kinds that commit messages name, with the lines their `Meets:` trailers name. */
-export function landedIn(messages: readonly string[], kinds: readonly string[]): Landed[] {
+/** What a session's Stop hook already asked about: each item it named, with the commits it had landed for it then. */
+export type Asked = Readonly<Record<string, readonly string[]>>;
+
+/** The items of these kinds that landed commits name, with the lines their `Meets:` trailers name. */
+export function landedIn(commits: readonly LandedCommit[], kinds: readonly string[]): Landed[] {
   const prefixes = kinds.filter(Boolean).map((k) => k.replace(/[^A-Za-z0-9]/g, ''));
   if (!prefixes.length) return [];
   const key = new RegExp(`(?<![A-Za-z0-9_-])((?:${prefixes.join('|')})-\\d+)(?![A-Za-z0-9_]|-\\d)`, 'g');
-  const found = new Map<string, Set<number>>();
-  for (const message of messages) {
+  const found = new Map<string, { meets: Set<number>; shas: Set<string> }>();
+  const of = (k: string, sha: string): { meets: Set<number>; shas: Set<string> } => {
+    const f = found.get(k) ?? found.set(k, { meets: new Set(), shas: new Set() }).get(k)!;
+    f.shas.add(sha);
+    return f;
+  };
+  for (const { sha, message } of commits) {
     for (const line of message.split('\n')) {
       const meets = /^meets:\s*(.*)$/i.exec(line.trim());
       if (meets) {
         for (const part of meets[1]!.split(/[\s,]+/)) {
           const one = /^#?([A-Za-z][A-Za-z0-9]*-\d+)#(\d{1,3})$/.exec(part);
-          if (one && prefixes.includes(one[1]!.slice(0, one[1]!.lastIndexOf('-')))) (found.get(one[1]!) ?? found.set(one[1]!, new Set()).get(one[1]!)!).add(Number(one[2]));
+          if (one && prefixes.includes(one[1]!.slice(0, one[1]!.lastIndexOf('-')))) of(one[1]!, sha).meets.add(Number(one[2]));
         }
         continue;
       }
-      for (const m of line.matchAll(key)) if (!found.has(m[1]!)) found.set(m[1]!, new Set());
+      for (const m of line.matchAll(key)) of(m[1]!, sha);
     }
   }
-  return [...found].map(([k, set]) => ({ key: k, meets: [...set].sort((a, b) => a - b) }));
+  return [...found].map(([k, f]) => ({ key: k, meets: [...f.meets].sort((a, b) => a - b), shas: [...f.shas].sort() }));
+}
+
+/** The landed items the session was not yet asked about: never named, or with a commit landed since it was. */
+export function unasked(landed: readonly Landed[], asked: Asked): Landed[] {
+  return landed.filter((l) => l.shas.some((sha) => !(asked[l.key] ?? []).includes(sha)));
+}
+
+/** What the session was asked once these items are named now. */
+export function remember(asked: Asked, landed: readonly Landed[], named: readonly string[]): Asked {
+  const out: Record<string, readonly string[]> = { ...asked };
+  for (const l of landed) if (named.includes(l.key)) out[l.key] = [...new Set([...(asked[l.key] ?? []), ...l.shas])].sort();
+  return out;
 }
 
 /** What the hub's card says of an item, as far as the hook reads it. */
@@ -56,24 +85,32 @@ export interface LandedCard {
   readonly criteria?: readonly { readonly n: number; readonly text: string; readonly tick: unknown }[];
 }
 
-/** The reason the turn stops, or nothing when every landed item is finished or has no open line. */
-export function landedReason(cards: readonly LandedCard[], landed: readonly Landed[], link: (key: string) => string): string | undefined {
+/** Why the turn stops, and the items it names. */
+export interface LandedStop {
+  readonly reason: string;
+  readonly named: readonly string[];
+}
+
+/** Why the turn stops and what it names, or nothing when every landed item is finished, not under way, or has no open line. */
+export function landedReason(cards: readonly LandedCard[], landed: readonly Pick<Landed, 'key' | 'meets'>[], link: (key: string) => string): LandedStop | undefined {
   const open: string[] = [];
+  const named: string[] = [];
   for (const c of cards) {
     if (c.class !== 'in-progress') continue;
     const met = new Set(landed.find((l) => l.key === c.key)?.meets ?? []);
     const lines = (c.criteria ?? []).filter((x) => !x.tick && !met.has(x.n));
     if (!lines.length) continue;
     open.push(`- [${c.key} (${c.title})](${link(c.key)}): ${lines.map((x) => `#${x.n} ${x.text}`).join('; ')}`);
+    named.push(c.key);
   }
   if (!open.length) return undefined;
   const shown = open.slice(0, LANDED_MAX);
   const more = open.length > shown.length ? `\n- and ${open.length - shown.length} more` : '';
-  return `This session landed commits for work that is still under way with lines of its Done when open:\n${shown.join('\n')}${more}\nFor each: tick what is met with its evidence (run a (live) line's check yourself), finish the item, or say in a note what is left and whose turn it is. A (person) line waits on its person; name it in your reply.`;
+  return { reason: `This session landed commits for work that is still under way with lines of its Done when open:\n${shown.join('\n')}${more}\nFor each: tick what is met with its evidence (run a (live) line's check yourself), finish the item, or say in a note what is left and whose turn it is. A (person) line waits on its person; name it in your reply. Each is named once, and again only after a new commit for it lands.`, named: named.slice(0, LANDED_MAX) };
 }
 
 /** Reads the cards of the landed items and says why the turn stops, if it does. */
-export async function landedCheck(rest: Rest, hub: string, workspace: string, landed: readonly Landed[]): Promise<string | undefined> {
+export async function landedCheck(rest: Rest, hub: string, workspace: string, landed: readonly Landed[]): Promise<LandedStop | undefined> {
   if (!landed.length) return undefined;
   const res = await rest('GET', `/items?keys=${encodeURIComponent(landed.map((l) => l.key).join(','))}`);
   const { items } = (await res.json()) as { items: { card?: LandedCard }[] };

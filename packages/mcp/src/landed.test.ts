@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { commitsIn, landedIn, landedReason, type LandedCard } from './landed.ts';
+import { commitsIn, landedIn, landedReason, remember, unasked, type LandedCard } from './landed.ts';
 
 const link = (key: string): string => `https://hub.example.com/w/shop/work/${key}`;
 
@@ -15,11 +15,38 @@ describe('what a session landed', () => {
   });
 
   test('names each item of the kinds, with the lines its Meets trailers name', () => {
-    const landed = landedIn(['feat(shop): cache prices\n\nWork: SW-12\nMeets: SW-12#1, SW-12#3', 'fix(shop): empty the cache for #SW-12 and SHOP-4\n\nMeets: none', 'chore: bump SHA-256 and OTHER-9'], ['SHOP', 'SW']);
+    const landed = landedIn(
+      [
+        { sha: 'a1', message: 'feat(shop): cache prices\n\nWork: SW-12\nMeets: SW-12#1, SW-12#3' },
+        { sha: 'b2', message: 'fix(shop): empty the cache for #SW-12 and SHOP-4\n\nMeets: none' },
+        { sha: 'c3', message: 'chore: bump SHA-256 and OTHER-9' },
+      ],
+      ['SHOP', 'SW'],
+    );
     expect(landed).toEqual([
-      { key: 'SW-12', meets: [1, 3] },
-      { key: 'SHOP-4', meets: [] },
+      { key: 'SW-12', meets: [1, 3], shas: ['a1', 'b2'] },
+      { key: 'SHOP-4', meets: [], shas: ['b2'] },
     ]);
+  });
+});
+
+describe('what a session was already asked', () => {
+  const landed = [
+    { key: 'SW-12', meets: [], shas: ['a1'] },
+    { key: 'SHOP-4', meets: [], shas: ['b2'] },
+  ];
+
+  test('names an item once, and again only after a new commit for it lands', () => {
+    const asked = remember({}, landed, ['SW-12']);
+    expect(asked).toEqual({ 'SW-12': ['a1'] });
+    expect(unasked(landed, asked).map((l) => l.key)).toEqual(['SHOP-4']);
+    const later = [{ key: 'SW-12', meets: [], shas: ['a1', 'd4'] }];
+    expect(unasked(later, asked).map((l) => l.key)).toEqual(['SW-12']);
+    expect(remember(asked, later, ['SW-12'])).toEqual({ 'SW-12': ['a1', 'd4'] });
+  });
+
+  test('keeps no memory of an item it did not name', () => {
+    expect(remember({}, landed, [])).toEqual({});
   });
 });
 
@@ -27,7 +54,8 @@ describe('the reason a turn stops', () => {
   const card = (over: Partial<LandedCard>): LandedCard => ({ key: 'SW-12', title: 'Cache the prices', class: 'in-progress', criteria: [{ n: 1, text: 'Prices answer from the cache.', tick: null }, { n: 2, text: '(live) A price shows in a second.', tick: null }], ...over });
 
   test('names an item under way with an open line, past the lines its commits meet', () => {
-    const reason = landedReason([card({})], [{ key: 'SW-12', meets: [1] }], link)!;
+    const { reason, named } = landedReason([card({})], [{ key: 'SW-12', meets: [1] }], link)!;
+    expect(named).toEqual(['SW-12']);
     expect(reason).toContain('- [SW-12 (Cache the prices)](https://hub.example.com/w/shop/work/SW-12): #2 (live) A price shows in a second.');
     expect(reason).not.toContain('#1 Prices');
   });

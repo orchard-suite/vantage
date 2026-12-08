@@ -3,7 +3,8 @@
 # (VAN-5035): when the commits this session made and landed name an item
 # of the repository's kinds that is still under way with a Done when line
 # open, the turn stops once and names each one with its open lines. A
-# second stop passes. Silent outside a mapped repository, without bun,
+# second stop passes, and an item named once in a session is named again
+# only after a new commit for it lands (VAN-3136). Silent outside a mapped repository, without bun,
 # when the plugin has no CLI beside it, and when this machine is signed in
 # to another hub or to none.
 set -u
