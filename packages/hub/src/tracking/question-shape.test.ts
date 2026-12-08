@@ -7,6 +7,7 @@ import type { HttpError } from '../http.ts';
 import { findItem } from './access.ts';
 import { put } from './write.ts';
 import { answerQuestion, ask, cardOf, namesChoices } from './questions.ts';
+import { eventWhat } from './event-text.ts';
 
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
@@ -49,6 +50,10 @@ describe('the ask', () => {
     const old = await t.json('/api/v1/items/SW-1/move', { method: 'POST', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ ask: 'Which?', options: ['Blue', 'Green'] }) });
     expect(old.status).toBe(400);
     expect(JSON.stringify(old.body)).toContain('send choices, not options');
+  });
+
+  test('a line that tells of the ask reads plain, with its choices', () => {
+    expect(eventWhat({ type: 'asked', id: 'q1', text: '**How long should a price live?**\n\nMore.', header: 'Cache life', choices: [DAY, WEEK], to: [], by: null })).toBe('asked: How long should a price live? (A day / A week)');
   });
 
   test('a question with no choices asks in words; words that only mention a list item ask too', async () => {
