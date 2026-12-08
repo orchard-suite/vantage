@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.43.1](https://github.com/orchard-suite/vantage/compare/v5.43.0...v5.43.1) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** keep the menu test's layout stub local ([57c1881](https://github.com/orchard-suite/vantage/commit/57c18811b9ffda4a75620fb2bb83d8f3e8543cd4))
+
 ## [5.43.0](https://github.com/orchard-suite/vantage/compare/v5.42.0...v5.43.0) (2026-12-08)
 
 ### Features
