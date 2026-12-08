@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.51.0](https://github.com/orchard-suite/vantage/compare/v5.50.3...v5.51.0) (2026-12-08)
+
+### Features
+
+* **vantage:** a question is a fact, not a state ([658f4b1](https://github.com/orchard-suite/vantage/commit/658f4b1670f0f91a082125e515e94b4d81a66c85))
+* **vantage:** a person decides by answering ([4c5a86f](https://github.com/orchard-suite/vantage/commit/4c5a86f62b46ea452581a00be53fd4da74d3aafa))
+
 ## [5.50.3](https://github.com/orchard-suite/vantage/compare/v5.50.2...v5.50.3) (2026-12-08)
 
 ### Bug Fixes
