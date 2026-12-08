@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.53.0](https://github.com/orchard-suite/vantage/compare/v5.52.0...v5.53.0) (2026-12-08)
+
+### Features
+
+* **vantage:** a workspace job delivers to admins ([3690ee6](https://github.com/orchard-suite/vantage/commit/3690ee6cd3dfe6bc328a265e3d1738af72fd8464))
+
 ## [5.52.0](https://github.com/orchard-suite/vantage/compare/v5.51.1...v5.52.0) (2026-12-08)
 
 ### Features
