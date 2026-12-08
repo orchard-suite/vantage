@@ -55,7 +55,7 @@ describe('items through the doors', () => {
     const { hub } = await seeded();
     await hub.call('vantage_write', { writes: [{ address: 'SW', text: ITEM }] });
     const r = await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'SW-1', move: 'doing' }, { item: 'SW-1', hold: 'me' }, { item: 'SW-1', move: 'done' }, { item: 'SW-1', note: 'Cached behind the API.' }] } });
-    expect(r.split('\n')).toEqual(['SW-1 (Cache the price list) moved open → doing (start) http://hub.test/w/author/work/SW-1', 'SW-1 is held by you', 'SW-1 moved doing → done (finish), done, attested', 'noted on SW-1']);
+    expect(r.split('\n')).toEqual(['SW-1 (Cache the price list) moved open → doing (start); you hold it while you work it http://hub.test/w/author/work/SW-1', 'unchanged: you already hold SW-1', 'SW-1 moved doing → done (finish), done, attested', 'noted on SW-1']);
     const refusal = (await hub.attempt('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'SW-1', move: 'review' }] } })).text;
     expect(refusal).toContain('draws no move from done to review');
     expect(refusal).toContain('reopen → doing (needs note)');
@@ -81,7 +81,7 @@ describe('items through the doors', () => {
     const feed = await t.json('/api/v1/changes?limit=2', { headers: h });
     expect((feed.body['changes'] as { type: string }[]).map((c) => c.type)).toEqual(['created', 'moved']);
     const rest = await t.json(`/api/v1/changes?after=${feed.body['next']}`, { headers: h });
-    expect((rest.body['changes'] as { type: string }[]).map((c) => c.type)).toEqual(['noted']);
+    expect((rest.body['changes'] as { type: string }[]).map((c) => c.type)).toEqual(['held', 'noted']);
     const counts = await t.json('/api/v1/items?count=state', { headers: h });
     expect(counts.body['counts']).toEqual({ doing: 1 });
   });

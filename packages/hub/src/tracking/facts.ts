@@ -84,14 +84,17 @@ const OPEN = "i.class not in ('done', 'parked')";
 /** The item (aliased `i`) waits on an item that is not done or parked, on a ticket in another tracker that is not closed, or on a catalog run that has not ended. The blocked fact and the agent queue read this one rule. */
 export const WAITS = `exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'waits-on' and ((l.target like 'ticket:%' and ${TICKET_NOT_CLOSED}) or ${RUN_NOT_ENDED} or exists (select 1 from items w where w.id = l.target and w.class not in ('done', 'parked'))))`;
 
+/** Work on the item (aliased `i`) started: it stands under way, or it was and went back when nobody held it (VAN-3136). The agent queue and the turn read this one rule. */
+export const STARTED = "(i.class = 'in-progress' or (i.class = 'not-started' and i.began is not null))";
+
 /** Nobody holds the item (aliased `i`) and no claim on it is live. */
 export const UNCLAIMED = "(i.holders = '[]'::jsonb and not (i.claim_until is not null and i.claim_until > now()))";
 
 /** The item stands in a state that waits on a person's answer: that person has the turn. */
 const ASKED = "exists (select 1 from jsonb_array_elements(k.definition -> 'states') st where st ->> 'id' = i.state and coalesce((st ->> 'waits')::boolean, false))";
 
-/** Shipped work nobody closed (VAN-3129): under way, nobody at it, and a release carries every commit that names it. */
-const RELEASED = `(i.class = 'in-progress' and not ${WAITS_ON_PROOF} and ${UNCLAIMED} and exists (select 1 from item_links c where c.item_id = i.id and c.rel = 'proof' and c.target like 'commit:%') and not ${UNRELEASED})`;
+/** Shipped work nobody closed (VAN-3129): open, nobody at it, and a release carries every commit that names it. Landed work is progress, not a start (VAN-3136), so an item nobody ever held counts too. */
+const RELEASED = `(${OPEN} and not ${WAITS_ON_PROOF} and ${UNCLAIMED} and exists (select 1 from item_links c where c.item_id = i.id and c.rel = 'proof' and c.target like 'commit:%') and not ${UNRELEASED})`;
 
 /** Shipped work with no next turn (VAN-3129): released, and no open line, wait, or question names whose turn it is. */
 const ORPHAN = `(${RELEASED} and coalesce(i.open_lines, 0) = 0 and not ${WAITS} and not ${ASKED})`;

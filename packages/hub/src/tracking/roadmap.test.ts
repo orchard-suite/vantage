@@ -54,7 +54,7 @@ describe('roadmap items work out their state from proof', () => {
     await put(t.ctx, p, { kind: 'SW', title: 'Read prices through the cache', parent: 'PLAN-1' }, 'w2');
     expect(await stateOf(s, 'PLAN-1')).toBe('planned');
     const started = await move(t.ctx, p, 'SW-1', { to: 'doing' }, 'm1');
-    expect(started.line).toBe('SW-1 moved open → doing (start); by its proof, PLAN-1 moved');
+    expect(started.line).toBe('SW-1 moved open → doing (start); you hold it while you work it; by its proof, PLAN-1 moved');
     expect(await stateOf(s, 'PLAN-1')).toBe('building');
     for (const [k, i] of [['SW-1', 2], ['SW-2', 3]] as const) {
       if (k === 'SW-2') await move(t.ctx, p, k, { to: 'doing' }, `m${i}a`);
@@ -62,11 +62,12 @@ describe('roadmap items work out their state from proof', () => {
       await move(t.ctx, p, k, { to: 'done' }, `m${i}`);
     }
     expect(await stateOf(s, 'PLAN-1')).toBe('shipped');
-    // Reopening a part needs no holder: it is for an author. Proof never moves the roadmap item back (VAN-3130).
+    // Reopening a part needs no holder: it is for an author, who takes it (VAN-3136). Proof never moves the roadmap item back (VAN-3130).
     await move(t.ctx, p, 'SW-2', { to: 'doing', note: 'the cache misses' }, 'm4');
     expect(await stateOf(s, 'PLAN-1')).toBe('shipped');
     const events = await t.ctx.db.query<{ actor_kind: string; data: { to: string } }>("select e.actor_kind, e.data from item_events e join items i on i.id = e.item_id where i.key = 'PLAN-1' and e.type = 'moved' order by e.position");
-    expect(events.map((e) => `${e.actor_kind}:${e.data.to}`)).toEqual(['system:building', 'system:shipped']);
+    // Between its parts nobody is on it, so it waits in Planned until the next part starts (VAN-3136).
+    expect(events.map((e) => `${e.actor_kind}:${e.data.to}`)).toEqual(['system:building', 'system:planned', 'system:building', 'system:shipped']);
     const [card] = await get(t.ctx, p, ['PLAN-1']);
     if (!card || !('card' in card)) throw new Error('no card');
     expect(card.card.proof).toMatch(/^2 items \(1 done, 1 under way\); newest \d{4}-\d{2}-\d{2}$/);
@@ -196,8 +197,9 @@ describe('roadmap items work out their state from proof', () => {
     expect(await stateOf(s, 'PLAN-1')).toBe('building');
     expect((await link(t.ctx, p, 'PLAN-1', { rel: 'proof', target: `ticket:${ws.slug}/nojira#OPS-99` }, 'l2').catch((e: Error) => e))).toBeInstanceOf(Error);
     await t.ctx.db.query("delete from observed_items where source_id = 'src1'");
-    // Gone from what is open, but not read since the link: nothing says it closed yet.
-    expect(await reworkSource(t.ctx, wsId.org_id, 'src1')).toEqual([]);
+    // Gone from what is open, but not read since the link: nothing says it closed yet, and nothing holds it, so it waits in Planned (VAN-3136).
+    expect(await reworkSource(t.ctx, wsId.org_id, 'src1')).toEqual(['PLAN-1']);
+    expect(await stateOf(s, 'PLAN-1')).toBe('planned');
     await t.ctx.db.query("insert into source_runs (id, org_id, source_id, trigger, status, started_at, finished_at) values ('run1', $1, 'src1', 'push', 'ok', now(), now() + interval '1 second')", [wsId.org_id]);
     expect(await reworkSource(t.ctx, wsId.org_id, 'src1')).toEqual(['PLAN-1']);
     expect(await stateOf(s, 'PLAN-1')).toBe('shipped');

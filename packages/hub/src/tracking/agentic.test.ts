@@ -31,7 +31,9 @@ describe('the shipped base for agentic engineering', () => {
   test('draws triage through done, with the gates and proof moves the workflow needs', () => {
     expect(base.states.map((s) => `${s.id}:${s.class}`)).toEqual(['triage:not-started', 'shaping:not-started', 'ready:not-started', 'building:in-progress', 'verifying:in-progress', 'shipping:in-progress', 'releasing:in-progress', 'done:done', 'declined:parked', 'duplicate:parked']);
     const into = (to: string) => base.moves.filter((m) => m.to === to);
-    expect(into('ready').every((m) => m.approval && m.step === 'plan' && !m.people && m.self_approve === undefined)).toBe(true);
+    expect(into('ready').filter((m) => !(m.who ?? []).includes('proof')).every((m) => m.approval && m.step === 'plan' && !m.people && m.self_approve === undefined)).toBe(true);
+    // Building nobody is on goes back to Ready by proof (VAN-3136).
+    expect(into('ready').filter((m) => (m.who ?? []).includes('proof')).map((m) => `${m.from}:${m.label}`)).toEqual(['building:work stops']);
     // The check is a step its space sets, proof by default, and nobody asks for it with a line unticked (VAN-3135).
     expect(into('shipping').every((m) => m.step === 'check' && !m.independent && !m.people)).toBe(true);
     expect(into('verifying').every((m) => m.needs?.includes('ticked'))).toBe(true);

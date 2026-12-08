@@ -40,6 +40,30 @@ export interface UndoChange {
   readonly since?: string;
   /** Why it cannot be undone. */
   readonly cannot?: string;
+  /** The hub's earlier moves in the same write, taken back with this one. */
+  readonly also?: readonly number[];
+}
+
+type Row = { position: string; item_id: string; key: string; data: EventData; at: Date };
+
+/**
+ * The hub's moves in one write, folded into one move per item: from where
+ * the first left to where the last stood. A finish a last tick earned may
+ * take the hub more than one move, and it goes back as one.
+ */
+function foldHub(hub: readonly Row[]): (Row & { also: number[] })[] {
+  const groups = new Map<string, Row[]>();
+  for (const r of hub) {
+    const k = `${r.item_id} ${r.at.toISOString()}`;
+    groups.set(k, [...(groups.get(k) ?? []), r]);
+  }
+  return [...groups.values()].map((g) => {
+    const sorted = [...g].sort((a, b) => Number(a.position) - Number(b.position));
+    const first = sorted[0]!;
+    const last = sorted.at(-1)!;
+    const data = first.data.type === 'moved' && last.data.type === 'moved' ? { ...last.data, from: first.data.from } : last.data;
+    return { ...last, data, also: sorted.slice(0, -1).map((r) => Number(r.position)) };
+  });
 }
 
 /** The fields an event changes, so a later change to one of them shows. */
@@ -184,14 +208,16 @@ export async function undoPlan(ctx: AppContext, p: Principal, run: string, picke
   // The hub's moves in the same write as one of the run's changes: an event's time is its transaction's.
   const ticks = own.filter((r) => r.data.type === 'ticked');
   const hub = ticks.length
-    ? await ctx.db.query<{ position: string; item_id: string; key: string; data: EventData; at: Date }>(
+    ? await ctx.db.query<Row>(
         `select e.position, e.item_id, i.key, e.data, e.at from item_events e join items i on i.id = e.item_id
           where e.item_id = any($1::text[]) and e.at = any($2::timestamptz[]) and e.actor_kind = 'system' and e.type = 'moved' and not exists (select 1 from undone_events u where u.event_id = e.id)`,
         [[...new Set(ticks.map((r) => r.item_id))], ticks.map((r) => r.at)],
       )
     : [];
-  const rows = [...own, ...hub].sort((a, b) => Number(b.position) - Number(a.position));
-  const planned = new Set(rows.map((r) => Number(r.position)));
+  const planned = new Set([...own, ...hub].map((r) => Number(r.position)));
+  const folded = foldHub(hub);
+  const also = new Map(folded.map((r) => [Number(r.position), r.also]));
+  const rows = [...own, ...folded].sort((a, b) => Number(b.position) - Number(a.position));
   const more = Math.max(0, own.length - UNDO_MAX);
   const items = new Map<string, Item>();
   const logs = new Map<string, Awaited<ReturnType<typeof logOf>>>();
@@ -210,7 +236,7 @@ export async function undoPlan(ctx: AppContext, p: Principal, run: string, picke
     const it = items.get(r.item_id)!;
     const log = logs.get(r.item_id)!;
     const touched = fields(r.data);
-    const base = { position, key: r.key, what: what(r.data, keys) };
+    const base = { position, key: r.key, what: what(r.data, keys), ...(also.get(position)?.length ? { also: also.get(position)! } : {}) };
     const rev = reversal(r.data, replay(log.filter((e) => e.position < position), p.orgId) ?? it.now, it.found.kind.definition, it.now, `undoing run ${run}`);
     if (!rev) continue;
     if ('cannot' in rev) {
@@ -227,15 +253,22 @@ export async function undoPlan(ctx: AppContext, p: Principal, run: string, picke
       changes.push({ ...base, cannot: "you do not write its workspace; a person who does undoes it" });
       continue;
     }
+    let reverse: EventData = rev;
     if (rev.type === 'moved') {
-      const gate = checkMove(it.found.kind.definition, it.now, rev.to, it.found.caller, it.members, { note: `undoing run ${run}`, ground: await groundOf(ctx, it.now) });
-      if (!gate.ok) {
+      const def = it.found.kind.definition;
+      const opts = { note: `undoing run ${run}`, ground: await groundOf(ctx, it.now) };
+      const gate = checkMove(def, it.now, rev.to, it.found.caller, it.members, opts);
+      // A finish the hub made goes back by the reopen the lifecycle draws when it draws no way straight back; the hub then settles the item where its proof and its holders say.
+      const reopen = !gate.ok && also.has(position) && it.now.class === 'done' ? def.moves.find((m) => m.from === it.now.state && classOf(def, m.to) !== 'done' && checkMove(def, it.now, m.to, it.found.caller, it.members, opts).ok) : undefined;
+      if (!gate.ok && !reopen) {
         changes.push({ ...base, cannot: gate.why });
         continue;
       }
-      it.now = { ...it.now, state: rev.to, class: rev.class };
+      const back = reopen ? { ...rev, to: reopen.to, class: classOf(def, reopen.to)! } : rev;
+      reverse = back;
+      it.now = { ...it.now, state: back.to, class: back.class };
     }
-    changes.push({ ...base, reverse: rev, ...(since ? { since } : {}) });
+    changes.push({ ...base, reverse, ...(since ? { since } : {}) });
   }
   return { changes, items, more };
 }
@@ -271,7 +304,8 @@ export async function undoRun(ctx: AppContext, p: Principal, run: string, opts: 
     const it = [...plan.items.values()].find((i) => i.found.item.kindId === s.kindId)!;
     return namedBy(it.found.kind.definition, s, it.members);
   };
-  const ids = await ctx.db.query<{ position: string; id: string }>('select position, id from item_events where org_id = $1 and position = any($2::bigint[])', [p.orgId, chosen.map((c) => c.position)]);
+  const positions = chosen.flatMap((c) => [c.position, ...(c.also ?? [])]);
+  const ids = await ctx.db.query<{ position: string; id: string }>('select position, id from item_events where org_id = $1 and position = any($2::bigint[])', [p.orgId, positions]);
   const idAt = new Map(ids.map((r) => [Number(r.position), r.id]));
   return commit({ ctx, p, key }, undefined, async (tx) => {
     const events: Pending[] = chosen.map((c) => ({ id: byKey.get(c.key)!.found.item.id, data: c.reverse! }));
@@ -279,7 +313,7 @@ export async function undoRun(ctx: AppContext, p: Principal, run: string, opts: 
       const n = chosen.filter((c) => c.key === k).length;
       events.push({ id: byKey.get(k)!.found.item.id, data: { type: 'noted', text: `Undid ${n} change${n === 1 ? '' : 's'} run ${run} made here.`, from: `runs/${run}` } });
     }
-    for (const c of chosen) await tx.query('insert into undone_events (event_id, org_id, run, by_event, by_user) values ($1, $2, $3, $4, $5) on conflict do nothing', [idAt.get(c.position), p.orgId, run, undo, p.userId]);
+    for (const at of positions) await tx.query('insert into undone_events (event_id, org_id, run, by_event, by_user) values ($1, $2, $3, $4, $5) on conflict do nothing', [idAt.get(at), p.orgId, run, undo, p.userId]);
     return { events, line: lines.join('\n'), key: chosen[0]!.key, named: namedFor };
   });
 }

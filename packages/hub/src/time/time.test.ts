@@ -188,7 +188,8 @@ entries:
     const laptop = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
     const viaAgent: Principal = { ...ada.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run: 'run-1' };
     await put(t.ctx, ada.principal, { item: 'SW-2', delegate: true }, undefined);
-    await move(t.ctx, ada.principal, 'SW-2', { to: 'doing' }, undefined);
+    // The agent starts it, so its run claims it and no person holds it (VAN-3136).
+    await move(t.ctx, viaAgent, 'SW-2', { to: 'doing' }, undefined);
     await claim(t.ctx, viaAgent, 'SW-2', 20, undefined);
     const later = Date.now() + 2 * 3_600_000;
     const today = dayOf(later);

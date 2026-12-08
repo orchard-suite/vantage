@@ -58,10 +58,13 @@ export const itemHref = (slug: string, key: string): string => `/w/${encodeURICo
  * Whether an item's state is one it reaches only when its work shipped:
  * done, or entered by a move the hub makes on proof from work already
  * under way. Proof that only starts the work (a first commit moving a
- * planned item to building) ships nothing.
+ * planned item to building) ships nothing, and neither does proof that
+ * stops it (nobody holds it any more, VAN-3136).
  */
 export function shippedState(def: KindDef, state: string): boolean {
-  if (classOf(def, state) === 'done') return true;
+  const cls = classOf(def, state);
+  if (cls === 'done') return true;
+  if (cls === 'not-started') return false;
   return def.moves.some((m) => m.to === state && (m.who ?? []).length > 0 && (m.who ?? []).every((w) => w === 'proof') && classOf(def, m.from) !== 'not-started');
 }
 

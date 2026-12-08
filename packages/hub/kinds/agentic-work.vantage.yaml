@@ -50,6 +50,7 @@ views:
       - { from: shaping, to: declined, label: decline, who: [owner], needs: [note] }
       - { from: ready, to: shaping, label: reshape, who: [owner, author], needs: [note] }
       - { from: ready, to: building, label: start, who: [author] }
+      - { from: building, to: ready, label: work stops, who: [proof] }
       - { from: building, to: verifying, label: ask for a check, who: [holder], needs: [note, ticked] }
       - { from: building, to: shaping, label: reshape, who: [holder, owner], needs: [note] }
       - { from: verifying, to: shipping, label: pass, who: [author, owner], step: check, needs: [note] }

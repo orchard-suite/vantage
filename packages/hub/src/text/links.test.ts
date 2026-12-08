@@ -102,7 +102,7 @@ describe('keys link to their things', () => {
   test('a move and a write answer name each thing with its URL, once', async () => {
     const moved = await ada.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'SW-1', move: 'doing' }, { item: 'SW-1', link: { rel: 'waits-on', target: 'SW-2' } }] } });
     // A line starts with its item's key, as the bridge reads it, and names the item's title after its key and ends with its URL the first time.
-    expect(moved.split('\n')[0]).toBe(`SW-1 (Cache the price list) moved open → doing (start) ${url}`);
+    expect(moved.split('\n')[0]).toBe(`SW-1 (Cache the price list) moved open → doing (start); you hold it while you work it ${url}`);
     expect(moved.split('\n')[1]).toMatch(/^SW-1 waits-on \[SW-2 \([^)]+\)\]\(http:\/\/hub\.test\/w\/[^/]+\/work\/SW-2\)$/);
     expect(await ada.call('vantage_write', { writes: [{ address: 'SW', text: ITEM('Retire the old price feed', 'Once SW-1 is done.') }] })).toMatch(/^created SW-3: Retire the old price feed \(Open\) http:\/\/hub\.test\/w\/[^/]+\/work\/SW-3$/);
   });

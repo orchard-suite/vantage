@@ -2811,7 +2811,7 @@ the item that replaced it.
   before its approval is not stale), `SW#quiet` (open with no event for
   the kind's `stale_days`, for a kind that sets them), and
   `SW#blocked` (open, with a waits-on link to an item not done or
-  parked, a ticket not closed, or a catalog run not ended), `SW#released` (under way in a
+  parked, a ticket not closed, or a catalog run not ended), `SW#released` (open, in a
   state proof alone never moves on, nobody holds or claims it, and a
   release carries every commit that names it: shipped, and nobody
   closed it, VAN-3129), and `SW#orphan` (released, and nothing names
@@ -3360,9 +3360,11 @@ note you may change has Edit or retract under it.
 - When your turn ends, the plugin's Stop hook reads the commits this
   session landed on the default branch and the items they name. An item
   still under way with a Done when line open, past what the commits'
-  `Meets:` lines say, stops the turn once with those lines: tick what is
+  `Meets:` lines say, stops the turn with those lines: tick what is
   met with its evidence (run a `(live)` line's check yourself), finish the
-  item, or say in a note what is left and whose turn it is.
+  item, or say in a note what is left and whose turn it is. It names each
+  item once per session, and again only after a new commit for it lands
+  (VAN-3136).
 - History says how each claim ended: finished, released, exited, lost
   (its run stopped answering), lapsed (it ran past its end), or stopped
   (a person stopped the run). After a run ends unfinished, its item is
@@ -5116,8 +5118,15 @@ document.
   labels; set the dates on the parts.
 - Nobody types its status. The hub moves it from its proof: its parts
   (items that are `part-of` it) and the items or boxes it names with a
-  `proof` link. Building when any proof is under way, shipped when every
-  piece is done and every proof box is seen by a connector. A box is proof
+  `proof` link. Shipped when every piece is done and every proof box is
+  seen by a connector. Building means someone is on it (VAN-3136): a
+  person holds it, a run's claim on it is live, or every line of its Done
+  when is met and waits on its release. Landed work is progress, never a
+  start. Whoever moves an item into building holds it while they work it,
+  or, for an agent, its run claims it. When nobody is on it any more, the
+  hub moves it back to where its work starts (its `work stops` move) and
+  tells nobody: the run's end already told the owner. A part stands
+  started as long as it began, so its parent reads it as under way. A box is proof
   only when it is bound to something a connector reads. Proof moves an
   item forward, never back (VAN-3130): a commit that names a shipped item
   links as follow-up proof, its release links too, and the item stays
@@ -5131,8 +5140,9 @@ document.
   Only a key whose prefix is a kind the hub knows counts, so `SHA-256` is
   never an item; a known prefix with no item is a warning on the run. The
   hub links each commit to its item as proof, once, with the repository,
-  the hash, and when it landed. A mention puts an item under way, and a
-  parent whose part has one is under way too. A closing word says your
+  the hash, and when it landed. A mention is progress: it puts the item
+  under way only while someone holds it. A commit your session made
+  claims the item for your run (VAN-5035), so your own commit starts it. A closing word says your
   part is done: the hub moves the item to the state its report-done move
   leads to (`reported`), as your finish call does. A commit never ships
   an item by itself.
@@ -5189,7 +5199,7 @@ document.
   name: the git connector that reads the repository checks it on its next
   run (queued at once when the hub schedules it). A commit on the branch
   the connector reads is linked then, with the time the forge says it
-  landed, and counts like one that names it: under way, never shipped by itself.
+  landed, and counts like one that names it: progress, never shipped by itself.
   A commit the forge does not have, or has only on another branch, comes
   back as a note on the item saying why. A repository no git connector
   reads is refused at once: connect it first.

@@ -146,8 +146,10 @@ export async function turnOf(ctx: AppContext, t: TurnInput): Promise<Turn | unde
   const owner = t.owner ?? 'nobody: it has no owner';
   const plan = await planTurn(ctx, t, owner);
   if (plan) return plan;
-  if (item.class === 'in-progress' && work.length) return item.heldBack ? { whose: 'owner', text: `${owner}: held back from agents, with ${lineList(work)} open`, person: { as: 'owner' } } : { whose: 'agents', text: `the agents acting for ${owner}, to meet ${lineList(work)}` };
-  if (item.class === 'in-progress' && (await hasFact(ctx.dbRead, item.id, 'orphan'))) return { whose: 'orphan', text: `nobody: an orphan; a release carries every commit, and no line says what is left (${item.key}#criteria)` };
+  // Started work keeps its turn when nobody is on it and it went back to where it starts (VAN-3136).
+  const started = item.class === 'in-progress' || (item.class === 'not-started' && item.began !== null);
+  if (started && work.length) return item.heldBack ? { whose: 'owner', text: `${owner}: held back from agents, with ${lineList(work)} open`, person: { as: 'owner' } } : { whose: 'agents', text: `the agents acting for ${owner}, to meet ${lineList(work)}` };
+  if (started && (await hasFact(ctx.dbRead, item.id, 'orphan'))) return { whose: 'orphan', text: `nobody: an orphan; a release carries every commit, and no line says what is left (${item.key}#criteria)` };
   if (item.class === 'not-started' && item.delegate && !item.heldBack) return { whose: 'agents', text: `the agents it is delegated to, to start it` };
   const theirs = t.owner ? { person: { as: 'owner' as const } } : {};
   return { whose: 'owner', text: item.class === 'not-started' ? `${owner}, to start it or hand it to agents: nobody holds it and it is not delegated` : owner, ...theirs };

@@ -151,12 +151,14 @@ describe('the Work tab narrows and acts on many', () => {
     const sent = async (method: string, path: string, body: unknown, key: string) => t.app.request(path, { method, headers: { ...ada.headers, 'content-type': 'application/json', 'idempotency-key': key }, body: JSON.stringify(body) });
     for (const k of ['SW-1', 'SW-2', 'SW-3']) expect((await sent('PUT', '/api/v1/items', { item: k, owner: 'bob@example.com' }, `a-${k}`)).ok).toBe(true);
     for (const k of ['SW-1', 'SW-2']) expect((await sent('POST', `/api/v1/items/${k}/move`, { to: 'doing' }, `m-${k}`)).ok).toBe(true);
+    // Starting took each one; let go, they go back to Open (VAN-3136).
+    for (const k of ['SW-1', 'SW-2']) expect((await sent('POST', `/api/v1/items/${k}/release`, {}, `x-${k}`)).ok).toBe(true);
     // Finish is the holder's move: it lands on the one card ada holds and is refused on the others, each alone.
     const finished = [];
     for (const k of ['SW-1', 'SW-2', 'SW-3']) finished.push((await sent('POST', `/api/v1/items/${k}/move`, { to: 'done' }, `f-${k}`)).status);
     expect(finished).toEqual([409, 409, 200]);
     const types = await t.ctx.db.query<{ key: string; n: number }>("select i.key, count(*)::int as n from item_events e join items i on i.id = e.item_id where e.type in ('assigned', 'moved') group by i.key order by i.key");
-    expect(types).toEqual([{ key: 'SW-1', n: 2 }, { key: 'SW-2', n: 2 }, { key: 'SW-3', n: 3 }]);
+    expect(types).toEqual([{ key: 'SW-1', n: 3 }, { key: 'SW-2', n: 3 }, { key: 'SW-3', n: 3 }]);
     expect((await find(t.ctx, bob.principal, { owner: 'me' })).total).toBe(3);
   });
 });

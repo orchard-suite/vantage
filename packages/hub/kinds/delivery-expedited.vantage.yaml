@@ -14,7 +14,7 @@ views:
     direction: right
     states:
       - { id: planned, text: Planned, class: not-started }
-      - { id: building, text: Building, class: in-progress, description: Its commits show work under way }
+      - { id: building, text: Building, class: in-progress, description: 'Someone is on it now: a person holds it or a run claims it (VAN-3136)' }
       - { id: delivery, text: In delivery, class: in-progress, description: 'Its part is done, and it waits for its commits to reach production' }
       - id: shipped
         text: Shipped
@@ -26,6 +26,7 @@ views:
       - { id: dropped, text: Dropped, class: parked }
     moves:
       - { from: planned, to: building, label: work starts, who: [proof] }
+      - { from: building, to: planned, label: work stops, who: [proof] }
       - { from: planned, to: delivery, label: report done, who: [author], needs: [note] }
       - { from: building, to: delivery, label: report done, who: [author], needs: [note] }
       - { from: delivery, to: shipped, label: deployed, who: [proof] }

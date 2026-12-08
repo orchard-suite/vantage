@@ -3,12 +3,16 @@
  * moves to `proof` is moved by the hub, never by a person, when its proof
  * says so: its parts and the items it names as proof, by their state; the
  * boxes it names as proof, by whether a connector saw their real thing; and
- * the commits that name it (VAN-3026), which say work landed and so put it
- * under way, but never finish it alone; and the releases that carried those
+ * the commits that name it (VAN-3026), which say work landed but never
+ * start or finish it alone; and the releases that carried those
  * commits (VAN-3057), which ship an item reported done once they carry
  * every one; and the pipelines that passed release-damnit verify for a
  * commit named as a pipeline (VAN-3070), each a named piece of proof that
- * is done, as a finished part is. A kind that draws a delivery path (VAN-3059) is walked
+ * is done, as a finished part is. An item is under way only while someone
+ * holds it, a part of it is under way, or every line of its Done when is met
+ * and it waits on a release (VAN-3136); when none is true, the kind's `work
+ * stops` move takes it back to where its work starts, keeping its progress.
+ * A kind that draws a delivery path (VAN-3059) is walked
  * through its stages by the evidence they name instead (`delivery.ts`).
  * A move made from proof carries the time the newest proof landed, so work
  * proven late is placed when it happened.
@@ -39,10 +43,16 @@ import { proofPass } from './proof-check.ts';
 import type { EvidenceContext } from './evidence.ts';
 import { parseTicket, ticketState } from './tickets.ts';
 import { itemTransaction, lockItems } from './feed.ts';
+import { inService } from '../in-service.ts';
 
-/** Whether the hub moves items of this kind from their proof. */
+/** Whether the hub moves items of this kind on from their proof; a `work stops` move back to the start alone is no proof of work (VAN-3136). */
 export function isWorked(def: KindDef): boolean {
-  return def.moves.some((m) => (m.who ?? []).includes('proof'));
+  return def.moves.some((m) => (m.who ?? []).includes('proof') && classOf(def, m.to) !== 'not-started');
+}
+
+/** Whether someone is on an item now (VAN-3136): a person holds it, or a run's claim has not run out. */
+export function heldNow(s: Pick<ItemState, 'holders' | 'claim'>, now = Date.now()): boolean {
+  return s.holders.length > 0 || (!!s.claim && Date.parse(s.claim.until) > now);
 }
 
 /**
@@ -93,12 +103,11 @@ export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>): 
   const named = item.links.filter((l) => l.rel === 'proof');
   const itemIds = named.filter((l) => !l.target.includes('#') && !l.target.startsWith('ticket:') && !isCommitTarget(l.target) && !isReleaseTarget(l.target) && !isCarrierTarget(l.target) && !isVerifiedTarget(l.target)).map((l) => l.target);
   // Its parts, the items it names as proof, and the items that link toward it, as a milestone's are.
-  // A part not started whose own commits have landed is under way: a parent reads the work on its parts.
-  const rows = await db.query<{ key: string; class: ItemState['class']; state_since: Date; landed: Date | null; grade: Grade | null }>(
-    "select i.key, i.class, i.state_since, i.grade, (select max(substring(l.target from '@([^@]+)$'))::timestamptz from item_links l where l.item_id = i.id and l.rel = 'proof' and l.target like 'commit:%') as landed from items i where i.id in (select id from items where parent_id = $1 union select unnest($2::text[]) union select item_id from item_links where rel = 'toward' and target = $1) order by i.key",
+  const rows = await db.query<{ key: string; class: ItemState['class']; state_since: Date; grade: Grade | null }>(
+    'select i.key, i.class, i.state_since, i.grade from items i where i.id in (select id from items where parent_id = $1 union select unnest($2::text[]) union select item_id from item_links where rel = \'toward\' and target = $1) order by i.key',
     [item.id, itemIds],
   );
-  const items: { key: string; class: ItemState['class']; since: string; grade?: Grade | null }[] = rows.map((r) => (r.class === 'not-started' && r.landed ? { key: r.key, class: 'in-progress', since: iso(r.landed) } : { key: r.key, class: r.class, since: iso(r.state_since), grade: r.grade }));
+  const items: { key: string; class: ItemState['class']; since: string; grade?: Grade | null }[] = rows.map((r) => ({ key: r.key, class: r.class, since: iso(r.state_since), grade: r.grade }));
   // A ticket a connector reads (VAN-3027): under way while it is open or unreadable, not started before its first read, done once a read since the link no longer reports it.
   for (const l of named.filter((x) => x.target.startsWith('ticket:'))) {
     const t = await ticketState(db, item.id, 'proof', l.target);
@@ -129,25 +138,29 @@ export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>): 
 
 /**
  * The state the proof says an item is in, by class: done when every piece
- * of proof is done or seen, in progress when any is, not started when none
- * is. Parked parts do not count; a verified pipeline is a piece that is done
- * (VAN-3070). A commit puts an item under way and never
- * finishes it: with commits and nothing else, it is in progress, unless the
- * item waits only on proof, or is already done, and releases carry every one
- * of its commits (VAN-3057). No proof says nothing.
+ * of proof is done or seen. Short of that, it is under way only while it is
+ * held, a part or an item named as proof is under way, or it waits only on
+ * proof (`settled`), and otherwise not started (VAN-3136): landed commits,
+ * done parts, and seen boxes are progress, never a start. Parked parts do
+ * not count; a verified pipeline is a piece that is done (VAN-3070). A
+ * commit never finishes an item: with commits and nothing else, an item
+ * that waits only on proof, or is already done, is done once releases carry
+ * every one of its commits (VAN-3057). With no proof at all, only whether
+ * it is held speaks, and a settled item stays where it is.
  */
-export function provenClass(p: Proof, settled = false): ItemState['class'] | undefined {
+export function provenClass(p: Proof, settled = false, held = false): ItemState['class'] | undefined {
   const items = [...p.items.filter((i) => i.class !== 'parked'), ...p.verified.map((v) => ({ key: v.pipeline, class: 'done' as const, since: v.at }))];
   const boxes = p.boxes.filter((b) => b.seen !== 'unread');
+  const started = settled || held;
   if (!items.length && !boxes.length) {
-    if (!p.commits.length) return undefined;
+    if (!p.commits.length) return settled ? undefined : held ? 'in-progress' : 'not-started';
     const released = p.commits.every((c) => p.releases.some((r) => r.repository === c.repository && r.sha === c.sha));
-    return settled && released ? 'done' : 'in-progress';
+    if (settled) return released ? 'done' : 'in-progress';
+    return held ? 'in-progress' : 'not-started';
   }
   const done = items.every((i) => i.class === 'done') && boxes.every((b) => b.seen === true);
   if (done) return 'done';
-  if (p.commits.length || items.some((i) => i.class !== 'not-started') || boxes.some((b) => b.seen === true)) return 'in-progress';
-  return 'not-started';
+  return started || items.some((i) => i.class === 'in-progress') ? 'in-progress' : 'not-started';
 }
 
 /** The grade proof earns an item it makes done (VAN-3079): the weakest of its done items, and proven for everything a machine read. */
@@ -203,15 +216,30 @@ export async function rework(tx: Db, orgId: string, itemIds: Iterable<string>, t
   return [...new Set(moved)];
 }
 
+/** Whether a workspace mirrors a tracker now (VAN-3076): its tracker holds every item in it, and the hub moves none of them back (VAN-3136). */
+async function mirrorsLive(tx: Db, workspaceId: string, seen: Map<string, boolean>): Promise<boolean> {
+  const known = seen.get(workspaceId);
+  if (known !== undefined) return known;
+  const live = !!(await maybe(tx, 'select 1 as x from workspace_mirrors where workspace_id = $1 and live', [workspaceId]));
+  seen.set(workspaceId, live);
+  return live;
+}
+
 /** One pass of `rework` over these items; answers the ids of the ones it moved. */
 async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], told: Appended[], moved: string[]): Promise<string[]> {
   const changed: string[] = [];
+  const mirrors = new Map<string, boolean>();
   for (const id of new Set(itemIds)) {
     let s = await stateById(tx, id, true);
     if (!s) continue;
     const kind = await maybe<KindRow>(tx, 'select * from item_kinds where id = $1', [s.kindId]);
-    if (!kind || !isWorked(kind.definition)) continue;
+    if (!kind) continue;
     const def = kind.definition;
+    const worked = isWorked(def);
+    // A kind proof never moves on still finishes when its lines are met, and still stops when nobody is on it (VAN-3136); its tracker alone moves a mirrored one.
+    if (!worked && !mayStop(def, s) && !mayFinish(s)) continue;
+    const tracked = await mirrorsLive(tx, s.workspaceId, mirrors);
+    if (tracked && !worked) continue;
     const proof = await readProof(tx, s);
     // The people a move names are read once, and only when it moves.
     let members: Awaited<ReturnType<typeof membersOf>> | undefined;
@@ -223,12 +251,15 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
     // Proof and a met Done when take turns: proof starts it, every line met finishes it, and proof may then ship it (VAN-3128).
     for (let round = 0; round < 3; round++) {
       const at: ItemState = s;
-      const finish = await metFinish(tx, def, s, proof);
+      const met = await linesMet(tx, s);
+      const finish = metFinish(def, s, proof, met);
       if (finish) s = await hubMove(tx, orgId, def, s, finish.to, proof, told, await namer(), FINISHED);
       // Where proof checks built work, it passes the check too (VAN-3135).
-      const pass = await proofPass(tx, orgId, def, s, proof);
+      const pass = worked ? await proofPass(tx, orgId, def, s, proof) : undefined;
       if (pass) s = await hubMove(tx, orgId, def, s, pass.to, proof, told, await namer(), PASSED);
-      const steps = await stepsFor(tx, orgId, def, s, proof);
+      // Work whose every line is met and waits on its release is still under way, held or not.
+      const held = tracked || heldNow(s) || (met && s.class === 'in-progress');
+      const steps = worked ? await stepsFor(tx, orgId, def, s, proof, held) : stopSteps(def, s, held, proof);
       if (!steps.length) {
         const regrade = s === before ? gradeNow(def, s, proof) : undefined;
         if (regrade) {
@@ -273,19 +304,38 @@ async function hubMove(tx: Db, orgId: string, def: KindDef, s: ItemState, to: st
   return after;
 }
 
-/**
- * The finish the hub makes for an item in progress whose every Done when
- * line is met and whose every commit a release carries (VAN-3128); none for
- * an item with no Done when, or whose kind draws no finish from where it
- * stands.
- */
-async function metFinish(tx: Db, def: KindDef, s: ItemState, proof: Proof): Promise<ReturnType<typeof finishMove>> {
-  if (s.class !== 'in-progress' || !s.bodyId) return undefined;
-  if (!proof.commits.every((c) => proof.releases.some((r) => r.repository === c.repository && r.sha === c.sha))) return undefined;
-  const move = finishMove(def, s.state);
-  if (!move) return undefined;
+/** Whether every line of an item's Done when is met; false for an item with none. */
+async function linesMet(tx: Db, s: ItemState): Promise<boolean> {
+  if (!s.bodyId || !s.ticks.length) return false;
   const body = (await maybe<{ text: string }>(tx, 'select text from item_bodies where id = $1', [s.bodyId]))?.text ?? '';
-  return allMet(criteriaOf(body, s.ticks)) ? move : undefined;
+  return allMet(criteriaOf(body, s.ticks));
+}
+
+/** Whether a met Done when may finish an item: it is open, under way or not, and someone ticked a line of it. */
+const mayFinish = (s: Pick<ItemState, 'class' | 'ticks'>): boolean => (s.class === 'in-progress' || s.class === 'not-started') && s.ticks.length > 0;
+
+/** Whether a state of a kind draws a `work stops` move out, back to where its work starts (VAN-3136). */
+export const stopsIn = (def: KindDef, state: string): boolean => classOf(def, state) === 'in-progress' && def.moves.some((m) => m.from === state && (m.who ?? []).includes('proof') && classOf(def, m.to) === 'not-started');
+
+/** Whether an item stands where its kind draws a `work stops` move out. */
+const mayStop = (def: KindDef, s: Pick<ItemState, 'class' | 'state'>): boolean => s.class === 'in-progress' && stopsIn(def, s.state);
+
+/**
+ * The finish the hub makes for an open item whose every Done when line is
+ * met and whose every commit a release carries (VAN-3128), held or not
+ * (VAN-3136); none for an item with no Done when, or whose kind draws no
+ * finish from where it stands.
+ */
+function metFinish(def: KindDef, s: ItemState, proof: Proof, met: boolean): ReturnType<typeof finishMove> {
+  if (!met || !mayFinish(s)) return undefined;
+  if (!proof.commits.every((c) => proof.releases.some((r) => r.repository === c.repository && r.sha === c.sha))) return undefined;
+  return finishMove(def, s.state);
+}
+
+/** For a kind proof never moves on: back to where its work starts once nobody is on it, by the `work stops` move it draws (VAN-3136). */
+function stopSteps(def: KindDef, s: ItemState, held: boolean, proof: Proof): Step[] {
+  if (held || !mayStop(def, s) || waitsOnProof(def, s.state)) return [];
+  return provenPath(def, s.state, 'not-started').map((to) => ({ to, at: proof.at ?? '' }));
 }
 
 /**
@@ -319,23 +369,27 @@ export async function evidenceContext(db: Db, orgId: string, commits: readonly C
  * item out of done (VAN-3130): a later commit is linked as its proof, and
  * the item stays.
  */
-async function stepsFor(tx: Db, orgId: string, def: KindDef, s: ItemState, proof: Proof): Promise<Step[]> {
-  const steps = await proofSteps(tx, orgId, def, s, proof);
+async function stepsFor(tx: Db, orgId: string, def: KindDef, s: ItemState, proof: Proof, held: boolean): Promise<Step[]> {
+  const steps = await proofSteps(tx, orgId, def, s, proof, held);
   if (s.class !== 'done') return steps;
   const out = steps.findIndex((x) => classOf(def, x.to) !== 'done');
   return out < 0 ? steps : steps.slice(0, out);
 }
 
-async function proofSteps(tx: Db, orgId: string, def: KindDef, s: ItemState, proof: Proof): Promise<Step[]> {
+async function proofSteps(tx: Db, orgId: string, def: KindDef, s: ItemState, proof: Proof, held: boolean): Promise<Step[]> {
   const byCommits = proof.commits.length > 0 && !proof.items.some((i) => i.class !== 'parked') && !proof.boxes.some((b) => b.seen !== 'unread') && !proof.verified.length;
+  const path = (want: ItemState['class']): Step[] => provenPath(def, s.state, want).map((to) => ({ to, at: proof.at ?? '' }));
   if (hasDeliveryPath(def) && byCommits) {
     const ctx = await evidenceContext(tx, orgId, proof.commits);
-    if (classOf(def, s.state) === 'not-started') return provenPath(def, s.state, 'in-progress').map((to) => ({ to, at: proof.at ?? '' }));
-    if (!stillCarried(def, s.state, proof.commits, proof, ctx)) return provenPath(def, s.state, 'in-progress').map((to) => ({ to, at: proof.at ?? '' }));
-    return deliverySteps(def, s, proof.commits, proof, ctx);
+    // Commits start nothing: the walk begins once someone is on it (VAN-3136).
+    if (classOf(def, s.state) === 'not-started') return held ? path('in-progress') : [];
+    if (!stillCarried(def, s.state, proof.commits, proof, ctx)) return path('in-progress');
+    const walked = deliverySteps(def, s, proof.commits, proof, ctx);
+    if (walked.length || held || s.class !== 'in-progress' || waitsOnProof(def, s.state)) return walked;
+    return path('not-started');
   }
   const settled = waitsOnProof(def, s.state) || s.class === 'done';
-  const want = provenClass(proof, settled);
+  const want = provenClass(proof, settled, held);
   if (!want) return [];
   // Done by a person's move: proof only certifies it, moving it on to a done state; it never undoes their word.
   if (doneByPerson(def, s)) return want === 'done' ? provenPath(def, s.state, want, true).map((to) => ({ to, at: proof.at ?? '' })) : [];
@@ -389,6 +443,21 @@ export async function reworkDocument(ctx: AppContext, orgId: string, documentId:
 /** The nightly review's pass: every worked item in a workspace, worked out again from its proof. */
 export async function reworkWorkspace(ctx: AppContext, orgId: string, workspaceId: string): Promise<string[]> {
   return reworkAlone(ctx, orgId, async (tx) => (await tx.query<{ id: string }>("select i.id from items i where i.workspace_id = $1 and i.class <> 'parked'", [workspaceId])).map((r) => r.id));
+}
+
+/**
+ * Works out again, each in a transaction of its own, every item under way
+ * that nobody is on (VAN-3136). A worker of a new release runs it once the
+ * shipped kinds reach the kinds built on them, so an item a rule of an
+ * older release left under way goes back at once, not at the night's
+ * review. Answers how many items moved.
+ */
+export async function reworkUnheld(ctx: AppContext): Promise<number> {
+  const rows = await ctx.db.query<{ id: string; org_id: string }>(`select id, org_id from items where class = 'in-progress' and holders = '[]'::jsonb and (claim_until is null or claim_until <= now()) and ${inService('items.workspace_id')} and not exists (select 1 from workspace_mirrors m where m.workspace_id = items.workspace_id and m.live) order by org_id, key`);
+  let moved = 0;
+  for (const r of rows) moved += (await reworkAlone(ctx, r.org_id, async () => [r.id])).length;
+  ctx.log.info('tracking.unheld-reworked', { items: rows.length, moved });
+  return moved;
 }
 
 /** After a connector run: moves the worked items that name one of its tickets as proof. */

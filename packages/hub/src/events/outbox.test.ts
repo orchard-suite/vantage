@@ -46,11 +46,12 @@ describe('events on the broker', () => {
     const { t, ada, net, kept, sent } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
     await move(t.ctx, ada.principal, 'SW-1', { to: 'doing' }, 'm1');
-    expect((await kept()).map((r) => r.type)).toEqual(['vantage.item.created', 'vantage.item.moved']);
+    // A person who starts an item holds it while they work it (VAN-3136).
+    expect((await kept()).map((r) => r.type)).toEqual(['vantage.item.created', 'vantage.item.moved', 'vantage.item.held']);
     // Each commit queued one delivery for the organization, once.
     expect((await t.ctx.db.query<{ n: number }>("select count(*)::int as n from jobs where kind = 'broker' and state = 'queued'"))[0]!.n).toBe(1);
     const out = await deliverOutbox(t.ctx, ada.principal.orgId);
-    expect(out).toEqual({ sent: 2, failed: 0, next: null });
+    expect(out).toEqual({ sent: 3, failed: 0, next: null });
     expect(net.calls[0]!.url).toBe('https://events.example.com/in');
     expect(net.calls[0]!.headers['content-type']).toBe('application/cloudevents+json; charset=utf-8');
     expect(net.calls[0]!.headers['authorization']).toBe('Bearer tok-123');
@@ -60,7 +61,7 @@ describe('events on the broker', () => {
     expect(Object.keys(moved).filter((k) => !['specversion', 'id', 'source', 'type', 'subject', 'time', 'datacontenttype', 'data'].includes(k)).sort()).toEqual(['actor', 'authority', 'cause', 'effects']);
     // The event's id is the feed's own, so a receiver that also reads the change feed stores it once.
     const feed = await changes(t.ctx, ada.principal, { after: 0, limit: 10 });
-    expect(feed.changes.map((e) => e.type)).toEqual(['created', 'moved']);
+    expect(feed.changes.map((e) => e.type)).toEqual(['created', 'moved', 'held']);
     expect((await kept()).every((r) => r.delivered_at !== null)).toBe(true);
   });
 

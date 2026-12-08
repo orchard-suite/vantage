@@ -3,7 +3,7 @@ import { testApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { findItem } from './access.ts';
 import { get } from './read.ts';
-import { hold, move, put } from './write.ts';
+import { hold, move, put, release } from './write.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -33,13 +33,13 @@ async function seeded() {
 }
 
 describe('a commit names its item, and the hub links it as proof', () => {
-  test('a Work trailer links the commit once, with its repository, hash, and time, and puts a roadmap item under way', async () => {
+  test('a Work trailer links the commit once, with its repository, hash, and time, as progress that starts nothing (VAN-3136)', async () => {
     const { t, p, push } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache' }, 'r1');
     const first = commit('a', '2026-11-01T10:00:00Z', ['PLAN-1']);
     await push([first]);
     let plan = (await findItem(t.ctx, p, 'PLAN-1')).item;
-    expect(plan.state).toBe('building');
+    expect(plan.state).toBe('planned');
     expect(plan.links.filter((l) => l.rel === 'proof').map((l) => l.target)).toEqual([`commit:gitlab.example.com/acme/platform/shop@${sha('a')}@2026-11-01T10:00:00Z`]);
     const [card] = await get(t.ctx, p, ['PLAN-1']);
     if (!card || !('card' in card)) throw new Error('no card');
@@ -51,6 +51,15 @@ describe('a commit names its item, and the hub links it as proof', () => {
     expect(plan.links.filter((l) => l.rel === 'proof')).toHaveLength(2);
     const linked = await t.ctx.db.query<{ actor_kind: string }>("select e.actor_kind from item_events e join items i on i.id = e.item_id where i.key = 'PLAN-1' and e.type = 'linked'");
     expect(linked.map((e) => e.actor_kind)).toEqual(['system', 'system']);
+
+    // Someone on it puts it under way; when they let go it goes back to where it starts, keeping its commits.
+    await hold(t.ctx, p, 'PLAN-1', 'me', 'h1');
+    expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('building');
+    await release(t.ctx, p, 'PLAN-1', 'me', 'x1');
+    plan = (await findItem(t.ctx, p, 'PLAN-1')).item;
+    expect(plan.state).toBe('planned');
+    expect(plan.began).not.toBeNull();
+    expect(plan.links.filter((l) => l.rel === 'proof')).toHaveLength(2);
     await t.ctx.db.close();
   });
 
@@ -63,16 +72,17 @@ describe('a commit names its item, and the hub links it as proof', () => {
     await t.ctx.db.close();
   });
 
-  test('a parent reads its parts: a part with a commit puts it under way, and commits never hold back a finished roadmap item', async () => {
+  test('a parent reads its parts: a part someone works puts it under way, a commit alone does not, and commits never hold back a finished roadmap item', async () => {
     const { t, p, push } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache' }, 'r1');
     await put(t.ctx, p, { kind: 'SW', title: 'Cache the price list', parent: 'PLAN-1' }, 'w1');
     await push([commit('d', '2026-11-04T10:00:00Z', ['SW-1'])]);
     expect((await findItem(t.ctx, p, 'SW-1')).item.state).toBe('open');
-    expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('building');
+    expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('planned');
 
     await move(t.ctx, p, 'SW-1', { to: 'doing' }, 'm1');
-    await hold(t.ctx, p, 'SW-1', 'me', 'h1');
+    expect((await findItem(t.ctx, p, 'SW-1')).item.holders).toHaveLength(1);
+    expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('building');
     await move(t.ctx, p, 'SW-1', { to: 'done' }, 'm2');
     expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('shipped');
     await t.ctx.db.close();

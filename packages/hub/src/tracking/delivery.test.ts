@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { testApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { findItem } from './access.ts';
-import { move, put } from './write.ts';
+import { hold, move, put } from './write.ts';
 import { runAction } from '../mcp/item-tools.ts';
 import { reworkWorkspace } from './worked.ts';
 
@@ -96,6 +96,9 @@ describe('a gated path stops at its gate, and a send back is undone by new evide
     const bea = await t.bearer('bea');
     await put(t.ctx, me.principal, { kind: 'CHK', title: 'Checkout takes a gift card' }, 'r1');
     await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['CHK-1'])]);
+    // A commit alone starts nothing; the person on it does (VAN-3136).
+    expect((await findItem(t.ctx, me.principal, 'CHK-1')).item.state).toBe('planned');
+    await hold(t.ctx, me.principal, 'CHK-1', 'me', 'h1');
     expect((await findItem(t.ctx, me.principal, 'CHK-1')).item.state).toBe('building');
     await move(t.ctx, me.principal, 'CHK-1', { to: 'delivery', note: 'gift cards work' }, 'm1');
     expect((await findItem(t.ctx, me.principal, 'CHK-1')).item.submitted?.userId).toBe(me.principal.userId);
