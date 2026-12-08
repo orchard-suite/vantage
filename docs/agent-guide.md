@@ -2766,6 +2766,9 @@ A line about something a person sees is proved by a picture of it
 - Attach it and tick the line in one call, attach first:
   `{"actions": [{"item": "SW-12", "attach": {"file": "/abs/path/board.png"}}, {"item": "SW-12", "tick": {"criterion": 2, "picture": "board.png"}}]}`.
   The tick names the newest image of that name on the item, or its id.
+  A picture that met a line is of the finished work: the item's `#files`
+  lists it as `picture: after, proves line 2`, and that line's words say
+  what it shows.
 - A picture shows only test or demo data: never a real person's name,
   address, account, or secret.
 - Say what the picture shows, with `shot` in the attach: the screen it
@@ -2776,6 +2779,10 @@ A line about something a person sees is proved by a picture of it
   shop)`), and the item's showcase tells the change with it
   (guide#showcases). Over HTTP they are the `screen`, `when`, and
   `data` query parameters of the upload.
+- Only these two are pictures to a showcase: an image attached with a
+  `shot`, and an image a tick names. Any other image may be a mockup or
+  a report of a fault: its line says no `picture:`, it earns a loose
+  item no page, and no page uses it.
 - The item's page shows the picture beside its line, and the Desk's
   shipped work lists each line with its evidence.
 ### Discarding an item
