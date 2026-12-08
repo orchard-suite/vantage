@@ -69,6 +69,17 @@ function textWithMark(page: Page, name: string): Promise<string[]> {
   }, name);
 }
 
+/** The words styled with a mark, once the box has styled them as expected or a moment has passed: the source collapses after the draft is written. */
+async function marksSettle(page: Page, name: string, expected: readonly string[]): Promise<string[]> {
+  const deadline = Date.now() + 2_000;
+  let text = await textWithMark(page, name);
+  while (JSON.stringify(text) !== JSON.stringify(expected) && Date.now() < deadline) {
+    await page.waitForTimeout(50);
+    text = await textWithMark(page, name);
+  }
+  return text;
+}
+
 const docText = (page: Page): Promise<string> => page.evaluate(() => (document.querySelector('.tiptap') as unknown as { editor: { state: { doc: { textContent: string } } } }).editor.state.doc.textContent);
 const caret = (page: Page): Promise<number> => page.evaluate(() => (document.querySelector('.tiptap') as unknown as { editor: { state: { selection: { from: number } } } }).editor.state.selection.from);
 
@@ -133,7 +144,7 @@ describe('Markdown markers around styled text', () => {
         else await play(page, c.keys);
         await page.keyboard.press('End');
         await draftBecomes(page, c.expected);
-        for (const name of ['bold', 'italic', 'code'] as const) expect({ case: c.name, mark: name, text: await textWithMark(page, name) }).toEqual({ case: c.name, mark: name, text: c.marks[name] ?? [] });
+        for (const name of ['bold', 'italic', 'code'] as const) expect({ case: c.name, mark: name, text: await marksSettle(page, name, c.marks[name] ?? []) }).toEqual({ case: c.name, mark: name, text: c.marks[name] ?? [] });
         await page.context().close();
       }
     },
