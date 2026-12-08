@@ -1,11 +1,11 @@
 /**
  * Every open item has a next turn (VAN-3129): whose move it is now, worked
  * out from what the item already holds, never stored. In order: the
- * person its state waits on for an answer, and the person an approval out
+ * person an open question on it asks (VAN-3137), and the person an approval out
  * of its state waits on, even while someone holds it; whoever holds or
  * claims it; the job
  * its state waits on (VAN-3134); the items it
- * waits on; the catalog runs it waits on, with who decides each (ORC-1019); the person an open `(person)` line names; a plan
+ * waits on; the catalog runs it waits on, with who decides each (ORC-1019); a plan
  * that waits on its approval, by whoever the space's plan step names
  * (VAN-3135), saying so when no agent may approve it alone; for work under way
  * with a line a commit or a check meets, the agents acting for its owner
@@ -15,7 +15,7 @@
  * here alone, so they never disagree on whose turn it is (VANR-398).
  */
 import type { AppContext } from '../context.ts';
-import { lineHow, type Criterion } from './criteria.ts';
+import type { Criterion } from './criteria.ts';
 import { hasFact } from './facts.ts';
 import type { KindDef } from './kinds.ts';
 import type { ItemState } from './state.ts';
@@ -23,6 +23,7 @@ import { runsWaitedOn, runText } from '../catalog/runs.ts';
 import { JOB_WORDS } from '../jobs/triage.ts';
 import { levelOf, stepsIn } from './steps.ts';
 import { anyCovering } from './standing.ts';
+import { ownerKey, ownerLabels } from './owner.ts';
 
 /** What the turn is read from: the item, its kind, and what its card already says of it. */
 export interface TurnInput {
@@ -43,31 +44,26 @@ async function waitingOn(ctx: AppContext, item: ItemState): Promise<string[]> {
   return rows.map((r) => r.key);
 }
 
-/** Who answers the question its state waits on: the roles that move it on, as people where the card names them. */
-function answerer(t: TurnInput): string {
-  const roles = new Set(t.def.moves.filter((m) => m.from === t.item.state).flatMap((m) => m.who ?? []));
-  const named = [...(roles.has('asker') && t.asker ? [t.asker] : []), ...(roles.has('owner') && t.owner ? [t.owner] : [])];
-  return named.length ? [...new Set(named)].join(' or ') : `whoever may move it on from ${t.item.state}`;
+/** Whom its open questions ask, by name (VAN-3137). */
+async function answerer(ctx: AppContext, item: ItemState): Promise<string> {
+  const to = item.questions.flatMap((q) => q.to);
+  const labels = await ownerLabels(ctx.dbRead, to);
+  const names = [...new Set(to.map((o) => labels.get(ownerKey(o)) ?? 'its person'))];
+  return names.length ? names.join(' or ') : 'its person';
 }
 
 const lineList = (lines: readonly Criterion[]): string => lines.map((c) => `#${c.n}`).join(', ');
 
-/** The person a `(person)` line names, when it names one. */
-const namedIn = (c: Criterion): string | undefined => {
-  const how = lineHow(c.text);
-  return how.how === 'person' ? how.who : undefined;
-};
-
 /**
  * Whose the turn is, as a kind: its holder; a person, to answer its
- * question or tick a `(person)` line; the items it waits on; the agents
+ * question or to approve; the items it waits on; the agents
  * acting for its owner; its owner, to start it, delegate it, or because
  * it is held back from agents; or nobody, for an orphan.
  */
 export type Whose = 'holder' | 'person' | 'waits' | 'agents' | 'owner' | 'orphan';
 
-/** Which person a person's turn is: its owner, whoever answers its question, whoever approves it, or those its `(person)` lines name (null for a line that names nobody, which is its owner's). */
-export type TurnPerson = { readonly as: 'owner' | 'answerer' | 'approver' } | { readonly as: 'lines'; readonly named: readonly (string | null)[] };
+/** Which person a person's turn is: its owner, whoever answers its question, or whoever approves it. A line of its Done when is never a person's (VAN-3138). */
+export type TurnPerson = { readonly as: 'owner' | 'answerer' | 'approver' };
 
 /** An item's next turn: whose it is, in one line, the open items it waits on when those hold it, and which person when it is a person's. */
 export interface Turn {
@@ -89,7 +85,6 @@ export interface TurnReader {
 export function turnIsReaders(turn: Turn | undefined, reader: TurnReader): boolean {
   const person = turn?.person;
   if (!person) return false;
-  if (person.as === 'lines') return person.named.some((n) => (n === null ? reader.owns : n === reader.email?.toLowerCase()));
   return { owner: reader.owns, answerer: reader.answers, approver: reader.approves }[person.as];
 }
 
@@ -119,11 +114,11 @@ async function planTurn(ctx: AppContext, t: TurnInput, owner: string): Promise<T
   return { whose: 'owner', text: `${owner}, or their agent in a session they start, to approve its plan: no standing delegation lets an agent approve it alone`, person: { as: 'owner' } };
 }
 
-/** The item's next turn; none for an item done, or parked other than on a question. */
+/** The item's next turn; none for an item done, or parked with no question open. */
 export async function turnOf(ctx: AppContext, t: TurnInput): Promise<Turn | undefined> {
   const { item } = t;
-  // A question parks an item and waits on a person, even while its worker still holds it.
-  if (item.class !== 'done' && t.def.states.find((st) => st.id === item.state)?.waits) return { whose: 'person', text: `${answerer(t)}, to answer its question`, person: { as: 'answerer' } };
+  // An open question waits on the person it asks, in any state, even while its worker still holds it (VAN-3137).
+  if (item.class !== 'done' && item.questions.length) return { whose: 'person', text: `${await answerer(ctx, item)}, to answer its question`, person: { as: 'answerer' } };
   if (item.class === 'done' || item.class === 'parked') return undefined;
   // Work handed in for approval waits on the approver the same way.
   const approvals = approvalsOut(t);
@@ -136,13 +131,7 @@ export async function turnOf(ctx: AppContext, t: TurnInput): Promise<Turn | unde
   if (waits.length) return { whose: 'waits', text: `the items it waits on: ${waits.join(', ')}`, waits };
   const runs = await runsWaitedOn(ctx.dbRead, item.orgId, item.links);
   if (runs.length) return { whose: 'waits', text: `the catalog runs it waits on: ${runs.map(runText).join('; ')}`, waits: runs.map((r) => r.target) };
-  const open = (t.criteria ?? []).filter((c) => !c.tick);
-  const person = open.filter((c) => lineHow(c.text).how === 'person');
-  const work = open.filter((c) => lineHow(c.text).how !== 'person');
-  if (person.length) {
-    const who = [...new Set(person.map((c) => namedIn(c) ?? t.owner ?? 'its owner'))];
-    return { whose: 'person', text: `${who.join(', ')}, to tick ${lineList(person)}`, person: { as: 'lines', named: person.map((c) => namedIn(c) ?? null) } };
-  }
+  const work = (t.criteria ?? []).filter((c) => !c.tick);
   const owner = t.owner ?? 'nobody: it has no owner';
   const plan = await planTurn(ctx, t, owner);
   if (plan) return plan;

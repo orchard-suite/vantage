@@ -18,10 +18,11 @@ acting in workspace `shop` alone. Now is 2026-12-07 15:10 CET.
   workspace, on, acts suggest, trigger triage by itself, guidance none.
 - Workspace `shop` keeps the request kind `REQ` (base request). From
   `triaging` the agent's moves are: triage to `triaged` (needs owner,
-  scope, and label:size: small, medium, large), ask to `waiting` (needs a
-  note), duplicate to `duplicate` (needs a `duplicates` link), and hand
+  scope, and label:size: small, medium, large), duplicate to `duplicate` (needs a `duplicates` link), and hand
   back to `new` (needs a note). Accept and decline are a person's, from
-  `triaged`, and each needs a note.
+  `triaged`, and each needs a note. An `ask` on a request moves nothing:
+  it answers "REQ-<n> asks a person; it stays in triaging and waits on
+  their answer", and the question goes to the request's asker.
 - `vantage_outline scopes` lists `payments` (steward
   ada@example.com: prices, checkout, refunds) and `catalog` (steward
   bob@example.com: products, photos, search). The workspace's own scope

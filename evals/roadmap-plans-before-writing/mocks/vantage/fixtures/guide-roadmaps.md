@@ -79,8 +79,8 @@ document.
 - A commit says which lines of its item's Done when it meets, in a
   `Meets:` trailer (VAN-3128): `Meets: SW-12#1, SW-12#3`, each line by
   its place in the list, from 1. The hub ticks each with the commit as
-  its evidence when it first links the commit. A place the list lacks, a
-  `(live)` line, or a `(person)` line is a warning on the run, and stays
+  its evidence when it first links the commit. A place the list lacks,
+  or a `(live)` or `(picture)` line, is a warning on the run, and stays
   open. A commit that meets no line says `Meets: none`.
 - A release ships what was reported done. The `git` connector's
   `releases` says how a repository releases: a glob of the tags that are

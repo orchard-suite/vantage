@@ -75,7 +75,7 @@ describe('a suggestion for a decision', () => {
     const s = await seeded();
     await s.call('PUT', '/items', { kind: 'REQ', title: 'A price feed for the shop' });
     const refused = async (body: unknown) => ((await s.call('POST', '/items/REQ-1/suggest', body)).body['error'] as string) ?? '';
-    expect(await refused({ move: 'ship' })).toContain('has no move ship from new; from there: ask, duplicate, decline, accept');
+    expect(await refused({ move: 'ship' })).toContain('has no move ship from new; from there: duplicate, decline, accept');
     // With no triage agent in the space, there is no triage to suggest (VAN-3134).
     expect(await refused({ move: 'triage' })).toContain('has no move triage from new');
     expect(await refused({ move: 'accept', values: { 'label:size': 'small' }, why: { 'label:size': 'small' } })).toContain('label:size is not one of them');

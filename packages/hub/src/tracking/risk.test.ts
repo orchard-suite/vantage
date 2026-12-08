@@ -8,7 +8,7 @@ import type { Principal } from '../auth/principal.ts';
 import { findItem } from './access.ts';
 import { get } from './read.ts';
 import { link, move, put } from './write.ts';
-import { ask } from './work.ts';
+import { ask } from './questions.ts';
 import { grantStanding, revokeStanding } from './standing-write.ts';
 import { openRisks, untriagedRequests } from './risk.ts';
 import { outline } from '../text/outline.ts';
@@ -86,7 +86,7 @@ describe('risks', () => {
     await put(t.ctx, a, { item: 'REQ-3', owner: 'me', scope: 'payments', labels: { size: 'small' } }, 'q3');
     await move(t.ctx, a, 'REQ-3', { to: 'accepted', note: 'It fits.' }, 'q4');
     await ask(t.ctx, a, 'REQ-2', 'Which orders?', 'q5');
-    expect((await untriagedRequests(t.ctx, a, 'payments')).rows.map((r) => [r.key, r.state])).toEqual([['REQ-1', 'new'], ['REQ-2', 'waiting']]);
+    expect((await untriagedRequests(t.ctx, a, 'payments')).rows.map((r) => [r.key, r.state])).toEqual([['REQ-1', 'new'], ['REQ-2', 'new']]);
   });
 });
 

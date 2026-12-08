@@ -11,7 +11,7 @@
  */
 import type { AppContext } from '../context.ts';
 import { maybe, type Db } from '../db/db.ts';
-import { criteriaOf, lineHow } from './criteria.ts';
+import { criteriaOf } from './criteria.ts';
 import { itemTransaction, lockItems } from './feed.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { classOf, type KindRow } from './kinds.ts';
@@ -31,7 +31,7 @@ export interface Judged {
 export function lacking(body: string, ticks: Parameters<typeof criteriaOf>[1]): string[] | undefined {
   const list = criteriaOf(body, ticks);
   if (!list.length) return undefined;
-  return list.filter((c) => !c.tick && lineHow(c.text).how !== 'person').map((c) => `${c.n}. ${c.text}`);
+  return list.filter((c) => !c.tick).map((c) => `${c.n}. ${c.text}`);
 }
 
 /** The note an item sent back from the check carries: the lines that lack evidence, or that it has none. */

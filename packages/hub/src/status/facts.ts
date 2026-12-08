@@ -15,6 +15,7 @@ import { proofText } from '../tracking/read.ts';
 import { rollupOf, rollupText } from '../tracking/milestone.ts';
 import { exposureOf } from '../tracking/risk.ts';
 import { linkText } from '../tracking/links.ts';
+import { ASKED } from '../tracking/facts.ts';
 import { clip } from '../tracking/notices.ts';
 import { forecastOf } from '../forecast/plan.ts';
 import { NOT_WORK } from '../forecast/not-work.ts';
@@ -127,9 +128,9 @@ export async function fillFacts(ctx: AppContext, orgId: string, scope: string, s
   }
 
   const asks = await db.query<Row & { question: string | null; root: string }>(
-    `select i.id, i.key, i.title, i.kind_id, i.labels, null::timestamptz as at, ${ROOT} as root, (select e.data ->> 'note' from item_events e where e.item_id = i.id and e.type = 'moved' and e.data ? 'question' order by e.position desc limit 1) as question
+    `select i.id, i.key, i.title, i.kind_id, i.labels, null::timestamptz as at, ${ROOT} as root, i.questions -> -1 ->> 'text' as question
        from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and ${IN_SCOPE}
-        and ((i.class = 'not-started' and ${ROOT} = 'proposal') or exists (select 1 from jsonb_array_elements(k.definition -> 'states') st where st ->> 'id' = i.state and coalesce((st ->> 'waits')::boolean, false)))
+        and ((i.class = 'not-started' and ${ROOT} = 'proposal') or ${ASKED})
       order by i.key`,
     [orgId, scope],
   );

@@ -48,6 +48,8 @@ import { clockOf } from '../day.ts';
 import { claimHolds, freesText, holderLabel, holderText, releaseHow } from './liveness.ts';
 import { withFreed } from './freed.ts';
 import { itemTransaction } from './feed.ts';
+import { refusePersonLines } from './criteria.ts';
+import { editBody } from './body.ts';
 
 /** What a write answers: one line, and the item as it stands after. */
 export interface WriteAnswer {
@@ -268,6 +270,7 @@ export async function put(ctx: AppContext, p: Principal, input: PutInput, key: s
   const def = kind.definition;
   if (input.body !== undefined && def.owner) throw badRequest(`${kind.prefix} items are kept by ${def.owner}; the hub holds no body for them, only their state`);
   if (input.edits) throw badRequest('a new item has no body to edit; send its body');
+  if (input.body !== undefined) refusePersonLines(`a new ${kind.prefix} item`, '', input.body);
   const labels = Object.fromEntries(Object.entries(checkLabels(def, input.labels ?? {})).filter((e): e is [string, LabelValue] => e[1] !== null));
   goalLabels(def, `a new ${kind.prefix} item`, labels);
   checkDates(def, labels);
@@ -335,6 +338,7 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
     if (input.body !== undefined || input.edits) {
       const current = (s.bodyId ? (await maybe<{ text: string }>(tx, 'select text from item_bodies where id = $1', [s.bodyId]))?.text : undefined) ?? '';
       const next = input.edits ? editBody(s.key, current, input.edits) : input.body!;
+      refusePersonLines(s.key, current, next);
       if (current !== next) set.bodyId = await saveBody(tx, s.id, next);
     }
     const events: Pending[] = [];
@@ -402,18 +406,6 @@ function mergeLabels(before: Readonly<Record<string, LabelValue>>, change: Reado
 /** The events a placement makes: a rank for each unranked item shown before it, then the item's own. */
 export function placedEvents(id: string, p: Placement): { id: string; data: EventData }[] {
   return [...p.peers.map((x) => ({ id: x.id, data: { type: 'placed' as const, rank: x.rank } })), { id, data: { type: 'placed', rank: p.rank } }];
-}
-
-/** Applies body edits in order; each old string must stand in the body exactly once, which is the guard that needs no version. */
-export function editBody(key: string, text: string, edits: readonly { readonly old: string; readonly new: string }[]): string {
-  let out = text;
-  for (const [i, e] of edits.entries()) {
-    const at = out.indexOf(e.old);
-    if (at < 0) throw badRequest(`edit ${i + 1} to ${key}'s body: the old text is not in it; read ${key} and send text as it stands`);
-    if (out.indexOf(e.old, at + 1) >= 0) throw badRequest(`edit ${i + 1} to ${key}'s body: the old text stands more than once; send more of the text around it`);
-    out = out.slice(0, at) + e.new + out.slice(at + e.old.length);
-  }
-  return out;
 }
 
 export async function saveBody(tx: Db, itemId: string, text: string): Promise<string> {

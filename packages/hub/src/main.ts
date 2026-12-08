@@ -20,6 +20,7 @@ import { refreshBindSources } from './documents/save.ts';
 import { relayKinds } from './tracking/register.ts';
 import { backfillGrades, backfillLines } from './tracking/store.ts';
 import { backfillShares } from './tracking/goal-shares.ts';
+import { retirePersonLines } from './tracking/person-lines.ts';
 import { backfillCitations } from './decisions/citations.ts';
 import { backfillParts } from './identity/backfill.ts';
 import { createRenderPool } from './render/pool.ts';
@@ -92,8 +93,9 @@ async function migrateHub(ctx: AppContext, config: Config, log: Logger): Promise
   const graded = await backfillGrades(ctx.db);
   const counted = await backfillLines(ctx.db);
   const shared = await backfillShares(ctx.db);
+  const retired = await retirePersonLines(ctx.db);
   await syncBroker(ctx.db, config);
-  process.stdout.write(`applied ${out.applied.length}, skipped ${out.skipped}, refreshed sources of ${refreshed} documents, indexed citations of ${cited.documents} documents and ${cited.records} records, named the parts of ${named} documents, laid ${relaid} kinds over their bases again, graded ${graded} done items, counted the open lines of ${counted} items, gave ${shared} goal links their child's weight as a share\n`);
+  process.stdout.write(`applied ${out.applied.length}, skipped ${out.skipped}, refreshed sources of ${refreshed} documents, indexed citations of ${cited.documents} documents and ${cited.records} records, named the parts of ${named} documents, laid ${relaid} kinds over their bases again, graded ${graded} done items, counted the open lines of ${counted} items, gave ${shared} goal links their child's weight as a share, asked ${retired} person lines as questions\n`);
   return out;
 }
 

@@ -4,7 +4,8 @@ import { testApp } from '../testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { createAgent } from '../auth/agents.ts';
 import { move, put } from './write.ts';
-import { ask, claim } from './work.ts';
+import { claim } from './work.ts';
+import { ask } from './questions.ts';
 import { leftOf } from './left.ts';
 
 const KINDS = [

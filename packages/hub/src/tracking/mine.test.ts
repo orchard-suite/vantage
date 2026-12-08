@@ -9,6 +9,7 @@ import { parseAddress } from '../text/address.ts';
 import { addDays } from './due.ts';
 import { hold, link, move, put, watch } from './write.ts';
 import { claim } from './work.ts';
+import { ask } from './questions.ts';
 import { mine } from './mine.ts';
 import { find } from './read.ts';
 import { stateById, statesByIds } from './store.ts';
@@ -48,7 +49,7 @@ describe('my work', () => {
     // SW-4 waits on ada, its owner, for an answer.
     await hold(t.ctx, bob.principal, 'SW-4', 'me', 'h4');
     await move(t.ctx, bob.principal, 'SW-4', { to: 'doing' }, 'm4');
-    await move(t.ctx, bob.principal, 'SW-4', { to: 'waiting', note: 'Which cache?' }, 'q4');
+    await ask(t.ctx, bob.principal, 'SW-4', 'Which cache?', 'q4');
     await watch(t.ctx, ada.principal, 'SW-5', true, 'w5');
     const laptop = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
     const agent: Principal = { ...ada.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run: 'run-1' };
@@ -56,7 +57,8 @@ describe('my work', () => {
     await claim(t.ctx, agent, 'SW-1', 20, 'c1');
 
     const a = await mine(t.ctx, ada.principal);
-    expect(keys(a.owned)).toEqual(['SW-1', 'SW-2']);
+    // SW-4 asks ada and stays in doing, so it is hers in both lists.
+    expect(keys(a.owned)).toEqual(['SW-1', 'SW-2', 'SW-4']);
     expect(keys(a.running)).toEqual(['SW-1']);
     expect(a.running.rows[0]!.run).toContain('claude-code on laptop-1 for ada@example.com');
     expect(keys(a.waiting)).toEqual(['SW-4']);
@@ -72,7 +74,7 @@ describe('my work', () => {
     // An agent reads the same as text, and over HTTP as list=mine.
     const text = await outline(t.ctx, ada.principal, parseAddress('@me'));
     expect(text).toContain('Waits on you: reviews, questions, and moves a role of yours makes (1):');
-    expect(text).toContain('SW-4  waiting  Bob asks me');
+    expect(text).toContain('SW-4  doing  Bob asks me');
     expect(text).toContain('waits for you to answer its question');
     const r = await t.json('/api/v1/items?list=mine', { headers: bob.headers });
     expect((r.body['waiting'] as { rows: { key: string }[] }).rows.map((x) => x.key)).toEqual(['SW-3']);
@@ -83,7 +85,9 @@ describe('my work', () => {
     const row = page.view.desk.rows.find((r) => r.id === 'item:SW-4');
     expect(row?.lane).toBe('answer');
     expect(JSON.stringify(row)).toContain('Bob asks me');
-    expect(JSON.stringify((await pageModel(t, '/?tab=answer&open=item:SW-4', ada.headers, 'desk')).view.stage)).toContain('waits on your answer');
+    const stage = JSON.stringify((await pageModel(t, '/?tab=answer&open=item:SW-4', ada.headers, 'desk')).view.stage);
+    expect(stage).toContain('<p>Which cache?</p>');
+    expect(stage).toContain('/api/v1/items/SW-4/answer');
     expect(page.place).toEqual({ kind: 'home' });
     expect(page.view.tab).toBe('answer');
   });

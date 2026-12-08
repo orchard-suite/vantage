@@ -36,8 +36,9 @@ export function itemSuite(input: ItemEventInput, after: Pick<ItemState, 'key'>):
 
 /**
  * What a runtime needs to hear of its run (VAN-3065): the run an event is
- * about, a note's addressee, and a person's act on a run that ended asking
- * for them. The runtime reads the item again for the rest.
+ * about, a note's addressee, a person's act on a run that ended asking
+ * for them, and a question asked or answered (VAN-3137). The runtime reads
+ * the item again for the rest.
  */
 function runFields(d: EventData): Record<string, unknown> {
   switch (d.type) {
@@ -51,6 +52,10 @@ function runFields(d: EventData): Record<string, unknown> {
       return { run: d.run, outcome: d.outcome, ...(d.retry !== undefined ? { retry: d.retry } : {}) };
     case 'run-acted':
       return { run: d.run, act: d.act };
+    case 'asked':
+      return { question: d.id, ...(d.options ? { options: d.options } : {}), ...(d.run ? { run: d.run } : {}) };
+    case 'answered':
+      return { question: d.asked, ...(d.answer !== undefined ? { answer: d.answer } : {}) };
     default:
       return {};
   }

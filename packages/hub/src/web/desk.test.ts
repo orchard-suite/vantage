@@ -124,13 +124,13 @@ describe('the Desk', () => {
     expect(ids(await s.desk('/'))).not.toContain('record:SHOP-3001');
   });
 
-  test('answers a question, and the item goes back to its asker', async () => {
+  test('answers a question, which clears it and leaves the item where it was (VAN-3137)', async () => {
     const s = await seeded();
     const st = (await s.stage('item:SW-1'))!;
     // The stage draws the question as the Markdown its agent wrote (VAN-0009).
     expect(st.form === 'question' ? st.question.html : '').toBe('<p>Should the cache live a week?</p>\n');
     const [answer] = st.acts;
-    expect(answer).toMatchObject({ api: '/api/v1/items/SW-1/move', note: 'note', needsNote: true });
+    expect(answer).toMatchObject({ api: '/api/v1/items/SW-1/answer', note: 'text', needsNote: true });
     expect((await s.send(answer!, 'A day is enough.')).status).toBe(200);
     const item = (await s.t.json('/api/v1/items/SW-1', { headers: s.ada.headers })).body['card'] as { state: string };
     expect(item.state).toBe('doing');

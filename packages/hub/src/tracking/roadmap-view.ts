@@ -55,6 +55,7 @@ interface ItemRow {
   readonly attested: string | null;
   readonly grade: Grade | null;
   readonly awaits: boolean;
+  readonly asking: boolean;
   readonly stale: boolean;
   readonly quiet: boolean;
   readonly workspace: string;
@@ -132,7 +133,7 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
   const ahead = lineup ? `${lineupSql(await lineupPlaces(ctx.db, await lineupOf(ctx.db, p.orgId, lineup)), params)}, ` : '';
   const order = `${ahead}${orderSql(horizons ? params.length - (lineup ? 3 : 0) : undefined)}`;
   const rows = await ctx.dbRead.query<ItemRow>(
-    `select i.id, i.kind_id, i.parent_id, i.key, i.title, i.state, i.class, i.labels, i.state_since, i.began, i.attested::text as attested, i.grade, ${factWhere('unproven')} as awaits, ${factWhere('stale')} as stale, ${factWhere('quiet')} as quiet,
+    `select i.id, i.kind_id, i.parent_id, i.key, i.title, i.state, i.class, i.labels, i.state_since, i.began, i.attested::text as attested, i.grade, ${factWhere('unproven')} as awaits, ${factWhere('waiting')} as asking, ${factWhere('stale')} as stale, ${factWhere('quiet')} as quiet,
             (select w.slug from workspaces w where w.id = i.workspace_id) as workspace,
             case when i.claim_until > now() then i.claim_agent end as claim_agent,
             greatest(
@@ -166,7 +167,6 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
     // The plan is the item's own start and end, or for a parent the span its parts give it.
     const span = spanFrom(r.span);
     const [start, end] = [r.labels['start'] ?? span?.start, r.labels['end'] ?? span?.end].map((v) => (typeof v === 'string' ? v : undefined));
-    const state = def.states.find((s) => s.id === r.state);
     const owner = r.owner_kind && r.owner_id ? owners.get(`${r.owner_kind}:${r.owner_id}`) : undefined;
     const due = dueOf(r.root ?? undefined, r.labels, r.class, today, ctx.config.DUE_SOON_DAYS);
     const short = r.labels['short'];
@@ -192,7 +192,7 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
       ...(start || end ? { planned: { ...(start ? { start } : {}), ...(end ? { end } : {}) } } : {}),
       ...(typeof promised === 'string' ? { promised } : {}),
       ...(r.claim_agent && agents.get(r.claim_agent) ? { run: agents.get(r.claim_agent)! } : {}),
-      ...(state?.waits ? { asking: true } : {}),
+      ...(r.asking ? { asking: true } : {}),
       ...(owner ? { owner } : {}),
       ...(due ? { due: { date: due.date, overdue: due.overdue, soon: due.soon } } : {}),
       ...listed('facts', [r.stale && 'stale', r.quiet && 'quiet', open && (waits.get(r.id) ?? []).length > 0 && 'blocked', r.awaits && 'unproven']),

@@ -118,10 +118,11 @@ piece, and never to ask whether to go on.
    plugin's hook reads what is left (`GET /runs/<run>/left`) and sends
    you back with the next pieces, titled and linked. Take the next one.
 3. **Stop only where a person must act**: an answer, an approval, a
-   sign-in, an apply. Ask on the item (`ask`) where its kind can; where
-   it cannot, add a `(person)` line to its Done when that names who must
-   do what. Either makes the turn theirs. Do everything else you can
-   first, including the pieces that do not wait on it.
+   sign-in, an apply. Ask on the item (`ask`), on any kind and in any
+   state; or, for an approval in the catalog, link it `waits-on
+   run:<catalog>#<id>`. Either makes the turn theirs, and moves nothing.
+   Never write a `(person)` line: the hub refuses it. Do everything
+   else you can first, including the pieces that do not wait on it.
 4. **Report every piece** at the end: what shipped, and what waits on
    whom.
 
@@ -151,8 +152,8 @@ you; these are the ones that differ:
   and what it said (`"check": "bun run test cache.test.ts: 6 pass"`),
   or the commit that does it (`"commit": "abc1234"`). For a change a
   person sees, a picture of it, on a line marked `(picture)` (below). A
-  line only a person can judge is marked `(person)`; it waits on them
-  and never holds back your ask.
+  judgment only a person can make is a question on the item, never a
+  line.
 - **A picture for a screen.** A `(picture)` line takes only a picture,
   and the check waits for it. You need no screen: run the app or page
   on test or demo data and capture it headless, such as
@@ -174,8 +175,8 @@ you; these are the ones that differ:
   design was wrong, with what failed.
 - **Shipping, Releasing, and Done move by proof.** Land, and the hub
   moves the item on the release and the deploy. Never type those moves.
-- **There is no waiting state.** `ask` is refused on the base; put the
-  question in a note and name the owner (`@ada@example.com`). An item
+- **There is no waiting state.** A question is a fact on the item
+  (VAN-3137): `ask` in any state, and the item stays there. An item
   that waits on another links `waits-on`, and the hub shows it blocked.
 - Backlog, stale, quiet, blocked, and freed are facts the hub works out:
   `vantage_outline SW#blocked` lists them. Nobody sets one. Freed means
@@ -231,8 +232,9 @@ you; these are the ones that differ:
   `{"item": "SW-12", "ask": "**Which region holds the cache?**\n\nEast is closer to the shop. West is cheaper."}`.
   Write it for a person on a phone, in Markdown: the ask in bold with
   its link by name, what it does, its risk and undo, and what follows,
-  in short paragraphs (`guide#writing-for-a-person`). The item
-  waits for an answer and leaves the queue. Stop; do not guess. The hub
+  in short paragraphs (`guide#writing-for-a-person`). It moves
+  nothing: the item stays in its state, reads as waiting on that
+  person, and leaves the queue until they answer. Stop; do not guess. The hub
   tells the item's owner through Dispatch, and tells your person when it
   is answered; you never send the notice yourself.
 - Name a person in a note to tell them: `@ada@example.com`.
@@ -244,12 +246,11 @@ you; these are the ones that differ:
 - The bullets under the item's `## Done when` are its criteria
   (`SW-12#criteria`). Tick each as you meet it, with one piece of
   evidence: `{"item": "SW-12", "tick": {"criterion": 2, "commit":
-  "abc1234"}}`, or `check`, `note`, or `picture`. Every line is ticked, or marked
-  `(person)`, before you ask for a check; a pass with one still open
-  needs a note that says why. A line marked `(live)` needs a check against the
-  running system: run it yourself and tick it with `check`. A line marked
-  `(person)` is a person's alone; you cannot tick it. Write `(person)`
-  only when no check can show the line.
+  "abc1234"}}`, or `check`, `note`, or `picture`. Every line is ticked
+  before you ask for a check; a pass with one still open needs a note
+  that says why. A line marked `(live)` needs a check against the
+  running system: run it yourself and tick it with `check`. Every line
+  is met by proof; a person decides by answering, never by ticking.
 - A criterion that turns out to be work of its own becomes a part
   (`"promote": {"criterion": 2}`); an item bigger than one sitting is
   split, not worked past (`"split"`); work that is the same as another

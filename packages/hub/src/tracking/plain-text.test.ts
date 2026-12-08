@@ -3,7 +3,8 @@ import { describe, expect, test } from 'bun:test';
 import { testApp } from '../testing.ts';
 import type { HttpError } from '../http.ts';
 import { move, put } from './write.ts';
-import { ask, claim, finish } from './work.ts';
+import { claim, finish } from './work.ts';
+import { ask } from './questions.ts';
 import { QUESTION_MAX, WRITTEN_TITLE_MAX, RUN_TEXT_MAX } from './state.ts';
 
 const WORK = `title: Shop work
@@ -54,6 +55,6 @@ describe('plain work text', () => {
     expect(bare.message).toContain('never a bare address');
     expect(bare.message).toContain('guide#writing-for-a-person');
     const shaped = '**Please approve the cache change:**\n[Run 12](https://ci.example.com/runs/12)\n\nIt moves the cache to Redis.\n\n**Risk is small.** Undo it by applying the commit before.';
-    expect((await ask(t.ctx, me.principal, 'SW-1', shaped, 'q4', ['Approved', 'Not yet'])).line).toContain('for an answer');
+    expect((await ask(t.ctx, me.principal, 'SW-1', shaped, 'q4', ['Approved', 'Not yet'])).line).toContain('waits on their answer');
   });
 });

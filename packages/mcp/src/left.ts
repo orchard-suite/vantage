@@ -3,7 +3,7 @@
  * turn, the Stop hook reads what is left of its run's hand-out from the
  * hub. While any open piece is the run's own turn, the turn does not end:
  * the hook sends the session back with the next pieces. It ends when what
- * is left waits on a person (a question, an approval, a `(person)` line)
+ * is left waits on a person (a question, an approval, a run they decide)
  * or on another run, and the session names those to its person.
  */
 import type { Rest } from './hub-http.ts';
@@ -39,7 +39,7 @@ export function leftReason(left: LeftAnswer): string | undefined {
     ...(rest ? [`- and ${rest} more`] : []),
     ...(left.after.length ? ['Then these, which wait on the pieces above:', ...lines(left.after)] : []),
     ...(left.more ? [`The hand-out reaches ${left.more} more items past what was read.`] : []),
-    'Keep going: claim the next piece, build it, land it, finish it, and go on to the next, until nothing left is yours. Do not stop to report one piece. Stop only where a person must act (an answer, an approval, a sign-in): ask on the item (vantage_item ask) where its kind can, or else add a `(person)` line to its Done when that names who must do what; then name it in your reply.',
+    'Keep going: claim the next piece, build it, land it, finish it, and go on to the next, until nothing left is yours. Do not stop to report one piece. Stop only where a person must act (an answer, an approval, a sign-in): ask on the item (vantage_item ask), which any item takes in any state, or link it waits-on the run they decide; then name it in your reply.',
   ].join('\n');
 }
 

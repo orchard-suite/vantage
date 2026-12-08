@@ -16,7 +16,6 @@ import { isOwner } from './owner.ts';
 import { ACT_WORDS, DELEGATIONS, type PolicyAct, type Standing } from './standing.ts';
 import { peopleByAddress } from '../auth/people.ts';
 import { levelsOf, shapeMove, type ShapedMove, type SomeLevels } from './steps.ts';
-import { lineHow } from './criteria.ts';
 import { normalAddress } from '../auth/address.ts';
 
 /** What the gate knows of the caller. */
@@ -182,7 +181,7 @@ function needWords(n: string, ground: Ground): { readonly why: string; readonly 
     owner: { why: 'an owner named first (owner: me, an email, or team:<slug>)', say: 'Set an owner first.' },
     scope: { why: 'a scope named first (scope: <id> from the scope tree)', say: 'Set an area first.' },
     criteria: { why: 'a Done when list first: the bullets under a "## Done when" heading in its body are its criteria', say: 'Say what done looks like first.' },
-    ticked: { why: `every line of its Done when ticked with its evidence, or marked (person), first (VAN-3135); not yet: ${unticked(ground).join('; ')}`, say: 'Tick every line with its evidence first.' },
+    ticked: { why: `every line of its Done when ticked with its evidence first (VAN-3135); not yet: ${unticked(ground).join('; ')}`, say: 'Tick every line with its evidence first.' },
   };
   return words[n] ?? { why: n, say: `Add ${n} first.` };
 }
@@ -202,7 +201,7 @@ function met(n: string, item: ItemState, given: Given): boolean {
 }
 
 /** The open lines of a Done when that hold up a check (VAN-3135): every one not marked as waiting on a person, as `n. words`. */
-export const unticked = (ground: Pick<Ground, 'open'>): string[] => ground.open.filter((l) => lineHow(l.replace(/^\d+\.\s*/, '')).how !== 'person');
+export const unticked = (ground: Pick<Ground, 'open'>): string[] => [...ground.open];
 
 /** Resolves the roles a kind declares to the people (by email) and teams (by slug) the organization has. */
 export async function membersOf(db: Db, orgId: string, def: KindDef): Promise<Members> {
@@ -364,13 +363,14 @@ export function passes(def: KindDef, move: LifecycleMove): boolean {
   return !!move.independent || move.step === 'check' || (classOf(def, move.to) === 'done' && !(move.who ?? []).includes('proof'));
 }
 
-/** Who an item names: its asker, its owner, the person whose agent it is delegated to, its holders, and the people and teams a role on a move out of its state resolves to. */
+/** Who an item names: its asker, its owner, the person whose agent it is delegated to, its holders, the people and teams an open question asks (VAN-3137), and the people and teams a role on a move out of its state resolves to. */
 export function namedBy(def: KindDef, item: ItemState, members: Members): Named[] {
   const out: Named[] = [];
   if (item.askerId) out.push({ kind: 'user', id: item.askerId, why: 'asker' });
   if (item.owner) out.push({ kind: item.owner.kind, id: item.owner.id, why: 'owner' });
   if (item.delegate?.userId) out.push({ kind: 'user', id: item.delegate.userId, why: 'delegate' });
   for (const h of item.holders) out.push({ kind: 'user', id: h, why: 'holder' });
+  for (const q of item.questions) for (const o of q.to) out.push({ kind: o.kind, id: o.id, why: 'asked' });
   for (const m of def.moves.filter((x) => x.from === item.state)) {
     for (const role of (m.who ?? []).filter((w) => !BUILT_IN_ROLES.includes(w))) {
       const r = members.get(role);
@@ -467,7 +467,6 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
       // A step's move: its level already said who makes it, at the gate (VAN-3135).
       if (move?.step) return ['work'];
       if ((move && peopleOnly(move, before?.labels ?? {})) || move?.approval) return ['people'];
-      if (stateOf(def, d.to)?.waits) return ['ask'];
       // Sorting what arrived in an inbox, short of starting it, is triage (VAN-3071).
       if (!own && isInbox(def, d.from) && d.class !== 'in-progress' && d.class !== 'done') return ['triage'];
       // Accepting a request makes it work in a roadmap, which is filing.
@@ -484,6 +483,10 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
     case 'measured':
     case 'attested':
       return [own ?? 'status'];
+    case 'asked':
+      return ['ask'];
+    case 'answered':
+      return ['people'];
     case 'placed':
       return ['order'];
     case 'delegated':

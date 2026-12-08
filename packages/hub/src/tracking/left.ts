@@ -88,8 +88,8 @@ export async function leftOf(ctx: AppContext, p: Principal, run: string): Promis
     const f = await findItem(ctx, p, key, reach).catch(() => undefined);
     if (!f || f.item.class === 'done') continue;
     const { item } = f;
-    // A parked item is out of the work, unless it is parked on a question: then it waits on its person.
-    const asked = f.kind.definition.states.find((st) => st.id === item.state)?.waits === true;
+    // A parked item is out of the work, unless a question is open on it: then it waits on its person (VAN-3137).
+    const asked = item.questions.length > 0;
     if (item.class === 'parked' && !asked) continue;
     const brought = await ctx.dbRead.query<{ key: string; owner_kind: Owner['kind'] | null; owner_id: string | null }>(
       `select i.key, i.owner_kind, i.owner_id from items i
@@ -109,7 +109,7 @@ export async function leftOf(ctx: AppContext, p: Principal, run: string): Promis
     const live = item.claim && (await claimHolds(ctx.dbRead, item.orgId, item.claim)) ? item.claim : undefined;
     const elsewhere = asked ? undefined : live && live.run !== run ? (live.agentId ? 'another run holds it' : 'a person holds it') : item.holders.some((x) => x !== h.by && x !== p.userId) ? 'someone else holds it' : undefined;
     const criteria = criteriaOf(await bodyOf(ctx, item), item.ticks);
-    const turn: Turn | undefined = asked ? { whose: 'person', text: 'its person, to answer its question' } : await turnOf(ctx, { item, def: f.kind.definition, owner, asker: null, holders: [], criteria });
+    const turn: Turn | undefined = await turnOf(ctx, { item, def: f.kind.definition, owner, asker: null, holders: [], criteria });
     const ws = await maybe<{ slug: string }>(ctx.dbRead, 'select slug from workspaces where id = $1', [item.workspaceId]);
     pieces.push({ item, turn, url: `${ctx.config.PUBLIC_URL}/w/${encodeURIComponent(ws?.slug ?? '')}/work/${encodeURIComponent(item.key)}`, ...(elsewhere ? { elsewhere } : {}) });
   }

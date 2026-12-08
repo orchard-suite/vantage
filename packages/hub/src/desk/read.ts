@@ -16,6 +16,8 @@ import { deskQueue, type Desk, type DeskInput, type Question } from './queue.ts'
 import { weighRows } from './weight.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { waitingGates } from './gates.ts';
+import { questionFor } from '../tracking/questions.ts';
+import type { ItemState } from '../tracking/state.ts';
 
 /** How long a mention stays on the Desk unanswered. */
 export const MENTION_DAYS = 7;
@@ -50,29 +52,28 @@ export async function unansweredMentions(ctx: AppContext, p: Principal, now = Da
 }
 
 /**
- * The newest question on each item that waits on the reader's answer: its
- * words, who asked it, and whether a run still holds the item. One read for
- * the events, one for the agents' names, and one for the people's.
+ * The open question on each item that waits on the reader's answer
+ * (VAN-3137): its words, who asked it, and whether a run still holds the
+ * item. One read for the questions, one for the agents' names, and one for
+ * the people's.
  */
-export async function questionsOf(ctx: AppContext, orgId: string, rows: readonly Row[]): Promise<Map<string, Question>> {
+export async function questionsOf(ctx: AppContext, p: Pick<Principal, 'orgId' | 'userId' | 'teamIds'>, rows: readonly Row[]): Promise<Map<string, Question>> {
   if (!rows.length) return new Map();
-  const asked = await ctx.dbRead.query<{ key: string; agent_id: string | null; actor_id: string | null; note: string | null }>(
-    `select distinct on (e.item_id) i.key, e.agent_id, e.actor_id, e.data->>'note' as note
-       from item_events e join items i on i.id = e.item_id
-      where i.org_id = $1 and i.key = any($2::text[]) and e.type = 'moved' and (e.data->>'question') = 'true'
-      order by e.item_id, e.position desc`,
-    [orgId, rows.map((r) => r.key)],
-  );
-  const agents = await agentLabels(ctx.dbRead, asked.flatMap((a) => (a.agent_id ? [a.agent_id] : [])));
-  const persons = await people(ctx, asked.flatMap((a) => (!a.agent_id && a.actor_id ? [a.actor_id] : [])));
+  const items = await ctx.dbRead.query<{ key: string; questions: ItemState['questions'] }>('select key, questions from items where org_id = $1 and key = any($2::text[])', [p.orgId, rows.map((r) => r.key)]);
+  const asked = items.flatMap((i) => {
+    const q = questionFor(i, p);
+    return q ? [{ key: i.key, q }] : [];
+  });
+  const agents = await agentLabels(ctx.dbRead, asked.flatMap((a) => (a.q.agent ? [a.q.agent] : [])));
+  const persons = await people(ctx, asked.flatMap((a) => (!a.q.agent && a.q.by ? [a.q.by] : [])));
   const byKey = new Map(rows.map((r) => [r.key, r]));
   const out = new Map<string, Question>();
-  for (const a of asked) {
-    const working = !!byKey.get(a.key)?.run;
-    const agent = a.agent_id ? agents.get(a.agent_id) : undefined;
-    const person = a.actor_id ? persons.get(a.actor_id) : undefined;
+  for (const { key, q } of asked) {
+    const working = !!byKey.get(key)?.run;
+    const agent = q.agent ? agents.get(q.agent) : undefined;
+    const person = q.by ? persons.get(q.by) : undefined;
     const by: Question['by'] = agent ? { kind: 'agent', name: agent, live: working } : person ? { kind: 'person', name: person } : { kind: 'hub' };
-    out.set(a.key, { text: a.note ?? '', by, working });
+    out.set(key, { text: q.text, by, working });
   }
   return out;
 }
@@ -93,7 +94,7 @@ export async function deskParts(ctx: AppContext, p: Principal, opts: { readonly 
   ]);
   const asking = m.waiting.rows.filter((r) => (m.waiting.why[r.key] ?? []).includes('answer its question'));
   const keys = [...new Set([...m.waiting.rows, ...orphan.rows, ...unproven.rows, ...freed.rows, ...m.stopped.rows, ...m.due.rows, ...m.waiting.stale.map((g) => g.first)].map((r) => r.key))];
-  const [weights, questions] = await Promise.all([weighRows(ctx, p, keys, m.waiting.records.rows.map((r) => r.id)), questionsOf(ctx, p.orgId, asking)]);
+  const [weights, questions] = await Promise.all([weighRows(ctx, p, keys, m.waiting.records.rows.map((r) => r.id)), questionsOf(ctx, p, asking)]);
   return { parts: { proposals, insights, mentions, orphan: orphan.rows, unproven: unproven.rows, freed: freed.rows, weights, questions, gates }, mine: m };
 }
 

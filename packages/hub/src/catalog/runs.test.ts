@@ -5,7 +5,7 @@ import { putSecret } from '../secrets.ts';
 import { itemOutline } from '../text/items.ts';
 import { findItem } from '../tracking/access.ts';
 import { hasFact } from '../tracking/facts.ts';
-import { ask } from '../tracking/work.ts';
+import { ask } from '../tracking/questions.ts';
 import { link, put } from '../tracking/write.ts';
 import { readRun, runCause, runsNet, RUNS_EVENT } from './runs.ts';
 import { waitingElsewhere } from './waits.ts';
@@ -56,7 +56,7 @@ async function world() {
   };
   const item = async () => (await findItem(t.ctx, p, 'SW-1')).item;
   const blocked = async () => hasFact(t.ctx.db, (await item()).id, 'blocked');
-  const events = async () => (await t.ctx.db.query<{ type: string; data: Record<string, unknown>; actor_kind: string }>("select e.type, e.data, e.actor_kind from item_events e join items i on i.id = e.item_id where i.key = 'SW-1' order by e.position")).filter((e) => e.type === 'waited' || e.type === 'noted');
+  const events = async () => (await t.ctx.db.query<{ type: string; data: Record<string, unknown>; actor_kind: string }>("select e.type, e.data, e.actor_kind from item_events e join items i on i.id = e.item_id where i.key = 'SW-1' order by e.position")).filter((e) => e.type === 'waited' || e.type === 'noted' || e.type === 'asked');
   const outbox = async () => (await t.ctx.db.query<{ type: string }>("select type from event_outbox where type = 'vantage.item.waited'")).length;
   const send = async (event: unknown) => {
     expect((await t.json('/api/v1/apps', { method: 'POST', headers: admin.headers, body: JSON.stringify({ clientId: 'catalog-client', name: 'Catalog', workspace: ws.slug, kinds: [] }) })).status).toBe(200);
@@ -94,15 +94,21 @@ describe('an item that waits on a catalog run', () => {
     expect(await w.events()).toHaveLength(1);
   });
 
-  test('a run that is declined goes to the owner with the reason', async () => {
+  test('a run that is declined asks the owner what follows, with the reason and the answers, and the item stays where it is', async () => {
     const w = await world();
+    const state = (await w.item()).state;
     w.net.run.state = 'declined';
     w.net.run.summary = 'Not during the sale.';
     await w.work();
     const said = await w.events();
-    expect(said.map((e) => e.type)).toEqual(['waited', 'noted']);
-    expect(String(said[1]!.data['text'])).toContain('@ada@example.com **run:orrery#r1 was declined.** Not during the sale.');
+    expect(said.map((e) => e.type)).toEqual(['waited', 'asked']);
+    expect(String(said[1]!.data['text'])).toContain('**run:orrery#r1 was declined.** Not during the sale.');
+    expect(said[1]!.data).toMatchObject({ options: ['Ask for it again', 'Change the work'], to: [{ kind: 'user', id: w.p.userId }] });
     expect(await w.blocked()).toBe(false);
+    const after = await w.item();
+    expect(after.state).toBe(state);
+    expect(after.questions).toHaveLength(1);
+    expect(await hasFact(w.t.ctx.db, after.id, 'waiting')).toBe(true);
   });
 
   test('the net reads a run no event named, and reports its end as a missed event', async () => {

@@ -53,9 +53,9 @@ describe('a card that asks for what its act needs', () => {
     // Its moves are decisions, never approvals.
     expect(row.lane).toBe('decide');
     const st = await s.stage('item:REQ-2');
-    // Every move the line names is an act on the card, none is triage, and the move on leads.
-    expect(st.acts.map((a) => a.label)).toEqual(['Accept', 'Ask', 'Duplicate', 'Decline']);
-    const dup = st.acts[2]!;
+    // Every move the line names is an act on the card, none is triage, and the move on leads. Its asker decides it, so it asks nobody.
+    expect(st.acts.map((a) => a.label)).toEqual(['Accept', 'Duplicate', 'Decline']);
+    const dup = st.acts[1]!;
     expect(dup.needs?.inputs.map((i) => i.need)).toEqual(['link:duplicates']);
     // Nothing filled in: the act waits and says on what.
     expect(missingOf(dup, {}).inputs).toEqual(['A duplicates link, by key']);

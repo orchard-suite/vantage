@@ -19,7 +19,8 @@ import { notifyPerson } from '../notify/notify.ts';
 import { parseAddress } from '../text/address.ts';
 import { placeAddress } from '../text/items.ts';
 import { note as itemNote, release as itemRelease } from '../tracking/write.ts';
-import { ask as itemAsk, claim } from '../tracking/work.ts';
+import { claim } from '../tracking/work.ts';
+import { ask as itemAsk } from '../tracking/questions.ts';
 import { NOTE_MAX } from '../tracking/state.ts';
 import { dropLease, leaseLine, leasesOn, takeLease, thingAt, type Thing } from './lease.ts';
 

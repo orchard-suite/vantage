@@ -6,7 +6,8 @@ import { createAgent } from '../auth/agents.ts';
 import { HttpError } from '../http.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { move } from '../tracking/write.ts';
-import { ask, claim, finish } from '../tracking/work.ts';
+import { claim, finish } from '../tracking/work.ts';
+import { answerQuestion, ask } from '../tracking/questions.ts';
 import { put } from '../tracking/write.ts';
 import { dayOf } from '../day.ts';
 import { weekStart } from '../insights/work-facts.ts';
@@ -57,7 +58,7 @@ describe('analytics', () => {
     await claim(t.ctx, adaAgent, 'SW-2', undefined, 'c2');
     await move(t.ctx, adaAgent, 'SW-2', { to: 'doing' }, 'd2');
     await ask(t.ctx, adaAgent, 'SW-2', 'Which region?', 'q2');
-    await move(t.ctx, ada.principal, 'SW-2', { to: 'doing', note: 'East.' }, 'a2');
+    await answerQuestion(t.ctx, ada.principal, 'SW-2', { text: 'East.' }, 'a2');
     await claim(t.ctx, adaAgent, 'SW-3', undefined, 'c3');
     await move(t.ctx, adaAgent, 'SW-3', { to: 'doing' }, 'd3');
     await move(t.ctx, adaAgent, 'SW-3', { to: 'review', note: 'Ready for a look.' }, 'f3');

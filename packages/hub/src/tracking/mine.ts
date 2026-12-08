@@ -73,11 +73,11 @@ function idleApproved(def: KindDef, item: ItemState): boolean {
 }
 
 export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number): Promise<{ keys: string[]; why: Record<string, string[]>; approvals: string[]; stale: string[] }> {
-  // Candidates are the open items that name the person or a team of theirs as owner, asker, or a role; the rules then say which wait on them.
+  // Candidates are the open items that name the person or a team of theirs as owner, asker, a role, or whom a question asks; the rules then say which wait on them.
   const ids = await ctx.dbRead.query<{ id: string }>(
     `select i.id from items i where i.org_id = $1 and i.class <> 'done' and (
         (i.owner_kind = 'user' and i.owner_id = $2) or (i.owner_kind = 'team' and i.owner_id = any($3::text[])) or i.asker_id = $2
-        or exists (select 1 from item_named n where n.item_id = i.id and n.why like 'role:%' and ((n.subject_kind = 'user' and n.subject_id = $2) or (n.subject_kind = 'team' and n.subject_id = any($3::text[])))))
+        or exists (select 1 from item_named n where n.item_id = i.id and (n.why like 'role:%' or n.why = 'asked') and ((n.subject_kind = 'user' and n.subject_id = $2) or (n.subject_kind = 'team' and n.subject_id = any($3::text[])))))
       order by i.updated_at desc limit ${WAIT_SCAN}`,
     [p.orgId, p.userId, [...p.teamIds]],
   );

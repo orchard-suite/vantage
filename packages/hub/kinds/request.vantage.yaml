@@ -7,6 +7,8 @@ kind:
   labels:
     - { name: size, type: choice, title: Size, choices: [small, medium, large] }
   lifecycle: lifecycle
+  # A question is a fact on the request, never a state (VAN-3137): one that waited on its asker goes back to the state it was asked in (New when that is gone), its question still open.
+  restate: { waiting: new }
 views:
   - id: lifecycle
     kind: lifecycle
@@ -16,7 +18,6 @@ views:
     states:
       - { id: new, text: New, class: not-started, description: "Filed, and not yet worked out" }
       - { id: triaging, text: With the triage agent, class: not-started, job: triage, description: "The space's triage agent works it out; it waits on no person" }
-      - { id: waiting, text: Waiting on the asker, class: parked, waits: true, description: "Someone asked the asker what it means" }
       - { id: triaged, text: Triaged, class: in-progress, description: "The triage agent named its scope, owner, and size" }
       - { id: accepted, text: Accepted, class: done, description: "It became work, which links came-from it" }
       - { id: declined, text: Declined, class: parked }
@@ -24,11 +25,8 @@ views:
     moves:
       - { from: new, to: triaging, label: triage, who: [author, owner], job: triage }
       - { from: triaging, to: triaged, label: triage, who: [job], needs: [owner, scope, label:size], job: triage }
-      - { from: triaging, to: waiting, label: ask, who: [job], needs: [note], job: triage }
       - { from: triaging, to: duplicate, label: duplicate, who: [job], needs: [link:duplicates], job: triage }
       - { from: triaging, to: new, label: hand back, who: [job], needs: [note], job: triage }
-      - { from: new, to: waiting, label: ask, who: [author, owner], needs: [note] }
-      - { from: waiting, to: new, label: answer, who: [asker, owner, author], needs: [note] }
       - { from: new, to: duplicate, label: duplicate, who: [author, owner], needs: [link:duplicates] }
       - { from: triaged, to: duplicate, label: duplicate, who: [author, owner], needs: [link:duplicates] }
       - { from: new, to: declined, label: decline, who: [author, owner], needs: [note] }

@@ -2505,11 +2505,14 @@ views: []
   refused: items and their history are never deleted (VAN-3006).
 - A kind in use moves onto another lifecycle in one save, with a state
   map: `kind.restate: { open: triage, doing: building, review:
-  verifying, waiting: building, dropped: declined }`. Each item in a
+  verifying, dropped: declined }`. Each item in a
   state the new lifecycle no longer draws takes its mapped state, by one
   `restated` event, so its history keeps everything before. The map
   names only states the lifecycle no longer draws, each to one it does;
-  an item left with no state in the map refuses the save. A kind that
+  an item left with no state in the map refuses the save. An item a
+  question parked in a state goes back to the state it was asked in,
+  when the lifecycle still draws it (else to the mapped one), with its
+  question open there (VAN-3137). A kind that
   follows its base's lifecycle moves with its base's map. Leave the map
   in the file; it is the record of what moved.
 - A save that changes a kind's moves works its open items out again
@@ -2581,8 +2584,8 @@ views:
   `owner` or `scope` (named on the item first), `label:<name>` (a label
   that must be set first), `link:<rel>` (a link the item must have,
   such as `link:duplicates`), `criteria` (a `## Done when` list in its
-  body), `ticked` (every line of that list ticked with its evidence, or
-  marked `(person)`; a refusal names the lines still open), or
+  body), `ticked` (every line of that list ticked with its evidence; a
+  refusal names the lines still open), or
   `answered` (no open unknown it waits on). Needs joined by `|`
   ask for any one of them: `note|link:decision` is met by a note or by a
   decision link. A refusal names every need the move lacks at once.
@@ -2645,7 +2648,7 @@ on:
 | `triage` | not started | the owner, or an agent delegated triage: accept, decline (note), duplicate (`link:duplicates`) |
 | `shaping` | not started | an agent drafts; the plan step approves it into `ready` once it has a Done when, a `size`, and no open unknown it waits on |
 | `ready` | not started | an author starts it, unless it is stale; back to `shaping` with a note |
-| `building` | in progress | its holder asks for a check (note) once every line is ticked or marked `(person)`, or sends it back to `shaping` |
+| `building` | in progress | its holder asks for a check (note) once every line is ticked, or sends it back to `shaping` |
 | `verifying` | in progress | the check step passes it (by proof, the default), or a checker fails it to `building` or `shaping` (note) |
 | `shipping` | in progress | proof: a release tag carries every commit |
 | `releasing` | in progress, optional | proof: a production deployment, or the release for a program with no deployments |
@@ -2670,14 +2673,13 @@ its proof:
   it. For logic, your word is the evidence: the test you ran and what it
   said (`check`), or the commit (`commit`). For a change a person sees,
   a picture of it: mark that line `(picture)` (guide#pictures-as-proof).
-  A line only a person can judge is marked `(person)`
-  and waits on them; it never holds back the ask.
+  What only a person can judge is never a line: ask them on the item.
+  The question waits on them and holds back no move.
 - At the default level the hub passes the check itself, with a note,
   once every line is ticked, every commit that names the item landed, and
   their pipeline is green: a release carries them, or a pipeline passed
   verify for them. A repository the hub has seen no release of ships on
-  landing. Nobody presses it. A line marked `(person)` keeps the item at
-  the check until that person ticks it.
+  landing. Nobody presses it.
 - The plan is approved into `ready` by the agent: in a session its
   person started, when they told it to do the work, or in a background
   run under a standing delegation that covers it. A job never approves
@@ -2688,8 +2690,8 @@ its proof:
 
 A kind that ships on its deploy and has no rollout leaves out `releasing`
 by drawing its own lifecycle with a proof move from `shipping` to
-`done`. The base has no state that waits for a person, so `ask` is
-refused on it: note the question on the item instead.
+`done`. No lifecycle draws a state that waits for a person: a question
+is a fact on the item, asked in any state (guide#agents-on-items).
 
 Every personal and team space has a work list on the base from its first
 day, a kind named Work the hub writes beside its Tasks (VAN-3135):
@@ -2802,7 +2804,7 @@ the item that replaced it.
   `due soon`. The card has `due: 2026-11-30, overdue`; set the date in
   `labels.due`. The Work tab marks overdue cards and rows and filters by
   Overdue and Due soon.
-- The hub works out six facts and never stores them (VAN-3071):
+- The hub works out these facts and never stores them (VAN-3071):
   `SW#backlog` (in a state not started that an approval leads to, such
   as `ready`, with no horizon and no milestone), `SW#stale` (approved,
   open, and something its approval rests on moved since, VAN-3111: an
@@ -2814,7 +2816,9 @@ the item that replaced it.
   before its approval is not stale), `SW#quiet` (open with no event for
   the kind's `stale_days`, for a kind that sets them), and
   `SW#blocked` (open, with a waits-on link to an item not done or
-  parked, a ticket not closed, or a catalog run not ended), `SW#released` (open, in a
+  parked, a ticket not closed, or a catalog run not ended), `SW#waiting`
+  (not done, with a question open on it: it waits on the person the
+  question asks, in whatever state it stands, VAN-3137), `SW#released` (open, in a
   state proof alone never moves on, nobody holds or claims it, and a
   release carries every commit that names it: shipped, and nobody
   closed it, VAN-3129), and `SW#orphan` (released, and nothing names
@@ -2830,7 +2834,8 @@ the item that replaced it.
   orphan, or finishing a run on it, answers with the calls that give it
   a turn. A move that closes an item answers with the items it
   freed (`frees SW-14, free to start now`), and each freed item shows on
-  its owner's Desk, with no email. The outline counts each. The query
+  its owner's Desk, with no email. The outline counts each, with what
+  it means; the facts no item has share one `none` clause. The query
   names each as `is: blocked` (and `-is: quiet`), `find` takes `fact`
   (`GET /items?fact=blocked`, and the roadmap's `fact=`), and the Work
   tab has a chip for each. Nobody sets them; move, label, or link
@@ -2962,11 +2967,12 @@ the item that replaced it.
   it with `check`. A line that starts `(picture)` is met only by a
   picture of it (VAN-3135): take the picture, attach it, and tick the
   line with `picture` in the same call; any other evidence is refused,
-  and the check waits until it has one (guide#pictures-as-proof). A line that starts `(person)` is met only by a person:
-  the owner, or the one it names (`(person: ada@example.com)`); an agent's
-  tick of it is refused. Mark a line `(person)` only when no check can
-  show it, such as a judgment or a sign-off; each one waits on a person's
-  Desk.
+  and the check waits until it has one (guide#pictures-as-proof). Every
+  line is met by proof (VAN-3138). A person decides by answering, never
+  by ticking: a judgment or a sign-off is a question on the item
+  (`ask`), and an approval in the catalog is a wait on its run
+  (`waits-on run:<catalog>#<id>`, guide#waiting-on-a-run). A write that
+  adds a line marked `(person)` is refused, and names both.
 - The hub finishes an item whose every line is met (VAN-3128). Once every
   criterion is ticked and a release carries every commit that names it,
   the hub makes the item's finish move: its report-done move, or the move
@@ -3069,8 +3075,8 @@ the item that replaced it.
   named columns that together hold every state once. Read them with
   `GET /api/v1/workspaces/<ws>/boards/<KIND>`; an author of the workspace
   (also of a locked mirror) saves one with `PUT .../boards/<KIND>/views/<id>`
-  and `{"name": "Client review", "query": "state: waiting", "columns":
-  [{"name": "Waiting", "states": ["waiting"]}, ...]}`, and removes it with
+  and `{"name": "Waiting on people", "query": "is: waiting", "columns":
+  [{"name": "Working", "states": ["doing", "review"]}, ...]}`, and removes it with
   `DELETE`. A link opens a view with `bv=<id>` (`bv=all` for the whole
   board) and the reader's own items with `mine=1`. To slice items for
   yourself, use a query, not a view. A view's column may carry its own
@@ -3136,7 +3142,7 @@ them makes alternatives, and parentheses group them:
 | `under` | an item's key: the item and every item below it, at any depth, in any workspace you may read (VAN-5011) |
 | `link` | a relation (`waits-on`, `toward`, `decision`, `relates`, ...), with `=target` for one target: `link: waits-on=SW-12` |
 | `due` | `soon` or `overdue` |
-| `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `quiet`, `blocked`, `released`, `orphan` (or its old name `unreported`), `unproven`, or `freed`; or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
+| `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `quiet`, `blocked`, `released`, `orphan` (or its old name `unreported`), `unproven`, `freed`, or `waiting` (an open question on it, VAN-3137); or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
 | `created`, `updated`, `moved` | a day, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
 | `forecast` | the 85% forecast, as a date clause; `none` for open work with no forecast |
 | `saved` | a saved query, read in place |
@@ -3336,7 +3342,7 @@ note you may change has Edit or retract under it.
   (VAN-3129): the person its question waits on, and the person an
   approval out of its state waits on, even while its worker holds it;
   its holder; the items it waits on; the catalog runs it waits
-  on, with who decides each; the person an open `(person)` line names;
+  on, with who decides each;
   for work under way with a line a commit or a check meets, the agents
   acting for its owner; for approved work not started that is
   delegated, the agents it is delegated to; else its owner. Shipped work
@@ -3401,8 +3407,11 @@ note you may change has Edit or retract under it.
   kind, with a policy of what it may do there alone (see Delegations and
   proposals). The queue then offers that run every open item it covers, though nobody handed
   you one by one, and each change you make there names the delegation.
-- `{"item": "SW-12", "ask": "..."}` moves the item to where it waits for a
-  person, carrying the question. It leaves the queue until it is answered.
+- `{"item": "SW-12", "ask": "..."}` asks a person on the item, in any
+  state, and moves nothing (VAN-3137): it asks a request's asker, else
+  the owner, else whoever asked for it. The item stays where it is, reads
+  `SW#waiting`, and leaves the queue until the person answers; the
+  answer clears the question and nothing else.
   The person's Desk shows the question under your agent's name, ranked by
   what the answer frees; once your run lets go of the item it reads
   Stopped, with your newest note beside it, so say in a note what failed
@@ -3423,7 +3432,8 @@ note you may change has Edit or retract under it.
   under `/api/v1`: `GET /items?list=queue` is the queue; `POST
   /items/SW-12/hold` with `{"claim": true}` or `{"claim": 30}` claims and
   `{"renew": true}` renews; `POST /items/SW-12/move` with `{"ask": "..."}`
-  asks; `POST /items/SW-12/release` with `{"run": {...}, "move": "review"}`
+  asks, and `POST /items/SW-12/answer` with `{"text": "..."}` or
+  `{"option": "..."}` answers (a person only); `POST /items/SW-12/release` with `{"run": {...}, "move": "review"}`
   finishes; `PUT /items/roadmap?kind=PLAN` brings a Markdown roadmap in.
   `get` and `find` take `fields=title,state` and answer only those; a
   `put` changes a body by `edits: [{"old", "new"}]`, never the whole body.
@@ -3458,9 +3468,9 @@ runs.
   turn), `after` (waits on other pieces of the hand-out), and `person`
   (a person's turn, or another run's), each with why. The plugin's Stop
   hook reads it at every stop and sends the session back while `next`
-  holds anything. A piece becomes a person's turn when you ask on it, or,
-  where its kind has no ask, when a `(person)` line of its Done when
-  names who must act.
+  holds anything. A piece becomes a person's turn when you ask on it
+  (any kind, any state), or link it waits-on the catalog run they
+  decide.
 - On a laptop, whoever starts a session can hand it out instead:
   `VANTAGE_HANDOUT` in the bridge's environment holds the hand-out as
   JSON, or plain words, and the bridge sends it with the session's first
@@ -4118,14 +4128,19 @@ runtime hears what people do without polling:
   id, or `next` for the next round. Hand it to the live session. A
   person writes one with `to: "run"` on the note; a steer from the Floor
   is one too.
-- `vantage.item.moved` with `answer`: the person picked one of the
-  answers your question offered, and the item is back where you asked.
-  Resume the run, or start the next round.
+- `vantage.item.asked` with `question` (its id), `options`, and `run`:
+  a question went to a person; the item stays where it is.
+- `vantage.item.answered` with `question` and `answer` when they picked
+  one: the person answered your question, and the item never moved.
+  Read their words on the item, then resume the run, or start the next
+  round.
 - `vantage.item.run-acted` with `act`: retry, refine, or withdraw.
 
 Ask with choices: `{"item": "SW-1", "ask": "Which logo?", "options":
 ["Blue", "Green"]}` in `vantage_item`. A person answers with one, or in
-words, with `POST /api/v1/items/<key>/answer` and `{"option": "Green"}`.
+words, with `POST /api/v1/items/<key>/answer` and `{"option": "Green"}`
+(`question` names one when several are open; else the newest that asks
+them).
 
 Read an item's runs with `vantage_read SW-1#runs`: each round newest
 first, its steps, its end, and what a person did about it, five rounds at
@@ -4420,8 +4435,9 @@ kind: { prefix: PAYR, name: Payments risks, base: risk }
   taken away after they filed). A member's request may go straight to
   work; shape a filer's against the space's standards and records
   first. Its lifecycle: `new`, `triaging` (with the triage agent),
-  `waiting` (someone asked the asker; the question goes to the person
-  who filed it), `triaged`, `accepted`, `declined`, and `duplicate`.
+  `triaged`, `accepted`, `declined`, and `duplicate`. A question on a
+  request goes to the person who filed it, in whatever state it stands
+  (VAN-3137).
 - With no triage agent installed in the space, nothing of triage shows
   there. A person sets the request's owner, scope, and `size` as on any
   item, and accepts it (note), declines it (note), marks it a duplicate
@@ -4430,8 +4446,9 @@ kind: { prefix: PAYR, name: Payments risks, base: risk }
   request goes to it: by itself when the install says so, or with one
   press of Triage, which needs nothing from the person. In `triaging`
   only the agent moves it: to `triaged` (owner, scope, and size set), to
-  `waiting`, to `duplicate`, or back to `new` with what it tried and
-  what it needs. A person then makes only the decision, accept or
+  `duplicate`, or back to `new` with what it tried and what it needs. It
+  may ask the asker and stop; their answer sends the request to it
+  again. A person then makes only the decision, accept or
   decline, from the agent's pick. The work a request becomes links
   `came-from` it, and then the request is `accepted`.
 - Under a standing delegation every change to a request is the `triage`
@@ -4439,7 +4456,7 @@ kind: { prefix: PAYR, name: Payments risks, base: risk }
   act. Either kind may be a base for an estate's own.
 - The program read (`program/<scope>#risks` and `#requests`) lists a
   scope's open risks (open, mitigating, or accepted), the most exposed
-  first, and its requests nobody triaged (new, or waiting on the asker),
+  first, and its requests nobody triaged (new, with or without a question to the asker),
   oldest first. A module or the estate's broker files a request through
   the event door (guide#events-on-the-broker).
 
@@ -4955,8 +4972,8 @@ its install's workspace alone. Run now runs it at once.
    for that line, a note with a link that shows it, a proof item that is
    done, or the item's own commit for a line that only asks for the
    change to ship. A commit shows code shipped, not that a line is met.
-   A `(live)` line is met only by a check against the running system,
-   and a `(person)` line only by its person: leave those open.
+   A `(live)` line is met only by a check against the running system:
+   leave it open.
 4. Tick each line you can show, with that evidence and nothing else:
    `vantage_item {"actions":[{"item":"SW-12","tick":{"criterion":2,"check":"<the run or link that showed it>"}}]}`
    (one of `commit`, `check`, `note`, or `picture`). When every line is met and a
@@ -5038,8 +5055,9 @@ It acts as its template's own agent, in its install's workspace alone.
 4. Find repeats: `vantage_find` its key words in the same kind, open
    ones first. A true repeat links `duplicates` and moves to
    `duplicate`, with a note that says why.
-5. When its words do not say what it asks for, ask the asker: move it to
-   `waiting` with the question as the note. Their answer brings it back.
+5. When its words do not say what it asks for, ask the asker
+   (`{"item": "REQ-12", "ask": "..."}`) and stop. It stays in
+   `triaging`, and their answer sends it to you again.
 6. Set its values with a `vantage_patch`, never a guess you cannot say
    why:
    - **size**: small (one sitting), medium (a few), or large (needs
@@ -5172,8 +5190,8 @@ document.
 - A commit says which lines of its item's Done when it meets, in a
   `Meets:` trailer (VAN-3128): `Meets: SW-12#1, SW-12#3`, each line by
   its place in the list, from 1. The hub ticks each with the commit as
-  its evidence when it first links the commit. A place the list lacks, a
-  `(live)` line, or a `(person)` line is a warning on the run, and stays
+  its evidence when it first links the commit. A place the list lacks,
+  or a `(live)` or `(picture)` line, is a warning on the run, and stays
   open. A commit that meets no line says `Meets: none`.
 - A release ships what was reported done. The `git` connector's
   `releases` says how a repository releases: a glob of the tags that are

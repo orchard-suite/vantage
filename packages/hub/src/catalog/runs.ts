@@ -22,7 +22,9 @@ import { append, HUB, stateById } from '../tracking/store.ts';
 import { itemTransaction } from '../tracking/feed.ts';
 import { kindById } from '../tracking/kinds.ts';
 import { membersOf, namedBy } from '../tracking/gate.ts';
-import type { EventData, LinkRel } from '../tracking/state.ts';
+import { QUESTION_MAX, type EventData, type LinkRel } from '../tracking/state.ts';
+import { hubAsks } from '../tracking/questions.ts';
+import { clip } from '../tracking/notices.ts';
 
 /** The catalog's event that runs ended; its data names them by id. */
 export const RUNS_EVENT = 'orrery.runs.ended';
@@ -40,6 +42,9 @@ const ENDED_WELL = new Set(['succeeded']);
 const ENDED = new Set(['succeeded', 'failed', 'unknown', 'declined', 'cancelled', 'returned']);
 
 /** How a run that did not end well ended, in words. */
+/** The answers the owner of an item whose run did not end well picks from. */
+const RUN_ANSWERS = ['Ask for it again', 'Change the work'] as const;
+
 const ENDING: Readonly<Record<string, string>> = { failed: 'failed', unknown: 'ended and its runner could not say how', declined: 'was declined', cancelled: 'was cancelled', returned: 'was sent back' };
 
 /** The kept form of a run a caller names; only an item's wait may name one, and only on a hub that reads a catalog. */
@@ -154,7 +159,7 @@ export async function readRun(ctx: AppContext, orgId: string, runId: string, cau
   return { ended: true, missed, items: items.length };
 }
 
-/** One event on an item that waits on a run: how the run ended; one that did not end well names the item's owner, with the reason, so it reaches them. */
+/** One event on an item that waits on a run: how the run ended; one that did not end well asks the item's owner what follows, with the reason and the run's link (VAN-3137, VANR-380). */
 async function tellItem(ctx: AppContext, orgId: string, itemId: string, data: Extract<EventData, { type: 'waited' }>): Promise<void> {
   await itemTransaction(ctx.db, async (tx) => {
     const before = await stateById(tx, itemId, true);
@@ -164,11 +169,14 @@ async function tellItem(ctx: AppContext, orgId: string, itemId: string, data: Ex
     const members = await membersOf(tx, orgId, kind.definition);
     const named = (x: typeof before) => namedBy(kind.definition, x, members);
     const ran = data.well ? `ended well` : ENDING[data.state] ?? `ended ${data.state}`;
-    let s = await append(tx, { orgId, itemId, before, data, actor: HUB, key: undefined, answer: `${before.key}: ${data.target} ${ran}`, named });
+    const s = await append(tx, { orgId, itemId, before, data, actor: HUB, key: undefined, answer: `${before.key}: ${data.target} ${ran}`, named });
     if (data.well) return;
-    const owner = before.owner?.kind === 'user' ? (await maybe<{ email: string | null }>(tx, 'select email from users where id = $1', [before.owner.id]))?.email : undefined;
-    const text = `${owner ? `@${owner} ` : ''}**${data.target} ${ran}.** ${data.reason ?? 'The catalog gave no reason.'}${data.link ? ` [Its run](${data.link}).` : ''}\n\nWhat follows is the owner's to say: ask for it again, or change the work.`;
-    s = await append(tx, { orgId, itemId, before: s, data: { type: 'noted', text }, actor: HUB, key: undefined, answer: `${before.key}: noted for its owner`, named });
+    const link = data.link ? ` [Its run](${data.link}).` : '';
+    const ask = '\n\nWhat follows is yours to say: ask for it again, or change the work.';
+    const reason = clip(data.reason ?? 'The catalog gave no reason.', QUESTION_MAX - data.target.length - ran.length - link.length - ask.length - 8);
+    const asked = await hubAsks(tx, orgId, s, kind.definition, `**${data.target} ${ran}.** ${reason}${link}${ask}`, named, RUN_ANSWERS);
+    // An item with nobody to ask keeps the word as a note.
+    if (asked === s) await append(tx, { orgId, itemId, before: s, data: { type: 'noted', text: `**${data.target} ${ran}.** ${data.reason ?? 'The catalog gave no reason.'}${link}` }, actor: HUB, key: undefined, answer: `${before.key}: noted`, named });
   });
 }
 

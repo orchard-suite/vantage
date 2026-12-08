@@ -84,7 +84,12 @@ const COUNTS: Readonly<Record<Exclude<Fact, 'time'>, string>> = {
   'came-back': `${COLS} select $1, ${DAY}, 'came-back', i.workspace_id, ${SCOPE}, i.id, lc.actor_id, lc.agent_id, i.labels ->> 'size', e.id, null::double precision, null::text, i.kind_id
     ${ITEM} ${PREV_CLASS} ${LAST_CLAIM}
     where ${IN_DAYS} and e.type = 'moved' and e.data ->> 'class' <> 'done' and prev.class = 'done' and ${WORK}`,
-  ask: `${COLS} select $1, ${DAY}, 'ask', i.workspace_id, ${SCOPE}, i.id, pm.actor_id, pm.agent_id, i.labels ->> 'size', e.id, ${MS('e.at', 'pm.at')}, 'ms', i.kind_id
+  // An answered question (VAN-3137); before it, a move out of a state a question parked the item in.
+  ask: `${COLS} select $1, ${DAY}, 'ask', i.workspace_id, ${SCOPE}, i.id, q.actor_id, q.agent_id, i.labels ->> 'size', e.id, ${MS('e.at', 'q.at')}, 'ms', i.kind_id
+    ${ITEM} join lateral (select p.at, p.actor_id, p.agent_id from item_events p where p.item_id = e.item_id and p.type = 'asked' and p.data ->> 'id' = e.data ->> 'asked' and p.position < e.position limit 1) q on true
+    where ${IN_DAYS} and e.type = 'answered'
+    union all
+    select $1, ${DAY}, 'ask', i.workspace_id, ${SCOPE}, i.id, pm.actor_id, pm.agent_id, i.labels ->> 'size', e.id, ${MS('e.at', 'pm.at')}, 'ms', i.kind_id
     ${ITEM} ${PREV_MOVE}
     where ${IN_DAYS} and e.type = 'moved' and (pm.data ->> 'question')::boolean is true`,
   approval: `${COLS} select $1, ${DAY}, 'approval', i.workspace_id, ${SCOPE}, i.id, pm.actor_id, pm.agent_id, i.labels ->> 'size', e.id, ${MS('e.at', 'pm.at')}, 'ms', i.kind_id

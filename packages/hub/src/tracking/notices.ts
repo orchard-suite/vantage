@@ -6,7 +6,7 @@
  * to an agent, and never to the person who made the event (VAN-6003). An
  * agent acts for its person, so its events are theirs too: they reach that
  * person only when the agent asks them to act, by a move that waits on them
- * or a question.
+ * or a question (VAN-3137).
  */
 import { BUILT_IN_ROLES, type JobAct } from '@vantage/model';
 import { rootOf, stateOf, takesBack, type KindDef } from './kinds.ts';
@@ -15,6 +15,7 @@ import type { SomeLevels } from './steps.ts';
 import { dueOf } from './due.ts';
 import type { EventData, ItemState, Owner } from './state.ts';
 import type { ItemNoticeKind } from './notice-kinds.ts';
+import { asks } from './questions.ts';
 
 
 export interface Notice {
@@ -39,8 +40,6 @@ export interface NoticeInput {
   readonly teams: ReadonlyMap<string, readonly string[]>;
   /** Who made the event: their person, whether they made it themselves or an agent did for them, and whether the hub made it on the item's proof. */
   readonly actor: { readonly userId: string | null; readonly person: boolean; readonly hub?: boolean; readonly label: string };
-  /** For a move out of a state that waits: the person whose run asked the question it answers. */
-  readonly askedBy?: string | null;
   /** The people the event's note mentions, by user id. */
   readonly mentioned?: readonly string[];
   /** The name of the item's scope in the tree, for words a person reads; the scope's id when the tree does not name it. */
@@ -70,9 +69,10 @@ export function ownerPeople(owner: Owner | null, teams: ReadonlyMap<string, read
 }
 
 /** The teams the rules may need: the owner's, and those a kind's roles name. */
-export function teamsNamed(after: Pick<ItemState, 'owner'>, members: Members): string[] {
+export function teamsNamed(after: Pick<ItemState, 'owner' | 'questions'>, members: Members): string[] {
   const out = new Set<string>();
   if (after.owner?.kind === 'team') out.add(after.owner.id);
+  for (const q of after.questions) q.to.forEach((o) => o.kind === 'team' && out.add(o.id));
   for (const m of members.values()) m.teams.forEach((t) => out.add(t));
   return [...out];
 }
@@ -114,8 +114,8 @@ function waitingFor(input: NoticeInput): Map<string, string[]> {
 
 /**
  * What an item waits on one person to do, by the same rules a waiting
- * notice follows: answer its question when it waits and they answer for
- * it, or each move out of its state a role of theirs names (the owner, the
+ * notice follows: answer a question open on it that asks them (VAN-3137),
+ * or each move out of its state a role of theirs names (the owner, the
  * asker, or a role the kind declares), less an approval of their own
  * submission and a review of their own work where self approval is off
  * (VAN-2031), and a move that only takes work back (VANR-398), a move on
@@ -124,8 +124,7 @@ function waitingFor(input: NoticeInput): Map<string, string[]> {
 export function waitsOn(def: KindDef, item: ItemState, caller: { readonly userId: string; readonly teamIds: readonly string[] }, members: Members, selfOff?: boolean, jobs?: readonly JobAct[], steps?: SomeLevels): string[] {
   if (item.class === 'done') return [];
   const mineOwner = item.owner ? (item.owner.kind === 'user' ? item.owner.id === caller.userId : caller.teamIds.includes(item.owner.id)) : false;
-  const answers = rootOf(def) === 'request' ? item.askerId === caller.userId : mineOwner || (!item.owner && item.askerId === caller.userId);
-  if (stateOf(def, item.state)?.waits) return answers ? ['answer its question'] : [];
+  if (item.questions.some((q) => asks(q, caller))) return ['answer its question'];
   const out: string[] = [];
   for (const m of movesOnFirst(def, shapedMoves(def, { ...(steps ? { steps } : {}) }).filter((x) => x.from === item.state && jobHere(x, { jobs })))) {
     const named = (m.who ?? []).some((role) => {
@@ -188,15 +187,20 @@ function eventNotices(input: NoticeInput): Notice[] {
     case 'note-edited':
       mention(data.text);
       break;
+    case 'asked':
+      // A question tells the people it asks, and those who watch the item (VAN-3137).
+      out.push({ kind: 'question', to: [...data.to.flatMap((o) => ownerPeople(o, teams)), ...after.watchers], title: `${by} asks you on ${k}: ${title}`, text: clip(data.text) });
+      break;
+    case 'answered': {
+      // An answer tells whoever asked, the item's holders, and its watchers, so the work goes on.
+      const q = before?.questions.find((x) => x.id === data.asked);
+      const said = [data.answer, data.text].filter(Boolean).join(': ');
+      out.push({ kind: 'answered', to: [...(q?.by ? [q.by] : []), ...after.holders, ...(after.claim ? [after.claim.userId] : []), ...after.watchers], title: `${by} answered on ${k}: ${title}`, text: clip(said || 'The question on it is answered.') });
+      if (data.text) mention(data.text);
+      break;
+    }
     case 'moved': {
-      const waits = (id: string): boolean => !!stateOf(def, id)?.waits;
-      if (waits(data.to)) {
-        // A request's question is for the person who asked for it (VAN-3029); any other item's for its owner.
-        const answerer = rootOf(def) === 'request' && after.askerId ? [after.askerId] : ownerPeople(after.owner, teams);
-        out.push({ kind: 'question', to: [...(answerer.length ? answerer : after.askerId ? [after.askerId] : []), ...after.watchers], title: `${by} asks you on ${k}: ${title}`, text: clip(data.note ?? 'A question waits for your answer on the item.') });
-      } else if (before && waits(data.from)) {
-        if (input.askedBy) out.push({ kind: 'answered', to: [input.askedBy, ...after.watchers], title: `${by} answered on ${k}: ${title}`, text: clip(data.note ?? `${k} moved on to ${stateOf(def, data.to)?.text ?? data.to}.`) });
-      } else if (actor.hub) {
+      if (actor.hub) {
         // Nobody made a move the proof made, so the people the item names hear it as news (VAN-3009), beside any move it now waits for.
         const into = stateOf(def, data.to)?.text ?? data.to;
         const waits = waiting('moved it to', data.note);

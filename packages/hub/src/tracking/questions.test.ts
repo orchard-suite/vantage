@@ -1,0 +1,123 @@
+/** A question is a fact on an item, never a state (VAN-3137): asked in any state, it moves nothing, and the answer clears it. */
+import { describe, expect, test } from 'bun:test';
+import { pageModel, testApp, headVersionOf } from '../testing.ts';
+import { createAgent } from '../auth/agents.ts';
+import type { Principal } from '../auth/principal.ts';
+import { roadmapOf } from './roadmap-view.ts';
+import type { HttpError } from '../http.ts';
+import { findItem } from './access.ts';
+import { hasFact } from './facts.ts';
+import { cardOf, find } from './read.ts';
+import { move, put } from './write.ts';
+import { answerQuestion, ask, askedOf } from './questions.ts';
+import type { KindDef } from './kinds.ts';
+
+const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
+const PLAN = 'title: Shop roadmap\nkind: { prefix: PLAN, name: Shop roadmap, base: roadmap-item }\nviews: []\n';
+
+/** A kind of its own that parks a question in a state, as kinds did before VAN-3137. */
+const PARKED = `title: Shop jobs
+kind: { prefix: SJ, name: Shop jobs, lifecycle: flow }
+views:
+  - id: flow
+    kind: lifecycle
+    title: How a shop job moves
+    states:
+      - { id: open, text: Open, class: not-started }
+      - { id: doing, text: Doing, class: in-progress }
+      - { id: waiting, text: Waiting, class: in-progress }
+      - { id: done, text: Done, class: done }
+    moves:
+      - { from: open, to: doing, label: start, who: [author] }
+      - { from: doing, to: waiting, label: ask, who: [author], needs: [note] }
+      - { from: waiting, to: doing, label: answer, who: [author] }
+      - { from: doing, to: done, label: finish, who: [author] }
+`;
+
+const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
+
+async function seeded(yaml = WORK) {
+  const t = await testApp();
+  const me = await t.bearer('author');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
+  const made = await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml }) });
+  expect(made.status).toBe(201);
+  const item = async (key: string) => (await findItem(t.ctx, me.principal, key)).item;
+  const slug = (await t.ctx.db.query<{ slug: string }>('select d.slug from documents d join item_kinds k on k.document_id = d.id order by d.created_at desc limit 1'))[0]!.slug;
+  return { t, me, ws, slug, item };
+}
+
+describe('a question on an item', () => {
+  test('is asked in any state and moves nothing; the item waits on its person until the answer clears it', async () => {
+    const { t, me, item } = await seeded();
+    await put(t.ctx, me.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
+    // Not started: it stays open.
+    expect((await ask(t.ctx, me.principal, 'SW-1', 'Which region holds the cache?', 'a1')).line).toBe('SW-1 asks a person; it stays in open and waits on their answer');
+    const asked = await item('SW-1');
+    expect(asked.state).toBe('open');
+    expect(asked.questions.map((q) => [q.text, q.to])).toEqual([['Which region holds the cache?', [{ kind: 'user', id: me.principal.userId }]]]);
+    expect(await hasFact(t.ctx.db, asked.id, 'waiting')).toBe(true);
+    expect((await find(t.ctx, me.principal, { kinds: ['SW'], fact: 'waiting' })).rows.map((r) => r.key)).toEqual(['SW-1']);
+    // Under way, a second question stands beside the first.
+    await move(t.ctx, me.principal, 'SW-1', { to: 'doing' }, 'm1');
+    await ask(t.ctx, me.principal, 'SW-1', 'How long does a price live?', 'a2', ['A day', 'A week']);
+    expect((await item('SW-1')).questions).toHaveLength(2);
+    // An answer names the question, or takes the newest that asks the person.
+    expect((await answerQuestion(t.ctx, me.principal, 'SW-1', { option: 'A day' }, 'q1')).line).toBe('SW-1 answered: A day; it stays in doing');
+    expect((await item('SW-1')).questions.map((q) => q.text)).toEqual(['Which region holds the cache?']);
+    await answerQuestion(t.ctx, me.principal, 'SW-1', { text: 'Central US.' }, 'q2');
+    const answered = await item('SW-1');
+    expect([answered.state, answered.questions]).toEqual(['doing', []]);
+    expect(await hasFact(t.ctx.db, answered.id, 'waiting')).toBe(false);
+    // Done work asks nothing more.
+    await move(t.ctx, me.principal, 'SW-1', { to: 'done' }, 'm2');
+    expect((await refusal(ask(t.ctx, me.principal, 'SW-1', 'One more thing?', 'a3'))).status).toBe(409);
+  });
+
+  test('on a roadmap item, an agent asks with answers as on a work item; its person sees it on the Desk, the card, the roadmap, and a query, and the answer clears it', async () => {
+    const { t, me, item } = await seeded(PLAN);
+    await put(t.ctx, me.principal, { kind: 'PLAN', title: 'Prices answer in a blink', owner: 'me' }, 'p1');
+    const state = (await item('PLAN-1')).state;
+    const laptop = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
+    const agent: Principal = { ...me.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run: 'run-1' };
+    expect((await ask(t.ctx, agent, 'PLAN-1', '**Which lane comes first?**', 'a1', ['Lane 1', 'Lane 3'])).line).toBe(`PLAN-1 asks a person: Lane 1, Lane 3; it stays in ${state} and waits on their answer`);
+    const f = await findItem(t.ctx, me.principal, 'PLAN-1');
+    expect(f.item.state).toBe(state);
+    expect((await cardOf(t.ctx, me.principal, f)).turn).toContain('to answer its question');
+    const desk = await pageModel(t, '/?tab=answer', me.headers, 'desk');
+    expect(desk.view.desk.rows.find((r) => r.id === 'item:PLAN-1')?.lane).toBe('answer');
+    const asking = async () => (await roadmapOf(t.ctx, me.principal, 'PLAN')).items.find((i) => i.key === 'PLAN-1')?.asking ?? false;
+    expect(await asking()).toBe(true);
+    expect((await find(t.ctx, me.principal, { kinds: ['PLAN'], fact: 'waiting' })).rows.map((r) => r.key)).toEqual(['PLAN-1']);
+    await answerQuestion(t.ctx, me.principal, 'PLAN-1', { option: 'Lane 3' }, 'q1');
+    expect([(await item('PLAN-1')).state, (await item('PLAN-1')).questions]).toEqual([state, []]);
+    expect(await asking()).toBe(false);
+  });
+
+  test("asks a request's asker, else the owner, else whoever asked for it", () => {
+    const work = { root: 'work-item', base: 'work-item' } as unknown as KindDef;
+    const request = { root: 'request', base: 'request' } as unknown as KindDef;
+    const owner = { kind: 'team' as const, id: 'shop' };
+    expect(askedOf(request, { askerId: 'u-ana', owner })).toEqual([{ kind: 'user', id: 'u-ana' }]);
+    expect(askedOf(work, { askerId: 'u-ana', owner })).toEqual([owner]);
+    expect(askedOf(work, { askerId: 'u-ana', owner: null })).toEqual([{ kind: 'user', id: 'u-ana' }]);
+    expect(askedOf(work, { askerId: null, owner: null }, 'u-ben')).toEqual([{ kind: 'user', id: 'u-ben' }]);
+  });
+
+  test('a kind that drops its waiting state takes each item there back to where it was asked, its question open on it', async () => {
+    const { t, me, ws, slug, item } = await seeded(PARKED);
+    await put(t.ctx, me.principal, { kind: 'SJ', title: 'Paint the sign', owner: 'me' }, 'p1');
+    await move(t.ctx, me.principal, 'SJ-1', { to: 'doing' }, 'm1');
+    await move(t.ctx, me.principal, 'SJ-1', { to: 'waiting', note: 'Which blue?' }, 'm2');
+    // The move a question made before VAN-3137 carried the question on it.
+    await t.ctx.db.query(`update item_events set data = data || '{"question": true}' where type = 'moved' and data ->> 'to' = 'waiting'`);
+    const yaml = PARKED.replace(/ {6}- \{ id: waiting.*\n/, '').replace(/ {6}- \{ from: (doing, to: waiting|waiting, to: doing).*\n/g, '').replace('lifecycle: flow }', 'lifecycle: flow, restate: { waiting: open } }');
+    const saved = await t.json(`/api/v1/workspaces/${ws}/documents/${slug}`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ yaml, expectedVersion: await headVersionOf(t, ws, slug) }) });
+    expect(saved.status).toBe(200);
+    const after = await item('SJ-1');
+    // It was asked in doing, so it goes back there; the map's open is for an item no question parked.
+    expect(after.state).toBe('doing');
+    expect(after.questions.map((q) => [q.text, q.by])).toEqual([['Which blue?', me.principal.userId]]);
+    expect(await hasFact(t.ctx.db, after.id, 'waiting')).toBe(true);
+  });
+});

@@ -40,8 +40,9 @@ kind: { prefix: PAYR, name: Payments risks, base: risk }
   taken away after they filed). A member's request may go straight to
   work; shape a filer's against the space's standards and records
   first. Its lifecycle: `new`, `triaging` (with the triage agent),
-  `waiting` (someone asked the asker; the question goes to the person
-  who filed it), `triaged`, `accepted`, `declined`, and `duplicate`.
+  `triaged`, `accepted`, `declined`, and `duplicate`. A question on a
+  request goes to the person who filed it, in whatever state it stands
+  (VAN-3137).
 - With no triage agent installed in the space, nothing of triage shows
   there. A person sets the request's owner, scope, and `size` as on any
   item, and accepts it (note), declines it (note), marks it a duplicate
@@ -50,8 +51,9 @@ kind: { prefix: PAYR, name: Payments risks, base: risk }
   request goes to it: by itself when the install says so, or with one
   press of Triage, which needs nothing from the person. In `triaging`
   only the agent moves it: to `triaged` (owner, scope, and size set), to
-  `waiting`, to `duplicate`, or back to `new` with what it tried and
-  what it needs. A person then makes only the decision, accept or
+  `duplicate`, or back to `new` with what it tried and what it needs. It
+  may ask the asker and stop; their answer sends the request to it
+  again. A person then makes only the decision, accept or
   decline, from the agent's pick. The work a request becomes links
   `came-from` it, and then the request is `accepted`.
 - Under a standing delegation every change to a request is the `triage`
@@ -59,6 +61,6 @@ kind: { prefix: PAYR, name: Payments risks, base: risk }
   act. Either kind may be a base for an estate's own.
 - The program read (`program/<scope>#risks` and `#requests`) lists a
   scope's open risks (open, mitigating, or accepted), the most exposed
-  first, and its requests nobody triaged (new, or waiting on the asker),
+  first, and its requests nobody triaged (new, with or without a question to the asker),
   oldest first. A module or the estate's broker files a request through
   the event door (guide#events-on-the-broker).

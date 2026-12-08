@@ -404,7 +404,7 @@ export const LifecycleStateSchema = z
     text: z.string().min(1).describe('The state as people say it: In review'),
     class: z.enum(STATE_CLASSES).describe('not-started, in-progress, done, or parked'),
     page: z.string().optional().describe('A Markdown page beside the document that says how to do the work in this state'),
-    waits: z.boolean().optional().describe('Where an item waits for a person to answer a question asked on it; an agent asks by moving it here'),
+    waits: z.boolean().optional().describe('Retired (VAN-3137): read and ignored. A question is a fact on the item, asked in any state, never a state to move into'),
     job: z.enum(JOB_ACTS).optional().describe('Where an item waits on the job installed in its space that does this (VAN-3134): triage. It waits on no person there; a move into it fires that job, and the job moves it on'),
     evidence: z.array(EvidenceEntrySchema).min(1).max(10).optional().describe('What puts an item here on its own (VAN-3059): any one entry that carries every commit naming the item. A state with evidence is a stage of the kind\'s delivery path'),
     optional: z.boolean().optional().describe('In a binding lifecycle: a kind built on it may leave this state out, joining each proof move into it to the proof moves out of it'),

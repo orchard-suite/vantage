@@ -65,9 +65,9 @@ export async function sendToJob(db: Db, orgId: string, itemId: string, act: JobA
   });
 }
 
-/** The items in a workspace that wait on a job doing this act, oldest first. */
+/** The items in a workspace that wait on a job doing this act, oldest first; one with a question open waits on a person until it is answered (VAN-3137). */
 export async function itemsWithJob(db: Db, workspaceId: string, act: JobAct): Promise<{ id: string; key: string }[]> {
-  const rows = await db.query<{ id: string; key: string; kind_id: string; state: string }>("select i.id, i.key, i.kind_id, i.state from items i where i.workspace_id = $1 and i.class = 'not-started' order by i.created_at", [workspaceId]);
+  const rows = await db.query<{ id: string; key: string; kind_id: string; state: string }>("select i.id, i.key, i.kind_id, i.state from items i where i.workspace_id = $1 and i.class = 'not-started' and jsonb_array_length(i.questions) = 0 order by i.created_at", [workspaceId]);
   const defs = new Map<string, KindDef | undefined>();
   const out: { id: string; key: string }[] = [];
   for (const r of rows) {

@@ -11,7 +11,7 @@ describe('the reason a session goes on with its hand-out', () => {
     expect(reason).toContain('- [SW-1 (Stock the shelves)](https://hub.example.com/w/shop/work/SW-1): its holder');
     expect(reason).toContain('Then these, which wait on the pieces above:\n- [SW-2 (Price the stock)]');
     expect(reason).toContain('Do not stop to report one piece');
-    expect(reason).toContain('(person)');
+    expect(reason).toContain('ask on the item (vantage_item ask)');
   });
 
   test('lets the turn end when nothing left is the run’s: all done, or all waiting on a person', () => {

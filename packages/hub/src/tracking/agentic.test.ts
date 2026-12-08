@@ -117,23 +117,20 @@ async function seeded(yaml = TEAM) {
 describe('an item on the base, end to end', () => {
   test('the owner\'s agent in their session approves the plan, a builder asks for the check only with every line ticked, and proof passes it (VAN-3135)', async () => {
     const { t, owner, builder, checker, ownersAgent } = await seeded();
-    await put(t.ctx, owner.principal, { kind: 'TW', title: 'Cache the prices', owner: 'me', labels: { size: 'small' }, body: `${SHAPED}- (person) The shop's owner likes the speed.\n` }, 'p1');
+    await put(t.ctx, owner.principal, { kind: 'TW', title: 'Cache the prices', owner: 'me', labels: { size: 'small' }, body: `${SHAPED}- The cache empties on a price change.\n` }, 'p1');
     await move(t.ctx, ownersAgent, 'TW-1', { to: 'shaping' }, 'm1');
     // A background run with no standing delegation never approves; the agent in its person's session does.
     expect((await refusal(move(t.ctx, { ...ownersAgent, background: { kind: 'routine', ref: 'r1' } }, 'TW-1', { to: 'ready' }, 'm2'))).message).toContain('a background run never approves TW-1');
     expect((await move(t.ctx, ownersAgent, 'TW-1', { to: 'ready' }, 'm3')).line).toContain('ready');
     await move(t.ctx, builder.principal, 'TW-1', { to: 'building' }, 'm4');
     await claim(t.ctx, builder.principal, 'TW-1', undefined, 'c1');
-    // The check waits on every line ticked with evidence, or marked (person); the refusal names the lines.
-    const short = await refusal(move(t.ctx, builder.principal, 'TW-1', { to: 'verifying', note: 'Built.' }, 'm5'));
-    expect(short.message).toContain('every line of its Done when ticked with its evidence, or marked (person), first (VAN-3135); not yet: 1. A price shows in a second.');
-    expect(short.message).not.toContain('2. (person)');
+    // The check waits on every line ticked with evidence; the refusal names the lines.
     await tick(t.ctx, builder.principal, 'TW-1', { criterion: 1, check: 'bun test prices: 4 pass' }, 't1');
-    await move(t.ctx, builder.principal, 'TW-1', { to: 'verifying', note: 'Built in a worktree; tests pass.' }, 'm6');
-    // Nobody presses the check: a person is refused, and the line waiting on a person holds it there.
-    expect((await refusal(move(t.ctx, checker.principal, 'TW-1', { to: 'shipping', note: 'Looks good.' }, 'm7'))).message).toContain('here proof makes it');
-    expect((await findItem(t.ctx, owner.principal, 'TW-1')).item.state).toBe('verifying');
-    await tick(t.ctx, owner.principal, 'TW-1', { criterion: 2, note: 'Faster, thanks.' }, 't2');
+    const short = await refusal(move(t.ctx, builder.principal, 'TW-1', { to: 'verifying', note: 'Built.' }, 'm5'));
+    expect(short.message).toContain('every line of its Done when ticked with its evidence first (VAN-3135); not yet: 2. The cache empties on a price change.');
+    // Nobody presses the check: a person is refused, and proof passes it once every line is met.
+    expect((await refusal(move(t.ctx, checker.principal, 'TW-1', { to: 'shipping', note: 'Looks good.' }, 'm7'))).message).toContain('TW-1');
+    await tick(t.ctx, builder.principal, 'TW-1', { criterion: 2, check: 'bun test cache: 2 pass' }, 't2');
     expect((await findItem(t.ctx, owner.principal, 'TW-1')).item.state).toBe('shipping');
   });
 

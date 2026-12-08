@@ -1,25 +1,21 @@
 /**
  * The live run on an item (VAN-3065). A runtime reports its run as it
  * goes: it starts, each step, and its end, in one shape for every runtime
- * (ORC-4007). A person answers a question with one of its options, and
- * retries, refines, or withdraws a run that ended asking for them. Each is
+ * (ORC-4007). A person retries, refines, or withdraws a run that ended
+ * asking for them. Each is
  * an item event through the one append, so it goes onto the broker as
  * every item event does, and the runtime hears it there.
  */
 import { tickedAct } from '../desk/acts.ts';
-import { pinOf } from './footing-read.ts';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { isAgent, runOf } from '../auth/principal.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
-import { maybe, type Db } from '../db/db.ts';
-import { classOf } from './kinds.ts';
-import { checkMove, membersOf, namedBy } from './gate.ts';
-import { findItem, requireAuthor, requireNotManaged } from './access.ts';
+import { membersOf, namedBy } from './gate.ts';
+import { findItem, requireAuthor } from './access.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
 import { bodyOf } from './read.ts';
-import { groundOf } from './ground.ts';
 import { runTicks } from './criteria.ts';
 import { NEEDS_SOMEONE, NEXT_ROUND, NOTE_MAX, RUN_ACTS, RUN_OUTCOMES, RUN_TEXT_MAX, STEP_STATUSES, needsSomeone, type EventData, type RunAct } from './state.ts';
 
@@ -106,44 +102,6 @@ export async function reportRun(ctx: AppContext, p: Principal, ref: string, repo
   });
   if (ticked && out.status === 'done') await tickedAct(ctx, p, f.item);
   return out;
-}
-
-/** The question an item waits on, when the newest move made it wait for one: its words and the answers it offers. */
-export async function questionOf(db: Db, itemId: string, state: string): Promise<{ readonly note: string; readonly options: readonly string[] } | undefined> {
-  const m = await maybe<{ data: Extract<EventData, { type: 'moved' }> }>(db, "select data from item_events where item_id = $1 and type in ('moved', 'restated', 'mirrored') order by position desc limit 1", [itemId]);
-  const d = m?.data;
-  return d && d.type === 'moved' && d.question && d.to === state ? { note: d.note ?? '', options: d.options ?? [] } : undefined;
-}
-
-/**
- * A person answers the question an item waits on: with one of the answers
- * it offers, with words, or both. The item moves back to the state it was
- * asked from, which resumes the run, or starts its next round.
- */
-export async function answerQuestion(ctx: AppContext, p: Principal, ref: string, input: { readonly option?: string | undefined; readonly text?: string | undefined }, key: string | undefined): Promise<WriteAnswer> {
-  if (isAgent(p) || p.module) throw forbidden('a person answers a question; an agent asks one');
-  const again = await repeat(ctx, p, key);
-  if (again) return again;
-  const words = input.text?.trim() || undefined;
-  if (!input.option && !words) throw badRequest('an answer picks one of the answers offered (option), or says words (text), or both');
-  if (words && words.length > NOTE_MAX) throw badRequest(`an answer is at most ${NOTE_MAX} characters; attach a longer text as a file`);
-  const f = await findItem(ctx, p, ref);
-  requireNotManaged(f);
-  const def = f.kind.definition;
-  const members = await membersOf(ctx.db, p.orgId, def);
-  const ground = await groundOf(ctx, f.item);
-  return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
-    const s = before!;
-    const q = await questionOf(tx, s.id, s.state);
-    if (!q) throw new HttpError(409, `${s.key} waits on no question; write a note instead`);
-    if (input.option !== undefined && !q.options.includes(input.option)) throw badRequest(`${s.key}'s question offers ${q.options.length ? q.options.join(', ') : 'no answers to pick; answer it in words'}`);
-    const to = s.enteredFrom;
-    if (!to || !def.moves.some((m) => m.from === s.state && m.to === to)) throw new HttpError(409, `${s.key}'s lifecycle draws no move back from ${s.state} to ${to ?? 'where it was asked'}; move it where the work goes on, with your answer as its note`);
-    const note = [input.option, words].filter(Boolean).join(': ');
-    const gate = checkMove(def, s, to, f.caller, members, { note, ground });
-    if (!gate.ok) throw new HttpError(409, `${s.key} did not move: ${gate.why}`, { open: gate.open, say: gate.say });
-    return { events: [{ id: s.id, data: { type: 'moved', from: s.state, to, class: classOf(def, to)!, note, ...(input.option !== undefined ? { answer: input.option } : {}), ...(gate.move.approval ? { pin: await pinOf(tx, p.orgId, s) } : {}) } }], line: `${s.key} answered${input.option ? `: ${input.option}` : ''}, back in ${to}`, key: s.key, named: (x) => namedBy(def, x, members) };
-  });
 }
 
 /** Each act on a run, said done. */

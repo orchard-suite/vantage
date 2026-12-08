@@ -140,6 +140,24 @@ describe('a change to a base reaches every kind built on it', () => {
     expect(gone.message).toContain('kinds CR build on REQ, so it keeps its kind block');
   });
 
+  test('at start the hub takes an item out of a state its shipped base retired, back to where it was asked, its question still open (VAN-3137)', async () => {
+    const s = await seeded();
+    const p = s.ada.principal;
+    await put(s.t.ctx, p, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
+    await move(s.t.ctx, p, 'SW-1', { to: 'doing' }, 'm1');
+    // As the item stood before VAN-3137: parked in waiting by the move a question made in review.
+    await s.t.ctx.db.query(`update item_events set data = data || '{"from": "review", "to": "waiting", "question": true, "note": "Which region holds the cache?"}' where type = 'moved'`);
+    await s.t.ctx.db.query("update item_rows set state = 'waiting'");
+    await relayKinds(s.t.ctx.db, silentLogger);
+    const [row] = await s.t.ctx.db.query<{ state: string; questions: { text: string; by: string }[] }>("select state, questions from item_rows where key = 'SW-1'");
+    // Back in review, where it was asked, not doing, where the base's map would send it.
+    expect(row!.state).toBe('review');
+    expect(row!.questions.map((q) => [q.text, q.by])).toEqual([['Which region holds the cache?', p.userId]]);
+    // A second start finds nothing left to move.
+    await relayKinds(s.t.ctx.db, silentLogger);
+    expect((await s.t.ctx.db.query<{ n: number }>("select count(*)::int as n from item_events where type = 'asked'"))[0]!.n).toBe(1);
+  });
+
   test('deleting a kind document drops the kind, and is refused with a plain answer while the kind has items', async () => {
     const s = await seeded();
     const slug = s.baseSlug;

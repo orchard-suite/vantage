@@ -55,7 +55,7 @@ export interface Closed {
 }
 
 /** What an act does to the item: a move to a state, a note, letting go of it, or handing it to an agent. */
-export type ActEffect = { readonly type: 'moved'; readonly to: string } | { readonly type: 'noted' } | { readonly type: 'released' } | { readonly type: 'delegated'; readonly agentId: string };
+export type ActEffect = { readonly type: 'moved'; readonly to: string } | { readonly type: 'noted' } | { readonly type: 'answered' } | { readonly type: 'released' } | { readonly type: 'delegated'; readonly agentId: string };
 
 const live = (s: ItemState, now: number): boolean => !!s.claim && Date.parse(s.claim.until) > now;
 
@@ -79,7 +79,7 @@ async function holderName(db: Db, s: ItemState, people: (ids: readonly string[])
  */
 export async function otherEndOf(ctx: AppContext, f: Found, asker: Asker | null, people: (ids: readonly string[]) => Promise<Map<string, string>>, now = Date.now()): Promise<OtherEnd> {
   const s = f.item;
-  const waits = !!stateOf(f.kind.definition, s.state)?.waits;
+  const waits = s.questions.length > 0;
   if (live(s, now)) {
     const who = await holderName(ctx.dbRead, s, people);
     const run = s.claim!.run.startsWith('user:') ? undefined : s.claim!.run;

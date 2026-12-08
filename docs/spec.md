@@ -2637,8 +2637,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   step and a contract (VAN-0007): it needs a Done when, a size, and every
   unknown the item waits on answered or dropped. Stale work cannot start
   until its owner says it still holds or sends it back to shaping. The
-  move into verifying needs every line ticked with its evidence or
-  marked `(person)`, and a refusal names the lines. The move out of
+  move into verifying needs every line ticked with its evidence, and a
+  refusal names the lines. Every line is met by proof; a person decides
+  by answering a question on the item, never by ticking, and a write
+  that adds a `(person)` line is refused (VAN-3138). The move out of
   verifying is the check step; shipping, releasing, and done move by
   proof.
 - **Who does each step.** Triage, the plan, and the check each have a
@@ -2687,8 +2689,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   ticks on every write: open lines, and open lines a commit or a check
   meets (VAN-3129).
 - **Next turn.** Every open item names whose move it is on its card:
-  its holder, the person its question waits on, the items it waits on,
-  the person an open `(person)` line names, the agents acting for its
+  its holder, the person an open question on it asks (VAN-3137), the items it waits on,
+  the catalog runs it waits on, the agents acting for its
   owner for started work with a line a commit or a check meets, or its
   owner. The agent queue offers that started work to the owner's
   agents unless the owner held it back (`delegate: false`, a `held`
@@ -3212,7 +3214,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and cost), in one shape for every runtime
   (ORC-4007). The item folds its newest run. A note may be addressed to
   the run working it, or to its next round; a question may offer answers,
-  and a person picks one, which moves the item back where it was asked; a
+  and a person picks one, or answers in words, which clears the question
+  and moves nothing (VAN-3137); a
   run that ends failed or out of budget asks for a person, who retries,
   refines, or withdraws it. Each is an item event, so the broker carries
   it to the runtime. An agent reads the rounds at `<key>#runs`. The item
@@ -3536,8 +3539,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   it, and every five minutes as the net; an end the net finds first is
   logged as a missed event (`catalog.run.missed`). Each end appends one
   `waited` event to every open item that waits on the run, which the
-  broker carries; an end that is not well adds a note naming the
-  item's owner with the reason. An Inbox row of the run's approval names
+  broker carries; an end that is not well asks the item's owner what
+  follows, with the reason, the run's link, and two answers (ask for it
+  again, change the work), and the item stays where it is (VAN-3137). An Inbox row of the run's approval names
   the items it frees, and a question whose words link a catalog run is
   refused.
   The stage draws the acts that ask nothing or one line of words; the rest open in the owning system. An agent reads the
@@ -3609,7 +3613,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 - **API.** Nine verbs over HTTP: describe, put, move, hold and release,
   note and attach, get, find, changes, link. Each names an item by the
   caller's own key. An agent's work is forms of them: a claim and its
-  renewal are holds, a question is a move, finishing a run is a release
+  renewal are holds, a question rides a move without moving it, finishing a run is a release
   that carries the run record, the queue is a find, and a Markdown
   roadmap is a put of many. get and find take the fields wanted; a put
   changes a body by edits. Versioned and never broken; the web pages and
@@ -4158,7 +4162,7 @@ Known gaps are listed under each phase.
 12. **Agents on items.** The queue, claims that expire and renew on any
     call and from the laptop's bridge, finishing a run in one call (run
     record, move, release), handoff notes, questions that make an item
-    wait for a person, items in the working copy, `vantage_queue` and the
+    wait on a person in whatever state it stands (VAN-3137), items in the working copy, `vantage_queue` and the
     item actions, and the `vantage-work` skill. Landed.
 13. **Modules through a port.** App roles scoped to kinds (`POST
     /api/v1/apps`, the `Vantage.Module` role), a person's act recorded

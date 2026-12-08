@@ -106,7 +106,7 @@ export function landedReason(cards: readonly LandedCard[], landed: readonly Pick
   if (!open.length) return undefined;
   const shown = open.slice(0, LANDED_MAX);
   const more = open.length > shown.length ? `\n- and ${open.length - shown.length} more` : '';
-  return { reason: `This session landed commits for work that is still under way with lines of its Done when open:\n${shown.join('\n')}${more}\nFor each: tick what is met with its evidence (run a (live) line's check yourself), finish the item, or say in a note what is left and whose turn it is. A (person) line waits on its person; name it in your reply. Each is named once, and again only after a new commit for it lands.`, named: named.slice(0, LANDED_MAX) };
+  return { reason: `This session landed commits for work that is still under way with lines of its Done when open:\n${shown.join('\n')}${more}\nFor each: tick what is met with its evidence (run a (live) line's check yourself), finish the item, or say in a note what is left and whose turn it is. Where a person must decide, ask them on the item; name it in your reply. Each is named once, and again only after a new commit for it lands.`, named: named.slice(0, LANDED_MAX) };
 }
 
 /** Reads the cards of the landed items and says why the turn stops, if it does. */

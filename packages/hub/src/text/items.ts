@@ -176,7 +176,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
     ...(def.parts.length ? [`parts may be: ${def.parts.join(', ')}`] : []),
     ...(within.length ? [`part of: ${within.join(', ')}`] : []),
     ...(dated ? [`due: ${n((await findItems(ctx, p, { kinds: [kind.prefix], due: 'overdue', limit: 1 })).total)} overdue (${kind.prefix}#overdue), ${n((await findItems(ctx, p, { kinds: [kind.prefix], due: 'soon', limit: 1 })).total)} due within ${ctx.config.DUE_SOON_DAYS} days (${kind.prefix}#due-soon)`] : []),
-    `facts: ${(await Promise.all(facts.map(async (f) => `${n((await findItems(ctx, p, { kinds: [kind.prefix], fact: f, limit: 1 })).total)} ${f} (${kind.prefix}#${f}: ${factMeaning(def, f)})`))).join(', ')}`,
+    factsLine(kind.prefix, def, await Promise.all(facts.map(async (f) => [f, (await findItems(ctx, p, { kinds: [kind.prefix], fact: f, limit: 1 })).total] as const))),
     `board: ${boardLink(ctx, await workspaceSlug(ctx, kind.workspace_id), kind.prefix)}`,
     `query: vantage_outline "?kind: ${kind.prefix} owner: me state: open" names any set of its items; guide#queries`,
     ...(goal ? [`years: ${kind.prefix}#${new Date().getUTCFullYear()} lists one year's goals (a year label, or a period that reaches into it); <key>#measure its measures, <key>#toward what works toward it, <key>#parts its children`] : []),
@@ -319,4 +319,11 @@ export async function commitItem(ctx: AppContext, p: Principal, target: { create
   );
   const v = await itemThing(ctx, p, current.address);
   return { address: current.address, status: r.status === 'unchanged' ? 'unchanged' : 'saved', version: v.version, ...(v.link ? { link: v.link } : {}), message: `${r.line}${merged}` };
+}
+
+/** The kind's facts: each one some item has, with what it means; the rest named once, so an empty fact costs a word. */
+function factsLine(prefix: string, def: KindDef, counted: readonly (readonly [Fact, number])[]): string {
+  const some = counted.filter(([, c]) => c > 0).map(([f, c]) => `${n(c)} ${f} (${prefix}#${f}: ${factMeaning(def, f)})`);
+  const none = counted.filter(([, c]) => c === 0).map(([f]) => f);
+  return `facts: ${[...some, ...(none.length ? [`none ${none.join(', ')} (${prefix}#<fact> lists one; guide#working-with-items)`] : [])].join(', ')}`;
 }
