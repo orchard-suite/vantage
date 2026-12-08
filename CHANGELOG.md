@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.61.0](https://github.com/orchard-suite/vantage/compare/v5.60.7...v5.61.0) (2026-12-08)
+
+### Features
+
+* **vantage:** a wake names the session that waited ([ce581e2](https://github.com/orchard-suite/vantage/commit/ce581e2bedc47d4b96cf59cec49dcda65dce8697))
+* **vantage:** an opt-in listener resumes sessions ([0eb2d15](https://github.com/orchard-suite/vantage/commit/0eb2d1586202ae3232be10a1641776f2fa5eb72b))
+
 ## [5.60.7](https://github.com/orchard-suite/vantage/compare/v5.60.6...v5.60.7) (2026-12-08)
 
 ### Bug Fixes
