@@ -23,7 +23,7 @@ export function firstRun(workspaces: readonly AccessibleWorkspace[], documents: 
   const lists = [m.owned, m.running, m.stopped, m.waiting, m.waiting.records, m.waiting.conflicts, m.watched, m.due];
   // A hub that reads another system's approvals shows them on every Desk, so that Desk is never empty.
   const elsewhere = m.elsewhere !== undefined;
-  return !seen && workspaces.every((w) => w.kind !== 'team') && documents.every((d) => d.form === 'kind') && lists.every((l) => l.total === 0) && !m.waiting.stale.length && !desk.told.length && !desk.mentions.length && !elsewhere;
+  return !seen && workspaces.every((w) => w.kind !== 'team') && documents.every((d) => d.form === 'kind') && lists.every((l) => l.total === 0) && !m.waiting.insights.length && !desk.told.length && !desk.mentions.length && !elsewhere;
 }
 
 /** Whether a space holds nothing yet: no documents, no kind of work, no registry. */

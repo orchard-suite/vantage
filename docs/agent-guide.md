@@ -5759,9 +5759,11 @@ views: []
   detector says it better, the hub rewords the cards still open. Its scope is the
   finding's, and its owner that scope's steward. A detector files into
   the insight kind whose workspace serves the scope or the nearest scope
-  above it; with no such kind it raises nothing and says so in its log.
+  above it, else the first insight kind in the organization.
 - **Its owner hears of it** through a notice (`insight`), sent once, when
-  it is raised.
+  it is raised. Their `@me` lists open cards as one line per workspace and
+  detector, with its count, its first card, and the outline that lists
+  the rest; the Desk shows the same group as one row.
 - **It ends in an act.** Link the item, risk, or proposal it becomes
   `came-from` it, or link the insight `became` that item or a decision
   record (`{"rel": "became", "target": "PAY-0012"}`). Either way the hub
