@@ -9,7 +9,7 @@
  * acts on (Enter, the arrows at an edge) go to `onCommandKeyDown` first.
  */
 import { closeHistory, isHistoryTransaction } from '@tiptap/pm/history';
-import { EditorState, type Transaction } from '@tiptap/pm/state';
+import { EditorState, Selection, type Transaction } from '@tiptap/pm/state';
 import type { Editor as TiptapEditor } from '@tiptap/core';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type KeyboardEvent as ReactKeyboardEvent, type Ref } from 'react';
@@ -50,6 +50,10 @@ export interface PromptEditorHandle {
   focusAtEnd(): void;
   readSnapshot(): PromptEditorSnapshot;
   readSelectionRange(): ComposerSelectionRange;
+  /** Types the text at the end of the draft, as a person would; false when the box is read-only. */
+  insertTextAtEnd(text: string): boolean;
+  /** Pastes at the end of the draft, verbatim inside a code block that ends it; false when the box is read-only. */
+  pasteAtEnd(clipboardData: DataTransfer): boolean;
   /** Whether the caret, with nothing selected, sits on the first line (`start`) or the last (`end`). */
   isCaretOnVisualEdge(edge: 'start' | 'end'): boolean;
 }
@@ -76,6 +80,8 @@ export interface PromptEditorProps {
   /** A key the box may act on; true when it did, so the editor does nothing more. */
   readonly onCommandKeyDown: (key: PromptCommandKey, event: KeyboardEvent) => boolean;
   readonly onVisibleSelectionChange?: () => void;
+  readonly onFocus?: () => void;
+  readonly onBlur?: () => void;
   readonly placeholder: string;
   readonly disabled?: boolean;
   /** The new chat's box is taller. */
@@ -107,7 +113,7 @@ export function PromptEditor(props: PromptEditorProps) {
 }
 
 function PromptEditorInner(props: PromptEditorProps & { readonly cursor: number; readonly initialExpandedCursor: number }) {
-  const { ref, value, cursor, placeholder, disabled = false, roomy, pageKeys } = props;
+  const { ref, value, cursor, placeholder, disabled = false, roomy, pageKeys, onFocus, onBlur } = props;
   const latestValueRef = useRef(value);
   const lastKeydownCodeRef = useRef('');
   // The editor is built once, so its handlers reach the current callbacks through here.
@@ -308,6 +314,20 @@ function PromptEditorInner(props: PromptEditorProps & { readonly cursor: number;
       readSnapshot();
       return selectionRangeRef.current;
     },
+    insertTextAtEnd: (text) => {
+      if (!editor?.isEditable) return false;
+      const { view } = editor;
+      view.focus();
+      view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)).insertText(text).scrollIntoView());
+      return true;
+    },
+    pasteAtEnd: (clipboardData) => {
+      if (!editor?.isEditable) return false;
+      const { view } = editor;
+      view.focus();
+      view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
+      return insertClipboardText(view, readPastedComposerClipboard(clipboardData, isInCode(view)));
+    },
     isCaretOnVisualEdge: (edge) => {
       const snapshot = readSnapshot();
       if (snapshot.value.length === 0) return true;
@@ -359,7 +379,12 @@ function PromptEditorInner(props: PromptEditorProps & { readonly cursor: number;
 
   return (
     <div className="relative grid grid-cols-[minmax(0,1fr)]">
-      <EditorContent editor={editor} className="col-start-1 row-start-1" onKeyDown={pageKeyDown} onKeyUp={(event) => pageKeys?.onKeyUp(event.key)} onBlur={() => pageKeys?.onRelease()} onCopyCapture={(event) => copyOrCut(event, false)} onCutCapture={(event) => copyOrCut(event, true)} />
+      <EditorContent editor={editor} className="col-start-1 row-start-1" onKeyDown={pageKeyDown} onKeyUp={(event) => pageKeys?.onKeyUp(event.key)}
+        onFocus={onFocus}
+        onBlur={() => {
+          pageKeys?.onRelease();
+          onBlur?.();
+        }} onCopyCapture={(event) => copyOrCut(event, false)} onCutCapture={(event) => copyOrCut(event, true)} />
       {isEmpty && placeholder ? (
         <div dir="auto" aria-hidden="true" className="pointer-events-none col-start-1 row-start-1 px-2 py-1.5 text-start font-sans text-m leading-relaxed text-faint max-sm:text-xl">
           {placeholder}

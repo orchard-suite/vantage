@@ -26,11 +26,13 @@ import { buildComposerPromptHistoryEntries, stepComposerPromptHistory, type Comp
 import { ReadOnlyComposerBar, ReadOnlyComposerLead, ReadOnlyComposerStatus } from './read-only-bar.tsx';
 import { runStopItem, useStopRequest } from './stop-notice.tsx';
 import { submitComposerDraft } from './submission.ts';
+import { useComposerTypingGuard } from './use-typing-guard.ts';
+import type { RedirectTarget } from './use-redirect-to-composer.ts';
 import { promptSuggestionToAccept, usePromptSuggestion } from './prompt-suggestion.ts';
 import { Kbd } from '../ui/small.tsx';
 import { usageLimitsItem } from './usage-limits.tsx';
 
-export interface ChatComposerHandle {
+export interface ChatComposerHandle extends RedirectTarget {
   focus(): void;
 }
 
@@ -82,12 +84,13 @@ interface QuestionDrafts {
 
 export const NOT_CONFIGURED = 'Sprout has no model to talk to yet';
 const NO_NOTICES: readonly ComposerBannerStackItem[] = [];
+const NO_ASKS: readonly string[] = [];
 const NOT_CONFIGURED_STATUS = 'Whoever runs this hub can set one up.';
 
-export function ChatComposer({ ref, draftKey, conversation, configured, roomy, mode, onMode, modelPicker, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, editingQueued = false, onSteerQueued, onEditLatestQueued, notices: given = NO_NOTICES, onResume, question, onAnswer, planChanges = false }: ChatComposerProps) {
+export function ChatComposer({ ref, draftKey, conversation, configured, roomy, mode, onMode, modelPicker, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, editingQueued = false, onSteerQueued, onEditLatestQueued, notices: given = NO_NOTICES, onResume, question: incoming, onAnswer, planChanges = false }: ChatComposerProps) {
   const prompt = useComposerDraft(draftKey, drafts).prompt;
   const editor = useRef<PromptEditorHandle>(null);
-  useImperativeHandle(ref, () => ({ focus: () => editor.current?.focus() }), []);
+  useImperativeHandle(ref, () => ({ focus: () => editor.current?.focus(), insertTextAtEnd: (text) => editor.current?.insertTextAtEnd(text) ?? false, pasteTextAtEnd: (data) => editor.current?.pasteAtEnd(data) ?? false }), []);
   const [history, setHistory] = useState<{ readonly key: string; readonly position: ComposerPromptHistoryPosition | null }>({ key: draftKey, position: null });
   const position = history.key === draftKey ? history.position : null;
   const [invalid, setInvalid] = useState<{ readonly key: string; readonly prompt: string; readonly message: string } | null>(null);
@@ -100,6 +103,9 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
   const entries = useMemo(() => buildComposerPromptHistoryEntries((conversation?.entries ?? []).flatMap((e) => (e.kind === 'message' && !e.resumes ? [{ id: e.id, text: e.text }] : []))), [conversation?.entries]);
   const hasSendableContent = prompt.trim().length > 0;
 
+  // A question that arrives while the person types waits until they pause, so a key meant for the draft never answers it.
+  const guard = useComposerTypingGuard(draftKey, incoming ? [incoming.ask] : NO_ASKS);
+  const question = incoming && !guard.heldRequestIds.has(incoming.ask) ? incoming : undefined;
   // The questions Sprout waits on, and the person's answers so far, kept while the card is open.
   const questions = useMemo(() => (question ? pendingQuestions(question.questions) : []), [question]);
   const [held, setQuestionDrafts] = useState<QuestionDrafts | null>(null);
@@ -155,6 +161,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
     }
     setInvalid(null);
     if (!result.didDispatch) return;
+    guard.onSend();
     setHistory({ key: draftKey, position: null });
   });
 
@@ -235,8 +242,11 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
           draftKey={draftKey}
           answeringQuestion={answering}
           value={answering ? (progress?.customAnswer ?? '') : prompt}
+          onFocus={guard.onFocus}
+          onBlur={guard.onBlur}
           onChange={({ value, textChanged }) => {
             if (!textChanged) return;
+            if (!answering) guard.onDraftChange();
             const q = progress?.activeQuestion;
             if (answering && q) setAnswers((a) => ({ ...a, [q.id]: setPendingUserInputCustomAnswer(q, a[q.id], value) }));
             else drafts.setPrompt(draftKey, value);

@@ -116,6 +116,18 @@ describe('the chat page', () => {
     expect((page().getByRole('button', { name: 'Submit message' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  test('a letter typed or text pasted on the page, with no field focused, goes into the message box', async () => {
+    mount();
+    await settle();
+    const heading = page().getByRole('heading', { name: 'What should we work on?' });
+    expect(fireEvent.keyDown(heading, { key: 'D' })).toBe(false);
+    expect(promptValue()).toBe('D');
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', 'raw the shop');
+    expect(fireEvent.paste(heading, { clipboardData })).toBe(false);
+    expect(promptValue()).toBe('Draw the shop');
+  });
+
   test('the first message starts a conversation, docks the box at once, and shows the words until the hub does', async () => {
     const { f, h, moves } = mount();
     h.hold = () => undefined;

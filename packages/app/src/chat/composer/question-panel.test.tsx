@@ -106,3 +106,19 @@ test('Enter stays on a question with no answer, and words in the box are an answ
   fireEvent.click(page().getByRole('button', { name: 'Submit answers' }));
   expect(answers).toEqual([['ask_1', { answers: { 'Which shop?': 'The old shop', 'Which dock?': 'Any dock' } }]]);
 });
+
+test('a question that arrives while the person types waits until they pause, so the draft keeps its keys', async () => {
+  jest.useFakeTimers();
+  const drafts = createDraftStore();
+  const draw = (question?: { ask: string; questions: Question[] }) => (
+    <ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} mode="default" onMode={() => undefined} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} drafts={drafts} question={question} onAnswer={async () => undefined} />
+  );
+  const view = render(draw());
+  fireEvent.focusIn(box());
+  await typeInto('Draw the');
+  view.rerender(draw({ ask: 'ask_1', questions: [shop] }));
+  expect(page().queryByText('Which shop?')).toBeNull();
+  expect(promptValue()).toBe('Draw the');
+  later(1500);
+  expect(page().getByText('Which shop?')).toBeTruthy();
+});
