@@ -225,28 +225,58 @@ hub judges nothing; you do, and a person settles.
 **Sweep a registry** when your person asks, or when a program agent's
 routine says to:
 
-1. `vantage_outline <PREFIX>#seams`: the seams with their records, the
-   records on no seam, the open conflicts, and the pairs ruled not a
-   conflict. Never file one of those pairs again.
-2. Read each seam whole: `vantage_read <PREFIX>#seam-<n>`. Then each
-   category of records on no seam: `<PREFIX>#seam-off-<digit>`. A long
-   one comes in pages; read every page, as each names the next
-   (`<PREFIX>#seam-off-3.2`). A clash can sit in a record's Context or
-   Consequences as well as its Decision.
-3. Keep a short note of what each record decides, by subject. Compare
-   each record with the others on its seam, and with what earlier seams
-   said on the same subject: what leaves the hub, who may approve, what a
-   label means, what a name is now. A clash is two passages that cannot
-   both be true today. A newer record that changed an older one without
-   naming it is a clash too.
-4. Check each candidate against the code before you file it: what does
-   the code do now, and what cites each record (`vantage_outline <ref>`).
+1. `vantage_outline <PREFIX>#sweep`: how many pages the hand-out holds,
+   the open conflicts, and the pairs ruled not a conflict. Never file
+   one of those pairs again.
+2. Read every page before you compare anything: `vantage_read
+   <PREFIX>#sweep`, then `<PREFIX>#sweep.2` and on, one page per call,
+   as each names the next. The hand-out is every accepted record, oldest
+   first, each with what it decides and the records it names. Keep it
+   all in view; never boil it down to notes, because a clash hides in
+   one sentence.
+3. Then fold it one page at a time, oldest first: one turn per page,
+   never the whole registry in one answer. For each record on the page,
+   ask which passage of an earlier record, on this page or any before
+   it, is no longer true once it holds: it changes, narrows, widens,
+   renames, retires, or reorders it, or adds a case the earlier passage
+   says cannot exist. Count it even when the newer record names the
+   older one, if the older one's own words still say the old thing.
+   Look through every lens for each record:
+   - **Amendments.** A record it amends: do the older one's own words
+     still say what the amendment changed?
+   - **Absolute words.** An earlier "never", "only", "no", "nothing",
+     "always", "every", "first", "by default": does this record break
+     it?
+   - **What the system does itself.** An earlier record that says what
+     never leaves the system, never calls out, or never runs on its own:
+     does this record make it send, call, or run that?
+   - **Orders, defaults, and counts.** An earlier record that gives the
+     same things a different order ("X first, then Y"), default, or
+     number.
+   - **Rules and special cases.** A rule for all of something ("a write
+     names its version") against an older special case of it ("a patch
+     needs none") that the rule does not carve out, and the reverse.
+   - **Names.** A name, kind, or field this record replaces or retires:
+     every earlier record that still uses it.
+4. Write the page's candidates out in your reply, one line each: the
+   two records and the two passages. A comparison you only run in your
+   head finds half of what it finds on the page. Keep only real clashes,
+   two passages that cannot both be true today, and file the page's
+   clashes (below) before you fold the next page. A page with none says
+   so in one line. A registry of two hundred records holds dozens of
+   clashes; a sweep that finds a handful has stopped looking.
+5. Before you file a page's clashes, check each against the code: what
+   does the code do now, and what cites each record (`vantage_outline
+   <ref>`).
    Drop one the code and the records' own words settle.
-5. A stale citation or a retired name is not yours to file: the hub's
-   `stale-reference` insight carries its fix.
+6. A citation of a record a later one superseded, and a name a later
+   record lists in its `retires`, are not yours to file: the hub's
+   `stale-reference` insight carries their fix. A name a later record
+   replaces in its prose, with no `retires`, is yours: no code sees it.
 
-**File each clash** with a `vantage_write` to `conflicts`, in the text
-form of `guide#conflicts-between-records`:
+**File each clash** you kept, every one, never a sample, with
+`vantage_write` to `conflicts`, many in one call, in the text form of
+`guide#conflicts-between-records`:
 
 - `passages`: the exact words of each record, as `vantage_read` shows
   them.

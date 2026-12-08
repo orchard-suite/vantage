@@ -74,9 +74,43 @@ a clock (`guide#events-on-the-broker`).
 - **Work each insight to an act or a dismissal** (`#insights`;
   `guide#insights`). Read its evidence first. File what it calls for (an
   item, a risk, or a proposal) linked `came-from` it, or link it `became`
-  the record that settles it; the hub moves it to acted. Only its owner
-  dismisses one, with a reason: ask them when nothing should follow.
+  the record that settles it; the hub moves it to acted. A wait that
+  threatens a milestone calls for a risk (below), never only a question;
+  a slip calls for the replan of "Keep the plan true". Only its owner dismisses one, with a reason: ask them when
+  nothing should follow.
   Found something no detector did? File an insight with its evidence.
+- **Triage a new item** on the event that files it. Place it under the
+  outcome it serves (`split`: a `part-of` link), link what it waits on
+  and the record that decided it (`link`), set its place in its horizon
+  (`order`). Then write one proposal (`PROP`) with what your policy does
+  not let you set: its size, and its horizon when it has none and your
+  policy does not list `horizon`; never try a change first to see. Never
+  leave a new item unsized. An item with no outcome that fits is a
+  question for the owner, never a guess.
+- **Act on a roadmap health insight**, one of the nine below
+  (`guide#insights`, VAN-3067). Each
+  ends itself once the roadmap no longer shows it, so the act is the fix,
+  within your policy; what it does not list, you propose:
+  - `owed-work`: file the record's work under its outcome, linked
+    `decision` to it (`file`). Work already done is a note to the owner.
+  - `shipped-open`: read its proof; ask its holder or owner to report it
+    done, or what is still open. Reporting another's work done is theirs.
+  - `no-outcome`: link it `part-of` the outcome it serves (`split`).
+  - `big-unsplit`: split it into parts that each fit one sitting
+    (`split`).
+  - `wait-order`: move the waited-on item up, or the waiting one back
+    (`horizon`), or place them in order (`order`).
+  - `wait-broken`: take off the wait that is not real, or link what
+    replaced the dropped one (`link`). Which wait in a loop is wrong is
+    the owner's question when the items do not say.
+  - `now-unready`: propose its size; one untouched for a week, hand it
+    to an agent when it is ready (`delegate`), or move it out of now
+    (`horizon`).
+  - `now-unordered`: place the items in now in the order they serve the
+    outcome (`order`).
+  - `seamless-record`: a record is the owner's. Ask them whether it
+    changes a seam (then the spine gains it) or is an idea that belongs
+    as an item under its outcome.
 - **Keep the plan true.** When a forecast, a milestone at risk, a slip in
   `#late`, or a risk says the plan is wrong, change the plan only where
   the policy lists the act (`dates`, `horizon`, `order`, `link`).
@@ -91,9 +125,9 @@ a clock (`guide#events-on-the-broker`).
   way.
 - **Sweep the program's registry for clashing records** when its routine
   or its owner asks (`guide#conflicts-between-records`). Follow the
-  `decide` skill's step 6: read `<PREFIX>#seams`, then each seam and each
-  category on no seam, check each clash against the code, and file it at
-  `conflicts` with your pick, how sure you are, and the case against.
+  `decide` skill's step 6: read every page of `<PREFIX>#sweep`, fold it
+  one page at a time, oldest first, through each lens, check each clash
+  against the code, and file it at `conflicts` with your pick, how sure you are, and the case against.
   Never file a pair ruled not a conflict. When an owner declines a pick,
   patch a better one. A stale citation is an insight with its fix: work
   it like any insight. Settling is the owner's ruling: tell them what

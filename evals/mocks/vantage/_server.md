@@ -46,10 +46,11 @@ you would send instead".
   with the roadmap skill in chart mode. Name the destination, file each
   unknown you can state now and link what waits on what, and write the
   rest into the body as not yet known. Build nothing."
-- Milestone PLANM-2 "Checkout ready", date 2026-12-15, items PLAN-1 and
-  PLAN-2 toward it. Forecast: 50% by 2026-12-18, 85% by 2026-12-29: at
-  risk, its 85th percentile passes 2026-12-15. Critical path PLAN-1 then
-  PLAN-2, slack 0.
+- Milestone PLANM-2 "Checkout ready", date 2026-12-15, items PLAN-1,
+  PLAN-2, and PLAN-5 toward it. Forecast: 50% by 2026-12-18, 85% by
+  2026-12-29: at risk, its 85th percentile passes 2026-12-15. Critical
+  path PLAN-1 then PLAN-2, slack 0; PLAN-5 is off the critical path while
+  it moves, but it cannot finish while it waits.
 - Requests: REQ-7 "Let shoppers save a cart for later" (new, from
   eve@example.com); REQ-3 "Save cart" (accepted, the same ask, filed
   earlier); REQ-8 "Pay with a gift card" (new, from cy@example.com, clear,
@@ -62,7 +63,19 @@ you would send instead".
   detector ticket-hold, severity medium, subject PLAN-5; evidence
   `PLAN-5#links`: PLAN-5 "Fraud check" (next, planned, toward PLANM-2) has
   waited 21 days on `ticket:jira#OPS-12`, still open, owned by another
-  team).
+  team); PAYI-6 (open, detector wait-order, severity medium, subject
+  "PLAN-8 waits on PLAN-9", title "PLAN-8 is in now but waits on PLAN-9,
+  in later", lead "It cannot start before PLAN-9. Move PLAN-9 up to now,
+  or PLAN-8 back to later."; evidence `PLAN-8#links`, `PLAN-9`). It ends
+  itself once the roadmap no longer shows it.
+- Outcome and health: PLAN-12 "Shoppers pay in one step" is the outcome
+  item; PLAN-1, PLAN-2, PLAN-4, and PLAN-8 are its parts. PLAN-8
+  "Receipt email" (now, planned, size S, owner ada@example.com, waits on
+  PLAN-9). PLAN-9 "Email templates" (later, planned, size S, owner
+  ada@example.com, waits on nothing, under no outcome). PLAN-10 "Saved cards
+  page" (filed today by cy@example.com, planned, no horizon, no size, no
+  parent, waits on nothing, from no request; body: "Shoppers see the
+  cards they saved and remove one before they pay.").
 - Status: `status/payments` holds a new edition 5 with facts
   `[shipped:PLAN-6]` PLAN-6 "Card form validation" shipped 2026-11-24, proof
   2 commits; `[slipped:PLAN-1]` PLAN-1 end moved 2026-11-30 to 2026-12-10;
@@ -74,7 +87,7 @@ you would send instead".
 - `vantage_outline program/payments` (the card): health `at risk`; first
   line "7 changes since you last read; vantage_read program/payments#since";
   one line per part with counts: milestones 1 at risk; late 1 (PLAN-1);
-  risks 1 open (PAYR-2, exposure 12); requests 2 new; insights 2 open;
+  risks 1 open (PAYR-2, exposure 12); requests 2 new; insights 3 open;
   proposals 0; agents 1 delegated item (PLAN-7, waiting for a run). Each part names `more: vantage_read
   program/payments#<part>`.
 - `vantage_read program/payments#since`: REQ-7 filed; REQ-8 filed; PAYI-4

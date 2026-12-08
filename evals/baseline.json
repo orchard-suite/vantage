@@ -41,6 +41,10 @@
     1
   ],
   "program-chart-foggy": [],
+  "program-health-insight": [
+    1,
+    1
+  ],
   "program-insight-to-act": [
     1,
     1,
@@ -83,6 +87,10 @@
     1,
     1
   ],
+  "program-triage-item": [
+    0.89,
+    0.83
+  ],
   "recheck-job-judges-change": [],
   "review-finds-gaps": [
     0.87,
@@ -97,6 +105,11 @@
     0.95,
     0.87,
     0.92
+  ],
+  "sweep-finds-clashes": [
+    0.71,
+    0.71,
+    0.71
   ],
   "triage-job-triages": [],
   "work-asks-not-guesses": [

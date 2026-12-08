@@ -1,4 +1,4 @@
-/** Conflicts between records (VAN-3072): the write-time seam check, filing with a pick, the sweep's hand-out, settling in one act by people only, and never raising a pair ruled not a conflict again. */
+/** Conflicts between records (VAN-3072): the write-time seam check, filing with a pick, the sweep's hand-out in decided order, settling in one act by people only, and never raising a pair ruled not a conflict again. */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { pageModel, testApp, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
@@ -84,28 +84,33 @@ describe('conflicts between records', () => {
     expect((await t.json('/api/v1/registries/ARC/decisions', { method: 'POST', headers: me.headers, body: JSON.stringify({ ...BASE, title: 'Questions are open', decision: 'A plain bullet citing nothing on a seam.' }) })).status).toBe(201);
   });
 
-  test('a long seam comes in pages that each fit one read and name the read that goes on', () => {
+  test('a long hand-out comes in pages that each fit one read and name the read that goes on', () => {
     const blocks = Array.from({ length: 30 }, (_, i) => `### ARC-${3000 + i}\n${'x'.repeat(2_000)}`);
-    const first = paged('category 3', blocks, 'ARC#seam-off-3', 1);
+    const first = paged('ARC sweep', blocks, 'ARC#sweep', 1);
     expect(first.length).toBeLessThan(24_000);
-    expect(first).toMatch(/--- page 1 of 3\. more: vantage_read ARC#seam-off-3\.2 ---$/);
-    const last = paged('category 3', blocks, 'ARC#seam-off-3', 3);
+    expect(first).toMatch(/--- page 1 of 3\. more: vantage_read ARC#sweep\.2 ---$/);
+    const last = paged('ARC sweep', blocks, 'ARC#sweep', 3);
     expect(last).toContain('### ARC-3029');
     expect(last).toContain('the last');
-    const all = [1, 2, 3].map((n) => paged('category 3', blocks, 'ARC#seam-off-3', n)).join('\n');
+    const all = [1, 2, 3].map((n) => paged('ARC sweep', blocks, 'ARC#sweep', n)).join('\n');
     for (let i = 0; i < 30; i += 1) expect(all).toContain(`### ARC-${3000 + i}\n`);
-    expect(() => paged('category 3', blocks, 'ARC#seam-off-3', 4)).toThrow('has 3 pages');
+    expect(() => paged('ARC sweep', blocks, 'ARC#sweep', 4)).toThrow('has 3 pages');
   });
 
-  test("the sweep's hand-out lists the seams and hands one seam's records with what each decides", async () => {
-    const seams = await bot.call('vantage_outline', { address: 'ARC#seams' });
-    expect(seams).toContain('seam-1  Events leave the hub  ARC-3001, ARC-3002');
-    expect(seams).toContain('seam-3  Notices  ARC-3002');
-    expect(seams).toMatch(/On no seam, by category .*3 \(\d+\)/);
-    const one = await bot.call('vantage_read', { addresses: ['ARC#seam-1'] });
-    expect(one).toContain('### ARC-3001 Only the feed leaves the hub');
-    expect(one).toContain('Every item event goes onto the broker through an outbox.');
-    expect(one).toContain('#### Context');
+  test("the sweep's hand-out names its pages and hands every accepted record oldest first, with what it decides and the records it names", async () => {
+    await record('Size is a field', 'Size is a field the forecast reads.\n\n### What this means for the code\n\n- The forecast reads the size field.', { decidedOn: '2026-11-20', amends: ['ARC-3003'], changes: 'none' });
+    const head = await bot.call('vantage_outline', { address: 'ARC#sweep' });
+    expect(head).toMatch(/^ARC sweep: \d+ accepted records, oldest first, .* in 1 page: vantage_read ARC#sweep\./);
+    expect(head).toContain('Open conflicts: none');
+    const page = await bot.call('vantage_read', { addresses: ['ARC#sweep'] });
+    expect(page.indexOf('### ARC-3001 Only the feed leaves the hub')).toBeLessThan(page.indexOf('### ARC-3002 Item events go to the broker'));
+    expect(page.indexOf('### ARC-3004')).toBeLessThan(page.indexOf('Size is a field'));
+    expect(page).toContain('Every item event goes onto the broker through an outbox.');
+    expect(page).toMatch(/### ARC-3003 No rule reads a label\ndecided 2026-11-01; amended by: ARC-\d{4}/);
+    expect(page).toMatch(/decided 2026-11-20; amends: ARC-3003\n\nSize is a field the forecast reads\./);
+    // What a record means for the code, and its Context, stay out: the code is checked afterwards.
+    expect(page).not.toContain('The forecast reads the size field.');
+    expect(page).not.toContain('Why it was needed.');
   });
 
   test('an agent files a conflict with its passages and pick; the hub checks every passage is in its record', async () => {
@@ -156,7 +161,7 @@ describe('conflicts between records', () => {
     const again = await bot.attempt('vantage_write', { writes: [{ address: 'conflicts', text: conflictText(['ARC-3004', 'ARC-3003'], ['The size label weighs each item', 'No rule ever depends on what a label means.'], pick) }] });
     expect(again.text).toContain('was ruled not a conflict');
     expect(again.text).toContain('It is not raised again');
-    expect(await bot.call('vantage_outline', { address: 'ARC#seams' })).toContain('Ruled not a conflict, never raised again: conflicts/2 ARC-3003 and ARC-3004');
+    expect(await bot.call('vantage_outline', { address: 'ARC#sweep' })).toContain('Ruled not a conflict, never raised again: conflicts/2 ARC-3003 and ARC-3004');
   });
 
   test('a blended record, accepted, supersedes every side', async () => {

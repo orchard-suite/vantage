@@ -8,6 +8,7 @@
  * a fact that drifts (a count, a ratio) so that only a real change shows.
  */
 import { sha256 } from '../crypto.ts';
+import type { Health } from './health.ts';
 
 export type Severity = 'high' | 'medium' | 'low';
 
@@ -203,6 +204,8 @@ export interface Facts {
   readonly doubles: readonly DoubleKind[];
   readonly sizes: readonly SizeFit[];
   readonly estimates: readonly EstimateFit[];
+  /** The roadmaps' health (VAN-3067). */
+  readonly health: Health;
 }
 
 export interface Detector {

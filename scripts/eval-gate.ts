@@ -15,6 +15,11 @@
  * judges anything: no case fails, no case runs
  * again, and no score is kept. The landing is simply run again later.
  *
+ * Two suites run. The cases in evals/ talk to stand-in hubs (mocks). The
+ * cases in evals-hub/ read more than a stand-in can copy, so each run gets
+ * a real hub of its own from the eval hub (scripts/eval-hub.ts), which the
+ * gate starts for that suite: the plugin's own MCP server talks to it.
+ *
  * The suite runs in a copy of the tree: the files git tracks and the new
  * ones it does not ignore, with the checkout's node_modules linked in. The
  * harness walks the whole plugin folder and refuses a large one, and a
@@ -25,6 +30,7 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { EVAL_HUB_PORT } from './eval-hub.ts';
 
 /** How far under its baseline a case may score before it is checked again. */
 export const MARGIN = 0.2;
@@ -192,23 +198,58 @@ function treeCopy(): string {
 
 let tree: string | undefined;
 
-/** Runs the suite, or one case, and answers each case's finished runs; a fault in the run throws. */
-function evaluate(only?: string): CaseRuns[] {
+/** A suite of cases: where they live and what the harness needs to run them. */
+interface Suite {
+  readonly dir: string;
+  readonly flags: readonly string[];
+  /** Started before the suite runs and stopped after. */
+  readonly beside?: readonly string[];
+  /** Answers once what runs beside is ready. */
+  readonly ready?: string;
+}
+
+const SUITES: readonly Suite[] = [
+  { dir: 'evals', flags: [] },
+  { dir: 'evals-hub', flags: ['--mocks', 'off', '--scaffold', '--allow-tools', 'mcp__plugin_vantage_vantage__*'], beside: ['bun', 'scripts/eval-hub.ts'], ready: `http://127.0.0.1:${EVAL_HUB_PORT}/` },
+];
+
+/** Waits until a URL answers at all, for at most a minute; a server that never does is a fault. */
+function awaitReady(url: string): void {
+  for (let i = 0; i < 300; i++) {
+    if (Bun.spawnSync(['curl', '-s', '-o', '/dev/null', url]).exitCode === 0) return;
+    Bun.sleepSync(200);
+  }
+  throw new Fault([`${url} never answered`]);
+}
+
+/** The suite that holds a case. */
+function suiteOf(name: string): Suite {
+  return SUITES.find((s) => existsSync(join(root, s.dir, name))) ?? SUITES[0]!;
+}
+
+/** Runs a suite, or one case of it, and answers each case's finished runs; a fault in the run throws. */
+function evaluate(suite: Suite, only?: string): CaseRuns[] {
   tree ??= treeCopy();
   const out = join(mkdtempSync(join(tmpdir(), 'vantage-eval-')), 'result.json');
   const filter = only ? ['--case', only] : [];
-  // Every tool loads up front: with tool search on, Claude Code adds a schema hint to an error from a tool not yet loaded, and the harness throws the run out.
-  const run = Bun.spawnSync(['claude', 'plugin', 'eval', '.', ...filter, '--runs', String(RUNS), '--concurrency', '8', '--judge-model', 'sonnet', '--threshold', '0', '--ablation', 'none', '--trust-plugin', '--no-publish', '--json', out], { cwd: tree, env: { ...process.env, ENABLE_TOOL_SEARCH: 'false' }, stdout: 'inherit', stderr: 'inherit' });
-  let text: string;
+  const beside = suite.beside ? Bun.spawn([...suite.beside], { cwd: tree, stdout: 'inherit', stderr: 'inherit' }) : undefined;
   try {
-    text = readFileSync(out, 'utf8');
-  } catch {
-    throw new Fault([`the eval run wrote no result (exit ${run.exitCode})`]);
+    if (suite.ready) awaitReady(suite.ready);
+    // Every tool loads up front: with tool search on, Claude Code adds a schema hint to an error from a tool not yet loaded, and the harness throws the run out.
+    const run = Bun.spawnSync(['claude', 'plugin', 'eval', '.', '--eval-dir', suite.dir, ...suite.flags, ...filter, '--runs', String(RUNS), '--concurrency', '8', '--judge-model', 'sonnet', '--threshold', '0', '--ablation', 'none', '--trust-plugin', '--no-publish', '--json', out], { cwd: tree, env: { ...process.env, ENABLE_TOOL_SEARCH: 'false' }, stdout: 'inherit', stderr: 'inherit' });
+    let text: string;
+    try {
+      text = readFileSync(out, 'utf8');
+    } catch {
+      throw new Fault([`the ${suite.dir} run wrote no result (exit ${run.exitCode})`]);
+    }
+    const result = JSON.parse(text) as Aggregate;
+    const faults = faultsOf(result);
+    if (faults.length) throw new Fault(faults);
+    return runsOf(result);
+  } finally {
+    beside?.kill();
   }
-  const result = JSON.parse(text) as Aggregate;
-  const faults = faultsOf(result);
-  if (faults.length) throw new Fault(faults);
-  return runsOf(result);
 }
 
 function main(): number {
@@ -223,20 +264,22 @@ function main(): number {
   }
 }
 
-/** Moves the copy's reports into the checkout's evals/results, where a person looks, and removes the copy. */
+/** Moves the copy's reports into the checkout's results folders, where a person looks, and removes the copy. */
 function keepReports(): void {
   if (!tree) return;
-  const results = join(tree, 'evals', 'results');
-  if (existsSync(results)) cpSync(results, join(root, 'evals', 'results'), { recursive: true });
+  for (const suite of SUITES) {
+    const results = join(tree, suite.dir, 'results');
+    if (existsSync(results)) cpSync(results, join(root, suite.dir, 'results'), { recursive: true });
+  }
   rmSync(dirname(tree), { recursive: true, force: true });
 }
 
 function gate(): number {
   const baseline = historyOf(JSON.parse(readFileSync(SEED, 'utf8')) as Baseline, own());
-  const first = evaluate();
+  const first = SUITES.flatMap((suite) => evaluate(suite));
   const low = judge(first, baseline).filter((v) => !v.ok).map((v) => v.name);
   if (low.length) console.log(`\neval gate: ${low.join(', ')} scored under its bar; running ${low.length === 1 ? 'it' : 'them'} ${RUNS} more times\n`);
-  const verdicts = judge(low.length ? pooled(first, low.flatMap((name) => evaluate(name))) : first, baseline);
+  const verdicts = judge(low.length ? pooled(first, low.flatMap((name) => evaluate(suiteOf(name), name))) : first, baseline);
   console.log(`\n${table(verdicts)}\n`);
   const failed = verdicts.filter((v) => !v.ok);
   if (failed.length) {

@@ -69,10 +69,10 @@ describe('the eval gate', () => {
     expect(historyOf({ a: [0.9] }, undefined)).toEqual({ a: [0.9] });
   });
 
-  test('the committed seed names every case in the suite', () => {
+  test('the committed seed names every case in both suites', () => {
     const root = join(import.meta.dir, '..');
     const baseline = JSON.parse(readFileSync(join(root, 'evals', 'baseline.json'), 'utf8')) as Record<string, number[]>;
-    const cases = [...new Bun.Glob('*/prompt.md').scanSync(join(root, 'evals'))].map((p) => p.split('/')[0]!).sort();
+    const cases = [...[...new Bun.Glob('*/prompt.md').scanSync(join(root, 'evals'))], ...[...new Bun.Glob('*/case.yaml').scanSync(join(root, 'evals-hub'))]].map((p) => p.split('/')[0]!).sort();
     expect(Object.keys(baseline).sort()).toEqual(cases);
     for (const scores of Object.values(baseline)) expect(scores.length).toBeLessThanOrEqual(KEEP);
   });

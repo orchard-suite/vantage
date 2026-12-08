@@ -22,7 +22,7 @@ check:
 # to judge.
 # The committed seed of each case's scores is no input: refreshing it does
 # not make a landing judge the skills again.
-EVAL_INPUTS = skills evals .claude-plugin .mcp.json ':(exclude)evals/baseline.json'
+EVAL_INPUTS = skills evals evals-hub scripts/eval-hub.ts .claude-plugin .mcp.json ':(exclude)evals/baseline.json'
 # The plugin manifest's version belongs to the release, not to the evals: a
 # release that lands while a landing waits rewrites it, and must not make the
 # landing judge the same skills again. The pass is keyed by the manifest with

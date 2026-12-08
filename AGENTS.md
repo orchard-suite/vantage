@@ -127,5 +127,8 @@ machine, in `~/.cache/vantage/eval-scores.json`, and never writes the
 tree; `evals/baseline.json` is only the seed for a case that file lacks. The program evals (`evals/program-*`) share
 the stand-in hub in `evals/mocks/`; every other case brings its own
 under `<case>/mocks/`, built from `evals/worlds/`. A run has no disk
-and no shell, so a case acts through the hub's tools. A new program job
+and no shell, so a case acts through the hub's tools. A case that reads more
+than a stand-in can copy (a whole registry's sweep) lives in `evals-hub/`
+instead: the gate starts `scripts/eval-hub.ts`, and each run's scaffold
+asks it for a real hub of its own, seeded from the case's `seed.json`. A new program job
 adds its eval, tagged `program`, with a call budget in its graders.
