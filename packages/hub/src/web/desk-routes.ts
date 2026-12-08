@@ -108,7 +108,7 @@ export async function deskModel(ctx: AppContext, p: Principal, i: DeskAsk): Prom
     floor: { working: floor.working, stopped: floor.stopped },
     shipped: shipped.map((x) => ({ ...x, at: x.at.toISOString() })),
     timeline: timeline.map((e) => ({ ...e, at: e.at.toISOString() })),
-    delivered: delivered.map((d) => ({ run: d.run, template: d.template, at: d.at.toISOString(), state: d.state, words: d.words, things: d.things, acts: d.acts.map((a) => ({ id: a.id, title: a.title, href: a.href, undo: a.undo })), fresh: d.fresh })),
+    delivered: delivered.map((d) => ({ run: d.run, template: d.template, at: d.at.toISOString(), state: d.state, words: d.words, things: d.things, acts: d.acts.map((a) => ({ id: a.id, title: a.title, href: a.href, undo: a.undo })), fresh: d.fresh, space: d.space })),
     ...(i.part === 'delivered' ? { side: { part: 'delivered' as const, ...(i.run ? { run: i.run } : {}) } } : {}),
     reader: p.userId,
   };

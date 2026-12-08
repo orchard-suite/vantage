@@ -1,5 +1,6 @@
 /**
- * The Desk's Delivered part (VAN-5040): what the reader's jobs made, newest
+ * The Desk's Delivered part (VAN-5040): what the reader's jobs made, and
+ * on an admin's Desk what their workspaces' jobs made, by name, newest
  * first, grouped by the day each ran. A delivery is one fold that says what
  * it holds; opened, each thing is one tap away, Undo takes back the whole
  * run after saying what it will take back, and each move or tick keeps its
@@ -126,7 +127,8 @@ function DeliveryRow({ d, open }: { readonly d: DeliveryView; readonly open: boo
       >
         <summary className="dj-top">
           <span className="dv-what">
-            <strong>{d.template}</strong> made {d.words}
+            <strong>{d.template}</strong>
+            {d.space ? <> in {d.space}</> : null} made {d.words}
           </span>
           {d.fresh ? <span className="pill info">New</span> : null}
           {s.tone === 'bad' ? <span className={`pill ${s.tone}`}>{s.word}</span> : null}

@@ -2,7 +2,8 @@
  * What jobs did for a person (VAN-5022). A job's run that makes or moves a
  * thing on a person's behalf leaves an act, found by the run's fire, and
  * so does a run that ticks lines of an item's Done when, on the item's
- * owner's Desk (VAN-3129). The person's Desk lists their runs since they
+ * owner's Desk (VAN-3129). A workspace job's run is read by the admins of
+ * its workspace (VAN-5040). The person's Desk lists their runs since they
  * last looked, what each made, and each move or tick with Undo and Dismiss. Undo reverses the act as the
  * person's own; Dismiss keeps it and clears it; one left alone stays and
  * counts as accepted. Undos and dismissals are counted per template.
@@ -161,20 +162,33 @@ export interface DeskRun {
   readonly undone: number;
   /** It ran after the person last marked their runs seen; read only where the Desk lists runs it marks new. */
   readonly fresh?: boolean;
+  /** The workspace a workspace job ran for, by name; null for a job that ran for the reader. */
+  readonly space: string | null;
 }
 
-type FireRow = { run: string; template: string; at: Date; held: string | null; refused: string | null; report: string | null; area: string | null; fresh?: boolean };
+type FireRow = { run: string; template: string; at: Date; held: string | null; refused: string | null; report: string | null; area: string | null; space: string | null; fresh?: boolean };
 
-const FIRES = `select f.run, i.template, f.at, f.held, f.refused, f.report, (select a.slug from workspaces a join workspaces h on h.id = a.area_of where h.owner_user_id = f.person and h.kind = 'personal' and a.disabled_at is null limit 1) as area
-      from job_fires f join job_installs i on i.id = f.install_id
-      where f.org_id = $1 and f.person = $2`;
+/**
+ * The fires whose runs the reader sees ($1 the organization, $2 the
+ * reader, $3 whether they are an org admin): their own job's, and a
+ * workspace job's when they are an admin of its workspace, its owner or an
+ * org admin (VAN-5040 point 8). A personal job's run, fenced or not, is
+ * its person's alone.
+ */
+const FIRES = `select f.run, i.template, f.at, f.held, f.refused, f.report, case when f.person is null then w.name end as space, (select a.slug from workspaces a join workspaces h on h.id = a.area_of where h.owner_user_id = f.person and h.kind = 'personal' and a.disabled_at is null limit 1) as area
+      from job_fires f join job_installs i on i.id = f.install_id join workspaces w on w.id = i.workspace_id
+      where f.org_id = $1 and (f.person = $2 or (f.person is null and i.mode = 'workspace' and w.disabled_at is null and ($3::boolean or w.owner_user_id = $2)))`;
+
+const firesFor = (p: Principal): [string, string, boolean] => [p.orgId, p.userId, p.admin];
 
 /** The runs of these fires as the Desk lists them: how each stands, what it made, and its page once the run reached the hub. */
 async function asRuns(ctx: AppContext, p: Principal, fires: readonly FireRow[]): Promise<DeskRun[]> {
   if (!fires.length) return [];
   const ids = fires.map((f) => f.run);
+  // A workspace job's run is its admins' to read whole: every act it left, whoever's Desk it landed on.
+  const spaces = fires.filter((f) => f.space !== null).map((f) => f.run);
   const [acts, catalog, seen] = await Promise.all([
-    ctx.db.query<ActRow>('select * from job_acts where person = $1 and run = any($2::text[]) order by at', [p.userId, ids]),
+    ctx.db.query<ActRow>('select * from job_acts where run = any($2::text[]) and (person = $1 or run = any($3::text[])) order by at', [p.userId, ids, spaces]),
     jobRuns(ctx, p.orgId),
     ctx.db.query<{ id: string }>('select id from runs where org_id = $1 and id = any($2::text[])', [p.orgId, ids]),
   ]);
@@ -195,6 +209,7 @@ async function asRuns(ctx: AppContext, p: Principal, fires: readonly FireRow[]):
       moves: await shown(ctx.db, mine.filter((a) => a.kind !== 'made')),
       undone: mine.filter((a) => a.undone_at).length,
       ...(f.fresh !== undefined ? { fresh: f.fresh } : {}),
+      space: f.space,
     });
   }
   return out;
@@ -204,15 +219,20 @@ async function asRuns(ctx: AppContext, p: Principal, fires: readonly FireRow[]):
 export async function recentRuns(ctx: AppContext, p: Principal, days: number, limit: number): Promise<DeskRun[]> {
   if (p.viewAs) return [];
   const fires = await ctx.db.query<FireRow>(
-    `select x.*, x.at > coalesce((select at from desk_looks where user_id = $5), '-infinity') as fresh from (${FIRES} and f.at > now() - make_interval(days => $3) order by f.at desc limit $4) x`,
-    [p.orgId, p.userId, days, limit, realUserId(p)],
+    `select x.*, x.at > coalesce((select at from desk_looks where user_id = $6), '-infinity') as fresh from (${FIRES} and f.at > now() - make_interval(days => $4) order by f.at desc limit $5) x`,
+    [...firesFor(p), days, limit, realUserId(p)],
   );
   return asRuns(ctx, p, fires);
 }
 
-/** One of the reader's job runs, or a 404: a run is read only by the person it ran for. */
+/** Whether the reader sees a run: theirs, or a workspace job's they are an admin of. */
+async function seesRun(db: Db, p: Principal, run: string): Promise<boolean> {
+  return !p.viewAs && (await db.query(`${FIRES} and f.run = $4`, [...firesFor(p), run])).length > 0;
+}
+
+/** One of the reader's job runs, or a 404: a run is read only by the person it ran for, or by the admins of the workspace a workspace job ran for. */
 export async function deskRun(ctx: AppContext, p: Principal, run: string): Promise<DeskRun> {
-  const fires = p.viewAs ? [] : await ctx.db.query<FireRow>(`${FIRES} and f.run = $3`, [p.orgId, p.userId, run]);
+  const fires = p.viewAs ? [] : await ctx.db.query<FireRow>(`${FIRES} and f.run = $4`, [...firesFor(p), run]);
   const [r] = await asRuns(ctx, p, fires);
   if (!r) throw notFound('job run');
   return r;
@@ -225,8 +245,8 @@ export async function look(db: Db, p: Principal): Promise<void> {
 
 async function mine(db: Db, p: Principal, id: string): Promise<ActRow> {
   const a = await maybe<ActRow>(db, 'select * from job_acts where id = $1 and org_id = $2', [id, p.orgId]);
-  if (!a || a.person !== p.userId || p.viewAs) throw notFound('act');
-  if (!inSession(p)) throw forbidden('an act is undone or dismissed by its person, in their own session');
+  if (!a || p.viewAs || (a.person !== p.userId && !(await seesRun(db, p, a.run)))) throw notFound('act');
+  if (!inSession(p)) throw forbidden('an act is undone or dismissed by its person, or an admin of the workspace its job ran for, in their own session');
   if (a.undone_at || a.dismissed_at) throw new HttpError(409, `this act was already ${a.undone_at ? 'undone' : 'dismissed'}`);
   return a;
 }

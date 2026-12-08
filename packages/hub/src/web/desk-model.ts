@@ -160,6 +160,8 @@ export interface DeliveryView {
   readonly things: readonly { readonly kind: 'note' | 'measure' | 'move' | 'file' | 'filed' | 'page' | 'report'; readonly title: string; readonly href: string }[];
   readonly acts: readonly { readonly id: string; readonly title: string; readonly href: string; readonly undo: boolean }[];
   readonly fresh: boolean;
+  /** The workspace a workspace job ran for, by name, on its admins' Desks; null for the reader's own job. */
+  readonly space: string | null;
 }
 
 /** How a run's state reads to a person. */

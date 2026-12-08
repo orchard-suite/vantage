@@ -4,13 +4,16 @@
  * second time: the item events the run wrote (notes, measures, files,
  * items it filed), the pages it made, its moves and ticks, and its
  * report. The Desk's Delivered part, the Timeline's line for the run,
- * and the notice that tells its person all read it here. A run that made
- * nothing delivers nothing.
+ * and the notice that tells its person all read it here. A workspace
+ * job's delivery is its workspace's admins' (VAN-5040 point 8): each of
+ * them reads it, is told of it, and may undo it. A run that made nothing
+ * delivers nothing.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { realUserId } from '../auth/principal.ts';
+import { forbidden } from '../http.ts';
 import { eventOf, keyed, runKeys } from '../models/event-keys.ts';
 import type { EventData } from '../tracking/state.ts';
 import { planLines, undoPlan, undoRun } from '../tracking/undo.ts';
@@ -40,6 +43,8 @@ export interface Delivery {
   readonly words: string;
   /** The reader has not opened it. */
   readonly fresh: boolean;
+  /** The workspace a workspace job ran for, by name; null for the reader's own job. */
+  readonly space: string | null;
 }
 
 /** The item event types a delivery shows, and the thing each is. */
@@ -111,16 +116,16 @@ export async function deliveriesOf(ctx: Pick<AppContext, 'db'>, p: Principal, ru
     ];
     if (!things.length && !r.moves.length) continue;
     const acts = r.moves.filter((a) => a.open);
-    out.push({ run: r.run, template: r.template, at: r.at, state: r.state, things, acts, moved: r.moves.length, words: deliveryWords(things, r.moves.length), fresh: Boolean(r.fresh) && !looked.has(r.run) });
+    out.push({ run: r.run, template: r.template, at: r.at, state: r.state, things, acts, moved: r.moves.length, words: deliveryWords(things, r.moves.length), fresh: Boolean(r.fresh) && !looked.has(r.run), space: r.space });
   }
   return out.sort((a, b) => b.at.getTime() - a.at.getTime());
 }
 
-/** What one run delivered, for its notice: the words, or undefined when it made nothing. */
-export async function deliveredWords(db: Db, orgId: string, person: string, run: string, report: boolean): Promise<string | undefined> {
+/** What one run delivered, for its notice: the words, or undefined when it made nothing. A person's job counts the acts on their Desk; a workspace job (no person) counts every act it left. */
+export async function deliveredWords(db: Db, orgId: string, person: string | null, run: string, report: boolean): Promise<string | undefined> {
   const [items, acts] = await Promise.all([
     itemThings(db, orgId, [run]),
-    db.query<{ kind: string; title: string }>('select kind, title from job_acts where person = $1 and run = $2', [person, run]),
+    db.query<{ kind: string; title: string }>('select kind, title from job_acts where run = $2 and ($1::text is null or person = $1)', [person, run]),
   ]);
   const things: Thing[] = [
     ...(items.get(run) ?? []),
@@ -146,8 +151,8 @@ export interface UndoPreview {
 /** What undoing a whole delivery takes back, before it does. A run that only wrote notes and pages has nothing to take back, and says so. */
 export async function undoPreview(ctx: AppContext, p: Principal, run: string): Promise<UndoPreview> {
   const r = await deskRun(ctx, p, run);
-  // A run that never reached the hub changed no item; only its moves go back.
-  const plan = r.open ? await undoPlan(ctx, p, run) : undefined;
+  // A run that never reached the hub changed no item; only its moves go back. Reading it on the Desk is the leave to undo it.
+  const plan = r.open ? await undoPlan(ctx, p, run, undefined, { vouched: true }) : undefined;
   const changes = plan?.changes.filter((c) => c.reverse).length ?? 0;
   const items = plan ? planLines(run, plan.changes, plan.more, false).slice(changes ? 0 : 1) : [];
   const moves = r.moves.filter((a) => a.open && a.kind === 'moved' && a.undo).map((a) => `would put back: ${a.title}`);
@@ -159,11 +164,14 @@ export async function undoPreview(ctx: AppContext, p: Principal, run: string): P
  * Takes back a whole run as the reader's own act (VAN-5019): every change
  * it made on items, and each move it made that can go back. What a run
  * said on items (its notes) and the pages it made stay, as an undo of a
- * run leaves talk as it was.
+ * run leaves talk as it was. The one who reads it on their Desk may undo
+ * it: its person, or an admin of the workspace its job ran for, and the
+ * undo is in their name.
  */
 export async function undoDelivery(ctx: AppContext, p: Principal, run: string, who: string, key: string | undefined): Promise<string[]> {
+  if (p.module || p.agent) throw forbidden("undoing a run is a person's act; an agent or an app never makes it");
   const r = await deskRun(ctx, p, run);
-  const lines = r.open ? [(await undoRun(ctx, p, run, {}, key)).line] : [];
+  const lines = r.open ? [(await undoRun(ctx, p, run, { vouched: true }, key)).line] : [];
   for (const a of r.moves.filter((x) => x.open)) {
     if (a.kind === 'ticked') await ctx.db.query('update job_acts set undone_at = now() where id = $1 and undone_at is null', [a.id]);
     else if (a.undo) lines.push(`put back: ${(await undoAct(ctx, p, a.id, who)).href}`);
