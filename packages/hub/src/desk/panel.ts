@@ -43,10 +43,15 @@ export interface Shipped {
 /** An item's page. */
 export const itemHref = (slug: string, key: string): string => `/w/${encodeURIComponent(slug)}/work/${encodeURIComponent(key)}`;
 
-/** Whether an item's state is one it reaches only when its work shipped: done, or entered by a move the hub makes on proof. */
+/**
+ * Whether an item's state is one it reaches only when its work shipped:
+ * done, or entered by a move the hub makes on proof from work already
+ * under way. Proof that only starts the work (a first commit moving a
+ * planned item to building) ships nothing.
+ */
 export function shippedState(def: KindDef, state: string): boolean {
   if (classOf(def, state) === 'done') return true;
-  return def.moves.some((m) => m.to === state && (m.who ?? []).length > 0 && (m.who ?? []).every((w) => w === 'proof'));
+  return def.moves.some((m) => m.to === state && (m.who ?? []).length > 0 && (m.who ?? []).every((w) => w === 'proof') && classOf(def, m.from) !== 'not-started');
 }
 
 type ShippedRow = { id: string; key: string; title: string; state: string; kind_id: string; slug: string; name: string; at: Date };

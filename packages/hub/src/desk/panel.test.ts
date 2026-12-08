@@ -28,6 +28,9 @@ describe("the Desk's side panel", () => {
     const s = await seeded();
     const def = (await kindByPrefix(s.t.ctx.db, s.ada.principal.orgId, 'SB'))!.definition;
     expect(['building', 'verifying', 'shipping', 'releasing', 'done'].map((st) => shippedState(def, st))).toEqual([false, false, false, true, true]);
+    // Proof that only starts the work ships nothing: a roadmap item building on its first commit is under way.
+    const road = (await kindByPrefix(s.t.ctx.db, s.ada.principal.orgId, 'SHOP'))!.definition;
+    expect(['planned', 'building', 'shipped'].map((st) => shippedState(road, st))).toEqual([false, false, true]);
   });
 
   test("shipped lists the reader's items that shipped, with their pictures and their live link, and never one still under way", async () => {
