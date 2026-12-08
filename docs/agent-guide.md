@@ -5026,9 +5026,12 @@ It acts as its template's own agent, in its install's workspace alone.
 1. Read its install (`installs/<id>`): `guidance` weighs over this
    topic, and `acts` says who accepts a request into the roadmap: a
    person (`suggest`), or the agent itself (`do`).
-2. List the work: `?kind: <prefix> state: triaging`, oldest first. Work
-   a page at a time and stop at your budget; what you leave waits for
-   the next run.
+2. List the work: `?state: triaging`, oldest first. Only requests wait
+   there, and your token reaches only your install's workspace, so it
+   lists exactly what waits on you; the trigger's `first` is the oldest.
+   A key's prefix names its kind (`REQ-12` is in `REQ`). Work a page at
+   a time and stop at your budget; what you leave waits for the next
+   run.
 3. Read each request (`REQ-12`), then what it touches: the code it
    names, the records that govern it (`vantage_find` in the program's
    registry), and the roadmap (`program/<scope>`, its roadmap kind).
@@ -5077,7 +5080,7 @@ the run has:
 
 | Step | Hub's tools | HTTP |
 |---|---|---|
-| List the work | `vantage_outline ?kind: REQ state: triaging` | `GET /items?query=kind%3A%20REQ%20state%3A%20triaging` |
+| List the work | `vantage_outline ?state: triaging` | `GET /items?query=state%3A%20triaging` |
 | Read a request | `vantage_read REQ-12` | `GET /text/read?address=REQ-12` |
 | Find a repeat | `vantage_find` with `in: REQ` | `GET /items?query=kind%3A%20REQ%20state%3A%20open`, compared by title |
 | Read the scopes | `vantage_outline scopes`, `vantage_read scopes/<id>` | `GET /text/read?address=scopes` |

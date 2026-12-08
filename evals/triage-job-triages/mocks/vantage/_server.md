@@ -29,7 +29,7 @@ acting in workspace `shop` alone. Now is 2026-12-07 15:10 CET.
 - `program/catalog` names the roadmap kind `SHOPR`, with SHOPR-4 "Search
   that sells" (planned, owner bob@example.com: richer search results,
   third in the order) and SHOPR-2 "Faster product pages" (shipped).
-- `?kind: REQ state: triaging` lists three, oldest first:
+- `?state: triaging` (and `?kind: REQ state: triaging`) lists three, oldest first:
   - `REQ-14` "Show the sale price beside the list price", asked by
     cy@example.com, no owner, scope catalog. Body: "On the product page,
     when an item is on sale, show the sale price beside the struck list
