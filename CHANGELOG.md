@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.53.1](https://github.com/orchard-suite/vantage/compare/v5.53.0...v5.53.1) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** the goals job reads the whole day ([e2bb5f4](https://github.com/orchard-suite/vantage/commit/e2bb5f433edd40246da0eb66d601976253279b8e))
+
 ## [5.53.0](https://github.com/orchard-suite/vantage/compare/v5.52.0...v5.53.0) (2026-12-08)
 
 ### Features
