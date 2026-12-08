@@ -27,6 +27,7 @@ import { selection, useSelection } from './selection.ts';
 import { CustomSnoozeDialog } from './snooze-menu.tsx';
 import { UndoNotice } from './undo-notice.tsx';
 import { undoStore, useConversationList, useListActions } from './use-list.ts';
+import { NotificationMenu } from '../notify/notification-menu.tsx';
 import { useListClock, useVisitTracking } from './use-list-clock.ts';
 import { useListKeys } from './use-list-keys.ts';
 
@@ -253,6 +254,7 @@ export function ConversationList({ openId, onOpen, onNew }: ConversationListProp
       <nav aria-label="Conversations" className="flex h-full min-h-0 w-full flex-col border-line border-r bg-sunken">
         <div className="flex items-center gap-1 px-2 pt-2">
           <span className="flex-1 px-1 font-medium text-ink text-s">Conversations</span>
+          <NotificationMenu />
           <SharedTooltipTrigger render={<Button size="icon-sm" variant="ghost" aria-label="New conversation" onClick={onNew} />} label="New conversation">
             <SquarePenIcon className="size-4" />
           </SharedTooltipTrigger>

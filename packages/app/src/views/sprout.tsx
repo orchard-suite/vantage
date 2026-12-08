@@ -12,6 +12,7 @@ import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { addressOf, ConversationList } from '../chat/list/conversation-list.tsx';
 import { useConversation } from '../chat/state/store.ts';
 import { usePageShell } from '../chat/keys/use-page-shell.ts';
+import { BackgroundThreadAnnouncer, useConversationNotices } from '../chat/notify/use-conversation-notices.tsx';
 import { workspaceAreaProps } from '../chat/keys/workspace-focus.ts';
 import { ChatView } from '../chat/thread/chat-view.tsx';
 import { cn } from '../chat/ui/cn.ts';
@@ -32,6 +33,7 @@ export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
   const client = useQueryClient();
   const id = conversationAt(here);
   const shell = usePageShell();
+  useConversationNotices(id, (open) => navigate(addressOf(open)));
   // While the next page's model is on its way, the one held is the last conversation's.
   const summary = view.conversation?.id === id ? view.conversation : undefined;
 
@@ -54,6 +56,7 @@ export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
             <ChatView conversationId={id} summary={summary} configured={view.configured} onOpen={(made: ConversationSummary) => navigate(addressOf(made.id), { replace: true })} onNew={() => navigate(SPROUT_PAGE)} onFork={(made: ConversationSummary) => navigate(addressOf(made.id))} commands={shell.commands} addressOf={addressOf} />
           </div>
         </div>
+        <BackgroundThreadAnnouncer />
       </ToastProvider>
     </div>
   );
