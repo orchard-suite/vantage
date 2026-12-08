@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.36.0](https://github.com/orchard-suite/vantage/compare/v5.35.0...v5.36.0) (2026-12-07)
+
+### Features
+
+* **vantage:** built work ships on proof ([ca11351](https://github.com/orchard-suite/vantage/commit/ca11351ca079effcafaed1ba21ad0e1dbbb0c8e4))
+
+### Bug Fixes
+
+* **vantage:** read a card's way ahead as shaped ([a4e64b6](https://github.com/orchard-suite/vantage/commit/a4e64b6499e3231d4bc81a7ceecfb05d1d35e29c))
+
+## [5.35.0](https://github.com/orchard-suite/vantage/compare/v5.34.0...v5.35.0) (2026-12-07)
+
+### Features
+
+* **vantage:** say what is wrong with shipped work ([ef2fffb](https://github.com/orchard-suite/vantage/commit/ef2fffb851a3771868a5038d58ebc21518543b3d))
+
 ## [5.34.0](https://github.com/orchard-suite/vantage/compare/v5.33.1...v5.34.0) (2026-12-07)
 
 ### Features

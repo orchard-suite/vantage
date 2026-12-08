@@ -27,6 +27,8 @@ import { lastWord } from '../tracking/queue.ts';
 import { asksNote, membersOf, openMoves } from '../tracking/gate.ts';
 import { barredApprovals, evidenceRows } from './work-evidence.ts';
 import { outcomeOf } from '../desk/other-end.ts';
+import { shippedState } from '../desk/panel.ts';
+import { isOwner } from '../tracking/owner.ts';
 import { flowHref } from './flow-page.ts';
 import { bodyOf, cardOf, filesOf, find, people } from '../tracking/read.ts';
 import { relatedOf } from '../tracking/related.ts';
@@ -250,6 +252,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       agents: working,
       reader: p.userId,
       me: (await people(ctx, [p.userId])).get(p.userId),
+      feedback: !f.locked && isOwner(f.item.owner, f.caller) && shippedState(f.kind.definition, f.item.state) ? true : undefined,
       doneTo: moves.find((o) => classOf(f.kind.definition, o.to) === 'done' && !asksNote(o.needs))?.to,
       ...(card.goal
         ? {

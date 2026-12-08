@@ -1,0 +1,80 @@
+/** What is wrong with shipped work (VAN-3135 point 7): one row for each problem, each one work an agent takes. */
+import { describe, expect, test } from 'bun:test';
+import { testApp } from '../testing.ts';
+import { move, put } from '../tracking/write.ts';
+import { findItem } from '../tracking/access.ts';
+
+const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
+
+async function seeded() {
+  const t = await testApp();
+  const ada = await t.bearer('ada');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
+  await put(t.ctx, ada.principal, { kind: 'SW', title: 'Show the sale price', owner: 'me', delegate: true }, 'p1');
+  await move(t.ctx, ada.principal, 'SW-1', { to: 'doing' }, 'm1');
+  await move(t.ctx, ada.principal, 'SW-1', { to: 'done', note: 'It shows on the shop.' }, 'm2');
+  const send = (rows: readonly { problem: string; comment: string; files?: readonly File[] }[], key = 'k1', headers = ada.headers) => {
+    const form = new FormData();
+    form.set('rows', JSON.stringify(rows.map(({ problem, comment }) => ({ problem, comment }))));
+    rows.forEach((r, i) => (r.files ?? []).forEach((f) => form.append(`file-${i}`, f)));
+    return t.app.request('/api/v1/desk/feedback/SW-1', { method: 'POST', headers: { authorization: headers.authorization!, 'idempotency-key': key }, body: form });
+  };
+  return { t, ada, ws, send };
+}
+
+const png = (name: string) => new File([new Uint8Array([137, 80, 78, 71])], name, { type: 'image/png' });
+
+describe('feedback on shipped work', () => {
+  test('one problem reopens the item, with its words as the note and its files on the item; the plan said so first', async () => {
+    const s = await seeded();
+    const plan = await s.t.json('/api/v1/desk/feedback/SW-1', { headers: s.ada.headers });
+    expect(plan.body).toMatchObject({ key: 'SW-1', reopen: { to: 'doing', toText: 'Doing' } });
+    expect((plan.body['reopen'] as { line: string }).line).toStartWith('SW-1 goes to Doing.');
+    expect((plan.body['parts'] as { line: string }).line).toContain('No run starts now');
+
+    const r = await s.send([{ problem: 'broken', comment: 'The old price still shows.', files: [png('shop.png')] }]);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ way: 'reopen', items: [{ key: 'SW-1', href: `/w/${s.ws.slug}/work/SW-1` }] });
+    const f = await findItem(s.t.ctx, s.ada.principal, 'SW-1');
+    expect(f.item.state).toBe('doing');
+    const notes = await s.t.ctx.db.query<{ data: { text?: string; note?: string } }>("select data from item_events where item_id = $1 and type = 'moved' order by position desc limit 1", [f.item.id]);
+    expect(JSON.stringify(notes[0]!.data)).toContain('It does not work. The old price still shows.');
+    const files = await s.t.ctx.db.query<{ name: string }>('select name from item_files where item_id = $1', [f.item.id]);
+    expect(files.map((x) => x.name)).toEqual(['shop.png']);
+    // Sent again with the same key, it lands once.
+    const again = await s.send([{ problem: 'broken', comment: 'The old price still shows.', files: [png('shop.png')] }]);
+    expect(await again.json()).toMatchObject({ way: 'reopen', items: [{ key: 'SW-1' }] });
+    expect((await s.t.ctx.db.query('select 1 from item_files where item_id = $1', [f.item.id])).length).toBe(1);
+  });
+
+  test('several problems each become a new item that came from it, handed to the agents, with their own files; the shipped item stays done', async () => {
+    const s = await seeded();
+    const r = await s.send([
+      { problem: 'looks', comment: 'The badge is too big.\nIt covers the photo.', files: [png('badge.png'), png('photo.png')] },
+      { problem: 'asked', comment: '' },
+    ]);
+    expect(r.status).toBe(200);
+    const sent = (await r.json()) as { way: string; items: { key: string }[] };
+    expect(sent).toMatchObject({ way: 'parts', items: [{ key: 'SW-2' }, { key: 'SW-3' }] });
+    expect((await findItem(s.t.ctx, s.ada.principal, 'SW-1')).item.state).toBe('done');
+    const two = await findItem(s.t.ctx, s.ada.principal, 'SW-2');
+    expect(two.item.title).toBe('It looks wrong: The badge is too big.');
+    expect(two.item.delegate).not.toBeNull();
+    expect((await findItem(s.t.ctx, s.ada.principal, 'SW-3')).item.title).toBe('It is not what I asked for');
+    const files = await s.t.ctx.db.query<{ name: string }>('select name from item_files where item_id = $1 order by name', [two.item.id]);
+    expect(files.map((x) => x.name)).toEqual(['badge.png', 'photo.png']);
+    const one = await findItem(s.t.ctx, s.ada.principal, 'SW-1');
+    expect(two.item.links.filter((l) => l.rel === 'came-from').map((l) => l.target)).toEqual([one.item.id]);
+  });
+
+  test('only the owner sends it, only once the item shipped, and never with nothing to say', async () => {
+    const s = await seeded();
+    await put(s.t.ctx, s.ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p2');
+    expect((await s.t.json('/api/v1/desk/feedback/SW-2', { headers: s.ada.headers })).status).toBe(400);
+    expect((await s.send([])).status).toBe(400);
+    expect((await s.send([{ problem: 'sad', comment: 'x' }])).status).toBe(400);
+    const bob = await s.t.bearer('bob');
+    expect((await s.t.json('/api/v1/desk/feedback/SW-1', { headers: bob.headers })).status).toBeOneOf([403, 404]);
+  });
+});

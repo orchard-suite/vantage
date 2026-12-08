@@ -51,7 +51,8 @@ export interface Shipped {
   readonly live: string | null;
 }
 
-const itemHref = (slug: string, key: string): string => `/w/${encodeURIComponent(slug)}/work/${encodeURIComponent(key)}`;
+/** An item's page. */
+export const itemHref = (slug: string, key: string): string => `/w/${encodeURIComponent(slug)}/work/${encodeURIComponent(key)}`;
 
 /** Whether an item's state is one it reaches only when its work shipped: done, or entered by a move the hub makes on proof. */
 export function shippedState(def: KindDef, state: string): boolean {

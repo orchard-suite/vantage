@@ -332,7 +332,7 @@ describe('the Floor column', () => {
     expect(refreshed).toBe(1);
   });
 
-  test('the panel has three parts, and Shipped shows each title, its pictures, each line with its evidence, and the live thing, with nothing to press (VANR-396, VANR-395)', () => {
+  test('the panel has three parts, and Shipped shows each title, its pictures, each line with its evidence, and the live thing, with nothing that waits on the reader (VANR-396, VANR-395)', () => {
     const shipped: ShippedView = { key: 'SB-4', title: 'Settle the pile', href: '/w/shop/work/SB-4', state: 'Releasing', at: AT, space: { slug: 'shop', name: 'Shop' }, pictures: [{ name: 'pile.png', src: '/api/v1/items/SB-4/files/f1' }], lines: [{ n: 1, text: 'The pile settles in a second.', evidence: 'check bun test: 4 pass' }, { n: 2, text: '(picture) The board shows the pile.', evidence: 'picture pile.png', picture: { name: 'pile.png', src: '/api/v1/items/SB-4/files/f1' } }], live: 'https://shop.example.com/board' };
     const { container, getByRole } = drawIn(<DeskView view={desk({ floor: { working: [], stopped: [] }, shipped: [shipped] })} />);
     expect([...container.querySelectorAll('.df-parts button')].map((b) => b.querySelector('.seg-l')?.textContent ?? b.textContent)).toEqual(['Shipped', 'Working now', 'Timeline']);
@@ -342,7 +342,8 @@ describe('the Floor column', () => {
     expect(container.querySelector('.dj-lines summary')?.textContent).toBe('Done when · 2 of 2 met');
     expect([...container.querySelectorAll('.dj-lines .crit-ev')].map((x) => x.textContent)).toEqual(['check bun test: 4 pass', 'picture pile.png']);
     expect(container.querySelector('.dj-lines .crit-pic img')?.getAttribute('alt')).toBe('pile.png');
-    expect(container.querySelector('#desk-side .dj-run button')).toBeNull();
+    // Nothing waits on the reader: the one button opens a say on what is wrong, only when they want one.
+    expect([...container.querySelectorAll('#desk-side .dj-run button')].map((b) => b.textContent)).toEqual(['Something is wrong']);
   });
 
   test('the timeline lists what jobs did, each move with Undo, and a run opens in one click with its Ask (VAN-5039)', async () => {

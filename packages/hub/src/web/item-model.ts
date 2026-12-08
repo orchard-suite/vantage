@@ -136,6 +136,8 @@ export interface ItemModel {
   readonly chart?: Readonly<Record<string, unknown>>;
   /** Handed to the owner's agents to chart, and waiting for one to take it. */
   readonly charting?: true;
+  /** Its owner may say what is wrong with it now that it shipped (VAN-3135). */
+  readonly feedback?: true;
   readonly stamp?: { readonly starter: boolean; readonly open: string };
   readonly steps?: { readonly copies: number; readonly rows: readonly { readonly key: string; readonly href: string; readonly title: string; readonly words: string }[]; readonly hidden: number };
   readonly frontier?: { readonly groups: readonly { readonly title: string; readonly rows: readonly FrontRow[] }[]; readonly more?: More; readonly hidden: number };
@@ -307,6 +309,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
         }
       : {}),
     ...(m.charting ? { charting: true as const } : {}),
+    ...(m.feedback ? { feedback: true as const } : {}),
     ...(m.chart !== undefined ? { chart: { actions: [{ verb: 'put', item: c.key, delegate: true, key: `chart-${c.key}-${m.chart}-d` }, { verb: 'note', item: c.key, text: CHART_NOTE, to: 'next', key: `chart-${c.key}-${m.chart}-n` }] } } : {}),
     ...(m.stamp ? { stamp: { starter: m.stamp.starter, open: `/w/${encodeURIComponent(r.workspace)}/work/` } } : {}),
     ...(m.steps?.copies
