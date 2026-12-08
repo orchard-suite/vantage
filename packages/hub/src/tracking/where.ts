@@ -14,6 +14,7 @@ import { blended, findItem, visibleWhere, type Reach } from './access.ts';
 import { checkScope, ownerOf, scopeSql } from './owner.ts';
 import { dueWhere, type DueFilter } from './due.ts';
 import { factWhere, type Fact } from './facts.ts';
+import { showcaseWhere, type ShowcaseState } from './showcase-rules.ts';
 import { dayOf } from '../day.ts';
 import { LIST_SEPARATOR, type ItemState, type LinkRel } from './state.ts';
 import type { Sort } from './query.ts';
@@ -82,6 +83,8 @@ export interface FindQuery {
   readonly links?: readonly { readonly rel: LinkRel; readonly target?: string }[];
   /** Items with proof (parts, or links named as proof), or with none. */
   readonly proof?: boolean;
+  /** Done items by their showcase (VAN-3143): owed one, with one, or ruled to get none. */
+  readonly showcase?: ShowcaseState;
   /** Days an item was made, last changed, or moved to its state: from (inclusive) and to (exclusive), YYYY-MM-DD. */
   readonly dates?: readonly { readonly field: 'created' | 'updated' | 'moved'; readonly from?: string; readonly to?: string }[];
   /** Words in the title, the labels, or the body. */
@@ -193,6 +196,7 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     if (l.target === undefined) where.push(`exists (select 1 from item_links l where l.item_id = i.id and l.rel = $${rel})`);
     else add((n) => `exists (select 1 from item_links l where l.item_id = i.id and l.rel = $${rel} and l.target = $${n})`, l.target);
   }
+  if (q.showcase) where.push(showcaseWhere(q.showcase));
   if (q.proof !== undefined) where.push(`${q.proof ? '' : 'not '}(exists (select 1 from items c where c.parent_id = i.id) or exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'proof'))`);
   for (const d of q.dates ?? []) {
     if (d.from) add((n) => `${DATE_COLUMN[d.field]} >= $${n}::date`, d.from);

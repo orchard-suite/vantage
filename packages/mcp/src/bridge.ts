@@ -284,7 +284,7 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
         ...a,
         ...(i === handed ? { handout } : {}),
         key: a.key ?? randomUUID(),
-        ...(attach ? { attach: { name: basename(attach.file), data: readFileSync(resolve(attach.file)).toString('base64'), ...(attach.contentType ? { contentType: attach.contentType } : {}) } } : {}),
+        ...(attach ? { attach: { name: basename(attach.file), data: readFileSync(resolve(attach.file)).toString('base64'), ...(attach.contentType ? { contentType: attach.contentType } : {}), ...(attach.shot ? { shot: attach.shot } : {}) } } : {}),
       }));
       const r = await callHub(ITEM.name, { actions });
       const lines = r.content.map((c) => (c.type === 'text' ? c.text : '')).join('\n').split('\n');

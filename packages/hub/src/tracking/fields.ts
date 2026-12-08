@@ -6,7 +6,7 @@ import { badRequest } from '../http.ts';
 import type { Card, Row } from './read.ts';
 
 /** The fields a card answers; `body` rides beside the card on a get. */
-export const CARD_FIELDS: readonly (keyof Card)[] = ['key', 'kind', 'kindName', 'title', 'state', 'stateText', 'class', 'since', 'asker', 'owner', 'scope', 'delegated', 'holders', 'watchers', 'watching', 'labels', 'ref', 'source', 'mirrored', 'revision', 'parent', 'counts', 'moves', 'version', 'hasBody', 'proof', 'attested', 'grade', 'awaitsProof', 'claim', 'runs', 'span', 'milestone', 'due'];
+export const CARD_FIELDS: readonly (keyof Card)[] = ['key', 'kind', 'kindName', 'title', 'state', 'stateText', 'class', 'since', 'asker', 'owner', 'scope', 'delegated', 'holders', 'watchers', 'watching', 'labels', 'ref', 'source', 'mirrored', 'revision', 'parent', 'counts', 'moves', 'version', 'hasBody', 'proof', 'attested', 'grade', 'awaitsProof', 'showcase', 'claim', 'runs', 'span', 'milestone', 'due'];
 
 /** The fields a row of a list answers. */
 export const ROW_FIELDS: readonly (keyof Row)[] = ['key', 'title', 'state', 'class', 'workspace', 'holders', 'owner', 'run', 'labels', 'updated', 'proofAt', 'attested', 'grade', 'span', 'due'];

@@ -25,6 +25,7 @@ const action = {
   move: z.string().optional().describe('The state to move to. A refusal names the moves open to you'),
   note: z.string().optional().describe('A note; with move or measure, the note it carries'),
   from: z.string().max(2000, tooLongError('link', 'a note\'s from is at most 2000 characters')).optional().describe('With a note alone: the link to where it came from (a journal day, a page); the item shows the newest note from each place'),
+  to: z.string().max(120).optional().describe('With a note alone: run addresses it to the run that works the item now, which hears it on its next beat and takes it as a steer; or a run by its id'),
   measure: z.number().optional().describe("A goal's value now (VAN-3085), with a note that says why; only a measure sets its current. A goal whose measure reads a source takes its value from there"),
   revision: z.string().optional().describe('With move: the content revision the move is about'),
   on: z
@@ -93,7 +94,7 @@ const action = {
     .strict()
     .optional()
     .describe("A step only a person can do (VAN-3139): files it as their task under the item, which waits on it, in one act. They mark it done, with a note if they like, and the item is freed. A question asks for words; a task asks for an act"),
-  delegate: z.union([z.boolean(), z.string().min(1)]).optional().describe("The owner hands the item to agents: true for any agent acting for the owner, an agent's id or name for that one, false takes it back. Only a delegated item is in the agent queue"),
+  delegate: z.union([z.boolean(), z.string().min(1)]).optional().describe("The owner hands the item to agents: true for any agent acting for the owner, an agent's id or name for that one, the name of an agent template the item offers (<KEY>#templates) for that template's agent, false takes it back. Only a delegated item is in the agent queue"),
   accept: z.union([z.literal(true), z.array(z.string()).min(1).max(50)]).optional().describe("A proposal's owner accepts it: true for every change, or the change ids to accept; each lands as its own event naming the proposal. Never an agent; decline with move declined and a note. With a decision record as the item, its ruler accepts what waits on it (a proposed record, a revision, a move) with true, or declines it with move declined and a note; an agent only where the record's ruling policy says agents: true"),
   undo: z
     .object({
@@ -125,6 +126,19 @@ const action = {
     .strict()
     .optional()
     .describe("A stale item still holds as approved (VAN-3111): what moved under it is judged at the version it has now, and the queue offers it again. To say it does not, move it back to be shaped with a note. Read what moved first: vantage_read VAN-12#footing"),
+  showcase: z
+    .union([
+      z.literal(false),
+      z
+        .object({
+          file: z.string().optional().describe('The page: one HTML file attached to the item, by its file name; attach it in an action before this one, in the same call'),
+          sentence: z.string().optional().describe("With file: the page's first sentence, one line that says what shipped, for the list and for search"),
+          none: z.string().optional().describe('Why the item gets no page'),
+        })
+        .strict(),
+    ])
+    .optional()
+    .describe("A done item's showcase (VAN-3143): the one page that shows people who were not there what shipped. Give file and sentence for the page, or none with why. false takes a page away, and only a person does that. A person's page is never replaced by a job's"),
   tick: z
     .object({
       criterion: z.union([z.number().int().min(1), z.string()]).describe("Its place in the item's Done when, from 1, or its words; vantage_read VAN-12#criteria lists them"),
@@ -221,17 +235,17 @@ const action = {
 export const ITEM = {
   name: 'vantage_item',
   description:
-    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), move it, ask a person a question on it or withdraw one your side asked, file a step a person must do as their task (task), finish a run on it, hold or release it, watch it, snooze it off your Desk, place it in order, delegate it to agents, accept a proposal, measure a goal, say a stale item still holds, tick a criterion of its Done when, make a criterion a part or a part a criterion, split or merge items, start a new plan like one (stamp) or mark one a starter, discard an item made by mistake or restore it, note, edit or retract a note, suggest the values a move needs, attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
+    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), move it, ask a person a question on it or withdraw one your side asked, file a step a person must do as their task (task), finish a run on it, hold or release it, watch it, snooze it off your Desk, place it in order, delegate it to agents, accept a proposal, measure a goal, say a stale item still holds, tick a criterion of its Done when, give a done item its showcase, make a criterion a part or a part a criterion, split or merge items, start a new plan like one (stamp) or mark one a starter, discard an item made by mistake or restore it, note, edit or retract a note, suggest the values a move needs, attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
   shape: {
     actions: z
-      .array(z.object({ ...action, attach: z.object({ name: z.string(), data: z.string().describe('The file in base64'), contentType: z.string().optional() }).optional() }).strict())
+      .array(z.object({ ...action, attach: z.object({ name: z.string(), data: z.string().describe('The file in base64'), contentType: z.string().optional(), shot: z.object({ screen: z.string().min(1).max(120).describe('The screen the picture is of'), when: z.enum(['before', 'after']).describe('Taken before or after the change'), data: z.string().max(200).optional().describe('The test or demo data it was taken on') }).strict().optional().describe('For a picture: what it shows. A showcase uses pictures that say this') }).optional() }).strict())
       .min(1)
       .max(20),
   },
   /** On a laptop a file is given by its path, and the bridge sends its bytes. */
   laptopShape: {
     actions: z
-      .array(z.object({ ...action, attach: z.object({ file: z.string().describe('Absolute path of the file on this machine'), contentType: z.string().optional() }).optional() }).strict())
+      .array(z.object({ ...action, attach: z.object({ file: z.string().describe('Absolute path of the file on this machine'), contentType: z.string().optional(), shot: z.object({ screen: z.string().min(1).max(120).describe('The screen the picture is of'), when: z.enum(['before', 'after']).describe('Taken before or after the change'), data: z.string().max(200).optional().describe('The test or demo data it was taken on') }).strict().optional().describe('For a picture: what it shows. A showcase uses pictures that say this') }).optional() }).strict())
       .min(1)
       .max(20),
   },

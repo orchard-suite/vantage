@@ -33,6 +33,7 @@ export const COMMANDS: readonly Command[] = [
   { label: 'Open mentions of me', icon: 'at', href: '/?tab=mentioned' },
   { label: 'Open what others shared with me', icon: 'users', href: '/library?show=shared' },
   { label: 'Open analytics across my spaces', icon: 'chart', href: '/analytics/~' },
+  { label: 'Open the showcases of finished work', icon: 'book', href: '/showcases' },
   { label: 'Create an item', icon: 'plus', act: 'create:item' },
   { label: 'Write a record', icon: 'record', act: 'create:record' },
   { label: 'Start a diagram', icon: 'diagram', act: 'create:diagram' },

@@ -2801,6 +2801,33 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   hub holds, notes what would show each line it leaves open, and
   proposes a report or a Done when for an orphan; its ticks are one act
   on the owner's Desk.
+- **Showcases.** A done item is owed one page for people who were not
+  there (VAN-3143), and nobody decides when. An item's pieces are its
+  parts that are not steps and the items it names as proof. A done item
+  with pieces is owed a page about its direct pieces; a single item is
+  told in the page above it; a loose single item (a piece of nothing, or
+  a piece beside pieces that have pieces) is owed one only when it holds
+  a picture. `showcase: due` is that fact, worked out in SQL and never
+  stored. The item's state holds one verdict, set by a `showcased`
+  event: made (the HTML file on the item, its first sentence, by a job
+  or a person, at a version) or none (with why). The version is the
+  count of done pieces and of releases under the item, so a job's
+  verdict stands until a piece finishes or a release lands, and then a
+  new edition is due. A person's verdict stands for good: a job is
+  refused where a person made, ruled out, or removed the page, and
+  undoing a job's run removes its page as that person's act. A
+  workspace job on `{"on": "showcase"}` is fired by a pass every item
+  event queues: one fire for each due item whose work has been at rest
+  thirty minutes, keyed by the install, the item, and the version; a
+  fire a budget held is no try; a run that ends with no verdict is
+  fired once more after an hour and never a third time. A picture on
+  an item may say what it shows (`shot`: the screen, before or after,
+  and the data), kept on the file and listed in `#files`. Every
+  showcase the reader may open is one list, read from the items and
+  never copied: the text address `showcases` (and
+  `showcases/<workspace>`), the page `/showcases`, and a workspace's
+  Showcases page, newest first by the day each item was done, each with
+  its newest release and the page's first sentence.
 - **Unknowns.** A plan names what it does not know (VAN-0007): the hub
   ships a base kind `unknown`, which a space keeps one kind of. It has
   no building state: open, answered (done), and dropped (parked), with a
@@ -3115,7 +3142,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   claim it holds ends as `stopped`), or resumes one a person stopped while
   it still beats (its fence lifts and it may claim those items again),
   through `POST /api/v1/runs/<run>/steer|stop|resume`; the run hears each
-  on its next beat, once. `/agents` lists every agent the reader may see
+  on its next beat, once. An agent steers one too, with a note on the
+  item addressed to the run (`to: run`, the run whose claim holds it, or a
+  run by its id): the run hears a note addressed to it whoever wrote it,
+  and never its own. `/agents` lists every agent the reader may see
   (theirs, those whose runs they can read, every one for an admin) with
   what it holds, how it stands, and this month's spend; `/agents/<agent>`
   shows its runs, its spend by day, and its standing delegations. A
@@ -3310,7 +3340,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   reader the templates offered on its kind whose agent reaches its
   workspace and that the catalog lets the reader see (`lets-in` with the
   entity), so a template held for vetting reaches its vetting audience
-  alone (ORY-2005). Its owner hands the item to one from the item page, which delegates it
+  alone (ORY-2005). Its owner hands the item to one from the item page,
+  or an agent acting as them reads the offer (`<KEY>#templates`) and
+  delegates the item to a template by its name. Either delegates it
   to the template's agent: the routines on that delegation fire and the
   event goes onto the broker. The hub starts no sandbox and calls no
   runtime.
@@ -4107,7 +4139,11 @@ Required additions, in order:
   from its config), `vantage-work` (take an item from the queue,
   claim it, ask a person when stuck, and finish the run), `vantage-program`
   (run a program for its owner from `program/<scope>#since`: triage,
-  insights, replans by proposal, risks, and status drafts), and `roadmap`
+  insights, replans by proposal, risks, and status drafts), `orchestrate`
+  (a person's chief of staff for one program, VAN-5041: it keeps the
+  roadmap from what they say, hands out the next single goal and lets
+  the hub build the hand-out, reads the runs at work, and steers one
+  with a note addressed to it), and `roadmap`
   (plan a roadmap at its level and the ones above and below it, reading
   the estate's rules from its config).
 - Eval cases per skill under `evals/`, each against a stand-in hub, and

@@ -472,9 +472,26 @@
       "item"
     ],
     "query": [
-      "name"
+      "name",
+      "screen",
+      "when",
+      "data"
     ],
     "body": []
+  },
+  {
+    "method": "post",
+    "path": "/items/:item/showcase",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": [
+      "file",
+      "sentence",
+      "none",
+      "remove"
+    ]
   },
   {
     "method": "get",

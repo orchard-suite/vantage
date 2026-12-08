@@ -7,6 +7,7 @@
 import type { StateClass } from '@vantage/model';
 import type { Grade } from './grade.ts';
 import { rechecked, type Footing, type Judged, type Pin } from './footing.ts';
+import { showcaseAfter, type Shot, type Showcase, type ShowcaseVerdict } from './showcase-shape.ts';
 import { ticked, type TickEvidence, type Tick } from './criteria.ts';
 import type { ActorKind } from './store.ts';
 import type { LiveRun, RunAct, RunEnd, RunStart, RunStep } from './run-shape.ts';
@@ -48,6 +49,8 @@ export interface ItemState {
   readonly resume: Resume | null;
   /** The agent run whose act made its newest wait (ORC-1021): when the wait ends, the wake names it, and its session resumes the item. */
   readonly waiter: Waiter | null;
+  /** The newest verdict on its showcase (VAN-3143): the page made for it, or that it gets none; null until one is given. */
+  readonly showcase: Showcase | null;
   /** Who answers for it (VAN-3024): a person or a team, set by assigning it. */
   readonly owner: Owner | null;
   /** Who the owner handed it to: the owner's agents, or one named agent. */
@@ -242,7 +245,10 @@ export type EventData =
   | { readonly type: 'measured'; readonly value: number; readonly note?: string; readonly from?: string }
   /** What a goal's owner vouches for on top of what the record shows (VAN-3105): points of the way, a negative takes some back, and a note naming the work it covers. Only an attestation sets `attested`. */
   | { readonly type: 'attested'; readonly points: number; readonly note: string }
-  | { readonly type: 'attached'; readonly fileId: string; readonly name: string; readonly size: number; readonly contentType: string }
+  /** `shot` says what a picture shows (VAN-3143): its screen, before or after the change, and the data it was taken on. */
+  | { readonly type: 'attached'; readonly fileId: string; readonly name: string; readonly size: number; readonly contentType: string; readonly shot?: Shot }
+  /** A verdict on a done item's showcase (VAN-3143): the page made for it, or that it gets none. */
+  | ({ readonly type: 'showcased' } & ShowcaseVerdict)
   | { readonly type: 'placed'; readonly rank: string | null }
   /** A goal's link up may carry its share of that parent (VAN-3104); linking the same target again with another share changes it. */
   | { readonly type: 'linked'; readonly rel: LinkRel; readonly target: string; readonly share?: number; readonly by?: WaitBy }
@@ -371,6 +377,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       claim: null,
       resume: null,
       waiter: null,
+      showcase: null,
       owner: d.owner ?? null,
       delegate: null,
       heldBack: false,
@@ -499,6 +506,10 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, labels: { ...before.labels, attested: attestedAfter(before.labels['attested'], d.points) }, notes: before.notes + 1 };
     case 'attached':
       return { ...s, files: before.files + 1 };
+    case 'showcased': {
+      const { type: _t, ...verdict } = d;
+      return { ...s, showcase: showcaseAfter(before.showcase, verdict, e.at) };
+    }
     case 'placed':
       return { ...s, rank: d.rank };
     case 'linked': {

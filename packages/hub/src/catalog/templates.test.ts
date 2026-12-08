@@ -8,6 +8,8 @@ import { grantStanding } from '../tracking/standing-write.ts';
 import { makeRoutine } from '../tracking/routine-write.ts';
 import { fireRoutines } from '../tracking/routine-fire.ts';
 import { findItem } from '../tracking/access.ts';
+import { runAction } from '../mcp/item-tools.ts';
+import { itemPart } from '../text/items.ts';
 
 const ASK = { url: 'https://catalog.example.com', token: 'catalog-ask' };
 const WORK = `title: Customer work
@@ -119,5 +121,33 @@ describe('agent templates on an item', () => {
     const down = await seeded({ down: true });
     expect(await offer(down, 'bob@example.com', 'CR-1')).toEqual({ templates: [], mayHand: true, error: 'down for upkeep' });
     expect((await hand(down, 'bob@example.com', 'CR-1', 'brief-writer')).status).toBe(502);
+  });
+
+  test('an agent reads the templates an item offers and hands it to one by name, as the page does', async () => {
+    const s = await seeded();
+    const part = await itemPart(s.t.ctx, s.bob.principal, 'CR-1', 'templates');
+    expect(part).toContain('CR-1 agent templates: 1 offered to you');
+    expect(part).toContain('  brief-writer  brief-writer  work  a-model  v3  tests passed');
+    expect(part).toContain('{"item": "CR-1", "delegate": "<name>"}');
+    // Someone who does not own it reads the offer, and is told who hands it over.
+    expect(await itemPart(s.t.ctx, s.cy.principal, 'CR-1', 'templates')).toContain("only CR-1's owner hands it to one");
+
+    const r = await runAction(s.t.ctx, s.bob.principal, { item: 'CR-1', delegate: 'brief-writer' });
+    expect(r.status).toBe('done');
+    expect((await findItem(s.t.ctx, s.bob.principal, 'CR-1')).item.delegate).toMatchObject({ agentId: s.agents['brief-writer']!, by: s.bob.principal.userId });
+    // A held template is not a name it takes, and the refusal names what is offered.
+    await expect(runAction(s.t.ctx, s.bob.principal, { item: 'CR-1', delegate: 'new-writer' })).rejects.toThrow(/CR-1 offers you the agent templates brief-writer/);
+    await expect(runAction(s.t.ctx, s.cy.principal, { item: 'CR-1', delegate: 'brief-writer' })).rejects.toThrow(/only CR-1's owner/);
+    // An agent's id, and true, go the way they always did, with no question to the catalog.
+    const asked = s.net.calls.length;
+    expect((await runAction(s.t.ctx, s.bob.principal, { item: 'CR-1', delegate: s.agents['code-fixer']! })).status).toBe('done');
+    expect((await runAction(s.t.ctx, s.bob.principal, { item: 'CR-1', delegate: true })).status).toBe('done');
+    expect(s.net.calls.length).toBe(asked);
+
+    const none = await seeded({ ask: false });
+    expect(await itemPart(none.t.ctx, none.bob.principal, 'CR-1', 'templates')).toContain('none, this hub reads no catalog');
+    const down = await seeded({ down: true });
+    expect(await itemPart(down.t.ctx, down.bob.principal, 'CR-1', 'templates')).toContain('the catalog did not answer (down for upkeep)');
+    await expect(runAction(down.t.ctx, down.bob.principal, { item: 'CR-1', delegate: 'brief-writer' })).rejects.toThrow(/The catalog did not answer for its agent templates: down for upkeep/);
   });
 });

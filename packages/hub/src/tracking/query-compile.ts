@@ -15,6 +15,7 @@ import { forecastOf } from '../forecast/plan.ts';
 import { findItem, type Reach } from './access.ts';
 import { DUE_FILTERS, type DueFilter } from './due.ts';
 import { FACTS, factNamed } from './facts.ts';
+import { SHOWCASE_STATES, type ShowcaseState } from './showcase-rules.ts';
 import { LINK_RELS, type LinkRel } from './state.ts';
 import { ITEM_RELS } from './links.ts';
 import { dateRange, parseQuery, type Clause, type ParsedQuery, type QueryBranch } from './query.ts';
@@ -91,6 +92,11 @@ async function clauseQuery(ctx: AppContext, p: Principal, reach: Reach, c: Claus
       return { delegated: yes('delegated', v) };
     case 'proof':
       return { proof: yes('proof', v) };
+    case 'showcase': {
+      const state = v.toLowerCase();
+      if (!(SHOWCASE_STATES as readonly string[]).includes(state)) throw badRequest(`showcase: is ${SHOWCASE_STATES.join(', ')}: a done item owed its page, with its page, or ruled to get none`);
+      return { showcase: state as ShowcaseState };
+    }
     case 'label': {
       const at = v.indexOf('=');
       if (at < 1) throw badRequest('label: is name=value, name=* for any value, or name= for none');

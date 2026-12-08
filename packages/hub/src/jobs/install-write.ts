@@ -39,6 +39,7 @@ export const TriggerSchema = z.discriminatedUnion('on', [
   z.object({ on: z.literal('nightly'), at: z.string() }).strict(),
   z.object({ on: z.literal('stale') }).strict(),
   z.object({ on: z.literal('released') }).strict(),
+  z.object({ on: z.literal('showcase') }).strict(),
   z.object({ on: z.literal('triage'), itself: z.boolean().optional() }).strict(),
 ]);
 
@@ -101,6 +102,10 @@ export function triggerOf(t: z.output<typeof TriggerSchema> | undefined, templat
   if (t.on === 'triage') {
     if (mode !== 'workspace') throw badRequest("triage starts only a workspace job: a space has one triage agent, never one for each person");
     return { on: 'triage', itself: t.itself ?? false };
+  }
+  if (t.on === 'showcase') {
+    if (mode !== 'workspace') throw badRequest('finished work starts only a workspace job: an item gets one showcase for the workspace, never one for each person');
+    return t;
   }
   if (t.on === 'released') {
     if (mode !== 'workspace') throw badRequest('released work starts only a workspace job: shipped work is closed once for the workspace, never once for each person');

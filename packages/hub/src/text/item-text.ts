@@ -75,6 +75,7 @@ const FIXED: Readonly<Record<string, string>> = {
   suggested: 'a suggestion is proposed with vantage_item {"actions":[{"item":"<key>","suggest":{"move":"triage","values":{"label:size":"small"},"why":{"label:size":"..."}}}]}; it changes nothing, and the move takes its values',
   'next turn': "the next turn is the hub's, worked out from who holds it, the approval or question it waits on, its waits, its open lines, and whether it is delegated (VAN-3129); claim it, link a wait, delegate it, or change its Done when to move it",
   forecast: "a forecast is the hub's, from measured flow and the waits; it never sets an item's dates. vantage_read <key>#forecast says why",
+  showcase: 'a showcase is a verdict on a done item (VAN-3143): vantage_item {"actions":[{"item":"<key>","showcase":{"file":"showcase.html","sentence":"..."}}]} names its page, {"none":"why"} says it gets none, and false takes a page away',
   proof: 'proof is read from the parts and the proof links; link one with vantage_item {"actions":[{"item":"<key>","link":{"rel":"proof","target":"VAN-12"}}]}, or a commit as commit:<host/owner/name>@<sha>, or its release pipeline as pipeline:<host/owner/name>@<sha>, done proof once it passed release-damnit verify; a day you attest rides on the report-done move as on',
 };
 
@@ -105,6 +106,7 @@ export function itemText(c: Card, body: string, url?: string): string {
     ...(c.revision ? { revision: c.revision } : {}),
     counts: `notes ${c.counts.notes}, files ${c.counts.files}, links ${c.counts.links}, events ${c.counts.events}`,
     ...(c.proof ? { proof: c.proof } : {}),
+    ...(c.showcase ? { showcase: c.showcase } : {}),
     ...(c.span ? { span: spanText(c.span) } : {}),
     ...(c.due ? { due: dueText(c.due) } : {}),
     ...(c.milestone ? { milestone: rollupText(c.milestone) } : {}),
@@ -166,7 +168,7 @@ export function parseItemText(text: string): ItemFields {
 
 /** Refuses a write that changes a field only an action or the hub sets, naming the action. */
 /** The fixed fields the hub works out on each read rather than from the item's events: an older read carries older values of them, never a change. */
-export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'money', 'proof', 'stale', 'next turn', 'suggested']);
+export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'money', 'proof', 'showcase', 'stale', 'next turn', 'suggested']);
 
 /** Refuses a write that changes a field only an action or the hub changes; `skip` names fields not compared. */
 export function refuseFixed(before: ItemFields, after: ItemFields, key: string, skip: ReadonlySet<string> = new Set()): void {

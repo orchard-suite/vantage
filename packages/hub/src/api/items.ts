@@ -30,6 +30,7 @@ import { measure } from '../tracking/measure.ts';
 import { attest } from '../tracking/attest.ts';
 import { discard, restore } from '../tracking/discard.ts';
 import { holds } from '../tracking/recheck.ts';
+import { showcase } from '../tracking/showcase.ts';
 import { tick } from '../tracking/tick.ts';
 import { markStarter, stamp } from '../tracking/stamp.ts';
 import { editNote, retractNote } from '../tracking/note-fix.ts';
@@ -81,6 +82,7 @@ const MeasureBody = z.object({ value: z.number(), note: z.string().optional() })
 const AttestBody = z.object({ points: z.number(), note: z.string() }).strict();
 const DiscardBody = z.object({ note: z.string(), to: z.string().optional(), dryRun: z.boolean().optional() }).strict();
 const RestoreBody = z.object({ note: z.string().optional() }).strict();
+const ShowcaseBody = z.object({ file: z.string().min(1).max(200).optional(), sentence: z.string().optional(), none: z.string().optional(), remove: z.literal(true).optional() }).strict();
 const HoldsBody = z.object({ note: z.string().optional(), change: z.string().min(1).max(300).optional(), version: z.string().min(1).max(100).optional() }).strict();
 const TickBody = z.object({ criterion: z.union([z.number().int().min(1), z.string().min(1).max(1000)]), commit: z.string().optional(), check: z.string().optional(), note: z.string().optional(), picture: z.string().min(1).max(300).optional(), open: z.boolean().optional() }).strict();
 const LinkBody = z.object({ rel: z.string(), target: z.string(), remove: z.boolean().optional(), share: z.number().min(0).max(100).optional() }).strict();
@@ -314,13 +316,20 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return c.json(await mapOf(ctx, principal(c), c.req.param('workspace'), { mode: mode === 'everything' ? 'everything' : 'mine', ...(open ? { open } : {}), ...(days !== undefined ? { days } : {}) }));
   });
 
-  reg.add({ method: 'post', path: '/items/:item/files', summary: 'attach: a file about the work, sent as the request body; the file is stored before the event', tag: 'items', params: ['item'], query: ['name'], auth: 'author' });
+  reg.add({ method: 'post', path: '/items/:item/files', summary: 'attach: a file about the work, sent as the request body; the file is stored before the event. A picture may say what it shows (VAN-3143): screen, when (before or after the change), and data (the test or demo data it was taken on)', tag: 'items', params: ['item'], query: ['name', 'screen', 'when', 'data'], auth: 'author' });
   app.post('/items/:item/files', async (c) => {
     const name = c.req.query('name');
     if (!name) throw badRequest('name the file: ?name=proof.pdf');
+    const screen = c.req.query('screen');
+    const when = c.req.query('when');
+    if (screen && when !== 'before' && when !== 'after') throw badRequest('a picture that names its screen says when it was taken: when=before or when=after');
+    const shot = screen ? { screen, when: when as 'before' | 'after', data: c.req.query('data') } : undefined;
     const body = c.req.raw.body ?? new Uint8Array();
-    return answer(c, await attach(ctx, principal(c), item(c), { name, contentType: c.req.header('content-type') ?? 'application/octet-stream', body }, idempotencyKey(c)));
+    return answer(c, await attach(ctx, principal(c), item(c), { name, contentType: c.req.header('content-type') ?? 'application/octet-stream', body, shot }, idempotencyKey(c)));
   });
+
+  reg.add({ method: 'post', path: '/items/:item/showcase', summary: "showcase: a done item's verdict on its one page for people who were not there (VAN-3143): file (an HTML file attached to the item, by name or id) with sentence (its first sentence), none (why it gets no page), or remove: true (a person takes its page away). A job never replaces a person's page; 409 when the item is not done", tag: 'items', params: ['item'], body: { file: 'the page: an HTML file on the item', sentence: "with file: the page's first sentence", none: 'why it gets no page', remove: 'true: a person takes its page away' }, auth: 'author' });
+  app.post('/items/:item/showcase', async (c) => answer(c, await showcase(ctx, principal(c), item(c), await body(c, ShowcaseBody), idempotencyKey(c))));
 
   reg.add({ method: 'get', path: '/items/:item/files/:id', summary: 'A file on an item', tag: 'items', params: ['item', 'id'], auth: 'viewer' });
   app.get('/items/:item/files/:id', async (c) => {

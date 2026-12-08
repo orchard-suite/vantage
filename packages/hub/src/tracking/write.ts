@@ -11,7 +11,6 @@ import { pinOf } from './footing-read.ts';
 import type { Marks } from './footing.ts';
 import { applyMarks, requireMarks } from './shaken.ts';
 import { bodyOf } from './read.ts';
-import { mediaType } from '@vantage/connectors';
 import { orphanHint } from './facts.ts';
 import type { AppContext } from '../context.ts';
 import { isAgent, runOf, type Principal } from '../auth/principal.ts';
@@ -40,7 +39,6 @@ import { checkScope, defaultsFor, delegationOf, isOwner, ownerOf } from './owner
 import { noticeWrite, type Appended } from './notify-items.ts';
 import { noticeRefusal, PolicyRefusal, Underway } from './under.ts';
 import { isProposal, planOfProposal } from './proposal.ts';
-import { capped, TooLarge } from '../blob/blob.ts';
 import { acceptProposal } from './proposal-accept.ts';
 import { isRequest } from './risk.ts';
 import { requireFiles } from '../filers.ts';
@@ -563,37 +561,15 @@ export async function note(ctx: AppContext, p: Principal, ref: string, text: str
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   if (to !== undefined && !/^[\w:.-]{1,120}$/.test(to)) throw badRequest('to is run, for the run working the item or its next round, or a run by its id');
   return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
-    const run = to === 'run' ? (working(before!.live) ? before!.live.run : NEXT_ROUND) : to;
+    // The run a note to `run` reaches: the one a runtime reports at work, else the one whose claim holds, else the next round.
+    const held = before!.claim && Date.parse(before!.claim.until) > Date.now() ? before!.claim.run : undefined;
+    const run = to === 'run' ? (working(before!.live) ? before!.live.run : (held ?? NEXT_ROUND)) : to;
     const said = run === undefined ? '' : run === NEXT_ROUND ? ', for the next round' : `, to run ${run}`;
     return { events: [{ id: before!.id, data: { type: 'noted', text: t, ...(from ? { from } : {}), ...(run ? { to: run } : {}) } }], line: `noted on ${before!.key}${said}${from ? `, from ${from}` : ''}`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
   });
 }
 
-/** The largest file an item takes: a tracker's own ceiling (Jira's is 2 GB), so a copy of its attachments loses none (VAN-3078). */
-export const FILE_MAX = 2 * 1024 ** 3;
-
-/** Stores the file first, streamed so no file is held whole, then commits the event that names it (VAN-3007). */
-export async function attach(ctx: AppContext, p: Principal, ref: string, file: { name: string; contentType: string; body: ReadableStream<Uint8Array> | Uint8Array }, key: string | undefined): Promise<WriteAnswer> {
-  const again = await repeat(ctx, p, key);
-  if (again) return again;
-  const f = await findItem(ctx, p, ref);
-  requireAuthor(f);
-  const name = file.name.replace(/[^\w.\- ]+/g, '_').slice(0, 120);
-  if (!name) throw badRequest('a file has a name');
-  const fileId = randomId();
-  const blobKey = `items/${p.orgId}/${f.item.id}/${fileId}`;
-  const stream = file.body instanceof Uint8Array ? new Blob([new Uint8Array(file.body)]).stream() : file.body;
-  const contentType = mediaType(file.contentType);
-  const size = await ctx.blob.putStream(blobKey, capped(stream, FILE_MAX), contentType).catch((err: unknown) => {
-    throw err instanceof TooLarge ? badRequest(`a file on an item is at most ${FILE_MAX / 1024 ** 3} GB`) : err;
-  });
-  const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-  return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
-    await tx.query('insert into item_files (id, item_id, name, content_type, size, blob_key) values ($1, $2, $3, $4, $5, $6)', [fileId, before!.id, name, contentType, size, blobKey]);
-    return { events: [{ id: before!.id, data: { type: 'attached', fileId, name, size: size, contentType } }], line: `attached ${name} to ${before!.key} (${size} bytes)`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
-  });
-}
-
 export type { Members };
 export { link } from './link-write.ts';
+export { attach, FILE_MAX } from './attach-write.ts';
 

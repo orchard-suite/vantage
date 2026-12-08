@@ -194,7 +194,8 @@ line, and an exception in force;
 Ada's restricted area, with a classifier job that ran by hand and moved a
 journal passage and two pages into it, waiting on her Desk with Undo; a day
 brief with times she picked; Bob's brief, on but waiting for his next visit
-(`scripts/preview-seed-jobs.ts`); documents of every form in every space
+(`scripts/preview-seed-jobs.ts`); three finished outcomes in Comet, each with
+its showcase (`scripts/preview-seed-showcases.ts`); documents of every form in every space
 (`scripts/preview-seed-docs.ts`):
 a twelve slide deck with notes, a page three people wrote in turn, a
 large diagram in a folder; three starred documents; and two starred

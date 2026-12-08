@@ -17,7 +17,7 @@ const dollars = (n: number): string => `$${n.toFixed(2)}`;
 
 function trigger(i: MeteredInstall): string {
   const t = i.trigger;
-  return t.on === 'live' ? "nothing fires it: Sprout calls its tools" : t.on === 'stale' ? 'stale work, once for each change' : t.on === 'released' ? 'released work nobody closed, once for each release' : t.on === 'triage' ? `triage: ${t.itself ? 'each new request, by itself' : 'each request a person sends it'}` : t.on === 'journal' ? 'journal day' : t.on === 'schedule' ? `schedule ${t.cron}` : t.on === 'nightly' ? `nightly at ${t.at}, its person's time` : t.on === 'times' ? `times picked${t.each ? '' : ', when something changed'}` : `items ${t.events.join(', ')}${t.kinds?.length ? ` of ${t.kinds.join(', ')}` : ''}`;
+  return t.on === 'live' ? "nothing fires it: Sprout calls its tools" : t.on === 'stale' ? 'stale work, once for each change' : t.on === 'released' ? 'released work nobody closed, once for each release' : t.on === 'showcase' ? 'a done item owed its showcase, once the work under it rests' : t.on === 'triage' ? `triage: ${t.itself ? 'each new request, by itself' : 'each request a person sends it'}` : t.on === 'journal' ? 'journal day' : t.on === 'schedule' ? `schedule ${t.cron}` : t.on === 'nightly' ? `nightly at ${t.at}, its person's time` : t.on === 'times' ? `times picked${t.each ? '' : ', when something changed'}` : `items ${t.events.join(', ')}${t.kinds?.length ? ` of ${t.kinds.join(', ')}` : ''}`;
 }
 
 function state(i: MeteredInstall): string {

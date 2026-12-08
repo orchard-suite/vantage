@@ -25,6 +25,7 @@ import { spaceName } from './library.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { claimHolds } from '../tracking/liveness.ts';
 import { lastWord } from '../tracking/queue.ts';
+import { showcaseHref } from '../tracking/showcase-rules.ts';
 import { asksNote, membersOf, openMoves } from '../tracking/gate.ts';
 import { barredApprovals, evidenceRows } from './work-evidence.ts';
 import { outcomeOf } from '../desk/other-end.ts';
@@ -267,7 +268,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
         : {}),
     };
     const crumbs = workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${f.kind.prefix} ${f.kind.name}`, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(f.kind.prefix)}` }, { label: card.key }] : [{ label: card.key }];
-    return sendPage(ctx, c, { title: `${card.key} ${card.title}`, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${f.kind.prefix}`, crumbs, view: { kind: 'item', item: itemModel(workspace, page) } });
+    return sendPage(ctx, c, { title: `${card.key} ${card.title}`, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${f.kind.prefix}`, crumbs, ...(f.item.showcase?.verdict === 'made' ? { actions: [{ label: 'Open its showcase', icon: 'book', href: showcaseHref(f.item.key, f.item.showcase.fileId) }] } : {}), view: { kind: 'item', item: itemModel(workspace, page) } });
   });
 
   // A workspace's goals for one year (VAN-3085); a personal workspace's are its owner's, in every workspace (VAN-3108).

@@ -57,6 +57,8 @@ export type Address =
   | { readonly kind: 'exceptions'; readonly part?: string }
   /** One exception, by its number; a patch of its header grants, revokes, or renews it. */
   | { readonly kind: 'exception'; readonly number: number; readonly part?: string }
+  /** The showcases the caller may open (VAN-3143), newest first: every workspace's, or one workspace's. */
+  | { readonly kind: 'showcases'; readonly workspace?: string; readonly part?: string }
   /** The standing delegations the caller granted or their agents hold; a write here grants one. */
   | { readonly kind: 'delegations'; readonly part?: string }
   /** One standing delegation, by its number; a patch of its header revokes it. */
@@ -183,6 +185,12 @@ export function parseAddress(text: string | undefined): Address {
     if (!Number.isInteger(n) || n < 1) throw badRequest(`${raw} is not an address; an exception is exceptions/<number>`);
     return { kind: 'exception', number: n, ...withPart };
   }
+  if (head === 'showcases') return { kind: 'showcases', ...withPart };
+  if (head.startsWith('showcases/')) {
+    const workspace = head.slice('showcases/'.length);
+    if (!workspace || workspace.includes('/')) throw badRequest(`${raw} is not an address; a workspace's showcases are showcases/<workspace>`);
+    return { kind: 'showcases', workspace, ...withPart };
+  }
   if (head === 'delegations') return { kind: 'delegations', ...withPart };
   if (head.startsWith('delegations/')) {
     const n = Number(head.slice('delegations/'.length));
@@ -258,6 +266,8 @@ export function thingAddress(a: Address): string {
       return 'exceptions';
     case 'exception':
       return `exceptions/${a.number}`;
+    case 'showcases':
+      return a.workspace ? `showcases/${a.workspace}` : 'showcases';
     case 'delegations':
       return 'delegations';
     case 'delegation':

@@ -56,6 +56,7 @@ import { analyticsLink, analyticsThing } from '../analytics/text.ts';
 import { utilizationThing } from '../time/utilization-text.ts';
 import { askText, queriesText, savedThing } from './query-text.ts';
 import { dayThing } from '../journal/text.ts';
+import { showcasesText } from '../tracking/showcases.ts';
 
 /** One thing's text as it stands, and the version to send back with a change to it. */
 export interface TextThing {
@@ -147,6 +148,8 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       return { ...(await exceptionsThing(ctx, p)), kind: 'markdown' };
     case 'exception':
       return { ...(await readException(ctx, p, a.number)), kind: 'markdown' };
+    case 'showcases':
+      return { address: a.workspace ? `showcases/${a.workspace}` : 'showcases', version: String(Date.now()), text: await showcasesText(ctx, p, a.workspace), kind: 'markdown' };
     case 'delegations':
       return { address: 'delegations', version: String(Date.now()), text: (await standingsOutline(ctx, p)).join('\n'), kind: 'markdown' };
     case 'delegation': {

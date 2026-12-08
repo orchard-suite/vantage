@@ -1,9 +1,10 @@
 /**
  * What a run hears on its beat (VAN-5017, VAN-3080): what people said and
  * did to it since its beat before. A note a person left on an item it
- * claims (a steer), a step a person finished that an item it claims waits
- * on (VAN-3139), a person stopping it on an item, and a person resuming
- * it. Each is told once: the beat keeps when it last told the run.
+ * claims, or one anyone else addressed to the run (a steer), a step a
+ * person finished that an item it claims waits on (VAN-3139), a person
+ * stopping it on an item, and a person resuming it. Each is told once:
+ * the beat keeps when it last told the run.
  */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
@@ -44,7 +45,7 @@ export async function newsOf(db: Db, orgId: string, run: string): Promise<RunNew
   const since = r.told ?? r.started;
   const heard = await db.query<{ item: string; by: string; text: string }>(
     `select i.key as item, ${PERSON} as by, e.data ->> 'text' as text
-       from items i cross join lateral (select * from item_events n where n.item_id = i.id and n.type = 'noted' and n.actor_kind in ('person', 'token') offset 0) e left join users u on u.id = e.actor_id
+       from items i cross join lateral (select * from item_events n where n.item_id = i.id and n.type = 'noted' and (n.actor_kind in ('person', 'token') or (n.data ->> 'to' = $2 and n.run is distinct from $2)) offset 0) e left join users u on u.id = e.actor_id
       where i.org_id = $1 and i.claim_run = $2 and i.claim_until > now() and e.at > $3 and e.at <= $4 order by e.position limit 20`,
     [orgId, run, since, r.now],
   );
