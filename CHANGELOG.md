@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.54.1](https://github.com/orchard-suite/vantage/compare/v5.54.0...v5.54.1) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** proof-only states are the hub's turn ([ec92605](https://github.com/orchard-suite/vantage/commit/ec926057b5fa1c9f5cf247e03f5b5fa6c2b8bdac))
+
 ## [5.54.0](https://github.com/orchard-suite/vantage/compare/v5.53.3...v5.54.0) (2026-12-08)
 
 ### Features
