@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.60.3](https://github.com/orchard-suite/vantage/compare/v5.60.2...v5.60.3) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** sprout pages find their head ([3b321ba](https://github.com/orchard-suite/vantage/commit/3b321baaf12201baff3a1337284e4b46a6b51bcc))
+
 ## [5.60.2](https://github.com/orchard-suite/vantage/compare/v5.60.1...v5.60.2) (2026-12-08)
 
 ### Bug Fixes
