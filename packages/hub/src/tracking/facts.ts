@@ -92,9 +92,8 @@ export function waitsSql(beside?: string): string {
 }
 
 /** The open items that wait on this one and on nothing else open: what closing it frees, by key. */
-export async function freesOnClose(db: Db, itemId: string): Promise<string[]> {
-  const rows = await db.query<{ key: string }>(`select i.key from items i where i.class not in ('done', 'parked') and exists (select 1 from item_links l0 where l0.item_id = i.id and l0.rel = 'waits-on' and l0.target = $1) and not ${waitsSql('$1')} order by i.key`, [itemId]);
-  return rows.map((r) => r.key);
+export async function freesOnClose(db: Db, itemId: string): Promise<{ readonly key: string; readonly held: boolean }[]> {
+  return db.query<{ key: string; held: boolean }>(`select i.key, (i.claim_run is not null and i.claim_until > now()) as held from items i where i.class not in ('done', 'parked') and exists (select 1 from item_links l0 where l0.item_id = i.id and l0.rel = 'waits-on' and l0.target = $1) and not ${waitsSql('$1')} order by i.key`, [itemId]);
 }
 
 /** Work on the item (aliased `i`) started: it stands under way, or it was and went back when nobody held it (VAN-3136). The agent queue and the turn read this one rule. */

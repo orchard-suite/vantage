@@ -131,6 +131,9 @@ function queued(f: Found, e: ActEffect): boolean {
   return classOf(f.kind.definition, to) === 'in-progress' && !s.heldBack && s.owner !== null;
 }
 
+/** Keys in words: A, A and B, or A, B, and C. */
+const list = (keys: readonly string[]): string => new Intl.ListFormat('en', { type: 'conjunction' }).format(keys);
+
 const NOBODY_STARTS = 'Nothing starts a run. To start one, take it yourself, delegate it to your agents, or turn on a routine.';
 
 /**
@@ -165,8 +168,10 @@ async function reachOf(ctx: AppContext, f: Found, e: ActEffect, what: 'answer' |
     const to = stateOf(f.kind.definition, (e as Extract<ActEffect, { type: 'moved' }>).to)?.text ?? 'closed';
     // What waits on it alone goes on once it closes (VAN-3139), so the card says what finishing frees.
     const frees = await freesOnClose(ctx.dbRead, s.id);
-    const freed = frees.length ? `, and frees ${frees.join(', ')}` : '';
-    return { reach: 'nobody', before: `This moves ${s.key} to ${to}${freed}, and no run starts.`, after: `${s.key} is ${to}${freed}.`, done: true };
+    const freed = frees.length ? `, and frees ${list(frees.map((x) => x.key))}` : '';
+    const held = frees.filter((x) => x.held).map((x) => x.key);
+    const goes = held.length ? `; the run that holds ${list(held)} hears it on its next beat and goes on` : ', and no run starts';
+    return { reach: held.length ? 'run' : 'nobody', before: `This moves ${s.key} to ${to}${freed}${goes}.`, after: `${s.key} is ${to}${freed}.`, done: true };
   }
   if (queued(f, e)) return { reach: 'queue', before: `${word} is kept on ${s.key}, and it waits in your agents' queue. No run starts now; the next agent session that takes ${s.key} reads it.`, after: `Kept on ${s.key}. It waits for your agents' next session.` };
   return { reach: 'nobody', before: `${word} is kept on ${s.key}, and no agent will read it. ${NOBODY_STARTS}`, after: `Kept on ${s.key}. No agent will read it until someone takes it.` };
