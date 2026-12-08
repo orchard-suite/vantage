@@ -29,6 +29,10 @@ import { readTimelinePosition } from './timeline-scroll-anchoring.ts';
 import { TurnFoldRow } from './turn-fold-row.tsx';
 import { timelineRun, TIMELINE_END_PADDING, useTimelineFollow, type TimelineDisclosures, type TimelineFollower } from './use-timeline-follow.ts';
 import { UserMessageRow } from './user-message-row.tsx';
+import { TimelineMinimap } from './minimap.tsx';
+import { TIMELINE_MINIMAP_TARGET_OFFSET } from './minimap.logic.ts';
+import { forwardWheelToTimeline } from './minimap-wheel.ts';
+import { useTimelineMinimap } from './use-timeline-minimap.ts';
 import { LiveWorkEntryTimelineRow, ThinkingTimelineRow, WorkGroupSection, WorkGroupToggleTimelineRow } from './work-group-rows.tsx';
 import { createWorkGroupViewState, WorkLogCtx, type WorkGroupViewState, type WorkLogView } from './work-log-context.ts';
 import { WorkLogBlock } from './work-log.tsx';
@@ -186,29 +190,38 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
     follower.holdRow(rowId);
     reopen((was) => ({ turns: was.turns, groups: toggled(was.groups, groupId) }));
   });
+  const minimap = useTimelineMinimap(rows, scroller, column);
+  const forwardMinimapWheel = useStableCallback((event: WheelEvent): void => {
+    if (scroller.current) forwardWheelToTimeline(event, scroller.current);
+  });
   const workLog = useMemo<WorkLogView>(() => ({ state: workGroupState, onToggleWorkGroup: toggleWorkGroup }), [workGroupState, toggleWorkGroup]);
 
   return (
-    <div ref={scroller} className="absolute inset-0 overflow-y-auto overscroll-contain" data-chat-timeline="true">
-      <SharedTooltipProvider>
-        <div className="chat-lane">
-          <div ref={column} className="mx-auto flex min-h-full w-full max-w-(--chat-content-max-width) flex-col pt-6 font-sans text-m leading-relaxed" style={{ paddingBottom: endInset + TIMELINE_END_PADDING }} role="region" aria-label="Conversation">
-            {rows.length === 0 && !hideEmpty ? <p className="m-0 py-10 text-center text-muted">{loading ? 'Loading the conversation.' : 'Nothing has been said here yet.'}</p> : null}
-            <HeldActCtx value={onAct ?? null}>
-              <SecretAskCtx value={onSecret ?? null}>
-                <WorkLogCtx value={workLog}>
-                  {rows.map((row) => (
-                    <TimelineRowShell key={row.id} row={row} onToggleTurnFold={toggleTurnFold} />
-                  ))}
-                </WorkLogCtx>
-              </SecretAskCtx>
-            </HeldActCtx>
-            <ThreadNow attention={now.attention} work={now.work} line={now.line} limit={now.limit} />
-            {footer}
-            <div ref={spacer} aria-hidden="true" className="shrink-0" data-timeline-end-space="true" />
+    <>
+      <div ref={scroller} className="absolute inset-0 overflow-y-auto overscroll-contain" data-chat-timeline="true">
+        <SharedTooltipProvider>
+          <div className="chat-lane">
+            <div ref={column} className="mx-auto flex min-h-full w-full max-w-(--chat-content-max-width) flex-col pt-6 font-sans text-m leading-relaxed" style={{ paddingBottom: endInset + TIMELINE_END_PADDING }} role="region" aria-label="Conversation">
+              {rows.length === 0 && !hideEmpty ? <p className="m-0 py-10 text-center text-muted">{loading ? 'Loading the conversation.' : 'Nothing has been said here yet.'}</p> : null}
+              <HeldActCtx value={onAct ?? null}>
+                <SecretAskCtx value={onSecret ?? null}>
+                  <WorkLogCtx value={workLog}>
+                    {rows.map((row) => (
+                      <TimelineRowShell key={row.id} row={row} onToggleTurnFold={toggleTurnFold} />
+                    ))}
+                  </WorkLogCtx>
+                </SecretAskCtx>
+              </HeldActCtx>
+              <ThreadNow attention={now.attention} work={now.work} line={now.line} limit={now.limit} />
+              {footer}
+              <div ref={spacer} aria-hidden="true" className="shrink-0" data-timeline-end-space="true" />
+            </div>
           </div>
-        </div>
+        </SharedTooltipProvider>
+      </div>
+      <SharedTooltipProvider>
+        <TimelineMinimap {...minimap} onWheel={forwardMinimapWheel} onSelect={(item) => follower.jumpToRow(item.id, TIMELINE_MINIMAP_TARGET_OFFSET)} />
       </SharedTooltipProvider>
-    </div>
+    </>
   );
 }
