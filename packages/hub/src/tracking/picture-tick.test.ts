@@ -7,6 +7,7 @@ import { bodyOf } from './read.ts';
 import { tick } from './tick.ts';
 import { attach, move, put } from './write.ts';
 import { TEAM } from './footing-kit.ts';
+import { runAction } from '../mcp/item-tools.ts';
 
 const opened: TestApp[] = [];
 afterEach(async () => {
@@ -52,5 +53,12 @@ describe('a picture line', () => {
     expect(pictureSrc('TW-1', line.tick!.evidence)).toBe(`/api/v1/items/TW-1/files/${file}`);
     // Every line proved: the hub asks for the check, and proof passes it.
     expect(f.item.state).toBe('shipping');
+  });
+
+  test('a picture an agent attaches by its file, with no type given, is a picture by its name', async () => {
+    const { t, p } = await building();
+    await runAction(t.ctx, p, { item: 'TW-1', attach: { name: 'board.png', data: Buffer.from(PNG).toString('base64') } });
+    expect((await t.ctx.db.query<{ content_type: string }>("select content_type from item_files where name = 'board.png'"))[0]!.content_type).toBe('image/png');
+    expect((await tick(t.ctx, p, 'TW-1', { criterion: 2, picture: 'board.png' }, 'k1')).line).toContain('TW-1 criterion 2 met (picture board.png)');
   });
 });

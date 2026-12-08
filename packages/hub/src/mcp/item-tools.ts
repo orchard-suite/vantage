@@ -12,6 +12,7 @@ import type { Principal } from '../auth/principal.ts';
 import { randomId } from '../crypto.ts';
 import { badRequest } from '../http.ts';
 import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
+import { attachmentType } from '../sprout/contract.ts';
 import { claim, finish, renew } from '../tracking/work.ts';
 import { ask, withdrawQuestion } from '../tracking/questions.ts';
 import { fileStep, type StepInput } from '../tracking/step-task.ts';
@@ -182,7 +183,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
       return suggest(ctx, p, a.item, a.suggest!, key);
     case 'attach': {
       const body = Uint8Array.from(Buffer.from(a.attach!.data, 'base64'));
-      return attach(ctx, p, a.item, { name: a.attach!.name, contentType: a.attach!.contentType ?? 'application/octet-stream', body }, key);
+      return attach(ctx, p, a.item, { name: a.attach!.name, contentType: attachmentType(a.attach!.name, a.attach!.contentType ?? ''), body }, key);
     }
   }
   if (a.note === undefined) throw badRequest('an action names what to do: move, hold, release, watch, place, measure, note, attach, link, or unlink');
