@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.58.1](https://github.com/orchard-suite/vantage/compare/v5.58.0...v5.58.1) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** question card look and plain ask ([504a397](https://github.com/orchard-suite/vantage/commit/504a3973a2dd3804d415f3b2183857149772d9b3))
+
 ## [5.58.0](https://github.com/orchard-suite/vantage/compare/v5.57.0...v5.58.0) (2026-12-08)
 
 ### Features
