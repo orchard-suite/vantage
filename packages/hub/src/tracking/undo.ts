@@ -107,6 +107,8 @@ function fields(d: EventData): string[] {
     case 'discarded':
     case 'restored':
       return ['discarded'];
+    case 'showcased':
+      return ['showcase'];
     default:
       return [];
   }
@@ -167,6 +169,9 @@ function reversal(d: EventData, before: ItemState, def: KindDef, now: ItemState,
       return { type: 'unwatched', userId: d.userId };
     case 'unwatched':
       return { type: 'watched', userId: d.userId };
+    case 'showcased':
+      // A person takes the run's page away, and no job puts one back; a run's verdict of none stays.
+      return d.verdict === 'made' ? { type: 'showcased', verdict: 'none', reason: 'removed by a person', by: 'person', version: d.version, removed: true } : undefined;
     default:
       // Talk, files, and the run's own claims and record stay as they were.
       return undefined;

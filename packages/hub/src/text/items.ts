@@ -25,6 +25,7 @@ import { rollupText } from '../tracking/milestone.ts';
 import { goalText, isGoal } from '../tracking/goal.ts';
 import { proposalText } from '../tracking/proposal.ts';
 import { findItem } from '../tracking/access.ts';
+import { shotText } from '../tracking/showcase-shape.ts';
 import { attestedText, bodyOf, cardOf, describeKind, filesOf, kindsFor, find as findItems, history, notes, type Row } from '../tracking/read.ts';
 import { runsPart } from '../tracking/item-runs.ts';
 import { put } from '../tracking/write.ts';
@@ -112,7 +113,7 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
       return criteriaText(f.item.key, criteriaOf(await bodyOf(ctx, f.item), f.item.ticks));
     case 'files': {
       const files = await filesOf(ctx, f);
-      return [`${f.item.key} files: ${files.length}`, ...files.map((x) => `${x.name}  ${x.contentType}  ${n(x.size)} bytes  ${ctx.config.PUBLIC_URL}/api/v1/items/${f.item.key}/files/${x.id}`)].join('\n');
+      return [`${f.item.key} files: ${files.length}`, ...files.map((x) => `${x.name}  ${x.contentType}  ${n(x.size)} bytes  ${ctx.config.PUBLIC_URL}/api/v1/items/${f.item.key}/files/${x.id}${x.shot ? `  ${shotText(x.shot)}` : ''}`)].join('\n');
     }
   }
 }

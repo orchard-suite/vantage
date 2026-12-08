@@ -2768,6 +2768,14 @@ A line about something a person sees is proved by a picture of it
   The tick names the newest image of that name on the item, or its id.
 - A picture shows only test or demo data: never a real person's name,
   address, account, or secret.
+- Say what the picture shows, with `shot` in the attach: the screen it
+  is of, whether it is from `before` or `after` the change, and the
+  test or demo data it was taken on:
+  `"attach": {"file": "/abs/path/board.png", "shot": {"screen": "Price board", "when": "after", "data": "Demo shop"}}`.
+  The item's `#files` lists it (`picture: after, Price board (on Demo
+  shop)`), and the item's showcase tells the change with it
+  (guide#showcases). Over HTTP they are the `screen`, `when`, and
+  `data` query parameters of the upload.
 - The item's page shows the picture beside its line, and the Desk's
   shipped work lists each line with its evidence.
 ### Discarding an item
@@ -3179,6 +3187,7 @@ them makes alternatives, and parentheses group them:
 | `under` | an item's key: the item and every item below it, at any depth, in any workspace you may read (VAN-5011) |
 | `link` | a relation (`waits-on`, `toward`, `decision`, `relates`, ...), with `=target` for one target: `link: waits-on=SW-12` |
 | `due` | `soon` or `overdue` |
+| `showcase` | `due` (a done item owed its page), `made`, or `none` (VAN-3143, guide#showcases) |
 | `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `quiet`, `blocked`, `released`, `orphan` (or its old name `unreported`), `unproven`, `freed`, or `waiting` (an open question on it, VAN-3137); or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
 | `created`, `updated`, `moved` | a day, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
 | `forecast` | the 85% forecast, as a date clause; `none` for open work with no forecast |
@@ -3291,6 +3300,67 @@ It switches which secret the deploy job reads (`shop-api-key` to `shop-deploy-ke
 
 After you approve, answer here. The next session asks for the key apply.
 ```
+
+### Showcases
+
+A showcase is one page for people who were not there: what a finished
+piece of work changed, in plain words, with its pictures and its proof
+(VAN-3143). It is one HTML file on the item, and the item holds one
+verdict about it. Nobody decides when to make one: the hub works out
+which done items are owed a page.
+
+**Which items get one.** An item's pieces are its parts that are not
+steps, and the items it names as proof.
+
+- A done item with pieces gets a page about its direct pieces. A piece
+  that has a page of its own is one line there, with its link.
+- A single item is told in the page of the item above it, and gets none
+  of its own.
+- A loose single item (a piece of nothing, or a piece beside pieces
+  that have pieces) gets a small page only when it holds a picture.
+- Done is done: an item reported done on a person's word counts, and
+  its page says what proof it still waits for.
+
+**The verdict.** The card's `showcase:` line says one of three things:
+`due` (owed a page; the showcase job is fired for it where it is
+installed), `made` (by the job or a person, its edition, its first
+sentence, and its link), or `none` (with why). `showcase: due`,
+`showcase: made`, and `showcase: none` find them in any query
+(guide#queries).
+
+**Giving one.** Attach the page, then give the verdict, in one call:
+
+```json
+{"actions": [
+  {"item": "SW-12", "attach": {"file": "/abs/path/showcase.html"}},
+  {"item": "SW-12", "showcase": {"file": "showcase.html", "sentence": "Prices now answer from a cache, in under a second."}}
+]}
+```
+
+- `file` is an HTML file on the item, by its name or id. `sentence` is
+  the page's first sentence, at most 240 characters: the lists show it
+  and search finds it.
+- `{"showcase": {"none": "No screen changed and nothing to show."}}`
+  says the item gets no page, with why.
+- `{"showcase": false}` takes the page away. Only a person does that,
+  and no job puts one back.
+- Over HTTP it is `POST /items/SW-12/showcase` with `file` and
+  `sentence`, `none`, or `remove: true`.
+- The item must be done (409 otherwise).
+
+**A person's page comes first.** A job and a person fill the same slot.
+A job never replaces a page a person made or a verdict a person gave,
+and a page a person removed stays removed. A job's own page is replaced
+by its next edition when a piece under the item finishes or a new
+release carries its work. Undoing the job's run takes its page away as
+the person's act.
+
+**The page.** It opens at `/api/v1/items/<key>/files/<id>/view` under
+the bundle policy: its styles and pictures are packed inside the file
+as `data:` addresses, it runs no script, and it loads nothing. Write it
+light, with no page color of its own, so it reads in a browser and
+pastes into an email. A chart is a picture in the file, never a
+script.
 
 ### Notes on an item
 
@@ -4390,6 +4460,14 @@ never fires a run (ORC-4007):
   when it becomes an orphan; the run's own ticks never fire it. Its
   trigger names `items` (each `key`, `release`, and `orphan`) and `read`
   (guide#the-close-shipped-job).
+- `{"on": "showcase"}`, for a workspace job: once for each done item in
+  the workspace that is owed its showcase (`showcase: due`, VAN-3143),
+  30 minutes after the last write on the item or a piece of it. One run
+  takes one item. An item comes again only when a piece under it
+  finishes or a new release carries its work; the run's own verdict
+  never fires it. A run that ends with no verdict is fired once more
+  after an hour, and never a third time. Its trigger names `item` and
+  `version` (guide#the-showcase-job).
 
 What a run reads (VAN-3115): a job that reads its workspace reads it as
 a feed, from a cursor of its own, so it never guesses what it has not
@@ -5139,6 +5217,88 @@ the run has:
 | Its own open proposals | `vantage_outline ?base: proposal state: open` | `GET /items?query=base%3A%20proposal%20state%3A%20open` |
 | The proposal kind | `vantage_outline` the workspace | `GET /kinds` |
 | File a proposal | `vantage_write` to the kind, with `owner:` | `PUT /items` `{"kind": "PROP", "title": "...", "owner": "<owner>", "body": "..."}` |
+
+An HTTP write sends an `Idempotency-Key` header.
+
+
+### The showcase job
+
+The showcase job is a workspace job (guide#jobs) that writes a done
+item's showcase from what the hub holds (VAN-3143, guide#showcases). It
+runs on `{"on": "showcase"}`: once for each item owed a page, 30
+minutes after the work under it comes to rest. One run makes one page
+for one item. An estate's runtime runs it from a short template that
+points here and says how its sandbox renders a page, so this topic is
+the job's whole instruction. It acts as its template's own agent, in
+its install's workspace alone. Run now runs it at once.
+
+**What it does:**
+
+1. Take the item the fire names (`item`). With none (a run by hand),
+   take the first of `?showcase: due`, and end with nothing to do when
+   there is none.
+2. Read the item: its card (`SW-12`), its body, its criteria
+   (`SW-12#criteria`), its links (`SW-12#links`), and its files
+   (`SW-12#files`). The card's `proof:` line says what proves it and
+   whether a release carries it.
+3. Read its direct pieces: `?parent: SW-12`, and each item its links
+   name as `proof`. For each piece read its card, its criteria, and its
+   files. A piece whose card says `showcase: made` is one line in the
+   page with that link; never retell it.
+4. Pick the pictures: files whose line says `picture:`, the item's own
+   first and then its pieces'. An `after` picture shows the change. A
+   `before` picture of the same screen sits beside its `after`. Fetch
+   each you use (`GET /api/v1/items/<key>/files/<id>`). Never take a
+   picture yourself, and never start the work's app.
+5. Write the page, in this order: one sentence that says what a person
+   can do now that they could not before; the pictures, each with what
+   it shows and the data it was taken on; what changed, one short line
+   for each piece; the proof (the release, and how many criteria are
+   met with what met them); the grade, in words (`certified`: every
+   line is met by proof; `attested`: done on a person's word, with what
+   proof it still waits for); what is still to come (each open piece,
+   by its title and link); and the cost, when the item's runs name one.
+6. Render it as one HTML file, as the template says. Then attach it and
+   give the verdict in one call, with the page's first sentence:
+   `vantage_item {"actions":[{"item":"SW-12","attach":{"file":"/abs/path/showcase.html"}},{"item":"SW-12","showcase":{"file":"showcase.html","sentence":"..."}}]}`.
+7. When the item has nothing to show (no piece changed anything a
+   person can see or use, such as a pure cleanup), give
+   `{"showcase": {"none": "<why, in one line>"}}` and write no page.
+8. End the run with a summary: the item, the verdict, and the page's
+   link, and name the page as the run's summary where the runtime
+   records one (`report`, guide#runs).
+
+**Its rules.**
+
+- **Only what the hub holds.** Every claim in the page is in an item's
+  title, body, criteria, proof, notes, or files. It never reads a
+  repository, a conversation, or the web, and it never guesses a
+  number.
+- **It never moves, claims, holds, ticks, notes, or edits an item.**
+  The page and the verdict are its only writes.
+- **A person's page stands.** A refusal that says a person made,
+  removed, or ruled out the showcase ends the run: say so in the
+  summary and write nothing.
+- **One verdict before it ends.** A run that ends with no verdict is
+  fired once more; after a second, the item stays `due` and the ended
+  run tells the workspace's admins.
+- **Plain words.** Small words, short sentences, no dashes for pauses.
+  It names no person: the work is told by what changed.
+- **Small.** One item, its direct pieces, and the pictures it uses.
+  Stop at the budget: with no verdict given, the hub fires it once
+  more.
+
+**Its calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
+the run has:
+
+| Step | Hub's tools | HTTP |
+|---|---|---|
+| The item owed a page | the fire's `item`, or `vantage_outline ?showcase: due` | `GET /items?query=showcase%3A%20due` |
+| Read an item | `vantage_read SW-12`, `#criteria`, `#links`, `#files` | `GET /text/read?address=SW-12%23files` |
+| Its parts | `vantage_outline ?parent: SW-12` | `GET /items?query=parent%3A%20SW-12` |
+| Fetch a picture | the link in `#files` | `GET /items/SW-12/files/<id>` |
+| Attach the page | `vantage_item` with `attach` | `POST /items/SW-12/files?name=showcase.html` with the file as the body |
+| Give the verdict | `vantage_item` with `showcase` | `POST /items/SW-12/showcase` `{"file": "showcase.html", "sentence": "..."}` |
 
 An HTTP write sends an `Idempotency-Key` header.
 

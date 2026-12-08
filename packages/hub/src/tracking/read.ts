@@ -44,6 +44,8 @@ import { relatedOf, type Related } from './related.ts';
 import { mirrorFields, mirroredSource, type ItemSource, type MirrorFields } from './mirrored.ts';
 import type { Grade } from './grade.ts';
 import { hasFact } from './facts.ts';
+import { showcaseLine } from './showcase-rules.ts';
+import type { Shot } from './showcase-shape.ts';
 import { lineupPlaces, lineupSql } from '../steering/load.ts';
 import { lineupOf } from '../steering/rules.ts';
 import { RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
@@ -99,6 +101,8 @@ export interface Card {
   readonly grade?: Grade;
   /** Done on a person's word, and the proof it names has not certified it yet (VAN-3079). */
   readonly awaitsProof?: boolean;
+  /** Its showcase (VAN-3143): the page made for it with its link, that it gets none and why, or that one is due. */
+  readonly showcase?: string;
   /** The criteria of its Done when, each with the tick that met it (VAN-0007); absent for a body with none. */
   readonly criteria?: readonly Criterion[];
   /** What moved under an approved item since its approval (VAN-3111), each named with its link; absent while nothing did. */
@@ -188,6 +192,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
   const source = await mirroredSource(ctx.db, item);
   const { turn, parts: said } = await itemTurn(ctx, item, def);
   const { owner, asker, holders, claim, criteria } = said;
+  const showcased = item.class === 'done' || item.showcase ? await showcaseLine(ctx.db, ctx.config.PUBLIC_URL, item) : undefined;
   return {
     key: item.key,
     kind: kind.prefix,
@@ -219,6 +224,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     ...(item.attested ? { attested: item.attested } : {}),
     ...(item.grade ? { grade: item.grade } : {}),
     ...(item.grade && item.grade !== 'proven' && (await hasFact(ctx.db, item.id, 'unproven')) ? { awaitsProof: true } : {}),
+    ...(showcased ? { showcase: showcased } : {}),
     ...criteria,
     ...(await staleOf(ctx, p, item)),
     ...claim,
@@ -496,8 +502,8 @@ export async function linksOf(ctx: AppContext, f: Found): Promise<string[]> {
   return Promise.all(f.item.links.map(async (l) => `${l.rel}: ${await linkText(ctx, l.rel as LinkRel, l.target)}`));
 }
 
-export async function filesOf(ctx: AppContext, f: Found): Promise<{ id: string; name: string; size: number; contentType: string }[]> {
-  return ctx.db.query('select id, name, size, content_type as "contentType" from item_files where item_id = $1 order by created_at', [f.item.id]);
+export async function filesOf(ctx: AppContext, f: Found): Promise<{ id: string; name: string; size: number; contentType: string; shot: Shot | null }[]> {
+  return ctx.db.query('select id, name, size, content_type as "contentType", shot from item_files where item_id = $1 order by created_at', [f.item.id]);
 }
 
 /** A kind's states and labels, with a live count of items in each state the caller may see. */

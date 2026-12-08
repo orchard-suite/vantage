@@ -2801,6 +2801,28 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   hub holds, notes what would show each line it leaves open, and
   proposes a report or a Done when for an orphan; its ticks are one act
   on the owner's Desk.
+- **Showcases.** A done item is owed one page for people who were not
+  there (VAN-3143), and nobody decides when. An item's pieces are its
+  parts that are not steps and the items it names as proof. A done item
+  with pieces is owed a page about its direct pieces; a single item is
+  told in the page above it; a loose single item (a piece of nothing, or
+  a piece beside pieces that have pieces) is owed one only when it holds
+  a picture. `showcase: due` is that fact, worked out in SQL and never
+  stored. The item's state holds one verdict, set by a `showcased`
+  event: made (the HTML file on the item, its first sentence, by a job
+  or a person, at a version) or none (with why). The version is the
+  count of done pieces and of releases under the item, so a job's
+  verdict stands until a piece finishes or a release lands, and then a
+  new edition is due. A person's verdict stands for good: a job is
+  refused where a person made, ruled out, or removed the page, and
+  undoing a job's run removes its page as that person's act. A
+  workspace job on `{"on": "showcase"}` is fired by a pass every item
+  event queues: one fire for each due item whose work has been at rest
+  thirty minutes, keyed by the install, the item, and the version; a
+  fire a budget held is no try; a run that ends with no verdict is
+  fired once more after an hour and never a third time. A picture on
+  an item may say what it shows (`shot`: the screen, before or after,
+  and the data), kept on the file and listed in `#files`.
 - **Unknowns.** A plan names what it does not know (VAN-0007): the hub
   ships a base kind `unknown`, which a space keeps one kind of. It has
   no building state: open, answered (done), and dropped (parked), with a

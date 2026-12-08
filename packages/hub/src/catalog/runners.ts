@@ -22,6 +22,7 @@ function jobTrigger(t: JobTrigger): string {
   if (t.on === 'live') return "nothing: Sprout calls its tools";
   if (t.on === 'stale') return 'stale work, once for each change';
   if (t.on === 'released') return 'released work nobody closed, once for each release';
+  if (t.on === 'showcase') return 'a done item owed its showcase, once the work under it rests';
   if (t.on === 'triage') return t.itself ? 'each new request, by itself' : 'each request a person sends it';
   if (t.on === 'journal') return 'a journal day saved';
   if (t.on === 'schedule') return `schedule ${t.cron}`;

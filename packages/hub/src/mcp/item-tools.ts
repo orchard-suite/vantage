@@ -14,6 +14,8 @@ import { randomId } from '../crypto.ts';
 import { badRequest } from '../http.ts';
 import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
 import { attachmentType } from '../sprout/contract.ts';
+import { showcase } from '../tracking/showcase.ts';
+import type { ShotInput } from '../tracking/showcase-shape.ts';
 import { claim, finish, renew } from '../tracking/work.ts';
 import { ask, withdrawQuestion } from '../tracking/questions.ts';
 import { fileStep, type StepInput } from '../tracking/step-task.ts';
@@ -51,7 +53,8 @@ interface Action {
   readonly link?: { rel: string; target: string } | undefined;
   readonly unlink?: { rel: string; target: string } | undefined;
   readonly place?: Place | undefined;
-  readonly attach?: { name: string; data: string; contentType?: string | undefined } | undefined;
+  readonly attach?: { name: string; data: string; contentType?: string | undefined; shot?: ShotInput | undefined } | undefined;
+  readonly showcase?: false | { file?: string | undefined; sentence?: string | undefined; none?: string | undefined } | undefined;
   readonly claim?: boolean | number | undefined;
   readonly estimate?: number | undefined;
   readonly renew?: boolean | undefined;
@@ -113,7 +116,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   }
   if (!a.item) throw badRequest('an action names its item, or is a command');
   const item = a.item;
-  const verbs = (['move', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'watch', 'snooze', 'accept', 'measure', 'discard', 'restore', 'holds', 'tick', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'watch' || v === 'snooze' || v === 'starter'));
+  const verbs = (['move', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'watch', 'snooze', 'accept', 'measure', 'discard', 'restore', 'holds', 'tick', 'showcase', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'watch' || v === 'snooze' || v === 'starter' || v === 'showcase'));
   if (verbs.length > 1) throw badRequest(`one action does one thing; ${verbs.join(' and ')} go in separate actions`);
   if (a.revision !== undefined && !a.move) throw badRequest('revision goes with a move; to set it alone, the owner puts the item');
   if (a.on !== undefined && !a.move) throw badRequest('on goes with a report-done move: the day the work was done');
@@ -169,6 +172,8 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
       return holds(ctx, p, a.item, { note: a.holds!.note, change: a.holds!.change, version: a.holds!.version }, key);
     case 'tick':
       return tick(ctx, p, a.item, a.tick!, key);
+    case 'showcase':
+      return showcase(ctx, p, a.item, a.showcase === false ? { remove: true } : a.showcase!, key);
     case 'promote':
       return reshape(ctx, p, a.item, { do: 'promote', ...a.promote! }, key);
     case 'demote':
@@ -189,7 +194,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
       return suggest(ctx, p, a.item, a.suggest!, key);
     case 'attach': {
       const body = Uint8Array.from(Buffer.from(a.attach!.data, 'base64'));
-      return attach(ctx, p, a.item, { name: a.attach!.name, contentType: attachmentType(a.attach!.name, a.attach!.contentType ?? ''), body }, key);
+      return attach(ctx, p, a.item, { name: a.attach!.name, contentType: attachmentType(a.attach!.name, a.attach!.contentType ?? ''), body, shot: a.attach!.shot }, key);
     }
   }
   if (a.note === undefined) throw badRequest('an action names what to do: move, hold, release, watch, place, measure, note, attach, link, or unlink');
