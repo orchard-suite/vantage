@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.53.3](https://github.com/orchard-suite/vantage/compare/v5.53.2...v5.53.3) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** stop hooks never ask for a repeat A Stop hook runs after the reply is already on screen, and it cannot change it. The key-titles hook asked the agent to send the reply again, so a single bare key made it rewrite its whole answer. It now asks for one short line that titles the keys it found, says the reply must not be sent again, and asks for every mention titled from then on. ([f514b36](https://github.com/orchard-suite/vantage/commit/f514b363effc065ba2436f7da82c4500478e8895))
+
 ## [5.53.2](https://github.com/orchard-suite/vantage/compare/v5.53.1...v5.53.2) (2026-12-08)
 
 ### Bug Fixes
