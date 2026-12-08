@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.45.0](https://github.com/orchard-suite/vantage/compare/v5.44.0...v5.45.0) (2026-12-08)
+
+### Features
+
+* **vantage:** set a draft aside with Mod+S ([84c76d4](https://github.com/orchard-suite/vantage/commit/84c76d4407a8b13061392c2b91ae422484f0d81a))
+
 ## [5.44.0](https://github.com/orchard-suite/vantage/compare/v5.43.1...v5.44.0) (2026-12-08)
 
 ### Features
