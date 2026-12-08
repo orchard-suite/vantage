@@ -160,7 +160,8 @@ export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE, opt
   // The approvals of other systems, as last read (VAN-5013).
   const asked = opts.elsewhere === false ? Promise.resolve(undefined) : waitingElsewhere(ctx, p);
   const list = async (rows: { rows: Row[]; total: number }): Promise<MineList> => ({ rows: rows.rows, total: rows.total });
-  const owned = await list(await find(ctx, p, { owner: 'me', open: true, ...page }));
+  // Insight cards are owned too, but they wait under their own fold; here they would bury the work.
+  const owned = await list(await find(ctx, p, { owner: 'me', open: true, not: [{ bases: ['insight'] }], ...page }));
   const running = await list(await find(ctx, p, { working: 'me', ...page }));
   const stopped = await list(await find(ctx, p, { resuming: 'me', ...page }));
   const w = await waitingOnMe(ctx, p, WAIT_SCAN);

@@ -5763,7 +5763,8 @@ views: []
 - **Its owner hears of it** through a notice (`insight`), sent once, when
   it is raised. Their `@me` lists open cards as one line per workspace and
   detector, with its count, its first card, and the outline that lists
-  the rest; the Desk shows the same group as one row.
+  the rest, and leaves them out of what they own; the Desk shows the
+  same group as one row.
 - **It ends in an act.** Link the item, risk, or proposal it becomes
   `came-from` it, or link the insight `became` that item or a decision
   record (`{"rel": "became", "target": "PAY-0012"}`). Either way the hub

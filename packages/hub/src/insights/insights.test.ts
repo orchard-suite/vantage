@@ -133,7 +133,7 @@ describe('insights', () => {
     expect(note).toContain('VAN-3088');
     expect((await openInsights(t.ctx, a, 'payments')).total).toBe(0);
   });
-  test("a detector's first run folds into one group on my desk, and never crowds out a question that waits on me", async () => {
+  test("a detector's first run folds into one group on my desk, and never crowds out a question that waits on me or the work I own", async () => {
     const { t, bob, a } = await seeded();
     await put(t.ctx, bob.principal, { kind: 'SW', title: 'Bob asks ada', owner: 'ada@example.com' }, 'p1');
     await hold(t.ctx, bob.principal, 'SW-1', 'me', 'h1');
@@ -144,6 +144,7 @@ describe('insights', () => {
     expect((await runDetectors(t.ctx, a.orgId, 'event', [fixed(() => many)])).raised).toHaveLength(230);
     const m = await mine(t.ctx, a);
     expect(m.waiting.rows.map((r) => r.key)).toEqual(['SW-1']);
+    expect(m.owned.rows.map((r) => r.key)).toEqual(['SW-1']);
     expect(m.waiting.insights.map((g) => [g.detector, g.total, g.first.key])).toEqual([['test-detector', 230, 'INS-1']]);
   });
 });

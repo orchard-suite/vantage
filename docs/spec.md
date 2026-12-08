@@ -3544,7 +3544,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   nearest its scope, else the organization's first, and its owner is told.
   The owner's `@me` and Desk fold open cards by workspace and detector,
   one line or row each with its count and first card, read past a work
-  wait's scan, so a detector's first run never buries a question. It ends acted on once an item
+  wait's scan, and leave them out of what the owner owns, so a
+  detector's first run never buries a question or their work. It ends acted on once an item
   links `came-from` it or it links `became` to an item or a record (the
   hub links the other end), or dismissed with a note; the same facts
   never raise it again. A detector of how things are set up (a steward
