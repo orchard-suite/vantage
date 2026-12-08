@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.44.0](https://github.com/orchard-suite/vantage/compare/v5.43.1...v5.44.0) (2026-12-08)
+
+### Features
+
+* **vantage:** box controls fold into a menu ([c14d104](https://github.com/orchard-suite/vantage/commit/c14d104f12d0d9b969873080dcfc9a62656d1616))
+
 ## [5.43.1](https://github.com/orchard-suite/vantage/compare/v5.43.0...v5.43.1) (2026-12-08)
 
 ### Bug Fixes
