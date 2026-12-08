@@ -1,4 +1,4 @@
-// upstream: t3code composer.send@e970d685347be2ea6cf8ab5715f292b8d9cbd909
+// upstream: t3code composer.send@26b1b48a743ceaf7d83c5de478b10f87448b4bfd
 /**
  * The message box: the words, kept as a draft for each conversation, and
  * the controls around them. Enter sends; while Sprout answers it queues,

@@ -1,5 +1,5 @@
-// upstream: t3code apps/web/src/components/ComposerPromptEditorTiptap.tsx@5860bfcc94085d5f1496f85ad251960f8606aa6e
-// upstream: t3code composer.editor@5860bfcc94085d5f1496f85ad251960f8606aa6e
+// upstream: t3code apps/web/src/components/ComposerPromptEditorTiptap.tsx@26b1b48a743ceaf7d83c5de478b10f87448b4bfd
+// upstream: t3code composer.editor@26b1b48a743ceaf7d83c5de478b10f87448b4bfd
 /**
  * The words of the message box: a rich text editor over a Markdown draft.
  * The draft stays Markdown; the box draws it styled, with mentions as

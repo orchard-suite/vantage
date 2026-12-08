@@ -1,4 +1,4 @@
-// upstream: t3code composer.queue@e970d685347be2ea6cf8ab5715f292b8d9cbd909
+// upstream: t3code composer.queue@26b1b48a743ceaf7d83c5de478b10f87448b4bfd
 /**
  * A queued message opened in the message box. The box holds the edit in a
  * draft of its own, so the conversation's own draft is kept while it is

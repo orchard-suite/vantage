@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/components/chat/ChatComposer.tsx@5860bfcc94085d5f1496f85ad251960f8606aa6e
+// upstream: t3code apps/web/src/components/chat/ChatComposer.tsx@26b1b48a743ceaf7d83c5de478b10f87448b4bfd
 /** The box folded on a phone: the draft on one line, after a chip for its files, which opens the box when tapped, and its send button. */
 import type { ReactNode } from 'react';
 import { cn } from '../ui/cn.ts';

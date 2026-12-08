@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/components/chat/ChatComposer.tsx@5860bfcc94085d5f1496f85ad251960f8606aa6e
+// upstream: t3code apps/web/src/components/chat/ChatComposer.tsx@26b1b48a743ceaf7d83c5de478b10f87448b4bfd
 /**
  * On a phone the box folds to one row while nobody types in it: a draft of
  * one line and its send button. A tap opens it with the caret at the end.

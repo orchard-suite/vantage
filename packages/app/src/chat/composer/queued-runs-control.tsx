@@ -1,4 +1,4 @@
-// upstream: t3code composer.queue@e970d685347be2ea6cf8ab5715f292b8d9cbd909
+// upstream: t3code composer.queue@26b1b48a743ceaf7d83c5de478b10f87448b4bfd
 /**
  * The messages that wait for Sprout, at the end of the conversation, each
  * in full and dashed: not sent yet. Each can be sent now, which stops the

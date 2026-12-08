@@ -1,5 +1,5 @@
 // upstream: t3code apps/web/src/components/chat/ComposerCommandMenu.tsx@5860bfcc94085d5f1496f85ad251960f8606aa6e
-// upstream: t3code composer.menu@5860bfcc94085d5f1496f85ad251960f8606aa6e
+// upstream: t3code composer.menu@26b1b48a743ceaf7d83c5de478b10f87448b4bfd
 /**
  * The menu over the box: Sprout's commands on a `/` word, hub things to
  * mention on an `@` word. The box keeps the keyboard; Arrow keys move the

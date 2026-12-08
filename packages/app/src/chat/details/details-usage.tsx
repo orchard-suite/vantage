@@ -69,7 +69,7 @@ export function UsageRow({ label, fill, tone, value, tooltip }: { readonly label
           ) : (
             <span />
           )}
-          <span className={cn('text-right tabular-nums', tone === 'error' ? 'text-bad-ink' : 'text-ink2')}>{value}</span>
+          <span className={cn('whitespace-nowrap text-right tabular-nums', tone === 'error' ? 'text-bad-ink' : 'text-ink2')}>{value}</span>
         </div>
       }
     />

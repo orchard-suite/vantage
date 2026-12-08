@@ -1,5 +1,5 @@
-// upstream: t3code composer.controls@5860bfcc94085d5f1496f85ad251960f8606aa6e
-// upstream: t3code apps/web/src/components/chat/ComposerControlsBar.tsx@5860bfcc94085d5f1496f85ad251960f8606aa6e
+// upstream: t3code composer.controls@26b1b48a743ceaf7d83c5de478b10f87448b4bfd
+// upstream: t3code apps/web/src/components/chat/ComposerControlsBar.tsx@26b1b48a743ceaf7d83c5de478b10f87448b4bfd
 /**
  * The controls under the box: the model picker first, then the plan mode
  * block, then a menu that holds the block once the row is too narrow for

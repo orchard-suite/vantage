@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { conversationOf as run, events } from '../testing/stream.ts';
-import { emptyConversation, fold, lastFailure, lastLimit, offeredSuggestion, openTurn } from './conversation.ts';
+import { emptyConversation, fold, lastFailure, lastLimit, offeredSuggestion, openTurn, readableError } from './conversation.ts';
 
 const TOKENS = { input: 10, output: 20, cacheRead: 0, cacheWrite: 0 };
 
@@ -188,5 +188,20 @@ describe('the suggested next message', () => {
   test('is never offered after a failed turn, or once a newer turn starts', () => {
     expect(offeredSuggestion(run([...base, ended('failed'), { kind: 'suggestion', turn: 't1', text: 'x' }]))).toBeUndefined();
     expect(offeredSuggestion(run([...base, ended('done'), { kind: 'suggestion', turn: 't1', text: 'x' }, { kind: 'turn.started', turn: 't2', model: 'harbor-large' }]))).toBeUndefined();
+  });
+});
+
+// upstream: t3code apps/web/src/components/chat/ThreadErrorBanner.test.tsx (getThreadErrorBannerMessage)
+describe('a failure in the model\'s words', () => {
+  test('extracts a readable nested message without trimming its whitespace', () => {
+    const message = '  This model is not supported with this account.\nChoose another model.  ';
+    const error = ` \n${JSON.stringify({ error: { message, code: 'unsupported_model' } })}\t `;
+    expect(readableError(error)).toBe(message);
+  });
+
+  test('keeps words that are not a JSON error body as they came', () => {
+    expect(readableError('the model is out')).toBe('the model is out');
+    expect(readableError('{"error":{"message":"  "}}')).toBe('{"error":{"message":"  "}}');
+    expect(readableError('{"status":500}')).toBe('{"status":500}');
   });
 });

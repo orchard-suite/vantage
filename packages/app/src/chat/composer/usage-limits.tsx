@@ -1,4 +1,4 @@
-// upstream: t3code composer.usage@7c6d78336c9655ac43953bbe0d82c0fa165269a2
+// upstream: t3code composer.usage@26b1b48a743ceaf7d83c5de478b10f87448b4bfd
 /**
  * The model's usage limits for the credential Sprout spends, as Claude Code
  * last told them: a notice above the box when the conversation is near one,
