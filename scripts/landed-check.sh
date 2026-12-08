@@ -9,6 +9,8 @@
 # to another hub or to none.
 set -u
 input="$(tr -d '\n\r')"
+# A session paused on its own background work or wake-up is not ending.
+printf '%s' "$input" | sh "$(dirname "$0")/paused.sh" && exit 0
 case "$input" in
   *'"stop_hook_active": true'* | *'"stop_hook_active":true'*) exit 0 ;;
 esac

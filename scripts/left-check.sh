@@ -3,11 +3,14 @@
 # (VAN-3131): while an open piece of its run's hand-out is still the run's
 # own turn, the turn does not end, and the hub's answer names the next
 # pieces. It runs at every stop, not once: the way out is to finish the
-# work, or to ask a person on the item, which makes the turn theirs.
+# work, or to ask a person on the item, which makes the turn theirs. A
+# stop while the session is paused on its own background work passes.
 # Silent without bun, when the plugin has no CLI beside it, and when this
 # machine is signed in to no hub.
 set -u
 input="$(tr -d '\n\r')"
+# A session paused on its own background work or wake-up is not ending.
+printf '%s' "$input" | sh "$(dirname "$0")/paused.sh" && exit 0
 session="$(printf '%s' "$input" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
 [ -n "$session" ] || exit 0
 command -v bun >/dev/null 2>&1 || exit 0
