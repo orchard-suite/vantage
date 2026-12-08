@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.38.1](https://github.com/orchard-suite/vantage/compare/v5.38.0...v5.38.1) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** send back checks with no done when ([ac64ad8](https://github.com/orchard-suite/vantage/commit/ac64ad8c3b454e8a7d8955dda3cf3ed03f1db923))
+
 ## [5.38.0](https://github.com/orchard-suite/vantage/compare/v5.37.0...v5.38.0) (2026-12-08)
 
 ### Features
