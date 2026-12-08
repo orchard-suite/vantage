@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.61.3](https://github.com/orchard-suite/vantage/compare/v5.61.2...v5.61.3) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** editor e2e waits for marks to settle ([3ee2730](https://github.com/orchard-suite/vantage/commit/3ee2730c5b343bcc998c7211d9e2326d6d800538))
+
 ## [5.61.2](https://github.com/orchard-suite/vantage/compare/v5.61.1...v5.61.2) (2026-12-08)
 
 ### Bug Fixes
