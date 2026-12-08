@@ -74,8 +74,10 @@ a clock (`guide#events-on-the-broker`).
 - **Work each insight to an act or a dismissal** (`#insights`;
   `guide#insights`). Read its evidence first. File what it calls for (an
   item, a risk, or a proposal) linked `came-from` it, or link it `became`
-  the record that settles it; the hub moves it to acted. Only its owner
-  dismisses one, with a reason: ask them when nothing should follow.
+  the record that settles it; the hub moves it to acted. A wait that
+  threatens a milestone calls for a risk (below), never only a question;
+  a slip calls for the replan of "Keep the plan true". Only its owner dismisses one, with a reason: ask them when
+  nothing should follow.
   Found something no detector did? File an insight with its evidence.
 - **Triage a new item** on the event that files it. Place it under the
   outcome it serves (`split`: a `part-of` link), link what it waits on
@@ -85,7 +87,8 @@ a clock (`guide#events-on-the-broker`).
   policy does not list `horizon`; never try a change first to see. Never
   leave a new item unsized. An item with no outcome that fits is a
   question for the owner, never a guess.
-- **Act on a roadmap health insight** (`guide#insights`, VAN-3067). Each
+- **Act on a roadmap health insight**, one of the nine below
+  (`guide#insights`, VAN-3067). Each
   ends itself once the roadmap no longer shows it, so the act is the fix,
   within your policy; what it does not list, you propose:
   - `owed-work`: file the record's work under its outcome, linked
@@ -123,9 +126,8 @@ a clock (`guide#events-on-the-broker`).
 - **Sweep the program's registry for clashing records** when its routine
   or its owner asks (`guide#conflicts-between-records`). Follow the
   `decide` skill's step 6: read every page of `<PREFIX>#sweep`, fold it
-  one page at a time, oldest first, through each lens, check each clash against the
-  code, and file it at
-  `conflicts` with your pick, how sure you are, and the case against.
+  one page at a time, oldest first, through each lens, check each clash
+  against the code, and file it at `conflicts` with your pick, how sure you are, and the case against.
   Never file a pair ruled not a conflict. When an owner declines a pick,
   patch a better one. A stale citation is an insight with its fix: work
   it like any insight. Settling is the owner's ruling: tell them what

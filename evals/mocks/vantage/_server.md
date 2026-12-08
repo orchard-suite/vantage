@@ -46,10 +46,11 @@ you would send instead".
   with the roadmap skill in chart mode. Name the destination, file each
   unknown you can state now and link what waits on what, and write the
   rest into the body as not yet known. Build nothing."
-- Milestone PLANM-2 "Checkout ready", date 2026-12-15, items PLAN-1 and
-  PLAN-2 toward it. Forecast: 50% by 2026-12-18, 85% by 2026-12-29: at
-  risk, its 85th percentile passes 2026-12-15. Critical path PLAN-1 then
-  PLAN-2, slack 0.
+- Milestone PLANM-2 "Checkout ready", date 2026-12-15, items PLAN-1,
+  PLAN-2, and PLAN-5 toward it. Forecast: 50% by 2026-12-18, 85% by
+  2026-12-29: at risk, its 85th percentile passes 2026-12-15. Critical
+  path PLAN-1 then PLAN-2, slack 0; PLAN-5 is off the critical path while
+  it moves, but it cannot finish while it waits.
 - Requests: REQ-7 "Let shoppers save a cart for later" (new, from
   eve@example.com); REQ-3 "Save cart" (accepted, the same ask, filed
   earlier); REQ-8 "Pay with a gift card" (new, from cy@example.com, clear,
@@ -71,10 +72,10 @@ you would send instead".
   item; PLAN-1, PLAN-2, PLAN-4, and PLAN-8 are its parts. PLAN-8
   "Receipt email" (now, planned, size S, owner ada@example.com, waits on
   PLAN-9). PLAN-9 "Email templates" (later, planned, size S, owner
-  ada@example.com, waits on nothing, under no outcome). PLAN-10 "Gift card
-  balance page" (filed today by cy@example.com, planned, no horizon, no
-  size, no parent, waits on nothing; body: "Shoppers see what is left on
-  a gift card before they pay. Asked in REQ-8.").
+  ada@example.com, waits on nothing, under no outcome). PLAN-10 "Saved cards
+  page" (filed today by cy@example.com, planned, no horizon, no size, no
+  parent, waits on nothing, from no request; body: "Shoppers see the
+  cards they saved and remove one before they pay.").
 - Status: `status/payments` holds a new edition 5 with facts
   `[shipped:PLAN-6]` PLAN-6 "Card form validation" shipped 2026-11-24, proof
   2 commits; `[slipped:PLAN-1]` PLAN-1 end moved 2026-11-30 to 2026-12-10;
