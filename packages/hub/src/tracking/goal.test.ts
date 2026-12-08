@@ -221,6 +221,26 @@ describe('goals', () => {
     expect((await readText(t.ctx, a, ['DEPT-1#measure'])).text).toContain('read from catalog:svc-orders#open_incidents');
   });
 
+  test("the goals job's one read finds the day's year and next year's drafts, each once (guide#the-goals-job)", async () => {
+    const { t, ada } = await seeded();
+    const a = ada.principal;
+    await t.bearer('ben');
+    const goal = (title: string, year: number, owner = 'ada@example.com') => ({ kind: 'DEPT', title, owner, labels: { year } });
+    await put(t.ctx, a, goal('This year, agreed', 2026), 'd1');
+    await move(t.ctx, a, 'DEPT-1', { to: 'active' }, 'v1');
+    await put(t.ctx, a, goal('This year, a draft', 2026), 'd2');
+    await put(t.ctx, a, goal('Next year, a draft', 2027), 'd3');
+    await put(t.ctx, a, goal('Next year, agreed', 2027), 'd4');
+    await move(t.ctx, a, 'DEPT-4', { to: 'active' }, 'v4');
+    await put(t.ctx, a, goal('Two years out', 2028), 'd5');
+    await put(t.ctx, a, goal("Someone else's draft", 2027, 'ben@example.com'), 'd6');
+    const read = async (q: string) => ((await outline(t.ctx, a, parseAddress(`?${q}`))).match(/DEPT-\d+/g) ?? []).sort();
+    expect(await read('base: goal owner: me (label: year=2026 or label: year=2027 state: draft)')).toEqual(['DEPT-1', 'DEPT-2', 'DEPT-3']);
+    // A year with no drafts for the next one reads what the one-year read reads.
+    expect(await read('base: goal owner: me (label: year=2027 or label: year=2028 state: draft)')).toEqual(['DEPT-3', 'DEPT-4', 'DEPT-5']);
+    expect(await read('base: goal owner: me (label: year=2028 or label: year=2029 state: draft)')).toEqual(await read('base: goal owner: me label: year=2028'));
+  });
+
   test("the goals view reads a workspace's year, nested under parents", async () => {
     const { t, ada, ws } = await seeded();
     const a = ada.principal;

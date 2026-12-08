@@ -4778,11 +4778,16 @@ run by hand reads the day its ask names, else that `day`):
 1. Read the day: `~/journal/<day>`. A long day reads in parts
    (`#L1-200`). A day with no page, or none that serves a goal, ends the
    run with nothing written.
-2. Find the person's goals for the day's year: `~#goals:<year>`,
-   their goals in every workspace, Department and Personal, or
-   `?base: goal owner: me label: year=<year>`. Then read each one the
-   day may serve (its card, and `#measure` before any measure).
-3. For each goal the day's work serves, and only those:
+2. Find the person's goals for the day's year and their draft goals
+   for the year after it, in one read: `?base: goal owner: me (label:
+   year=<year> or label: year=<year+1> state: draft)`, their goals in
+   every workspace, Department and Personal. Late in a year a person
+   drafts the next one, and the day's work may already serve it; a
+   year with no drafts reads as before. Each goal counts once. Then
+   read each one the day may serve (its card, and `#measure` before
+   any measure). `~#goals:<year>` shows one year as its person sees it.
+3. For each goal the day's work serves, and only those, a next year's
+   draft by the same rules as any other:
    - **Note it** with what the work was and why it counts, from the
      day: `{"item": "GOAL-3", "note": "...", "from": "<the day's link>"}`.
      The `from` is the day's link as its read answers it, so a run again
@@ -4828,7 +4833,7 @@ the run has:
 | Step | Hub's tools | HTTP |
 |---|---|---|
 | Read the day | `vantage_read ~/journal/<day>` | `GET /text/read?address=~/journal/<day>` |
-| Find the goals | `vantage_outline ?base: goal owner: me label: year=<year>` | `GET /items?query=base: goal owner: me label: year=<year>` (URL-encoded) |
+| Find the goals | `vantage_outline ?base: goal owner: me (label: year=<year> or label: year=<year+1> state: draft)` | `GET /items?query=` the same query, URL-encoded |
 | Read a goal | `vantage_read GOAL-3`, `GOAL-3#measure` | `GET /text/read?address=GOAL-3` (or `GOAL-3%23measure`) |
 | Note | `vantage_item` `{"item": "GOAL-3", "note": "...", "from": "..."}` | `POST /items/GOAL-3/notes` `{"text": "...", "from": "..."}` |
 | Measure | `vantage_item` `{"item": "GOAL-3", "measure": 42, "note": "..."}` | `POST /items/GOAL-3/measure` `{"value": 42, "note": "..."}` |
