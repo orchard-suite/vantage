@@ -15,8 +15,11 @@ import { LockIcon } from '../ui/icons.tsx';
 import { ComposerBannerStack, type ComposerBannerStackItem } from './banner.tsx';
 import { alternateModifierHeld, resolveComposerDispatchMode } from './dispatch.ts';
 import { composerDrafts, useComposerDraft, type DraftStore } from './draft-store.ts';
-import { ConversationModeToggle } from './mode.tsx';
-import { ModelPicker, type ModelPickerProps } from '../model/model-picker.tsx';
+import type { ModelPickerProps } from '../model/model-picker.tsx';
+import { ComposerControlsBar } from './controls-bar.tsx';
+import { useRestingComposerControlsLayout } from './use-resting-layout.ts';
+import { useComposerRestingTransition } from './use-resting-transition.ts';
+import { layoutMotion } from '../lib/layout-motion.ts';
 import { derivePendingUserInputProgress, pendingQuestions, sproutAnswer } from './pending-questions.ts';
 import { setPendingUserInputCustomAnswer, togglePendingUserInputOptionSelection, type PendingUserInputDraftAnswer } from './pending-user-input.ts';
 import { ComposerPrimaryActions } from './primary-actions.tsx';
@@ -30,6 +33,7 @@ import { useComposerTypingGuard } from './use-typing-guard.ts';
 import type { RedirectTarget } from './use-redirect-to-composer.ts';
 import { promptSuggestionToAccept, usePromptSuggestion } from './prompt-suggestion.ts';
 import { Kbd } from '../ui/small.tsx';
+import { cn } from '../ui/cn.ts';
 import { usageLimitsItem } from './usage-limits.tsx';
 import { CollapsedComposerRow } from './collapsed-row.tsx';
 import { ComposerSurface } from './surface.tsx';
@@ -166,6 +170,25 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
     onFreshSession: () => onFreshSession?.(),
   });
   const collapse = useMobileComposerCollapse({ surface, focusAtEnd: () => editor.current?.focusAtEnd(), prompt, holdOpen: question !== undefined || planChanges });
+  const [restingHost, setRestingHost] = useState<HTMLDivElement | null>(null);
+  const resting = useRestingComposerControlsLayout(restingHost);
+  const expanded = useRestingComposerControlsLayout(null, true);
+  const controlsHidden = collapse.collapsed && !resting.controlsVisible;
+  const [motion] = useState(layoutMotion);
+  const mainSurface = useComposerRestingTransition(collapse.collapsed, resting.controlsRef, motion.active, motion.durationMs);
+  const controls = (
+    <ComposerControlsBar
+      modelPicker={modelPicker}
+      pickerOpen={pickerOpen}
+      onPickerOpenChange={setPickerOpen}
+      mode={mode}
+      onMode={onMode}
+      collapsed={collapse.collapsed}
+      hidden={controlsHidden}
+      measuredHiddenBlockCount={collapse.collapsed ? resting.hiddenBlockCount : expanded.hiddenBlockCount}
+      iconOnlyBlockCount={collapse.collapsed ? resting.iconOnlyBlockCount : expanded.iconOnlyBlockCount}
+    />
+  );
   // A folded box shows no controls, so a chord opens the box first.
   const openControlNow = useStableCallback((command: ComposerShortcutCommand): void => {
     flushSync(() => collapse.onFocus());
@@ -316,11 +339,25 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
     <ComposerHandleContext value={handle}>
       <div className="pb-[calc(env(safe-area-inset-bottom)+0.75rem)]" data-chat-message-box="true">
         {answering && asked ? <QuestionPanel questions={questions} answers={asked.answers} questionIndex={asked.index} responding={isResponding} onToggleOption={toggleOption} onAdvance={advanceQuestion} /> : <ComposerBannerStack items={notices} />}
+        <div ref={mainSurface} data-chat-composer-main-surface="true" data-inline-resting-controls="true">
         <ComposerSurface.Host ref={surface} {...mentionDrop.props} data-mention-drop={mentionDrop.active || undefined} data-chat-composer-surface="true" data-chat-composer-mobile-collapsed={collapse.collapsed ? 'true' : 'false'}>
           {collapse.collapsed ? (
             <CollapsedComposerRow prompt={prompt} placeholder={placeholder} onExpand={collapse.expand}>
               {primaryActions}
             </CollapsedComposerRow>
+          ) : null}
+          {collapse.collapsed ? (
+            <div ref={setRestingHost} className="min-w-0 px-1">
+              <div
+                ref={resting.attachControls}
+                data-chat-composer-resting-controls="true"
+                aria-hidden={resting.controlsVisible ? undefined : true}
+                inert={resting.controlsVisible ? undefined : true}
+                className={cn('relative flex w-max min-w-0 max-w-full items-center gap-1', !resting.controlsVisible && 'invisible')}
+              >
+                {controls}
+              </div>
+            </div>
           ) : null}
           <div
             ref={(node) => {
@@ -370,18 +407,20 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
           <ComposerPromptLengthValidation message={lengthMessage} />
           {collapse.collapsed ? null : (
             <div className="flex items-center gap-2" data-chat-composer-footer="true">
-              <ConversationModeToggle mode={mode} onChange={onMode} />
-              {modelPicker ? <ModelPicker {...modelPicker} open={pickerOpen} onOpenChange={setPickerOpen} /> : null}
+              <div ref={expanded.attachControls} data-chat-composer-controls="footer" data-chat-composer-footer-controls="true" className="relative flex min-w-0 flex-1 items-center gap-0.5">
+                {controls}
+              </div>
               {suggestion !== null && !prompt ? (
                 // Clicking it keeps the box's focus, as Tab would.
                 <button type="button" tabIndex={-1} aria-label="Use suggested prompt" className="inline-flex cursor-pointer rounded" onPointerDown={(event) => event.preventDefault()} onClick={acceptSuggestion}>
                   <Kbd dir="ltr">Tab</Kbd>
                 </button>
               ) : null}
-              <div className="ms-auto flex items-center gap-2">{primaryActions}</div>
+              <div data-chat-composer-transition-actions="true" className="flex shrink-0 items-center gap-2">{primaryActions}</div>
             </div>
           )}
         </ComposerSurface.Host>
+        </div>
       </div>
     </ComposerHandleContext>
   );

@@ -2,6 +2,7 @@
 /** The box folded on a phone: the draft on one line, which opens the box when tapped, and its send button. */
 import type { ReactNode } from 'react';
 import { cn } from '../ui/cn.ts';
+import { CollapsedComposerPromptPreview } from './prompt-preview.tsx';
 
 export function CollapsedComposerRow({ prompt, placeholder, onExpand, children }: { readonly prompt: string; readonly placeholder: string; readonly onExpand: () => void; readonly children: ReactNode }) {
   const draft = prompt.trim();
@@ -16,10 +17,12 @@ export function CollapsedComposerRow({ prompt, placeholder, onExpand, children }
         aria-label="Expand composer"
       >
         <span dir="auto" className="block truncate text-start">
-          {draft || placeholder}
+          {draft ? <CollapsedComposerPromptPreview prompt={prompt} /> : placeholder}
         </span>
       </button>
-      {children}
+      <div data-chat-composer-transition-actions="true" className="flex shrink-0 items-center">
+        {children}
+      </div>
     </div>
   );
 }

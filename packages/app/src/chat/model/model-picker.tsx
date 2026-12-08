@@ -120,7 +120,7 @@ export function ModelPicker({ models, model, effort, disabled, onModel, onEffort
       }}
     >
       <PopoverTrigger render={<Button ref={trigger} size="xs" variant="ghost-muted" disabled={disabled} aria-label={`Model: ${label}`} data-chat-provider-model-picker data-composer-shortcut="modelPicker.toggle composer.effort" />}>
-        <span className="min-w-0 max-w-56 truncate">{name}</span>
+        <span className="min-w-0 max-w-56 truncate" data-chat-provider-model-picker-label="true">{name}</span>
         {glyph ? glyph.special ? <span className="text-xs">{glyph.special}</span> : <EffortGlyph count={glyph.count} filled={glyph.filled} /> : null}
       </PopoverTrigger>
       <PopoverPopup padding="none" side="top" align="start" initialFocus={search} touchBackdrop>
