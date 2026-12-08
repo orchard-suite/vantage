@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.62.0](https://github.com/orchard-suite/vantage/compare/v5.61.4...v5.62.0) (2026-12-08)
+
+### Features
+
+* **vantage:** a done item gets its showcase ([0caa96c](https://github.com/orchard-suite/vantage/commit/0caa96c4f5e56363b940d1cc90346b5d2e5ee975))
+* **vantage:** list every showcase, newest first ([36d2f11](https://github.com/orchard-suite/vantage/commit/36d2f11167791fecd26f0c369d9e88fedce970e2))
+* **vantage:** eval the showcase job's one page ([6dd7864](https://github.com/orchard-suite/vantage/commit/6dd7864e26323cf83ebea6edb82138f9f0b9def7))
+* **vantage:** let an agent steer a run by note ([1c52e29](https://github.com/orchard-suite/vantage/commit/1c52e29357fc04a43ce131142756dd89414c567b))
+* **vantage:** ship the orchestrate skill ([0eac7e4](https://github.com/orchard-suite/vantage/commit/0eac7e4e85d76c135b628275a3f780f1ac625e94))
+
+### Bug Fixes
+
+* **vantage:** showcase eval graders judge fairly ([92f57e8](https://github.com/orchard-suite/vantage/commit/92f57e823dedc7c096a07563eefabe22e5c2ffe8))
+* **vantage:** say where a steer note goes ([91a3589](https://github.com/orchard-suite/vantage/commit/91a358928ebdb4663093f42e496ef59adb0c673a))
+
 ## [5.61.4](https://github.com/orchard-suite/vantage/compare/v5.61.3...v5.61.4) (2026-12-08)
 
 ### Bug Fixes
