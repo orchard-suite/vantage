@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.47.2](https://github.com/orchard-suite/vantage/compare/v5.47.1...v5.47.2) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** show files in a folded phone box ([1e8f6ec](https://github.com/orchard-suite/vantage/commit/1e8f6ecbb94637a4d586b7b6443baf88a5ba72e9))
+
 ## [5.47.1](https://github.com/orchard-suite/vantage/compare/v5.47.0...v5.47.1) (2026-12-08)
 
 ### Bug Fixes
