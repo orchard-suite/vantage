@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.37.0](https://github.com/orchard-suite/vantage/compare/v5.36.0...v5.37.0) (2026-12-08)
+
+### Features
+
+* **vantage:** port the composer's rich text model ([cbf58d4](https://github.com/orchard-suite/vantage/commit/cbf58d4728c6b1e7bd4d032196ed10c16f91a5e1))
+* **vantage:** port composer cursor and code blocks ([e3060ba](https://github.com/orchard-suite/vantage/commit/e3060bacf0c879d77a03707decdd4987214b2833))
+
+### Bug Fixes
+
+* **vantage:** proof that starts work ships nothing ([b591115](https://github.com/orchard-suite/vantage/commit/b591115b07ca5a89e9aa954d42b09313cf6ea648))
+
 ## [5.36.0](https://github.com/orchard-suite/vantage/compare/v5.35.0...v5.36.0) (2026-12-07)
 
 ### Features
