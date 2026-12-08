@@ -88,7 +88,8 @@ describe('firing jobs', () => {
     const { t, ada, bob, org, fires, checks } = await withWork();
     const tidy = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'tidy-up', trigger: { on: 'item', events: ['created'], kinds: ['sw'] } });
     await put(t.ctx, bob.principal, { kind: 'SW', title: 'Before it was on', owner: 'me' }, 'w0');
-    expect(await jobPass(t.ctx, org)).toEqual({ read: 0, checks: 0 });
+    // The pass reads from the install on, and an install that is off checks nothing.
+    expect(await jobPass(t.ctx, org)).toEqual({ read: 1, checks: 0 });
     await switchInstall(t.ctx, ada.principal, tidy.id, true);
     await put(t.ctx, bob.principal, { kind: 'SW', title: 'Sweep the floor', owner: 'me' }, 'w1');
     await put(t.ctx, bob.principal, { kind: 'SW', title: 'Stack the crates', owner: 'me' }, 'w2');
