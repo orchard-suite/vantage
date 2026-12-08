@@ -172,6 +172,12 @@ built-in pooler: live updates use `LISTEN`, which a pooler in transaction
 mode drops. The managed server keeps the backups, so `database.dumps` is
 refused with this sign-in.
 
+The hub opens every session with `jit` off, as a startup parameter. Its
+queries read few rows through many conditions, and a server that compiles
+such a query first spends seconds on one that runs in milliseconds. A
+pooler in front of the database must pass `jit` through; one that refuses
+a startup parameter it does not know refuses the hub.
+
 What grows and where it stops:
 
 - Observed items are one row each, keyed by source; a run writes only the
