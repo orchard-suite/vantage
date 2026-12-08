@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.42.0](https://github.com/orchard-suite/vantage/compare/v5.41.0...v5.42.0) (2026-12-08)
+
+### Features
+
+* **vantage:** chords open the box's controls ([57b978d](https://github.com/orchard-suite/vantage/commit/57b978da0fb783aa80c9607a806d13f79fb951e3))
+
 ## [5.41.0](https://github.com/orchard-suite/vantage/compare/v5.40.0...v5.41.0) (2026-12-08)
 
 ### Features
