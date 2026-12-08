@@ -10,7 +10,7 @@
  * find the text upstream shows a person, so the report can say what text is
  * new since the last run.
  */
-import { FEATURES, NO_SHELL, type Feature } from './features.ts';
+import { FEATURES, MCP_APPS, NO_SHELL, type Feature } from './features.ts';
 
 export interface Skip {
   readonly glob: string;
@@ -144,7 +144,7 @@ export const SCOPE: Scope = {
       name: 'Timeline rows',
       upstream: 'apps/web/src/components/chat/MessagesTimeline.logic.ts',
       pattern: /^ {6}kind: "([a-z-]+)";$/gm,
-      skip: [{ match: /^worktree-setup$/, reason: NO_SHELL }],
+      skip: [{ match: /^worktree-setup$/, reason: NO_SHELL }, { match: /^mcp-app$/, reason: MCP_APPS }],
       ours: { files: ['packages/app/src/chat/timeline/rows.ts', 'packages/app/src/chat/timeline/work-rows.ts', 'packages/app/src/chat/timeline/shown.ts'], pattern: /readonly kind: '([a-z-]+)'/g },
     },
   ],

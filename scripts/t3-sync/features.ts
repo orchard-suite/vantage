@@ -27,6 +27,7 @@ export interface Feature {
 }
 
 export const NO_SHELL = 'Sprout has no shell, files, or repositories (ORC-0063)';
+export const MCP_APPS = 'No tool Sprout calls returns an MCP app: the hub\'s tools and the live gate return text';
 const NO_HOST = 'A desktop app on a person\'s own machine; Sprout runs in the hub';
 
 /** One area's features. Evidence is written as file names, found anywhere in the scope. */
@@ -52,7 +53,7 @@ export const FEATURES: readonly Feature[] = [
     ['timeline.announce', 'A screen reader hears what the agent does', ['ThreadActivityAnnouncer*', 'turnDetailAnnouncement*']],
     ['timeline.subagents', 'Subagents and background work show under the turn that started them', ['ProviderSubagentBar*', 'SubagentTooltipContent*', 'BackgroundWorkDetails*', 'NativeChildWorkDialog*', 'ChildThreadApprovals*', 'state/subagentDisplay*', 'shared/src/String.*']],
     ['timeline.html', 'A page the agent drew shows in the conversation, and words it sent mid-turn', ['HtmlRender*', 'shared/src/htmlRender*', 'useHtmlRenderTheme*', 'toolOutput*']],
-    ['timeline.mcp-apps', 'An MCP app shows in the conversation, with its sign-in', ['McpAppFrame*', 'mcpAppDocumentLink*', 'McpSignInAction*']],
+    ['timeline.mcp-apps', 'An MCP app shows in the conversation, with its sign-in', ['McpAppFrame*', 'mcpAppDocumentLink*', 'McpSignInAction*'], MCP_APPS],
     ['timeline.plan', 'A plan the agent proposes shows as a card to accept', ['ProposedPlanCard*', 'proposedPlan.ts']],
     ['timeline.commands', 'A shell command the agent ran, with its output', ['ShellCommandBlock*', 'CommandOutputPanel*', 'work-log/commandLabel*', 'work-log/embeddedScripts*'], NO_SHELL],
     ['timeline.files', 'A file the agent read or changed, with its lines highlighted', ['FileReadResult*', 'FileToolResult*', 'useFileReadHighlighting*'], NO_SHELL],
