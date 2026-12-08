@@ -454,6 +454,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
                       question={question}
                       onAnswer={answer}
                       planChanges={planAsk !== undefined}
+                      onFreshSession={freshAvailable ? () => freshArms.arm(key) : undefined}
                     />
                   </div>
                 </ComposerSurface.Shell>

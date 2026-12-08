@@ -1,7 +1,9 @@
 // upstream: t3code apps/web/src/composer-block-shortcuts.test.ts@5860bfcc94085d5f1496f85ad251960f8606aa6e
 import { Editor, type Extensions } from '@tiptap/core';
 import { redo, undo } from '@tiptap/pm/history';
+import { keydownHandler } from '@tiptap/pm/keymap';
 import { TextSelection } from '@tiptap/pm/state';
+import type { EditorView } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
 import { describe, expect, test, onTestFinished, vi } from 'bun:test';
 
@@ -9,9 +11,12 @@ import { ComposerBlockExtensions, ComposerCodeBlockExtension, ComposerListExtens
 import { buildDocJson } from './rich-doc/build.ts';
 import { serializeEditorDoc } from './rich-doc/serialize.ts';
 
-const mac = typeof navigator !== 'undefined' && /Mac|iP(hone|[oa]d)/.test(navigator.platform);
+// ProseMirror reads the platform once, when it first loads, which may be under another test file's browser; ask it which key Mod is.
+let modIsMeta: boolean | undefined;
+const metaA = { key: 'a', keyCode: 65, metaKey: true, ctrlKey: false, altKey: false, shiftKey: false } as unknown as KeyboardEvent;
+const isModMeta = (view: EditorView): boolean => (modIsMeta ??= keydownHandler({ 'Mod-a': () => true })(view, metaA));
 
-function chord(spec: string) {
+function chord(spec: string, mac = false) {
   const parts = spec.split('-');
   const key = parts.pop()!;
   const has = (name: string) => parts.includes(name);
@@ -69,7 +74,7 @@ function press(value: string, spec: string, caret?: number) {
   if (caret !== undefined) {
     editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, caret)));
   }
-  const event = chord(spec);
+  const event = chord(spec, isModMeta(editor.view));
   const before = editor.state.doc;
   const handled = editor.extensionManager.plugins.some((plugin) => plugin.props.handleKeyDown?.call(plugin, editor.view, event));
   return {

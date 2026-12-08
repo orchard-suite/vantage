@@ -112,6 +112,7 @@ export const SCOPE: Scope = {
       upstream: 'apps/web/src/components/chat/useComposerMenuItems.ts',
       pattern: /command: "([\w-]+)"/g,
       skip: [],
+      ours: { files: ['packages/app/src/chat/composer/menu-items.ts'], pattern: /command: '([\w-]+)'/g },
     },
     {
       name: 'Timeline rows',
