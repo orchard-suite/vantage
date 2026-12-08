@@ -50,4 +50,15 @@ describe("a draft's files", () => {
     expect(names(store)).toEqual(['later.png']);
     expect(names(store, 'c2')).toEqual(['other.png']);
   });
+
+  test('swap a picture for the one drawn on it, in place, with a new preview', () => {
+    const store = createAttachmentStore();
+    store.add('c1', [png('first.png'), png('second.png')]);
+    const [first] = store.files('c1');
+    const drawn = png('first-marked.png');
+    const src = store.replace('c1', first!.id, drawn);
+    expect(names(store)).toEqual(['first-marked.png', 'second.png']);
+    expect(store.files('c1')[0]).toMatchObject({ id: first!.id, file: drawn, preview: src });
+    expect(store.replace('c1', 'file-none', drawn)).toBeNull();
+  });
 });

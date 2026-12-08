@@ -10,6 +10,8 @@
  * The find bar, the side panel, and questions belong to the features that
  * build them.
  */
+import { ExpandedImageDialogHost } from '../media/expanded-image-dialog.tsx';
+import { ImageExpandContext, openExpandedImage } from '../media/expanded-image.ts';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Answer, ConversationMode, ConversationSummary, Effort, Send, SproutAttachment, SproutModels } from '../../../../hub/src/sprout/contract.ts';
@@ -420,7 +422,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
             </EmptyContent>
           </Empty>
         ) : (
-          <>
+          <ImageExpandContext value={(preview) => openExpandedImage(shown ?? key, preview)}>
             <MessagesTimeline
               ref={timeline}
               conversationId={shown}
@@ -490,7 +492,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
                 </ComposerSurface.Shell>
               </div>
             </div>
-          </>
+            <ExpandedImageDialogHost conversation={shown ?? key} />
+          </ImageExpandContext>
         )}
       </div>
       <AlertDialog open={deleting !== null && deleting === shown} onOpenChange={(open) => (open ? undefined : setDeleting(null))}>

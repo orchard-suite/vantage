@@ -439,7 +439,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
             data-chat-composer-body="true"
             className={collapse.collapsed ? 'hidden' : undefined}
           >
-            {answering ? null : <AttachmentTiles files={shownFiles} onRemove={(id) => fileStore.remove(draftKey, id)} className="mb-2 px-1 pt-1" />}
+            {answering ? null : <AttachmentTiles files={shownFiles} onRemove={(id) => fileStore.remove(draftKey, id)} onReplace={(id, file) => fileStore.replace(draftKey, id, file)} className="mb-2 px-1 pt-1" />}
             <DeferredComposerCommandMenuLayer open={menu.open} anchor={menuAnchor}>
               <ComposerCommandMenu listId={menu.listId} items={menu.items} isLoading={menu.isLoading} triggerKind={menu.trigger?.kind ?? null} activeItemId={menu.activeItemId} onHighlightedItemChange={menu.highlight} onSelect={menu.select} />
             </DeferredComposerCommandMenuLayer>

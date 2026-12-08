@@ -33,6 +33,8 @@ import { isInlineMediaAddress } from './media.logic.ts';
 import { MarkdownMath } from './math.tsx';
 import { MarkdownLinkContext, MarkdownMedia } from './media.tsx';
 import { MarkdownMermaidCodeBlock } from './mermaid-code-block.tsx';
+import { ExpandedImageDialog } from '../media/expanded-image-dialog.tsx';
+import { ImageExpandContext, type ExpandedImagePreview } from '../media/expanded-image.ts';
 import { createMarkdownRenderer } from './renderer.ts';
 import { splitMarkdownBlocks } from './stream-blocks.ts';
 import { CODE_THEME } from './syntax-highlighting.ts';
@@ -173,6 +175,7 @@ function MarkdownTableIsland({ node: _node, ...props }: Props<'table'>) {
 function MarkdownPre({ node, children, ...props }: Props<'pre'>) {
   const isStreaming = use(ChatMarkdownStreamingContext);
   const previewMarkdownFences = use(ChatMarkdownFencePreviewContext);
+  const expand = use(ImageExpandContext);
   const codeBlock = extractCodeBlock(children);
   if (!codeBlock) return <pre {...props}>{children}</pre>;
 
@@ -200,7 +203,7 @@ function MarkdownPre({ node, children, ...props }: Props<'pre'>) {
   }
   if (language === 'mermaid') {
     return (
-      <MarkdownMermaidCodeBlock code={codeBlock.code} fenceTitle={fenceTitle} isStreaming={isStreaming}>
+      <MarkdownMermaidCodeBlock code={codeBlock.code} fenceTitle={fenceTitle} isStreaming={isStreaming} onExpand={expand ? (src) => expand({ images: [{ src, name: 'Mermaid diagram', mimeType: 'image/svg+xml' }], index: 0 }) : undefined}>
         {highlightedCode}
       </MarkdownMermaidCodeBlock>
     );
@@ -335,6 +338,10 @@ export const ChatMarkdown = memo(function ChatMarkdown({ text, className, isStre
   }, [isStreaming, streamingId]);
   // While it streams, only the last block is read again.
   const blocks = isStreaming ? (splitMarkdownBlocks(text) ?? [text]) : [text];
+  // A picture opens over the conversation when the timeline gives a preview; anywhere else, over the answer's own page.
+  const given = use(ImageExpandContext);
+  const [local, setLocal] = useState<ExpandedImagePreview | null>(null);
+  const expand = given ?? setLocal;
 
   return (
     <div
@@ -342,6 +349,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({ text, className, isStre
       data-streaming={isStreaming && (!remounted || text !== textAtMount) ? '' : undefined}
       onCopy={handleCopy}
     >
+      <ImageExpandContext value={expand}>
       <ChatMarkdownStreamingContext value={isStreaming}>
         <ChatMarkdownFencePreviewContext value={previewMarkdownFences}>
           {blocks.map((source, index) => (
@@ -351,6 +359,8 @@ export const ChatMarkdown = memo(function ChatMarkdown({ text, className, isStre
           ))}
         </ChatMarkdownFencePreviewContext>
       </ChatMarkdownStreamingContext>
+      </ImageExpandContext>
+      {local ? <ExpandedImageDialog preview={local} onClose={() => setLocal(null)} /> : null}
     </div>
   );
 });

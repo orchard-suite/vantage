@@ -86,6 +86,8 @@ export const SCOPE: Scope = {
     'apps/web/src/lib/assistantCitationNavigation*',
     'apps/web/src/lib/selectionActions*',
     'packages/shared/src/assistantCitations*',
+    'apps/web/src/lib/annotationStroke*',
+    'apps/web/src/lib/imageCanvas*',
     'apps/web/src/hooks/useMediaQuery*',
     'apps/web/src/hooks/useStableCallback*',
     'packages/shared/src/textDirection*',
