@@ -5,6 +5,7 @@
  * makes and changes it. The agent's person may also pause or end it, to
  * stop their agent. A person acts; an agent or an app never does.
  */
+import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import { isAgent, type Principal } from '../auth/principal.ts';
 import { badRequest, forbidden, HttpError } from '../http.ts';
@@ -94,9 +95,10 @@ function handoutOf(i: RoutineInput, was?: Pick<Routine, 'handout' | 'pack'>): { 
 
 function words(i: RoutineInput, was?: Pick<Routine, 'name' | 'note'>): { name: string; note: string } {
   const name = (i.name ?? was?.name ?? '').trim();
-  if (!name || name.length > ROUTINE_NAME_MAX) throw badRequest(`a routine's name is 1 to ${ROUTINE_NAME_MAX} characters`);
+  if (!name) throw badRequest(`a routine's name is 1 to ${ROUTINE_NAME_MAX} characters`);
+  if (name.length > ROUTINE_NAME_MAX) throw badRequest(tooLong('name', name.length, `a routine's name is 1 to ${ROUTINE_NAME_MAX} characters`));
   const note = (i.note ?? was?.note ?? '').trim();
-  if (note.length > ROUTINE_NOTE_MAX) throw badRequest(`a routine's note is at most ${ROUTINE_NOTE_MAX} characters`);
+  if (note.length > ROUTINE_NOTE_MAX) throw badRequest(tooLong('note', note.length, `a routine's note is at most ${ROUTINE_NOTE_MAX} characters`));
   return { name, note };
 }
 

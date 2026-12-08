@@ -6,6 +6,7 @@
  * changed items gather toward. A proposal records the plan it was made
  * against, and goes stale when an item it changes moves first.
  */
+import { tooLongError, WRITTEN_TITLE_RULE } from '@vantage/model/too-long';
 import { parse } from 'yaml';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -34,21 +35,21 @@ export function isProposal(def: KindDef): boolean {
 const Label = z.union([z.string(), z.number()]);
 const PlaceSchema = z.union([z.enum(['first', 'last']), z.object({ before: z.string() }).strict(), z.object({ after: z.string() }).strict()]);
 const Id = z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/, 'a change id is short: c1, move-cache');
-const PieceSchema = z.object({ title: z.string().min(1).max(WRITTEN_TITLE_MAX), body: z.string().max(20_000).optional(), labels: z.record(z.string(), Label).optional(), links: z.array(z.object({ rel: z.string(), target: z.string() }).strict()).max(50).optional() }).strict();
+const PieceSchema = z.object({ title: z.string().min(1).max(WRITTEN_TITLE_MAX, tooLongError('title', WRITTEN_TITLE_RULE)), body: z.string().max(20_000).optional(), labels: z.record(z.string(), Label).optional(), links: z.array(z.object({ rel: z.string(), target: z.string() }).strict()).max(50).optional() }).strict();
 const ChangeSchema = z.discriminatedUnion('do', [
-  z.object({ id: Id, do: z.literal('create'), kind: z.string(), title: z.string().min(1).max(WRITTEN_TITLE_MAX), labels: z.record(z.string(), Label).optional(), parent: z.string().optional(), body: z.string().max(20_000).optional() }).strict(),
+  z.object({ id: Id, do: z.literal('create'), kind: z.string(), title: z.string().min(1).max(WRITTEN_TITLE_MAX, tooLongError('title', WRITTEN_TITLE_RULE)), labels: z.record(z.string(), Label).optional(), parent: z.string().optional(), body: z.string().max(20_000).optional() }).strict(),
   z.object({ id: Id, do: z.literal('label'), item: z.string(), label: z.string(), to: Label.nullable() }).strict(),
   z.object({ id: Id, do: z.literal('horizon'), item: z.string(), to: z.string() }).strict(),
   z.object({ id: Id, do: z.literal('order'), item: z.string(), place: PlaceSchema }).strict(),
   z.object({ id: Id, do: z.literal('link'), item: z.string(), rel: z.enum(LINK_RELS), target: z.string(), remove: z.boolean().optional() }).strict(),
-  z.object({ id: Id, do: z.literal('drop'), item: z.string(), note: z.string().max(4_000).optional() }).strict(),
-  z.object({ id: Id, do: z.literal('report'), item: z.string(), note: z.string().trim().min(1, 'a report says why the work is done').max(4_000), proof: z.array(z.string().max(300)).max(20).default([]) }).strict(),
+  z.object({ id: Id, do: z.literal('drop'), item: z.string(), note: z.string().max(4_000, tooLongError('note', `a note is at most 4000 characters`)).optional() }).strict(),
+  z.object({ id: Id, do: z.literal('report'), item: z.string(), note: z.string().trim().min(1, 'a report says why the work is done').max(4_000, tooLongError('note', `a note is at most 4000 characters`)), proof: z.array(z.string().max(300)).max(20).default([]) }).strict(),
   z.object({ id: Id, do: z.literal('promote'), item: z.string(), criterion: z.union([z.number().int().min(1), z.string()]), kind: z.string().optional() }).strict(),
-  z.object({ id: Id, do: z.literal('demote'), item: z.string(), note: z.string().max(4_000).optional() }).strict(),
-  z.object({ id: Id, do: z.literal('split'), item: z.string(), into: z.array(PieceSchema).min(2).max(SPLIT_MAX), note: z.string().max(4_000).optional() }).strict(),
-  z.object({ id: Id, do: z.literal('merge'), item: z.string(), into: z.string(), note: z.string().max(4_000).optional() }).strict(),
+  z.object({ id: Id, do: z.literal('demote'), item: z.string(), note: z.string().max(4_000, tooLongError('note', `a note is at most 4000 characters`)).optional() }).strict(),
+  z.object({ id: Id, do: z.literal('split'), item: z.string(), into: z.array(PieceSchema).min(2).max(SPLIT_MAX), note: z.string().max(4_000, tooLongError('note', `a note is at most 4000 characters`)).optional() }).strict(),
+  z.object({ id: Id, do: z.literal('merge'), item: z.string(), into: z.string(), note: z.string().max(4_000, tooLongError('note', `a note is at most 4000 characters`)).optional() }).strict(),
 ]);
-const BlockSchema = z.object({ reason: z.string().min(1).max(4_000), evidence: z.array(z.string().max(300)).max(20).default([]), changes: z.array(ChangeSchema).min(1).max(50) }).strict();
+const BlockSchema = z.object({ reason: z.string().min(1).max(4_000, tooLongError('reason', `a reason is at most 4000 characters`)), evidence: z.array(z.string().max(300)).max(20).default([]), changes: z.array(ChangeSchema).min(1).max(50) }).strict();
 
 export type Change = z.infer<typeof ChangeSchema>;
 export type Block = z.infer<typeof BlockSchema>;

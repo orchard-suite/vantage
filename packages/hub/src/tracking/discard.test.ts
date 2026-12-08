@@ -14,6 +14,7 @@ import { refusal, world } from './discard-test-kit.ts';
 import { discard, restore } from './discard.ts';
 import { runCommand } from './command.ts';
 import { goalsView } from './goals-view.ts';
+import { NOTE_MAX } from './state.ts';
 
 type T = Awaited<ReturnType<typeof testApp>>;
 
@@ -24,6 +25,7 @@ describe('discard (VAN-3109)', () => {
     const { t, a, mine } = await world();
     expect((await refusal(discard(t.ctx, a, 'PER-1', { note: 'A mistake.' }, 'x1'))).status).toBe(409);
     expect((await refusal(discard(t.ctx, a, 'PER-3', { note: ' ' }, 'x2'))).status).toBe(400);
+    expect((await refusal(discard(t.ctx, a, 'PER-3', { note: 'w'.repeat(NOTE_MAX + 1) }, 'x2l'))).message).toStartWith(`this note is ${NOTE_MAX + 1} characters; a discard's note is at most ${NOTE_MAX}`);
     const dry = await discard(t.ctx, a, 'PER-3', { note: 'A copy the import made.', to: 'PER-1', dryRun: true }, 'x3');
     expect(dry.line).toContain('dry run: discarding PER-3 (Learn Go) hides it from every list');
     expect(dry.line).toContain('Nothing blocks it');
@@ -67,6 +69,7 @@ describe('discard (VAN-3109)', () => {
   test('restore brings it back as it was, by the same people', async () => {
     const { t, a, mine } = await world();
     await discard(t.ctx, a, 'PER-3', { note: 'A copy.' }, 'd1');
+    expect((await refusal(restore(t.ctx, a, 'PER-3', { note: 'w'.repeat(NOTE_MAX + 2) }, 'r0'))).message).toStartWith(`this note is ${NOTE_MAX + 2} characters; a restore's note`);
     expect((await restore(t.ctx, a, 'PER-3', { note: 'It was real after all.' }, 'r1')).line).toBe('PER-3 restored; it is dropped, as it was');
     expect(await keysOf(t, a)).toEqual(['PER-1', 'PER-2', 'PER-3', 'PER-4']);
     expect((await findItem(t.ctx, a, 'PER-3')).item.title).toBe('Learn Go');

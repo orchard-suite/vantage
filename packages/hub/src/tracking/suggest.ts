@@ -11,6 +11,7 @@
  * any of them or sends the move as it is. Because it changes nothing, it is
  * the work act under any delegation: a job that may not triage suggests.
  */
+import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
@@ -70,7 +71,8 @@ async function valueOf(ctx: AppContext, p: Principal, def: KindDef, workspaceId:
     return v.trim().toLowerCase();
   }
   if (need === 'note') {
-    if (!v.trim() || v.length > NOTE_MAX) throw badRequest(`a suggested note is the analysis and the pick, at most ${NOTE_MAX} characters`);
+    if (!v.trim()) throw badRequest(`a suggested note is the analysis and the pick, at most ${NOTE_MAX} characters`);
+    if (v.length > NOTE_MAX) throw badRequest(tooLong('note', v.length, `a suggested note is the analysis and the pick, at most ${NOTE_MAX} characters`));
     return v.trim();
   }
   if (need === 'scope') return checkScope(ctx.db, p.orgId, v);
@@ -115,7 +117,7 @@ export async function suggest(ctx: AppContext, p: Principal, ref: string, input:
   for (const need of Object.keys(values)) {
     const w = input.why?.[need]?.trim();
     if (!w) throw badRequest(`each value says why in one line: why.${need}`);
-    if (w.length > WHY_MAX) throw badRequest(`why.${need} is one line, at most ${WHY_MAX} characters`);
+    if (w.length > WHY_MAX) throw badRequest(tooLong('why', w.length, `why.${need} is one line, at most ${WHY_MAX} characters`));
     why[need] = w;
   }
   const stray = Object.keys(input.why ?? {}).filter((k) => !(k in values));
@@ -123,7 +125,7 @@ export async function suggest(ctx: AppContext, p: Principal, ref: string, input:
   const duplicate = input.duplicate ? await keyIn(ctx.db, s.workspaceId, input.duplicate, 'duplicate') : undefined;
   if (duplicate === s.key) throw badRequest('an item is not a duplicate of itself');
   const unsure = input.unsure?.trim();
-  if (unsure && unsure.length > UNSURE_MAX) throw badRequest(`unsure is at most ${UNSURE_MAX} characters`);
+  if (unsure && unsure.length > UNSURE_MAX) throw badRequest(tooLong('text', unsure.length, `unsure is at most ${UNSURE_MAX} characters`));
   if (!Object.keys(values).length && !duplicate && !unsure) throw badRequest('a suggestion fills a value, names a duplicate, or says what it is unsure of');
   const data: Data = { from: s.state, to: move.to, values, why, ...(duplicate ? { duplicate } : {}), ...(unsure ? { unsure } : {}) };
   const members = await membersOf(ctx.db, p.orgId, def);

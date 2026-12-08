@@ -10,6 +10,7 @@ import { move, note, put } from './write.ts';
 import { claim } from './work.ts';
 import { answerQuestion, ask } from './questions.ts';
 import { actOnRun, reportRun } from './live-run.ts';
+import { NOTE_MAX } from './state.ts';
 import { read } from '../text/read.ts';
 import { itemAgents } from '../web/item-runs-data.ts';
 import { grantStanding } from './standing-write.ts';
@@ -107,6 +108,7 @@ describe('the live run on an item', () => {
     await reportRun(t.ctx, runtime, 'SW-1', { event: 'ended', run: 'g-7', outcome: 'failed', retry: true }, 'r2');
     expect((await refusal(actOnRun(t.ctx, runtime, 'SW-1', 'retry', undefined, 'x1'))).status).toBe(403);
     expect((await refusal(actOnRun(t.ctx, ada.principal, 'SW-1', 'refine', undefined, 'x2'))).status).toBe(400);
+    expect((await refusal(actOnRun(t.ctx, ada.principal, 'SW-1', 'refine', 'w'.repeat(NOTE_MAX + 1), 'x2l'))).message).toStartWith(`this refinement is ${NOTE_MAX + 1} characters`);
     expect((await actOnRun(t.ctx, ada.principal, 'SW-1', 'refine', 'Cite the contract, not the email.', 'x3')).line).toBe('run g-7 on SW-1 refined, and retried');
     expect((await item()).live).toMatchObject({ outcome: 'failed', acted: 'refine' });
     expect((await refusal(actOnRun(t.ctx, ada.principal, 'SW-1', 'withdraw', undefined, 'x4'))).message).toContain('already refined');

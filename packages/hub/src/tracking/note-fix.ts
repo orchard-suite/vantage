@@ -7,6 +7,7 @@
  * author, the item's owner, the owner of its kind's workspace, or an org
  * admin may change a note; anyone else is refused.
  */
+import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
@@ -71,7 +72,7 @@ export async function editNote(ctx: AppContext, p: Principal, ref: string, input
   if (again) return again;
   const t = input.text.trim();
   if (!t) throw badRequest('an edited note has text; to take a note back, retract it');
-  if (t.length > NOTE_MAX) throw badRequest(`a note is at most ${NOTE_MAX} characters; attach a longer text as a file`);
+  if (t.length > NOTE_MAX) throw badRequest(tooLong('note', t.length, `a note is at most ${NOTE_MAX} characters; attach a longer text as a file`));
   const { f, named } = await found(ctx, p, ref);
   return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
@@ -88,7 +89,7 @@ export async function retractNote(ctx: AppContext, p: Principal, ref: string, in
   const again = await repeat(ctx, p, key);
   if (again) return again;
   const reason = input.reason?.trim();
-  if (reason && reason.length > NOTE_MAX) throw badRequest(`a reason is at most ${NOTE_MAX} characters`);
+  if (reason && reason.length > NOTE_MAX) throw badRequest(tooLong('reason', reason.length, `a reason is at most ${NOTE_MAX} characters`));
   const { f, named } = await found(ctx, p, ref);
   return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;

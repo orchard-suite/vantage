@@ -9,8 +9,8 @@ import { findItem } from './access.ts';
 import { queue, queueText } from './queue.ts';
 import { link, move, put } from './write.ts';
 import { claim, finish } from './work.ts';
-import { grantStanding } from './standing-write.ts';
-import { actOnRoutine, makeRoutine } from './routine-write.ts';
+import { GRANT_NOTE_MAX, grantStanding } from './standing-write.ts';
+import { actOnRoutine, makeRoutine, ROUTINE_NAME_MAX, ROUTINE_NOTE_MAX } from './routine-write.ts';
 import { rebuildRoutine } from './routine.ts';
 import { fireRoutines, fireScheduled } from './routine-fire.ts';
 import { undoRun } from './undo.ts';
@@ -52,11 +52,14 @@ async function seeded() {
 
 describe('routines', () => {
   test("only the delegation's grantor makes one, never an agent; its row is what its events fold to; pause and end stop it", async () => {
-    const { t, ada, bob, delegation, runner } = await seeded();
+    const { t, ada, bob, delegation, runner, agentId } = await seeded();
     expect((await refusal(makeRoutine(t.ctx, bob.principal, { delegation, name: 'Start building', on: 'moved', kind: 'SW', to: 'doing' }))).status).toBe(404);
     expect((await refusal(makeRoutine(t.ctx, runner('r0'), { delegation, name: 'Start building', on: 'moved', kind: 'SW', to: 'doing' }))).message).toContain("a person's act");
     expect((await refusal(makeRoutine(t.ctx, ada.principal, { delegation, name: 'Start building', on: 'moved', kind: 'SW', to: 'building' }))).message).toContain('SW has no state building');
     expect((await refusal(makeRoutine(t.ctx, ada.principal, { delegation, name: 'Weekly', on: 'schedule', cron: 'every monday' }))).message).toContain('cron');
+    expect((await refusal(makeRoutine(t.ctx, ada.principal, { delegation, name: 'w'.repeat(ROUTINE_NAME_MAX + 1), on: 'moved', kind: 'SW', to: 'doing' }))).message).toStartWith(`this name is ${ROUTINE_NAME_MAX + 1} characters; a routine's name`);
+    expect((await refusal(makeRoutine(t.ctx, ada.principal, { delegation, name: 'Start building', note: 'w'.repeat(ROUTINE_NOTE_MAX + 1), on: 'moved', kind: 'SW', to: 'doing' }))).message).toStartWith(`this note is ${ROUTINE_NOTE_MAX + 1} characters; a routine's note`);
+    expect((await refusal(grantStanding(t.ctx, ada.principal, { agent: agentId, scope: 'payments', policy: ['file'], ends: nextYear, note: 'w'.repeat(GRANT_NOTE_MAX + 1) }))).message).toStartWith(`this note is ${GRANT_NOTE_MAX + 1} characters; a delegation's note`);
     const r = await makeRoutine(t.ctx, ada.principal, { delegation, name: 'Start building', on: 'moved', kind: 'SW', to: 'doing' });
     expect(r).toMatchObject({ number: 1, trigger: { on: 'moved', kind: 'SW', to: 'doing' }, handout: 'one', pack: 1 });
     expect((await actOnRoutine(t.ctx, ada.principal, 1, { pause: true })).routine.paused).toBe(true);

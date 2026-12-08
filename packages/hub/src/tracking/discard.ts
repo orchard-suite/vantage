@@ -10,6 +10,7 @@
  * written, never blocks, and reads as the pointer. Restore is the undo, by
  * the same people. Both are events (VAN-3006).
  */
+import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { citesKey } from '@vantage/model';
@@ -114,7 +115,7 @@ export async function discard(ctx: AppContext, p: Principal, ref: string, input:
   if (refused) throw forbidden(refused);
   const note = input.note.trim();
   if (!note) throw badRequest(`a discard says why in its note: {"item":"${s.key}","discard":{"note":"made twice by an import","to":"KEY-9"}}`);
-  if (note.length > NOTE_MAX) throw badRequest(`a discard's note is at most ${NOTE_MAX} characters`);
+  if (note.length > NOTE_MAX) throw badRequest(tooLong('note', note.length, `a discard's note is at most ${NOTE_MAX} characters`));
   if (s.class !== 'done' && s.class !== 'parked') throw new HttpError(409, `${s.key} is ${s.state}, which is open; only a closed item (done, dropped, declined, and the like) is discarded. Close it first`);
   const to = input.to ? (await findItem(ctx, p, input.to)).item : undefined;
   if (to?.id === s.id) throw badRequest(`${s.key} cannot be replaced by itself; to names the item that replaced it`);
@@ -143,6 +144,6 @@ export async function restore(ctx: AppContext, p: Principal, ref: string, input:
   const refused = await refusal(ctx, p, f, 'restore');
   if (refused) throw forbidden(refused);
   const note = input.note?.trim();
-  if (note && note.length > NOTE_MAX) throw badRequest(`a restore's note is at most ${NOTE_MAX} characters`);
+  if (note && note.length > NOTE_MAX) throw badRequest(tooLong('note', note.length, `a restore's note is at most ${NOTE_MAX} characters`));
   return event(ctx, p, f, { type: 'restored', by: p.userId, ...(note ? { note } : {}) }, `${f.item.key} restored; it is ${f.item.state}, as it was`, key);
 }

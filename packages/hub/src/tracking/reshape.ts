@@ -8,6 +8,7 @@
  * kind starts and a kept item that was approved goes back to be shaped. A
  * proposal carries one as a change (VAN-3028).
  */
+import { tooLong, WRITTEN_TITLE_RULE } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -109,7 +110,8 @@ export async function planReshape(ctx: AppContext, p: Principal, f: Found, act: 
     if (act.into.length < 2 || act.into.length > SPLIT_MAX) throw badRequest(`a split makes 2 to ${SPLIT_MAX} items`);
     const links: ItemLink[][] = [];
     for (const piece of act.into) {
-      if (!piece.title.trim() || piece.title.trim().length > WRITTEN_TITLE_MAX) throw badRequest(`each piece has a title of 1 to ${WRITTEN_TITLE_MAX} characters`);
+      if (!piece.title.trim()) throw badRequest(`each piece has a title; ${WRITTEN_TITLE_RULE}`);
+      if (piece.title.trim().length > WRITTEN_TITLE_MAX) throw badRequest(tooLong('title', piece.title.trim().length, `each piece has a title; ${WRITTEN_TITLE_RULE}`));
       checkLabels(def, piece.labels ?? {});
       const kept: ItemLink[] = s.links.filter((l) => l.rel === 'part-of');
       for (const l of piece.links ?? []) {

@@ -55,6 +55,10 @@ describe('a suggestion for a decision', () => {
   test("a pick for a decision carries its analysis as the move's note, and one press makes it", async () => {
     const s = await seeded();
     await s.call('PUT', '/items', { kind: 'REQ', title: 'Show the sale price', owner: 'me' });
+    const longNote = await s.call('POST', '/items/REQ-1/suggest', { move: 'accept', values: { note: 'w'.repeat(4001) }, why: { note: 'Accept it into the roadmap.' } });
+    expect(JSON.stringify(longNote.body)).toContain('this note is 4001 characters; a suggested note');
+    const longWhy = await s.call('POST', '/items/REQ-1/suggest', { move: 'accept', values: { note: PICK }, why: { note: 'w'.repeat(301) } });
+    expect(JSON.stringify(longWhy.body)).toContain('this why is 301 characters; why.note is one line');
     expect((await s.call('POST', '/items/REQ-1/suggest', { move: 'accept', values: { note: PICK }, why: { note: 'Accept it into the roadmap.' } })).status).toBe(200);
     const accept = (await s.stage('item:REQ-1')).acts.find((a) => a.label === 'Accept')!;
     expect(accept.needs!.suggestion).toMatchObject({ note: PICK });
@@ -66,6 +70,9 @@ describe('a suggestion for a decision', () => {
   test('a suggestion it cannot make says so, and the card says what it would need to know', async () => {
     const s = await seeded();
     await s.call('PUT', '/items', { kind: 'REQ', title: 'Make it faster', owner: 'me' });
+    const long = await s.call('POST', '/items/REQ-1/suggest', { move: 'accept', unsure: 'w'.repeat(601) });
+    expect(long.status).toBe(400);
+    expect(JSON.stringify(long.body)).toContain('this text is 601 characters; unsure is at most 600');
     expect((await s.call('POST', '/items/REQ-1/suggest', { move: 'accept', unsure: 'Which page is slow, and how slow?' })).status).toBe(200);
     const accept = (await s.stage('item:REQ-1')).acts.find((a) => a.label === 'Accept')!;
     expect(accept.needs!.suggestion?.unsure).toBe('Which page is slow, and how slow?');

@@ -5,6 +5,7 @@
  * entity form a bound box uses. Either way the value is a `measured`
  * event, the only event that sets `current`.
  */
+import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
@@ -38,7 +39,7 @@ export async function measure(ctx: AppContext, p: Principal, ref: string, input:
   if (f.item.labels['measure'] === 'source') throw badRequest(`${f.item.key} reads its value from ${String(f.item.labels['reads'] ?? 'a source')}; set labels.measure to manual to measure it by hand`);
   if (!Number.isFinite(input.value)) throw badRequest('a measure is a number');
   const note = input.note?.trim();
-  if (note && note.length > NOTE_MAX) throw badRequest(`a measure's note is at most ${NOTE_MAX} characters`);
+  if (note && note.length > NOTE_MAX) throw badRequest(tooLong('note', note.length, `a measure's note is at most ${NOTE_MAX} characters`));
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
     const s = before!;

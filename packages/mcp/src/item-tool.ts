@@ -6,6 +6,7 @@
  * makes the key that keeps a resent action from landing twice; a model
  * never writes one.
  */
+import { RUN_TEXT_MAX, RUN_TEXT_RULE, tooLongError, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE } from '@vantage/model/too-long';
 import { z } from 'zod';
 
 const link = z.object({
@@ -23,7 +24,7 @@ const action = {
     .describe('In place of item: a query, |, and a change, applied to each item the query found (guide#queries): "kind: SW state: todo label: area=api | label: size=M". A change is move (with note), note, label name=value, owner, scope, parent, delegate, watch, hold, release, discard (with note), or restore (on a query with is: discarded); each is its own event through the gate, at most 50 items a call, and the answer names the command for the next 50. It never reports done on a kind its proof moves'),
   move: z.string().optional().describe('The state to move to. A refusal names the moves open to you'),
   note: z.string().optional().describe('A note; with move or measure, the note it carries'),
-  from: z.string().max(2000).optional().describe('With a note alone: the link to where it came from (a journal day, a page); the item shows the newest note from each place'),
+  from: z.string().max(2000, tooLongError('link', 'a note\'s from is at most 2000 characters')).optional().describe('With a note alone: the link to where it came from (a journal day, a page); the item shows the newest note from each place'),
   measure: z.number().optional().describe("A goal's value now (VAN-3085), with a note that says why; only a measure sets its current. A goal whose measure reads a source takes its value from there"),
   revision: z.string().optional().describe('With move: the content revision the move is about'),
   on: z
@@ -42,10 +43,10 @@ const action = {
   claim: z.union([z.boolean(), z.number().int().min(1).max(240)]).optional().describe('Take the item. On a laptop the claim lasts while your session beats; with no bridge, for a while (true: 20 minutes, or a number of minutes), and any call you make on it renews it'),
   handout: z
     .object({
-      name: z.string().max(80).optional().describe('A short name for what this run was handed, shown on its lane'),
-      words: z.string().max(2000).describe('What the run was handed, in the words it was given'),
+      name: z.string().max(80, tooLongError('name', `a hand-out's name is at most 80 characters`)).optional().describe('A short name for what this run was handed, shown on its lane'),
+      words: z.string().max(2000, tooLongError('hand-out', `a hand-out's words are at most 2000 characters`)).describe('What the run was handed, in the words it was given'),
       items: z.array(z.string()).max(50).optional().describe('The items it named, by key'),
-      query: z.string().max(2000).optional().describe('The item query it named, in place of items'),
+      query: z.string().max(2000, tooLongError('query', `a hand-out's query is at most 2000 characters`)).optional().describe('The item query it named, in place of items'),
       by: z.string().optional().describe('Who handed it out: me (the default) or a person by email'),
       from: z.string().max(200).optional().describe('The run that handed it out, when another agent did'),
     })
@@ -57,16 +58,16 @@ const action = {
   finish: z
     .object({
       move: z.string().optional().describe('The state to move to as the run ends'),
-      summary: z.string().max(400).describe('What the run did, for a person on a phone: at most 400 characters, small words, one fact per sentence (guide#writing-for-a-person)'),
+      summary: z.string().max(RUN_TEXT_MAX, tooLongError('summary', RUN_TEXT_RULE)).describe('What the run did, for a person on a phone: at most 400 characters, small words, one fact per sentence (guide#writing-for-a-person)'),
       proof: z.array(z.string()).optional().describe('Where the work can be checked: commits, releases, links, items'),
-      handoff: z.string().max(400).optional().describe('What the next run must know, at most 400 characters'),
+      handoff: z.string().max(RUN_TEXT_MAX, tooLongError('handoff note', RUN_TEXT_RULE)).optional().describe('What the next run must know, at most 400 characters'),
       seconds: z.number().optional(),
       cost: z.object({ amount: z.number(), currency: z.string(), tokens: z.number().optional() }).optional().describe('What the run cost, as its runtime reported it'),
     })
     .optional()
     .describe('End the run in one action: its record, its move, and letting the item go'),
   ask: z.string().optional().describe('A question for a person, on any item in any state; it moves nothing, and the item waits on that person until they answer. At most 600 characters of Markdown: the ask in bold with its link by name, what it does, its risk and undo, and what follows, in short paragraphs (guide#writing-for-a-person)'),
-  options: z.array(z.string().max(120)).min(2).max(8).optional().describe('With ask: the answers a person picks one of; they may answer in words instead'),
+  options: z.array(z.string().max(120, tooLongError('answer', 'each answer a question offers is at most 120 characters'))).min(2).max(8).optional().describe('With ask: the answers a person picks one of; they may answer in words instead'),
   withdraw: z.object({ note: z.string().describe('Why: the fact that settled the question, or that it was asked in error'), question: z.string().max(64).optional().describe("Which open question, by id; else the newest your side asked") }).optional().describe("Take back an open question your side asked and no longer needs: the fact that settles it landed, or it was asked in error. It answers nothing; only the person asked answers. You may withdraw a question you or your person's agents asked, or one the hub asked on an item your person owns"),
   delegate: z.union([z.boolean(), z.string().min(1)]).optional().describe("The owner hands the item to agents: true for any agent acting for the owner, an agent's id or name for that one, false takes it back. Only a delegated item is in the agent queue"),
   accept: z.union([z.literal(true), z.array(z.string()).min(1).max(50)]).optional().describe("A proposal's owner accepts it: true for every change, or the change ids to accept; each lands as its own event naming the proposal. Never an agent; decline with move declined and a note. With a decision record as the item, its ruler accepts what waits on it (a proposed record, a revision, a move) with true, or declines it with move declined and a note; an agent only where the record's ruling policy says agents: true"),
@@ -130,7 +131,7 @@ const action = {
         .array(
           z
             .object({
-              title: z.string().min(1).max(80),
+              title: z.string().min(1).max(WRITTEN_TITLE_MAX, tooLongError('title', WRITTEN_TITLE_RULE)),
               body: z.string().optional().describe('What this piece is, with its own Done when'),
               labels: z.record(z.string(), z.union([z.string().min(1), z.number()])).optional(),
               links: z.array(z.object({ rel: z.string(), target: z.string() }).strict()).optional().describe('The links of the item this piece keeps: its decisions, boxes, and waits, as #links names them'),
@@ -156,7 +157,7 @@ const action = {
     .object({
       start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("The new plan's first date: the plan's earliest date moves here, and every date with it"),
       end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("Or its last date: the plan's latest date moves here, and every date with it"),
-      title: z.string().min(1).max(80).optional().describe("The new plan's title, in place of the item's"),
+      title: z.string().min(1).max(WRITTEN_TITLE_MAX, tooLongError('title', WRITTEN_TITLE_RULE)).optional().describe("The new plan's title, in place of the item's"),
     })
     .strict()
     .optional()
@@ -253,7 +254,7 @@ export const LEASE = {
   shape: {
     address: z.string().min(1).describe('The thing: SHOP-2001, workspace/document, workspace/document/pages/x.md, workspace/document#views.context, or VAN-12'),
     release: z.boolean().optional().describe('true lets your lease go'),
-    note: z.string().max(4000).optional().describe('A word for whoever leases it and its owner'),
+    note: z.string().max(4000, tooLongError('note', 'a note is at most 4000 characters')).optional().describe('A word for whoever leases it and its owner'),
     ask: z.boolean().optional().describe('With note: it is a question'),
   },
 };

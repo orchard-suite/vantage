@@ -3229,7 +3229,9 @@ Small words, short sentences, one fact per sentence.
   `proof`; a long account is a file on the item.
 
 The hub refuses a title, a run note, or a question past its limit, and a
-question with a bare address, and names this topic.
+question with a bare address, and names this topic. A refusal for text
+that is too long says how long it was: "this title is 95 characters; a
+title is 1 to 80 characters". Cut it to fit, once.
 
 ```text
 Bad:  v4.131.2: the graph-connector target's held check counts any answer for one item other than 200 or 404 as unknown with its reason, never thrown.

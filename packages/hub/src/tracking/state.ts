@@ -296,8 +296,6 @@ export interface RunRecord {
   readonly cost?: { readonly amount: number; readonly currency: string; readonly tokens?: number };
 }
 
-/** The longest run summary and handoff note, a few plain sentences a person reads on the Desk (VAN-0009); a longer account is a file on the item. */
-export const RUN_TEXT_MAX = 400;
 /** The longest question an item asks a person: the ask and its link, what it does, its risk, and what follows, in short Markdown paragraphs (VAN-0009). */
 export const QUESTION_MAX = 600;
 /** How long a claim lasts unless the claimant renews it. */
@@ -327,8 +325,7 @@ export const LABEL_TEXT_MAX = 1_000;
 export const LIST_SEPARATOR = ', ';
 /** The longest stored title: room for a title copied from another tracker or system, which is someone else's words. */
 export const TITLE_MAX = 200;
-/** The longest title a person or an agent writes to an item: one short line a person reads at a glance (VAN-0009). */
-export const WRITTEN_TITLE_MAX = 80;
+export { RUN_TEXT_MAX, RUN_TEXT_RULE, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE } from '@vantage/model/too-long';
 
 /** Folds one event into the state before it; `undefined` before the first event. */
 export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string): ItemState {

@@ -6,6 +6,7 @@
  * verdict, a person or an agent: it approves nothing, and an item never
  * approved has nothing to hold.
  */
+import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { accessibleWorkspaces } from '../authz.ts';
@@ -57,7 +58,7 @@ export async function holds(ctx: AppContext, p: Principal, ref: string, input: H
   const f = await findItem(ctx, p, ref);
   requireAuthor(f);
   const note = input.note?.trim();
-  if (note && note.length > NOTE_MAX) throw badRequest(`a note is at most ${NOTE_MAX} characters; attach a longer text as a file`);
+  if (note && note.length > NOTE_MAX) throw badRequest(tooLong('note', note.length, `a note is at most ${NOTE_MAX} characters; attach a longer text as a file`));
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   const open = new Set((await accessibleWorkspaces(ctx.db, p)).map((w) => w.id));
   return commit({ ctx, p, key }, f.item.id, async (tx, before) => {

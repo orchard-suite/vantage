@@ -8,6 +8,7 @@
  * the copy by the same number of days. A space marks the plans it starts
  * from as its starters.
  */
+import { tooLong, WRITTEN_TITLE_RULE } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { audit } from '../audit.ts';
@@ -90,7 +91,8 @@ const moved = (date: string, days: number): string => new Date(Date.parse(date) 
 function checkInput(input: StampInput): void {
   if (input.start && input.end) throw badRequest('name one anchor: start or end; every other date moves with it');
   for (const d of [input.start, input.end]) if (d !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d)))) throw badRequest('an anchor is a date, as 2026-03-01');
-  if (input.title !== undefined && (!input.title.trim() || input.title.trim().length > WRITTEN_TITLE_MAX)) throw badRequest(`a title is 1 to ${WRITTEN_TITLE_MAX} characters`);
+  if (input.title !== undefined && !input.title.trim()) throw badRequest(WRITTEN_TITLE_RULE);
+  if (input.title !== undefined && input.title.trim().length > WRITTEN_TITLE_MAX) throw badRequest(tooLong('title', input.title.trim().length, WRITTEN_TITLE_RULE));
 }
 
 /** Refuses a copy the caller may not write: a new item of each kind needs the author role where the kind lives. */

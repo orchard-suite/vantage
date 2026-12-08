@@ -5,6 +5,7 @@
  * (VAN-3120), appends one event, and answers one line. A write sent
  * twice with the same key answers the first line again and changes nothing.
  */
+import { tooLong } from '@vantage/model/too-long';
 import { queueGrant } from '../jobs/grant.ts';
 import { pinOf } from './footing-read.ts';
 import type { Marks } from './footing.ts';
@@ -25,7 +26,7 @@ import { attests, checkMove, membersOf, namedBy, passes, type Members } from './
 import { groundOf } from './ground.ts';
 import { gradeOfMove } from './grade.ts';
 import { answered, append, beatClaims, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
-import { CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, working, type Claim, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
+import { CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE, working, type Claim, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
 import { findItem, requireAuthor, requireNotManaged, type Found } from './access.ts';
 import { goalUnderGoal, refuseContributor, refuseLoop } from './links.ts';
 import { requireApp, requirePerson } from './apps.ts';
@@ -239,7 +240,10 @@ export async function put(ctx: AppContext, p: Principal, input: PutInput, key: s
   const again = await repeat(ctx, p, key);
   if (again) return again;
   const titleMax = input.copied ? TITLE_MAX : WRITTEN_TITLE_MAX;
-  if (input.title !== undefined && (!input.title.trim() || input.title.length > titleMax)) throw badRequest(input.copied ? `a title is 1 to ${TITLE_MAX} characters` : `a title is 1 to ${WRITTEN_TITLE_MAX} characters: one short line in plain words; the detail goes in the body (guide#writing-for-a-person)`);
+  if (input.title !== undefined && (!input.title.trim() || input.title.length > titleMax)) {
+    const rule = input.copied ? `a title is 1 to ${TITLE_MAX} characters` : WRITTEN_TITLE_RULE;
+    throw badRequest(input.title.trim() ? tooLong('title', input.title.length, rule) : rule);
+  }
   let found: Found | undefined;
   if (input.item) found = await findItem(ctx, p, input.item);
   else if (input.ref && input.kind) found = await findItem(ctx, p, `${input.kind.toUpperCase()}:${input.ref}`).catch((err: unknown) => (err instanceof HttpError && err.status === 404 ? undefined : Promise.reject(err)));
@@ -440,7 +444,7 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
   if (again) return again;
   const f = await findItem(ctx, p, ref);
   requireNotManaged(f);
-  if (input.note !== undefined && input.note.length > NOTE_MAX) throw badRequest(`a note is at most ${NOTE_MAX} characters; attach a longer text as a file`);
+  if (input.note !== undefined && input.note.length > NOTE_MAX) throw badRequest(tooLong('note', input.note.length, `a note is at most ${NOTE_MAX} characters; attach a longer text as a file`));
   const def = f.kind.definition;
   // A proposal's move to a done state accepts it: its changes land with the move, in one act.
   if (isProposal(def) && (input.accept !== undefined || (input.to && classOf(def, input.to) === 'done'))) {
@@ -552,7 +556,7 @@ export async function note(ctx: AppContext, p: Principal, ref: string, text: str
   requireAuthor(f);
   const t = text.trim();
   if (!t) throw badRequest('a note has text');
-  if (t.length > NOTE_MAX) throw badRequest(`a note is at most ${NOTE_MAX} characters; attach a longer text as a file`);
+  if (t.length > NOTE_MAX) throw badRequest(tooLong('note', t.length, `a note is at most ${NOTE_MAX} characters; attach a longer text as a file`));
   if (from !== undefined && !/^https?:\/\/\S{1,2000}$/.test(from)) throw badRequest('from is the link to where the note came from, an http or https URL');
   // A journal day that names a goal by key notes it itself; no other note from that day replaces its lines (VAN-3085).
   if (from && !dayOwn && rootOf(f.kind.definition) === 'goal' && (await dayNames(ctx, p.orgId, from, f.item.key))) return { status: 'unchanged', line: `${f.item.key}: the day names it by key, so its own note stands; nothing noted`, key: f.item.key };

@@ -9,6 +9,7 @@
  * A job's run that ticks a line leaves an act on the item owner's Desk,
  * one per item per run, whose Undo opens the run's ticks again (VAN-3129).
  */
+import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
@@ -44,7 +45,7 @@ function evidenceOf(input: TickInput): Given {
   const kind = given[0]!;
   if (kind === 'picture') return { pictureRef: input.picture!.trim() };
   const value = input[kind]!.trim();
-  if (value.length > EVIDENCE_MAX) throw badRequest(`evidence is at most ${EVIDENCE_MAX} characters; attach a longer account as a file and name it in a note`);
+  if (value.length > EVIDENCE_MAX) throw badRequest(tooLong('evidence', value.length, `evidence is at most ${EVIDENCE_MAX} characters; attach a longer account as a file and name it in a note`));
   if (kind === 'commit' && !COMMIT.test(value)) throw badRequest(`commit ${value} is not a SHA; give it as the SHA, or repository@sha`);
   return kind === 'commit' ? { commit: value } : kind === 'check' ? { check: value } : { note: value };
 }
@@ -76,7 +77,7 @@ export async function tick(ctx: AppContext, p: Principal, ref: string, input: Ti
   const f = await findItem(ctx, p, ref);
   requireAuthor(f);
   const note = input.note?.trim();
-  if (input.open && note && note.length > NOTE_MAX) throw badRequest(`a note is at most ${NOTE_MAX} characters; attach a longer text as a file`);
+  if (input.open && note && note.length > NOTE_MAX) throw badRequest(tooLong('note', note.length, `a note is at most ${NOTE_MAX} characters; attach a longer text as a file`));
   const given = input.open ? undefined : evidenceOf(input);
   const body = await bodyOf(ctx, f.item);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);

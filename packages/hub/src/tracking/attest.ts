@@ -6,6 +6,7 @@
  * with evidence instead. It is an `attested` event, the only event that
  * sets the goal's `attested` points.
  */
+import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { badRequest, forbidden } from '../http.ts';
@@ -36,7 +37,7 @@ export async function attest(ctx: AppContext, p: Principal, ref: string, input: 
   if (!Number.isFinite(input.points) || input.points === 0 || Math.abs(input.points) > 100) throw badRequest('an attestation is points of the way to the target, from -100 to 100 and not 0; a negative takes some back');
   const note = input.note.trim();
   if (!note) throw badRequest("an attestation names the work it covers in its note, so the goals job never counts that work again");
-  if (note.length > NOTE_MAX) throw badRequest(`an attestation's note is at most ${NOTE_MAX} characters`);
+  if (note.length > NOTE_MAX) throw badRequest(tooLong('note', note.length, `an attestation's note is at most ${NOTE_MAX} characters`));
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
     const s = before!;

@@ -7,6 +7,7 @@
  * that counts, and hours 0 takes it back. An agent may log time for the
  * person it acts for; nothing logs an agent's own time.
  */
+import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { isAgent } from '../auth/principal.ts';
@@ -81,7 +82,7 @@ export function checkEntry(e: Entry): void {
   if (Math.round(e.hours * 100) !== e.hours * 100) throw badRequest(`hours are in hundredths at most: ${e.hours}`);
   if (!!e.item === !!e.category) throw badRequest(`an entry on ${e.day} names an item or a category, one of them`);
   if (e.item && e.program) throw badRequest(`time on ${e.item} goes to its own program's line; program is for a category`);
-  if (e.note && e.note.length > TIME_NOTE_MAX) throw badRequest(`a time note is at most ${TIME_NOTE_MAX} characters; write a longer account as a note on the item`);
+  if (e.note && e.note.length > TIME_NOTE_MAX) throw badRequest(tooLong('note', e.note.length, `a time note is at most ${TIME_NOTE_MAX} characters; write a longer account as a note on the item`));
 }
 
 const sameAs = (a: Logged | undefined, e: Entry): boolean => !!a && a.hours === e.hours && (a.note ?? '') === (e.note ?? '') && (a.line ?? '') === (e.line ?? '');

@@ -6,6 +6,8 @@
  * an item event through the one append, so it goes onto the broker as
  * every item event does, and the runtime hears it there.
  */
+import { tooLongError } from '@vantage/model/too-long';
+import { tooLong } from '@vantage/model/too-long';
 import { tickedAct } from '../desk/acts.ts';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -17,7 +19,7 @@ import { findItem, requireAuthor } from './access.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
 import { bodyOf } from './read.ts';
 import { runTicks } from './criteria.ts';
-import { NEEDS_SOMEONE, NEXT_ROUND, NOTE_MAX, RUN_ACTS, RUN_OUTCOMES, RUN_TEXT_MAX, STEP_STATUSES, needsSomeone, type EventData, type RunAct } from './state.ts';
+import { NEEDS_SOMEONE, NEXT_ROUND, NOTE_MAX, RUN_ACTS, RUN_OUTCOMES, RUN_TEXT_MAX, RUN_TEXT_RULE, STEP_STATUSES, needsSomeone, type EventData, type RunAct } from './state.ts';
 
 const line = z.string().trim().min(1).max(300);
 const links = z.array(line).max(50);
@@ -32,7 +34,7 @@ export const RunReportSchema = z.discriminatedUnion('event', [
     run: runId.optional(),
     outcome: z.enum(RUN_OUTCOMES),
     retry: z.boolean().optional(),
-    summary: z.string().trim().min(1).max(RUN_TEXT_MAX).optional(),
+    summary: z.string().trim().min(1).max(RUN_TEXT_MAX, tooLongError('summary', RUN_TEXT_RULE)).optional(),
     commits: links.optional(),
     pulls: links.optional(),
     pipelines: links.optional(),
@@ -118,7 +120,7 @@ export async function actOnRun(ctx: AppContext, p: Principal, ref: string, act: 
   const words = text?.trim() || undefined;
   if (act === 'refine' && !words) throw badRequest('refine says what the next round should do differently (text)');
   if (act !== 'refine' && words) throw badRequest('only refine carries words; write a note to the run for anything else');
-  if (words && words.length > NOTE_MAX) throw badRequest(`a refinement is at most ${NOTE_MAX} characters; attach a longer text as a file`);
+  if (words && words.length > NOTE_MAX) throw badRequest(tooLong('refinement', words.length, `a refinement is at most ${NOTE_MAX} characters; attach a longer text as a file`));
   const again = await repeat(ctx, p, key);
   if (again) return again;
   const f = await findItem(ctx, p, ref);

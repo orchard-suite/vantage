@@ -5,6 +5,7 @@
  * second time. An item is named by its key (VAN-12) or by its kind and the
  * caller's own key (VAN:forms/1842, encoded in the path).
  */
+import { tooLongError } from '@vantage/model/too-long';
 import { mediaType } from '@vantage/connectors';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
@@ -63,7 +64,7 @@ const PutBody = z.object({ touches: z.record(z.string(), z.enum(MARKS)).optional
 // on is the day the work was done, attested on a report-done move (VAN-3038).
 const MoveBody = z.object({ to: z.string().optional(), note: z.string().optional(), revision: z.string().optional(), on: z.string().max(10).optional(), ask: z.string().optional(), options: z.array(z.string().max(200)).max(20).optional(), accept: z.union([z.literal(true), z.array(z.string().min(1).max(40)).min(1).max(50)]).optional() }).strict();
 // A claim is a hold that runs out; renew keeps one; a watch is a hold that hears about the item and does none of the work.
-const HandOutBody = z.object({ name: z.string().max(80).optional(), words: z.string().max(2000), items: z.array(z.string()).max(50).optional(), query: z.string().max(2000).optional(), by: z.string().optional(), from: z.string().max(200).optional() }).strict();
+const HandOutBody = z.object({ name: z.string().max(80, tooLongError('name', `a hand-out's name is at most 80 characters`)).optional(), words: z.string().max(2000, tooLongError('hand-out', `a hand-out's words are at most 2000 characters`)), items: z.array(z.string()).max(50).optional(), query: z.string().max(2000, tooLongError('query', `a hand-out's query is at most 2000 characters`)).optional(), by: z.string().optional(), from: z.string().max(200).optional() }).strict();
 const HoldBody = z.object({ person: z.string().optional(), claim: z.union([z.literal(true), z.number().int().min(1).max(240)]).optional(), estimate: z.number().int().min(1).max(10080).optional(), renew: z.literal(true).optional(), watch: z.literal(true).optional(), handout: HandOutBody.optional() }).strict();
 const Run = z.object({ summary: z.string(), proof: z.array(z.string()).optional(), handoff: z.string().optional(), seconds: z.number().nonnegative().optional(), cost: z.object({ amount: z.number(), currency: z.string().min(1).max(10), tokens: z.number().int().nonnegative().optional() }).strict().optional() }).strict();
 // Finishing a run is a release that carries the run record, and the move it ends with.

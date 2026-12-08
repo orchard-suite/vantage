@@ -4,6 +4,7 @@
  * run. A second run is refused while the first claim lives, even when both
  * act for the same person; a call from the same run renews it.
  */
+import { tooLong } from '@vantage/model/too-long';
 import { accessibleWorkspaces } from '../authz.ts';
 import { isStale, movedLines, movedUnder, staleCard } from './footing-read.ts';
 import { orphanHint } from './facts.ts';
@@ -15,7 +16,7 @@ import { classOf } from './kinds.ts';
 import { attests, checkMove, membersOf, namedBy, passes } from './gate.ts';
 import { groundOf } from './ground.ts';
 import { gradeOfMove } from './grade.ts';
-import { CLAIM_MINUTES, RUN_TEXT_MAX, type EventData, type ItemState, type RunRecord } from './state.ts';
+import { CLAIM_MINUTES, RUN_TEXT_MAX, RUN_TEXT_RULE, type EventData, type ItemState, type RunRecord } from './state.ts';
 import { findItem, requireWorker } from './access.ts';
 import { requirePerson } from './apps.ts';
 import { clockOf } from '../day.ts';
@@ -111,7 +112,8 @@ export async function finish(ctx: AppContext, p: Principal, ref: string, input: 
   if (again) return again;
   const r = input.run;
   if (!r.summary.trim()) throw badRequest('a run record says what the run did');
-  if (r.summary.length > RUN_TEXT_MAX || (r.handoff?.length ?? 0) > RUN_TEXT_MAX) throw badRequest(`a run summary and a handoff note are at most ${RUN_TEXT_MAX} characters each; in plain words; attach a longer account as a file (guide#writing-for-a-person)`);
+  const long = r.summary.length > RUN_TEXT_MAX ? ['summary', r.summary.length] as const : (r.handoff?.length ?? 0) > RUN_TEXT_MAX ? ['handoff note', r.handoff?.length ?? 0] as const : undefined;
+  if (long) throw badRequest(tooLong(long[0], long[1], RUN_TEXT_RULE));
   if (r.proof.length > 20 || r.proof.some((x) => x.length > 300)) throw badRequest('a run names at most 20 pieces of proof, each a short address or link');
   const f = await findItem(ctx, p, ref);
   const def = f.kind.definition;

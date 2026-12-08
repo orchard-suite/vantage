@@ -5,6 +5,7 @@
  * still ships alone. A run takes it with its first claim; a later one
  * replaces it.
  */
+import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -47,15 +48,15 @@ const KEY = /^[A-Z][A-Z0-9]{1,11}-\d{1,9}$/;
 export async function handoutOf(ctx: AppContext, p: Principal, input: HandOutInput, now = new Date()): Promise<HandOut> {
   const words = input.words.trim();
   if (!words) throw badRequest('a hand-out says in words what the run was handed');
-  if (words.length > HANDOUT_WORDS_MAX) throw badRequest(`a hand-out's words are at most ${HANDOUT_WORDS_MAX} characters; name the items or the query, and keep the brief where it was written`);
+  if (words.length > HANDOUT_WORDS_MAX) throw badRequest(tooLong('hand-out', words.length, `a hand-out's words are at most ${HANDOUT_WORDS_MAX} characters; name the items or the query, and keep the brief where it was written`));
   const name = input.name?.trim();
-  if (name && name.length > HANDOUT_NAME_MAX) throw badRequest(`a hand-out's name is at most ${HANDOUT_NAME_MAX} characters`);
+  if (name && name.length > HANDOUT_NAME_MAX) throw badRequest(tooLong('name', name.length, `a hand-out's name is at most ${HANDOUT_NAME_MAX} characters`));
   const items = [...new Set((input.items ?? []).map((k) => k.trim().toUpperCase()))];
   if (items.length > HANDOUT_ITEMS_MAX) throw badRequest(`a hand-out names at most ${HANDOUT_ITEMS_MAX} items; name a query instead`);
   const bad = items.find((k) => !KEY.test(k));
   if (bad) throw badRequest(`${bad} is not an item key; a hand-out names items as VAN-12`);
   const query = input.query?.trim();
-  if (query && query.length > HANDOUT_WORDS_MAX) throw badRequest(`a hand-out's query is at most ${HANDOUT_WORDS_MAX} characters`);
+  if (query && query.length > HANDOUT_WORDS_MAX) throw badRequest(tooLong('query', query.length, `a hand-out's query is at most ${HANDOUT_WORDS_MAX} characters`));
   const byWho = input.by?.trim();
   let by = p.userId;
   if (byWho && byWho !== 'me') {

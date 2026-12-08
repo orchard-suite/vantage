@@ -8,6 +8,7 @@
  * found. Parsing knows no database; `query-compile.ts` turns the clauses
  * into the hub's one filter.
  */
+import { tooLong } from '@vantage/model/too-long';
 import { badRequest } from '../http.ts';
 
 /** The fields a clause may name, each to one column or link of an item. */
@@ -179,7 +180,7 @@ function alternatives(toks: readonly Token[], at: { i: number }, depth: number, 
 
 /** Reads a query's text, or refuses it with what it may say. */
 export function parseQuery(text: string): ParsedQuery {
-  if (text.length > QUERY_MAX) throw badRequest(`a query is at most ${QUERY_MAX} characters`);
+  if (text.length > QUERY_MAX) throw badRequest(tooLong('query', text.length, `a query is at most ${QUERY_MAX} characters`));
   const toks = tokens(text);
   const a: Answer = { columns: [] };
   const at = { i: 0 };

@@ -6,6 +6,7 @@
  * of what it covers, the agent's person, or an admin revokes one, and it
  * ends at once. Each is one event, in one transaction.
  */
+import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
@@ -115,7 +116,7 @@ export async function grantStanding(ctx: AppContext, p: Principal, input: GrantI
   const ends = endsOf(input.ends);
   const quiet = quietOf(input.quiet);
   const note = (input.note ?? '').trim();
-  if (note.length > GRANT_NOTE_MAX) throw badRequest(`a delegation's note is at most ${GRANT_NOTE_MAX} characters`);
+  if (note.length > GRANT_NOTE_MAX) throw badRequest(tooLong('note', note.length, `a delegation's note is at most ${GRANT_NOTE_MAX} characters`));
   const agent = await agentOf(ctx.db, p, input.agent.trim());
   return ctx.db.transaction(async (tx) => {
     await tx.query("select pg_advisory_xact_lock(hashtext('vantage.delegations.' || $1))", [p.orgId]);

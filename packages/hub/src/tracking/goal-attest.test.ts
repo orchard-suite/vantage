@@ -9,6 +9,7 @@ import { measure } from './measure.ts';
 import { attest } from './attest.ts';
 import { goalsView } from './goals-view.ts';
 import type { Principal } from '../auth/principal.ts';
+import { NOTE_MAX } from './state.ts';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
@@ -32,6 +33,8 @@ describe('attesting a goal', () => {
     const a = ada.principal;
     await put(t.ctx, a, { kind: 'DEPT', title: 'Sign vendors', owner: 'me', labels: { year: 2027, baseline: 0, target: 100 } }, 'g1');
     await measure(t.ctx, a, 'DEPT-1', { value: 65, note: 'Sixty-five signed in the record.' }, 'm1');
+    expect((await refusal(measure(t.ctx, a, 'DEPT-1', { value: 66, note: 'w'.repeat(NOTE_MAX + 1) }, 'm0'))).message).toStartWith(`this note is ${NOTE_MAX + 1} characters; a measure's note`);
+    expect((await refusal(attest(t.ctx, a, 'DEPT-1', { points: 5, note: 'w'.repeat(NOTE_MAX + 2) }, 'a0'))).message).toStartWith(`this note is ${NOTE_MAX + 2} characters; an attestation's note`);
     expect((await attest(t.ctx, a, 'DEPT-1', { points: 15, note: 'The two vendors closed by phone in March.' }, 'a1')).line).toBe('DEPT-1 attested +15 points for: The two vendors closed by phone in March.; 15 points attested in all');
     let g = await goal(t, a, 'DEPT-1');
     expect([g.attributed, g.attested, g.progress, g.basis]).toEqual([0.65, 0.15, 0.8, 'measure']);

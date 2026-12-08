@@ -5,6 +5,7 @@
  * and its `reads` names a counted fact in the form a measure reads
  * (VAN-3085).
  */
+import { tooLong } from '@vantage/model/too-long';
 import { badRequest } from '../http.ts';
 import { isGoal, parseReads } from './goal.ts';
 import type { KindDef } from './kinds.ts';
@@ -36,7 +37,10 @@ export function checkLabels(def: KindDef, labels: Readonly<Record<string, unknow
         out[name] = value;
         break;
       case 'text':
-        if (typeof value !== 'string' || value.length > LABEL_TEXT_MAX) throw badRequest(`label ${name} is text of at most ${LABEL_TEXT_MAX} characters; a nested value or a document is never a label`);
+        if (typeof value !== 'string' || value.length > LABEL_TEXT_MAX) {
+          const rule = `label ${name} is text of at most ${LABEL_TEXT_MAX} characters; a nested value or a document is never a label`;
+          throw badRequest(typeof value === 'string' ? tooLong('label', value.length, rule) : rule);
+        }
         out[name] = value;
         break;
     }

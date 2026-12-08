@@ -6,6 +6,7 @@
  * who owns it, wherever they run (VAN-6002), and each person it names is
  * told through Dispatch.
  */
+import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import { isAgent, runOf, type Principal } from '../auth/principal.ts';
 import { randomId } from '../crypto.ts';
@@ -49,7 +50,7 @@ export async function leaseAct(ctx: AppContext, p: Principal, act: LeaseAct): Pr
 async function noteOn(ctx: AppContext, p: Principal, t: Thing, text: string, asking: boolean): Promise<string> {
   const said = text.trim();
   if (!said) throw badRequest('a note says something');
-  if (said.length > NOTE_MAX) throw badRequest(`a note is at most ${NOTE_MAX} characters`);
+  if (said.length > NOTE_MAX) throw badRequest(tooLong('note', said.length, `a note is at most ${NOTE_MAX} characters`));
   if (t.item) return (asking ? await itemAsk(ctx, p, t.item, said, randomId()) : await itemNote(ctx, p, t.item, said, randomId())).line;
   const lease = (await leasesOn(ctx.db, p.orgId, [t.key])).get(t.key);
   const theirs = lease && lease.run !== runOf(p) ? lease : undefined;

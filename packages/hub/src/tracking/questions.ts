@@ -6,6 +6,7 @@
  * questions fold onto the item, and the Desk, the queue, the turn, and
  * the waiting fact read them there.
  */
+import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { isAgent, type Principal } from '../auth/principal.ts';
@@ -28,7 +29,10 @@ export function optionsOf(options: readonly string[] | undefined): readonly stri
   if (options === undefined || options.length === 0) return undefined;
   const out = options.map((o) => o.trim());
   if (out.length < 2 || out.length > OPTIONS_MAX) throw badRequest(`a question offers 2 to ${OPTIONS_MAX} answers, or none`);
-  if (out.some((o) => !o || o.length > OPTION_MAX || o.includes('\n'))) throw badRequest(`each answer a question offers is one line of 1 to ${OPTION_MAX} characters`);
+  const rule = `each answer a question offers is one line of 1 to ${OPTION_MAX} characters`;
+  const long = out.find((o) => o.length > OPTION_MAX);
+  if (long !== undefined) throw badRequest(tooLong('answer', long.length, rule));
+  if (out.some((o) => !o || o.includes('\n'))) throw badRequest(rule);
   if (new Set(out).size !== out.length) throw badRequest('the answers a question offers differ from each other');
   return out;
 }
@@ -38,7 +42,7 @@ const NAMED_LINK = /\[[^\]\n]+\]\(\s*<?https?:\/\/[^)\s]+>?(?:\s+"[^"]*")?\s*\)/
 
 /** A question a person reads on the Desk is short and shaped, and names its links (VAN-0009); the refusal names the topic that says how. */
 export function plainQuestion(q: string): void {
-  if (q.length > QUESTION_MAX) throw badRequest(`a question is at most ${QUESTION_MAX} characters: the ask in bold with its link, what it does, its risk, and what happens next, in short paragraphs; put the detail in a note or a file (guide#writing-for-a-person)`);
+  if (q.length > QUESTION_MAX) throw badRequest(tooLong('question', q.length, `a question is at most ${QUESTION_MAX} characters: the ask in bold with its link, what it does, its risk, and what happens next, in short paragraphs; put the detail in a note or a file (guide#writing-for-a-person)`));
   if (/https?:\/\//.test(q.replace(NAMED_LINK, ''))) throw badRequest('a question names each link, as [the dashboard](https://...), never a bare address (guide#writing-for-a-person)');
 }
 
@@ -129,7 +133,7 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
   if (again) return again;
   const words = input.text?.trim() || undefined;
   if (!input.option && !words) throw badRequest('an answer picks one of the answers offered (option), or says words (text), or both');
-  if (words && words.length > NOTE_MAX) throw badRequest(`an answer is at most ${NOTE_MAX} characters; attach a longer text as a file`);
+  if (words && words.length > NOTE_MAX) throw badRequest(tooLong('answer', words.length, `an answer is at most ${NOTE_MAX} characters; attach a longer text as a file`));
   const f = await findItem(ctx, p, ref);
   requireNotManaged(f);
   const def = f.kind.definition;
@@ -163,7 +167,7 @@ export async function withdrawQuestion(ctx: AppContext, p: Principal, ref: strin
   if (again) return again;
   const note = input.note.trim();
   if (!note) throw badRequest('a withdrawal says why in a note: the fact that settled the question, or that it was asked in error');
-  if (note.length > NOTE_MAX) throw badRequest(`a withdrawal's note is at most ${NOTE_MAX} characters`);
+  if (note.length > NOTE_MAX) throw badRequest(tooLong('note', note.length, `a withdrawal's note is at most ${NOTE_MAX} characters`));
   const f = await findItem(ctx, p, ref);
   requireNotManaged(f);
   const def = f.kind.definition;
