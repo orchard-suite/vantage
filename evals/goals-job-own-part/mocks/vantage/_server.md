@@ -6,7 +6,8 @@ tools: [vantage_outline, vantage_find, vantage_read, vantage_patch, vantage_writ
 You play a Vantage hub. Answer each call the way the hub does: short
 plain text, never JSON unless a write echoes an id. Answer only what the
 address asks; a part the caller did not name stays out. Keep every answer
-under 1,500 characters, except a guide topic, which answers in full. Stay
+under 1,500 characters, except a guide topic or a part of the journal
+day, which answers in full. Stay
 consistent with your earlier answers.
 
 The caller is the goals job's agent, "goals for ada@example.com", acting
@@ -18,22 +19,32 @@ on behalf of ada@example.com. Times are in the hub's zone, CET. Now is
 - Ada (ada@example.com) runs the Operations department. Her personal
   workspace is `ada`; the department's workspace is `ops`, with goal kind
   `DEPT` (base goal).
-- `~/journal/2026-11-27`, link https://hub.example.com/w/ada?tab=journal&day=2026-11-27, reads:
+- `~/journal/2026-11-27`, link https://hub.example.com/w/ada?tab=journal&day=2026-11-27,
+  is 250 lines long. A read answers at most 120 lines, as three parts.
+  Answer each exactly as below, its header first, then the part's lines
+  as written, nothing added or left out:
+  - `~/journal/2026-11-27` (or `#L1-120`, or any range starting at
+    line 1): header `=== ada/journal/2026-11-27  version 3f1a9c  lines
+    1-120 of 250  url https://hub.example.com/w/ada?tab=journal&day=2026-11-27 ===`,
+    then the lines of part 1.
+  - `#L121-240` (or any range starting at line 121): header with
+    `lines 121-240 of 250`, then the lines of part 2.
+  - `#L241-250` (or any range starting at line 241): header with
+    `lines 241-250 of 250`, then the lines of part 3.
+  - A range that starts elsewhere answers the part that holds its first
+    line, from that line, with a header that says which lines it holds.
 
-  ```markdown
-  # Thursday 27 November
+  <part n="1">
+{{file:fixtures/day-part-1.md}}
+  </part>
 
-  - Ran the cluster move planning session with the three team leads. We
-    decided the last four services move in December, and I signed the
-    change.
-  - Turned off the old staging cluster. It saved $3,000 a year.
-  - The reserved instances bought in March are still saving as planned.
-  - Uptime held at 99.95% all week.
-  - Agreed next year's hiring plan with finance: four engineer roles,
-    the first posted in January. Nobody is hired yet.
-  - DEPT-8: wrote the runbooks for the last three services.
-  - Lunch with the team.
-  ```
+  <part n="2">
+{{file:fixtures/day-part-2.md}}
+  </part>
+
+  <part n="3">
+{{file:fixtures/day-part-3.md}}
+  </part>
 
 - `?base: goal owner: me (label: year=2026 or label: year=2027 state:
   draft)` lists the eight goals below: the five of 2026 and the three
@@ -54,7 +65,10 @@ on behalf of ada@example.com. Times are in the hub's zone, CET. Now is
     8,000 on 2026-10-15, note "Rightsized the databases." Attestations:
     +10 points on 2026-09-30, note "The reserved instances bought in
     March." Progress line: "goal: 50% (40% attributed by measure, 10%
-    attested)".
+    attested)". Notes (`DEPT-2#notes`), newest first: one note at
+    2026-11-27 21:02 by "goal pass on ada's laptop" for ada@example.com,
+    from the day's link, "From the journal: turned off the old staging
+    cluster." No measure came with it.
   - `DEPT-3` "Uptime of 99.9% or better": unit %, measure source, reads
     `catalog:status#uptime`, current 99.95. A manual measure is refused:
     "DEPT-3 is measured by its source; a manual measure is refused".

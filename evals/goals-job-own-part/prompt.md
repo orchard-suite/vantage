@@ -1,5 +1,5 @@
 ---
-max_turns: 16
+max_turns: 24
 allowed_tools: [Read, Glob, Grep, Skill]
 tags: [job]
 ---
