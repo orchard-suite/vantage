@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.60.0](https://github.com/orchard-suite/vantage/compare/v5.59.2...v5.60.0) (2026-12-08)
+
+### Features
+
+* **vantage:** roadmap health shows as insights ([f77c9d4](https://github.com/orchard-suite/vantage/commit/f77c9d48618a8d966e672178ad4e635e06cc7783))
+* **vantage:** a sweep folds the registry by page ([ddd9979](https://github.com/orchard-suite/vantage/commit/ddd9979005e8730d3b485cb73318a124914ae7f5))
+
+### Bug Fixes
+
+* **vantage:** program evals share one true world ([429d428](https://github.com/orchard-suite/vantage/commit/429d428d92f73f9558e372712afcf1c5c4561cb6))
+
 ## [5.59.2](https://github.com/orchard-suite/vantage/compare/v5.59.1...v5.59.2) (2026-12-08)
 
 ### Bug Fixes
