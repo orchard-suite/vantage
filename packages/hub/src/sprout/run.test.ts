@@ -3,6 +3,7 @@ import type { PermissionResult } from '@anthropic-ai/claude-agent-sdk';
 import { keepAct } from './acts.ts';
 import { keepAttachment } from './attachments.ts';
 import { ended, kinds, rig, type Rig } from './run-rig.ts';
+import { serializeQuote } from './quotes.ts';
 import { enqueue, ownConversation } from './store.ts';
 import { answer, blockStart, done, failed, suggestion, messageStart, TEST_SESSION, textDelta, thinkingDelta, toolCall, toolResult, until } from './testing.ts';
 
@@ -63,6 +64,21 @@ describe('a conversation running a turn', () => {
     expect(es.find((e) => e.kind === 'titled')).toMatchObject({ title: 'shop.png' });
     const content = r.claude.messages[0]!.message.content;
     expect(Array.isArray(content) ? content.map((b) => b.type) : content).toEqual(['image']);
+    await r.run.close();
+    await r.ctx.db.close();
+  });
+
+  test("a quote of an answer reaches Claude Code as reference material bound to its comment, and the conversation is named by its words", async () => {
+    const r = await rig([async ({ say }) => say(done(0.01))]);
+    const quote = serializeQuote({ version: 1, conversationId: r.row.id, messageId: 'turn-1', text: 'Ship it on Friday.', start: 0, end: 18, prefix: '', suffix: '', comment: 'Why Friday?' });
+    await enqueue(r.ctx.db, r.row.id, `About ${quote}`);
+    await r.run.pump();
+    const es = await r.until(ended(1));
+    expect(es.find((e) => e.kind === 'sent')).toMatchObject({ text: `About ${quote}` });
+    expect(es.find((e) => e.kind === 'titled')).toMatchObject({ title: 'About Ship it on Friday. Comment: Why Friday?' });
+    expect(r.claude.received[0]).toContain('About [assistant-quote-1]');
+    expect(r.claude.received[0]).toContain('"comment": "Why Friday?"');
+    expect(r.claude.received[0]).not.toContain('sprout-quote://');
     await r.run.close();
     await r.ctx.db.close();
   });

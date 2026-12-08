@@ -31,6 +31,8 @@ import { ThreadSyncStatus } from '../timeline/status-line.tsx';
 import { Button } from '../ui/button.tsx';
 import { AlertDialog, AlertDialogClose, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogPopup, AlertDialogTitle } from '../ui/dialog.tsx';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '../ui/small.tsx';
+import type { Quote } from '../../../../hub/src/sprout/quotes.ts';
+import type { QuoteSourceAnchor } from '../quote/text-selection.ts';
 import { toastManager } from '../ui/toast.tsx';
 import { ChatComposer, type ChatComposerHandle } from '../composer/chat-composer.tsx';
 import { composerDrafts, type DraftStore } from '../composer/draft-store.ts';
@@ -146,6 +148,12 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   const timeline = useRef<MessagesTimelineHandle>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const box = useRef<ChatComposerHandle>(null);
+  // Cite puts the selected words in the message box; a box that cannot take them says why.
+  const citeQuote = useStableCallback((quote: Quote, anchor: QuoteSourceAnchor): boolean => {
+    const cited = box.current?.citeQuote(quote, anchor) ?? false;
+    if (!cited) toastManager.add({ type: 'warning', title: 'The message box is not ready', description: 'Answer the question first, or try again once Sprout is set up.' });
+    return cited;
+  });
   useRedirectToComposer(box, true);
   useComposerShortcuts(box, true);
   const queueControl = useRef<QueuedRunsControlHandle>(null);
@@ -424,6 +432,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
               onShowScrollToEndChange={setShowScrollToEnd}
               onAct={act}
               onSecret={onSecret}
+              onCite={citeQuote}
               footer={
                 <QueuedRunsControl
                   ref={queueControl}

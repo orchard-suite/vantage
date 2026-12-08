@@ -1,5 +1,6 @@
-// upstream: t3code apps/web/src/composer-logic.test.ts@5860bfcc94085d5f1496f85ad251960f8606aa6e
+// upstream: t3code apps/web/src/composer-logic.test.ts@81067ae2c3be73c6986eb40c315527df1d700d67
 import { describe, expect, test } from 'bun:test';
+import { serializeQuote } from '../../../../hub/src/sprout/quotes.ts';
 import { clampCollapsedComposerCursor, collapseExpandedComposerCursor, composerStateAtPromptEnd, detectComposerTrigger, expandCollapsedComposerCursor, extendReplacementRangeForTrailingSpace, pastedMentionQueryLength, replaceTextRange } from './composer-logic.ts';
 
 describe('detectComposerTrigger', () => {
@@ -51,6 +52,30 @@ describe('cursor offsets', () => {
     const text = `${prefix}@SW-12 ,雪 @"shop/Sale prices" !`;
     const collapsedLength = `${prefix}□ ,雪 □ !`.length;
     expect(expandCollapsedComposerCursor(text, prefix.length + 1)).toBe(prefix.length + '@SW-12'.length);
+    for (let cursor = 0; cursor <= collapsedLength; cursor += 1) {
+      expect(collapseExpandedComposerCursor(text, expandCollapsedComposerCursor(text, cursor))).toBe(cursor);
+    }
+    expect(clampCollapsedComposerCursor(text, Number.POSITIVE_INFINITY)).toBe(collapsedLength);
+  });
+
+  test('roundtrips every collapsed offset across quotes, mentions, and Unicode', () => {
+    const quote = serializeQuote({ version: 1, conversationId: 'c-1', messageId: 't1:0', text: 'Ship it', start: 0, end: 7, prefix: '', suffix: '' });
+    const prefix = '👋(';
+    const between = '),雪';
+    const after = ' @SW-12 ';
+    const text = `${prefix}${quote}${between}${quote}${after}!`;
+    const collapsedLength = `${prefix}□${between}□ □ !`.length;
+    const boundaries = [
+      [prefix.length, prefix.length],
+      [prefix.length + 1, prefix.length + quote.length],
+      [prefix.length + 1 + between.length, prefix.length + quote.length + between.length],
+      [prefix.length + 2 + between.length, prefix.length + quote.length * 2 + between.length],
+      [collapsedLength, text.length],
+    ] as const;
+    for (const [collapsed, expanded] of boundaries) {
+      expect(expandCollapsedComposerCursor(text, collapsed)).toBe(expanded);
+      expect(collapseExpandedComposerCursor(text, expanded)).toBe(collapsed);
+    }
     for (let cursor = 0; cursor <= collapsedLength; cursor += 1) {
       expect(collapseExpandedComposerCursor(text, expandCollapsedComposerCursor(text, cursor))).toBe(cursor);
     }

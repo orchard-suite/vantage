@@ -8,7 +8,11 @@
  * the end, frames a turn they just sent near the top, and opens a
  * conversation where they left it, with what they had opened.
  */
-import { memo, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { memo, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import type { Quote } from '../../../../hub/src/sprout/quotes.ts';
+import { useQuoteRequest } from '../quote/quote-link.ts';
+import { QuoteSelectionToolbar } from '../quote/selection-toolbar.tsx';
+import type { QuoteSourceAnchor } from '../quote/text-selection.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import type { Conversation } from '../state/conversation.ts';
 import type { PendingSend } from '../thread/chat-view.logic.ts';
@@ -27,6 +31,7 @@ import { deriveThreadNow } from './status-line.logic.ts';
 import { ThreadNow } from './status-line.tsx';
 import { readTimelinePosition } from './timeline-scroll-anchoring.ts';
 import { TurnFoldRow } from './turn-fold-row.tsx';
+import { useQuoteReveal } from './use-quote-reveal.ts';
 import { timelineRun, TIMELINE_END_PADDING, useTimelineFollow, type TimelineDisclosures, type TimelineFollower } from './use-timeline-follow.ts';
 import { UserMessageRow } from './user-message-row.tsx';
 import { TimelineMinimap } from './minimap.tsx';
@@ -59,6 +64,8 @@ export interface MessagesTimelineProps {
   readonly onAct?: OnAct | undefined;
   /** Saves or declines the secret Sprout waits on, from its private card. */
   readonly onSecret?: OnSecret | undefined;
+  /** Puts a passage of an answer in the message box as a quote; false when the box cannot take it. */
+  readonly onCite?: ((quote: Quote, sourceAnchor: QuoteSourceAnchor) => boolean) | undefined;
   /** What follows the rows at the conversation's end: the messages that wait in the queue. */
   readonly footer?: ReactNode;
 }
@@ -97,10 +104,10 @@ function spacing(row: TimelineRow): string {
   return 'pb-4';
 }
 
-function content(row: TimelineRow, onToggleTurnFold: (turn: string) => void): ReactNode {
+function content(row: TimelineRow, onToggleTurnFold: (turn: string) => void, conversationId: string | null): ReactNode {
   switch (row.kind) {
     case 'message':
-      return row.role === 'user' ? <UserMessageRow row={row} /> : <AssistantMessageRow row={row} />;
+      return row.role === 'user' ? <UserMessageRow row={row} /> : <AssistantMessageRow row={row} conversationId={conversationId} />;
     case 'work':
       return (
         <WorkLogBlock layout={row.isExpandedToolGroup ? 'group-content' : 'standalone'}>
@@ -144,16 +151,16 @@ function content(row: TimelineRow, onToggleTurnFold: (turn: string) => void): Re
   }
 }
 
-const TimelineRowShell = memo(function TimelineRowShell({ row, onToggleTurnFold }: { readonly row: TimelineRow; readonly onToggleTurnFold: (turn: string) => void }) {
+const TimelineRowShell = memo(function TimelineRowShell({ row, onToggleTurnFold, conversationId }: { readonly row: TimelineRow; readonly onToggleTurnFold: (turn: string) => void; readonly conversationId: string | null }) {
   const message = row.kind === 'message';
   return (
     <div className={cn(spacing(row), message && row.role === 'assistant' && 'group/assistant')} data-timeline-row-id={row.id} data-timeline-row-kind={row.kind} data-message-id={message ? row.id : undefined} data-message-role={message ? row.role : undefined}>
-      {content(row, onToggleTurnFold)}
+      {content(row, onToggleTurnFold, conversationId)}
     </div>
   );
 });
 
-export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct, onSecret, footer }: MessagesTimelineProps) {
+export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct, onSecret, onCite, footer }: MessagesTimelineProps) {
   const [openedBefore, setOpened] = useState<Opened>(() => openedIn(conversationId));
   let opened = openedBefore;
   if (opened.conversation !== conversationId) {
@@ -194,11 +201,16 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
   const forwardMinimapWheel = useStableCallback((event: WheelEvent): void => {
     if (scroller.current) forwardWheelToTimeline(event, scroller.current);
   });
+  // A quote's link opens the turn its answer folds in, then shows the quoted words.
+  const openTurn = useStableCallback((turn: string): void => reopen((was) => (was.turns.has(turn) ? was : { turns: toggled(was.turns, turn), groups: was.groups })));
+  useQuoteReveal({ request: useQuoteRequest(), conversationId, conversation, loading, scroller, openTurn, releaseFollow: follower.releaseFollow });
+  const [viewport, setViewport] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => setViewport(scroller.current), [scroller]);
   const workLog = useMemo<WorkLogView>(() => ({ state: workGroupState, onToggleWorkGroup: toggleWorkGroup }), [workGroupState, toggleWorkGroup]);
 
   return (
     <>
-      <div ref={scroller} className="absolute inset-0 overflow-y-auto overscroll-contain" data-chat-timeline="true">
+      <div ref={scroller} className="absolute inset-0 overflow-y-auto overscroll-contain" data-chat-timeline="true" data-assistant-citation-viewport="true">
         <SharedTooltipProvider>
           <div className="chat-lane">
             <div ref={column} className="mx-auto flex min-h-full w-full max-w-(--chat-content-max-width) flex-col pt-6 font-sans text-m leading-relaxed" style={{ paddingBottom: endInset + TIMELINE_END_PADDING }} role="region" aria-label="Conversation">
@@ -207,7 +219,7 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
                 <SecretAskCtx value={onSecret ?? null}>
                   <WorkLogCtx value={workLog}>
                     {rows.map((row) => (
-                      <TimelineRowShell key={row.id} row={row} onToggleTurnFold={toggleTurnFold} />
+                      <TimelineRowShell key={row.id} row={row} onToggleTurnFold={toggleTurnFold} conversationId={conversationId} />
                     ))}
                   </WorkLogCtx>
                 </SecretAskCtx>
@@ -219,6 +231,7 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
           </div>
         </SharedTooltipProvider>
       </div>
+      <QuoteSelectionToolbar viewport={viewport} onCite={onCite} />
       <SharedTooltipProvider>
         <TimelineMinimap {...minimap} onWheel={forwardMinimapWheel} onSelect={(item) => follower.jumpToRow(item.id, TIMELINE_MINIMAP_TARGET_OFFSET)} />
       </SharedTooltipProvider>

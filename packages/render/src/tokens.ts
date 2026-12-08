@@ -168,6 +168,8 @@ export const BRAND = {
 export const EASE = 'cubic-bezier(.2,.7,.2,1)';
 /** How long the camera glides to a new frame, in milliseconds. */
 export const GLIDE_MS = 450;
+/** How a quote's source shows when its link is followed, in milliseconds: two pulses, a hold, and a fade, once. */
+export const QUOTE_PULSE = { pulseMs: 650, holdMs: 1575, fadeMs: 450, peak: 0.45 } as const;
 
 const MARK = BRAND.mark;
 

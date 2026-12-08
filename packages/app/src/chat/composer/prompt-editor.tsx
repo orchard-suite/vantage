@@ -28,6 +28,9 @@ import { RICH_TEXT_EXTENSIONS } from './editor/extensions.ts';
 import { isInCode } from './editor/input-rules.ts';
 import { handleComposerKeyDown, handleComposerTextInput } from './editor/keys.ts';
 import { dropClipboardText, insertClipboardText, readPastedComposerClipboard } from './editor/paste.ts';
+import { QUOTE_NODE, QuoteCommentContext, type OpenQuoteComment, type QuoteCommentActions } from './editor/quote-node.tsx';
+import { serializeQuote, type Quote } from '../../../../hub/src/sprout/quotes.ts';
+import type { QuoteSourceAnchor } from '../quote/text-selection.ts';
 
 export interface PromptEditorSnapshot {
   readonly value: string;
@@ -57,6 +60,8 @@ export interface PromptEditorHandle {
   pasteAtEnd(clipboardData: DataTransfer): boolean;
   /** Inserts Markdown at the end of the draft as a paste of it would, so a mention lands as a chip; false when the box is read-only. */
   insertMarkdownAtEnd(text: string): boolean;
+  /** Cites a passage of an answer at the caret, as a chip with its comment editor open; false when the box is read-only. */
+  insertQuote(quote: Quote, sourceAnchor: QuoteSourceAnchor): boolean;
   /** Whether the caret, with nothing selected, sits on the first line (`start`) or the last (`end`). */
   isCaretOnVisualEdge(edge: 'start' | 'end'): boolean;
 }
@@ -90,6 +95,8 @@ export interface PromptEditorProps {
   /** The new chat's box is taller. */
   readonly roomy: boolean;
   readonly pageKeys?: PageScrollKeys | undefined;
+  /** Sends the message from a quote's comment editor (Command or Ctrl with Enter); false when nothing was sent. */
+  readonly onQuoteSubmitAndSend?: () => boolean;
   /** The menu over the box, while open: the box names it and its highlighted option for a screen reader. */
   readonly listbox?: { readonly id: string; readonly activeOptionId: string | null } | null;
 }
@@ -131,10 +138,17 @@ function PromptEditorInner(props: PromptEditorProps & { readonly cursor: number;
   const [isEmpty, setIsEmpty] = useState(value.length === 0);
   const draftKey = props.answeringQuestion ? questionAnswerKey(props.draftKey) : props.draftKey;
   const [renderedDraftKey, setRenderedDraftKey] = useState(draftKey);
+  const [openQuote, setOpenQuote] = useState<OpenQuoteComment | null>(null);
   if (renderedDraftKey !== draftKey) {
     setRenderedDraftKey(draftKey);
+    setOpenQuote(null);
     setIsEmpty(value.length === 0);
   }
+  const quoteActions: QuoteCommentActions = {
+    openComment: openQuote,
+    onOpenChange: (key, open) => setOpenQuote((current) => (open ? (current?.key === key ? current : { key }) : current?.key === key ? null : current)),
+    onSubmitAndSend: () => props.onQuoteSubmitAndSend?.() ?? false,
+  };
   const appliedDraftKeyRef = useRef(draftKey);
   const draftSetAsideRef = useRef<{ key: string; state: EditorState } | null>(null);
 
@@ -344,6 +358,21 @@ function PromptEditorInner(props: PromptEditorProps & { readonly cursor: number;
       view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
       return insertClipboardText(view, { text });
     },
+    insertQuote: (quote, sourceAnchor) => {
+      if (!editor?.isEditable) return false;
+      const { state } = editor;
+      const { from, to } = state.selection;
+      const before = state.doc.textBetween(Math.max(0, from - 1), from, '\n', '\ufffc');
+      const after = state.doc.textBetween(to, Math.min(state.doc.content.size, to + 1), '\n', '\ufffc');
+      const $from = state.doc.resolve(from);
+      const spaces = { before: $from.parentOffset > 0 && !/\s/.test(before), after: !/^\s/.test(after) || after === '' };
+      const key = crypto.randomUUID();
+      const chip = { type: QUOTE_NODE, attrs: { quote, source: serializeQuote(quote), citeKey: key } };
+      const content = [...(spaces.before ? [{ type: 'text', text: ' ' }] : []), chip, ...(spaces.after ? [{ type: 'text', text: ' ' }] : [])];
+      if (!editor.chain().focus().insertContentAt({ from, to }, content).run()) return false;
+      setOpenQuote({ key, sourceAnchor, removeOnCancel: spaces });
+      return true;
+    },
     isCaretOnVisualEdge: (edge) => {
       const snapshot = readSnapshot();
       if (snapshot.value.length === 0) return true;
@@ -395,12 +424,14 @@ function PromptEditorInner(props: PromptEditorProps & { readonly cursor: number;
 
   return (
     <div className="relative grid grid-cols-[minmax(0,1fr)]">
+      <QuoteCommentContext value={quoteActions}>
       <EditorContent editor={editor} className="col-start-1 row-start-1" onKeyDown={pageKeyDown} onKeyUp={(event) => pageKeys?.onKeyUp(event.key)}
         onFocus={onFocus}
         onBlur={() => {
           pageKeys?.onRelease();
           onBlur?.();
         }} onCopyCapture={(event) => copyOrCut(event, false)} onCutCapture={(event) => copyOrCut(event, true)} />
+      </QuoteCommentContext>
       {isEmpty && placeholder ? (
         <div dir="auto" aria-hidden="true" className="pointer-events-none col-start-1 row-start-1 px-2 py-1.5 text-start font-sans text-m leading-relaxed text-faint max-sm:text-xl">
           {placeholder}

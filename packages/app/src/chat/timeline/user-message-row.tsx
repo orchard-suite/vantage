@@ -4,9 +4,12 @@
  * show under it while the pointer or the focus is on it, and always on a
  * touch screen. A long message folds to a few lines. A message that waits
  * for the turn before it, or is still on its way to the hub, says so. The
- * files sent with it show above its words.
+ * files sent with it show above its words. A quote of an answer shows as
+ * a card that leads back to it, with its comment under it.
  */
-import { memo, useState } from 'react';
+import { memo, useState, type ReactNode } from 'react';
+import { collectQuotes } from '../../../../hub/src/sprout/quotes.ts';
+import { QuoteEmbed } from '../quote/quote-chip.tsx';
 import { AttachmentTiles } from '../composer/attachment-strip.tsx';
 import { Button } from '../ui/button.tsx';
 import { cn } from '../ui/cn.ts';
@@ -19,6 +22,24 @@ const ACTIONS_REVEAL = 'items-center text-s tabular-nums opacity-0 transition-op
 
 const DELIVERY_NOTE: Readonly<Record<Delivery, string | null>> = { sent: null, sending: 'Sending' };
 
+/** The words with each quote as its card; the space that only set a quote apart from the words goes. */
+function withQuotes(text: string): ReactNode {
+  const quotes = collectQuotes(text);
+  if (quotes.length === 0) return text;
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  for (const match of quotes) {
+    const before = text.slice(cursor, match.start).replace(cursor === 0 ? /\s+$/ : /^[ \t]*\n?|\s+$/g, '');
+    if (before) parts.push(before);
+    const rest = text.slice(match.end);
+    parts.push(<QuoteEmbed key={match.start} quote={match.quote} leading={text.slice(0, match.start).trim() === ''} trailing={rest.trim() === ''} />);
+    cursor = match.end;
+  }
+  const after = text.slice(cursor).replace(/^[ \t]*\n?/, '');
+  if (after.trim()) parts.push(after);
+  return parts;
+}
+
 /** The words as the person typed them, never as markup. A message twice the fold's height shows its first lines. */
 const MessageBody = memo(function MessageBody({ text }: { readonly text: string }) {
   const [expanded, setExpanded] = useState(false);
@@ -30,7 +51,7 @@ const MessageBody = memo(function MessageBody({ text }: { readonly text: string 
       {hasBody ? (
         <div className={cn('relative', collapsed && 'max-h-44 overflow-hidden mask-b-from-[calc(100%-1.75rem)]')} data-user-message-body="true" data-user-message-collapsed={collapsed ? 'true' : 'false'} data-user-message-collapsible={tallEnough ? 'true' : 'false'}>
           <div ref={ref} className="whitespace-pre-wrap break-words">
-            {text}
+            {withQuotes(text)}
           </div>
         </div>
       ) : null}

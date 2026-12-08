@@ -28,7 +28,7 @@ export interface RichDocMap {
 
 export function readAtomSource(node: ProseMirrorNode): string {
   const source: unknown = node.attrs['source'];
-  return node.type.name === 'composer-mention' && typeof source === 'string' ? source : '';
+  return (node.type.name === 'composer-mention' || node.type.name === 'composer-citation') && typeof source === 'string' ? source : '';
 }
 
 export interface RichAccumulator {

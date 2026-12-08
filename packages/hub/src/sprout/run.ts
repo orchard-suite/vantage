@@ -16,6 +16,7 @@ import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { actsWaiting, untoldActs } from './acts.ts';
 import { aboutText, untoldAbout } from './about.ts';
+import { expandQuotesForModel, quotesToPlainText } from './quotes.ts';
 import type { Answer, Ask, ConversationMode, Effort, EventBody, Tokens, TurnOutcome } from './contract.ts';
 import { pricesOf } from '../revise/prices.ts';
 import { Inbox, userMessage } from './inbox.ts';
@@ -171,7 +172,7 @@ export class ConversationRun {
         head.push({ kind: 'sent', id: next.id, text: next.text, ...(next.page ? { page: next.page } : {}), ...(next.fresh ? { fresh: true as const } : {}), ...(next.resumes !== null ? { resumes: next.resumes } : {}), ...(next.attachments.length ? { attachments: next.attachments } : {}) });
         if (!this.titled) {
           this.titled = true;
-          head.push({ kind: 'titled', title: titleFrom(next.text || next.attachments.map((a) => a.name).join(', ')) });
+          head.push({ kind: 'titled', title: titleFrom(quotesToPlainText(next.text) || next.attachments.map((a) => a.name).join(', ')) });
         }
         head.push({ kind: 'turn.started', turn, model: this.model || this.ran });
       } else if (!next.handed) {
@@ -217,9 +218,10 @@ export class ConversationRun {
         await this.letGo();
         return true;
       }
-      // How the acts that waited ended goes to Sprout with the person's own words, once.
+      // How the acts that waited ended goes to Sprout with the person's own words, once; a quote of an answer goes as reference material bound to its comment.
       const told = await untoldActs(ctx.db, this.id);
-      const text = moved ? resumeText(next.text, next.handed, moved) : cut ? resumeText(next.text, false, cut) : next.text;
+      const words = expandQuotesForModel(next.text);
+      const text = moved ? resumeText(words, next.handed, moved) : cut ? resumeText(words, false, cut) : words;
       const said = [about ? aboutText(about) : '', told ?? '', text].filter((x) => x).join('\n\n');
       // A turn handed over goes on in Sprout's own memory of it, files and all; any other message says where it was written from.
       const handed = moved !== undefined && next.handed;

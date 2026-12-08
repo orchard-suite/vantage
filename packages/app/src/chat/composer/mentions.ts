@@ -1,14 +1,20 @@
-// upstream: t3code apps/web/src/composer-editor-mentions.ts@5860bfcc94085d5f1496f85ad251960f8606aa6e
+// upstream: t3code apps/web/src/composer-editor-mentions.ts@81067ae2c3be73c6986eb40c315527df1d700d67
 /**
- * The message box's text, split into plain text and mentions. A mention
- * names a hub thing by its address (an item key, a record's citation, a
- * workspace and document), written `@ADDRESS`, or `@"an address"` when
- * it holds a space, and becomes a chip once whitespace follows it, as
- * T3's `@path` does. Sprout has no files, skills, or second models, so
- * T3's file links, `$skill`, and model tokens are not read here.
+ * The message box's text, split into plain text, mentions, and quotes. A
+ * mention names a hub thing by its address (an item key, a record's
+ * citation, a workspace and document), written `@ADDRESS`, or `@"an
+ * address"` when it holds a space, and becomes a chip once whitespace
+ * follows it, as T3's `@path` does. A quote is a `[Sprout quote](...)` link
+ * to a passage of one of Sprout's answers, and is a chip at once. Sprout has
+ * no files, skills, context references, or second models, so T3's file
+ * links, `$skill`, and model tokens are not read here.
  */
+import { collectQuotes, type Quote } from '../../../../hub/src/sprout/quotes.ts';
 
-export type ComposerPromptSegment = { readonly type: 'text'; text: string } | { readonly type: 'mention'; readonly address: string; readonly source: string };
+export type ComposerPromptSegment =
+  | { readonly type: 'text'; text: string }
+  | { readonly type: 'mention'; readonly address: string; readonly source: string }
+  | { readonly type: 'citation'; readonly quote: Quote; readonly source: string };
 
 export interface MentionToken {
   readonly type: 'mention';
@@ -17,6 +23,16 @@ export interface MentionToken {
   readonly start: number;
   readonly end: number;
 }
+
+export interface QuoteToken {
+  readonly type: 'citation';
+  readonly quote: Quote;
+  readonly source: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+export type InlineToken = MentionToken | QuoteToken;
 
 const MENTION_TOKEN_REGEX = /(^|\s)@(?:"((?:\\.|[^"\\])*)"|([^\s@"]+))(?=\s)/g;
 
@@ -36,8 +52,17 @@ function stripTrailingMentionPunctuation(path: string): string {
   return path.slice(0, end);
 }
 
-/** The mentions in the text, in order, each once whitespace confirms it. */
-export function collectComposerPromptInlineTokens(text: string): MentionToken[] {
+/** The mentions in the text, each once whitespace confirms it, and its quotes, in order. */
+export function collectComposerPromptInlineTokens(text: string): InlineToken[] {
+  const mentions = collectMentions(text);
+  const quotes = collectQuotes(text);
+  if (quotes.length === 0) return mentions;
+  // An unfinished @ mention can otherwise consume the start of a link label.
+  const links: QuoteToken[] = quotes.map((match) => ({ type: 'citation', quote: match.quote, source: match.source, start: match.start, end: match.end }));
+  return [...mentions.filter((token) => !links.some((link) => token.start < link.end && token.end > link.start)), ...links].sort((left, right) => left.start - right.start);
+}
+
+function collectMentions(text: string): MentionToken[] {
   const matches: MentionToken[] = [];
   for (const match of text.matchAll(MENTION_TOKEN_REGEX)) {
     const fullMatch = match[0];
@@ -71,7 +96,7 @@ function pushTextSegment(segments: ComposerPromptSegment[], text: string): void 
 /** Whether a selection takes the space that keeps a mention a chip. */
 export function selectionTouchesMentionBoundary(prompt: string, start: number, end: number): boolean {
   if (!prompt || start >= end) return false;
-  return collectComposerPromptInlineTokens(prompt).some((match) => {
+  return collectMentions(prompt).some((match) => {
     const before = match.start - 1;
     const after = match.end;
     if (before >= 0 && /\s/.test(prompt[before] ?? '') && rangeIncludesIndex(start, end, before)) return true;
@@ -86,7 +111,7 @@ export function splitPromptIntoComposerSegments(prompt: string): ComposerPromptS
   for (const match of collectComposerPromptInlineTokens(prompt)) {
     if (match.start < cursor) continue;
     if (match.start > cursor) pushTextSegment(segments, prompt.slice(cursor, match.start));
-    segments.push({ type: 'mention', address: match.value, source: match.source });
+    segments.push(match.type === 'citation' ? { type: 'citation', quote: match.quote, source: match.source } : { type: 'mention', address: match.value, source: match.source });
     cursor = match.end;
   }
   if (cursor < prompt.length) pushTextSegment(segments, prompt.slice(cursor));
@@ -98,6 +123,6 @@ const TRAILING_TOKEN_DELIMITER = /^[.,!?;:)]*$/;
 
 /** A prompt trimmed of its end gets back the one space that keeps a last mention a chip. */
 export function restoreTrailingTokenSpace(text: string): string {
-  const endsInToken = (value: string) => collectComposerPromptInlineTokens(value).some((token) => TRAILING_TOKEN_DELIMITER.test(text.slice(token.end)));
+  const endsInToken = (value: string) => collectMentions(value).some((token) => TRAILING_TOKEN_DELIMITER.test(text.slice(token.end)));
   return !endsInToken(text) && endsInToken(`${text} `) ? `${text} ` : text;
 }

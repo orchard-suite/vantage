@@ -3,6 +3,7 @@ import { withDom } from '../../testing/dom.ts';
 import { describe, expect, it, test } from 'bun:test';
 import { deriveTimelineMinimapItems, isTimelineMinimapTurnVisible, resolveTimelineMinimapCurrentIndex, resolveTimelineMinimapHitStrip, resolveTimelineMinimapIndexFromPointer, resolveTimelineMinimapMarkCount, resolveTimelineMinimapMarkIndex, resolveTimelineMinimapPreview, visibleRowRange } from './minimap.logic.ts';
 import type { TimelineRow } from './rows.ts';
+import { serializeQuote } from '../../../../hub/src/sprout/quotes.ts';
 
 withDom();
 
@@ -21,6 +22,11 @@ describe('deriveTimelineMinimapItems', () => {
 });
 
 describe('resolveTimelineMinimapPreview', () => {
+  it("previews a quote and a link in the person's message as their text", () => {
+    const quote = serializeQuote({ version: 1, conversationId: 'c-1', messageId: 't1:0', text: 'The cache misses on a cold start.', start: 0, end: 33, prefix: '', suffix: '' });
+    const preview = resolveTimelineMinimapPreview({ id: 'turn-1', rowIndex: 0, userText: `${quote}\nWhere do [the docs](https://example.com/docs) cover this?`, assistantText: null });
+    expect(preview?.userText).toBe('The cache misses on a cold start. Where do the docs cover this?');
+  });
   it('previews a conversation autolink as prose, not its address', () => {
     const preview = resolveTimelineMinimapPreview({ id: 'turn-1', rowIndex: 0, userText: null, assistantText: 'Started <https://hub.example/sprout/c1> and [Fix CI](https://hub.example/sprout/c2).' });
     expect(preview?.assistantText).toBe('Started a conversation and Fix CI.');

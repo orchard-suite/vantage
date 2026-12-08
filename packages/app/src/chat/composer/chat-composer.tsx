@@ -53,6 +53,8 @@ import { draftFiles, shownDraftFiles, useDraftFiles, type AttachmentStore } from
 import { AttachmentTiles } from './attachment-strip.tsx';
 import { useComposerAttachmentIntake } from './use-attachment-intake.ts';
 import { useConversationContext } from './conversation-context.ts';
+import type { Quote } from '../../../../hub/src/sprout/quotes.ts';
+import type { QuoteSourceAnchor } from '../quote/text-selection.ts';
 import { Button } from '../ui/button.tsx';
 
 export interface ChatComposerHandle extends RedirectTarget {
@@ -60,6 +62,8 @@ export interface ChatComposerHandle extends RedirectTarget {
   focusAtEnd(): void;
   /** Opens or presses the control a chord names. */
   openControl(command: ComposerShortcutCommand): void;
+  /** Cites a passage of an answer at the caret, with its comment editor open; false when the box cannot take it. */
+  citeQuote(quote: Quote, sourceAnchor: QuoteSourceAnchor): boolean;
 }
 
 export interface ChatComposerProps {
@@ -127,7 +131,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
   const editor = useRef<PromptEditorHandle>(null);
   const handle = useRef<ChatComposerHandle | null>(null);
   const surface = useRef<HTMLDivElement>(null);
-  const handleOf = (): ChatComposerHandle => ({ focus: () => editor.current?.focus(), focusAtEnd: () => editor.current?.focusAtEnd(), insertTextAtEnd: (text) => editor.current?.insertTextAtEnd(text) ?? false, pasteTextAtEnd: (data) => editor.current?.pasteAtEnd(data) ?? false, openControl: (command) => openControlNow(command) });
+  const handleOf = (): ChatComposerHandle => ({ focus: () => editor.current?.focus(), focusAtEnd: () => editor.current?.focusAtEnd(), insertTextAtEnd: (text) => editor.current?.insertTextAtEnd(text) ?? false, pasteTextAtEnd: (data) => editor.current?.pasteAtEnd(data) ?? false, openControl: (command) => openControlNow(command), citeQuote: (quote, anchor) => citeNow(quote, anchor) });
   useImperativeHandle(ref, handleOf, []);
   useImperativeHandle(handle, handleOf, []);
   const [history, setHistory] = useState<{ readonly key: string; readonly position: ComposerPromptHistoryPosition | null }>({ key: draftKey, position: null });
@@ -227,6 +231,12 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
     flushSync(() => collapse.onFocus());
     openComposerControl(surface.current?.closest('[data-slot="composer-shell"]') ?? surface.current, command);
   });
+  // A folded box has no editor; open it before the quote lands.
+  const citeNow = useStableCallback((quote: Quote, anchor: QuoteSourceAnchor): boolean => {
+    if (answering || !configured) return false;
+    flushSync(() => collapse.onFocus());
+    return editor.current?.insertQuote(quote, anchor) ?? false;
+  });
   // A folded box has no editor; open it before the mention lands.
   const mentionDrop = useComposerMentionDrop((text) => {
     flushSync(() => collapse.onFocus());
@@ -255,23 +265,25 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
     void onAnswer(asked.ask, answer).finally(() => setResponding((r) => (r === asked.ask ? null : r)));
   });
 
-  const submit = useStableCallback((alternate: boolean, event?: { preventDefault: () => void }): void => {
+  // A quote's comment editor sends the words the editor holds: its own save has not drawn yet.
+  const submit = useStableCallback((alternate: boolean, event?: { preventDefault: () => void }, text: string = prompt): boolean => {
     if (answering) {
       event?.preventDefault();
       advanceQuestion();
-      return;
+      return false;
     }
-    if (!configured || !hasSendableContent) return;
+    if (!configured || !(text.trim().length > 0 || attached.length > 0)) return false;
     const now = resolveComposerDispatchMode({ running, alternateModifier: alternate }) === 'now';
-    const result = submitComposerDraft({ prompt, submissionTarget: 'turn', event, onSend: () => onSend(trimMessageText(prompt), now) });
+    const result = submitComposerDraft({ prompt: text, submissionTarget: 'turn', event, onSend: () => onSend(trimMessageText(text), now) });
     if (result.validationMessage) {
       setInvalidKey(draftKey);
-      return;
+      return false;
     }
     setInvalidKey(null);
-    if (!result.didDispatch) return;
+    if (!result.didDispatch) return false;
     guard.onSend();
     setHistory({ key: draftKey, position: null });
+    return true;
   });
 
   const walk = (direction: 'backward' | 'forward'): boolean => {
@@ -438,6 +450,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
               value={answering ? (progress?.customAnswer ?? '') : prompt}
               {...(!answering && caret?.prompt === prompt ? { cursor: caret.cursor } : {})}
               listbox={menu.listbox}
+              onQuoteSubmitAndSend={() => submit(false, undefined, editor.current?.readSnapshot().value ?? prompt)}
               onFocus={() => {
                 guard.onFocus();
                 collapse.onFocus();

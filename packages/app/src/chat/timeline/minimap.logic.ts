@@ -4,6 +4,7 @@
  * each strip sits on the rail, which strips share a mark when the rail is
  * short, which turn the reader is on, and the words its preview shows.
  */
+import { quotesToPlainText } from '../../../../hub/src/sprout/quotes.ts';
 import { markdownPlainText } from '../announce/markdown-plain-text.ts';
 import type { TimelineRow } from './rows.ts';
 
@@ -65,7 +66,7 @@ function minimapPreview(markdown: string | null): string | null {
 
 /** The item as its preview shows it: each side as one line of plain words. */
 export function resolveTimelineMinimapPreview(item: TimelineMinimapItem | null): TimelineMinimapItem | null {
-  return item === null ? null : { ...item, userText: minimapPreview(item.userText), assistantText: minimapPreview(item.assistantText) };
+  return item === null ? null : { ...item, userText: minimapPreview(item.userText === null ? null : quotesToPlainText(item.userText)), assistantText: minimapPreview(item.assistantText) };
 }
 
 export function resolveTimelineMinimapHeightStyle(itemCount: number): string {

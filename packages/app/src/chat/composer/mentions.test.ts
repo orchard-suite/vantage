@@ -1,8 +1,11 @@
-// upstream: t3code apps/web/src/composer-editor-mentions.test.ts@5860bfcc94085d5f1496f85ad251960f8606aa6e
+// upstream: t3code apps/web/src/composer-editor-mentions.test.ts@81067ae2c3be73c6986eb40c315527df1d700d67
 import { describe, expect, test } from 'bun:test';
+import { serializeQuote, type Quote } from '../../../../hub/src/sprout/quotes.ts';
 import { selectionTouchesMentionBoundary, splitPromptIntoComposerSegments, restoreTrailingTokenSpace } from './mentions.ts';
 
-// T3's cases for file links, citations, skills, and models are not ported: Sprout reads none of them.
+const quote: Quote = { version: 1, conversationId: 'c-1', messageId: 't1:0', text: 'Ship it on Friday', start: 0, end: 17, prefix: '', suffix: '.' };
+
+// T3's cases for file links, skills, context references, and models are not ported: Sprout reads none of them.
 describe('splitPromptIntoComposerSegments', () => {
   test('splits mention tokens followed by whitespace into mention segments', () => {
     expect(splitPromptIntoComposerSegments('Inspect @SW-12 please')).toEqual([
@@ -26,6 +29,17 @@ describe('splitPromptIntoComposerSegments', () => {
       { type: 'text', text: 'Read ' },
       { type: 'mention', address: 'SW-12', source: '@SW-12' },
       { type: 'text', text: ', then' },
+    ]);
+  });
+
+  test('parses quotes alongside mentions', () => {
+    const source = serializeQuote(quote);
+    expect(splitPromptIntoComposerSegments(`@SW-12 ${source}\nWhy ${source}`)).toEqual([
+      { type: 'mention', address: 'SW-12', source: '@SW-12' },
+      { type: 'text', text: ' ' },
+      { type: 'citation', quote, source },
+      { type: 'text', text: '\nWhy ' },
+      { type: 'citation', quote, source },
     ]);
   });
 

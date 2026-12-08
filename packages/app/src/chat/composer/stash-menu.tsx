@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Button } from '../ui/button.tsx';
 import { cn } from '../ui/cn.ts';
 import { BookmarkIcon, CloseIcon, RecordIcon } from '../ui/icons.tsx';
+import { quotesToPlainText } from '../../../../hub/src/sprout/quotes.ts';
 import { splitPromptIntoComposerSegments } from './mentions.ts';
 import type { PromptStashEntry } from './stash-store.ts';
 import { markdownProseDirection } from '../markdown/text-direction.ts';
@@ -41,8 +42,8 @@ function suppressHeldKey(key: 'Backspace' | 'Enter', composer: HTMLElement | nul
 
 /** The entry as one line: its mentions by their addresses, cut at a whole letter. */
 export function stashEntrySnippet(entry: PromptStashEntry): string {
-  const plain = splitPromptIntoComposerSegments(entry.prompt)
-    .map((segment) => (segment.type === 'text' ? segment.text : `@${segment.address}`))
+  const plain = splitPromptIntoComposerSegments(quotesToPlainText(entry.prompt))
+    .map((segment) => (segment.type === 'text' ? segment.text : segment.type === 'citation' ? segment.source : `@${segment.address}`))
     .join('')
     .trim()
     .replace(/\s+/g, ' ');

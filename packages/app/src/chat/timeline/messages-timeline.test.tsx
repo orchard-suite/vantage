@@ -2,6 +2,8 @@ import { withDom } from '../../testing/dom.ts';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { act, fireEvent, render } from '@testing-library/react';
 import type { EventBody } from '../../../../hub/src/sprout/contract.ts';
+import type { Quote } from '../../../../hub/src/sprout/quotes.ts';
+import { quoteAddress } from '../quote/quote-link.ts';
 import { page, settle } from '../testing/page.ts';
 import { conversationOf } from '../testing/stream.ts';
 import type { PendingSend } from '../thread/chat-view.logic.ts';
@@ -255,5 +257,39 @@ describe('the conversation as rows', () => {
     view.rerender(draw('c1'));
     expect(page().getByRole('button', { name: 'Worked for 22s' }).getAttribute('aria-expanded')).toBe('true');
     expect(page().getByText('Looking around first.')).not.toBeNull();
+  });
+});
+
+describe('a quote link', () => {
+  // The test DOM lays nothing out and paints no highlights: each quoted line stands 20px tall, and the highlights are a map.
+  const restore: (() => void)[] = [];
+  function stub<T extends object, K extends keyof T>(target: T, key: K, value: T[K]): void {
+    const was = Object.getOwnPropertyDescriptor(target, key);
+    Object.defineProperty(target, key, { configurable: true, writable: true, value });
+    restore.push(() => (was ? Object.defineProperty(target, key, was) : delete target[key]));
+  }
+  beforeAll(() => {
+    const rect = (): DOMRect => ({ x: 0, y: 0, top: 0, left: 0, right: 320, bottom: 20, width: 320, height: 20, toJSON: () => ({}) });
+    stub(Range.prototype, 'getBoundingClientRect', rect);
+    stub(Element.prototype, 'getBoundingClientRect', rect);
+    const clientHeight = Object.getOwnPropertyDescriptor(Element.prototype, 'clientHeight');
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 400 });
+    restore.push(() => (clientHeight ? Object.defineProperty(HTMLElement.prototype, 'clientHeight', clientHeight) : delete (HTMLElement.prototype as { clientHeight?: number }).clientHeight));
+    stub(HTMLElement.prototype, 'animate', (() => ({ currentTime: 0, finished: new Promise(() => {}), cancel: () => {} })) as unknown as HTMLElement['animate']);
+    stub(globalThis as { Highlight?: unknown }, 'Highlight', class { add() {} });
+    stub(globalThis as { CSS?: unknown }, 'CSS', { highlights: new Map() });
+  });
+  afterAll(() => restore.splice(0).reverse().forEach((undo) => undo()));
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  test('moves focus to the quoted answer so screen readers follow it', async () => {
+    const quote: Quote = { version: 1, conversationId: 'c1', messageId: 't1:0', text: 'cited answer', start: 4, end: 16, prefix: 'the ', suffix: '' };
+    window.history.replaceState(null, '', quoteAddress(quote));
+    show([...sent('m1', 'A question'), text('t1', 0, 'the cited answer'), ...ended('t1', 900)]);
+    // The reveal waits a frame for the rows to draw.
+    await settle(50);
+    const cited = document.querySelector('[data-citation-highlighted]');
+    expect(cited?.textContent).toContain('the cited answer');
+    expect(cited?.contains(document.activeElement)).toBe(true);
   });
 });

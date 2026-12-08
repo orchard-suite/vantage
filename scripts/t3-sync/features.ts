@@ -47,7 +47,7 @@ export const FEATURES: readonly Feature[] = [
     ['timeline.rewind', 'Go back to an earlier message and carry on from there', ['useTimelineRewind*']],
     ['timeline.copy', 'Copy a message', ['MessageCopyButton*']],
     ['timeline.read-aloud', 'An answer can be read aloud, with a bar to pause and stop', ['ReadAloudBar*', 'ReadAloudButton*']],
-    ['timeline.quote', 'Select part of an answer, comment on it, and send it back as a quote', ['AssistantSelectionToolbar*', 'AssistantCitation*', 'assistantCitation*', 'citationProcedure*', 'useAssistantCitationTarget*']],
+    ['timeline.quote', 'Select part of an answer, comment on it, and send it back as a quote', ['AssistantSelectionToolbar*', 'AssistantCitation*', 'assistantCitation*', 'assistantCitations*', 'assistantTextSelection*', 'selectionActions*', 'citationProcedure*', 'useAssistantCitationTarget*']],
     ['timeline.images', 'Images in a message open large, zoom, take marks, and copy with where they came from', ['ExpandedImage*', 'ZoomableImage*', 'markdownImageGallery*', 'ImageAnnotationOverlay*', 'hostImageUrl*', 'copySnapshot*']],
     ['timeline.announce', 'A screen reader hears what the agent does', ['ThreadActivityAnnouncer*', 'turnDetailAnnouncement*']],
     ['timeline.subagents', 'Subagents and background work show under the turn that started them', ['ProviderSubagentBar*', 'SubagentTooltipContent*', 'BackgroundWorkDetails*', 'NativeChildWorkDialog*', 'ChildThreadApprovals*']],
