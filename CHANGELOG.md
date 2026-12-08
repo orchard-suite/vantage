@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.60.5](https://github.com/orchard-suite/vantage/compare/v5.60.4...v5.60.5) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** quote test puts clientHeight back ([1cc9478](https://github.com/orchard-suite/vantage/commit/1cc9478401a7da27dc555be5eac24d7a2af49048))
+
 ## [5.60.4](https://github.com/orchard-suite/vantage/compare/v5.60.3...v5.60.4) (2026-12-08)
 
 ### Bug Fixes
