@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.60.1](https://github.com/orchard-suite/vantage/compare/v5.60.0...v5.60.1) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** list undo test races no slow check ([4893471](https://github.com/orchard-suite/vantage/commit/4893471a7f2d7ae6a984897d8090a361f022f1bf))
+
 ## [5.60.0](https://github.com/orchard-suite/vantage/compare/v5.59.2...v5.60.0) (2026-12-08)
 
 ### Features
