@@ -13,10 +13,10 @@ import { mentionAddress, mentionSource } from './menu-items.ts';
 
 withDom();
 withWire();
-// The test browser lays nothing out, and the menu floats only over a box it can measure.
+// The test browser lays nothing out, and the menu floats only over a box it can measure. The spy sits where the method lives, so its restore leaves no copy on a prototype below it to hide another file's stub.
 let measured: { mockRestore(): void } | undefined;
 beforeEach(() => {
-  measured = spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 600, 360, 80));
+  measured = spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 600, 360, 80));
 });
 afterEach(async () => {
   measured?.mockRestore();
