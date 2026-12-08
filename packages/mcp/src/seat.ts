@@ -4,7 +4,9 @@
  * in. The bridge sends it with its run's beat, and a listener on the same
  * machine resumes the session by it when a wait it made ends.
  */
+import { execFileSync } from 'node:child_process';
 import { hostname } from 'node:os';
+import { basename } from 'node:path';
 import { sessionRun } from './run-cost.ts';
 
 export interface Seat {
@@ -24,10 +26,37 @@ export function machineName(host: string = hostname()): string {
 export const APPS = ['t3', 'claude'] as const;
 export type App = (typeof APPS)[number];
 
+/** The command names of this process's parents, nearest first. */
+export type Ancestry = () => readonly string[];
+
+/** Reads this process's parents from the process table, nearest first; none where it cannot. */
+export const processAncestry: Ancestry = () => {
+  const names: string[] = [];
+  let pid = process.ppid;
+  try {
+    for (let i = 0; i < 64 && pid > 1; i++) {
+      const [ppid, ...comm] = execFileSync('ps', ['-o', 'ppid=,comm=', '-p', String(pid)], { encoding: 'utf8' }).trim().split(/\s+/);
+      names.push(comm.join(' '));
+      pid = Number(ppid);
+    }
+  } catch {
+    // No process table to read: the seat keeps what the environment says.
+  }
+  return names;
+};
+
+/**
+ * Whether this session runs inside another agent session, as a session
+ * an agent started from its own shell does. It inherits the outer
+ * session's environment, so the desktop app's thread there is not its own.
+ */
+const nested = (ancestry: Ancestry): boolean => ancestry().filter((name) => basename(name) === 'claude').length > 1;
+
 /** The seat of the session this process serves, from what its runtime put in the environment. */
-export function seatOf(env: NodeJS.ProcessEnv = process.env, dir: string = env['VANTAGE_SESSION_DIR'] ?? process.cwd(), host?: string): Seat {
+export function seatOf(env: NodeJS.ProcessEnv = process.env, dir: string = env['VANTAGE_SESSION_DIR'] ?? process.cwd(), host?: string, ancestry: Ancestry = processAncestry): Seat {
   const session = sessionRun(env);
-  const thread = env['T3CODE_THREAD_ID']?.trim() || undefined;
+  const named = env['T3CODE_THREAD_ID']?.trim() || undefined;
+  const thread = named && !nested(ancestry) ? named : undefined;
   const app: App | undefined = thread ? 't3' : session ? 'claude' : undefined;
   return { machine: machineName(host), ...(app ? { app } : {}), ...(session ? { session } : {}), ...(thread ? { thread } : {}), dir };
 }

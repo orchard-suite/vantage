@@ -5520,7 +5520,8 @@ and the broker carries it as `vantage.item.woke`.
   machine: the listener resumes a T3 Code thread by its own send and a
   terminal Claude Code session by its id, and only sessions started on
   that machine. A wake that came while the machine slept resumes when
-  it wakes.
+  it wakes. A session you start from your own shell is a terminal
+  session of its own: its wake resumes it, never your thread.
 
 ### The map
 
