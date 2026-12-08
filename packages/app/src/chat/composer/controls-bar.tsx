@@ -1,0 +1,82 @@
+// upstream: t3code composer.controls@5860bfcc94085d5f1496f85ad251960f8606aa6e
+// upstream: t3code apps/web/src/components/chat/ComposerControlsBar.tsx@5860bfcc94085d5f1496f85ad251960f8606aa6e
+/**
+ * The controls under the box: the model picker first, then the plan mode
+ * block, then a menu that holds the block once the row is too narrow for
+ * it. The same row shows in the open box's footer and, on a phone, under
+ * the folded box. Sprout's one mode is plan mode, so its block always
+ * shows; T3's permissions chip, which hides at the default, has no match.
+ */
+import type { ConversationMode } from '../../../../hub/src/sprout/contract.ts';
+import { ModelPicker, type ModelPickerProps } from '../model/model-picker.tsx';
+import { Button } from '../ui/button.tsx';
+import { cn } from '../ui/cn.ts';
+import { EllipsisIcon } from '../ui/icons.tsx';
+import { Menu, MenuCheckboxItem, MenuPopup, MenuTrigger } from '../ui/menu.tsx';
+import { resolveComposerControlsOwnership } from './controls-ownership.ts';
+import { useComposerMenuProps } from './event-scope.ts';
+import { ConversationModeToggle, conversationModeConfig, nextConversationMode } from './mode.tsx';
+import { useComposerMenuState } from './use-menu-state.ts';
+
+/** The overflow menu: the plan mode block, once the row moved it here. */
+function CompactComposerControlsMenu({ mode, hidden, onMode }: { readonly mode: ConversationMode; readonly hidden: boolean; readonly onMode: (mode: ConversationMode) => void }) {
+  const [open, setOpen] = useComposerMenuState(hidden);
+  const layer = useComposerMenuProps();
+  return (
+    <Menu open={open} onOpenChange={setOpen}>
+      <MenuTrigger render={<Button size="icon-xs" variant="ghost-muted" aria-label="More composer controls" data-composer-shortcut={hidden ? undefined : 'composer.mode'} />}>
+        <EllipsisIcon />
+      </MenuTrigger>
+      <MenuPopup align="start" {...layer}>
+        <MenuCheckboxItem checked={mode === 'plan'} onCheckedChange={() => onMode(nextConversationMode(mode))}>
+          {conversationModeConfig.plan.label}
+        </MenuCheckboxItem>
+      </MenuPopup>
+    </Menu>
+  );
+}
+
+export function ComposerControlsBar({ modelPicker, pickerOpen, onPickerOpenChange, mode, onMode, collapsed, hidden, measuredHiddenBlockCount, iconOnlyBlockCount }: {
+  readonly modelPicker: ModelPickerProps | undefined;
+  readonly pickerOpen: boolean;
+  readonly onPickerOpenChange: (open: boolean) => void;
+  readonly mode: ConversationMode;
+  readonly onMode: (mode: ConversationMode) => void;
+  /** The row under the folded box on a phone. */
+  readonly collapsed: boolean;
+  /** The row is out of sight, so its menus close. */
+  readonly hidden: boolean;
+  readonly measuredHiddenBlockCount: number;
+  readonly iconOnlyBlockCount: number;
+}) {
+  const { hiddenBlockCount, hiddenBlockIds, overflowShowsPermissions } = resolveComposerControlsOwnership({ matchesDefault: false, collapsed, measuredHiddenBlockCount });
+  const blocks = [{ id: 'mode', content: <ConversationModeToggle mode={mode} onChange={onMode} shortcut={!overflowShowsPermissions} /> }];
+  return (
+    <>
+      {modelPicker ? <ModelPicker {...modelPicker} open={pickerOpen && !hidden} onOpenChange={onPickerOpenChange} /> : null}
+      {blocks.map((block, index) => {
+        const blockHidden = index >= blocks.length - hiddenBlockCount;
+        const iconOnly = index >= blocks.length - iconOnlyBlockCount;
+        return (
+          <div
+            key={block.id}
+            data-resting-block={block.id}
+            data-composer-block-icon-only={iconOnly ? 'true' : 'false'}
+            aria-hidden={blockHidden || undefined}
+            inert={blockHidden || undefined}
+            className={cn(
+              'flex w-max min-w-max shrink-0 items-center gap-1',
+              blockHidden && 'pointer-events-none invisible absolute',
+              iconOnly && '[&_[data-composer-control-label]]:pointer-events-none [&_[data-composer-control-label]]:invisible [&_[data-composer-control-label]]:absolute [&_[data-composer-control-label]]:w-max',
+            )}
+          >
+            {block.content}
+          </div>
+        );
+      })}
+      <div data-resting-controls-overflow aria-hidden={hiddenBlockIds.length === 0 || undefined} inert={hiddenBlockIds.length === 0 || undefined} className={cn('min-w-0 shrink-0', hiddenBlockIds.length === 0 && 'pointer-events-none invisible absolute')}>
+        <CompactComposerControlsMenu mode={mode} hidden={hidden || hiddenBlockIds.length === 0} onMode={onMode} />
+      </div>
+    </>
+  );
+}

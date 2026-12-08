@@ -23,16 +23,17 @@ export function nextConversationMode(mode: ConversationMode): ConversationMode {
 }
 
 /** The plan toggle in the box's footer: pressed while Sprout plans first. */
-export function ConversationModeToggle({ mode, disabled, onChange }: { readonly mode: ConversationMode; readonly disabled?: boolean; readonly onChange: (mode: ConversationMode) => void }) {
+/** `shortcut` says whether it answers composer.mode: not while the overflow menu holds it. */
+export function ConversationModeToggle({ mode, disabled, shortcut = true, onChange }: { readonly mode: ConversationMode; readonly disabled?: boolean; readonly shortcut?: boolean; readonly onChange: (mode: ConversationMode) => void }) {
   const plan = mode === 'plan';
   const { icon: Glyph } = conversationModeConfig.plan;
   return (
     <SharedTooltipTrigger
-      render={<Button size="xs" variant={plan ? 'secondary' : 'ghost-muted'} aria-pressed={plan} disabled={disabled} data-composer-shortcut="composer.mode" onClick={() => onChange(nextConversationMode(mode))} />}
+      render={<Button size="xs" variant={plan ? 'secondary' : 'ghost-muted'} aria-pressed={plan} disabled={disabled} data-composer-shortcut={shortcut ? 'composer.mode' : undefined} onClick={() => onChange(nextConversationMode(mode))} />}
       label={plan ? `${conversationModeConfig.plan.description} Click to act without a plan.` : `${conversationModeConfig.default.description} Click to plan first.`}
     >
       <Glyph />
-      <span>{conversationModeConfig.plan.label}</span>
+      <span data-composer-control-label>{conversationModeConfig.plan.label}</span>
     </SharedTooltipTrigger>
   );
 }
