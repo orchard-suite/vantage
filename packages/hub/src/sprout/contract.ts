@@ -242,6 +242,44 @@ export interface ConversationSummary {
   readonly updatedAt: string;
   /** The last event's place: a reader holding it is up to date. */
   readonly seq: number;
+  /** Pinned to the top of the person's list, and its place among the pins: a key that sorts as text. */
+  readonly pinnedAt?: string;
+  readonly pinKey?: string;
+  /** Its place among the conversations nobody pinned, once the person moved it. */
+  readonly activeKey?: string;
+  /** Put away as done with; a new message brings it back, at `unsettledAt`. */
+  readonly settledAt?: string;
+  readonly unsettledAt?: string;
+  /** Out of the list until then, from when it was snoozed. */
+  readonly snoozedUntil?: string;
+  readonly snoozedAt?: string;
+  /** The person last looked at it. */
+  readonly visitedAt?: string;
+  /** The person last wrote in it, and Sprout last ended a turn. */
+  readonly sentAt?: string;
+  readonly endedAt?: string;
+  /** Its state last changed. */
+  readonly stateAt?: string;
+  /** The conversation it was forked from, or opened beside. */
+  readonly forkedFrom?: string;
+  /** A side chat: a question off to one side of `forkedFrom`, shown beside it and not in the list. */
+  readonly side?: true;
+}
+
+/**
+ * A change to a conversation's title or its place in the list. A key sorts as
+ * text: lowercase letters, after an optional leading 0, never ending in a.
+ */
+export interface ConversationChange {
+  readonly title?: string | undefined;
+  readonly pinned?: boolean | undefined;
+  readonly pinKey?: string | undefined;
+  readonly activeKey?: string | null | undefined;
+  readonly settled?: boolean | undefined;
+  /** A time ahead, or null to wake it. */
+  readonly snoozedUntil?: string | null | undefined;
+  /** Seen now, or unread again: seen only up to just before Sprout's last answer. */
+  readonly visited?: 'now' | 'unread' | undefined;
 }
 
 /**
@@ -304,9 +342,11 @@ export const attachmentPath = (conversationId: string, id: string): string => `$
 /** Where a page Sprout drew is read from: the call that drew it. */
 export const pagePath = (conversationId: string, call: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/pages/${encodeURIComponent(call)}`;
 
-/** Where a conversation is read whole as Markdown, for another conversation to take in. */
-/** Where a conversation is forked after one of its turns: a POST makes the copy. */
+/** Where a conversation is forked after one of its turns: a POST makes the copy, or a side chat beside it. */
 export const forkPath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/fork`;
+/** A side chat's title: it shows beside its conversation, never in the list. */
+export const SIDE_CHAT_TITLE = 'Side chat';
+/** Where a conversation is read whole as Markdown, for another conversation to take in. */
 export const transcriptPath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/transcript`;
 
 /** The longest message a person may send, in characters; the chat says so before the hub refuses one. */
@@ -331,6 +371,16 @@ export const STREAM_EVENT = 'sprout';
 
 /** Where a conversation's parts live, from the hub's root. */
 export const SPROUT_API = '/api/sprout/conversations';
+/** Where a person finds their conversations by what was said in them: `?q=` the words. */
+export const SPROUT_SEARCH_API = '/api/sprout/search';
+
+/** A conversation whose messages hold the words searched for, and the line that holds them. */
+export interface ConversationMatch {
+  readonly id: string;
+  /** Who wrote the line: the person, or Sprout. */
+  readonly source: 'user' | 'assistant';
+  readonly snippet: string;
+}
 
 /** The models a person may pick, as `SproutModels`. */
 export const SPROUT_MODELS_API = '/api/sprout/models';
