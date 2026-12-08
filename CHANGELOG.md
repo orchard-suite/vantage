@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.61.4](https://github.com/orchard-suite/vantage/compare/v5.61.3...v5.61.4) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** a nested session is not its thread ([fffb2a8](https://github.com/orchard-suite/vantage/commit/fffb2a8a37d0917c932157ff8e6fcaa6d4d94d2f))
+
 ## [5.61.3](https://github.com/orchard-suite/vantage/compare/v5.61.2...v5.61.3) (2026-12-08)
 
 ### Bug Fixes
