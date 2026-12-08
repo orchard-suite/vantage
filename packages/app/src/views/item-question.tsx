@@ -62,7 +62,11 @@ export function ItemQuestion({ card, onDone }: { readonly card: AskCard; readonl
           aria-label="Or answer in your own words"
           placeholder={card.choices.length ? 'Or answer in your own words' : 'Your answer'}
           value={draft?.customAnswer ?? ''}
-          onChange={(e) => setDraft((d) => setPendingUserInputCustomAnswer(question, d, e.currentTarget.value))}
+          onChange={(e) => {
+            // The updater may run after the event, when React has cleared currentTarget.
+            const value = e.currentTarget.value;
+            setDraft((d) => setPendingUserInputCustomAnswer(question, d, value));
+          }}
         />
         <div className="iq-foot">
           {card.outcome ? <span className="iq-said">{card.outcome.before}</span> : null}
