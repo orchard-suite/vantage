@@ -98,6 +98,8 @@ describe('the message box', () => {
     key('Enter');
     expect(seen.sends).toEqual([]);
     expect(page().getByRole('alert').textContent).toContain('Message is 2 characters over the 20,000-character limit');
+    await type('x'.repeat(MESSAGE_MAX_CHARS + 1));
+    expect(page().getByRole('alert').textContent).toContain('Message is 1 character over');
     await type('x');
     expect(page().queryByRole('alert')).toBeNull();
   });
