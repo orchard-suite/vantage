@@ -72,6 +72,8 @@ export interface MessagesTimelineProps {
   readonly onSecret?: OnSecret | undefined;
   /** Puts a passage of an answer in the message box as a quote; false when the box cannot take it. */
   readonly onCite?: ((quote: Quote, sourceAnchor: QuoteSourceAnchor) => boolean) | undefined;
+  /** Starts a side chat whose unsent words quote the selection; false keeps the selection. */
+  readonly onAskInSideChat?: ((quote: Quote) => boolean) | undefined;
   /** Goes back to before a message, or forks after a turn; without it neither button shows. */
   readonly rewind?: TimelineRewind | undefined;
   /** What follows the rows at the conversation's end: the messages that wait in the queue. */
@@ -182,7 +184,7 @@ const TimelineRowShell = memo(function TimelineRowShell({ row, onToggleFold, con
   );
 });
 
-export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct, onSecret, onCite, rewind, footer, find = null }: MessagesTimelineProps) {
+export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct, onSecret, onCite, onAskInSideChat, rewind, footer, find = null }: MessagesTimelineProps) {
   const [openedBefore, setOpened] = useState<Opened>(() => openedIn(conversationId));
   let opened = openedBefore;
   if (opened.conversation !== conversationId) {
@@ -258,7 +260,7 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
           </div>
         </SharedTooltipProvider>
       </div>
-      <QuoteSelectionToolbar viewport={viewport} onCite={onCite} />
+      <QuoteSelectionToolbar viewport={viewport} onCite={onCite} onAskInSideChat={onAskInSideChat} />
       <SharedTooltipProvider>
         <TimelineMinimap {...minimap} onWheel={forwardMinimapWheel} onSelect={(item) => follower.jumpToRow(item.id, TIMELINE_MINIMAP_TARGET_OFFSET)} />
       </SharedTooltipProvider>

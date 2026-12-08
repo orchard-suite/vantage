@@ -29,7 +29,7 @@ const conversation: Conversation = { seq: 1, title: '', state: 'done', model: 'h
 const MODELS: SproutModels = { models: [{ value: 'harbor-large', name: 'Harbor Large', description: 'The most able', efforts: [] }], default: 'harbor-large', reach: { state: 'ready', checkedAt: '2026-01-05T09:00:00.000Z' } };
 const ANSWER: PaletteAnswer = { q: 'shop', spaces: [], items: [{ key: 'SHOP-12', title: 'Paint the shop', href: '/w/harbor/items/SHOP-12', where: 'Harbor', mark: { ring: 'in-progress' } }], records: [], docs: [{ title: 'Shop floor', href: '/w/harbor/shop-floor', where: 'Harbor', mark: { icon: 'diagram' } }], people: [] };
 
-function mount(over: { fresh?: boolean; files?: AttachmentStore } = {}) {
+function mount(over: { fresh?: boolean; files?: AttachmentStore; side?: string | null } = {}) {
   const seen = { fresh: 0, sends: [] as string[] };
   render(
     <ChatComposer
@@ -45,6 +45,7 @@ function mount(over: { fresh?: boolean; files?: AttachmentStore } = {}) {
       onForceStop={async () => undefined}
       drafts={createDraftStore()}
       onFreshSession={over.fresh ? () => void seen.fresh++ : undefined}
+      {...(over.side !== undefined ? { sideChatDisabledReason: over.side } : {})}
       {...(over.files ? { files: over.files } : {})}
     />,
   );
@@ -85,13 +86,22 @@ test('/clear is offered only where there is a session to clear, and a command la
   expect(options()[0]).toContain('/model');
 });
 
-test('/side says side chats are not here yet, and picking it leaves the draft as it was', async () => {
+test('/side says why a side chat cannot start yet, and picking it leaves the draft as it was', async () => {
   mount();
   await typeInto('/side');
   await menuOpens();
-  expect(options()[0]).toContain('Side chats are not in Sprout yet');
+  expect(options()[0]).toContain('Side chats start after the first message.');
   key('Enter');
   expect(promptValue()).toBe('/side');
+});
+
+test('/side, where a side chat can start, puts the command in the box for its question', async () => {
+  mount({ side: null });
+  await typeInto('/sid');
+  await menuOpens();
+  expect(options()[0]).toContain('Ask a side question in a new side chat');
+  key('Enter');
+  expect(promptValue()).toBe('/side ');
 });
 
 test('Escape closes the menu until the word changes, and Arrow keys move the highlight', async () => {

@@ -59,6 +59,7 @@ import { useComposerAttachmentIntake } from './use-attachment-intake.ts';
 import { useConversationContext } from './conversation-context.ts';
 import type { Quote } from '../../../../hub/src/sprout/quotes.ts';
 import type { QuoteSourceAnchor } from '../quote/text-selection.ts';
+import { SIDE_CHAT_REASONS } from '../panel/side-chat.ts';
 import { Button } from '../ui/button.tsx';
 
 export interface ChatComposerHandle extends RedirectTarget {
@@ -120,10 +121,10 @@ export interface ChatComposerProps {
   readonly planChanges?: boolean;
   /** `/clear` from the menu: the next message begins a fresh session. None where there is no session to clear. */
   readonly onFreshSession?: (() => void) | undefined;
+  /** Why `/side` starts no side chat here; null when it does. */
+  readonly sideChatDisabledReason?: string | null;
 }
 
-/** Side chats are not built yet, so the menu names them and says so. */
-const SIDE_CHAT_UNAVAILABLE = 'Side chats are not in Sprout yet';
 
 interface QuestionDrafts {
   readonly ask: string;
@@ -136,7 +137,7 @@ const NO_NOTICES: readonly ComposerBannerStackItem[] = [];
 const NO_ASKS: readonly string[] = [];
 const NOT_CONFIGURED_STATUS = 'Whoever runs this hub can set one up.';
 
-export function ChatComposer({ ref, draftKey, conversation, configured, roomy, mode, onMode, modelPicker, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, files: fileStore = draftFiles, editingQueued = false, onMoveQueuedToStash, draft = false, shortcutContext, notices: given = NO_NOTICES, onResume, question: incoming, onAnswer, planChanges = false, onFreshSession }: ChatComposerProps) {
+export function ChatComposer({ ref, draftKey, conversation, configured, roomy, mode, onMode, modelPicker, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, files: fileStore = draftFiles, editingQueued = false, onMoveQueuedToStash, draft = false, shortcutContext, notices: given = NO_NOTICES, onResume, question: incoming, onAnswer, planChanges = false, onFreshSession, sideChatDisabledReason = SIDE_CHAT_REASONS.first }: ChatComposerProps) {
   const prompt = useComposerDraft(draftKey, drafts).prompt;
   const editor = useRef<PromptEditorHandle>(null);
   const handle = useRef<ChatComposerHandle | null>(null);
@@ -192,7 +193,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
     disabled: answering,
     modelAvailable: modelPicker !== undefined,
     freshSessionAvailable: onFreshSession !== undefined,
-    sideChatDisabledReason: SIDE_CHAT_UNAVAILABLE,
+    sideChatDisabledReason,
     onModel: () => setPickerOpen(true),
     onFreshSession: () => onFreshSession?.(),
     conversationId: conversation ? draftKey : null,

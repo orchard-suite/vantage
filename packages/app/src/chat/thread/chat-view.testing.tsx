@@ -10,6 +10,7 @@ import { createFreshSessionArms } from '../composer/fresh-session.ts';
 import { createAttachmentStore } from '../composer/attachment-store.ts';
 import type { ChatShortcutCommands } from '../keys/use-chat-shortcuts.ts';
 import { ToastProvider } from '../ui/toast.tsx';
+import type { SideChat } from '../panel/side-chat.ts';
 import { ChatView, type ChatApi } from './chat-view.tsx';
 
 /** Longer than a frame: what a store was sent is drawn by then. */
@@ -71,7 +72,7 @@ export function hub(): Hub {
 /** A hub that has not answered which models it offers. */
 const unread = (): Promise<SproutModels> => new Promise(() => undefined);
 
-export function mount(over: { id?: string | null; summary?: ConversationSummary; configured?: boolean; models?: SproutModels; commands?: ChatShortcutCommands; addressOf?: (id: string) => string } = {}) {
+export function mount(over: { id?: string | null; summary?: ConversationSummary; configured?: boolean; models?: SproutModels; commands?: ChatShortcutCommands; addressOf?: (id: string) => string; sideChat?: SideChat; embedded?: boolean } = {}) {
   const f = fakeConversations();
   const h = hub();
   const moves: string[] = [];
@@ -109,6 +110,8 @@ export function mount(over: { id?: string | null; summary?: ConversationSummary;
         readModels={models ? async () => models : unread}
         {...(over.commands ? { commands: over.commands } : {})}
         {...(over.addressOf ? { addressOf: over.addressOf } : {})}
+        {...(over.sideChat ? { sideChat: over.sideChat } : {})}
+        {...(over.embedded ? { embedded: true } : {})}
       />
     </ToastProvider>
   );

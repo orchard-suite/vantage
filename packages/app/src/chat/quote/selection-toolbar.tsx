@@ -1,7 +1,8 @@
-// upstream: t3code apps/web/src/components/chat/AssistantSelectionToolbar.tsx@81067ae2c3be73c6986eb40c315527df1d700d67
+// upstream: t3code apps/web/src/components/chat/AssistantSelectionToolbar.tsx@7d506d4d63e9dedb4fa6feee44b38ed2ed41436b
 /**
  * The actions over a selection in one of Sprout's answers: Cite puts the
- * selected words in the message box as a quote. Tab from the selection
+ * selected words in the message box as a quote, and Ask in side chat puts
+ * them, unsent, in a new side chat's box. Tab from the selection
  * reaches the actions; Escape puts them away. Sprout reads nothing aloud,
  * so T3's Read from here is not here.
  */
@@ -10,7 +11,7 @@ import { createPortal } from 'react-dom';
 import { QUOTE_MAX_TEXT_LENGTH, type Quote } from '../../../../hub/src/sprout/quotes.ts';
 import { Button } from '../ui/button.tsx';
 import { cn } from '../ui/cn.ts';
-import { QuoteIcon } from '../ui/icons.tsx';
+import { ChatIcon, QuoteIcon } from '../ui/icons.tsx';
 import { LAYER, SURFACE } from '../ui/layers.ts';
 import { isSelectionRectVisible, observeSelectionActions, resolveSelectionToolbarMaxWidth, resolveSelectionToolbarPosition } from './selection-actions.ts';
 import { captureQuoteSelection, type QuoteSourceAnchor } from './text-selection.ts';
@@ -47,7 +48,7 @@ function selectionShows(range: Range, viewport: HTMLElement, viewportRect: DOMRe
   return false;
 }
 
-export function QuoteSelectionToolbar({ viewport, onCite }: { readonly viewport: HTMLElement | null; readonly onCite?: ((quote: Quote, sourceAnchor: QuoteSourceAnchor) => boolean) | undefined }) {
+export function QuoteSelectionToolbar({ viewport, onCite, onAskInSideChat }: { readonly viewport: HTMLElement | null; readonly onCite?: ((quote: Quote, sourceAnchor: QuoteSourceAnchor) => boolean) | undefined; readonly onAskInSideChat?: ((quote: Quote) => boolean) | undefined }) {
   const [selection, setSelection] = useState<{ quote: Quote; placement: Placement; sourceAnchor: QuoteSourceAnchor } | null>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<ReturnType<typeof observeSelectionActions> | null>(null);
@@ -115,6 +116,11 @@ export function QuoteSelectionToolbar({ viewport, onCite }: { readonly viewport:
     window.getSelection()?.removeAllRanges();
     dismiss();
   };
+  const askInSideChat = () => {
+    if (tooLong || !onAskInSideChat?.(selection.quote)) return;
+    window.getSelection()?.removeAllRanges();
+    dismiss();
+  };
   return createPortal(
     <div
       ref={toolbarRef}
@@ -134,6 +140,12 @@ export function QuoteSelectionToolbar({ viewport, onCite }: { readonly viewport:
         <QuoteIcon />
         {tooLong ? 'Shorten selection' : 'Cite'}
       </Button>
+      {onAskInSideChat ? (
+        <Button type="button" size="sm" variant="ghost" disabled={tooLong} onClick={askInSideChat}>
+          <ChatIcon />
+          Ask in side chat
+        </Button>
+      ) : null}
     </div>,
     document.body,
   );
