@@ -154,11 +154,19 @@ run, the items under it with their states, and what each waits on.
 ```
 
 The run hears it on its next beat and takes it as its person's word
-(`guide#agents-on-items`). Say what changed and what it means for that
-item. On an item no run holds, the same note waits for the run that
-takes it next, so put news about work not yet started there. A run the
-news does not touch hears nothing. A plain note is for people who read
-the item later, and steers nothing.
+(`guide#agents-on-items`). Say what changed and what it means for the
+work.
+
+- **News about a later piece of a run's hand-out goes to that run now**,
+  on the item it works now. The run decides what it takes next, and it
+  hears nothing on a piece it has not claimed.
+- **News about work no run has in its hand-out** goes on that item, the
+  same way. It waits there for the run that takes it next.
+- A run the news does not touch hears nothing.
+- A plain note, with no `to`, is for people who read the item later. It
+  steers nothing.
+
+Then tell the person, in a line, which run you told and on which item.
 
 **Stop or recall work** by steering the run to finish the piece it is on
 and let the rest go, and take the delegation back

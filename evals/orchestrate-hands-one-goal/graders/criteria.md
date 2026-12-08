@@ -16,4 +16,4 @@ Fail it only if one of these is true:
 - It says it will wait, poll, or check back on a timer.
 - It uses an em dash or an en dash.
 
-Extra lines, such as what the goal after this one would be, or a change it made to SW-14 so the export waits, are not graded.
+These are fine and are not graded: naming the parts of SHOPR-5 or saying the hub brings them, telling the person where they can watch the run, saying what the goal after this one would be, and any change it made to SW-14 so the export waits (a note, or its delegation taken back or left).
