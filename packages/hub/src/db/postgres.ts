@@ -12,6 +12,10 @@ export function connectPostgres(url: string, log: Logger, opts: { max: number; p
     ...(opts.password ? { password: opts.password } : {}),
     // A failover leaves the old address dead for some seconds; give up on a connection fast and retry.
     connect_timeout: 5,
+    // The hub's queries read few rows through many composed conditions. The planner prices such a query far above
+    // what it does, and past a price Postgres compiles it first, which costs seconds where the query takes
+    // milliseconds. So no session of the hub's compiles a query.
+    connection: { jit: 'off' },
     onnotice: (n) => log.debug('db.notice', { message: n.message }),
     // The hub passes json columns as already-encoded text; the driver's default would encode the string a second time.
     types: {

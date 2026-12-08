@@ -22,6 +22,15 @@ describe.if(Boolean(url))('postgres driver', () => {
     await db.close();
   });
 
+  test('no session compiles a query, however the planner prices it', async () => {
+    const db = connectPostgres(url!, silentLogger);
+    expect((await db.query<{ jit: string }>('show jit'))[0]!.jit).toBe('off');
+    await db.transaction(async (tx) => {
+      expect((await tx.query<{ jit: string }>('show jit'))[0]!.jit).toBe('off');
+    });
+    await db.close();
+  });
+
   test('arrays of dates and big integers bind as the arrays the query casts them to', async () => {
     const db = connectPostgres(url!, silentLogger);
     const at = new Date('2026-01-02T03:04:05.000Z');
