@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.58.2](https://github.com/orchard-suite/vantage/compare/v5.58.1...v5.58.2) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** a test file's toasts end with it ([6d5a73d](https://github.com/orchard-suite/vantage/commit/6d5a73da0e85c32179b19db7f76ec3227ed5c686))
+
 ## [5.58.1](https://github.com/orchard-suite/vantage/compare/v5.58.0...v5.58.1) (2026-12-08)
 
 ### Bug Fixes
