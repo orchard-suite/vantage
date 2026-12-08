@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.41.0](https://github.com/orchard-suite/vantage/compare/v5.40.0...v5.41.0) (2026-12-08)
+
+### Features
+
+* **vantage:** fold the box on a phone, focus on open ([ae45530](https://github.com/orchard-suite/vantage/commit/ae45530a8af6bbbe399cbba27681419166354dd7))
+* **vantage:** open a menu on / and @ in the box ([414f7e8](https://github.com/orchard-suite/vantage/commit/414f7e8d3a1528290e9337811deb53087ec1a703))
+
 ## [5.40.0](https://github.com/orchard-suite/vantage/compare/v5.39.0...v5.40.0) (2026-12-08)
 
 ### Features
