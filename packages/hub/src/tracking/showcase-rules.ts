@@ -55,10 +55,10 @@ export const SHOWCASE_REST = `greatest(i.updated_at, coalesce((select max(ip.at)
 export const SHOWCASE_STATES = ['due', 'made', 'none'] as const;
 export type ShowcaseState = (typeof SHOWCASE_STATES)[number];
 
-/** The condition a list of items (aliased `i`, its kind `k`) adds to hold only those whose showcase is due, made, or none. */
+/** The condition a list of items (aliased `i`, its kind `k`) adds to hold only those whose showcase is due, made (it holds a page, even one a new edition is due for), or none. */
 export function showcaseWhere(state: ShowcaseState): string {
   if (state === 'due') return SHOWCASE_DUE;
-  return state === 'made' ? `(i.showcase ->> 'verdict' = 'made' and not ${SHOWCASE_DUE})` : `(i.showcase ->> 'verdict' = 'none' and not ${SHOWCASE_DUE})`;
+  return state === 'made' ? "(i.showcase ->> 'verdict' = 'made')" : `(i.showcase ->> 'verdict' = 'none' and not ${SHOWCASE_DUE})`;
 }
 
 /** Whether one item is owed a showcase now, and the version a verdict on it names. */

@@ -122,8 +122,8 @@ function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: Fram
   const goals = (s?.kinds ?? []).filter((k) => k.goal);
   const regs = s?.registries ?? [];
   const records = (prefix?: string): string => `${base}/records${prefix ? `?registry=${encodeURIComponent(prefix)}` : ''}`;
-  const parts: [string, string][] = [...(kinds.length ? ([['runs', 'Runs'], ['analytics', 'Analytics']] as [string, string][]) : []), ['settings', 'Settings']];
-  const partHref = (t: string): string => (t === 'runs' ? `/floor?space=${encodeURIComponent(w.slug)}` : t === 'settings' ? `/settings/spaces/${encodeURIComponent(w.slug)}` : tab(t));
+  const parts: [string, string][] = [...(kinds.length ? ([['runs', 'Runs'], ['analytics', 'Analytics'], ['showcases', 'Showcases']] as [string, string][]) : []), ['settings', 'Settings']];
+  const partHref = (t: string): string => (t === 'runs' ? `/floor?space=${encodeURIComponent(w.slug)}` : t === 'settings' ? `/settings/spaces/${encodeURIComponent(w.slug)}` : t === 'showcases' ? `/w/${encodeURIComponent(w.slug)}/showcases` : tab(t));
   return (
     <div className="tree">
       <Line lead={<Icon name="layers" size={14} />} label="Room" href={base} on={n === 'room'} />

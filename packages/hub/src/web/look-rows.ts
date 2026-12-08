@@ -1,5 +1,15 @@
-/** Flat item rows (item-row.ts) and the approval page (approval-model.ts). */
+/** Flat item rows (item-row.ts), the Showcases list (showcases-page.ts), and the approval page (approval-model.ts). */
 export const ROWS_CSS = `
+.sc-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px}
+.sc-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:16px;padding:12px;border-radius:var(--r-m);transition:background-color var(--d-1) var(--ease)}
+.sc-row:hover{background:var(--hover)}
+.sc-open{display:flex;flex-direction:column;gap:3px;min-width:0;color:var(--ink);text-decoration:none}
+.sc-open b{overflow-wrap:anywhere;font-weight:var(--w-medium);line-height:1.4;text-wrap:pretty}
+.sc-open:hover b{text-decoration:underline}
+.sc-line{color:var(--muted);font-size:var(--fs-s);line-height:1.5;text-wrap:pretty}
+.sc-meta{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:4px 10px;color:var(--muted);font-size:var(--fs-s);line-height:20px;white-space:nowrap}
+.sc-rel{font-family:var(--mono)}
+.sc-more{display:flex;gap:8px;margin:16px 12px 0}
 .ib-list-flat{display:flex;flex-direction:column;gap:1px}
 .ib-row{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:start;gap:12px;padding:10px 12px;border-radius:var(--r-m);color:var(--ink);text-decoration:none;transition:background-color var(--d-1) var(--ease)}
 .ib-row:hover{background:var(--hover)}

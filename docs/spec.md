@@ -2822,7 +2822,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   fire a budget held is no try; a run that ends with no verdict is
   fired once more after an hour and never a third time. A picture on
   an item may say what it shows (`shot`: the screen, before or after,
-  and the data), kept on the file and listed in `#files`.
+  and the data), kept on the file and listed in `#files`. Every
+  showcase the reader may open is one list, read from the items and
+  never copied: the text address `showcases` (and
+  `showcases/<workspace>`), the page `/showcases`, and a workspace's
+  Showcases page, newest first by the day each item was done, each with
+  its newest release and the page's first sentence.
 - **Unknowns.** A plan names what it does not know (VAN-0007): the hub
   ships a base kind `unknown`, which a space keeps one kind of. It has
   no building state: open, answered (done), and dropped (parked), with a

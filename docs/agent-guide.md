@@ -3326,7 +3326,25 @@ steps, and the items it names as proof.
 installed), `made` (by the job or a person, its edition, its first
 sentence, and its link), or `none` (with why). `showcase: due`,
 `showcase: made`, and `showcase: none` find them in any query
-(guide#queries).
+(guide#queries). `made` holds every item with a page, also one a new
+edition is due for.
+
+**The list.** `showcases` is every showcase you may open, newest first
+by the day its item was done; `showcases/<workspace>` is one
+workspace's. A line is the day, the key, the title, the workspace (in
+the list across workspaces), the newest release that carries its work,
+the page's first sentence, and the page's link:
+
+```
+showcases in shop: 2, newest first
+2026-11-20  SHOPR-7  Prices answer fast  shop v1.2.0  Prices now answer from a cache.  https://hub.example/api/v1/items/SHOPR-7/files/f9/view
+2026-11-03  SHOPR-4  Orders print labels  Each order prints its own label.  https://hub.example/api/v1/items/SHOPR-4/files/f2/view
+```
+
+The page stays on its item; the list is drawn from the items and is
+never a copy. People read the same list at `/showcases` and at a
+workspace's Showcases page, and an item with a page opens it from its
+own page.
 
 **Giving one.** Attach the page, then give the verdict, in one call:
 

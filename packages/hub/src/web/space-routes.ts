@@ -24,6 +24,7 @@ import { standardView } from './standard-page.ts';
 import { exceptionView } from './exception-page.ts';
 import { spaceJobsData } from './jobs-data.ts';
 import { spaceJobsPage } from './jobs.ts';
+import { showcasesPage } from './showcases-page.ts';
 import { sendPage, type Crumb, type FramePlace } from './app-page.ts';
 
 export interface SpacePages {
@@ -67,6 +68,16 @@ export function spacePages(ctx: AppContext): SpacePages {
     const name = spaceName(at.ws, p.userId);
     const view = spaceJobsPage(await spaceJobsData(ctx, p, at.ws), name);
     return sendPage(ctx, c, { title: `Jobs in ${name}`, ...placed(at), node: 'jobs', crumbs: [...visit(at), { label: name, href: `/w/${encodeURIComponent(at.ws.slug)}` }, { label: 'Jobs' }], view: { kind: 'space-jobs', ...view } });
+  });
+
+  // The space's showcases (VAN-3143): one page for each finished outcome, newest first.
+  app.get('/w/:workspace/showcases', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const at = await open(p, c.req.param('workspace'));
+    const name = spaceName(at.ws, p.userId);
+    const view = await showcasesPage(ctx, p, { space: { slug: at.ws.slug, name }, from: Number(c.req.query('from') ?? 0) });
+    return sendPage(ctx, c, { title: `Showcases in ${name}`, ...placed(at), node: 'part:showcases', crumbs: [...visit(at), { label: name, href: `/w/${encodeURIComponent(at.ws.slug)}` }, { label: 'Showcases' }], view: { kind: 'showcases', ...view } });
   });
 
   app.get('/w/:workspace/records', async (c) => {

@@ -23,6 +23,7 @@ import { seedConflicts } from './preview-seed-conflicts.ts';
 import { seedStandard } from './preview-seed-standard.ts';
 import { seedTime, timeEndpoint } from './preview-seed-time.ts';
 import { JOBS_ENV, jobsEndpoint, seedJobs } from './preview-seed-jobs.ts';
+import { seedShowcases } from './preview-seed-showcases.ts';
 
 const port = Number(process.argv[2] ?? 4400);
 if (!Number.isInteger(port) || port <= 0) throw new Error('usage: bun scripts/preview-hub.ts <port>');
@@ -251,6 +252,7 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, ada.headers, 'POST', '/workspaces', { name: 'Atlas' });
   await seedTime(t, (h, m, path, b) => call(t, h, m, path, b), ada, keys);
   await seedJobs(t, (h, m, path, b) => call(t, h, m, path, b), ada, bob);
+  await seedShowcases(t, (h, m, path, b) => call(t, h, m, path, b), ada, comet.slug);
   await createWorker(t.ctx).drain();
 }
 

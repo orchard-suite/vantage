@@ -25,6 +25,7 @@ import type { GoalsModel } from './goal-view.ts';
 import type { StyleBuilderModel } from './style-builder.ts';
 import type { TimeModel } from './time-model.ts';
 import type { AdminJobsPage, JobsPage, SpaceJobsPage } from './jobs.ts';
+import type { ShowcasesPage } from './showcases-page.ts';
 import type { ToolsPage } from './tools.ts';
 import type { SettingsHomeModel } from './settings-model.ts';
 import type { PrefsModel } from './settings-prefs.ts';
@@ -81,6 +82,7 @@ export type View =
   | ({ readonly kind: 'time' } & TimeModel)
   | ({ readonly kind: 'jobs' } & JobsPage)
   | ({ readonly kind: 'space-jobs' } & SpaceJobsPage)
+  | ({ readonly kind: 'showcases' } & ShowcasesPage)
   | ({ readonly kind: 'admin-jobs' } & AdminJobsPage)
   | ({ readonly kind: 'admin-tools' } & ToolsPage)
   | ({ readonly kind: 'settings-home' } & SettingsHomeModel)
