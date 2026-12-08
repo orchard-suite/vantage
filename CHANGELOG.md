@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.55.1](https://github.com/orchard-suite/vantage/compare/v5.55.0...v5.55.1) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** done on a step names the run it wakes ([485c52f](https://github.com/orchard-suite/vantage/commit/485c52f167325e3343bc95293a942e07b69b7083))
+
 ## [5.55.0](https://github.com/orchard-suite/vantage/compare/v5.54.1...v5.55.0) (2026-12-08)
 
 ### Features
