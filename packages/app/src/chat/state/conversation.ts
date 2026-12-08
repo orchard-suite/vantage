@@ -18,7 +18,7 @@ export type Entry =
   | (Placed & { readonly kind: 'message'; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[] })
   | (Placed & { readonly kind: 'text'; readonly turn: string; readonly text: string })
   | (Placed & { readonly kind: 'thinking'; readonly turn: string; readonly text: string })
-  | (Placed & { readonly kind: 'tool'; readonly turn: string; readonly name: string; readonly input: unknown; readonly parent?: string; readonly ended?: { readonly at: string; readonly output: string; readonly error: boolean } })
+  | (Placed & { readonly kind: 'tool'; readonly turn: string; readonly name: string; readonly input: unknown; readonly parent?: string; readonly ended?: { readonly at: string; readonly output: string; readonly error: boolean; readonly images?: readonly string[] } })
   | (Placed & { readonly kind: 'ask'; readonly turn: string; readonly body: Ask; readonly answer?: Answer })
   /** An act that reaches other people, held for the person's Send; `settled` once they sent or cancelled it. */
   | (Placed & { readonly kind: 'act'; readonly turn: string; readonly tool: string; readonly body: HeldAct; readonly settled?: { readonly at: string; readonly outcome: ActOutcome; readonly text: string } })
@@ -139,7 +139,7 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
     case 'tool.started':
       return { ...c, ...at, entries: [...c.entries, { kind: 'tool', id: e.call, seq: e.seq, at: e.at, turn: e.turn, name: e.name, input: e.input, ...(e.parent ? { parent: e.parent } : {}) }] };
     case 'tool.ended':
-      return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'tool' && x.id === e.call, (x) => ({ ...(x as EntryOf<'tool'>), ended: { at: e.at, output: e.output, error: e.error } })) };
+      return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'tool' && x.id === e.call, (x) => ({ ...(x as EntryOf<'tool'>), ended: { at: e.at, output: e.output, error: e.error, ...(e.images ? { images: e.images } : {}) } })) };
     case 'ask':
       return { ...c, ...at, entries: [...c.entries, { kind: 'ask', id: e.ask, seq: e.seq, at: e.at, turn: e.turn, body: e.body }] };
     case 'ask.answered':

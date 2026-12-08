@@ -10,6 +10,7 @@
  * - "pictures": answers with two pictures and a diagram, each of which opens large.
  * - "subagents": hands two reads to subagents side by side, then answers.
  * - "show": sends the person a few words mid-turn and draws a page, then answers.
+ * - "views": renders two views, whose tools return pictures, then answers.
  * - a held turn taken up again: holds while the hub moves it, and says
  *   it picked up where it left off when the test said Resume comes next.
  * - anything else: says the words back at once.
@@ -129,6 +130,17 @@ const show: Step = async (t) => {
   finish(t.say, 0.002);
 };
 
+/** Two renders whose tools return pictures, which stay in view under their steps. */
+const views: Step = async (t) => {
+  for (const [call, view, data] of [['view_floor', 'shop-floor', BLUE], ['view_dock', 'loading-dock', GREEN]] as const) {
+    t.say(toolCall(call, 'mcp__vantage__vantage_render', { address: `harbor/${view}` }));
+    t.say(toolResult(call, [{ type: 'text', text: `The ${view} view.` }, { type: 'image', source: { type: 'base64', media_type: 'image/png', data } }]));
+  }
+  begin(t.say);
+  t.say(textDelta(0, 'The dock view has no street door.'));
+  finish(t.say, 0.002);
+};
+
 export const PICTURES = `The floor: ![Shop floor](data:image/png;base64,${BLUE}) and the dock: ![Loading dock](data:image/png;base64,${GREEN})\n\n\`\`\`mermaid\nflowchart LR\n  Counter[Front counter] --> Kitchen\n\`\`\``;
 
 let resuming = false;
@@ -152,5 +164,6 @@ export function play(text: string): Step {
   if (/\bpictures\b/i.test(said)) return saying(PICTURES);
   if (/\bsubagents\b/i.test(said)) return subagents;
   if (/\bshow\b/i.test(said)) return show;
+  if (/\bviews\b/i.test(said)) return views;
   return saying(`You said: ${said}`);
 }

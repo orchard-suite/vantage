@@ -41,6 +41,7 @@ import { forwardWheelToTimeline } from './minimap-wheel.ts';
 import { useTimelineMinimap } from './use-timeline-minimap.ts';
 import { LiveWorkEntryTimelineRow, ThinkingTimelineRow, WorkGroupSection, WorkGroupToggleTimelineRow } from './work-group-rows.tsx';
 import { createWorkGroupViewState, WorkLogCtx, type WorkGroupViewState, type WorkLogView } from './work-log-context.ts';
+import { ViewedImagesTimelineRow } from './viewed-images-row.tsx';
 import { WorkLogBlock } from './work-log.tsx';
 
 /** What the page around the timeline asks of it: the way back to its end, a frame for a message just sent, and the page keys of the message box. */
@@ -99,6 +100,7 @@ function spacing(row: TimelineRow): string {
   if (row.kind === 'turn-fold' || row.kind === 'working') return 'pb-1.5';
   // The rows of the work log own their trailing space: a group spans several of them.
   if (row.kind === 'work' || row.kind === 'work-live' || row.kind === 'work-toggle') return '';
+  if (row.kind === 'viewed-images') return 'pt-1 pb-4';
   if (row.kind === 'ask' || row.kind === 'thinking' || row.kind === 'attempt-fold' || row.kind === 'sent-message' || row.kind === 'html-render') return 'pb-2';
   if (row.kind === 'message' && row.role === 'user') return row.groupedWithNext ? 'pb-1' : 'pb-4';
   if (row.kind === 'message' && !row.showMeta) return 'pb-2';
@@ -136,6 +138,8 @@ function content(row: TimelineRow, onToggleFold: OnToggleFold, conversationId: s
           <WorkGroupToggleTimelineRow row={row} />
         </WorkLogBlock>
       );
+    case 'viewed-images':
+      return <ViewedImagesTimelineRow row={row} conversationId={conversationId} />;
     case 'ask':
       return <AskRow row={row} />;
     case 'proposed-plan':

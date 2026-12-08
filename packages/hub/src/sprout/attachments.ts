@@ -4,12 +4,16 @@
  * that says how it is served and read, and goes when its conversation goes.
  * A turn hands each to Claude Code as the model reads it: a picture, a PDF,
  * or a text document. Sprout has no disk of its own to read a file from.
+ * A picture a tool returns is kept the same way, so the chat can show what
+ * the model looked at.
  */
 import { createHash } from 'node:crypto';
-import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { BlobStore } from '../blob/blob.ts';
+import type { AppContext } from '../context.ts';
 import { HttpError } from '../http.ts';
-import { ATTACHMENT_MAX_BYTES, attachmentKind, attachmentType, type AttachmentKind, type SproutAttachment } from './contract.ts';
+import { ATTACHMENT_MAX_BYTES, attachmentKind, attachmentType, type AttachmentKind, type EventBody, type SproutAttachment } from './contract.ts';
+import type { TurnReader } from './translate.ts';
 
 /** How each extension is served and read; an id's extension is one of these. */
 const SERVED: Readonly<Record<string, { readonly type: string; readonly kind: AttachmentKind }>> = {
@@ -66,6 +70,42 @@ export async function readAttachment(blob: BlobStore, conversationId: string, id
   if (!served) return undefined;
   const bytes = await blob.get(keyOf(conversationId, id));
   return bytes ? { bytes, ...served } : undefined;
+}
+
+/** A picture a tool returned, named as a file of the conversation is: by its bytes' hash. */
+export interface ViewedPicture {
+  readonly id: string;
+  readonly bytes: Uint8Array;
+  readonly type: string;
+}
+
+/** Names a picture a tool returned; nothing for a type the chat does not show, or one too large to keep. */
+export function viewedPicture(mediaType: string, data: string): ViewedPicture | undefined {
+  const ext = EXTENSION[mediaType];
+  if (!ext || SERVED[ext]?.kind !== 'image') return undefined;
+  const bytes = new Uint8Array(Buffer.from(data, 'base64'));
+  if (bytes.length === 0 || bytes.length > ATTACHMENT_MAX_BYTES.image) return undefined;
+  return { id: `${createHash('sha256').update(bytes).digest('hex')}.${ext}`, bytes, type: SERVED[ext].type };
+}
+
+/**
+ * Reads one of Claude Code's messages and keeps the pictures its tools
+ * returned before the events that name them are written, so the chat never
+ * asks for one not kept yet. A picture that fails to keep is logged, and the
+ * turn goes on without it.
+ */
+export async function readKeepingPictures(ctx: Pick<AppContext, 'blob' | 'log'>, conversationId: string, reader: TurnReader, m: SDKMessage): Promise<EventBody[]> {
+  const events = reader.read(m);
+  await Promise.all(
+    reader.takePictures().map(async (p) => {
+      try {
+        if ((await ctx.blob.size(keyOf(conversationId, p.id))) === undefined) await ctx.blob.put(keyOf(conversationId, p.id), p.bytes, p.type);
+      } catch (error) {
+        ctx.log.error('sprout.picture.failed', { conversationId, error });
+      }
+    }),
+  );
+  return events;
 }
 
 /** Whether the conversation holds every file a message names; a send naming one it does not is refused. */

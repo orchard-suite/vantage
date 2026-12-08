@@ -154,7 +154,8 @@ export type EventBody =
   | { readonly kind: 'thinking'; readonly turn: string; readonly block: number; readonly delta: string }
   /** A tool call; `parent` is the call of the subagent it runs under. */
   | { readonly kind: 'tool.started'; readonly turn: string; readonly call: string; readonly name: string; readonly input: unknown; readonly parent?: string }
-  | { readonly kind: 'tool.ended'; readonly call: string; readonly output: string; readonly error: boolean }
+  /** A tool's end; `images` names the pictures it returned, kept as files of the conversation. */
+  | { readonly kind: 'tool.ended'; readonly call: string; readonly output: string; readonly error: boolean; readonly images?: readonly string[] }
   | { readonly kind: 'ask'; readonly ask: string; readonly turn: string; readonly body: Ask }
   | { readonly kind: 'ask.answered'; readonly ask: string; readonly answer: Answer }
   /** An act that reaches other people, held for the person's Send; `tool` is the tool that makes it. */
@@ -428,7 +429,7 @@ function bodyFits(o: Fields): boolean {
     case 'tool.started':
       return str(o, 'turn') && str(o, 'call') && str(o, 'name') && 'input' in o && optStr(o, 'parent');
     case 'tool.ended':
-      return str(o, 'call') && str(o, 'output') && typeof o['error'] === 'boolean';
+      return str(o, 'call') && str(o, 'output') && typeof o['error'] === 'boolean' && (o['images'] === undefined || strings(o['images']));
     case 'ask':
       return str(o, 'ask') && str(o, 'turn') && isAsk(o['body']);
     case 'ask.answered':

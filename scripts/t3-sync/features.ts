@@ -50,7 +50,7 @@ export const FEATURES: readonly Feature[] = [
     ['timeline.quote', 'Select part of an answer, comment on it, and send it back as a quote', ['AssistantSelectionToolbar*', 'AssistantCitation*', 'assistantCitation*', 'assistantCitations*', 'assistantTextSelection*', 'selectionActions*', 'citationProcedure*', 'useAssistantCitationTarget*']],
     ['timeline.images', 'Images in a message open large, zoom, take marks, and copy with where they came from', ['ExpandedImage*', 'ZoomableImage*', 'markdownImageGallery*', 'ImageAnnotationOverlay*', 'hostImageUrl*', 'copySnapshot*', 'annotationStroke*', 'imageCanvas*']],
     ['timeline.announce', 'A screen reader hears what the agent does', ['ThreadActivityAnnouncer*', 'turnDetailAnnouncement*']],
-    ['timeline.subagents', 'Subagents and background work show under the turn that started them', ['ProviderSubagentBar*', 'SubagentTooltipContent*', 'BackgroundWorkDetails*', 'NativeChildWorkDialog*', 'ChildThreadApprovals*', 'state/subagentDisplay*']],
+    ['timeline.subagents', 'Subagents and background work show under the turn that started them', ['ProviderSubagentBar*', 'SubagentTooltipContent*', 'BackgroundWorkDetails*', 'NativeChildWorkDialog*', 'ChildThreadApprovals*', 'state/subagentDisplay*', 'shared/src/String.*']],
     ['timeline.html', 'A page the agent drew shows in the conversation, and words it sent mid-turn', ['HtmlRender*', 'shared/src/htmlRender*', 'useHtmlRenderTheme*', 'toolOutput*']],
     ['timeline.mcp-apps', 'An MCP app shows in the conversation, with its sign-in', ['McpAppFrame*', 'mcpAppDocumentLink*', 'McpSignInAction*']],
     ['timeline.plan', 'A plan the agent proposes shows as a card to accept', ['ProposedPlanCard*', 'proposedPlan.ts']],

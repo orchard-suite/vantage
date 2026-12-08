@@ -265,7 +265,7 @@ function supersededAttempts(groups: readonly TurnGroup[]): ReadonlyMap<string, s
   return attemptOf;
 }
 
-const isTrailingWork = (row: TimelineRow): boolean => row.kind === 'work' || row.kind === 'work-toggle' || (row.kind === 'event' && row.event.type === 'subagent');
+const isTrailingWork = (row: TimelineRow): boolean => row.kind === 'work' || row.kind === 'work-toggle' || row.kind === 'viewed-images' || (row.kind === 'event' && row.event.type === 'subagent');
 
 /**
  * A turn's last reply keeps its time and copy button where the turn ends:

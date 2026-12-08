@@ -2,6 +2,14 @@ import { describe, expect, test } from 'bun:test';
 import { liveThoughtLine, sliceThoughtPreviewSource } from './thought-line.ts';
 
 describe('liveThoughtLine', () => {
+  test.each([
+    ['See [Foo](https://en.wikipedia.org/wiki/Foo_(bar)) now.', 'See Foo now.'],
+    ['See [Foo](https://example.com/a\\)b) now.', 'See Foo now.'],
+    ['See ![diagram](img_(1).png) and [docs](https://x.dev).', 'See diagram and docs.'],
+  ])('keeps only the label of a markdown link in %j', (thought, expected) => {
+    expect(liveThoughtLine(thought)).toBe(expected);
+  });
+
   test('drops italic marks around a snake_case name and keeps the name whole', () => {
     expect(liveThoughtLine('Check _tool_name_ now.')).toBe('Check tool_name now.');
     expect(liveThoughtLine('Use *quick* and _slow_ reads, not snake_case_name.')).toBe('Use quick and slow reads, not snake_case_name.');

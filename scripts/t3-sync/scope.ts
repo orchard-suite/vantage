@@ -101,6 +101,7 @@ export const SCOPE: Scope = {
     'packages/client-runtime/src/modelTraits.ts',
     'packages/client-runtime/src/state/subagentDisplay*',
     'packages/shared/src/htmlRender*',
+    'packages/shared/src/String.*',
     'packages/shared/src/toolOutput*',
     'apps/web/src/hooks/useHtmlRenderTheme*',
     'packages/client-runtime/src/modelSearch*',

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, test } from 'bun:test';
 import type { SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
 import { OUTPUT_LIMIT, outputText, TurnReader } from './translate.ts';
@@ -98,5 +99,17 @@ describe("reading Claude Code's turn as events", () => {
     const long = 'x'.repeat(OUTPUT_LIMIT + 10);
     expect(outputText(long)).toBe(`${'x'.repeat(OUTPUT_LIMIT)}\n[cut at ${OUTPUT_LIMIT} characters]`);
     expect(outputText(undefined)).toBe('');
+  });
+
+  test('names the pictures a tool returned on its end, once each, and holds them for the run to keep', () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+    const id = `${createHash('sha256').update(png).digest('hex')}.png`;
+    const picture = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: png.toString('base64') } };
+    const odd = { type: 'image', source: { type: 'base64', media_type: 'image/tiff', data: 'AAAA' } };
+    const r = new TurnReader('trn_1', 0);
+    expect(r.read(toolResult('c1', [{ type: 'text', text: 'The dock view' }, picture, picture, odd]))).toEqual([{ kind: 'tool.ended', call: 'c1', output: 'The dock view\n[image]\n[image]\n[image]', error: false, images: [id] }]);
+    expect(r.takePictures().map((p) => [p.id, p.type, p.bytes.length])).toEqual([[id, 'image/png', 7], [id, 'image/png', 7]]);
+    expect(r.takePictures()).toEqual([]);
+    expect(r.read(toolResult('c2', 'no picture'))).toEqual([{ kind: 'tool.ended', call: 'c2', output: 'no picture', error: false }]);
   });
 });

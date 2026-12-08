@@ -4,9 +4,11 @@
  * they grow; a tool call comes whole from the assistant's message, and its
  * end from the result Claude Code hands back. The tools a person answers
  * (a question, a plan) are told by the engine as asks, and a todo list as
- * its own event, so none of them shows as a plain tool call.
+ * its own event, so none of them shows as a plain tool call. A picture a
+ * tool returns is named on its end and held for the run to keep.
  */
 import type { SDKAssistantMessage, SDKMessage, SDKPartialAssistantMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import { viewedPicture, type ViewedPicture } from './attachments.ts';
 import type { EventBody, Todo, Tokens, TurnOutcome } from './contract.ts';
 
 /** Tools the chat draws as something other than a call: asks and the todo list. */
@@ -36,6 +38,8 @@ export class TurnReader {
   private stopped = false;
   /** The model's usage limits as last told, so the chat hears only a change. */
   private limits = '';
+  /** Pictures tools returned that the run has not kept yet. */
+  private pictures: ViewedPicture[] = [];
 
   constructor(
     readonly turn: string,
@@ -50,6 +54,13 @@ export class TurnReader {
   /** The person stopped the turn; its end reads as stopped, not failed. */
   stop(): void {
     this.stopped = true;
+  }
+
+  /** The pictures tools returned since the last take, for the run to keep before it writes the events that name them. */
+  takePictures(): ViewedPicture[] {
+    const taken = this.pictures;
+    this.pictures = [];
+    return taken;
   }
 
   /** Whether the turn was stopped. */
@@ -138,7 +149,10 @@ export class TurnReader {
     const out: EventBody[] = [];
     for (const b of content) {
       if (b.type !== 'tool_result' || this.hidden.has(b.tool_use_id)) continue;
-      out.push({ kind: 'tool.ended', call: b.tool_use_id, output: outputText(b.content), error: b.is_error ?? false });
+      const pictures = picturesOf(b.content);
+      this.pictures.push(...pictures);
+      const images = [...new Set(pictures.map((p) => p.id))];
+      out.push({ kind: 'tool.ended', call: b.tool_use_id, output: outputText(b.content), error: b.is_error ?? false, ...(images.length ? { images } : {}) });
     }
     return out;
   }
@@ -155,6 +169,11 @@ type ResultContent = Extract<Exclude<SDKUserMessage['message']['content'], strin
 export function outputText(c: ResultContent): string {
   const text = c === undefined ? '' : typeof c === 'string' ? c : c.map((p) => (p.type === 'text' ? p.text : `[${p.type}]`)).join('\n');
   return text.length > OUTPUT_LIMIT ? `${text.slice(0, OUTPUT_LIMIT)}\n[cut at ${OUTPUT_LIMIT} characters]` : text;
+}
+
+function picturesOf(c: ResultContent): ViewedPicture[] {
+  if (!Array.isArray(c)) return [];
+  return c.flatMap((p) => (p.type === 'image' && p.source?.type === 'base64' ? (viewedPicture(p.source.media_type, p.source.data) ?? []) : []));
 }
 
 function todosOf(input: unknown): Todo[] {

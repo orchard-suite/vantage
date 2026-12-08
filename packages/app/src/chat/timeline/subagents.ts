@@ -1,6 +1,6 @@
-// upstream: t3code timeline.subagents@81067ae2c3be73c6986eb40c315527df1d700d67
+// upstream: t3code timeline.subagents@83fdc346498f86cfb4ddbd74172da6e28effa0c9
 // upstream: t3code apps/web/src/components/chat/TimelineV2EventRow.logic.ts@81067ae2c3be73c6986eb40c315527df1d700d67
-// upstream: t3code packages/client-runtime/src/state/subagentDisplay.ts@81067ae2c3be73c6986eb40c315527df1d700d67
+// upstream: t3code packages/client-runtime/src/state/subagentDisplay.ts@83fdc346498f86cfb4ddbd74172da6e28effa0c9
 /**
  * A subagent Sprout handed part of its work to: Claude Code's Agent tool,
  * read from its call, the steps it took under that call, and the task the
@@ -8,6 +8,7 @@
  * the same model and tools; none is a conversation of its own, so a person
  * reads its work, never writes to it.
  */
+import { graphemeCutIndex, trimCutPrefix } from '../lib/grapheme-cut.ts';
 import type { Conversation, Entry, EntryOf, Task } from '../state/conversation.ts';
 import { workEntryOf, type WorkLogEntry } from '../work-log/entry.ts';
 import { workEntryDisplayLabel } from '../work-log/presentation.ts';
@@ -153,25 +154,32 @@ export function subagentDetailPreview(input: { readonly status: SubagentStatus; 
   const detail = preferred?.trimStart() || fallback?.trimStart() || '';
   if (detail.length <= 280) return detail.trimEnd().replace(/\s+/gu, ' ') || null;
   const whitespace = /\s+/uy;
-  let compact = '';
-  for (let index = 0; index < detail.length; index += 1) {
+  const characters: string[] = [];
+  let units = 0;
+  for (let index = 0; index < detail.length; ) {
     whitespace.lastIndex = index;
     const gap = whitespace.exec(detail);
     if (gap) {
       index += gap[0].length;
       if (index === detail.length) break;
-      if (compact.length > 0) compact += ' ';
+      if (characters.length > 0) {
+        if (units + 1 > 280) return `${trimCutPrefix(characters.join(''), ' ')}…`;
+        characters.push(' ');
+        units += 1;
+      }
     }
-    compact += detail[index];
-    if (compact.length > 280) {
-      let end = 280;
-      const previous = compact.charCodeAt(end - 1);
-      const next = compact.charCodeAt(end);
-      if (previous >= 0xd800 && previous <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) end -= 1;
-      return `${compact.slice(0, end).trimEnd()}…`;
+    const character = String.fromCodePoint(detail.codePointAt(index) ?? 0);
+    index += character.length;
+    if (units + character.length > 280) {
+      const end = characters.length;
+      characters.push(character);
+      const cut = graphemeCutIndex(characters, end);
+      return `${trimCutPrefix(characters.slice(0, cut).join(''), characters[cut] ?? '')}…`;
     }
+    characters.push(character);
+    units += character.length;
   }
-  return compact || null;
+  return characters.join('') || null;
 }
 
 /** A subagent's line on its card: Markdown links and list marks dropped, on one line. */

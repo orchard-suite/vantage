@@ -21,7 +21,7 @@ import type { Answer, Ask, ConversationMode, Effort, EventBody, Tokens, TurnOutc
 import { pricesOf } from '../revise/prices.ts';
 import { Inbox, userMessage } from './inbox.ts';
 import { answerTool } from './tool-asks.ts';
-import { attachmentBlocks } from './attachments.ts';
+import { attachmentBlocks, readKeepingPictures } from './attachments.ts';
 import { titleFrom, type From, type Person } from './instructions.ts';
 import { TurnMeter, type Spent, type TurnBudget } from './meter.ts';
 import type { Door, Held, Session, StartSession } from './session.ts';
@@ -377,7 +377,7 @@ export class ConversationRun {
     if (m.type === 'prompt_suggestion') return void (this.done && m.suggestion.trim() && append(this.deps.ctx.db, this.id, [{ kind: 'suggestion', turn: this.done, text: m.suggestion.trim() }]).catch((err: unknown) => this.deps.ctx.log.error('sprout.suggestion.failed', { conversationId: this.id, error: err })));
     if (!this.reader) return;
     if (m.type === 'result') return this.finish(m);
-    const events = this.reader.read(m);
+    const events = await readKeepingPictures(this.deps.ctx, this.id, this.reader, m);
     if (!this.spoke && events.some((e) => e.kind === 'text')) {
       this.spoke = true;
       this.deps.ctx.metrics.sproutFirstWord.record((performance.now() - this.startedAt) / 1000);
