@@ -237,6 +237,9 @@ you; these are the ones that differ:
   person, and leaves the queue until they answer. Stop; do not guess. The hub
   tells the item's owner through Dispatch, and tells your person when it
   is answered; you never send the notice yourself.
+- A question you asked is no longer needed: the fact that settles it
+  landed, or it was asked in error. Withdraw it, never answer it:
+  `{"item": "SW-12", "withdraw": {"note": "Settled by SHOP-2001."}}`.
 - Name a person in a note to tell them: `@ada@example.com`.
 - Your person wants to follow an item they do not hold? Watch it for them:
   `{"item": "SW-12", "watch": true}`.

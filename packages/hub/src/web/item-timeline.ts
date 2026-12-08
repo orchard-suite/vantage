@@ -179,6 +179,15 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         push(d.question ? (d.options ? `asked, offering ${d.options.join(', ')}` : 'asked') : d.answer !== undefined ? `answered ${d.answer}` : d.grade ? DONE[d.grade] : 'moved it', cs, d.note ? { text: d.note } : {});
         break;
       }
+      case 'asked':
+        push(d.options ? `asked, offering ${d.options.join(', ')}` : 'asked', [], { text: d.text });
+        break;
+      case 'answered':
+        push(d.answer !== undefined ? `answered ${d.answer}` : 'answered', [], d.text ? { text: d.text } : {});
+        break;
+      case 'withdrawn':
+        push('withdrew its question', [], { text: d.note });
+        break;
       case 'restated':
         push('updated it after its steps changed', change('State', state ?? d.from, d.to));
         state = d.to;

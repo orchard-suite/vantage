@@ -232,6 +232,8 @@ export type EventData =
   | { readonly type: 'asked'; readonly id: string; readonly text: string; readonly options?: readonly string[]; readonly to: readonly Owner[]; readonly by: string | null; readonly agent?: string | null; readonly run?: string }
   /** An open question answered: the option picked, the words, or both; it moves nothing and clears the question. */
   | { readonly type: 'answered'; readonly asked: string; readonly answer?: string; readonly text?: string }
+  /** An open question withdrawn by the side that asked it, with why: the fact that settled it, or that it was asked in error. It answers nothing and clears the question. */
+  | { readonly type: 'withdrawn'; readonly asked: string; readonly note: string }
   /** A run in the catalog the item waits on ended (ORC-1019): how, why when not well, and its page. */
   | { readonly type: 'waited'; readonly target: string; readonly state: string; readonly well: boolean; readonly reason?: string; readonly link?: string }
   | { readonly type: 'unlinked'; readonly rel: LinkRel; readonly target: string }
@@ -465,6 +467,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'asked':
       return { ...s, questions: [...before.questions.filter((q) => q.id !== d.id), { id: d.id, text: d.text, ...(d.options ? { options: d.options } : {}), to: d.to, by: d.by, agent: d.agent ?? null, run: d.run ?? null, at: e.at }] };
     case 'answered':
+    case 'withdrawn':
       return { ...s, questions: before.questions.filter((q) => q.id !== d.asked) };
     case 'note-edited':
     case 'waited':

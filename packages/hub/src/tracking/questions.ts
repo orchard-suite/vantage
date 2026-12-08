@@ -146,6 +146,39 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
   });
 }
 
+/** Whether the caller is the side that asked: the one who asked, an agent acting for that person, or, for a question the hub asked, the item's owner and their agents, for whom the hub asked it. */
+function askingSide(q: Question, s: Pick<ItemState, 'owner'>, p: Pick<Principal, 'userId' | 'teamIds'>): boolean {
+  if (q.by) return q.by === p.userId;
+  return s.owner ? (s.owner.kind === 'user' ? s.owner.id === p.userId : p.teamIds.includes(s.owner.id)) : false;
+}
+
+/**
+ * The side that asked withdraws an open question it no longer needs
+ * (VAN-3137): the fact that settles it landed, or it was asked in error.
+ * It answers nothing and picks no option; it clears the question, says
+ * why, and tells the people it asked and the item's holder. Any state.
+ */
+export async function withdrawQuestion(ctx: AppContext, p: Principal, ref: string, input: { readonly note: string; readonly question?: string | undefined }, key: string | undefined): Promise<WriteAnswer> {
+  const again = await repeat(ctx, p, key);
+  if (again) return again;
+  const note = input.note.trim();
+  if (!note) throw badRequest('a withdrawal says why in a note: the fact that settled the question, or that it was asked in error');
+  if (note.length > NOTE_MAX) throw badRequest(`a withdrawal's note is at most ${NOTE_MAX} characters`);
+  const f = await findItem(ctx, p, ref);
+  requireNotManaged(f);
+  const def = f.kind.definition;
+  const members = await membersOf(ctx.db, p.orgId, def);
+  return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
+    const s = before!;
+    const mine = [...s.questions].reverse().filter((q) => askingSide(q, s, p));
+    const q = input.question ? s.questions.find((x) => x.id === input.question) : mine[0];
+    if (!q) throw new HttpError(409, input.question ? `${s.key} has no open question ${input.question}` : `${s.key} has no open question your side asked`);
+    if (!askingSide(q, s, p)) throw forbidden(`${s.key}'s question was asked by someone else; only the side that asked withdraws it, and only the person it asks answers it`);
+    const data: EventData = { type: 'withdrawn', asked: q.id, note };
+    return { events: [{ id: s.id, data }], line: `${s.key} withdrew its question; it stays in ${s.state}`, key: s.key, named: (x) => namedBy(def, x, members) };
+  });
+}
+
 /** A question that parked an item in a state, before a question was a fact (VAN-3137): the state it was asked in, its words and answers, and who asked. */
 export interface Parked {
   readonly from: string;

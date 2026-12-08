@@ -99,7 +99,7 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
       const def = kind.definition;
       const members = await membersOf(ctx.db, a.after.orgId, def);
       const teams = await teamPeople(ctx.db, teamsNamed(a.after, members));
-      const note = a.data.type === 'noted' || a.data.type === 'note-edited' || a.data.type === 'asked' ? a.data.text : a.data.type === 'answered' ? (a.data.text ?? '') : a.data.type === 'moved' ? (a.data.note ?? '') : '';
+      const note = a.data.type === 'noted' || a.data.type === 'note-edited' || a.data.type === 'asked' ? a.data.text : a.data.type === 'answered' ? (a.data.text ?? '') : a.data.type === 'withdrawn' ? a.data.note : a.data.type === 'moved' ? (a.data.note ?? '') : '';
       const found = note ? await mentionedIn(ctx.db, a.after.orgId, a.after.workspaceId, note) : [];
       // An edited note tells only the people it newly names.
       const had = a.data.type === 'note-edited' && a.data.was ? new Set(await mentionedIn(ctx.db, a.after.orgId, a.after.workspaceId, a.data.was)) : new Set<string>();

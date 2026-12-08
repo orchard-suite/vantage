@@ -199,6 +199,12 @@ function eventNotices(input: NoticeInput): Notice[] {
       if (data.text) mention(data.text);
       break;
     }
+    case 'withdrawn': {
+      // A withdrawal tells the people the question asked, so it leaves their Desk with a reason, and the item's holders.
+      const q = before?.questions.find((x) => x.id === data.asked);
+      out.push({ kind: 'answered', to: [...(q ? q.to.flatMap((o) => ownerPeople(o, teams)) : []), ...after.holders, ...(after.claim ? [after.claim.userId] : [])], title: `${by} withdrew the question on ${k}: ${title}`, text: clip(data.note) });
+      break;
+    }
     case 'moved': {
       if (actor.hub) {
         // Nobody made a move the proof made, so the people the item names hear it as news (VAN-3009), beside any move it now waits for.

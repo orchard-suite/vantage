@@ -3215,7 +3215,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (ORC-4007). The item folds its newest run. A note may be addressed to
   the run working it, or to its next round; a question may offer answers,
   and a person picks one, or answers in words, which clears the question
-  and moves nothing (VAN-3137); a
+  and moves nothing (VAN-3137). The side that asked (the one who asked,
+  an agent of the same person, or for a question the hub asked, the
+  item's owner and their agents) may withdraw one it no longer needs,
+  with a note that says why; a withdrawal answers nothing; a
   run that ends failed or out of budget asks for a person, who retries,
   refines, or withdraws it. Each is an item event, so the broker carries
   it to the runtime. An agent reads the rounds at `<key>#runs`. The item
