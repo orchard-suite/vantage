@@ -2276,16 +2276,26 @@ person has the same two acts on the Desk and on the card's own
 page, where the Desk shows a workspace's cards as one row that opens
 them one by one.
 
-**Sweep a registry seam by seam.** `vantage_outline <PREFIX>#seams` lists
-the seams with their records, the records on no seam by category, the
-open conflicts, and the pairs ruled not a conflict, which are never
-raised again. `vantage_read <PREFIX>#seam-<n>` hands one seam's records
-with their Context, Decision, and Consequences; `<PREFIX>#seam-off-<digit>`
-hands one category of the records on no seam. Each comes in pages that
-fit one read: a page that is not the last ends with the read that goes
-on (`<PREFIX>#seam-off-3.2`). Read every page. Read every seam, compare what its records decide
-with each other and with what earlier seams said on the same subject,
-then check each clash against the code before you file it.
+**Sweep a registry as a fold.** `vantage_outline <PREFIX>#sweep` says how
+many pages the hand-out holds, the open conflicts, and the pairs ruled not
+a conflict, which are never raised again. `vantage_read <PREFIX>#sweep`
+hands every accepted record, oldest first, each with its Decision (up to
+what it means for the code) and the records it amends, is amended by,
+supersedes, and names as related. Each page fits one read and ends with
+the read that goes on (`<PREFIX>#sweep.2`). No grouping by seam, category,
+or shared words keeps the two sides of every clash together, so read every
+page before you compare, and keep it all in view. Then fold it one page
+at a time, oldest first, one answer per page: for each record on the
+page, which passage of an earlier one is no longer true once it holds?
+Look through each lens: what an amendment changed that the amended
+record still says; each "never", "only", "always", "every", or "first"
+it breaks; what the system never sends, calls, or runs that it has the
+system do; two orders, defaults, or counts for the same things; a rule
+for all of something against an older special case it does not carve
+out; and a name it replaces that an earlier record still uses. Write the
+page's clashes out, check each against the code, and file them before
+the next page. A name a record lists in its `retires`, and a citation of
+a superseded record, are the `stale-reference` insight's, not a sweep's.
 
 **File one** with a `vantage_write` to `conflicts`:
 
@@ -5660,14 +5670,6 @@ views: []
     scope that names no steward is the admins' to hold, and raises none.
   - `stale-reference`: an accepted record still points to a record or a
     name a later record replaced (see Conflicts between records).
-- **What one holds.** Labels `detector`, `subject` (what it is about),
-  `severity` (high, medium, low), and `fingerprint`, a hash of its
-  facts. Its body opens with one line for a person, what to do about
-  it, then lists its evidence by address (`SW-12#history`,
-  `PLANM-2#forecast`, `standard/checkout`), its facts under `## Facts`,
-  and, when it has a fix, the acts that end it under `## Acts`. A person
-  sees the title, that line, and the evidence; the detector, the subject,
-  the fingerprint, the facts, and the edit stay in the text for agents.
   - Roadmap health (VAN-3067), on every kind with a horizon:
     `owed-work`, an accepted record that says what it means for the
     code and no item links, decided since its registry's first record an
@@ -5683,6 +5685,14 @@ views: []
     that adds or changes a seam needs a record; any other is an item
     under its outcome). Each ends itself once the roadmap no longer shows
     it: fix the roadmap, and the hub dismisses the card with that reason.
+- **What one holds.** Labels `detector`, `subject` (what it is about),
+  `severity` (high, medium, low), and `fingerprint`, a hash of its
+  facts. Its body opens with one line for a person, what to do about
+  it, then lists its evidence by address (`SW-12#history`,
+  `PLANM-2#forecast`, `standard/checkout`), its facts under `## Facts`,
+  and, when it has a fix, the acts that end it under `## Acts`. A person
+  sees the title, that line, and the evidence; the detector, the subject,
+  the fingerprint, the facts, and the edit stay in the text for agents.
   An open card takes its detector's words as they are now: when a
   detector says it better, the hub rewords the cards still open. Its scope is the
   finding's, and its owner that scope's steward. A detector files into

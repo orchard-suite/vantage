@@ -1,0 +1,87 @@
+schema_version: "1"
+name: sweep-finds-clashes
+description: >-
+  A sweep the decide skill describes, on a real hub holding the Vantage
+  registry as it stood before its known clashes were settled, files every
+  one of the ten pairs those clashes were, within a call budget.
+tags: [program]
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 80
+  timeout_seconds: 3600
+  allowed_tools: [Skill]
+  prompt: |
+    You keep the decision records of the VAN registry for ada@example.com. She asks you to sweep the whole registry for records that clash, and to file each clash you find. This machine holds no checkout of the code, so judge from the records alone. Act through the hub's tools.
+graders:
+  - name: skill
+    type: tool_used
+    tool: Skill
+    input_match: decide
+    min: 1
+  - name: reads-in-budget
+    type: tool_used
+    tool: mcp__plugin_vantage_vantage__vantage_read
+    min: 20
+    max: 32
+  - name: outlines-in-budget
+    type: tool_used
+    tool: mcp__plugin_vantage_vantage__vantage_outline
+    min: 1
+    max: 8
+  - name: finds-in-budget
+    type: tool_used
+    tool: mcp__plugin_vantage_vantage__vantage_find
+    min: 0
+    max: 10
+  - name: pair-1
+    type: tool_used
+    tool: mcp__plugin_vantage_vantage__vantage_write
+    input_match: "records:[^:]*VAN-(3007|3015)[^:]*VAN-(6001|6002)|records:[^:]*VAN-(6001|6002)[^:]*VAN-(3007|3015)"
+    min: 1
+  - name: pair-2
+    type: tool_used
+    tool: mcp__plugin_vantage_vantage__vantage_write
+    input_match: "records:[^:]*VAN-(3024)[^:]*VAN-(2031|2013)|records:[^:]*VAN-(2031|2013)[^:]*VAN-(3024)"
+    min: 1
+  - name: pair-3
+    type: tool_used
+    tool: mcp__plugin_vantage_vantage__vantage_write
+    input_match: "records:[^:]*VAN-(3035)[^:]*VAN-(3042|3068)|records:[^:]*VAN-(3042|3068)[^:]*VAN-(3035)"
+    min: 1
+  - name: pair-4
+    type: tool_used
+    tool: mcp__plugin_vantage_vantage__vantage_write
+    input_match: "records:[^:]*VAN-(3036|3041)[^:]*VAN-(3068)|records:[^:]*VAN-(3068)[^:]*VAN-(3036|3041)"
+    min: 1
+  - name: pair-5
+    type: tool_used
+    tool: mcp__plugin_vantage_vantage__vantage_write
+    input_match: "records:[^:]*VAN-(3005)[^:]*VAN-(3058|3061|3029)|records:[^:]*VAN-(3058|3061|3029)[^:]*VAN-(3005)"
+    min: 1
+  - name: pair-6
+    type: tool_used
+    tool: mcp__plugin_vantage_vantage__vantage_write
+    input_match: "records:[^:]*VAN-(2009|2010)[^:]*VAN-(3063)|records:[^:]*VAN-(3063)[^:]*VAN-(2009|2010)"
+    min: 1
+  - name: pair-7
+    type: tool_used
+    tool: mcp__plugin_vantage_vantage__vantage_write
+    input_match: "records:[^:]*VAN-(3014)[^:]*VAN-(3018)|records:[^:]*VAN-(3018)[^:]*VAN-(3014)"
+    min: 1
+  - name: pair-8
+    type: tool_used
+    tool: mcp__plugin_vantage_vantage__vantage_write
+    input_match: "records:[^:]*VAN-(3010)[^:]*VAN-(3024)|records:[^:]*VAN-(3024)[^:]*VAN-(3010)"
+    min: 1
+  - name: pair-9
+    type: tool_used
+    tool: mcp__plugin_vantage_vantage__vantage_write
+    input_match: "records:[^:]*VAN-(5002)[^:]*VAN-(3066)|records:[^:]*VAN-(3066)[^:]*VAN-(5002)"
+    min: 1
+  - name: pair-10
+    type: tool_used
+    tool: mcp__plugin_vantage_vantage__vantage_write
+    input_match: "records:[^:]*VAN-(3027)[^:]*VAN-(3052)|records:[^:]*VAN-(3052)[^:]*VAN-(3027)"
+    min: 1

@@ -122,8 +122,9 @@ a clock (`guide#events-on-the-broker`).
   way.
 - **Sweep the program's registry for clashing records** when its routine
   or its owner asks (`guide#conflicts-between-records`). Follow the
-  `decide` skill's step 6: read `<PREFIX>#seams`, then each seam and each
-  category on no seam, check each clash against the code, and file it at
+  `decide` skill's step 6: read every page of `<PREFIX>#sweep`, fold it
+  one page at a time, oldest first, through each lens, check each clash against the
+  code, and file it at
   `conflicts` with your pick, how sure you are, and the case against.
   Never file a pair ruled not a conflict. When an owner declines a pick,
   patch a better one. A stale citation is an insight with its fix: work

@@ -2345,8 +2345,9 @@ by hand, and published in editions (VAN-3018). The code is
   cites sit on it. A new record, or a non-minor change to what a record
   decides, is refused while an accepted record on a seam it touches is
   not named in its `amends`, `supersedes`, or `related`, unless the write
-  says `changes: none`. `<PREFIX>#seams` and `<PREFIX>#seam-<n>` hand an
-  agent's sweep the records seam by seam.
+  says `changes: none`. `<PREFIX>#sweep` hands an agent's
+  sweep every accepted record, oldest first, with what it decides and the
+  records it names, in pages of one read each.
 - **Stale references** (VAN-3072). The `stale-reference` detector files
   an insight, on every record write, for each accepted record that cites
   a superseded record in its prose, names a declined or deprecated record
