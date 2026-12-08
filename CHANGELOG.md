@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.62.1](https://github.com/orchard-suite/vantage/compare/v5.62.0...v5.62.1) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** hub sessions never compile a query ([c2986ef](https://github.com/orchard-suite/vantage/commit/c2986ef65a2624565c8f36605a650eb4326c263e))
+
 ## [5.62.0](https://github.com/orchard-suite/vantage/compare/v5.61.4...v5.62.0) (2026-12-08)
 
 ### Features
