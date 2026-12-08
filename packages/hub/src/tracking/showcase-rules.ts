@@ -9,6 +9,9 @@
  * - A single item is told in the page of the item it is a piece of. It is
  *   owed a page of its own only when it is loose (a piece of nothing, or
  *   of an item whose pieces have pieces) and it holds a picture.
+ * - A picture is an image that says what it shows: one attached with a
+ *   shot, or one a tick names as what met its line. Any other image may be
+ *   a mockup or a report of a fault, and earns no page.
  *
  * The verdict is the one thing stored (showcase.ts). A job's verdict
  * stands until the item's pieces or releases move; a person's stands until
@@ -34,7 +37,8 @@ const HAS_PIECES = `exists (select 1 from ${PIECES} ip where ip.item_id = i.id)`
 /** The item (aliased `i`) is a piece of an item whose pieces are all single items: that item's page tells it. */
 const TOLD_ABOVE = `exists (select 1 from ${PIECES} up where up.piece_id = i.id and not exists (select 1 from ${PIECES} sib join ${PIECES} deep on deep.item_id = sib.piece_id where sib.item_id = up.item_id))`;
 
-const HAS_PICTURE = "exists (select 1 from item_files pf where pf.item_id = i.id and pf.content_type like 'image/%')";
+const HAS_PICTURE =
+  "exists (select 1 from item_files pf where pf.item_id = i.id and pf.content_type like 'image/%' and (pf.shot is not null or exists (select 1 from jsonb_array_elements(i.ticks) tk where tk -> 'evidence' ->> 'picture' = pf.id::text)))";
 
 /** The item (aliased `i`, its kind `k`) can have a page of its own: it has pieces, or it is loose and holds a picture. */
 export const SHOWABLE = `(not ${NOT_DELIVERY} and (${HAS_PIECES} or (not ${TOLD_ABOVE} and ${HAS_PICTURE})))`;

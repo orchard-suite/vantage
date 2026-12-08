@@ -6,6 +6,8 @@ import { linkCommits } from '../tracking/commits.ts';
 import { findItem } from '../tracking/access.ts';
 import { find, get } from '../tracking/read.ts';
 import { showcase } from '../tracking/showcase.ts';
+import { tick } from '../tracking/tick.ts';
+import { itemPart } from '../text/items.ts';
 import { undoRun } from '../tracking/undo.ts';
 import { attach, hold, link, move, put } from '../tracking/write.ts';
 import { seeded } from './fixture.ts';
@@ -66,10 +68,16 @@ describe('which done items are owed a showcase', () => {
     expect((await findItem(s.t.ctx, s.p, 'PLAN-1')).item.state).toBe('shipped');
     expect(await s.due()).toEqual(['PLAN-1']);
 
+    // An image that says nothing of what it shows may be a mockup or a report of a fault: it earns no page, and the files call it no picture.
+    await attach(s.t.ctx, s.p, 'SW-3', { name: 'report.png', contentType: 'image/png', body: PNG }, s.key());
+    expect(await s.due()).toEqual(['PLAN-1']);
+    expect(await itemPart(s.t.ctx, s.p, 'SW-3', 'files')).not.toContain('picture:');
+
     // A loose item with a picture of what it changed is owed a small page.
     await attach(s.t.ctx, s.p, 'SW-3', { name: 'footer.png', contentType: 'image/png', body: PNG, shot: { screen: 'Footer', when: 'after', data: 'Demo shop' } }, s.key());
     expect(await s.due()).toEqual(['PLAN-1', 'SW-3']);
     expect((await s.t.ctx.db.query<{ shot: unknown }>("select shot from item_files where name = 'footer.png'"))[0]!.shot).toEqual({ screen: 'Footer', when: 'after', data: 'Demo shop' });
+    expect(await itemPart(s.t.ctx, s.p, 'SW-3', 'files')).toEndWith('  picture: after, Footer (on Demo shop)');
 
     // A piece with a picture is still told in the page above it.
     await attach(s.t.ctx, s.p, 'SW-1', { name: 'cache.png', contentType: 'image/png', body: PNG }, s.key());
@@ -81,14 +89,15 @@ describe('which done items are owed a showcase', () => {
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'The shop sells abroad' }, s.key());
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices show in euros', parent: 'PLAN-1' }, s.key());
     await put(s.t.ctx, s.p, { kind: 'SW', title: 'Convert at the day rate' }, s.key());
-    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Translate the checkout', parent: 'PLAN-1' }, s.key());
+    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Translate the checkout', parent: 'PLAN-1', body: '## Done when\n\n- The checkout reads in French.\n' }, s.key());
     await link(s.t.ctx, s.p, 'PLAN-2', { rel: 'proof', target: 'SW-1' }, s.key());
+    await attach(s.t.ctx, s.p, 'SW-2', { name: 'checkout.png', contentType: 'image/png', body: PNG }, s.key());
+    await tick(s.t.ctx, s.p, 'SW-2', { criterion: 1, picture: 'checkout.png' }, s.key());
     for (const k of ['SW-1', 'SW-2', 'PLAN-2', 'PLAN-1']) await s.finish(k);
     // PLAN-2 has a piece by proof; PLAN-1 has pieces, one with pieces of its own.
-    expect(await s.due()).toEqual(['PLAN-1', 'PLAN-2']);
-    // SW-2 sits beside a piece that has pieces, so it is loose: a picture earns it a page.
-    await attach(s.t.ctx, s.p, 'SW-2', { name: 'checkout.png', contentType: 'image/png', body: PNG }, s.key());
+    // SW-2 sits beside a piece that has pieces, so it is loose: the picture that met its line is of the finished work and earns it a page.
     expect(await s.due()).toEqual(['PLAN-1', 'PLAN-2', 'SW-2']);
+    expect(await itemPart(s.t.ctx, s.p, 'SW-2', 'files')).toEndWith('  picture: after, proves line 1');
   });
 });
 
