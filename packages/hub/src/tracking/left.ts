@@ -15,6 +15,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
 import { findItem, reachOf } from './access.ts';
+import { isStep } from './links.ts';
 import type { HandOut } from './handout.ts';
 import { claimHolds } from './liveness.ts';
 import { ownerKey, ownerLabels } from './owner.ts';
@@ -104,7 +105,8 @@ export async function leftOf(ctx: AppContext, p: Principal, run: string): Promis
       queue.push(b.key);
     }
     const parent = item.links.find((l) => l.rel === 'part-of')?.target;
-    if (parent) parents.add(parent);
+    // A step is its person's and never carries its parent (VAN-3139): the parent shows as waiting on it.
+    if (parent && !isStep(f.kind)) parents.add(parent);
     const owner = item.owner ? ((await ownerLabels(ctx.dbRead, [item.owner])).get(ownerKey(item.owner)) ?? 'its owner') : null;
     const live = item.claim && (await claimHolds(ctx.dbRead, item.orgId, item.claim)) ? item.claim : undefined;
     const elsewhere = asked ? undefined : live && live.run !== run ? (live.agentId ? 'another run holds it' : 'a person holds it') : item.holders.some((x) => x !== h.by && x !== p.userId) ? 'someone else holds it' : undefined;

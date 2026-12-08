@@ -14,6 +14,7 @@ import { badRequest } from '../http.ts';
 import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
 import { claim, finish, renew } from '../tracking/work.ts';
 import { ask, withdrawQuestion } from '../tracking/questions.ts';
+import { fileStep, type StepInput } from '../tracking/step-task.ts';
 import { undoRun } from '../tracking/undo.ts';
 import { measure } from '../tracking/measure.ts';
 import { discard, restore } from '../tracking/discard.ts';
@@ -57,6 +58,7 @@ interface Action {
   readonly ask?: string | undefined;
   readonly options?: string[] | undefined;
   readonly withdraw?: { readonly note: string; readonly question?: string | undefined } | undefined;
+  readonly task?: StepInput | undefined;
   readonly delegate?: boolean | string | undefined;
   readonly watch?: boolean | undefined;
   readonly undo?: { run: string; positions?: number[] | undefined; preview?: boolean | undefined } | undefined;
@@ -92,7 +94,7 @@ async function recordRuling(ctx: AppContext, p: Principal, item: string, verb: s
   return { status: 'done', line: `${d.ref} ${decline ? 'declined what waited on it' : 'accepted'}; it is ${d.status}${d.revision ? ', and a revision still waits' : ''} ${ctx.config.PUBLIC_URL}${recordUrl(d.workspace, d.ref)}`, key: '' };
 }
 
-/** Runs one action: exactly one of move, hold, release, watch, place, delegate, measure, discard, restore, holds, tick, promote, demote, split, merge, stamp, starter, note_edit, note_retract, suggest, link, unlink, attach, or a note alone. */
+/** Runs one action: exactly one of move, task, hold, release, watch, place, delegate, measure, discard, restore, holds, tick, promote, demote, split, merge, stamp, starter, note_edit, note_retract, suggest, link, unlink, attach, or a note alone. */
 export async function runAction(ctx: AppContext, p: Principal, a: Action): Promise<WriteAnswer> {
   const key = a.key ?? randomId();
   if (a.command !== undefined) {
@@ -106,7 +108,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   }
   if (!a.item) throw badRequest('an action names its item, or is a command');
   const item = a.item;
-  const verbs = (['move', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'delegate', 'watch', 'accept', 'measure', 'discard', 'restore', 'holds', 'tick', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'watch' || v === 'starter'));
+  const verbs = (['move', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'watch', 'accept', 'measure', 'discard', 'restore', 'holds', 'tick', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'watch' || v === 'starter'));
   if (verbs.length > 1) throw badRequest(`one action does one thing; ${verbs.join(' and ')} go in separate actions`);
   if (a.revision !== undefined && !a.move) throw badRequest('revision goes with a move; to set it alone, the owner puts the item');
   if (a.on !== undefined && !a.move) throw badRequest('on goes with a report-done move: the day the work was done');
@@ -148,6 +150,8 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
       return ask(ctx, p, a.item, a.ask!, key, a.options);
     case 'withdraw':
       return withdrawQuestion(ctx, p, a.item, a.withdraw!, key);
+    case 'task':
+      return fileStep(ctx, p, a.item, a.task!, key);
     case 'measure':
       return measure(ctx, p, a.item, { value: a.measure!, note: a.note }, key);
     case 'discard':

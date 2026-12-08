@@ -27,7 +27,7 @@ function desk(o: Partial<ViewOf<'desk'>> = {}, stage?: StageView): ViewOf<'desk'
   const rows = [row('item:PROP-1', { lane: 'approve', form: 'proposal' }), row('item:SW-1', { asks: 'Should the cache live a week?', weight: { ...NO_WEIGHT, frees: 2, urgency: 'high' } }), row('record:SHOP-3001', { lane: 'decide', form: 'record' })];
   return {
     kind: 'desk',
-    desk: { rows, mentioned: [], counts: { all: 3, approve: 1, answer: 1, decide: 1, check: 0 }, more: 0 },
+    desk: { rows, mentioned: [], counts: { all: 3, approve: 1, answer: 1, do: 0, decide: 1, check: 0 }, more: 0 },
     tab: 'all',
     open: stage?.row.id ?? 'item:PROP-1',
     stage: stage ? { stage, at: 1, of: 3 } : { empty: true, gone: false },
@@ -77,7 +77,7 @@ describe('the Desk', () => {
   });
 
   test('names an agent that asked and let go as stopped, in red', () => {
-    const v = desk({ desk: { rows: [row('item:SW-2', { agent: 'stopped', who: { kind: 'agent', name: 'vantage on laptop-1', live: false } })], mentioned: [], counts: { all: 1, approve: 0, answer: 1, decide: 0, check: 0 }, more: 0 } });
+    const v = desk({ desk: { rows: [row('item:SW-2', { agent: 'stopped', who: { kind: 'agent', name: 'vantage on laptop-1', live: false } })], mentioned: [], counts: { all: 1, approve: 0, answer: 1, do: 0, decide: 0, check: 0 }, more: 0 } });
     const { container } = drawIn(<DeskView view={v} />);
     expect(container.querySelector('.dq-st')?.className).toBe('dq-st t-red');
     expect(container.querySelector('.dq-st')?.textContent).toBe('Stopped');
@@ -94,7 +94,7 @@ describe('the Desk', () => {
   });
 
   test('says nothing waits, and how heavy the reader\'s load is', () => {
-    const v = desk({ desk: { rows: [], mentioned: [], counts: { all: 0, approve: 0, answer: 0, decide: 0, check: 0 }, more: 0 }, load: { text: '9 open, none finished in 30 days', over: true } });
+    const v = desk({ desk: { rows: [], mentioned: [], counts: { all: 0, approve: 0, answer: 0, do: 0, decide: 0, check: 0 }, more: 0 }, load: { text: '9 open, none finished in 30 days', over: true } });
     const { container, getAllByText } = drawIn(<DeskView view={v} />);
     expect(getAllByText('Nothing waits on you').length).toBe(1);
     expect(container.querySelector('.sg-empty .sg-title')?.textContent).toBe('All clear.');

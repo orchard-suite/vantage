@@ -44,6 +44,7 @@ import type { EvidenceContext } from './evidence.ts';
 import { parseTicket, ticketState } from './tickets.ts';
 import { itemTransaction, lockItems } from './feed.ts';
 import { inService } from '../in-service.ts';
+import { stepPartSql } from './sql-rules.ts';
 
 /** Whether the hub moves items of this kind on from their proof; a `work stops` move back to the start alone is no proof of work (VAN-3136). */
 export function isWorked(def: KindDef): boolean {
@@ -102,9 +103,9 @@ const iso = (d: Date | string): string => new Date(d).toISOString();
 export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>): Promise<Proof> {
   const named = item.links.filter((l) => l.rel === 'proof');
   const itemIds = named.filter((l) => !l.target.includes('#') && !l.target.startsWith('ticket:') && !isCommitTarget(l.target) && !isReleaseTarget(l.target) && !isCarrierTarget(l.target) && !isVerifiedTarget(l.target)).map((l) => l.target);
-  // Its parts, the items it names as proof, and the items that link toward it, as a milestone's are.
+  // Its parts, the items it names as proof, and the items that link toward it, as a milestone's are; a step under it is waited on, never proof (VAN-3139).
   const rows = await db.query<{ key: string; class: ItemState['class']; state_since: Date; grade: Grade | null }>(
-    'select i.key, i.class, i.state_since, i.grade from items i where i.id in (select id from items where parent_id = $1 union select unnest($2::text[]) union select item_id from item_links where rel = \'toward\' and target = $1) order by i.key',
+    `select i.key, i.class, i.state_since, i.grade from items i where i.id in (select c.id from items c where c.parent_id = $1 and not ${stepPartSql('$1')} union select unnest($2::text[]) union select item_id from item_links where rel = 'toward' and target = $1) order by i.key`,
     [item.id, itemIds],
   );
   const items: { key: string; class: ItemState['class']; since: string; grade?: Grade | null }[] = rows.map((r) => ({ key: r.key, class: r.class, since: iso(r.state_since), grade: r.grade }));

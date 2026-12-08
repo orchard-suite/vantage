@@ -103,7 +103,7 @@ describe('the Delivered part', () => {
 
   test("the part's tab counts what is new, and nothing asks the reader to accept a delivery", () => {
     const m: DeskModel = {
-      desk: { rows: [], mentioned: [], counts: { all: 0, approve: 0, answer: 0, decide: 0, check: 0 }, more: 0 },
+      desk: { rows: [], mentioned: [], counts: { all: 0, approve: 0, answer: 0, do: 0, decide: 0, check: 0 }, more: 0 },
       tab: 'all',
       stage: { empty: true, gone: false },
       told: [],

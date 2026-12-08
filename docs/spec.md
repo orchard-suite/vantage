@@ -1038,7 +1038,10 @@ export interface IndexTarget {
   and mentions that ask them something, each question naming the agent
   that asked it and whether it still works or stopped, and drawn as the
   Markdown its agent wrote: at most 600 characters, the ask in bold with
-  its link by name first, never a bare address (VAN-0009); Decide: proposed
+  its link by name first, never a bare address (VAN-0009); Do: the steps
+  only they can do, each a task an agent or a plan filed under the work it
+  serves, which waits on it (VAN-3139), with one act, Done, and a note if
+  they like, that says what finishing frees; Decide: proposed
   records and conflicts they rule on; Review: what the hub noticed (an
   insight, shown with what it means, what it saw, and the item it is
   about, and two choices: follow up in that item, or nothing to do with a
@@ -2656,7 +2659,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   move into verifying needs every line ticked with its evidence, and a
   refusal names the lines. Every line is met by proof; a person decides
   by answering a question on the item, never by ticking, and a write
-  that adds a `(person)` line is refused (VAN-3138). The move out of
+  that adds a `(person)` line is refused (VAN-3138); a step only a person
+  can do is their task under the item, and the item waits on it
+  (VAN-3139). A task under an item is never proof of it. The move out of
   verifying is the check step; shipping, releasing, and done move by
   proof.
 - **Who does each step.** Triage, the plan, and the check each have a
