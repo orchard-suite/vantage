@@ -1,0 +1,163 @@
+/**
+ * What a job's run made for its person: its delivery (VAN-5040). A
+ * delivery is read from the hub's own record of the run, never stored a
+ * second time: the item events the run wrote (notes, measures, files,
+ * items it filed), the pages it made, its moves and ticks, and its
+ * report. The Desk's Delivered part, the Timeline's line for the run,
+ * and the notice that tells its person all read it here. A run that made
+ * nothing delivers nothing.
+ */
+import type { AppContext } from '../context.ts';
+import type { Db } from '../db/db.ts';
+import type { Principal } from '../auth/principal.ts';
+import { realUserId } from '../auth/principal.ts';
+import { eventOf, keyed, runKeys } from '../models/event-keys.ts';
+import type { EventData } from '../tracking/state.ts';
+import { undoRun } from '../tracking/undo.ts';
+import { deskRun, undoAct, type Act, type DeskRun } from './acts.ts';
+
+export type ThingKind = 'note' | 'measure' | 'move' | 'file' | 'filed' | 'page' | 'report';
+
+/** One thing a run made, one tap away. */
+export interface Thing {
+  readonly kind: ThingKind;
+  readonly title: string;
+  readonly href: string;
+}
+
+/** A run's delivery: what it made, its moves and ticks still open, and whether the reader opened it. */
+export interface Delivery {
+  readonly run: string;
+  readonly template: string;
+  readonly at: Date;
+  readonly state: string;
+  readonly things: readonly Thing[];
+  /** Its moves and ticks the reader has neither undone nor dismissed, each with its own Undo and Dismiss. */
+  readonly acts: readonly Act[];
+  /** How many moves and ticks of things other than items it made, open or not. */
+  readonly moved: number;
+  /** What it made, in plain words: "3 notes, 1 measure, a page". */
+  readonly words: string;
+  /** The reader has not opened it. */
+  readonly fresh: boolean;
+}
+
+/** The item event types a delivery shows, and the thing each is. */
+const SHOWN: Readonly<Record<string, ThingKind>> = { noted: 'note', measured: 'measure', moved: 'move', attached: 'file', created: 'filed' };
+
+/** Where a run's delivery opens: the Desk, its Delivered part, that run. */
+export const deliveryHref = (run: string): string => `/?part=delivered&run=${encodeURIComponent(run)}`;
+
+const itemHref = (slug: string, key: string): string => `/w/${encodeURIComponent(slug)}/work/${encodeURIComponent(key)}`;
+
+type Row = { run: string; data: EventData; key: string; title: string; slug: string };
+
+/** The things each run wrote on items, one per kind and item, oldest first. */
+async function itemThings(db: Db, orgId: string, runs: readonly string[]): Promise<Map<string, Thing[]>> {
+  const out = new Map<string, Thing[]>();
+  if (!runs.length) return out;
+  const rows = await db.query<Row>(
+    `select e.run, e.data, i.key, i.title, w.slug from ${keyed('$1', runKeys('$2'), true)} k ${eventOf('k', 'e')}
+       join items i on i.id = e.item_id join workspaces w on w.id = i.workspace_id and w.disabled_at is null
+      where e.type = any($3::text[]) and not exists (select 1 from undone_events u where u.event_id = e.id) order by e.position`,
+    [orgId, runs, Object.keys(SHOWN)],
+  );
+  const seen = new Set<string>();
+  for (const r of rows) {
+    const kind = SHOWN[r.data.type]!;
+    const name = r.data.type === 'attached' ? r.data.name : r.data.type === 'moved' ? `${r.key} (${r.title}) to ${r.data.to}` : `${r.key} (${r.title})`;
+    const id = `${r.run} ${kind} ${r.key} ${name}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.set(r.run, [...(out.get(r.run) ?? []), { kind, title: name, href: itemHref(r.slug, r.key) }]);
+  }
+  return out;
+}
+
+const count = (n: number, one: string, many: string): string => `${n === 1 ? 'a' : n} ${n === 1 ? one : many}`;
+
+/** What a run made, in plain words, the way its fold and its notice say it. */
+export function deliveryWords(things: readonly Thing[], moved: number): string {
+  const n = (k: ThingKind): number => things.filter((t) => t.kind === k).length;
+  const parts = [
+    n('note') ? count(n('note'), 'note', 'notes') : '',
+    n('measure') ? count(n('measure'), 'measure', 'measures') : '',
+    n('filed') ? count(n('filed'), 'new item', 'new items') : '',
+    n('page') ? count(n('page'), 'page', 'pages') : '',
+    n('file') ? count(n('file'), 'file', 'files') : '',
+    n('move') + moved ? count(n('move') + moved, 'move', 'moves') : '',
+    n('report') ? 'its report' : '',
+  ].filter(Boolean);
+  return parts.length ? parts.join(', ') : 'nothing';
+}
+
+/** Runs the reader opened, of these. */
+async function opened(db: Db, userId: string, runs: readonly string[]): Promise<Set<string>> {
+  if (!runs.length) return new Set();
+  const rows = await db.query<{ run: string }>('select run from delivery_looks where user_id = $1 and run = any($2::text[])', [userId, runs]);
+  return new Set(rows.map((r) => r.run));
+}
+
+/** The deliveries of these runs, newest first; a run that made nothing is left out. */
+export async function deliveriesOf(ctx: Pick<AppContext, 'db'>, p: Principal, runs: readonly DeskRun[]): Promise<Delivery[]> {
+  const ids = runs.map((r) => r.run);
+  const [items, looked] = await Promise.all([itemThings(ctx.db, p.orgId, ids), opened(ctx.db, realUserId(p), ids)]);
+  const out: Delivery[] = [];
+  for (const r of runs) {
+    const things: Thing[] = [
+      ...(items.get(r.run) ?? []),
+      ...r.made.map((m): Thing => ({ kind: 'page', title: m.title, href: m.href })),
+      ...(r.report ? [{ kind: 'report' as const, title: 'Report', href: r.report }] : []),
+    ];
+    if (!things.length && !r.moves.length) continue;
+    const acts = r.moves.filter((a) => a.open);
+    out.push({ run: r.run, template: r.template, at: r.at, state: r.state, things, acts, moved: r.moves.length, words: deliveryWords(things, r.moves.length), fresh: Boolean(r.fresh) && !looked.has(r.run) });
+  }
+  return out.sort((a, b) => b.at.getTime() - a.at.getTime());
+}
+
+/** What one run delivered, for its notice: the words, or undefined when it made nothing. */
+export async function deliveredWords(db: Db, orgId: string, person: string, run: string, report: boolean): Promise<string | undefined> {
+  const [items, acts] = await Promise.all([
+    itemThings(db, orgId, [run]),
+    db.query<{ kind: string; title: string }>('select kind, title from job_acts where person = $1 and run = $2', [person, run]),
+  ]);
+  const things: Thing[] = [
+    ...(items.get(run) ?? []),
+    ...acts.filter((a) => a.kind === 'made').map((a): Thing => ({ kind: 'page', title: a.title, href: '' })),
+    ...(report ? [{ kind: 'report' as const, title: 'Report', href: '' }] : []),
+  ];
+  const moved = acts.filter((a) => a.kind !== 'made').length;
+  return things.length || moved ? deliveryWords(things, moved) : undefined;
+}
+
+/** The reader opened a delivery: it is no longer new. */
+export async function lookAt(ctx: AppContext, p: Principal, run: string): Promise<void> {
+  await deskRun(ctx, p, run);
+  await ctx.db.query('insert into delivery_looks (user_id, run, at) values ($1, $2, now()) on conflict (user_id, run) do update set at = excluded.at', [realUserId(p), run]);
+}
+
+/** What undoing a whole delivery takes back, in lines, before it does. */
+export async function undoPreview(ctx: AppContext, p: Principal, run: string): Promise<string[]> {
+  const r = await deskRun(ctx, p, run);
+  // A run that never reached the hub changed no item; only its moves go back.
+  const items = r.open ? [(await undoRun(ctx, p, run, { preview: true }, undefined)).line] : [];
+  const moves = r.moves.filter((a) => a.open && a.kind === 'moved' && a.undo).map((a) => `would put back: ${a.title}`);
+  return [...items, ...moves];
+}
+
+/**
+ * Takes back a whole run as the reader's own act (VAN-5019): every change
+ * it made on items, and each move it made that can go back. What a run
+ * said on items (its notes) and the pages it made stay, as an undo of a
+ * run leaves talk as it was.
+ */
+export async function undoDelivery(ctx: AppContext, p: Principal, run: string, who: string, key: string | undefined): Promise<string[]> {
+  const r = await deskRun(ctx, p, run);
+  const lines = r.open ? [(await undoRun(ctx, p, run, {}, key)).line] : [];
+  for (const a of r.moves.filter((x) => x.open)) {
+    if (a.kind === 'ticked') await ctx.db.query('update job_acts set undone_at = now() where id = $1 and undone_at is null', [a.id]);
+    else if (a.undo) lines.push(`put back: ${(await undoAct(ctx, p, a.id, who)).href}`);
+  }
+  return lines;
+}

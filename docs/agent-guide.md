@@ -4339,12 +4339,24 @@ proposes, and a person approves.
 A job's run tells its people in the hub, never by email, unless they ask
 for it (VAN-6006):
 
+- **A job never asks its person a question and never waits on one**
+  (VAN-5040). It finishes with what it has. Its person answers after,
+  only if they disagree: they tell Sprout what is wrong, or undo the run.
+  Saying nothing accepts it.
+- **What a run made is its delivery**, read from the run's own events:
+  the notes, measures, files, and items it wrote, the moves it made, the
+  pages it made, and its report. It shows in one place, Delivered, a part
+  of its person's Desk side panel, grouped by the day it ran, new until
+  they open it, with Undo for the whole run (it says first what it takes
+  back) and each move's own Undo and Dismiss. The Timeline keeps the run
+  as one line that opens it. A run that made nothing shows nowhere.
 - When a run ends, the hub reads its end from the runtime's `agent_run`
-  entry in the catalog and stores one `job` notice: for the person a
-  personal job serves, or the workspace's owner for a workspace job. It
-  links the run's report when the run kept one, else the run's page, else
-  the job's list. A run the catalog never shows ended within a day is let
-  go untold.
+  entry in the catalog and stores at most one `job` notice: for the
+  person a personal job serves, or the workspace's owner for a workspace
+  job. A run that made something tells them once, opening its delivery,
+  live in an open hub; a run that failed says so; a run that finished
+  with nothing made tells nobody. A run the catalog never shows ended
+  within a day is let go untold.
 - Every notice a run causes, of any kind (a mention, a question, an item
   that waits), reaches the inbox and the Desk only. A call is the run's
   when it names the run (`x-vantage-run`) and its install

@@ -35,6 +35,7 @@ function desk(o: Partial<ViewOf<'desk'>> = {}, stage?: StageView): ViewOf<'desk'
     floor: { working: [run()], stopped: [] },
     shipped: [],
     timeline: [],
+    delivered: [],
     reader: 'u-1',
     ...o,
   };
@@ -332,10 +333,10 @@ describe('the Floor column', () => {
     expect(refreshed).toBe(1);
   });
 
-  test('the panel has three parts, and Shipped shows each title, its pictures, each line with its evidence, and the live thing, with nothing that waits on the reader (VANR-396, VANR-395)', () => {
+  test('the panel has four parts, and Shipped shows each title, its pictures, each line with its evidence, and the live thing, with nothing that waits on the reader (VANR-396, VANR-395)', () => {
     const shipped: ShippedView = { key: 'SB-4', title: 'Settle the pile', href: '/w/shop/work/SB-4', state: 'Releasing', at: AT, space: { slug: 'shop', name: 'Shop' }, pictures: [{ name: 'pile.png', src: '/api/v1/items/SB-4/files/f1' }], lines: [{ n: 1, text: 'The pile settles in a second.', evidence: 'check bun test: 4 pass' }, { n: 2, text: '(picture) The board shows the pile.', evidence: 'picture pile.png', picture: { name: 'pile.png', src: '/api/v1/items/SB-4/files/f1' } }], live: 'https://shop.example.com/board' };
     const { container, getByRole } = drawIn(<DeskView view={desk({ floor: { working: [], stopped: [] }, shipped: [shipped] })} />);
-    expect([...container.querySelectorAll('.df-parts button')].map((b) => b.querySelector('.seg-l')?.textContent ?? b.textContent)).toEqual(['Shipped', 'Working now', 'Timeline']);
+    expect([...container.querySelectorAll('.df-parts button')].map((b) => b.querySelector('.seg-l')?.textContent ?? b.textContent)).toEqual(['Shipped', 'Working now', 'Delivered', 'Timeline']);
     expect(getByRole('link', { name: 'Settle the pile' }).getAttribute('href')).toBe('/w/shop/work/SB-4');
     expect(container.querySelector('.dj-pics img')?.getAttribute('src')).toBe('/api/v1/items/SB-4/files/f1');
     expect(getByRole('link', { name: 'Open the live thing' }).getAttribute('href')).toBe('https://shop.example.com/board');
@@ -349,13 +350,12 @@ describe('the Floor column', () => {
   test('the timeline lists what jobs did, each move with Undo, and a run opens in one click with its Ask (VAN-5039)', async () => {
     const { sent } = wire({ id: 'cnv_2', title: 'About a run of day-brief', state: 'done', model: 'm', mode: 'default', updatedAt: AT });
     const timeline: EntryView[] = [
-      { id: 'rr1', at: AT, kind: 'job', who: { id: 'job:day-brief', label: 'day-brief', kind: 'job' }, space: null, text: 'day-brief ran', href: '/runs/r1', ask: 'r1', run: { state: 'done', made: [], moved: 2, report: null }, fresh: true },
+      { id: 'rr1', at: AT, kind: 'job', who: { id: 'job:day-brief', label: 'day-brief', kind: 'job' }, space: null, text: 'day-brief made 2 moves', href: '/?part=delivered&run=r1', ask: 'r1', run: { state: 'done', made: '2 moves' }, fresh: true },
       { id: 'ax1', at: AT, kind: 'job', who: { id: 'job:day-brief', label: 'day-brief', kind: 'job' }, space: null, text: 'Moved Salary notes', href: '/w/me/salary-notes', act: { id: 'x1', undo: true } },
     ];
     const { container, getByRole, getByText } = drawIn(<DeskView view={desk({ floor: { working: [], stopped: [] }, timeline })} />);
     fireEvent.click(partButton(container, 'Timeline'));
-    expect(getByRole('link', { name: 'day-brief ran' }).getAttribute('href')).toBe('/runs/r1');
-    expect(container.textContent).toContain('2 moves');
+    expect(getByRole('link', { name: 'day-brief made 2 moves' }).getAttribute('href')).toBe('/?part=delivered&run=r1');
     expect(getByText('Mark seen')).toBeTruthy();
     fireEvent.click(getByText('Undo'));
     await settle();

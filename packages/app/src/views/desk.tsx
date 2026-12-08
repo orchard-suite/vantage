@@ -264,6 +264,11 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
   // The row that went through leaves; the one after it opens, or the one before when it was last.
   const [said, setSaid] = useState<Said | null>(null);
   const [part, setPart] = useState<SidePart>(() => firstPart(view));
+  // A notice that opens a delivery names the part; the Desk may already be open.
+  const asked = view.side?.run ?? view.side?.part;
+  useEffect(() => {
+    if (view.side) setPart(view.side.part);
+  }, [asked]); // eslint-disable-line react-hooks/exhaustive-deps
   const done = (what: Said): void => {
     setSaid(what);
     const i = list.findIndex((r) => r.id === m.open);

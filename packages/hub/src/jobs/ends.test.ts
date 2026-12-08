@@ -71,6 +71,9 @@ describe("a job's run that ends", () => {
     await fire('run-1', now);
     await fire('run-2', now);
     await fire('run-old', new Date(now.getTime() - 25 * 3_600_000));
+    // The first run made a page; a run that made nothing would tell nobody (VAN-5040).
+    const home = (await t.ctx.db.query<{ id: string }>("select id from workspaces where kind = 'personal' and owner_user_id = $1", [bob.principal.userId]))[0]!.id;
+    await t.ctx.db.query("insert into job_acts (id, org_id, run, install_id, template, person, kind, title, thing, workspace_id) values ('a1', $1, 'run-1', $2, 'day-brief', $3, 'made', 'Morning brief', 'document:d1', $4)", [bob.principal.orgId, install.id, bob.principal.userId, home]);
     net.runs = [
       [install.id, 'bob@example.com', 'done', 0.1, now.toISOString(), 'run-1'],
       [install.id, 'bob@example.com', 'running', 0.1, now.toISOString(), 'run-2'],
@@ -78,7 +81,7 @@ describe("a job's run that ends", () => {
     expect(await endsPass(t.ctx, bob.principal.orgId, now)).toEqual({ told: 1, dropped: 1, open: 1 });
     const jobs = (await personNotifications(t.ctx, bob.principal.userId)).filter((n) => n.kind === 'job');
     expect(jobs.map((n) => n.title)).toEqual(['day-brief finished its run']);
-    expect(jobs[0]!.body).toContain(`${t.ctx.config.PUBLIC_URL}/settings/jobs`);
+    expect(jobs[0]!.body).toContain(`${t.ctx.config.PUBLIC_URL}/?part=delivered&run=run-1`);
     expect(mailed()).toBe(0);
 
     // The next pass tells the second when it ends, and never the first again.

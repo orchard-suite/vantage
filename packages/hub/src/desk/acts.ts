@@ -87,6 +87,8 @@ export interface Act {
   /** Where the thing opens now. */
   readonly href: string;
   readonly undo: boolean;
+  /** The person has neither undone nor dismissed it. */
+  readonly open: boolean;
 }
 
 interface ActRow {
@@ -128,7 +130,7 @@ async function shown(db: Db, rows: readonly ActRow[]): Promise<Act[]> {
   const out: Act[] = [];
   for (const a of rows) {
     const href = await hrefOf(db, a);
-    if (href) out.push({ id: a.id, run: a.run, template: a.template, kind: a.kind, title: a.title, at: a.at, href, undo: a.kind === 'ticked' || (a.kind === 'moved' && a.undo !== null) });
+    if (href) out.push({ id: a.id, run: a.run, template: a.template, kind: a.kind, title: a.title, at: a.at, href, undo: a.kind === 'ticked' || (a.kind === 'moved' && a.undo !== null), open: !a.undone_at && !a.dismissed_at });
   }
   return out;
 }

@@ -111,7 +111,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     }
     // Mentions are the Desk's now: the ones that ask something wait under Answer, the rest under Mentioned.
     if (show === 'mentions') return c.redirect('/?tab=mentioned', 301);
-    const desk = await deskModel(ctx, p, { workspaces, documents, tab: c.req.query('tab'), open: c.req.query('open') });
+    const desk = await deskModel(ctx, p, { workspaces, documents, tab: c.req.query('tab'), open: c.req.query('open'), part: c.req.query('part'), run: c.req.query('run') });
     if (desk) return sendPage(ctx, c, { title: desk.desk.counts.all ? `Desk (${desk.desk.counts.all})` : 'Desk', place: { kind: 'home' }, crumbs: [{ label: 'Desk' }], actions: [newProject()], view: { kind: 'desk', ...desk } }, desk.desk.counts.all);
     // A first run, with nothing on the Desk and nowhere to work yet, meets the Welcome instead (first-run.ts).
     const holds = { mine: await openWork(ctx, p), told: await personNotifications(ctx, p.userId, 20), mentions: await listMentions(ctx, p) };
