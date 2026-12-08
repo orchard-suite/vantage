@@ -45,6 +45,9 @@ import { MOBILE_COMPOSER_VIEW_TRANSITION_NAME, MOBILE_DRAFT_HEADLINE_VIEW_TRANSI
 import { ScrollToEndButton } from './timeline-overlays.tsx';
 import { useDraftHeroLayoutTransition } from './use-new-chat-layout-transition.ts';
 import { useRedirectToComposer } from '../composer/use-redirect-to-composer.ts';
+import { useFocusComposerOnThreadOpen } from '../composer/use-focus-on-open.ts';
+import { useComposerFocus } from '../composer/use-composer-focus.ts';
+import { ComposerSurface } from '../composer/surface.tsx';
 
 /** What the chat asks of the hub about a conversation. */
 export interface ChatApi {
@@ -185,10 +188,9 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
     return observeResize(stack, measure);
   }, [closed]);
 
-  // A reader with a keyboard starts typing at once, on the new chat and on each conversation opened.
-  useEffect(() => {
-    if (typeof window !== 'undefined' && (window.matchMedia?.('(pointer: fine)').matches ?? true)) box.current?.focus();
-  }, [key]);
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
+  const { focusComposer } = useComposerFocus(box);
+  useFocusComposerOnThreadOpen(key, root, !closed, focusComposer);
 
   const queued = useQueuedEdit({
     conversation: shown,
@@ -371,7 +373,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   });
 
   return (
-    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col" data-chat-view="true">
+    <div ref={setRoot} className="relative flex min-h-0 min-w-0 flex-1 flex-col" data-chat-view="true">
       <ChatHeader conversationId={closed ? null : shown} title={closed ? 'Conversation' : title} onRename={(next) => (shown === null ? Promise.resolve() : api.rename(shown, next))} onNew={onNew} onDelete={(from) => {
           deleteAskedFrom.current = from;
           setDeleting(shown);
@@ -420,7 +422,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
             {showScrollToEnd && !isNewChatState ? <ScrollToEndButton bottom={overlayHeight + 4} onScrollToEnd={() => timeline.current?.scrollToEnd(true)} /> : null}
             <div data-chat-composer-overlay="true" data-new-chat={isNewChatState ? 'true' : undefined} className={isNewChatState ? HERO : DOCKED}>
               <div ref={transitionGroupRef} className="chat-lane w-full">
-                <div ref={overlay} data-chat-composer-stack="true" className="pointer-events-auto relative z-10 mx-auto w-full max-w-(--chat-content-max-width)">
+                <ComposerSurface.Shell ref={overlay} data-chat-composer-stack="true" className="pointer-events-auto z-10">
                   {isNewChatState ? (
                     <div className="absolute inset-x-0 bottom-full">
                       <div className="pb-4" style={phone ? { viewTransitionName: MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME } : undefined}>
@@ -452,9 +454,10 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
                       question={question}
                       onAnswer={answer}
                       planChanges={planAsk !== undefined}
+                      onFreshSession={freshAvailable ? () => freshArms.arm(key) : undefined}
                     />
                   </div>
-                </div>
+                </ComposerSurface.Shell>
               </div>
             </div>
           </>

@@ -11,7 +11,7 @@ import { useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
 import { trimMessageText, type Answer, type ConversationMode, type Question } from '../../../../hub/src/sprout/contract.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { openTurn, type Conversation } from '../state/conversation.ts';
-import { LockIcon, WarningIcon } from '../ui/icons.tsx';
+import { LockIcon } from '../ui/icons.tsx';
 import { ComposerBannerStack, type ComposerBannerStackItem } from './banner.tsx';
 import { alternateModifierHeld, resolveComposerDispatchMode } from './dispatch.ts';
 import { composerDrafts, useComposerDraft, type DraftStore } from './draft-store.ts';
@@ -31,9 +31,19 @@ import type { RedirectTarget } from './use-redirect-to-composer.ts';
 import { promptSuggestionToAccept, usePromptSuggestion } from './prompt-suggestion.ts';
 import { Kbd } from '../ui/small.tsx';
 import { usageLimitsItem } from './usage-limits.tsx';
+import { CollapsedComposerRow } from './collapsed-row.tsx';
+import { ComposerSurface } from './surface.tsx';
+import { ComposerHandleContext } from './handle-context.ts';
+import { ComposerPromptLengthValidation } from './prompt-length-validation.tsx';
+import { getComposerPromptLengthValidationMessage } from './submission.ts';
+import { useMobileComposerCollapse } from './use-mobile-collapse.ts';
+import { ComposerCommandMenu } from './command-menu.tsx';
+import { DeferredComposerCommandMenuLayer } from './command-menu-layer.tsx';
+import { useComposerMenu } from './use-composer-menu.ts';
 
 export interface ChatComposerHandle extends RedirectTarget {
   focus(): void;
+  focusAtEnd(): void;
 }
 
 export interface ChatComposerProps {
@@ -74,7 +84,12 @@ export interface ChatComposerProps {
   readonly onAnswer?: (ask: string, answer: Answer) => Promise<unknown>;
   /** Sprout waits on a yes to its plan: words in the box go back as the change asked for. */
   readonly planChanges?: boolean;
+  /** `/clear` from the menu: the next message begins a fresh session. None where there is no session to clear. */
+  readonly onFreshSession?: (() => void) | undefined;
 }
+
+/** Side chats are not built yet, so the menu names them and says so. */
+const SIDE_CHAT_UNAVAILABLE = 'Side chats are not in Sprout yet';
 
 interface QuestionDrafts {
   readonly ask: string;
@@ -87,14 +102,23 @@ const NO_NOTICES: readonly ComposerBannerStackItem[] = [];
 const NO_ASKS: readonly string[] = [];
 const NOT_CONFIGURED_STATUS = 'Whoever runs this hub can set one up.';
 
-export function ChatComposer({ ref, draftKey, conversation, configured, roomy, mode, onMode, modelPicker, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, editingQueued = false, onSteerQueued, onEditLatestQueued, notices: given = NO_NOTICES, onResume, question: incoming, onAnswer, planChanges = false }: ChatComposerProps) {
+export function ChatComposer({ ref, draftKey, conversation, configured, roomy, mode, onMode, modelPicker, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, editingQueued = false, onSteerQueued, onEditLatestQueued, notices: given = NO_NOTICES, onResume, question: incoming, onAnswer, planChanges = false, onFreshSession }: ChatComposerProps) {
   const prompt = useComposerDraft(draftKey, drafts).prompt;
   const editor = useRef<PromptEditorHandle>(null);
-  useImperativeHandle(ref, () => ({ focus: () => editor.current?.focus(), insertTextAtEnd: (text) => editor.current?.insertTextAtEnd(text) ?? false, pasteTextAtEnd: (data) => editor.current?.pasteAtEnd(data) ?? false }), []);
+  const handle = useRef<ChatComposerHandle | null>(null);
+  const surface = useRef<HTMLDivElement>(null);
+  const handleOf = (): ChatComposerHandle => ({ focus: () => editor.current?.focus(), focusAtEnd: () => editor.current?.focusAtEnd(), insertTextAtEnd: (text) => editor.current?.insertTextAtEnd(text) ?? false, pasteTextAtEnd: (data) => editor.current?.pasteAtEnd(data) ?? false });
+  useImperativeHandle(ref, handleOf, []);
+  useImperativeHandle(handle, handleOf, []);
   const [history, setHistory] = useState<{ readonly key: string; readonly position: ComposerPromptHistoryPosition | null }>({ key: draftKey, position: null });
   const position = history.key === draftKey ? history.position : null;
-  const [invalid, setInvalid] = useState<{ readonly key: string; readonly prompt: string; readonly message: string } | null>(null);
+  // Once a send was refused as too long, the line under the box follows the draft until it fits.
+  const [invalidKey, setInvalidKey] = useState<string | null>(null);
   const [forcing, setForcing] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  // Where the caret goes once the draft takes a menu pick; dropped as soon as the draft moves on.
+  const [caret, setCaret] = useState<{ readonly prompt: string; readonly cursor: number } | null>(null);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
 
   const running = conversation?.state === 'working';
@@ -123,6 +147,20 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
     requestAnimationFrame(() => editor.current?.focusAtEnd());
     return true;
   };
+  const menu = useComposerMenu({
+    prompt,
+    setPrompt: (next, cursor) => {
+      setCaret({ prompt: next, cursor });
+      drafts.setPrompt(draftKey, next);
+    },
+    disabled: answering,
+    modelAvailable: modelPicker !== undefined,
+    freshSessionAvailable: onFreshSession !== undefined,
+    sideChatDisabledReason: SIDE_CHAT_UNAVAILABLE,
+    onModel: () => setPickerOpen(true),
+    onFreshSession: () => onFreshSession?.(),
+  });
+  const collapse = useMobileComposerCollapse({ surface, focusAtEnd: () => editor.current?.focusAtEnd(), prompt, holdOpen: question !== undefined || planChanges });
   const isResponding = asked !== null && responding === asked.ask;
   const setAnswers = (f: (answers: Record<string, PendingUserInputDraftAnswer>) => Record<string, PendingUserInputDraftAnswer>, index?: number): void => {
     if (!asked) return;
@@ -156,10 +194,10 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
     const now = resolveComposerDispatchMode({ running, alternateModifier: alternate }) === 'now';
     const result = submitComposerDraft({ prompt, submissionTarget: 'turn', event, onSend: () => onSend(trimMessageText(prompt), now) });
     if (result.validationMessage) {
-      setInvalid({ key: draftKey, prompt, message: result.validationMessage });
+      setInvalidKey(draftKey);
       return;
     }
-    setInvalid(null);
+    setInvalidKey(null);
     if (!result.didDispatch) return;
     guard.onSend();
     setHistory({ key: draftKey, position: null });
@@ -176,6 +214,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
   };
 
   const commandKey = (key: PromptCommandKey, event: KeyboardEvent): boolean => {
+    if (menu.onKey(key, event)) return true;
     if (key === 'enter' && answering) {
       if (event.shiftKey || event.repeat) return event.shiftKey ? false : true;
       advanceQuestion();
@@ -228,68 +267,107 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
   }
 
   const notices: ComposerBannerStackItem[] = [...given];
-  if (invalid !== null && invalid.key === draftKey && invalid.prompt === prompt) notices.push({ id: 'too-long', variant: 'warning', icon: <WarningIcon />, title: invalid.message });
   const limits = usageLimitsItem(conversation, Date.now(), (id) => setDismissed((d) => new Set(d).add(id)));
   if (limits && !dismissed.has(limits.id)) notices.push(limits);
   if (stopRequest.asked) notices.push(runStopItem({ id: turn ?? draftKey, unresponsive: stopRequest.unresponsive, forcing, onForceStop: forceStop }));
 
+  const lengthMessage = invalidKey === draftKey ? getComposerPromptLengthValidationMessage(prompt) : null;
+  const placeholder = answering ? 'Type your own answer, or pick a choice above' : planChanges ? 'Say what to change in the plan' : running ? 'Ask a follow-up' : (suggestion ?? 'Ask Sprout anything');
+  const primaryActions = (
+    <ComposerPrimaryActions
+      canOperateThread
+      isRunning={running}
+      canInterrupt={running}
+      runId={turn}
+      isEditingQueuedMessage={editingQueued}
+      pendingAction={answering && progress ? { questionIndex: progress.questionIndex, isLastQuestion: progress.isLastQuestion, canAdvance: progress.canAdvance, isComplete: progress.isComplete, isResponding } : null}
+      onPreviousPendingQuestion={() => asked && setQuestionDrafts({ ...asked, index: Math.max(0, asked.index - 1) })}
+      planChanges={planChanges}
+      canResume={onResume !== undefined}
+      {...(onResume ? { onResume } : {})}
+      isSendBusy={false}
+      sendDisabledReason={null}
+      hasSendableContent={hasSendableContent}
+      preserveComposerFocusOnPointerDown
+      onSubmitMessage={(event, alternate) => submit(alternate, event)}
+      onInterrupt={() => {
+        stopRequest.ask();
+        onStop();
+      }}
+    />
+  );
+
   return (
-    <div className="pb-[calc(env(safe-area-inset-bottom)+0.75rem)]" data-chat-message-box="true">
-      {answering && asked ? <QuestionPanel questions={questions} answers={asked.answers} questionIndex={asked.index} responding={isResponding} onToggleOption={toggleOption} onAdvance={advanceQuestion} /> : <ComposerBannerStack items={notices} />}
-      <div className="relative flex flex-col gap-2 rounded-xl border border-line2 bg-raise p-2 shadow-2 focus-within:border-accent">
-        <PromptEditor
-          ref={editor}
-          draftKey={draftKey}
-          answeringQuestion={answering}
-          value={answering ? (progress?.customAnswer ?? '') : prompt}
-          onFocus={guard.onFocus}
-          onBlur={guard.onBlur}
-          onChange={({ value, textChanged }) => {
-            if (!textChanged) return;
-            if (!answering) guard.onDraftChange();
-            const q = progress?.activeQuestion;
-            if (answering && q) setAnswers((a) => ({ ...a, [q.id]: setPendingUserInputCustomAnswer(q, a[q.id], value) }));
-            else drafts.setPrompt(draftKey, value);
-          }}
-          onCommandKeyDown={commandKey}
-          placeholder={answering ? 'Type your own answer, or pick a choice above' : planChanges ? 'Say what to change in the plan' : running ? 'Ask a follow-up' : (suggestion ?? 'Ask Sprout anything')}
-          roomy={roomy}
-          pageKeys={pageKeys}
-        />
-        <div className="flex items-center gap-2">
-          <ConversationModeToggle mode={mode} onChange={onMode} />
-          {modelPicker ? <ModelPicker {...modelPicker} /> : null}
-          {suggestion !== null && !prompt ? (
-            // Clicking it keeps the box's focus, as Tab would.
-            <button type="button" tabIndex={-1} aria-label="Use suggested prompt" className="inline-flex cursor-pointer rounded" onPointerDown={(event) => event.preventDefault()} onClick={acceptSuggestion}>
-              <Kbd dir="ltr">Tab</Kbd>
-            </button>
+    <ComposerHandleContext value={handle}>
+      <div className="pb-[calc(env(safe-area-inset-bottom)+0.75rem)]" data-chat-message-box="true">
+        {answering && asked ? <QuestionPanel questions={questions} answers={asked.answers} questionIndex={asked.index} responding={isResponding} onToggleOption={toggleOption} onAdvance={advanceQuestion} /> : <ComposerBannerStack items={notices} />}
+        <ComposerSurface.Host ref={surface} data-chat-composer-surface="true" data-chat-composer-mobile-collapsed={collapse.collapsed ? 'true' : 'false'}>
+          {collapse.collapsed ? (
+            <CollapsedComposerRow prompt={prompt} placeholder={placeholder} onExpand={collapse.expand}>
+              {primaryActions}
+            </CollapsedComposerRow>
           ) : null}
-          <div className="ms-auto flex items-center gap-2">
-            <ComposerPrimaryActions
-              canOperateThread
-              isRunning={running}
-              canInterrupt={running}
-              runId={turn}
-              isEditingQueuedMessage={editingQueued}
-              pendingAction={answering && progress ? { questionIndex: progress.questionIndex, isLastQuestion: progress.isLastQuestion, canAdvance: progress.canAdvance, isComplete: progress.isComplete, isResponding } : null}
-              onPreviousPendingQuestion={() => asked && setQuestionDrafts({ ...asked, index: Math.max(0, asked.index - 1) })}
-              planChanges={planChanges}
-              canResume={onResume !== undefined}
-              {...(onResume ? { onResume } : {})}
-              isSendBusy={false}
-              sendDisabledReason={null}
-              hasSendableContent={hasSendableContent}
-              preserveComposerFocusOnPointerDown
-              onSubmitMessage={(event, alternate) => submit(alternate, event)}
-              onInterrupt={() => {
-                stopRequest.ask();
-                onStop();
+          <div
+            ref={(node) => {
+              setMenuAnchor(node);
+              const stopObserving = collapse.observeBody(node);
+              return () => {
+                setMenuAnchor(null);
+                stopObserving?.();
+              };
+            }}
+            data-chat-composer-body="true"
+            className={collapse.collapsed ? 'hidden' : undefined}
+          >
+            <DeferredComposerCommandMenuLayer open={menu.open} anchor={menuAnchor}>
+              <ComposerCommandMenu listId={menu.listId} items={menu.items} isLoading={menu.isLoading} triggerKind={menu.trigger?.kind ?? null} activeItemId={menu.activeItemId} onHighlightedItemChange={menu.highlight} onSelect={menu.select} />
+            </DeferredComposerCommandMenuLayer>
+            <PromptEditor
+              ref={editor}
+              draftKey={draftKey}
+              answeringQuestion={answering}
+              value={answering ? (progress?.customAnswer ?? '') : prompt}
+              {...(!answering && caret?.prompt === prompt ? { cursor: caret.cursor } : {})}
+              listbox={menu.listbox}
+              onFocus={() => {
+                guard.onFocus();
+                collapse.onFocus();
               }}
+              onBlur={() => {
+                guard.onBlur();
+                collapse.onBlur();
+              }}
+              onChange={(change) => {
+                menu.onChange(change);
+                const { value, textChanged } = change;
+                if (!textChanged) return;
+                if (!answering) guard.onDraftChange();
+                const q = progress?.activeQuestion;
+                if (answering && q) setAnswers((a) => ({ ...a, [q.id]: setPendingUserInputCustomAnswer(q, a[q.id], value) }));
+                else drafts.setPrompt(draftKey, value);
+              }}
+              onCommandKeyDown={commandKey}
+              placeholder={placeholder}
+              roomy={roomy}
+              pageKeys={pageKeys}
             />
           </div>
-        </div>
+          <ComposerPromptLengthValidation message={lengthMessage} />
+          {collapse.collapsed ? null : (
+            <div className="flex items-center gap-2" data-chat-composer-footer="true">
+              <ConversationModeToggle mode={mode} onChange={onMode} />
+              {modelPicker ? <ModelPicker {...modelPicker} open={pickerOpen} onOpenChange={setPickerOpen} /> : null}
+              {suggestion !== null && !prompt ? (
+                // Clicking it keeps the box's focus, as Tab would.
+                <button type="button" tabIndex={-1} aria-label="Use suggested prompt" className="inline-flex cursor-pointer rounded" onPointerDown={(event) => event.preventDefault()} onClick={acceptSuggestion}>
+                  <Kbd dir="ltr">Tab</Kbd>
+                </button>
+              ) : null}
+              <div className="ms-auto flex items-center gap-2">{primaryActions}</div>
+            </div>
+          )}
+        </ComposerSurface.Host>
       </div>
-    </div>
+    </ComposerHandleContext>
   );
 }

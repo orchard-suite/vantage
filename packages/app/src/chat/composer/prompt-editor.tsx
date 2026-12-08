@@ -87,6 +87,8 @@ export interface PromptEditorProps {
   /** The new chat's box is taller. */
   readonly roomy: boolean;
   readonly pageKeys?: PageScrollKeys | undefined;
+  /** The menu over the box, while open: the box names it and its highlighted option for a screen reader. */
+  readonly listbox?: { readonly id: string; readonly activeOptionId: string | null } | null;
 }
 
 const COMMANDS: Readonly<Record<string, PromptCommandKey>> = { ArrowUp: 'arrow-up', ArrowDown: 'arrow-down', ArrowRight: 'arrow-right', Tab: 'tab', Escape: 'escape' };
@@ -113,7 +115,7 @@ export function PromptEditor(props: PromptEditorProps) {
 }
 
 function PromptEditorInner(props: PromptEditorProps & { readonly cursor: number; readonly initialExpandedCursor: number }) {
-  const { ref, value, cursor, placeholder, disabled = false, roomy, pageKeys, onFocus, onBlur } = props;
+  const { ref, value, cursor, placeholder, disabled = false, roomy, pageKeys, onFocus, onBlur, listbox } = props;
   const latestValueRef = useRef(value);
   const lastKeydownCodeRef = useRef('');
   // The editor is built once, so its handlers reach the current callbacks through here.
@@ -170,6 +172,10 @@ function PromptEditorInner(props: PromptEditorProps & { readonly cursor: number;
     'aria-label': 'Message Sprout',
     'aria-placeholder': placeholder,
     ...(disabled ? { 'aria-readonly': 'true' } : {}),
+    'aria-autocomplete': 'list',
+    'aria-expanded': listbox ? 'true' : 'false',
+    ...(listbox ? { 'aria-controls': listbox.id } : {}),
+    ...(listbox?.activeOptionId ? { 'aria-activedescendant': listbox.activeOptionId } : {}),
   };
 
   const editor = useEditor(

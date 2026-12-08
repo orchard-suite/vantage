@@ -9,6 +9,13 @@
 import { afterAll, afterEach, beforeAll } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 
+declare global {
+  interface Window {
+    /** The test browser's own controls. */
+    readonly happyDOM?: { setViewport(viewport: { readonly width?: number; readonly height?: number }): void };
+  }
+}
+
 const OPTIONS ={ url: 'https://hub.example/' };
 
 if (!GlobalRegistrator.isRegistered) GlobalRegistrator.register(OPTIONS);
@@ -24,4 +31,9 @@ export function withDom(): void {
   afterAll(async () => {
     if (GlobalRegistrator.isRegistered) await GlobalRegistrator.unregister();
   });
+}
+
+/** Sizes the test browser's viewport, which its width and height queries answer from. */
+export function setViewport(width: number, height: number): void {
+  window.happyDOM?.setViewport({ width, height });
 }

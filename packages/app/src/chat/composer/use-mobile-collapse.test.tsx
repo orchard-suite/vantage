@@ -1,0 +1,50 @@
+import { setViewport, withDom } from '../../testing/dom.ts';
+import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { act, fireEvent, render } from '@testing-library/react';
+import type { Conversation } from '../state/conversation.ts';
+import { page } from '../testing/page.ts';
+import { promptBox } from '../testing/prompt-box.ts';
+import { ChatComposer } from './chat-composer.tsx';
+import { createDraftStore } from './draft-store.ts';
+
+withDom();
+
+const conversation: Conversation = { seq: 1, title: '', state: 'done', model: 'harbor-large', mode: 'default', entries: [], turns: [], queue: [], todos: [], tasks: [] };
+const frames = (): Promise<void> => act(async () => {
+  await new Promise((resolve) => setTimeout(resolve, 40));
+});
+
+const phone = (on: boolean): void => (on ? setViewport(390, 844) : setViewport(1024, 768));
+beforeEach(() => phone(true));
+afterEach(() => phone(false));
+
+function mount(prompt = '') {
+  const drafts = createDraftStore();
+  if (prompt) drafts.setPrompt('c1', prompt);
+  render(<ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} mode="default" onMode={() => undefined} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} drafts={drafts} />);
+}
+
+test('on a phone the box folds to one row with its draft, and a tap opens it with the caret in the box', async () => {
+  mount('Draw the shop');
+  const row = page().getByRole('button', { name: 'Expand composer' });
+  expect(row.textContent).toBe('Draw the shop');
+  fireEvent.click(row);
+  await frames();
+  expect(page().queryByRole('button', { name: 'Expand composer' })).toBeNull();
+  expect(promptBox().contains(document.activeElement)).toBe(true);
+});
+
+test('the box folds again when focus leaves it', async () => {
+  mount();
+  fireEvent.click(page().getByRole('button', { name: 'Expand composer' }));
+  await frames();
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  fireEvent.blur(promptBox());
+  await frames();
+  expect(page().getByRole('button', { name: 'Expand composer' })).toBeTruthy();
+});
+
+test('a draft with a new line never folds', () => {
+  mount('Draw the shop\nand the dock');
+  expect(page().queryByRole('button', { name: 'Expand composer' })).toBeNull();
+});
