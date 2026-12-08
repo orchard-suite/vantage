@@ -7,7 +7,7 @@
   has one, then by each item's place, then newest first. An item nobody
   placed comes after the placed ones, so a kind nobody orders reads newest
   first.
-- A kind that reads `due` has two more parts: `SW#overdue` and
+- Every kind has two more parts: `SW#overdue` and
   `SW#due-soon`. Its outline counts both, and a row says `OVERDUE` or
   `due soon`. The card has `due: 2026-11-30, overdue`; set the date in
   `labels.due`. The Work tab marks overdue cards and rows and filters by
@@ -24,7 +24,8 @@
   before its approval is not stale), `SW#quiet` (open with no event for
   the kind's `stale_days`, for a kind that sets them), and
   `SW#blocked` (open, with a waits-on link to an item not done or
-  parked, a ticket not closed, or a catalog run not ended), `SW#waiting`
+  parked, a ticket not closed, or a catalog run not ended, or not
+  started before the day it starts, VAN-3140), `SW#waiting`
   (not done, with a question open on it: it waits on the person the
   question asks, in whatever state it stands, VAN-3137), `SW#released` (open, in a
   state proof alone never moves on, nobody holds or claims it, and a
@@ -37,8 +38,8 @@
   another done state, and the proof it names has not certified it yet;
   an item that names no proof never is, VAN-3079), and `SW#freed` (not
   started, nobody holds or claims it, not stale, and everything it
-  waited on is done or parked: the work just became free to start,
-  VAN-0007). Letting go of an
+  waited on is done or parked, or the day it starts has come: the work
+  just became free to start, VAN-0007, VAN-3140). Letting go of an
   orphan, or finishing a run on it, answers with the calls that give it
   a turn. A move that closes an item answers with the items it
   freed (`frees SW-14, free to start now`), and each freed item shows on

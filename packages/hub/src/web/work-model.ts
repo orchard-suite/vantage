@@ -18,7 +18,7 @@ import type { RoadmapLook } from '@vantage/model';
 import { find, type Row } from '../tracking/read.ts';
 import { allOf, parseQuery } from '../tracking/query.ts';
 import { columnsFor, forecastsFor, runQuery } from '../tracking/query-read.ts';
-import { DUE_FILTERS, readsDue, type DueFilter } from '../tracking/due.ts';
+import { DUE_FILTERS, type DueFilter } from '../tracking/due.ts';
 import { factNamed, factsOf } from '../tracking/facts.ts';
 import { listSaved } from '../tracking/saved-query.ts';
 import type { Sort } from '../tracking/query.ts';
@@ -130,8 +130,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
 
   // The narrowing in force: a kind's state, due date, and fact chips, then the query (VAN-3042).
   const state = def?.states.some((s) => s.id === q['state']) ? q['state'] : undefined;
-  const dated = def ? readsDue(def) : false;
-  const due = dated && (DUE_FILTERS as readonly string[]).includes(q['due'] ?? '') ? (q['due'] as DueFilter) : undefined;
+  const due = def && (DUE_FILTERS as readonly string[]).includes(q['due'] ?? '') ? (q['due'] as DueFilter) : undefined;
   const facts = def ? factsOf(def) : [];
   const named = q['fact'] ? factNamed(q['fact']) : undefined;
   const fact = named && facts.includes(named) ? named : undefined;
@@ -151,7 +150,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const counts = current ? ((await find(ctx, p, { kinds: [current.prefix], countBy: 'state' })).counts ?? {}) : {};
   const allItems = current ? Object.values(counts).reduce((s, x) => s + x, 0) : (await runQuery(ctx, p, base, { limit: 1 }).catch(() => ({ total: 0 }))).total;
   const factCounts = current ? Object.fromEntries(await Promise.all(facts.map(async (f) => [f, (await find(ctx, p, { kinds: [current.prefix], fact: f, limit: 1 })).total] as const))) : {};
-  const dueCounts = current && dated ? { overdue: (await find(ctx, p, { kinds: [current.prefix], due: 'overdue', limit: 1 })).total, soon: (await find(ctx, p, { kinds: [current.prefix], due: 'soon', limit: 1 })).total } : undefined;
+  const dueCounts = current ? { overdue: (await find(ctx, p, { kinds: [current.prefix], due: 'overdue', limit: 1 })).total, soon: (await find(ctx, p, { kinds: [current.prefix], due: 'soon', limit: 1 })).total } : undefined;
   const matched = (await read({}, 1)).total;
 
   // The rows the display draws.

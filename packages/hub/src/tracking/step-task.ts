@@ -33,8 +33,19 @@ export interface StepInput {
   readonly body?: string | undefined;
   /** Who does it: me, a person by email, or team:<slug>; else whoever a question on the item would ask. */
   readonly to?: string | undefined;
-  /** Labels the task carries: its dates, once the kind reads them. */
-  readonly labels?: Readonly<Record<string, LabelValue>> | undefined;
+  /** The day it may start, YYYY-MM-DD: until then it waits on the date (VAN-3140). */
+  readonly start?: string | undefined;
+  /** The day it should be done, YYYY-MM-DD. */
+  readonly due?: string | undefined;
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A step's start and due days as labels, refused when one is no day or it is due before it starts. */
+function stepDays(input: Pick<StepInput, 'start' | 'due'>): Record<string, LabelValue> {
+  for (const [name, v] of [['start', input.start], ['due', input.due]] as const) if (v !== undefined && !(DAY.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)))) throw badRequest(`${name} ${v} is no day; write it as YYYY-MM-DD`);
+  if (input.start && input.due && input.due < input.start) throw badRequest(`due ${input.due} is before start ${input.start}; a step is due on or after the day it starts`);
+  return { ...(input.start ? { start: input.start } : {}), ...(input.due ? { due: input.due } : {}) };
 }
 
 /** The task kind a space keeps: the one named for the space's task list first, else its first. */
@@ -85,6 +96,7 @@ export async function fileStep(ctx: AppContext, p: Principal, ref: string, input
   const members = await membersOf(ctx.db, p.orgId, def);
   requireWorker(f, members);
   if (f.item.class === 'done') throw new HttpError(409, `${f.item.key} is done; file the step under the work that goes on, or reopen it first`);
+  const days = stepDays(input);
   const owner = input.to ? await ownerOf(ctx.db, p, input.to) : askedOf(def, f.item, p.userId)[0];
   if (!owner) throw badRequest(`${f.item.key} names nobody to do the step; name them with to (an email, or team:<slug>)`);
   const kind = await taskKindFor(ctx, p, f.item, owner);
@@ -102,7 +114,7 @@ export async function fileStep(ctx: AppContext, p: Principal, ref: string, input
     const number = Number(n[0]!.number);
     const taskKey = `${kind.prefix}-${number}`;
     const start = startState(taskDef);
-    const created: EventData = { type: 'created', key: taskKey, number, kindId: kind.id, workspaceId: kind.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: p.userId, ...(p.agent ? { askerAgent: p.agent.id } : {}), labels: { ...(input.labels ?? {}) }, revision: null, bodyId: body ? await saveBody(tx, id, body) : null, owner, scope: at.scope };
+    const created: EventData = { type: 'created', key: taskKey, number, kindId: kind.id, workspaceId: kind.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: p.userId, ...(p.agent ? { askerAgent: p.agent.id } : {}), labels: days, revision: null, bodyId: body ? await saveBody(tx, id, body) : null, owner, scope: at.scope };
     const named = (x: ItemState) => namedBy(taskDef, x, taskMembers);
     const events: Pending[] = [
       { id, data: created, named },

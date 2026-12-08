@@ -123,8 +123,11 @@ piece, and never to ask whether to go on.
    (run a script elevated, sign a form), file it as their task under the
    item: `{"item": "SW-12", "task": {"title": "Run the setup script
    elevated"}}`; the item waits on it, and your beat says when they mark
-   it done. For an approval in the catalog, link it `waits-on
-   run:<catalog>#<id>`. Each makes the turn theirs, and moves nothing.
+   it done. A step that belongs on a day takes `start` and `due`
+   (`YYYY-MM-DD`): before its start day it is on nobody's Desk, and it
+   frees itself that morning. Any item takes the same two days as
+   labels (`guide#kinds-and-items`). For an approval in the catalog,
+   link it `waits-on run:<catalog>#<id>`. Each makes the turn theirs, and moves nothing.
    Never write a `(person)` line: the hub refuses it. Do everything
    else you can first, including the pieces that do not wait on it.
 4. **Report every piece** at the end: what shipped, and what waits on

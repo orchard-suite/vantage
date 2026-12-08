@@ -12,7 +12,7 @@ import type { KeyLinks } from '@vantage/model';
 import type { Card } from '../tracking/read.ts';
 import { asksNote, type MoveOption } from '../tracking/gate.ts';
 import type { Waited } from '../forecast/read.ts';
-import { spanText } from '../tracking/dates.ts';
+import { partDaysText, spanText } from '../tracking/dates.ts';
 import { rollupText } from '../tracking/milestone.ts';
 import { dueText } from '../tracking/due.ts';
 import { moneyLine } from '../money/outcome.ts';
@@ -110,6 +110,8 @@ export interface ItemModel {
   readonly owner: string | null;
   readonly horizon?: string;
   readonly size?: string;
+  /** The day it starts and the day it is due (VAN-3140), and whether the reader may set them. */
+  readonly days: { readonly start?: string; readonly due?: string; readonly edit: boolean };
   /** Who an agent's live claim is for, when the reader may stop its run. */
   readonly stops?: string;
   /** The agent templates the reader may hand it to. */
@@ -210,6 +212,7 @@ function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan' | 'whe
     ...(c.due ? [row('Due', { kind: 'text', text: dueText(c.due), ...(c.due.overdue ? { bad: 'Overdue' } : {}) })] : []),
     ...shown.map(([k, v]) => row(cap(k), keyed(String(v)))),
     ...(c.span ? [row('Dates', { kind: 'text', text: spanText(c.span) })] : []),
+    ...(c.partDays ? [row('Parts', { kind: 'text', text: partDaysText(c.partDays) })] : []),
     ...(c.milestone ? [row('Milestone', { kind: 'text', text: rollupText(c.milestone) })] : []),
     ...(c.exposure ? [row('Risk', { kind: 'text', text: c.exposure })] : []),
     // A milestone's forecast has no outlook yet: its line stays here.
@@ -275,6 +278,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     owner: c.owner,
     ...(horizon ? { horizon } : {}),
     ...(size ? { size } : {}),
+    days: { ...(label('start') ? { start: label('start')! } : {}), ...(label('due') ? { due: label('due')! } : {}), edit: m.author && !c.mirrored },
     ...(m.stops ? { stops: m.stops } : {}),
     ...(m.noteReach ? { noteReach: m.noteReach } : {}),
     hand: offer?.mayHand ? offer.templates.map((t) => ({ name: t.name, title: t.title, hint: [t.discipline === 'change' ? 'Changes a repository' : 'Does the work, and you accept it', t.version !== null ? `version ${t.version}` : '', t.tested === 'passed' ? '' : 'its tests have not passed yet'].filter(Boolean).join(', ') })) : [],

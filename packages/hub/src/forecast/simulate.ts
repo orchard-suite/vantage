@@ -35,6 +35,8 @@ export interface PlanItem {
   readonly started?: string;
   /** The ids of the items it waits on; one not in the plan is done. */
   readonly waits: readonly string[];
+  /** For an item not started: the day it starts, when that is after today; it waits on the date (VAN-3140). */
+  readonly starts?: string | undefined;
   /** The open outside tickets it waits on, as people name them; their finish is not known. */
   readonly tickets: readonly string[];
   /** The ids of its parts. */
@@ -305,7 +307,9 @@ export function simulate(plan: Plan, flow: Flow, opts: SimulateOptions = {}): Fo
       const age = x.class === 'in-progress' && x.started ? Math.max(0, (today - Date.parse(x.started)) / DAY) : 0;
       const longer = x.class === 'in-progress' ? b.samples.filter((v) => v >= age) : [];
       const floor = floors.get(lane) ?? floors.set(lane, floorOf(x.owner)).get(lane)!;
-      return { x, deps: deps.get(x.id) ?? [], parts: b.basis.group === 'parts', lane, width: laneOf(x.owner), floor, samples: b.samples, age, longer, pick: pickOf(x.id), finishes: new Float64Array(trials), durations: new Float64Array(trials) };
+      // An item waits on the day it starts as on anything else it waits on (VAN-3140).
+      const opens = x.starts && x.class === 'not-started' ? Math.max(0, (Date.parse(x.starts) - today) / DAY) : 0;
+      return { x, opens, deps: deps.get(x.id) ?? [], parts: b.basis.group === 'parts', lane, width: laneOf(x.owner), floor, samples: b.samples, age, longer, pick: pickOf(x.id), finishes: new Float64Array(trials), durations: new Float64Array(trials) };
     });
   // A trial runs over plain arrays: each item, its waits, and its lane by number.
   const at = new Map(steps.map((st, i) => [st.x.id, i]));
@@ -321,7 +325,7 @@ export function simulate(plan: Plan, flow: Flow, opts: SimulateOptions = {}): Fo
     const lanes = laneWidths.map((w) => new Float64Array(w));
     for (let n = 0; n < steps.length; n++) {
       const st = steps[n]!;
-      let earliest = 0;
+      let earliest = st.opens;
       for (const d of depsAt[n]!) earliest = Math.max(earliest, finish[d]!);
       let end: number;
       let took: number;

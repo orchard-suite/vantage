@@ -147,7 +147,7 @@ function eventNotices(input: NoticeInput): Notice[] {
   const by = actor.label;
   const out: Notice[] = [];
   const due = (): void => {
-    const d = dueOf(rootOf(def), after.labels, after.class, input.today, input.soonDays);
+    const d = dueOf(after.labels, after.class, input.today, input.soonDays);
     if (d?.overdue || d?.soon) out.push(dueNotice(after, d.overdue ? 'overdue' : 'soon', d.date, teams));
   };
   const mention = (note: string): void => {

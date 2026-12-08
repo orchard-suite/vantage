@@ -1,16 +1,12 @@
 /**
- * Due dates (VAN-3025). The hub reads the dates a shipped base declares,
- * and a work item's `due` is when it is owed. An item is overdue when its
+ * Due dates (VAN-3025). Every item may carry a `due` day (VAN-3140), and it
+ * is when the item is owed: a promise, never a wait. An item is overdue when its
  * due day is before today, and due soon from today through the configured
  * number of days after it, both read in the hub's time zone; an item that
- * is done or parked is neither. A module's own labels stay unread
- * (VAN-3005): a kind reads `due` only when its chain ends at a shipped kind
- * that declares it.
+ * is done or parked is neither.
  */
-import { BASE_KINDS, type BaseKind } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import { dayOf } from '../day.ts';
-import { rootOf, shippedDef, type KindDef } from './kinds.ts';
 import type { ItemState, LabelValue } from './state.ts';
 import { inService } from '../in-service.ts';
 
@@ -43,17 +39,6 @@ export function dueDay(labels: Readonly<Record<string, LabelValue>>): string | u
 /** The same due day in SQL, over an item aliased `i`. */
 const DUE = `coalesce(i.labels ->> 'due', case when i.labels ->> 'year' ~ '^\\d{4}$' then (i.labels ->> 'year') || '-' || (case i.labels ->> 'quarter' ${Object.entries(QUARTER_END).map(([q, d]) => `when '${q}' then '${d}'`).join(' ')} end) end)`;
 
-/** The shipped kinds that declare a `due` date. */
-function dueBases(): BaseKind[] {
-  return BASE_KINDS.filter((b) => shippedDef(b).labels.some((l) => l.name === 'due' && l.type === 'date'));
-}
-
-/** Whether the hub reads a kind's `due`: its chain ends at a shipped kind that declares one. */
-export function readsDue(def: Pick<KindDef, 'base' | 'root'>): boolean {
-  const root = rootOf(def);
-  return root !== undefined && dueBases().includes(root);
-}
-
 /** The day `n` days after a YYYY-MM-DD day. */
 export function addDays(day: string, n: number): string {
   return new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -61,9 +46,8 @@ export function addDays(day: string, n: number): string {
 
 const open = (cls: ItemState['class']): boolean => cls !== 'done' && cls !== 'parked';
 
-/** An item's due date and where it stands today, or undefined when its kind reads none or it has none. */
-export function dueOf(root: string | undefined, labels: Readonly<Record<string, LabelValue>>, cls: ItemState['class'], today: string, soonDays: number): Due | undefined {
-  if (!root || !readsDue({ base: root })) return undefined;
+/** An item's due date and where it stands today, or undefined when it has none. */
+export function dueOf(labels: Readonly<Record<string, LabelValue>>, cls: ItemState['class'], today: string, soonDays: number): Due | undefined {
   const date = dueDay(labels);
   if (date === undefined) return undefined;
   const live = open(cls);
@@ -76,14 +60,14 @@ export function dueText(d: Due): string {
 }
 
 /**
- * The condition a list of items (aliased `i`, its kind `k`) adds to hold
+ * The condition a list of items (aliased `i`) adds to hold
  * only the items due soon or overdue. `next` is the number of its first
  * parameter; it answers the SQL and the parameters to append.
  */
 export function dueWhere(filter: DueFilter, next: number, today: string, soonDays: number): { sql: string; params: unknown[] } {
-  const base = `coalesce(k.definition ->> 'root', k.definition ->> 'base') = any($${next}::text[]) and i.class not in ('done', 'parked') and ${DUE} ~ ${DAY_SQL}`;
-  if (filter === 'overdue') return { sql: `(${base} and ${DUE} < $${next + 1})`, params: [dueBases(), today] };
-  return { sql: `(${base} and ${DUE} between $${next + 1} and $${next + 2})`, params: [dueBases(), today, addDays(today, soonDays)] };
+  const base = `i.class not in ('done', 'parked') and ${DUE} ~ ${DAY_SQL}`;
+  if (filter === 'overdue') return { sql: `(${base} and ${DUE} < $${next})`, params: [today] };
+  return { sql: `(${base} and ${DUE} between $${next} and $${next + 1})`, params: [today, addDays(today, soonDays)] };
 }
 
 /** An item that just became due soon or overdue. */
@@ -118,11 +102,11 @@ export async function newlyDue(db: Db, orgId: string, since: string, opts: { tod
   if (since >= today) return [];
   const rows = await db.query<{ id: string; key: string; title: string; workspace_id: string; due: string; owner_kind: 'user' | 'team' | null; owner_id: string | null; holders: string[]; watchers: string[] }>(
     `select i.id, i.key, i.title, i.workspace_id, ${DUE} as due, i.owner_kind, i.owner_id, i.holders, i.watchers
-       from items i join item_kinds k on k.id = i.kind_id
-      where i.org_id = $1 and coalesce(k.definition ->> 'root', k.definition ->> 'base') = any($2::text[]) and i.class not in ('done', 'parked') and ${DUE} ~ ${DAY_SQL} and ${inService('i.workspace_id')}
-        and ((${DUE} >= $3 and ${DUE} < $4) or (${DUE} > $5 and ${DUE} between $4 and $6))
+       from items i
+      where i.org_id = $1 and i.class not in ('done', 'parked') and ${DUE} ~ ${DAY_SQL} and ${inService('i.workspace_id')}
+        and ((${DUE} >= $2 and ${DUE} < $3) or (${DUE} > $4 and ${DUE} between $3 and $5))
       order by ${DUE}, i.key limit ${NOTICE_MAX}`,
-    [orgId, dueBases(), since, today, addDays(since, opts.soonDays), addDays(today, opts.soonDays)],
+    [orgId, since, today, addDays(since, opts.soonDays), addDays(today, opts.soonDays)],
   );
   return rows.map((r) => ({
     id: r.id,

@@ -22,6 +22,7 @@ export function item(o: Partial<ItemModel> = {}): ItemModel {
     },
     owner: 'user@example.com',
     size: 'M',
+    days: { edit: true },
     hand: [],
     author: true,
     held: false,

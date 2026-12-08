@@ -13,7 +13,6 @@ import { nameOf } from './people.ts';
 import { itemUrl } from './work-views.ts';
 import type { Choice, DisplayOptions, ViewId } from './list/display.ts';
 import type { Cell, Group, Grouping, ListRow, Mark, Prop, RowSub } from './list/model.ts';
-import { readsDue } from '../tracking/due.ts';
 import { tookText } from '../tracking/runs-text.ts';
 
 /** A row as the page read it: the item, the columns it asked for, and its forecast. */
@@ -51,7 +50,7 @@ export function itemProps(k: KindDef | undefined): Prop[] {
     { id: 'holder', text: 'Holder', track: 'minmax(120px,auto)' },
     ...(k ? [] : [{ id: 'kind', text: 'Kind', track: 'minmax(72px,auto)' }]),
     ...labels,
-    ...(!k || readsDue(k) ? [{ id: 'due', text: 'Due', track: 'minmax(90px,auto)' }] : []),
+    { id: 'due', text: 'Due', track: 'minmax(90px,auto)' },
     { id: 'forecast', text: 'Forecast', track: 'minmax(96px,auto)' },
     { id: 'parent', text: 'Parent', track: 'minmax(90px,auto)' },
     { id: 'parts', text: 'Parts', track: 'minmax(80px,auto)' },
