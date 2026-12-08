@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/rightPanelStore.test.ts@6242f8283bcbffb3e0535547093687cd05c75127
+// upstream: t3code thread.right-panel@6242f8283bcbffb3e0535547093687cd05c75127
 /**
  * T3's tests of the panel's tabs that Sprout has: side chats. Its browser,
  * terminal, file, diff, pull request, and device cases have no tab here.

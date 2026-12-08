@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/components/RightPanelTabs.test.tsx@7d506d4d63e9dedb4fa6feee44b38ed2ed41436b
+// upstream: t3code thread.right-panel@7d506d4d63e9dedb4fa6feee44b38ed2ed41436b
 import { describe, expect, it } from 'bun:test';
 import { surfaceShortcutActionForKey, type SurfaceShortcutEvent } from './surface-shortcut.ts';
 

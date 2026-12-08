@@ -78,3 +78,6 @@ export const InboxIcon = glyph('inbox');
 export const PanelIcon = glyph('panel');
 export const LinkIcon = glyph('link');
 export const ListIcon = glyph('list');
+export const GripIcon = glyph('grip');
+export const SlidersIcon = glyph('sliders');
+export const DetailsIcon = glyph('menu');

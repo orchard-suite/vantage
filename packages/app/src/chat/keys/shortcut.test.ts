@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/keybindings.test.ts@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
+// upstream: t3code thread.keys@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
 /**
  * T3's tests of reading a key press against the bindings, for the commands
  * this chat has. The terminal, script, and environment cases are not here:

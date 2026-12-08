@@ -1814,7 +1814,15 @@ export interface IndexTarget {
   chat of its own. The panel sits beside the chat, as wide as a drag on
   its edge leaves it, fills the page on request, and is a sheet over the
   chat on a narrow screen; closing the tab of a side chat nobody wrote
-  in deletes it. Questions Sprout asks take the message
+  in deletes it. The conversation's details card sits at the top right
+  of the chat, which makes room for it, or opens from the header's
+  toggle (`mod+shift+b`) as a popover when the chat is too narrow. It
+  shows the conversation's lineage (the one it was forked from and its
+  forks), its agents running and finished, its side chats, and the items
+  its hub tools changed, read from the hub and linked to their pages;
+  the agent's task list, token use, and context are there on request. A
+  right click chooses what shows, and each block moves by its grip with
+  the pointer or the keys; both choices stay in the browser. Questions Sprout asks take the message
   box's place as T3 Code's card: one question at a time, a choice by
   click or by its digit, the box for an answer of the person's own, and
   Previous, Next question, and Submit; a single choice moves on by

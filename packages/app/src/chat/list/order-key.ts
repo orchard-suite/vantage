@@ -1,4 +1,4 @@
-// upstream: t3code packages/shared/src/pinOrderKey.ts@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
+// upstream: t3code sidebar.list@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
 /**
  * Fractional order keys for the conversation list's Pinned section. Keys are lowercase
  * digit strings compared as plain strings; a smaller key sorts higher. The hub

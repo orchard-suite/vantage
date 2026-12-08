@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/threadSelectionStore.test.ts@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
+// upstream: t3code sidebar.select@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
 import { describe, expect, it } from 'bun:test';
 import { keysToDeselectAfterDelete, SelectionStore } from './selection.ts';
 

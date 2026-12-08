@@ -1,4 +1,4 @@
-// upstream: t3code packages/shared/src/threadSearch.ts@6242f8283bcbffb3e0535547093687cd05c75127
+// upstream: t3code thread.find@6242f8283bcbffb3e0535547093687cd05c75127
 // A typed straight apostrophe or double quote finds a curly one: iOS keyboards type "’" and "“”".
 const foldCharacters = (text: string) =>
   text.replace(/ς/g, "σ").replace(/[‘’]/g, "'").replace(/[“”]/g, '"');

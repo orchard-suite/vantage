@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/components/backgroundThreadAnnouncement.test.ts@6242f8283bcbffb3e0535547093687cd05c75127
+// upstream: t3code thread.notifications@6242f8283bcbffb3e0535547093687cd05c75127
 import { describe, expect, it } from "bun:test";
 
 import {

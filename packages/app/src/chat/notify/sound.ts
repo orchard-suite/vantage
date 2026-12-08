@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/threadNotifications.ts@6242f8283bcbffb3e0535547093687cd05c75127
+// upstream: t3code thread.notifications@6242f8283bcbffb3e0535547093687cd05c75127
 /**
  * How Sprout tells a person about a conversation they are not looking at:
  * the modes they choose from, a notification's tag, a count on the page's

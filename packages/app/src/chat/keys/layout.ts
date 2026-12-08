@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/keyboardLayout.ts@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
+// upstream: t3code thread.keys@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
 import type { ShortcutKeyboardLayoutMap } from './matching.ts';
 
 interface KeyboardLayoutSource extends Partial<Pick<EventTarget, 'addEventListener' | 'removeEventListener'>> {

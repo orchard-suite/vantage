@@ -64,6 +64,7 @@ import { workspaceAreaProps } from '../keys/workspace-focus.ts';
 import { NO_SIDE_CHAT, parseSideChatCommand, type SideChat } from '../panel/side-chat.ts';
 import { DeleteConversationDialog } from './delete-conversation-dialog.tsx';
 import { useConversationActs } from './use-conversation-acts.ts';
+import { useThreadDetails } from '../details/use-thread-details.tsx';
 
 /** What the chat asks of the hub about a conversation. */
 export interface ChatApi extends RewindApi {
@@ -407,6 +408,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     composerEmpty: () => queued.editingId === null && question === undefined && !drafts.read(key).prompt.trim() && files.files(key).length === 0,
   };
   const [composerElement, setComposerElement] = useState<HTMLDivElement | null>(null);
+  const details = useThreadDetails({ shown, conversation, off: embedded || closed, onOpen });
   useThreadCommands({
     ...shortcutState,
     enabled: !closed,
@@ -418,7 +420,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     onNew,
     ...(addressOf ? { addressOf } : {}),
     find,
-    ...(pageCommands && !embedded ? { extra: pageCommands } : {}),
+    ...(embedded ? {} : { extra: { ...details.commands, ...pageCommands } }),
   });
 
   const remove = useStableCallback((id: string): void => {
@@ -437,13 +439,13 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   return (
     <div ref={setRoot} className="relative flex min-h-0 min-w-0 flex-1 flex-col" data-chat-view="true">
       {embedded ? null : (
-        <ChatHeader conversationId={closed ? null : shown} title={closed ? 'Conversation' : title} controls={headerControls} onRename={(next) => (shown === null ? Promise.resolve() : api.rename(shown, next))} onNew={onNew} onDelete={(from) => {
+        <ChatHeader conversationId={closed ? null : shown} title={closed ? 'Conversation' : title} controls={<>{details.toggle}{headerControls}</>} onRename={(next) => (shown === null ? Promise.resolve() : api.rename(shown, next))} onNew={onNew} onDelete={(from) => {
             deleteAskedFrom.current = from;
             setDeleting(shown);
           }}
         />
       )}
-      <div {...(embedded ? {} : workspaceAreaProps('conversation', 1))} className="relative min-h-0 flex-1 outline-none" data-chat-canvas="true">
+      <div ref={details.setCanvas} style={details.canvasStyle} {...(embedded ? {} : workspaceAreaProps('conversation', 1))} className="relative min-h-0 flex-1 outline-none" data-chat-canvas="true">
         {closed ? (
           <Empty className="absolute inset-0">
             <EmptyHeader>
@@ -459,6 +461,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
         ) : (
           <>
           <ThreadFindBar {...find.bar} />
+          {details.card}
           <ImageExpandContext value={(preview) => openExpandedImage(shown ?? key, preview)}>
             <MessagesTimeline
               ref={timeline}

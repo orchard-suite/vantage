@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/components/backgroundThreadAnnouncement.ts@6242f8283bcbffb3e0535547093687cd05c75127
+// upstream: t3code thread.notifications@6242f8283bcbffb3e0535547093687cd05c75127
 /**
  * What a screen reader hears of the conversations a person is not looking
  * at: that one needs them, and how each turn ended, once. A conversation

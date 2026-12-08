@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/components/RightPanelTabs.tsx@7d506d4d63e9dedb4fa6feee44b38ed2ed41436b
+// upstream: t3code thread.right-panel@7d506d4d63e9dedb4fa6feee44b38ed2ed41436b
 /**
  * The panel's tab strip, from T3's right panel tabs: a tab for each side
  * chat, with a dot while it runs or waits on the person, a close button, a

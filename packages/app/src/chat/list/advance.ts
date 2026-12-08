@@ -1,5 +1,4 @@
-// upstream: t3code apps/web/src/advanceToNextThread.ts@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
-// upstream: t3code apps/web/src/settleAndAdvance.ts@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
+// upstream: t3code sidebar.list@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
 /**
  * The list's order, for the chat: a send that moves on reads the next
  * conversation from the list on screen, and a settle from the keyboard

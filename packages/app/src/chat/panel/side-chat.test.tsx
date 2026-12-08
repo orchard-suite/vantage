@@ -1,4 +1,4 @@
-// upstream: t3code packages/shared/src/composerTrigger.test.ts@7d506d4d63e9dedb4fa6feee44b38ed2ed41436b
+// upstream: t3code thread.side-chat@7d506d4d63e9dedb4fa6feee44b38ed2ed41436b
 /**
  * Side chats, as T3's side chat behaves: `/side` and `/btw` read the
  * question, a side chat starts after the conversation's first answer and

@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/components/RightPanelTabs.tsx@7d506d4d63e9dedb4fa6feee44b38ed2ed41436b
+// upstream: t3code thread.right-panel@7d506d4d63e9dedb4fa6feee44b38ed2ed41436b
 /**
  * What an open panel with no tab offers, from T3's empty panel: each kind
  * of tab it can open, with its one-letter key. Sprout's panel opens side

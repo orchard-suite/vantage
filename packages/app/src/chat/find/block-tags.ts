@@ -1,4 +1,4 @@
-// upstream: t3code packages/shared/src/threadFindBlockTags.ts@6242f8283bcbffb3e0535547093687cd05c75127
+// upstream: t3code thread.find@6242f8283bcbffb3e0535547093687cd05c75127
 export const THREAD_FIND_BLOCK_TAGS = new Set([
   "address",
   "article",
