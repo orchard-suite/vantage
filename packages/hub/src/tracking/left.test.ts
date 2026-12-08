@@ -13,6 +13,24 @@ const KINDS = [
   'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n',
 ];
 
+/** A kind whose shipping state only proof moves on: a production deployment carries it to done. */
+const SHIPPED = `title: Shipped work
+kind: { prefix: SP, name: Shipped work, lifecycle: flow }
+views:
+  - id: flow
+    kind: lifecycle
+    title: How shipped work ships
+    states:
+      - { id: open, text: Open, class: not-started }
+      - { id: building, text: Building, class: in-progress }
+      - { id: shipping, text: Shipping, class: in-progress }
+      - { id: done, text: Done, class: done, evidence: [{ deployment: production }] }
+    moves:
+      - { from: open, to: building, who: [author] }
+      - { from: building, to: shipping, who: [author] }
+      - { from: shipping, to: done, who: [proof] }
+`;
+
 /**
  * An outcome with four parts, and an outcome it waits on. One part waits
  * on another, one is another person's, and one asks its person a question.
@@ -67,6 +85,21 @@ describe("what is left of a run's hand-out", () => {
     expect(keys((await leftOf(t.ctx, me.principal, 'run-bbbb2222')).next)).toEqual(['SR-2']);
     expect(await leftOf(t.ctx, me.principal, 'run-none')).toEqual({ next: [], after: [], person: [], more: 0 });
     expect((await leftOf(t.ctx, bob.principal, 'run-aaaa1111')).next).toEqual([]);
+  });
+
+  test('a piece whose state only proof moves on waits on that proof, never on the run', async () => {
+    const { t, me, a } = await world();
+    const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID(), ...me.headers }, body: JSON.stringify({ yaml: SHIPPED }) })).status).toBe(201);
+    await put(t.ctx, me.principal, { kind: 'SP', title: 'Cache the prices', owner: 'me' }, 's1');
+    await claim(t.ctx, a, 'SP-1', undefined, 'c1', { words: 'build SP-1', items: ['SP-1'] });
+    await move(t.ctx, me.principal, 'SP-1', { to: 'building' }, 'm1');
+    expect(keys((await leftOf(t.ctx, me.principal, 'run-aaaa1111')).next)).toEqual(['SP-1']);
+    await move(t.ctx, me.principal, 'SP-1', { to: 'shipping' }, 'm2');
+    const left = await leftOf(t.ctx, me.principal, 'run-aaaa1111');
+    expect(left.next).toEqual([]);
+    expect(keys(left.person)).toEqual(['SP-1']);
+    expect(left.person[0]!.why).toContain('its proof');
   });
 
   test('GET /runs/<run>/left answers the same', async () => {

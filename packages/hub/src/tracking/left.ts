@@ -123,7 +123,8 @@ export async function leftOf(ctx: AppContext, p: Principal, run: string): Promis
     const one = (why: string): LeftItem => ({ key: x.item.key, title: x.item.title, url: x.url, why });
     if (x.elsewhere) person.push(one(x.elsewhere));
     else if (!x.turn) continue;
-    else if (x.turn.whose === 'person') person.push(one(x.turn.text));
+    // A person's turn, or the hub's when only proof moves it on: never the run's to work.
+    else if (x.turn.whose === 'person' || x.turn.whose === 'proof') person.push(one(x.turn.text));
     else if (x.turn.whose === 'waits') (x.turn.waits?.every((k) => open.has(k)) ? after : person).push(one(x.turn.text));
     else next.push(one(x.turn.text));
   }
