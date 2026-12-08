@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.61.2](https://github.com/orchard-suite/vantage/compare/v5.61.1...v5.61.2) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** sprout composer meets t3 at 26b1b48 ([4437a42](https://github.com/orchard-suite/vantage/commit/4437a42ab182a65545b562358e805ebf3c34ba31))
+
 ## [5.61.1](https://github.com/orchard-suite/vantage/compare/v5.61.0...v5.61.1) (2026-12-08)
 
 ### Bug Fixes
