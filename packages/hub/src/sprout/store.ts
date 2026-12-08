@@ -10,7 +10,7 @@ import type { Db } from '../db/db.ts';
 import { channelName, maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
-import type { Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, Effort, EventBody, PageRef, SproutAttachment } from './contract.ts';
+import { SHOW_TOOLS, type Ask, type ConversationEvent, type ConversationMode, type ConversationState, type ConversationSummary, type Effort, type EventBody, type PageRef, type SproutAttachment } from './contract.ts';
 import type { Spent } from './meter.ts';
 
 /** A conversation's stream: its listeners hear the newest `seq`, then read what they lack. */
@@ -147,6 +147,16 @@ export async function waitingAsk(db: Db, conversationId: string, ask: string): P
   );
   const body = rows[0]?.body;
   return body?.kind === 'ask' ? body.body : undefined;
+}
+
+/** The page a call of Sprout's drew, from what the call carried; none when the call drew no page. */
+export async function drawnPage(db: Db, conversationId: string, call: string): Promise<string | undefined> {
+  const rows = await db.query<{ html: unknown }>(
+    `select body->'input'->'html' as html from sprout_events where conversation_id = $1 and body->>'kind' = 'tool.started' and body->>'call' = $2 and body->>'name' = $3 limit 1`,
+    [conversationId, call, SHOW_TOOLS.page],
+  );
+  const html = rows[0]?.html;
+  return typeof html === 'string' ? html : undefined;
 }
 
 export interface Waiting {

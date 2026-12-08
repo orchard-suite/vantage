@@ -55,7 +55,7 @@ export async function conversationTools(ctx: AppContext, p: Principal, conversat
   const gate = open?.tools.length ? gateServer(ctx, p, open, hold) : undefined;
   return {
     // Sprout's own tools: only an org admin may store a secret, so only their conversation can ask for one.
-    servers: { [HUB_SERVER]: hub.server, ...(gate ? { [GATE_SERVER]: gate } : {}), ...(p.admin ? { [SPROUT_SERVER]: sproutServer() } : {}) },
+    servers: { [HUB_SERVER]: hub.server, ...(gate ? { [GATE_SERVER]: gate } : {}), [SPROUT_SERVER]: sproutServer(p.admin) },
     outside: outsideNote(live),
     close: async () => {
       await hub.close();

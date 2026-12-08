@@ -27,7 +27,8 @@ import { aboutOf } from './about.ts';
 import { conversationTranscript } from './transcript.ts';
 import type { SproutEngine } from './engine.ts';
 import { claudeModels, keptModels, type ListModels } from './models.ts';
-import { aheadQueued, append, createConversation, deleteConversations, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, resumeTurn, summaryOf, waitingAsk, type Owner } from './store.ts';
+import { aheadQueued, append, createConversation, deleteConversations, drawnPage, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, resumeTurn, summaryOf, waitingAsk, type Owner } from './store.ts';
+import { injectHtmlPageBootstrap, PAGE_POLICY } from './page.ts';
 import { requireAdmin } from '../authz.ts';
 import { audit } from '../audit.ts';
 import { who } from '../api/common.ts';
@@ -215,6 +216,16 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
         'content-security-policy': "default-src 'none'; sandbox",
         'cache-control': 'private, max-age=31536000, immutable',
       },
+    });
+  });
+
+  // A page Sprout drew, from the call that drew it, under its own policy: sandboxed, and reaching nothing outside itself.
+  app.get(`${SPROUT_API}/:id/pages/:call`, async (c) => {
+    const row = await ownConversation(ctx.db, owner(c), c.req.param('id'));
+    const html = await drawnPage(ctx.db, row.id, c.req.param('call'));
+    if (html === undefined) throw new HttpError(404, 'no such page on this conversation');
+    return new Response(injectHtmlPageBootstrap(html), {
+      headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': PAGE_POLICY, 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=31536000, immutable' },
     });
   });
 

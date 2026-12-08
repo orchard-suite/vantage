@@ -16,6 +16,7 @@ import { compactionLine, type CompactionLine } from './compaction.ts';
 import { movedLabel } from './moved.ts';
 import { deriveTurnFolds, groupEntriesByTurn, terminalReplyIndex, type TurnFold, type TurnGroup } from './turn-folds.ts';
 import { isSubagentCall, isSubagentStep, subagentOf, type Subagent } from './subagents.ts';
+import { isShowCall, shownRowOf, type ShownRow } from './shown.ts';
 
 /** Where a message of the person's stands: in the conversation, or on its way to the hub. Messages that wait in the queue are the queue's to show. */
 export type Delivery = 'sent' | 'sending';
@@ -52,6 +53,7 @@ export type TimelineRow =
   /** The time, the copy button, and the Stopped mark of a turn's last reply, moved under the steps that followed it. */
   | { readonly kind: 'assistant-meta'; readonly id: string; readonly at: string; readonly text: string; readonly stopped: boolean }
   | WorkTimelineRow
+  | ShownRow
   /** Questions Sprout asked, or a secret it waits on. */
   | { readonly kind: 'ask'; readonly id: string; readonly entry: EntryOf<'ask'> & { readonly body: Exclude<Ask, { kind: 'plan' }> } }
   /** A plan Sprout proposed: its card, and what the person made of it. */
@@ -175,7 +177,7 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
     const groupFrom = (index: number, first: WorkSource): WorkSource[] => {
       const group = [first];
       if (foldedTurns.has(first.turn) && !foldOf.has(first.id)) return group;
-      for (let next = entries[index + group.length]; isWorkSource(next) && !isSubagentCall(next) && next.turn === first.turn && !activeWork.entryIds.has(next.id) && foldOf.get(next.id) === foldOf.get(first.id) && attemptOf.get(next.id) === attemptOf.get(first.id); next = entries[index + group.length]) group.push(next);
+      for (let next = entries[index + group.length]; isWorkSource(next) && !isSubagentCall(next) && !isShowCall(next) && next.turn === first.turn && !activeWork.entryIds.has(next.id) && foldOf.get(next.id) === foldOf.get(first.id) && attemptOf.get(next.id) === attemptOf.get(first.id); next = entries[index + group.length]) group.push(next);
       return group;
     };
 
@@ -192,6 +194,11 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
       if (opens && !folded) rows.push({ kind: 'attempt-fold', id: `attempt-fold:${opens}`, attempt: opens, at: entry.at, label: 'Earlier try', expanded: expandedTurns?.has(opens) ?? false });
       const attempt = attemptOf.get(entry.id);
       const hidden = folded || (attempt !== undefined && !expandedTurns?.has(attempt));
+      const shown = shownRowOf(entry);
+      if (shown) {
+        if (!hidden) rows.push(shown);
+        continue;
+      }
       if (isSubagentCall(entry)) {
         // Subagents started one after another read as one group.
         const calls = [entry];
@@ -229,10 +236,11 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
   }
   for (const send of pending) rows.push(userRow(send.key, send.text, null, 'sending', send.files));
 
-  return metaAfterTrailingWork(rows).map((row, index) => {
+  const laid = metaAfterTrailingWork(rows);
+  return laid.map((row, index) => {
     if (!isOwnUserMessage(row)) return row;
-    const groupedWithNext = isOwnUserMessage(rows[index + 1]);
-    const groupedWithPrevious = isOwnUserMessage(rows[index - 1]);
+    const groupedWithNext = isOwnUserMessage(laid[index + 1]);
+    const groupedWithPrevious = isOwnUserMessage(laid[index - 1]);
     return groupedWithNext || groupedWithPrevious ? { ...row, groupedWithNext, groupedWithPrevious } : row;
   });
 }
@@ -250,7 +258,8 @@ function supersededAttempts(groups: readonly TurnGroup[]): ReadonlyMap<string, s
       if (entry.kind === 'moved') {
         if (entry.why === 'lost') for (const id of tried) attemptOf.set(id, entry.id);
         tried = [];
-      } else if (entry.kind === 'text' || entry.kind === 'thinking' || entry.kind === 'tool') tried.push(entry.id);
+        // What Sprout showed the person was shown: it stays in view.
+      } else if (entry.kind === 'text' || entry.kind === 'thinking' || (entry.kind === 'tool' && !isShowCall(entry))) tried.push(entry.id);
     }
   }
   return attemptOf;

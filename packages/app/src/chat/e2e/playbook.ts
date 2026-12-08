@@ -9,6 +9,7 @@
  *   until the person approves it (three tries).
  * - "pictures": answers with two pictures and a diagram, each of which opens large.
  * - "subagents": hands two reads to subagents side by side, then answers.
+ * - "show": sends the person a few words mid-turn and draws a page, then answers.
  * - a held turn taken up again: holds while the hub moves it, and says
  *   it picked up where it left off when the test said Resume comes next.
  * - anything else: says the words back at once.
@@ -114,6 +115,20 @@ const subagents: Step = async (t) => {
   finish(t.say, 0.003);
 };
 
+/** The page the "show" step draws: a small table, in the theme's colors. */
+export const SHOWN_PAGE = '<!doctype html><html><head><style>table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--border);padding:6px 8px;text-align:left}th{color:var(--muted-foreground);font-weight:500}</style></head><body><table><tr><th>Week</th><th>Till takings</th></tr><tr><td>1</td><td>412</td></tr><tr><td>2</td><td>538</td></tr><tr><td>3</td><td>497</td></tr></table></body></html>';
+
+/** Words sent mid-turn, then a page, then the answer. */
+const show: Step = async (t) => {
+  t.say(toolCall('show_note', 'mcp__sprout__send_to_user', { message: 'Reading the **till** for the last three weeks first.' }));
+  t.say(toolResult('show_note', 'Shown to the person.'));
+  t.say(toolCall('show_page', 'mcp__sprout__html_render', { html: SHOWN_PAGE, title: 'Till takings by week' }));
+  t.say(toolResult('show_page', 'Shown to the person as "Till takings by week".'));
+  begin(t.say);
+  t.say(textDelta(0, 'Week two took the most.'));
+  finish(t.say, 0.002);
+};
+
 export const PICTURES = `The floor: ![Shop floor](data:image/png;base64,${BLUE}) and the dock: ![Loading dock](data:image/png;base64,${GREEN})\n\n\`\`\`mermaid\nflowchart LR\n  Counter[Front counter] --> Kitchen\n\`\`\``;
 
 let resuming = false;
@@ -136,5 +151,6 @@ export function play(text: string): Step {
   if (/\bplan\b/i.test(said)) return plan;
   if (/\bpictures\b/i.test(said)) return saying(PICTURES);
   if (/\bsubagents\b/i.test(said)) return subagents;
+  if (/\bshow\b/i.test(said)) return show;
   return saying(`You said: ${said}`);
 }

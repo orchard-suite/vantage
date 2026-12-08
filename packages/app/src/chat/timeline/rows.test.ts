@@ -219,6 +219,30 @@ describe('the rows of a conversation', () => {
     expect(plain.at(-1)).toMatchObject({ showMeta: true });
   });
 
+  test('words Sprout sent and a page it drew are rows of their own, never steps, and a call that failed stays a step', () => {
+    const show = (call: string, name: string, input: unknown, error = false): EventBody[] => [
+      { kind: 'tool.started', turn: 't1', call, name, input },
+      { kind: 'tool.ended', call, output: error ? 'refused' : 'Shown to the person.', error },
+    ];
+    const bodies = [
+      ...sent('m1', 'Chart the till'),
+      ...tool('t1', 'c1'),
+      ...show('s1', 'mcp__sprout__send_to_user', { message: 'Reading the **till** first.' }),
+      ...tool('t1', 'c2'),
+      ...show('h1', 'mcp__sprout__html_render', { html: '<p>Till</p>', title: 'Till by week' }),
+      ...show('h2', 'mcp__sprout__html_render', { html: '<p>x</p>', title: 'Broken' }, true),
+    ];
+    const rows = rowsOf(bodies);
+    // The failed page is the turn's newest step: Sprout is still at work after it, as after any failed step.
+    expect(rows.map((row) => row.kind)).toEqual(['message', 'working', 'work', 'sent-message', 'work', 'html-render', 'thinking']);
+    expect(rows.at(-1)).toMatchObject({ groupId: 'work-group:h2' });
+    expect(rows[3]).toMatchObject({ id: 's1', text: 'Reading the **till** first.' });
+    expect(rows[5]).toEqual({ kind: 'html-render', id: 'h1', at: expect.any(String), title: 'Till by week' });
+    // Once the turn ends they fold with its work, as T3's do; an earlier try never takes them.
+    const settled = rowsOf([...bodies, text('t1', 0, 'Drawn.'), ...ended('t1', 2_000)], new Set(['t1']));
+    expect(settled.filter((row) => row.kind === 'sent-message' || row.kind === 'html-render').map((row) => row.id)).toEqual(['s1', 'h1']);
+  });
+
   test('a turn that moved to another copy of the engine says so where it moved; the line folds with the work around it, and stays in view when it is all there is', () => {
     const moved = (why: 'stopping' | 'lost'): EventBody => ({ kind: 'turn.moved', turn: 't1', why });
     const live = rowsOf([...sent('m1', 'Build it'), text('t1', 0, 'Reading. '), moved('stopping')]);

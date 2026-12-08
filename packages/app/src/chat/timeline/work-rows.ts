@@ -9,6 +9,7 @@
 import type { Entry, EntryOf } from '../state/conversation.ts';
 import { workEntryOf, type WorkLogEntry, type WorkLogEntryOf } from '../work-log/entry.ts';
 import { isSubagentCall } from './subagents.ts';
+import { isShowCall } from './shown.ts';
 import { summarizeToolGroup, toolGroupSummaryKind, workEntryIndicatesToolFailure, workEntryIndicatesToolSuccess, workEntryIsVisibleInGroup, type ToolGroupSummaryKind } from '../work-log/presentation.ts';
 
 export const LIVE_ACTIVITY_ROW_ID = 'live-activity-row';
@@ -76,7 +77,7 @@ export function deriveActiveWork(entries: readonly Entry[], turn: string | undef
   const tail: WorkSource[] = [];
   for (let index = entries.length - 1; index >= 0; index -= 1) {
     const entry = entries[index];
-    if (!isWorkSource(entry) || isSubagentCall(entry) || entry.turn !== turn) break;
+    if (!isWorkSource(entry) || isSubagentCall(entry) || isShowCall(entry) || entry.turn !== turn) break;
     tail.push(entry);
   }
   tail.reverse();
