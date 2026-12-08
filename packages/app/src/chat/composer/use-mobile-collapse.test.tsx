@@ -1,10 +1,11 @@
 import { setViewport, withDom } from '../../testing/dom.ts';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { Conversation } from '../state/conversation.ts';
 import { page } from '../testing/page.ts';
 import { promptBox } from '../testing/prompt-box.ts';
 import { ChatComposer } from './chat-composer.tsx';
+import { createAttachmentStore } from './attachment-store.ts';
 import { createDraftStore } from './draft-store.ts';
 
 withDom();
@@ -18,11 +19,15 @@ const phone = (on: boolean): void => (on ? setViewport(390, 844) : setViewport(1
 beforeEach(() => phone(true));
 afterEach(() => phone(false));
 
-function mount(prompt = '') {
+function mount(prompt = '', files: readonly File[] = []) {
   const drafts = createDraftStore();
   if (prompt) drafts.setPrompt('c1', prompt);
-  render(<ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} mode="default" onMode={() => undefined} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} drafts={drafts} />);
+  const store = createAttachmentStore();
+  store.add('c1', files);
+  render(<ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} mode="default" onMode={() => undefined} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} drafts={drafts} files={store} />);
 }
+
+const note = (name: string) => new File(['stock'], name, { type: 'text/markdown' });
 
 test('on a phone the box folds to one row with its draft, and a tap opens it with the caret in the box', async () => {
   mount('Draw the shop');
@@ -32,6 +37,14 @@ test('on a phone the box folds to one row with its draft, and a tap opens it wit
   await frames();
   expect(page().queryByRole('button', { name: 'Expand composer' })).toBeNull();
   expect(promptBox().contains(document.activeElement)).toBe(true);
+});
+
+test('the folded box names its files before the draft, so a phone still shows what goes with it', () => {
+  mount('Compare these', [note('prices.md')]);
+  expect(page().getByRole('button', { name: 'Expand composer' }).textContent).toBe('prices.mdCompare these');
+  cleanup();
+  mount('', [note('prices.md'), note('stock.md')]);
+  expect(page().getByRole('button', { name: 'Expand composer' }).textContent).toBe('2 files');
 });
 
 test('the box folds again when focus leaves it', async () => {

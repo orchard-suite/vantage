@@ -398,7 +398,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
           data-file-drop={intake.dragging || context.over || undefined}
           data-chat-composer-surface="true" data-chat-composer-mobile-collapsed={collapse.collapsed ? 'true' : 'false'}>
           {collapse.collapsed ? (
-            <CollapsedComposerRow prompt={prompt} placeholder={placeholder} onExpand={collapse.expand}>
+            <CollapsedComposerRow prompt={prompt} placeholder={placeholder} files={answering ? [] : shownFiles} onExpand={collapse.expand}>
               {primaryActions}
             </CollapsedComposerRow>
           ) : null}

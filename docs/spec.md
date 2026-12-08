@@ -1737,7 +1737,8 @@ export interface IndexTarget {
   WebP, up to 5 MB), PDFs (up to 20 MB), and text (up to 1 MB); the box
   names each other file it leaves out. A paste of words too long for the
   message comes in as a text file. The files show above the words, in
-  the box and in the sent message; a send uploads each to the
+  the box and in the sent message, and a box folded on a phone names
+  them in a chip before the draft; a send uploads each to the
   conversation first (`POST /api/sprout/<id>/attachments`, kept in the
   blob store by its bytes' hash, refused when it is not what its type
   says), and a message may then be files alone. The turn hands each to
