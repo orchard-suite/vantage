@@ -7,6 +7,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { DeliveryView } from '../../../hub/src/web/desk-model.ts';
+import type { UndoPreview } from '../../../hub/src/desk/delivery.ts';
 import { stateWord } from '../../../hub/src/web/desk-model.ts';
 import { get, send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
@@ -74,29 +75,29 @@ function Things({ list }: { readonly list: readonly Thing[] }) {
 /** Undo for the whole run: first what it will take back, then the undo. */
 function UndoRun({ run }: { readonly run: string }) {
   const { refresh, say } = useActs();
-  const [plan, setPlan] = useState<readonly string[] | null>(null);
+  const [plan, setPlan] = useState<UndoPreview | null>(null);
   const [busy, setBusy] = useState(false);
   const api = `/api/v1/desk/deliveries/${encodeURIComponent(run)}/undo`;
   const fail = (e: Error): void => say(e.message || 'That did not work.');
   if (!plan)
     return (
-      <button type="button" className="btn sm" disabled={busy} onClick={() => { setBusy(true); get<{ lines: string[] }>(api).then((r) => setPlan(r.lines)).catch(fail).finally(() => setBusy(false)); }}>
+      <button type="button" className="btn sm" disabled={busy} onClick={() => { setBusy(true); get<UndoPreview>(api).then(setPlan).catch(fail).finally(() => setBusy(false)); }}>
         Undo the run
       </button>
     );
   return (
     <div className="dv-undo" role="group" aria-label="Undo the run">
       <ul className="dv-plan">
-        {plan.map((l) => (
+        {plan.lines.map((l) => (
           <li key={l}>{l}</li>
         ))}
       </ul>
       <span className="dj-acts">
-        <button type="button" className="btn sm" disabled={busy} onClick={() => { setBusy(true); send('POST', api, {}, { 'idempotency-key': `undo-${run}` }).then(() => refresh()).catch(fail).finally(() => setBusy(false)); }}>
+        {plan.undoable ? <button type="button" className="btn sm" disabled={busy} onClick={() => { setBusy(true); send('POST', api, {}, { 'idempotency-key': `undo-${run}` }).then(() => refresh()).catch(fail).finally(() => setBusy(false)); }}>
           Undo it
-        </button>
+        </button> : null}
         <button type="button" className="btn sm ghost" onClick={() => setPlan(null)}>
-          Keep it
+          {plan.undoable ? 'Keep it' : 'Close'}
         </button>
       </span>
     </div>
