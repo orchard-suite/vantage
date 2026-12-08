@@ -3,11 +3,13 @@
  * A link to a Sprout conversation, drawn as that conversation: a chip with
  * its title once the hub has said it, and the link's own words until then.
  * A conversation the person cannot open, or one that is gone, says so and
- * is no link. Copied, the chip is a Markdown link again.
+ * is no link. Copied, the chip is a Markdown link again; dragged onto the
+ * message box, it adds the conversation to the message.
  */
 import { useQuery } from '@tanstack/react-query';
 import { SPROUT_API, type ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
 import { get, Refused } from '../../lib/api.ts';
+import { COMPOSER_CONVERSATION_DRAG_TYPE, conversationDragData } from '../composer/conversation-context.ts';
 import { ChatIcon } from '../ui/icons.tsx';
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
 
@@ -43,7 +45,13 @@ export function MarkdownConversationLink({ id, href, label }: { readonly id: str
   const title = lookup.data?.title.trim() || label || 'Conversation';
   const address = typeof location === 'undefined' ? href : new URL(href, location.origin).href;
   return (
-    <a href={href} className={`${CHIP} text-ink hover:bg-hover`} aria-label={`Conversation, ${title}`} data-markdown-copy={`[${title.replace(/[\\[\]]/g, '\\$&')}](${address})`}>
+    <a
+      href={href}
+      className={`${CHIP} text-ink hover:bg-hover`}
+      aria-label={`Conversation, ${title}`}
+      data-markdown-copy={`[${title.replace(/[\\[\]]/g, '\\$&')}](${address})`}
+      onDragStart={(event) => event.dataTransfer.setData(COMPOSER_CONVERSATION_DRAG_TYPE, conversationDragData({ id, title }))}
+    >
       <ChatIcon className={ICON} />
       <span data-slot="context-chip-label">{title}</span>
     </a>

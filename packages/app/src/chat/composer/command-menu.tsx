@@ -9,6 +9,7 @@
 import { memo, useLayoutEffect, useRef } from 'react';
 import { HitMark } from '../../frame/palette.tsx';
 import { cn } from '../ui/cn.ts';
+import { ChatIcon } from '../ui/icons.tsx';
 import type { ComposerTriggerKind } from './composer-logic.ts';
 import type { ComposerCommandItem } from './menu-items.ts';
 
@@ -56,8 +57,10 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
                   <span className="flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
                     <HitMark m={item.hit.mark} />
                   </span>
+                ) : item.type === 'conversation' ? (
+                  <ChatIcon className="size-4 shrink-0 text-muted" aria-hidden="true" />
                 ) : null}
-                <span className={cn('shrink-0', item.type === 'slash-command' || item.hit.key ? 'font-mono' : 'font-medium')}>{item.label}</span>
+                <span className={cn('shrink-0', item.type === 'slash-command' || (item.type === 'mention' && item.hit.key) ? 'font-mono' : 'font-medium')}>{item.label}</span>
                 <span className="min-w-0 truncate text-xs text-faint">{item.description}</span>
               </div>
             );

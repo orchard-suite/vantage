@@ -74,6 +74,13 @@ export async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
   return j;
 }
 
+/** Reads text from the hub, such as a conversation's transcript; a refusal throws. */
+export async function getText(url: string, signal?: AbortSignal): Promise<string> {
+  const r = await fetch(url, { headers: { accept: 'text/*' }, credentials: 'same-origin', ...(signal ? { signal } : {}) });
+  if (!r.ok) throw refusal(r.status, (await r.json().catch(() => ({}))) as { error?: string; details?: { say?: string } });
+  return r.text();
+}
+
 /** What asking for a page came to: its model at the address it settled on, an error to draw in the frame, or an address the app cannot draw. */
 export type Fetched =
   | { readonly kind: 'page'; readonly href: string; readonly model: PageModel }

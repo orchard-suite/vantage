@@ -81,6 +81,7 @@ export const SCOPE: Scope = {
     'apps/web/src/lib/observeResize*',
     'apps/web/src/lib/preserveReadingPosition*',
     'apps/web/src/lib/surfaceShortcutKey*',
+    'apps/web/src/lib/threadContextAttachment*',
     'apps/web/src/hooks/useMediaQuery*',
     'apps/web/src/hooks/useStableCallback*',
     'packages/shared/src/textDirection*',

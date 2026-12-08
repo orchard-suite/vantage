@@ -2,22 +2,38 @@
 /**
  * What the menu over the box offers. A `/` word lists Sprout's commands;
  * an `@` word searches the hub for a thing to mention: a space, an item, a
- * record, or a document, found as the palette finds it. Sprout has no files,
+ * record, or a document, found as the palette finds it, and the person's own
+ * conversations, whose titles match, to add as context. Sprout has no files,
  * skills, pull requests, or second models, so T3's path, `$skill`, `#123`,
  * and model lists are not built here.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PaletteAnswer, PaletteHit } from '../../../../hub/src/palette/search.ts';
+import { SPROUT_API, type ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
 import { get } from '../../lib/api.ts';
 import type { ComposerSlashCommand, ComposerTrigger } from './composer-logic.ts';
 import { searchSlashCommandItems, slashCommandItemsForPromptPosition } from './slash-search.ts';
 
 export type SlashCommandItem = { readonly id: string; readonly type: 'slash-command'; readonly command: ComposerSlashCommand; readonly label: string; readonly description: string };
 export type MentionItem = { readonly id: string; readonly type: 'mention'; readonly address: string; readonly hit: PaletteHit; readonly label: string; readonly description: string };
-export type ComposerCommandItem = SlashCommandItem | MentionItem;
+export type ConversationItem = { readonly id: string; readonly type: 'conversation'; readonly conversation: ConversationSummary; readonly label: string; readonly description: string };
+export type ComposerCommandItem = SlashCommandItem | MentionItem | ConversationItem;
 
 const MENTION_DEBOUNCE_MS = 120;
 const NO_ITEMS: readonly ComposerCommandItem[] = [];
+/** The most conversations the menu offers at once. */
+const CONVERSATIONS_OFFERED = 5;
+/** The person's conversations; none when the hub cannot say. */
+const ownConversations = (): Promise<readonly ConversationSummary[]> => get<{ readonly conversations?: readonly ConversationSummary[] }>(SPROUT_API).then((a) => a.conversations ?? [], () => []);
+
+/** The conversations whose titles hold the words, newest first, leaving out the one the box is in. */
+export function conversationItems(list: readonly ConversationSummary[], query: string, exclude: string | null): ConversationItem[] {
+  const q = query.trim().toLowerCase();
+  return list
+    .filter((c) => c.id !== exclude && c.title.trim() !== '' && c.title.toLowerCase().includes(q))
+    .slice(0, CONVERSATIONS_OFFERED)
+    .map((c) => ({ id: `conversation:${c.id}`, type: 'conversation', conversation: c, label: c.title.trim(), description: 'Conversation, added as its transcript' }));
+}
 
 /** The address a hit is mentioned by: an item's or a record's key, a document's `space/document`, or a space's slug. */
 export function mentionAddress(hit: Pick<PaletteHit, 'key' | 'href'>): string | null {
@@ -59,23 +75,26 @@ export function slashCommandItems(input: { readonly modelAvailable: boolean; rea
 }
 
 /** The menu's items for the word at the caret, searching the hub for a mention. */
-export function useComposerMenuItems(input: { readonly trigger: ComposerTrigger | null; readonly modelAvailable: boolean; readonly freshSessionAvailable: boolean; readonly sideChatDisabledReason: string | null }): { readonly items: readonly ComposerCommandItem[]; readonly isLoading: boolean } {
-  const { trigger, modelAvailable, freshSessionAvailable, sideChatDisabledReason } = input;
+export function useComposerMenuItems(input: { readonly trigger: ComposerTrigger | null; readonly modelAvailable: boolean; readonly freshSessionAvailable: boolean; readonly sideChatDisabledReason: string | null; readonly conversationId: string | null }): { readonly items: readonly ComposerCommandItem[]; readonly isLoading: boolean } {
+  const { trigger, modelAvailable, freshSessionAvailable, sideChatDisabledReason, conversationId } = input;
   const mentionQuery = trigger?.kind === 'mention' ? trigger.query.trim() : null;
-  const [found, setFound] = useState<{ readonly q: string; readonly items: readonly MentionItem[] } | null>(null);
+  const [found, setFound] = useState<{ readonly q: string; readonly items: readonly ComposerCommandItem[] } | null>(null);
+  // Read once for each `@` word, however long the person types after it.
+  const listed = useRef<Promise<readonly ConversationSummary[]> | null>(null);
+  if (mentionQuery === null) listed.current = null;
   useEffect(() => {
     if (mentionQuery === null || mentionQuery === '') return;
     const stop = new AbortController();
     const wait = setTimeout(() => {
-      get<PaletteAnswer>(`/api/v1/palette?q=${encodeURIComponent(mentionQuery)}`, stop.signal)
-        .then((answer) => setFound({ q: mentionQuery, items: mentionItems(answer) }))
+      Promise.all([get<PaletteAnswer>(`/api/v1/palette?q=${encodeURIComponent(mentionQuery)}`, stop.signal), (listed.current ??= ownConversations())])
+        .then(([answer, list]) => setFound({ q: mentionQuery, items: [...mentionItems(answer), ...conversationItems(list, mentionQuery, conversationId)] }))
         .catch(() => undefined);
     }, MENTION_DEBOUNCE_MS);
     return () => {
       clearTimeout(wait);
       stop.abort();
     };
-  }, [mentionQuery]);
+  }, [mentionQuery, conversationId]);
   if (!trigger) return { items: NO_ITEMS, isLoading: false };
   if (trigger.kind === 'slash-command') {
     const offered = slashCommandItemsForPromptPosition(slashCommandItems({ modelAvailable, freshSessionAvailable, sideChatDisabledReason }), trigger.rangeStart === 0);

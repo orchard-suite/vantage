@@ -52,6 +52,7 @@ import { stashShortcutLabel, useComposerStash } from './use-stash.ts';
 import { draftFiles, shownDraftFiles, useDraftFiles, type AttachmentStore } from './attachment-store.ts';
 import { AttachmentTiles } from './attachment-strip.tsx';
 import { useComposerAttachmentIntake } from './use-attachment-intake.ts';
+import { useConversationContext } from './conversation-context.ts';
 import { Button } from '../ui/button.tsx';
 
 export interface ChatComposerHandle extends RedirectTarget {
@@ -180,9 +181,12 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
     sideChatDisabledReason: SIDE_CHAT_UNAVAILABLE,
     onModel: () => setPickerOpen(true),
     onFreshSession: () => onFreshSession?.(),
+    conversationId: conversation ? draftKey : null,
+    onConversation: (picked) => void context.add(picked),
   });
   // Files join a message, never an answer to a question or a queued message open for editing.
   const intake = useComposerAttachmentIntake({ draftKey, promptLength: prompt.length, disabled: answering || editingQueued, store: fileStore });
+  const context = useConversationContext({ draftKey, disabled: answering || editingQueued, store: fileStore });
   const collapse = useMobileComposerCollapse({ surface, focusAtEnd: () => editor.current?.focusAtEnd(), prompt, holdOpen: question !== undefined || planChanges });
   const stash = useComposerStash({
     prompt,
@@ -387,11 +391,11 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
           ref={surface}
           onPasteCapture={intake.onPasteCapture}
           onDragEnterCapture={(event) => (intake.dropProps.onDragEnterCapture(event), mentionDrop.props.onDragEnterCapture(event))}
-          onDragOverCapture={(event) => (intake.dropProps.onDragOverCapture(event), mentionDrop.props.onDragOverCapture(event))}
-          onDragLeaveCapture={(event) => (intake.dropProps.onDragLeaveCapture(event), mentionDrop.props.onDragLeaveCapture(event))}
-          onDropCapture={(event) => (intake.dropProps.onDropCapture(event), mentionDrop.props.onDropCapture(event))}
+          onDragOverCapture={(event) => (context.dropProps.onDragOverCapture(event), intake.dropProps.onDragOverCapture(event), mentionDrop.props.onDragOverCapture(event))}
+          onDragLeaveCapture={(event) => (context.dropProps.onDragLeaveCapture(event), intake.dropProps.onDragLeaveCapture(event), mentionDrop.props.onDragLeaveCapture(event))}
+          onDropCapture={(event) => (context.dropProps.onDropCapture(event), intake.dropProps.onDropCapture(event), mentionDrop.props.onDropCapture(event))}
           data-mention-drop={mentionDrop.active || undefined}
-          data-file-drop={intake.dragging || undefined}
+          data-file-drop={intake.dragging || context.over || undefined}
           data-chat-composer-surface="true" data-chat-composer-mobile-collapsed={collapse.collapsed ? 'true' : 'false'}>
           {collapse.collapsed ? (
             <CollapsedComposerRow prompt={prompt} placeholder={placeholder} onExpand={collapse.expand}>

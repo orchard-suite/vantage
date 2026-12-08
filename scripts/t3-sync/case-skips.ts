@@ -41,4 +41,8 @@ export const CASE_SKIPS: readonly CaseSkip[] = [
   { feature: 'composer.attachments', file: 'preparingComposerImages.browser.test.tsx', cases: 'all cases', why: 'Sprout sends a picture as it is, up to the model limit; nothing is compressed in the browser' },
   { feature: 'composer.attachments', file: 'useComposerAttachmentIntake.browser.test.tsx', cases: 'compression of a repeated paste, and the local path fallback', why: 'Nothing is compressed in the browser, and Sprout has no disk to name a local path on; a repeat is dropped and a large file refused by name' },
   { feature: 'composer.attachments', file: 'questionAttachments.test.ts', cases: 'all cases', why: "An answer to Sprout's question is words: AskUserQuestion takes no files" },
+  { feature: 'composer.context', file: 'composerContextUndo.test.ts', cases: 'all cases', why: 'Sprout puts no context chip in the words: a conversation comes in as a file beside them, taken away by its own button, so no undo of the words removes it or brings it back' },
+  { feature: 'composer.context', file: 'composerContextPresentation.test.ts', cases: 'all cases', why: "Sprout's messages carry no context ids: a queued message names its files by their attachment records" },
+  { feature: 'composer.context', file: 'useComposerContextImport.browser.test.tsx', cases: 'pasting copied context chips (17 cases)', why: 'Sprout copies no context chips: a copied message is its words, and a conversation is added again from the menu or a link' },
+  { feature: 'composer.context', file: 'threadContextAttachment.test.ts', cases: 'each timeline item kept as a JSON line', why: 'Sprout writes the transcript as Markdown the model reads as prose; its header case is ported in packages/hub/src/sprout/transcript.test.ts' },
 ];
