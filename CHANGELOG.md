@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.47.1](https://github.com/orchard-suite/vantage/compare/v5.47.0...v5.47.1) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** send new requests to the triage agent ([de96f50](https://github.com/orchard-suite/vantage/commit/de96f50e1587748acd1d81173872ee5ce761eb02))
+
 ## [5.47.0](https://github.com/orchard-suite/vantage/compare/v5.46.0...v5.47.0) (2026-12-08)
 
 ### Features
