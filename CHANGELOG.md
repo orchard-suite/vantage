@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.54.0](https://github.com/orchard-suite/vantage/compare/v5.53.3...v5.54.0) (2026-12-08)
+
+### Features
+
+* **vantage:** a minimap to jump through sprout ([b6b1bd3](https://github.com/orchard-suite/vantage/commit/b6b1bd3d1cdf95051b44b6fc22c5f96826097931))
+* **vantage:** quote an answer in sprout ([d3cc11a](https://github.com/orchard-suite/vantage/commit/d3cc11afd51a2077ffef90e809673e65d64f165e))
+* **vantage:** open pictures large in sprout ([b105be5](https://github.com/orchard-suite/vantage/commit/b105be5d122df90f48cbdcfc0d3ab732963cdcc8))
+* **vantage:** show subagents in sprout ([a28154d](https://github.com/orchard-suite/vantage/commit/a28154de2afada77fdcf3a0eecb594145b001cb7))
+* **vantage:** plan, meta, and retry rows in sprout ([1e01f59](https://github.com/orchard-suite/vantage/commit/1e01f59866e7bf3591e1f0124d5942674a12908a))
+* **vantage:** sprout shows pages and sent words ([862d71d](https://github.com/orchard-suite/vantage/commit/862d71da45a81276c02784528624b3a1bc20ae5e))
+* **vantage:** sprout shows pictures tools return ([2570b88](https://github.com/orchard-suite/vantage/commit/2570b884752361643b667436f1a8bea6d6a516ed))
+* **vantage:** go back and fork in sprout ([cf923bd](https://github.com/orchard-suite/vantage/commit/cf923bdddf3e6a86dc4ae5fa90afb12b2fe3f541))
+
+### Bug Fixes
+
+* **vantage:** drawn pages share the one viewport ([416184d](https://github.com/orchard-suite/vantage/commit/416184d2e9d5f47b0bc3453f0955cc058aa2ec6d))
+
 ## [5.53.3](https://github.com/orchard-suite/vantage/compare/v5.53.2...v5.53.3) (2026-12-08)
 
 ### Bug Fixes
