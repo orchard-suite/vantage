@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.39.0](https://github.com/orchard-suite/vantage/compare/v5.38.1...v5.39.0) (2026-12-08)
+
+### Features
+
+* **vantage:** swap the message box to rich text ([f1fb104](https://github.com/orchard-suite/vantage/commit/f1fb1042bd85f448f4a760171dfd57a55879b6cf))
+
+### Bug Fixes
+
+* **vantage:** pin tiptap to the version t3 locks ([23ecbd5](https://github.com/orchard-suite/vantage/commit/23ecbd5bc919d20ef9299cecdfc00bed2a3b823e))
+
 ## [5.38.1](https://github.com/orchard-suite/vantage/compare/v5.38.0...v5.38.1) (2026-12-08)
 
 ### Bug Fixes
