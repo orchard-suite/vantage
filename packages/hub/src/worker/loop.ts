@@ -50,7 +50,7 @@ import { reconcileIndex } from '../indexing/reconcile.ts';
 import { backfillLists, listsFor } from '../tracking/projects.ts';
 import { relayShipped } from '../tracking/register.ts';
 import { judgeChecks } from '../tracking/check-judge.ts';
-import { reworkUnheld } from '../tracking/worked.ts';
+import { reworkKind, reworkUnheld } from '../tracking/worked.ts';
 import { FOLD_MS, follow } from '../models/model.ts';
 import { MODELS } from '../models/models.ts';
 import { buildDesks, markMoved, MARKS_MS } from '../models/desk.ts';
@@ -145,6 +145,7 @@ export function createWorker(ctx: AppContext): Worker {
     if (job.kind === 'release-redraw') return runReleaseRedraw(ctx, job, jlog);
     if (job.kind === 'publication-run') return runPublicationJob(ctx, job, jlog);
     if (job.kind === 'review') return runReview(ctx, job, jlog);
+    if (job.kind === 'kind-rework') return reworkKind(ctx, job.org_id, String(job.payload['kind']));
     if (job.kind === 'drop-files') return dropFiles(ctx, job, jlog);
     if (job.kind === 'revise') return runRevise(ctx, job, jlog);
     if (job.kind === 'generate') return runGenerate(ctx, job, jlog);

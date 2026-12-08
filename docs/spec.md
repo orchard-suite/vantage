@@ -2651,7 +2651,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   each old state to a new one; each item gets a `restated` event, and its
   history keeps the rest. A label the kind no longer has moves the same
   way with `kind.relabel`, to another label or `drop`, by a `relabeled`
-  event; a save that would leave items holding one is refused.
+  event; a save that would leave items holding one is refused. A save
+  that changes a kind's moves, or a base's that reaches it, queues a
+  `kind-rework` job that works the kind's open items out again.
 - **Facts the hub works out.** Backlog (a state not started that an
   approval leads to, with no horizon and no milestone), stale (approved,
   open, and something its approval pinned moved since, VAN-3111), quiet
