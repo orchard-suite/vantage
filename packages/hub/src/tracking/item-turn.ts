@@ -1,0 +1,89 @@
+/**
+ * What an item's next turn reads, gathered in one place: who owns, asked,
+ * holds, and claims it, and its Done when. The card and the Desk both ask
+ * here, so the two never disagree on whose turn it is (VANR-398).
+ */
+import type { AppContext } from '../context.ts';
+import { personLabels } from '../auth/people.ts';
+import { agentLabels } from '../auth/agents.ts';
+import { maybe } from '../db/db.ts';
+import { clockOf } from '../day.ts';
+import { criteriaOf, type Criterion } from './criteria.ts';
+import type { KindDef } from './kinds.ts';
+import { claimHolds } from './liveness.ts';
+import { ownerKey, ownerLabels } from './owner.ts';
+import type { ItemState } from './state.ts';
+import { turnOf, type Turn } from './turn.ts';
+
+/** Who each actor is: a person by their address or name, or a connector that wrote as its own app by its name. */
+export async function people(ctx: AppContext, ids: readonly (string | null)[]): Promise<Map<string, string>> {
+  const want = [...new Set(ids.filter((x): x is string => !!x))];
+  if (!want.length) return new Map();
+  const rows = [...(await personLabels(ctx.db, want))].map(([id, label]) => ({ id, label }));
+  const connectors = want.filter((id) => id.startsWith(CONNECTOR)).map((id) => id.slice(CONNECTOR.length));
+  const apps = connectors.length ? await ctx.db.query<{ id: string; name: string }>('select id, name from sources where id = any($1::text[])', [connectors]) : [];
+  return new Map([...rows.map((r) => [r.id, r.label] as const), ...apps.map((r) => [`${CONNECTOR}${r.id}`, r.name] as const)]);
+}
+
+/** How the log names a connector that wrote as its own app. */
+const CONNECTOR = 'connector:';
+
+/** "<agent> for <person>", or the person alone for their own act (VAN-2009). */
+export const actingText = (person: string, agent: string | undefined): string => (agent ? `${agent} for ${person}` : person);
+
+/** Who works an item now: who, the instant the claim ends, and when a beating run was last heard. */
+export interface Working {
+  readonly by: string;
+  readonly until: string;
+  /** For a run whose bridge beats: when it was last heard; its claim lasts while it beats, not until `until`. */
+  readonly seen?: string;
+}
+
+/** A live claim in one line: who works it, for whom, until when or while it beats, and its run; none when its run ended or went quiet (VAN-3080). */
+export async function claimOf(ctx: AppContext, item: ItemState): Promise<{ claim: string; working: Working } | Record<string, never>> {
+  const c = item.claim;
+  if (!c || !(await claimHolds(ctx.dbRead, item.orgId, c))) return {};
+  const person = (await people(ctx, [c.userId])).get(c.userId) ?? 'a person';
+  const agent = c.agentId ? (await agentLabels(ctx.db, [c.agentId])).get(c.agentId) : undefined;
+  const by = actingText(person, agent);
+  const run = await maybe<{ seen: Date | null }>(ctx.dbRead, 'select greatest(seen_at, last_at) as seen from runs where org_id = $1 and id = $2 and beats', [item.orgId, c.run]);
+  const short = c.run.replace(/^(user|agent):/, '').slice(0, 8);
+  if (run?.seen) return { claim: `${by}, working now, last heard ${clockOf(run.seen)}, run ${short}`, working: { by, until: c.until, seen: new Date(run.seen).toISOString() } };
+  return { claim: `${by} until ${clockOf(c.until)}, run ${short}`, working: { by, until: c.until } };
+}
+
+
+export async function bodyOf(ctx: AppContext, item: Pick<ItemState, 'bodyId'>): Promise<string> {
+  if (!item.bodyId) return '';
+  return (await maybe<{ text: string }>(ctx.db, 'select text from item_bodies where id = $1', [item.bodyId]))?.text ?? '';
+}
+
+export async function criteriaCard(ctx: AppContext, item: ItemState, hasBody: boolean): Promise<{ criteria?: Criterion[] }> {
+  const criteria = hasBody ? criteriaOf(await bodyOf(ctx, item), item.ticks) : [];
+  return criteria.length ? { criteria } : {};
+}
+
+
+/** The people an item's turn names, in the card's words, and what it reads them from. */
+export interface TurnParts {
+  readonly owner: string | null;
+  readonly asker: string | null;
+  readonly holders: readonly string[];
+  readonly claim: { claim: string; working: Working } | Record<string, never>;
+  readonly criteria: { criteria?: Criterion[] };
+}
+
+/** An item's next turn, with the parts the card shows beside it. */
+export async function itemTurn(ctx: AppContext, item: ItemState, def: KindDef): Promise<{ readonly turn: Turn | undefined; readonly parts: TurnParts }> {
+  const who = await people(ctx, [item.askerId, ...item.holders]);
+  const owner = item.owner ? ((await ownerLabels(ctx.db, [item.owner])).get(ownerKey(item.owner)) ?? 'a person') : null;
+  const parts: TurnParts = {
+    owner,
+    asker: item.askerId ? (who.get(item.askerId) ?? 'a person') : null,
+    holders: item.holders.map((h) => who.get(h) ?? 'a person'),
+    claim: await claimOf(ctx, item),
+    criteria: await criteriaCard(ctx, item, !def.owner),
+  };
+  const turn = await turnOf(ctx, { item, def, owner: parts.owner, asker: parts.asker, holders: parts.holders, claim: parts.claim.claim, criteria: parts.criteria.criteria });
+  return { turn, parts };
+}

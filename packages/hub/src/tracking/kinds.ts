@@ -322,6 +322,12 @@ export function classOf(def: KindDef, id: string): StateClass | undefined {
   return stateOf(def, id)?.class;
 }
 
+/** A move that takes work back, to a state its lifecycle lists before its own (a reshape, a reopen, a send back): a person may make one, and nothing waits on them to (VANR-398). */
+export function takesBack(def: KindDef, move: { readonly from: string; readonly to: string }): boolean {
+  const at = (id: string): number => def.states.findIndex((st) => st.id === id);
+  return at(move.to) < at(move.from);
+}
+
 export async function kindByPrefix(db: Db, orgId: string, prefix: string): Promise<KindRow | undefined> {
   return once(`kind:prefix\n${orgId}\n${prefix.toUpperCase()}`, ['item_kinds'], () => maybe<KindRow>(db, 'select * from item_kinds where org_id = $1 and prefix = $2', [orgId, prefix.toUpperCase()]));
 }

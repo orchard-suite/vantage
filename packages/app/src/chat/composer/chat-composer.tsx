@@ -42,6 +42,7 @@ import { DeferredComposerCommandMenuLayer } from './command-menu-layer.tsx';
 import { useComposerMenu } from './use-composer-menu.ts';
 import { openComposerControl, type ComposerShortcutCommand } from './shortcuts.ts';
 import { flushSync } from 'react-dom';
+import { useComposerMentionDrop } from './mention-drag.ts';
 
 export interface ChatComposerHandle extends RedirectTarget {
   focus(): void;
@@ -169,6 +170,11 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
   const openControlNow = useStableCallback((command: ComposerShortcutCommand): void => {
     flushSync(() => collapse.onFocus());
     openComposerControl(surface.current?.closest('[data-slot="composer-shell"]') ?? surface.current, command);
+  });
+  // A folded box has no editor; open it before the mention lands.
+  const mentionDrop = useComposerMentionDrop((text) => {
+    flushSync(() => collapse.onFocus());
+    return editor.current?.insertMarkdownAtEnd(text) ?? false;
   });
   const isResponding = asked !== null && responding === asked.ask;
   const setAnswers = (f: (answers: Record<string, PendingUserInputDraftAnswer>) => Record<string, PendingUserInputDraftAnswer>, index?: number): void => {
@@ -310,7 +316,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
     <ComposerHandleContext value={handle}>
       <div className="pb-[calc(env(safe-area-inset-bottom)+0.75rem)]" data-chat-message-box="true">
         {answering && asked ? <QuestionPanel questions={questions} answers={asked.answers} questionIndex={asked.index} responding={isResponding} onToggleOption={toggleOption} onAdvance={advanceQuestion} /> : <ComposerBannerStack items={notices} />}
-        <ComposerSurface.Host ref={surface} data-chat-composer-surface="true" data-chat-composer-mobile-collapsed={collapse.collapsed ? 'true' : 'false'}>
+        <ComposerSurface.Host ref={surface} {...mentionDrop.props} data-mention-drop={mentionDrop.active || undefined} data-chat-composer-surface="true" data-chat-composer-mobile-collapsed={collapse.collapsed ? 'true' : 'false'}>
           {collapse.collapsed ? (
             <CollapsedComposerRow prompt={prompt} placeholder={placeholder} onExpand={collapse.expand}>
               {primaryActions}

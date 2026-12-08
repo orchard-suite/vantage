@@ -9,7 +9,7 @@
  * or a question.
  */
 import { BUILT_IN_ROLES, type JobAct } from '@vantage/model';
-import { rootOf, stateOf, type KindDef } from './kinds.ts';
+import { rootOf, stateOf, takesBack, type KindDef } from './kinds.ts';
 import { jobHere, movesOnFirst, personBarred, shapedMoves, type Members } from './gate.ts';
 import type { SomeLevels } from './steps.ts';
 import { dueOf } from './due.ts';
@@ -118,8 +118,8 @@ function waitingFor(input: NoticeInput): Map<string, string[]> {
  * it, or each move out of its state a role of theirs names (the owner, the
  * asker, or a role the kind declares), less an approval of their own
  * submission and a review of their own work where self approval is off
- * (VAN-2031), a move on before a move that parks it. Empty when it waits on
- * them for nothing.
+ * (VAN-2031), and a move that only takes work back (VANR-398), a move on
+ * before a move that parks it. Empty when it waits on them for nothing.
  */
 export function waitsOn(def: KindDef, item: ItemState, caller: { readonly userId: string; readonly teamIds: readonly string[] }, members: Members, selfOff?: boolean, jobs?: readonly JobAct[], steps?: SomeLevels): string[] {
   if (item.class === 'done') return [];
@@ -135,7 +135,7 @@ export function waitsOn(def: KindDef, item: ItemState, caller: { readonly userId
       const r = members.get(role);
       return !!r && (r.users.has(caller.userId) || caller.teamIds.some((t) => r.teams.has(t)));
     });
-    if (!named || personBarred(m, item, caller.userId, selfOff)) continue;
+    if (!named || personBarred(m, item, caller.userId, selfOff) || takesBack(def, m)) continue;
     out.push(m.label ?? `move it to ${stateOf(def, m.to)?.text ?? m.to}`);
   }
   return out;

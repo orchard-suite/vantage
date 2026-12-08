@@ -3330,12 +3330,17 @@ note you may change has Edit or retract under it.
   to and by whom, and the live run: which agent works it, for whom, and
   whether it works now or until when.
 - Every open item names its `next turn` on its card and outline
-  (VAN-3129): its holder; the person its question waits on; the items it
-  waits on; the catalog runs it waits on, with who decides each; the
-  person an open `(person)` line names; for work under way with a line
-  a commit or a check meets, the agents acting for its
-  owner; else its owner. Shipped work with none of these is an orphan
-  (`SW#orphan`), and its card says so.
+  (VAN-3129): the person its question waits on, and the person an
+  approval out of its state waits on, even while its worker holds it;
+  its holder; the items it waits on; the catalog runs it waits
+  on, with who decides each; the person an open `(person)` line names;
+  for work under way with a line a commit or a check meets, the agents
+  acting for its owner; for approved work not started that is
+  delegated, the agents it is delegated to; else its owner. Shipped work
+  with none of these is an orphan (`SW#orphan`), and its card says so.
+  A person's Desk holds an item only when its next turn is theirs, read
+  from the same code; a move that only takes work back (reshape, reopen,
+  send back) never puts an item there (VANR-398).
 - `{"item": "SW-12", "claim": true}` takes the item. On a laptop the
   bridge beats for your session every 15 seconds, and the claim lasts
   while the beats arrive: you never renew it, and never send a heartbeat

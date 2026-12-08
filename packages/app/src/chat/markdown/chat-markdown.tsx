@@ -11,7 +11,8 @@
  */
 import type { Element as HastElement } from 'hast';
 import type { Components } from 'hast-util-to-jsx-runtime';
-import { createContext, memo, Suspense, use, useEffect, useMemo, useState, type ClipboardEvent, type ComponentProps, type JSX, type ReactNode } from 'react';
+import { createContext, memo, Suspense, use, useEffect, useMemo, useState, type ClipboardEvent, type ComponentProps, type DragEvent, type JSX, type ReactNode } from 'react';
+import { COMPOSER_MENTION_DRAG_TYPE, composerMentionFromHref } from '../composer/mention-drag.ts';
 import { Button } from '../ui/button.tsx';
 import { cn } from '../ui/cn.ts';
 import { CodeIcon, ErrorIcon, EyeIcon, FlagIcon, InfoIcon, LightbulbIcon, WarningIcon } from '../ui/icons.tsx';
@@ -95,6 +96,12 @@ function safeUrl(value: string, key: string, node: HastElement): string {
 
 const hubOrigin = (): string => (typeof location === 'undefined' ? '' : location.origin);
 
+/** A link to a hub thing, dragged, carries its mention, so dropped on the message box it lands as a chip. */
+function carryMention(event: DragEvent<HTMLAnchorElement>, href: string): void {
+  const mention = composerMentionFromHref(href);
+  if (mention !== null) event.dataTransfer.setData(COMPOSER_MENTION_DRAG_TYPE, mention);
+}
+
 function MarkdownAnchor({ node, href, children, title: _title, ...props }: Props<'a'>) {
   const origin = hubOrigin();
   const target = markdownLinkTarget(href, origin);
@@ -116,7 +123,7 @@ function MarkdownAnchor({ node, href, children, title: _title, ...props }: Props
     case 'page':
       // No target: the app moves to one of its own pages in place.
       return (
-        <a {...props} href={target.href}>
+        <a {...props} href={target.href} onDragStart={(event) => carryMention(event, target.href)}>
           <MarkdownLinkContext value>{children}</MarkdownLinkContext>
         </a>
       );

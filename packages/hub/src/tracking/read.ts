@@ -4,7 +4,6 @@
  * files are parts read in pages. A list is asked for by field and by page,
  * filled after the access check in its own query, and answers its total.
  */
-import { personLabels } from '../auth/people.ts';
 import { EDITED, NOTE_EVENT, UNRETRACTED, withNote } from './note-sql.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { movedUnder, staleCard, type StaleCard } from './footing-read.ts';
@@ -26,8 +25,8 @@ import { isMilestone, rollupOf, type Rollup } from './milestone.ts';
 import { goalOf, isGoal, type GoalView } from './goal.ts';
 import { clockOf, dayOf } from '../day.ts';
 import { agentLabels } from '../auth/agents.ts';
-import { claimHolds, RUN_GONE_SQL } from './liveness.ts';
-import { delegationText, ownerKey, ownerLabels } from './owner.ts';
+import { RUN_GONE_SQL } from './liveness.ts';
+import { delegationText, ownerLabels } from './owner.ts';
 import { itemWhere, type FindQuery } from './where.ts';
 
 export type { FindQuery } from './where.ts';
@@ -49,9 +48,10 @@ import { lineupPlaces, lineupSql } from '../steering/load.ts';
 import { lineupOf } from '../steering/rules.ts';
 import { RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
 import { eventWhat } from './event-text.ts';
-import { turnOf } from './turn.ts';
+import { actingText, bodyOf, itemTurn, people, type Working } from './item-turn.ts';
+export { actingText, bodyOf, people, type Working } from './item-turn.ts';
 import { suggestedOf } from './suggest.ts';
-import { criteriaOf, type Criterion } from './criteria.ts';
+import type { Criterion } from './criteria.ts';
 import { feedBound } from './feed.ts';
 
 export interface Card {
@@ -155,43 +155,6 @@ export function proofText(p: Proof): string {
 /** An attested day in the words every surface uses for it (VAN-3038). */
 export const attestedText = (day: string): string => `done on ${day}, attested`;
 
-/** Who each actor is: a person by their address or name, or a connector that wrote as its own app by its name. */
-export async function people(ctx: AppContext, ids: readonly (string | null)[]): Promise<Map<string, string>> {
-  const want = [...new Set(ids.filter((x): x is string => !!x))];
-  if (!want.length) return new Map();
-  const rows = [...(await personLabels(ctx.db, want))].map(([id, label]) => ({ id, label }));
-  const connectors = want.filter((id) => id.startsWith(CONNECTOR)).map((id) => id.slice(CONNECTOR.length));
-  const apps = connectors.length ? await ctx.db.query<{ id: string; name: string }>('select id, name from sources where id = any($1::text[])', [connectors]) : [];
-  return new Map([...rows.map((r) => [r.id, r.label] as const), ...apps.map((r) => [`${CONNECTOR}${r.id}`, r.name] as const)]);
-}
-
-/** How the log names a connector that wrote as its own app. */
-const CONNECTOR = 'connector:';
-
-/** "<agent> for <person>", or the person alone for their own act (VAN-2009). */
-export const actingText = (person: string, agent: string | undefined): string => (agent ? `${agent} for ${person}` : person);
-
-/** Who works an item now: who, the instant the claim ends, and when a beating run was last heard. */
-export interface Working {
-  readonly by: string;
-  readonly until: string;
-  /** For a run whose bridge beats: when it was last heard; its claim lasts while it beats, not until `until`. */
-  readonly seen?: string;
-}
-
-/** A live claim in one line: who works it, for whom, until when or while it beats, and its run; none when its run ended or went quiet (VAN-3080). */
-async function claimOf(ctx: AppContext, item: ItemState): Promise<{ claim: string; working: Working } | Record<string, never>> {
-  const c = item.claim;
-  if (!c || !(await claimHolds(ctx.dbRead, item.orgId, c))) return {};
-  const person = (await people(ctx, [c.userId])).get(c.userId) ?? 'a person';
-  const agent = c.agentId ? (await agentLabels(ctx.db, [c.agentId])).get(c.agentId) : undefined;
-  const by = actingText(person, agent);
-  const run = await maybe<{ seen: Date | null }>(ctx.dbRead, 'select greatest(seen_at, last_at) as seen from runs where org_id = $1 and id = $2 and beats', [item.orgId, c.run]);
-  const short = c.run.replace(/^(user|agent):/, '').slice(0, 8);
-  if (run?.seen) return { claim: `${by}, working now, last heard ${clockOf(run.seen)}, run ${short}`, working: { by, until: c.until, seen: new Date(run.seen).toISOString() } };
-  return { claim: `${by} until ${clockOf(c.until)}, run ${short}`, working: { by, until: c.until } };
-}
-
 /** Who an item is held for after a run ended unfinished, while the hold lasts. */
 async function resumeOf(ctx: AppContext, item: ItemState): Promise<{ resume: { agent: string; until: string } } | Record<string, never>> {
   const r = item.resume;
@@ -210,22 +173,18 @@ async function staleOf(ctx: AppContext, p: Principal, item: ItemState): Promise<
 export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: number = PART_PAGE): Promise<Card> {
   const { item, kind } = f;
   const def = kind.definition;
-  const who = await people(ctx, [item.askerId, ...item.holders, ...item.watchers]);
+  const who = await people(ctx, item.watchers);
   const parentId = item.links.find((l) => l.rel === 'part-of')?.target;
   const members = await membersOf(ctx.db, item.orgId, def);
   const span = await spanOf(ctx.db, item.id);
-  const owner = item.owner ? ((await ownerLabels(ctx.db, [item.owner])).get(ownerKey(item.owner)) ?? 'a person') : null;
   const delegated = await delegationText(ctx.db, item);
   const scope = item.scope ?? (await maybe<{ scope: string | null }>(ctx.db, 'select scope from workspaces where id = $1', [item.workspaceId]))?.scope ?? null;
   const forecast = await cardForecast(ctx, p, item, def);
   const unreadable = await unreadableLines(ctx.db, item);
   const related = await relatedOf(ctx, p, f, parts);
   const source = await mirroredSource(ctx.db, item);
-  const claim = await claimOf(ctx, item);
-  const criteria = await criteriaCard(ctx, item, !def.owner);
-  const asker = item.askerId ? (who.get(item.askerId) ?? 'a person') : null;
-  const holders = item.holders.map((h) => who.get(h) ?? 'a person');
-  const turn = await turnOf(ctx, { item, def, owner, asker, holders, claim: claim.claim, criteria: criteria.criteria });
+  const { turn, parts: said } = await itemTurn(ctx, item, def);
+  const { owner, asker, holders, claim, criteria } = said;
   return {
     key: item.key,
     kind: kind.prefix,
@@ -279,16 +238,6 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
 }
 
 const withDue = (due: Due | undefined): { due?: Due } => (due ? { due } : {});
-
-export async function bodyOf(ctx: AppContext, item: Pick<ItemState, 'bodyId'>): Promise<string> {
-  if (!item.bodyId) return '';
-  return (await maybe<{ text: string }>(ctx.db, 'select text from item_bodies where id = $1', [item.bodyId]))?.text ?? '';
-}
-
-async function criteriaCard(ctx: AppContext, item: ItemState, hasBody: boolean): Promise<{ criteria?: Criterion[] }> {
-  const criteria = hasBody ? criteriaOf(await bodyOf(ctx, item), item.ticks) : [];
-  return criteria.length ? { criteria } : {};
-}
 
 /** One or many items by key, as cards. An item the caller holds at `held` answers as unchanged. */
 export async function get(ctx: AppContext, p: Principal, refs: readonly string[], held: Readonly<Record<string, number>> = {}): Promise<({ card: Card } | { key: string; unchanged: number } | { key: string; error: string })[]> {
