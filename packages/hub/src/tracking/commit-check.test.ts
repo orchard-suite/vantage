@@ -61,7 +61,7 @@ async function seeded() {
 }
 
 describe('3037: a person names a commit as proof, and the git connector checks it', () => {
-  test('a commit on the default branch is linked with the time it landed and puts the item under way; one off the branch or unknown comes back as a note', async () => {
+  test('a commit on the default branch is linked with the time it landed, as progress that starts nothing; one off the branch or unknown comes back as a note', async () => {
     const { t, p, run } = await seeded();
     for (const title of ['Old work', 'Spike work', 'Typo work']) await put(t.ctx, p, { kind: 'PLAN', title }, title);
     const asked = await link(t.ctx, p, 'PLAN-1', { rel: 'proof', target: `commit:${REPO}@${OLD.slice(0, 7)}` }, 'l1');
@@ -75,7 +75,7 @@ describe('3037: a person names a commit as proof, and the git connector checks i
     expect(batch.changes![0]!.checked!.length).toBe(3);
     const plan = (await findItem(t.ctx, p, 'PLAN-1')).item;
     expect(plan.links.filter((l) => l.rel === 'proof').map((l) => l.target)).toEqual([`commit:${REPO}@${OLD}@2025-06-01T10:00:00.000Z`]);
-    expect(plan.state).toBe('building');
+    expect(plan.state).toBe('planned');
     const said = async (key: string) => (await notes(t.ctx, await findItem(t.ctx, p, key))).lines.join('\n');
     expect(await said('PLAN-2')).toContain('is not on main');
     expect(await said('PLAN-3')).toContain(`${REPO} has no commit c0ffee1`);

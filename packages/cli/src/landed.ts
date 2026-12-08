@@ -2,11 +2,16 @@
  * The `landed` command the plugin's Stop hook runs (VAN-5035): the commits
  * this session's transcript shows it made, the ones of them that landed on
  * the default branch, and the items of the repository's kinds they name;
- * it prints the hook's answer that stops the turn once, or nothing.
+ * it prints the hook's answer that stops the turn once, or nothing. What
+ * it asked is kept per session in the cache, so an item is named again
+ * only after a new commit for it lands (VAN-3136).
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { commitsIn, landedCheck, landedIn, restOf, type HubLink } from '@vantage/mcp';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { commitsIn, landedCheck, landedIn, remember, restOf, unasked, type Asked, type HubLink, type LandedCommit } from '@vantage/mcp';
 
 const git = (root: string, args: readonly string[]): { ok: boolean; out: string } => {
   const r = spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', timeout: 2_000 });
@@ -30,7 +35,7 @@ export function sessionStart(transcript: string): string | undefined {
  * the session began whose subject the transcript holds, which finds a
  * commit made quietly or rewritten before it landed.
  */
-export function landedMessages(root: string, transcript: string): string[] {
+export function landedCommits(root: string, transcript: string): LandedCommit[] {
   const onto = landingRef(root);
   const shas = new Set(commitsIn(transcript).flatMap((sha) => (git(root, ['merge-base', '--is-ancestor', sha, onto]).ok ? [git(root, ['rev-parse', sha]).out.trim()] : [])));
   const since = sessionStart(transcript);
@@ -43,8 +48,39 @@ export function landedMessages(root: string, transcript: string): string[] {
   }
   return [...shas].flatMap((sha) => {
     const msg = git(root, ['log', '-1', '--format=%B', sha]);
-    return msg.ok ? [msg.out] : [];
+    return msg.ok ? [{ sha, message: msg.out }] : [];
   });
+}
+
+/** How long a session's memory of what it asked is kept. */
+const ASKED_DAYS = 14;
+
+/** Where a session keeps what its Stop hook asked: one file per transcript, under the cache. */
+export function askedFile(transcript: string, env: NodeJS.ProcessEnv = process.env): string {
+  const base = env['XDG_CACHE_HOME'] || join(homedir(), '.cache');
+  return join(base, 'vantage', 'landed', `${createHash('sha256').update(transcript).digest('hex').slice(0, 24)}.json`);
+}
+
+function readAsked(file: string): Asked {
+  try {
+    const v: unknown = JSON.parse(readFileSync(file, 'utf8'));
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+    return Object.fromEntries(Object.entries(v).filter((e): e is [string, string[]] => Array.isArray(e[1]) && e[1].every((x) => typeof x === 'string')));
+  } catch {
+    return {};
+  }
+}
+
+/** Keeps what the session was asked, and drops the memory of sessions long gone. */
+function writeAsked(file: string, asked: Asked): void {
+  const dir = join(file, '..');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(file, JSON.stringify(asked));
+  const old = Date.now() - ASKED_DAYS * 86_400_000;
+  for (const f of readdirSync(dir)) {
+    const p = join(dir, f);
+    if (statSync(p).mtimeMs < old) rmSync(p, { force: true });
+  }
 }
 
 export interface LandedFlags {
@@ -58,9 +94,13 @@ export interface LandedFlags {
 /** The hook's JSON answer, or nothing. */
 export async function landedCommand(link: HubLink, f: LandedFlags): Promise<string> {
   if (!existsSync(f.transcript)) return '';
-  const landed = landedIn(landedMessages(f.root, readFileSync(f.transcript, 'utf8')), f.kinds);
+  const file = askedFile(f.transcript);
+  const asked = readAsked(file);
+  const landed = unasked(landedIn(landedCommits(f.root, readFileSync(f.transcript, 'utf8')), f.kinds), asked);
   if (!landed.length) return '';
   const rest = restOf(link, (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(4_000) }));
-  const reason = await landedCheck(rest, f.hub, f.workspace, landed);
-  return reason ? JSON.stringify({ decision: 'block', reason }) : '';
+  const stop = await landedCheck(rest, f.hub, f.workspace, landed);
+  if (!stop) return '';
+  writeAsked(file, remember(asked, landed, stop.named));
+  return JSON.stringify({ decision: 'block', reason: stop.reason });
 }

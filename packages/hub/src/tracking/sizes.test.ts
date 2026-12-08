@@ -53,7 +53,8 @@ describe('sizes against runs', () => {
     const sizes = await outline(t.ctx, p, parseAddress('SW#sizes'));
     expect(sizes).toContain('small: 5 finished, 4 took more than one run, median 2; most take more than one');
     expect(sizes).toContain('medium: 5 finished, 1 took more than one run, median 1\n');
-    expect(sizes).toContain(`large: 0 finished, 0 took more than one run\n  ${open}  doing  2 runs`);
+    // Its last run let go and nobody holds it, so it went back to Open (VAN-3136).
+    expect(sizes).toContain(`large: 0 finished, 0 took more than one run\n  ${open}  open  2 runs`);
     expect(await outline(t.ctx, p, parseAddress('SW'))).toContain('sizes: SW#sizes');
 
     const found = sizeOverrun.detect(await gatherFacts(t.ctx.db, p.orgId));
@@ -62,7 +63,7 @@ describe('sizes against runs', () => {
 
     const program = (await read(t.ctx, p, ['program/payments#overruns'])).text;
     expect(program).toContain('1 item still open after more than one run');
-    expect(program).toContain(`${open}](http://hub.test/w/ada/work/${open}) A large change, 2 runs (doing): 2 runs, sized large`);
+    expect(program).toContain(`${open}](http://hub.test/w/ada/work/${open}) A large change, 2 runs (open): 2 runs, sized large`);
   });
 
   test('a size reads the agent time its items took, summed over their runs: the seconds a record gives, else claim to finish', async () => {

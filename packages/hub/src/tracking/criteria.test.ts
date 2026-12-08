@@ -10,6 +10,7 @@ import { criteriaLines } from './criteria.ts';
 import { reportRun } from './live-run.ts';
 import { tick } from './tick.ts';
 import { hold, move, put } from './write.ts';
+import { findItem } from './access.ts';
 
 const KIND = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
 
@@ -104,7 +105,8 @@ describe('a pass', () => {
     await move(t.ctx, p, 'SW-1', { to: 'doing' }, 'm1');
     await hold(t.ctx, p, 'SW-1', undefined, 'h1');
     for (const n of [1, 2, 3]) await tick(t.ctx, p, 'SW-1', { criterion: n, note: `met ${n}` }, `t${n}`);
-    expect((await move(t.ctx, p, 'SW-1', { to: 'done' }, 'm2')).line).toContain('SW-1 moved doing → done');
+    // Every line met, the hub makes the kind's finish, here its ask for review, as it does for every kind (VAN-3128, VAN-3136).
+    expect((await findItem(t.ctx, p, 'SW-1')).item.state).toBe('review');
   });
 });
 

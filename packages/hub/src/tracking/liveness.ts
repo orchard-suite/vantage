@@ -6,7 +6,9 @@
  * ends as `lapsed`; a session that closes ends its claims as `exited`. A
  * lost run that beats again takes back each claim nobody took. A beat is
  * a row update on the run, never an item event: the history grows only
- * when a claim starts or ends.
+ * when a claim starts or ends. A claim that starts or ends works its item
+ * out again in the same transaction, so an item nobody is on goes back to
+ * where its work starts (VAN-3136).
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -24,6 +26,8 @@ import { actorOf } from './write.ts';
 import { noticeUnfinished } from './notify-items.ts';
 import { newsOf, type RunNews } from '../floor/news.ts';
 import { itemTransaction } from './feed.ts';
+import { dependents, rework, tellReworked } from './worked.ts';
+import type { Appended } from './notify-items.ts';
 import { keyed } from '../models/event-keys.ts';
 
 /** How often the bridge beats. */
@@ -66,8 +70,13 @@ export async function runBeats(db: Db, orgId: string, run: string): Promise<bool
   return !!(await maybe<{ beats: boolean }>(db, 'select beats from runs where org_id = $1 and id = $2', [orgId, run]))?.beats;
 }
 
-/** Appends the events `make` answers on one item, as `actor`, under its row lock; answers the state after, or undefined when nothing changed. */
-async function appendOn(tx: Db, orgId: string, itemId: string, actor: Actor, make: (s: ItemState) => EventData[], answer: (s: ItemState) => string): Promise<{ before: ItemState; after: ItemState } | undefined> {
+/**
+ * Appends the events `make` answers on one item, as `actor`, under its row
+ * lock, then works it and what depends on it out again, keeping each move
+ * in `told` for the caller to tell once its transaction commits; answers
+ * the state after the events, or undefined when nothing changed.
+ */
+async function appendOn(tx: Db, orgId: string, itemId: string, actor: Actor, make: (s: ItemState) => EventData[], answer: (s: ItemState) => string, told: Appended[]): Promise<{ before: ItemState; after: ItemState } | undefined> {
   const before = await stateById(tx, itemId, true);
   if (!before) return undefined;
   const events = make(before);
@@ -77,6 +86,7 @@ async function appendOn(tx: Db, orgId: string, itemId: string, actor: Actor, mak
   const members = await membersOf(tx, orgId, kind.definition);
   let s = before;
   for (const data of events) s = await append(tx, { orgId, itemId, before: s, data, actor, key: undefined, answer: answer(s), named: (x) => namedBy(kind.definition, x, members) });
+  await rework(tx, orgId, [itemId, ...(await dependents(tx, [itemId]))], told);
   return { before, after: s };
 }
 
@@ -120,6 +130,7 @@ export async function beat(ctx: AppContext, p: Principal, facts: GitFacts | unde
 async function takeBack(ctx: AppContext, p: Principal, run: string, back: string[], taken: { item: string; by: string }[]): Promise<void> {
   const actor = actorOf(p);
   const until = (): string => new Date(Date.now() + CLAIM_MINUTES * 60_000).toISOString();
+  const told: Appended[] = [];
   // The run was lost and beats again: each claim the pass ended as lost is its own again, unless another run took it.
   const lost = await ctx.db.query<{ id: string; key: string }>(
     `select distinct i.id, i.key from (select distinct k.item_id from ${keyed('$1', "'claim-run:' || $2::text")} k) claimed
@@ -138,10 +149,11 @@ async function takeBack(ctx: AppContext, p: Principal, run: string, back: string
         if (s.claim.run !== run) taken.push({ item: s.key, by: await holderLabel(tx, s.claim) });
         return;
       }
-      await appendOn(tx, p.orgId, r.id, actor, () => [{ type: 'claimed', userId: p.userId, until: until(), agentId: p.agent?.id ?? null, run, back: true }], (x) => `${x.key} is claimed by you again, as your run beats again`);
+      await appendOn(tx, p.orgId, r.id, actor, () => [{ type: 'claimed', userId: p.userId, until: until(), agentId: p.agent?.id ?? null, run, back: true }], (x) => `${x.key} is claimed by you again, as your run beats again`, told);
       back.push(s.key);
     });
   }
+  await tellReworked(ctx, told);
   await tellPerson(ctx.db, p.userId);
   ctx.log.info('run.back', { run, back: back.length, taken: taken.length });
 }
@@ -183,6 +195,7 @@ export async function runsPass(ctx: AppContext): Promise<{ lost: number; lapsed:
 async function endClaims(ctx: AppContext, orgId: string, where: string, params: unknown[], actor: Actor, how: 'exited' | 'lost' | 'lapsed'): Promise<string[]> {
   const rows = await ctx.db.query<{ id: string }>(`select id from items where org_id = $1 and ${where} order by key limit 500`, [orgId, ...params]);
   const out: string[] = [];
+  const told: Appended[] = [];
   for (const { id } of rows) {
     const done = await itemTransaction(ctx.db, async (tx) => {
       const s = await stateById(tx, id, true);
@@ -191,13 +204,14 @@ async function endClaims(ctx: AppContext, orgId: string, where: string, params: 
       // Read again under the lock: a lapse is a claim past its end; a loss or an exit is a claim its run no longer keeps.
       const ends = how === 'lapsed' ? Date.parse(c.until) <= Date.now() : !(await claimHolds(tx, orgId, c)) || how === 'exited';
       if (!ends) return undefined;
-      const r = await appendOn(tx, orgId, id, actor, () => [{ type: 'released', userId: c.userId, how }], (x) => `${x.key} is released: its run ${how === 'exited' ? 'exited' : how === 'lost' ? 'stopped answering' : 'lapsed'}`);
+      const r = await appendOn(tx, orgId, id, actor, () => [{ type: 'released', userId: c.userId, how }], (x) => `${x.key} is released: its run ${how === 'exited' ? 'exited' : how === 'lost' ? 'stopped answering' : 'lapsed'}`, told);
       return r ? { s: r.before, c } : undefined;
     });
     if (!done) continue;
     out.push(done.s.key);
     if (done.s.class !== 'done' && done.s.class !== 'parked') await noticeUnfinished(ctx, done.s, done.c, how, new Date().toISOString());
   }
+  await tellReworked(ctx, told);
   return out;
 }
 

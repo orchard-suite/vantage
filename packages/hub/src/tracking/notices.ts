@@ -203,7 +203,8 @@ function eventNotices(input: NoticeInput): Notice[] {
         const told = new Set(waits.flatMap((w) => w.to));
         const reopened = before && before.class === 'done' && after.class !== 'done';
         const proofOf = /\(([^)]*)\)$/.exec(data.note ?? '');
-        out.push({ kind: 'proof', to: [...ownerPeople(after.owner, teams), ...after.holders, ...after.watchers].filter((u) => !told.has(u)), title: reopened ? `${k} reopened: ${title}` : after.class === 'done' ? `${k} shipped: ${title}` : `${k} moved to ${into}: ${title}`, text: clip(`${reopened ? 'Some of its work is open again, so Vantage' : 'Vantage'} moved it from ${stateOf(def, data.from)?.text ?? data.from} to ${into}${proofOf ? `. Based on: ${proofOf[1]}` : ''}.`) });
+        // Work that stops goes back quietly: the run's end already told its owner of work left open (VAN-3136).
+        if (after.class !== 'not-started' || before?.class === 'done') out.push({ kind: 'proof', to: [...ownerPeople(after.owner, teams), ...after.holders, ...after.watchers].filter((u) => !told.has(u)), title: reopened ? `${k} reopened: ${title}` : after.class === 'done' ? `${k} shipped: ${title}` : `${k} moved to ${into}: ${title}`, text: clip(`${reopened ? 'Some of its work is open again, so Vantage' : 'Vantage'} moved it from ${stateOf(def, data.from)?.text ?? data.from} to ${into}${proofOf ? `. Based on: ${proofOf[1]}` : ''}.`) });
         out.push(...waits);
       } else out.push(...waiting('moved it to', data.note));
       if (data.note && !actor.hub) mention(data.note);

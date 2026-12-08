@@ -2725,7 +2725,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   there.
 - **The close-shipped job.** A workspace job on `{"on": "released"}`
   closes shipped work nobody closed (VAN-3118, VAN-3129). The `released`
-  fact is work under way, nobody at it, and a release carries every
+  fact is open work, nobody at it, and a release carries every
   commit that names it; an orphan is released work with nothing naming
   its turn. Every item event queues one pass, held back thirty seconds;
   the pass fires each install once with every released item it has not
@@ -3113,8 +3113,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   last beat stood on (its repository and commit) claims each item it
   names that nobody holds for that run; the bridge reads git in the
   session's folder, not the plugin's (VAN-5035). The plugin's Stop hook
-  (`scripts/landed-check.sh`) stops a turn once when the session landed
-  commits for an item under way with Done when lines still open. While a run's claim holds, another agent run's
+  (`scripts/landed-check.sh`) stops a turn when the session landed
+  commits for an item under way with Done when lines still open. It
+  names each item once per session, and again only after a new commit
+  for it lands; what it asked lives in the plugin's cache, per session.
+  An item is under way only while someone is on it (VAN-3136): a person
+  holds it, a run's claim is live, or its met lines wait on a release.
+  Whoever starts or reopens an item holds it, or its run claims it. The
+  worker's start pass and the end of each claim move an item nobody is
+  on back to where its work starts. A workspace that mirrors a tracker
+  is left alone: its tracker holds its items. While a run's claim holds, another agent run's
   writes to the item are refused. After an unfinished end the item is
   held two minutes for the same agent, and the next claim answers a
   resume card. A person's pages (the Desk, an item) listen on

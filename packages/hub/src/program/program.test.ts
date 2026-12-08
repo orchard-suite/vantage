@@ -129,7 +129,8 @@ describe('the program read', () => {
     expect(await text(t, a, 'program/checkout#since')).toContain('Nothing changed.');
     await move(t.ctx, a, 'SW-1', { to: 'doing' }, 'm1');
     await move(t.ctx, a, 'SW-2', { to: 'doing' }, 'm2');
-    expect(await text(t, a, 'program/checkout')).toContain('1 change on 1 item since you last read it');
+    // A person who starts an item holds it: the move and the hold are two changes (VAN-3136).
+    expect(await text(t, a, 'program/checkout')).toContain('2 changes on 1 item since you last read it');
     const next = await text(t, a, 'program/checkout#since');
     expect(next).toContain('SW-1 Cache the prices (now doing): moved to doing');
     expect(next).not.toContain('created');

@@ -29,6 +29,7 @@ import { findItem, requireAuthor, requireNotManaged, type Found } from './access
 import { goalUnderGoal, refuseContributor, refuseLoop } from './links.ts';
 import { requireApp, requirePerson } from './apps.ts';
 import { dependents, rework } from './worked.ts';
+import { takeOn } from './take-on.ts';
 import { placement, type Place, type Placement } from './rank.ts';
 import { checkDates } from './dates.ts';
 import { checkLabels, goalLabels } from './labels.ts';
@@ -463,7 +464,9 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
     if (!gate.ok) throw new HttpError(409, `${s.key} did not move: ${gate.why}`, { open: gate.open, say: gate.say });
     const data: EventData = { type: 'moved', from: s.state, to: input.to, class: classOf(def, input.to)!, ...(input.note?.trim() ? { note: input.note.trim() } : {}), ...(input.revision ? { revision: input.revision } : {}), ...(input.on !== undefined ? { on: input.on } : {}), ...(attests(def, gate.move) ? { submits: { userId: p.userId, agentId: p.agent?.id ?? null } } : {}), ...(classOf(def, input.to) === 'done' ? { grade: gradeOfMove(gate.move) } : {}), ...(gate.move.approval ? { pin: await pinOf(tx, p.orgId, s) } : {}), ...(ground.open.length && passes(def, gate.move) ? { open: ground.open } : {}) };
     const graded = data.type === 'moved' && data.grade ? `, done, ${data.grade}` : '';
-    return { events: [{ id: s.id, data }], line: `${s.key} moved ${s.state} → ${input.to} (${gate.move.label ?? 'move'})${input.on !== undefined ? `, done on ${input.on}, attested` : graded}`, key: s.key, named: (x) => namedBy(def, x, members) };
+    const takes = await takeOn(tx, p, def, s, input.to);
+    const taken = takes.length ? `; ${takes[0]!.type === 'held' ? 'you hold it' : 'your run claims it'} while you work it` : '';
+    return { events: [{ id: s.id, data }, ...takes.map((x) => ({ id: s.id, data: x }))], line: `${s.key} moved ${s.state} → ${input.to} (${gate.move.label ?? 'move'})${input.on !== undefined ? `, done on ${input.on}, attested` : graded}${taken}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
   return withFreed(ctx, p, f.item.id, moved);
 }

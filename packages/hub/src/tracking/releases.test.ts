@@ -6,7 +6,7 @@ import { computeForecast, flowLogs } from '../forecast/plan.ts';
 import { forecastPart } from '../forecast/read.ts';
 import { findItem } from './access.ts';
 import { get } from './read.ts';
-import { link, move, put } from './write.ts';
+import { hold, link, move, put } from './write.ts';
 
 const PLAN = `title: Platform roadmap
 kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item }
@@ -36,6 +36,7 @@ describe('a release ships what was reported done', () => {
     const { t, p, push } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache' }, 'r1');
     await put(t.ctx, p, { kind: 'PLAN', title: 'Orders retry a failed payment' }, 'r2');
+    for (const k of ['PLAN-1', 'PLAN-2']) await hold(t.ctx, p, k, 'me', `h-${k}`);
     await push([commit('a', '2026-11-01T10:00:00Z', ['PLAN-1']), commit('b', '2026-11-02T10:00:00Z', ['PLAN-1']), commit('c', '2026-11-02T11:00:00Z', ['PLAN-2'])]);
     expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('building');
     await move(t.ctx, p, 'PLAN-1', { to: 'reported', note: 'the cache answers' }, 'm1');

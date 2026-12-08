@@ -19,13 +19,14 @@ views:
     direction: down
     states:
       - { id: planned, text: Planned, class: not-started }
-      - { id: building, text: Building, class: in-progress, description: Its proof shows work under way }
+      - { id: building, text: Building, class: in-progress, description: 'Someone is on it now: a person holds it, a run claims it, or a part of it is under way (VAN-3136). When nobody is, it goes back to Planned and keeps its progress' }
       - { id: reported, text: Reported done, class: done, description: 'Done on the word of the person or agent who reported it (attested, VAN-3079). Proof it names certifies it: once every piece is done, it moves to Shipped' }
       - { id: shipped, text: Shipped, class: done, description: Every piece of its proof says done }
       - { id: dropped, text: Dropped, class: parked }
     moves:
       - { from: planned, to: building, label: work starts, who: [proof] }
       - { from: building, to: shipped, label: proof lands, who: [proof] }
+      - { from: building, to: planned, label: work stops, who: [proof] }
       - { from: planned, to: reported, label: report done, who: [author], needs: [note] }
       - { from: building, to: reported, label: report done, who: [author], needs: [note] }
       - { from: reported, to: shipped, label: proof lands, who: [proof] }

@@ -14,6 +14,8 @@ export interface QueueRow {
   /** Its scope, else its workspace's. */
   readonly scope: string | null;
   readonly class: string;
+  /** When work on it began; a not-started item with one went back when nobody held it, and is still started work (VAN-3136). */
+  readonly began: Date | null;
   readonly resume: boolean;
 }
 
@@ -26,7 +28,7 @@ export async function steered<T extends QueueRow>(db: Db, orgId: string, rows: r
   const cands = rows.map((r) => {
     const seats = seatsOf(r.scope, tree, steering);
     const pos = seats[0] ? places.get(seats[0].dept)?.get(r.id)?.pos : undefined;
-    return { row: r, id: r.id, started: r.class === 'in-progress', resume: r.resume, seats, ...(pos !== undefined ? { lineup: pos } : {}) } satisfies Candidate & { row: T };
+    return { row: r, id: r.id, started: r.class === 'in-progress' || (r.class === 'not-started' && r.began !== null), resume: r.resume, seats, ...(pos !== undefined ? { lineup: pos } : {}) } satisfies Candidate & { row: T };
   });
   const facts = await scopeFacts(db, orgId);
   const programs = new Map<string, ProgramLoad>();

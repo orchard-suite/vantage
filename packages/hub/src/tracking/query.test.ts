@@ -161,6 +161,8 @@ describe('the command form', () => {
     expect(await keys('label: size=L')).toEqual(['SW-1', 'SW-3']);
     const started = (await command(t, me.headers, 'kind: SW | move: doing')).body;
     expect(started).toMatchObject({ changed: 2, unchanged: 1, refused: 0 });
+    // Starting took each one; let go, they go back to Open, where only a holder, or the owner with a note, finishes (VAN-3136).
+    expect((await command(t, me.headers, 'kind: SW | release: me')).body).toMatchObject({ refused: 0 });
     const moved = (await command(t, me.headers, 'kind: SW | move: done')).body;
     expect(moved['refused']).toBe(3);
     expect((moved['lines'] as string[])[0]).toStartWith('SW-1 refused: SW-1 did not move');

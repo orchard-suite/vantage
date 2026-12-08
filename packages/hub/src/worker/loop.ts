@@ -50,6 +50,7 @@ import { reconcileIndex } from '../indexing/reconcile.ts';
 import { backfillLists, listsFor } from '../tracking/projects.ts';
 import { relayShipped } from '../tracking/register.ts';
 import { judgeChecks } from '../tracking/check-judge.ts';
+import { reworkUnheld } from '../tracking/worked.ts';
 import { FOLD_MS, follow } from '../models/model.ts';
 import { MODELS } from '../models/models.ts';
 import { buildDesks, markMoved, MARKS_MS } from '../models/desk.ts';
@@ -344,11 +345,13 @@ export function createWorker(ctx: AppContext): Worker {
       if (!(await ctx.db.query('select 1 from load_census where day >= current_date - 1 limit 1')).length) await queueCensus(ctx, `start:${new Date().toISOString().slice(0, 10)}`);
       // A new drawing redraws in the background what an older one drew, so no save pays for its new cache keys.
       log.info('worker.release.redraw', { release: RENDERER, started: await startReleaseRedraw(ctx) });
-      // This release's shipped kinds reach every kind built on them; then spaces lacking a list get it, and items at a check proof now makes are judged (VAN-3133, VAN-3135). A worker of the release before would skip some.
+      // This release's shipped kinds reach every kind built on them; then spaces lacking a list get it, and items at a check proof now makes are judged, and items under way with nobody on them go back (VAN-3133, VAN-3135, VAN-3136). A worker of the release before would skip some.
       void (async () => {
         log.info('worker.shipped-kinds', { changed: await relayShipped(ctx.db, log) });
         log.info('worker.space-lists', { made: await backfillLists(ctx) });
         await judgeChecks(ctx);
+        // An item an older release left under way with nobody on it goes back now (VAN-3136).
+        await reworkUnheld(ctx);
       })().catch((err: unknown) => log.warn('worker.release-pass.failed', { error: err as Error }));
       busy = loop();
       folding = setInterval(fold, FOLD_MS);
