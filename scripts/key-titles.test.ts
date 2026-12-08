@@ -21,6 +21,13 @@ describe('key titles', () => {
     expect(answer.reason).toContain('[KEY (Title)](url)');
   });
 
+  test('asks for one short line that titles the keys, never the reply again', () => {
+    const { reason } = JSON.parse(stop('See [SW-6](https://hub.example.com/w/shop/work/SW-6).')) as { reason: string };
+    expect(reason).toContain('already on screen, so never send it again');
+    expect(reason).toContain('Send one short line');
+    expect(reason).not.toContain('Send the reply again');
+  });
+
   test('sends back a bare key of a kind the reply links, and leaves look-alikes and code', () => {
     const out = stop('[SW-6 (Clone the template)](https://hub.example.com/w/shop/work/SW-6) comes first. SW-7 follows, then SW-6 again. UTF-8 and `SW-9` stay.');
     expect((JSON.parse(out) as { reason: string }).reason).toStartWith('Your reply names SW-6 SW-7 without its title.');

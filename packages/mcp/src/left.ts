@@ -7,6 +7,7 @@
  * or on another run, and the session names those to its person.
  */
 import type { Rest } from './hub-http.ts';
+import { REPLY_SHOWN } from './shown.ts';
 
 /** At most this many pieces are named in one stop. */
 export const LEFT_SHOWN = 8;
@@ -40,6 +41,7 @@ export function leftReason(left: LeftAnswer): string | undefined {
     ...(left.after.length ? ['Then these, which wait on the pieces above:', ...lines(left.after)] : []),
     ...(left.more ? [`The hand-out reaches ${left.more} more items past what was read.`] : []),
     'Keep going: claim the next piece, build it, land it, finish it, and go on to the next, until nothing left is yours. Do not stop to report one piece. Stop only where a person must act (an answer, an approval, a sign-in): ask on the item (vantage_item ask), which any item takes in any state, or link it waits-on the run they decide; then name it in your reply.',
+    REPLY_SHOWN,
   ].join('\n');
 }
 
