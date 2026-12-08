@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.60.2](https://github.com/orchard-suite/vantage/compare/v5.60.1...v5.60.2) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** older sprout forks name their source ([f9e46cf](https://github.com/orchard-suite/vantage/commit/f9e46cfd57641698f42f8f5b95ae6d2e5d3944bb))
+
 ## [5.60.1](https://github.com/orchard-suite/vantage/compare/v5.60.0...v5.60.1) (2026-12-08)
 
 ### Bug Fixes
