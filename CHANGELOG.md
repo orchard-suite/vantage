@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.60.7](https://github.com/orchard-suite/vantage/compare/v5.60.6...v5.60.7) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** held desks rebuild for insight groups ([4f26c04](https://github.com/orchard-suite/vantage/commit/4f26c042168c5f996d3a431900f039e94b064bf4))
+
 ## [5.60.6](https://github.com/orchard-suite/vantage/compare/v5.60.5...v5.60.6) (2026-12-08)
 
 ### Bug Fixes

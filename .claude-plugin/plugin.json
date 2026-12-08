@@ -1,7 +1,7 @@
 {
   "name": "vantage",
   "description": "Intent, on the record: decision records, standards, exceptions, tracked work, and code-first diagrams in a Vantage hub. MCP tools to read and write them, plus skills to decide, plan, author, and review.",
-  "version": "5.60.6",
+  "version": "5.60.7",
   "author": { "name": "The Orchard authors" },
   "homepage": "https://github.com/orchard-suite/vantage",
   "repository": "https://github.com/orchard-suite/vantage",
