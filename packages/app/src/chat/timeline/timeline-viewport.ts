@@ -1,4 +1,4 @@
-// upstream: t3code timeline.follow@7c6d78336c9655ac43953bbe0d82c0fa165269a2
+// upstream: t3code timeline.follow@6026e70dbee666d2fb6d02cf76a5ada79417dd4c
 /**
  * The conversation's scroller as one signal: every way a reader moves it
  * (wheel, touch, the scrollbar, the keys, a command) is one navigation, and
@@ -87,11 +87,23 @@ export function attachTimelineViewport(scrollNode: HTMLElement): TimelineViewpor
   const handleTouchMove = () => emit({ source: 'touch' });
   // Scrollbar drags produce no wheel/touch events. The scroll node's own padding
   // also targets it, so only a press at its trailing edge counts.
-  const handlePointerDown = (event: PointerEvent) =>
+  // A text selection dragged past the viewport's edge scrolls it with no wheel, key or touch
+  // event, so that scroll counts while the mouse button that started the selection is held.
+  let mouseHeld = false;
+  const releaseMouse = () => {
+    mouseHeld = false;
+  };
+  const selectingText = () => {
+    const selection = document.getSelection();
+    return mouseHeld && selection !== null && !selection.isCollapsed && scrollNode.contains(selection.anchorNode);
+  };
+  const handlePointerDown = (event: PointerEvent) => {
+    mouseHeld = event.button === 0 && event.pointerType === 'mouse';
     emit({
       source: 'pointer',
       onScrollbar: event.target === scrollNode && scrollNode.getBoundingClientRect().right - event.clientX <= Math.max(SCROLLBAR_HIT_PX, scrollNode.offsetWidth - scrollNode.clientWidth),
     });
+  };
   // Clicking message text can leave DOM focus on body, and keyboard scrolling
   // bypasses wheel and pointer events, so scroll keys are heard page-wide.
   const handleKeyDown = (event: KeyboardEvent) => {
@@ -124,7 +136,7 @@ export function attachTimelineViewport(scrollNode: HTMLElement): TimelineViewpor
   // the reader's: the browser clamps scrollTop when content briefly shrinks.
   const frameHasInput = () => scrollNode.querySelector('iframe:hover') !== null || (document.activeElement instanceof HTMLIFrameElement && scrollNode.contains(document.activeElement));
   const handleScroll = () => {
-    if (scrolledUp({ top: scrollNode.scrollTop, height: scrollNode.scrollHeight, programmatic: programmaticHolds > 0 }) && frameHasInput() && !resolveTimelineIsAtEnd(scrollNode)) {
+    if (scrolledUp({ top: scrollNode.scrollTop, height: scrollNode.scrollHeight, programmatic: programmaticHolds > 0 }) && (selectingText() || frameHasInput()) && !resolveTimelineIsAtEnd(scrollNode)) {
       emit({ source: 'scroll' });
     }
   };
@@ -133,6 +145,8 @@ export function attachTimelineViewport(scrollNode: HTMLElement): TimelineViewpor
   scrollNode.addEventListener('touchmove', handleTouchMove, { passive: true });
   scrollNode.addEventListener('pointerdown', handlePointerDown, { passive: true });
   document.addEventListener('keydown', handleKeyDown);
+  window.addEventListener('pointerup', releaseMouse, true);
+  window.addEventListener('pointercancel', releaseMouse, true);
   return {
     scrollNode,
     subscribe: (listener) => {
@@ -164,6 +178,8 @@ export function attachTimelineViewport(scrollNode: HTMLElement): TimelineViewpor
       scrollNode.removeEventListener('touchmove', handleTouchMove);
       scrollNode.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('pointerup', releaseMouse, true);
+      window.removeEventListener('pointercancel', releaseMouse, true);
     },
   };
 }
