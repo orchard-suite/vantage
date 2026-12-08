@@ -22,7 +22,7 @@ import { randomId } from '../crypto.ts';
 import { enqueue, wakeWorkers } from '../worker/jobs.ts';
 import { cronMatches } from '../worker/cron.ts';
 import { envelope } from '../events/envelope.ts';
-import { INSTALLS, heldWorkspace, installById, installsNaming, isOn, jobSettings, liveInstalls, type Install, type JobTrigger } from './install.ts';
+import { EVENT_TRIGGERS, INSTALLS, heldWorkspace, installById, installsNaming, isOn, jobSettings, liveInstalls, type Install, type JobTrigger } from './install.ts';
 import { jobRunner, sendKey } from './runner.ts';
 import { askGrant, WAITS_ON_VISIT } from './grant.ts';
 import { defaultValues, timesOf } from './fit.ts';
@@ -69,13 +69,13 @@ export interface Fired {
 /** The key that keeps one pass over an organization's item events queued at a time. */
 export const passKey = (orgId: string): string => `job-pass:${orgId}`;
 
-/** Queues a pass over the item events once this transaction commits, when an install starts on them. Call inside the transaction that appends the events. */
+/** Queues a pass over the item events once this transaction commits, when an install reads them. Call inside the transaction that appends the events. */
 export async function queueJobPass(tx: Db, orgId: string): Promise<void> {
   const rows = await tx.query<{ id: string }>(
     `insert into jobs (id, org_id, kind, payload, run_at, max_attempts, dedupe_key)
-     select $1, $2, 'job-pass', '{}'::jsonb, now(), 3, $3 where exists (select 1 from job_installs where org_id = $2 and removed_at is null and trigger ->> 'on' = 'item')
+     select $1, $2, 'job-pass', '{}'::jsonb, now(), 3, $3 where exists (select 1 from job_installs where org_id = $2 and removed_at is null and trigger ->> 'on' = any($4))
      on conflict do nothing returning id`,
-    [randomId(), orgId, passKey(orgId)],
+    [randomId(), orgId, passKey(orgId), EVENT_TRIGGERS],
   );
   if (rows.length) await wakeWorkers(tx);
 }
@@ -111,7 +111,7 @@ async function templateAgents(db: Db, orgId: string, template: string): Promise<
 
 /** One pass over the item events since the bookmark: each install they concern checks once its quiet spell is over. */
 export async function jobPass(ctx: AppContext, orgId: string, now = new Date()): Promise<{ read: number; checks: number }> {
-  const installs = (await liveInstalls(ctx.db, orgId)).filter((i) => i.trigger.on === 'item' || i.trigger.on === 'triage');
+  const installs = (await liveInstalls(ctx.db, orgId)).filter((i) => EVENT_TRIGGERS.includes(i.trigger.on));
   const mark = await maybe<{ position: string }>(ctx.db, 'select position from job_cursors where org_id = $1', [orgId]);
   // The first pass starts at the newest event: an install fires on what happens after it, never on history.
   if (!mark) {

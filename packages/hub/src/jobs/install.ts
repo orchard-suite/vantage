@@ -55,6 +55,9 @@ export type JobTrigger =
   /** Nothing fires it: a live template's tools are called in Sprout, by a person who is there (ORC-0063). */
   | { readonly on: 'live' };
 
+/** The triggers that read the item events: their installs share one pass over them, and one bookmark of how far it read. */
+export const EVENT_TRIGGERS: readonly JobTrigger['on'][] = ['item', 'triage'];
+
 /** One person a personal job names, and whether it is on for them. */
 export interface InstallPerson {
   readonly user: string;
@@ -252,6 +255,8 @@ export async function appendInstall(tx: Db, orgId: string, installId: string, be
   const values = [a.id, a.acts, a.model, a.budget === null ? null : JSON.stringify(a.budget), a.guidance, JSON.stringify(a.trigger), a.onBy, a.onAt, JSON.stringify(a.people), a.removedAt, a.removedBy, a.position, JSON.stringify(a.values)];
   if (before) await tx.query('update job_installs set acts = $2, model = $3, budget = $4, guidance = $5, trigger = $6, on_by = $7, on_at = $8, people = $9, removed_at = $10, removed_by = $11, position = $12, "values" = $13 where id = $1', values);
   else await tx.query('insert into job_installs (id, acts, model, budget, guidance, trigger, on_by, on_at, people, removed_at, removed_by, position, "values", org_id, workspace_id, template, mode, request, installed_by, installed_at, rule, options, fence) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)', [...values, a.orgId, a.workspaceId, a.template, a.mode, a.request, a.installedBy, a.installedAt, a.rule, JSON.stringify(a.options), a.fence]);
+  // The pass reads from here on: an install fires on what happens after it, even before the first pass runs.
+  if (EVENT_TRIGGERS.includes(a.trigger.on)) await tx.query('insert into job_cursors (org_id, position) select $1, coalesce(max(position), 0) from item_events where org_id = $1 on conflict do nothing', [orgId]);
   const subject = `${INSTALLS}/${a.id}`;
   await toOutbox(tx, orgId, {
     id,

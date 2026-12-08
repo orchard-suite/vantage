@@ -73,6 +73,17 @@ describe('the triage agent', () => {
     expect(await s.card('REQ-1')).toMatchObject({ state: 'triaged', labels: { size: 'small' } });
   });
 
+  test('a request filed after the install queues the pass, and the first pass sends it', async () => {
+    const s = await shop();
+    const triage = await installJob(s.t.ctx, s.ada.principal, { workspace: 'shop-floor', template: 'triage', trigger: { on: 'triage', itself: true } });
+    await switchInstall(s.t.ctx, s.ada.principal, triage.id, true);
+    await s.t.ctx.db.query("delete from jobs where kind = 'job-pass'");
+    await s.bob('PUT', '/items', { kind: 'REQ', title: 'Show the sale price', owner: 'me' });
+    expect(await s.t.ctx.db.query("select 1 from jobs where kind = 'job-pass' and state = 'queued'")).toHaveLength(1);
+    expect((await jobPass(s.t.ctx, s.org)).checks).toBe(1);
+    expect((await s.card('REQ-1')).state).toBe('triaging');
+  });
+
   test('an install that triages by itself is sent each new request, and turned off it gives them back', async () => {
     const s = await shop();
     const triage = await installJob(s.t.ctx, s.ada.principal, { workspace: 'shop-floor', template: 'triage', trigger: { on: 'triage', itself: true } });
