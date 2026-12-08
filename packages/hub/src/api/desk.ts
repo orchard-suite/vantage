@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { feedbackPlan, ROWS_MAX, sendFeedback, type FeedbackRow } from '../desk/feedback.ts';
 import { PROBLEM_IDS } from '../desk/feedback-words.ts';
 import { dismissAct, look, undoAct } from '../desk/acts.ts';
+import { lookAt, undoDelivery, undoPreview } from '../desk/delivery.ts';
 
 export function deskActRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -34,6 +35,21 @@ export function deskActRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
   app.post('/desk/look', async (c) => {
     await look(ctx.db, principal(c));
     return c.json({ state: 'seen' });
+  });
+
+  reg.add({ method: 'post', path: '/desk/deliveries/:run/look', summary: "Say you opened what a job's run made for you: it is no longer new (VAN-5040)", tag: 'jobs', params: ['run'], auth: 'viewer', responses: { '200': 'kept', '404': 'not your run' } });
+  app.post('/desk/deliveries/:run/look', async (c) => {
+    await lookAt(ctx, principal(c), c.req.param('run'));
+    return c.json({ state: 'seen' });
+  });
+
+  reg.add({ method: 'get', path: '/desk/deliveries/:run/undo', summary: "What undoing a whole job run would take back, before it does (VAN-5040)", tag: 'jobs', params: ['run'], auth: 'viewer', responses: { '200': 'the lines it would undo', '404': 'not your run' } });
+  app.get('/desk/deliveries/:run/undo', async (c) => c.json({ lines: await undoPreview(ctx, principal(c), c.req.param('run')) }));
+
+  reg.add({ method: 'post', path: '/desk/deliveries/:run/undo', summary: "Undo a whole job run as your own act: every change it made on items, and each move that can go back (VAN-5040, VAN-5019)", tag: 'jobs', params: ['run'], auth: 'viewer', responses: { '200': 'what it undid', '403': 'not yours to undo', '404': 'not your run' } });
+  app.post('/desk/deliveries/:run/undo', async (c) => {
+    const p = principal(c);
+    return c.json({ state: 'undone', lines: await undoDelivery(ctx, p, c.req.param('run'), who(p), c.req.header('idempotency-key')?.trim() || undefined) });
   });
 
   reg.add({ method: 'get', path: '/desk/feedback/:item', summary: "What saying something is wrong with your shipped item will do (VAN-3135): the move that reopens it for one problem, and what each new item from it causes for several, each saying whether a run starts", tag: 'desk', params: ['item'], auth: 'viewer', responses: { '200': 'the plan', '400': 'the item has not shipped', '403': 'not its owner' } });

@@ -1,16 +1,18 @@
 /**
- * The Desk's side panel (VAN-3135 point 8, VANR-396): three parts, one
- * shown at a time. Shipped is the reader's work that shipped lately, to
- * look at, never to act on. Working now is the Floor. Timeline is what the
+ * The Desk's side panel (VAN-3135 point 8, VANR-396, VAN-5040): four
+ * parts, one shown at a time. Shipped is the reader's work that shipped
+ * lately, to look at, never to act on. Working now is the Floor. Delivered
+ * is what their jobs made (desk-delivered.tsx). Timeline is what the
  * reader and their agents did, newest first, filtered by who, what, and
- * where. On a phone the Desk's own bar reaches each part in one tap.
+ * where; a job's run is one line there that opens its delivery. On a
+ * phone the Desk's own bar reaches each part in one tap.
  */
 import { useState } from 'react';
 import { stateWord, type DeskModel, type EntryView, type ShippedView } from '../../../hub/src/web/desk-model.ts';
 import { money, spendOf } from '../../../hub/src/floor/words.ts';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
-import { Icon } from '../kit/icon.tsx';
+import { Icon, type IconName } from '../kit/icon.tsx';
 import { Segmented } from '../kit/controls.tsx';
 import { RAIL } from '../frame/rail.tsx';
 import { Ago } from './desk-marks.tsx';
@@ -18,18 +20,22 @@ import { AskButton } from './desk-stage-ends.tsx';
 import { FloorCard } from './floor-card.tsx';
 import { CritPicture } from './crit-picture.tsx';
 import { FeedbackOpener } from './feedback-form.tsx';
+import { Delivered } from './desk-delivered.tsx';
 
-export type SidePart = 'shipped' | 'working' | 'timeline';
+export type SidePart = 'shipped' | 'working' | 'delivered' | 'timeline';
 export const SIDE_PARTS: readonly { readonly part: SidePart; readonly label: string }[] = [
   { part: 'shipped', label: 'Shipped' },
   { part: 'working', label: 'Working now' },
+  { part: 'delivered', label: 'Delivered' },
   { part: 'timeline', label: 'Timeline' },
 ];
 export const SIDE_ID = 'desk-side';
 
-/** The part to open first: agents at work, else what shipped, else the timeline. */
+/** The part to open first: the one the address names, else agents at work, else what jobs made that is new, else what shipped, else the timeline. */
 export function firstPart(m: DeskModel): SidePart {
+  if (m.side) return m.side.part;
   if (m.floor.working.length || m.floor.stopped.length) return 'working';
+  if (m.delivered.some((d) => d.fresh)) return 'delivered';
   return m.shipped.length ? 'shipped' : 'timeline';
 }
 
@@ -164,21 +170,6 @@ function EntryRow({ e }: { readonly e: EntryView }) {
         <Ago at={e.at} />
       </span>
       <span className="dj-by">{[e.who.label, e.space?.name].filter(Boolean).join(' · ')}</span>
-      {e.run && (e.run.made.length || e.run.moved || e.run.report) ? (
-        <span className="dj-made">
-          {e.run.made.map((x) => (
-            <a key={x.href} className="link" href={x.href}>
-              {x.title}
-            </a>
-          ))}
-          {e.run.moved ? <span className="dj-n">{`${e.run.moved} ${e.run.moved === 1 ? 'move' : 'moves'}`}</span> : null}
-          {e.run.report ? (
-            <a className="link" href={e.run.report}>
-              Report
-            </a>
-          ) : null}
-        </span>
-      ) : null}
       {e.ask || e.act ? (
         <span className="dj-acts">
           {e.ask ? <AskButton about={{ run: e.ask }} small /> : null}
@@ -243,14 +234,17 @@ export function Timeline({ list }: { readonly list: readonly EntryView[] }) {
 
 /** The panel: one part at a time, picked by the reader. */
 export function DeskSide({ m, part, onPart }: { readonly m: DeskModel; readonly part: SidePart; readonly onPart: (p: SidePart) => void }) {
-  const counts: Readonly<Record<SidePart, number | undefined>> = { shipped: m.shipped.length, working: m.floor.working.length, timeline: undefined };
+  const fresh = m.delivered.filter((d) => d.fresh).length;
+  const counts: Readonly<Record<SidePart, number | undefined>> = { shipped: m.shipped.length, working: m.floor.working.length, delivered: fresh || undefined, timeline: undefined };
   return (
-    <aside className="df" id={SIDE_ID} aria-label="What shipped, who is working, and what happened">
+    <aside className="df" id={SIDE_ID} aria-label="What shipped, who is working, what your jobs made, and what happened">
       <Segmented label="Show" className="df-parts" options={SIDE_PARTS.map((s) => ({ label: s.label, value: s.part, pressed: s.part === part, ...(counts[s.part] !== undefined ? { count: counts[s.part]! } : {}) }))} onPick={(v) => onPart(SIDE_PARTS.find((s) => s.part === v)?.part ?? part)} />
-      {part === 'shipped' ? <Shipped list={m.shipped} /> : part === 'working' ? <Working m={m} /> : <Timeline list={m.timeline} />}
+      {part === 'shipped' ? <Shipped list={m.shipped} /> : part === 'working' ? <Working m={m} /> : part === 'delivered' ? <Delivered list={m.delivered} open={m.side?.run} /> : <Timeline list={m.timeline} />}
     </aside>
   );
 }
+
+const JUMP_ICON = { shipped: 'check', working: 'floor', delivered: 'inbox', timeline: 'clock' } as const satisfies Readonly<Record<SidePart, IconName>>;
 
 /** The phone's bar: each part of the panel in one tap, opened and scrolled to. */
 export function SideJump({ part, onPart }: { readonly part: SidePart; readonly onPart: (p: SidePart) => void }) {
@@ -267,7 +261,7 @@ export function SideJump({ part, onPart }: { readonly part: SidePart; readonly o
             requestAnimationFrame(() => document.getElementById(SIDE_ID)?.scrollIntoView({ block: 'start' }));
           }}
         >
-          <Icon name={s.part === 'shipped' ? 'check' : s.part === 'working' ? 'floor' : 'clock'} size={14} />
+          <Icon name={JUMP_ICON[s.part]} size={14} />
           {s.label}
         </button>
       ))}

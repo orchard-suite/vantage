@@ -18,6 +18,7 @@ import { LANES, type Desk, type DeskRow } from '../desk/queue.ts';
 import { stageOf } from '../desk/stage.ts';
 import type { Mine } from '../tracking/mine.ts';
 import { openActs, recentRuns } from '../desk/acts.ts';
+import { deliveriesOf } from '../desk/delivery.ts';
 import { PANEL_DAYS, shippedLately, TIMELINE_SHOWN, timelineOf } from '../desk/panel.ts';
 import { personNotifications, type NotificationRow } from '../notify/notify.ts';
 import { floorGroups, floorRuns } from '../floor/read.ts';
@@ -76,6 +77,9 @@ export interface DeskAsk {
   readonly documents: readonly HomeDocument[];
   readonly tab?: string | undefined;
   readonly open?: string | undefined;
+  /** The side panel's part to open, and the run whose delivery to open in it: a job's notice links here. */
+  readonly part?: string | undefined;
+  readonly run?: string | undefined;
 }
 
 /** The Desk, or undefined on a first run: nothing waits, no agent works, and the reader has no document yet. */
@@ -89,7 +93,8 @@ export async function deskModel(ctx: AppContext, p: Principal, i: DeskAsk): Prom
   const row = asked ?? (i.open ? undefined : list[0]);
   const among = asked?.plain ? rowsOf(desk, 'mentioned') : list;
   const [stage, told, runs, jobRuns, acts] = await Promise.all([i.open && !asked ? Promise.resolve<StageAt>({ empty: true, gone: true }) : stageAt(ctx, p, desk, mine, among, row), personNotifications(ctx, p.userId, 20), floorRuns(ctx, p, { person: p.userId }), recentRuns(ctx, p, PANEL_DAYS, TIMELINE_SHOWN), openActs(ctx, p)]);
-  const [shipped, timeline] = await Promise.all([shippedLately(ctx, p), timelineOf(ctx, p, { runs: jobRuns, acts })]);
+  const delivered = await deliveriesOf(ctx, p, jobRuns);
+  const [shipped, timeline] = await Promise.all([shippedLately(ctx, p), timelineOf(ctx, p, { runs: jobRuns, acts, delivered })]);
   const floor = floorGroups(runs);
   ctx.log.debug('desk.render', { userId: p.userId, rows: desk.rows.length, tab, open: row?.id ?? null });
   return {
@@ -103,6 +108,8 @@ export async function deskModel(ctx: AppContext, p: Principal, i: DeskAsk): Prom
     floor: { working: floor.working, stopped: floor.stopped },
     shipped: shipped.map((x) => ({ ...x, at: x.at.toISOString() })),
     timeline: timeline.map((e) => ({ ...e, at: e.at.toISOString() })),
+    delivered: delivered.map((d) => ({ run: d.run, template: d.template, at: d.at.toISOString(), state: d.state, words: d.words, things: d.things, acts: d.acts.map((a) => ({ id: a.id, title: a.title, href: a.href, undo: a.undo })), fresh: d.fresh })),
+    ...(i.part === 'delivered' ? { side: { part: 'delivered' as const, ...(i.run ? { run: i.run } : {}) } } : {}),
     reader: p.userId,
   };
 }

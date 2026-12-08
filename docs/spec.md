@@ -961,17 +961,36 @@ export interface IndexTarget {
   /api/v1/me/prefs`, each name with its own shape, an unknown name or a
   value of the wrong shape refused. The first is `spaces.open`; the look
   stays on the account (`/api/v1/me/theme`).
-- The Desk's side panel has three parts, one shown at a time (VAN-3135):
+- The Desk's side panel has four parts, one shown at a time (VAN-3135,
+  VAN-5040):
   Shipped, the reader's own items that reached a shipped state (done, or
   a state entered only on proof) in the last two weeks, each with its
   title, its pictures, and a link to the live thing (the address of the
   newest deployment that carried its commits), with nothing to act on;
-  Working now, the Floor; and Timeline, what the reader and their agents
+  Working now, the Floor; Delivered, what their jobs made; and
+  Timeline, what the reader and their agents
   and jobs did in the last two weeks, newest first, filtered by who, what
   kind (moves, changes, runs, jobs), and which space. The timeline reads
   a person's events from a kept table (`actor_events`, VAN-3123), then
-  the log by position. It opens on Working now when an agent works, else
-  Shipped. On a phone a bar above the queue reaches each part in one tap.
+  the log by position. It opens on the part its address names
+  (`?part=delivered&run=<run>`), else Working now when an agent works,
+  else Delivered when a delivery is new, else Shipped. On a phone a bar
+  above the queue reaches each part in one tap.
+- A job run's delivery (VAN-5040) is read, never stored: one function
+  (`packages/hub/src/desk/delivery.ts`) folds the run's item events
+  (notes, measures, moves, files, items filed), the pages it made, its
+  moves and ticks, and its report into things one tap away and plain
+  words ("2 notes, a measure"). Delivered lists each run's delivery
+  newest first, grouped by day, each a fold; a kind with more than three
+  things folds again under its count. A delivery is new until its person
+  opens it (`delivery_looks`, `POST /api/v1/desk/deliveries/:run/look`)
+  or marks every run seen. Undo takes back the whole run as the person's
+  own act: `GET .../undo` says what it would take back, `POST` does it
+  (every change the run made on items, and each move that can go back;
+  notes and pages stay). The Timeline shows the run as one line that
+  opens its delivery and leaves out the run's own events and acts. The
+  run's one notice opens it, and the hub tells the person's open pages at
+  once. A run that made nothing is not listed and tells nobody.
 - A person says what is wrong with their own shipped work (VAN-3135),
   from its row in Shipped or from its page: one row for each problem,
   each a choice (it does not work, it is not what I asked for, it looks
@@ -986,11 +1005,11 @@ export interface IndexTarget {
   the work waits in the agents' queue. The send (`POST`, multipart, with
   an Idempotency-Key) writes through the item verbs. Shipped work needs
   no press to accept: a person with nothing to say sends nothing.
-- What jobs did for a person shows in that timeline (VAN-5022): each job
-  run (how it ended and what it made, its run's page one click away once
-  the run reached the hub, and Ask), the runs since they last looked
-  marked new with Mark seen, and each move a job made for them with Undo
-  and Dismiss. A job's run that makes a document,
+- What jobs did for a person shows in Delivered and the timeline
+  (VAN-5022, VAN-5040): each job run (how it ended, what it made, and
+  Ask), the runs since they last looked marked new with Mark seen, and
+  each move a job made for them with Undo and Dismiss, in its run's
+  delivery, or in the timeline when no delivery holds it. A job's run that makes a document,
   writes a journal day, or moves a document to another workspace leaves
   an act (`job_acts`, `packages/hub/src/desk/acts.ts`), found by the
   run's fire. A run that ticks lines of an item's Done when leaves one

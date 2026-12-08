@@ -11,6 +11,7 @@ import { classOf, kindById, stateOf, type KindDef } from '../tracking/kinds.ts';
 import type { EventData } from '../tracking/state.ts';
 import { eventWhat } from '../tracking/event-text.ts';
 import type { DeskRun, Act } from './acts.ts';
+import { deliveryHref, type Delivery } from './delivery.ts';
 import { actorRows } from '../models/actor-events.ts';
 import { parseCarrierTarget } from '../tracking/commit-target.ts';
 import { criteriaOf, evidenceText, pictureSrc } from '../tracking/criteria.ts';
@@ -163,8 +164,8 @@ export interface Entry {
   readonly href: string | null;
   /** A job's run keeps its Ask: the run to ask about. */
   readonly ask?: string;
-  /** A job's run: how it stands, what it made, how many moves, and its report (VAN-5022). */
-  readonly run?: { readonly state: string; readonly made: readonly { readonly title: string; readonly href: string }[]; readonly moved: number; readonly report: string | null };
+  /** A job's run: how it stands, and what it made in words; its line opens its delivery (VAN-5040). */
+  readonly run?: { readonly state: string; readonly made: string | null };
   /** A job's move or tick, with Undo when it can be undone (VAN-5022). */
   readonly act?: { readonly id: string; readonly undo: boolean };
   /** It came after the reader last looked. */
@@ -181,20 +182,20 @@ export function entryKind(type: string): EntryKind {
   return MOVES.has(type) ? 'move' : RUNS.has(type) ? 'run' : 'change';
 }
 
-type EventRow = { position: string; at: Date; type: string; data: EventData; agent_id: string | null; key: string; title: string; slug: string; name: string };
+type EventRow = { position: string; at: Date; type: string; data: EventData; agent_id: string | null; run: string | null; key: string; title: string; slug: string; name: string };
 
-/** What the reader and their agents did to items, newest first. */
-async function itemEntries(ctx: AppContext, p: Principal): Promise<Entry[]> {
+/** What the reader and their agents did to items, newest first, leaving out what a delivered run did: its delivery shows it. */
+async function itemEntries(ctx: AppContext, p: Principal, delivered: ReadonlySet<string>): Promise<Entry[]> {
   // A person's newest events come from the kept rows, then the log is read by position alone (VAN-3122).
   const rows = await ctx.dbRead.query<EventRow>(
-    `select e.position, e.at, e.type, e.data, e.agent_id, i.key, i.title, w.slug, w.name
+    `select e.position, e.at, e.type, e.data, e.agent_id, e.run, i.key, i.title, w.slug, w.name
        from (select a.position from ${actorRows('$1', '$2')} a where a.at > now() - make_interval(days => $3) and a.type <> all($4::text[]) order by a.at desc limit $5) mine
        join item_events e on e.position = mine.position join items i on i.id = e.item_id join workspaces w on w.id = i.workspace_id and w.disabled_at is null
       order by e.at desc`,
     [p.orgId, p.userId, PANEL_DAYS, QUIET, TIMELINE_SHOWN],
   );
   const labels = await agentLabels(ctx.dbRead, rows.map((r) => r.agent_id));
-  return rows.map((r) => ({
+  return rows.filter((r) => !r.run || !delivered.has(r.run)).map((r) => ({
     id: `e${r.position}`,
     at: r.at,
     kind: entryKind(r.type),
@@ -205,19 +206,19 @@ async function itemEntries(ctx: AppContext, p: Principal): Promise<Entry[]> {
   }));
 }
 
-/** A job's run as one entry, new when it ran after the reader last looked. */
-function runEntry(r: DeskRun): Entry {
+/** A job's run as one entry, new when it ran after the reader last looked; a run that made something opens its delivery. */
+function runEntry(r: DeskRun, d: Delivery | undefined): Entry {
   return {
     id: `r${r.run}`,
     at: r.at,
     kind: 'job',
     who: jobWho(r.template),
     space: null,
-    text: `${r.template} ran`,
-    href: r.open,
+    text: d ? `${r.template} made ${d.words}` : `${r.template} ran`,
+    href: d ? deliveryHref(r.run) : r.open,
     ask: r.run,
-    run: { state: r.state, made: r.made.map((m) => ({ title: m.title, href: m.href })), moved: r.moved, report: r.report },
-    ...(r.fresh ? { fresh: true as const } : {}),
+    run: { state: r.state, made: d ? d.words : null },
+    ...((d ? d.fresh : r.fresh) ? { fresh: true as const } : {}),
   };
 }
 
@@ -228,9 +229,11 @@ function actEntry(a: Act): Entry {
   return { id: `a${a.id}`, at: a.at, kind: 'job', who: jobWho(a.template), space: null, text: a.title, href: a.href, act: { id: a.id, undo: a.undo } };
 }
 
-/** The reader's timeline: item events, job runs, and the job acts still open, newest first, up to the panel's length. */
-export async function timelineOf(ctx: AppContext, p: Principal, jobs: { readonly runs: readonly DeskRun[]; readonly acts: readonly Act[] }): Promise<Entry[]> {
+/** The reader's timeline: item events, job runs, and the job acts still open that no delivery holds, newest first, up to the panel's length. */
+export async function timelineOf(ctx: AppContext, p: Principal, jobs: { readonly runs: readonly DeskRun[]; readonly acts: readonly Act[]; readonly delivered: readonly Delivery[] }): Promise<Entry[]> {
   if (p.viewAs) return [];
-  const all = [...(await itemEntries(ctx, p)), ...jobs.runs.map(runEntry), ...jobs.acts.map(actEntry)];
+  const delivered = new Map(jobs.delivered.map((d) => [d.run, d]));
+  const runs = new Set(delivered.keys());
+  const all = [...(await itemEntries(ctx, p, runs)), ...jobs.runs.map((r) => runEntry(r, delivered.get(r.run))), ...jobs.acts.filter((a) => !runs.has(a.run)).map(actEntry)];
   return all.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, TIMELINE_SHOWN);
 }

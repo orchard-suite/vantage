@@ -143,11 +143,23 @@ export interface EntryView {
   readonly href: string | null;
   /** A job's run keeps its Ask. */
   readonly ask?: string;
-  /** A job's run: how it stands, what it made, how many moves, and its report. */
-  readonly run?: { readonly state: string; readonly made: readonly { readonly title: string; readonly href: string }[]; readonly moved: number; readonly report: string | null };
+  /** A job's run: how it stands, and what it made in words, its line opening its delivery. */
+  readonly run?: { readonly state: string; readonly made: string | null };
   /** A job's move or tick, with Undo when it can be undone and Dismiss always. */
   readonly act?: { readonly id: string; readonly undo: boolean };
   readonly fresh?: true;
+}
+
+/** What a job's run made for the reader (VAN-5040): one tap to each thing, Undo for the whole run, and each move or tick it still holds open. */
+export interface DeliveryView {
+  readonly run: string;
+  readonly template: string;
+  readonly at: string;
+  readonly state: string;
+  readonly words: string;
+  readonly things: readonly { readonly kind: 'note' | 'measure' | 'move' | 'file' | 'filed' | 'page' | 'report'; readonly title: string; readonly href: string }[];
+  readonly acts: readonly { readonly id: string; readonly title: string; readonly href: string; readonly undo: boolean }[];
+  readonly fresh: boolean;
 }
 
 /** How a run's state reads to a person. */
@@ -175,6 +187,10 @@ export interface DeskModel {
   readonly floor: { readonly working: readonly FloorRun[]; readonly stopped: readonly FloorRun[] };
   readonly shipped: readonly ShippedView[];
   readonly timeline: readonly EntryView[];
+  /** What the reader's jobs made, newest first. */
+  readonly delivered: readonly DeliveryView[];
+  /** The side panel's part the address asked for, and the delivery to open in it. */
+  readonly side?: { readonly part: 'delivered'; readonly run?: string };
   /** The reader's user id: a question waits on them. */
   readonly reader: string;
 }
