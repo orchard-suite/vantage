@@ -13,6 +13,8 @@ import { eventWhat } from '../tracking/event-text.ts';
 import type { DeskRun, Act } from './acts.ts';
 import { actorRows } from '../models/actor-events.ts';
 import { parseCarrierTarget } from '../tracking/commit-target.ts';
+import { criteriaOf, evidenceText, pictureSrc } from '../tracking/criteria.ts';
+import { stateById } from '../tracking/store.ts';
 
 /** How far back the panel reads. */
 export const PANEL_DAYS = 14;
@@ -27,7 +29,15 @@ export interface Space {
   readonly name: string;
 }
 
-/** One item that shipped: its title, its pictures, and the live thing it names. */
+/** A line of a shipped item's Done when, with what proved it: a commit, a check, a note, or a picture (VAN-3135); null while it is open. */
+export interface ShippedLine {
+  readonly n: number;
+  readonly text: string;
+  readonly evidence: string | null;
+  readonly picture?: { readonly name: string; readonly src: string };
+}
+
+/** One item that shipped: its title, its pictures, each line with its evidence, and the live thing it names. */
 export interface Shipped {
   readonly key: string;
   readonly title: string;
@@ -36,6 +46,7 @@ export interface Shipped {
   readonly at: Date;
   readonly space: Space;
   readonly pictures: readonly { readonly name: string; readonly src: string }[];
+  readonly lines: readonly ShippedLine[];
   /** Where the shipped thing runs: the address of the newest deployment that carried its commits. */
   readonly live: string | null;
 }
@@ -81,7 +92,7 @@ export async function shippedLately(ctx: AppContext, p: Principal): Promise<Ship
     ctx.dbRead.query<{ item_id: string; id: string; name: string }>("select item_id, id, name from item_files where item_id = any($1::text[]) and content_type like 'image/%' order by created_at", [ids]),
     ctx.dbRead.query<{ item_id: string; target: string }>("select item_id, target from item_links where item_id = any($1::text[]) and rel = 'proof' and target like 'deployed:%' order by ord desc", [ids]),
   ]);
-  const live = await liveOf(ctx, p.orgId, carried);
+  const [live, lines] = await Promise.all([liveOf(ctx, p.orgId, carried), linesOf(ctx, kept)]);
   return kept.map((r) => ({
     key: r.key,
     title: r.title,
@@ -90,8 +101,25 @@ export async function shippedLately(ctx: AppContext, p: Principal): Promise<Ship
     at: r.at,
     space: { slug: r.slug, name: r.name },
     pictures: files.filter((f) => f.item_id === r.id).slice(0, PICTURES).map((f) => ({ name: f.name, src: `/api/v1/items/${encodeURIComponent(r.key)}/files/${encodeURIComponent(f.id)}` })),
+    lines: lines.get(r.id) ?? [],
     live: live.get(r.id) ?? null,
   }));
+}
+
+/** Each item's Done when, each line with the evidence that met it. */
+async function linesOf(ctx: AppContext, rows: readonly { readonly id: string; readonly key: string }[]): Promise<Map<string, ShippedLine[]>> {
+  const states = (await Promise.all(rows.map((r) => stateById(ctx.dbRead, r.id)))).filter((s) => !!s);
+  const bodies = new Map((await ctx.dbRead.query<{ id: string; text: string }>('select id, text from item_bodies where id = any($1::text[])', [states.flatMap((s) => (s.bodyId ? [s.bodyId] : []))])).map((b) => [b.id, b.text]));
+  return new Map(
+    states.map((s) => [
+      s.id,
+      criteriaOf(s.bodyId ? (bodies.get(s.bodyId) ?? '') : '', s.ticks).map((c) => {
+        const src = c.tick ? pictureSrc(s.key, c.tick.evidence) : undefined;
+        const e = c.tick?.evidence;
+        return { n: c.n, text: c.text, evidence: e ? evidenceText(e) : null, ...(src && e && 'name' in e ? { picture: { name: e.name, src } } : {}) };
+      }),
+    ]),
+  );
 }
 
 /** Each item's live address: the newest of its deployments whose catalog names one. */

@@ -9,7 +9,8 @@ import { Fragment, type ReactNode } from 'react';
 import type { ChangeCard, ItemView, StageView } from '../../../hub/src/web/desk-stage-model.ts';
 import { ASK } from '../../../hub/src/web/desk-stage-model.ts';
 import { SureMeter } from './conflict.tsx';
-import { evidenceText, type Criterion } from '../../../hub/src/tracking/criteria.ts';
+import { evidenceText, pictureSrc, type Criterion } from '../../../hub/src/tracking/criteria.ts';
+import { CritPicture } from './crit-picture.tsx';
 import { dayOf } from '../../../hub/src/day.ts';
 import { shortWhen } from '../../../hub/src/floor/words.ts';
 import { named } from '../lib/people.ts';
@@ -79,6 +80,7 @@ function CheckCard({ i }: { readonly i: ItemView }) {
                 </span>
                 <span className="crit-t">{c.text}</span>
                 <span className="crit-ev">{c.tick ? `${evidenceText(c.tick.evidence)}, ${dayOf(c.tick.at)}` : 'open'}</span>
+                {c.tick && 'picture' in c.tick.evidence ? <CritPicture src={pictureSrc(i.key, c.tick.evidence)} name={c.tick.evidence.name} /> : null}
               </li>
             ))}
           </ol>

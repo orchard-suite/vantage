@@ -2614,6 +2614,24 @@ views:
   The shipped work item's `approve` says it, and is the owner's or an
   author's.
 
+- Two moves never join the same two states; a move is named by where it
+  goes.
+- `binding: true` on a lifecycle binds the kinds built on it. One that
+  draws its own lifecycle may leave out a state marked `optional: true`,
+  rename a state's text, narrow `who`, and add states and moves. It keeps
+  every other state with its class, every move of the base with its
+  `approval`, `people`, `independent`, `proof`, and `step`, and every move into a
+  state the base enters only through a gate carries that gate. A move out
+  of a state only proof moves on is a proof move. Leaving out an optional
+  state draws a proof move from each state before it to each after it.
+  The save of a kind that drops a gate is refused, naming what it dropped.
+- A kind's first state is its inbox when it is not started and leads on
+  to another state not started. A move out of it, short of starting the
+  work, is the `triage` act a standing delegation may list. It draws as a flow: work reads from the first state, and done
+  states sit last.
+- Nothing runs because an item moved. A system that acts on a move reads
+  the change feed.
+
 #### The base for agentic work
 
 `agentic-work` (VAN-3071) is the lifecycle a program's work kind builds
@@ -2648,7 +2666,8 @@ its proof:
   check with a line open. Tick each line with its evidence as you meet
   it. For logic, your word is the evidence: the test you ran and what it
   said (`check`), or the commit (`commit`). For a change a person sees,
-  a picture of it. A line only a person can judge is marked `(person)`
+  a picture of it: mark that line `(picture)` (guide#pictures-as-proof).
+  A line only a person can judge is marked `(person)`
   and waits on them; it never holds back the ask.
 - At the default level the hub passes the check itself, with a note,
   once every line is ticked, every commit that names the item landed, and
@@ -2702,24 +2721,27 @@ the least friction to the most (VAN-3134, VAN-3135):
   that waited at the check: one whose every line was ticked passed on its
   proof, and one with a line short of evidence went back to `building`
   with a note naming those lines.
-- Two moves never join the same two states; a move is named by where it
-  goes.
-- `binding: true` on a lifecycle binds the kinds built on it. One that
-  draws its own lifecycle may leave out a state marked `optional: true`,
-  rename a state's text, narrow `who`, and add states and moves. It keeps
-  every other state with its class, every move of the base with its
-  `approval`, `people`, `independent`, `proof`, and `step`, and every move into a
-  state the base enters only through a gate carries that gate. A move out
-  of a state only proof moves on is a proof move. Leaving out an optional
-  state draws a proof move from each state before it to each after it.
-  The save of a kind that drops a gate is refused, naming what it dropped.
-- A kind's first state is its inbox when it is not started and leads on
-  to another state not started. A move out of it, short of starting the
-  work, is the `triage` act a standing delegation may list. It draws as a flow: work reads from the first state, and done
-  states sit last.
-- Nothing runs because an item moved. A system that acts on a move reads
-  the change feed.
 
+#### Pictures as proof
+
+A line about something a person sees is proved by a picture of it
+(VAN-3135). Mark it `(picture)` in the Done when:
+
+```markdown
+- (picture) The price board shows the cached price.
+```
+
+- Take the picture in your run, with no screen: run the app or the page
+  on test or demo data, and capture it headless, such as
+  `bunx playwright screenshot --viewport-size=1280,800 http://localhost:5173/board board.png`
+  (`bunx playwright install chromium` first, in a sandbox too).
+- Attach it and tick the line in one call, attach first:
+  `{"actions": [{"item": "SW-12", "attach": {"file": "/abs/path/board.png"}}, {"item": "SW-12", "tick": {"criterion": 2, "picture": "board.png"}}]}`.
+  The tick names the newest image of that name on the item, or its id.
+- A picture shows only test or demo data: never a real person's name,
+  address, account, or secret.
+- The item's page shows the picture beside its line, and the Desk's
+  shipped work lists each line with its evidence.
 ### Discarding an item
 
 An item made by mistake (a copy an import made twice, an item filed in
@@ -2916,7 +2938,8 @@ the item that replaced it.
   nested bullet is a detail of it. A criterion is met when someone ticks
   it with one piece of evidence: `{"item": "SW-12", "tick": {"criterion":
   2, "commit": "shop@4f2a9c1"}}`, or `check` (the check that showed it, a
-  name or a link), or `note` (how it was met). `criterion` is its place
+  name or a link), `note` (how it was met), or `picture` (a picture of it
+  attached to the item, by its file name). `criterion` is its place
   in the list or its words; `open: true` takes a tick back, with a note
   that says why. Over HTTP it is `POST /items/SW-12/ticks`. A tick names
   the line's words, so a reworded line is open again until it is ticked
@@ -2926,12 +2949,17 @@ the item that replaced it.
   its check. Tick each as you meet it. A pass with one still open (a
   check's pass, or a move into done that is not proof's) needs a note
   that says why, and the history keeps which were open. The item's page
-  and the Desk's check show each criterion with what met it; a person who
-  writes the workspace ticks or opens one on the page.
+  and the Desk's check show each criterion with what met it, a picture
+  beside its line, and the Desk's shipped work shows each line with its
+  evidence; a person who writes the workspace ticks or opens one on the
+  page.
 - A line says how it is met (VAN-3128). A line with no mark is met by a
   commit: the change itself shows it. A line that starts `(live)` is met
   by a check against a running system: run the check yourself and tick
-  it with `check`. A line that starts `(person)` is met only by a person:
+  it with `check`. A line that starts `(picture)` is met only by a
+  picture of it (VAN-3135): take the picture, attach it, and tick the
+  line with `picture` in the same call; any other evidence is refused,
+  and the check waits until it has one (guide#pictures-as-proof). A line that starts `(person)` is met only by a person:
   the owner, or the one it names (`(person: ada@example.com)`); an agent's
   tick of it is refused. Mark a line `(person)` only when no check can
   show it, such as a judgment or a sign-off; each one waits on a person's
@@ -4904,7 +4932,7 @@ its install's workspace alone. Run now runs it at once.
    and a `(person)` line only by its person: leave those open.
 4. Tick each line you can show, with that evidence and nothing else:
    `vantage_item {"actions":[{"item":"SW-12","tick":{"criterion":2,"check":"<the run or link that showed it>"}}]}`
-   (one of `commit`, `check`, or `note`). When every line is met and a
+   (one of `commit`, `check`, `note`, or `picture`). When every line is met and a
    release carries every commit, the hub finishes it; you never move it.
    Your ticks on an item are one act on its owner's Desk, which they
    undo in one click.

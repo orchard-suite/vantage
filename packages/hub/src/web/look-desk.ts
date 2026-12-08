@@ -200,6 +200,7 @@ export const DESK_CSS = `
 .dj-seen{align-self:flex-start}
 .df-parts{position:sticky;top:-18px;z-index:1;align-self:stretch;background:var(--sunken)}.df-parts>button{flex:1 1 0}
 .df-sum{display:flex;align-items:center;gap:8px;margin:0;color:var(--muted);font-size:var(--fs-s)}.df-sum .link{margin-left:auto}
+.dj-lines summary{cursor:pointer;color:var(--muted);font-size:var(--fs-s)}.dj-lines .crit-list{margin:6px 0 0}
 .dj-pics{display:flex;gap:6px;flex-wrap:wrap}.dj-pics img{display:block;width:72px;height:54px;object-fit:cover;border:1px solid var(--line);border-radius:var(--r-s)}
 .dj-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.dj-filters .field{min-width:0}
 .dj-act.fresh{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent-soft)}

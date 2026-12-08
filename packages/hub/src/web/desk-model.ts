@@ -127,6 +127,8 @@ export interface ShippedView {
   readonly at: string;
   readonly space: { readonly slug: string; readonly name: string };
   readonly pictures: readonly { readonly name: string; readonly src: string }[];
+  /** Each line of its Done when with what proved it, null while open. */
+  readonly lines: readonly { readonly n: number; readonly text: string; readonly evidence: string | null; readonly picture?: { readonly name: string; readonly src: string } }[];
   readonly live: string | null;
 }
 

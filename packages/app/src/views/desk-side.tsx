@@ -16,6 +16,7 @@ import { RAIL } from '../frame/rail.tsx';
 import { Ago } from './desk-marks.tsx';
 import { AskButton } from './desk-stage-ends.tsx';
 import { FloorCard } from './floor-card.tsx';
+import { CritPicture } from './crit-picture.tsx';
 import { FeedbackOpener } from './feedback-form.tsx';
 
 export type SidePart = 'shipped' | 'working' | 'timeline';
@@ -72,6 +73,20 @@ function ShippedRow({ s }: { readonly s: ShippedView }) {
             </a>
           ))}
         </span>
+      ) : null}
+      {s.lines.length ? (
+        <details className="dj-lines">
+          <summary>{`Done when · ${s.lines.filter((l) => l.evidence).length} of ${s.lines.length} met`}</summary>
+          <ol className="crit-list">
+            {s.lines.map((l) => (
+              <li key={l.n} className={`crit${l.evidence ? ' met' : ''}`}>
+                <span className="crit-t">{l.text}</span>
+                <span className="crit-ev">{l.evidence ?? 'open'}</span>
+                {l.picture ? <CritPicture src={l.picture.src} name={l.picture.name} /> : null}
+              </li>
+            ))}
+          </ol>
+        </details>
       ) : null}
       {s.live ? (
         <a className="link" href={s.live} target="_blank" rel="noreferrer">

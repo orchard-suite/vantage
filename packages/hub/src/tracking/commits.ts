@@ -188,7 +188,7 @@ async function tickLines(tx: Db, s: ItemState, c: CommitProof, named: (x: ItemSt
     }
     const how = lineHow(line.text).how;
     if (how !== 'code') {
-      warnings.push(`commit ${short} says it meets ${s.key}#${n}, a ${how} line: ${how === 'live' ? 'a check against a running system meets it' : 'only a person ticks it'}`);
+      warnings.push(`commit ${short} says it meets ${s.key}#${n}, a ${how} line: ${how === 'live' ? 'a check against a running system meets it' : how === 'picture' ? 'a picture of it attached to the item meets it' : 'only a person ticks it'}`);
       continue;
     }
     if (line.tick && 'commit' in line.tick.evidence) continue;

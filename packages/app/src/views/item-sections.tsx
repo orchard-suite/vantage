@@ -10,6 +10,7 @@ import { useRef, type FormEvent } from 'react';
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
 import type { InsightActs } from '../../../hub/src/web/insight-view.ts';
 import { EVIDENCE_MAX } from '../../../hub/src/tracking/criteria.ts';
+import { CritPicture } from './crit-picture.tsx';
 import { whenText } from '../../../hub/src/day.ts';
 import { useWrite } from '../lib/write.ts';
 import { navigate } from '../lib/router.ts';
@@ -220,8 +221,9 @@ function Tick({ api, n }: { readonly api: string; readonly n: number }) {
           <option value="commit">Commit</option>
           <option value="check">Check</option>
           <option value="note">Note</option>
+          <option value="picture">Picture</option>
         </select>
-        <input className="field" name="value" required maxLength={EVIDENCE_MAX} placeholder="The SHA, the check, or how" aria-label="The evidence" />
+        <input className="field" name="value" required maxLength={EVIDENCE_MAX} placeholder="The SHA, the check, how, or a picture's file name" aria-label="The evidence" />
         <button className="btn sm" type="submit" disabled={w.busy}>
           Met
         </button>
@@ -246,6 +248,7 @@ export function Criteria({ api, c, author }: { readonly api: string; readonly c:
             </span>
             <span className="crit-t">{x.text}</span>
             <span className="crit-ev">{x.met ?? 'open'}</span>
+            {x.picture ? <CritPicture src={x.picture.src} name={x.picture.name} /> : null}
             {author ? x.met ? <ActButton url={`${api}/ticks`} body={{ criterion: x.n, open: true }} label="Open again" title="It is not met after all" /> : <Tick api={api} n={x.n} /> : null}
           </li>
         ))}
