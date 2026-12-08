@@ -9,6 +9,8 @@
 import { lastFailure, openTurn, type Conversation, type Entry, type EntryOf } from '../state/conversation.ts';
 import { deriveActiveWork, isWorkSource, LIVE_ACTIVITY_ROW_ID, workGroupRows, type WorkSource, type WorkTimelineRow } from './work-rows.ts';
 import type { PendingSend } from '../thread/chat-view.logic.ts';
+import type { ShownFile } from '../composer/attachment-strip.tsx';
+import { ATTACHMENT_IMAGE_TYPES, attachmentPath, type SproutAttachment } from '../../../../hub/src/sprout/contract.ts';
 import { compactionLine, type CompactionLine } from './compaction.ts';
 import { movedLabel } from './moved.ts';
 import { deriveTurnFolds, groupEntriesByTurn, terminalReplyIndex, type TurnFold } from './turn-folds.ts';
@@ -25,6 +27,8 @@ export type TimelineRow =
       /** When it was sent; a message on its way has no time yet. */
       readonly at: string | null;
       readonly delivery: Delivery;
+      /** The files sent with it. */
+      readonly files?: readonly ShownFile[];
       /** The person's own message sits right before or after: the two read as one group. */
       readonly groupedWithPrevious: boolean;
       readonly groupedWithNext: boolean;
@@ -72,6 +76,8 @@ export { LIVE_ACTIVITY_ROW_ID };
 
 export interface TimelineRowsInput {
   readonly conversation: Conversation | undefined;
+  /** Where the conversation's files are read from; none for the new chat. */
+  readonly conversationId?: string | null;
   /** Sends the hub has not shown yet. */
   readonly pending?: readonly PendingSend[];
   /** The folded turns the reader opened. */
@@ -82,9 +88,23 @@ export interface TimelineRowsInput {
 
 const isOwnUserMessage = (row: TimelineRow | undefined): row is UserMessageRow => row?.kind === 'message' && row.role === 'user';
 
-const userRow = (id: string, text: string, at: string | null, delivery: Delivery): UserMessageRow => ({ kind: 'message', role: 'user', id, text, at, delivery, groupedWithPrevious: false, groupedWithNext: false });
+const userRow = (id: string, text: string, at: string | null, delivery: Delivery, files?: readonly ShownFile[]): UserMessageRow => ({ kind: 'message', role: 'user', id, text, at, delivery, ...(files?.length ? { files } : {}), groupedWithPrevious: false, groupedWithNext: false });
 
-export function deriveTimelineRows({ conversation, pending = [], expandedTurns, expandedWorkGroups }: TimelineRowsInput): TimelineRow[] {
+// One list of shown files per message's files, so a row that did not change keeps the same list.
+const shownOf = new WeakMap<readonly SproutAttachment[], readonly ShownFile[]>();
+
+/** A sent message's files, read from the hub. */
+function sentFiles(conversationId: string | null | undefined, attachments: readonly SproutAttachment[] | undefined): readonly ShownFile[] | undefined {
+  if (!attachments?.length || !conversationId) return undefined;
+  let shown = shownOf.get(attachments);
+  if (!shown) {
+    shown = attachments.map((a) => ({ id: a.id, name: a.name, size: a.size, kind: ATTACHMENT_IMAGE_TYPES.includes(a.mimeType) ? 'image' : 'file', src: attachmentPath(conversationId, a.id) }));
+    shownOf.set(attachments, shown);
+  }
+  return shown;
+}
+
+export function deriveTimelineRows({ conversation, conversationId, pending = [], expandedTurns, expandedWorkGroups }: TimelineRowsInput): TimelineRow[] {
   const rows: TimelineRow[] = [];
   if (conversation) {
     const { entries } = conversation;
@@ -106,7 +126,7 @@ export function deriveTimelineRows({ conversation, pending = [], expandedTurns, 
     const rowOf = (entry: Exclude<Entry, WorkSource>): TimelineRow | null => {
       switch (entry.kind) {
         case 'message':
-          return entry.resumes ? { kind: 'resumed', id: entry.id, at: entry.at } : userRow(entry.id, entry.text, entry.at, 'sent');
+          return entry.resumes ? { kind: 'resumed', id: entry.id, at: entry.at } : userRow(entry.id, entry.text, entry.at, 'sent', sentFiles(conversationId, entry.attachments));
         case 'text': {
           const ended = turns.get(entry.turn)?.ended;
           // A reply that ended with nothing in it says nothing.
@@ -168,7 +188,7 @@ export function deriveTimelineRows({ conversation, pending = [], expandedTurns, 
     const failure = lastFailure(conversation);
     if (failure !== undefined) rows.push({ kind: 'failure', id: `failure:${conversation.turns[conversation.turns.length - 1]?.id ?? ''}`, text: failure });
   }
-  for (const send of pending) rows.push(userRow(send.key, send.text, null, 'sending'));
+  for (const send of pending) rows.push(userRow(send.key, send.text, null, 'sending', send.files));
 
   return rows.map((row, index) => {
     if (!isOwnUserMessage(row)) return row;

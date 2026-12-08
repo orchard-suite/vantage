@@ -1732,6 +1732,18 @@ export interface IndexTarget {
   box with a notice; Stop shows it is stopping, and ten seconds on offers
   Force stop; a toggle starts a conversation, or moves one, into plan
   mode; and on a hub with no model a bar where the box would be says so.
+  Files go with a message: pasted, dropped on the box, or picked with
+  its attach button, up to 10. Sprout reads pictures (PNG, JPEG, GIF,
+  WebP, up to 5 MB), PDFs (up to 20 MB), and text (up to 1 MB); the box
+  names each other file it leaves out. A paste of words too long for the
+  message comes in as a text file. The files show above the words, in
+  the box and in the sent message; a send uploads each to the
+  conversation first (`POST /api/sprout/<id>/attachments`, kept in the
+  blob store by its bytes' hash, refused when it is not what its type
+  says), and a message may then be files alone. The turn hands each to
+  the model as a picture or a document, before the words, and the files
+  go when their conversation does. A file waits in the box only while
+  the page is open.
   The messages that wait sit at the conversation's end, each in full and
   dashed, with Send now, Edit, and Remove; Command or Control with Shift
   and Enter sends the first now, as does Command or Control and Enter

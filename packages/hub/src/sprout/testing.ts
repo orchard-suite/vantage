@@ -99,12 +99,14 @@ class Channel<T> implements AsyncIterable<T> {
   }
 }
 
-const textOf = (m: SDKUserMessage): string => (typeof m.message.content === 'string' ? m.message.content : '');
+const textOf = (m: SDKUserMessage): string => (typeof m.message.content === 'string' ? m.message.content : m.message.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n'));
 
 /** Claude Code playing a script: each message the run sends takes the next step. */
 export class FakeClaude {
   readonly starts: SessionOptions[] = [];
   readonly received: string[] = [];
+  /** Each message whole, files and all. */
+  readonly messages: SDKUserMessage[] = [];
   readonly models: (string | undefined)[] = [];
   readonly modes: string[] = [];
   readonly efforts: (string | null)[] = [];
@@ -136,6 +138,7 @@ export class FakeClaude {
     void (async () => {
       for await (const m of input) {
         this.received.push(textOf(m));
+        this.messages.push(m);
         out.push(init(o.model ?? TEST_MODEL));
         const step = this.steps.shift() ?? this.play?.(textOf(m));
         if (!step) break;

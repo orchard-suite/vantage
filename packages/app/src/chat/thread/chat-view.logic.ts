@@ -4,6 +4,7 @@
  * which sends the conversation does not show yet, and whether the reader is
  * at the end of the conversation.
  */
+import type { ShownFile } from '../composer/attachment-strip.tsx';
 import type { Conversation } from '../state/conversation.ts';
 
 /**
@@ -28,6 +29,8 @@ export interface PendingSend {
   readonly id?: string;
   /** Sent while Sprout answered: it joins the queue, and the queue shows it. */
   readonly queued?: boolean;
+  /** The files sent with it, shown from this page until the hub has them. */
+  readonly files?: readonly ShownFile[];
 }
 
 /** The ids of every message a conversation holds: those sent and those that wait. */

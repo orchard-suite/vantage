@@ -1,0 +1,110 @@
+/**
+ * The files a person sends Sprout with a message. Each is kept in the blob
+ * store under its conversation, named by its bytes' hash and an extension
+ * that says how it is served and read, and goes when its conversation goes.
+ * A turn hands each to Claude Code as the model reads it: a picture, a PDF,
+ * or a text document. Sprout has no disk of its own to read a file from.
+ */
+import { createHash } from 'node:crypto';
+import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { BlobStore } from '../blob/blob.ts';
+import { HttpError } from '../http.ts';
+import { ATTACHMENT_MAX_BYTES, attachmentKind, attachmentType, type AttachmentKind, type SproutAttachment } from './contract.ts';
+
+/** How each extension is served and read; an id's extension is one of these. */
+const SERVED: Readonly<Record<string, { readonly type: string; readonly kind: AttachmentKind }>> = {
+  png: { type: 'image/png', kind: 'image' },
+  jpg: { type: 'image/jpeg', kind: 'image' },
+  gif: { type: 'image/gif', kind: 'image' },
+  webp: { type: 'image/webp', kind: 'image' },
+  pdf: { type: 'application/pdf', kind: 'pdf' },
+  txt: { type: 'text/plain; charset=utf-8', kind: 'text' },
+};
+const EXTENSION: Readonly<Record<string, string>> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'application/pdf': 'pdf' };
+
+/** The first bytes each kind of picture and a PDF must start with, so a file is what its type says. */
+const MAGIC: Readonly<Record<string, readonly (readonly number[])[]>> = {
+  png: [[0x89, 0x50, 0x4e, 0x47]],
+  jpg: [[0xff, 0xd8, 0xff]],
+  gif: [[0x47, 0x49, 0x46, 0x38]],
+  webp: [[0x52, 0x49, 0x46, 0x46]],
+  pdf: [[0x25, 0x50, 0x44, 0x46]],
+};
+
+/** One block of what a person says to Claude Code. */
+export type ContentBlockParam = Exclude<SDKUserMessage['message']['content'], string>[number];
+
+const ID = /^[0-9a-f]{64}\.(png|jpg|gif|webp|pdf|txt)$/;
+const prefix = (conversationId: string): string => `sprout/${conversationId}/`;
+const keyOf = (conversationId: string, id: string): string => `${prefix(conversationId)}${id}`;
+
+/** How an id is served: its type and kind, or nothing for an id the hub never gave. */
+export function servedAs(id: string): { readonly type: string; readonly kind: AttachmentKind } | undefined {
+  return ID.test(id) ? SERVED[id.slice(id.lastIndexOf('.') + 1)] : undefined;
+}
+
+/** Keeps one file a person sends: refused with a reason when the model cannot read it, it is too large, or it is not what its type says. */
+export async function keepAttachment(blob: BlobStore, conversationId: string, name: string, type: string, bytes: Uint8Array): Promise<SproutAttachment> {
+  const kind = attachmentKind(name, type);
+  if (!kind) throw new HttpError(415, `Sprout reads pictures (PNG, JPEG, GIF, WebP), PDFs, and text files; ${name} is none of these`);
+  if (bytes.length === 0) throw new HttpError(400, `${name} is empty`);
+  if (bytes.length > ATTACHMENT_MAX_BYTES[kind]) throw new HttpError(413, `${name} is larger than ${ATTACHMENT_MAX_BYTES[kind] / 1024 / 1024} MB`);
+  const mimeType = kind === 'text' ? 'text/plain' : attachmentType(name, type);
+  const ext = EXTENSION[mimeType] ?? 'txt';
+  if (kind === 'text' && !isUtf8(bytes)) throw new HttpError(415, `${name} is not text`);
+  if (MAGIC[ext] && !MAGIC[ext].some((m) => m.every((b, i) => bytes[i] === b))) throw new HttpError(415, `${name} is not the ${kind === 'pdf' ? 'PDF' : 'picture'} its type says`);
+  const hash = createHash('sha256').update(bytes).digest('hex');
+  const id = `${hash}.${ext}`;
+  // The same bytes keep one copy; a file already there is not written again.
+  if ((await blob.size(keyOf(conversationId, id))) === undefined) await blob.put(keyOf(conversationId, id), bytes, SERVED[ext]!.type);
+  return { id, name: name.slice(0, 200) || 'file', mimeType, size: bytes.length };
+}
+
+/** A file of the conversation, with how it is served; nothing for an id it does not hold. */
+export async function readAttachment(blob: BlobStore, conversationId: string, id: string): Promise<{ readonly bytes: Uint8Array; readonly type: string; readonly kind: AttachmentKind } | undefined> {
+  const served = servedAs(id);
+  if (!served) return undefined;
+  const bytes = await blob.get(keyOf(conversationId, id));
+  return bytes ? { bytes, ...served } : undefined;
+}
+
+/** Whether the conversation holds every file a message names; a send naming one it does not is refused. */
+export async function holdsAttachments(blob: BlobStore, conversationId: string, attachments: readonly SproutAttachment[]): Promise<boolean> {
+  const sizes = await Promise.all(attachments.map((a) => (servedAs(a.id) ? blob.size(keyOf(conversationId, a.id)) : undefined)));
+  return sizes.every((s, i) => s !== undefined && s === attachments[i]!.size);
+}
+
+/** The blocks a turn hands the model before the person's words: each file as the model reads it. A file gone from the store is said to be gone. */
+export async function attachmentBlocks(blob: BlobStore, conversationId: string, attachments: readonly SproutAttachment[]): Promise<ContentBlockParam[]> {
+  const blocks: ContentBlockParam[] = [];
+  for (const a of attachments) {
+    const file = await readAttachment(blob, conversationId, a.id);
+    if (!file) blocks.push({ type: 'text', text: `(The file ${a.name} is no longer kept.)` });
+    else if (file.kind === 'image') blocks.push({ type: 'image', source: { type: 'base64', media_type: imageType(a.id), data: Buffer.from(file.bytes).toString('base64') } });
+    else if (file.kind === 'pdf') blocks.push({ type: 'document', title: a.name, source: { type: 'base64', media_type: 'application/pdf', data: Buffer.from(file.bytes).toString('base64') } });
+    else blocks.push({ type: 'document', title: a.name, source: { type: 'text', media_type: 'text/plain', data: new TextDecoder().decode(file.bytes) } });
+  }
+  return blocks;
+}
+
+/** Deletes the files of conversations that are gone. */
+export async function forgetAttachments(blob: BlobStore, conversationIds: readonly string[]): Promise<void> {
+  for (const id of conversationIds) {
+    const keys = await blob.list(prefix(id));
+    await Promise.all(keys.map((k) => blob.delete(k)));
+  }
+}
+
+function imageType(id: string): 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp' {
+  const ext = id.slice(id.lastIndexOf('.') + 1);
+  return ext === 'jpg' ? 'image/jpeg' : ext === 'gif' ? 'image/gif' : ext === 'webp' ? 'image/webp' : 'image/png';
+}
+
+function isUtf8(bytes: Uint8Array): boolean {
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return !bytes.includes(0);
+  } catch {
+    return false;
+  }
+}

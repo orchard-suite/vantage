@@ -34,4 +34,11 @@ export const CASE_SKIPS: readonly CaseSkip[] = [
   { feature: 'timeline.compaction', file: 'threadFeed.test.ts', cases: 'live, idle, and skipped compaction (6 cases)', why: `${NOT_SENT}: compaction is one event when it is done` },
   { feature: 'timeline.work', file: 'itemDetail.test.ts', cases: 'detail the server omits and fetches later (about 9 cases, 5 of them the copy coordinator)', why: `${NOT_SENT}: every event carries its whole detail` },
   { feature: 'timeline.messages', file: 'MessagesTimeline.logic.test.ts', cases: 'incremental projection parity (4 cases)', why: 'Sprout rebuilds the rows from the events each time, so there is no second path to hold equal' },
+  { feature: 'composer.attachments', file: 'composerAttachmentFiles.test.ts', cases: 'SVG, DNG, and TIFF kept on the file path', why: 'The hub keeps only what the model reads; such a picture is refused by name, never sent as a file' },
+  { feature: 'composer.attachments', file: 'composerAttachmentInsertion.test.ts', cases: 'all cases', why: 'Sprout writes no reference to a file into the words: the files go beside them' },
+  { feature: 'composer.attachments', file: 'composerAttachmentReferences.test.ts', cases: 'all cases', why: 'Sprout writes no reference to a file into the words: the files go beside them' },
+  { feature: 'composer.attachments', file: 'preparingComposerImages.test.ts', cases: 'all cases', why: 'Sprout sends a picture as it is, up to the model limit; nothing is compressed in the browser' },
+  { feature: 'composer.attachments', file: 'preparingComposerImages.browser.test.tsx', cases: 'all cases', why: 'Sprout sends a picture as it is, up to the model limit; nothing is compressed in the browser' },
+  { feature: 'composer.attachments', file: 'useComposerAttachmentIntake.browser.test.tsx', cases: 'compression of a repeated paste, and the local path fallback', why: 'Nothing is compressed in the browser, and Sprout has no disk to name a local path on; a repeat is dropped and a large file refused by name' },
+  { feature: 'composer.attachments', file: 'questionAttachments.test.ts', cases: 'all cases', why: "An answer to Sprout's question is words: AskUserQuestion takes no files" },
 ];

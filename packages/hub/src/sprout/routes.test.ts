@@ -299,6 +299,40 @@ describe("Sprout's routes", () => {
     await h.t.ctx.db.close();
   });
 
+  test('a file is kept under its conversation for its owner alone, a message names it with or without words, and it goes with the conversation', async () => {
+    const h = await hub();
+    const c = await h.open(ANA);
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+    const upload = async (as: Record<string, string>, id: string, file: File) => {
+      const form = new FormData();
+      form.set('file', file);
+      const res = await h.app.request(`${SPROUT_API}/${id}/attachments`, { method: 'POST', headers: { ...as, origin: h.origin }, body: form });
+      return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+    };
+    const kept = await upload(ANA, c.id, new File([png], 'shop.png', { type: 'image/png' }));
+    expect(kept.status).toBe(201);
+    expect(kept.body).toMatchObject({ name: 'shop.png', mimeType: 'image/png', size: png.length });
+    // Another person, a file the model cannot read, and bytes that are not what their type says are refused.
+    expect((await upload(BEN, c.id, new File([png], 'shop.png', { type: 'image/png' }))).status).toBe(404);
+    expect((await upload(ANA, c.id, new File(['x'], 'shop.zip', { type: 'application/zip' }))).status).toBe(415);
+    expect((await upload(ANA, c.id, new File(['<html>'], 'shop.png', { type: 'image/png' }))).status).toBe(415);
+    const url = `${SPROUT_API}/${c.id}/attachments/${kept.body['id']}`;
+    const read = await h.app.request(url, { headers: { ...ANA, origin: h.origin } });
+    expect([read.status, read.headers.get('content-type'), read.headers.get('x-content-type-options')]).toEqual([200, 'image/png', 'nosniff']);
+    expect(new Uint8Array(await read.arrayBuffer())).toEqual(png);
+    expect((await h.app.request(url, { headers: { ...BEN, origin: h.origin } })).status).toBe(404);
+    const path = `${SPROUT_API}/${c.id}/send`;
+    expect((await h.call(ANA, path, 'POST', { type: 'send', text: '', attachments: [kept.body] })).status).toBe(202);
+    // A file the conversation does not hold is refused, and so is a message with neither words nor a file.
+    expect((await h.call(ANA, path, 'POST', { type: 'send', text: 'and this', attachments: [{ ...kept.body, id: `${'0'.repeat(64)}.png` }] })).status).toBe(409);
+    expect((await h.call(ANA, path, 'POST', { type: 'send', text: '', attachments: [] })).status).toBe(400);
+    const [queued] = (await h.call(ANA, `${SPROUT_API}/${c.id}/history`)).body['events'] as ConversationEvent[];
+    expect(queued).toMatchObject({ kind: 'queued', text: '', attachments: [kept.body] });
+    expect((await h.call(ANA, `${SPROUT_API}/${c.id}`, 'DELETE')).status).toBe(200);
+    expect(await h.t.ctx.blob.list(`sprout/${c.id}/`)).toEqual([]);
+    await h.t.ctx.db.close();
+  });
+
   test('a person renames and deletes their own: one stops its turn first, and all goes at once', async () => {
     const h = await hub();
     const [one, two] = [await h.open(ANA), await h.open(ANA)];

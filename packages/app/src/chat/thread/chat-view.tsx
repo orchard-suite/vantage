@@ -12,7 +12,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { Answer, ConversationMode, ConversationSummary, Effort, Send, SproutModels } from '../../../../hub/src/sprout/contract.ts';
+import type { Answer, ConversationMode, ConversationSummary, Effort, Send, SproutAttachment, SproutModels } from '../../../../hub/src/sprout/contract.ts';
 import { providerStatusBannerKey, providerStatusItem, useProviderStatusBannerDismissed } from '../model/provider-status.tsx';
 import { readModels, useSproutModels, type ReadModels } from '../model/use-models.ts';
 import { layoutMotion } from '../lib/layout-motion.ts';
@@ -20,7 +20,8 @@ import { observeResize } from '../lib/observe-resize.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { ThreadActivityAnnouncer } from '../announce/thread-activity-announcer.tsx';
 import { threadActivitySnapshot } from '../announce/thread-activity-announcement.ts';
-import { deleteConversation, renameConversation, saveSecret, sendOn, startConversation } from '../state/api.ts';
+import { attachFile, deleteConversation, renameConversation, saveSecret, sendOn, startConversation } from '../state/api.ts';
+import { draftFiles, releaseDraftFiles, shownDraftFiles, type AttachmentStore, type DraftFile } from '../composer/attachment-store.ts';
 import { canResume, openAsk, type Queued } from '../state/conversation.ts';
 import { conversations, useConversation, type Conversations } from '../state/store.ts';
 import { MessagesTimeline, type MessagesTimelineHandle } from '../timeline/messages-timeline.tsx';
@@ -55,13 +56,15 @@ export interface ChatApi {
   /** Starts a conversation, with the model the new chat picked, if it picked one. */
   start(model?: string): Promise<ConversationSummary>;
   send(id: string, what: Send): Promise<{ readonly id?: string }>;
+  /** Keeps a file on the conversation, for a message to name. */
+  attach(id: string, file: File): Promise<SproutAttachment>;
   /** Saves the secret Sprout waits on into the hub's sealed store. */
   secret(id: string, ask: string, value: string): Promise<unknown>;
   rename(id: string, title: string): Promise<unknown>;
   remove(id: string): Promise<unknown>;
 }
 
-const hubApi: ChatApi = { start: startConversation, send: sendOn, secret: saveSecret, rename: renameConversation, remove: deleteConversation };
+const hubApi: ChatApi = { start: startConversation, send: sendOn, attach: attachFile, secret: saveSecret, rename: renameConversation, remove: deleteConversation };
 
 export interface ChatViewProps {
   /** The conversation shown; none is the new chat. */
@@ -78,6 +81,8 @@ export interface ChatViewProps {
   readonly from?: Conversations;
   /** Where the words not sent yet are kept. */
   readonly drafts?: DraftStore;
+  /** Where the files not sent yet are kept. */
+  readonly files?: AttachmentStore;
   /** The queued message each conversation has open in the box. */
   readonly queuedEdits?: QueuedEdits;
   /** The conversations whose next message starts a fresh session. */
@@ -108,7 +113,7 @@ function useSameSends(next: readonly PendingSend[]): readonly PendingSend[] {
 
 const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');
 
-export function ChatView({ conversationId, summary, configured, onOpen, onNew, api = hubApi, from = conversations, drafts = composerDrafts, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels }: ChatViewProps) {
+export function ChatView({ conversationId, summary, configured, onOpen, onNew, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels }: ChatViewProps) {
   // A conversation this view started is shown at once, before the host has moved to it.
   const [promoted, setPromoted] = useState<ConversationSummary | null>(null);
   if (promoted !== null && conversationId !== null) setPromoted(null);
@@ -135,6 +140,9 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   const [motion] = useState(layoutMotion);
   const [phone] = useState(() => (typeof window === 'undefined' ? false : (window.matchMedia?.('(max-width: 639px)').matches ?? false)));
   const sends = useRef(0);
+  // The previews of files sent from this page, which their messages show until the hub's copies take over.
+  const sent = useRef<DraftFile[]>([]);
+  useEffect(() => () => releaseDraftFiles(sent.current), []);
   const timeline = useRef<MessagesTimelineHandle>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const box = useRef<ChatComposerHandle>(null);
@@ -222,7 +230,10 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
   });
 
   const send = useStableCallback((said: string, now: boolean): boolean => {
-    if (!said || !configured) return false;
+    if (!configured) return false;
+    // Files go only with a new message, never as an answer or over a queued one.
+    const withFiles = planAsk === undefined && queued.editingId === null && files.files(key).length > 0;
+    if (!said && !withFiles) return false;
     // Words sent while a plan waits for a yes go back as the change asked for.
     if (planAsk !== undefined && queued.editingId === null) {
       void answer(planAsk, { allow: false, note: said });
@@ -243,13 +254,14 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
     // Read once: an arm made while this send is on its way belongs to the next message.
     const arm = freshAvailable ? freshArms.read(key) : undefined;
     const sendKey = `send-${++sends.current}`;
+    const sending = files.take(key);
     const from0 = shown;
     const wasNew = isNewChatState;
     captureComposerRect();
     // The box docks and the words show at once; the hub's answer follows.
     void runMobileComposerTransition(
       () => {
-        setPending((all) => [...all, { key: sendKey, text: said, conversation: from0, known: messageIds(conversation), ...(isWorking && !now ? { queued: true } : {}) }]);
+        setPending((all) => [...all, { key: sendKey, text: said, conversation: from0, known: messageIds(conversation), ...(isWorking && !now ? { queued: true } : {}), ...(sending.length ? { files: shownDraftFiles(sending) } : {}) }]);
         drafts.clear(key);
         if (wasNew) setDockedFor(key);
       },
@@ -283,15 +295,19 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
           }
           setNewModel('');
         }
-        const answer = await api.send(on, { type: 'send', text: said, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(now ? { now: true } : {}), ...(arm !== undefined ? { fresh: true } : {}) });
+        // Each file goes up first, and the message names what the hub kept.
+        const attachments = await Promise.all(sending.map((f) => api.attach(on!, f.file)));
+        const answer = await api.send(on, { type: 'send', text: said, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(now ? { now: true } : {}), ...(arm !== undefined ? { fresh: true } : {}), ...(attachments.length ? { attachments } : {}) });
+        sent.current.push(...sending);
         if (arm !== undefined) freshArms.disarm(on, arm);
         if (answer.id !== undefined) setPending((all) => all.map((p) => (p.key === sendKey ? { ...p, id: answer.id! } : p)));
       } catch (error) {
         const at = on ?? NEW;
         setPending((all) => all.filter((p) => p.key !== sendKey));
         setDockedFor((d) => (d === at ? null : d));
-        // The words go back in the box, unless the person has typed others since.
+        // The words go back in the box, unless the person has typed others since; the files go back beside them.
         if (!drafts.read(at).prompt) drafts.setPrompt(at, said);
+        files.restore(at, sending);
         toastManager.add({ type: 'error', title: 'The message was not sent', description: words(error) });
       }
     })();
@@ -449,6 +465,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, a
                       onForceStop={forceStop}
                       pageKeys={pageKeys}
                       drafts={drafts}
+                      files={files}
                       editingQueued={queued.editingId !== null}
                       onMoveQueuedToStash={queued.drop}
                       onSteerQueued={(repeat) => queueControl.current?.steerNext(repeat) ?? false}

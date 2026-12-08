@@ -16,7 +16,9 @@ import { body } from '../api/common.ts';
 import { createRateLimiter } from '../ratelimit.ts';
 import { setOrgSetting } from '../org-settings.ts';
 import { DEFAULT_RETENTION_DAYS, RETENTION_KEY, retentionDays } from './retention.ts';
-import { EFFORTS, MESSAGE_MAX_CHARS, trimMessageText, SPROUT_API, SPROUT_MODELS_API, SPROUT_PAGE, STREAM_EVENT, type ConversationEvent, type ConversationSummary, type Effort, type PageRef, type Send, type SproutModels } from './contract.ts';
+import { ATTACHMENT_MAX_BYTES, ATTACHMENTS_PER_MESSAGE, EFFORTS, MESSAGE_MAX_CHARS, trimMessageText, SPROUT_API, SPROUT_MODELS_API, SPROUT_PAGE, STREAM_EVENT, type ConversationEvent, type ConversationSummary, type Effort, type PageRef, type Send, type SproutAttachment, type SproutModels } from './contract.ts';
+import { forgetAttachments, holdsAttachments, keepAttachment, readAttachment } from './attachments.ts';
+import { bodyLimit } from 'hono/body-limit';
 import { sendPage, type PageModel } from '../web/app-page.ts';
 import { sproutConfigured } from './credential.ts';
 import { knownZone } from '../prefs/model.ts';
@@ -38,9 +40,14 @@ const SEND_LIMIT = { requests: 120, windowMs: 60_000 };
 
 const Page = z.object({ href: z.string().min(1).max(2000), title: z.string().max(300) }) satisfies z.ZodType<PageRef>;
 const Text = z.string().transform(trimMessageText).pipe(z.string().min(1).max(MESSAGE_MAX_CHARS));
+const Attachment = z.object({ id: z.string().min(1).max(100), name: z.string().min(1).max(200), mimeType: z.string().min(1).max(100), size: z.number().int().positive() }) satisfies z.ZodType<SproutAttachment>;
+/** A message's words, which may be empty when files go with them. */
+const SendText = z.string().transform(trimMessageText).pipe(z.string().max(MESSAGE_MAX_CHARS));
 
 export const SendSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('send'), text: Text, page: Page.optional(), zone: z.string().max(64).optional(), now: z.boolean().optional(), fresh: z.boolean().optional() }),
+  z
+    .object({ type: z.literal('send'), text: SendText, page: Page.optional(), zone: z.string().max(64).optional(), now: z.boolean().optional(), fresh: z.boolean().optional(), attachments: z.array(Attachment).max(ATTACHMENTS_PER_MESSAGE).optional() })
+    .refine((s) => s.text.length > 0 || (s.attachments?.length ?? 0) > 0, { message: 'a message needs words or a file', path: ['text'] }),
   z.object({ type: z.literal('stop'), force: z.boolean().optional() }),
   z.object({ type: z.literal('answer'), ask: z.string().min(1).max(200), answer: z.object({ answers: z.record(z.string().max(500), z.string().max(2000)).optional(), allow: z.boolean().optional(), note: z.string().max(2000).optional() }) }),
   z.object({ type: z.literal('act'), act: z.string().min(1).max(100), send: z.boolean() }),
@@ -116,9 +123,10 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
   app.delete(SPROUT_API, async (c) => {
     const o = owner(c);
     const input = await body(c, DeleteSchema);
-    const n = await deleteConversations(ctx.db, o, input.ids);
-    ctx.log.info('sprout.conversation.deleted', { userId: o.userId, count: n, all: input.ids === undefined });
-    return c.json({ deleted: n });
+    const gone = await deleteConversations(ctx.db, o, input.ids);
+    await forgetAttachments(ctx.blob, gone);
+    ctx.log.info('sprout.conversation.deleted', { userId: o.userId, count: gone.length, all: input.ids === undefined });
+    return c.json({ deleted: gone.length });
   });
 
   app.get(`${SPROUT_API}/:id`, async (c) => c.json(summaryOf(await ownConversation(ctx.db, owner(c), c.req.param('id')))));
@@ -134,7 +142,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     const o = owner(c);
     const row = await ownConversation(ctx.db, o, c.req.param('id'));
     await engine.control(row.id, { kind: 'stop' });
-    await deleteConversations(ctx.db, o, [row.id]);
+    await forgetAttachments(ctx.blob, await deleteConversations(ctx.db, o, [row.id]));
     ctx.log.info('sprout.conversation.deleted', { userId: o.userId, count: 1, all: false });
     return c.json({ deleted: 1 });
   });
@@ -163,6 +171,44 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     return c.json({ ok: true }, 202);
   });
 
+  // A file to send with a message, as multipart/form-data with one `file` part: kept under the conversation, and answered with what the send names.
+  app.post(
+    `${SPROUT_API}/:id/attachments`,
+    bodyLimit({
+      maxSize: Math.max(...Object.values(ATTACHMENT_MAX_BYTES)) + 64 * 1024,
+      onError: () => {
+        throw new HttpError(413, 'that file is too large to send');
+      },
+    }),
+    async (c) => {
+      const o = owner(c);
+      const row = await ownConversation(ctx.db, o, c.req.param('id'));
+      if (!sends.allow(o.userId)) throw new HttpError(429, 'too many messages; wait a moment');
+      const form = await c.req.parseBody().catch(() => undefined);
+      const file = form?.['file'];
+      if (!(file instanceof File)) throw new HttpError(400, 'send multipart/form-data with one file part');
+      const kept = await keepAttachment(ctx.blob, row.id, file.name, file.type, new Uint8Array(await file.arrayBuffer()));
+      ctx.log.info('sprout.attachment.kept', { conversationId: row.id, type: kept.mimeType, bytes: kept.size });
+      return c.json(kept, 201);
+    },
+  );
+
+  // A file sent on the conversation, for its thumbnail and its preview. Served only as the kind it was kept as, never sniffed.
+  app.get(`${SPROUT_API}/:id/attachments/:file`, async (c) => {
+    const row = await ownConversation(ctx.db, owner(c), c.req.param('id'));
+    const file = await readAttachment(ctx.blob, row.id, c.req.param('file'));
+    if (!file) throw new HttpError(404, 'no such file on this conversation');
+    return new Response(file.bytes.slice(), {
+      headers: {
+        'content-type': file.type,
+        'content-disposition': file.kind === 'image' ? 'inline' : 'attachment',
+        'x-content-type-options': 'nosniff',
+        'content-security-policy': "default-src 'none'; sandbox",
+        'cache-control': 'private, max-age=31536000, immutable',
+      },
+    });
+  });
+
   app.post(`${SPROUT_API}/:id/send`, async (c) => {
     const o = owner(c);
     const row = await ownConversation(ctx.db, o, c.req.param('id'));
@@ -171,8 +217,9 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     switch (s.type) {
       case 'send': {
         if (!sproutConfigured(ctx.config)) throw new HttpError(409, 'Sprout is not set up on this hub: it has no model credential');
+        if (s.attachments?.length && !(await holdsAttachments(ctx.blob, row.id, s.attachments))) throw new HttpError(409, 'a file this message names is not on the conversation; attach it again');
         // A zone the hub does not know is left out, never a reason to refuse the message.
-        const id = await enqueue(ctx.db, row.id, s.text, { page: s.page, zone: s.zone && knownZone(s.zone) ? s.zone : undefined, ahead: s.now === true, fresh: s.fresh === true });
+        const id = await enqueue(ctx.db, row.id, s.text, { page: s.page, zone: s.zone && knownZone(s.zone) ? s.zone : undefined, ahead: s.now === true, fresh: s.fresh === true, attachments: s.attachments });
         // Sent now, it does not wait for the answer under way: that one stops, unless it is already this message's own.
         if (s.now) await engine.control(row.id, { kind: 'stop', unless: id });
         wake(row.id);

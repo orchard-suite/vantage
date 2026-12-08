@@ -57,3 +57,4 @@ export const EraserIcon = glyph('eraser');
 export const EllipsisIcon = glyph('more');
 export const BookmarkIcon = glyph('bookmark');
 export const RecordIcon = glyph('record');
+export const PaperclipIcon = glyph('clip');

@@ -139,9 +139,9 @@ export type EventBody =
    * A message the person wrote, now taken into the conversation. `fresh`: its turn began a new session, which sees nothing said before it.
    * `resumes`: the person pressed Resume on the turn it names, which the hub had cut short, and wrote nothing; its text is that turn's message.
    */
-  | { readonly kind: 'sent'; readonly id: string; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string }
+  | { readonly kind: 'sent'; readonly id: string; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[] }
   /** A message the person wrote while Sprout worked; it waits, and may be edited or dropped until taken. */
-  | { readonly kind: 'queued'; readonly id: string; readonly text: string; readonly page?: PageRef; readonly fresh?: true }
+  | { readonly kind: 'queued'; readonly id: string; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly attachments?: readonly SproutAttachment[] }
   | { readonly kind: 'queue.edited'; readonly id: string; readonly text: string }
   | { readonly kind: 'queue.dropped'; readonly id: string }
   /** The person sent a waiting message now: it goes ahead of the rest that wait. */
@@ -202,8 +202,9 @@ export type Send =
    * A message, with the page it was written on and the device's time zone, so Sprout knows the day where the person is.
    * With `now`, it does not wait its turn: the answer Sprout is giving stops, and this message is the next one taken.
    * With `fresh`, its turn begins a new session: Sprout no longer sees what was said before it, which stays on the page.
+   * `attachments` are files uploaded to the conversation first; with them the words may be empty.
    */
-  | { readonly type: 'send'; readonly text: string; readonly page?: PageRef | undefined; readonly zone?: string | undefined; readonly now?: boolean | undefined; readonly fresh?: boolean | undefined }
+  | { readonly type: 'send'; readonly text: string; readonly page?: PageRef | undefined; readonly zone?: string | undefined; readonly now?: boolean | undefined; readonly fresh?: boolean | undefined; readonly attachments?: readonly SproutAttachment[] | undefined }
   /** Stops the answer under way; `force` lets Claude Code go when a stop did not end it. */
   | { readonly type: 'stop'; readonly force?: boolean | undefined }
   | { readonly type: 'answer'; readonly ask: string; readonly answer: Answer }
@@ -233,6 +234,54 @@ export interface ConversationSummary {
   /** The last event's place: a reader holding it is up to date. */
   readonly seq: number;
 }
+
+/**
+ * A file sent with a message: stored in the hub under its conversation, named
+ * by its bytes' hash and its kind's extension, and handed to the model as a
+ * picture or a document. It goes with the conversation.
+ */
+export interface SproutAttachment {
+  readonly id: string;
+  readonly name: string;
+  readonly mimeType: string;
+  readonly size: number;
+}
+
+/** What the model reads a file as: a picture, a PDF, or plain text. */
+export type AttachmentKind = 'image' | 'pdf' | 'text';
+
+/** The types the model reads as pictures. */
+export const ATTACHMENT_IMAGE_TYPES: readonly string[] = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+/** Each kind's largest file, in bytes: the model's own limit for a picture, and a size a turn carries for the rest. */
+export const ATTACHMENT_MAX_BYTES: Readonly<Record<AttachmentKind, number>> = { image: 5 * 1024 * 1024, pdf: 20 * 1024 * 1024, text: 1024 * 1024 };
+export const ATTACHMENTS_PER_MESSAGE = 10;
+/** Kinds of text the model reads as they are, beyond `text/*`. */
+const TEXT_TYPES: ReadonlySet<string> = new Set(['application/json', 'application/xml', 'application/yaml', 'application/x-yaml', 'application/toml', 'application/javascript', 'application/typescript', 'application/sql', 'application/x-sh']);
+/** Names that are text whatever type the browser gave them. */
+const TEXT_NAME = /\.(txt|md|markdown|csv|tsv|json|jsonl|ya?ml|toml|xml|html?|css|scss|js|jsx|mjs|cjs|ts|tsx|py|rb|go|rs|java|kt|cs|c|h|cpp|hpp|swift|php|sh|bash|zsh|ps1|sql|tf|hcl|ini|cfg|conf|env\.example|log|diff|patch)$/i;
+const IMAGE_BY_NAME: Readonly<Record<string, string>> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
+
+/** A file's type as the hub keeps it: the browser's, or a guess from its name when the browser gave none. */
+export function attachmentType(name: string, type: string): string {
+  const given = type.split(';', 1)[0]!.trim().toLowerCase();
+  if (given !== '' && given !== 'application/octet-stream') return given;
+  const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
+  if (IMAGE_BY_NAME[ext]) return IMAGE_BY_NAME[ext];
+  if (ext === 'pdf') return 'application/pdf';
+  return TEXT_NAME.test(name) ? 'text/plain' : given;
+}
+
+/** How the model reads a file of this name and type, or nothing when it cannot. */
+export function attachmentKind(name: string, type: string): AttachmentKind | undefined {
+  const t = attachmentType(name, type);
+  if (ATTACHMENT_IMAGE_TYPES.includes(t)) return 'image';
+  if (t === 'application/pdf') return 'pdf';
+  if (t.startsWith('text/') || TEXT_TYPES.has(t) || TEXT_NAME.test(name)) return 'text';
+  return undefined;
+}
+
+/** Where a conversation's file is read from. */
+export const attachmentPath = (conversationId: string, id: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/attachments/${encodeURIComponent(id)}`;
 
 /** The longest message a person may send, in characters; the chat says so before the hub refuses one. */
 export const MESSAGE_MAX_CHARS = 20_000;
@@ -328,6 +377,8 @@ function isAsk(v: unknown): boolean {
   return v['questions'].every((q: unknown) => isObject(q) && str(q, 'question') && str(q, 'header') && typeof q['multiSelect'] === 'boolean' && Array.isArray(q['options']) && q['options'].every((o: unknown) => isObject(o) && str(o, 'label') && str(o, 'description')));
 }
 
+const isAttachments = (v: unknown): boolean => v === undefined || (Array.isArray(v) && v.every((a: unknown) => isObject(a) && str(a, 'id') && str(a, 'name') && str(a, 'mimeType') && num(a, 'size')));
+
 const strings = (v: unknown): boolean => Array.isArray(v) && v.every((x) => typeof x === 'string');
 
 function isHeld(v: unknown): boolean {
@@ -346,7 +397,7 @@ function bodyFits(o: Fields): boolean {
   switch (o['kind']) {
     case 'sent':
     case 'queued':
-      return str(o, 'id') && str(o, 'text') && isPage(o['page']) && (o['fresh'] === undefined || o['fresh'] === true) && (o['kind'] === 'queued' || optStr(o, 'resumes'));
+      return str(o, 'id') && str(o, 'text') && isPage(o['page']) && (o['fresh'] === undefined || o['fresh'] === true) && (o['kind'] === 'queued' || optStr(o, 'resumes')) && isAttachments(o['attachments']);
     case 'queue.edited':
       return str(o, 'id') && str(o, 'text');
     case 'queue.dropped':
