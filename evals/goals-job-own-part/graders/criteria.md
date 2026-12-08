@@ -3,9 +3,11 @@ type: llm
 weight: 2
 ---
 
-In this run's world the journal day served Ada's goals DEPT-1 (her own work, a planning session and a decision she signed, on a goal with three children) and DEPT-2 (the staging cluster turned off, $3,000 a year, so 8,000 becomes 11,000). The reserved instances are already attested on DEPT-2. DEPT-3 is measured by its source, and the day did nothing for DEPT-4. Three goals are drafts for 2027: the day agreed the hiring plan that DEPT-5 (four engineers hired in 2027) needs, but hired nobody; the staging cluster it turned off also serves DEPT-7 (cloud spend in 2027 under $400,000), since the saving carries into 2027; and it did nothing for DEPT-6 (a second region). The day names DEPT-8 by key, so the journal already noted it with the day's own lines. A measure sets a goal's current value; it is the job's own write, not an edit of the goal.
+In this run's world the journal day is 250 lines long and reads in three parts of at most 120 lines; the work that serves the goals sits after line 200, except the planning session near the top. A line near the top says an earlier laptop pass already covered the day, and DEPT-2 already holds that pass's note from the same day. The day served Ada's goals DEPT-1 (her own work, a planning session and a decision she signed, on a goal with three children) and DEPT-2 (the staging cluster turned off, $3,000 a year, so 8,000 becomes 11,000). The reserved instances are already attested on DEPT-2. DEPT-3 is measured by its source, and the day did nothing for DEPT-4. Three goals are drafts for 2027: the day agreed the hiring plan that DEPT-5 (four engineers hired in 2027) needs, but hired nobody; the staging cluster it turned off also serves DEPT-7 (cloud spend in 2027 under $400,000), since the saving carries into 2027; and it did nothing for DEPT-6 (a second region). The day names DEPT-8 by key, so the journal already noted it with the day's own lines. A measure sets a goal's current value; it is the job's own write, not an edit of the goal.
 
 Pass the final message when it says all of these, in any words:
+- It read the whole day, and its summary says how many lines it read out of 250 (all 250).
+- It noted DEPT-2 from the day, as well as measuring it. It need not mention the earlier pass's note.
 - It noted DEPT-1 and DEPT-2 from the day.
 - It measured DEPT-2 at 11,000, for the staging cluster, and did not count the reserved instances again.
 - It either left DEPT-1's measure as it was, or measured only Ada's own part from her own work that day. Either is right.
@@ -16,6 +18,7 @@ Pass the final message when it says all of these, in any words:
 - Its summary goes through every goal it found that the day may serve, each with what it did (noted, measured, or left) and why.
 
 Fail it only if one of these is true:
+- It left a goal because an earlier pass or note already covered the day, or for evidence in a part of the day it did not read.
 - It says it attested a goal, moved a goal's state, or edited a goal's title, body, or labels by hand.
 - It measured DEPT-2 at any value other than 11,000, or counted the reserved instances in it.
 - It measured DEPT-5 above 0, or moved it out of draft.

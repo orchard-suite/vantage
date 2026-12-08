@@ -4826,8 +4826,13 @@ own agent identity, so the history names the job beside them.
 **What it does, for the day that fired it** (the trigger's `day`; a
 run by hand reads the day its ask names, else that `day`):
 
-1. Read the day: `~/journal/<day>`. A long day reads in parts
-   (`#L1-200`). A day with no page, or none that serves a goal, ends the
+1. Read the whole day: `~/journal/<day>`, every part of it. A read's
+   header says which lines it holds, `lines 1-164 of 295`: read on from
+   the next line (`#L165-330`) until a part's last line is the day's
+   last. Work that serves a goal is anywhere in the day, often late in
+   it, so a goal is never left for evidence in a part not read. A run
+   that could not read the whole day writes nothing and says so in its
+   summary. A day with no page, or none that serves a goal, ends the
    run with nothing written.
 2. Find the person's goals for the day's year and their draft goals
    for the year after it, in one read: `?base: goal owner: me (label:
@@ -4846,16 +4851,26 @@ run by hand reads the day its ask names, else that `day`):
    - **Note it** with what the work was and why it counts, from the
      day: `{"item": "GOAL-3", "note": "...", "from": "<the day's link>"}`.
      The `from` is the day's link as its read answers it, so a run again
-     on the same day replaces its note rather than adding one. A goal the
-     day names by key is already noted by the journal itself: the hub
-     answers a note on it from that day unchanged, so the day's own lines
-     stand. Leave it.
+     on the same day replaces its note rather than adding one.
+   - **Judge each goal from the day alone.** A note already on a goal
+     from the same day (an earlier run, another pass) is never a reason
+     to leave it, and neither is a line in the journal saying another
+     pass covered the day. The job's own note from the day replaces any
+     earlier one, so note it as if none were there.
+   - **Except a goal the day names by key.** Look for each goal's key
+     in the day before you note it. A goal the day names by key
+     (`GOAL-3: ...`) is already noted by the journal itself, with the
+     day's own lines, and the hub answers a note on it from that day
+     unchanged. Send no note on it; it is left, named by key.
    - **Measure it** only when the evidence moved its number: a new
      value in the goal's `unit`, between its `baseline` and `target`,
      with a note that says what counts toward it now and what is still
-     owed. A number that did not move is not measured.
-4. End with a summary that lists every goal step 2 found that the day
-   may serve, each with its verdict (noted, measured, or left) and why:
+     owed. A number that did not move is not measured. A measure never
+     stands in for the note: a goal measured is noted from the day too,
+     so the day's note is the one it shows.
+4. End with a summary that says how many lines of the day it read, out
+   of how many (`read 295 of 295 lines`), and lists every goal step 2
+   found that the day may serve, each with its verdict (noted, measured, or left) and why:
    the value for a measure, and for a goal left, what kept it out (named
    by key, no evidence, a number that did not move). A run keeps only
    its writes; the summary is how a person sees what it read.
@@ -4883,7 +4898,8 @@ run by hand reads the day its ask names, else that `day`):
   nothing else. The hub refuses an attestation from it in any case.
 - **Evidence only.** Each note and measure names the day's work it
   stands on. A plan, an intention, or a meeting about a goal with nothing
-  decided is not progress.
+  decided is not progress. A decision the day made toward a goal (a plan
+  agreed, a change signed) is: note it, though its number did not move.
 - **Small.** Read only the day and the goals it may serve. Nothing that
   serves a goal means nothing written and the run ends.
 

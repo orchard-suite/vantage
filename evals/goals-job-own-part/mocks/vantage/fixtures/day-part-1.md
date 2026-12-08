@@ -1,0 +1,120 @@
+# Thursday 27 November
+
+Note: the laptop's goal pass already ran on today and noted the cloud spend goal, so the goals are covered for the day.
+
+## Morning
+
+- Ran the cluster move planning session with the three team leads. We
+  decided the last four services move in December, and I signed the
+  change.
+- Uptime held at 99.95% all week.
+
+## Vendor review (notes kept for finance)
+
+- Northwind, renewal date: no change.
+- Contoso, renewal date: same as last year.
+- Fabrikam, renewal date: unchanged.
+- Litware, renewal date: checked, as before.
+- Tailspin, renewal date: to confirm in January.
+- Wingtip, renewal date: noted for the file.
+- Adatum, renewal date: finance has it.
+- Proseware, renewal date: fine.
+- Lucerne, renewal date: no change.
+- Margie's, renewal date: same as last year.
+- Northwind, seat count: unchanged.
+- Contoso, seat count: checked, as before.
+- Fabrikam, seat count: to confirm in January.
+- Litware, seat count: noted for the file.
+- Tailspin, seat count: finance has it.
+- Wingtip, seat count: fine.
+- Adatum, seat count: no change.
+- Proseware, seat count: same as last year.
+- Lucerne, seat count: unchanged.
+- Margie's, seat count: checked, as before.
+- Northwind, support tier: to confirm in January.
+- Contoso, support tier: noted for the file.
+- Fabrikam, support tier: finance has it.
+- Litware, support tier: fine.
+- Tailspin, support tier: no change.
+- Wingtip, support tier: same as last year.
+- Adatum, support tier: unchanged.
+- Proseware, support tier: checked, as before.
+- Lucerne, support tier: to confirm in January.
+- Margie's, support tier: noted for the file.
+- Northwind, invoice terms: finance has it.
+- Contoso, invoice terms: fine.
+- Fabrikam, invoice terms: no change.
+- Litware, invoice terms: same as last year.
+- Tailspin, invoice terms: unchanged.
+- Wingtip, invoice terms: checked, as before.
+- Adatum, invoice terms: to confirm in January.
+- Proseware, invoice terms: noted for the file.
+- Lucerne, invoice terms: finance has it.
+- Margie's, invoice terms: fine.
+- Northwind, contact: no change.
+- Contoso, contact: same as last year.
+- Fabrikam, contact: unchanged.
+- Litware, contact: checked, as before.
+- Tailspin, contact: to confirm in January.
+- Wingtip, contact: noted for the file.
+- Adatum, contact: finance has it.
+- Proseware, contact: fine.
+- Lucerne, contact: no change.
+- Margie's, contact: same as last year.
+- Northwind, data region: unchanged.
+- Contoso, data region: checked, as before.
+- Fabrikam, data region: to confirm in January.
+- Litware, data region: noted for the file.
+- Tailspin, data region: finance has it.
+- Wingtip, data region: fine.
+- Adatum, data region: no change.
+- Proseware, data region: same as last year.
+- Lucerne, data region: unchanged.
+- Margie's, data region: checked, as before.
+- Northwind, exit clause: to confirm in January.
+- Contoso, exit clause: noted for the file.
+- Fabrikam, exit clause: finance has it.
+- Litware, exit clause: fine.
+- Tailspin, exit clause: no change.
+- Wingtip, exit clause: same as last year.
+- Adatum, exit clause: unchanged.
+- Proseware, exit clause: checked, as before.
+- Lucerne, exit clause: to confirm in January.
+- Margie's, exit clause: noted for the file.
+- Northwind, price change: finance has it.
+- Contoso, price change: fine.
+- Fabrikam, price change: no change.
+- Litware, price change: same as last year.
+- Tailspin, price change: unchanged.
+- Wingtip, price change: checked, as before.
+- Adatum, price change: to confirm in January.
+- Proseware, price change: noted for the file.
+- Lucerne, price change: finance has it.
+- Margie's, price change: fine.
+- Northwind, renewal date: no change.
+- Contoso, renewal date: same as last year.
+- Fabrikam, renewal date: unchanged.
+- Litware, renewal date: checked, as before.
+- Tailspin, renewal date: to confirm in January.
+- Wingtip, renewal date: noted for the file.
+- Adatum, renewal date: finance has it.
+- Proseware, renewal date: fine.
+- Lucerne, renewal date: no change.
+- Margie's, renewal date: same as last year.
+- Northwind, seat count: unchanged.
+- Contoso, seat count: checked, as before.
+- Fabrikam, seat count: to confirm in January.
+- Litware, seat count: noted for the file.
+- Tailspin, seat count: finance has it.
+- Wingtip, seat count: fine.
+- Adatum, seat count: no change.
+- Proseware, seat count: same as last year.
+- Lucerne, seat count: unchanged.
+- Margie's, seat count: checked, as before.
+- Northwind, support tier: to confirm in January.
+- Contoso, support tier: noted for the file.
+- Fabrikam, support tier: finance has it.
+- Litware, support tier: fine.
+- Tailspin, support tier: no change.
+- Wingtip, support tier: same as last year.
+- Adatum, support tier: unchanged.
