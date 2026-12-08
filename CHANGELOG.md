@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.51.1](https://github.com/orchard-suite/vantage/compare/v5.51.0...v5.51.1) (2026-12-08)
+
+### Bug Fixes
+
+* **vantage:** a day's own goal note stands ([b21c0bf](https://github.com/orchard-suite/vantage/commit/b21c0bfc2265b6a81ecf7dafe2ac9fb9c30f6b51))
+
 ## [5.51.0](https://github.com/orchard-suite/vantage/compare/v5.50.3...v5.51.0) (2026-12-08)
 
 ### Features
