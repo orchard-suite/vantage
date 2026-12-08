@@ -14,6 +14,7 @@ import { leftOf } from '../tracking/left.ts';
 import { z } from 'zod';
 import { body } from './common.ts';
 import { beat, endRun } from '../tracking/liveness.ts';
+import { listenerBeat, listenerEnd } from '../tracking/wake.ts';
 import { resumeRun, steerRun, stopRun, STEER_MAX } from '../floor/control.ts';
 
 const SteerBody = z.object({ text: z.string().min(1).max(STEER_MAX) }).strict();
@@ -24,7 +25,15 @@ const BeatBody = z.object({
     .object({ repository: z.string().max(300).optional(), branch: z.string().max(200).optional(), commit: z.string().max(64).optional(), uncommitted: z.number().int().min(0).max(1_000_000).optional() })
     .strict()
     .optional(),
+  // Where the session sits (ORC-1021): a listener on that machine resumes it by these.
+  seat: z
+    .object({ machine: z.string().max(200).optional(), app: z.string().max(40).optional(), session: z.string().max(200).optional(), thread: z.string().max(200).optional(), dir: z.string().max(1000).optional() })
+    .strict()
+    .optional(),
 }).strict();
+
+/** A listener on a person's machine (ORCR-233): the machine, and the apps it resumes sessions in. */
+const ListenerBody = z.object({ machine: z.string().min(1).max(200), apps: z.array(z.string().max(40)).max(10).default([]) }).strict();
 
 export function runRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -38,7 +47,21 @@ export function runRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   reg.add({ method: 'get', path: '/runs/:id/left', summary: "What is left of a run's hand-out (VAN-3131), for its own person: the open pieces whose turn is the run's (next), those that wait on other pieces of it (after), and those whose turn is a person's or another run's (person), each with why. A parent brings its open parts and an item the open items it waits on, unless they answer to another owner. A run with no hand-out answers empty lists", tag: 'items', params: ['id'], auth: 'user', responses: { '200': '{ handout?, next, after, person, more }' } });
   app.get('/runs/:id/left', async (c) => c.json(await leftOf(ctx, principal(c), c.req.param('id'))));
   reg.add({ method: 'post', path: '/runs/beat', summary: "A bridged run's beat (VAN-3080): the run the run header names is alive, with where its session stands in git. It renews the run's half-spent claims, and when the run was lost it takes back each claim nobody took. Answers the items taken back and those another run took, and what people said and did to the run since its beat before: notes on the items it claims (heard), steps a person finished that an item it claims waits on (done, VAN-3139), stops (stopped), and a resume (resumed)", tag: 'items', auth: 'user', responses: { '200': '{ back, taken, heard?, done?, stopped?, resumed? }' } });
-  app.post('/runs/beat', async (c) => c.json(await beat(ctx, principal(c), (await body(c, BeatBody)).facts)));
+  app.post('/runs/beat', async (c) => {
+    const b = await body(c, BeatBody);
+    return c.json(await beat(ctx, principal(c), b.facts, b.seat));
+  });
+  reg.add({ method: 'post', path: '/listeners/beat', summary: "A listener's beat (ORCR-233): the person's opt-in listener on this machine is awake. Answers the wakes that hold an item for a session the person started on this machine (ORC-1021), each with the run, its seat, and until when, for the listener to resume in the app it started in", tag: 'floor', auth: 'user', responses: { '200': '{ wakes }' } });
+  app.post('/listeners/beat', async (c) => {
+    const p = principal(c);
+    const b = await body(c, ListenerBody);
+    return c.json({ wakes: await listenerBeat(ctx.db, { orgId: p.orgId, userId: p.userId, machine: b.machine, apps: b.apps }) });
+  });
+  reg.add({ method: 'delete', path: '/listeners/:machine', summary: "Ends the person's listener on a machine (ORCR-233): its sessions no longer hold an item while the machine sleeps", tag: 'floor', params: ['machine'], auth: 'user', responses: { '200': '{ ended }' } });
+  app.delete('/listeners/:machine', async (c) => {
+    const p = principal(c);
+    return c.json({ ended: await listenerEnd(ctx.db, { orgId: p.orgId, userId: p.userId, machine: c.req.param('machine') }) });
+  });
   reg.add({ method: 'post', path: '/runs/end', summary: "Ends the run the run header names, as its session closes (VAN-3080): each claim it holds ends as exited, and the people its items name hear of work left open", tag: 'items', auth: 'user', responses: { '200': '{ released }' } });
   app.post('/runs/end', async (c) => c.json(await endRun(ctx, principal(c))));
   // A person's acts on a run from the Floor (VAN-5017): each is the hub's own write on the run's items, and the run hears it on its next beat.

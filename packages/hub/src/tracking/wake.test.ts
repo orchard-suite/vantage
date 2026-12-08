@@ -1,0 +1,160 @@
+/** A session that waits resumes when its wait ends, and a new one claims only when it is gone (ORC-1021). */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { testApp, type TestApp } from '../testing.ts';
+import { putSecret } from '../secrets.ts';
+import { createAgent } from '../auth/agents.ts';
+import type { Principal } from '../auth/principal.ts';
+import type { HttpError } from '../http.ts';
+import { readRun } from '../catalog/runs.ts';
+import { findItem } from './access.ts';
+import { history } from './read.ts';
+import { answerQuestion, ask } from './questions.ts';
+import { link, put, release } from './write.ts';
+import { claim } from './work.ts';
+import { beat } from './liveness.ts';
+import { listenerBeat, wakePass } from './wake.ts';
+
+const opened: TestApp[] = [];
+afterEach(async () => {
+  for (const t of opened.splice(0)) await t.ctx.db.close();
+});
+
+const ASK = { url: 'https://catalog.example.com/', token: 'catalog-ask' };
+const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
+const SEAT = { machine: 'laptop-1', app: 't3', thread: 'thread-1', session: 'session-1', dir: '/work/shop' };
+
+/** One run r1 in a catalog, standing in `run.state`. */
+function catalog() {
+  const run = { state: 'awaiting' };
+  const fetch = Object.assign(
+    async () => new Response(JSON.stringify({ id: 'r1', action: 'Apply', entityTitle: 'shop network', state: run.state, link: 'https://catalog.example.com/actions/runs/r1', canDecide: true, log: [] }), { status: 200, headers: { 'content-type': 'application/json' } }),
+    { preconnect: () => undefined },
+  );
+  return { fetch, run };
+}
+
+/** A person, two agents on two laptops, and an item a session of the first waits on a catalog apply for. */
+async function world() {
+  const net = catalog();
+  const t = await testApp({ env: { CATALOG_ASK: JSON.stringify(ASK), BROKER: 'http', BROKER_CONFIG: JSON.stringify({ url: 'https://events.example.com/in', secret: 'broker-token' }) }, fetch: net.fetch });
+  opened.push(t);
+  const ada = await t.bearer('ada');
+  await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, ada.principal.orgId, 'catalog-ask', 'ask-123');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
+  await put(t.ctx, ada.principal, { kind: 'SW', title: 'Put the shop behind the gateway', owner: 'me', delegate: true }, 'p1');
+  const one = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
+  const two = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'vantage', client: 'vantage', host: 'laptop-2' });
+  const run = (agent: { id: string; host: string | null }, id: string): Principal => ({ ...ada.principal, agent: { id: agent.id, label: `vantage on ${agent.host}` }, surface: 'mcp', run: id });
+  const a = run(one, 'run-a');
+  const b = run(two, 'run-b');
+  await beat(t.ctx, a, undefined, SEAT);
+  await beat(t.ctx, b, undefined, { machine: 'laptop-2', app: 'claude', session: 'session-2' });
+  // The session asks for the apply, links the run it waits on, and lets go (ORC-1019 point 7).
+  await claim(t.ctx, a, 'SW-1', undefined, 'c1');
+  await link(t.ctx, a, 'SW-1', { rel: 'waits-on', target: 'run:orrery#r1' }, 'l1');
+  await release(t.ctx, a, 'SW-1', undefined, 'r1');
+  const item = async () => (await findItem(t.ctx, ada.principal, 'SW-1')).item;
+  /** The apply is approved and ends well, and the hub hears it. */
+  const approved = async () => {
+    net.run.state = 'succeeded';
+    return readRun(t.ctx, ada.principal.orgId, 'r1', 'event');
+  };
+  const quiet = (id: string) => t.ctx.db.query("update runs set seen_at = now() - interval '1 hour', last_at = now() - interval '1 hour' where id = $1", [id]);
+  const holdRanOut = () => t.ctx.db.query("update item_rows set resume_until = now() - interval '1 minute' where key = 'SW-1'");
+  return { t, ada, one, two, run, a, b, item, approved, quiet, holdRanOut };
+}
+
+const refusal = (p: Promise<unknown>): Promise<HttpError> => p.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
+
+describe('a wake names the session that waited', () => {
+  test('the wait keeps the run that linked it, and the wake names that run, its session, and its seat', async () => {
+    const w = await world();
+    expect((await w.item()).waiter).toMatchObject({ run: 'run-a', agentId: w.one.id, userId: w.ada.principal.userId });
+    await w.approved();
+    const s = await w.item();
+    expect(s.waiter).toBeNull();
+    expect(s.resume).toMatchObject({ run: 'run-a', woke: true });
+    const woke = await w.t.ctx.db.query<{ data: Record<string, unknown> }>("select data from event_outbox where type = 'vantage.item.woke'");
+    expect(woke).toHaveLength(1);
+    expect(woke[0]!.data).toMatchObject({ item: 'SW-1', run: 'run-a', session: 'session-1', seat: SEAT });
+    // A second pass wakes nothing again.
+    expect(await wakePass(w.t.ctx)).toBe(0);
+  });
+
+  test('a second session is refused while the waiting one may still resume, and the waiting one resumes it', async () => {
+    const w = await world();
+    await w.approved();
+    const refused = await refusal(claim(w.t.ctx, w.b, 'SW-1', undefined, 'c2'));
+    expect(refused.status).toBe(409);
+    expect(refused.message).toContain('is held for the session of vantage on laptop-1 that waited on it to resume');
+    // The same conversation, resumed in a new process with a new run, is the same session by its thread.
+    const again = w.run(w.one, 'run-a2');
+    await beat(w.t.ctx, again, undefined, { ...SEAT, session: 'session-1b' });
+    await claim(w.t.ctx, again, 'SW-1', undefined, 'c3');
+    const lines = (await history(w.t.ctx, await findItem(w.t.ctx, w.ada.principal, 'SW-1'))).lines.join('\n');
+    expect(lines).toContain('woke the session that waited on it on laptop-1');
+    expect(lines).toContain('as the session that waited on it');
+  });
+
+  test('a new session takes it only once the waiting one is gone and nothing resumed it in the hold, and the history says so', async () => {
+    const w = await world();
+    await w.approved();
+    // Gone, but the hold has not run out.
+    await w.quiet('run-a');
+    expect((await refusal(claim(w.t.ctx, w.b, 'SW-1', undefined, 'c2'))).status).toBe(409);
+    await w.holdRanOut();
+    await claim(w.t.ctx, w.b, 'SW-1', undefined, 'c3');
+    const claimed = await w.t.ctx.db.query<{ data: Record<string, unknown> }>("select e.data from item_events e join items i on i.id = e.item_id where i.key = 'SW-1' and e.type = 'claimed' order by e.position desc limit 1");
+    expect(claimed[0]!.data).toMatchObject({ run: 'run-b', after: { run: 'run-a', how: 'taken' } });
+    expect((await history(w.t.ctx, await findItem(w.t.ctx, w.ada.principal, 'SW-1'))).lines.join('\n')).toContain('as a new session: the one that waited on it was gone');
+  });
+
+  test('a run that still beats holds the item past the set time', async () => {
+    const w = await world();
+    await w.approved();
+    await w.holdRanOut();
+    expect((await refusal(claim(w.t.ctx, w.b, 'SW-1', undefined, 'c2'))).status).toBe(409);
+  });
+
+  test('a question the session asked wakes it when the person answers', async () => {
+    const w = await world();
+    await put(w.t.ctx, w.ada.principal, { kind: 'SW', title: 'Pick the cache size', owner: 'me', delegate: true }, 'p2');
+    await claim(w.t.ctx, w.a, 'SW-2', undefined, 'c4');
+    await ask(w.t.ctx, w.a, 'SW-2', '**How large is the cache?**', 'a1', { choices: [{ label: 'Small', line: 'Fits the shop today.' }, { label: 'Large', line: 'Room for the sale.' }] });
+    await release(w.t.ctx, w.a, 'SW-2', undefined, 'r2');
+    expect((await findItem(w.t.ctx, w.ada.principal, 'SW-2')).item.waiter).toMatchObject({ run: 'run-a' });
+    expect(await wakePass(w.t.ctx)).toBe(0);
+    await answerQuestion(w.t.ctx, w.ada.principal, 'SW-2', { option: 'Large' }, 'q1');
+    expect(await wakePass(w.t.ctx)).toBe(1);
+    expect((await findItem(w.t.ctx, w.ada.principal, 'SW-2')).item.resume).toMatchObject({ run: 'run-a', woke: true });
+  });
+});
+
+describe('a listener on a person machine', () => {
+  test('hears only the wakes of sessions started on its own machine', async () => {
+    const w = await world();
+    await w.approved();
+    const p = w.ada.principal;
+    expect(await listenerBeat(w.t.ctx.db, { orgId: p.orgId, userId: p.userId, machine: 'laptop-2', apps: ['claude'] })).toEqual([]);
+    expect(await listenerBeat(w.t.ctx.db, { orgId: p.orgId, userId: p.userId, machine: 'laptop-1', apps: ['t3'] })).toMatchObject([{ item: 'SW-1', run: 'run-a', seat: SEAT }]);
+  });
+
+  test('while its machine sleeps, the item waits for that session; once it wakes, it has a hold to resume it', async () => {
+    const w = await world();
+    const p = w.ada.principal;
+    await listenerBeat(w.t.ctx.db, { orgId: p.orgId, userId: p.userId, machine: 'laptop-1', apps: ['t3'] });
+    // The laptop sleeps: its session and its listener go quiet, and the wake comes meanwhile.
+    await w.quiet('run-a');
+    await w.t.ctx.db.query("update listeners set seen_at = now() - interval '3 hours'");
+    await w.approved();
+    await w.holdRanOut();
+    expect((await refusal(claim(w.t.ctx, w.b, 'SW-1', undefined, 'c2'))).status).toBe(409);
+    // It wakes: its listener hears the wake, and the hold lasts a while longer from now.
+    expect(await listenerBeat(w.t.ctx.db, { orgId: p.orgId, userId: p.userId, machine: 'laptop-1', apps: ['t3'] })).toMatchObject([{ item: 'SW-1' }]);
+    expect((await refusal(claim(w.t.ctx, w.b, 'SW-1', undefined, 'c3'))).status).toBe(409);
+    // Awake past the hold and nothing resumed it: a new session may take it.
+    await w.t.ctx.db.query("update listeners set awake_since = now() - interval '1 hour'");
+    await claim(w.t.ctx, w.b, 'SW-1', undefined, 'c4');
+  });
+});

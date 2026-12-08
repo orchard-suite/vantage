@@ -6,6 +6,7 @@
  * What to read first climbs (VAN-3026): past the card and the state's
  * page, the roadmap items above it, their decisions, and its standard.
  */
+import { WAKE_HELD } from './wake.ts';
 import type { AppContext } from '../context.ts';
 import { runOf, type Principal } from '../auth/principal.ts';
 import { maybe, type Db } from '../db/db.ts';
@@ -127,7 +128,7 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
   const OWNED = "((i.owner_kind = 'user' and i.owner_id = $3) or (i.owner_kind = 'team' and i.owner_id = any($4::text[])))";
   const open = `i.org_id = $1 and i.class in ('not-started', 'in-progress')${kinds} and ${within.sql} and ${inService('i.workspace_id')}
       and (i.claim_until is null or i.claim_until < now() or (i.claim_user = $3 and coalesce(i.claim_run, 'user:' || i.claim_user) = $5))
-      and (i.resume_until is null or i.resume_until < now() or i.resume_agent = $2)
+      and (case when i.resume_woke then not ${WAKE_HELD} else (i.resume_until is null or i.resume_until < now() or i.resume_agent = $2) end) and i.waiter is null
       and not ${ASKED}
       and not ${WAITS}
       and not ${STALE}

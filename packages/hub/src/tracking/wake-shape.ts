@@ -1,0 +1,50 @@
+/**
+ * The shapes of a wake (ORC-1021). A session that waits resumes when its
+ * wait ends: the event that made the wait keeps the agent run that made
+ * it, the item keeps that run as its waiter, and the wake names the run,
+ * its session, and the seat it sits in, beside the item.
+ */
+
+/** Who made a wait, stamped on the event that made it: the agent run, its agent, and the person it acts for. */
+export interface WaitBy {
+  readonly run: string;
+  readonly agentId: string;
+  readonly userId: string;
+}
+
+/** The agent run whose act made an item's newest wait, and when. */
+export interface Waiter extends WaitBy {
+  readonly at: string;
+}
+
+/**
+ * Where a run sits, as its bridge says it: the machine, the app it runs
+ * in, that app's own session id, a desktop app's thread, and the folder
+ * the session started in. A listener on that machine resumes it by these.
+ */
+export interface Seat {
+  readonly machine?: string | undefined;
+  readonly app?: string | undefined;
+  readonly session?: string | undefined;
+  readonly thread?: string | undefined;
+  readonly dir?: string | undefined;
+}
+
+/** The wake: the wait the run made ended, and only that run's session may claim the item until `until`, or while it may still resume. */
+export interface Woke extends WaitBy {
+  readonly session?: string | undefined;
+  readonly seat?: Seat;
+  readonly until: string;
+}
+
+/** How a claim after a wake took the item: the session that waited resumed it, or a new one took it once that one was gone. */
+export interface WakeAfter {
+  readonly run: string;
+  readonly how: 'resumed' | 'taken';
+}
+
+/** How long after a wake only the waiting session may claim the item, when nothing says it may still resume. */
+export const WAKE_HOLD_MINUTES = 10;
+
+/** The longest a wake holds an item for a session that still beats, or whose machine sleeps with a listener. */
+export const WAKE_HOLD_DAYS = 2;

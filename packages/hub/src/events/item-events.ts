@@ -37,7 +37,8 @@ export function itemSuite(input: ItemEventInput, after: Pick<ItemState, 'key'>):
 /**
  * What a runtime needs to hear of its run (VAN-3065): the run an event is
  * about, a note's addressee, a person's act on a run that ended asking
- * for them, and a question asked or answered (VAN-3137). The runtime reads
+ * for them, a question asked or answered (VAN-3137), and a wake that names
+ * the session that waited (ORC-1021). The runtime reads
  * the item again for the rest.
  */
 function runFields(d: EventData): Record<string, unknown> {
@@ -58,6 +59,10 @@ function runFields(d: EventData): Record<string, unknown> {
       return { question: d.asked, ...(d.answer !== undefined ? { answer: d.answer } : {}), ...(d.picks ? { picks: d.picks } : {}), ...(d.text ? { text: d.text } : {}) };
     case 'withdrawn':
       return { question: d.asked };
+    case 'woke':
+      return { run: d.run, session: d.session ?? d.run, ...(d.seat ? { seat: d.seat } : {}), until: d.until };
+    case 'claimed':
+      return d.after ? { run: d.run, after: d.after } : {};
     default:
       return {};
   }

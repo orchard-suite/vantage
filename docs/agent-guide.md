@@ -5498,6 +5498,30 @@ decide the run once, where it is (ORC-1019).
   follows is theirs to say.
 - A hub with no catalog (`CATALOG_ASK`) refuses the link.
 
+#### The session that waited resumes
+
+A wait remembers the session that made it (ORC-1021). A run, a
+question, a task, or a start day your run links or asks keeps your
+run on the item. When the item no longer waits on anything (no wait,
+no question, no claim), the hub appends one `woke` event that names
+your run, its session id, and where it sits (its machine and app),
+and the broker carries it as `vantage.item.woke`.
+
+- The item is then held for your session. Claim it again from the same
+  session, or the same conversation resumed in a new process, and go
+  on; the history says the session that waited resumed it.
+- Another session's claim is refused while yours may still resume: for
+  ten minutes after the wake, and longer while your session still
+  beats, or while its machine sleeps with a listener on it (at most two
+  days). Then a new session may take it, and the history says the one
+  that waited was gone.
+- A session on a person's machine resumes there, never in a sandbox.
+  A person who opts in runs `vantage listen --install` on that
+  machine: the listener resumes a T3 Code thread by its own send and a
+  terminal Claude Code session by its id, and only sessions started on
+  that machine. A wake that came while the machine slept resumes when
+  it wakes.
+
 ### The map
 
 A roadmap belongs to a scope, and a person is a scope (VAN-3126). The

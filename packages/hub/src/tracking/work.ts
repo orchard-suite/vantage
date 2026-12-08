@@ -24,6 +24,7 @@ import { actorOf, claimedBy, commit, repeat, type WriteAnswer } from './write.ts
 import { handoutOf, keepHandout, type HandOutInput } from './handout.ts';
 import { claimHolds, freesText, holderText, runBeats } from './liveness.ts';
 import { resumeCard } from './resume.ts';
+import { sameSession, wakeHolds } from './wake.ts';
 import { budgetStop } from './budget.ts';
 import { beatClaims } from './store.ts';
 
@@ -70,15 +71,24 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
       const moved = movedLines(staleCard(await movedUnder({ ...ctx, db: tx }, s, new Set((await accessibleWorkspaces(tx, p)).map((x) => x.id)))), s.key);
       throw new HttpError(409, `${s.key} is stale: what it was approved against moved since. ${moved.join('; ')}. Its owner says it still holds or sends it back to be shaped; vantage_queue offers it again then`);
     }
-    if (s.resume && Date.parse(s.resume.until) > Date.now() && s.resume.agentId !== p.agent?.id) {
+    const run = runOf(p);
+    // A wait an agent run made is resumed by that run's session (ORC-1021): another agent run waits until the wake's hold ends.
+    const waited = s.resume?.woke ? s.resume : s.waiter;
+    const same = !!waited && (await sameSession(tx, p.orgId, waited.run, run));
+    if (waited && p.agent && !same && (s.resume?.woke ? await wakeHolds(tx, p.orgId, s.resume.run, s.resume.until) : true)) {
+      const agent = (await agentLabels(tx, [waited.agentId])).get(waited.agentId) ?? 'its agent';
+      throw new HttpError(409, s.resume?.woke ? `${s.key} is held for the session of ${agent} that waited on it to resume; a new session may claim it once that session is gone, and vantage_queue offers it then` : `${s.key} waits on what a session of ${agent} asked for, and that session resumes it when the wait ends`);
+    }
+    if (s.resume && !s.resume.woke && Date.parse(s.resume.until) > Date.now() && s.resume.agentId !== p.agent?.id) {
       const agent = (await agentLabels(tx, [s.resume.agentId])).get(s.resume.agentId) ?? 'its agent';
       throw new HttpError(409, `${s.key} is held for ${agent} to resume until ${clockOf(s.resume.until)}; vantage_queue offers it again then`);
     }
     const events: { id: string; data: EventData }[] = [];
     // A claim that no longer holds ends with how it ended, so the history says the run before stopped (VAN-3080).
     if (s.claim && !holds && !claimedBy(s.claim, p)) events.push({ id: s.id, data: { type: 'released', userId: s.claim.userId, how: Date.parse(s.claim.until) <= Date.now() ? 'lapsed' : 'lost' } });
-    const run = runOf(p);
-    events.push({ id: s.id, data: { type: 'claimed', userId: p.userId, until: until(mins), agentId: p.agent?.id ?? null, run, ...(estimate !== undefined ? { estimate: estimate * 60 } : {}) } });
+    // After a wake, the history says whether the session that waited resumed the item or a new one took it.
+    const after = s.resume?.woke ? { after: { run: s.resume.run, how: same ? ('resumed' as const) : ('taken' as const) } } : {};
+    events.push({ id: s.id, data: { type: 'claimed', userId: p.userId, until: until(mins), agentId: p.agent?.id ?? null, run, ...(estimate !== undefined ? { estimate: estimate * 60 } : {}), ...after } });
     if (given) await keepHandout(tx, p.orgId, actor, given);
     // A run taking a claim it did not hold reads where the run before stopped; renewing its own reads nothing new.
     const card = s.claim && claimedBy(s.claim, p) ? '' : await resumeCard(tx, s.id, run);
