@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.75.0](https://github.com/orchard-suite/vantage/compare/v5.74.0...v5.75.0) (2026-12-09)
+
+### Features
+
+* **vantage:** sprout's dock, pill, and rail place ([580ae08](https://github.com/orchard-suite/vantage/commit/580ae08d7cbffedea29a42da3f6898f10db0e2f0))
+
+### Bug Fixes
+
+* **vantage:** shape the preview hub's seeded questions ([466ba53](https://github.com/orchard-suite/vantage/commit/466ba5311476646dea1cae26f9a9539e95d4a132))
+
 ## [5.74.0](https://github.com/orchard-suite/vantage/compare/v5.73.2...v5.74.0) (2026-12-09)
 
 ### Features
