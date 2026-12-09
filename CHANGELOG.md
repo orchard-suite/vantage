@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.86.4](https://github.com/orchard-suite/vantage/compare/v5.86.3...v5.86.4) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** show admins every personal job in a space ([d586b69](https://github.com/orchard-suite/vantage/commit/d586b69190849109b480789aca3d812c46c803c6))
+
 ## [5.86.3](https://github.com/orchard-suite/vantage/compare/v5.86.2...v5.86.3) (2026-12-09)
 
 ### Bug Fixes
