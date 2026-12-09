@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.63.0](https://github.com/orchard-suite/vantage/compare/v5.62.3...v5.63.0) (2026-12-09)
+
+### Features
+
+* **vantage:** a job rule carries its trigger ([6559a8f](https://github.com/orchard-suite/vantage/commit/6559a8f97f144040f4814ab59ce88fd2d0d5eeb4))
+
 ## [5.62.3](https://github.com/orchard-suite/vantage/compare/v5.62.2...v5.62.3) (2026-12-09)
 
 ### Bug Fixes
