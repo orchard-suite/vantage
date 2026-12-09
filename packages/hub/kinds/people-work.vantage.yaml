@@ -1,0 +1,32 @@
+vantage: 1
+title: People's work
+description: The base work kind the hub ships for work people do and close by hand (VAN-3154), the states, fields, and feel a team knows from Jira and Linear. Any card goes anywhere. In progress means someone said so, so nothing moves a card back when nobody holds it. Review is opt-in, by the space's check setting; at proof, the default, a person moves a card to Done on their word, graded attested. Its owner is its assignee and its asker its reporter. A workspace builds on it with a kind block of its own (prefix, name, base people-work).
+kind:
+  prefix: PWORK
+  name: People's work
+  base: work-item
+  labels:
+    - { name: type, type: choice, title: Type, choices: [task, bug, story] }
+    - { name: tags, type: text, title: Tags }
+    - { name: estimate, type: number, title: Estimate, min: 0 }
+  lifecycle: lifecycle
+views:
+  - id: lifecycle
+    kind: lifecycle
+    title: How people's work moves
+    question: Where can a card go, and who moves it?
+    direction: right
+    free: true
+    states:
+      - { id: backlog, text: Backlog, class: not-started, description: 'Filed, not yet planned' }
+      - { id: todo, text: To do, class: not-started, description: 'Planned, and nobody has started it' }
+      - { id: in-progress, text: In progress, class: in-progress, description: 'Someone said they are on it. It stays here until someone moves it, held or not' }
+      - { id: review, text: In review, class: in-progress, description: 'Shown only where the space has an agent or a person check: Done is reached from here, by approve' }
+      - { id: done, text: Done, class: done }
+      - { id: canceled, text: Canceled, class: parked, description: 'Not doing it. A duplicate is canceled with a duplicates link' }
+    moves:
+      # Every other pair is a free move, for anyone who writes the space (VAN-3154).
+      - { from: in-progress, to: review, label: ask for review }
+      # The check (VAN-3152): the space's check level says who makes it; at proof the review is not shown.
+      - { from: review, to: done, label: approve, who: [author, owner], approval: true, step: check }
+      - { from: review, to: in-progress, label: send back }

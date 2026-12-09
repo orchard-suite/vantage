@@ -13,7 +13,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { badRequest } from '../http.ts';
-import { kindIsNamed, kindNamed, kindNames, kindsIn, rootOf, stateOf, type KindRow } from './kinds.ts';
+import { kindIsNamed, kindNamed, kindNames, kindsIn, onPeopleWork, rootOf, stateOf, type KindRow } from './kinds.ts';
 import { membersOf, moveText, openMoves } from './gate.ts';
 import { findItem, reachOf, visibleWhere, type Found, type Reach } from './access.ts';
 import { linkText } from './links.ts';
@@ -68,6 +68,8 @@ export interface Card {
   readonly class: ItemState['class'];
   readonly since: string;
   readonly asker: string | null;
+  /** On the base for people's work, its owner is its assignee and its asker its reporter, in those words on every surface (VAN-3154). */
+  readonly trackerWords?: true;
   /** For a request: how its asker stands in its space now, a member, a filer, or neither (VAN-2027). */
   readonly askerStands?: AskerStanding;
   /** Who answers for it: a person's email, or team:<slug> (VAN-3024). */
@@ -224,6 +226,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     class: item.class,
     since: dayOf(item.stateSince),
     asker,
+    ...(onPeopleWork(def) ? { trackerWords: true as const } : {}),
     ...(isRequest(def) && item.askerId ? { askerStands: await askerStanding(ctx.db, item.workspaceId, item.askerId) } : {}),
     owner,
     scope,

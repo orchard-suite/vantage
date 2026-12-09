@@ -71,7 +71,7 @@ describe('a kind built on another kind', () => {
     const cw = await s.def('CW');
     expect(cw.base).toBe('SW');
     expect(cw.root).toBe('work-item');
-    expect(cw.labels.map((l) => l.name)).toEqual(['due', 'size', 'start', 'area', 'points']);
+    expect(cw.labels.map((l) => l.name)).toEqual(['due', 'size', 'priority', 'start', 'area', 'points']);
     expect(Object.keys(cw.roles).sort()).toEqual(['reviewer', 'tester']);
     expect(cw.parts).toEqual(['SW']);
     expect(cw.drawnIn).toEqual({ view: 'lifecycle', shipped: 'work-item' });

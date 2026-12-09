@@ -214,17 +214,17 @@ function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan' | 'whe
   const c = m.card;
   const row = (label: string, value: PropValue): Prop => ({ label, value });
   const people = (who: readonly string[]): PropValue => (who.length ? { kind: 'people', who } : { kind: 'nobody' });
-  const also = [...(c.holders.length === 1 && c.holders[0] === c.owner ? ['Holder'] : []), ...(c.asker && c.asker === c.owner ? ['Asker'] : [])];
+  const also = [...(c.holders.length === 1 && c.holders[0] === c.owner ? ['Holder'] : []), ...(c.asker && c.asker === c.owner ? [c.trackerWords ? 'Reporter' : 'Asker'] : [])];
   const parent = c.related.chain[c.related.chain.length - 1];
   const who = [
-    row('Owner', c.owner ? { kind: 'people', who: [c.owner], ...(also.length ? { also } : {}) } : { kind: 'nobody' }),
+    row(c.trackerWords ? 'Assignee' : 'Owner', c.owner ? { kind: 'people', who: [c.owner], ...(also.length ? { also } : {}) } : { kind: 'nobody' }),
     row('Working on it', people(c.holders)),
     // A run whose bridge beats works it now; one with no bridge holds it until its claim runs out (VAN-3080).
     ...(c.working ? [row('Working', { kind: 'agent', who: c.working.by, words: named(c.working.seen ? `${c.working.by}, working now` : `${c.working.by}, until ${whenText(c.working.until)}`) })] : []),
     ...(c.resume ? [row('Working', { kind: 'agent', who: c.resume.agent, words: `Paused. ${c.resume.agent} can pick it up again until ${whenText(c.resume.until)}.` })] : []),
     // The Delegation section says it whole where the page has one; the row is for an item with none.
     ...(c.delegated && !m.agents?.delegation ? [row('Delegated', { kind: 'text', text: named(c.delegated) })] : []),
-    ...(c.asker && c.asker !== c.owner ? [row('Asked by', { kind: 'people', who: [c.asker] })] : []),
+    ...(c.asker && c.asker !== c.owner ? [row(c.trackerWords ? 'Reporter' : 'Asked by', { kind: 'people', who: [c.asker] })] : []),
     ...(c.watchers.length ? [row('Watching', { kind: 'faces', who: c.watchers })] : []),
   ];
   const shown = Object.entries(c.labels).filter(([k]) => !(c.due && k === 'due') && !(m.insight && AGENT_LABELS.has(k)));

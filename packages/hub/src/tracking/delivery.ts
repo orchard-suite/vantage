@@ -8,7 +8,8 @@
  * one of them landed after it came back. Only the readers in `evidence.ts`
  * know a kind of evidence.
  */
-import type { LifecycleState } from '@vantage/model';
+import type { LifecycleState, StepLevel } from '@vantage/model';
+import { openAtCheck } from './steps.ts';
 import { attests } from './gate.ts';
 import { classOf, stateOf, type KindDef } from './kinds.ts';
 import type { ItemState } from './state.ts';
@@ -31,8 +32,10 @@ export function waitingState(def: KindDef): string | undefined {
  * asks for an independent check. Never a proof move, never the check, and
  * never one only a person given a role other than the worker's may make.
  */
-export function finishMove(def: KindDef, from: string): KindDef['moves'][number] | undefined {
+export function finishMove(def: KindDef, from: string, check: StepLevel<'check'> = 'proof'): KindDef['moves'][number] | undefined {
   return def.moves.find((m) => {
+    // On a free lifecycle, only a move open at the space's check level (VAN-3154).
+    if (!openAtCheck(def, m, check)) return false;
     // Never the check itself: proof passes it where its space says, and a checker elsewhere (VAN-3135).
     if (m.from !== from || (m.who ?? []).includes('proof') || m.independent || m.step === 'check') return false;
     if (attests(def, m)) return true;

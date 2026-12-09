@@ -16,6 +16,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import { kindAmong, kindSlug, type KindRow } from '../tracking/kinds.ts';
+import { levelOf, spaceSteps } from '../tracking/steps.ts';
 import type { FindQuery } from '../tracking/where.ts';
 import type { RoadmapLook } from '@vantage/model';
 import { find, type Row } from '../tracking/read.ts';
@@ -118,7 +119,8 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
 
   const views = [...viewsOf(current)];
   const props = itemProps(def);
-  const options = itemOptions(current, views, props, itemGroupings(def, [], {}));
+  const check = levelOf('check', def?.steps, spaceSteps(ws.settings));
+  const options = itemOptions(current, views, props, itemGroupings(def, [], { check }));
   const asked = q['view'] ?? (q['look'] ? LEGACY[q['look']] : undefined);
   const prefs = await readPrefs(ctx.db, p.userId);
   const mine = mineAt(prefs, place);
@@ -210,6 +212,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     ...(current ? { stateTotals: counts } : {}),
     ...(current ? { stateMore: (s: string) => viewHref(ws, current.address, 'list', { ...keep, state: s }) } : {}),
     ...(byState && display.view === 'board' ? { weekNote: 'Finished this week' } : {}),
+    check,
   });
   const events = current ? await eventsOf(ctx, current) : undefined;
   const mountQuery = current ? { ...(state ? { state } : {}), ...(due ? { due } : {}), ...(fact ? { fact } : {}), ...(filters.query && !error ? { query: filters.query } : {}) } : { query: error ? base : allOf(base, filters.query) };

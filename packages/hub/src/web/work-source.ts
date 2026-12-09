@@ -7,7 +7,9 @@
  * reads. With no kind picked, the source spans the space's kinds and
  * groups by state class, since states are each kind's own.
  */
-import type { KindDef, KindRow } from '../tracking/kinds.ts';
+import { roleWords, type KindDef, type KindRow } from '../tracking/kinds.ts';
+import { shownStates } from '../tracking/steps.ts';
+import type { StepLevel } from '@vantage/model';
 import type { Row } from '../tracking/read.ts';
 import { nameOf } from './people.ts';
 import { itemUrl } from './work-views.ts';
@@ -46,7 +48,7 @@ export function itemProps(k: KindDef | undefined): Prop[] {
   const labels = labelsOf(k).filter((l) => l.name !== 'due').map((l) => ({ id: `l-${l.name}`, text: l.title ?? l.name.charAt(0).toUpperCase() + l.name.slice(1), track: 'minmax(72px,auto)' }));
   return [
     { id: 'state', text: 'State', track: 'minmax(110px,auto)' },
-    { id: 'owner', text: 'Owner', track: 'minmax(110px,auto)' },
+    { id: 'owner', text: roleWords(k).owner, track: 'minmax(110px,auto)' },
     { id: 'holder', text: 'Holder', track: 'minmax(120px,auto)' },
     ...(k ? [] : [{ id: 'kind', text: 'Kind', track: 'minmax(72px,auto)' }]),
     ...labels,
@@ -68,7 +70,7 @@ export function itemOrders(k: KindDef | undefined): Choice[] {
 const choiceLabels = (k: KindDef | undefined) => labelsOf(k).filter((l) => l.type === 'choice' && l.choices?.length);
 
 /** The groupings a list of a kind can make, with the groups of each; counts by state come from the page's own count. */
-export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], opts: { readonly stateCounts?: Readonly<Record<string, number>>; readonly stateTotals?: Readonly<Record<string, number>>; readonly stateMore?: (state: string) => string; readonly weekNote?: string }): Grouping[] {
+export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], opts: { readonly stateCounts?: Readonly<Record<string, number>>; readonly stateTotals?: Readonly<Record<string, number>>; readonly stateMore?: (state: string) => string; readonly weekNote?: string; /** The space's check level: a free lifecycle shows its review only where a check asks for one (VAN-3154). */ readonly check?: StepLevel<'check'> }): Grouping[] {
   const seen = (f: (r: ItemRow) => string): Group[] => [...new Set(rows.map(f))].filter(Boolean).sort().map((v) => ({ id: v, text: v }));
   const owners = seen((r) => r.owner ?? '').map((g): Group => ({ ...g, mark: { kind: 'person', who: g.id }, text: nameOf(g.id) }));
   const holders = seen((r) => r.agent ?? r.holders[0] ?? '').map((g): Group => (rows.some((r) => r.agent === g.id) ? { ...g, mark: { kind: 'agent', who: g.id, live: false } } : { ...g, mark: { kind: 'person', who: g.id }, text: nameOf(g.id) }));
@@ -76,7 +78,7 @@ export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], 
   const states: Grouping | undefined = k && {
     id: 'state',
     text: 'State',
-    groups: k.states.map((s) => {
+    groups: shownStates(k, opts.check ?? 'proof').map((s) => {
       const count = opts.stateCounts?.[s.id];
       const done = s.class === 'done';
       // A limit counts every item of the kind in the state, whatever the list narrows to (VAN-3043).
@@ -87,7 +89,7 @@ export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], 
   const classes: Grouping = { id: 'class', text: 'State', groups: CLASSES.map((c) => ({ id: c.id, text: c.text, mark: ring(c.id), ...(c.id === 'parked' ? { folded: true } : {}) })) };
   const labels: Grouping[] = choiceLabels(k).map((l) => ({ id: `l-${l.name}`, text: l.title ?? l.name.charAt(0).toUpperCase() + l.name.slice(1), groups: [...l.choices!.map((v) => ({ id: v, text: v.charAt(0).toUpperCase() + v.slice(1), drop: { label: l.name, value: v } })), { id: '', text: `No ${(l.title ?? l.name).toLowerCase()}`, drop: { label: l.name, value: '' } }] }));
   const kinds = seen((r) => r.kind).map((g): Group => ({ ...g, text: rows.find((r) => r.kind === g.id)?.kindName ?? g.text }));
-  return [states ?? classes, { id: 'owner', text: 'Owner', groups: [...owners, nobodyGroup] }, { id: 'holder', text: 'Holder', groups: [...holders, nobodyGroup] }, ...labels, ...(k ? [] : [{ id: 'kind', text: 'Kind', groups: kinds }]), { id: 'none', text: 'None', groups: [] }];
+  return [states ?? classes, { id: 'owner', text: roleWords(k).owner, groups: [...owners, nobodyGroup] }, { id: 'holder', text: 'Holder', groups: [...holders, nobodyGroup] }, ...labels, ...(k ? [] : [{ id: 'kind', text: 'Kind', groups: kinds }]), { id: 'none', text: 'None', groups: [] }];
 }
 
 /** A pill for an item overdue or due soon; none for one that is neither. */

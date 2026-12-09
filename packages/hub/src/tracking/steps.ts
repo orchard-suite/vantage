@@ -77,6 +77,27 @@ export function shapeMove(m: LifecycleMove, levels: StepLevels): ShapedMove {
   return m;
 }
 
+/**
+ * Whether a move is open at a check level on a free lifecycle (VAN-3154):
+ * review there is opt-in. At proof no move goes into a state a check move
+ * leaves, so that state is never shown; at agent or person, only the
+ * check reaches the state it leads to. Every move of a lifecycle that is
+ * not free is open.
+ */
+export function openAtCheck(def: { readonly free?: true; readonly moves: readonly LifecycleMove[] }, m: LifecycleMove, check: StepLevel<'check'>): boolean {
+  if (!def.free) return true;
+  const checks = def.moves.filter((x) => x.step === 'check');
+  if (check === 'proof') return !checks.some((c) => c.from === m.to);
+  return m.step === 'check' || !m.free || !checks.some((c) => c.to === m.to);
+}
+
+/** The states a free lifecycle shows at a check level: at proof, none a check move leaves (VAN-3154). */
+export function shownStates<T extends { readonly id: string }>(def: { readonly free?: true; readonly moves: readonly LifecycleMove[]; readonly states: readonly T[] }, check: StepLevel<'check'>): T[] {
+  if (!def.free || check !== 'proof') return [...def.states];
+  const hidden = new Set(def.moves.filter((x) => x.step === 'check').map((c) => c.from));
+  return def.states.filter((st) => !hidden.has(st.id));
+}
+
 /** What each level says, as a line of a space's profile reads it. */
 const LEVEL_WORDS: { readonly [S in Step]: Readonly<Record<StepLevel<S>, string>> } = {
   plan: { agent: 'the agent, in its person\'s session or under a standing delegation', person: 'a person' },

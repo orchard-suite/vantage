@@ -185,7 +185,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
     // A live mirror's items change only in their tracker (VAN-3076); each item's read gives its edit at link.
     ...(mirror?.live ? [`mirrored from ${trackerName(mirror.tracker)} project ${mirror.project} (${mirror.site}): read only in Vantage; each item's read gives its source and edit at link`] : []),
     `states: ${def.states.map((s) => `${s.id} (${s.class}) ${counts[s.id] ?? 0}`).join(', ')}`,
-    `moves: ${def.moves.map((m) => `${m.from}→${m.to}${m.label ? ` ${m.label}` : ''}${(m.who ?? []).length ? ` [${m.who!.join(', ')}]` : ''}${(m.needs ?? []).length ? ` needs ${m.needs!.join(', ')}` : ''}`).join('; ')}`,
+    `moves: ${def.moves.filter((m) => !m.free).map((m) => `${m.from}→${m.to}${m.label ? ` ${m.label}` : ''}${(m.who ?? []).length ? ` [${m.who!.join(', ')}]` : ''}${(m.needs ?? []).length ? ` needs ${m.needs!.join(', ')}` : ''}`).join('; ')}${def.free ? `${def.moves.some((m) => !m.free) ? '; ' : ''}any other state to any other, by anyone who writes the space, with no note (free, VAN-3154)` : ''}`,
     `${stepsLine(levelOf('check', def.steps, (await stepsIn(ctx.db, [kind.workspace_id])).get(kind.workspace_id)))}${gatesLine(def) ? `; ${gatesLine(def)}` : ''}`,
     ...(def.labels.length ? [`labels: ${def.labels.map((l) => `${l.name} (${l.type}${l.choices ? `: ${l.choices.join(', ')}` : ''})`).join(', ')}`] : []),
     ...(Object.keys(def.roles).length ? [`roles: ${Object.entries(def.roles).map(([r, w]) => `${r} = ${w.join(', ')}`).join('; ')}`] : []),

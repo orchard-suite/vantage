@@ -2932,6 +2932,19 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   box, and no live claim, goes to done, attested, with the note "nothing
   to ship: no commit names it"; a commit that lands later links as proof
   and never reopens it (VAN-3153).
+- **The base for people's work.** The hub ships `people-work`, built on
+  the work item, for work people do and close by hand (VAN-3154):
+  backlog, to do, in progress, in review, done, canceled, with `type`,
+  `tags`, and `estimate` beside the root's `size`, `priority`, `start`,
+  and `due`. Its lifecycle is free: any card goes from any state to any
+  other, for anyone who writes the space, with no note, and a move it
+  draws by name keeps its rule. Review is opt-in by the space's check:
+  at proof, in review is not shown and a person moves a card to done on
+  their word, attested; at agent or person, done is reached only by the
+  approve from in review. It draws no `work stops`, so a card nobody
+  holds stays in progress. The owner reads as Assignee and the asker as
+  Reporter on every surface for this base. A tracker import with no
+  mapping lands here, each tracker state on the state that says the same.
 - **Each step shows whether its work is done (VAN-5043).** The hub works
   out on each read whether a plan is ready, from the needs its approval
   names, and says what is missing and who wrote it; the item's text, its
@@ -3162,7 +3175,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   todo, doing, done, with a `due` date, any move by authors or the
   owner. A space may keep several. Every personal and team space has
   one, named Tasks, from its first day (VAN-3133), and a work list on
-  `agentic-work`, named Work (VAN-3135): making the space queues a
+  `people-work`, named Work (VAN-3154), and gets a list on
+  `agentic-work`, named Agentic work, when it first connects a
+  repository (VAN-3135); a first-day Work list on `agentic-work` that
+  holds no item, in a space with no repository, moves onto `people-work`
+  as the worker starts: making the space queues a
   `space-lists` job that writes each kind's file, and the worker, as it
   starts, writes each list for every personal and team space that keeps
   none, so a worker of the release before never decides which. A person's

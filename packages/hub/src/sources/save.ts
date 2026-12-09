@@ -19,6 +19,7 @@ import { badRequest, conflict } from '../http.ts';
 import { Name, Slug, who } from '../api/common.ts';
 import { connectorChanged, connectorIn, sourceById, workspaceConnectors, type SourceRow } from './repo.ts';
 import { poolRefusal } from './runs.ts';
+import { bringsRepository, queueLists } from '../tracking/projects.ts';
 
 /** A connector kind with no settings of its own: whatever the client pushes is the batch. */
 export const PUSH_CONNECTOR = 'push';
@@ -69,6 +70,8 @@ export async function createConnector(ctx: AppContext, p: Principal, surface: Su
   await ctx.db.query('insert into sources (id, org_id, workspace_id, name, slug, connector, config, client_id, every_minutes, enabled, created_by) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)', [id, p.orgId, workspaceId, input.name, slug, input.connector, JSON.stringify(input.config), input.clientId, input.every, input.enabled, p.userId]);
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'connector.create', surface, target: `connector:${id}`, details: { workspaceId, slug, connector: input.connector, clientId: input.clientId, every: input.every } });
   ctx.log.info('connector.created', { connectorId: id, workspaceId, slug, connector: input.connector, clientId: input.clientId, every: input.every });
+  // A space that connects a repository gets the list for work an agent builds and proof ships (VAN-3154).
+  if (bringsRepository(ctx, input.connector)) await queueLists(ctx.db, p.orgId, workspaceId);
   return (await sourceById(ctx.db, id))!;
 }
 
@@ -80,6 +83,7 @@ export async function updateConnector(ctx: AppContext, p: Principal, surface: Su
   await ctx.db.query('update sources set name = $2, connector = $3, config = $4, client_id = $5, every_minutes = $6, enabled = $7, approval = $8, changed_by = $9, updated_at = now() where id = $1', [s.id, input.name, input.connector, JSON.stringify(input.config), input.clientId, input.every, input.enabled, approval, p.userId]);
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'connector.update', surface, target: `connector:${s.id}`, details: { connector: input.connector, clientId: input.clientId, every: input.every, enabled: input.enabled, approvalTakenBack: approval !== s.approval, ...(kept ? { approvalKept: 'an org admin made the change' } : {}) } });
   if (approval !== s.approval) ctx.log.info('connector.approval.reset', { connectorId: s.id, reason: 'kind, client, or settings changed' });
+  if (input.connector !== s.connector && bringsRepository(ctx, input.connector)) await queueLists(ctx.db, p.orgId, s.workspace_id);
   return (await sourceById(ctx.db, s.id))!;
 }
 

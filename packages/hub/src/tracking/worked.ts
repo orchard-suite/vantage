@@ -40,6 +40,8 @@ import { isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, par
 import { deliverySteps, finishMove, hasDeliveryPath, pastTheWork, stillCarried, type Step } from './delivery.ts';
 import { allMet, criteriaOf } from './criteria.ts';
 import { checkMoveFrom, proofPass } from './proof-check.ts';
+import { levelOf, stepsIn } from './steps.ts';
+import type { StepLevel } from '@vantage/model';
 import type { EvidenceContext } from './evidence.ts';
 import { parseTicket, ticketState } from './tickets.ts';
 import { itemTransaction, lockItems } from './feed.ts';
@@ -249,11 +251,13 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
       return (x) => namedBy(def, x, m);
     };
     const before: ItemState = s;
+    // A free lifecycle finishes by what its space's check level leaves open (VAN-3154).
+    const check = def.free ? levelOf('check', def.steps, (await stepsIn(tx, [s.workspaceId])).get(s.workspaceId)) : 'proof';
     // Proof and a met Done when take turns: proof starts it, every line met finishes it, and proof may then ship it (VAN-3128).
     for (let round = 0; round < 3; round++) {
       const at: ItemState = s;
       const met = await linesMet(tx, s);
-      const finish = metFinish(def, s, proof, met);
+      const finish = metFinish(def, s, proof, met, check);
       if (finish) s = await hubMove(tx, orgId, def, s, finish.to, proof, told, await namer(), FINISHED);
       // Where proof checks built work, it passes the check too (VAN-3135).
       // On every kind that draws the check, the root's review too (VAN-3152).
@@ -351,10 +355,10 @@ const mayStop = (def: KindDef, s: Pick<ItemState, 'class' | 'state'>): boolean =
  * (VAN-3136); none for an item with no Done when, or whose kind draws no
  * finish from where it stands.
  */
-function metFinish(def: KindDef, s: ItemState, proof: Proof, met: boolean): ReturnType<typeof finishMove> {
+function metFinish(def: KindDef, s: ItemState, proof: Proof, met: boolean, check: StepLevel<'check'>): ReturnType<typeof finishMove> {
   if (!met || !mayFinish(s)) return undefined;
   if (!proof.commits.every((c) => proof.releases.some((r) => r.repository === c.repository && r.sha === c.sha))) return undefined;
-  return finishMove(def, s.state);
+  return finishMove(def, s.state, check);
 }
 
 /** For a kind proof never moves on: back to where its work starts once nobody is on it, by the `work stops` move it draws (VAN-3136). */

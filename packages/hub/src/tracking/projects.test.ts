@@ -1,4 +1,4 @@
-/** A project in one act (VAN-0007): a personal or team space has a task list and a work list from its first day (VAN-3133, VAN-3135), a task goes in from any page in one line, and New project writes the kinds behind it; nobody meets a kind file. */
+/** A project in one act (VAN-0007): a personal or team space has a task list and a work list from its first day (VAN-3133, VAN-3154), a task goes in from any page in one line, and New project writes the kinds behind it; nobody meets a kind file. */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { bootOf, pageModel, testApp, type TestApp } from '../testing.ts';
 import { createSpaces, type CreateSpace } from '../web/create-model.ts';
@@ -51,10 +51,10 @@ describe('a task list', () => {
     // The list ships with the hub: no kind document stands behind it (VAN-3144).
     expect([kind.document_id, kind.builtin]).toEqual([null, 'task']);
     expect([kind.name, kind.workspace_id, kind.definition.root]).toEqual(['Tasks', own.id, 'task']);
-    // Beside it, a work list on the agentic base, whose check is its proof (VAN-3135).
+    // Beside it, a work list on the base for people's work, whose review is the check (VAN-3154).
     const listed = (await kindNamed(t.ctx.db, ada.principal.orgId, `${own.slug}/work`))!;
-    expect([listed.name, listed.workspace_id, listed.definition.base]).toEqual(['Work', own.id, 'agentic-work']);
-    expect(listed.definition.moves.find((m) => m.from === 'verifying' && m.to === 'shipping')?.step).toBe('check');
+    expect([listed.name, listed.workspace_id, listed.definition.base]).toEqual(['Work', own.id, 'people-work']);
+    expect(listed.definition.moves.find((m) => m.from === 'review' && m.to === 'done')?.step).toBe('check');
     // A second pass, or the backfill after a migration, makes nothing more.
     expect(await listsFor(t.ctx, own.id)).toEqual([]);
     expect(await backfillLists(t.ctx)).toBe(0);

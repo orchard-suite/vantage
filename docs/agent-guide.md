@@ -2515,13 +2515,15 @@ views: []
   flat values the hub shows, sorts, and filters; a nested value or a
   document is never a label. A kind's labels and roles add to its base's;
   a label it names again takes the base label's place.
-- `base` is a kind the hub ships (`agentic-work`, `work-item`,
+- `base` is a kind the hub ships (`agentic-work`, `people-work`, `work-item`,
   `roadmap-item`, `milestone`, `goal`, `proposal`, `risk`, `request`, or
   `insight`), or another kind's address (`shop/shop-work`) in any
   workspace you can read.
   Build a program's work kind on `agentic-work`, the workflow for
   agentic engineering (VAN-3071): it builds on `work-item`, so it keeps
-  `due` and `size`, and adds `horizon`. `work-item` stays for the kinds
+  `due`, `size`, and `priority`, and adds `horizon`. Build work people do
+  by hand on `people-work`, a tracker's workflow (VAN-3154,
+  guide#the-base-for-peoples-work). `work-item` stays for the kinds
   already on it. Its review (`approve`, In review to Done) is the check
   step, so the space's check level says who passes it, as on
   `agentic-work` (VAN-3152): at `proof` the hub passes it once every line
@@ -2765,6 +2767,13 @@ views:
   of a state only proof moves on is a proof move. Leaving out an optional
   state draws a proof move from each state before it to each after it.
   The save of a kind that drops a gate is refused, naming what it dropped.
+- `free: true` on a lifecycle lets any card go anywhere (VAN-3154): every
+  state reaches every other, for anyone who writes the space, with no
+  note. A move it draws by name keeps its own rule. A state a check move
+  (`step: check`) leaves shows only where the space has an agent or a
+  person check: at proof no move goes there, and at agent or person only
+  the check reaches the state it leads to. A kind's outline says `any
+  other state to any other` in place of every free move.
 - A kind's first state is its inbox when it is not started and leads on
   to another state not started. A move out of it, short of starting the
   work, is the `triage` act a standing delegation may list. It draws as a flow: work reads from the first state, and done
@@ -2848,12 +2857,48 @@ by drawing its own lifecycle with a proof move from `shipping` to
 `done`. No lifecycle draws a state that waits for a person: a question
 is a fact on the item, asked in any state (guide#agents-on-items).
 
-Every personal and team space has a work list on the base from its first
-day, a kind named Work the hub writes beside its Tasks (VAN-3135):
-`ADAW` for a person whose space is `ada`, `SEW` for a team space named
-Systems Engineering. Spaces made before get one too; a restricted area
-gets none. It is built on the base and draws nothing of its own, so a
-release that changes the base reshapes every list at once.
+A space gets a list on this base, a kind named Agentic work at
+`<space>/agentic-work`, when it first connects a repository (a `git`
+connector), beside its Work list on `people-work` (VAN-3154). A space
+made before VAN-3154 whose Work list holds items keeps it on this base.
+The list is built on the base and draws nothing of its own, so a release
+that changes the base reshapes every list at once.
+
+#### The base for people's work
+
+`people-work` (VAN-3154) is the base for work people do and close by
+hand, as Jira and Linear give a new team. Every personal and team space
+has a list on it from its first day, a kind named Work at
+`<space>/work`, beside its Tasks; a restricted area gets none. A first-day
+Work list on `agentic-work` that holds no item, in a space that connects
+no repository, moved onto this base when it shipped.
+
+| State | Class | Who moves it |
+|---|---|---|
+| `backlog` | not started | filed, not yet planned; where a new card starts |
+| `todo` | not started | planned, and nobody has started it (To do) |
+| `in-progress` | in progress | someone said they are on it; it stays when nobody holds it, since the base draws no `work stops` |
+| `review` | in progress | shown only where the space has an agent or a person check: `approve`, the check step, takes it to `done`; `send back` returns it |
+| `done` | done | at proof, a person moves a card here on their word, graded attested; with a Done when, the hub moves it once every line is met |
+| `canceled` | parked | not doing it; a duplicate is canceled with a `duplicates` link |
+
+- Its lifecycle is `free`: anyone who writes the space moves a card from
+  any state to any other with no note, by drag, by key, or through the
+  API. At `agent` or `person`, `done` is reached only by `approve` from
+  `review`, by someone who did not work it where self approval is off.
+- Its fields are a ticket's: `type` (task, bug, story), `tags` (text),
+  `estimate` (a number), and the root's `size`, `priority` (highest,
+  high, medium, low, lowest), `start`, and `due`. A subtask is a part; an
+  epic is its parent.
+- The owner is the item's assignee and the asker its reporter, in those
+  words on its page, the board, and its text: `assignee:` and
+  `reporter:` in place of `owner:` and `asker:`. A write names the owner
+  as `assignee:` or `owner:`, once.
+- A tracker import with no mapping file lands here: each tracker state
+  goes to the state that says the same (To Do to `todo`, Won't Do to
+  `canceled`), and one that says nothing the base has is answered as
+  unmapped. A tracker's project that keeps its own workflow brings a
+  mapping and cuts over with it.
 
 #### Who does each step
 
