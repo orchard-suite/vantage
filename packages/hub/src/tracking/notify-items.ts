@@ -112,7 +112,8 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
       const jobs = await jobActsFor(ctx.db, def, a.after.workspaceId);
       const steps = (await stepsIn(ctx.db, [a.after.workspaceId])).get(a.after.workspaceId);
       const line = a.data.type === 'moved' && a.after.class === 'parked' && a.after.askerId ? await citedOn(ctx.db, a.after.id) : undefined;
-      const notices = noticesOf({ def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', label }, mentioned, ...(scopeName ? { scopeName } : {}), today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS, selfOff, jobs, ...(steps ? { steps } : {}), ...(line ? { line } : {}) });
+      const decider = a.data.type === 'moved' && a.before?.class === 'parked' && a.after.askerId ? await deciderOf(ctx.db, a.after.id, a.data.from) : undefined;
+      const notices = noticesOf({ def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', label }, mentioned, ...(scopeName ? { scopeName } : {}), ...(decider ? { decider } : {}), today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS, selfOff, jobs, ...(steps ? { steps } : {}), ...(line ? { line } : {}) });
       deliveries.push(...(await sendNotices(ctx, a.after, notices)));
     }
   } catch (err) {
@@ -184,4 +185,10 @@ export async function noticeUnfinished(ctx: AppContext, s: Pick<ItemState, 'id' 
   } catch (err) {
     ctx.log.error('item.unfinished.notice.failed', { error: err as Error, item: s.key });
   }
+}
+
+/** The person who made the newest move into a state: themselves, or the person their agent acted for. */
+async function deciderOf(db: Db, itemId: string, state: string): Promise<string | undefined> {
+  const row = await maybe<{ actor_id: string | null }>(db, "select actor_id from item_events where item_id = $1 and type = 'moved' and data ->> 'to' = $2 order by position desc limit 1", [itemId, state]);
+  return row?.actor_id ?? undefined;
 }

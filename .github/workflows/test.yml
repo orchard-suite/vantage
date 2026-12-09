@@ -2,8 +2,17 @@ name: Test
 
 on:
   pull_request:
-  # The release runs this beside its build, as a witness that holds nothing up.
-  workflow_call:
+  # Every push to main runs the check again from a clean checkout, as a
+  # witness in a run of its own beside the release (ORC-5004).
+  push:
+    branches: [main]
+    # Prose that ships is product: the skills, and the guide the hub hands to agents.
+    paths:
+      - '**'
+      - '!**/*.md'
+      - '!docs/**'
+      - 'skills/**'
+      - 'docs/agent-guide.md'
 
 permissions:
   contents: read

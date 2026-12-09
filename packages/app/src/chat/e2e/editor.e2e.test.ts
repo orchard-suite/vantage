@@ -83,6 +83,15 @@ async function marksSettle(page: Page, name: string, expected: readonly string[]
 const docText = (page: Page): Promise<string> => page.evaluate(() => (document.querySelector('.tiptap') as unknown as { editor: { state: { doc: { textContent: string } } } }).editor.state.doc.textContent);
 const caret = (page: Page): Promise<number> => page.evaluate(() => (document.querySelector('.tiptap') as unknown as { editor: { state: { selection: { from: number } } } }).editor.state.selection.from);
 
+/** Presses ArrowRight until the caret stands at a position. It is walked there, never counted: while the box settles after an edit, it may take an arrow as its own fix-up. */
+async function walkTo(page: Page, at: number): Promise<void> {
+  for (let i = 0; i < 12 && (await caret(page)) !== at; i++) {
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(50);
+  }
+  expect(await caret(page)).toBe(at);
+}
+
 type Step = { readonly press: string } | { readonly type: string };
 const press = (...keys: string[]): Step[] => keys.map((key) => ({ press: key }));
 
@@ -104,7 +113,19 @@ interface MarkerCase {
 
 const MARKER_CASES: readonly MarkerCase[] = [
   { name: 'deleting the opening markers removes bold', value: '**bold** after', caret: 1, keys: press('Delete', 'Delete'), expected: 'bold** after', marks: {} },
-  { name: 'turning ** into * makes it italic', value: '**bold** after', caret: 1, keys: press('Delete', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'Delete'), expected: '*bold* after', marks: { italic: ['bold'] } },
+  {
+    name: 'turning ** into * makes it italic',
+    value: '**bold** after',
+    caret: 1,
+    keys: async (page) => {
+      await page.keyboard.press('Delete');
+      await page.waitForFunction(() => (document.querySelector('.tiptap') as unknown as { editor: { state: { doc: { textContent: string } } } }).editor.state.doc.textContent === '*bold** after');
+      await walkTo(page, 6);
+      await page.keyboard.press('Delete');
+    },
+    expected: '*bold* after',
+    marks: { italic: ['bold'] },
+  },
   {
     name: 'backspacing from the closing edge keeps italic',
     value: '**bold** after',
@@ -112,10 +133,7 @@ const MARKER_CASES: readonly MarkerCase[] = [
     keys: async (page) => {
       await page.keyboard.press('Delete');
       await page.waitForFunction(() => (document.querySelector('.tiptap') as unknown as { editor: { state: { doc: { textContent: string } } } }).editor.state.doc.textContent === '*bold** after');
-      for (let position = 2; position <= 8; position += 1) {
-        await page.keyboard.press('ArrowRight');
-        await page.waitForFunction((p) => (document.querySelector('.tiptap') as unknown as { editor: { state: { selection: { from: number } } } }).editor.state.selection.from === p, position);
-      }
+      await walkTo(page, 8);
       await page.keyboard.press('Backspace');
     },
     expected: '*bold* after',

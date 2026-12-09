@@ -33,4 +33,20 @@ describe("Sprout's turns on the organization's spend", () => {
     expect(await spentSince(ctx.db, owner.orgId, owner.userId, month)).toBe(0.017);
     await ctx.db.close();
   });
+
+  test('keep each turn its tool calls by name, and the ones that failed, and nothing a call said', async () => {
+    const ctx = await testContext();
+    const { principal } = await testUser(ctx, 'ana');
+    const owner = { orgId: principal.orgId, userId: principal.userId };
+    const c = await createConversation(ctx.db, owner, '');
+    const toolNames = { vantage_read: { calls: 2, errors: 1 }, WebSearch: { calls: 1, errors: 0 } };
+    await recordTurn(ctx.db, { ...owner, conversationId: c.id, model: 'claude-test', outcome: 'done', tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, tools: 3, toolErrors: 1, toolNames });
+    await recordTurn(ctx.db, { ...owner, conversationId: c.id, model: 'claude-test', outcome: 'done', tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, costUsd: 0 });
+    const rows = await ctx.db.query<{ tools: number; tool_errors: number; tool_names: unknown }>('select tools, tool_errors, tool_names from sprout_turns order by tools desc');
+    expect(rows).toEqual([
+      { tools: 3, tool_errors: 1, tool_names: toolNames },
+      { tools: 0, tool_errors: 0, tool_names: {} },
+    ]);
+    await ctx.db.close();
+  });
 });

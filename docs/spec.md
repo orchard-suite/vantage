@@ -3785,8 +3785,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Triage for the rest. The triage agent declines a request alone only
   when its alignment quotes the line (the need `cited`, VAN-3149); the
   asker is told what became of their request, with the line, and may
-  answer back, which returns it to new for its owner and not to the
-  agent. A kind's `#declines` part counts its declined items by the
+  answer back, which returns it to new and tells whoever declined it
+  (or the person their agent acts for) and its owner, not the agent. A kind's `#declines` part counts its declined items by the
   line each quotes.
 - **Goals.** The hub ships `goal`, a kind a workspace builds on. A goal
   has a year or a period, a weight (its owner's review weight, in
@@ -4107,7 +4107,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   to that person and their manager. The catalog
   lists them; the hub stays their home.
   Sprout's use goes too, as `vantage_sprout_use`: counts per whole day
-  and per person, workspace, model, and skill, never a conversation's
+  and per person, workspace, model, skill, and tool, never a conversation's
   words, so the estate's catalog keeps the reports on use, spend, and
   health (ORC-0071 point 12).
 - **Not in the hub.** A module's fields, layouts, and exports. What runs

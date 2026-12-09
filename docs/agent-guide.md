@@ -5975,8 +5975,9 @@ body as the action.
 alone only when its alignment quotes the line it goes against
 (guide#the-triage-job). The asker is told, with the line, and may
 answer back: the move `answer back` takes a note and returns the
-request to `new`, where its owner reads it. The agent is not sent it
-again. `REQ#declines` counts a kind's declined items by the line each
+request to `new`. Whoever declined it hears the answer, with the
+asker's words: the person, or the person their agent acts for, and the
+request's owner when it has one. The agent is not sent it again. `REQ#declines` counts a kind's declined items by the line each
 quotes, the most hit first. A line that is hit often may be a line to
 change.
 
@@ -6029,7 +6030,8 @@ It acts as its template's own agent, in its install's workspace alone.
      (VAN-3149): move it to `declined` with a note that quotes the
      line, names its record, and says what would change the answer. The
      hub refuses the move with no quoted line. The asker is told and
-     may answer back; an answer goes to the owner, never to you.
+     may answer back; the answer goes to the person you act for and the
+     owner, never to you.
    - It is not the program's, but no written line says so: write the
      alignment `against` with no `line`, go on, and suggest `decline`
      in step 9. Its owner decides.

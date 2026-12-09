@@ -129,8 +129,9 @@ check (`make check evals`) on exactly what lands and signs a landing proof
 that the release verifies. CI verifies that proof and builds at once,
 through the pipeline kit (`orchard-suite/pipelines`, at `@v2`). It runs
 `make check` on GitHub's hosted runners (`.github/workflows/test.yml`) on
-every pull request, and beside every release as a witness that holds
-nothing up; a red witness is fixed forward. `make evals` runs every
+every pull request, and on every push to main as a witness in a run of
+its own, so the release run never waits for it; a red witness is fixed
+forward. `make evals` runs every
 skill eval whenever a skill, an eval, or the plugin's manifest changed
 since `origin/main`; they need the lander's Claude credential, so they
 gate the landing, never CI. One gate runs on a machine at a time; a
