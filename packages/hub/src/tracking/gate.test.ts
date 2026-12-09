@@ -7,7 +7,7 @@ import type { ItemState } from './state.ts';
 import type { Ground } from './ground.ts';
 
 /** Ground that asks nothing: no criteria, no unknowns, not stale. */
-const ground: Ground = { criteria: 0, open: [], unknowns: [], stale: false };
+const ground: Ground = { criteria: 0, open: [], unknowns: [], stale: false, outside: false };
 
 const def = kindOf(parseDocumentText(`title: Payouts
 kind: { prefix: PAY, name: Payouts, lifecycle: flow }

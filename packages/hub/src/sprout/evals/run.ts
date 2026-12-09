@@ -29,6 +29,7 @@ import { saveLayer } from '../layers.ts';
 import { createConversation, enqueue, eventsAfter } from '../store.ts';
 import { budgetOf, countGrade, judgeText, MACHINERY, scoreOf, transcriptOf, type Caller, type CaseHub, type SproutCase, type Verdict } from './case.ts';
 import { CASES } from './cases/index.ts';
+import { verdictOf } from './verdict.ts';
 
 /** How long one turn may take before the run is a fault. */
 const TURN_MS = 6 * 60_000;
@@ -157,9 +158,9 @@ async function judge(ctx: AppContext, rubric: string, text: string): Promise<{ p
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
-  const verdict = /^(PASS|FAIL)\b:?\s*(.*)$/m.exec(out.trim().split('\n').at(-1) ?? '');
+  const verdict = verdictOf(out);
   if (!verdict) throw new Fault(`the judge gave no verdict: ${out.slice(-200)}`);
-  return { pass: verdict[1] === 'PASS', why: verdict[2] || verdict[1]! };
+  return verdict;
 }
 
 export interface RunOptions {

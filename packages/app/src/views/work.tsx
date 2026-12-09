@@ -67,6 +67,26 @@ function Body({ w, picked, pick, clear, say }: { readonly w: WorkModel; readonly
           says who files.
         </p>
       ) : null}
+      {w.door?.declines ? (
+        <div className="none-here">
+          <b>Declined on a written line.</b> A line that is hit often may be a line to change.
+          <ul>
+            {w.door.declines.map((d) => (
+              <li key={`${d.ref}:${d.quote}`}>
+                {d.n} on {d.ref}, &ldquo;{d.quote}&rdquo;:{' '}
+                {d.keys.map((k, i) => (
+                  <span key={k.key}>
+                    {i ? ', ' : ''}
+                    <a className="link" href={k.href}>
+                      {k.key}
+                    </a>
+                  </span>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {w.board ? <BoardBarView b={w.board} say={say} /> : null}
       <ListEngine src={w.list.source} d={w.list.display} picked={picked} pick={pick} clear={clear} say={say} />
     </>

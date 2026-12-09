@@ -37,20 +37,28 @@ kind: { name: Payments risks, base: risk }
 - A request's card says how its asker stands, worked out when it is
   read: `asker stands: member`, `filer`, or `neither` (their way in was
   taken away after they filed). A member's request may go straight to
-  work; shape a filer's against the space's standards and records
-  first. Its lifecycle: `new`, `triaging` (with the triage agent),
-  `triaged`, `accepted`, `declined`, and `duplicate`. A question on a
+  work. One from anyone else is aligned first (VAN-3148,
+  guide#alignment): the hub refuses to accept it until an alignment
+  that fits stands on it. Its lifecycle: `new`, `triaging` (with the
+  triage agent), `triaged`, `accepted`, `declined`, and `duplicate`.
+  Its asker hears when it is accepted, declined, or marked a duplicate,
+  and may answer a decline back to `new` with a note. A question on a
   request goes to the person who filed it, in whatever state it stands
   (VAN-3137).
 - With no triage agent installed in the space, nothing of triage shows
   there. A person sets the request's owner, scope, and `size` as on any
   item, and accepts it (note), declines it (note), marks it a duplicate
-  (`link:duplicates`), or asks the asker, straight from `new`.
+  (`link:duplicates`), or asks the asker, straight from `new`. A
+  request from outside the team is aligned first, by the person's own
+  agent or with Align it with Sprout on its page.
 - Where a triage agent is installed (VAN-3134, guide#the-triage-job), a
   request goes to it: by itself when the install says so, or with one
-  press of Triage, which needs nothing from the person. In `triaging`
+  press of Triage, which needs nothing from the person; one asked from
+  outside the team goes to it by itself either way. In `triaging`
   only the agent moves it: to `triaged` (owner, scope, and size set), to
-  `duplicate`, or back to `new` with what it tried and what it needs. It
+  `duplicate`, to `declined` when it quotes the line the request goes
+  against (VAN-3149), or back to `new` with what it tried and what it
+  needs. It
   may ask the asker and stop; their answer sends the request to it
   again. A person then makes only the decision, accept or
   decline, from the agent's pick. The work a request becomes links

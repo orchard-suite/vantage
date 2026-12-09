@@ -93,6 +93,17 @@ export async function spineSeams(ctx: Pick<AppContext, 'blob' | 'log'>, db: Db, 
   return seams;
 }
 
+/** The words of each seam of the workspace's spine that cites a record: what a quote of a line the record decided may come from. */
+export async function seamTexts(ctx: Pick<AppContext, 'blob' | 'log'>, db: Db, orgId: string, workspaceId: string, decisionId: string): Promise<string[]> {
+  const doc = await documentBySlug(db, workspaceId, SPINE);
+  const head = doc ? await headVersion(db, doc) : undefined;
+  if (!head) return [];
+  const pages = await pageBytes(ctx, orgId, head.attachments);
+  const blocks = Object.values(pages).flatMap((bytes) => seamBlocks(new TextDecoder().decode(bytes)));
+  const found = await resolveRecords(db, orgId, blocks.flatMap((b) => [...b.text.matchAll(CITATION_TOKEN)].map((m) => m[1]!)));
+  return blocks.filter((b) => [...b.text.matchAll(CITATION_TOKEN)].some((m) => found.get(m[1]!)?.row.id === decisionId)).map((b) => b.text);
+}
+
 /**
  * Keeps the spine's seams as rows (VAN-3111), read again whenever the
  * spine's head changes: an approved item that rests on a record goes stale

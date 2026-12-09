@@ -145,8 +145,19 @@ you; these are the ones that differ:
 - **Triage and Shaping are planning.** Accept, decline, or mark a
   duplicate only for the owner (or as their agent in a session they
   started), or in a background run under a delegation that lists
-  `triage`. In Shaping, draft the requirements and the design in the
-  item's body. The move into Ready approves the plan. In a session your
+  `triage`. Accepting says the problem is the program's; it approves
+  no fix. An ask from outside the team is weighed against the
+  program's lines first, and the hub refuses the accept until it is
+  (`guide#alignment`, the `align` skill). In Shaping, draft the
+  requirements and the design in the item's body: the one general way,
+  what changes, what is reworked, what retires, and the records it
+  owes. Then weigh the fix against the program's lines when the ask
+  came from outside the team, or the fix changes a building block or
+  a seam of the spine, owes a decision record, touches a protected
+  path, or changes something another program owns; write it with
+  `align`. A fix
+  that goes against a line goes to the owner as a question, never
+  around the line. The move into Ready approves the plan. In a session your
   person started, make it when they told you to do the work: what they
   said in the conversation is the approval. In a background run, make
   it only under a standing delegation that covers the item. A job never

@@ -2,7 +2,8 @@
  * Whether an item's plan is ready, and the work its step asks for
  * (VAN-5043). A plan is ready when the move that approves it would find
  * every need it names met: on the shipped agentic base, a Done when list,
- * a size, and no open unknown it waits on. The hub works it out on each
+ * a size, no open unknown it waits on, and a fix that goes against no line
+ * of its program (VAN-3151). The hub works it out on each
  * read, from the same needs the gate checks, so the page, the item's text,
  * and the refusal never disagree. Nobody sets it.
  *
@@ -15,6 +16,7 @@ import { agentLabels } from '../auth/agents.ts';
 import type { AppContext } from '../context.ts';
 import type { Ground } from './ground.ts';
 import { groundOf } from './ground.ts';
+import { weighed } from './gate.ts';
 import { people } from './item-turn.ts';
 import type { KindDef } from './kinds.ts';
 import { classOf, stateOf } from './kinds.ts';
@@ -42,6 +44,8 @@ export function planMove(def: KindDef, from: string): LifecycleMove | undefined 
 function lacks(n: string, item: ItemState, ground: Ground): string | null {
   if (n === 'criteria') return ground.criteria > 0 ? null : 'a Done when list';
   if (n === 'answered') return ground.unknowns.length === 0 ? null : `an answer to ${ground.unknowns.join(', ')}`;
+  // Weighed and it fits; unweighed, only a plan asked from inside the team is ready (VAN-3151).
+  if (n === 'aligned') return ground.alignment ? (ground.alignment.verdict === 'fits' ? null : "its owner's ruling on the line its fix goes against") : ground.outside ? "its fix weighed against the program's lines" : null;
   if (n === 'owner') return item.owner ? null : 'an owner';
   if (n === 'scope') return item.scope ? null : 'an area';
   if (n.startsWith('label:')) return item.labels[n.slice(6)] !== undefined ? null : `a ${n.slice(6)}`;
@@ -53,7 +57,7 @@ function lacks(n: string, item: ItemState, ground: Ground): string | null {
 export function planReady(def: KindDef, item: ItemState, ground: Ground): PlanReady | undefined {
   const move = planMove(def, item.state);
   if (!move) return undefined;
-  const missing = (move.needs ?? []).flatMap((need) => {
+  const missing = weighed(def, move).flatMap((need) => {
     const any = need.split('|');
     const gaps = any.map((n) => lacks(n, item, ground));
     // A need met by any one of its choices lacks nothing; one only the mover can give is no gap of the plan's.
@@ -107,7 +111,9 @@ export interface StepJob {
 export function stepJob(def: KindDef, state: string): StepJob | undefined {
   const s = stateOf(def, state);
   if (!s?.sprout) return undefined;
-  const on = planMove(def, state) ?? def.moves.find((m) => m.from === state && classOf(def, m.to) !== 'parked' && !(m.who ?? []).includes('proof'));
+  const onward = def.moves.filter((m) => m.from === state && classOf(def, m.to) !== 'parked' && !(m.who ?? []).includes('proof'));
+  // A person ends the step: a move that sends the item to a job is not theirs to end it with.
+  const on = planMove(def, state) ?? onward.find((m) => !m.job) ?? onward[0];
   const to = on ? stateOf(def, on.to) : undefined;
   return {
     state,

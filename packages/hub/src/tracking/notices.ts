@@ -16,6 +16,7 @@ import { dueOf } from './due.ts';
 import type { EventData, ItemState, Owner } from './state.ts';
 import type { ItemNoticeKind } from './notice-kinds.ts';
 import { asks } from './questions.ts';
+import type { CitedLine } from './align-shape.ts';
 
 
 export interface Notice {
@@ -52,6 +53,8 @@ export interface NoticeInput {
   readonly jobs?: readonly JobAct[];
   /** Who does each step in the item's space (VAN-3135). */
   readonly steps?: SomeLevels;
+  /** The line the item's alignment says it goes against, while that alignment stands (VAN-3149). */
+  readonly line?: CitedLine;
 }
 
 /** The longest text a notice carries, so a card shows it whole. */
@@ -150,6 +153,21 @@ export function waitsOn(def: KindDef, item: ItemState, caller: { readonly userId
   return out;
 }
 
+/**
+ * A request's asker hears what became of it (VAN-3149): the move that
+ * closes or parks it, with its note, the line it was declined on when its
+ * alignment quotes one, and the move that answers back where the kind
+ * gives its asker one.
+ */
+function decided({ def, before, after, data, actor, line }: NoticeInput): Notice[] {
+  if (data.type !== 'moved' || rootOf(def) !== 'request' || !after.askerId || before?.class === after.class || (after.class !== 'done' && after.class !== 'parked')) return [];
+  const into = stateOf(def, data.to)?.text ?? data.to;
+  const back = def.moves.find((m) => m.from === data.to && m.who?.includes('asker'));
+  const cited = after.class === 'parked' && line ? ` It goes against a line of ${line.ref}: "${line.quote}".` : '';
+  const more = back ? ` You can ${back.label ?? 'move it back'} with what it missed, and its owner reads that.` : '';
+  return [{ kind: 'request', to: [after.askerId], title: `${after.key} is ${into.toLowerCase()}: ${clip(after.title, 120)}`, text: clip(`${actor.label} moved your request to ${into}.${cited}${data.note ? ` ${data.note}` : ''}${more}`) }];
+}
+
 function eventNotices(input: NoticeInput): Notice[] {
   const { def, before, after, data, teams, actor } = input;
   const k = after.key;
@@ -227,6 +245,7 @@ function eventNotices(input: NoticeInput): Notice[] {
         if (after.class !== 'not-started' || before?.class === 'done') out.push({ kind: 'proof', to: [...ownerPeople(after.owner, teams), ...after.holders, ...after.watchers].filter((u) => !told.has(u)), title: reopened ? `${k} reopened: ${title}` : after.class === 'done' ? `${k} shipped: ${title}` : `${k} moved to ${into}: ${title}`, text: clip(`${reopened ? 'Some of its work is open again, so Vantage' : 'Vantage'} moved it from ${stateOf(def, data.from)?.text ?? data.from} to ${into}${proofOf ? `. Based on: ${proofOf[1]}` : ''}.`) });
         out.push(...waits);
       } else out.push(...waiting('moved it to', data.note));
+      out.push(...decided(input));
       if (data.note && !actor.hub) mention(data.note);
       break;
     }

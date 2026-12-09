@@ -44,6 +44,8 @@ export function blank(d: EventData): EventData {
       return { ...d, changes: d.changes.map((c) => ({ field: c.field })) };
     case 'relabeled':
       return { ...d, labels: Object.fromEntries(Object.keys(d.labels).map((k) => [k, null])) };
+    case 'aligned':
+      return { type: 'aligned', verdict: d.verdict, brief: '', ...(d.line ? { line: { ...d.line, quote: ERASED } } : {}) };
     case 'measured':
       return { type: 'measured', value: 0 };
     case 'attested':

@@ -59,6 +59,19 @@ export function Stale({ s }: { readonly s: Of<'stale'> }) {
 
 export const Waits = ({ p }: { readonly p: Of<'waits'> }) => <Html className="item-wait" html={p.html} />;
 
+/** How it was weighed against its program's lines: the verdict, the line it goes against, and the brief. */
+export function Alignment({ a }: { readonly a: Of<'alignment'> }) {
+  return (
+    <>
+      <p>
+        <b>{a.words}</b>
+      </p>
+      {a.line ? <Html className="item-wait" html={a.line.html} /> : null}
+      <Html html={a.brief.html} />
+    </>
+  );
+}
+
 /** Where its commits went: each release, branch, and deployment, and the approvals the reader may not make. */
 export function Standing({ s }: { readonly s: Of<'standing'> }) {
   return (

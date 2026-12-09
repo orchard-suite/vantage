@@ -234,13 +234,26 @@ const action = {
     .strict()
     .optional()
     .describe("Propose the values a move needs, each with why, for a person to accept in one press (guide#the-triage-job). It changes nothing on the item, so any policy allows it; it stands until the item moves"),
+  align: z
+    .object({
+      verdict: z.enum(['fits', 'against']).describe('fits: nothing its program wrote down stands against it. against: it goes against a line, or is not the program\'s to solve'),
+      brief: z.string().describe('What the weighing found, for a person to read in two minutes, at most 1600 characters, in the shape guide#alignment gives'),
+      line: z
+        .object({ record: z.string().describe('The accepted record that decided the line (SHOP-2001)'), quote: z.string().describe('The line\'s own words, from the record or from the seam of its spine that cites it') })
+        .strict()
+        .optional()
+        .describe('With against: the written line it goes against. The hub checks the quote is there'),
+    })
+    .strict()
+    .optional()
+    .describe("Write how the item weighs against what its program wrote down (guide#alignment): of the problem when an ask arrives, of the fix when its plan is shaped. It changes nothing on the item and stands until the item's title or body changes. An ask from outside the space's team is accepted, and its plan approved, only with one that fits (VAN-3148)"),
   key: z.string().max(200).optional().describe('Set by the door; leave it out'),
 };
 
 export const ITEM = {
   name: 'vantage_item',
   description:
-    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), move it, ask a person a question on it or withdraw one your side asked, file a step a person must do as their task (task), finish a run on it, hold or release it, watch it, snooze it off your Desk, place it in order, delegate it to agents, accept a proposal, measure a goal, say a stale item still holds, tick a criterion of its Done when, give a done item its showcase, make a criterion a part or a part a criterion, split or merge items, start a new plan like one (stamp) or mark one a starter, discard an item made by mistake or restore it, note, edit or retract a note, suggest the values a move needs, attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
+    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), move it, ask a person a question on it or withdraw one your side asked, file a step a person must do as their task (task), finish a run on it, hold or release it, watch it, snooze it off your Desk, place it in order, delegate it to agents, accept a proposal, measure a goal, say a stale item still holds, tick a criterion of its Done when, give a done item its showcase, make a criterion a part or a part a criterion, split or merge items, start a new plan like one (stamp) or mark one a starter, discard an item made by mistake or restore it, note, edit or retract a note, suggest the values a move needs, weigh it against the lines its program wrote down (align), attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
   shape: {
     actions: z
       .array(z.object({ ...action, attach: z.object({ name: z.string(), data: z.string().describe('The file in base64'), contentType: z.string().optional(), shot: z.object({ screen: z.string().min(1).max(120).describe('The screen the picture is of'), when: z.enum(['before', 'after']).describe('Taken before or after the change'), data: z.string().max(200).optional().describe('The test or demo data it was taken on') }).strict().optional().describe('For a picture: what it shows. A showcase uses pictures that say this') }).optional() }).strict())
