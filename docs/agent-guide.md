@@ -3619,10 +3619,14 @@ note you may change has Edit or retract under it.
   The person's Desk shows the question under your agent's name, ranked by
   what the answer frees; once your run lets go of the item it reads
   Stopped, with your newest note beside it, so say in a note what failed
-  before you let go. The card also says what the answer will reach: your
-  run while it holds the item, a run a routine starts, the queue of the
-  owner's agents, or nobody. The person may open Sprout from the card to
-  ask what you meant before they answer.
+  before you let go. The answer comes back to you (VAN-3146): your run
+  hears it while it holds the item; once you let go, the answer wakes
+  the session that asked, and when nothing resumes it, the item waits
+  first in your queue, its card marked `answered`, for your next
+  session to read the answer in `SW-12#history` and go on. A question
+  the hub asked goes back to the owner's agents the same way. The card
+  says where the answer goes before the person answers. The person may
+  open Sprout from the card to ask what you meant before they answer.
 - A question takes the chat's question shape (VAN-3142): `header` (at
   most 40 characters), the question in `ask`, and `choices`, 2 to 8, each
   `{"label": "...", "line": "..."}`: the label in a few words, the line

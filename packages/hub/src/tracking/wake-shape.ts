@@ -18,6 +18,17 @@ export interface Waiter extends WaitBy {
 }
 
 /**
+ * An answer that waits for the agent that asked (VAN-3146): that agent
+ * and the person it acts for, or neither when the hub asked, and then the
+ * owner's agents read it. The next claim reads it, and it ends.
+ */
+export interface AnswerFor {
+  readonly agentId: string | null;
+  readonly userId: string | null;
+  readonly at: string;
+}
+
+/**
  * Where a run sits, as its bridge says it: the machine, the app it runs
  * in, that app's own session id, a desktop app's thread, and the folder
  * the session started in. A listener on that machine resumes it by these.

@@ -3366,7 +3366,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   that lists choices in its words and sends none is refused with the
   shape. A person picks a choice, or answers in words, which clears the
   question and moves nothing (VAN-3137); the answer records the pick or
-  the words, and the event to the asking run carries both. The Desk, the
+  the words, and the event to the asking run carries both. The answer
+  goes back to whoever asked (VAN-3146): the run that holds the item,
+  else the session that asked, woken, else the first place in that
+  agent's queue until a session of its person claims the item; a
+  question the hub asked goes to the owner's agents, and one a person
+  asked tells that person. The Desk, the
   item page, and Sprout draw every item question with the chat's
   question card, an old question's bare labels as choices with no line. The side that asked (the one who asked,
   an agent of the same person, or for a question the hub asked, the

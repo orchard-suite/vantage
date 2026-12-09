@@ -11,7 +11,7 @@ import { showcaseAfter, type Shot, type Showcase, type ShowcaseVerdict } from '.
 import { ticked, type TickEvidence, type Tick } from './criteria.ts';
 import type { ActorKind } from './store.ts';
 import type { LiveRun, RunAct, RunEnd, RunStart, RunStep } from './run-shape.ts';
-import type { WaitBy, Waiter, WakeAfter, Woke } from './wake-shape.ts';
+import type { AnswerFor, WaitBy, Waiter, WakeAfter, Woke } from './wake-shape.ts';
 
 /** The key an agent's claim adds to who worked an item, beside its person, so a second agent's check is by identity (VAN-3135). */ export const agentWorker = (agentId: string): string => `agent:${agentId}`;
 export const LINK_RELS = ['came-from', 'part-of', 'waits-on', 'toward', 'relates', 'duplicates', 'threatens', 'became', 'box', 'view', 'decision', 'proof', 'adds', 'changes', 'retires'] as const;
@@ -52,6 +52,8 @@ export interface ItemState {
   readonly resume: Resume | null;
   /** The agent run whose act made its newest wait (ORC-1021): when the wait ends, the wake names it, and its session resumes the item. */
   readonly waiter: Waiter | null;
+  /** An answer no agent has read yet, and whose agent it waits for (VAN-3146). */
+  readonly answer: AnswerFor | null;
   /** The newest verdict on its showcase (VAN-3143): the page made for it, or that it gets none; null until one is given. */
   readonly showcase: Showcase | null;
   /** Who answers for it (VAN-3024): a person or a team, set by assigning it. */
@@ -385,6 +387,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       claim: null,
       resume: null,
       waiter: null,
+      answer: null,
       showcase: null,
       owner: d.owner ?? null,
       delegate: null,
@@ -488,7 +491,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'unwatched':
       return { ...s, watchers: before.watchers.filter((w) => w !== d.userId) };
     case 'claimed':
-      return { ...s, holders: before.holders.includes(d.userId) ? before.holders : [...before.holders, d.userId], workedBy: worked(d.userId, d.agentId), workedIn: workedIn(d.userId, d.agentId), claim: { userId: d.userId, agentId: d.agentId ?? null, run: d.run ?? `user:${d.userId}`, until: d.until }, resume: null, waiter: before.waiter?.run === d.run ? null : before.waiter };
+      return { ...s, holders: before.holders.includes(d.userId) ? before.holders : [...before.holders, d.userId], workedBy: worked(d.userId, d.agentId), workedIn: workedIn(d.userId, d.agentId), claim: { userId: d.userId, agentId: d.agentId ?? null, run: d.run ?? `user:${d.userId}`, until: d.until }, resume: null, waiter: before.waiter?.run === d.run ? null : before.waiter, answer: null };
     case 'renewed':
       return { ...s, claim: before.claim ? { ...before.claim, until: d.until } : null };
     case 'ran':
@@ -503,7 +506,12 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, notes: before.notes + 1 };
     case 'asked':
       return { ...s, questions: [...before.questions.filter((q) => q.id !== d.id), { id: d.id, text: d.text, ...(d.header ? { header: d.header } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.options ? { options: d.options } : {}), to: d.to, by: d.by, agent: d.agent ?? null, run: d.run ?? null, at: e.at }], ...(d.agent && d.run && d.by ? { waiter: { run: d.run, agentId: d.agent, userId: d.by, at: e.at } } : {}) };
-    case 'answered':
+    case 'answered': {
+      // An answer goes back to whoever asked (VAN-3146): the agent that asked, or, when the hub asked, the owner's agents; a person who asked is told.
+      const q = before.questions.find((x) => x.id === d.asked);
+      const answer = q && (q.agent || q.by === null) ? { agentId: q.agent, userId: q.agent ? q.by : null, at: e.at } : before.answer;
+      return { ...s, questions: before.questions.filter((x) => x.id !== d.asked), answer };
+    }
     case 'withdrawn':
       return { ...s, questions: before.questions.filter((q) => q.id !== d.asked) };
     case 'note-edited':
