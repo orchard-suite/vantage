@@ -48,13 +48,13 @@ describe("a workspace's roadmap", () => {
     const { t, me } = await seeded();
     const work = async (path: string) => (await workPage(t, path, me.headers)).list;
     const titles = async (path: string) => ((await work(path))?.source.rows ?? []).map((r) => r.title);
-    const all = await work('/w/author?tab=work');
-    // All of a space's work opens on its tree of outcomes and their parts.
-    expect(all?.display.view).toBe('tree');
+    // All of a space's work opens on Focus; its tree of outcomes and their parts is a tab away.
+    expect((await work('/w/author?tab=work'))?.display.view).toBe('focus');
+    const all = await work('/w/author?tab=work&view=tree');
     expect(all?.source.rows.map((r) => r.title)).toContain('Shoppers check out fast');
-    // All of a space's work draws no timeline: its roadmap kinds do (VAN-3125). A link to one opens the tree.
+    // All of a space's work draws no timeline: its roadmap kinds do (VAN-3125). A link to one opens the default.
     const asked = await work('/w/author?tab=work&view=timeline');
-    expect(asked?.display.view).toBe('tree');
+    expect(asked?.display.view).toBe('focus');
     expect(asked?.source.mount?.timeline).toBeUndefined();
     const list = await titles('/w/author?tab=work&look=list');
     expect(list).toContain('Shoppers check out fast');

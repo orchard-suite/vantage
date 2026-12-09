@@ -33,6 +33,7 @@ import { gateApi, gateId, waitingGates, type Gate } from './gates.ts';
 import { personBody, subjectKey } from '../web/insight-view.ts';
 import { groundOf } from '../tracking/ground.ts';
 import { needsOf, type ActNeeds } from './needs.ts';
+import { repeatOf, type Repeat } from './repeats.ts';
 import { closedMoves, otherEndOf, outcomeOf, type ActEffect, type Closed, type OtherEnd, type Outcome } from './other-end.ts';
 
 /** One act on the stage: the call it makes, and what the reader adds to it. */
@@ -52,6 +53,8 @@ export interface Act {
   readonly primary?: boolean;
   /** What pressing it will cause, and what it did once it lands (VAN-5039). */
   readonly outcome?: Outcome;
+  /** Where it leads, in a few words under its label: the state it moves to, or who reads it. */
+  readonly result?: string;
   /** What its move needs that the item lacks: inputs the card shows, and what only the item's page gives (VANR-392). */
   readonly needs?: ActNeeds;
 }
@@ -92,13 +95,18 @@ export interface ChangeCard {
   readonly proof?: readonly string[];
 }
 
-export type Stage =
+export type Stage = BareStage & {
+  /** The one question the card asks its reader, as its headline. */
+  readonly ask: string;
+};
+
+type BareStage =
   | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: string; readonly links: KeyLinks; readonly position: Position | null; readonly changes: readonly string[]; readonly acts: readonly Act[] }
   | { readonly form: 'conflict'; readonly row: DeskRow; readonly view: ConflictView; readonly acts: readonly Act[] }
   | ({ readonly form: 'question'; readonly row: DeskRow; readonly card: AskCard; readonly by: Asker; readonly at: string; readonly item: ItemFacts; readonly note: LastNote | null; readonly acts: readonly Act[] } & Ends)
   | ({ readonly form: 'proposal'; readonly row: DeskRow; readonly reason: string; readonly evidence: readonly string[]; readonly cards: readonly ChangeCard[]; readonly stale: readonly string[]; readonly item: ItemFacts; readonly acts: readonly Act[] } & Ends)
   | { readonly form: 'insight'; readonly row: DeskRow; readonly lead: string; readonly seen: readonly string[]; readonly about: ItemFacts | null; readonly acts: readonly Act[] }
-  | ({ readonly form: 'move'; readonly row: DeskRow; readonly item: ItemFacts; readonly moves: readonly string[]; readonly acts: readonly Act[] } & Ends)
+  | ({ readonly form: 'move'; readonly row: DeskRow; readonly item: ItemFacts; readonly moves: readonly string[]; readonly acts: readonly Act[]; /** The item it may repeat, read side by side, for work nobody started. */ readonly repeat: Repeat | null; /** It sits in its kind's first state, not started: new work its reader takes on or turns down. */ readonly opening: boolean } & Ends)
   | { readonly form: 'approval'; readonly row: DeskRow; readonly approval: Approval; readonly acts: readonly Act[]; readonly elsewhere: boolean }
   | { readonly form: 'gate'; readonly row: DeskRow; readonly gate: Gate; readonly acts: readonly Act[] }
   | { readonly form: 'mention'; readonly row: DeskRow; readonly mention: MentionItem; readonly acts: readonly Act[] }
@@ -157,7 +165,8 @@ async function withOutcomes(ctx: AppContext, f: Found, acts: readonly Act[]): Pr
     const e = effectOf(a);
     if (!e) return a;
     const needs = e.type === 'moved' && members && ground ? await needsOf(ctx, f, e.to, members, ground) : undefined;
-    return { ...a, outcome: await outcomeOf(ctx, f, e, e.type === 'answered' || /answer/i.test(a.label) ? 'answer' : a.note ? 'note' : 'move'), ...(needs ? { needs, ...(needs.note ? { needsNote: true } : {}) } : {}) };
+    const result = a.result ?? (e.type === 'moved' ? `to ${stateOf(f.kind.definition, e.to)?.text ?? e.to}` : e.type === 'released' ? 'the agent lets go' : 'goes to whoever asked');
+    return { ...a, result, outcome: await outcomeOf(ctx, f, e, e.type === 'answered' || /answer/i.test(a.label) ? 'answer' : a.note ? 'note' : 'move'), ...(needs ? { needs, ...(needs.note ? { needsNote: true } : {}) } : {}) };
   }));
 }
 
@@ -249,7 +258,7 @@ async function subjectItem(ctx: AppContext, p: Principal, subject: unknown): Pro
  * do dismisses it with the reader's reason, so the same facts never raise
  * it again.
  */
-async function insightStage(ctx: AppContext, p: Principal, row: DeskRow): Promise<Stage> {
+async function insightStage(ctx: AppContext, p: Principal, row: DeskRow): Promise<BareStage> {
   const f = await findItem(ctx, p, row.key);
   const { lead, rest } = personBody(await bodyOf(ctx, f.item));
   const seen = rest.split('\n').filter((l) => l.startsWith('- ')).map((l) => l.slice(2).trim());
@@ -257,14 +266,14 @@ async function insightStage(ctx: AppContext, p: Principal, row: DeskRow): Promis
   const about = s ? await factsOf(ctx, p, s, `/w/${encodeURIComponent(await workspaceSlug(ctx, s.item.workspaceId))}/work/${encodeURIComponent(s.item.key)}`) : null;
   const dismiss = (await movesOf(ctx, p, f)).find((m) => classOf(f.kind.definition, m.to) === 'parked');
   const acts: Act[] = [
-    ...(about ? [{ label: `Follow up in ${about.key}`, key: 'a' as const, icon: 'check' as const, method: 'POST' as const, api: itemApi(about.key, 'links'), body: { rel: 'came-from', target: row.key }, primary: true }] : []),
-    ...(dismiss ? [moveAct(itemApi(row.key, 'move'), dismiss, { label: 'Nothing to do', key: 'd', icon: 'close', ...(about ? {} : { primary: true }) })] : []),
+    ...(about ? [{ label: `Follow up in ${about.key}`, key: 'a' as const, icon: 'check' as const, method: 'POST' as const, api: itemApi(about.key, 'links'), body: { rel: 'came-from', target: row.key }, primary: true, result: `a lead on ${about.key}` }] : []),
+    ...(dismiss ? [{ ...moveAct(itemApi(row.key, 'move'), dismiss, { label: 'Nothing to do', key: 'd', icon: 'close', ...(about ? {} : { primary: true }) }), result: 'never raised again' }] : []),
   ];
   return { form: 'insight', row, lead, seen, about, acts };
 }
 
 /** An item's stage; `why` is what the item waits on the reader to do (Mine's waiting). */
-async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: readonly string[]): Promise<Stage> {
+async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: readonly string[]): Promise<BareStage> {
   const f = await findItem(ctx, p, row.key);
   const item = await factsOf(ctx, p, f, row.href);
   // No card offers triage itself: it is an agent's job, and no space has the agent yet (VANR-392).
@@ -295,9 +304,9 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
     }
     const decline = moves.find((m) => classOf(f.kind.definition, m.to) === 'parked');
     const acts: Act[] = [
-      ...(cards.length && !stale.length && doneMove(f, moves) ? [{ label: 'Approve', key: 'a' as const, icon: 'check' as const, method: 'POST' as const, api: move, body: {}, ticks: 'accept', primary: true }] : []),
+      ...(cards.length && !stale.length && doneMove(f, moves) ? [{ label: 'Approve', key: 'a' as const, icon: 'check' as const, method: 'POST' as const, api: move, body: {}, ticks: 'accept', primary: true, result: 'the plan changes' }] : []),
       ...(decline ? [{ label: 'Send back with a note', key: 'd' as const, icon: 'left' as const, method: 'POST' as const, api: move, body: { to: decline.to }, note: 'note', needsNote: true }] : []),
-      { label: 'Ask', icon: 'chat' as const, method: 'POST' as const, api: move, body: {}, note: 'ask', needsNote: true },
+      { label: 'Ask', icon: 'chat' as const, method: 'POST' as const, api: move, body: {}, note: 'ask', needsNote: true, result: 'moves nothing' },
     ];
     return { form: 'proposal', row, reason, evidence, cards, stale, item, acts: await withOutcomes(ctx, f, acts), ...(await endsOf(ctx, p, f, row.who)) };
   }
@@ -305,7 +314,7 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
     // A step is finished in one act (VAN-3139): Done, with a note if the reader likes one. Nobody waits on an answer.
     const done = doneMove(f, moves);
     const acts: Act[] = done ? [moveAct(move, done, { label: 'Done', key: 'a', icon: 'check', primary: true })] : [];
-    return { form: 'move', row, item, moves: done ? [done.label] : [], acts: await withOutcomes(ctx, f, acts), ...(await endsOf(ctx, p, f, row.who)) };
+    return { form: 'move', row, item, moves: done ? [done.label] : [], acts: await withOutcomes(ctx, f, acts), repeat: null, opening: false, ...(await endsOf(ctx, p, f, row.who)) };
   }
   if (row.form === 'move') {
     // Every move the row names is an act on the card (VANR-392), the first on its key, so the card offers what its line says.
@@ -318,9 +327,10 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
       ...wanted.map((m, i) => moveAct(move, m, { label: m.label[0]!.toUpperCase() + m.label.slice(1), icon: 'check', ...(i === 0 ? { key: 'a' as const, primary: true } : {}) })),
       ...(back ? [{ label: 'Send back with a note', key: 'd' as const, icon: 'left' as const, method: 'POST' as const, api: move, body: { to: back.to }, note: 'note', needsNote: true }] : []),
       // A question is no move (VAN-3137): the decider asks whoever the item would ask, when that is someone else.
-      ...(askedOf(f.kind.definition, f.item).some((o) => o.kind !== 'user' || o.id !== p.userId) ? [{ label: 'Ask', icon: 'chat' as const, method: 'POST' as const, api: move, body: {}, note: 'ask', needsNote: true }] : []),
+      ...(askedOf(f.kind.definition, f.item).some((o) => o.kind !== 'user' || o.id !== p.userId) ? [{ label: 'Ask', icon: 'chat' as const, method: 'POST' as const, api: move, body: {}, note: 'ask', needsNote: true, result: 'moves nothing' }] : []),
     ];
-    return { form: 'move', row, item, moves: wanted.map((m) => m.label), acts: await withOutcomes(ctx, f, acts), ...(await endsOf(ctx, p, f, row.who)) };
+    const opening = f.kind.definition.states[0]?.id === f.item.state && f.item.class === 'not-started';
+    return { form: 'move', row, item, moves: wanted.map((m) => m.label), acts: await withOutcomes(ctx, f, acts), repeat: await repeatOf(ctx, p, f), opening, ...(await endsOf(ctx, p, f, row.who)) };
   }
   // A check: what proves it, and the act that ends it.
   const done = doneMove(f, moves);
@@ -329,7 +339,7 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
   // Free to start: its first move on, short of done or parked, starts it.
   const start = row.form === 'freed' ? moves.find((m) => !['done', 'parked'].includes(classOf(f.kind.definition, m.to) ?? '')) : undefined;
   if (start) acts.push(moveAct(move, start, { label: start.label[0]!.toUpperCase() + start.label.slice(1), key: 'a', icon: 'check', primary: true }));
-  else if (row.form === 'unproven' && back) acts.push({ label: 'Reopen', key: 'd', icon: 'left', method: 'POST', api: move, body: { to: back.to }, note: 'note', needsNote: true });
+  else if (row.form === 'unproven' && back) acts.push({ label: 'Not done, reopen it', key: 'd', icon: 'left', method: 'POST', api: move, body: { to: back.to }, note: 'note', needsNote: true });
   else if (done) acts.push(moveAct(move, done, { label: 'Report done', key: 'a', icon: 'check', primary: true }));
   if (row.form === 'stopped' && f.item.holders.includes(p.userId)) acts.push({ label: 'Give it back', icon: 'close', method: 'POST', api: itemApi(row.key, 'release'), body: {} });
   const proof = f.item.links.filter((l) => l.rel === 'proof').map((l) => l.target);
@@ -348,22 +358,21 @@ function approvalActs(a: Approval): Act[] {
   return out;
 }
 
-/** The stage for a row of the reader's queue. */
-export async function stageOf(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, mentions: readonly MentionItem[]): Promise<Stage> {
+async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, mentions: readonly MentionItem[]): Promise<BareStage> {
   switch (row.form) {
     case 'record': {
       const d = await readDecision(ctx, p, row.key);
       const parts = splitDecision(d.decision);
       const api = `/api/v1/decisions/${encodeURIComponent(row.key)}/rule`;
       const changes = [...(d.amends.length ? [`It amends ${d.amends.map((a) => a.ref).join(', ')}.`] : []), ...(d.supersedes ? [`It supersedes ${d.supersedes.ref}.`] : [])];
-      return { form: 'record', row, lead: parts.lead || d.title, rest: parts.rest, links: await linksFor(ctx, p, keysOf(d.decision)), position: d.position ?? null, changes, acts: [{ label: 'Accept', key: 'a', icon: 'check', method: 'POST', api, body: { accept: true }, note: 'note', primary: true }, { label: 'Decline with a note', key: 'd', icon: 'close', method: 'POST', api, body: {}, note: 'decline', needsNote: true }] };
+      return { form: 'record', row, lead: parts.lead || d.title, rest: parts.rest, links: await linksFor(ctx, p, keysOf(d.decision)), position: d.position ?? null, changes, acts: [{ label: 'Accept', key: 'a', icon: 'check', method: 'POST', api, body: { accept: true }, note: 'note', primary: true, result: 'it binds from now on' }, { label: 'Decline with a note', key: 'd', icon: 'close', method: 'POST', api, body: {}, note: 'decline', needsNote: true, result: 'back to its writer' }] };
     }
     case 'conflict': {
       const view = await conflictView(ctx, p, Number(row.id.slice('conflict:'.length)));
       const api = `/api/v1/conflicts/${view.c.number}/rule`;
       const fresh = view.c.ruling !== 'declined' && view.c.pick;
-      const none: Act = { label: 'Not a conflict', key: 'n', icon: 'close', method: 'POST', api, body: {}, note: 'none', needsNote: true };
-      const acts: Act[] = !view.rules ? [] : !fresh ? [none] : [{ label: view.c.pick?.way === 'none' ? 'Close: not a conflict' : 'Use this fix', key: 'a', icon: 'check', method: 'POST', api, body: { accept: true }, note: 'note', primary: true }, { label: 'Decline the fix', key: 'd', icon: 'chat', method: 'POST', api, body: {}, note: 'decline', needsNote: true }, ...(view.c.pick?.way === 'none' ? [] : [none])];
+      const none: Act = { label: 'Not a conflict', key: 'n', icon: 'close', method: 'POST', api, body: {}, note: 'none', needsNote: true, result: 'closes it' };
+      const acts: Act[] = !view.rules ? [] : !fresh ? [none] : [{ label: view.c.pick?.way === 'none' ? 'Close: not a conflict' : 'Use this fix', key: 'a', icon: 'check', method: 'POST', api, body: { accept: true }, note: 'note', primary: true, result: 'the records change' }, { label: 'Decline the fix', key: 'd', icon: 'chat', method: 'POST', api, body: {}, note: 'decline', needsNote: true, result: 'a new fix is drafted' }, ...(view.c.pick?.way === 'none' ? [] : [none])];
       return { form: 'conflict', row, view, acts };
     }
     case 'approval': {
@@ -375,22 +384,67 @@ export async function stageOf(ctx: AppContext, p: Principal, row: DeskRow, m: Mi
     case 'gate': {
       const gate = (await waitingGates(ctx, p)).find((g) => gateId(g) === row.id);
       if (!gate) throw new Error(`${row.id} no longer waits`);
-      return { form: 'gate', row, gate, acts: [{ label: 'Approve', key: 'a', icon: 'check', method: 'POST', api: gateApi(gate, 'approve'), body: {}, primary: true }, { label: 'Stop it', key: 'd', icon: 'close', method: 'POST', api: gateApi(gate, 'stop'), body: {} }] };
+      return { form: 'gate', row, gate, acts: [{ label: 'Approve', key: 'a', icon: 'check', method: 'POST', api: gateApi(gate, 'approve'), body: {}, primary: true, result: 'it starts running' }, { label: 'Stop it', key: 'd', icon: 'close', method: 'POST', api: gateApi(gate, 'stop'), body: {}, result: 'it stays off' }] };
     }
     case 'mention': {
       const mention = mentions.find((x) => `mention:${x.commentId}` === row.id);
       if (!mention) throw new Error(`${row.id} no longer waits`);
       const api = mention.record ? `/api/v1/decisions/${encodeURIComponent(mention.record)}/comments` : `/api/v1/workspaces/${encodeURIComponent(mention.workspace)}/documents/${encodeURIComponent(mention.document ?? '')}/comments`;
-      return { form: 'mention', row, mention, acts: [{ label: 'Reply', key: 'a', icon: 'enter', method: 'POST', api, body: { replyTo: mention.commentId }, note: 'text', needsNote: true, primary: true }] };
+      return { form: 'mention', row, mention, acts: [{ label: 'Reply', key: 'a', icon: 'enter', method: 'POST', api, body: { replyTo: mention.commentId }, note: 'text', needsNote: true, primary: true, result: 'posts in the thread' }] };
     }
     case 'stale': {
       const f = await findItem(ctx, p, row.key);
       const api = `/api/v1/insights/${encodeURIComponent(row.key)}/settle`;
-      return { form: 'check', row, item: await factsOf(ctx, p, f, row.href), run: null, proof: [], ...(await endsOf(ctx, p, f, row.who)), acts: [{ label: 'Update the link', key: 'a', icon: 'check', method: 'POST', api, body: { update: true }, primary: true }, { label: 'Keep as is', key: 'd', icon: 'close', method: 'POST', api, body: { keep: '' }, note: 'keep' }] };
+      return { form: 'check', row, item: await factsOf(ctx, p, f, row.href), run: null, proof: [], ...(await endsOf(ctx, p, f, row.who)), acts: [{ label: 'Update the link', key: 'a', icon: 'check', method: 'POST', api, body: { update: true }, primary: true, result: 'points at the new one' }, { label: 'Keep as is', key: 'd', icon: 'close', method: 'POST', api, body: { keep: '' }, note: 'keep', result: 'stops asking' }] };
     }
     case 'insight':
       return insightStage(ctx, p, row);
     default:
       return itemStage(ctx, p, row, m.waiting.why[row.key] ?? []);
   }
+}
+
+/** What a check card says to its reader: a question where the card has the acts to answer it, else what it is (VAN-0009). */
+const CHECK_ASK: Partial<Record<DeskRow['form'], string>> = {
+  orphan: 'It shipped, and nobody marked it. Is it done?',
+  unproven: 'Done on someone\'s word. Its proof has not come in yet.',
+  freed: 'What it waited on is done. Start it?',
+  stopped: 'The agent stopped before it finished. Pick it up, or give it back?',
+  due: 'This is due soon. Still on track?',
+  stale: 'A record points at something that changed. Update the link?',
+};
+
+/** The one question a card asks, as its headline: what the reader decides, in their words. */
+export function askOf(s: BareStage): string {
+  switch (s.form) {
+    case 'record':
+      return s.row.what === 'revision' ? 'Accept this revision?' : 'Accept this decision?';
+    case 'conflict':
+      return s.row.title;
+    case 'question':
+      return 'Can you answer this?';
+    case 'proposal':
+      return 'Approve this plan change?';
+    case 'insight':
+      return 'Worth a follow-up?';
+    case 'move':
+      if (s.row.form === 'task') return 'Is it done?';
+      if (s.opening) return 'Do we take this on?';
+      if (s.row.lane === 'approve') return 'Approve it?';
+      return s.acts.length === 1 || !s.acts[1]?.primary ? `${s.acts[0]?.label ?? 'Move it'}?` : 'What happens next?';
+    case 'approval':
+      return 'Approve it?';
+    case 'gate':
+      return 'Let it run?';
+    case 'mention':
+      return 'Can you reply?';
+    case 'check':
+      return CHECK_ASK[s.row.form] ?? 'Is it done?';
+  }
+}
+
+/** The stage for a row of the reader's queue, with the question it asks. */
+export async function stageOf(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, mentions: readonly MentionItem[]): Promise<Stage> {
+  const s = await bareStage(ctx, p, row, m, mentions);
+  return { ...s, ask: askOf(s) };
 }

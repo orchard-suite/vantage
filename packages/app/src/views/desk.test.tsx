@@ -67,10 +67,12 @@ const settle = () => act(() => new Promise((r) => setTimeout(r, 0)));
 
 describe('the Desk', () => {
   test('lists the rows by lane, the open one marked, with what answering frees', () => {
-    const { container, getByText } = drawIn(<DeskView view={desk()} />);
+    const { container } = drawIn(<DeskView view={desk()} />);
     expect([...container.querySelectorAll('.dq-grp')].map((g) => g.getAttribute('aria-label'))).toEqual(['Approve', 'Answer', 'Decide']);
     expect(container.querySelector('.dq-row[aria-current="true"]')?.getAttribute('data-row')).toBe('item:PROP-1');
-    expect(getByText('3')).toBeTruthy();
+    expect(container.querySelector('.dq-head h1')?.textContent).toBe('3 things wait on you.');
+    // The next rows wait under the card, in the queue's order.
+    expect([...container.querySelectorAll('.dq-next .dq-row')].map((r) => r.getAttribute('data-row'))).toEqual(['item:SW-1', 'record:SHOP-3001']);
     const sw = container.querySelector('[data-row="item:SW-1"]')!;
     expect(sw.querySelector('.dq-q')?.textContent).toBe('Should the cache live a week?');
     expect(sw.querySelector('.dq-why')?.textContent).toBe('Frees 2High');
@@ -97,8 +99,8 @@ describe('the Desk', () => {
   test('says nothing waits, and how heavy the reader\'s load is', () => {
     const v = desk({ desk: { rows: [], mentioned: [], counts: { all: 0, approve: 0, answer: 0, do: 0, decide: 0, check: 0 }, more: 0 }, load: { text: '9 open, none finished in 30 days', over: true } });
     const { container, getAllByText } = drawIn(<DeskView view={v} />);
-    expect(getAllByText('Nothing waits on you').length).toBe(1);
-    expect(container.querySelector('.sg-empty .sg-title')?.textContent).toBe('All clear.');
+    expect(getAllByText('Nothing waits on you.').length).toBe(1);
+    expect(container.querySelector('.sg-empty .sg-ask')?.textContent).toBe('All clear.');
     expect(container.querySelector('.dq-load.over')?.textContent).toContain('Your load: 9 open');
   });
 
@@ -110,7 +112,7 @@ describe('the Desk', () => {
 
 describe('the stage', () => {
   const card = { id: 'q1', header: 'Cache life', text: '**Should the cache live a week?**\n\n[Run 4](https://ci.example.com/runs/4) shows the hit rate.', choices: [{ label: 'A day', line: 'Prices stay fresh.', pick: true as const }, { label: 'A week', line: 'The fewest calls.' }], multi: false, api: '/api/v1/items/SW-1/answer' };
-  const question: StageView = { form: 'question', row: row('item:SW-1'), card, by: { kind: 'person', name: 'bob@example.com' }, at: AT, item: item(), note: null, acts: [], end: { where: 'person', line: 'bob@example.com asked this. No agent holds SW-1.' }, closed: [] };
+  const question: StageView = { ask: 'Can you answer this?', form: 'question', row: row('item:SW-1'), card, by: { kind: 'person', name: 'bob@example.com' }, at: AT, item: item(), note: null, acts: [], end: { where: 'person', line: 'bob@example.com asked this. No agent holds SW-1.' }, closed: [] };
   const choices = (c: HTMLElement): string[] => [...c.querySelectorAll('.iq [role="group"] button')].map((b) => b.textContent ?? '');
 
   test("draws the question with the chat's question card, sends the choice a number key picks once with its own key, and the next row opens (VAN-3142)", async () => {
@@ -121,8 +123,9 @@ describe('the stage', () => {
         <DeskView view={desk({}, question)} />
       </ActsContext.Provider>,
     );
-    // The item's title heads the stage; the card shows the header, the question as its agent wrote it, and each choice with its line, the asker's pick marked.
-    expect(container.querySelector('.sg-title')?.textContent).toBe('Title of item:SW-1');
+    // The card asks its one question, names the item, and shows the header, the question as its agent wrote it, and each choice with its line, the asker's pick marked.
+    expect(container.querySelector('.sg-ask')?.textContent).toBe('Can you answer this?');
+    expect(container.querySelector('.sg-lead')?.textContent).toBe('Cache the prices');
     expect(container.querySelector('.iq')?.textContent).toContain('Cache life');
     expect(container.querySelector('.iq strong')?.textContent).toBe('Should the cache live a week?');
     expect(container.querySelector('.iq a')?.getAttribute('href')).toBe('https://ci.example.com/runs/4');
@@ -139,7 +142,7 @@ describe('the stage', () => {
     expect(refreshed).toBe(1);
     // The row leaves at once, though the model the page holds still lists it.
     expect(container.querySelector('[data-row="item:SW-1"]')).toBeNull();
-    expect(container.querySelector('.dq-head h1')?.textContent).toBe('2wait on you');
+    expect(container.querySelector('.dq-head h1')?.textContent).toBe('2 things wait on you.');
     unmount();
     const again = render(
       <QueryClientProvider client={client}>
@@ -180,17 +183,19 @@ describe('the stage', () => {
   test('asks for what an act needs, holds the act until it is set, and sends it with the move in one batch (VANR-392)', async () => {
     const triage: Act = { label: 'Triage', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/REQ-1/move', body: { to: 'triaged' }, note: 'note', primary: true, needs: { inputs: [{ need: 'label:size', kind: 'label', name: 'size', title: 'Size', type: 'choice', choices: ['small', 'medium', 'large'] }], note: false, elsewhere: [] } };
     const decline: Act = { label: 'Decline', icon: 'check', method: 'POST', api: '/api/v1/items/REQ-1/move', body: { to: 'declined' }, note: 'note', needsNote: true };
-    const moved: StageView = { form: 'move', row: row('item:REQ-1', { lane: 'decide', form: 'move' }), item: item({ key: 'REQ-1' }), moves: ['triage', 'decline'], acts: [triage, decline], end: { where: 'nobody', line: 'No one holds REQ-1.' }, closed: [] };
+    const moved: StageView = { ask: 'What happens next?', form: 'move', repeat: null, opening: false, row: row('item:REQ-1', { lane: 'decide', form: 'move' }), item: item({ key: 'REQ-1' }), moves: ['triage', 'decline'], acts: [triage, decline], end: { where: 'nobody', line: 'No one holds REQ-1.' }, closed: [] };
     const { sent } = wire({ results: [{ status: 'ok', line: 'put' }, { status: 'ok', line: 'moved' }] });
     const { container, getByRole } = drawIn(<DeskView view={desk({}, moved)} />);
-    const button = () => getByRole('button', { name: /^Triage/ }) as HTMLButtonElement;
+    // Each verdict says where it leads; the one that needs a value opens its form when pressed, and nothing is sent yet.
+    expect(container.querySelector('.sg-needs')).toBeNull();
+    fireEvent.click(getByRole('button', { name: /^Triage/ }));
+    expect(sent).toHaveLength(0);
     expect(container.querySelector('.sg-needs legend')?.textContent).toBe('What it needs first');
-    expect([...container.querySelectorAll('.sg-wait li')].map((li) => li.textContent)).toEqual(['Triage needs Size set above.', 'Decline needs a note first.']);
+    expect([...container.querySelectorAll('.sg-pick ~ .sg-wait li, .sg-wait li')].map((li) => li.textContent)).toContain('Triage needs Size first.');
+    const button = () => container.querySelector<HTMLButtonElement>('.sg-confirm .btn.primary')!;
     expect(button().disabled).toBe(true);
     fireEvent.change(container.querySelector('.sg-needs select')!, { target: { value: 'medium' } });
-    expect([...container.querySelectorAll('.sg-wait li')].map((li) => li.textContent)).toEqual(['Decline needs a note first.']);
     expect(button().disabled).toBe(false);
-    expect((getByRole('button', { name: /^Decline/ }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(button());
     await settle();
     expect(sent).toHaveLength(1);
@@ -203,20 +208,21 @@ describe('the stage', () => {
 
   test("an agent's suggestion is filled in with why, and its act sends it in one press (VANR-391)", async () => {
     const dup: Act = { label: 'Duplicate', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/REQ-2/move', body: { to: 'duplicate' }, note: 'note', primary: true, needs: { inputs: [{ need: 'link:duplicates', kind: 'link', rel: 'duplicates', title: 'A duplicates link, by key', suggested: { value: 'REQ-1', why: 'Both ask for the same daily feed.' } }], note: false, elsewhere: [], suggestion: { by: 'the triage agent' } } };
-    const moved: StageView = { form: 'move', row: row('item:REQ-2', { lane: 'decide', form: 'move' }), item: item({ key: 'REQ-2' }), moves: ['duplicate'], acts: [dup], end: { where: 'nobody', line: 'No one holds REQ-2.' }, closed: [] };
+    const moved: StageView = { ask: 'What happens next?', form: 'move', repeat: null, opening: false, row: row('item:REQ-2', { lane: 'decide', form: 'move' }), item: item({ key: 'REQ-2' }), moves: ['duplicate'], acts: [dup], end: { where: 'nobody', line: 'No one holds REQ-2.' }, closed: [] };
     const { sent } = wire({ results: [{ status: 'ok', line: 'linked' }, { status: 'ok', line: 'moved' }] });
     const { container, getByRole } = drawIn(<DeskView view={desk({}, moved)} />);
-    expect((container.querySelector('.sg-needs input') as HTMLInputElement).value).toBe('REQ-1');
-    expect(container.querySelector('.sg-nwhy')?.textContent).toBe('Both ask for the same daily feed.');
     expect(container.querySelector('.sg-sug')?.textContent).toBe('the triage agent filled these in. Change any of them, or send it as it is.');
     fireEvent.click(getByRole('button', { name: /^Duplicate/ }));
+    expect((container.querySelector('.sg-needs input') as HTMLInputElement).value).toBe('REQ-1');
+    expect(container.querySelector('.sg-nwhy')?.textContent).toBe('Both ask for the same daily feed.');
+    fireEvent.click(container.querySelector('.sg-confirm .btn.primary')!);
     await settle();
     expect(JSON.stringify(sent[0]!.body)).toContain('REQ-1');
   });
 
   test("an agent's pick for a decision starts the note with its analysis, and one press makes it (VAN-3134)", async () => {
     const accept: Act = { label: 'Accept', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/REQ-1/move', body: { to: 'accepted' }, note: 'note', primary: true, needs: { inputs: [], note: true, elsewhere: [], suggestion: { by: 'the triage agent', note: 'It widens SHOP-4, the price display.' } } };
-    const moved: StageView = { form: 'move', row: row('item:REQ-1', { lane: 'decide', form: 'move' }), item: item({ key: 'REQ-1' }), moves: ['accept'], acts: [accept], end: { where: 'nobody', line: 'No one holds REQ-1.' }, closed: [] };
+    const moved: StageView = { ask: 'What happens next?', form: 'move', repeat: null, opening: false, row: row('item:REQ-1', { lane: 'decide', form: 'move' }), item: item({ key: 'REQ-1' }), moves: ['accept'], acts: [accept], end: { where: 'nobody', line: 'No one holds REQ-1.' }, closed: [] };
     const { sent } = wire({ results: [{ status: 'ok', line: 'moved' }] });
     const { container, getByRole } = drawIn(<DeskView view={desk({}, moved)} />);
     expect(container.querySelector('.sg-sug')?.textContent).toBe('the triage agent picks Accept. Its reasons are in the note.');
@@ -228,7 +234,7 @@ describe('the stage', () => {
 
   test('an act that needs what only its page can give says so, and its button cannot be pressed', () => {
     const approve: Act = { label: 'Approve', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/SB-1/move', body: { to: 'ready' }, note: 'note', primary: true, needs: { inputs: [], note: false, elsewhere: ['a Done when list, written on its page'] } };
-    const moved: StageView = { form: 'move', row: row('item:SB-1', { lane: 'approve', form: 'move' }), item: item({ key: 'SB-1' }), moves: ['approve'], acts: [approve], end: { where: 'nobody', line: 'No one holds SB-1.' }, closed: [] };
+    const moved: StageView = { ask: 'What happens next?', form: 'move', repeat: null, opening: false, row: row('item:SB-1', { lane: 'approve', form: 'move' }), item: item({ key: 'SB-1' }), moves: ['approve'], acts: [approve], end: { where: 'nobody', line: 'No one holds SB-1.' }, closed: [] };
     const { container, getByRole } = drawIn(<DeskView view={desk({}, moved)} />);
     expect(container.querySelector('.sg-wait')?.textContent).toContain('Approve needs a Done when list, written on its page.');
     expect((getByRole('button', { name: /^Approve/ }) as HTMLButtonElement).disabled).toBe(true);
@@ -247,7 +253,7 @@ describe('the stage', () => {
   test('a proposal keeps the ticked parts, and its act says how many', async () => {
     const { sent } = wire({});
     const accept: Act = { label: 'Approve', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/PROP-1/move', body: { to: 'accepted' }, ticks: 'accept', primary: true };
-    const s: StageView = { form: 'proposal', row: row('item:PROP-1', { lane: 'approve', form: 'proposal' }), reason: 'Too large.', evidence: [], cards: [{ id: 'c1', kind: 'new', title: 'Warm the cache' }, { id: 'c2', kind: 'new', title: 'Expire the cache' }], stale: [], item: item({ key: 'PROP-1' }), acts: [accept], end: { where: 'nobody', line: 'No one holds PROP-1.' }, closed: [] };
+    const s: StageView = { ask: 'Approve this plan change?', form: 'proposal', row: row('item:PROP-1', { lane: 'approve', form: 'proposal' }), reason: 'Too large.', evidence: [], cards: [{ id: 'c1', kind: 'new', title: 'Warm the cache' }, { id: 'c2', kind: 'new', title: 'Expire the cache' }], stale: [], item: item({ key: 'PROP-1' }), acts: [accept], end: { where: 'nobody', line: 'No one holds PROP-1.' }, closed: [] };
     const { container, getByText } = drawIn(<DeskView view={desk({}, s)} />);
     expect(getByText('Approve all 2 parts')).toBeTruthy();
     fireEvent.click(container.querySelector('input[aria-label="Keep change c2"]')!);
@@ -259,9 +265,9 @@ describe('the stage', () => {
 
   test('a check asks its one question, shows what done means, and folds its proof', () => {
     const done = criteriaOf('## Done when\n\n- The cache warms on deploy.\n- Pages load in under a **second**.\n', [{ text: 'The cache warms on deploy.', evidence: { commit: 'abc1234' }, at: '2026-11-27T08:00:00Z' }]);
-    const s: StageView = { form: 'check', row: row('check:SW-5', { lane: 'check', form: 'orphan', title: 'Cache the prices' }), item: item({ done }), run: { summary: 'The cache is in.', proof: ['commit abc1234', 'https://ci.example/runs/88'] }, proof: ['commit abc1234'], acts: [], end: { where: 'nobody', line: 'No one holds SW-5.' }, closed: [] };
+    const s: StageView = { ask: 'It shipped, and nobody marked it. Is it done?', form: 'check', row: row('check:SW-5', { lane: 'check', form: 'orphan', title: 'Cache the prices' }), item: item({ done }), run: { summary: 'The cache is in.', proof: ['commit abc1234', 'https://ci.example/runs/88'] }, proof: ['commit abc1234'], acts: [], end: { where: 'nobody', line: 'No one holds SW-5.' }, closed: [] };
     const { container, getByText } = drawIn(<DeskView view={desk({}, s)} />);
-    expect(getByText('It shipped, and nobody has a turn. Is it done?')).toBeTruthy();
+    expect(getByText('It shipped, and nobody marked it. Is it done?')).toBeTruthy();
     expect(container.querySelector('.sg-card h3')?.textContent).toBe('Done when 1 of 2 met');
     expect([...container.querySelectorAll('.crit')].map((c) => c.querySelector('.crit-ev')?.textContent)).toEqual(['commit abc1234, 2026-11-27', 'open']);
     expect(container.querySelector('.sg-how summary')?.textContent).toBe('Proof2 links');
@@ -271,7 +277,7 @@ describe('the stage', () => {
   test('a check with no proof says so, and each act says where it leaves the item (VANR-392)', () => {
     const pass: Act = { label: 'Pass', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/SB-3/move', body: { to: 'shipping' }, note: 'note', primary: true, outcome: { reach: 'nobody', before: 'SB-3 goes to Shipping. Its release moves it on, on proof: nothing more comes to you.', after: 'Kept.' } };
     const fail: Act = { label: 'Fail', key: 'd', icon: 'left', method: 'POST', api: '/api/v1/items/SB-3/move', body: { to: 'building' }, note: 'note', outcome: { reach: 'queue', before: 'SB-3 goes to Building. It comes back to you at Verifying, to pass.', after: 'Kept.' } };
-    const s: StageView = { form: 'check', row: row('check:SB-3', { lane: 'check', form: 'unproven', title: 'Settle the pile' }), item: item({ key: 'SB-3' }), run: null, proof: [], acts: [pass, fail], end: { where: 'nobody', line: 'No one holds SB-3.' }, closed: [] };
+    const s: StageView = { ask: 'It shipped, and nobody marked it. Is it done?', form: 'check', row: row('check:SB-3', { lane: 'check', form: 'unproven', title: 'Settle the pile' }), item: item({ key: 'SB-3' }), run: null, proof: [], acts: [pass, fail], end: { where: 'nobody', line: 'No one holds SB-3.' }, closed: [] };
     const { container } = drawIn(<DeskView view={desk({}, s)} />);
     expect(container.textContent).toContain('No proof: no commit, check, or file names this work.');
     expect(container.textContent).toContain('SB-3 goes to Shipping.');
@@ -292,6 +298,7 @@ describe('the stage', () => {
 describe('a card says who is on the other end and what each act will cause (VAN-5039)', () => {
   const outcome = { reach: 'nobody' as const, before: 'Your answer is kept on SW-1, and no agent will read it. Nothing starts a run.', after: 'Kept on SW-1. No agent will read it until someone takes it.' };
   const stopped: StageView = {
+    ask: 'Can you answer this?',
     form: 'question',
     row: row('item:SW-1'),
     card: { id: 'q1', header: 'Question', text: '**Approve the apply?**', choices: [], multi: false, api: '/api/v1/items/SW-1/answer', outcome },
@@ -316,7 +323,7 @@ describe('a card says who is on the other end and what each act will cause (VAN-
     expect(getByRole('button', { name: 'Ask Sprout' })).toBeTruthy();
     // The last note and the item fold, each behind one line that says what is inside.
     const folds = [...container.querySelectorAll('details.sg-how')];
-    expect(folds.map((d) => d.querySelector('summary b')?.textContent)).toEqual(['Its last note', 'What it asks about']);
+    expect(folds.map((d) => d.querySelector('summary b')?.textContent)).toEqual(['Its last note', 'What it asks about', 'What each answer does']);
     expect(folds.every((d) => !(d as HTMLDetailsElement).open)).toBe(true);
     expect(folds[0]!.querySelector('.sg-sum')?.textContent).toBe('The token is made.');
   });
@@ -418,7 +425,7 @@ describe('the Floor column', () => {
 });
 
 describe('snooze (VAN-3141)', () => {
-  const question: StageView = { form: 'question', row: row('item:SW-1'), card: { id: 'q1', header: 'Question', text: 'Should the cache live a week?', choices: [], multi: false, api: '/api/v1/items/SW-1/answer' }, by: { kind: 'person', name: 'bob@example.com' }, at: AT, item: item(), note: null, acts: [], end: { where: 'person', line: 'bob@example.com asked this.' }, closed: [] };
+  const question: StageView = { ask: 'Can you answer this?', form: 'question', row: row('item:SW-1'), card: { id: 'q1', header: 'Question', text: 'Should the cache live a week?', choices: [], multi: false, api: '/api/v1/items/SW-1/answer' }, by: { kind: 'person', name: 'bob@example.com' }, at: AT, item: item(), note: null, acts: [], end: { where: 'person', line: 'bob@example.com asked this.' }, closed: [] };
 
   test("the stage offers the item's workspace's choices and a picked day, and sends the one taken as a hold", async () => {
     const { sent } = wire({ status: 'done' });

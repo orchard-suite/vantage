@@ -1,19 +1,19 @@
 /**
- * The page of one tracked item as a case file (VAN-5017), as item-model.ts
- * lays it out: what it is part of, a header with its ring, key, and title,
- * a state button that moves it, the reader's move above everything else,
- * then what it waits on, its live run, what the work is, its parts and
- * links, and its activity. Its properties sit in a side column, folded
- * into groups. The page offers only the moves the gate opens to the
- * reader, and every button calls the same verbs the API and the agents
- * call; a peek of the Work tab draws the same view.
+ * The page of one tracked item (VAN-5017), as item-model.ts lays it out,
+ * in one column: what it is part of, its title, the track of its kind's
+ * states with the one it stands in, a band with the reader's moves as
+ * buttons, its facts on one line, then what the work is and when it is
+ * done. Its activity, links, and the rest of its record sit in folds at
+ * the foot. The page offers only the moves the gate opens to the reader,
+ * and every button calls the same verbs the API and the agents call; a
+ * peek of the Work tab draws the same view.
  */
-import { Fragment, useState, type FormEvent } from 'react';
+import { Fragment, useState, type FormEvent, type ReactNode } from 'react';
 import { FeedbackOpener } from './feedback-form.tsx';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import type { ItemModel, MoveModel, Prop } from '../../../hub/src/web/item-model.ts';
+import type { ItemModel, MoveModel, Prop, TrackStep } from '../../../hub/src/web/item-model.ts';
 import { useWrite } from '../lib/write.ts';
-import { MenuButton, WriteError } from '../kit/controls.tsx';
+import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { AgentFace, KeyChip, Nobody, PageHeader, PersonFace, PersonLine, Ring } from '../kit/marks.tsx';
 import { ActButton, Delegation, HandMenu, LiveStrip, Runs, YourMove } from './item-runs.tsx';
@@ -39,7 +39,7 @@ function PartOf({ p }: { readonly p: NonNullable<ItemModel['partOf']> }) {
   );
 }
 
-/** A move that asks for a note opens its form under the header; Cancel folds it away. */
+/** A move that asks for a note opens its form under the band; Cancel folds it away. */
 function MoveNote({ api, o, close }: { readonly api: string; readonly o: MoveModel; readonly close: () => void }) {
   const w = useWrite();
   const submit = (e: FormEvent<HTMLFormElement>): void => {
@@ -48,12 +48,12 @@ function MoveNote({ api, o, close }: { readonly api: string; readonly o: MoveMod
     void w.run('POST', `${api}/move`, { to: o.to, ...(note ? { note } : {}) }).then((ok) => ok && close());
   };
   return (
-    <form className="work-move cs-note" onSubmit={submit}>
+    <form className="work-move it-note" onSubmit={submit}>
       <label className="sr-only" htmlFor={`mv-${o.to}`}>
         Why: {o.button.toLowerCase()}
       </label>
       <input className="field" id={`mv-${o.to}`} name="note" maxLength={4000} placeholder={`Why: ${o.button.toLowerCase()}`} required={o.note === 'required'} autoFocus />
-      <button className={o.to === 'done' ? 'btn sm primary' : 'btn sm'} disabled={w.busy}>
+      <button className={o.way === 'on' ? 'btn sm primary' : 'btn sm'} disabled={w.busy}>
         {o.button}, with this note
       </button>
       <button type="button" className="btn sm ghost" onClick={close}>
@@ -64,32 +64,38 @@ function MoveNote({ api, o, close }: { readonly api: string; readonly o: MoveMod
   );
 }
 
-/** The state it stands in, opening the moves open to the reader: one that needs no note moves at once. */
-function StateButton({ m, setOpen }: { readonly m: ItemModel; readonly setOpen: (to: string | null) => void }) {
-  const w = useWrite();
-  const s = m.state;
-  if (!s.moves.length)
-    return (
-      <span className="cs-state">
-        <Ring cls={m.cls} />
-        {s.text}
-      </span>
-    );
-  const pick = (to: string): void => {
-    const o = s.moves.find((x) => x.to === to);
-    if (!o) return;
-    if (o.note !== 'none') return setOpen(to);
-    setOpen(null);
-    void w.run('POST', `${m.api}/move`, { to });
-  };
+/** The kind's road to done across the head: what it passed, where it stands, what is ahead. */
+function Track({ steps }: { readonly steps: readonly TrackStep[] }) {
+  const now = steps.findIndex((s) => s.at === 'now');
   return (
-    <>
-      <div className="cs-statebtn">
-        <Ring cls={m.cls} />
-        <MenuButton label={s.text} ariaLabel={`${s.text}: move it`} align="left" items={s.moves.map((o) => ({ label: o.label, value: o.to }))} onPick={pick} />
-      </div>
-      <WriteError text={w.error} />
-    </>
+    <div className="it-trackbox">
+      <ol className="it-track" aria-label="Where it stands">
+        {steps.map((s) => (
+          <li key={s.text} className={s.at} {...(s.at === 'now' ? { 'aria-current': 'step' as const } : {})}>
+            <i aria-hidden="true" />
+            <span>{s.text}</span>
+          </li>
+        ))}
+      </ol>
+      {/* A narrow screen has no room for every name: it names the one it stands in, under the dots. */}
+      <p className="it-track-now" aria-hidden="true">
+        <b>{steps[now]?.text}</b> {`${now + 1} of ${steps.length}`}
+      </p>
+    </div>
+  );
+}
+
+/** Who holds it, said as one short line. */
+function Holding({ m }: { readonly m: ItemModel }) {
+  if (m.held) return <span>You hold it.</span>;
+  if (!m.holders.length) return <span>Nobody holds it.</span>;
+  return (
+    <span className="it-held">
+      {m.holders.map((h) => (
+        <PersonLine key={h} who={h} />
+      ))}
+      <span>{m.holders.length > 1 ? 'hold it.' : 'holds it.'}</span>
+    </span>
   );
 }
 
@@ -117,13 +123,62 @@ function MoreMenu({ m }: { readonly m: ItemModel }) {
   );
 }
 
-/** The day it starts and the day it is due (VAN-3140): one chip, and for a reader who may set them, one form that sends both. */
+/**
+ * The band under the track: whose move it is, and every move open to the
+ * reader as a button. The first move on along the track is the primary one;
+ * a move back or aside is quiet. One that needs no note goes at once.
+ */
+function Band({ m }: { readonly m: ItemModel }) {
+  const w = useWrite();
+  const [open, setOpen] = useState<string | null>(null);
+  const moves = m.state.moves;
+  const lead = moves.find((o) => o.way === 'on');
+  const note = moves.find((o) => o.to === open);
+  const press = (o: MoveModel): void => {
+    if (o.note !== 'none') return setOpen(o.to);
+    setOpen(null);
+    void w.run('POST', `${m.api}/move`, { to: o.to });
+  };
+  return (
+    <section className={moves.length ? 'it-band yours' : 'it-band'} aria-label="Your move">
+      <p className="it-who">
+        {m.track ? null : (
+          <span className="it-state">
+            <Ring cls={m.cls} />
+            {m.state.text}
+          </span>
+        )}
+        {moves.length ? <b>Your move.</b> : null}
+        <Holding m={m} />
+      </p>
+      <div className="it-moves">
+        {moves.map((o) => (
+          <button key={o.to} type="button" className={o === lead ? 'btn primary' : o.way === 'on' ? 'btn' : 'btn ghost'} disabled={w.busy} aria-expanded={o.note === 'none' ? undefined : open === o.to} title={o.label} onClick={() => press(o)}>
+            {o.button}
+          </button>
+        ))}
+        {m.stops ? (
+          <ActButton url={`${m.api}/release`} body={{ person: m.stops }} label="Stop this run" title="Stop the agent from changing this item">
+            <Icon name="close" size={14} />
+          </ActButton>
+        ) : null}
+        <HandMenu api={m.api} hand={m.hand} />
+        {m.snooze && !m.snooze.until ? <SnoozeMenu item={m.key} choices={m.snooze.choices} /> : null}
+        <MoreMenu m={m} />
+      </div>
+      {note ? <MoveNote key={note.to} api={m.api} o={note} close={() => setOpen(null)} /> : null}
+      <WriteError text={w.error} />
+    </section>
+  );
+}
+
+/** The day it starts and the day it is due (VAN-3140): one fact, and for a reader who may set them, one form that sends both. */
 function Days({ m }: { readonly m: ItemModel }) {
   const w = useWrite();
   const [open, setOpen] = useState(false);
   const d = m.days;
   const words = [d.start ? `Starts ${d.start}` : '', d.due ? `Due ${d.due}` : ''].filter(Boolean).join(', ');
-  if (!d.edit) return words ? <span className="cs-chip">{words}</span> : null;
+  if (!d.edit) return words ? <span>{words}</span> : null;
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -132,12 +187,12 @@ function Days({ m }: { readonly m: ItemModel }) {
   };
   return (
     <>
-      <button type="button" className="cs-chip btn sm ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Icon name="clock" size={14} />
+      <button type="button" className="it-fact-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name="clock" size={13} />
         {words || 'Set dates'}
       </button>
       {open ? (
-        <form className="work-move cs-note cs-days" onSubmit={submit}>
+        <form className="work-move it-note it-days" onSubmit={submit}>
           <label>
             Starts <input className="field" type="date" name="start" defaultValue={d.start ?? ''} />
           </label>
@@ -157,32 +212,36 @@ function Days({ m }: { readonly m: ItemModel }) {
   );
 }
 
-function Chips({ m }: { readonly m: ItemModel }) {
-  const [open, setOpen] = useState<string | null>(null);
-  const note = m.state.moves.find((o) => o.to === open);
+/** Its facts on one quiet line: who owns it, how big, when, and when it is likely done. */
+function Facts({ m }: { readonly m: ItemModel }) {
+  const when = m.side.when?.tiles ?? [];
   return (
-    <div className="cs-chips work-actions item-acts" aria-label="Where it stands">
-      <StateButton m={m} setOpen={setOpen} />
-      <span className="cs-chip">{m.owner ? <PersonLine who={m.owner} /> : <Nobody />}</span>
-      {m.horizon ? <span className="cs-chip">{m.horizon}</span> : null}
-      {m.size ? <span className="cs-chip">Size {m.size}</span> : null}
-      <Days m={m} />
-      {m.stops ? (
-        <ActButton url={`${m.api}/release`} body={{ person: m.stops }} label="Stop this run" title="Stop the agent from changing this item">
-          <Icon name="close" size={14} />
-        </ActButton>
+    <p className="it-facts" aria-label="Its facts">
+      <span>
+        Owner {m.owner ? <PersonLine who={m.owner} /> : <Nobody />}
+      </span>
+      {m.size ? (
+        <span>
+          Size <b>{m.size}</b>
+        </span>
       ) : null}
-      <HandMenu api={m.api} hand={m.hand} />
+      {m.horizon ? (
+        <span>
+          Horizon <b>{m.horizon}</b>
+        </span>
+      ) : null}
+      {when.map((t) => (
+        <span key={t.label}>
+          {t.label} <b>{t.day}</b>
+        </span>
+      ))}
       {m.snooze?.until ? (
-        <span className="cs-chip">
+        <span>
           {m.snooze.auto ? `Snoozed until ${m.snooze.until}, the day its first part starts` : `Snoozed until ${m.snooze.until}`} <UnsnoozeButton item={m.key} />
         </span>
-      ) : m.snooze ? (
-        <SnoozeMenu item={m.key} choices={m.snooze.choices} />
       ) : null}
-      <MoreMenu m={m} />
-      {note ? <MoveNote key={note.to} api={m.api} o={note} close={() => setOpen(null)} /> : null}
-    </div>
+      <Days m={m} />
+    </p>
   );
 }
 
@@ -287,38 +346,38 @@ function Group({ id, title, rows, open }: { readonly id: string; readonly title:
   );
 }
 
-function Side({ m }: { readonly m: ItemModel }) {
-  const s = m.side;
+/** A fold at the foot: its title and count, opened to read. */
+function Fold({ id, title, n, children }: { readonly id: string; readonly title: string; readonly n?: number; readonly children: ReactNode }) {
   return (
-    <aside className="cs-side" aria-label="About this item">
-      <section className="cs-card cs-props">
-        <h2>Properties</h2>
-        <Group id="g-who" title="People" rows={s.who} open />
-        <Group id="g-plan" title="Plan" rows={s.plan} open />
-        <Group id="g-src" title="Details" rows={s.whence} open={false} />
-      </section>
-      {s.delegation ? <Delegation d={s.delegation} me={m.me} /> : null}
-      {s.when ? (
-        <section className="cs-card item-when" aria-labelledby="w-when">
-          <h2 id="w-when">When it should be done</h2>
-          <div className="tiles">
-            {s.when.tiles.map((t) => (
-              <div key={t.label}>
-                <small>{t.label}</small>
-                <strong>{t.day}</strong>
-              </div>
-            ))}
-          </div>
-          <p dangerouslySetInnerHTML={{ __html: s.when.basis.html }} />
-        </section>
-      ) : null}
-    </aside>
+    <details className="it-fold" id={id}>
+      <summary>
+        <Icon name="chevron" size={12} />
+        <b>{title}</b>
+        {n ? <span>{n}</span> : null}
+      </summary>
+      <div className="it-fold-body">{children}</div>
+    </details>
   );
 }
 
-/** The case file of one item; a peek draws it too. */
+/** Everything else it has on record, folded: its people, its plan, where it comes from, who it is delegated to, and what its forecast rests on. */
+function Details({ m }: { readonly m: ItemModel }) {
+  const s = m.side;
+  return (
+    <div className="cs-props">
+      <Group id="g-who" title="People" rows={s.who} open />
+      <Group id="g-plan" title="Plan" rows={s.plan} open />
+      <Group id="g-src" title="Where it comes from" rows={s.whence} open />
+      {s.delegation ? <Delegation d={s.delegation} me={m.me} /> : null}
+      {s.when ? <p className="it-basis" dangerouslySetInnerHTML={{ __html: s.when.basis.html }} /> : null}
+    </div>
+  );
+}
+
+/** The page of one item; a peek draws it too. */
 export function ItemCase({ m }: { readonly m: ItemModel }) {
   const runs = m.agents?.runs;
+  const links = m.links ? m.links.groups.reduce((n, g) => n + g.targets.length, 0) : 0;
   return (
     <div className="case item-case">
       {m.partOf ? <PartOf p={m.partOf} /> : null}
@@ -343,43 +402,53 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
           ) : null,
         ]}
       />
-      <Chips m={m} />
+      {m.track ? <Track steps={m.track} /> : null}
+      <Band m={m} />
+      <Facts m={m} />
       <YourMove item={m} />
-      <div className="cs-body">
-        <div className="cs-main">
-          {runs ? <LiveStrip floor={m.agents?.floor} live={runs.live} reader={m.reader} asking={!!runs.question} /> : null}
-          {m.stale ? <Stale s={m.stale} /> : null}
-          {m.waits ? <Waits p={m.waits} /> : null}
-          {m.feedback ? (
-            <div className="item-quiet">
-              <FeedbackOpener itemKey={m.key} />
-            </div>
-          ) : null}
-          {runs ? <Runs p={runs} /> : null}
-          {m.standing ? <Standing s={m.standing} /> : null}
-          {m.proposal ? <Proposal api={m.api} p={m.proposal} /> : null}
-          {m.body ? <Body b={m.body} /> : null}
-          {m.goal ? <GoalSection g={m.goal} /> : null}
-          {m.criteria ? <Criteria api={m.api} c={m.criteria} author={m.author} /> : null}
-          {m.parts ? <Parts k={m.key} p={m.parts} author={m.author} /> : null}
-          {m.chart ? (
-            <p className="item-quiet">
-              <ActButton url="/api/v1/items/batch" body={m.chart} label="Plan this" title="Hand it to your agents to chart: its destination, its unknowns, and what waits on what">
-                <Icon name="layers" size={14} />
-              </ActButton>
-            </p>
-          ) : m.charting ? (
-            <p className="item-quiet">Handed to your agents to plan. The next agent that takes it charts it.</p>
-          ) : null}
-          {m.stamp ? <Stamp k={m.key} s={m.stamp} /> : null}
-          {m.steps ? <Steps s={m.steps} /> : null}
-          {m.frontier ? <Frontier f={m.frontier} /> : null}
-          {m.unknown ? <Unknown k={m.key} u={m.unknown} /> : null}
-          {m.links ? <Links l={m.links} /> : null}
-          <Files files={m.files} />
+      <div className="it-main">
+        {runs ? <LiveStrip floor={m.agents?.floor} live={runs.live} reader={m.reader} asking={!!runs.question} /> : null}
+        {m.stale ? <Stale s={m.stale} /> : null}
+        {m.waits ? <Waits p={m.waits} /> : null}
+        {m.feedback ? (
+          <div className="item-quiet">
+            <FeedbackOpener itemKey={m.key} />
+          </div>
+        ) : null}
+        {runs ? <Runs p={runs} /> : null}
+        {m.standing ? <Standing s={m.standing} /> : null}
+        {m.proposal ? <Proposal api={m.api} p={m.proposal} /> : null}
+        {m.body ? <Body b={m.body} /> : null}
+        {m.goal ? <GoalSection g={m.goal} /> : null}
+        {m.criteria ? <Criteria api={m.api} c={m.criteria} author={m.author} /> : null}
+        {m.parts ? <Parts k={m.key} p={m.parts} author={m.author} /> : null}
+        {m.chart ? (
+          <p className="item-quiet">
+            <ActButton url="/api/v1/items/batch" body={m.chart} label="Plan this" title="Hand it to your agents to chart: its destination, its unknowns, and what waits on what">
+              <Icon name="layers" size={14} />
+            </ActButton>
+          </p>
+        ) : m.charting ? (
+          <p className="item-quiet">Handed to your agents to plan. The next agent that takes it charts it.</p>
+        ) : null}
+        {m.stamp ? <Stamp k={m.key} s={m.stamp} /> : null}
+        {m.steps ? <Steps s={m.steps} /> : null}
+        {m.frontier ? <Frontier f={m.frontier} /> : null}
+        {m.unknown ? <Unknown k={m.key} u={m.unknown} /> : null}
+        <Files files={m.files} />
+      </div>
+      <div className="it-folds">
+        <Fold id="activity" title="Activity" n={m.timeline.total}>
           <Timeline t={m.timeline} api={m.api} author={m.author} reach={m.noteReach} />
-        </div>
-        <Side m={m} />
+        </Fold>
+        {m.links ? (
+          <Fold id="links" title="Links" n={links}>
+            <Links l={m.links} />
+          </Fold>
+        ) : null}
+        <Fold id="details" title="Details">
+          <Details m={m} />
+        </Fold>
       </div>
     </div>
   );

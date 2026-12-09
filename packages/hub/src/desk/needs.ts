@@ -52,6 +52,9 @@ const ELSEWHERE: Readonly<Record<string, string>> = {
   revision: 'the version of the content it is about',
 };
 
+/** What a link need asks for, in a person's words: the item, never its key. */
+const LINK_TITLE: Readonly<Record<string, string>> = { duplicates: 'The item it repeats', 'part-of': 'The item it is part of', 'waits-on': 'The item it waits on', relates: 'A related item', decision: 'The decision behind it', 'came-from': 'Where it came from' };
+
 /** The people an owner may be: the reader, then everyone the workspace grants by name, and its owner. */
 async function owners(ctx: AppContext, f: Found): Promise<Option[]> {
   const rows = await ctx.dbRead.query<{ id: string; email: string; name: string }>(
@@ -84,7 +87,7 @@ async function inputOf(ctx: AppContext, f: Found, need: string): Promise<NeedInp
     if (!l) return `the label ${n.slice(6)}`;
     return { need: n, kind: 'label', name: l.name, title: l.title ?? l.name.charAt(0).toUpperCase() + l.name.slice(1), type: l.type, ...(l.choices ? { choices: l.choices } : {}) };
   }
-  if (n.startsWith('link:')) return { need: n, kind: 'link', rel: n.slice(5), title: `A ${n.slice(5)} link, by key` };
+  if (n.startsWith('link:')) return { need: n, kind: 'link', rel: n.slice(5), title: LINK_TITLE[n.slice(5)] ?? `Its ${n.slice(5)} link` };
   return ELSEWHERE[n] ?? n;
 }
 

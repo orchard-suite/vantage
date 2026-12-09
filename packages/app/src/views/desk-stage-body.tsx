@@ -7,7 +7,6 @@
  */
 import { Fragment, type ReactNode } from 'react';
 import type { ChangeCard, ItemView, StageView } from '../../../hub/src/web/desk-stage-model.ts';
-import { ASK } from '../../../hub/src/web/desk-stage-model.ts';
 import { SureMeter } from './conflict.tsx';
 import { evidenceText, pictureSrc, type Criterion } from '../../../hub/src/tracking/criteria.ts';
 import { CritPicture } from './crit-picture.tsx';
@@ -35,24 +34,27 @@ const Meta = ({ children }: { readonly children: ReactNode }) => <p className="s
 function ItemHead({ i }: { readonly i: ItemView }) {
   return (
     <header>
-      <KeyChip k={i.key} href={i.href} card={{ title: i.title, mark: { ring: 'in-progress' } }} />
       <span className="sg-pill">{i.state}</span>
     </header>
   );
 }
 
+/** The item a card is about, as a sheet of paper: its title, its first lines, where it stands, and the way to all of it. */
 export function ItemCard({ i }: { readonly i: ItemView }) {
   const who = [i.owner ? `owner ${named(i.owner)}` : 'no owner', ...(i.holders.length ? [`held by ${i.holders.map(named).join(', ')}`] : [])];
   return (
-    <section className="sg-card">
-      <ItemHead i={i} />
+    <section className="sg-card sg-paper">
       <p className="sg-t">{i.title}</p>
+      {i.excerpt ? <p className="sg-ex">{i.excerpt}</p> : null}
       <Meta>
+        <span className="sg-pill">{i.state}</span>
         {who.map((x) => (
           <span key={x}>{x}</span>
         ))}
+        <a className="link" href={i.href}>
+          Read it all
+        </a>
       </Meta>
-      {i.excerpt ? <p className="sg-ex">{i.excerpt}</p> : null}
     </section>
   );
 }
@@ -224,14 +226,7 @@ export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks:
                 <span>Applies to {s.position.binds.join(', ')}</span>
               </Meta>
             </section>
-          ) : (
-            <section className="sg-std">
-              <h3>If you accept</h3>
-              <Meta>
-                <span>It is saved as decided.</span>
-              </Meta>
-            </section>
-          )}
+          ) : null}
           {s.changes.length ? (
             <ul className="sg-list">
               {s.changes.map((c) => (
@@ -343,11 +338,6 @@ export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks:
       return (
         <>
           <ItemCard i={s.item} />
-          {s.moves.length ? (
-            <Meta>
-              <span>{`Choose: ${s.moves.join(' or ')}.`}</span>
-            </Meta>
-          ) : null}
         </>
       );
     case 'approval':
@@ -401,10 +391,8 @@ export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks:
         </>
       );
     case 'check': {
-      const ask = ASK[s.row.form];
       return (
         <>
-          {ask ? <p className="sg-lead">{ask}</p> : null}
           <CheckCard i={s.item} />
           {s.run ? (
             <section className="sg-why">

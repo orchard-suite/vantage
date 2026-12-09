@@ -128,15 +128,15 @@ describe('items keep an order inside a horizon', () => {
     expect(read.items.map((i) => i.key)).toEqual(['AUTH-2', 'AUTH-1']);
   });
 
-  test('a roadmap opens on its timeline of outcomes, a link made before opens it too, and the filter keeps the view', async () => {
+  test('a roadmap opens on Focus, its timeline a tab away, a link made before opens the timeline, and the filter keeps the view', async () => {
     const { t, p, ws, me } = await seeded();
     await put(t.ctx, p, { kind: 'RM', title: 'The cache ships', labels: { horizon: 'now' } }, 'l1');
     const page = (q: string) => workPage(t, `/w/${ws.slug}?tab=work&kind=RM${q}`, me.headers);
     const opened = (await page('')).list;
-    expect(opened?.display.view).toBe('timeline');
-    expect(opened?.source.options.views).toEqual(['timeline', 'list', 'table']);
-    // A roadmap kind has no board and no path now (VAN-3125): a link made to either opens the timeline.
-    expect((await page('&look=board')).list?.display.view).toBe('timeline');
+    expect(opened?.display.view).toBe('focus');
+    expect(opened?.source.options.views).toEqual(['focus', 'timeline', 'list', 'table']);
+    // A roadmap kind has no board and no path now (VAN-3125): a link to its board opens the default, one to its path the timeline.
+    expect((await page('&look=board')).list?.display.view).toBe('focus');
     expect((await page('&look=path')).list?.display.view).toBe('timeline');
     const timeline = (await page('&look=timeline')).list;
     expect(timeline?.display.view).toBe('timeline');

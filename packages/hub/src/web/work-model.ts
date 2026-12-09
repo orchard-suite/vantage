@@ -7,7 +7,8 @@
  * column, its done columns only this week's (VAN-3060); a backlog reads
  * what has not started; a tree reads each top row's parts. A board's
  * columns are the lifecycle, and a shared view of it narrows and shapes it
- * for everyone alike (VAN-3101).
+ * for everyone alike (VAN-3101). Focus reads what waits on the reader, what
+ * moves, and what is up, a few rows each, and counts the rest (work-focus.ts).
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -31,6 +32,7 @@ import { whoOf } from './work-who.ts';
 import { filtersOf } from './work-bulk.ts';
 import { roadmapMountOf } from './work-views.ts';
 import { escapeHtml } from './html.ts';
+import { focusOf, type Focus } from './work-focus.ts';
 import { viewHref, viewsOf } from './work-head.ts';
 import type { WorkTabModel } from './work-page.ts';
 import { isView, resolveDisplay, VIEW_TEXT, type Display, type ViewId } from './list/display.ts';
@@ -160,7 +162,9 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   let rows: Row[] = [];
   const parts = new Map<string, string>();
   const stateCounts: Record<string, number> = {};
+  let focus: Focus | undefined;
   if (lineupLook || display.view === 'timeline') rows = [];
+  else if (display.view === 'focus') ({ focus, rows } = await focusOf(ctx, p, ws, current, kinds, read));
   else if (byState && current) {
     const each = await Promise.all(current.definition.states.map(async (s) => {
       const week = display.view === 'board' && s.class === 'done';
@@ -223,7 +227,8 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     ranked,
     mount,
     empty: { html: allItems ? (filters.query || state || due || fact ? 'No item you may see matches the filter.' : display.view === 'backlog' ? 'Nothing waits to start.' : 'No item here yet.') : current ? `<b>${escapeHtml(current.address)} has no items yet.</b> Agents make one with <code>vantage_write</code> to <code>${escapeHtml(current.address)}</code>.` : 'No work here yet.' },
-    ...(byState ? {} : { more: `${Math.max(0, matched - items.length)} more; narrow it with the filter.` }),
+    ...(byState || focus ? {} : { more: `${Math.max(0, matched - items.length)} more; narrow it with the filter.` }),
+    ...(focus ? { focus } : {}),
   };
   const source = current && display.view === 'board' ? foldColumns(drawn, current, boardViews?.active, counts) : drawn;
   const lineupMount = lineup ? roadmapMountOf({ address: '', name: 'Lineup' }, 'lanes', { query: error ? base : allOf(base, filters.query) }, undefined, author) : undefined;

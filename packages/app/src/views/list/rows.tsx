@@ -42,7 +42,7 @@ export function PickBox({ r }: { readonly r: ListRow }) {
 }
 
 /** One row of a list. */
-function Row({ r, group, num }: { readonly r: ListRow; readonly group?: Group; readonly num?: number }) {
+export function Row({ r, group, num }: { readonly r: ListRow; readonly group?: Group; readonly num?: number }) {
   const l = useList();
   const { className, ...drag } = l.row(r, group);
   return (

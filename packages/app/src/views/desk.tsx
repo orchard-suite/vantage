@@ -1,10 +1,12 @@
 /**
- * The Desk, the hub's home (VAN-5017, VAN-5024): the queue of what waits on
- * the reader by what they must do, heaviest first; the open row's stage;
- * and the side panel: what shipped, their agents at work, and a timeline. A row opens its
- * stage in place and keeps the address, so a reload or a shared link opens
- * the same row. When an act goes through, its row leaves and the next one
- * opens. j and k step through the rows.
+ * The Desk, the hub's home (VAN-5017, VAN-5024): one thing at a time. A
+ * sentence says how many wait, each lane's count in its color, which
+ * filters to it; one card holds the open row; the next few wait under it,
+ * and everything else folds below by lane, heaviest first. The side panel
+ * keeps what shipped, the reader's agents at work, and a timeline. A row
+ * opens its card in place and keeps the address, so a reload or a shared
+ * link opens the same row. When an act goes through, its row leaves and
+ * the next one opens. j and k step through the rows.
  */
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -104,44 +106,57 @@ function LaneGroup({ lane, rows, tab, open }: { readonly lane: Lane; readonly ro
   );
 }
 
-/** The head: how many wait, the mix of what they are, and the lanes as filters. */
+/** How a lane's count reads in the head's sentence. */
+const LANE_COUNT: Record<Lane, string> = { approve: 'to approve', answer: 'to answer', do: 'to do', decide: 'to decide', check: 'to review' };
+
+/** The head: how many wait, as a sentence, and each lane's count in its color, which filters to it. */
 function Head({ m }: { readonly m: DeskModel }) {
   const c = m.desk.counts;
-  const cur = (t: DeskTab): 'page' | undefined => (m.tab === t || (t === 'all' && m.tab === 'mentioned') ? 'page' : undefined);
+  const all = m.tab === 'all' || m.tab === 'mentioned';
   return (
     <header className="dq-head">
-      <h1>
-        {c.all ? (
-          <>
-            <b>{c.all}</b>
-            <span>{c.all === 1 ? 'waits on you' : 'wait on you'}</span>
-          </>
-        ) : (
-          'Nothing waits on you'
-        )}
-      </h1>
+      <h1>{c.all ? `${c.all} ${c.all === 1 ? 'thing waits' : 'things wait'} on you.` : 'Nothing waits on you.'}</h1>
       {c.all ? (
-        <div className="dq-mix" aria-hidden="true">
+        <nav className="dq-tabs" aria-label="What waits on you">
           {LANES.filter((l) => c[l]).map((l) => (
-            <i key={l} className={`mx-${l}`} style={{ flexGrow: c[l] }} />
+            <a key={l} className={`tb-${l}`} href={m.tab === l ? '/' : deskHref(l)} aria-current={m.tab === l ? 'page' : undefined}>
+              <i />
+              <b>{c[l]}</b>
+              {LANE_COUNT[l]}
+            </a>
           ))}
-        </div>
+          {all ? null : (
+            <a className="dq-all" href="/">
+              Show all
+            </a>
+          )}
+        </nav>
       ) : null}
-      <nav className="dq-tabs" aria-label="What waits on you">
-        <a href="/" aria-current={cur('all')}>
-          All
-        </a>
-        {LANES.map((l) => (
-          <a key={l} className={`tb-${l}`} href={deskHref(l)} aria-current={cur(l)}>
-            <i />
-            <b>{c[l]}</b>
-            {LANE_WORD[l].toLowerCase()}
-          </a>
-        ))}
-      </nav>
     </header>
   );
 }
+
+/** The few rows after the open one, each one line, so the reader sees what comes next without choosing. */
+function UpNext({ list, m }: { readonly list: readonly DeskRow[]; readonly m: DeskModel }) {
+  // The card shows the open row, or the queue's first when none is open.
+  const shown = 'stage' in m.stage ? m.stage.stage.row.id : m.open;
+  const i = list.findIndex((r) => r.id === shown);
+  const next = [...list.slice(i + 1), ...list.slice(0, Math.max(0, i))].slice(0, NEXT);
+  if (!next.length) return null;
+  return (
+    <section className="dq-next" aria-label="Up next">
+      <h2 className="dq-gh">Up next</h2>
+      <ol className="dq-list">
+        {next.map((r) => (
+          <Row key={r.id} r={r} tab={m.tab} open={m.open} />
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** How many rows Up next shows. */
+const NEXT = 3;
 
 /** What the hub told the reader this week: news, never an act, so it sits under the queue. */
 function Told({ m }: { readonly m: DeskModel }) {
@@ -190,40 +205,44 @@ function SnoozedList({ m }: { readonly m: DeskModel }) {
   );
 }
 
-function Queue({ m }: { readonly m: DeskModel }) {
+/** Everything that waits, by lane, folded under Up next; then the mentions, the news, what is snoozed, and the reader's load. */
+function Queue({ m, list }: { readonly m: DeskModel; readonly list: readonly DeskRow[] }) {
   const d = m.desk;
-  const list = rowsOf(d, m.tab);
   return (
     <section className="dq" aria-label="Queue">
-      <Head m={m} />
+      {list.length > 1 ? (
+        <details className="dq-fold dq-everything" open={m.tab === 'mentioned' || undefined}>
+          <summary>
+            <Icon name="right" size={12} />
+            <span>{m.tab === 'mentioned' ? `${plural(list.length, 'mention')}, no reply needed` : `All ${list.length}`}</span>
+          </summary>
+          {m.tab === 'mentioned' ? (
+            <ol className="dq-list" aria-label="Mentions, no reply needed">
+              {list.map((r) => (
+                <Row key={r.id} r={r} tab={m.tab} open={m.open} />
+              ))}
+            </ol>
+          ) : (
+            LANES.filter((l) => m.tab === 'all' || m.tab === l).map((l) => <LaneGroup key={l} lane={l} rows={list.filter((r) => r.lane === l)} tab={m.tab} open={m.open} />)
+          )}
+        </details>
+      ) : null}
+      {m.tab === 'mentioned' && !list.length ? <p className="dq-none">No mentions here.</p> : null}
       {(m.tab === 'all' || m.tab === 'mentioned') && d.mentioned.length ? (
         <p className="dq-filter">
           {m.tab === 'mentioned' ? (
-            <>
-              <a className="link" href="/">
-                <Icon name="left" size={12} />
-                Everything that waits
-              </a>
-              <span>{plural(d.mentioned.length, 'mention')}, no reply needed</span>
-            </>
+            <a className="link" href="/">
+              <Icon name="left" size={12} />
+              Everything that waits
+            </a>
           ) : (
             <a className="link" href={deskHref('mentioned')}>
               <Icon name="at" size={12} />
-              Mentions, no reply needed {d.mentioned.length}
+              {`${plural(d.mentioned.length, 'mention')}, no reply needed`}
             </a>
           )}
         </p>
       ) : null}
-      {m.tab === 'mentioned' ? (
-        <ol className="dq-list" aria-label="Mentions, no reply needed">
-          {list.map((r) => (
-            <Row key={r.id} r={r} tab={m.tab} open={m.open} />
-          ))}
-        </ol>
-      ) : (
-        LANES.filter((l) => m.tab === 'all' || m.tab === l).map((l) => <LaneGroup key={l} lane={l} rows={list.filter((r) => r.lane === l)} tab={m.tab} open={m.open} />)
-      )}
-      {list.length ? null : <p className="dq-none">{m.tab === 'all' ? 'Nothing waits on you.' : m.tab === 'mentioned' ? 'No mentions here.' : `Nothing to ${LANE_WORD[m.tab].toLowerCase()}.`}</p>}
       {d.more ? (
         <p className="dq-more">
           <Icon name="chevron" size={12} />
@@ -307,12 +326,16 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
 
   return (
     <div className="desk" data-tab={m.tab}>
-      <div className="ds" id="desk-stage" aria-live="polite">
-        {said ? <SaidLine said={said} onClose={() => setSaid(null)} /> : null}
-        <DeskStage at={m.stage} onDone={done} />
+      <div className="ds">
+        <Head m={m} />
+        <div className="ds-card" id="desk-stage" aria-live="polite" data-more={list.length > 1 || undefined}>
+          {said ? <SaidLine said={said} onClose={() => setSaid(null)} /> : null}
+          <DeskStage at={m.stage} onDone={done} />
+        </div>
+        <UpNext list={list} m={m} />
+        <Queue m={m} list={list} />
       </div>
       <SideJump part={part} onPart={setPart} />
-      <Queue m={m} />
       <DeskSide m={m} part={part} onPart={setPart} />
     </div>
   );

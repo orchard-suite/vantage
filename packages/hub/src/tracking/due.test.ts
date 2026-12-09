@@ -80,11 +80,11 @@ describe('due soon and overdue in the hub', () => {
   test('the Work tab marks overdue items and filters by them', async () => {
     const { t, me, ws } = await seeded();
     const pills = (w: WorkView) => (w.list?.source.rows ?? []).flatMap((r) => Object.values(r.cells)).filter((c) => c.kind === 'pill' && c.tone === 'bad');
-    const all = await workPage(t, `/w/${ws}?tab=work&kind=SW`, me.headers);
+    const all = await workPage(t, `/w/${ws}?tab=work&kind=SW&view=list`, me.headers);
     expect(all.filter.menus.find((m) => m.label === 'Any due date')?.items.map((i) => i.label)).toContain('Overdue 2');
     expect(all.facts.map((f) => f.text)).toContain('2 overdue');
     expect(pills(all).length).toBe(2);
-    const over = await workPage(t, `/w/${ws}?tab=work&kind=SW&due=overdue`, me.headers);
+    const over = await workPage(t, `/w/${ws}?tab=work&kind=SW&view=list&due=overdue`, me.headers);
     expect(over.list?.source.rows.map((r) => r.key).sort()).toEqual(['AUTH-1', 'AUTH-2']);
     expect(pills(over).length).toBe(2);
     const due = (await itemPage(t, `/w/${ws}/work/AUTH-1`, me.headers)).side.plan.find((r) => r.label === 'Due')?.value;

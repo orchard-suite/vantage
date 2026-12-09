@@ -208,7 +208,8 @@
   - `{"item": "SW-15", "merge": {"into": "SW-12", "note": "why"}}` carries
     SW-15's notes and links over to SW-12 of the same kind, links SW-15 to
     it as `duplicates`, and closes it in the lifecycle's duplicate state, or
-    its drop.
+    its drop. Over REST it is `POST /api/v1/items/SW-15/merge` with
+    `{"into": "SW-12", "note": "why"}`.
 
   Each closing move passes the gate. Where the lifecycle draws no parked
   state from an approved one, the item goes back to be shaped first, with

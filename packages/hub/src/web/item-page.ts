@@ -20,6 +20,8 @@ export interface ItemPageModel {
   readonly card: Card;
   readonly body: string;
   readonly moves: readonly MoveOption[];
+  /** Its kind's states in order, and the one it stands in, for the track across the page's head. */
+  readonly lifecycle: { readonly states: readonly { readonly id: string; readonly text: string; readonly class: Card['class'] }[]; readonly at: string };
   /** Its timeline, oldest first, and how many of its oldest events it leaves out. */
   readonly timeline: readonly TimelineEntry[];
   readonly older: number;

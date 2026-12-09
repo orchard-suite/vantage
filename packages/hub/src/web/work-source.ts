@@ -143,7 +143,7 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
   };
 }
 
-/** What a list of items can show and what it opens on: a roadmap kind on its timeline of outcomes (VAN-3125), any other kind on its board by state (VAN-3060); all of a space's work on its tree of outcomes and parts. */
+/** What a list of items can show and what it opens on: Focus, what needs the reader and what moves, for a kind and for all of a space's work alike (VAN-3145); the timeline, the board, and the tree are a tab away. */
 export function itemOptions(k: KindRow | undefined, views: readonly ViewId[], props: readonly Prop[], groupings: readonly Grouping[]): DisplayOptions {
   const def = k?.definition;
   const horizon = def?.labels.some((l) => l.name === 'horizon' && l.type === 'choice');
@@ -156,7 +156,7 @@ export function itemOptions(k: KindRow | undefined, views: readonly ViewId[], pr
     props: props.map((p) => ({ id: p.id, text: p.text })),
     columns: def ? 'state' : 'class',
     fallback: {
-      view: !def ? 'tree' : views.includes('board') ? 'board' : (views[0] ?? 'list'),
+      view: views.includes('focus') ? 'focus' : (views[0] ?? 'list'),
       base: { group: def ? 'state' : 'class', order: def ? 'rank' : 'updated', props: base(['l-size', 'l-priority', 'due', 'forecast', 'waits', 'holder']), density: 'comfortable' },
       views: {
         // A roadmap's horizons ride across its lifecycle as swimlanes (VAN-3101).

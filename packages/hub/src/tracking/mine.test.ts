@@ -134,7 +134,7 @@ describe('the Work tab narrows and acts on many', () => {
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Ada owns', owner: 'me', labels: { size: 'small' } }, 'p1');
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Bob owns', owner: 'bob@example.com', labels: { size: 'large' } }, 'p2');
     await hold(t.ctx, ada.principal, 'ADA-2', 'me', 'h2');
-    const tab = async (q: string) => workPage(t, `/w/${ws.slug}?tab=work&kind=SW${q}`, ada.headers);
+    const tab = async (q: string) => workPage(t, `/w/${ws.slug}?tab=work&kind=SW&view=list${q}`, ada.headers);
     const titles = async (q: string) => ((await tab(q)).list?.source.rows ?? []).map((r) => r.title);
     expect(await titles('&owner=bob%40example.com')).toEqual(['Bob owns']);
     expect(await titles('&holder=me')).toEqual(['Bob owns']);

@@ -1,4 +1,4 @@
-/** The case file an item and a record share (item-page.ts, record-view.ts): the header chips, the body and its side column of cards, the timeline, and the bar of acts at the foot. */
+/** The case file an item and a record share (item-page.ts, record-view.ts): the body and its side column of cards, the timeline, and the bar of acts at the foot. */
 export const CASE_CSS = `
 .psub>span>a{display:inline-flex;align-items:center;min-height:24px}
 .psub a.key{min-width:24px;justify-content:center}
@@ -6,17 +6,6 @@ export const CASE_CSS = `
 .cs-part{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0;color:var(--muted);font-size:var(--fs-s)}
 .cs-part>a:not(.key){color:var(--muted);text-decoration:none;overflow-wrap:anywhere}
 .cs-part>a:not(.key):hover{color:var(--ink);text-decoration:underline}
-.cs-chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0;border:0}
-.cs-statebtn{display:inline-flex;align-items:center;gap:0;position:relative}
-.cs-statebtn>.ring{position:absolute;left:9px;top:50%;margin-top:-6px;pointer-events:none;z-index:1}
-.cs-statebtn .selbtn{padding-left:28px;font-weight:var(--w-medium)}
-.cs-state{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-s);font:var(--w-medium) var(--fs-s) var(--font)}
-.cs-chip{display:inline-flex;align-items:center;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-pill);font-size:var(--fs-s);color:var(--ink2)}
-.cs-chips .item-more{margin-left:0}
-.cs-chips form.cs-note{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.cs-chips form.cs-note[hidden]{display:none}
-.cs-chips form.cs-note .field{flex:1 1 260px;height:30px}
-.cs-chips .work-error{flex:1 1 100%;margin:0}
 .cs-body{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:32px;align-items:start}
 .cs-main{display:flex;flex-direction:column;gap:22px;min-width:0}
 .cs-main>*{margin:0}
@@ -106,5 +95,5 @@ export const CASE_CSS = `
 .tl-pf code{font:var(--fs-s) var(--mono);padding:1px 6px;border-radius:var(--r-xs);background:var(--sunken)}
 .cs-files h2{margin:0 0 6px;font:var(--w-strong) var(--fs-l) var(--font)}
 @container main (max-width:960px){.cs-body{grid-template-columns:minmax(0,1fr)}.cs-side{position:static;order:-1}.rec-case .cs-side{order:0}}
-@media (max-width:640px){.cs-paper{padding:16px}.cs-lead{font-size:19px}.cs-acts{margin:0 -8px;border-radius:var(--r-m)}.cs-btns{width:100%}.cs-btns>*{flex:1 1 auto}.cs-chip,.cs-state,.cs-statebtn .selbtn{min-height:36px}}
+@media (max-width:640px){.cs-paper{padding:16px}.cs-lead{font-size:19px}.cs-acts{margin:0 -8px;border-radius:var(--r-m)}.cs-btns{width:100%}.cs-btns>*{flex:1 1 auto}}
 `;

@@ -111,7 +111,7 @@ export function DisplayPopover({ o, pop }: { readonly o: DisplayOptions; readonl
           <Row label="Columns">
             <span className="pr-fixed">The lifecycle</span>
           </Row>
-        ) : laid && d.view !== 'table' && d.view !== 'tree' ? (
+        ) : laid && d.view !== 'table' && d.view !== 'tree' && d.view !== 'focus' ? (
           <Row label="Grouping">
             <MenuButton label="Grouping" ariaLabel="Grouping" items={o.groups.map((g) => ({ label: g.text, value: g.id, checked: g.id === d.group }))} onPick={(v) => change({ group: v })} />
           </Row>

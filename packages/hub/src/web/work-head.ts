@@ -30,7 +30,7 @@ export function viewHref(ws: Pick<AccessibleWorkspace, 'slug'>, kind: string | u
   return `/w/${encodeURIComponent(ws.slug)}?${p.toString()}`;
 }
 
-const VIEW_ICON: Record<ViewId, IconName> = { list: 'list', board: 'board', backlog: 'rows', timeline: 'timeline', table: 'table', tree: 'tree' };
+const VIEW_ICON: Record<ViewId, IconName> = { focus: 'target', list: 'list', board: 'board', backlog: 'rows', timeline: 'timeline', table: 'table', tree: 'tree' };
 
 /** The place a head stands on: a view of the rows, the lineup, analytics, or the lifecycle. */
 export type HeadPlace = ViewId | 'lineup' | 'analytics' | 'lifecycle';
@@ -63,7 +63,7 @@ export function workCrumbs(ws: Pick<AccessibleWorkspace, 'slug'>, kind: HeadKind
 }
 
 /** The views a roadmap kind draws (VAN-3125): its timeline of outcomes, which the tab names Roadmap, and its items as a list and a table. */
-const ROADMAP_VIEWS: readonly ViewId[] = ['timeline', 'list', 'table'];
+const ROADMAP_VIEWS: readonly ViewId[] = ['focus', 'timeline', 'list', 'table'];
 
 /**
  * The views a kind draws: a roadmap kind its timeline, list, and table;

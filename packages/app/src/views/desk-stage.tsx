@@ -1,23 +1,23 @@
 /**
- * The Desk's review stage (VAN-5017): the open row on what it changes,
- * who asks and since when, why it sits where it does, how it got here, the
- * note box, and its acts in one bar. An act sends its call once with its
- * own key until it fails. On a desktop, a approves, d declines or sends
- * back, n rules a conflict not one, r goes to the note, and Enter opens
- * the full page; none of them fires while the reader types.
+ * The Desk's card (VAN-5017): one row as one question. Its kind in its
+ * color, the question as the headline, who asks and since when, the thing
+ * it is about, and the verdicts in one strip, each saying where it leads.
+ * A verdict that needs words or values opens its own short form first;
+ * one that needs nothing goes at once. Where the hub found an item the
+ * card's item may repeat, a line says so and opens the two side by side.
+ * Why it sits here and how it got here fold away under the strip. An act
+ * sends its call once with its own key until it fails. On a desktop, a, d,
+ * and n pick a verdict, r opens a note, Escape closes a verdict's form, and
+ * Enter opens the full page; none of them fires while the reader types.
  */
 import { typing } from '../lib/keys.ts';
 import { SnoozeMenu } from './snooze-menu.tsx';
 import { ItemQuestion } from './item-question.tsx';
 import { useEffect, useRef, useState } from 'react';
-import type { Act, HistoryView, StageAt, StageView } from '../../../hub/src/web/desk-stage-model.ts';
+import type { Act, StageAt, StageView } from '../../../hub/src/web/desk-stage-model.ts';
 import { VERB, actBody, needsBatch, noteLabel, openWord, tickLabel, type NeedValues } from '../../../hub/src/web/desk-stage-model.ts';
 import { lookOf } from '../../../hub/src/web/desk-model.ts';
-import type { DeskRow } from '../../../hub/src/desk/queue.ts';
-import { LANE_WORD, daysTo } from '../../../hub/src/desk/words.ts';
-import { calendarDay, dayOf, whenText } from '../../../hub/src/day.ts';
-import { tookText } from '../../../hub/src/tracking/took.ts';
-import { money, runHref, shortWhen } from '../../../hub/src/floor/words.ts';
+import { LANE_WORD } from '../../../hub/src/desk/words.ts';
 import { send } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
 import { Icon } from '../kit/icon.tsx';
@@ -26,127 +26,50 @@ import { Ago, AskerLine, DeskGlyph } from './desk-marks.tsx';
 import { ItemFolds, StageBody } from './desk-stage-body.tsx';
 import { AskButton, Effects, EndLine } from './desk-stage-ends.tsx';
 import { NeedFields, NeedLines, ready, SuggestionLines, suggestedNote, suggestedValues } from './desk-stage-needs.tsx';
-import { Time } from '../kit/time.tsx';
+import { History, Why } from './desk-stage-folds.tsx';
+import { Compare, RepeatLine } from './desk-compare.tsx';
 
 const KEYS: Record<NonNullable<Act['key']>, string> = { a: 'A', d: 'D', n: 'N' };
-const cap = (w: string): string => w.charAt(0).toUpperCase() + w.slice(1);
-
-
-/** The stats and the chain from the reader's act to the milestone, or nothing when acting frees nothing. */
-function Why({ r }: { readonly r: DeskRow }) {
-  const w = r.weight;
-  if (!w.frees && !w.milestone) return null;
-  const now = Date.now();
-  const due = w.milestone ? daysTo(w.milestone.date, now) : null;
-  const act = r.form === 'question' || r.form === 'mention' ? 'you answer' : 'you act';
-  const stats: [string, string, string][] = [
-    [String(w.frees), w.frees === 1 ? 'item' : 'items', `free up when ${act}`],
-    ...(w.urgency ? [[cap(w.urgency), '', 'the most urgent of them'] as [string, string, string]] : []),
-    ...(w.milestone && due ? [[String(Math.abs(due.n)), due.n < 0 ? (due.n === -1 ? 'day late' : 'days late') : due.n === 1 ? 'day' : 'days', `to ${w.milestone.title}, ${calendarDay(w.milestone.date, dayOf(now))}`] as [string, string, string]] : []),
-  ];
-  return (
-    <section className="sg-moves" aria-label="Why it is here">
-      <h3 className="sg-h">Why it is here</h3>
-      <div className="sg-stats" style={{ ['--n' as string]: stats.length }}>
-        {stats.map(([big, unit, line]) => (
-          <div key={line} className="sg-stat">
-            <b>
-              {big}
-              {unit ? <em>{unit}</em> : null}
-            </b>
-            <span>{line}</span>
-          </div>
-        ))}
-      </div>
-      <h3 className="sg-h">What it frees</h3>
-      <ol className="sg-chain">
-        <li className="you">
-          <i aria-hidden="true" />
-          <span className="sg-cx">
-            <span>{cap(act)}</span>
-          </span>
-          <span className="sg-cm">now</span>
-        </li>
-        <li className="self">
-          <i aria-hidden="true" />
-          <span className="sg-cx">
-            <KeyChip k={r.key} {...(r.keyHref ? { href: r.keyHref } : {})} />
-            <span>{r.title}</span>
-          </span>
-        </li>
-        {w.freed.map((f) => (
-          <li key={f.key} className={f.depth > 1 ? 'in' : ''}>
-            <i aria-hidden="true" />
-            <span className="sg-cx">
-              <KeyChip k={f.key} href={f.url} />
-              <span>{f.title}</span>
-            </span>
-            {f.urgency ? <span className="sg-cm">{cap(f.urgency)}</span> : null}
-          </li>
-        ))}
-        {w.frees > w.freed.length ? (
-          <li className="in">
-            <i aria-hidden="true" />
-            <span className="sg-cx">
-              <span>{`and ${w.frees - w.freed.length} more`}</span>
-            </span>
-          </li>
-        ) : null}
-        {w.milestone && due ? (
-          <li className="ms">
-            <i aria-hidden="true" />
-            <span className="sg-cx">
-              <KeyChip k={w.milestone.key} href={w.milestone.url} />
-              <span>{w.milestone.title}</span>
-            </span>
-            <span className="sg-cm">{`${calendarDay(w.milestone.date, dayOf(now))}, ${due.text === 'today' ? 'today' : due.n < 0 ? due.text : `in ${due.text}`}`}</span>
-          </li>
-        ) : null}
-      </ol>
-    </section>
-  );
-}
-
-/** How it got here: the run that acted on the item, folded, with its steps, time, and spend, and each step in order. */
-function History({ h }: { readonly h: HistoryView | null }) {
-  if (!h) return null;
-  const facts = [`${h.steps} step${h.steps === 1 ? '' : 's'}`, tookText(h.ms), ...(h.spend ? [`${money(h.spend.amount, h.spend.currency)} spent`] : [])];
-  return (
-    <details className="sg-how">
-      <summary>
-        <Icon name="right" size={12} />
-        <b>How it got here</b>
-        {facts.map((f) => (
-          <span key={f}>{f}</span>
-        ))}
-      </summary>
-      <ol className="sg-steps">
-        {h.events.map((e, i) => (
-          <li key={i}>
-            <span className="sg-n">{i + 1}</span>
-            <span className="sg-step">
-              <KeyChip k={e.key} /> {e.what}
-            </span>
-            <Time at={e.at} title={whenText(e.at)}>
-              {shortWhen(e.at)}
-            </Time>
-          </li>
-        ))}
-      </ol>
-      {h.steps > h.events.length ? (
-        <p className="sg-meta">
-          <span>{`${h.steps - h.events.length} more steps on the run's page`}</span>
-        </p>
-      ) : null}
-      <p className="sg-meta">
-        <a className="link" href={runHref(h.id)}>{`Open ${h.name}`}</a>
-      </p>
-    </details>
-  );
-}
 
 /** The cards a proposal's tick may keep. */
 const tickable = (s: StageView): readonly string[] => (s.form === 'proposal' && s.acts.some((a) => a.ticks) ? s.cards.map((c) => c.id) : []);
+
+/** The line under the question that names what it is about, where the card's body does not already. */
+function leadOf(s: StageView): string | null {
+  switch (s.form) {
+    case 'record':
+      return s.lead;
+    case 'question':
+      return s.item.title;
+    case 'approval':
+    case 'gate':
+    case 'insight':
+      return s.row.title;
+    default:
+      return null;
+  }
+}
+
+/** Where the other end is worth a line on the card's face: an agent at work, waiting, or gone. */
+const endShows = (s: StageView): boolean => 'end' in s && ['running', 'waiting', 'stopped', 'ended'].includes(s.end.where);
+
+/** The verdicts in one strip: each its label, its key, and where it leads. */
+function Verdicts({ s, on, all, busy, picked, can, choose }: { readonly s: StageView; readonly on: number; readonly all: number; readonly busy: boolean; readonly picked: Act | null; readonly can: (a: Act) => boolean; readonly choose: (a: Act) => void }) {
+  if (!s.acts.length) return null;
+  return (
+    <div className="sg-verdicts" role="group" aria-label="Your answer">
+      {s.acts.map((a) => (
+        <button key={a.label} type="button" className={`sg-v${a.primary ? ' primary' : ''}`} aria-pressed={picked === a} disabled={busy || Boolean(a.ticks && !on) || !can(a)} onClick={() => choose(a)} {...(a.outcome ? { title: a.outcome.before } : {})}>
+          <span className="sg-vl">
+            {a.ticks ? tickLabel(on, all) : a.label}
+            {a.key ? <kbd>{KEYS[a.key]}</kbd> : null}
+          </span>
+          {a.result ? <span className="sg-vr">{a.result}</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly at: number; readonly of: number; readonly snooze?: readonly string[] | undefined; readonly onDone: (said: Said) => void }) {
   const r = s.row;
@@ -157,11 +80,18 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
   const keys = useRef(new Map<Act, string>());
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const [vals, setVals] = useState<NeedValues>(() => suggestedValues(s.acts));
-  // An act that waits for words is not pressable until the note has some (VANR-392).
   const [noted, setNoted] = useState(() => suggestedNote(s.acts).trim() !== '');
-  const can = (a: Act): boolean => ready(a, vals) && !(a.needsNote && !noted);
+  // The verdict whose form is open, a note the reader asked for, and the side-by-side of a repeat.
+  const [picked, setPicked] = useState<Act | null>(null);
+  const [noting, setNoting] = useState(false);
+  const [comparing, setComparing] = useState(false);
+  const repeat = s.form === 'move' ? s.repeat : null;
   const box = noteLabel(s);
   const look = lookOf(r);
+  const said = (text: string, a?: Act): Said => ({ text, ...(a?.outcome?.href ? { href: a.outcome.href } : {}), key: r.key, ...(r.keyHref ? { keyHref: r.keyHref } : {}) });
+  // A verdict is pressable unless the item lacks what only its page gives; the words and values it needs, its form asks for.
+  const can = (a: Act): boolean => !(a.needs?.elsewhere.length ?? 0);
+  const asks = (a: Act): boolean => Boolean(a.needs?.inputs.length) || Boolean(a.needsNote);
 
   const run = (a: Act): void => {
     const words = noteRef.current?.value.trim() ?? '';
@@ -181,7 +111,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
     sent
       .then((j: { readonly state?: string; readonly message?: string }) => {
         if (j?.state === 'failed') throw new Error(j.message || 'It did not go through.');
-        onDone({ text: a.outcome ? `${a.label}: ${a.outcome.after}` : `${a.label}: done.`, ...(a.outcome?.href ? { href: a.outcome.href } : {}), key: r.key, ...(r.keyHref ? { keyHref: r.keyHref } : {}) });
+        onDone(said(a.outcome ? `${a.label}: ${a.outcome.after}` : `${a.label}: done.`, a));
       })
       .catch((e: Error) => {
         keys.current.delete(a);
@@ -189,22 +119,28 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
         setErr(e.message);
       });
   };
+  // A verdict that needs words or values opens its form; one that needs nothing goes now.
+  const choose = (a: Act): void => {
+    if (asks(a) && picked !== a) return setPicked(a);
+    run(a);
+  };
 
-  // The keys reach the stage's acts from anywhere on the page, unless the reader types or a dialog is open.
-  const runRef = useRef(run);
-  runRef.current = run;
+  const chooseRef = useRef(choose);
+  chooseRef.current = choose;
   useEffect(() => {
     const press = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape' && picked) return setPicked(null);
       if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || document.querySelector('dialog[open]')) return;
       if (e.key === 'a' || e.key === 'd' || e.key === 'n') {
         const a = s.acts.find((x) => x.key === e.key);
         if (a && !busy && !(a.ticks && !on.size) && can(a)) {
           e.preventDefault();
-          runRef.current(a);
+          chooseRef.current(a);
         }
-      } else if (e.key === 'r' && noteRef.current) {
+      } else if (e.key === 'r' && box) {
         e.preventDefault();
-        noteRef.current.focus();
+        setNoting(true);
+        setTimeout(() => noteRef.current?.focus());
       } else if (e.key === 'Enter' && !(e.target instanceof Element && e.target.closest('a,button'))) {
         e.preventDefault();
         navigate(r.href);
@@ -212,74 +148,115 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
     };
     document.addEventListener('keydown', press);
     return () => document.removeEventListener('keydown', press);
-  }, [s, busy, on, vals, noted, r.href]);
+  }, [s, busy, on, picked, box, r.href]);
 
-  const title = s.form === 'record' ? s.lead : r.title;
+  const lead = leadOf(s);
+  const showNote = Boolean(box) && (noting || Boolean(picked?.note) || noted);
   return (
     <article className="stage" aria-label={`${LANE_WORD[r.lane]}: ${r.title}`}>
       <header className="sg-head">
-        <span className="sg-by">
-          <AskerLine a={s.form === 'question' ? s.by : r.who} />
-          <span>{VERB[r.form]}</span>
-          <Ago at={s.form === 'question' ? s.at : r.at} />
+        <span className={`sg-tag t-${look.tone}`}>
+          <DeskGlyph g={look.glyph} tone={look.tone} size={13} />
+          <span>{look.word}</span>
         </span>
-        <span className="sg-key">
-          <KeyChip k={r.key} {...(r.keyHref ? { href: r.keyHref } : {})} />
-          {r.also ? (
-            <>
-              <span>and</span>
-              <KeyChip k={r.also.key} {...(r.also.href ? { href: r.also.href } : {})} />
-            </>
-          ) : null}
-        </span>
+        {r.form === 'approval' ? null : <KeyChip k={r.key} {...(r.keyHref ? { href: r.keyHref } : {})} />}
+        {r.also ? <KeyChip k={r.also.key} {...(r.also.href ? { href: r.also.href } : {})} /> : null}
         <span className="sg-of">
           {at} of {of}
         </span>
       </header>
-      <p className={`sg-state t-${look.tone}`}>
-        <DeskGlyph g={look.glyph} tone={look.tone} size={14} />
-        <span>{look.word}</span>
+      <h2 className="sg-ask">{s.ask}</h2>
+      <p className="sg-by">
+        <AskerLine a={s.form === 'question' ? s.by : r.who} />
+        <span>{VERB[r.form]}</span>
+        <Ago at={s.form === 'question' ? s.at : r.at} />
       </p>
-      <h2 className="sg-title">{title}</h2>
-      {'end' in s ? <EndLine e={s} /> : null}
-      {s.form === 'question' ? <ItemQuestion card={s.card} onDone={(text) => onDone({ text, key: r.key, ...(r.keyHref ? { keyHref: r.keyHref } : {}) })} /> : null}
-      <StageBody s={s} ticks={{ on, set: (id, v) => setOn((o) => (v ? new Set([...o, id]) : new Set([...o].filter((x) => x !== id)))) }} />
-      <SuggestionLines acts={s.acts} />
-      {box ? (
-        <label className="sg-note">
-          <span className="sg-nl">{box.label}</span>
-          <textarea ref={noteRef} className="field" rows={3} maxLength={4000} placeholder={box.placeholder} defaultValue={suggestedNote(s.acts)} onInput={(e) => setNoted(e.currentTarget.value.trim() !== '')} />
-        </label>
-      ) : null}
-      <NeedFields acts={s.acts} vals={vals} set={(need, v) => setVals((o) => ({ ...o, [need]: v }))} />
-      {'end' in s ? <Effects acts={s.acts} closed={s.closed} ask /> : null}
-      <NeedLines acts={s.acts} vals={vals} open={openWord(r)} wordsSaid={noted || Boolean(box?.asks)} />
-      <div className="sg-bar">
-        {s.acts.map((a) => (
-          <button key={a.label} type="button" className={`btn${a.primary ? ' primary' : ''}`} disabled={busy || Boolean(a.ticks && !on.size) || !can(a)} onClick={() => run(a)} {...(a.outcome ? { title: a.outcome.before } : {})}>
-            <Icon name={a.icon} size={14} />
-            <span className="lbl">{a.ticks ? tickLabel(on.size, all.length) : a.label}</span>
-            {a.key ? <kbd>{KEYS[a.key]}</kbd> : null}
-          </button>
-        ))}
-        {'end' in s ? <AskButton about={{ item: r.key }} /> : null}
-        {snooze ? <SnoozeMenu item={r.key} choices={snooze} onDone={(until) => onDone({ text: `Snoozed: off your Desk until ${until.charAt(0).toLowerCase()}${until.slice(1)}.`, key: r.key, ...(r.keyHref ? { keyHref: r.keyHref } : {}) })} /> : null}
-        <a className="btn" href={r.href}>
-          <Icon name="out" size={14} />
-          <span className="lbl">{openWord(r)}</span>
-          <kbd>Enter</kbd>
-        </a>
-        <span className="sg-keys">J / K next</span>
-      </div>
+      {endShows(s) && 'end' in s ? <EndLine e={s} /> : null}
+      {repeat && !comparing ? <RepeatLine r={repeat} onCompare={() => setComparing(true)} /> : null}
+      {repeat && comparing ? (
+        <Compare r={repeat} onBack={() => setComparing(false)} onDone={(text) => onDone(said(text))} />
+      ) : (
+        <>
+          {lead ? <p className="sg-lead">{lead}</p> : null}
+          {s.form === 'question' ? <ItemQuestion card={s.card} onDone={(text) => onDone(said(text))} /> : null}
+          <StageBody s={s} ticks={{ on, set: (id, v) => setOn((o) => (v ? new Set([...o, id]) : new Set([...o].filter((x) => x !== id)))) }} />
+          {picked ? null : <SuggestionLines acts={s.acts} />}
+          <Verdicts s={s} on={on.size} all={all.length} busy={busy} picked={picked} can={can} choose={choose} />
+          {picked ? (
+            <section className="sg-pick" aria-label={picked.label}>
+              <SuggestionLines acts={[picked]} />
+              <NeedFields acts={[picked]} vals={vals} set={(need, v) => setVals((o) => ({ ...o, [need]: v }))} />
+            </section>
+          ) : null}
+          {showNote && box ? (
+            <label className="sg-note">
+              <span className="sg-nl">{picked?.needsNote ? 'Why? (needed)' : box.label}</span>
+              <textarea ref={noteRef} className="field" rows={3} maxLength={4000} placeholder={picked?.needsNote ? 'Say why' : box.placeholder} defaultValue={suggestedNote(s.acts)} onInput={(e) => setNoted(e.currentTarget.value.trim() !== '')} autoFocus={Boolean(picked)} />
+            </label>
+          ) : null}
+          {picked ? (
+            <>
+              <NeedLines acts={[picked]} vals={vals} open={openWord(r)} wordsSaid={noted} />
+              <div className="sg-confirm">
+                <button type="button" className="btn primary" disabled={busy || !ready(picked, vals) || (Boolean(picked.needsNote) && !noted)} onClick={() => run(picked)}>
+                  <Icon name={picked.icon} size={14} />
+                  <span className="lbl">{picked.label}</span>
+                </button>
+                <button type="button" className="btn ghost" onClick={() => setPicked(null)}>
+                  Cancel
+                </button>
+              </div>
+            </>
+          ) : null}
+          <NeedLines acts={s.acts.filter((a) => a.needs?.elsewhere.length)} vals={vals} open={openWord(r)} wordsSaid />
+        </>
+      )}
       {err ? (
         <p className="sg-err" role="alert">
           {err}
         </p>
       ) : null}
-      <ItemFolds s={s} />
-      <Why r={r} />
-      {'item' in s ? <History h={s.item.history} /> : null}
+      <div className="sg-foot">
+        {box && !showNote ? (
+          <button type="button" className="btn ghost sm" onClick={() => setNoting(true)}>
+            <Icon name="chat" size={13} />
+            <span className="lbl">{box.asks ? box.label : 'Add a note'}</span>
+          </button>
+        ) : null}
+        {snooze ? <SnoozeMenu item={r.key} choices={snooze} onDone={(until) => onDone(said(`Snoozed: off your Desk until ${until.charAt(0).toLowerCase()}${until.slice(1)}.`))} /> : null}
+        {'end' in s ? <AskButton about={{ item: r.key }} small /> : null}
+        <a className="btn ghost sm" href={r.href}>
+          <Icon name="out" size={13} />
+          <span className="lbl">{openWord(r)}</span>
+          <kbd>Enter</kbd>
+        </a>
+        <span className="sg-keys">J / K to move</span>
+      </div>
+      <div className="sg-folds">
+        <ItemFolds s={s} />
+        <Why r={r} />
+        {'item' in s ? <History h={s.item.history} /> : null}
+        {'end' in s ? <EffectsFold s={s} /> : null}
+      </div>
     </article>
+  );
+}
+
+/** What each verdict does in full, who is on the other end, and the moves not open to the reader, folded. */
+function EffectsFold({ s }: { readonly s: Extract<StageView, { readonly end: unknown }> }) {
+  if (!s.acts.some((a) => a.outcome) && !s.closed.length) return null;
+  return (
+    <details className="sg-how">
+      <summary>
+        <Icon name="right" size={12} />
+        <b>What each answer does</b>
+        {s.closed.length ? <span>{`${s.closed.length} not open to you`}</span> : null}
+      </summary>
+      <div className="sg-said">
+        {endShows(s) ? null : <EndLine e={s} />}
+        <Effects acts={s.acts} closed={s.closed} ask />
+      </div>
+    </details>
   );
 }
 
@@ -314,14 +291,14 @@ export function SaidLine({ said, onClose }: { readonly said: Said; readonly onCl
   );
 }
 
-/** The stage for the open row, or the line that says all is clear, or that the row stopped waiting. */
+/** The card for the open row, or the line that says all is clear, or that the row stopped waiting. */
 export function DeskStage({ at, onDone }: { readonly at: StageAt; readonly onDone: (said: Said) => void }) {
   if ('empty' in at)
     return (
       <article className="stage sg-empty">
-        <h2 className="sg-title">{at.gone ? 'This no longer waits on you.' : 'All clear.'}</h2>
+        <h2 className="sg-ask">{at.gone ? 'This no longer waits on you.' : 'All clear.'}</h2>
         <p className="sg-meta">
-          <span>{at.gone ? 'Someone answered it, or it moved. Pick another row.' : 'Nothing waits on you. Your agents keep working on the Floor.'}</span>
+          <span>{at.gone ? 'Someone answered it, or it moved. The next one is below.' : 'Nothing waits on you. Your agents keep working on the Floor.'}</span>
         </p>
       </article>
     );

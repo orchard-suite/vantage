@@ -19,7 +19,7 @@ async function seeded() {
   const make = async (title: string, size: string, owner?: string) => (await t.json('/api/v1/items', { method: 'PUT', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ kind: 'SHOP', title, labels: { size }, ...(owner ? { owner } : {}) }) })).body;
   await make('Checkout is fast', 'M');
   await make('Refunds settle the same day', 'L', 'sam@example.com');
-  const page = (who: { headers: Record<string, string> }, q = ''): Promise<WorkView> => workPage(t, `/w/${ws.slug}?tab=work&kind=SHOP${q}`, who.headers);
+  const page = (who: { headers: Record<string, string> }, q = ''): Promise<WorkView> => workPage(t, `/w/${ws.slug}?tab=work&kind=SHOP&view=board${q}`, who.headers);
   const view = (who: { headers: Record<string, string> }, id: string, body: unknown, method = 'PUT') => t.json(`/api/v1/workspaces/${ws.slug}/boards/SHOP/views/${id}`, { method, headers: who.headers, body: JSON.stringify(body) });
   return { t, ada, sam, ws, page, view };
 }

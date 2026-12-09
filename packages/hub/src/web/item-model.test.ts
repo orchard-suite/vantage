@@ -64,7 +64,7 @@ const card = (over: Partial<Card> = {}): Card => ({
   ...over,
 });
 
-const base = (c: Card, o: Partial<ItemPageModel> = {}): ItemPageModel => ({ card: c, body: 'Every app calls the kit.', moves: [], timeline: [], older: 0, files: [], author: true, held: true, watching: false, keys: { get: (k) => ({ url: `/w/shop/work/${k}` }) }, partKinds: ['SHOP', 'OPS'], ...o });
+const base = (c: Card, o: Partial<ItemPageModel> = {}): ItemPageModel => ({ card: c, body: 'Every app calls the kit.', moves: [], lifecycle: { states: [{ id: 'open', text: 'open', class: 'not-started' }, { id: 'doing', text: 'doing', class: 'in-progress' }, { id: 'done', text: 'done', class: 'done' }], at: 'open' }, timeline: [], older: 0, files: [], author: true, held: true, watching: false, keys: { get: (k) => ({ url: `/w/shop/work/${k}` }) }, partKinds: ['SHOP', 'OPS'], ...o });
 
 const page = (c: Card, ws?: AccessibleWorkspace, timeline: readonly TimelineEntry[] = [], moves: readonly MoveOption[] = []): ItemModel => itemModel(ws, base(c, { timeline, moves }));
 
@@ -109,12 +109,32 @@ describe('an item page in plain words', () => {
     expect(m.timeline.kinds).toEqual(['person', 'agent', 'proof']);
   });
 
-  test('the state button offers the moves open to the reader, and a move that needs a note asks for it', () => {
-    const moves = [{ to: 'shipped', toText: 'Shipped', label: 'ship it', needs: [] }, { to: 'dropped', toText: 'Dropped', label: 'drop', needs: ['note'] }] as unknown as MoveOption[];
-    expect(page(card(), WS, [], moves).state.moves).toEqual([
-      { to: 'shipped', label: 'Ship it, to Shipped', button: 'Ship it', note: 'none' },
-      { to: 'dropped', label: 'Drop, to Dropped', button: 'Drop', note: 'required' },
+  test('the band offers the moves open to the reader, each with where it leads, and a move that needs a note asks for it', () => {
+    const moves = [{ to: 'shipped', toText: 'Shipped', label: 'ship it', needs: [] }, { to: 'open', toText: 'Open', label: 'reopen', needs: [] }, { to: 'dropped', toText: 'Dropped', label: 'drop', needs: ['note'] }] as unknown as MoveOption[];
+    const states = [{ id: 'open', text: 'open', class: 'not-started' as const }, { id: 'doing', text: 'doing', class: 'in-progress' as const }, { id: 'shipped', text: 'shipped', class: 'done' as const }, { id: 'dropped', text: 'dropped', class: 'parked' as const }];
+    const m = itemModel(WS, base(card(), { moves, lifecycle: { states, at: 'doing' } }));
+    expect(m.state.moves).toEqual([
+      { to: 'shipped', label: 'Ship it, to Shipped', button: 'Ship it', note: 'none', way: 'on' },
+      { to: 'open', label: 'Reopen, to Open', button: 'Reopen', note: 'none', way: 'back' },
+      { to: 'dropped', label: 'Drop, to Dropped', button: 'Drop', note: 'required', way: 'aside' },
     ]);
+    // The track runs the states that lead to done; a parked one stands aside of it.
+    expect(m.track).toEqual([
+      { text: 'Open', at: 'past' },
+      { text: 'Doing', at: 'now' },
+      { text: 'Shipped', at: 'next' },
+    ]);
+    expect(itemModel(WS, base(card(), { lifecycle: { states, at: 'dropped' } })).track).toBeUndefined();
+  });
+
+  test('a body draws its Done when list once: in its own section, not again in the prose', () => {
+    const body = 'Every app calls the kit.\n\n## Done when\n\n- The kit answers\n\n## Notes\n\nLater.';
+    const m = itemModel(WS, base(card({ criteria: [{ n: 1, text: 'The kit answers', tick: null }] }), { body }));
+    const html = m.body?.kind === 'work' ? (m.body.prose?.html ?? '') : '';
+    expect(html).toContain('Every app calls the kit.');
+    expect(html).toContain('Later.');
+    expect(html).not.toContain('Done when');
+    expect(m.criteria?.rows.map((r) => r.text)).toEqual(['The kit answers']);
   });
 
   test('a forecast whose two dates agree says the day once', () => {

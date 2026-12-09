@@ -511,10 +511,10 @@ export function Steps({ s }: { readonly s: Of<'steps'> }) {
 }
 
 /** Its links, each relation in both directions. */
+/** Its links by kind, under the fold that names them. */
 export function Links({ l }: { readonly l: Of<'links'> }) {
   return (
-    <section className="item-sec" id="links" aria-labelledby="w-links">
-      <h2 id="w-links">Links</h2>
+    <section className="item-sec" aria-label="Links">
       {l.groups.length ? (
         <div className="item-links">
           {l.groups.map((g) => (

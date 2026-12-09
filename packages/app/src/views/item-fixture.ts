@@ -16,11 +16,17 @@ export function item(o: Partial<ItemModel> = {}): ItemModel {
     state: {
       text: 'Doing',
       moves: [
-        { to: 'review', label: 'Submit, to Review', button: 'Submit', note: 'none' },
-        { to: 'dropped', label: 'Drop, to Dropped', button: 'Drop', note: 'required' },
+        { to: 'review', label: 'Submit, to Review', button: 'Submit', note: 'none', way: 'on' },
+        { to: 'dropped', label: 'Drop, to Dropped', button: 'Drop', note: 'required', way: 'aside' },
       ],
     },
+    track: [
+      { text: 'Open', at: 'past' },
+      { text: 'Doing', at: 'now' },
+      { text: 'Review', at: 'next' },
+    ],
     owner: 'user@example.com',
+    holders: [],
     size: 'M',
     days: { edit: true },
     hand: [],

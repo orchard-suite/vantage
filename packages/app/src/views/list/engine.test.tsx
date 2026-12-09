@@ -193,3 +193,28 @@ describe('a row under the hand', () => {
     expect(container.querySelector('.work-split')?.className).not.toContain('peek-on');
   });
 });
+
+describe('Focus', () => {
+  const focus: ListSource['focus'] = {
+    sections: [
+      { id: 'yours', title: 'Waiting on you', keys: ['SW-3'], total: 7, all: '/', asks: { 'SW-3': 'Which bank settles it?' } },
+      { id: 'moving', title: 'Moving now', keys: ['SW-2'], total: 1, all: '/w/shop?tab=work&view=list&query=class%3A+in-progress' },
+      { id: 'up', title: 'Not started', keys: [], total: 0 },
+    ],
+    shelf: [{ text: 'done', n: 325, href: '/w/shop?tab=work&view=list&query=class%3A+done', done: true }],
+  };
+
+  test('shows what waits on you with what it asks, what moves, and the rest as counts, each linking to all of it', () => {
+    const { container } = draw(source({ focus }), display({ view: 'focus' }));
+    expect(texts(container, '.fc-sec > h2')).toEqual(['Waiting on you7', 'Moving now1', 'Not started0']);
+    expect(container.querySelector('.fc-yours .ls-row')?.getAttribute('data-key')).toBe('SW-3');
+    expect(container.querySelector('.fc-yours .ls-row')?.textContent).toContain('Which bank settles it?');
+    expect(container.querySelector('.fc-yours .fc-all')?.textContent).toBe('All 7 on your Desk');
+    expect(container.querySelector('.fc-moving .fc-all')).toBeNull();
+    expect(container.querySelector('.fc-up .fc-none')?.textContent).toBe('Nothing waits to start.');
+    expect(texts(container, '.fc-shelf a')).toEqual(['325done']);
+    // A row opens in the peek like any other.
+    fireEvent.click(container.querySelector('.fc-moving .ls-row')!);
+    expect(container.querySelector('.work-split')?.className).toContain('peek-on');
+  });
+});

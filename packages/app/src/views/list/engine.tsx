@@ -18,6 +18,7 @@ import { ItemCase } from '../item.tsx';
 import { ListProvider, type ListActs } from './acts.tsx';
 import { BacklogRows, ListRows, TableRows } from './rows.tsx';
 import { BoardRows, TreeRows } from './board.tsx';
+import { FocusRows } from './focus.tsx';
 
 /** What the peek shows: the page's own view, read from its model. */
 function PeekBody({ href }: { readonly href: string }) {
@@ -29,6 +30,7 @@ function PeekBody({ href }: { readonly href: string }) {
 }
 
 function Rows({ view }: { readonly view: Display['view'] }) {
+  if (view === 'focus') return <FocusRows />;
   if (view === 'board') return <BoardRows />;
   if (view === 'table') return <TableRows />;
   if (view === 'tree') return <TreeRows />;
@@ -70,7 +72,7 @@ export function ListEngine({ src, d, ...acts }: { readonly src: ListSource; read
     const m = src.mount?.[d.view];
     return m ? <Roadmap m={m} /> : <p className="none-here">This list has no {VIEW_TEXT[d.view].toLowerCase()}.</p>;
   }
-  if (!src.rows.length) return <p className="none-here" dangerouslySetInnerHTML={{ __html: src.empty.html }} />;
+  if (!src.rows.length && !src.focus) return <p className="none-here" dangerouslySetInnerHTML={{ __html: src.empty.html }} />;
   return (
     <ListProvider src={src} d={d} peek={peek} open={open} {...acts}>
       <div className={`work-split${peek ? ' peek-on' : ''}`} ref={split}>

@@ -160,8 +160,8 @@ describe('roadmap items work out their state from proof', () => {
     expect(bullets.map((r) => `${r.horizon}:${r.done}:${r.title}`)).toEqual(['now:true:Ship the cache', 'now:false:Read through it', 'later:false:Retire the old API']);
     const me = await t.bearer('author');
     const opened = (await workPage(t, `/w/${ws.slug}?tab=work&kind=PLAN`, me.headers)).list;
-    // A roadmap kind opens on its timeline of outcomes (VAN-3125), drawn by the roadmap surface.
-    expect(opened?.display.view).toBe('timeline');
+    // A roadmap kind opens on Focus, its timeline of outcomes a tab away, drawn by the roadmap surface (VAN-3125).
+    expect(opened?.display.view).toBe('focus');
     expect(opened?.source.mount?.timeline).toMatchObject({ kind: 'author/platform-roadmap', look: 'timeline' });
     expect(opened?.source.groupings.find((g) => g.id === 'state')?.groups.map((g) => g.id)).toContain('planned');
     const roadmap = await roadmapOf(t.ctx, me.principal, 'PLAN');
