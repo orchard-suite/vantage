@@ -31,7 +31,7 @@ export const toolCall = (id: string, name: string, input: unknown, parent: strin
 export const toolResult = (id: string, content: string | readonly Fields[], isError = false): SDKMessage =>
   sdk({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, is_error: isError }] }, parent_tool_use_id: null });
 
-const usage = (input: number, output: number): Fields => ({ input_tokens: input, output_tokens: output, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 });
+const usage = (input: number, output: number, cacheRead = 0): Fields => ({ input_tokens: input, output_tokens: output, cache_read_input_tokens: cacheRead, cache_creation_input_tokens: 0 });
 
 /** One whole answer of the model, as Claude Code reports it: the model's id for it, the tokens it used, and the tool it calls, if any. */
 export const answer = (id: string, input: number, output: number, call?: { readonly id: string; readonly name: string; readonly input: unknown }, parent: string | null = null): SDKMessage =>
@@ -43,7 +43,7 @@ export const answerStart = (id: string, input: number, parent: string | null = n
 export const answerDelta = (output: number, parent: string | null = null): SDKMessage => stream({ type: 'message_delta', delta: {}, usage: { output_tokens: output } }, parent);
 
 /** A turn's end; `cost` is Claude Code's running total for the session. */
-export const done = (cost: number, input = 10, output = 5): SDKMessage => sdk({ type: 'result', subtype: 'success', is_error: false, result: 'ok', total_cost_usd: cost, usage: usage(input, output) });
+export const done = (cost: number, input = 10, output = 5, cacheRead = 0): SDKMessage => sdk({ type: 'result', subtype: 'success', is_error: false, result: 'ok', total_cost_usd: cost, usage: usage(input, output, cacheRead) });
 /** The subscription's usage limits as Claude Code tells them. */
 export const rateLimit = (status: 'allowed' | 'allowed_warning' | 'rejected', o: { readonly utilization?: number; readonly resetsAt?: number; readonly rateLimitType?: 'five_hour' | 'seven_day' } = {}): SDKMessage => sdk({ type: 'rate_limit_event', rate_limit_info: { status, ...o }, uuid: 'u', session_id: 's' });
 /** Claude Code's guess at the next message, which it sends after a turn's result. */

@@ -48,24 +48,21 @@ export function telemetryEnv(hub: Readonly<Record<string, string | undefined>>):
   };
 }
 
-export type Warm = Config['SPROUT_WARM'];
-
-/** How long a session with nothing to do stays warm, in milliseconds. */
-export const WARM_MS: Readonly<Record<Warm, number>> = { '5m': 5 * 60_000, '1h': 60 * 60_000 };
+export type CacheLife = Config['SPROUT_CACHE'];
 
 /**
- * How long the model keeps what Claude Code caches, set to the time a
- * session stays warm (VAN-5033 point 8). Left alone, Claude Code picks by
- * the kind of credential, and the two would differ.
+ * How long the model keeps what Claude Code caches. Left alone, Claude Code
+ * picks by the kind of credential, and a hub's turns would cost differently
+ * by where its key came from.
  */
-export function cacheEnv(warm: Warm): Record<string, string> {
-  return warm === '1h' ? { ENABLE_PROMPT_CACHING_1H: '1' } : { FORCE_PROMPT_CACHING_5M: '1' };
+export function cacheEnv(life: CacheLife): Record<string, string> {
+  return life === '1h' ? { ENABLE_PROMPT_CACHING_1H: '1' } : { FORCE_PROMPT_CACHING_5M: '1' };
 }
 
 /** The whole environment of one Sprout process: its own home, the credential, its metrics, how long its cache is kept, and no traffic Sprout does not need. */
-export function processEnv(home: string, credential: Record<string, string>, hub: Readonly<Record<string, string | undefined>>, warm: Warm): Record<string, string> {
+export function processEnv(home: string, credential: Record<string, string>, hub: Readonly<Record<string, string | undefined>>, cache: CacheLife): Record<string, string> {
   return {
-    ...cacheEnv(warm),
+    ...cacheEnv(cache),
     PATH: hub['PATH'] ?? '/usr/local/bin:/usr/bin:/bin',
     HOME: home,
     CLAUDE_CONFIG_DIR: home,

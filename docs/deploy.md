@@ -76,7 +76,8 @@ malformed value stops the process with the variable named.
 | `SPROUT_TURN_USD` | Default 2; what one Sprout turn may cost, in US dollars. A turn never spends more than its person, or the organization, has left, when that is less. At the limit the turn ends the way it does at its step limit. The chart sets it from `engine.turn.usd` |
 | `SPROUT_SLOTS` | Default 4; the sessions one engine process holds at once, working or at rest. A turn with no free slot waits in line, and its chat says so. Size the process from it: one CPU and 1 GiB for each slot, and 1 GiB for the hub itself. The chart sets it from `engine.slots` |
 | `SPROUT_PERSON_SESSIONS` | Default 2; the turns one person runs at once, across every engine. Their next waits for one to end, and its chat says so. The chart sets it from `engine.personSessions` |
-| `SPROUT_WARM` | Default `1h`; how long a session stays warm after a turn, and how long the model keeps the conversation in its cache: `1h` or `5m`, always the same for both, so a turn inside the warm time reads from cache. An hour costs more for each cache write and less for every turn that follows inside it; `5m` suits a hub whose people rarely come back within the hour. A warm session holds a slot until a waiting turn needs it. The chart sets it from `engine.warm` |
+| `SPROUT_CACHE` | Default `1h`; how long the model keeps a conversation in its cache: `1h` or `5m`. The cache lives on its own clock, so a message inside it reads from cache even after the session's process ended. An hour costs more for each cache write and less for every turn that follows inside it; `5m` suits a hub whose people rarely come back within the hour. The chart sets it from `engine.cache` |
+| `SPROUT_IDLE_SECONDS` | Default `120`; seconds a session's process lives after its turn ends. A process holds about 1 GiB while it waits, so it ends soon; the next message resumes the conversation from the database and still reads the model's cache. A resting session also gives up its slot when a waiting turn needs it. The chart sets it from `engine.idleSeconds` |
 | `SPROUT_DRAIN_SECONDS` | Default 60; how long an engine process that is told to stop lets its running turns end. A session at rest goes at once. A turn still running after it is handed over: another engine process goes on with it. The process needs this long, and half a minute more, before it is killed; the chart sets both from `engine.drainSeconds`. With `SPROUT_EMBEDDED`, the web process waits this long when it stops, so set it to 0 for local work |
 | `SPROUT_EMBEDDED` | `true` runs Sprout's engine inside the web process, for an install of one process (local development). Unset, only the `engine` command runs sessions, and a hub with no engine process leaves every message waiting |
 | `RECORDING_MAX_SECONDS` | Default 900 (15 minutes); the longest voice walkthrough an author may save |
@@ -1033,6 +1034,14 @@ say its first word. The log keeps `sprout.engine.start` with the slots
 and each person's number, `sprout.run.open` with the sessions held, and
 `sprout.session.evicted` when a session at rest gave up its slot to a
 waiting turn.
+
+A session's process ends `SPROUT_IDLE_SECONDS` after its turn, and the
+next message resumes it from the database. `vantage.sprout.turns` carries
+`resumed` (true for the first turn of a resumed session), and the
+`sprout.turn` log line its `cacheRead` and `cacheWrite` tokens with
+`resumed`; `sprout_turns.resumed` keeps the same mark. A resumed turn
+with cache reads near the conversation's size shows the cache outlived
+the process; one with none shows a cold cache.
 
 A turn that outlives its engine process is counted three ways.
 `vantage.sprout.turns.moved` counts the turns another process went on

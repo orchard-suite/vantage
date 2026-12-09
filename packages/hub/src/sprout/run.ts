@@ -45,7 +45,7 @@ export interface RunDeps {
   readonly start: StartSession;
   /** The engine copy this run is on, as the conversation's lease names it. */
   readonly runner: string;
-  /** How long a session with nothing to do stays warm for the next message. */
+  /** How long a session's process lives after its turn ends with nothing to do. The model's cache lives on its own clock, so the next message resumes from the database and still reads it (VAN-5042 point 9). */
   readonly idleMs: number;
   /** How long a stopping copy waits for Claude Code to end a turn it hands over; `HAND_MS` when absent. */
   readonly handMs?: number;
@@ -79,6 +79,7 @@ export class ConversationRun {
   /** Where the next session goes on from, when the person went back or forked; its first message clears it. */
   private from: SessionStart | undefined;
   private busy = false;
+  private resumed = false;
   /** The turn now running has said its first word. */
   private spoke = false;
   /** The person stopped the turn before its message reached Claude Code. */
@@ -345,6 +346,7 @@ export class ConversationRun {
     }
     this.inbox = inbox;
     this.tools = door;
+    this.resumed = this.row.session_id !== null;
     void this.listen(this.session);
   }
 
@@ -451,7 +453,7 @@ export class ConversationRun {
     this.rest();
   }
 
-  /** Between turns: the session stays warm for a while, and the engine picks who runs next. */
+  /** Between turns: the process lives a short while for a quick reply, and the engine picks who runs next. */
   private rest(): void {
     if (this.closed) return;
     // A copy that is stopping keeps no session warm.
@@ -478,6 +480,8 @@ export class ConversationRun {
     const costUsd = (before?.costUsd ?? 0) + (end.costUsd ?? 0);
     const ms = (before?.ms ?? 0) + Math.round(performance.now() - this.startedAt);
     const model = this.model || this.ran || 'unknown';
+    const resumed = this.resumed;
+    this.resumed = false;
     const { ctx } = this.deps;
     await this.flush();
     // A turn that left a card for the person's Send leaves the conversation waiting on them.
@@ -495,13 +499,13 @@ export class ConversationRun {
       this.busy = false;
       return;
     }
-    await recordTurn(ctx.db, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, model, outcome: end.outcome, tokens, costUsd, ...(limit ? { limit } : {}) });
-    ctx.metrics.sproutTurns.add(1, { outcome: end.outcome, model });
+    await recordTurn(ctx.db, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, model, outcome: end.outcome, tokens, costUsd, resumed, ...(limit ? { limit } : {}) });
+    ctx.metrics.sproutTurns.add(1, { outcome: end.outcome, model, resumed });
     if (limit) ctx.metrics.sproutLimited.add(1, { limit });
     ctx.metrics.sproutTurnTime.record(ms / 1000, { outcome: end.outcome });
     if (costUsd > 0) ctx.metrics.sproutCost.add(costUsd, { model });
     for (const [direction, n] of [['input', tokens.input], ['output', tokens.output], ['cache_read', tokens.cacheRead], ['cache_write', tokens.cacheWrite]] as const) if (n > 0) ctx.metrics.aiTokens.add(n, { model, direction });
-    ctx.log.info('sprout.turn', { conversationId: this.id, userId: this.row.user_id, outcome: end.outcome, model, ms, costUsd, input: tokens.input, output: tokens.output, ...(metered !== undefined ? { meteredUsd: Number(metered.toFixed(6)) } : {}), ...(limit ? { limit } : {}), ...(end.error !== undefined ? { error: end.error } : {}) });
+    ctx.log.info('sprout.turn', { conversationId: this.id, userId: this.row.user_id, outcome: end.outcome, model, ms, costUsd, input: tokens.input, output: tokens.output, cacheRead: tokens.cacheRead, cacheWrite: tokens.cacheWrite, resumed, ...(metered !== undefined ? { meteredUsd: Number(metered.toFixed(6)) } : {}), ...(limit ? { limit } : {}), ...(end.error !== undefined ? { error: end.error } : {}) });
     this.busy = false;
   }
 
