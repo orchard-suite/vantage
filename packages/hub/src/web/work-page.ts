@@ -63,6 +63,8 @@ export interface WorkTabModel {
   /** The people and agents the Owner and Holder menus offer. */
   readonly who?: Who;
   readonly author: boolean;
+  /** The agent that starts on an item of the kind handed to agents; absent where no delegation covers it (VAN-5043). */
+  readonly starts?: { readonly agent: string; readonly name: string };
   readonly filters: WorkFilters;
   readonly saved: readonly SavedQuery[];
   readonly error?: string | undefined;
@@ -166,7 +168,7 @@ export function workView(ws: AccessibleWorkspace, m: WorkTabModel): WorkView {
   if (m.all?.lineup) return { ...base, lineup: { ...(m.all.steer ? { steer: m.all.steer } : {}), ...(m.all.dept ? { dept: m.all.dept } : {}), ...(m.lineupMount ? { mount: m.lineupMount } : {}) } };
   if (!src || !d) return base;
   const board = m.boardViews && d.view === 'board' ? boardBar(m.boardViews, (k) => viewHref(ws, cur?.address, 'board', { query: m.filters.query, state: m.state, due: m.due, fact: m.fact, ...k }), { query: allOf(m.boardViews.active?.query, m.filters.query), lanes: d.lanes, props: d.props, order: d.order }) : undefined;
-  const bulk = cur && src.pick && (d.view === 'list' || d.view === 'board' || d.view === 'backlog' || d.view === 'table') ? bulkBar(cur) : undefined;
+  const bulk = cur && src.pick && (d.view === 'list' || d.view === 'board' || d.view === 'backlog' || d.view === 'table') ? bulkBar(cur, m.starts) : undefined;
   return {
     ...base,
     pop: { place: m.place, display: d, sharedWords: m.sharedWords, ...(m.sharedApi ? { sharedApi: m.sharedApi } : {}) },

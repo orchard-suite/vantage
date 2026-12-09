@@ -1,4 +1,5 @@
 import { withDom } from '../testing/dom.ts';
+import { dock } from '../frame/dock-store.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, render } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -337,14 +338,27 @@ describe('a card says who is on the other end and what each act will cause (VAN-
     expect(container.querySelector('.sg-said-line')?.textContent).toContain(`Answered in your words. ${outcome.after}`);
   });
 
-  test('Ask opens Sprout on the item and moves nothing', async () => {
+  test('Ask opens Sprout in the dock on the item, keeps the Desk, and moves nothing', async () => {
     const { sent } = wire({ id: 'cnv_1', title: 'About SW-1', state: 'done', model: 'm', mode: 'default', updatedAt: AT });
     const { getByRole } = drawIn(<DeskView view={desk({}, stopped)} />);
     fireEvent.click(getByRole('button', { name: 'Ask Sprout' }));
     await settle();
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ url: '/api/sprout/conversations', method: 'POST', body: { about: { item: 'SW-1' } } });
-    expect(location.pathname).toBe('/sprout/cnv_1');
+    expect(location.pathname).toBe('/');
+    expect(dock.get()).toMatchObject({ open: true, conversation: 'cnv_1' });
+    dock.close();
+  });
+  test("a card on a step whose work is a person's offers that step's Sprout button in place of Ask (VAN-5043)", async () => {
+    const { sent } = wire({ id: 'cnv_2', title: 'About SW-1', state: 'done', model: 'm', mode: 'default', updatedAt: AT });
+    const { getByRole, queryByRole, container } = drawIn(<DeskView view={desk({}, { ...stopped, step: 'Shape it with Sprout' })} />);
+    expect(queryByRole('button', { name: 'Ask Sprout' })).toBeNull();
+    expect([...container.querySelectorAll('.sg-fx li b')].map((b) => b.textContent)).toContain('Shape it with Sprout');
+    fireEvent.click(getByRole('button', { name: 'Shape it with Sprout' }));
+    await settle();
+    expect(sent[0]).toMatchObject({ url: '/api/sprout/conversations', method: 'POST', body: { about: { item: 'SW-1', step: true } } });
+    expect(dock.get()).toMatchObject({ open: true, conversation: 'cnv_2' });
+    dock.close();
   });
 });
 

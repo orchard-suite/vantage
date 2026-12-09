@@ -2731,6 +2731,18 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (VAN-3139). A task under an item is never proof of it. The move out of
   verifying is the check step; shipping, releasing, and done move by
   proof.
+- **Each step shows whether its work is done (VAN-5043).** The hub works
+  out on each read whether a plan is ready, from the needs its approval
+  names, and says what is missing and who wrote it; the item's text, its
+  page, and the gate's refusal read the same needs. A state whose work is
+  a person's names its Sprout button and its guide topic (`sprout`,
+  `guide`): Triage, Shaping, and Verifying on the agentic base. The
+  item's page and its Desk card offer that button in place of Ask; it
+  opens Sprout in the dock on the step's work, and Sprout makes the move
+  that ends it only on the person's yes. Shaping shows a ready plan's
+  writer with Approve and Send back (a note to the writer), or what is
+  missing with no Approve. Hand to agents shows only where a standing
+  delegation in force covers the kind, and names the agent that starts.
 - **Who does each step.** Triage, the plan, and the check each have a
   doer a space sets, read as one kind of setting (VAN-3134, VAN-3135):
   triage by the triage job installed in the space or a person; the plan

@@ -6,13 +6,9 @@
  * comes from the hub's facts, so the card never promises work that will
  * not happen.
  */
-import { useState } from 'react';
 import type { Act, Ends } from '../../../hub/src/web/desk-stage-model.ts';
-import type { ConversationSummary } from '../../../hub/src/sprout/contract.ts';
-import { SPROUT_API, SPROUT_PAGE } from '../../../hub/src/sprout/contract.ts';
-import { send } from '../lib/api.ts';
-import { navigate } from '../lib/router.ts';
-import { Icon } from '../kit/icon.tsx';
+import type { AboutRef } from '../../../hub/src/sprout/contract.ts';
+import { SproutStart } from '../frame/sprout-start.tsx';
 import { DeskGlyph } from './desk-marks.tsx';
 import type { Glyph, Tone } from '../../../hub/src/web/desk-model.ts';
 
@@ -50,7 +46,7 @@ export function EndLine({ e }: { readonly e: Ends }) {
 export const ASK_SAYS = 'Opens Sprout with this card in the conversation. Asking moves nothing and wakes nothing.';
 
 /** What each act will cause, said before it is pressed, and each move the reader may expect and may not make. */
-export function Effects({ acts, closed, ask }: { readonly acts: readonly Act[]; readonly closed: Ends['closed']; readonly ask: boolean }) {
+export function Effects({ acts, closed, ask, step }: { readonly acts: readonly Act[]; readonly closed: Ends['closed']; readonly ask: boolean; readonly step?: string | undefined }) {
   const said = acts.filter((a) => a.outcome);
   if (!said.length && !closed.length && !ask) return null;
   return (
@@ -64,8 +60,8 @@ export function Effects({ acts, closed, ask }: { readonly acts: readonly Act[]; 
         ))}
         {ask ? (
           <li>
-            <b>Ask Sprout</b>
-            <span>{ASK_SAYS}</span>
+            <b>{step ?? 'Ask Sprout'}</b>
+            <span>{step ? STEP_SAYS : ASK_SAYS}</span>
           </li>
         ) : null}
         {closed.map((c) => (
@@ -79,31 +75,11 @@ export function Effects({ acts, closed, ask }: { readonly acts: readonly Act[]; 
   );
 }
 
-/** Opens a Sprout conversation about the card's thing, then goes to it. */
-export function AskButton({ about, small }: { readonly about: { readonly item: string } | { readonly run: string }; readonly small?: boolean }) {
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const open = (): void => {
-    setBusy(true);
-    setErr(null);
-    send<ConversationSummary>('POST', SPROUT_API, { about })
-      .then((c) => navigate(`${SPROUT_PAGE}/${encodeURIComponent(c.id)}`))
-      .catch((e: Error) => {
-        setBusy(false);
-        setErr(e.message);
-      });
-  };
-  return (
-    <>
-      <button type="button" className={small ? 'btn sm' : 'btn'} disabled={busy} onClick={open} title={ASK_SAYS}>
-        <Icon name="chat" size={14} />
-        <span className="lbl">Ask Sprout</span>
-      </button>
-      {err ? (
-        <p className="sg-err" role="alert">
-          {err}
-        </p>
-      ) : null}
-    </>
-  );
+/** What a step's button says it does (VAN-5043). */
+export const STEP_SAYS = "Opens Sprout on this step's work. It moves the item only when you say yes.";
+
+/** Opens Sprout in the dock on the card's thing: on an item whose step has work for a person, that step's own button in place of Ask. */
+export function AskButton({ about, step, small }: { readonly about: AboutRef; readonly step?: string | undefined; readonly small?: boolean }) {
+  if (step && 'item' in about) return <SproutStart about={{ item: about.item, step: true }} label={step} says={STEP_SAYS} {...(small ? { small } : {})} />;
+  return <SproutStart about={about} label="Ask Sprout" says={ASK_SAYS} {...(small ? { small } : {})} />;
 }

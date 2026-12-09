@@ -54,6 +54,7 @@ import { actingText, bodyOf, itemTurn, people, type Working } from './item-turn.
 export { actingText, bodyOf, people, type Working } from './item-turn.ts';
 import { suggestedOf } from './suggest.ts';
 import type { Criterion } from './criteria.ts';
+import { planOfItem, type PlanReady } from './plan-ready.ts';
 import { feedBound } from './feed.ts';
 import { releaseName } from './commit-target.ts';
 
@@ -106,6 +107,8 @@ export interface Card {
   readonly showcase?: string;
   /** The criteria of its Done when, each with the tick that met it (VAN-0007); absent for a body with none. */
   readonly criteria?: readonly Criterion[];
+  /** Where its plan is approved: whether the plan is ready, what it lacks, and who wrote it (VAN-5043). */
+  readonly plan?: PlanReady;
   /** What moved under an approved item since its approval (VAN-3111), each named with its link; absent while nothing did. */
   readonly stale?: StaleCard;
   /** The live run: which agent works it, for whom, until when, while the claim holds. */
@@ -206,6 +209,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
   const source = await mirroredSource(ctx.db, item);
   const { turn, parts: said } = await itemTurn(ctx, item, def);
   const { owner, asker, holders, claim, criteria } = said;
+  const plan = await planOfItem(ctx, def, item);
   const showcased = item.class === 'done' || item.showcase ? await showcaseLine(ctx.db, ctx.config.PUBLIC_URL, item) : undefined;
   return {
     key: item.key,
@@ -240,6 +244,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     ...(item.grade && item.grade !== 'proven' && (await hasFact(ctx.db, item.id, 'unproven')) ? { awaitsProof: true } : {}),
     ...(showcased ? { showcase: showcased } : {}),
     ...criteria,
+    ...(plan ? { plan } : {}),
     ...(await staleOf(ctx, p, item)),
     ...claim,
     ...(turn ? { turn: turn.text } : {}),

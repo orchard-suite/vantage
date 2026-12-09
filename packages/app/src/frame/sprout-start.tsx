@@ -1,0 +1,55 @@
+/**
+ * The one way a page starts Sprout on a thing (VAN-5039, VAN-5043): Ask on a
+ * card, or a step's own button on an item. It opens a conversation about the
+ * thing and shows it in the dock, so the person stays on the page they were
+ * on. Starting it moves nothing and wakes nothing.
+ */
+import { useState } from 'react';
+import type { AboutRef, ConversationSummary } from '../../../hub/src/sprout/contract.ts';
+import { SPROUT_API } from '../../../hub/src/sprout/contract.ts';
+import { send } from '../lib/api.ts';
+import { Icon } from '../kit/icon.tsx';
+import { dock as shared, type DockStore } from './dock-store.ts';
+
+export interface SproutStartProps {
+  readonly about: AboutRef;
+  /** The button's words: Ask Sprout, or the step's job (Shape it with Sprout). */
+  readonly label: string;
+  /** What pressing it does, for its title. */
+  readonly says: string;
+  readonly small?: boolean;
+  /** The lead button of its row. */
+  readonly lead?: boolean;
+  readonly from?: DockStore;
+}
+
+export function SproutStart({ about, label, says, small, lead, from = shared }: SproutStartProps) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const open = (): void => {
+    setBusy(true);
+    setErr(null);
+    send<ConversationSummary>('POST', SPROUT_API, { about })
+      .then((c) => {
+        setBusy(false);
+        from.open(c.id);
+      })
+      .catch((e: Error) => {
+        setBusy(false);
+        setErr(e.message);
+      });
+  };
+  return (
+    <>
+      <button type="button" className={['btn', lead ? 'primary' : '', small ? 'sm' : ''].filter(Boolean).join(' ')} disabled={busy} onClick={open} title={says}>
+        <Icon name="chat" size={14} />
+        <span className="lbl">{label}</span>
+      </button>
+      {err ? (
+        <p className="sg-err" role="alert">
+          {err}
+        </p>
+      ) : null}
+    </>
+  );
+}

@@ -224,7 +224,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
           </button>
         ) : null}
         {snooze ? <SnoozeMenu item={r.key} choices={snooze} onDone={(until) => onDone(said(`Snoozed: off your Desk until ${until.charAt(0).toLowerCase()}${until.slice(1)}.`))} /> : null}
-        {'end' in s ? <AskButton about={{ item: r.key }} small /> : null}
+        {'end' in s ? <AskButton about={{ item: r.key }} step={s.step} small /> : null}
         <a className="btn ghost sm" href={r.href}>
           <Icon name="out" size={13} />
           <span className="lbl">{openWord(r)}</span>
@@ -254,7 +254,7 @@ function EffectsFold({ s }: { readonly s: Extract<StageView, { readonly end: unk
       </summary>
       <div className="sg-said">
         {endShows(s) ? null : <EndLine e={s} />}
-        <Effects acts={s.acts} closed={s.closed} ask />
+        <Effects acts={s.acts} closed={s.closed} ask step={s.step} />
       </div>
     </details>
   );

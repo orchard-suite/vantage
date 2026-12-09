@@ -2770,6 +2770,28 @@ its proof:
   their agent in a session they start.
 - A person judges after it ships: the Desk shows what shipped lately,
   each line with its evidence.
+- The hub knows when a plan is ready (VAN-5043): its body has a Done
+  when list, it has a `size`, and no unknown it waits on is open. An
+  item read in `shaping` says `plan: ready`, or `plan: not ready: it
+  needs ...` with what is missing and who wrote it, and the move into
+  `ready` is refused, for people and agents alike, until it is. Nobody
+  sets it: give the item what it lacks.
+- A step whose work is a person's names its Sprout button on its state
+  (`sprout`, with its `guide` topic): Talk it over with Sprout in
+  `triage`, Shape it with Sprout in `shaping`, Check it with Sprout in
+  `verifying`. The item's page and its Desk card offer that button in
+  place of Ask. It opens Sprout in the dock on the step's work: what the
+  step asks, this topic, and the move that ends it, which Sprout makes as
+  the person only when they say yes. In `shaping`, a plan that lacks what
+  it needs shows what is missing with no Approve and Shape it with Sprout
+  leading; a ready one shows who wrote it with Approve and Send back, a
+  note to its writer that says what to change. A state's `sprout` is its
+  button's words, at most 40 characters; `guide` is `guide#<topic>`.
+- Hand to agents shows only where an agent will start: where a standing
+  delegation in force covers the kind, by the kind or by its space's
+  scope or one above it. The button names that agent and hands each item
+  to it. Where none covers it, there is no hand-over, and the step's
+  Sprout button is the way in.
 
 A kind that ships on its deploy and has no rollout leaves out `releasing`
 by drawing its own lifecycle with a proof move from `shipping` to
@@ -3651,7 +3673,10 @@ note you may change has Edit or retract under it.
   session to read the answer in `SW-12#history` and go on. A question
   the hub asked goes back to the owner's agents the same way. The card
   says where the answer goes before the person answers. The person may
-  open Sprout from the card to ask what you meant before they answer.
+  open Sprout from the card to ask what you meant before they answer:
+  Ask opens it in the dock beside the Desk, and moves nothing. On an item
+  whose step has a Sprout button (guide#the-base-for-agentic-work), the
+  card offers that button in place of Ask.
 - A question takes the chat's question shape (VAN-3142, VAN-3147). The
   person opens it cold, so it carries what they need to decide in a
   glance:

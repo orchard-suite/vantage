@@ -48,13 +48,13 @@ function bareView(s: Stage): StageCore {
       };
     }
     case 'question':
-      return { form: 'question', row: s.row, card: s.card, by: s.by, at: s.at, item: item(s.item), note: s.note ? { at: s.note.at, prose: prose(bodyHtml(`desk-note-${s.item.key}`, s.note.text, new Map())), lead: excerptOf(s.note.text) } : null, acts: s.acts, end: s.end, closed: s.closed };
+      return { form: 'question', row: s.row, card: s.card, by: s.by, at: s.at, item: item(s.item), note: s.note ? { at: s.note.at, prose: prose(bodyHtml(`desk-note-${s.item.key}`, s.note.text, new Map())), lead: excerptOf(s.note.text) } : null, acts: s.acts, end: s.end, closed: s.closed, ...(s.step ? { step: s.step } : {}) };
     case 'proposal':
-      return { form: 'proposal', row: s.row, reason: s.reason, evidence: s.evidence, cards: s.cards, stale: s.stale, item: item(s.item), acts: s.acts, end: s.end, closed: s.closed };
+      return { form: 'proposal', row: s.row, reason: s.reason, evidence: s.evidence, cards: s.cards, stale: s.stale, item: item(s.item), acts: s.acts, end: s.end, closed: s.closed, ...(s.step ? { step: s.step } : {}) };
     case 'insight':
       return { form: 'insight', row: s.row, lead: s.lead, seen: s.seen, about: s.about ? item(s.about) : null, acts: s.acts };
     case 'move':
-      return { form: 'move', row: s.row, item: item(s.item), moves: s.moves, acts: s.acts, repeat: s.repeat, opening: s.opening, end: s.end, closed: s.closed };
+      return { form: 'move', row: s.row, item: item(s.item), moves: s.moves, acts: s.acts, repeat: s.repeat, opening: s.opening, end: s.end, closed: s.closed, ...(s.step ? { step: s.step } : {}) };
     case 'approval': {
       const a = s.approval;
       const why = whyOf('desk-ap', a);
@@ -66,6 +66,6 @@ function bareView(s: Stage): StageCore {
     case 'mention':
       return { form: 'mention', row: s.row, mention: { text: s.mention.text, documentName: s.mention.documentName, link: s.mention.link }, acts: s.acts };
     case 'check':
-      return { form: 'check', row: s.row, item: item(s.item), run: s.run ? { summary: s.run.summary, proof: s.run.proof } : null, proof: s.proof, acts: s.acts, end: s.end, closed: s.closed };
+      return { form: 'check', row: s.row, item: item(s.item), run: s.run ? { summary: s.run.summary, proof: s.run.proof } : null, proof: s.proof, acts: s.acts, end: s.end, closed: s.closed, ...(s.step ? { step: s.step } : {}) };
   }
 }

@@ -14,6 +14,9 @@ import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { ItemModel, MoveModel, Prop, TrackStep } from '../../../hub/src/web/item-model.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
+import { SproutStart } from '../frame/sprout-start.tsx';
+import { STEP_SAYS } from './desk-stage-ends.tsx';
+import { SEND_BACK, SendBackForm } from './item-send-back.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { AgentFace, KeyChip, Nobody, PageHeader, PersonFace, PersonLine, Ring } from '../kit/marks.tsx';
 import { ActButton, Delegation, HandMenu, LiveStrip, Runs, YourMove } from './item-runs.tsx';
@@ -135,7 +138,10 @@ function Band({ m }: { readonly m: ItemModel }) {
   // While a question is open, the answer is the move (VAN-3147): no move on shows, only moves back or aside, and the card says whose turn it is.
   const asking = !!m.agents?.runs?.question;
   const shown = asking ? moves.filter((o) => o.way !== 'on') : moves;
-  const lead = asking ? undefined : moves.find((o) => o.way === 'on');
+  // A step whose plan lacks what its approval needs leads with its Sprout button, not a move (VAN-5043).
+  const leadSprout = !asking && !!m.sprout?.lead;
+  const lead = asking || leadSprout ? undefined : moves.find((o) => o.way === 'on');
+  const step = m.sprout ? <SproutStart about={{ item: m.key, step: true }} label={m.sprout.button} says={STEP_SAYS} lead={leadSprout} /> : null;
   const note = moves.find((o) => o.to === open);
   const press = (o: MoveModel): void => {
     if (o.note !== 'none') return setOpen(o.to);
@@ -151,16 +157,23 @@ function Band({ m }: { readonly m: ItemModel }) {
             {m.state.text}
           </span>
         )}
-        {moves.length && !asking ? <b>Your move.</b> : null}
+        {(moves.length || m.sprout) && !asking ? <b>Your move.</b> : null}
         {m.state.ask && !asking ? <span>{m.state.ask}</span> : null}
         <Holding m={m} />
       </p>
       <div className="it-moves">
+        {leadSprout ? step : null}
         {shown.map((o) => (
           <button key={o.to} type="button" className={o === lead ? 'btn primary' : o.way === 'on' ? 'btn' : 'btn ghost'} disabled={w.busy} aria-expanded={o.note === 'none' ? undefined : open === o.to} title={o.label} onClick={() => press(o)}>
             {o.button}
           </button>
         ))}
+        {m.sendBack ? (
+          <button type="button" className="btn" disabled={w.busy} aria-expanded={open === SEND_BACK} title={`Tell ${m.sendBack} what to change in the plan`} onClick={() => setOpen(open === SEND_BACK ? null : SEND_BACK)}>
+            Send back
+          </button>
+        ) : null}
+        {leadSprout ? null : step}
         {m.stops ? (
           <ActButton url={`${m.api}/release`} body={{ person: m.stops }} label="Stop the agent" title="Stop the agent working on this">
             <Icon name="close" size={14} />
@@ -171,6 +184,7 @@ function Band({ m }: { readonly m: ItemModel }) {
         <MoreMenu m={m} />
       </div>
       {note ? <MoveNote key={note.to} api={m.api} o={note} close={() => setOpen(null)} /> : null}
+      {open === SEND_BACK && m.sendBack ? <SendBackForm api={m.api} writer={m.sendBack} close={() => setOpen(null)} /> : null}
       <WriteError text={w.error} />
     </section>
   );

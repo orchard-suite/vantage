@@ -17,6 +17,7 @@ import { rollupText } from '../tracking/milestone.ts';
 import { goalText } from '../tracking/goal.ts';
 import { proposalSummary } from '../tracking/proposal.ts';
 import { movedLines } from '../tracking/footing-read.ts';
+import { planLine } from '../tracking/plan-ready.ts';
 import { marksOf, type Marks } from '../tracking/footing.ts';
 import { relatedFields } from './item-related.ts';
 import { moneyLine } from '../money/outcome.ts';
@@ -70,6 +71,7 @@ const FIXED: Readonly<Record<string, string>> = {
   exposure: "a risk's exposure is its likelihood times its impact; change labels.likelihood or labels.impact",
   proposal: "a proposal's changes are its body's proposal block; its owner answers it: vantage_item {\"actions\":[{\"item\":\"<key>\",\"accept\":true}]}",
   criteria: 'criteria are the bullets under the body\'s ## Done when; change them in the body, and tick one with vantage_item {"actions":[{"item":"<key>","tick":{"criterion":2,"commit":"<sha>"}}]}',
+  plan: "the hub's: a plan is ready when the move that approves it finds every need it names met, on the agentic base a Done when list, a size, and no open unknown it waits on (VAN-5043); give the item what it lacks, and the approval is refused until then",
   stale: "stale is the hub's: what the item was approved against moved since (VAN-3111). vantage_read <key>#footing lists it; its owner says it still holds, or moves it back to be shaped",
   money: "an outcome's money is the hub's: its budget is a line of budgets (- outcome <key>: 40000 USD), and its spend is read from logged hours at the time settings' rate and from its runs' costs",
   suggested: 'a suggestion is proposed with vantage_item {"actions":[{"item":"<key>","suggest":{"move":"triage","values":{"label:size":"small"},"why":{"label:size":"..."}}}]}; it changes nothing, and the move takes its values',
@@ -114,6 +116,7 @@ export function itemText(c: Card, body: string, url?: string): string {
     ...(c.proposal ? { proposal: proposalSummary(c.key, c.proposal) } : {}),
     ...(c.exposure ? { exposure: c.exposure } : {}),
     ...(c.criteria ? { criteria: `${c.criteria.filter((x) => x.tick).length} of ${c.criteria.length} met (${c.key}#criteria)` } : {}),
+    ...(c.plan ? { plan: `${planLine(c.plan)}${c.plan.by ? ` (written by ${c.plan.by})` : ''}` } : {}),
     ...(c.stale ? { stale: movedLines(c.stale, c.key) } : {}),
     ...(c.forecast ? { forecast: c.forecast } : {}),
     ...(c.money ? { money: moneyLine(c.money) } : {}),

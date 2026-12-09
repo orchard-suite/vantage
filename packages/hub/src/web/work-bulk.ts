@@ -91,11 +91,14 @@ export interface BulkBar {
   readonly states: readonly { readonly label: string; readonly value: string }[];
   readonly labels: readonly { readonly label: string; readonly value: string }[];
   readonly numeric: readonly string[];
+  /** The agent Hand to agents starts, by id and name; absent where no delegation covers the kind, and then the bar offers no hand-over (VAN-5043). */
+  readonly hand?: { readonly agent: string; readonly name: string };
 }
 
 /** The bar of acts on the selected rows: move, assign, delegate to agents, and set a label. It floats at the foot of the page while rows are selected. */
-export function bulkBar(k: KindRow): BulkBar {
+export function bulkBar(k: KindRow, hand?: { readonly agent: string; readonly name: string }): BulkBar {
   return {
+    ...(hand ? { hand } : {}),
     states: k.definition.states.map((s) => ({ label: s.text, value: s.id })),
     labels: k.definition.labels.filter((l) => l.type !== 'date' || l.name === 'due').map((l) => ({ label: l.title ?? l.name, value: l.name })),
     numeric: k.definition.labels.filter((l) => l.type === 'number' || l.type === 'money').map((l) => l.name),

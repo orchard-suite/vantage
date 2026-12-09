@@ -135,7 +135,7 @@ export function BulkBarView({ b, picked, clear }: { readonly b: BulkBar; readonl
   const call = (act: BulkAct, key: string, to?: string): Promise<unknown> => {
     if (act === 'move') return send('POST', `/api/v1/items/${encodeURIComponent(key)}/move`, { to, ...(note.trim() ? { note: note.trim() } : {}) }, once());
     if (act === 'assign') return send('PUT', '/api/v1/items', { item: key, owner: owner.trim() || null }, once());
-    if (act === 'delegate') return send('PUT', '/api/v1/items', { item: key, delegate: true }, once());
+    if (act === 'delegate') return send('PUT', '/api/v1/items', { item: key, delegate: b.hand?.agent ?? true }, once());
     const v = value.trim();
     const n = Number(v);
     return send('PUT', '/api/v1/items', { item: key, labels: { [label]: v === '' ? null : b.numeric.includes(label) && !Number.isNaN(n) ? n : v } }, once());
@@ -182,10 +182,12 @@ export function BulkBarView({ b, picked, clear }: { readonly b: BulkBar; readonl
           Assign
         </button>
       </span>
-      <button className="btn sm" type="button" disabled={busy} onClick={() => void run('delegate')}>
-        <Icon name="floor" size={14} />
-        Hand to agents
-      </button>
+      {b.hand ? (
+        <button className="btn sm" type="button" disabled={busy} title={`${b.hand.name} picks them up and starts`} onClick={() => void run('delegate')}>
+          <Icon name="floor" size={14} />
+          Hand to {b.hand.name}
+        </button>
+      ) : null}
       {b.labels.length ? (
         <span className="wb-g">
           <MenuButton label="Label" ariaLabel="Label to set" items={b.labels.map((l) => ({ ...l, checked: l.value === label }))} onPick={setLabel} />
