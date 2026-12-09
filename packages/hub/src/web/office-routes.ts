@@ -44,9 +44,12 @@ interface Door {
 const OFFICE: Door = { script: OFFICE_JS, frames: OFFICE_FRAMES };
 const TEAMS: Door = { script: TEAMS_JS, frames: TEAMS_FRAMES };
 
-/** The policy a door's page runs under: the hub's own, with its app's script, and framed only by its app. */
+/** The policy a door's page runs under: the hub's own, with its app's script, which may read its own files, and framed only by its app. */
 export function paneCsp(nonce: string, door: Door = OFFICE): string {
-  return csp(nonce, { embedIn: door.frames }).replace(`script-src 'self' 'nonce-${nonce}'`, `script-src 'self' 'nonce-${nonce}' ${new URL(door.script).origin}`);
+  const from = new URL(door.script).origin;
+  return csp(nonce, { embedIn: door.frames })
+    .replace(`script-src 'self' 'nonce-${nonce}'`, `script-src 'self' 'nonce-${nonce}' ${from}`)
+    .replace("connect-src 'self'", `connect-src 'self' ${from}`);
 }
 
 /** The Teams app's icons, rendered beside the hub's own (assets/app). */
