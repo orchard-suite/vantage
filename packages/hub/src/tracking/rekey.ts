@@ -166,25 +166,39 @@ export interface RekeyCheck {
   readonly old: number;
   /** Old keys that find another item, or none. */
   readonly wrong: readonly string[];
+  /** Old keys a rename ended on purpose, by taking their code again later (VAN-3144). */
+  readonly ended: number;
   /** Keys two items carry. */
   readonly twice: number;
   /** Spaces the pass has not moved yet. */
   readonly pending: number;
 }
 
-/** Proves the pass: every key an item gave up still finds that item, no two items share a key, and no space is left. */
+/**
+ * Proves the pass: every key an item gave up still finds that item, no
+ * two items share a key, and no space is left. A key whose code a rename
+ * took again after the item gave it up was ended on purpose, and counts
+ * apart from the wrong ones.
+ */
 export async function rekeyCheck(db: Db, orgId: string): Promise<RekeyCheck> {
   // The history is read item by item, a thousand at a time, never searched across the log.
   const ids = (await db.query<{ id: string }>('select id from item_rows where org_id = $1 order by id', [orgId])).map((r) => r.id);
+  const taken = new Map((await db.query<{ code: string; created_at: Date }>('select code, created_at from key_codes where org_id = $1', [orgId])).map((r) => [r.code, r.created_at.getTime()]));
   const wrong: string[] = [];
   let old = 0;
+  let ended = 0;
   for (let at = 0; at < ids.length; at += 1000) {
-    const gave = await db.query<{ item_id: string; was: string }>("select item_id, data->>'from' as was from item_events where item_id = any($1::text[]) and type = 'renumbered'", [ids.slice(at, at + 1000)]);
+    const gave = await db.query<{ item_id: string; was: string; at: Date }>("select item_id, data->>'from' as was, at from item_events where item_id = any($1::text[]) and type = 'renumbered'", [ids.slice(at, at + 1000)]);
     if (!gave.length) continue;
     old += gave.length;
     const found = await itemsByKey(db, orgId, gave.map((r) => r.was));
-    for (const r of gave) if (found.get(r.was) !== r.item_id) wrong.push(r.was);
+    for (const r of gave) {
+      if (found.get(r.was) === r.item_id) continue;
+      const since = taken.get(r.was.slice(0, r.was.lastIndexOf('-')));
+      if (since !== undefined && since > r.at.getTime()) ended++;
+      else wrong.push(r.was);
+    }
   }
   const twice = Number((await db.query<{ n: number }>('select count(*)::int as n from (select key from item_rows where org_id = $1 group by key having count(*) > 1) d', [orgId]))[0]!.n);
-  return { items: ids.length, old, wrong, twice, pending: (await rekeyPending(db, orgId)).length };
+  return { items: ids.length, old, wrong, ended, twice, pending: (await rekeyPending(db, orgId)).length };
 }

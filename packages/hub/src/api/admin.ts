@@ -259,7 +259,7 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ dryRun: false, queued: spaces.length }, 202);
   });
 
-  reg.add({ method: 'get', path: '/admin/rekey', summary: "Check the move to space key codes (VAN-3144): how many items there are, how many keys items gave up, each old key that no longer finds its item (wrong), keys two items share (twice), and the spaces still to move (pending)", tag: 'admin', auth: 'admin' });
+  reg.add({ method: 'get', path: '/admin/rekey', summary: "Check the move to space key codes (VAN-3144): how many items there are, how many keys items gave up, each old key that no longer finds its item (wrong), old keys a rename ended on purpose by taking their code again (ended), keys two items share (twice), and the spaces still to move (pending)", tag: 'admin', auth: 'admin' });
   app.get('/admin/rekey', async (c) => c.json(await rekeyCheck(ctx.db, principal(c).orgId)));
 
   reg.add({ method: 'get', path: '/admin/restores', summary: 'Every restore this hub has been through, newest first: the backup, its tables and rows, and whether the database held the same rows once loaded', tag: 'admin', auth: 'admin' });
