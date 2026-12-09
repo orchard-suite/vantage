@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.88.0](https://github.com/orchard-suite/vantage/compare/v5.87.2...v5.88.0) (2026-12-09)
+
+### Features
+
+* **vantage:** run sprout turns in graft seats ([8bd8c64](https://github.com/orchard-suite/vantage/commit/8bd8c64303bd6bc30f62f4ceaef7c4d14829d8d7))
+
 ## [5.87.2](https://github.com/orchard-suite/vantage/compare/v5.87.1...v5.87.2) (2026-12-09)
 
 ### Bug Fixes
