@@ -3394,9 +3394,11 @@ Good: Your move. Is the plan ready to build? Your note is kept. No agent will re
 
 ### Showcases
 
-A showcase is one page for people who were not there: what a finished
-piece of work changed, in plain words, with its pictures and its proof
-(VAN-3143). It is one HTML file on the item, and the item holds one
+A showcase is one page that shows off finished work to the engineers
+on it and to the people who use the product or answer for it: what is
+now possible, and how it helps them or the customer (VAN-3143). It is a
+showcase, never a report: it shows no grade, proof, or cost, and links
+to no item. It is one HTML file on the item, and the item holds one
 verdict about it. Nobody decides when to make one: the hub works out
 which done items are owed a page.
 
@@ -3404,13 +3406,13 @@ which done items are owed a page.
 steps, and the items it names as proof.
 
 - A done item with pieces gets a page about its direct pieces. A piece
-  that has a page of its own is one line there, with its link.
+  that has a page of its own is one line there, in product words.
 - A single item is told in the page of the item above it, and gets none
   of its own.
 - A loose single item (a piece of nothing, or a piece beside pieces
   that have pieces) gets a small page only when it holds a picture.
-- Done is done: an item reported done on a person's word counts, and
-  its page says what proof it still waits for.
+- Done is done: an item reported done on a person's word counts. Its
+  page shows what is new; it never states a grade.
 
 **The verdict.** The card's `showcase:` line says one of three things:
 `due` (owed a page; the showcase job is fired for it where it is
@@ -5366,7 +5368,9 @@ An HTTP write sends an `Idempotency-Key` header.
 ### The showcase job
 
 The showcase job is a workspace job (guide#jobs) that writes a done
-item's showcase from what the hub holds (VAN-3143, guide#showcases). It
+item's showcase from what the hub holds (VAN-3143, guide#showcases): a
+page that shows off what the product can do now, never a report on the
+work. It
 runs on `{"on": "showcase"}`: once for each item owed a page, 30
 minutes after the work under it comes to rest. One run makes one page
 for one item. An estate's runtime runs it from a short template that
@@ -5386,20 +5390,34 @@ its install's workspace alone. Run now runs it at once.
 3. Read its direct pieces: `?parent: SW-12`, and each item its links
    name as `proof`. For each piece read its card, its criteria, and its
    files. A piece whose card says `showcase: made` is one line in the
-   page with that link; never retell it.
+   page, its own first sentence in short; never retell it, and never
+   link it.
 4. Pick the pictures: files whose line says `picture:`, the item's own
    first and then its pieces'. An `after` picture shows the change. A
    `before` picture of the same screen sits beside its `after`. Fetch
    each you use (`GET /api/v1/items/<key>/files/<id>`). Never take a
    picture yourself, and never start the work's app.
-5. Write the page, in this order: one sentence that says what a person
-   can do now that they could not before; the pictures, each with what
-   it shows and the data it was taken on; what changed, one short line
-   for each piece; the proof (the release, and how many criteria are
-   met with what met them); the grade, in words (`certified`: every
-   line is met by proof; `attested`: done on a person's word, with what
-   proof it still waits for); what is still to come (each open piece,
-   by its title and link); and the cost, when the item's runs name one.
+5. Write the page as a showcase. Its reader was not there: an engineer
+   on the team, or a person who uses the product or answers for it. It
+   wants to know what it can do now and how that helps. In this order:
+   - **The headline:** one sentence on what a person can do now that
+     they could not before, or what now works better, so a stranger
+     gets it. It is the page's first sentence.
+   - **Where it ships:** the product and version of the newest release
+     the item's `proof:` line names, or a piece's when the item's names
+     none, as `shop 2.4.0`. Nothing when none does.
+   - **Pictures:** each with a caption that says what a person sees, and
+     the data it shows.
+   - **What's new:** each thing a person can now do or now gets, a short
+     paragraph each, in the product's words. Pieces that make one thing
+     are told as one. Never a list of pieces by their titles.
+   - **Why it matters:** who it helps and how. The item's body says what
+     was wrong; say what that pain was and what replaces it. A number
+     the hub holds that shows the gain (a time, a count, a before and
+     after) is shown as the gain: "from 3.1 seconds to 0.4".
+   - **Coming next:** each open piece, in product words, as what people
+     get next.
+   Leave out a section with nothing in it, heading and all.
 6. Render it as one HTML file, as the template says. Then attach it and
    give the verdict in one call, with the page's first sentence:
    `vantage_item {"actions":[{"item":"SW-12","attach":{"file":"/abs/path/showcase.html"}},{"item":"SW-12","showcase":{"file":"showcase.html","sentence":"..."}}]}`.
@@ -5424,8 +5442,16 @@ its install's workspace alone. Run now runs it at once.
 - **One verdict before it ends.** A run that ends with no verdict is
   fired once more; after a second, the item stays `due` and the ended
   run tells the workspace's admins.
-- **Plain words.** Small words, short sentences, no dashes for pauses.
-  It names no person: the work is told by what changed.
+- **A showcase, not a report.** The page shows no grade, proof list,
+  count of criteria, tests, or pieces, pipeline, commit, cost, file
+  name, or item key. It links to nothing on the hub (no item, record,
+  or file): its reader may not be able to open it. A builder's word
+  becomes what it does for a person: not "the price list is cached",
+  but "prices show at once".
+- **Glad, plain words.** Write it so a reader is glad it shipped:
+  confident and warm about the product, never louder than the facts.
+  Small words, short sentences, no dashes for pauses, no first person.
+  It names no person: the work is told by what it does.
 - **Small.** One item, its direct pieces, and the pictures it uses.
   Stop at the budget: with no verdict given, the hub fires it once
   more.

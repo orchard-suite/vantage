@@ -1,8 +1,10 @@
 ### Showcases
 
-A showcase is one page for people who were not there: what a finished
-piece of work changed, in plain words, with its pictures and its proof
-(VAN-3143). It is one HTML file on the item, and the item holds one
+A showcase is one page that shows off finished work to the engineers
+on it and to the people who use the product or answer for it: what is
+now possible, and how it helps them or the customer (VAN-3143). It is a
+showcase, never a report: it shows no grade, proof, or cost, and links
+to no item. It is one HTML file on the item, and the item holds one
 verdict about it. Nobody decides when to make one: the hub works out
 which done items are owed a page.
 
@@ -10,13 +12,13 @@ which done items are owed a page.
 steps, and the items it names as proof.
 
 - A done item with pieces gets a page about its direct pieces. A piece
-  that has a page of its own is one line there, with its link.
+  that has a page of its own is one line there, in product words.
 - A single item is told in the page of the item above it, and gets none
   of its own.
 - A loose single item (a piece of nothing, or a piece beside pieces
   that have pieces) gets a small page only when it holds a picture.
-- Done is done: an item reported done on a person's word counts, and
-  its page says what proof it still waits for.
+- Done is done: an item reported done on a person's word counts. Its
+  page shows what is new; it never states a grade.
 
 **The verdict.** The card's `showcase:` line says one of three things:
 `due` (owed a page; the showcase job is fired for it where it is
