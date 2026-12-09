@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.89.0](https://github.com/orchard-suite/vantage/compare/v5.88.1...v5.89.0) (2026-12-09)
+
+### Features
+
+* **vantage:** align outside asks before accept ([ae9f172](https://github.com/orchard-suite/vantage/commit/ae9f172e82629181744d0ab87c4950c452082e44))
+
+### Bug Fixes
+
+* **vantage:** read a verdict given before its why ([9ed3573](https://github.com/orchard-suite/vantage/commit/9ed3573b8c75193516e28f10514abd7289b6a336))
+* **vantage:** align searches work for the problem ([c187f3b](https://github.com/orchard-suite/vantage/commit/c187f3be6fc26cb8f0dce198f4858c95b084c70b))
+
 ## [5.88.1](https://github.com/orchard-suite/vantage/compare/v5.88.0...v5.88.1) (2026-12-09)
 
 ### Bug Fixes
