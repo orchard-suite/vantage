@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.82.1](https://github.com/orchard-suite/vantage/compare/v5.82.0...v5.82.1) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** old waits wake no planning session ([9436bf3](https://github.com/orchard-suite/vantage/commit/9436bf39a932090074af7d42adbf4a4759af9716))
+
 ## [5.82.0](https://github.com/orchard-suite/vantage/compare/v5.81.0...v5.82.0) (2026-12-09)
 
 ### Features
