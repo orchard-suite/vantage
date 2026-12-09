@@ -6,7 +6,7 @@
  * still on its way, and Escape puts the highlight away.
  */
 import { useEffect, useRef, type RefObject } from 'react';
-import type { Quote } from '../../../../hub/src/sprout/quotes.ts';
+import { isPageQuote, type AnswerQuote } from '../../../../hub/src/sprout/quotes.ts';
 import type { QuoteRequest } from '../quote/quote-link.ts';
 import { revealQuoteSource, type QuoteActivation } from '../quote/quote-source.ts';
 import type { Conversation } from '../state/conversation.ts';
@@ -15,18 +15,19 @@ import { toastManager } from '../ui/toast.tsx';
 const QUOTE_SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
 
 /** The turn a quoted answer belongs to, or null when the conversation holds no such answer. */
-export function quotedTurn(conversation: Conversation | undefined, quote: Quote): string | null {
+export function quotedTurn(conversation: Conversation | undefined, quote: AnswerQuote): string | null {
   const entry = conversation?.entries.find((e) => e.id === quote.messageId);
   return entry?.kind === 'text' ? entry.turn : null;
 }
 
-function sourceOf(viewport: HTMLElement, quote: Quote): HTMLElement | null {
+function sourceOf(viewport: HTMLElement, quote: AnswerQuote): HTMLElement | null {
   return [...viewport.querySelectorAll<HTMLElement>('[data-assistant-citation-source]')].find((element) => element.dataset['assistantCitationSource'] === quote.messageId && element.dataset['assistantCitationConversation'] === quote.conversationId) ?? null;
 }
 
 export function useQuoteReveal({ request, conversationId, conversation, loading, scroller, openTurn, releaseFollow }: { request: QuoteRequest | null; conversationId: string | null; conversation: Conversation | undefined; loading: boolean; scroller: RefObject<HTMLElement | null>; openTurn: (turn: string) => void; releaseFollow: () => void }): void {
   const activations = useRef(new Map<string, QuoteActivation>());
-  const current = request && request.quote.conversationId === conversationId ? request : null;
+  const quoted = request && !isPageQuote(request.quote) ? { key: request.key, quote: request.quote } : null;
+  const current = quoted && quoted.quote.conversationId === conversationId ? quoted : null;
   const activation = current ? (activations.current.get(current.key) ?? { scrolled: false, dismissed: false }) : null;
   if (current && activation) activations.current.set(current.key, activation);
 

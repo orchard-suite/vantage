@@ -83,15 +83,19 @@ interface Highlights {
 const highlights = (): Highlights | undefined => (globalThis.CSS as unknown as { highlights?: Highlights } | undefined)?.highlights;
 type HighlightCtor = new (...ranges: Range[]) => unknown;
 
-/** Lights the passage and brings it into view; false when the page does not hold those words. */
-function mark(root: HTMLElement, passage: string): boolean {
-  const range = findPassage(root, passage);
-  if (!range) return false;
+/** Lights the words in the range and brings them into view; the page's next move takes the light away. */
+export function lightRange(range: Range): void {
   const Ctor = (globalThis as unknown as { Highlight?: HighlightCtor }).Highlight;
   const h = highlights();
   if (Ctor && h) h.set(MARK_HIGHLIGHT, new Ctor(range));
   range.startContainer.parentElement?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  return true;
+}
+
+/** Lights the passage and brings it into view; false when the page does not hold those words. */
+function mark(root: HTMLElement, passage: string): boolean {
+  const range = findPassage(root, passage);
+  if (range) lightRange(range);
+  return range !== null;
 }
 
 /** Runs one act Sprout called, when the page offers it; says whether it did. */

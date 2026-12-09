@@ -16,7 +16,7 @@ import { refreshFrame, useFrame, type FrameModel } from './lib/frame.ts';
 import { settle, useHere } from './lib/router.ts';
 import { pageFailed, pageRefused, pageShown } from './lib/telemetry.ts';
 import { Rail, TabBar, atSprout, railOf, wearTheme } from './frame/rail.tsx';
-import { SproutDock, SproutPill } from './frame/dock.tsx';
+import { SproutDock, SproutPill, type PageAt } from './frame/dock.tsx';
 import { useDock } from './frame/dock-store.ts';
 import { SpacesPanel } from './frame/spaces.tsx';
 import { TopBar, ViewingBanner, crumbsOf, overOf } from './frame/topbar.tsx';
@@ -25,6 +25,7 @@ import { Create, type CreateAs, type CreateOpen } from './frame/create.tsx';
 import { HoverCards } from './kit/hover-card.tsx';
 import { PageView, viewKey } from './views/index.tsx';
 import { declare } from './frame/page-sprout.ts';
+import { PageCite, usePageQuoteReveal } from './frame/page-cite.tsx';
 import { SettingsShell } from './kit/settings.tsx';
 import { ActsContext, Toast, useToast, type Acts } from './lib/acts.tsx';
 import { SURFACE_LAUNCHER_KEYS_ATTRIBUTE } from './chat/composer/focus-redirect.ts';
@@ -221,6 +222,9 @@ export function App() {
   );
 
   const toast = useToast();
+  // The page as it declares itself to Sprout, beside the dock (VAN-5042 point 10).
+  const pageAt = useMemo<PageAt | undefined>(() => (model && drawn ? { href: drawn, title: model.title, decl: declare(model.view, model.title) } : undefined), [model, drawn]);
+  usePageQuoteReveal(pageAt, loading, toast.say);
   const acts = useMemo<Acts>(
     () => ({
       act,
@@ -301,7 +305,7 @@ export function App() {
         <div className="main">
           {frame.user.viewing ? <ViewingBanner v={frame.user.viewing} /> : null}
           <TopBar list={top.list} close={top.close} actions={model?.actions ?? []} creates={creates} settings={settings} onPalette={() => setPalette(model?.query ?? '')} onCreate={() => setCreate({})} onAct={act} />
-          <main className="wrap" id="main">
+          <main className="wrap" id="main" data-sprout-cite="">
             {fetched?.kind === 'error' ? (
               <Refusal status={fetched.status} message={fetched.message} />
             ) : model ? (
@@ -324,7 +328,8 @@ export function App() {
             </div>
           ) : null}
         </div>
-        {docks ? <SproutDock configured={frame.sprout.configured} page={model && drawn ? { href: drawn, title: model.title, decl: declare(model.view, model.title) } : undefined} /> : null}
+        {docks ? <SproutDock configured={frame.sprout.configured} page={pageAt} /> : null}
+        {docks ? <PageCite page={pageAt} /> : null}
       </div>
       <TabBar on={here} inSpace={open !== undefined && !here} badges={frame.shell.badges} onPanel={togglePanel} onCreate={() => setCreate({})} />
       <Palette open={palette !== null} start={palette ?? ''} onClose={() => setPalette(null)} onAct={paletteAct} />

@@ -1,8 +1,8 @@
 // upstream: t3code timeline.quote@81067ae2c3be73c6986eb40c315527df1d700d67
 import { describe, expect, it } from 'bun:test';
-import { collectQuotes, createQuoteSelector, expandQuotesForModel, findQuoteText, formatQuoteHref, parseQuoteHref, quoteLabel, quotesToPlainText, renderQuotesAsText, serializeQuote, withQuoteComment, type Quote } from './quotes.ts';
+import { collectQuotes, createQuoteSelector, expandQuotesForModel, findQuoteText, formatQuoteHref, parseQuoteHref, quoteLabel, quotesToPlainText, renderQuotesAsText, serializeQuote, withQuoteComment, type AnswerQuote, type Quote } from './quotes.ts';
 
-const quote: Quote = {
+const quote: AnswerQuote = {
   version: 1,
   conversationId: 'conversation/one',
   messageId: 'turn:one?0',
@@ -14,7 +14,7 @@ const quote: Quote = {
 };
 
 const plainHref = 'sprout-quote://v1/a/b?text=A+quote+%26+a+newline.%0A&start=0&end=21&prefix=&suffix=+Next.';
-const plainQuote: Quote = { version: 1, conversationId: 'a', messageId: 'b', text: 'A quote & a newline.\n', start: 0, end: 21, prefix: '', suffix: ' Next.' };
+const plainQuote: AnswerQuote = { version: 1, conversationId: 'a', messageId: 'b', text: 'A quote & a newline.\n', start: 0, end: 21, prefix: '', suffix: ' Next.' };
 
 function readModelContext(expanded: string): unknown {
   return JSON.parse(expanded.slice(expanded.indexOf('[\n'), expanded.lastIndexOf('\n</assistant_citations>')));
