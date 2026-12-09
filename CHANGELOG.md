@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.86.3](https://github.com/orchard-suite/vantage/compare/v5.86.2...v5.86.3) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** keep restricted areas out of catalog ([15e940d](https://github.com/orchard-suite/vantage/commit/15e940d3769847884e14c21079a4c1d2250ebc04))
+
 ## [5.86.2](https://github.com/orchard-suite/vantage/compare/v5.86.1...v5.86.2) (2026-12-09)
 
 ### Bug Fixes
