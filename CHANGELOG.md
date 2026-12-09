@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.78.0](https://github.com/orchard-suite/vantage/compare/v5.77.0...v5.78.0) (2026-12-09)
+
+### Features
+
+* **vantage:** one conversation a day, chief of staff ([ed47aa4](https://github.com/orchard-suite/vantage/commit/ed47aa45e10c2b99066bec343d937581ffddab26))
+
 ## [5.77.0](https://github.com/orchard-suite/vantage/compare/v5.76.0...v5.77.0) (2026-12-09)
 
 ### Features
