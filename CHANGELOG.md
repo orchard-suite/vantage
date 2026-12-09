@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.62.2](https://github.com/orchard-suite/vantage/compare/v5.62.1...v5.62.2) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** a tick's picture counts for a showcase ([887fd0e](https://github.com/orchard-suite/vantage/commit/887fd0ed2b6243de187ae221f634f60b53da5f67))
+
 ## [5.62.1](https://github.com/orchard-suite/vantage/compare/v5.62.0...v5.62.1) (2026-12-08)
 
 ### Bug Fixes
