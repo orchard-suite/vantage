@@ -16,7 +16,7 @@ kind:
 views: []
 `;
 
-const item = (title: string, labels: string, more = ''): string => `---\ntitle: ${title}\nlabels:\n${labels}\n${more}---\n\n${title} body.\n`;
+const item = (title: string, labels: string, more = ''): string => `---\ntitle: ${title}\nowner: none\nlabels:\n${labels}\n${more}---\n\n${title} body.\n`;
 
 async function seeded() {
   const t = await testApp();
