@@ -25,6 +25,7 @@ import { cn } from '../chat/ui/cn.ts';
 import { ToastProvider } from '../chat/ui/toast.tsx';
 import { pageKey } from '../lib/api.ts';
 import { navigate, useHere } from '../lib/router.ts';
+import { DockButton } from '../frame/dock.tsx';
 
 /** The conversation an address names; the new chat's address names none. */
 export function conversationAt(href: string): string | null {
@@ -73,7 +74,7 @@ export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
           </aside>
           {/* Hidden, never unmounted, while the panel fills the page. */}
           <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col', panel.open && panel.maximized && 'min-[981px]:hidden')}>
-            <ChatView conversationId={id} summary={summary} configured={view.configured} onOpen={(made: ConversationSummary) => navigate(addressOf(made.id), { replace: true })} onNew={() => navigate(SPROUT_PAGE)} onFork={openForked} commands={{ ...panelCommands(id), ...shell.commands }} addressOf={addressOf} sideChat={sideChat} headerControls={<PanelToggle conversationId={id} />} />
+            <ChatView conversationId={id} summary={summary} configured={view.configured} onOpen={(made: ConversationSummary) => navigate(addressOf(made.id), { replace: true })} onNew={() => navigate(SPROUT_PAGE)} onFork={openForked} commands={{ ...panelCommands(id), ...shell.commands }} addressOf={addressOf} sideChat={sideChat} headerControls={<><PanelToggle conversationId={id} /><DockButton conversation={id} /></>} />
           </div>
           <RightPanel conversationId={id} sideChat={sideChat} configured={view.configured} size={size} onFork={openForked} />
         </div>

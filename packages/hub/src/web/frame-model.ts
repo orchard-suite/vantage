@@ -24,6 +24,7 @@ import type { Viewing } from './view-as-banner.ts';
 import { displayNames } from '../auth/people.ts';
 import { requestNames } from './people.ts';
 import { timeZone } from '../day.ts';
+import { sproutConfigured } from '../sprout/credential.ts';
 
 /** A space as the frame lists it. */
 export interface FrameWorkspace {
@@ -67,6 +68,8 @@ export interface FrameModel {
   readonly zone: string;
   /** The release the hub runs: the app reloads when it moves on. */
   readonly version: string;
+  /** Sprout's dock on every page (VAN-5042): whether the hub holds a model credential, so a message can be sent. */
+  readonly sprout: { readonly configured: boolean };
 }
 
 /** The reader's frame. desk is the Desk's count when the page read it already, so the rail's badge asks nothing again. */
@@ -93,6 +96,7 @@ export async function frameModel(ctx: AppContext, p: Principal, csrf: string | u
     people: Object.fromEntries(people),
     zone: timeZone(),
     version: HUB_VERSION,
+    sprout: { configured: sproutConfigured(ctx.config) },
   };
 }
 

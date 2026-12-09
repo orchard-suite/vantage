@@ -3,7 +3,7 @@
  * zoom around the cursor, a drag with the left or middle button pans, two fingers pinch and pan, a double
  * tap zooms in on the spot, fit() frames the view.
  */
-import { alive } from './life.ts';
+import { alive, atEnd } from './life.ts';
 import { fitAll, frame, wholeFrame, MAX_FIT, NO_INSETS, opening, READABLE, regionCamera, reveal, visibleRegion, type Camera, type Insets, type Rect, type Viewport } from './camera.ts';
 import { wheelZoom } from './wheel.ts';
 import { EASE, GLIDE_MS } from '../../render/src/tokens.ts';
@@ -54,7 +54,18 @@ export class PanZoom {
       const r = canvas.getBoundingClientRect();
       this.zoomAt(e.clientX - r.left, e.clientY - r.top, 1.6, true);
     });
-    window.addEventListener('resize', () => this.fit(), { signal: alive() });
+    // The canvas changes size with the window and with the frame around it: a panel or a dock opening beside it frames the picture again.
+    if (typeof ResizeObserver === 'undefined') window.addEventListener('resize', () => this.fit(), { signal: alive() });
+    else {
+      let was = '';
+      const sized = new ResizeObserver(([e]) => {
+        const now = e ? `${Math.round(e.contentRect.width)}x${Math.round(e.contentRect.height)}` : '';
+        if (was && now !== was) this.fit();
+        was = now;
+      });
+      sized.observe(canvas);
+      atEnd(() => sized.disconnect());
+    }
   }
 
   /** The picture's size, and where its drawing ends and the prose under it begins. */

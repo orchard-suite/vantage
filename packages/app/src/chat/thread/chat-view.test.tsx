@@ -64,6 +64,8 @@ describe('the chat page', () => {
     expect(h.calls).toEqual(['start', 'send c1 Draw the shop']);
     // The message says which zone the device is in, so Sprout knows the person's day.
     expect(h.zones).toEqual([Intl.DateTimeFormat().resolvedOptions().timeZone]);
+    // Away from the dock, a message names no page.
+    expect(h.pages).toEqual([undefined]);
     expect(moves).toEqual(['open c1']);
     expect(isNewChat()).toBe(false);
     expect(f.sources.map((s) => s.url)).toEqual(['/api/sprout/conversations/c1/events']);
@@ -79,6 +81,15 @@ describe('the chat page', () => {
     fireEvent.click(page().getByRole('button', { name: 'Stop generation' }));
     await settle();
     expect(h.calls.at(-1)).toBe('stop c1');
+  });
+
+  test("in the dock, each message names the page it was written on, so Sprout knows where the person is", async () => {
+    const { h } = mount({ embedded: true, page: { href: '/w/harbor/work/HAR-12', title: 'Fix the dock lights' } });
+    await type('What is left here?');
+    fireEvent.keyDown(box(), { key: 'Enter', code: 'Enter' });
+    await settle();
+    expect(h.calls).toEqual(['start', 'send c1 What is left here?']);
+    expect(h.pages).toEqual([{ href: '/w/harbor/work/HAR-12', title: 'Fix the dock lights' }]);
   });
 
   test('a new chat set to plan first starts its conversation in plan mode, and a message sent now while Sprout answers says so', async () => {

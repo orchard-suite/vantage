@@ -1733,7 +1733,17 @@ export interface IndexTarget {
   or lost. Sprout has a page of its own, `/sprout`, which opens on a new
   chat, and each conversation has an address, `/sprout/<id>`, that only
   its person opens; the page reads that stream and stays in place as the
-  person moves between conversations. An answer reads as formatted text
+  person moves between conversations. Every signed-in page also has
+  Sprout's dock (VAN-5042): a pill at the foot of the content names the
+  thing the reader is on and opens a panel at the side of the page (a
+  sheet over it on a phone) that holds any conversation, keeps it, its
+  draft, and a turn at work as the person moves between pages, and goes
+  full screen to `/sprout/<id>` and back. Each message sent from the dock
+  names the page it was written on. The rail has a Sprout place that opens
+  `/sprout`. Sprout's face, two leaves on a stem, is drawn for each state
+  (resting, opened, turned to a thing handed over, working, done, failed)
+  and moves once when its state changes. None of it shows while a diagram
+  presents. An answer reads as formatted text
   while it streams, with its code in color. HTML written in an answer shows
   as its text, and a link that would run a script is only words. A
   mermaid block draws as a diagram in the hub's colors once it has
