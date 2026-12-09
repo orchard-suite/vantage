@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.87.0](https://github.com/orchard-suite/vantage/compare/v5.86.4...v5.87.0) (2026-12-09)
+
+### Features
+
+* **vantage:** org-set rules for writing items ([8b004d7](https://github.com/orchard-suite/vantage/commit/8b004d74752f03b3400c5188eae04c5dd9b507af))
+
+### Bug Fixes
+
+* **vantage:** item evals grade the written item ([ffab332](https://github.com/orchard-suite/vantage/commit/ffab332cb095899096881eeedb749d091efc4600))
+
 ## [5.86.4](https://github.com/orchard-suite/vantage/compare/v5.86.3...v5.86.4) (2026-12-09)
 
 ### Bug Fixes
