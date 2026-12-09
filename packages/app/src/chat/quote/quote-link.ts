@@ -7,7 +7,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { SPROUT_PAGE } from '../../../../hub/src/sprout/contract.ts';
-import { formatQuoteHref, parseQuoteHref, type Quote } from '../../../../hub/src/sprout/quotes.ts';
+import { formatQuoteHref, isPageQuote, parseQuoteHref, type Quote } from '../../../../hub/src/sprout/quotes.ts';
 import { navigate, useHash } from '../../lib/router.ts';
 
 const QUOTE_HASH_PREFIX = 'assistant-citation=';
@@ -30,8 +30,9 @@ export function quoteHash(quote: Quote): string {
   return `${QUOTE_HASH_PREFIX}${encodeBase64Url(formatQuoteHref(quote))}`;
 }
 
-/** The address of a quote's source: its conversation, with the quote in the hash. */
+/** The address of a quote's source: its conversation, or the page it was quoted from, with the quote in the hash. */
 export function quoteAddress(quote: Quote): string {
+  if (isPageQuote(quote)) return `${quote.page}#${quoteHash(quote)}`;
   return `${SPROUT_PAGE}/${encodeURIComponent(quote.conversationId)}#${quoteHash(quote)}`;
 }
 
@@ -74,6 +75,28 @@ export interface QuoteRequest {
   readonly quote: Quote;
   /** Changes with each activation: a reload's is its hash alone. */
   readonly key: string;
+}
+
+const changed = new Set<string>();
+const changeHeard = new Set<() => void>();
+
+/** The quoted words are gone from where they were: the quote's chips say so from now on. */
+export function markQuoteChanged(quote: Quote): void {
+  const key = formatQuoteHref(quote);
+  if (changed.has(key)) return;
+  changed.add(key);
+  for (const listener of changeHeard) listener();
+}
+
+const hearChanges = (listener: () => void): (() => void) => {
+  changeHeard.add(listener);
+  return () => changeHeard.delete(listener);
+};
+
+/** Whether the quote's words were found gone the last time its source was shown. */
+export function useQuoteChanged(quote: Quote): boolean {
+  const key = formatQuoteHref(quote);
+  return useSyncExternalStore(hearChanges, () => changed.has(key), () => false);
 }
 
 /** The quote the address asks to show, with the activation that asked. */

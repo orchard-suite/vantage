@@ -1751,7 +1751,14 @@ export interface IndexTarget {
   in the palette, an update on the Desk, the empty Desk's question, a
   drop, or `@`) goes into the draft of the conversation the dock shows,
   as a mention or words, and never makes a conversation of its own
-  (VAN-5042 point 7). The dock opens on the person's
+  (VAN-5042 point 7). Words selected in the page's body offer Ask Sprout
+  (VANW-357): its note and the quoted words go in as a quote chip, a
+  `sprout-quote://page/...` link that names the page, its title, and its
+  thing's address (a part marked `data-sprout-cite` names its own), with
+  a few words around the quote. Sprout reads each quote as data beside
+  the words. The chip on a sent message opens the page and lights the
+  passage, found again by its words after an edit; when the words are
+  gone, the chip says the passage changed and shows what was quoted. The dock opens on the person's
   conversation for today, their chief of staff (VAN-5042 point 5): the
   person's first message of a day, in their own time zone, makes it
   (`POST /api/sprout` with `today`), so a turn under way in yesterday's

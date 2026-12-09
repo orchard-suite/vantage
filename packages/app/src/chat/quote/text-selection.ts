@@ -3,7 +3,7 @@
  * Reads a selection in one of Sprout's answers as a quote selector, and
  * finds a quote's text in an answer again as a range.
  */
-import { createQuoteSelector, findQuoteText, splitsSurrogatePair, type Quote, type QuoteSelector } from '../../../../hub/src/sprout/quotes.ts';
+import { createQuoteSelector, findQuoteText, isPageQuote, splitsSurrogatePair, type Quote, type QuoteSelector } from '../../../../hub/src/sprout/quotes.ts';
 import { mathWrapperOf } from '../markdown/clipboard-tables.ts';
 
 export type QuoteSourceAnchor = {
@@ -13,6 +13,7 @@ export type QuoteSourceAnchor = {
 };
 
 export function findQuoteSourceAnchor(document: Document, quote: Quote): QuoteSourceAnchor | null {
+  if (isPageQuote(quote)) return null;
   const source = [...document.querySelectorAll<HTMLElement>('[data-assistant-citation-source]')].find(
     (element) => element.dataset['assistantCitationSource'] === quote.messageId && element.dataset['assistantCitationConversation'] === quote.conversationId,
   );
@@ -116,16 +117,18 @@ function selectedTextBoundary(range: Range, node: Node, last: boolean): Text | n
   return null;
 }
 
+/** The selection as a quote of the source it sits in: one of Sprout's answers, unless the caller names another kind of source. */
 export function captureQuoteSelection(
   viewport: HTMLElement,
   selection: Selection | null,
+  sourceSelector = '[data-assistant-citation-source]',
 ): { source: HTMLElement; selector: QuoteSelector; range: Range } | null {
   if (selection === null || selection.isCollapsed || selection.rangeCount !== 1) return null;
   const range = selection.getRangeAt(0).cloneRange();
   const first = selectedTextBoundary(range, range.commonAncestorContainer, false);
   const last = selectedTextBoundary(range, range.commonAncestorContainer, true);
   if (first === null || last === null) return null;
-  const source = first.parentElement?.closest<HTMLElement>('[data-assistant-citation-source]');
+  const source = first.parentElement?.closest<HTMLElement>(sourceSelector);
   if (!source || !viewport.contains(source)) return null;
 
   // Paragraph selection can end at the next block's offset 0 or a parent

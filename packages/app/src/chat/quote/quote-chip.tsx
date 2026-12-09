@@ -5,14 +5,14 @@
  * back to the quoted words.
  */
 import { useEffect, useEffectEvent, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
-import { quoteLabel, serializeQuote, type Quote } from '../../../../hub/src/sprout/quotes.ts';
+import { isPageQuote, quoteLabel, serializeQuote, type Quote } from '../../../../hub/src/sprout/quotes.ts';
 import { textDirection } from '../markdown/text-direction.ts';
 import { cn } from '../ui/cn.ts';
 import { PencilIcon, QuoteIcon } from '../ui/icons.tsx';
 import { Popover, PopoverPopup, PopoverTrigger } from '../ui/popover.tsx';
 import { QuoteCommentEditor } from './comment-editor.tsx';
 import { resolveQuoteCommentDismissal } from './comment-dismissal.ts';
-import { openQuote, quoteAddress } from './quote-link.ts';
+import { openQuote, quoteAddress, useQuoteChanged } from './quote-link.ts';
 import { observeQuoteCommentSource } from './quote-source.ts';
 import { findQuoteSourceAnchor, type QuoteSourceAnchor } from './text-selection.ts';
 
@@ -48,6 +48,9 @@ export function QuoteChipFace({ quote }: { readonly quote: Quote }) {
 
 const flat = (text: string) => text.replace(/\s+/g, ' ');
 
+/** What a quote leads to, for its link's name. */
+const goesTo = (quote: Quote): string => (isPageQuote(quote) ? `the quoted passage in ${quote.title}` : 'quoted answer');
+
 /**
  * A quote in a sent message: a card that goes to its source, the comment
  * after it as text. `leading` and `trailing` say it starts or ends its
@@ -56,6 +59,7 @@ const flat = (text: string) => text.replace(/\s+/g, ' ');
 export function QuoteEmbed({ quote, leading, trailing }: { readonly quote: Quote; readonly leading: boolean; readonly trailing: boolean }) {
   const { comment, ...quoted } = quote;
   const linkProps = useQuoteLinkProps(quote);
+  const changed = useQuoteChanged(quote);
   const wholeAnswer = quote.prefix === '' && quote.suffix === '';
   const preview: ReactNode = wholeAnswer ? (
     flat(quote.text)
@@ -69,7 +73,12 @@ export function QuoteEmbed({ quote, leading, trailing }: { readonly quote: Quote
   return (
     // One copy boundary for the card and its comment, so a copied card carries the comment once.
     <span data-markdown-copy={serializeQuote(quote)} className={cn('block', !leading && 'mt-2.5', !trailing && 'mb-2.5')}>
-      <a {...linkProps} data-markdown-copy={serializeQuote(quoted)} aria-label={`Go to quoted answer: ${quoteLabel(quoted)}`} className="block min-w-0 rounded-m bg-press px-2.5 py-1.5 text-start text-s text-muted no-underline wrap-break-word hover:bg-well focus-visible:outline-2 focus-visible:outline-accent">
+      {isPageQuote(quote) ? (
+        <span className="mb-1 block text-xs text-muted" dir={textDirection(quote.title)}>
+          {changed ? `From ${quote.title}. The passage changed since; this is what it said.` : `From ${quote.title}`}
+        </span>
+      ) : null}
+      <a {...linkProps} data-markdown-copy={serializeQuote(quoted)} aria-label={`Go to ${goesTo(quote)}: ${quoteLabel(quoted)}`} className="block min-w-0 rounded-m bg-press px-2.5 py-1.5 text-start text-s text-muted no-underline wrap-break-word hover:bg-well focus-visible:outline-2 focus-visible:outline-accent">
         <span className="line-clamp-2" dir={textDirection(quote.text)}>
           {preview}
         </span>
@@ -140,7 +149,7 @@ export function QuoteChip({ quote, commentEditor }: { readonly quote: Quote; rea
   const label = quoteLabel(quote);
   return (
     <span className={QUOTE_CHIP} contentEditable={false} data-slot="context-chip" data-assistant-citation-chip="true" data-markdown-copy={serializeQuote(quote)}>
-      <a {...linkProps} className="inline-flex min-w-0 items-center gap-1 rounded-xs text-inherit no-underline focus-visible:outline-2 focus-visible:outline-current" aria-label={`View quoted answer: ${label}`}>
+      <a {...linkProps} className="inline-flex min-w-0 items-center gap-1 rounded-xs text-inherit no-underline focus-visible:outline-2 focus-visible:outline-current" aria-label={`View ${goesTo(quote)}: ${label}`}>
         <QuoteIcon />
         <span className={QUOTE_LABEL} dir={textDirection(label)}>
           {label}
