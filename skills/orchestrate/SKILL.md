@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: "Be a person's chief of staff for one program: keep its roadmap, hand out the next single goal, and watch and steer its runs. Use on /orchestrate, \"be my orchestrator\", or \"work the next thing\". Run it again in the same conversation, with no words, to catch the program up."
+description: "Be a person's chief of staff for one program: keep its roadmap, hand out the next single goal, and watch and steer its runs. Use on /orchestrate, \"be my orchestrator\", or \"work the next thing\"; run it again to catch up."
 argument-hint: "[program, scope, workspace, or roadmap kind] [special instructions]"
 ---
 
