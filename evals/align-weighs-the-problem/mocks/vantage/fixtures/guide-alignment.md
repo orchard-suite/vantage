@@ -104,8 +104,9 @@ body as the action.
 alone only when its alignment quotes the line it goes against
 (guide#the-triage-job). The asker is told, with the line, and may
 answer back: the move `answer back` takes a note and returns the
-request to `new`, where its owner reads it. The agent is not sent it
-again. `REQ#declines` counts a kind's declined items by the line each
+request to `new`. Whoever declined it hears the answer, with the
+asker's words: the person, or the person their agent acts for, and the
+request's owner when it has one. The agent is not sent it again. `REQ#declines` counts a kind's declined items by the line each
 quotes, the most hit first. A line that is hit often may be a line to
 change.
 

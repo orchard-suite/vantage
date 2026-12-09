@@ -55,6 +55,8 @@ export interface NoticeInput {
   readonly steps?: SomeLevels;
   /** The line the item's alignment says it goes against, while that alignment stands (VAN-3149). */
   readonly line?: CitedLine;
+  /** For a request its asker answered back: the person who made the move that parked it, or the person their agent acted for. */
+  readonly decider?: string;
 }
 
 /** The longest text a notice carries, so a card shows it whole. */
@@ -159,11 +161,17 @@ export function waitsOn(def: KindDef, item: ItemState, caller: { readonly userId
  * alignment quotes one, and the move that answers back where the kind
  * gives its asker one.
  */
-function decided({ def, before, after, data, actor, line }: NoticeInput): Notice[] {
-  if (data.type !== 'moved' || rootOf(def) !== 'request' || !after.askerId || before?.class === after.class || (after.class !== 'done' && after.class !== 'parked')) return [];
+function decided({ def, before, after, data, actor, line, teams, decider }: NoticeInput): Notice[] {
+  if (data.type !== 'moved' || rootOf(def) !== 'request' || !after.askerId || before?.class === after.class) return [];
+  // An answer back reaches whoever parked the request and its owner, with the asker's words (VAN-3149).
+  if (before?.class === 'parked') {
+    const to = [...new Set([...(decider ? [decider] : []), ...ownerPeople(after.owner, teams)])].filter((u) => u !== actor.userId);
+    return to.length ? [{ kind: 'waiting', to, title: `${after.key} was answered back: ${clip(after.title, 120)}`, text: clip(`${actor.label} answered the ${stateOf(def, data.from)?.text.toLowerCase() ?? data.from} with what it missed.${data.note ? ` ${data.note}` : ''}`) }] : [];
+  }
+  if (after.class !== 'done' && after.class !== 'parked') return [];
   const into = stateOf(def, data.to)?.text ?? data.to;
   const back = def.moves.find((m) => m.from === data.to && m.who?.includes('asker'));
-  const cited = after.class === 'parked' && line ? ` It goes against a line of ${line.ref}: "${line.quote}".` : '';
+  const cited = after.class === 'parked' && line ? ` It goes against a line of ${line.ref}: "${line.quote}"${/[.!?]$/.test(line.quote) ? '' : '.'}` : '';
   const more = back ? ` You can ${back.label ?? 'move it back'} with what it missed, and its owner reads that.` : '';
   return [{ kind: 'request', to: [after.askerId], title: `${after.key} is ${into.toLowerCase()}: ${clip(after.title, 120)}`, text: clip(`${actor.label} moved your request to ${into}.${cited}${data.note ? ` ${data.note}` : ''}${more}`) }];
 }
@@ -245,7 +253,9 @@ function eventNotices(input: NoticeInput): Notice[] {
         if (after.class !== 'not-started' || before?.class === 'done') out.push({ kind: 'proof', to: [...ownerPeople(after.owner, teams), ...after.holders, ...after.watchers].filter((u) => !told.has(u)), title: reopened ? `${k} reopened: ${title}` : after.class === 'done' ? `${k} shipped: ${title}` : `${k} moved to ${into}: ${title}`, text: clip(`${reopened ? 'Some of its work is open again, so Vantage' : 'Vantage'} moved it from ${stateOf(def, data.from)?.text ?? data.from} to ${into}${proofOf ? `. Based on: ${proofOf[1]}` : ''}.`) });
         out.push(...waits);
       } else out.push(...waiting('moved it to', data.note));
-      out.push(...decided(input));
+      // One notice to a person: whoever a waiting move already told hears no second one.
+      const heard = new Set(out.filter((n) => n.kind === 'waiting').flatMap((n) => n.to));
+      out.push(...decided(input).flatMap((n) => (n.kind === 'waiting' ? (n.to.some((u) => !heard.has(u)) ? [{ ...n, to: n.to.filter((u) => !heard.has(u)) }] : []) : [n])));
       if (data.note && !actor.hub) mention(data.note);
       break;
     }
