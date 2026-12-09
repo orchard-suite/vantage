@@ -4,7 +4,9 @@
  * second time: the item events the run wrote (notes, measures, files,
  * items it filed), the pages it made, its moves and ticks, and its
  * report. The Desk's Delivered part, the Timeline's line for the run,
- * and the notice that tells its person all read it here. A workspace
+ * and the notice that tells its person all read it here. The page a run
+ * gave an item as its showcase is no delivery (VAN-3143): it is read from
+ * the showcases list and taken away on its item. A workspace
  * job's delivery is its workspace's admins' (VAN-5040 point 8): each of
  * them reads it, is told of it, and may undo it. A run that made nothing
  * delivers nothing.
@@ -65,11 +67,15 @@ async function itemThings(db: Db, orgId: string, runs: readonly string[]): Promi
     `select e.run, e.data, i.key, i.title, w.slug from ${keyed('$1', runKeys('$2'), true)} k ${eventOf('k', 'e')}
        join items i on i.id = e.item_id join workspaces w on w.id = i.workspace_id and w.disabled_at is null
       where e.type = any($3::text[]) and not exists (select 1 from undone_events u where u.event_id = e.id) order by e.position`,
-    [orgId, runs, Object.keys(SHOWN)],
+    [orgId, runs, [...Object.keys(SHOWN), 'showcased']],
   );
+  // The file a run named as an item's showcase, which its attaching does not deliver.
+  const page = (run: string, key: string, fileId: string): string => `${run} ${key} ${fileId}`;
+  const pages = new Set(rows.flatMap((r) => (r.data.type === 'showcased' && r.data.verdict === 'made' ? [page(r.run, r.key, r.data.fileId)] : [])));
   const seen = new Set<string>();
   for (const r of rows) {
-    const kind = SHOWN[r.data.type]!;
+    const kind = SHOWN[r.data.type];
+    if (!kind || (r.data.type === 'attached' && pages.has(page(r.run, r.key, r.data.fileId)))) continue;
     const name = r.data.type === 'attached' ? r.data.name : r.data.type === 'moved' ? `${r.key} (${r.title}) to ${r.data.to}` : `${r.key} (${r.title})`;
     const id = `${r.run} ${kind} ${r.key} ${name}`;
     if (seen.has(id)) continue;

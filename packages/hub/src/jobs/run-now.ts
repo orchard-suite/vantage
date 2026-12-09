@@ -10,7 +10,9 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { isWorkspaceOwner, type WorkspaceRow } from '../authz.ts';
 import { badRequest, forbidden, HttpError } from '../http.ts';
+import { findItem } from '../tracking/access.ts';
 import { fireInstall, type Fired } from './fire.ts';
+import type { Install } from './install.ts';
 import { userByAddress } from './install-write.ts';
 import { visibleInstall } from './view.ts';
 
@@ -19,6 +21,16 @@ export interface RunNow {
   readonly person?: string | undefined;
   /** What to do this once, in the asker's words; the job reads it as data. */
   readonly ask?: string | undefined;
+  /** For a job that finished work starts: the one done item in its workspace this run is for, by key. */
+  readonly item?: string | undefined;
+}
+
+/** The item a run by hand is for, by its key: only a job that finished work starts takes one, and only a done item in its own workspace. */
+async function itemFor(ctx: AppContext, p: Principal, i: Install, ref: string): Promise<string> {
+  if (i.trigger.on !== 'showcase') throw badRequest(`${i.template} is not started by finished work, so a run by hand takes no item; say what you want in ask`);
+  const { item } = await findItem(ctx, p, ref);
+  if (item.workspaceId !== i.workspaceId || item.class !== 'done') throw badRequest(`${item.key} is not finished work in this job's workspace; its run is for a done item there`);
+  return item.key;
 }
 
 export async function runNow(ctx: AppContext, p: Principal, id: string, input: RunNow): Promise<Fired> {
@@ -36,7 +48,8 @@ export async function runNow(ctx: AppContext, p: Principal, id: string, input: R
     if (!isWorkspaceOwner(p, ws)) throw forbidden(`only ${ws.slug}'s owner or an org admin runs its workspace jobs`);
   }
   const ask = input.ask?.trim();
-  const fired = await fireInstall(ctx, i, person, { hand: p.userId, ...(ask ? { ask } : {}) });
+  const item = input.item ? await itemFor(ctx, p, i, input.item) : undefined;
+  const fired = await fireInstall(ctx, i, person, { hand: p.userId, ...(ask ? { ask } : {}), ...(item ? { item } : {}) });
   if (fired.skipped) throw new HttpError(409, `${i.template} did not run: ${fired.skipped}`);
   return fired;
 }

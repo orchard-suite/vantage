@@ -50,6 +50,8 @@ export type Cause = { readonly journal: string } | { readonly night: string; rea
 export interface Hand {
   readonly hand: string;
   readonly ask?: string;
+  /** For a job that finished work starts: the one item this run is for, by key. */
+  readonly item?: string;
 }
 
 /** What one check did: fired a run, held it back and why, or found nothing to do. */
@@ -362,7 +364,7 @@ export async function fireInstall(ctx: AppContext, i: Install, person: string | 
   const values = person ? i.people.find((x) => x.user === person)?.values : i.values;
   // A personal run by hand carries its person's day today, as a night's run carries its night's.
   const today = person && 'hand' in cause ? clockIn(await zoneOf(ctx.db, person), now).day : undefined;
-  const trigger = 'hand' in cause ? { on: 'hand', ...(today ? { day: today } : {}), ...(cause.ask ? { ask: cause.ask } : {}) } : 'night' in cause ? { on: 'nightly', at: i.trigger.on === 'nightly' ? i.trigger.at : '', day: cause.night, minute: cause.minute } : 'stale' in cause ? { on: 'stale', ...cause.stale, read: staleRead(cause.stale.change) } : 'released' in cause ? { on: 'released', items: cause.released.items, read: RELEASED_READ } : 'showcase' in cause ? { on: 'showcase', ...cause.showcase } : 'journal' in cause ? { on: 'journal', day: cause.journal } : 'schedule' in cause && i.trigger.on === 'times' ? { on: 'times', minute: cause.schedule } : 'schedule' in cause ? { on: 'schedule', cron: i.trigger.on === 'schedule' ? i.trigger.cron : '', minute: cause.schedule } : { on: 'item', items: cause.items, first: cause.first };
+  const trigger = 'hand' in cause ? { on: 'hand', ...(today ? { day: today } : {}), ...(cause.item ? { item: cause.item } : {}), ...(cause.ask ? { ask: cause.ask } : {}) } : 'night' in cause ? { on: 'nightly', at: i.trigger.on === 'nightly' ? i.trigger.at : '', day: cause.night, minute: cause.minute } : 'stale' in cause ? { on: 'stale', ...cause.stale, read: staleRead(cause.stale.change) } : 'released' in cause ? { on: 'released', items: cause.released.items, read: RELEASED_READ } : 'showcase' in cause ? { on: 'showcase', ...cause.showcase } : 'journal' in cause ? { on: 'journal', day: cause.journal } : 'schedule' in cause && i.trigger.on === 'times' ? { on: 'times', minute: cause.schedule } : 'schedule' in cause ? { on: 'schedule', cron: i.trigger.on === 'schedule' ? i.trigger.cron : '', minute: cause.schedule } : { on: 'item', items: cause.items, first: cause.first };
   const subject = `${INSTALLS}/${i.id}`;
   const event = envelope({
     id: fireId,

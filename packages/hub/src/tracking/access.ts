@@ -4,7 +4,8 @@
  * in that person's personal workspace, and nothing else there, read only
  * (VAN-3108). An automation token sees only inside the
  * workspaces its scope covers, so an item that names its maker elsewhere is
- * out of its reach (VAN-2014). Every read path goes through here: one item
+ * out of its reach (VAN-2014). One token reads past that: a showcase job's
+ * run reads the direct pieces of the item it is for (VAN-3143). Every read path goes through here: one item
  * by its key, and the condition a list puts in its own query, so a page of
  * twenty rows is twenty the caller may see.
  */
@@ -27,6 +28,8 @@ import { worksBy, type Caller, type Members } from './gate.ts';
 import { boundAgent, covering, type Standing } from './standing.ts';
 import { spaceSteps } from './steps.ts';
 import { inService } from '../in-service.ts';
+import { holds, levelOf } from '../scopes/level.ts';
+import { PIECES } from './showcase-rules.ts';
 
 /** `VAN-12`, the hub's key. */
 export const ITEM_KEY = /^([A-Z][A-Z0-9]{1,11})-(\d{1,9})$/;
@@ -44,6 +47,8 @@ export interface Reach {
   readonly within?: readonly string[];
   /** The caller manages someone (VAN-3108): they read the goals in each direct report's personal workspace. */
   readonly manages?: true;
+  /** For a showcase job's run (VAN-3143): the direct pieces of the one item it is for that live outside its workspace, which it reads and never changes. */
+  readonly pieces?: readonly string[];
   /**
    * For an org admin or org reader: the reach of a person without it, which a read that blends
    * many workspaces uses (VAN-3132). Estate reach opens a place the read names, and never fills
@@ -71,6 +76,32 @@ function covered(scope: TokenScope, open: readonly string[]): readonly string[] 
   return scope.workspaceIds ?? (scope.workspaceId ? [scope.workspaceId] : []);
 }
 
+/**
+ * The pieces a showcase job's run reads outside its install's workspace
+ * (VAN-3143): the direct pieces of the one item the run is for, each in a
+ * workspace in service at that item's workspace's level or lower. The run
+ * names its item in its fire, whether the hub started it or a person did
+ * by hand, and the item lives in the one workspace the run's token covers.
+ */
+async function showcasePieces(ctx: AppContext, p: Principal, within: readonly string[]): Promise<string[]> {
+  if (!p.run || !installsReach(p)) return [];
+  const fire = await maybe<{ item: string | null; workspace_id: string; level: string | null }>(
+    ctx.db,
+    `select coalesce(f.cause -> 'showcase' ->> 'item', f.cause ->> 'item') as item, j.workspace_id, w.level
+       from job_fires f join job_installs j on j.id = f.install_id and j.removed_at is null and j.trigger ->> 'on' = 'showcase' join workspaces w on w.id = j.workspace_id
+      where f.org_id = $1 and f.run = $2 and j.workspace_id = any($3::text[])`,
+    [p.orgId, p.run, [...within]],
+  );
+  const id = fire?.item ? await itemIdOf(ctx, p.orgId, fire.item) : undefined;
+  if (!fire || !id) return [];
+  const rows = await ctx.db.query<{ id: string; level: string | null }>(
+    `select distinct c.id, w.level from items fi join ${PIECES} ip on ip.item_id = fi.id join items c on c.id = ip.piece_id join workspaces w on w.id = c.workspace_id
+      where fi.id = $1 and fi.workspace_id = $2 and c.workspace_id <> $2 and ${inService('c.workspace_id')}`,
+    [id, fire.workspace_id],
+  );
+  return rows.filter((r) => holds(levelOf(fire.level), levelOf(r.level))).map((r) => r.id);
+}
+
 export async function reachOf(ctx: AppContext, p: Principal): Promise<Reach> {
   if (p.module) {
     const app = await appOf(ctx.db, p.orgId, p.module.clientId);
@@ -82,7 +113,8 @@ export async function reachOf(ctx: AppContext, p: Principal): Promise<Reach> {
   const roles = new Map(ws.map((w) => [w.id, w.role]));
   const within = p.token?.kind === 'automation' ? covered(p.token.scope, [...roles.keys()]) : undefined;
   const manages = !within && (await managesAnyone(ctx, p));
-  const base = { userId: p.userId, teamIds: p.teamIds, ...(within ? { within } : {}), ...(manages ? { manages: true as const } : {}) };
+  const pieces = within ? await showcasePieces(ctx, p, within) : [];
+  const base = { userId: p.userId, teamIds: p.teamIds, ...(within ? { within } : {}), ...(manages ? { manages: true as const } : {}), ...(pieces.length ? { pieces } : {}) };
   // A token's scope already bounds what it reads; a person reading the estate keeps their own reach beside it.
   const own = readsEstate(p) && !within ? { ...base, roles: new Map((await ownWorkspaces(ctx.db, p)).map((w) => [w.id, w.role])) } : undefined;
   return { ...base, roles, ...(own ? { own } : {}) };
@@ -99,7 +131,9 @@ export function visibleWhere(r: Reach, next: number): { sql: string; params: unk
   const named = `(exists (select 1 from item_named n where n.item_id = i.id and ((n.subject_kind = 'user' and n.subject_id = $${next + 1}) or (n.subject_kind = 'team' and n.subject_id = any($${next + 2}::text[])))) and ${inService('i.workspace_id')})`;
   const params: unknown[] = [[...r.roles.keys()], r.userId, [...r.teamIds]];
   if (!r.within) return { sql: `(i.workspace_id = any($${next}::text[]) or ${named}${r.manages ? ` or ${managedSql(`$${next + 1}`)}` : ''})`, params };
-  return { sql: `(i.workspace_id = any($${next}::text[]) or (i.workspace_id = any($${next + 3}::text[]) and ${named}))`, params: [...params, [...r.within]] };
+  const scoped = `i.workspace_id = any($${next}::text[]) or (i.workspace_id = any($${next + 3}::text[]) and ${named})`;
+  if (!r.pieces?.length) return { sql: `(${scoped})`, params: [...params, [...r.within]] };
+  return { sql: `(${scoped} or i.id = any($${next + 4}::text[]))`, params: [...params, [...r.within], [...r.pieces]] };
 }
 
 /** For an automation token, the condition that keeps a list of items (aliased `i`) inside the workspaces its scope covers; for anyone else, none. */
@@ -143,7 +177,9 @@ export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: R
   const managed = !app && !role && !named && (await isManaged(ctx, item, reach));
   // A bundle the reader reads may share it through a query, read only (VAN-3049).
   const bundled = !app && !role && !named && !managed && !reach.within && (await bundledItem(ctx, p, item));
-  if (!app && !role && !named && !managed && !bundled) throw missing(ref);
+  // A showcase job's run reads the pieces of the item it is for, read only (VAN-3143).
+  const pieced = !app && !role && !named && !managed && !bundled && reach.pieces?.includes(item.id) === true;
+  if (!app && !role && !named && !managed && !bundled && !pieced) throw missing(ref);
   if (item.discarded && !discarded) throw new HttpError(410, await discardedLine(ctx.db, item.key, item.discarded));
   const kind = await kindById(ctx.db, item.kindId);
   if (!kind) throw missing(ref);
@@ -161,7 +197,7 @@ export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: R
   const jobs = ws?.jobs ?? [];
   const steps = spaceSteps(ws?.steps);
   const locked = ws && workspaceLock(ws) !== undefined && p.mirror?.workspaceId !== ws.id ? await lockedItemText(ctx.db, ws, item) : undefined;
-  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, ...(readsEstate(p) ? { estate: true as const } : {}), role: role ?? (managed || bundled ? 'viewer' : undefined), agent: isAgent(p), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfOff ? { selfApproveOff: true as const } : {}), ...(p.background ? { background: true as const } : {}), ...(standing ? { standing } : {}), ...(forOwner ? { forOwner } : {}), ...(installsReach(p) ? { job: true as const } : {}), ...(jobs.length ? { jobs } : {}), ...(steps ? { steps } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}), ...(managed ? { managed: true as const } : {}), ...(bundled ? { bundled: true as const } : {}) };
+  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, ...(readsEstate(p) ? { estate: true as const } : {}), role: role ?? (managed || bundled || pieced ? 'viewer' : undefined), agent: isAgent(p), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfOff ? { selfApproveOff: true as const } : {}), ...(p.background ? { background: true as const } : {}), ...(standing ? { standing } : {}), ...(forOwner ? { forOwner } : {}), ...(installsReach(p) ? { job: true as const } : {}), ...(jobs.length ? { jobs } : {}), ...(steps ? { steps } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}), ...(managed ? { managed: true as const } : {}), ...(bundled ? { bundled: true as const } : {}) };
 }
 
 /** Whether a delegation that gives the agent the item was granted by its owner: the person, or one in the owning team. */

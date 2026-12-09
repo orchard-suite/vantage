@@ -23,7 +23,7 @@ import { addressesOf, metered, meterJson, readBack, visibleInstall, visibleInsta
 
 const ChangeBody = SettingsSchema.extend({ people: z.array(z.string().min(3)).max(500).optional() }).strict();
 const SwitchBody = z.object({ on: z.boolean(), person: z.string().min(3).optional() }).strict();
-const RunBody = z.object({ person: z.string().min(3).optional(), ask: z.string().min(1).max(1000).optional() }).strict();
+const RunBody = z.object({ person: z.string().min(3).optional(), ask: z.string().min(1).max(1000).optional(), item: z.string().min(3).max(40).optional() }).strict();
 const HoldBody = z.object({ stopped: z.boolean() }).strict();
 const ValuesBody = z.object({ values: z.record(z.string(), z.array(z.string().min(1).max(60)).max(20)), person: z.string().min(3).optional() }).strict();
 
@@ -83,7 +83,7 @@ export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json((await viewsOf(ctx, [await switchInstall(ctx, principal(c), c.req.param('id'), input.on, input.person)]))[0]);
   });
 
-  reg.add({ method: 'post', path: '/installs/{id}/run', summary: "Run a job once, now, by hand: a personal job's person for themselves, or an admin for a person it serves (person); a workspace job's owner or an admin. The job must be on, and a budget still holds it back (held). With ask, the run is told what to do this once", tag: 'jobs', body: { person: 'address (admin, personal)', ask: 'what to do this once, up to 1000 characters' } });
+  reg.add({ method: 'post', path: '/installs/{id}/run', summary: "Run a job once, now, by hand: a personal job's person for themselves, or an admin for a person it serves (person); a workspace job's owner or an admin. The job must be on, and a budget still holds it back (held). With ask, the run is told what to do this once. With item, a job that finished work starts runs for that one done item in its workspace, and reads its pieces as a run the hub starts does", tag: 'jobs', body: { person: 'address (admin, personal)', ask: 'what to do this once, up to 1000 characters', item: "a done item's key (a job that finished work starts)" } });
   app.post('/installs/:id/run', async (c) => c.json(await runNow(ctx, principal(c), c.req.param('id'), await body(c, RunBody)), 202));
 
   reg.add({ method: 'post', path: '/jobs/runs/{run}/report', summary: "Hand in a fenced job's run report (VAN-2026): its runtime keeps none of the run's words, and the hub keeps them as the run's page in its person's restricted area, in a folder named for the job, linked from the Desk. Called as the run's person with the run's headers, for a run this hub fired from a fenced install; a run keeps one report, and a second hand-in answers the first", tag: 'jobs', body: { summary: 'what the run did', left: 'lines: what it left undone', review: 'lines: what its person should look at', files: '[{name, text}]: text files the run left, each kept as a page beside the report' }, responses: { '200': 'kept; the answer names the report page and the file pages', '403': 'not this run, not its install, or not its person', '409': 'its person has no restricted area' } });

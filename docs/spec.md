@@ -992,7 +992,10 @@ export interface IndexTarget {
   notes and pages stay). The Timeline shows the run as one line that
   opens its delivery and leaves out the run's own events and acts. The
   run's one notice opens it, and the hub tells the person's open pages at
-  once. A run that made nothing is not listed and tells nobody. A
+  once. A run that made nothing is not listed and tells nobody. The
+  page a run gave an item as its showcase is no delivery (VAN-3143): it
+  is read in the showcases list and removed on its item, so a run that
+  made only that is not listed and tells nobody, unless it failed. A
   workspace job's run (no person) is its workspace's admins' (VAN-5040
   point 8): its owner and the org admins each read it in Delivered with
   the workspace's name, each get its notice, and any of them may undo
@@ -2830,7 +2833,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   time, the item longest at rest first; the next fires when that run
   gives its verdict, ends, or has had an hour. A fire a budget held is
   no try; a run that ends with no verdict is fired once more and never
-  a third time. A picture on
+  a third time. A run by hand may name the one done item it is for
+  (`item`), kept in its fire like a trigger's. The run's token reaches
+  its install's workspace, and one thing past it: the direct pieces of
+  the item its fire names, each in a workspace in service at the item's
+  workspace's level or lower, read only (`Reach.pieces`); no other item
+  there, and under no other run. A picture on
   an item may say what it shows (`shot`: the screen, before or after,
   and the data), kept on the file and listed in `#files`. Every
   showcase the reader may open is one list, read from the items and

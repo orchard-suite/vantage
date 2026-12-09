@@ -100,7 +100,8 @@ async function toldOf(db: Db, orgId: string, r: OpenRun): Promise<string[]> {
  * Stores the run's one `job` notice for each person the job serves, in the
  * hub and never by email (VAN-5040): a run that made something opens its
  * delivery on the Desk, a run that failed says so, and a run that finished
- * with nothing made tells nobody. A job with nobody to tell tells nobody.
+ * with nothing made tells nobody. A showcase is no delivery (VAN-3143), so
+ * a run that made only that tells nobody. A job with nobody to tell tells nobody.
  * An open hub hears it at once.
  */
 async function tell(ctx: AppContext, orgId: string, r: OpenRun, end: 'done' | 'failed'): Promise<void> {
