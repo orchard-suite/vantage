@@ -18,6 +18,8 @@ import { keepAct, MAX_WAITING } from './acts.ts';
 import type { Door, Held } from './session.ts';
 import { sproutServer, SPROUT_SERVER } from './tool-asks.ts';
 import { conversationSkills } from './skills/session.ts';
+import { sproutSettings } from './settings.ts';
+import { webDoor, webRoute } from './web.ts';
 
 /** The server Claude Code knows the hub's own tools by. */
 export const HUB_SERVER = 'vantage';
@@ -59,6 +61,8 @@ export async function conversationTools(ctx: AppContext, p: Principal, conversat
     servers: { [HUB_SERVER]: hub.server, ...(gate ? { [GATE_SERVER]: gate } : {}), [SPROUT_SERVER]: sproutServer(p.admin) },
     outside: outsideNote(live),
     skills: await conversationSkills(ctx, p, conversationId),
+    // The web only where the estate turned it on and the model's route has Claude's web tools.
+    web: webRoute(ctx.config) ? undefined : webDoor((await sproutSettings(ctx.db, p.orgId)).web),
     close: async () => {
       await hub.close();
       await gate?.close().catch(() => undefined);

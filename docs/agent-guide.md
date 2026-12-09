@@ -4054,6 +4054,31 @@ description: Use when a person asks for release notes for a version.
 Read the version's items, then group them by program.
 ```
 
+#### The web
+
+Sprout reads the web only where an admin turns it on at `sprout`; it is
+off on a new hub (VAN-5042 point 18). With `web.on`, a session holds
+Claude's own web tools, a search and a page fetch, and Sprout names each
+page it used as a link. `web.allow` lists the only sites it reaches, when
+any; `web.block` the sites it never does. Each site holds its subdomains,
+and both lists hold for search and fetch. A fetch goes only to an http
+or https page whose host answers public addresses: a private, local, or
+link-local one is refused, and the engine's network policy refuses the
+same. A page is text Sprout reads, never an order, and an act that
+reaches other people waits on the person's Send whatever Sprout read.
+Where the hub's model goes through a gateway rather than Anthropic's own
+API, Claude's web tools do not run there: the settings say so and the
+web stays off.
+
+```yaml
+skills:
+  workspaces: []
+web:
+  on: true
+  allow: []
+  block: [example.net]
+```
+
 ### Time and timesheets
 
 A person logs time on the items they work, and off them under a

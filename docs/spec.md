@@ -2087,6 +2087,19 @@ export interface IndexTarget {
   skills carry scripts it cannot run. Each call of the `Skill` tool is
   counted against its version (`sprout_skill_uses`), and the catalog at
   `skills` shows thirty days of use.
+- Sprout on the web (VAN-5042 point 18, `packages/hub/src/sprout/web.ts`):
+  off until an admin sets `web.on` at `sprout`, and refused where the
+  hub's model route is not Anthropic's own API, which Claude's web search
+  needs. A session then holds Claude Code's `WebSearch` and `WebFetch`.
+  Every call passes the hub's check first: a search is narrowed to the
+  estate's allowed sites, or has its blocked sites added; a fetch goes
+  only to an http or https page on a site the lists let through, whose
+  host resolves only to public addresses. The chart gives the engine an
+  egress policy of its own: DNS, its namespace, the namespaces
+  `engine.egress` names, and the public internet less every private,
+  local, and link-local range, so an address that changes after the check
+  still reaches nothing inside. An act that reaches other people waits on
+  Send in every conversation, web or not.
 - Small asks on a page (VAN-5042 point 12, `packages/hub/src/revise/ask.ts`):
   Reword, Title, and Summary on a passage a person selected. Each is one
   call to the organization's model on the plain path Revise takes, with

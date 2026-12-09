@@ -13,9 +13,9 @@ spec:
     matchLabels:
       app.kubernetes.io/name: vantage
       app.kubernetes.io/instance: {{ .Release.Name }}
-    # The slide renderer has a policy of its own, below.
+    # The slide renderer and Sprout's engine have policies of their own.
     matchExpressions:
-      - { key: app.kubernetes.io/component, operator: NotIn, values: [renderer] }
+      - { key: app.kubernetes.io/component, operator: NotIn, values: [renderer, engine] }
   policyTypes: [Ingress, Egress]
   ingress:
     - from:

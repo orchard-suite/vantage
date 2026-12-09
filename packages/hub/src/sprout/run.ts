@@ -61,7 +61,7 @@ export interface RunDeps {
 export class ConversationRun {
   private session: Session | undefined;
   private inbox: Inbox | undefined;
-  private tools: { close(): Promise<void> } | undefined;
+  private tools: Door | undefined;
   private reader: TurnReader | undefined;
   /** The running turn's limits, and what it has taken of them. */
   private meter: TurnMeter | undefined;
@@ -331,10 +331,8 @@ export class ConversationRun {
         from: this.from,
         mode: this.mode,
         effort: this.effort ?? undefined,
-        tools: door.servers,
-        outside: door.outside,
+        door,
         person: this.deps.person,
-        skills: door.skills ?? [],
         canUseTool: this.canUseTool,
       });
     } catch (err) {
@@ -516,7 +514,7 @@ export class ConversationRun {
     if (this.meter?.reached) return { behavior: 'deny', message: this.meter.refuse() };
     const ask = (body: Ask): Promise<Answer | undefined> => this.ask(toolUseID, body, signal);
     const planTaken = async (): Promise<void> => void (await this.write([{ kind: 'mode', mode: (this.mode = 'default') }]));
-    return (await answerTool(name, input, { db: this.deps.ctx.db, orgId: this.row.org_id, ask, planTaken })) ?? { behavior: 'allow', updatedInput: input };
+    return (await this.tools?.web?.check(name, input)) ?? (await answerTool(name, input, { db: this.deps.ctx.db, orgId: this.row.org_id, ask, planTaken })) ?? { behavior: 'allow', updatedInput: input };
   };
 
   /** A call was kept for the person's Send: its card goes into the conversation where the turn stands. */

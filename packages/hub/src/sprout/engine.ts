@@ -34,6 +34,7 @@ import { sproutInstructions, withPlace, zoneOf } from './instructions.ts';
 import { sessionLayers } from './layers-text.ts';
 import { COMPACT, compactQuiet } from './quiet.ts';
 import { chiefOfStaff } from './skills/chief.ts';
+import { WEB_TOOLS } from './web.ts';
 import { skillsNote, writePlugins } from './skills/session.ts';
 import { sproutPrincipal } from './principal.ts';
 import { ConversationRun } from './run.ts';
@@ -342,7 +343,7 @@ export function claudeSession(ctx: AppContext): StartSession {
     const cwd = join(tmpdir(), 'sprout-work');
     await Promise.all([mkdir(home, { recursive: true }), mkdir(cwd, { recursive: true })]);
     // Each session writes its skills afresh, in its own home, which goes when it closes.
-    const plugins = await writePlugins(join(home, 'plugins'), o.skills);
+    const plugins = await writePlugins(join(home, 'plugins'), o.door.skills ?? []);
     const q = query({
       prompt: input,
       options: {
@@ -350,15 +351,15 @@ export function claudeSession(ctx: AppContext): StartSession {
         ...(o.effort ? { effort: o.effort } : {}),
         ...(o.resume ? { resume: o.resume } : {}),
         ...(o.resume && o.from?.point ? { resumeSessionAt: o.from.point, ...(o.from.fork ? { forkSession: true } : {}) } : {}),
-        tools: [...SPROUT_TOOLS],
-        mcpServers: Object.fromEntries(Object.entries(o.tools).map(([name, instance]) => [name, { type: 'sdk' as const, name, instance }])),
+        tools: [...SPROUT_TOOLS, ...(o.door.web ? WEB_TOOLS : [])],
+        mcpServers: Object.fromEntries(Object.entries(o.door.servers).map(([name, instance]) => [name, { type: 'sdk' as const, name, instance }])),
         strictMcpConfig: true,
         settingSources: [],
         // The ceiling a conversation is compacted at, whatever window the model has (VAN-5042 point 8).
         // Skills and commands only: a plugin's tool servers are never read, a skill's inline shell never runs, and Claude Code's own coding skills stay out.
         plugins,
         settings: { autoCompactWindow: COMPACT_AT, disableSkillShellExecution: true, disableBundledSkills: true },
-        systemPrompt: [sproutInstructions(o.person, o.outside), skillsNote(o.skills)].filter(Boolean).join('\n\n'),
+        systemPrompt: [sproutInstructions(o.person, o.door.outside), skillsNote(o.door.skills ?? []), o.door.web?.note].filter(Boolean).join('\n\n'),
         cwd,
         env: processEnv(home, credentialEnv(ctx.config, key), process.env, ctx.config.SPROUT_CACHE),
         sessionStore: store,

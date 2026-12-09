@@ -14,6 +14,13 @@
     "Agent",
     "Skill"
   ],
+  "web": {
+    "tools": [
+      "WebSearch",
+      "WebFetch"
+    ],
+    "note": "1b15d88c0a8b0a15"
+  },
   "front": {
     "vantage_find": "9a9f52a213a73cb9",
     "vantage_outline": "154a4d778d8a940b",

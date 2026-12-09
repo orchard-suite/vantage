@@ -19,6 +19,7 @@ import { orgSetting, setOrgSetting } from '../org-settings.ts';
 import type { ChangeResult } from '../text/change.ts';
 import { reservedName } from './skills/names.ts';
 import { liveSkills } from './skills/store.ts';
+import { webRoute } from './web.ts';
 
 /** The address of the settings. */
 export const SPROUT = 'sprout';
@@ -27,6 +28,9 @@ const SYNC_KEY = 'sprout.marketplace';
 
 /** A skill by the name Sprout calls it: its plugin, a colon, and its own name. */
 export const SKILL_NAME = /^[a-z0-9][a-z0-9-]{0,63}:[a-z0-9][a-z0-9-]{0,63}$/;
+
+/** A site in the web lists: a host name, which holds its subdomains too. */
+const SITE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
 const MarketplaceSchema = z.intersection(
   ForgeAccessSchema,
@@ -46,8 +50,17 @@ export const SproutSettingsSchema = z
       })
       .strict()
       .default({ workspaces: [] }),
+    web: z
+      .object({
+        on: z.boolean().default(false).describe("Sprout searches and reads the web with Claude's own web tools; off by default"),
+        allow: z.array(z.string().regex(SITE, 'a site by its host, such as example.com')).max(500).default([]).describe('When any, the only sites Sprout searches and reads, each with its subdomains'),
+        block: z.array(z.string().regex(SITE, 'a site by its host, such as example.com')).max(500).default([]).describe('Sites Sprout never searches or reads, each with its subdomains'),
+      })
+      .strict()
+      .default({ on: false, allow: [], block: [] }),
   })
   .strict();
+export type WebSettings = z.output<typeof SproutSettingsSchema>['web'];
 export type SproutSettings = z.output<typeof SproutSettingsSchema>;
 export type Marketplace = NonNullable<SproutSettings['skills']['marketplace']>;
 
@@ -66,6 +79,7 @@ export interface MarketplaceSync {
 /** The settings as stored: workspaces by id, so a rename keeps them. */
 interface Stored {
   readonly skills?: { readonly marketplace?: Marketplace; readonly workspaces?: readonly string[]; readonly chief?: string };
+  readonly web?: WebSettings;
 }
 
 export interface SproutConfig {
@@ -73,12 +87,13 @@ export interface SproutConfig {
   /** Workspace ids whose owners write skills. */
   readonly workspaces: ReadonlySet<string>;
   readonly chief?: string;
+  readonly web: WebSettings;
 }
 
 export async function sproutSettings(db: Db, orgId: string): Promise<SproutConfig> {
   const s = ((await orgSetting(db, orgId, KEY)) ?? {}) as Stored;
   const m = s.skills?.marketplace;
-  return { ...(m ? { marketplace: m } : {}), workspaces: new Set(s.skills?.workspaces ?? []), ...(s.skills?.chief ? { chief: s.skills.chief } : {}) };
+  return { ...(m ? { marketplace: m } : {}), workspaces: new Set(s.skills?.workspaces ?? []), ...(s.skills?.chief ? { chief: s.skills.chief } : {}), web: s.web ?? { on: false, allow: [], block: [] } };
 }
 
 export const marketplaceSync = async (db: Db, orgId: string): Promise<MarketplaceSync | undefined> => (await orgSetting(db, orgId, SYNC_KEY)) as MarketplaceSync | undefined;
@@ -89,18 +104,19 @@ async function teamWorkspaces(db: Db, orgId: string): Promise<{ id: string; slug
   return db.query<{ id: string; slug: string }>("select id, slug from workspaces where org_id = $1 and kind = 'team' and disabled_at is null", [orgId]);
 }
 
-function header(sync: MarketplaceSync | undefined): string {
-  if (!sync) return '# The marketplace has not been read.\n';
+function header(sync: MarketplaceSync | undefined, noWeb: string | undefined): string {
+  const web = noWeb ? `# The web stays off: ${noWeb}.\n` : '';
+  if (!sync) return `${web}# The marketplace has not been read.\n`;
   const lines = [`# The marketplace was read ${sync.at.slice(0, 16).replace('T', ' ')} UTC${sync.tree ? ` at ${sync.tree.slice(0, 12)}` : ''}: ${sync.failed ? `it failed: ${sync.failed}` : `${sync.plugins ?? 0} plugins, ${sync.skills ?? 0} skills and commands loaded`}.`];
   for (const n of sync.notes ?? []) lines.push(`# ${n}`);
-  return `${lines.join('\n')}\n`;
+  return `${web}${lines.join('\n')}\n`;
 }
 
 export async function sproutSettingsThing(ctx: AppContext, p: Principal): Promise<{ address: string; version: string; text: string }> {
   const [s, teams, sync] = await Promise.all([sproutSettings(ctx.db, p.orgId), teamWorkspaces(ctx.db, p.orgId), marketplaceSync(ctx.db, p.orgId)]);
   const slugs = teams.filter((w) => s.workspaces.has(w.id)).map((w) => w.slug);
-  const body = { skills: { ...(s.marketplace ? { marketplace: s.marketplace } : {}), workspaces: slugs, ...(s.chief ? { chief: s.chief } : {}) } };
-  const text = `${header(p.admin ? sync : undefined)}${stringify(body, { lineWidth: 0 })}`;
+  const body = { skills: { ...(s.marketplace ? { marketplace: s.marketplace } : {}), workspaces: slugs, ...(s.chief ? { chief: s.chief } : {}) }, web: s.web };
+  const text = `${header(p.admin ? sync : undefined, p.admin ? webRoute(ctx.config) : undefined)}${stringify(body, { lineWidth: 0 })}`;
   return { address: SPROUT, version: (await sha256(text)).slice(0, 16), text };
 }
 
@@ -126,7 +142,9 @@ export async function writeSproutSettings(ctx: AppContext, p: Principal, text: s
   });
   const chief = parsed.data.skills.chief;
   if (chief && !(await liveSkills(ctx.db, p.orgId)).some((r) => r.kind === 'skill' && !r.refused && r.workspace_id === null && `${r.namespace}:${r.name}` === chief)) throw badRequest(`skills.chief: ${chief} is not a skill every conversation loads; name the estate's or a marketplace plugin's, from the catalog at skills`);
-  const next: Stored = { skills: { ...(parsed.data.skills.marketplace ? { marketplace: parsed.data.skills.marketplace } : {}), workspaces: [...new Set(ids)], ...(parsed.data.skills.chief ? { chief: parsed.data.skills.chief } : {}) } };
+  const noWeb = parsed.data.web.on ? webRoute(ctx.config) : undefined;
+  if (noWeb) throw badRequest(`web.on: the web stays off on this hub: ${noWeb}`);
+  const next: Stored = { web: parsed.data.web, skills: { ...(parsed.data.skills.marketplace ? { marketplace: parsed.data.skills.marketplace } : {}), workspaces: [...new Set(ids)], ...(parsed.data.skills.chief ? { chief: parsed.data.skills.chief } : {}) } };
   const before = ((await orgSetting(ctx.db, p.orgId, KEY)) ?? {}) as Stored;
   if (JSON.stringify(before) === JSON.stringify(next)) return { address: SPROUT, status: 'unchanged', version: '', message: `${SPROUT} already says that` };
   await setOrgSetting(ctx.db, p.orgId, KEY, next);

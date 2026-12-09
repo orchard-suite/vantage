@@ -16,6 +16,7 @@ import { hubTools, sproutDoor } from '../mcp/index.ts';
 import { waitsAlone } from '../live/hub-tools.ts';
 import { testApp } from '../testing.ts';
 import { SPROUT_TOOLS } from './engine.ts';
+import { webDoor, WEB_TOOLS } from './web.ts';
 import { CHIEF_OF_STAFF, NO_LAYERS, sproutInstructions } from './instructions.ts';
 import { sproutServer } from './tool-asks.ts';
 
@@ -44,6 +45,8 @@ async function surface(): Promise<Record<string, unknown>> {
       chief: hash(sproutInstructions({ ...person, chief: CHIEF_OF_STAFF })),
     },
     claudeCode: [...SPROUT_TOOLS],
+    // The web, where an estate turns it on (VAN-5042 point 18): its tools and what Sprout is told of them.
+    web: { tools: [...WEB_TOOLS], note: hash(webDoor({ on: true, allow: ['example.com'], block: ['example.net'] })?.note ?? '') },
     front: prints(await front.listTools()),
     hub: prints(await hub.listTools()),
     sprout: prints(await own.listTools()),

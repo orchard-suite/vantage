@@ -9,6 +9,7 @@ import type { ConversationMode, Effort, HeldAct } from './contract.ts';
 import type { Person } from './instructions.ts';
 import type { SessionStart } from './rewind.ts';
 import type { LoadedSkill } from './skills/session.ts';
+import type { WebDoor } from './web.ts';
 
 /** The part of Claude Code's query a run uses. */
 export interface Session extends AsyncIterable<SDKMessage> {
@@ -28,14 +29,10 @@ export interface SessionOptions {
   readonly from?: SessionStart | undefined;
   readonly mode: ConversationMode;
   readonly effort: Effort | undefined;
-  /** Each MCP server the session holds, by the name Claude Code knows it by. */
-  readonly tools: Readonly<Record<string, McpServer>>;
-  /** What Sprout is told of its outside tools, when it has any to speak of. */
-  readonly outside: string | undefined;
+  /** The tools the session holds, and what Sprout is told of them. */
+  readonly door: Omit<Door, 'close'>;
   /** Who the session works for, as its instructions say it. */
   readonly person: Person;
-  /** The skills the conversation began with, which it keeps until it ends. */
-  readonly skills: readonly LoadedSkill[];
   readonly canUseTool: CanUseTool;
 }
 
@@ -44,7 +41,10 @@ export interface Door {
   readonly servers: Readonly<Record<string, McpServer>>;
   /** The skills the conversation began with, which it keeps until it ends. */
   readonly skills?: readonly LoadedSkill[];
+  /** What Sprout is told of its outside tools, when it has any to speak of. */
   readonly outside?: string | undefined;
+  /** The web, when the estate turned it on: Claude's own web tools, behind the estate's guards. */
+  readonly web?: WebDoor | undefined;
   close(): Promise<void>;
 }
 
