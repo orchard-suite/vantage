@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.76.0](https://github.com/orchard-suite/vantage/compare/v5.75.0...v5.76.0) (2026-12-09)
+
+### Features
+
+* **vantage:** gate landings on sprout's own evals ([095c94c](https://github.com/orchard-suite/vantage/commit/095c94cfb588b7ea8f1fe7885ef071bcc531882c))
+
 ## [5.75.0](https://github.com/orchard-suite/vantage/compare/v5.74.0...v5.75.0) (2026-12-09)
 
 ### Features
