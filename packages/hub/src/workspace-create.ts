@@ -14,6 +14,7 @@ import { mayCreateTeamWorkspace, workspaceBySlug } from './authz.ts';
 import { audit } from './audit.ts';
 import { randomId } from './crypto.ts';
 import { badRequest, forbidden } from './http.ts';
+import { HUB_ROOTS } from './text/address.ts';
 
 export interface CreatedWorkspace {
   readonly id: string;
@@ -22,12 +23,11 @@ export interface CreatedWorkspace {
 }
 
 /** Slugs an address reads as the hub's own things, never as a workspace. */
-const RESERVED = new Set(['guide', 'schema', 'scopes', 'standard', 'conflicts', 'exceptions', 'time', 'timesheet', 'load']);
 
 export async function createTeamWorkspace(ctx: AppContext, p: Principal, who: string, input: { name: string; slug?: string | undefined }, opts: { lists?: boolean } = {}): Promise<CreatedWorkspace> {
   if (!(await mayCreateTeamWorkspace(ctx.db, ctx.config.TEAM_WORKSPACES, p))) throw forbidden('only admins and people an admin lets may make team workspaces here');
   const slug = input.slug ?? slugOf(input.name);
-  if (RESERVED.has(slug)) throw badRequest(`workspace slug ${slug} is an address of the hub itself; pick another`);
+  if (HUB_ROOTS.has(slug)) throw badRequest(`workspace slug ${slug} is an address of the hub itself; pick another`);
   if (await workspaceBySlug(ctx.db, p.orgId, slug)) throw badRequest(`workspace slug ${slug} is taken`);
   const id = randomId();
   await ctx.db.transaction(async (tx) => {

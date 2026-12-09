@@ -29,6 +29,8 @@ export function Pane({ door, origin, storage = localStorage }: { readonly door: 
     carrySession(kept);
     try {
       const frame = await fetchFrame();
+      // The page knew no one when it was served, so it takes the person's look now, as the hub's pages do.
+      if (frame.user.theme === 'light' || frame.user.theme === 'dark') document.documentElement.setAttribute('data-theme', frame.user.theme);
       paneDock.open();
       setState({ kind: 'in', configured: frame.sprout.configured });
     } catch (e) {

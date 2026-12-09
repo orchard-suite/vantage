@@ -10,6 +10,8 @@ import type { Db } from './db/db.ts';
 import { HUB_VERSION } from './version.ts';
 import { spendByPerson } from './revise/usage.ts';
 import { line } from './sprout/slots.ts';
+import { measureCounts } from './sprout/measures.ts';
+import { monthStart } from './day.ts';
 import { laneWaits, type Lane } from './worker/lanes.ts';
 
 export interface HubMetrics {
@@ -33,6 +35,10 @@ export interface HubMetrics {
   readonly aiTokens: Counter;
   /** One per Sprout turn that ends, by `outcome` (done, stopped, failed) and `model`. */
   readonly sproutTurns: Counter;
+  readonly sproutLayerChecks: Counter;
+  readonly sproutSkillReads: Counter;
+  readonly sproutSkillUses: Counter;
+  readonly aiAsks: Counter;
   /** How long a Sprout turn ran, by `outcome`. */
   readonly sproutTurnTime: Histogram;
   /** What Sprout's turns cost on the organization's model API, in US dollars, by `model`. */
@@ -152,6 +158,10 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     generations: meter.createCounter('vantage.generations', { description: 'Diagrams drawn from a description that ended, by outcome.' }),
     aiTokens: meter.createCounter('vantage.ai.tokens', { unit: '{token}', description: "Tokens revisions, generations, and Sprout's turns spent on the organization's model API, by model and direction." }),
     sproutTurns: meter.createCounter('vantage.sprout.turns', { description: 'Sprout turns that ended, by outcome and model.' }),
+    aiAsks: meter.createCounter('vantage.ai.asks', { description: 'Small asks on a page (reword, title, summary) that ended, by ask and outcome.' }),
+    sproutSkillReads: meter.createCounter('vantage.sprout.skill_reads', { description: "Reads of the estate's skill marketplace, by outcome: read or failed." }),
+    sproutSkillUses: meter.createCounter('vantage.sprout.skill_uses', { description: 'Skills a Sprout turn used, by where each came from: marketplace, estate, workspace, or unknown.' }),
+    sproutLayerChecks: meter.createCounter('vantage.sprout.layer_checks', { description: "Checks of a new version of the estate's Sprout instructions that ended, by outcome: live, failed, or replaced." }),
     sproutTurnTime: meter.createHistogram('vantage.sprout.turn.duration', { unit: 's', description: 'How long a Sprout turn ran, by outcome.' }),
     sproutCost: meter.createCounter('vantage.sprout.cost', { unit: 'USD', description: "What Sprout's turns cost on the organization's model API, by model." }),
     sproutLimited: meter.createCounter('vantage.sprout.turns.limited', { description: 'Sprout turns a limit cut short, by the limit: steps, the cost of one turn, or what its person or the organization had left.' }),
@@ -281,6 +291,33 @@ export function observeSpend(db: Db, meter: Meter = hubMeter()): void {
       r.observe(p.month, { user: p.userId, span: 'month' });
     }
   });
+}
+
+/**
+ * Reports the counts behind Sprout's six measures for each organization at
+ * each export (VAN-5032): people who took a turn this week and who may,
+ * people still using it 30 days after their first turn, turns that called
+ * a tool outside the hub, acts held for Send and sent, and the month's cost
+ * for each active person. Every count is from the metered turns and the
+ * act counts, never a conversation.
+ */
+export function observeSproutMeasures(db: Db, meter: Meter = hubMeter()): void {
+  const g = (name: string, description: string, unit?: string) => meter.createObservableGauge(`vantage.sprout.measure.${name}`, { description, ...(unit ? { unit } : {}) });
+  const people = g('people', 'People by window: week (took a turn in the last 7 days), may (may use the hub), kept (still using it 30 days after their first turn), kept_of (whose first turn was 30 days ago or more), month (took a turn this month).');
+  const turns = g('turns', 'Sprout turns in the last 30 days, by whether they called a tool outside the hub: outside or all.');
+  const acts = g('acts', "Acts kept for a person's Send in the last 30 days, by outcome: held or sent.");
+  const cost = g('cost_per_person', "This month's Sprout cost for each person who took a turn in it.", 'USD');
+  meter.addBatchObservableCallback(async (r) => {
+    const all = await measureCounts(db, monthStart()).catch(() => undefined);
+    for (const [org, c] of all ?? []) {
+      for (const [window, v] of [['week', c.weekly], ['may', c.mayUse], ['kept', c.kept], ['kept_of', c.keptOf], ['month', c.monthPeople]] as const) r.observe(people, v, { org, window });
+      r.observe(turns, c.outsideTurns, { org, tool: 'outside' });
+      r.observe(turns, c.turns, { org, tool: 'all' });
+      r.observe(acts, c.held, { org, outcome: 'held' });
+      r.observe(acts, c.sent, { org, outcome: 'sent' });
+      if (c.monthPeople) r.observe(cost, c.monthUsd / c.monthPeople, { org });
+    }
+  }, [people, turns, acts, cost]);
 }
 
 /**

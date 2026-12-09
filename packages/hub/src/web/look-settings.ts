@@ -176,6 +176,27 @@ ${themeSkins('.st-skin-light', '.st-skin-dark')}
 .st-key i.st-k-tokens{background:var(--muted);opacity:.55}
 .st-stats a{text-decoration:none;color:var(--muted)}
 .st-stats a:hover b{text-decoration:underline}
+.spr-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.spr-fact{border:1px solid var(--line);border-radius:var(--r-l);padding:12px 14px;display:flex;flex-direction:column;gap:3px;background:var(--panel);min-width:0}
+.spr-fact small{color:var(--muted);font-size:var(--fs-s)}
+.spr-fact b{font:var(--w-strong) var(--fs-l)/1.25 var(--font);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.spr-fact span{color:var(--muted);font-size:var(--fs-s)}
+.spr-fact .spr-source{font-style:italic}
+.spr-fact.bad b{color:var(--bad-ink)}
+.spr-fact.good b{color:var(--ok-ink)}
+.spr-list{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.spr-text{display:flex;flex-direction:column;gap:8px}
+.spr-text textarea{width:100%;box-sizing:border-box;font:var(--fs-s)/1.5 var(--mono);resize:vertical;min-height:120px}
+.spr-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.spr-acts small{color:var(--muted)}
+.spr-spent{display:flex;align-items:center;gap:8px}
+.rec-form{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:center;margin-bottom:12px}
+.rec-lines{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.rec-lines li{border-left:3px solid var(--line);padding:2px 0 2px 12px}
+.rec-lines li.rec-person{border-left-color:var(--accent)}
+.rec-lines li small{color:var(--muted);font-size:var(--fs-s)}
+.rec-lines li p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.rec-lines li.rec-tool p,.rec-lines li.rec-act p{font:var(--fs-s)/1.5 var(--mono);color:var(--muted)}
 .st-wrapped{padding-top:14px}
 .st-wrapped .lib,.st-wrapped section{margin:0}
 .st-wrapped .acct-sec{border:0;padding:0;background:none;border-radius:0;max-width:none}
@@ -214,6 +235,13 @@ ${themeSkins('.st-skin-light', '.st-skin-dark')}
 .tabbar>a{position:relative}
 .rb-badge{position:absolute;top:0;right:1px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent);font:600 11px/18px var(--font);text-align:center;font-variant-numeric:tabular-nums;box-shadow:0 0 0 2px var(--bg)}
 .tabbar>a .rb-badge{top:2px;right:calc(50% - 22px)}
+.wr-num{width:96px}
+.wr-text{width:100%;min-height:120px;resize:vertical;font:var(--fs-s)/1.55 var(--font);padding:8px 10px}
+.wr-mono{font-family:var(--mono)}
+.wr-ex{display:flex;flex-direction:column;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+.wr-ex-h{display:flex;gap:8px;align-items:center}
+.wr-ex-h .field{flex:1;min-width:0}
+.wr-save{display:flex;justify-content:flex-end;padding:4px 0 24px}
 @media (min-width:641px){.shell[data-density=compact] :is(.lrow,.ib-row,.dec-row,.drow,.mem-row,.a-row,.rl-row,.st-tr,.st-find){padding-top:4px;padding-bottom:4px;min-height:28px}}
 @container main (max-width:860px){.st-body{padding:24px 24px 64px}.st-cols{grid-template-columns:minmax(0,1fr)}.st-moves{grid-template-columns:minmax(0,1fr)}.st-ex{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container main (max-width:760px){.sett{grid-template-columns:minmax(0,1fr);background:none}.st-pick,.st-pick>.vt-seg{width:100%}.st-pick>.vt-seg>button{flex:1}.st-nav{display:none}.st-body{padding:20px 16px 40px}.st-row{grid-template-columns:minmax(0,1fr)}.st-ctl{justify-content:flex-start}.st-themes{grid-template-columns:minmax(0,1fr)}.st-theme{flex-direction:row;align-items:center}.st-theme .st-mini{width:96px;flex:none}.st-theme .lbl{flex:1;flex-direction:column;align-items:flex-start}.st-tr{grid-template-columns:minmax(0,1fr) auto}.st-tr.h{display:none}.st-td[data-l]{grid-column:1;color:var(--muted);font-size:var(--fs-s)}.st-td[data-l]::before{content:attr(data-l) ": ";color:var(--faint)}.st-td.end{grid-column:2;grid-row:1}.st-make{grid-template-columns:minmax(0,1fr)}.st-form{grid-template-columns:28px minmax(0,1fr)}.st-form .go{grid-column:1/-1;justify-content:flex-start}.st-hero{align-items:flex-start}.st-hero svg{width:44px;height:44px}}

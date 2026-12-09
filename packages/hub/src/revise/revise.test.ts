@@ -236,7 +236,7 @@ describe('the model provider', () => {
 });
 
 describe('answers', () => {
-  const comment = (over: Partial<CommentRow>): CommentRow => ({ id: 'c1', org_id: 'o', document_id: 'd', decision_id: null, reply_to: null, view_id: 'context', targets: [], text: 'Fix it', author_user_id: 'u', resolved_by: null, resolved_at: null, created_at: new Date(), ...over });
+  const comment = (over: Partial<CommentRow>): CommentRow => ({ id: 'c1', org_id: 'o', document_id: 'd', decision_id: null, reply_to: null, view_id: 'context', targets: [], text: 'Fix it', author_user_id: 'u', agent: null, resolved_by: null, resolved_at: null, created_at: new Date(), ...over });
 
   test('the prompt names each comment, its view, and its boxes by name', () => {
     const p = revisePrompt(YAML, {}, [comment({ targets: ['orders-db', 'gone'] }), comment({ id: 'c2', view_id: null, text: 'Line one\nline two' })]);

@@ -2,6 +2,74 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.87.0](https://github.com/orchard-suite/vantage/compare/v5.86.4...v5.87.0) (2026-12-09)
+
+### Features
+
+* **vantage:** org-set rules for writing items ([8b004d7](https://github.com/orchard-suite/vantage/commit/8b004d74752f03b3400c5188eae04c5dd9b507af))
+
+### Bug Fixes
+
+* **vantage:** item evals grade the written item ([ffab332](https://github.com/orchard-suite/vantage/commit/ffab332cb095899096881eeedb749d091efc4600))
+
+## [5.86.4](https://github.com/orchard-suite/vantage/compare/v5.86.3...v5.86.4) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** show admins every personal job in a space ([d586b69](https://github.com/orchard-suite/vantage/commit/d586b69190849109b480789aca3d812c46c803c6))
+
+## [5.86.3](https://github.com/orchard-suite/vantage/compare/v5.86.2...v5.86.3) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** keep restricted areas out of catalog ([15e940d](https://github.com/orchard-suite/vantage/commit/15e940d3769847884e14c21079a4c1d2250ebc04))
+
+## [5.86.2](https://github.com/orchard-suite/vantage/compare/v5.86.1...v5.86.2) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** sprout's pane takes the person's theme ([af62bec](https://github.com/orchard-suite/vantage/commit/af62bec5afeab95ddbaec34aac644bc126821758))
+
+## [5.86.1](https://github.com/orchard-suite/vantage/compare/v5.86.0...v5.86.1) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** pages link the chat's shared styles ([54dee41](https://github.com/orchard-suite/vantage/commit/54dee419dca194de443918c58e04fb44cba7c1d6))
+
+## [5.86.0](https://github.com/orchard-suite/vantage/compare/v5.85.0...v5.86.0) (2026-12-09)
+
+### Features
+
+* **vantage:** word and excel files as text ([0fcbf41](https://github.com/orchard-suite/vantage/commit/0fcbf411dcb89f65f8d6ac7d94e81061325aa1cd))
+* **vantage:** @sprout in a comment answers it ([2dc8b77](https://github.com/orchard-suite/vantage/commit/2dc8b775f875ef2181395c99797833b72f2a6478))
+* **vantage:** the desk arrives read ([2b85d6c](https://github.com/orchard-suite/vantage/commit/2b85d6cf52f6c9ae1a29ea5f3477d6ff72346fd3))
+* **vantage:** send sprout's use to the catalog ([4b2bc1c](https://github.com/orchard-suite/vantage/commit/4b2bc1cb1c48dfb3857984a1652e42b759ff22d9))
+* **vantage:** eval that a web page is data ([ff03839](https://github.com/orchard-suite/vantage/commit/ff0383962ae6a1f9c0bc000280008f71b0c06bcd))
+
+## [5.85.0](https://github.com/orchard-suite/vantage/compare/v5.84.2...v5.85.0) (2026-12-09)
+
+### Features
+
+* **vantage:** sprout's instructions in layers ([6d59b2f](https://github.com/orchard-suite/vantage/commit/6d59b2ff2300239b7835f815e8746d74ff1ee9b3))
+* **vantage:** small asks on a page ([e21c329](https://github.com/orchard-suite/vantage/commit/e21c329004933d50f139059d933dafa56d66ed2b))
+* **vantage:** sprout loads skills ([e1c0353](https://github.com/orchard-suite/vantage/commit/e1c0353247c30077f2b2cb914978afe639aea61e))
+* **vantage:** sprout reads the web behind guards ([ea6d168](https://github.com/orchard-suite/vantage/commit/ea6d1685e61aa6094ee9feef753bfccf8f7d3817))
+* **vantage:** one admin page runs sprout ([dcb968e](https://github.com/orchard-suite/vantage/commit/dcb968e3522565dbfec1d6c9a5fce6e38299a9ea))
+* **vantage:** count sprout's six measures ([12bd7e4](https://github.com/orchard-suite/vantage/commit/12bd7e464475f37926486473a680fc084baa2949))
+* **vantage:** keep sprout conversations as records ([ba1754a](https://github.com/orchard-suite/vantage/commit/ba1754a84ac28c8bce391368ad77d951bad5a5a2))
+
+### Bug Fixes
+
+* **vantage:** give each eval hub its own port ([9e0786c](https://github.com/orchard-suite/vantage/commit/9e0786c3e5e494ff72ee6e60c390b76affb2a98a))
+* **vantage:** count asks in the usage trend test ([16adf0c](https://github.com/orchard-suite/vantage/commit/16adf0c9cad3ef8efd6b3fd85006c52368de1dcb))
+* **vantage:** tell sprout it has the web when it does ([4e2e464](https://github.com/orchard-suite/vantage/commit/4e2e4645d84ce495981d033813efea5ba2b27772))
+
+## [5.84.2](https://github.com/orchard-suite/vantage/compare/v5.84.1...v5.84.2) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** mask secrets a connector brings in ([c931963](https://github.com/orchard-suite/vantage/commit/c931963b15024744e86e8a0fc36e310a8735be9f))
+
 ## [5.84.1](https://github.com/orchard-suite/vantage/compare/v5.84.0...v5.84.1) (2026-12-09)
 
 ### Bug Fixes

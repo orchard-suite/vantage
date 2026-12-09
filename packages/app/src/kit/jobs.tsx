@@ -15,6 +15,8 @@ import { Time } from './time.tsx';
 
 const install = (id: string): string => `/api/v1/installs/${encodeURIComponent(id)}`;
 const words = (e: unknown, or: string): string => (e instanceof Error && e.message ? e.message : or);
+/** The person an admin acts for, as each act's body names them. */
+const forWhom = (r: { readonly person?: string }): { readonly person?: string } => (r.person ? { person: r.person } : {});
 
 /** The meter beside a switch: spent against its budget or this month, then what its runs did. */
 export function Meter({ m }: { readonly m: JobMeter }) {
@@ -69,7 +71,7 @@ function Pills({ r, p }: { readonly r: JobRow; readonly p: JobPills }) {
     const next = on ? [...picked, name] : picked.filter((x) => x !== name);
     const was = picked;
     setPicked(next);
-    send('PUT', `${install(r.id)}/values`, { values: { [p.name]: next } }).catch((e: unknown) => {
+    send('PUT', `${install(r.id)}/values`, { values: { [p.name]: next }, ...forWhom(r) }).catch((e: unknown) => {
       setPicked(was);
       say(words(e, 'That did not change.'));
     });
@@ -148,21 +150,21 @@ function HowItActs({ r }: { readonly r: JobRow }) {
   );
 }
 
-function Acts({ r }: { readonly r: Pick<JobRow, 'id' | 'toggle' | 'state'> & { readonly runs?: boolean } }) {
+function Acts({ r }: { readonly r: Pick<JobRow, 'id' | 'toggle' | 'state' | 'person'> & { readonly runs?: boolean } }) {
   const { say, refresh } = useActs();
   const [busy, setBusy] = useState(false);
   if (!r.toggle) return <span className="st-num">{r.state}</span>;
   const flip = (on: boolean): void => {
     setBusy(true);
-    send('POST', `${install(r.id)}/switch`, { on })
+    send('POST', `${install(r.id)}/switch`, { on, ...forWhom(r) })
       .then(refresh)
       .catch((e: unknown) => say(words(e, 'That did not change.')))
       .finally(() => setBusy(false));
   };
   const run = (): void => {
     setBusy(true);
-    send<{ held?: string }>('POST', `${install(r.id)}/run`, {})
-      .then((j) => say(j.held ? `Held back: ${j.held}` : 'Started. Its work shows on your Desk when it is done.'))
+    send<{ held?: string }>('POST', `${install(r.id)}/run`, forWhom(r))
+      .then((j) => say(j.held ? `Held back: ${j.held}` : r.person ? `Started for ${r.person}. Its work shows on their Desk when it is done.` : 'Started. Its work shows on your Desk when it is done.'))
       .catch((e: unknown) => say(words(e, 'That did not start.')))
       .finally(() => setBusy(false));
   };

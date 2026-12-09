@@ -26,6 +26,8 @@ export interface CommentRow {
   readonly targets: readonly string[];
   readonly text: string;
   readonly author_user_id: string | null;
+  /** The agent that wrote it beside its author, such as sprout; null when the person wrote it. */
+  readonly agent: string | null;
   readonly resolved_by: string | null;
   readonly resolved_at: Date | null;
   readonly created_at: Date;
@@ -46,6 +48,8 @@ export interface Actor {
   readonly userId: string;
   readonly who: string;
   readonly surface: Surface;
+  /** The agent acting beside the person (VAN-2009), by its id. */
+  readonly agent?: string | undefined;
 }
 
 export async function listComments(db: Db, subject: CommentSubject, opts: { view?: string | undefined; open?: boolean | undefined } = {}): Promise<CommentRow[]> {
@@ -86,7 +90,7 @@ export async function addComment(db: Db, log: Logger, actor: Actor, subject: Com
   // A reply sits where its thread does.
   const viewId = thread ? thread.view_id : (input.viewId ?? null);
   const at = thread ? [...thread.targets] : targets;
-  await db.query(`insert into comments (id, org_id, ${column(subject)}, view_id, targets, text, author_user_id, reply_to) values ($1, $2, $3, $4, $5, $6, $7, $8)`, [id, actor.orgId, subject.id, viewId, at, input.text, actor.userId, thread?.id ?? null]);
+  await db.query(`insert into comments (id, org_id, ${column(subject)}, view_id, targets, text, author_user_id, reply_to, agent) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, [id, actor.orgId, subject.id, viewId, at, input.text, actor.userId, thread?.id ?? null, actor.agent ?? null]);
   await audit(db, log, { orgId: actor.orgId, who: actor.who, what: 'comment.create', surface: actor.surface, target: target(subject), details: { commentId: id, viewId, targets: at, ...(thread ? { replyTo: thread.id } : {}) } });
   return (await maybe<CommentRow>(db, 'select * from comments where id = $1', [id]))!;
 }
@@ -147,6 +151,7 @@ export function publicComment(c: CommentRow): Record<string, unknown> {
     text: c.text,
     mentions: mentionTokens(c.text),
     author: c.author_user_id,
+    ...(c.agent ? { agent: c.agent } : {}),
     resolvedBy: c.resolved_by,
     resolvedAt: c.resolved_at,
     createdAt: c.created_at,

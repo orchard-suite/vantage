@@ -25,10 +25,11 @@ import { attachmentBlocks, readKeepingPictures } from './attachments.ts';
 import { titleFrom, type From, type Person } from './instructions.ts';
 import { TurnMeter, type Spent, type TurnBudget } from './meter.ts';
 import type { Door, Held, Session, StartSession } from './session.ts';
+import { noteSkillUse } from './skills/uses.ts';
 import { append, clearSession, finishMessage, handMessage, holdsLease, keepSpent, LeaseLost, setSession, takeNext, type ConversationRow } from './store.ts';
 import { didWork, HAND_MS, MAX_MOVES, resumeText, TOO_MANY_MOVES, turnSoFar } from './takeover.ts';
 import { joinText, TurnReader } from './translate.ts';
-import { recordTurn } from './usage.ts';
+import { outsideTool, recordTurn } from './usage.ts';
 import { sessionStart, type SessionStart } from './rewind.ts';
 
 /** Text waits this long for more before it is written, so a long answer is tens of events, not thousands. */
@@ -60,12 +61,16 @@ export interface RunDeps {
 export class ConversationRun {
   private session: Session | undefined;
   private inbox: Inbox | undefined;
-  private tools: { close(): Promise<void> } | undefined;
+  private tools: Door | undefined;
   private reader: TurnReader | undefined;
   /** The running turn's limits, and what it has taken of them. */
   private meter: TurnMeter | undefined;
   /** Tool calls the running turn has made. */
   private calls = 0;
+  private outside = false;
+  /** The running turn's tool calls that failed, and how long its message waited for it, for the catalog's counts (ORC-0071 point 12). */
+  private errors = 0;
+  private waitedMs = 0;
   private startedAt = 0;
   private model: string;
   private mode: ConversationMode;
@@ -182,7 +187,7 @@ export class ConversationRun {
       this.reader = new TurnReader(turn, this.cost, moved?.blocks ?? 0);
       this.startedAt = performance.now();
       this.before = moved ? (next.spent ?? undefined) : undefined;
-      this.calls = this.before?.calls ?? 0;
+      [this.calls, this.outside, this.errors, this.waitedMs] = [this.before?.calls ?? 0, false, 0, moved ? 0 : Math.round(Math.max(0, next.waited) * 1000)];
       if (next.moves > MAX_MOVES) {
         ctx.metrics.sproutCut.add(1);
         await this.fail(TOO_MANY_MOVES, true);
@@ -225,12 +230,7 @@ export class ConversationRun {
     }
   }
 
-  /**
-   * The copy is stopping: the running turn stops here for another copy to go
-   * on with, and a session at rest is let go (VAN-5033 point 7). Claude Code
-   * keeps a turn's transcript as the turn ends, so the turn is ended first.
-   * Settles once this run is gone.
-   */
+  /** The copy is stopping: the running turn stops here for another copy to go on with, and a session at rest is let go (VAN-5033 point 7). Claude Code keeps a turn's transcript as the turn ends, so the turn is ended first. Settles once this run is gone. */
   handOver(): Promise<void> {
     if (this.closed || this.handing) return this.gone;
     this.handing = true;
@@ -335,8 +335,7 @@ export class ConversationRun {
         from: this.from,
         mode: this.mode,
         effort: this.effort ?? undefined,
-        tools: door.servers,
-        outside: door.outside,
+        door,
         person: this.deps.person,
         canUseTool: this.canUseTool,
       });
@@ -381,8 +380,8 @@ export class ConversationRun {
       this.deps.ctx.metrics.sproutFirstWord.record((performance.now() - this.startedAt) / 1000);
     }
     for (const e of events) {
-      if (e.kind === 'tool.started') this.calls++;
-      if (e.kind === 'tool.ended') this.deps.ctx.metrics.sproutTools.add(1, { outcome: e.error ? 'error' : 'ok' });
+      if (e.kind === 'tool.started') (this.calls++, (this.outside ||= outsideTool(e.name)), noteSkillUse(this.deps.ctx, this.row, e));
+      if (e.kind === 'tool.ended') (this.deps.ctx.metrics.sproutTools.add(1, { outcome: e.error ? 'error' : 'ok' }), e.error && this.errors++);
     }
     this.queue(events);
     this.meter?.read(m);
@@ -499,8 +498,8 @@ export class ConversationRun {
       this.busy = false;
       return;
     }
-    await recordTurn(ctx.db, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, model, outcome: end.outcome, tokens, costUsd, resumed, ...(limit ? { limit } : {}) });
-    ctx.metrics.sproutTurns.add(1, { outcome: end.outcome, model, resumed });
+    await recordTurn(ctx.db, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, model, outcome: end.outcome, tokens, costUsd, resumed, message, outside: this.outside, tools: this.calls, toolErrors: this.errors, waitedMs: this.waitedMs, ...(limit ? { limit } : {}) });
+    ctx.metrics.sproutTurns.add(1, { outcome: end.outcome, model, resumed, outside: this.outside });
     if (limit) ctx.metrics.sproutLimited.add(1, { limit });
     ctx.metrics.sproutTurnTime.record(ms / 1000, { outcome: end.outcome });
     if (costUsd > 0) ctx.metrics.sproutCost.add(costUsd, { model });
@@ -519,7 +518,7 @@ export class ConversationRun {
     if (this.meter?.reached) return { behavior: 'deny', message: this.meter.refuse() };
     const ask = (body: Ask): Promise<Answer | undefined> => this.ask(toolUseID, body, signal);
     const planTaken = async (): Promise<void> => void (await this.write([{ kind: 'mode', mode: (this.mode = 'default') }]));
-    return (await answerTool(name, input, { db: this.deps.ctx.db, orgId: this.row.org_id, ask, planTaken })) ?? { behavior: 'allow', updatedInput: input };
+    return (await this.tools?.web?.check(name, input)) ?? (await answerTool(name, input, { db: this.deps.ctx.db, orgId: this.row.org_id, ask, planTaken })) ?? { behavior: 'allow', updatedInput: input };
   };
 
   /** A call was kept for the person's Send: its card goes into the conversation where the turn stands. */

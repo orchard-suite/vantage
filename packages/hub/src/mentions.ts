@@ -5,7 +5,8 @@
  * mentioned; a mention of anyone else refuses the whole comment. Every
  * newly mentioned person gets a notification addressed to them, sent
  * through Dispatch when the hub is connected to it, with a deep link to the
- * view and the box, or to the record's page.
+ * view and the box, or to the record's page. A comment that calls
+ * `@Sprout` opens a conversation for its author that answers it.
  */
 import type { AppContext } from './context.ts';
 import type { Db } from './db/db.ts';
@@ -19,6 +20,7 @@ import { notifyPerson } from './notify/notify.ts';
 import { badRequest } from './http.ts';
 import { peopleByAddress } from './auth/people.ts';
 import { normalAddress } from './auth/address.ts';
+import { askSproutFromComment, type CommentPlace } from './sprout/comment-ask.ts';
 
 export interface Person {
   readonly id: string;
@@ -116,7 +118,16 @@ export interface Mentioned {
 export async function postComment(ctx: AppContext, actor: Actor, scope: MentionScope, input: NewComment): Promise<Mentioned> {
   const { text, ids } = await prepareMentions(ctx.db, actor.orgId, scope.workspace.id, input.text);
   const comment = await addComment(ctx.db, ctx.log, actor, subjectOf(scope), { ...input, text });
-  return syncMentions(ctx, actor, scope, comment, ids);
+  const told = await syncMentions(ctx, actor, scope, comment, ids);
+  await askSproutFromComment(ctx, actor, comment, placeOf(ctx.config.PUBLIC_URL, scope, comment));
+  return told;
+}
+
+/** Where a comment is, as Sprout is told of it. */
+function placeOf(publicUrl: string, scope: MentionScope, comment: CommentRow): CommentPlace {
+  const link = commentLink(publicUrl, scope, comment);
+  if ('record' in scope) return { title: `record ${scope.record.ref} (${scope.record.title})`, address: scope.record.ref, names: `record: ${scope.record.ref}`, link };
+  return { title: scope.document.name, address: `${scope.workspace.slug}/${scope.document.slug}`, names: `workspace: ${scope.workspace.slug}, document: ${scope.document.slug}`, link };
 }
 
 /** Changes a comment's text; only people it did not mention before are told. */

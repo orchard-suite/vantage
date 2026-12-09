@@ -12,6 +12,7 @@
  */
 import { typing } from '../lib/keys.ts';
 import { SnoozeMenu } from './snooze-menu.tsx';
+import { SproutPickLine } from './desk-sprout-pick.tsx';
 import { ItemQuestion } from './item-question.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { Act, StageAt, StageView } from '../../../hub/src/web/desk-stage-model.ts';
@@ -181,6 +182,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
           {lead ? <p className="sg-lead">{lead}</p> : null}
           {s.form === 'question' ? <ItemQuestion card={s.card} onDone={(text) => onDone(said(text))} /> : null}
           <StageBody s={s} ticks={{ on, set: (id, v) => setOn((o) => (v ? new Set([...o, id]) : new Set([...o].filter((x) => x !== id)))) }} />
+          <SproutPickLine s={s} />
           {picked ? null : <SuggestionLines acts={s.acts} />}
           <Verdicts s={s} on={on.size} all={all.length} busy={busy} picked={picked} can={can} choose={choose} />
           {picked ? (

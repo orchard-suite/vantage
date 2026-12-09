@@ -46,6 +46,7 @@ export { GIT_PERMISSIONS, repositoryHost } from './github.ts';
 export { gitlabHost } from './gitlab.ts';
 export { azureDevopsHost } from './azure-devops.ts';
 export { namedKeys } from './keys.ts';
+export type { Forge, ForgeFile, RepositoryReader } from './forge.ts';
 
 export const FORGES = ['github', 'gitlab', 'azure-devops'] as const;
 export type ForgeName = (typeof FORGES)[number];
@@ -138,7 +139,21 @@ export function watches(paths: readonly string[] | undefined, file: string): boo
 
 const baseOf = (config: Pick<GitConfig, 'url' | 'forge'>): string => (config.url ?? FORGE_URLS[config.forge] ?? '').replace(/\/$/, '');
 
-function forgeOf(ctx: ConnectorContext<GitConfig>): Promise<Forge> {
+/** What opens a forge: where it is, and how to sign in to it. */
+export type ForgeAccess = Pick<GitConfig, 'forge' | 'url' | 'token' | 'app'>;
+
+/** How another part of the hub names a forge to read from, signed in the way the git connector signs in. */
+export const ForgeAccessSchema = z
+  .object({
+    forge: z.enum(FORGES).default('github').describe('github, gitlab, or azure-devops'),
+    url: z.string().url().optional().describe('API base URL; default https://api.github.com for github and https://gitlab.com/api/v4 for gitlab; Azure DevOps needs https://dev.azure.com/<organization>'),
+    ...githubSignIn,
+  })
+  .refine(oneSignIn, ONE_SIGN_IN)
+  .refine((c) => c.forge === 'github' || c.app === undefined, { message: 'app signs in to GitHub only; GitLab and Azure DevOps sign in with token' });
+
+/** A forge for one run, signed in. */
+export function openForge(ctx: ConnectorContext<ForgeAccess>): Promise<Forge> {
   const base = baseOf(ctx.config);
   if (ctx.config.forge === 'gitlab') return gitlabForge(ctx, base);
   return ctx.config.forge === 'azure-devops' ? azureDevopsForge(ctx, base) : githubForge(ctx, base);
@@ -179,7 +194,7 @@ export const gitConnector: Connector<GitConfig> = {
   withDelivery: (config, delivery) => ({ ...config, delivery: { ...delivery, deployments: delivery.deployments.filter((d) => config.repositories.some((r) => `${gitHost(config)}/${repositoryOf(r)}` === d.repository)) } }),
   async *discover(ctx: ConnectorContext<GitConfig>): AsyncIterable<Batch> {
     const { config, log } = ctx;
-    const forge = await forgeOf(ctx);
+    const forge = await openForge(ctx);
     for (const entry of config.repositories) {
       const repo = repositoryOf(entry);
       const rule = typeof entry === 'string' ? config.releases : (entry.releases ?? config.releases);

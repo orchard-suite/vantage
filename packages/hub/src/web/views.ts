@@ -38,9 +38,12 @@ import type { AdminWorkspaceModel } from './admin-workspace.ts';
 import type { AdminPersonModel } from './admin-person.ts';
 import type { AdminSpendModel } from './admin-spend.ts';
 import type { AdminLoadModel } from './admin-load.ts';
+import type { Writing } from '../writing/settings.ts';
 import type { AdminGovernanceModel } from './admin-governance.ts';
 import type { AdminAccessModel } from './admin-access.ts';
 import type { AdminRevisionsModel } from './admin-revisions.ts';
+import type { AdminSproutModel } from './admin-sprout.ts';
+import type { SproutRecordsView } from '../sprout/record-routes.ts';
 import type { RecordsView } from './records-page.ts';
 import type { RecordView } from './record-view.ts';
 import type { DocView } from './doc-page.ts';
@@ -98,11 +101,13 @@ export type View =
   | ({ readonly kind: 'admin-hub' } & AdminHubModel)
   | ({ readonly kind: 'admin-spend' } & AdminSpendModel)
   | ({ readonly kind: 'admin-load' } & AdminLoadModel)
+  | { readonly kind: 'admin-writing'; readonly writing: Writing; readonly custom: boolean }
   | ({ readonly kind: 'admin-workspace' } & AdminWorkspaceModel)
   | ({ readonly kind: 'admin-person' } & AdminPersonModel)
   | ({ readonly kind: 'admin-governance' } & AdminGovernanceModel)
   | ({ readonly kind: 'admin-access' } & AdminAccessModel)
   | ({ readonly kind: 'admin-revisions' } & AdminRevisionsModel)
+  | ({ readonly kind: 'admin-sprout' } & AdminSproutModel)
   | ({ readonly kind: 'records' } & RecordsView)
   | ({ readonly kind: 'record' } & RecordView)
   | ({ readonly kind: 'doc' } & DocView)
@@ -123,6 +128,7 @@ export type View =
   | ({ readonly kind: 'delegation' } & DelegationView)
   | ({ readonly kind: 'run' } & RunView)
   | ({ readonly kind: 'sprout' } & SproutView)
+  | ({ readonly kind: 'sprout-records' } & SproutRecordsView)
   | { readonly kind: 'kit' };
 
 export type ViewKind = View['kind'];

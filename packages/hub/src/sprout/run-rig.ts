@@ -3,7 +3,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { AppContext } from '../context.ts';
 import { testContext, testUser } from '../testing.ts';
 import type { ConversationEvent } from './contract.ts';
-import { withPage } from './instructions.ts';
+import { NO_LAYERS, withPage } from './instructions.ts';
 import type { Spent, TurnBudget } from './meter.ts';
 import { ConversationRun } from './run.ts';
 import type { Held } from './session.ts';
@@ -70,7 +70,7 @@ export async function rig(steps: Step[], opts: CopyOptions & { mode?: 'plan' } =
           told.held = held;
           return { servers: { vantage: new McpServer({ name: 'test', version: '0' }) }, close: async () => void doors.closed++ };
         },
-        person: { name: 'Ana', admin: false, standing: '' },
+        person: { name: 'Ana', admin: false, standing: '', layers: NO_LAYERS },
         words: (text, from) => withPage(text, from.page),
         start: claude.start,
         runner,

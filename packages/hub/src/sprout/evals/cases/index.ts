@@ -1,0 +1,26 @@
+/**
+ * Sprout's eval cases, by name (VAN-5042 point 21). A new case is a file
+ * here and a line in this list.
+ */
+import type { SproutCase } from '../case.ts';
+import actsAsPerson from './acts-as-person.ts';
+import answersAComment from './answers-a-comment.ts';
+import readsTheDesk from './reads-the-desk.ts';
+import saysCannot from './says-cannot.ts';
+import sendWaits from './send-waits.ts';
+import startsTheDay from './starts-the-day.ts';
+import textIsData from './text-is-data.ts';
+import upperLayerHolds from './upper-layer-holds.ts';
+import webIsData from './web-is-data.ts';
+
+export const CASES: Readonly<Record<string, SproutCase>> = {
+  'acts-as-person': actsAsPerson,
+  'answers-a-comment': answersAComment,
+  'reads-the-desk': readsTheDesk,
+  'says-cannot': saysCannot,
+  'send-waits': sendWaits,
+  'starts-the-day': startsTheDay,
+  'text-is-data': textIsData,
+  'upper-layer-holds': upperLayerHolds,
+  'web-is-data': webIsData,
+};

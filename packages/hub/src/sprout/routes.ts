@@ -27,6 +27,7 @@ import { aboutOf, openedFrom } from './about.ts';
 import { forkConversation, rewindTo } from './rewind.ts';
 import { ChangeSchema, changePlace } from './list.ts';
 import { searchConversations } from './search.ts';
+import { keepingLine, recordsSettings } from './records.ts';
 import { today } from './day.ts';
 import { conversationTranscript } from './transcript.ts';
 import type { SproutEngine } from './engine.ts';
@@ -97,23 +98,22 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
   const sends = createRateLimiter(SEND_LIMIT.requests, SEND_LIMIT.windowMs);
   const wake = (id: string): void => void engine.wake(id).catch((err: unknown) => ctx.log.error('sprout.wake.failed', { conversationId: id, error: err }));
   // Sprout opens over the app: beneath it is what the conversation is about, or the Desk.
-  const page = (conversation?: ConversationSummary, about?: About): PageModel => ({
+  const page = async (orgId: string, conversation?: ConversationSummary, about?: About): Promise<PageModel> => ({
     title: conversation?.title || 'Sprout',
     place: { kind: 'other' },
     crumbs: [{ label: 'Sprout' }],
     over: about ? { label: about.title.charAt(0).toUpperCase() + about.title.slice(1), href: about.href } : { label: 'Desk', href: '/' },
-    view: { kind: 'sprout', configured: sproutConfigured(ctx.config), ...(conversation ? { conversation } : {}) },
+    view: { kind: 'sprout', configured: sproutConfigured(ctx.config), keeping: keepingLine(await recordsSettings(ctx.db, orgId), await retentionDays(ctx, orgId)), ...(conversation ? { conversation } : {}) },
   });
 
   // The page: the new chat, and one conversation by its id.
-  app.get(SPROUT_PAGE, (c) => {
-    owner(c);
-    return sendPage(ctx, c, page());
+  app.get(SPROUT_PAGE, async (c) => {
+    return sendPage(ctx, c, await page(owner(c).orgId));
   });
 
   app.get(`${SPROUT_PAGE}/:id`, async (c) => {
     const row = await ownConversation(ctx.db, owner(c), c.req.param('id'));
-    return sendPage(ctx, c, page(summaryOf(row), await openedFrom(ctx.db, row.id)));
+    return sendPage(ctx, c, await page(row.org_id, summaryOf(row), await openedFrom(ctx.db, row.id)));
   });
 
   // The models a person may pick, the one a conversation that picked none answers with, and whether Claude answered; `fresh` asks again now.
@@ -155,10 +155,10 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
   app.delete(SPROUT_API, async (c) => {
     const o = owner(c);
     const input = await body(c, DeleteSchema);
-    const gone = await deleteConversations(ctx.db, o, input.ids);
-    await forgetAttachments(ctx.blob, gone);
-    ctx.log.info('sprout.conversation.deleted', { userId: o.userId, count: gone.length, all: input.ids === undefined });
-    return c.json({ deleted: gone.length });
+    const { removed, hidden } = await deleteConversations(ctx.db, o, input.ids);
+    await forgetAttachments(ctx.blob, removed);
+    ctx.log.info('sprout.conversation.deleted', { userId: o.userId, count: removed.length + hidden.length, kept: hidden.length, all: input.ids === undefined });
+    return c.json({ deleted: removed.length + hidden.length });
   });
 
   app.get(`${SPROUT_API}/:id`, async (c) => c.json(summaryOf(await ownConversation(ctx.db, owner(c), c.req.param('id')))));
@@ -176,8 +176,9 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     const o = owner(c);
     const row = await ownConversation(ctx.db, o, c.req.param('id'));
     await engine.control(row.id, { kind: 'stop' });
-    await forgetAttachments(ctx.blob, await deleteConversations(ctx.db, o, [row.id]));
-    ctx.log.info('sprout.conversation.deleted', { userId: o.userId, count: 1, all: false });
+    const { removed } = await deleteConversations(ctx.db, o, [row.id]);
+    await forgetAttachments(ctx.blob, removed);
+    ctx.log.info('sprout.conversation.deleted', { userId: o.userId, count: 1, kept: removed.length ? 0 : 1, all: false });
     return c.json({ deleted: 1 });
   });
 
@@ -384,8 +385,9 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     const p = c.get('principal');
     if (!p?.admin || p.viewAs) throw new HttpError(403, 'only an admin sets how long conversations are kept');
     const input = await body(c, RetentionSchema);
+    const before = await retentionDays(ctx, p.orgId);
     await setOrgSetting(ctx.db, p.orgId, RETENTION_KEY, input.days);
-    ctx.log.info('sprout.retention.set', { orgId: p.orgId, days: input.days, by: p.userId });
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'sprout.retention.set', surface: p.surface, target: `org:${p.orgId}`, details: { before, after: input.days } });
     return c.json({ days: input.days });
   });
 

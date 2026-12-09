@@ -26,14 +26,14 @@ describe("Sprout's page", () => {
   });
 
   test('at its own address it draws the new chat, and says when the hub has no model', () => {
-    drawIn(<SproutView view={{ kind: 'sprout', configured: false }} />);
+    drawIn(<SproutView view={{ kind: 'sprout', configured: false, keeping: 'Your conversations are private.' }} />);
     expect(page().getByRole('heading', { name: 'What should we work on?' })).not.toBeNull();
     expect(page().queryByRole('textbox', { name: 'Message Sprout' })).toBeNull();
     expect(page().getByText('Sprout has no model to talk to yet')).not.toBeNull();
   });
 
   test('Command or Control with B hides the list and shows it again, and the page keeps the choice', async () => {
-    drawIn(<SproutView view={{ kind: 'sprout', configured: false }} />);
+    drawIn(<SproutView view={{ kind: 'sprout', configured: false, keeping: 'Your conversations are private.' }} />);
     const list = (): HTMLElement => {
       const found = document.querySelector<HTMLElement>('[data-workspace-area="sidebar"]');
       if (!found) throw new Error('the page has no list');

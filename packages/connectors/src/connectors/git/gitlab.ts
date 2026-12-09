@@ -7,7 +7,7 @@
  * subgroups included.
  */
 import { fetchJson, fetchOk, HttpError, type ConnectorContext } from '../../connector.ts';
-import { authorOf, listed, PAGE, type Forge, type RunState } from './forge.ts';
+import { authorOf, fromBase64, listed, PAGE, type Forge, type RunState } from './forge.ts';
 
 interface ListedCommit {
   id: string;
@@ -24,6 +24,8 @@ interface FileDiff {
 
 /** The most files one commit keeps, as the batch allows. */
 const FILES_MAX = 300;
+/** The most files one tree read lists. */
+const TREE_MAX = 10_000;
 
 const RUNNING = new Set(['created', 'waiting_for_resource', 'preparing', 'pending', 'running', 'scheduled', 'waiting_for_callback']);
 
@@ -101,6 +103,8 @@ export async function gitlabForge(ctx: ConnectorContext<{ token?: string | undef
           }),
         jobs: async (pipeline) => (await get<{ id: number; name: string; status: string }[]>(`/pipelines/${pipeline}/jobs?per_page=${PAGE}`)).map((j) => ({ id: String(j.id), name: j.name, state: runState(j.status) })),
         log: async (job) => (await fetchOk(ctx, `${project}/jobs/${job}/trace`, { headers })).text(),
+        tree: async (ref) => (await listed(TREE_MAX, (n, per) => get<{ path: string; type: string; id: string }[]>(`/repository/tree?ref=${encodeURIComponent(ref)}&recursive=true&per_page=${per}&page=${n}`))).filter((f) => f.type === 'blob').map((f) => ({ path: f.path, sha: f.id })),
+        file: async (ref, path) => fromBase64((await get<{ content: string }>(`/repository/files/${encodeURIComponent(path)}?ref=${encodeURIComponent(ref)}`)).content),
         async commit(sha) {
           const c = seen.get(sha) ?? (await get<ListedCommit>(`/repository/commits/${sha}`));
           const files = await listed(FILES_MAX, (n) => get<FileDiff[]>(`/repository/commits/${sha}/diff?per_page=${PAGE}&page=${n}`));

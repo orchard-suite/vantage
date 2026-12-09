@@ -21,6 +21,8 @@ export interface JournalView {
   readonly slug: string;
   /** A person may write it: their own journal. A team journal only reads until its writer ships. */
   readonly writable: boolean;
+  /** The hub has a model, so the editor offers small asks on a passage (VAN-5042 point 12). */
+  readonly asks: boolean;
   readonly day: string;
   readonly today: string;
   readonly state: DayState;
@@ -97,7 +99,7 @@ export async function journalView(ctx: AppContext, ws: AccessibleWorkspace, q: R
   // The owner's calendar marks a day their area wrote too, so a day that is all restricted still shows as written.
   const own = ws.kind === 'personal' && ws.owner_user_id === readerId ? await areaOf(ctx.db, ws.org_id, readerId) : undefined;
   const areaDays = own && !own.disabled_at ? await journalDays(ctx, own.id, { from: `${month}-01`, to: `${month}-31` }, 31) : [];
-  return { ...(area ? { area } : {}), slug: ws.slug, writable: ownSpace(ws) && ws.role === 'author', day, today, state, versions, month, written: new Set([...days, ...areaDays].map((d) => d.day)), ...(viewing ? { viewing } : {}), ...(compare ? { compare } : {}) };
+  return { ...(area ? { area } : {}), slug: ws.slug, writable: ownSpace(ws) && ws.role === 'author', asks: Boolean(ctx.ai), day, today, state, versions, month, written: new Set([...days, ...areaDays].map((d) => d.day)), ...(viewing ? { viewing } : {}), ...(compare ? { compare } : {}) };
 }
 
 /** A version as the tab lists it: when, who wrote it and how, and whether it rolled the day back. */
@@ -112,6 +114,8 @@ export interface JournalLine {
 export interface JournalModel {
   readonly slug: string;
   readonly writable: boolean;
+  /** The editor offers Reword, Title, and Summary on a passage. */
+  readonly asks: boolean;
   readonly day: string;
   readonly today: string;
   readonly month: string;
@@ -147,6 +151,7 @@ export function journalModel(v: JournalView): JournalModel {
   return {
     slug: v.slug,
     writable: v.writable,
+    asks: v.asks,
     day: v.day,
     today: v.today,
     month: v.month,
@@ -177,6 +182,7 @@ ${RESTRICTED_CSS}
 .jr-edit form{display:flex;flex-direction:column;gap:10px;margin-top:10px}
 .jr-edit textarea{width:100%;min-height:320px;font:var(--fs-m)/1.55 var(--mono);resize:vertical}
 .jr-edit-acts{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.jr-ask{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .jr-side{display:flex;flex-direction:column;gap:20px}
 .jr-cal{border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);padding:12px}
 .jr-cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}

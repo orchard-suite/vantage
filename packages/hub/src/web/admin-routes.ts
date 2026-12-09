@@ -1,8 +1,8 @@
 /**
  * The admin console's pages, mounted at /admin, for org admins only, each
  * a section under the Settings nav: the Overview, People and one person,
- * Workspaces (or a search) and one workspace, Access, Governance, Model
- * use, Agent spend, Jobs, Sprout's tools, Load, Connectors and publications, and Hub
+ * Workspaces (or a search) and one workspace, Access, Governance, Writing, Model
+ * use, Agent spend, Jobs, Sprout, Sprout's tools, Load, Connectors and publications, and Hub
  * settings. Each answers its model for the app to draw.
  */
 import { Hono, type Context } from 'hono';
@@ -27,7 +27,7 @@ import { loadView, windowOf } from '../load/view.ts';
 import { loadSignals } from '../load/signals.ts';
 import { adminJobsData } from './jobs-data.ts';
 import { toolsData, toolsPage } from './tools.ts';
-import { parseMonth } from '../day.ts';
+import { monthKey, monthStart, parseMonth } from '../day.ts';
 import { adminWorkspaceModel } from './admin-workspace.ts';
 import { adminPersonModel } from './admin-person.ts';
 import { adminRevisionsModel } from './admin-revisions.ts';
@@ -39,6 +39,11 @@ import { access, reachOf } from '../governance/access.ts';
 import { adminGovernanceModel } from './admin-governance.ts';
 import { adminAccessModel } from './admin-access.ts';
 import { favoritesSetting } from '../favorites/repo.ts';
+import { adminSproutModel } from './admin-sprout.ts';
+import { sproutAdminData } from './admin-sprout-data.ts';
+import { sproutThing } from '../sprout/text.ts';
+import { layerVersions } from '../sprout/layers.ts';
+import { isDefault, writingSetting } from '../writing/settings.ts';
 
 export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -113,6 +118,15 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     return sendAdmin(ctx, c, p, 'jobs', 'Jobs', { kind: 'admin-jobs', ...adminJobsPage(await adminJobsData(ctx, p), c.req.query('workspace') || undefined) });
   });
 
+  app.get('/sprout', async (c) => {
+    const p = admin(c);
+    const month = monthKey(parseMonth(c.req.query('month') ?? '') ?? monthStart());
+    const [data, settings, versions] = await Promise.all([sproutAdminData(ctx, p, month), sproutThing(ctx, p, 'sprout'), layerVersions(ctx.dbRead, p.orgId, null, 20)]);
+    // The estate's layer is edited as its live text alone; its history and going back are the page's own controls.
+    const layer = { address: 'instructions', version: String(versions[0]?.version ?? 0), text: versions.find((l) => l.state === 'live')?.text ?? '' };
+    return sendAdmin(ctx, c, p, 'sprout', 'Sprout', { kind: 'admin-sprout', ...adminSproutModel(data, settings, layer) });
+  });
+
   app.get('/tools', async (c) => {
     const p = admin(c);
     return sendAdmin(ctx, c, p, 'tools', "Sprout's tools", { kind: 'admin-tools', ...toolsPage(await toolsData(ctx, p)) });
@@ -151,6 +165,12 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const [g, a] = await Promise.all([governance(ctx.dbRead, p.orgId), access(ctx.dbRead, p.orgId)]);
     for (const x of g.findings) ctx.metrics.governanceFindings.add(1, { kind: x.kind, severity: x.severity });
     return sendAdmin(ctx, c, p, 'governance', 'Governance', { kind: 'admin-governance', ...adminGovernanceModel(g, a.deputies) });
+  });
+
+  app.get('/writing', async (c) => {
+    const p = admin(c);
+    const writing = await writingSetting(ctx.dbRead, p.orgId);
+    return sendAdmin(ctx, c, p, 'writing', 'Writing', { kind: 'admin-writing', writing, custom: !isDefault(writing) });
   });
 
   app.get('/access', async (c) => {

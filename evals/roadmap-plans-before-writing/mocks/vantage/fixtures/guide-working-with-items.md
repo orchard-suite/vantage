@@ -134,15 +134,18 @@
   Parts section with a bar of done of total, and a Links section. Its plan,
   `/w/<workspace>/work/SW-12/plan`, is the roadmap's timeline over
   `under: SW-12`; `look=path` opens its path.
-- A new item is a `vantage_write` to the kind's list (`shop/work/shop-work`):
+- A new item is a `vantage_write` to the kind's list (`shop/work/shop-work`),
+  written as `guide#writing-an-item` says: its top for any person, the
+  worker's detail last.
 
   ```markdown
   ---
-  title: Cache the price list
+  title: Prices answer from a cache
   labels:
     area: api
   parent: SW-3
   ---
+  Checkout reads prices from one cache, so it loads at once.
 
   ## Done when
 

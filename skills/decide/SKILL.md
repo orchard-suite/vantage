@@ -205,7 +205,8 @@ the same pass as the record, before anyone writes code for it.
    program's own records say where its work is tracked; file it there.
 3. **Find or file each item.** `vantage_find` the kind for the work
    first, and widen an item that covers it rather than add a second. A
-   new item is a `vantage_write` to the kind, with what done looks like.
+   new item is a `vantage_write` to the kind, with what done looks like,
+   written as `guide#writing-an-item` says.
    A part goes under its roadmap item (`part-of`).
 4. **Link both ways.** Link each item to the record
    (`vantage_item`, `link: {rel: decision}`), and the boxes it adds,

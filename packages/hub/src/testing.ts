@@ -37,6 +37,9 @@ import { FRAME_PATH, PAGE_HEADER } from './web/app-paths.ts';
 import type { PageModel } from './web/app-page.ts';
 import type { FrameModel } from './web/frame-model.ts';
 import type { ViewKind, ViewOf } from './web/views.ts';
+import { noNetwork, scratchContext } from './scratch.ts';
+
+export { noNetwork };
 
 export const TEST_CONNECTOR_ISSUER = 'https://login.example/tenant/v2.0';
 export const TEST_CONNECTOR_AUDIENCE = 'api://hub-client-id';
@@ -120,62 +123,10 @@ export interface TestOptions {
   readonly meter?: Meter;
 }
 
-interface Template {
-  /** The migrated database's files, which every copy starts from. */
-  readonly dump: Blob;
-  /** Postgres compiled once, so a copy only loads the files. */
-  readonly options: PGliteOptions;
-}
-
-let template: Promise<Template> | undefined;
-
-/**
- * One migrated database per process, which each test context starts a copy
- * of. A copy costs a fraction of starting a database and running every
- * migration, and a test still gets a database of its own.
- */
-function migratedTemplate(): Promise<Template> {
-  template ??= (async () => {
-    const file = (name: string) => Bun.file(new URL(name, import.meta.resolve('@electric-sql/pglite')));
-    const [pglite, initdb, data] = await Promise.all([file('pglite.wasm').arrayBuffer(), file('initdb.wasm').arrayBuffer(), file('pglite.data').arrayBuffer()]);
-    const options: PGliteOptions = { pgliteWasmModule: await WebAssembly.compile(pglite), initdbWasmModule: await WebAssembly.compile(initdb), fsBundle: new Blob([data]) };
-    const pg = await PGlite.create(options);
-    await migrate(connectPglite(pg), silentLogger);
-    // Tests set the clock back and back-date events, so the log's months reach a year behind (VAN-3122).
-    await pg.query("select item_event_months(now() - interval '1 year', now() + interval '3 months')");
-    // Written out, a copy starts without replaying the migrations' log.
-    await pg.exec('checkpoint');
-    const dump = await pg.dumpDataDir('none');
-    await pg.close();
-    return { dump, options };
-  })();
-  return template;
-}
-
-/** A database of the test's own, started from the migrated template. */
-async function migratedCopy(): Promise<PGlite> {
-  const { dump, options } = await migratedTemplate();
-  // A start with no room aborts the runtime, and every later test in the process fails; the error names what the process holds.
-  return PGlite.create({ ...options, loadDataDir: dump }).catch((e: unknown) => Promise.reject(outOfRoom(e)));
-}
-
 export async function testContext(opts: TestOptions = {}): Promise<AppContext> {
-  const config: Config = loadConfig({ ...TEST_ENV, ...(opts.env ?? {}) });
-  const raw = scoped(connectPglite(await migratedCopy()));
-  const load = new Load(raw, silentLogger, createLoadMetrics(opts.meter));
-  const db = measuredDb(eventReadsChecked(raw), load);
-  await syncBroker(db, config);
-  await syncCatalogPush(db, config);
-  await syncIndexPush(db, config);
-  const fetchImpl: typeof fetch = measuredFetch(opts.fetch ?? noNetwork(), load);
-  const render = measuredRender(createRenderPool({ threads: config.RENDER_THREADS, timeoutMs: config.RENDER_TIMEOUT_SECONDS * 1000, maxQueue: config.RENDER_QUEUE, log: silentLogger }), load);
-  return { config, db, dbRead: db, blob: measuredBlob(memoryBlobStore(), load), log: silentLogger, tracer: trace.getTracer('test'), metrics: createHubMetrics(opts.meter), load, connectors: createRegistry(opts.connectors ?? []), targets: defaultTargets(), indexTargets: (opts.indexTargets ?? []).reduce((r, x) => r.register(x), new IndexTargetRegistry()), fetch: fetchImpl, render, ai: providerFromConfig(config, fetchImpl, silentLogger) };
+  return scratchContext({ ...opts, env: { ...TEST_ENV, ...(opts.env ?? {}) }, wrap: (db) => eventReadsChecked(scoped(db)) });
 }
 
-/** A fetch that answers every request with a failure, so a test that reaches the network fails loudly. */
-export function noNetwork(): typeof fetch {
-  return Object.assign(async (_input: string | URL | Request, _init?: RequestInit) => new Response('no network in tests', { status: 599 }), { preconnect: () => undefined });
-}
 
 /** One request a fakeFetch saw; header names are lowercase. */
 export interface FakeCall {

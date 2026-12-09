@@ -22,13 +22,13 @@ check:
 # to judge.
 # The committed seed of each case's scores is no input: refreshing it does
 # not make a landing judge the skills again.
-EVAL_INPUTS = skills evals evals-hub scripts/eval-hub.ts .claude-plugin .mcp.json ':(exclude)evals/baseline.json' ':(exclude)evals-hub/sprout'
+EVAL_INPUTS = skills evals evals-hub scripts/eval-hub.ts .claude-plugin .mcp.json ':(exclude)evals/baseline.json'
 # Sprout's own cases (VAN-5042 point 21) run Sprout itself, the real engine
 # on a real hub, and judge its kernel and tools. Their inputs are the cases,
-# their runner, and the pin of Sprout's surface (evals-hub/sprout/surface.json),
+# their runner, and the pin of Sprout's surface (packages/hub/src/sprout/evals/surface.json),
 # which a test holds to the code: a change to Sprout's instructions or to a
 # tool's name, description, or schema moves the pin, and so runs them.
-SPROUT_INPUTS = evals-hub/sprout scripts/sprout-eval.ts scripts/sprout-eval ':(exclude)evals-hub/sprout/results'
+SPROUT_INPUTS = packages/hub/src/sprout/evals scripts/sprout-eval.ts
 # The plugin manifest's version belongs to the release, not to the evals: a
 # release that lands while a landing waits rewrites it, and must not make the
 # landing judge the same skills again. The pass is keyed by the manifest with

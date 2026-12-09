@@ -386,7 +386,9 @@ describe("Sprout's routes", () => {
     await h.call(ANA, `${SPROUT_API}/${c.id}`, 'PATCH', { title: 'Draw the shop' });
     const fresh = await pageModel({ app: h.app }, SPROUT_PAGE, ANA, 'sprout');
     expect(fresh.title).toBe('Sprout');
-    expect(fresh.view).toEqual({ kind: 'sprout', configured: true });
+    expect(fresh.view).toMatchObject({ kind: 'sprout', configured: true });
+    // The page says how conversations are kept: private unless the organization keeps records.
+    expect(fresh.view.keeping).toMatch(/^Your conversations are private/);
     const open = await pageModel({ app: h.app }, `${SPROUT_PAGE}/${c.id}`, ANA, 'sprout');
     expect(open.title).toBe('Draw the shop');
     expect(open.view.conversation).toMatchObject({ id: c.id, title: 'Draw the shop', state: 'done' });

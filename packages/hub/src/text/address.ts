@@ -19,6 +19,13 @@
 import { PREFIX_PATTERN, isUlid } from '@vantage/model';
 import { badRequest } from '../http.ts';
 
+/** The roots of the addresses that shape Sprout: its settings, its instruction layers, and its skills (sprout/text.ts). */
+const SPROUT_ROOTS = ['sprout', 'instructions', 'skills'] as const;
+
+/** Every first word of an address the hub claims for itself: no workspace takes one as its slug, or its address would mean the hub's thing. */
+export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'timesheet', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'budgets']);
+const isSproutAddress = (head: string): boolean => SPROUT_ROOTS.some((root) => head === root || head.startsWith(`${root}/`));
+
 /** The windows the load is read over, by the address's last step. */
 export const LOAD_WINDOWS = { '24h': 24, '7d': 168, '30d': 720 } as const;
 export type LoadHours = (typeof LOAD_WINDOWS)[keyof typeof LOAD_WINDOWS];
@@ -93,6 +100,8 @@ export type Address =
   | { readonly kind: 'utilization'; readonly id: string; readonly part?: string }
   /** The glossary (VAN-3099): every term the reader sees at `glossary`, the terms that reach a workspace nearest first at `glossary/<workspace>`; `#<word>` reads one word. */
   | { readonly kind: 'glossary'; readonly workspace?: string; readonly part?: string }
+  /** What shapes Sprout (VAN-5042): `sprout` its settings, `instructions[/<workspace>|/@me]` its instruction layers, `skills[/<plugin>/<name>]` its skills. `path` is the whole address. */
+  | { readonly kind: 'sprout'; readonly path: string; readonly part?: string }
   /** The caller's own work across every workspace: what they own, what their agents work now, what waits on them, what they watch, and what is due. */
   | { readonly kind: 'mine' }
   /** A set of items named by the item query (VAN-3042): `?owner: me state: open`. Its `#` is part of the query. */
@@ -168,6 +177,7 @@ export function parseAddress(text: string | undefined): Address {
     if (more.length) throw badRequest(`${raw} is not an address; a timesheet is timesheet/<period> or timesheet/<period>/<person>`);
     return { kind: 'timesheet', ...(period ? { period } : {}), ...(person ? { person } : {}), ...withPart };
   }
+  if (isSproutAddress(head)) return { kind: 'sprout', path: head.replace(/\/+$/, ''), ...withPart };
   if (head === 'glossary') return { kind: 'glossary', ...withPart };
   if (head.startsWith('glossary/') && head.length > 'glossary/'.length) return { kind: 'glossary', workspace: head.slice('glossary/'.length), ...withPart };
   if (head === 'queries') return { kind: 'queries' };
@@ -300,6 +310,8 @@ export function thingAddress(a: Address): string {
       return ['timesheet', a.period, a.person].filter(Boolean).join('/');
     case 'glossary':
       return a.workspace ? `glossary/${a.workspace}` : 'glossary';
+    case 'sprout':
+      return a.path;
     case 'mine':
       return MINE;
     case 'ask':

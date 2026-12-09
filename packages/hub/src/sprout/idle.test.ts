@@ -19,7 +19,7 @@ describe('a session at rest (VAN-5042 point 9)', () => {
     const es = await r.until(ended(2));
     expect(next.claude.starts[0]).toMatchObject({ resume: TEST_SESSION });
     // The same opening as before: the instructions are made from these alone, so the resumed turn reads the cache.
-    const opening = (o: (typeof r.claude.starts)[number]) => ({ person: o.person, outside: o.outside, tools: Object.keys(o.tools), mode: o.mode, model: o.model });
+    const opening = (o: (typeof r.claude.starts)[number]) => ({ person: o.person, outside: o.door.outside, tools: Object.keys(o.door.servers), mode: o.mode, model: o.model });
     expect(opening(next.claude.starts[0]!)).toEqual(opening(r.claude.starts[0]!));
     expect(next.claude.received[0]).toContain('two');
     expect(es.filter((e) => e.kind === 'turn.ended').map((e) => (e.kind === 'turn.ended' ? e.outcome : ''))).toEqual(['done', 'done']);

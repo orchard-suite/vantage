@@ -31,6 +31,7 @@ import { oneForm } from '../documents/one-form.ts';
 import { NoticesSettingSchema, noticesSetting, setNoticesSetting } from '../notify/reach.ts';
 import { inSession, setArea } from '../areas/area.ts';
 import { rekeyCheck, rekeyDryRun, rekeyPending } from '../tracking/rekey.ts';
+import { DEFAULT_WRITING, isDefault, writeWriting, writingSetting } from '../writing/settings.ts';
 
 export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -231,6 +232,18 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     const set = await ctx.load.budgets.save(p.orgId, await c.req.json().catch(() => null));
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'load.budgets', surface: p.surface, target: `org:${p.orgId}`, details: { budgets: set } });
     return c.json({ budgets: set });
+  });
+
+  reg.add({ method: 'get', path: '/admin/writing', summary: "How the organization's work items are written (VAN-3150): the section names, the limits a write is warned past, the rules, and the examples; the guide topic writing-an-item is drawn from them. The house defaults until an admin changes them", tag: 'admin', auth: 'admin' });
+  app.get('/admin/writing', async (c) => {
+    const w = await writingSetting(ctx.db, principal(c).orgId);
+    return c.json({ writing: w, defaults: DEFAULT_WRITING, custom: !isDefault(w) });
+  });
+
+  reg.add({ method: 'put', path: '/admin/writing', summary: 'Set how work items are written, all at once (VAN-3150); reset: true goes back to the house defaults. Every write is audited', tag: 'admin', body: { warn: 'true: a write past a limit hears what reads hard', limits: '{"title": 65, "opening": 160, "line": 25}', sections: '{"why": "Why", "out": "Not in this", "agent": "For the agent"}', rules: '["Write for someone outside the team."]', examples: '[{"name": "A small item", "text": "---\\ntitle: ..."}]', reset: 'true for the defaults' }, auth: 'admin' });
+  app.put('/admin/writing', async (c) => {
+    const p = principal(c);
+    return c.json(await writeWriting(ctx, p, await c.req.json().catch(() => null), p.surface));
   });
 
   reg.add({ method: 'post', path: '/admin/load/census', summary: 'Count what the hub holds now, as it does each night (VAN-3107): the database and its tables, data by workspace and source, the file store, and cleanup; the Load page reads it once the job ends', tag: 'admin', auth: 'admin', responses: { '202': 'queued' } });

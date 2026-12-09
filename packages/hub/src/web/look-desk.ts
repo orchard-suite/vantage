@@ -52,6 +52,10 @@ export const DESK_CSS = `
 .sg-keys{margin-left:auto;color:var(--muted);font-size:var(--fs-xs)}
 .sg-folds{display:flex;flex-direction:column;gap:8px}.sg-folds:empty{display:none}
 .sg-err{margin:0;color:var(--bad-ink);font-size:var(--fs-s)}
+.sg-sprout{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;padding:10px 12px;border:1px dashed var(--line);border-radius:var(--r-m);background:var(--panel);font-size:var(--fs-s);line-height:1.45;color:var(--ink)}
+.sg-sprout>span{flex:1 1 20em;min-width:0;overflow-wrap:anywhere}
+.sg-sprout small{color:var(--muted)}
+.sg-sprout.changed{color:var(--muted)}
 .sg-empty{align-items:flex-start;gap:6px}
 .cmp{display:flex;flex-direction:column;gap:12px}
 .cmp-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}

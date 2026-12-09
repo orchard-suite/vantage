@@ -29,15 +29,37 @@ interface Built {
 
 const built = new Map<string, Built>();
 
+/** One chunk in the build's manifest. */
+interface ManifestChunk {
+  readonly file: string;
+  readonly css?: readonly string[];
+  readonly imports?: readonly string[];
+}
+
+/** The stylesheets an entry needs: its own and those of every chunk it imports, which the page must link, since the browser loads no stylesheet a chunk names. Two entries share their code, and its styles, in a chunk of their own. */
+export function stylesOf(manifest: Readonly<Record<string, ManifestChunk>>, entryName: string): string[] {
+  const seen = new Set<string>();
+  const styles: string[] = [];
+  const walk = (name: string): void => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    const chunk = manifest[name];
+    for (const imported of chunk?.imports ?? []) walk(imported);
+    for (const f of chunk?.css ?? []) if (!styles.includes(f)) styles.push(f);
+  };
+  walk(entryName);
+  return styles;
+}
+
 /** An entry's script and stylesheets from the build's manifest: the app's, or another page's such as the Office pane. A hub with no build names the entry, so a test still draws the shell. */
 export function appBuild(entryName: string = ENTRY): Built {
   const known = built.get(entryName);
   if (known) return known;
   if (!existsSync(MANIFEST)) return { script: `${APP_ASSETS}${entryName}`, styles: [] };
-  const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8')) as Record<string, { file: string; css?: string[] }>;
+  const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8')) as Record<string, ManifestChunk>;
   const entry = manifest[entryName];
   if (!entry) throw new Error(`the app's build names no ${entryName}; run \`bun run build\``);
-  const b = { script: `${APP_ASSETS}${entry.file}`, styles: (entry.css ?? []).map((f) => `${APP_ASSETS}${f}`) };
+  const b = { script: `${APP_ASSETS}${entry.file}`, styles: stylesOf(manifest, entryName).map((f) => `${APP_ASSETS}${f}`) };
   built.set(entryName, b);
   return b;
 }
