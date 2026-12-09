@@ -14,7 +14,7 @@
  */
 import { mint } from '../tracking/codes.ts';
 import { once } from '../load/loader.ts';
-import { mappedFields, mediaType, type Ticket } from '@vantage/connectors';
+import { mappedFields, masksIn, mediaType, type Ticket } from '@vantage/connectors';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
@@ -38,6 +38,7 @@ import type { SourceRow } from './repo.ts';
 import { declareSeenLabels } from './mirror-kind.ts';
 import type { MirrorSetup } from './mirror-setup.ts';
 import { missedChanges, readHeard } from './mirror-heard.ts';
+import { maskMirror } from './mirror-mask.ts';
 
 export interface MirrorRow {
   readonly workspace_id: string;
@@ -62,6 +63,8 @@ export interface MirrorRow {
   readonly setup: MirrorSetup;
   /** When its connector was last served the net: a read of every ticket changed since the net before (mirror-heard.ts). */
   readonly net_at: Date | null;
+  /** The version of the secret guard's rules its stored text last passed (VANW-909). */
+  readonly masked_rules: number;
 }
 
 export const mirrorOfWorkspace = (db: Db, workspaceId: string): Promise<MirrorRow | undefined> => once(`mirror\n${workspaceId}`, ['workspace_mirrors'], () => maybe<MirrorRow>(db, 'select * from workspace_mirrors where workspace_id = $1', [workspaceId]));
@@ -185,24 +188,38 @@ async function wanted(r: Run, t: Ticket): Promise<Wanted | undefined> {
 const sameLabels = (a: Readonly<Record<string, LabelValue>>, b: Readonly<Record<string, LabelValue>>): boolean => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 const sameOwner = (a: Owner | null, b: Owner | null): boolean => a?.kind === b?.kind && a?.id === b?.id;
 
-/** Stores the bytes of each attachment the item does not have yet and the connector already sent; answers the events that name them. */
-async function filesFor(r: Run, t: Ticket, itemId: string): Promise<{ events: EventData[]; rows: { id: string; name: string; type: string; size: number; key: string; ref: string }[] }> {
+/** Stores the bytes of each attachment the item does not have yet and the connector already sent; answers the events that name them, and the attachments that have not arrived. */
+async function filesFor(r: Run, t: Ticket, itemId: string): Promise<{ events: EventData[]; rows: { id: string; name: string; type: string; size: number; key: string; ref: string }[]; missing: Ticket['attachments'] }> {
   const held = new Set((await r.ctx.db.query<{ ref: string }>('select ref from item_files where item_id = $1 and ref is not null', [itemId])).map((x) => x.ref));
   const events: EventData[] = [];
   const rows = [];
+  const missing: Ticket['attachments'][number][] = [];
   for (const a of t.attachments) {
-    if (!a.sha256 || held.has(a.id)) continue;
+    if (held.has(a.id)) continue;
+    if (!a.sha256) {
+      missing.push(a);
+      continue;
+    }
     // The item names the file where the connector dropped it: content addressed and never rewritten, so it is stored once.
     const key = connectorFileKey(r.m.org_id, r.source.id, a.sha256);
     const size = await r.ctx.blob.size(key);
-    if (size === undefined) continue;
+    if (size === undefined) {
+      missing.push(a);
+      continue;
+    }
     const id = randomId();
     const name = a.name.replace(/[^\w.\- ]+/g, '_').slice(0, 120) || a.id;
     const type = mediaType(a.contentType);
     rows.push({ id, name, type, size, key, ref: a.id });
     events.push({ type: 'attached', fileId: id, name, size, contentType: type });
   }
-  return { events, rows };
+  return { events, rows, missing };
+}
+
+/** An item's body says which of its ticket's attachments have not arrived, so a ticket whose content is only a file never reads as empty (VANW-909). */
+export function withMissing(body: string, missing: readonly { readonly name: string }[], url: string): string {
+  if (!missing.length) return body;
+  return `${body.trimEnd()}\n\n## Attachments not here yet\n\n${missing.map((a) => `- ${a.name.replace(/[\r\n]+/g, ' ')}: on [the ticket](${url}), not yet carried to the hub`).join('\n')}\n`;
 }
 
 /** Writes one ticket: a new item, or the changes to the one it has. */
@@ -212,6 +229,10 @@ async function writeTicket(r: Run, t: Ticket, w: Wanted, itemId: string | undefi
   const named = (s: ItemState): ReturnType<typeof namedBy> => namedBy(def, s, members);
   const id = itemId ?? randomId();
   const files = await filesFor(r, t, id);
+  const body = withMissing(w.body, files.missing, t.url);
+  // A ticket whose text the guard masked flags its item once (VANW-909).
+  const masked = masksIn(t);
+  const flag = masked > 0 && !(itemId && (await r.ctx.db.query('select 1 from item_events where item_id = $1 and type = $2 limit 1', [id, 'masked'])).length);
   const said = itemId ? new Set((await r.ctx.db.query<{ ref: string | null }>("select data -> 'said' ->> 'ref' as ref from item_events where item_id = $1 and type in ('noted', 'tracked')", [id])).map((x) => x.ref)) : new Set<string | null>();
   const notes = w.comments.filter((c) => !said.has(c.ref));
   const tracked = w.history.filter((h) => !said.has(h.said.ref));
@@ -221,18 +242,19 @@ async function writeTicket(r: Run, t: Ticket, w: Wanted, itemId: string | undefi
       ...notes.map((s) => ({ id, data: { type: 'noted' as const, text: s.text, said: { by: s.by, name: s.name, at: s.at, ref: s.ref } } })),
       ...tracked.map((h) => ({ id, data: { type: 'tracked' as const, said: h.said, changes: h.changes } })),
       ...files.events.map((data) => ({ id, data })),
+      ...(flag ? [{ id, data: { type: 'masked' as const, count: masked } }] : []),
     ];
     if (!before) {
       const state = w.state ?? startState(def).id;
       // The item takes the ticket's own number when its key carries the series' code and the number is free (VAN-3052).
       const { series, number, key } = await mint(tx, w.kind, t.key);
       const at = await defaultsFor(tx, r.m.org_id, r.m.workspace_id, null);
-      const bodyId = def.owner ? null : await saveBody(tx, id, w.body);
+      const bodyId = def.owner ? null : await saveBody(tx, id, body);
       const created: EventData = { type: 'created', key, number, series, kindId: w.kind.id, workspaceId: r.m.workspace_id, ref: t.key, title: w.title, state, class: classOf(def, state)!, askerId: w.asker, labels: w.labels, revision: null, bodyId, owner: w.owner ?? at.steward, scope: at.scope, imported: { ticket: t.key, url: t.url, opened: t.created, tracker: r.m.tracker, ...(t.resolved ? { closed: t.resolved } : {}) } };
       out.created++;
       return { events: [{ id, data: created }, ...w.holders.map((userId) => ({ id, data: { type: 'held' as const, userId } })), ...after], line: `mirrored ${key} from ${t.key}`, key, named };
     }
-    const body = before.bodyId ? (await maybe<{ text: string }>(tx, 'select text from item_bodies where id = $1', [before.bodyId]))?.text : undefined;
+    const had = before.bodyId ? (await maybe<{ text: string }>(tx, 'select text from item_bodies where id = $1', [before.bodyId]))?.text : undefined;
     const change = {
       ...(w.title !== before.title ? { title: w.title } : {}),
       ...(w.state !== undefined && w.state !== before.state ? { state: w.state, class: classOf(def, w.state)! } : {}),
@@ -240,7 +262,7 @@ async function writeTicket(r: Run, t: Ticket, w: Wanted, itemId: string | undefi
       // An item keeps the owner its tracker last named until the tracker names another: no fallback ever takes it (VAN-3090).
       ...(w.owner && !sameOwner(w.owner, before.owner) ? { owner: w.owner } : {}),
       ...(w.asker && w.asker !== before.askerId ? { askerId: w.asker } : {}),
-      ...(!def.owner && body !== w.body ? { bodyId: await saveBody(tx, id, w.body) } : {}),
+      ...(!def.owner && had !== body ? { bodyId: await saveBody(tx, id, body) } : {}),
     };
     const events = [...(Object.keys(change).length ? [{ id, data: { type: 'mirrored' as const, at: t.updated ?? new Date().toISOString(), ...change } }] : []), ...after];
     if (events.length) out.changed++;
@@ -343,6 +365,8 @@ export async function mirrorTickets(ctx: AppContext, source: SourceRow, tickets:
   if (declared.length) ctx.log.info('mirror.labels.declared', { workspaceId: m.workspace_id, declared });
   const home = declared.length ? ((await kindById(ctx.db, m.kind_id)) ?? found) : found;
   const u: Unmapped = {};
+  // What earlier runs copied passes the guard's rules of today before this batch lands (VANW-909).
+  await maskMirror(ctx, p, m).catch((err: unknown) => warnings.push(`stored text was not masked: ${(err as Error).message}`));
   const r: Run = { ctx, p, m, mapping, home, kinds: new Map([[home.address, home]]), people: trackerPeople(ctx, p, mapping, u, { make: true }), defaults: new Map(), u, source };
   const out = { created: 0, changed: 0, unchanged: 0, left: 0, notes: 0, files: 0 };
   const refs = tickets.flatMap((t) => [t.key, ...(t.formerKeys ?? [])]);

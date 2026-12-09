@@ -380,6 +380,11 @@ function searchSql(title: string, key: string, labels: string, bodyId: string): 
   return `to_tsvector('english', ${title} || ' ' || ${key} || ' ' || coalesce((select string_agg(value::text, ' ') from jsonb_each_text(${labels})), '') || ' ' || coalesce((select text from item_bodies where id = ${bodyId}), ''))`;
 }
 
+/** Puts an item's stored title and search words right after its text was masked in place (VANW-909); an item out of the index stays out. */
+export async function reindexMasked(db: Db, itemId: string, title: string): Promise<void> {
+  await db.query(`update item_rows set title = $2, search = case when search is null then null else ${searchSql('$2', 'key', 'labels', 'body_id')} end where id = $1`, [itemId, title]);
+}
+
 /**
  * Takes a workspace's items out of the search index, or puts them back
  * (VAN-3077). An archived workspace's items are in no search, so their

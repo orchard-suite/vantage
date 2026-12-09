@@ -20,3 +20,4 @@ export * from './observe-boundary.ts';
 export * from './connectors/index.ts';
 export * from './trackers/index.ts';
 export * from './process.ts';
+export * from './secret-mask.ts';
