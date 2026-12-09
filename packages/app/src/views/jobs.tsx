@@ -55,6 +55,11 @@ export function SpaceJobsView({ view: m }: { readonly view: ViewOf<'space-jobs'>
           <JobTable rows={m.mine} />
         </Sec>
       ) : null}
+      {m.people.length ? (
+        <Sec id="for-people" title="Jobs for people here" lead="Each works for one person, and acts as them. As an admin, you turn it on, pick its settings, and run it for them.">
+          <JobTable rows={m.people} />
+        </Sec>
+      ) : null}
       <Sec id="add" title="Add a job">
         {m.admin ? (
           <a className="btn sm primary" href={`/admin/jobs?workspace=${encodeURIComponent(m.slug)}#install`}>
