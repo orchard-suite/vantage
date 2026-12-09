@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.84.1](https://github.com/orchard-suite/vantage/compare/v5.84.0...v5.84.1) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** teams tab draws outside teams ([b381c6a](https://github.com/orchard-suite/vantage/commit/b381c6a3e95c678a7d474b0c9989c2c25110b880))
+
 ## [5.84.0](https://github.com/orchard-suite/vantage/compare/v5.83.0...v5.84.0) (2026-12-09)
 
 ### Features
