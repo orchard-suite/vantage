@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.90.0](https://github.com/orchard-suite/vantage/compare/v5.89.0...v5.90.0) (2026-12-09)
+
+### Features
+
+* **vantage:** rerun orchestrate to catch up ([3457da0](https://github.com/orchard-suite/vantage/commit/3457da08b570f1592e851648a404ca6a6e6601de))
+
+### Bug Fixes
+
+* **vantage:** keep skill descriptions in budget ([cc44b7a](https://github.com/orchard-suite/vantage/commit/cc44b7ae8d50766bfaf04bbfeeec6e21b3f46861))
+
 ## [5.89.0](https://github.com/orchard-suite/vantage/compare/v5.88.1...v5.89.0) (2026-12-09)
 
 ### Features
