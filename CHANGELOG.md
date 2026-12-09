@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.81.0](https://github.com/orchard-suite/vantage/compare/v5.80.0...v5.81.0) (2026-12-09)
+
+### Features
+
+* **vantage:** read t3 code for fixes, not parity ([8354b11](https://github.com/orchard-suite/vantage/commit/8354b113f48ecd625834f4a78a15525de00b231e))
+
 ## [5.80.0](https://github.com/orchard-suite/vantage/compare/v5.79.0...v5.80.0) (2026-12-09)
 
 ### Features
