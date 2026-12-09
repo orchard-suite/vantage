@@ -103,6 +103,7 @@ export async function sproutUseOf(db: Db, orgId: string, prices: PriceTable, now
           cache_read_tokens: Number(r.cache_read_tokens),
           cache_write_tokens: Number(r.cache_write_tokens),
           cost_usd: round(r.cost_usd, 4),
+          cost_per_turn_usd: round(r.cost_usd / r.turns, 4),
           cache_saved_usd: round(r.cache_saved_usd, 4),
           ...(r.wait_seconds === null ? {} : { wait_seconds: round(r.wait_seconds, 1), wait_seconds_max: round(r.wait_seconds_max ?? 0, 1) }),
           cut_short: r.cut_short,

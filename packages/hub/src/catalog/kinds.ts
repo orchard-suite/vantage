@@ -326,6 +326,7 @@ export const BLUEPRINTS: readonly Blueprint[] = [
       cache_read_tokens: { type: 'number', title: 'Cache reads', description: 'Input read from the cache, billed at a tenth or so' },
       cache_write_tokens: { type: 'number', title: 'Cache writes' },
       cost_usd: { type: 'number', title: 'Cost, US dollars' },
+      cost_per_turn_usd: { type: 'number', title: 'Cost a turn, US dollars', description: 'The cost over the turns, for a row that counts turns' },
       cache_saved_usd: { type: 'number', title: 'Cache saved, US dollars', description: "What reading the cache saved over fresh input, less what writing it cost over fresh input, at the hub's prices" },
       wait_seconds: { type: 'number', title: 'Wait, average seconds', description: 'How long a message waited for its turn to start, on average' },
       wait_seconds_max: { type: 'number', title: 'Wait, longest seconds' },

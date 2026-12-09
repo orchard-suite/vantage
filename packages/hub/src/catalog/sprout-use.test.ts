@@ -39,7 +39,7 @@ describe("Sprout's use in the catalog", () => {
     const out = await sproutUseOf(t.ctx.db, ada.principal.orgId, prices, now);
     const by = (b: string, name: string) => out.find((e) => e.fields['by'] === b && e.fields['name'] === name)?.fields;
     expect(out.every((e) => e.fields['day'] === day && e.fields['day_start'] === dayStart(yesterday).toISOString())).toBe(true);
-    expect(by('person', 'ada@example.com')).toMatchObject({ turns: 4, tool_calls: 4, tool_errors: 1, input_tokens: 400, output_tokens: 80, cache_read_tokens: 4000, cache_write_tokens: 200, cost_usd: 1, cache_saved_usd: 0.0293, wait_seconds: 3, wait_seconds_max: 4, cut_short: 1, stopped: 1, failed: 0 });
+    expect(by('person', 'ada@example.com')).toMatchObject({ turns: 4, tool_calls: 4, tool_errors: 1, input_tokens: 400, output_tokens: 80, cache_read_tokens: 4000, cache_write_tokens: 200, cost_usd: 1, cost_per_turn_usd: 0.25, cache_saved_usd: 0.0293, wait_seconds: 3, wait_seconds_max: 4, cut_short: 1, stopped: 1, failed: 0 });
     expect(by('workspace', ws.slug)).toMatchObject({ turns: 1, tool_calls: 3 });
     expect(by('model', 'claude-sonnet-5-5')).toMatchObject({ turns: 1, cut_short: 1, cache_saved_usd: 0.0027 });
     expect(by('tool', 'vantage_read')).toMatchObject({ tool_calls: 3, tool_errors: 1 });
