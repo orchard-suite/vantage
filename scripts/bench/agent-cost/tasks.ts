@@ -202,7 +202,7 @@ const ROADMAP_TABLE = ['| Outcome | Horizon | Owner | Short |', '|---|---|---|--
 
 /** An item the size of a real piece of work: a title, a few labels, and a body of a dozen short sections. */
 function itemBody(): string {
-  const out = ['---', 'title: Cache the price list', '---', ''];
+  const out = ['---', 'title: Cache the price list', '---', '', 'Checkout reads prices from one cache, so the cart loads at once.', '', '## Why', '', 'Every cart asks the price service again today.', ''];
   for (let i = 1; i <= 12; i++) out.push(`## Part ${i}`, '', `Part ${i} of the work keeps the price list warm for lane ${i}. `.repeat(3).trim(), '');
   out.push('## Done when', '', 'The price list answers from the cache in under 50 ms.');
   return out.join('\n');
