@@ -17,6 +17,7 @@ import { movedLabel } from './moved.ts';
 import { deriveTurnFolds, groupEntriesByTurn, terminalReplyIndex, type TurnFold, type TurnGroup } from './turn-folds.ts';
 import { isSubagentCall, isSubagentStep, subagentOf, type Subagent } from './subagents.ts';
 import { isShowCall, shownRowOf, type ShownRow } from './shown.ts';
+import { madeRowsOf, type MadeRow } from './made.ts';
 
 /** Where a message of the person's stands: in the conversation, or on its way to the hub. Messages that wait in the queue are the queue's to show. */
 export type Delivery = 'sent' | 'sending';
@@ -58,6 +59,8 @@ export type TimelineRow =
   | { readonly kind: 'assistant-meta'; readonly id: string; readonly at: string; readonly text: string; readonly stopped: boolean; readonly fork?: string }
   | WorkTimelineRow
   | ShownRow
+  /** A thing Sprout made or changed, as a card under the steps that made it. */
+  | MadeRow
   /** Questions Sprout asked, or a secret it waits on. */
   | { readonly kind: 'ask'; readonly id: string; readonly entry: EntryOf<'ask'> & { readonly body: Exclude<Ask, { kind: 'plan' }> } }
   /** A plan Sprout proposed: its card, and what the person made of it. */
@@ -227,7 +230,7 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
         index += group.length - 1;
         if (hidden) continue;
         const work = workGroupRows(group, active?.id, last, expandedWorkGroups);
-        rows.push(...work.rows);
+        rows.push(...work.rows, ...madeRowsOf(group));
         showsActivity ||= work.showsActivity;
         continue;
       }

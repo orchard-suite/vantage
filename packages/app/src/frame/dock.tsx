@@ -50,6 +50,12 @@ export function goDocked(conversation: string | null, from: DockStore = dock): v
   navigate(back && !back.startsWith(SPROUT_PAGE) ? back : '/');
 }
 
+/** Opens a thing beside the conversation: the page moves to it, and the conversation goes on in the dock (VAN-5042 point 11). */
+export function openDocked(conversation: string | null, href: string, from: DockStore = dock): void {
+  from.open(conversation);
+  navigate(href);
+}
+
 /** The full-screen view's way back to the dock. */
 export function DockButton({ conversation }: { readonly conversation: string | null }) {
   return (

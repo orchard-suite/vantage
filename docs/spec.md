@@ -1758,7 +1758,18 @@ export interface IndexTarget {
   a few words around the quote. Sprout reads each quote as data beside
   the words. The chip on a sent message opens the page and lights the
   passage, found again by its words after an edit; when the words are
-  gone, the chip says the passage changed and shows what was quoted. The dock opens on the person's
+  gone, the chip says the passage changed and shows what was quoted. A
+  thing Sprout made or changed (a diagram, a deck, a page, a record)
+  shows in the conversation as a card under the steps that made it,
+  read from the lines the hub's write answers (VAN-5042 point 11): its
+  title and its link, never its text. Open moves the page beside the
+  dock to the thing, drawn by its own page, and the full-screen view
+  moves into the dock to do it. The next change the person asks for
+  lands on the same thing, which redraws in place. A document's card
+  takes Undo while the version Sprout saved is still the newest: it
+  saves the version before as a new one. A document's card is dragged
+  to a space in the Spaces panel, or to a folder of the Docs, to keep
+  it there; its old address still finds it. The dock opens on the person's
   conversation for today, their chief of staff (VAN-5042 point 5): the
   person's first message of a day, in their own time zone, makes it
   (`POST /api/sprout` with `today`), so a turn under way in yesterday's

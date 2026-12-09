@@ -4,7 +4,7 @@
  * owner, and show filters are the address; narrowed to one space it is
  * that space's Docs, with its folders.
  */
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { FORM_WORD, LIBRARY_FORMS, docUrl, groups, libraryHref, narrowed, plural, type LibraryDoc, type LibraryGroup, type LibraryModel, type LibrarySpace } from '../../../hub/src/web/library-model.ts';
 import { STANDING_WORDS, bundleHref, type BundleCard } from '../../../hub/src/bundles/cards.ts';
@@ -15,6 +15,7 @@ import { FORM_ICON } from '../frame/spaces.tsx';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { navigate } from '../lib/router.ts';
+import { useKeepHere } from '../lib/thing-drag.ts';
 import { DocCard, DocRow } from './doc-card.tsx';
 
 type Model = ViewOf<'library'>;
@@ -200,7 +201,7 @@ function FolderBar({ m, w, count }: { readonly m: LibraryModel; readonly w: Libr
     <div className="folders">
       <div className="folder-chips" role="group" aria-label="Folders">
         {chip(all, 'grid', 'Every document', count, !m.query.folder, '')}
-        {folders.map((f) => chip(libraryHref(m.query, { folder: f.id }), 'layers', f.name, f.count, f.id === m.query.folder, f.id))}
+        {folders.map((f) => (w.author ? <FolderDrop key={f.id} space={w.slug} folder={f.id} name={f.name}>{chip(libraryHref(m.query, { folder: f.id }), 'layers', f.name, f.count, f.id === m.query.folder, f.id)}</FolderDrop> : chip(libraryHref(m.query, { folder: f.id }), 'layers', f.name, f.count, f.id === m.query.folder, f.id)))}
         {w.author ? (
           <details className="new-folder">
             <summary className="chip">
@@ -363,5 +364,15 @@ export function LibraryView({ view: m }: { readonly view: Model }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** A folder that keeps a thing Sprout made, dropped on its chip (VAN-5042 point 11). */
+function FolderDrop({ space, folder, name, children }: { readonly space: string; readonly folder: string; readonly name: string; readonly children: ReactNode }) {
+  const keep = useKeepHere(space, `the folder ${name}`, folder);
+  return (
+    <span className="folder-drop" {...keep.props} data-drop={keep.over ? 'over' : undefined}>
+      {children}
+    </span>
   );
 }

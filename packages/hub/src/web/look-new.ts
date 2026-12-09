@@ -96,6 +96,7 @@ export const NEW_CSS = `
 .folders{display:flex;flex-direction:column;gap:10px;margin-bottom:-12px}
 .folder-chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .folder-chips .chip{text-decoration:none}
+.folder-drop[data-drop=over]>.chip{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
 .folder-chips .chip .n{font:510 var(--fs-xs) var(--mono);color:var(--muted)}
 .new-folder{position:relative}
 .new-folder>summary{list-style:none;border-style:dashed}
