@@ -132,6 +132,8 @@ export interface ItemModel {
   readonly size?: string;
   /** The day it starts and the day it is due (VAN-3140), and whether the reader may set them. */
   readonly days: { readonly start?: string; readonly due?: string; readonly edit: boolean };
+  /** Whether the reader may name its owner (`PUT /items` with `owner`) and who works on it (`POST /items/<key>/hold` with `person`) from the page (VANW-913). */
+  readonly assign?: { readonly owner: boolean; readonly hold: boolean };
   /** Who an agent's live claim is for, when the reader may stop its run. */
   readonly stops?: string;
   /** The agent templates the reader may hand it to. */
@@ -354,6 +356,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(horizon ? { horizon } : {}),
     ...(size ? { size } : {}),
     days: { ...(label('start') ? { start: label('start')! } : {}), ...(label('due') ? { due: label('due')! } : {}), edit: m.author && !c.mirrored },
+    assign: { owner: m.author && !c.mirrored, hold: m.author && !c.mirrored && c.class !== 'done' },
     ...(m.stops ? { stops: m.stops } : {}),
     ...(m.noteReach ? { noteReach: m.noteReach } : {}),
     hand: offer?.mayHand ? offer.templates.map((t) => ({ name: t.name, title: t.title, hint: [t.discipline === 'change' ? 'Changes a repository' : 'Does the work, and you accept it', t.version !== null ? `version ${t.version}` : '', t.tested === 'passed' ? '' : 'its tests have not passed yet'].filter(Boolean).join(', ') })) : [],

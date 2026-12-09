@@ -274,4 +274,15 @@ describe('work comes in from another tracker once, item by item', () => {
       expect(await linksAt(s, 'CMT-12')).toEqual([]);
     });
   });
+
+  test("an import into a person's own space names that person as asker when a ticket names none, not whoever ran it (VANW-913)", async () => {
+    const s = await seeded();
+    const bob = (await s.t.ctx.db.query<{ id: string }>("select id from users where email = 'bob@example.com'"))[0]!.id;
+    const ws = (await s.t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [s.ws.slug]))[0]!.id;
+    await s.t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ('g-bob', $1, $2, 'user', $3, 'author')", [s.p.orgId, ws, bob]);
+    const runner = await s.t.bearer('bob');
+    await importTickets(s.t.ctx, runner.principal, { kind: 'SW', from: 'YouTrack https://tracker.example.com project BCN', mapping: parseMapping(MAPPING), tickets: [TICKETS[0]!], phase: 'items', dryRun: false });
+    const asker = (await s.t.ctx.db.query<{ asker_id: string }>("select asker_id from items where ref = 'BCN-1'"))[0]?.asker_id;
+    expect(asker).toBe(s.p.userId);
+  });
 });

@@ -270,7 +270,7 @@ export async function importTickets(ctx: AppContext, caller: Principal, given: T
           const bodyId = def.owner ? null : await saveBody(tx, id, bodyOf(t, input.from, placed.sections));
           const title = (t.title.trim() || t.key).slice(0, TITLE_MAX);
           const events: { id: string; data: EventData }[] = [
-            { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: t.key, title, state: stateId, class: classOf(def, stateId)!, askerId: asker?.kind === 'user' ? asker.id : p.userId, labels, revision: null, bodyId, owner: owner ? { kind: owner.kind, id: owner.id } : at.steward, scope: at.scope, imported: { ticket: t.key, url: t.url, opened: t.created, ...(t.resolved ? { closed: t.resolved } : {}) } } },
+            { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: t.key, title, state: stateId, class: classOf(def, stateId)!, askerId: asker?.kind === 'user' ? asker.id : at.person?.id ?? p.userId, labels, revision: null, bodyId, owner: owner ? { kind: owner.kind, id: owner.id } : at.steward, scope: at.scope, imported: { ticket: t.key, url: t.url, opened: t.created, ...(t.resolved ? { closed: t.resolved } : {}) } } },
             ...holders.map((userId) => ({ id, data: { type: 'held' as const, userId } })),
             ...said.map((s) => ({ id, data: { type: 'noted' as const, text: s.text, said: { by: s.by, name: s.name, at: s.at } } })),
             ...tracked.map((h) => ({ id, data: { type: 'tracked' as const, said: h.said, changes: h.changes } })),

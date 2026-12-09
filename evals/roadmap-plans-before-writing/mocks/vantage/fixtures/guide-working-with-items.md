@@ -238,7 +238,10 @@
   questions, and are told when it waits for them or slips. In the text it is `owner:
   ada@example.com` (or `team:platform`, or `none`). It serves a scope from
   the scope tree, `scope: payments`; with none it serves its workspace's.
-  A new item with no owner takes its scope's steward. A scope the tree
+  A new item with no owner takes its scope's steward; in a person's own
+  space with no steward, that person. An item a tracker import brings
+  into a person's own space names that person as its asker when the
+  ticket names none, never the run that imported it. A scope the tree
   does not have is refused. `owner: steward` gives an item its scope's
   steward now; `owner: none | owner: steward` gives every ownerless item
   its own.
