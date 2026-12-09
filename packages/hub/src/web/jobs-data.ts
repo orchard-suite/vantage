@@ -76,9 +76,9 @@ export async function adminJobsData(ctx: AppContext, p: Principal): Promise<Admi
   return { installs: read.installs, catalog: read.catalog, ...(read.error ? { error: read.error } : {}), ...(templates ? { templates } : {}), settings, targets, rules, acts };
 }
 
-/** One space's jobs: its workspace jobs, its live templates, and its personal jobs that serve the reader, each with its last run. */
+/** One space's jobs: its workspace jobs, its live templates, and its personal jobs that serve the reader, or every one for an org admin, each with its last run. */
 export async function spaceJobsData(ctx: AppContext, p: Principal, ws: AccessibleWorkspace): Promise<SpaceJobsData> {
-  const all = (await liveInstalls(ctx.db, p.orgId, ws.id)).filter((i) => i.mode !== 'personal' || i.people.some((x) => x.user === p.userId));
-  const [read, settings, me, held, last] = await Promise.all([metered(ctx, p.orgId, all), jobSettings(ctx.db, p.orgId), addressesOf(ctx, [p.userId]), heldWorkspace(ctx.db, ws.id), lastRuns(ctx, p.orgId, all, p.userId)]);
+  const all = (await liveInstalls(ctx.db, p.orgId, ws.id)).filter((i) => p.admin || i.mode !== 'personal' || i.people.some((x) => x.user === p.userId));
+  const [read, settings, me, held, last] = await Promise.all([metered(ctx, p.orgId, all), jobSettings(ctx.db, p.orgId), addressesOf(ctx, [p.userId]), heldWorkspace(ctx.db, ws.id), lastRuns(ctx, p.orgId, all, p.admin ? null : p.userId)]);
   return { slug: ws.slug, installs: read.installs, catalog: read.catalog, ...(read.error ? { error: read.error } : {}), me: me.get(p.userId) ?? '', holds: isWorkspaceOwner(p, ws), admin: p.admin, stopped: held !== undefined, models: settings.models, last };
 }

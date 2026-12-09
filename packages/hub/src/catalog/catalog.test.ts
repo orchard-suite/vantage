@@ -99,6 +99,14 @@ describe('the catalog push', () => {
     expect(all.some((e) => e.blueprint === `${PREFIX}document` && e.title === 'Shop plan')).toBe(false);
   });
 
+  test('a restricted area stays out of the catalog, since it is hidden by design', async () => {
+    const { t, ada, org, entities } = await seeded();
+    await t.ctx.db.query("insert into workspaces (id, org_id, kind, name, slug, owner_user_id, area_of) select 'area-1', org_id, 'area', 'Ada (restricted)', 'ada-restricted', owner_user_id, id from workspaces where org_id = $1 and kind = 'personal' limit 1", [ada.principal.orgId]);
+    expect(await pushCatalog(t.ctx, ada.principal.orgId)).toMatchObject({ status: 'pushed' });
+    expect(entities().some((e) => e.key === `${org}/ada-restricted`)).toBe(false);
+    expect(entities().some((e) => e.blueprint === `${PREFIX}workspace`)).toBe(true);
+  });
+
   test('the conflict kind offers every state a conflict can hold, so the catalog takes a settled or dismissed one', async () => {
     const { t } = await seeded();
     const check = (await t.ctx.db.query<{ def: string }>("select pg_get_constraintdef(oid) as def from pg_constraint where conname = 'standard_conflicts_state_check'"))[0]!.def;

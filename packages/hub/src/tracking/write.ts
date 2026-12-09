@@ -52,6 +52,7 @@ import { withFreed } from './freed.ts';
 import { itemTransaction } from './feed.ts';
 import { refusePersonLines } from './criteria.ts';
 import { editBody } from './body.ts';
+import { readsHard } from '../writing/on-write.ts';
 
 /** What a write answers: one line, and the item as it stands after. */
 export interface WriteAnswer {
@@ -235,8 +236,13 @@ export interface PutInput {
 /** A put that only delegates: the owner may send it without writing the workspace. */
 const onlyDelegates = (input: PutInput): boolean => input.delegate !== undefined && Object.entries(input).every(([k, v]) => v === undefined || ['item', 'kind', 'ref', 'delegate'].includes(k));
 
-/** Makes an item or changes the fields it names. Fields it does not name stay as they are. */
+/** Makes an item or changes the fields it names, and says what in its words reads hard for a person (VAN-3150). Fields it does not name stay as they are. */
 export async function put(ctx: AppContext, p: Principal, input: PutInput, key: string | undefined): Promise<WriteAnswer> {
+  const a = await putItem(ctx, p, input, key);
+  return a.status === 'done' && !p.mirror && !p.module && !input.copied ? { ...a, line: `${a.line}${await readsHard(ctx, p, a.key, input)}` } : a;
+}
+
+async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: string | undefined): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
   if (again) return again;
   const titleMax = input.copied ? TITLE_MAX : WRITTEN_TITLE_MAX;

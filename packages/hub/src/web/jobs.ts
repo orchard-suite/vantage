@@ -5,7 +5,8 @@
  * it. Each space's own Jobs page is at /w/<slug>/jobs (VAN-3112): every job
  * that works there; its owner or an org admin holds each workspace job's
  * switch, and each personal job there that serves the reader shows with
- * their own. Jobs, at /admin/jobs, is the admin's: install a template into
+ * their own. An org admin also sees each personal job there for every
+ * other person it serves, and acts for that person. Jobs, at /admin/jobs, is the admin's: install a template into
  * a workspace, every install with its spend and what its runs did, by
  * workspace, and the models and cap every job keeps to. A live template
  * installed in a space is no job (ORC-0067): it shows beside the jobs as
@@ -14,6 +15,7 @@
  */
 import type { JobsData, AdminJobsData, SpaceJobsData } from './jobs-data.ts';
 import { plural } from './library.ts';
+import { lastKey } from '../jobs/last-run.ts';
 import { meterOf, personalRow, toolRow, triggerWords, usd, workspaceRow, type JobMeter, type JobRow, type JobStop, type ToolRow } from './job-card.ts';
 
 export interface JobsPage {
@@ -33,7 +35,7 @@ export function jobsPage(d: JobsData): JobsPage {
   const owned = d.installs.filter((i) => i.mode === 'workspace' && d.owns.has(i.workspace));
   return {
     ...(d.error ? { error: d.error } : {}),
-    personal: mine.map((i) => personalRow(i, d.me, d.catalog, scale, d.last.get(i.id))),
+    personal: mine.map((i) => personalRow(i, d.me, d.me, d.catalog, scale, d.last.get(lastKey(i.id, d.me)))),
     spaces: owned.map((i) => workspaceRow(i, { holds: true, models: d.settings.models, catalog: d.catalog, scale, last: d.last.get(i.id) })),
     tools: d.installs.filter((i) => i.mode === 'live' && d.owns.has(i.workspace)).map((i) => toolRow(i, true)),
     stops: [...d.owns].filter((slug) => d.installs.some((i) => i.workspace === slug)).map((slug) => ({ slug, name: slug, stopped: d.stopped.has(slug) })),
@@ -52,6 +54,8 @@ export interface SpaceJobsPage {
   readonly space: readonly JobRow[];
   /** Its personal jobs that serve the reader. */
   readonly mine: readonly JobRow[];
+  /** For an org admin: each personal job here for each other person it serves, one row per person. */
+  readonly people: readonly JobRow[];
   /** Its live templates: tools Sprout holds for each person who belongs here. */
   readonly tools: readonly ToolRow[];
   readonly stop?: JobStop;
@@ -61,9 +65,10 @@ export function spaceJobsPage(d: SpaceJobsData, name: string): SpaceJobsPage {
   const scale = scaleOf(d);
   const space = d.installs.filter((i) => i.mode === 'workspace');
   const mine = d.installs.filter((i) => i.mode === 'personal' && i.people.some((x) => x.address === d.me));
+  const people = d.admin ? d.installs.filter((i) => i.mode === 'personal').flatMap((i) => i.people.filter((x) => x.address !== d.me).map((x) => ({ i, x }))) : [];
   const tools = d.installs.filter((i) => i.mode === 'live');
-  const jobs = space.length + mine.length;
-  const on = space.filter((i) => i.on).length + mine.filter((i) => i.people.some((x) => x.address === d.me && x.on)).length;
+  const jobs = space.length + mine.length + people.length;
+  const on = space.filter((i) => i.on).length + mine.filter((i) => i.people.some((x) => x.address === d.me && x.on)).length + people.filter(({ x }) => x.on).length;
   const spent = d.installs.reduce((s, i) => s + (i.meter?.month ?? 0), 0);
   return {
     slug: d.slug,
@@ -73,7 +78,8 @@ export function spaceJobsPage(d: SpaceJobsData, name: string): SpaceJobsPage {
     holds: d.holds,
     admin: d.admin,
     space: space.map((i) => workspaceRow(i, { holds: d.holds, models: d.models, catalog: d.catalog, scale, last: d.last.get(i.id) })),
-    mine: mine.map((i) => personalRow(i, d.me, d.catalog, scale, d.last.get(i.id))),
+    mine: mine.map((i) => personalRow(i, d.me, d.me, d.catalog, scale, d.last.get(lastKey(i.id, d.me)))),
+    people: people.map(({ i, x }) => personalRow(i, x.address, d.me, d.catalog, scale, d.last.get(lastKey(i.id, x.address)))),
     tools: tools.map((i) => toolRow(i, d.holds)),
     ...(d.holds && (space.length || tools.length) ? { stop: { slug: d.slug, name, stopped: d.stopped } } : {}),
   };

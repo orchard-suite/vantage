@@ -40,6 +40,7 @@ import { AdminRevisions, AdminSpend } from './admin-spend.tsx';
 import { AdminSprout } from './admin-sprout.tsx';
 import { SproutRecords } from './sprout-records.tsx';
 import { AdminLoad } from './admin-load.tsx';
+import { AdminWriting } from './admin-writing.tsx';
 import { AdminAccess, AdminGovernance } from './admin-govern.tsx';
 import { RecordsView } from './records.tsx';
 import { RecordView } from './record.tsx';
@@ -102,6 +103,7 @@ const VIEWS: Views = {
   'admin-hub': AdminHub,
   'admin-spend': AdminSpend,
   'admin-load': AdminLoad,
+  'admin-writing': AdminWriting,
   'admin-workspace': AdminWorkspace,
   'admin-person': AdminPerson,
   'admin-governance': AdminGovernance,

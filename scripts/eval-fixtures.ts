@@ -44,6 +44,8 @@ const TOPICS: Record<string, string[]> = {
   'triage-job-triages': ['the-triage-job', 'risks-and-requests', 'alignment'],
   'align-weighs-the-problem': ['alignment'],
   'showcase-job-makes-page': ['the-showcase-job', 'showcases'],
+  'work-writes-item': ['writing-an-item', 'working-with-items'],
+  'work-writes-request': ['writing-an-item', 'working-with-items'],
 };
 
 /** Each case's lint fixtures: the file it writes, and the document it lints. */

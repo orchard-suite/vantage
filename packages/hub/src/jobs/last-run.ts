@@ -1,7 +1,8 @@
 /**
  * Each install's last fire, as a job's row shows it (VAN-3112): when it
  * fired, how it went, the run's page when the run reached the hub, and
- * the items the run made. A personal job's is the reader's own last fire.
+ * the items the run made. A personal job's is one person's own last fire:
+ * the reader's, or each person's for an org admin who reads them all.
  */
 import type { AppContext } from '../context.ts';
 import type { Install } from './install.ts';
@@ -25,13 +26,17 @@ export interface LastRun {
 /** Items a row names before it says "and N more". */
 const MADE_SHOWN = 3;
 
-export async function lastRuns(ctx: AppContext, orgId: string, installs: readonly Install[], reader: string): Promise<Map<string, LastRun>> {
+/** Where a job's last run sits in the map: a workspace job by its id, a personal job by its id and its person's address. */
+export const lastKey = (install: string, person?: string): string => (person === undefined ? install : `${install} ${person}`);
+
+/** Each install's last fire: a personal job's for the reader by user id, or for every person it serves with null. */
+export async function lastRuns(ctx: AppContext, orgId: string, installs: readonly Install[], reader: string | null): Promise<Map<string, LastRun>> {
   if (!installs.length) return new Map();
-  const fires = await ctx.dbRead.query<{ install_id: string; run: string; at: Date; held: string | null; refused: string | null; page: boolean }>(
-    `select distinct on (f.install_id) f.install_id, f.run, f.at, f.held, f.refused, exists (select 1 from runs r where r.org_id = $1 and r.id = f.run) as page
-       from job_fires f join job_installs i on i.id = f.install_id
-      where f.org_id = $1 and f.install_id = any($2::text[]) and (case when i.mode = 'personal' then f.person = $3 else f.person is null end)
-      order by f.install_id, f.at desc`,
+  const fires = await ctx.dbRead.query<{ install_id: string; person: string | null; run: string; at: Date; held: string | null; refused: string | null; page: boolean }>(
+    `select distinct on (f.install_id, f.person) f.install_id, coalesce(lower(u.email), f.person) as person, f.run, f.at, f.held, f.refused, exists (select 1 from runs r where r.org_id = $1 and r.id = f.run) as page
+       from job_fires f join job_installs i on i.id = f.install_id left join users u on u.id = f.person
+      where f.org_id = $1 and f.install_id = any($2::text[]) and (case when i.mode = 'personal' then ($3::text is null or f.person = $3) else f.person is null end)
+      order by f.install_id, f.person, f.at desc`,
     [orgId, installs.map((i) => i.id), reader],
   );
   if (!fires.length) return new Map();
@@ -47,7 +52,7 @@ export async function lastRuns(ctx: AppContext, orgId: string, installs: readonl
   return new Map(
     fires.map((f) => {
       const mine = made.filter((m) => m.run === f.run);
-      return [f.install_id, { run: f.run, at: new Date(f.at).toISOString(), state: stateOf.get(f.run) ?? 'sent', held: f.held, refused: f.refused, page: f.page, made: mine.slice(0, MADE_SHOWN).map((m) => ({ key: m.key, workspace: m.workspace })), more: Math.max(0, mine.length - MADE_SHOWN) }];
+      return [lastKey(f.install_id, f.person ?? undefined), { run: f.run, at: new Date(f.at).toISOString(), state: stateOf.get(f.run) ?? 'sent', held: f.held, refused: f.refused, page: f.page, made: mine.slice(0, MADE_SHOWN).map((m) => ({ key: m.key, workspace: m.workspace })), more: Math.max(0, mine.length - MADE_SHOWN) }];
     }),
   );
 }

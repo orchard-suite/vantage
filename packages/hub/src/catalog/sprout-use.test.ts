@@ -27,16 +27,20 @@ describe("Sprout's use in the catalog", () => {
     await turn('t1', yesterday, { workspace: wsId, tools: 3, errors: 1, waited: 2000 });
     await turn('t2', yesterday, { outcome: 'stopped', limit: 'cost', waited: 4000, model: 'claude-sonnet-5-5' });
     await turn('t3', now, { workspace: wsId });
+    // A turn in a restricted area counts for its person, never under the area's name.
+    await t.ctx.db.query("insert into workspaces (id, org_id, kind, name, slug, owner_user_id, area_of) select 'area-1', org_id, 'area', 'Ada (restricted)', 'ada-restricted', owner_user_id, id from workspaces where org_id = $1 and kind = 'personal' limit 1", [ada.principal.orgId]);
+    await turn('t4', yesterday, { workspace: 'area-1' });
     await t.ctx.db.query("insert into sprout_skill_uses (id, org_id, namespace, name, conversation_id, user_id, created_at) values ('u1', $1, 'estate', 'chief-of-staff', 'c1', $2, $3)", [ada.principal.orgId, ada.principal.userId, yesterday]);
     const day = dayOf(yesterday);
     const out = await sproutUseOf(t.ctx.db, ada.principal.orgId, now);
     const by = (b: string, name: string) => out.find((e) => e.fields['by'] === b && e.fields['name'] === name)?.fields;
     expect(out.every((e) => e.fields['day'] === day)).toBe(true);
-    expect(by('person', 'ada@example.com')).toMatchObject({ turns: 2, tool_calls: 3, tool_errors: 1, input_tokens: 200, output_tokens: 40, cache_read_tokens: 2000, cache_write_tokens: 100, cost_usd: 0.5, wait_seconds: 3, wait_seconds_max: 4, cut_short: 1, stopped: 1, failed: 0 });
+    expect(by('person', 'ada@example.com')).toMatchObject({ turns: 3, tool_calls: 3, tool_errors: 1, input_tokens: 300, output_tokens: 60, cache_read_tokens: 3000, cache_write_tokens: 150, cost_usd: 0.75, wait_seconds: 3, wait_seconds_max: 4, cut_short: 1, stopped: 1, failed: 0 });
     expect(by('workspace', ws.slug)).toMatchObject({ turns: 1, tool_calls: 3 });
     expect(by('model', 'claude-sonnet-5-5')).toMatchObject({ turns: 1, cut_short: 1 });
     expect(by('skill', 'estate:chief-of-staff')).toEqual({ day, by: 'skill', name: 'estate:chief-of-staff', uses: 1 });
     expect(out.map((e) => e.blueprint)).toEqual(out.map(() => 'vantage_sprout_use'));
     expect(out.find((e) => e.fields['by'] === 'workspace' && !e.fields['name'])).toBeUndefined();
+    expect(out.some((e) => e.fields['name'] === 'ada-restricted')).toBe(false);
   });
 });

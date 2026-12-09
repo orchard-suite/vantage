@@ -44,7 +44,7 @@ export async function sproutUseOf(db: Db, orgId: string, now = new Date()): Prom
   const args = [orgId, timeZone(), from, until];
   const turns = await db.query<TurnRow>(
     `with t as (
-       select to_char(t.created_at at time zone $2, 'YYYY-MM-DD') as day, lower(u.email) as person, w.slug as workspace, t.model, t.tools, t.tool_errors, t.input_tokens, t.output_tokens, t.cache_read_tokens, t.cache_write_tokens, t.cost_usd, t.waited_ms, t.limit_hit, t.outcome
+       select to_char(t.created_at at time zone $2, 'YYYY-MM-DD') as day, lower(u.email) as person, case when w.kind = 'area' then null else w.slug end as workspace, t.model, t.tools, t.tool_errors, t.input_tokens, t.output_tokens, t.cache_read_tokens, t.cache_write_tokens, t.cost_usd, t.waited_ms, t.limit_hit, t.outcome
          from sprout_turns t join users u on u.id = t.user_id left join workspaces w on w.id = t.workspace_id
         where t.org_id = $1 and t.created_at >= $3 and t.created_at < $4)
      select day, case when grouping(person) = 0 then 'person' when grouping(workspace) = 0 then 'workspace' else 'model' end as by,

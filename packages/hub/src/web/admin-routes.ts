@@ -1,7 +1,7 @@
 /**
  * The admin console's pages, mounted at /admin, for org admins only, each
  * a section under the Settings nav: the Overview, People and one person,
- * Workspaces (or a search) and one workspace, Access, Governance, Model
+ * Workspaces (or a search) and one workspace, Access, Governance, Writing, Model
  * use, Agent spend, Jobs, Sprout, Sprout's tools, Load, Connectors and publications, and Hub
  * settings. Each answers its model for the app to draw.
  */
@@ -43,6 +43,7 @@ import { adminSproutModel } from './admin-sprout.ts';
 import { sproutAdminData } from './admin-sprout-data.ts';
 import { sproutThing } from '../sprout/text.ts';
 import { layerVersions } from '../sprout/layers.ts';
+import { isDefault, writingSetting } from '../writing/settings.ts';
 
 export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -164,6 +165,12 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const [g, a] = await Promise.all([governance(ctx.dbRead, p.orgId), access(ctx.dbRead, p.orgId)]);
     for (const x of g.findings) ctx.metrics.governanceFindings.add(1, { kind: x.kind, severity: x.severity });
     return sendAdmin(ctx, c, p, 'governance', 'Governance', { kind: 'admin-governance', ...adminGovernanceModel(g, a.deputies) });
+  });
+
+  app.get('/writing', async (c) => {
+    const p = admin(c);
+    const writing = await writingSetting(ctx.dbRead, p.orgId);
+    return sendAdmin(ctx, c, p, 'writing', 'Writing', { kind: 'admin-writing', writing, custom: !isDefault(writing) });
   });
 
   app.get('/access', async (c) => {

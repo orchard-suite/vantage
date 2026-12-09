@@ -96,7 +96,7 @@ describe('keys link to their things', () => {
     expect(part).toMatch(/^=== SHOP-3001#decision {2}version \S+ {2}lines \d+-\d+ of \d+ {2}url http:\/\/hub\.test\/w\/[^/]+\/decisions\/SHOP-3001 ===/);
     expect(await ada.call('vantage_find', { query: 'hub.test', in: 'SW' })).not.toContain('ADA-1:');
     // The text reads back and writes as it was: the URL is the hub's.
-    expect(await ada.call('vantage_patch', { edits: [{ address: 'ADA-1', old: 'Done when ADA-2 ships too.', new: 'Done when ADA-2 ships.' }] })).toBe(`saved ADA-1 (body) ${url}`);
+    expect((await ada.call('vantage_patch', { edits: [{ address: 'ADA-1', old: 'Done when ADA-2 ships too.', new: 'Done when ADA-2 ships.' }] })).split('\n')[0]).toBe(`saved ADA-1 (body) ${url}`);
   });
 
   test('a move and a write answer name each thing with its URL, once', async () => {
@@ -104,7 +104,7 @@ describe('keys link to their things', () => {
     // A line starts with its item's key, as the bridge reads it, and names the item's title after its key and ends with its URL the first time.
     expect(moved.split('\n')[0]).toBe(`ADA-1 (Cache the price list) moved open → doing (start); you hold it while you work it ${url}`);
     expect(moved.split('\n')[1]).toMatch(/^ADA-1 waits-on \[ADA-2 \([^)]+\)\]\(http:\/\/hub\.test\/w\/[^/]+\/work\/ADA-2\)$/);
-    expect(await ada.call('vantage_write', { writes: [{ address: 'SW', text: ITEM('Retire the old price feed', 'Once ADA-1 is done.') }] })).toMatch(/^created ADA-3: Retire the old price feed \(Open\) http:\/\/hub\.test\/w\/[^/]+\/work\/ADA-3$/);
+    expect((await ada.call('vantage_write', { writes: [{ address: 'SW', text: ITEM('Retire the old price feed', 'Once ADA-1 is done.') }] })).split('\n')[0]).toMatch(/^created ADA-3: Retire the old price feed \(Open\) http:\/\/hub\.test\/w\/[^/]+\/work\/ADA-3$/);
   });
 
   test('an item page, a record page, and the viewer link the keys the reader may open', async () => {
