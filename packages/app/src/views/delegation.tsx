@@ -70,7 +70,7 @@ export function DelegationView({ view: m }: { readonly view: Delegation }) {
     e.preventDefault();
     setError(null);
     const body = terms(shown, ends, quiet);
-    if (!body.policy.length) return setError('Pick at least one act it may take alone. To take every act from it, revoke the delegation.');
+    if (!body.policy.length) return setError('Pick at least one act it may take alone. To take every act away, end it.');
     if (m.number === null && !over) return setError('Pick where it acts.');
     setBusy(true);
     const req =
@@ -189,7 +189,7 @@ export function DelegationView({ view: m }: { readonly view: Delegation }) {
             <WriteError text={error} />
             <div className="dg-bar">
               <button className="btn primary" type="submit" disabled={busy}>
-                {m.number !== null ? 'Save the delegation' : 'Grant the delegation'}
+                {m.number !== null ? 'Save' : 'Let it work alone'}
               </button>
               <a className="btn" href={home}>
                 Cancel

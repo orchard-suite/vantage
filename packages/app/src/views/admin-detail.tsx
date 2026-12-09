@@ -186,7 +186,7 @@ export function AdminWorkspace({ view: m }: { readonly view: Ws }) {
                   </b>
                   <span>{k.stages}</span>
                   <span className={k.nobody ? 'bad-ink' : undefined}>{k.summary}</span>
-                  {k.gates.length ? <span>Gates: {k.gates.join('; ')}</span> : null}
+                  {k.gates.length ? <span>Approvals: {k.gates.join('; ')}</span> : null}
                 </div>
               </li>
             ))}

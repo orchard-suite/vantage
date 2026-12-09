@@ -100,7 +100,7 @@ describe('Tokens and connections', () => {
     expect(c.querySelector('#sub code')?.textContent).toBe('subject-0123');
     expect(c.querySelector('#connect')).not.toBeNull();
     const none = drawIn(<TokensView view={view({ agents: [], delegations: [], tokens: [] })} />).container;
-    expect(texts(none, '.st-note, .f-hint')).toEqual(['No agent acts for you yet. Connect one below.', 'Connect an agent first. Then you can let it act here.', 'No delegations yet.', 'No tokens yet.']);
+    expect(texts(none, '.st-note, .f-hint')).toEqual(['No agent acts for you yet. Connect one below.', 'Connect an agent first. Then you can let it act here.', 'No agent works alone yet.', 'No tokens yet.']);
   });
 });
 

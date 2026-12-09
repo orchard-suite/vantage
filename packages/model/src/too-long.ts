@@ -13,13 +13,13 @@ export function tooLongError(noun: string, rule: string): { error: (issue: { inp
   return { error: (issue) => (typeof issue.input === 'string' ? tooLong(noun, issue.input.length, rule) : rule) };
 }
 
-/** The longest title a person or an agent writes to an item: one short line a person reads at a glance (VAN-0009). */
+/** The longest title a person or an agent writes to an item: one short line a person reads at a glance (VAN-0010). */
 export const WRITTEN_TITLE_MAX = 80;
 
 /** What a written title is, as a refusal says it. */
 export const WRITTEN_TITLE_RULE = `a title is 1 to ${WRITTEN_TITLE_MAX} characters: one short line in plain words; the detail goes in the body (guide#writing-for-a-person)`;
 
-/** The longest run summary and handoff note, a few plain sentences a person reads on the Desk (VAN-0009); a longer account is a file on the item. */
+/** The longest run summary and handoff note, a few plain sentences a person reads on the Desk (VAN-0010); a longer account is a file on the item. */
 export const RUN_TEXT_MAX = 400;
 
 /** What a run summary and a handoff note are, as a refusal says it. */

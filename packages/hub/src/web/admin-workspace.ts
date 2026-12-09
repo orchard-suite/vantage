@@ -137,13 +137,13 @@ export function adminWorkspaceModel(
       };
     }),
     targets: o.targets.filter((t) => t.slug !== w.slug),
-    kinds: { note: `${APPROVAL_RULE} ${self ? 'This workspace allows self approval wherever a gate does.' : 'This workspace turns self approval off at every gate.'}`, lines: kindLines(w.slug, o.kinds, self) },
+    kinds: { note: `${APPROVAL_RULE} ${self ? 'This workspace allows self approval wherever a step does.' : 'This workspace turns self approval off at every step.'}`, lines: kindLines(w.slug, o.kinds, self) },
     flows: flowsModel(o.connectors, o.publications, o.policy, now, false, { in: 'No connectors bring data into this workspace.', out: 'Nothing in this workspace is published out of the hub.' }),
     settings: [
       ['Who deletes a diagram', `${{ authors: 'Every author', makers: 'The person who made it', owner: 'Only the owner' }[dt.deleteRule]}, and the owner`],
       ['Guest links', !o.policy.GUEST_LINKS ? 'Off on this hub' : s['guestLinks'] === false ? 'Off in this workspace' : 'Allowed'],
       ['History', typeof s['retentionVersions'] === 'number' ? `Keeps the last ${s['retentionVersions']} versions of each diagram` : 'Keeps versions as the hub does by default'],
-      ['Self approval', self ? 'A person may approve their own submission wherever a gate allows it' : 'Off at every gate'],
+      ['Self approval', self ? 'A person may approve their own submission wherever a step allows it' : 'Off at every step'],
     ],
     recent: dt.recent.map((v) => ({ when: when(v.at, now), name: v.document, href: `/w/${slug}/${encodeURIComponent(v.documentSlug)}`, ...(v.message ? { message: v.message } : {}), by: `${v.author ?? 'someone no longer here'}, ${v.surface}` })),
   };

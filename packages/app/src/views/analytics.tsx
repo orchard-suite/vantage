@@ -103,7 +103,7 @@ function Breakdown({ t }: { readonly t: AnTable }) {
             <tr>
               <th>{t.title}</th>
               {t.machine ? <th className="hide-s">Machine</th> : null}
-              <th className="n">Runs</th>
+              <th className="n">Agent work</th>
               <th className="n">Shipped</th>
               <th className="n hide-s">Median</th>
               <th className="n">Came back</th>

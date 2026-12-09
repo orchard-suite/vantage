@@ -132,7 +132,7 @@ export function bundleView(m: BundleModel): BundleView {
       name: s.pub.name,
       dark: s.dark,
       sends: s.sends.map((x, i) => ({ id: x.id, day: calendarDay(dayOf(x.created_at)), act: x.act, ...(x.recipe ? { documents: x.recipe.documents.length } : {}), back: i > 0 && Boolean(x.recipe) })),
-      ...(s.pub.last_run?.status === 'failed' ? { failed: s.pub.last_run.error ?? 'see its runs' } : {}),
+      ...(s.pub.last_run?.status === 'failed' ? { failed: s.pub.last_run.error ?? 'see what it tried' } : {}),
     })),
     holds: m.holds.map((h) => h.address),
   };

@@ -26,8 +26,8 @@ export function StandardsView({ view: m }: { readonly view: ViewOf<'standards'> 
             <Area key={a.title} a={a} />
           ))}
         </div>
-        <aside className="sd-side" aria-label="Scopes">
-          <SideCard title="Scopes">
+        <aside className="sd-side" aria-label="Areas">
+          <SideCard title="Areas">
             <ul className="gov-tree lib-tree">
               {m.scopes.map((s) => (
                 <li key={s.href} style={{ '--d': s.depth } as CSSProperties}>

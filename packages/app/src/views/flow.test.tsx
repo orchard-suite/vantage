@@ -39,7 +39,7 @@ describe('how a kind flows', () => {
     const { editor, ...reader } = VIEW;
     expect(editor).toBeDefined();
     const c = drawIn(<FlowView view={reader} />).container;
-    expect(c.querySelector('.fl-summary .pill.bad')?.textContent).toBe('A gate has nobody to approve it');
+    expect(c.querySelector('.fl-summary .pill.bad')?.textContent).toBe('An approval has nobody to approve it');
     expect(c.querySelector('.ws-meta b')?.textContent).toBe('expedited');
     expect(c.querySelector('#fl-picture text')?.textContent).toBe('first');
     expect(c.querySelector('.fl-rules b')?.textContent).toBe('Shipped');

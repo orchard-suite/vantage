@@ -42,7 +42,7 @@ const text = (d: FormData, name: string): string => String(d.get(name) ?? '').tr
 export function Stale({ s }: { readonly s: Of<'stale'> }) {
   return (
     <div className="item-wait" role="note">
-      <b>Stale: what it was approved against moved</b>
+      <b>Out of date: something it was approved on changed</b>
       <ul>
         {s.moved.map((x, i) => (
           <li key={i}>

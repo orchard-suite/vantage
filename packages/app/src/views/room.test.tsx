@@ -86,7 +86,7 @@ describe('the Room', () => {
     const away = container.querySelector('.room-away')!;
     expect(away.textContent).toContain('Holds nothing here. Working SHOP-4 in Shop: claimed it');
     expect(away.textContent).toContain('$1.50');
-    expect(away.querySelector('a[href="/runs/run-9"]')?.textContent).toBe('Open its run');
+    expect(away.querySelector('a[href="/runs/run-9"]')?.textContent).toBe("See the agent's work");
   });
 
   test('its lanes: up next with a link to all, decided lately with what waits, and the docs', () => {

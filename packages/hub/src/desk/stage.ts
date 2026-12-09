@@ -227,7 +227,7 @@ export function changeCard(r: Resolved): ChangeCard {
     case 'horizon':
       return { ...base, kind: 'field', field: 'horizon', from: value(s.labels['horizon']), to: c.to };
     case 'order':
-      return { ...base, kind: 'order', to: c.place === 'first' || c.place === 'last' ? `${c.place} in its horizon` : 'before' in c.place ? `before ${c.place.before}` : `after ${c.place.after}` };
+      return { ...base, kind: 'order', to: c.place === 'first' || c.place === 'last' ? `${c.place} in its list` : 'before' in c.place ? `before ${c.place.before}` : `after ${c.place.after}` };
     case 'link':
       return { ...base, kind: 'link', field: c.rel, to: `${c.remove ? 'no longer ' : ''}${c.target}` };
     case 'drop':
@@ -404,7 +404,7 @@ async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, m
   }
 }
 
-/** What a check card says to its reader: a question where the card has the acts to answer it, else what it is (VAN-0009). */
+/** What a check card says to its reader: a question where the card has the acts to answer it, else what it is (VAN-0010). */
 const CHECK_ASK: Partial<Record<DeskRow['form'], string>> = {
   orphan: 'It shipped, and nobody marked it. Is it done?',
   unproven: 'Done on someone\'s word. Its proof has not come in yet.',

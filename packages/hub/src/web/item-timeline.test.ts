@@ -19,8 +19,8 @@ describe("an item's timeline (VAN-5017)", () => {
       names,
       owners,
     );
-    expect(out[0]!.changes).toEqual([{ field: 'State', to: 'planned' }, { field: 'Owner', to: 'avery@example.com' }, { field: 'Horizon', to: 'next' }]);
-    expect(out[1]!.changes).toEqual([{ field: 'Horizon', from: 'next', to: 'now' }, { field: 'Size', to: 'M' }]);
+    expect(out[0]!.changes).toEqual([{ field: 'State', to: 'planned' }, { field: 'Owner', to: 'avery@example.com' }, { field: 'When', to: 'next' }]);
+    expect(out[1]!.changes).toEqual([{ field: 'When', from: 'next', to: 'now' }, { field: 'Size', to: 'M' }]);
     expect(out[2]).toMatchObject({ what: 'moved it', changes: [{ field: 'State', from: 'planned', to: 'building' }], text: 'Started.' });
     expect(out[3]!.changes).toEqual([{ field: 'Owner', from: 'avery@example.com', to: 'blake@example.com' }]);
     expect(out[4]!.changes).toEqual([{ field: 'Title', from: 'Ship it', to: 'Ship it today' }]);

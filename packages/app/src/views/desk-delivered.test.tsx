@@ -83,7 +83,7 @@ describe('the Delivered part', () => {
     const { sent } = wire({ lines: ['would undo 1 change run r1 made: GOAL-2@9 measured 40'], undoable: true });
     const { getByText, getByRole, container } = drawIn(<Delivered list={[delivery({ acts: [{ id: 'x1', title: 'Moved Salary notes into Ada', href: '/w/area/salary-notes', undo: true }] })]} open="r1" />);
     expect([...container.querySelectorAll('.dv-acts button')].map((b) => b.textContent)).toEqual(['Undo', 'Dismiss']);
-    fireEvent.click(getByText('Undo the run'));
+    fireEvent.click(getByText('Undo what it did'));
     await settle();
     expect(sent[0]).toEqual({ url: '/api/v1/desk/deliveries/r1/undo', method: 'GET' });
     expect(container.querySelector('.dv-plan')?.textContent).toContain('would undo 1 change');
@@ -93,11 +93,11 @@ describe('the Delivered part', () => {
   });
 
   test('a run with nothing to take back says so and offers no undo', async () => {
-    wire({ lines: ['Nothing in this run can be undone: what it wrote and made stays.'], undoable: false });
+    wire({ lines: ['Nothing it did can be undone: what it wrote and made stays.'], undoable: false });
     const { getByText, container } = drawIn(<Delivered list={[delivery()]} open="r1" />);
-    fireEvent.click(getByText('Undo the run'));
+    fireEvent.click(getByText('Undo what it did'));
     await settle();
-    expect(container.querySelector('.dv-plan')?.textContent).toContain('Nothing in this run can be undone');
+    expect(container.querySelector('.dv-plan')?.textContent).toContain('Nothing it did can be undone');
     expect([...container.querySelectorAll('.dv-undo button')].map((b) => b.textContent)).toEqual(['Close']);
   });
 

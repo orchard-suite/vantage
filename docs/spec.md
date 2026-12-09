@@ -1042,7 +1042,7 @@ export interface IndexTarget {
   and mentions that ask them something, each question naming the agent
   that asked it and whether it still works or stopped, and drawn as the
   Markdown its agent wrote: at most 600 characters, the ask in bold with
-  its link by name first, never a bare address (VAN-0009); Do: the steps
+  its link by name first, never a bare address (VAN-0010); Do: the steps
   only they can do, each a task an agent or a plan filed under the work it
   serves, which waits on it (VAN-3139), with one act, Done, and a note if
   they like, that says what finishing frees; Decide: proposed

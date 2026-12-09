@@ -81,7 +81,7 @@ export function toolsPage(d: ToolsData): ToolsPage {
   return {
     summary: `${on} of ${d.personal.length} personal ${d.personal.length === 1 ? 'template' : 'templates'} on for everyone; ${d.installs.filter((i) => i.on).length} of ${d.installs.length} workspace ${d.installs.length === 1 ? 'install' : 'installs'} on.`,
     notes: [
-      d.gate ? '' : "This hub names no gate (JOB_RUNNER's gate), so Sprout holds no outside tool yet, whatever is on here.",
+      d.gate ? '' : "This hub has no job runner set (JOB_RUNNER), so Sprout has no outside tools yet, whatever is on here.",
       d.catalog ? '' : 'This hub reads no catalog (CATALOG_ASK), so it has no templates to turn on or install.',
       d.error ? `The catalog did not answer: ${d.error}.` : '',
     ].filter(Boolean),

@@ -80,7 +80,7 @@ export function runView(v: RunInput): RunView {
   return {
     title: h?.name ?? r.items[0]?.title ?? r.name,
     agent: { name, ...(v.agentId ? { href: `/agents/${encodeURIComponent(v.agentId)}` } : {}), live: !!f?.live },
-    sub: `A run by ${name} for ${f?.person.name ?? r.person}`,
+    sub: `Work by ${name} for ${f?.person.name ?? r.person}`,
     on: r.items.slice(0, 2).map((i) => key(i.key)),
     onMore: Math.max(0, r.items.length - 2),
     started: whenText(r.started),

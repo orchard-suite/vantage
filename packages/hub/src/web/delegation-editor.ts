@@ -76,7 +76,7 @@ export function delegationView(v: EditorInput): DelegationView {
   if (ruleLock && stands.rule === 'alone') stands.rule = 'ask';
   return {
     agent: { id: v.agent.id, name, person: v.agent.person.name, host: v.agent.host },
-    title: d ? 'Delegation' : 'A new delegation',
+    title: d ? 'Working alone' : 'Let an agent work alone',
     sub: d ? `Granted ${whenText(d.grantedAt).split(', ')[0]!} by ${d.grantedBy}` : `For ${name}, acting for ${v.agent.person.name}`,
     number: d?.number ?? null,
     fixed: d ? { where: d.over.kind === 'scope' ? d.over.name : `the kind ${d.over.address}`, over: d.over } : null,

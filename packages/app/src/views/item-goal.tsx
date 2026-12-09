@@ -29,7 +29,7 @@ export function ProgressBar({ p, label }: { readonly p: Parts; readonly label: s
 
 function Chart({ g }: { readonly g: GoalModel }) {
   const c = goalChart(g.history);
-  if (!c) return <p className="gl-none">No measure or attestation yet.</p>;
+  if (!c) return <p className="gl-none">No measure or owner's word yet.</p>;
   return (
     <svg className="gl-chart" viewBox={`0 0 ${CHART_W} ${CHART_H}`} role="img" aria-label={c.words}>
       <line className="gl-base" x1={CHART_PAD} x2={c.right} y1={c.floor} y2={c.floor} />
@@ -45,7 +45,7 @@ function Chart({ g }: { readonly g: GoalModel }) {
         </circle>
       ))}
       <text className="gl-tick" x={CHART_PAD} y="14">
-        <tspan className="gl-ka">■</tspan> Attributed <tspan className="gl-kt">■</tspan> Attested
+        <tspan className="gl-ka">■</tspan> Attributed <tspan className="gl-kt">■</tspan> On the owner's word
       </text>
       <text className="gl-tick" x={CHART_PAD} y={CHART_H - 8}>
         {c.first}
@@ -88,7 +88,7 @@ function GoalForm({ api, kind, placeholder }: { readonly api: string; readonly k
   ) : (
     <form className="work-attest gl-form" onSubmit={submit}>
       <label className="sr-only" htmlFor="gl-points">
-        Points to attest
+        Points the owner gives
       </label>
       <input className="field" id="gl-points" name="points" type="number" step="any" min={-100} max={100} required placeholder="Points to add" />
       <label className="sr-only" htmlFor="gl-covers">
@@ -96,7 +96,7 @@ function GoalForm({ api, kind, placeholder }: { readonly api: string; readonly k
       </label>
       <input className="field" id="gl-covers" name="note" maxLength={4000} required placeholder="The work it covers" />
       <button className="btn sm ghost" disabled={w.busy}>
-        Attest
+        Add points
       </button>
       <WriteError text={w.error} />
     </form>
@@ -119,7 +119,7 @@ export function GoalSection({ g }: { readonly g: GoalModel }) {
         </span>
         <span>
           <i className="gl-t" />
-          Attested {pct(g.parts.attested)}, by its owner
+          On the owner's word {pct(g.parts.attested)}
         </span>
       </p>
       {g.up.length ? (
@@ -170,7 +170,7 @@ export function GoalSection({ g }: { readonly g: GoalModel }) {
       ) : null}
       {g.vouched ? (
         <>
-          <h3>Attested by its owner, {g.vouched.points} points</h3>
+          <h3>On the owner's word, {g.vouched.points} points</h3>
           <ul className="gl-att">
             {g.vouched.rows.map((x, i) => (
               <li key={i}>

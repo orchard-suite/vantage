@@ -156,7 +156,7 @@ function insightRow(r: Row, names: DeskInput['names']): Bare {
 
 /** A question's first sentence, cut short, as a row says what is stuck. */
 export function firstWords(text: string, max = 90): string {
-  // The first paragraph leads (the ask in a question, VAN-0009), as the words a person reads: a link's name, never its address.
+  // The first paragraph leads (the ask in a question, VAN-0010), as the words a person reads: a link's name, never its address.
   const plain = plainText(text.trim().split(/\n\s*\n/)[0] ?? '').replace(/[`*_>#]/g, '');
   const one = plain.split(/(?<=[.?!])\s/)[0] ?? plain;
   return one.length > max ? `${one.slice(0, max - 3).trimEnd()}...` : one;

@@ -184,7 +184,7 @@ export function BulkBarView({ b, picked, clear }: { readonly b: BulkBar; readonl
       </span>
       <button className="btn sm" type="button" disabled={busy} onClick={() => void run('delegate')}>
         <Icon name="floor" size={14} />
-        Delegate to agents
+        Hand to agents
       </button>
       {b.labels.length ? (
         <span className="wb-g">

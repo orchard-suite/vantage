@@ -93,7 +93,9 @@ export interface RawEvent {
 }
 
 const label = (v: LabelValue | null | undefined): string | undefined => (v === null || v === undefined || v === '' ? undefined : Array.isArray(v) ? v.join(', ') : String(v));
-const fieldName = (k: string): string => k.charAt(0).toUpperCase() + k.slice(1);
+/** The hub's own label names, as a page says them (VAN-0010); a label a space made keeps its own name. */
+const PLAIN_LABELS: Readonly<Record<string, string>> = { horizon: 'When' };
+const fieldName = (k: string): string => PLAIN_LABELS[k] ?? k.charAt(0).toUpperCase() + k.slice(1);
 const change = (field: string, from: string | undefined, to: string | undefined): FieldChange[] => (from === to ? [] : [{ field, ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}) }]);
 
 /**
@@ -276,7 +278,7 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         push(`removed the link to ${e.target ?? d.target}`);
         break;
       case 'ran':
-        push('reported its run', [], { text: d.run.summary, ...(d.run.proof.length ? { proof: d.run.proof } : {}) });
+        push('reported its work', [], { text: d.run.summary, ...(d.run.proof.length ? { proof: d.run.proof } : {}) });
         break;
       case 'erased':
         push('erased part of its history', [], { text: d.reason });

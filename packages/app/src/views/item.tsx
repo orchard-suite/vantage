@@ -85,16 +85,16 @@ function Track({ steps }: { readonly steps: readonly TrackStep[] }) {
   );
 }
 
-/** Who holds it, said as one short line. */
+/** Who is on it, in one short line; nothing when nobody is, since the buttons say what is left. */
 function Holding({ m }: { readonly m: ItemModel }) {
-  if (m.held) return <span>You hold it.</span>;
-  if (!m.holders.length) return <span>Nobody holds it.</span>;
+  if (m.held) return <span>You're on it.</span>;
+  if (!m.holders.length) return null;
   return (
     <span className="it-held">
       {m.holders.map((h) => (
         <PersonLine key={h} who={h} />
       ))}
-      <span>{m.holders.length > 1 ? 'hold it.' : 'holds it.'}</span>
+      <span>{m.holders.length > 1 ? 'are on it.' : 'is on it.'}</span>
     </span>
   );
 }
@@ -149,6 +149,7 @@ function Band({ m }: { readonly m: ItemModel }) {
           </span>
         )}
         {moves.length ? <b>Your move.</b> : null}
+        {m.state.ask ? <span>{m.state.ask}</span> : null}
         <Holding m={m} />
       </p>
       <div className="it-moves">
@@ -158,7 +159,7 @@ function Band({ m }: { readonly m: ItemModel }) {
           </button>
         ))}
         {m.stops ? (
-          <ActButton url={`${m.api}/release`} body={{ person: m.stops }} label="Stop this run" title="Stop the agent from changing this item">
+          <ActButton url={`${m.api}/release`} body={{ person: m.stops }} label="Stop the agent" title="Stop the agent working on this">
             <Icon name="close" size={14} />
           </ActButton>
         ) : null}
@@ -227,7 +228,7 @@ function Facts({ m }: { readonly m: ItemModel }) {
       ) : null}
       {m.horizon ? (
         <span>
-          Horizon <b>{m.horizon}</b>
+          When <b>{m.horizon}</b>
         </span>
       ) : null}
       {when.map((t) => (

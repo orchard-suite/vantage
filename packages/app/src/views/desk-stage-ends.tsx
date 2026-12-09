@@ -37,7 +37,7 @@ export function EndLine({ e }: { readonly e: Ends }) {
           <>
             {' '}
             <a className="link" href={e.end.run}>
-              Open its run
+              See the agent's work
             </a>
           </>
         ) : null}

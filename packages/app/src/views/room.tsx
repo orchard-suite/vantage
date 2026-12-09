@@ -207,7 +207,7 @@ function Away({ a, names, now }: { readonly a: RoomAway; readonly names: Readonl
       </div>
       <p className="room-away">
         Holds nothing here. Working <KeyChip k={item.key} href={itemHref(item.workspace, item.key)} card={{ title: item.title, mark: { ring: item.class } }} /> in {names[item.workspace] ?? item.workspace}
-        {parts ? `: ${parts}` : ''}. <a href={runHref(r.id)}>Open its run</a>
+        {parts ? `: ${parts}` : ''}. <a href={runHref(r.id)}>See the agent's work</a>
       </p>
     </div>
   );

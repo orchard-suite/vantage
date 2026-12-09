@@ -3323,7 +3323,7 @@ a command sent twice makes each change once.
 ### Writing for a person
 
 People read items on the Desk, often on a phone, and decide from what they
-read (VAN-0009). Write every title, run summary, handoff, note, and
+read (VAN-0010). Write every title, run summary, handoff, note, and
 question for them: what it is, whether it worked, and what they do next.
 Small words, short sentences, one fact per sentence.
 
@@ -3367,6 +3367,29 @@ It switches which secret the deploy job reads (`shop-api-key` to `shop-deploy-ke
 **Risk is small.** If anything goes wrong, apply the commit before.
 
 After you approve, answer here. The next session asks for the key apply.
+```
+
+#### The app's own words
+
+The same rule holds for every word the app shows: a button, a status
+line, a hint, an empty state (VAN-0010). Build a page so its shape says
+where a thing stands (the step it is on, who is on it, the one button
+that moves it), and add words only where the shape cannot.
+
+- **One short sentence.** What is true, and what the reader does next.
+- **No hub terms.** Hold, run, routine, delegation, attest, stale,
+  triage, claim, scope, gate, and horizon are the code's words, and
+  agents', never a page's. Say what each means for the reader: "is on
+  it", "the agent's work", "hand to agents", "on its owner's word", "out
+  of date", "sorting new requests", "takes it", "area", "approval step",
+  "when". `scripts/plain-words.test.ts` fails on one shown bare, and
+  names the words to use.
+- **Agent text stays with agents.** A line the hub words for an agent,
+  such as an item's next turn, never shows on a page as it stands.
+
+```text
+Bad:  Your move. Nobody holds it. Nothing starts a run. To start one, take it yourself, delegate it to your agents, or turn on a routine.
+Good: Your move. Is the plan ready to build? Your note is kept. No agent will read it: none is set to pick this up.
 ```
 
 ### Showcases

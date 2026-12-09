@@ -216,3 +216,25 @@ describe('the agents that work an item (VAN-3065, ORC-0060)', () => {
     expect([quiet.agents, quiet.hand, quiet.side.delegation]).toEqual([undefined, [], undefined]);
   });
 });
+
+describe("the band says what the reader's move decides", () => {
+  const AGENTIC = [
+    { id: 'triage', text: 'Triage', class: 'not-started' },
+    { id: 'shaping', text: 'Shaping', class: 'not-started' },
+    { id: 'ready', text: 'Ready', class: 'not-started' },
+    { id: 'building', text: 'Building', class: 'in-progress' },
+    { id: 'declined', text: 'Declined', class: 'parked' },
+  ] as const;
+  const move = (to: string, label: string): MoveOption => ({ to, toText: to, label, needs: [], approval: true, people: false, independent: false });
+  const at = (state: string, moves: readonly MoveOption[]): ItemModel => itemModel(WS, base(card({ state }), { lifecycle: { states: AGENTIC, at: state }, moves }));
+
+  test('out of the first state it asks whether to do it at all, and out of shaping whether the plan is ready', () => {
+    expect(at('triage', [move('shaping', 'approve'), move('declined', 'decline')]).state.ask).toBe('Should we do this?');
+    expect(at('shaping', [move('ready', 'approve'), move('declined', 'decline')]).state.ask).toBe('Is the plan ready to build?');
+  });
+
+  test('with no move on, or past planning, it asks nothing and the buttons speak', () => {
+    expect(at('shaping', [move('declined', 'decline')]).state.ask).toBeUndefined();
+    expect(at('building', [move('shaping', 'send back')]).state.ask).toBeUndefined();
+  });
+});

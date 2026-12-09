@@ -112,7 +112,7 @@ describe('the Desk', () => {
 
 describe('the stage', () => {
   const card = { id: 'q1', header: 'Cache life', text: '**Should the cache live a week?**\n\n[Run 4](https://ci.example.com/runs/4) shows the hit rate.', choices: [{ label: 'A day', line: 'Prices stay fresh.', pick: true as const }, { label: 'A week', line: 'The fewest calls.' }], multi: false, api: '/api/v1/items/SW-1/answer' };
-  const question: StageView = { ask: 'Can you answer this?', form: 'question', row: row('item:SW-1'), card, by: { kind: 'person', name: 'bob@example.com' }, at: AT, item: item(), note: null, acts: [], end: { where: 'person', line: 'bob@example.com asked this. No agent holds SW-1.' }, closed: [] };
+  const question: StageView = { ask: 'Can you answer this?', form: 'question', row: row('item:SW-1'), card, by: { kind: 'person', name: 'bob@example.com' }, at: AT, item: item(), note: null, acts: [], end: { where: 'person', line: 'bob@example.com asked this. No agent is on SW-1.' }, closed: [] };
   const choices = (c: HTMLElement): string[] => [...c.querySelectorAll('.iq [role="group"] button')].map((b) => b.textContent ?? '');
 
   test("draws the question with the chat's question card, sends the choice a number key picks once with its own key, and the next row opens (VAN-3142)", async () => {
@@ -183,7 +183,7 @@ describe('the stage', () => {
   test('asks for what an act needs, holds the act until it is set, and sends it with the move in one batch (VANR-392)', async () => {
     const triage: Act = { label: 'Triage', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/REQ-1/move', body: { to: 'triaged' }, note: 'note', primary: true, needs: { inputs: [{ need: 'label:size', kind: 'label', name: 'size', title: 'Size', type: 'choice', choices: ['small', 'medium', 'large'] }], note: false, elsewhere: [] } };
     const decline: Act = { label: 'Decline', icon: 'check', method: 'POST', api: '/api/v1/items/REQ-1/move', body: { to: 'declined' }, note: 'note', needsNote: true };
-    const moved: StageView = { ask: 'What happens next?', form: 'move', repeat: null, opening: false, row: row('item:REQ-1', { lane: 'decide', form: 'move' }), item: item({ key: 'REQ-1' }), moves: ['triage', 'decline'], acts: [triage, decline], end: { where: 'nobody', line: 'No one holds REQ-1.' }, closed: [] };
+    const moved: StageView = { ask: 'What happens next?', form: 'move', repeat: null, opening: false, row: row('item:REQ-1', { lane: 'decide', form: 'move' }), item: item({ key: 'REQ-1' }), moves: ['triage', 'decline'], acts: [triage, decline], end: { where: 'nobody', line: 'Nobody is on REQ-1.' }, closed: [] };
     const { sent } = wire({ results: [{ status: 'ok', line: 'put' }, { status: 'ok', line: 'moved' }] });
     const { container, getByRole } = drawIn(<DeskView view={desk({}, moved)} />);
     // Each verdict says where it leads; the one that needs a value opens its form when pressed, and nothing is sent yet.
@@ -208,7 +208,7 @@ describe('the stage', () => {
 
   test("an agent's suggestion is filled in with why, and its act sends it in one press (VANR-391)", async () => {
     const dup: Act = { label: 'Duplicate', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/REQ-2/move', body: { to: 'duplicate' }, note: 'note', primary: true, needs: { inputs: [{ need: 'link:duplicates', kind: 'link', rel: 'duplicates', title: 'A duplicates link, by key', suggested: { value: 'REQ-1', why: 'Both ask for the same daily feed.' } }], note: false, elsewhere: [], suggestion: { by: 'the triage agent' } } };
-    const moved: StageView = { ask: 'What happens next?', form: 'move', repeat: null, opening: false, row: row('item:REQ-2', { lane: 'decide', form: 'move' }), item: item({ key: 'REQ-2' }), moves: ['duplicate'], acts: [dup], end: { where: 'nobody', line: 'No one holds REQ-2.' }, closed: [] };
+    const moved: StageView = { ask: 'What happens next?', form: 'move', repeat: null, opening: false, row: row('item:REQ-2', { lane: 'decide', form: 'move' }), item: item({ key: 'REQ-2' }), moves: ['duplicate'], acts: [dup], end: { where: 'nobody', line: 'Nobody is on REQ-2.' }, closed: [] };
     const { sent } = wire({ results: [{ status: 'ok', line: 'linked' }, { status: 'ok', line: 'moved' }] });
     const { container, getByRole } = drawIn(<DeskView view={desk({}, moved)} />);
     expect(container.querySelector('.sg-sug')?.textContent).toBe('the triage agent filled these in. Change any of them, or send it as it is.');
@@ -222,7 +222,7 @@ describe('the stage', () => {
 
   test("an agent's pick for a decision starts the note with its analysis, and one press makes it (VAN-3134)", async () => {
     const accept: Act = { label: 'Accept', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/REQ-1/move', body: { to: 'accepted' }, note: 'note', primary: true, needs: { inputs: [], note: true, elsewhere: [], suggestion: { by: 'the triage agent', note: 'It widens SHOP-4, the price display.' } } };
-    const moved: StageView = { ask: 'What happens next?', form: 'move', repeat: null, opening: false, row: row('item:REQ-1', { lane: 'decide', form: 'move' }), item: item({ key: 'REQ-1' }), moves: ['accept'], acts: [accept], end: { where: 'nobody', line: 'No one holds REQ-1.' }, closed: [] };
+    const moved: StageView = { ask: 'What happens next?', form: 'move', repeat: null, opening: false, row: row('item:REQ-1', { lane: 'decide', form: 'move' }), item: item({ key: 'REQ-1' }), moves: ['accept'], acts: [accept], end: { where: 'nobody', line: 'Nobody is on REQ-1.' }, closed: [] };
     const { sent } = wire({ results: [{ status: 'ok', line: 'moved' }] });
     const { container, getByRole } = drawIn(<DeskView view={desk({}, moved)} />);
     expect(container.querySelector('.sg-sug')?.textContent).toBe('the triage agent picks Accept. Its reasons are in the note.');
@@ -234,7 +234,7 @@ describe('the stage', () => {
 
   test('an act that needs what only its page can give says so, and its button cannot be pressed', () => {
     const approve: Act = { label: 'Approve', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/SB-1/move', body: { to: 'ready' }, note: 'note', primary: true, needs: { inputs: [], note: false, elsewhere: ['a Done when list, written on its page'] } };
-    const moved: StageView = { ask: 'What happens next?', form: 'move', repeat: null, opening: false, row: row('item:SB-1', { lane: 'approve', form: 'move' }), item: item({ key: 'SB-1' }), moves: ['approve'], acts: [approve], end: { where: 'nobody', line: 'No one holds SB-1.' }, closed: [] };
+    const moved: StageView = { ask: 'What happens next?', form: 'move', repeat: null, opening: false, row: row('item:SB-1', { lane: 'approve', form: 'move' }), item: item({ key: 'SB-1' }), moves: ['approve'], acts: [approve], end: { where: 'nobody', line: 'Nobody is on SB-1.' }, closed: [] };
     const { container, getByRole } = drawIn(<DeskView view={desk({}, moved)} />);
     expect(container.querySelector('.sg-wait')?.textContent).toContain('Approve needs a Done when list, written on its page.');
     expect((getByRole('button', { name: /^Approve/ }) as HTMLButtonElement).disabled).toBe(true);
@@ -253,7 +253,7 @@ describe('the stage', () => {
   test('a proposal keeps the ticked parts, and its act says how many', async () => {
     const { sent } = wire({});
     const accept: Act = { label: 'Approve', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/PROP-1/move', body: { to: 'accepted' }, ticks: 'accept', primary: true };
-    const s: StageView = { ask: 'Approve this plan change?', form: 'proposal', row: row('item:PROP-1', { lane: 'approve', form: 'proposal' }), reason: 'Too large.', evidence: [], cards: [{ id: 'c1', kind: 'new', title: 'Warm the cache' }, { id: 'c2', kind: 'new', title: 'Expire the cache' }], stale: [], item: item({ key: 'PROP-1' }), acts: [accept], end: { where: 'nobody', line: 'No one holds PROP-1.' }, closed: [] };
+    const s: StageView = { ask: 'Approve this plan change?', form: 'proposal', row: row('item:PROP-1', { lane: 'approve', form: 'proposal' }), reason: 'Too large.', evidence: [], cards: [{ id: 'c1', kind: 'new', title: 'Warm the cache' }, { id: 'c2', kind: 'new', title: 'Expire the cache' }], stale: [], item: item({ key: 'PROP-1' }), acts: [accept], end: { where: 'nobody', line: 'Nobody is on PROP-1.' }, closed: [] };
     const { container, getByText } = drawIn(<DeskView view={desk({}, s)} />);
     expect(getByText('Approve all 2 parts')).toBeTruthy();
     fireEvent.click(container.querySelector('input[aria-label="Keep change c2"]')!);
@@ -265,7 +265,7 @@ describe('the stage', () => {
 
   test('a check asks its one question, shows what done means, and folds its proof', () => {
     const done = criteriaOf('## Done when\n\n- The cache warms on deploy.\n- Pages load in under a **second**.\n', [{ text: 'The cache warms on deploy.', evidence: { commit: 'abc1234' }, at: '2026-11-27T08:00:00Z' }]);
-    const s: StageView = { ask: 'It shipped, and nobody marked it. Is it done?', form: 'check', row: row('check:SW-5', { lane: 'check', form: 'orphan', title: 'Cache the prices' }), item: item({ done }), run: { summary: 'The cache is in.', proof: ['commit abc1234', 'https://ci.example/runs/88'] }, proof: ['commit abc1234'], acts: [], end: { where: 'nobody', line: 'No one holds SW-5.' }, closed: [] };
+    const s: StageView = { ask: 'It shipped, and nobody marked it. Is it done?', form: 'check', row: row('check:SW-5', { lane: 'check', form: 'orphan', title: 'Cache the prices' }), item: item({ done }), run: { summary: 'The cache is in.', proof: ['commit abc1234', 'https://ci.example/runs/88'] }, proof: ['commit abc1234'], acts: [], end: { where: 'nobody', line: 'Nobody is on SW-5.' }, closed: [] };
     const { container, getByText } = drawIn(<DeskView view={desk({}, s)} />);
     expect(getByText('It shipped, and nobody marked it. Is it done?')).toBeTruthy();
     expect(container.querySelector('.sg-card h3')?.textContent).toBe('Done when 1 of 2 met');
@@ -277,7 +277,7 @@ describe('the stage', () => {
   test('a check with no proof says so, and each act says where it leaves the item (VANR-392)', () => {
     const pass: Act = { label: 'Pass', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/SB-3/move', body: { to: 'shipping' }, note: 'note', primary: true, outcome: { reach: 'nobody', before: 'SB-3 goes to Shipping. Its release moves it on, on proof: nothing more comes to you.', after: 'Kept.' } };
     const fail: Act = { label: 'Fail', key: 'd', icon: 'left', method: 'POST', api: '/api/v1/items/SB-3/move', body: { to: 'building' }, note: 'note', outcome: { reach: 'queue', before: 'SB-3 goes to Building. It comes back to you at Verifying, to pass.', after: 'Kept.' } };
-    const s: StageView = { ask: 'It shipped, and nobody marked it. Is it done?', form: 'check', row: row('check:SB-3', { lane: 'check', form: 'unproven', title: 'Settle the pile' }), item: item({ key: 'SB-3' }), run: null, proof: [], acts: [pass, fail], end: { where: 'nobody', line: 'No one holds SB-3.' }, closed: [] };
+    const s: StageView = { ask: 'It shipped, and nobody marked it. Is it done?', form: 'check', row: row('check:SB-3', { lane: 'check', form: 'unproven', title: 'Settle the pile' }), item: item({ key: 'SB-3' }), run: null, proof: [], acts: [pass, fail], end: { where: 'nobody', line: 'Nobody is on SB-3.' }, closed: [] };
     const { container } = drawIn(<DeskView view={desk({}, s)} />);
     expect(container.textContent).toContain('No proof: no commit, check, or file names this work.');
     expect(container.textContent).toContain('SB-3 goes to Shipping.');
@@ -296,7 +296,7 @@ describe('the stage', () => {
 });
 
 describe('a card says who is on the other end and what each act will cause (VAN-5039)', () => {
-  const outcome = { reach: 'nobody' as const, before: 'Your answer is kept on SW-1, and no agent will read it. Nothing starts a run.', after: 'Kept on SW-1. No agent will read it until someone takes it.' };
+  const outcome = { reach: 'nobody' as const, before: 'Your answer is kept on SW-1. No agent will read it: none is set to pick this up.', after: 'Kept on SW-1. No agent reads it until one picks it up.' };
   const stopped: StageView = {
     ask: 'Can you answer this?',
     form: 'question',
@@ -307,13 +307,13 @@ describe('a card says who is on the other end and what each act will cause (VAN-
     item: item(),
     note: { at: AT, prose: { html: '<p>The token is made.</p>' }, lead: 'The token is made.' },
     acts: [],
-    end: { where: 'stopped', line: 'vantage on laptop-1 asked this, then let go of SW-1. No session holds it.' },
+    end: { where: 'stopped', line: 'vantage on laptop-1 asked this, then stopped working on SW-1.' },
     closed: [{ label: 'approve', why: 'you submitted the work on SW-1, and nobody approves their own submission here' }],
   };
 
   test('says who asked and where that work is, what each act causes, why a move is closed, and folds the rest', () => {
     const { container, getByRole } = drawIn(<DeskView view={desk({}, stopped)} />);
-    expect(container.querySelector('.sg-end')?.textContent).toBe('vantage on laptop-1 asked this, then let go of SW-1. No session holds it.');
+    expect(container.querySelector('.sg-end')?.textContent).toBe('vantage on laptop-1 asked this, then stopped working on SW-1.');
     // The old fixed words are gone: nothing claims work happens when it does not.
     expect(container.textContent).not.toContain('Nothing works on it until you answer');
     expect(container.querySelector('.iq-said')?.textContent).toBe(outcome.before);

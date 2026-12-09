@@ -40,7 +40,7 @@ function RunLine({ r, reader }: { readonly r: FloorRun; readonly reader: string 
       <span className="ag-run-w">{shortWhen(r.started)}</span>
       <span className="ag-run-w">{took}</span>
       <span className="ag-num">{r.spend ? money(r.spend.amount, r.spend.currency) : ''}</span>
-      <a className="btn sm" href={runHref(r.id)} aria-label="Open the run">
+      <a className="btn sm" href={runHref(r.id)} aria-label="See its work">
         <Icon name="open" size={14} />
       </a>
     </li>
@@ -143,7 +143,7 @@ export function AgentView({ view: m }: { readonly view: ViewOf<'agent'> }) {
                       <li key={h.key}>
                         <KeyChip k={h.key} />
                         <span>{h.title}</span>
-                        <small>handed to it, starts on its next run</small>
+                        <small>handed to it, starts next time it works</small>
                       </li>
                     ))}
                   </ul>
@@ -155,7 +155,7 @@ export function AgentView({ view: m }: { readonly view: ViewOf<'agent'> }) {
           </section>
           <section aria-labelledby="ag-runs">
             <h2 className="fl-h" id="ag-runs">
-              Runs <span>{`${m.runs.length}, the last 30 days`}</span>
+              Work <span>{`${m.runs.length}, the last 30 days`}</span>
             </h2>
             {m.runs.length ? (
               <ol className="ag-runs">
@@ -164,7 +164,7 @@ export function AgentView({ view: m }: { readonly view: ViewOf<'agent'> }) {
                 ))}
               </ol>
             ) : (
-              <p className="fl-note">No run in the last 30 days acted on anything you can see.</p>
+              <p className="fl-note">Nothing it did in the last 30 days touched anything you can see.</p>
             )}
           </section>
         </div>
@@ -187,7 +187,7 @@ export function AgentView({ view: m }: { readonly view: ViewOf<'agent'> }) {
                 <p className="fl-note">{m.week.note}</p>
               </>
             ) : (
-              <p className="fl-note">No run named a cost this week.</p>
+              <p className="fl-note">No work this week named a cost.</p>
             )}
           </section>
           <section aria-labelledby="ag-dg">
@@ -198,7 +198,7 @@ export function AgentView({ view: m }: { readonly view: ViewOf<'agent'> }) {
             {m.give ? (
               <a className="btn sm" href={m.give}>
                 <Icon name="plus" size={14} />
-                Give a delegation
+                Let it work alone
               </a>
             ) : null}
           </section>

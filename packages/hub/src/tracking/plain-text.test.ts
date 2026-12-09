@@ -1,4 +1,4 @@
-/** Work a person reads is short and plain, and the hub holds its length (VAN-0009). */
+/** Work a person reads is short and plain, and the hub holds its length (VAN-0010). */
 import { describe, expect, test } from 'bun:test';
 import { testApp } from '../testing.ts';
 import type { HttpError } from '../http.ts';

@@ -97,7 +97,7 @@ export const ADMIN_ACT_WORDS: Readonly<Record<(typeof ADMIN_ACTS)[number], strin
   'workspace.purge': 'purged',
   'connection.approve': 'approved',
   'standard.settings': 'changed the standard settings',
-  'scopes.write': 'changed the scope tree',
+  'scopes.write': 'changed the tree of areas',
   'secret.put': 'set a secret',
   'secret.delete': 'removed a secret',
 };

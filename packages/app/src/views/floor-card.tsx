@@ -117,7 +117,7 @@ export function FloorCard({ r, reader, bare = false }: { readonly r: FloorRun; r
   };
 
   const open = (
-    <a className="btn fc-open" href={runHref(r.id)} aria-label="Open the run">
+    <a className="btn fc-open" href={runHref(r.id)} aria-label="See the agent's work">
       <Icon name="open" size={14} />
     </a>
   );
@@ -145,7 +145,7 @@ export function FloorCard({ r, reader, bare = false }: { readonly r: FloorRun; r
   ) : (
     <a className="btn" href={runHref(r.id)}>
       <Icon name="open" size={14} />
-      Open the run
+      See the agent's work
     </a>
   );
 

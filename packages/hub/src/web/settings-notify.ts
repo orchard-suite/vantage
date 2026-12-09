@@ -30,7 +30,7 @@ const GROUPS: readonly (readonly [Channel, string, string])[] = [
 ];
 
 const NOTES: Partial<Record<NotificationKind, string>> = {
-  job: 'Email here is your opt in to email from your jobs: their runs, and anything a run asks of you. Until you pick it, a job never emails you.',
+  job: 'Email here is your opt in to email from your jobs: what they did, and anything they ask of you. Until you pick it, a job never emails you.',
 };
 
 export function notifyModel(channels: Readonly<Record<NotificationKind, Channel>>, email: string | null): NotifyModel {

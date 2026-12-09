@@ -60,7 +60,7 @@ describe('Analytics', () => {
     const { container } = drawIn(<AnalyticsView view={{ kind: 'analytics', analytics: model }} />);
     const boxes = [...container.querySelectorAll('.runs-box')];
     const agents = boxes.find((b) => b.querySelector('h2')?.textContent === 'By agent')!;
-    expect([...agents.querySelectorAll('th')].map((th) => th.textContent)).toEqual(['Agent', 'Machine', 'Runs', 'Shipped', 'Median', 'Came back', 'Waited']);
+    expect([...agents.querySelectorAll('th')].map((th) => th.textContent)).toEqual(['Agent', 'Machine', 'Agent work', 'Shipped', 'Median', 'Came back', 'Waited']);
     const people = boxes.find((b) => b.querySelector('h2')?.textContent === 'By person')!;
     expect(people.querySelector('.runs-note')?.textContent).toBe('Numbers by person show only your own.');
     expect(people.querySelector('a[href="/analytics/~?p=people"]')?.textContent).toBe('All 3');

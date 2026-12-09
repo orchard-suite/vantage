@@ -279,7 +279,7 @@ export function SaidLine({ said, onClose }: { readonly said: Said; readonly onCl
           <>
             {' '}
             <a className="link" href={said.href}>
-              {said.href === '/floor' ? 'Open the Floor' : 'Open its run'}
+              {said.href === '/floor' ? 'Open the Floor' : 'See the agent\'s work'}
             </a>
           </>
         ) : null}

@@ -41,7 +41,7 @@ function ItemHead({ i }: { readonly i: ItemView }) {
 
 /** The item a card is about, as a sheet of paper: its title, its first lines, where it stands, and the way to all of it. */
 export function ItemCard({ i }: { readonly i: ItemView }) {
-  const who = [i.owner ? `owner ${named(i.owner)}` : 'no owner', ...(i.holders.length ? [`held by ${i.holders.map(named).join(', ')}`] : [])];
+  const who = [i.owner ? `owner ${named(i.owner)}` : 'no owner', ...(i.holders.length ? [`${i.holders.map(named).join(', ')} on it`] : [])];
   return (
     <section className="sg-card sg-paper">
       <p className="sg-t">{i.title}</p>

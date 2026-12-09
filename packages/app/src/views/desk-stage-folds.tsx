@@ -124,7 +124,7 @@ export function History({ h }: { readonly h: HistoryView | null }) {
       </ol>
       {h.steps > h.events.length ? (
         <p className="sg-meta">
-          <span>{`${h.steps - h.events.length} more steps on the run's page`}</span>
+          <span>{`${h.steps - h.events.length} more steps on its work page`}</span>
         </p>
       ) : null}
       <p className="sg-meta">

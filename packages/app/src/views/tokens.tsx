@@ -65,14 +65,14 @@ function Agents({ m }: { readonly m: Tokens }) {
 
 function Delegations({ m }: { readonly m: Tokens }) {
   return (
-    <Sec id="delegations" title="Delegations" lead="Let one of your agents act without asking, in an area you lead or on a kind of item you own, until a day you pick. Approvals stay with you. Revoke one to end it.">
+    <Sec id="delegations" title="Agents working alone" lead="Let one of your agents act without asking, in an area you lead or on a kind of item you own, until a day you pick. Approvals stay with you. Revoke one to end it.">
       <div className="st-pad">
         {m.agents.length ? (
           <div className="dg-give">
             {m.agents.map((a) => (
               <a key={a.id} className="btn sm" href={`/agents/${encodeURIComponent(a.id)}/delegations/new`}>
                 <Icon name="plus" size={15} />
-                Give {a.label} a delegation
+                Let {a.label} work alone
               </a>
             ))}
           </div>
@@ -101,7 +101,7 @@ function Delegations({ m }: { readonly m: Tokens }) {
             </li>
           ))}
         </ul>
-        {m.delegations.length ? null : <p className="f-hint">No delegations yet.</p>}
+        {m.delegations.length ? null : <p className="f-hint">No agent works alone yet.</p>}
       </div>
     </Sec>
   );
@@ -234,7 +234,7 @@ export function TokensView({ view: m }: { readonly view: Tokens }) {
           </div>
         </Sec>
       ) : null}
-      <Sec id="connect" title="Connect an agent" lead="Run this on the machine the agent runs on. It opens your browser once to sign in, then shows up under Your agents.">
+      <Sec id="connect" title="Connect an agent" lead="Run this on the agent's machine. It opens your browser once to sign in, then shows up under Your agents.">
         <div className="st-pad">
           <AgentBox a={frame.agents} />
         </div>

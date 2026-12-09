@@ -78,7 +78,7 @@ export function YourMove({ item: m }: { readonly item: ItemModel }) {
       <RunResultView x={got} />
     </div>
   ) : null;
-  // What is still to do, marked open: never a cross, which reads as failed (VAN-0009).
+  // What is still to do, marked open: never a cross, which reads as failed (VAN-0010).
   const left = m.move.open.length ? (
     <div className="ym-left">
       <p className="ym-lh">Still to do</p>
@@ -227,7 +227,7 @@ export function Runs({ p }: { readonly p: RunsShown }) {
   const works = p.live?.outcome === null && !p.question;
   return (
     <section className="cs-card item-runs" id="runs" aria-labelledby="w-runs">
-      <h2 id="w-runs">Agent runs</h2>
+      <h2 id="w-runs">Agent work</h2>
       {newest ? <RoundView r={newest} working={works} /> : null}
       {p.author && p.rounds.length ? <SayForm url={`${p.api}/notes`} body={{ to: 'run' }} id="run-note" placeholder={works ? 'Write to the agent' : "Write to the agent's next try"} label="Send to the agent" /> : null}
       {earlier.length ? (
@@ -321,9 +321,9 @@ export function Delegation({ d, me }: { readonly d: DelegationBox; readonly me?:
     ));
   return (
     <section className="cs-card item-deleg" aria-labelledby="w-deleg">
-      <h2 id="w-deleg">Delegation</h2>
+      <h2 id="w-deleg">Handed to agents</h2>
       <p>
-        {me && d.by === me ? 'You' : <b>{d.by}</b>} delegated it to <b>{d.agent}</b>.
+        {me && d.by === me ? 'You' : <b>{d.by}</b>} handed it to <b>{d.agent}</b>.
       </p>
       {d.may.length ? (
         <>
@@ -341,7 +341,7 @@ export function Delegation({ d, me }: { readonly d: DelegationBox; readonly me?:
       {d.href && (d.may.length || d.mayNot.length) ? <span className="muted">For anything else, it asks first.</span> : null}
       {d.href ? (
         <a className="btn sm" href={d.href}>
-          Change delegation
+          Change what it may do
         </a>
       ) : null}
     </section>

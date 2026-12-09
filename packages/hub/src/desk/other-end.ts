@@ -84,17 +84,17 @@ export async function otherEndOf(ctx: AppContext, f: Found, asker: Asker | null,
   if (live(s, now)) {
     const who = await holderName(ctx.dbRead, s, people);
     const run = s.claim!.run.startsWith('user:') ? undefined : s.claim!.run;
-    if (!s.claim!.agentId) return { where: 'person', line: `${who} holds ${s.key}.` };
-    return waits ? { where: 'waiting', line: `${who} holds ${s.key}, and its run waits for your answer.`, ...(run ? { run: runHref(run) } : {}) } : { where: 'running', line: `${who} holds ${s.key} and works on it now.`, ...(run ? { run: runHref(run) } : {}) };
+    if (!s.claim!.agentId) return { where: 'person', line: `${who} is on ${s.key}.` };
+    return waits ? { where: 'waiting', line: `${who} is on ${s.key}, and waits for your answer.`, ...(run ? { run: runHref(run) } : {}) } : { where: 'running', line: `${who} is working on ${s.key} now.`, ...(run ? { run: runHref(run) } : {}) };
   }
-  if (working(s.live)) return { where: 'running', line: `A run on ${s.live.runtime} works on ${s.key} now.`, run: runHref(s.live.run) };
+  if (working(s.live)) return { where: 'running', line: `An agent on ${s.live.runtime} is working on ${s.key} now.`, run: runHref(s.live.run) };
   if (asker?.kind === 'agent') {
     const how = await lastRelease(ctx.dbRead, s.id);
     const ended = how === 'exited' || how === 'lost' || how === 'lapsed';
-    return ended ? { where: 'ended', line: `${asker.name} asked this, and then its session ended. No session holds ${s.key}.` } : { where: 'stopped', line: `${asker.name} asked this, then let go of ${s.key}. No session holds it.` };
+    return ended ? { where: 'ended', line: `${asker.name} asked this, then its session ended. No agent is on ${s.key}.` } : { where: 'stopped', line: `${asker.name} asked this, then stopped working on ${s.key}.` };
   }
-  if (asker?.kind === 'person') return { where: 'person', line: `${asker.name} asked this. No agent holds ${s.key}.` };
-  return { where: 'nobody', line: `No one holds ${s.key}.` };
+  if (asker?.kind === 'person') return { where: 'person', line: `${asker.name} asked this. No agent is on ${s.key}.` };
+  return { where: 'nobody', line: `Nobody is on ${s.key}.` };
 }
 
 /** Whether a routine's trigger names the event this act makes, on this item. */
@@ -133,8 +133,6 @@ function queued(f: Found, e: ActEffect): boolean {
 
 /** Keys in words: A, A and B, or A, B, and C. */
 const list = (keys: readonly string[]): string => new Intl.ListFormat('en', { type: 'conjunction' }).format(keys);
-
-const NOBODY_STARTS = 'Nothing starts a run. To start one, take it yourself, delegate it to your agents, or turn on a routine.';
 
 /**
  * What one act will cause. The words name the act's own thing, a note or
@@ -177,11 +175,11 @@ async function reachOf(ctx: AppContext, f: Found, e: ActEffect, what: 'answer' |
   if (e.type === 'released') return { reach: 'nobody', before: `The agent stops and lets go of ${s.key}.`, after: `The agent let go of ${s.key}.` };
   if (live(s, now) && s.claim!.agentId) {
     const run = s.claim!.run.startsWith('user:') ? undefined : runHref(s.claim!.run);
-    return { reach: 'run', before: `${word} goes to the run that holds ${s.key}, and it goes on.`, after: `Sent to the run that holds ${s.key}.`, ...(run ? { href: run } : {}) };
+    return { reach: 'run', before: `${word} goes to the agent working on ${s.key}.`, after: `Sent to the agent working on ${s.key}.`, ...(run ? { href: run } : {}) };
   }
-  if (working(s.live)) return { reach: 'run', before: `${word} goes to the run on ${s.live.runtime} that works ${s.key}.`, after: `Sent to the run that works ${s.key}.`, href: runHref(s.live.run) };
+  if (working(s.live)) return { reach: 'run', before: `${word} goes to the agent on ${s.live.runtime} working on ${s.key}.`, after: `Sent to the agent working on ${s.key}.`, href: runHref(s.live.run) };
   const fires = await routineFor(ctx, f, e);
-  if (fires) return { reach: 'routine', before: `${word} starts a run: routine ${fires.r.number} (${fires.r.name}) hands ${s.key} to ${fires.agent}.`, after: `Routine ${fires.r.number} (${fires.r.name}) starts a run on ${s.key}. It shows on the Floor.`, href: '/floor' };
+  if (fires) return { reach: 'routine', before: `${word} starts ${fires.agent} on ${s.key} now, by ${fires.r.name}.`, after: `${fires.agent} starts on ${s.key}. Watch it on the Floor.`, href: '/floor' };
   if (e.type === 'answered') {
     const back = await answerGoes(ctx, s, word);
     if (back) return back;
@@ -193,11 +191,11 @@ async function reachOf(ctx: AppContext, f: Found, e: ActEffect, what: 'answer' |
     const frees = await freesOnClose(ctx.dbRead, s.id);
     const freed = frees.length ? `, and frees ${list(frees.map((x) => x.key))}` : '';
     const held = frees.filter((x) => x.held).map((x) => x.key);
-    const goes = held.length ? `; the run that holds ${list(held)} hears it on its next beat and goes on` : ', and no run starts';
+    const goes = held.length ? `; the agent on ${list(held)} hears it and goes on` : ', and no agent starts';
     return { reach: held.length ? 'run' : 'nobody', before: `This moves ${s.key} to ${to}${freed}${goes}.`, after: `${s.key} is ${to}${freed}.`, done: true };
   }
-  if (queued(f, e)) return { reach: 'queue', before: `${word} is kept on ${s.key}, and it waits in your agents' queue. No run starts now; the next agent session that takes ${s.key} reads it.`, after: `Kept on ${s.key}. It waits for your agents' next session.` };
-  return { reach: 'nobody', before: `${word} is kept on ${s.key}, and no agent will read it. ${NOBODY_STARTS}`, after: `Kept on ${s.key}. No agent will read it until someone takes it.` };
+  if (queued(f, e)) return { reach: 'queue', before: `${word} is kept on ${s.key}. Your agents read it when one picks it up. None starts now.`, after: `Kept on ${s.key}. Your agents read it when one picks it up.` };
+  return { reach: 'nobody', before: `${word} is kept on ${s.key}. No agent will read it: none is set to pick this up.`, after: `Kept on ${s.key}. No agent reads it until one picks it up.` };
 }
 
 /**
@@ -209,8 +207,8 @@ export async function partsOutcome(ctx: AppContext, f: Found): Promise<string> {
   const s = f.item;
   const agent = s.delegate?.agentId;
   const fires = agent ? await routineFor(ctx, f, { type: 'delegated', agentId: agent }) : undefined;
-  if (fires) return `Each becomes its own new item, linked back to ${s.key}, and goes to ${fires.agent}. Routine ${fires.r.number} (${fires.r.name}) starts a run on each at once; it shows on the Floor.`;
-  return `Each becomes its own new item, linked back to ${s.key}, and goes to your agents. No run starts now: each waits in your agents' queue, and their next session takes it.`;
+  if (fires) return `Each becomes a new item, linked to ${s.key}, and goes to ${fires.agent}, which starts on each now. Watch it on the Floor.`;
+  return `Each becomes a new item, linked to ${s.key}, and goes to your agents. None starts now; your agents pick them up next time.`;
 }
 
 /**

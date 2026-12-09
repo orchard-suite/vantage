@@ -28,7 +28,7 @@ function SwitchActs({ r }: { readonly r: SwitchRow }) {
 export function AdminToolsView({ view: m }: { readonly view: ViewOf<'admin-tools'> }) {
   return (
     <div className="adm">
-      <PageHeader tile={{ form: 'icon', icon: 'wrench' }} title="Sprout's tools" sub={["The outside tools Sprout holds for a person, served at the runtime's gate. Every call is made as that person, never past what they may do.", m.summary]} />
+      <PageHeader tile={{ form: 'icon', icon: 'wrench' }} title="Sprout's tools" sub={["The outside tools Sprout has for a person. Every call is made as that person, never past what they may do.", m.summary]} />
       {m.notes.map((n, i) => (
         <p key={i} className="st-note st-over">
           {n}

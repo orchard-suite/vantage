@@ -46,12 +46,12 @@ describe('a goal on its page', () => {
     ]);
     expect(bar.getAttribute('aria-label')).toBe('DEPT-1 progress: 75%, 60% attributed, 15% attested');
     expect(c.querySelector('.gl-parts')?.textContent).toContain("Attributed 60%, by its children and its owner's own work, by share");
-    expect(c.querySelector('.gl-parts')?.textContent).toContain('Attested 15%, by its owner');
+    expect(c.querySelector('.gl-parts')?.textContent).toContain("On the owner's word 15%");
     expect(c.querySelector('.gl-chart')?.getAttribute('aria-label')).toBe('2 changes from 2027-02-01 to 2027-03-02, now 75%: 60% attributed, 15% attested');
     expect(c.querySelector('.gl-area-t')).not.toBeNull();
     expect(c.querySelector('form.work-measure')).not.toBeNull();
     expect(c.querySelector('form.work-attest')).not.toBeNull();
-    expect(c.querySelector('h3')?.textContent).toBe('Attested by its owner, 15 points');
+    expect(c.querySelector('h3')?.textContent).toBe("On the owner's word, 15 points");
     expect(c.querySelector('.gl-att .t')?.textContent).toBe('The vendor contract, closed by phone.');
     const kids = [...c.querySelectorAll('.gl-kids li')];
     expect(kids.map((k) => [k.querySelector('.k')?.textContent, k.querySelector('.t')?.textContent, k.querySelector('.m')?.textContent])).toEqual([
@@ -84,7 +84,7 @@ describe('a goal on its page', () => {
 
   test('nothing measured reads in words, and an attested part alone still draws', () => {
     expect(drawIn(<ProgressBar p={{ attested: 0 }} label="x" />).container.textContent).toBe('Not measured yet');
-    expect(draw(GOAL, { ...PAGE, history: [] }).querySelector('.gl-chart + p, p.gl-none')?.textContent).toBe('No measure or attestation yet.');
+    expect(draw(GOAL, { ...PAGE, history: [] }).querySelector('.gl-chart + p, p.gl-none')?.textContent).toBe("No measure or owner's word yet.");
     expect(drawIn(<ProgressBar p={{ attested: 0.2 }} label="x" />).container.querySelector('.gl-bar')?.getAttribute('aria-label')).toBe('x: 20%, nothing attributed, 20% attested');
   });
 });

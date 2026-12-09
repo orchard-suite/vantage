@@ -92,8 +92,8 @@ function GateOptions({ g, onSet }: { readonly g: Extract<Entry, { by: 'approval'
   return (
     <div className="fl-gate-opts">
       <span className="caps">Role</span>
-      <input className="field" value={g.role} list="fl-roles" aria-label="The role that approves: a name of your own, or author, owner, or holder" onChange={(x) => onSet({ ...g, role: x.target.value })} />
-      <span className="caps">Who holds it</span>
+      <input className="field" value={g.role} list="fl-roles" aria-label="Who approves: a name of your own, or author, owner, or whoever is on it" onChange={(x) => onSet({ ...g, role: x.target.value })} />
+      <span className="caps">Whoever is on it</span>
       <input
         className="field"
         defaultValue={g.approvers.join(', ')}

@@ -77,7 +77,7 @@ function months(v: SpendView, range: number, currency: string | undefined): Admi
         current: x.month === v.month,
       };
     }),
-    total: currency ? `${money({ currency, amount: total })} in ${plural(v.months.length, 'month')}` : 'No run has reported a cost yet',
+    total: currency ? `${money({ currency, amount: total })} in ${plural(v.months.length, 'month')}` : 'No agent has reported a cost yet',
     ...(others.length ? { others: `Runs also reported costs in ${others.join(', ')}, listed in the tables below.` } : {}),
   };
 }
@@ -103,7 +103,7 @@ export function adminSpendModel(v: SpendView, range: number): AdminSpendModel {
     month: monthName(v.month, true),
     months: months(v, range, currency),
     note: v.unpriced ? `: ${plural(v.unpriced, 'run')} ended without reporting a cost, so they are not counted.` : '.',
-    none: `No run in ${monthName(v.month, true)} reported what it cost.`,
+    none: `No agent work in ${monthName(v.month, true)} reported what it cost.`,
     byAgent: rows(v.byAgent),
     bySpace: rows(v.bySpace),
     byPerson: rows(v.byPerson),

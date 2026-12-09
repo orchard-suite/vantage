@@ -13,7 +13,7 @@ import { ico } from './icons.ts';
 function frame(title: string, task: string, nonce: string): string {
   const three = [
     ['Intent', 'Decisions and the work they drive, with proof from what shipped.'],
-    ['Hierarchy', 'Scopes, programs, and spaces, and who rules each one.'],
+    ['Hierarchy', 'Areas, programs, and spaces, and who rules each one.'],
     ['Exceptions', 'Where a team departs from a standard, with a reason and an end.'],
   ].map(([b, t]) => `<li><i></i><span><b>${b}</b>${t}</span></li>`).join('');
   const art = `<aside class="auth-art" aria-hidden="true"><img src="${BRAND_BASE}vantage-lockup-color-paper.svg" alt=""><div><h2>The source of truth for intent, hierarchy, and exceptions.</h2><ul class="auth-three">${three}</ul></div><p class="auth-fine">People and agents keep it true together. Agents sign in from their own machines.</p></aside>`;
