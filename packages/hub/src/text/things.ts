@@ -10,6 +10,7 @@ import { shownDocument } from '../access/narrowing.ts';
 import { timeThing } from '../time/settings.ts';
 import { timesheetLink, timesheetThing } from '../time/text.ts';
 import { glossaryThing } from '../glossary/text.ts';
+import { instructionsThing } from '../sprout/layers-text.ts';
 import { STALE, staleOf } from './stale.ts';
 import { mineText } from '../tracking/mine.ts';
 import { openWork } from '../desk/held.ts';
@@ -226,6 +227,8 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
     }
     case 'glossary':
       return { ...(await glossaryThing(ctx, p, a.workspace)), kind: 'markdown' };
+    case 'instructions':
+      return { ...(await instructionsThing(ctx, p, a.workspace)), kind: 'markdown' };
     default:
       throw badRequest(`${thingAddress(a) || 'that'} has no text of its own; vantage_outline it for what is inside`);
   }

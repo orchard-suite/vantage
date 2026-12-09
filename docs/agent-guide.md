@@ -3938,6 +3938,37 @@ same rows, so a chart and an insight never disagree.
   `$data:vantage_runs_weekly`. A column change here is a change to that
   contract: the estate's dataset definitions move with it.
 
+### Instructions for Sprout
+
+Sprout, the agent inside the hub, is told its instructions in four
+layers, each set by someone else (VAN-5042 points 14 and 15). The kernel
+is the hub's own and says only how to work the hub. Below it:
+
+- `instructions`: the estate's layer. Anyone reads it; only an admin
+  writes it. A new text waits while Sprout's own evals run under it, and
+  goes live only when they pass; a read's header says `checking` until
+  then, and a version that failed says which case fell and why.
+- `instructions/<workspace>`: a team workspace's layer, for the people
+  in it. Its owner or an admin writes it, and it is live as it is saved.
+- The person's own: their `sprout.instructions` preference, which only
+  they set, signed in, on their settings page.
+- `instructions/@me`: read only. What a session of yours is told, each
+  part under the layer it came from.
+
+A lower layer narrows or adds within the ones above and never undoes
+them: where two disagree, the upper one holds. A write takes the text,
+with or without the header a read gives (at most 8,000 characters); a
+patch swaps a line like any text. To go back, write only a header with
+`restore: <version>`: a text that was live before goes live at once. A
+session reads the layers when it opens, so an open conversation keeps
+what it began with.
+
+```markdown
+---
+restore: 3
+---
+```
+
 ### Time and timesheets
 
 A person logs time on the items they work, and off them under a

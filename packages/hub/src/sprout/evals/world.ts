@@ -2,7 +2,7 @@
  * The shop the Sprout cases share: a team workspace `shop` that ada@example.com
  * authors, with its Orders diagram, and bob@example.com as an author beside her.
  */
-import type { CaseHub, Caller } from '../../scripts/sprout-eval/case.ts';
+import type { CaseHub, Caller } from './case.ts';
 
 export const ORDERS = `title: Orders
 nodes:

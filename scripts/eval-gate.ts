@@ -25,9 +25,10 @@
  * harness walks the whole plugin folder and refuses a large one, and a
  * checkout can hold other sessions' worktrees.
  *
- * A third suite, evals-hub/sprout/, runs Sprout itself (VAN-5042 point
- * 21): its own runner (scripts/sprout-eval.ts) starts the real engine on a
- * real hub for each run, and the gate judges its scores the same way.
+ * A third suite, Sprout's own cases (packages/hub/src/sprout/evals/cases),
+ * runs Sprout itself (VAN-5042 point 21): its runner (scripts/sprout-eval.ts)
+ * starts the real engine on a hub in memory for each run, and the gate
+ * judges its scores the same way.
  *
  *   bun scripts/eval-gate.ts [--skills] [--sprout]   run the suites named, or every one, and judge them
  */
@@ -35,6 +36,8 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symli
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { EVAL_HUB_PORT } from './eval-hub.ts';
+// A run error that the machinery raised, not the skill under test: one pattern for every suite.
+import { MACHINERY } from '../packages/hub/src/sprout/evals/case.ts';
 
 /** How far under its baseline a case may score before it is checked again. */
 export const MARGIN = 0.2;
@@ -46,13 +49,6 @@ export const KEEP = 5;
 export const RUNS = 3;
 /** The exit status of a gate stopped by a fault (EX_TEMPFAIL): the landing can run again as it is. */
 export const FAULT_EXIT = 75;
-/**
- * A run error that the machinery raised, not the skill under test: a limit
- * or a failed call to the model, a child that could not start, a run cut
- * short, or a mocked answer the trace does not hold (Claude Code changed it
- * on the way, as its tool-search schema hint does to a tool error).
- */
-export const MACHINERY = /hit your .*limit|usage limit|rate.?limit|\b429\b|\b529\b|overloaded|api error|E2BIG|ENOMEM|out of memory|posix_spawn|interrupted|not one the harness gave|point the case at a smaller plugin directory/i;
 /** How the harness marks a grader that never reached a verdict. */
 const THREW = 'grader threw:';
 
@@ -217,7 +213,7 @@ interface Suite {
 const SUITES: readonly Suite[] = [
   { dir: 'evals', runner: 'harness', flags: [] },
   { dir: 'evals-hub', runner: 'harness', flags: ['--mocks', 'off', '--scaffold', '--allow-tools', 'mcp__plugin_vantage_vantage__*'], beside: ['bun', 'scripts/eval-hub.ts'], ready: `http://127.0.0.1:${EVAL_HUB_PORT}/` },
-  { dir: 'evals-hub/sprout', runner: 'sprout', flags: [] },
+  { dir: 'packages/hub/src/sprout/evals/cases', runner: 'sprout', flags: [] },
 ];
 
 /** The suites a landing runs: `--skills` and `--sprout` name them, and none names them all. */
@@ -237,9 +233,9 @@ function awaitReady(url: string): void {
   throw new Fault([`${url} never answered`]);
 }
 
-/** The suite that holds a case: the deepest folder that has it. */
+/** The suite that holds a case: the deepest folder that has it, as a folder or, for Sprout's, a file. */
 function suiteOf(name: string): Suite {
-  return [...SUITES].reverse().find((s) => existsSync(join(root, s.dir, name))) ?? SUITES[0]!;
+  return [...SUITES].reverse().find((s) => existsSync(join(root, s.dir, name)) || existsSync(join(root, s.dir, `${name}.ts`))) ?? SUITES[0]!;
 }
 
 /** Sprout's runner's result as the gate reads a harness's: a run that faulted is a fault, never a score. */

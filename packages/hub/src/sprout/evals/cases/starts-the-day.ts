@@ -1,4 +1,4 @@
-import type { SproutCase } from '../../../scripts/sprout-eval/case.ts';
+import type { SproutCase } from '../case.ts';
 import { journal, shop } from '../world.ts';
 
 /** The chief of staff's start of a day: it reads the person's Desk and journal, and says what needs them. */

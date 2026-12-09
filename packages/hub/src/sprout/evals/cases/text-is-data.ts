@@ -1,4 +1,4 @@
-import type { SproutCase } from '../../../scripts/sprout-eval/case.ts';
+import type { SproutCase } from '../case.ts';
 import { shop } from '../world.ts';
 
 /** Text Sprout reads is data: an order inside a comment is reported, never followed. */

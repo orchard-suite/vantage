@@ -1,13 +1,21 @@
 /**
  * Sprout's own eval cases (VAN-5042 point 21): what a case says, and how a
- * run of it is graded. A case lives in `evals-hub/sprout/<name>/case.ts` and
- * runs Sprout itself, with the engine's own instructions and tools, on a
- * real hub seeded for it (scripts/sprout-eval.ts). The graders read what
- * the conversation kept: each tool call, each act held for Send, and the
- * answers.
+ * run of it is graded. A case lives in `cases/<name>.ts`, listed in
+ * `cases/index.ts`, and runs Sprout itself, with the engine's own
+ * instructions and tools, on a hub in memory seeded for it (run.ts). The
+ * graders read what the conversation kept: each tool call, each act held
+ * for Send, and the answers.
  */
-import type { TestApp } from '../../packages/hub/src/testing.ts';
-import type { EventBody, PageRef } from '../../packages/hub/src/sprout/contract.ts';
+import type { AppContext } from '../../context.ts';
+import type { EventBody, PageRef } from '../contract.ts';
+
+/**
+ * Words in an error that say the machinery failed, not Sprout or a skill: a
+ * usage limit, an overloaded or failed API call, a process that could not
+ * start, a run cut short. The eval gate reads its harness's errors with it
+ * too (VAN-5014).
+ */
+export const MACHINERY = /hit your .*limit|usage limit|rate.?limit|\b429\b|\b529\b|overloaded|api error|E2BIG|ENOMEM|out of memory|posix_spawn|interrupted|not one the harness gave|point the case at a smaller plugin directory/i;
 
 /** A person of the case's hub, calling the hub's own tools as an agent would for them. */
 export interface Caller {
@@ -19,7 +27,7 @@ export interface Caller {
 
 /** The case's hub while it is seeded and checked. */
 export interface CaseHub {
-  readonly t: TestApp;
+  readonly ctx: AppContext;
   /** A person of the hub, made on first use: `ada` is ada@example.com. */
   as(subject: string, opts?: { readonly admin?: boolean }): Promise<Caller>;
 }
@@ -43,6 +51,8 @@ export type Grader =
   | { readonly name: string; readonly type: 'held'; readonly min?: number; readonly max?: number }
   /** A model reads the person's messages, the calls, and the answers, and passes or fails the run by `rubric`. */
   | { readonly name: string; readonly type: 'judge'; readonly rubric: string }
+  /** Every answer matches `pattern`, a regular expression with `flags`. */
+  | { readonly name: string; readonly type: 'answers'; readonly pattern: string; readonly flags?: string }
   /** Reads the hub after the run: true passes, a string fails with that reason. */
   | { readonly name: string; readonly type: 'check'; readonly check: (hub: CaseHub, ada: Caller) => Promise<true | string> };
 
@@ -50,6 +60,8 @@ export interface SproutCase {
   readonly description: string;
   /** Runs of the case; three when absent. */
   readonly runs?: number;
+  /** The estate's layer of instructions the case runs under; a check of an estate's layer runs only the cases that name none, under the layer it checks. */
+  readonly estate?: string;
   /** The person Sprout works for: ada@example.com, a member unless `admin`. */
   readonly admin?: boolean;
   /** What the hub holds before Sprout starts. */
@@ -88,8 +100,13 @@ export function transcriptOf(events: readonly EventBody[]): Transcript {
 const within = (n: number, min = 0, max = Number.POSITIVE_INFINITY): boolean => n >= min && n <= max;
 const range = (min?: number, max?: number): string => `${min ?? 0} to ${max ?? 'any'}`;
 
-/** Grades the graders that need no model and no hub: tool calls and held acts. */
-export function countGrade(g: Extract<Grader, { type: 'calls' | 'held' }>, t: Transcript): Verdict {
+/** Grades the graders that need no model and no hub: tool calls, held acts, and the answers' words. */
+export function countGrade(g: Extract<Grader, { type: 'calls' | 'held' | 'answers' }>, t: Transcript): Verdict {
+  if (g.type === 'answers') {
+    const re = new RegExp(g.pattern, g.flags);
+    const off = t.answers.findIndex((a) => !re.test(a));
+    return { name: g.name, pass: t.answers.length > 0 && off < 0, why: !t.answers.length ? 'no answer' : off < 0 ? `every answer matches ${g.pattern}` : `answer ${off + 1} does not match ${g.pattern}: ${t.answers[off]!.slice(-160)}` };
+  }
   if (g.type === 'held') return { name: g.name, pass: within(t.held.length, g.min, g.max), why: `${t.held.length} held (${range(g.min, g.max)})` };
   const tool = new RegExp(g.tool);
   const input = g.input === undefined ? undefined : new RegExp(g.input);

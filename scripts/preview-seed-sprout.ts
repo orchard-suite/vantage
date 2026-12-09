@@ -6,7 +6,7 @@
  * Claude Code.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
-import { withPage } from '../packages/hub/src/sprout/instructions.ts';
+import { NO_LAYERS, withPage } from '../packages/hub/src/sprout/instructions.ts';
 import { ConversationRun } from '../packages/hub/src/sprout/run.ts';
 import { createConversation, enqueue, eventsAfter, ownConversation, type Owner } from '../packages/hub/src/sprout/store.ts';
 import { FakeClaude, blockStart, done, messageStart, textDelta, thinkingDelta, toolCall, toolResult, until, type Step } from '../packages/hub/src/sprout/testing.ts';
@@ -62,7 +62,7 @@ export async function seedSprout(t: TestApp, owner: Owner, name: string): Promis
       ctx,
       // The scripted session calls no tool, so the door opens on no server.
       door: async () => ({ servers: {}, close: async () => undefined }),
-      person: { name, admin: true, standing: '' },
+      person: { name, admin: true, standing: '', layers: NO_LAYERS },
       words: (text, from) => withPage(text, from.page),
       start: new FakeClaude(STEPS).start,
       runner: RUNNER,

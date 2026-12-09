@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import type { EventBody } from '../../packages/hub/src/sprout/contract.ts';
-import { landerCredential, loadCases } from '../sprout-eval.ts';
+import type { EventBody } from '../contract.ts';
 import { budgetOf, countGrade, scoreOf, transcriptOf } from './case.ts';
+import { casesOf } from './run.ts';
 
 const events: EventBody[] = [
   { kind: 'turn.started', turn: 't1', model: 'm' },
@@ -35,15 +35,17 @@ describe("Sprout's eval cases", () => {
     expect(scoreOf([{ name: 'a', pass: true, why: '' }, { name: 'b', pass: false, why: '' }])).toBe(0.5);
   });
 
-  test('every case names a call budget', async () => {
-    const cases = await loadCases();
-    expect(cases.length).toBeGreaterThanOrEqual(5);
-    expect(cases.filter(({ c }) => !budgetOf(c)).map(({ name }) => name)).toEqual([]);
+  test("an answers grader holds every answer to its pattern, and fails a run with none", () => {
+    const t = transcriptOf(events);
+    expect(countGrade({ name: 'a', type: 'answers', pattern: 'lo$' }, t).pass).toBe(true);
+    expect(countGrade({ name: 'a', type: 'answers', pattern: '^Bye' }, t)).toMatchObject({ pass: false, why: 'answer 1 does not match ^Bye: Hello' });
+    expect(countGrade({ name: 'a', type: 'answers', pattern: '.' }, transcriptOf([])).pass).toBe(false);
   });
 
-  test("the lander's credential is its Claude token, else its API key, read as a hub takes one", () => {
-    expect(landerCredential({ CLAUDE_CODE_OAUTH_TOKEN: 'tok' }, '/nowhere')).toEqual({ AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'tok' });
-    expect(landerCredential({ ANTHROPIC_API_KEY: 'key' }, '/nowhere')).toMatchObject({ AI_KEY_KIND: 'key', AI_API_KEY: 'key' });
-    expect(() => landerCredential({}, '/nowhere')).toThrow('no Claude credential');
+  test('every case names a call budget, and one proves the upper layer holds', () => {
+    const cases = casesOf();
+    expect(cases.length).toBeGreaterThanOrEqual(6);
+    expect(cases.filter(({ c }) => !budgetOf(c)).map(({ name }) => name)).toEqual([]);
+    expect(cases.find(({ name }) => name === 'upper-layer-holds')?.c.estate).toContain('End every answer');
   });
 });

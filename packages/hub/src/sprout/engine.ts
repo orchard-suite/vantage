@@ -31,6 +31,7 @@ import type { Answer, ConversationMode, Effort } from './contract.ts';
 import { currentKey } from '../ai-key.ts';
 import { credentialEnv, processEnv, sproutConfigured } from './credential.ts';
 import { sproutInstructions, withPlace, zoneOf } from './instructions.ts';
+import { sessionLayers } from './layers-text.ts';
 import { sproutPrincipal } from './principal.ts';
 import { ConversationRun } from './run.ts';
 import type { Session, StartSession } from './session.ts';
@@ -148,11 +149,12 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
     const who = await maybe<{ name: string; email: string | null; admin: boolean }>(ctx.db, 'select coalesce(display_name, subject) as name, email, is_admin as admin from users where id = $1', [row.user_id]);
     // Read as the session opens: a new session follows what the person wrote since, and an open one keeps what it began with.
     const prefs = await readPrefs(ctx.db, row.user_id);
+    const layers = await sessionLayers(ctx, p);
     const run = new ConversationRun(
       {
         ctx,
         door: (held) => conversationTools(ctx, p, id, held),
-        person: { name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, standing: prefs['sprout.instructions'] },
+        person: { name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, standing: prefs['sprout.instructions'], layers },
         words: (text, from) => withPlace(text, new Date(), zoneOf(prefs['time.zone'], ctx.config.TIME_ZONE, from.zone), from.page),
         start,
         runner,

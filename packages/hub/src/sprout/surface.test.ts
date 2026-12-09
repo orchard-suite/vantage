@@ -4,7 +4,7 @@
  * every tool it holds. Sprout's own evals run when the pin moves, so a
  * change here fails until the pin is moved on purpose
  * (VANTAGE_SPROUT_PIN=1 bun run test surface), and the landing then runs
- * the evals in evals-hub/sprout.
+ * the cases in evals/cases.
  */
 import { describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
@@ -16,10 +16,10 @@ import { hubTools, sproutDoor } from '../mcp/index.ts';
 import { waitsAlone } from '../live/hub-tools.ts';
 import { testApp } from '../testing.ts';
 import { SPROUT_TOOLS } from './engine.ts';
-import { sproutInstructions } from './instructions.ts';
+import { NO_LAYERS, sproutInstructions } from './instructions.ts';
 import { sproutServer } from './tool-asks.ts';
 
-const PIN = join(import.meta.dir, '..', '..', '..', '..', 'evals-hub', 'sprout', 'surface.json');
+const PIN = join(import.meta.dir, 'evals', 'surface.json');
 
 const hash = (v: unknown): string => createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 16);
 const prints = (tools: readonly Tool[]): Record<string, string> => Object.fromEntries([...tools].sort((a, b) => a.name.localeCompare(b.name)).map((t) => [t.name, hash({ description: t.description ?? '', inputSchema: t.inputSchema })]));
@@ -32,13 +32,14 @@ async function surface(): Promise<Record<string, unknown>> {
   const front = inProcess(door.server);
   const hub = inProcess(hubTools(t.ctx, me.principal));
   const own = inProcess(sproutServer(true));
-  const person = { name: 'Ada', email: 'ada@example.com', admin: false, standing: '' };
+  const person = { name: 'Ada', email: 'ada@example.com', admin: false, standing: '', layers: NO_LAYERS };
   const out = {
     kernel: {
       member: hash(sproutInstructions(person)),
       admin: hash(sproutInstructions({ ...person, admin: true })),
       outside: hash(sproutInstructions(person, 'You also hold outside tools.')),
       standing: hash(sproutInstructions({ ...person, standing: 'Answer in French.' })),
+      layers: hash(sproutInstructions({ ...person, standing: 'Answer in French.', layers: { estate: 'Answer in English.', workspaces: [{ slug: 'shop', name: 'Shop', text: 'Call orders tickets.' }] } })),
     },
     claudeCode: [...SPROUT_TOOLS],
     front: prints(await front.listTools()),
@@ -51,7 +52,7 @@ async function surface(): Promise<Record<string, unknown>> {
 }
 
 describe("Sprout's surface (VAN-5042 point 21)", () => {
-  test('matches its pin; a change moves the pin on purpose, and the landing runs the evals in evals-hub/sprout', async () => {
+  test('matches its pin; a change moves the pin on purpose, and the landing runs the Sprout evals', async () => {
     const now = await surface();
     if (process.env['VANTAGE_SPROUT_PIN'] === '1') writeFileSync(PIN, `${JSON.stringify(now, null, 2)}\n`);
     expect(now).toEqual(JSON.parse(readFileSync(PIN, 'utf8')) as Record<string, unknown>);

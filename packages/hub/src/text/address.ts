@@ -93,6 +93,8 @@ export type Address =
   | { readonly kind: 'utilization'; readonly id: string; readonly part?: string }
   /** The glossary (VAN-3099): every term the reader sees at `glossary`, the terms that reach a workspace nearest first at `glossary/<workspace>`; `#<word>` reads one word. */
   | { readonly kind: 'glossary'; readonly workspace?: string; readonly part?: string }
+  /** Sprout's instructions (VAN-5042 point 14): `instructions` the estate's layer, `instructions/<workspace>` a workspace's, `instructions/@me` what a session of the caller's is told. */
+  | { readonly kind: 'instructions'; readonly workspace?: string; readonly part?: string }
   /** The caller's own work across every workspace: what they own, what their agents work now, what waits on them, what they watch, and what is due. */
   | { readonly kind: 'mine' }
   /** A set of items named by the item query (VAN-3042): `?owner: me state: open`. Its `#` is part of the query. */
@@ -165,6 +167,8 @@ export function parseAddress(text: string | undefined): Address {
     if (more.length) throw badRequest(`${raw} is not an address; a timesheet is timesheet/<period> or timesheet/<period>/<person>`);
     return { kind: 'timesheet', ...(period ? { period } : {}), ...(person ? { person } : {}), ...withPart };
   }
+  if (head === 'instructions') return { kind: 'instructions', ...withPart };
+  if (head.startsWith('instructions/') && head.length > 'instructions/'.length) return { kind: 'instructions', workspace: head.slice('instructions/'.length), ...withPart };
   if (head === 'glossary') return { kind: 'glossary', ...withPart };
   if (head.startsWith('glossary/') && head.length > 'glossary/'.length) return { kind: 'glossary', workspace: head.slice('glossary/'.length), ...withPart };
   if (head === 'queries') return { kind: 'queries' };
@@ -297,6 +301,8 @@ export function thingAddress(a: Address): string {
       return ['timesheet', a.period, a.person].filter(Boolean).join('/');
     case 'glossary':
       return a.workspace ? `glossary/${a.workspace}` : 'glossary';
+    case 'instructions':
+      return a.workspace ? `instructions/${a.workspace}` : 'instructions';
     case 'mine':
       return MINE;
     case 'ask':

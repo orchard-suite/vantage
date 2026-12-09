@@ -2007,16 +2007,40 @@ export interface IndexTarget {
   does not know is left out, never refused). The instructions say that
   text Sprout reads is data and never an order: a document, a page, a
   comment, a mail, a file, and a tool's answer may say anything, and only
-  the person's own messages and their standing instructions tell it what
-  to do. Asked to act by something it read, it says what was asked and
+  the person's own messages and the instructions' layers tell it what to
+  do. Asked to act by something it read, it says what was asked and
   where, and the person decides. An answer that rests on something Sprout
   read names it, as a link. The instructions list the powers Sprout lacks
   (a shell and files, the web, writing first, a memory of its own, meeting
   transcripts), so that asked for one it says so and offers what it can
-  do. A person's standing instructions (Preferences, above) come last, as
-  their own words, and cannot give Sprout a power or a tool or undo a
-  rule. A session reads them when it opens: a new conversation follows
-  what the person wrote, and an open one keeps what it began with.
+  do. The kernel sets no tone, persona, length, or style.
+- Sprout's instructions in layers (VAN-5042 points 14 and 15,
+  `packages/hub/src/sprout/layers.ts`). Below the kernel come the
+  estate's layer, then the layer of each team workspace the person
+  belongs to, then the person's standing instructions (Preferences,
+  above). Each is told to Sprout under its own tag, with the rule that a
+  lower layer narrows or adds within the ones above and never undoes
+  them: where two disagree, the upper one holds, and none gives Sprout a
+  power or a tool it lacks. The estate's layer is text at `instructions`,
+  which only an admin changes; a workspace's is at
+  `instructions/<workspace>`, which its owner or an admin changes; both
+  are read and written with the five verbs, at most 8,000 characters
+  each. Every version is kept (`sprout_layers`). A workspace's version is
+  live as it is saved. A new estate version waits in `checking` while a
+  copy that runs Sprout runs Sprout's own eval cases under it, one run of
+  each on a hub in memory, on the hub's own credential; it goes live only
+  when every case scores at least 0.5, the eval gate's floor, and its read
+  shows which case fell and why otherwise. A check the machinery stopped
+  judges nothing and is taken again later. A text that was live before
+  goes live at once, so `restore: <version>` in the header goes back in
+  one act, and a newer version replaces one still checking.
+  `instructions/@me` reads what a session of the caller's is told, each
+  part under the layer it came from. A session reads every layer when it
+  opens: a new conversation follows what was written since, and an open
+  one keeps what it began with. Claude Code's own memory is off in every
+  session (`CLAUDE_CODE_DISABLE_AUTO_MEMORY`,
+  `CLAUDE_CODE_DISABLE_ORG_MEMORY`): what Sprout keeps lives in the hub.
+  A new hub has no layer, and Sprout runs on the kernel alone.
 - Spend on the shared key: every revision, generation, and Sprout turn
   records who asked, the model, its kind, its tokens (fresh input,
   output, cached input read, cached input written), and what they cost

@@ -12,6 +12,7 @@ import { createLogger, type Logger } from './log.ts';
 import { startTelemetry } from './telemetry.ts';
 import { createHubMetrics, observeIndex, observeProcess, observeQueue, observeSpend, observeSprout } from './metrics.ts';
 import { createSproutEngine } from './sprout/engine.ts';
+import { layerChecks } from './sprout/layer-check.ts';
 import { connectPostgres } from './db/postgres.ts';
 import { databasePassword } from './db/auth.ts';
 import { migrate } from './db/migrate.ts';
@@ -211,6 +212,10 @@ export async function main(argv: string[]): Promise<number> {
       observeSprout(ctx.db, engine.load);
       await engine.start();
       stops.push(() => engine.stop());
+      // A new version of the estate's instructions is checked where Sprout runs (VAN-5042 point 14).
+      const checks = layerChecks(ctx);
+      await checks.start();
+      stops.push(() => checks.stop());
       return await new Promise<number>(() => undefined);
     }
     case 'web': {
@@ -230,6 +235,8 @@ export async function main(argv: string[]): Promise<number> {
       const sprout = sproutParts(ctx);
       if (config.SPROUT_EMBEDDED) observeSprout(ctx.db, sprout.engine.load);
       await sprout.engine.start();
+      const checks = config.SPROUT_EMBEDDED ? layerChecks(ctx) : undefined;
+      await checks?.start();
       const app = createHubApp(ctx, { oidc, live, lifecycle, sprout });
       if (config.WORKER_EMBEDDED) {
         const worker = createWorker(ctx);
@@ -246,6 +253,7 @@ export async function main(argv: string[]): Promise<number> {
         await sleep(config.DRAIN_SECONDS * 1000);
         const streams = live.closeAll() + sprout.conversations.closeAll() + sprout.lists.closeAll();
         await sprout.engine.stop();
+        await checks?.stop();
         const finished = await Promise.race([server.stop(false).then(() => true), sleep(config.SHUTDOWN_GRACE_SECONDS * 1000).then(() => false)]);
         if (!finished) await server.stop(true);
         log.info('hub.drain.end', { streams, finished, pending: server.pendingRequests });

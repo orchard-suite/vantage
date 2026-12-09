@@ -1,9 +1,10 @@
 {
   "kernel": {
-    "member": "9897bf96b118b1df",
-    "admin": "ca98f159b58f71a5",
-    "outside": "a1cd17af65022a1a",
-    "standing": "cd757174c18d463d"
+    "member": "18eb3895f6da47d2",
+    "admin": "e111634366682e77",
+    "outside": "8d9324b0a60a9944",
+    "standing": "df0b29f8bf64ea36",
+    "layers": "86a6c53f50763b60"
   },
   "claudeCode": [
     "AskUserQuestion",
