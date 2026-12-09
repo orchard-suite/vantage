@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.72.1](https://github.com/orchard-suite/vantage/compare/v5.72.0...v5.72.1) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** showcase keeps the hub's numbers ([e93d1c7](https://github.com/orchard-suite/vantage/commit/e93d1c76751a22c33aed73b9920c6ac02499c9ea))
+
 ## [5.72.0](https://github.com/orchard-suite/vantage/compare/v5.71.0...v5.72.0) (2026-12-09)
 
 ### Features
