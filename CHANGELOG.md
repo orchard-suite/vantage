@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.80.0](https://github.com/orchard-suite/vantage/compare/v5.79.0...v5.80.0) (2026-12-09)
+
+### Features
+
+* **vantage:** ask sprout on any passage of a page ([af6e037](https://github.com/orchard-suite/vantage/commit/af6e037b4828dc436f29680a7639854f0b2674f2))
+
 ## [5.79.0](https://github.com/orchard-suite/vantage/compare/v5.78.2...v5.79.0) (2026-12-09)
 
 ### Features
