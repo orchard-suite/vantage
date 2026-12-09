@@ -1,5 +1,5 @@
 /**
- * Sprout's pane inside Word, PowerPoint, and Teams (VAN-5030 point 4): the
+ * Sprout's pane inside Word, PowerPoint, Outlook, and Teams (VAN-5030 point 4): the
  * same conversations and tools as the hub's chat, in the dock the hub's
  * pages use. The pane signs the person in through a window of the app's
  * own the first time (door-host.ts), and keeps the session after.
@@ -42,7 +42,7 @@ export function Pane({ door, origin, storage = localStorage }: { readonly door: 
   useEffect(() => void check(), [check]);
 
   const signIn = (): void => {
-    if (!door) return setState({ kind: 'out', said: 'Open Sprout inside Word, PowerPoint, or Teams to sign in.' });
+    if (!door) return setState({ kind: 'out', said: 'Open Sprout inside Word, PowerPoint, Outlook, or Teams to sign in.' });
     door.signIn(origin).then(
       (s) => {
         keepSession(s, storage);

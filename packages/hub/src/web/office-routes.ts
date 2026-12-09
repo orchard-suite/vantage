@@ -1,6 +1,6 @@
 /**
  * Sprout's doors inside Microsoft's apps (VAN-5030 point 4, VAN-5028 point
- * 6): the pane in Word and PowerPoint, and the tab in Teams. For each, its
+ * 6): the pane in Word, PowerPoint, and Outlook, and the tab in Teams. For each, its
  * package, its page, and the last page of the window that signs a person
  * in to it. A door never sees the browser's session, so it opens a window
  * of its app's own on a `signed-in` page. That page passes the hub's own
@@ -14,6 +14,7 @@ import { strToU8, zipSync } from 'fflate';
 import { Hono, type Context } from 'hono';
 import { DARK, VIEWPORT } from '@vantage/render';
 import { MANIFEST_PATH, officeManifest, PANE_PATH, SIGN_IN_PATH } from '../../../office/src/manifest.ts';
+import { OUTLOOK_MANIFEST_PATH, outlookManifest } from '../../../office/src/outlook.ts';
 import { TEAMS_APP_PATH, TEAMS_ICONS, TEAMS_SIGN_IN_PATH, TEAMS_TAB_PATH, teamsManifest } from '../../../office/src/teams.ts';
 import { newSession } from '../auth/session.ts';
 import type { AppContext } from '../context.ts';
@@ -76,6 +77,7 @@ export function officeRoutes(ctx: AppContext): Hono<HubEnv> {
   const origin = new URL(ctx.config.PUBLIC_URL).origin;
 
   app.get(MANIFEST_PATH, (c) => c.body(officeManifest(ctx.config.PUBLIC_URL, HUB_VERSION), 200, { 'content-type': 'text/xml; charset=utf-8', 'cache-control': 'no-cache' }));
+  app.get(OUTLOOK_MANIFEST_PATH, (c) => c.body(outlookManifest(ctx.config.PUBLIC_URL, HUB_VERSION), 200, { 'content-type': 'text/xml; charset=utf-8', 'cache-control': 'no-cache' }));
   app.get(TEAMS_APP_PATH, (c) => {
     const manifest = JSON.stringify(teamsManifest(ctx.config.PUBLIC_URL, HUB_VERSION, DARK.bg), null, 2);
     const zip = zipSync({ 'manifest.json': strToU8(manifest), ...teamsIcons() }, { level: 6 });

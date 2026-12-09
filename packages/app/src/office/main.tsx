@@ -27,5 +27,5 @@ const draw = (door: DoorHost | undefined): void =>
 const teams = teamsApi();
 const office = officeApi();
 if (teams) void teams.app.initialize().then(() => draw(teamsDoor(teams)));
-else if (office) void office.onReady().then(() => draw(officeDoor(office)));
+else if (office) void office.onReady().then((r) => draw(officeDoor(office, r.host)));
 else draw(undefined);

@@ -1955,6 +1955,10 @@ export interface IndexTarget {
   one. Every call the app makes goes through one door (`lib/door.ts`),
   which reads the hub's streams with fetch where EventSource cannot send
   the header.
+- Sprout in Outlook (VAN-5030 point 4, the third door) is the same pane,
+  from a button on a mail being read or written. The hub serves its mail
+  add-in's manifest at `/office/outlook.xml`, with an id of its own; it
+  signs in through the same dialog as Word and PowerPoint.
 - Sprout in Teams (VAN-5030 point 4, the second door) is the same page as
   a personal tab, at `/teams/tab`. The hub serves the Teams app's package
   at `/teams/sprout.zip`, for a person or an admin to upload: a manifest

@@ -53,8 +53,9 @@ describe("Sprout's Office pane", () => {
     let signedIn = false;
     wire(hub(() => signedIn));
     const opened: string[] = [];
-    const v = draw(officeDoor(office(JSON.stringify({ session: 'sealed', csrf: 'c1' }), opened)), storage);
+    const v = draw(officeDoor(office(JSON.stringify({ session: 'sealed', csrf: 'c1' }), opened), 'Word'), storage);
     await settle();
+    v.getByText('Sign in to your hub to ask Sprout about this file.');
     signedIn = true;
     fireEvent.click(v.getByRole('button', { name: 'Sign in' }));
     await settle();
@@ -75,7 +76,7 @@ describe("Sprout's Office pane", () => {
     await settle();
     expect(keptSession(storage)).toBeUndefined();
     fireEvent.click(v.getByRole('button', { name: 'Sign in' }));
-    v.getByText('Open Sprout inside Word, PowerPoint, or Teams to sign in.');
+    v.getByText('Open Sprout inside Word, PowerPoint, Outlook, or Teams to sign in.');
   });
 
   test("in Teams it signs in through Teams' own window on the hub", async () => {

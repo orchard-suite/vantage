@@ -12,6 +12,9 @@ describe("the Office pane's routes", () => {
   test("the manifest names the hub's pane, and the pane's page holds no one's data and loads Office's script", async () => {
     const manifest = await (await t.app.request('/office/manifest.xml')).text();
     expect(manifest).toContain('/office/pane"/>');
+    const outlook = await (await t.app.request('/office/outlook.xml')).text();
+    expect(outlook).toContain('xsi:type="MailApp"');
+    expect(outlook).toContain('/office/pane"/>');
     const pane = await t.app.request('/office/pane');
     expect(pane.status).toBe(200);
     expect(pane.headers.get('content-security-policy')).toContain('https://appsforoffice.microsoft.com');

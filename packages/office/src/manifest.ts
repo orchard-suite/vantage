@@ -22,7 +22,8 @@ export function hubGuid(what: string, publicUrl: string): string {
 /** The add-in's id: the same every time for one hub. */
 export const addinId = (publicUrl: string): string => hubGuid('vantage-office-addin', publicUrl);
 
-const xml = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/** Text made safe inside XML. */
+export const xml = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** The manifest for one hub. */
 export function officeManifest(publicUrl: string, version: string): string {

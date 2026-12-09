@@ -1,5 +1,6 @@
 /**
- * The app a door sits in (VAN-5030 point 4): Word or PowerPoint, or Teams.
+ * The app a door sits in (VAN-5030 point 4): Word, PowerPoint, Outlook, or
+ * Teams.
  * Each opens a sign-in window of its own on the hub and hands back the
  * person's session; the pane does the rest the same way in every one.
  */
@@ -16,8 +17,10 @@ export interface DoorHost {
   signIn(origin: string): Promise<PaneSignIn>;
 }
 
-export function officeDoor(office: OfficeApi): DoorHost {
-  return { invite: 'Sign in to your hub to ask Sprout about this file.', signIn: (origin) => signInWithDialog(office, origin) };
+/** `host` is the Office app that holds the pane, as Office names it. */
+export function officeDoor(office: OfficeApi, host: string | null): DoorHost {
+  const about = host === 'Outlook' ? 'this mail' : 'this file';
+  return { invite: `Sign in to your hub to ask Sprout about ${about}.`, signIn: (origin) => signInWithDialog(office, origin) };
 }
 
 export function teamsDoor(teams: TeamsApi): DoorHost {

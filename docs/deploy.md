@@ -981,8 +981,8 @@ sent on them.
 | `/api/v1/connector/` and below | Connector runners; only connectors' app tokens from the issuer |
 | `/api/v1/connector-pool/` and below | The shared pool; only the pool app's token from the issuer |
 | `/healthz`, `/readyz` | Health checks |
-| Any path, with `Authorization: Session` | Sprout's pane inside Word, PowerPoint, and Teams, which carries the person's own hub session there; the hub opens it itself, and signs in no one when it does not open |
-| `/office/pane`, `/office/manifest.xml`, `/teams/tab`, `/teams/sprout.zip`, `/icon-192.png`, `/icon-512.png`, `/app/` and below, `/app.css`, `/telemetry.js`, `/api/telemetry` | The pane's pages, its Office manifest and Teams package, their icons, the app's built files, and the browser's telemetry, which hold no one's data; `/office/signed-in` and `/teams/signed-in`, where each app's window signs the person in, stay behind the door |
+| Any path, with `Authorization: Session` | Sprout's pane inside Word, PowerPoint, Outlook, and Teams, which carries the person's own hub session there; the hub opens it itself, and signs in no one when it does not open |
+| `/office/pane`, `/office/manifest.xml`, `/office/outlook.xml`, `/teams/tab`, `/teams/sprout.zip`, `/icon-192.png`, `/icon-512.png`, `/app/` and below, `/app.css`, `/telemetry.js`, `/api/telemetry` | The pane's pages, its Office and Outlook manifests and Teams package, their icons, the app's built files, and the browser's telemetry, which hold no one's data; `/office/signed-in` and `/teams/signed-in`, where each app's window signs the person in, stay behind the door |
 
 ## Telemetry
 
