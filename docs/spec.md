@@ -1836,6 +1836,9 @@ export interface IndexTarget {
   The chat began as T3 Code's (VAN-5026) and its feature list is
   Sprout's own (VAN-5042 point 20): T3 Code is read for fixes to the
   features Sprout has and for ideas, and nothing holds the chat to it.
+  What an office chat needs that T3 Code never had (sources on an answer,
+  the Send card, the file card, and the rest) is listed as Sprout's own,
+  each with the record that decided it, and reported beside the rest.
   The message box: a draft is kept for each
   conversation in the browser, across tabs and a reload; Enter sends,
   and while Sprout answers it queues, with Command or Control and Enter
