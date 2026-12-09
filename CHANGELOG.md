@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.73.1](https://github.com/orchard-suite/vantage/compare/v5.73.0...v5.73.1) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** a closed item closes its questions ([3ba4db8](https://github.com/orchard-suite/vantage/commit/3ba4db8380a10e16272b990cfcc8e6bbf942d8c0))
+
 ## [5.73.0](https://github.com/orchard-suite/vantage/compare/v5.72.1...v5.73.0) (2026-12-09)
 
 ### Features
