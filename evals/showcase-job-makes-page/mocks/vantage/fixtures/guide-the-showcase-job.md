@@ -1,7 +1,9 @@
 ### The showcase job
 
 The showcase job is a workspace job (guide#jobs) that writes a done
-item's showcase from what the hub holds (VAN-3143, guide#showcases). It
+item's showcase from what the hub holds (VAN-3143, guide#showcases): a
+page that shows off what the product can do now, never a report on the
+work. It
 runs on `{"on": "showcase"}`: once for each item owed a page, 30
 minutes after the work under it comes to rest. One run makes one page
 for one item. An estate's runtime runs it from a short template that
@@ -21,20 +23,34 @@ its install's workspace alone. Run now runs it at once.
 3. Read its direct pieces: `?parent: SW-12`, and each item its links
    name as `proof`. For each piece read its card, its criteria, and its
    files. A piece whose card says `showcase: made` is one line in the
-   page with that link; never retell it.
+   page, its own first sentence in short; never retell it, and never
+   link it.
 4. Pick the pictures: files whose line says `picture:`, the item's own
    first and then its pieces'. An `after` picture shows the change. A
    `before` picture of the same screen sits beside its `after`. Fetch
    each you use (`GET /api/v1/items/<key>/files/<id>`). Never take a
    picture yourself, and never start the work's app.
-5. Write the page, in this order: one sentence that says what a person
-   can do now that they could not before; the pictures, each with what
-   it shows and the data it was taken on; what changed, one short line
-   for each piece; the proof (the release, and how many criteria are
-   met with what met them); the grade, in words (`certified`: every
-   line is met by proof; `attested`: done on a person's word, with what
-   proof it still waits for); what is still to come (each open piece,
-   by its title and link); and the cost, when the item's runs name one.
+5. Write the page as a showcase. Its reader was not there: an engineer
+   on the team, or a person who uses the product or answers for it. It
+   wants to know what it can do now and how that helps. In this order:
+   - **The headline:** one sentence on what a person can do now that
+     they could not before, or what now works better, so a stranger
+     gets it. It is the page's first sentence.
+   - **Where it ships:** the product and version of the newest release
+     the item's `proof:` line names, or a piece's when the item's names
+     none, as `shop 2.4.0`. Nothing when none does.
+   - **Pictures:** each with a caption that says what a person sees, and
+     the data it shows.
+   - **What's new:** each thing a person can now do or now gets, a short
+     paragraph each, in the product's words. Pieces that make one thing
+     are told as one. Never a list of pieces by their titles.
+   - **Why it matters:** who it helps and how. The item's body says what
+     was wrong; say what that pain was and what replaces it. A number
+     the hub holds that shows the gain (a time, a count, a before and
+     after) is shown as the gain: "from 3.1 seconds to 0.4".
+   - **Coming next:** each open piece, in product words, as what people
+     get next.
+   Leave out a section with nothing in it, heading and all.
 6. Render it as one HTML file, as the template says. Then attach it and
    give the verdict in one call, with the page's first sentence:
    `vantage_item {"actions":[{"item":"SW-12","attach":{"file":"/abs/path/showcase.html"}},{"item":"SW-12","showcase":{"file":"showcase.html","sentence":"..."}}]}`.
@@ -50,7 +66,9 @@ its install's workspace alone. Run now runs it at once.
 - **Only what the hub holds.** Every claim in the page is in an item's
   title, body, criteria, proof, notes, or files. It never reads a
   repository, a conversation, or the web, and it never guesses a
-  number.
+  number. A number goes on the page as the hub holds it: never work a
+  new one out of it (a p95 is not "nine in ten", 0.4 s is not "under
+  half a second"), and never add a promise the hub does not make.
 - **It never moves, claims, holds, ticks, notes, or edits an item.**
   The page and the verdict are its only writes.
 - **A person's page stands.** A refusal that says a person made,
@@ -59,8 +77,16 @@ its install's workspace alone. Run now runs it at once.
 - **One verdict before it ends.** A run that ends with no verdict is
   fired once more; after a second, the item stays `due` and the ended
   run tells the workspace's admins.
-- **Plain words.** Small words, short sentences, no dashes for pauses.
-  It names no person: the work is told by what changed.
+- **A showcase, not a report.** The page shows no grade, proof list,
+  count of criteria, tests, or pieces, pipeline, commit, cost, file
+  name, or item key. It links to nothing on the hub (no item, record,
+  or file): its reader may not be able to open it. A builder's word
+  becomes what it does for a person: not "the price list is cached",
+  but "prices show at once".
+- **Glad, plain words.** Write it so a reader is glad it shipped:
+  confident and warm about the product, never louder than the facts.
+  Small words, short sentences, no dashes for pauses, no first person.
+  It names no person: the work is told by what it does.
 - **Small.** One item, its direct pieces, and the pictures it uses.
   Stop at the budget: with no verdict given, the hub fires it once
   more.
