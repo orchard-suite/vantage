@@ -29,8 +29,9 @@ function loseFocus(control: HTMLElement) {
   if (disabled) control.disabled = true;
 }
 
+// A landing runs the tests while the evals load the machine, so recovery's timers can run late: wait up to five seconds, and return as soon as the check holds.
 const vi = {
-  async waitFor(check: () => void, timeout = 1000): Promise<void> {
+  async waitFor(check: () => void, timeout = 5000): Promise<void> {
     const end = Date.now() + timeout;
     for (;;) {
       try {

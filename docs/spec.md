@@ -1712,7 +1712,9 @@ export interface IndexTarget {
   generation runs per person at a time.
 - Sprout (ORC-0063, VAN-5027): each person talks to Claude Code inside
   the hub. Claude Code runs in the hub's engine, apart from the pages
-  people read (below), with its shell and
+  people read (below), or, with `SPROUT_RUNS_IN=graft`, in Graft's seats'
+  engine, where the hub's engine holds only the pipe and no credential of
+  the hub's reaches the process (ORC-0071); either way with its shell and
   file tools off; its only tools are the hub's own, behind the same door
   and gate as the person's other calls, called as the person with Sprout
   named beside them, plus asking the person a question, proposing a
