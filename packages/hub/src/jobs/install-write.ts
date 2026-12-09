@@ -36,6 +36,7 @@ export const GUIDANCE_MAX = 4_000;
 
 export const TriggerSchema = z.discriminatedUnion('on', [
   z.object({ on: z.literal('journal') }).strict(),
+  z.object({ on: z.literal('turns') }).strict(),
   z.object({ on: z.literal('item'), events: z.array(z.enum(JOB_EVENTS as [string, ...string[]])).min(1).optional(), kinds: z.array(z.string().min(1).max(20)).max(20).optional() }).strict(),
   z.object({ on: z.literal('schedule'), cron: z.string().min(1) }).strict(),
   z.object({ on: z.literal('nightly'), at: z.string() }).strict(),
@@ -90,6 +91,10 @@ export function triggerOf(t: z.output<typeof TriggerSchema> | undefined, templat
   if (!t) return mode === 'personal' ? { on: 'journal' } : { on: 'item', events: ['created', 'moved'] };
   if (t.on === 'journal') {
     if (mode !== 'personal') throw badRequest("a journal day starts only a personal job: it is one person's day");
+    return t;
+  }
+  if (t.on === 'turns') {
+    if (mode !== 'personal') throw badRequest("finished turns start only a personal job: they are one person's turns, written into their own journal");
     return t;
   }
   if (t.on === 'nightly') {

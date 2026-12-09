@@ -32,6 +32,7 @@ import { append, clearSession, finishMessage, handMessage, holdsLease, keepSpent
 import { didWork, HAND_MS, MAX_MOVES, resumeText, TOO_MANY_MOVES, turnSoFar } from './takeover.ts';
 import { joinText, TurnReader } from './translate.ts';
 import { recordTurn } from './usage.ts';
+import { journalSproutTurn } from './journal-turn.ts';
 import { ToolTally } from './tool-tally.ts';
 import { sessionStart, type SessionStart } from './rewind.ts';
 
@@ -488,6 +489,7 @@ export class ConversationRun {
       return;
     }
     await recordTurn(ctx.db, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, model, outcome: end.outcome, tokens, costUsd, resumed, message, outside: this.tally.outside, tools: this.tally.calls, toolErrors: this.tally.errors, toolNames: this.tally.byName(), waitedMs: this.waitedMs, ...(limit ? { limit } : {}) });
+    if (end.outcome === 'done') void journalSproutTurn(ctx, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, turn: reader.turn, message });
     ctx.metrics.sproutTurns.add(1, { outcome: end.outcome, model, resumed, outside: this.tally.outside });
     if (limit) ctx.metrics.sproutLimited.add(1, { limit });
     ctx.metrics.sproutTurnTime.record(ms / 1000, { outcome: end.outcome });
