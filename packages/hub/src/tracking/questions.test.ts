@@ -76,8 +76,10 @@ describe('a question on an item', () => {
     const answered = await item('AUTH-1');
     expect([answered.state, answered.questions]).toEqual(['doing', []]);
     expect(await hasFact(t.ctx.db, answered.id, 'waiting')).toBe(false);
-    // Done work asks nothing more.
+    // Done work asks nothing more, and a question still open closes with it (VAN-3137).
+    await ask(t.ctx, me.principal, 'AUTH-1', 'Warm it on deploy?', 'a4', { header: 'A question', why: 'The work waits on it.', words: true });
     await move(t.ctx, me.principal, 'AUTH-1', { to: 'done' }, 'm2');
+    expect((await item('AUTH-1')).questions).toEqual([]);
     expect((await refusal(ask(t.ctx, me.principal, 'AUTH-1', 'One more thing?', 'a3', { header: 'A question', why: 'The work waits on it.', words: true }))).status).toBe(409);
   });
 
@@ -164,10 +166,10 @@ describe('a question withdrawn (VAN-3137)', () => {
     expect(await retirePersonLines(t.ctx.db)).toBe(1);
     expect((await item('AUTH-1')).questions.map((q) => q.by)).toEqual([null]);
     await move(t.ctx, me.principal, 'AUTH-1', { to: 'doing' }, 'm1');
-    await move(t.ctx, me.principal, 'AUTH-1', { to: 'done' }, 'm2');
     const laptop = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
     const agent: Principal = { ...me.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp' };
     await withdrawQuestion(t.ctx, agent, 'AUTH-1', { note: 'Asked in error by the person-line pass.' }, 'w1');
     expect((await item('AUTH-1')).questions).toEqual([]);
+    await move(t.ctx, me.principal, 'AUTH-1', { to: 'done' }, 'm2');
   });
 });

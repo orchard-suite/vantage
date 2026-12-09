@@ -3373,7 +3373,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   reason is refused with the shape, and so is one that lists choices in
   its words and sends none. The side that asked rewords an open question
   in place, and it keeps whom it asks, who asked, and the run that waits
-  on it. The item page leads with an open question, above the item, and
+  on it. A question still open when its item closes closes with it. The
+  item page leads with an open question, above the item, and
   offers no Report done and no forecast while it is open. A person picks a choice, or answers in words, which clears the
   question and moves nothing (VAN-3137); the answer records the pick or
   the words, and the event to the asking run carries both. The answer
