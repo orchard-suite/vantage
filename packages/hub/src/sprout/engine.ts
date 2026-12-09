@@ -294,6 +294,8 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
           await fill();
         })().catch((err: unknown) => log.error('sprout.beat.failed', { error: err }));
       }, BEAT_MS);
+      // The alert on turns cut short reads this counter, so it has a series from the start, at zero, and not only once one is cut.
+      ctx.metrics.sproutCut.add(0);
       log.info('sprout.engine.start', { configured: sproutConfigured(ctx.config), slots, perPerson });
       await fill();
     },
