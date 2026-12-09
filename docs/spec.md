@@ -1963,6 +1963,20 @@ export interface IndexTarget {
   one. Every call the app makes goes through one door (`lib/door.ts`),
   which reads the hub's streams with fetch where EventSource cannot send
   the header.
+- Word and Excel files as text (VAN-5028 point 2), in `packages/office`.
+  A Word file reads as one line a paragraph: `#` marks for a heading's
+  level, `- ` indented two spaces a level for a list item, one
+  `| a | b |` line a table row, `<br>` for a line break, and `{picture}`
+  after a paragraph that holds one. An Excel file reads as `## <sheet>`
+  and one `A1: <value>` line a cell, a formula with the value Excel last
+  worked out after ` → `. Each has an outline: headings with their lines,
+  or each sheet's range and counts. A write sets the new lines against the
+  old and rewrites only the parts it must, in place, so every other part,
+  the label among them, goes back byte for byte, and a write that changes
+  nothing hands back the same bytes. A changed paragraph keeps its
+  settings and its first run's look; a changed cell keeps its look; after
+  any cell change Excel works every formula out again on open. Tables,
+  sheets, and pictures are made, renamed, and taken out in Word or Excel.
 - Sprout's outside tools (ORC-0063, ORC-0067, ORC-0068). A live template
   in the catalog (`runs: live`) names tools the runtime serves at its
   gate, and its `covers` says whose. A personal one (a person's mail,
