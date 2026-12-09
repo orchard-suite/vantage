@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.69.0](https://github.com/orchard-suite/vantage/compare/v5.68.0...v5.69.0) (2026-12-09)
+
+### Features
+
+* **vantage:** a retake fixes the hub's own text ([cfe94da](https://github.com/orchard-suite/vantage/commit/cfe94da86c10f03ecdaedb2771aa40af16b8e45e))
+
 ## [5.68.0](https://github.com/orchard-suite/vantage/compare/v5.67.1...v5.68.0) (2026-12-09)
 
 ### Features
