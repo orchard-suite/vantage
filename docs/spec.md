@@ -992,7 +992,10 @@ export interface IndexTarget {
   notes and pages stay). The Timeline shows the run as one line that
   opens its delivery and leaves out the run's own events and acts. The
   run's one notice opens it, and the hub tells the person's open pages at
-  once. A run that made nothing is not listed and tells nobody. A
+  once. A run that made nothing is not listed and tells nobody. The
+  page a run gave an item as its showcase is no delivery (VAN-3143): it
+  is read in the showcases list and removed on its item, so a run that
+  made only that is not listed and tells nobody, unless it failed. A
   workspace job's run (no person) is its workspace's admins' (VAN-5040
   point 8): its owner and the org admins each read it in Delivered with
   the workspace's name, each get its notice, and any of them may undo

@@ -9,7 +9,9 @@ import { showcase } from '../tracking/showcase.ts';
 import { tick } from '../tracking/tick.ts';
 import { itemPart } from '../text/items.ts';
 import { undoRun } from '../tracking/undo.ts';
-import { attach, hold, link, move, put } from '../tracking/write.ts';
+import { attach, hold, link, move, note, put } from '../tracking/write.ts';
+import { recentRuns } from '../desk/acts.ts';
+import { deliveriesOf } from '../desk/delivery.ts';
 import { seeded } from './fixture.ts';
 import { installJob, switchInstall } from './install-write.ts';
 import { SHOWCASE_RETRY_MINUTES, showcasePass } from './showcase.ts';
@@ -162,6 +164,51 @@ describe('the showcase trigger', () => {
     expect(await s.due()).toEqual(['SW-1']);
     await showcasePass(s.t.ctx, s.p.orgId, minutes(120));
     expect((await s.fires()).at(-1)!.cause.showcase).toEqual({ item: 'SW-1', version: '1.1' });
+  });
+
+  test("a run's page is no delivery: a finished run tells nobody, what else it wrote is delivered, and a failed run still tells", async () => {
+    const s = await world();
+    const { db } = s.t.ctx;
+    for (const n of [1, 2, 3]) {
+      await put(s.t.ctx, s.p, { kind: 'PLAN', title: `Outcome ${n}` }, s.key());
+      await put(s.t.ctx, s.p, { kind: 'SW', title: `Part of outcome ${n}`, parent: `SW-${2 * n - 1}` }, s.key());
+      await s.finish(`SW-${2 * n}`);
+      await s.finish(`SW-${2 * n - 1}`);
+    }
+    const notices = () => db.query<{ title: string; body: string }>("select title, body from notifications where kind = 'job' order by created_at, id");
+    const delivered = async () => (await deliveriesOf(s.t.ctx, s.p, await recentRuns(s.t.ctx, s.p, 14, 50))).map((d) => d.words);
+    /** Fires the next owed item, lets its run act, and ends the run as the runtime reports it. */
+    const runOf = async (at: number, state: 'done' | 'failed', act: (run: Principal, item: string) => Promise<void>): Promise<void> => {
+      await db.query("delete from jobs where kind = 'job-showcase'");
+      await showcasePass(s.t.ctx, s.p.orgId, minutes(at));
+      const fire = (await s.fires()).at(-1)!;
+      await act(s.job(fire.run), fire.cause.showcase.item);
+      await db.query('update job_fires set sent_at = now() where run = $1', [fire.run]);
+      s.net.runs = [[s.install.id, null, state, 0.2, new Date().toISOString(), fire.run]];
+      forgetRuns();
+      await endsPass(s.t.ctx, s.p.orgId);
+    };
+    const make = async (run: Principal, item: string): Promise<void> => {
+      await s.page(item, run);
+      await showcase(s.t.ctx, run, item, { file: 'showcase.html', sentence: 'It is here.' }, s.key());
+    };
+
+    // The page and its verdict: nothing on the Desk, and nobody told.
+    await runOf(31, 'done', make);
+    expect(await delivered()).toEqual([]);
+    expect(await notices()).toEqual([]);
+
+    // A note beside the page is delivered, and the page still is not.
+    await runOf(33, 'done', async (run, item) => {
+      await make(run, item);
+      await note(s.t.ctx, run, item, 'One picture was left out: it showed no test data.', s.key());
+    });
+    expect(await delivered()).toEqual(['a note']);
+    expect((await notices()).map((n) => n.body)).toEqual([expect.stringContaining('It made a note;')]);
+
+    // A run that fails tells, page or not.
+    await runOf(35, 'failed', make);
+    expect((await notices()).map((n) => n.title)).toEqual(['tidy-up in Shop floor finished its run', 'tidy-up in Shop floor ended its run with work left']);
   });
 
   test('an install has one run out at a time, and the next item fires on the verdict, when the run ends, or when its time is up', async () => {

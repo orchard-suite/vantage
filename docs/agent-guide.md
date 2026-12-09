@@ -4622,6 +4622,9 @@ for it (VAN-6006):
   they open it, with Undo for the whole run (it says first what it takes
   back) and each move's own Undo and Dismiss. The Timeline keeps the run
   as one line that opens it. A run that made nothing shows nowhere.
+  The page a run gave an item as its showcase is not a delivery: it is
+  read in the Showcases list and removed on its item, so a run that made
+  only that shows nowhere on the Desk.
 - **A workspace job delivers to the workspace's admins** (its owner and
   the org admins), not to one person: its delivery shows in Delivered on
   each admin's Desk, named with the job and the workspace ("triage in
@@ -4633,7 +4636,7 @@ for it (VAN-6006):
   person it serves: the person a personal job serves, or each admin of
   the workspace for a workspace job. A run that made something tells them once, opening its delivery,
   live in an open hub; a run that failed says so; a run that finished
-  with nothing made tells nobody. A run the catalog never shows ended
+  with nothing made, or with only an item's showcase, tells nobody. A run the catalog never shows ended
   within a day is let go untold.
 - Every notice a run causes, of any kind (a mention, a question, an item
   that waits), reaches the inbox and the Desk only. A call is the run's
