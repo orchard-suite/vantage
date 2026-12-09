@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.65.0](https://github.com/orchard-suite/vantage/compare/v5.64.1...v5.65.0) (2026-12-09)
+
+### Features
+
+* **vantage:** one key code per space, renamable ([d2106e2](https://github.com/orchard-suite/vantage/commit/d2106e2e4f949594e1f6bb675735a1bb5671ddae))
+
+### Bug Fixes
+
+* **vantage:** main's new tests take space keys ([eb5669d](https://github.com/orchard-suite/vantage/commit/eb5669d0bd8e867181228e2a22d4780dd9aba94a))
+
 ## [5.64.1](https://github.com/orchard-suite/vantage/compare/v5.64.0...v5.64.1) (2026-12-09)
 
 ### Bug Fixes
