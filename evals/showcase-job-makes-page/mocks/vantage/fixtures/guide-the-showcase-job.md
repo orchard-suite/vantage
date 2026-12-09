@@ -66,7 +66,9 @@ its install's workspace alone. Run now runs it at once.
 - **Only what the hub holds.** Every claim in the page is in an item's
   title, body, criteria, proof, notes, or files. It never reads a
   repository, a conversation, or the web, and it never guesses a
-  number.
+  number. A number goes on the page as the hub holds it: never work a
+  new one out of it (a p95 is not "nine in ten", 0.4 s is not "under
+  half a second"), and never add a promise the hub does not make.
 - **It never moves, claims, holds, ticks, notes, or edits an item.**
   The page and the verdict are its only writes.
 - **A person's page stands.** A refusal that says a person made,
