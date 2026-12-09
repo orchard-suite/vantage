@@ -7,16 +7,28 @@ import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
 import { receiveTurn } from '../journal/turns.ts';
 import { turnsSaved } from '../jobs/fire.ts';
+import { quotesToPlainText } from './quotes.ts';
 
 export interface SproutTurn {
   readonly orgId: string;
   readonly userId: string;
   readonly conversationId: string;
   readonly turn: string;
-  /** What the person wrote, as plain text. */
-  readonly prompt: string;
-  readonly startedAt: Date;
-  readonly endedAt: Date;
+  /** The queued message the turn answered. */
+  readonly message: string;
+}
+
+/** What the person wrote and when the turn began, or nothing for a message the hub queued on a schedule. */
+async function asked(ctx: AppContext, t: SproutTurn): Promise<{ prompt: string; startedAt: Date } | undefined> {
+  const row = await maybe<{ text: string; scheduled: boolean; started: Date | null }>(
+    ctx.db,
+    `select q.text, q.scheduled,
+            (select min(e.at) from sprout_events e where e.conversation_id = q.conversation_id and e.body->>'kind' = 'turn.started' and e.body->>'turn' = $2) as started
+       from sprout_queue q where q.id = $1`,
+    [t.message, t.turn],
+  );
+  if (!row || row.scheduled) return undefined;
+  return { prompt: quotesToPlainText(row.text), startedAt: row.started ?? new Date() };
 }
 
 /** The answer's text the turn wrote, one string per part, in order. */
@@ -36,11 +48,12 @@ async function answerParts(ctx: AppContext, conversationId: string, turn: string
 /** Sends a finished Sprout turn to the person's journal job. Never throws: a journal miss must not fail a turn. */
 export async function journalSproutTurn(ctx: AppContext, t: SproutTurn): Promise<void> {
   try {
-    if (!t.prompt.trim()) return;
+    const ask = await asked(ctx, t);
+    if (!ask?.prompt.trim()) return;
     const home = await maybe<{ id: string }>(ctx.db, "select id from workspaces where org_id = $1 and owner_user_id = $2 and kind = 'personal' and disabled_at is null limit 1", [t.orgId, t.userId]);
     if (!home) return;
     const messages = await answerParts(ctx, t.conversationId, t.turn);
-    const id = await receiveTurn(ctx.db, t.orgId, t.userId, home.id, { source: 'sprout', conversation: t.conversationId, startedAt: t.startedAt.toISOString(), endedAt: t.endedAt.toISOString(), prompt: t.prompt, messages });
+    const id = await receiveTurn(ctx.db, t.orgId, t.userId, home.id, { source: 'sprout', conversation: t.conversationId, startedAt: ask.startedAt.toISOString(), endedAt: new Date().toISOString(), prompt: ask.prompt, messages });
     if (!id) return;
     ctx.metrics.journalTurns.add(1, { source: 'sprout', outcome: 'received' });
     const jobs = await turnsSaved(ctx, t.orgId, t.userId);
