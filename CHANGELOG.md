@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.87.2](https://github.com/orchard-suite/vantage/compare/v5.87.1...v5.87.2) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** lead check never counts its own cards ([5abd5e4](https://github.com/orchard-suite/vantage/commit/5abd5e4ba0e1c509212df9a1a4c2af965674e5ad))
+
 ## [5.87.1](https://github.com/orchard-suite/vantage/compare/v5.87.0...v5.87.1) (2026-12-09)
 
 ### Bug Fixes
