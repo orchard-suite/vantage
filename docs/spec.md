@@ -3805,7 +3805,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   wait (a `waits-on` link, a question, a start day) keeps the agent run
   that made it, when that run holds the item, and the item keeps that
   run as its waiter. A run that links a wait on an item it does not
-  hold only plans it, and keeps nothing. Once the item
+  hold only plans it, and keeps nothing; the fold holds an older event
+  that kept such a run to the same rule. Once the item
   waits on nothing and nobody claims it, a pass appends one `woke` event
   that names the run, its session, and its seat (the machine, the app,
   and the app's session or thread the bridge sends with its beat). The
