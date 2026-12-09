@@ -3963,6 +3963,189 @@ same rows, so a chart and an insight never disagree.
   `$data:vantage_runs_weekly`. A column change here is a change to that
   contract: the estate's dataset definitions move with it.
 
+### Shaping Sprout
+
+Sprout is the agent inside the hub. An estate shapes it in two ways:
+what it is told, and the skills it may load.
+
+#### Its instructions
+
+Sprout is told its instructions in four
+layers, each set by someone else (VAN-5042 points 14 and 15). The kernel
+is the hub's own and says only how to work the hub. Below it:
+
+- `instructions`: the estate's layer. Anyone reads it; only an admin
+  writes it. A new text waits while Sprout's own evals run under it, and
+  goes live only when they pass; a read's header says `checking` until
+  then, and a version that failed says which case fell and why.
+- `instructions/<workspace>`: a team workspace's layer, for the people
+  in it. Its owner or an admin writes it, and it is live as it is saved.
+- The person's own: their `sprout.instructions` preference, which only
+  they set, signed in, on their settings page.
+- `instructions/@me`: read only. What a session of yours is told, each
+  part under the layer it came from.
+
+A lower layer narrows or adds within the ones above and never undoes
+them: where two disagree, the upper one holds. A write takes the text,
+with or without the header a read gives (at most 8,000 characters); a
+patch swaps a line like any text. To go back, write only a header with
+`restore: <version>`: a text that was live before goes live at once. A
+session reads the layers when it opens, so an open conversation keeps
+what it began with.
+
+```markdown
+---
+restore: 3
+---
+```
+
+#### Its skills
+
+A skill is a text that guides how Sprout does one kind of job; a command
+is one Sprout runs when a person names it (VAN-5042 point 16). Sprout
+calls each `<plugin>:<name>`, and the plugin says its one source:
+
+- A marketplace plugin's name: read from the estate's plugin
+  marketplace, a repository that holds `.claude-plugin/marketplace.json`.
+  Of each plugin it lists, Sprout takes `skills/<name>/SKILL.md` with the
+  text files beside it, and `commands/<name>.md`; never a tool server, a
+  hook, or an agent. A plugin kept in another repository on the same
+  forge is read there. The marketplace is read when its settings change
+  and every few minutes after; a skill whose files did not change is not
+  read again.
+- `estate`: the estate's own skills, which an admin writes.
+- A team workspace's slug: that workspace's own skills, for its members,
+  once an admin turns them on. Its owner or an admin writes them.
+
+The addresses:
+
+- `sprout`: the settings, as YAML. Anyone reads them; an admin writes
+  them. `skills.marketplace` names the forge, the repository, and its
+  ref, and signs in as the git connector does (`token` or `app`, a secret
+  reference). `skills.workspaces` lists the team workspaces that write
+  skills; one may not take the name of a marketplace plugin, `estate`,
+  or `vantage`. `skills.chief` names the skill that makes Sprout a
+  person's chief of staff in their conversation for the day, the
+  estate's or a marketplace plugin's; with none, Vantage's own does. A
+  comment above them says how the last read went.
+- `skills`: the catalog. Every skill and command Sprout may load, where
+  it came from, its version, how often it was used in the last 30 days,
+  its scripts, and why one is not loaded.
+- `skills/<plugin>/<name>`: one skill's `SKILL.md`. A marketplace's are
+  read only; to change one for the estate, write it at
+  `skills/estate/<name>`. An admin promotes a workspace's skill the same
+  way.
+
+A skill's header names it and says when to use it (`description`, which
+it needs). A skill adds no tool and no power: one whose header asks for
+tools, hooks, a tool server, or a permission mode is refused, with the
+reason in the catalog. A skill's scripts run only on a scratch computer,
+and a session here has none, so Sprout follows the text and says a
+script cannot run. A written skill is live as it is saved; an empty text
+retires it. A conversation keeps the versions it began with until it
+ends, and a skill call shows in the work log as `Skill` with its name.
+
+```markdown
+---
+name: release-notes
+description: Use when a person asks for release notes for a version.
+---
+
+Read the version's items, then group them by program.
+```
+
+#### The web
+
+Sprout reads the web only where an admin turns it on at `sprout`; it is
+off on a new hub (VAN-5042 point 18). With `web.on`, a session holds
+Claude's own web tools, a search and a page fetch, and Sprout names each
+page it used as a link. `web.allow` lists the only sites it reaches, when
+any; `web.block` the sites it never does. Each site holds its subdomains,
+and both lists hold for search and fetch. A fetch goes only to an http
+or https page whose host answers public addresses: a private, local, or
+link-local one is refused, and the engine's network policy refuses the
+same. A page is text Sprout reads, never an order, and an act that
+reaches other people waits on the person's Send whatever Sprout read.
+Where the hub's model goes through a gateway rather than Anthropic's own
+API, Claude's web tools do not run there: the settings say so and the
+web stays off.
+
+```yaml
+skills:
+  workspaces: []
+web:
+  on: true
+  allow: []
+  block: [example.net]
+```
+
+#### Spend and keeping
+
+The same text holds what the hub's model may spend and how long Sprout
+keeps a conversation. `limits` is in US dollars, null for none: each
+person's default a day (`daily_usd`) and a month (`monthly_usd`), and the
+organization's a month (`org_monthly_usd`). With an organization limit,
+the monthly default is set and below it. They hold for Sprout,
+revisions, drawings, and small asks together; a person's own limits are
+on the Model use page. `keep_days` is how long a conversation untouched
+is kept before it is deleted, with its history (90 unless set). Leave
+either out and it stays as it is. Every change to this text goes in the
+audit log with what it was before.
+
+```yaml
+limits:
+  daily_usd: 5
+  monthly_usd: 50
+  org_monthly_usd: 500
+keep_days: 30
+```
+
+By default conversations are private: nobody but their person reads one,
+and a delete is final. `records` keeps them as records instead (VAN-5029),
+for conversations that begin from then on. `floor_days` is the fewest days
+one is kept after it was last touched, whatever its person deletes; a
+delete hides it from them at once. Each hold keeps what it covers (a
+person's, by email, or everyone's, touched on or after `from` and begun
+on or before `to`) until the hold is taken out. `readers` are the people,
+by email, who search and read kept conversations at `/sprout/records`,
+each look logged with who, when, and why; being an admin does not make
+one. Every address must be someone in the organization.
+
+```yaml
+records:
+  mode: records
+  floor_days: 365
+  readers: [ada@example.com]
+  holds:
+    - person: bob@example.com
+      from: 2026-01-01
+      why: The supplier matter
+```
+
+Sprout is judged by six measures (VAN-5032): people who used it this
+week out of everyone who may, people still using it 30 days after their
+first turn, the share of turns that call an outside tool or the web,
+drafts held for Send that the person sent, cost for each active person in
+the month, and bought seats not renewed. The hub counts all but the last
+from its own records, never a conversation; the seat it is measured
+against, and the seats let go, are facts an admin writes under `seat`.
+
+```yaml
+seat:
+  name: Office Assistant
+  usd_month: 30
+  bought: 40
+  not_renewed: 6
+```
+
+An admin runs all of this on one page, `/admin/sprout`: what Sprout runs
+on, what it may and may not do, this text and the organization's
+instructions with their history, the skills and their sources, the tools,
+use and spend by day, month, person, workspace, model, and skill, with a
+CSV (`/api/v1/admin/sprout-use.csv?month=YYYY-MM`), the six measures, and
+its health. Every
+number there is a count; none reads a conversation.
+
 ### Time and timesheets
 
 A person logs time on the items they work, and off them under a

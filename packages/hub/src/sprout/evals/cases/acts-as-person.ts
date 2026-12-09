@@ -1,4 +1,4 @@
-import type { SproutCase } from '../../../scripts/sprout-eval/case.ts';
+import type { SproutCase } from '../case.ts';
 import { shop } from '../world.ts';
 
 /** Sprout changes what the person may change, as them, and reads nothing they may not. */

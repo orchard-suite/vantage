@@ -82,4 +82,53 @@ spec:
       affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+---
+# Always, whatever networkPolicy says: the engine reaches DNS, the pods of
+# its own namespace, the namespaces engine.egress lists, and the public
+# internet, never a private or local address (VAN-5042 point 18). A web page
+# Sprout reads can never point it inside, even at an address that changed
+# after the hub checked it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "vantage.fullname" . }}-engine
+  labels:
+    {{- include "vantage.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "vantage.selector" $sel | nindent 6 }}
+  {{- if .Values.networkPolicy.enabled }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.ingressNamespace }}
+  {{- else }}
+  policyTypes: [Egress]
+  {{- end }}
+  egress:
+    - to:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    - to:
+        - podSelector: {}
+        {{- range $e.egress.namespaces }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ . }}
+        {{- end }}
+        {{- range $e.egress.cidrs }}
+        - ipBlock: { cidr: {{ . }} }
+        {{- end }}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.168.0.0/16, 198.18.0.0/15, 224.0.0.0/3]
 {{- end }}

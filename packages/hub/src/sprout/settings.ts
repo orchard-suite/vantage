@@ -1,0 +1,222 @@
+/**
+ * The estate's settings for Sprout (VAN-5042 points 16, 17, and 19), text at
+ * the address `sprout`: where its skills come from, which workspaces write
+ * their own, which skill fills the chief of staff slot, the web, what the
+ * model may spend, and how long conversations are kept. Everyone reads it;
+ * an admin writes it. Each change is in the audit log with what it was
+ * before. What the last read of the marketplace found is shown above the
+ * settings, and is the hub's to write, never a person's.
+ */
+import { isDeepStrictEqual } from 'node:util';
+import { parse, stringify } from 'yaml';
+import { z } from 'zod';
+import { ForgeAccessSchema } from '@vantage/connectors';
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import type { Db } from '../db/db.ts';
+import { audit } from '../audit.ts';
+import { sha256 } from '../crypto.ts';
+import { badRequest, forbidden } from '../http.ts';
+import { orgSetting, setOrgSetting } from '../org-settings.ts';
+import type { ChangeResult } from '../text/change.ts';
+import { reservedName } from './skills/names.ts';
+import { liveSkills } from './skills/store.ts';
+import { webRoute } from './web.ts';
+import { OrgLimitsSchema, orgLimits, setOrgLimits, type OrgLimits } from '../revise/limits.ts';
+import { RETENTION_KEY, retentionDays } from './retention.ts';
+import { PRIVATE, RecordsSchema, recordsFromText, recordsText, type Records } from './records.ts';
+
+/** The address of the settings. */
+export const SPROUT = 'sprout';
+const KEY = 'sprout';
+const SYNC_KEY = 'sprout.marketplace';
+
+/** A skill by the name Sprout calls it: its plugin, a colon, and its own name. */
+export const SKILL_NAME = /^[a-z0-9][a-z0-9-]{0,63}:[a-z0-9][a-z0-9-]{0,63}$/;
+
+/** A site in the web lists: a host name, which holds its subdomains too. */
+const SITE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+const Cap = z.number().positive().nullable();
+
+const MarketplaceSchema = z.intersection(
+  ForgeAccessSchema,
+  z.object({
+    repository: z.string().regex(/^[^/\s]+(\/[^/\s]+)+$/, 'owner/name, a GitLab project by its full path, or project/name on Azure DevOps').describe('The repository that holds .claude-plugin/marketplace.json'),
+    ref: z.string().min(1).max(200).optional().describe("The branch or tag to read; default the repository's default branch"),
+  }),
+);
+
+export const SproutSettingsSchema = z
+  .object({
+    skills: z
+      .object({
+        marketplace: MarketplaceSchema.optional().describe('A Claude Code plugin marketplace. Sprout loads the skills and commands of each plugin in it, never a tool server, a hook, or an agent'),
+        workspaces: z.array(z.string().min(1).max(100)).max(500).default([]).describe('The team workspaces whose owners write skills of their own, at skills/<workspace>/<name>'),
+        chief: z.string().regex(SKILL_NAME, 'plugin:name, such as estate:chief-of-staff').optional().describe("The skill that fills the chief of staff slot in a person's conversation for the day; none is the one that ships with Vantage"),
+      })
+      .strict()
+      .default({ workspaces: [] }),
+    web: z
+      .object({
+        on: z.boolean().default(false).describe("Sprout searches and reads the web with Claude's own web tools; off by default"),
+        allow: z.array(z.string().regex(SITE, 'a site by its host, such as example.com')).max(500).default([]).describe('When any, the only sites Sprout searches and reads, each with its subdomains'),
+        block: z.array(z.string().regex(SITE, 'a site by its host, such as example.com')).max(500).default([]).describe('Sites Sprout never searches or reads, each with its subdomains'),
+      })
+      .strict()
+      .default({ on: false, allow: [], block: [] }),
+    limits: z
+      .object({
+        daily_usd: Cap.describe("Each person's default limit a day, in US dollars; null is none"),
+        monthly_usd: Cap.describe("Each person's default limit a month, in US dollars; null is none, and it sits below the organization's"),
+        org_monthly_usd: Cap.describe("The organization's limit a month, in US dollars; null is none"),
+      })
+      .strict()
+      .optional()
+      .describe("What the hub's model may spend, for Sprout, revisions, drawings, and small asks together; a person's own limits are set on the Model use page"),
+    seat: z
+      .object({
+        name: z.string().min(1).max(100).optional().describe('The bought assistant Sprout stands in for'),
+        usd_month: z.number().positive().optional().describe("One seat's price a month, in US dollars, shown beside Sprout's cost for each active person"),
+        bought: z.number().int().min(0).optional().describe('Seats the organization holds'),
+        not_renewed: z.number().int().min(0).optional().describe('Seats it let go instead of renewing'),
+      })
+      .strict()
+      .optional()
+      .describe("The bought seat Sprout is measured against (VAN-5032); the hub cannot see a vendor's seats, so an admin writes them here"),
+    records: RecordsSchema.optional().describe('How conversations are kept: private, or as records with a floor, holds, and compliance readers (VAN-5029)'),
+    keep_days: z.number().int().min(1).max(3650).optional().describe('Days a conversation untouched is kept before it is deleted, with its history'),
+  })
+  .strict();
+export type WebSettings = z.output<typeof SproutSettingsSchema>['web'];
+export type SeatSettings = NonNullable<z.output<typeof SproutSettingsSchema>['seat']>;
+export type SproutSettings = z.output<typeof SproutSettingsSchema>;
+export type Marketplace = NonNullable<SproutSettings['skills']['marketplace']>;
+
+/** How the last read of the marketplace ended. */
+export interface MarketplaceSync {
+  readonly at: string;
+  /** The commit or tree it read, when it read one. */
+  readonly tree?: string;
+  readonly plugins?: number;
+  readonly skills?: number;
+  /** What it could not read or would not load, a line each. */
+  readonly notes?: readonly string[];
+  readonly failed?: string;
+}
+
+/** The settings as stored: workspaces by id, so a rename keeps them. */
+interface Stored {
+  readonly skills?: { readonly marketplace?: Marketplace; readonly workspaces?: readonly string[]; readonly chief?: string };
+  readonly web?: WebSettings;
+  readonly seat?: SeatSettings;
+  readonly records?: Records;
+}
+
+export interface SproutConfig {
+  readonly marketplace?: Marketplace;
+  /** Workspace ids whose owners write skills. */
+  readonly workspaces: ReadonlySet<string>;
+  readonly chief?: string;
+  readonly web: WebSettings;
+  readonly seat?: SeatSettings;
+}
+
+export async function sproutSettings(db: Db, orgId: string): Promise<SproutConfig> {
+  const s = ((await orgSetting(db, orgId, KEY)) ?? {}) as Stored;
+  const m = s.skills?.marketplace;
+  return { ...(m ? { marketplace: m } : {}), workspaces: new Set(s.skills?.workspaces ?? []), ...(s.skills?.chief ? { chief: s.skills.chief } : {}), web: s.web ?? { on: false, allow: [], block: [] }, ...(s.seat ? { seat: s.seat } : {}) };
+}
+
+export const marketplaceSync = async (db: Db, orgId: string): Promise<MarketplaceSync | undefined> => (await orgSetting(db, orgId, SYNC_KEY)) as MarketplaceSync | undefined;
+export const keepMarketplaceSync = (db: Db, orgId: string, s: MarketplaceSync): Promise<void> => setOrgSetting(db, orgId, SYNC_KEY, s);
+
+/** Team workspaces by slug and by id, for the settings' text. */
+async function teamWorkspaces(db: Db, orgId: string): Promise<{ id: string; slug: string }[]> {
+  return db.query<{ id: string; slug: string }>("select id, slug from workspaces where org_id = $1 and kind = 'team' and disabled_at is null", [orgId]);
+}
+
+function header(sync: MarketplaceSync | undefined, noWeb: string | undefined): string {
+  const web = noWeb ? `# The web stays off: ${noWeb}.\n` : '';
+  if (!sync) return `${web}# The marketplace has not been read.\n`;
+  const lines = [`# The marketplace was read ${sync.at.slice(0, 16).replace('T', ' ')} UTC${sync.tree ? ` at ${sync.tree.slice(0, 12)}` : ''}: ${sync.failed ? `it failed: ${sync.failed}` : `${sync.plugins ?? 0} plugins, ${sync.skills ?? 0} skills and commands loaded`}.`];
+  for (const n of sync.notes ?? []) lines.push(`# ${n}`);
+  return `${web}${lines.join('\n')}\n`;
+}
+
+const limitsText = (l: OrgLimits) => ({ daily_usd: l.dailyUsd, monthly_usd: l.monthlyUsd, org_monthly_usd: l.orgMonthlyUsd });
+
+/** Saves what the model may spend and how long conversations are kept, where the text names them and they moved; answers whether either did. */
+async function writeSpendAndKeep(ctx: AppContext, p: Principal, s: SproutSettings): Promise<boolean> {
+  let moved = false;
+  if (s.limits) {
+    const before = await orgLimits(ctx.db, ctx.config, p.orgId);
+    const parsed = OrgLimitsSchema.safeParse({ dailyUsd: s.limits.daily_usd, monthlyUsd: s.limits.monthly_usd, orgMonthlyUsd: s.limits.org_monthly_usd });
+    if (!parsed.success) throw badRequest(`${SPROUT}: limits: ${parsed.error.issues.map((i) => i.message).join('; ')}`);
+    if (JSON.stringify(before) !== JSON.stringify(parsed.data)) {
+      await setOrgLimits(ctx.db, p.orgId, p.userId, parsed.data);
+      await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'ai.limits.set', surface: p.surface, target: `org:${p.orgId}`, details: { before, after: parsed.data } });
+      moved = true;
+    }
+  }
+  if (s.keep_days !== undefined) {
+    const before = await retentionDays(ctx, p.orgId);
+    if (before !== s.keep_days) {
+      await setOrgSetting(ctx.db, p.orgId, RETENTION_KEY, s.keep_days);
+      await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'sprout.retention.set', surface: p.surface, target: `org:${p.orgId}`, details: { before, after: s.keep_days } });
+      moved = true;
+    }
+  }
+  return moved;
+}
+
+export async function sproutSettingsThing(ctx: AppContext, p: Principal): Promise<{ address: string; version: string; text: string }> {
+  const [s, teams, sync, limits, keep, stored] = await Promise.all([sproutSettings(ctx.db, p.orgId), teamWorkspaces(ctx.db, p.orgId), marketplaceSync(ctx.db, p.orgId), orgLimits(ctx.db, ctx.config, p.orgId), retentionDays(ctx, p.orgId), orgSetting(ctx.db, p.orgId, KEY) as Promise<Stored | undefined>]);
+  const slugs = teams.filter((w) => s.workspaces.has(w.id)).map((w) => w.slug);
+  const body = { skills: { ...(s.marketplace ? { marketplace: s.marketplace } : {}), workspaces: slugs, ...(s.chief ? { chief: s.chief } : {}) }, web: s.web, limits: limitsText(limits), ...(s.seat ? { seat: s.seat } : {}), records: await recordsText(ctx.db, p.orgId, stored?.records ?? PRIVATE), keep_days: keep };
+  const text = `${header(p.admin ? sync : undefined, p.admin ? webRoute(ctx.config) : undefined)}${stringify(body, { lineWidth: 0 })}`;
+  return { address: SPROUT, version: (await sha256(text)).slice(0, 16), text };
+}
+
+export async function writeSproutSettings(ctx: AppContext, p: Principal, text: string): Promise<ChangeResult> {
+  if (!p.admin) throw forbidden("only an admin changes Sprout's settings");
+  let raw: unknown;
+  try {
+    raw = parse(text) ?? {};
+  } catch (err) {
+    throw badRequest(`${SPROUT} does not read as YAML: ${(err as Error).message}`);
+  }
+  const parsed = SproutSettingsSchema.safeParse(raw);
+  if (!parsed.success) throw badRequest(`${SPROUT}: ${parsed.error.issues.map((i) => `${i.path.join('.') || 'the settings'}: ${i.message}`).join('; ')}`);
+  const [teams, live, was] = await Promise.all([teamWorkspaces(ctx.db, p.orgId), liveSkills(ctx.db, p.orgId, 'marketplace'), sproutSettings(ctx.db, p.orgId).then((s) => s.workspaces)]);
+  const market = new Set(live.map((r) => r.namespace));
+  const ids = parsed.data.skills.workspaces.map((slug) => {
+    const w = teams.find((t) => t.slug === slug);
+    if (!w) throw badRequest(`${slug} is not a team workspace; workspace skills are for team workspaces`);
+    // A skill's name says its one source, so a workspace never shares one with the estate or a marketplace plugin.
+    const taken = reservedName(slug) ?? (market.has(slug) ? `the marketplace plugin ${slug} has skills under that name` : undefined);
+    if (taken && !was.has(w.id)) throw badRequest(`${slug} cannot write skills: ${taken}`);
+    return w.id;
+  });
+  const chief = parsed.data.skills.chief;
+  if (chief && !(await liveSkills(ctx.db, p.orgId)).some((r) => r.kind === 'skill' && !r.refused && r.workspace_id === null && `${r.namespace}:${r.name}` === chief)) throw badRequest(`skills.chief: ${chief} is not a skill every conversation loads; name the estate's or a marketplace plugin's, from the catalog at skills`);
+  const noWeb = parsed.data.web.on ? webRoute(ctx.config) : undefined;
+  if (noWeb) throw badRequest(`web.on: the web stays off on this hub: ${noWeb}`);
+  const before = ((await orgSetting(ctx.db, p.orgId, KEY)) ?? {}) as Stored;
+  const records = parsed.data.records ? await recordsFromText(ctx.db, p.orgId, parsed.data.records) : before.records;
+  const next: Stored = { web: parsed.data.web, ...(parsed.data.seat ? { seat: parsed.data.seat } : {}), ...(records ? { records } : {}), skills: { ...(parsed.data.skills.marketplace ? { marketplace: parsed.data.skills.marketplace } : {}), workspaces: [...new Set(ids)], ...(parsed.data.skills.chief ? { chief: parsed.data.skills.chief } : {}) } };
+  // The database keeps an object's keys in its own order, so the two are compared as values.
+  const same = isDeepStrictEqual(before, next);
+  const moved = await writeSpendAndKeep(ctx, p, parsed.data);
+  if (same && !moved) return { address: SPROUT, status: 'unchanged', version: '', message: `${SPROUT} already says that` };
+  if (!same) {
+    await setOrgSetting(ctx.db, p.orgId, KEY, next);
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'sprout.settings.save', surface: p.surface, target: SPROUT, details: { before, after: next } });
+    await ctx.db.notify(SPROUT_SETTINGS_CHANNEL, p.orgId);
+  }
+  const { version } = await sproutSettingsThing(ctx, p);
+  return { address: SPROUT, status: 'saved', version, message: `saved ${SPROUT}; a conversation that starts from now on follows it${!same && next.skills?.marketplace ? ', and the marketplace is read now' : ''}` };
+}
+
+/** Where a change to the settings is told, so the marketplace is read at once. */
+export const SPROUT_SETTINGS_CHANNEL = 'vantage_sprout_settings';

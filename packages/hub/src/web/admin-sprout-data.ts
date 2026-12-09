@@ -1,0 +1,194 @@
+/**
+ * What the Sprout admin page reads (VAN-5042 point 19), all of it counts
+ * and settings: what Sprout runs on, what it may do, what shapes it, and
+ * what it did and cost. No number here reads a conversation: spend and
+ * health come from the metered turns, the queue's states, and the leases,
+ * and skill use from the calls counted against each skill.
+ */
+import { recordsSettings, type Records } from '../sprout/records.ts';
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { orgLimits, type OrgLimits } from '../revise/limits.ts';
+import { retentionDays } from '../sprout/retention.ts';
+import { sproutConfigured } from '../sprout/credential.ts';
+import { LACKS } from '../sprout/instructions.ts';
+import { layerVersions, type LayerState } from '../sprout/layers.ts';
+import { marketplaceSync, sproutSettings, type MarketplaceSync, type WebSettings } from '../sprout/settings.ts';
+import { liveSkills, skillUses } from '../sprout/skills/store.ts';
+import { webRoute } from '../sprout/web.ts';
+import { personalTools } from '../live/switches.ts';
+import { liveInstalls } from '../jobs/install.ts';
+import { measureCounts, NO_COUNTS, sixMeasures, type Measure } from '../sprout/measures.ts';
+import { monthStart } from '../day.ts';
+
+const DAY_MS = 86_400_000;
+
+/** One line of a split: who or what, its turns, tokens, and money. */
+export interface UseLine {
+  readonly key: string;
+  readonly name: string;
+  readonly turns: number;
+  readonly tokens: number;
+  readonly usd: number;
+}
+
+export interface SproutAdminData {
+  readonly credential: { readonly configured: boolean; readonly kind: 'claude-subscription' | 'key'; readonly route: string; readonly model: string };
+  readonly lacks: readonly string[];
+  readonly web: WebSettings & { readonly refused?: string };
+  readonly layers: {
+    readonly estate: readonly { readonly version: number; readonly state: LayerState; readonly at: Date; readonly by: string | null }[];
+    readonly workspaces: readonly { readonly slug: string; readonly name: string; readonly version: number; readonly at: Date }[];
+  };
+  readonly skills: {
+    readonly marketplace?: string;
+    readonly sync?: MarketplaceSync;
+    readonly workspaces: readonly string[];
+    readonly chief?: string;
+    readonly rows: readonly { readonly name: string; readonly origin: string; readonly version: number; readonly uses: number; readonly refused: string | null; readonly scripts: number }[];
+  };
+  readonly tools: { readonly personalOn: number; readonly personal: number; readonly installs: number };
+  readonly limits: OrgLimits;
+  readonly keepDays: number;
+  readonly records: Records;
+  /** YYYY-MM, the month the splits cover. */
+  readonly month: string;
+  readonly days: readonly { readonly day: string; readonly turns: number; readonly usd: number }[];
+  readonly months: readonly { readonly month: string; readonly turns: number; readonly usd: number }[];
+  readonly byPerson: readonly UseLine[];
+  readonly byWorkspace: readonly UseLine[];
+  readonly byModel: readonly UseLine[];
+  /** Each skill's loads in the month. */
+  readonly bySkill: readonly { readonly name: string; readonly uses: number }[];
+  /** The six measures (VAN-5032), as of now, and the seat they are set beside. */
+  readonly measures: readonly Measure[];
+  readonly seat?: { readonly name?: string; readonly usdMonth?: number };
+  readonly health: {
+    readonly open: number;
+    readonly working: number;
+    readonly queued: number;
+    /** Over the last 30 days. */
+    readonly waited: number;
+    readonly turns: number;
+    readonly cut: number;
+    readonly failed: number;
+    /** Of the input tokens, the share read from the cache, 0 to 1. */
+    readonly cacheShare: number;
+  };
+}
+
+const n = (v: unknown): number => Number(v ?? 0);
+
+/** A column inside the month $2 (YYYY-MM) in the zone $3, as a range an index can read. */
+const inMonth = (col: string): string => `${col} >= (($2 || '-01')::timestamp at time zone $3) and ${col} < ((($2 || '-01')::date + interval '1 month')::timestamp at time zone $3)`;
+
+async function split(ctx: AppContext, orgId: string, month: string, by: 'person' | 'workspace' | 'model'): Promise<UseLine[]> {
+  const key = { person: 't.user_id', workspace: "coalesce(t.workspace_id, '')", model: 't.model' }[by];
+  const name = { person: 'coalesce(max(u.display_name), max(u.email), max(u.subject))', workspace: "coalesce(max(w.name), 'No workspace')", model: 't.model' }[by];
+  const rows = await ctx.dbRead.query<{ key: string; name: string; turns: number; tokens: string; usd: string }>(
+    `select ${key} as key, ${name} as name, count(*)::int as turns, sum(t.input_tokens + t.output_tokens + t.cache_read_tokens + t.cache_write_tokens) as tokens, sum(t.cost_usd) as usd
+     from sprout_turns t left join users u on u.id = t.user_id left join workspaces w on w.id = t.workspace_id
+     where t.org_id = $1 and ${inMonth('t.created_at')}
+     group by ${key} order by sum(t.cost_usd) desc, 1 limit 100`,
+    [orgId, month, ctx.config.TIME_ZONE],
+  );
+  return rows.map((r) => ({ key: r.key, name: r.name, turns: r.turns, tokens: n(r.tokens), usd: n(r.usd) }));
+}
+
+export async function sproutAdminData(ctx: AppContext, p: Principal, month: string): Promise<SproutAdminData> {
+  const db = ctx.dbRead;
+  const tz = ctx.config.TIME_ZONE;
+  const since = new Date(Date.now() - 30 * DAY_MS);
+  const [settings, sync, estate, wsLayers, skills, uses, limits, keepDays, tools, installs, counts, records] = await Promise.all([
+    sproutSettings(db, p.orgId),
+    marketplaceSync(db, p.orgId),
+    layerVersions(db, p.orgId, null, 20),
+    db.query<{ slug: string; name: string; version: number; at: Date }>("select w.slug, w.name, l.version, l.created_at as at from sprout_layers l join workspaces w on w.id = l.workspace_id where l.org_id = $1 and l.state = 'live' order by w.name", [p.orgId]),
+    liveSkills(db, p.orgId),
+    skillUses(db, p.orgId, since),
+    orgLimits(db, ctx.config, p.orgId),
+    retentionDays({ db }, p.orgId),
+    personalTools(ctx, p).catch(() => ({ tools: [] })),
+    liveInstalls(db, p.orgId),
+    measureCounts(db, monthStart(), p.orgId),
+    recordsSettings(db, p.orgId),
+  ]);
+  const teams = settings.workspaces.size ? await db.query<{ slug: string }>('select slug from workspaces where id = any($1::text[]) order by slug', [[...settings.workspaces]]) : [];
+  const [days, months, byPerson, byWorkspace, byModel, bySkill, health] = await Promise.all([
+    db.query<{ day: string; turns: number; usd: string }>(
+      `select to_char(created_at at time zone $3, 'YYYY-MM-DD') as day, count(*)::int as turns, sum(cost_usd) as usd from sprout_turns where org_id = $1 and ${inMonth('created_at')} group by 1 order by 1`,
+      [p.orgId, month, tz],
+    ),
+    db.query<{ month: string; turns: number; usd: string }>(
+      "select to_char(created_at at time zone $2, 'YYYY-MM') as month, count(*)::int as turns, sum(cost_usd) as usd from sprout_turns where org_id = $1 and created_at > now() - interval '13 months' group by 1 order by 1",
+      [p.orgId, tz],
+    ),
+    split(ctx, p.orgId, month, 'person'),
+    split(ctx, p.orgId, month, 'workspace'),
+    split(ctx, p.orgId, month, 'model'),
+    db.query<{ name: string; uses: number }>(
+      `select namespace || ':' || name as name, count(*)::int as uses from sprout_skill_uses where org_id = $1 and ${inMonth('created_at')} group by 1 order by 2 desc, 1 limit 100`,
+      [p.orgId, month, tz],
+    ),
+    db.query<{ open: number; working: number; queued: number; waited: number; turns: number; cut: number; failed: number; read: string; fresh: string }>(
+      `select
+         (select count(*)::int from sprout_conversations where org_id = $1 and runner_until > now()) as open,
+         (select count(*)::int from sprout_conversations where org_id = $1 and turn_at is not null) as working,
+         (select count(*)::int from sprout_queue q join sprout_conversations c on c.id = q.conversation_id where c.org_id = $1 and q.state = 'queued') as queued,
+         (select count(*)::int from sprout_queue q join sprout_conversations c on c.id = q.conversation_id where c.org_id = $1 and q.told_at > $2) as waited,
+         count(*)::int as turns,
+         count(*) filter (where t.limit_hit is not null or t.outcome = 'stopped')::int as cut,
+         count(*) filter (where t.outcome = 'failed')::int as failed,
+         coalesce(sum(t.cache_read_tokens), 0) as read,
+         coalesce(sum(t.input_tokens + t.cache_write_tokens), 0) as fresh
+       from sprout_turns t where t.org_id = $1 and t.created_at > $2`,
+      [p.orgId, since],
+    ),
+  ]);
+  const h = health[0]!;
+  const read = n(h.read);
+  const fresh = n(h.fresh);
+  const route = webRoute(ctx.config);
+  return {
+    credential: { configured: sproutConfigured(ctx.config), kind: ctx.config.AI_KEY_KIND, route: ctx.config.AI_BASE_URL ? new URL(ctx.config.AI_BASE_URL).host : 'api.anthropic.com', model: ctx.config.AI_MODEL ?? '' },
+    lacks: LACKS.filter((l) => !(settings.web.on && !route && /web/.test(l))),
+    web: { ...settings.web, ...(route ? { refused: route } : {}) },
+    layers: { estate: estate.map((l) => ({ version: l.version, state: l.state, at: l.created_at, by: l.author })), workspaces: wsLayers },
+    skills: {
+      ...(settings.marketplace ? { marketplace: settings.marketplace.repository } : {}),
+      ...(sync ? { sync } : {}),
+      workspaces: teams.map((t) => t.slug),
+      ...(settings.chief ? { chief: settings.chief } : {}),
+      rows: skills.map((r) => ({ name: `${r.namespace}:${r.name}`, origin: r.origin, version: r.version, uses: uses.get(`${r.namespace}:${r.name}`) ?? 0, refused: r.refused, scripts: r.scripts.length })),
+    },
+    tools: { personalOn: tools.tools.filter((t) => t.on).length, personal: tools.tools.length, installs: installs.filter((i) => i.mode === 'live').length },
+    limits,
+    keepDays,
+    records,
+    month,
+    days: days.map((d) => ({ day: d.day, turns: d.turns, usd: n(d.usd) })),
+    months: months.map((m) => ({ month: m.month, turns: m.turns, usd: n(m.usd) })),
+    byPerson,
+    byWorkspace,
+    byModel,
+    bySkill,
+    measures: sixMeasures(counts.get(p.orgId) ?? NO_COUNTS, settings.seat),
+    ...(settings.seat ? { seat: { ...(settings.seat.name ? { name: settings.seat.name } : {}), ...(settings.seat.usd_month !== undefined ? { usdMonth: settings.seat.usd_month } : {}) } } : {}),
+    health: { open: h.open, working: h.working, queued: h.queued, waited: h.waited, turns: h.turns, cut: h.cut, failed: h.failed, cacheShare: read + fresh ? read / (read + fresh) : 0 },
+  };
+}
+
+/** The month's turns as CSV: a line per day, person, workspace, and model. */
+export async function sproutUseCsv(ctx: AppContext, orgId: string, month: string): Promise<string> {
+  const rows = await ctx.dbRead.query<{ day: string; person: string; workspace: string; model: string; turns: number; input: string; output: string; cache_read: string; cache_write: string; usd: string }>(
+    `select to_char(t.created_at at time zone $3, 'YYYY-MM-DD') as day, coalesce(u.email, u.subject) as person, coalesce(w.slug, '') as workspace, t.model,
+            count(*)::int as turns, sum(t.input_tokens) as input, sum(t.output_tokens) as output, sum(t.cache_read_tokens) as cache_read, sum(t.cache_write_tokens) as cache_write, sum(t.cost_usd) as usd
+     from sprout_turns t left join users u on u.id = t.user_id left join workspaces w on w.id = t.workspace_id
+     where t.org_id = $1 and ${inMonth('t.created_at')}
+     group by 1, 2, 3, 4 order by 1, 2, 3, 4`,
+    [orgId, month, ctx.config.TIME_ZONE],
+  );
+  const cell = (v: string | number): string => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  const lines = rows.map((r) => [r.day, r.person, r.workspace, r.model, r.turns, n(r.input), n(r.output), n(r.cache_read), n(r.cache_write), n(r.usd).toFixed(4)].map(cell).join(','));
+  return ['day,person,workspace,model,turns,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,usd', ...lines].join('\n') + '\n';
+}

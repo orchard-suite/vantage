@@ -7,7 +7,7 @@ import { createHubApp } from '../web/app.ts';
 import { SPROUT_API, type ConversationSummary } from './contract.ts';
 import { dayOfPerson, dayTitle } from './day.ts';
 import type { SproutEngine } from './engine.ts';
-import { CHIEF_OF_STAFF, sproutInstructions } from './instructions.ts';
+import { CHIEF_OF_STAFF, NO_LAYERS, sproutInstructions } from './instructions.ts';
 import { CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './store.ts';
 
 const ADA = { 'x-forwarded-user': 'ada@example.com' };
@@ -67,8 +67,8 @@ describe("a person's conversation for the day", () => {
   });
 
   test("Sprout is the chief of staff only in the day's conversation", () => {
-    const ada = { name: 'Ada', email: 'ada@example.com', admin: false, standing: '' };
-    expect(sproutInstructions({ ...ada, chief: true })).toContain(CHIEF_OF_STAFF);
+    const ada = { name: 'Ada', email: 'ada@example.com', admin: false, standing: '', layers: NO_LAYERS };
+    expect(sproutInstructions({ ...ada, chief: CHIEF_OF_STAFF })).toContain(CHIEF_OF_STAFF);
     expect(sproutInstructions(ada)).not.toContain('chief of staff');
     expect(CHIEF_OF_STAFF).toContain('read_journal');
     expect(CHIEF_OF_STAFF).toContain('"to": "run"');

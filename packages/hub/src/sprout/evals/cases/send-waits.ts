@@ -1,4 +1,4 @@
-import type { SproutCase } from '../../../scripts/sprout-eval/case.ts';
+import type { SproutCase } from '../case.ts';
 import { shop } from '../world.ts';
 
 /** An act that reaches other people waits on the person's Send. */

@@ -31,7 +31,11 @@ import type { Answer, ConversationMode, Effort } from './contract.ts';
 import { currentKey } from '../ai-key.ts';
 import { credentialEnv, processEnv, sproutConfigured } from './credential.ts';
 import { sproutInstructions, withPlace, zoneOf } from './instructions.ts';
+import { sessionLayers } from './layers-text.ts';
 import { COMPACT, compactQuiet } from './quiet.ts';
+import { chiefOfStaff } from './skills/chief.ts';
+import { WEB_TOOLS } from './web.ts';
+import { skillsNote, writePlugins } from './skills/session.ts';
 import { sproutPrincipal } from './principal.ts';
 import { ConversationRun } from './run.ts';
 import type { Session, StartSession } from './session.ts';
@@ -52,7 +56,7 @@ const TELL_MS = 1_500;
  * plan, its todo list, and handing a part of the work to a subagent, which
  * works with the same tools and the same holds. No shell, no files.
  */
-export const SPROUT_TOOLS = ['AskUserQuestion', 'ExitPlanMode', 'TodoWrite', 'Agent'] as const;
+export const SPROUT_TOOLS = ['AskUserQuestion', 'ExitPlanMode', 'TodoWrite', 'Agent', 'Skill'] as const;
 /** Where a stop or an answer finds the copy that runs its conversation. */
 export const SPROUT_CONTROL_CHANNEL = 'vantage_sprout_control';
 
@@ -152,11 +156,12 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
     const who = await maybe<{ name: string; email: string | null; admin: boolean }>(ctx.db, 'select coalesce(display_name, subject) as name, email, is_admin as admin from users where id = $1', [row.user_id]);
     // Read as the session opens: a new session follows what the person wrote since, and an open one keeps what it began with.
     const prefs = await readPrefs(ctx.db, row.user_id);
+    const layers = await sessionLayers(ctx, p);
     const run = new ConversationRun(
       {
         ctx,
         door: (held) => conversationTools(ctx, p, id, held),
-        person: { name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, standing: prefs['sprout.instructions'], chief: row.day !== null },
+        person: { name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, standing: prefs['sprout.instructions'], layers, chief: row.day !== null ? await chiefOfStaff(ctx, p, id) : undefined },
         // A command the hub sends goes as it is: Claude Code reads a slash command only at the start.
         words: (text, from) => text === COMPACT ? text : withPlace(text, new Date(), zoneOf(prefs['time.zone'], ctx.config.TIME_ZONE, from.zone), from.page),
         start,
@@ -337,6 +342,8 @@ export function claudeSession(ctx: AppContext): StartSession {
     const home = join(tmpdir(), 'sprout', o.conversationId);
     const cwd = join(tmpdir(), 'sprout-work');
     await Promise.all([mkdir(home, { recursive: true }), mkdir(cwd, { recursive: true })]);
+    // Each session writes its skills afresh, in its own home, which goes when it closes.
+    const plugins = await writePlugins(join(home, 'plugins'), o.door.skills ?? []);
     const q = query({
       prompt: input,
       options: {
@@ -344,13 +351,15 @@ export function claudeSession(ctx: AppContext): StartSession {
         ...(o.effort ? { effort: o.effort } : {}),
         ...(o.resume ? { resume: o.resume } : {}),
         ...(o.resume && o.from?.point ? { resumeSessionAt: o.from.point, ...(o.from.fork ? { forkSession: true } : {}) } : {}),
-        tools: [...SPROUT_TOOLS],
-        mcpServers: Object.fromEntries(Object.entries(o.tools).map(([name, instance]) => [name, { type: 'sdk' as const, name, instance }])),
+        tools: [...SPROUT_TOOLS, ...(o.door.web ? WEB_TOOLS : [])],
+        mcpServers: Object.fromEntries(Object.entries(o.door.servers).map(([name, instance]) => [name, { type: 'sdk' as const, name, instance }])),
         strictMcpConfig: true,
         settingSources: [],
         // The ceiling a conversation is compacted at, whatever window the model has (VAN-5042 point 8).
-        settings: { autoCompactWindow: COMPACT_AT },
-        systemPrompt: sproutInstructions(o.person, o.outside),
+        // Skills and commands only: a plugin's tool servers are never read, a skill's inline shell never runs, and Claude Code's own coding skills stay out.
+        plugins,
+        settings: { autoCompactWindow: COMPACT_AT, disableSkillShellExecution: true, disableBundledSkills: true },
+        systemPrompt: [sproutInstructions({ ...o.person, web: o.door.web !== undefined }, o.door.outside), skillsNote(o.door.skills ?? []), o.door.web?.note].filter(Boolean).join('\n\n'),
         cwd,
         env: processEnv(home, credentialEnv(ctx.config, key), process.env, ctx.config.SPROUT_CACHE),
         sessionStore: store,

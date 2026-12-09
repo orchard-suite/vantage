@@ -210,11 +210,11 @@ describe("a person's conversations", () => {
       await append(ctx.db, c.id, [{ kind: 'titled', title: `talk ${i}` }]);
       await store.append({ projectKey: 'p', sessionId: `ses_${i}` }, [{ type: 'user', uuid: `u${i}` }]);
     }
-    expect(await deleteConversations(ctx.db, ben, [mine[0]!.id])).toEqual([]);
-    expect(await deleteConversations(ctx.db, ana, [mine[0]!.id])).toEqual([mine[0]!.id]);
+    expect(await deleteConversations(ctx.db, ben, [mine[0]!.id])).toEqual({ removed: [], hidden: [] });
+    expect(await deleteConversations(ctx.db, ana, [mine[0]!.id])).toEqual({ removed: [mine[0]!.id], hidden: [] });
     expect(await store.load({ projectKey: 'p', sessionId: 'ses_0' })).toBeNull();
     expect(await store.load({ projectKey: 'p', sessionId: 'ses_1' })).not.toBeNull();
-    expect(await deleteConversations(ctx.db, ana)).toEqual([mine[1]!.id]);
+    expect(await deleteConversations(ctx.db, ana)).toEqual({ removed: [mine[1]!.id], hidden: [] });
     expect(await listConversations(ctx.db, ana, 10)).toEqual([]);
     expect((await listConversations(ctx.db, ben, 10)).length).toBe(1);
     expect(await store.load({ projectKey: 'p', sessionId: 'ses_2' })).not.toBeNull();

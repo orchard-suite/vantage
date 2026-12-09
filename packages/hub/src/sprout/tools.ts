@@ -17,6 +17,10 @@ import { endLive, openLive, type LiveResult } from '../live/session.ts';
 import { keepAct, MAX_WAITING } from './acts.ts';
 import type { Door, Held } from './session.ts';
 import { sproutServer, SPROUT_SERVER } from './tool-asks.ts';
+import { conversationSkills } from './skills/session.ts';
+import { sproutSettings } from './settings.ts';
+import { webDoor, webRoute } from './web.ts';
+import { countAct } from './measures.ts';
 
 /** The server Claude Code knows the hub's own tools by. */
 export const HUB_SERVER = 'vantage';
@@ -46,6 +50,7 @@ export async function conversationTools(ctx: AppContext, p: Principal, conversat
     if (kept.fresh) {
       await held({ act: kept.id, tool: h.tool, body: h.body });
       ctx.metrics.sproutActs.add(1, { outcome: 'held', via: h.via });
+      await countAct(ctx.db, { orgId: p.orgId, userId: p.userId, via: h.via, outcome: 'held' });
       ctx.log.info('sprout.act.held', { conversationId, userId: p.userId, act: kept.id, tool: h.tool, via: h.via });
     }
     return HELD;
@@ -57,6 +62,9 @@ export async function conversationTools(ctx: AppContext, p: Principal, conversat
     // Sprout's own tools: only an org admin may store a secret, so only their conversation can ask for one.
     servers: { [HUB_SERVER]: hub.server, ...(gate ? { [GATE_SERVER]: gate } : {}), [SPROUT_SERVER]: sproutServer(p.admin) },
     outside: outsideNote(live),
+    skills: await conversationSkills(ctx, p, conversationId),
+    // The web only where the estate turned it on and the model's route has Claude's web tools.
+    web: webRoute(ctx.config) ? undefined : webDoor((await sproutSettings(ctx.db, p.orgId)).web),
     close: async () => {
       await hub.close();
       await gate?.close().catch(() => undefined);

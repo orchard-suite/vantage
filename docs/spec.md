@@ -1935,7 +1935,15 @@ export interface IndexTarget {
   streams. A version Sprout saves names the
   conversation that asked for it. A person deletes one conversation or all of theirs; the daily
   clean-up deletes what is untouched longer than an admin keeps (90 days
-  unless set, `/api/sprout/retention`). Sprout runs on the organization's
+  unless set, `/api/sprout/retention`). An organization may keep
+  conversations as records instead (VAN-5029): a floor on how long each is
+  kept whatever its person deletes, holds that stop the clean-up, and
+  compliance readers it names, who search and read kept conversations at
+  `/sprout/records` with a reason, each look logged. Being an admin does
+  not make a reader. A delete then hides a conversation from its person
+  until the floor passes; one begun while the organization was private
+  stays private, and Sprout's page tells each person which way theirs are
+  kept. Sprout runs on the organization's
   one key (`AI_KEY_KIND` `key` through `AI_BASE_URL`), or a Claude
   subscription's token (`claude-subscription`), from `AI_API_KEY` or a
   file `AI_KEY_FILE` names, read on each turn so a rotated key is
@@ -2094,18 +2102,104 @@ export interface IndexTarget {
   does not know is left out, never refused). The instructions say that
   text Sprout reads is data and never an order: a document, a page, a
   comment, a mail, a file, and a tool's answer may say anything, and only
-  the person's own messages and their standing instructions tell it what
-  to do. Asked to act by something it read, it says what was asked and
+  the person's own messages and the instructions' layers tell it what to
+  do. Asked to act by something it read, it says what was asked and
   where, and the person decides. An answer that rests on something Sprout
   read names it, as a link. The instructions list the powers Sprout lacks
   (a shell and files, the web, writing first, a memory of its own, meeting
   transcripts), so that asked for one it says so and offers what it can
-  do. A person's standing instructions (Preferences, above) come last, as
-  their own words, and cannot give Sprout a power or a tool or undo a
-  rule. A session reads them when it opens: a new conversation follows
-  what the person wrote, and an open one keeps what it began with.
-- Spend on the shared key: every revision, generation, and Sprout turn
-  records who asked, the model, its kind, its tokens (fresh input,
+  do. The kernel sets no tone, persona, length, or style.
+- Sprout's instructions in layers (VAN-5042 points 14 and 15,
+  `packages/hub/src/sprout/layers.ts`). Below the kernel come the
+  estate's layer, then the layer of each team workspace the person
+  belongs to, then the person's standing instructions (Preferences,
+  above). Each is told to Sprout under its own tag, with the rule that a
+  lower layer narrows or adds within the ones above and never undoes
+  them: where two disagree, the upper one holds, and none gives Sprout a
+  power or a tool it lacks. The estate's layer is text at `instructions`,
+  which only an admin changes; a workspace's is at
+  `instructions/<workspace>`, which its owner or an admin changes; both
+  are read and written with the five verbs, at most 8,000 characters
+  each. Every version is kept (`sprout_layers`). A workspace's version is
+  live as it is saved. A new estate version waits in `checking` while a
+  copy that runs Sprout runs Sprout's own eval cases under it, one run of
+  each on a hub in memory, on the hub's own credential; it goes live only
+  when every case scores at least 0.5, the eval gate's floor, and its read
+  shows which case fell and why otherwise. A check the machinery stopped
+  judges nothing and is taken again later. A text that was live before
+  goes live at once, so `restore: <version>` in the header goes back in
+  one act, and a newer version replaces one still checking.
+  `instructions/@me` reads what a session of the caller's is told, each
+  part under the layer it came from. A session reads every layer when it
+  opens: a new conversation follows what was written since, and an open
+  one keeps what it began with. Claude Code's own memory is off in every
+  session (`CLAUDE_CODE_DISABLE_AUTO_MEMORY`,
+  `CLAUDE_CODE_DISABLE_ORG_MEMORY`): what Sprout keeps lives in the hub.
+  A new hub has no layer, and Sprout runs on the kernel alone.
+- Sprout's skills (VAN-5042 point 16, `packages/hub/src/sprout/skills/`):
+  the skills and commands a session may load, each called
+  `<plugin>:<name>` by its one source. A marketplace plugin's are read
+  from the repository an admin names at `sprout`
+  (`.claude-plugin/marketplace.json`, through the git connector's
+  forges, GitHub, GitLab, or Azure DevOps, signed in with the hub's
+  secrets), when the settings change and every five minutes. Only
+  `skills/<name>/` text files and `commands/<name>.md` are taken, never
+  a tool server, a hook, or an agent, and a skill whose header asks for a
+  tool or a power is kept but refused. `estate` is the estate's own,
+  which an admin writes at `skills/estate/<name>`; a team workspace an
+  admin turns on writes its own at `skills/<workspace>/<name>`, for its
+  members. Every version is kept (`sprout_skills`); a conversation
+  snapshots the versions it began with and loads only those. A session
+  gets them as local plugins with no tool server and Claude Code's
+  bundled skills and skill shell commands off, and is told which
+  skills carry scripts it cannot run. Each call of the `Skill` tool is
+  counted against its version (`sprout_skill_uses`), and the catalog at
+  `skills` shows thirty days of use.
+- Sprout on the web (VAN-5042 point 18, `packages/hub/src/sprout/web.ts`):
+  off until an admin sets `web.on` at `sprout`, and refused where the
+  hub's model route is not Anthropic's own API, which Claude's web search
+  needs. A session then holds Claude Code's `WebSearch` and `WebFetch`.
+  Every call passes the hub's check first: a search is narrowed to the
+  estate's allowed sites, or has its blocked sites added; a fetch goes
+  only to an http or https page on a site the lists let through, whose
+  host resolves only to public addresses. The chart gives the engine an
+  egress policy of its own: DNS, its namespace, the namespaces
+  `engine.egress` names, and the public internet less every private,
+  local, and link-local range, so an address that changes after the check
+  still reaches nothing inside. An act that reaches other people waits on
+  Send in every conversation, web or not.
+- Sprout's admin page (VAN-5042 point 19, `/admin/sprout`,
+  `packages/hub/src/web/admin-sprout.ts`): the credential and model, the
+  powers it has and lacks, the `sprout` settings (skills' sources, the
+  chief of staff, the web lists, the model's limits, and how long
+  conversations are kept) and the organization's instruction layer with
+  its history, edited as the same text an agent writes, the skills with
+  their use, the tools, use and spend by day, month, person, workspace,
+  model, and skill with a CSV, and health (sessions open, waits, turns
+  cut short, failures, and the cache's share of input). Each turn records
+  the workspace whose page its message came from. Every number comes from
+  `sprout_turns`, the queue's states, the leases, and the skill uses, never
+  a conversation, and every change is audited with what it was before.
+- Sprout's six measures (VAN-5032, `packages/hub/src/sprout/measures.ts`):
+  weekly use, use 30 days after the first turn, the share of turns that
+  call a tool outside the hub (each turn records it), drafts held for Send
+  and sent (counted in `sprout_act_counts`, apart from the conversation),
+  cost for each active person beside the bought seat's price, and seats
+  not renewed. The seat is written at `sprout` under `seat`. The hub emits
+  the counts as `vantage.sprout.measure.*` gauges by organization, and the
+  admin page shows the six with where the two outside facts come from.
+- Small asks on a page (VAN-5042 point 12, `packages/hub/src/revise/ask.ts`):
+  Reword, Title, and Summary on a passage a person selected. Each is one
+  call to the organization's model on the plain path Revise takes, with
+  no session, no tools of the hub's, and no slot in Sprout's engine
+  (`POST /api/v1/ask`). The answer goes in place in the editor: a reword
+  replaces the passage, a title goes above it, a summary below it, as
+  typing does, so the browser's undo and an Undo button take it back.
+  Nothing is saved until the person saves the page. Each call is checked
+  against the person's limits first and metered to them (`ai_asks`), and
+  counts as an `ask` in use and spend.
+- Spend on the shared key: every revision, generation, Sprout turn, and
+  small ask records who asked, the model, its kind, its tokens (fresh input,
   output, cached input read, cached input written), and what they cost
   in US dollars, and the rows outlive
   their documents and conversations. A Sprout turn's cost is the one

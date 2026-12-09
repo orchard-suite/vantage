@@ -79,10 +79,10 @@ describe('usage over time', () => {
       },
       { name: 'boss', total: 11, cost: 0.05 },
     ]);
-    const months = r.body['months'] as { month: string; tokens: number; cost: number; revisions: number; generations: number; turns: number; people: number }[];
+    const months = r.body['months'] as { month: string; tokens: number; cost: number; revisions: number; generations: number; turns: number; asks: number; people: number }[];
     expect(months.length).toBe(12);
     expect(months[0]!.month).toBe('2025-11');
-    expect(months.at(-1)).toEqual({ month: '2026-10', tokens: 248, cost: 0.85, revisions: 3, generations: 1, turns: 0, people: 2 });
+    expect(months.at(-1)).toEqual({ month: '2026-10', tokens: 248, cost: 0.85, revisions: 3, generations: 1, turns: 0, asks: 0, people: 2 });
     expect(months.find((m) => m.month === '2026-08')).toMatchObject({ tokens: 7, cost: 0.07 });
     expect(months.find((m) => m.month === '2026-09')).toMatchObject({ tokens: 0, cost: 0 });
 

@@ -28,6 +28,7 @@ import type { OidcProvider } from '../auth/oidc.ts';
 import { HUB_VERSION } from '../version.ts';
 import { createSproutEngine, engineFront, type SproutEngine } from '../sprout/engine.ts';
 import { sproutRoutes } from '../sprout/routes.ts';
+import { recordRoutes } from '../sprout/record-routes.ts';
 import type { ListModels } from '../sprout/models.ts';
 import { CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from '../sprout/store.ts';
 
@@ -115,6 +116,7 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
   app.route('/', browserTelemetryRoutes(ctx));
   app.route('/', liveRoutes(ctx, live, presence, kinds, people));
   const sprout = opts.sprout ?? sproutParts(ctx);
+  app.route('/', recordRoutes(ctx));
   app.route('/', sproutRoutes(ctx, sprout.engine, sprout.conversations, sprout.lists, sprout.models));
   app.route('/', frameRoutes(ctx));
   app.route('/', pageRoutes(ctx, api.routes));

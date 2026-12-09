@@ -155,6 +155,11 @@ export async function azureDevopsForge(ctx: ConnectorContext<{ token?: string | 
           const [build, logId] = job.split('/');
           return (await fetchOk(ctx, q(`${project}/_apis/build/builds/${build}/logs/${logId}`), { headers: { ...headers, accept: 'text/plain' } })).text();
         },
+        async tree(ref) {
+          const items = await get<{ value: { path: string; gitObjectType?: string; isFolder?: boolean; objectId: string }[] }>(`${repo}/items?scopePath=/&recursionLevel=Full&versionDescriptor.version=${encodeURIComponent(ref)}`);
+          return items.value.filter((x) => !x.isFolder && x.gitObjectType !== 'tree').map((x) => ({ path: x.path.replace(/^\//, ''), sha: x.objectId }));
+        },
+        file: async (ref, path) => (await get<{ content: string }>(`${repo}/items?path=${encodeURIComponent(`/${path}`)}&versionDescriptor.version=${encodeURIComponent(ref)}&includeContent=true`)).content,
         async commit(sha) {
           const listed = seen.get(sha);
           const c = listed && !listed.commentTruncated ? listed : await get<AzureCommit>(`${repo}/commits/${sha}`);

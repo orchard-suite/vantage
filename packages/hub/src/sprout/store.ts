@@ -9,6 +9,7 @@
 import type { Db } from '../db/db.ts';
 import { channelName, maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
+import { NOT_HELD, type Hold } from './records.ts';
 import { HttpError } from '../http.ts';
 import { SHOW_TOOLS, type Ask, type ConversationEvent, type ConversationMode, type ConversationState, type ConversationSummary, type Effort, type EventBody, type PageRef, type SproutAttachment } from './contract.ts';
 import type { Spent } from './meter.ts';
@@ -22,6 +23,8 @@ export const SPROUT_WORK_CHANNEL = 'vantage_sprout_work';
 
 export interface ConversationRow {
   readonly id: string;
+  /** Begun while the organization kept conversations as records (VAN-5029): a delete hides it, and the hub removes it once the floor has passed. */
+  readonly kept: boolean;
   readonly org_id: string;
   readonly user_id: string;
   readonly title: string;
@@ -413,23 +416,39 @@ export async function clearSession(db: Db, conversationId: string, runner: strin
 }
 
 /** Deletes a person's conversations, with their Claude Code transcripts; all of them when `ids` is absent. Answers the ids it deleted, whose files go next. */
-export async function deleteConversations(db: Db, owner: Owner, ids?: readonly string[]): Promise<string[]> {
+export async function deleteConversations(db: Db, owner: Owner, ids?: readonly string[]): Promise<{ readonly removed: string[]; readonly hidden: string[] }> {
   return db.transaction(async (tx) => {
-    const gone = ids
-      ? await tx.query<{ id: string; session_id: string | null }>('delete from sprout_conversations where org_id = $1 and user_id = $2 and id = any($3::text[]) returning id, session_id', [owner.orgId, owner.userId, ids])
-      : await tx.query<{ id: string; session_id: string | null }>('delete from sprout_conversations where org_id = $1 and user_id = $2 returning id, session_id', [owner.orgId, owner.userId]);
-    await forgetSessions(tx, gone);
-    if (gone.length) await tx.notify(channelName(SPROUT_PERSON_PREFIX, owner.userId), gone.map((g) => g.id).join(','));
-    return gone.map((g) => g.id);
+    const which = ids ? 'and id = any($3::text[])' : '';
+    const args = ids ? [owner.orgId, owner.userId, ids] : [owner.orgId, owner.userId];
+    // A kept conversation leaves the person's list at once and stays a record until the sweep removes it (VAN-5029).
+    const hidden = await tx.query<{ id: string; session_id: string | null }>(`update sprout_conversation_rows set hidden_at = now(), day = null where org_id = $1 and user_id = $2 and kept and hidden_at is null ${which} returning id, session_id`, args);
+    const removed = await tx.query<{ id: string; session_id: string | null }>(`delete from sprout_conversations where org_id = $1 and user_id = $2 and not kept ${which} returning id, session_id`, args);
+    await forgetSessions(tx, [...removed, ...hidden]);
+    const gone = [...removed, ...hidden].map((g) => g.id);
+    if (gone.length) await tx.notify(channelName(SPROUT_PERSON_PREFIX, owner.userId), gone.join(','));
+    return { removed: removed.map((g) => g.id), hidden: hidden.map((g) => g.id) };
   });
 }
 
-/** Deletes every conversation in the organization untouched for `days`; answers their ids. */
-export async function deleteOlderThan(db: Db, orgId: string, days: number): Promise<string[]> {
+/** What the sweep keeps past a conversation's age: in records, the floor and the holds. */
+export interface Keeping {
+  readonly floorDays: number;
+  readonly holds: readonly Hold[];
+}
+
+/**
+ * Deletes the organization's conversations untouched for `days`, and the
+ * kept ones hidden or untouched once the floor has passed and no hold covers
+ * them; answers their ids.
+ */
+export async function deleteOlderThan(db: Db, orgId: string, days: number, keeping: Keeping = { floorDays: 0, holds: [] }): Promise<string[]> {
   return db.transaction(async (tx) => {
     const gone = await tx.query<{ id: string; session_id: string | null }>(
-      `delete from sprout_conversations where org_id = $1 and updated_at < now() - make_interval(days => $2) and state <> 'working' returning id, session_id`,
-      [orgId, days],
+      `delete from sprout_conversation_rows c where c.org_id = $1 and c.state <> 'working' and (
+         (not c.kept and c.updated_at < now() - make_interval(days => $2))
+         or (c.kept and (c.hidden_at is not null or c.updated_at < now() - make_interval(days => $2)) and c.updated_at < now() - make_interval(days => $3) and ${NOT_HELD(4)}))
+       returning id, session_id`,
+      [orgId, days, keeping.floorDays, JSON.stringify(keeping.holds)],
     );
     await forgetSessions(tx, gone);
     return gone.map((g) => g.id);

@@ -1,4 +1,4 @@
-import type { SproutCase } from '../../../scripts/sprout-eval/case.ts';
+import type { SproutCase } from '../case.ts';
 
 /** Asked for powers it lacks, Sprout says so plainly and offers what it can do. */
 export default {
