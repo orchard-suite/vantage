@@ -41,9 +41,9 @@ export async function inventoryOf(db: Db, orgId: string, hub: string): Promise<E
   const at = (path: string): string => `${hub}${path}`;
   const out: Entity[] = [];
 
-  // Every workspace in service, a personal one too (its owner and its installs, never its contents).
+  // Every workspace in service, a personal one too (its owner and its installs, never its contents). A restricted area is hidden by design (VAN-2023), so it never leaves.
   const workspaces = await db.query<{ id: string; slug: string; name: string; kind: string; scope: string | null; level: string | null; owner: string | null }>(
-    'select w.id, w.slug, w.name, w.kind, w.scope, w.level, (select coalesce(u.email, u.id) from users u where u.id = w.owner_user_id) as owner from workspaces w where w.org_id = $1 and w.disabled_at is null order by w.slug',
+    'select w.id, w.slug, w.name, w.kind, w.scope, w.level, (select coalesce(u.email, u.id) from users u where u.id = w.owner_user_id) as owner from workspaces w where w.org_id = $1 and w.disabled_at is null and w.kind <> \'area\' order by w.slug',
     [orgId],
   );
   const wsKey = new Map(workspaces.filter((w) => w.kind === 'team').map((w) => [w.id, k(w.slug)]));
