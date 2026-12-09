@@ -313,8 +313,9 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
  */
 function stamped(before: ItemState | undefined, data: EventData, actor: Actor): EventData {
   if (data.type === 'released' && !data.until && before?.claim?.userId === data.userId) return { ...data, until: before.claim.until };
-  // A wait an agent run makes keeps that run (ORC-1021): a link it waits on, or a day it starts on. A question keeps its asker itself.
-  const by = actor.kind === 'agent' && actor.run && actor.agentId && actor.userId ? { run: actor.run, agentId: actor.agentId, userId: actor.userId } : undefined;
+  // A wait an agent run makes on an item it holds keeps that run (ORC-1021): a link it waits on, or a day it starts on. A run that only plans the item waits on nothing. A question keeps its asker itself.
+  const holds = !!actor.run && before?.claim?.run === actor.run;
+  const by = holds && actor.kind === 'agent' && actor.run && actor.agentId && actor.userId ? { run: actor.run, agentId: actor.agentId, userId: actor.userId } : undefined;
   if (by && data.type === 'linked' && data.rel === 'waits-on') return { ...data, by };
   if (by && data.type === 'changed' && typeof data.labels?.['start'] === 'string') return { ...data, by };
   return data;

@@ -129,6 +129,21 @@ describe('a wake names the session that waited', () => {
     expect(await wakePass(w.t.ctx)).toBe(1);
     expect((await findItem(w.t.ctx, w.ada.principal, 'ADA-2')).item.resume).toMatchObject({ run: 'run-a', woke: true });
   });
+
+  test('a run that only plans an item, holding no claim, waits on nothing, and its wait ending wakes no session', async () => {
+    const w = await world();
+    await put(w.t.ctx, w.ada.principal, { kind: 'SW', title: 'Show the gateway on the map', owner: 'me' }, 'p3');
+    await link(w.t.ctx, w.b, 'ADA-2', { rel: 'waits-on', target: 'run:orrery#r1' }, 'l2');
+    await ask(w.t.ctx, w.b, 'ADA-2', '**Which map shows it?**', 'a2', { choices: [{ pick: true, because: 'It is the one people open.', label: 'The shop map', line: 'Where the gateway sits.' }, { label: 'A new map', line: 'One for the network.' }], header: 'A question', why: 'The plan names it.' });
+    expect((await findItem(w.t.ctx, w.ada.principal, 'ADA-2')).item.waiter).toBeNull();
+    await answerQuestion(w.t.ctx, w.ada.principal, 'ADA-2', { option: 'The shop map' }, 'q2');
+    await w.approved();
+    await wakePass(w.t.ctx);
+    const s = (await findItem(w.t.ctx, w.ada.principal, 'ADA-2')).item;
+    expect(s.resume).toBeNull();
+    const woke = await w.t.ctx.db.query<{ data: Record<string, unknown> }>("select data from event_outbox where type = 'vantage.item.woke' and data ->> 'item' = 'ADA-2'");
+    expect(woke).toHaveLength(0);
+  });
 });
 
 describe('a listener on a person machine', () => {

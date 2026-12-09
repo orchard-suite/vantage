@@ -5888,8 +5888,10 @@ decide the run once, where it is (ORC-1019).
 #### The session that waited resumes
 
 A wait remembers the session that made it (ORC-1021). A run, a
-question, a task, or a start day your run links or asks keeps your
-run on the item. When the item no longer waits on anything (no wait,
+question, a task, or a start day your run links or asks, on an item
+your run holds, keeps your run on the item. A wait you link while you
+only plan an item, holding no claim, keeps nobody, and its end wakes
+no session. When the item no longer waits on anything (no wait,
 no question, no claim), the hub appends one `woke` event that names
 your run, its session id, and where it sits (its machine and app),
 and the broker carries it as `vantage.item.woke`.
