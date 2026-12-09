@@ -20,6 +20,7 @@ import { approvalsOf } from './approvals.ts';
 import { peopleOf } from './people.ts';
 import { laborOf } from './labor.ts';
 import { sproutUseOf } from './sprout-use.ts';
+import { pricesOf } from '../revise/prices.ts';
 import { runnersOf } from './runners.ts';
 import { CatalogPushSchema, type CatalogPush } from './setting.ts';
 
@@ -72,7 +73,7 @@ export async function pushCatalog(ctx: AppContext, orgId: string): Promise<Pushe
     return { status: 'off', entities: 0, approvals: 0 };
   }
   const hub = ctx.config.PUBLIC_URL.replace(/\/$/, '');
-  const inventory = [...(await inventoryOf(ctx.dbRead, orgId, hub)), ...(await runnersOf(ctx.dbRead, orgId, hub)), ...(await peopleOf(ctx.dbRead, orgId)), ...(await laborOf(ctx, orgId)), ...(await sproutUseOf(ctx.dbRead, orgId))];
+  const inventory = [...(await inventoryOf(ctx.dbRead, orgId, hub)), ...(await runnersOf(ctx.dbRead, orgId, hub)), ...(await peopleOf(ctx.dbRead, orgId)), ...(await laborOf(ctx, orgId)), ...(await sproutUseOf(ctx.dbRead, orgId, pricesOf(ctx.config)))];
   const approvals = setting.approvals ? await approvalsOf(ctx.dbRead, orgId, hub, setting.approvals) : [];
   const all = [...inventory, ...approvals];
   const hash = hashOf(all);

@@ -4107,7 +4107,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   to that person and their manager. The catalog
   lists them; the hub stays their home.
   Sprout's use goes too, as `vantage_sprout_use`: counts per whole day
-  and per person, workspace, model, and skill, never a conversation's
+  and per person, workspace, model, skill, and tool, never a conversation's
   words, so the estate's catalog keeps the reports on use, spend, and
   health (ORC-0071 point 12).
 - **Not in the hub.** A module's fields, layouts, and exports. What runs
