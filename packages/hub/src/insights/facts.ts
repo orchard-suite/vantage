@@ -26,6 +26,8 @@ import { healthFacts } from './health.ts';
 
 const WORK = `coalesce(k.definition ->> 'root', k.definition ->> 'base', '') <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
 const SCOPE = 'coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id))';
+/** The item (aliased `i`) is not one of the hub's own insight cards: a card about a scope is never that scope's work. */
+const NOT_INSIGHT = "not exists (select 1 from item_kinds k where k.id = i.kind_id and coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'insight')";
 
 async function runs(db: Db, orgId: string, now: Date): Promise<RunTrouble[]> {
   const rows = await db.query<{ item_id: string; key: string; scope: string | null; type: RunEvent['type']; at: Date; agent: string | null; claim_agent: string | null; run: string | null; until: string | null; proof: number | null }>(
@@ -49,6 +51,7 @@ async function runs(db: Db, orgId: string, now: Date): Promise<RunTrouble[]> {
 
 /**
  * The scopes that serve a workspace or open work and whose steward resolves to nobody (VAN-3024).
+ * An insight card is not work: the card this check files in a scope must not make that scope a finding.
  * A top scope that names no steward is the admins' to hold, not a finding; a scope whose steward
  * is another such scope folds into that scope's finding (VAN-3100).
  */
@@ -56,12 +59,12 @@ async function lostStewards(db: Db, orgId: string): Promise<LostSteward[]> {
   const rows = await db.query<{ id: string; name: string; parent: string | null; steward: string | null; workspaces: string[] | null; ownerless: number; names_scope: boolean }>(
     `select s.id, s.name, s.parent, s.steward,
             (select array_agg(w.slug order by w.slug) from workspaces w where w.org_id = s.org_id and w.scope = s.id and w.disabled_at is null) as workspaces,
-            (select count(*)::int from items i where i.org_id = s.org_id and ${SCOPE} = s.id and i.class in ('not-started', 'in-progress') and i.owner_id is null and ${inService('i.workspace_id')}) as ownerless,
+            (select count(*)::int from items i where i.org_id = s.org_id and ${SCOPE} = s.id and i.class in ('not-started', 'in-progress') and i.owner_id is null and ${NOT_INSIGHT} and ${inService('i.workspace_id')}) as ownerless,
             exists (select 1 from scopes t where t.org_id = s.org_id and t.id = s.steward) as names_scope
        from scopes s where s.org_id = $1
         and not (s.parent is null and s.steward is null)
         and (exists (select 1 from workspaces w where w.org_id = s.org_id and w.scope = s.id and w.disabled_at is null)
-          or exists (select 1 from items i where i.org_id = s.org_id and i.scope = s.id and i.class in ('not-started', 'in-progress') and ${inService('i.workspace_id')}))
+          or exists (select 1 from items i where i.org_id = s.org_id and i.scope = s.id and i.class in ('not-started', 'in-progress') and ${NOT_INSIGHT} and ${inService('i.workspace_id')}))
       order by s.id`,
     [orgId],
   );

@@ -214,4 +214,17 @@ describe('a person by any of their addresses', () => {
     expect(folded[0]!.evidence.map((e) => e.line)).toContain('site points to it for its lead, so it has no lead either');
     await t.ctx.db.close();
   });
+
+  test("a steward card filed in a stewardless scope is not that scope's work, so it never folds into a card about it and back", async () => {
+    const tree = [scope('org'), scope('devs', undefined, 'org'), { ...scope('site', 'devs', 'devs'), kind: 'program' }];
+    const { t, ada, wsId } = await seeded(tree);
+    const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: 'title: Shop insights\nkind: { prefix: SI, name: Shop insights, base: insight }\nviews: []\n' }) })).status).toBe(201);
+    await setWorkspaceScope(t.ctx.db, DEFAULT_ORG, wsId, 'site');
+    const cards = async () => t.ctx.db.query<{ subject: string; state: string }>("select labels ->> 'subject' as subject, state from items where labels ->> 'detector' = 'steward-unresolved' order by number");
+    // The program's card is filed in the team scope with no owner; the next runs leave it as it is.
+    for (let run = 0; run < 3; run++) await runDetectors(t.ctx, DEFAULT_ORG, 'net', [stewardUnresolved]);
+    expect(await cards()).toEqual([{ subject: 'scopes/site', state: 'open' }]);
+    await t.ctx.db.close();
+  });
 });
