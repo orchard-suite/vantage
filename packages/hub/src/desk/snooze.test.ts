@@ -116,7 +116,7 @@ describe('something that needs the person wakes it early', () => {
     await snooze(t.ctx, ada.principal, 'ADA-1', 'Next week');
     await t.json('/api/v1/items/ADA-1/notes', { method: 'POST', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ text: 'Halfway there.' }) });
     expect(await snoozed()).toEqual(['ADA-1']);
-    await ask(t.ctx, session, 'ADA-1', 'Which host?', 'a1');
+    await ask(t.ctx, session, 'ADA-1', 'Which host?', 'a1', { header: 'A question', why: 'The work waits on it.', words: true });
     expect(await snoozed()).toEqual([]);
     expect(await desk()).toContain('ADA-1');
     // A step given to them wakes the work it is part of.

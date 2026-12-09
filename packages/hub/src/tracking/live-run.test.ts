@@ -17,7 +17,7 @@ import { grantStanding } from './standing-write.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 
 /** Choices of the chat's question shape, each with a line (VAN-3142). */
-const choose = (...labels: string[]) => ({ choices: labels.map((label) => ({ label, line: `Pick ${label}.` })) });
+const choose = (...labels: string[]) => ({ header: 'A question', why: 'The work waits on it.', choices: labels.map((label, i) => ({ label, line: `Pick ${label}.`, ...(i === 0 ? { pick: true, because: 'It is the safer path.' } : {}) })) });
 
 
 const WORK = `title: Shop work
@@ -138,7 +138,7 @@ describe('the live run on an item', () => {
     const f = await findItem(t.ctx, ada.principal, 'ADA-1');
     const got = await itemAgents(t.ctx, ada.principal, f, true);
     expect(got.runs.rounds.map((r) => r.run)).toEqual(['g-7']);
-    expect(got.runs.question).toEqual({ id: expect.any(String), header: 'Question', text: 'Which logo?', choices: [{ label: 'Blue', line: 'Pick Blue.' }, { label: 'Green', line: 'Pick Green.' }], multi: false });
+    expect(got.runs.question).toEqual({ id: expect.any(String), header: 'A question', why: 'The work waits on it.', text: 'Which logo?', choices: [{ label: 'Blue', line: 'Pick Blue.', pick: true, because: 'It is the safer path.' }, { label: 'Green', line: 'Pick Green.' }], multi: false });
     expect(got.delegation).toMatchObject({ agent: 'brief-writer', may: ['link items', expect.stringContaining('status update')], mayNot: [expect.stringContaining('close an item')] });
     expect(got.delegation!.href).toBe(`/agents/${agentId}/delegations/1`);
     // The hub reads no catalog here, so it offers no template.

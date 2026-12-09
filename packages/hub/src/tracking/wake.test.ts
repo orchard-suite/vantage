@@ -121,7 +121,7 @@ describe('a wake names the session that waited', () => {
     const w = await world();
     await put(w.t.ctx, w.ada.principal, { kind: 'SW', title: 'Pick the cache size', owner: 'me', delegate: true }, 'p2');
     await claim(w.t.ctx, w.a, 'ADA-2', undefined, 'c4');
-    await ask(w.t.ctx, w.a, 'ADA-2', '**How large is the cache?**', 'a1', { choices: [{ label: 'Small', line: 'Fits the shop today.' }, { label: 'Large', line: 'Room for the sale.' }] });
+    await ask(w.t.ctx, w.a, 'ADA-2', '**How large is the cache?**', 'a1', { choices: [{ pick: true, because: 'It is the safer path.', label: 'Small', line: 'Fits the shop today.' }, { label: 'Large', line: 'Room for the sale.' }], header: 'A question', why: 'The work waits on it.' });
     await release(w.t.ctx, w.a, 'ADA-2', undefined, 'r2');
     expect((await findItem(w.t.ctx, w.ada.principal, 'ADA-2')).item.waiter).toMatchObject({ run: 'run-a' });
     expect(await wakePass(w.t.ctx)).toBe(0);

@@ -93,16 +93,15 @@ export function YourMove({ item: m }: { readonly item: ItemModel }) {
     </div>
   ) : null;
   const done = m.move.done && p.author ? <ActButton url={`${p.api}/move`} body={{ to: m.move.done }} label="Mark done" plain /> : null;
+  // A question leads the page (VAN-3147): the card alone, with what the last try brought; Still to do stays in Done when below.
   if (q)
     return (
       <section className="ym" aria-labelledby="ym-h">
         <p className="ym-top" id="ym-h">
-          Your move
+          Waits on your answer
         </p>
-        {/* The question as it was asked, with the chat's question card (VAN-3142). */}
         <ItemQuestion card={{ ...q, api: `${p.api}/answer` }} />
         {result}
-        {left}
         {done ? <div className="ym-acts">{done}</div> : null}
       </section>
     );

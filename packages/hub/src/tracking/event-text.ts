@@ -131,6 +131,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     }
     case 'withdrawn':
       return `withdrew its question: ${line(d.note)}`;
+    case 'reworded':
+      return `reworded its question: ${plainText(line(d.text))}`;
     case 'waited':
       return d.well ? `heard that ${d.target} it waits on ended well` : `heard that ${d.target} it waits on ended ${d.state}${d.reason ? `: ${line(d.reason)}` : ''}`;
     case 'unlinked':

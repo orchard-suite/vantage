@@ -114,11 +114,19 @@ describe('an item', () => {
   });
 
   test("the reader's move answers a question in the chat's question card: a number key picks, or their own words (VAN-3142)", async () => {
-    const runs: RunsShown = { api, rounds: [], total: 0, live: null, author: true, question: { id: 'q1', header: 'Cache', text: 'Which cache should it use?', choices: [{ label: 'Redis', line: 'Shared by every server.' }, { label: 'Memory', line: 'Fastest; lost on restart.' }], multi: false } };
+    const runs: RunsShown = { api, rounds: [], total: 0, live: null, author: true, question: { id: 'q1', header: 'Cache', why: 'The deploy waits on it.', text: 'Which cache should it use?', choices: [{ label: 'Redis', line: 'Shared by every server.', pick: true, because: 'Every server reads the same prices.' }, { label: 'Memory', line: 'Fastest; lost on restart.' }], multi: false } };
     const sent = wire();
     const { container } = drawWith(item({ agents: { runs }, move: { open: ['The cache warms on deploy.'], done: 'done' } }));
     expect(container.querySelector('.iq')?.textContent).toContain('Which cache should it use?');
-    expect(container.querySelector('.ym-left li')?.textContent).toBe('The cache warms on deploy.');
+    // The question leads the page (VAN-3147): its title, why now, and the pick's reason; Still to do stays in Done when, and no move leads.
+    const page = container.querySelector('.item-case')!;
+    expect(page.querySelector('.ym')!.compareDocumentPosition(page.querySelector('.it-band')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelector('.iq-h')?.textContent).toBe('Cache');
+    expect(container.querySelector('.iq-why')?.textContent).toBe('Why now: The deploy waits on it.');
+    expect(container.querySelector('.iq-because')?.textContent).toBe('Why Redis: Every server reads the same prices.');
+    expect(container.querySelector('.ym-left')).toBeNull();
+    expect(container.querySelector('.it-band .btn.primary')).toBeNull();
+    expect(container.querySelector('.it-band b')?.textContent ?? '').not.toBe('Your move.');
     expect([...container.querySelectorAll('.ym-acts > button')].map((b) => b.textContent)).toEqual(['Mark done']);
     fireEvent.keyDown(document.body, { key: '1' });
     await act(() => new Promise((r) => setTimeout(r, 260)));

@@ -160,7 +160,7 @@ describe('agents on items', () => {
     const { t, me, other } = await seeded();
     await claim(t.ctx, other.principal, 'AUTH-2', undefined, 'c1');
     await move(t.ctx, other.principal, 'AUTH-2', { to: 'doing' }, 'm1');
-    expect((await ask(t.ctx, other.principal, 'AUTH-2', 'Which region holds the cache?', 'a1')).line).toBe('AUTH-2 asks a person; it stays in doing and waits on their answer');
+    expect((await ask(t.ctx, other.principal, 'AUTH-2', 'Which region holds the cache?', 'a1', { header: 'A question', why: 'The work waits on it.', words: true })).line).toBe('AUTH-2 asks a person; it stays in doing and waits on their answer');
     expect((await queue(t.ctx, me.principal)).cards.map((c) => c.key)).not.toContain('AUTH-2');
     expect((await queue(t.ctx, other.principal)).cards.map((c) => c.key)).not.toContain('AUTH-2');
     expect((await answerQuestion(t.ctx, me.principal, 'AUTH-2', { text: 'Central US.' }, 'a2')).line).toBe('AUTH-2 answered; it stays in doing');

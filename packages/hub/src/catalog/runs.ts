@@ -44,7 +44,15 @@ const ENDED = new Set(['succeeded', 'failed', 'unknown', 'declined', 'cancelled'
 
 /** How a run that did not end well ended, in words. */
 /** The answers the owner of an item whose run did not end well picks from. */
-const RUN_ANSWERS = ['Ask for it again', 'Change the work'] as const;
+/** What the hub asks when a run did not end well (VAN-3147): it has no view to recommend, so it marks no pick. */
+const RUN_ASK = {
+  header: 'The run did not end well',
+  why: 'This item waits on that run, and cannot go on until you say what follows.',
+  choices: [
+    { label: 'Ask for it again', line: 'Sends the same request to the catalog again.' },
+    { label: 'Change the work', line: 'An agent changes what the item asks for, then asks again.' },
+  ],
+} as const;
 
 const ENDING: Readonly<Record<string, string>> = { failed: 'failed', unknown: 'ended and its runner could not say how', declined: 'was declined', cancelled: 'was cancelled', returned: 'was sent back' };
 
@@ -177,7 +185,7 @@ async function tellItem(ctx: AppContext, orgId: string, itemId: string, data: Ex
     const link = data.link ? ` [Its run](${data.link}).` : '';
     const ask = '\n\nWhat follows is yours to say: ask for it again, or change the work.';
     const reason = clip(data.reason ?? 'The catalog gave no reason.', QUESTION_MAX - data.target.length - ran.length - link.length - ask.length - 8);
-    const asked = await hubAsks(tx, orgId, s, kind.definition, `**${data.target} ${ran}.** ${reason}${link}${ask}`, named, RUN_ANSWERS);
+    const asked = await hubAsks(tx, orgId, s, kind.definition, `**${data.target} ${ran}.** ${reason}${link}${ask}`, named, RUN_ASK);
     // An item with nobody to ask keeps the word as a note.
     if (asked === s) await append(tx, { orgId, itemId, before: s, data: { type: 'noted', text: `**${data.target} ${ran}.** ${data.reason ?? 'The catalog gave no reason.'}${link}` }, actor: HUB, key: undefined, answer: `${before.key}: noted`, named });
   });

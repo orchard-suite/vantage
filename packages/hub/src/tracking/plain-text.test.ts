@@ -8,7 +8,7 @@ import { ask } from './questions.ts';
 import { QUESTION_MAX, WRITTEN_TITLE_MAX, RUN_TEXT_MAX } from './state.ts';
 
 /** Choices of the chat's question shape, each with a line (VAN-3142). */
-const choose = (...labels: string[]) => ({ choices: labels.map((label) => ({ label, line: `Pick ${label}.` })) });
+const choose = (...labels: string[]) => ({ header: 'A question', why: 'The work waits on it.', choices: labels.map((label, i) => ({ label, line: `Pick ${label}.`, ...(i === 0 ? { pick: true, because: 'It is the safer path.' } : {}) })) });
 
 
 const WORK = `title: Shop work
@@ -53,9 +53,9 @@ describe('plain work text', () => {
     await put(t.ctx, me.principal, { kind: 'SW', title: 'Move the cache to Redis' }, 'q0');
     await claim(t.ctx, me.principal, 'AUTH-1', undefined, 'q1');
     await move(t.ctx, me.principal, 'AUTH-1', { to: 'doing' }, 'q1m');
-    const long = refusal(ask(t.ctx, me.principal, 'AUTH-1', 'word '.repeat(QUESTION_MAX / 5 + 1), 'q2'));
+    const long = refusal(ask(t.ctx, me.principal, 'AUTH-1', 'word '.repeat(QUESTION_MAX / 5 + 1), 'q2', { header: 'A question', why: 'The work waits on it.', words: true }));
     expect((await long).message).toContain('guide#writing-for-a-person');
-    const bare = await refusal(ask(t.ctx, me.principal, 'AUTH-1', 'Approve the apply (https://ci.example.com/runs/12)?', 'q3'));
+    const bare = await refusal(ask(t.ctx, me.principal, 'AUTH-1', 'Approve the apply (https://ci.example.com/runs/12)?', 'q3', { header: 'A question', why: 'The work waits on it.', words: true }));
     expect(bare.message).toContain('never a bare address');
     expect(bare.message).toContain('guide#writing-for-a-person');
     const shaped = '**Please approve the cache change:**\n[Run 12](https://ci.example.com/runs/12)\n\nIt moves the cache to Redis.\n\n**Risk is small.** Undo it by applying the commit before.';

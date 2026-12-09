@@ -97,7 +97,7 @@ describe('an orphan', () => {
     for (const k of ['AUTH-1', 'AUTH-2', 'AUTH-3']) await hold(t.ctx, p, k, 'me', `h-${k}`);
     await push([commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'], V1), commit('b', '2026-11-01T11:00:00Z', ['AUTH-2'], V1), commit('c', '2026-11-01T12:00:00Z', ['AUTH-3'], V1)]);
     for (const k of ['AUTH-1', 'AUTH-2', 'AUTH-3']) await release(t.ctx, p, k, 'me', `x-${k}`);
-    await ask(t.ctx, p, 'AUTH-2', '**Do payments look right?**', 'a2');
+    await ask(t.ctx, p, 'AUTH-2', '**Do payments look right?**', 'a2', { header: 'A question', why: 'The work waits on it.', words: true });
     expect(await orphan()).toEqual(['AUTH-3']);
     const turn = async (key: string): Promise<string | undefined> => (await cardOf(t.ctx, p, await findItem(t.ctx, p, key))).turn;
     expect(await turn('AUTH-1')).toMatch(/^the agents acting for .+, to meet #1$/);

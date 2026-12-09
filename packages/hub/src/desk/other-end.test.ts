@@ -62,7 +62,7 @@ describe('what an act on a card will cause', () => {
     expect(await outcomeOf(s.t.ctx, await s.found('ADA-1'), { type: 'noted' }, 'note')).toMatchObject({ reach: 'run', before: 'Your note goes to the agent working on ADA-1.' });
 
     // The agent asks and lets go: the card says it stopped, never that it waits.
-    await ask(s.t.ctx, s.runner, 'ADA-1', 'Should the cache live a week?', 'a1');
+    await ask(s.t.ctx, s.runner, 'ADA-1', 'Should the cache live a week?', 'a1', { header: 'A question', why: 'The work waits on it.', words: true });
     await release(s.t.ctx, s.runner, 'ADA-1', undefined, 'r1');
     expect(await s.end('ADA-1', { kind: 'agent', name: 'runner on box-1', live: false })).toEqual({ where: 'stopped', line: 'runner on box-1 asked this, then stopped working on ADA-1.' });
   });

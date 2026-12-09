@@ -103,7 +103,9 @@ describe('an item that waits on a catalog run', () => {
     const said = await w.events();
     expect(said.map((e) => e.type)).toEqual(['waited', 'asked']);
     expect(String(said[1]!.data['text'])).toContain('**run:orrery#r1 was declined.** Not during the sale.');
-    expect(said[1]!.data).toMatchObject({ options: ['Ask for it again', 'Change the work'], to: [{ kind: 'user', id: w.p.userId }] });
+    // The hub says why and offers both, with no pick: it has no view to recommend (VAN-3147).
+    expect(said[1]!.data).toMatchObject({ header: 'The run did not end well', why: expect.stringContaining('waits on that run'), choices: [{ label: 'Ask for it again' }, { label: 'Change the work' }], to: [{ kind: 'user', id: w.p.userId }] });
+    expect((said[1]!.data['choices'] as { pick?: true }[]).some((c) => c.pick)).toBe(false);
     expect(await w.blocked()).toBe(false);
     const after = await w.item();
     expect(after.state).toBe(state);
@@ -125,7 +127,7 @@ describe('an item that waits on a catalog run', () => {
     await expect(link(w.t.ctx, w.p, 'ADA-1', { rel: 'relates', target: 'run:orrery#r2' }, 'l2')).rejects.toThrow('only ever waited on');
     await expect(link(w.t.ctx, w.p, 'ADA-1', { rel: 'waits-on', target: 'run:orrery' }, 'l3')).rejects.toThrow('a run is run:<catalog>#<id>');
     await put(w.t.ctx, w.p, { kind: 'ST', title: 'Open the gateway', owner: 'me' }, 'p2');
-    await expect(ask(w.t.ctx, w.p, 'ST-1', '**Approve [the apply](https://catalog.example.com/actions/runs/r9)?**', 'a1')).rejects.toThrow('guide#waiting-on-a-run');
+    await expect(ask(w.t.ctx, w.p, 'ST-1', '**Approve [the apply](https://catalog.example.com/actions/runs/r9)?**', 'a1', { header: 'A question', why: 'The work waits on it.', words: true })).rejects.toThrow('guide#waiting-on-a-run');
   });
 
   test("the Inbox row of the run's approval names the item it frees", async () => {

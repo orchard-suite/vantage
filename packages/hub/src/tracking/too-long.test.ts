@@ -20,7 +20,7 @@ import { RunReportSchema } from './live-run.ts';
 import { LABEL_TEXT_MAX, NOTE_MAX, QUESTION_MAX, RUN_TEXT_MAX, TITLE_MAX, WRITTEN_TITLE_MAX } from './state.ts';
 
 /** Choices of the chat's question shape, each with a line (VAN-3142). */
-const choose = (...labels: string[]) => ({ choices: labels.map((label) => ({ label, line: `Pick ${label}.` })) });
+const choose = (...labels: string[]) => ({ header: 'A question', why: 'The work waits on it.', choices: labels.map((label, i) => ({ label, line: `Pick ${label}.`, ...(i === 0 ? { pick: true, because: 'It is the safer path.' } : {}) })) });
 
 
 const WORK = `title: Shop work
@@ -96,7 +96,7 @@ describe('every other too-long text on an item says its length', () => {
 
   test('a question, an answer it offers, its answer, and its withdrawal', async () => {
     const { t, p } = await world();
-    expect((await refusal(ask(t.ctx, p, 'AUTH-1', said(QUESTION_MAX + 1), 'q1'))).message).toStartWith(`this question is ${QUESTION_MAX + 1} characters; a question is at most ${QUESTION_MAX}`);
+    expect((await refusal(ask(t.ctx, p, 'AUTH-1', said(QUESTION_MAX + 1), 'q1', { header: 'A question', why: 'The work waits on it.', words: true }))).message).toStartWith(`this question is ${QUESTION_MAX + 1} characters; a question is at most ${QUESTION_MAX}`);
     expect(thrown(() => optionsOf(['Yes', said(OPTION_MAX + 5)]))).toStartWith(`this answer is ${OPTION_MAX + 5} characters; each answer a question offers`);
     await ask(t.ctx, p, 'AUTH-1', '**May the cache keep prices for an hour?**', 'q2', choose('Yes', 'No'));
     expect((await refusal(answerQuestion(t.ctx, p, 'AUTH-1', { text: said(NOTE_MAX + 1) }, 'a1'))).message).toStartWith(`this answer is ${NOTE_MAX + 1} characters`);

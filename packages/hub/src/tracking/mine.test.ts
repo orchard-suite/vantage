@@ -49,7 +49,7 @@ describe('my work', () => {
     // ADA-4 waits on ada, its owner, for an answer.
     await hold(t.ctx, bob.principal, 'ADA-4', 'me', 'h4');
     await move(t.ctx, bob.principal, 'ADA-4', { to: 'doing' }, 'm4');
-    await ask(t.ctx, bob.principal, 'ADA-4', 'Which cache?', 'q4');
+    await ask(t.ctx, bob.principal, 'ADA-4', 'Which cache?', 'q4', { header: 'A question', why: 'The work waits on it.', words: true });
     await watch(t.ctx, ada.principal, 'ADA-5', true, 'w5');
     const laptop = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
     const agent: Principal = { ...ada.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run: 'run-1' };

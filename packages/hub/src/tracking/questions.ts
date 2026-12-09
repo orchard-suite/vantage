@@ -14,7 +14,7 @@ import { HttpError, badRequest, forbidden } from '../http.ts';
 import { randomId } from '../crypto.ts';
 import { rootOf, type KindDef } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
-import { NOTE_MAX, QUESTION_MAX, type Choice, type EventData, type ItemState, type Owner, type Question } from './state.ts';
+import { NOTE_MAX, QUESTION_MAX, type Choice, type EventData, type ItemState, type Owner, type Question, type QuestionShape } from './state.ts';
 import { findItem, requireNotManaged, requireWorker } from './access.ts';
 import { requirePerson } from './apps.ts';
 import { append, HUB } from './store.ts';
@@ -42,26 +42,32 @@ export const HEADER_MAX = 40;
 export const LINE_MAX = 200;
 
 /** The shape a question takes (VAN-3142), as the refusals name it. */
-export const ASK_SHAPE = `header: at most ${HEADER_MAX} characters; the question; choices: [{label, line, pick?}], 2 to ${OPTIONS_MAX}, each label one line of 1 to ${OPTION_MAX} characters and each line one line of 1 to ${LINE_MAX} that says what it does and costs; pick: true marks your pick; multi: true lets the person pick several (guide#agents-on-items)`;
+export const ASK_SHAPE = `header: the ask in at most ${HEADER_MAX} characters; why: one line of at most ${LINE_MAX} that says what the answer unblocks now; the question; then choices: [{label, line, pick?, because?}], 2 to ${OPTIONS_MAX}, each label one line of 1 to ${OPTION_MAX} characters and each line one line of 1 to ${LINE_MAX} that says what it does and costs, with exactly one pick (at least one with multi: true) whose because says in one line why you pick it; or words: true when the answer is a fact only the person holds (guide#agents-on-items, VAN-3147)`;
 
 /** A choice as an asker sends it. */
 export interface ChoiceInput {
   readonly label: string;
   readonly line: string;
   readonly pick?: boolean | undefined;
+  readonly because?: string | undefined;
 }
 
 /** What an ask sends beside its words: the chat's question shape (VAN-3142). */
 export interface AskShape {
   readonly header?: string | undefined;
+  readonly why?: string | undefined;
   readonly choices?: readonly ChoiceInput[] | undefined;
   readonly multi?: boolean | undefined;
+  readonly words?: boolean | undefined;
+  /** The ask rewords an open question in place (VAN-3147): true for the newest one the caller's side asked, or its id. */
+  readonly reword?: string | true | undefined;
 }
 
 /** A question as every surface draws it with the chat's question card: an old question's bare labels are choices with no line. */
 export interface QuestionCard {
   readonly id: string | null;
   readonly header: string;
+  readonly why?: string | undefined;
   readonly text: string;
   readonly choices: readonly Choice[];
   readonly multi: boolean;
@@ -73,8 +79,8 @@ export interface AskCard extends QuestionCard {
   readonly outcome?: { readonly before: string; readonly after: string; readonly href?: string } | undefined;
 }
 
-export function cardOf(q: Pick<Question, 'id' | 'text'> & Partial<Pick<Question, 'header' | 'choices' | 'multi' | 'options'>>): QuestionCard {
-  return { id: q.id, header: q.header ?? 'Question', text: q.text, choices: q.choices ?? (q.options ?? []).map((label) => ({ label, line: '' })), multi: q.multi === true };
+export function cardOf(q: Pick<Question, 'id' | 'text'> & Partial<Pick<Question, 'header' | 'why' | 'choices' | 'multi' | 'options'>>): QuestionCard {
+  return { id: q.id, header: q.header ?? 'Question', ...(q.why ? { why: q.why } : {}), text: q.text, choices: q.choices ?? (q.options ?? []).map((label) => ({ label, line: '' })), multi: q.multi === true };
 }
 
 /** Two or more lines of the question that read as a list: choices named in its words. */
@@ -83,18 +89,34 @@ export function namesChoices(q: string): boolean {
   return q.split('\n').filter((l) => LISTED.test(l)).length >= 2;
 }
 
-/** The ask's shape, checked: a choice needs its label and its line; a question that lists choices in its words sends them. */
-export function shapeOf(q: string, s: AskShape | undefined): { header?: string; choices?: readonly Choice[]; multi?: true } {
-  const header = s?.header?.trim() || undefined;
-  if (header && (header.length > HEADER_MAX || header.includes('\n'))) throw badRequest(header.length > HEADER_MAX ? tooLong('header', header.length, ASK_SHAPE) : ASK_SHAPE);
+/** One line of 1 to LINE_MAX characters, or the refusal that names the field. */
+function oneLine(what: string, v: string | undefined, rule: string): string {
+  const t = v?.trim() ?? '';
+  if (!t || t.includes('\n')) throw badRequest(`${rule}. ${ASK_SHAPE}`);
+  if (t.length > LINE_MAX) throw badRequest(tooLong(what, t.length, ASK_SHAPE));
+  return t;
+}
+
+/**
+ * The ask's shape, checked (VAN-3142, VAN-3147): a header, a why-now line,
+ * and choices with a pick and its reason, or words on purpose. A question
+ * that lists choices in its words sends them.
+ */
+export function shapeOf(q: string, s: AskShape | undefined): QuestionShape {
+  const header = s?.header?.trim();
+  if (!header) throw badRequest(`a question has a header: the ask in a few words, such as "Retire the copy?". ${ASK_SHAPE}`);
+  if (header.length > HEADER_MAX || header.includes('\n')) throw badRequest(header.length > HEADER_MAX ? tooLong('header', header.length, ASK_SHAPE) : ASK_SHAPE);
+  const why = oneLine('why', s?.why, 'a question says why it is asked now, in one line (why): what the answer unblocks');
   const given = s?.choices ?? [];
   if (!given.length) {
-    if (namesChoices(q)) throw badRequest(`the question lists choices in its words but sends none; send each as a choice with a label and a line, or ask without a list. ${ASK_SHAPE}`);
+    if (namesChoices(q)) throw badRequest(`the question lists choices in its words but sends none; send each as a choice with a label and a line. ${ASK_SHAPE}`);
     if (s?.multi) throw badRequest(`multi goes with choices. ${ASK_SHAPE}`);
-    return header ? { header } : {};
+    if (!s?.words) throw badRequest(`a question sends its choices, with your pick and why, or says words: true when the answer is a fact only the person holds. ${ASK_SHAPE}`);
+    return { header, why, words: true };
   }
+  if (s?.words) throw badRequest(`words: true goes with no choices; a question with choices takes words anyway. ${ASK_SHAPE}`);
   if (given.length < 2 || given.length > OPTIONS_MAX) throw badRequest(`a question offers 2 to ${OPTIONS_MAX} choices, or none. ${ASK_SHAPE}`);
-  const choices = given.map((c): Choice => ({ label: c.label.trim(), line: c.line.trim(), ...(c.pick ? { pick: true as const } : {}) }));
+  const choices = given.map((c): Choice => ({ label: c.label.trim(), line: c.line.trim(), ...(c.pick ? { pick: true as const, because: oneLine('because', c.because, `your pick says why you pick it, in one line (because), on ${c.label.trim()}`) } : {}) }));
   const long = choices.find((c) => c.label.length > OPTION_MAX);
   if (long) throw badRequest(tooLong('choice', long.label.length, ASK_SHAPE));
   const longLine = choices.find((c) => c.line.length > LINE_MAX);
@@ -102,8 +124,11 @@ export function shapeOf(q: string, s: AskShape | undefined): { header?: string; 
   if (choices.some((c) => !c.label || c.label.includes('\n'))) throw badRequest(ASK_SHAPE);
   if (choices.some((c) => !c.line || c.line.includes('\n'))) throw badRequest(`every choice needs a line that says what it does and costs. ${ASK_SHAPE}`);
   if (new Set(choices.map((c) => c.label)).size !== choices.length) throw badRequest('the choices a question offers differ from each other');
-  if (!s?.multi && choices.filter((c) => c.pick).length > 1) throw badRequest(`a question with one answer marks at most one pick; send multi: true to let the person pick several. ${ASK_SHAPE}`);
-  return { ...(header ? { header } : {}), choices, ...(s?.multi ? { multi: true as const } : {}) };
+  if (given.some((c) => !c.pick && c.because)) throw badRequest(`because goes on your pick only. ${ASK_SHAPE}`);
+  const picks = choices.filter((c) => c.pick).length;
+  if (!picks) throw badRequest(`a question marks the choice you would pick (pick: true) and says why (because); the person opens it cold. ${ASK_SHAPE}`);
+  if (!s?.multi && picks > 1) throw badRequest(`a question with one answer marks one pick; send multi: true to let the person pick several. ${ASK_SHAPE}`);
+  return { header, why, choices, ...(s?.multi ? { multi: true as const } : {}) };
 }
 
 /** A Markdown link with its name, which a question may carry; any other web address in it is bare. */
@@ -146,16 +171,20 @@ export function questionOf(s: Pick<ItemState, 'questions'>): QuestionCard | unde
   return q ? cardOf(q) : undefined;
 }
 
+const isLabels = (s: QuestionShape | readonly string[]): s is readonly string[] => Array.isArray(s);
+
 /** The `asked` event a question makes, from the principal that asks: a question of the chat's shape, or the hub's own with bare labels. */
-function askedEvent(p: Pick<Principal, 'userId' | 'agent' | 'run'> | null, text: string, to: readonly Owner[], shape: ReturnType<typeof shapeOf> | readonly string[] | undefined): Extract<EventData, { type: 'asked' }> {
-  const asked = shape === undefined ? {} : Array.isArray(shape) ? { options: shape as readonly string[] } : (shape as ReturnType<typeof shapeOf>);
+function askedEvent(p: Pick<Principal, 'userId' | 'agent' | 'run'> | null, text: string, to: readonly Owner[], shape: QuestionShape | readonly string[] | undefined): Extract<EventData, { type: 'asked' }> {
+  const asked = shape === undefined ? {} : isLabels(shape) ? { options: shape } : shape;
   return { type: 'asked', id: randomId(), text, ...asked, to, by: p?.userId ?? null, ...(p?.agent ? { agent: p.agent.id } : {}), ...(p?.run ? { run: p.run } : {}) };
 }
 
 /**
  * Asks a person on the item (VAN-3137): any kind, in any state, in the
- * chat's question shape (VAN-3142). It moves nothing. The item reads as
- * waiting on the person it asks until they answer.
+ * chat's question shape (VAN-3142, VAN-3147). It moves nothing. The item
+ * reads as waiting on the person it asks until they answer. With reword,
+ * the side that asked puts an open question in new words and shape; whom
+ * it asks, who asked, and the run that waits on it stay.
  */
 export async function ask(ctx: AppContext, p: Principal, ref: string, question: string, key: string | undefined, shape?: AskShape): Promise<WriteAnswer> {
   requirePerson(p, 'asking on an item');
@@ -175,6 +204,14 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
   if (f.item.class === 'done') throw new HttpError(409, `${f.item.key} is done; ask on the work that goes on, or reopen it first`);
   return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
     const s = before!;
+    if (shape?.reword !== undefined) {
+      const reword = shape.reword;
+      const old = reword === true ? [...s.questions].reverse().find((x) => askingSide(x, s, p)) : s.questions.find((x) => x.id === reword);
+      if (!old) throw new HttpError(409, reword === true ? `${s.key} has no open question your side asked` : `${s.key} has no open question ${reword}`);
+      if (!askingSide(old, s, p)) throw forbidden(`${s.key}'s question was asked by someone else; only the side that asked rewords it, or the item's owner one the hub asked`);
+      const data: EventData = { type: 'reworded', asked: old.id, text: q, ...asked };
+      return { events: [{ id: s.id, data }], line: `${s.key} reworded its question; it still asks the same people and waits on their answer`, key: s.key, named: (x) => namedBy(def, x, members) };
+    }
     const to = askedOf(def, s, p.userId);
     const data = askedEvent(p, q, to, asked);
     return { events: [{ id: s.id, data }], line: `${s.key} asks a person${asked.choices ? `: ${asked.choices.map((c) => c.label).join(', ')}` : ''}; it stays in ${s.state} and waits on their answer`, key: s.key, named: (x) => namedBy(def, x, members) };
@@ -182,12 +219,12 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
 }
 
 /** The hub asks on an item in its own write, as no person (a catalog run that failed, VANR-380; a waiting state retired, VAN-3137). Answers the state after, or the state before when it asks nobody. */
-export async function hubAsks(tx: Db, orgId: string, before: ItemState, def: KindDef, text: string, named: (s: ItemState) => ReturnType<typeof namedBy>, options?: readonly string[], asker?: Pick<Principal, 'userId' | 'agent' | 'run'> | null): Promise<ItemState> {
+export async function hubAsks(tx: Db, orgId: string, before: ItemState, def: KindDef, text: string, named: (s: ItemState) => ReturnType<typeof namedBy>, options?: readonly string[] | QuestionShape, asker?: Pick<Principal, 'userId' | 'agent' | 'run'> | null): Promise<ItemState> {
   return hubAsksOf(tx, orgId, before, askedOf(def, before, asker?.userId), text, named, options, asker);
 }
 
 /** The hub asks the people named on the item, in its own write; the state before when it names nobody. */
-export async function hubAsksOf(tx: Db, orgId: string, before: ItemState, to: readonly Owner[], text: string, named: (s: ItemState) => ReturnType<typeof namedBy>, options?: readonly string[], asker?: Pick<Principal, 'userId' | 'agent' | 'run'> | null): Promise<ItemState> {
+export async function hubAsksOf(tx: Db, orgId: string, before: ItemState, to: readonly Owner[], text: string, named: (s: ItemState) => ReturnType<typeof namedBy>, options?: readonly string[] | QuestionShape, asker?: Pick<Principal, 'userId' | 'agent' | 'run'> | null): Promise<ItemState> {
   if (!to.length) return before;
   return append(tx, { orgId, itemId: before.id, before, data: askedEvent(asker ?? null, text.slice(0, QUESTION_MAX), to, options), actor: HUB, key: undefined, answer: `${before.key}: asked its person`, named });
 }

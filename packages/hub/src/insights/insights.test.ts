@@ -138,7 +138,7 @@ describe('insights', () => {
     await put(t.ctx, bob.principal, { kind: 'SW', title: 'Bob asks ada', owner: 'ada@example.com' }, 'p1');
     await hold(t.ctx, bob.principal, 'ADA-1', 'me', 'h1');
     await move(t.ctx, bob.principal, 'ADA-1', { to: 'doing' }, 'm1');
-    await ask(t.ctx, bob.principal, 'ADA-1', 'Which cache?', 'q1');
+    await ask(t.ctx, bob.principal, 'ADA-1', 'Which cache?', 'q1', { header: 'A question', why: 'The work waits on it.', words: true });
     // More cards than the wait scan reads, all changed after the question.
     const many = Array.from({ length: 230 }, (_, i) => ({ ...finding({ n: i }), subject: `ADA-${i + 2}`, title: `ADA-${i + 2} looks stuck` }));
     expect((await runDetectors(t.ctx, a.orgId, 'event', [fixed(() => many)])).raised).toHaveLength(230);

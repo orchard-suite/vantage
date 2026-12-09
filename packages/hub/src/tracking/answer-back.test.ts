@@ -39,7 +39,7 @@ describe('an answer goes back to whoever asked', () => {
     const w = await world();
     const first = w.run('run-1');
     await claim(w.t.ctx, first, 'ADA-1', 60, 'c1');
-    await ask(w.t.ctx, first, 'ADA-1', 'Should the cache live a week?', 'a1');
+    await ask(w.t.ctx, first, 'ADA-1', 'Should the cache live a week?', 'a1', { header: 'A question', why: 'The work waits on it.', words: true });
     await release(w.t.ctx, first, 'ADA-1', undefined, 'r1');
     // Before the answer, the card says where it goes: the session that asked.
     const said = await outcomeOf(w.t.ctx, await findItem(w.t.ctx, w.ada.principal, 'ADA-1'), { type: 'answered' }, 'answer');
@@ -78,7 +78,7 @@ describe('an answer goes back to whoever asked', () => {
 
   test('a person asked: the answer tells them, and no agent is offered the item', async () => {
     const w = await world();
-    await ask(w.t.ctx, w.ada.principal, 'ADA-1', 'Is a week long enough?', 'a1');
+    await ask(w.t.ctx, w.ada.principal, 'ADA-1', 'Is a week long enough?', 'a1', { header: 'A question', why: 'The work waits on it.', words: true });
     await answerQuestion(w.t.ctx, w.ada.principal, 'ADA-1', { text: 'Yes.' }, 'ans1');
     expect((await w.item()).answer).toBeNull();
     expect(await w.offered(w.run('run-1'))).toEqual([]);
