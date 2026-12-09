@@ -7,7 +7,7 @@
  * does not draw sends the reader to that system's page.
  */
 import type { Approval, ApprovalAction, ApprovalInput } from '../catalog/ask.ts';
-import { reasonHtml } from './approval-why.ts';
+import { whyOf } from './approval-why.ts';
 import { clockOf } from '../day.ts';
 import type { Prose } from './desk-stage-model.ts';
 
@@ -59,9 +59,11 @@ function act(a: Approval, x: ApprovalAction, i: number): ApprovalAct | undefined
 export function approvalModel(a: Approval | undefined): ApprovalModel {
   if (!a) return { found: false };
   const at = new Date(a.requestedAt);
+  const why = whyOf('ap-why', a);
   const facts: [string, string][] = [
     ...(a.kind ? [['Kind', a.kind] as [string, string]] : []),
     ...(a.requester ? [['Asked by', a.requester] as [string, string]] : []),
+    ...why.facts,
     ...(a.needed ? [['Approvals', `${a.approvedBy.length} of ${a.needed}${a.approvedBy.length ? `: ${a.approvedBy.join(', ')}` : ''}`] as [string, string]] : []),
     ...(a.round && a.round > 1 ? [['Round', String(a.round)] as [string, string]] : []),
     ...(a.frees?.length ? [['Frees', a.frees.map((f) => `${f.key} (${f.title})`).join(', ')] as [string, string]] : []),
@@ -75,7 +77,7 @@ export function approvalModel(a: Approval | undefined): ApprovalModel {
     facts,
     ...(Number.isNaN(at.getTime()) ? {} : { asked: { at: at.toISOString(), text: clockOf(at) } }),
     acts: a.actions.map((x, i) => act(a, x, i)).filter((x): x is ApprovalAct => x !== undefined),
-    // The reason is Markdown, as a record's body is, so a plan the system fences as code shows in a box of its own.
-    reason: a.reason ? { html: reasonHtml('ap-why', a.reason) } : null,
+    // Each input is a fact above; the plan thing by thing and each long value, or the Markdown reason, show here.
+    reason: why.html ? { html: why.html } : null,
   };
 }
