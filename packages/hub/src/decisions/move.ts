@@ -186,30 +186,36 @@ function rewriteText(text: string, moves: readonly Move[], renames: readonly Ren
 
 /** Rewrites one document's head for every move and rename of a plan, as one version; answers why not when it cannot. */
 export async function rewriteSource(ctx: AppContext, p: Principal, documentId: string, moves: readonly Move[], renames: readonly Rename[], message: string): Promise<string | undefined> {
+  const r = await rewriteDocument(ctx, p, documentId, (t) => rewriteText(t, moves, renames), message);
+  return typeof r === 'string' ? r : undefined;
+}
+
+/** Rewrites one document's head, its YAML, imports, and pages, through `rewrite`, as one version: true when it saved one, false when nothing changed, or why it could not. */
+export async function rewriteDocument(ctx: AppContext, p: Principal, documentId: string, rewrite: (text: string) => string, message: string): Promise<string | boolean> {
   for (let attempt = 0; attempt < 2; attempt++) {
     const doc = await documentById(ctx.db, documentId);
     const head = doc ? await headVersion(ctx.db, doc) : undefined;
     if (!doc || !head) return 'the document has no version';
-    const yaml = rewriteText(head.yaml, moves, renames);
-    const imports = Object.fromEntries(Object.entries(head.imports).map(([k, v]) => [k, rewriteText(v, moves, renames)]));
+    const yaml = rewrite(head.yaml);
+    const imports = Object.fromEntries(Object.entries(head.imports).map(([k, v]) => [k, rewrite(v)]));
     const files: Record<string, Uint8Array> = {};
     for (const [path, bytes] of Object.entries(await pageBytes(ctx, p.orgId, head.attachments))) {
       const text = new TextDecoder().decode(bytes);
-      const next = rewriteText(text, moves, renames);
+      const next = rewrite(text);
       if (next !== text) files[path] = new TextEncoder().encode(next);
     }
-    if (yaml === head.yaml && JSON.stringify(imports) === JSON.stringify(head.imports) && !Object.keys(files).length) return undefined;
+    if (yaml === head.yaml && JSON.stringify(imports) === JSON.stringify(head.imports) && !Object.keys(files).length) return false;
     let r: SaveResult;
     try {
       r = await saveDocument(ctx, { orgId: p.orgId, workspaceId: doc.workspace_id, documentId: doc.id, yaml, imports, files: incomingFiles(ctx, p.orgId, files), message, expectedVersionId: head.id, authorUserId: p.userId, writer: p, who: whoOf(p), surface: p.surface });
     } catch (err) {
-      // A document that already had errors cannot save until someone fixes it; its old citation still resolves meanwhile.
-      if (err instanceof HttpError && err.status === 422) return 'the document has errors, so it cannot save until they are fixed; the old citation still resolves';
+      // A document that already had errors cannot save until someone fixes it.
+      if (err instanceof HttpError && err.status === 422) return 'the document has errors, so it cannot save until they are fixed';
       throw err;
     }
-    if (r.status !== 'conflict') return undefined;
+    if (r.status !== 'conflict') return true;
   }
-  return 'someone saved it while the move ran; the old citation still resolves';
+  return 'someone saved it while the rewrite ran';
 }
 
 export async function moveDecision(ctx: AppContext, p: Principal, ref: string, input: MoveInput): Promise<MoveReport> {
