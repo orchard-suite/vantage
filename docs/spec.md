@@ -1941,6 +1941,20 @@ export interface IndexTarget {
   file `AI_KEY_FILE` names, read on each turn so a rotated key is
   followed. Every turn's tokens and cost count toward the person's
   limits.
+- Sprout's pane inside Word and PowerPoint (VAN-5030 points 3 and 4,
+  VAN-5028 point 6) is an Office add-in the hub serves: its manifest at
+  `/office/manifest.xml`, made for that hub and with an id of its own,
+  and its page at `/office/pane`, which mounts the dock the hub's pages
+  use, without close or full screen. The pane never sees the browser's
+  session, so it signs the person in through a dialog of the Office app's
+  own: the dialog's last page, `/office/signed-in`, passes the hub's
+  sign-in and hands the pane a session of the person's, only to a page on
+  the hub's origin. The pane keeps it, and carries it on every call in
+  `Authorization: Session`, which the hub reads as the person's browser
+  session, CSRF token and all; a session that does not open signs in no
+  one. Every call the app makes goes through one door (`lib/door.ts`),
+  which reads the hub's streams with fetch where EventSource cannot send
+  the header.
 - Sprout's outside tools (ORC-0063, ORC-0067, ORC-0068). A live template
   in the catalog (`runs: live`) names tools the runtime serves at its
   gate, and its `covers` says whose. A personal one (a person's mail,

@@ -1,6 +1,7 @@
 /** What the chat asks of the hub about a conversation: list them, find them, start one, send on it with its files, read them back, fork it, save a secret it asked for, change its title or its place in the list, delete it. */
 import { attachmentPath, forkPath, SPROUT_API, SPROUT_SEARCH_API, type ConversationChange, type ConversationMatch, type ConversationSummary, type Send, type SproutAttachment } from '../../../../hub/src/sprout/contract.ts';
 import { get, send, sendForm } from '../../lib/api.ts';
+import { hubFetch } from '../../lib/door.ts';
 
 const at = (id: string): string => `${SPROUT_API}/${encodeURIComponent(id)}`;
 
@@ -17,7 +18,7 @@ export const forkConversation = (id: string, turn: string, side = false): Promis
 
 /** A file a message sent, read back from the hub as the file it was. */
 export async function readAttachment(id: string, attachment: SproutAttachment): Promise<File> {
-  const answer = await fetch(attachmentPath(id, attachment.id));
+  const answer = await hubFetch(attachmentPath(id, attachment.id));
   if (!answer.ok) throw new Error(`${attachment.name} could not be read back (${answer.status}).`);
   return new File([await answer.blob()], attachment.name, { type: attachment.mimeType });
 }

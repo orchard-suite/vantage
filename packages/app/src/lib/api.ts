@@ -5,6 +5,7 @@
  */
 import type { PageModel } from '../../../hub/src/web/app-page.ts';
 import { PAGE_HEADER } from '../../../hub/src/web/app-paths.ts';
+import { hubFetch } from './door.ts';
 
 
 let csrf: string | undefined;
@@ -40,7 +41,7 @@ function refusal(status: number, body: { error?: string; details?: { say?: strin
 export async function send<T = Record<string, unknown>>(method: string, url: string, body?: unknown, extra: Readonly<Record<string, string>> = {}): Promise<T> {
   const headers: Record<string, string> = { 'content-type': 'application/json', accept: 'application/json', ...extra };
   if (csrf) headers['x-csrf-token'] = csrf;
-  const r = await fetch(url, { method, headers, credentials: 'same-origin', ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  const r = await hubFetch(url, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   const j = (await r.json().catch(() => ({}))) as T & { error?: string; details?: { say?: string } };
   if (!r.ok) throw refusal(r.status, j);
   return j;
@@ -50,7 +51,7 @@ export async function send<T = Record<string, unknown>>(method: string, url: str
 export async function sendBytes<T>(url: string, bytes: Blob): Promise<T> {
   const headers: Record<string, string> = { 'content-type': 'application/octet-stream', accept: 'application/json' };
   if (csrf) headers['x-csrf-token'] = csrf;
-  const r = await fetch(url, { method: 'POST', headers, credentials: 'same-origin', body: bytes });
+  const r = await hubFetch(url, { method: 'POST', headers, body: bytes });
   const j = (await r.json().catch(() => ({}))) as T & { error?: string; details?: { say?: string } };
   if (!r.ok) throw refusal(r.status, j);
   return j;
@@ -60,7 +61,7 @@ export async function sendBytes<T>(url: string, bytes: Blob): Promise<T> {
 export async function sendForm<T>(url: string, form: FormData, extra: Readonly<Record<string, string>> = {}): Promise<T> {
   const headers: Record<string, string> = { accept: 'application/json', ...extra };
   if (csrf) headers['x-csrf-token'] = csrf;
-  const r = await fetch(url, { method: 'POST', headers, credentials: 'same-origin', body: form });
+  const r = await hubFetch(url, { method: 'POST', headers, body: form });
   const j = (await r.json().catch(() => ({}))) as T & { error?: string; details?: { say?: string } };
   if (!r.ok) throw refusal(r.status, j);
   return j;
@@ -68,7 +69,7 @@ export async function sendForm<T>(url: string, form: FormData, extra: Readonly<R
 
 /** Reads JSON from the hub; a refusal throws. */
 export async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const r = await fetch(url, { headers: { accept: 'application/json' }, credentials: 'same-origin', ...(signal ? { signal } : {}) });
+  const r = await hubFetch(url, { headers: { accept: 'application/json' }, ...(signal ? { signal } : {}) });
   const j = (await r.json().catch(() => ({}))) as T & { error?: string; details?: { say?: string } };
   if (!r.ok) throw refusal(r.status, j);
   return j;
@@ -76,7 +77,7 @@ export async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
 
 /** Reads text from the hub, such as a conversation's transcript; a refusal throws. */
 export async function getText(url: string, signal?: AbortSignal): Promise<string> {
-  const r = await fetch(url, { headers: { accept: 'text/*' }, credentials: 'same-origin', ...(signal ? { signal } : {}) });
+  const r = await hubFetch(url, { headers: { accept: 'text/*' }, ...(signal ? { signal } : {}) });
   if (!r.ok) throw refusal(r.status, (await r.json().catch(() => ({}))) as { error?: string; details?: { say?: string } });
   return r.text();
 }
@@ -89,7 +90,7 @@ export type Fetched =
 
 /** A page's model. A page that sends the reader on is followed, and the address it settled on comes back with it. */
 export async function fetchPage(href: string, signal?: AbortSignal): Promise<Fetched> {
-  const r = await fetch(href, { headers: { [PAGE_HEADER]: '1', accept: 'application/json' }, credentials: 'same-origin', ...(signal ? { signal } : {}) });
+  const r = await hubFetch(href, { headers: { [PAGE_HEADER]: '1', accept: 'application/json' }, ...(signal ? { signal } : {}) });
   const at = new URL(r.url || href, location.origin);
   const settled = at.origin === location.origin ? `${at.pathname}${at.search}` : at.href;
   if (r.ok && r.headers.get(PAGE_HEADER) === '1') return { kind: 'page', href: settled, model: (await r.json()) as PageModel };

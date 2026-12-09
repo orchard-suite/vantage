@@ -11,9 +11,29 @@ export interface Session {
   readonly exp: number;
 }
 
-export async function sealSession(secret: string, userId: string): Promise<string> {
+/**
+ * A pane inside another maker's app (VAN-5030 point 3) never sees the
+ * browser's cookie, so it carries the same sealed session in this header
+ * scheme: `Authorization: Session <sealed>`. A page cannot set a header on
+ * another site's request, so it is as safe from forgery as the cookie with
+ * its CSRF token.
+ */
+export const SESSION_SCHEME = 'Session';
+
+/** A new session for a person: the sealed value and its CSRF token. */
+export async function newSession(secret: string, userId: string): Promise<{ readonly sealed: string; readonly csrf: string }> {
   const s: Session = { userId, csrf: randomId(), exp: Date.now() + SESSION_DAYS * 86_400_000 };
-  return seal(secret, JSON.stringify(s));
+  return { sealed: await seal(secret, JSON.stringify(s)), csrf: s.csrf };
+}
+
+export async function sealSession(secret: string, userId: string): Promise<string> {
+  return (await newSession(secret, userId)).sealed;
+}
+
+/** The session a request carries in its Authorization header, if it names the session scheme. */
+export function carriedSession(header: string | null | undefined): string | undefined {
+  const prefix = `${SESSION_SCHEME.toLowerCase()} `;
+  return header?.toLowerCase().startsWith(prefix) ? header.slice(prefix.length).trim() || undefined : undefined;
 }
 
 export async function openSession(secret: string, cookie: string | undefined): Promise<Session | undefined> {
