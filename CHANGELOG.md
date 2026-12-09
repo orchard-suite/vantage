@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.66.0](https://github.com/orchard-suite/vantage/compare/v5.65.1...v5.66.0) (2026-12-09)
+
+### Features
+
+* **vantage:** a showcase run reads its pieces ([7753442](https://github.com/orchard-suite/vantage/commit/7753442f7bdfa95a10e49aad695c10895c6a1c49))
+
+### Bug Fixes
+
+* **vantage:** a showcase page is no delivery ([58b7c9f](https://github.com/orchard-suite/vantage/commit/58b7c9f9cc77e6bd0abb9eaba555eee2cd2c148c))
+
 ## [5.65.1](https://github.com/orchard-suite/vantage/compare/v5.65.0...v5.65.1) (2026-12-09)
 
 ### Bug Fixes
