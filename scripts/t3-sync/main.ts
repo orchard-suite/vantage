@@ -1,7 +1,8 @@
 /**
- * `bun run t3-sync [--diff] [--mirror <dir>]`: how far Sprout's chat is
- * from T3 Code's, feature by feature (VAN-5026). Fetches upstream, compares
- * the feature list with the files here that claim its features, and writes
+ * `bun run t3-sync [--diff] [--mirror <dir>]`: Sprout's chat read beside
+ * T3 Code's, for fixes and ideas (VAN-5026, VAN-5042 point 20). Fetches
+ * upstream, compares the feature list with the files here that claim its
+ * features, sorts each upstream change three ways, and writes
  * `out/t3-sync/report.md` and `report.json`. `--diff` adds the upstream diff
  * of each changed file since the commit we matched. The head it saw is kept
  * in `out/t3-sync/last.json`, so the next run says what moved since this one.
@@ -14,6 +15,7 @@ import { SCOPE } from './scope.ts';
 import { compare, parsePins, tally, whatMoved, type Comparison, type Moved, type Pin } from './compare.ts';
 import { GitUpstream, refreshMirror } from './git.ts';
 import { renderReport } from './report.ts';
+import { changesOf } from './sort.ts';
 
 const ROOT = join(import.meta.dir, '..', '..');
 const OUT = join(ROOT, 'out', 't3-sync');
@@ -66,4 +68,6 @@ writeFileSync(lastFile, JSON.stringify({ head: up.head, date: up.headDate }) + '
 const care = comparison.unclaimed.length + comparison.empty.length + comparison.strays.length;
 const news = moved ? `, ${moved.commits.length} upstream commits since the last run` : '';
 const list = care ? `, ${care} problems in the feature list` : '';
-console.log(`t3-sync: parity ${Math.round(t.parity * 100)}%: ${t.have} features here, ${t.started} started, ${t.missing} missing, ${t.skipped} skipped, ${t.toJudge} to judge${news}${list}. Report: ${relative(process.cwd(), report)}`);
+const waiting = changesOf(comparison).filter((x) => !x.judged);
+const count = (sort: string) => waiting.filter((x) => x.sort === sort).length;
+console.log(`t3-sync: ${t.have} features here, ${t.missing} not built, ${t.skipped} skipped. ${waiting.length} upstream changes to judge: ${count('fix')} fixes, ${count('every-user')} for every user, ${count('not-ours')} not ours${news}${list}. Report: ${relative(process.cwd(), report)}`);

@@ -1,5 +1,6 @@
 /**
- * How far Sprout's chat is from T3 Code's, feature by feature (VAN-5026).
+ * Sprout's chat beside T3 Code's, feature by feature (VAN-5026, VAN-5042
+ * point 20): which features it has, and what upstream changed in them since.
  * Pure: every fact about the upstream repository comes through `Upstream`,
  * so the comparison is tested without git.
  *
@@ -70,6 +71,8 @@ export interface FeatureStatus {
   readonly state: FeatureState;
   /** Why it is skipped. */
   readonly reason?: string;
+  /** Why it is kept, when only people who write code use it. */
+  readonly coders?: string;
   /** The upstream files at the head that are its evidence. */
   readonly files: readonly string[];
   /** The pins that claim it or port one of its files. */
@@ -200,7 +203,7 @@ export function compareRegistry(registry: Registry, upstreamText: string, ported
 }
 
 function featureStatus(up: Upstream, feature: Feature, files: readonly string[], claims: readonly Pin[], ported: ReadonlyMap<string, readonly Pin[]>, match: (path: string) => boolean, inChat: (path: string) => boolean): FeatureStatus {
-  const base = { id: feature.id, area: feature.area, name: feature.name, files };
+  const base = { id: feature.id, area: feature.area, name: feature.name, files, ...(feature.coders ? { coders: feature.coders } : {}) };
   const portedHere = [...ported].filter(([path]) => match(path));
   const ours = [...claims, ...portedHere.flatMap(([, pins]) => pins)];
   if (feature.skip) return { ...base, state: 'skipped', reason: feature.skip, ours, changes: [] };
@@ -263,17 +266,17 @@ export interface Tally {
   readonly started: number;
   readonly missing: number;
   readonly skipped: number;
+  /** Features kept only for people who write code. */
+  readonly coders: number;
   /** Features we have that upstream changed since we matched them. */
   readonly toJudge: number;
-  /** Features we have over every feature the chat owes: have, started, and missing. */
-  readonly parity: number;
 }
 
 export function tally(features: readonly FeatureStatus[]): Tally {
   const n = (s: FeatureState) => features.filter((f) => f.state === s).length;
   const [have, started, missing, skipped] = [n('have'), n('started'), n('missing'), n('skipped')];
-  const owed = have + started + missing;
-  return { have, started, missing, skipped, toJudge: features.filter((f) => f.state === 'have' && f.changes.length).length, parity: owed ? have / owed : 0 };
+  const coders = features.filter((f) => f.state !== 'skipped' && f.coders).length;
+  return { have, started, missing, skipped, coders, toJudge: features.filter((f) => f.state === 'have' && f.changes.length).length };
 }
 
 export interface Moved {
