@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.64.1](https://github.com/orchard-suite/vantage/compare/v5.64.0...v5.64.1) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** a card names its newest release ([6837ea5](https://github.com/orchard-suite/vantage/commit/6837ea59ab14865d67756eaf46448f7c843b7ab4))
+
 ## [5.64.0](https://github.com/orchard-suite/vantage/compare/v5.63.2...v5.64.0) (2026-12-09)
 
 ### Features
