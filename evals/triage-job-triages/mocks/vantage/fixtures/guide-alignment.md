@@ -39,8 +39,10 @@ the standard for its scope, and its roadmap. Answer six things:
    Say the problem that fix answers, and who else has it.
 4. **Is that problem this program's to solve?** Name the line that says
    so, or the line that says it is not.
-5. **Where does it sit on the roadmap?** The item it widens, or the gap
-   it shows.
+5. **Where does it sit on the roadmap?** Search the program's work for
+   the problem, never for the fix the ask names (`vantage_find` in its
+   work and roadmap kinds). Name the item that already serves it, or
+   the item it widens. Call it a gap only when that search finds none.
 6. **One line of direction,** if you have one. Never a design: the fix
    is Shaping's work, and accepting a request approves no fix.
 

@@ -33,7 +33,9 @@ Read only what the thing touches, a part at a time:
 - The records that govern it: `vantage_find` its key words in the
   program's registry; read each hit's `#decision`.
 - The standard for its scope, when the item's card names one.
-- The roadmap: `program/<scope>`, then the item it would widen.
+- The roadmap: `program/<scope>`, then `vantage_find` the problem's
+  words, not the fix the ask names, in the program's work. Name the
+  item that already serves it, or call it a gap only when none does.
 
 ## 3. Weigh it
 
