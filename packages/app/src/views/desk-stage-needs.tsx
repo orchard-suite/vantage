@@ -7,6 +7,51 @@
 import type { Act, NeedValues } from '../../../hub/src/web/desk-stage-model.ts';
 import { missingOf } from '../../../hub/src/web/desk-stage-model.ts';
 import type { NeedInput } from '../../../hub/src/desk/needs.ts';
+import { useEffect, useId, useState } from 'react';
+import { get } from '../lib/api.ts';
+
+/** How many items the picker offers for what was typed. */
+const PICK = 8;
+
+/**
+ * An item, found by its title: the reader types words, the list offers open
+ * items whose title or body says them, each by its title with its key, and
+ * the value sent is the key. A key typed whole is kept as it is.
+ */
+export function ItemPicker({ value, set, label, near }: { readonly value: string; readonly set: (v: string) => void; readonly label: string; readonly near?: { readonly key: string; readonly title: string } }) {
+  const id = useId();
+  const [text, setText] = useState(value);
+  const [found, setFound] = useState<readonly { readonly key: string; readonly title: string }[]>(near ? [near] : []);
+  useEffect(() => {
+    const q = text.trim();
+    if (q.length < 3) return;
+    const stop = new AbortController();
+    const t = setTimeout(() => {
+      get<{ readonly rows: readonly { readonly key: string; readonly title: string }[] }>(`/api/v1/items?q=${encodeURIComponent(q)}&open=true&fields=key,title&limit=${PICK}`, stop.signal)
+        .then((r) => setFound(r.rows))
+        .catch(() => undefined);
+    }, 200);
+    return () => {
+      clearTimeout(t);
+      stop.abort();
+    };
+  }, [text]);
+  const pick = (v: string): void => {
+    setText(v);
+    const hit = found.find((f) => f.key === v || `${f.title} (${f.key})` === v);
+    set(hit ? hit.key : /^[A-Za-z][A-Za-z0-9]*-\d+$/.test(v.trim()) ? v.trim().toUpperCase() : '');
+  };
+  return (
+    <>
+      <input className="field" type="search" list={id} value={text} onChange={(e) => pick(e.target.value)} aria-label={label} placeholder="Type words from its title" autoComplete="off" />
+      <datalist id={id}>
+        {found.map((f) => (
+          <option key={f.key} value={`${f.title} (${f.key})`} />
+        ))}
+      </datalist>
+    </>
+  );
+}
 
 /** Every input the acts need, once each, in the order the acts name them. */
 function inputsOf(acts: readonly Act[]): NeedInput[] {
@@ -28,8 +73,9 @@ function Field({ i, value, set }: { readonly i: NeedInput; readonly value: strin
         ))}
       </select>
     );
+  if (i.kind === 'link') return <ItemPicker value={value} set={set} label={i.title} />;
   const type = i.kind === 'label' && i.type === 'date' ? 'date' : i.kind === 'label' && (i.type === 'number' || i.type === 'money') ? 'number' : 'text';
-  return <input className="field" type={type} value={value} onChange={(e) => set(e.target.value)} aria-label={i.title} placeholder={i.kind === 'link' ? 'A key, such as SW-12' : ''} />;
+  return <input className="field" type={type} value={value} onChange={(e) => set(e.target.value)} aria-label={i.title} />;
 }
 
 /** The values an agent proposed for the acts' needs (VANR-391), filled in for the reader to change or send. */
@@ -51,7 +97,6 @@ export function SuggestionLines({ acts }: { readonly acts: readonly Act[] }) {
   return (
     <p className="sg-sug">
       {filled ? `${g.by} filled these in. Change any of them, or send it as it is.` : `${g.by} picks ${a.label}.${g.note ? ' Its reasons are in the note.' : ''}`}
-      {g.duplicate ? ` It looks like a repeat of ${g.duplicate}.` : ''}
       {g.unsure ? ` It could not tell: ${g.unsure}` : ''}
     </p>
   );
@@ -89,7 +134,7 @@ export function NeedLines({ acts, vals, open, wordsSaid }: { readonly acts: read
   const lines = acts.flatMap((a) => {
     const m = missingOf(a, vals);
     if (m.elsewhere.length) return [`${a.label} needs ${m.elsewhere.join(', and ')}. ${open} to add it.`];
-    if (m.inputs.length) return [`${a.label} needs ${m.inputs.join(', ')} set above.`];
+    if (m.inputs.length) return [`${a.label} needs ${m.inputs.join(', and ')} first.`];
     if (a.needsNote && !wordsSaid) return [`${a.label} needs a note first.`];
     return [];
   });

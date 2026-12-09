@@ -225,6 +225,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       keys,
       body,
       moves,
+      lifecycle: { states: f.kind.definition.states.map((s) => ({ id: s.id, text: s.text ?? s.id, class: s.class })), at: f.item.state },
       timeline: tl.entries,
       older: tl.older,
       files,

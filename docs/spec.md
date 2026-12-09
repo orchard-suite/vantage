@@ -1096,9 +1096,23 @@ export interface IndexTarget {
   follows. Send back is only a move to an earlier state. Ask opens
   a Sprout conversation on the card's item, seeded with what the card
   shows; it moves nothing and wakes nothing. A note box on an item's page
-  says the same before a note is sent. On a phone it is one review card
-  at a time: the ask, who is on the other end, and the acts first, its
-  last note and its item folded, then what comes next. A
+  says the same before a note is sent. On every screen the Desk is one
+  card at a time, with the lanes as chips over it and the next three rows
+  under it: the card leads with a question in plain words (Do we take
+  this on? Approve it? Is it done?), then who asks, the item's own words,
+  and a strip of verdicts, each with its key and the line it leads to (to
+  Ready, back to its writer, never raised again); a verdict that needs
+  values or a note opens them before it sends. Every row folds under All.
+  A new item that is not started names the open item of its kind it may
+  repeat: an agent's `suggested` repeat first, else the open item of the
+  same kind whose title shares most of its words, with no link between
+  them either way. Compare draws the two side by side, the one filed
+  first marked and on the left, and only the words one side says marked;
+  its three acts keep the first and fold the other in, keep the other
+  instead (`POST /items/:item/merge`, which carries the folded item's
+  notes and links and closes it as a duplicate), or link them as related,
+  so the pair is never offered again (VANR-391). A link a card asks for
+  is picked by searching titles, never by typing a key. A
   workspace opens on its Room (`/w/<slug>`): its goals for the year
   (next year's while this year holds none), together by weight and the
   heaviest as cards, each with its progress (VAN-3085); its work by class
@@ -1122,10 +1136,16 @@ export interface IndexTarget {
   read as case files: a record leads with its decision sentence, with a
   side column for what it changes in the standard, its relations as key
   chips, and who rules it, and Accept or Decline with a note in a bar at
-  its foot when it waits on the reader; an item has its ring, key, title,
-  and a state button that moves it, one timeline of people, agents, and
-  proof with each field change old to new, and its properties folded into
-  groups beside it.
+  its foot when it waits on the reader; an item is one column: its
+  title, a track of its kind's states that lead to done with the ones it
+  passed filled and the one it stands in ringed (an item parked aside of
+  them shows its state instead), a band that says whose move it is with
+  every move open to the reader as a button (the first move on the
+  primary one, a move back or aside quiet), its facts on one line (owner,
+  size, horizon, when it is likely and surely done, its days), then the
+  work and its Done when, which the body no longer repeats. Its activity
+  (one timeline of people, agents, and proof with each field change old
+  to new), its links, and its properties in groups are folds at its foot.
 - Favorites (VAN-5012) are the panel's Starred, above the spaces: a person's own, starred in
   the panel and ordered by dragging or Alt with an arrow, and the
   workspaces the organization pins for everyone, each at its position (0
@@ -3698,12 +3718,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   who writes the workspace selects many rows to move, assign, delegate,
   or label: one call per row, each its own event through the same gate.
 - **One list engine** (VAN-5017). Every view of the Work tab is one
-  engine drawing the same rows: List, Board, Backlog, Table, and Tree on
+  engine drawing the same rows: Focus, List, Board, Backlog, Table, and Tree on
   the server, and a roadmap kind's Roadmap from the roadmap surface. A
-  roadmap kind opens on its Roadmap and keeps only List and Table beside
-  it (VAN-3125). A work kind opens on its board, whose columns are its
+  roadmap kind keeps only its Roadmap, List, and Table beside Focus
+  (VAN-3125). Every Work tab, a kind's and all of a space's work,
+  opens on Focus: what waits on the reader (their Desk's rows in that
+  space, each with what it asks), what moves now, and what is up and not
+  started, a few rows each with its count and a link to all of it, then a
+  shelf of counts for the rest (each later horizon, no horizon, done, set
+  aside), each a link to its list. A board's columns are its
   lifecycle for everyone (VAN-3101), its done columns only this
-  week's (VAN-3060); all of a space's work opens on its tree. A board
+  week's (VAN-3060). A board
   carries shared named views that everyone picks from: each sets a query,
   swimlanes, card fields, order, and density, and may fold states into
   named columns that hold every state once; a person keeps only the view

@@ -17,7 +17,7 @@ import { partDaysText, spanText } from '../tracking/dates.ts';
 import { rollupText } from '../tracking/milestone.ts';
 import { dueText } from '../tracking/due.ts';
 import { moneyLine } from '../money/outcome.ts';
-import { evidenceText, pictureSrc, type TickEvidence } from '../tracking/criteria.ts';
+import { evidenceText, pictureSrc, withoutDoneWhen, type TickEvidence } from '../tracking/criteria.ts';
 
 /** A tick's picture, to draw beside its line. */
 const pictureOf = (key: string, e: TickEvidence): { picture?: { src: string; name: string } } => {
@@ -56,6 +56,14 @@ export interface MoveModel {
   readonly label: string;
   readonly button: string;
   readonly note: 'none' | 'optional' | 'required';
+  /** Where it leads: on along the track, back along it, or aside out of it (declined, a repeat, parked). */
+  readonly way: 'on' | 'back' | 'aside';
+}
+
+/** One state of the track across the page's head: passed, the one it stands in, or still ahead. */
+export interface TrackStep {
+  readonly text: string;
+  readonly at: 'past' | 'now' | 'next';
 }
 
 /** What one property says. */
@@ -108,7 +116,11 @@ export interface ItemModel {
   readonly source?: { readonly said: string; readonly ticket: string; readonly url: string };
   readonly partOf?: { readonly above: readonly KeyRef[]; readonly parent: KeyRef };
   readonly state: { readonly text: string; readonly moves: readonly MoveModel[] };
+  /** Its kind's states that lead to done, in order; absent when it stands aside of them (parked) or its kind has one state. */
+  readonly track?: readonly TrackStep[];
   readonly owner: string | null;
+  /** Who works on it now. */
+  readonly holders: readonly string[];
   readonly horizon?: string;
   readonly size?: string;
   /** The day it starts and the day it is due (VAN-3140), and whether the reader may set them. */
@@ -235,11 +247,22 @@ function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan' | 'whe
   return { who, plan, whence };
 }
 
-/** The moves of the state menu: an insight with its own acts leaves dismissing to them. */
-const movesOf = (m: ItemPageModel): MoveModel[] =>
-  m.moves
+/** The moves open to the reader, each with where it leads: an insight with its own acts leaves dismissing to them. */
+function movesOf(m: ItemPageModel): MoveModel[] {
+  const at = (id: string): number => m.lifecycle.states.findIndex((s) => s.id === id);
+  const way = (to: string): MoveModel['way'] => (m.lifecycle.states[at(to)]?.class === 'parked' ? 'aside' : at(to) < at(m.lifecycle.at) ? 'back' : 'on');
+  return m.moves
     .filter((o: MoveOption) => !(m.insight?.acts && o.to === 'dismissed'))
-    .map((o) => ({ to: o.to, label: `${cap(o.label)}, to ${o.toText}`, button: cap(o.label), note: asksNote(o.needs) ? (o.needs.includes('note') ? 'required' : 'optional') : 'none' }));
+    .map((o) => ({ to: o.to, label: `${cap(o.label)}, to ${o.toText}`, button: cap(o.label), note: asksNote(o.needs) ? (o.needs.includes('note') ? 'required' : 'optional') : 'none', way: way(o.to) }));
+}
+
+/** The states that lead to done, marked passed, now, or ahead; none for an item standing aside of them. */
+function trackOf(l: ItemPageModel['lifecycle']): TrackStep[] | undefined {
+  const path = l.states.filter((s) => s.class !== 'parked');
+  const now = path.findIndex((s) => s.id === l.at);
+  if (now < 0 || path.length < 2) return undefined;
+  return path.map((s, i) => ({ text: cap(s.text), at: i < now ? 'past' : i === now ? 'now' : 'next' }));
+}
 
 /** The page of one item, laid out for the app. */
 export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel): ItemModel {
@@ -263,6 +286,8 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   const unknown = m.author ? m.unknownKind : undefined;
   const entries = m.insight ? m.timeline.map((e) => ({ ...e, changes: e.changes.filter((x) => !AGENT_LABELS.has(x.field.toLowerCase())) })) : m.timeline;
   // Moves barred for one reason share one line: approve and send back are usually barred together.
+  // The Done when list is drawn on its own, so the body leaves it out.
+  const prose = c.criteria?.length ? withoutDoneWhen(m.body) : m.body;
   const byWhy = new Map<string, string[]>();
   for (const b of m.barred ?? []) byWhy.set(b.why, [...(byWhy.get(b.why) ?? []), b.label]);
   return {
@@ -277,7 +302,9 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(c.source ? { source: { said: `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`, ticket: c.source.ticket, url: c.source.url } } : {}),
     ...(parent ? { partOf: { above: r.chain.slice(0, -1).map((x) => ({ key: x.key, url: x.url, title: x.title })), parent: { key: parent.key, url: parent.url, title: parent.title } } } : {}),
     state: { text: cap(c.stateText), moves: movesOf(m) },
+    ...(trackOf(m.lifecycle) ? { track: trackOf(m.lifecycle)! } : {}),
     owner: c.owner,
+    holders: c.holders,
     ...(horizon ? { horizon } : {}),
     ...(size ? { size } : {}),
     days: { ...(label('start') ? { start: label('start')! } : {}), ...(label('due') ? { due: label('due')! } : {}), edit: m.author && !c.mirrored },
@@ -300,7 +327,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(c.proposal ? { proposal: { view: c.proposal, open: !!m.accepts && !c.proposal.stale.length } } : {}),
     ...(m.insight
       ? { body: { kind: 'insight' as const, ...(m.insight.lead ? { lead: { html: keyedHtml(m.insight.lead, m.keys) } } : {}), ...(m.insight.rest ? { rest: { html: bodyHtml(`${c.key}-b`, m.insight.rest, m.keys) } } : {}), ...(m.insight.acts ? { acts: m.insight.acts } : {}) } }
-      : c.hasBody ? { body: { kind: 'work' as const, ...(m.body.trim() ? { prose: { html: bodyHtml(`${c.key}-b`, m.body, m.keys) } } : {}) } } : {}),
+      : c.hasBody ? { body: { kind: 'work' as const, ...(prose.trim() ? { prose: { html: bodyHtml(`${c.key}-b`, prose, m.keys) } } : {}) } } : {}),
     ...(goal ? { goal } : {}),
     ...(c.criteria?.length ? { criteria: { words: c.criteria.every((x) => x.tick) ? `all ${c.criteria.length} met` : `${c.criteria.filter((x) => x.tick).length} of ${c.criteria.length} met`, rows: c.criteria.map((x) => ({ n: x.n, text: x.text, ...(x.tick ? { met: `${evidenceText(x.tick.evidence)}, ${dayOf(x.tick.at)}`, ...pictureOf(c.key, x.tick.evidence) } : {}) })) } } : {}),
     ...(partsTotal || partsHidden || add

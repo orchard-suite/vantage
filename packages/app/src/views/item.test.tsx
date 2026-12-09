@@ -44,58 +44,71 @@ describe('an item', () => {
     expect(said({ ...item(), feedback: true })).toBe(true);
   });
 
-  test('wears its chain, its header, its chips, and its properties folded into groups', () => {
+  test('wears its chain, its title, the track of its states, its moves as buttons, its facts, and its record in folds', () => {
     const { container } = drawIn(<ItemView view={{ kind: 'item', item: item() }} />);
     expect([...container.querySelectorAll('.cs-part a.key')].map((a) => a.textContent)).toEqual(['SW-1', 'SW-2']);
     expect(container.querySelector('h1.l')?.textContent).toBe('Cache the price list');
     expect(container.querySelector('.psub a.key')?.getAttribute('href')).toBe('/w/shop/work/SW-4');
     expect(container.querySelector('.psub a[href="/w/shop/flow/SW"]')?.textContent).toBe('How Shop work flows');
-    expect(container.querySelector('.cs-statebtn .selbtn')?.getAttribute('aria-label')).toBe('Doing: move it');
-    expect([...container.querySelectorAll('.cs-chip')].map((c) => c.textContent)).toEqual(['AUA User', 'Size M', 'Set dates']);
-    const groups = [...container.querySelectorAll('details.cs-group')] as HTMLDetailsElement[];
-    expect(groups.map((g) => [g.querySelector('b')?.textContent, g.open])).toEqual([
-      ['People', true],
-      ['Plan', true],
-      ['Details', false],
+    // Where it stands reads off the track: the state passed, the one now, and the one ahead.
+    expect([...container.querySelectorAll('.it-track li')].map((li) => [li.textContent, li.className])).toEqual([
+      ['Open', 'past'],
+      ['Doing', 'now'],
+      ['Review', 'next'],
     ]);
+    expect(container.querySelector('.it-track li[aria-current=step]')?.textContent).toBe('Doing');
+    // The move on is the primary button; a move aside is quiet.
+    expect(container.querySelector('.it-who')?.textContent).toBe('Your move.Nobody holds it.');
+    expect([...container.querySelectorAll('.it-moves > button')].map((b) => [b.textContent, b.className])).toEqual([
+      ['Submit', 'btn primary'],
+      ['Drop', 'btn ghost'],
+    ]);
+    expect(container.querySelector('.it-facts')?.textContent).toBe('Owner AUA UserSize MSet dates');
+    expect([...container.querySelectorAll('details.it-fold > summary b')].map((b) => b.textContent)).toEqual(['Activity', 'Details']);
+    const groups = [...container.querySelectorAll('details.cs-group')] as HTMLDetailsElement[];
+    expect(groups.map((g) => g.querySelector('b')?.textContent)).toEqual(['People', 'Plan', 'Where it comes from']);
     expect(container.querySelector('.rec-props .role')?.textContent).toBe('Holder');
     expect(container.querySelector('.rec-props .pill.bad')?.textContent).toBe('Overdue');
     expect(container.querySelector('.rec-props code')?.textContent).toBe('ABC-9');
   });
 
+  test('an item standing aside of its track shows its state in the band, and a reader with no move sees who holds it', () => {
+    const { track: _, ...rest } = item({ cls: 'parked', state: { text: 'Dropped', moves: [] }, holders: ['user@example.com'] });
+    const { container } = drawIn(<ItemView view={{ kind: 'item', item: rest }} />);
+    expect(container.querySelector('.it-track')).toBeNull();
+    expect(container.querySelector('.it-state')?.textContent).toBe('Dropped');
+    expect(container.querySelector('.it-who b')).toBeNull();
+    expect(container.querySelector('.it-held')?.textContent).toContain('holds it.');
+  });
+
   test('a move that needs no note goes at once; one that needs a note opens its form and sends it', async () => {
     const sent = wire();
     const { container, refreshed } = drawWith(item());
-    const pick = (label: string) => {
-      fireEvent.click(container.querySelector('.cs-statebtn .selbtn')!);
-      fireEvent.click([...container.querySelectorAll('.cs-statebtn [role=menuitem]')].find((b) => b.textContent === label)!);
-    };
-    pick('Submit, to Review');
+    const press = (label: string) => fireEvent.click([...container.querySelectorAll('.it-moves > button')].find((b) => b.textContent === label)!);
+    press('Submit');
     await settle();
     expect(sent).toMatchObject([{ url: `${api}/move`, method: 'POST', body: { to: 'review' } }]);
     expect(sent[0]!.key).toBeTruthy();
     expect(refreshed()).toBe(1);
-    pick('Drop, to Dropped');
-    const form = container.querySelector('form.cs-note')!;
+    press('Drop');
+    const form = container.querySelector('form.it-note')!;
     expect((form.querySelector('input[name=note]') as HTMLInputElement).required).toBe(true);
     fireEvent.change(form.querySelector('input[name=note]')!, { target: { value: 'Not needed after all' } });
     fireEvent.submit(form);
     await settle();
     expect(sent[1]).toMatchObject({ url: `${api}/move`, body: { to: 'dropped', note: 'Not needed after all' } });
-    expect(container.querySelector('form.cs-note')).toBeNull();
+    expect(container.querySelector('form.it-note')).toBeNull();
   });
 
   test("a refusal shows the hub's words by the control, and the next press sends a new key", async () => {
     const sent = wire(() => ({ status: 409, body: { error: 'refused', details: { say: 'SW-4 changed since you opened it.' } } }));
     const { container } = drawWith(item());
-    fireEvent.click(container.querySelector('.cs-statebtn .selbtn')!);
-    fireEvent.click(container.querySelector('.cs-statebtn [role=menuitem]')!);
+    fireEvent.click(container.querySelector('.it-moves > button')!);
     await settle();
-    const err = container.querySelector('.item-acts .work-error') as HTMLElement;
+    const err = container.querySelector('.it-band > .work-error') as HTMLElement;
     expect(err.hidden).toBe(false);
     expect(err.textContent).toBe('SW-4 changed since you opened it.');
-    fireEvent.click(container.querySelector('.cs-statebtn .selbtn')!);
-    fireEvent.click(container.querySelector('.cs-statebtn [role=menuitem]')!);
+    fireEvent.click(container.querySelector('.it-moves > button')!);
     await settle();
     expect(sent[1]!.key).not.toBe(sent[0]!.key);
   });
@@ -149,9 +162,9 @@ describe("an item's sections", () => {
   test('a person sets the day it starts and the day it is due in one act, and clears one by leaving it empty (VAN-3140)', async () => {
     const sent = wire();
     const { container } = drawWith(item({ days: { start: '2026-12-10', due: '2026-12-18', edit: true } }));
-    const chip = [...container.querySelectorAll('button.cs-chip')].find((b) => b.textContent === 'Starts 2026-12-10, Due 2026-12-18')!;
+    const chip = [...container.querySelectorAll('button.it-fact-btn')].find((b) => b.textContent === 'Starts 2026-12-10, Due 2026-12-18')!;
     fireEvent.click(chip);
-    const form = container.querySelector('form.cs-days')!;
+    const form = container.querySelector('form.it-days')!;
     fireEvent.change(form.querySelector('input[name=start]')!, { target: { value: '2026-12-11' } });
     fireEvent.change(form.querySelector('input[name=due]')!, { target: { value: '' } });
     fireEvent.submit(form);
@@ -159,8 +172,8 @@ describe("an item's sections", () => {
     expect(sent.map((s) => [s.method, s.url, s.body])).toEqual([['PUT', '/api/v1/items', { item: 'SW-4', labels: { start: '2026-12-11', due: null } }]]);
     // A reader who may not set them sees the days, and no form.
     const read = drawIn(<ItemView view={{ kind: 'item', item: item({ days: { due: '2026-12-18', edit: false } }) }} />).container;
-    expect([...read.querySelectorAll('.cs-chip')].map((c) => c.textContent)).toContain('Due 2026-12-18');
-    expect(read.querySelector('button.cs-chip')).toBeNull();
+    expect([...read.querySelectorAll('.it-facts > span')].map((c) => c.textContent)).toContain('Due 2026-12-18');
+    expect(read.querySelector('button.it-fact-btn')).toBeNull();
   });
 
   test('adding an unknown files it in the space kind, then the item waits on it', async () => {
@@ -224,7 +237,7 @@ describe("an item's activity", () => {
 
   test('filters by writer, folds quiet agent steps, and says how many older events it hides', () => {
     const { container } = drawWith(item({ timeline }));
-    expect(container.querySelector('#tl-h')?.textContent).toBe('Activity4');
+    expect(container.querySelector('#activity > summary')?.textContent).toBe('Activity4');
     expect(container.querySelectorAll('.tl-list > li')).toHaveLength(2);
     expect(container.querySelector('.tl-fold .tl-what')?.textContent).toBe('2 steps');
     expect(container.querySelector('.tl-steps small')?.textContent).toBe('State: OpenDoing');

@@ -19,9 +19,11 @@ async function seeded() {
 }
 
 describe('the work display', () => {
-  test('a kind opens on its board by state, and each view draws from the one engine', async () => {
+  test('a kind opens on Focus, and each view draws from the one engine', async () => {
     const { page, view, ada } = await seeded();
-    const board = await page(ada);
+    const focus = await page(ada);
+    expect(focus.list?.display.view).toBe('focus');
+    const board = await page(ada, '&view=board');
     expect(board.list?.display.view).toBe('board');
     expect(board.list?.source.rows.map((r) => r.title)).toContain('Checkout is fast');
     expect(await view(ada, '&view=list')).toBe('list');
@@ -30,9 +32,24 @@ describe('the work display', () => {
     expect(table?.source.props.filter((p) => table.display.props.includes(p.id)).map((p) => p.text)).toContain('Size');
     expect(await view(ada, '&view=backlog')).toBe('backlog');
     expect(await view(ada, '&view=tree')).toBe('tree');
-    // A work kind draws no timeline: its outcomes are in a roadmap kind (VAN-3125). An old Path link opens the board.
+    // A work kind draws no timeline: its outcomes are in a roadmap kind (VAN-3125). An old Path link opens the default.
     expect(board.list?.source.options.views).not.toContain('timeline');
-    expect(await view(ada, '&view=path')).toBe('board');
+    expect(await view(ada, '&view=path')).toBe('focus');
+  });
+
+  test('Focus shows what waits on you, what moves, and what has not started, a few rows each, and counts the rest', async () => {
+    const { t, page, ada } = await seeded();
+    const call = (who: { headers: Record<string, string> }, path: string, body: unknown) => t.json(`/api/v1${path}`, { method: 'POST', headers: { ...who.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(body) });
+    expect((await call(ada, '/items/SHOP-1/move', { to: 'doing' })).status).toBeLessThan(300);
+    expect((await call(ada, '/items/SHOP-2/move', { ask: 'Which size is it?' })).status).toBeLessThan(300);
+    const f = (await page(ada)).list?.source.focus;
+    expect(f?.sections.map((s) => [s.id, s.title, s.keys, s.total])).toEqual([
+      ['yours', 'Waiting on you', ['SHOP-2'], 1],
+      ['moving', 'Moving now', ['SHOP-1'], 1],
+      ['up', 'Not started', ['SHOP-2'], 1],
+    ]);
+    expect(f?.sections[0]?.asks?.['SHOP-2']).toBe('Which size is it?');
+    expect(f?.shelf.map((x) => [x.text, x.n])).toEqual([]);
   });
 
   test("a reader's own display opens next time, and Reset leaves the space's default", async () => {
@@ -43,7 +60,7 @@ describe('the work display', () => {
     expect(mine.list?.display).toMatchObject({ view: 'list', group: 'none', density: 'compact' });
     expect(mine.pop?.display.source).toBe('mine');
     expect((await put({ 'display.view': {}, 'display.list': {} })).status).toBe(200);
-    expect(await view(ada)).toBe('board');
+    expect(await view(ada)).toBe('focus');
   });
 
   test("an author sets the default for everyone, a viewer may not, and a reader's own still wins", async () => {

@@ -116,6 +116,14 @@ export function withoutCriterion(body: string, n: number): string {
   return [...lines.slice(0, b.start), ...lines.slice(b.end)].join('\n');
 }
 
+/** A body with its Done when section taken out, for a page that draws the list on its own. */
+export function withoutDoneWhen(body: string): string {
+  const lines = body.split('\n');
+  const head = lines.findIndex((l) => /^#{1,2} done when\b/i.test(l));
+  if (head < 0) return body;
+  return [...lines.slice(0, head), ...lines.slice(bulletRanges(lines)!.end)].join('\n').trim();
+}
+
 /** A body with one more criterion at the end of its Done when list, which it gains when it has none. */
 export function withCriterion(body: string, text: string): string {
   const lines = body.split('\n');

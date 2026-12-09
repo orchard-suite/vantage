@@ -10,6 +10,7 @@
 import type { ItemState } from '../../tracking/state.ts';
 import type { Prose } from '../desk-stage-model.ts';
 import type { Choice, DisplayOptions, ViewId } from './display.ts';
+import type { Focus } from '../work-focus.ts';
 
 /** A ring's class: the state class of an item. */
 export type RowClass = ItemState['class'];
@@ -146,6 +147,8 @@ export interface ListSource {
   readonly empty: Prose;
   /** Where the rest is when the list shows a page. */
   readonly more?: string;
+  /** The Focus view's sections and shelf; its rows are the ones above. */
+  readonly focus?: Focus;
 }
 
 /** The cells a list row draws, each in the grid column of its own name (look.ts). */

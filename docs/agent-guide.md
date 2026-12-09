@@ -3083,7 +3083,8 @@ the item that replaced it.
   - `{"item": "SW-15", "merge": {"into": "SW-12", "note": "why"}}` carries
     SW-15's notes and links over to SW-12 of the same kind, links SW-15 to
     it as `duplicates`, and closes it in the lifecycle's duplicate state, or
-    its drop.
+    its drop. Over REST it is `POST /api/v1/items/SW-15/merge` with
+    `{"into": "SW-12", "note": "why"}`.
 
   Each closing move passes the gate. Where the lifecycle draws no parked
   state from an approved one, the item goes back to be shaped first, with
@@ -5445,6 +5446,10 @@ It acts as its template's own agent, in its install's workspace alone.
    sends it. With `acts: do`, accept it yourself: file or widen the
    work, link it `came-from` the request, and move the request to
    `accepted` with the note.
+   A request that repeats an open one: suggest it with `"duplicate":
+   "REQ-9"`. Its card names REQ-9, and its owner compares the two side
+   by side and keeps one in one press; with no suggestion the card names
+   the open item of the kind whose title is most alike.
 9. When you cannot work one out, hand it back: move it to `new` with a
    note of what you tried and what you would need. A person works it
    from there.

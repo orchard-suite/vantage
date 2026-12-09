@@ -58,7 +58,7 @@ describe('a card that asks for what its act needs', () => {
     const dup = st.acts[1]!;
     expect(dup.needs?.inputs.map((i) => i.need)).toEqual(['link:duplicates']);
     // Nothing filled in: the act waits and says on what.
-    expect(missingOf(dup, {}).inputs).toEqual(['A duplicates link, by key']);
+    expect(missingOf(dup, {}).inputs).toEqual(['The item it repeats']);
     const vals = { 'link:duplicates': 'ADA-1' };
     expect(missingOf(dup, vals)).toEqual({ inputs: [], elsewhere: [] });
     const r = await s.t.json('/api/v1/items/batch', { method: 'POST', headers: { ...s.browser, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(needsBatch(dup, 'ADA-2', '', vals, 'k1')) });

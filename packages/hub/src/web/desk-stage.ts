@@ -10,7 +10,7 @@ import { eventWhat } from '../tracking/event-text.ts';
 import { bodyHtml } from './decisions-page.ts';
 import { fixCards, fixHeadline } from './conflict-fix.ts';
 import { whyOf } from './approval-why.ts';
-import type { HistoryView, ItemView, Prose, StageView } from './desk-stage-model.ts';
+import type { HistoryView, ItemView, Prose, StageCore, StageView } from './desk-stage-model.ts';
 
 const prose = (html: string): Prose => ({ html });
 
@@ -23,7 +23,12 @@ function item(i: ItemFacts): ItemView {
   return { key: i.key, title: i.title, state: i.state, href: i.href, owner: i.owner, holders: i.holders, excerpt: i.excerpt, done: i.done, history: history(i.history) };
 }
 
+/** A stage as the page reads it, with the question it asks. */
 export function stageView(s: Stage): StageView {
+  return { ...bareView(s), ask: s.ask };
+}
+
+function bareView(s: Stage): StageCore {
   switch (s.form) {
     case 'record':
       return { form: 'record', row: s.row, lead: s.lead, rest: s.rest ? prose(bodyHtml(`desk-${s.row.key}`, s.rest, s.links)) : null, position: s.position ? { binding: s.position.binding, line: s.position.line, binds: s.position.binds } : null, changes: s.changes, acts: s.acts };
@@ -49,7 +54,7 @@ export function stageView(s: Stage): StageView {
     case 'insight':
       return { form: 'insight', row: s.row, lead: s.lead, seen: s.seen, about: s.about ? item(s.about) : null, acts: s.acts };
     case 'move':
-      return { form: 'move', row: s.row, item: item(s.item), moves: s.moves, acts: s.acts, end: s.end, closed: s.closed };
+      return { form: 'move', row: s.row, item: item(s.item), moves: s.moves, acts: s.acts, repeat: s.repeat, opening: s.opening, end: s.end, closed: s.closed };
     case 'approval': {
       const a = s.approval;
       const why = whyOf('desk-ap', a);

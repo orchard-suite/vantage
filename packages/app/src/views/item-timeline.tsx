@@ -191,16 +191,16 @@ function Row({ r, api }: { readonly r: TlRow; readonly api: string }) {
   );
 }
 
+/** An item's activity, under the fold that names it. */
 export function Timeline({ t, api, author, reach }: { readonly t: TimelineModel; readonly api: string; readonly author: boolean; readonly reach?: string | undefined }) {
   const [show, setShow] = useState<'all' | TimelineBy>('all');
   return (
-    <section className="tl" aria-labelledby="tl-h">
-      <div className="tl-head">
-        <h2 id="tl-h">
-          Activity<span className="ct">{t.total}</span>
-        </h2>
-        {t.kinds.length > 1 ? <Segmented label="Show" options={[{ label: 'All', value: 'all', pressed: show === 'all' }, ...t.kinds.map((b) => ({ label: WORD[b], value: b, pressed: show === b }))]} onPick={(v) => setShow(v as 'all' | TimelineBy)} /> : null}
-      </div>
+    <section className="tl" aria-label="Activity">
+      {t.kinds.length > 1 ? (
+        <div className="tl-head">
+          <Segmented label="Show" options={[{ label: 'All', value: 'all', pressed: show === 'all' }, ...t.kinds.map((b) => ({ label: WORD[b], value: b, pressed: show === b }))]} onPick={(v) => setShow(v as 'all' | TimelineBy)} />
+        </div>
+      ) : null}
       {author ? <NoteForm api={api} reach={reach} /> : null}
       <ol className="tl-list">
         {t.rows

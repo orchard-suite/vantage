@@ -13,8 +13,9 @@ import type { FixCard, FixPart } from './conflict-fix.ts';
 import type { Asker, DeskRow, RowForm } from '../desk/queue.ts';
 import type { Criterion } from '../tracking/criteria.ts';
 import type { Gate } from '../desk/gates.ts';
+import type { Repeat } from '../desk/repeats.ts';
 
-export type { Act, ChangeCard, Ends };
+export type { Act, ChangeCard, Ends, Repeat };
 
 /** Markdown a person wrote, as HTML the hub rendered: every key that resolves is a link, and nothing it holds runs. */
 export interface Prose {
@@ -50,13 +51,19 @@ export interface PositionView {
   readonly binds: readonly string[];
 }
 
-export type StageView =
+export type StageView = StageCore & {
+  /** The one question the card asks, as its headline. */
+  readonly ask: string;
+};
+
+/** A stage without its question: what each kind of row draws. */
+export type StageCore =
   | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: Prose | null; readonly position: PositionView | null; readonly changes: readonly string[]; readonly acts: readonly Act[] }
   | { readonly form: 'conflict'; readonly row: DeskRow; readonly headline: readonly FixPart[]; readonly sure: 'sure' | 'leaning' | 'split' | null; readonly cards: readonly FixCard[]; readonly reason: Prose | null; readonly against: Prose | null; readonly waits: string | null; readonly acts: readonly Act[] }
   | ({ readonly form: 'question'; readonly row: DeskRow; readonly card: AskCard; readonly by: Asker; readonly at: string; readonly item: ItemView; readonly note: { readonly at: string; readonly prose: Prose; readonly lead: string } | null; readonly acts: readonly Act[] } & Ends)
   | ({ readonly form: 'proposal'; readonly row: DeskRow; readonly reason: string; readonly evidence: readonly string[]; readonly cards: readonly ChangeCard[]; readonly stale: readonly string[]; readonly item: ItemView; readonly acts: readonly Act[] } & Ends)
   | { readonly form: 'insight'; readonly row: DeskRow; readonly lead: string; readonly seen: readonly string[]; readonly about: ItemView | null; readonly acts: readonly Act[] }
-  | ({ readonly form: 'move'; readonly row: DeskRow; readonly item: ItemView; readonly moves: readonly string[]; readonly acts: readonly Act[] } & Ends)
+  | ({ readonly form: 'move'; readonly row: DeskRow; readonly item: ItemView; readonly moves: readonly string[]; readonly acts: readonly Act[]; readonly repeat: Repeat | null; readonly opening: boolean } & Ends)
   | { readonly form: 'approval'; readonly row: DeskRow; readonly facts: readonly (readonly [string, string])[]; readonly reason: Prose | null; readonly elsewhere: { readonly url: string; readonly source: string } | null; readonly acts: readonly Act[] }
   | { readonly form: 'gate'; readonly row: DeskRow; readonly gate: Pick<Gate, 'kind' | 'what' | 'workspaceName' | 'by'>; readonly acts: readonly Act[] }
   | { readonly form: 'mention'; readonly row: DeskRow; readonly mention: { readonly text: string; readonly documentName: string; readonly link: string }; readonly acts: readonly Act[] }
@@ -83,15 +90,6 @@ export const VERB: Record<RowForm, string> = {
   stopped: 'stopped before it finished',
   stale: 'found an out of date link',
   due: 'has work coming due',
-};
-
-/** The one question a check card asks its reader (VAN-0009). */
-export const ASK: Partial<Record<RowForm, string>> = {
-  orphan: 'It shipped, and nobody has a turn. Is it done?',
-  unproven: 'Marked done, but nothing proves it yet. Is it really done?',
-  freed: 'What this waited on is done. Start it?',
-  stopped: 'The agent stopped before it finished. Pick it up, or give it back?',
-  due: 'This is due soon. Still on track?',
 };
 
 export const PLACEHOLDER: Record<StageView['form'], string> = {

@@ -402,6 +402,18 @@
   },
   {
     "method": "post",
+    "path": "/items/:item/merge",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": [
+      "into",
+      "note"
+    ]
+  },
+  {
+    "method": "post",
     "path": "/items/:item/holds",
     "params": [
       "item"

@@ -30,6 +30,7 @@ import { measure } from '../tracking/measure.ts';
 import { attest } from '../tracking/attest.ts';
 import { discard, restore } from '../tracking/discard.ts';
 import { holds } from '../tracking/recheck.ts';
+import { reshape } from '../tracking/reshape.ts';
 import { showcase } from '../tracking/showcase.ts';
 import { tick } from '../tracking/tick.ts';
 import { markStarter, stamp } from '../tracking/stamp.ts';
@@ -82,6 +83,7 @@ const MeasureBody = z.object({ value: z.number(), note: z.string().optional() })
 const AttestBody = z.object({ points: z.number(), note: z.string() }).strict();
 const DiscardBody = z.object({ note: z.string(), to: z.string().optional(), dryRun: z.boolean().optional() }).strict();
 const RestoreBody = z.object({ note: z.string().optional() }).strict();
+const MergeBody = z.object({ into: z.string().min(1), note: z.string().optional() }).strict();
 const ShowcaseBody = z.object({ file: z.string().min(1).max(200).optional(), sentence: z.string().optional(), none: z.string().optional(), remove: z.literal(true).optional() }).strict();
 const HoldsBody = z.object({ note: z.string().optional(), change: z.string().min(1).max(300).optional(), version: z.string().min(1).max(100).optional() }).strict();
 const TickBody = z.object({ criterion: z.union([z.number().int().min(1), z.string().min(1).max(1000)]), commit: z.string().optional(), check: z.string().optional(), note: z.string().optional(), picture: z.string().min(1).max(300).optional(), open: z.boolean().optional() }).strict();
@@ -290,6 +292,8 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
 
   reg.add({ method: 'post', path: '/items/:item/restore', summary: 'restore: bring a discarded item back as it was (VAN-3109), by the people who may discard it', tag: 'items', params: ['item'], body: { note: 'optional: why' }, auth: 'viewer' });
   app.post('/items/:item/restore', async (c) => answer(c, await restore(ctx, principal(c), item(c), await body(c, RestoreBody), idempotencyKey(c))));
+  reg.add({ method: 'post', path: '/items/:item/merge', summary: 'merge: the item is the same work as another, which it folds into: its notes and links move to the kept item, it closes as a duplicate of it, and an approved kept item asks its owner again (guide#working-with-items)', tag: 'items', params: ['item'], body: { into: 'the key of the item to keep', note: 'optional: why' }, auth: 'author' });
+  app.post('/items/:item/merge', async (c) => answer(c, await reshape(ctx, principal(c), item(c), { do: 'merge', ...(await body(c, MergeBody)) }, idempotencyKey(c))));
   reg.add({ method: 'post', path: '/items/:item/holds', summary: 'holds: a stale item still holds as approved (VAN-3111): what moved under it is judged at the version it has now, and the queue offers it again; 409 when nothing moved. To say it does not, move it back to be shaped with a note', tag: 'items', params: ['item'], body: { note: 'optional: why it still holds', change: 'optional: judge only the thing that moved by this name, as #footing names it', version: 'optional, with change: the version you read, as a recheck run\'s trigger names it; 409 when it moved again since' }, auth: 'viewer' });
   app.post('/items/:item/holds', async (c) => answer(c, await holds(ctx, principal(c), item(c), await body(c, HoldsBody), idempotencyKey(c))));
   reg.add({ method: 'post', path: '/items/:item/ticks', summary: "tick: a criterion of the item's Done when is met (VAN-0007), with one piece of evidence; open: true takes the tick back, with a note that says why. A criterion is a bullet under the body's ## Done when; a reworded one reads as open until it is ticked again", tag: 'items', params: ['item'], body: { criterion: 'its place in the list, from 1, or its words', commit: 'evidence: the SHA, or repository@sha, that met it', check: 'evidence: the check that showed it, a name or a link', note: 'evidence: how it was met; with open, why it is open again', picture: 'evidence: a picture attached to the item, by its name or id; a (picture) line takes only this', open: 'optional: true takes the tick back' }, auth: 'viewer' });
