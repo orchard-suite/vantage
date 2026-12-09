@@ -430,7 +430,8 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'moved': {
       // A move made from proof is placed when its newest proof landed (VAN-3057), never later than the move itself.
       const at = d.proven && d.proven < e.at ? d.proven : e.at;
-      return { ...s, state: d.to, class: d.class, stateSince: at, enteredFrom: d.from, began: before.began ?? (d.class === 'in-progress' ? at : null), attested: d.on ?? null, grade: movedGrade(d, e.by), ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.submits ? { submitted: { ...d.submits, at } } : {}), ...(d.pin ? { footing: { at: e.at, ...d.pin } } : {}), notes: before.notes + (d.note ? 1 : 0) };
+      // A closed item asks nobody anything (VAN-3137): its open questions close with it.
+      return { ...s, ...(d.class === 'done' ? { questions: [] } : {}), state: d.to, class: d.class, stateSince: at, enteredFrom: d.from, began: before.began ?? (d.class === 'in-progress' ? at : null), attested: d.on ?? null, grade: movedGrade(d, e.by), ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.submits ? { submitted: { ...d.submits, at } } : {}), ...(d.pin ? { footing: { at: e.at, ...d.pin } } : {}), notes: before.notes + (d.note ? 1 : 0) };
     }
     case 'mirrored': {
       const moved = d.state !== undefined && d.state !== before.state;
@@ -442,6 +443,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
         ...(d.askerId !== undefined ? { askerId: d.askerId } : {}),
         ...(d.bodyId !== undefined ? { bodyId: d.bodyId } : {}),
         ...(moved ? { state: d.state!, class: d.class ?? before.class, stateSince: d.at, enteredFrom: before.state, began: before.began ?? (d.class === 'in-progress' ? d.at : null), grade: (d.class ?? before.class) === 'done' ? 'attested' : null } : {}),
+        ...(moved && (d.class ?? before.class) === 'done' ? { questions: [] } : {}),
       };
     }
     case 'renumbered':

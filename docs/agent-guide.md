@@ -3692,7 +3692,8 @@ note you may change has Edit or retract under it.
   keeps whom it asks, who asked, and the run that waits on it, so the
   answer still goes back to you; the history keeps the old words.
   `true` takes the newest open question your side asked. Reword a
-  question that reads badly; never withdraw and ask again.
+  question that reads badly; never withdraw and ask again. A question
+  still open when its item closes closes with it.
 - `{"item": "SW-12", "task": {"title": "Run the setup script elevated on the build host"}}`
   files a step only a person can do (VAN-3139). A question asks for
   words; a task asks for an act. It makes, in one write, an item of the
