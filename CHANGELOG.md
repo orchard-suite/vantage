@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.83.0](https://github.com/orchard-suite/vantage/compare/v5.82.1...v5.83.0) (2026-12-09)
+
+### Features
+
+* **vantage:** list sprout's own chat features ([a53a070](https://github.com/orchard-suite/vantage/commit/a53a0704386f693323a0ae7cf07c7dce6e1c49f4))
+* **vantage:** sprout's pane in word and powerpoint ([1e6a1b5](https://github.com/orchard-suite/vantage/commit/1e6a1b5ca696e0762d652e6dd4e2975c64f1216c))
+
 ## [5.82.1](https://github.com/orchard-suite/vantage/compare/v5.82.0...v5.82.1) (2026-12-09)
 
 ### Bug Fixes
