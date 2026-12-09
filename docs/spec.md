@@ -1932,7 +1932,15 @@ export interface IndexTarget {
   streams. A version Sprout saves names the
   conversation that asked for it. A person deletes one conversation or all of theirs; the daily
   clean-up deletes what is untouched longer than an admin keeps (90 days
-  unless set, `/api/sprout/retention`). Sprout runs on the organization's
+  unless set, `/api/sprout/retention`). An organization may keep
+  conversations as records instead (VAN-5029): a floor on how long each is
+  kept whatever its person deletes, holds that stop the clean-up, and
+  compliance readers it names, who search and read kept conversations at
+  `/sprout/records` with a reason, each look logged. Being an admin does
+  not make a reader. A delete then hides a conversation from its person
+  until the floor passes; one begun while the organization was private
+  stays private, and Sprout's page tells each person which way theirs are
+  kept. Sprout runs on the organization's
   one key (`AI_KEY_KIND` `key` through `AI_BASE_URL`), or a Claude
   subscription's token (`claude-subscription`), from `AI_API_KEY` or a
   file `AI_KEY_FILE` names, read on each turn so a rotated key is

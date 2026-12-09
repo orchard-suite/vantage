@@ -42,6 +42,7 @@ import type { AdminGovernanceModel } from './admin-governance.ts';
 import type { AdminAccessModel } from './admin-access.ts';
 import type { AdminRevisionsModel } from './admin-revisions.ts';
 import type { AdminSproutModel } from './admin-sprout.ts';
+import type { SproutRecordsView } from '../sprout/record-routes.ts';
 import type { RecordsView } from './records-page.ts';
 import type { RecordView } from './record-view.ts';
 import type { DocView } from './doc-page.ts';
@@ -125,6 +126,7 @@ export type View =
   | ({ readonly kind: 'delegation' } & DelegationView)
   | ({ readonly kind: 'run' } & RunView)
   | ({ readonly kind: 'sprout' } & SproutView)
+  | ({ readonly kind: 'sprout-records' } & SproutRecordsView)
   | { readonly kind: 'kit' };
 
 export type ViewKind = View['kind'];

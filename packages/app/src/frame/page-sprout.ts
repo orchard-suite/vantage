@@ -107,6 +107,7 @@ export const DECLARATIONS: Declarations = {
   run: page('run'),
   kit: page('kit'),
   sprout: page('sprout', []),
+  'sprout-records': page('sprout', []),
 };
 
 /** The declaration of the page on screen. */

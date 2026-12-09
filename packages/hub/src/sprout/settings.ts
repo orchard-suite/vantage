@@ -7,6 +7,7 @@
  * before. What the last read of the marketplace found is shown above the
  * settings, and is the hub's to write, never a person's.
  */
+import { isDeepStrictEqual } from 'node:util';
 import { parse, stringify } from 'yaml';
 import { z } from 'zod';
 import { ForgeAccessSchema } from '@vantage/connectors';
@@ -23,6 +24,7 @@ import { liveSkills } from './skills/store.ts';
 import { webRoute } from './web.ts';
 import { OrgLimitsSchema, orgLimits, setOrgLimits, type OrgLimits } from '../revise/limits.ts';
 import { RETENTION_KEY, retentionDays } from './retention.ts';
+import { PRIVATE, RecordsSchema, recordsFromText, recordsText, type Records } from './records.ts';
 
 /** The address of the settings. */
 export const SPROUT = 'sprout';
@@ -82,6 +84,7 @@ export const SproutSettingsSchema = z
       .strict()
       .optional()
       .describe("The bought seat Sprout is measured against (VAN-5032); the hub cannot see a vendor's seats, so an admin writes them here"),
+    records: RecordsSchema.optional().describe('How conversations are kept: private, or as records with a floor, holds, and compliance readers (VAN-5029)'),
     keep_days: z.number().int().min(1).max(3650).optional().describe('Days a conversation untouched is kept before it is deleted, with its history'),
   })
   .strict();
@@ -107,6 +110,7 @@ interface Stored {
   readonly skills?: { readonly marketplace?: Marketplace; readonly workspaces?: readonly string[]; readonly chief?: string };
   readonly web?: WebSettings;
   readonly seat?: SeatSettings;
+  readonly records?: Records;
 }
 
 export interface SproutConfig {
@@ -167,9 +171,9 @@ async function writeSpendAndKeep(ctx: AppContext, p: Principal, s: SproutSetting
 }
 
 export async function sproutSettingsThing(ctx: AppContext, p: Principal): Promise<{ address: string; version: string; text: string }> {
-  const [s, teams, sync, limits, keep] = await Promise.all([sproutSettings(ctx.db, p.orgId), teamWorkspaces(ctx.db, p.orgId), marketplaceSync(ctx.db, p.orgId), orgLimits(ctx.db, ctx.config, p.orgId), retentionDays(ctx, p.orgId)]);
+  const [s, teams, sync, limits, keep, stored] = await Promise.all([sproutSettings(ctx.db, p.orgId), teamWorkspaces(ctx.db, p.orgId), marketplaceSync(ctx.db, p.orgId), orgLimits(ctx.db, ctx.config, p.orgId), retentionDays(ctx, p.orgId), orgSetting(ctx.db, p.orgId, KEY) as Promise<Stored | undefined>]);
   const slugs = teams.filter((w) => s.workspaces.has(w.id)).map((w) => w.slug);
-  const body = { skills: { ...(s.marketplace ? { marketplace: s.marketplace } : {}), workspaces: slugs, ...(s.chief ? { chief: s.chief } : {}) }, web: s.web, limits: limitsText(limits), ...(s.seat ? { seat: s.seat } : {}), keep_days: keep };
+  const body = { skills: { ...(s.marketplace ? { marketplace: s.marketplace } : {}), workspaces: slugs, ...(s.chief ? { chief: s.chief } : {}) }, web: s.web, limits: limitsText(limits), ...(s.seat ? { seat: s.seat } : {}), records: await recordsText(ctx.db, p.orgId, stored?.records ?? PRIVATE), keep_days: keep };
   const text = `${header(p.admin ? sync : undefined, p.admin ? webRoute(ctx.config) : undefined)}${stringify(body, { lineWidth: 0 })}`;
   return { address: SPROUT, version: (await sha256(text)).slice(0, 16), text };
 }
@@ -198,9 +202,11 @@ export async function writeSproutSettings(ctx: AppContext, p: Principal, text: s
   if (chief && !(await liveSkills(ctx.db, p.orgId)).some((r) => r.kind === 'skill' && !r.refused && r.workspace_id === null && `${r.namespace}:${r.name}` === chief)) throw badRequest(`skills.chief: ${chief} is not a skill every conversation loads; name the estate's or a marketplace plugin's, from the catalog at skills`);
   const noWeb = parsed.data.web.on ? webRoute(ctx.config) : undefined;
   if (noWeb) throw badRequest(`web.on: the web stays off on this hub: ${noWeb}`);
-  const next: Stored = { web: parsed.data.web, ...(parsed.data.seat ? { seat: parsed.data.seat } : {}), skills: { ...(parsed.data.skills.marketplace ? { marketplace: parsed.data.skills.marketplace } : {}), workspaces: [...new Set(ids)], ...(parsed.data.skills.chief ? { chief: parsed.data.skills.chief } : {}) } };
   const before = ((await orgSetting(ctx.db, p.orgId, KEY)) ?? {}) as Stored;
-  const same = JSON.stringify(before) === JSON.stringify(next);
+  const records = parsed.data.records ? await recordsFromText(ctx.db, p.orgId, parsed.data.records) : before.records;
+  const next: Stored = { web: parsed.data.web, ...(parsed.data.seat ? { seat: parsed.data.seat } : {}), ...(records ? { records } : {}), skills: { ...(parsed.data.skills.marketplace ? { marketplace: parsed.data.skills.marketplace } : {}), workspaces: [...new Set(ids)], ...(parsed.data.skills.chief ? { chief: parsed.data.skills.chief } : {}) } };
+  // The database keeps an object's keys in its own order, so the two are compared as values.
+  const same = isDeepStrictEqual(before, next);
   const moved = await writeSpendAndKeep(ctx, p, parsed.data);
   if (same && !moved) return { address: SPROUT, status: 'unchanged', version: '', message: `${SPROUT} already says that` };
   if (!same) {

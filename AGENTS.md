@@ -75,6 +75,14 @@ same pass.
   Every move passes the one gate in `gate.ts`. A feature callers need is a
   change to the nine verbs (VAN-5001); moving an item route's
   shape means `VANTAGE_WRITE_CONTRACT=1` on purpose, with a new version.
+- A Sprout conversation follows the same rule (VAN-5029):
+  `sprout_conversations` is a view of `sprout_conversation_rows` that
+  leaves out one its person deleted but the organization keeps as a
+  record, so every read of a person's own conversations hides it with no
+  condition of its own. Only the compliance reader
+  (`packages/hub/src/sprout/record-reader.ts`) and the clean-up read
+  `sprout_conversation_rows`; a new column goes there, and the view is
+  made again with it.
 - A migration that adds a column a read filters on, to a table that holds
   rows, ends by analyzing that table. Until it is analyzed the column has no
   statistics, and the planner guesses that almost no row passes the filter.

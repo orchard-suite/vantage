@@ -4100,6 +4100,28 @@ limits:
 keep_days: 30
 ```
 
+By default conversations are private: nobody but their person reads one,
+and a delete is final. `records` keeps them as records instead (VAN-5029),
+for conversations that begin from then on. `floor_days` is the fewest days
+one is kept after it was last touched, whatever its person deletes; a
+delete hides it from them at once. Each hold keeps what it covers (a
+person's, by email, or everyone's, touched on or after `from` and begun
+on or before `to`) until the hold is taken out. `readers` are the people,
+by email, who search and read kept conversations at `/sprout/records`,
+each look logged with who, when, and why; being an admin does not make
+one. Every address must be someone in the organization.
+
+```yaml
+records:
+  mode: records
+  floor_days: 365
+  readers: [ada@example.com]
+  holds:
+    - person: bob@example.com
+      from: 2026-01-01
+      why: The supplier matter
+```
+
 Sprout is judged by six measures (VAN-5032): people who used it this
 week out of everyone who may, people still using it 30 days after their
 first turn, the share of turns that call an outside tool or the web,

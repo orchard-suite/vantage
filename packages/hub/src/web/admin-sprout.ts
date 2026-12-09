@@ -7,6 +7,7 @@
  * from counts and settings; none reads a conversation. Each editor writes
  * through the text API, so a change is audited like an agent's.
  */
+import type { Records } from '../sprout/records.ts';
 import type { SproutAdminData, UseLine } from './admin-sprout-data.ts';
 import { usd } from '../revise/prices.ts';
 import { addMonths, monthKey, parseMonth } from '../day.ts';
@@ -96,12 +97,19 @@ function rows(lines: readonly UseLine[], total: number): SproutUseRow[] {
   return lines.map((l) => ({ key: l.key || 'none', name: l.name, turns: plural(l.turns, 'turn'), tokens: tokens(l.tokens), usd: usd(l.usd), pct: pct(l.usd, total) }));
 }
 
+function keeping(r: Records): SproutFact {
+  if (r.mode === 'private') return { label: 'Conversations', value: 'Private', note: 'Nobody else reads one, and a delete is final. Set records under records in the settings below.' };
+  const floor = r.floor_days ? `kept at least ${plural(r.floor_days, 'day')}` : 'no floor';
+  return { label: 'Conversations', value: 'Kept as records', tone: 'info', note: `${floor}, ${plural(r.readers.length, 'reader')}, ${plural(r.holds.length, 'hold')}. Who looked is at /sprout/records.` };
+}
+
 function runsOn(d: SproutAdminData): SproutFact[] {
   const c = d.credential;
   return [
     { label: 'Credential', value: c.configured ? (c.kind === 'claude-subscription' ? 'A Claude subscription' : 'An API key') : 'None', tone: c.configured ? 'good' : 'bad', note: c.configured ? 'The deployment keeps it secret; this page never shows it.' : 'The deployment sets AI_API_KEY, or a Claude subscription token, to turn Sprout on.' },
     { label: 'Model route', value: c.route, note: c.route === 'api.anthropic.com' ? "Anthropic's own API." : 'A gateway in front of the model.' },
     { label: 'Default model', value: c.model || 'Claude Code’s own', note: 'A person picks another in the chat when the route offers it.' },
+    keeping(d.records),
   ];
 }
 

@@ -51,6 +51,7 @@ describe("Sprout's admin page", () => {
     const health = Object.fromEntries(m.health.map((h) => [h.label, h.value]));
     expect(health).toMatchObject({ Turns: '3', 'Cut short': '1', Failed: '0', 'From the cache': '75%' });
     expect(m.runs[0]).toMatchObject({ value: 'A Claude subscription', tone: 'good' });
+    expect(m.runs.find((f) => f.label === 'Conversations')).toMatchObject({ value: 'Private' });
     expect(m.powers.lacks).toContain('searching or reading the web');
   });
 
@@ -97,5 +98,21 @@ describe("Sprout's admin page", () => {
     const r = await t.json('/api/v1/text/write', { method: 'POST', headers: admin.headers, body: JSON.stringify({ writes: [{ address: 'sprout', text: m.settings.text.replace('org_monthly_usd: 500', 'org_monthly_usd: 10') }] }) });
     expect(JSON.stringify(r.body)).toContain('limits');
     expect((await pageModel(t, '/admin/sprout', admin.headers, 'admin-sprout')).view.settings.text).toContain('org_monthly_usd: 500');
+  });
+
+  test('turns records on through the same text, by email, and opens the kept-conversations page to a reader alone', async () => {
+    const m = (await pageModel(t, '/admin/sprout', admin.headers, 'admin-sprout')).view;
+    expect(m.settings.text).toContain('mode: private');
+    const write = async (body: string) => (await t.json('/api/v1/text/write', { method: 'POST', headers: admin.headers, body: JSON.stringify({ writes: [{ address: 'sprout', text: body }] }) })).body;
+    const on = (readers: string) => m.settings.text.replace('mode: private', 'mode: records').replace(/readers: \[\]/, `readers: [${readers}]`).replace(/floor_days: 0/, 'floor_days: 365');
+    expect(JSON.stringify(await write(on('nobody@example.com')))).toContain('nobody@example.com is nobody in this organization');
+    expect(JSON.stringify(await write(on('bob@example.com')))).toContain('saved');
+    const again = (await pageModel(t, '/admin/sprout', admin.headers, 'admin-sprout')).view;
+    expect(again.settings.text).toContain('bob@example.com');
+    expect(again.runs.find((f) => f.label === 'Conversations')).toMatchObject({ value: 'Kept as records' });
+    expect((await pageModel(t, '/sprout/records', bob.headers, 'sprout-records')).view).toMatchObject({ mode: 'records', reader: true });
+    expect((await pageModel(t, '/sprout/records', admin.headers, 'sprout-records')).view).toMatchObject({ reader: false });
+    expect((await t.app.request('/api/sprout/records?why=Audit', { headers: admin.headers })).status).toBe(403);
+    expect((await t.app.request('/api/sprout/records?why=Audit', { headers: bob.headers })).status).toBe(200);
   });
 });

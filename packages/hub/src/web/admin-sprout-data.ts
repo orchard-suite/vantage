@@ -5,6 +5,7 @@
  * health come from the metered turns, the queue's states, and the leases,
  * and skill use from the calls counted against each skill.
  */
+import { recordsSettings, type Records } from '../sprout/records.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { orgLimits, type OrgLimits } from '../revise/limits.ts';
@@ -49,6 +50,7 @@ export interface SproutAdminData {
   readonly tools: { readonly personalOn: number; readonly personal: number; readonly installs: number };
   readonly limits: OrgLimits;
   readonly keepDays: number;
+  readonly records: Records;
   /** YYYY-MM, the month the splits cover. */
   readonly month: string;
   readonly days: readonly { readonly day: string; readonly turns: number; readonly usd: number }[];
@@ -97,7 +99,7 @@ export async function sproutAdminData(ctx: AppContext, p: Principal, month: stri
   const db = ctx.dbRead;
   const tz = ctx.config.TIME_ZONE;
   const since = new Date(Date.now() - 30 * DAY_MS);
-  const [settings, sync, estate, wsLayers, skills, uses, limits, keepDays, tools, installs, counts] = await Promise.all([
+  const [settings, sync, estate, wsLayers, skills, uses, limits, keepDays, tools, installs, counts, records] = await Promise.all([
     sproutSettings(db, p.orgId),
     marketplaceSync(db, p.orgId),
     layerVersions(db, p.orgId, null, 20),
@@ -109,6 +111,7 @@ export async function sproutAdminData(ctx: AppContext, p: Principal, month: stri
     personalTools(ctx, p).catch(() => ({ tools: [] })),
     liveInstalls(db, p.orgId),
     measureCounts(db, monthStart(), p.orgId),
+    recordsSettings(db, p.orgId),
   ]);
   const teams = settings.workspaces.size ? await db.query<{ slug: string }>('select slug from workspaces where id = any($1::text[]) order by slug', [[...settings.workspaces]]) : [];
   const [days, months, byPerson, byWorkspace, byModel, bySkill, health] = await Promise.all([
@@ -161,6 +164,7 @@ export async function sproutAdminData(ctx: AppContext, p: Principal, month: stri
     tools: { personalOn: tools.tools.filter((t) => t.on).length, personal: tools.tools.length, installs: installs.filter((i) => i.mode === 'live').length },
     limits,
     keepDays,
+    records,
     month,
     days: days.map((d) => ({ day: d.day, turns: d.turns, usd: n(d.usd) })),
     months: months.map((m) => ({ month: m.month, turns: m.turns, usd: n(m.usd) })),
