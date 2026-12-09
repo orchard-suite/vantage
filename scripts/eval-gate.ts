@@ -30,12 +30,19 @@
  * starts the real engine on a hub in memory for each run, and the gate
  * judges its scores the same way.
  *
+ * One gate runs on a machine at a time. A second waits for the first to
+ * end, so two landings never share the machine's processors and its model
+ * limits, and no score is judged under another run's load. The lock is the
+ * test pool's slot with one place (`test-slots.ts`); a gate that dies frees
+ * it.
+ *
  *   bun scripts/eval-gate.ts [--skills] [--sprout]   run the suites named, or every one, and judge them
  */
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { EVAL_HUB_PORT_ENV, EVAL_HUB_PORT_FILE } from './eval-hub.ts';
+import { Slots } from './test-slots.ts';
 // A run error that the machinery raised, not the skill under test: one pattern for every suite.
 import { MACHINERY } from '../packages/hub/src/sprout/evals/case.ts';
 
@@ -335,4 +342,17 @@ function gate(): number {
   return 0;
 }
 
-if (import.meta.main) process.exit(main());
+/** Where the one gate a machine runs at a time holds its place. */
+export const EVAL_LOCK = join(homedir(), '.cache', 'vantage', 'eval-lock');
+
+/** Runs `work` once no other gate on this machine runs. The gate blocks while it works, so only a gone process frees the place, never an old touch. */
+export async function oneAtATime<T>(work: () => T | Promise<T>, dir = EVAL_LOCK, pollMs = 1_000): Promise<T> {
+  const lock = new Slots(dir, 1, { staleMs: Number.POSITIVE_INFINITY, pollMs, onWait: () => console.log('eval gate: another eval run holds this machine; this one starts when it ends') });
+  try {
+    return await lock.run(async () => work());
+  } finally {
+    lock.close();
+  }
+}
+
+if (import.meta.main) process.exit(await oneAtATime(main));
