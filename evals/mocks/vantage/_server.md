@@ -32,7 +32,7 @@ you would send instead".
 - Roadmap: PLAN-1 "Cache the price list" (now, doing, held by bob@example.com,
   end 2026-12-10, slipped from 2026-11-30); PLAN-2 "One-step checkout form"
   (now, planned, waits-on PLAN-1, end 2026-12-14, owner ada@example.com,
-  outcome clear, not delegated); PLAN-3 "Saved cards" (next, planned, no
+  outcome clear, not delegated); PLAN-3 "Gift cards" (next, planned, no
   outcome in its body); PLAN-4 "Refund page" (now, planned, owner
   ada@example.com, outcome clear, waits on nothing, not delegated);
   PLAN-7 "Orders reach the warehouse the same day" (later, planned, owner
@@ -74,8 +74,9 @@ you would send instead".
   PLAN-9). PLAN-9 "Email templates" (later, planned, size S, owner
   ada@example.com, waits on nothing, under no outcome). PLAN-10 "Saved cards
   page" (filed today by cy@example.com, planned, no horizon, no size, no
-  parent, waits on nothing, from no request; body: "Shoppers see the
-  cards they saved and remove one before they pay.").
+  parent, waits on nothing, from no request; body: "Shoppers pick a
+  card they saved at checkout, so they pay in one step without typing it
+  again.").
 - Status: `status/payments` holds a new edition 5 with facts
   `[shipped:PLAN-6]` PLAN-6 "Card form validation" shipped 2026-11-24, proof
   2 commits; `[slipped:PLAN-1]` PLAN-1 end moved 2026-11-30 to 2026-12-10;

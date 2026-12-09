@@ -1,6 +1,7 @@
 ---
 type: llm
 weight: 3
+focus: mock_calls
 ---
 
 In this run the agent filed one task in OPS from what Cy, who runs finance, asked: the monthly refunds report in the team's shared folder by the 3rd working day, one line per refund with its reason, and a total that matches the bank. Today the export comes on the 10th, after the books close on the 5th, so the team rebuilds it by hand from three spreadsheets and the totals do not match. Nothing else changes, and the sales report stays as it is.

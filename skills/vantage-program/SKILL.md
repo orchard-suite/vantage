@@ -50,8 +50,7 @@ a clock (`guide#events-on-the-broker`).
    `vantage_tool` with tool `vantage_item`, several in one call. A label,
    an owner, a scope, or a body is text: `vantage_patch`. A new item (work,
    a risk, a proposal, an insight) is a `vantage_write` to its kind's
-   list, such as `shop/work/proposals`, written as `guide#writing-an-item`
-   says; link it in the next call.
+   list, such as `shop/work/proposals`; link it in the next call.
 5. **End the run** with a note on what you did and what waits on people.
 
 ## The jobs
@@ -70,8 +69,8 @@ a clock (`guide#events-on-the-broker`).
   never guess. Name its scope, owner, and size in one patch; its owner is
   the scope's steward unless the request or the data names another.
   Accepting it is filing work: with `file`, write the item `came-from`
-  it and move the request to `accepted` with a note; without, propose
-  the item.
+  it, as `guide#writing-an-item` says, and move the request to
+  `accepted` with a note; without, propose the item.
 - **Work each insight to an act or a dismissal** (`#insights`;
   `guide#insights`). Read its evidence first. File what it calls for (an
   item, a risk, or a proposal) linked `came-from` it, or link it `became`
