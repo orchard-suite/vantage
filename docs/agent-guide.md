@@ -4481,8 +4481,11 @@ Templates by kind of space (VAN-3112):
   or Run now on the space's Jobs page or Your jobs. A personal job's person runs their own, and
   an admin runs it for a person it serves with `{"person":
   "<address>"}`. `{"ask": "<words>"}` tells that one run what to do;
-  the job reads it as data in its trigger. A budget still holds it back,
-  and a background run never asks for one.
+  the job reads it as data in its trigger. A job that finished work
+  starts takes `{"item": "<key>"}` too: the one done item in its
+  workspace the run is for, named in its trigger, so the run reads that
+  item's pieces as a run the hub starts does. A budget still holds it
+  back, and a background run never asks for one.
 - A template with `fence: own` is fenced: its run writes only in its
   person's personal workspace and the workspaces that belong to it,
   whatever its person may write. A write anywhere else is refused.
@@ -4559,7 +4562,10 @@ never fires a run (ORC-4007):
   run's own verdict never fires it. A run that ends with no verdict is
   fired once more, at once when it ends or after an hour, and never a
   third time. Its trigger names `item` and `version`
-  (guide#the-showcase-job).
+  (guide#the-showcase-job). Its run reads one thing outside its
+  workspace: the direct pieces of that item that live in a workspace at
+  the item's level or lower. It reads them and never changes them, and
+  it reads nothing else there.
 
 What a run reads (VAN-3115): a job that reads its workspace reads it as
 a feed, from a cursor of its own, so it never guesses what it has not

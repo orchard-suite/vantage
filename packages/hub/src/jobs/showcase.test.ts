@@ -326,3 +326,87 @@ describe('the verdict', () => {
     expect((await s.fires()).length).toBe(1);
   });
 });
+
+describe("a showcase run's reach", () => {
+  const PARTS = 'title: Parts work\nkind: { prefix: PT, name: Parts work, base: work-item }\nviews: []\n';
+  const VAULT = 'title: Vault work\nkind: { prefix: VT, name: Vault work, base: work-item }\nviews: []\n';
+
+  /** A finished item in the shop with three pieces by proof: one beside it, one in another workspace at its level, one in a restricted workspace; and an item in that other workspace that is no piece. */
+  async function spread() {
+    const s = await world();
+    const { t, ada } = s;
+    for (const [name, slug, yaml] of [['Parts room', 'parts-room', PARTS], ['Vault', 'vault', VAULT]] as const) {
+      expect((await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name, slug }) })).status).toBe(201);
+      expect((await t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+    }
+    await t.ctx.db.query("update workspaces set level = 'restricted' where slug = 'vault'");
+    const made = async (kind: string, title: string): Promise<string> => (await put(t.ctx, s.p, { kind, title }, s.key())).key;
+    const item = await made('PLAN', 'The shop sells abroad');
+    const beside = await made('SW', 'Convert at the day rate');
+    const piece = await made('PT', 'Stock the euro price tags');
+    const stranger = await made('PT', 'Paint the parts room');
+    const locked = await made('VT', 'Sign the bank contract');
+    for (const target of [beside, piece, locked]) await link(t.ctx, s.p, item, { rel: 'proof', target }, s.key());
+    for (const k of [beside, piece, locked, item]) await s.finish(k);
+    const minted = await t.json('/api/v1/tokens', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'tidy-up', kind: 'automation', workspace: 'installs', role: 'author', agent: 'tidy-up' }) });
+    expect(minted.status).toBe(201);
+    /** The job's agent, signed in by its installs token for this install, under one run or none. */
+    const agent = (run?: string) => (method: string, path: string, body?: unknown) =>
+      t.json(`/api/v1${path}`, { method, headers: { authorization: `Bearer ${minted.body['token'] as string}`, 'x-vantage-install': s.install.id, 'idempotency-key': crypto.randomUUID(), ...(run ? { 'x-vantage-run': run } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    return { ...s, item, beside, piece, stranger, locked, agent };
+  }
+
+  test('the run reads the direct pieces of its item in a workspace at its level, and nothing else there', async () => {
+    const s = await spread();
+    await showcasePass(s.t.ctx, s.p.orgId, minutes(31));
+    const fire = (await s.fires())[0]!;
+    expect(fire.cause.showcase.item).toBe(s.item);
+    const run = s.agent(fire.run);
+
+    // Its own workspace as before, and the piece outside it: the card, and the card's own list of what proves the item.
+    expect((await run('GET', `/items/${s.beside}`)).status).toBe(200);
+    const read = await run('GET', `/items/${s.piece}`);
+    expect(read.status).toBe(200);
+    expect((read.body['card'] as { title: string }).title).toBe('Stock the euro price tags');
+    const told = JSON.stringify((await run('GET', `/items/${s.item}`)).body);
+    expect(told).toContain(s.piece);
+    expect(told).not.toContain(s.locked);
+
+    // Not an item there that is no piece, and not a piece in a workspace above its item's level.
+    expect((await run('GET', `/items/${s.stranger}`)).status).toBe(404);
+    expect((await run('GET', `/items/${s.locked}`)).status).toBe(404);
+    // It reads the piece and never changes it.
+    expect((await run('POST', `/items/${s.piece}/notes`, { text: 'seen' })).status).toBe(403);
+
+    // The reach is the run's: the same token under no run, or under a run that is not this install's, reads only its workspace.
+    expect((await s.agent()('GET', `/items/${s.piece}`)).status).toBe(404);
+    expect((await s.agent('run_none')('GET', `/items/${s.piece}`)).status).toBe(404);
+  });
+
+  test('a run by hand that names its item reads the same pieces; one that names none does not', async () => {
+    const s = await spread();
+    const ask = (body: Record<string, unknown>) => s.t.json(`/api/v1/installs/${s.install.id}/run`, { method: 'POST', headers: s.ada.headers, body: JSON.stringify(body) });
+
+    const plain = await ask({ ask: 'make the page again' });
+    expect(plain.status).toBe(202);
+    expect((await s.agent(plain.body['run'] as string)('GET', `/items/${s.piece}`)).status).toBe(404);
+
+    const named = await ask({ ask: 'make the page again', item: s.item });
+    expect(named.status).toBe(202);
+    const fire = (await s.t.ctx.db.query<{ event: { data: { trigger: Record<string, unknown> } } }>('select event from job_fires where run = $1', [named.body['run']]))[0]!;
+    expect(fire.event.data.trigger).toEqual({ on: 'hand', item: s.item, ask: 'make the page again' });
+    const run = s.agent(named.body['run'] as string);
+    expect((await run('GET', `/items/${s.piece}`)).status).toBe(200);
+    expect((await run('GET', `/items/${s.locked}`)).status).toBe(404);
+
+    // Its item is finished work in the job's own workspace, and only a job that finished work starts takes one.
+    const open = (await put(s.t.ctx, s.p, { kind: 'SW', title: 'Print the price tags' }, s.key())).key;
+    expect(JSON.stringify((await ask({ item: open })).body)).toContain('not finished work');
+    expect(JSON.stringify((await ask({ item: s.piece })).body)).toContain('not finished work');
+    const other = await installJob(s.t.ctx, s.p, { workspace: 'parts-room', template: 'tidy-up', trigger: { on: 'schedule', cron: '0 6 * * *' } });
+    await switchInstall(s.t.ctx, s.p, other.id, true);
+    const refused = await s.t.json(`/api/v1/installs/${other.id}/run`, { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ item: s.piece }) });
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(refused.body)).toContain('takes no item');
+  });
+});

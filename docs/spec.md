@@ -2833,7 +2833,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   time, the item longest at rest first; the next fires when that run
   gives its verdict, ends, or has had an hour. A fire a budget held is
   no try; a run that ends with no verdict is fired once more and never
-  a third time. A picture on
+  a third time. A run by hand may name the one done item it is for
+  (`item`), kept in its fire like a trigger's. The run's token reaches
+  its install's workspace, and one thing past it: the direct pieces of
+  the item its fire names, each in a workspace in service at the item's
+  workspace's level or lower, read only (`Reach.pieces`); no other item
+  there, and under no other run. A picture on
   an item may say what it shows (`shot`: the screen, before or after,
   and the data), kept on the file and listed in `#files`. Every
   showcase the reader may open is one list, read from the items and
