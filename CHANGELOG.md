@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.62.3](https://github.com/orchard-suite/vantage/compare/v5.62.2...v5.62.3) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** sprout lets go when a finger scrolls up ([e8b440b](https://github.com/orchard-suite/vantage/commit/e8b440bd71cb114a9024cb413d6bae1802062e3e))
+
 ## [5.62.2](https://github.com/orchard-suite/vantage/compare/v5.62.1...v5.62.2) (2026-12-09)
 
 ### Bug Fixes
