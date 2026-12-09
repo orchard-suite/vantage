@@ -34,6 +34,7 @@ import { reviseRoutes } from './revise.ts';
 import { editorRoutes } from './editor.ts';
 import { flowRoutes } from './flow.ts';
 import { generateRoutes } from './generate.ts';
+import { askRoutes } from './ask.ts';
 import { recordingRoutes } from './recordings.ts';
 import { reviewRoutes } from './review.ts';
 import { decisionRoutes } from './decisions.ts';
@@ -99,6 +100,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', editorRoutes(ctx, reg));
   app.route('/', flowRoutes(ctx, reg));
   app.route('/', generateRoutes(ctx, reg));
+  app.route('/', askRoutes(ctx, reg));
   app.route('/', recordingRoutes(ctx, reg));
   app.route('/', reviewRoutes(ctx, reg));
   app.route('/', decisionRoutes(ctx, reg));

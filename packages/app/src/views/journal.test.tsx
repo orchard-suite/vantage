@@ -19,7 +19,7 @@ const one = { id: 'v1', when: '2026-11-30 09:00 UTC', who: 'A User by hand', rol
 const two = { id: 'v2', when: '2026-11-30 10:00 UTC', who: 'A User via vantage', rollback: false };
 
 function journal(o: Partial<ViewOf<'journal'>> = {}): ViewOf<'journal'> {
-  return { kind: 'journal', head, slug: 'me', writable: true, day: '2026-11-30', today: '2026-12-02', month: '2026-11', written: ['2026-11-30'], text: '# Monday\n', revision: 'r2', last: two, versions: [two, one], body: { kind: 'day', parts: [{ restricted: false, html: '<p>Second.</p>' }] }, ...o };
+  return { kind: 'journal', head, slug: 'me', writable: true, asks: false, day: '2026-11-30', today: '2026-12-02', month: '2026-11', written: ['2026-11-30'], text: '# Monday\n', revision: 'r2', last: two, versions: [two, one], body: { kind: 'day', parts: [{ restricted: false, html: '<p>Second.</p>' }] }, ...o };
 }
 
 

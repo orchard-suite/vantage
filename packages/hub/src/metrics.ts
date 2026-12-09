@@ -34,6 +34,7 @@ export interface HubMetrics {
   /** One per Sprout turn that ends, by `outcome` (done, stopped, failed) and `model`. */
   readonly sproutTurns: Counter;
   readonly sproutLayerChecks: Counter;
+  readonly aiAsks: Counter;
   /** How long a Sprout turn ran, by `outcome`. */
   readonly sproutTurnTime: Histogram;
   /** What Sprout's turns cost on the organization's model API, in US dollars, by `model`. */
@@ -153,6 +154,7 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     generations: meter.createCounter('vantage.generations', { description: 'Diagrams drawn from a description that ended, by outcome.' }),
     aiTokens: meter.createCounter('vantage.ai.tokens', { unit: '{token}', description: "Tokens revisions, generations, and Sprout's turns spent on the organization's model API, by model and direction." }),
     sproutTurns: meter.createCounter('vantage.sprout.turns', { description: 'Sprout turns that ended, by outcome and model.' }),
+    aiAsks: meter.createCounter('vantage.ai.asks', { description: 'Small asks on a page (reword, title, summary) that ended, by ask and outcome.' }),
     sproutLayerChecks: meter.createCounter('vantage.sprout.layer_checks', { description: "Checks of a new version of the estate's Sprout instructions that ended, by outcome: live, failed, or replaced." }),
     sproutTurnTime: meter.createHistogram('vantage.sprout.turn.duration', { unit: 's', description: 'How long a Sprout turn ran, by outcome.' }),
     sproutCost: meter.createCounter('vantage.sprout.cost', { unit: 'USD', description: "What Sprout's turns cost on the organization's model API, by model." }),

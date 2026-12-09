@@ -2041,8 +2041,18 @@ export interface IndexTarget {
   session (`CLAUDE_CODE_DISABLE_AUTO_MEMORY`,
   `CLAUDE_CODE_DISABLE_ORG_MEMORY`): what Sprout keeps lives in the hub.
   A new hub has no layer, and Sprout runs on the kernel alone.
-- Spend on the shared key: every revision, generation, and Sprout turn
-  records who asked, the model, its kind, its tokens (fresh input,
+- Small asks on a page (VAN-5042 point 12, `packages/hub/src/revise/ask.ts`):
+  Reword, Title, and Summary on a passage a person selected. Each is one
+  call to the organization's model on the plain path Revise takes, with
+  no session, no tools of the hub's, and no slot in Sprout's engine
+  (`POST /api/v1/ask`). The answer goes in place in the editor: a reword
+  replaces the passage, a title goes above it, a summary below it, as
+  typing does, so the browser's undo and an Undo button take it back.
+  Nothing is saved until the person saves the page. Each call is checked
+  against the person's limits first and metered to them (`ai_asks`), and
+  counts as an `ask` in use and spend.
+- Spend on the shared key: every revision, generation, Sprout turn, and
+  small ask records who asked, the model, its kind, its tokens (fresh input,
   output, cached input read, cached input written), and what they cost
   in US dollars, and the rows outlive
   their documents and conversations. A Sprout turn's cost is the one
