@@ -13,11 +13,14 @@ export const PANE_PATH = '/office/pane';
 export const SIGN_IN_PATH = '/office/signed-in';
 export const MANIFEST_PATH = '/office/manifest.xml';
 
-/** The add-in's id: a GUID made from the hub's address, the same every time for one hub. */
-export function addinId(publicUrl: string): string {
-  const h = createHash('sha256').update(`vantage-office-addin:${new URL(publicUrl).origin}`).digest('hex');
+/** A GUID made from the hub's address and what it names, the same every time for one hub. */
+export function hubGuid(what: string, publicUrl: string): string {
+  const h = createHash('sha256').update(`${what}:${new URL(publicUrl).origin}`).digest('hex');
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-${((parseInt(h.slice(16, 18), 16) & 0x3f) | 0x80).toString(16)}${h.slice(18, 20)}-${h.slice(20, 32)}`;
 }
+
+/** The add-in's id: the same every time for one hub. */
+export const addinId = (publicUrl: string): string => hubGuid('vantage-office-addin', publicUrl);
 
 const xml = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 

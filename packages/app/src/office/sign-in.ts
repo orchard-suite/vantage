@@ -1,6 +1,6 @@
 /**
- * How the pane signs the person in (VAN-5030 point 3): a dialog of the
- * Office app's own opens the hub's sign-in, and its last page hands back the
+ * How the pane signs the person in (VAN-5030 point 3): a window of the
+ * app's own (Office's dialog here, Teams' in door-host.ts) opens the hub's sign-in, and its last page hands back the
  * person's session. The pane keeps it in its own storage, so the next time
  * it opens the person is in; a session the hub no longer takes is dropped.
  */
@@ -25,6 +25,17 @@ export function keepSession(s: PaneSignIn | undefined, storage: Storage = localS
   else storage.removeItem(KEY);
 }
 
+/** What a sign-in window sent back, as the person's session; anything else is a refusal. */
+export function readHandBack(message: string | undefined): PaneSignIn {
+  try {
+    const got = JSON.parse(message ?? '') as Partial<PaneSignIn>;
+    if (typeof got.session === 'string' && typeof got.csrf === 'string') return { session: got.session, csrf: got.csrf };
+  } catch {
+    // Not what the hub's page sends.
+  }
+  throw new Error('The sign-in sent nothing back.');
+}
+
 /** Opens the dialog and waits for the person's session; a dialog closed before then is a refusal. */
 export function signInWithDialog(office: OfficeApi, origin: string): Promise<PaneSignIn> {
   return new Promise((resolve, reject) => {
@@ -34,11 +45,9 @@ export function signInWithDialog(office: OfficeApi, origin: string): Promise<Pan
       dialog.addEventHandler(office.EventType.DialogMessageReceived, (arg) => {
         dialog.close();
         try {
-          const got = JSON.parse(arg.message ?? '') as Partial<PaneSignIn>;
-          if (typeof got.session === 'string' && typeof got.csrf === 'string') resolve({ session: got.session, csrf: got.csrf });
-          else reject(new Error('The sign-in sent nothing back.'));
-        } catch {
-          reject(new Error('The sign-in sent nothing back.'));
+          resolve(readHandBack(arg.message));
+        } catch (e) {
+          reject(e);
         }
       });
       dialog.addEventHandler(office.EventType.DialogEventReceived, () => reject(new Error('The sign-in window closed before you signed in.')));
