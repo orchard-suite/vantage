@@ -46,7 +46,9 @@ Climb, and stop as soon as you can act:
    first among the items the search index finds them in, sixty at a time
    (`SW#page-2`); a pattern, or words the index does not find, look
    through every item in the kind's order. It says which it looked
-   through and the call for the rest.
+   through and the call for the rest, an address that opens as given
+   (`shop/work/shop-work#page-2`). Words and patterns match in any case;
+   a pattern may start with `(?i)`, and `matchCase: true` matches case.
 3. `vantage_read` answers one part, or several in one call.
 4. `vantage_patch` changes what is saved. `vantage_write` writes something
    new.
