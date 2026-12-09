@@ -110,12 +110,6 @@ async function planned(tx: Db, ws: Space): Promise<{ plan: SpaceRekey; leaving: 
 const spaceRow = (db: Db, workspaceId: string, lock: boolean): Promise<Space | undefined> =>
   maybe<Space>(db, `select id, org_id, kind, name, slug, owner_user_id, series_id from workspaces where id = $1${lock ? ' for update' : ''}`, [workspaceId]);
 
-/** What the pass would do to one space, and writes nothing. */
-export async function rekeyPlan(db: Db, workspaceId: string): Promise<SpaceRekey | undefined> {
-  const ws = await spaceRow(db, workspaceId, false);
-  return ws ? (await planned(db, ws)).plan : undefined;
-}
-
 /** Moves one space's items to its code, in one transaction; answers what moved. */
 export async function rekeySpace(ctx: AppContext, workspaceId: string): Promise<SpaceRekey | undefined> {
   const done = await ctx.db.transaction(async (tx) => {
@@ -136,12 +130,29 @@ export async function rekeySpace(ctx: AppContext, workspaceId: string): Promise<
   return done;
 }
 
-/** The whole pass as it would run, space by space, and writes nothing. */
+/** Thrown to roll a dry run's transaction back. */
+class DryRunDone extends Error {}
+
+/**
+ * The whole pass as it would run, space by space, and writes nothing. Each
+ * space takes its code in turn inside one transaction that is rolled back,
+ * so two spaces that would grow the same code show the codes they would
+ * really take.
+ */
 export async function rekeyDryRun(db: Db, orgId: string): Promise<{ items: number; spaces: SpaceRekey[] }> {
   const spaces: SpaceRekey[] = [];
-  for (const id of await rekeyPending(db, orgId)) {
-    const plan = await rekeyPlan(db, id);
-    if (plan) spaces.push(plan);
+  try {
+    await db.transaction(async (tx) => {
+      for (const id of await rekeyPending(tx, orgId)) {
+        const ws = await spaceRow(tx, id, false);
+        if (!ws) continue;
+        spaces.push((await planned(tx, ws)).plan);
+        await spaceSeries(tx, id);
+      }
+      throw new DryRunDone();
+    });
+  } catch (e) {
+    if (!(e instanceof DryRunDone)) throw e;
   }
   return { items: await itemCount(db, orgId), spaces };
 }

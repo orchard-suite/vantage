@@ -67,6 +67,20 @@ describe("the move to a space's key code", () => {
     expect(await keys()).toEqual(before);
   });
 
+  test('two spaces that grow the same code show, in a dry run, the codes the pass gives them', async () => {
+    const { t, p, send } = await world();
+    for (const name of ['Depot', 'Depots']) {
+      expect((await send('/api/v1/workspaces', { name })).status).toBe(201);
+      expect((await send(`/api/v1/workspaces/${name.toLowerCase()}/documents`, { yaml: kind('X', `${name} work`) })).status).toBe(201);
+    }
+    await asBefore(t.ctx.db, 'depot', { 'depot-work': 'DPW' });
+    await asBefore(t.ctx.db, 'depots', { 'depots-work': 'DSW' });
+    const codes = Object.fromEntries((await rekeyDryRun(t.ctx.db, p.orgId)).spaces.map((s) => [s.workspace, s.code]));
+    expect([codes['depot'], codes['depots']]).toEqual(['DEPO', 'DEPOT']);
+    // It wrote nothing: neither space holds a code yet.
+    expect((await t.ctx.db.query("select 1 from workspaces where slug in ('depot', 'depots') and series_id is not null")).length).toBe(0);
+  });
+
   test('an item under its space\'s code keeps its number, every other takes the next in the order it was made, its history says so, and each old key still finds it', async () => {
     const { t, ada, p, send, keys, title } = await world();
     const dry = await rekeyDryRun(t.ctx.db, p.orgId);
