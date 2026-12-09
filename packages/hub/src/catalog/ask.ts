@@ -14,6 +14,7 @@ import { HttpError } from '../http.ts';
 import { secretResolver } from '../secrets.ts';
 import { personOf } from '../standards/steward.ts';
 import { APPROVAL_KEY } from './approvals.ts';
+import { reasonPartsOf, type ReasonPart } from './reason-parts.ts';
 import { catalogAsk, type CatalogAsk } from './setting.ts';
 
 /** How long one call waits for the catalog. */
@@ -37,6 +38,8 @@ export interface Approval {
   readonly source: string;
   readonly kind: string | undefined;
   readonly reason: string | undefined;
+  /** The same reason part by part, when the catalog writes it so: each input, each long value, and a plan thing by thing. */
+  readonly parts?: readonly ReasonPart[];
   /** Its page in the system that owns it. */
   readonly url: string | undefined;
   readonly round: number | undefined;
@@ -62,6 +65,7 @@ const num = (v: unknown): number | undefined => (typeof v === 'number' && Number
 
 function approvalOf(r: z.output<typeof RowSchema>): Approval {
   const f = r.fields;
+  const parts = reasonPartsOf(f['reason_parts']);
   const approved = Array.isArray(f['approved_by']) ? f['approved_by'].map((x) => (typeof x === 'string' ? x : typeof x === 'object' && x && 'by' in x ? String(x.by) : '')).filter(Boolean) : [];
   return {
     key: r.key,
@@ -69,6 +73,7 @@ function approvalOf(r: z.output<typeof RowSchema>): Approval {
     source: text(f['source']) ?? r.key.split('/')[0] ?? 'catalog',
     kind: text(f['kind']),
     reason: text(f['reason']),
+    ...(parts ? { parts } : {}),
     url: text(f['url']),
     round: num(f['round']),
     needed: num(f['approvals_needed']),

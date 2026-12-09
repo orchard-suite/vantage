@@ -9,7 +9,7 @@ import type { RunHistory } from '../desk/history.ts';
 import { eventWhat } from '../tracking/event-text.ts';
 import { bodyHtml } from './decisions-page.ts';
 import { fixCards, fixHeadline } from './conflict-fix.ts';
-import { reasonHtml } from './approval-why.ts';
+import { whyOf } from './approval-why.ts';
 import type { HistoryView, ItemView, Prose, StageView } from './desk-stage-model.ts';
 
 const prose = (html: string): Prose => ({ html });
@@ -52,8 +52,9 @@ export function stageView(s: Stage): StageView {
       return { form: 'move', row: s.row, item: item(s.item), moves: s.moves, acts: s.acts, end: s.end, closed: s.closed };
     case 'approval': {
       const a = s.approval;
-      const facts: [string, string][] = [...(a.kind ? [['Type', a.kind] as [string, string]] : []), ...(a.requester ? [['Asked by', a.requester] as [string, string]] : []), ...(a.needed ? [['Approvals', `${a.approvedBy.length} of ${a.needed}`] as [string, string]] : []), ...(a.round ? [['Try', String(a.round)] as [string, string]] : [])];
-      return { form: 'approval', row: s.row, facts, reason: a.reason ? prose(reasonHtml('desk-ap', a.reason)) : null, elsewhere: s.elsewhere && a.url ? { url: a.url, source: a.source } : null, acts: s.acts };
+      const why = whyOf('desk-ap', a);
+      const facts: [string, string][] = [...(a.kind ? [['Type', a.kind] as [string, string]] : []), ...(a.requester ? [['Asked by', a.requester] as [string, string]] : []), ...why.facts, ...(a.needed ? [['Approvals', `${a.approvedBy.length} of ${a.needed}`] as [string, string]] : []), ...(a.round ? [['Try', String(a.round)] as [string, string]] : [])];
+      return { form: 'approval', row: s.row, facts, reason: why.html ? prose(why.html) : null, elsewhere: s.elsewhere && a.url ? { url: a.url, source: a.source } : null, acts: s.acts };
     }
     case 'gate':
       return { form: 'gate', row: s.row, gate: { kind: s.gate.kind, what: s.gate.what, workspaceName: s.gate.workspaceName, by: s.gate.by }, acts: s.acts };
