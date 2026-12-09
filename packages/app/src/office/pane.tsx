@@ -1,8 +1,8 @@
 /**
- * Sprout's pane inside Word and PowerPoint (VAN-5030 point 4): the same
- * conversations and tools as the hub's chat, in the dock the hub's pages
- * use. The pane signs the person in through a dialog of the app's own the
- * first time, and keeps the session after (sign-in.ts).
+ * Sprout's pane inside Word, PowerPoint, Outlook, and Teams (VAN-5030 point 4): the
+ * same conversations and tools as the hub's chat, in the dock the hub's
+ * pages use. The pane signs the person in through a window of the app's
+ * own the first time (door-host.ts), and keeps the session after.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Refused } from '../lib/api.ts';
@@ -11,15 +11,15 @@ import { fetchFrame } from '../lib/frame.ts';
 import { DockStore } from '../frame/dock-store.ts';
 import { SproutDock } from '../frame/dock.tsx';
 import { SproutFace } from '../frame/sprout-face.tsx';
-import type { OfficeApi } from './office-host.ts';
-import { keepSession, keptSession, signInWithDialog } from './sign-in.ts';
+import type { DoorHost } from './door-host.ts';
+import { keepSession, keptSession } from './sign-in.ts';
 
 type PaneState = { readonly kind: 'checking' } | { readonly kind: 'out'; readonly said?: string } | { readonly kind: 'in'; readonly configured: boolean };
 
 /** The pane's own dock: always open, and remembered by the pane. */
 const paneDock = new DockStore(typeof localStorage === 'undefined' ? undefined : localStorage);
 
-export function Pane({ office, origin, storage = localStorage }: { readonly office: OfficeApi | undefined; readonly origin: string; readonly storage?: Storage }) {
+export function Pane({ door, origin, storage = localStorage }: { readonly door: DoorHost | undefined; readonly origin: string; readonly storage?: Storage }) {
   const [state, setState] = useState<PaneState>({ kind: 'checking' });
 
   // Whether the hub takes the session the pane holds: it reads the frame as the person.
@@ -42,8 +42,8 @@ export function Pane({ office, origin, storage = localStorage }: { readonly offi
   useEffect(() => void check(), [check]);
 
   const signIn = (): void => {
-    if (!office) return setState({ kind: 'out', said: 'Open this pane inside Word or PowerPoint to sign in.' });
-    signInWithDialog(office, origin).then(
+    if (!door) return setState({ kind: 'out', said: 'Open Sprout inside Word, PowerPoint, Outlook, or Teams to sign in.' });
+    door.signIn(origin).then(
       (s) => {
         keepSession(s, storage);
         void check();
@@ -65,7 +65,7 @@ export function Pane({ office, origin, storage = localStorage }: { readonly offi
       {state.kind === 'out' ? (
         <>
           <h1>Sprout</h1>
-          <p>Sign in to your hub to ask Sprout about this file.</p>
+          <p>{door?.invite ?? 'Sign in to your hub to ask Sprout.'}</p>
           <button type="button" className="btn primary" onClick={signIn}>
             Sign in
           </button>
