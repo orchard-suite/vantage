@@ -1989,6 +1989,16 @@ export interface IndexTarget {
   settings and its first run's look; a changed cell keeps its look; after
   any cell change Excel works every formula out again on open. Tables,
   sheets, and pictures are made, renamed, and taken out in Word or Excel.
+- Sprout in Outlook (VAN-5030 point 4, the third door) is the same pane,
+  from a button on a mail being read or written. The hub serves its mail
+  add-in's manifest at `/office/outlook.xml`, with an id of its own; it
+  signs in through the same dialog as Word and PowerPoint.
+- Sprout in Teams (VAN-5030 point 4, the second door) is the same page as
+  a personal tab, at `/teams/tab`. The hub serves the Teams app's package
+  at `/teams/sprout.zip`, for a person or an admin to upload: a manifest
+  made for that hub, with an id of its own, and its two icons. The tab
+  signs the person in through Teams' own window, whose last page,
+  `/teams/signed-in`, hands the session back to Teams the same way.
 - Sprout's outside tools (ORC-0063, ORC-0067, ORC-0068). A live template
   in the catalog (`runs: live`) names tools the runtime serves at its
   gate, and its `covers` says whose. A personal one (a person's mail,

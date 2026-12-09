@@ -60,6 +60,7 @@ const FIXED: Readonly<Record<string, string>> = {
   [CAME_FROM]: 'the ticket a cut-over mirror got it from (VAN-3076), kept as provenance',
   revision: 'a revision comes with the owner\'s put or with a move that pins one',
   counts: 'notes, files, links, and events are counted by the hub',
+  secrets: "the hub masks what a source brings in that is shaped like a secret (VANW-909); rotate the values in the system they came from",
   parents: "the parent chain follows parent; change this item's parent",
   parts: 'a part names its parent: write parent on the part, or link it with vantage_item {"actions":[{"item":"<part>","link":{"rel":"part-of","target":"<key>"}}]}',
   links: 'links change by action: vantage_item {"actions":[{"item":"<key>","link":{"rel":"waits-on","target":"VAN-12"}}]}, with remove: true to take one away; a link made to this item is changed on the item that makes it',
@@ -107,6 +108,7 @@ export function itemText(c: Card, body: string, url?: string): string {
     ...(c.mirrored ? { [READ_ONLY]: true, [EDIT_AT]: c.mirrored.editAt } : c.source ? { [CAME_FROM]: c.source.url } : {}),
     ...(c.revision ? { revision: c.revision } : {}),
     counts: `notes ${c.counts.notes}, files ${c.counts.files}, links ${c.counts.links}, events ${c.counts.events}`,
+    ...(c.masked ? { secrets: `flagged: masked ${c.masked} ${c.masked === 1 ? 'value' : 'values'} shaped like a secret that its source brought in; rotate ${c.masked === 1 ? 'it' : 'them'} where ${c.masked === 1 ? 'it' : 'they'} came from` } : {}),
     ...(c.proof ? { proof: c.proof } : {}),
     ...(c.showcase ? { showcase: c.showcase } : {}),
     ...(c.span ? { span: spanText(c.span) } : {}),
@@ -171,7 +173,7 @@ export function parseItemText(text: string): ItemFields {
 
 /** Refuses a write that changes a field only an action or the hub sets, naming the action. */
 /** The fixed fields the hub works out on each read rather than from the item's events: an older read carries older values of them, never a change. */
-export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'money', 'proof', 'showcase', 'stale', 'next turn', 'suggested']);
+export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'money', 'proof', 'showcase', 'stale', 'next turn', 'suggested']);
 
 /** Refuses a write that changes a field only an action or the hub changes; `skip` names fields not compared. */
 export function refuseFixed(before: ItemFields, after: ItemFields, key: string, skip: ReadonlySet<string> = new Set()): void {
