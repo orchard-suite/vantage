@@ -228,7 +228,11 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
       if (isWorkSource(entry)) {
         const group = groupFrom(index, entry);
         index += group.length - 1;
-        if (hidden) continue;
+        // What the steps made is the turn's result, not a step: its card stays when a settled turn folds its steps away (VAN-5042 point 11).
+        if (hidden) {
+          if (!(attempt !== undefined && !expandedTurns?.has(attempt))) rows.push(...madeRowsOf(group));
+          continue;
+        }
         const work = workGroupRows(group, active?.id, last, expandedWorkGroups);
         rows.push(...work.rows, ...madeRowsOf(group));
         showsActivity ||= work.showsActivity;
