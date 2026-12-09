@@ -213,7 +213,8 @@ you; these are the ones that differ:
 
 - Change the item's body, title, or labels with `vantage_patch`; never
   write the whole item to change a line. On a laptop, `vantage_checkout`
-  of the kind's prefix gives you its items as files under `work/<KIND>/`.
+  of the kind's list gives you its items as files under
+  `work/<space>/<kind>/`.
 - Before a long edit of a record, a page, or a document the item needs,
   lease it: `vantage_lease {"address": "SHOP-2001"}`. A lease tells others
   who works on it and never blocks them; a write that names someone

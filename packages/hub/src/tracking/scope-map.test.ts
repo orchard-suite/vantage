@@ -50,9 +50,9 @@ describe('a person’s map', () => {
   test('Mine draws what they own or asked for, in a lane per program', async () => {
     const { t, ada, personal } = await world();
     const m = await mapOf(t.ctx, ada.principal, personal, { mode: 'mine' });
-    expect(keysIn(m)).toEqual(['DKW-1', 'SHR-1']);
+    expect(keysIn(m)).toEqual(['DKR-2', 'SHR-1']);
     expect(keysIn(m, 'p-ships')).toEqual(['SHR-1']);
-    expect(keysIn(m, 'p-docks')).toEqual(['DKW-1']);
+    expect(keysIn(m, 'p-docks')).toEqual(['DKR-2']);
     expect(m.lanes.map((l) => l.text)).toEqual(['Docking', 'Shipping']);
     expect(m.whose.kind).toBe('person');
   });
@@ -69,7 +69,7 @@ describe('a person’s map', () => {
   test('an opened lane draws its outcomes at every level, and only that lane', async () => {
     const { t, ada, personal } = await world();
     const m = await mapOf(t.ctx, ada.principal, personal, { mode: 'everything', open: 'p-ships' });
-    expect(keysIn(m)).toEqual(['SHR-1', 'SHR-2', 'SHW-1']);
+    expect(keysIn(m)).toEqual(['SHR-1', 'SHR-2', 'SHR-3']);
     expect(m.lanes.map((l) => l.id)).toEqual(['p-ships']);
     await expect(mapOf(t.ctx, ada.principal, personal, { mode: 'everything', open: 'nowhere' })).rejects.toThrow('not a lane');
     // Far out each lane is a place; an opened lane draws its outcomes.
@@ -81,23 +81,23 @@ describe('a person’s map', () => {
     const { t, ada, bob, personal } = await world();
     // Ada files a job Bob owns, works it, and asks him to review it: it waits on Bob.
     await put(t.ctx, ada.principal, { kind: 'SHW', title: 'Fix the rails', owner: 'bob@example.com' }, 'a3');
-    await hold(t.ctx, ada.principal, 'SHW-2', 'me', 'h1');
-    await move(t.ctx, ada.principal, 'SHW-2', { to: 'doing' }, 'm1');
-    await move(t.ctx, ada.principal, 'SHW-2', { to: 'review', note: 'Please look.' }, 'r1');
+    await hold(t.ctx, ada.principal, 'SHR-4', 'me', 'h1');
+    await move(t.ctx, ada.principal, 'SHR-4', { to: 'doing' }, 'm1');
+    await move(t.ctx, ada.principal, 'SHR-4', { to: 'review', note: 'Please look.' }, 'r1');
     const bobs = ((await t.json('/api/v1/workspaces', { headers: bob.headers })).body['workspaces'] as { slug: string; kind: string }[]).find((w) => w.kind === 'personal')!.slug;
     const m = await mapOf(t.ctx, bob.principal, bobs, { mode: 'mine' });
-    expect(m.waiting).toEqual(['SHW-2']);
+    expect(m.waiting).toEqual(['SHR-4']);
     // Ada finishes her survey: done work stays behind today, and leaves once it is older than the window.
-    await hold(t.ctx, ada.principal, 'DKW-1', 'me', 'h2');
-    await move(t.ctx, ada.principal, 'DKW-1', { to: 'doing' }, 'm2');
-    await move(t.ctx, ada.principal, 'DKW-1', { to: 'done' }, 'd2');
+    await hold(t.ctx, ada.principal, 'DKR-2', 'me', 'h2');
+    await move(t.ctx, ada.principal, 'DKR-2', { to: 'doing' }, 'm2');
+    await move(t.ctx, ada.principal, 'DKR-2', { to: 'done' }, 'd2');
     const after = await mapOf(t.ctx, ada.principal, personal, { mode: 'mine' });
-    expect(keysIn(after)).toContain('DKW-1');
+    expect(keysIn(after)).toContain('DKR-2');
     // Open work comes first, so the cap leaves out finished work before open work.
     expect(after.items.map((i) => Boolean(i.ended))).toEqual([...after.items].map((i) => Boolean(i.ended)).sort((a, b) => Number(a) - Number(b)));
-    await t.ctx.db.query("update item_rows set state_since = now() - interval '200 days' where key = 'DKW-1'");
-    expect(keysIn(await mapOf(t.ctx, ada.principal, personal, { mode: 'mine' }))).not.toContain('DKW-1');
-    expect(keysIn(await mapOf(t.ctx, ada.principal, personal, { mode: 'mine', days: 365 }))).toContain('DKW-1');
+    await t.ctx.db.query("update item_rows set state_since = now() - interval '200 days' where key = 'DKR-2'");
+    expect(keysIn(await mapOf(t.ctx, ada.principal, personal, { mode: 'mine' }))).not.toContain('DKR-2');
+    expect(keysIn(await mapOf(t.ctx, ada.principal, personal, { mode: 'mine', days: 365 }))).toContain('DKR-2');
   });
 
   test("Mine reads only the spaces they belong to, even for an admin who reaches every space", async () => {
@@ -110,7 +110,7 @@ describe('a person’s map', () => {
     expect(m.lanes).toEqual([]);
     // Once they belong to the space, its work that names them is theirs.
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g-cy', org_id, id, 'user', $1, 'viewer' from workspaces where slug = 'ships'", [cy.principal.userId]);
-    expect(keysIn(await mapOf(t.ctx, cy.principal, own, { mode: 'mine' }))).toEqual(['SHW-2']);
+    expect(keysIn(await mapOf(t.ctx, cy.principal, own, { mode: 'mine' }))).toEqual(['SHR-4']);
   });
 
   test("is their own: another person's map is refused", async () => {
@@ -126,12 +126,12 @@ describe('a space’s map', () => {
     expect(keysIn(all)).toEqual(['DKR-1', 'SHR-1']);
     expect(all.lanes.some((l) => l.id === 'space:loose')).toBe(false);
     // Ours is every level of the work under the space's scope.
-    expect(keysIn(await mapOf(t.ctx, ada.principal, 'team', { mode: 'mine' }))).toEqual(['DKR-1', 'DKW-1', 'SHR-1', 'SHR-2', 'SHW-1']);
+    expect(keysIn(await mapOf(t.ctx, ada.principal, 'team', { mode: 'mine' }))).toEqual(['DKR-1', 'DKR-2', 'SHR-1', 'SHR-2', 'SHR-3']);
     // A member's work in a space the scope does not hold is theirs, not the space's: Ada's and Bob's loose work stay out.
     await put(t.ctx, ada.principal, { kind: 'LSW', title: 'Mend the fence', owner: 'me' }, 'a9');
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g-bob-team', org_id, id, 'user', $1, 'viewer' from workspaces where slug = 'team'", [bob.principal.userId]);
     const ours = await mapOf(t.ctx, ada.principal, 'team', { mode: 'mine' });
-    expect(keysIn(ours)).toEqual(['DKR-1', 'DKW-1', 'SHR-1', 'SHR-2', 'SHW-1']);
+    expect(keysIn(ours)).toEqual(['DKR-1', 'DKR-2', 'SHR-1', 'SHR-2', 'SHR-3']);
     expect(ours.lanes.some((l) => l.id === 'space:loose')).toBe(false);
   });
 });
@@ -196,21 +196,21 @@ describe('the gaps in a plan', () => {
     const gaps = (m.gaps ?? []).map((g) => `${g.kind} ${g.key}`);
     expect(gaps).toContain('quiet-program p-docks');
     expect(gaps).not.toContain('quiet-program p-ships');
-    expect(gaps).toContain('goal-unmoved DKG-1');
+    expect(gaps).toContain('goal-unmoved DKR-3');
     expect((m.gaps ?? []).filter((g) => g.kind === 'decision-owes').map((g) => g.title)).toEqual(['Build a second berth']);
     // Work toward the goal moves it, and its gap goes.
     await put(t.ctx, ada.principal, { kind: 'DKW', title: 'Faster mooring', owner: 'me' }, 'w9');
-    await link(t.ctx, ada.principal, 'DKW-2', { rel: 'toward', target: 'DKG-1' }, 'l9');
-    expect(((await mapOf(t.ctx, ada.principal, personal, { mode: 'everything' })).gaps ?? []).map((g) => g.key)).not.toContain('DKG-1');
+    await link(t.ctx, ada.principal, 'DKR-4', { rel: 'toward', target: 'DKR-3' }, 'l9');
+    expect(((await mapOf(t.ctx, ada.principal, personal, { mode: 'everything' })).gaps ?? []).map((g) => g.key)).not.toContain('DKR-3');
   });
 
   test('marks a wait on work nobody holds, and the map text lists the gaps', async () => {
     const { t, ada, bob, personal } = await world();
     await put(t.ctx, bob.principal, { kind: 'SHW', title: 'Order the steel', owner: 'me' }, 'b9');
-    await link(t.ctx, bob.principal, 'SHW-2', { rel: 'waits-on', target: 'SHW-1' }, 'l8');
-    await t.ctx.db.query("update item_rows set holders = '[]'::jsonb, owner_kind = null, owner_id = null where key = 'SHW-1'");
+    await link(t.ctx, bob.principal, 'SHR-4', { rel: 'waits-on', target: 'SHR-3' }, 'l8');
+    await t.ctx.db.query("update item_rows set holders = '[]'::jsonb, owner_kind = null, owner_id = null where key = 'SHR-3'");
     const m = await mapOf(t.ctx, ada.principal, personal, { mode: 'everything', open: 'p-ships' });
-    expect(m.items.find((i) => i.key === 'SHW-2')?.gaps).toContain('wait-unheld');
+    expect(m.items.find((i) => i.key === 'SHR-4')?.gaps).toContain('wait-unheld');
     const text = (await read(t.ctx, ada.principal, [`${personal}#map:everything`])).text;
     expect(text).toContain('gap: no-parts');
   });

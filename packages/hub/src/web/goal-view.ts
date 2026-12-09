@@ -13,6 +13,7 @@ import { weightsText } from '../tracking/goal.ts';
 import type { Parts, PartsPoint } from '../tracking/goal-parts.ts';
 import type { Row } from '../tracking/read.ts';
 import { itemUrl } from './work-page.ts';
+import { kindSlug } from '../tracking/kinds.ts';
 
 /** One attestation as the goal's page lists it: when, how many points, and the work it names. */
 export interface AttestationRow {
@@ -123,7 +124,7 @@ function personBody(v: PersonGoals, workspace: string, dropped: boolean): GoalsB
 /** A workspace's goals for one year, with the other years that hold goals, and this year and next; a personal workspace's are its owner's, in every workspace. */
 export function goalsModel(v: GoalsView, name: string, shown: { readonly dropped?: boolean } = {}): GoalsModel {
   const title = v.person ? (v.person.readOnly ? `${v.person.person.name}'s goals for ${v.year}` : `My goals for ${v.year}`) : `Goals for ${v.year}`;
-  const boards = v.person?.readOnly ? [] : v.kinds.map((k) => ({ text: `${k.prefix} ${k.name} as a board`, href: `/w/${encodeURIComponent(v.workspace)}?tab=work&kind=${encodeURIComponent(k.prefix)}` }));
+  const boards = v.person?.readOnly ? [] : v.kinds.map((k) => ({ text: `${k.name} as a board`, href: `/w/${encodeURIComponent(v.workspace)}?tab=work&kind=${encodeURIComponent(kindSlug(k))}` }));
   const body: GoalsBody = v.person ? personBody(v.person, v.workspace, shown.dropped === true) : v.kinds.length ? { kind: 'space', rows: v.goals.flatMap((g) => spaceLines(g, v.workspace, 0)) } : { kind: 'none' };
   return { name, title, year: v.year, years: v.years.map((y) => ({ year: y, href: goalsHref(v.workspace, y) })), boards, body };
 }

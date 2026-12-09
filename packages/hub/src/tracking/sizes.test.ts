@@ -55,11 +55,11 @@ describe('sizes against runs', () => {
     expect(sizes).toContain('medium: 5 finished, 1 took more than one run, median 1\n');
     // Its last run let go and nobody holds it, so it went back to Open (VAN-3136).
     expect(sizes).toContain(`large: 0 finished, 0 took more than one run\n  ${open}  open  2 runs`);
-    expect(await outline(t.ctx, p, parseAddress('SW'))).toContain('sizes: SW#sizes');
+    expect(await outline(t.ctx, p, parseAddress('SW'))).toContain('sizes: ada/work/shop-work#sizes');
 
     const found = sizeOverrun.detect(await gatherFacts(t.ctx.db, p.orgId));
-    expect(found.map((f) => [f.subject, f.title])).toEqual([['payments:SW:small', '4 of 5 SW items sized small took more than one run']]);
-    expect(found[0]!.evidence.slice(1).map((e) => e.line)).toEqual(['SW-4 took 3 runs', 'SW-5 took 3 runs', 'SW-2 took 2 runs', 'SW-3 took 2 runs']);
+    expect(found.map((f) => [f.subject, f.title])).toEqual([['payments:ada/shop-work:small', '4 of 5 ada/work/shop-work items sized small took more than one run']]);
+    expect(found[0]!.evidence.slice(1).map((e) => e.line)).toEqual(['ADA-4 took 3 runs', 'ADA-5 took 3 runs', 'ADA-2 took 2 runs', 'ADA-3 took 2 runs']);
 
     const program = (await read(t.ctx, p, ['program/payments#overruns'])).text;
     expect(program).toContain('1 item still open after more than one run');
@@ -109,6 +109,6 @@ describe('sizes against runs', () => {
     for (const s of [600, 600, 900, 1200, 1800]) await worked(t, p, 'medium', 1, true, s, 60);
     expect(await outline(t.ctx, p, parseAddress('SW#sizes'))).toContain('  estimates: 5 scored, median 4.0 times the real time; they run high, so quote the agent time above');
     const found = estimateHigh.detect(await gatherFacts(t.ctx.db, p.orgId));
-    expect(found.map((f) => [f.subject, f.title])).toEqual([['payments:SW', 'SW estimates ran 4.0 times the real time']]);
+    expect(found.map((f) => [f.subject, f.title])).toEqual([['payments:ada/shop-work', 'ada/work/shop-work estimates ran 4.0 times the real time']]);
   });
 });

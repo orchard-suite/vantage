@@ -265,7 +265,7 @@ export class HubClient {
   }
 
   /** The items the reader may see that add, change, or retire this document's boxes and views. */
-  plan(): Promise<{ items: HubPlanItem[]; lifecycle?: { view: string; prefix: string; counts: Record<string, number> } }> {
+  plan(): Promise<{ items: HubPlanItem[]; lifecycle?: { view: string; kind: string; name: string; counts: Record<string, number> } }> {
     return this.call('/plan');
   }
 

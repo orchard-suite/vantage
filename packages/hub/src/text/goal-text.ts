@@ -17,7 +17,7 @@ import { goalsView, type GoalRow } from '../tracking/goals-view.ts';
 import type { PersonGoalRow, PersonGoals } from '../tracking/my-goals.ts';
 import { reviewsText } from '../tracking/goal-settings.ts';
 import { actingText, people } from '../tracking/read.ts';
-import { GOALS_PART } from './address.ts';
+import { GOALS_PART, listAddress } from './address.ts';
 
 function goalOnly(f: Found, part: string): void {
   if (!isGoal(f.kind.definition)) throw badRequest(`${f.item.key} is not a goal; only a goal has #${part}`);
@@ -66,7 +66,7 @@ export async function workspaceGoalsText(ctx: AppContext, p: Principal, slug: st
     `${'  '.repeat(depth + 1)}${g.key}  ${g.state}  ${g.title}${g.weight !== undefined ? `  weight ${g.weight}` : ''}${g.owner ? `  owner ${g.owner}` : ''}  ${goalText(g.goal)}`,
     ...g.children.flatMap((c) => line(c, depth + 1)),
   ];
-  const kinds = v.kinds.map((k) => `${k.prefix} (${k.name})`).join(', ');
+  const kinds = v.kinds.map((k) => `${k.name} (${listAddress(k.address)})`).join(', ');
   const lines = v.goals.flatMap((g) => line(g, 0));
   return [
     `${v.workspace} goals for ${v.year}: ${v.total} in ${kinds}`,

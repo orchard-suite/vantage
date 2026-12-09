@@ -148,7 +148,7 @@ function shipped(a: AnalyticsAnswer): AnalyticsModel['shipped'] {
 /** Each kind's sizes under its own name, in its own order: a size means what its kind says. */
 function sizes(a: AnalyticsAnswer): AnalyticsModel['sizes'] {
   const most = Math.max(1, ...a.bySize.flatMap((k) => k.sizes.map((s) => s.p50 ?? 0)));
-  return a.bySize.map((k) => ({ kind: `${k.prefix} ${k.name}`, sizes: k.sizes.map((s) => ({ size: s.size, pct: pct(s.p50 ?? 0, most), took: took(s.p50), title: `${s.n} shipped` })) }));
+  return a.bySize.map((k) => ({ kind: k.name, sizes: k.sizes.map((s) => ({ size: s.size, pct: pct(s.p50 ?? 0, most), took: took(s.p50), title: `${s.n} shipped` })) }));
 }
 
 const anRow = (r: Row): AnRow => ({ name: r.name, ...(r.machine ? { machine: r.machine } : {}), runs: r.runs, shipped: r.shipped, median: took(r.ship50), cameBack: r.cameBack, waited: r.asks + r.approvals ? took(r.waited) : 'none', commits: r.commits });

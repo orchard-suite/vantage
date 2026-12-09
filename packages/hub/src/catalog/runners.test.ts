@@ -34,7 +34,7 @@ describe('what runs on its own, in the catalog', () => {
 
     const tidy = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'tidy-up', budget: { amount: 20, per: '7d' } });
     await switchInstall(t.ctx, ada.principal, tidy.id, true);
-    const coach = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'], request: 'ASK-1', guidance: 'Keep it short.' });
+    const coach = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'], request: 'SW-1', guidance: 'Keep it short.' });
     await switchInstall(t.ctx, ada.principal, coach.id, true, 'bob@example.com');
     const bobs = (await t.ctx.db.query<{ id: string; slug: string }>("select id, slug from workspaces where kind = 'personal' and owner_user_id = $1", [bob.principal.userId]))[0]!;
     const own = await installJob(t.ctx, ada.principal, { workspace: bobs.slug, template: 'tidy-up' });
@@ -57,10 +57,10 @@ describe('what runs on its own, in the catalog', () => {
     expect(sent.some((e) => e.title === 'Bob notes')).toBe(false);
 
     expect(one('agent', `agent/${agent.id}`)).toMatchObject({ title: 'tidy-up', fields: { person: 'ada@example.com', client: 'graft', host: 'runtime-1', template: 'tidy-up' } });
-    expect(one('routine', 'routine/1')).toMatchObject({ fields: { on: 'moved', state: 'on', made_by: 'ada@example.com' }, relations: { delegation: `${PREFIX}delegation:${slug}/delegation/${standing.number}`, kind: `${PREFIX}kind:${slug}/kind/SW` } });
+    expect(one('routine', 'routine/1')).toMatchObject({ fields: { on: 'moved', state: 'on', made_by: 'ada@example.com' }, relations: { delegation: `${PREFIX}delegation:${slug}/delegation/${standing.number}`, kind: `${PREFIX}kind:${sent.find((e) => e.blueprint === `${PREFIX}kind` && e.title === 'Shop work')!.key}` } });
 
     expect(one('install', `install/${tidy.id}`)).toMatchObject({ title: 'tidy-up in shop-floor', fields: { template: 'tidy-up', mode: 'workspace', acts: 'suggest', budget: 20, budget_per: '7d', on: true, installed_by: 'ada@example.com', turned_on_by: ['ada@example.com'] }, relations: { workspace: ws, request: null } });
-    expect(one('install', `install/${coach.id}`)).toMatchObject({ fields: { mode: 'personal', guidance: 'Keep it short.', people: ['bob@example.com'], on_for: ['bob@example.com'], turned_on_by: ['ada@example.com'] }, relations: { workspace: ws, request: `${PREFIX}item:${slug}/ASK-1` } });
+    expect(one('install', `install/${coach.id}`)).toMatchObject({ fields: { mode: 'personal', guidance: 'Keep it short.', people: ['bob@example.com'], on_for: ['bob@example.com'], turned_on_by: ['ada@example.com'] }, relations: { workspace: ws, request: `${PREFIX}item:${slug}/SW-1` } });
     expect(one('install', `install/${own.id}`)).toMatchObject({ fields: { on: false }, relations: { workspace: `${PREFIX}workspace:${slug}/${bobs.slug}` } });
 
     expect(one('connector', 'shop-floor/connector/shop-catalog')).toMatchObject({ fields: { system: 'orrery', schedule: 'every 60 minutes', approval: 'approved', enabled: true }, relations: { workspace: ws } });

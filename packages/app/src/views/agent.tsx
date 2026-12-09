@@ -70,7 +70,7 @@ export function Delegation({ d }: { readonly d: DelegationCard }) {
           <b>{d.over.name}</b>
         ) : (
           <>
-            the kind <KeyChip k={d.over.prefix} /> {d.over.name}
+            the kind <KeyChip k={d.over.address} /> {d.over.name}
           </>
         )}
         {`, from ${d.grantedBy} on ${d.grantedOn}, until ${d.ends} `}

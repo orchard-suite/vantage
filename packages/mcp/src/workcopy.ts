@@ -225,10 +225,11 @@ export async function sync(api: TextApi, hub: string, dir: string, message: stri
       sent.add(path);
       continue;
     }
-    // A record under decisions/<REGISTRY>/ and an item under work/<KIND>/: a new file is made at the prefix.
-    const record = /^(?:decisions|work)\/([A-Z][A-Z0-9]{1,11})\/[^/]+\.md$/.exec(path);
-    if (e || record) {
-      const address = e?.address ?? record![1]!;
+    // A record under decisions/<REGISTRY>/ is made in that registry; an item under work/<space>/<kind>/ in that kind.
+    const record = /^decisions\/([A-Z][A-Z0-9]{1,11})\/[^/]+\.md$/.exec(path);
+    const item = /^work\/([a-z0-9][a-z0-9-]*)\/([a-z0-9][a-z0-9-]*)\/[^/]+\.md$/.exec(path);
+    if (e || record || item) {
+      const address = e?.address ?? (record ? record[1]! : `${item![1]}/work/${item![2]}`);
       const b = batch(`record:${path}`);
       b.writes.push({ address, text: bytes.toString('utf8'), ...(e ? { base: e.version } : {}) });
       b.from.set(address, path);

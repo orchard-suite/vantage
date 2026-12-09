@@ -126,7 +126,7 @@ export const DeliverySchema = z
   .object({
     branches: z.array(z.string().min(1).max(200)).max(50).default([]).describe('Globs of the branches a kind names as evidence'),
     environments: z.array(z.string().min(1).max(100)).max(50).default([]).describe('The environments a kind names as evidence, lower case'),
-    kinds: z.array(z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/)).max(500).optional().describe('The prefixes of the item kinds the hub has: a key of any other prefix, such as a record citation or SHA-256, names no item, and the run spends no forge call on it'),
+    kinds: z.array(z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/)).max(500).optional().describe('The key codes the hub has: a key of any other code, such as a record citation or SHA-256, names no item, and the run spends no forge call on it'),
     deployments: z
       .array(z.object({ repository: z.string().regex(REPOSITORY), environment: z.string().min(1).max(100), sha: z.string().regex(/^[0-9a-f]{40,64}$/), at: z.string().datetime({ offset: true }) }).strict())
       .max(5000)

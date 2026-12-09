@@ -17,6 +17,9 @@ import { useWrite } from '../lib/write.ts';
 type Evidence = EvidenceEntry;
 type Entry = Stage['entry'];
 /** A stage being edited; a fresh one takes its id from its name when the path is sent. */
+/** A kind's flow in the API: its address with a colon for the slash, so it is one step of the path. */
+const flowApi = (address: string): string => `/api/v1/kinds/${encodeURIComponent(address.replace('/', ':'))}/flow`;
+
 export interface Draft {
   readonly id: string;
   readonly text: string;
@@ -176,7 +179,7 @@ export function FlowEditor({ m, onPicture }: { readonly m: FlowEditorModel; read
     if (!touched.current) return;
     let gone = false;
     const t = setTimeout(() => {
-      send<{ svg: string; problems?: string[] }>('POST', `/api/v1/kinds/${encodeURIComponent(m.prefix)}/flow/preview`, { stages: payload(stages) })
+      send<{ svg: string; problems?: string[] }>('POST', `${flowApi(m.address)}/preview`, { stages: payload(stages) })
         .then((j) => {
           if (gone) return;
           onPicture(j.svg);
@@ -188,7 +191,7 @@ export function FlowEditor({ m, onPicture }: { readonly m: FlowEditorModel; read
       gone = true;
       clearTimeout(t);
     };
-  }, [stages, m.prefix, onPicture]);
+  }, [stages, m.address, onPicture]);
   const template = (t: 'expedited' | 'gated'): void => {
     if (stages.length && !window.confirm(`Replace the stages here with the ${t} template? Nothing changes until you save.`)) return;
     change(asDrafts(m.templates[t].stages, (s) => !m.spec?.stages.some((x) => x.id === s.id)));
@@ -257,8 +260,8 @@ export function FlowEditor({ m, onPicture }: { readonly m: FlowEditorModel; read
       ) : null}
       <WriteError text={w.error} />
       <div className="fl-save">
-        <button className="btn primary" type="button" disabled={w.busy} onClick={() => void w.run('POST', `/api/v1/kinds/${encodeURIComponent(m.prefix)}/flow`, { stages: payload(stages), expectedVersion: m.version })}>
-          Save {m.prefix}'s flow
+        <button className="btn primary" type="button" disabled={w.busy} onClick={() => void w.run('POST', `${flowApi(m.address)}`, { stages: payload(stages), expectedVersion: m.version })}>
+          Save this flow
         </button>
         <span className="none">Items keep their step. You cannot remove a step that items are in.</span>
       </div>

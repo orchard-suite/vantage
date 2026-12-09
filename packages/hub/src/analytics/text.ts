@@ -89,7 +89,7 @@ export function analyticsText(a: AnalyticsAnswer): string {
     '',
     '## Claim to shipped, by size, under each kind',
     '',
-    ...(a.bySize.length ? a.bySize.flatMap((k) => [`- ${k.prefix} ${k.name}`, ...k.sizes.map((s) => `  - ${s.size}: ${plural(s.n, 'item')}, median ${took(s.p50)}, 85% within ${took(s.p85)}`)]) : ['Nothing shipped.']),
+    ...(a.bySize.length ? a.bySize.flatMap((k) => [`- ${k.name} (${k.address})`, ...k.sizes.map((s) => `  - ${s.size}: ${plural(s.n, 'item')}, median ${took(s.p50)}, 85% within ${took(s.p85)}`)]) : ['Nothing shipped.']),
     '',
     ...(['agents', 'people', 'scopes', 'workspaces'] as const).flatMap((b) => [...breakdownText(a, b, address), '']),
     ...loadSection(a, address),

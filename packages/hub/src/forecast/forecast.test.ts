@@ -39,10 +39,10 @@ async function seeded() {
   // Six items done over the last weeks, one every three days, each four days from its start to done.
   for (let i = 1; i <= 6; i++) {
     await put(t.ctx, a, { kind: 'SW', title: `Done work ${i}` }, `sw${i}`);
-    await move(t.ctx, a, `SW-${i}`, { to: 'doing' }, `go${i}`);
-    await hold(t.ctx, a, `SW-${i}`, undefined, `h${i}`);
-    await move(t.ctx, a, `SW-${i}`, { to: 'done' }, `fin${i}`);
-    const id = (await findItem(t.ctx, a, `SW-${i}`)).item.id;
+    await move(t.ctx, a, `ADA-${i}`, { to: 'doing' }, `go${i}`);
+    await hold(t.ctx, a, `ADA-${i}`, undefined, `h${i}`);
+    await move(t.ctx, a, `ADA-${i}`, { to: 'done' }, `fin${i}`);
+    const id = (await findItem(t.ctx, a, `ADA-${i}`)).item.id;
     const done = Date.now() - i * 3 * DAY;
     await t.ctx.db.query("update item_events set at = $2 where item_id = $1 and type = 'moved' and data ->> 'to' = 'done'", [id, new Date(done)]);
     await t.ctx.db.query("update item_events set at = $2 where item_id = $1 and (type <> 'moved' or data ->> 'to' <> 'done')", [id, new Date(done - 4 * DAY)]);
@@ -55,7 +55,7 @@ describe('forecasts in the hub', () => {
     const { t, a } = await seeded();
     const text = await outline(t.ctx, a, parseAddress('SW#flow'));
     // The first event is 22 days old, so the window is 23 days, not 90 with most of them empty.
-    expect(text).toContain('SW flow over the 23 days');
+    expect(text).toContain('ada/shop-work flow over the 23 days');
     expect(text).toContain('6 done; cycle 50% 4 days, 85% 4 days (from 6)');
     expect(text).toContain('by owner:\n  ada@example.com: 6 done');
   });
@@ -68,36 +68,36 @@ describe('forecasts in the hub', () => {
     // Each has its own owner, so no lane queues one behind another.
     await put(t.ctx, a, { kind: 'PLAN', title: 'Faster checkout', owner: 'bob@example.com', labels: { horizon: 'now', start: today, end: addDays(today, 6) } }, 'p2');
     await put(t.ctx, a, { kind: 'PLAN', title: 'A side task', owner: 'carol@example.com', labels: { horizon: 'now', start: today, end: addDays(today, 6) } }, 'p3');
-    for (const k of ['PLAN-1', 'PLAN-2', 'PLAN-3']) await link(t.ctx, a, k, { rel: 'toward', target: 'PLANM-1' }, `t-${k}`);
+    for (const k of ['ADA-8', 'ADA-9', 'ADA-10']) await link(t.ctx, a, k, { rel: 'toward', target: 'ADA-7' }, `t-${k}`);
     await kept(t, a.orgId);
-    const lone = await itemPart(t.ctx, a, 'PLAN-2', 'forecast');
-    expect(lone).toContain(`PLAN-2 forecast: 50% by ${addDays(today, 4)}`);
-    await link(t.ctx, a, 'PLAN-2', { rel: 'waits-on', target: 'PLAN-1' }, 'w1');
+    const lone = await itemPart(t.ctx, a, 'ADA-9', 'forecast');
+    expect(lone).toContain(`ADA-9 forecast: 50% by ${addDays(today, 4)}`);
+    await link(t.ctx, a, 'ADA-9', { rel: 'waits-on', target: 'ADA-8' }, 'w1');
     await kept(t, a.orgId);
-    const [c] = await get(t.ctx, a, ['PLAN-2']);
-    expect(c && 'card' in c && c.card.forecast).toBe(`50% by ${addDays(today, 8)}, 85% by ${addDays(today, 8)}; from 6 cycle times of all work; after PLAN-1`);
-    expect(await itemPart(t.ctx, a, 'PLAN-2', 'forecast')).toContain('waits on: PLAN-1');
+    const [c] = await get(t.ctx, a, ['ADA-9']);
+    expect(c && 'card' in c && c.card.forecast).toBe(`50% by ${addDays(today, 8)}, 85% by ${addDays(today, 8)}; from 6 cycle times of all work; after ADA-8`);
+    expect(await itemPart(t.ctx, a, 'ADA-9', 'forecast')).toContain('waits on: ADA-8');
     // Every item ends on or before the milestone's date, so only the forecast puts it at risk.
-    const [m] = await get(t.ctx, a, ['PLANM-1']);
+    const [m] = await get(t.ctx, a, ['ADA-7']);
     const card = m && 'card' in m ? m.card : undefined;
     expect(card?.milestone?.status).toBe('at risk');
     expect(card?.milestone?.atRisk).toEqual([]);
     expect(card?.forecast).toContain(`at risk, its 85th percentile passes ${addDays(today, 6)}`);
-    const part = await itemPart(t.ctx, a, 'PLANM-1', 'forecast');
-    expect(part).toContain(`critical path, first to last (finish on median durations, slack in days):\n  PLAN-1  ${addDays(today, 4)}  slack 0\n  PLAN-2  ${addDays(today, 8)}  slack 0`);
-    expect(part).toContain(`off the path:\n  PLAN-3  ${addDays(today, 4)}  slack 4`);
-    expect(await outline(t.ctx, a, parseAddress('PLAN#critical-path'))).toContain('PLANM-1 Checkout ready forecast');
+    const part = await itemPart(t.ctx, a, 'ADA-7', 'forecast');
+    expect(part).toContain(`critical path, first to last (finish on median durations, slack in days):\n  ADA-8  ${addDays(today, 4)}  slack 0\n  ADA-9  ${addDays(today, 8)}  slack 0`);
+    expect(part).toContain(`off the path:\n  ADA-10  ${addDays(today, 4)}  slack 4`);
+    expect(await outline(t.ctx, a, parseAddress('PLAN#critical-path'))).toContain('ADA-7 Checkout ready forecast');
     // People see the range on the item's page and as a band on the roadmap's timeline, which ends at the milestone at risk.
-    expect((await itemPage(t, `/w/${ws.slug}/work/PLAN-2`, ada.headers)).side.when?.tiles).toContainEqual({ label: 'Almost surely by', day: dayText(addDays(today, 8)) });
+    expect((await itemPage(t, `/w/${ws.slug}/work/ADA-9`, ada.headers)).side.when?.tiles).toContainEqual({ label: 'Almost surely by', day: dayText(addDays(today, 8)) });
     const roadmap = await roadmapOf(t.ctx, a, 'PLAN');
-    expect(roadmap.items.find((i) => i.key === 'PLAN-2')?.forecast).toEqual({ p50: addDays(today, 8), p85: addDays(today, 8) });
-    expect(roadmap.milestone).toMatchObject({ key: 'PLANM-1', atRisk: true, path: ['PLAN-1', 'PLAN-2'] });
+    expect(roadmap.items.find((i) => i.key === 'ADA-9')?.forecast).toEqual({ p50: addDays(today, 8), p85: addDays(today, 8) });
+    expect(roadmap.milestone).toMatchObject({ key: 'ADA-7', atRisk: true, path: ['ADA-8', 'ADA-9'] });
     // A later date puts it back on track, and nothing wrote the items' own dates.
-    await put(t.ctx, a, { item: 'PLANM-1', labels: { date: addDays(today, 40) } }, 'm2');
+    await put(t.ctx, a, { item: 'ADA-7', labels: { date: addDays(today, 40) } }, 'm2');
     // A milestone's own date counts at once, before the job keeps the next forecast.
-    const [later] = await get(t.ctx, a, ['PLANM-1']);
+    const [later] = await get(t.ctx, a, ['ADA-7']);
     expect(later && 'card' in later && later.card.milestone?.status).toBe('on track');
-    expect((await findItem(t.ctx, a, 'PLAN-2')).item.labels).toEqual({ horizon: 'now', start: today, end: addDays(today, 6) });
+    expect((await findItem(t.ctx, a, 'ADA-9')).item.labels).toEqual({ horizon: 'now', start: today, end: addDays(today, 6) });
   });
 
   test('a forecast is kept at the feed position; after an event a read serves the kept one and asks the worker once', async () => {
@@ -111,12 +111,12 @@ describe('forecasts in the hub', () => {
     const jobs = () => t.ctx.db.query<{ n: number }>("select count(*)::int as n from jobs where kind = 'forecast' and org_id = $1 and state = 'queued'", [a.orgId]);
     const queued = (await jobs())[0]!.n;
     // A request never computes it: it serves the kept forecast and queues the job, once.
-    expect(Object.values((await forecastOf(t.ctx.db, a.orgId)).items).map((f) => f.key)).toEqual(['SW-7']);
+    expect(Object.values((await forecastOf(t.ctx.db, a.orgId)).items).map((f) => f.key)).toEqual(['ADA-7']);
     await forecastOf(t.ctx.db, a.orgId);
     expect((await jobs())[0]!.n).toBe(queued + 1);
     await kept(t, a.orgId);
     const second = await forecastOf(t.ctx.db, a.orgId);
-    expect(Object.values(second.items).map((f) => f.key).sort()).toEqual(['SW-7', 'SW-8']);
+    expect(Object.values(second.items).map((f) => f.key).sort()).toEqual(['ADA-7', 'ADA-8']);
   });
 
   test('a forecast another release made is computed again', async () => {
@@ -138,13 +138,13 @@ describe('forecasts in the hub', () => {
     await put(t.ctx, a, { kind: 'PLANM', title: 'Checkout ready', labels: { date: addDays(today, 6) } }, 'm1');
     await put(t.ctx, a, { kind: 'PLAN', title: 'Cache the prices', labels: { horizon: 'now' } }, 'p1');
     await put(t.ctx, a, { kind: 'PLAN', title: 'Faster checkout', owner: 'bob@example.com', labels: { horizon: 'now' } }, 'p2');
-    for (const k of ['PLAN-1', 'PLAN-2']) await link(t.ctx, a, k, { rel: 'toward', target: 'PLANM-1' }, `t-${k}`);
-    await link(t.ctx, a, 'PLAN-2', { rel: 'waits-on', target: 'PLAN-1' }, 'w1');
-    const body = 'Run the two in parallel.\n\n```proposal\nreason: The cache does not block the checkout.\nchanges:\n  - { id: c1, do: link, item: PLAN-2, rel: waits-on, target: PLAN-1, remove: true }\n```\n';
+    for (const k of ['ADA-8', 'ADA-9']) await link(t.ctx, a, k, { rel: 'toward', target: 'ADA-7' }, `t-${k}`);
+    await link(t.ctx, a, 'ADA-9', { rel: 'waits-on', target: 'ADA-8' }, 'w1');
+    const body = 'Run the two in parallel.\n\n```proposal\nreason: The cache does not block the checkout.\nchanges:\n  - { id: c1, do: link, item: ADA-9, rel: waits-on, target: ADA-8, remove: true }\n```\n';
     await put(t.ctx, a, { kind: 'PROP', title: 'Unblock the checkout', body }, 'pr1');
-    const diff = await itemPart(t.ctx, a, 'PROP-1', 'diff');
+    const diff = await itemPart(t.ctx, a, 'ADA-10', 'diff');
     expect(diff).toContain('forecast before and after:');
-    expect(diff).toContain(`PLANM-1: 50% by ${addDays(today, 8)}, 85% by ${addDays(today, 8)} → 50% by ${addDays(today, 4)}, 85% by ${addDays(today, 4)}, no longer at risk`);
-    expect(diff).toContain(`PLAN-2: 50% by ${addDays(today, 8)}, 85% by ${addDays(today, 8)} → 50% by ${addDays(today, 4)}`);
+    expect(diff).toContain(`ADA-7: 50% by ${addDays(today, 8)}, 85% by ${addDays(today, 8)} → 50% by ${addDays(today, 4)}, 85% by ${addDays(today, 4)}, no longer at risk`);
+    expect(diff).toContain(`ADA-9: 50% by ${addDays(today, 8)}, 85% by ${addDays(today, 8)} → 50% by ${addDays(today, 4)}`);
   });
 });

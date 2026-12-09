@@ -35,7 +35,7 @@ export function scopeRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json(await writeScopes(ctx, p, stringify(input), p.surface));
   });
 
-  reg.add({ method: 'put', path: '/workspaces/:workspace/scope', summary: 'Set where one workspace sits: its owner scope (null for the whole estate), the program it serves, its level (VAN-2015), and its work kind; a part left out stays. The workspace owner or an admin', tag: 'scopes', params: ['workspace'], auth: 'author', body: { scope: 'a scope id, or null', program: 'a scope id, or null', level: 'general|internal|restricted, or null for internal', workKind: 'a kind prefix in the workspace, or null' }, responses: { '200': '{ status, version, message }' } });
+  reg.add({ method: 'put', path: '/workspaces/:workspace/scope', summary: 'Set where one workspace sits: its owner scope (null for the whole estate), the program it serves, its level (VAN-2015), and its work kind; a part left out stays. The workspace owner or an admin', tag: 'scopes', params: ['workspace'], auth: 'author', body: { scope: 'a scope id, or null', program: 'a scope id, or null', level: 'general|internal|restricted, or null for internal', workKind: "a kind in the workspace by its address, or null" }, responses: { '200': '{ status, version, message }' } });
   app.put('/workspaces/:workspace/scope', async (c) => {
     const p = principal(c);
     const input = await body(c, PlaceBody);

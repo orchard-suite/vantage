@@ -20,11 +20,11 @@ describe('files on items', () => {
     await hub.call('vantage_write', { writes: [{ address: '~/shop-work', text: KIND }] });
     await hub.call('vantage_write', { writes: [{ address: 'SW', text: '---\ntitle: A recording\n---\n' }] });
     const bytes = new Uint8Array(40 * 1024 * 1024).map((_, i) => (i * 31) & 255);
-    const sent = await t.app.request('/api/v1/items/SW-1/files?name=walkthrough.mp4', { method: 'POST', headers: { ...me.headers, 'content-type': 'video/mp4', 'idempotency-key': 'big-file' }, body: new Blob([bytes]).stream(), duplex: 'half' } as RequestInit);
+    const sent = await t.app.request('/api/v1/items/AUTH-1/files?name=walkthrough.mp4', { method: 'POST', headers: { ...me.headers, 'content-type': 'video/mp4', 'idempotency-key': 'big-file' }, body: new Blob([bytes]).stream(), duplex: 'half' } as RequestInit);
     expect(sent.status).toBe(200);
     const [row] = await t.ctx.db.query<{ id: string; size: number; blob_key: string }>('select id, size, blob_key from item_files');
     expect(row!.size).toBe(bytes.length);
-    const back = await t.app.request(`/api/v1/items/SW-1/files/${row!.id}`, { headers: me.headers });
+    const back = await t.app.request(`/api/v1/items/AUTH-1/files/${row!.id}`, { headers: me.headers });
     expect(back.headers.get('content-length')).toBe(String(bytes.length));
     const hash = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex');
     expect(hash(new Uint8Array(await back.arrayBuffer()))).toBe(hash(bytes));

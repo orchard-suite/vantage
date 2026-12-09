@@ -30,7 +30,7 @@ import { schemeText } from '../decisions/numbering.ts';
 import { STATUSES, type DecisionStatus } from '../decisions/types.ts';
 import { badRequest } from '../http.ts';
 import { BUDGET, countLines, guideOutline, headingOutline, headings, schemaOutline } from '@vantage/mcp';
-import { LOAD_BUDGETS, loadAddress, thingAddress, type Address } from './address.ts';
+import { LOAD_BUDGETS, listAddress, loadAddress, thingAddress, type Address } from './address.ts';
 import { pagePaths, readThing, recordAt, requireDocumentAt } from './things.ts';
 import { workspaceAt } from './workspace-at.ts';
 import { yamlOutline } from './yaml-outline.ts';
@@ -126,7 +126,7 @@ async function root(ctx: AppContext, p: Principal): Promise<string> {
   if (!registries.length) lines.push('  none');
   const kinds = await kindsFor(ctx, p);
   lines.push('', 'kinds of tracked items (outline one for its items):');
-  for (const k of kinds) lines.push(`  ${k.prefix}  ${k.name}  (workspace ${workspaces.find((w) => w.id === k.workspace_id)?.slug ?? 'shared'})`);
+  for (const k of kinds) lines.push(`  ${listAddress(k.address)}  ${k.name}`);
   if (!kinds.length) lines.push('  none; a kind is a document with a kind block (guide#kinds-and-items)');
   const bundles = await bundlesRead(ctx.db, p);
   if (bundles.length) {
@@ -150,7 +150,7 @@ async function workspace(ctx: AppContext, p: Principal, slug: string): Promise<s
   if (keepsJournal(ws)) lines.push(`  ${ws.slug}/${JOURNAL}  the journal, ${plural(await countDays(ctx, ws.id), 'day')} written (outline it for its days)`);
   for (const r of registries) lines.push(`  registry ${r.prefix}  ${r.name}  ${n(await countDecisions(ctx.db, [r.id]))} records`);
   const kinds = (await kindsFor(ctx, p)).filter((x) => x.workspace_id === ws.id);
-  for (const k of kinds) lines.push(`  kind ${k.prefix}  ${k.name}  (outline ${k.prefix} for its items)`);
+  for (const k of kinds) lines.push(`  kind ${k.name}  (outline ${listAddress(k.address)} for its items)`);
   if (kinds.some((k) => isGoal(k.definition))) lines.push(`  ${ws.slug}#goals:${dayOf().slice(0, 4)}  its goals for a year, nested, with progress`);
   return fit(lines, `vantage_find with in: ${ws.slug}`);
 }
@@ -274,7 +274,7 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
   const a = await placeAddress(ctx, p, given);
   switch (a.kind) {
     case 'kind':
-      return fit((await kindOutline(ctx, p, a.prefix, a.part)).split('\n'), `vantage_outline ${a.prefix}#<state>`);
+      return fit((await kindOutline(ctx, p, a.prefix, a.part)).split('\n'), `vantage_outline ${listAddress(a.prefix)}#<state>`);
     case 'item':
       return withLinks(ctx, p, a.key, fit((await itemOutline(ctx, p, a.key)).split('\n'), `vantage_read ${a.key}`));
     case 'root':

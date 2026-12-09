@@ -69,17 +69,17 @@ describe('3070: an item names a commit\'s pipeline as proof, and ships once it p
   test('a running pipeline is asked again; verified, it is linked and ships the item reported done; a failed one comes back as a note', async () => {
     const { t, p, run, reads } = await seeded();
     for (const title of ['Landed work', 'Broken work']) await put(t.ctx, p, { kind: 'PLAN', title }, title);
-    for (const key of ['PLAN-1', 'PLAN-2']) await move(t.ctx, p, key, { to: 'reported', note: 'done, waiting on its pipeline' }, `m-${key}`);
-    const asked = await link(t.ctx, p, 'PLAN-1', { rel: 'proof', target: `pipeline:${REPO}@${LANDED.slice(0, 9)}` }, 'l1');
+    for (const key of ['AUTH-1', 'AUTH-2']) await move(t.ctx, p, key, { to: 'reported', note: 'done, waiting on its pipeline' }, `m-${key}`);
+    const asked = await link(t.ctx, p, 'AUTH-1', { rel: 'proof', target: `pipeline:${REPO}@${LANDED.slice(0, 9)}` }, 'l1');
     expect(asked.line).toContain(`checks the pipeline of commit ${REPO}@${LANDED.slice(0, 8)}`);
-    await link(t.ctx, p, 'PLAN-2', { rel: 'proof', target: `pipeline:${REPO}@${FAILED}` }, 'l2');
+    await link(t.ctx, p, 'AUTH-2', { rel: 'proof', target: `pipeline:${REPO}@${FAILED}` }, 'l2');
     const item = async (key: string): Promise<Found> => findItem(t.ctx, p, key);
 
     // Running: the commit is linked, nothing is verified, and the check stays.
     expect((await run()).changes![0]!.checked!.find((k) => k.sha === LANDED.slice(0, 9))!.verify).toEqual({ state: 'running', pipeline: '41' });
-    expect((await item('PLAN-1')).item.links.filter((l) => l.rel === 'proof').map((l) => l.target)).toEqual([`commit:${REPO}@${LANDED}@2025-06-01T10:00:00.000Z`]);
-    expect((await item('PLAN-1')).item.state).toBe('reported');
-    expect((await notes(t.ctx, await item('PLAN-2'))).lines.join('\n')).toContain('pipeline 42 for commit f0f0f0f0 failed');
+    expect((await item('AUTH-1')).item.links.filter((l) => l.rel === 'proof').map((l) => l.target)).toEqual([`commit:${REPO}@${LANDED}@2025-06-01T10:00:00.000Z`]);
+    expect((await item('AUTH-1')).item.state).toBe('reported');
+    expect((await notes(t.ctx, await item('AUTH-2'))).lines.join('\n')).toContain('pipeline 42 for commit f0f0f0f0 failed');
     expect((await t.ctx.db.query<{ sha: string; pipeline: boolean }>('select sha, pipeline from commit_checks order by sha')).map((r) => [r.sha, r.pipeline])).toEqual([[LANDED.slice(0, 9), true], [FAILED, false]]);
 
     // Verified: the pipeline is linked, and the item ships on the day it finished.
@@ -89,7 +89,7 @@ describe('3070: an item names a commit\'s pipeline as proof, and ships once it p
     } finally {
       pipeline = 'running';
     }
-    const shipped = await item('PLAN-1');
+    const shipped = await item('AUTH-1');
     expect(shipped.item.links.map((l) => l.target)).toContain(`verified:${REPO}@41@2025-06-01T10:08:00.000Z@${LANDED}`);
     expect(shipped.item.state).toBe('shipped');
     expect(new Date(shipped.item.stateSince).toISOString()).toBe('2025-06-01T10:08:00.000Z');
@@ -99,14 +99,14 @@ describe('3070: an item names a commit\'s pipeline as proof, and ships once it p
     reads.length = 0;
     await run();
     expect(reads.some((u) => u.includes('/pipelines'))).toBe(false);
-    expect((await link(t.ctx, p, 'PLAN-1', { rel: 'proof', target: `pipeline:${REPO}@${LANDED}` }, 'l3')).status).toBe('unchanged');
+    expect((await link(t.ctx, p, 'AUTH-1', { rel: 'proof', target: `pipeline:${REPO}@${LANDED}` }, 'l3')).status).toBe('unchanged');
     await t.ctx.db.close();
   });
 
   test('a verified pipeline is never named by hand, and a pipeline is only ever proof', async () => {
     const { t, p } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Typed' }, 'r1');
-    const refused = (rel: string, target: string) => link(t.ctx, p, 'PLAN-1', { rel, target }, `${rel}${target}`).then(() => '', (e: Error) => e.message);
+    const refused = (rel: string, target: string) => link(t.ctx, p, 'AUTH-1', { rel, target }, `${rel}${target}`).then(() => '', (e: Error) => e.message);
     expect(await refused('proof', `verified:${REPO}@41@2025-06-01T10:08:00.000Z@${LANDED}`)).toContain('never named by hand');
     expect(await refused('relates', `pipeline:${REPO}@${LANDED}`)).toContain('only ever proof');
     await t.ctx.db.close();

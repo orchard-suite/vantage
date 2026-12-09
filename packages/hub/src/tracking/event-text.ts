@@ -73,6 +73,10 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     }
     case 'tracked':
       return `changed ${d.changes.map((c) => c.field).join(', ') || 'it'} in its tracker`;
+    case 'renumbered':
+      return `took the key ${d.key}; it was ${d.from}`;
+    case 'rekinded':
+      return `became another kind of work, now ${stateWords(d.state)}`;
     case 'restated':
       return `updated it after its steps changed${d.from === d.to ? '' : `, now ${stateWords(d.to)}`}`;
     case 'relabeled': {

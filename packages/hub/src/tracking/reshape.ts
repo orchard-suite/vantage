@@ -8,15 +8,16 @@
  * kind starts and a kept item that was approved goes back to be shaped. A
  * proposal carries one as a change (VAN-3028).
  */
+import { mint } from './codes.ts';
 import { tooLong, WRITTEN_TITLE_RULE } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
-import type { Db } from '../db/db.ts';
+import { maybe, type Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { randomId } from '../crypto.ts';
 import { badRequest, forbidden, HttpError } from '../http.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { findItem, requireAuthor, type Found } from './access.ts';
-import { classOf, kindByPrefix, startState, stateOf, type KindDef, type KindRow } from './kinds.ts';
+import { classOf, kindNamed, startState, stateOf, type KindDef, type KindRow } from './kinds.ts';
 import { checkMove, membersOf, namedBy, openMoves, type Members } from './gate.ts';
 import { checkLabels } from './labels.ts';
 import { defaultsFor } from './owner.ts';
@@ -73,11 +74,12 @@ async function openParts(ctx: AppContext, id: string): Promise<string[]> {
 
 /** The kind a promoted criterion goes to: the one named, else the item's own kind when it may be its part, else its kind's first part kind. */
 async function partKind(ctx: AppContext, p: Principal, f: Found, named: string | undefined): Promise<KindRow> {
-  const parts = f.kind.definition.parts;
-  const prefix = named ? named.toUpperCase() : parts.includes(f.kind.prefix) ? f.kind.prefix : parts[0];
-  if (!prefix || !parts.includes(prefix)) throw badRequest(`a ${prefix ?? 'part'} item cannot be part of ${f.item.key}: kind ${f.kind.prefix} lists ${parts.join(', ') || 'no kinds'} as its parts`);
-  if (prefix === f.kind.prefix) return f.kind;
-  return (await kindByPrefix(ctx.db, p.orgId, prefix)) ?? Promise.reject(badRequest(`no kind ${prefix}`));
+  const ids = f.kind.definition.partIds ?? [];
+  const home = f.kind.address.slice(0, f.kind.address.indexOf('/'));
+  const kind = named ? await kindNamed(ctx.db, p.orgId, named, home) : ids.includes(f.kind.id) ? f.kind : ids[0] ? await maybe<KindRow>(ctx.db, 'select * from item_kinds where id = $1', [ids[0]]) : undefined;
+  if (named && !kind) throw badRequest(`no kind ${named}`);
+  if (!kind || !ids.includes(kind.id)) throw badRequest(`a ${kind?.address ?? 'part'} item cannot be part of ${f.item.key}: kind ${f.kind.address} lists ${f.kind.definition.parts.join(', ') || 'no kinds'} as its parts`);
+  return kind;
 }
 
 /** Resolves a reshape as the caller sees the plan; refuses one the plan cannot take. */
@@ -126,7 +128,7 @@ export async function planReshape(ctx: AppContext, p: Principal, f: Found, act: 
   }
   const kept = await findItem(ctx, p, act.into);
   if (kept.item.id === s.id) throw badRequest(`${s.key} cannot merge into itself; into names the item that takes it in`);
-  if (kept.kind.id !== f.kind.id) throw badRequest(`${s.key} merges only into an item of its own kind, ${f.kind.prefix}; ${kept.item.key} is ${kept.kind.prefix}`);
+  if (kept.kind.id !== f.kind.id) throw badRequest(`${s.key} merges only into an item of its own kind, ${f.kind.address}; ${kept.item.key} is ${kept.kind.address}`);
   if (!open(kept.item)) throw new HttpError(409, `${kept.item.key} is ${kept.item.state}, which is closed; ${s.key} merges only into open work`);
   return { ...base, also: [{ f: kept, members }], keptGround: await groundOf(ctx, kept.item) };
 }
@@ -158,13 +160,12 @@ export function closePath(def: KindDef, s: Pick<ItemState, 'state' | 'key'>, mer
 /** A new item made by a reshape: the next key of its kind, at its first state. */
 async function made(tx: Db, p: Principal, kind: NonNullable<Plan['kind']>, title: string, body: string | undefined, labels: Readonly<Record<string, LabelValue>>, then: (id: string) => EventData[], proposal: string | undefined): Promise<{ events: Pending[]; key: string }> {
   const def = kind.row.definition;
-  const n = Number((await tx.query<{ number: number }>('update item_kinds set next_number = next_number + 1 where id = $1 returning next_number - 1 as number', [kind.row.id]))[0]!.number);
+  const { series, number: n, key } = await mint(tx, kind.row);
   const id = randomId();
-  const key = `${kind.row.prefix}-${n}`;
   const start = startState(def);
   const bodyId = body?.trim() ? await saveBody(tx, id, body) : null;
   const named = (x: ItemState): Named[] => namedBy(def, x, kind.members);
-  const created: EventData = { type: 'created', key, number: n, kindId: kind.row.id, workspaceId: kind.row.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: p.userId, labels, revision: null, bodyId, owner: kind.at.steward, scope: kind.at.scope };
+  const created: EventData = { type: 'created', key, number: n, series, kindId: kind.row.id, workspaceId: kind.row.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: p.userId, labels, revision: null, bodyId, owner: kind.at.steward, scope: kind.at.scope };
   return { key, events: [created, ...then(id)].map((data) => ({ id, data, named, ...(proposal ? { proposal } : {}) })) };
 }
 
@@ -266,7 +267,7 @@ export async function requireWrites(ctx: AppContext, p: Principal, plan: Plan): 
   for (const x of [plan.f, ...plan.also.map((a) => a.f)]) requireAuthor(x);
   if (!plan.kind || plan.kind.row.id === plan.f.kind.id) return;
   const writes = (await accessibleWorkspaces(ctx.db, p)).some((w) => w.role === 'author' && w.id === plan.kind!.row.workspace_id);
-  if (!writes) throw forbidden(`a new ${plan.kind.row.prefix} item needs the author role in the workspace that holds the kind`);
+  if (!writes) throw forbidden(`a new ${plan.kind.row.address} item needs the author role in the workspace that holds the kind`);
 }
 
 /** Reshapes an item in one act: promote a criterion, demote a part, split, or merge. */

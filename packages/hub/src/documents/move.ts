@@ -17,6 +17,8 @@
  * old workspace's level or higher.
  */
 import { kindsMoved } from '../models/kind-counts.ts';
+import { spaceSeries } from '../tracking/codes.ts';
+import { intoSeries } from '../tracking/rekey.ts';
 import { wantReaders } from '../models/desk.ts';
 import type { AppContext } from '../context.ts';
 import type { Surface } from '../audit.ts';
@@ -86,8 +88,19 @@ export async function moveDocument(ctx: AppContext, actor: MoveActor, document: 
     );
     await tx.query('update publications set workspace_id = $2 where document_id = $1', [document.id, to.id]);
     await tx.query('update revisions set workspace_id = $2 where document_id = $1 and workspace_id is not null', [document.id, to.id]);
-    const kinds = await tx.query<{ id: string }>('update item_kinds set workspace_id = $2 where document_id = $1 returning id', [document.id, to.id]);
+    const kinds = await tx.query<{ id: string; series_id: string | null }>('update item_kinds set workspace_id = $2 where document_id = $1 returning id, series_id', [document.id, to.id]);
     const items = kinds.length ? await tx.query<{ key: string }>('update item_rows set workspace_id = $2 where kind_id = any($1::text[]) returning key', [kinds.map((k) => k.id), to.id]) : [];
+    // A kind that keeps numbers of its own takes them along; any other gives its items to the code of the space it goes to, and each old key still finds its item (VAN-3144).
+    for (const k of across ? kinds : []) {
+      if (k.series_id) {
+        await tx.query('update key_series set workspace_id = $2 where id = $1', [k.series_id, to.id]);
+        continue;
+      }
+      const series = await spaceSeries(tx, to.id);
+      const ids = await tx.query<{ id: string }>('select id from item_rows where kind_id = $1 order by created_at, id', [k.id]);
+      await intoSeries(tx, actor.orgId, ids.map((r) => r.id), series);
+      await tx.query('update key_codes set series_id = $2 where kind_id = $1 and home_id = $1', [k.id, series]);
+    }
     // The items move with no event, so the read models that hold them are told here (VAN-3123).
     await kindsMoved(tx, kinds.map((k) => k.id));
     await wantReaders(tx, items.map((i) => i.key));

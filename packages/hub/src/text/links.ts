@@ -6,6 +6,7 @@
  * keys in its words through `linksFor`. Records are read through the one
  * resolver (VAN-3045), so a number a record held before it moved still links.
  */
+import { itemsByKey } from '../tracking/keys.ts';
 import { asideOf, keyPrefix, parseDecisionRef, splitKeys, TERM_KEY, type KeyLink, type KeyLinks } from '@vantage/model';
 import { parse as parseYaml } from 'yaml';
 import type { AppContext } from '../context.ts';
@@ -41,7 +42,7 @@ export const standardLink = (ctx: Pick<AppContext, 'config'>, workspace: string)
 export const itemLink = (ctx: Pick<AppContext, 'config'>, workspace: string, key: string): string => at(ctx, workspace, 'work', key);
 
 /** A kind's board: its items in the Work tab of the workspace that holds it. */
-export const boardLink = (ctx: Pick<AppContext, 'config'>, workspace: string, kind: string): string => `${ctx.config.PUBLIC_URL}/w/${encodeURIComponent(workspace)}?tab=work&kind=${encodeURIComponent(kind)}`;
+export const boardLink = (ctx: Pick<AppContext, 'config'>, workspace: string, kind: string): string => `${ctx.config.PUBLIC_URL}/w/${encodeURIComponent(workspace)}?tab=work&kind=${encodeURIComponent(kind.slice(kind.indexOf('/') + 1))}`;
 
 /** The slug of a workspace by its id, for a thing that knows only the id. */
 export async function workspaceSlug(ctx: AppContext, id: string): Promise<string> {
@@ -90,10 +91,10 @@ export async function linksFor(ctx: AppContext, reader: LinkReader, keys: Iterab
     }
   }
   const [kinds, registries] = await Promise.all([
-    ctx.dbRead.query<{ prefix: string }>('select prefix from item_kinds where org_id = $1', [orgId]),
+    ctx.dbRead.query<{ address: string }>('select code as address from key_codes where org_id = $1', [orgId]),
     ctx.dbRead.query<{ prefix: string }>('select prefix from decision_registries where org_id = $1', [orgId]),
   ]);
-  const kindSet = new Set(kinds.map((k) => k.prefix));
+  const kindSet = new Set(kinds.map((k) => k.address));
   const items = wanted.filter((k) => kindSet.has(keyPrefix(k)));
   if (items.length) {
     const reach = isCopy(reader) ? undefined : await reachOf(ctx, reader);
@@ -104,15 +105,23 @@ export async function linksFor(ctx: AppContext, reader: LinkReader, keys: Iterab
       params.push(...v.params);
       return ` and ${v.sql}`;
     };
-    const params: unknown[] = [orgId, items];
+    // A key typed in text names its item for good (VAN-3144): one the item held once links to it, and the hover says its key now.
+    const named = await itemsByKey(ctx.dbRead, orgId, items);
+    const params: unknown[] = [orgId, [...new Set(named.values())]];
     const where = seen(params);
     // A discarded item stays citable (VAN-3109): its key reads as its pointer and opens the item that replaced it.
-    const rows = await ctx.dbRead.query<{ key: string; title: string; slug: string; to: string | null; gone: boolean }>(
-      `select i.key, i.title, w.slug, i.discarded ->> 'to' as to, i.discarded is not null as gone from item_rows i join workspaces w on w.id = i.workspace_id where i.org_id = $1 and i.key = any($2::text[])${where}`,
-      params,
+    const byId = new Map(
+      (
+        await ctx.dbRead.query<{ id: string; key: string; title: string; slug: string; to: string | null; gone: boolean }>(
+          `select i.id, i.key, i.title, w.slug, i.discarded ->> 'to' as to, i.discarded is not null as gone from item_rows i join workspaces w on w.id = i.workspace_id where i.org_id = $1 and i.id = any($2::text[])${where}`,
+          params,
+        )
+      ).map((r) => [r.id, r]),
     );
+    // Each row under the key as it was typed.
+    const rows = [...named].flatMap(([typed, id]) => (byId.has(id) ? [{ ...byId.get(id)!, typed }] : []));
     const live = rows.filter((r) => !r.gone);
-    for (const r of live) out.set(r.key, { kind: 'item', url: itemLink(ctx, r.slug, r.key), title: r.title });
+    for (const r of live) out.set(r.typed, { kind: 'item', url: itemLink(ctx, r.slug, r.key), title: r.typed === r.key ? r.title : `${r.key} ${r.title}` });
     const tos = [...new Set(rows.flatMap((r) => (r.gone && r.to ? [r.to] : [])))];
     const to = new Map<string, { key: string; slug: string }>();
     if (tos.length) {
@@ -124,7 +133,7 @@ export async function linksFor(ctx: AppContext, reader: LinkReader, keys: Iterab
     for (const r of rows.filter((x) => x.gone)) {
       const next = r.to ? to.get(r.to) : undefined;
       const aside = `discarded${next ? `, see ${next.key}` : ''}`;
-      out.set(r.key, { kind: 'item', url: next ? itemLink(ctx, next.slug, next.key) : itemLink(ctx, r.slug, r.key), title: aside, aside });
+      out.set(r.typed, { kind: 'item', url: next ? itemLink(ctx, next.slug, next.key) : itemLink(ctx, r.slug, r.key), title: aside, aside });
     }
   }
   const regSet = new Set(registries.map((r) => r.prefix));

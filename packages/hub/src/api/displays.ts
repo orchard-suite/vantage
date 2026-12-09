@@ -16,7 +16,7 @@ import { body, principal, who } from './common.ts';
 import { requireWorkspace } from '../authz.ts';
 import { audit } from '../audit.ts';
 import { badRequest } from '../http.ts';
-import { kindsIn } from '../tracking/kinds.ts';
+import { kindAmong, kindSlug, kindsIn } from '../tracking/kinds.ts';
 import { placeOf, PlaceDisplaySchema, SpaceDisplaysSchema, ViewDisplaySchema, VIEWS } from '../prefs/display.ts';
 import { BOARD_VIEWS_MAX, BoardViewInputSchema, boardViewsAt, columnsProblem, keepBoardViews, ViewIdSchema, type BoardView } from '../prefs/board-views.ts';
 import { parseQuery } from '../tracking/query.ts';
@@ -27,22 +27,20 @@ const SharedBody = z.object({ view: z.enum(VIEWS), display: ViewDisplaySchema })
 export function displayRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: '/workspaces/:workspace/displays', summary: "The space's default display for everyone, by list: a kind's prefix, or all for all its work. A reader's own display wins over it", tag: 'workspaces', params: ['workspace'], auth: 'viewer', responses: { '200': '{ displays: { "<space>/<prefix>": { view, views: { <view>: { group, order, props, density } } } } }' } });
+  reg.add({ method: 'get', path: '/workspaces/:workspace/displays', summary: "The space's default display for everyone, by list: a kind's slug in the space, or all for all its work. A reader's own display wins over it", tag: 'workspaces', params: ['workspace'], auth: 'viewer', responses: { '200': '{ displays: { "<space>/<kind>": { view, views: { <view>: { group, order, props, density } } } } }' } });
   app.get('/workspaces/:workspace/displays', async (c) => {
     const ws = await requireWorkspace(ctx.db, principal(c), c.req.param('workspace'), 'viewer');
     const parsed = SpaceDisplaysSchema.safeParse(ws.settings['displays'] ?? {});
     return c.json({ displays: parsed.success ? parsed.data : {} });
   });
 
-  reg.add({ method: 'put', path: '/workspaces/:workspace/displays/:list', summary: "Set the default for everyone on one of the space's lists, a kind's prefix or all: the view it opens on and that view's choices. Only a person who may author the space sets it", tag: 'workspaces', params: ['workspace', 'list'], body: { view: 'list, board, backlog, timeline, path, table, or tree', display: '{ group, order, props, density }' }, auth: 'author', responses: { '200': 'set', '400': 'a list the space does not hold' } });
+  reg.add({ method: 'put', path: '/workspaces/:workspace/displays/:list', summary: "Set the default for everyone on one of the space's lists, a kind's slug or all: the view it opens on and that view's choices. Only a person who may author the space sets it", tag: 'workspaces', params: ['workspace', 'list'], body: { view: 'list, board, backlog, timeline, path, table, or tree', display: '{ group, order, props, density }' }, auth: 'author', responses: { '200': 'set', '400': 'a list the space does not hold' } });
   app.put('/workspaces/:workspace/displays/:list', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
     const list = c.req.param('list');
-    const kinds = await kindsIn(ctx.db, p.orgId, [ws.id]);
-    if (list !== 'all' && !kinds.some((k) => k.prefix === list)) throw badRequest(`${ws.slug} holds no kind ${list}; name one of its kinds (${kinds.map((k) => k.prefix).join(', ') || 'none'}) or all`);
+    const { place } = await boardOf(ws, p.orgId, list);
     const input = await body(c, SharedBody);
-    const place = placeOf(ws.slug, list === 'all' ? undefined : list);
     // One place changes in one statement, so two authors setting two lists never undo each other.
     const current = PlaceDisplaySchema.parse((SpaceDisplaysSchema.safeParse(ws.settings['displays'] ?? {}).data ?? {})[place] ?? {});
     const next = { view: input.view, views: { ...current.views, [input.view]: input.display } };
@@ -51,16 +49,16 @@ export function displayRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json({ place, display: next });
   });
 
-  /** The place of one of the space's boards, a kind's prefix or all, and that kind. */
+  /** The place of one of the space's boards, a kind's slug or all, and that kind. */
   const boardOf = async (ws: AccessibleWorkspace, orgId: string, list: string) => {
     const kinds = await kindsIn(ctx.db, orgId, [ws.id]);
-    const kind = kinds.find((k) => k.prefix === list);
-    if (list !== 'all' && !kind) throw badRequest(`${ws.slug} holds no kind ${list}; name one of its kinds (${kinds.map((k) => k.prefix).join(', ') || 'none'}) or all`);
-    return { place: placeOf(ws.slug, list === 'all' ? undefined : list), kind };
+    const kind = list === 'all' ? undefined : await kindAmong(ctx.db, orgId, kinds, list, ws.slug);
+    if (list !== 'all' && !kind) throw badRequest(`${ws.slug} holds no kind ${list}; name one of its kinds (${kinds.map((k) => kindSlug(k)).join(', ') || 'none'}) or all`);
+    return { place: placeOf(ws.slug, kind?.address), kind };
   };
   const keepViews = (wsId: string, place: string, views: readonly BoardView[]) => keepBoardViews(ctx.db, wsId, place, views);
 
-  reg.add({ method: 'get', path: '/workspaces/:workspace/boards/:list', summary: "A board's shared named views (VAN-3101), a kind's prefix or all: each with its query, swimlanes, card fields, order, density, the states it folds into named columns, who made it, and the day it was last opened. The board's columns are always the lifecycle", tag: 'workspaces', params: ['workspace', 'list'], auth: 'viewer', responses: { '200': '{ views: [...] }' } });
+  reg.add({ method: 'get', path: '/workspaces/:workspace/boards/:list', summary: "A board's shared named views (VAN-3101), a kind's slug or all: each with its query, swimlanes, card fields, order, density, the states it folds into named columns, who made it, and the day it was last opened. The board's columns are always the lifecycle", tag: 'workspaces', params: ['workspace', 'list'], auth: 'viewer', responses: { '200': '{ views: [...] }' } });
   app.get('/workspaces/:workspace/boards/:list', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'viewer');

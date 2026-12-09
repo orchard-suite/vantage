@@ -50,6 +50,7 @@ import { readRun, runCause, runsNet } from '../catalog/runs.ts';
 import { runIndex } from '../indexing/feed.ts';
 import { reconcileIndex } from '../indexing/reconcile.ts';
 import { backfillLists, listsFor } from '../tracking/projects.ts';
+import { rekeySpace } from '../tracking/rekey.ts';
 import { relayShipped } from '../tracking/register.ts';
 import { judgeChecks } from '../tracking/check-judge.ts';
 import { reworkKind, reworkUnheld } from '../tracking/worked.ts';
@@ -184,6 +185,7 @@ export function createWorker(ctx: AppContext): Worker {
     if (job.kind === 'load-census') return runCensus(ctx);
     if (job.kind === 'bundle-notices') return runBundleNotices(ctx, job);
     if (job.kind === 'space-lists') return listsFor(ctx, String(job.payload['workspace']));
+    if (job.kind === 'rekey') return rekeySpace(ctx, String(job.payload['workspace']));
     if (job.kind === 'exception-end') return endException(ctx, job.org_id, Number(job.payload['number']), String(job.payload['ends']));
     return Promise.reject(new Error(`unknown job kind ${String(job.kind)}`));
   };

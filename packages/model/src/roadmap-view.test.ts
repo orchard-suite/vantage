@@ -12,12 +12,12 @@ describe('roadmap view (VAN-3036)', () => {
   test('a document that defines a kind and draws nothing gets a roadmap of its items, opening on its timeline', () => {
     const { model, diagnostics } = loadModelFromText(kind);
     expect(diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
-    expect(model?.views).toEqual([{ id: 'roadmap', title: 'Comet slices', kind: 'roadmap', of: 'CMT', look: 'timeline', tags: [] }]);
+    expect(model?.views).toEqual([{ id: 'roadmap', title: 'Comet slices', kind: 'roadmap', of: '.', look: 'timeline', tags: [] }]);
   });
 
   test('a roadmap view names its kind, its look, and a milestone; the kind defaults to the document own', () => {
     const { model } = loadModelFromText(`${kind}views:\n  - { id: plan, title: Plan, kind: roadmap, look: path, toward: CMT-30 }\n`);
-    expect(model?.views[0]).toMatchObject({ kind: 'roadmap', of: 'CMT', look: 'path', toward: 'CMT-30' });
+    expect(model?.views[0]).toMatchObject({ kind: 'roadmap', of: '.', look: 'path', toward: 'CMT-30' });
   });
 
   test('a roadmap with no kind to draw is refused', () => {

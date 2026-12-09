@@ -5,7 +5,7 @@
  * hard delete is an event that blanks what the earlier events said and keeps
  * their place in the order (VAN-3006).
  */
-import { parseDocumentText } from '@vantage/model';
+import { parseDocumentText, slug as slugOf } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
@@ -14,7 +14,7 @@ import { HttpError, badRequest, forbidden } from '../http.ts';
 import { saveDocument } from '../documents/save.ts';
 import { requireApp } from './apps.ts';
 import { findItem } from './access.ts';
-import { kindByPrefix } from './kinds.ts';
+import { kindNamed } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { answered, append, stateById } from './store.ts';
 import type { EventData } from './state.ts';
@@ -22,28 +22,34 @@ import { blank } from './blank.ts';
 import { actorOf, type WriteAnswer } from './write.ts';
 import { itemTransaction } from './feed.ts';
 
-/** Saves a kind's file: the document that holds the kind, made or changed. A module loads only its own kinds, into its own workspace. */
-export async function loadKind(ctx: AppContext, p: Principal, prefix: string, yaml: string, workspace: string | undefined): Promise<{ status: string; line: string }> {
-  const parsed = parseDocumentText(yaml, `${prefix}.vantage.yaml`);
+/**
+ * Saves a kind's file: the document that holds the kind, made or changed.
+ * A module loads only its own kinds, into its own workspace. `name` is the
+ * kind's slug there, or any name the kind answers to (VAN-3144).
+ */
+export async function loadKind(ctx: AppContext, p: Principal, name: string, yaml: string, workspace: string | undefined): Promise<{ status: string; line: string }> {
+  const parsed = parseDocumentText(yaml, `${name}.vantage.yaml`);
   const kind = parsed.document?.kind;
   if (!kind) throw badRequest('a kinds file is a Vantage document with a kind block');
-  if (kind.prefix !== prefix.toUpperCase()) throw badRequest(`the file defines ${kind.prefix}, not ${prefix.toUpperCase()}`);
-  let workspaceId: string;
+  let ws: { id: string; slug: string };
   if (p.module) {
     const app = await requireApp(ctx, p);
-    if (!app.kinds.includes(kind.prefix)) throw forbidden(`app ${app.name} works ${app.kinds.join(', ') || 'no kinds'}, not ${kind.prefix}`);
-    workspaceId = app.workspace_id;
+    if (!app.kinds.some((k) => k.toLowerCase() === name.toLowerCase())) throw forbidden(`app ${app.name} works ${app.kinds.join(', ') || 'no kinds'}, not ${name}`);
+    const own = await maybe<{ id: string; slug: string }>(ctx.db, 'select id, slug from workspaces where id = $1', [app.workspace_id]);
+    if (!own) throw badRequest(`app ${app.name}'s workspace is gone`);
+    ws = own;
   } else {
     if (!workspace) throw badRequest('name the workspace the kind lives in');
-    workspaceId = (await requireWorkspace(ctx.db, p, workspace, 'author')).id;
+    ws = await requireWorkspace(ctx.db, p, workspace, 'author');
   }
-  const existing = await kindByPrefix(ctx.db, p.orgId, kind.prefix);
-  if (existing && existing.workspace_id !== workspaceId) throw forbidden(`${kind.prefix} lives in another workspace`);
+  const existing = await kindNamed(ctx.db, p.orgId, name, ws.slug);
+  if (existing && existing.workspace_id !== ws.id) throw forbidden(`${name} lives in another workspace`);
+  if (existing && !existing.document_id) throw badRequest(`${existing.address} is a list the hub ships; save your kind under another name`);
   const r = await saveDocument(ctx, {
     orgId: p.orgId,
-    workspaceId,
-    documentId: existing?.document_id,
-    ...(existing ? {} : { slug: `kind-${kind.prefix.toLowerCase()}` }),
+    workspaceId: ws.id,
+    documentId: existing?.document_id ?? undefined,
+    ...(existing ? {} : { slug: slugOf(name) }),
     yaml,
     message: 'kinds file from a pipeline',
     authorUserId: p.module ? null : p.userId,
@@ -52,7 +58,7 @@ export async function loadKind(ctx: AppContext, p: Principal, prefix: string, ya
     surface: 'api',
   });
   if (r.status === 'conflict') throw new HttpError(409, 'the kind changed while it was loaded; send it again');
-  return { status: r.status, line: `${r.status === 'unchanged' ? 'unchanged' : existing ? 'changed' : 'made'} kind ${kind.prefix}` };
+  return { status: r.status, line: `${r.status === 'unchanged' ? 'unchanged' : existing ? 'changed' : 'made'} kind ${existing?.address ?? `${ws.slug}/${slugOf(name)}`}` };
 }
 
 /**
@@ -84,5 +90,5 @@ export async function erase(ctx: AppContext, p: Principal, ref: string, reason: 
 }
 
 export async function documentOfKind(ctx: AppContext, prefix: string, orgId: string): Promise<string | undefined> {
-  return (await maybe<{ id: string }>(ctx.db, 'select document_id as id from item_kinds where org_id = $1 and prefix = $2', [orgId, prefix]))?.id;
+  return (await kindNamed(ctx.db, orgId, prefix))?.document_id ?? undefined;
 }

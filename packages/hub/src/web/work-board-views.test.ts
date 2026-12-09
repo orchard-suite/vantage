@@ -27,7 +27,7 @@ async function seeded() {
 describe("a workspace's one board and its shared views (VAN-3101)", () => {
   test("the board's columns are the lifecycle, whatever anyone's display or the space's default says", async () => {
     const { t, ws, page, ada } = await seeded();
-    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ 'display.board': { [`${ws.slug}/SHOP`]: { group: 'owner' } } }) });
+    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ 'display.board': { [`${ws.slug}/shop-kind`]: { group: 'owner' } } }) });
     await t.json(`/api/v1/workspaces/${ws.slug}/displays/SHOP`, { method: 'PUT', headers: ada.headers, body: JSON.stringify({ view: 'board', display: { group: 'l-size' } }) });
     const board = await page(ada);
     expect(board.list?.display).toMatchObject({ view: 'board', group: 'state' });
@@ -58,7 +58,7 @@ describe("a workspace's one board and its shared views (VAN-3101)", () => {
     expect(titles(mine)).toEqual(['Refunds settle the same day']);
     expect(mine.board?.mine.on).toBe(true);
     await view(ada, 'large', { name: 'Large work', query: 'label: size=L' });
-    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: sam.headers, body: JSON.stringify({ 'board.view': { [`${ws.slug}/SHOP`]: 'large' } }) });
+    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: sam.headers, body: JSON.stringify({ 'board.view': { [`${ws.slug}/shop-kind`]: 'large' } }) });
     expect((await page(sam)).board?.label).toBe('View: Large work');
     expect((await page(sam, '&bv=all')).board?.label).toBe('View: Whole board');
     expect((await view(ada, 'large', {}, 'DELETE')).status).toBe(200);
@@ -74,18 +74,18 @@ describe("a workspace's one board and its shared views (VAN-3101)", () => {
   test("a writer adds an item in a column or a lane's cell, and a reader or a locked mirror offers no plus", async () => {
     const { t, ws, page, ada, sam } = await seeded();
     const board = await page(ada);
-    expect(board.list?.source.add).toEqual({ kind: 'SHOP', start: 'open' });
+    expect(board.list?.source.add).toEqual({ kind: `${ws.slug}/shop-kind`, start: 'open' });
     expect(column(board, 'Doing')?.drop).toEqual({ move: 'doing' });
     expect((await page(sam)).list?.source.add).toBeUndefined();
     // What the plus calls: make the item, then move it to the column's state.
     const made = (await t.json('/api/v1/items', { method: 'PUT', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ kind: 'SHOP', title: 'Made in place', labels: { size: 'S' } }) })).body as { key: string };
     expect(made.key).toBe('SHOP-3');
     expect((await t.json(`/api/v1/items/${made.key}/move`, { method: 'POST', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ to: 'doing' }) })).status).toBe(200);
-    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ 'display.board': { [`${ws.slug}/SHOP`]: { lanes: 'l-size' } } }) });
+    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ 'display.board': { [`${ws.slug}/shop-kind`]: { lanes: 'l-size' } } }) });
     const laned = await page(ada);
     expect(laned.list?.display.lanes).toBe('l-size');
     expect(laned.list?.source.groupings.find((g) => g.id === 'l-size')?.groups.find((g) => g.id === 'S')?.drop).toEqual({ label: 'size', value: 'S' });
-    expect(laned.list?.source.add).toEqual({ kind: 'SHOP', start: 'open' });
+    expect(laned.list?.source.add).toEqual({ kind: `${ws.slug}/shop-kind`, start: 'open' });
     await t.ctx.db.query('update workspaces set read_only = true where id = $1', [ws.id]);
     expect((await page(ada)).list?.source.add).toBeUndefined();
   });

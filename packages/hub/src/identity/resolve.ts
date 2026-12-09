@@ -103,10 +103,11 @@ async function resolveKeyed(db: Db, orgId: string, head: string, prefix: string 
     const gone = await thingAt(db, orgId, ['record'], registry.id, String(number));
     return gone ? { thing: gone.thing, moved: gone.alias } : undefined;
   }
-  const kind = await maybe<{ id: string }>(db, 'select id from item_kinds where org_id = $1 and prefix = $2', [orgId, prefix]);
-  if (!kind) return undefined;
-  const item = await thingAt(db, orgId, ['item'], kind.id, String(number));
-  return item ? { thing: item.thing, moved: item.alias } : undefined;
+  // A code a series carries, or once carried (VAN-3144): its numbers are looked up where they were given.
+  const code = await maybe<{ home_id: string; retired_at: Date | null }>(db, 'select home_id, retired_at from key_codes where org_id = $1 and code = $2', [orgId, prefix]);
+  if (!code) return undefined;
+  const item = await thingAt(db, orgId, ['item'], code.home_id, String(number));
+  return item ? { thing: item.thing, moved: item.alias || code.retired_at !== null } : undefined;
 }
 
 /** Where the document that left a slug of a workspace is now, as workspace/document; undefined when one is there, or none ever left it. */

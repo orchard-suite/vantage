@@ -3,7 +3,7 @@ import { awayAgents, groupRoom } from './room.ts';
 import type { FloorRun } from '../floor/read.ts';
 import type { Row } from '../tracking/read.ts';
 
-const row = (key: string, over: Partial<Row> = {}): Row => ({ key, title: `Work ${key}`, state: 'building', class: 'in-progress', workspace: 'shop', holders: [], labels: {}, updated: '2026-11-30', ...over });
+const row = (key: string, over: Partial<Row> = {}): Row => ({ key, title: `Work ${key}`, state: 'building', class: 'in-progress', kind: 'shop/work', kindName: 'Work', workspace: 'shop', holders: [], labels: {}, updated: '2026-11-30', ...over });
 
 describe("the Room's rows (VAN-5017)", () => {
   test('groups held items by who holds them, an agent run under its agent, the reader first', () => {

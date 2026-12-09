@@ -15,8 +15,9 @@ import { audit } from './audit.ts';
 import { isWorkspaceOwner, lockText, requireWorkspace, workspaceLock, type AccessibleWorkspace } from './authz.ts';
 import { badRequest, forbidden, HttpError } from './http.ts';
 import { maybe } from './db/db.ts';
-import { kindByPrefix } from './tracking/kinds.ts';
+import { kindNamed } from './tracking/kinds.ts';
 import { parseMapping } from './tracking/import-map.ts';
+import { inKindTerms } from './tracking/import-kinds.ts';
 import { connectorBySlug } from './tracking/tickets.ts';
 import { mirrorOfWorkspace, type MirrorRow } from './sources/mirror.ts';
 import { declareMirrorLabels } from './sources/mirror-kind.ts';
@@ -93,9 +94,9 @@ export async function startMirror(ctx: AppContext, p: Principal, slug: string, i
   const source = await maybe<{ config: Record<string, unknown> }>(ctx.db, 'select config from sources where id = $1', [found.id]);
   const config = JiraSourceSchema.safeParse(source?.config);
   if (!config.success) throw badRequest(`${input.connector}'s settings do not read: ${config.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
-  const kind = await kindByPrefix(ctx.db, p.orgId, input.kind.toUpperCase());
+  const kind = await kindNamed(ctx.db, p.orgId, input.kind, ws.slug);
   if (!kind || kind.workspace_id !== ws.id) throw badRequest(`${input.kind} is not a kind of ${ws.slug}; a mirror's items are a kind of its own workspace`);
-  const mapping = parseMapping(input.mapping);
+  const { mapping } = await inKindTerms(ctx.db, p.orgId, parseMapping(input.mapping), ws.slug);
   const taken = await maybe<{ slug: string }>(ctx.db, 'select w.slug from workspace_mirrors m join workspaces w on w.id = m.workspace_id where m.source_id = $1 and m.workspace_id <> $2', [found.id, ws.id]);
   if (taken) throw badRequest(`${input.connector} already writes ${taken.slug}`);
   const site = config.data.url.replace(/\/$/, '');
@@ -108,7 +109,7 @@ export async function startMirror(ctx: AppContext, p: Principal, slug: string, i
     [ws.id, p.orgId, found.id, site, config.data.project, kind.id, input.mapping, p.userId.startsWith('connector:') ? null : p.userId, input.once ?? null, rearm],
   );
   if (input.sister !== undefined) await setSister(ctx, p, ws.slug, input.sister);
-  await say(ctx, p, rearm ? 'workspace.mirror.rearm' : 'workspace.mirror.start', ws, { connector: input.connector, kind: kind.prefix, project: config.data.project, site, ...(input.once ? { once: input.once } : {}), ...(declared.length ? { declared } : {}) });
+  await say(ctx, p, rearm ? 'workspace.mirror.rearm' : 'workspace.mirror.start', ws, { connector: input.connector, kind: kind.address, project: config.data.project, site, ...(input.once ? { once: input.once } : {}), ...(declared.length ? { declared } : {}) });
   ctx.log.info(rearm ? 'workspace.mirror.rearm' : 'workspace.mirror.start', { workspaceId: ws.id, sourceId: found.id, project: config.data.project, declared: declared.length });
   return { mirror: (await mirrorOfWorkspace(ctx.db, ws.id))!, declared };
 }

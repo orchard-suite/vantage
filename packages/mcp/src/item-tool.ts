@@ -21,8 +21,9 @@ const action = {
     .string()
     .max(2000)
     .optional()
-    .describe('In place of item: a query, |, and a change, applied to each item the query found (guide#queries): "kind: SW state: todo label: area=api | label: size=M". A change is move (with note), note, label name=value, owner, scope, parent, delegate, watch, hold, release, discard (with note), or restore (on a query with is: discarded); each is its own event through the gate, at most 50 items a call, and the answer names the command for the next 50. It never reports done on a kind its proof moves'),
+    .describe('In place of item: a query, |, and a change, applied to each item the query found (guide#queries): "kind: shop/work/bugs state: todo label: area=api | label: size=M". A change is move (with note), note, label name=value, owner, scope, parent, delegate, watch, hold, release, discard (with note), or restore (on a query with is: discarded); each is its own event through the gate, at most 50 items a call, and the answer names the command for the next 50. It never reports done on a kind its proof moves'),
   move: z.string().optional().describe('The state to move to. A refusal names the moves open to you'),
+  kind: z.string().min(1).optional().describe("Make the item another kind of its space, by the kind's address (shop/work/bugs): its key stands, and it stands in the same state there, or the first of its class"),
   note: z.string().optional().describe('A note; with move or measure, the note it carries'),
   from: z.string().max(2000, tooLongError('link', 'a note\'s from is at most 2000 characters')).optional().describe('With a note alone: the link to where it came from (a journal day, a page); the item shows the newest note from each place'),
   to: z.string().max(120).optional().describe('With a note alone: run addresses it to the run that works the item now, which hears it on its next beat and takes it as a steer; or a run by its id'),
@@ -154,7 +155,7 @@ const action = {
   promote: z
     .object({
       criterion: z.union([z.number().int().min(1), z.string()]).describe("Its place in the item's Done when, from 1, or its words"),
-      kind: z.string().optional().describe("The part's kind, by prefix, when the item's kind takes more than one"),
+      kind: z.string().optional().describe("The part's kind, by its address (shop/work/bugs), when the item's kind takes more than one"),
     })
     .strict()
     .optional()
@@ -259,7 +260,7 @@ export const WORK_IMPORT = {
     'Bring work in once, item by item: tickets from another tracker (reader youtrack, github, or jira), or a Markdown roadmap (reader markdown). A ticket becomes an item with its state, owner, labels, body, comments as notes, files, and a link back; its key is the ref, so a second run makes nothing twice. A mapping file (YAML) says what each field becomes: epics to a roadmap kind, their subtasks to parts. A tracker import is a dry run unless dryRun is false: it counts by kind, state, and owner and lists every value not mapped.',
   shape: {
     reader: z.enum(READERS),
-    kind: z.string().describe('The kind\'s prefix a ticket goes to when the mapping picks no other'),
+    kind: z.string().describe('The kind a ticket goes to when the mapping picks no other, by its address (shop/work/bugs)'),
     text: z.string().max(500_000).optional().describe('For markdown: the roadmap'),
     mapping: z.string().max(200_000).optional().describe('The mapping file\'s YAML'),
     dryRun: z.boolean().optional(),
@@ -267,7 +268,7 @@ export const WORK_IMPORT = {
   /** On a laptop the bridge reads the tracker itself, with a token from a file, and sends the tickets in batches. */
   laptopShape: {
     reader: z.enum(READERS),
-    kind: z.string().describe('The kind\'s prefix a ticket goes to when the mapping picks no other'),
+    kind: z.string().describe('The kind a ticket goes to when the mapping picks no other, by its address (shop/work/bugs)'),
     source: z
       .object({ url: z.string().optional(), project: z.string().optional(), repo: z.string().optional(), email: z.string().optional() })
       .strict()
@@ -283,7 +284,7 @@ export const WORK_IMPORT = {
 export const QUEUE = {
   name: 'vantage_queue',
   description: 'What you may pick up: items their owner delegated to agents acting for your person or to you, and items a role you hold waits on; not done, not waiting for a person, and not claimed by another run, oldest first, each with what to read first (addresses and sizes) and the last handoff note. Then claim one with vantage_item.',
-  shape: { kinds: z.array(z.string()).optional().describe('Kind prefixes to look in; every kind you may work when left out'), limit: z.number().int().min(1).max(20).optional() },
+  shape: { kinds: z.array(z.string()).optional().describe('Kinds to look in, each by its address (shop/work/bugs); every kind you may work when left out'), limit: z.number().int().min(1).max(20).optional() },
 };
 
 export const LEASE = {

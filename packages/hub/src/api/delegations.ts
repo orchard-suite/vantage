@@ -55,7 +55,7 @@ export function delegationRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hu
     return c.json({ delegations: rows.map(json), total });
   });
 
-  reg.add({ method: 'post', path: '/delegations', summary: "Grant one agent a standing delegation over a scope (and those under it) or a kind, with a policy of the acts it may take alone, until an end date (VAN-2010); the scope's steward or the kind's owner grants", tag: 'delegations', body: { agent: 'agent id or name', scope: 'scope id', kind: 'kind prefix', policy: POLICY_ACTS.join('|'), ends: 'YYYY-MM-DD', quiet: 'days before close', note: 'why' }, responses: { '201': 'granted' } });
+  reg.add({ method: 'post', path: '/delegations', summary: "Grant one agent a standing delegation over a scope (and those under it) or a kind, with a policy of the acts it may take alone, until an end date (VAN-2010); the scope's steward or the kind's owner grants", tag: 'delegations', body: { agent: 'agent id or name', scope: 'scope id', kind: "a kind's address", policy: POLICY_ACTS.join('|'), ends: 'YYYY-MM-DD', quiet: 'days before close', note: 'why' }, responses: { '201': 'granted' } });
   app.post('/delegations', async (c) => {
     const s = await grantStanding(ctx, principal(c), await body(c, GrantBody));
     return c.json(json(s), 201);

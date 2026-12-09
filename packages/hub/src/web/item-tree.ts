@@ -12,9 +12,9 @@ import type { RoadmapLook } from '@vantage/model';
 /** Where an item's plan opens. */
 export const planHref = (ws: string, key: string): string => `/w/${encodeURIComponent(ws)}/work/${encodeURIComponent(key)}/plan`;
 
-/** The space's unknown kind, as the item page offers it: its prefix and how one may be answered. */
+/** The space's unknown kind, as the item page offers it: its address and how one may be answered. */
 export interface UnknownKind {
-  readonly prefix: string;
+  readonly address: string;
   readonly by: readonly string[];
   /** Its answer move, from where an open unknown stands to where an answer takes it. */
   readonly answer?: { readonly from: string; readonly to: string } | undefined;
@@ -41,6 +41,6 @@ export function planModel(ws: AccessibleWorkspace, key: string, title: string, r
     title,
     self: `/w/${encodeURIComponent(ws.slug)}/work/${encodeURIComponent(key)}`,
     ...(parent ? { up: { key: parent.key, href: planHref(parent.workspace, parent.key) } } : {}),
-    mount: roadmapMountOf({ prefix: '', name: `${key} ${title}` }, look, { query: `under: ${key}`, title: `${key} ${title}` }, undefined, false, look === 'path' ? key : undefined),
+    mount: roadmapMountOf({ address: '', name: `${key} ${title}` }, look, { query: `under: ${key}`, title: `${key} ${title}` }, undefined, false, look === 'path' ? key : undefined),
   };
 }

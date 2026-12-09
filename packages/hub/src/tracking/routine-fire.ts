@@ -11,6 +11,7 @@
  * copy itself, as the routine's agent under the fire's run, and notes on it
  * which routine made it.
  */
+import { kindNamed } from './kinds.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -45,7 +46,6 @@ interface EventRow {
   readonly at: Date;
   readonly item_id: string;
   readonly key: string;
-  readonly prefix: string;
   readonly kind_id: string;
   readonly workspace_id: string;
   readonly scope: string | null;
@@ -77,10 +77,10 @@ export async function matching(ctx: AppContext, as: Principal, query: string, id
 }
 
 /** Whether a routine's trigger names this event, before the query and the delegation's reach are asked. */
-function named(r: Routine, s: Standing, e: EventRow): boolean {
+function named(r: Routine, s: Standing, e: EventRow, kindId: string | undefined): boolean {
   if (e.agent_id === s.agentId || new Date(e.at).toISOString() < r.madeAt) return false;
   const t = r.trigger;
-  if (t.on === 'moved') return e.type === 'moved' && e.prefix === t.kind && (e.data as Extract<EventData, { type: 'moved' }>).to === t.to;
+  if (t.on === 'moved') return e.type === 'moved' && e.kind_id === kindId && (e.data as Extract<EventData, { type: 'moved' }>).to === t.to;
   if (t.on === 'delegated') return e.type === 'delegated' && (e.data as Extract<EventData, { type: 'delegated' }>).to?.agentId === s.agentId;
   if (t.on === 'event') return t.events.includes(e.type);
   return false;
@@ -164,7 +164,7 @@ export async function fireRoutines(ctx: AppContext, orgId: string): Promise<{ re
   // Up to the oldest write still open: the bookmark never passes an event that has yet to commit (VAN-3120).
   const bound = await feedBound(ctx.db);
   const events = await ctx.db.query<EventRow>(
-    `select e.position, e.id, e.at, e.item_id, i.key, k.prefix, i.kind_id, i.workspace_id, i.scope, e.type, e.agent_id, e.data, i.claim_agent, i.claim_until
+    `select e.position, e.id, e.at, e.item_id, i.key, i.kind_id, i.workspace_id, i.scope, e.type, e.agent_id, e.data, i.claim_agent, i.claim_until
        from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
       where e.org_id = $1 and e.position > $2 and e.position <= $3 order by e.position limit ${FIRE_BATCH}`,
     [orgId, mark.position, bound],
@@ -173,7 +173,9 @@ export async function fireRoutines(ctx: AppContext, orgId: string): Promise<{ re
   for (const r of routines.filter((x) => x.trigger.on !== 'schedule')) {
     const s = await standingById(ctx.db, r.delegationId);
     if (!s || !inForce(s)) continue;
-    const hits = events.filter((e) => named(r, s, e));
+    // A trigger names its kind as it was written: an address, or a code that was the kind's prefix.
+    const kindId = r.trigger.on === 'moved' ? (await kindNamed(ctx.db, orgId, r.trigger.kind))?.id : undefined;
+    const hits = events.filter((e) => named(r, s, e, kindId));
     if (!hits.length) continue;
     // An item the routine's delegation does not give its agent is not its, except one handed to the agent by name.
     const given: EventRow[] = [];

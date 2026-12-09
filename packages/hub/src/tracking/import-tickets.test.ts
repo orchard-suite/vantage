@@ -85,11 +85,11 @@ describe('work comes in from another tracker once, item by item', () => {
   test('a dry run answers the counts by kind, state, and owner and every value it cannot place, and writes nothing', async () => {
     const s = await seeded();
     const a = await s.run({});
-    expect(a.counts).toMatchObject({ tickets: 3, create: 2, kept: 0, kinds: { PLAN: 1, SW: 1 }, states: { 'PLAN planned': 1, 'SW done': 1 }, owners: { 'ada@example.com': 1, 'bob@example.com': 1 }, notes: 2, files: 1 });
+    expect(a.counts).toMatchObject({ tickets: 3, create: 2, kept: 0, kinds: { 'ada/platform-roadmap': 1, 'ada/shop-work': 1 }, states: { 'ada/platform-roadmap planned': 1, 'ada/shop-work done': 1 }, owners: { 'ada@example.com': 1, 'bob@example.com': 1 }, notes: 2, files: 1 });
     expect(a.counts.links).toEqual({ 'part-of': 1, 'waits-on ticket': 1, relates: 1, 'came-from ticket': 2 });
-    expect(a.unmapped).toEqual({ 'state SW': { Rollout: 1 }, 'PLAN label priority': { high: 1 }, 'PLAN label opened': { '2026-01-01': 1 }, 'people (pending until they sign in)': { cy: 1 } });
+    expect(a.unmapped).toEqual({ 'state ada/shop-work': { Rollout: 1 }, 'Platform roadmap label priority': { high: 1 }, 'Platform roadmap label opened': { '2026-01-01': 1 }, 'people (pending until they sign in)': { cy: 1 } });
     expect(await itemCount(s)).toBe(0);
-    expect(await s.run({ dryRun: false }).catch((e: Error) => e.message)).toContain('must place state SW first');
+    expect(await s.run({ dryRun: false }).catch((e: Error) => e.message)).toContain('must place state ada/shop-work first');
     expect(await itemCount(s)).toBe(0);
   });
 
@@ -101,14 +101,14 @@ describe('work comes in from another tracker once, item by item', () => {
     expect(real.counts).toEqual(dry.counts);
     // What an import writes is the import's, whoever ran it (VAN-3102).
     expect(await s.t.ctx.db.query<{ actor_kind: string }>('select distinct actor_kind from item_events')).toEqual([{ actor_kind: 'import' }]);
-    expect(real.items.map((i) => [i.ticket, i.item])).toEqual([['BCN-1', 'PLAN-1'], ['BCN-2', 'SW-1'], ['BCN-3', 'SW-2']]);
+    expect(real.items.map((i) => [i.ticket, i.item])).toEqual([['BCN-1', 'ADA-1'], ['BCN-2', 'ADA-2'], ['BCN-3', 'ADA-3']]);
     const card = (await findItem(s.t.ctx, s.p, 'SW:BCN-2')).item;
-    expect(card).toMatchObject({ key: 'SW-1', ref: 'BCN-2', state: 'done', labels: { priority: 'medium', size: 'medium', opened: '2026-01-01', closed: '2026-02-01' } });
+    expect(card).toMatchObject({ key: 'ADA-2', ref: 'BCN-2', state: 'done', labels: { priority: 'medium', size: 'medium', opened: '2026-01-01', closed: '2026-02-01' } });
     const bob = (await s.t.ctx.db.query<{ id: string }>("select id from users where email = 'bob@example.com'"))[0]!.id;
     expect(card.owner).toEqual({ kind: 'user', id: bob });
     const body = (await s.t.ctx.db.query<{ text: string }>('select text from item_bodies where id = $1', [card.bodyId]))[0]!.text;
     expect(body).toBe('The card form.\n\n![](form.png)\n\n---\nCame from [BCN-2](https://tracker.example.com/issue/BCN-2) in YouTrack https://tracker.example.com project BCN, opened 2026-01-01, closed 2026-02-01. It was CMT-3 before it moved.\n');
-    const found = await findItem(s.t.ctx, s.p, 'SW-1');
+    const found = await findItem(s.t.ctx, s.p, 'ADA-2');
     const said = (await notes(s.t.ctx, found)).lines.reverse();
     expect(said[0]).toMatch(/^### .* ada@example.com \(note \d+\)\n\nLooks good\.$/);
     expect(said[1]).toMatch(/^### .* Cy \(note \d+\)\n\nShipped it\.$/);
@@ -117,7 +117,7 @@ describe('work comes in from another tracker once, item by item', () => {
     expect(created.imported).toEqual({ ticket: 'BCN-2', url: 'https://tracker.example.com/issue/BCN-2', opened: '2026-01-01T00:00:00.000Z', closed: '2026-02-01T00:00:00.000Z' });
     // 3038: the item keeps the tracker's dates: done when the ticket closed, begun when it opened; one not started has begun never.
     expect([card.stateSince, card.began, card.attested]).toEqual(['2026-02-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', null]);
-    const epic = (await findItem(s.t.ctx, s.p, 'PLAN-1')).item;
+    const epic = (await findItem(s.t.ctx, s.p, 'ADA-1')).item;
     expect([epic.state, epic.stateSince, epic.began]).toEqual(['planned', '2026-01-01T00:00:00.000Z', null]);
     const { folded, stored } = await rebuild(s.t.ctx.db, card.id);
     expect(folded).toEqual(stored!);
@@ -130,11 +130,11 @@ describe('work comes in from another tracker once, item by item', () => {
     const linked = await s.run({ mapping, dryRun: false, phase: 'links' });
     expect(linked.linked).toBe(4);
     const links = async (key: string) => linksOf(s.t.ctx, await findItem(s.t.ctx, s.p, key));
-    expect((await links('SW-1')).sort()).toEqual(['came-from: ticket:' + s.ws.slug + '/youtrack#BCN-2', 'part-of: PLAN-1', 'relates: SW-2', 'waits-on: ticket:' + s.ws.slug + '/youtrack#CMT-7'].sort());
-    expect((await links('SW-2')).sort()).toEqual(['came-from: ticket:' + s.ws.slug + '/youtrack#BCN-3', 'relates: ticket:' + s.ws.slug + '/youtrack#CMT-9'].sort());
-    expect((await findItem(s.t.ctx, s.p, 'SW-2')).item.links.some((l) => l.rel === 'part-of')).toBe(false);
+    expect((await links('ADA-2')).sort()).toEqual(['came-from: ticket:' + s.ws.slug + '/youtrack#BCN-2', 'part-of: ADA-1', 'relates: ADA-3', 'waits-on: ticket:' + s.ws.slug + '/youtrack#CMT-7'].sort());
+    expect((await links('ADA-3')).sort()).toEqual(['came-from: ticket:' + s.ws.slug + '/youtrack#BCN-3', 'relates: ticket:' + s.ws.slug + '/youtrack#CMT-9'].sort());
+    expect((await findItem(s.t.ctx, s.p, 'ADA-3')).item.links.some((l) => l.rel === 'part-of')).toBe(false);
     // The epic's only part is done, so its proof moves it, by the hub.
-    expect((await findItem(s.t.ctx, s.p, 'PLAN-1')).item.state).toBe('shipped');
+    expect((await findItem(s.t.ctx, s.p, 'ADA-1')).item.state).toBe('shipped');
     expect(plannedLinks(TICKETS[2]!, new Set(['BCN-2', 'BCN-3']))).toEqual([{ rel: 'relates', key: 'CMT-9', ticket: true }]);
   });
 
@@ -157,8 +157,8 @@ describe('work comes in from another tracker once, item by item', () => {
       expect({ ...stored!, links: [] }).toEqual({ ...folded!, links: [] });
     }
     const began = async (key: string) => (await findItem(s.t.ctx, s.p, key)).item;
-    expect((await began('SW-2')).began).toBe('2026-01-01T00:00:00.000Z');
-    expect((await began('PLAN-1')).began).not.toBeNull();
+    expect((await began('ADA-3')).began).toBe('2026-01-01T00:00:00.000Z');
+    expect((await began('ADA-1')).began).not.toBeNull();
   });
 
   test('running it again makes nothing twice: a second dry run answers nothing to create, and a second real run writes nothing', async () => {
@@ -169,7 +169,7 @@ describe('work comes in from another tracker once, item by item', () => {
     const events = Number((await s.t.ctx.db.query<{ n: number }>('select count(*)::int as n from item_events'))[0]!.n);
     const again = await s.run({ mapping });
     expect(again.counts).toMatchObject({ tickets: 3, create: 0, kept: 3 });
-    expect(again.items.find((i) => i.ticket === 'BCN-2')).toEqual({ ticket: 'BCN-2', item: 'SW-1', files: [] });
+    expect(again.items.find((i) => i.ticket === 'BCN-2')).toEqual({ ticket: 'BCN-2', item: 'ADA-2', files: [] });
     await s.run({ mapping, dryRun: false });
     expect((await s.run({ mapping, dryRun: false, phase: 'links' })).linked).toBe(0);
     expect(await itemCount(s)).toBe(3);
@@ -183,20 +183,20 @@ describe('work comes in from another tracker once, item by item', () => {
     const s = await seeded();
     const mapping = parseMapping(MAPPING.replace('Done: done }', 'Done: ~, Rollout: review }'));
     const dry = await s.run({ mapping });
-    expect(dry.counts).toMatchObject({ tickets: 3, create: 2, kept: 0, left: { 'SW Done': 1 }, kinds: { PLAN: 1, SW: 1 } });
+    expect(dry.counts).toMatchObject({ tickets: 3, create: 2, kept: 0, left: { 'ada/shop-work Done': 1 }, kinds: { 'ada/platform-roadmap': 1, 'ada/shop-work': 1 } });
     expect(dry.leftOut).toEqual(['BCN-2']);
     expect(dry.counts.links).toEqual({ 'relates ticket': 3, 'came-from ticket': 2 });
     // Nothing on a ticket left out is asked to be mapped: its commenter is no gap.
     expect(dry.unmapped['people']).toBeUndefined();
     const real = await s.run({ mapping, dryRun: false });
     expect(real.counts).toEqual(dry.counts);
-    expect(real.items.map((i) => [i.ticket, i.item])).toEqual([['BCN-1', 'PLAN-1'], ['BCN-3', 'SW-1']]);
+    expect(real.items.map((i) => [i.ticket, i.item])).toEqual([['BCN-1', 'ADA-1'], ['BCN-3', 'ADA-2']]);
     await s.run({ mapping, dryRun: false, phase: 'links' });
-    const links = (await linksOf(s.t.ctx, await findItem(s.t.ctx, s.p, 'SW-1'))).sort();
+    const links = (await linksOf(s.t.ctx, await findItem(s.t.ctx, s.p, 'ADA-2'))).sort();
     expect(links).toContain('relates: ticket:' + s.ws.slug + '/youtrack#BCN-2');
-    expect((await linksOf(s.t.ctx, await findItem(s.t.ctx, s.p, 'PLAN-1')))).toContain('relates: ticket:' + s.ws.slug + '/youtrack#BCN-2');
+    expect((await linksOf(s.t.ctx, await findItem(s.t.ctx, s.p, 'ADA-1')))).toContain('relates: ticket:' + s.ws.slug + '/youtrack#BCN-2');
     const again = await s.run({ mapping });
-    expect(again.counts).toMatchObject({ create: 0, kept: 2, left: { 'SW Done': 1 } });
+    expect(again.counts).toMatchObject({ create: 0, kept: 2, left: { 'ada/shop-work Done': 1 } });
     await s.run({ mapping, dryRun: false });
     expect(await itemCount(s)).toBe(2);
   });
@@ -250,14 +250,14 @@ describe('work comes in from another tracker once, item by item', () => {
       expect(dry.counts.links).toMatchObject({ relates: 1, [`resolved to items`]: 1 });
       expect(dry.counts.links['relates ticket']).toBeUndefined();
       await both(s, CMT);
-      expect(await linksAt(s, 'CMT-12')).toEqual(['relates: SW-1']);
+      expect(await linksAt(s, 'CMT-12')).toEqual(['relates: ADA-1']);
       expect(await linksAt(s, 'BCN-5')).toEqual([`waits-on: ${ticket('CMT-12')}`]);
       // The earlier project again: its dry run counts the link it turns, and the real run makes the wait a link to the item, the pair still once.
       expect((await s.run({ tickets: BCN })).counts).toMatchObject({ kept: 1, create: 0, links: { 'resolved to items': 1 } });
       const [, linked] = await both(s, BCN);
       expect(linked.linked).toBe(1);
-      expect(await linksAt(s, 'BCN-5')).toEqual(['waits-on: SW-2']);
-      expect(await linksAt(s, 'CMT-12')).toEqual(['relates: SW-1']);
+      expect(await linksAt(s, 'BCN-5')).toEqual(['waits-on: ADA-2']);
+      expect(await linksAt(s, 'CMT-12')).toEqual(['relates: ADA-1']);
       // Once turned, another run turns nothing.
       expect((await s.run({ tickets: BCN })).counts.links['resolved to items']).toBeUndefined();
     });
@@ -267,10 +267,10 @@ describe('work comes in from another tracker once, item by item', () => {
       await both(s, BCN);
       await s.run({ tickets: CMT, dryRun: false });
       // As an import before this rule left it: CMT-12's item links back to BCN-5's ticket too.
-      await link(s.t.ctx, s.p, 'SW-2', { rel: 'relates', target: 'ticket:youtrack#BCN-5' }, 'old');
+      await link(s.t.ctx, s.p, 'ADA-2', { rel: 'relates', target: 'ticket:youtrack#BCN-5' }, 'old');
       expect((await s.run({ tickets: BCN })).counts.links['resolved to items']).toBe(2);
       await both(s, BCN);
-      expect(await linksAt(s, 'BCN-5')).toEqual(['relates: SW-2', 'waits-on: SW-2']);
+      expect(await linksAt(s, 'BCN-5')).toEqual(['relates: ADA-2', 'waits-on: ADA-2']);
       expect(await linksAt(s, 'CMT-12')).toEqual([]);
     });
   });

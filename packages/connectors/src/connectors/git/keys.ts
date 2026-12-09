@@ -7,7 +7,7 @@
  * word, and not followed by `-<digit>` as a version is. In a message keys
  * are upper case; a branch name is read in any case (`feature/sw-12-login`
  * names SW-12). The reader knows no kinds: the hub keeps only keys whose
- * prefix is a kind it has, so `SHA-256` costs nothing.
+ * code is one it has, so `SHA-256` costs nothing.
  *
  * A `Meets:` line says which lines of an item's Done when the commit meets
  * (VAN-3128): each as the key and the line's place, from 1 (`Meets: SW-12#2,

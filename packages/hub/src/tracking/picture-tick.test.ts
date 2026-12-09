@@ -26,7 +26,7 @@ async function building() {
   expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ yaml: TEAM }) })).status).toBe(201);
   const p = owner.principal;
   await put(t.ctx, p, { kind: 'TW', title: 'Cache the prices', owner: 'me', labels: { size: 'small' }, body: BODY }, 'p1');
-  for (const to of ['shaping', 'ready', 'building']) await move(t.ctx, p, 'TW-1', { to }, to);
+  for (const to of ['shaping', 'ready', 'building']) await move(t.ctx, p, 'AUTH-1', { to }, to);
   return { t, p };
 }
 
@@ -34,31 +34,31 @@ describe('a picture line', () => {
   test('reads as one, and a tick of it by anything but a picture is refused, as is a picture never attached or a file that is no picture', async () => {
     expect(lineHow('(picture) The board shows it.')).toEqual({ how: 'picture' });
     const { t, p } = await building();
-    expect(await refused(tick(t.ctx, p, 'TW-1', { criterion: 2, check: 'I looked' }, 'k1'))).toContain('TW-1 criterion 2 is a picture line: tick it with a picture of it attached to the item (picture), never check I looked');
-    expect(await refused(tick(t.ctx, p, 'TW-1', { criterion: 2, picture: 'board.png' }, 'k2'))).toContain('TW-1 has no file board.png; attach the picture first, in the same call as the tick');
-    await attach(t.ctx, p, 'TW-1', { name: 'board.txt', contentType: 'text/plain', body: new TextEncoder().encode('a board') }, 'a1');
-    expect(await refused(tick(t.ctx, p, 'TW-1', { criterion: 2, picture: 'board.txt' }, 'k3'))).toContain('board.txt on TW-1 is text/plain, not a picture');
+    expect(await refused(tick(t.ctx, p, 'AUTH-1', { criterion: 2, check: 'I looked' }, 'k1'))).toContain('AUTH-1 criterion 2 is a picture line: tick it with a picture of it attached to the item (picture), never check I looked');
+    expect(await refused(tick(t.ctx, p, 'AUTH-1', { criterion: 2, picture: 'board.png' }, 'k2'))).toContain('AUTH-1 has no file board.png; attach the picture first, in the same call as the tick');
+    await attach(t.ctx, p, 'AUTH-1', { name: 'board.txt', contentType: 'text/plain', body: new TextEncoder().encode('a board') }, 'a1');
+    expect(await refused(tick(t.ctx, p, 'AUTH-1', { criterion: 2, picture: 'board.txt' }, 'k3'))).toContain('board.txt on AUTH-1 is text/plain, not a picture');
   });
 
   test('the check waits on it: the ask is refused naming it until a picture ticks it, the tick shows the picture beside its line, and then proof passes the check', async () => {
     const { t, p } = await building();
-    await tick(t.ctx, p, 'TW-1', { criterion: 1, check: 'bun test cache.test.ts: 6 pass' }, 'k1');
-    expect(await refused(move(t.ctx, p, 'TW-1', { to: 'verifying', note: 'Built.' }, 'v1'))).toContain('2. (picture) The price board shows the cached price.');
-    await attach(t.ctx, p, 'TW-1', { name: 'board.png', contentType: 'image/png', body: PNG }, 'a1');
-    expect((await tick(t.ctx, p, 'TW-1', { criterion: 2, picture: 'board.png' }, 'k2')).line).toContain('TW-1 criterion 2 met (picture board.png)');
-    const f = await findItem(t.ctx, p, 'TW-1');
+    await tick(t.ctx, p, 'AUTH-1', { criterion: 1, check: 'bun test cache.test.ts: 6 pass' }, 'k1');
+    expect(await refused(move(t.ctx, p, 'AUTH-1', { to: 'verifying', note: 'Built.' }, 'v1'))).toContain('2. (picture) The price board shows the cached price.');
+    await attach(t.ctx, p, 'AUTH-1', { name: 'board.png', contentType: 'image/png', body: PNG }, 'a1');
+    expect((await tick(t.ctx, p, 'AUTH-1', { criterion: 2, picture: 'board.png' }, 'k2')).line).toContain('AUTH-1 criterion 2 met (picture board.png)');
+    const f = await findItem(t.ctx, p, 'AUTH-1');
     const line = criteriaOf(await bodyOf(t.ctx, f.item), f.item.ticks)[1]!;
     expect(evidenceText(line.tick!.evidence)).toBe('picture board.png');
     const file = (await t.ctx.db.query<{ id: string }>("select id from item_files where name = 'board.png'"))[0]!.id;
-    expect(pictureSrc('TW-1', line.tick!.evidence)).toBe(`/api/v1/items/TW-1/files/${file}`);
+    expect(pictureSrc('AUTH-1', line.tick!.evidence)).toBe(`/api/v1/items/AUTH-1/files/${file}`);
     // Every line proved: the hub asks for the check, and proof passes it.
     expect(f.item.state).toBe('shipping');
   });
 
   test('a picture an agent attaches by its file, with no type given, is a picture by its name', async () => {
     const { t, p } = await building();
-    await runAction(t.ctx, p, { item: 'TW-1', attach: { name: 'board.png', data: Buffer.from(PNG).toString('base64') } });
+    await runAction(t.ctx, p, { item: 'AUTH-1', attach: { name: 'board.png', data: Buffer.from(PNG).toString('base64') } });
     expect((await t.ctx.db.query<{ content_type: string }>("select content_type from item_files where name = 'board.png'"))[0]!.content_type).toBe('image/png');
-    expect((await tick(t.ctx, p, 'TW-1', { criterion: 2, picture: 'board.png' }, 'k1')).line).toContain('TW-1 criterion 2 met (picture board.png)');
+    expect((await tick(t.ctx, p, 'AUTH-1', { criterion: 2, picture: 'board.png' }, 'k1')).line).toContain('AUTH-1 criterion 2 met (picture board.png)');
   });
 });

@@ -51,7 +51,7 @@ describe('answers with a size limit', () => {
     for (let i = 0; i < 102; i++) {
       await t.bearer(`holder-${i}`);
       await put(t.ctx, me.principal, { kind: 'SW', title: `Item ${i}` }, `p${i}`);
-      await hold(t.ctx, me.principal, `SW-${i + 1}`, `holder-${i}@example.com`, `h${i}`);
+      await hold(t.ctx, me.principal, `AUTH-${i + 1}`, `holder-${i}@example.com`, `h${i}`);
     }
     const r = await t.json('/api/v1/items?count=holder', { headers: me.headers });
     expect(Object.keys(r.body['counts'] as object).length).toBe(100);

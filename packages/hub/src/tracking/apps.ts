@@ -6,6 +6,7 @@
  * never makes a move a lifecycle gives a person. A person's act comes with
  * the person's own token.
  */
+import { kindIds } from './kinds.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
@@ -52,8 +53,8 @@ export interface AppInput {
 export async function registerApp(ctx: AppContext, p: Principal, input: AppInput): Promise<AppRow> {
   requireAdmin(p);
   const ws = await requireWorkspace(ctx.db, p, input.workspace, 'author');
-  const kinds = [...new Set(input.kinds.map((k) => k.toUpperCase()))];
-  if (kinds.some((k) => !/^[A-Z][A-Z0-9]{1,11}$/.test(k))) throw badRequest('kinds are prefixes: VAN, FORMS');
+  const kinds = [...new Set(input.kinds.map((k) => k.trim()))];
+  if (kinds.some((k) => !KIND_NAME.test(k))) throw badRequest("kinds are named by address (shop/forms), by slug in the app's workspace (forms), or by a code that was a kind's prefix (FORMS)");
   if (!input.clientId.trim() || !input.name.trim()) throw badRequest('an app has a client id and a name');
   const existing = await appOf(ctx.db, p.orgId, input.clientId);
   const id = existing?.id ?? randomId();
@@ -69,4 +70,13 @@ export async function registerApp(ctx: AppContext, p: Principal, input: AppInput
 export async function listApps(ctx: AppContext, p: Principal): Promise<AppRow[]> {
   requireAdmin(p);
   return ctx.db.query<AppRow>('select * from item_apps where org_id = $1 order by name', [p.orgId]);
+}
+
+/** A kind as an app's registration names one: an address, a slug in the app's workspace, or a code that was a kind's prefix. */
+const KIND_NAME = /^(?:[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)?|[A-Z][A-Z0-9]{1,11})$/;
+
+/** The kinds an app works, by id: each name read in the app's own workspace. */
+export async function appKindIds(db: Db, app: AppRow): Promise<string[]> {
+  const ws = await maybe<{ slug: string }>(db, 'select slug from workspaces where id = $1', [app.workspace_id]);
+  return kindIds(db, app.org_id, app.kinds, ws?.slug);
 }

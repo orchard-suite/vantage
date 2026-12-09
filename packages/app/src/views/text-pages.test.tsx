@@ -60,7 +60,7 @@ describe('a saved query', () => {
 });
 
 describe("a space's front door", () => {
-  const v: ViewOf<'request'> = { kind: 'request', asks: { prefix: 'REQ', name: 'Harbor requests' }, workspace: 'harbor', scope: 'Harbor, a team' };
+  const v: ViewOf<'request'> = { kind: 'request', asks: { address: 'harbor/requests', name: 'Harbor requests' }, workspace: 'harbor', scope: 'Harbor, a team' };
 
   test('files the request through the put verb, then opens it', async () => {
     const sent = wire(() => ({ key: 'REQ-4' }));
@@ -71,7 +71,7 @@ describe("a space's front door", () => {
     fireEvent.change(c.querySelector('#rq-body')!, { target: { value: 'Two boats.' } });
     fireEvent.submit(c.querySelector('form')!);
     await settle();
-    expect(sent).toEqual([{ url: '/api/v1/items', method: 'PUT', body: { kind: 'REQ', title: 'A berth for Friday', body: 'Two boats.' } }]);
+    expect(sent).toEqual([{ url: '/api/v1/items', method: 'PUT', body: { kind: 'harbor/requests', title: 'A berth for Friday', body: 'Two boats.' } }]);
     expect(location.pathname).toBe('/w/harbor/work/REQ-4');
   });
 

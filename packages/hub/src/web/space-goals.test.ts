@@ -30,18 +30,18 @@ describe("a space's goals", () => {
   test('the Spaces panel shows one Goals line after Work, and goal kinds leave the Work tree', async () => {
     // The app draws a goal kind as the one Goals line and leaves it out of the Work tree.
     const kinds = (await frameOf(t, ada.headers)).shell.spaces['beacon']!.kinds;
-    expect(kinds.map((k) => [k.prefix, k.goal, k.count])).toEqual([['BCN', false, expect.any(Number)], ['BGL', true, 2]]);
+    expect(kinds.map((k) => [k.address, k.goal, k.count])).toEqual([['beacon/beacon-goals', true, 2], ['beacon/beacon-work', false, expect.any(Number)]]);
   });
 
   test("the Room shows the year's goals with progress, and counts only work in its bar", async () => {
     const m = (await pageModel(t, '/w/beacon', ada.headers, 'room')).view;
     expect(m.goals?.year).toBe(YEAR);
     expect(m.goals?.goals.map((g) => [g.key, g.weight])).toEqual([
-      ['BGL-1', 60],
-      ['BGL-2', 40],
+      ['BCN-3', 60],
+      ['BCN-4', 40],
     ]);
     expect([m.room.total, m.room.counts]).toEqual([2, { 'not-started': 2 }]);
-    expect(m.room.next.map((r) => r.key)).not.toContain('BGL-2');
+    expect(m.room.next.map((r) => r.key)).not.toContain('BCN-4');
   });
 
   test("a Room whose year holds no goals shows next year's", async () => {
@@ -56,6 +56,6 @@ describe("a space's goals", () => {
     expect([m.place, m.node]).toEqual([{ kind: 'workspace', slug: 'beacon' }, 'goals']);
     expect(m.view.years.map((y) => y.href)).toContain(`/w/beacon/goals?year=${YEAR + 1}`);
     expect(m.view.years.map((y) => y.year)).not.toContain(YEAR - 1);
-    expect(m.view.boards).toContainEqual({ text: 'BGL Beacon goals as a board', href: '/w/beacon?tab=work&kind=BGL' });
+    expect(m.view.boards).toContainEqual({ text: 'Beacon goals as a board', href: '/w/beacon?tab=work&kind=beacon-goals' });
   });
 });

@@ -50,7 +50,7 @@ describe('the Showcases list', () => {
     const mid = await s.shipped('PLAN', 'Orders print labels', '2026-11-20', 'Each order prints its own label.');
     const side = await s.shipped('SIDE', 'Invoices send themselves', '2026-11-25', 'Invoices go out the day an order ships.');
     const now = await s.shipped('PLAN', 'Carts keep their items', undefined, 'A cart keeps its items for a week.');
-    await linkCommits(s.t.ctx, s.p.orgId, [{ repository: REPO, branch: 'main', head: 'a'.repeat(40), commits: [{ sha: 'a'.repeat(40), at: '2026-11-02T10:00:00Z', title: 'keep carts', files: [{ path: 'src/cart.ts' }], work: ['SW-1'], meets: [], release: { tag: 'v1.2.0', at: '2026-11-03T09:00:00Z' } }] }], new Date().toISOString());
+    await linkCommits(s.t.ctx, s.p.orgId, [{ repository: REPO, branch: 'main', head: 'a'.repeat(40), commits: [{ sha: 'a'.repeat(40), at: '2026-11-02T10:00:00Z', title: 'keep carts', files: [{ path: 'src/cart.ts' }], work: ['SW-4'], meets: [], release: { tag: 'v1.2.0', at: '2026-11-03T09:00:00Z' } }] }], new Date().toISOString());
 
     const shop = await showcasesOf(s.t.ctx, s.p, { workspace: 'shop-floor' });
     expect(shop.total).toBe(3);

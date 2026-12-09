@@ -174,9 +174,9 @@ export async function gatherFacts(db: Db, orgId: string, now = new Date()): Prom
 
 /** The spaces in service that hold two or more kinds of one job a space keeps one kind for (VAN-3103). */
 async function doubleKinds(db: Db, orgId: string): Promise<DoubleKind[]> {
-  const rows = await db.query<{ slug: string; name: string; scope: string | null; prefix: string; kind: string; definition: KindDef; items: number; document: string }>(
-    `select w.slug, w.name, w.scope, k.prefix, k.name as kind, k.definition, d.slug as document, (select count(*)::int from items i where i.kind_id = k.id) as items
-       from item_kinds k join workspaces w on w.id = k.workspace_id join documents d on d.id = k.document_id where k.org_id = $1 and ${inService('w.id')} order by w.slug, k.prefix`,
+  const rows = await db.query<{ slug: string; name: string; scope: string | null; address: string; kind: string; definition: KindDef; items: number; document: string }>(
+    `select w.slug, w.name, w.scope, k.address, k.name as kind, k.definition, d.slug as document, (select count(*)::int from items i where i.kind_id = k.id) as items
+       from item_kinds k join workspaces w on w.id = k.workspace_id join documents d on d.id = k.document_id where k.org_id = $1 and ${inService('w.id')} order by w.slug, k.address`,
     [orgId],
   );
   const by = new Map<string, DoubleKind>();
@@ -185,33 +185,33 @@ async function doubleKinds(db: Db, orgId: string): Promise<DoubleKind[]> {
     if (!job) continue;
     const key = `${r.slug} ${job}`;
     const was = by.get(key) ?? { workspace: r.slug, name: r.name, scope: r.scope, job, kinds: [] };
-    by.set(key, { ...was, kinds: [...was.kinds, { prefix: r.prefix, name: r.kind, items: Number(r.items), document: `${r.slug}/${r.document}` }] });
+    by.set(key, { ...was, kinds: [...was.kinds, { address: r.address, name: r.kind, items: Number(r.items), document: `${r.slug}/${r.document}` }] });
   }
   return [...by.values()].filter((d) => d.kinds.length > 1);
 }
 
 /** Per scope, kind, and size, the items finished lately that a run worked, and how many took more than one run (VAN-0007). */
 async function sizeFits(db: Db, orgId: string): Promise<SizeFit[]> {
-  const rows = await db.query<{ scope: string | null; prefix: string; size: string; finished: number; over: number; worst: string[] | null }>(
-    `select ${SCOPE} as scope, k.prefix, i.labels ->> 'size' as size, count(*)::int as finished, count(*) filter (where i.runs > 1)::int as over,
+  const rows = await db.query<{ scope: string | null; address: string; size: string; finished: number; over: number; worst: string[] | null }>(
+    `select ${SCOPE} as scope, k.address, i.labels ->> 'size' as size, count(*)::int as finished, count(*) filter (where i.runs > 1)::int as over,
             (array_agg(i.key || ' ' || i.runs order by i.runs desc, i.key) filter (where i.runs > 1))[1:5] as worst
        from items i join item_kinds k on k.id = i.kind_id
       where i.org_id = $1 and i.class = 'done' and i.runs > 0 and i.labels ? 'size' and i.state_since > now() - make_interval(days => $2) and ${inService('i.workspace_id')}
       group by 1, 2, 3 order by 2, 3`,
     [orgId, SIZE_DAYS],
   );
-  return rows.map((r) => ({ scope: r.scope, kind: r.prefix, size: r.size, finished: Number(r.finished), over: Number(r.over), worst: (r.worst ?? []).map((w) => ({ key: w.split(' ')[0]!, runs: Number(w.split(' ')[1]) })) }));
+  return rows.map((r) => ({ scope: r.scope, kind: r.address, size: r.size, finished: Number(r.finished), over: Number(r.over), worst: (r.worst ?? []).map((w) => ({ key: w.split(' ')[0]!, runs: Number(w.split(' ')[1]) })) }));
 }
 
 /** Per scope and kind, the items finished lately whose claims carried an estimate, and how far over their real time those ran (VAN-3124). */
 async function estimateFits(db: Db, orgId: string): Promise<EstimateFit[]> {
-  const rows = await db.query<{ scope: string | null; prefix: string; scored: number; ratio: number; worst: string[] | null }>(
-    `select ${SCOPE} as scope, k.prefix, count(*)::int as scored, percentile_cont(0.5) within group (order by r.ratio) as ratio,
+  const rows = await db.query<{ scope: string | null; address: string; scored: number; ratio: number; worst: string[] | null }>(
+    `select ${SCOPE} as scope, k.address, count(*)::int as scored, percentile_cont(0.5) within group (order by r.ratio) as ratio,
             (array_agg(i.key || ' ' || r.ratio order by r.ratio desc, i.key))[1:5] as worst
        from items i join item_kinds k on k.id = i.kind_id cross join lateral (${ITEM_TIME_SQL('i')}) r
       where i.org_id = $1 and i.class = 'done' and i.runs > 0 and r.ratio is not null and i.state_since > now() - make_interval(days => $2) and ${inService('i.workspace_id')}
       group by 1, 2 order by 2`,
     [orgId, SIZE_DAYS],
   );
-  return rows.map((r) => ({ scope: r.scope, kind: r.prefix, scored: Number(r.scored), ratio: Number(r.ratio), worst: (r.worst ?? []).map((w) => ({ key: w.split(' ')[0]!, ratio: Number(w.split(' ')[1]) })) }));
+  return rows.map((r) => ({ scope: r.scope, kind: r.address, scored: Number(r.scored), ratio: Number(r.ratio), worst: (r.worst ?? []).map((w) => ({ key: w.split(' ')[0]!, ratio: Number(w.split(' ')[1]) })) }));
 }

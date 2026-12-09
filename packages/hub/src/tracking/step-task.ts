@@ -7,6 +7,7 @@
  * and a note if they like; that closes it and frees the work, as any wait
  * that closes does.
  */
+import { mint } from './codes.ts';
 import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -70,7 +71,7 @@ async function taskKindFor(ctx: AppContext, p: Principal, item: Pick<ItemState, 
   const kind = own ?? (personal ? taskKindIn(await kindsIn(ctx.db, item.orgId, [personal])) : undefined);
   if (!kind) throw badRequest(`${item.key}'s space keeps no task list, and neither does the person's own space; add a kind built on base: task to ${item.key}'s space (guide#kinds-and-items)`);
   const ws = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === kind.workspace_id);
-  if (ws?.role !== 'author') throw forbidden(`a step goes in ${kind.prefix} (${kind.name}), and filing one there needs the author role in its space`);
+  if (ws?.role !== 'author') throw forbidden(`a step goes in ${kind.address} (${kind.name}), and filing one there needs the author role in its space`);
   return kind;
 }
 
@@ -103,18 +104,16 @@ export async function fileStep(ctx: AppContext, p: Principal, ref: string, input
   const held = await sameStep(ctx.db, f.item.id, title);
   if (held) return { status: 'unchanged', line: `unchanged: ${f.item.key} already waits on ${held}, the same step`, key: f.item.key };
   const body = input.body?.trim() || undefined;
-  if (body) refusePersonLines(`a new ${kind.prefix} item`, '', body);
+  if (body) refusePersonLines(`a new ${kind.address} item`, '', body);
   const taskDef = kind.definition;
   const taskMembers = await membersOf(ctx.db, p.orgId, taskDef);
   const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, null);
   const id = randomId();
   return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
-    const n = await tx.query<{ number: number }>('update item_kinds set next_number = next_number + 1 where id = $1 returning next_number - 1 as number', [kind.id]);
-    const number = Number(n[0]!.number);
-    const taskKey = `${kind.prefix}-${number}`;
+    const { series, number, key: taskKey } = await mint(tx, kind);
     const start = startState(taskDef);
-    const created: EventData = { type: 'created', key: taskKey, number, kindId: kind.id, workspaceId: kind.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: p.userId, ...(p.agent ? { askerAgent: p.agent.id } : {}), labels: days, revision: null, bodyId: body ? await saveBody(tx, id, body) : null, owner, scope: at.scope };
+    const created: EventData = { type: 'created', key: taskKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: p.userId, ...(p.agent ? { askerAgent: p.agent.id } : {}), labels: days, revision: null, bodyId: body ? await saveBody(tx, id, body) : null, owner, scope: at.scope };
     const named = (x: ItemState) => namedBy(taskDef, x, taskMembers);
     const events: Pending[] = [
       { id, data: created, named },

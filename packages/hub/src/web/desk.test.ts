@@ -14,7 +14,7 @@ const KINDS = [
   'title: Shop proposals\nkind: { prefix: PROP, name: Shop proposals, base: proposal }\nviews: []\n',
 ];
 
-const PROPOSAL = 'Split the cache work.\n\n```proposal\nreason: The cache work is too large for one pass.\nevidence: [SW-1#history]\nchanges:\n  - { id: c1, do: create, kind: SW, title: Warm the cache }\n  - { id: c2, do: create, kind: SW, title: Expire the cache }\n```\n';
+const PROPOSAL = 'Split the cache work.\n\n```proposal\nreason: The cache work is too large for one pass.\nevidence: [ADA-1#history]\nchanges:\n  - { id: c1, do: create, kind: SW, title: Warm the cache }\n  - { id: c2, do: create, kind: SW, title: Expire the cache }\n```\n';
 
 /** The rows a Desk lists, in order. */
 const ids = (d: DeskModel): string[] => d.desk.rows.map((r) => r.id);
@@ -35,9 +35,9 @@ async function seeded() {
   };
   // A question Bob asks Ada on her item, a proposal Bob makes for her to accept, and a record Bob proposes for her to rule on.
   await call(ada.headers, 'PUT', '/items', { kind: 'SW', title: 'Cache the prices', owner: 'ada@example.com' });
-  await call(bob.headers, 'POST', '/items/SW-1/hold', { person: 'me' });
-  await call(bob.headers, 'POST', '/items/SW-1/move', { to: 'doing' });
-  await call(bob.headers, 'POST', '/items/SW-1/move', { ask: 'Should the cache live a week?' });
+  await call(bob.headers, 'POST', '/items/ADA-1/hold', { person: 'me' });
+  await call(bob.headers, 'POST', '/items/ADA-1/move', { to: 'doing' });
+  await call(bob.headers, 'POST', '/items/ADA-1/move', { ask: 'Should the cache live a week?' });
   await call(bob.headers, 'PUT', '/items', { kind: 'PROP', title: 'Split the cache work', owner: 'ada@example.com', body: PROPOSAL });
   await call(ada.headers, 'POST', `/workspaces/${ws.slug}/registries`, { prefix: 'SHOP', name: 'Shop decisions' });
   await call(bob.headers, 'POST', '/registries/SHOP/decisions', { title: 'Prices are cached', status: 'proposed', category: 3, decidedOn: '2026-11-20', context: 'Why.', decision: 'Prices are cached for a day.', consequences: 'What follows.', position: { line: 'Prices are cached for a day', binding: 'must', binds: ['systems'] } });
@@ -46,8 +46,8 @@ async function seeded() {
   const agent = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'vantage', client: 'claude-code', host: 'laptop-1' });
   const { plaintext } = await createToken(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, kind: 'personal', name: 'vantage on laptop-1', agentId: agent.id });
   const run = { authorization: `Bearer ${plaintext}`, 'x-vantage-run': 'run-1' };
-  await call(run, 'POST', '/items/SW-2/hold', { claim: 60 });
-  await call(run, 'POST', '/items/SW-2/move', { to: 'doing' });
+  await call(run, 'POST', '/items/ADA-3/hold', { claim: 60 });
+  await call(run, 'POST', '/items/ADA-3/move', { to: 'doing' });
   await call(run, 'POST', '/runs/beat', {});
   /** The Desk's model at an address, as the app asks for it. */
   const desk = async (path: string, headers: Record<string, string> = browser): Promise<DeskModel> => {
@@ -72,18 +72,18 @@ describe('the Desk', () => {
     expect(home.tab).toBe('all');
     expect(home.desk.counts.all).toBe(3);
     // Approve, then Answer, then Decide (VAN-5024).
-    expect(ids(home)).toEqual(['item:PROP-1', 'item:SW-1', 'record:SHOP-3001']);
+    expect(ids(home)).toEqual(['item:ADA-2', 'item:ADA-1', 'record:SHOP-3001']);
     expect(home.desk.rows[0]!.lane).toBe('approve');
     // The first row is open on the stage, drawn on what it changes.
-    expect(home.open).toBe('item:PROP-1');
+    expect(home.open).toBe('item:ADA-2');
     const st = 'stage' in home.stage ? home.stage.stage : undefined;
     expect(st?.form === 'proposal' ? st.cards.map((c) => c.title) : []).toContain('Warm the cache');
     // The Floor shows the agent at work, which may be steered and stopped.
-    expect(home.floor.working).toMatchObject([{ id: 'run-1', claimed: true, agent: { name: 'vantage', host: 'laptop-1' }, item: { key: 'SW-2' } }]);
+    expect(home.floor.working).toMatchObject([{ id: 'run-1', claimed: true, agent: { name: 'vantage', host: 'laptop-1' }, item: { key: 'ADA-3' } }]);
     // A tab narrows the queue; an old address lands on the Desk.
     const answer = await s.desk('/?tab=answer');
     expect(answer.tab).toBe('answer');
-    expect(answer.desk.rows.filter((r) => r.lane === 'answer').map((r) => r.id)).toEqual(['item:SW-1']);
+    expect(answer.desk.rows.filter((r) => r.lane === 'answer').map((r) => r.id)).toEqual(['item:ADA-1']);
     for (const [from, to] of [['/work', '/'], ['/?show=mentions', '/?tab=mentioned']] as const) {
       const r = await s.t.app.request(from, { headers: s.browser });
       expect(r.status).toBe(301);
@@ -93,22 +93,22 @@ describe('the Desk', () => {
 
   test('names the agent that asked and let go as stopped, and says what answering frees', async () => {
     const s = await seeded();
-    // The agent asks on SW-2, then lets go; SW-3 waits on SW-2.
-    await s.call(s.run, 'POST', '/items/SW-2/move', { ask: 'The mail tools failed. Should I try again?' });
-    await s.call(s.run, 'POST', '/items/SW-2/notes', { text: 'What is left: save the draft.' });
-    await s.call(s.run, 'POST', '/items/SW-2/release', {});
+    // The agent asks on ADA-3, then lets go; ADA-4 waits on ADA-3.
+    await s.call(s.run, 'POST', '/items/ADA-3/move', { ask: 'The mail tools failed. Should I try again?' });
+    await s.call(s.run, 'POST', '/items/ADA-3/notes', { text: 'What is left: save the draft.' });
+    await s.call(s.run, 'POST', '/items/ADA-3/release', {});
     await s.call(s.ada.headers, 'PUT', '/items', { kind: 'SW', title: 'Send the reply', owner: 'ada@example.com' });
-    await s.call(s.ada.headers, 'POST', '/items/SW-3/links', { rel: 'waits-on', target: 'SW-2' });
+    await s.call(s.ada.headers, 'POST', '/items/ADA-4/links', { rel: 'waits-on', target: 'ADA-3' });
     const home = await s.desk('/?tab=answer');
     const answers = home.desk.rows.filter((r) => r.lane === 'answer');
     // The heavier question comes first in its lane.
-    expect(answers.map((r) => r.id)).toEqual(['item:SW-2', 'item:SW-1']);
+    expect(answers.map((r) => r.id)).toEqual(['item:ADA-3', 'item:ADA-1']);
     const row = answers[0]!;
     expect(lookOf(row)).toMatchObject({ tone: 'red', word: 'Stopped' });
     expect(row.who).toMatchObject({ kind: 'agent', name: 'vantage on laptop-1' });
     expect(row.form === 'question' ? row.asks : '').toContain('The mail tools failed.');
     expect(row.weight.frees).toBe(1);
-    const st = await s.stage('item:SW-2');
+    const st = await s.stage('item:ADA-3');
     if (st?.form !== 'question') throw new Error('not a question');
     expect(st.row.agent).toBe('stopped');
     expect(st.note?.prose.html).toContain('What is left: save the draft.');
@@ -126,24 +126,24 @@ describe('the Desk', () => {
 
   test('answers a question, which clears it and leaves the item where it was (VAN-3137)', async () => {
     const s = await seeded();
-    const st = (await s.stage('item:SW-1'))!;
+    const st = (await s.stage('item:ADA-1'))!;
     // The stage hands the chat's question card the question as it was asked, and where its answer goes (VAN-3142).
     if (st.form !== 'question') throw new Error('not a question');
-    expect(st.card).toMatchObject({ header: 'Question', text: 'Should the cache live a week?', choices: [], multi: false, api: '/api/v1/items/SW-1/answer' });
+    expect(st.card).toMatchObject({ header: 'Question', text: 'Should the cache live a week?', choices: [], multi: false, api: '/api/v1/items/ADA-1/answer' });
     expect(st.acts).toEqual([]);
     expect((await s.t.json(st.card.api, { method: 'POST', headers: { ...s.browser, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ question: st.card.id, text: 'A day is enough.' }) })).status).toBe(200);
-    const item = (await s.t.json('/api/v1/items/SW-1', { headers: s.ada.headers })).body['card'] as { state: string };
+    const item = (await s.t.json('/api/v1/items/ADA-1', { headers: s.ada.headers })).body['card'] as { state: string };
     expect(item.state).toBe('doing');
-    expect(ids(await s.desk('/'))).not.toContain('item:SW-1');
+    expect(ids(await s.desk('/'))).not.toContain('item:ADA-1');
   });
 
   test('accepts the ticked parts of a proposal', async () => {
     const s = await seeded();
-    const st = (await s.stage('item:PROP-1'))!;
+    const st = (await s.stage('item:ADA-2'))!;
     if (st.form !== 'proposal') throw new Error('not a proposal');
     expect(st.cards.map((c) => c.id)).toEqual(['c1', 'c2']);
     const approve = st.acts.find((a) => a.ticks)!;
-    expect(approve).toMatchObject({ api: '/api/v1/items/PROP-1/move', ticks: 'accept' });
+    expect(approve).toMatchObject({ api: '/api/v1/items/ADA-2/move', ticks: 'accept' });
     expect((await s.send(approve, '', ['c1'], 2)).status).toBe(200);
     const made = (await s.t.json('/api/v1/items?kind=SW', { headers: s.ada.headers })).body['rows'] as { title: string }[];
     expect(made.map((r) => r.title)).toContain('Warm the cache');
@@ -172,14 +172,14 @@ describe('the Desk', () => {
 
   test('says how an item got here: the run that acted on it, its steps, time, and spend', async () => {
     const s = await seeded();
-    await s.call(s.run, 'POST', '/items/SW-2/release', { run: { summary: 'Read through the cache.', proof: ['commit 4242abc'], seconds: 600, cost: { amount: 1.25, currency: 'USD' } } });
-    const id = (await s.t.ctx.db.query<{ id: string }>("select id from items where key = 'SW-2'"))[0]!.id;
+    await s.call(s.run, 'POST', '/items/ADA-3/release', { run: { summary: 'Read through the cache.', proof: ['commit 4242abc'], seconds: 600, cost: { amount: 1.25, currency: 'USD' } } });
+    const id = (await s.t.ctx.db.query<{ id: string }>("select id from items where key = 'ADA-3'"))[0]!.id;
     const h = (await runHistory(s.t.ctx, s.ada.principal, id))!;
     expect(h).toMatchObject({ id: 'run-1', spend: { amount: 1.25, currency: 'USD' } });
     expect(h.steps).toBe(h.events.length);
     expect(h.events.map((e) => e.type)).toEqual(['claimed', 'moved', 'ran', 'released']);
     // A thing no agent run touched says nothing of a run.
-    const asked = (await s.t.ctx.db.query<{ id: string }>("select id from items where key = 'SW-1'"))[0]!.id;
+    const asked = (await s.t.ctx.db.query<{ id: string }>("select id from items where key = 'ADA-1'"))[0]!.id;
     expect(await runHistory(s.t.ctx, s.ada.principal, asked)).toBeNull();
   });
 
@@ -188,34 +188,34 @@ describe('the Desk', () => {
     const ws = ((await s.t.json('/api/v1/workspaces', { headers: s.ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
     await s.call(s.ada.headers, 'POST', `/workspaces/${ws.slug}/documents`, { yaml: 'title: Shop insights\nkind: { prefix: SI, name: Shop insights, base: insight }\nviews: []\n' });
     await s.call(s.ada.headers, 'PUT', '/items', { kind: 'SI', title: 'The cache misses half its reads', owner: 'ada@example.com' });
-    expect(ids(await s.desk('/'))).toContain('check:SI-1');
-    const st = (await s.stage('check:SI-1'))!;
+    expect(ids(await s.desk('/'))).toContain('check:ADA-4');
+    const st = (await s.stage('check:ADA-4'))!;
     expect(st.form).toBe('insight');
     const [dismiss] = st.acts;
-    expect(dismiss).toMatchObject({ api: '/api/v1/items/SI-1/move', body: { to: 'dismissed' }, note: 'note', needsNote: true });
+    expect(dismiss).toMatchObject({ api: '/api/v1/items/ADA-4/move', body: { to: 'dismissed' }, note: 'note', needsNote: true });
     expect(noteLabel(st)?.label).toBe('Why it is fine');
     expect((await s.send(dismiss!)).status).toBe(409);
     expect((await s.send(dismiss!, 'The misses are the warm-up after a deploy.')).status).toBe(200);
-    expect(((await s.t.json('/api/v1/items/SI-1', { headers: s.ada.headers })).body['card'] as { state: string }).state).toBe('dismissed');
+    expect(((await s.t.json('/api/v1/items/ADA-4', { headers: s.ada.headers })).body['card'] as { state: string }).state).toBe('dismissed');
   });
 
   test('an insight about an item shows that item, in plain words, and following up in it ends the insight as acted on', async () => {
     const s = await seeded();
     const ws = ((await s.t.json('/api/v1/workspaces', { headers: s.ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
     await s.call(s.ada.headers, 'POST', `/workspaces/${ws.slug}/documents`, { yaml: 'title: Shop insights\nkind: { prefix: SI, name: Shop insights, base: insight }\nviews: []\n' });
-    const body = 'It was marked done, then opened again.\n\n## Evidence\n\n- reopened on 2026-12-01 (`SW-2#history`)\n\n## Facts\n\n- item: SW-2\n';
-    await s.call(s.ada.headers, 'PUT', '/items', { kind: 'SI', title: 'SW-2 was reopened after it was done', owner: 'ada@example.com', labels: { subject: 'SW-2' }, body });
-    const st = (await s.stage('check:SI-1'))!;
+    const body = 'It was marked done, then opened again.\n\n## Evidence\n\n- reopened on 2026-12-01 (`ADA-3#history`)\n\n## Facts\n\n- item: ADA-3\n';
+    await s.call(s.ada.headers, 'PUT', '/items', { kind: 'SI', title: 'ADA-3 was reopened after it was done', owner: 'ada@example.com', labels: { subject: 'ADA-3' }, body });
+    const st = (await s.stage('check:ADA-4'))!;
     if (st.form !== 'insight') throw new Error('not an insight');
     expect(st.lead).toBe('It was marked done, then opened again.');
     expect(st.about?.title).toBe('Read through the cache');
     expect(st.seen).toEqual(['reopened on 2026-12-01']);
-    expect(JSON.stringify(st)).not.toContain('item: SW-2');
+    expect(JSON.stringify(st)).not.toContain('item: ADA-3');
     const [follow, dismiss] = st.acts;
-    expect(follow).toMatchObject({ api: '/api/v1/items/SW-2/links', body: { rel: 'came-from', target: 'SI-1' } });
+    expect(follow).toMatchObject({ api: '/api/v1/items/ADA-3/links', body: { rel: 'came-from', target: 'ADA-4' } });
     expect(dismiss).toMatchObject({ body: { to: 'dismissed' }, needsNote: true });
     expect((await s.send(follow!)).status).toBe(200);
-    expect(((await s.t.json('/api/v1/items/SI-1', { headers: s.ada.headers })).body['card'] as { state: string }).state).toBe('acted');
+    expect(((await s.t.json('/api/v1/items/ADA-4', { headers: s.ada.headers })).body['card'] as { state: string }).state).toBe('acted');
   });
 
   test('says a row that stopped waiting no longer waits', async () => {

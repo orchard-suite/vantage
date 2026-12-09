@@ -108,8 +108,8 @@ export async function forecastPart(ctx: AppContext, p: Principal, f: Found): Pro
 /** A kind's flow, measured on its items alone, by owner and agent. */
 export async function kindFlow(ctx: AppContext, kind: KindRow, now = new Date()): Promise<string> {
   const days = await flowDays(ctx.db, kind.org_id, now);
-  const logs = (await flowLogs(ctx.db, kind.org_id, now, days)).filter((l) => l.kind === kind.prefix);
-  return flowText(ctx.db, kind.prefix, measureFlow(logs, now.toISOString(), days));
+  const logs = (await flowLogs(ctx.db, kind.org_id, now, days)).filter((l) => l.kind === kind.address);
+  return flowText(ctx.db, kind.address, measureFlow(logs, now.toISOString(), days));
 }
 
 /** The critical path to each open milestone the caller may see that a kind's items work toward, or each of the kind's own milestones. */
@@ -122,7 +122,7 @@ export async function kindCriticalPath(ctx: AppContext, p: Principal, kind: Kind
       : `select distinct i.id, i.key, i.title from item_links l join items s on s.id = l.item_id join items i on i.id = l.target where l.rel = 'toward' and s.org_id = $1 and s.kind_id = $2 and i.class in ('not-started', 'in-progress') and ${vis.sql} order by i.key`,
     [p.orgId, kind.id, ...vis.params],
   );
-  if (!rows.length) return `${kind.prefix}: ${own ? 'no open milestone of this kind' : 'no item of this kind links toward an open milestone'}; a critical path runs to a milestone through waits-on links`;
+  if (!rows.length) return `${kind.address}: ${own ? 'no open milestone of this kind' : 'no item of this kind links toward an open milestone'}; a critical path runs to a milestone through waits-on links`;
   const fc = await forecastOf(ctx.db, p.orgId);
   const out: string[] = [];
   for (const r of rows.slice(0, 10)) {

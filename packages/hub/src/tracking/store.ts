@@ -65,6 +65,7 @@ interface ItemRow {
   readonly org_id: string;
   readonly kind_id: string;
   readonly workspace_id: string;
+  readonly series_id: string;
   readonly number: number;
   readonly key: string;
   readonly ref: string | null;
@@ -163,6 +164,7 @@ function stateOf(row: ItemRow, links: ItemLink[]): ItemState {
     orgId: row.org_id,
     kindId: row.kind_id,
     workspaceId: row.workspace_id,
+    series: row.series_id,
     number: Number(row.number),
     key: row.key,
     ref: row.ref,
@@ -286,7 +288,8 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
     await writeNamed(tx, after.id, named);
   }
   // The estate's broker hears of it once this transaction commits (VAN-6002).
-  await toOutbox(tx, input.orgId, itemOutboxEvent(input, event, after, named));
+  const kind = await maybe<{ address: string }>(tx, 'select address from item_kinds where id = $1', [after.kindId]);
+  await toOutbox(tx, input.orgId, itemOutboxEvent(input, event, after, named, kind?.address ?? ''));
   // A routine that starts on item events reads it once this transaction commits (VAN-3054).
   await queueRoutines(tx, input.orgId);
   // An install that starts on item events reads it once this transaction commits (ORC-0062).
@@ -412,13 +415,13 @@ export async function backfillLines(db: Db): Promise<number> {
  */
 async function writeState(tx: Db, s: ItemState, read: number | undefined): Promise<void> {
   const open = await openLines(tx, s);
-  const values = [s.id, s.orgId, s.kindId, s.workspaceId, s.number, s.key, s.ref, s.title, s.state, s.class, s.askerId, JSON.stringify(s.holders), JSON.stringify(s.labels), s.revision, s.bodyId, parentOf(s), s.position, s.events, s.notes, s.files, s.stateSince, s.createdAt, s.updatedAt, s.claim?.userId ?? null, s.claim?.until ?? null, s.runs, s.rank, s.claim?.agentId ?? null, s.claim?.run ?? null, s.owner?.kind ?? null, s.owner?.id ?? null, s.delegate?.agentId ?? null, s.delegate?.userId ?? null, s.delegate?.by ?? null, s.scope, JSON.stringify(s.workedBy), JSON.stringify(s.watchers), s.began, s.attested, s.askerAgent, s.submitted ? JSON.stringify(s.submitted) : null, s.enteredFrom, JSON.stringify(s.workedIn), s.grade, s.resume?.agentId ?? null, s.resume?.run ?? null, s.resume?.until ?? null, s.live ? JSON.stringify(s.live) : null, s.discarded ? JSON.stringify(s.discarded) : null, s.footing ? JSON.stringify(s.footing) : null, JSON.stringify(s.ticks), open.all, open.work, s.heldBack, JSON.stringify(s.questions), s.waiter ? JSON.stringify(s.waiter) : null, s.resume?.woke === true, s.showcase ? JSON.stringify(s.showcase) : null];
+  const values = [s.id, s.orgId, s.kindId, s.workspaceId, s.number, s.key, s.ref, s.title, s.state, s.class, s.askerId, JSON.stringify(s.holders), JSON.stringify(s.labels), s.revision, s.bodyId, parentOf(s), s.position, s.events, s.notes, s.files, s.stateSince, s.createdAt, s.updatedAt, s.claim?.userId ?? null, s.claim?.until ?? null, s.runs, s.rank, s.claim?.agentId ?? null, s.claim?.run ?? null, s.owner?.kind ?? null, s.owner?.id ?? null, s.delegate?.agentId ?? null, s.delegate?.userId ?? null, s.delegate?.by ?? null, s.scope, JSON.stringify(s.workedBy), JSON.stringify(s.watchers), s.began, s.attested, s.askerAgent, s.submitted ? JSON.stringify(s.submitted) : null, s.enteredFrom, JSON.stringify(s.workedIn), s.grade, s.resume?.agentId ?? null, s.resume?.run ?? null, s.resume?.until ?? null, s.live ? JSON.stringify(s.live) : null, s.discarded ? JSON.stringify(s.discarded) : null, s.footing ? JSON.stringify(s.footing) : null, JSON.stringify(s.ticks), open.all, open.work, s.heldBack, JSON.stringify(s.questions), s.waiter ? JSON.stringify(s.waiter) : null, s.resume?.woke === true, s.showcase ? JSON.stringify(s.showcase) : null, s.series];
   const search = searchSql('$8', '$6', '$13::jsonb', '$15');
   if (read === undefined) {
-    await tx.query(`insert into item_rows (id, org_id, kind_id, workspace_id, number, key, ref, title, state, class, asker_id, holders, labels, revision, body_id, parent_id, position, events, notes, files, state_since, created_at, updated_at, claim_user, claim_until, runs, rank, claim_agent, claim_run, owner_kind, owner_id, delegated_agent, delegated_user, delegated_by, scope, worked_by, watchers, began, attested, asker_agent, submitted, entered_from, worked_in, grade, resume_agent, resume_run, resume_until, live, discarded, footing, ticks, open_lines, open_work, held_back, questions, waiter, resume_woke, showcase, search) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45, $46, $47, $48, $49, $50, $51, $52, $53, $54, $55, $56, $57, $58, ${search})`, values);
+    await tx.query(`insert into item_rows (id, org_id, kind_id, workspace_id, number, key, ref, title, state, class, asker_id, holders, labels, revision, body_id, parent_id, position, events, notes, files, state_since, created_at, updated_at, claim_user, claim_until, runs, rank, claim_agent, claim_run, owner_kind, owner_id, delegated_agent, delegated_user, delegated_by, scope, worked_by, watchers, began, attested, asker_agent, submitted, entered_from, worked_in, grade, resume_agent, resume_run, resume_until, live, discarded, footing, ticks, open_lines, open_work, held_back, questions, waiter, resume_woke, showcase, series_id, search) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45, $46, $47, $48, $49, $50, $51, $52, $53, $54, $55, $56, $57, $58, $59, ${search})`, values);
   } else {
     const written = await tx.query(
-      `update item_rows set kind_id = $3, workspace_id = $4, number = $5, key = $6, ref = $7, title = $8, state = $9, class = $10, asker_id = $11, holders = $12, labels = $13, revision = $14, body_id = $15, parent_id = $16, position = $17, events = $18, notes = $19, files = $20, state_since = $21, created_at = $22, updated_at = $23, claim_user = $24, claim_until = case when claim_user is not distinct from $24 and coalesce(claim_run, 'user:' || claim_user) is not distinct from $29 then greatest(claim_until, $25::timestamptz) else $25 end, runs = $26, rank = $27, claim_agent = $28, claim_run = $29, owner_kind = $30, owner_id = $31, delegated_agent = $32, delegated_user = $33, delegated_by = $34, scope = $35, worked_by = $36, watchers = $37, began = $38, attested = $39, asker_agent = $40, submitted = $41, entered_from = $42, worked_in = $43, grade = $44, resume_agent = $45, resume_run = $46, resume_until = $47, live = $48, discarded = $49, footing = $50, ticks = $51, open_lines = $52, open_work = $53, held_back = $54, questions = $55, waiter = $56, resume_woke = $57, showcase = $58, search = ${search} where id = $1 and org_id = $2 and events = $59 returning id`,
+      `update item_rows set kind_id = $3, workspace_id = $4, number = $5, key = $6, ref = $7, title = $8, state = $9, class = $10, asker_id = $11, holders = $12, labels = $13, revision = $14, body_id = $15, parent_id = $16, position = $17, events = $18, notes = $19, files = $20, state_since = $21, created_at = $22, updated_at = $23, claim_user = $24, claim_until = case when claim_user is not distinct from $24 and coalesce(claim_run, 'user:' || claim_user) is not distinct from $29 then greatest(claim_until, $25::timestamptz) else $25 end, runs = $26, rank = $27, claim_agent = $28, claim_run = $29, owner_kind = $30, owner_id = $31, delegated_agent = $32, delegated_user = $33, delegated_by = $34, scope = $35, worked_by = $36, watchers = $37, began = $38, attested = $39, asker_agent = $40, submitted = $41, entered_from = $42, worked_in = $43, grade = $44, resume_agent = $45, resume_run = $46, resume_until = $47, live = $48, discarded = $49, footing = $50, ticks = $51, open_lines = $52, open_work = $53, held_back = $54, questions = $55, waiter = $56, resume_woke = $57, showcase = $58, series_id = $59, search = ${search} where id = $1 and org_id = $2 and events = $60 returning id`,
       [...values, read],
     );
     if (!written.length) throw new VersionConflict(s.id);
@@ -461,7 +464,9 @@ export async function rebuild(db: Db, itemId: string): Promise<{ folded: ItemSta
   const folded = replay(await logOf(db, itemId), stored?.orgId ?? '');
   // A live claim's end lives in its row, moved by beats the log never saw (VAN-3121).
   const live = folded?.claim && stored?.claim && folded.claim.userId === stored.claim.userId && folded.claim.run === stored.claim.run && stored.claim.until > folded.claim.until;
-  return { folded: live ? { ...folded!, claim: { ...folded!.claim!, until: stored!.claim!.until } } : folded, stored };
+  // A key's code lives on its series (VAN-3144): a rename moves the key with no event on the item.
+  const keyed = folded && stored && folded.series === stored.series && folded.number === stored.number ? { ...folded, key: stored.key } : folded;
+  return { folded: live ? { ...keyed!, claim: { ...keyed!.claim!, until: stored!.claim!.until } } : keyed, stored };
 }
 
 /**

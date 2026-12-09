@@ -225,7 +225,7 @@ export async function fixture(): Promise<Fixture> {
   const record = /=== SHOP-2001[^\n]*\n([\s\S]*)$/.exec(await hub.call('vantage_read', { addresses: ['SHOP-2001'] }))![1]!;
   await hub.call('vantage_write', { writes: [{ address: '~/shop-work', text: KIND }] });
   await hub.call('vantage_write', { writes: [{ address: 'SW', text: itemBody() }] });
-  const item = /=== SW-1[^\n]*\n([\s\S]*)$/.exec(await hub.call('vantage_read', { addresses: ['SW-1'] }))![1]!;
+  const item = /=== AGEN-1[^\n]*\n([\s\S]*)$/.exec(await hub.call('vantage_read', { addresses: ['AGEN-1'] }))![1]!;
   await hub.call('vantage_write', { writes: [{ address: '~/shop-roadmap', text: ROADMAP }] });
   for (let i = 1; i <= 20; i++) await hub.call('vantage_write', { writes: [{ address: 'SHIP', text: `---\ntitle: "Outcome ${i}: the shop answers lane ${i} from the cache"\nlabels:\n  horizon: ${i <= 5 ? 'now' : i <= 12 ? 'next' : 'later'}\n---\n\nLane ${i} answers from the cache in under 50 ms.` }] });
   await hub.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Platform' } });
@@ -362,16 +362,16 @@ export const TASKS: readonly Task[] = [
   {
     name: 'change one sentence in an item',
     kind: 'item',
-    run: (f) => f.hub.call('vantage_patch', { edits: [{ address: 'SW-1', old: 'answers from the cache in under 50 ms.', new: 'answers from the cache in under 20 ms.' }] }),
-    disk: () => disk.edit(`${DISK}/work/SW-1.md`, 'answers from the cache in under 50 ms.', 'answers from the cache in under 20 ms.'),
+    run: (f) => f.hub.call('vantage_patch', { edits: [{ address: 'AGEN-1', old: 'answers from the cache in under 50 ms.', new: 'answers from the cache in under 20 ms.' }] }),
+    disk: () => disk.edit(`${DISK}/work/AGEN-1.md`, 'answers from the cache in under 50 ms.', 'answers from the cache in under 20 ms.'),
   },
   {
     name: 'read one section of an item',
     kind: 'item',
-    run: (f) => f.hub.call('vantage_read', { addresses: ['SW-1#done-when'] }),
+    run: (f) => f.hub.call('vantage_read', { addresses: ['AGEN-1#done-when'] }),
     disk: (f) => {
       const r = section(f.item, 'done-when');
-      return sum(disk.search(`${DISK}/work/SW-1.md`, '## Done when', f.item), disk.read(`${DISK}/work/SW-1.md`, f.item, r.from, r.to));
+      return sum(disk.search(`${DISK}/work/AGEN-1.md`, '## Done when', f.item), disk.read(`${DISK}/work/AGEN-1.md`, f.item, r.from, r.to));
     },
   },
   {
@@ -455,13 +455,13 @@ export const TASKS: readonly Task[] = [
   {
     name: "move one roadmap item's horizon",
     kind: 'roadmap',
-    run: (f) => f.hub.call('vantage_patch', { edits: [{ address: 'SHIP-3', old: 'horizon: now', new: 'horizon: next' }] }),
+    run: (f) => f.hub.call('vantage_patch', { edits: [{ address: 'AGEN-4', old: 'horizon: now', new: 'horizon: next' }] }),
     disk: () => disk.edit(`${DISK}/roadmap.md`, '| Outcome 3: the shop answers lane 3 from the cache | now |', '| Outcome 3: the shop answers lane 3 from the cache | next |'),
   },
   {
     name: "change one sentence of a roadmap item's outcome",
     kind: 'roadmap',
-    run: (f) => f.hub.call('vantage_patch', { edits: [{ address: 'SHIP-3', old: 'in under 50 ms.', new: 'in under 20 ms.' }] }),
+    run: (f) => f.hub.call('vantage_patch', { edits: [{ address: 'AGEN-4', old: 'in under 50 ms.', new: 'in under 20 ms.' }] }),
     disk: () => disk.edit(`${DISK}/roadmap.md`, 'answers lane 3 from the cache |', 'answers lane 3 from the cache in under 20 ms |'),
   },
   {
@@ -527,9 +527,9 @@ export async function measureFixed(f: Fixture): Promise<Fixed[]> {
   // Take an item, read what it needs, and finish it: the calls a run makes are fixed, whatever the item holds.
   f.hub.reset();
   await f.hub.call('vantage_tool', { tool: 'vantage_queue', arguments: { kinds: ['SW'], limit: 1 } });
-  await f.hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'SW-1', claim: true }, { item: 'SW-1', move: 'doing' }] } });
-  await f.hub.call('vantage_read', { addresses: ['SW-1#done-when'] });
-  await f.hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'SW-1', finish: { move: 'done', summary: 'Cached the price list.', proof: ['commit abc1234'] } }] } });
+  await f.hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AGEN-1', claim: true }, { item: 'AGEN-1', move: 'doing' }] } });
+  await f.hub.call('vantage_read', { addresses: ['AGEN-1#done-when'] });
+  await f.hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AGEN-1', finish: { move: 'done', summary: 'Cached the price list.', proof: ['commit abc1234'] } }] } });
   out.push({ name: 'take an item, read what it needs, and finish it: calls', chars: f.hub.cost.calls, budget: 4, ok: f.hub.cost.calls <= 4 });
   return out;
 }

@@ -19,7 +19,8 @@ import { discardedMark } from './discarded.ts';
 import { isMilestone } from './milestone.ts';
 import { isGoal } from './goal.ts';
 import { goalSettings } from './goal-settings.ts';
-import { prefixTaken, rootOf, type KindRow } from './kinds.ts';
+import { rootOf, takesPart, type KindRow } from './kinds.ts';
+import { codeTaken } from './codes.ts';
 import { isRisk } from './risk.ts';
 import { carrierText, commitText, isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, releaseText, verifiedText } from './commit-target.ts';
 import { isTicketTarget, ticketTarget } from './tickets.ts';
@@ -41,7 +42,7 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
   if (rel === 'became') {
     if (INCIDENT.test(t) && isRisk(f.kind.definition)) return t;
     // An insight may become a decision (VAN-3032), kept by the record's id.
-    if (isInsight(f.kind.definition) && (await prefixTaken(ctx.db, p.orgId, t.slice(0, Math.max(0, t.lastIndexOf('-'))))) === 'registry') {
+    if (isInsight(f.kind.definition) && (await codeTaken(ctx.db, p.orgId, t.slice(0, Math.max(0, t.lastIndexOf('-'))))) === 'registry') {
       const { row } = await requireDecision(ctx, p, t, 'viewer');
       return `record:${row.id}`;
     }
@@ -97,22 +98,22 @@ export async function heldLink(ctx: AppContext, p: Principal, f: Found, rel: Lin
 export const isStep = (child: Pick<KindRow, 'definition'>): boolean => rootOf(child.definition) === 'task';
 
 /** A step's kind is not one the parent's kind lists as its parts: it sits under the item as a step, not as a piece of its proof (VAN-3139). */
-export const stepUnder = (child: Pick<KindRow, 'prefix' | 'definition'>, parent: Pick<KindRow, 'definition'>): boolean => isStep(child) && !parent.definition.parts.includes(child.prefix);
+export const stepUnder = (child: Pick<KindRow, 'id' | 'definition'>, parent: Pick<KindRow, 'definition'>): boolean => isStep(child) && !takesPart(parent, child);
 
 /** Refuses an item of one kind under an item of another, unless the parent's kind lists it, it is a goal under a goal, or it is a step (VAN-3139). */
-export function refuseNotPart(child: Pick<KindRow, 'prefix' | 'definition'>, parent: Pick<KindRow, 'prefix' | 'definition'>, parentRef: string): void {
-  if (goalUnderGoal(child, parent) || isStep(child) || parent.definition.parts.includes(child.prefix)) return;
-  throw badRequest(`a ${child.prefix} item cannot be part of ${parentRef}: kind ${parent.prefix} lists ${parent.definition.parts.join(', ') || 'no kinds'} as its parts`);
+export function refuseNotPart(child: Pick<KindRow, 'id' | 'address' | 'definition'>, parent: Pick<KindRow, 'address' | 'definition'>, parentRef: string): void {
+  if (goalUnderGoal(child, parent) || isStep(child) || takesPart(parent, child)) return;
+  throw badRequest(`a ${child.address} item cannot be part of ${parentRef}: kind ${parent.address} lists ${parent.definition.parts.join(', ') || 'no kinds'} as its parts`);
 }
 
 /** A goal is part of a goal of any kind, in any workspace its writer may read (VAN-3085). */
 export const goalUnderGoal = (child: Pick<KindRow, 'definition'>, parent: Pick<KindRow, 'definition'>): boolean => isGoal(child.definition) && isGoal(parent.definition);
 
 /** Refuses a person's own goal, one in a personal workspace, linking part-of a goal whose kind takes no contributors (VAN-3108). */
-export async function refuseContributor(db: Db, childWorkspaceId: string, parent: Pick<KindRow, 'prefix' | 'definition'>, parentRef: string): Promise<void> {
+export async function refuseContributor(db: Db, childWorkspaceId: string, parent: Pick<KindRow, 'address' | 'definition'>, parentRef: string): Promise<void> {
   if (goalSettings(parent.definition).contributors) return;
   const personal = (await db.query<{ kind: string }>('select kind from workspaces where id = $1', [childWorkspaceId]))[0]?.kind !== 'team';
-  if (personal) throw badRequest(`${parentRef}'s kind ${parent.prefix} takes no contributors: a person's own goal may not link part-of it (its goals: block, guide#goals)`);
+  if (personal) throw badRequest(`${parentRef}'s kind ${parent.address} takes no contributors: a person's own goal may not link part-of it (its goals: block, guide#goals)`);
 }
 
 /** An item never sits under itself: its new parent is not one of its own parts, at any depth. */

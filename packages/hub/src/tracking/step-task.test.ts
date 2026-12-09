@@ -53,64 +53,64 @@ describe('a step a person must do', () => {
   test('an agent files it under the item in one act: a task owned by the person, part of the item, and the item waits on it', async () => {
     const { t, ada, session, item } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Set up the build host', owner: 'me' }, 'p1');
-    await claim(t.ctx, session, 'SW-1', undefined, 'c1');
-    const filed = await fileStep(t.ctx, session, 'SW-1', { title: 'Run the setup script elevated on the build host' }, 's1');
-    expect(filed.line).toBe('SW-1 waits on ST-1: Run the setup script elevated on the build host, a step for its person to do and mark done; it stays in open');
-    const step = await item('ST-1');
-    expect([step.state, step.owner, step.links.find((l) => l.rel === 'part-of')?.target]).toEqual(['todo', { kind: 'user', id: ada.principal.userId }, (await item('SW-1')).id]);
-    const work = await item('SW-1');
+    await claim(t.ctx, session, 'ADA-1', undefined, 'c1');
+    const filed = await fileStep(t.ctx, session, 'ADA-1', { title: 'Run the setup script elevated on the build host' }, 's1');
+    expect(filed.line).toBe('ADA-1 waits on ADA-2: Run the setup script elevated on the build host, a step for its person to do and mark done; it stays in open');
+    const step = await item('ADA-2');
+    expect([step.state, step.owner, step.links.find((l) => l.rel === 'part-of')?.target]).toEqual(['todo', { kind: 'user', id: ada.principal.userId }, (await item('ADA-1')).id]);
+    const work = await item('ADA-1');
     expect(work.links.some((l) => l.rel === 'waits-on' && l.target === step.id)).toBe(true);
     expect(work.questions).toEqual([]);
     expect(await hasFact(t.ctx.db, work.id, 'blocked')).toBe(true);
     // The same step again changes nothing; the step's turn is its person's, never an agent's.
-    expect((await fileStep(t.ctx, session, 'SW-1', { title: 'Run the setup script elevated on the build host' }, 's2')).status).toBe('unchanged');
-    expect((await cardOf(t.ctx, ada.principal, await findItem(t.ctx, ada.principal, 'ST-1'))).turn).toContain('to do it and mark it done');
+    expect((await fileStep(t.ctx, session, 'ADA-1', { title: 'Run the setup script elevated on the build host' }, 's2')).status).toBe('unchanged');
+    expect((await cardOf(t.ctx, ada.principal, await findItem(t.ctx, ada.principal, 'ADA-2'))).turn).toContain('to do it and mark it done');
     // Words are a question's; a step needs words too, and done work takes no step.
-    expect((await refusal(fileStep(t.ctx, session, 'SW-1', { title: '  ' }, 's3'))).status).toBe(400);
+    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { title: '  ' }, 's3'))).status).toBe(400);
   });
 
   test('the Desk shows it under Do with one Done act that says what it frees; Done with a note closes it, keeps the note, frees the item, and wakes the run that waits', async () => {
     const { t, ada, session, runHeaders, item, desk, stage, send } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Set up the build host', owner: 'me' }, 'p1');
-    await claim(t.ctx, session, 'SW-1', undefined, 'c1', { words: 'build SW-1', items: ['SW-1'] });
-    await fileStep(t.ctx, session, 'SW-1', { title: 'Delete the old snapshot by hand' }, 's1');
+    await claim(t.ctx, session, 'ADA-1', undefined, 'c1', { words: 'build ADA-1', items: ['ADA-1'] });
+    await fileStep(t.ctx, session, 'ADA-1', { title: 'Delete the old snapshot by hand' }, 's1');
     await t.json('/api/v1/runs/beat', { method: 'POST', headers: { ...runHeaders, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({}) });
     // The run's hand-out holds the step as its person's, and the item after it.
     const before = await leftOf(t.ctx, ada.principal, 'run-aaaa1111');
-    expect(before.person.map((x) => x.key)).toEqual(['ST-1']);
-    expect(before.after.map((x) => x.key)).toEqual(['SW-1']);
+    expect(before.person.map((x) => x.key)).toEqual(['ADA-2']);
+    expect(before.after.map((x) => x.key)).toEqual(['ADA-1']);
     const d = await desk('/?tab=do');
-    const row = d.desk.rows.find((r) => r.id === 'item:ST-1')!;
+    const row = d.desk.rows.find((r) => r.id === 'item:ADA-2')!;
     expect([row.lane, row.form]).toEqual(['do', 'task']);
     expect(d.desk.counts.do).toBe(1);
     expect(d.desk.rows.filter((r) => r.lane === 'answer')).toEqual([]);
-    const s = (await stage('item:ST-1'))!;
+    const s = (await stage('item:ADA-2'))!;
     expect(s.acts.map((a) => a.label)).toEqual(['Done']);
     expect(s.acts[0]!.needsNote).toBeUndefined();
-    expect(s.acts[0]!.outcome?.before).toContain('frees SW-1; the run that holds SW-1 hears it on its next beat and goes on');
+    expect(s.acts[0]!.outcome?.before).toContain('frees ADA-1; the run that holds ADA-1 hears it on its next beat and goes on');
     expect((await send(s.acts[0]!, 'Deleted it; the disk has room now.')).status).toBe(200);
-    const step = await item('ST-1');
+    const step = await item('ADA-2');
     expect(step.class).toBe('done');
     const notes = await t.ctx.db.query<{ note: string }>("select data ->> 'note' as note from item_events where item_id = $1 and type = 'moved'", [step.id]);
     expect(notes.map((n) => n.note)).toEqual(['Deleted it; the disk has room now.']);
-    expect(await hasFact(t.ctx.db, (await item('SW-1')).id, 'blocked')).toBe(false);
+    expect(await hasFact(t.ctx.db, (await item('ADA-1')).id, 'blocked')).toBe(false);
     expect((await desk('/?tab=do')).desk.counts.do).toBe(0);
     // The run that holds the item hears it on its next beat, once, and its hand-out is its own again.
     const heard = await beat(t.ctx, session, undefined);
-    expect(heard.done).toEqual([{ item: 'SW-1', step: 'ST-1', by: expect.any(String), text: 'Deleted it; the disk has room now.' }]);
+    expect(heard.done).toEqual([{ item: 'ADA-1', step: 'ADA-2', by: expect.any(String), text: 'Deleted it; the disk has room now.' }]);
     expect((await beat(t.ctx, session, undefined)).done).toBeUndefined();
     const after = await leftOf(t.ctx, ada.principal, 'run-aaaa1111');
-    expect(after.next.map((x) => x.key)).toEqual(['SW-1']);
+    expect(after.next.map((x) => x.key)).toEqual(['ADA-1']);
     expect(after.person).toEqual([]);
   });
 
   test('a step is never proof of the work above it: done, it frees a roadmap item, and leaves it where it stands', async () => {
     const { t, ada, session, item } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SR', title: 'Open the shop', owner: 'me' }, 'p1');
-    const state = (await item('SR-1')).state;
-    await fileStep(t.ctx, session, 'SR-1', { title: 'Sign the lease in person' }, 's1');
-    await t.json('/api/v1/items/ST-1/move', { method: 'POST', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ to: 'done' }) });
-    const sr = await item('SR-1');
+    const state = (await item('ADA-1')).state;
+    await fileStep(t.ctx, session, 'ADA-1', { title: 'Sign the lease in person' }, 's1');
+    await t.json('/api/v1/items/ADA-2/move', { method: 'POST', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ to: 'done' }) });
+    const sr = await item('ADA-1');
     expect([sr.state, sr.class]).toEqual([state, 'not-started']);
     expect(await hasFact(t.ctx.db, sr.id, 'blocked')).toBe(false);
   });

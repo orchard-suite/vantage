@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { testApp, type TestApp, headVersionOf } from '../testing.ts';
 import { silentLogger } from '../log.ts';
-import { kindByPrefix } from './kinds.ts';
+import { kindNamed } from './kinds.ts';
 import { relayKinds } from './register.ts';
 import { move, put } from './write.ts';
 
@@ -54,7 +54,7 @@ async function seeded() {
     const id = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [adaWs]))[0]!.id;
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ('g1', $1, $2, 'user', $3, 'viewer')", [ada.principal.orgId, id, bob.principal.userId]);
   };
-  const def = async (prefix: string) => (await kindByPrefix(t.ctx.db, ada.principal.orgId, prefix))!.definition;
+  const def = async (prefix: string) => (await kindNamed(t.ctx.db, ada.principal.orgId, prefix))!.definition;
   return { t, ada, bob, adaWs, bobWs, save, grant, def, baseSlug: base.slug };
 }
 
@@ -84,7 +84,7 @@ describe('a kind built on another kind', () => {
     // A kind that builds on nothing ends no chain at a shipped kind.
     const loose = await s.save(s.ada, s.adaWs, `title: Small requests\nkind: { prefix: SR, name: Small requests, base: REQ }\nviews: []\n`);
     expect(loose.status).toBe(400);
-    expect(loose.message).toContain('whose chain ends at REQ, which builds on nothing');
+    expect(loose.message).toContain('whose chain ends at ada/requests, which builds on nothing');
   });
 
   test('a loop of bases is refused', async () => {
@@ -92,7 +92,7 @@ describe('a kind built on another kind', () => {
     expect((await s.save(s.ada, s.adaWs, `title: Checkout work\nkind: { prefix: CW, name: Checkout work, base: SW }\nviews: []\n`)).status).toBe(201);
     const loop = await s.save(s.ada, s.adaWs, BASE.replace('base: work-item', 'base: CW'), s.baseSlug);
     expect(loop.status).toBe(400);
-    expect(loop.message).toContain('SW builds on CW builds on SW is a loop');
+    expect(loop.message).toContain('Shop work builds on ada/checkout-work builds on ada/shop-work is a loop');
     const self = await s.save(s.ada, s.adaWs, BASE.replace('base: work-item', 'base: SW'), s.baseSlug);
     expect(self.message).toContain('is a loop');
   });
@@ -118,11 +118,11 @@ describe('a change to a base reaches every kind built on it', () => {
     expect((await s.save(s.ada, s.adaWs, `title: Big requests\nkind: { prefix: BR, name: Big requests, base: REQ }\nviews: []\n`)).status).toBe(201);
     expect((await s.def('BR')).drawnIn).toEqual({ view: 'flow', kind: 'REQ' });
     await put(s.t.ctx, p, { kind: 'BR', title: 'A new till' }, 'p1');
-    await move(s.t.ctx, p, 'BR-1', { to: 'review' }, 'm1');
-    const slug = (await s.t.ctx.db.query<{ slug: string }>("select d.slug from documents d join item_kinds k on k.document_id = d.id where k.prefix = 'REQ'"))[0]!.slug;
+    await move(s.t.ctx, p, 'ADA-1', { to: 'review' }, 'm1');
+    const slug = (await s.t.ctx.db.query<{ slug: string }>("select d.slug from documents d join item_kinds k on k.document_id = d.id where k.id = (select kind_id from key_codes where code = 'REQ')"))[0]!.slug;
     const r = await s.save(s.ada, s.adaWs, DRAWN(), slug);
     expect(r.status).toBe(400);
-    expect(r.message).toContain('kind BR has 1 item(s) in state review (BR-1)');
+    expect(r.message).toContain('kind ada/big-requests has 1 item(s) in state review (ADA-1)');
     expect((await s.def('REQ')).states.map((x) => x.id)).toContain('review');
   });
 
@@ -131,25 +131,25 @@ describe('a change to a base reaches every kind built on it', () => {
     const needs = `title: Costed requests\nkind: { prefix: CR, name: Costed requests, base: REQ, lifecycle: flow }\nviews:\n  - id: flow\n    kind: lifecycle\n    title: How it moves\n    states:\n      - { id: asked, text: Asked, class: not-started }\n      - { id: done, text: Done, class: done }\n    moves:\n      - { from: asked, to: done, label: finish, needs: [label:cost] }\n`;
     expect((await s.save(s.ada, s.adaWs, DRAWN())).status).toBe(201);
     expect((await s.save(s.ada, s.adaWs, needs)).status).toBe(201);
-    const slug = (await s.t.ctx.db.query<{ slug: string }>("select d.slug from documents d join item_kinds k on k.document_id = d.id where k.prefix = 'REQ'"))[0]!.slug;
+    const slug = (await s.t.ctx.db.query<{ slug: string }>("select d.slug from documents d join item_kinds k on k.document_id = d.id where k.id = (select kind_id from key_codes where code = 'REQ')"))[0]!.slug;
     const r = await s.save(s.ada, s.adaWs, DRAWN().replace(', labels: [{ name: cost, type: number }]', ''), slug);
     expect(r.status).toBe(400);
-    expect(r.message).toContain('kind CR: the move from asked to done needs label cost, which kind CR does not have');
+    expect(r.message).toContain('kind ada/costed-requests: the move from asked to done needs label cost, which kind Costed requests does not have');
     const gone = await s.save(s.ada, s.adaWs, 'title: Requests\nviews: []\n', slug);
     expect(gone.status).toBe(400);
-    expect(gone.message).toContain('kinds CR build on REQ, so it keeps its kind block');
+    expect(gone.message).toContain('kinds ada/costed-requests build on ada/requests, so it keeps its kind block');
   });
 
   test('at start the hub takes an item out of a state its shipped base retired, back to where it was asked, its question still open (VAN-3137)', async () => {
     const s = await seeded();
     const p = s.ada.principal;
     await put(s.t.ctx, p, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
-    await move(s.t.ctx, p, 'SW-1', { to: 'doing' }, 'm1');
+    await move(s.t.ctx, p, 'ADA-1', { to: 'doing' }, 'm1');
     // As the item stood before VAN-3137: parked in waiting by the move a question made in review.
     await s.t.ctx.db.query(`update item_events set data = data || '{"from": "review", "to": "waiting", "question": true, "note": "Which region holds the cache?"}' where type = 'moved'`);
     await s.t.ctx.db.query("update item_rows set state = 'waiting'");
     await relayKinds(s.t.ctx.db, silentLogger);
-    const [row] = await s.t.ctx.db.query<{ state: string; questions: { text: string; by: string }[] }>("select state, questions from item_rows where key = 'SW-1'");
+    const [row] = await s.t.ctx.db.query<{ state: string; questions: { text: string; by: string }[] }>("select state, questions from item_rows where key = 'ADA-1'");
     // Back in review, where it was asked, not doing, where the base's map would send it.
     expect(row!.state).toBe('review');
     expect(row!.questions.map((q) => [q.text, q.by])).toEqual([['Which region holds the cache?', p.userId]]);
@@ -164,9 +164,9 @@ describe('a change to a base reaches every kind built on it', () => {
     await put(s.t.ctx, s.ada.principal, { kind: 'SW', title: 'Keep me' }, 'p1');
     const kept = await s.t.json(`/api/v1/workspaces/${s.adaWs}/documents/${slug}`, { method: 'DELETE', headers: s.ada.headers });
     expect(kept.status).toBe(400);
-    expect(String(kept.body['message'] ?? kept.body['error'])).toContain('defines kind SW, which has 1 item(s)');
+    expect(String(kept.body['message'] ?? kept.body['error'])).toContain('defines kind ada/shop-work, which has 1 item(s)');
     const empty = await s.save(s.ada, s.adaWs, `title: Empty work\nkind: { prefix: EW, name: Empty work, base: work-item }\nviews: []\n`);
     expect((await s.t.app.request(`/api/v1/workspaces/${s.adaWs}/documents/${empty.slug}`, { method: 'DELETE', headers: s.ada.headers })).status).toBeLessThan(300);
-    expect(await kindByPrefix(s.t.ctx.db, s.ada.principal.orgId, 'EW')).toBeUndefined();
+    expect(await kindNamed(s.t.ctx.db, s.ada.principal.orgId, 'EW')).toBeUndefined();
   });
 });

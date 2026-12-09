@@ -33,7 +33,7 @@ async function world() {
   /** Finishes an item: a work item by its holder, a roadmap item on a person's word unless its proof already shipped it. */
   const finish = async (item: string): Promise<void> => {
     if ((await findItem(t.ctx, p, item)).item.class === 'done') return;
-    if (item.startsWith('PLAN')) return void (await move(t.ctx, p, item, { to: 'reported', note: 'done' }, key()));
+    if ((await findItem(t.ctx, p, item)).kind.address.endsWith('/shop-plan')) return void (await move(t.ctx, p, item, { to: 'reported', note: 'done' }, key()));
     await move(t.ctx, p, item, { to: 'doing' }, key());
     await hold(t.ctx, p, item, 'me', key());
     await move(t.ctx, p, item, { to: 'done' }, key());
@@ -55,40 +55,40 @@ describe('which done items are owed a showcase', () => {
   test('an item with pieces is owed one; its single pieces are told there; a loose single item only with a picture', async () => {
     const s = await world();
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices answer fast' }, s.key());
-    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Cache the price list', parent: 'PLAN-1' }, s.key());
-    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Empty the cache on a change', parent: 'PLAN-1' }, s.key());
+    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Cache the price list', parent: 'SW-1' }, s.key());
+    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Empty the cache on a change', parent: 'SW-1' }, s.key());
     await put(s.t.ctx, s.p, { kind: 'SW', title: 'Fix the footer link' }, s.key());
-    for (const k of ['SW-1', 'SW-3']) await s.finish(k);
+    for (const k of ['SW-2', 'SW-4']) await s.finish(k);
     expect(await s.due()).toEqual([]);
 
     // Its last part finishes, so its proof ships it: the item with pieces is owed a page.
-    await s.finish('SW-2');
-    expect((await findItem(s.t.ctx, s.p, 'PLAN-1')).item.state).toBe('shipped');
-    expect(await s.due()).toEqual(['PLAN-1']);
+    await s.finish('SW-3');
+    expect((await findItem(s.t.ctx, s.p, 'SW-1')).item.state).toBe('shipped');
+    expect(await s.due()).toEqual(['SW-1']);
 
     // A loose item with a picture of what it changed is owed a small page.
-    await attach(s.t.ctx, s.p, 'SW-3', { name: 'footer.png', contentType: 'image/png', body: PNG, shot: { screen: 'Footer', when: 'after', data: 'Demo shop' } }, s.key());
-    expect(await s.due()).toEqual(['PLAN-1', 'SW-3']);
+    await attach(s.t.ctx, s.p, 'SW-4', { name: 'footer.png', contentType: 'image/png', body: PNG, shot: { screen: 'Footer', when: 'after', data: 'Demo shop' } }, s.key());
+    expect(await s.due()).toEqual(['SW-1', 'SW-4']);
     expect((await s.t.ctx.db.query<{ shot: unknown }>("select shot from item_files where name = 'footer.png'"))[0]!.shot).toEqual({ screen: 'Footer', when: 'after', data: 'Demo shop' });
 
     // A piece with a picture is still told in the page above it.
-    await attach(s.t.ctx, s.p, 'SW-1', { name: 'cache.png', contentType: 'image/png', body: PNG }, s.key());
-    expect(await s.due()).toEqual(['PLAN-1', 'SW-3']);
+    await attach(s.t.ctx, s.p, 'SW-2', { name: 'cache.png', contentType: 'image/png', body: PNG }, s.key());
+    expect(await s.due()).toEqual(['SW-1', 'SW-4']);
   });
 
   test('an item named as proof is a piece, and a piece of an item whose pieces have pieces is loose', async () => {
     const s = await world();
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'The shop sells abroad' }, s.key());
-    await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices show in euros', parent: 'PLAN-1' }, s.key());
+    await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices show in euros', parent: 'SW-1' }, s.key());
     await put(s.t.ctx, s.p, { kind: 'SW', title: 'Convert at the day rate' }, s.key());
-    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Translate the checkout', parent: 'PLAN-1' }, s.key());
-    await link(s.t.ctx, s.p, 'PLAN-2', { rel: 'proof', target: 'SW-1' }, s.key());
-    for (const k of ['SW-1', 'SW-2', 'PLAN-2', 'PLAN-1']) await s.finish(k);
-    // PLAN-2 has a piece by proof; PLAN-1 has pieces, one with pieces of its own.
-    expect(await s.due()).toEqual(['PLAN-1', 'PLAN-2']);
-    // SW-2 sits beside a piece that has pieces, so it is loose: a picture earns it a page.
-    await attach(s.t.ctx, s.p, 'SW-2', { name: 'checkout.png', contentType: 'image/png', body: PNG }, s.key());
-    expect(await s.due()).toEqual(['PLAN-1', 'PLAN-2', 'SW-2']);
+    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Translate the checkout', parent: 'SW-1' }, s.key());
+    await link(s.t.ctx, s.p, 'SW-2', { rel: 'proof', target: 'SW-3' }, s.key());
+    for (const k of ['SW-3', 'SW-4', 'SW-2', 'SW-1']) await s.finish(k);
+    // SW-2 has a piece by proof; SW-1 has pieces, one with pieces of its own.
+    expect(await s.due()).toEqual(['SW-1', 'SW-2']);
+    // SW-4 sits beside a piece that has pieces, so it is loose: a picture earns it a page.
+    await attach(s.t.ctx, s.p, 'SW-4', { name: 'checkout.png', contentType: 'image/png', body: PNG }, s.key());
+    expect(await s.due()).toEqual(['SW-1', 'SW-2', 'SW-4']);
   });
 });
 
@@ -101,10 +101,10 @@ describe('the showcase trigger', () => {
   test('fires once for an item when the work under it rests, never on its own verdict, and again when a piece finishes', async () => {
     const s = await world();
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices answer fast' }, s.key());
-    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Cache the price list', parent: 'PLAN-1' }, s.key());
-    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Empty the cache on a change', parent: 'PLAN-1' }, s.key());
+    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Cache the price list', parent: 'SW-1' }, s.key());
+    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Empty the cache on a change', parent: 'SW-1' }, s.key());
+    await s.finish('SW-2');
     await s.finish('SW-1');
-    await s.finish('PLAN-1');
     expect((await s.t.ctx.db.query("select 1 from jobs where kind = 'job-showcase' and state = 'queued'")).length).toBe(1);
 
     // The work has not rested yet: nothing fires, and the pass comes back.
@@ -115,50 +115,50 @@ describe('the showcase trigger', () => {
     await showcasePass(s.t.ctx, s.p.orgId, minutes(32));
     const [fire, ...more] = await s.fires();
     expect(more).toEqual([]);
-    expect(fire!.cause.showcase).toEqual({ item: 'PLAN-1', version: '1.0' });
-    expect(fire!.event.data.trigger).toEqual({ on: 'showcase', item: 'PLAN-1', version: '1.0' });
+    expect(fire!.cause.showcase).toEqual({ item: 'SW-1', version: '1.0' });
+    expect(fire!.event.data.trigger).toEqual({ on: 'showcase', item: 'SW-1', version: '1.0' });
 
     // Its run attaches the page and gives the verdict: the item is owed nothing, and nothing fires.
     const run = s.job(fire!.run);
-    await s.page('PLAN-1', run);
-    const made = await showcase(s.t.ctx, run, 'PLAN-1', { file: 'showcase.html', sentence: 'Prices now answer from a cache.' }, s.key());
-    expect(made.line).toContain('PLAN-1 has its showcase: ');
-    expect(made.line).toContain('/api/v1/items/PLAN-1/files/');
+    await s.page('SW-1', run);
+    const made = await showcase(s.t.ctx, run, 'SW-1', { file: 'showcase.html', sentence: 'Prices now answer from a cache.' }, s.key());
+    expect(made.line).toContain('SW-1 has its showcase: ');
+    expect(made.line).toContain('/api/v1/items/SW-1/files/');
     expect(await s.due()).toEqual([]);
-    expect((await find(s.t.ctx, s.p, { showcase: 'made' })).rows.map((r) => r.key)).toEqual(['PLAN-1']);
+    expect((await find(s.t.ctx, s.p, { showcase: 'made' })).rows.map((r) => r.key)).toEqual(['SW-1']);
     await showcasePass(s.t.ctx, s.p.orgId, minutes(120));
     expect((await s.fires()).length).toBe(1);
-    expect((await s.card('PLAN-1')).showcase).toContain('made by the showcase job, edition 1: Prices now answer from a cache.');
+    expect((await s.card('SW-1')).showcase).toContain('made by the showcase job, edition 1: Prices now answer from a cache.');
 
     // A piece finishes under it: a new edition is owed, once the work rests again.
-    await s.finish('SW-2');
-    expect(await s.due()).toEqual(['PLAN-1']);
+    await s.finish('SW-3');
+    expect(await s.due()).toEqual(['SW-1']);
     await showcasePass(s.t.ctx, s.p.orgId, minutes(200));
-    expect((await s.fires()).at(-1)!.cause.showcase).toEqual({ item: 'PLAN-1', version: '2.0' });
+    expect((await s.fires()).at(-1)!.cause.showcase).toEqual({ item: 'SW-1', version: '2.0' });
   });
 
   test('a new release under the item owes a new edition', async () => {
     const s = await world();
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices answer fast' }, s.key());
-    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Cache the price list', parent: 'PLAN-1' }, s.key());
+    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Cache the price list', parent: 'SW-1' }, s.key());
+    await s.finish('SW-2');
     await s.finish('SW-1');
-    await s.finish('PLAN-1');
     await showcasePass(s.t.ctx, s.p.orgId, minutes(31));
     const run = s.job((await s.fires())[0]!.run);
-    await s.page('PLAN-1', run);
-    await showcase(s.t.ctx, run, 'PLAN-1', { file: 'showcase.html', sentence: 'Prices answer from a cache.' }, s.key());
-    await linkCommits(s.t.ctx, s.p.orgId, [{ repository: REPO, branch: 'main', head: 'a'.repeat(40), commits: [{ sha: 'a'.repeat(40), at: '2026-11-02T10:00:00Z', title: 'cache prices', files: [{ path: 'src/cache.ts' }], work: ['SW-1'], meets: [], release: { tag: 'v1.0.0', at: '2026-11-03T09:00:00Z' } }] }], new Date().toISOString());
-    expect(await s.due()).toEqual(['PLAN-1']);
+    await s.page('SW-1', run);
+    await showcase(s.t.ctx, run, 'SW-1', { file: 'showcase.html', sentence: 'Prices answer from a cache.' }, s.key());
+    await linkCommits(s.t.ctx, s.p.orgId, [{ repository: REPO, branch: 'main', head: 'a'.repeat(40), commits: [{ sha: 'a'.repeat(40), at: '2026-11-02T10:00:00Z', title: 'cache prices', files: [{ path: 'src/cache.ts' }], work: ['SW-2'], meets: [], release: { tag: 'v1.0.0', at: '2026-11-03T09:00:00Z' } }] }], new Date().toISOString());
+    expect(await s.due()).toEqual(['SW-1']);
     await showcasePass(s.t.ctx, s.p.orgId, minutes(120));
-    expect((await s.fires()).at(-1)!.cause.showcase).toEqual({ item: 'PLAN-1', version: '1.1' });
+    expect((await s.fires()).at(-1)!.cause.showcase).toEqual({ item: 'SW-1', version: '1.1' });
   });
 
   test('a run that gives no verdict is fired once more, and never a third time', async () => {
     const s = await world();
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices answer fast' }, s.key());
-    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Cache the price list', parent: 'PLAN-1' }, s.key());
+    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Cache the price list', parent: 'SW-1' }, s.key());
+    await s.finish('SW-2');
     await s.finish('SW-1');
-    await s.finish('PLAN-1');
     await showcasePass(s.t.ctx, s.p.orgId, minutes(31));
     // Its run still has its time.
     await showcasePass(s.t.ctx, s.p.orgId, minutes(40));
@@ -175,49 +175,49 @@ describe('the verdict', () => {
   test("a person's page wins, a removed page stays removed, and only finished work has one", async () => {
     const s = await world();
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices answer fast' }, s.key());
-    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Cache the price list', parent: 'PLAN-1' }, s.key());
-    await s.page('PLAN-1', s.p);
-    expect((await refusal(showcase(s.t.ctx, s.p, 'PLAN-1', { file: 'showcase.html', sentence: 'Prices answer fast.' }, s.key()))).message).toContain('not done');
+    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Cache the price list', parent: 'SW-1' }, s.key());
+    await s.page('SW-1', s.p);
+    expect((await refusal(showcase(s.t.ctx, s.p, 'SW-1', { file: 'showcase.html', sentence: 'Prices answer fast.' }, s.key()))).message).toContain('not done');
+    await s.finish('SW-2');
     await s.finish('SW-1');
-    await s.finish('PLAN-1');
     await showcasePass(s.t.ctx, s.p.orgId, minutes(31));
     const run = s.job((await s.fires())[0]!.run);
 
     // A person makes the page by hand: the item is owed nothing, and the job is refused.
-    await showcase(s.t.ctx, s.p, 'PLAN-1', { file: 'showcase.html', sentence: 'Prices answer fast.' }, s.key());
+    await showcase(s.t.ctx, s.p, 'SW-1', { file: 'showcase.html', sentence: 'Prices answer fast.' }, s.key());
     expect(await s.due()).toEqual([]);
-    await s.page('PLAN-1', run, 'job.html');
-    expect((await refusal(showcase(s.t.ctx, run, 'PLAN-1', { file: 'job.html', sentence: 'The job says so.' }, s.key()))).message).toContain('a person made the showcase of PLAN-1');
-    expect((await refusal(showcase(s.t.ctx, run, 'PLAN-1', { remove: true }, s.key()))).message).toContain('only a person');
+    await s.page('SW-1', run, 'job.html');
+    expect((await refusal(showcase(s.t.ctx, run, 'SW-1', { file: 'job.html', sentence: 'The job says so.' }, s.key()))).message).toContain('a person made the showcase of SW-1');
+    expect((await refusal(showcase(s.t.ctx, run, 'SW-1', { remove: true }, s.key()))).message).toContain('only a person');
 
     // A person removes it: none, and no job puts one back, even when a piece moves.
-    const gone = await showcase(s.t.ctx, s.p, 'PLAN-1', { remove: true }, s.key());
+    const gone = await showcase(s.t.ctx, s.p, 'SW-1', { remove: true }, s.key());
     expect(gone.line).toContain('no job puts one back');
-    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Empty the cache on a change', parent: 'PLAN-1' }, s.key());
-    await s.finish('SW-2');
+    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Empty the cache on a change', parent: 'SW-1' }, s.key());
+    await s.finish('SW-3');
     expect(await s.due()).toEqual([]);
-    expect((await find(s.t.ctx, s.p, { showcase: 'none' })).rows.map((r) => r.key)).toEqual(['PLAN-1']);
-    expect((await refusal(showcase(s.t.ctx, run, 'PLAN-1', { none: 'nothing to show' }, s.key()))).message).toContain('a person removed');
-    expect((await s.card('PLAN-1')).showcase).toBe('none, by a person: removed by a person');
+    expect((await find(s.t.ctx, s.p, { showcase: 'none' })).rows.map((r) => r.key)).toEqual(['SW-1']);
+    expect((await refusal(showcase(s.t.ctx, run, 'SW-1', { none: 'nothing to show' }, s.key()))).message).toContain('a person removed');
+    expect((await s.card('SW-1')).showcase).toBe('none, by a person: removed by a person');
 
     // A verdict names one thing, and a page is an HTML file with its first sentence.
-    expect((await refusal(showcase(s.t.ctx, s.p, 'PLAN-1', { file: 'showcase.html', none: 'both' }, s.key()))).message).toContain('one of file');
-    expect((await refusal(showcase(s.t.ctx, s.p, 'PLAN-1', { file: 'showcase.html' }, s.key()))).message).toContain('first sentence');
-    await attach(s.t.ctx, s.p, 'PLAN-1', { name: 'notes.txt', contentType: 'text/plain', body: new TextEncoder().encode('x') }, s.key());
-    expect((await refusal(showcase(s.t.ctx, s.p, 'PLAN-1', { file: 'notes.txt', sentence: 'A page.' }, s.key()))).message).toContain('not a page');
+    expect((await refusal(showcase(s.t.ctx, s.p, 'SW-1', { file: 'showcase.html', none: 'both' }, s.key()))).message).toContain('one of file');
+    expect((await refusal(showcase(s.t.ctx, s.p, 'SW-1', { file: 'showcase.html' }, s.key()))).message).toContain('first sentence');
+    await attach(s.t.ctx, s.p, 'SW-1', { name: 'notes.txt', contentType: 'text/plain', body: new TextEncoder().encode('x') }, s.key());
+    expect((await refusal(showcase(s.t.ctx, s.p, 'SW-1', { file: 'notes.txt', sentence: 'A page.' }, s.key()))).message).toContain('not a page');
   });
   test("undoing the job's run takes its page away, in the person's name, and no job puts one back", async () => {
     const s = await world();
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices answer fast' }, s.key());
-    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Cache the price list', parent: 'PLAN-1' }, s.key());
-    await s.finish('SW-1');
+    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Cache the price list', parent: 'SW-1' }, s.key());
+    await s.finish('SW-2');
     await showcasePass(s.t.ctx, s.p.orgId, minutes(31));
     const id = (await s.fires())[0]!.run;
     const run = s.job(id);
-    await s.page('PLAN-1', run);
-    await showcase(s.t.ctx, run, 'PLAN-1', { file: 'showcase.html', sentence: 'Prices answer from a cache.' }, s.key());
+    await s.page('SW-1', run);
+    await showcase(s.t.ctx, run, 'SW-1', { file: 'showcase.html', sentence: 'Prices answer from a cache.' }, s.key());
     await undoRun(s.t.ctx, s.p, id, { vouched: true }, s.key());
-    expect((await s.card('PLAN-1')).showcase).toBe('none, by a person: removed by a person');
+    expect((await s.card('SW-1')).showcase).toBe('none, by a person: removed by a person');
     expect(await s.due()).toEqual([]);
     await showcasePass(s.t.ctx, s.p.orgId, minutes(300));
     expect((await s.fires()).length).toBe(1);

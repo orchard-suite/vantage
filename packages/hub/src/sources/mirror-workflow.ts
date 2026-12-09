@@ -38,8 +38,8 @@ export function stateIdOf(name: string): string {
 /** The statuses a kind's tickets move through: those of the ticket types the mapping places in it, or all when the mapping picks kinds by another field. */
 export function kindStatuses(setup: TrackerSetup, mapping: Mapping, kind: KindRow, home: KindRow): SetupStatus[] {
   if (mapping.type !== 'Issue Type') return [...setup.statuses];
-  const prefixOf = (type: string): string => (mapping.kinds[type] ?? home.prefix).toUpperCase();
-  return setup.statuses.filter((s) => s.types.some((t) => prefixOf(t) === kind.prefix));
+  const kindOf = (type: string): string => mapping.kinds[type] ?? home.address;
+  return setup.statuses.filter((s) => s.types.some((t) => kindOf(t) === kind.address));
 }
 
 const CLASS_ORDER = ['not-started', 'in-progress', 'done'] as const;
@@ -63,7 +63,7 @@ export interface Workflow {
 }
 
 export function workflowOf(setup: TrackerSetup, statuses: readonly SetupStatus[], kind: KindRow, mapping: Mapping): Workflow {
-  const before = mapping.states[kind.prefix] ?? {};
+  const before = mapping.states[kind.address] ?? {};
   const had = new Map(kind.definition.states.map((s) => [s.id, s]));
   const own = kind.definition.drawnIn.view === WORKFLOW_VIEW && !kind.definition.drawnIn.shipped && !kind.definition.drawnIn.kind;
   const taken = new Set<string>();
@@ -106,7 +106,7 @@ export function drawsWorkflow(kind: KindRow, w: Workflow): boolean {
  */
 function restateOf(kind: KindRow, w: Workflow, mapping: Mapping): Record<string, string> {
   const drawn = new Set(w.states.map((s) => s.id));
-  const before = mapping.states[kind.prefix] ?? {};
+  const before = mapping.states[kind.address] ?? {};
   const out: Record<string, string> = {};
   for (const [from, to] of Object.entries(kind.definition.restate ?? {})) if (!drawn.has(from) && drawn.has(to)) out[from] = to;
   for (const s of kind.definition.states) {
@@ -130,7 +130,7 @@ function setView(text: YamlDocument, kind: KindRow, w: Workflow): void {
     text.set('views', text.createNode([]));
   }
   const seq = text.get('views');
-  if (!isSeq(seq)) throw new HttpError(409, `kind ${kind.prefix}'s document has no views list`);
+  if (!isSeq(seq)) throw new HttpError(409, `kind ${kind.address}'s document has no views list`);
   const at = seq.items.findIndex((v) => isMap(v) && v.get('id') === WORKFLOW_VIEW);
   if (at >= 0) seq.items[at] = node;
   else seq.items.push(node);
@@ -138,12 +138,12 @@ function setView(text: YamlDocument, kind: KindRow, w: Workflow): void {
 
 /** Draws the workflow as the kind's own lifecycle, restating what it no longer draws. */
 export async function drawWorkflow(ctx: AppContext, p: Principal, kind: KindRow, w: Workflow, mapping: Mapping): Promise<void> {
-  const doc = await documentById(ctx.db, kind.document_id);
+  const doc = kind.document_id ? await documentById(ctx.db, kind.document_id) : undefined;
   const head = doc ? await headVersion(ctx.db, doc) : undefined;
-  if (!doc || !head) throw new HttpError(409, `kind ${kind.prefix}'s document is gone`);
+  if (!doc || !head) throw new HttpError(409, `kind ${kind.address}'s document is gone`);
   const text = parseDocument(head.yaml);
   const block = text.get('kind');
-  if (!isMap(block)) throw new HttpError(409, `kind ${kind.prefix}'s document has no kind block`);
+  if (!isMap(block)) throw new HttpError(409, `kind ${kind.address}'s document has no kind block`);
   setView(text, kind, w);
   block.set('lifecycle', WORKFLOW_VIEW);
   const restate = restateOf(kind, w, mapping);
@@ -155,24 +155,25 @@ export async function drawWorkflow(ctx: AppContext, p: Principal, kind: KindRow,
     documentId: doc.id,
     yaml: text.toString(),
     expectedVersionId: head.id,
-    message: `the tracker's workflow as ${kind.prefix}'s lifecycle: ${w.states.length} states`,
+    message: `the tracker's workflow as ${kind.address}'s lifecycle: ${w.states.length} states`,
     authorUserId: p.userId.startsWith('connector:') ? null : p.userId,
     writer: p,
     who: p.userId,
     surface: p.surface,
   });
-  if (r.status === 'conflict') throw new HttpError(409, `kind ${kind.prefix} changed while the mirror drew its lifecycle; the next run draws it again`);
+  if (r.status === 'conflict') throw new HttpError(409, `kind ${kind.address} changed while the mirror drew its lifecycle; the next run draws it again`);
 }
 
 /** The mapping's text with each kind's states as the workflow maps them, the rest of its text as it was; undefined when nothing changes. */
-export function remapped(text: string, mapping: Mapping, byKind: ReadonlyMap<string, Workflow>): string | undefined {
+export function remapped(text: string, mapping: Mapping, byKind: ReadonlyMap<string, Workflow>, written: ReadonlyMap<string, string>): string | undefined {
   let changed = false;
   const doc = parseDocument(text);
-  for (const [prefix, w] of byKind) {
-    const before = mapping.states[prefix] ?? {};
+  for (const [kind, w] of byKind) {
+    const before = mapping.states[kind] ?? {};
     if (Object.keys(before).length === Object.keys(w.mapped).length && Object.entries(w.mapped).every(([k, v]) => before[k] === v)) continue;
     changed = true;
-    doc.setIn(['states', prefix], doc.createNode(w.mapped));
+    // The file keeps the name it gave the kind.
+    doc.setIn(['states', written.get(kind) ?? kind], doc.createNode(w.mapped));
   }
   return changed ? doc.toString() : undefined;
 }

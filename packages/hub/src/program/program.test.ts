@@ -97,9 +97,9 @@ describe('the program read', () => {
     const { t, a } = await seeded();
     await put(t.ctx, a, { kind: 'PLAN', title: 'Prices answer from a cache', scope: 'checkout', body: '## Done when\n\n- Prices answer from the cache.\n' }, 'c1');
     const released = new Date(Date.now() - 2 * 86_400_000).toISOString();
-    const commit = { sha: 'a'.repeat(40), at: released, title: 'cache prices', files: [{ path: 'src/a.ts' }], work: ['PLAN-1'], meets: ['PLAN-1#1'], release: { tag: 'v1.0.0', at: released } };
+    const commit = { sha: 'a'.repeat(40), at: released, title: 'cache prices', files: [{ path: 'src/a.ts' }], work: ['ADA-1'], meets: ['ADA-1#1'], release: { tag: 'v1.0.0', at: released } };
     await linkCommits(t.ctx, a.orgId, [{ repository: 'github.com/acme/shop', branch: 'main', head: commit.sha, commits: [commit] }], new Date().toISOString());
-    expect(await text(t, a, 'program/checkout#closing')).toContain('- PLAN: 1 item, 2 days in the middle, 2 at most');
+    expect(await text(t, a, 'program/checkout#closing')).toContain('- ada/shop-roadmap: 1 item, 2 days in the middle, 2 at most');
     expect(await text(t, a, 'program/checkout#unreported')).toContain('Orphans');
   });
 
@@ -123,19 +123,19 @@ describe('the program read', () => {
     await put(t.ctx, a, { kind: 'SW', title: 'Search by size', scope: 'search' }, 's2');
     expect(await text(t, a, 'program/checkout')).toContain('1 change on 1 item in the last 7 days (you have not read it yet)');
     const first = await text(t, a, 'program/checkout#since');
-    expect(first).toContain('SW-1 Cache the prices (now open): created');
-    expect(first).not.toContain('SW-2');
+    expect(first).toContain('ADA-1 Cache the prices (now open): created');
+    expect(first).not.toContain('ADA-2');
     // The card counts; only #since moves the bookmark.
     expect(await text(t, a, 'program/checkout#since')).toContain('Nothing changed.');
-    await move(t.ctx, a, 'SW-1', { to: 'doing' }, 'm1');
-    await move(t.ctx, a, 'SW-2', { to: 'doing' }, 'm2');
+    await move(t.ctx, a, 'ADA-1', { to: 'doing' }, 'm1');
+    await move(t.ctx, a, 'ADA-2', { to: 'doing' }, 'm2');
     // A person who starts an item holds it: the move and the hold are two changes (VAN-3136).
     expect(await text(t, a, 'program/checkout')).toContain('2 changes on 1 item since you last read it');
     const next = await text(t, a, 'program/checkout#since');
-    expect(next).toContain('SW-1 Cache the prices (now doing): moved to doing');
+    expect(next).toContain('ADA-1 Cache the prices (now doing): moved to doing');
     expect(next).not.toContain('created');
     // The agent acting for the same person has a bookmark of its own, so its first read still sees everything.
-    expect(await text(t, bot, 'program/checkout#since')).toContain('SW-1 Cache the prices (now doing): created, moved to doing');
+    expect(await text(t, bot, 'program/checkout#since')).toContain('ADA-1 Cache the prices (now doing): created, moved to doing');
     // A department's bookmark is its own, and covers its programs.
     expect(await text(t, a, 'program/shop#since')).toContain('2 items');
   });

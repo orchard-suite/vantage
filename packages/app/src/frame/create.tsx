@@ -36,9 +36,11 @@ const FORMS: readonly (readonly [CreateAs, string, ReactNode])[] = [
 const PLACEHOLDER: Record<CreateAs, string> = { item: 'Add a description, what done looks like', record: 'The decision in a sentence or two', page: 'The first words of the page', diagram: 'What the diagram shows', project: 'Add a description, what done looks like' };
 const NEW_SPACE: CreateSpace = { slug: '', name: 'A new space', kinds: [], registries: [], starters: [] };
 
+/** One choice: what picking it sends, its name, and the short code shown before the name when it has one (a registry's prefix, a category's digit; a kind has none). */
 interface Keyed {
-  readonly prefix: string;
+  readonly value: string;
   readonly name: string;
+  readonly code?: string;
 }
 
 /** A pick among a space's kinds, registries, or categories; a space with none says so. */
@@ -49,7 +51,7 @@ function Pick({ label, list, cur, space, onPick }: { readonly label: string; rea
         {space} has no {label}
       </span>
     );
-  const at = list.find((k) => k.prefix === cur) ?? list[0]!;
+  const at = list.find((k) => k.value === cur) ?? list[0]!;
   return (
     <MenuButton
       label={label}
@@ -57,10 +59,10 @@ function Pick({ label, list, cur, space, onPick }: { readonly label: string; rea
       align="left"
       current={
         <>
-          <span className="key">{at.prefix}</span> {at.name}
+          {at.code ? <span className="key">{at.code}</span> : null} {at.name}
         </>
       }
-      items={list.map((k) => ({ label: k.name, value: k.prefix, checked: k.prefix === at.prefix, lead: <span className="key">{k.prefix}</span> }))}
+      items={list.map((k) => ({ label: k.name, value: k.value, checked: k.value === at.value, ...(k.code ? { lead: <span className="key">{k.code}</span> } : {}) }))}
       onPick={onPick}
     />
   );
@@ -70,8 +72,8 @@ function Pick({ label, list, cur, space, onPick }: { readonly label: string; rea
 async function make(o: { form: CreateAs; title: string; desc: string; space: string; kind: string; reg: string; cat: string; who: 'self' | 'agent'; starter: ProjectStarter; key: string }): Promise<string> {
   const ws = encodeURIComponent(o.space);
   if (o.form === 'project') {
-    const j = await send<{ space: string; kinds: { prefix: string }[] }>('POST', '/api/v1/projects', { name: o.title, starter: o.starter, ...(o.space ? { space: o.space } : {}) });
-    return `/w/${encodeURIComponent(j.space)}?tab=work&kind=${encodeURIComponent(j.kinds[0]?.prefix ?? '')}`;
+    const j = await send<{ space: string; kinds: { kind: string }[] }>('POST', '/api/v1/projects', { name: o.title, starter: o.starter, ...(o.space ? { space: o.space } : {}) });
+    return `/w/${encodeURIComponent(j.space)}?tab=work&kind=${encodeURIComponent((j.kinds[0]?.kind ?? '').replace(/^[^/]*\//, ''))}`;
   }
   if (o.form === 'item') {
     const j = await send<{ key?: string; line?: string }>('PUT', '/api/v1/items', { kind: o.kind, title: o.title, owner: 'me', ...(o.desc ? { body: o.desc } : {}), ...(o.who === 'agent' ? { delegate: true } : {}) }, { 'idempotency-key': o.key });
@@ -120,10 +122,10 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!spaces.length) return null;
   const s = spaces.find((x) => x.slug === space) ?? NEW_SPACE;
-  const k = s.kinds.find((x) => x.prefix === kind)?.prefix ?? s.kinds[0]?.prefix ?? '';
+  const k = s.kinds.find((x) => x.address === kind)?.address ?? s.kinds[0]?.address ?? '';
   const r = s.registries.find((x) => x.prefix === reg) ?? s.registries[0];
-  const cats: Keyed[] = r ? r.categories.map((c) => ({ prefix: String(c.digit), name: c.name })) : [];
-  const c = cats.find((x) => x.prefix === cat)?.prefix ?? cats[0]?.prefix ?? '';
+  const cats: Keyed[] = r ? r.categories.map((c) => ({ value: String(c.digit), code: String(c.digit), name: c.name })) : [];
+  const c = cats.find((x) => x.value === cat)?.value ?? cats[0]?.value ?? '';
   const blocked = (form === 'item' && !k) || (form === 'record' && !r) || (form !== 'project' && !space);
   const pickForm = (f: CreateAs): void => {
     setForm(f);
@@ -203,8 +205,8 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
         </label>
         <textarea className="desc" id="create-desc" name="desc" rows={2} maxLength={20000} placeholder={PLACEHOLDER[form]} value={desc} onChange={(e) => setDesc(e.target.value)} />
         <div className="chips">
-          {form === 'item' ? <Pick label="kinds of work" list={s.kinds} cur={k} space={s.name} onPick={setKind} /> : null}
-          {form === 'record' ? <Pick label="decision registries" list={s.registries} cur={r?.prefix ?? ''} space={s.name} onPick={setReg} /> : null}
+          {form === 'item' ? <Pick label="kinds of work" list={s.kinds.map((x) => ({ value: x.address, name: x.name }))} cur={k} space={s.name} onPick={setKind} /> : null}
+          {form === 'record' ? <Pick label="decision registries" list={s.registries.map((x) => ({ value: x.prefix, code: x.prefix, name: x.name }))} cur={r?.prefix ?? ''} space={s.name} onPick={setReg} /> : null}
           {form === 'record' && r ? <Pick label="categories" list={cats} cur={c} space={s.name} onPick={setCat} /> : null}
         </div>
         {form === 'item' ? (

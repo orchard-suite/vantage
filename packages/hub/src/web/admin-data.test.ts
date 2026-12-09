@@ -21,8 +21,8 @@ describe('the admin footprint', () => {
     const fp = await adminFootprint(t.ctx.db, 'default');
     const ws = fp.workspaces.find((w) => w.slug === team.slug)!;
     expect(ws.diagrams).toBe(1);
-    // Two of the diagram's, and one each of the Tasks and Work lists the hub gave the space (VAN-3133, VAN-3135).
-    expect(ws.versions).toBe(4);
+    // Two of the diagram's: the Tasks and Work lists ship with the hub and have no document (VAN-3144).
+    expect(ws.versions).toBe(2);
     expect(ws.disk.history).toBeGreaterThan(SAMPLE_YAML.length * 2);
     expect(ws.disk.renders).toBeGreaterThan(0);
     expect(ws.disk.observed).toBe('{"name": "web"}'.length);
@@ -36,17 +36,17 @@ describe('the admin footprint', () => {
     expect(p.memberOf).toBe(1);
     expect(fp.memberships.get(pat.principal.userId)).toMatchObject([{ workspace: { slug: team.slug }, role: 'author', via: 'pat' }]);
     const boss = fp.people.find((x) => x.id === admin.principal.userId)!;
-    // What the admin owns: the team space and their own, with its task and work lists.
+    // What the admin owns: the team space and their own, which holds no document.
     expect(boss.bytes).toBe(fp.workspaces.filter((w) => w.ownerId === admin.principal.userId).reduce((s, w) => s + w.bytes, 0));
-    expect(boss.bytes).toBeGreaterThan(ws.bytes);
+    expect(boss.bytes).toBe(ws.bytes);
     expect(boss.made).toBe(1);
 
     const detail = (await adminWorkspaceDetail(t.ctx.db, fp, team.slug))!;
     expect(detail.diagrams).toMatchObject([{ slug: doc.slug, versions: 2, views: 1 }]);
     expect(detail.diagrams[0]!.bytes).toBe(detail.diagrams[0]!.disk.renders + detail.diagrams[0]!.disk.history);
     expect(detail.grants.map((g) => [g.kind, g.role, g.people])).toEqual([['user', 'author', 1], ['user', 'author', 1], ['org', 'viewer', 2]]);
-    // The diagram's two saves, and the hub's writes of the space's Tasks and Work lists.
-    expect(detail.recent.length).toBe(4);
+    // The diagram's two saves.
+    expect(detail.recent.length).toBe(2);
     await t.ctx.db.close();
   });
 

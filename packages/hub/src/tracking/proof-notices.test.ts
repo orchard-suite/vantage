@@ -32,19 +32,19 @@ describe('proof moves tell the people an item names', () => {
   test('a roadmap item its parts ship tells its owner and watchers, and a part reopened after never moves it back', async () => {
     const { t, ada, bob, carol, told } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Prices answer from a cache', owner: 'bob@example.com' }, 'r1');
-    await watch(t.ctx, carol.principal, 'PLAN-1', true, 'w0');
-    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the price list', parent: 'PLAN-1' }, 'w1');
-    await move(t.ctx, ada.principal, 'SW-1', { to: 'doing' }, 'm1');
-    expect((await told(bob)).map((n) => n.title)).toEqual(['PLAN-1 moved to Building: Prices answer from a cache']);
-    await hold(t.ctx, ada.principal, 'SW-1', 'me', 'h1');
-    await move(t.ctx, ada.principal, 'SW-1', { to: 'done' }, 'm2');
+    await watch(t.ctx, carol.principal, 'ADA-1', true, 'w0');
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the price list', parent: 'ADA-1' }, 'w1');
+    await move(t.ctx, ada.principal, 'ADA-2', { to: 'doing' }, 'm1');
+    expect((await told(bob)).map((n) => n.title)).toEqual(['ADA-1 moved to Building: Prices answer from a cache']);
+    await hold(t.ctx, ada.principal, 'ADA-2', 'me', 'h1');
+    await move(t.ctx, ada.principal, 'ADA-2', { to: 'done' }, 'm2');
     const shipped = (await told(bob))[1]!;
-    expect(shipped.title).toBe('PLAN-1 shipped: Prices answer from a cache');
+    expect(shipped.title).toBe('ADA-1 shipped: Prices answer from a cache');
     expect(shipped.body).toContain('Vantage moved it from Building to Shipped. Based on: 1 item, 0 boxes.');
-    expect((await told(carol)).map((n) => n.title)).toEqual(['PLAN-1 moved to Building: Prices answer from a cache', 'PLAN-1 shipped: Prices answer from a cache']);
+    expect((await told(carol)).map((n) => n.title)).toEqual(['ADA-1 moved to Building: Prices answer from a cache', 'ADA-1 shipped: Prices answer from a cache']);
     // Proof moves an item forward, never back (VAN-3130): a person reopens the roadmap item, if it is open again.
-    await move(t.ctx, ada.principal, 'SW-1', { to: 'doing', note: 'The cache misses on a cold start.' }, 'm3');
-    expect((await findItem(t.ctx, ada.principal, 'PLAN-1')).item.state).toBe('shipped');
+    await move(t.ctx, ada.principal, 'ADA-2', { to: 'doing', note: 'The cache misses on a cold start.' }, 'm3');
+    expect((await findItem(t.ctx, ada.principal, 'ADA-1')).item.state).toBe('shipped');
     expect(await told(bob)).toHaveLength(2);
     // The person who moved the part hears nothing of the move the proof made: it is the item's news, not theirs.
     expect(await told(ada)).toEqual([]);
@@ -53,13 +53,13 @@ describe('proof moves tell the people an item names', () => {
   test('a commit on work nobody holds moves and tells nothing; work someone takes tells the owner, and work that stops goes back quietly (VAN-3136)', async () => {
     const { t, ada, bob, told } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Prices answer from a cache', owner: 'bob@example.com' }, 'r1');
-    const linked = await linkCommits(t.ctx, ada.principal.orgId, [{ repository: 'github.com/acme/shop', branch: 'main', head: 'a1b2c3d4e5f6', commits: [{ sha: 'a1b2c3d4e5f6', title: 'feat: cache', work: ['PLAN-1'], at: '2026-11-20T10:00:00Z', files: [] }] }], '2026-11-20T10:05:00Z');
+    const linked = await linkCommits(t.ctx, ada.principal.orgId, [{ repository: 'github.com/acme/shop', branch: 'main', head: 'a1b2c3d4e5f6', commits: [{ sha: 'a1b2c3d4e5f6', title: 'feat: cache', work: ['ADA-1'], at: '2026-11-20T10:00:00Z', files: [] }] }], '2026-11-20T10:05:00Z');
     expect(linked.moved).toEqual([]);
     expect(await told(bob)).toEqual([]);
-    await hold(t.ctx, ada.principal, 'PLAN-1', 'me', 'h1');
-    expect((await told(bob)).map((n) => n.title)).toEqual(['PLAN-1 moved to Building: Prices answer from a cache']);
-    await release(t.ctx, ada.principal, 'PLAN-1', 'me', 'x1');
-    expect((await findItem(t.ctx, ada.principal, 'PLAN-1')).item.state).toBe('planned');
+    await hold(t.ctx, ada.principal, 'ADA-1', 'me', 'h1');
+    expect((await told(bob)).map((n) => n.title)).toEqual(['ADA-1 moved to Building: Prices answer from a cache']);
+    await release(t.ctx, ada.principal, 'ADA-1', 'me', 'x1');
+    expect((await findItem(t.ctx, ada.principal, 'ADA-1')).item.state).toBe('planned');
     expect(await told(bob)).toHaveLength(1);
   });
 });

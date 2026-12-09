@@ -26,7 +26,7 @@ async function seeded(yaml = OLD) {
   const owner = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: owner.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
   expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
-  const slug = (await t.ctx.db.query<{ slug: string }>("select d.slug from documents d join item_kinds k on k.document_id = d.id where k.prefix = 'TG'"))[0]!.slug;
+  const slug = (await t.ctx.db.query<{ slug: string }>("select d.slug from documents d join item_kinds k on k.document_id = d.id where k.id = (select kind_id from key_codes where code = 'TG')"))[0]!.slug;
   const save = async (text: string) => t.json(`/api/v1/workspaces/${ws}/documents/${slug}`, { method: 'PUT', headers: owner.headers, body: JSON.stringify({ yaml: text, expectedVersion: await headVersionOf(t, ws, slug) }) });
   return { t, owner, save };
 }
@@ -48,18 +48,18 @@ describe('moving a kind in use onto another base', () => {
     const onGoal = (extra: string): string => OLD.replace('base: roadmap-item }', `base: goal, restate: { planned: draft, building: active, reported: achieved, shipped: achieved }${extra} }`);
     const refused = await save(onGoal(''));
     expect(refused.status).toBe(400);
-    expect(JSON.stringify(refused.body)).toContain('holding label horizon (TG-1, TG-2), which it would no longer have; name it under kind.relabel (horizon: <label> or drop)');
+    expect(JSON.stringify(refused.body)).toContain('holding label horizon (AUTH-1, AUTH-2), which it would no longer have; name it under kind.relabel (horizon: <label> or drop)');
     // A value the new label refuses names the items it would break.
-    expect(JSON.stringify((await save(onGoal(', relabel: { horizon: drop, promised: weight }'))).body)).toContain('relabels promised to weight, and 1 item(s) hold a value weight refuses (TG-1: 2027-06-30)');
+    expect(JSON.stringify((await save(onGoal(', relabel: { horizon: drop, promised: weight }'))).body)).toContain('relabels promised to weight, and 1 item(s) hold a value weight refuses (AUTH-1: 2027-06-30)');
     expect((await save(onGoal(', relabel: { horizon: drop, promised: due }'))).status).toBe(200);
-    const one = await findItem(t.ctx, a, 'TG-1');
+    const one = await findItem(t.ctx, a, 'AUTH-1');
     expect(one.item.labels).toEqual({ due: '2027-06-30' });
     expect(one.item.state).toBe('draft');
-    expect((await findItem(t.ctx, a, 'TG-2')).item.labels).toEqual({});
+    expect((await findItem(t.ctx, a, 'AUTH-2')).item.labels).toEqual({});
     expect((await history(t.ctx, one)).lines.join('\n')).toContain('updated it after its steps changed: due set to 2027-06-30, horizon taken off, promised taken off');
     // Every later change lands, as it would on any goal.
-    expect((await put(t.ctx, a, { item: 'TG-1', labels: { year: 2027, weight: 60 } }, 'c1')).status).toBe('done');
-    expect((await move(t.ctx, a, 'TG-1', { to: 'active' }, 'm1')).status).toBe('done');
+    expect((await put(t.ctx, a, { item: 'AUTH-1', labels: { year: 2027, weight: 60 } }, 'c1')).status).toBe('done');
+    expect((await move(t.ctx, a, 'AUTH-1', { to: 'active' }, 'm1')).status).toBe('done');
   });
 });
 
@@ -74,7 +74,7 @@ describe('a base that takes a label off', () => {
     const dropped = BASE.replace(', labels: [{ name: team, type: text }]', '');
     const refused = await save(dropped);
     expect(refused.status).toBe(400);
-    expect(JSON.stringify(refused.body)).toContain('kind MG has 1 item(s) holding label team (MG-1)');
+    expect(JSON.stringify(refused.body)).toContain('kind my-goals-space/my-goals has 1 item(s) holding label team (MG-1)');
     expect((await save(dropped.replace('base: goal }', 'base: goal, relabel: { team: drop } }'))).status).toBe(200);
     expect((await findItem(t.ctx, owner.principal, 'MG-1')).item.labels).toEqual({ year: 2027 });
   });

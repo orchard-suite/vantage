@@ -49,11 +49,11 @@ async function clauseQuery(ctx: AppContext, p: Principal, reach: Reach, c: Claus
   const v = c.value;
   switch (c.field) {
     case 'kind':
-      return { kinds: list(v).map((k) => k.toUpperCase()) };
+      return { kinds: list(v) };
     case 'base': {
       // A shipped kind: every kind whose chain of bases ends at it, at any depth.
       const bases = list(v);
-      for (const b of bases) if (!(BASE_KINDS as readonly string[]).includes(b)) throw badRequest(`base: names a shipped kind, ${BASE_KINDS.join(', ')}; a kind's own prefix is kind: ${b.toUpperCase()}`);
+      for (const b of bases) if (!(BASE_KINDS as readonly string[]).includes(b)) throw badRequest(`base: names a shipped kind, ${BASE_KINDS.join(', ')}; a kind of your own is kind: <space>/work/${b}`);
       return { bases: bases as BaseKind[] };
     }
     case 'key':

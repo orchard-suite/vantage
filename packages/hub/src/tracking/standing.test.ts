@@ -66,27 +66,27 @@ describe('standing delegations', () => {
   test('the policy gate: a listed act passes and names the delegation, any other is refused with the way to propose, and the grantor hears of it', async () => {
     const { t, ada, bot, agentId } = await seeded();
     await grantStanding(t.ctx, ada.principal, { agent: agentId, scope: 'payments', policy: ['file', 'link'], ends: nextYear });
-    expect((await put(t.ctx, bot, { kind: 'SW', title: 'Settle the payouts' }, 'p1')).line).toContain('created SW-1');
-    expect((await put(t.ctx, bot, { kind: 'SW', title: 'Read the ledger' }, 'p2')).line).toContain('created SW-2');
-    expect((await link(t.ctx, bot, 'SW-2', { rel: 'relates', target: 'SW-1' }, 'l1')).line).toBe('SW-2 relates SW-1');
-    const refused = await refusal(note(t.ctx, bot, 'SW-1', 'Halfway there.', 'n1'));
+    expect((await put(t.ctx, bot, { kind: 'SW', title: 'Settle the payouts' }, 'p1')).line).toContain('created ADA-1');
+    expect((await put(t.ctx, bot, { kind: 'SW', title: 'Read the ledger' }, 'p2')).line).toContain('created ADA-2');
+    expect((await link(t.ctx, bot, 'ADA-2', { rel: 'relates', target: 'ADA-1' }, 'l1')).line).toBe('ADA-2 relates ADA-1');
+    const refused = await refusal(note(t.ctx, bot, 'ADA-1', 'Halfway there.', 'n1'));
     expect(refused.status).toBe(403);
     expect(refused.message).toContain('the policy of delegations/1 from ada@example.com does not let you write a status update (an edition at status/<scope>, or a note) alone (it lists file, link); you may propose it');
-    expect((await refusal(put(t.ctx, bot, { item: 'SW-1', title: 'Settle every payout' }, 'p3'))).message).toContain('you may propose it');
-    expect((await findItem(t.ctx, ada.principal, 'SW-1')).item.notes).toBe(0);
+    expect((await refusal(put(t.ctx, bot, { item: 'ADA-1', title: 'Settle every payout' }, 'p3'))).message).toContain('you may propose it');
+    expect((await findItem(t.ctx, ada.principal, 'ADA-1')).item.notes).toBe(0);
     const told = await t.ctx.db.query<{ title: string; body: string }>("select title, body from notifications where user_id = $1 and kind = 'refused' order by created_at", [ada.principal.userId]);
     // Two refusals in one run under one delegation tell the grantor once; another run tells them again.
     expect(told.length).toBe(1);
-    expect(told[0]!.title).toBe('vantage on laptop-1 needs your OK on SW-1');
-    await refusal(note(t.ctx, { ...bot, run: 'run-2' }, 'SW-1', 'Nearly there.', 'n3'));
-    await refusal(note(t.ctx, { ...bot, run: 'run-2' }, 'SW-2', 'Nearly there.', 'n4'));
+    expect(told[0]!.title).toBe('vantage on laptop-1 needs your OK on ADA-1');
+    await refusal(note(t.ctx, { ...bot, run: 'run-2' }, 'ADA-1', 'Nearly there.', 'n3'));
+    await refusal(note(t.ctx, { ...bot, run: 'run-2' }, 'ADA-2', 'Nearly there.', 'n4'));
     expect((await t.ctx.db.query("select id from notifications where user_id = $1 and kind = 'refused'", [ada.principal.userId])).length).toBe(2);
-    const lines = (await history(t.ctx, await findItem(t.ctx, ada.principal, 'SW-2'))).lines;
+    const lines = (await history(t.ctx, await findItem(t.ctx, ada.principal, 'ADA-2'))).lines;
     expect(lines.some((l) => l.includes('vantage on laptop-1 for ada@example.com under delegations/1 from ada@example.com: linked relates'))).toBe(true);
     const under = await t.ctx.db.query<{ n: number }>("select count(*)::int as n from item_events where under_delegation is not null and type in ('created', 'linked')");
     expect(under[0]!.n).toBe(3);
     // The person's own act is never judged by a policy.
-    expect((await note(t.ctx, ada.principal, 'SW-1', 'Halfway there.', 'n2')).line).toBe('noted on SW-1');
+    expect((await note(t.ctx, ada.principal, 'ADA-1', 'Halfway there.', 'n2')).line).toBe('noted on ADA-1');
   });
 
   test('the same agent in a session its person started acts as its person: no policy judges it, nothing names the delegation, and the queue offers only what was handed to it', async () => {
@@ -95,12 +95,12 @@ describe('standing delegations', () => {
     const session: Principal = { ...person, run: 'chat-1' };
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Settle the payouts' }, 'p0');
     await grantStanding(t.ctx, ada.principal, { agent: agentId, scope: 'payments', policy: ['file'], ends: nextYear });
-    expect((await refusal(put(t.ctx, bot, { item: 'SW-1', title: 'Settle every payout' }, 'p1'))).message).toContain('you may propose it');
-    expect((await put(t.ctx, session, { item: 'SW-1', title: 'Settle every payout' }, 'p2')).line).toContain('saved SW-1');
-    expect((await note(t.ctx, session, 'SW-1', 'Halfway there.', 'n1')).line).toBe('noted on SW-1');
+    expect((await refusal(put(t.ctx, bot, { item: 'ADA-1', title: 'Settle every payout' }, 'p1'))).message).toContain('you may propose it');
+    expect((await put(t.ctx, session, { item: 'ADA-1', title: 'Settle every payout' }, 'p2')).line).toContain('saved ADA-1');
+    expect((await note(t.ctx, session, 'ADA-1', 'Halfway there.', 'n1')).line).toBe('noted on ADA-1');
     const under = await t.ctx.db.query<{ n: number }>('select count(*)::int as n from item_events where under_delegation is not null');
     expect(under[0]!.n).toBe(0);
-    expect((await queue(t.ctx, bot)).cards.map((c) => c.key)).toEqual(['SW-1']);
+    expect((await queue(t.ctx, bot)).cards.map((c) => c.key)).toEqual(['ADA-1']);
     expect((await queue(t.ctx, session)).total).toBe(0);
     expect((await t.ctx.db.query("select id from notifications where user_id = $1 and kind = 'refused'", [ada.principal.userId])).length).toBe(1);
   });
@@ -111,10 +111,10 @@ describe('standing delegations', () => {
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ('g1', $1, $2, 'user', $3, 'author')", [ada.principal.orgId, wsId, bob.principal.userId]);
     // Bob asked for it and worked it; Ada's agent would approve it, and may not.
     await put(t.ctx, bob.principal, { kind: 'SW', title: 'Settle the payouts', owner: 'ada@example.com' }, 'p1');
-    await hold(t.ctx, bob.principal, 'SW-1', undefined, 'h1');
-    await move(t.ctx, bob.principal, 'SW-1', { to: 'doing' }, 'm1');
-    await move(t.ctx, bob.principal, 'SW-1', { to: 'review', note: 'Ready.' }, 'm2');
-    expect((await refusal(move(t.ctx, bot, 'SW-1', { to: 'done' }, 'm3'))).message).toContain('a background run never approves SW-1');
+    await hold(t.ctx, bob.principal, 'ADA-1', undefined, 'h1');
+    await move(t.ctx, bob.principal, 'ADA-1', { to: 'doing' }, 'm1');
+    await move(t.ctx, bob.principal, 'ADA-1', { to: 'review', note: 'Ready.' }, 'm2');
+    expect((await refusal(move(t.ctx, bot, 'ADA-1', { to: 'done' }, 'm3'))).message).toContain('a background run never approves ADA-1');
     const def = kindOf(parseDocumentText(WORK.replace('views: []', 'views: []')).document!, undefined)!;
     expect(actsOf(def, undefined, { type: 'moved', from: 'review', to: 'done', class: 'done' }, { userId: 'x' })).toEqual(['people']);
     const slug = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where scope = 'checkout'"))[0]!.slug;
@@ -137,27 +137,27 @@ describe('standing delegations', () => {
     await t.bearer('cy');
     await put(t.ctx, ada.principal, { kind: 'SF', title: 'Settle the payouts', owner: 'ada@example.com' }, 'p1');
     await put(t.ctx, ada.principal, { kind: 'SF', title: 'Read the ledger', owner: 'cy@example.com' }, 'p2');
-    expect((await refusal(move(t.ctx, job, 'SF-1', { to: 'shaping' }, 'm0'))).message).toContain('accept is for owner');
+    expect((await refusal(move(t.ctx, job, 'ADA-1', { to: 'shaping' }, 'm0'))).message).toContain('accept is for owner');
     await grantStanding(t.ctx, ada.principal, { agent: row.id, scope: 'payments', policy: ['link'], ends: nextYear });
-    expect((await refusal(move(t.ctx, job, 'SF-1', { to: 'shaping' }, 'm1'))).message).toContain('does not let you triage');
+    expect((await refusal(move(t.ctx, job, 'ADA-1', { to: 'shaping' }, 'm1'))).message).toContain('does not let you triage');
     await grantStanding(t.ctx, ada.principal, { agent: row.id, scope: 'payments', policy: ['triage'], ends: nextYear });
-    expect((await move(t.ctx, job, 'SF-1', { to: 'shaping' }, 'm2')).line).toContain('SF-1 moved triage → shaping');
+    expect((await move(t.ctx, job, 'ADA-1', { to: 'shaping' }, 'm2')).line).toContain('ADA-1 moved triage → shaping');
     // The plan is approved by the agent its owner handed the work, under the standing delegation (VAN-3135).
-    await put(t.ctx, ada.principal, { item: 'SF-1', labels: { size: 'small' }, body: '## Done when\n\n- The payouts settle.\n' }, 'p3');
-    expect((await move(t.ctx, job, 'SF-1', { to: 'ready' }, 'm3')).line).toContain('SF-1 moved shaping → ready');
+    await put(t.ctx, ada.principal, { item: 'ADA-1', labels: { size: 'small' }, body: '## Done when\n\n- The payouts settle.\n' }, 'p3');
+    expect((await move(t.ctx, job, 'ADA-1', { to: 'ready' }, 'm3')).line).toContain('ADA-1 moved shaping → ready');
     // Ada's delegation gives the agent nothing of an item another person owns.
-    expect((await refusal(move(t.ctx, job, 'SF-2', { to: 'shaping' }, 'm4'))).message).toContain('accept is for owner');
+    expect((await refusal(move(t.ctx, job, 'ADA-2', { to: 'shaping' }, 'm4'))).message).toContain('accept is for owner');
   });
 
   test('close only an item with no proof and no change for the stated time', () => {
     const def = kindOf(parseDocumentText(WORK).document!)!;
-    const old = { updatedAt: '2026-01-01T00:00:00.000Z', links: [], key: 'SW-1', holders: [] } as never;
+    const old = { updatedAt: '2026-01-01T00:00:00.000Z', links: [], key: 'ADA-1', holders: [] } as never;
     const s = { number: 2, policy: ['close'] as const, quietDays: 30 };
     const acts = actsOf(def, old, { type: 'moved', from: 'open', to: 'dropped', class: 'parked' }, { userId: 'x' });
     expect(acts).toEqual(['close']);
     expect(checkPolicy(acts, s, 'ada@example.com', old, Date.parse('2026-03-01')).ok).toBe(true);
     const fresh = checkPolicy(acts, s, 'ada@example.com', old, Date.parse('2026-01-10'));
-    expect(!fresh.ok && fresh.why).toContain('no change for 30 days, and SW-1 changed on 2026-01-01');
+    expect(!fresh.ok && fresh.why).toContain('no change for 30 days, and ADA-1 changed on 2026-01-01');
     // A holder finishing its own work is work, not a close.
     expect(actsOf(def, { ...(old as object), holders: ['x'] } as never, { type: 'moved', from: 'doing', to: 'done', class: 'done' }, { userId: 'x' })).toEqual(['work']);
   });
@@ -169,10 +169,10 @@ describe('standing delegations', () => {
     await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Faster checkout', scope: 'ledger' }, 'p3');
     expect((await queue(t.ctx, bot)).total).toBe(0);
     await grantStanding(t.ctx, ada.principal, { agent: agentId, scope: 'payments', policy: ['status'], ends: nextYear });
-    expect((await queue(t.ctx, bot)).cards.map((c) => c.key)).toEqual(['SW-1']);
+    expect((await queue(t.ctx, bot)).cards.map((c) => c.key)).toEqual(['ADA-1']);
     await grantStanding(t.ctx, ada.principal, { agent: agentId, kind: 'PLAN', policy: ['order'], ends: nextYear });
-    expect((await queue(t.ctx, bot)).cards.map((c) => c.key).sort()).toEqual(['PLAN-1', 'SW-1']);
-    expect((await claim(t.ctx, bot, 'SW-1', undefined, 'c1')).line).toContain('is claimed by you');
+    expect((await queue(t.ctx, bot)).cards.map((c) => c.key).sort()).toEqual(['ADA-1', 'ADA-3']);
+    expect((await claim(t.ctx, bot, 'ADA-1', undefined, 'c1')).line).toContain('is claimed by you');
     await revokeStanding(t.ctx, ada.principal, 1);
     await revokeStanding(t.ctx, ada.principal, 2);
     expect((await queue(t.ctx, { ...bot, run: 'another' })).total).toBe(0);

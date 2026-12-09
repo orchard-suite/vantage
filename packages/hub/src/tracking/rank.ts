@@ -74,7 +74,7 @@ export async function placement(tx: Db, kind: { readonly id: string; readonly de
     const ref = 'before' in place ? place.before : place.after;
     if (ref.trim().toUpperCase() === self.key) throw badRequest(`${self.key} cannot be placed beside itself`);
     const i = peers.findIndex((x) => x.key === ref.trim().toUpperCase());
-    if (i < 0) throw badRequest(`${ref} is not a ${kind.definition.prefix} item${where}; an item is placed beside one in its own horizon, so set horizon in the same put to move it to another`);
+    if (i < 0) throw badRequest(`${ref} is not a ${kind.definition.name} item${where}; an item is placed beside one in its own horizon, so set horizon in the same put to move it to another`);
     at = 'before' in place ? i : i + 1;
   }
   // An item shown before the new place that has no rank yet gets one, in the order it shows, so the place holds.

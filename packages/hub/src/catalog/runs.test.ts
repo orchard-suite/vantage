@@ -48,15 +48,15 @@ async function world() {
   for (const yaml of [WORK, TASKS]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const p = ada.principal;
   await put(t.ctx, p, { kind: 'SW', title: 'Put the shop behind the gateway', owner: 'me' }, 'p1');
-  await link(t.ctx, p, 'SW-1', { rel: 'waits-on', target: 'run:orrery#r1' }, 'l1');
+  await link(t.ctx, p, 'ADA-1', { rel: 'waits-on', target: 'run:orrery#r1' }, 'l1');
   /** Runs the run reads the hub queued, as a worker runs them. */
   const work = async () => {
     const queued = await t.ctx.db.query<{ payload: { run: string; cause: string } }>("delete from jobs where kind = 'catalog-run' returning payload");
     return Promise.all(queued.map((j) => readRun(t.ctx, p.orgId, j.payload.run, runCause(j.payload.cause))));
   };
-  const item = async () => (await findItem(t.ctx, p, 'SW-1')).item;
+  const item = async () => (await findItem(t.ctx, p, 'ADA-1')).item;
   const blocked = async () => hasFact(t.ctx.db, (await item()).id, 'blocked');
-  const events = async () => (await t.ctx.db.query<{ type: string; data: Record<string, unknown>; actor_kind: string }>("select e.type, e.data, e.actor_kind from item_events e join items i on i.id = e.item_id where i.key = 'SW-1' order by e.position")).filter((e) => e.type === 'waited' || e.type === 'noted' || e.type === 'asked');
+  const events = async () => (await t.ctx.db.query<{ type: string; data: Record<string, unknown>; actor_kind: string }>("select e.type, e.data, e.actor_kind from item_events e join items i on i.id = e.item_id where i.key = 'ADA-1' order by e.position")).filter((e) => e.type === 'waited' || e.type === 'noted' || e.type === 'asked');
   const outbox = async () => (await t.ctx.db.query<{ type: string }>("select type from event_outbox where type = 'vantage.item.waited'")).length;
   const send = async (event: unknown) => {
     expect((await t.json('/api/v1/apps', { method: 'POST', headers: admin.headers, body: JSON.stringify({ clientId: 'catalog-client', name: 'Catalog', workspace: ws.slug, kinds: [] }) })).status).toBe(200);
@@ -73,7 +73,7 @@ describe('an item that waits on a catalog run', () => {
     expect(await w.blocked()).toBe(true);
     expect(await w.work()).toEqual([{ ended: false, missed: false, items: 1 }]);
     expect(w.net.calls.at(-1)!.url).toBe('https://catalog.example.com/v1/action-runs/r1?for=ada%40example.com');
-    const outline = await itemOutline(w.t.ctx, w.p, 'SW-1');
+    const outline = await itemOutline(w.t.ctx, w.p, 'ADA-1');
     expect(outline).toContain('the catalog runs it waits on: run:orrery#r1 (Apply on shop network), waiting for ada@example.com to decide it');
   });
 
@@ -122,8 +122,8 @@ describe('an item that waits on a catalog run', () => {
 
   test('a link to a run is a wait only, and a question may not ask a person to decide one', async () => {
     const w = await world();
-    await expect(link(w.t.ctx, w.p, 'SW-1', { rel: 'relates', target: 'run:orrery#r2' }, 'l2')).rejects.toThrow('only ever waited on');
-    await expect(link(w.t.ctx, w.p, 'SW-1', { rel: 'waits-on', target: 'run:orrery' }, 'l3')).rejects.toThrow('a run is run:<catalog>#<id>');
+    await expect(link(w.t.ctx, w.p, 'ADA-1', { rel: 'relates', target: 'run:orrery#r2' }, 'l2')).rejects.toThrow('only ever waited on');
+    await expect(link(w.t.ctx, w.p, 'ADA-1', { rel: 'waits-on', target: 'run:orrery' }, 'l3')).rejects.toThrow('a run is run:<catalog>#<id>');
     await put(w.t.ctx, w.p, { kind: 'ST', title: 'Open the gateway', owner: 'me' }, 'p2');
     await expect(ask(w.t.ctx, w.p, 'ST-1', '**Approve [the apply](https://catalog.example.com/actions/runs/r9)?**', 'a1')).rejects.toThrow('guide#waiting-on-a-run');
   });
@@ -135,6 +135,6 @@ describe('an item that waits on a catalog run', () => {
     const read = await w.t.ctx.db.query<{ payload: { user: string } }>("delete from jobs where kind = 'catalog-read' returning payload");
     const { readWaits } = await import('./waits.ts');
     await readWaits(w.t.ctx, w.p.orgId, read[0]!.payload.user, 'first');
-    expect((await waitingElsewhere(w.t.ctx, w.p))?.rows[0]?.frees).toEqual([{ key: 'SW-1', title: 'Put the shop behind the gateway' }]);
+    expect((await waitingElsewhere(w.t.ctx, w.p))?.rows[0]?.frees).toEqual([{ key: 'ADA-1', title: 'Put the shop behind the gateway' }]);
   });
 });

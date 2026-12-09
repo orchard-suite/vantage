@@ -73,8 +73,8 @@ describe('documents api', () => {
     expect(team.status).toBe(201);
     const imported = await t.json('/api/v1/workspaces/platform/import', { method: 'POST', headers: { ...me.headers, 'content-type': 'application/zip' }, body: bytes });
     expect(imported.status).toBe(200);
-    // The person's own task and work lists do not copy: their prefixes are theirs. The rest imports.
-    expect((imported.body['results'] as { file: string; status: string; document?: string }[]).map((r) => `${r.document ?? r.file}:${r.status}`)).toEqual(['sample:saved', 'tasks/tasks.vantage.yaml:refused', 'work/work.vantage.yaml:refused']);
+    // The task and work lists ship with the hub and have no document, so an export carries none.
+    expect((imported.body['results'] as { file: string; status: string; document?: string }[]).map((r) => `${r.document ?? r.file}:${r.status}`)).toEqual(['sample:saved']);
     const single = await t.json('/api/v1/workspaces/platform/import?name=Second', { method: 'POST', headers: { ...me.headers, 'content-type': 'application/yaml' }, body: SAMPLE_YAML });
     expect((single.body['results'] as { document: string }[])[0]!.document).toBe('second');
     const docs = await t.json('/api/v1/workspaces/platform/documents', { headers: me.headers });

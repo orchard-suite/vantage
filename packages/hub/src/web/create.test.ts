@@ -21,7 +21,7 @@ describe('create', () => {
     const f = await frameOf(t, ada.headers);
     const spaces = createSpaces(f.workspaces, f.shell.spaces, 'beacon');
     expect(spaces.map((s) => s.slug)).toEqual(['beacon', 'ada']);
-    expect(spaces[0]!.kinds.map((k) => k.prefix)).toEqual(['BCN']);
+    expect(spaces[0]!.kinds.map((k) => k.address)).toEqual(['beacon/beacon-roadmap-kind']);
     expect(spaces[0]!.registries[0]!.prefix).toBe('BEA');
     expect(spaces[0]!.registries[0]!.categories.length).toBeGreaterThan(0);
   });
@@ -38,7 +38,7 @@ describe('create', () => {
 
   test('an item handed to an agent is the reader\'s, delegated, as create sends it', async () => {
     const { send } = await world();
-    const r = await send('PUT', '/items', { kind: 'BCN', title: 'Agents report their spend', owner: 'me', body: 'Done when the Floor shows it.', delegate: true });
+    const r = await send('PUT', '/items', { kind: 'beacon/beacon-roadmap-kind', title: 'Agents report their spend', owner: 'me', body: 'Done when the Floor shows it.', delegate: true });
     expect(r.status).toBe(201);
     expect(r.body['key']).toBe('BCN-1');
     const item = await send('GET', '/items/BCN-1', undefined);

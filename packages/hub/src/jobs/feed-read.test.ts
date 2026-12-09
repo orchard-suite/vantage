@@ -19,8 +19,8 @@ describe("a feed entry's address", () => {
     expect((await send("POST", `/workspaces/${home.slug}/documents`, { yaml: MAP })).status).toBe(201);
     expect((await send('POST', `/workspaces/${home.slug}/documents`, { yaml: 'title: Chores\nkind: { prefix: CHR, name: Chores, base: work-item }\nviews: []\n' })).status).toBe(201);
     expect((await send('PUT', '/items', { kind: 'CHR', title: 'Sweep the porch' })).status).toBeLessThan(300);
-    expect((await send('POST', `/workspaces/${home.slug}/registries`, { prefix: 'BOB', name: 'Own decisions' })).status).toBeLessThan(300);
-    expect((await send('POST', '/registries/BOB/decisions', { title: 'Walk at noon', category: 0, decidedOn: '2026-11-20', context: 'c', decision: 'd', consequences: 'x' })).status).toBeLessThan(300);
+    expect((await send('POST', `/workspaces/${home.slug}/registries`, { prefix: 'BOBD', name: 'Own decisions' })).status).toBeLessThan(300);
+    expect((await send('POST', '/registries/BOBD/decisions', { title: 'Walk at noon', category: 0, decidedOn: '2026-11-20', context: 'c', decision: 'd', consequences: 'x' })).status).toBeLessThan(300);
 
     const coach = await installJob(t.ctx, ada.principal, { workspace: home.slug, template: 'goal-coach', people: ['bob@example.com'] });
     await switchInstall(t.ctx, ada.principal, coach.id, true, 'bob@example.com');

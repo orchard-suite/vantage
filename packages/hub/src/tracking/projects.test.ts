@@ -3,8 +3,9 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { bootOf, pageModel, testApp, type TestApp } from '../testing.ts';
 import { createSpaces, type CreateSpace } from '../web/create-model.ts';
 import { PROJECT_STARTERS } from './project-starters.ts';
-import { backfillLists, listsFor, stemOf } from './projects.ts';
-import { kindByPrefix } from './kinds.ts';
+import { backfillLists, listsFor } from './projects.ts';
+import { personCodes, teamCodes } from './codes.ts';
+import { kindNamed } from './kinds.ts';
 
 const opened: TestApp[] = [];
 afterEach(async () => {
@@ -46,10 +47,12 @@ describe('a task list', () => {
     expect(await work()).toBe(1);
     // The list the hub gave the space is not the person's own work, so they still meet the Welcome.
     expect(bootOf(await page('/')).page.view.kind).toBe('welcome');
-    const kind = (await kindByPrefix(t.ctx.db, ada.principal.orgId, 'ADAT'))!;
+    const kind = (await kindNamed(t.ctx.db, ada.principal.orgId, `${own.slug}/tasks`))!;
+    // The list ships with the hub: no kind document stands behind it (VAN-3144).
+    expect([kind.document_id, kind.builtin]).toEqual([null, 'task']);
     expect([kind.name, kind.workspace_id, kind.definition.root]).toEqual(['Tasks', own.id, 'task']);
     // Beside it, a work list on the agentic base, whose check is its proof (VAN-3135).
-    const listed = (await kindByPrefix(t.ctx.db, ada.principal.orgId, 'ADAW'))!;
+    const listed = (await kindNamed(t.ctx.db, ada.principal.orgId, `${own.slug}/work`))!;
     expect([listed.name, listed.workspace_id, listed.definition.base]).toEqual(['Work', own.id, 'agentic-work']);
     expect(listed.definition.moves.find((m) => m.from === 'verifying' && m.to === 'shipping')?.step).toBe('check');
     // A second pass, or the backfill after a migration, makes nothing more.
@@ -58,13 +61,17 @@ describe('a task list', () => {
 
     // Any page's create dialog offers the task list first; its one line is this write.
     const offered = createData(await page('/')).spaces.find((s) => s.slug === own.slug)!;
-    expect(offered.kinds[0]!.prefix).toBe('ADAT');
-    const made = await send('PUT', '/api/v1/items', { kind: 'ADAT', title: 'Call the bank', owner: 'me', labels: { due: '2026-12-11' } }, 'k1');
-    expect(made.body['key']).toBe('ADAT-1');
-    for (const to of ['doing', 'done']) expect((await send('POST', '/api/v1/items/ADAT-1/move', { to }, `m-${to}`)).status).toBe(200);
+    expect(offered.kinds[0]!.address).toBe(`${own.slug}/tasks`);
+    const made = await send('PUT', '/api/v1/items', { kind: `${own.slug}/tasks`, title: 'Call the bank', owner: 'me', labels: { due: '2026-12-11' } }, 'k1');
+    // The key is the space's code, grown from the person's name, and the space's next number.
+    expect(made.body['key']).toBe('ADA-1');
+    for (const to of ['doing', 'done']) expect((await send('POST', '/api/v1/items/ADA-1/move', { to }, `m-${to}`)).status).toBe(200);
+    // The space's other list counts on from the same series.
+    expect((await send('PUT', '/api/v1/items', { kind: `${own.slug}/work`, title: 'Cache the prices', owner: 'me' }, 'k2')).body['key']).toBe('ADA-2');
 
-    // The kind's file stays out of the library.
+    // No file for the list is in the library.
     expect(await page(`/library?space=${own.slug}`)).not.toContain(`href="/w/${own.slug}/tasks"`);
+    expect(await t.ctx.db.query('select 1 from documents where workspace_id = $1', [own.id])).toEqual([]);
   });
 });
 
@@ -74,10 +81,10 @@ describe("a team space's task list", () => {
     await work();
     expect((await send('POST', '/api/v1/workspaces', { name: 'Systems Engineering' }, 'w1')).status).toBe(201);
     expect(await work()).toBe(1);
-    const kind = (await kindByPrefix(t.ctx.db, ada.principal.orgId, 'SET'))!;
+    const kind = (await kindNamed(t.ctx.db, ada.principal.orgId, 'systems-engineering/tasks'))!;
     const space = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'systems-engineering'"))[0]!.id;
     expect([kind.name, kind.workspace_id, kind.definition.root]).toEqual(['Tasks', space, 'task']);
-    expect((await send('PUT', '/api/v1/items', { kind: 'SET', title: 'Move the build agents', owner: 'me' }, 'k1')).body['key']).toBe('SET-1');
+    expect((await send('PUT', '/api/v1/items', { kind: 'systems-engineering/tasks', title: 'Move the build agents', owner: 'me' }, 'k1')).body['key']).toBe('SE-1');
   });
 
   test('a project in a new space brings its own kinds and gets no second list', async () => {
@@ -85,7 +92,7 @@ describe("a team space's task list", () => {
     await work();
     expect((await send('POST', '/api/v1/projects', { name: 'Store opening', starter: 'tasks' })).status).toBe(201);
     expect(await work()).toBe(0);
-    expect((await t.ctx.db.query("select prefix from item_kinds k join workspaces w on w.id = k.workspace_id where w.slug = 'store-opening'")).length).toBe(1);
+    expect((await t.ctx.db.query("select k.address from item_kinds k join workspaces w on w.id = k.workspace_id where w.slug = 'store-opening'")).length).toBe(1);
   });
 
   test('spaces made before the lists get each they lack when the worker starts; a restricted area and a space with both get none', async () => {
@@ -97,8 +104,8 @@ describe("a team space's task list", () => {
     await t.ctx.db.query("update workspaces set owner_user_id = null where slug = 'harbor'");
     await t.ctx.db.query("insert into workspaces (id, org_id, kind, name, slug, owner_user_id, level, area_of) select 'area1', org_id, 'area', 'Harbor (restricted)', 'harbor-restricted', $1, 'restricted', id from workspaces where slug = 'harbor'", [ada.principal.userId]);
     expect(await backfillLists(t.ctx)).toBe(2);
-    expect((await kindByPrefix(t.ctx.db, ada.principal.orgId, 'HARBT'))?.name).toBe('Tasks');
-    expect((await kindByPrefix(t.ctx.db, ada.principal.orgId, 'HARBW'))?.name).toBe('Work');
+    expect((await kindNamed(t.ctx.db, ada.principal.orgId, 'harbor/tasks'))?.name).toBe('Tasks');
+    expect((await kindNamed(t.ctx.db, ada.principal.orgId, 'harbor/work'))?.name).toBe('Work');
     expect(await backfillLists(t.ctx)).toBe(0);
     expect(await listsFor(t.ctx, 'area1')).toEqual([]);
   });
@@ -112,7 +119,7 @@ describe('New project', () => {
     await send('PUT', '/api/v1/me/prefs', { 'welcome.seen': true });
     // An empty Desk, and one with work on it, offer it too.
     expect(offersProject(await page('/'))).toBe(true);
-    await send('PUT', '/api/v1/items', { kind: 'ADAT', title: 'Call the bank', owner: 'me' }, 'k0');
+    await send('PUT', '/api/v1/items', { kind: 'ada/tasks', title: 'Call the bank', owner: 'me' }, 'k0');
     const desk = await page('/');
     expect(bootOf(desk).page.view.kind).toBe('desk');
     expect(offersProject(desk)).toBe(true);
@@ -121,12 +128,15 @@ describe('New project', () => {
 
     const r = await send('POST', '/api/v1/projects', { name: 'Store opening', starter: 'plan' });
     expect(r.status).toBe(201);
-    expect(r.body['kinds']).toEqual([{ prefix: 'SO', name: 'Store opening' }, { prefix: 'SOT', name: 'Store opening tasks' }, { prefix: 'SOU', name: 'Unknowns' }]);
+    expect(r.body['kinds']).toEqual([{ kind: 'store-opening/store-opening', name: 'Store opening' }, { kind: 'store-opening/store-opening-tasks', name: 'Store opening tasks' }, { kind: 'store-opening/unknowns', name: 'Unknowns' }]);
     const space = String(r.body['space']);
     expect(space).toBe('store-opening');
-    expect((await kindByPrefix(t.ctx.db, ada.principal.orgId, 'SO'))!.definition.parts).toEqual(['SOT']);
-    await send('PUT', '/api/v1/items', { kind: 'SO', title: 'The store opens on the first of the month', owner: 'me' }, 'o1');
-    expect((await send('PUT', '/api/v1/items', { kind: 'SOT', title: 'Sign the lease', owner: 'me', parent: 'SO-1' }, 't1')).body['key']).toBe('SOT-1');
+    const outcomes = (await kindNamed(t.ctx.db, ada.principal.orgId, 'store-opening/store-opening'))!;
+    expect(outcomes.definition.parts).toEqual(['store-opening-tasks']);
+    expect(outcomes.definition.partIds).toEqual([(await kindNamed(t.ctx.db, ada.principal.orgId, 'store-opening/store-opening-tasks'))!.id]);
+    await send('PUT', '/api/v1/items', { kind: 'store-opening/store-opening', title: 'The store opens on the first of the month', owner: 'me' }, 'o1');
+    // The outcome and the task under it share the space's code and its one counter.
+    expect((await send('PUT', '/api/v1/items', { kind: 'store-opening/store-opening-tasks', title: 'Sign the lease', owner: 'me', parent: 'SO-1' }, 't1')).body['key']).toBe('SO-2');
     // The space page offers New project in it.
     expect((await pageModel(t, `/w/${space}`, ada.headers, 'room')).actions?.map((a) => a.act)).toEqual([`create:project:${space}`]);
   });
@@ -134,9 +144,9 @@ describe('New project', () => {
   test('blank, in a space the person writes, is one task list named for it; a space they only read refuses it', async () => {
     const { t, own, send } = await world();
     const r = await send('POST', '/api/v1/projects', { name: 'Errands', starter: 'tasks', space: own.slug });
-    expect([r.status, r.body['kinds']]).toEqual([201, [{ prefix: 'ERRA', name: 'Errands' }]]);
-    // A second project with the same letters takes the next free prefix.
-    expect((await send('POST', '/api/v1/projects', { name: 'Errands', starter: 'tasks', space: own.slug })).body['kinds']).toEqual([{ prefix: 'ERRA2', name: 'Errands' }]);
+    expect([r.status, r.body['kinds']]).toEqual([201, [{ kind: `${own.slug}/errands`, name: 'Errands' }]]);
+    // A second project of the same name takes the next free slug.
+    expect((await send('POST', '/api/v1/projects', { name: 'Errands', starter: 'tasks', space: own.slug })).body['kinds']).toEqual([{ kind: `${own.slug}/errands-2`, name: 'Errands' }]);
     const ben = await t.bearer('ben');
     const refused = await t.json('/api/v1/projects', { method: 'POST', headers: ben.headers, body: JSON.stringify({ name: 'Mine', starter: 'tasks', space: own.slug }) });
     expect(refused.status).toBe(403);
@@ -158,7 +168,11 @@ describe('New project', () => {
     expect(createData(await page()).newSpace).toBe(true);
   });
 
-  test('a prefix grows from the name', () => {
-    expect([stemOf('Store opening'), stemOf('Errands'), stemOf('Q4 close'), stemOf('A'), stemOf('Économie')]).toEqual(['SO', 'ERRA', 'QC', 'APRO', 'CONO']);
+  test("a space's code grows from its name: a team's from its words, a person's from their first and last", () => {
+    expect([teamCodes('Store opening'), teamCodes('Errands'), teamCodes('Q4 close'), teamCodes('Économie')].map((c) => c[0])).toEqual(['SO', 'ERRA', 'QC', 'ECON']);
+    expect(teamCodes('Store opening').slice(0, 3)).toEqual(['SO', 'SOP', 'SOPE']);
+    expect(personCodes('Ada Lovelace').slice(0, 3)).toEqual(['ALOV', 'ALOVE', 'ALOVEL']);
+    expect(personCodes('ada')).toEqual(['ADA']);
+    expect(teamCodes('A')).toEqual([]);
   });
 });

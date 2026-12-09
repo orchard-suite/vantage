@@ -165,7 +165,7 @@ describe("an item's sections", () => {
 
   test('adding an unknown files it in the space kind, then the item waits on it', async () => {
     const sent = wire((url) => ({ status: url === '/api/v1/items' ? 201 : 200, body: url === '/api/v1/items' ? { key: 'UNK-3' } : {} }));
-    const { container } = drawWith(item({ unknown: { prefix: 'UNK', by: ['talk', 'prototype'] } }));
+    const { container } = drawWith(item({ unknown: { address: 'harbor/unknowns', by: ['talk', 'prototype'] } }));
     const form = container.querySelector('form.work-unknown')!;
     fireEvent.change(form.querySelector('input[name=title]')!, { target: { value: 'Which queue' } });
     fireEvent.change(form.querySelector('select[name=by]')!, { target: { value: 'prototype' } });
@@ -173,7 +173,7 @@ describe("an item's sections", () => {
     await settle();
     await settle();
     expect(sent.map((s) => [s.method, s.url, s.body])).toEqual([
-      ['PUT', '/api/v1/items', { kind: 'UNK', title: 'Which queue', labels: { by: 'prototype' } }],
+      ['PUT', '/api/v1/items', { kind: 'harbor/unknowns', title: 'Which queue', labels: { by: 'prototype' } }],
       ['POST', `${api}/links`, { rel: 'waits-on', target: 'UNK-3' }],
     ]);
   });

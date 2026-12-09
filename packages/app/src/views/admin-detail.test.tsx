@@ -38,7 +38,7 @@ const workspace = (o: Partial<ViewOf<'admin-workspace'>> = {}): ViewOf<'admin-wo
   access: { rows: [{ name: 'Ada', sub: 'Owner', href: '/admin/people/u1', can: ['yes', 'yes', 'yes', 'yes', 'yes', 'yes'] }, { name: 'Bo', sub: 'Viewer · a person', can: ['yes', 'no', 'no', 'no', 'no', 'own'] }], rule: 'Only the owner deletes diagrams.' },
   diagrams: [{ id: 'd1', name: 'Port map', href: '/w/harbor/port-map', sub: 'Made by Ada', disk: disk.bar, bytes: '10 KB', views: 3, score: '92', versions: 4, comments: '1', reaches: '2 people', changed: 'Today', move: '/api/v1/documents/d1/move', remove: { label: 'Delete', method: 'DELETE', url: '/api/v1/documents/d1', tone: 'danger', confirm: 'Delete Port map?' } }],
   targets: [{ slug: 'dock', name: 'Dock' }],
-  kinds: { note: 'Kinds of work.', lines: [{ prefix: 'HAR', name: 'Tasks', href: '/w/harbor/work/HAR', stages: 'todo, doing, done', summary: 'Nobody takes items', nobody: true, gates: [] }] },
+  kinds: { note: 'Kinds of work.', lines: [{ address: 'harbor/tasks', name: 'Tasks', href: '/w/harbor/work/tasks', stages: 'todo, doing, done', summary: 'Nobody takes items', nobody: true, gates: [] }] },
   flows: { in: { lines: [], waiting: 0, note: '', none: 'No connectors.' }, out: { lines: [], waiting: 0, note: '', none: 'No publications.' } },
   settings: [['Guest links', 'Allowed']],
   recent: [{ when: 'Today', name: 'Port map', href: '/w/harbor/port-map', message: 'moved the gate', by: 'Ada' }],

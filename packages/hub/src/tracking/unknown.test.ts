@@ -44,30 +44,30 @@ describe('the unknown kind', () => {
   test('is answered with the answer as a note, or with a link to the record it became', async () => {
     const s = await seeded();
     await put(s.t.ctx, s.p, { kind: 'UNK', title: 'Which queue do orders use', labels: { by: 'research' } }, 'u1');
-    const no = await refusal(move(s.t.ctx, s.p, 'UNK-1', { to: 'answered' }, 'm0'));
+    const no = await refusal(move(s.t.ctx, s.p, 'ADA-1', { to: 'answered' }, 'm0'));
     expect(no.message).toContain('answer needs a note or a decision link first');
-    await move(s.t.ctx, s.p, 'UNK-1', { to: 'answered', note: 'The order queue the platform already runs.' }, 'm1');
-    expect(await s.state('UNK-1')).toBe('answered');
+    await move(s.t.ctx, s.p, 'ADA-1', { to: 'answered', note: 'The order queue the platform already runs.' }, 'm1');
+    expect(await s.state('ADA-1')).toBe('answered');
 
     expect((await s.post(`/api/v1/workspaces/${s.ws.slug}/registries`, { prefix: 'SHOP', name: 'Shop decisions' })).status).toBe(201);
     const record = (await s.post('/api/v1/registries/SHOP/decisions', RECORD)).body['decision'] as Decision;
     await put(s.t.ctx, s.p, { kind: 'UNK', title: 'Who writes orders', labels: { by: 'research' } }, 'u2');
-    await link(s.t.ctx, s.p, 'UNK-2', { rel: 'decision', target: record.ref }, 'l2');
-    await move(s.t.ctx, s.p, 'UNK-2', { to: 'answered' }, 'm2');
-    expect(await s.state('UNK-2')).toBe('answered');
+    await link(s.t.ctx, s.p, 'ADA-2', { rel: 'decision', target: record.ref }, 'l2');
+    await move(s.t.ctx, s.p, 'ADA-2', { to: 'answered' }, 'm2');
+    expect(await s.state('ADA-2')).toBe('answered');
   });
 
   test('a talk or a prototype is answered only by a person; research or an errand by an agent too', async () => {
     const s = await seeded();
     await put(s.t.ctx, s.p, { kind: 'UNK', title: 'Does finance accept a nightly batch', labels: { by: 'talk' } }, 'u1');
     await put(s.t.ctx, s.p, { kind: 'UNK', title: 'What the queue costs a month', labels: { by: 'research' } }, 'u2');
-    const no = await refusal(move(s.t.ctx, s.agent, 'UNK-1', { to: 'answered', note: 'Finance said yes.' }, 'a1'));
+    const no = await refusal(move(s.t.ctx, s.agent, 'ADA-1', { to: 'answered', note: 'Finance said yes.' }, 'a1'));
     expect(no.message).toContain('answer is for people only');
-    await move(s.t.ctx, s.agent, 'UNK-1', { to: 'dropped', note: 'The batch is off the table.' }, 'a2');
-    await move(s.t.ctx, s.p, 'UNK-1', { to: 'open', note: 'It is back on.' }, 'a3');
-    await move(s.t.ctx, s.p, 'UNK-1', { to: 'answered', note: 'Finance said yes in the review.' }, 'a4');
-    await move(s.t.ctx, s.agent, 'UNK-2', { to: 'answered', note: 'Forty dollars a month at our volume.' }, 'a5');
-    expect([await s.state('UNK-1'), await s.state('UNK-2')]).toEqual(['answered', 'answered']);
+    await move(s.t.ctx, s.agent, 'ADA-1', { to: 'dropped', note: 'The batch is off the table.' }, 'a2');
+    await move(s.t.ctx, s.p, 'ADA-1', { to: 'open', note: 'It is back on.' }, 'a3');
+    await move(s.t.ctx, s.p, 'ADA-1', { to: 'answered', note: 'Finance said yes in the review.' }, 'a4');
+    await move(s.t.ctx, s.agent, 'ADA-2', { to: 'answered', note: 'Forty dollars a month at our volume.' }, 'a5');
+    expect([await s.state('ADA-1'), await s.state('ADA-2')]).toEqual(['answered', 'answered']);
   });
 
   test('an item waits on an unknown, and reads blocked until it is answered or dropped', async () => {
@@ -75,12 +75,12 @@ describe('the unknown kind', () => {
     await put(s.t.ctx, s.p, { kind: 'SW', title: 'Queue the orders' }, 'w1');
     await put(s.t.ctx, s.p, { kind: 'UNK', title: 'Which queue do orders use', labels: { by: 'research' } }, 'u1');
     await put(s.t.ctx, s.p, { kind: 'UNK', title: 'Is a batch enough', labels: { by: 'talk' } }, 'u2');
-    await link(s.t.ctx, s.p, 'SW-1', { rel: 'waits-on', target: 'UNK-1' }, 'l1');
-    await link(s.t.ctx, s.p, 'SW-1', { rel: 'waits-on', target: 'UNK-2' }, 'l2');
-    expect(await s.blocked()).toEqual(['SW-1']);
-    await move(s.t.ctx, s.p, 'UNK-1', { to: 'answered', note: 'The platform queue.' }, 'm1');
-    expect(await s.blocked()).toEqual(['SW-1']);
-    await move(s.t.ctx, s.p, 'UNK-2', { to: 'dropped', note: 'The queue settles it.' }, 'm2');
+    await link(s.t.ctx, s.p, 'ADA-1', { rel: 'waits-on', target: 'ADA-2' }, 'l1');
+    await link(s.t.ctx, s.p, 'ADA-1', { rel: 'waits-on', target: 'ADA-3' }, 'l2');
+    expect(await s.blocked()).toEqual(['ADA-1']);
+    await move(s.t.ctx, s.p, 'ADA-2', { to: 'answered', note: 'The platform queue.' }, 'm1');
+    expect(await s.blocked()).toEqual(['ADA-1']);
+    await move(s.t.ctx, s.p, 'ADA-3', { to: 'dropped', note: 'The queue settles it.' }, 'm2');
     expect(await s.blocked()).toEqual([]);
   });
 
@@ -88,20 +88,20 @@ describe('the unknown kind', () => {
     const s = await seeded();
     const second = await s.post(`/api/v1/workspaces/${s.ws.slug}/documents`, { yaml: 'title: More unknowns\nkind: { prefix: UNK2, name: More unknowns, base: unknown }\nviews: []\n' });
     expect(second.status).toBe(400);
-    expect(JSON.stringify(second.body)).toContain('this space already has a unknown kind, UNK');
+    expect(JSON.stringify(second.body)).toContain('this space already has a unknown kind, ada/shop-unknowns');
   });
 
   test("a person names one from an item's page, and the item waits on it", async () => {
     const s = await seeded();
     await put(s.t.ctx, s.p, { kind: 'SW', title: 'Queue the orders' }, 'w1');
-    const page = await itemPage(s.t, `/w/${s.ws.slug}/work/SW-1`, s.ada.headers);
-    expect(page.unknown?.prefix).toBe('UNK');
+    const page = await itemPage(s.t, `/w/${s.ws.slug}/work/ADA-1`, s.ada.headers);
+    expect(page.unknown?.address).toBe('ada/shop-unknowns');
     expect(page.unknown?.by).toContain('prototype');
     // The form sends the same two verbs.
     const made = await s.t.json('/api/v1/items', { method: 'PUT', headers: { ...s.ada.headers, 'idempotency-key': 'f1' }, body: JSON.stringify({ kind: 'UNK', title: 'Which queue do orders use', labels: { by: 'research' } }) });
     expect(made.status).toBe(201);
-    expect((await s.t.json('/api/v1/items/SW-1/links', { method: 'POST', headers: { ...s.ada.headers, 'idempotency-key': 'f2' }, body: JSON.stringify({ rel: 'waits-on', target: made.body['key'] }) })).status).toBe(200);
-    expect(await s.blocked()).toEqual(['SW-1']);
+    expect((await s.t.json('/api/v1/items/ADA-1/links', { method: 'POST', headers: { ...s.ada.headers, 'idempotency-key': 'f2' }, body: JSON.stringify({ rel: 'waits-on', target: made.body['key'] }) })).status).toBe(200);
+    expect(await s.blocked()).toEqual(['ADA-1']);
   });
 });
 
@@ -110,7 +110,7 @@ describe('a lifecycle move for people where a label says so', () => {
     const s = await seeded();
     const kind = (people: string) => `title: Spikes\nkind: { prefix: SPK, name: Spikes, labels: [{ name: by, type: choice, choices: [talk, research] }], lifecycle: flow }\nviews:\n  - id: flow\n    kind: lifecycle\n    title: How a spike moves\n    states: [{ id: open, text: Open, class: not-started }, { id: done, text: Done, class: done }]\n    moves: [{ from: open, to: done, people: ${people} }]\n`;
     const save = async (people: string) => JSON.stringify((await s.post(`/api/v1/workspaces/${s.ws.slug}/documents`, { yaml: kind(people) })).body);
-    expect(await save('{ how: [talk] }')).toContain('label how says so, which kind SPK does not have');
+    expect(await save('{ how: [talk] }')).toContain('label how says so, which kind Spikes does not have');
     expect(await save('{ by: [errand] }')).toContain('names errand for label by, whose choices are talk, research');
   });
 });

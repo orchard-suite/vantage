@@ -44,6 +44,7 @@ interface Action {
   readonly item?: string | undefined;
   readonly command?: string | undefined;
   readonly move?: string | undefined;
+  readonly kind?: string | undefined;
   readonly note?: string | undefined;
   readonly from?: string | undefined;
   readonly to?: string | undefined;
@@ -118,7 +119,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   }
   if (!a.item) throw badRequest('an action names its item, or is a command');
   const item = a.item;
-  const verbs = (['move', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'watch', 'snooze', 'accept', 'measure', 'discard', 'restore', 'holds', 'tick', 'showcase', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'watch' || v === 'snooze' || v === 'starter' || v === 'showcase'));
+  const verbs = (['move', 'kind', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'watch', 'snooze', 'accept', 'measure', 'discard', 'restore', 'holds', 'tick', 'showcase', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'watch' || v === 'snooze' || v === 'starter' || v === 'showcase'));
   if (verbs.length > 1) throw badRequest(`one action does one thing; ${verbs.join(' and ')} go in separate actions`);
   if (a.revision !== undefined && !a.move) throw badRequest('revision goes with a move; to set it alone, the owner puts the item');
   if (a.on !== undefined && !a.move) throw badRequest('on goes with a report-done move: the day the work was done');
@@ -136,6 +137,8 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
       return hold(ctx, p, a.item, a.hold, key);
     case 'release':
       return release(ctx, p, a.item, a.release, key);
+    case 'kind':
+      return put(ctx, p, { item: a.item, kind: a.kind! }, key);
     case 'place':
       return put(ctx, p, { item: a.item, place: a.place! }, key);
     case 'delegate':

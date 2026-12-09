@@ -44,13 +44,13 @@ describe('automation tokens over many workspaces', () => {
     expect(reader.body['scope']).toEqual({ reach: 'maker', role: 'viewer' });
     const me = (await t.json('/api/v1/me', { headers: reader.headers })).body;
     expect((me['agent'] as { label: string }).label).toBe('tally');
-    expect(await feedItems(t, reader.headers)).toEqual(['SW-1', 'SX-1']);
+    expect(await feedItems(t, reader.headers)).toEqual(['ADA-1', 'SX-1']);
     const spaces = (await t.json('/api/v1/workspaces', { headers: reader.headers })).body['workspaces'] as { slug: string; role: string }[];
     expect(spaces.map((w) => w.slug).sort()).toEqual([personal, team].sort());
     expect(spaces.every((w) => w.role === 'viewer')).toBe(true);
     expect(spaces.map((w) => w.slug)).not.toContain(theirs);
     expect((await t.json('/api/v1/items/SX-1', { headers: reader.headers })).status).toBe(200);
-    expect((await t.json('/api/v1/items/BW-1', { headers: reader.headers })).status).toBe(404);
+    expect((await t.json('/api/v1/items/BOB-1', { headers: reader.headers })).status).toBe(404);
   });
 
   test('a reader is refused every write: the API, MCP, and pages alike', async () => {
@@ -59,7 +59,7 @@ describe('automation tokens over many workspaces', () => {
     const page = await (await t.app.request('/settings/tokens', { headers: { cookie: `vantage_session=${await sealSession(t.ctx.config.SESSION_SECRET, (await t.json('/api/v1/me', { headers: ada })).body['userId'] as string)}` } })).text();
     expect(page).toContain('Every workspace, viewer');
     const writes: [string, string, unknown][] = [
-      ['POST', '/api/v1/items/SW-1/notes', { text: 'Mine.' }],
+      ['POST', '/api/v1/items/ADA-1/notes', { text: 'Mine.' }],
       ['POST', `/api/v1/workspaces/${personal}/documents`, { yaml: SAMPLE_YAML }],
       ['PUT', `/api/v1/workspaces/${personal}/documents/sw-work`, { yaml: SAMPLE_YAML }],
       ['DELETE', `/api/v1/workspaces/${personal}/documents/sw-work`, undefined],
@@ -72,7 +72,7 @@ describe('automation tokens over many workspaces', () => {
       const res = await t.json(path, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       expect([path, res.status, res.body['error']]).toEqual([path, 403, 'a viewer token for many workspaces only reads']);
     }
-    expect((await t.json('/api/v1/items/SW-1', { headers })).status).toBe(200);
+    expect((await t.json('/api/v1/items/ADA-1', { headers })).status).toBe(200);
   });
 
   test('an author token over a set of workspaces writes in each it names, and only there', async () => {
@@ -82,10 +82,10 @@ describe('automation tokens over many workspaces', () => {
     const desk = await token(t, ada, { workspaces: [personal, team], role: 'author', agent: 'dispatch' });
     expect(desk.status).toBe(201);
     expect((desk.body['scope'] as { workspaceIds: string[] }).workspaceIds).toHaveLength(2);
-    for (const [key, n] of [['SW-1', 'a'], ['SX-1', 'b']] as const) {
+    for (const [key, n] of [['ADA-1', 'a'], ['SX-1', 'b']] as const) {
       expect((await t.json(`/api/v1/items/${key}/notes`, { method: 'POST', headers: { ...desk.headers, 'idempotency-key': n }, body: JSON.stringify({ text: 'Action item.' }) })).status).toBeLessThan(300);
     }
-    expect((await t.json('/api/v1/items/BW-1/notes', { method: 'POST', headers: { ...desk.headers, 'idempotency-key': 'c' }, body: JSON.stringify({ text: 'No.' }) })).status).toBe(404);
+    expect((await t.json('/api/v1/items/BOB-1/notes', { method: 'POST', headers: { ...desk.headers, 'idempotency-key': 'c' }, body: JSON.stringify({ text: 'No.' }) })).status).toBe(404);
     const events = await t.ctx.db.query<{ agent_id: string | null }>("select agent_id from item_events where type = 'noted'");
     expect(events.length).toBe(2);
     expect(events.every((e) => e.agent_id === desk.body['agent'])).toBe(true);
@@ -100,8 +100,8 @@ describe('automation tokens over many workspaces', () => {
     const spaces = (await t.json('/api/v1/workspaces', { headers: every.headers })).body['workspaces'] as { slug: string; role: string }[];
     expect(spaces.find((w) => w.slug === theirs)?.role).toBe('viewer');
     expect(spaces.filter((w) => w.slug !== theirs).every((w) => w.role === 'author')).toBe(true);
-    expect((await t.json('/api/v1/items/BW-1/notes', { method: 'POST', headers: { ...every.headers, 'idempotency-key': 'x' }, body: JSON.stringify({ text: 'No.' }) })).status).toBe(403);
-    expect(await feedItems(t, every.headers)).toEqual(['BW-1', 'SW-1', 'SX-1']);
+    expect((await t.json('/api/v1/items/BOB-1/notes', { method: 'POST', headers: { ...every.headers, 'idempotency-key': 'x' }, body: JSON.stringify({ text: 'No.' }) })).status).toBe(403);
+    expect(await feedItems(t, every.headers)).toEqual(['ADA-1', 'BOB-1', 'SX-1']);
   });
 
   test('a token names a role and exactly one of workspace and workspaces', async () => {
@@ -117,50 +117,50 @@ describe('automation tokens over many workspaces', () => {
     expect(viewer.body['scope']).toMatchObject({ role: 'viewer' });
     expect(viewer.body['scope']).not.toHaveProperty('reach');
     expect(((await t.json('/api/v1/workspaces', { headers: viewer.headers })).body['workspaces'] as { slug: string }[]).map((w) => w.slug)).toEqual([personal]);
-    const refused = await t.json('/api/v1/items/SW-1/notes', { method: 'POST', headers: { ...viewer.headers, 'idempotency-key': 'v' }, body: JSON.stringify({ text: 'No.' }) });
+    const refused = await t.json('/api/v1/items/ADA-1/notes', { method: 'POST', headers: { ...viewer.headers, 'idempotency-key': 'v' }, body: JSON.stringify({ text: 'No.' }) });
     expect(refused.status).toBe(403);
     expect(refused.body['error']).not.toBe('a viewer token for many workspaces only reads');
     const author = await token(t, ada, { workspace: personal, role: 'author' });
     expect(((await t.json('/api/v1/workspaces', { headers: author.headers })).body['workspaces'] as { slug: string; role: string }[]).map((w) => [w.slug, w.role])).toEqual([[personal, 'author']]);
-    expect((await t.json('/api/v1/items/SW-1/notes', { method: 'POST', headers: { ...author.headers, 'idempotency-key': 'a' }, body: JSON.stringify({ text: 'Started.' }) })).status).toBeLessThan(300);
+    expect((await t.json('/api/v1/items/ADA-1/notes', { method: 'POST', headers: { ...author.headers, 'idempotency-key': 'a' }, body: JSON.stringify({ text: 'Started.' }) })).status).toBeLessThan(300);
   });
 
   test('an item that names the maker in a workspace outside the token stays out of its reach; the person still sees it', async () => {
     const { t, ada, bob, personal, team } = await estate();
     // Bob's own workspace, which Ada cannot open, holds an item that names her as its owner, delegated to her agents.
     expect((await t.json('/api/v1/items', { method: 'PUT', headers: { ...bob, 'idempotency-key': 'b2' }, body: JSON.stringify({ kind: 'BW', title: 'Ada answers this', owner: 'ada@example.com' }) })).status).toBe(201);
-    expect((await t.json('/api/v1/items', { method: 'PUT', headers: { ...ada, 'idempotency-key': 'd2' }, body: JSON.stringify({ item: 'BW-2', delegate: true }) })).status).toBeLessThan(300);
+    expect((await t.json('/api/v1/items', { method: 'PUT', headers: { ...ada, 'idempotency-key': 'd2' }, body: JSON.stringify({ item: 'BOB-2', delegate: true }) })).status).toBeLessThan(300);
     const owned = async (headers: Headers): Promise<string[]> => ((await t.json('/api/v1/items?owner=me', { headers })).body['rows'] as { key: string }[]).map((r) => r.key);
     const queued = async (headers: Headers): Promise<string[]> => ((await t.json('/api/v1/items?list=queue', { headers })).body['cards'] as { key: string }[]).map((r) => r.key);
     const mine = async (headers: Headers): Promise<string[]> => ((await t.json('/api/v1/items?list=mine', { headers })).body['owned'] as { rows: { key: string }[] }).rows.map((r) => r.key);
 
     // The person, with a session's rights, sees it everywhere: unchanged.
-    expect(await feedItems(t, ada)).toContain('BW-2');
-    expect((await t.json('/api/v1/items/BW-2', { headers: ada })).status).toBe(200);
-    expect(await owned(ada)).toContain('BW-2');
-    expect(await mine(ada)).toContain('BW-2');
-    expect(await queued(ada)).toContain('BW-2');
-    expect(await (await agent(t, ada)).call('vantage_read', { addresses: ['BW-2'] })).toContain('Ada answers this');
+    expect(await feedItems(t, ada)).toContain('BOB-2');
+    expect((await t.json('/api/v1/items/BOB-2', { headers: ada })).status).toBe(200);
+    expect(await owned(ada)).toContain('BOB-2');
+    expect(await mine(ada)).toContain('BOB-2');
+    expect(await queued(ada)).toContain('BOB-2');
+    expect(await (await agent(t, ada)).call('vantage_read', { addresses: ['BOB-2'] })).toContain('Ada answers this');
 
     const one = await token(t, ada, { workspace: personal, role: 'author', agent: 'desk' });
     const set = await token(t, ada, { workspaces: [personal, team], role: 'author' });
     const every = await token(t, ada, { workspace: '*', role: 'viewer' });
     for (const tok of [one, set, every]) {
       expect(tok.status).toBe(201);
-      expect(await feedItems(t, tok.headers)).not.toContain('BW-2');
-      expect((await t.json('/api/v1/items/BW-2', { headers: tok.headers })).status).toBe(404);
-      expect((await t.json('/api/v1/items?keys=BW-2', { headers: tok.headers })).body['items']).not.toContainEqual(expect.objectContaining({ card: expect.anything() }));
-      expect(await owned(tok.headers)).not.toContain('BW-2');
-      expect(await mine(tok.headers)).not.toContain('BW-2');
-      expect(await queued(tok.headers)).not.toContain('BW-2');
+      expect(await feedItems(t, tok.headers)).not.toContain('BOB-2');
+      expect((await t.json('/api/v1/items/BOB-2', { headers: tok.headers })).status).toBe(404);
+      expect((await t.json('/api/v1/items?keys=BOB-2', { headers: tok.headers })).body['items']).not.toContainEqual(expect.objectContaining({ card: expect.anything() }));
+      expect(await owned(tok.headers)).not.toContain('BOB-2');
+      expect(await mine(tok.headers)).not.toContain('BOB-2');
+      expect(await queued(tok.headers)).not.toContain('BOB-2');
     }
     // What the token covers it still sees: the items in its own workspaces.
-    expect(await feedItems(t, one.headers)).toEqual(['SW-1']);
-    expect(await feedItems(t, every.headers)).toEqual(['SW-1', 'SX-1']);
+    expect(await feedItems(t, one.headers)).toEqual(['ADA-1']);
+    expect(await feedItems(t, every.headers)).toEqual(['ADA-1', 'SX-1']);
     for (const tok of [one, set]) {
-      const read = await (await agent(t, tok.headers)).attempt('vantage_read', { addresses: ['BW-2'] });
+      const read = await (await agent(t, tok.headers)).attempt('vantage_read', { addresses: ['BOB-2'] });
       expect(read.text).not.toContain('Ada answers this');
-      expect(read.text).toContain('no item BW-2');
+      expect(read.text).toContain('no item BOB-2');
     }
   });
 });

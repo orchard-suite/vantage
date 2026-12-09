@@ -104,7 +104,7 @@ export function groupRoom(rows: readonly Row[], me: readonly string[] = []): Roo
 }
 
 export async function roomModel(ctx: AppContext, p: Principal, ws: { readonly id: string; readonly slug: string }, kinds: readonly KindRow[], registries: readonly Registry[], me: readonly string[]): Promise<RoomModel> {
-  const prefixes = kinds.map((k) => k.prefix);
+  const prefixes = kinds.map((k) => k.address);
   const none = { rows: [] as Row[], total: 0 };
   const [counted, held, nextUp, unheld, records] = await Promise.all([
     prefixes.length ? find(ctx, p, { kinds: prefixes, countBy: 'class' }) : Promise.resolve({ ...none, counts: {} }),

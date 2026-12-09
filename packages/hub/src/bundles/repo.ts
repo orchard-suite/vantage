@@ -3,6 +3,7 @@
  * member read live where it lives. A bundle is a thing (VAN-3045), so its
  * id never changes and a link to it by id always works.
  */
+import { kindNamed } from '../tracking/kinds.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -134,10 +135,11 @@ export async function resolveMember(ctx: AppContext, p: Principal, name: MemberN
 
 /** An item query names the kinds it reads, and its maker authors the workspace of each. */
 async function checkedQuery(ctx: AppContext, p: Principal, text: string): Promise<string> {
-  const kinds = [...text.matchAll(/\bkind:\s*([A-Z][A-Z0-9]{1,11}(?:,[A-Z][A-Z0-9]{1,11})*)/g)].flatMap((m) => m[1]!.split(','));
+  const kinds = [...text.matchAll(/\bkind:\s*([A-Za-z0-9][A-Za-z0-9/-]*(?:,[A-Za-z0-9][A-Za-z0-9/-]*)*)/g)].flatMap((m) => m[1]!.split(','));
   if (!kinds.length) throw badRequest('a query member names its kinds (kind: SW), so the bundle shares only what its stewards could');
   for (const prefix of kinds) {
-    const row = await maybe<{ slug: string }>(ctx.db, 'select w.slug from item_kinds k join workspaces w on w.id = k.workspace_id where k.org_id = $1 and k.prefix = $2', [p.orgId, prefix]);
+    const named = await kindNamed(ctx.db, p.orgId, prefix);
+    const row = named ? await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [named.workspace_id]) : undefined;
     if (!row) throw notFound(`kind ${prefix}`);
     await requireWorkspace(ctx.db, p, row.slug, 'author');
   }

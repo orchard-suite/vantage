@@ -79,12 +79,15 @@ describe('the catalog push', () => {
     const one = (blueprint: string, key: string) => all.find((e) => e.blueprint === `${PREFIX}${blueprint}` && e.key === key);
     expect(one('workspace', `${org}/${ws.slug}`)).toMatchObject({ fields: { slug: ws.slug, scope: 'payments' } });
     expect(one('document', `${org}/${ws.slug}/checkout`)).toMatchObject({ title: 'Checkout', relations: { workspace: `${PREFIX}workspace:${org}/${ws.slug}` } });
-    expect(one('kind', `${org}/kind/PLAN`)).toMatchObject({ fields: { prefix: 'PLAN', base: 'roadmap-item' }, relations: { workspace: `${PREFIX}workspace:${org}/${ws.slug}` } });
+    // A kind is keyed by its id, which a rename of its file or its space leaves alone (VAN-3144).
+    const plan = all.find((e) => e.blueprint === `${PREFIX}kind` && e.title === 'Shop plan')!;
+    expect(plan.key).toMatch(new RegExp(`^${org}/kind/[\\w-]+$`));
+    expect(plan).toMatchObject({ fields: { address: `${ws.slug}/shop-plan`, base: 'roadmap-item' }, relations: { workspace: `${PREFIX}workspace:${org}/${ws.slug}` } });
     // Its workflow goes with it (VAN-3021): the stages and moves the gate enforces.
-    expect(one('kind', `${org}/kind/PLAN`)!.fields['stages']).toContain('planned (not-started)');
-    expect(String(one('kind', `${org}/kind/PLAN`)!.fields['lifecycle'])).toContain('Planned to Building (work starts): proof');
+    expect(plan.fields['stages']).toContain('planned (not-started)');
+    expect(String(plan.fields['lifecycle'])).toContain('Planned to Building (work starts): proof');
     // An item carries its state and labels, never its body, and links the boxes it changes.
-    expect(one('item', `${org}/PLAN-1`)).toMatchObject({ title: 'PLAN-1 Cache the prices', fields: { state: 'planned', scope: 'payments', owner: 'ada@example.com', labels: ['horizon=now'] }, relations: { kind: `${PREFIX}kind:${org}/kind/PLAN`, boxes: [`${PREFIX}document:${org}/${ws.slug}/checkout`] } });
+    expect(one('item', `${org}/PLAN-1`)).toMatchObject({ title: 'PLAN-1 Cache the prices', fields: { state: 'planned', scope: 'payments', owner: 'ada@example.com', labels: ['horizon=now'] }, relations: { kind: `${PREFIX}kind:${plan.key}`, boxes: [`${PREFIX}document:${org}/${ws.slug}/checkout`] } });
     expect(typeof one('item', `${org}/PLAN-1`)!.fields['since_at']).toBe('string');
     expect(one('delegation', `${org}/delegation/1`)).toMatchObject({ fields: { scope: 'payments', agent: 'vantage', granted_by: 'ada@example.com', policy: ['file'], state: 'in force' } });
     // Each person's load goes on a person of its own, related to the estate's people by email (VAN-3088).
@@ -154,7 +157,7 @@ describe('steward items as approvals', () => {
     await put(t.ctx, bot, { kind: 'PROP', title: 'Move the cache work', body: PROPOSAL }, 'p1');
     await pushCatalog(t.ctx, ada.principal.orgId);
     const record = entities().find((e) => e.blueprint === 'it_approval');
-    expect(record).toMatchObject({ key: `vantage/${org}/proposal/PROP-1`, fields: { source: 'vantage', kind: 'vantage proposal', decision: 'pending' }, relations: { approvers: ['person:ada@example.com'] } });
+    expect(record).toMatchObject({ key: `vantage/${org}/proposal/PLAN-2`, fields: { source: 'vantage', kind: 'vantage proposal', decision: 'pending' }, relations: { approvers: ['person:ada@example.com'] } });
     // The estate's approvals kind gains only the values Vantage writes.
     expect((sent('/v1/ingest/blueprints')[1]!['blueprints'] as { id: string }[])[0]!.id).toBe('it_approval');
     const actions = sent('/v1/actions/vantage_approve');
@@ -165,10 +168,10 @@ describe('steward items as approvals', () => {
   test('deciding one calls the act it stands for, as that person: an agent is refused, the owner accepts, and the record leaves the next push', async () => {
     const { t, ada, bot, org, net, entities } = await seeded();
     await put(t.ctx, bot, { kind: 'PROP', title: 'Move the cache work', body: PROPOSAL }, 'p1');
-    const key = `vantage/${org}/proposal/PROP-1`;
+    const key = `vantage/${org}/proposal/PLAN-2`;
     const refused = await decideApproval(t.ctx, bot, key, { decision: 'approve' }).catch((e: unknown) => e as HttpError);
     expect((refused as HttpError).message).toContain("a person's act");
-    expect(await decideApproval(t.ctx, ada.principal, key, { decision: 'approve' })).toContain('PROP-1');
+    expect(await decideApproval(t.ctx, ada.principal, key, { decision: 'approve' })).toContain('PLAN-2');
     expect((await findItem(t.ctx, ada.principal, 'PLAN-1')).item.labels['horizon']).toBe('next');
     net.calls.length = 0;
     await pushCatalog(t.ctx, ada.principal.orgId);

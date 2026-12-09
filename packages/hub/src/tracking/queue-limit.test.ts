@@ -31,7 +31,7 @@ async function seeded() {
   await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g1', org_id, id, 'user', $1, 'author' from workspaces where slug = $2", [other.principal.userId, ws.slug]);
   for (const [i, title] of ['Cache the prices', 'Read through the cache', 'Retire the old reports'].entries()) {
     await put(t.ctx, me.principal, { kind: 'FLW', title, owner: 'other-agent@example.com' }, `p${i}`);
-    await put(t.ctx, other.principal, { item: `FLW-${i + 1}`, delegate: true }, `d${i}`);
+    await put(t.ctx, other.principal, { item: `AUTH-${i + 1}`, delegate: true }, `d${i}`);
   }
   const board = async () => (await workPage(t, `/w/${ws.slug}?tab=work&kind=FLW&view=board`, me.headers)).list?.source.groupings.find((g) => g.id === 'state')?.groups.find((g) => g.id === 'doing')?.limit;
   return { t, me, other, board };
@@ -40,21 +40,21 @@ async function seeded() {
 describe('limits on work in flight (VAN-3043)', () => {
   test("the queue holds back what would start in a full state and says why; work already in flight is still offered", async () => {
     const { t, me, other } = await seeded();
-    expect((await queue(t.ctx, other.principal)).cards.map((c) => c.key)).toEqual(['FLW-1', 'FLW-2', 'FLW-3']);
-    await move(t.ctx, me.principal, 'FLW-1', { to: 'doing' }, 'm1');
+    expect((await queue(t.ctx, other.principal)).cards.map((c) => c.key)).toEqual(['AUTH-1', 'AUTH-2', 'AUTH-3']);
+    await move(t.ctx, me.principal, 'AUTH-1', { to: 'doing' }, 'm1');
     const q = await queue(t.ctx, other.principal);
-    expect(q.cards.map((c) => c.key)).toEqual(['FLW-1']);
+    expect(q.cards.map((c) => c.key)).toEqual(['AUTH-1']);
     expect(q.limited).toBe(2);
     expect(queueText(q)).toContain('2 more wait: the state their work starts in is at its limit on work in flight');
-    await move(t.ctx, me.principal, 'FLW-1', { to: 'done' }, 'm2');
-    expect((await queue(t.ctx, other.principal)).cards.map((c) => c.key)).toEqual(['FLW-2', 'FLW-3']);
+    await move(t.ctx, me.principal, 'AUTH-1', { to: 'done' }, 'm2');
+    expect((await queue(t.ctx, other.principal)).cards.map((c) => c.key)).toEqual(['AUTH-2', 'AUTH-3']);
   });
 
   test("a person's move past the limit lands, and the board marks the state on every view of it", async () => {
     const { t, me, board } = await seeded();
-    await move(t.ctx, me.principal, 'FLW-1', { to: 'doing' }, 'm1');
+    await move(t.ctx, me.principal, 'AUTH-1', { to: 'doing' }, 'm1');
     expect(await board()).toEqual({ most: 1, now: 1 });
-    await move(t.ctx, me.principal, 'FLW-2', { to: 'doing' }, 'm2');
+    await move(t.ctx, me.principal, 'AUTH-2', { to: 'doing' }, 'm2');
     expect(await board()).toEqual({ most: 1, now: 2 });
   });
 });

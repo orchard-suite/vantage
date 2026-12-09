@@ -12,7 +12,7 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
-import type { KindRow } from '../tracking/kinds.ts';
+import { kindAmong, kindSlug, type KindRow } from '../tracking/kinds.ts';
 import type { FindQuery } from '../tracking/where.ts';
 import type { RoadmapLook } from '@vantage/model';
 import { find, type Row } from '../tracking/read.ts';
@@ -92,7 +92,7 @@ function namesScope(query: string | undefined): boolean {
 async function eventsOf(ctx: AppContext, kind: KindRow): Promise<string | undefined> {
   const doc = await ctx.dbRead.query<{ ws: string; slug: string }>('select w.slug as ws, d.slug from documents d join workspaces w on w.id = d.workspace_id where d.id = $1', [kind.document_id]);
   const d = doc[0];
-  return d ? `/w/${encodeURIComponent(d.ws)}/${encodeURIComponent(d.slug)}/api/events?kinds=${encodeURIComponent(kind.prefix)}` : undefined;
+  return d ? `/w/${encodeURIComponent(d.ws)}/${encodeURIComponent(d.slug)}/api/events?kinds=${encodeURIComponent(kind.address)}` : undefined;
 }
 
 export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonly KindRow[], q: Readonly<Record<string, string>>, ws: AccessibleWorkspace): Promise<WorkTabModel> {
@@ -101,9 +101,9 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const { dept, steer } = await scopesOf(ctx, p.orgId, ws.slug);
   const empty: WorkTabModel = { kinds, place: placeOf(ws.slug, undefined), sharedWords: '', all_items: 0, matched: 0, factCounts: {}, counts: {}, author: ws.role === 'author', filters, saved };
   if (!kinds.length && !dept && !steer) return empty;
-  const current = q['kind'] ? (kinds.find((k) => k.prefix === q['kind']) ?? kinds[0]) : undefined;
+  const current = q['kind'] ? ((await kindAmong(ctx.dbRead, p.orgId, kinds, q['kind'], ws.slug)) ?? kinds[0]) : undefined;
   const def = current?.definition;
-  const place = placeOf(ws.slug, current?.prefix);
+  const place = placeOf(ws.slug, current?.address);
   const author = ws.role === 'author';
   // The Lineup look: every open item under the steering scope in the order it steers them, its drag writing the lineup.
   // A query that names a scope keeps its own; with no steering at or above the space, the look says so and reads nothing.
@@ -134,7 +134,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const facts = def ? factsOf(def) : [];
   const named = q['fact'] ? factNamed(q['fact']) : undefined;
   const fact = named && facts.includes(named) ? named : undefined;
-  const within: FindQuery = current ? { kinds: [current.prefix], ...(state ? { state } : {}), ...(due ? { due } : {}), ...(fact ? { fact } : {}) } : {};
+  const within: FindQuery = current ? { kinds: [current.address], ...(state ? { state } : {}), ...(due ? { due } : {}), ...(fact ? { fact } : {}) } : {};
   const sort = sortOf(display.order);
   let error: string | undefined;
   const read = async (extra: FindQuery, limit: number): Promise<{ rows: readonly Row[]; total: number }> => {
@@ -147,10 +147,10 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     });
   };
 
-  const counts = current ? ((await find(ctx, p, { kinds: [current.prefix], countBy: 'state' })).counts ?? {}) : {};
+  const counts = current ? ((await find(ctx, p, { kinds: [current.address], countBy: 'state' })).counts ?? {}) : {};
   const allItems = current ? Object.values(counts).reduce((s, x) => s + x, 0) : (await runQuery(ctx, p, base, { limit: 1 }).catch(() => ({ total: 0 }))).total;
-  const factCounts = current ? Object.fromEntries(await Promise.all(facts.map(async (f) => [f, (await find(ctx, p, { kinds: [current.prefix], fact: f, limit: 1 })).total] as const))) : {};
-  const dueCounts = current ? { overdue: (await find(ctx, p, { kinds: [current.prefix], due: 'overdue', limit: 1 })).total, soon: (await find(ctx, p, { kinds: [current.prefix], due: 'soon', limit: 1 })).total } : undefined;
+  const factCounts = current ? Object.fromEntries(await Promise.all(facts.map(async (f) => [f, (await find(ctx, p, { kinds: [current.address], fact: f, limit: 1 })).total] as const))) : {};
+  const dueCounts = current ? { overdue: (await find(ctx, p, { kinds: [current.address], due: 'overdue', limit: 1 })).total, soon: (await find(ctx, p, { kinds: [current.address], due: 'soon', limit: 1 })).total } : undefined;
   const matched = (await read({}, 1)).total;
 
   // The rows the display draws.
@@ -198,20 +198,20 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   });
 
   const keep = { query: filters.query, due, fact };
-  const who = await whoOf(ctx, p, current ? [current.prefix] : kinds.map((k) => k.prefix));
+  const who = await whoOf(ctx, p, current ? [current.address] : kinds.map((k) => k.address));
   const groupings = itemGroupings(def, items, {
     ...(byState ? { stateCounts } : {}),
     ...(current ? { stateTotals: counts } : {}),
-    ...(current ? { stateMore: (s: string) => viewHref(ws, current.prefix, 'list', { ...keep, state: s }) } : {}),
+    ...(current ? { stateMore: (s: string) => viewHref(ws, current.address, 'list', { ...keep, state: s }) } : {}),
     ...(byState && display.view === 'board' ? { weekNote: 'Finished this week' } : {}),
   });
   const events = current ? await eventsOf(ctx, current) : undefined;
   const mountQuery = current ? { ...(state ? { state } : {}), ...(due ? { due } : {}), ...(fact ? { fact } : {}), ...(filters.query && !error ? { query: filters.query } : {}) } : { query: error ? base : allOf(base, filters.query) };
-  const mounted = { prefix: current?.prefix ?? '', name: current ? current.name : `${ws.name} work` };
+  const mounted = { address: current?.address ?? '', name: current ? current.name : `${ws.name} work` };
   const mount = options.views.includes('timeline') ? { timeline: roadmapMountOf(mounted, 'timeline', mountQuery, events, author) } : {};
   const ranked = Boolean(current) && display.order === 'rank' && !/\bsort:/.test(filters.query ?? '');
   const drawn: ListSource = {
-    label: current ? `Views of ${current.prefix}` : 'Views of the work',
+    label: current ? `Views of ${current.address}` : 'Views of the work',
     rows: items.map((r) => itemRowOf(def, r, kinds)),
     total: matched,
     props,
@@ -219,14 +219,14 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     options,
     author,
     pick: author && Boolean(current),
-    ...(author && current ? { add: { kind: current.prefix, start: current.definition.states[0]?.id ?? '' } } : {}),
+    ...(author && current ? { add: { kind: current.address, start: current.definition.states[0]?.id ?? '' } } : {}),
     ranked,
     mount,
-    empty: { html: allItems ? (filters.query || state || due || fact ? 'No item you may see matches the filter.' : display.view === 'backlog' ? 'Nothing waits to start.' : 'No item here yet.') : current ? `<b>${escapeHtml(current.prefix)} has no items yet.</b> Agents make one with <code>vantage_write</code> to <code>${escapeHtml(current.prefix)}</code>.` : 'No work here yet.' },
+    empty: { html: allItems ? (filters.query || state || due || fact ? 'No item you may see matches the filter.' : display.view === 'backlog' ? 'Nothing waits to start.' : 'No item here yet.') : current ? `<b>${escapeHtml(current.address)} has no items yet.</b> Agents make one with <code>vantage_write</code> to <code>${escapeHtml(current.address)}</code>.` : 'No work here yet.' },
     ...(byState ? {} : { more: `${Math.max(0, matched - items.length)} more; narrow it with the filter.` }),
   };
   const source = current && display.view === 'board' ? foldColumns(drawn, current, boardViews?.active, counts) : drawn;
-  const lineupMount = lineup ? roadmapMountOf({ prefix: '', name: 'Lineup' }, 'lanes', { query: error ? base : allOf(base, filters.query) }, undefined, author) : undefined;
+  const lineupMount = lineup ? roadmapMountOf({ address: '', name: 'Lineup' }, 'lanes', { query: error ? base : allOf(base, filters.query) }, undefined, author) : undefined;
   return {
     kinds,
     ...(current ? { current } : { all: { query: base, ...(dept ? { dept } : {}), ...(steer ? { steer } : {}), ...(lineupLook ? { lineup: true as const } : {}) } }),
@@ -235,7 +235,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     ...(boardViews ? { boardViews } : {}),
     place,
     sharedWords,
-    ...(author ? { sharedApi: `/api/v1/workspaces/${encodeURIComponent(ws.slug)}/displays/${encodeURIComponent(current?.prefix ?? 'all')}` } : {}),
+    ...(author ? { sharedApi: `/api/v1/workspaces/${encodeURIComponent(ws.slug)}/displays/${encodeURIComponent(current ? kindSlug(current) : 'all')}` } : {}),
     ...(remember ? { remember } : {}),
     ...(lineupMount ? { lineupMount } : {}),
     all_items: allItems,

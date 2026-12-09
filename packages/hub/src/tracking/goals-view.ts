@@ -38,8 +38,8 @@ export interface GoalRow {
 export interface GoalsView {
   readonly workspace: string;
   readonly year: number;
-  /** The goal kinds of the workspace, by prefix. */
-  readonly kinds: readonly { readonly prefix: string; readonly name: string }[];
+  /** The goal kinds of the workspace, by address. */
+  readonly kinds: readonly { readonly address: string; readonly name: string }[];
   readonly goals: readonly GoalRow[];
   readonly total: number;
   /** On a personal workspace: its owner's goals for the year, in every workspace (VAN-3108). */
@@ -74,7 +74,7 @@ export async function goalsView(ctx: AppContext, p: Principal, slug: string, yea
   const person = ws.owner ? await personGoals(ctx, p, ws.owner, year, ws.managed) : undefined;
   const kinds = (await kindsIn(ctx.db, p.orgId, [ws.id])).filter((k) => isGoal(k.definition));
   if (!kinds.length) return { workspace: ws.slug, year, kinds: [], goals: [], total: 0, years: otherYears([], year), ...(person ? { person } : {}) };
-  const page = await find(ctx, p, { kinds: kinds.map((k) => k.prefix), workspaces: [ws.id], year, limit: VIEW_MAX });
+  const page = await find(ctx, p, { kinds: kinds.map((k) => k.address), workspaces: [ws.id], year, limit: VIEW_MAX });
   const flat = await Promise.all(
     page.rows.map(async (r) => {
       const f = await findItem(ctx, p, r.key);
@@ -94,7 +94,7 @@ export async function goalsView(ctx: AppContext, p: Principal, slug: string, yea
     );
   const goals = await build(undefined);
   const years = otherYears(await goalYears(ctx, ws.id, kinds.map((k) => k.id)), year);
-  return { workspace: ws.slug, year, kinds: kinds.map((k) => ({ prefix: k.prefix, name: k.name })), goals, total: page.total, years, ...(person ? { person } : {}) };
+  return { workspace: ws.slug, year, kinds: kinds.map((k) => ({ address: k.address, name: k.name })), goals, total: page.total, years, ...(person ? { person } : {}) };
 }
 
 /**

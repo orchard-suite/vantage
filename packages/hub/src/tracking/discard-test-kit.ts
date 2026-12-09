@@ -17,6 +17,6 @@ export async function world() {
   await put(t.ctx, a, { kind: 'PER', title: 'Speak once', owner: 'me', labels: { year: 2027, weight: 60 } }, 'p2');
   await put(t.ctx, a, { kind: 'PER', title: 'Learn Go', owner: 'me', labels: { year: 2027, weight: 40 } }, 'p3');
   await put(t.ctx, a, { kind: 'PER', title: 'Speak once', owner: 'me', labels: { year: 2027, weight: 60 } }, 'p4');
-  for (const key of ['PER-3', 'PER-4']) await move(t.ctx, a, key, { to: 'dropped', note: 'A copy the import made.' }, `drop-${key}`);
+  for (const key of ['ADA-3', 'ADA-4']) await move(t.ctx, a, key, { to: 'dropped', note: 'A copy the import made.' }, `drop-${key}`);
   return { t, ada, a, mine };
 }

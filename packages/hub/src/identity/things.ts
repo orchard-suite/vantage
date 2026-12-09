@@ -106,7 +106,7 @@ export async function addressesOf(db: Db, orgId: string, things: readonly Thing[
   const items = [...byId.values()].filter((t) => t.kind === 'item').map((t) => t.home_id);
   const prefixes = new Map<string, string>();
   if (records.length) for (const r of await db.query<{ id: string; prefix: string }>('select id, prefix from decision_registries where id = any($1::text[])', [records])) prefixes.set(r.id, r.prefix);
-  if (items.length) for (const r of await db.query<{ id: string; prefix: string }>('select id, prefix from item_kinds where id = any($1::text[])', [items])) prefixes.set(r.id, r.prefix);
+  if (items.length) for (const r of await db.query<{ id: string; prefix: string }>('select series_id as id, code as prefix from key_codes where series_id = any($1::text[]) and retired_at is null', [items])) prefixes.set(r.id, r.prefix);
   const memo = new Map<string, string | undefined>();
   const at = (id: string): string | undefined => {
     if (memo.has(id)) return memo.get(id);

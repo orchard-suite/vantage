@@ -134,7 +134,7 @@
   Parts section with a bar of done of total, and a Links section. Its plan,
   `/w/<workspace>/work/SW-12/plan`, is the roadmap's timeline over
   `under: SW-12`; `look=path` opens its path.
-- A new item is a `vantage_write` to the kind's prefix:
+- A new item is a `vantage_write` to the kind's list (`shop/work/shop-work`):
 
   ```markdown
   ---

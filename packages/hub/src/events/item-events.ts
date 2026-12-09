@@ -69,7 +69,7 @@ function runFields(d: EventData): Record<string, unknown> {
 }
 
 /** The broker's copy of one item event. */
-export function itemOutboxEvent(input: ItemEventInput, event: ItemEvent, after: ItemState, named: readonly Named[]): OutboxEvent {
+export function itemOutboxEvent(input: ItemEventInput, event: ItemEvent, after: ItemState, named: readonly Named[], kind: string): OutboxEvent {
   const agents = [...new Set([after.claim?.agentId, after.delegate?.agentId, input.actor.agentId].filter((x): x is string => !!x))];
   return {
     id: event.id,
@@ -79,7 +79,7 @@ export function itemOutboxEvent(input: ItemEventInput, event: ItemEvent, after: 
     suite: itemSuite(input, after),
     data: {
       item: after.key,
-      kind: after.key.slice(0, after.key.lastIndexOf('-')),
+      kind,
       scope: after.scope,
       state: after.state,
       class: after.class,

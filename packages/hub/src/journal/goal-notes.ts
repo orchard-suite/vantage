@@ -9,7 +9,8 @@
  * goal from the same day is answered unchanged (`dayNames`).
  */
 import { createHash } from 'node:crypto';
-import { keysIn, keyPrefix } from '@vantage/model';
+import { keysIn } from '@vantage/model';
+import { itemsByKey } from '../tracking/keys.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { NOTE_MAX } from '../tracking/state.ts';
@@ -45,11 +46,15 @@ export async function dayNames(ctx: AppContext, orgId: string, link: string, key
 export async function noteGoals(ctx: AppContext, p: Principal, ws: { readonly id: string; readonly org_id: string }, day: string, text: string): Promise<string[]> {
   const keys = keysIn(text);
   if (!keys.length) return [];
-  const goals = await ctx.db.query<{ key: string }>(
-    `select i.key from items i join item_kinds k on k.id = i.kind_id
-      where i.org_id = $1 and k.prefix = any($2::text[]) and i.key = any($3::text[]) and coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'goal'`,
-    [ws.org_id, [...new Set(keys.map(keyPrefix))], keys],
-  );
+  // A day names a goal by any key it ever held (VAN-3144).
+  const named = await itemsByKey(ctx.db, ws.org_id, keys);
+  const goals = named.size
+    ? await ctx.db.query<{ key: string }>(
+        `select i.key from items i join item_kinds k on k.id = i.kind_id
+          where i.org_id = $1 and i.id = any($2::text[]) and coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'goal'`,
+        [ws.org_id, [...new Set(named.values())]],
+      )
+    : [];
   if (!goals.length) return [];
   const slug = (await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [ws.id]))[0]?.slug ?? ws.id;
   const from = dayLink(ctx, slug, day);

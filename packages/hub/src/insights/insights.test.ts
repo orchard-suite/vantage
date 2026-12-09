@@ -45,8 +45,8 @@ describe('insights', () => {
   test("a finding is raised to the scope's steward with its evidence, and its owner hears of it", async () => {
     const { t, a } = await seeded();
     const r = await runDetectors(t.ctx, a.orgId, 'event', [fixed(() => [finding({ last: '2026-11-01' })])]);
-    expect(r.raised).toEqual(['INS-1']);
-    const f = await findItem(t.ctx, a, 'INS-1');
+    expect(r.raised).toEqual(['ADA-1']);
+    const f = await findItem(t.ctx, a, 'ADA-1');
     expect(f.item.owner).toEqual({ kind: 'user', id: a.userId });
     expect(f.item.scope).toBe('payments');
     expect(f.item.labels).toMatchObject({ detector: 'test-detector', subject: 'SW-1', severity: 'medium' });
@@ -64,28 +64,28 @@ describe('insights', () => {
     let facts: Record<string, string | number> = { last: '2026-11-01' };
     const d = fixed(() => [finding(facts)]);
     await runDetectors(t.ctx, a.orgId, 'event', [d]);
-    expect(String(await move(t.ctx, a, 'INS-1', { to: 'dismissed' }, 'x1').catch((e: Error) => e.message))).toContain('needs a note');
-    expect((await move(t.ctx, a, 'INS-1', { to: 'dismissed', note: 'SW-1 waits on a vendor; we know.' }, 'x2')).line).toContain('INS-1 moved open → dismissed');
+    expect(String(await move(t.ctx, a, 'ADA-1', { to: 'dismissed' }, 'x1').catch((e: Error) => e.message))).toContain('needs a note');
+    expect((await move(t.ctx, a, 'ADA-1', { to: 'dismissed', note: 'SW-1 waits on a vendor; we know.' }, 'x2')).line).toContain('ADA-1 moved open → dismissed');
     expect((await runDetectors(t.ctx, a.orgId, 'net', [d])).raised).toEqual([]);
     facts = { last: '2026-11-05' };
-    expect((await runDetectors(t.ctx, a.orgId, 'net', [d])).raised).toEqual(['INS-2']);
+    expect((await runDetectors(t.ctx, a.orgId, 'net', [d])).raised).toEqual(['ADA-2']);
   });
 
   test('it ends in an act: an item that links came-from it, or what it links became, moves it to acted with both ends linked', async () => {
     const { t, a } = await seeded();
     await runDetectors(t.ctx, a.orgId, 'event', [fixed(() => [finding({ n: 1 }), { ...finding({ n: 2 }), subject: 'SW-2' }])]);
     await put(t.ctx, a, { kind: 'RSK', title: 'The vendor is late', labels: { likelihood: 3, impact: 3 } }, 'r1');
-    expect((await link(t.ctx, a, 'RSK-1', { rel: 'came-from', target: 'INS-1' }, 'l1')).line).toBe('RSK-1 came-from INS-1; INS-1 acted on');
-    const one = await findItem(t.ctx, a, 'INS-1');
+    expect((await link(t.ctx, a, 'ADA-3', { rel: 'came-from', target: 'ADA-1' }, 'l1')).line).toBe('ADA-3 came-from ADA-1; ADA-1 acted on');
+    const one = await findItem(t.ctx, a, 'ADA-1');
     expect(one.item.state).toBe('acted');
-    expect(one.item.links).toEqual([{ rel: 'became', target: (await findItem(t.ctx, a, 'RSK-1')).item.id }]);
+    expect(one.item.links).toEqual([{ rel: 'became', target: (await findItem(t.ctx, a, 'ADA-3')).item.id }]);
     await put(t.ctx, a, { kind: 'SW', title: 'Chase the vendor' }, 's1');
-    await link(t.ctx, a, 'INS-2', { rel: 'became', target: 'SW-1' }, 'l2');
-    expect((await findItem(t.ctx, a, 'INS-2')).item.state).toBe('acted');
-    expect((await findItem(t.ctx, a, 'SW-1')).item.links).toEqual([{ rel: 'came-from', target: (await findItem(t.ctx, a, 'INS-2')).item.id }]);
+    await link(t.ctx, a, 'ADA-2', { rel: 'became', target: 'ADA-4' }, 'l2');
+    expect((await findItem(t.ctx, a, 'ADA-2')).item.state).toBe('acted');
+    expect((await findItem(t.ctx, a, 'ADA-4')).item.links).toEqual([{ rel: 'came-from', target: (await findItem(t.ctx, a, 'ADA-2')).item.id }]);
     // Nobody moves one to acted by hand.
     await runDetectors(t.ctx, a.orgId, 'event', [fixed(() => [{ ...finding({ n: 3 }), subject: 'SW-3' }])]);
-    expect(String(await move(t.ctx, a, 'INS-3', { to: 'acted' }, 'm1').catch((e: Error) => e.message))).toContain('is for proof');
+    expect(String(await move(t.ctx, a, 'ADA-5', { to: 'acted' }, 'm1').catch((e: Error) => e.message))).toContain('is for proof');
   });
 
   test("the program read lists a scope's open insights, the most severe first; an agent files one under a delegation", async () => {
@@ -94,11 +94,11 @@ describe('insights', () => {
     const row = await createAgent(t.ctx.db, { orgId: a.orgId, userId: a.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
     const bot: Principal = { ...ada.principal, agent: { id: row.id, label: 'vantage on laptop-1' }, surface: 'mcp' };
     await grantStanding(t.ctx, a, { agent: row.id, scope: 'payments', policy: ['file'], ends: nextYear });
-    expect((await put(t.ctx, bot, { kind: 'INS', title: 'Three runs failed on SW-9', labels: { severity: 'medium', subject: 'SW-9' }, body: 'Evidence: `SW-9#history`.' }, 'f1')).line).toContain('created INS-3');
-    expect((await findItem(t.ctx, a, 'INS-3')).item.owner).toEqual({ kind: 'user', id: a.userId });
+    expect((await put(t.ctx, bot, { kind: 'INS', title: 'Three runs failed on SW-9', labels: { severity: 'medium', subject: 'SW-9' }, body: 'Evidence: `SW-9#history`.' }, 'f1')).line).toContain('created ADA-3');
+    expect((await findItem(t.ctx, a, 'ADA-3')).item.owner).toEqual({ kind: 'user', id: a.userId });
     const open = await openInsights(t.ctx, a, 'payments');
     expect(open.total).toBe(3);
-    expect(open.rows.map((r) => [r.key, r.severity, r.detector])).toEqual([['INS-2', 'high', 'test-detector'], ['INS-3', 'medium', 'filed by hand'], ['INS-1', 'low', 'test-detector']]);
+    expect(open.rows.map((r) => [r.key, r.severity, r.detector])).toEqual([['ADA-2', 'high', 'test-detector'], ['ADA-3', 'medium', 'filed by hand'], ['ADA-1', 'low', 'test-detector']]);
   });
 
   test('the feed queues a run once for a burst, never a write; the nightly net raises what only time shows', async () => {
@@ -111,40 +111,40 @@ describe('insights', () => {
     expect(await queued()).toBe(0);
     await settleModels(t.ctx);
     expect(await queued()).toBe(1);
-    await move(t.ctx, a, 'SW-1', { to: 'doing' }, 'g1');
-    await t.ctx.db.query("update items set updated_at = now() - interval '20 days' where key = 'SW-1'");
+    await move(t.ctx, a, 'ADA-1', { to: 'doing' }, 'g1');
+    await t.ctx.db.query("update items set updated_at = now() - interval '20 days' where key = 'ADA-1'");
     const r = await runDetectors(t.ctx, a.orgId, 'net', [quietItem]);
-    expect(r.raised).toEqual(['INS-1']);
-    expect((await findItem(t.ctx, a, 'INS-1')).item.title).toBe('SW-1 has not changed in 20 days');
+    expect(r.raised).toEqual(['ADA-3']);
+    expect((await findItem(t.ctx, a, 'ADA-3')).item.title).toBe('ADA-1 has not changed in 20 days');
     expect((await runDetectors(t.ctx, a.orgId, 'net', [quietItem])).raised).toEqual([]);
   });
 
   test("a full run dismisses what a retired detector left open, with why it was retired (VAN-3088)", async () => {
     const { t, a } = await seeded();
     const load: Detector = { id: 'owner-load', about: 'an owner holds far more open work than their measured throughput', detect: () => [{ ...finding({ open: 15 }), subject: `user:${a.userId}`, title: 'ada@example.com holds 16 open items' }] };
-    expect((await runDetectors(t.ctx, a.orgId, 'event', [load])).raised).toEqual(['INS-1']);
+    expect((await runDetectors(t.ctx, a.orgId, 'event', [load])).raised).toEqual(['ADA-1']);
     // A run of some detectors leaves it; the full run ends it.
     await runDetectors(t.ctx, a.orgId, 'event', [quietItem]);
-    expect((await findItem(t.ctx, a, 'INS-1')).item.state).toBe('open');
+    expect((await findItem(t.ctx, a, 'ADA-1')).item.state).toBe('open');
     await runDetectors(t.ctx, a.orgId, 'net');
-    const ended = (await findItem(t.ctx, a, 'INS-1')).item;
+    const ended = (await findItem(t.ctx, a, 'ADA-1')).item;
     expect(ended.state).toBe('dismissed');
-    const note = (await t.ctx.db.query<{ note: string }>("select e.data ->> 'note' as note from item_events e join items i on i.id = e.item_id where i.key = 'INS-1' and e.type = 'moved'"))[0]!.note;
+    const note = (await t.ctx.db.query<{ note: string }>("select e.data ->> 'note' as note from item_events e join items i on i.id = e.item_id where i.key = 'ADA-1' and e.type = 'moved'"))[0]!.note;
     expect(note).toContain('VAN-3088');
     expect((await openInsights(t.ctx, a, 'payments')).total).toBe(0);
   });
   test("a detector's first run folds into one group on my desk, and never crowds out a question that waits on me or the work I own", async () => {
     const { t, bob, a } = await seeded();
     await put(t.ctx, bob.principal, { kind: 'SW', title: 'Bob asks ada', owner: 'ada@example.com' }, 'p1');
-    await hold(t.ctx, bob.principal, 'SW-1', 'me', 'h1');
-    await move(t.ctx, bob.principal, 'SW-1', { to: 'doing' }, 'm1');
-    await ask(t.ctx, bob.principal, 'SW-1', 'Which cache?', 'q1');
+    await hold(t.ctx, bob.principal, 'ADA-1', 'me', 'h1');
+    await move(t.ctx, bob.principal, 'ADA-1', { to: 'doing' }, 'm1');
+    await ask(t.ctx, bob.principal, 'ADA-1', 'Which cache?', 'q1');
     // More cards than the wait scan reads, all changed after the question.
-    const many = Array.from({ length: 230 }, (_, i) => ({ ...finding({ n: i }), subject: `SW-${i + 2}`, title: `SW-${i + 2} looks stuck` }));
+    const many = Array.from({ length: 230 }, (_, i) => ({ ...finding({ n: i }), subject: `ADA-${i + 2}`, title: `ADA-${i + 2} looks stuck` }));
     expect((await runDetectors(t.ctx, a.orgId, 'event', [fixed(() => many)])).raised).toHaveLength(230);
     const m = await mine(t.ctx, a);
-    expect(m.waiting.rows.map((r) => r.key)).toEqual(['SW-1']);
-    expect(m.owned.rows.map((r) => r.key)).toEqual(['SW-1']);
-    expect(m.waiting.insights.map((g) => [g.detector, g.total, g.first.key])).toEqual([['test-detector', 230, 'INS-1']]);
+    expect(m.waiting.rows.map((r) => r.key)).toEqual(['ADA-1']);
+    expect(m.owned.rows.map((r) => r.key)).toEqual(['ADA-1']);
+    expect(m.waiting.insights.map((g) => [g.detector, g.total, g.first.key])).toEqual([['test-detector', 230, 'ADA-2']]);
   });
 });

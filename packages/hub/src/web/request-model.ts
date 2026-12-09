@@ -7,7 +7,7 @@
  */
 export interface RequestModel {
   /** The kind a request is filed as. */
-  readonly asks: { readonly prefix: string; readonly name: string };
+  readonly asks: { readonly address: string; readonly name: string };
   /** The space the request lands in. */
   readonly workspace: string;
   /** The scope that picks it up, by name, when the space serves one. */

@@ -3,7 +3,7 @@ import type { RoadmapData } from '@vantage/layout';
 import { testApp } from '../testing.ts';
 import { channelName } from '../db/db.ts';
 import { createWorker } from '../worker/loop.ts';
-import { kindByPrefix } from './kinds.ts';
+import { kindNamed } from './kinds.ts';
 import { KIND_CHANNEL_PREFIX } from './store.ts';
 import { link, move, put } from './write.ts';
 import { tellFeed } from './feed-teller.ts';
@@ -32,7 +32,7 @@ describe('a roadmap view reads its items for the reader (VAN-3036)', () => {
     const listed = bundle.body['views'] as { id: string; digest: string }[];
     expect(listed.map((v) => v.id)).toEqual(['roadmap']);
     const entry = await t.json(`/w/${ws.slug}/platform-roadmap/api/bundle/view?view=roadmap&d=${listed[0]!.digest}`, { headers: me.headers });
-    expect([entry.body['kind'], entry.body['roadmap']]).toEqual(['roadmap', { of: 'PLAN', look: 'timeline' }]);
+    expect([entry.body['kind'], entry.body['roadmap']]).toEqual(['roadmap', { of: '.', look: 'timeline' }]);
     await t.ctx.db.close();
   });
 
@@ -41,23 +41,23 @@ describe('a roadmap view reads its items for the reader (VAN-3036)', () => {
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', labels: { horizon: 'now', start: '2026-03-01', end: '2026-03-20' } }, 'r1');
     await put(t.ctx, p, { kind: 'PLAN', title: 'Checkout reads the cache', labels: { horizon: 'next' } }, 'r2');
     await put(t.ctx, p, { kind: 'PLAN', title: 'Old search, done before the hub', labels: { horizon: 'now' } }, 'r3');
-    await put(t.ctx, p, { kind: 'SW', title: 'Cache the price list', parent: 'PLAN-1' }, 'w1');
-    await move(t.ctx, p, 'SW-1', { to: 'doing' }, 'm1');
-    await link(t.ctx, p, 'PLAN-2', { rel: 'waits-on', target: 'PLAN-1' }, 'l1');
-    await move(t.ctx, p, 'PLAN-3', { to: 'reported', note: 'shipped in March', on: '2026-03-02' }, 'm2');
+    await put(t.ctx, p, { kind: 'SW', title: 'Cache the price list', parent: 'AUTH-1' }, 'w1');
+    await move(t.ctx, p, 'AUTH-4', { to: 'doing' }, 'm1');
+    await link(t.ctx, p, 'AUTH-2', { rel: 'waits-on', target: 'AUTH-1' }, 'l1');
+    await move(t.ctx, p, 'AUTH-3', { to: 'reported', note: 'shipped in March', on: '2026-03-02' }, 'm2');
     const r = await t.json('/api/v1/kinds/PLAN/roadmap', { headers: me.headers });
     expect(r.status).toBe(200);
     const data = r.body as unknown as RoadmapData;
     expect(data.lanes.map((l) => l.id)).toEqual(['now', 'next', 'later']);
     // In a horizon, unplaced items read newest first.
-    expect(data.items.map((i) => [i.key, i.lane])).toEqual([['PLAN-3', 'now'], ['PLAN-1', 'now'], ['PLAN-2', 'next']]);
-    const cache = data.items.find((i) => i.key === 'PLAN-1')!;
+    expect(data.items.map((i) => [i.key, i.lane])).toEqual([['AUTH-3', 'now'], ['AUTH-1', 'now'], ['AUTH-2', 'next']]);
+    const cache = data.items.find((i) => i.key === 'AUTH-1')!;
     expect(cache).toMatchObject({ state: 'building', parts: { done: 0, total: 1 }, planned: { start: '2026-03-01', end: '2026-03-20' } });
-    expect(cache.partList?.map((x) => [x.key, x.url])).toEqual([['SW-1', `/w/${ws.slug}/work/SW-1`]]);
+    expect(cache.partList?.map((x) => [x.key, x.url])).toEqual([['AUTH-4', `/w/${ws.slug}/work/AUTH-4`]]);
     expect(cache.began).toBeDefined();
     expect(cache.proofAt).toBeDefined();
-    expect(data.items.find((i) => i.key === 'PLAN-2')!.waitsOn).toEqual(['PLAN-1']);
-    expect(data.items.find((i) => i.key === 'PLAN-3')).toMatchObject({ ended: '2026-03-02', endedBy: 'attested' });
+    expect(data.items.find((i) => i.key === 'AUTH-2')!.waitsOn).toEqual(['AUTH-1']);
+    expect(data.items.find((i) => i.key === 'AUTH-3')).toMatchObject({ ended: '2026-03-02', endedBy: 'attested' });
     await t.ctx.db.close();
   });
 
@@ -69,7 +69,7 @@ describe('a roadmap view reads its items for the reader (VAN-3036)', () => {
 
   test('the feed tells the kind channel that its items moved, once for many events, and nothing more', async () => {
     const { t, p } = await seeded();
-    const kind = (await kindByPrefix(t.ctx.db, p.orgId, 'PLAN'))!;
+    const kind = (await kindNamed(t.ctx.db, p.orgId, 'PLAN'))!;
     const heard: string[] = [];
     const stop = await t.ctx.db.listen(channelName(KIND_CHANNEL_PREFIX, kind.id), (x) => heard.push(x));
     await tellFeed(t.ctx.db);

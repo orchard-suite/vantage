@@ -117,8 +117,8 @@ describe('workspace icons', () => {
     expect(((await put.json()) as { id: string }).id).toBe('acme/mark');
     // A render's second pass leaves its first pass's files to a delayed drop-files job.
     const queued = await s.t.ctx.db.query<{ kind: string }>("select kind from jobs where state = 'queued' and kind not in ('drop-files', 'space-lists')");
-    // Each document in the space draws again: the diagram, and the task and work lists the hub gave the space.
-    expect(queued.map((j) => j.kind)).toEqual(['overlay', 'overlay', 'overlay']);
+    // Each document in the space draws again: the one diagram.
+    expect(queued.map((j) => j.kind)).toEqual(['overlay']);
     const saved = await s.t.json(`/api/v1/workspaces/${s.ws}/documents/${s.doc}`, { method: 'PUT', headers: s.headers, body: JSON.stringify({ yaml: yaml({ shot: true, icon: 'acme/mark' }), expectedVersion: await headVersionOf(s.t, s.ws, s.doc) }) });
     expect(saved.body['status']).toBe('saved');
     expect(await svgOf(s)).toContain('<symbol id="i-acme-mark"');

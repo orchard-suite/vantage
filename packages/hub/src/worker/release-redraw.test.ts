@@ -56,7 +56,7 @@ describe('a new release redraws in the background', () => {
     await until(async () => msgs(lines, 'release.redraw.end').length === 1);
     await worker.stop();
     expect((await ctx.db.query<{ renderer: string }>('select distinct renderer from render_states rs join versions v on v.hash = rs.version_hash join documents d on d.head_version_id = v.id')).map((r) => r.renderer)).toEqual([RENDERER]);
-    expect(msgs(lines, 'release.redraw.end')[0]).toMatchObject({ documents: 5, drawn: 5, failed: 0 });
+    expect(msgs(lines, 'release.redraw.end')[0]).toMatchObject({ documents: 3, drawn: 3, failed: 0 });
     expect(typeof msgs(lines, 'release.redraw.end')[0]!['ms']).toBe('number');
 
     const version = await save(docs[0]!, TWO_VIEWS.replace('title: Sample', 'title: One, renamed'));
@@ -78,7 +78,7 @@ describe('a new release redraws in the background', () => {
     expect(msgs(lines, 'release.redraw.start')).toHaveLength(1);
     expect(msgs(lines, 'release.redraw.end')).toHaveLength(1);
     const redraws = await ctx.db.query<{ doc: string; n: number }>("select payload->>'documentId' as doc, count(*)::int as n from all_jobs where kind = 'redraw' and state = 'done' group by 1");
-    expect(redraws.map((r) => r.n)).toEqual([1, 1, 1, 1, 1]);
+    expect(redraws.map((r) => r.n)).toEqual([1, 1, 1]);
   }, 30_000);
 
   test("a new drawing's workers take over the driver an older drawing left behind, and redraw every document", async () => {
@@ -88,7 +88,7 @@ describe('a new release redraws in the background', () => {
     expect(await startReleaseRedraw(ctx)).toBe(0);
     await createWorker(ctx).drain();
     expect(msgs(lines, 'release.redraw.taken')).toHaveLength(1);
-    expect(msgs(lines, 'release.redraw.end')[0]).toMatchObject({ documents: 5, drawn: 5, failed: 0 });
+    expect(msgs(lines, 'release.redraw.end')[0]).toMatchObject({ documents: 3, drawn: 3, failed: 0 });
   }, 30_000);
 
   test('a worker of an older drawing hands a newer driver back', async () => {

@@ -25,11 +25,11 @@ const VIEW: ViewOf<'flow'> = {
   kind: 'flow',
   head: HEAD,
   summary: { text: 'Work is shipped when deployed to production carries every commit.', nobody: true },
-  origin: { follows: 'expedited', prefix: 'SHOP' },
+  origin: { follows: 'expedited', address: 'shop/shop' },
   self: 'Here, nobody approves their own work unless a check allows it.',
   picture: '<svg class="fl-rail"><text>first</text></svg>',
   rules: [{ html: '<b>Shipped</b> when deployed to production.' }],
-  editor: { prefix: 'SHOP', version: 'v1', spec: templateSpec('expedited'), templates: { expedited: templateSpec('expedited'), gated: templateSpec('gated') }, environments: ['production', 'test'], intro: 'Change what moves an item into each step.' },
+  editor: { address: 'shop/shop', version: 'v1', spec: templateSpec('expedited'), templates: { expedited: templateSpec('expedited'), gated: templateSpec('gated') }, environments: ['production', 'test'], intro: 'Change what moves an item into each step.' },
 };
 
 const wait = (ms: number): Promise<void> => act(() => new Promise<void>((r) => setTimeout(r, ms)));
@@ -54,9 +54,9 @@ describe('how a kind flows', () => {
     await wait(300);
     expect(c.querySelector('#fl-picture text')?.textContent).toBe('second');
     expect(c.querySelector('.fl-problems')?.textContent).toBe('Shipped needs evidence.');
-    fireEvent.click([...c.querySelectorAll('button')].find((b) => b.textContent === "Save SHOP's flow")!);
+    fireEvent.click([...c.querySelectorAll('button')].find((b) => b.textContent === 'Save this flow')!);
     await settle();
-    const save = sent.find((s) => s.url === '/api/v1/kinds/SHOP/flow')!;
+    const save = sent.find((s) => s.url === '/api/v1/kinds/shop%3Ashop/flow')!;
     expect(save.body).toMatchObject({ expectedVersion: 'v1', stages: [{ id: 'shipped', text: 'Live' }] });
   });
 
@@ -79,16 +79,15 @@ describe('how a kind flows', () => {
 
 describe('a new kind of work', () => {
   test('asks who approves only for the gated template, and opens the new kind once made', async () => {
-    const sent = wire(() => ({ prefix: 'SHOP' }));
+    const sent = wire(() => ({ document: 'shop-roadmap' }));
     const c = drawIn(<NewKindView view={{ kind: 'new-kind', workspace: 'harbor' }} />).container;
     expect(c.querySelector('[name=approvers]')).toBeNull();
     fireEvent.click(c.querySelector('input[value=gated]')!);
     fireEvent.change(c.querySelector('[name=name]')!, { target: { value: 'Shop roadmap' } });
-    fireEvent.change(c.querySelector('[name=prefix]')!, { target: { value: 'shop' } });
     fireEvent.change(c.querySelector('[name=approvers]')!, { target: { value: 'ada@example.com, team:qa' } });
     fireEvent.submit(c.querySelector('form')!);
     await settle();
-    expect(sent[0]).toEqual({ url: '/api/v1/workspaces/harbor/kinds', method: 'POST', body: { name: 'Shop roadmap', prefix: 'SHOP', template: 'gated', approvers: ['ada@example.com', 'team:qa'] } });
-    expect(location.pathname).toBe('/w/harbor/flow/SHOP');
+    expect(sent[0]).toEqual({ url: '/api/v1/workspaces/harbor/kinds', method: 'POST', body: { name: 'Shop roadmap', template: 'gated', approvers: ['ada@example.com', 'team:qa'] } });
+    expect(location.pathname).toBe('/w/harbor/flow/shop-roadmap');
   });
 });

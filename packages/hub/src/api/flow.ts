@@ -13,7 +13,7 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal, who } from './common.ts';
 import { requireWorkspace, requireWorkspaceById } from '../authz.ts';
-import { kindByPrefix } from '../tracking/kinds.ts';
+import { kindNamed } from '../tracking/kinds.ts';
 import { documentById, headVersion } from '../documents/repo.ts';
 import { saveDocument } from '../documents/save.ts';
 import { badRequest, HttpError, notFound } from '../http.ts';
@@ -32,7 +32,7 @@ const StageBody = z.object({
 });
 const FlowBody = z.object({ stages: z.array(StageBody).min(1).max(12) });
 const SaveBody = FlowBody.extend({ expectedVersion: z.string().min(1) });
-const NewBody = z.object({ name: z.string().min(1).max(80), prefix: z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/, 'a letter, then upper-case letters and digits, two to twelve long'), template: z.enum(TEMPLATES), approvers: z.array(z.string().max(200)).max(50).default([]) });
+const NewBody = z.object({ name: z.string().min(1).max(80), template: z.enum(TEMPLATES), approvers: z.array(z.string().max(200)).max(50).default([]) });
 
 /** The message a save of a flow leaves in the document's history. */
 export const FLOW_MESSAGE = 'set how its work flows, in the flow editor';
@@ -42,26 +42,27 @@ export function flowRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
 
   const kindOf = async (c: Parameters<typeof principal>[0]) => {
     const p = principal(c);
-    const kind = await kindByPrefix(ctx.db, p.orgId, c.req.param('prefix') ?? '');
+    const kind = await kindNamed(ctx.db, p.orgId, c.req.param('kind') ?? '');
     if (!kind) throw notFound('kind');
     const ws = await requireWorkspaceById(ctx.db, p, kind.workspace_id, 'author');
     return { p, kind, ws };
   };
 
-  reg.add({ method: 'post', path: '/kinds/:prefix/flow/preview', summary: "Draw a kind's flow as the editor holds it, unsaved: the picture and what keeps it from being saved", tag: 'documents', params: ['prefix'], body: { stages: 'the stages past in delivery, in order' }, auth: 'author' });
-  app.post('/kinds/:prefix/flow/preview', async (c) => {
+  reg.add({ method: 'post', path: '/kinds/:kind/flow/preview', summary: "Draw a kind's flow as the editor holds it, unsaved: the picture and what keeps it from being saved", tag: 'documents', params: ['kind'], body: { stages: 'the stages past in delivery, in order' }, auth: 'author' });
+  app.post('/kinds/:kind/flow/preview', async (c) => {
     const { kind, ws } = await kindOf(c);
     const spec: FlowSpec = await body(c, FlowBody);
     const w = lifecycleOf(spec, kind.definition.states);
     return c.json({ svg: railSvg({ states: w.states, moves: w.moves, roles: { ...kind.definition.roles, ...w.roles }, workspaceSelf: selfOf(ws.settings) }), problems: specProblems(spec) });
   });
 
-  reg.add({ method: 'post', path: '/kinds/:prefix/flow', summary: "Save a kind's flow into its own document as a new version: its lifecycle view and its gates' roles. 422 with the reason when the path or the save would break the kind", tag: 'documents', params: ['prefix'], body: { stages: 'the stages past in delivery, in order', expectedVersion: 'the version of the kind document the edit started from' }, auth: 'author', responses: { '200': 'saved or unchanged', '409': 'the document changed since; reload', '422': 'refused, with the reason' } });
-  app.post('/kinds/:prefix/flow', async (c) => {
+  reg.add({ method: 'post', path: '/kinds/:kind/flow', summary: "Save a kind's flow into its own document as a new version: its lifecycle view and its gates' roles. 422 with the reason when the path or the save would break the kind", tag: 'documents', params: ['kind'], body: { stages: 'the stages past in delivery, in order', expectedVersion: 'the version of the kind document the edit started from' }, auth: 'author', responses: { '200': 'saved or unchanged', '409': 'the document changed since; reload', '422': 'refused, with the reason' } });
+  app.post('/kinds/:kind/flow', async (c) => {
     const { p, kind, ws } = await kindOf(c);
     const input = await body(c, SaveBody);
     const problems = specProblems(input);
     if (problems.length) throw new HttpError(422, problems.join(' '));
+    if (!kind.document_id) throw new HttpError(422, `${kind.name} ships with the hub, and its flow is the hub's; a kind of your own, built on it, draws its own`);
     const doc = await documentById(ctx.db, kind.document_id);
     const head = doc ? await headVersion(ctx.db, doc) : undefined;
     if (!doc || !head) throw notFound('document');
@@ -72,20 +73,20 @@ export function flowRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
       throw badRequest(err instanceof Error ? err.message : String(err));
     }
     const r = await saveDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, documentId: doc.id, yaml, message: FLOW_MESSAGE, expectedVersionId: input.expectedVersion, authorUserId: p.userId, writer: p, who: who(p), surface: p.surface });
-    ctx.log.info('flow.saved', { prefix: kind.prefix, documentId: doc.id, status: r.status, stages: input.stages.length, by: p.userId });
-    if (r.status === 'conflict') return c.json({ error: `${kind.prefix} changed while you edited it; reload to start from what it is now.` }, 409);
+    ctx.log.info('flow.saved', { prefix: kind.address, documentId: doc.id, status: r.status, stages: input.stages.length, by: p.userId });
+    if (r.status === 'conflict') return c.json({ error: `${kind.address} changed while you edited it; reload to start from what it is now.` }, 409);
     return c.json({ status: r.status, version: r.version.id });
   });
 
-  reg.add({ method: 'post', path: '/workspaces/:workspace/kinds', summary: 'A new kind of work from a template (expedited or gated), saved as a document of its own that follows the template until its flow is changed', tag: 'documents', params: ['workspace'], body: { name: 'the kind as people say it', prefix: 'its key prefix', template: 'expedited or gated', approvers: 'for gated: who approves, by email or team:<slug>' }, auth: 'author', responses: { '201': 'made', '422': 'refused, with the reason' } });
+  reg.add({ method: 'post', path: '/workspaces/:workspace/kinds', summary: 'A new kind of work from a template (expedited or gated), saved as a document of its own that follows the template until its flow is changed', tag: 'documents', params: ['workspace'], body: { name: 'the kind as people say it', template: 'expedited or gated', approvers: 'for gated: who approves, by email or team:<slug>' }, auth: 'author', responses: { '201': 'made', '422': 'refused, with the reason' } });
   app.post('/workspaces/:workspace/kinds', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
     const input = await body(c, NewBody);
     const r = await saveDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, name: input.name, yaml: newKindYaml(input), message: `a new kind of work from the ${input.template} template`, authorUserId: p.userId, writer: p, who: who(p), surface: p.surface });
-    ctx.log.info('flow.kind-made', { prefix: input.prefix, template: input.template, workspaceId: ws.id, status: r.status, by: p.userId });
+    ctx.log.info('flow.kind-made', { kind: `${ws.slug}/${r.document.slug}`, template: input.template, workspaceId: ws.id, status: r.status, by: p.userId });
     if (r.status === 'conflict') return c.json({ error: 'a document by that name changed while you made it' }, 409);
-    return c.json({ prefix: input.prefix, document: r.document.slug }, 201);
+    return c.json({ kind: `${ws.slug}/${r.document.slug}`, document: r.document.slug }, 201);
   });
 
   return app;

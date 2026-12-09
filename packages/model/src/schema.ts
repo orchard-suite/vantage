@@ -346,6 +346,17 @@ export const DeckViewSchema = viewBase
   .strict();
 
 /** How a roadmap draws its items (VAN-3036, VAN-3125): one timeline of its outcomes, or one outcome as its path. A lineup orders items in lanes; a view that names lanes draws the timeline. */
+/**
+ * How a file names a kind (VAN-3144): its address, the slug of its space and of its document (`shop/work`), with `~` for the writer's own space. A code that was once a kind's prefix still names it.
+ */
+export const KIND_REF = /^(?:(?:~|[a-z0-9][a-z0-9-]*)\/[a-z0-9][a-z0-9-]*|[A-Z][A-Z0-9]{1,11})$/;
+
+/** In a view's `of`: the kind the view's own document defines. */
+export const OWN_KIND = '.';
+
+/** A kind's address as one path segment of a URL, `shop:work`: a slash would split it. The hub reads it back as the address. */
+export const kindPath = (address: string): string => address.replace('/', ':');
+
 export const ROADMAP_LOOKS = ['lanes', 'timeline', 'path'] as const;
 export type RoadmapLook = (typeof ROADMAP_LOOKS)[number];
 
@@ -353,7 +364,7 @@ export type RoadmapLook = (typeof ROADMAP_LOOKS)[number];
 export const RoadmapViewSchema = viewBase
   .extend({
     kind: z.literal('roadmap'),
-    of: z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/, 'a kind prefix').optional().describe("The kind whose items it draws, by prefix; by default the kind this document defines. With a query and no kind, it draws what the query names across kinds"),
+    of: z.string().regex(KIND_REF, 'a kind, as space/kind').optional().describe("The kind whose items it draws, by its address (space/kind); by default the kind this document defines. With a query and no kind, it draws what the query names across kinds"),
     look: z.enum(ROADMAP_LOOKS).optional().describe('What it draws: timeline, each outcome a lane of its parts on one calendar, where a lane opens its path (the default); or path, the outcome toward names as a line of stops. lanes is read as timeline'),
     toward: z.string().regex(/^[A-Z][A-Z0-9]{1,11}-[0-9]+$/, 'an item key').optional().describe('An item, by key: the outcome a path follows, or a milestone the timeline marks'),
     query: z.string().max(2000).optional().describe('The item query that narrows what it draws (VAN-3042): label: area=api state: open, or a saved query as saved: <slug>. Each reader sees the items of it they may see'),
@@ -476,16 +487,16 @@ export type BaseKind = (typeof BASE_KINDS)[number];
 
 export const KindSchema = z
   .object({
-    prefix: z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/, 'a letter, then upper-case letters and digits, two to twelve long').describe('The key prefix: VAN makes VAN-1, VAN-2'),
+    prefix: z.string().optional().describe('Leave it out. A kind has no prefix: its space holds one key code for all its work, and the kind is named by its address, space/document. A code an older file carries stays a name for the kind, and a team space with no code yet takes it as its own'),
     name: z.string().min(1).describe('The kind as people say it: Vantage work'),
     base: z
-      .union([z.enum(BASE_KINDS), z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/, 'a shipped kind (agentic-work, work-item, roadmap-item, milestone, goal, proposal, risk, request, insight, unknown, follow-up, task, delivery-expedited, delivery-gated) or another kind\'s prefix')])
+      .union([z.enum(BASE_KINDS), z.string().regex(KIND_REF, 'a shipped kind (agentic-work, work-item, roadmap-item, milestone, goal, proposal, risk, request, insight, unknown, follow-up, task, delivery-expedited, delivery-gated) or another kind\'s address, space/kind')])
       .optional()
-      .describe("The kind to build on: a kind the hub ships (agentic-work, the workflow for agentic engineering; work-item, roadmap-item, milestone, goal, proposal, risk, request, insight, unknown, or a delivery path: delivery-expedited, delivery-gated), or another kind's prefix in any workspace you can read, whose own chain of bases ends at a shipped kind. This kind takes its labels, roles, parts, and lifecycle, unless this file names its own lifecycle"),
+      .describe("The kind to build on: a kind the hub ships (agentic-work, the workflow for agentic engineering; work-item, roadmap-item, milestone, goal, proposal, risk, request, insight, unknown, or a delivery path: delivery-expedited, delivery-gated), or another kind by its address (space/kind) in any workspace you can read, whose own chain of bases ends at a shipped kind. This kind takes its labels, roles, parts, and lifecycle, unless this file names its own lifecycle"),
     owner: z.string().regex(/^[a-z][a-z0-9-]*$/).optional().describe('The system that keeps the content; absent when the hub does, and then an item has a Markdown body'),
     labels: z.array(KindLabelSchema).optional().describe('A few flat values the owner publishes; the hub shows, sorts, and filters them and never reads their meaning'),
     roles: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/), z.array(z.string().min(1))).optional().describe('Roles a move may name, each to the people (by email) and teams (team:<name>) who hold it'),
-    parts: z.array(z.string()).optional().describe('The prefixes of kinds whose items may be parts of one of these'),
+    parts: z.array(z.string()).optional().describe('The kinds whose items may be parts of one of these, each by its address, space/kind'),
     lifecycle: z.string().optional().describe('The id of the lifecycle view in this document that items of the kind follow'),
     goals: z
       .object({
@@ -546,7 +557,7 @@ export const DocumentSchema = z
       .optional()
       .describe('Custom icons: an id (pack/name) to an SVG or picture file relative to the document, or a URL. Any node or type uses the id as its icon'),
     imports: z.array(ImportSchema).optional(),
-    kind: KindSchema.optional().describe('This file defines a kind of tracked item: its key prefix, labels, roles, and the lifecycle view it follows'),
+    kind: KindSchema.optional().describe('This file defines a kind of tracked item: its labels, roles, and the lifecycle view it follows'),
     style: DeckStyleSchema.optional().describe('This file is a style decks are drawn in: colors, a font, a logo, and the frame every slide carries (VAN-3034)'),
     types: z.record(z.string(), TypeDefSchema).optional(),
     nodes: z.array(NodeSchema).default([]),

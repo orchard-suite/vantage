@@ -32,22 +32,22 @@ describe('a suggestion for a decision', () => {
     const s = await seeded();
     await s.call('PUT', '/items', { kind: 'REQ', title: 'A price feed for the shop' });
     await s.call('PUT', '/items', { kind: 'REQ', title: 'A price feed', owner: 'me' });
-    const made = await s.call('POST', '/items/REQ-2/suggest', { move: 'duplicate', values: { 'link:duplicates': 'REQ-1' }, why: { 'link:duplicates': 'Both ask for the same daily price feed.' } });
+    const made = await s.call('POST', '/items/ADA-2/suggest', { move: 'duplicate', values: { 'link:duplicates': 'ADA-1' }, why: { 'link:duplicates': 'Both ask for the same daily price feed.' } });
     expect(made.status).toBe(200);
-    expect(made.body['line']).toContain('suggested for REQ-2');
+    expect(made.body['line']).toContain('suggested for ADA-2');
     // It changes nothing on the item.
-    const card = (await s.call('GET', '/items/REQ-2')).body['card'] as { state: string; suggested?: string };
+    const card = (await s.call('GET', '/items/ADA-2')).body['card'] as { state: string; suggested?: string };
     expect(card.state).toBe('new');
-    expect(card.suggested).toContain('duplicates REQ-1, for the move to duplicate');
-    expect(await itemOutline(s.t.ctx, s.ada.principal, 'REQ-2')).toContain('suggested: duplicates REQ-1');
-    const dup = (await s.stage('item:REQ-2')).acts.find((a) => a.label === 'Duplicate')!;
+    expect(card.suggested).toContain('duplicates ADA-1, for the move to duplicate');
+    expect(await itemOutline(s.t.ctx, s.ada.principal, 'ADA-2')).toContain('suggested: duplicates ADA-1');
+    const dup = (await s.stage('item:ADA-2')).acts.find((a) => a.label === 'Duplicate')!;
     const link = dup.needs!.inputs.find((i) => i.need === 'link:duplicates')!;
-    expect(link.suggested).toEqual({ value: 'REQ-1', why: 'Both ask for the same daily price feed.' });
+    expect(link.suggested).toEqual({ value: 'ADA-1', why: 'Both ask for the same daily price feed.' });
     // The card's values are the suggestion's: one press sends it.
     const vals = Object.fromEntries(dup.needs!.inputs.flatMap((i) => (i.suggested ? [[i.need, i.suggested.value]] : [])));
-    const r = await s.t.json('/api/v1/items/batch', { method: 'POST', headers: { ...s.browser, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(needsBatch(dup, 'REQ-2', '', vals, 'k1')) });
+    const r = await s.t.json('/api/v1/items/batch', { method: 'POST', headers: { ...s.browser, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(needsBatch(dup, 'ADA-2', '', vals, 'k1')) });
     expect((r.body['results'] as { status: string }[]).map((x) => x.status)).not.toContain('refused');
-    const after = (await s.call('GET', '/items/REQ-2')).body['card'] as { state: string; suggested?: string };
+    const after = (await s.call('GET', '/items/ADA-2')).body['card'] as { state: string; suggested?: string };
     expect(after.state).toBe('duplicate');
     expect(after.suggested).toBeUndefined();
   });
@@ -55,33 +55,33 @@ describe('a suggestion for a decision', () => {
   test("a pick for a decision carries its analysis as the move's note, and one press makes it", async () => {
     const s = await seeded();
     await s.call('PUT', '/items', { kind: 'REQ', title: 'Show the sale price', owner: 'me' });
-    const longNote = await s.call('POST', '/items/REQ-1/suggest', { move: 'accept', values: { note: 'w'.repeat(4001) }, why: { note: 'Accept it into the roadmap.' } });
+    const longNote = await s.call('POST', '/items/ADA-1/suggest', { move: 'accept', values: { note: 'w'.repeat(4001) }, why: { note: 'Accept it into the roadmap.' } });
     expect(JSON.stringify(longNote.body)).toContain('this note is 4001 characters; a suggested note');
-    const longWhy = await s.call('POST', '/items/REQ-1/suggest', { move: 'accept', values: { note: PICK }, why: { note: 'w'.repeat(301) } });
+    const longWhy = await s.call('POST', '/items/ADA-1/suggest', { move: 'accept', values: { note: PICK }, why: { note: 'w'.repeat(301) } });
     expect(JSON.stringify(longWhy.body)).toContain('this why is 301 characters; why.note is one line');
-    expect((await s.call('POST', '/items/REQ-1/suggest', { move: 'accept', values: { note: PICK }, why: { note: 'Accept it into the roadmap.' } })).status).toBe(200);
-    const accept = (await s.stage('item:REQ-1')).acts.find((a) => a.label === 'Accept')!;
+    expect((await s.call('POST', '/items/ADA-1/suggest', { move: 'accept', values: { note: PICK }, why: { note: 'Accept it into the roadmap.' } })).status).toBe(200);
+    const accept = (await s.stage('item:ADA-1')).acts.find((a) => a.label === 'Accept')!;
     expect(accept.needs!.suggestion).toMatchObject({ note: PICK });
-    const r = await s.t.json('/api/v1/items/batch', { method: 'POST', headers: { ...s.browser, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(needsBatch(accept, 'REQ-1', PICK, {}, 'k2')) });
+    const r = await s.t.json('/api/v1/items/batch', { method: 'POST', headers: { ...s.browser, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(needsBatch(accept, 'ADA-1', PICK, {}, 'k2')) });
     expect((r.body['results'] as { status: string }[]).map((x) => x.status)).not.toContain('refused');
-    expect(((await s.call('GET', '/items/REQ-1')).body['card'] as { state: string }).state).toBe('accepted');
+    expect(((await s.call('GET', '/items/ADA-1')).body['card'] as { state: string }).state).toBe('accepted');
   });
 
   test('a suggestion it cannot make says so, and the card says what it would need to know', async () => {
     const s = await seeded();
     await s.call('PUT', '/items', { kind: 'REQ', title: 'Make it faster', owner: 'me' });
-    const long = await s.call('POST', '/items/REQ-1/suggest', { move: 'accept', unsure: 'w'.repeat(601) });
+    const long = await s.call('POST', '/items/ADA-1/suggest', { move: 'accept', unsure: 'w'.repeat(601) });
     expect(long.status).toBe(400);
     expect(JSON.stringify(long.body)).toContain('this text is 601 characters; unsure is at most 600');
-    expect((await s.call('POST', '/items/REQ-1/suggest', { move: 'accept', unsure: 'Which page is slow, and how slow?' })).status).toBe(200);
-    const accept = (await s.stage('item:REQ-1')).acts.find((a) => a.label === 'Accept')!;
+    expect((await s.call('POST', '/items/ADA-1/suggest', { move: 'accept', unsure: 'Which page is slow, and how slow?' })).status).toBe(200);
+    const accept = (await s.stage('item:ADA-1')).acts.find((a) => a.label === 'Accept')!;
     expect(accept.needs!.suggestion?.unsure).toBe('Which page is slow, and how slow?');
   });
 
   test('each value is one its need takes, with a line of why, on a move open in this space', async () => {
     const s = await seeded();
     await s.call('PUT', '/items', { kind: 'REQ', title: 'A price feed for the shop' });
-    const refused = async (body: unknown) => ((await s.call('POST', '/items/REQ-1/suggest', body)).body['error'] as string) ?? '';
+    const refused = async (body: unknown) => ((await s.call('POST', '/items/ADA-1/suggest', body)).body['error'] as string) ?? '';
     expect(await refused({ move: 'ship' })).toContain('has no move ship from new; from there: duplicate, decline, accept');
     // With no triage agent in the space, there is no triage to suggest (VAN-3134).
     expect(await refused({ move: 'triage' })).toContain('has no move triage from new');

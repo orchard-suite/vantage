@@ -12,6 +12,7 @@
  * that arrives in a later batch is made when it arrives. A ticket deleted
  * in the tracker is never read again and stays as it was.
  */
+import { mint } from '../tracking/codes.ts';
 import { once } from '../load/loader.ts';
 import { mappedFields, mediaType, type Ticket } from '@vantage/connectors';
 import type { AppContext } from '../context.ts';
@@ -20,7 +21,7 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
-import { classOf, kindById, kindByPrefix, startState, stateOf, type KindRow } from '../tracking/kinds.ts';
+import { classOf, kindById, kindNamed, startState, stateOf, takesPart, type KindRow } from '../tracking/kinds.ts';
 import { membersOf, namedBy } from '../tracking/gate.ts';
 import { commit, saveBody } from '../tracking/write.ts';
 import { defaultsFor, ownerOf } from '../tracking/owner.ts';
@@ -29,6 +30,7 @@ import { isWorked } from '../tracking/worked.ts';
 import { trackerName } from '../tracking/mirrored.ts';
 import { stateById } from '../tracking/store.ts';
 import { bodyOf } from '../tracking/import-tickets.ts';
+import { inKindTerms } from '../tracking/import-kinds.ts';
 import { addUnmapped, keepLabels, parseMapping, personKey, placeTicket, type Mapping, type Unmapped } from '../tracking/import-map.ts';
 import { NOTE_MAX, TITLE_MAX, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from '../tracking/state.ts';
 import { connectorFileKey } from '../api/push.ts';
@@ -106,7 +108,7 @@ interface Run {
 
 async function kindFor(r: Run, prefix: string): Promise<KindRow | undefined> {
   if (!r.kinds.has(prefix)) {
-    const k = await kindByPrefix(r.ctx.db, r.m.org_id, prefix);
+    const k = await kindNamed(r.ctx.db, r.m.org_id, prefix, r.home.address.split('/')[0]);
     // A mirror writes only its own workspace: a kind elsewhere is a value the mapping must place again.
     r.kinds.set(prefix, k && k.workspace_id === r.m.workspace_id ? k : undefined);
     if (!r.kinds.get(prefix)) addUnmapped(r.u, 'kinds', `${prefix} (not a kind of this workspace)`);
@@ -143,17 +145,17 @@ interface Wanted {
 }
 
 async function wanted(r: Run, t: Ticket): Promise<Wanted | undefined> {
-  const placed = placeTicket(r.mapping, t, r.home.prefix, r.u);
+  const placed = placeTicket(r.mapping, t, r.home.address, r.u);
   if (placed.state === null) return undefined;
   const kind = await kindFor(r, placed.kind);
   if (!kind) return undefined;
   const def = kind.definition;
   let state = placed.state;
   if (state !== undefined && !stateOf(def, state)) {
-    addUnmapped(r.u, `state ${kind.prefix}`, `${placed.from} → ${state} (no such state)`);
+    addUnmapped(r.u, `state ${kind.address}`, `${placed.from} → ${state} (no such state)`);
     state = undefined;
   } else if (state !== undefined && isWorked(def) && classOf(def, state) === 'done') {
-    addUnmapped(r.u, `state ${kind.prefix}`, `${placed.from} → ${state} (a ${kind.prefix} item is done only by its proof)`);
+    addUnmapped(r.u, `state ${kind.address}`, `${placed.from} → ${state} (a ${kind.address} item is done only by its proof)`);
     state = undefined;
   }
   // A value that does not fit its label is cut or left out, never the ticket: the item lands, and the run says what it lost.
@@ -182,18 +184,6 @@ async function wanted(r: Run, t: Ticket): Promise<Wanted | undefined> {
 
 const sameLabels = (a: Readonly<Record<string, LabelValue>>, b: Readonly<Record<string, LabelValue>>): boolean => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 const sameOwner = (a: Owner | null, b: Owner | null): boolean => a?.kind === b?.kind && a?.id === b?.id;
-
-/** The number an item takes: the ticket's own, when its key carries the kind's prefix and the number is free. */
-async function numberFor(tx: Db, kind: KindRow, key: string): Promise<number> {
-  const m = new RegExp(`^${kind.prefix}-(\\d+)$`).exec(key);
-  const own = m ? Number(m[1]) : undefined;
-  if (own !== undefined && !(await maybe(tx, 'select 1 as x from items where kind_id = $1 and number = $2', [kind.id, own]))) {
-    await tx.query('update item_kinds set next_number = greatest(next_number, $2) where id = $1', [kind.id, own + 1]);
-    return own;
-  }
-  const n = await tx.query<{ number: number }>('update item_kinds set next_number = next_number + 1 where id = $1 returning next_number - 1 as number', [kind.id]);
-  return Number(n[0]!.number);
-}
 
 /** Stores the bytes of each attachment the item does not have yet and the connector already sent; answers the events that name them. */
 async function filesFor(r: Run, t: Ticket, itemId: string): Promise<{ events: EventData[]; rows: { id: string; name: string; type: string; size: number; key: string; ref: string }[] }> {
@@ -234,11 +224,11 @@ async function writeTicket(r: Run, t: Ticket, w: Wanted, itemId: string | undefi
     ];
     if (!before) {
       const state = w.state ?? startState(def).id;
-      const number = await numberFor(tx, w.kind, t.key);
-      const key = `${w.kind.prefix}-${number}`;
+      // The item takes the ticket's own number when its key carries the series' code and the number is free (VAN-3052).
+      const { series, number, key } = await mint(tx, w.kind, t.key);
       const at = await defaultsFor(tx, r.m.org_id, r.m.workspace_id, null);
       const bodyId = def.owner ? null : await saveBody(tx, id, w.body);
-      const created: EventData = { type: 'created', key, number, kindId: w.kind.id, workspaceId: r.m.workspace_id, ref: t.key, title: w.title, state, class: classOf(def, state)!, askerId: w.asker, labels: w.labels, revision: null, bodyId, owner: w.owner ?? at.steward, scope: at.scope, imported: { ticket: t.key, url: t.url, opened: t.created, tracker: r.m.tracker, ...(t.resolved ? { closed: t.resolved } : {}) } };
+      const created: EventData = { type: 'created', key, number, series, kindId: w.kind.id, workspaceId: r.m.workspace_id, ref: t.key, title: w.title, state, class: classOf(def, state)!, askerId: w.asker, labels: w.labels, revision: null, bodyId, owner: w.owner ?? at.steward, scope: at.scope, imported: { ticket: t.key, url: t.url, opened: t.created, tracker: r.m.tracker, ...(t.resolved ? { closed: t.resolved } : {}) } };
       out.created++;
       return { events: [{ id, data: created }, ...w.holders.map((userId) => ({ id, data: { type: 'held' as const, userId } })), ...after], line: `mirrored ${key} from ${t.key}`, key, named };
     }
@@ -298,7 +288,7 @@ async function reconcileLinks(r: Run, keys: readonly string[]): Promise<number> 
       if (l.type === 'subtask-of') {
         const parent = await stateById(r.ctx.db, target);
         const pk = parent ? await kindById(r.ctx.db, parent.kindId) : undefined;
-        want.push({ rel: pk?.definition.parts.includes(kind.prefix) ? 'part-of' : 'relates', target });
+        want.push({ rel: pk && takesPart(pk, kind) ? 'part-of' : 'relates', target });
       } else if (l.type === 'depends-on') want.push({ rel: 'waits-on', target });
       else if (l.type === 'duplicates') want.push({ rel: 'duplicates', target });
       else if (l.type === 'relates' && ref < l.to_ref) want.push({ rel: 'relates', target });
@@ -346,14 +336,14 @@ export async function mirrorTickets(ctx: AppContext, source: SourceRow, tickets:
   const found = await kindById(ctx.db, m.kind_id);
   if (!found) return { ...empty, warnings: [`the mirror's kind is gone; ${tickets.length} tickets were not written`] };
   const p = writerOf(source, m);
-  const mapping = parseMapping(m.mapping);
+  const { mapping } = await inKindTerms(ctx.db, m.org_id, parseMapping(m.mapping), found.address.split('/')[0]);
   const warnings: string[] = [];
   // A custom field's label is declared by the first value Jira sends for it, before any ticket is written with it.
   const declared = await declareSeenLabels(ctx, p, m.workspace_id, found, mapping, tickets).catch((err: unknown) => (warnings.push(`labels not declared: ${(err as Error).message}`), []));
   if (declared.length) ctx.log.info('mirror.labels.declared', { workspaceId: m.workspace_id, declared });
   const home = declared.length ? ((await kindById(ctx.db, m.kind_id)) ?? found) : found;
   const u: Unmapped = {};
-  const r: Run = { ctx, p, m, mapping, home, kinds: new Map([[home.prefix, home]]), people: trackerPeople(ctx, p, mapping, u, { make: true }), defaults: new Map(), u, source };
+  const r: Run = { ctx, p, m, mapping, home, kinds: new Map([[home.address, home]]), people: trackerPeople(ctx, p, mapping, u, { make: true }), defaults: new Map(), u, source };
   const out = { created: 0, changed: 0, unchanged: 0, left: 0, notes: 0, files: 0 };
   const refs = tickets.flatMap((t) => [t.key, ...(t.formerKeys ?? [])]);
   const rows = await ctx.db.query<{ id: string; ref: string }>('select id, ref from item_rows where workspace_id = $1 and ref = any($2::text[])', [m.workspace_id, refs]);

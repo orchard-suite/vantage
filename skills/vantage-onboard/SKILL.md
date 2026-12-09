@@ -104,7 +104,7 @@ that says what you found. Then do what they answer:
    that is the estate's own takes them in `vantage.yaml` instead.
    `vantage.yaml` at the repository root gets `document` and `watch` (the
    folders the docs describe), plus `decisions` (the registry prefix),
-   `roadmap`, and `work` (kind prefixes) when the program has them. Move
+   `roadmap`, and `work` (kinds, by address: `shop/work`) when the program has them. Move
    any decision records in the repository with `decide` (Migrate a
    repository). Run `pointer.sh` again and check it names the hub,
    workspace, and document. Say `vantage.yaml` is there to be committed,

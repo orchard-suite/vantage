@@ -50,7 +50,8 @@ export async function buildManifest(db: Db, orgId: string, workspace: { readonly
   const ids = new Set(things.map((t) => t.id));
   const aliases = await db.query<{ thing_id: string; kind: ThingKind; home_id: string; name: string }>('select thing_id, kind, home_id, name from thing_aliases where thing_id = any($1::text[]) order by created_at, home_id, name', [[...ids]]);
   const registries = new Map((await db.query<{ id: string; prefix: string }>('select id, prefix from decision_registries where org_id = $1', [orgId])).map((r) => [r.id, r.prefix]));
-  const kinds = new Map((await db.query<{ id: string; prefix: string }>('select id, prefix from item_kinds where org_id = $1', [orgId])).map((r) => [r.id, r.prefix]));
+  // An item's home is the series it numbers in, named by the code that home was given under.
+  const kinds = new Map((await db.query<{ id: string; prefix: string }>('select home_id as id, code as prefix from key_codes where org_id = $1 order by retired_at nulls last', [orgId])).map((r) => [r.id, r.prefix]));
   const workspaces = new Map((await db.query<{ id: string; slug: string }>('select id, slug from workspaces where org_id = $1', [orgId])).map((r) => [r.id, r.slug]));
   const homeRef = (homeId: string): HomeRef => {
     if (homeId === orgId) return { at: 'org' };
@@ -125,7 +126,7 @@ export async function restoreAliases(db: Db, orgId: string, workspaceId: string,
       case 'registry':
         return (await db.query<{ id: string }>('select id from decision_registries where org_id = $1 and prefix = $2', [orgId, ref.prefix]))[0]?.id;
       case 'kind':
-        return (await db.query<{ id: string }>('select id from item_kinds where org_id = $1 and prefix = $2', [orgId, ref.prefix]))[0]?.id;
+        return (await db.query<{ id: string }>('select home_id as id from key_codes where org_id = $1 and code = $2', [orgId, ref.prefix]))[0]?.id;
       case 'other-workspace':
         return (await db.query<{ id: string }>('select id from workspaces where org_id = $1 and (id = $2 or slug = $3) order by (id = $2) desc limit 1', [orgId, ref.id, ref.slug]))[0]?.id;
     }

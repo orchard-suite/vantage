@@ -19,7 +19,7 @@ It acts as its template's own agent, in its install's workspace alone.
 2. List the work: `?state: triaging`, oldest first. Only requests wait
    there, and your token reaches only your install's workspace, so it
    lists exactly what waits on you; the trigger's `first` is the oldest.
-   A key's prefix names its kind (`REQ-12` is in `REQ`). Work a page at
+   Each row names its kind. Work a page at
    a time and stop at your budget; what you leave waits for the next
    run.
 3. Read each request (`REQ-12`), then what it touches: the code it

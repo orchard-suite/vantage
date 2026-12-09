@@ -4,6 +4,8 @@
  * connections, and each space's settings. The old addresses answer here:
  * /account sends to Tokens and connections.
  */
+import { spaceCode } from '../tracking/codes.ts';
+import { codeFixed } from '../tracking/code-rename.ts';
 import { Hono, type Context } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
@@ -136,8 +138,11 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
       jobActsIn(ctx.dbRead, [workspace.id]),
     ]);
     ctx.log.debug('settings.space', { userId: p.userId, workspace: workspace.slug, owner });
+    const code = await spaceCode(ctx.dbRead, workspace.id);
+    const fixed = code ? await codeFixed(ctx.dbRead, workspace) : undefined;
     const view = spaceSettingsModel({
       workspace,
+      ...(code ? { code: { code, ...(fixed ? { fixed } : {}) } } : {}),
       user: { id: p.userId, admin: p.admin },
       workspaces,
       sources,

@@ -56,7 +56,7 @@ const HELP = `vantage <command> [options]
   standard --workspace <slug> [--hub <url>]  Refresh this machine's copy of the standard that binds a workspace, in the
                   user's cache, and print one line: how many lines bind it and where the file is, or how old the copy is
                   when the hub does not answer. Silent when this machine is not signed in to that hub. The session hook runs it.
-  landed --transcript <file> --repo <dir> --workspace <slug> --kinds A,B [--hub <url>]  The Stop hook's check: the items
+  landed --transcript <file> --repo <dir> --workspace <slug> [--hub <url>]  The Stop hook's check: the items
                   this session's landed commits name that are still under way with a Done when line open, as the hook's
                   answer that stops the turn once. Silent when there are none, or this machine is not signed in to that hub.
   left --session <id>  The Stop hook's other check: while the open pieces of what this session's run was handed are
@@ -261,8 +261,7 @@ async function main(argv: string[]): Promise<number> {
       const link = readHubLink();
       const [transcript, repo, workspace] = [str('transcript'), str('repo'), str('workspace')];
       if (!link || !transcript || !repo || !workspace || (str('hub') !== undefined && str('hub')!.replace(/\/+$/, '') !== link.url)) return 0;
-      const kinds = (str('kinds') ?? '').split(',').map((k) => k.trim()).filter(Boolean);
-      const out = await landedCommand(link, { root: repo, transcript, hub: link.url, workspace, kinds }).catch(() => '');
+      const out = await landedCommand(link, { root: repo, transcript, hub: link.url, workspace }).catch(() => '');
       if (out) console.log(out);
       return 0;
     }

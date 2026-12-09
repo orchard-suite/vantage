@@ -36,16 +36,16 @@ describe("a job's delivery", () => {
     const { t, home, fire, job, delivered } = await world();
     await fire('run-1');
     await fire('run-2');
-    await note(t.ctx, job('run-1'), 'HW-1', 'The hinge came today.', 'n1');
-    await note(t.ctx, job('run-1'), 'HW-2', 'Paint is bought.', 'n2');
-    await move(t.ctx, job('run-1'), 'HW-1', { to: 'doing' }, 'm1');
+    await note(t.ctx, job('run-1'), 'BOB-1', 'The hinge came today.', 'n1');
+    await note(t.ctx, job('run-1'), 'BOB-2', 'Paint is bought.', 'n2');
+    await move(t.ctx, job('run-1'), 'BOB-1', { to: 'doing' }, 'm1');
     const list = await delivered();
     expect(list.map((d) => d.run)).toEqual(['run-1']);
     expect(list[0]!.words).toBe('2 notes, a move');
     expect(list[0]!.things).toEqual([
-      { kind: 'note', title: 'HW-1 (Fix the gate)', href: `/w/${home}/work/HW-1` },
-      { kind: 'note', title: 'HW-2 (Paint the shed)', href: `/w/${home}/work/HW-2` },
-      { kind: 'move', title: 'HW-1 (Fix the gate) to doing', href: `/w/${home}/work/HW-1` },
+      { kind: 'note', title: 'BOB-1 (Fix the gate)', href: `/w/${home}/work/BOB-1` },
+      { kind: 'note', title: 'BOB-2 (Paint the shed)', href: `/w/${home}/work/BOB-2` },
+      { kind: 'move', title: 'BOB-1 (Fix the gate) to doing', href: `/w/${home}/work/BOB-1` },
     ]);
     expect(list[0]!.fresh).toBe(true);
     expect(deliveryWords([], 0)).toBe('nothing');
@@ -70,20 +70,20 @@ describe("a job's delivery", () => {
   test('the timeline shows the run as one line that opens its delivery, and never its notes or moves again', async () => {
     const { t, bob, fire, job, delivered } = await world();
     await fire('run-1');
-    await note(t.ctx, job('run-1'), 'HW-1', 'The hinge came today.', 'n1');
-    await note(t.ctx, bob.principal, 'HW-2', 'My own note.', 'n2');
+    await note(t.ctx, job('run-1'), 'BOB-1', 'The hinge came today.', 'n1');
+    await note(t.ctx, bob.principal, 'BOB-2', 'My own note.', 'n2');
     const runs = await recentRuns(t.ctx, bob.principal, 14, 50);
     const list = await timelineOf(t.ctx, bob.principal, { runs, acts: [], delivered: await delivered() });
     const run = list.find((e) => e.id === 'rrun-1')!;
     expect(run).toMatchObject({ text: 'day-brief made a note', href: deliveryHref('run-1'), run: { made: 'a note' } });
     expect(list.filter((e) => e.who.kind === 'agent')).toEqual([]);
-    expect(list.some((e) => e.text.includes('HW-2'))).toBe(true);
+    expect(list.some((e) => e.text.includes('BOB-2'))).toBe(true);
   });
 
   test('opening a delivery makes it not new, for its person alone', async () => {
     const { t, ada, bob, fire, job, delivered } = await world();
     await fire('run-1');
-    await note(t.ctx, job('run-1'), 'HW-1', 'The hinge came today.', 'n1');
+    await note(t.ctx, job('run-1'), 'BOB-1', 'The hinge came today.', 'n1');
     expect((await t.json('/api/v1/desk/deliveries/run-1/look', { method: 'POST', headers: ada.headers })).status).toBe(404);
     expect((await t.json('/api/v1/desk/deliveries/run-1/look', { method: 'POST', headers: bob.headers })).status).toBe(200);
     expect((await delivered())[0]!.fresh).toBe(false);
@@ -92,18 +92,18 @@ describe("a job's delivery", () => {
   test('Undo says first what it takes back, then takes back the whole run as its person', async () => {
     const { t, ada, bob, fire, job } = await world();
     await fire('run-1');
-    await note(t.ctx, job('run-1'), 'HW-1', 'Started it.', 'n1');
-    await put(t.ctx, job('run-1'), { item: 'HW-1', labels: { due: '2027-01-15' } }, 'l1');
+    await note(t.ctx, job('run-1'), 'BOB-1', 'Started it.', 'n1');
+    await put(t.ctx, job('run-1'), { item: 'BOB-1', labels: { due: '2027-01-15' } }, 'l1');
     expect((await t.json('/api/v1/desk/deliveries/run-1/undo', { headers: ada.headers })).status).toBe(404);
     const plan = await t.json('/api/v1/desk/deliveries/run-1/undo', { headers: bob.headers });
     expect(String((plan.body['lines'] as string[])[0])).toContain('would undo 1 change');
     expect(plan.body['undoable']).toBe(true);
     // A run that only wrote notes has nothing to take back, and says so.
     await fire('run-2');
-    await note(t.ctx, job('run-2'), 'HW-2', 'Only a note.', 'n2');
+    await note(t.ctx, job('run-2'), 'BOB-2', 'Only a note.', 'n2');
     const talk = await t.json('/api/v1/desk/deliveries/run-2/undo', { headers: bob.headers });
     expect(talk.body).toEqual({ lines: ['Nothing in this run can be undone: what it wrote and made stays.'], undoable: false });
-    const hw1 = async () => stateById(t.ctx.db, (await t.ctx.db.query<{ id: string }>("select id from items where key = 'HW-1'"))[0]!.id);
+    const hw1 = async () => stateById(t.ctx.db, (await t.ctx.db.query<{ id: string }>("select id from items where key = 'BOB-1'"))[0]!.id);
     expect((await hw1())!.labels['due']).toBe('2027-01-15');
     const done = await t.json('/api/v1/desk/deliveries/run-1/undo', { method: 'POST', headers: { ...bob.headers, 'idempotency-key': 'u1' } });
     expect(done.status).toBe(200);
@@ -115,7 +115,7 @@ describe("a job's delivery", () => {
     const now = new Date();
     await fire('run-1', now);
     await fire('run-2', now);
-    await note(t.ctx, job('run-1'), 'HW-1', 'The hinge came today.', 'n1');
+    await note(t.ctx, job('run-1'), 'BOB-1', 'The hinge came today.', 'n1');
     net.runs = [
       [install.id, 'bob@example.com', 'done', 0.1, now.toISOString(), 'run-1'],
       [install.id, 'bob@example.com', 'done', 0.1, now.toISOString(), 'run-2'],

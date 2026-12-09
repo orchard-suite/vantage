@@ -178,11 +178,11 @@ A cell with nothing to say holds `none`, never a dash.
 Then the items that still need an answer from the person, and why. Write
 only after the person says yes, and only what they agreed to:
 
-- A new item: `vantage_write` to the kind's prefix, with `title` (one
+- A new item: `vantage_write` to the kind's list (`shop/work/plan`), with `title` (one
   plain line, at most 80 characters, `guide#writing-for-a-person`),
   `labels`, `parent` (the item it is part of), and the outcome as its
-  body. On a laptop, many items at once: `vantage_checkout` the prefix
-  and write files under `work/<KIND>/`, then `vantage_sync`.
+  body. On a laptop, many items at once: `vantage_checkout` the list
+  and write files under `work/<space>/<kind>/`, then `vantage_sync`.
 - A change: `vantage_patch` the title, a label, or the body.
 - A change of shape, in one act each (`guide#working-with-items`): a
   criterion that is really work becomes a part (`promote`), a part with
@@ -210,17 +210,16 @@ only after the person says yes, and only what they agreed to:
 
 Make one in the program's workspace (a program with no workspace gets one
 first, `vantage_workspaces`): a document with a `kind` block, `base:
-roadmap-item`, a prefix that is the program's registry prefix plus `R`,
-and the label `size` (the base brings `horizon`, `promised`, `start`, and
+roadmap-item`, and the label `size` (the base brings `horizon`, `promised`, `start`, and
 `end`). Add its work kind to `parts` when it has one; a program with no work
-kind makes one on `base: agentic-work` (VAN-3071), with the program's
-registry prefix plus `W`, and names it as `work:` in `vantage.yaml`. A
+kind makes one on `base: agentic-work` (VAN-3071), and names it by its
+address as `work:` in `vantage.yaml`. Both take the space's code: a kind
+has no prefix of its own (VAN-3144). A
 work kind already in use on `work-item` moves onto the base in one save
 with a `kind.restate` map from its old states (`guide#kinds-and-items`);
-that move is its owner's, never yours unasked. Add the new prefix
-to the `parts` of the kind above it, so the ladder holds both ways. Write
-`roadmap:` into the repository's `vantage.yaml`. A prefix never changes
-once it has items.
+that move is its owner's, never yours unasked. Add the new kind's
+address to the `parts` of the kind above it, so the ladder holds both ways. Write
+`roadmap:` into the repository's `vantage.yaml`, by its address.
 
 A program that needs a milestone and has no milestone kind gets one in
 its workspace the same way: a document with a `kind` block, `base:

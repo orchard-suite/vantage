@@ -34,31 +34,31 @@ describe('plain work text', () => {
     const e = await refusal(put(t.ctx, me.principal, { kind: 'SW', title: long }, 'w1'));
     expect(e.status).toBe(400);
     expect(e.message).toContain('guide#writing-for-a-person');
-    expect((await put(t.ctx, me.principal, { kind: 'SW', title: long, copied: true }, 'w2')).line).toContain('SW-1');
-    expect((await put(t.ctx, me.principal, { kind: 'SW', title: 'Search finds what you may open' }, 'w3')).line).toContain('SW-2');
+    expect((await put(t.ctx, me.principal, { kind: 'SW', title: long, copied: true }, 'w2')).line).toContain('AUTH-1');
+    expect((await put(t.ctx, me.principal, { kind: 'SW', title: 'Search finds what you may open' }, 'w3')).line).toContain('AUTH-2');
   });
 
   test('a run summary or handoff past 400 characters is refused', async () => {
     const { t, me } = await seeded();
     await put(t.ctx, me.principal, { kind: 'SW', title: 'Cache the prices' }, 'p1');
-    await claim(t.ctx, me.principal, 'SW-1', undefined, 'c1');
+    await claim(t.ctx, me.principal, 'AUTH-1', undefined, 'c1');
     const wall = 'word '.repeat(RUN_TEXT_MAX / 5 + 1);
-    expect((await refusal(finish(t.ctx, me.principal, 'SW-1', { run: { summary: wall, proof: [] } }, 'f1'))).message).toContain(`at most ${RUN_TEXT_MAX}`);
-    expect((await refusal(finish(t.ctx, me.principal, 'SW-1', { run: { summary: 'Cached the prices.', handoff: wall, proof: [] } }, 'f2'))).message).toContain(`at most ${RUN_TEXT_MAX}`);
-    expect((await finish(t.ctx, me.principal, 'SW-1', { run: { summary: 'Cached the prices. Pages load faster.', proof: [] } }, 'f3')).line).toContain('SW-1');
+    expect((await refusal(finish(t.ctx, me.principal, 'AUTH-1', { run: { summary: wall, proof: [] } }, 'f1'))).message).toContain(`at most ${RUN_TEXT_MAX}`);
+    expect((await refusal(finish(t.ctx, me.principal, 'AUTH-1', { run: { summary: 'Cached the prices.', handoff: wall, proof: [] } }, 'f2'))).message).toContain(`at most ${RUN_TEXT_MAX}`);
+    expect((await finish(t.ctx, me.principal, 'AUTH-1', { run: { summary: 'Cached the prices. Pages load faster.', proof: [] } }, 'f3')).line).toContain('AUTH-1');
   });
 
   test('a question past its limit, or with a bare address, is refused with the topic; a shaped one waits for its answer', async () => {
     const { t, me } = await seeded();
     await put(t.ctx, me.principal, { kind: 'SW', title: 'Move the cache to Redis' }, 'q0');
-    await claim(t.ctx, me.principal, 'SW-1', undefined, 'q1');
-    await move(t.ctx, me.principal, 'SW-1', { to: 'doing' }, 'q1m');
-    const long = refusal(ask(t.ctx, me.principal, 'SW-1', 'word '.repeat(QUESTION_MAX / 5 + 1), 'q2'));
+    await claim(t.ctx, me.principal, 'AUTH-1', undefined, 'q1');
+    await move(t.ctx, me.principal, 'AUTH-1', { to: 'doing' }, 'q1m');
+    const long = refusal(ask(t.ctx, me.principal, 'AUTH-1', 'word '.repeat(QUESTION_MAX / 5 + 1), 'q2'));
     expect((await long).message).toContain('guide#writing-for-a-person');
-    const bare = await refusal(ask(t.ctx, me.principal, 'SW-1', 'Approve the apply (https://ci.example.com/runs/12)?', 'q3'));
+    const bare = await refusal(ask(t.ctx, me.principal, 'AUTH-1', 'Approve the apply (https://ci.example.com/runs/12)?', 'q3'));
     expect(bare.message).toContain('never a bare address');
     expect(bare.message).toContain('guide#writing-for-a-person');
     const shaped = '**Please approve the cache change:**\n[Run 12](https://ci.example.com/runs/12)\n\nIt moves the cache to Redis.\n\n**Risk is small.** Undo it by applying the commit before.';
-    expect((await ask(t.ctx, me.principal, 'SW-1', shaped, 'q4', choose('Approved', 'Not yet'))).line).toContain('waits on their answer');
+    expect((await ask(t.ctx, me.principal, 'AUTH-1', shaped, 'q4', choose('Approved', 'Not yet'))).line).toContain('waits on their answer');
   });
 });

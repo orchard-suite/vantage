@@ -67,15 +67,15 @@ describe('a space with goals in the panel', () => {
   test('shows one Goals line after Work with its goals counted, and its goal kind leaves the Work tree', () => {
     const base = testFrame();
     const harbor = base.shell.spaces['harbor']!;
-    const frame = testFrame({ shell: { ...base.shell, spaces: { ...base.shell.spaces, harbor: { ...harbor, kinds: [...harbor.kinds, { prefix: 'HGL', name: 'Harbor goals', count: 2, goal: true }] } } } });
+    const frame = testFrame({ shell: { ...base.shell, spaces: { ...base.shell.spaces, harbor: { ...harbor, kinds: [...harbor.kinds, { address: 'harbor/goals', name: 'Harbor goals', count: 2, goal: true }] } } } });
     const c = drawIn(<SpacesPanel frame={frame} open="harbor" node={undefined} onClose={() => undefined} onCreate={() => undefined} />, frame).container;
     const goals = c.querySelector('a[href="/w/harbor/goals"]')!;
     expect(goals.textContent).toContain('Goals');
     expect(goals.textContent).toContain('2');
     const html = c.innerHTML;
-    expect(html.indexOf('kind=HBR')).toBeGreaterThan(0);
-    expect(html.indexOf('href="/w/harbor/goals"')).toBeGreaterThan(html.indexOf('kind=HBR'));
-    expect(html).not.toContain('kind=HGL');
+    expect(html.indexOf('kind=harbor-work')).toBeGreaterThan(0);
+    expect(html.indexOf('href="/w/harbor/goals"')).toBeGreaterThan(html.indexOf('kind=harbor-work'));
+    expect(html).not.toContain('kind=goals');
   });
 });
 
@@ -83,14 +83,14 @@ describe('a space with a roadmap in the panel', () => {
   test('shows one Roadmap line above the boards, opening its map, and its roadmap kind leaves the boards', () => {
     const base = testFrame();
     const harbor = base.shell.spaces['harbor']!;
-    const frame = testFrame({ shell: { ...base.shell, spaces: { ...base.shell.spaces, harbor: { ...harbor, kinds: [...harbor.kinds, { prefix: 'HBRR', name: 'Harbor roadmap', count: 4, goal: false, roadmap: true }] } } } });
+    const frame = testFrame({ shell: { ...base.shell, spaces: { ...base.shell.spaces, harbor: { ...harbor, kinds: [...harbor.kinds, { address: 'harbor/roadmap', name: 'Harbor roadmap', count: 4, goal: false, roadmap: true }] } } } });
     const c = drawIn(<SpacesPanel frame={frame} open="harbor" node={undefined} onClose={() => undefined} onCreate={() => undefined} />, frame).container;
     const line = c.querySelector('a[href="/w/harbor/map"]')!;
     expect(line.textContent).toContain('Roadmap');
     expect(line.textContent).toContain('4');
     const html = c.innerHTML;
-    expect(html.indexOf('href="/w/harbor/map"')).toBeLessThan(html.indexOf('kind=HBR'));
-    expect(html).not.toContain('kind=HBRR');
+    expect(html.indexOf('href="/w/harbor/map"')).toBeLessThan(html.indexOf('kind=harbor-work'));
+    expect(html).not.toContain('kind=roadmap');
   });
 
   test('a space with no kinds of its own still shows its Roadmap, since its Map reads the work that serves it', () => {
@@ -119,9 +119,9 @@ describe('a kind in the panel', () => {
 describe('the panel reads as names (VAN-5034)', () => {
   const base = testFrame();
   const harbor = base.shell.spaces['harbor']!;
-  const two = (board?: string) => testFrame({ shell: { ...base.shell, spaces: { ...base.shell.spaces, harbor: { ...harbor, kinds: [...harbor.kinds, { prefix: 'HRM', name: 'Harbor roadmap', count: 7, goal: false }], ...(board ? { board } : {}) } } } });
+  const two = (board?: string) => testFrame({ shell: { ...base.shell, spaces: { ...base.shell.spaces, harbor: { ...harbor, kinds: [...harbor.kinds, { address: 'harbor/roadmap', name: 'Harbor roadmap', count: 7, goal: false }], ...(board ? { board } : {}) } } } });
   const starring = (frame: ReturnType<typeof testFrame>) => ({ ...frame, user: { ...frame.user, favorites: { setting: { pinned: [], hideable: false }, own: { mine: [], hidden: [] } } } });
-  const draw = (frame: ReturnType<typeof testFrame>, open: string | undefined, node?: 'work:HRM') => drawIn(<SpacesPanel frame={frame} open={open} node={node} onClose={() => undefined} onCreate={() => undefined} />, frame).container;
+  const draw = (frame: ReturnType<typeof testFrame>, open: string | undefined, node?: 'work:harbor/roadmap') => drawIn(<SpacesPanel frame={frame} open={open} node={node} onClose={() => undefined} onCreate={() => undefined} />, frame).container;
 
   test("the reader's own space takes no star, and another space does", () => {
     const c = draw(starring(base), undefined);
@@ -134,11 +134,11 @@ describe('the panel reads as names (VAN-5034)', () => {
     expect(head?.nextElementSibling?.getAttribute('aria-label')).toBe('Spaces');
   });
 
-  test('boards and records show names, with the prefix on hover', () => {
+  test('boards and records show names, and a registry its prefix on hover', () => {
     const c = draw(two(), 'harbor');
-    const line = c.querySelector('a[href="/w/harbor?tab=work&kind=HRM"]')!;
+    const line = c.querySelector('a[href="/w/harbor?tab=work&kind=roadmap"]')!;
     expect(line.textContent).toBe('Roadmap7');
-    expect(line.getAttribute('title')).toBe('HRM');
+    expect(line.getAttribute('title')).toBeNull();
     const records = c.querySelector('a[href="/w/harbor/records"]')!;
     expect(records.textContent).toBe('Records1');
     expect(records.getAttribute('title')).toBe('HAR');
@@ -149,13 +149,13 @@ describe('the panel reads as names (VAN-5034)', () => {
   });
 
   test('a pinned board is what Boards opens, and the boards list under it while one is open', () => {
-    const closed = draw(two('HRM'), 'harbor');
+    const closed = draw(two('harbor/roadmap'), 'harbor');
     const boards = [...closed.querySelectorAll('a.nv')].find((a) => a.querySelector('.t')?.textContent === 'Boards')!;
-    expect(boards.getAttribute('href')).toBe('/w/harbor?tab=work&kind=HRM');
-    expect(closed.querySelector('a[href="/w/harbor?tab=work&kind=HBR"]')).toBeNull();
-    const open = draw(two('HRM'), 'harbor', 'work:HRM');
-    expect(open.querySelector('a[href="/w/harbor?tab=work&kind=HBR"]')).not.toBeNull();
-    expect(open.querySelector('a[href="/w/harbor?tab=work&kind=HRM"][aria-current=page]')).not.toBeNull();
+    expect(boards.getAttribute('href')).toBe('/w/harbor?tab=work&kind=roadmap');
+    expect(closed.querySelector('a[href="/w/harbor?tab=work&kind=harbor-work"]')).toBeNull();
+    const open = draw(two('harbor/roadmap'), 'harbor', 'work:harbor/roadmap');
+    expect(open.querySelector('a[href="/w/harbor?tab=work&kind=harbor-work"]')).not.toBeNull();
+    expect(open.querySelector('a[href="/w/harbor?tab=work&kind=roadmap"][aria-current=page]')).not.toBeNull();
   });
 
   test('a starred document names its space only when the names differ', () => {

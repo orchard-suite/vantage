@@ -62,7 +62,7 @@ export async function link(ctx: AppContext, p: Principal, ref: string, input: { 
 }
 
 /** The goal kind of a kept item id, or undefined when it names no goal. */
-async function goalKindOf(ctx: AppContext, id: string): Promise<Pick<KindRow, 'prefix' | 'definition'> | undefined> {
-  const row = (await ctx.db.query<Pick<KindRow, 'prefix' | 'definition'>>('select k.prefix, k.definition from items i join item_kinds k on k.id = i.kind_id where i.id = $1', [id]))[0];
+async function goalKindOf(ctx: AppContext, id: string): Promise<Pick<KindRow, 'address' | 'definition'> | undefined> {
+  const row = (await ctx.db.query<Pick<KindRow, 'address' | 'definition'>>('select k.address, k.definition from items i join item_kinds k on k.id = i.kind_id where i.id = $1', [id]))[0];
   return row && isGoal(row.definition) ? row : undefined;
 }

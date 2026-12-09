@@ -5,7 +5,7 @@
  * and an audit entry. Numbers come from numbering.ts under a per-registry
  * lock.
  */
-import { kindByPrefix } from '../tracking/kinds.ts';
+import { kindNamed } from '../tracking/kinds.ts';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -39,6 +39,7 @@ import { changeText, recordGrounds } from './shakes.ts';
 import { queueDetectors } from '../insights/queue.ts';
 import { queueStalePass } from '../jobs/stale-queue.ts';
 import { recordFields } from './citations.ts';
+import { codeTaken } from '../tracking/codes.ts';
 import {
   DecisionCreateSchema,
   DecisionPatchSchema,
@@ -67,7 +68,9 @@ export async function createRegistry(ctx: AppContext, p: Principal, workspace: s
   const ws = await requireWorkspace(ctx.db, p, workspace, 'author');
   const v = parse(RegistryInputSchema, input);
   if (await registryByPrefix(ctx.db, p.orgId, v.prefix)) throw new HttpError(409, `the prefix ${v.prefix} is taken in this organization; a prefix never changes, so pick another`);
-  if (await kindByPrefix(ctx.db, p.orgId, v.prefix)) throw new HttpError(409, `the prefix ${v.prefix} is a kind of tracked item in this organization; registries and kinds share one namespace, so pick another`);
+  // Records and items share one namespace of keys: a code a space's work holds, or once held, names items.
+  if (await codeTaken(ctx.db, p.orgId, v.prefix)) throw new HttpError(409, `the prefix ${v.prefix} is a space's key code in this organization, now or once; pick another`);
+  if (await kindNamed(ctx.db, p.orgId, v.prefix)) throw new HttpError(409, `the prefix ${v.prefix} is a kind of tracked item in this organization; registries and kinds share one namespace, so pick another`);
   const row = await insertRegistry(ctx.db, { id: randomId(), org_id: p.orgId, workspace_id: ws.id, prefix: v.prefix, name: v.name, description: v.description ?? '', categories: [...(v.categories ?? DEFAULT_CATEGORIES)].sort((a, b) => a.digit - b.digit), created_by: p.userId });
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who: whoOf(p), what: 'registry.create', surface: p.surface, target: `workspace:${ws.id}`, details: { prefix: row.prefix, name: row.name } });
   return toRegistry(row, ws.slug);

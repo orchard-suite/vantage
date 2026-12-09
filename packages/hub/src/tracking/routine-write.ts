@@ -13,7 +13,7 @@ import { cronProblem } from '../worker/cron.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { canonicalJson } from '../canonical.ts';
 import { parseQuery } from './query.ts';
-import { kindByPrefix, stateOf } from './kinds.ts';
+import { kindNamed, stateOf } from './kinds.ts';
 import { DELEGATIONS, inForce, standingById, standingByNumber, type Standing } from './standing.ts';
 import { appendRoutine, HANDOUTS, ROUTINE_EVENTS, ROUTINES, routineById, routineByNumber, type HandoutRule, type Routine, type StampRule, type Terms, type Trigger } from './routine.ts';
 import { findItem } from './access.ts';
@@ -55,10 +55,10 @@ export async function triggerOf(ctx: AppContext, orgId: string, i: RoutineInput)
   switch (i.on) {
     case 'moved': {
       if (!i.kind || !i.to) throw badRequest('a routine on moved names the kind and the state a card moves into: kind: VAN, to: building');
-      const kind = await kindByPrefix(ctx.db, orgId, i.kind);
+      const kind = await kindNamed(ctx.db, orgId, i.kind);
       if (!kind) throw new HttpError(404, `no kind ${i.kind}`);
-      if (!stateOf(kind.definition, i.to)) throw badRequest(`${kind.prefix} has no state ${i.to}; its states are ${kind.definition.states.map((s) => s.id).join(', ')}`);
-      return { on: 'moved', kind: kind.prefix, to: i.to };
+      if (!stateOf(kind.definition, i.to)) throw badRequest(`${kind.address} has no state ${i.to}; its states are ${kind.definition.states.map((s) => s.id).join(', ')}`);
+      return { on: 'moved', kind: kind.address, to: i.to };
     }
     case 'delegated':
       return { on: 'delegated' };

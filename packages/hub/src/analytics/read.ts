@@ -149,7 +149,7 @@ export interface AnalyticsAnswer {
 
 /** One kind's items shipped this week, by its own sizes in their order, then items with no size. */
 export interface KindSizes {
-  readonly prefix: string;
+  readonly address: string;
   readonly name: string;
   readonly sizes: readonly { readonly size: string; readonly n: number; readonly p50: number | null; readonly p85: number | null }[];
 }
@@ -306,7 +306,7 @@ export async function analyticsOf(ctx: AppContext, p: Principal, z: Zoom, l: Len
 /** Items shipped by size under each kind, the sizes in the order the kind's own size label lists them, items with no size last; the kind that shipped most first. */
 async function sizesByKind(ctx: AppContext, rows: readonly AggRow[]): Promise<KindSizes[]> {
   const ids = [...new Set(rows.flatMap((r) => (r.kind_id ? [r.kind_id] : [])))];
-  const kinds = ids.length ? await ctx.dbRead.query<{ id: string; prefix: string; name: string; choices: unknown }>("select id, prefix, name, (select l -> 'choices' from jsonb_array_elements(coalesce(definition -> 'labels', '[]'::jsonb)) l where l ->> 'name' = 'size' limit 1) as choices from item_kinds where id = any($1::text[])", [ids]) : [];
+  const kinds = ids.length ? await ctx.dbRead.query<{ id: string; address: string; name: string; choices: unknown }>("select id, address, name, (select l -> 'choices' from jsonb_array_elements(coalesce(definition -> 'labels', '[]'::jsonb)) l where l ->> 'name' = 'size' limit 1) as choices from item_kinds where id = any($1::text[])", [ids]) : [];
   return kinds
     .map((k) => {
       const order = Array.isArray(k.choices) ? k.choices.map(String) : [];
@@ -315,9 +315,9 @@ async function sizesByKind(ctx: AppContext, rows: readonly AggRow[]): Promise<Ki
         .filter((r) => r.kind_id === k.id)
         .sort((a, b) => at(a.size) - at(b.size) || (a.size ?? '').localeCompare(b.size ?? ''))
         .map((r) => ({ size: r.size ?? 'none', n: Number(r.shipped), p50: r.ship50, p85: r.ship85 }));
-      return { prefix: k.prefix, name: k.name, sizes };
+      return { address: k.address, name: k.name, sizes };
     })
-    .sort((a, b) => b.sizes.reduce((n, s) => n + s.n, 0) - a.sizes.reduce((n, s) => n + s.n, 0) || a.prefix.localeCompare(b.prefix));
+    .sort((a, b) => b.sizes.reduce((n, s) => n + s.n, 0) - a.sizes.reduce((n, s) => n + s.n, 0) || a.address.localeCompare(b.address));
 }
 
 /** The names behind the ids a read groups by. */

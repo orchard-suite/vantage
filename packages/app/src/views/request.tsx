@@ -16,7 +16,7 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
     const f = new FormData(e.currentTarget);
     const title = String(f.get('title') ?? '');
     const body = String(f.get('body') ?? '');
-    void w.run<{ key?: string }>('PUT', '/api/v1/items', { kind: m.asks.prefix, title, body }, (a) => {
+    void w.run<{ key?: string }>('PUT', '/api/v1/items', { kind: m.asks.address, title, body }, (a) => {
       if (a.key) navigate(`/w/${encodeURIComponent(m.workspace)}/work/${encodeURIComponent(a.key)}`);
       else w.fail('Could not send. Try again.');
     });

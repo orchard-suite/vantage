@@ -10,8 +10,8 @@ import { lifecycleOf, TEMPLATE_BASE, type FlowSpec, type Template } from './shap
 import type { LifecycleState } from '@vantage/model';
 
 /** The YAML of a new kind that follows a template's shipped path until someone gives it its own. */
-export function newKindYaml(o: { readonly prefix: string; readonly name: string; readonly template: Template; readonly approvers: readonly string[] }): string {
-  const kind: Record<string, unknown> = { prefix: o.prefix, name: o.name, base: TEMPLATE_BASE[o.template] };
+export function newKindYaml(o: { readonly name: string; readonly template: Template; readonly approvers: readonly string[] }): string {
+  const kind: Record<string, unknown> = { name: o.name, base: TEMPLATE_BASE[o.template] };
   if (o.template === 'gated') kind['roles'] = { approver: [...o.approvers] };
   return stringify({ vantage: 1, title: o.name, description: `${o.name}: work that ships along the ${o.template} path (VAN-3059).`, kind });
 }

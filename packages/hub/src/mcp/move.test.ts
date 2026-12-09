@@ -20,14 +20,17 @@ describe('a program moves into a workspace of its own', () => {
     expect(await call('vantage_workspaces', {})).toContain('shop  Shop  (team, author)');
 
     await call('vantage_write', { writes: [{ address: `${home}/shop-roadmap`, text: PLAN }] });
-    expect(await call('vantage_write', { writes: [{ address: 'PLAN', text: '---\ntitle: Prices answer from a cache\nlabels:\n  horizon: now\n---\n\nFast prices.\n' }] })).toContain('created PLAN-1');
+    expect(await call('vantage_write', { writes: [{ address: 'PLAN', text: '---\ntitle: Prices answer from a cache\nlabels:\n  horizon: now\n---\n\nFast prices.\n' }] })).toContain('created AUTH-1');
     expect(await call('vantage_registries', { action: 'create', workspace: home, prefix: 'SHOP', name: 'Shop' })).toContain('created SHOP');
     expect(await call('vantage_write', { writes: [{ address: 'SHOP', text: RECORD }] })).toContain('SHOP-2001');
 
-    expect(await call('vantage_move', { address: `${home}/shop-roadmap`, to: 'shop' })).toBe(`moved ${home}/shop-roadmap to shop/shop-roadmap; ${home}/shop-roadmap now sends people and tools there. http://hub.test/w/shop/shop-roadmap\nkind PLAN and its 1 items went with it`);
+    expect(await call('vantage_move', { address: `${home}/shop-roadmap`, to: 'shop' })).toBe(`moved ${home}/shop-roadmap to shop/shop-roadmap; ${home}/shop-roadmap now sends people and tools there. http://hub.test/w/shop/shop-roadmap\nkind shop/shop-roadmap and its 1 items went with it, under SHOPA keys now; each old key still finds its item`);
     const shop = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'shop'"))[0]!.id;
-    expect((await t.ctx.db.query<{ workspace_id: string }>("select workspace_id from item_kinds where prefix = 'PLAN'"))[0]!.workspace_id).toBe(shop);
-    expect((await t.ctx.db.query<{ workspace_id: string }>("select workspace_id from items where key = 'PLAN-1'"))[0]!.workspace_id).toBe(shop);
+    expect((await t.ctx.db.query<{ workspace_id: string }>("select workspace_id from item_kinds where id = (select kind_id from key_codes where code = 'PLAN')"))[0]!.workspace_id).toBe(shop);
+    // Its item takes the next key of the space it went to, and the key it held still finds it (VAN-3144).
+    expect((await t.ctx.db.query<{ workspace_id: string }>("select workspace_id from items where key = 'SHOPA-1'"))[0]!.workspace_id).toBe(shop);
+    expect(await call('vantage_read', { addresses: ['AUTH-1'] })).toContain('item: SHOPA-1');
+    expect(await call('vantage_read', { addresses: ['SHOPA-1#history'] })).toContain('took the key SHOPA-1; it was AUTH-1');
     // An old address reads the document where it is now, and the answer names that place (VAN-3045).
     expect(await call('vantage_read', { addresses: [`${home}/shop-roadmap`] })).toContain(`=== shop/shop-roadmap `);
     const page = await t.app.request(`/w/${home}/shop-roadmap`, { headers: me.headers });
@@ -64,7 +67,7 @@ describe('a program moves into a workspace of its own', () => {
     expect(await call('vantage_move', { address: `${home}/shop-plan`, slug: 'shop-roadmap' })).toBe(`renamed ${home}/shop-plan to ${home}/shop-roadmap; ${home}/shop-plan now sends people and tools there. http://hub.test/w/${home}/shop-roadmap`);
     expect(await call('vantage_read', { addresses: [`${home}/shop-roadmap`] })).toContain('Shop roadmap');
 
-    expect(await call('vantage_move', { address: `${home}/shop-roadmap`, to: 'shop', slug: 'roadmap' })).toBe(`moved ${home}/shop-roadmap to shop/roadmap; ${home}/shop-roadmap now sends people and tools there. http://hub.test/w/shop/roadmap\nkind PLAN and its 0 items went with it`);
+    expect(await call('vantage_move', { address: `${home}/shop-roadmap`, to: 'shop', slug: 'roadmap' })).toBe(`moved ${home}/shop-roadmap to shop/roadmap; ${home}/shop-roadmap now sends people and tools there. http://hub.test/w/shop/roadmap\nkind shop/roadmap and its 0 items went with it`);
     expect(await call('vantage_read', { addresses: [`${home}/shop-plan`] })).toContain('=== shop/roadmap ');
     const page = await t.app.request(`/w/${home}/shop-roadmap`, { headers: me.headers });
     expect(page.headers.get('location')).toBe('/w/shop/roadmap');

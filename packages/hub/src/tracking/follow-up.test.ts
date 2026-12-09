@@ -31,9 +31,9 @@ describe('the follow-up kind', () => {
     await put(t.ctx, p, { kind: 'FUP', title: 'Send the budget split', labels: { way: 'owe', who: 'bob', due: addDays(today, -2), from: 'journal 2026-12-02' } }, 'f1');
     await put(t.ctx, p, { kind: 'FUP', title: 'The vendor quote', labels: { way: 'waiting', who: 'cy', due: addDays(today, 30) } }, 'f2');
     const late = async () => (await find(t.ctx, p, { kinds: ['FUP'], due: 'overdue' })).rows.map((r) => r.key);
-    expect(await late()).toEqual(['FUP-1']);
+    expect(await late()).toEqual(['ADA-1']);
     // Done needs nothing, and a done one is never late.
-    await move(t.ctx, p, 'FUP-1', { to: 'done' }, 'm1');
+    await move(t.ctx, p, 'ADA-1', { to: 'done' }, 'm1');
     expect(await late()).toEqual([]);
     // A second follow-ups kind in the same space is refused.
     const second = await post(KIND.replace('prefix: FUP', 'prefix: FUP2').replace('My follow-ups', 'More follow-ups'));

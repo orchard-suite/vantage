@@ -31,23 +31,23 @@ describe('a conversation opened from a card', () => {
   test('starts with the card, titled by its item, moves nothing, and is told to Sprout once', async () => {
     const { t, call } = await hub();
     expect((await call('/api/v1/items', 'PUT', { kind: 'SW', title: 'Cache the prices', owner: 'me' })).status).toBeLessThan(300);
-    const before = (await call('/api/v1/items/SW-1')).body['card'];
+    const before = (await call('/api/v1/items/ANA-1')).body['card'];
 
-    const opened = await call(SPROUT_API, 'POST', { about: { item: 'SW-1' } });
+    const opened = await call(SPROUT_API, 'POST', { about: { item: 'ANA-1' } });
     expect(opened.status).toBe(201);
     const c = opened.body as unknown as ConversationSummary;
-    expect(c.title).toBe('About SW-1: Cache the prices');
+    expect(c.title).toBe('About ANA-1: Cache the prices');
 
     // Opening it moved nothing.
-    expect((await call('/api/v1/items/SW-1')).body['card']).toEqual(before);
+    expect((await call('/api/v1/items/ANA-1')).body['card']).toEqual(before);
 
     // What the card showed waits for Sprout, with who is on the other end and what a note would cause.
     const about = await untoldAbout(t.ctx.db, c.id);
-    expect(about?.title).toBe('SW-1: Cache the prices');
-    expect(about?.href).toContain('/work/SW-1');
-    expect(about?.text).toContain('Who is on the other end: No one holds SW-1.');
+    expect(about?.title).toBe('ANA-1: Cache the prices');
+    expect(about?.href).toContain('/work/ANA-1');
+    expect(about?.text).toContain('Who is on the other end: No one holds ANA-1.');
     expect(about?.text).toContain('Never accept a record, approve a proposal, or rule on anything for them');
-    expect(aboutText(about!)).toStartWith('[Opened from SW-1: Cache the prices]');
+    expect(aboutText(about!)).toStartWith('[Opened from ANA-1: Cache the prices]');
 
     // Once a turn starts, it has been told.
     await append(t.ctx.db, c.id, [{ kind: 'turn.started', turn: 't1', model: 'm' }]);

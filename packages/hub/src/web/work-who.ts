@@ -5,6 +5,7 @@
  * face, live while it works an item here now. The menus rewrite one clause
  * of the query and keep the rest.
  */
+import { kindIsNamed, kindNames } from '../tracking/kinds.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { agentLabel } from '../auth/agents.ts';
@@ -25,13 +26,13 @@ export async function whoOf(ctx: AppContext, p: Principal, kinds: readonly strin
   if (!kinds.length) return { people: [], agents: [] };
   const people = await ctx.dbRead.query<{ id: string; email: string; name: string }>(
     `select distinct u.id, u.email, coalesce(u.display_name, u.email) as name from items i join item_kinds k on k.id = i.kind_id join users u on (i.owner_kind = 'user' and i.owner_id = u.id) or i.holders ? u.id
-      where i.org_id = $1 and k.prefix = any($2::text[]) and u.email is not null order by name limit ${MOST}`,
-    [p.orgId, [...kinds]],
+      where i.org_id = $1 and ${kindIsNamed('k', 2)} and u.email is not null order by name limit ${MOST}`,
+    [p.orgId, kindNames(kinds)],
   );
   const agents = await ctx.dbRead.query<{ id: string; name: string; host: string | null; live: boolean }>(
-    `select a.id, a.name, a.host, exists (select 1 from items i join item_kinds k on k.id = i.kind_id where i.org_id = a.org_id and k.prefix = any($3::text[]) and i.claim_agent = a.id and i.claim_until > now()) as live
+    `select a.id, a.name, a.host, exists (select 1 from items i join item_kinds k on k.id = i.kind_id where i.org_id = a.org_id and ${kindIsNamed('k', 3)} and i.claim_agent = a.id and i.claim_until > now()) as live
        from agents a where a.org_id = $1 and a.revoked_at is null and a.user_id = any($2::text[]) order by a.name, a.host limit ${MOST}`,
-    [p.orgId, people.map((x) => x.id), [...kinds]],
+    [p.orgId, people.map((x) => x.id), kindNames(kinds)],
   );
   // The query names an agent by its name; two of one name are told apart by id.
   const named = new Map<string, number>();

@@ -15,7 +15,7 @@ export const noOutcome: Detector = {
             subject: x.key,
             scope: r.scope,
             title: `${x.key} serves no outcome`,
-            lead: `Other ${r.kind} items sit under an outcome; this one sits under none. Put it under the outcome it serves.`,
+            lead: `Other ${r.name} items sit under an outcome; this one sits under none. Put it under the outcome it serves.`,
             severity: 'low' as const,
             evidence: [{ line: `${x.key} ${x.title} has no parent and no parts`, address: x.key }],
             facts: { kind: r.kind },

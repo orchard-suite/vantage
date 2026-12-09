@@ -8,6 +8,7 @@
  * insight is an event like any other, made by the hub, and its owner hears
  * of it through the same notices.
  */
+import { mint } from '../tracking/codes.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
@@ -33,7 +34,7 @@ export async function insightKindFor(db: Db, orgId: string, scope: string | null
     db,
     `with recursive up(id, parent, depth) as (select id, parent, 0 from scopes where org_id = $1 and id = $2 union all select s.id, s.parent, u.depth + 1 from scopes s join up u on s.id = u.parent where s.org_id = $1 and u.depth < 50)
      select k.* from item_kinds k join workspaces w on w.id = k.workspace_id where k.org_id = $1 and w.disabled_at is null and ${ROOT} = 'insight'
-      order by coalesce((select min(depth) from up where up.id = w.scope), 1000), k.prefix limit 1`,
+      order by coalesce((select min(depth) from up where up.id = w.scope), 1000), k.address limit 1`,
     [orgId, scope],
   );
 }
@@ -143,10 +144,9 @@ export async function raiseFindings(ctx: AppContext, orgId: string, detector: De
       // A second run that raced this one finds it filed once it holds the subject.
       await holdSubject(tx, orgId, detector.id, clip(f.subject, 200));
       if (!(await wanted(tx, orgId, detector.id, f.subject, fp))) return undefined;
-      const number = Number((await tx.query<{ number: number }>('update item_kinds set next_number = next_number + 1 where id = $1 returning next_number - 1 as number', [kind.id]))[0]!.number);
-      const key = `${kind.prefix}-${number}`;
+      const { series, number, key } = await mint(tx, kind);
       const bodyId = await saveBody(tx, id, findingBody(detector, f, by, today, key));
-      const data: EventData = { type: 'created', key, number, kindId: kind.id, workspaceId: kind.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: null, labels: { detector: detector.id, subject: clip(f.subject, 200), severity: f.severity, fingerprint: fp }, revision: null, bodyId, owner: at.steward, scope: at.scope };
+      const data: EventData = { type: 'created', key, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: null, labels: { detector: detector.id, subject: clip(f.subject, 200), severity: f.severity, fingerprint: fp }, revision: null, bodyId, owner: at.steward, scope: at.scope };
       return { data, s: await append(tx, { orgId, itemId: id, before: undefined, data, actor: HUB, key: undefined, answer: `raised ${key}: ${title}`, named: (x) => namedBy(def, x, members) }) };
     });
     if (!made) continue;

@@ -389,7 +389,7 @@ export function Unknown({ k, u }: { readonly k: string; readonly u: Of<'unknown'
   const link = useWrite();
   const submit = submitWith((d) => {
     const by = text(d, 'by');
-    return file.run<{ key: string }>('PUT', '/api/v1/items', { kind: u.prefix, title: text(d, 'title'), ...(by ? { labels: { by } } : {}) }, (made) => void link.run('POST', `/api/v1/items/${encodeURIComponent(k)}/links`, { rel: 'waits-on', target: made.key }));
+    return file.run<{ key: string }>('PUT', '/api/v1/items', { kind: u.address, title: text(d, 'title'), ...(by ? { labels: { by } } : {}) }, (made) => void link.run('POST', `/api/v1/items/${encodeURIComponent(k)}/links`, { rel: 'waits-on', target: made.key }));
   });
   return (
     <details className="item-quiet" id="unknowns">

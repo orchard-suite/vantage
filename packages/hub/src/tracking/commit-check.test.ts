@@ -64,37 +64,37 @@ describe('3037: a person names a commit as proof, and the git connector checks i
   test('a commit on the default branch is linked with the time it landed, as progress that starts nothing; one off the branch or unknown comes back as a note', async () => {
     const { t, p, run } = await seeded();
     for (const title of ['Old work', 'Spike work', 'Typo work']) await put(t.ctx, p, { kind: 'PLAN', title }, title);
-    const asked = await link(t.ctx, p, 'PLAN-1', { rel: 'proof', target: `commit:${REPO}@${OLD.slice(0, 7)}` }, 'l1');
+    const asked = await link(t.ctx, p, 'AUTH-1', { rel: 'proof', target: `commit:${REPO}@${OLD.slice(0, 7)}` }, 'l1');
     expect(asked.line).toContain(`connector shop-code checks commit ${REPO}@${OLD.slice(0, 7)}`);
-    await link(t.ctx, p, 'PLAN-2', { rel: 'proof', target: `commit:${REPO}@${BRANCHED}` }, 'l2');
-    await link(t.ctx, p, 'PLAN-3', { rel: 'proof', target: `commit:${REPO}@c0ffee1` }, 'l3');
+    await link(t.ctx, p, 'AUTH-2', { rel: 'proof', target: `commit:${REPO}@${BRANCHED}` }, 'l2');
+    await link(t.ctx, p, 'AUTH-3', { rel: 'proof', target: `commit:${REPO}@c0ffee1` }, 'l3');
     // Nothing is proof until the connector has checked it.
-    expect((await findItem(t.ctx, p, 'PLAN-1')).item.links).toEqual([]);
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.links).toEqual([]);
 
     const batch = await run();
     expect(batch.changes![0]!.checked!.length).toBe(3);
-    const plan = (await findItem(t.ctx, p, 'PLAN-1')).item;
+    const plan = (await findItem(t.ctx, p, 'AUTH-1')).item;
     expect(plan.links.filter((l) => l.rel === 'proof').map((l) => l.target)).toEqual([`commit:${REPO}@${OLD}@2025-06-01T10:00:00.000Z`]);
     expect(plan.state).toBe('planned');
     const said = async (key: string) => (await notes(t.ctx, await findItem(t.ctx, p, key))).lines.join('\n');
-    expect(await said('PLAN-2')).toContain('is not on main');
-    expect(await said('PLAN-3')).toContain(`${REPO} has no commit c0ffee1`);
-    expect((await findItem(t.ctx, p, 'PLAN-2')).item.links).toEqual([]);
+    expect(await said('AUTH-2')).toContain('is not on main');
+    expect(await said('AUTH-3')).toContain(`${REPO} has no commit c0ffee1`);
+    expect((await findItem(t.ctx, p, 'AUTH-2')).item.links).toEqual([]);
     // The commit on main waits to be checked again until a release carries it (VAN-3057); the others are answered.
     expect((await t.ctx.db.query<{ sha: string }>('select sha from commit_checks')).map((r) => r.sha)).toEqual([OLD.slice(0, 7)]);
     // Named again once linked, it changes nothing.
-    expect((await link(t.ctx, p, 'PLAN-1', { rel: 'proof', target: `commit:${REPO}@${OLD}` }, 'l4')).status).toBe('unchanged');
+    expect((await link(t.ctx, p, 'AUTH-1', { rel: 'proof', target: `commit:${REPO}@${OLD}` }, 'l4')).status).toBe('unchanged');
     expect((await run()).changes![0]!.checked!.length).toBe(1);
 
     // Reported done, it ships when a release carries the commit, and the check is answered for good.
-    await move(t.ctx, p, 'PLAN-1', { to: 'reported', note: 'the old work is done' }, 'm1');
+    await move(t.ctx, p, 'AUTH-1', { to: 'reported', note: 'the old work is done' }, 'm1');
     released = true;
     try {
       expect((await run()).changes![0]!.checked![0]!.release).toEqual({ tag: 'v1.0.0', at: '2025-06-01T10:00:00.000Z' });
     } finally {
       released = false;
     }
-    expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('shipped');
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('shipped');
     expect(Number((await t.ctx.db.query<{ n: number }>('select count(*)::int as n from commit_checks'))[0]!.n)).toBe(0);
     expect((await run()).changes![0]!.checked).toBeUndefined();
     await t.ctx.db.close();
@@ -103,7 +103,7 @@ describe('3037: a person names a commit as proof, and the git connector checks i
   test('a repository no git connector reads is refused, and a commit with a time typed by hand is never taken', async () => {
     const { t, p } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Elsewhere' }, 'r1');
-    const refused = (target: string) => link(t.ctx, p, 'PLAN-1', { rel: 'proof', target }, target).then(() => '', (e: Error) => e.message);
+    const refused = (target: string) => link(t.ctx, p, 'AUTH-1', { rel: 'proof', target }, target).then(() => '', (e: Error) => e.message);
     expect(await refused('commit:github.com/acme/other@abcdef1')).toContain('no git connector reads github.com/acme/other');
     expect(await refused('commit:github.com/acme/other@abcdef1')).toContain('connect it first');
     expect(await refused(`commit:${REPO}@${OLD}@2025-01-01T00:00:00Z`)).toContain('with no time');

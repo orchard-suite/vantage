@@ -17,7 +17,7 @@ import { notFound } from '../http.ts';
 import { forecastOf } from '../forecast/plan.ts';
 import { forecastsWork } from '../forecast/read.ts';
 import { reachOf, visibleWhere } from './access.ts';
-import { kindByPrefix, type KindDef, type KindRow } from './kinds.ts';
+import { kindNamed, type KindDef, type KindRow } from './kinds.ts';
 import { itemWhere, type FindQuery } from './where.ts';
 import { compileQuery } from './query-compile.ts';
 import { ownerLabels } from './owner.ts';
@@ -94,12 +94,12 @@ type ReachOf = Awaited<ReturnType<typeof reachOf>>;
 
 /** One kind's roadmap: its items the reader may see, narrowed by the filters and the query. */
 export async function roadmapOf(ctx: AppContext, p: Principal, prefix: string, opts: RoadmapQuery = {}): Promise<RoadmapData & { more: number }> {
-  const kind = await kindByPrefix(ctx.dbRead, p.orgId, prefix);
+  const kind = await kindNamed(ctx.dbRead, p.orgId, prefix);
   const reach = await reachOf(ctx, p);
   if (!kind) throw notFound(`kind ${prefix}`);
   const { toward, query, ...filters } = opts;
   const narrowed = query ? (await compileQuery(ctx, p, reach, query)).find : undefined;
-  const out = await drawRoadmap(ctx, p, reach, [kind], { ...filters, kinds: [kind.prefix], ...(narrowed ? { not: [{ not: [narrowed] }] } : {}) }, toward, { prefix: kind.prefix, name: kind.name });
+  const out = await drawRoadmap(ctx, p, reach, [kind], { ...filters, kinds: [kind.address], ...(narrowed ? { not: [{ not: [narrowed] }] } : {}) }, toward, { prefix: kind.address, name: kind.name });
   if (!out.items.length && !reach.roles.has(kind.workspace_id)) throw notFound(`kind ${prefix}`);
   return out;
 }
@@ -117,7 +117,7 @@ export async function queryRoadmap(ctx: AppContext, p: Principal, query: string,
   const reach = await reachOf(ctx, p);
   const { find } = await compileQuery(ctx, p, reach, query);
   const { where, params } = await itemWhere(ctx, p, find, reach);
-  const kinds = await ctx.dbRead.query<KindRow>(`select * from item_kinds where id in (select distinct i.kind_id from items i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')}) order by prefix limit ${QUERY_KINDS}`, params);
+  const kinds = await ctx.dbRead.query<KindRow>(`select * from item_kinds where id in (select distinct i.kind_id from items i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')}) order by address limit ${QUERY_KINDS}`, params);
   return drawRoadmap(ctx, p, reach, kinds, find, opts.toward, { prefix: '', name: opts.title ?? 'Roadmap' });
 }
 

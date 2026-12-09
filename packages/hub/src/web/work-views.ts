@@ -11,8 +11,8 @@ import type { RoadmapMount } from './list/model.ts';
 export const itemUrl = (ws: string, key: string): string => `/w/${encodeURIComponent(ws)}/work/${encodeURIComponent(key)}`;
 
 /** Where the roadmap bundle mounts: the kind, what it draws, the tab's filters, and the live stream of the kind's document. */
-export function roadmapMountOf(k: Pick<KindRow, 'prefix' | 'name'>, look: RoadmapLook, query: Readonly<Record<string, string>>, events: string | undefined, pick: boolean, toward?: string): RoadmapMount {
-  return { kind: k.prefix, title: k.name, look, ...(toward ? { toward } : {}), query, ...(events ? { events } : {}), pick };
+export function roadmapMountOf(k: Pick<KindRow, 'address' | 'name'>, look: RoadmapLook, query: Readonly<Record<string, string>>, events: string | undefined, pick: boolean, toward?: string): RoadmapMount {
+  return { kind: k.address, title: k.name, look, ...(toward ? { toward } : {}), query, ...(events ? { events } : {}), pick };
 }
 
 export const WORK_VIEWS_CSS = `

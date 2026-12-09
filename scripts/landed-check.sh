@@ -28,4 +28,4 @@ kinds="$(printf '%s,%s' "$(field roadmap)" "$(field work)")"
 [ -n "$hub" ] && [ -n "$workspace" ] && [ "$kinds" != "," ] || exit 0
 command -v bun >/dev/null 2>&1 || exit 0
 [ -f "$here/../packages/cli/src/main.ts" ] && [ -d "$here/../node_modules" ] || exit 0
-exec bun "$here/../packages/cli/src/main.ts" landed --hub "$hub" --workspace "$workspace" --kinds "$kinds" --repo "$root" --transcript "$transcript" 2>/dev/null
+exec bun "$here/../packages/cli/src/main.ts" landed --hub "$hub" --workspace "$workspace" --repo "$root" --transcript "$transcript" 2>/dev/null

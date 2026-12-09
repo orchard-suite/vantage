@@ -9,7 +9,7 @@ that is approved but has no horizon and no milestone is in its kind's
 backlog (`SW#backlog`), worked out by the hub, never a horizon:
 
 ```yaml
-kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item, parts: [SW] }
+kind: { name: Platform roadmap, base: roadmap-item, parts: [shop/shop-work] }
 views: []
 ```
 
@@ -29,7 +29,7 @@ nearest steering scope above it, so a program's space under a steering
 department shows the department's lineup too. A query that names its own
 `scope:` keeps it. With no steering at or above the space, the look says
 no lineup is set and who may set one. A
-kind's definition is setup: its prefix, lifecycle, labels, and delivery
+kind's definition is setup: its lifecycle, labels, and delivery
 path are listed under the workspace's Settings and edited in its flow,
 never shown as a roadmap among the documents. Every other roadmap is a
 perspective: a saved query at `/queries/<slug>`, shown as a board or a
@@ -67,8 +67,9 @@ document.
   SW-12`, `Closes`, `Resolves`, `Implements`, any form and case), Jira's
   `SW-12 #done`, or Linear's `Part of SW-12`, in its subject, its body,
   the branch it came from, or its pull or merge request's title or body.
-  Only a key whose prefix is a kind the hub knows counts, so `SHA-256` is
-  never an item; a known prefix with no item is a warning on the run. The
+  Only a key whose code the hub knows counts, so `SHA-256` is never an
+  item; a known code with no item is a warning on the run. Any key an
+  item ever held names it. The
   hub links each commit to its item as proof, once, with the repository,
   the hash, and when it landed. A mention is progress: it puts the item
   under way only while someone holds it. A commit your session made
@@ -117,7 +118,7 @@ document.
   an approver, shipped on a `release/*` branch or production). A kind
   with no evidence anywhere ships on a release, as above. Pipelines
   never call the hub. People draw and change a kind's path at
-  `/w/<workspace>/flow/<PREFIX>`, which saves the kind's own document
+  `/w/<workspace>/flow/<space>:<kind>`, which saves the kind's own document
   (VAN-3062); write the same YAML yourself.
 - A move the hub makes from proof is placed when the proof landed, never
   when the hub noticed: a release found on a later run still ships the
@@ -219,7 +220,7 @@ document.
   shipped milestone:
 
   ```yaml
-  kind: { prefix: PLANM, name: Platform milestones, base: milestone }
+  kind: { name: Platform milestones, base: milestone }
   views: []
   ```
 

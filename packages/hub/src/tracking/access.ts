@@ -16,10 +16,11 @@ import { isAgent, type Principal, type Role, type TokenScope } from '../auth/pri
 import { accessibleWorkspaces, installsReach, ownWorkspaces, readsEstate, workspaceLock } from '../authz.ts';
 import { lockedItemText } from './mirrored.ts';
 import { maybe } from '../db/db.ts';
+import { itemByKey } from './keys.ts';
 import { HttpError, forbidden } from '../http.ts';
-import { kindById, kindByPrefix, type KindRow } from './kinds.ts';
+import { kindById, kindNamed, type KindRow } from './kinds.ts';
 import { stateById } from './store.ts';
-import { appOf } from './apps.ts';
+import { appKindIds, appOf } from './apps.ts';
 import type { ItemState } from './state.ts';
 import { discardedLine } from './discarded.ts';
 import { worksBy, type Caller, type Members } from './gate.ts';
@@ -30,7 +31,7 @@ import { inService } from '../in-service.ts';
 /** `VAN-12`, the hub's key. */
 export const ITEM_KEY = /^([A-Z][A-Z0-9]{1,11})-(\d{1,9})$/;
 /** `VAN:forms/1842`, a kind's prefix and the owner's own key. */
-export const OWNER_KEY = /^([A-Z][A-Z0-9]{1,11}):(.{1,200})$/;
+export const OWNER_KEY = /^([A-Z][A-Z0-9]{1,11}|[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*):(.{1,200})$/;
 
 export interface Reach {
   /** The workspaces the caller may open, with the role they hold there. */
@@ -73,7 +74,8 @@ function covered(scope: TokenScope, open: readonly string[]): readonly string[] 
 export async function reachOf(ctx: AppContext, p: Principal): Promise<Reach> {
   if (p.module) {
     const app = await appOf(ctx.db, p.orgId, p.module.clientId);
-    const kinds = app ? (await ctx.db.query<{ id: string }>(`select id from item_kinds where org_id = $1 and prefix = any($2::text[]) and ${inService('item_kinds.workspace_id')}`, [p.orgId, [...app.kinds]])).map((r) => r.id) : [];
+    const works = app ? await appKindIds(ctx.db, app) : [];
+    const kinds = works.length ? (await ctx.db.query<{ id: string }>(`select id from item_kinds where id = any($1::text[]) and ${inService('item_kinds.workspace_id')}`, [works])).map((r) => r.id) : [];
     return { roles: new Map(), userId: p.userId, teamIds: [], appKinds: kinds };
   }
   const ws = await accessibleWorkspaces(ctx.db, p);
@@ -120,7 +122,7 @@ export interface Found {
   readonly bundled?: true;
 }
 
-const missing = (ref: string): HttpError => new HttpError(404, `no item ${ref} that you may see; vantage_outline a kind's prefix lists its items`);
+const missing = (ref: string): HttpError => new HttpError(404, `no item ${ref} that you may see; vantage_outline <space>/work/<kind> lists a kind's items`);
 
 /**
  * The item a key names, as the caller may see it. An item they may not see
@@ -216,10 +218,10 @@ async function isNamed(ctx: AppContext, item: ItemState, r: Reach): Promise<bool
 
 /** The id behind a hub key or an owner's key, whoever may see it. */
 export async function itemIdOf(ctx: AppContext, orgId: string, ref: string): Promise<string | undefined> {
-  if (ITEM_KEY.test(ref)) return (await maybe<{ id: string }>(ctx.db, 'select id from item_rows where org_id = $1 and key = $2', [orgId, ref]))?.id;
+  if (ITEM_KEY.test(ref)) return itemByKey(ctx.db, orgId, ref);
   const m = OWNER_KEY.exec(ref);
   if (!m) throw new HttpError(400, `${ref} is not an item; name one by its key (VAN-12) or its kind and your own key (VAN:forms/1842)`);
-  const kind = await kindByPrefix(ctx.db, orgId, m[1]!);
+  const kind = await kindNamed(ctx.db, orgId, m[1]!);
   if (!kind) return undefined;
   return (await maybe<{ id: string }>(ctx.db, 'select id from item_rows where kind_id = $1 and ref = $2', [kind.id, m[2]!]))?.id;
 }

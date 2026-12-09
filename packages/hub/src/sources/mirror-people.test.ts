@@ -72,7 +72,7 @@ describe("a tracker's people come across as people, and its history as who chang
     await s.push([cyTicket(), cyTicket({ key: 'SHOP-2', url: 'https://example.atlassian.net/browse/SHOP-2', history: [], comments: [] })]);
     const pending = (await s.t.ctx.db.query<{ id: string }>("select id from users where subject = 'pending:tracker:example.atlassian.net/acct-cy'"))[0]!.id;
     const withCy = MAPPING.replace('acct-bob: bob@example.com }', 'acct-bob: bob@example.com, acct-cy: cy@example.com }');
-    expect((await s.t.json(`/api/v1/workspaces/${s.mirror}/mirror`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'SHOP', mapping: withCy }) })).status).toBe(200);
+    expect((await s.t.json(`/api/v1/workspaces/${s.mirror}/mirror`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'shop', mapping: withCy }) })).status).toBe(200);
     await s.push([cyTicket()]);
     expect((await s.t.ctx.db.query<{ email: string }>('select email from users where id = $1', [pending]))[0]!.email).toBe('cy@example.com');
     const signedIn = await testUser(s.t.ctx, 'cy');
@@ -80,11 +80,11 @@ describe("a tracker's people come across as people, and its history as who chang
 
     // Bob signed in long ago; a mapping that says the account is his moves its items to him.
     const toBob = MAPPING.replace('acct-bob: bob@example.com }', 'acct-bob: bob@example.com, acct-dee: bob@example.com }');
-    expect((await s.t.json(`/api/v1/workspaces/${s.mirror}/mirror`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'SHOP', mapping: MAPPING }) })).status).toBe(200);
+    expect((await s.t.json(`/api/v1/workspaces/${s.mirror}/mirror`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'shop', mapping: MAPPING }) })).status).toBe(200);
     const DEE = { login: 'acct-dee', name: 'Dee' };
     await s.push([ticket('SHOP-3', { fields: { 'Issue Type': f('Task'), Status: f('To Do'), Assignee: { type: 'people', people: [DEE] }, Priority: f('High') } })]);
     const dee = (await s.t.ctx.db.query<{ id: string }>("select id from users where subject = 'pending:tracker:example.atlassian.net/acct-dee'"))[0]!.id;
-    expect((await s.t.json(`/api/v1/workspaces/${s.mirror}/mirror`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'SHOP', mapping: toBob }) })).status).toBe(200);
+    expect((await s.t.json(`/api/v1/workspaces/${s.mirror}/mirror`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'shop', mapping: toBob }) })).status).toBe(200);
     await s.push([ticket('SHOP-3', { fields: { 'Issue Type': f('Task'), Status: f('To Do'), Assignee: { type: 'people', people: [DEE] }, Priority: f('High') } })]);
     const owner = (await s.t.ctx.db.query<{ owner_id: string }>("select owner_id from items where key = 'SHOP-3'"))[0]!.owner_id;
     expect(owner).toBe(s.bob.principal.userId);
@@ -99,16 +99,16 @@ describe("a tracker's people come across as people, and its history as who chang
     expect(cy).not.toBe(null);
     // Mapped to ~ later, the person is left out of what comes next, and the item keeps the owner it had: nothing falls back to anyone.
     const leaveOut = MAPPING.replace('acct-bob: bob@example.com }', 'acct-bob: bob@example.com, acct-cy: ~ }');
-    expect((await s.t.json(`/api/v1/workspaces/${s.mirror}/mirror`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'SHOP', mapping: leaveOut }) })).status).toBe(200);
+    expect((await s.t.json(`/api/v1/workspaces/${s.mirror}/mirror`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'shop', mapping: leaveOut }) })).status).toBe(200);
     await s.push([parked]);
     expect((await itemRow(s)).owner_id).toBe(cy);
     const said = async () => (await s.t.json(`/api/v1/workspaces/${s.mirror}/mirror`, { headers: s.ada.headers })).body['unmapped'];
     const before = await said();
-    expect(Object.keys(before as object)).toContain('state SHOP');
+    expect(Object.keys(before as object)).toContain('state shop-jira/shop');
     // A later run that reads nothing new keeps what the earlier one could not place.
     await s.push([]);
     expect(await said()).toEqual(before);
-    expect((await s.t.json(`/api/v1/workspaces/${s.mirror}/mirror`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'SHOP', mapping: MAPPING }) })).status).toBe(200);
+    expect((await s.t.json(`/api/v1/workspaces/${s.mirror}/mirror`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'shop', mapping: MAPPING }) })).status).toBe(200);
     expect(await said()).toEqual({});
   });
 });

@@ -8,6 +8,7 @@
  * the copy by the same number of days. A space marks the plans it starts
  * from as its starters.
  */
+import { mint } from './codes.ts';
 import { tooLong, WRITTEN_TITLE_RULE } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -101,7 +102,7 @@ async function requireKinds(ctx: AppContext, p: Principal, nodes: readonly Node[
   for (const n of nodes) {
     if (n.f.locked) throw forbidden(n.f.locked);
     if (n.f.kind.definition.owner) throw badRequest(`${n.f.item.key} is kept by ${n.f.kind.definition.owner}, so a copy of it cannot be made here`);
-    if (!writes.has(n.f.kind.workspace_id)) throw forbidden(`a copy makes new ${n.f.kind.prefix} items, which needs the author role in the workspace that holds the kind`);
+    if (!writes.has(n.f.kind.workspace_id)) throw forbidden(`a copy makes new ${n.f.kind.address} items, which needs the author role in the workspace that holds the kind`);
   }
 }
 
@@ -128,8 +129,7 @@ export async function stamp(ctx: AppContext, p: Principal, ref: string, input: S
       const s = f.item;
       const def = f.kind.definition;
       const id = ids.get(s.id)!;
-      const number = Number((await tx.query<{ number: number }>('update item_kinds set next_number = next_number + 1 where id = $1 returning next_number - 1 as number', [f.kind.id]))[0]!.number);
-      const itemKey = `${f.kind.prefix}-${number}`;
+      const { series, number, key: itemKey } = await mint(tx, f.kind);
       keys.push(itemKey);
       const dated = new Set(dateLabels(f));
       const labels: Record<string, LabelValue> = Object.fromEntries(Object.entries(s.labels).map(([k, v]) => [k, dated.has(k) && typeof v === 'string' && days ? moved(v, days) : v]));
@@ -139,7 +139,7 @@ export async function stamp(ctx: AppContext, p: Principal, ref: string, input: S
       const title = parent === null && input.title ? input.title.trim() : s.title;
       const m = members.get(f.kind.id)!;
       const data: EventData[] = [
-        { type: 'created', key: itemKey, number, kindId: f.kind.id, workspaceId: f.kind.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: p.userId, ...(p.agent ? { askerAgent: p.agent.id } : {}), labels, revision: null, bodyId, owner: s.owner, scope: s.scope },
+        { type: 'created', key: itemKey, number, series, kindId: f.kind.id, workspaceId: f.kind.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: p.userId, ...(p.agent ? { askerAgent: p.agent.id } : {}), labels, revision: null, bodyId, owner: s.owner, scope: s.scope },
         // Each item links back to the one it copies, so a part sits on a line of copies: the same step run again, which forecasts from its own past.
         { type: 'linked', rel: 'came-from', target: s.id },
         ...(parent === null ? [] : [{ type: 'linked', rel: 'part-of', target: ids.get(parent)! } as const]),

@@ -135,7 +135,7 @@ export interface ResolvedTimelineView extends Omit<TimelineView, 'tags'> {
 /** A roadmap: the kind it draws is always named, and where it opens (VAN-3036). */
 export interface ResolvedRoadmapView extends Omit<RoadmapView, 'tags' | 'look' | 'of'> {
   readonly tags: readonly string[];
-  /** The kind's prefix; empty for a view that names a query and no kind, which draws across kinds. */
+  /** The kind, as its file names it; `.` for the kind the view's own document defines; empty for a view that names a query and no kind, which draws across kinds. */
   readonly of: string;
   readonly look: RoadmapLook;
 }

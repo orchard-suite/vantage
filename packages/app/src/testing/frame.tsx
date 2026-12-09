@@ -28,7 +28,7 @@ export function testFrame(o: Partial<FrameModel> = {}): FrameModel {
       scopes: [],
       spaces: {
         me: space('me', { own: true, personal: true, journal: true }),
-        harbor: space('harbor', { kinds: [{ prefix: 'HBR', name: 'Harbor work', count: 4, goal: false }], registries: [{ prefix: 'HAR', name: 'Harbor records', count: 1, categories: [{ digit: 1, name: 'Platform' }] }] }),
+        harbor: space('harbor', { kinds: [{ address: 'harbor/harbor-work', name: 'Harbor work', count: 4, goal: false }], registries: [{ prefix: 'HAR', name: 'Harbor records', count: 1, categories: [{ digit: 1, name: 'Platform' }] }] }),
       },
       badges: { desk: 0, floor: 0 },
     },

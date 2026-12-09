@@ -14,7 +14,7 @@ withDom();
 
 const AT = '2026-11-27T08:00:00.000Z';
 
-const item = (key: string, o: Partial<Row> = {}): Row => ({ key, title: `Title of ${key}`, state: 'To do', class: 'not-started', workspace: 'harbor', holders: [], labels: {}, updated: AT, ...o });
+const item = (key: string, o: Partial<Row> = {}): Row => ({ key, title: `Title of ${key}`, state: 'To do', class: 'not-started', kind: 'harbor/work', kindName: 'Work', workspace: 'harbor', holders: [], labels: {}, updated: AT, ...o });
 
 const head = (o: Partial<SpaceHead> = {}): SpaceHead => ({ slug: 'harbor', name: 'Harbor', kind: 'team', author: true, visiting: false, where: 'Space in Platform', pills: [{ word: 'Internal', title: 'Who can see it: everyone in the org' }], copies: [], scopes: [], ...o });
 
@@ -119,7 +119,7 @@ describe('the Room', () => {
 
   test("the year's goals show as cards with their weight and an overall bar", () => {
     const goal = { progress: 0.5, attributed: 0.5, attested: 0 } as ViewOf<'room'>['goals'] extends infer G ? (G extends { goals: readonly (infer R)[] } ? R extends { goal: infer V } ? V : never : never) : never;
-    const goals = { workspace: 'harbor', year: 2026, kinds: [{ prefix: 'HGL', name: 'Harbor goals' }], goals: [{ key: 'HGL-1', title: 'Ship faster', state: 'Open', class: 'in-progress' as const, weight: 60, goal, children: [] }], total: 1, years: [2026, 2027] };
+    const goals = { workspace: 'harbor', year: 2026, kinds: [{ address: 'harbor/goals', name: 'Harbor goals' }], goals: [{ key: 'HGL-1', title: 'Ship faster', state: 'Open', class: 'in-progress' as const, weight: 60, goal, children: [] }], total: 1, years: [2026, 2027] };
     const { container } = drawIn(<RoomView view={room({ goals })} />);
     expect(container.querySelector('#room-goals')?.textContent).toContain('Goals for 2026');
     expect(container.querySelector('.room-next-year')?.getAttribute('href')).toBe('/w/harbor/goals?year=2027');

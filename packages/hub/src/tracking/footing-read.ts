@@ -95,7 +95,7 @@ export async function movedUnder(ctx: Pick<AppContext, 'db' | 'config'>, item: {
   const shipments = await ctx.db.query<{ repository: string; tag: string; ws: string; ws_id: string; box: string; doc: string; items: string[]; sha: string }>(
     `select s.repository, s.tag, w.slug as ws, w.id as ws_id, t.name as box, d.slug as doc, s.items, s.sha
        from jsonb_to_recordset($1::jsonb) f(id text, v text) join box_shipments s on s.thing_id = f.id join things t on t.id = f.id join documents d on d.id = t.home_id join workspaces w on w.id = d.workspace_id
-      where s.at > $2::timestamptz and not exists (select 1 from item_rows x where x.id = $3 and x.key = any(s.items)) and not $4::jsonb ? (s.repository || '@' || s.tag)
+      where s.at > $2::timestamptz and not exists (select 1 from item_keys x where x.item_id = $3 and x.key = any(s.items)) and not $4::jsonb ? (s.repository || '@' || s.tag)
       order by s.at, s.sha, t.name`,
     [JSON.stringify(f.boxes), f.at, item.id, JSON.stringify(f.shipped ?? [])],
   );

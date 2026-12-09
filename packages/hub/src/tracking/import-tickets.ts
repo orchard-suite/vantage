@@ -14,6 +14,7 @@
  * link to each other; a re-run turns a link back to such a ticket into the
  * link to its item. A dry run answers the same counts and writes nothing.
  */
+import { mint } from './codes.ts';
 import type { Ticket, TicketPerson } from '@vantage/connectors';
 import { EMPTY_COUNTS, type ImportAnswer, type ImportCounts } from '@vantage/mcp';
 import type { AppContext } from '../context.ts';
@@ -21,7 +22,7 @@ import type { Principal } from '../auth/principal.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import { randomId } from '../crypto.ts';
-import { classOf, kindByPrefix, stateOf, type KindRow } from './kinds.ts';
+import { classOf, kindNamed, stateOf, takesPart, type KindRow } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { commit, saveBody } from './write.ts';
 import { checkScope, defaultsFor, ownerOf } from './owner.ts';
@@ -29,6 +30,7 @@ import { connectorBySlug, keptTicket } from './tickets.ts';
 import { isWorked } from './worked.ts';
 import { stateById } from './store.ts';
 import { NOTE_MAX, TITLE_MAX, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from './state.ts';
+import { inKindTerms } from './import-kinds.ts';
 import { addUnmapped, keepLabels, personKey, placeTicket, type Mapping, type Section, type Unmapped } from './import-map.ts';
 import { trackedOf, trackerPeople } from './tracker-people.ts';
 import { BLOCKING } from '@vantage/mcp';
@@ -57,16 +59,19 @@ interface Hub {
 }
 
 async function hubFor(ctx: AppContext, p: Principal, input: TicketImport, u: Unmapped): Promise<Hub> {
-  const prefixes = [...new Set([input.kind, ...Object.values(input.mapping.kinds)].map((k) => k.toUpperCase()))];
+  // A mapping names a kind as a person would: its address, its slug in the import's own space, or a code that was its prefix.
+  const first = await kindNamed(ctx.db, p.orgId, input.kind);
+  const space = first?.address.slice(0, first.address.indexOf('/'));
+  const prefixes = [...new Set([input.kind, ...Object.values(input.mapping.kinds)])];
   const writes = new Set((await accessibleWorkspaces(ctx.db, p)).filter((w) => w.role === 'author').map((w) => w.id));
   const kinds = new Map<string, KindRow | undefined>();
   for (const k of prefixes) {
-    const row = await kindByPrefix(ctx.db, p.orgId, k);
+    const row = await kindNamed(ctx.db, p.orgId, k, space);
     if (row && !writes.has(row.workspace_id)) throw forbidden(`an import into ${k} needs the author role in the workspace that holds the kind`);
     if (!row) addUnmapped(u, 'kinds', k);
     kinds.set(k, row);
   }
-  const home = kinds.get(input.kind.toUpperCase());
+  const home = kinds.get(input.kind);
   const connector = input.mapping.connector && home ? (await connectorBySlug(ctx.db, home.workspace_id, input.mapping.connector))?.id : undefined;
   const hub: Hub = { kinds, connector, owners: new Map(), scopes: new Map(), defaults: { owner: undefined, scope: undefined } };
   const d = input.mapping.defaults;
@@ -167,10 +172,13 @@ async function existing(ctx: AppContext, hub: Hub, tickets: readonly Ticket[], a
 }
 
 /** Runs one batch of an import: the items pass or the links pass, dry or real. */
-export async function importTickets(ctx: AppContext, caller: Principal, input: TicketImport): Promise<ImportAnswer> {
+export async function importTickets(ctx: AppContext, caller: Principal, given: TicketImport): Promise<ImportAnswer> {
   // What an import writes is the import's (VAN-3102): the history it brings already happened, and the caller only ran it.
   const p: Principal = { ...caller, importing: true };
-  if (!input.tickets.length) throw badRequest('an import needs tickets; a reader yields them');
+  if (!given.tickets.length) throw badRequest('an import needs tickets; a reader yields them');
+  // The kind the import names, and each its mapping names, by address from here on.
+  const first = await kindNamed(ctx.db, p.orgId, given.kind);
+  const input: TicketImport = { ...given, kind: first?.address ?? given.kind, mapping: (await inKindTerms(ctx.db, p.orgId, given.mapping, first?.address.split('/')[0])).mapping };
   const u: Unmapped = {};
   const hub = await hubFor(ctx, p, input, u);
   // A ticket left out by its state never comes in, so a link to it is a link back to the ticket.
@@ -258,13 +266,11 @@ export async function importTickets(ctx: AppContext, caller: Principal, input: T
         const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, scope);
         const id = randomId();
         const answer = await commit({ ctx, p, key: undefined, quiet: true }, undefined, async (tx) => {
-          const n = await tx.query<{ number: number }>('update item_kinds set next_number = next_number + 1 where id = $1 returning next_number - 1 as number', [kind.id]);
-          const number = Number(n[0]!.number);
-          const itemKey = `${kind.prefix}-${number}`;
+          const { series, number, key: itemKey } = await mint(tx, kind);
           const bodyId = def.owner ? null : await saveBody(tx, id, bodyOf(t, input.from, placed.sections));
           const title = (t.title.trim() || t.key).slice(0, TITLE_MAX);
           const events: { id: string; data: EventData }[] = [
-            { id, data: { type: 'created', key: itemKey, number, kindId: kind.id, workspaceId: kind.workspace_id, ref: t.key, title, state: stateId, class: classOf(def, stateId)!, askerId: asker?.kind === 'user' ? asker.id : p.userId, labels, revision: null, bodyId, owner: owner ? { kind: owner.kind, id: owner.id } : at.steward, scope: at.scope, imported: { ticket: t.key, url: t.url, opened: t.created, ...(t.resolved ? { closed: t.resolved } : {}) } } },
+            { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: t.key, title, state: stateId, class: classOf(def, stateId)!, askerId: asker?.kind === 'user' ? asker.id : p.userId, labels, revision: null, bodyId, owner: owner ? { kind: owner.kind, id: owner.id } : at.steward, scope: at.scope, imported: { ticket: t.key, url: t.url, opened: t.created, ...(t.resolved ? { closed: t.resolved } : {}) } } },
             ...holders.map((userId) => ({ id, data: { type: 'held' as const, userId } })),
             ...said.map((s) => ({ id, data: { type: 'noted' as const, text: s.text, said: { by: s.by, name: s.name, at: s.at } } })),
             ...tracked.map((h) => ({ id, data: { type: 'tracked' as const, said: h.said, changes: h.changes } })),
@@ -281,7 +287,7 @@ export async function importTickets(ctx: AppContext, caller: Principal, input: T
   const items: ImportAnswer['items'][number][] = [];
   for (const [ticket, item] of here) items.push({ ticket, item: item.key, files: await filesOn(ctx, item.id) });
   if (!input.dryRun) for (const r of ready) items.push({ ticket: r.t.key, item: (await r.write()).key, files: [] });
-  return { dryRun: input.dryRun, phase: 'items', counts, unmapped: u, items, linked: 0, kindStates: statesOf(hub), resolved, leftOut };
+  return { dryRun: input.dryRun, phase: 'items', kind: input.kind, counts, unmapped: u, items, linked: 0, kindStates: statesOf(hub), resolved, leftOut };
 }
 
 const statesOf = (hub: Hub): Record<string, string[]> => Object.fromEntries([...hub.kinds].flatMap(([k, row]) => (row ? [[k, row.definition.states.map((x) => x.id)]] : [])));
@@ -348,8 +354,8 @@ async function planLinks(ctx: AppContext, hub: Hub, known: ReadonlySet<string>, 
         target = found.id;
         other = await load(found.id);
         if (rel === 'part-of') {
-          if (!other?.kind.definition.parts.includes(w.kind.prefix)) {
-            addUnmapped(u, 'parts', `${other?.kind.prefix ?? 'its parent\'s kind'} takes no ${w.kind.prefix} parts, so ${t.key} relates to ${l.key}`);
+          if (!other || !takesPart(other.kind, w.kind)) {
+            addUnmapped(u, 'parts', `${other?.kind.address ?? 'its parent\'s kind'} takes no ${w.kind.address} parts, so ${t.key} relates to ${l.key}`);
             rel = 'relates';
           } else if (w.s.links.some((x) => x.rel === 'part-of')) target = undefined;
         }
@@ -383,5 +389,5 @@ async function linkPass(ctx: AppContext, p: Principal, input: TicketImport, hub:
     await commit({ ctx, p, key: undefined, quiet: true }, w.s.id, async () => ({ events: w.events, line: `linked ${w.s.key}`, key: w.s.key, named: (x) => namedBy(w.kind.definition, x, members) }));
     linked += w.events.filter((e) => e.data.type === 'linked').length;
   }
-  return { dryRun: input.dryRun, phase: 'links', counts: { ...EMPTY_COUNTS, tickets: input.tickets.length, links }, unmapped: u, items: [], linked, kindStates: statesOf(hub), resolved: {}, leftOut };
+  return { dryRun: input.dryRun, phase: 'links', kind: input.kind, counts: { ...EMPTY_COUNTS, tickets: input.tickets.length, links }, unmapped: u, items: [], linked, kindStates: statesOf(hub), resolved: {}, leftOut };
 }

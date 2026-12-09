@@ -177,11 +177,11 @@ export function AdminWorkspace({ view: m }: { readonly view: Ws }) {
         {m.kinds.lines.length ? (
           <ul className="flows">
             {m.kinds.lines.map((k) => (
-              <li key={k.prefix} className="flow">
+              <li key={k.address} className="flow">
                 <div className="flow-what">
                   <b>
                     <a className="link" href={k.href}>
-                      {k.prefix} {k.name}
+                      {k.address} {k.name}
                     </a>
                   </b>
                   <span>{k.stages}</span>

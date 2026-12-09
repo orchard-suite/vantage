@@ -43,7 +43,7 @@ describe('a person by any of their addresses', () => {
     const pat = await ensureUser(t.ctx.db, t.ctx.log, DEFAULT_ORG, { subject: 'pat-sub', email: 'Pat@example.com', addresses: ['Pat@example.com', 'pat@corp.example.com'] });
     await setWorkspaceScope(t.ctx.db, DEFAULT_ORG, wsId, 'platform');
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Retire the old ingress' }, 'p1');
-    expect(await ownerOfItem(t, 'SW-1')).toBe(pat.user.id);
+    expect(await ownerOfItem(t, 'ADA-1')).toBe(pat.user.id);
     expect(await addressesOf(t.ctx.db, pat.user.id)).toEqual(['pat@corp.example.com', 'pat@example.com']);
     // The scope tree made no second person for the address.
     expect((await t.ctx.db.query("select id from users where pending_since is not null")).length).toBe(0);
@@ -54,7 +54,7 @@ describe('a person by any of their addresses', () => {
     const pat = await ensureUser(t.ctx.db, t.ctx.log, DEFAULT_ORG, { subject: 'pat-sub', email: 'pat@example.com', addresses: ['pat@corp.example.com'] });
     const principal = { userId: pat.user.id, orgId: DEFAULT_ORG, subject: 'pat-sub', admin: false, teamIds: [], surface: 'api' as const, via: 'token' as const };
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Price the basket', owner: 'person:pat@corp.example.com' }, 'p1');
-    expect(await ownerOfItem(t, 'SW-1')).toBe(pat.user.id);
+    expect(await ownerOfItem(t, 'ADA-1')).toBe(pat.user.id);
     const def = { roles: { reviewer: ['pat@corp.example.com'] } } as unknown as KindDef;
     expect([...(await membersOf(t.ctx.db, DEFAULT_ORG, def)).get('reviewer')!.users]).toEqual([pat.user.id]);
     expect(await actsFor(t.ctx.db, principal, 'person:pat@corp.example.com')).toBe(true);
@@ -67,7 +67,7 @@ describe('a person by any of their addresses', () => {
     const pending = (await personByAddress(t.ctx.db, DEFAULT_ORG, 'cam@corp.example.com'))!;
     expect(pending).toBeDefined();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Choose the device fleet' }, 'p1');
-    expect(await ownerOfItem(t, 'SW-1')).toBe(pending);
+    expect(await ownerOfItem(t, 'ADA-1')).toBe(pending);
     // A pending person is not mailed and has no workspace of their own yet.
     expect((await t.ctx.db.query("select id from workspaces where kind = 'personal' and owner_user_id = $1", [pending])).length).toBe(0);
     const cam = await ensureUser(t.ctx.db, t.ctx.log, DEFAULT_ORG, { subject: 'cam-sub', person: 'cam-oid', email: 'cam@example.com', addresses: ['cam@example.com', 'cam@corp.example.com'], name: 'Cam' });
@@ -87,9 +87,9 @@ describe('a person by any of their addresses', () => {
     const pat = await ensureUser(t.ctx.db, t.ctx.log, DEFAULT_ORG, { subject: 'pat-sub', email: 'pat@example.com' });
     expect(pat.user.id).not.toBe(pending);
     await t.ctx.db.transaction((tx) => learnAddresses(tx, t.ctx.log, DEFAULT_ORG, pat.user.id, ['pat@corp.example.com'], 'admin'));
-    expect(await ownerOfItem(t, 'SW-1')).toBe(pat.user.id);
+    expect(await ownerOfItem(t, 'ADA-1')).toBe(pat.user.id);
     expect(await personByAddress(t.ctx.db, DEFAULT_ORG, 'pat@corp.example.com')).toBe(pat.user.id);
-    const last = (await t.ctx.db.query<{ type: string; actor_kind: string }>("select e.type, e.actor_kind from item_events e join items i on i.id = e.item_id where i.key = 'SW-1' order by e.position desc limit 1"))[0];
+    const last = (await t.ctx.db.query<{ type: string; actor_kind: string }>("select e.type, e.actor_kind from item_events e join items i on i.id = e.item_id where i.key = 'ADA-1' order by e.position desc limit 1"))[0];
     expect(last).toEqual({ type: 'assigned', actor_kind: 'system' });
     expect((await t.ctx.db.query<{ disabled: boolean }>('select disabled_at is not null as disabled from users where id = $1', [pending]))[0]!.disabled).toBe(true);
   });
@@ -98,12 +98,12 @@ describe('a person by any of their addresses', () => {
     const { t, ada, wsId } = await seeded([scope('platform', 'person:pat@corp.example.com')]);
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Made before the tree knew its scope' }, 'p1');
     await setWorkspaceScope(t.ctx.db, DEFAULT_ORG, wsId, 'platform');
-    expect(await ownerOfItem(t, 'SW-1')).toBeNull();
+    expect(await ownerOfItem(t, 'ADA-1')).toBeNull();
     const pat = await ensureUser(t.ctx.db, t.ctx.log, DEFAULT_ORG, { subject: 'pat-sub', email: 'pat@example.com', addresses: ['pat@corp.example.com'] });
     const answer = await runCommand(t.ctx, ada.principal, 'kind: SW owner: none | owner: steward', 'c1');
-    expect(JSON.stringify(answer)).toContain('SW-1');
-    expect(await ownerOfItem(t, 'SW-1')).toBe(pat.user.id);
-    const [c] = await get(t.ctx, ada.principal, ['SW-1']);
+    expect(JSON.stringify(answer)).toContain('ADA-1');
+    expect(await ownerOfItem(t, 'ADA-1')).toBe(pat.user.id);
+    const [c] = await get(t.ctx, ada.principal, ['ADA-1']);
     expect(c && 'card' in c && c.card.owner).toBe('pat@example.com');
   });
 
@@ -112,7 +112,7 @@ describe('a person by any of their addresses', () => {
     const pat = await ensureUser(t.ctx.db, t.ctx.log, DEFAULT_ORG, { subject: 'pat-sub', email: 'pat@example.com', addresses: ['pat@corp.example.com'] });
     await setWorkspaceScope(t.ctx.db, DEFAULT_ORG, wsId, 'program:7');
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Ship the storefront' }, 'p1');
-    expect(await ownerOfItem(t, 'SW-1')).toBe(pat.user.id);
+    expect(await ownerOfItem(t, 'ADA-1')).toBe(pat.user.id);
   });
 
   test("a steward the catalog names by its own key resolves through the addresses the steward's catalog entry lists", async () => {
@@ -133,7 +133,7 @@ describe('a person by any of their addresses', () => {
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Stock the shelves' }, 'p1');
     const pat = await ensureUser(t.ctx.db, t.ctx.log, DEFAULT_ORG, { subject: 'pat-sub', email: 'pat@example.com' });
     expect(pat.user.id).toBe(pending);
-    expect(await ownerOfItem(t, 'SW-1')).toBe(pat.user.id);
+    expect(await ownerOfItem(t, 'ADA-1')).toBe(pat.user.id);
   });
 
   test("a steward the hub has no name for goes by the name their catalog entry gives, until a sign-in gives one", async () => {
@@ -184,17 +184,17 @@ describe('a person by any of their addresses', () => {
     await setWorkspaceScope(t.ctx.db, DEFAULT_ORG, wsId, 'ops');
     const cards = async () => t.ctx.db.query<{ key: string; state: string }>("select key, state from items where labels ->> 'detector' = 'steward-unresolved' order by number");
     await runDetectors(t.ctx, DEFAULT_ORG, 'net', [stewardUnresolved]);
-    expect(await cards()).toEqual([{ key: 'SI-1', state: 'open' }]);
+    expect(await cards()).toEqual([{ key: 'ADA-1', state: 'open' }]);
     // The tree is mended: the card ends with the hub's reason, and nobody has to dismiss it.
     await replaceScopes(t.ctx.db, DEFAULT_ORG, 'hub', tree('person:ada@example.com'));
     await runDetectors(t.ctx, DEFAULT_ORG, 'net', [stewardUnresolved]);
-    expect(await cards()).toEqual([{ key: 'SI-1', state: 'dismissed' }]);
-    const moved = (await t.ctx.db.query<{ actor_kind: string; note: string }>("select e.actor_kind, e.data ->> 'note' as note from item_events e join items i on i.id = e.item_id where i.key = 'SI-1' and e.type = 'moved'"))[0]!;
+    expect(await cards()).toEqual([{ key: 'ADA-1', state: 'dismissed' }]);
+    const moved = (await t.ctx.db.query<{ actor_kind: string; note: string }>("select e.actor_kind, e.data ->> 'note' as note from item_events e join items i on i.id = e.item_id where i.key = 'ADA-1' and e.type = 'moved'"))[0]!;
     expect(moved).toEqual({ actor_kind: 'system', note: expect.stringContaining('Vantage no longer sees') });
     // It breaks the same way again: the same facts raise a new card, since no person chose to keep it.
     await replaceScopes(t.ctx.db, DEFAULT_ORG, 'hub', tree('team:nobody'));
     await runDetectors(t.ctx, DEFAULT_ORG, 'net', [stewardUnresolved]);
-    expect(await cards()).toEqual([{ key: 'SI-1', state: 'dismissed' }, { key: 'SI-2', state: 'open' }]);
+    expect(await cards()).toEqual([{ key: 'ADA-1', state: 'dismissed' }, { key: 'ADA-2', state: 'open' }]);
   });
   test('a top scope with no steward is the admins\' to hold, and a scope that names a stewardless scope folds into its card (VAN-3100)', async () => {
     const tree = [scope('org'), scope('devs', undefined, 'org'), { ...scope('site', 'devs', 'devs'), kind: 'program' }];

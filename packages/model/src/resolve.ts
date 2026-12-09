@@ -310,9 +310,9 @@ function checkKind(doc: Document, bag: DiagnosticBag): void {
   const kind = doc.kind;
   if (!kind) return;
   if (kind.lifecycle === undefined) {
-    if (kind.base === undefined) bag.error('kind-lifecycle', `kind ${kind.prefix} names no lifecycle`, { path: 'kind', hint: 'Name a lifecycle view in this file with lifecycle: <view id>, or build on a shipped kind with base: work-item' });
+    if (kind.base === undefined) bag.error('kind-lifecycle', `kind ${kind.name} names no lifecycle`, { path: 'kind', hint: 'Name a lifecycle view in this file with lifecycle: <view id>, or build on a shipped kind with base: work-item' });
     return;
   }
   const view = doc.views.find((v) => v.id === kind.lifecycle);
-  if (!view || view.kind !== 'lifecycle') bag.error('kind-lifecycle', `kind ${kind.prefix} follows ${kind.lifecycle}, which is not a lifecycle view in this file`, { path: 'kind.lifecycle', hint: `Lifecycle views here: ${doc.views.filter((v) => v.kind === 'lifecycle').map((v) => v.id).join(', ') || 'none'}` });
+  if (!view || view.kind !== 'lifecycle') bag.error('kind-lifecycle', `kind ${kind.name} follows ${kind.lifecycle}, which is not a lifecycle view in this file`, { path: 'kind.lifecycle', hint: `Lifecycle views here: ${doc.views.filter((v) => v.kind === 'lifecycle').map((v) => v.id).join(', ') || 'none'}` });
 }

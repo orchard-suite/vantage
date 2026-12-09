@@ -38,12 +38,12 @@ describe('a lifecycle that changes', () => {
     const owner = await t.bearer('author');
     const ws = ((await t.json('/api/v1/workspaces', { headers: owner.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
     expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ yaml: DRAWN }) })).status).toBe(201);
-    const slug = (await t.ctx.db.query<{ slug: string }>("select d.slug from documents d join item_kinds k on k.document_id = d.id where k.prefix = 'HW'"))[0]!.slug;
+    const slug = (await t.ctx.db.query<{ slug: string }>("select d.slug from documents d join item_kinds k on k.document_id = d.id where k.id = (select kind_id from key_codes where code = 'HW')"))[0]!.slug;
     const a = owner.principal;
     await put(t.ctx, a, { kind: 'HW', title: 'Fix the gate' }, 'p1');
-    await move(t.ctx, a, 'HW-1', { to: 'doing' }, 'm1');
+    await move(t.ctx, a, 'AUTH-1', { to: 'doing' }, 'm1');
     // The kind draws no way back, so starting it holds nothing and it stands in Doing with nobody on it.
-    expect((await findItem(t.ctx, a, 'HW-1')).item).toMatchObject({ state: 'doing', holders: [] });
+    expect((await findItem(t.ctx, a, 'AUTH-1')).item).toMatchObject({ state: 'doing', holders: [] });
 
     const saved = await t.json(`/api/v1/workspaces/${ws}/documents/${slug}`, { method: 'PUT', headers: owner.headers, body: JSON.stringify({ yaml: STOPS, expectedVersion: await headVersionOf(t, ws, slug) }) });
     expect(saved.status).toBe(200);
@@ -51,6 +51,6 @@ describe('a lifecycle that changes', () => {
     expect(queued).toHaveLength(1);
 
     expect(await reworkKind(t.ctx, a.orgId, queued[0]!.payload.kind)).toHaveLength(1);
-    expect((await findItem(t.ctx, a, 'HW-1')).item.state).toBe('open');
+    expect((await findItem(t.ctx, a, 'AUTH-1')).item.state).toBe('open');
   });
 });

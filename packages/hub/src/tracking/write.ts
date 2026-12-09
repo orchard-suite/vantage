@@ -5,6 +5,8 @@
  * (VAN-3120), appends one event, and answers one line. A write sent
  * twice with the same key answers the first line again and changes nothing.
  */
+import { rekind } from './rekind.ts';
+import { mint } from './codes.ts';
 import { tooLong } from '@vantage/model/too-long';
 import { queueGrant } from '../jobs/grant.ts';
 import { pinOf } from './footing-read.ts';
@@ -19,7 +21,7 @@ import { randomId } from '../crypto.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import { accessibleWorkspaces, lockText, workspaceLock, type LockedWorkspace } from '../authz.ts';
 import { lockedItemText } from './mirrored.ts';
-import { classOf, kindByPrefix, rootOf, startState, type KindDef, type KindRow } from './kinds.ts';
+import { classOf, kindNamed, rootOf, startState, type KindDef, type KindRow } from './kinds.ts';
 import { dayNames } from '../journal/goal-notes.ts';
 import { attests, checkMove, membersOf, namedBy, passes, type Members } from './gate.ts';
 import { groundOf } from './ground.ts';
@@ -28,7 +30,7 @@ import { answered, append, beatClaims, PendingStates, stateById, type Actor, typ
 import { CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE, working, type Claim, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
 import { findItem, requireAuthor, requireNotManaged, type Found } from './access.ts';
 import { goalUnderGoal, refuseContributor, refuseLoop, refuseNotPart } from './links.ts';
-import { requireApp, requirePerson } from './apps.ts';
+import { appKindIds, requireApp, requirePerson } from './apps.ts';
 import { dependents, rework } from './worked.ts';
 import { takeOn } from './take-on.ts';
 import { placement, type Place, type Placement } from './rank.ts';
@@ -244,8 +246,16 @@ export async function put(ctx: AppContext, p: Principal, input: PutInput, key: s
   }
   let found: Found | undefined;
   if (input.item) found = await findItem(ctx, p, input.item);
-  else if (input.ref && input.kind) found = await findItem(ctx, p, `${input.kind.toUpperCase()}:${input.ref}`).catch((err: unknown) => (err instanceof HttpError && err.status === 404 ? undefined : Promise.reject(err)));
+  else if (input.ref && input.kind) found = await findItem(ctx, p, `${ownerKind(input.kind)}:${input.ref}`).catch((err: unknown) => (err instanceof HttpError && err.status === 404 ? undefined : Promise.reject(err)));
   if (found) {
+    // An item named with another kind of its space becomes that kind and keeps its key (VAN-3144).
+    const next = input.item && input.kind ? await kindNamed(ctx.db, p.orgId, input.kind, found.kind.address.slice(0, found.kind.address.indexOf('/'))) : undefined;
+    if (input.item && input.kind && !next) throw new HttpError(404, `no kind ${input.kind}; a kind is a document with a kind block (guide#kinds-and-items)`);
+    if (next && next.id !== found.kind.id) {
+      const more = (Object.keys(input) as (keyof PutInput)[]).filter((k) => k !== 'item' && k !== 'kind' && input[k] !== undefined);
+      if (more.length) throw badRequest(`change ${found.item.key}'s kind alone, then its ${more.join(', ')}: its labels and states are the new kind's`);
+      return rekind(ctx, p, found, next, key);
+    }
     // A new body for an item approved work rests on marks each item it shakes (VAN-3111).
     const grounds = input.edits || (input.body !== undefined && input.body !== (await bodyOf(ctx, found.item))) ? [{ kind: 'item' as const, id: found.item.id, key: found.item.key }] : [];
     const shaken = grounds.length || input.touches ? await requireMarks(ctx, p, `${found.item.key}'s new text`, grounds, input.touches) : [];
@@ -254,47 +264,45 @@ export async function put(ctx: AppContext, p: Principal, input: PutInput, key: s
     return a;
   }
   if (input.touches) throw badRequest('a new item makes no approved work stale; touches goes on a change to an item that work rests on');
-  if (!input.kind) throw badRequest('a new item names its kind by prefix (kind: VAN); to change one, name it (item: VAN-12)');
-  const kind = await kindByPrefix(ctx.db, p.orgId, input.kind);
+  if (!input.kind) throw badRequest('a new item names its kind by its address (kind: shop/work); to change one, name it (item: VAN-12)');
+  const kind = await kindNamed(ctx.db, p.orgId, input.kind);
   if (!kind) throw new HttpError(404, `no kind ${input.kind}; a kind is a document with a kind block (guide#kinds-and-items)`);
   if (p.module) {
     const app = await requireApp(ctx, p);
-    if (!app.kinds.includes(kind.prefix)) throw forbidden(`app ${app.name} works ${app.kinds.join(', ') || 'no kinds'}, not ${kind.prefix}`);
+    if (!(await appKindIds(ctx.db, app)).includes(kind.id)) throw forbidden(`app ${app.name} works ${app.kinds.join(', ') || 'no kinds'}, not ${kind.address}`);
     if (input.asker && isRequest(kind.definition)) await requireFiles(ctx.db, p, kind.workspace_id, { asker: input.asker });
   } else {
     const ws = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === kind.workspace_id);
-    if (ws?.role !== 'author' && !isRequest(kind.definition)) throw forbidden(`a new ${kind.prefix} item needs the author role in the workspace that holds the kind`);
+    if (ws?.role !== 'author' && !isRequest(kind.definition)) throw forbidden(`a new ${kind.address} item needs the author role in the workspace that holds the kind`);
     if (!ws) await requireFiles(ctx.db, p, kind.workspace_id);
     // A label map with nothing in it sets nothing, as the text write sends for a request with no labels.
     const set = (['labels', 'parent', 'place', 'owner', 'scope', 'delegate', 'revision'] as const).filter((k) => input[k] !== undefined && !(k === 'labels' && !Object.keys(input.labels!).length));
-    if (ws?.role !== 'author' && set.length) throw forbidden(`a ${kind.prefix} request is filed with its title and body; its ${set.join(', ')} are set in triage`);
+    if (ws?.role !== 'author' && set.length) throw forbidden(`a ${kind.address} request is filed with its title and body; its ${set.join(', ')} are set in triage`);
   }
   if (!input.title?.trim()) throw badRequest('a new item needs a title');
   const def = kind.definition;
-  if (input.body !== undefined && def.owner) throw badRequest(`${kind.prefix} items are kept by ${def.owner}; the hub holds no body for them, only their state`);
+  if (input.body !== undefined && def.owner) throw badRequest(`${kind.address} items are kept by ${def.owner}; the hub holds no body for them, only their state`);
   if (input.edits) throw badRequest('a new item has no body to edit; send its body');
-  if (input.body !== undefined) refusePersonLines(`a new ${kind.prefix} item`, '', input.body);
+  if (input.body !== undefined) refusePersonLines(`a new ${kind.address} item`, '', input.body);
   const labels = Object.fromEntries(Object.entries(checkLabels(def, input.labels ?? {})).filter((e): e is [string, LabelValue] => e[1] !== null));
-  goalLabels(def, `a new ${kind.prefix} item`, labels);
+  goalLabels(def, `a new ${kind.address} item`, labels);
   checkDates(def, labels);
   const parent = input.parent ? await parentLink(ctx, p, kind, input.parent, kind.workspace_id) : undefined;
   const members = await membersOf(ctx.db, p.orgId, def);
   // An item serves the scope it names, or its workspace's; with no owner named it takes that scope's steward.
   const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null);
   const owner = input.owner && input.owner !== STEWARD ? await ownerOf(ctx.db, p, input.owner) : input.owner === null ? null : at.steward;
-  const delegation = input.delegate !== undefined && input.delegate !== false ? await delegationOf(ctx.db, p, { key: `a new ${kind.prefix} item`, owner }, input.delegate) : null;
+  const delegation = input.delegate !== undefined && input.delegate !== false ? await delegationOf(ctx.db, p, { key: `a new ${kind.address} item`, owner }, input.delegate) : null;
   // A proposal's changes resolve against the plan now, or it is refused; it records the plan it was made against.
   const plan = isProposal(def) ? await planOfProposal(ctx, p, input.body ?? '') : undefined;
   const id = randomId();
   const made = await commit({ ctx, p, key }, undefined, async (tx) => {
-    const n = await tx.query<{ number: number }>('update item_kinds set next_number = next_number + 1 where id = $1 returning next_number - 1 as number', [kind.id]);
-    const number = Number(n[0]!.number);
-    const itemKey = `${kind.prefix}-${number}`;
+    const { series, number, key: itemKey } = await mint(tx, kind);
     const bodyId = input.body !== undefined ? await saveBody(tx, id, input.body) : null;
     const start = startState(def);
     const placed = input.place ? await placement(tx, kind, { id, key: itemKey }, labels, input.place) : undefined;
     const events: { id: string; data: EventData }[] = [
-      { id, data: { type: 'created', key: itemKey, number, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, askerId: p.module ? (input.asker ?? null) : p.userId, ...(!p.module && p.agent ? { askerAgent: p.agent.id } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
+      { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, askerId: p.module ? (input.asker ?? null) : p.userId, ...(!p.module && p.agent ? { askerAgent: p.agent.id } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
       ...(delegation ? [{ id, data: { type: 'delegated' as const, to: delegation } }] : []),
       ...(parent ? [{ id, data: { type: 'linked' as const, rel: 'part-of' as const, target: parent } }] : []),
       ...(placed ? placedEvents(id, placed) : []),
@@ -573,3 +581,6 @@ export type { Members };
 export { link } from './link-write.ts';
 export { attach, FILE_MAX } from './attach-write.ts';
 
+
+/** A kind's name as an owner's key carries it: an address as it stands, a code in upper case. */
+const ownerKind = (kind: string): string => (kind.includes('/') ? kind.toLowerCase() : kind.toUpperCase());

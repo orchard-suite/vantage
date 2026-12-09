@@ -27,9 +27,9 @@ export class Plan {
 
   constructor(private readonly host: PlanHost) {}
 
-  private lifecycle: { readonly view: string; readonly prefix: string; readonly counts: Readonly<Record<string, number>> } | undefined;
+  private lifecycle: { readonly view: string; readonly kind: string; readonly name: string; readonly counts: Readonly<Record<string, number>> } | undefined;
 
-  set(items: readonly HubPlanItem[], lifecycle?: { view: string; prefix: string; counts: Record<string, number> }): void {
+  set(items: readonly HubPlanItem[], lifecycle?: { view: string; kind: string; name: string; counts: Record<string, number> }): void {
     this.items = items;
     this.lifecycle = lifecycle;
   }
@@ -41,7 +41,7 @@ export class Plan {
     for (const b of drawn.boxes) {
       const n = l.counts[b.id] ?? 0;
       const badge = h('span', `v-plan-count${n ? '' : ' none'}`, String(n));
-      badge.title = `${n} ${l.prefix} item${n === 1 ? '' : 's'} in ${b.name}`;
+      badge.title = `${n} ${l.name} item${n === 1 ? '' : 's'} in ${b.name}`;
       badge.style.left = `${b.x + b.w}px`;
       badge.style.top = `${b.y}px`;
       layer.appendChild(badge);

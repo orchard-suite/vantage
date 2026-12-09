@@ -69,7 +69,7 @@ export class Underway {
       first ??= { s, why: answer.why, grantor };
     }
     const key = prior?.key ?? (data.type === 'created' ? data.key : undefined);
-    const what = key ?? `a new ${def.prefix} item`;
+    const what = key ?? `a new ${def.name} item`;
     const agent = this.p.agent?.label ?? 'an agent';
     throw new PolicyRefusal(`${what} was not changed: ${first!.why}`, {
       orgId: this.p.orgId,

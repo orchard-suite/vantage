@@ -39,15 +39,15 @@ describe('agents act for a person', () => {
     const token = await deviceToken(t, ada.principal.userId, { name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
     const hub = await agent(t, { authorization: `Bearer ${token}` });
     await hub.call('vantage_write', { writes: [{ address: 'SW', text: '---\ntitle: Cache the prices\n---\n\nDone when prices answer from the cache.\n' }] });
-    await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'SW-1', note: 'Started on the cache.' }] } });
+    await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'ADA-1', note: 'Started on the cache.' }] } });
     const events = await t.ctx.db.query<{ actor_id: string; agent_id: string | null; actor_kind: string }>("select actor_id, agent_id, actor_kind from item_events order by position");
     expect(events.every((e) => e.actor_id === ada.principal.userId && e.agent_id !== null && e.actor_kind === 'agent')).toBe(true);
-    const history = await hub.call('vantage_read', { addresses: ['SW-1#history'] });
+    const history = await hub.call('vantage_read', { addresses: ['ADA-1#history'] });
     expect(history).toContain('claude-code on laptop-1 for ada@example.com: added a note');
     const feed = (await t.json('/api/v1/changes', { headers: ada.headers })).body['changes'] as { actor: string; agent?: string }[];
     expect(feed[0]).toMatchObject({ actor: 'ada@example.com', agent: 'claude-code on laptop-1' });
     // The person's own key records no agent, and a key with no agent is a token, never a person (VAN-3102).
-    await t.json('/api/v1/items/SW-1/notes', { method: 'POST', headers: { ...ada.headers, 'idempotency-key': 'own' }, body: JSON.stringify({ text: 'Mine.' }) });
+    await t.json('/api/v1/items/ADA-1/notes', { method: 'POST', headers: { ...ada.headers, 'idempotency-key': 'own' }, body: JSON.stringify({ text: 'Mine.' }) });
     const own = await t.ctx.db.query<{ agent_id: string | null; actor_kind: string }>('select agent_id, actor_kind from item_events order by position desc limit 1');
     expect(own[0]).toEqual({ agent_id: null, actor_kind: 'token' });
   });

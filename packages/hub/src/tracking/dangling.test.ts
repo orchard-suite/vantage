@@ -13,7 +13,7 @@ views:
   - { id: context, title: Context, include: { tags: [] } }
 `;
 
-/** PLAN-1 retires the cache, changes the api, and names the queue's box, in a shop that holds all three. */
+/** AUTH-1 retires the cache, changes the api, and names the queue's box, in a shop that holds all three. */
 async function seeded() {
   const t = await testApp();
   const me = await t.bearer('author');
@@ -22,7 +22,7 @@ async function seeded() {
   expect(await hub.call('vantage_write', { writes: [{ address: `${ws}/plan`, text: PLAN }, { address: `${ws}/shop`, text: SHOP(['cache', 'api', 'queue']) }] })).toContain('saved');
   await hub.call('vantage_write', { writes: [{ address: 'PLAN', text: '---\ntitle: Retire the cache\n---\n\nBody.\n' }] });
   const links = [['retires', 'cache'], ['changes', 'api'], ['box', 'queue']] as const;
-  expect(await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: links.map(([rel, id]) => ({ item: 'PLAN-1', link: { rel, target: `${ws}/shop#${id}` } })) } })).not.toContain('400');
+  expect(await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: links.map(([rel, id]) => ({ item: 'AUTH-1', link: { rel, target: `${ws}/shop#${id}` } })) } })).not.toContain('400');
   return { t, hub, ws };
 }
 
@@ -31,29 +31,29 @@ describe('a link to a box deleted since stays readable and removable', () => {
     const { hub, ws } = await seeded();
     const saved = await hub.call('vantage_write', { writes: [{ address: `${ws}/shop`, text: SHOP(['other']) }] });
     expect(saved).toContain('items still link to boxes or views this save took away');
-    expect(saved).toContain('PLAN-1 box queue; PLAN-1 changes api.');
+    expect(saved).toContain('AUTH-1 box queue; AUTH-1 changes api.');
     expect(saved).not.toContain('retires cache');
   });
 
   test("the item's links mark each deleted box, and unlink takes each away without asking that the box exist", async () => {
     const { hub, ws } = await seeded();
     await hub.call('vantage_write', { writes: [{ address: `${ws}/shop`, text: SHOP(['api']) }] });
-    const before = await hub.call('vantage_read', { addresses: ['PLAN-1#links'] });
+    const before = await hub.call('vantage_read', { addresses: ['AUTH-1#links'] });
     expect(before).toContain(`${ws}/shop#cache (box deleted)`);
     expect(before).toContain(`${ws}/shop#queue (box deleted)`);
     expect(before).not.toContain(`${ws}/shop#api (box deleted)`);
-    const unlinked = await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'PLAN-1', unlink: { rel: 'retires', target: `${ws}/shop#cache` } }, { item: 'PLAN-1', unlink: { rel: 'box', target: `${ws}/shop#queue` } }] } });
-    expect(unlinked).toContain(`PLAN-1 (Retire the cache) no longer retires ${ws}/shop#cache`);
-    expect(unlinked).toContain(`PLAN-1 no longer box ${ws}/shop#queue`);
-    const after = await hub.call('vantage_read', { addresses: ['PLAN-1#links'] });
+    const unlinked = await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-1', unlink: { rel: 'retires', target: `${ws}/shop#cache` } }, { item: 'AUTH-1', unlink: { rel: 'box', target: `${ws}/shop#queue` } }] } });
+    expect(unlinked).toContain(`AUTH-1 (Retire the cache) no longer retires ${ws}/shop#cache`);
+    expect(unlinked).toContain(`AUTH-1 no longer box ${ws}/shop#queue`);
+    const after = await hub.call('vantage_read', { addresses: ['AUTH-1#links'] });
     expect(after).not.toContain('deleted');
     expect(after).toContain(`${ws}/shop#api`);
   });
 
   test('unlinking a link the item does not hold changes nothing, whether or not its box exists', async () => {
     const { hub, ws } = await seeded();
-    const answer = await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'PLAN-1', unlink: { rel: 'retires', target: `${ws}/shop#api` } }, { item: 'PLAN-1', unlink: { rel: 'retires', target: `${ws}/shop#nowhere` } }] } });
-    expect(answer).toContain(`unchanged: PLAN-1 (Retire the cache) has no retires link to ${ws}/shop#api`);
-    expect(answer).toContain(`unchanged: PLAN-1 has no retires link to ${ws}/shop#nowhere`);
+    const answer = await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-1', unlink: { rel: 'retires', target: `${ws}/shop#api` } }, { item: 'AUTH-1', unlink: { rel: 'retires', target: `${ws}/shop#nowhere` } }] } });
+    expect(answer).toContain(`unchanged: AUTH-1 (Retire the cache) has no retires link to ${ws}/shop#api`);
+    expect(answer).toContain(`unchanged: AUTH-1 has no retires link to ${ws}/shop#nowhere`);
   });
 });

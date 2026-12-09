@@ -25,7 +25,7 @@ const owner = (o: Partial<Space> = {}): Space => ({
     name: 'Harbor',
     rename: 'Harbor',
     owner: { who: 'Ada (user@example.com)', team: true, handOver: true },
-    place: { area: false, edit: true, scopeId: null, programId: null, level: 'internal', levelWho: 'everyone in the organization', levels: ['general', 'internal', 'restricted'], workKind: null, scopes: [{ id: 'retail', name: 'Retail', kind: 'department' }], kinds: [{ prefix: 'SHIP', name: 'Shipment' }] },
+    place: { area: false, edit: true, scopeId: null, programId: null, level: 'internal', levelWho: 'everyone in the organization', levels: ['general', 'internal', 'restricted'], workKind: null, scopes: [{ id: 'retail', name: 'Retail', kind: 'department' }], kinds: [{ address: 'harbor/shipment', name: 'Shipment' }] },
     keeping: { edit: true, keep: 20, guest: true, hubGuest: true, area: false, boards: [] },
   },
   members: {
@@ -39,7 +39,7 @@ const owner = (o: Partial<Space> = {}): Space => ({
     ],
     deletes: { rule: 'makers', edit: true },
   },
-  kinds: { add: true, list: [{ prefix: 'SHIP', name: 'Shipment', flow: '/w/harbor/flow/SHIP', items: 3 }] },
+  kinds: { add: true, list: [{ address: 'harbor/shipment', name: 'Shipment', flow: '/w/harbor/flow/shipment', items: 3 }] },
   connectors: { approval: false, cards: [{ id: 'c1', name: 'Azure', connector: 'push', line: 'push / azure', clientId: 'app-azure', counts: { entities: 4, relations: 2, bound: 1 }, pill: { tone: 'ok', text: 'Healthy' }, last: 'Last run 2 minutes ago', runs: 'Runs every 60 minutes', run: `${API}/connectors/c1/run` }] },
   publications: { approval: true, lines: [] },
   notify: { edit: true, to: 'bo@example.com', kinds: [{ kind: 'drift', words: 'A picture drifts from its source', on: true }, { kind: 'review', words: 'A review is asked', on: false }] },
@@ -113,13 +113,13 @@ describe("a space's settings, for its owner", () => {
     const sent = wire();
     const c = drawIn(<SpaceSettingsView view={owner()} />).container;
     fireEvent.submit(c.querySelector('#sp-scope')!.closest('form')!);
-    fireEvent.change(c.querySelector('#sp-work')!, { target: { value: 'SHIP' } });
+    fireEvent.change(c.querySelector('#sp-work')!, { target: { value: 'harbor/shipment' } });
     fireEvent.submit(c.querySelector('#sp-work')!.closest('form')!);
     fireEvent.click(button(c, 'Restricted'));
     await settle();
     expect(sent).toEqual([
       { url: `${API}/scope`, method: 'PUT', body: { scope: null } },
-      { url: `${API}/scope`, method: 'PUT', body: { workKind: 'SHIP' } },
+      { url: `${API}/scope`, method: 'PUT', body: { workKind: 'harbor/shipment' } },
       { url: `${API}/scope`, method: 'PUT', body: { level: 'restricted' } },
     ]);
   });
@@ -144,16 +144,16 @@ describe("a space's settings, for its owner", () => {
   test('the board Boards opens saves as the space setting, and the list of boards unpins it (VAN-5034)', async () => {
     const sent = wire();
     const base = owner();
-    const view = owner({ general: { ...base.general, keeping: { ...base.general.keeping, boards: [{ prefix: 'SHIP', name: 'Shipment' }, { prefix: 'SHR', name: 'Roadmap' }], board: 'SHR' } } });
+    const view = owner({ general: { ...base.general, keeping: { ...base.general.keeping, boards: [{ address: 'harbor/shipment', name: 'Shipment' }, { address: 'harbor/roadmap', name: 'Roadmap' }], board: 'harbor/roadmap' } } });
     const c = drawIn(<SpaceSettingsView view={view} />).container;
     const pick = c.querySelector('#sp-board') as HTMLSelectElement;
-    expect(pick.value).toBe('SHR');
+    expect(pick.value).toBe('harbor/roadmap');
     fireEvent.submit(pick.closest('form')!);
     fireEvent.change(pick, { target: { value: '' } });
     fireEvent.submit(pick.closest('form')!);
     await settle();
     expect(sent).toEqual([
-      { url: API, method: 'PATCH', body: { settings: { board: 'SHR' } } },
+      { url: API, method: 'PATCH', body: { settings: { board: 'harbor/roadmap' } } },
       { url: API, method: 'PATCH', body: { settings: { board: null } } },
     ]);
   });

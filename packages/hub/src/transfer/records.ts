@@ -15,7 +15,7 @@ import { listPlaced, registryByPrefix, reindex } from '../decisions/repo.ts';
 import { indexRecord } from '../decisions/citations.ts';
 import { present, recordUrl } from '../decisions/read.ts';
 import { recordText } from '../text/record-text.ts';
-import { prefixTaken } from '../tracking/kinds.ts';
+import { codeTaken } from '../tracking/codes.ts';
 import { HUB_DIR, idTaken, insertRow, rowsOf, type Json, type JsonRow, type KeptLine, type People } from './rows.ts';
 
 const DIR = `${HUB_DIR}/records/`;
@@ -100,7 +100,7 @@ async function placeRegistry(db: Db, orgId: string, workspaceId: string, registr
   if (existing) {
     return existing.workspace_id === workspaceId ? { id: existing.id, line: { kind: 'registry', name: prefix, status: 'exists' } } : { id: undefined, line: { kind: 'registry', name: prefix, status: 'refused', why: `another workspace's registry holds the prefix ${prefix}` } };
   }
-  if (await prefixTaken(db, orgId, prefix)) return { id: undefined, line: { kind: 'registry', name: prefix, status: 'refused', why: `a kind of item holds the prefix ${prefix}` } };
+  if (await codeTaken(db, orgId, prefix)) return { id: undefined, line: { kind: 'registry', name: prefix, status: 'refused', why: `a space's work holds, or once held, the code ${prefix}` } };
   const exported = String(registry['id']);
   const free = !(await db.query('select 1 as x from decision_registries where id = $1', [exported])).length;
   const id = free ? exported : randomId();

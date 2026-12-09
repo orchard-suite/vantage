@@ -12,7 +12,7 @@
  * keeps why. What a fire sends is its own outbox (runner.ts).
  */
 import { itemsWithJob, jobOfState, namesJob, sendToJob } from './triage.ts';
-import { kindById, type KindDef } from '../tracking/kinds.ts';
+import { kindById, kindIds, type KindDef } from '../tracking/kinds.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -121,8 +121,8 @@ export async function jobPass(ctx: AppContext, orgId: string, now = new Date()):
   }
   // Up to the oldest write still open: the bookmark never passes an event that has yet to commit (VAN-3120).
   const bound = await feedBound(ctx.db);
-  const events = await ctx.db.query<{ position: string; item_id: string; kind_id: string; workspace_id: string; actor_id: string | null; agent_id: string | null; type: string; prefix: string; from: string | null; to: string | null; state: string }>(
-    `select e.position, e.item_id, i.kind_id, i.workspace_id, e.actor_id, e.agent_id, e.type, k.prefix, e.data->>'from' as from, e.data->>'to' as to, i.state from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
+  const events = await ctx.db.query<{ position: string; item_id: string; kind_id: string; workspace_id: string; actor_id: string | null; agent_id: string | null; type: string; from: string | null; to: string | null; state: string }>(
+    `select e.position, e.item_id, i.kind_id, i.workspace_id, e.actor_id, e.agent_id, e.type, e.data->>'from' as from, e.data->>'to' as to, i.state from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
       where e.org_id = $1 and e.position > $2 and e.position <= $3 order by e.position limit ${PASS_BATCH}`,
     [orgId, mark.position, bound],
   );
@@ -135,8 +135,9 @@ export async function jobPass(ctx: AppContext, orgId: string, now = new Date()):
     };
     for (const i of installs) {
       const own = new Set(await templateAgents(ctx.db, orgId, i.template));
+      const wanted = i.trigger.on === 'item' && i.trigger.kinds?.length ? await kindIds(ctx.db, orgId, i.trigger.kinds, await slugOf(ctx.db, i.workspaceId)) : undefined;
       const mine = events.filter((e) => e.workspace_id === i.workspaceId && !(e.agent_id && own.has(e.agent_id)));
-      const hits = i.trigger.on === 'triage' ? await triageHits(ctx, orgId, i, mine, defOf) : mine.filter((e) => matchesItem(i.trigger, e.type, e.prefix));
+      const hits = i.trigger.on === 'triage' ? await triageHits(ctx, orgId, i, mine, defOf) : mine.filter((e) => matchesItem(i.trigger, e.type, e.kind_id, wanted));
       const people = i.mode === 'workspace' ? (hits.length && isOn(i) ? [null] : []) : [...new Set(hits.map((e) => e.actor_id).filter((u): u is string => !!u && isOn(i, u)))];
       for (const person of people) {
         await queueCheck(ctx.db, orgId, { install: i.id, person, items: true }, `job-check:${i.id}:${person ?? 'workspace'}:items`, new Date(now.getTime() + ITEM_QUIET_MINUTES * 60_000), false);
@@ -169,9 +170,12 @@ async function triageHits<E extends { item_id: string; kind_id: string; type: st
   return hits;
 }
 
-function matchesItem(t: JobTrigger, type: string, prefix: string): boolean {
-  return t.on === 'item' && t.events.includes(type as never) && (!t.kinds?.length || t.kinds.includes(prefix));
+/** Whether an event is one the trigger names; `kinds` is the trigger's kinds by id, when it names any. */
+function matchesItem(t: JobTrigger, type: string, kindId: string, kinds: readonly string[] | undefined): boolean {
+  return t.on === 'item' && t.events.includes(type as never) && (!kinds || kinds.includes(kindId));
 }
+
+const slugOf = async (db: Db, workspaceId: string): Promise<string | undefined> => (await maybe<{ slug: string }>(db, 'select slug from workspaces where id = $1', [workspaceId]))?.slug;
 
 /** Whether a clock time (`HH:MM`, the estate's) is the minute containing `at`. */
 const atClock = (clock: string, at: Date): boolean => cronMatches(`${Number(clock.slice(3))} ${Number(clock.slice(0, 2))} * * *`, at);
@@ -254,12 +258,12 @@ export async function workSince(ctx: AppContext, i: Install, person: string | nu
   const own = await templateAgents(ctx.db, i.orgId, i.template);
   const t = i.trigger;
   const types = t.on === 'item' ? [...t.events] : null;
-  const kinds = t.on === 'item' && t.kinds?.length ? [...t.kinds] : null;
+  const kinds = t.on === 'item' && t.kinds?.length ? await kindIds(ctx.db, i.orgId, t.kinds, await slugOf(ctx.db, i.workspaceId)) : null;
   const items = await ctx.db.query<{ n: number; first: string | null }>(
     `select count(*)::int as n, min(i.key) as first
        from items i join item_kinds k on k.id = i.kind_id cross join lateral (select * from item_events x where x.item_id = i.id and x.at > $3) e
       where i.org_id = $1 and i.workspace_id = $2 and i.updated_at > $3 and (e.agent_id is null or not (e.agent_id = any($4::text[])))
-        and ($5::text is null or e.actor_id = $5) and ($6::text[] is null or e.type = any($6::text[])) and ($7::text[] is null or k.prefix = any($7::text[]))`,
+        and ($5::text is null or e.actor_id = $5) and ($6::text[] is null or e.type = any($6::text[])) and ($7::text[] is null or k.id = any($7::text[]))`,
     [i.orgId, i.workspaceId, from, own, person, types, kinds],
   );
   const journal = t.on === 'item' ? 0 : Number((await ctx.db.query<{ n: number }>('select count(*)::int as n from journal_versions where org_id = $1 and created_at > $2 and ($3::text is null or author_user_id = $3) and ($3::text is not null or workspace_id = $4)', [i.orgId, from, person, i.workspaceId]))[0]?.n ?? 0);

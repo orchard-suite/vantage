@@ -26,8 +26,8 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
-import { requireApp } from '../tracking/apps.ts';
-import { kindByPrefix } from '../tracking/kinds.ts';
+import { appKindIds, requireApp } from '../tracking/apps.ts';
+import { kindById, kindNamed } from '../tracking/kinds.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { checkScope } from '../tracking/owner.ts';
 import { put, type WriteAnswer } from '../tracking/write.ts';
@@ -107,16 +107,19 @@ export async function takeEvent(ctx: AppContext, p: Principal, raw: unknown): Pr
   if (!data.success) throw badRequest(`a ${REQUEST_EVENT} event's data is { title, body, scope, asker, kind, labels }: ${data.error.issues.map((i) => `${i.path.join('.') || 'data'} ${i.message}`).join('; ')}`);
   const d = data.data;
   const kinds = [];
-  for (const prefix of d.kind ? [d.kind.toUpperCase()] : app.kinds) {
-    const k = await kindByPrefix(ctx.db, p.orgId, prefix);
+  const works = await appKindIds(ctx.db, app);
+  const home = (await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [app.workspace_id]))?.slug;
+  const asked = d.kind ? await kindNamed(ctx.db, p.orgId, d.kind, home) : undefined;
+  for (const id of asked ? [asked.id] : works) {
+    const k = await kindById(ctx.db, id);
     if (k && isRequest(k.definition)) kinds.push(k);
   }
-  if (d.kind && !app.kinds.includes(d.kind.toUpperCase())) throw forbidden(`app ${app.name} works ${app.kinds.join(', ') || 'no kinds'}, not ${d.kind}`);
-  if (kinds.length !== 1) throw badRequest(kinds.length ? `app ${app.name} works ${kinds.length} request kinds; name one with data.kind: ${kinds.map((k) => k.prefix).join(', ')}` : `app ${app.name} works no request kind${d.kind ? ` named ${d.kind}` : ''}; a request kind builds on the shipped request`);
+  if (d.kind && !(asked && works.includes(asked.id))) throw forbidden(`app ${app.name} works ${app.kinds.join(', ') || 'no kinds'}, not ${d.kind}`);
+  if (kinds.length !== 1) throw badRequest(kinds.length ? `app ${app.name} works ${kinds.length} request kinds; name one with data.kind: ${kinds.map((k) => k.address).join(', ')}` : `app ${app.name} works no request kind${d.kind ? ` named ${d.kind}` : ''}; a request kind builds on the shipped request`);
   const asker = await personByAddress(ctx.db, p.orgId, d.asker);
   if (!asker) throw new HttpError(422, `no person ${d.asker} in this organization; the asker is a person of the hub`);
   const scope = await checkScope(ctx.db, p.orgId, d.scope);
-  const answer = await put(ctx, p, { kind: kinds[0]!.prefix, title: d.title, copied: true, ...(d.body !== undefined ? { body: d.body } : {}), ...(d.labels !== undefined ? { labels: d.labels } : {}), scope, asker }, `event:${event.source}:${event.id}`.slice(0, 200));
+  const answer = await put(ctx, p, { kind: kinds[0]!.address, title: d.title, copied: true, ...(d.body !== undefined ? { body: d.body } : {}), ...(d.labels !== undefined ? { labels: d.labels } : {}), scope, asker }, `event:${event.source}:${event.id}`.slice(0, 200));
   ctx.log.info('events.door.filed', { client: app.client_id, event: event.id, key: answer.key, status: answer.status });
   return { event: 'filed', answer };
 }

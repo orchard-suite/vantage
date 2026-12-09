@@ -10,6 +10,7 @@
  * broker as every item event does. The hub runs no sandbox and calls no
  * runtime.
  */
+import { kindIds } from '../tracking/kinds.ts';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -67,9 +68,9 @@ export interface Offer {
   readonly error?: string;
 }
 
-/** The kinds a template's `offered` field names, as the runtime writes it: prefixes joined by commas. */
+/** The kinds a template's `offered` field names, as the runtime writes it: kind names joined by commas, each an address or a code that was a kind's prefix. */
 export function offeredKinds(offered: string | null): readonly string[] {
-  return (offered ?? '').split(',').map((k) => k.trim().toUpperCase()).filter(Boolean);
+  return (offered ?? '').split(',').map((k) => k.trim()).filter(Boolean);
 }
 
 /** The agents named for templates that a live token signs in, each with the workspaces its tokens reach. */
@@ -104,9 +105,10 @@ export async function offerFor(ctx: AppContext, p: Principal, item: ItemState): 
   const log = ctx.log.child({ task: 'catalog.templates' });
   const started = Date.now();
   try {
-    const kind = item.key.slice(0, item.key.lastIndexOf('-')).toUpperCase();
     const listed = ListSchema.parse(await catalogCall(ctx, p.orgId, setting, 'GET', `/v1/entities?blueprint=${TEMPLATE_BLUEPRINT}&fields=version,owner,discipline,model,offered,tested&limit=${ROWS}`)).entities;
-    const onKind = listed.filter((e) => offeredKinds(e.fields.offered).includes(kind));
+    const offers = new Map<string, boolean>();
+    for (const e of listed) offers.set(e.key, (await kindIds(ctx.db, p.orgId, offeredKinds(e.fields.offered))).includes(item.kindId));
+    const onKind = listed.filter((e) => offers.get(e.key));
     const agents = await templateAgents(ctx, p.orgId, onKind.map((e) => e.key));
     const reachable = onKind.filter((e) => agents.get(e.key)?.scopes.some((s) => scopeReaches(s, item.workspaceId)));
     const person = await personOf(ctx.db, p);
