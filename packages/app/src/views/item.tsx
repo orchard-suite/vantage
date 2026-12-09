@@ -132,8 +132,9 @@ function Band({ m }: { readonly m: ItemModel }) {
   const w = useWrite();
   const [open, setOpen] = useState<string | null>(null);
   const moves = m.state.moves;
-  // While a question is open, the answer is the move (VAN-3147): no move leads, and the card says whose turn it is.
+  // While a question is open, the answer is the move (VAN-3147): no move on shows, only moves back or aside, and the card says whose turn it is.
   const asking = !!m.agents?.runs?.question;
+  const shown = asking ? moves.filter((o) => o.way !== 'on') : moves;
   const lead = asking ? undefined : moves.find((o) => o.way === 'on');
   const note = moves.find((o) => o.to === open);
   const press = (o: MoveModel): void => {
@@ -155,8 +156,8 @@ function Band({ m }: { readonly m: ItemModel }) {
         <Holding m={m} />
       </p>
       <div className="it-moves">
-        {moves.map((o) => (
-          <button key={o.to} type="button" className={o === lead ? 'btn primary' : o.way === 'on' && !asking ? 'btn' : 'btn ghost'} disabled={w.busy} aria-expanded={o.note === 'none' ? undefined : open === o.to} title={o.label} onClick={() => press(o)}>
+        {shown.map((o) => (
+          <button key={o.to} type="button" className={o === lead ? 'btn primary' : o.way === 'on' ? 'btn' : 'btn ghost'} disabled={w.busy} aria-expanded={o.note === 'none' ? undefined : open === o.to} title={o.label} onClick={() => press(o)}>
             {o.button}
           </button>
         ))}
