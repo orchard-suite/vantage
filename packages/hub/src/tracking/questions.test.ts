@@ -16,7 +16,7 @@ import { retirePersonLines } from './person-lines.ts';
 import type { KindDef } from './kinds.ts';
 
 /** Choices of the chat's question shape, each with a line (VAN-3142). */
-const choose = (...labels: string[]) => ({ choices: labels.map((label) => ({ label, line: `Pick ${label}.` })) });
+const choose = (...labels: string[]) => ({ header: 'A question', why: 'The work waits on it.', choices: labels.map((label, i) => ({ label, line: `Pick ${label}.`, ...(i === 0 ? { pick: true, because: 'It is the safer path.' } : {}) })) });
 
 
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
@@ -59,7 +59,7 @@ describe('a question on an item', () => {
     const { t, me, item } = await seeded();
     await put(t.ctx, me.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
     // Not started: it stays open.
-    expect((await ask(t.ctx, me.principal, 'AUTH-1', 'Which region holds the cache?', 'a1')).line).toBe('AUTH-1 asks a person; it stays in open and waits on their answer');
+    expect((await ask(t.ctx, me.principal, 'AUTH-1', 'Which region holds the cache?', 'a1', { header: 'A question', why: 'The work waits on it.', words: true })).line).toBe('AUTH-1 asks a person; it stays in open and waits on their answer');
     const asked = await item('AUTH-1');
     expect(asked.state).toBe('open');
     expect(asked.questions.map((q) => [q.text, q.to])).toEqual([['Which region holds the cache?', [{ kind: 'user', id: me.principal.userId }]]]);
@@ -78,7 +78,7 @@ describe('a question on an item', () => {
     expect(await hasFact(t.ctx.db, answered.id, 'waiting')).toBe(false);
     // Done work asks nothing more.
     await move(t.ctx, me.principal, 'AUTH-1', { to: 'done' }, 'm2');
-    expect((await refusal(ask(t.ctx, me.principal, 'AUTH-1', 'One more thing?', 'a3'))).status).toBe(409);
+    expect((await refusal(ask(t.ctx, me.principal, 'AUTH-1', 'One more thing?', 'a3', { header: 'A question', why: 'The work waits on it.', words: true }))).status).toBe(409);
   });
 
   test('on a roadmap item, an agent asks with answers as on a work item; its person sees it on the Desk, the card, the roadmap, and a query, and the answer clears it', async () => {

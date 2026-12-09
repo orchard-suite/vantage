@@ -64,7 +64,7 @@ describe("what is left of a run's hand-out", () => {
     await claim(t.ctx, a, 'ADA-3', undefined, 'c1', { name: 'Open the shop', words: 'go: build all of ADA-1', items: ['ADA-1'] });
     await claim(t.ctx, me.principal, 'ADA-6', undefined, 'c4');
     await move(t.ctx, me.principal, 'ADA-6', { to: 'doing' }, 'm4');
-    await ask(t.ctx, me.principal, 'ADA-6', 'Which day do we open?', 'q4');
+    await ask(t.ctx, me.principal, 'ADA-6', 'Which day do we open?', 'q4', { header: 'A question', why: 'The work waits on it.', words: true });
     const left = await leftOf(t.ctx, me.principal, 'run-aaaa1111');
     expect(left.handout).toBe('Open the shop');
     // ADA-1 is carried by its parts; ADA-5 is Bob's and stays out.

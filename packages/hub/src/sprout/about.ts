@@ -43,7 +43,7 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string): Promise<Ab
     `Link: ${href}`,
     `State: ${stateOf(def, s.state)?.text ?? s.state}.`,
     `Who is on the other end: ${end.line}`,
-    ...(q ? ['', `## The question it asks: ${q.card.header}${q.card.multi ? ', several picks' : ''}`, q.card.text, ...q.card.choices.map((c, i) => `${i + 1}. ${c.label}${c.pick ? ' (the asker\'s pick)' : ''}${c.line ? `: ${c.line}` : ''}`)] : []),
+    ...(q ? ['', `## The question it asks: ${q.card.header}${q.card.multi ? ', several picks' : ''}`, ...(q.card.why ? [`Why now: ${q.card.why}`] : []), q.card.text, ...q.card.choices.map((c, i) => `${i + 1}. ${c.label}${c.pick ? ` (the asker's pick${c.because ? `, because ${c.because}` : ''})` : ''}${c.line ? `: ${c.line}` : ''}`)] : []),
     ...(note ? ['', `## Its last note (${note.at})`, note.text] : []),
     ...(answer ? ['', '## What an answer would cause', answer.before, `The answer clears the question and ${s.key} stays where it is. Only the person answers it, on the card or the item's page; you never answer for them.`] : []),
     ...(moves.length ? ['', '## Moves open to the person', ...moves.map((m) => `- ${m.label} (to ${m.to})`)] : []),

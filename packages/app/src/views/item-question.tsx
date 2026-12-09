@@ -1,8 +1,9 @@
 /**
  * A question on an item, drawn with the chat's question card (VAN-3142):
- * the same card Sprout asks with, its header, its words, its choices with
- * their lines, the asker's pick marked as the chat's asking tool marks it,
- * and digits 1 to 9 to pick. A single choice sends as soon as it is
+ * its title and why it is asked now above the card (VAN-3147), then the
+ * same card Sprout asks with, its words, its choices with their lines, the
+ * asker's pick marked as the chat's asking tool marks it, and the pick's
+ * reason under the choices; digits 1 to 9 pick. A single choice sends as soon as it is
  * picked; several picks, or the reader's own words in the box below, send
  * with Send. The box is always open, so a question with no choices asks in
  * words.
@@ -21,7 +22,7 @@ const PICK = ' (Recommended)';
 export function ItemQuestion({ card, onDone }: { readonly card: AskCard; readonly onDone?: (said: string) => void }) {
   const w = useWrite();
   const question = useMemo<PendingQuestion>(
-    () => ({ id: card.id ?? 'question', header: card.header, question: card.text, multiSelect: card.multi, options: card.choices.map((c) => ({ label: c.pick ? `${c.label}${PICK}` : c.label, description: c.line })) }),
+    () => ({ id: card.id ?? 'question', header: card.why ? 'Question' : card.header, question: card.text, multiSelect: card.multi, options: card.choices.map((c) => ({ label: c.pick ? `${c.label}${PICK}` : c.label, description: c.line })) }),
     [card],
   );
   const labelOf = useMemo(() => new Map(card.choices.map((c) => [c.pick ? `${c.label}${PICK}` : c.label, c.label])), [card]);
@@ -41,8 +42,17 @@ export function ItemQuestion({ card, onDone }: { readonly card: AskCard; readonl
     e.preventDefault();
     send(picks, words);
   };
+  const pick = card.choices.find((c) => c.pick && c.because);
   return (
     <div className="iq">
+      {card.why ? (
+        <div className="iq-head">
+          <h2 className="iq-h">{card.header}</h2>
+          <p className="iq-why">
+            <b>Why now:</b> {card.why}
+          </p>
+        </div>
+      ) : null}
       <QuestionPanel
         questions={[question]}
         answers={draft ? { [question.id]: draft } : {}}
@@ -54,6 +64,11 @@ export function ItemQuestion({ card, onDone }: { readonly card: AskCard; readonl
         }}
         onAdvance={() => send(picks, '')}
       />
+      {pick ? (
+        <p className="iq-because">
+          <b>Why {pick.label}:</b> {pick.because}
+        </p>
+      ) : null}
       <form className="iq-box" onSubmit={submit}>
         <textarea
           className="field"

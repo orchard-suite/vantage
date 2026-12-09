@@ -240,12 +240,17 @@ you; these are the ones that differ:
   `{"item": "SW-12", "ask": "**Which region holds the cache?**\n\nEast is closer to the shop. West is cheaper."}`.
   Write it for a person on a phone, in Markdown: the ask in bold with
   its link by name, what it does, its risk and undo, and what follows,
-  in short paragraphs (`guide#writing-for-a-person`). When it has
-  choices, send them in the chat's question shape: `"header": "Region"`,
-  `"choices": [{"label": "East", "line": "Closer to the shop."}, {"label":
-  "West", "line": "Cheaper.", "pick": true}]`; every choice needs a
-  line, and a question that lists choices in its words but sends none is
-  refused. It moves nothing: the item stays in its state, reads as
+  in short paragraphs (`guide#writing-for-a-person`). The person opens
+  it cold, so send the chat's question shape (VAN-3147): `"header":
+  "Region"` (the ask in a few words), `"why": "The deploy waits on it."`
+  (what the answer unblocks), and `"choices": [{"label": "East", "line":
+  "Closer to the shop."}, {"label": "West", "line": "Cheaper.", "pick":
+  true, "because": "The shop reads prices once a day."}]`: every choice
+  needs a line, and one is your pick with its reason. When the answer is
+  a fact only they hold, send `"words": true` in place of choices. The
+  hub refuses any other shape. A question that reads badly is reworded
+  in place with `"reword": true`, never withdrawn and asked
+  again. It moves nothing: the item stays in its state, reads as
   waiting on that person, and leaves the queue until they answer. Stop; do not guess. The hub
   tells the item's owner through Dispatch, and tells your person when it
   is answered; you never send the notice yourself.

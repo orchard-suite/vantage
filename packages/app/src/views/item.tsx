@@ -132,7 +132,9 @@ function Band({ m }: { readonly m: ItemModel }) {
   const w = useWrite();
   const [open, setOpen] = useState<string | null>(null);
   const moves = m.state.moves;
-  const lead = moves.find((o) => o.way === 'on');
+  // While a question is open, the answer is the move (VAN-3147): no move leads, and the card says whose turn it is.
+  const asking = !!m.agents?.runs?.question;
+  const lead = asking ? undefined : moves.find((o) => o.way === 'on');
   const note = moves.find((o) => o.to === open);
   const press = (o: MoveModel): void => {
     if (o.note !== 'none') return setOpen(o.to);
@@ -148,13 +150,13 @@ function Band({ m }: { readonly m: ItemModel }) {
             {m.state.text}
           </span>
         )}
-        {moves.length ? <b>Your move.</b> : null}
-        {m.state.ask ? <span>{m.state.ask}</span> : null}
+        {moves.length && !asking ? <b>Your move.</b> : null}
+        {m.state.ask && !asking ? <span>{m.state.ask}</span> : null}
         <Holding m={m} />
       </p>
       <div className="it-moves">
         {moves.map((o) => (
-          <button key={o.to} type="button" className={o === lead ? 'btn primary' : o.way === 'on' ? 'btn' : 'btn ghost'} disabled={w.busy} aria-expanded={o.note === 'none' ? undefined : open === o.to} title={o.label} onClick={() => press(o)}>
+          <button key={o.to} type="button" className={o === lead ? 'btn primary' : o.way === 'on' && !asking ? 'btn' : 'btn ghost'} disabled={w.busy} aria-expanded={o.note === 'none' ? undefined : open === o.to} title={o.label} onClick={() => press(o)}>
             {o.button}
           </button>
         ))}
@@ -215,7 +217,9 @@ function Days({ m }: { readonly m: ItemModel }) {
 
 /** Its facts on one quiet line: who owns it, how big, when, and when it is likely done. */
 function Facts({ m }: { readonly m: ItemModel }) {
-  const when = m.side.when?.tiles ?? [];
+  // A forecast is a guess that cannot hold while the item waits on an answer or on work not started (VAN-3147).
+  const held = m.agents?.runs?.question ? 'Waits on your answer' : m.waits ? 'Waits on other work' : null;
+  const when = held ? [] : (m.side.when?.tiles ?? []);
   return (
     <p className="it-facts" aria-label="Its facts">
       <span>
@@ -231,6 +235,7 @@ function Facts({ m }: { readonly m: ItemModel }) {
           When <b>{m.horizon}</b>
         </span>
       ) : null}
+      {held ? <span className="it-held">{held}</span> : null}
       {when.map((t) => (
         <span key={t.label}>
           {t.label} <b>{t.day}</b>
@@ -378,10 +383,13 @@ function Details({ m }: { readonly m: ItemModel }) {
 /** The page of one item; a peek draws it too. */
 export function ItemCase({ m }: { readonly m: ItemModel }) {
   const runs = m.agents?.runs;
+  // A question leads the page, above the item (VAN-3147).
+  const asking = !!runs?.question;
   const links = m.links ? m.links.groups.reduce((n, g) => n + g.targets.length, 0) : 0;
   return (
     <div className="case item-case">
       {m.partOf ? <PartOf p={m.partOf} /> : null}
+      {asking ? <YourMove item={m} /> : null}
       <PageHeader
         tile={{ form: 'item', ring: m.cls }}
         title={m.title}
@@ -406,7 +414,7 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
       {m.track ? <Track steps={m.track} /> : null}
       <Band m={m} />
       <Facts m={m} />
-      <YourMove item={m} />
+      {asking ? null : <YourMove item={m} />}
       <div className="it-main">
         {runs ? <LiveStrip floor={m.agents?.floor} live={runs.live} reader={m.reader} asking={!!runs.question} /> : null}
         {m.stale ? <Stale s={m.stale} /> : null}

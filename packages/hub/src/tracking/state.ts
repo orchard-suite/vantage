@@ -12,6 +12,8 @@ import { ticked, type TickEvidence, type Tick } from './criteria.ts';
 import type { ActorKind } from './store.ts';
 import type { LiveRun, RunAct, RunEnd, RunStart, RunStep } from './run-shape.ts';
 import type { AnswerFor, WaitBy, Waiter, WakeAfter, Woke } from './wake-shape.ts';
+import { shapeIn, type Choice, type QuestionShape } from './question-shape.ts';
+export type { Choice, QuestionShape };
 
 /** The key an agent's claim adds to who worked an item, beside its person, so a second agent's check is by identity (VAN-3135). */ export const agentWorker = (agentId: string): string => `agent:${agentId}`;
 export const LINK_RELS = ['came-from', 'part-of', 'waits-on', 'toward', 'relates', 'duplicates', 'threatens', 'became', 'box', 'view', 'decision', 'proof', 'adds', 'changes', 'retires'] as const;
@@ -139,21 +141,9 @@ export interface Resume {
  * whom it asks, who asked it (a person, and the agent that asked for them
  * when one did, and its run), and when.
  */
-/** One choice a question offers (VAN-3142): its label, a line that says what it does and costs, and whether it is the asker's pick. */
-export interface Choice {
-  readonly label: string;
-  readonly line: string;
-  readonly pick?: true;
-}
-
-export interface Question {
+export interface Question extends QuestionShape {
   readonly id: string;
   readonly text: string;
-  /** A short header, as the chat's question card shows it (VAN-3142). */
-  readonly header?: string;
-  readonly choices?: readonly Choice[];
-  /** The person may pick several choices. */
-  readonly multi?: true;
   /** A question asked before VAN-3142: bare labels. */
   readonly options?: readonly string[];
   readonly to: readonly Owner[];
@@ -262,7 +252,9 @@ export type EventData =
   /** A goal's link up may carry its share of that parent (VAN-3104); linking the same target again with another share changes it. */
   | { readonly type: 'linked'; readonly rel: LinkRel; readonly target: string; readonly share?: number; readonly by?: WaitBy }
   /** A question asked on the item, of the people `to` names (VAN-3137); it moves nothing. */
-  | { readonly type: 'asked'; readonly id: string; readonly text: string; readonly header?: string; readonly choices?: readonly Choice[]; readonly multi?: true; readonly options?: readonly string[]; readonly to: readonly Owner[]; readonly by: string | null; readonly agent?: string | null; readonly run?: string }
+  | ({ readonly type: 'asked'; readonly id: string; readonly text: string; readonly options?: readonly string[]; readonly to: readonly Owner[]; readonly by: string | null; readonly agent?: string | null; readonly run?: string } & QuestionShape)
+  /** An open question in new words and shape (VAN-3147); whom it asks, who asked, and its run stay. */
+  | ({ readonly type: 'reworded'; readonly asked: string; readonly text: string } & QuestionShape)
   /** An open question answered: the option picked, the words, or both; it moves nothing and clears the question. */
   | { readonly type: 'answered'; readonly asked: string; readonly answer?: string; readonly picks?: readonly string[]; readonly text?: string }
   /** An open question withdrawn by the side that asked it, with why: the fact that settled it, or that it was asked in error. It answers nothing and clears the question. */
@@ -505,7 +497,9 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'noted':
       return { ...s, notes: before.notes + 1 };
     case 'asked':
-      return { ...s, questions: [...before.questions.filter((q) => q.id !== d.id), { id: d.id, text: d.text, ...(d.header ? { header: d.header } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.options ? { options: d.options } : {}), to: d.to, by: d.by, agent: d.agent ?? null, run: d.run ?? null, at: e.at }], ...(d.agent && d.run && d.by ? { waiter: { run: d.run, agentId: d.agent, userId: d.by, at: e.at } } : {}) };
+      return { ...s, questions: [...before.questions.filter((q) => q.id !== d.id), { id: d.id, text: d.text, ...shapeIn(d), ...(d.options ? { options: d.options } : {}), to: d.to, by: d.by, agent: d.agent ?? null, run: d.run ?? null, at: e.at }], ...(d.agent && d.run && d.by ? { waiter: { run: d.run, agentId: d.agent, userId: d.by, at: e.at } } : {}) };
+    case 'reworded':
+      return { ...s, questions: before.questions.map((q) => (q.id === d.asked ? { id: q.id, text: d.text, ...shapeIn(d), to: q.to, by: q.by, agent: q.agent, run: q.run, at: q.at } : q)) };
     case 'answered': {
       // An answer goes back to whoever asked (VAN-3146): the agent that asked, or, when the hub asked, the owner's agents; a person who asked is told.
       const q = before.questions.find((x) => x.id === d.asked);

@@ -41,7 +41,7 @@ describe('the work display', () => {
     const { t, page, ada } = await seeded();
     const call = (who: { headers: Record<string, string> }, path: string, body: unknown) => t.json(`/api/v1${path}`, { method: 'POST', headers: { ...who.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(body) });
     expect((await call(ada, '/items/SHOP-1/move', { to: 'doing' })).status).toBeLessThan(300);
-    expect((await call(ada, '/items/SHOP-2/move', { ask: 'Which size is it?' })).status).toBeLessThan(300);
+    expect((await call(ada, '/items/SHOP-2/move', { ask: 'Which size is it?', header: 'A question', why: 'The work waits on it.', words: true })).status).toBeLessThan(300);
     const f = (await page(ada)).list?.source.focus;
     expect(f?.sections.map((s) => [s.id, s.title, s.keys, s.total])).toEqual([
       ['yours', 'Waiting on you', ['SHOP-2'], 1],

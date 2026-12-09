@@ -107,7 +107,7 @@ describe('the Desk badge', () => {
       await call(ada.headers, 'PUT', '/items', { kind: 'SW', title, owner: 'ada@example.com' });
       await call(bob.headers, 'POST', `/items/${key}/hold`, { person: 'me' });
       await call(bob.headers, 'POST', `/items/${key}/move`, { to: 'doing' });
-      await call(bob.headers, 'POST', `/items/${key}/move`, { ask: `Is ${title} done?` });
+      await call(bob.headers, 'POST', `/items/${key}/move`, { ask: `Is ${title} done?`, header: 'A question', why: 'The work waits on it.', words: true });
     };
     await ask('Cache the prices', 'ADA-1');
     await call(ada.headers, 'POST', `/workspaces/${ws.slug}/registries`, { prefix: 'SHOP', name: 'Shop decisions' });

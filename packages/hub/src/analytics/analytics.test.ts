@@ -57,7 +57,7 @@ describe('analytics', () => {
     await move(t.ctx, ada.principal, 'ADA-1', { to: 'doing', note: 'The cache misses.' }, 'r1');
     await claim(t.ctx, adaAgent, 'ADA-2', undefined, 'c2');
     await move(t.ctx, adaAgent, 'ADA-2', { to: 'doing' }, 'd2');
-    await ask(t.ctx, adaAgent, 'ADA-2', 'Which region?', 'q2');
+    await ask(t.ctx, adaAgent, 'ADA-2', 'Which region?', 'q2', { header: 'A question', why: 'The work waits on it.', words: true });
     await answerQuestion(t.ctx, ada.principal, 'ADA-2', { text: 'East.' }, 'a2');
     await claim(t.ctx, adaAgent, 'ADA-3', undefined, 'c3');
     await move(t.ctx, adaAgent, 'ADA-3', { to: 'doing' }, 'd3');

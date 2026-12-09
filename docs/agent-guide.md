@@ -3652,23 +3652,47 @@ note you may change has Edit or retract under it.
   the hub asked goes back to the owner's agents the same way. The card
   says where the answer goes before the person answers. The person may
   open Sprout from the card to ask what you meant before they answer.
-- A question takes the chat's question shape (VAN-3142): `header` (at
-  most 40 characters), the question in `ask`, and `choices`, 2 to 8, each
-  `{"label": "...", "line": "..."}`: the label in a few words, the line
-  what it does and costs. `"pick": true` marks the one you would pick;
-  `"multi": true` lets the person pick several. Every choice needs its
-  line. A question that lists choices in its words (two or more lines
-  that start `-`, `1.`, or `A)`) and sends none is refused with the
-  shape; a question with no choices asks in words. The person always
-  may answer in their own words instead. The Desk, the item page, and
-  Sprout draw it with the chat's question card: digits pick a choice,
-  and one choice sends at once.
+- A question takes the chat's question shape (VAN-3142, VAN-3147). The
+  person opens it cold, so it carries what they need to decide in a
+  glance:
+  - `header`: the ask in a few words, at most 40 characters. It is the
+    card's title.
+  - `why`: one line, at most 200 characters, that says what the answer
+    unblocks now.
+  - The question in `ask`: the detail, short.
+  - `choices`, 2 to 8, each `{"label": "...", "line": "..."}`: the label
+    in a few words, the line what it does and costs. Mark the one you
+    would pick with `"pick": true` and say why in one line, `"because"`.
+    A question with one answer marks exactly one pick; `"multi": true`
+    lets the person pick several, each pick with its because.
+  - Or `"words": true` in place of choices, when the answer is a fact
+    only the person holds, such as a name or a number.
+
+  A question with neither choices nor words, with no pick, or with a pick
+  that gives no reason is refused with the shape. So is one that lists
+  choices in its words (two or more lines that start `-`, `1.`, or
+  `A)`) and sends none. The person always may answer in their own words
+  instead. The item page leads with the question, above the item: its
+  title, why now, the choices, and your pick marked Recommended with its
+  reason. The Desk and Sprout draw it with the same card: digits pick a
+  choice, and one choice sends at once. The hub's own questions (a run in
+  the catalog that did not end well) carry a title, why, and choice
+  lines, and mark no pick.
 
   ```json
   {"item": "SW-12", "ask": "**How long should the price cache live?**", "header": "Cache life",
-   "choices": [{"label": "A day", "line": "Prices stay fresh; twice the calls to the supplier.", "pick": true},
+   "why": "The deploy waits on it.",
+   "choices": [{"label": "A day", "line": "Prices stay fresh; twice the calls to the supplier.", "pick": true,
+                "because": "Prices change daily during a sale."},
                {"label": "A week", "line": "The fewest calls; a price can be six days old."}]}
   ```
+- `{"item": "SW-12", "ask": "...", "header": "...", "why": "...", "choices": [...], "reword": true}`
+  rewords an open question in place (VAN-3147): your side asked it, or
+  the hub did on an item your person owns. It is checked like an ask. It
+  keeps whom it asks, who asked, and the run that waits on it, so the
+  answer still goes back to you; the history keeps the old words.
+  `true` takes the newest open question your side asked. Reword a
+  question that reads badly; never withdraw and ask again.
 - `{"item": "SW-12", "task": {"title": "Run the setup script elevated on the build host"}}`
   files a step only a person can do (VAN-3139). A question asks for
   words; a task asks for an act. It makes, in one write, an item of the

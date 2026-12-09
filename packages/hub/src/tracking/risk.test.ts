@@ -85,7 +85,7 @@ describe('risks', () => {
     for (const [i, title] of ['Export the ledger', 'A refund button', 'Old ask'].entries()) await put(t.ctx, carol.principal, { kind: 'REQ', title }, `q${i}`);
     await put(t.ctx, a, { item: 'ADA-7', owner: 'me', scope: 'payments', labels: { size: 'small' } }, 'q3');
     await move(t.ctx, a, 'ADA-7', { to: 'accepted', note: 'It fits.' }, 'q4');
-    await ask(t.ctx, a, 'ADA-6', 'Which orders?', 'q5');
+    await ask(t.ctx, a, 'ADA-6', 'Which orders?', 'q5', { header: 'A question', why: 'The work waits on it.', words: true });
     expect((await untriagedRequests(t.ctx, a, 'payments')).rows.map((r) => [r.key, r.state])).toEqual([['ADA-5', 'new'], ['ADA-6', 'new']]);
   });
 });
@@ -129,7 +129,7 @@ describe('requests', () => {
     await link(t.ctx, bot, 'ADA-2', { rel: 'duplicates', target: 'ADA-1' }, 't3');
     expect((await move(t.ctx, bot, 'ADA-2', { to: 'duplicate' }, 't4')).line).toContain('new → duplicate');
     // Unclear, it asks the asker, who hears the question.
-    await ask(t.ctx, bot, 'ADA-3', 'Refund to the card or to store credit?', 't5');
+    await ask(t.ctx, bot, 'ADA-3', 'Refund to the card or to store credit?', 't5', { header: 'A question', why: 'The work waits on it.', words: true });
     const told = await t.ctx.db.query<{ kind: string }>("select kind from notifications where user_id = $1 and kind = 'question'", [carol.principal.userId]);
     expect(told.length).toBe(1);
     // Accepting it into a roadmap is filing, which this policy does not list; the work it became links came-from it.

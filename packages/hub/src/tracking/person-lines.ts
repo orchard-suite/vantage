@@ -37,7 +37,8 @@ async function retireIn(tx: Db, orgId: string, itemId: string): Promise<number> 
     const to: Owner[] = user ? [{ kind: 'user', id: user }] : askedOf(def, state);
     // A line with nobody to ask stays where it is, met by proof like any other.
     if (!to.length) continue;
-    state = await hubAsksOf(tx, orgId, state, to, line.words, named);
+    // The hub has no view to recommend, so it says why and takes words (VAN-3147).
+    state = await hubAsksOf(tx, orgId, state, to, line.words, named, PERSON_LINE);
     asked.push(c.n);
   }
   if (!asked.length) return 0;
@@ -45,6 +46,9 @@ async function retireIn(tx: Db, orgId: string, itemId: string): Promise<number> 
   await append(tx, { orgId, itemId, before: state, data: { type: 'changed', bodyId: await saveBody(tx, itemId, next) }, actor: HUB, key: undefined, answer: `${s.key}: its person lines are questions now`, named });
   return asked.length;
 }
+
+/** The shape of a question a person line becomes. */
+const PERSON_LINE = { header: 'A step only you can settle', why: 'A line of its Done when waits on your word.', words: true } as const;
 
 /** Retires every open person line on the hub. Answers how many lines became questions. */
 export async function retirePersonLines(db: Db): Promise<number> {

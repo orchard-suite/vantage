@@ -95,7 +95,7 @@ describe('items through the doors', () => {
     expect((await send('/api/v1/items/AUTH-1/hold', 'POST', 'c1', { claim: 30 })).body['line']).toBe('AUTH-1 is claimed by you for 30 minutes; any call you make on it renews the claim; note only what a teammate needs (guide#notes-on-an-item)');
     expect((await send('/api/v1/items/AUTH-1/hold', 'POST', 'c2', { renew: true })).body['line']).toBe('AUTH-1 is claimed by you for 20 more minutes');
     await send('/api/v1/items/AUTH-1/move', 'POST', 'm1', { to: 'doing' });
-    expect((await send('/api/v1/items/AUTH-1/move', 'POST', 'a1', { ask: 'Which region holds the cache?' })).body['line']).toBe('AUTH-1 asks a person; it stays in doing and waits on their answer');
+    expect((await send('/api/v1/items/AUTH-1/move', 'POST', 'a1', { ask: 'Which region holds the cache?', header: 'A question', why: 'The work waits on it.', words: true })).body['line']).toBe('AUTH-1 asks a person; it stays in doing and waits on their answer');
     expect((await send('/api/v1/items/AUTH-1/answer', 'POST', 'a2', { text: 'Central US.' })).body['line']).toBe('AUTH-1 answered; it stays in doing');
     const done = await send('/api/v1/items/AUTH-1/release', 'POST', 'f1', { move: 'done', run: { summary: 'Cached it.', proof: ['commit abc1234'], handoff: 'Watch the miss rate.' } });
     expect(done.body['line']).toBe('AUTH-1 run recorded, moved doing → done, and released');

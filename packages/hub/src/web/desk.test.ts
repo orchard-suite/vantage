@@ -37,7 +37,7 @@ async function seeded() {
   await call(ada.headers, 'PUT', '/items', { kind: 'SW', title: 'Cache the prices', owner: 'ada@example.com' });
   await call(bob.headers, 'POST', '/items/ADA-1/hold', { person: 'me' });
   await call(bob.headers, 'POST', '/items/ADA-1/move', { to: 'doing' });
-  await call(bob.headers, 'POST', '/items/ADA-1/move', { ask: 'Should the cache live a week?' });
+  await call(bob.headers, 'POST', '/items/ADA-1/move', { ask: 'Should the cache live a week?', header: 'A question', why: 'The work waits on it.', words: true });
   await call(bob.headers, 'PUT', '/items', { kind: 'PROP', title: 'Split the cache work', owner: 'ada@example.com', body: PROPOSAL });
   await call(ada.headers, 'POST', `/workspaces/${ws.slug}/registries`, { prefix: 'SHOP', name: 'Shop decisions' });
   await call(bob.headers, 'POST', '/registries/SHOP/decisions', { title: 'Prices are cached', status: 'proposed', category: 3, decidedOn: '2026-11-20', context: 'Why.', decision: 'Prices are cached for a day.', consequences: 'What follows.', position: { line: 'Prices are cached for a day', binding: 'must', binds: ['systems'] } });
@@ -94,7 +94,7 @@ describe('the Desk', () => {
   test('names the agent that asked and let go as stopped, and says what answering frees', async () => {
     const s = await seeded();
     // The agent asks on ADA-3, then lets go; ADA-4 waits on ADA-3.
-    await s.call(s.run, 'POST', '/items/ADA-3/move', { ask: 'The mail tools failed. Should I try again?' });
+    await s.call(s.run, 'POST', '/items/ADA-3/move', { ask: 'The mail tools failed. Should I try again?', header: 'A question', why: 'The work waits on it.', words: true });
     await s.call(s.run, 'POST', '/items/ADA-3/notes', { text: 'What is left: save the draft.' });
     await s.call(s.run, 'POST', '/items/ADA-3/release', {});
     await s.call(s.ada.headers, 'PUT', '/items', { kind: 'SW', title: 'Send the reply', owner: 'ada@example.com' });
@@ -129,7 +129,7 @@ describe('the Desk', () => {
     const st = (await s.stage('item:ADA-1'))!;
     // The stage hands the chat's question card the question as it was asked, and where its answer goes (VAN-3142).
     if (st.form !== 'question') throw new Error('not a question');
-    expect(st.card).toMatchObject({ header: 'Question', text: 'Should the cache live a week?', choices: [], multi: false, api: '/api/v1/items/ADA-1/answer' });
+    expect(st.card).toMatchObject({ header: 'A question', why: 'The work waits on it.', text: 'Should the cache live a week?', choices: [], multi: false, api: '/api/v1/items/ADA-1/answer' });
     expect(st.acts).toEqual([]);
     expect((await s.t.json(st.card.api, { method: 'POST', headers: { ...s.browser, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ question: st.card.id, text: 'A day is enough.' }) })).status).toBe(200);
     const item = (await s.t.json('/api/v1/items/ADA-1', { headers: s.ada.headers })).body['card'] as { state: string };

@@ -3364,11 +3364,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and cost), in one shape for every runtime
   (ORC-4007). The item folds its newest run. A note may be addressed to
   the run working it, or to its next round; a question takes the chat's
-  question shape (VAN-3142): a header, the question, and choices, each
-  with a label and a line that says what it does and costs, one marked
-  as the asker's pick, and several picks when it allows them. A question
-  that lists choices in its words and sends none is refused with the
-  shape. A person picks a choice, or answers in words, which clears the
+  question shape (VAN-3142, VAN-3147): a header, a line that says why it
+  is asked now, the question, and choices, each with a label and a line
+  that says what it does and costs, one marked as the asker's pick with
+  one line that says why, and several picks when it allows them; or
+  words on purpose, when the answer is a fact only the person holds. A
+  question with neither, with no pick, or with a pick that gives no
+  reason is refused with the shape, and so is one that lists choices in
+  its words and sends none. The side that asked rewords an open question
+  in place, and it keeps whom it asks, who asked, and the run that waits
+  on it. The item page leads with an open question, above the item, and
+  offers no Report done and no forecast while it is open. A person picks a choice, or answers in words, which clears the
   question and moves nothing (VAN-3137); the answer records the pick or
   the words, and the event to the asking run carries both. The answer
   goes back to whoever asked (VAN-3146): the run that holds the item,

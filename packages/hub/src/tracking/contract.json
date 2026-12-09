@@ -192,8 +192,11 @@
       "on",
       "ask",
       "header",
+      "why",
       "choices",
       "multi",
+      "words",
+      "reword",
       "accept"
     ]
   },

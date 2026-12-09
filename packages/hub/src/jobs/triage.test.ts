@@ -83,7 +83,7 @@ describe('the triage agent', () => {
     expect((await jobPass(s.t.ctx, s.org)).checks).toBe(1);
     await s.t.ctx.db.query("delete from jobs where kind = 'job-check'");
     const agent = await agentOf(s, triage.id);
-    const asked = await agent('POST', '/items/REQ-1/move', { ask: '**Which prices does the feed carry?** Sale prices, or the list price too.' });
+    const asked = await agent('POST', '/items/REQ-1/move', { ask: '**Which prices does the feed carry?** Sale prices, or the list price too.', header: 'A question', why: 'The work waits on it.', words: true });
     expect(asked.body['line']).toBe('REQ-1 asks a person; it stays in triaging and waits on their answer');
     // It waits on its asker now, and the pass sends the agent nothing.
     expect((await s.waits())['REQ-1']).toEqual(['answer its question']);

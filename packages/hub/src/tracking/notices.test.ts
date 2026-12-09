@@ -54,7 +54,7 @@ describe('item notices', () => {
     await move(t.ctx, ada.principal, 'ADA-1', { to: 'doing' }, 'm1');
     const laptop = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
     const agent: Principal = { ...ada.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp' };
-    await ask(t.ctx, agent, 'ADA-1', 'Which cache, the old one or the new one?', 'q1');
+    await ask(t.ctx, agent, 'ADA-1', 'Which cache, the old one or the new one?', 'q1', { header: 'A question', why: 'The work waits on it.', words: true });
     expect(await kinds(bob)).toEqual(['assigned', 'question']);
     expect((await told(bob))[1]!.title).toBe('claude-code on laptop-1 for ada@example.com asks you on ADA-1: Read through the cache');
     expect(await kinds(carol)).toEqual(['question']);
@@ -185,7 +185,7 @@ views:
     expect(await kinds(ada)).toEqual([]);
     await hold(t.ctx, agent, 'ADA-1', 'me', 'h1');
     await move(t.ctx, agent, 'ADA-1', { to: 'doing' }, 'm1');
-    await ask(t.ctx, agent, 'ADA-1', 'Which cache?', 'q1');
+    await ask(t.ctx, agent, 'ADA-1', 'Which cache?', 'q1', { header: 'A question', why: 'The work waits on it.', words: true });
     expect(await kinds(ada)).toEqual(['question']);
   });
 

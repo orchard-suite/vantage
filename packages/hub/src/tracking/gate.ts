@@ -484,6 +484,7 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
     case 'attested':
       return [own ?? 'status'];
     case 'asked':
+    case 'reworded':
     case 'withdrawn':
       return ['ask'];
     case 'answered':

@@ -72,6 +72,10 @@ form.it-note .field{flex:1 1 220px;height:30px}
 .sg-foot .snooze>.menu{top:auto;bottom:calc(100% + 4px)}
 .iq{margin:12px 0}.iq-box{display:flex;flex-direction:column;gap:8px;padding:20px 12px 12px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--panel)}.iq-box .field{max-width:none;resize:vertical}
 .iq-foot{display:flex;align-items:center;gap:8px;justify-content:flex-end}.iq-said{margin-right:auto;color:var(--muted);font-size:var(--fs-s)}
+.iq-head{margin:0 0 12px;display:grid;gap:4px}.iq-h{margin:0;font:600 var(--fs-xl)/1.3 var(--font);color:var(--ink);overflow-wrap:anywhere}
+.iq-why{margin:0;color:var(--ink2);max-width:80ch}.iq-why b{color:var(--ink);font-weight:600}
+.iq-because{margin:10px 0 0;padding:10px 12px;border:1px solid var(--ok-line);border-radius:var(--r-l);background:var(--ok-bg);color:var(--ink);max-width:80ch}.iq-because b{color:var(--ok-ink);font-weight:600}
+.it-held{color:var(--warn-ink);font-weight:var(--w-medium)}
 .snooze-day{display:flex;flex-wrap:wrap;align-items:end;gap:6px;padding:8px;border-top:1px solid var(--line)}.snooze-day label{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-s);color:var(--muted)}
 .item-more>.menu{position:absolute;right:0;top:calc(100% + 4px);z-index:6;min-width:180px}
 .item-quiet>summary{list-style:none;display:inline-flex;align-items:center;gap:6px;min-height:28px;color:var(--muted);font-size:var(--fs-s);cursor:pointer}

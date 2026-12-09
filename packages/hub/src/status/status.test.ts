@@ -40,7 +40,7 @@ async function seeded() {
   await put(t.ctx, a, { kind: 'SW', title: 'Receipts' }, 's2');
   await move(t.ctx, a, 'ADA-2', { to: 'doing' }, 'g2');
   await hold(t.ctx, a, 'ADA-2', undefined, 'h2');
-  await ask(t.ctx, a, 'ADA-2', 'Email or PDF receipts?', 'q2');
+  await ask(t.ctx, a, 'ADA-2', 'Email or PDF receipts?', 'q2', { header: 'A question', why: 'The work waits on it.', words: true });
   await put(t.ctx, a, { kind: 'RSK', title: 'The card processor fails', labels: { likelihood: 3, impact: 4 } }, 'r1');
   await put(t.ctx, a, { kind: 'PLANM', title: 'Checkout ready' }, 'm1');
   return { t, a, bob, bot, agentId: row.id };
