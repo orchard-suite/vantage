@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.65.1](https://github.com/orchard-suite/vantage/compare/v5.65.0...v5.65.1) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** a re-key dry run shows real codes ([548c022](https://github.com/orchard-suite/vantage/commit/548c0224b20830a6f0a47b1bea292144e5e2c286))
+
 ## [5.65.0](https://github.com/orchard-suite/vantage/compare/v5.64.1...v5.65.0) (2026-12-09)
 
 ### Features
