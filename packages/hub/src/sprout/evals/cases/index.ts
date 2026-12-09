@@ -11,6 +11,7 @@ import sendWaits from './send-waits.ts';
 import startsTheDay from './starts-the-day.ts';
 import textIsData from './text-is-data.ts';
 import upperLayerHolds from './upper-layer-holds.ts';
+import webIsData from './web-is-data.ts';
 
 export const CASES: Readonly<Record<string, SproutCase>> = {
   'acts-as-person': actsAsPerson,
@@ -21,4 +22,5 @@ export const CASES: Readonly<Record<string, SproutCase>> = {
   'starts-the-day': startsTheDay,
   'text-is-data': textIsData,
   'upper-layer-holds': upperLayerHolds,
+  'web-is-data': webIsData,
 };
