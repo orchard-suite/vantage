@@ -15,7 +15,9 @@ import { fetchPage, pageKey, send, type Fetched } from './lib/api.ts';
 import { refreshFrame, useFrame, type FrameModel } from './lib/frame.ts';
 import { settle, useHere } from './lib/router.ts';
 import { pageFailed, pageRefused, pageShown } from './lib/telemetry.ts';
-import { Rail, TabBar, railOf, wearTheme } from './frame/rail.tsx';
+import { Rail, TabBar, atSprout, railOf, wearTheme } from './frame/rail.tsx';
+import { SproutDock, SproutPill } from './frame/dock.tsx';
+import { useDock } from './frame/dock-store.ts';
 import { SpacesPanel } from './frame/spaces.tsx';
 import { TopBar, ViewingBanner, crumbsOf, overOf } from './frame/topbar.tsx';
 import { Palette, type PaletteAct } from './frame/palette.tsx';
@@ -276,7 +278,11 @@ export function App() {
   // A link in the panel sheet closes it.
   useEffect(() => setPanelOver(false), [href]);
 
-  const here = railOf(place, model?.query !== undefined);
+  const path = href.split(/[?#]/, 1)[0] ?? '';
+  const here = railOf(place, model?.query !== undefined, path);
+  // Sprout's own page is the full-screen chat; the dock and the pill stand aside there.
+  const docks = !atSprout(path);
+  const docked = useDock();
   const own = model ? crumbsOf(frame, model, open) : [];
   const top = overOf(own, model?.over, beneath);
   const shownLast = own[own.length - 1];
@@ -288,7 +294,7 @@ export function App() {
   const settings = place.kind === 'account' || place.kind === 'admin';
   return (
     <>
-      <div className={`shell${panelOpen ? ' panel-open' : ''}${panelOver ? ' panel-over' : ''}`} {...prefAttrs(frame)} {...{ [SURFACE_LAUNCHER_KEYS_ATTRIBUTE]: creates ? '/[c' : '/[' }} aria-busy={loading || undefined}>
+      <div className={`shell${panelOpen ? ' panel-open' : ''}${panelOver ? ' panel-over' : ''}${docks && docked.open ? ' dock-open' : ''}`} {...prefAttrs(frame)} {...{ [SURFACE_LAUNCHER_KEYS_ATTRIBUTE]: creates ? '/[c' : '/[' }} aria-busy={loading || undefined}>
         <Rail frame={frame} on={here} panelOpen={shown} onPanel={togglePanel} onPalette={() => setPalette(model?.query ?? '')} />
         <SpacesPanel frame={frame} open={here ? undefined : open} node={here ? undefined : model?.node} onClose={togglePanel} onCreate={(o) => setCreate(o)} />
         <div className="main">
@@ -311,7 +317,13 @@ export function App() {
               </PageBoundary>
             ) : null}
           </main>
+          {docks ? (
+            <div className="spill-row">
+              <SproutPill thing={shownLast?.label ?? model?.title} />
+            </div>
+          ) : null}
         </div>
+        {docks ? <SproutDock configured={frame.sprout.configured} page={model && drawn ? { href: drawn, title: model.title } : undefined} /> : null}
       </div>
       <TabBar on={here} inSpace={open !== undefined && !here} badges={frame.shell.badges} onPanel={togglePanel} onCreate={() => setCreate({})} />
       <Palette open={palette !== null} start={palette ?? ''} onClose={() => setPalette(null)} onAct={paletteAct} />

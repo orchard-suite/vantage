@@ -26,6 +26,9 @@ describe('the rail', () => {
     expect(railOf({ kind: 'workspace', slug: 'harbor' }, false)).toBeUndefined();
     expect(railOf({ kind: 'account' }, false)).toBe('settings');
     expect(railOf({ kind: 'admin' }, false)).toBe('settings');
+    expect(railOf({ kind: 'other' }, false, '/sprout')).toBe('sprout');
+    expect(railOf({ kind: 'other' }, false, '/sprout/cnv_1')).toBe('sprout');
+    expect(railOf({ kind: 'other' }, false, '/sprouts')).toBeUndefined();
   });
 
   test('a hidden place leaves the rail; one shown when badged waits for its count, which it then shows', () => {
@@ -34,9 +37,9 @@ describe('the rail', () => {
       return drawIn(<Rail frame={frame} on={undefined} panelOpen onPanel={() => undefined} onPalette={() => undefined} />, frame).container;
     };
     const places = (c: HTMLElement): string[] => [...c.querySelectorAll('[data-rail]')].map((e) => e.getAttribute('data-rail')!);
-    expect(places(at({}))).toEqual(['desk', 'map', 'floor', 'library', 'search', 'settings']);
-    expect(places(at({ 'rail.floor': 'hide', 'rail.library': 'hide' }))).toEqual(['desk', 'map', 'search', 'settings']);
-    expect(places(at({ 'rail.floor': 'badged', 'rail.desk': 'badged' }))).toEqual(['map', 'library', 'search', 'settings']);
+    expect(places(at({}))).toEqual(['desk', 'map', 'floor', 'sprout', 'library', 'search', 'settings']);
+    expect(places(at({ 'rail.floor': 'hide', 'rail.library': 'hide' }))).toEqual(['desk', 'map', 'sprout', 'search', 'settings']);
+    expect(places(at({ 'rail.floor': 'badged', 'rail.desk': 'badged' }))).toEqual(['map', 'sprout', 'library', 'search', 'settings']);
     const busy = at({ 'rail.floor': 'badged' }, { desk: 0, floor: 1 });
     expect(busy.querySelector('[data-rail=floor] .rb-badge')?.getAttribute('aria-label')).toBe('1 of your agents at work');
   });

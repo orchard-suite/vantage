@@ -14,7 +14,7 @@ import { ExpandedImageDialogHost } from '../media/expanded-image-dialog.tsx';
 import { ImageExpandContext, openExpandedImage } from '../media/expanded-image.ts';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import type { Answer, ConversationMode, ConversationSummary, Effort, Send, SproutAttachment } from '../../../../hub/src/sprout/contract.ts';
+import type { Answer, ConversationMode, ConversationSummary, Effort, PageRef, Send, SproutAttachment } from '../../../../hub/src/sprout/contract.ts';
 import { providerStatusBannerKey, providerStatusItem, useProviderStatusBannerDismissed } from '../model/provider-status.tsx';
 import { readModels, useSproutModels, type ReadModels } from '../model/use-models.ts';
 import { layoutMotion } from '../lib/layout-motion.ts';
@@ -116,6 +116,8 @@ export interface ChatViewProps {
   readonly headerControls?: ReactNode;
   /** A side chat in its conversation's panel: no header, and keys only inside its pane. */
   readonly embedded?: boolean;
+  /** The page the person writes from, which each message names so Sprout knows it: the dock's page. */
+  readonly page?: PageRef | undefined;
 }
 
 /** The new chat's key among the conversations' ids. */
@@ -140,7 +142,7 @@ function useSameSends(next: readonly PendingSend[]): readonly PendingSend[] {
 
 const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');
 
-export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels, commands: pageCommands, addressOf, sideChat = NO_SIDE_CHAT, headerControls, embedded = false }: ChatViewProps) {
+export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels, commands: pageCommands, addressOf, sideChat = NO_SIDE_CHAT, headerControls, embedded = false, page }: ChatViewProps) {
   // A conversation this view started is shown at once, before the host has moved to it.
   const [promoted, setPromoted] = useState<ConversationSummary | null>(null);
   if (promoted !== null && conversationId !== null) setPromoted(null);
@@ -338,7 +340,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
         }
         // Each file goes up first, and the message names what the hub kept.
         const attachments = await Promise.all(sending.map((f) => api.attach(on!, f.file)));
-        const answer = await api.send(on, { type: 'send', text: said, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(now ? { now: true } : {}), ...(arm !== undefined ? { fresh: true } : {}), ...(attachments.length ? { attachments } : {}) });
+        const answer = await api.send(on, { type: 'send', text: said, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(page ? { page } : {}), ...(now ? { now: true } : {}), ...(arm !== undefined ? { fresh: true } : {}), ...(attachments.length ? { attachments } : {}) });
         sent.current.push(...sending);
         if (arm !== undefined) freshArms.disarm(on, arm);
         if (answer.id !== undefined) setPending((all) => all.map((p) => (p.key === sendKey ? { ...p, id: answer.id! } : p)));

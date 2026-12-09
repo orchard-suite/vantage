@@ -6,6 +6,7 @@ import { render } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type {
   ConversationSummary,
+  PageRef,
   Send,
   SproutAttachment,
   SproutModels,
@@ -41,6 +42,8 @@ export interface Hub extends ChatApi {
   readonly calls: string[];
   /** The zone each message was sent with. */
   readonly zones: (string | undefined)[];
+  /** The page each message was written on. */
+  readonly pages: (PageRef | undefined)[];
   /** Set to refuse the next send with these words. */
   refuse: string | null;
   /** Holds every send until released. */
@@ -50,10 +53,12 @@ export interface Hub extends ChatApi {
 export function hub(): Hub {
   const calls: string[] = [];
   const zones: (string | undefined)[] = [];
+  const pages: (PageRef | undefined)[] = [];
   let made = 0;
   const h: Hub = {
     calls,
     zones,
+    pages,
     refuse: null,
     hold: null,
     start: async (model?: string) => {
@@ -64,7 +69,10 @@ export function hub(): Hub {
       calls.push(
         `${what.type} ${id}${what.type === "rewind" ? ` ${what.message}` : ""}${what.type === "send" ? ` ${what.text}${what.now ? " now" : ""}${what.fresh ? " fresh" : ""}${what.attachments?.length ? ` +${what.attachments.map((a) => a.name).join(",")}` : ""}` : what.type === "effort" ? ` ${what.effort}` : ""}`,
       );
-      if (what.type === "send") zones.push(what.zone);
+      if (what.type === "send") {
+        zones.push(what.zone);
+        pages.push(what.page);
+      }
       if (h.hold === null && h.refuse === null) return { id: "m1" };
       await new Promise<void>((release) => (h.hold = release));
       if (h.refuse !== null) throw new Error(h.refuse);
@@ -113,6 +121,7 @@ export function mount(
     addressOf?: (id: string) => string;
     sideChat?: SideChat;
     embedded?: boolean;
+    page?: PageRef;
   } = {},
 ) {
   const f = fakeConversations();
@@ -163,6 +172,7 @@ export function mount(
           {...(over.addressOf ? { addressOf: over.addressOf } : {})}
           {...(over.sideChat ? { sideChat: over.sideChat } : {})}
           {...(over.embedded ? { embedded: true } : {})}
+          {...(over.page ? { page: over.page } : {})}
         />
       </ToastProvider>
     </QueryClientProvider>

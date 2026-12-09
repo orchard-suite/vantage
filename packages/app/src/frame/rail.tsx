@@ -1,6 +1,6 @@
 /**
- * The narrow rail (VAN-5017): Desk, Floor, Spaces (folds the panel),
- * Library, and Search, with Settings and the reader's face at its foot; and
+ * The narrow rail (VAN-5017): Desk, Map, Floor, Sprout (its full-screen
+ * view, VAN-5042 point 4), Spaces (folds the panel), Library, and Search, with Settings and the reader's face at its foot; and
  * on a phone, the bottom bar in its place: Desk, Floor, Create, Spaces,
  * Search. Each place's address is one constant.
  */
@@ -14,15 +14,21 @@ import { useDismiss } from '../kit/controls.tsx';
 import { named } from '../lib/people.ts';
 import { send } from '../lib/api.ts';
 import type { FrameModel } from '../lib/frame.ts';
+import { SPROUT_PAGE } from '../../../hub/src/sprout/contract.ts';
+import { SproutFace } from './sprout-face.tsx';
 
 /** Where each rail place opens. */
-export const RAIL = { desk: '/', map: '/map', floor: '/floor', library: '/library', search: '/search', settings: '/settings' } as const;
+export const RAIL = { desk: '/', map: '/map', floor: '/floor', sprout: SPROUT_PAGE, library: '/library', search: '/search', settings: '/settings' } as const;
 
-export type RailPlace = 'desk' | 'map' | 'floor' | 'library' | 'search' | 'settings';
+export type RailPlace = 'desk' | 'map' | 'floor' | 'sprout' | 'library' | 'search' | 'settings';
+
+/** Whether an address is Sprout's full-screen view or one of its conversations. */
+export const atSprout = (path: string): boolean => path === SPROUT_PAGE || path.startsWith(`${SPROUT_PAGE}/`) || path.startsWith(`${SPROUT_PAGE}?`);
 
 /** The rail place a page is, if it is one; every other page lights its row in the Spaces panel instead. */
-export function railOf(place: FramePlace, searching: boolean): RailPlace | undefined {
+export function railOf(place: FramePlace, searching: boolean, path = ''): RailPlace | undefined {
   if (searching) return 'search';
+  if (atSprout(path)) return 'sprout';
   switch (place.kind) {
     case 'home':
     case 'work':
@@ -184,6 +190,12 @@ export function Rail({ frame, on, panelOpen, onPanel, onPalette }: { readonly fr
       {shown('desk') ? <RailLink place="desk" icon="desk" label="Desk" on={on} badge={badges.desk} says="wait on you" /> : null}
       <RailLink place="map" icon="road" label="Map" on={on} />
       {shown('floor') ? <RailLink place="floor" icon="floor" label="Floor" on={on} badge={badges.floor} says="of your agents at work" /> : null}
+      <a className="rb" href={RAIL.sprout} data-rail="sprout" {...(on === 'sprout' ? { 'aria-current': 'page' as const } : {})} title="Sprout: today's conversation and your others">
+        <span className="ri">
+          <SproutFace state="resting" size={19} />
+        </span>
+        <span className="lbl">Sprout</span>
+      </a>
       <button type="button" className="rb" aria-controls="spaces" aria-pressed={panelOpen} title="Spaces  [ " onClick={onPanel}>
         <span className="ri">
           <Icon name="spaces" size={18} />
