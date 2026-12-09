@@ -11,7 +11,8 @@
     "AskUserQuestion",
     "ExitPlanMode",
     "TodoWrite",
-    "Agent"
+    "Agent",
+    "Skill"
   ],
   "front": {
     "vantage_find": "9a9f52a213a73cb9",

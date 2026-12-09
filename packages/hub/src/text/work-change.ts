@@ -1,8 +1,8 @@
 /**
  * Writes to the things that set agents to work (VAN-3054): a routine made
  * at `routines`, one changed at `routines/<n>`, the budgets at `budgets`,
- * and Sprout's instructions at `instructions` and `instructions/<workspace>`
- * (VAN-5042 point 14); and the time a person works (VAN-3095): the
+ * and what shapes Sprout at `sprout`, `instructions`, and `skills`
+ * (VAN-5042); and the time a person works (VAN-3095): the
  * organization's settings at `time` and a person's week at
  * `timesheet/<day>`. The write and the patch verbs both land here.
  */
@@ -17,19 +17,19 @@ import { TIME, writeTime } from '../time/settings.ts';
 import { writeTimesheet } from '../time/text.ts';
 import { LOAD_BUDGETS } from './address.ts';
 import { writeLoadBudgetsText } from '../load/text.ts';
-import { writeInstructions } from '../sprout/layers-text.ts';
+import { writeSproutThing } from '../sprout/text.ts';
 
 /** The addresses these writes take. */
-export type WorkAddress = Extract<Address, { readonly kind: 'routines' | 'routine' | 'budgets' | 'time' | 'timesheet' | 'load-budgets' | 'instructions' }>;
+export type WorkAddress = Extract<Address, { readonly kind: 'routines' | 'routine' | 'budgets' | 'time' | 'timesheet' | 'load-budgets' | 'sprout' }>;
 
-export const isWorkAddress = (a: Address): a is WorkAddress => a.kind === 'routines' || a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets' || a.kind === 'instructions';
+export const isWorkAddress = (a: Address): a is WorkAddress => a.kind === 'routines' || a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets' || a.kind === 'sprout';
 
 export async function commitWork(ctx: AppContext, p: Principal, a: WorkAddress, text: string): Promise<ChangeResult> {
   if (a.kind === 'time') {
     const r = await writeTime(ctx, p, text, p.surface);
     return { address: TIME, status: r.status, version: r.version, message: r.message };
   }
-  if (a.kind === 'instructions') return writeInstructions(ctx, p, a.workspace, text);
+  if (a.kind === 'sprout') return writeSproutThing(ctx, p, a.path, text);
   if (a.kind === 'timesheet') return writeTimesheet(ctx, p, a.period, a.person, text);
   if (a.kind === 'load-budgets') {
     const r = await writeLoadBudgetsText(ctx, p, text, p.surface);

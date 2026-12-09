@@ -8,6 +8,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ConversationMode, Effort, HeldAct } from './contract.ts';
 import type { Person } from './instructions.ts';
 import type { SessionStart } from './rewind.ts';
+import type { LoadedSkill } from './skills/session.ts';
 
 /** The part of Claude Code's query a run uses. */
 export interface Session extends AsyncIterable<SDKMessage> {
@@ -33,12 +34,16 @@ export interface SessionOptions {
   readonly outside: string | undefined;
   /** Who the session works for, as its instructions say it. */
   readonly person: Person;
+  /** The skills the conversation began with, which it keeps until it ends. */
+  readonly skills: readonly LoadedSkill[];
   readonly canUseTool: CanUseTool;
 }
 
 /** The tools a session holds, worked out when it opens, and how to let them go. */
 export interface Door {
   readonly servers: Readonly<Record<string, McpServer>>;
+  /** The skills the conversation began with, which it keeps until it ends. */
+  readonly skills?: readonly LoadedSkill[];
   readonly outside?: string | undefined;
   close(): Promise<void>;
 }

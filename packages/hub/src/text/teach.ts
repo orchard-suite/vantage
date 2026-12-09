@@ -7,7 +7,7 @@ import { HttpError } from '../http.ts';
 import type { Address } from './address.ts';
 
 /** The guide's topic for the rules of a kind of thing; its headings are its topics. */
-export type Topic = 'working-in-a-hub' | 'steering-a-department' | 'decision-records-in-a-hub' | 'working-with-items' | 'scopes-and-owners' | 'standards' | 'delegations-and-proposals' | 'routines' | 'status-editions' | 'running-a-program' | 'runs' | 'analytics' | 'queries' | 'journal' | 'time-and-timesheets' | 'load-and-budgets' | 'glossary' | 'instructions-for-sprout';
+export type Topic = 'working-in-a-hub' | 'steering-a-department' | 'decision-records-in-a-hub' | 'working-with-items' | 'scopes-and-owners' | 'standards' | 'delegations-and-proposals' | 'routines' | 'status-editions' | 'running-a-program' | 'runs' | 'analytics' | 'queries' | 'journal' | 'time-and-timesheets' | 'load-and-budgets' | 'glossary' | 'shaping-sprout';
 
 /** The topic that explains what an address names. A document, a page, and the rest of the text space are working in a hub. */
 export function topicOf(a: Pick<Address, 'kind'> | undefined): Topic {
@@ -60,8 +60,8 @@ export function topicOf(a: Pick<Address, 'kind'> | undefined): Topic {
       return 'load-and-budgets';
     case 'glossary':
       return 'glossary';
-    case 'instructions':
-      return 'instructions-for-sprout';
+    case 'sprout':
+      return 'shaping-sprout';
     case 'ask':
     case 'queries':
     case 'query':

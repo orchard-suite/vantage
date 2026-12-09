@@ -12,7 +12,7 @@ import { createLogger, type Logger } from './log.ts';
 import { startTelemetry } from './telemetry.ts';
 import { createHubMetrics, observeIndex, observeProcess, observeQueue, observeSpend, observeSprout } from './metrics.ts';
 import { createSproutEngine } from './sprout/engine.ts';
-import { layerChecks } from './sprout/layer-check.ts';
+import { sproutUpkeep } from './sprout/upkeep.ts';
 import { connectPostgres } from './db/postgres.ts';
 import { databasePassword } from './db/auth.ts';
 import { migrate } from './db/migrate.ts';
@@ -212,8 +212,8 @@ export async function main(argv: string[]): Promise<number> {
       observeSprout(ctx.db, engine.load);
       await engine.start();
       stops.push(() => engine.stop());
-      // A new version of the estate's instructions is checked where Sprout runs (VAN-5042 point 14).
-      const checks = layerChecks(ctx);
+      // A new version of the estate's instructions is checked, and its skills read, where Sprout runs (VAN-5042 points 14 and 16).
+      const checks = sproutUpkeep(ctx);
       await checks.start();
       stops.push(() => checks.stop());
       return await new Promise<number>(() => undefined);
@@ -235,7 +235,7 @@ export async function main(argv: string[]): Promise<number> {
       const sprout = sproutParts(ctx);
       if (config.SPROUT_EMBEDDED) observeSprout(ctx.db, sprout.engine.load);
       await sprout.engine.start();
-      const checks = config.SPROUT_EMBEDDED ? layerChecks(ctx) : undefined;
+      const checks = config.SPROUT_EMBEDDED ? sproutUpkeep(ctx) : undefined;
       await checks?.start();
       const app = createHubApp(ctx, { oidc, live, lifecycle, sprout });
       if (config.WORKER_EMBEDDED) {

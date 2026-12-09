@@ -17,6 +17,7 @@ import { endLive, openLive, type LiveResult } from '../live/session.ts';
 import { keepAct, MAX_WAITING } from './acts.ts';
 import type { Door, Held } from './session.ts';
 import { sproutServer, SPROUT_SERVER } from './tool-asks.ts';
+import { conversationSkills } from './skills/session.ts';
 
 /** The server Claude Code knows the hub's own tools by. */
 export const HUB_SERVER = 'vantage';
@@ -57,6 +58,7 @@ export async function conversationTools(ctx: AppContext, p: Principal, conversat
     // Sprout's own tools: only an org admin may store a secret, so only their conversation can ask for one.
     servers: { [HUB_SERVER]: hub.server, ...(gate ? { [GATE_SERVER]: gate } : {}), [SPROUT_SERVER]: sproutServer(p.admin) },
     outside: outsideNote(live),
+    skills: await conversationSkills(ctx, p, conversationId),
     close: async () => {
       await hub.close();
       await gate?.close().catch(() => undefined);

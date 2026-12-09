@@ -33,6 +33,8 @@ import { credentialEnv, processEnv, sproutConfigured } from './credential.ts';
 import { sproutInstructions, withPlace, zoneOf } from './instructions.ts';
 import { sessionLayers } from './layers-text.ts';
 import { COMPACT, compactQuiet } from './quiet.ts';
+import { chiefOfStaff } from './skills/chief.ts';
+import { skillsNote, writePlugins } from './skills/session.ts';
 import { sproutPrincipal } from './principal.ts';
 import { ConversationRun } from './run.ts';
 import type { Session, StartSession } from './session.ts';
@@ -53,7 +55,7 @@ const TELL_MS = 1_500;
  * plan, its todo list, and handing a part of the work to a subagent, which
  * works with the same tools and the same holds. No shell, no files.
  */
-export const SPROUT_TOOLS = ['AskUserQuestion', 'ExitPlanMode', 'TodoWrite', 'Agent'] as const;
+export const SPROUT_TOOLS = ['AskUserQuestion', 'ExitPlanMode', 'TodoWrite', 'Agent', 'Skill'] as const;
 /** Where a stop or an answer finds the copy that runs its conversation. */
 export const SPROUT_CONTROL_CHANNEL = 'vantage_sprout_control';
 
@@ -158,7 +160,7 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
       {
         ctx,
         door: (held) => conversationTools(ctx, p, id, held),
-        person: { name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, standing: prefs['sprout.instructions'], layers, chief: row.day !== null },
+        person: { name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, standing: prefs['sprout.instructions'], layers, chief: row.day !== null ? await chiefOfStaff(ctx, p, id) : undefined },
         // A command the hub sends goes as it is: Claude Code reads a slash command only at the start.
         words: (text, from) => text === COMPACT ? text : withPlace(text, new Date(), zoneOf(prefs['time.zone'], ctx.config.TIME_ZONE, from.zone), from.page),
         start,
@@ -339,6 +341,8 @@ export function claudeSession(ctx: AppContext): StartSession {
     const home = join(tmpdir(), 'sprout', o.conversationId);
     const cwd = join(tmpdir(), 'sprout-work');
     await Promise.all([mkdir(home, { recursive: true }), mkdir(cwd, { recursive: true })]);
+    // Each session writes its skills afresh, in its own home, which goes when it closes.
+    const plugins = await writePlugins(join(home, 'plugins'), o.skills);
     const q = query({
       prompt: input,
       options: {
@@ -351,8 +355,10 @@ export function claudeSession(ctx: AppContext): StartSession {
         strictMcpConfig: true,
         settingSources: [],
         // The ceiling a conversation is compacted at, whatever window the model has (VAN-5042 point 8).
-        settings: { autoCompactWindow: COMPACT_AT },
-        systemPrompt: sproutInstructions(o.person, o.outside),
+        // Skills and commands only: a plugin's tool servers are never read, a skill's inline shell never runs, and Claude Code's own coding skills stay out.
+        plugins,
+        settings: { autoCompactWindow: COMPACT_AT, disableSkillShellExecution: true, disableBundledSkills: true },
+        systemPrompt: [sproutInstructions(o.person, o.outside), skillsNote(o.skills)].filter(Boolean).join('\n\n'),
         cwd,
         env: processEnv(home, credentialEnv(ctx.config, key), process.env, ctx.config.SPROUT_CACHE),
         sessionStore: store,

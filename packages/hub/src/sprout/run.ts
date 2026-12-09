@@ -25,6 +25,7 @@ import { attachmentBlocks, readKeepingPictures } from './attachments.ts';
 import { titleFrom, type From, type Person } from './instructions.ts';
 import { TurnMeter, type Spent, type TurnBudget } from './meter.ts';
 import type { Door, Held, Session, StartSession } from './session.ts';
+import { noteSkillUse } from './skills/uses.ts';
 import { append, clearSession, finishMessage, handMessage, holdsLease, keepSpent, LeaseLost, setSession, takeNext, type ConversationRow } from './store.ts';
 import { didWork, HAND_MS, MAX_MOVES, resumeText, TOO_MANY_MOVES, turnSoFar } from './takeover.ts';
 import { joinText, TurnReader } from './translate.ts';
@@ -225,12 +226,7 @@ export class ConversationRun {
     }
   }
 
-  /**
-   * The copy is stopping: the running turn stops here for another copy to go
-   * on with, and a session at rest is let go (VAN-5033 point 7). Claude Code
-   * keeps a turn's transcript as the turn ends, so the turn is ended first.
-   * Settles once this run is gone.
-   */
+  /** The copy is stopping: the running turn stops here for another copy to go on with, and a session at rest is let go (VAN-5033 point 7). Claude Code keeps a turn's transcript as the turn ends, so the turn is ended first. Settles once this run is gone. */
   handOver(): Promise<void> {
     if (this.closed || this.handing) return this.gone;
     this.handing = true;
@@ -338,6 +334,7 @@ export class ConversationRun {
         tools: door.servers,
         outside: door.outside,
         person: this.deps.person,
+        skills: door.skills ?? [],
         canUseTool: this.canUseTool,
       });
     } catch (err) {
@@ -381,7 +378,7 @@ export class ConversationRun {
       this.deps.ctx.metrics.sproutFirstWord.record((performance.now() - this.startedAt) / 1000);
     }
     for (const e of events) {
-      if (e.kind === 'tool.started') this.calls++;
+      if (e.kind === 'tool.started') (this.calls++, noteSkillUse(this.deps.ctx, this.row, e));
       if (e.kind === 'tool.ended') this.deps.ctx.metrics.sproutTools.add(1, { outcome: e.error ? 'error' : 'ok' });
     }
     this.queue(events);

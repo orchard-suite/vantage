@@ -27,8 +27,8 @@ export const NO_LAYERS: Layers = { estate: '', workspaces: [] };
 /**
  * The chief of staff skill that ships with Vantage, in the hub's own terms
  * (VAN-5042 points 5 and 17): what the person's conversation for the day
- * does. It is the slot's default; an estate's own fills the slot instead
- * once skills load (VANW-445).
+ * does. It is the slot's default; the skill an estate names at `sprout`
+ * fills it instead.
  */
 export const CHIEF_OF_STAFF = readFileSync(join(import.meta.dir, 'chief-of-staff.md'), 'utf8').trim();
 
@@ -41,8 +41,8 @@ export interface Person {
   readonly standing: string;
   /** The estate's and their workspaces' layers. */
   readonly layers: Layers;
-  /** The conversation is their conversation for the day, so Sprout is their chief of staff in it. */
-  readonly chief?: boolean | undefined;
+  /** In their conversation for the day, what fills the chief of staff slot: Sprout's role there. */
+  readonly chief?: string | undefined;
 }
 
 /** The powers VAN-5031 names as off or not decided. Asked for one, Sprout says it lacks it. */
@@ -75,7 +75,7 @@ function kernel(person: Person, outside: string | undefined): string {
     '- Name your sources. When an answer rests on something you read, name it where you use it, as a link with the URL your tool gave you. What you say from your own knowledge, with nothing read behind it, say as that.',
     `- You do not have these powers: ${LACKS.join('; ')}. Asked for one, say plainly that you do not have it, and offer what you can do instead. Never pretend to one, and never work around it.`,
     '- Name every hub thing as a link with the URL your tool gave you.',
-    ...(person.chief ? ['', 'Your role in this conversation:', '<chief-of-staff>', CHIEF_OF_STAFF, '</chief-of-staff>'] : []),
+    ...(person.chief ? ['', 'Your role in this conversation:', '<chief-of-staff>', person.chief, '</chief-of-staff>'] : []),
   ].join('\n');
 }
 

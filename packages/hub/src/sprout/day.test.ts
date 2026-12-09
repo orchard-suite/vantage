@@ -68,7 +68,7 @@ describe("a person's conversation for the day", () => {
 
   test("Sprout is the chief of staff only in the day's conversation", () => {
     const ada = { name: 'Ada', email: 'ada@example.com', admin: false, standing: '', layers: NO_LAYERS };
-    expect(sproutInstructions({ ...ada, chief: true })).toContain(CHIEF_OF_STAFF);
+    expect(sproutInstructions({ ...ada, chief: CHIEF_OF_STAFF })).toContain(CHIEF_OF_STAFF);
     expect(sproutInstructions(ada)).not.toContain('chief of staff');
     expect(CHIEF_OF_STAFF).toContain('read_journal');
     expect(CHIEF_OF_STAFF).toContain('"to": "run"');

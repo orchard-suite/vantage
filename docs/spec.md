@@ -2068,6 +2068,25 @@ export interface IndexTarget {
   session (`CLAUDE_CODE_DISABLE_AUTO_MEMORY`,
   `CLAUDE_CODE_DISABLE_ORG_MEMORY`): what Sprout keeps lives in the hub.
   A new hub has no layer, and Sprout runs on the kernel alone.
+- Sprout's skills (VAN-5042 point 16, `packages/hub/src/sprout/skills/`):
+  the skills and commands a session may load, each called
+  `<plugin>:<name>` by its one source. A marketplace plugin's are read
+  from the repository an admin names at `sprout`
+  (`.claude-plugin/marketplace.json`, through the git connector's
+  forges, GitHub, GitLab, or Azure DevOps, signed in with the hub's
+  secrets), when the settings change and every five minutes. Only
+  `skills/<name>/` text files and `commands/<name>.md` are taken, never
+  a tool server, a hook, or an agent, and a skill whose header asks for a
+  tool or a power is kept but refused. `estate` is the estate's own,
+  which an admin writes at `skills/estate/<name>`; a team workspace an
+  admin turns on writes its own at `skills/<workspace>/<name>`, for its
+  members. Every version is kept (`sprout_skills`); a conversation
+  snapshots the versions it began with and loads only those. A session
+  gets them as local plugins with no tool server and Claude Code's
+  bundled skills and skill shell commands off, and is told which
+  skills carry scripts it cannot run. Each call of the `Skill` tool is
+  counted against its version (`sprout_skill_uses`), and the catalog at
+  `skills` shows thirty days of use.
 - Small asks on a page (VAN-5042 point 12, `packages/hub/src/revise/ask.ts`):
   Reword, Title, and Summary on a passage a person selected. Each is one
   call to the organization's model on the plain path Revise takes, with

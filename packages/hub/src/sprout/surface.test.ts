@@ -16,7 +16,7 @@ import { hubTools, sproutDoor } from '../mcp/index.ts';
 import { waitsAlone } from '../live/hub-tools.ts';
 import { testApp } from '../testing.ts';
 import { SPROUT_TOOLS } from './engine.ts';
-import { NO_LAYERS, sproutInstructions } from './instructions.ts';
+import { CHIEF_OF_STAFF, NO_LAYERS, sproutInstructions } from './instructions.ts';
 import { sproutServer } from './tool-asks.ts';
 
 const PIN = join(import.meta.dir, 'evals', 'surface.json');
@@ -41,7 +41,7 @@ async function surface(): Promise<Record<string, unknown>> {
       standing: hash(sproutInstructions({ ...person, standing: 'Answer in French.' })),
       layers: hash(sproutInstructions({ ...person, standing: 'Answer in French.', layers: { estate: 'Answer in English.', workspaces: [{ slug: 'shop', name: 'Shop', text: 'Call orders tickets.' }] } })),
       // The day's conversation: the chief of staff skill that ships with Vantage (VAN-5042 point 17).
-      chief: hash(sproutInstructions({ ...person, chief: true })),
+      chief: hash(sproutInstructions({ ...person, chief: CHIEF_OF_STAFF })),
     },
     claudeCode: [...SPROUT_TOOLS],
     front: prints(await front.listTools()),

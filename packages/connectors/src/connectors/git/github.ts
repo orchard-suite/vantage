@@ -6,7 +6,7 @@
  */
 import { fetchJson, fetchOk, HttpError, type ConnectorContext } from '../../connector.ts';
 import { githubSigner, type GithubApp, type GithubPermissions } from '../github/app.ts';
-import { authorOf, listed, type Forge, type RunState } from './forge.ts';
+import { authorOf, fromBase64, listed, type Forge, type RunState } from './forge.ts';
 
 interface CommitDetail {
   sha: string;
@@ -90,6 +90,12 @@ export async function githubForge(ctx: ConnectorContext<{ token?: string | undef
           if (!to) return res.text();
           return (await fetchOk(ctx, to)).text();
         },
+        async tree(ref) {
+          const t = await get<{ tree: { path: string; type: string; sha: string }[]; truncated?: boolean }>(`/git/trees/${encodeURIComponent(ref)}?recursive=1`);
+          if (t.truncated) ctx.log.warn('git tree cut short', { repository: repo, ref });
+          return t.tree.filter((f) => f.type === 'blob').map((f) => ({ path: f.path, sha: f.sha }));
+        },
+        file: async (ref, path) => fromBase64((await get<{ content: string }>(`/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`)).content),
         async commit(sha) {
           const d = await get<CommitDetail>(`/commits/${sha}`);
           const at = d.commit.committer?.date;

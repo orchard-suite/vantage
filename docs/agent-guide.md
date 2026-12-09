@@ -3963,9 +3963,14 @@ same rows, so a chart and an insight never disagree.
   `$data:vantage_runs_weekly`. A column change here is a change to that
   contract: the estate's dataset definitions move with it.
 
-### Instructions for Sprout
+### Shaping Sprout
 
-Sprout, the agent inside the hub, is told its instructions in four
+Sprout is the agent inside the hub. An estate shapes it in two ways:
+what it is told, and the skills it may load.
+
+#### Its instructions
+
+Sprout is told its instructions in four
 layers, each set by someone else (VAN-5042 points 14 and 15). The kernel
 is the hub's own and says only how to work the hub. Below it:
 
@@ -3992,6 +3997,61 @@ what it began with.
 ---
 restore: 3
 ---
+```
+
+#### Its skills
+
+A skill is a text that guides how Sprout does one kind of job; a command
+is one Sprout runs when a person names it (VAN-5042 point 16). Sprout
+calls each `<plugin>:<name>`, and the plugin says its one source:
+
+- A marketplace plugin's name: read from the estate's plugin
+  marketplace, a repository that holds `.claude-plugin/marketplace.json`.
+  Of each plugin it lists, Sprout takes `skills/<name>/SKILL.md` with the
+  text files beside it, and `commands/<name>.md`; never a tool server, a
+  hook, or an agent. A plugin kept in another repository on the same
+  forge is read there. The marketplace is read when its settings change
+  and every few minutes after; a skill whose files did not change is not
+  read again.
+- `estate`: the estate's own skills, which an admin writes.
+- A team workspace's slug: that workspace's own skills, for its members,
+  once an admin turns them on. Its owner or an admin writes them.
+
+The addresses:
+
+- `sprout`: the settings, as YAML. Anyone reads them; an admin writes
+  them. `skills.marketplace` names the forge, the repository, and its
+  ref, and signs in as the git connector does (`token` or `app`, a secret
+  reference). `skills.workspaces` lists the team workspaces that write
+  skills; one may not take the name of a marketplace plugin, `estate`,
+  or `vantage`. `skills.chief` names the skill that makes Sprout a
+  person's chief of staff in their conversation for the day, the
+  estate's or a marketplace plugin's; with none, Vantage's own does. A
+  comment above them says how the last read went.
+- `skills`: the catalog. Every skill and command Sprout may load, where
+  it came from, its version, how often it was used in the last 30 days,
+  its scripts, and why one is not loaded.
+- `skills/<plugin>/<name>`: one skill's `SKILL.md`. A marketplace's are
+  read only; to change one for the estate, write it at
+  `skills/estate/<name>`. An admin promotes a workspace's skill the same
+  way.
+
+A skill's header names it and says when to use it (`description`, which
+it needs). A skill adds no tool and no power: one whose header asks for
+tools, hooks, a tool server, or a permission mode is refused, with the
+reason in the catalog. A skill's scripts run only on a scratch computer,
+and a session here has none, so Sprout follows the text and says a
+script cannot run. A written skill is live as it is saved; an empty text
+retires it. A conversation keeps the versions it began with until it
+ends, and a skill call shows in the work log as `Skill` with its name.
+
+```markdown
+---
+name: release-notes
+description: Use when a person asks for release notes for a version.
+---
+
+Read the version's items, then group them by program.
 ```
 
 ### Time and timesheets
