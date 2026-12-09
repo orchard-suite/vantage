@@ -98,7 +98,11 @@ describe("the move to a space's key code", () => {
     expect((await put(t.ctx, p, { kind: 'ada/chores', title: 'Mow the lawn' }, 'n2')).line).toContain('created ADA-3');
 
     const check = await t.json('/api/v1/admin/rekey', { headers: ada.headers });
-    expect(check.body).toEqual({ items: 8, old: 3, wrong: [], twice: 0, pending: 0 });
+    expect(check.body).toEqual({ items: 8, old: 3, wrong: [], ended: 0, twice: 0, pending: 0 });
+    // Shop takes PLAN again: PLAN-1 now names its first item, ended on purpose, never wrong.
+    expect((await t.json('/api/v1/workspaces/shop/code', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ code: 'PLAN', release: true }) })).body).toMatchObject({ code: 'PLAN', ended: 1 });
+    expect(await title('PLAN-1')).toBe('Stock the shelves');
+    expect(await rekeyCheck(t.ctx.db, p.orgId)).toEqual({ items: 8, old: 3, wrong: [], ended: 1, twice: 0, pending: 0 });
   });
 
   test('the pass stops and goes on without moving an item twice', async () => {
@@ -114,7 +118,7 @@ describe("the move to a space's key code", () => {
     await rekeySpace(t.ctx, ada);
     await rekeySpace(t.ctx, ada);
     expect(await keys()).toEqual(['SW-4 Open the shop', 'SW-1 Stock the shelves', 'SW-2 Price the stock', 'SW-3 Paint the sign', 'ADA-1 Water the plants', 'ADA-2 Sort the mail']);
-    expect(await rekeyCheck(t.ctx.db, p.orgId)).toEqual({ items: 6, old: 3, wrong: [], twice: 0, pending: 0 });
+    expect(await rekeyCheck(t.ctx.db, p.orgId)).toEqual({ items: 6, old: 3, wrong: [], ended: 0, twice: 0, pending: 0 });
   });
 
   test("a space that mirrors a tracker keeps its keys", async () => {
