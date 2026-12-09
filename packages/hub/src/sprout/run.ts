@@ -494,7 +494,7 @@ export class ConversationRun {
       this.busy = false;
       return;
     }
-    await recordTurn(ctx.db, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, model, outcome: end.outcome, tokens, costUsd, resumed, ...(limit ? { limit } : {}) });
+    await recordTurn(ctx.db, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, model, outcome: end.outcome, tokens, costUsd, resumed, message, ...(limit ? { limit } : {}) });
     ctx.metrics.sproutTurns.add(1, { outcome: end.outcome, model, resumed });
     if (limit) ctx.metrics.sproutLimited.add(1, { limit });
     ctx.metrics.sproutTurnTime.record(ms / 1000, { outcome: end.outcome });

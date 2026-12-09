@@ -377,8 +377,9 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     const p = c.get('principal');
     if (!p?.admin || p.viewAs) throw new HttpError(403, 'only an admin sets how long conversations are kept');
     const input = await body(c, RetentionSchema);
+    const before = await retentionDays(ctx, p.orgId);
     await setOrgSetting(ctx.db, p.orgId, RETENTION_KEY, input.days);
-    ctx.log.info('sprout.retention.set', { orgId: p.orgId, days: input.days, by: p.userId });
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'sprout.retention.set', surface: p.surface, target: `org:${p.orgId}`, details: { before, after: input.days } });
     return c.json({ days: input.days });
   });
 

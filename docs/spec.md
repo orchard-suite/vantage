@@ -2100,6 +2100,18 @@ export interface IndexTarget {
   local, and link-local range, so an address that changes after the check
   still reaches nothing inside. An act that reaches other people waits on
   Send in every conversation, web or not.
+- Sprout's admin page (VAN-5042 point 19, `/admin/sprout`,
+  `packages/hub/src/web/admin-sprout.ts`): the credential and model, the
+  powers it has and lacks, the `sprout` settings (skills' sources, the
+  chief of staff, the web lists, the model's limits, and how long
+  conversations are kept) and the organization's instruction layer with
+  its history, edited as the same text an agent writes, the skills with
+  their use, the tools, use and spend by day, month, person, workspace,
+  model, and skill with a CSV, and health (sessions open, waits, turns
+  cut short, failures, and the cache's share of input). Each turn records
+  the workspace whose page its message came from. Every number comes from
+  `sprout_turns`, the queue's states, the leases, and the skill uses, never
+  a conversation, and every change is audited with what it was before.
 - Small asks on a page (VAN-5042 point 12, `packages/hub/src/revise/ask.ts`):
   Reword, Title, and Summary on a passage a person selected. Each is one
   call to the organization's model on the plain path Revise takes, with

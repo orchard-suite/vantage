@@ -1,8 +1,9 @@
 /**
  * The estate's settings for Sprout (VAN-5042 points 16, 17, and 19), text at
  * the address `sprout`: where its skills come from, which workspaces write
- * their own, and which skill fills the chief of staff slot. Everyone reads
- * it; an admin writes it. Each change is in the audit log with what it was
+ * their own, which skill fills the chief of staff slot, the web, what the
+ * model may spend, and how long conversations are kept. Everyone reads it;
+ * an admin writes it. Each change is in the audit log with what it was
  * before. What the last read of the marketplace found is shown above the
  * settings, and is the hub's to write, never a person's.
  */
@@ -20,6 +21,8 @@ import type { ChangeResult } from '../text/change.ts';
 import { reservedName } from './skills/names.ts';
 import { liveSkills } from './skills/store.ts';
 import { webRoute } from './web.ts';
+import { OrgLimitsSchema, orgLimits, setOrgLimits, type OrgLimits } from '../revise/limits.ts';
+import { RETENTION_KEY, retentionDays } from './retention.ts';
 
 /** The address of the settings. */
 export const SPROUT = 'sprout';
@@ -31,6 +34,8 @@ export const SKILL_NAME = /^[a-z0-9][a-z0-9-]{0,63}:[a-z0-9][a-z0-9-]{0,63}$/;
 
 /** A site in the web lists: a host name, which holds its subdomains too. */
 const SITE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+const Cap = z.number().positive().nullable();
 
 const MarketplaceSchema = z.intersection(
   ForgeAccessSchema,
@@ -58,6 +63,16 @@ export const SproutSettingsSchema = z
       })
       .strict()
       .default({ on: false, allow: [], block: [] }),
+    limits: z
+      .object({
+        daily_usd: Cap.describe("Each person's default limit a day, in US dollars; null is none"),
+        monthly_usd: Cap.describe("Each person's default limit a month, in US dollars; null is none, and it sits below the organization's"),
+        org_monthly_usd: Cap.describe("The organization's limit a month, in US dollars; null is none"),
+      })
+      .strict()
+      .optional()
+      .describe("What the hub's model may spend, for Sprout, revisions, drawings, and small asks together; a person's own limits are set on the Model use page"),
+    keep_days: z.number().int().min(1).max(3650).optional().describe('Days a conversation untouched is kept before it is deleted, with its history'),
   })
   .strict();
 export type WebSettings = z.output<typeof SproutSettingsSchema>['web'];
@@ -112,10 +127,36 @@ function header(sync: MarketplaceSync | undefined, noWeb: string | undefined): s
   return `${web}${lines.join('\n')}\n`;
 }
 
+const limitsText = (l: OrgLimits) => ({ daily_usd: l.dailyUsd, monthly_usd: l.monthlyUsd, org_monthly_usd: l.orgMonthlyUsd });
+
+/** Saves what the model may spend and how long conversations are kept, where the text names them and they moved; answers whether either did. */
+async function writeSpendAndKeep(ctx: AppContext, p: Principal, s: SproutSettings): Promise<boolean> {
+  let moved = false;
+  if (s.limits) {
+    const before = await orgLimits(ctx.db, ctx.config, p.orgId);
+    const parsed = OrgLimitsSchema.safeParse({ dailyUsd: s.limits.daily_usd, monthlyUsd: s.limits.monthly_usd, orgMonthlyUsd: s.limits.org_monthly_usd });
+    if (!parsed.success) throw badRequest(`${SPROUT}: limits: ${parsed.error.issues.map((i) => i.message).join('; ')}`);
+    if (JSON.stringify(before) !== JSON.stringify(parsed.data)) {
+      await setOrgLimits(ctx.db, p.orgId, p.userId, parsed.data);
+      await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'ai.limits.set', surface: p.surface, target: `org:${p.orgId}`, details: { before, after: parsed.data } });
+      moved = true;
+    }
+  }
+  if (s.keep_days !== undefined) {
+    const before = await retentionDays(ctx, p.orgId);
+    if (before !== s.keep_days) {
+      await setOrgSetting(ctx.db, p.orgId, RETENTION_KEY, s.keep_days);
+      await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'sprout.retention.set', surface: p.surface, target: `org:${p.orgId}`, details: { before, after: s.keep_days } });
+      moved = true;
+    }
+  }
+  return moved;
+}
+
 export async function sproutSettingsThing(ctx: AppContext, p: Principal): Promise<{ address: string; version: string; text: string }> {
-  const [s, teams, sync] = await Promise.all([sproutSettings(ctx.db, p.orgId), teamWorkspaces(ctx.db, p.orgId), marketplaceSync(ctx.db, p.orgId)]);
+  const [s, teams, sync, limits, keep] = await Promise.all([sproutSettings(ctx.db, p.orgId), teamWorkspaces(ctx.db, p.orgId), marketplaceSync(ctx.db, p.orgId), orgLimits(ctx.db, ctx.config, p.orgId), retentionDays(ctx, p.orgId)]);
   const slugs = teams.filter((w) => s.workspaces.has(w.id)).map((w) => w.slug);
-  const body = { skills: { ...(s.marketplace ? { marketplace: s.marketplace } : {}), workspaces: slugs, ...(s.chief ? { chief: s.chief } : {}) }, web: s.web };
+  const body = { skills: { ...(s.marketplace ? { marketplace: s.marketplace } : {}), workspaces: slugs, ...(s.chief ? { chief: s.chief } : {}) }, web: s.web, limits: limitsText(limits), keep_days: keep };
   const text = `${header(p.admin ? sync : undefined, p.admin ? webRoute(ctx.config) : undefined)}${stringify(body, { lineWidth: 0 })}`;
   return { address: SPROUT, version: (await sha256(text)).slice(0, 16), text };
 }
@@ -146,12 +187,16 @@ export async function writeSproutSettings(ctx: AppContext, p: Principal, text: s
   if (noWeb) throw badRequest(`web.on: the web stays off on this hub: ${noWeb}`);
   const next: Stored = { web: parsed.data.web, skills: { ...(parsed.data.skills.marketplace ? { marketplace: parsed.data.skills.marketplace } : {}), workspaces: [...new Set(ids)], ...(parsed.data.skills.chief ? { chief: parsed.data.skills.chief } : {}) } };
   const before = ((await orgSetting(ctx.db, p.orgId, KEY)) ?? {}) as Stored;
-  if (JSON.stringify(before) === JSON.stringify(next)) return { address: SPROUT, status: 'unchanged', version: '', message: `${SPROUT} already says that` };
-  await setOrgSetting(ctx.db, p.orgId, KEY, next);
-  await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'sprout.settings.save', surface: p.surface, target: SPROUT, details: { before, after: next } });
-  await ctx.db.notify(SPROUT_SETTINGS_CHANNEL, p.orgId);
+  const same = JSON.stringify(before) === JSON.stringify(next);
+  const moved = await writeSpendAndKeep(ctx, p, parsed.data);
+  if (same && !moved) return { address: SPROUT, status: 'unchanged', version: '', message: `${SPROUT} already says that` };
+  if (!same) {
+    await setOrgSetting(ctx.db, p.orgId, KEY, next);
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'sprout.settings.save', surface: p.surface, target: SPROUT, details: { before, after: next } });
+    await ctx.db.notify(SPROUT_SETTINGS_CHANNEL, p.orgId);
+  }
   const { version } = await sproutSettingsThing(ctx, p);
-  return { address: SPROUT, status: 'saved', version, message: `saved ${SPROUT}; a conversation that starts from now on follows it${next.skills?.marketplace ? ', and the marketplace is read now' : ''}` };
+  return { address: SPROUT, status: 'saved', version, message: `saved ${SPROUT}; a conversation that starts from now on follows it${!same && next.skills?.marketplace ? ', and the marketplace is read now' : ''}` };
 }
 
 /** Where a change to the settings is told, so the marketplace is read at once. */

@@ -1,0 +1,182 @@
+/**
+ * Sprout at /admin/sprout (VAN-5042 point 19), as a model the app draws: what
+ * Sprout runs on, what it may and may not do, the estate's settings and
+ * instruction layer as the same text an agent reads and writes, the skills
+ * and where they come from, the tools, what it did and cost by day, month,
+ * person, workspace, model, and skill, and its health. Every number comes
+ * from counts and settings; none reads a conversation. Each editor writes
+ * through the text API, so a change is audited like an agent's.
+ */
+import type { SproutAdminData, UseLine } from './admin-sprout-data.ts';
+import { usd } from '../revise/prices.ts';
+import { addMonths, monthKey, parseMonth } from '../day.ts';
+import { plural } from './library.ts';
+import { tokens } from './admin-revisions.ts';
+
+/** A fact in a line: what it is, what it says, and a note under it. */
+export interface SproutFact {
+  readonly label: string;
+  readonly value: string;
+  readonly note?: string;
+  readonly tone?: 'good' | 'bad' | 'info';
+}
+
+/** A bar in a chart: its label under it, its height in percent, and what it says on hover. */
+export interface SproutBar {
+  readonly label: string;
+  readonly pct: number;
+  readonly title: string;
+  readonly current?: boolean;
+  readonly href?: string;
+}
+
+/** A text an admin edits in place, at its address, saved through the text API. */
+export interface SproutText {
+  readonly address: string;
+  readonly version: string;
+  readonly text: string;
+}
+
+export interface SproutUseRow {
+  readonly key: string;
+  readonly name: string;
+  readonly turns: string;
+  readonly tokens: string;
+  readonly usd: string;
+  /** Its share of the month's money, in percent. */
+  readonly pct: number;
+}
+
+export interface AdminSproutModel {
+  readonly intro: string;
+  readonly runs: readonly SproutFact[];
+  readonly powers: { readonly has: readonly string[]; readonly lacks: readonly string[] };
+  /** The estate's settings: skills' sources, the web and its lists, limits, and how long conversations are kept. */
+  readonly settings: SproutText;
+  readonly layer: SproutText & {
+    readonly history: readonly { readonly version: number; readonly state: string; readonly at: string; readonly by: string; readonly live: boolean }[];
+    readonly workspaces: readonly { readonly slug: string; readonly name: string; readonly line: string }[];
+  };
+  readonly skills: {
+    readonly source: string;
+    readonly chief: string;
+    readonly rows: readonly { readonly name: string; readonly line: string; readonly uses: string; readonly refused?: string }[];
+    readonly none: string;
+  };
+  readonly tools: string;
+  readonly use: {
+    readonly month: string;
+    readonly earlier: string;
+    readonly later?: string;
+    readonly csv: string;
+    readonly total: string;
+    readonly days: readonly SproutBar[];
+    readonly months: readonly SproutBar[];
+    readonly byPerson: readonly SproutUseRow[];
+    readonly byWorkspace: readonly SproutUseRow[];
+    readonly byModel: readonly SproutUseRow[];
+    readonly bySkill: readonly { readonly name: string; readonly uses: string; readonly pct: number }[];
+    readonly none: string;
+  };
+  readonly health: readonly SproutFact[];
+}
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const monthName = (key: string, short = false): string => {
+  const [year, month] = key.split('-');
+  const name = MONTHS[Number(month) - 1] ?? key;
+  return short ? name.slice(0, 3) : `${name} ${year}`;
+};
+const pct = (n: number, of: number): number => (of > 0 ? Number(((n / of) * 100).toFixed(1)) : 0);
+const day = (d: Date): string => d.toISOString().slice(0, 10);
+
+function rows(lines: readonly UseLine[], total: number): SproutUseRow[] {
+  return lines.map((l) => ({ key: l.key || 'none', name: l.name, turns: plural(l.turns, 'turn'), tokens: tokens(l.tokens), usd: usd(l.usd), pct: pct(l.usd, total) }));
+}
+
+function runsOn(d: SproutAdminData): SproutFact[] {
+  const c = d.credential;
+  return [
+    { label: 'Credential', value: c.configured ? (c.kind === 'claude-subscription' ? 'A Claude subscription' : 'An API key') : 'None', tone: c.configured ? 'good' : 'bad', note: c.configured ? 'The deployment keeps it secret; this page never shows it.' : 'The deployment sets AI_API_KEY, or a Claude subscription token, to turn Sprout on.' },
+    { label: 'Model route', value: c.route, note: c.route === 'api.anthropic.com' ? "Anthropic's own API." : 'A gateway in front of the model.' },
+    { label: 'Default model', value: c.model || 'Claude Code’s own', note: 'A person picks another in the chat when the route offers it.' },
+  ];
+}
+
+function powers(d: SproutAdminData): AdminSproutModel['powers'] {
+  const w = d.web;
+  const web = w.refused ? `No web: ${w.refused}` : w.on ? `The web, search and read${w.allow.length ? `, only ${w.allow.join(', ')}` : ''}${w.block.length ? `, never ${w.block.join(', ')}` : ''}` : 'No web: it is off in the settings below';
+  return {
+    has: [
+      "The hub's own tools, as the person, never past their access",
+      `Outside tools: ${d.tools.personalOn} of ${plural(d.tools.personal, 'kind')} on for everyone, ${plural(d.tools.installs, "team's set")} installed`,
+      web,
+      'Skills, which guide how it uses its tools and add none',
+      "Acts that reach other people wait for the person's Send",
+    ],
+    lacks: d.lacks,
+  };
+}
+
+function skills(d: SproutAdminData): AdminSproutModel['skills'] {
+  const s = d.skills;
+  const sync = s.sync ? (s.sync.failed ? `; the last read failed: ${s.sync.failed}` : `; last read ${s.sync.at.slice(0, 10)}, ${plural(s.sync.skills ?? 0, 'skill')} loaded`) : '';
+  return {
+    source: `${s.marketplace ? `The marketplace ${s.marketplace}${sync}.` : 'No marketplace.'} ${s.workspaces.length ? `${s.workspaces.join(', ')} write their own.` : 'No workspace writes its own.'}`,
+    chief: s.chief ? `${s.chief} fills the chief of staff slot.` : 'The chief of staff that ships with Vantage fills its slot.',
+    rows: s.rows.map((r) => ({ name: r.name, line: `${r.origin}, version ${r.version}${r.scripts ? `, ${plural(r.scripts, 'script')} it cannot run` : ''}`, uses: plural(r.uses, 'use'), ...(r.refused ? { refused: r.refused } : {}) })),
+    none: 'No skills yet. The estate writes one at skills/<plugin>/<name>, or names a marketplace in the settings.',
+  };
+}
+
+function health(d: SproutAdminData): SproutFact[] {
+  const h = d.health;
+  return [
+    { label: 'Open now', value: String(h.open), note: `${plural(h.working, 'turn')} working, ${plural(h.queued, 'message')} queued` },
+    { label: 'Waited', value: String(h.waited), note: 'Messages that waited for a turn, in 30 days' },
+    { label: 'Turns', value: String(h.turns), note: 'In 30 days' },
+    { label: 'Cut short', value: String(h.cut), note: 'At a limit, or stopped', ...(h.turns && h.cut / h.turns > 0.1 ? { tone: 'bad' as const } : {}) },
+    { label: 'Failed', value: String(h.failed), note: 'Ended on an error', ...(h.failed ? { tone: 'bad' as const } : {}) },
+    { label: 'From the cache', value: `${Math.round(h.cacheShare * 100)}%`, note: 'Of input tokens, read from the cache at a tenth of the price' },
+  ];
+}
+
+export function adminSproutModel(d: SproutAdminData, settings: SproutText, layer: SproutText, now = Date.now()): AdminSproutModel {
+  const month = parseMonth(d.month)!;
+  const next = addMonths(month, 1);
+  const link = (m: Date): string => `/admin/sprout?month=${monthKey(m)}`;
+  const total = d.days.reduce((s, x) => s + x.usd, 0);
+  const turns = d.days.reduce((s, x) => s + x.turns, 0);
+  const dayMax = Math.max(0.01, ...d.days.map((x) => x.usd));
+  const monthMax = Math.max(0.01, ...d.months.map((x) => x.usd));
+  const skillMax = Math.max(1, ...d.bySkill.map((s) => s.uses));
+  const live = d.layers.estate.find((l) => l.state === 'live')?.version;
+  return {
+    intro: 'Sprout is the agent inside the hub. Everything here is counts and settings: no number reads a conversation. Each change below is saved as text, the same text an agent reads and writes at its address, and goes in the audit log with what it was before.',
+    runs: runsOn(d),
+    powers: powers(d),
+    settings,
+    layer: {
+      ...layer,
+      history: d.layers.estate.map((l) => ({ version: l.version, state: l.state, at: day(l.at), by: l.by ?? 'the hub', live: l.version === live })),
+      workspaces: d.layers.workspaces.map((w) => ({ slug: w.slug, name: w.name, line: `Version ${w.version}, ${day(w.at)}` })),
+    },
+    skills: skills(d),
+    tools: `${d.tools.personalOn} of ${plural(d.tools.personal, 'outside tool')} are on for everyone, and ${plural(d.tools.installs, "team's set")} installed into workspaces.`,
+    use: {
+      month: monthName(d.month),
+      earlier: link(addMonths(month, -1)),
+      ...(next.getTime() <= now ? { later: link(next) } : {}),
+      csv: `/api/v1/admin/sprout-use.csv?month=${d.month}`,
+      total: `${usd(total)} for ${plural(turns, 'turn')} in ${monthName(d.month)}. Conversations are kept ${plural(d.keepDays, 'day')} untouched.`,
+      days: d.days.map((x) => ({ label: x.day.slice(8), pct: pct(x.usd, dayMax), title: `${x.day}: ${usd(x.usd)}, ${plural(x.turns, 'turn')}` })),
+      months: d.months.map((x) => ({ label: monthName(x.month, true), pct: pct(x.usd, monthMax), title: `${monthName(x.month)}: ${usd(x.usd)}, ${plural(x.turns, 'turn')}`, current: x.month === d.month, href: `/admin/sprout?month=${x.month}` })),
+      byPerson: rows(d.byPerson, total),
+      byWorkspace: rows(d.byWorkspace, total),
+      byModel: rows(d.byModel, total),
+      bySkill: d.bySkill.map((s) => ({ name: s.name, uses: plural(s.uses, 'use'), pct: pct(s.uses, skillMax) })),
+      none: `Sprout did no work in ${monthName(d.month)}.`,
+    },
+    health: health(d),
+  };
+}

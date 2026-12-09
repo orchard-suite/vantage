@@ -119,6 +119,6 @@ export async function writeSkill(ctx: AppContext, p: Principal, path: string | u
   const files = { 'SKILL.md': `${body}\n` };
   const { row, changed } = await saveSkill(ctx.db, p.orgId, { origin: place.origin === 'marketplace' ? 'estate' : place.origin, namespace, ...(place.workspaceId ? { workspaceId: place.workspaceId } : {}), kind: 'skill', name, digest: await textDigest(files), description: head.description, files, scripts: [], authorId: p.userId });
   if (!changed) return { address, status: 'unchanged', version: String(row.version), message: `${address} already says that; version ${row.version} is live` };
-  await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'sprout.skill.save', surface: p.surface, target: address, details: { version: row.version } });
+  await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'sprout.skill.save', surface: p.surface, target: address, details: { before: row.version > 1 ? row.version - 1 : null, version: row.version } });
   return { address, status: 'saved', version: String(row.version), message: `saved ${address} as version ${row.version}; Sprout loads it as ${namespace}:${name} in every conversation that starts from now on${place.origin === 'workspace' ? ` for a member of ${namespace}` : ''}` };
 }

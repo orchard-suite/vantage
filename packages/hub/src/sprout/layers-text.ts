@@ -121,7 +121,7 @@ export async function writeInstructions(ctx: AppContext, p: Principal, workspace
   if (next.length > LAYER_MAX) throw badRequest(`a layer holds at most ${LAYER_MAX} characters; this one has ${next.length}`);
   const saved = await saveLayer(ctx.db, p.orgId, ws?.id ?? null, next, p.userId);
   if (saved.same) return { address, status: 'unchanged', version: String(saved.version), message: `${address} already says that; version ${saved.version} is live` };
-  await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'sprout.instructions.save', surface: p.surface, target: ws ? `workspace:${ws.id}` : 'estate', details: { version: saved.version, state: saved.state, ...(restore !== undefined ? { restore } : {}) } });
+  await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'sprout.instructions.save', surface: p.surface, target: ws ? `workspace:${ws.id}` : 'estate', details: { before: saved.version > 1 ? saved.version - 1 : null, version: saved.version, state: saved.state, ...(restore !== undefined ? { restore } : {}) } });
   const message =
     saved.state === 'live'
       ? `saved ${address} as version ${saved.version}${restore !== undefined ? `, the text of version ${restore}` : ''}; it is live, and every Sprout conversation that opens from now on follows it`

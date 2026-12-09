@@ -41,6 +41,7 @@ import type { AdminLoadModel } from './admin-load.ts';
 import type { AdminGovernanceModel } from './admin-governance.ts';
 import type { AdminAccessModel } from './admin-access.ts';
 import type { AdminRevisionsModel } from './admin-revisions.ts';
+import type { AdminSproutModel } from './admin-sprout.ts';
 import type { RecordsView } from './records-page.ts';
 import type { RecordView } from './record-view.ts';
 import type { DocView } from './doc-page.ts';
@@ -103,6 +104,7 @@ export type View =
   | ({ readonly kind: 'admin-governance' } & AdminGovernanceModel)
   | ({ readonly kind: 'admin-access' } & AdminAccessModel)
   | ({ readonly kind: 'admin-revisions' } & AdminRevisionsModel)
+  | ({ readonly kind: 'admin-sprout' } & AdminSproutModel)
   | ({ readonly kind: 'records' } & RecordsView)
   | ({ readonly kind: 'record' } & RecordView)
   | ({ readonly kind: 'doc' } & DocView)

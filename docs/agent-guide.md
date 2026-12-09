@@ -4079,6 +4079,34 @@ web:
   block: [example.net]
 ```
 
+#### Spend and keeping
+
+The same text holds what the hub's model may spend and how long Sprout
+keeps a conversation. `limits` is in US dollars, null for none: each
+person's default a day (`daily_usd`) and a month (`monthly_usd`), and the
+organization's a month (`org_monthly_usd`). With an organization limit,
+the monthly default is set and below it. They hold for Sprout,
+revisions, drawings, and small asks together; a person's own limits are
+on the Model use page. `keep_days` is how long a conversation untouched
+is kept before it is deleted, with its history (90 unless set). Leave
+either out and it stays as it is. Every change to this text goes in the
+audit log with what it was before.
+
+```yaml
+limits:
+  daily_usd: 5
+  monthly_usd: 50
+  org_monthly_usd: 500
+keep_days: 30
+```
+
+An admin runs all of this on one page, `/admin/sprout`: what Sprout runs
+on, what it may and may not do, this text and the organization's
+instructions with their history, the skills and their sources, the tools,
+use and spend by day, month, person, workspace, model, and skill, with a
+CSV (`/api/v1/admin/sprout-use.csv?month=YYYY-MM`), and its health. Every
+number there is a count; none reads a conversation.
+
 ### Time and timesheets
 
 A person logs time on the items they work, and off them under a
