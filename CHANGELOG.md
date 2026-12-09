@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.77.0](https://github.com/orchard-suite/vantage/compare/v5.76.0...v5.77.0) (2026-12-09)
+
+### Features
+
+* **vantage:** each step says if its work is done ([2932339](https://github.com/orchard-suite/vantage/commit/2932339865d6b252f5dab3e07c979a79ab601549))
+
 ## [5.76.0](https://github.com/orchard-suite/vantage/compare/v5.75.0...v5.76.0) (2026-12-09)
 
 ### Features
