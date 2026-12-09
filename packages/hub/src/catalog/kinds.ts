@@ -315,6 +315,7 @@ export const BLUEPRINTS: readonly Blueprint[] = [
     description: inventory("Sprout's use on one day, the hub's own, for one person, workspace, model, or skill (ORC-0071 point 12): its turns, tool calls, tokens, cache, cost, how long messages waited, and turns cut short. A skill counts only its uses. Counted from what each turn kept; no count reads a conversation. Only whole days, the last 90."),
     fields: {
       day: { type: 'string', title: 'Day', description: "YYYY-MM-DD, in the hub's time zone" },
+      day_start: { type: 'datetime', title: 'Day starts', description: "The day's first moment in the hub's time zone, for a query that keeps the last days" },
       by: { type: 'enum', title: 'Counted by', values: ['person', 'workspace', 'model', 'skill'] },
       name: { type: 'string', title: 'Name', description: "The person's email, the workspace's slug, the model's id, or the skill's plugin:name" },
       turns: { type: 'number', title: 'Turns' },

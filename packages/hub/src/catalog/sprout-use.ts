@@ -7,7 +7,7 @@
  * most once a day, and a day once sent never moves.
  */
 import type { Db } from '../db/db.ts';
-import { dayStart, timeZone } from '../day.ts';
+import { dayStart, instantOf, timeZone } from '../day.ts';
 import { PREFIX } from './kinds.ts';
 import type { Entity } from './inventory.ts';
 
@@ -34,6 +34,12 @@ interface TurnRow {
 }
 
 const round = (n: number, places: number): number => Math.round(n * 10 ** places) / 10 ** places;
+
+/** The first instant of a YYYY-MM-DD day in the hub's zone, so a query keeps the last days with `within`. */
+const startOf = (day: string): string => {
+  const [y, m, d] = day.split('-').map(Number);
+  return instantOf(Date.UTC(y ?? 0, (m ?? 1) - 1, d ?? 1)).toISOString();
+};
 
 /** The `vantage_sprout_use` entities of one organization, in a stable order. */
 export async function sproutUseOf(db: Db, orgId: string, now = new Date()): Promise<Entity[]> {
@@ -64,7 +70,7 @@ export async function sproutUseOf(db: Db, orgId: string, now = new Date()): Prom
     blueprint: `${PREFIX}sprout_use`,
     key: `${org}/${day}/${by}/${name}`,
     title: `${name}, ${day}`,
-    fields: { day, by, name, ...fields },
+    fields: { day, day_start: startOf(day), by, name, ...fields },
     relations: {},
   });
   return [

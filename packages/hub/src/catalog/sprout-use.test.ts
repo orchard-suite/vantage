@@ -1,7 +1,7 @@
 /** Sprout's use reaches the catalog by whole day, per person, workspace, model, and skill (ORC-0071 point 12). */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { testApp, type TestApp } from '../testing.ts';
-import { dayOf } from '../day.ts';
+import { dayOf, dayStart } from '../day.ts';
 import { sproutUseOf } from './sprout-use.ts';
 
 const opened: TestApp[] = [];
@@ -34,11 +34,11 @@ describe("Sprout's use in the catalog", () => {
     const day = dayOf(yesterday);
     const out = await sproutUseOf(t.ctx.db, ada.principal.orgId, now);
     const by = (b: string, name: string) => out.find((e) => e.fields['by'] === b && e.fields['name'] === name)?.fields;
-    expect(out.every((e) => e.fields['day'] === day)).toBe(true);
+    expect(out.every((e) => e.fields['day'] === day && e.fields['day_start'] === dayStart(yesterday).toISOString())).toBe(true);
     expect(by('person', 'ada@example.com')).toMatchObject({ turns: 3, tool_calls: 3, tool_errors: 1, input_tokens: 300, output_tokens: 60, cache_read_tokens: 3000, cache_write_tokens: 150, cost_usd: 0.75, wait_seconds: 3, wait_seconds_max: 4, cut_short: 1, stopped: 1, failed: 0 });
     expect(by('workspace', ws.slug)).toMatchObject({ turns: 1, tool_calls: 3 });
     expect(by('model', 'claude-sonnet-5-5')).toMatchObject({ turns: 1, cut_short: 1 });
-    expect(by('skill', 'estate:chief-of-staff')).toEqual({ day, by: 'skill', name: 'estate:chief-of-staff', uses: 1 });
+    expect(by('skill', 'estate:chief-of-staff')).toEqual({ day, day_start: dayStart(yesterday).toISOString(), by: 'skill', name: 'estate:chief-of-staff', uses: 1 });
     expect(out.map((e) => e.blueprint)).toEqual(out.map(() => 'vantage_sprout_use'));
     expect(out.find((e) => e.fields['by'] === 'workspace' && !e.fields['name'])).toBeUndefined();
     expect(out.some((e) => e.fields['name'] === 'ada-restricted')).toBe(false);
