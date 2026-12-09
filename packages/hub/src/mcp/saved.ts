@@ -11,7 +11,8 @@ import type { Principal } from '../auth/principal.ts';
 import { checkDocument, describeFinding } from '../documents/check.ts';
 import { resourceInputs } from '../documents/assets.ts';
 import { badRequest } from '../http.ts';
-import { parseAddress } from '../text/address.ts';
+import { DOCUMENTS_PART, parseAddress } from '../text/address.ts';
+import { checkWorkspace } from '../text/check-workspace.ts';
 import { requireDocumentAt } from '../text/things.ts';
 import { refusalText, text } from './run.ts';
 
@@ -41,6 +42,13 @@ export function savedDocuments(ctx: AppContext, p: Principal): SavedDocuments {
   return {
     validate: (address) =>
       guarded(async () => {
+        const named = parseAddress(address);
+        if (named.kind === 'workspace') {
+          const from = named.part === undefined ? 1 : DOCUMENTS_PART.exec(named.part)?.[1];
+          if (from === undefined) throw badRequest(`${address}: name a workspace, or workspace#documents:<n> to check on from the nth document`);
+          const all = await checkWorkspace(ctx, p, named.workspace, Number(from));
+          return text(all.text, all.failed);
+        }
         const { ws, doc, head } = await at(address);
         const out = await checkDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, attachments: head.attachments }, { yaml: head.yaml, imports: head.imports, scores: true });
         const lines = [

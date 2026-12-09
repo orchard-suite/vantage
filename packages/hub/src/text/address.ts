@@ -123,6 +123,9 @@ export const MINE = '@me';
 /** A workspace's goals, for this year or a year it names. */
 export const GOALS_PART = /^goals(?::(\d{4}))?$/;
 
+/** A page of a workspace's documents (VANW-912): from the nth, counted from 1, in the order its outline lists them. */
+export const DOCUMENTS_PART = /^documents(?::(\d{1,6}))?$/;
+
 /** A workspace's map (VAN-3126): Mine or Ours, or Everything, and a lane to open. */
 export const MAP_PART = /^map(?::(mine|ours|everything))?(?::(.+))?$/;
 
@@ -221,7 +224,7 @@ export function parseAddress(text: string | undefined): Address {
   const [workspace, document, ...rest] = head.split('/');
   if (!workspace) throw badRequest(`${raw} is not an address`);
   if (document === undefined) {
-    if (part !== undefined && !GOALS_PART.test(part) && !MAP_PART.test(part)) throw badRequest(`a workspace has two parts, its goals for a year (${workspace}#goals:${new Date().getUTCFullYear()}, guide#goals) and its map (${workspace}#map or ${workspace}#map:everything, guide#the-map); for anything else name a document: ${workspace}/<document>#${part}`);
+    if (part !== undefined && !GOALS_PART.test(part) && !MAP_PART.test(part) && !DOCUMENTS_PART.test(part)) throw badRequest(`a workspace has three parts: its goals for a year (${workspace}#goals:${new Date().getUTCFullYear()}, guide#goals), its map (${workspace}#map or ${workspace}#map:everything, guide#the-map), and its documents from the nth (${workspace}#documents:61); for anything else name a document: ${workspace}/<document>#${part}`);
     return { kind: 'workspace', workspace, ...withPart };
   }
   if (!document) throw badRequest(`${raw} is not an address`);

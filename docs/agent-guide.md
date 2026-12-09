@@ -1676,6 +1676,16 @@ A part comes after `#`: a heading (`SHOP-2001#decision`,
 `guide#sequence-view`), a YAML path (`platform/shop#views.context`,
 `#nodes.orders-api`), or lines (`#L120-180`).
 
+A workspace's outline lists its documents as far as its size limit lets
+it, then says how many it showed and the call for the next page:
+`vantage_outline platform#documents:61` lists them from the 61st on, in
+the same order. Page on until no `more:` line comes back to see every
+document. `vantage_validate` with a workspace (`platform`) checks every
+document in it at once, as a save would check it, and answers each one
+that fails with its errors: a broken link, a box that names nothing. A
+large workspace answers a part and names the call that checks on from
+where it stopped (`platform#documents:121`).
+
 Climb, and stop as soon as you can act:
 
 1. `vantage_outline` says what is at an address, as names and sizes. With

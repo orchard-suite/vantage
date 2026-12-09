@@ -30,7 +30,7 @@ import { schemeText } from '../decisions/numbering.ts';
 import { STATUSES, type DecisionStatus } from '../decisions/types.ts';
 import { badRequest } from '../http.ts';
 import { BUDGET, countLines, guideOutline, headingOutline, headings, schemaOutline } from '@vantage/mcp';
-import { LOAD_BUDGETS, listAddress, loadAddress, thingAddress, type Address } from './address.ts';
+import { DOCUMENTS_PART, LOAD_BUDGETS, listAddress, loadAddress, thingAddress, type Address } from './address.ts';
 import { pagePaths, readThing, recordAt, requireDocumentAt } from './things.ts';
 import { workspaceAt } from './workspace-at.ts';
 import { yamlOutline } from './yaml-outline.ts';
@@ -90,7 +90,7 @@ function fit(lines: readonly string[], narrow: string): string {
   return out.join('\n');
 }
 
-interface DocLine {
+export interface DocLine {
   readonly slug: string;
   readonly name: string;
   readonly chars: number | null;
@@ -101,7 +101,8 @@ interface DocLine {
   readonly folder: string;
 }
 
-async function documentLines(ctx: AppContext, p: Principal, workspaceId: string): Promise<DocLine[]> {
+/** A workspace's documents the caller may open, in the order its outline lists them: the top first, then each folder's together. */
+export async function documentLines(ctx: AppContext, p: Principal, workspaceId: string): Promise<DocLine[]> {
   const paths = folderPaths(await foldersOf(ctx.db, workspaceId));
   const rows = await ctx.db.query<Omit<DocLine, 'folder'> & { folder_id: string | null }>(
     `select d.slug, d.name, d.folder_id, length(v.yaml) as chars, d.updated_at, d.form,
@@ -137,22 +138,45 @@ async function root(ctx: AppContext, p: Principal): Promise<string> {
   return fit(lines, 'vantage_outline one workspace or registry');
 }
 
-async function workspace(ctx: AppContext, p: Principal, slug: string): Promise<string> {
+async function workspace(ctx: AppContext, p: Principal, slug: string, from?: number): Promise<string> {
   const ws = await workspaceAt(ctx, p, slug, 'viewer');
   const docs = await documentLines(ctx, p, ws.id);
+  const leased = await leasesAt(ctx.db, p.orgId, docs.map((d) => `${ws.slug}/${d.slug}`));
+  const docLine = (d: DocLine): string => `  ${ws.slug}/${d.slug}  ${d.name}${d.form ? `  (${d.form})` : ''}  ${d.chars === null ? 'no version yet' : `${n(d.chars)} chars`}${d.pages ? `, ${d.pages} page${d.pages === 1 ? '' : 's'}` : ''}  updated ${dayOf(d.updated_at)}${d.folder ? `  in ${d.folder}` : ''}${leasesText(leased, `${ws.slug}/${d.slug}`, p)}`;
+  // A later page of its documents: only those, from the one named (VANW-912).
+  if (from !== undefined) return [`${ws.slug}: ${n(docs.length)} document${docs.length === 1 ? '' : 's'}, from number ${n(from)}`, ...pageOf(docs.map(docLine), from, BUDGET.outlineChars - 200, ws.slug)].join('\n');
   const registries = await listRegistries(ctx, p, ws.slug);
   const scope = await scopeLines(ctx, p.orgId, ws);
   // Who does each step of its work, one kind of setting (VAN-3134, VAN-3135).
   const steps = stepsText(levelsOf(undefined, spaceSteps(ws.settings)), (await jobActsIn(ctx.db, [ws.id])).get(ws.id) ?? []);
   const lines = [`${ws.slug}: ${ws.name} (${ws.kind}, you are ${ws.role}), ${n(docs.length)} document${docs.length === 1 ? '' : 's'}`, ...(await profileLines(ctx.db, ws)), ...(scope.length ? scope : ['scope: none, so the whole estate (vantage_outline scopes)']), `who does each step: ${steps.join('; ')} (its owner sets plan and check in its settings; a kind may turn one up)`];
-  const leased = await leasesAt(ctx.db, p.orgId, docs.map((d) => `${ws.slug}/${d.slug}`));
-  for (const d of docs) lines.push(`  ${ws.slug}/${d.slug}  ${d.name}${d.form ? `  (${d.form})` : ''}  ${d.chars === null ? 'no version yet' : `${n(d.chars)} chars`}${d.pages ? `, ${d.pages} page${d.pages === 1 ? '' : 's'}` : ''}  updated ${dayOf(d.updated_at)}${d.folder ? `  in ${d.folder}` : ''}${leasesText(leased, `${ws.slug}/${d.slug}`, p)}`);
-  if (keepsJournal(ws)) lines.push(`  ${ws.slug}/${JOURNAL}  the journal, ${plural(await countDays(ctx, ws.id), 'day')} written (outline it for its days)`);
-  for (const r of registries) lines.push(`  registry ${r.prefix}  ${r.name}  ${n(await countDecisions(ctx.db, [r.id]))} records`);
+  const tail: string[] = [];
+  if (keepsJournal(ws)) tail.push(`  ${ws.slug}/${JOURNAL}  the journal, ${plural(await countDays(ctx, ws.id), 'day')} written (outline it for its days)`);
+  for (const r of registries) tail.push(`  registry ${r.prefix}  ${r.name}  ${n(await countDecisions(ctx.db, [r.id]))} records`);
   const kinds = (await kindsFor(ctx, p)).filter((x) => x.workspace_id === ws.id);
-  for (const k of kinds) lines.push(`  kind ${k.name}  (outline ${listAddress(k.address)} for its items)`);
-  if (kinds.some((k) => isGoal(k.definition))) lines.push(`  ${ws.slug}#goals:${dayOf().slice(0, 4)}  its goals for a year, nested, with progress`);
-  return fit(lines, `vantage_find with in: ${ws.slug}`);
+  for (const k of kinds) tail.push(`  kind ${k.name}  (outline ${listAddress(k.address)} for its items)`);
+  if (kinds.some((k) => isGoal(k.definition))) tail.push(`  ${ws.slug}#goals:${dayOf().slice(0, 4)}  its goals for a year, nested, with progress`);
+  // Its documents fill the room the rest leaves, and a page that stops names the call for the next.
+  const room = BUDGET.outlineChars - [...lines, ...tail].join('\n').length - 200;
+  return fit([...lines, ...pageOf(docs.map(docLine), 1, Math.max(1000, room), ws.slug), ...tail], `vantage_find with in: ${ws.slug}`);
+}
+
+/** A page of a workspace's documents, from the nth, counted from 1 (VANW-912). */
+export const workspaceDocuments = (ctx: AppContext, p: Principal, slug: string, part: string): Promise<string> => workspace(ctx, p, slug, Number(DOCUMENTS_PART.exec(part)?.[1] ?? 1));
+
+/** The lines from the nth, counted from 1, that fit in room; when more follow, a last line names the call that reads them. */
+function pageOf(lines: readonly string[], from: number, room: number, ws: string): string[] {
+  const out: string[] = [];
+  let used = 0;
+  let i = Math.max(1, from) - 1;
+  for (; i < lines.length; i++) {
+    used += lines[i]!.length + 1;
+    if (used > room && out.length) break;
+    out.push(lines[i]!);
+  }
+  if (i < lines.length) out.push(`  documents ${n(from)} to ${n(i)} of ${n(lines.length)} shown. more: vantage_outline ${ws}#documents:${i + 1}`);
+  else if (!out.length) out.push(`  no document at ${n(from)}: the workspace holds ${n(lines.length)}`);
+  return out;
 }
 
 async function document(ctx: AppContext, p: Principal, a: { workspace: string; document: string }): Promise<string> {
@@ -358,6 +382,7 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
     case 'mine':
       return fit(mineText(await openWork(ctx, p), ctx.config.PUBLIC_URL).split('\n'), 'GET /api/v1/items?list=mine');
     case 'workspace':
+      if (a.part && DOCUMENTS_PART.test(a.part)) return workspace(ctx, p, a.workspace, Number(DOCUMENTS_PART.exec(a.part)![1] ?? 1));
       return a.part ? fit((await workspaceGoalsText(ctx, p, a.workspace, a.part)).split('\n'), `vantage_outline "?workspace: ${a.workspace} base: goal"`) : workspace(ctx, p, a.workspace);
     case 'document':
       return withLinks(ctx, p, `${thingAddress(a)}${a.part !== undefined ? `#${a.part}` : ''}`, await document(ctx, p, a));

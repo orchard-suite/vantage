@@ -124,8 +124,10 @@ export function registerLocalTools(server: McpServer, opts: LocalToolOptions): v
   server.registerTool(
     'vantage_validate',
     {
-      description: 'Check a document and lay out every view: problems with their lines, and a score with notes per view. It keeps nothing.',
-      inputSchema: source,
+      description: saved
+        ? 'Check a document and lay out every view: problems with their lines, and a score with notes per view. Or name a workspace to check every document in it at once, as a save would: the answer names each one that fails, with its errors. It keeps nothing.'
+        : 'Check a document and lay out every view: problems with their lines, and a score with notes per view. It keeps nothing.',
+      inputSchema: saved ? { ...source, address: z.string().optional().describe('A saved document, workspace/document; or a workspace, to check all its documents (workspace#documents:121 checks on from the 121st, as the answer names)') } : source,
     },
     async (args) => {
       if (saved && args.address) return saved.validate(args.address);
