@@ -1662,7 +1662,12 @@ export interface IndexTarget {
   naming a document or a record. A record's comments are under
   `/api/v1/decisions/:ref/comments` (list, add, edit, resolve, delete) and
   `.../people`, with the same mentions; a mention of one links to the
-  record's page.
+  record's page. A comment an agent writes for a person keeps the agent
+  beside them (`agent`, VAN-2009). `@Sprout` in a person's comment
+  (VAN-5042 point 1) opens a Sprout conversation for its author about the
+  comment, with its words sent; Sprout answers with a reply under it, as
+  that person, naming what it read with links. An agent's comment never
+  calls Sprout.
 - Mentions: typing `@` in the comment box offers the people who can read
   the document (the workspace's owner, its grants with teams expanded, the
   organization when it is granted, and org admins). A mention is stored in
@@ -1943,7 +1948,14 @@ export interface IndexTarget {
   not make a reader. A delete then hides a conversation from its person
   until the floor passes; one begun while the organization was private
   stays private, and Sprout's page tells each person which way theirs are
-  kept. Sprout runs on the organization's
+  kept. The Desk arrives read (VAN-5042 point 13) where an admin turns
+  `desk_read` on and a person turns it on for themselves: once each
+  morning, in their own zone, a copy that runs Sprout reads their open
+  Desk cards in one call with no tools, under a cost limit per read, and
+  keeps a pick from each card's choices or acts with a one-line reason,
+  each card's print beside it. The card shows the pick as Sprout's and
+  presses nothing; a card whose print moved since says it changed and
+  shows none. The call is metered to the person as a small ask. Sprout runs on the organization's
   one key (`AI_KEY_KIND` `key` through `AI_BASE_URL`), or a Claude
   subscription's token (`claude-subscription`), from `AI_API_KEY` or a
   file `AI_KEY_FILE` names, read on each turn so a rotated key is
@@ -1963,6 +1975,20 @@ export interface IndexTarget {
   one. Every call the app makes goes through one door (`lib/door.ts`),
   which reads the hub's streams with fetch where EventSource cannot send
   the header.
+- Word and Excel files as text (VAN-5028 point 2), in `packages/office`.
+  A Word file reads as one line a paragraph: `#` marks for a heading's
+  level, `- ` indented two spaces a level for a list item, one
+  `| a | b |` line a table row, `<br>` for a line break, and `{picture}`
+  after a paragraph that holds one. An Excel file reads as `## <sheet>`
+  and one `A1: <value>` line a cell, a formula with the value Excel last
+  worked out after ` → `. Each has an outline: headings with their lines,
+  or each sheet's range and counts. A write sets the new lines against the
+  old and rewrites only the parts it must, in place, so every other part,
+  the label among them, goes back byte for byte, and a write that changes
+  nothing hands back the same bytes. A changed paragraph keeps its
+  settings and its first run's look; a changed cell keeps its look; after
+  any cell change Excel works every formula out again on open. Tables,
+  sheets, and pictures are made, renamed, and taken out in Word or Excel.
 - Sprout in Outlook (VAN-5030 point 4, the third door) is the same pane,
   from a button on a mail being read or written. The hub serves its mail
   add-in's manifest at `/office/outlook.xml`, with an id of its own; it
@@ -4043,6 +4069,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   estate's relation rule links by email and its access rule opens only
   to that person and their manager. The catalog
   lists them; the hub stays their home.
+  Sprout's use goes too, as `vantage_sprout_use`: counts per whole day
+  and per person, workspace, model, and skill, never a conversation's
+  words, so the estate's catalog keeps the reports on use, spend, and
+  health (ORC-0071 point 12).
 - **Not in the hub.** A module's fields, layouts, and exports. What runs
   because an item moved is the hub's own and nothing else: worked state,
   notices, forecasts, and detectors.

@@ -192,6 +192,9 @@
     "packages/office": {
       "name": "@vantage/office",
       "version": "0.0.0",
+      "dependencies": {
+        "fflate": "^0.8.2",
+      },
     },
     "packages/publish": {
       "name": "@vantage/publish",

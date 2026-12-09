@@ -68,6 +68,9 @@ export class ConversationRun {
   /** Tool calls the running turn has made. */
   private calls = 0;
   private outside = false;
+  /** The running turn's tool calls that failed, and how long its message waited for it, for the catalog's counts (ORC-0071 point 12). */
+  private errors = 0;
+  private waitedMs = 0;
   private startedAt = 0;
   private model: string;
   private mode: ConversationMode;
@@ -184,7 +187,7 @@ export class ConversationRun {
       this.reader = new TurnReader(turn, this.cost, moved?.blocks ?? 0);
       this.startedAt = performance.now();
       this.before = moved ? (next.spent ?? undefined) : undefined;
-      [this.calls, this.outside] = [this.before?.calls ?? 0, false];
+      [this.calls, this.outside, this.errors, this.waitedMs] = [this.before?.calls ?? 0, false, 0, moved ? 0 : Math.round(Math.max(0, next.waited) * 1000)];
       if (next.moves > MAX_MOVES) {
         ctx.metrics.sproutCut.add(1);
         await this.fail(TOO_MANY_MOVES, true);
@@ -378,7 +381,7 @@ export class ConversationRun {
     }
     for (const e of events) {
       if (e.kind === 'tool.started') (this.calls++, (this.outside ||= outsideTool(e.name)), noteSkillUse(this.deps.ctx, this.row, e));
-      if (e.kind === 'tool.ended') this.deps.ctx.metrics.sproutTools.add(1, { outcome: e.error ? 'error' : 'ok' });
+      if (e.kind === 'tool.ended') (this.deps.ctx.metrics.sproutTools.add(1, { outcome: e.error ? 'error' : 'ok' }), e.error && this.errors++);
     }
     this.queue(events);
     this.meter?.read(m);
@@ -495,7 +498,7 @@ export class ConversationRun {
       this.busy = false;
       return;
     }
-    await recordTurn(ctx.db, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, model, outcome: end.outcome, tokens, costUsd, resumed, message, outside: this.outside, ...(limit ? { limit } : {}) });
+    await recordTurn(ctx.db, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, model, outcome: end.outcome, tokens, costUsd, resumed, message, outside: this.outside, tools: this.calls, toolErrors: this.errors, waitedMs: this.waitedMs, ...(limit ? { limit } : {}) });
     ctx.metrics.sproutTurns.add(1, { outcome: end.outcome, model, resumed, outside: this.outside });
     if (limit) ctx.metrics.sproutLimited.add(1, { limit });
     ctx.metrics.sproutTurnTime.record(ms / 1000, { outcome: end.outcome });

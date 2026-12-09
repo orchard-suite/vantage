@@ -103,6 +103,11 @@ function keeping(r: Records): SproutFact {
   return { label: 'Conversations', value: 'Kept as records', tone: 'info', note: `${floor}, ${plural(r.readers.length, 'reader')}, ${plural(r.holds.length, 'hold')}. Who looked is at /sprout/records.` };
 }
 
+function deskRead(r: SproutAdminData['deskRead']): SproutFact {
+  if (!r.on) return { label: 'Desk read', value: 'Off', note: 'Turn it on under desk_read in the settings below; each person then turns it on for themselves.' };
+  return { label: 'Desk read', value: 'On', tone: 'info', note: `Each morning, for ${plural(r.people, 'person', 'people')} who turned it on, at most ${usd(r.usdMax)} a read. It presses nothing.` };
+}
+
 function runsOn(d: SproutAdminData): SproutFact[] {
   const c = d.credential;
   return [
@@ -110,6 +115,7 @@ function runsOn(d: SproutAdminData): SproutFact[] {
     { label: 'Model route', value: c.route, note: c.route === 'api.anthropic.com' ? "Anthropic's own API." : 'A gateway in front of the model.' },
     { label: 'Default model', value: c.model || 'Claude Code’s own', note: 'A person picks another in the chat when the route offers it.' },
     keeping(d.records),
+    deskRead(d.deskRead),
   ];
 }
 

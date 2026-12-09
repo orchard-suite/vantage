@@ -40,6 +40,7 @@ import { jobsData } from './jobs-data.ts';
 import { jobActsIn } from '../jobs/triage.ts';
 import { levelsOf, spaceSteps } from '../tracking/steps.ts';
 import { spaceSections, spaceSettingsModel } from './space-settings.ts';
+import { sproutSettings } from '../sprout/settings.ts';
 
 /** The workspace tabs whose content is a space's settings now, and the section each one opens. */
 export const SETTINGS_TABS: Readonly<Record<string, string>> = { members: 'sp-members', connectors: 'sp-connectors', publications: 'sp-pubs', settings: 'sp-general', activity: 'sp-activity' };
@@ -79,7 +80,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
     const tier = org
       ? { prefs: { ...defaultPrefs(), ...orgPrefs }, sources: Object.fromEntries(PREF_NAMES.map((n) => [n, n in orgPrefs ? 'organization' : 'default'])) as Record<PrefName, PrefSource> }
       : layered;
-    const view = prefsModel({ org, admin: p.admin, prefs: tier.prefs, sources: tier.sources, hubZone: timeZone(), theme: readerTheme(p), spaces, rows: sample.rows, deputies, today: dayOf(), now: Date.now(), sprout: sproutConfigured(ctx.config) });
+    const view = prefsModel({ org, admin: p.admin, prefs: tier.prefs, sources: tier.sources, hubZone: timeZone(), theme: readerTheme(p), spaces, rows: sample.rows, deputies, today: dayOf(), now: Date.now(), sprout: sproutConfigured(ctx.config), deskRead: (await sproutSettings(ctx.db, p.orgId)).deskRead.on });
     const title = org ? 'Default preferences' : 'Preferences';
     return sendSettings(ctx, c, p, { title, on: { account: 'preferences' }, sections: prefsSections({ org, sprout: sproutConfigured(ctx.config) }), view: { kind: 'prefs', ...view } });
   });

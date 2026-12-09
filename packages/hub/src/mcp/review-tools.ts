@@ -33,7 +33,7 @@ const text = (t: string, isError = false): ToolResult => ({ content: [{ type: 't
 
 export function registerReviewTools(server: McpServer, ctx: AppContext, p: Principal): void {
   const log = ctx.log.child({ surface: 'mcp', userId: p.userId });
-  const actor = { orgId: p.orgId, userId: p.userId, who: p.token ? `${p.userId} via token ${p.token.id}` : p.userId, surface: 'mcp' as const };
+  const actor = { orgId: p.orgId, userId: p.userId, who: p.token ? `${p.userId} via token ${p.token.id}` : p.userId, surface: 'mcp' as const, agent: p.agent?.id };
   const guarded = guardFor(log);
   const doc = async (workspace: string, document: string) => {
     const ws = await requireWorkspace(ctx.db, p, workspace, 'viewer');
@@ -74,7 +74,7 @@ export function registerReviewTools(server: McpServer, ctx: AppContext, p: Princ
         return ids.length ? `  mentions=${ids.map((id) => `${labels.get(id) ?? id} <@${id}>`).join(',')}` : '';
       };
       const at = (c: (typeof rows)[number]): string => ('record' in s ? '' : `  view=${c.view_id ?? '-'} boxes=${c.targets.join(',') || '-'}`);
-      const lines = rows.map((c) => `${c.id}  ${c.resolved_at ? 'resolved' : 'open'}${c.reply_to ? `  reply-to=${c.reply_to}` : ''}${at(c)}  by ${c.author_user_id ?? '-'}${mentions(c)}\n  ${renderMentions(c.text, labels).replace(/\n/g, '\n  ')}`);
+      const lines = rows.map((c) => `${c.id}  ${c.resolved_at ? 'resolved' : 'open'}${c.reply_to ? `  reply-to=${c.reply_to}` : ''}${at(c)}  by ${c.author_user_id ?? '-'}${c.agent ? ` (${c.agent} for them)` : ''}${mentions(c)}\n  ${renderMentions(c.text, labels).replace(/\n/g, '\n  ')}`);
       if (more > 0) lines.push(`${more} more comment${more === 1 ? '' : 's'}. more: vantage_comments ${JSON.stringify({ ...where(args), ...(args.view ? { view: args.view } : {}), ...(args.include_resolved ? { include_resolved: true } : {}), from: from + rows.length })}`);
       return text(lines.join('\n') || 'no comments');
     }),

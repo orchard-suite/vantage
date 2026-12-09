@@ -51,6 +51,8 @@ export interface SproutAdminData {
   readonly limits: OrgLimits;
   readonly keepDays: number;
   readonly records: Records;
+  /** The Desk's morning read (VAN-5042 point 13): whether it is on, what one read may cost, and how many people turned it on. */
+  readonly deskRead: { readonly on: boolean; readonly usdMax: number; readonly people: number };
   /** YYYY-MM, the month the splits cover. */
   readonly month: string;
   readonly days: readonly { readonly day: string; readonly turns: number; readonly usd: number }[];
@@ -99,7 +101,7 @@ export async function sproutAdminData(ctx: AppContext, p: Principal, month: stri
   const db = ctx.dbRead;
   const tz = ctx.config.TIME_ZONE;
   const since = new Date(Date.now() - 30 * DAY_MS);
-  const [settings, sync, estate, wsLayers, skills, uses, limits, keepDays, tools, installs, counts, records] = await Promise.all([
+  const [settings, sync, estate, wsLayers, skills, uses, limits, keepDays, tools, installs, counts, records, readers] = await Promise.all([
     sproutSettings(db, p.orgId),
     marketplaceSync(db, p.orgId),
     layerVersions(db, p.orgId, null, 20),
@@ -112,6 +114,7 @@ export async function sproutAdminData(ctx: AppContext, p: Principal, month: stri
     liveInstalls(db, p.orgId),
     measureCounts(db, monthStart(), p.orgId),
     recordsSettings(db, p.orgId),
+    db.query<{ n: number }>("select count(*)::int as n from person_prefs pp join users u on u.id = pp.user_id where u.org_id = $1 and u.disabled_at is null and pp.name = 'sprout.desk-read' and pp.value = 'true'::jsonb", [p.orgId]),
   ]);
   const teams = settings.workspaces.size ? await db.query<{ slug: string }>('select slug from workspaces where id = any($1::text[]) order by slug', [[...settings.workspaces]]) : [];
   const [days, months, byPerson, byWorkspace, byModel, bySkill, health] = await Promise.all([
@@ -165,6 +168,7 @@ export async function sproutAdminData(ctx: AppContext, p: Principal, month: stri
     limits,
     keepDays,
     records,
+    deskRead: { on: settings.deskRead.on, usdMax: settings.deskRead.usd_max, people: readers[0]?.n ?? 0 },
     month,
     days: days.map((d) => ({ day: d.day, turns: d.turns, usd: n(d.usd) })),
     months: months.map((m) => ({ month: m.month, turns: m.turns, usd: n(m.usd) })),

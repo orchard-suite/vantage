@@ -1980,6 +1980,13 @@ a mention reads `@Name` in the text, and the line names each one with its
 id (`mentions=Reviewer <@u_1>`). `vantage_mentions` lists where the person you
 act for was mentioned.
 
+A person who writes `@Sprout` in a comment calls Sprout: the hub opens a
+conversation for them about the comment, and Sprout answers as a reply
+under it, as that person, ending with links to what it read. A comment
+an agent writes carries the agent beside its person (`(sprout for them)`
+on its line in `vantage_comments`, `agent` in the API), and never calls
+Sprout itself.
+
 In a review, people react to boxes: thumbs up (`up`), looks wrong
 (`wrong`), and a question (`question`). `vantage_reactions` with
 `action: list` shows each box with its counts and who, most flagged first.
@@ -4120,6 +4127,22 @@ records:
     - person: bob@example.com
       from: 2026-01-01
       why: The supplier matter
+```
+
+`desk_read` turns on the Desk's morning read (VAN-5042 point 13); it is
+off by default. Each person who also turns it on in their preferences has
+their open Desk cards read by Sprout once each morning, from 6:00 in the
+zone they read times in, in one call: it keeps a pick from each card's
+own choices or acts, and a one-line reason, which the card shows as
+Sprout's. It presses nothing, and a card that changed since the read says
+so and shows no pick. `usd_max` is the most one person's read may cost
+(0.25 unless set); the cards past it go unread, and each read counts in
+its person's model use as a small ask.
+
+```yaml
+desk_read:
+  on: true
+  usd_max: 0.25
 ```
 
 Sprout is judged by six measures (VAN-5032): people who used it this

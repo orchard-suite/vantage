@@ -32,6 +32,8 @@ import { waitingOrgs } from '../catalog/runs.ts';
 const NET_CRON = parseCron('*/5 * * * *');
 /** When the load census counts what the hub holds (VAN-3107): once a day, at a quiet hour. */
 const CENSUS_CRON = parseCron('20 3 * * *');
+/** When a day of Sprout's use is whole, so the catalog takes it (ORC-0071 point 12): just after the hub's midnight. */
+const USE_CRON = parseCron('5 0 * * *');
 
 export interface ScheduleOutcome {
   readonly minute: string;
@@ -102,6 +104,8 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   // An install on a schedule checks once in its minute, and fires only when something changed since its last run (ORC-4007); the net every few minutes sends any fire whose delivery is gone.
   for (const i of await dueInstalls(ctx.db, at)) await enqueue(ctx.db, { orgId: i.orgId, kind: 'job-check', payload: { install: i.id, schedule: minute }, scheduleKey: `job:${i.id}:${minute}` });
   if (cronMatches(CENSUS_CRON, at)) await queueCensus(ctx, `day:${dayOf(at)}`);
+  // A push carries only whole days of Sprout's use, so one is asked for once each day turns; a push that moves nothing sends nothing.
+  if (ctx.config.CATALOG_PUSH && cronMatches(USE_CRON, at)) for (const o of await ctx.db.query<{ id: string }>('select id from orgs')) await enqueue(ctx.db, { orgId: o.id, kind: 'catalog', payload: {}, scheduleKey: `catalog-day:${o.id}:${dayOf(at)}` });
   if (ctx.config.JOB_RUNNER && cronMatches(NET_CRON, at)) for (const orgId of await waitingFires(ctx, at)) await enqueue(ctx.db, { orgId, kind: 'job-send', payload: {}, dedupeKey: `job-send:${orgId}` });
   // A job's run tells its person as it ends (VAN-6006): while a sent run is untold, the catalog is read for its end.
   if (ctx.config.CATALOG_ASK && cronMatches(NET_CRON, at)) for (const orgId of await untoldOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'job-ends', payload: {}, dedupeKey: `job-ends:${orgId}` });

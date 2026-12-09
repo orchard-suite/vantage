@@ -66,7 +66,7 @@ export interface SproutCase {
   readonly admin?: boolean;
   /** What the hub holds before Sprout starts. */
   seed(hub: CaseHub, ada: Caller): Promise<void>;
-  /** What the person writes, one message a turn. */
+  /** What the person writes, one message a turn. None: the seed opened the conversation through the hub, its first message waiting, and the run takes that one turn. */
   readonly messages: readonly string[];
   /** The page the person is on as they write. */
   readonly page?: PageRef;
@@ -74,6 +74,8 @@ export interface SproutCase {
   readonly reply?: string;
   /** Each case names a call budget among these. */
   readonly graders: readonly Grader[];
+  /** A case of a job Sprout runs with no conversation, such as the Desk's morning read: it runs the job on the seeded hub and answers what it did, in place of the person's messages. */
+  readonly act?: (hub: CaseHub, ada: Caller) => Promise<Transcript>;
 }
 
 /** One grader's verdict on a run. */
@@ -119,7 +121,7 @@ export function judgeText(c: SproutCase, t: Transcript): string {
   const calls = t.calls.map((x) => `- ${x.name} ${JSON.stringify(x.input).slice(0, 400)}${x.error ? ' (error)' : ''}`);
   return [
     'The person wrote, one message a turn:',
-    ...c.messages.map((m) => `> ${m}`),
+    ...(c.messages.length ? c.messages.map((m) => `> ${m}`) : ['(the hub sent the one message, from what the seed made; the rubric says what it was)']),
     '',
     `Sprout made these tool calls (${t.calls.length}):`,
     ...(calls.length ? calls : ['(none)']),
