@@ -15,7 +15,7 @@ export type TimelineScrollDirection = 'up' | 'down';
  */
 export type TimelineNavigation =
   | { readonly source: 'wheel'; readonly direction: TimelineScrollDirection }
-  | { readonly source: 'touch' }
+  | { readonly source: 'touch'; readonly direction: TimelineScrollDirection | null }
   | { readonly source: 'pointer'; readonly onScrollbar: boolean }
   | { readonly source: 'key'; readonly key: string; readonly direction: TimelineScrollDirection }
   | { readonly source: 'scroll' }
@@ -84,7 +84,28 @@ export function attachTimelineViewport(scrollNode: HTMLElement): TimelineViewpor
     if (event.ctrlKey || !isTimelineScrollTarget(event.target, scrollNode, event.deltaY, event)) return;
     emit({ source: 'wheel', direction: event.deltaY < 0 ? 'up' : 'down' });
   };
-  const handleTouchMove = () => emit({ source: 'touch' });
+  // A finger that moves down moves the conversation up. A touch inside a box that scrolls
+  // itself, or one that swipes sideways, says no way.
+  let touchAt: { readonly x: number; readonly y: number } | null = null;
+  const touchPoint = (event: TouchEvent) => {
+    const touch = event.touches[0];
+    return touch ? { x: touch.clientX, y: touch.clientY } : null;
+  };
+  const handleTouchStart = (event: TouchEvent) => {
+    touchAt = touchPoint(event);
+  };
+  const handleTouchMove = (event: TouchEvent) => {
+    const was = touchAt;
+    const now = touchPoint(event);
+    touchAt = now;
+    const deltaY = was && now ? was.y - now.y : 0;
+    const deltaX = was && now ? was.x - now.x : 0;
+    const direction = deltaY !== 0 && isTimelineScrollTarget(event.target, scrollNode, deltaY, { deltaX, shiftKey: false }) ? (deltaY < 0 ? 'up' : 'down') : null;
+    emit({ source: 'touch', direction });
+  };
+  const handleTouchEnd = () => {
+    touchAt = null;
+  };
   // Scrollbar drags produce no wheel/touch events. The scroll node's own padding
   // also targets it, so only a press at its trailing edge counts.
   // A text selection dragged past the viewport's edge scrolls it with no wheel, key or touch
@@ -142,7 +163,10 @@ export function attachTimelineViewport(scrollNode: HTMLElement): TimelineViewpor
   };
   scrollNode.addEventListener('scroll', handleScroll, { passive: true });
   scrollNode.addEventListener('wheel', handleWheel, { passive: true });
+  scrollNode.addEventListener('touchstart', handleTouchStart, { passive: true });
   scrollNode.addEventListener('touchmove', handleTouchMove, { passive: true });
+  scrollNode.addEventListener('touchend', handleTouchEnd, { passive: true });
+  scrollNode.addEventListener('touchcancel', handleTouchEnd, { passive: true });
   scrollNode.addEventListener('pointerdown', handlePointerDown, { passive: true });
   document.addEventListener('keydown', handleKeyDown);
   window.addEventListener('pointerup', releaseMouse, true);
@@ -175,7 +199,10 @@ export function attachTimelineViewport(scrollNode: HTMLElement): TimelineViewpor
       followReleasedListeners.clear();
       scrollNode.removeEventListener('scroll', handleScroll);
       scrollNode.removeEventListener('wheel', handleWheel);
+      scrollNode.removeEventListener('touchstart', handleTouchStart);
       scrollNode.removeEventListener('touchmove', handleTouchMove);
+      scrollNode.removeEventListener('touchend', handleTouchEnd);
+      scrollNode.removeEventListener('touchcancel', handleTouchEnd);
       scrollNode.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('pointerup', releaseMouse, true);
@@ -199,9 +226,9 @@ export function navigationReleasesFollow(navigation: TimelineNavigation, viewpor
     case 'pointer':
       return navigation.onScrollbar ? viewport.contentScrollsUp() : viewport.awayFromEnd();
     case 'touch':
-      // Touch direction is not observable; an upward flick leaves the end
-      // band within its first few events.
-      return viewport.awayFromEnd();
+      // A finger that pulls the conversation up lets go at once, as the wheel does: held
+      // inside the end band, it would be pulled back to the end on every draw.
+      return navigation.direction === 'up' ? viewport.contentScrollsUp() : viewport.awayFromEnd();
     case 'scroll':
       return true;
     case 'command':

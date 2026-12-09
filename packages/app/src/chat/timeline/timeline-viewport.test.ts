@@ -41,11 +41,18 @@ describe('navigationReleasesFollow', () => {
     expect(navigationReleasesFollow({ source: 'wheel', direction: 'down' }, viewport(true, true))).toBe(false);
   });
 
+  test('a finger that pulls the conversation up lets go at once, inside the end band too', () => {
+    expect(navigationReleasesFollow({ source: 'touch', direction: 'up' }, viewport(true, false))).toBe(true);
+    expect(navigationReleasesFollow({ source: 'touch', direction: 'up' }, viewport(false, false))).toBe(false);
+  });
+
   test('releases on downward keys, touch and row clicks only away from the end', () => {
     const down = { source: 'key', key: 'PageDown', direction: 'down' } as const;
     expect(navigationReleasesFollow(down, viewport(true, false))).toBe(false);
     expect(navigationReleasesFollow(down, viewport(false, true))).toBe(true);
-    expect(navigationReleasesFollow({ source: 'touch' }, viewport(true, false))).toBe(false);
+    expect(navigationReleasesFollow({ source: 'touch', direction: 'down' }, viewport(true, false))).toBe(false);
+    expect(navigationReleasesFollow({ source: 'touch', direction: null }, viewport(true, false))).toBe(false);
+    expect(navigationReleasesFollow({ source: 'touch', direction: null }, viewport(true, true))).toBe(true);
     expect(navigationReleasesFollow({ source: 'pointer', onScrollbar: false }, viewport(true, false))).toBe(false);
     expect(navigationReleasesFollow({ source: 'pointer', onScrollbar: true }, viewport(true, false))).toBe(true);
   });
@@ -79,9 +86,22 @@ describe('attachTimelineViewport', () => {
     // The test DOM's wheel event carries no modifier keys, so the pinch says so itself.
     row.dispatchEvent(Object.defineProperty(new WheelEvent('wheel', { deltaY: -30, bubbles: true }), 'ctrlKey', { value: true }));
     row.dispatchEvent(new WheelEvent('wheel', { deltaY: -30, deltaX: 80, bubbles: true }));
-    timeline.dispatchEvent(new Event('touchmove'));
+    timeline.dispatchEvent(Object.defineProperty(new Event('touchmove'), 'touches', { value: [] }));
     row.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-    expect(navigations).toEqual([{ source: 'wheel', direction: 'up' }, { source: 'wheel', direction: 'down' }, { source: 'touch' }, { source: 'pointer', onScrollbar: false }]);
+    expect(navigations).toEqual([{ source: 'wheel', direction: 'up' }, { source: 'wheel', direction: 'down' }, { source: 'touch', direction: null }, { source: 'pointer', onScrollbar: false }]);
+    viewport.dispose();
+  });
+
+  test('says which way a finger moves the conversation', () => {
+    const { row, viewport, navigations } = mount();
+    const touch = (type: string, x: number, y: number) => row.dispatchEvent(Object.defineProperty(new Event(type, { bubbles: true }), 'touches', { value: [{ clientX: x, clientY: y }] }));
+    touch('touchstart', 100, 300);
+    // The finger moves down: the conversation moves up.
+    touch('touchmove', 100, 310);
+    touch('touchmove', 100, 290);
+    // A sideways swipe moves no line.
+    touch('touchmove', 160, 292);
+    expect(navigations).toEqual([{ source: 'touch', direction: 'up' }, { source: 'touch', direction: 'down' }, { source: 'touch', direction: null }]);
     viewport.dispose();
   });
 
