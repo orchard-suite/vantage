@@ -89,6 +89,10 @@ interface Visit {
   rememberFrame: number | null;
 }
 
+/** Whether two draws show the same thing: a render for some other reason moves nothing. */
+const sameDraw = (a: TimelineFollowDraw, b: TimelineFollowDraw): boolean =>
+  a.threadKey === b.threadKey && a.hydrated === b.hydrated && a.working === b.working && a.rows === b.rows && a.run?.id === b.run?.id && a.run?.messageId === b.run?.messageId && a.endInset === b.endInset && a.disclosures === b.disclosures;
+
 const prefersReducedMotion = (): boolean => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
@@ -351,8 +355,11 @@ export function createTimelineFollower(onShowScrollToEnd: (show: boolean) => voi
 
     /** Called after every draw, with what was drawn. */
     draw(input: TimelineFollowDraw): void {
+      // The scroller re-renders the timeline as it moves (the minimap marks where the reader is).
+      // Pulling to the end on such a render would fight the reader's finger.
+      const same = drawn !== null && sameDraw(drawn, input) && visit?.threadKey === input.threadKey && visit.held === null;
       drawn = input;
-      if (!nodes) return;
+      if (!nodes || same) return;
       const { scroller } = nodes;
       const v = visit !== null && visit.threadKey === input.threadKey ? visit : startVisit(input.threadKey);
 

@@ -2,6 +2,36 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.63.2](https://github.com/orchard-suite/vantage/compare/v5.63.1...v5.63.2) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** sprout on a phone sits on the tab bar ([b979e86](https://github.com/orchard-suite/vantage/commit/b979e86c0437ea200d9b07acd9b636f02f865bd7))
+
+## [5.63.1](https://github.com/orchard-suite/vantage/compare/v5.63.0...v5.63.1) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** showcase jobs fit and run in turn ([2fcbd02](https://github.com/orchard-suite/vantage/commit/2fcbd027d824bc8f3c279565dddeb49ddba6a6ac))
+
+## [5.63.0](https://github.com/orchard-suite/vantage/compare/v5.62.3...v5.63.0) (2026-12-09)
+
+### Features
+
+* **vantage:** a job rule carries its trigger ([6559a8f](https://github.com/orchard-suite/vantage/commit/6559a8f97f144040f4814ab59ce88fd2d0d5eeb4))
+
+## [5.62.3](https://github.com/orchard-suite/vantage/compare/v5.62.2...v5.62.3) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** sprout lets go when a finger scrolls up ([e8b440b](https://github.com/orchard-suite/vantage/commit/e8b440bd71cb114a9024cb413d6bae1802062e3e))
+
+## [5.62.2](https://github.com/orchard-suite/vantage/compare/v5.62.1...v5.62.2) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** a tick's picture counts for a showcase ([887fd0e](https://github.com/orchard-suite/vantage/commit/887fd0ed2b6243de187ae221f634f60b53da5f67))
+
 ## [5.62.1](https://github.com/orchard-suite/vantage/compare/v5.62.0...v5.62.1) (2026-12-08)
 
 ### Bug Fixes

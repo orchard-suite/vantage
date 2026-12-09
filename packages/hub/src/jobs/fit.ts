@@ -5,11 +5,13 @@
  * its pages, and its tests read them one way.
  */
 import type { WorkspaceRow } from '../authz.ts';
+import { isProgram, type Tree } from '../steering/rules.ts';
 
 /**
  * A kind of space: every personal workspace, every team workspace, every
  * program's workspace, one program's (`program:SHOP`), one owner scope's
- * (`scope:finance`), or one workspace (`workspace:shop`).
+ * (`scope:finance`), or one workspace (`workspace:shop`). A workspace is a
+ * program's when it serves the program or a program scope owns it.
  */
 export type Fit = 'personal' | 'team' | 'program' | `program:${string}` | `scope:${string}` | `workspace:${string}`;
 
@@ -27,19 +29,36 @@ export function fitsOf(field: string | null): Fit[] {
 /** Whether a fit is well formed, for an admin's install by kind. */
 export const isFit = (f: string): f is Fit => FIT.test(f);
 
+/** What a fit reads of a workspace. */
+export type Space = Pick<WorkspaceRow, 'kind' | 'slug' | 'program' | 'scope'>;
+
+/** The program a workspace is for: the one it serves, else the nearest program scope at or above its owner. Null when it is for none. */
+export function programOf(ws: Pick<Space, 'program' | 'scope'>, tree: Tree): string | null {
+  if (ws.program) return ws.program;
+  const seen = new Set<string>();
+  for (let at = ws.scope; at && !seen.has(at); at = tree.parents.get(at) ?? null) {
+    seen.add(at);
+    if (isProgram(tree, at)) return at;
+  }
+  return null;
+}
+
+/** Whether a scope is the one a fit names: by its whole id, or by its key where the id is `<kind>:<key>`. */
+const named = (id: string | null, key: string): boolean => id !== null && (id.toLowerCase() === key || id.slice(id.indexOf(':') + 1).toLowerCase() === key);
+
 /** Whether a workspace is of one kind of space. */
-export function workspaceFits(fit: Fit, ws: Pick<WorkspaceRow, 'kind' | 'slug' | 'program' | 'scope'>): boolean {
+export function workspaceFits(fit: Fit, ws: Space, tree: Tree): boolean {
   if (fit === 'personal') return ws.kind === 'personal';
   if (fit === 'team') return ws.kind === 'team';
-  if (fit === 'program') return ws.kind === 'team' && ws.program !== null;
+  if (fit === 'program') return ws.kind === 'team' && programOf(ws, tree) !== null;
   const [k, v] = [fit.slice(0, fit.indexOf(':')), fit.slice(fit.indexOf(':') + 1).toLowerCase()];
-  if (k === 'program') return ws.program?.toLowerCase() === v;
-  if (k === 'scope') return ws.scope?.toLowerCase() === v;
+  if (k === 'program') return named(programOf(ws, tree), v);
+  if (k === 'scope') return named(ws.scope, v);
   return ws.slug.toLowerCase() === v;
 }
 
 /** Whether a template fits a workspace: it names no kinds, or one of them is the workspace's. */
-export const templateFits = (fits: readonly Fit[], ws: Pick<WorkspaceRow, 'kind' | 'slug' | 'program' | 'scope'>): boolean => !fits.length || fits.some((f) => workspaceFits(f, ws));
+export const templateFits = (fits: readonly Fit[], ws: Space, tree: Tree): boolean => !fits.length || fits.some((f) => workspaceFits(f, ws, tree));
 
 /** One choice of a setting; a choice of `times` carries the clock time it runs at. */
 export interface Choice {

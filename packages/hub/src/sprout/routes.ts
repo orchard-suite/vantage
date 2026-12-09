@@ -16,14 +16,14 @@ import { body } from '../api/common.ts';
 import { createRateLimiter } from '../ratelimit.ts';
 import { setOrgSetting } from '../org-settings.ts';
 import { DEFAULT_RETENTION_DAYS, RETENTION_KEY, retentionDays } from './retention.ts';
-import { ATTACHMENT_MAX_BYTES, ATTACHMENTS_PER_MESSAGE, EFFORTS, MESSAGE_MAX_CHARS, trimMessageText, SPROUT_API, SPROUT_MODELS_API, SPROUT_PAGE, SPROUT_SEARCH_API, STREAM_EVENT, type ConversationEvent, type ConversationSummary, type Effort, type PageRef, type Send, type SproutAttachment, type SproutModels } from './contract.ts';
+import { ATTACHMENT_MAX_BYTES, ATTACHMENTS_PER_MESSAGE, EFFORTS, MESSAGE_MAX_CHARS, trimMessageText, SPROUT_API, SPROUT_MODELS_API, SPROUT_PAGE, SPROUT_SEARCH_API, STREAM_EVENT, type ConversationEvent, type ConversationSummary, type About, type Effort, type PageRef, type Send, type SproutAttachment, type SproutModels } from './contract.ts';
 import { forgetAttachments, holdsAttachments, keepAttachment, readAttachment } from './attachments.ts';
 import { bodyLimit } from 'hono/body-limit';
 import { sendPage, type PageModel } from '../web/app-page.ts';
 import { sproutConfigured } from './credential.ts';
 import { knownZone } from '../prefs/model.ts';
 import { settleAct } from './acts.ts';
-import { aboutOf } from './about.ts';
+import { aboutOf, openedFrom } from './about.ts';
 import { forkConversation, rewindTo } from './rewind.ts';
 import { ChangeSchema, changePlace } from './list.ts';
 import { searchConversations } from './search.ts';
@@ -86,10 +86,12 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
   const models = keptModels(ctx, list);
   const sends = createRateLimiter(SEND_LIMIT.requests, SEND_LIMIT.windowMs);
   const wake = (id: string): void => void engine.wake(id).catch((err: unknown) => ctx.log.error('sprout.wake.failed', { conversationId: id, error: err }));
-  const page = (conversation?: ConversationSummary): PageModel => ({
+  // Sprout opens over the app: beneath it is what the conversation is about, or the Desk.
+  const page = (conversation?: ConversationSummary, about?: About): PageModel => ({
     title: conversation?.title || 'Sprout',
     place: { kind: 'other' },
     crumbs: [{ label: 'Sprout' }],
+    over: about ? { label: about.title.charAt(0).toUpperCase() + about.title.slice(1), href: about.href } : { label: 'Desk', href: '/' },
     view: { kind: 'sprout', configured: sproutConfigured(ctx.config), ...(conversation ? { conversation } : {}) },
   });
 
@@ -99,7 +101,10 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     return sendPage(ctx, c, page());
   });
 
-  app.get(`${SPROUT_PAGE}/:id`, async (c) => sendPage(ctx, c, page(summaryOf(await ownConversation(ctx.db, owner(c), c.req.param('id'))))));
+  app.get(`${SPROUT_PAGE}/:id`, async (c) => {
+    const row = await ownConversation(ctx.db, owner(c), c.req.param('id'));
+    return sendPage(ctx, c, page(summaryOf(row), await openedFrom(ctx.db, row.id)));
+  });
 
   // The models a person may pick, the one a conversation that picked none answers with, and whether Claude answered; `fresh` asks again now.
   app.get(SPROUT_MODELS_API, async (c) => {

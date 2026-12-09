@@ -68,6 +68,17 @@ export function crumbsOf(frame: FrameModel, page: Pick<PageModel, 'title' | 'cru
   return rest.length ? [...path, ...rest] : path.length ? path : own;
 }
 
+/**
+ * The breadcrumb of a page over the app, and where its Close goes: the page
+ * the reader came from leads, or the page's own `over` when they came from
+ * none. A page in the app itself keeps its breadcrumb and has no Close.
+ */
+export function overOf(list: readonly Crumb[], over: Crumb | undefined, beneath: Crumb | undefined): { readonly list: readonly Crumb[]; readonly close?: Crumb } {
+  if (!over) return { list };
+  const back = beneath ?? over;
+  return { list: [back, ...list], close: back };
+}
+
 function Act({ a, onAct }: { readonly a: PageAction; readonly onAct: (act: string) => void }) {
   const icon = isIcon(a.icon) ? a.icon : 'more';
   if (a.primary) {
@@ -106,7 +117,7 @@ function Act({ a, onAct }: { readonly a: PageAction; readonly onAct: (act: strin
   );
 }
 
-export function TopBar({ list, actions, creates, settings, onPalette, onCreate, onAct }: { readonly list: readonly Crumb[]; readonly actions: readonly PageAction[]; readonly creates: boolean; readonly settings: boolean; readonly onPalette: () => void; readonly onCreate: () => void; readonly onAct: (act: string) => void }) {
+export function TopBar({ list, close, actions, creates, settings, onPalette, onCreate, onAct }: { readonly list: readonly Crumb[]; readonly close?: Crumb | undefined; readonly actions: readonly PageAction[]; readonly creates: boolean; readonly settings: boolean; readonly onPalette: () => void; readonly onCreate: () => void; readonly onAct: (act: string) => void }) {
   const parent = list.length > 1 ? list[list.length - 2] : undefined;
   const last = list[list.length - 1];
   return (
@@ -147,6 +158,11 @@ export function TopBar({ list, actions, creates, settings, onPalette, onCreate, 
           <span>New</span>
           <kbd>C</kbd>
         </button>
+      ) : null}
+      {close?.href ? (
+        <a className="ib close" href={close.href} aria-label={`Close ${last?.label ?? 'this page'}, back to ${close.label}`} title={`Back to ${close.label}`}>
+          <Icon name="close" size={16} />
+        </a>
       ) : null}
     </header>
   );

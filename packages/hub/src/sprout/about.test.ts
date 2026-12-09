@@ -1,9 +1,9 @@
 /** Ask on a card (VAN-5039): a conversation opened from an item starts with what the card showed, moves nothing, and Sprout reads it once. */
 import { describe, expect, test } from 'bun:test';
 import { createLive } from '../live.ts';
-import { testApp } from '../testing.ts';
 import { createHubApp } from '../web/app.ts';
-import { SPROUT_API, type ConversationSummary } from './contract.ts';
+import { SPROUT_API, SPROUT_PAGE, type ConversationSummary } from './contract.ts';
+import { pageModel, testApp } from '../testing.ts';
 import type { SproutEngine } from './engine.ts';
 import { append, CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './store.ts';
 import { aboutText, untoldAbout } from './about.ts';
@@ -24,12 +24,12 @@ async function hub() {
   expect((await call('/api/v1/me')).status).toBe(200);
   const ws = ((await call('/api/v1/workspaces')).body['workspaces'] as { slug: string }[])[0]!;
   expect((await call(`/api/v1/workspaces/${ws.slug}/documents`, 'POST', { yaml: WORK })).status).toBe(201);
-  return { t, call };
+  return { t, app, call };
 }
 
 describe('a conversation opened from a card', () => {
   test('starts with the card, titled by its item, moves nothing, and is told to Sprout once', async () => {
-    const { t, call } = await hub();
+    const { t, app, call } = await hub();
     expect((await call('/api/v1/items', 'PUT', { kind: 'SW', title: 'Cache the prices', owner: 'me' })).status).toBeLessThan(300);
     const before = (await call('/api/v1/items/ANA-1')).body['card'];
 
@@ -52,6 +52,10 @@ describe('a conversation opened from a card', () => {
     // Once a turn starts, it has been told.
     await append(t.ctx.db, c.id, [{ kind: 'turn.started', turn: 't1', model: 'm' }]);
     expect(await untoldAbout(t.ctx.db, c.id)).toBeUndefined();
+
+    // The conversation's page opens over the item, told or not.
+    const page = await pageModel({ app }, `${SPROUT_PAGE}/${c.id}`, ANA, 'sprout');
+    expect(page.over).toEqual({ label: 'SW-1: Cache the prices', href: about!.href });
   });
 
   test('an item the person cannot see opens nothing', async () => {

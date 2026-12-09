@@ -2811,6 +2811,9 @@ A line about something a person sees is proved by a picture of it
 - Attach it and tick the line in one call, attach first:
   `{"actions": [{"item": "SW-12", "attach": {"file": "/abs/path/board.png"}}, {"item": "SW-12", "tick": {"criterion": 2, "picture": "board.png"}}]}`.
   The tick names the newest image of that name on the item, or its id.
+  A picture that met a line is of the finished work: the item's `#files`
+  lists it as `picture: after, proves line 2`, and that line's words say
+  what it shows.
 - A picture shows only test or demo data: never a real person's name,
   address, account, or secret.
 - Say what the picture shows, with `shot` in the attach: the screen it
@@ -2821,6 +2824,10 @@ A line about something a person sees is proved by a picture of it
   shop)`), and the item's showcase tells the change with it
   (guide#showcases). Over HTTP they are the `screen`, `when`, and
   `data` query parameters of the upload.
+- Only these two are pictures to a showcase: an image attached with a
+  `shot`, and an image a tick names. Any other image may be a mockup or
+  a report of a fault: its line says no `picture:`, it earns a loose
+  item no page, and no page uses it.
 - The item's page shows the picture beside its line, and the Desk's
   shipped work lists each line with its evidence.
 ### Discarding an item
@@ -4455,11 +4462,15 @@ Templates by kind of space (VAN-3112):
 - A template's `fits` names the kinds of space it fits: `personal`,
   `team`, `program`, `program:<key>`, `scope:<key>`, or
   `workspace:<slug>`. An install anywhere else is refused; a template
-  with none fits anywhere.
+  with none fits anywhere. A space is a program's when it serves the
+  program, or when a program scope owns it or sits above its owner. A
+  key is a scope's whole id, or the part after the kind in an id such as
+  `program:shop`.
 - `POST /api/v1/jobs/rules` with `{template, fit}` installs it, off, into
   every workspace of that kind now and into each one made or changed to
-  fit later. `DELETE /api/v1/jobs/rules/<id>` takes the rule away with
-  the installs it made.
+  fit later. It takes an install's `acts`, `model`, `budget`, `guidance`,
+  and `trigger` too, and every install it makes holds them. `DELETE
+  /api/v1/jobs/rules/<id>` takes the rule away with the installs it made.
 - A template's `settings` offer choices, such as `times: morning 07:00,
   afternoon 13:00, end of day 17:00`. Each person picks their own with
   `PUT /api/v1/installs/<id>/values` and `{"values": {"times":
@@ -4540,11 +4551,15 @@ never fires a run (ORC-4007):
 - `{"on": "showcase"}`, for a workspace job: once for each done item in
   the workspace that is owed its showcase (`showcase: due`, VAN-3143),
   30 minutes after the last write on the item or a piece of it. One run
-  takes one item. An item comes again only when a piece under it
-  finishes or a new release carries its work; the run's own verdict
-  never fires it. A run that ends with no verdict is fired once more
-  after an hour, and never a third time. Its trigger names `item` and
-  `version` (guide#the-showcase-job).
+  takes one item, and an install has one run out at a time, the item
+  longest at rest first: the next fires when that run gives its verdict
+  or ends, so a backlog goes one page after another. Turning the job on
+  takes up what the workspace already owes. An item comes again only
+  when a piece under it finishes or a new release carries its work; the
+  run's own verdict never fires it. A run that ends with no verdict is
+  fired once more, at once when it ends or after an hour, and never a
+  third time. Its trigger names `item` and `version`
+  (guide#the-showcase-job).
 
 What a run reads (VAN-3115): a job that reads its workspace reads it as
 a feed, from a cursor of its own, so it never guesses what it has not

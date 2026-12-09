@@ -24,10 +24,21 @@ const when = (cron: string): Date => {
 describe('job templates by kind of space', () => {
   test("a template's catalog fields read as kinds of space, settings, and choices", () => {
     expect(fitsOf('personal; Program:SHOP, nonsense here')).toEqual(['personal', 'program:SHOP']);
-    expect(templateFits(fitsOf('program'), { kind: 'team', slug: 'shop', program: 'SHOP', scope: null })).toBe(true);
-    expect(templateFits(fitsOf('program'), { kind: 'team', slug: 'shop', program: null, scope: null })).toBe(false);
-    expect(templateFits(fitsOf('scope:finance'), { kind: 'team', slug: 'books', program: null, scope: 'finance' })).toBe(true);
-    expect(templateFits([], { kind: 'personal', slug: 'me', program: null, scope: null })).toBe(true);
+    const tree = { parents: new Map<string, string | null>([['team:floor', 'program:shop'], ['program:shop', 'dept:retail'], ['dept:retail', null], ['finance', null]]), kinds: new Map([['team:floor', 'team'], ['program:shop', 'Program'], ['dept:retail', 'department'], ['finance', 'department']]) };
+    expect(templateFits(fitsOf('program'), { kind: 'team', slug: 'shop', program: 'SHOP', scope: null }, tree)).toBe(true);
+    expect(templateFits(fitsOf('program'), { kind: 'team', slug: 'shop', program: null, scope: null }, tree)).toBe(false);
+    expect(templateFits(fitsOf('scope:finance'), { kind: 'team', slug: 'books', program: null, scope: 'finance' }, tree)).toBe(true);
+    expect(templateFits([], { kind: 'personal', slug: 'me', program: null, scope: null }, tree)).toBe(true);
+    // A workspace a program scope owns, or one under it, is that program's, by the scope's whole id or its key.
+    const owned = { kind: 'team' as const, slug: 'shop', program: null, scope: 'program:shop' };
+    const under = { kind: 'team' as const, slug: 'floor', program: null, scope: 'team:floor' };
+    const beside = { kind: 'team' as const, slug: 'retail', program: null, scope: 'dept:retail' };
+    expect([owned, under, beside].map((w) => templateFits(fitsOf('program'), w, tree))).toEqual([true, true, false]);
+    expect([owned, under, beside].map((w) => templateFits(fitsOf('program:shop'), w, tree))).toEqual([true, true, false]);
+    expect(templateFits(fitsOf('program:SHOP'), { kind: 'team', slug: 'web', program: 'program:shop', scope: 'dept:retail' }, tree)).toBe(true);
+    expect(templateFits(fitsOf('program:other'), owned, tree)).toBe(false);
+    expect(templateFits(fitsOf('scope:floor'), under, tree)).toBe(true);
+    expect(templateFits(fitsOf('scope:shop'), under, tree)).toBe(false);
     const options = optionsOf(`${TIMES}; tone: short, full`);
     expect(options).toEqual([
       { name: 'times', choices: [{ name: 'morning', at: '07:00' }, { name: 'afternoon', at: '13:00' }, { name: 'end of day', at: '17:00' }] },
@@ -62,6 +73,23 @@ describe('job templates by kind of space', () => {
 
     expect((await removeRule(t.ctx, ada.principal, rule.id)).removed).toBe(personal.length + 1);
     expect((await liveInstalls(t.ctx.db, ada.principal.orgId)).filter((i) => i.template === 'day-brief')).toHaveLength(0);
+  });
+
+  test("a rule carries what fires its installs, into each workspace now and later, and refuses a trigger its template cannot take", async () => {
+    const { t, ada } = await seeded();
+    expect((await refusal(makeRule(t.ctx, ada.principal, { template: 'goal-coach', fit: 'personal', trigger: { on: 'showcase' } }))).message).toContain('only a workspace job');
+    expect((await refusal(makeRule(t.ctx, ada.principal, { template: 'day-brief', fit: 'personal', trigger: { on: 'journal' } }))).message).toContain('takes no trigger');
+    expect(await t.ctx.db.query('select 1 from job_rules')).toHaveLength(0);
+
+    const { rule, applied } = await makeRule(t.ctx, ada.principal, { template: 'tidy-up', fit: 'team', trigger: { on: 'showcase' }, budget: { amount: 40, per: '7d' } });
+    expect(applied.some((a) => a.workspace === 'shop-floor' && a.install)).toBe(true);
+    const made = await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Back office', slug: 'back-office' }) });
+    expect(made.status).toBe(201);
+    const later = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'back-office'"))[0]!.id;
+    await applyRules(t.ctx, ada.principal.orgId, later);
+    const installs = (await liveInstalls(t.ctx.db, ada.principal.orgId)).filter((i) => i.rule === rule.id);
+    expect(installs.map((i) => i.workspaceId)).toContain(later);
+    for (const i of installs) expect(i).toMatchObject({ trigger: { on: 'showcase' }, budget: { amount: 40, per: '7d' } });
   });
 
   test('each person picks when their briefing runs, and it fires at each time they picked', async () => {

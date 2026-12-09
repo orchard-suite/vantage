@@ -137,9 +137,11 @@ function stage() {
     return next.map(rowOf);
   };
   /** Lays the rows and tells the follow they were drawn. */
+  let last: TimelineFollowDraw | null = null;
   const draws = (rows: readonly Laid[], more: Partial<TimelineFollowDraw> = {}): void => {
     endInset = more.endInset ?? 0;
-    follower.draw({ threadKey: 'c1', hydrated: true, working: false, rows: lay(rows), run: null, endInset, disclosures: NOTHING_OPEN, ...more });
+    last = { threadKey: 'c1', hydrated: true, working: false, rows: lay(rows), run: null, endInset, disclosures: NOTHING_OPEN, ...more };
+    follower.draw(last);
   };
   const row = (id: string): HTMLElement => column.querySelector<HTMLElement>(`[data-timeline-row-id="${id}"]`)!;
   return {
@@ -156,6 +158,18 @@ function stage() {
     /** The reader turns the wheel and the view moves there. */
     wheelsTo(top: number, on: string): void {
       row(on).dispatchEvent(new WheelEvent('wheel', { deltaY: top < scroller.scrollTop ? -30 : 30, bubbles: true }));
+      scroller.scrollTop = top;
+      scroller.dispatchEvent(new Event('scroll'));
+    },
+    /** The timeline renders again with nothing new to show: the minimap marked where the reader is. */
+    redraws(): void {
+      if (last) follower.draw({ ...last });
+    },
+    /** The reader's finger drags the conversation to `top`, and holds. */
+    dragsTo(top: number, on: string): void {
+      const touch = (type: string, y: number) => row(on).dispatchEvent(Object.defineProperty(new Event(type, { bubbles: true }), 'touches', { value: [{ clientX: 100, clientY: y }] }));
+      touch('touchstart', 300);
+      touch('touchmove', 300 + scroller.scrollTop - top);
       scroller.scrollTop = top;
       scroller.dispatchEvent(new Event('scroll'));
     },
@@ -202,6 +216,28 @@ describe('following the newest text', () => {
     expect(view.shows).toEqual([false, true, false]);
     view.draws([['m1', 100, 'user'], ['a1', 1_700]]);
     expect(view.scroller.scrollTop).toBe(view.end());
+  });
+
+  test('a finger that pulls the conversation up lets go at once, and holds through a render and new text', () => {
+    const view = stage();
+    view.draws(HISTORY);
+    // Ten pixels: still inside the band that counts as the end.
+    view.dragsTo(438, 'a1');
+    expect(view.follower.following()).toBe(false);
+    view.redraws();
+    expect(view.scroller.scrollTop).toBe(438);
+    view.draws([['m1', 100, 'user'], ['a1', 1_300]]);
+    expect(view.scroller.scrollTop).toBe(438);
+  });
+
+  test('a render with nothing new does not pull the reader back to the end', () => {
+    const view = stage();
+    view.draws(HISTORY);
+    // A move nothing heard, such as momentum after the finger lifts.
+    view.scroller.scrollTop = 430;
+    view.scroller.dispatchEvent(new Event('scroll'));
+    view.redraws();
+    expect(view.scroller.scrollTop).toBe(430);
   });
 
   test('the wheel lets go of nothing while everything fits in the view', () => {

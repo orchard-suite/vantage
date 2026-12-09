@@ -46,6 +46,9 @@ export const shotOf = (i: ShotInput): Shot => ({ screen: i.screen.trim(), when: 
 /** A shot in a line of text: `picture: after, Checkout (on Demo shop)`. */
 export const shotText = (s: Shot): string => `picture: ${s.when}, ${s.screen}${s.data ? ` (on ${s.data})` : ''}`;
 
+/** The line of a picture that met a criterion, which is of the finished work: `picture: after, proves line 2`. With no number, the line was reworded since. */
+export const proofShotText = (line: number | undefined): string => `picture: after, ${line === undefined ? 'proved a line reworded since' : `proves line ${line}`}`;
+
 /** The longest a page's first sentence runs: one line a list shows and a search finds. */
 export const SHOWCASE_SENTENCE_MAX = 240;
 /** The longest a reason for no page runs. */

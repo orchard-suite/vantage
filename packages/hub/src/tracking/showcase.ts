@@ -14,6 +14,7 @@ import { membersOf, namedBy } from './gate.ts';
 import { showcaseHref, showcaseNow } from './showcase-rules.ts';
 import { SHOWCASE_REASON_MAX, SHOWCASE_SENTENCE_MAX, type ShowcaseBy, type ShowcaseVerdict } from './showcase-shape.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
+import { queueShowcasePass } from '../jobs/showcase-queue.ts';
 
 export interface ShowcaseInput {
   /** The page: an HTML file attached to the item, by its name or id. */
@@ -73,6 +74,8 @@ export async function showcase(ctx: AppContext, p: Principal, ref: string, input
       verdict = { verdict: 'none', reason, by, version };
       line = `${s.key} gets no showcase: ${reason}`;
     }
+    // A job's verdict frees its install for the next item owed a page, at once.
+    if (by === 'job') await queueShowcasePass(tx, p.orgId, new Date());
     return { events: [{ id: s.id, data: { type: 'showcased', ...verdict } }], line, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };
   });
 }

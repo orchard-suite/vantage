@@ -6,11 +6,15 @@ import { linkCommits } from '../tracking/commits.ts';
 import { findItem } from '../tracking/access.ts';
 import { find, get } from '../tracking/read.ts';
 import { showcase } from '../tracking/showcase.ts';
+import { tick } from '../tracking/tick.ts';
+import { itemPart } from '../text/items.ts';
 import { undoRun } from '../tracking/undo.ts';
 import { attach, hold, link, move, put } from '../tracking/write.ts';
 import { seeded } from './fixture.ts';
 import { installJob, switchInstall } from './install-write.ts';
 import { SHOWCASE_RETRY_MINUTES, showcasePass } from './showcase.ts';
+import { endsPass } from './ends.ts';
+import { forgetRuns } from './meter.ts';
 
 const KINDS = 'title: Shop plan\nkind: { prefix: PLAN, name: Shop plan, base: roadmap-item, parts: [SW, PLAN] }\nviews: []\n';
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
@@ -66,10 +70,16 @@ describe('which done items are owed a showcase', () => {
     expect((await findItem(s.t.ctx, s.p, 'SW-1')).item.state).toBe('shipped');
     expect(await s.due()).toEqual(['SW-1']);
 
+    // An image that says nothing of what it shows may be a mockup or a report of a fault: it earns no page, and the files call it no picture.
+    await attach(s.t.ctx, s.p, 'SW-4', { name: 'report.png', contentType: 'image/png', body: PNG }, s.key());
+    expect(await s.due()).toEqual(['SW-1']);
+    expect(await itemPart(s.t.ctx, s.p, 'SW-4', 'files')).not.toContain('picture:');
+
     // A loose item with a picture of what it changed is owed a small page.
     await attach(s.t.ctx, s.p, 'SW-4', { name: 'footer.png', contentType: 'image/png', body: PNG, shot: { screen: 'Footer', when: 'after', data: 'Demo shop' } }, s.key());
     expect(await s.due()).toEqual(['SW-1', 'SW-4']);
     expect((await s.t.ctx.db.query<{ shot: unknown }>("select shot from item_files where name = 'footer.png'"))[0]!.shot).toEqual({ screen: 'Footer', when: 'after', data: 'Demo shop' });
+    expect(await itemPart(s.t.ctx, s.p, 'SW-4', 'files')).toEndWith('  picture: after, Footer (on Demo shop)');
 
     // A piece with a picture is still told in the page above it.
     await attach(s.t.ctx, s.p, 'SW-2', { name: 'cache.png', contentType: 'image/png', body: PNG }, s.key());
@@ -81,14 +91,15 @@ describe('which done items are owed a showcase', () => {
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'The shop sells abroad' }, s.key());
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices show in euros', parent: 'SW-1' }, s.key());
     await put(s.t.ctx, s.p, { kind: 'SW', title: 'Convert at the day rate' }, s.key());
-    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Translate the checkout', parent: 'SW-1' }, s.key());
+    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Translate the checkout', parent: 'SW-1', body: '## Done when\n\n- The checkout reads in French.\n' }, s.key());
     await link(s.t.ctx, s.p, 'SW-2', { rel: 'proof', target: 'SW-3' }, s.key());
+    await attach(s.t.ctx, s.p, 'SW-4', { name: 'checkout.png', contentType: 'image/png', body: PNG }, s.key());
+    await tick(s.t.ctx, s.p, 'SW-4', { criterion: 1, picture: 'checkout.png' }, s.key());
     for (const k of ['SW-3', 'SW-4', 'SW-2', 'SW-1']) await s.finish(k);
     // SW-2 has a piece by proof; SW-1 has pieces, one with pieces of its own.
-    expect(await s.due()).toEqual(['SW-1', 'SW-2']);
-    // SW-4 sits beside a piece that has pieces, so it is loose: a picture earns it a page.
-    await attach(s.t.ctx, s.p, 'SW-4', { name: 'checkout.png', contentType: 'image/png', body: PNG }, s.key());
+    // SW-4 sits beside a piece that has pieces, so it is loose: the picture that met its line is of the finished work and earns it a page.
     expect(await s.due()).toEqual(['SW-1', 'SW-2', 'SW-4']);
+    expect(await itemPart(s.t.ctx, s.p, 'SW-4', 'files')).toEndWith('  picture: after, proves line 1');
   });
 });
 
@@ -151,6 +162,50 @@ describe('the showcase trigger', () => {
     expect(await s.due()).toEqual(['SW-1']);
     await showcasePass(s.t.ctx, s.p.orgId, minutes(120));
     expect((await s.fires()).at(-1)!.cause.showcase).toEqual({ item: 'SW-1', version: '1.1' });
+  });
+
+  test('an install has one run out at a time, and the next item fires on the verdict, when the run ends, or when its time is up', async () => {
+    const s = await world();
+    const { db } = s.t.ctx;
+    // Turned on, the job looks at once at what its workspace already owes.
+    const waiting = async (): Promise<number> => (await db.query("select 1 from jobs where kind = 'job-showcase' and state = 'queued' and run_at <= now()")).length;
+    expect(await waiting()).toBe(1);
+    for (const n of [1, 2, 3]) {
+      await put(s.t.ctx, s.p, { kind: 'PLAN', title: `Outcome ${n}` }, s.key());
+      await put(s.t.ctx, s.p, { kind: 'SW', title: `Part of outcome ${n}`, parent: `PLAN-${n}` }, s.key());
+      await s.finish(`SW-${n}`);
+      await s.finish(`PLAN-${n}`);
+    }
+    const fired = async (): Promise<string[]> => (await s.fires()).map((f) => `${f.cause.showcase.item} ${f.key.split(':').at(-1)}`);
+
+    // Three items rest, and one fires: the longest at rest.
+    await showcasePass(s.t.ctx, s.p.orgId, minutes(31));
+    await showcasePass(s.t.ctx, s.p.orgId, minutes(32));
+    expect(await fired()).toEqual(['PLAN-1 1']);
+
+    // Its verdict frees the install at once.
+    await db.query("delete from jobs where kind = 'job-showcase'");
+    const run = s.job((await s.fires())[0]!.run);
+    await s.page('PLAN-1', run);
+    await showcase(s.t.ctx, run, 'PLAN-1', { file: 'showcase.html', sentence: 'Outcome one is here.' }, s.key());
+    expect(await waiting()).toBe(1);
+    await showcasePass(s.t.ctx, s.p.orgId, minutes(33));
+    expect(await fired()).toEqual(['PLAN-1 1', 'PLAN-2 1']);
+
+    // A run that ends with no verdict frees it too, and its item goes once more first.
+    await db.query("delete from jobs where kind = 'job-showcase'");
+    await db.query("update job_fires set sent_at = now() where key like 'showcase:%'");
+    s.net.runs = [[s.install.id, null, 'failed', 0.2, new Date().toISOString(), (await s.fires())[1]!.run]];
+    forgetRuns();
+    await endsPass(s.t.ctx, s.p.orgId);
+    expect(await waiting()).toBe(1);
+    await showcasePass(s.t.ctx, s.p.orgId, minutes(34));
+    await showcasePass(s.t.ctx, s.p.orgId, minutes(35));
+    expect(await fired()).toEqual(['PLAN-1 1', 'PLAN-2 1', 'PLAN-2 2']);
+
+    // That run's time runs out with no verdict: its item is left, and the next one fires.
+    await showcasePass(s.t.ctx, s.p.orgId, minutes(34 + SHOWCASE_RETRY_MINUTES + 1));
+    expect(await fired()).toEqual(['PLAN-1 1', 'PLAN-2 1', 'PLAN-2 2', 'PLAN-3 1']);
   });
 
   test('a run that gives no verdict is fired once more, and never a third time', async () => {
