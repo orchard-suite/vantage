@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.73.2](https://github.com/orchard-suite/vantage/compare/v5.73.1...v5.73.2) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** hide the move on while a question waits ([18eba6b](https://github.com/orchard-suite/vantage/commit/18eba6bcd0121f24ed4cf415dfbf710ac6ac0953))
+
 ## [5.73.1](https://github.com/orchard-suite/vantage/compare/v5.73.0...v5.73.1) (2026-12-09)
 
 ### Bug Fixes
