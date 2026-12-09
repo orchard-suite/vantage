@@ -4420,8 +4420,9 @@ Templates by kind of space (VAN-3112):
   with none fits anywhere.
 - `POST /api/v1/jobs/rules` with `{template, fit}` installs it, off, into
   every workspace of that kind now and into each one made or changed to
-  fit later. `DELETE /api/v1/jobs/rules/<id>` takes the rule away with
-  the installs it made.
+  fit later. It takes an install's `acts`, `model`, `budget`, `guidance`,
+  and `trigger` too, and every install it makes holds them. `DELETE
+  /api/v1/jobs/rules/<id>` takes the rule away with the installs it made.
 - A template's `settings` offer choices, such as `times: morning 07:00,
   afternoon 13:00, end of day 17:00`. Each person picks their own with
   `PUT /api/v1/installs/<id>/values` and `{"values": {"times":

@@ -98,7 +98,7 @@ export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
   reg.add({ method: 'get', path: '/jobs/rules', summary: 'The rules that install a template into every workspace of a kind (admin; VAN-3112)', tag: 'jobs' });
   app.get('/jobs/rules', async (c) => c.json({ rules: await liveRules(ctx.db, requireAdmin(principal(c)).orgId) }));
 
-  reg.add({ method: 'post', path: '/jobs/rules', summary: "Install a template into every workspace of a kind, now and as each is made or changed to fit (admin; VAN-3112). Each install starts off", tag: 'jobs', body: { template: 'template name', fit: 'personal | team | program | program:<key> | scope:<key> | workspace:<slug>', acts: 'suggest|do', model: 'an allowed model, or null', budget: '{amount: US dollars, per: 7d | 36h}', guidance: 'text' }, responses: { '201': 'the rule and what it installed' } });
+  reg.add({ method: 'post', path: '/jobs/rules', summary: "Install a template into every workspace of a kind, now and as each is made or changed to fit (admin; VAN-3112). Each install starts off", tag: 'jobs', body: { template: 'template name', fit: 'personal | team | program | program:<key> | scope:<key> | workspace:<slug>', acts: 'suggest|do', model: 'an allowed model, or null', budget: '{amount: US dollars, per: 7d | 36h}', guidance: 'text', trigger: 'what fires each install, as an install takes it; none is the template\'s default' }, responses: { '201': 'the rule and what it installed' } });
   app.post('/jobs/rules', async (c) => c.json(await makeRule(ctx, principal(c), await body(c, RuleSchema)), 201));
 
   reg.add({ method: 'delete', path: '/jobs/rules/{id}', summary: 'Take a rule away (admin), and with it the installs it made; an install made by hand stays', tag: 'jobs' });

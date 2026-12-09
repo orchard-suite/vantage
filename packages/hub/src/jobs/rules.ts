@@ -1,7 +1,8 @@
 /**
  * Installs by kind of space (VAN-3112). An admin installs a template into
  * every workspace of a kind with a rule: it installs into each such
- * workspace now, off, and into each one made or changed to fit later.
+ * workspace now, off, and into each one made or changed to fit later,
+ * each with the rule's settings and on its trigger.
  * Taking the rule away removes the installs it made; an install an admin
  * made by hand stays.
  */
@@ -12,13 +13,11 @@ import type { WorkspaceRow } from '../authz.ts';
 import { maybe } from '../db/db.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { badRequest, conflict, forbidden, notFound } from '../http.ts';
-import { installInto, removeInstall, SettingsSchema, templateOf, type SettingsInput } from './install-write.ts';
+import { installInto, removeInstall, SettingsSchema, templateOf, triggerOf, type SettingsInput } from './install-write.ts';
 import { isFit, workspaceFits, type Fit } from './fit.ts';
 import { jobTemplate, type JobTemplate } from './templates.ts';
 
-export const RuleSchema = SettingsSchema.omit({ trigger: true })
-  .extend({ template: z.string().min(1), fit: z.string().min(1).max(120) })
-  .strict();
+export const RuleSchema = SettingsSchema.extend({ template: z.string().min(1), fit: z.string().min(1).max(120) }).strict();
 export type RuleInput = z.output<typeof RuleSchema>;
 
 /** One rule: a template installed into every workspace of a kind. */
@@ -82,6 +81,8 @@ export async function makeRule(ctx: AppContext, p: Principal, input: RuleInput):
   const template = await templateOf(ctx, p, input.template);
   if (template.mode === 'live') throw badRequest(`${template.name} is a live template: it is installed into one workspace, on request, or switched on for the whole organization (ORC-0067)`);
   if (template.fits.length && !template.fits.includes(fit)) throw badRequest(`${template.name} fits ${template.fits.join(', ')}, not ${fit}`);
+  // A trigger the template cannot take is refused here, once, and never skipped workspace by workspace.
+  triggerOf(input.trigger, template);
   const { template: _t, fit: _f, ...settings } = input;
   const id = `rule_${ulid().toLowerCase()}`;
   try {

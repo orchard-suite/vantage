@@ -64,6 +64,23 @@ describe('job templates by kind of space', () => {
     expect((await liveInstalls(t.ctx.db, ada.principal.orgId)).filter((i) => i.template === 'day-brief')).toHaveLength(0);
   });
 
+  test("a rule carries what fires its installs, into each workspace now and later, and refuses a trigger its template cannot take", async () => {
+    const { t, ada } = await seeded();
+    expect((await refusal(makeRule(t.ctx, ada.principal, { template: 'goal-coach', fit: 'personal', trigger: { on: 'showcase' } }))).message).toContain('only a workspace job');
+    expect((await refusal(makeRule(t.ctx, ada.principal, { template: 'day-brief', fit: 'personal', trigger: { on: 'journal' } }))).message).toContain('takes no trigger');
+    expect(await t.ctx.db.query('select 1 from job_rules')).toHaveLength(0);
+
+    const { rule, applied } = await makeRule(t.ctx, ada.principal, { template: 'tidy-up', fit: 'team', trigger: { on: 'showcase' }, budget: { amount: 40, per: '7d' } });
+    expect(applied.some((a) => a.workspace === 'shop-floor' && a.install)).toBe(true);
+    const made = await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Back office', slug: 'back-office' }) });
+    expect(made.status).toBe(201);
+    const later = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'back-office'"))[0]!.id;
+    await applyRules(t.ctx, ada.principal.orgId, later);
+    const installs = (await liveInstalls(t.ctx.db, ada.principal.orgId)).filter((i) => i.rule === rule.id);
+    expect(installs.map((i) => i.workspaceId)).toContain(later);
+    for (const i of installs) expect(i).toMatchObject({ trigger: { on: 'showcase' }, budget: { amount: 40, per: '7d' } });
+  });
+
   test('each person picks when their briefing runs, and it fires at each time they picked', async () => {
     const { t, ada, bob, cy, net } = await seeded();
     await makeRule(t.ctx, ada.principal, { template: 'day-brief', fit: 'personal' });
