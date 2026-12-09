@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.63.1](https://github.com/orchard-suite/vantage/compare/v5.63.0...v5.63.1) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** showcase jobs fit and run in turn ([2fcbd02](https://github.com/orchard-suite/vantage/commit/2fcbd027d824bc8f3c279565dddeb49ddba6a6ac))
+
 ## [5.63.0](https://github.com/orchard-suite/vantage/compare/v5.62.3...v5.63.0) (2026-12-09)
 
 ### Features
