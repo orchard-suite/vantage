@@ -32,7 +32,7 @@ import { stateById } from './store.ts';
 import { NOTE_MAX, TITLE_MAX, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from './state.ts';
 import { inKindTerms } from './import-kinds.ts';
 import { addUnmapped, keepLabels, personKey, placeTicket, type Mapping, type Section, type Unmapped } from './import-map.ts';
-import { plainStates } from './import-plain.ts';
+import { plainMapping } from './import-plain.ts';
 import { trackedOf, trackerPeople } from './tracker-people.ts';
 import { BLOCKING } from '@vantage/mcp';
 
@@ -183,7 +183,7 @@ export async function importTickets(ctx: AppContext, caller: Principal, given: T
   const first = await kindNamed(ctx.db, p.orgId, given.kind);
   if (given.plain && !given.dryRun && !(first && onPeopleWork(first.definition))) throw badRequest(`a real run needs its mapping file, unless its kind is on people-work; dry-run without one to see what to map`);
   const terms = (await inKindTerms(ctx.db, p.orgId, given.mapping, first?.address.split('/')[0])).mapping;
-  const input: TicketImport = { ...given, kind: first?.address ?? given.kind, mapping: plainStates(terms, first, given.tickets) };
+  const input: TicketImport = { ...given, kind: first?.address ?? given.kind, mapping: plainMapping(terms, first, given.tickets) };
   const u: Unmapped = {};
   const hub = await hubFor(ctx, p, input, u);
   // A ticket left out by its state never comes in, so a link to it is a link back to the ticket.

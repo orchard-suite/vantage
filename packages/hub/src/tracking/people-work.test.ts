@@ -90,7 +90,7 @@ describe('any card goes anywhere', () => {
     const { t, ada, ws } = await world();
     const { key } = await put(t.ctx, ada.principal, { kind: `${ws}/work`, title: 'Cache the prices', owner: 'me' }, 'p1');
     await move(t.ctx, ada.principal, key, { to: 'in-progress' }, 'm1');
-    expect((await move(t.ctx, ada.principal, key, { to: 'review' }, 'm2').catch((e: Error) => e)).message).toContain('draws no move from in-progress to review');
+    await expect(move(t.ctx, ada.principal, key, { to: 'review' }, 'm2')).rejects.toThrow('draws no move from in-progress to review');
     const board = await workPage(t, `/w/${ws}?tab=work&kind=work&view=board`, ada.headers);
     const groups = board.list?.source.groupings.find((g) => g.id === 'state')?.groups.map((g) => g.text);
     expect(groups).toEqual(['Backlog', 'To do', 'In progress', 'Done', 'Canceled']);
@@ -103,9 +103,9 @@ describe('any card goes anywhere', () => {
     const { key } = await put(t.ctx, bob.principal, { kind: `${ws}/work`, title: 'Cache the prices', owner: 'ada@example.com' }, 'p1');
     await hold(t.ctx, bob.principal, key, 'me', 'h1');
     await move(t.ctx, bob.principal, key, { to: 'in-progress' }, 'm1');
-    expect((await move(t.ctx, bob.principal, key, { to: 'done' }, 'm2').catch((e: Error) => e)).message).toContain('draws no move from in-progress to done');
+    await expect(move(t.ctx, bob.principal, key, { to: 'done' }, 'm2')).rejects.toThrow('draws no move from in-progress to done');
     await move(t.ctx, bob.principal, key, { to: 'review' }, 'm3');
-    expect((await move(t.ctx, bob.principal, key, { to: 'done' }, 'm4').catch((e: Error) => e)).message).toContain('turns self approval off');
+    await expect(move(t.ctx, bob.principal, key, { to: 'done' }, 'm4')).rejects.toThrow('turns self approval off');
     await move(t.ctx, ada.principal, key, { to: 'done' }, 'm5');
     expect((await card(key)).state).toBe('done');
   });
@@ -129,16 +129,18 @@ describe('a tracker’s words', () => {
 });
 
 describe('a plain import', () => {
-  const ticket = (key: string, status: string, type = 'Task'): Ticket => ({ key, url: `https://tracker.example.com/browse/${key}`, title: `Ticket ${key}`, body: '', created: '2026-01-01T00:00:00.000Z', comments: [], attachments: [], links: [], fields: { Status: { type: 'choice', values: [status] }, 'Issue Type': { type: 'choice', values: [type] } } });
+  const ticket = (key: string, status: string, type = 'Task', priority = 'Medium'): Ticket => ({ key, url: `https://tracker.example.com/browse/${key}`, title: `Ticket ${key}`, body: '', created: '2026-01-01T00:00:00.000Z', comments: [], attachments: [], links: [], fields: { Status: { type: 'choice', values: [status] }, 'Issue Type': { type: 'choice', values: [type] }, Priority: { type: 'choice', values: [priority] }, Labels: { type: 'choice', values: ['dock', 'night'] } } });
 
-  test('tickets with no mapping land on people-work by their states’ words; another kind still needs its mapping', async () => {
+  test('tickets with no mapping land on people-work by their words; another kind still needs its mapping', async () => {
     const { t, ada, ws } = await world();
-    const tickets = [ticket('SHOP-1', 'To Do'), ticket('SHOP-2', 'In Progress'), ticket('SHOP-3', 'Done'), ticket('SHOP-4', "Won't Do")];
+    const tickets = [ticket('SHOP-1', 'To Do', 'Bug', 'Urgent'), ticket('SHOP-2', 'In Progress', 'Story', 'Minor'), ticket('SHOP-3', 'Done'), ticket('SHOP-4', "Won't Do", 'Epic')];
     const ran = await runImport(t.ctx, ada.principal, { kind: `${ws}/work`, reader: 'jira', tickets, phase: 'items', dryRun: false });
     expect('counts' in ran && ran.counts.create).toBe(4);
     const states = await t.ctx.db.query<{ ref: string; state: string }>('select ref, state from items where ref is not null order by ref');
     expect(states.map((r) => [r.ref, r.state])).toEqual([['SHOP-1', 'todo'], ['SHOP-2', 'in-progress'], ['SHOP-3', 'done'], ['SHOP-4', 'canceled']]);
+    const labels = await t.ctx.db.query<{ ref: string; labels: Record<string, string> }>('select ref, labels from items where ref is not null order by ref');
+    expect(labels.map((r) => [r.labels.type, r.labels.priority, r.labels.tags])).toEqual([['bug', 'highest', 'dock, night'], ['story', 'low', 'dock, night'], ['task', 'medium', 'dock, night'], [undefined, 'medium', 'dock, night']]);
     await t.ctx.db.query("update item_kinds set builtin = 'task', definition = $1::jsonb where address = $2", [JSON.stringify(builtinDef('task', 'Tasks')), `${ws}/tasks`]);
-    expect((await runImport(t.ctx, ada.principal, { kind: `${ws}/tasks`, reader: 'jira', tickets, phase: 'items', dryRun: false }).catch((e: Error) => e)).message).toContain('a real run needs its mapping file, unless its kind is on people-work');
+    await expect(runImport(t.ctx, ada.principal, { kind: `${ws}/tasks`, reader: 'jira', tickets, phase: 'items', dryRun: false })).rejects.toThrow('a real run needs its mapping file, unless its kind is on people-work');
   });
 });

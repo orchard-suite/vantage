@@ -2896,9 +2896,12 @@ no repository, moved onto this base when it shipped.
   as `assignee:` or `owner:`, once.
 - A tracker import with no mapping file lands here: each tracker state
   goes to the state that says the same (To Do to `todo`, Won't Do to
-  `canceled`), and one that says nothing the base has is answered as
-  unmapped. A tracker's project that keeps its own workflow brings a
-  mapping and cuts over with it.
+  `canceled`), its type to `type` (Story, Bug, Task), its priority to the
+  root's `priority` (Urgent to `highest`, Minor to `low`), and its labels
+  to `tags`. A value that says nothing the base has is answered as
+  unmapped; only a state stops the run. An epic or a subtask keeps no
+  type: it is the parent or a part. A tracker's project that keeps its
+  own workflow brings a mapping and cuts over with it.
 
 #### Who does each step
 

@@ -43,7 +43,7 @@ export async function runImport(ctx: AppContext, p: Principal, r: ImportRequest)
   const reader = TRACKER_READERS[r.reader];
   if (!reader) throw badRequest(`no reader ${r.reader}; the readers are markdown, ${Object.keys(TRACKER_READERS).join(', ')}`);
   if (!r.tickets?.length) throw badRequest(`a ${r.reader} import sends its tickets; the Vantage bridge reads the tracker with a token file and sends them`);
-  // With no mapping, a run reads the tracker's own fields: a dry run answers every value there is to map, and on a kind on people-work the states land by their words (VAN-3154).
+  // With no mapping, a run reads the tracker's own fields: a dry run answers every value there is to map, and on a kind on people-work the states, types, priorities, and labels land by their words (VAN-3154).
   const mapping = r.mapping !== undefined ? parseMapping(r.mapping) : checkMapping({ ...reader.fields, states: {} });
   // A ticket's text passes the secret guard before anything reads it (VANW-909).
   const { tickets } = maskTickets(r.tickets);
