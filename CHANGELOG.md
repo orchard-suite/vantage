@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.91.0](https://github.com/orchard-suite/vantage/compare/v5.90.0...v5.91.0) (2026-12-09)
+
+### Features
+
+* **vantage:** date each sprout use row ([77da5aa](https://github.com/orchard-suite/vantage/commit/77da5aa71139a490f42816fdfba06519207b1696))
+
 ## [5.90.0](https://github.com/orchard-suite/vantage/compare/v5.89.0...v5.90.0) (2026-12-09)
 
 ### Features
