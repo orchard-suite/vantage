@@ -70,8 +70,8 @@ export interface FilterBar {
  * for a kind that reads them, the saved queries, and saving the one typed.
  */
 export function filterBar(ws: Pick<AccessibleWorkspace, 'slug'>, k: KindRow | undefined, f: WorkFilters, keep: FilterKeep, saved: readonly SavedQuery[], menus: { readonly states?: FilterMenu; readonly due?: FilterMenu; readonly owner?: FilterMenu; readonly holder?: FilterMenu; readonly clear?: string; readonly folded: boolean }, error?: string): FilterBar {
-  const kept = Object.fromEntries(Object.entries({ tab: 'work', kind: k?.prefix, view: keep.view, look: keep.look, state: keep.state, due: keep.due, fact: keep.fact }).filter((e): e is [string, string] => Boolean(e[1])));
-  const base = `/w/${encodeURIComponent(ws.slug)}?tab=work${k ? `&kind=${encodeURIComponent(k.prefix)}` : ''}${keep.view ? `&view=${encodeURIComponent(keep.view)}` : ''}${keep.look ? `&look=${encodeURIComponent(keep.look)}` : ''}`;
+  const kept = Object.fromEntries(Object.entries({ tab: 'work', kind: k?.address, view: keep.view, look: keep.look, state: keep.state, due: keep.due, fact: keep.fact }).filter((e): e is [string, string] => Boolean(e[1])));
+  const base = `/w/${encodeURIComponent(ws.slug)}?tab=work${k ? `&kind=${encodeURIComponent(k.address.slice(k.address.indexOf('/') + 1))}` : ''}${keep.view ? `&view=${encodeURIComponent(keep.view)}` : ''}${keep.look ? `&look=${encodeURIComponent(keep.look)}` : ''}`;
   const named: [string, FilterMenu | undefined][] = [['Any state', menus.states], ['Any owner', menus.owner], ['Anyone working on it', menus.holder], ['Any due date', menus.due]];
   return {
     action: `/w/${encodeURIComponent(ws.slug)}`,

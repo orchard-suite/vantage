@@ -97,7 +97,7 @@ export async function sendFeedback(ctx: AppContext, p: Principal, ref: string, r
   const delegate = f.item.delegate?.agentId ?? true;
   const made: { key: string; href: string }[] = [];
   for (const [i, row] of rows.entries()) {
-    const a = await put(ctx, p, { kind: f.kind.prefix, title: rowTitle(row), body: `${rowText(row)}\n\nSaid about ${f.item.key} (${f.item.title}) after it shipped.`, owner: 'me', delegate }, `${idem}:p${i}`);
+    const a = await put(ctx, p, { kind: f.kind.address, title: rowTitle(row), body: `${rowText(row)}\n\nSaid about ${f.item.key} (${f.item.title}) after it shipped.`, owner: 'me', delegate }, `${idem}:p${i}`);
     await link(ctx, p, a.key, { rel: 'came-from', target: f.item.key }, `${idem}:l${i}`);
     await attachAll(ctx, p, a.key, row.files, `${idem}:${i}`);
     made.push({ key: a.key, href: itemHref(slug, a.key) });

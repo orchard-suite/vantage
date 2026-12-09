@@ -55,13 +55,13 @@ describe('routines', () => {
     const { t, ada, bob, delegation, runner, agentId } = await seeded();
     expect((await refusal(makeRoutine(t.ctx, bob.principal, { delegation, name: 'Start building', on: 'moved', kind: 'SW', to: 'doing' }))).status).toBe(404);
     expect((await refusal(makeRoutine(t.ctx, runner('r0'), { delegation, name: 'Start building', on: 'moved', kind: 'SW', to: 'doing' }))).message).toContain("a person's act");
-    expect((await refusal(makeRoutine(t.ctx, ada.principal, { delegation, name: 'Start building', on: 'moved', kind: 'SW', to: 'building' }))).message).toContain('SW has no state building');
+    expect((await refusal(makeRoutine(t.ctx, ada.principal, { delegation, name: 'Start building', on: 'moved', kind: 'SW', to: 'building' }))).message).toContain('ada/shop-work has no state building');
     expect((await refusal(makeRoutine(t.ctx, ada.principal, { delegation, name: 'Weekly', on: 'schedule', cron: 'every monday' }))).message).toContain('cron');
     expect((await refusal(makeRoutine(t.ctx, ada.principal, { delegation, name: 'w'.repeat(ROUTINE_NAME_MAX + 1), on: 'moved', kind: 'SW', to: 'doing' }))).message).toStartWith(`this name is ${ROUTINE_NAME_MAX + 1} characters; a routine's name`);
     expect((await refusal(makeRoutine(t.ctx, ada.principal, { delegation, name: 'Start building', note: 'w'.repeat(ROUTINE_NOTE_MAX + 1), on: 'moved', kind: 'SW', to: 'doing' }))).message).toStartWith(`this note is ${ROUTINE_NOTE_MAX + 1} characters; a routine's note`);
     expect((await refusal(grantStanding(t.ctx, ada.principal, { agent: agentId, scope: 'payments', policy: ['file'], ends: nextYear, note: 'w'.repeat(GRANT_NOTE_MAX + 1) }))).message).toStartWith(`this note is ${GRANT_NOTE_MAX + 1} characters; a delegation's note`);
     const r = await makeRoutine(t.ctx, ada.principal, { delegation, name: 'Start building', on: 'moved', kind: 'SW', to: 'doing' });
-    expect(r).toMatchObject({ number: 1, trigger: { on: 'moved', kind: 'SW', to: 'doing' }, handout: 'one', pack: 1 });
+    expect(r).toMatchObject({ number: 1, trigger: { on: 'moved', kind: 'ada/shop-work', to: 'doing' }, handout: 'one', pack: 1 });
     expect((await actOnRoutine(t.ctx, ada.principal, 1, { pause: true })).routine.paused).toBe(true);
     expect((await actOnRoutine(t.ctx, ada.principal, 1, { change: { name: 'Start work', handout: 'pack', pack: 5 } })).routine).toMatchObject({ name: 'Start work', handout: 'pack', pack: 5 });
     await actOnRoutine(t.ctx, ada.principal, 1, { end: true });
@@ -92,22 +92,22 @@ describe('routines', () => {
     await makeRoutine(t.ctx, ada.principal, { delegation, name: 'Take what starts', on: 'moved', kind: 'SW', to: 'doing' });
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Drop the old cart', owner: 'me' }, 'p2');
-    await move(t.ctx, ada.principal, 'SW-1', { to: 'doing' }, 'm1');
-    await move(t.ctx, ada.principal, 'SW-2', { to: 'dropped', note: 'not needed' }, 'm2');
+    await move(t.ctx, ada.principal, 'ADA-1', { to: 'doing' }, 'm1');
+    await move(t.ctx, ada.principal, 'ADA-2', { to: 'dropped', note: 'not needed' }, 'm2');
     const first = await fireRoutines(t.ctx, ada.principal.orgId);
-    expect(first.fired.map((f) => f.items)).toEqual([['SW-1']]);
+    expect(first.fired.map((f) => f.items)).toEqual([['ADA-1']]);
     const [ev] = (await broker()).filter((e) => e.type === 'vantage.routine.fired');
-    expect(ev).toMatchObject({ type: 'vantage.routine.fired', subject: 'routines/1', data: { routine: 1, delegation, agent: `agent:${agentId}`, items: ['SW-1'], run: first.fired[0]!.run, runKind: 'routine:1', handout: 'one' } });
-    expect(ev!.extensions).toMatchObject({ actor: 'system:hub', effects: ['SW-1'] });
+    expect(ev).toMatchObject({ type: 'vantage.routine.fired', subject: 'routines/1', data: { routine: 1, delegation, agent: `agent:${agentId}`, items: ['ADA-1'], run: first.fired[0]!.run, runKind: 'routine:1', handout: 'one' } });
+    expect(ev!.extensions).toMatchObject({ actor: 'system:hub', effects: ['ADA-1'] });
     // The run works it under the hub's run id, so the routine reads its claims back.
-    await claim(t.ctx, runner(first.fired[0]!.run), 'SW-1', undefined, 'c1');
-    await finish(t.ctx, runner(first.fired[0]!.run), 'SW-1', { run: { summary: 'Cached them.', proof: [], cost: { amount: 0.4, currency: 'USD', tokens: 1200 } } }, 'f1');
+    await claim(t.ctx, runner(first.fired[0]!.run), 'ADA-1', undefined, 'c1');
+    await finish(t.ctx, runner(first.fired[0]!.run), 'ADA-1', { run: { summary: 'Cached them.', proof: [], cost: { amount: 0.4, currency: 'USD', tokens: 1200 } } }, 'f1');
     // A move its own agent makes never fires it again; nothing else moved.
-    await move(t.ctx, ada.principal, 'SW-1', { to: 'done' }, 'm3').catch(() => undefined);
+    await move(t.ctx, ada.principal, 'ADA-1', { to: 'done' }, 'm3').catch(() => undefined);
     expect((await fireRoutines(t.ctx, ada.principal.orgId)).fired).toEqual([]);
     expect((await fires()).length).toBe(1);
     const runs = (await read(t.ctx, ada.principal, ['routines/1#runs'])).text;
-    expect(runs).toContain(`run ${first.fired[0]!.run} on moved of SW-1: SW-1`);
+    expect(runs).toContain(`run ${first.fired[0]!.run} on moved of ADA-1: ADA-1`);
     expect(runs).toContain('cost 0.40 USD, 1200 tokens');
   });
 
@@ -117,9 +117,9 @@ describe('routines', () => {
     await makeRoutine(t.ctx, ada.principal, { delegation, name: 'Big new work', on: 'event', events: ['created'], query: 'label: size=large', handout: 'pack', pack: 2 });
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Small fix', owner: 'me', labels: { size: 'small' } }, 'p1');
     for (const [i, title] of ['Rewrite checkout', 'Move the ledger', 'Split the cart'].entries()) await put(t.ctx, ada.principal, { kind: 'SW', title, owner: 'me', labels: { size: 'large' } }, `q${i}`);
-    await put(t.ctx, ada.principal, { item: 'SW-1', delegate: agentId }, 'd1');
+    await put(t.ctx, ada.principal, { item: 'ADA-1', delegate: agentId }, 'd1');
     const got = await fireRoutines(t.ctx, ada.principal.orgId);
-    expect(got.fired.map((f) => [f.routine, f.items])).toEqual([[1, ['SW-1']], [2, ['SW-2', 'SW-3']], [2, ['SW-4']]]);
+    expect(got.fired.map((f) => [f.routine, f.items])).toEqual([[1, ['ADA-1']], [2, ['ADA-2', 'ADA-3']], [2, ['ADA-4']]]);
     expect((await fires()).every((f) => f.held === null)).toBe(true);
   });
 
@@ -128,12 +128,12 @@ describe('routines', () => {
     await makeRoutine(t.ctx, ada.principal, { delegation, name: 'Go on after a run', on: 'event', events: ['waited'], query: 'state: open' });
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Put the shop behind the gateway', owner: 'me' }, 'p1');
     await fireRoutines(t.ctx, ada.principal.orgId);
-    const id = (await findItem(t.ctx, ada.principal, 'SW-1')).item.id;
+    const id = (await findItem(t.ctx, ada.principal, 'ADA-1')).item.id;
     await itemTransaction(t.ctx.db, async (tx) => {
       const before = (await stateById(tx, id, true))!;
       await append(tx, { orgId: ada.principal.orgId, itemId: id, before, data: { type: 'waited', target: 'run:orrery#r1', state: 'succeeded', well: true }, actor: HUB, key: undefined, answer: 'ended well', named: () => [] });
     });
-    expect((await fireRoutines(t.ctx, ada.principal.orgId)).fired.map((f) => f.items)).toEqual([['SW-1']]);
+    expect((await fireRoutines(t.ctx, ada.principal.orgId)).fired.map((f) => f.items)).toEqual([['ADA-1']]);
   });
 
   test('a schedule fires on its minute, with the open items its query matches, or with none', async () => {
@@ -142,7 +142,7 @@ describe('routines', () => {
     const sweep = await makeRoutine(t.ctx, ada.principal, { delegation, name: 'Sweep open work', on: 'schedule', cron: '0 * * * *', query: 'state: open' });
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
     expect((await fireScheduled(t.ctx, weekly.id, '2026-12-07T15:00')).map((f) => f.items)).toEqual([[]]);
-    expect((await fireScheduled(t.ctx, sweep.id, '2026-12-07T15:00')).map((f) => f.items)).toEqual([['SW-1']]);
+    expect((await fireScheduled(t.ctx, sweep.id, '2026-12-07T15:00')).map((f) => f.items)).toEqual([['ADA-1']]);
     expect((await broker()).filter((e) => e.type === 'vantage.routine.fired').map((e) => e.extensions['cause'])).toEqual(['schedule:2026-12-07T15:00', 'schedule:2026-12-07T15:00']);
   });
 });
@@ -157,20 +157,20 @@ describe('budgets', () => {
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Price the cart', owner: 'me', delegate: true }, 'p2');
     const bot = runner('run-1');
     expect((await queue(t.ctx, bot)).cards.length).toBe(2);
-    await claim(t.ctx, bot, 'SW-1', undefined, 'c1');
-    await finish(t.ctx, bot, 'SW-1', { move: 'dropped', run: { summary: 'Done.', proof: [], cost: { amount: 1.2, currency: 'USD' } } }, 'f1');
+    await claim(t.ctx, bot, 'ADA-1', undefined, 'c1');
+    await finish(t.ctx, bot, 'ADA-1', { move: 'dropped', run: { summary: 'Done.', proof: [], cost: { amount: 1.2, currency: 'USD' } } }, 'f1');
     const q = await queue(t.ctx, bot);
     expect(q.cards).toEqual([]);
     expect(queueText(q)).toContain('you reached your budget of 1 USD today, and 1.20 USD is used');
-    expect((await refusal(claim(t.ctx, bot, 'SW-2', undefined, 'c2'))).message).toContain('SW-2 not claimed: you reached your budget');
-    await move(t.ctx, ada.principal, 'SW-2', { to: 'doing' }, 'm1');
+    expect((await refusal(claim(t.ctx, bot, 'ADA-2', undefined, 'c2'))).message).toContain('ADA-2 not claimed: you reached your budget');
+    await move(t.ctx, ada.principal, 'ADA-2', { to: 'doing' }, 'm1');
     expect((await fireRoutines(t.ctx, ada.principal.orgId)).fired[0]!.held).toBe('runner on box-1 is at its budget');
     expect((await fires())[0]!.held).not.toBeNull();
     const told = await t.ctx.db.query<{ title: string }>("select title from notifications where user_id = $1 and kind = 'refused'", [ada.principal.userId]);
     expect(told.map((n) => n.title)).toEqual(['runner on box-1 used up its budget']);
     // Lifting the line lifts the budget.
     expect((await write(t.ctx, ada.principal, [{ address: 'budgets', text: '# Budgets\n' }], undefined, OPTS))[0]).toMatchObject({ status: 'saved' });
-    expect((await queue(t.ctx, bot)).cards.map((c) => c.key)).toEqual(['SW-2']);
+    expect((await queue(t.ctx, bot)).cards.map((c) => c.key)).toEqual(['ADA-2']);
   });
 
   test("only the agent's person or an admin sets its budget; a routine's is set by its delegation's grantor", async () => {
@@ -190,32 +190,32 @@ describe('undo a run', () => {
     const bot: Principal = { ...ada.principal, agent: { id: agentId, label: 'runner on box-1' }, surface: 'mcp', run };
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Price the cart', owner: 'me' }, 'p2');
-    await put(t.ctx, bot, { item: 'SW-1', title: 'Cache every price', labels: { size: 'large' } }, 'b1');
-    await link(t.ctx, bot, 'SW-1', { rel: 'relates', target: 'SW-2' }, 'b2');
-    await put(t.ctx, bot, { item: 'SW-2', title: 'Price the whole cart' }, 'b3');
-    await move(t.ctx, bot, 'SW-2', { to: 'doing' }, 'b4');
-    // A person changes SW-2's title after the run did.
-    await put(t.ctx, ada.principal, { item: 'SW-2', title: 'Price the cart, taxes too' }, 'a1');
+    await put(t.ctx, bot, { item: 'ADA-1', title: 'Cache every price', labels: { size: 'large' } }, 'b1');
+    await link(t.ctx, bot, 'ADA-1', { rel: 'relates', target: 'ADA-2' }, 'b2');
+    await put(t.ctx, bot, { item: 'ADA-2', title: 'Price the whole cart' }, 'b3');
+    await move(t.ctx, bot, 'ADA-2', { to: 'doing' }, 'b4');
+    // A person changes ADA-2's title after the run did.
+    await put(t.ctx, ada.principal, { item: 'ADA-2', title: 'Price the cart, taxes too' }, 'a1');
     expect((await refusal(undoRun(t.ctx, bob.principal, run, {}, 'u0'))).status).toBe(403);
     expect((await refusal(undoRun(t.ctx, bot, run, {}, 'u0'))).message).toContain("a person's act");
     const preview = (await undoRun(t.ctx, ada.principal, run, { preview: true }, 'u1')).line;
     expect(preview).toContain('would undo 2 changes');
-    expect(preview).toContain('linked relates SW-2');
+    expect(preview).toContain('linked relates ADA-2');
     expect(preview).toContain('left 1 someone changed since');
-    expect(preview).toContain('cannot be undone: SW-2@');
-    expect((await findItem(t.ctx, ada.principal, 'SW-1')).item.title).toBe('Cache every price');
+    expect(preview).toContain('cannot be undone: ADA-2@');
+    expect((await findItem(t.ctx, ada.principal, 'ADA-1')).item.title).toBe('Cache every price');
     const done = await undoRun(t.ctx, ada.principal, run, {}, 'u2');
     expect(done.line).toContain('undid 2 changes');
-    const one = (await findItem(t.ctx, ada.principal, 'SW-1')).item;
+    const one = (await findItem(t.ctx, ada.principal, 'ADA-1')).item;
     expect(one.title).toBe('Cache the prices');
     expect(one.labels['size']).toBeUndefined();
     expect(one.links).toEqual([]);
-    expect((await findItem(t.ctx, ada.principal, 'SW-2')).item.title).toBe('Price the cart, taxes too');
-    expect((await read(t.ctx, ada.principal, ['SW-1#notes'])).text).toContain(`Undid 2 changes run ${run} made here.`);
+    expect((await findItem(t.ctx, ada.principal, 'ADA-2')).item.title).toBe('Price the cart, taxes too');
+    expect((await read(t.ctx, ada.principal, ['ADA-1#notes'])).text).toContain(`Undid 2 changes run ${run} made here.`);
     // Undone once, the same changes are never undone again; the one left is undone when named.
     expect((await undoRun(t.ctx, ada.principal, run, {}, 'u3')).line).toContain('nothing to undo');
-    const left = /SW-2@(\d+) changed title/.exec(preview)![1]!;
+    const left = /ADA-2@(\d+) changed title/.exec(preview)![1]!;
     expect((await undoRun(t.ctx, ada.principal, run, { positions: [Number(left)] }, 'u4')).line).toContain('undid 1 change');
-    expect((await findItem(t.ctx, ada.principal, 'SW-2')).item.title).toBe('Price the cart');
+    expect((await findItem(t.ctx, ada.principal, 'ADA-2')).item.title).toBe('Price the cart');
   });
 });

@@ -16,7 +16,7 @@ export function checkLabels(def: KindDef, labels: Readonly<Record<string, unknow
   const out: Record<string, LabelValue | null> = {};
   for (const [name, value] of Object.entries(labels)) {
     const l = def.labels.find((x) => x.name === name);
-    if (!l) throw badRequest(`${def.prefix} has no label ${name}; its labels: ${def.labels.map((x) => `${x.name} (${x.type})`).join(', ') || 'none'}`);
+    if (!l) throw badRequest(`${def.name} has no label ${name}; its labels: ${def.labels.map((x) => `${x.name} (${x.type})`).join(', ') || 'none'}`);
     if (value === null) {
       out[name] = null;
       continue;

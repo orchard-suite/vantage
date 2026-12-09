@@ -50,10 +50,10 @@ describe('risks', () => {
     const a = ada.principal;
     expect((await refusal(put(t.ctx, a, { kind: 'RSK', title: 'The card processor fails', labels: { likelihood: 6, impact: 2 } }, 'r0'))).message).toContain('label likelihood is a number from 1 to 5');
     await put(t.ctx, a, { kind: 'RSK', title: 'The card processor fails', labels: { likelihood: 3, impact: 4, trigger: '2026-12-01' }, body: 'Keep a second processor warm.' }, 'r1');
-    const [c] = await get(t.ctx, a, ['RSK-1']);
+    const [c] = await get(t.ctx, a, ['ADA-1']);
     expect(c && 'card' in c && c.card.exposure).toBe('12 (likelihood 3 × impact 4)');
     const rows = await outline(t.ctx, a, parseAddress('RSK'));
-    expect(rows).toContain('RSK-1  open  The card processor fails');
+    expect(rows).toContain('ADA-1  open  The card processor fails');
     expect(rows).toContain('exposure 12');
   });
 
@@ -63,12 +63,12 @@ describe('risks', () => {
     await put(t.ctx, a, { kind: 'RSK', title: 'The card processor fails', labels: { likelihood: 2, impact: 5 } }, 'r1');
     await put(t.ctx, a, { kind: 'PLAN', title: 'Faster checkout' }, 'p1');
     await put(t.ctx, a, { kind: 'PLANM', title: 'Checkout ready', labels: { date: '2026-12-15' } }, 'm1');
-    expect((await link(t.ctx, a, 'RSK-1', { rel: 'threatens', target: 'PLAN-1' }, 'l1')).line).toBe('RSK-1 threatens PLAN-1');
-    expect((await link(t.ctx, a, 'RSK-1', { rel: 'threatens', target: 'PLANM-1' }, 'l2')).line).toBe('RSK-1 threatens PLANM-1');
-    expect((await refusal(link(t.ctx, a, 'PLAN-1', { rel: 'threatens', target: 'PLANM-1' }, 'l3'))).message).toContain('PLAN-1 is not a risk');
-    expect((await refusal(move(t.ctx, a, 'RSK-1', { to: 'realized' }, 'z1'))).message).toContain('needs a became link first');
-    await link(t.ctx, a, 'RSK-1', { rel: 'became', target: 'incident:INC-42' }, 'l4');
-    expect((await move(t.ctx, a, 'RSK-1', { to: 'realized' }, 'z2')).line).toContain('RSK-1 moved open → realized');
+    expect((await link(t.ctx, a, 'ADA-1', { rel: 'threatens', target: 'ADA-2' }, 'l1')).line).toBe('ADA-1 threatens ADA-2');
+    expect((await link(t.ctx, a, 'ADA-1', { rel: 'threatens', target: 'ADA-3' }, 'l2')).line).toBe('ADA-1 threatens ADA-3');
+    expect((await refusal(link(t.ctx, a, 'ADA-2', { rel: 'threatens', target: 'ADA-3' }, 'l3'))).message).toContain('ADA-2 is not a risk');
+    expect((await refusal(move(t.ctx, a, 'ADA-1', { to: 'realized' }, 'z1'))).message).toContain('needs a became link first');
+    await link(t.ctx, a, 'ADA-1', { rel: 'became', target: 'incident:INC-42' }, 'l4');
+    expect((await move(t.ctx, a, 'ADA-1', { to: 'realized' }, 'z2')).line).toContain('ADA-1 moved open → realized');
   });
 
   test("the program read lists a scope's open risks, the most exposed first, and its requests nobody triaged", async () => {
@@ -79,29 +79,29 @@ describe('risks', () => {
     await put(t.ctx, a, { kind: 'RSK', title: 'Unsized' }, 'r3');
     await put(t.ctx, a, { kind: 'RSK', title: 'Elsewhere', labels: { likelihood: 5, impact: 5 }, scope: 'ledger' }, 'r4');
     await put(t.ctx, a, { kind: 'RSK', title: 'Gone', labels: { likelihood: 5, impact: 4 } }, 'r5');
-    await move(t.ctx, a, 'RSK-4', { to: 'closed', note: 'The vendor left.' }, 'm1');
+    await move(t.ctx, a, 'ADA-4', { to: 'closed', note: 'The vendor left.' }, 'm1');
     const risks = await openRisks(t.ctx, a, 'payments');
-    expect(risks.rows.map((r) => [r.key, r.exposure ?? null])).toEqual([['VRSK-1', 20], ['RSK-1', 2], ['RSK-2', null]]);
+    expect(risks.rows.map((r) => [r.key, r.exposure ?? null])).toEqual([['VRSK-1', 20], ['ADA-1', 2], ['ADA-2', null]]);
     for (const [i, title] of ['Export the ledger', 'A refund button', 'Old ask'].entries()) await put(t.ctx, carol.principal, { kind: 'REQ', title }, `q${i}`);
-    await put(t.ctx, a, { item: 'REQ-3', owner: 'me', scope: 'payments', labels: { size: 'small' } }, 'q3');
-    await move(t.ctx, a, 'REQ-3', { to: 'accepted', note: 'It fits.' }, 'q4');
-    await ask(t.ctx, a, 'REQ-2', 'Which orders?', 'q5');
-    expect((await untriagedRequests(t.ctx, a, 'payments')).rows.map((r) => [r.key, r.state])).toEqual([['REQ-1', 'new'], ['REQ-2', 'new']]);
+    await put(t.ctx, a, { item: 'ADA-7', owner: 'me', scope: 'payments', labels: { size: 'small' } }, 'q3');
+    await move(t.ctx, a, 'ADA-7', { to: 'accepted', note: 'It fits.' }, 'q4');
+    await ask(t.ctx, a, 'ADA-6', 'Which orders?', 'q5');
+    expect((await untriagedRequests(t.ctx, a, 'payments')).rows.map((r) => [r.key, r.state])).toEqual([['ADA-5', 'new'], ['ADA-6', 'new']]);
   });
 });
 
 describe('requests', () => {
   test('anyone in the organization files one with a title and a body, from the front door too; triage sets the rest', async () => {
     const { t, carol, ws } = await seeded();
-    expect((await put(t.ctx, carol.principal, { kind: 'REQ', title: 'Export the ledger', body: 'Finance needs it monthly.' }, 'q1')).line).toContain('created REQ-1');
+    expect((await put(t.ctx, carol.principal, { kind: 'REQ', title: 'Export the ledger', body: 'Finance needs it monthly.' }, 'q1')).line).toContain('created ADA-1');
     expect((await refusal(put(t.ctx, carol.principal, { kind: 'REQ', title: 'Big', labels: { size: 'large' } }, 'q2'))).message).toContain('its labels are set in triage');
     expect((await refusal(put(t.ctx, carol.principal, { kind: 'SW', title: 'Not a request' }, 'q3'))).message).toContain('needs the author role');
-    expect((await findItem(t.ctx, carol.principal, 'REQ-1')).item.askerId).toBe(carol.principal.userId);
+    expect((await findItem(t.ctx, carol.principal, 'ADA-1')).item.askerId).toBe(carol.principal.userId);
     const page = (await pageModel(t, '/request/REQ', carol.headers, 'request')).view;
     expect([page.asks.name, page.workspace]).toEqual(['Shop requests', ws.slug]);
     expect((await t.app.request('/request/SW', { headers: carol.headers })).status).toBe(404);
     // The front door by the space's name opens its one request kind (VAN-3103).
-    expect((await pageModel(t, `/request/${ws.slug}`, carol.headers, 'request')).view.asks).toEqual({ prefix: 'REQ', name: 'Shop requests' });
+    expect((await pageModel(t, `/request/${ws.slug}`, carol.headers, 'request')).view.asks).toMatchObject({ name: 'Shop requests' });
     expect((await t.app.request('/request/vendors', { headers: carol.headers })).status).toBe(404);
   });
 
@@ -110,7 +110,7 @@ describe('requests', () => {
     const post = (yaml: string) => t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) });
     const second = await post('title: Shop asks\nkind: { prefix: ASK, name: Shop asks, base: request }\nviews: []\n');
     expect(second.status).toBe(400);
-    expect(JSON.stringify(second.body)).toContain('this space already has a request kind, REQ (Shop requests)');
+    expect(JSON.stringify(second.body)).toContain('this space already has a request kind, ada/shop-requests (Shop requests)');
     // Through a base chain too: a kind built on RSK is a risk kind.
     expect((await post(VENDOR_RISKS.replace('VRSK', 'VRS2'))).status).toBe(400);
     // Work kinds stay as many as a space needs.
@@ -121,23 +121,23 @@ describe('requests', () => {
     const { t, ada, carol, bot, agentId } = await seeded();
     for (const [i, title] of ['Export the ledger', 'Ledger export, monthly', 'A refund button'].entries()) await put(t.ctx, carol.principal, { kind: 'REQ', title }, `q${i}`);
     await grantStanding(t.ctx, ada.principal, { agent: agentId, scope: 'payments', policy: ['file'], ends: nextYear });
-    expect((await refusal(put(t.ctx, bot, { item: 'REQ-1', labels: { size: 'small' } }, 'x1'))).message).toContain('does not let you triage a request or an item in an inbox alone');
+    expect((await refusal(put(t.ctx, bot, { item: 'ADA-1', labels: { size: 'small' } }, 'x1'))).message).toContain('does not let you triage a request or an item in an inbox alone');
     await revokeStanding(t.ctx, ada.principal, 1);
     await grantStanding(t.ctx, ada.principal, { agent: agentId, scope: 'payments', policy: ['triage', 'ask'], ends: nextYear });
-    expect((await refusal(move(t.ctx, bot, 'REQ-1', { to: 'triaged' }, 't0'))).message).toContain('the lifecycle draws no move from new to triaged');
-    expect((await put(t.ctx, bot, { item: 'REQ-1', owner: 'me', scope: 'checkout', labels: { size: 'medium' } }, 't1')).line).toBe('saved REQ-1 (labels, scope)');
-    await link(t.ctx, bot, 'REQ-2', { rel: 'duplicates', target: 'REQ-1' }, 't3');
-    expect((await move(t.ctx, bot, 'REQ-2', { to: 'duplicate' }, 't4')).line).toContain('new → duplicate');
+    expect((await refusal(move(t.ctx, bot, 'ADA-1', { to: 'triaged' }, 't0'))).message).toContain('the lifecycle draws no move from new to triaged');
+    expect((await put(t.ctx, bot, { item: 'ADA-1', owner: 'me', scope: 'checkout', labels: { size: 'medium' } }, 't1')).line).toBe('saved ADA-1 (labels, scope)');
+    await link(t.ctx, bot, 'ADA-2', { rel: 'duplicates', target: 'ADA-1' }, 't3');
+    expect((await move(t.ctx, bot, 'ADA-2', { to: 'duplicate' }, 't4')).line).toContain('new → duplicate');
     // Unclear, it asks the asker, who hears the question.
-    await ask(t.ctx, bot, 'REQ-3', 'Refund to the card or to store credit?', 't5');
+    await ask(t.ctx, bot, 'ADA-3', 'Refund to the card or to store credit?', 't5');
     const told = await t.ctx.db.query<{ kind: string }>("select kind from notifications where user_id = $1 and kind = 'question'", [carol.principal.userId]);
     expect(told.length).toBe(1);
     // Accepting it into a roadmap is filing, which this policy does not list; the work it became links came-from it.
-    expect((await refusal(move(t.ctx, bot, 'REQ-1', { to: 'accepted', note: 'Planned.' }, 't6'))).message).toContain('does not let you file an item alone');
+    expect((await refusal(move(t.ctx, bot, 'ADA-1', { to: 'accepted', note: 'Planned.' }, 't6'))).message).toContain('does not let you file an item alone');
     await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Monthly ledger export' }, 'p1');
-    await link(t.ctx, ada.principal, 'PLAN-1', { rel: 'came-from', target: 'REQ-1' }, 'p2');
-    expect((await move(t.ctx, ada.principal, 'REQ-1', { to: 'accepted', note: 'PLAN-1.' }, 'p3')).line).toContain('new → accepted');
-    const under = await t.ctx.db.query<{ n: number }>("select count(*)::int as n from item_events e join items i on i.id = e.item_id where i.key like 'REQ-%' and e.under_delegation is not null");
+    await link(t.ctx, ada.principal, 'ADA-4', { rel: 'came-from', target: 'ADA-1' }, 'p2');
+    expect((await move(t.ctx, ada.principal, 'ADA-1', { to: 'accepted', note: 'ADA-4.' }, 'p3')).line).toContain('new → accepted');
+    const under = await t.ctx.db.query<{ n: number }>("select count(*)::int as n from item_events e join items i on i.id = e.item_id where i.key like 'ADA-%' and e.under_delegation is not null");
     expect(under[0]!.n).toBeGreaterThanOrEqual(5);
   });
 });

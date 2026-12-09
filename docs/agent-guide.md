@@ -1356,7 +1356,7 @@ never reads the roadmap: read the kind as rows. An export draws a roadmap
 view as an SVG or a PNG of the items its reader may see; a PDF, draw.io,
 or Visio file leaves it out, and so does a scheduled publication, which
 has no reader. The CLI draws one from a file of items as the hub answers
-them (`GET /api/v1/kinds/<PREFIX>/roadmap`, which takes the list's
+them (`GET /api/v1/kinds/<space>:<kind>/roadmap`, which takes the list's
 filters): `vantage render plan.yaml --view plan --items items.json --look
 path`.
 
@@ -2439,7 +2439,8 @@ deputies:
 
 ## Kinds and items
 
-A hub tracks work as items. An item has a key people say (`SW-12`), a
+A hub tracks work as items. An item has a key people say (`SW-12`): its
+space's code and a number (guide#keys-a-spaces-code). It has a
 kind, a state, who asked for it, one owner who answers for it, who holds
 it, the scope it serves, a few labels, notes, files, links, and a
 history. The system that keeps the work's content keeps the
@@ -2451,15 +2452,14 @@ A kind is a document with a `kind` block. Saving it makes the kind:
 ```yaml
 title: Shop work
 kind:
-  prefix: SW                  # keys are SW-1, SW-2; shares one namespace with registries
-  name: Shop work
-  base: agentic-work          # a shipped kind, or another kind's prefix: its labels, roles, parts, and lifecycle
+  name: Shop work             # its address is shop/shop-work, from its space and document; keys carry the space's code
+  base: agentic-work          # a shipped kind, or another kind's address: its labels, roles, parts, and lifecycle
   labels:
     - { name: area, type: choice, choices: [api, web] }
     - { name: points, type: number }
   roles:
     reviewer: [lead@example.com, team:platform]
-  parts: [SW]                 # kinds whose items may be part of one of these
+  parts: [shop/shop-work]     # kinds whose items may be part of one of these, by address
 views: []
 ```
 
@@ -2470,21 +2470,22 @@ views: []
   a label it names again takes the base label's place.
 - `base` is a kind the hub ships (`agentic-work`, `work-item`,
   `roadmap-item`, `milestone`, `goal`, `proposal`, `risk`, `request`, or
-  `insight`), or another kind's prefix in any workspace you can read.
+  `insight`), or another kind's address (`shop/shop-work`) in any
+  workspace you can read.
   Build a program's work kind on `agentic-work`, the workflow for
   agentic engineering (VAN-3071): it builds on `work-item`, so it keeps
   `due` and `size`, and adds `horizon`. `work-item` stays for the kinds
   already on it.
   An estate keeps one kind for many teams this way, and each team adds
-  what it needs: `base: SW` takes SW's labels, roles, parts, and
+  what it needs: `base: shop/shop-work` takes its labels, roles, parts, and
   lifecycle, unless the file draws its own lifecycle. A chain of bases
   ends at a shipped kind; a loop, or a chain that ends at a kind built on
   nothing, is refused.
 - A change to a base reaches every kind built on it when it is saved. A
   change that drops a state an item of one of those kinds is in, or a
   label one of their moves needs, is refused, naming the kinds and the
-  items it would strand. A base keeps its prefix and its kind block while
-  a kind builds on it.
+  items it would strand. A base keeps its kind block while a kind builds
+  on it.
 - Every kind has two days the hub reads (VAN-3140), whether or not its
   file names them: `start`, the day work on it may begin, and `due`, the
   day it should be done. Set both in one write, as `YYYY-MM-DD` labels:
@@ -2521,8 +2522,13 @@ views: []
   kinds they hear in their Notifications settings. A notice a job's run
   causes reaches the inbox only, unless its person picked email for
   `job` (VAN-6006, `guide#jobs`).
-- A kind with items keeps its prefix and every state an item is in. It
-  lives in its document's workspace, and moves with it (`vantage_move`).
+- A kind with items keeps every state an item is in. It lives in its
+  document's workspace, and moves with it (`vantage_move`); its items
+  then take the new space's code and numbers, and their old keys still
+  find them.
+- An older file's `prefix:` is left out of a new one. The code it names
+  stays a name for the kind, and a team space with no code yet takes it
+  as its own.
 - Deleting a kind's document (`vantage_delete`) drops the kind with it.
   While the kind has items, or another kind builds on it, the delete is
   refused: items and their history are never deleted (VAN-3006).
@@ -2552,6 +2558,46 @@ views: []
   own. A kind whose items already hold a label it lacks clears them the
   same way, with its next save.
 
+### Keys: a space's code
+
+A space holds one key code and one counter for all its work (VAN-3144),
+as a Jira project or a Linear team does. Every item filed there takes the
+code and the next number, whatever its kind: a bug, a task, and a roadmap
+item in the space `shop` are `SHOP-1`, `SHOP-2`, `SHOP-3`. A kind has no
+prefix of its own. It is a field of the item, and the item's key never
+says it.
+
+- A kind is named by its address, its space's slug and its document's
+  (`shop/bugs`). Its list, as an agent reads and writes it, is
+  `shop/work/bugs`; `~/work/bugs` is your own space's. A code that was
+  once a kind's prefix (`SW`) still names that kind.
+- A new space grows its code from its name: the first letters of one
+  word (`Depot` is `DEPO`), or the initials of several (`Systems
+  Engineering` is `SE`), longer when that one is taken. A person's own
+  space grows it from their sign-in name, and keeps it. A space that
+  mirrors a tracker takes the tracker's project key, so a ticket keeps
+  its key.
+- The space's owner or an org admin renames the code, in the space's
+  Settings (Key code) or with `PUT /api/v1/workspaces/<space>/code`
+  `{"code": "STORE"}`. Every key in the space follows at once (`SHOP-2`
+  becomes `STORE-2`), and the next item takes the new code. The code is
+  2 to 12 letters and digits, starting with a letter. The hub refuses a
+  code other work in the organization holds, a registry's prefix, and a
+  code another space gave up; a space may take back one it gave up
+  itself. A person's space and a live mirror keep theirs.
+- Every key an item ever held still finds it: in a read, the API, the
+  item's page (which sends the browser to the key it has now), a query's
+  `key:`, a link in text, a commit, and a search for the key it has now,
+  which also finds text that names an older one. Nothing that named it
+  breaks, so never rewrite old keys in text.
+- An item becomes another kind of its space with the `kind` action, and
+  keeps its key: `{"item": "SHOP-12", "kind": "shop/work/plans"}`. It
+  stands in the state of the same name, or else the first of the same
+  class, and one `rekinded` event says so. Send the kind alone in its
+  change. The hub refuses a kind of another space, a mirrored tracker's
+  kind, an app's kind, and a kind its parent takes no part of or that
+  takes no part of its children's kinds.
+
 ### Lifecycle: how a kind of item moves
 
 A lifecycle is a view of kind `lifecycle` in the kind's file, named by
@@ -2560,7 +2606,7 @@ every move the picture does not draw, so the picture of the process is
 the process.
 
 ```yaml
-kind: { prefix: REQ, name: Requests, roles: { approver: [lead@example.com] }, lifecycle: flow }
+kind: { name: Requests, roles: { approver: [lead@example.com] }, lifecycle: flow }
 views:
   - id: flow
     kind: lifecycle
@@ -2681,7 +2727,6 @@ on:
 ```yaml
 title: Shop work
 kind:
-  prefix: SW
   name: Shop work
   base: agentic-work
   stale_days: 7                # optional: the base says 14
@@ -2964,7 +3009,7 @@ the item that replaced it.
   Parts section with a bar of done of total, and a Links section. Its plan,
   `/w/<workspace>/work/SW-12/plan`, is the roadmap's timeline over
   `under: SW-12`; `look=path` opens its path.
-- A new item is a `vantage_write` to the kind's prefix:
+- A new item is a `vantage_write` to the kind's list (`shop/work/shop-work`):
 
   ```markdown
   ---
@@ -3178,7 +3223,7 @@ them makes alternatives, and parentheses group them:
 
 | Field | Value |
 |---|---|
-| `kind`, `key` | prefixes; keys |
+| `kind`, `key` | kinds by address (`shop/work/bugs`); keys, any an item ever held |
 | `base` | a shipped kind (`goal`, `risk`, `milestone`, `work-item`, ...): every kind built on it, at any depth of its chain of bases |
 | `state` | a state's id, a class (`not-started`, `in-progress`, `done`, `parked`), or `open` (not done and not parked) |
 | `class` | a class |
@@ -3611,8 +3656,9 @@ note you may change has Edit or retract under it.
   On a laptop whose estate names a cost meter, a finish with no `cost`
   carries what the meter says the run cost; send `cost` only when your
   runtime reported one. The skill `vantage-work` walks through it.
-- `vantage_checkout` of a kind's prefix writes its items as files under
-  `work/<KIND>/`; a new file there is a new item on sync.
+- `vantage_checkout` of a kind's list writes its items as files under
+  `work/<space>/<kind>/`; a new file there is a new item of that kind on
+  sync.
 - A module calls the same work over HTTP, as forms of the nine verbs
   under `/api/v1`: `GET /items?list=queue` is the queue; `POST
   /items/SW-12/hold` with `{"claim": true}` or `{"claim": 30}` claims and
@@ -4101,8 +4147,7 @@ never an approval.
 A change a background run may not make alone is a proposal, and so is a
 change a person puts before others to accept (their manager, a team),
 which you may draft for them: an item of a kind built on the shipped
-`proposal` (`kind: { prefix: PROP, name: Proposals, base:
-proposal }`). Filing and changing one is always open to you, under any
+`proposal` (`kind: { name: Proposals, base: proposal }`). Filing and changing one is always open to you, under any
 policy.
 
 - Its body holds the changes in a `proposal` block, with a reason and
@@ -4620,7 +4665,7 @@ outline the space, and add your labels to the kind it has. The hub
 refuses a second and names the first.
 
 ```yaml
-kind: { prefix: PAYR, name: Payments risks, base: risk }
+kind: { name: Payments risks, base: risk }
 ```
 
 - A risk's labels are `likelihood` and `impact`, each 1 to 5, and
@@ -4634,8 +4679,7 @@ kind: { prefix: PAYR, name: Payments risks, base: risk }
   `incident:<id>` it turned into.
 - A request is a program's front door. The space's members and the
   filers it names file one, with a title and a body: at `/request/<space>` on the hub (the
-  Work tab links it; `/request/<PREFIX>` works too, but a link that
-  names the space survives the kind being replaced), with a `vantage_write` to the prefix, or a module's
+  Work tab links it), with a `vantage_write` to the kind's list, or a module's
   put. Only someone who writes the workspace sets its labels, owner, or
   scope when filing.
 - A filer (VAN-2027) is a role a space gives like any member's, with
@@ -4686,7 +4730,7 @@ and it has no building state, so nobody builds the product on one. A
 space keeps one kind for it, built on the shipped `unknown`:
 
 ```yaml
-kind: { prefix: SHOPU, name: Shop unknowns, base: unknown }
+kind: { name: Shop unknowns, base: unknown }
 ```
 
 - Its label `by` says how it gets answered: `talk` (a person asks
@@ -4705,7 +4749,7 @@ kind: { prefix: SHOPU, name: Shop unknowns, base: unknown }
 - A person names one from an item's page (Add an unknown it waits on):
   it files the unknown and links the item to it in one go, and answers
   one there, on the item's frontier. You write one to the kind's
-  prefix, with a title that is the question and `by`.
+  list, with a title that is the question and `by`.
 - Chart an outcome too big to plan in one session before anyone builds
   it: name where it ends, file each unknown you can state now and link
   the outcome to it (`waits-on`), link the unknowns that wait on one
@@ -4725,7 +4769,7 @@ is not work. A space keeps one kind for it, built on the shipped
 `follow-up`, made the first time one is filed there:
 
 ```yaml
-kind: { prefix: ADAF, name: Follow-ups, base: follow-up }
+kind: { name: Follow-ups, base: follow-up }
 ```
 
 - Its labels: `way` (`owe`: the person owes it; `waiting`: someone owes
@@ -4738,7 +4782,7 @@ kind: { prefix: ADAF, name: Follow-ups, base: follow-up }
   soon` find the late and the near ones, and a late one shows on its
   own. Never keep a table of follow-ups on a page.
 - When a person promises something, or is promised something, file it
-  with a `vantage_write` to the kind's prefix, and link the journal
+  with a `vantage_write` to the kind's list, and link the journal
   day's line to its key. A follow-up can be restricted on its own.
 - A forecast neither measures nor forecasts a follow-up.
 
@@ -4750,13 +4794,13 @@ and `done`, any move by the kind's authors or the task's owner, with a
 `due` date the hub reads like any due date.
 
 - Every personal and team space has a task list from its first day, a
-  kind named Tasks the hub writes for it (VAN-3133): `ADAT` for a person
-  whose space is `ada`, `SET` for a team space named Systems Engineering.
+  kind named Tasks the hub keeps for it (VAN-3133), at `<space>/work/tasks`
+  (`ada/work/tasks`, `~/work/tasks` for your own). Its tasks take the
+  space's code like the rest of its work.
   Spaces made before get one too; a restricted area keeps none of its
   own. When your person asks you to note a thing they or their team must
-  do, file it in that space's list with a `vantage_write` to its prefix,
-  with `due` when they gave a date. Outline the space to find the
-  prefix. Code a person or an agent builds goes in the space's work
+  do, file it in that space's list with a `vantage_write` to
+  `<space>/work/tasks`, with `due` when they gave a date. Code a person or an agent builds goes in the space's work
   list instead (guide#the-base-for-agentic-work). A project started in a
   new space brings its own kinds and gets no second list.
 - A space may keep several task lists, one for each project; a task
@@ -4781,7 +4825,7 @@ A team keeps its goals for a year in a kind built on the shipped `goal`
 (VAN-3085), and so does a person, in their personal workspace:
 
 ```yaml
-kind: { prefix: GOAL, name: Platform goals, base: goal }
+kind: { name: Platform goals, base: goal }
 views: []
 ```
 
@@ -4905,7 +4949,7 @@ and files stay with the child's own readers.
 - `vantage_outline GOAL#2027` lists one kind's goals for a year: those
   whose `year` is 2027 or whose period reaches into it.
   `vantage_outline <workspace>#goals:2027` reads every goal of the
-  workspace for that year, whatever its prefix, nested under their
+  workspace for that year, whatever its kind, nested under their
   first parents, each with its state, weight, owner, the goals it is
   part of with their shares, and its progress (`<workspace>#goals` is this year).
   It names the other years to read: each year the workspace holds goals
@@ -4930,7 +4974,6 @@ and files stay with the child's own readers.
 
   ```yaml
   kind:
-    prefix: DEPT
     name: Department goals
     base: goal
     goals:
@@ -4950,7 +4993,7 @@ and files stay with the child's own readers.
   the rollups, and the counts show it once. A copy that children still
   link `part-of` is refused until they link the new goal.
 - `base: goal` in a query finds every goal you may read, whatever its
-  kind's prefix: `vantage_outline {"address": "?base: goal owner: me
+  kind: `vantage_outline {"address": "?base: goal owner: me
   label: year=2026"}` for a person's, `?base: goal workspace: <slug>
   label: year=2026` for a workspace's (guide#queries). Every view draws a
   goal as one bar in two shades, attributed then attested: its page, the
@@ -4987,7 +5030,7 @@ alone, as the person it acts for. Each `vantage_item` call goes through
 | Link work to it | `{"item": "PLAN-12", "link": {"rel": "toward", "target": "GOAL-3"}}` |
 | Write the review | `vantage_read {"addresses": ["GOAL-3#measure", "GOAL-3#notes", "GOAL-3#toward", "GOAL-3#files"]}`, then save the review as a note on the goal |
 | Close the year | `{"item": "GOAL-3", "move": "achieved", "note": "..."}`, or `missed` or `dropped`, each with its note; a draft only drops |
-| Start next year | `vantage_write` to the kind's prefix, a draft under its parent: |
+| Start next year | `vantage_write` to the kind's list, a draft under its parent: |
 
 ```markdown
 ---
@@ -5371,7 +5414,7 @@ It acts as its template's own agent, in its install's workspace alone.
 2. List the work: `?state: triaging`, oldest first. Only requests wait
    there, and your token reaches only your install's workspace, so it
    lists exactly what waits on you; the trigger's `first` is the oldest.
-   A key's prefix names its kind (`REQ-12` is in `REQ`). Work a page at
+   Each row names its kind. Work a page at
    a time and stop at your budget; what you leave waits for the next
    run.
 3. Read each request (`REQ-12`), then what it touches: the code it
@@ -5445,7 +5488,7 @@ that is approved but has no horizon and no milestone is in its kind's
 backlog (`SW#backlog`), worked out by the hub, never a horizon:
 
 ```yaml
-kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item, parts: [SW] }
+kind: { name: Platform roadmap, base: roadmap-item, parts: [shop/shop-work] }
 views: []
 ```
 
@@ -5465,7 +5508,7 @@ nearest steering scope above it, so a program's space under a steering
 department shows the department's lineup too. A query that names its own
 `scope:` keeps it. With no steering at or above the space, the look says
 no lineup is set and who may set one. A
-kind's definition is setup: its prefix, lifecycle, labels, and delivery
+kind's definition is setup: its lifecycle, labels, and delivery
 path are listed under the workspace's Settings and edited in its flow,
 never shown as a roadmap among the documents. Every other roadmap is a
 perspective: a saved query at `/queries/<slug>`, shown as a board or a
@@ -5503,8 +5546,9 @@ document.
   SW-12`, `Closes`, `Resolves`, `Implements`, any form and case), Jira's
   `SW-12 #done`, or Linear's `Part of SW-12`, in its subject, its body,
   the branch it came from, or its pull or merge request's title or body.
-  Only a key whose prefix is a kind the hub knows counts, so `SHA-256` is
-  never an item; a known prefix with no item is a warning on the run. The
+  Only a key whose code the hub knows counts, so `SHA-256` is never an
+  item; a known code with no item is a warning on the run. Any key an
+  item ever held names it. The
   hub links each commit to its item as proof, once, with the repository,
   the hash, and when it landed. A mention is progress: it puts the item
   under way only while someone holds it. A commit your session made
@@ -5553,7 +5597,7 @@ document.
   an approver, shipped on a `release/*` branch or production). A kind
   with no evidence anywhere ships on a release, as above. Pipelines
   never call the hub. People draw and change a kind's path at
-  `/w/<workspace>/flow/<PREFIX>`, which saves the kind's own document
+  `/w/<workspace>/flow/<space>:<kind>`, which saves the kind's own document
   (VAN-3062); write the same YAML yourself.
 - A move the hub makes from proof is placed when the proof landed, never
   when the hub noticed: a release found on a later run still ships the
@@ -5655,7 +5699,7 @@ document.
   shipped milestone:
 
   ```yaml
-  kind: { prefix: PLANM, name: Platform milestones, base: milestone }
+  kind: { name: Platform milestones, base: milestone }
   views: []
   ```
 
@@ -5925,7 +5969,7 @@ ends in an act or a reason. It is an item of a kind built on the shipped
 like any other:
 
 ```yaml
-kind: { prefix: PAYI, name: Payments insights, base: insight }
+kind: { name: Payments insights, base: insight }
 views: []
 ```
 
@@ -6014,7 +6058,7 @@ views: []
   A detector steps a fact that drifts (an open count in fives, a rise as
   1.5x, 2x, 3x), so a small change does not bring it back.
 - **An agent files one** like any item, `vantage_write` to the kind's
-  prefix with a title, `severity`, `subject`, and the evidence by address
+  list with a title, `severity`, `subject`, and the evidence by address
   in the body; under a standing delegation that is the `file` act.
 - **The program read** lists a scope's open insights, the most severe
   first, then the oldest, at `program/<scope>#insights`; read them as rows
@@ -6466,7 +6510,7 @@ to that link.
   then `vantage_connector_run`. A change to its kind, client, settings, or
   name is refused while the mirror is live; cut it over first.
 - **What comes across.** Every issue, as an item of the kind, numbered as
-  in Jira when the kind's prefix is the project key: its title, body,
+  in Jira, since the mirror's space takes the project key as its code: its title, body,
   state, owner, asker (its reporter), labels, parent and links, comments
   as notes by their authors, Jira's history of who changed what and when,
   and its attachments as files the hub keeps. While the mirror is live each item's

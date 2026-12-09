@@ -29,6 +29,8 @@ export interface ImportCounts {
 export interface ImportAnswer {
   readonly dryRun: boolean;
   readonly phase: 'items' | 'links';
+  /** The kind the import writes, by its address, as `unmapped` and `kindStates` name it. A hub that still keys them by a kind's code sends none. */
+  readonly kind?: string;
   readonly counts: ImportCounts;
   /** What could not be placed, by what it is and its value, with how many tickets. */
   readonly unmapped: Readonly<Record<string, Readonly<Record<string, number>>>>;
@@ -82,6 +84,7 @@ export function sumAnswers(answers: readonly ImportAnswer[]): ImportAnswer {
   return {
     dryRun: first?.dryRun ?? true,
     phase: first?.phase ?? 'items',
+    ...(first?.kind ? { kind: first.kind } : {}),
     counts,
     unmapped: sumNested(answers.map((a) => a.unmapped)),
     items: answers.flatMap((a) => a.items),
@@ -133,11 +136,11 @@ export function starterMapping(names: FieldNames, kind: string, u: Counted, stat
   const q = (v: string): string => JSON.stringify(v);
   const lines = ['# What each field of the tickets becomes in the hub. Fill in every "" and check every ~, then dry-run again.', `connector: ${connector ?? '~  # the connector ticket links back name: save one in the kind\'s workspace first'}`];
   if (names.type) {
-    const types = Object.keys(u[`${names.type} (went to ${kind.toUpperCase()})`] ?? {});
-    lines.push(`type: ${q(names.type)}`, types.length ? `kinds:  # each value to a kind prefix; one left out goes to ${kind.toUpperCase()}` : 'kinds: {}', ...types.map((t) => `  ${q(t)}: ${kind.toUpperCase()}`));
+    const types = Object.keys(u[`${names.type} (went to ${kind})`] ?? {});
+    lines.push(`type: ${q(names.type)}`, types.length ? `kinds:  # each value to a kind, by its address; one left out goes to ${kind}` : 'kinds: {}', ...types.map((t) => `  ${q(t)}: ${kind}`));
   }
   lines.push(`state: ${q(names.state)}`, 'states:');
-  const kinds = [...new Set([kind.toUpperCase(), ...Object.keys(u).filter((k) => k.startsWith('state ')).map((k) => k.slice(6))])];
+  const kinds = [...new Set([kind, ...Object.keys(u).filter((k) => k.startsWith('state ')).map((k) => k.slice(6))])];
   for (const k of kinds) {
     lines.push(`  ${k}:  # ${(states[k] ?? []).join(', ') || 'no such kind'}; ~ leaves a state's tickets out`);
     for (const [v, n] of Object.entries(u[`state ${k}`] ?? {}).filter(([v]) => v !== '(no value)')) lines.push(`    ${q(v)}: ${resolved[k]?.[v] === n ? '~  # resolved in the tracker: closed work stays there' : '""'}`);

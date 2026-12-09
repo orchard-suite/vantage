@@ -40,7 +40,7 @@ export interface WorkTabModel {
   readonly display?: Display & { readonly source: Source };
   /** A board's shared views, and which is open (VAN-3101). */
   readonly boardViews?: BoardViews;
-  /** Where the display is kept, `<space>/<prefix>`. */
+  /** Where the display is kept, `<space>/<address>`. */
   readonly place: string;
   /** Everyone's default, in words, for the Display popover. */
   readonly sharedWords: string;
@@ -110,7 +110,7 @@ const FACT_TONE: Record<Fact, WorkFact['tone']> = { blocked: 'bad', waiting: 'wa
 
 /** The facts the hub works out, each a chip that narrows the list to it, and the same in words for a phone. */
 function facts(ws: AccessibleWorkspace, m: WorkTabModel, view: ViewId | undefined): { chips: WorkFact[]; words: string } {
-  const k = m.current?.prefix;
+  const k = m.current?.address;
   const keep = { query: m.filters.query, state: m.state };
   const chips: WorkFact[] = [];
   const words: string[] = [];
@@ -136,12 +136,12 @@ function facts(ws: AccessibleWorkspace, m: WorkTabModel, view: ViewId | undefine
 function menus(ws: AccessibleWorkspace, m: WorkTabModel, view: ViewId | undefined): { states?: FilterMenu; due?: FilterMenu; owner?: FilterMenu; holder?: FilterMenu; clear?: string } {
   const k = m.current;
   const keep = { query: m.filters.query, fact: m.fact };
-  const states: FilterMenu | undefined = k && [{ label: 'Any state', href: viewHref(ws, k.prefix, view, { ...keep, due: m.due }), checked: !m.state }, ...k.definition.states.map((s) => ({ label: `${s.text} ${m.counts[s.id] ?? 0}`, href: viewHref(ws, k.prefix, view, { ...keep, due: m.due, state: s.id }), checked: m.state === s.id }))];
-  const due: FilterMenu | undefined = m.dueCounts && [{ label: 'Any due date', href: viewHref(ws, k?.prefix, view, { ...keep, state: m.state }), checked: !m.due }, { label: `Overdue ${m.dueCounts.overdue}`, href: viewHref(ws, k?.prefix, view, { ...keep, state: m.state, due: 'overdue' }), checked: m.due === 'overdue' }, { label: `Due soon ${m.dueCounts.soon}`, href: viewHref(ws, k?.prefix, view, { ...keep, state: m.state, due: 'soon' }), checked: m.due === 'soon' }];
+  const states: FilterMenu | undefined = k && [{ label: 'Any state', href: viewHref(ws, k.address, view, { ...keep, due: m.due }), checked: !m.state }, ...k.definition.states.map((s) => ({ label: `${s.text} ${m.counts[s.id] ?? 0}`, href: viewHref(ws, k.address, view, { ...keep, due: m.due, state: s.id }), checked: m.state === s.id }))];
+  const due: FilterMenu | undefined = m.dueCounts && [{ label: 'Any due date', href: viewHref(ws, k?.address, view, { ...keep, state: m.state }), checked: !m.due }, { label: `Overdue ${m.dueCounts.overdue}`, href: viewHref(ws, k?.address, view, { ...keep, state: m.state, due: 'overdue' }), checked: m.due === 'overdue' }, { label: `Due soon ${m.dueCounts.soon}`, href: viewHref(ws, k?.address, view, { ...keep, state: m.state, due: 'soon' }), checked: m.due === 'soon' }];
   const narrowed = m.filters.query || m.state || m.due || m.fact;
   // People and agents side by side: who owns it, who holds it, which agent works it (VAN-5017).
-  const who = m.who && whoMenus(m.who, m.filters.query, (query) => viewHref(ws, k?.prefix, view, { query, state: m.state, due: m.due, fact: m.fact }));
-  return { ...(states ? { states } : {}), ...(who ? who : {}), ...(due ? { due } : {}), ...(narrowed ? { clear: viewHref(ws, k?.prefix, view) } : {}) };
+  const who = m.who && whoMenus(m.who, m.filters.query, (query) => viewHref(ws, k?.address, view, { query, state: m.state, due: m.due, fact: m.fact }));
+  return { ...(states ? { states } : {}), ...(who ? who : {}), ...(due ? { due } : {}), ...(narrowed ? { clear: viewHref(ws, k?.address, view) } : {}) };
 }
 
 /** The Work tab, laid out: its head, filters, display, and the rows in the view the display names. */
@@ -150,7 +150,7 @@ export function workView(ws: AccessibleWorkspace, m: WorkTabModel): WorkView {
   const d = m.display;
   const src = m.source;
   const view = d?.view;
-  const kind = cur ? { prefix: cur.prefix, name: cur.name } : undefined;
+  const kind = cur ? { address: cur.address, name: cur.name } : undefined;
   const narrowed = [m.filters.query, m.state, m.due, m.fact].filter(Boolean).length;
   // A shared view and Mine narrow the board too, and the count says which (VAN-3101).
   const sliced = m.boardViews && d?.view === 'board' ? [m.boardViews.active ? `in ${m.boardViews.active.name}` : '', m.boardViews.mine ? 'yours' : ''].filter(Boolean).join(', ') : '';
@@ -165,7 +165,7 @@ export function workView(ws: AccessibleWorkspace, m: WorkTabModel): WorkView {
   if (!cur && !m.all) return { ...base, none: { href: `/w/${encodeURIComponent(ws.slug)}/flow/new` } };
   if (m.all?.lineup) return { ...base, lineup: { ...(m.all.steer ? { steer: m.all.steer } : {}), ...(m.all.dept ? { dept: m.all.dept } : {}), ...(m.lineupMount ? { mount: m.lineupMount } : {}) } };
   if (!src || !d) return base;
-  const board = m.boardViews && d.view === 'board' ? boardBar(m.boardViews, (k) => viewHref(ws, cur?.prefix, 'board', { query: m.filters.query, state: m.state, due: m.due, fact: m.fact, ...k }), { query: allOf(m.boardViews.active?.query, m.filters.query), lanes: d.lanes, props: d.props, order: d.order }) : undefined;
+  const board = m.boardViews && d.view === 'board' ? boardBar(m.boardViews, (k) => viewHref(ws, cur?.address, 'board', { query: m.filters.query, state: m.state, due: m.due, fact: m.fact, ...k }), { query: allOf(m.boardViews.active?.query, m.filters.query), lanes: d.lanes, props: d.props, order: d.order }) : undefined;
   const bulk = cur && src.pick && (d.view === 'list' || d.view === 'board' || d.view === 'backlog' || d.view === 'table') ? bulkBar(cur) : undefined;
   return {
     ...base,

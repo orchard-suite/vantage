@@ -38,17 +38,17 @@ describe('a Jira project mirrors into a workspace of its own (VAN-3076)', () => 
   test('a re-read writes only what changed, each comment and file once, and follows a new parent', async () => {
     const s = await seeded();
     const first = ticket('SHOP-1', { comments: [{ id: 'c1', at: '2026-01-03T00:00:00.000Z', text: 'One.' }] });
-    await s.push([first, ticket('SHOP-2'), ticket('SHOP-3', { links: [{ type: 'subtask-of', key: 'SHOP-1' }] })]);
+    await s.push([first, ticket('SHOP-8'), ticket('SHOP-3', { links: [{ type: 'subtask-of', key: 'SHOP-1' }] })]);
     expect(await s.push([first])).toMatchObject({ created: 0, changed: 0, unchanged: 1, notes: 0 });
     const moved = await s.push([
       ticket('SHOP-1', { title: 'Renamed', fields: { 'Issue Type': f('Task'), Status: f('Done'), Assignee: who('acct-bob'), Priority: f('Medium') }, comments: [...first.comments, { id: 'c2', at: '2026-01-04T00:00:00.000Z', text: 'Two.' }], updated: '2026-01-05T00:00:00.000Z' }),
-      ticket('SHOP-3', { links: [{ type: 'subtask-of', key: 'SHOP-2' }] }),
+      ticket('SHOP-3', { links: [{ type: 'subtask-of', key: 'SHOP-8' }] }),
     ]);
     expect(moved).toMatchObject({ changed: 1, notes: 1 });
     const row = (await s.t.ctx.db.query<{ title: string; state: string; notes: number }>("select title, state, (select count(*)::int from item_events e where e.item_id = i.id and e.type = 'noted') as notes from items i where key = 'SHOP-1'"))[0]!;
     expect(row).toEqual({ title: 'Renamed', state: 'done', notes: 2 });
     const parent = await s.t.ctx.db.query<{ target: string }>("select t.key as target from item_links l join items i on i.id = l.item_id join items t on t.id = l.target where i.key = 'SHOP-3' and l.rel = 'part-of'");
-    expect(parent).toEqual([{ target: 'SHOP-2' }]);
+    expect(parent).toEqual([{ target: 'SHOP-8' }]);
     const mirrored = await s.t.ctx.db.query<{ actor_id: string; actor_kind: string }>("select actor_id, actor_kind from item_events where type = 'mirrored'");
     expect(mirrored).toEqual([{ actor_id: 'connector:jm1', actor_kind: 'app' }]);
   });
@@ -61,7 +61,7 @@ describe('a Jira project mirrors into a workspace of its own (VAN-3076)', () => 
     expect(String(edit.body['error'])).toBe('SHOP-1 is mirrored from Jira, SHOP-1, and is read-only in Vantage. Change it in Jira: https://example.atlassian.net/browse/SHOP-1');
     const note = await s.t.json('/api/v1/items/SHOP-1/notes', { method: 'POST', headers: keyed(s.ada.headers), body: JSON.stringify({ text: 'hello' }) });
     expect(note.status).toBe(403);
-    const made = await s.t.json('/api/v1/items', { method: 'PUT', headers: keyed(s.ada.headers), body: JSON.stringify({ kind: 'SHOP', title: 'A new one' }) });
+    const made = await s.t.json('/api/v1/items', { method: 'PUT', headers: keyed(s.ada.headers), body: JSON.stringify({ kind: 'shop-jira/shop', title: 'A new one' }) });
     expect(made.status).toBe(403);
     const doc = await s.t.json(`/api/v1/workspaces/${s.mirror}/documents`, { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ yaml: 'title: Notes\nnodes: [{ name: A }]\nviews: []\n' }) });
     expect(doc.status).toBe(403);
@@ -81,7 +81,7 @@ describe('a Jira project mirrors into a workspace of its own (VAN-3076)', () => 
     expect((await s.t.ctx.db.query<{ ref: string; title: string }>("select ref, title from items where key = 'SHOP-1'"))[0]).toEqual({ ref: 'SHOP-1', title: 'Ours now' });
     // A batch that comes after the cutover writes nothing.
     expect((await s.push([ticket('SHOP-1', { title: 'From Jira' })])).warnings[0]).toContain('no live mirror');
-    expect((await s.t.json(`/api/v1/workspaces/${s.mirror}/mirror`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'SHOP', mapping: MAPPING }) })).status).toBe(409);
+    expect((await s.t.json(`/api/v1/workspaces/${s.mirror}/mirror`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'shop', mapping: MAPPING }) })).status).toBe(409);
   });
 
   test('the read-only switch is refused on a live mirror and locks any other workspace until it is turned off', async () => {
@@ -111,7 +111,7 @@ describe('a Jira project mirrors into a workspace of its own (VAN-3076)', () => 
     await testUser(s.t.ctx, 'cy');
     const r = await s.t.json(`/api/v1/workspaces/${s.mirror}/members`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ members: [{ who: 'bob@example.com', role: 'viewer' }, { who: 'new@example.com', role: 'viewer' }, { who: 'team:nobody', role: 'viewer' }] }) });
     expect(r.body).toEqual({ granted: 1, invited: 1, removed: 0, refused: ['team:nobody: no such team'] });
-    expect((await s.t.json(`/api/v1/items?kind=SHOP`, { headers: s.bob.headers })).status).toBe(200);
+    expect((await s.t.json(`/api/v1/items?kind=shop-jira/shop`, { headers: s.bob.headers })).status).toBe(200);
     const replaced = await s.t.json(`/api/v1/workspaces/${s.mirror}/members`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ members: [{ who: 'cy@example.com', role: 'viewer' }], replace: true }) });
     expect(replaced.body).toMatchObject({ granted: 1, invited: 0, removed: 2 });
     expect((await s.t.json(`/api/v1/workspaces/${s.mirror}`, { headers: s.bob.headers })).status).toBe(403);

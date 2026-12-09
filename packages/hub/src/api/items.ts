@@ -209,19 +209,19 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'get', path: '/kinds', summary: 'describe: the kinds of item the caller may see', tag: 'items', auth: 'user' });
   app.get('/kinds', async (c) => c.json({ kinds: (await kindsFor(ctx, principal(c))).map((k) => k.definition) }));
 
-  reg.add({ method: 'get', path: '/kinds/:prefix', summary: "describe: a kind's states, moves, labels, and roles, with a live count of items in each state", tag: 'items', params: ['prefix'], auth: 'viewer' });
-  app.get('/kinds/:prefix', async (c) => {
-    const { kind, counts } = await describeKind(ctx, principal(c), c.req.param('prefix'));
+  reg.add({ method: 'get', path: '/kinds/:kind', summary: "describe: a kind's states, moves, labels, and roles, with a live count of items in each state", tag: 'items', params: ['kind'], auth: 'viewer' });
+  app.get('/kinds/:kind', async (c) => {
+    const { kind, counts } = await describeKind(ctx, principal(c), c.req.param('kind'));
     return c.json({ kind: kind.definition, counts });
   });
 
-  reg.add({ method: 'get', path: '/kinds/:prefix/roadmap', summary: "A roadmap view's items as the reader may see them (VAN-3036): lanes, each item's parts, waits, proof age, dates and their source, forecast, and the milestone's critical chain; toward names a milestone; query narrows it by the item query (VAN-3042), a saved one as saved:<slug>", tag: 'items', params: ['prefix'], query: ['toward', 'state', 'owner', 'holder', 'scope', 'label', 'due', 'query', 'fact'], auth: 'viewer' });
-  app.get('/kinds/:prefix/roadmap', async (c) => {
+  reg.add({ method: 'get', path: '/kinds/:kind/roadmap', summary: "A roadmap view's items as the reader may see them (VAN-3036): lanes, each item's parts, waits, proof age, dates and their source, forecast, and the milestone's critical chain; toward names a milestone; query narrows it by the item query (VAN-3042), a saved one as saved:<slug>", tag: 'items', params: ['kind'], query: ['toward', 'state', 'owner', 'holder', 'scope', 'label', 'due', 'query', 'fact'], auth: 'viewer' });
+  app.get('/kinds/:kind/roadmap', async (c) => {
     const q = c.req.query();
     const label = q['label'] && /^[a-z][a-z0-9_]*:.+$/.test(q['label']) ? q['label'] : undefined;
     const due = q['due'] && (DUE_FILTERS as readonly string[]).includes(q['due']) ? (q['due'] as DueFilter) : undefined;
     const fact = q['fact'] ? factNamed(q['fact']) : undefined;
-    return c.json(await roadmapOf(ctx, principal(c), c.req.param('prefix'), { ...opt(q['query'], 'query'), ...opt(q['toward'], 'toward'),...opt(q['state'], 'state'), ...opt(q['owner'], 'owner'), ...opt(q['holder'], 'holder'), ...opt(q['scope'], 'scope'), ...(label ? { labels: { [label.slice(0, label.indexOf(':'))]: label.slice(label.indexOf(':') + 1) } } : {}), ...(due ? { due } : {}), ...(fact ? { fact } : {}) }));
+    return c.json(await roadmapOf(ctx, principal(c), c.req.param('kind'), { ...opt(q['query'], 'query'), ...opt(q['toward'], 'toward'),...opt(q['state'], 'state'), ...opt(q['owner'], 'owner'), ...opt(q['holder'], 'holder'), ...opt(q['scope'], 'scope'), ...(label ? { labels: { [label.slice(0, label.indexOf(':'))]: label.slice(label.indexOf(':') + 1) } } : {}), ...(due ? { due } : {}), ...(fact ? { fact } : {}) }));
   });
 
   reg.add({ method: 'get', path: '/items/:item/moves', summary: 'describe: the moves open to the caller on one item now, and what each needs', tag: 'items', params: ['item'], auth: 'viewer' });
@@ -231,7 +231,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return c.json({ item: f.item.key, state: f.item.state, moves: openMoves(f.kind.definition, f.item, f.caller, await membersOf(ctx.db, p.orgId, f.kind.definition)) });
   });
 
-  reg.add({ method: 'put', path: '/items', summary: "put: make an item, or change the fields named; by the caller's own key (kind + ref) it is safe to send twice", tag: 'items', body: { kind: 'prefix, for a new item or one named by ref', item: 'optional: an item to change', ref: "optional: the owner's own key", title: 'optional', labels: 'optional: {name: value}; null removes one', revision: 'optional: the content revision', body: 'optional: Markdown, for a new item of a kind the hub keeps', edits: "optional: [{old, new}], each old matching the body exactly once; how a body changes", touches: "optional: {KEY: holds | reshape}, with a new body: a mark for each approved part under it that the change would make stale and the caller writes; holds when it still holds, reshape to send it back to be shaped; a new body that leaves one unmarked is refused with the items (VAN-3111)", parent: 'optional: an item key', place: "optional: first, last, {before: KEY}, or {after: KEY}; its order among its kind in its horizon", owner: 'optional: who answers for it, me, an email, or team:<slug>; a new item with none takes its scope\'s steward', scope: "optional: the scope it serves, from the scope tree; a new item with none serves its workspace's", delegate: "optional, the owner's: true hands it to the owner's agents, an agent's id or name to that agent, false takes it back" }, auth: 'author', responses: { '201': 'created', '200': 'changed, unchanged, or a repeat' } });
+  reg.add({ method: 'put', path: '/items', summary: "put: make an item, or change the fields named; by the caller's own key (kind + ref) it is safe to send twice", tag: 'items', body: { kind: "a kind's address (shop/bugs), for a new item or one named by ref; with item, another kind of its space, which it becomes with its key kept (VAN-3144)", item: 'optional: an item to change', ref: "optional: the owner's own key", title: 'optional', labels: 'optional: {name: value}; null removes one', revision: 'optional: the content revision', body: 'optional: Markdown, for a new item of a kind the hub keeps', edits: "optional: [{old, new}], each old matching the body exactly once; how a body changes", touches: "optional: {KEY: holds | reshape}, with a new body: a mark for each approved part under it that the change would make stale and the caller writes; holds when it still holds, reshape to send it back to be shaped; a new body that leaves one unmarked is refused with the items (VAN-3111)", parent: 'optional: an item key', place: "optional: first, last, {before: KEY}, or {after: KEY}; its order among its kind in its horizon", owner: 'optional: who answers for it, me, an email, or team:<slug>; a new item with none takes its scope\'s steward', scope: "optional: the scope it serves, from the scope tree; a new item with none serves its workspace's", delegate: "optional, the owner's: true hands it to the owner's agents, an agent's id or name to that agent, false takes it back" }, auth: 'author', responses: { '201': 'created', '200': 'changed, unchanged, or a repeat' } });
   app.put('/items', async (c) => answer(c, await put(ctx, principal(c), await body(c, PutBody), idempotencyKey(c)), true));
 
   reg.add({ method: 'put', path: '/items/roadmap', summary: 'put many: a Markdown roadmap (a table with an outcome column, or bullets under Now, Next, and Later) as items of a kind, sent as the request body; sent twice it makes nothing twice', tag: 'items', query: ['kind', 'dryRun'], auth: 'author' });
@@ -492,8 +492,8 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   app.get('/documents/:id/plan', async (c) => {
     const { p, document } = await scopedDocumentById(ctx, c, 'viewer');
     // A document that defines a kind draws its lifecycle; each state shows a live count of the items the reader may see in it.
-    const kind = await maybe<{ prefix: string; definition: KindDef }>(ctx.db, 'select prefix, definition from item_kinds where document_id = $1', [document.id]);
-    const lifecycle = kind && !kind.definition.drawnIn.shipped && !kind.definition.drawnIn.kind ? { view: kind.definition.drawnIn.view, prefix: kind.prefix, counts: (await find(ctx, p, { kinds: [kind.prefix], countBy: 'state' })).counts ?? {} } : undefined;
+    const kind = await maybe<{ address: string; name: string; definition: KindDef }>(ctx.db, 'select address, name, definition from item_kinds where document_id = $1', [document.id]);
+    const lifecycle = kind && !kind.definition.drawnIn.shipped && !kind.definition.drawnIn.kind ? { view: kind.definition.drawnIn.view, kind: kind.address, name: kind.name, counts: (await find(ctx, p, { kinds: [kind.address], countBy: 'state' })).counts ?? {} } : undefined;
     return c.json({ items: await planOf(ctx, p, document.id), ...(lifecycle ? { lifecycle } : {}) });
   });
 
@@ -503,10 +503,10 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'get', path: '/apps', summary: "Modules' apps and the kinds each works; admins only", tag: 'items', auth: 'admin' });
   app.get('/apps', async (c) => c.json({ apps: await listApps(ctx, principal(c)) }));
 
-  reg.add({ method: 'put', path: '/kinds/:prefix', summary: "Load a kind's file from a pipeline: the document with its kind block, made or changed. A module loads its own kinds into its own workspace", tag: 'items', params: ['prefix'], body: { yaml: 'the kinds file', workspace: 'for a person: the workspace slug' }, auth: 'author' });
-  app.put('/kinds/:prefix', async (c) => {
+  reg.add({ method: 'put', path: '/kinds/:kind', summary: "Load a kind's file from a pipeline: the document with its kind block, made or changed. A module loads its own kinds into its own workspace", tag: 'items', params: ['kind'], body: { yaml: 'the kinds file', workspace: 'for a person: the workspace slug' }, auth: 'author' });
+  app.put('/kinds/:kind', async (c) => {
     const b = await body(c, KindBody);
-    return c.json(await loadKind(ctx, principal(c), c.req.param('prefix'), b.yaml, b.workspace));
+    return c.json(await loadKind(ctx, principal(c), c.req.param('kind'), b.yaml, b.workspace));
   });
 
   reg.add({ method: 'delete', path: '/items/:item', summary: "Erase what an item says, for good: a hard delete that is itself an event and keeps the history's order. Admins only", tag: 'items', params: ['item'], body: { reason: 'why' }, auth: 'admin' });

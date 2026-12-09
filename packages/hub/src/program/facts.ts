@@ -248,13 +248,13 @@ const RELEASED_AT = "(regexp_match(l.target, '^release:[^@]+@[^@]+@([^@]+)@'))[1
 
 async function closing(ctx: AppContext, w: Where): Promise<ClosingLag[]> {
   const rows = await ctx.dbRead.query<{ kind: string; items: number; median: number; worst: number }>(
-    `select x.prefix as kind, count(*)::int as items, percentile_cont(0.5) within group (order by x.lag)::float as median, max(x.lag)::float as worst
-       from (select k.prefix, greatest(0, extract(epoch from d.at - max(${RELEASED_AT})) / 86400) as lag
+    `select x.address as kind, count(*)::int as items, percentile_cont(0.5) within group (order by x.lag)::float as median, max(x.lag)::float as worst
+       from (select k.address, greatest(0, extract(epoch from d.at - max(${RELEASED_AT})) / 86400) as lag
                from ${ITEMS} join item_links l on l.item_id = i.id and l.rel = 'proof' and l.target like 'release:%'
                cross join lateral (select max(e.at) as at from item_events e where e.item_id = i.id and e.type = 'moved' and e.data ->> 'class' = 'done') d
               where ${w.sql} and i.class = 'done' and d.at > now() - make_interval(days => ${CLOSING_DAYS})
-              group by i.id, k.prefix, d.at) x
-      group by x.prefix order by x.prefix`,
+              group by i.id, k.address, d.at) x
+      group by x.address order by x.address`,
     w.params,
   );
   return rows.map((r) => ({ kind: r.kind, items: r.items, median: Math.round(r.median * 10) / 10, worst: Math.round(r.worst * 10) / 10 }));

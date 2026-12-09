@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { HttpError } from '../http.ts';
-import { kindByPrefix } from './kinds.ts';
+import { kindNamed } from './kinds.ts';
 import { move, put } from './write.ts';
 
 export interface Row {
@@ -65,7 +65,7 @@ const keyFor = (prefix: string, title: string, step: string): string => `import:
 export async function importRoadmap(ctx: AppContext, caller: Principal, prefix: string, text: string, dryRun: boolean): Promise<string[]> {
   // What an import writes is the import's (VAN-3102): the history it brings already happened, and the caller only ran it.
   const p: Principal = { ...caller, importing: true };
-  const kind = await kindByPrefix(ctx.db, p.orgId, prefix);
+  const kind = await kindNamed(ctx.db, p.orgId, prefix);
   if (!kind) throw new HttpError(404, `no kind ${prefix}`);
   const rows = parseRoadmap(text);
   if (!rows.length) throw new HttpError(400, 'no roadmap found: give a Markdown table with an outcome column, or bullets under Now, Next, and Later headings');
@@ -75,15 +75,15 @@ export async function importRoadmap(ctx: AppContext, caller: Principal, prefix: 
   for (const r of rows) {
     const title = r.title.slice(0, 200);
     if (dryRun) {
-      out.push(`would make ${kind.prefix} item: ${title}${r.horizon ? ` (${r.horizon})` : ''}${r.done ? ', reported done' : ''}`);
+      out.push(`would make ${kind.address} item: ${title}${r.horizon ? ` (${r.horizon})` : ''}${r.done ? ', reported done' : ''}`);
       continue;
     }
     const labels = horizon && r.horizon && horizon.choices?.includes(r.horizon) ? { horizon: r.horizon } : {};
     const body = r.rest.length ? r.rest.join('\n\n') : undefined;
-    const made = await put(ctx, p, { kind: kind.prefix, title, copied: true, labels, ...(body !== undefined && !kind.definition.owner ? { body } : {}) }, keyFor(kind.prefix, title, 'put'));
+    const made = await put(ctx, p, { kind: kind.address, title, copied: true, labels, ...(body !== undefined && !kind.definition.owner ? { body } : {}) }, keyFor(kind.address, title, 'put'));
     let line = made.line;
     if (r.done && reported) {
-      const moved = await move(ctx, p, made.key, { to: reported.id, note: 'imported as done from a roadmap file; no machine has read proof of it' }, keyFor(kind.prefix, title, 'done')).catch((err: unknown) => ({ line: `kept as it was: ${(err as Error).message}` }));
+      const moved = await move(ctx, p, made.key, { to: reported.id, note: 'imported as done from a roadmap file; no machine has read proof of it' }, keyFor(kind.address, title, 'done')).catch((err: unknown) => ({ line: `kept as it was: ${(err as Error).message}` }));
       line += `; ${moved.line}`;
     }
     out.push(line);

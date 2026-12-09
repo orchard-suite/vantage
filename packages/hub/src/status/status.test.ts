@@ -34,13 +34,13 @@ async function seeded() {
   const bot: Principal = { ...a, agent: { id: row.id, label: 'vantage on laptop-1' }, surface: 'mcp', background: { kind: 'delegation', ref: '1' } };
   // What happened: one item shipped with a run's proof and cost, one started, one waits on a question, a risk raised, and a milestone with no date.
   await put(t.ctx, a, { kind: 'SW', title: 'Pay page' }, 's1');
-  await move(t.ctx, a, 'SW-1', { to: 'doing' }, 'g1');
-  await claim(t.ctx, bot, 'SW-1', undefined, 'c1');
-  await finish(t.ctx, bot, 'SW-1', { move: 'done', run: { summary: 'Built the pay page.', proof: ['commit abc1234'], cost: { amount: 1.25, currency: 'USD' } } }, 'f1');
+  await move(t.ctx, a, 'ADA-1', { to: 'doing' }, 'g1');
+  await claim(t.ctx, bot, 'ADA-1', undefined, 'c1');
+  await finish(t.ctx, bot, 'ADA-1', { move: 'done', run: { summary: 'Built the pay page.', proof: ['commit abc1234'], cost: { amount: 1.25, currency: 'USD' } } }, 'f1');
   await put(t.ctx, a, { kind: 'SW', title: 'Receipts' }, 's2');
-  await move(t.ctx, a, 'SW-2', { to: 'doing' }, 'g2');
-  await hold(t.ctx, a, 'SW-2', undefined, 'h2');
-  await ask(t.ctx, a, 'SW-2', 'Email or PDF receipts?', 'q2');
+  await move(t.ctx, a, 'ADA-2', { to: 'doing' }, 'g2');
+  await hold(t.ctx, a, 'ADA-2', undefined, 'h2');
+  await ask(t.ctx, a, 'ADA-2', 'Email or PDF receipts?', 'q2');
   await put(t.ctx, a, { kind: 'RSK', title: 'The card processor fails', labels: { likelihood: 3, impact: 4 } }, 'r1');
   await put(t.ctx, a, { kind: 'PLANM', title: 'Checkout ready' }, 'm1');
   return { t, a, bob, bot, agentId: row.id };
@@ -53,13 +53,13 @@ describe('status editions', () => {
     expect(s.address).toBe('status/payments');
     expect(s.text).toContain('state: new');
     // Each item a fact names links once, at its first mention (VAN-0005).
-    expect(s.text).toMatch(/- \[shipped:SW-1\] \[SW-1\]\(http:\/\/hub\.test\/w\/[^/]+\/work\/SW-1\) Pay page shipped/);
-    expect(s.text).toContain('proof: commit abc1234 (`SW-1`)');
-    expect(s.text).toMatch(/- \[started:SW-2\] \[SW-2\]\(http:\/\/hub\.test\/w\/[^/]+\/work\/SW-2\) Receipts started/);
-    expect(s.text).toContain('- [ask:SW-2] SW-2 Receipts waits for an answer: Email or PDF receipts? (`SW-2#notes`)');
-    expect(s.text).toMatch(/- \[risk:RSK-1\] \[RSK-1\]\([^)]+\/work\/RSK-1\) The card processor fails raised/);
+    expect(s.text).toMatch(/- \[shipped:ADA-1\] \[ADA-1\]\(http:\/\/hub\.test\/w\/[^/]+\/work\/ADA-1\) Pay page shipped/);
+    expect(s.text).toContain('proof: commit abc1234 (`ADA-1`)');
+    expect(s.text).toMatch(/- \[started:ADA-2\] \[ADA-2\]\(http:\/\/hub\.test\/w\/[^/]+\/work\/ADA-2\) Receipts started/);
+    expect(s.text).toContain('- [ask:ADA-2] ADA-2 Receipts waits for an answer: Email or PDF receipts? (`ADA-2#notes`)');
+    expect(s.text).toMatch(/- \[risk:ADA-3\] \[ADA-3\]\([^)]+\/work\/ADA-3\) The card processor fails raised/);
     expect(s.text).toContain(', exposure 12');
-    expect(s.text).toMatch(/- \[milestone:PLANM-1\] \[PLANM-1\]\([^)]+\/work\/PLANM-1\) Checkout ready is at risk/);
+    expect(s.text).toMatch(/- \[milestone:ADA-4\] \[ADA-4\]\([^)]+\/work\/ADA-4\) Checkout ready is at risk/);
     expect(s.text).toContain('- [spend:USD] Runs cost 1.25 USD across 1 run since');
   });
 
@@ -68,18 +68,18 @@ describe('status editions', () => {
     const read0 = (await statusThing(t.ctx, bot, 'payments')).text;
     const words = (w: string): string => read0.replace(/## Words\n\n[\s\S]*$/, `## Words\n\n${w}\n`);
     const refused = async (text: string, who = bot): Promise<string> => (await write(t.ctx, who, [{ address: 'status/payments', text }], undefined, OPTS))[0]!.message;
-    expect(await refused(words('The pay page shipped [shipped:SW-1].'))).toContain('under a standing delegation over the scope whose policy lists status');
+    expect(await refused(words('The pay page shipped [shipped:ADA-1].'))).toContain('under a standing delegation over the scope whose policy lists status');
     await grantStanding(t.ctx, a, { agent: agentId, scope: 'payments', policy: ['status'], ends: nextYear });
-    expect(await refused(words('Receipts shipped too [shipped:SW-2].'))).toContain('cite [shipped:SW-2], which is not among the facts the hub filled');
+    expect(await refused(words('Receipts shipped too [shipped:ADA-2].'))).toContain('cite [shipped:ADA-2], which is not among the facts the hub filled');
     expect(await refused(words('Fine.').replace(') Pay page shipped', ') Pay page and receipts shipped'))).toContain("the facts are the hub's, filled from proof, and the words may not change them");
-    expect(await refused(words('Fine.').replace(/- \[risk:RSK-1\][^\n]*\n/, ''))).toContain("the facts are the hub's");
-    const r = (await write(t.ctx, bot, [{ address: 'status/payments', text: words('The pay page shipped [shipped:SW-1]; receipts wait on a question [ask:SW-2].') }], undefined, OPTS))[0]!;
+    expect(await refused(words('Fine.').replace(/- \[risk:ADA-3\][^\n]*\n/, ''))).toContain("the facts are the hub's");
+    const r = (await write(t.ctx, bot, [{ address: 'status/payments', text: words('The pay page shipped [shipped:ADA-1]; receipts wait on a question [ask:ADA-2].') }], undefined, OPTS))[0]!;
     expect(r.status).toBe('created');
     expect(r.message).toContain('started status/payments@1');
     const draft = await read(t.ctx, a, ['status/payments']);
     expect(draft.text).toContain('state: draft');
     expect(draft.text).toContain('written_by: vantage on laptop-1 for ada@example.com');
-    expect(draft.text).toContain('The pay page shipped [shipped:SW-1]');
+    expect(draft.text).toContain('The pay page shipped [shipped:ADA-1]');
     // An agent never publishes.
     expect((await patch(t.ctx, bot, [{ address: 'status/payments', old: 'state: draft', new: 'state: published' }], OPTS))[0]!.message).toContain('publishing status/payments stays with its owner');
   });
@@ -89,7 +89,7 @@ describe('status editions', () => {
     // Bob watches the scope's status for himself; he may not add anyone else.
     const text = (await statusThing(t.ctx, bob.principal, 'payments')).text;
     expect((await write(t.ctx, bob.principal, [{ address: 'status/payments', text: text.replace('watchers: []', 'watchers:\n  - bob@example.com\n  - ada@example.com') }], undefined, OPTS))[0]!.message).toContain('you watch or stop watching status/payments for yourself');
-    const first = await write(t.ctx, a, [{ address: 'status/payments', text: text.replace(/## Words\n\n[\s\S]*$/, '## Words\n\nA quiet week. [shipped:SW-1]\n') }], undefined, OPTS);
+    const first = await write(t.ctx, a, [{ address: 'status/payments', text: text.replace(/## Words\n\n[\s\S]*$/, '## Words\n\nA quiet week. [shipped:ADA-1]\n') }], undefined, OPTS);
     expect(first[0]!.status).toBe('created');
     const mine = (await statusThing(t.ctx, bob.principal, 'payments')).text;
     expect((await write(t.ctx, bob.principal, [{ address: 'status/payments', text: mine.replace('watchers: []', 'watchers:\n  - bob@example.com') }], undefined, OPTS))[0]!.message).toContain('saved who watches status/payments@1');
@@ -99,14 +99,14 @@ describe('status editions', () => {
     expect(told.map((n) => [n.user_id === bob.principal.userId ? 'bob' : n.user_id === null ? 'workspace' : 'other', n.title])).toEqual([['workspace', 'Payments: status edition 1 is published'], ['bob', 'Payments: status edition 1 is published']]);
     const one = await read(t.ctx, a, ['status/payments@1']);
     expect(one.text).toContain('state: published');
-    expect(one.text).toContain('A good week. [shipped:SW-1]');
+    expect(one.text).toContain('A good week. [shipped:ADA-1]');
     expect((await write(t.ctx, a, [{ address: 'status/payments@1', text: 'x\n\n## Words\n\nchanged' }], undefined, OPTS))[0]!.message).toContain('published, and a published edition is fixed');
     // The next edition starts at the end of the last: what shipped before it is not a fact again.
     const next = await statusThing(t.ctx, a, 'payments');
     expect(next.text).toContain('edition: 2');
     expect(next.text).toContain('(edition 1)');
-    expect(next.text).not.toContain('[shipped:SW-1]');
-    expect(next.text).toContain('[ask:SW-2]');
+    expect(next.text).not.toContain('[shipped:ADA-1]');
+    expect(next.text).toContain('[ask:ADA-2]');
     const page = (await pageModel(t, '/status/payments', (await t.bearer('ada')).headers, 'text')).view;
     expect(page.ref).toBe('status/payments');
     expect(page.editions[0]).toStartWith('status/payments@1 ');

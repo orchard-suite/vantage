@@ -38,7 +38,7 @@ describe('the work display', () => {
   test("a reader's own display opens next time, and Reset leaves the space's default", async () => {
     const { t, page, view, ada, ws } = await seeded();
     const put = (body: unknown) => t.json('/api/v1/me/prefs', { method: 'PUT', headers: ada.headers, body: JSON.stringify(body) });
-    expect((await put({ 'display.view': { [`${ws.slug}/SHOP`]: 'list' }, 'display.list': { [`${ws.slug}/SHOP`]: { group: 'none', density: 'compact' } } })).status).toBe(200);
+    expect((await put({ 'display.view': { [`${ws.slug}/shop-kind`]: 'list' }, 'display.list': { [`${ws.slug}/shop-kind`]: { group: 'none', density: 'compact' } } })).status).toBe(200);
     const mine = await page(ada);
     expect(mine.list?.display).toMatchObject({ view: 'list', group: 'none', density: 'compact' });
     expect(mine.pop?.display.source).toBe('mine');
@@ -56,9 +56,9 @@ describe('the work display', () => {
     expect(seen.list?.display).toMatchObject({ view: 'table', order: 'updated', density: 'compact' });
     expect(seen.pop?.display.source).toBe('shared');
     expect(seen.pop?.sharedApi).toBeUndefined();
-    expect((await page(ada)).pop?.sharedApi).toBe(`/api/v1/workspaces/${ws.slug}/displays/SHOP`);
-    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: sam.headers, body: JSON.stringify({ 'display.view': { [`${ws.slug}/SHOP`]: 'list' } }) });
+    expect((await page(ada)).pop?.sharedApi).toBe(`/api/v1/workspaces/${ws.slug}/displays/shop-kind`);
+    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: sam.headers, body: JSON.stringify({ 'display.view': { [`${ws.slug}/shop-kind`]: 'list' } }) });
     expect(await view(sam)).toBe('list');
-    expect((await t.json(`/api/v1/workspaces/${ws.slug}/displays`, { headers: sam.headers })).body['displays']).toEqual({ [`${ws.slug}/SHOP`]: { view: 'table', views: { table: { order: 'updated', density: 'compact' } } } });
+    expect((await t.json(`/api/v1/workspaces/${ws.slug}/displays`, { headers: sam.headers })).body['displays']).toEqual({ [`${ws.slug}/shop-kind`]: { view: 'table', views: { table: { order: 'updated', density: 'compact' } } } });
   });
 });

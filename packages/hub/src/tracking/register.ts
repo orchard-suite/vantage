@@ -7,7 +7,7 @@
  * transaction, and is refused when it would strand one of their items or
  * drop what one of them relies on.
  */
-import { BASE_KINDS, parseDocumentText, type Document } from '@vantage/model';
+import { BASE_KINDS, parseDocumentText, type BaseKind as BaseKindName, type Document } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -15,8 +15,9 @@ import { workspaceRole } from '../authz.ts';
 import { randomId } from '../crypto.ts';
 import { badRequest } from '../http.ts';
 import type { Logger } from '../log.ts';
-import { classOf, isShipped, jobOf, kindByPrefix, kindOf, prefixTaken, shippedDef, type KindDef, type KindRow } from './kinds.ts';
+import { builtinDef, classOf, isShipped, jobOf, kindNamed, kindOf, shippedDef, type KindDef, type KindRow } from './kinds.ts';
 import { ONE_PER_SPACE } from './kind-words.ts';
+import { legacyCode } from './codes.ts';
 import { renameKinds } from './roster.ts';
 import { openDoor } from '../filers.ts';
 import { membersOf, namedBy } from './gate.ts';
@@ -41,49 +42,90 @@ export interface Registering {
 /** The longest chain of bases the hub follows before it calls the chain broken. */
 export const CHAIN_MAX = 16;
 
+/** A kind the hub ships, as a base: it has no row. */
+interface ShippedBase {
+  readonly definition: KindDef;
+}
+
 /** The items a key list in a refusal names before it counts the rest. */
 const NAMED_MAX = 5;
 
 /**
- * The kind a base prefix names, as the hub enforces it, once the writer may
- * read it and its chain ends at a shipped kind without passing back through
- * the kind being saved. A shipped base answers undefined: kindOf reads it.
+ * The kind a base names, as the hub enforces it, once the writer may read
+ * it and its chain ends at a shipped kind without passing back through the
+ * kind being saved. A shipped base answers undefined: kindOf reads it.
  */
-async function builtOn(tx: Db, input: Registering, prefix: string, base: string): Promise<KindDef | undefined> {
+async function builtOn(tx: Db, input: Registering, name: string, base: string): Promise<KindRow | undefined> {
   if (isShipped(base)) return undefined;
-  const unknown = badRequest(`kind ${prefix} builds on ${base}, which is no kind you can read; name a shipped kind (${BASE_KINDS.join(', ')}) or the prefix of a kind in a workspace you can open`);
-  const row = await kindByPrefix(tx, input.orgId, base);
+  const unknown = badRequest(`kind ${name} builds on ${base}, which is no kind you can read; name a shipped kind (${BASE_KINDS.join(', ')}) or a kind in a workspace you can open, by its address (space/kind)`);
+  const row = await kindNamed(tx, input.orgId, base);
   if (!row) throw unknown;
   if (row.workspace_id !== input.workspaceId && !(input.writer && (await workspaceRole(tx, input.writer, row.workspace_id)))) throw unknown;
-  const chain = [prefix];
+  const chain = [name];
   let at: KindRow = row;
   for (let i = 0; i < CHAIN_MAX; i++) {
-    chain.push(at.prefix);
-    if (at.document_id === input.documentId || at.prefix === prefix) throw badRequest(`kind ${prefix} cannot build on ${base}: ${chain.join(' builds on ')} is a loop`);
+    chain.push(at.address);
+    if (at.document_id === input.documentId) throw badRequest(`kind ${name} cannot build on ${base}: ${chain.join(' builds on ')} is a loop`);
     const next = at.definition.base;
-    if (next === undefined) throw badRequest(`kind ${prefix} builds on ${base}, whose chain ends at ${at.prefix}, which builds on nothing; a chain of bases ends at a shipped kind (${BASE_KINDS.join(', ')})`);
-    if (isShipped(next)) return row.definition;
-    const up = await kindByPrefix(tx, input.orgId, next);
-    if (!up) throw badRequest(`kind ${prefix} builds on ${base}, whose chain names ${next}, which is no kind; a chain of bases ends at a shipped kind (${BASE_KINDS.join(', ')})`);
+    if (next === undefined) throw badRequest(`kind ${name} builds on ${base}, whose chain ends at ${at.address}, which builds on nothing; a chain of bases ends at a shipped kind (${BASE_KINDS.join(', ')})`);
+    if (isShipped(next)) return row;
+    const up = await kindNamed(tx, input.orgId, next);
+    if (!up) throw badRequest(`kind ${name} builds on ${base}, whose chain names ${next}, which is no kind; a chain of bases ends at a shipped kind (${BASE_KINDS.join(', ')})`);
     at = up;
   }
-  throw badRequest(`kind ${prefix} builds on ${base}, whose chain of bases is longer than ${CHAIN_MAX}; build on a kind nearer a shipped one`);
+  throw badRequest(`kind ${name} builds on ${base}, whose chain of bases is longer than ${CHAIN_MAX}; build on a kind nearer a shipped one`);
 }
 
-/** The kinds that name this prefix as their base. */
-async function dependentsOf(tx: Db, orgId: string, prefix: string): Promise<(KindRow & { yaml: string })[]> {
+/** The kinds that build on this kind. */
+async function dependentsOf(tx: Db, orgId: string, kindId: string): Promise<(KindRow & { yaml: string })[]> {
   return tx.query<KindRow & { yaml: string }>(
-    "select k.*, v.yaml from item_kinds k join documents d on d.id = k.document_id join versions v on v.id = d.head_version_id where k.org_id = $1 and k.definition ->> 'base' = $2 order by k.prefix",
-    [orgId, prefix],
+    "select k.*, v.yaml from item_kinds k join documents d on d.id = k.document_id join versions v on v.id = d.head_version_id where k.org_id = $1 and k.definition ->> 'baseId' = $2 order by k.address",
+    [orgId, kindId],
   );
 }
 
+/**
+ * A definition with the kinds it names resolved to ids (VAN-3144): its
+ * base, and each kind whose items may be its parts. A file names a kind by
+ * its address, by its slug in the same space, or by a code that was once
+ * its prefix; an id holds through every rename. A part the hub has no kind
+ * for yet is filled in when that kind is saved.
+ */
+async function resolved(tx: Db, orgId: string, self: Pick<KindRow, 'id' | 'address'>, def: KindDef, own: readonly string[], base: Pick<KindRow, 'id' | 'definition'> | undefined): Promise<KindDef> {
+  const home = self.address.slice(0, self.address.indexOf('/'));
+  const slug = self.address.slice(home.length + 1);
+  const ids = new Set(base?.definition.partIds ?? []);
+  for (const n of own) {
+    if (n === self.address || n.toLowerCase() === slug) ids.add(self.id);
+    else {
+      const k = await kindNamed(tx, orgId, n, home);
+      if (k) ids.add(k.id);
+    }
+  }
+  const { baseId: _was, ...rest } = def;
+  return { ...rest, partIds: [...ids], ...(base ? { baseId: base.id } : {}) };
+}
+
+/** Fills in the parts a kind named before the hub had them, once a kind is saved at a new address. */
+async function resolveWaiting(tx: Db, orgId: string): Promise<void> {
+  const rows = await tx.query<KindRow & { yaml: string }>(
+    "select k.*, v.yaml from item_kinds k join documents d on d.id = k.document_id join versions v on v.id = d.head_version_id where k.org_id = $1 and jsonb_array_length(coalesce(k.definition -> 'parts', '[]'::jsonb)) > jsonb_array_length(coalesce(k.definition -> 'partIds', '[]'::jsonb))",
+    [orgId],
+  );
+  for (const r of rows) {
+    const own = parseDocumentText(r.yaml, 'kind.vantage.yaml').document?.kind?.parts ?? [];
+    const base = r.definition.baseId ? await maybe<KindRow>(tx, 'select * from item_kinds where id = $1', [r.definition.baseId]) : undefined;
+    const def = await resolved(tx, orgId, r, r.definition, own, base);
+    if (canonical(def) !== canonical(r.definition)) await tx.query('update item_kinds set definition = $2, updated_at = now() where id = $1', [r.id, JSON.stringify(def)]);
+  }
+}
+
 /** Each state a kind's items are in that `def` no longer draws and its restate map does not move them out of, as a line naming the items. */
-async function stranded(tx: Db, kind: Pick<KindRow, 'id' | 'prefix'>, def: KindDef, restate: Readonly<Record<string, string>> = {}): Promise<string[]> {
+async function stranded(tx: Db, kind: Pick<KindRow, 'id' | 'address'>, def: KindDef, restate: Readonly<Record<string, string>> = {}): Promise<string[]> {
   const rows = await tx.query<{ state: string; n: number; keys: string[] }>('select state, count(*)::int as n, (array_agg(key order by number))[1:$2] as keys from items where kind_id = $1 group by state order by state', [kind.id, NAMED_MAX]);
   return rows
     .filter((r) => !def.states.some((s) => s.id === r.state) && restate[r.state] === undefined)
-    .map((r) => `kind ${kind.prefix} has ${r.n} item(s) in state ${r.state} (${r.keys.join(', ')}${Number(r.n) > r.keys.length ? `, and ${Number(r.n) - r.keys.length} more` : ''}), which its lifecycle would no longer draw`);
+    .map((r) => `kind ${kind.address} has ${r.n} item(s) in state ${r.state} (${r.keys.join(', ')}${Number(r.n) > r.keys.length ? `, and ${Number(r.n) - r.keys.length} more` : ''}), which its lifecycle would no longer draw`);
 }
 
 /**
@@ -115,7 +157,7 @@ async function restateItems(tx: Db, orgId: string, kind: Pick<KindRow, 'id'>, de
 }
 
 /** The restate map a kind that draws its base's lifecycle moves by: the base's, down the chain to the shipped kind that draws it (VAN-3071). */
-function inheritedRestate<R>(def: KindDef, up: (prefix: string) => R | undefined, lay: (r: R) => KindDef): Readonly<Record<string, string>> {
+function inheritedRestate<R>(def: KindDef, up: (name: string) => R | undefined, lay: (r: R) => KindDef): Readonly<Record<string, string>> {
   if (def.drawnIn.shipped) return shippedDef(def.drawnIn.shipped).restate ?? {};
   const row = def.drawnIn.kind ? up(def.drawnIn.kind) : undefined;
   if (!row) return {};
@@ -151,21 +193,22 @@ export async function reclass(tx: Db, orgId: string, kind: Pick<KindRow, 'id'>, 
  * gathered into `problems`; the caller refuses the save when there is any,
  * which rolls these writes back with it.
  */
-async function relayDependents(tx: Db, orgId: string, base: Pick<KindRow, 'prefix' | 'definition'>, problems: string[], actor: Actor, versionId: string, depth = 0): Promise<void> {
+async function relayDependents(tx: Db, orgId: string, base: Pick<KindRow, 'id' | 'definition'> | ShippedBase, problems: string[], actor: Actor, versionId: string, depth = 0): Promise<void> {
   if (depth >= CHAIN_MAX) return;
-  for (const d of await dependentsOf(tx, orgId, base.prefix)) await relayOne(tx, orgId, base, d, problems, actor, versionId, depth);
+  if (!('id' in base)) return;
+  for (const d of await dependentsOf(tx, orgId, base.id)) await relayOne(tx, orgId, base, d, problems, actor, versionId, depth);
 }
 
 /** Lays one kind over its base again, and the kinds built on it; what that would strand goes into `problems`. Answers whether its definition changed. */
-async function relayOne(tx: Db, orgId: string, base: Pick<KindRow, 'prefix' | 'definition'>, d: KindRow & { yaml: string }, problems: string[], actor: Actor, versionId: string, depth: number): Promise<boolean> {
+async function relayOne(tx: Db, orgId: string, base: Pick<KindRow, 'id' | 'definition'> | ShippedBase, d: KindRow & { yaml: string }, problems: string[], actor: Actor, versionId: string, depth: number): Promise<boolean> {
   let def: KindDef;
   try {
     const doc = parseDocumentText(d.yaml, 'kind.vantage.yaml').document;
     const laid = doc ? kindOf(doc, base.definition) : undefined;
     if (!laid) return false;
-    def = laid;
+    def = await resolved(tx, orgId, d, laid, doc?.kind?.parts ?? [], 'id' in base ? base : undefined);
   } catch (err) {
-    problems.push(`kind ${d.prefix}: ${(err as Error).message}`);
+    problems.push(`kind ${d.address}: ${(err as Error).message}`);
     return false;
   }
   // A kind that follows its base's lifecycle moves with the base's restate map.
@@ -182,7 +225,7 @@ async function relayOne(tx: Db, orgId: string, base: Pick<KindRow, 'prefix' | 'd
   await tx.query('update item_kinds set definition = $2, updated_at = now() where id = $1', [d.id, JSON.stringify(def)]);
   if (JSON.stringify(d.definition.roles) !== JSON.stringify(def.roles) || JSON.stringify(d.definition.moves) !== JSON.stringify(def.moves)) await renameKinds(tx, orgId, [d.id]);
   if (JSON.stringify(d.definition.moves) !== JSON.stringify(def.moves)) await reworkLater(tx, orgId, d.id);
-  await relayDependents(tx, orgId, { prefix: d.prefix, definition: def }, problems, actor, versionId, depth + 1);
+  await relayDependents(tx, orgId, { id: d.id, definition: def }, problems, actor, versionId, depth + 1);
   return true;
 }
 
@@ -198,8 +241,8 @@ async function relayOne(tx: Db, orgId: string, base: Pick<KindRow, 'prefix' | 'd
 export async function relayShipped(db: Db, log: Logger): Promise<number> {
   let changed = 0;
   for (const base of BASE_KINDS) {
-    const shipped = { prefix: base, definition: shippedDef(base) };
-    const ids = await db.query<{ id: string }>("select id from item_kinds where definition ->> 'base' = $1 order by org_id, prefix", [base]);
+    const shipped: ShippedBase = { definition: shippedDef(base) };
+    const ids = await db.query<{ id: string }>("select id from item_kinds where definition ->> 'base' = $1 and builtin is null order by org_id, address", [base]);
     for (const { id } of ids) {
       const problems: string[] = [];
       try {
@@ -222,59 +265,79 @@ export async function relayShipped(db: Db, log: Logger): Promise<number> {
 /**
  * Registers, changes, or drops the kind a document's head defines, inside
  * the save's transaction, so a save that would break a kind saves nothing.
- * A kind with items keeps its block and its prefix, and keeps every state
- * an item is in. A kind another kind builds on keeps its block and its
- * prefix too, and a change to it reaches the kinds built on it.
+ * A kind with items keeps its block, and keeps every state an item is in.
+ * A kind another kind builds on keeps its block too, and a change to it
+ * reaches the kinds built on it.
  */
 export async function registerKind(tx: Db, input: Registering): Promise<KindRow | undefined> {
   const existing = await maybe<KindRow>(tx, 'select * from item_kinds where document_id = $1', [input.documentId]);
   const block = input.doc?.kind;
-  const built = block?.base !== undefined ? await builtOn(tx, input, block.prefix, block.base) : undefined;
-  const def = input.doc ? kindOf(input.doc, built) : undefined;
+  const built = block?.base !== undefined ? await builtOn(tx, input, block.name, block.base) : undefined;
+  const laid = input.doc ? kindOf(input.doc, built?.definition) : undefined;
   const counted = existing ? await tx.query<{ state: string; n: number }>('select state, count(*)::int as n from items where kind_id = $1 group by state', [existing.id]) : [];
   const items = counted.reduce((s, r) => s + Number(r.n), 0);
-  const dependents = existing ? (await dependentsOf(tx, input.orgId, existing.prefix)).map((d) => d.prefix) : [];
-  if (!def) {
+  const dependents = existing ? (await dependentsOf(tx, input.orgId, existing.id)).map((d) => d.address) : [];
+  if (!laid) {
     if (!existing) return undefined;
-    if (items) throw badRequest(`this document defines kind ${existing.prefix}, which has ${items} item(s); a kind with items keeps its kind block`);
-    if (dependents.length) throw badRequest(`kinds ${dependents.join(', ')} build on ${existing.prefix}, so it keeps its kind block; change their base first`);
+    if (items) throw badRequest(`this document defines kind ${existing.address}, which has ${items} item(s); a kind with items keeps its kind block`);
+    if (dependents.length) throw badRequest(`kinds ${dependents.join(', ')} build on ${existing.address}, so it keeps its kind block; change their base first`);
     await tx.query('delete from item_kinds where id = $1', [existing.id]);
     return undefined;
   }
-  if (existing && existing.prefix !== def.prefix && items) throw badRequest(`kind ${existing.prefix} has ${items} item(s), so its prefix never changes; keep prefix: ${existing.prefix}`);
-  if (existing && existing.prefix !== def.prefix && dependents.length) throw badRequest(`kinds ${dependents.join(', ')} build on ${existing.prefix}, so its prefix never changes; keep prefix: ${existing.prefix}`);
+  const at = await maybe<{ address: string }>(tx, "select w.slug || '/' || d.slug as address from documents d join workspaces w on w.id = $2 where d.id = $1", [input.documentId, input.workspaceId]);
+  if (!at) throw badRequest('the document that defines this kind is gone');
+  const address = at.address;
+  const id = existing?.id ?? randomId();
+  const def = await resolved(tx, input.orgId, { id, address }, laid, block?.parts ?? [], built);
+  const held = await maybe<{ name: string }>(tx, 'select name from item_kinds where org_id = $1 and address = $2 and document_id is distinct from $3', [input.orgId, address, input.documentId]);
+  if (held) throw badRequest(`this space's ${held.name} list is at ${address} already; save this kind under another name`);
   // A space keeps one kind for each front door and inbox (VAN-3103): a second is refused, naming the one it has.
   const job = jobOf(def);
   if (job && (!existing || jobOf(existing.definition) !== job || existing.workspace_id !== input.workspaceId)) {
-    const others = await tx.query<KindRow>('select * from item_kinds where org_id = $1 and workspace_id = $2 and document_id <> $3', [input.orgId, input.workspaceId, input.documentId]);
+    const others = await tx.query<KindRow>('select * from item_kinds where org_id = $1 and workspace_id = $2 and document_id is distinct from $3', [input.orgId, input.workspaceId, input.documentId]);
     const has = others.find((k) => jobOf(k.definition) === job);
-    if (has) throw badRequest(`this space already has a ${job} kind, ${has.prefix} (${has.name}); a space keeps one kind for each of ${Object.keys(ONE_PER_SPACE).join(', ')} (VAN-3103). Add what you need to ${has.prefix}'s kind block instead`, { kind: has.prefix });
+    if (has) throw badRequest(`this space already has a ${job} kind, ${has.address} (${has.name}); a space keeps one kind for each of ${Object.keys(ONE_PER_SPACE).join(', ')} (VAN-3103). Add what you need to its kind block instead`, { kind: has.address });
     // A space's first request kind opens its door to the organization (VAN-2027); its owner closes it by taking that filer away.
     if (job === 'request') await openDoor(tx, input.orgId, input.workspaceId);
   }
-  const taken = await prefixTaken(tx, input.orgId, def.prefix, { kindDocument: input.documentId });
-  if (taken) throw badRequest(`the prefix ${def.prefix} is taken in this organization by ${taken === 'registry' ? 'a decision registry' : 'another kind'}; prefixes, registries, and workspace names share one namespace, so pick another`);
   for (const r of counted) {
-    if (!def.states.some((s) => s.id === r.state) && def.restate?.[r.state] === undefined) throw badRequest(`${r.n} item(s) of kind ${def.prefix} are in state ${r.state}, which the lifecycle no longer draws; keep the state, move them out first, or name the state each takes under kind.restate (${r.state}: <state>)`);
+    if (!def.states.some((s) => s.id === r.state) && def.restate?.[r.state] === undefined) throw badRequest(`${r.n} item(s) of kind ${address} are in state ${r.state}, which the lifecycle no longer draws; keep the state, move them out first, or name the state each takes under kind.restate (${r.state}: <state>)`);
   }
   const labelsLeft = existing ? await strandedLabels(tx, existing, def, def.relabel) : [];
   if (labelsLeft.length) throw badRequest(`nothing was saved: ${labelsLeft.join('; ')}`);
   const actor = input.writer ? actorOf(input.writer) : HUB;
   if (existing) {
-    await tx.query('update item_kinds set prefix = $2, name = $3, definition = $4, version_id = $5, workspace_id = $6, updated_at = now() where id = $1', [existing.id, def.prefix, def.name, JSON.stringify(def), input.versionId, input.workspaceId]);
+    await tx.query('update item_kinds set address = $2, name = $3, definition = $4, version_id = $5, workspace_id = $6, updated_at = now() where id = $1', [existing.id, address, def.name, JSON.stringify(def), input.versionId, input.workspaceId]);
     // A changed roster or lifecycle names the kind's items again, so who sees them follows the file.
     if (items && (JSON.stringify(existing.definition.roles) !== JSON.stringify(def.roles) || JSON.stringify(existing.definition.moves) !== JSON.stringify(def.moves))) await renameKinds(tx, input.orgId, [existing.id]);
     if (items && JSON.stringify(existing.definition.moves) !== JSON.stringify(def.moves)) await reworkLater(tx, input.orgId, existing.id);
     await restateItems(tx, input.orgId, existing, def, def.restate ?? {}, actor, input.versionId);
     await relabelItems(tx, input.orgId, existing, def, def.relabel ?? {}, actor, input.versionId);
     const problems: string[] = [];
-    await relayDependents(tx, input.orgId, { prefix: def.prefix, definition: def }, problems, actor, input.versionId);
-    if (problems.length) throw badRequest(`nothing was saved: this change to kind ${def.prefix} would strand what builds on it. ${problems.join('; ')}. Keep what they rely on, or change those kinds first`, { kinds: [...new Set(problems.map((x) => /^kind (\S+?):?\s/.exec(x)?.[1] ?? ''))].filter(Boolean) });
-    return { ...existing, prefix: def.prefix, name: def.name, definition: def, version_id: input.versionId, workspace_id: input.workspaceId };
+    await relayDependents(tx, input.orgId, { id: existing.id, definition: def }, problems, actor, input.versionId);
+    if (problems.length) throw badRequest(`nothing was saved: this change to kind ${address} would strand what builds on it. ${problems.join('; ')}. Keep what they rely on, or change those kinds first`, { kinds: [...new Set(problems.map((x) => /^kind (\S+?):?\s/.exec(x)?.[1] ?? ''))].filter(Boolean) });
+    if (block?.prefix) await legacyCode(tx, input.orgId, input.workspaceId, existing.id, block.prefix);
+    if (existing.address !== address) await resolveWaiting(tx, input.orgId);
+    return { ...existing, address, name: def.name, definition: def, version_id: input.versionId, workspace_id: input.workspaceId };
   }
+  await tx.query('insert into item_kinds (id, org_id, workspace_id, document_id, address, name, definition, version_id) values ($1, $2, $3, $4, $5, $6, $7, $8)', [id, input.orgId, input.workspaceId, input.documentId, address, def.name, JSON.stringify(def), input.versionId]);
+  if (block?.prefix) await legacyCode(tx, input.orgId, input.workspaceId, id, block.prefix);
+  await resolveWaiting(tx, input.orgId);
+  return { id, org_id: input.orgId, workspace_id: input.workspaceId, document_id: input.documentId, address, name: def.name, definition: def, version_id: input.versionId, series_id: null, builtin: null };
+}
+
+/**
+ * Gives a space a list the hub ships (VAN-3144): a kind with no document,
+ * the shipped kind under the list's name. Answers undefined when the space
+ * holds a kind at that address already.
+ */
+export async function registerBuiltin(tx: Db, ws: { readonly id: string; readonly org_id: string; readonly slug: string }, base: BaseKindName, slug: string, name: string): Promise<KindRow | undefined> {
+  const address = `${ws.slug}/${slug}`;
+  if (await maybe(tx, 'select 1 as x from item_kinds where org_id = $1 and address = $2', [ws.org_id, address])) return undefined;
   const id = randomId();
-  await tx.query('insert into item_kinds (id, org_id, workspace_id, document_id, prefix, name, definition, version_id) values ($1, $2, $3, $4, $5, $6, $7, $8)', [id, input.orgId, input.workspaceId, input.documentId, def.prefix, def.name, JSON.stringify(def), input.versionId]);
-  return { id, org_id: input.orgId, workspace_id: input.workspaceId, document_id: input.documentId, prefix: def.prefix, name: def.name, definition: def, version_id: input.versionId, next_number: 1 };
+  const def = builtinDef(base, name);
+  await tx.query("insert into item_kinds (id, org_id, workspace_id, builtin, address, name, definition, version_id) values ($1, $2, $3, $4, $5, $6, $7, '')", [id, ws.org_id, ws.id, base, address, name, JSON.stringify(def)]);
+  return { id, org_id: ws.org_id, workspace_id: ws.id, document_id: null, address, name, definition: def, version_id: '', series_id: null, builtin: base };
 }
 
 /** Queues the kind's open items to be worked out again once the save commits: moves it draws now may put them elsewhere (VAN-3136). */
@@ -296,28 +359,44 @@ function canonical(v: unknown): string {
  * whose file no longer reads as a kind is left as it was and logged.
  */
 export async function relayKinds(db: Db, log: Logger): Promise<number> {
-  const rows = await db.query<{ id: string; org_id: string; prefix: string; definition: KindDef; yaml: string; version_id: string }>('select k.id, k.org_id, k.prefix, k.definition, k.version_id, v.yaml from item_kinds k join documents d on d.id = k.document_id join versions v on v.id = d.head_version_id');
-  const byPrefix = new Map(rows.map((r) => [`${r.org_id}/${r.prefix}`, r]));
+  type Row = { id: string; org_id: string; address: string; name: string; builtin: BaseKindName | null; definition: KindDef; yaml: string | null; version_id: string };
+  const rows = await db.query<Row>('select k.id, k.org_id, k.address, k.name, k.builtin, k.definition, k.version_id, v.yaml from item_kinds k left join documents d on d.id = k.document_id left join versions v on v.id = d.head_version_id');
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const named = new Map(rows.map((r) => [`${r.org_id}/${r.address}`, r]));
+  // A code that was once a kind's prefix still names it as a base.
+  for (const c of await db.query<{ org_id: string; code: string; kind_id: string }>('select org_id, code, kind_id from key_codes where kind_id is not null')) {
+    const r = byId.get(c.kind_id);
+    if (r) named.set(`${c.org_id}/${c.code}`, r);
+  }
   const laid = new Map<string, KindDef>();
   const open = new Set<string>();
   // A kind as it lays now: its base first, so a chain lays from the shipped kind down.
-  const lay = (r: (typeof rows)[number]): KindDef => {
-    const at = `${r.org_id}/${r.prefix}`;
-    const done = laid.get(at);
+  const lay = (r: Row): KindDef => {
+    const done = laid.get(r.id);
     if (done) return done;
+    if (r.builtin) return builtinDef(r.builtin, r.name);
     if (!r.definition.base) return r.definition;
-    if (open.has(at)) throw new Error(`a loop of bases through ${r.prefix}`);
-    open.add(at);
+    if (open.has(r.id)) throw new Error(`a loop of bases through ${r.address}`);
+    open.add(r.id);
     try {
-      const doc = parseDocumentText(r.yaml, 'kind.vantage.yaml').document;
+      const doc = r.yaml ? parseDocumentText(r.yaml, 'kind.vantage.yaml').document : undefined;
       const base = doc?.kind?.base;
-      const up = base !== undefined && !isShipped(base) ? byPrefix.get(`${r.org_id}/${base}`) : undefined;
-      const def = doc ? kindOf(doc, up ? lay(up) : undefined) : undefined;
-      if (!def) throw new Error('its file no longer defines a kind');
-      laid.set(at, def);
+      const up = base !== undefined && !isShipped(base) ? named.get(`${r.org_id}/${base}`) : undefined;
+      const over = up ? lay(up) : undefined;
+      const built = doc ? kindOf(doc, over) : undefined;
+      if (!built) throw new Error('its file no longer defines a kind');
+      const home = r.address.slice(0, r.address.indexOf('/'));
+      const ids = new Set(over?.partIds ?? []);
+      for (const n of doc?.kind?.parts ?? []) {
+        const k = named.get(`${r.org_id}/${n}`) ?? named.get(`${r.org_id}/${home}/${n.toLowerCase()}`);
+        if (k) ids.add(k.id);
+      }
+      const { baseId: _was, ...rest } = built;
+      const def: KindDef = { ...rest, partIds: [...ids], ...(up ? { baseId: up.id } : {}) };
+      laid.set(r.id, def);
       return def;
     } finally {
-      open.delete(at);
+      open.delete(r.id);
     }
   };
   let changed = 0;
@@ -328,15 +407,15 @@ export async function relayKinds(db: Db, log: Logger): Promise<number> {
       if (canonical(def) !== canonical(r.definition)) {
         await db.query('update item_kinds set definition = $2, updated_at = now() where id = $1', [r.id, JSON.stringify(def)]);
         changed++;
-        log.info('kinds.relaid', { kind: r.prefix, base: def.base });
+        log.info('kinds.relaid', { kind: r.address, base: def.base });
       }
       // A state a base no longer draws moves its items by the base's restate map (VAN-3137); a state it puts in another class takes its items with it.
-      const restate = def.restate ?? inheritedRestate(def, (prefix) => byPrefix.get(`${r.org_id}/${prefix}`), lay);
+      const restate = def.restate ?? inheritedRestate(def, (name) => named.get(`${r.org_id}/${name}`), lay);
       const n = await db.transaction((tx) => restateItems(tx, r.org_id, r, def, restate, HUB, r.version_id));
-      if (n) log.info('kinds.reclassed', { kind: r.prefix, items: n });
+      if (n) log.info('kinds.reclassed', { kind: r.address, items: n });
       restated += n;
     } catch (err) {
-      log.warn('kinds.relay.failed', { kind: r.prefix, error: (err as Error).message });
+      log.warn('kinds.relay.failed', { kind: r.address, error: (err as Error).message });
     }
   }
   log.info('kinds.relay.end', { kinds: rows.length, changed, restated });

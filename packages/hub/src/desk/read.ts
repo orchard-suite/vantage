@@ -8,7 +8,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { mine, type Mine } from '../tracking/mine.ts';
 import { find, people, type Row } from '../tracking/read.ts';
-import { kindByPrefix, rootOf } from '../tracking/kinds.ts';
+import { rootOf, type KindDef } from '../tracking/kinds.ts';
 import { isProposal } from '../tracking/proposal.ts';
 import { isInsight } from '../insights/insight.ts';
 import { listMentions, type MentionItem } from '../mentions.ts';
@@ -26,22 +26,16 @@ export const MENTION_DAYS = 7;
 /** The most rows each check list reads. */
 const CHECK_PAGE = 20;
 
-/** The keys among these whose kind is a proposal, an insight, or a task, each kind read once. */
+/** The keys among these whose kind is a proposal, an insight, or a task. */
 async function formKeys(ctx: AppContext, orgId: string, keys: readonly string[]): Promise<{ proposals: Set<string>; insights: Set<string>; tasks: Set<string> }> {
-  const kinds = new Map<string, 'proposal' | 'insight' | 'task' | undefined>();
   const proposals = new Set<string>();
   const insights = new Set<string>();
   const tasks = new Set<string>();
-  for (const key of keys) {
-    const prefix = key.slice(0, key.lastIndexOf('-'));
-    if (!kinds.has(prefix)) {
-      const kind = await kindByPrefix(ctx.dbRead, orgId, prefix);
-      kinds.set(prefix, !kind ? undefined : isProposal(kind.definition) ? 'proposal' : isInsight(kind.definition) ? 'insight' : rootOf(kind.definition) === 'task' ? 'task' : undefined);
-    }
-    const form = kinds.get(prefix);
-    if (form === 'proposal') proposals.add(key);
-    else if (form === 'insight') insights.add(key);
-    else if (form === 'task') tasks.add(key);
+  const rows = keys.length ? await ctx.dbRead.query<{ key: string; definition: KindDef }>('select i.key, k.definition from item_rows i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.key = any($2::text[])', [orgId, [...keys]]) : [];
+  for (const r of rows) {
+    if (isProposal(r.definition)) proposals.add(r.key);
+    else if (isInsight(r.definition)) insights.add(r.key);
+    else if (rootOf(r.definition) === 'task') tasks.add(r.key);
   }
   return { proposals, insights, tasks };
 }

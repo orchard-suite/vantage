@@ -67,8 +67,8 @@ describe("an outcome's budget against its spend", () => {
     expect(said.message).toBe('saved budgets: 2 set, 0 lifted');
     expect((await writeBudgets(t.ctx, a, `- outcome PLAN-2: 1000 USD\n- outcome PLAN-3: 500 USD\n`)).status).toBe('unchanged');
     // Six hours on a part of PLAN-2 and a 12.50 USD run on it; a run in another currency is named, not counted.
-    await logTime(t.ctx, a, [{ day: dayOf(), hours: 6, item: 'SW-1' }]);
-    await ran('SW-1', 12.5);
+    await logTime(t.ctx, a, [{ day: dayOf(), hours: 6, item: 'PLAN-4' }]);
+    await ran('PLAN-4', 12.5);
     await ran('PLAN-2', 3, 'EUR');
     const saved = (await card('PLAN-2')).money!;
     expect(saved).toMatchObject({ currency: 'USD', budget: 1000, parts: null, hours: 6, labor: 600, runs: 12.5, spent: 612.5, unpriced: false, other: [{ amount: 3, currency: 'EUR' }] });
@@ -88,7 +88,7 @@ describe("an outcome's budget against its spend", () => {
     expect(budgets).toContain('- outcome PLAN-1: 600 USD; 612.50 USD is spent');
     expect((await writeBudgets(t.ctx, a, `- outcome PLAN-2: 1000 USD\n- outcome PLAN-3: 500 USD\n`)).message).toBe('saved budgets: 0 set, 1 lifted');
     // Work that is no outcome takes no budget.
-    await expect(writeBudgets(t.ctx, a, '- outcome SW-1: 10 USD\n')).rejects.toThrow('a budget goes on an outcome');
+    await expect(writeBudgets(t.ctx, a, '- outcome PLAN-4: 10 USD\n')).rejects.toThrow('a budget goes on an outcome');
     // With no rate in its currency, hours are named and priced at nothing.
     const s = await timeSetting(t.ctx.db, a.orgId);
     await writeTime(t.ctx, a, timeText({ ...s, rate: undefined }), 'api');
@@ -99,7 +99,7 @@ describe("an outcome's budget against its spend", () => {
     const { t, a, b, slug, rate, card } = await world();
     await rate(100);
     await writeBudgets(t.ctx, a, '- outcome PLAN-2: 300 USD\n- outcome PLAN-3: 500 USD\n');
-    await logTime(t.ctx, a, [{ day: dayOf(), hours: 4, item: 'SW-1' }]);
+    await logTime(t.ctx, a, [{ day: dayOf(), hours: 4, item: 'PLAN-4' }]);
     // An author with no analytics grant sees no money, on the card, its text, its page, or the budgets text, and sets none.
     expect((await card('PLAN-2', b)).money).toBeUndefined();
     expect((await read(t.ctx, b, ['PLAN-2'])).text).not.toContain('money:');

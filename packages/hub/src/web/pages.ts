@@ -44,7 +44,7 @@ import { allowance } from '../revise/limits.ts';
 import { startExamples, starter, starterPicture } from './starters.ts';
 import { libraryRoutes } from './library-routes.ts';
 import { docRoutes } from './doc-page.ts';
-import { kindsIn } from '../tracking/kinds.ts';
+import { kindAmong, kindsIn } from '../tracking/kinds.ts';
 import { workRoutes } from './work-routes.ts';
 import { workTabModel } from './work-model.ts';
 import { floorRoutes } from './floor-routes.ts';
@@ -163,17 +163,17 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     }
     if (tab === 'analytics') {
       const v = kinds.length ? await analyticsView(ctx, p, workspace.slug, c.req.query('p')) : undefined;
-      const found = v ? kinds.find((k) => k.prefix === c.req.query('kind')) : undefined;
-      const kind = found ? { prefix: found.prefix, name: found.name } : undefined;
+      const found = v && c.req.query('kind') ? await kindAmong(ctx.dbRead, p.orgId, kinds, c.req.query('kind')!, workspace.slug) : undefined;
+      const kind = found ? { address: found.address, name: found.name } : undefined;
       const work = v ? workHeadModel({ ...(kind ? { kind } : {}), spaceName: head.name, words: `How work flows, week of ${dayText(v.answer.lens.week)}`, tabs: workTabList(workspace, kind, viewsOf(found), 'analytics') }) : undefined;
       const analytics = v ? analyticsModel(v, analyticsHref({ zoom: workspace.slug, base: `/w/${encodeURIComponent(workspace.slug)}?tab=analytics` })) : undefined;
       const crumbs = kind ? [...spaceCrumbs, ...workCrumbs(workspace, kind, 'Analytics')] : partCrumbs('Analytics');
-      return sendPage(ctx, c, { ...partBase, node: kind ? `work:${kind.prefix}` : 'part:analytics', crumbs, view: { kind: 'analytics', head, ...(work ? { work } : {}), ...(analytics ? { analytics } : {}) } });
+      return sendPage(ctx, c, { ...partBase, node: kind ? `work:${kind.address}` : 'part:analytics', crumbs, view: { kind: 'analytics', head, ...(work ? { work } : {}), ...(analytics ? { analytics } : {}) } });
     }
     const work = await workTabModel(ctx, p, kinds, c.req.query(), workspace);
     const kind = work.current;
     const here = work.all?.lineup ? 'Lineup' : work.display ? VIEW_TEXT[work.display.view] : 'Work';
-    return sendPage(ctx, c, { ...partBase, node: kind ? `work:${kind.prefix}` : 'work', crumbs: [...spaceCrumbs, ...workCrumbs(workspace, kind && { prefix: kind.prefix, name: kind.name }, here)], view: { kind: 'work', head, work: workView(workspace, work) } });
+    return sendPage(ctx, c, { ...partBase, node: kind ? `work:${kind.address}` : 'work', crumbs: [...spaceCrumbs, ...workCrumbs(workspace, kind && { address: kind.address, name: kind.name }, here)], view: { kind: 'work', head, work: workView(workspace, work) } });
   });
 
   // A permanent link opens the thing wherever it is now (VAN-3045).

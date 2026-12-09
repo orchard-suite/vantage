@@ -60,7 +60,7 @@ describe('many writers at once', () => {
   test('a rewrite of a thing the run never read is refused, for a record, an item, a page, and a document', async () => {
     for (const [address, text] of [
       ['SHOP-3001', RECORD('Cache nothing.')],
-      ['SW-1', ITEM.replace('First line.', 'Changed.')],
+      ['ADA-1', ITEM.replace('First line.', 'Changed.')],
       [`${space}/shop/pages/overview.md`, '# Overview\n\nChanged.\n'],
       [`${space}/shop`, DOC.replace('node service', 'go service')],
     ] as const) {
@@ -94,21 +94,21 @@ describe('many writers at once', () => {
 
     // An item: run two holds an old copy; run one changes the title and the second line; run two changes the size and the first line.
     // The writer sends back the whole text it read, url and the hub's computed fields included.
-    const held = (await two.call('vantage_read', { addresses: ['SW-1'] })).split('\n').slice(1).join('\n');
+    const held = (await two.call('vantage_read', { addresses: ['ADA-1'] })).split('\n').slice(1).join('\n');
     expect(held).toContain('url: ');
-    await one.call('vantage_patch', { edits: [{ address: 'SW-1', old: 'title: Cache the price list', new: 'title: Cache the price list per region' }, { address: 'SW-1', old: 'Second line.', new: 'Second line, edited.' }] });
-    const item = await two.call('vantage_write', { writes: [{ address: 'SW-1', text: held.replace('size: small', 'size: medium').replace('First line.', 'First line, edited.') }] });
+    await one.call('vantage_patch', { edits: [{ address: 'ADA-1', old: 'title: Cache the price list', new: 'title: Cache the price list per region' }, { address: 'ADA-1', old: 'Second line.', new: 'Second line, edited.' }] });
+    const item = await two.call('vantage_write', { writes: [{ address: 'ADA-1', text: held.replace('size: small', 'size: medium').replace('First line.', 'First line, edited.') }] });
     expect(item).toContain('merged with what changed since version');
-    const card = await one.call('vantage_read', { addresses: ['SW-1'] });
+    const card = await one.call('vantage_read', { addresses: ['ADA-1'] });
     expect(card).toContain('title: Cache the price list per region');
     expect(card).toContain('size: medium');
     expect(card).toContain('First line, edited.');
     expect(card).toContain('Second line, edited.');
     // Both change the title from the same version: nothing is saved, and the conflict names the field.
-    await two.call('vantage_read', { addresses: ['SW-1'] });
-    const latest = (await one.call('vantage_read', { addresses: ['SW-1'] })).split('\n').slice(1).join('\n');
-    await one.call('vantage_patch', { edits: [{ address: 'SW-1', old: 'per region', new: 'per country' }] });
-    const clash = await two.attempt('vantage_write', { writes: [{ address: 'SW-1', text: latest.replace('per region', 'per city') }] });
+    await two.call('vantage_read', { addresses: ['ADA-1'] });
+    const latest = (await one.call('vantage_read', { addresses: ['ADA-1'] })).split('\n').slice(1).join('\n');
+    await one.call('vantage_patch', { edits: [{ address: 'ADA-1', old: 'per region', new: 'per country' }] });
+    const clash = await two.attempt('vantage_write', { writes: [{ address: 'ADA-1', text: latest.replace('per region', 'per city') }] });
     expect(clash.isError).toBe(true);
     expect(clash.text).toContain('(title)');
   });
@@ -158,8 +158,8 @@ describe('many writers at once', () => {
     const told = await t.ctx.db.query<{ kind: string; title: string }>("select kind, title from notifications where kind = 'question' and user_id = $1", [ownerId]);
     expect(told.some((n) => n.title.includes(`asks on ${space}/shop#views.context`))).toBe(true);
     // On an item the lease is the claim, and the note is the item's own.
-    expect(await one.call('vantage_tool', { tool: 'vantage_lease', arguments: { address: 'SW-1' } })).toContain('SW-1 is claimed by you');
-    expect(await two.call('vantage_tool', { tool: 'vantage_lease', arguments: { address: 'SW-1', note: 'I changed the size.' } })).toContain('SW-1');
-    expect(await one.call('vantage_read', { addresses: ['SW-1#notes'] })).toContain('I changed the size.');
+    expect(await one.call('vantage_tool', { tool: 'vantage_lease', arguments: { address: 'ADA-1' } })).toContain('ADA-1 is claimed by you');
+    expect(await two.call('vantage_tool', { tool: 'vantage_lease', arguments: { address: 'ADA-1', note: 'I changed the size.' } })).toContain('ADA-1');
+    expect(await one.call('vantage_read', { addresses: ['ADA-1#notes'] })).toContain('I changed the size.');
   });
 });

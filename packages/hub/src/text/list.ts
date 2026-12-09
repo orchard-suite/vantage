@@ -18,6 +18,8 @@ import { recordAt, requireDocumentAt } from './things.ts';
 import { workspaceAt } from './workspace-at.ts';
 import { itemThing, placeAddress } from './items.ts';
 import { find as findItems } from '../tracking/read.ts';
+import { findItem } from '../tracking/access.ts';
+import { kindNamed } from '../tracking/kinds.ts';
 import { standardThing } from '../standards/text.ts';
 
 export interface Listed {
@@ -52,15 +54,18 @@ async function registryThings(ctx: AppContext, p: Principal, prefix: string): Pr
   return out;
 }
 
-const itemPath = (prefix: string, key: string, title: string): string => `work/${prefix}/${key}-${slug(title).slice(0, 60) || 'item'}.md`;
+/** An item's file sits under its kind's address, `work/<space>/<kind>/`, so a new file there is made in that kind. */
+const itemPath = (kind: string, key: string, title: string): string => `work/${kind}/${key}-${slug(title).slice(0, 60) || 'item'}.md`;
 
 /** A kind's items as files, the newest first, up to a working copy's worth. */
-async function kindThings(ctx: AppContext, p: Principal, prefix: string): Promise<Listed[]> {
-  const page = await findItems(ctx, p, { kinds: [prefix], limit: 100 });
+async function kindThings(ctx: AppContext, p: Principal, name: string): Promise<Listed[]> {
+  // A kind named by an old code still lays its items out under its address.
+  const kind = (await kindNamed(ctx.db, p.orgId, name))?.address ?? name;
+  const page = await findItems(ctx, p, { kinds: [kind], limit: 100 });
   const out: Listed[] = [];
   for (const r of page.rows) {
     const t = await itemThing(ctx, p, r.key);
-    out.push({ address: r.key, path: itemPath(prefix, r.key, r.title), version: t.version, hash: await sha256(t.text) });
+    out.push({ address: r.key, path: itemPath(kind, r.key, r.title), version: t.version, hash: await sha256(t.text) });
   }
   return out;
 }
@@ -73,7 +78,8 @@ export async function listThings(ctx: AppContext, p: Principal, given: Address):
     case 'item': {
       const t = await itemThing(ctx, p, a.key);
       const title = /^title: (.*)$/m.exec(t.text)?.[1] ?? 'item';
-      return [{ address: t.address, path: itemPath(a.key.slice(0, a.key.lastIndexOf('-')), t.address, title), version: t.version, hash: await sha256(t.text) }];
+      const { kind } = await findItem(ctx, p, t.address);
+      return [{ address: t.address, path: itemPath(kind.address, t.address, title), version: t.version, hash: await sha256(t.text) }];
     }
     case 'document':
       return documentThings(ctx, p, a);

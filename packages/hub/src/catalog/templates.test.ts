@@ -77,7 +77,7 @@ const hand = (s: Awaited<ReturnType<typeof seeded>>, who: string, key: string, t
 describe('agent templates on an item', () => {
   test('offers only what the catalog lets the reader see, on the item kind, with an agent here', async () => {
     const s = await seeded();
-    const mine = await offer(s, 'bob@example.com', 'CR-1');
+    const mine = await offer(s, 'bob@example.com', 'ACOM-1');
     expect(mine).toEqual({ templates: [expect.objectContaining({ name: 'brief-writer', discipline: 'work', version: 3, agentId: s.agents['brief-writer'] })], mayHand: true });
     // The catalog was asked as the hub, for this person, about each template it could offer.
     const asked = s.net.calls.filter((c) => c.url.endsWith('/v1/access/lets-in')).map((c) => JSON.parse(c.body!));
@@ -85,69 +85,69 @@ describe('agent templates on an item', () => {
     expect(asked.some((a: { entity: string }) => a.entity.endsWith(':code-fixer') || a.entity.endsWith(':ghost'))).toBe(false);
     expect(s.net.calls[0]!.headers['authorization']).toBe('Bearer ask-123');
     // The vetting audience sees the held template too.
-    expect((await offer(s, VETTING, 'CR-2')).templates.map((x) => x.name)).toEqual(['brief-writer', 'new-writer']);
+    expect((await offer(s, VETTING, 'ACOM-2')).templates.map((x) => x.name)).toEqual(['brief-writer', 'new-writer']);
     // Someone who does not own the item sees the offer, and may not hand it.
-    expect((await offer(s, 'cy@example.com', 'CR-1')).mayHand).toBe(false);
+    expect((await offer(s, 'cy@example.com', 'ACOM-1')).mayHand).toBe(false);
   });
 
   test('handing an item delegates it to the template agent, onto the broker, and fires its routine', async () => {
     const s = await seeded();
     const standing = await grantStanding(s.t.ctx, s.ada.principal, { agent: s.agents['brief-writer']!, scope: 'customers', policy: ['file', 'link', 'status'], ends: `${new Date().getUTCFullYear() + 1}-06-30` });
     await makeRoutine(s.t.ctx, s.ada.principal, { delegation: standing.number, name: 'Write the brief', on: 'delegated' });
-    const r = await hand(s, 'bob@example.com', 'CR-1', 'brief-writer');
+    const r = await hand(s, 'bob@example.com', 'ACOM-1', 'brief-writer');
     expect(r.status).toBe(200);
-    expect(await r.json()).toMatchObject({ status: 'done', key: 'CR-1', template: 'brief-writer' });
-    expect((await hand(s, 'bob@example.com', 'CR-1', 'brief-writer')).status).toBe(200);
-    const item = (await findItem(s.t.ctx, s.bob.principal, 'CR-1')).item;
+    expect(await r.json()).toMatchObject({ status: 'done', key: 'ACOM-1', template: 'brief-writer' });
+    expect((await hand(s, 'bob@example.com', 'ACOM-1', 'brief-writer')).status).toBe(200);
+    const item = (await findItem(s.t.ctx, s.bob.principal, 'ACOM-1')).item;
     expect(item.delegate).toEqual({ agentId: s.agents['brief-writer']!, userId: s.ada.principal.userId, by: s.bob.principal.userId });
     const out = await s.t.ctx.db.query<{ type: string; data: { agents: string[] } }>("select type, data from event_outbox where type = 'vantage.item.delegated'");
     expect(out.length).toBe(1);
     expect(out[0]!.data.agents).toEqual([`agent:${s.agents['brief-writer']}`]);
-    expect((await fireRoutines(s.t.ctx, s.ada.principal.orgId)).fired.map((f) => [f.routine, f.items])).toEqual([[1, ['CR-1']]]);
+    expect((await fireRoutines(s.t.ctx, s.ada.principal.orgId)).fired.map((f) => [f.routine, f.items])).toEqual([[1, ['ACOM-1']]]);
   });
 
   test('a held template, another kind, a non-owner, no catalog, and a catalog that is down are each refused', async () => {
     const s = await seeded();
-    const held = await hand(s, 'bob@example.com', 'CR-1', 'new-writer');
+    const held = await hand(s, 'bob@example.com', 'ACOM-1', 'new-writer');
     expect(held.status).toBe(404);
     expect(((await held.json()) as { error: string }).error).toContain('it offers brief-writer');
-    expect((await hand(s, 'bob@example.com', 'CR-1', 'code-fixer')).status).toBe(404);
-    expect((await hand(s, 'cy@example.com', 'CR-1', 'brief-writer')).status).toBe(403);
-    expect((await findItem(s.t.ctx, s.bob.principal, 'CR-1')).item.delegate).toBeNull();
-    expect((await hand(s, VETTING, 'CR-2', 'new-writer')).status).toBe(200);
+    expect((await hand(s, 'bob@example.com', 'ACOM-1', 'code-fixer')).status).toBe(404);
+    expect((await hand(s, 'cy@example.com', 'ACOM-1', 'brief-writer')).status).toBe(403);
+    expect((await findItem(s.t.ctx, s.bob.principal, 'ACOM-1')).item.delegate).toBeNull();
+    expect((await hand(s, VETTING, 'ACOM-2', 'new-writer')).status).toBe(200);
 
     const none = await seeded({ ask: false });
-    expect((await none.t.app.request('/api/v1/items/CR-1/templates', { headers: none.browser('bob@example.com') })).status).toBe(404);
+    expect((await none.t.app.request('/api/v1/items/ACOM-1/templates', { headers: none.browser('bob@example.com') })).status).toBe(404);
     const down = await seeded({ down: true });
-    expect(await offer(down, 'bob@example.com', 'CR-1')).toEqual({ templates: [], mayHand: true, error: 'down for upkeep' });
-    expect((await hand(down, 'bob@example.com', 'CR-1', 'brief-writer')).status).toBe(502);
+    expect(await offer(down, 'bob@example.com', 'ACOM-1')).toEqual({ templates: [], mayHand: true, error: 'down for upkeep' });
+    expect((await hand(down, 'bob@example.com', 'ACOM-1', 'brief-writer')).status).toBe(502);
   });
 
   test('an agent reads the templates an item offers and hands it to one by name, as the page does', async () => {
     const s = await seeded();
-    const part = await itemPart(s.t.ctx, s.bob.principal, 'CR-1', 'templates');
-    expect(part).toContain('CR-1 agent templates: 1 offered to you');
+    const part = await itemPart(s.t.ctx, s.bob.principal, 'ACOM-1', 'templates');
+    expect(part).toContain('ACOM-1 agent templates: 1 offered to you');
     expect(part).toContain('  brief-writer  brief-writer  work  a-model  v3  tests passed');
-    expect(part).toContain('{"item": "CR-1", "delegate": "<name>"}');
+    expect(part).toContain('{"item": "ACOM-1", "delegate": "<name>"}');
     // Someone who does not own it reads the offer, and is told who hands it over.
-    expect(await itemPart(s.t.ctx, s.cy.principal, 'CR-1', 'templates')).toContain("only CR-1's owner hands it to one");
+    expect(await itemPart(s.t.ctx, s.cy.principal, 'ACOM-1', 'templates')).toContain("only ACOM-1's owner hands it to one");
 
-    const r = await runAction(s.t.ctx, s.bob.principal, { item: 'CR-1', delegate: 'brief-writer' });
+    const r = await runAction(s.t.ctx, s.bob.principal, { item: 'ACOM-1', delegate: 'brief-writer' });
     expect(r.status).toBe('done');
-    expect((await findItem(s.t.ctx, s.bob.principal, 'CR-1')).item.delegate).toMatchObject({ agentId: s.agents['brief-writer']!, by: s.bob.principal.userId });
+    expect((await findItem(s.t.ctx, s.bob.principal, 'ACOM-1')).item.delegate).toMatchObject({ agentId: s.agents['brief-writer']!, by: s.bob.principal.userId });
     // A held template is not a name it takes, and the refusal names what is offered.
-    await expect(runAction(s.t.ctx, s.bob.principal, { item: 'CR-1', delegate: 'new-writer' })).rejects.toThrow(/CR-1 offers you the agent templates brief-writer/);
-    await expect(runAction(s.t.ctx, s.cy.principal, { item: 'CR-1', delegate: 'brief-writer' })).rejects.toThrow(/only CR-1's owner/);
+    await expect(runAction(s.t.ctx, s.bob.principal, { item: 'ACOM-1', delegate: 'new-writer' })).rejects.toThrow(/ACOM-1 offers you the agent templates brief-writer/);
+    await expect(runAction(s.t.ctx, s.cy.principal, { item: 'ACOM-1', delegate: 'brief-writer' })).rejects.toThrow(/only ACOM-1's owner/);
     // An agent's id, and true, go the way they always did, with no question to the catalog.
     const asked = s.net.calls.length;
-    expect((await runAction(s.t.ctx, s.bob.principal, { item: 'CR-1', delegate: s.agents['code-fixer']! })).status).toBe('done');
-    expect((await runAction(s.t.ctx, s.bob.principal, { item: 'CR-1', delegate: true })).status).toBe('done');
+    expect((await runAction(s.t.ctx, s.bob.principal, { item: 'ACOM-1', delegate: s.agents['code-fixer']! })).status).toBe('done');
+    expect((await runAction(s.t.ctx, s.bob.principal, { item: 'ACOM-1', delegate: true })).status).toBe('done');
     expect(s.net.calls.length).toBe(asked);
 
     const none = await seeded({ ask: false });
-    expect(await itemPart(none.t.ctx, none.bob.principal, 'CR-1', 'templates')).toContain('none, this hub reads no catalog');
+    expect(await itemPart(none.t.ctx, none.bob.principal, 'ACOM-1', 'templates')).toContain('none, this hub reads no catalog');
     const down = await seeded({ down: true });
-    expect(await itemPart(down.t.ctx, down.bob.principal, 'CR-1', 'templates')).toContain('the catalog did not answer (down for upkeep)');
-    await expect(runAction(down.t.ctx, down.bob.principal, { item: 'CR-1', delegate: 'brief-writer' })).rejects.toThrow(/The catalog did not answer for its agent templates: down for upkeep/);
+    expect(await itemPart(down.t.ctx, down.bob.principal, 'ACOM-1', 'templates')).toContain('the catalog did not answer (down for upkeep)');
+    await expect(runAction(down.t.ctx, down.bob.principal, { item: 'ACOM-1', delegate: 'brief-writer' })).rejects.toThrow(/The catalog did not answer for its agent templates: down for upkeep/);
   });
 });

@@ -3,7 +3,8 @@
  * turn, the Stop hook reads the commits this session made (the lines git
  * prints for each, `[branch 1a2b3c4] subject`, in the session's
  * transcript), keeps the ones that landed on the default branch, and the
- * items of the repository's kinds they name. Each item still under way
+ * items of the repository's space they name: every key a space's work
+ * carries is its code and a number (VAN-3144). Each item still under way
  * with a Done when line open, past the lines those commits say they meet,
  * stops the turn once, with its open lines: tick what is met, finish, or
  * say in a note what is left and whose turn it is. The session remembers
@@ -39,11 +40,9 @@ export interface Landed {
 /** What a session's Stop hook already asked about: each item it named, with the commits it had landed for it then. */
 export type Asked = Readonly<Record<string, readonly string[]>>;
 
-/** The items of these kinds that landed commits name, with the lines their `Meets:` trailers name. */
-export function landedIn(commits: readonly LandedCommit[], kinds: readonly string[]): Landed[] {
-  const prefixes = kinds.filter(Boolean).map((k) => k.replace(/[^A-Za-z0-9]/g, ''));
-  if (!prefixes.length) return [];
-  const key = new RegExp(`(?<![A-Za-z0-9_-])((?:${prefixes.join('|')})-\\d+)(?![A-Za-z0-9_]|-\\d)`, 'g');
+/** The keys landed commits name, with the lines their `Meets:` trailers name; the hub says which are the space's items. */
+export function landedIn(commits: readonly LandedCommit[]): Landed[] {
+  const key = /(?<![A-Za-z0-9_-])([A-Z][A-Z0-9]{1,11}-\d{1,9})(?![A-Za-z0-9_]|-\d)/g;
   const found = new Map<string, { meets: Set<number>; shas: Set<string> }>();
   const of = (k: string, sha: string): { meets: Set<number>; shas: Set<string> } => {
     const f = found.get(k) ?? found.set(k, { meets: new Set(), shas: new Set() }).get(k)!;
@@ -56,7 +55,7 @@ export function landedIn(commits: readonly LandedCommit[], kinds: readonly strin
       if (meets) {
         for (const part of meets[1]!.split(/[\s,]+/)) {
           const one = /^#?([A-Za-z][A-Za-z0-9]*-\d+)#(\d{1,3})$/.exec(part);
-          if (one && prefixes.includes(one[1]!.slice(0, one[1]!.lastIndexOf('-')))) of(one[1]!, sha).meets.add(Number(one[2]));
+          if (one && /^[A-Z][A-Z0-9]{1,11}-\d{1,9}$/.test(one[1]!)) of(one[1]!, sha).meets.add(Number(one[2]));
         }
         continue;
       }
@@ -81,6 +80,8 @@ export function remember(asked: Asked, landed: readonly Landed[], named: readonl
 /** What the hub's card says of an item, as far as the hook reads it. */
 export interface LandedCard {
   readonly key: string;
+  /** Its kind's address, `<space>/<kind>`. */
+  readonly kind: string;
   readonly title: string;
   readonly class: string;
   readonly criteria?: readonly { readonly n: number; readonly text: string; readonly tick: unknown }[];
@@ -116,5 +117,7 @@ export async function landedCheck(rest: Rest, hub: string, workspace: string, la
   const res = await rest('GET', `/items?keys=${encodeURIComponent(landed.map((l) => l.key).join(','))}`);
   const { items } = (await res.json()) as { items: { card?: LandedCard }[] };
   const base = hub.replace(/\/+$/, '');
-  return landedReason(items.flatMap((x) => (x.card ? [x.card] : [])), landed, (key) => `${base}/w/${workspace}/work/${key}`);
+  // Only the space's own work: a kind's address starts with its space's slug.
+  const own = items.flatMap((x) => (x.card && x.card.kind.startsWith(`${workspace}/`) ? [x.card] : []));
+  return landedReason(own, landed, (key) => `${base}/w/${workspace}/work/${key}`);
 }

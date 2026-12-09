@@ -4,6 +4,7 @@
  * run. Its act is to split items of that size, or to change what the
  * size means there.
  */
+import { listAddress } from '../../text/address.ts';
 import type { Detector, Finding } from '../detector.ts';
 import { overruns, SIZE_DAYS } from '../../tracking/sizes.ts';
 
@@ -18,11 +19,11 @@ export const sizeOverrun: Detector = {
       out.push({
         subject: `${s.scope ?? ''}:${s.kind}:${s.size}`,
         scope: s.scope,
-        title: `${s.over} of ${s.finished} ${s.kind} items sized ${s.size} took more than one run`,
+        title: `${s.over} of ${s.finished} ${listAddress(s.kind)} items sized ${s.size} took more than one run`,
         lead: `A size promises one sitting, and this one no longer fits it here. Split items of size ${s.size}, or change what the size means.`,
         severity: share >= 0.75 ? 'medium' : 'low',
         evidence: [
-          { line: `${s.over} of ${s.finished} finished in the last ${SIZE_DAYS} days took more than one run`, address: `${s.kind}#sizes` },
+          { line: `${s.over} of ${s.finished} finished in the last ${SIZE_DAYS} days took more than one run`, address: `${listAddress(s.kind)}#sizes` },
           ...s.worst.map((w) => ({ line: `${w.key} took ${w.runs} runs`, address: `${w.key}#runs` })),
         ],
         // A tenth of the share is the drift that counts; a dismissed one comes back only past it.

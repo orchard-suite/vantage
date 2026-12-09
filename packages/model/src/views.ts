@@ -3,7 +3,7 @@
  * concrete relation list; sequence, flow, and walkthrough views have their
  * node references checked.
  */
-import { type Document, type FlowStep, type LifecycleView, type RelationView, type SequenceStep, type StateClass } from './schema.ts';
+import { OWN_KIND, type Document, type FlowStep, type LifecycleView, type RelationView, type SequenceStep, type StateClass } from './schema.ts';
 import type { ModelNode, ModelRelation, ResolvedPath, ResolvedView, ResolvedRelationView } from './model.ts';
 import type { DiagnosticBag } from './diagnostics.ts';
 import { expandRelation, type RefResolver } from './resolve.ts';
@@ -250,7 +250,7 @@ function checkSequenceSteps(steps: readonly SequenceStep[], path: string, resolv
  */
 export function roadmapByDefault(doc: Pick<Document, 'kind' | 'views'>): Views {
   if (doc.views.length || !doc.kind) return doc.views;
-  return [{ id: 'roadmap', title: doc.kind.name, kind: 'roadmap', of: doc.kind.prefix, look: 'timeline' }];
+  return [{ id: 'roadmap', title: doc.kind.name, kind: 'roadmap', of: OWN_KIND, look: 'timeline' }];
 }
 
 export function resolveViews(
@@ -352,9 +352,9 @@ export function resolveViews(
       }
       case 'roadmap': {
         // A view with a query and no kind draws what the query names, across kinds (VAN-3068); its of is empty.
-        const of = view.of ?? (view.query !== undefined ? '' : doc.kind?.prefix);
+        const of = view.of ?? (view.query !== undefined ? '' : doc.kind ? OWN_KIND : undefined);
         if (of === undefined) {
-          bag.error('roadmap-kind', `roadmap ${view.id} names no kind and no query`, { path, hint: 'Name the kind with of: PREFIX or the items with query:, or draw it in the document that defines the kind' });
+          bag.error('roadmap-kind', `roadmap ${view.id} names no kind and no query`, { path, hint: 'Name the kind with of: space/kind or the items with query:, or draw it in the document that defines the kind' });
           return;
         }
         // A view that still names lanes draws the timeline: lanes order a lineup, and a roadmap reads as its outcomes (VAN-3125).

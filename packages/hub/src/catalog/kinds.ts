@@ -167,7 +167,7 @@ export const BLUEPRINTS: readonly Blueprint[] = [
     group: GROUP,
     description: inventory('a kind of tracked item, such as a roadmap, a risk register, or a front door for requests.'),
     fields: {
-      prefix: { type: 'string', title: 'Prefix' },
+      address: { type: 'string', title: 'Address', description: 'Its space and its name there, as shop/work.' },
       base: { type: 'string', title: 'Builds on', description: 'The shipped kind its chain ends at: work-item, roadmap-item, milestone, goal, proposal, risk, request, or insight.' },
       stages: { type: 'array', title: 'Stages', description: 'Its lifecycle states in order, each as id (class).' },
       lifecycle: { type: 'markdown', title: 'Workflow', description: 'Every move its lifecycle draws: from, to, who may make it, and what it needs. An approval says who approves and whether a person may approve their own submission (VAN-2031).' },

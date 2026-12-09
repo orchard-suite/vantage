@@ -36,9 +36,9 @@ const ownerKeyOf = (kind: string | null, id: string | null): string | null => (k
 
 /** The logs of the work items that finished in the window, for flow. */
 export async function flowLogs(db: Db, orgId: string, now: Date, days = FLOW_WINDOW_DAYS): Promise<ItemLog[]> {
-  const rows = await db.query<{ item_id: string; key: string; prefix: string; owner_kind: string | null; owner_id: string | null; size: string | null; labels: unknown; type: FlowEvent['type']; at: Date; class: FlowEvent['class'] | null; agent: string | null }>(
+  const rows = await db.query<{ item_id: string; key: string; address: string; owner_kind: string | null; owner_id: string | null; size: string | null; labels: unknown; type: FlowEvent['type']; at: Date; class: FlowEvent['class'] | null; agent: string | null }>(
     `with fin as (select distinct e.item_id from ${keyed('$1', "'done'")} d ${eventOf('d', 'e')} where d.at > $2 and ${AT} > $2)
-     select e.item_id, i.key, k.prefix, i.owner_kind, i.owner_id, i.labels ->> 'size' as size, k.definition -> 'labels' as labels, e.type, ${AT} as at, e.data ->> 'class' as class, e.data ->> 'agentId' as agent
+     select e.item_id, i.key, k.address, i.owner_kind, i.owner_id, i.labels ->> 'size' as size, k.definition -> 'labels' as labels, e.type, ${AT} as at, e.data ->> 'class' as class, e.data ->> 'agentId' as agent
        from fin cross join lateral (select * from item_events x where x.item_id = fin.item_id and x.type in ('created', 'moved', 'claimed')) e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
       where ${WORK} and ${inService('i.workspace_id')} order by e.item_id, e.position`,
     [orgId, new Date(now.getTime() - days * DAY)],
@@ -48,7 +48,7 @@ export async function flowLogs(db: Db, orgId: string, now: Date, days = FLOW_WIN
     let log = out.get(r.item_id);
     if (!log) {
       const weight = sizeWeight(r.labels, r.size);
-      out.set(r.item_id, (log = { key: r.key, kind: r.prefix, owner: ownerKeyOf(r.owner_kind, r.owner_id), ...(r.size ? { size: r.size } : {}), ...(weight ? { weight } : {}), events: [] }));
+      out.set(r.item_id, (log = { key: r.key, kind: r.address, owner: ownerKeyOf(r.owner_kind, r.owner_id), ...(r.size ? { size: r.size } : {}), ...(weight ? { weight } : {}), events: [] }));
     }
     log.events.push({ at: new Date(r.at).toISOString(), type: r.type, ...(r.class ? { class: r.class } : {}), ...(r.agent ? { agent: r.agent } : {}) });
   }
@@ -81,8 +81,8 @@ export async function flowNow(db: Db, orgId: string, now = new Date(), days = FL
 export async function openPlan(db: Db, orgId: string, today = dayOf(), lines?: ReadonlyMap<string, string>): Promise<Plan> {
   // Each kind's definition is read once, not once an item.
   const kinds = new Map((await db.query<{ id: string; definition: KindDef }>(`select k.id, k.definition from item_kinds k where k.org_id = $1 and ${WORK}`, [orgId])).map((k) => [k.id, k.definition]));
-  const found = await db.query<{ id: string; key: string; prefix: string; owner_kind: string | null; owner_id: string | null; class: PlanItem['class']; parent_id: string | null; started: Date | null; state: string; kind_id: string; size: string | null; start: string | null }>(
-    `select i.id, i.key, k.prefix, i.owner_kind, i.owner_id, i.class, i.parent_id, i.state, i.kind_id, i.labels ->> 'size' as size, i.labels ->> 'start' as start,
+  const found = await db.query<{ id: string; key: string; address: string; owner_kind: string | null; owner_id: string | null; class: PlanItem['class']; parent_id: string | null; started: Date | null; state: string; kind_id: string; size: string | null; start: string | null }>(
+    `select i.id, i.key, k.address, i.owner_kind, i.owner_id, i.class, i.parent_id, i.state, i.kind_id, i.labels ->> 'size' as size, i.labels ->> 'start' as start,
             (select min(e.at) from item_events e where e.item_id = i.id and e.type in ('created', 'moved') and e.data ->> 'class' = 'in-progress') as started
        from items i join item_kinds k on k.id = i.kind_id
       where i.org_id = $1 and i.class in ('not-started', 'in-progress') and ${WORK} and ${inService('i.workspace_id')}
@@ -102,7 +102,7 @@ export async function openPlan(db: Db, orgId: string, today = dayOf(), lines?: R
     return {
       id: r.id,
       key: r.key,
-      kind: r.prefix,
+      kind: r.address,
       owner: ownerKeyOf(r.owner_kind, r.owner_id),
       class: r.class,
       ...(r.class === 'in-progress' && r.started ? { started: new Date(r.started).toISOString() } : {}),

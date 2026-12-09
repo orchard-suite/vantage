@@ -19,17 +19,21 @@ import { laySteps, type SomeLevels } from './steps.ts';
 
 /** A kind as the hub enforces it: the kind block with its base laid under it and its lifecycle read out of the view. */
 export interface KindDef {
-  readonly prefix: string;
   readonly name: string;
-  /** What it builds on, as its file names it: a shipped kind, or another kind's prefix (VAN-3025). */
+  /** What it builds on, as its file names it: a shipped kind, or another kind by its address (VAN-3025, VAN-3144). */
   readonly base?: string;
+  /** The kind `base` names, by id, when it is no shipped kind: a name may change, an id never does. */
+  readonly baseId?: string;
   /** The shipped kind its chain of bases ends at; absent for a kind that builds on none. */
   readonly root?: BaseKind;
   /** The system that keeps the content; absent when the hub does, and then an item has a body. */
   readonly owner?: string;
   readonly labels: readonly KindLabel[];
   readonly roles: Readonly<Record<string, readonly string[]>>;
+  /** The kinds whose items may be parts of one of these, as its file and its base's name them. */
   readonly parts: readonly string[];
+  /** Those kinds by id, as far as the hub has them: what every rule about parts reads. Registration fills it. */
+  readonly partIds: readonly string[];
   /** Where the lifecycle is drawn: a view in the kind's document, a shipped kind's, or the document of the kind it builds on. */
   readonly drawnIn: { readonly view: string; readonly shipped?: BaseKind; readonly kind?: string };
   readonly states: readonly LifecycleState[];
@@ -59,12 +63,17 @@ export interface KindRow {
   readonly id: string;
   readonly org_id: string;
   readonly workspace_id: string;
-  readonly document_id: string;
-  readonly prefix: string;
+  /** The document that defines it; null for a list the hub ships (`builtin`). */
+  readonly document_id: string | null;
+  /** Its name in the hub (VAN-3144): its space's slug and its document's, `shop/work`. */
+  readonly address: string;
   readonly name: string;
   readonly definition: KindDef;
   readonly version_id: string;
-  readonly next_number: number;
+  /** The series its items number in, while it keeps one of its own: it mirrors a tracker, or its items have not moved to their space's code. */
+  readonly series_id: string | null;
+  /** The shipped kind a list with no document is. */
+  readonly builtin: BaseKind | null;
 }
 
 export const SHIPPED_DIR = join(import.meta.dir, '..', '..', 'kinds');
@@ -91,7 +100,7 @@ function lifecycleOf(doc: Document, viewId: string): { states: LifecycleState[];
   return v?.kind === 'lifecycle' ? { states: v.states, moves: v.moves, binding: !!v.binding } : undefined;
 }
 
-/** Whether a base names a kind the hub ships, not another kind's prefix. */
+/** Whether a base names a kind the hub ships, not another kind. */
 export function isShipped(base: string): base is BaseKind {
   return (BASE_KINDS as readonly string[]).includes(base);
 }
@@ -127,7 +136,7 @@ export function shippedDef(base: BaseKind): KindDef {
 
 /**
  * The kind a document defines, with its base laid under it, or undefined
- * when it has no kind block. A base that is another kind's prefix comes in
+ * when it has no kind block. A base that is another kind comes in
  * as `built`, that kind as the hub already enforces it; a shipped base is
  * read here. Throws a 400 naming what is wrong: a move that names a role
  * nobody declared, a need on a label the kind lacks.
@@ -136,10 +145,10 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
   const k = doc.kind;
   if (!k) return undefined;
   const base = k.base === undefined ? undefined : isShipped(k.base) ? shippedDef(k.base) : built;
-  if (k.base !== undefined && !base) throw badRequest(`kind ${k.prefix} builds on ${k.base}, which is neither a shipped kind (${BASE_KINDS.join(', ')}) nor a kind the hub has`);
+  if (k.base !== undefined && !base) throw badRequest(`kind ${k.name} builds on ${k.base}, which is neither a shipped kind (${BASE_KINDS.join(', ')}) nor a kind the hub has`);
   const own = k.lifecycle ? lifecycleOf(doc, k.lifecycle) : undefined;
-  if (k.lifecycle && !own) throw badRequest(`kind ${k.prefix} follows ${k.lifecycle}, which is not a lifecycle view in its file`);
-  if (!own && !base) throw badRequest(`kind ${k.prefix} names no lifecycle; name a lifecycle view with lifecycle: <view id>, or build on a shipped kind with base: work-item`);
+  if (k.lifecycle && !own) throw badRequest(`kind ${k.name} follows ${k.lifecycle}, which is not a lifecycle view in its file`);
+  if (!own && !base) throw badRequest(`kind ${k.name} names no lifecycle; name a lifecycle view with lifecycle: <view id>, or build on a shipped kind with base: work-item`);
   // A kind adds its labels, roles, and parts to its base's; a label or a role it names again takes the base's place.
   const ownLabels = k.labels ?? [];
   const laid = [...(base?.labels ?? []).filter((b) => !ownLabels.some((l) => l.name === b.name)), ...ownLabels];
@@ -155,14 +164,13 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
       ? { view: base!.drawnIn.view, shipped: k.base }
       : base!.drawnIn.shipped || base!.drawnIn.kind
         ? base!.drawnIn
-        : { view: base!.drawnIn.view, kind: base!.prefix };
+        : { view: base!.drawnIn.view, kind: k.base! };
   const staleDays = k.stale_days ?? base?.staleDays;
-  if (k.goals && root !== 'goal') throw badRequest(`kind ${k.prefix} has a goals block, which only a kind built on goal takes (guide#goals)`);
+  if (k.goals && root !== 'goal') throw badRequest(`kind ${k.name} has a goals block, which only a kind built on goal takes (guide#goals)`);
   const goals = layGoals(base?.goals, k.goals);
   // A kind may turn a step up from its base's level, never down (VAN-3135).
   const steps = laySteps(base?.steps, k.steps);
   const def: KindDef = {
-    prefix: k.prefix,
     name: k.name,
     ...(k.base ? { base: k.base } : {}),
     ...(root ? { root } : {}),
@@ -170,6 +178,7 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
     labels,
     roles,
     parts,
+    partIds: base?.partIds ?? [],
     drawnIn,
     states: own?.states ?? base!.states,
     moves: own?.moves ?? base!.moves,
@@ -222,7 +231,7 @@ const gateWords: Record<Gate, string> = { approval: 'approval: true', people: 'p
  */
 export function checkBinding(def: KindDef, base: KindDef): void {
   const refuse = (what: string): never => {
-    throw badRequest(`kind ${def.prefix} builds on ${base.prefix}, whose lifecycle is binding, and ${what}; a kind on it may leave out an optional state and rename a state, and keeps every class, gate, and proof move (guide#lifecycle-how-a-kind-of-item-moves)`);
+    throw badRequest(`kind ${def.name} builds on ${base.name}, whose lifecycle is binding, and ${what}; a kind on it may leave out an optional state and rename a state, and keeps every class, gate, and proof move (guide#lifecycle-how-a-kind-of-item-moves)`);
   };
   const kept = (id: string): boolean => def.states.some((s) => s.id === id);
   for (const b of base.states) {
@@ -267,8 +276,8 @@ export function checkBinding(def: KindDef, base: KindDef): void {
 /** A restate map names old states the lifecycle no longer draws, each to a state it does. */
 function checkRestate(def: KindDef): void {
   for (const [from, to] of Object.entries(def.restate ?? {})) {
-    if (def.states.some((s) => s.id === from)) throw badRequest(`kind ${def.prefix} restates ${from}, which its lifecycle still draws; restate only a state it no longer draws`);
-    if (!def.states.some((s) => s.id === to)) throw badRequest(`kind ${def.prefix} restates ${from} to ${to}, which its lifecycle does not draw; its states: ${def.states.map((s) => s.id).join(', ')}`);
+    if (def.states.some((s) => s.id === from)) throw badRequest(`kind ${def.name} restates ${from}, which its lifecycle still draws; restate only a state it no longer draws`);
+    if (!def.states.some((s) => s.id === to)) throw badRequest(`kind ${def.name} restates ${from} to ${to}, which its lifecycle does not draw; its states: ${def.states.map((s) => s.id).join(', ')}`);
   }
 }
 
@@ -278,8 +287,8 @@ export const DROP = 'drop';
 /** A relabel map names old labels the kind no longer has, each to a label it has, or to drop. */
 function checkRelabel(def: KindDef): void {
   for (const [from, to] of Object.entries(def.relabel ?? {})) {
-    if (def.labels.some((l) => l.name === from)) throw badRequest(`kind ${def.prefix} relabels ${from}, which it still has; relabel only a label it no longer has`);
-    if (to !== DROP && !def.labels.some((l) => l.name === to)) throw badRequest(`kind ${def.prefix} relabels ${from} to ${to}, which it does not have; name one of its labels (${def.labels.map((l) => l.name).join(', ') || 'none'}), or ${DROP}`);
+    if (def.labels.some((l) => l.name === from)) throw badRequest(`kind ${def.name} relabels ${from}, which it still has; relabel only a label it no longer has`);
+    if (to !== DROP && !def.labels.some((l) => l.name === to)) throw badRequest(`kind ${def.name} relabels ${from} to ${to}, which it does not have; name one of its labels (${def.labels.map((l) => l.name).join(', ') || 'none'}), or ${DROP}`);
   }
 }
 
@@ -290,18 +299,18 @@ function checkKind(def: KindDef): void {
     if (l.type !== 'choice' && l.choices) throw badRequest(`label ${l.name} is a ${l.type}; only a choice names choices`);
     if (l.type !== 'number' && (l.min !== undefined || l.max !== undefined)) throw badRequest(`label ${l.name} is a ${l.type}; only a number has a min and a max`);
   }
-  if (labels.size !== def.labels.length) throw badRequest(`kind ${def.prefix} names a label twice`);
+  if (labels.size !== def.labels.length) throw badRequest(`kind ${def.name} names a label twice`);
   for (const m of def.moves) {
     for (const w of m.who ?? []) {
-      if (!BUILT_IN_ROLES.includes(w) && !(w in def.roles)) throw badRequest(`the move from ${m.from} to ${m.to} names role ${w}, which kind ${def.prefix} does not declare; declare it under kind.roles, or use author, holder, or asker`);
+      if (!BUILT_IN_ROLES.includes(w) && !(w in def.roles)) throw badRequest(`the move from ${m.from} to ${m.to} names role ${w}, which kind ${def.name} does not declare; declare it under kind.roles, or use author, holder, or asker`);
     }
     for (const n of (m.needs ?? []).flatMap((x) => x.split('|'))) {
-      if (n.startsWith('label:') && !labels.has(n.slice(6))) throw badRequest(`the move from ${m.from} to ${m.to} needs label ${n.slice(6)}, which kind ${def.prefix} does not have`);
+      if (n.startsWith('label:') && !labels.has(n.slice(6))) throw badRequest(`the move from ${m.from} to ${m.to} needs label ${n.slice(6)}, which kind ${def.name} does not have`);
       if (n.startsWith('link:') && !(LINK_RELS as readonly string[]).includes(n.slice(5))) throw badRequest(`the move from ${m.from} to ${m.to} needs a ${n.slice(5)} link, and a link is one of ${LINK_RELS.join(', ')}`);
     }
     for (const [name, values] of typeof m.people === 'object' ? Object.entries(m.people) : []) {
       const label = def.labels.find((l) => l.name === name);
-      if (!label) throw badRequest(`the move from ${m.from} to ${m.to} is for people where label ${name} says so, which kind ${def.prefix} does not have`);
+      if (!label) throw badRequest(`the move from ${m.from} to ${m.to} is for people where label ${name} says so, which kind ${def.name} does not have`);
       const stray = values.filter((v) => label.choices && !label.choices.includes(v));
       if (stray.length) throw badRequest(`the move from ${m.from} to ${m.to} names ${stray.join(', ')} for label ${name}, whose choices are ${label.choices!.join(', ')}`);
     }
@@ -336,8 +345,50 @@ export function takesBack(def: KindDef, move: { readonly from: string; readonly 
   return at(move.to) < at(move.from);
 }
 
-export async function kindByPrefix(db: Db, orgId: string, prefix: string): Promise<KindRow | undefined> {
-  return once(`kind:prefix\n${orgId}\n${prefix.toUpperCase()}`, ['item_kinds'], () => maybe<KindRow>(db, 'select * from item_kinds where org_id = $1 and prefix = $2', [orgId, prefix.toUpperCase()]));
+/**
+ * The kind a name means (VAN-3144): its address (`shop/bugs`), its list's
+ * (`shop/work/bugs`), any address its document held before, or a code that
+ * was once its prefix. A bare
+ * name that is no such code is the kind's slug in `home`, a space's slug,
+ * when the caller names one, or the kind's id.
+ */
+export async function kindNamed(db: Db, orgId: string, name: string, home?: string): Promise<KindRow | undefined> {
+  // `shop:work` is an address as a URL's path segment carries it, and `shop/work/bugs` is its list as an agent reads it.
+  const text = name
+    .trim()
+    .replace(/^([a-z0-9][a-z0-9-]*):([a-z0-9][a-z0-9-]*)$/, '$1/$2')
+    .replace(/^([a-z0-9~][a-z0-9-]*)\/work\/([a-z0-9][a-z0-9-]*)$/, '$1/$2');
+  if (!text) return undefined;
+  return once(`kind:named\n${orgId}\n${home ?? ''}\n${text}`, ['item_kinds', 'key_codes', 'documents', 'workspaces'], async () => {
+    if (text.includes('/')) return kindAt(db, orgId, text);
+    const coded = (): Promise<KindRow | undefined> => maybe<KindRow>(db, 'select k.* from key_codes c join item_kinds k on k.id = c.kind_id where c.org_id = $1 and c.code = $2', [orgId, text.toUpperCase()]);
+    const here = async (): Promise<KindRow | undefined> => (home ? kindAt(db, orgId, `${home}/${text.toLowerCase()}`) : undefined);
+    // A name written as a code is read as one first; any other is the space's own kind first.
+    const found = /^[A-Z][A-Z0-9]{1,11}$/.test(text) ? ((await coded()) ?? (await here())) : ((await here()) ?? (await coded()));
+    return found ?? maybe<KindRow>(db, 'select * from item_kinds where org_id = $1 and id = $2', [orgId, text]);
+  });
+}
+
+/** The kind at an address, or the one whose document held it before a rename or a move (VAN-3045). */
+async function kindAt(db: Db, orgId: string, address: string): Promise<KindRow | undefined> {
+  const at = await maybe<KindRow>(db, 'select * from item_kinds where org_id = $1 and address = $2', [orgId, address.toLowerCase()]);
+  if (at) return at;
+  const [ws, doc] = address.toLowerCase().split('/');
+  return maybe<KindRow>(
+    db,
+    `select k.* from workspaces w
+       join things t on t.org_id = w.org_id and t.kind = 'document' and t.home_id = w.id and t.deleted_at is null
+       join item_kinds k on k.document_id = t.id
+      where w.org_id = $1 and w.slug = $2 and exists (select 1 from thing_aliases a where a.thing_id = t.id and a.kind = 'document' and a.name = $3)
+     union all
+     select k.* from thing_aliases a
+       join item_kinds k on k.document_id = a.thing_id
+       join things sp on sp.id = a.home_id and sp.kind = 'workspace'
+      where a.org_id = $1 and a.kind = 'document' and a.name = $3
+        and (sp.name = $2 or exists (select 1 from thing_aliases s where s.thing_id = sp.id and s.kind = 'workspace' and s.name = $2))
+     limit 1`,
+    [orgId, ws, doc],
+  );
 }
 
 /** The kind a document defines, when it defines one. */
@@ -351,20 +402,54 @@ export async function kindById(db: Db, id: string): Promise<KindRow | undefined>
 
 export async function kindsIn(db: Db, orgId: string, workspaceIds: readonly string[]): Promise<KindRow[]> {
   const ids = [...new Set(workspaceIds)].sort();
-  return [...(await once(`kinds\n${orgId}\n${ids.join(',')}`, ['item_kinds'], () => db.query<KindRow>('select * from item_kinds where org_id = $1 and workspace_id = any($2::text[]) order by prefix', [orgId, ids])))];
+  return [...(await once(`kinds\n${orgId}\n${ids.join(',')}`, ['item_kinds'], () => db.query<KindRow>('select * from item_kinds where org_id = $1 and workspace_id = any($2::text[]) order by address', [orgId, ids])))];
 }
 
 /** The one kind a space keeps for a job (VAN-3103), by the space's slug or id, or undefined when the space has none. */
 export async function jobKindOf(db: Db, orgId: string, space: { readonly slug: string } | { readonly id: string }, job: BaseKind): Promise<KindRow | undefined> {
   const [col, value] = 'slug' in space ? ['w.slug', space.slug] : ['w.id', space.id];
-  const rows = await db.query<KindRow>(`select k.* from item_kinds k join workspaces w on w.id = k.workspace_id where k.org_id = $1 and ${col} = $2 and w.disabled_at is null order by k.prefix`, [orgId, value]);
+  const rows = await db.query<KindRow>(`select k.* from item_kinds k join workspaces w on w.id = k.workspace_id where k.org_id = $1 and ${col} = $2 and w.disabled_at is null order by k.address`, [orgId, value]);
   return rows.find((k) => jobOf(k.definition) === job);
 }
 
-/** Whether a prefix is taken in the organization by a registry or a kind other than `except`. */
-export async function prefixTaken(db: Db, orgId: string, prefix: string, except?: { kindDocument?: string }): Promise<'registry' | 'kind' | undefined> {
-  if (await maybe(db, 'select 1 as x from decision_registries where org_id = $1 and prefix = $2', [orgId, prefix])) return 'registry';
-  const k = await maybe<{ document_id: string }>(db, 'select document_id from item_kinds where org_id = $1 and prefix = $2', [orgId, prefix]);
-  if (k && k.document_id !== except?.kindDocument) return 'kind';
-  return undefined;
+/** The kind's slug: the last step of its address, which names it in its space's lists (`shop/work/<slug>`). */
+export function kindSlug(kind: Pick<KindRow, 'address'>): string {
+  return kind.address.slice(kind.address.indexOf('/') + 1);
+}
+
+/** A list the hub ships (VAN-3144), as it enforces it: the shipped kind under the list's own name. */
+export function builtinDef(base: BaseKind, name: string): KindDef {
+  const shipped = shippedDef(base);
+  return { ...shipped, name, base, root: shipped.root ?? base, partIds: [], drawnIn: { view: shipped.drawnIn.view, shipped: base } };
+}
+
+/** The ids of the kinds these names mean, in a space when a name is a bare slug; a name that means no kind is left out. */
+export async function kindIds(db: Db, orgId: string, names: readonly string[], home?: string): Promise<string[]> {
+  const out = new Set<string>();
+  for (const n of names) {
+    const k = await kindNamed(db, orgId, n, home);
+    if (k) out.add(k.id);
+  }
+  return [...out];
+}
+
+/** Whether items of `child` may be parts of an item of `parent`: the parent's kind, or its base, lists the child's. */
+export const takesPart = (parent: Pick<KindRow, 'definition'>, child: Pick<KindRow, 'id'>): boolean => (parent.definition.partIds ?? []).includes(child.id);
+
+/**
+ * SQL that holds for a kind row `alias` named by any of the names in
+ * parameter `$n`: its address, or a code that was once its prefix. Pass
+ * the parameter through `kindNames`.
+ */
+export const kindIsNamed = (alias: string, n: number): string => `(${alias}.address = any($${n}::text[]) or ${alias}.id in (select kc.kind_id from key_codes kc where kc.org_id = ${alias}.org_id and kc.code = any($${n}::text[])))`;
+
+/** Kind names as `kindIsNamed` reads them: each as given, for an address, its list's address as the kind's (`shop/work/bugs`), and in upper case, for a code. */
+export const kindNames = (names: readonly string[]): string[] => [...new Set(names.flatMap((x) => [x.trim().replace(/^([a-z0-9][a-z0-9-]*)\/work\/([a-z0-9][a-z0-9-]*)$/, '$1/$2'), x.trim().toUpperCase()]))];
+
+/** The kind among a space's own that a name means: its slug there, its address, or a code that was once its prefix. */
+export async function kindAmong<K extends Pick<KindRow, 'id' | 'address'>>(db: Db, orgId: string, kinds: readonly K[], name: string, home: string): Promise<K | undefined> {
+  const direct = kinds.find((k) => k.address === name || kindSlug(k) === name);
+  if (direct) return direct;
+  const found = await kindNamed(db, orgId, name, home);
+  return found ? kinds.find((k) => k.id === found.id) : undefined;
 }

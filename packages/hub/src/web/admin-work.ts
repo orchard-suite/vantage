@@ -37,7 +37,7 @@ export const APPROVAL_RULE = 'A person approves their own submission and their a
 
 /** A kind of work and how it flows, as the admin console lists it. */
 export interface KindLine {
-  readonly prefix: string;
+  readonly address: string;
   readonly name: string;
   readonly href: string;
   /** Its stages in order, parked ones left out. */
@@ -55,9 +55,9 @@ export function kindLines(slug: string, kinds: readonly KindRow[], selfApprove: 
     const d = k.definition;
     const s = flowSummaryText(d.states, d.moves, d.roles);
     return {
-      prefix: k.prefix,
+      address: k.address,
       name: k.name,
-      href: flowHref(slug, k.prefix),
+      href: flowHref(slug, k.address),
       stages: d.states.filter((x) => x.class !== 'parked').map((x) => x.text).join(' → '),
       summary: s.text,
       nobody: s.nobody,

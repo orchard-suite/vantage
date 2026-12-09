@@ -44,8 +44,8 @@ describe('modules through a port', () => {
     expect((await send(t, '/api/v1/kinds/FRM', 'PUT', forms, { yaml: FORMS })).status).toBe(403);
     expect((await send(t, '/api/v1/apps', 'POST', admin.headers, { clientId: 'forms-client', name: 'Forms', workspace: ws.slug, kinds: ['FRM'] })).status).toBe(200);
     const loaded = await send(t, '/api/v1/kinds/FRM', 'PUT', forms, { yaml: FORMS });
-    expect(loaded.body['line']).toBe('made kind FRM');
-    expect((await send(t, '/api/v1/kinds/FRM', 'PUT', forms, { yaml: FORMS })).body['line']).toBe('unchanged kind FRM');
+    expect(loaded.body['line']).toBe('made kind admin/frm');
+    expect((await send(t, '/api/v1/kinds/FRM', 'PUT', forms, { yaml: FORMS })).body['line']).toBe('unchanged kind admin/frm');
     expect((await send(t, '/api/v1/kinds/OTHER', 'PUT', forms, { yaml: FORMS.replace('prefix: FRM', 'prefix: OTHER') })).status).toBe(403);
   });
 
@@ -55,17 +55,17 @@ describe('modules through a port', () => {
     await send(t, '/api/v1/kinds/FRM', 'PUT', forms, { yaml: FORMS });
     const made = await send(t, '/api/v1/items', 'PUT', forms, { kind: 'FRM', ref: 'forms/1842', title: 'Job 1842 estimate', labels: { job: '1842', amount: 1200 }, revision: 'r1' }, 'a1');
     expect(made.status).toBe(201);
-    expect(made.body['key']).toBe('FRM-1');
+    expect(made.body['key']).toBe('ADMI-1');
     const read = await t.json(`/api/v1/items/${encodeURIComponent('FRM:forms/1842')}`, { headers: forms });
     expect((read.body['card'] as { asker: string | null }).asker).toBeNull();
-    const refused = await send(t, '/api/v1/items/FRM-1/move', 'POST', forms, { to: 'submitted', revision: 'r1' }, 'a2');
+    const refused = await send(t, '/api/v1/items/ADMI-1/move', 'POST', forms, { to: 'submitted', revision: 'r1' }, 'a2');
     expect(refused.status).toBe(409);
-    expect((await send(t, '/api/v1/items/FRM-1/hold', 'POST', forms, {}, 'a3')).status).toBe(403);
+    expect((await send(t, '/api/v1/items/ADMI-1/hold', 'POST', forms, {}, 'a3')).status).toBe(403);
     const feed = await t.json('/api/v1/changes', { headers: forms });
-    expect((feed.body['changes'] as { item: string; actorKind: string; surface: string }[]).map((c) => `${c.item}:${c.actorKind}:${c.surface}`)).toEqual(['FRM-1:app:app:forms-client']);
+    expect((feed.body['changes'] as { item: string; actorKind: string; surface: string }[]).map((c) => `${c.item}:${c.actorKind}:${c.surface}`)).toEqual(['ADMI-1:app:app:forms-client']);
     // A person's move comes with the person's own token, and they need the revision the move pins.
-    const person = await send(t, '/api/v1/items/FRM-1/move', 'POST', admin.headers, { to: 'submitted', revision: 'r1' }, 'a4');
-    expect(person.body['line']).toBe('FRM-1 moved draft → submitted (submit)');
+    const person = await send(t, '/api/v1/items/ADMI-1/move', 'POST', admin.headers, { to: 'submitted', revision: 'r1' }, 'a4');
+    expect(person.body['line']).toBe('ADMI-1 moved draft → submitted (submit)');
   });
 
   test('a person acts through the module with the token the issuer gave it for them, as themselves (VAN-2005, VAN-2006)', async () => {
@@ -77,8 +77,8 @@ describe('modules through a port', () => {
     const viaForms = await t.actingFor('forms-client', { oid: 'pat-oid', email: 'pat@example.com' });
     const made = await send(t, '/api/v1/items', 'PUT', viaForms, { kind: 'FRM', ref: 'forms/9', title: 'A laptop', revision: 'r1' }, 'p1');
     expect(made.status).toBe(201);
-    const moved = await send(t, '/api/v1/items/FRM-1/move', 'POST', viaForms, { to: 'submitted', revision: 'r1' }, 'p2');
-    expect(moved.body['line']).toBe('FRM-1 moved draft → submitted (submit)');
+    const moved = await send(t, '/api/v1/items/ADMI-1/move', 'POST', viaForms, { to: 'submitted', revision: 'r1' }, 'p2');
+    expect(moved.body['line']).toBe('ADMI-1 moved draft → submitted (submit)');
     const feed = (await t.json('/api/v1/changes', { headers: forms })).body['changes'] as { actor: string; actorKind: string; surface: string }[];
     expect(feed.map((c) => [c.actor, c.actorKind])).toEqual([['pat@example.com', 'person'], ['pat@example.com', 'person']]);
     expect(feed.every((c) => c.surface.includes('forms-client'))).toBe(true);
@@ -90,7 +90,7 @@ describe('modules through a port', () => {
     await send(t, '/api/v1/apps', 'POST', admin.headers, { clientId: 'forms-client', name: 'Forms', workspace: ws.slug, kinds: ['FRM'] });
     await send(t, `/api/v1/workspaces/${ws.slug}/documents`, 'POST', admin.headers, { yaml: 'title: Work\nkind: { prefix: SW, name: Work, base: work-item }\nviews: []\n' });
     await send(t, '/api/v1/items', 'PUT', admin.headers, { kind: 'SW', title: 'Not the app\'s' }, 'w1');
-    expect((await t.json('/api/v1/items/SW-1', { headers: forms })).status).toBe(404);
+    expect((await t.json('/api/v1/items/ADMI-1', { headers: forms })).status).toBe(404);
     expect(((await t.json('/api/v1/items?kind=SW', { headers: forms })).body as { total: number }).total).toBe(0);
     expect(((await t.json('/api/v1/changes', { headers: forms })).body as { changes: unknown[] }).changes).toHaveLength(0);
   });
@@ -99,20 +99,20 @@ describe('modules through a port', () => {
     const { t, admin, ws } = await seeded();
     await send(t, `/api/v1/workspaces/${ws.slug}/documents`, 'POST', admin.headers, { yaml: 'title: Work\nkind: { prefix: SW, name: Work, base: work-item }\nviews: []\n' });
     await send(t, '/api/v1/items', 'PUT', admin.headers, { kind: 'SW', title: 'A person named Pat Example asked', body: 'Call Pat at home.' }, 'e1');
-    await send(t, '/api/v1/items/SW-1/notes', 'POST', admin.headers, { text: 'Pat lives on Example Street.' }, 'e2');
-    await send(t, '/api/v1/items/SW-1/move', 'POST', admin.headers, { to: 'doing' }, 'e3');
-    const erased = await send(t, '/api/v1/items/SW-1', 'DELETE', admin.headers, { reason: 'the person asked to be forgotten' }, 'e4');
-    expect(erased.body['line']).toBe('erased SW-1');
+    await send(t, '/api/v1/items/ADMI-1/notes', 'POST', admin.headers, { text: 'Pat lives on Example Street.' }, 'e2');
+    await send(t, '/api/v1/items/ADMI-1/move', 'POST', admin.headers, { to: 'doing' }, 'e3');
+    const erased = await send(t, '/api/v1/items/ADMI-1', 'DELETE', admin.headers, { reason: 'the person asked to be forgotten' }, 'e4');
+    expect(erased.body['line']).toBe('erased ADMI-1');
     const raw = JSON.stringify(await t.ctx.db.query('select data from item_events order by position'));
     expect(raw).not.toContain('Pat');
     expect(JSON.stringify(await t.ctx.db.query('select text from item_bodies'))).not.toContain('Pat');
-    const item = (await findItem(t.ctx, admin.principal, 'SW-1')).item;
+    const item = (await findItem(t.ctx, admin.principal, 'ADMI-1')).item;
     expect(item.title).toBe('(erased)');
     expect(item.state).toBe('doing');
     const { folded, stored } = await rebuild(t.ctx.db, item.id);
     expect(folded).toEqual(stored!);
-    expect((await history(t.ctx, await findItem(t.ctx, admin.principal, 'SW-1'))).lines[0]).toMatch(/: erased part of its history: the person asked to be forgotten$/);
+    expect((await history(t.ctx, await findItem(t.ctx, admin.principal, 'ADMI-1'))).lines[0]).toMatch(/: erased part of its history: the person asked to be forgotten$/);
     const member = await t.bearer('member');
-    expect((await send(t, '/api/v1/items/SW-1', 'DELETE', member.headers, { reason: 'no' }, 'e5')).status).toBe(403);
+    expect((await send(t, '/api/v1/items/ADMI-1', 'DELETE', member.headers, { reason: 'no' }, 'e5')).status).toBe(403);
   });
 });

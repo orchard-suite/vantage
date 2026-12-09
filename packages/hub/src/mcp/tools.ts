@@ -21,6 +21,7 @@ import { reorganize, reorganizeText, undoReorganization } from '../identity/reor
 import { intoDocument, splitViews } from '../documents/split.ts';
 import { moveRegistry } from '../decisions/registry-move.ts';
 import { kindOfDocument } from '../tracking/kinds.ts';
+import { spaceCode } from '../tracking/codes.ts';
 import { createTeamWorkspace } from '../workspace-create.ts';
 import { deleteDocument } from '../documents/delete.ts';
 import { headVersion, listVersions, versionById, type DocumentRow } from '../documents/repo.ts';
@@ -164,7 +165,10 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
       await movedAct(ctx, p, d, target);
       const across = target.id !== d.workspace_id;
       const items = kind && across ? Number((await ctx.db.query<{ n: number }>('select count(*)::int as n from items where kind_id = $1', [kind.id]))[0]!.n) : 0;
-      return text([`${across ? 'moved' : 'renamed'} ${from} to ${target.slug}/${moved.slug}; ${from} now sends people and tools there. ${documentLink(ctx, target.slug, moved.slug)}`, ...(kind && across ? [`kind ${kind.prefix} and its ${items} items went with it`] : [])].join('\n'));
+      // Its items take the keys of the space it went to, unless the kind keeps numbers of its own (VAN-3144).
+      const code = kind && across && items && !kind.series_id ? await spaceCode(ctx.db, target.id) : undefined;
+      const went = kind && across ? [`kind ${(await kindOfDocument(ctx.db, d.id))?.address ?? kind.address} and its ${items} items went with it${code ? `, under ${code} keys now; each old key still finds its item` : ''}`] : [];
+      return text([`${across ? 'moved' : 'renamed'} ${from} to ${target.slug}/${moved.slug}; ${from} now sends people and tools there. ${documentLink(ctx, target.slug, moved.slug)}`, ...went].join('\n'));
     }),
   );
 

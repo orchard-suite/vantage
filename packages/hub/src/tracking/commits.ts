@@ -3,8 +3,8 @@
  * git connector reads every key a commit, its branch, or its pull request
  * names, and the keys it says are done. When its batch lands, every commit
  * that names an item is linked to it as proof, once, by a `linked` event
- * the hub makes. Only a key whose prefix is a kind the organization has
- * counts; one of a known kind that no item has is answered as a warning for
+ * the hub makes. Only a key whose code the organization has counts, by
+ * any key the item ever held; one of a known code that no item has is answered as a warning for
  * the connector's run, never guessed. A commit that says an item is done
  * moves it, once, to the state its report done move leads to. A commit
  * whose Meets line names a line of the item's Done when ticks it (VAN-3128).
@@ -15,6 +15,7 @@
  */
 import type { Changes } from '@vantage/connectors';
 import { maybe } from '../db/db.ts';
+import { codesOf, itemsByKey } from './keys.ts';
 import { attests, membersOf, namedBy } from './gate.ts';
 import { classOf, type KindRow } from './kinds.ts';
 import { append, HUB, stateById } from './store.ts';
@@ -55,11 +56,14 @@ export async function linkCommits(ctx: AppContext, orgId: string, changes: reado
     }
   }
   if (!wanted.size) return { linked: [], unknown: [], moved: [] };
-  // A key counts only when its prefix is a kind the organization has: SHA-256 and UTF-8 name nothing.
-  const prefixes = new Set((await ctx.db.query<{ prefix: string }>('select prefix from item_kinds where org_id = $1', [orgId])).map((r) => r.prefix));
-  for (const key of [...wanted.keys()]) if (!prefixes.has(key.slice(0, key.lastIndexOf('-')))) wanted.delete(key);
+  // A key counts only when its code is one the organization has: SHA-256 and UTF-8 name nothing.
+  const codes = await codesOf(ctx.db, orgId);
+  for (const key of [...wanted.keys()]) if (!codes.has(key.slice(0, key.lastIndexOf('-')))) wanted.delete(key);
   if (!wanted.size) return { linked: [], unknown: [], moved: [] };
-  const found = new Map((await ctx.db.query<{ id: string; key: string }>(`select id, key from items where org_id = $1 and key = any($2::text[]) and ${inService('items.workspace_id')}`, [orgId, [...wanted.keys()]])).map((r) => [r.key, r.id]));
+  // A commit names an item by any key it ever held (VAN-3144).
+  const named = await itemsByKey(ctx.db, orgId, [...wanted.keys()]);
+  const live = new Set((await ctx.db.query<{ id: string }>(`select id from items where id = any($1::text[]) and ${inService('items.workspace_id')}`, [[...named.values()]])).map((r) => r.id));
+  const found = new Map([...named].filter(([, id]) => live.has(id)));
   const unknown = [...wanted].filter(([key]) => !found.has(key)).flatMap(([key, list]) => list.map((c) => `commit ${c.repository}@${c.sha.slice(0, 8)} names ${key}, which no item has`));
   const proofs = new Map([...found].map(([key, id]) => [id, wanted.get(key)!.map((c) => (closing.has(`${key}|${c.repository}@${c.sha}`) ? { ...c, closes: true } : c))]));
   const out = await proveItems(ctx, orgId, proofs);

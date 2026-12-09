@@ -59,17 +59,17 @@ describe('done means done for everyone (VAN-3079)', () => {
     const { t, p, item } = await seeded();
     await put(t.ctx, p, { kind: 'FIN', title: 'Reconcile the bank account' }, 'f1');
     await put(t.ctx, p, { kind: 'FIN', title: 'Accrue the payroll' }, 'f2');
-    expect((await move(t.ctx, p, 'FIN-1', { to: 'closed' }, 'm1')).line).toContain('done, attested');
-    await move(t.ctx, p, 'FIN-2', { to: 'review' }, 'm2');
-    expect((await move(t.ctx, p, 'FIN-2', { to: 'closed' }, 'm3')).line).toContain('done, approved');
-    expect([(await item('FIN-1')).grade, (await item('FIN-2')).grade]).toEqual(['attested', 'approved']);
-    const [card] = await get(t.ctx, p, ['FIN-2']);
+    expect((await move(t.ctx, p, 'AUTH-1', { to: 'closed' }, 'm1')).line).toContain('done, attested');
+    await move(t.ctx, p, 'AUTH-2', { to: 'review' }, 'm2');
+    expect((await move(t.ctx, p, 'AUTH-2', { to: 'closed' }, 'm3')).line).toContain('done, approved');
+    expect([(await item('AUTH-1')).grade, (await item('AUTH-2')).grade]).toEqual(['attested', 'approved']);
+    const [card] = await get(t.ctx, p, ['AUTH-2']);
     expect(card && 'card' in card ? card.card.grade : undefined).toBe('approved');
     // Reopened work has no grade until it is done again.
     await put(t.ctx, p, { kind: 'FIN', title: 'Open still' }, 'f3');
-    expect((await item('FIN-3')).grade).toBeNull();
+    expect((await item('AUTH-3')).grade).toBeNull();
     // The log folds to what the table holds.
-    for (const k of ['FIN-1', 'FIN-2']) {
+    for (const k of ['AUTH-1', 'AUTH-2']) {
       const r = await rebuild(t.ctx.db, (await item(k)).id);
       expect(r.folded?.grade).toBe(r.stored?.grade ?? null);
     }
@@ -78,26 +78,26 @@ describe('done means done for everyone (VAN-3079)', () => {
   test('a roadmap item reported done stands in Done, waits on the proof it names, and its proof certifies it', async () => {
     const { t, p, item } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Close November' }, 'r1');
-    await put(t.ctx, p, { kind: 'FIN', title: 'Approve the close', parent: 'PLAN-1' }, 'f1');
+    await put(t.ctx, p, { kind: 'FIN', title: 'Approve the close', parent: 'AUTH-1' }, 'f1');
     await put(t.ctx, p, { kind: 'PLAN', title: 'Nothing proves this' }, 'r2');
-    await move(t.ctx, p, 'PLAN-1', { to: 'reported', note: 'closed on the call' }, 'm1');
-    await move(t.ctx, p, 'PLAN-2', { to: 'reported', note: 'done by hand' }, 'm2');
-    const [one, two] = [await item('PLAN-1'), await item('PLAN-2')];
+    await move(t.ctx, p, 'AUTH-1', { to: 'reported', note: 'closed on the call' }, 'm1');
+    await move(t.ctx, p, 'AUTH-3', { to: 'reported', note: 'done by hand' }, 'm2');
+    const [one, two] = [await item('AUTH-1'), await item('AUTH-3')];
     expect([one.state, one.class, one.grade]).toEqual(['reported', 'done', 'attested']);
     expect(await hasFact(t.ctx.db, one.id, 'unproven')).toBe(true);
     // An item that names no proof is done on someone's word, and nothing more will come.
     expect(await hasFact(t.ctx.db, two.id, 'unproven')).toBe(false);
     const road = await roadmapOf(t.ctx, p, 'PLAN');
     const drawn = Object.fromEntries(road.items.map((i) => [i.key, { lane: i.lane, by: i.endedBy, awaits: i.awaitsProof ?? false }]));
-    expect(drawn).toMatchObject({ 'PLAN-1': { by: 'attested', awaits: true }, 'PLAN-2': { by: 'attested', awaits: false } });
-    const [card] = await get(t.ctx, p, ['PLAN-1']);
+    expect(drawn).toMatchObject({ 'AUTH-1': { by: 'attested', awaits: true }, 'AUTH-3': { by: 'attested', awaits: false } });
+    const [card] = await get(t.ctx, p, ['AUTH-1']);
     expect(card && 'card' in card ? card.card.awaitsProof : undefined).toBe(true);
 
     // Its part is approved: proof certifies it, and it is only as sure as that part.
-    await move(t.ctx, p, 'FIN-1', { to: 'review' }, 'm3');
-    expect((await item('PLAN-1')).state).toBe('reported');
-    await move(t.ctx, p, 'FIN-1', { to: 'closed' }, 'm4');
-    const shipped = await item('PLAN-1');
+    await move(t.ctx, p, 'AUTH-2', { to: 'review' }, 'm3');
+    expect((await item('AUTH-1')).state).toBe('reported');
+    await move(t.ctx, p, 'AUTH-2', { to: 'closed' }, 'm4');
+    const shipped = await item('AUTH-1');
     expect([shipped.state, shipped.grade]).toEqual(['shipped', 'approved']);
     expect(await hasFact(t.ctx.db, shipped.id, 'unproven')).toBe(false);
   });
@@ -106,16 +106,16 @@ describe('done means done for everyone (VAN-3079)', () => {
     const { t, p, item } = await seeded();
     await put(t.ctx, p, { kind: 'MS', title: 'Books closed' }, 'ms');
     await put(t.ctx, p, { kind: 'PLAN', title: 'Close November' }, 'r1');
-    await put(t.ctx, p, { kind: 'FIN', title: 'Approve the close', parent: 'PLAN-1' }, 'f1');
-    await link(t.ctx, p, 'PLAN-1', { rel: 'toward', target: 'MS-1' }, 'l1');
-    await move(t.ctx, p, 'PLAN-1', { to: 'reported', note: 'closed on the call' }, 'm1');
-    const met = await item('MS-1');
+    await put(t.ctx, p, { kind: 'FIN', title: 'Approve the close', parent: 'AUTH-2' }, 'f1');
+    await link(t.ctx, p, 'AUTH-2', { rel: 'toward', target: 'AUTH-1' }, 'l1');
+    await move(t.ctx, p, 'AUTH-2', { to: 'reported', note: 'closed on the call' }, 'm1');
+    const met = await item('AUTH-1');
     expect([met.state, met.grade]).toEqual(['shipped', 'attested']);
-    await move(t.ctx, p, 'FIN-1', { to: 'review' }, 'm2');
-    await move(t.ctx, p, 'FIN-1', { to: 'closed' }, 'm3');
-    const surer = await item('MS-1');
+    await move(t.ctx, p, 'AUTH-3', { to: 'review' }, 'm2');
+    await move(t.ctx, p, 'AUTH-3', { to: 'closed' }, 'm3');
+    const surer = await item('AUTH-1');
     expect([surer.state, surer.grade]).toEqual(['shipped', 'approved']);
-    expect((await history(t.ctx, await findItem(t.ctx, p, 'MS-1'))).lines.join('\n')).toContain('the hub: approved it as done');
+    expect((await history(t.ctx, await findItem(t.ctx, p, 'AUTH-1'))).lines.join('\n')).toContain('the hub: approved it as done');
     const r = await rebuild(t.ctx.db, surer.id);
     expect(r.folded?.grade).toBe('approved');
   });
@@ -123,15 +123,15 @@ describe('done means done for everyone (VAN-3079)', () => {
   test('a kind that moves a state into another class restates its items there, keeping when they got there', async () => {
     const { t, p, me, ws, item } = await seeded();
     await put(t.ctx, p, { kind: 'FIN', title: 'Waiting on the auditor' }, 'f1');
-    await move(t.ctx, p, 'FIN-1', { to: 'review' }, 'm1');
-    const before = await item('FIN-1');
+    await move(t.ctx, p, 'AUTH-1', { to: 'review' }, 'm1');
+    const before = await item('AUTH-1');
     expect(before.class).toBe('in-progress');
-    const slug = (await t.ctx.db.query<{ slug: string }>("select d.slug from documents d join item_kinds k on k.document_id = d.id where k.prefix = 'FIN'"))[0]!.slug;
+    const slug = (await t.ctx.db.query<{ slug: string }>("select d.slug from documents d join item_kinds k on k.document_id = d.id where k.id = (select kind_id from key_codes where code = 'FIN')"))[0]!.slug;
     const saved = await t.json(`/api/v1/workspaces/${ws}/documents/${slug}`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ yaml: finance('done'), expectedVersion: await headVersionOf(t, ws, slug) }) });
     expect(saved.status).toBe(200);
-    const after = await item('FIN-1');
+    const after = await item('AUTH-1');
     expect([after.state, after.class, after.grade, after.stateSince, after.enteredFrom]).toEqual(['review', 'done', 'attested', before.stateSince, before.enteredFrom]);
-    expect((await history(t.ctx, await findItem(t.ctx, p, 'FIN-1'))).lines.join('\n')).toContain('updated it after its steps changed');
+    expect((await history(t.ctx, await findItem(t.ctx, p, 'AUTH-1'))).lines.join('\n')).toContain('updated it after its steps changed');
     const r = await rebuild(t.ctx.db, after.id);
     expect([r.folded?.class, r.folded?.grade, r.folded?.stateSince]).toEqual(['done', 'attested', before.stateSince]);
   });
@@ -139,11 +139,11 @@ describe('done means done for everyone (VAN-3079)', () => {
   test('a done item from before grades takes the grade its log folds to', async () => {
     const { t, p, item } = await seeded();
     await put(t.ctx, p, { kind: 'FIN', title: 'Pay the vendor' }, 'f1');
-    await move(t.ctx, p, 'FIN-1', { to: 'review' }, 'm1');
-    await move(t.ctx, p, 'FIN-1', { to: 'closed' }, 'm2');
-    await t.ctx.db.query("update items set grade = null where key = 'FIN-1'");
+    await move(t.ctx, p, 'AUTH-1', { to: 'review' }, 'm1');
+    await move(t.ctx, p, 'AUTH-1', { to: 'closed' }, 'm2');
+    await t.ctx.db.query("update items set grade = null where key = 'AUTH-1'");
     expect(await backfillGrades(t.ctx.db)).toBe(1);
-    expect((await item('FIN-1')).grade).toBe('approved');
+    expect((await item('AUTH-1')).grade).toBe('approved');
     expect(await backfillGrades(t.ctx.db)).toBe(0);
   });
 });

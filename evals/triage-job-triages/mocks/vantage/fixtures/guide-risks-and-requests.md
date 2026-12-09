@@ -7,7 +7,7 @@ outline the space, and add your labels to the kind it has. The hub
 refuses a second and names the first.
 
 ```yaml
-kind: { prefix: PAYR, name: Payments risks, base: risk }
+kind: { name: Payments risks, base: risk }
 ```
 
 - A risk's labels are `likelihood` and `impact`, each 1 to 5, and
@@ -21,8 +21,7 @@ kind: { prefix: PAYR, name: Payments risks, base: risk }
   `incident:<id>` it turned into.
 - A request is a program's front door. The space's members and the
   filers it names file one, with a title and a body: at `/request/<space>` on the hub (the
-  Work tab links it; `/request/<PREFIX>` works too, but a link that
-  names the space survives the kind being replaced), with a `vantage_write` to the prefix, or a module's
+  Work tab links it), with a `vantage_write` to the kind's list, or a module's
   put. Only someone who writes the workspace sets its labels, owner, or
   scope when filing.
 - A filer (VAN-2027) is a role a space gives like any member's, with

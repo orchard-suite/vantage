@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { kindByPrefix } from '../tracking/kinds.ts';
+import { kindNamed } from '../tracking/kinds.ts';
 import { copyRead } from './mirror-once.ts';
 import { f, MAPPING, seeded, ticket, type Mirrored } from './mirror-kit.ts';
 
@@ -24,7 +24,7 @@ const FIELDS = {
   'Due Date': { type: 'date' as const, date: '2026-03-01' },
 };
 
-const put = (s: Mirrored, mapping: string) => s.t.json(`/api/v1/workspaces/${s.mirror}/mirror`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'SHOP', mapping }) });
+const put = (s: Mirrored, mapping: string) => s.t.json(`/api/v1/workspaces/${s.mirror}/mirror`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'shop', mapping }) });
 const labelsOf = async (s: Mirrored, key: string) => (await s.t.ctx.db.query<{ labels: Record<string, unknown> }>('select labels from items where key = $1', [key]))[0]!.labels;
 const keys = async (s: Mirrored, q: string): Promise<string[]> => ((await s.t.json(`/api/v1/items?query=${encodeURIComponent(q)}`, { headers: s.ada.headers })).body['rows'] as { key: string }[]).map((r) => r.key).sort();
 
@@ -34,8 +34,8 @@ describe("a mirror carries Jira's lists and times (VAN-3076)", () => {
     const r = await put(s, MAPPED);
     expect(r.status).toBe(200);
     // The kind's base already has due, a date: it stays as it is.
-    expect(r.body['declared']).toEqual(['SHOP: tags (text), components (text), estimate (number), remaining (number), spent (number)']);
-    const kind = (await kindByPrefix(s.t.ctx.db, (await s.t.ctx.db.query<{ org_id: string }>('select org_id from workspaces where id = $1', [s.workspaceId]))[0]!.org_id, 'SHOP'))!;
+    expect(r.body['declared']).toEqual(['shop-jira/shop: tags (text), components (text), estimate (number), remaining (number), spent (number)']);
+    const kind = (await kindNamed(s.t.ctx.db, (await s.t.ctx.db.query<{ org_id: string }>('select org_id from workspaces where id = $1', [s.workspaceId]))[0]!.org_id, 'shop-jira/shop'))!;
     const types = Object.fromEntries(kind.definition.labels.map((l) => [l.name, l.type]));
     expect(types).toMatchObject({ priority: 'choice', tags: 'text', components: 'text', estimate: 'number', remaining: 'number', spent: 'number', due: 'date' });
     // Put again, it declares nothing more.
@@ -47,12 +47,12 @@ describe("a mirror carries Jira's lists and times (VAN-3076)", () => {
     expect((await put(s, MAPPED)).status).toBe(200);
     const r = await s.push([ticket('SHOP-1', { fields: FIELDS }), ticket('SHOP-2', { fields: { ...FIELDS, Components: f('Web') } })]);
     expect(r).toMatchObject({ created: 2, warnings: [] });
-    expect(Object.keys(r.unmapped).filter((k) => k !== 'Issue Type (went to SHOP)')).toEqual([]);
+    expect(Object.keys(r.unmapped).filter((k) => k !== 'Issue Type (went to shop-jira/shop)')).toEqual([]);
     expect(await labelsOf(s, 'SHOP-1')).toEqual({ priority: 'high', tags: 'checkout, mobile', components: 'Payments, Web', estimate: 8, remaining: 2, spent: 6, due: '2026-03-01' });
     expect(await keys(s, 'label: components=Web')).toEqual(['SHOP-1', 'SHOP-2']);
     expect(await keys(s, 'label: components=Payments')).toEqual(['SHOP-1']);
     expect(await keys(s, 'label: tags=mobile')).toEqual(['SHOP-1', 'SHOP-2']);
-    expect(await keys(s, '-label: components=Payments kind: SHOP')).toEqual(['SHOP-2']);
+    expect(await keys(s, '-label: components=Payments kind: shop-jira/shop')).toEqual(['SHOP-2']);
   });
 
   test('a new mapping on a live mirror owes a full read, which gives the items already mirrored their new labels', async () => {

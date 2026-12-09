@@ -326,7 +326,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
       ? {
           frontier: {
             groups: [
-              { title: 'Can be worked now', rows: f.now.map((x) => ({ key: x.row.key, href: itemUrl(x.row.workspace, x.row.key), title: x.row.title, ...(x.frees ? { aside: `frees ${x.frees}` } : {}), ...(unknown?.answer && x.row.key.startsWith(`${unknown.prefix}-`) && x.row.state === unknown.answer.from ? { answer: unknown.answer.to } : {}) })) },
+              { title: 'Can be worked now', rows: f.now.map((x) => ({ key: x.row.key, href: itemUrl(x.row.workspace, x.row.key), title: x.row.title, ...(x.frees ? { aside: `frees ${x.frees}` } : {}), ...(unknown?.answer && x.row.kind === unknown.address && x.row.state === unknown.answer.from ? { answer: unknown.answer.to } : {}) })) },
               { title: 'Waits', rows: f.waits.map((x) => ({ key: x.row.key, href: itemUrl(x.row.workspace, x.row.key), title: x.row.title, aside: `on ${x.on.join(', ')}` })) },
               { title: 'Not shaped yet', rows: f.fog.map((x) => ({ key: x.row.key, href: itemUrl(x.row.workspace, x.row.key), title: x.row.title, aside: x.row.state })) },
             ].filter((g) => g.rows.length),

@@ -91,7 +91,7 @@ export async function importFromTracker(hub: ImportHub, args: TrackerImportArgs,
     dry = await pass('items', true);
   }
   if (mapping === undefined) {
-    writeFileSync(mappingPath, starterMapping(reader.fields, args.kind, dry.unmapped, dry.kindStates, undefined, dry.resolved));
+    writeFileSync(mappingPath, starterMapping(reader.fields, dry.kind ?? args.kind.toUpperCase(), dry.unmapped, dry.kindStates, undefined, dry.resolved));
     return { text: `${importText(dry, { from, mapping: mappingPath })}\n\nwrote a starter mapping to ${mappingPath}: fill in every "", check every ~ (it leaves out a state's closed tickets), then dry-run again` };
   }
   if (args.dryRun !== false) return { text: importText(dry, { from, mapping: mappingPath }) };

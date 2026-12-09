@@ -25,7 +25,7 @@ export interface DelegationRow {
 export async function delegationRows(db: Db, orgId: string, userId: string): Promise<DelegationRow[]> {
   const { rows } = await standingsFor(db, orgId, userId, false);
   const people = await personLabels(db, rows.flatMap((s) => [s.grantedBy, s.agentUser]));
-  const kinds = new Map((await db.query<{ id: string; prefix: string }>('select id, prefix from item_kinds where id = any($1::text[])', [rows.flatMap((s) => ('kindId' in s.over ? [s.over.kindId] : []))])).map((r) => [r.id, r.prefix]));
+  const kinds = new Map((await db.query<{ id: string; prefix: string }>('select id, name as prefix from item_kinds where id = any($1::text[])', [rows.flatMap((s) => ('kindId' in s.over ? [s.over.kindId] : []))])).map((r) => [r.id, r.prefix]));
   const agents = await agentLabels(db, rows.map((s) => s.agentId));
   const over = (s: Standing): string => ('scope' in s.over ? `${s.over.scope} and everything in it` : `Kind ${kinds.get(s.over.kindId) ?? 'deleted'}`);
   return rows.map((s) => ({ number: s.number, state: standingState(s), agentId: s.agentId, agent: agents.get(s.agentId) ?? 'an agent', forPerson: people.get(s.agentUser) ?? 'a person', over: over(s), policy: s.policy, never: s.never, ends: s.ends, from: people.get(s.grantedBy) ?? 'a person' }));

@@ -97,15 +97,15 @@ describe("weight is the owner's review weight (VAN-3108)", () => {
     await put(t.ctx, a, { kind: 'DEPT', title: 'Ship faster', owner: 'me', labels: { year: 2027, weight: 60 } }, 'd1');
     await put(t.ctx, a, { kind: 'PER', title: 'Learn Go', owner: 'me', labels: { year: 2027, weight: 30 } }, 'p1');
     await put(t.ctx, a, { kind: 'PER', title: 'Old idea', owner: 'me', labels: { year: 2027, weight: 50 } }, 'p2');
-    await move(t.ctx, a, 'PER-2', { to: 'dropped', note: 'Not this year.' }, 'v1');
+    await move(t.ctx, a, 'ADA-2', { to: 'dropped', note: 'Not this year.' }, 'v1');
     const words = "its owner's review weights for 2027, across every workspace, sum to 90, not 100";
     expect((await card(t, a, 'DEPT-1')).goal?.weights).toBe(words);
-    expect((await card(t, a, 'PER-1')).goal?.weights).toBe(words);
+    expect((await card(t, a, 'ADA-1')).goal?.weights).toBe(words);
     await put(t.ctx, a, { kind: 'PER', title: 'Speak once', owner: 'me', labels: { year: 2027, weight: 10 } }, 'p3');
     expect((await card(t, a, 'DEPT-1')).goal?.weights).toBeUndefined();
     // Another year is another sum.
     await put(t.ctx, a, { kind: 'PER', title: 'Next year', owner: 'me', labels: { year: 2028, weight: 40 } }, 'p4');
-    expect((await card(t, a, 'PER-4')).goal?.weights).toBe("its owner's review weights for 2028, across every workspace, sum to 40, not 100");
+    expect((await card(t, a, 'ADA-4')).goal?.weights).toBe("its owner's review weights for 2028, across every workspace, sum to 40, not 100");
   });
 });
 
@@ -117,29 +117,29 @@ describe("a manager reads a report's personal goals (VAN-3108)", () => {
     await put(t.ctx, a, { kind: 'PER', title: 'Learn Go', owner: 'me', labels: { year: 2027, weight: 30 } }, 'p1');
     await put(t.ctx, a, { kind: 'NOTE', title: 'Ask for a raise' }, 'n1');
     await writeDay(t.ctx, a, await workspaceAt(t.ctx, a, '~', 'author'), '2027-03-02', '# Monday\n\nPrivate.\n', { revision: undefined, surface: 'mcp' });
-    expect((await card(t, b, 'PER-1')).title).toBe('Learn Go');
-    expect((await readText(t.ctx, b, ['PER-1#measure'])).text).toContain('PER-1 measures and attestations');
-    expect(await outline(t.ctx, b, parseAddress('?base: goal label: year=2027'))).toContain('PER-1');
-    expect(await reads(t, b, 'NOTE-1')).toBe(false);
-    expect(await outline(t.ctx, b, parseAddress('?workspace: ' + mine))).not.toContain('NOTE-1');
+    expect((await card(t, b, 'ADA-1')).title).toBe('Learn Go');
+    expect((await readText(t.ctx, b, ['ADA-1#measure'])).text).toContain('ADA-1 measures and attestations');
+    expect(await outline(t.ctx, b, parseAddress('?base: goal label: year=2027'))).toContain('ADA-1');
+    expect(await reads(t, b, 'ADA-2')).toBe(false);
+    expect(await outline(t.ctx, b, parseAddress('?workspace: ' + mine))).not.toContain('ADA-2');
     const day = await readText(t.ctx, b, [`${mine}/journal/2027-03-02`]).then((r) => r.text, (e: unknown) => String(e));
     expect(day).not.toContain('Private.');
     const ro = 'as its owner\'s manager';
-    expect((await refusal(note(t.ctx, b, 'PER-1', 'Nice.', 'w1'))).message).toContain(ro);
-    expect((await refusal(measure(t.ctx, b, 'PER-1', { value: 3 }, 'w2'))).message).toContain(ro);
-    expect((await refusal(move(t.ctx, b, 'PER-1', { to: 'active' }, 'w3'))).message).toContain(ro);
-    expect((await refusal(put(t.ctx, b, { item: 'PER-1', title: 'Learn Rust' }, 'w4'))).message).toContain(ro);
-    expect((await refusal(watch(t.ctx, b, 'PER-1', true, 'w5'))).message).toContain(ro);
-    expect((await refusal(link(t.ctx, b, 'PER-1', { rel: 'relates', target: 'PER-1' }, 'w6'))).message).toContain(ro);
-    expect((await refusal(attest(t.ctx, b, 'PER-1', { points: 10, note: 'Helped.' }, 'w7'))).status).toBe(403);
-    expect((await card(t, a, 'PER-1')).title).toBe('Learn Go');
+    expect((await refusal(note(t.ctx, b, 'ADA-1', 'Nice.', 'w1'))).message).toContain(ro);
+    expect((await refusal(measure(t.ctx, b, 'ADA-1', { value: 3 }, 'w2'))).message).toContain(ro);
+    expect((await refusal(move(t.ctx, b, 'ADA-1', { to: 'active' }, 'w3'))).message).toContain(ro);
+    expect((await refusal(put(t.ctx, b, { item: 'ADA-1', title: 'Learn Rust' }, 'w4'))).message).toContain(ro);
+    expect((await refusal(watch(t.ctx, b, 'ADA-1', true, 'w5'))).message).toContain(ro);
+    expect((await refusal(link(t.ctx, b, 'ADA-1', { rel: 'relates', target: 'ADA-1' }, 'w6'))).message).toContain(ro);
+    expect((await refusal(attest(t.ctx, b, 'ADA-1', { points: 10, note: 'Helped.' }, 'w7'))).status).toBe(403);
+    expect((await card(t, a, 'ADA-1')).title).toBe('Learn Go');
   });
 
   test('a person who is not the manager reads none of them', async () => {
     const { t, ada, cy, mine } = await world();
     await put(t.ctx, ada.principal, { kind: 'PER', title: 'Learn Go', owner: 'me', labels: { year: 2027 } }, 'p1');
-    expect(await reads(t, cy.principal, 'PER-1')).toBe(false);
-    expect(await outline(t.ctx, cy.principal, parseAddress('?base: goal label: year=2027'))).not.toContain('PER-1');
+    expect(await reads(t, cy.principal, 'ADA-1')).toBe(false);
+    expect(await outline(t.ctx, cy.principal, parseAddress('?base: goal label: year=2027'))).not.toContain('ADA-1');
     expect((await refusal(goalsView(t.ctx, cy.principal, mine, 2027))).status).toBeGreaterThanOrEqual(400);
     const page = await t.json(`/w/${mine}/goals?year=2027`, { headers: cy.headers });
     expect(page.status).toBeGreaterThanOrEqual(400);
@@ -154,12 +154,12 @@ describe("a person's goals page (VAN-3108)", () => {
     await put(t.ctx, a, { kind: 'PER', title: 'Learn Go', owner: 'me', labels: { year: 2027, weight: 30 } }, 'p1');
     await put(t.ctx, a, { kind: 'PER', title: 'Lead the migration', owner: 'me', parent: 'DEPT-1', labels: { year: 2027, weight: 20, baseline: 0, target: 10 } }, 'p2');
     await put(t.ctx, a, { kind: 'PER', title: 'Old idea', owner: 'me', labels: { year: 2027, weight: 40 } }, 'p3');
-    await move(t.ctx, a, 'PER-3', { to: 'dropped', note: 'Not this year.' }, 'v1');
+    await move(t.ctx, a, 'ADA-3', { to: 'dropped', note: 'Not this year.' }, 'v1');
     const v = await goalsView(t.ctx, a, mine, 2027);
     const me = v.person!;
     expect(me.department.map((g) => [g.key, g.workspace, g.weight])).toEqual([['DEPT-1', team, 60]]);
-    expect(me.personal.map((g) => g.key)).toEqual(['PER-1', 'PER-2']);
-    expect(me.dropped.map((g) => g.key)).toEqual(['PER-3']);
+    expect(me.personal.map((g) => g.key)).toEqual(['ADA-1', 'ADA-2']);
+    expect(me.dropped.map((g) => g.key)).toEqual(['ADA-3']);
     expect(me.weight).toBe(110);
     expect(me.weights).toBe('the review weights for 2027 sum to 110, not 100');
     expect(me.reviews).toEqual({ mid: 7, end: 12 });
@@ -167,7 +167,7 @@ describe("a person's goals page (VAN-3108)", () => {
     const page = (await pageModel(t, `/w/${mine}/goals?year=2027`, ada.headers, 'goals')).view;
     expect(page.title).toBe('My goals for 2027');
     if (page.body.kind !== 'person') throw new Error(page.body.kind);
-    expect([page.body.weight, page.body.department.map((g) => g.key), page.body.personal.map((g) => g.key)]).toEqual([110, ['DEPT-1'], ['PER-1', 'PER-2']]);
+    expect([page.body.weight, page.body.department.map((g) => g.key), page.body.personal.map((g) => g.key)]).toEqual([110, ['DEPT-1'], ['ADA-1', 'ADA-2']]);
     expect(page.body.dropped).toEqual({ count: 1, href: `/w/${mine}/goals?year=2027&dropped=1` });
     const shown = (await pageModel(t, `/w/${mine}/goals?year=2027&dropped=1`, ada.headers, 'goals')).view.body;
     expect(shown.kind === 'person' && shown.dropped && 'rows' in shown.dropped ? shown.dropped.rows.map((g) => g.title) : []).toEqual(['Old idea']);
@@ -176,7 +176,7 @@ describe("a person's goals page (VAN-3108)", () => {
     // The manager reads the same goals, read only; the department goal sits in a workspace they may not open, so it is counted.
     const theirs = (await goalsView(t.ctx, bob.principal, mine, 2027)).person!;
     expect(theirs.readOnly).toBe(true);
-    expect(theirs.personal.map((g) => g.key)).toEqual(['PER-1', 'PER-2']);
+    expect(theirs.personal.map((g) => g.key)).toEqual(['ADA-1', 'ADA-2']);
     expect(theirs.closed).toBe(1);
     const read = (await pageModel(t, `/w/${mine}/goals?year=2027`, bob.headers, 'goals')).view;
     expect([read.body.kind === 'person' && read.body.readOnly, read.boards]).toEqual([true, []]);
@@ -193,13 +193,13 @@ describe("a person's goals page (VAN-3108)", () => {
     expect((await t.json(`/api/v1/workspaces/${team}/grants`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: cy.principal.userId }) })).status).toBeLessThan(300);
     await put(t.ctx, a, { kind: 'DEPT', title: 'Ship faster', owner: 'me', labels: { year: 2027 } }, 'd1');
     await put(t.ctx, a, { kind: 'PER', title: 'Lead the migration', owner: 'me', labels: { year: 2027, baseline: 0, target: 10 } }, 'p1');
-    await link(t.ctx, a, 'PER-1', { rel: 'part-of', target: 'DEPT-1', share: 50 }, 'l1');
-    await measure(t.ctx, a, 'PER-1', { value: 4, note: 'Private detail.' }, 'm1');
+    await link(t.ctx, a, 'ADA-1', { rel: 'part-of', target: 'DEPT-1', share: 50 }, 'l1');
+    await measure(t.ctx, a, 'ADA-1', { value: 4, note: 'Private detail.' }, 'm1');
     const c = await card(t, (await t.bearer('cy')).principal, 'DEPT-1');
     expect(c.goal?.children.closed).toBe(1);
-    expect(c.goal?.children.rows).toEqual([expect.objectContaining({ key: 'PER-1', title: 'Lead the migration', share: 50, progress: 0.4, closed: true })]);
-    expect(await reads(t, cy.principal, 'PER-1')).toBe(false);
-    expect((await readText(t.ctx, cy.principal, ['PER-1#measure'])).text).not.toContain('Private detail.');
+    expect(c.goal?.children.rows).toEqual([expect.objectContaining({ key: 'ADA-1', title: 'Lead the migration', share: 50, progress: 0.4, closed: true })]);
+    expect(await reads(t, cy.principal, 'ADA-1')).toBe(false);
+    expect((await readText(t.ctx, cy.principal, ['ADA-1#measure'])).text).not.toContain('Private detail.');
   });
 });
 
@@ -219,7 +219,7 @@ describe("a goal kind's goals block (VAN-3108)", () => {
     await kind(t, ada.headers, board, 'title: Board goals\nkind: { prefix: BRD, name: Board goals, base: goal, goals: { contributors: false } }\nviews: []\n');
     await put(t.ctx, a, { kind: 'BRD', title: 'Grow revenue', labels: { year: 2027 } }, 'b1');
     await put(t.ctx, a, { kind: 'PER', title: 'Sell more', labels: { year: 2027 } }, 'p1');
-    expect((await refusal(link(t.ctx, a, 'PER-1', { rel: 'part-of', target: 'BRD-1', share: 10 }, 'l1'))).message).toContain('takes no contributors');
+    expect((await refusal(link(t.ctx, a, 'ADA-1', { rel: 'part-of', target: 'BRD-1', share: 10 }, 'l1'))).message).toContain('takes no contributors');
     expect((await refusal(put(t.ctx, a, { kind: 'PER', title: 'Sell even more', parent: 'BRD-1' }, 'p2'))).message).toContain('takes no contributors');
     await put(t.ctx, a, { kind: 'DEPT', title: 'Team sells more', labels: { year: 2027 } }, 'd1');
     expect((await link(t.ctx, a, 'DEPT-1', { rel: 'part-of', target: 'BRD-1', share: 10 }, 'l2')).line).toBe('DEPT-1 part-of BRD-1, a share of 10');

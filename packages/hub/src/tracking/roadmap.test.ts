@@ -40,7 +40,7 @@ const stateOf = async (t: Awaited<ReturnType<typeof seeded>>, key: string): Prom
 describe('a kind says which kinds take it as a part', () => {
   test('the work kind names the roadmap that lists it, so a planner climbs from a program to the plan above it', async () => {
     const { t, p } = await seeded();
-    expect(await kindOutline(t.ctx, p, 'SW', undefined)).toContain('part of: PLAN');
+    expect(await kindOutline(t.ctx, p, 'SW', undefined)).toContain('part of: author/work/platform-roadmap');
     expect(await kindOutline(t.ctx, p, 'PLAN', undefined)).not.toContain('part of:');
   });
 });
@@ -50,25 +50,25 @@ describe('roadmap items work out their state from proof', () => {
     const s = await seeded();
     const { t, p } = s;
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', labels: { horizon: 'now' } }, 'r1');
-    await put(t.ctx, p, { kind: 'SW', title: 'Cache the price list', parent: 'PLAN-1' }, 'w1');
-    await put(t.ctx, p, { kind: 'SW', title: 'Read prices through the cache', parent: 'PLAN-1' }, 'w2');
-    expect(await stateOf(s, 'PLAN-1')).toBe('planned');
-    const started = await move(t.ctx, p, 'SW-1', { to: 'doing' }, 'm1');
-    expect(started.line).toBe('SW-1 moved open → doing (start); you hold it while you work it; by its proof, PLAN-1 moved');
-    expect(await stateOf(s, 'PLAN-1')).toBe('building');
-    for (const [k, i] of [['SW-1', 2], ['SW-2', 3]] as const) {
-      if (k === 'SW-2') await move(t.ctx, p, k, { to: 'doing' }, `m${i}a`);
+    await put(t.ctx, p, { kind: 'SW', title: 'Cache the price list', parent: 'AUTH-1' }, 'w1');
+    await put(t.ctx, p, { kind: 'SW', title: 'Read prices through the cache', parent: 'AUTH-1' }, 'w2');
+    expect(await stateOf(s, 'AUTH-1')).toBe('planned');
+    const started = await move(t.ctx, p, 'AUTH-2', { to: 'doing' }, 'm1');
+    expect(started.line).toBe('AUTH-2 moved open → doing (start); you hold it while you work it; by its proof, AUTH-1 moved');
+    expect(await stateOf(s, 'AUTH-1')).toBe('building');
+    for (const [k, i] of [['AUTH-2', 2], ['AUTH-3', 3]] as const) {
+      if (k === 'AUTH-3') await move(t.ctx, p, k, { to: 'doing' }, `m${i}a`);
       await hold(t.ctx, p, k, 'me', `h${i}`);
       await move(t.ctx, p, k, { to: 'done' }, `m${i}`);
     }
-    expect(await stateOf(s, 'PLAN-1')).toBe('shipped');
+    expect(await stateOf(s, 'AUTH-1')).toBe('shipped');
     // Reopening a part needs no holder: it is for an author, who takes it (VAN-3136). Proof never moves the roadmap item back (VAN-3130).
-    await move(t.ctx, p, 'SW-2', { to: 'doing', note: 'the cache misses' }, 'm4');
-    expect(await stateOf(s, 'PLAN-1')).toBe('shipped');
-    const events = await t.ctx.db.query<{ actor_kind: string; data: { to: string } }>("select e.actor_kind, e.data from item_events e join items i on i.id = e.item_id where i.key = 'PLAN-1' and e.type = 'moved' order by e.position");
+    await move(t.ctx, p, 'AUTH-3', { to: 'doing', note: 'the cache misses' }, 'm4');
+    expect(await stateOf(s, 'AUTH-1')).toBe('shipped');
+    const events = await t.ctx.db.query<{ actor_kind: string; data: { to: string } }>("select e.actor_kind, e.data from item_events e join items i on i.id = e.item_id where i.key = 'AUTH-1' and e.type = 'moved' order by e.position");
     // Between its parts nobody is on it, so it waits in Planned until the next part starts (VAN-3136).
     expect(events.map((e) => `${e.actor_kind}:${e.data.to}`)).toEqual(['system:building', 'system:planned', 'system:building', 'system:shipped']);
-    const [card] = await get(t.ctx, p, ['PLAN-1']);
+    const [card] = await get(t.ctx, p, ['AUTH-1']);
     if (!card || !('card' in card)) throw new Error('no card');
     expect(card.card.proof).toMatch(/^2 items \(1 done, 1 under way\); newest \d{4}-\d{2}-\d{2}$/);
   });
@@ -77,24 +77,24 @@ describe('roadmap items work out their state from proof', () => {
     const s = await seeded();
     const { t, p } = s;
     await put(t.ctx, p, { kind: 'PLAN', title: 'Nothing tracks this yet' }, 'r1');
-    const err = await move(t.ctx, p, 'PLAN-1', { to: 'building' }, 'm1').then(() => undefined, (e: unknown) => e as HttpError);
+    const err = await move(t.ctx, p, 'AUTH-1', { to: 'building' }, 'm1').then(() => undefined, (e: unknown) => e as HttpError);
     expect(err?.message).toContain('is for proof');
     expect(err?.message).toContain('report done → reported (needs note)');
-    await move(t.ctx, p, 'PLAN-1', { to: 'reported', note: 'shipped by hand on Friday' }, 'm2');
-    expect(await stateOf(s, 'PLAN-1')).toBe('reported');
-    const reported = (await findItem(t.ctx, p, 'PLAN-1')).item;
+    await move(t.ctx, p, 'AUTH-1', { to: 'reported', note: 'shipped by hand on Friday' }, 'm2');
+    expect(await stateOf(s, 'AUTH-1')).toBe('reported');
+    const reported = (await findItem(t.ctx, p, 'AUTH-1')).item;
     expect([reported.class, reported.grade]).toEqual(['done', 'attested']);
     // Proof that lands later moves it on; proof under way never undoes a person's done.
     await put(t.ctx, p, { kind: 'SW', title: 'The work after all' }, 'w1');
-    await link(t.ctx, p, 'PLAN-1', { rel: 'proof', target: 'SW-1' }, 'l1');
-    await move(t.ctx, p, 'SW-1', { to: 'doing' }, 'm3');
-    expect(await stateOf(s, 'PLAN-1')).toBe('reported');
-    await hold(t.ctx, p, 'SW-1', 'me', 'h1');
-    await move(t.ctx, p, 'SW-1', { to: 'done' }, 'm4');
-    expect(await stateOf(s, 'PLAN-1')).toBe('shipped');
+    await link(t.ctx, p, 'AUTH-1', { rel: 'proof', target: 'AUTH-2' }, 'l1');
+    await move(t.ctx, p, 'AUTH-2', { to: 'doing' }, 'm3');
+    expect(await stateOf(s, 'AUTH-1')).toBe('reported');
+    await hold(t.ctx, p, 'AUTH-2', 'me', 'h1');
+    await move(t.ctx, p, 'AUTH-2', { to: 'done' }, 'm4');
+    expect(await stateOf(s, 'AUTH-1')).toBe('shipped');
     // Its only proof was finished on its holder's word, so the parent is only as sure: attested.
-    expect((await findItem(t.ctx, p, 'SW-1')).item.grade).toBe('attested');
-    expect((await findItem(t.ctx, p, 'PLAN-1')).item.grade).toBe('attested');
+    expect((await findItem(t.ctx, p, 'AUTH-2')).item.grade).toBe('attested');
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.grade).toBe('attested');
   });
 
   test('3038: report done may carry the day the work was done, never later than today; it reads as attested until proof moves the item', async () => {
@@ -102,24 +102,24 @@ describe('roadmap items work out their state from proof', () => {
     const { t, p } = s;
     await put(t.ctx, p, { kind: 'PLAN', title: 'Done before the hub' }, 'r1');
     await put(t.ctx, p, { kind: 'PLAN', title: 'Dropped' }, 'r2');
-    const refused = (to: string, on: string, key: string, item = 'PLAN-1') => move(t.ctx, p, item, { to, note: 'a note', on }, key).then(() => '', (e: Error) => e.message);
+    const refused = (to: string, on: string, key: string, item = 'AUTH-1') => move(t.ctx, p, item, { to, note: 'a note', on }, key).then(() => '', (e: Error) => e.message);
     expect(await refused('reported', '2999-01-01', 'm1')).toContain('is after today');
     expect(await refused('reported', '2026-02-30', 'm2')).toContain('is not a day');
-    expect(await refused('dropped', '2026-01-05', 'm3', 'PLAN-2')).toContain('drop takes no day (on)');
-    const line = await move(t.ctx, p, 'PLAN-1', { to: 'reported', note: 'shipped in March', on: '2026-03-02' }, 'm4');
+    expect(await refused('dropped', '2026-01-05', 'm3', 'AUTH-2')).toContain('drop takes no day (on)');
+    const line = await move(t.ctx, p, 'AUTH-1', { to: 'reported', note: 'shipped in March', on: '2026-03-02' }, 'm4');
     expect(line.line).toContain('done on 2026-03-02, attested');
-    const item = (await findItem(t.ctx, p, 'PLAN-1')).item;
+    const item = (await findItem(t.ctx, p, 'AUTH-1')).item;
     expect([item.state, item.class, item.grade, item.attested, item.began]).toEqual(['reported', 'done', 'attested', '2026-03-02', null]);
-    const [card] = await get(t.ctx, p, ['PLAN-1']);
+    const [card] = await get(t.ctx, p, ['AUTH-1']);
     expect(card && 'card' in card ? [card.card.attested, card.card.proof] : []).toEqual(['2026-03-02', expect.stringContaining('; done on 2026-03-02, attested')]);
-    expect(await kindOutline(t.ctx, p, 'PLAN', undefined)).toContain('PLAN-1  reported  Done before the hub  done on 2026-03-02, attested');
+    expect(await kindOutline(t.ctx, p, 'PLAN', undefined)).toContain('AUTH-1  reported  Done before the hub  done on 2026-03-02, attested');
     // Proof that lands moves it on, and the attested day goes with the state it came with.
     await put(t.ctx, p, { kind: 'SW', title: 'The work after all' }, 'w1');
-    await link(t.ctx, p, 'PLAN-1', { rel: 'proof', target: 'SW-1' }, 'l1');
-    await hold(t.ctx, p, 'SW-1', 'me', 'h1');
-    await move(t.ctx, p, 'SW-1', { to: 'doing' }, 'm5');
-    await move(t.ctx, p, 'SW-1', { to: 'done' }, 'm6');
-    const shipped = (await findItem(t.ctx, p, 'PLAN-1')).item;
+    await link(t.ctx, p, 'AUTH-1', { rel: 'proof', target: 'AUTH-3' }, 'l1');
+    await hold(t.ctx, p, 'AUTH-3', 'me', 'h1');
+    await move(t.ctx, p, 'AUTH-3', { to: 'doing' }, 'm5');
+    await move(t.ctx, p, 'AUTH-3', { to: 'done' }, 'm6');
+    const shipped = (await findItem(t.ctx, p, 'AUTH-1')).item;
     expect([shipped.state, shipped.attested]).toEqual(['shipped', null]);
   });
 
@@ -127,21 +127,21 @@ describe('roadmap items work out their state from proof', () => {
     const s = await seeded();
     const { t, p, ws } = s;
     await put(t.ctx, p, { kind: 'PLAN', title: 'The price cache runs' }, 'r1');
-    await link(t.ctx, p, 'PLAN-1', { rel: 'proof', target: `${ws.slug}/shop#cache` }, 'l1');
+    await link(t.ctx, p, 'AUTH-1', { rel: 'proof', target: `${ws.slug}/shop#cache` }, 'l1');
     const doc = (await t.ctx.db.query<{ id: string; org_id: string }>("select id, org_id from documents where slug = 'shop'"))[0]!;
     const report = async (items: unknown[]) => {
       await t.ctx.db.query("insert into drift_reports (org_id, document_id, version_id, report, counts) select $1, $2, head_version_id, $3, '{}' from documents where id = $2 on conflict (document_id) do update set report = excluded.report, updated_at = now()", [doc.org_id, doc.id, JSON.stringify({ items, counts: {} })]);
       return reworkDocument(t.ctx, doc.org_id, doc.id);
     };
     expect(await report([{ kind: 'declared-not-observed', nodeId: 'cache', bind: 'kubectl:deployment:shop/cache' }])).toEqual([]);
-    expect(await stateOf(s, 'PLAN-1')).toBe('planned');
-    expect(await report([])).toEqual(['PLAN-1']);
-    expect(await stateOf(s, 'PLAN-1')).toBe('shipped');
+    expect(await stateOf(s, 'AUTH-1')).toBe('planned');
+    expect(await report([])).toEqual(['AUTH-1']);
+    expect(await stateOf(s, 'AUTH-1')).toBe('shipped');
     await put(t.ctx, p, { kind: 'PLAN', title: 'The API is declared only' }, 'r2');
-    await link(t.ctx, p, 'PLAN-2', { rel: 'proof', target: `${ws.slug}/shop#api` }, 'l2');
+    await link(t.ctx, p, 'AUTH-2', { rel: 'proof', target: `${ws.slug}/shop#api` }, 'l2');
     await report([]);
-    expect(await stateOf(s, 'PLAN-2')).toBe('planned');
-    const [card] = await get(t.ctx, p, ['PLAN-2']);
+    expect(await stateOf(s, 'AUTH-2')).toBe('planned');
+    const [card] = await get(t.ctx, p, ['AUTH-2']);
     if (!card || !('card' in card)) throw new Error('no card');
     expect(card.card.proof).toContain('bound to nothing a connector reads');
   });
@@ -150,19 +150,19 @@ describe('roadmap items work out their state from proof', () => {
     const s = await seeded();
     const { t, p, ws } = s;
     const md = ['# Platform roadmap', '', '| Outcome | Horizon | Owner | Status |', '|---|---|---|---|', '| Prices answer from a cache | Now | platform | in progress |', '| One sign-in for every tool | Next | identity | |', '| Old reports retired | Later | data | Done |'].join('\n');
-    expect((await importRoadmap(t.ctx, p, 'PLAN', md, true))[0]).toBe('would make PLAN item: Prices answer from a cache (now)');
+    expect((await importRoadmap(t.ctx, p, 'PLAN', md, true))[0]).toBe('would make author/platform-roadmap item: Prices answer from a cache (now)');
     const lines = await importRoadmap(t.ctx, p, 'PLAN', md, false);
-    expect(lines[0]).toBe('created PLAN-1: Prices answer from a cache (Planned)');
-    expect(lines[2]).toContain('PLAN-3 moved planned → reported (report done)');
+    expect(lines[0]).toBe('created AUTH-1: Prices answer from a cache (Planned)');
+    expect(lines[2]).toContain('AUTH-3 moved planned → reported (report done)');
     expect((await importRoadmap(t.ctx, p, 'PLAN', md, false)).every((l) => l.startsWith('created') || l.includes('moved'))).toBe(true);
-    expect(Number((await t.ctx.db.query<{ n: number }>("select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where k.prefix = 'PLAN'"))[0]!.n)).toBe(3);
+    expect(Number((await t.ctx.db.query<{ n: number }>("select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where k.id = (select kind_id from key_codes where code = 'PLAN')"))[0]!.n)).toBe(3);
     const bullets = parseRoadmap('## Now\n\n- [x] Ship the cache\n- Read through it\n\n## Later\n\n- Retire the old API');
     expect(bullets.map((r) => `${r.horizon}:${r.done}:${r.title}`)).toEqual(['now:true:Ship the cache', 'now:false:Read through it', 'later:false:Retire the old API']);
     const me = await t.bearer('author');
     const opened = (await workPage(t, `/w/${ws.slug}?tab=work&kind=PLAN`, me.headers)).list;
     // A roadmap kind opens on its timeline of outcomes (VAN-3125), drawn by the roadmap surface.
     expect(opened?.display.view).toBe('timeline');
-    expect(opened?.source.mount?.timeline).toMatchObject({ kind: 'PLAN', look: 'timeline' });
+    expect(opened?.source.mount?.timeline).toMatchObject({ kind: 'author/platform-roadmap', look: 'timeline' });
     expect(opened?.source.groupings.find((g) => g.id === 'state')?.groups.map((g) => g.id)).toContain('planned');
     const roadmap = await roadmapOf(t.ctx, me.principal, 'PLAN');
     expect(roadmap.items.filter((i) => i.lane === 'now')).toHaveLength(1);
@@ -173,16 +173,16 @@ describe('roadmap items work out their state from proof', () => {
     const s = await seeded();
     const { t, p, ws } = s;
     await put(t.ctx, p, { kind: 'PLAN', title: 'Add the cache', labels: { horizon: 'next' } }, 'r1');
-    await link(t.ctx, p, 'PLAN-1', { rel: 'adds', target: `${ws.slug}/shop#cache` }, 'l1');
-    await link(t.ctx, p, 'PLAN-1', { rel: 'changes', target: `${ws.slug}/shop#api` }, 'l2');
+    await link(t.ctx, p, 'AUTH-1', { rel: 'adds', target: `${ws.slug}/shop#cache` }, 'l1');
+    await link(t.ctx, p, 'AUTH-1', { rel: 'changes', target: `${ws.slug}/shop#api` }, 'l2');
     const me = await t.bearer('author');
     const shop = (await t.ctx.db.query<{ id: string }>("select id from documents where slug = 'shop'"))[0]!.id;
     const plan = (await t.json(`/api/v1/documents/${shop}/plan`, { headers: me.headers })).body as { items: { key: string; horizon: string; effects: { rel: string; id: string }[] }[]; lifecycle?: unknown };
-    expect(plan.items).toEqual([expect.objectContaining({ key: 'PLAN-1', horizon: 'next', effects: [{ rel: 'adds', id: 'cache' }, { rel: 'changes', id: 'api' }] })]);
+    expect(plan.items).toEqual([expect.objectContaining({ key: 'AUTH-1', horizon: 'next', effects: [{ rel: 'adds', id: 'cache' }, { rel: 'changes', id: 'api' }] })]);
     expect(plan.lifecycle).toBeUndefined();
     const stranger = await t.bearer('stranger');
     expect((await t.json(`/api/v1/documents/${shop}/plan`, { headers: stranger.headers })).status).toBe(403);
-    const roadmapDoc = (await t.ctx.db.query<{ id: string }>("select document_id as id from item_kinds where prefix = 'PLAN'"))[0]!.id;
+    const roadmapDoc = (await t.ctx.db.query<{ id: string }>("select document_id as id from item_kinds where id = (select kind_id from key_codes where code = 'PLAN')"))[0]!.id;
     expect(((await t.json(`/api/v1/documents/${roadmapDoc}/plan`, { headers: me.headers })).body as { lifecycle?: unknown }).lifecycle).toBeUndefined();
   });
 
@@ -193,15 +193,15 @@ describe('roadmap items work out their state from proof', () => {
     await t.ctx.db.query("insert into sources (id, org_id, name, connector, workspace_id, slug, client_id) values ('src1', $1, 'Jira', 'jira', $2, 'jira', 'jira-client')", [wsId.org_id, wsId.id]);
     await t.ctx.db.query("insert into observed_items (source_id, key, data, observed) values ('src1', 'jira:OPS-12@key:cache', $1, '2026-11-21T10:00:00Z')", [JSON.stringify({ id: 'OPS-12', status: 'In Progress' })]);
     await put(t.ctx, p, { kind: 'PLAN', title: 'Tracked in Jira' }, 'r1');
-    expect((await link(t.ctx, p, 'PLAN-1', { rel: 'proof', target: `ticket:${ws.slug}/jira#OPS-12` }, 'l1')).line).toContain('by its proof, PLAN-1 moved');
-    expect(await stateOf(s, 'PLAN-1')).toBe('building');
-    expect((await link(t.ctx, p, 'PLAN-1', { rel: 'proof', target: `ticket:${ws.slug}/nojira#OPS-99` }, 'l2').catch((e: Error) => e))).toBeInstanceOf(Error);
+    expect((await link(t.ctx, p, 'AUTH-1', { rel: 'proof', target: `ticket:${ws.slug}/jira#OPS-12` }, 'l1')).line).toContain('by its proof, AUTH-1 moved');
+    expect(await stateOf(s, 'AUTH-1')).toBe('building');
+    expect((await link(t.ctx, p, 'AUTH-1', { rel: 'proof', target: `ticket:${ws.slug}/nojira#OPS-99` }, 'l2').catch((e: Error) => e))).toBeInstanceOf(Error);
     await t.ctx.db.query("delete from observed_items where source_id = 'src1'");
     // Gone from what is open, but not read since the link: nothing says it closed yet, and nothing holds it, so it waits in Planned (VAN-3136).
-    expect(await reworkSource(t.ctx, wsId.org_id, 'src1')).toEqual(['PLAN-1']);
-    expect(await stateOf(s, 'PLAN-1')).toBe('planned');
+    expect(await reworkSource(t.ctx, wsId.org_id, 'src1')).toEqual(['AUTH-1']);
+    expect(await stateOf(s, 'AUTH-1')).toBe('planned');
     await t.ctx.db.query("insert into source_runs (id, org_id, source_id, trigger, status, started_at, finished_at) values ('run1', $1, 'src1', 'push', 'ok', now(), now() + interval '1 second')", [wsId.org_id]);
-    expect(await reworkSource(t.ctx, wsId.org_id, 'src1')).toEqual(['PLAN-1']);
-    expect(await stateOf(s, 'PLAN-1')).toBe('shipped');
+    expect(await reworkSource(t.ctx, wsId.org_id, 'src1')).toEqual(['AUTH-1']);
+    expect(await stateOf(s, 'AUTH-1')).toBe('shipped');
   });
 });

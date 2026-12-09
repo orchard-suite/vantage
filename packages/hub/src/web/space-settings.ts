@@ -72,6 +72,8 @@ export interface SpaceSettingsData {
   readonly connectorApproval: boolean;
   readonly activity: readonly Activity[];
   readonly setup: readonly KindSetup[];
+  /** The space's key code, and why it is not set by hand when it is not. */
+  readonly code?: { readonly code: string; readonly fixed?: string };
   readonly authority?: AuthorityView;
   readonly source: MirrorView;
   readonly scope?: WorkspaceScope;
@@ -131,7 +133,7 @@ export function spaceSettingsModel(d: SpaceSettingsData, now = Date.now()): Spac
     spaceKind: ws.kind,
     sub: area ? 'Only you and your own agents see this area. An org admin turns it on and off.' : owner ? 'Members, work, connectors, publishing, and who approves its decisions.' : 'How this space is set. Its owner and authors change it.',
     ...(lock ? { lock } : {}),
-    general: generalModel({ workspace: ws, name, owner, scopes: d.scopes, setup: d.setup, guestLinks: d.guestLinks, ...(d.ownerPerson ? { ownerPerson: d.ownerPerson } : {}), ...(d.scope ? { scope: d.scope } : {}), ...(d.program ? { program: d.program } : {}) }),
+    general: generalModel({ workspace: ws, name, owner, scopes: d.scopes, setup: d.setup, guestLinks: d.guestLinks, ...(d.code ? { code: d.code } : {}), ...(d.ownerPerson ? { ownerPerson: d.ownerPerson } : {}), ...(d.scope ? { scope: d.scope } : {}), ...(d.program ? { program: d.program } : {}) }),
     ...(!area && d.members ? { members: membersModel(ws, d.members, d.invites ?? [], owner, d.user.id, d.setup.some((k) => k.door)) } : {}),
     ...(area
       ? {}

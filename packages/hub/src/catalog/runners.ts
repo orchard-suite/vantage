@@ -43,7 +43,7 @@ export async function runnersOf(db: Db, orgId: string, hub: string): Promise<Ent
 
   const installs = await db.query<{ id: string; slug: string; template: string; mode: string; acts: string; model: string | null; budget: InstallBudget | null; guidance: string; trigger: JobTrigger; on_by: string | null; people: InstallPerson[]; request: string | null; installed_by: string; request_open: boolean }>(
     `select i.id, w.slug, i.template, i.mode, i.acts, i.model, i.budget, i.guidance, i.trigger, i.on_by, i.people, i.request, i.installed_by,
-            exists (select 1 from items r join workspaces rw on rw.id = r.workspace_id where r.org_id = i.org_id and r.key = i.request and rw.kind = 'team' and rw.disabled_at is null) as request_open
+            exists (select 1 from item_keys rk join items r on r.id = rk.item_id join workspaces rw on rw.id = r.workspace_id where rk.org_id = i.org_id and rk.key = i.request and rw.kind = 'team' and rw.disabled_at is null) as request_open
        from job_installs i join workspaces w on w.id = i.workspace_id
       where i.org_id = $1 and i.removed_at is null and w.disabled_at is null order by i.id`,
     [orgId],
@@ -55,13 +55,19 @@ export async function runnersOf(db: Db, orgId: string, hub: string): Promise<Ent
     out.push({ blueprint: `${PREFIX}agent`, key: k('agent', a.id), title: a.name, fields: kept({ person: who(a.user_id), client: a.client, host: a.host, template: templates.has(a.name) ? a.name : null, url: at('/settings/tokens') }), relations: {} });
   }
 
-  const kinds = new Set((await db.query<{ prefix: string }>("select ik.prefix from item_kinds ik join workspaces w on w.id = ik.workspace_id where ik.org_id = $1 and w.kind = 'team' and w.disabled_at is null", [orgId])).map((x) => x.prefix));
+  // A routine names its kind by its address or by a code that was its prefix; the catalog keys a kind by its id, which no rename moves.
+  const kinds = new Map<string, string>();
+  for (const x of await db.query<{ id: string; address: string; code: string | null }>("select ik.id, ik.address, kc.code from item_kinds ik join workspaces w on w.id = ik.workspace_id left join key_codes kc on kc.kind_id = ik.id where ik.org_id = $1 and w.kind = 'team' and w.disabled_at is null", [orgId])) {
+    kinds.set(x.address, x.id);
+    if (x.code) kinds.set(x.code, x.id);
+  }
   const routines = await db.query<{ number: number; name: string; delegation: number; trigger: Trigger; handout: string; pack: number; paused: boolean; ended: boolean; made_by: string }>(
     'select r.number, r.name, d.number as delegation, r.trigger, r.handout, r.pack, r.paused, r.ended_at is not null as ended, r.made_by from routines r join standing_delegations d on d.id = r.delegation_id where r.org_id = $1 order by r.number',
     [orgId],
   );
   for (const r of routines) {
-    const kind = r.trigger.on === 'moved' && kinds.has(r.trigger.kind.toUpperCase()) ? k('kind', r.trigger.kind.toUpperCase()) : null;
+    const named = r.trigger.on === 'moved' ? (kinds.get(r.trigger.kind) ?? kinds.get(r.trigger.kind.toUpperCase())) : undefined;
+    const kind = named ? k('kind', named) : null;
     out.push({
       blueprint: `${PREFIX}routine`,
       key: k('routine', r.number),

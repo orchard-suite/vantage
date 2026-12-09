@@ -114,9 +114,9 @@ describe('the board a space opens on (VAN-5034)', () => {
     const send = (body: unknown) => t.json('/api/v1/workspaces/shop', { method: 'PATCH', headers: ada.headers, body: JSON.stringify(body) });
     for (const [name, prefix] of [['Shop work', 'SHW'], ['Shop roadmap', 'SHR']])
       await t.json('/api/v1/workspaces/shop/documents', { method: 'POST', headers: { 'idempotency-key': randomId(), ...ada.headers }, body: JSON.stringify({ name: `${name} kind`, yaml: `title: ${name}\nkind: { prefix: ${prefix}, name: ${name}, base: work-item }\nviews: []\n` }) });
-    expect((await page(t, ada.headers)).general.keeping.boards.map((b) => b.prefix)).toEqual(['SHR', 'SHW']);
+    expect((await page(t, ada.headers)).general.keeping.boards.map((b) => b.address)).toEqual(['shop/shop-roadmap-kind', 'shop/shop-work-kind']);
     expect((await send({ settings: { board: 'SHR' } })).status).toBe(200);
-    expect((await page(t, ada.headers)).general.keeping.board).toBe('SHR');
+    expect((await page(t, ada.headers)).general.keeping.board).toBe('shop/shop-roadmap-kind');
     expect((await send({ settings: { board: 'NOPE' } })).status).toBe(400);
     expect((await send({ settings: { board: null } })).status).toBe(200);
     expect((await page(t, ada.headers)).general.keeping.board).toBeUndefined();

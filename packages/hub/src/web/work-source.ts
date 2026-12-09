@@ -86,7 +86,7 @@ export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], 
   };
   const classes: Grouping = { id: 'class', text: 'State', groups: CLASSES.map((c) => ({ id: c.id, text: c.text, mark: ring(c.id), ...(c.id === 'parked' ? { folded: true } : {}) })) };
   const labels: Grouping[] = choiceLabels(k).map((l) => ({ id: `l-${l.name}`, text: l.title ?? l.name.charAt(0).toUpperCase() + l.name.slice(1), groups: [...l.choices!.map((v) => ({ id: v, text: v.charAt(0).toUpperCase() + v.slice(1), drop: { label: l.name, value: v } })), { id: '', text: `No ${(l.title ?? l.name).toLowerCase()}`, drop: { label: l.name, value: '' } }] }));
-  const kinds = seen((r) => r.key.slice(0, r.key.lastIndexOf('-')));
+  const kinds = seen((r) => r.kind).map((g): Group => ({ ...g, text: rows.find((r) => r.kind === g.id)?.kindName ?? g.text }));
   return [states ?? classes, { id: 'owner', text: 'Owner', groups: [...owners, nobodyGroup] }, { id: 'holder', text: 'Holder', groups: [...holders, nobodyGroup] }, ...labels, ...(k ? [] : [{ id: 'kind', text: 'Kind', groups: kinds }]), { id: 'none', text: 'None', groups: [] }];
 }
 
@@ -97,7 +97,7 @@ export const duePillOf = (r: Pick<Row, 'due'>): Cell | undefined => (r.due?.over
 export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly KindRow[] = []): ListRow {
   const href = itemUrl(r.workspace, r.key);
   // Across kinds, each row reads its state in its own kind's words.
-  const own = k ?? kinds.find((x) => x.prefix === r.key.slice(0, r.key.lastIndexOf('-')))?.definition;
+  const own = k ?? kinds.find((x) => x.address === r.kind)?.definition;
   const stateText = own?.states.find((s) => s.id === r.state)?.text ?? r.state;
   const cols = r.columns ?? {};
   const parent = cols['parent'] && cols['parent'] !== 'none' ? cols['parent'] : undefined;
@@ -113,7 +113,7 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
     ...(parent ? { parent: { kind: 'key', key: parent } } : {}),
     ...(cols['parts'] && cols['parts'] !== 'none' ? { parts: text(cols['parts']) } : {}),
     ...(waits.length ? { waits: { kind: 'waits', keys: waits } } : {}),
-    kind: { kind: 'key', key: r.key.slice(0, r.key.lastIndexOf('-')) },
+    kind: text(r.kindName),
   };
   const faceOf = (who: string | undefined): Cell => ({ kind: 'face', mark: who ? { kind: 'person', who } : { kind: 'nobody' } });
   const brief: Record<string, Cell> = { holder: r.agent ? { kind: 'face', mark: { kind: 'agent', who: r.agent, live: r.beats === true } } : faceOf(r.holders[0]), owner: faceOf(r.owner) };
@@ -122,7 +122,7 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
     if (v === undefined || v === null || l.name === 'due') continue;
     cells[`l-${l.name}`] = text(String(v), { tone: l.name === 'size' ? 'size' : 'tag', title: `${l.title ?? l.name}: ${String(v)}` });
   }
-  const groups: Record<string, string> = { state: r.state, class: r.class, owner: r.owner ?? '', holder: r.agent ?? r.holders[0] ?? '', kind: r.key.slice(0, r.key.lastIndexOf('-')) };
+  const groups: Record<string, string> = { state: r.state, class: r.class, owner: r.owner ?? '', holder: r.agent ?? r.holders[0] ?? '', kind: r.kind };
   for (const l of choiceLabels(k)) groups[`l-${l.name}`] = r.labels[l.name] === undefined || r.labels[l.name] === null ? '' : String(r.labels[l.name]);
   // An agent at work shows its step, its time, and its spend, as its Floor card does (VAN-5017).
   const w = r.working;

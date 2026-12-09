@@ -59,45 +59,45 @@ describe('a question on an item', () => {
     const { t, me, item } = await seeded();
     await put(t.ctx, me.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
     // Not started: it stays open.
-    expect((await ask(t.ctx, me.principal, 'SW-1', 'Which region holds the cache?', 'a1')).line).toBe('SW-1 asks a person; it stays in open and waits on their answer');
-    const asked = await item('SW-1');
+    expect((await ask(t.ctx, me.principal, 'AUTH-1', 'Which region holds the cache?', 'a1')).line).toBe('AUTH-1 asks a person; it stays in open and waits on their answer');
+    const asked = await item('AUTH-1');
     expect(asked.state).toBe('open');
     expect(asked.questions.map((q) => [q.text, q.to])).toEqual([['Which region holds the cache?', [{ kind: 'user', id: me.principal.userId }]]]);
     expect(await hasFact(t.ctx.db, asked.id, 'waiting')).toBe(true);
-    expect((await find(t.ctx, me.principal, { kinds: ['SW'], fact: 'waiting' })).rows.map((r) => r.key)).toEqual(['SW-1']);
+    expect((await find(t.ctx, me.principal, { kinds: ['SW'], fact: 'waiting' })).rows.map((r) => r.key)).toEqual(['AUTH-1']);
     // Under way, a second question stands beside the first.
-    await move(t.ctx, me.principal, 'SW-1', { to: 'doing' }, 'm1');
-    await ask(t.ctx, me.principal, 'SW-1', 'How long does a price live?', 'a2', choose('A day', 'A week'));
-    expect((await item('SW-1')).questions).toHaveLength(2);
+    await move(t.ctx, me.principal, 'AUTH-1', { to: 'doing' }, 'm1');
+    await ask(t.ctx, me.principal, 'AUTH-1', 'How long does a price live?', 'a2', choose('A day', 'A week'));
+    expect((await item('AUTH-1')).questions).toHaveLength(2);
     // An answer names the question, or takes the newest that asks the person.
-    expect((await answerQuestion(t.ctx, me.principal, 'SW-1', { option: 'A day' }, 'q1')).line).toBe('SW-1 answered: A day; it stays in doing');
-    expect((await item('SW-1')).questions.map((q) => q.text)).toEqual(['Which region holds the cache?']);
-    await answerQuestion(t.ctx, me.principal, 'SW-1', { text: 'Central US.' }, 'q2');
-    const answered = await item('SW-1');
+    expect((await answerQuestion(t.ctx, me.principal, 'AUTH-1', { option: 'A day' }, 'q1')).line).toBe('AUTH-1 answered: A day; it stays in doing');
+    expect((await item('AUTH-1')).questions.map((q) => q.text)).toEqual(['Which region holds the cache?']);
+    await answerQuestion(t.ctx, me.principal, 'AUTH-1', { text: 'Central US.' }, 'q2');
+    const answered = await item('AUTH-1');
     expect([answered.state, answered.questions]).toEqual(['doing', []]);
     expect(await hasFact(t.ctx.db, answered.id, 'waiting')).toBe(false);
     // Done work asks nothing more.
-    await move(t.ctx, me.principal, 'SW-1', { to: 'done' }, 'm2');
-    expect((await refusal(ask(t.ctx, me.principal, 'SW-1', 'One more thing?', 'a3'))).status).toBe(409);
+    await move(t.ctx, me.principal, 'AUTH-1', { to: 'done' }, 'm2');
+    expect((await refusal(ask(t.ctx, me.principal, 'AUTH-1', 'One more thing?', 'a3'))).status).toBe(409);
   });
 
   test('on a roadmap item, an agent asks with answers as on a work item; its person sees it on the Desk, the card, the roadmap, and a query, and the answer clears it', async () => {
     const { t, me, item } = await seeded(PLAN);
     await put(t.ctx, me.principal, { kind: 'PLAN', title: 'Prices answer in a blink', owner: 'me' }, 'p1');
-    const state = (await item('PLAN-1')).state;
+    const state = (await item('AUTH-1')).state;
     const laptop = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
     const agent: Principal = { ...me.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run: 'run-1' };
-    expect((await ask(t.ctx, agent, 'PLAN-1', '**Which lane comes first?**', 'a1', choose('Lane 1', 'Lane 3'))).line).toBe(`PLAN-1 asks a person: Lane 1, Lane 3; it stays in ${state} and waits on their answer`);
-    const f = await findItem(t.ctx, me.principal, 'PLAN-1');
+    expect((await ask(t.ctx, agent, 'AUTH-1', '**Which lane comes first?**', 'a1', choose('Lane 1', 'Lane 3'))).line).toBe(`AUTH-1 asks a person: Lane 1, Lane 3; it stays in ${state} and waits on their answer`);
+    const f = await findItem(t.ctx, me.principal, 'AUTH-1');
     expect(f.item.state).toBe(state);
     expect((await cardOf(t.ctx, me.principal, f)).turn).toContain('to answer its question');
     const desk = await pageModel(t, '/?tab=answer', me.headers, 'desk');
-    expect(desk.view.desk.rows.find((r) => r.id === 'item:PLAN-1')?.lane).toBe('answer');
-    const asking = async () => (await roadmapOf(t.ctx, me.principal, 'PLAN')).items.find((i) => i.key === 'PLAN-1')?.asking ?? false;
+    expect(desk.view.desk.rows.find((r) => r.id === 'item:AUTH-1')?.lane).toBe('answer');
+    const asking = async () => (await roadmapOf(t.ctx, me.principal, 'PLAN')).items.find((i) => i.key === 'AUTH-1')?.asking ?? false;
     expect(await asking()).toBe(true);
-    expect((await find(t.ctx, me.principal, { kinds: ['PLAN'], fact: 'waiting' })).rows.map((r) => r.key)).toEqual(['PLAN-1']);
-    await answerQuestion(t.ctx, me.principal, 'PLAN-1', { option: 'Lane 3' }, 'q1');
-    expect([(await item('PLAN-1')).state, (await item('PLAN-1')).questions]).toEqual([state, []]);
+    expect((await find(t.ctx, me.principal, { kinds: ['PLAN'], fact: 'waiting' })).rows.map((r) => r.key)).toEqual(['AUTH-1']);
+    await answerQuestion(t.ctx, me.principal, 'AUTH-1', { option: 'Lane 3' }, 'q1');
+    expect([(await item('AUTH-1')).state, (await item('AUTH-1')).questions]).toEqual([state, []]);
     expect(await asking()).toBe(false);
   });
 
@@ -114,14 +114,14 @@ describe('a question on an item', () => {
   test('a kind that drops its waiting state takes each item there back to where it was asked, its question open on it', async () => {
     const { t, me, ws, slug, item } = await seeded(PARKED);
     await put(t.ctx, me.principal, { kind: 'SJ', title: 'Paint the sign', owner: 'me' }, 'p1');
-    await move(t.ctx, me.principal, 'SJ-1', { to: 'doing' }, 'm1');
-    await move(t.ctx, me.principal, 'SJ-1', { to: 'waiting', note: 'Which blue?' }, 'm2');
+    await move(t.ctx, me.principal, 'AUTH-1', { to: 'doing' }, 'm1');
+    await move(t.ctx, me.principal, 'AUTH-1', { to: 'waiting', note: 'Which blue?' }, 'm2');
     // The move a question made before VAN-3137 carried the question on it.
     await t.ctx.db.query(`update item_events set data = data || '{"question": true}' where type = 'moved' and data ->> 'to' = 'waiting'`);
     const yaml = PARKED.replace(/ {6}- \{ id: waiting.*\n/, '').replace(/ {6}- \{ from: (doing, to: waiting|waiting, to: doing).*\n/g, '').replace('lifecycle: flow }', 'lifecycle: flow, restate: { waiting: open } }');
     const saved = await t.json(`/api/v1/workspaces/${ws}/documents/${slug}`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ yaml, expectedVersion: await headVersionOf(t, ws, slug) }) });
     expect(saved.status).toBe(200);
-    const after = await item('SJ-1');
+    const after = await item('AUTH-1');
     // It was asked in doing, so it goes back there; the map's open is for an item no question parked.
     expect(after.state).toBe('doing');
     expect(after.questions.map((q) => [q.text, q.by])).toEqual([['Which blue?', me.principal.userId]]);
@@ -137,37 +137,37 @@ describe('a question withdrawn (VAN-3137)', () => {
     await put(t.ctx, me.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
     const laptop = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
     const agent: Principal = { ...me.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run: 'run-1' };
-    await ask(t.ctx, agent, 'SW-1', 'Which region holds the cache?', 'a1', choose('East', 'West'));
+    await ask(t.ctx, agent, 'AUTH-1', 'Which region holds the cache?', 'a1', choose('East', 'West'));
     // No agent answers, and nobody from another side withdraws.
-    expect((await refusal(answerQuestion(t.ctx, agent, 'SW-1', { option: 'East' }, 'q1'))).status).toBe(403);
-    expect((await refusal(withdrawQuestion(t.ctx, bob.principal, 'SW-1', { note: 'Not needed.' }, 'w0'))).status).toBe(409);
-    const id = (await item('SW-1')).questions[0]!.id;
-    expect((await refusal(withdrawQuestion(t.ctx, bob.principal, 'SW-1', { note: 'Not needed.', question: id }, 'w1'))).status).toBe(403);
-    expect((await refusal(withdrawQuestion(t.ctx, agent, 'SW-1', { note: ' ' }, 'w2'))).status).toBe(400);
+    expect((await refusal(answerQuestion(t.ctx, agent, 'AUTH-1', { option: 'East' }, 'q1'))).status).toBe(403);
+    expect((await refusal(withdrawQuestion(t.ctx, bob.principal, 'AUTH-1', { note: 'Not needed.' }, 'w0'))).status).toBe(409);
+    const id = (await item('AUTH-1')).questions[0]!.id;
+    expect((await refusal(withdrawQuestion(t.ctx, bob.principal, 'AUTH-1', { note: 'Not needed.', question: id }, 'w1'))).status).toBe(403);
+    expect((await refusal(withdrawQuestion(t.ctx, agent, 'AUTH-1', { note: ' ' }, 'w2'))).status).toBe(400);
     // Another agent acting for the same person takes it back.
     const other: Principal = { ...agent, run: 'run-2' };
-    expect((await withdrawQuestion(t.ctx, other, 'SW-1', { note: 'The region was set in SHOP-2001.' }, 'w3')).line).toBe('SW-1 withdrew its question; it stays in open');
-    const after = await item('SW-1');
+    expect((await withdrawQuestion(t.ctx, other, 'AUTH-1', { note: 'The region was set in SHOP-2001.' }, 'w3')).line).toBe('AUTH-1 withdrew its question; it stays in open');
+    const after = await item('AUTH-1');
     expect([after.state, after.questions]).toEqual(['open', []]);
     expect(await hasFact(t.ctx.db, after.id, 'waiting')).toBe(false);
-    expect((await readText(t.ctx, me.principal, ['SW-1#history'])).text).toContain('withdrew its question: The region was set in SHOP-2001.');
-    expect((await timelineOf(t.ctx, await findItem(t.ctx, me.principal, 'SW-1'))).entries.some((e) => e.what === 'withdrew its question' && e.text === 'The region was set in SHOP-2001.')).toBe(true);
-    expect((await refusal(withdrawQuestion(t.ctx, agent, 'SW-1', { note: 'Again.' }, 'w4'))).status).toBe(409);
+    expect((await readText(t.ctx, me.principal, ['AUTH-1#history'])).text).toContain('withdrew its question: The region was set in SHOP-2001.');
+    expect((await timelineOf(t.ctx, await findItem(t.ctx, me.principal, 'AUTH-1'))).entries.some((e) => e.what === 'withdrew its question' && e.text === 'The region was set in SHOP-2001.')).toBe(true);
+    expect((await refusal(withdrawQuestion(t.ctx, agent, 'AUTH-1', { note: 'Again.' }, 'w4'))).status).toBe(409);
   });
 
   test("a question the hub asked is withdrawn by the item's owner side, in any state, even done", async () => {
     const { t, me, item } = await seeded();
     await put(t.ctx, me.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
     // The person-line pass asks as the hub, as no person.
-    await t.ctx.db.query("insert into item_bodies (id, item_id, text) select 'legacy', id, $1 from item_rows where key = 'SW-1'", ['## Done when\n\n- (person) The owner likes it.\n']);
-    await t.ctx.db.query("update item_rows set body_id = 'legacy' where key = 'SW-1'");
+    await t.ctx.db.query("insert into item_bodies (id, item_id, text) select 'legacy', id, $1 from item_rows where key = 'AUTH-1'", ['## Done when\n\n- (person) The owner likes it.\n']);
+    await t.ctx.db.query("update item_rows set body_id = 'legacy' where key = 'AUTH-1'");
     expect(await retirePersonLines(t.ctx.db)).toBe(1);
-    expect((await item('SW-1')).questions.map((q) => q.by)).toEqual([null]);
-    await move(t.ctx, me.principal, 'SW-1', { to: 'doing' }, 'm1');
-    await move(t.ctx, me.principal, 'SW-1', { to: 'done' }, 'm2');
+    expect((await item('AUTH-1')).questions.map((q) => q.by)).toEqual([null]);
+    await move(t.ctx, me.principal, 'AUTH-1', { to: 'doing' }, 'm1');
+    await move(t.ctx, me.principal, 'AUTH-1', { to: 'done' }, 'm2');
     const laptop = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
     const agent: Principal = { ...me.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp' };
-    await withdrawQuestion(t.ctx, agent, 'SW-1', { note: 'Asked in error by the person-line pass.' }, 'w1');
-    expect((await item('SW-1')).questions).toEqual([]);
+    await withdrawQuestion(t.ctx, agent, 'AUTH-1', { note: 'Asked in error by the person-line pass.' }, 'w1');
+    expect((await item('AUTH-1')).questions).toEqual([]);
   });
 });

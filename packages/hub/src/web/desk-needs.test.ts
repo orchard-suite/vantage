@@ -49,30 +49,30 @@ describe('a card that asks for what its act needs', () => {
     const s = await seeded();
     await s.call('PUT', '/items', { kind: 'REQ', title: 'A price feed for the shop', owner: 'me' });
     await s.call('PUT', '/items', { kind: 'REQ', title: 'A daily price feed', owner: 'me' });
-    const row = (await s.desk('/')).desk.rows.find((r) => r.id === 'item:REQ-2')!;
+    const row = (await s.desk('/')).desk.rows.find((r) => r.id === 'item:ADA-2')!;
     // Its moves are decisions, never approvals.
     expect(row.lane).toBe('decide');
-    const st = await s.stage('item:REQ-2');
+    const st = await s.stage('item:ADA-2');
     // Every move the line names is an act on the card, none is triage, and the move on leads. Its asker decides it, so it asks nobody.
     expect(st.acts.map((a) => a.label)).toEqual(['Accept', 'Duplicate', 'Decline']);
     const dup = st.acts[1]!;
     expect(dup.needs?.inputs.map((i) => i.need)).toEqual(['link:duplicates']);
     // Nothing filled in: the act waits and says on what.
     expect(missingOf(dup, {}).inputs).toEqual(['A duplicates link, by key']);
-    const vals = { 'link:duplicates': 'REQ-1' };
+    const vals = { 'link:duplicates': 'ADA-1' };
     expect(missingOf(dup, vals)).toEqual({ inputs: [], elsewhere: [] });
-    const r = await s.t.json('/api/v1/items/batch', { method: 'POST', headers: { ...s.browser, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(needsBatch(dup, 'REQ-2', '', vals, 'k1')) });
+    const r = await s.t.json('/api/v1/items/batch', { method: 'POST', headers: { ...s.browser, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(needsBatch(dup, 'ADA-2', '', vals, 'k1')) });
     expect((r.body['results'] as { status: string }[]).map((x) => x.status)).not.toContain('refused');
-    expect((await s.card('REQ-2')).state).toBe('duplicate');
+    expect((await s.card('ADA-2')).state).toBe('duplicate');
   });
 
   test("a shaping item its owner asked for, where the lane allows self approval: approve waits on the owner's yes, and a move on is never a send back", async () => {
     const s = await seeded();
     await s.call('PUT', '/items', { kind: 'SB', title: 'Cache the prices', owner: 'me' });
-    await s.call('POST', '/items/SB-1/move', { to: 'shaping' });
-    const row = (await s.desk('/')).desk.rows.find((r) => r.id === 'item:SB-1')!;
+    await s.call('POST', '/items/ADA-1/move', { to: 'shaping' });
+    const row = (await s.desk('/')).desk.rows.find((r) => r.id === 'item:ADA-1')!;
     expect(row.lane).toBe('approve');
-    const st = await s.stage('item:SB-1');
+    const st = await s.stage('item:ADA-1');
     expect(st.acts.map((a) => [a.label, a.body['to']])).toEqual([
       ['Approve', 'ready'],
       ['Decline', 'declined'],
@@ -86,7 +86,7 @@ describe('a card that asks for what its act needs', () => {
   test('where the scopes come from the catalog, a move that needs a scope offers those scopes', async () => {
     const s = await seeded('catalog');
     await s.call('PUT', '/items', { kind: 'ST', title: 'A stand by the door', owner: 'me' });
-    const place = (await s.stage('item:ST-1')).acts[0]!;
+    const place = (await s.stage('item:ADA-1')).acts[0]!;
     expect(place.needs?.inputs.map((i) => i.need)).toEqual(['scope']);
     const scopes = place.needs!.inputs[0]!;
     expect(scopes.kind === 'scope' ? scopes.options.map((o) => o.value).sort() : []).toEqual(['checkout', 'payments']);

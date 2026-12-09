@@ -23,14 +23,14 @@ describe('one link index for every link between things (VAN-3045)', () => {
     await a.call('vantage_write', { writes: [{ address: `${home}/guide`, text: GUIDE }, { address: `${home}/guide/pages/guide.md`, text: '## Orders {#orders}\n\nThe [[shop-map>orders-api]] writes orders, as [[decision:SHOP-2001]] says.\n' }] });
     await a.call('vantage_write', { writes: [{ address: `${home}/shop-roadmap`, text: PLAN }] });
     await a.call('vantage_write', { writes: [{ address: 'PLAN', text: '---\ntitle: Cache prices\n---\n\nFast prices.\n' }] });
-    await a.call('vantage_item', { actions: [{ item: 'PLAN-1', link: { rel: 'decision', target: 'SHOP-2001' } }, { item: 'PLAN-1', link: { rel: 'box', target: `${home}/shop-map#orders-api` } }] });
+    await a.call('vantage_item', { actions: [{ item: 'AUTH-1', link: { rel: 'decision', target: 'SHOP-2001' } }, { item: 'AUTH-1', link: { rel: 'box', target: `${home}/shop-map#orders-api` } }] });
 
     const linked = async (address: string): Promise<Linked> => ((await t.json(`/api/v1/things?address=${encodeURIComponent(address)}`, { headers: me.headers })).body['linkedFrom'] as Linked);
     const record = await linked('SHOP-2001');
-    expect(record.sources.map((s) => s.address).sort()).toEqual(['PLAN-1', 'SHOP-2002', `${home}/guide`]);
+    expect(record.sources.map((s) => s.address).sort()).toEqual(['AUTH-1', 'SHOP-2002', `${home}/guide`]);
     expect(record.sources.find((s) => s.address === `${home}/guide`)?.places).toEqual(['page guide cites']);
     const box = await linked(`${home}/shop-map#orders-api`);
-    expect(box.sources.map((s) => s.address).sort()).toEqual(['PLAN-1', `${home}/guide`]);
+    expect(box.sources.map((s) => s.address).sort()).toEqual(['AUTH-1', `${home}/guide`]);
     const map = await linked(`${home}/shop-map`);
     expect(map.sources.map((s) => s.address)).toContain(`${home}/guide`);
     // The outline of a thing ends with its permanent address and what links to it.

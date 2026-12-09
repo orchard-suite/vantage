@@ -111,7 +111,7 @@ export type Address =
   | { readonly kind: 'journal-day'; readonly workspace: string; readonly day: string; readonly part?: string }
   | { readonly kind: 'registry'; readonly prefix: string; readonly part?: string }
   | { readonly kind: 'record'; readonly ref: string; readonly part?: string }
-  /** A kind's prefix, once the hub knows it names a kind and not a registry. */
+  /** A kind's list of items (VAN-3144), `<workspace>/work/<kind>`: `prefix` is the kind's address, `<workspace>/<kind>`. A code that was once a kind's prefix reads the same list, once the hub knows it names a kind and not a registry. */
   | { readonly kind: 'kind'; readonly prefix: string; readonly part?: string }
   /** An item's key, once the hub knows its prefix names a kind. */
   | { readonly kind: 'item'; readonly key: string; readonly part?: string };
@@ -230,9 +230,16 @@ export function parseAddress(text: string | undefined): Address {
     if (rest.length === 1) return { kind: 'journal-day', workspace, day: requireDay(rest[0]!), ...withPart };
     throw badRequest(`${raw} is not an address; a journal day is ${workspace}/${JOURNAL}/YYYY-MM-DD`);
   }
+  if (document === WORK && rest.length === 1 && rest[0]) return { kind: 'kind', prefix: `${workspace}/${rest[0]}`, ...withPart };
   if (rest.length) return { kind: 'page', workspace, document, page: rest.join('/'), ...withPart };
   return { kind: 'document', workspace, document, ...withPart };
 }
+
+/** The word that names a space's work in an address: `<workspace>/work/<kind>` is a kind's list. */
+export const WORK = 'work';
+
+/** The address of a kind's list, from the kind's own address; a code that was a kind's prefix stands as it is. */
+export const listAddress = (kind: string): string => (kind.includes('/') ? `${kind.slice(0, kind.indexOf('/'))}/${WORK}/${kind.slice(kind.indexOf('/') + 1)}` : kind);
 
 /** An address as text, without its part. */
 export function thingAddress(a: Address): string {
@@ -323,7 +330,7 @@ export function thingAddress(a: Address): string {
     case 'record':
       return a.ref;
     case 'kind':
-      return a.prefix;
+      return listAddress(a.prefix);
     case 'item':
       return a.key;
   }

@@ -15,14 +15,13 @@ describe('what a session landed', () => {
     expect(commitsIn(transcript)).toEqual(['1a2b3c4', '9f8e7d6c']);
   });
 
-  test('names each item of the kinds, with the lines its Meets trailers name', () => {
+  test('names each key, with the lines its Meets trailers name', () => {
     const landed = landedIn(
       [
         { sha: 'a1', message: 'feat(shop): cache prices\n\nWork: SW-12\nMeets: SW-12#1, SW-12#3' },
         { sha: 'b2', message: 'fix(shop): empty the cache for #SW-12 and SHOP-4\n\nMeets: none' },
-        { sha: 'c3', message: 'chore: bump SHA-256 and OTHER-9' },
+        { sha: 'c3', message: 'chore: bump sha-256 and the v2-1 tag' },
       ],
-      ['SHOP', 'SW'],
     );
     expect(landed).toEqual([
       { key: 'SW-12', meets: [1, 3], shas: ['a1', 'b2'] },
@@ -52,7 +51,7 @@ describe('what a session was already asked', () => {
 });
 
 describe('the reason a turn stops', () => {
-  const card = (over: Partial<LandedCard>): LandedCard => ({ key: 'SW-12', title: 'Cache the prices', class: 'in-progress', criteria: [{ n: 1, text: 'Prices answer from the cache.', tick: null }, { n: 2, text: '(live) A price shows in a second.', tick: null }], ...over });
+  const card = (over: Partial<LandedCard>): LandedCard => ({ key: 'SW-12', kind: 'shop/work', title: 'Cache the prices', class: 'in-progress', criteria: [{ n: 1, text: 'Prices answer from the cache.', tick: null }, { n: 2, text: '(live) A price shows in a second.', tick: null }], ...over });
 
   test('names an item under way with an open line, past the lines its commits meet', () => {
     const { reason, named } = landedReason([card({})], [{ key: 'SW-12', meets: [1] }], link)!;

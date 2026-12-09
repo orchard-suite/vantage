@@ -16,7 +16,7 @@ const HEALTHY: Health = { roadmaps: [], shipped: [], owed: [], seamless: [] };
 const facts = (h: Partial<Health>): Facts => ({ today: '2026-12-08', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [], stale: [], doubles: [], sizes: [], estimates: [], health: { ...HEALTHY, ...h } });
 const item = (key: string, x: Partial<RoadItem> = {}): RoadItem => ({ key, title: `${key} title`, horizon: 'now', rank: null, size: 'M', parent: 'PLAN-1', parts: 0, last: '2026-12-07', waitsOn: [], ...x });
 const wait = (key: string, x: Partial<WaitTarget> = {}): WaitTarget => ({ key, horizon: 'now', rank: null, sameKind: true, state: 'planned', parked: false, open: true, ...x });
-const road = (items: RoadItem[], x: Partial<Roadmap> = {}): Roadmap => ({ kind: 'PLAN', scope: 'payments', horizons: ['now', 'next', 'later'], sized: true, outcomes: true, items, ...x });
+const road = (items: RoadItem[], x: Partial<Roadmap> = {}): Roadmap => ({ kind: 'shop/plan', name: 'Plan', scope: 'payments', horizons: ['now', 'next', 'later'], sized: true, outcomes: true, items, ...x });
 
 describe('roadmap health', () => {
   test('a healthy roadmap raises nothing', () => {
@@ -81,7 +81,7 @@ describe('roadmap health', () => {
   test('now-unordered: several items in now and none placed, one finding per kind', () => {
     const found = nowUnordered.detect(facts({ roadmaps: [road([item('PLAN-2'), item('PLAN-3'), item('PLAN-4', { horizon: 'next' })])] }));
     expect(found).toHaveLength(1);
-    expect(found[0]).toMatchObject({ subject: 'PLAN#now', title: 'PLAN has 2 items in now and no order' });
+    expect(found[0]).toMatchObject({ subject: 'shop/plan#now', title: 'Plan has 2 items in now and no order' });
   });
 
   test('seamless-record: a record filed since the spine that sits on no seam', () => {

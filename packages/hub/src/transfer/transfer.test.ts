@@ -82,9 +82,9 @@ describe('a workspace exports whole and imports into another hub with its ids (V
 
     expect((await a.t.json(`/api/v1/workspaces/${a.ws}/documents`, { method: 'POST', headers: a.headers, body: JSON.stringify({ yaml: REQUESTS }) })).status).toBe(201);
     await put(a.t.ctx, a.me, { kind: 'REQ', title: 'A new api key', body: 'Keys for the shop.' }, undefined);
-    await hold(a.t.ctx, a.me, 'REQ-1', undefined, undefined);
-    await move(a.t.ctx, a.me, 'REQ-1', { to: 'doing' }, undefined);
-    await note(a.t.ctx, a.me, 'REQ-1', 'Halfway there.', undefined);
+    await hold(a.t.ctx, a.me, 'OWNE-1', undefined, undefined);
+    await move(a.t.ctx, a.me, 'OWNE-1', { to: 'doing' }, undefined);
+    await note(a.t.ctx, a.me, 'OWNE-1', 'Halfway there.', undefined);
 
     const ids = {
       doc: doc.id,
@@ -92,7 +92,7 @@ describe('a workspace exports whole and imports into another hub with its ids (V
       page: (await idAt(a.t, a.orgId, `${a.ws}/atlas/pages/guide.md`))!,
       section: (await idAt(a.t, a.orgId, `${a.ws}/atlas/pages/guide.md#orders`))!,
       record: (await idAt(a.t, a.orgId, recordKey))!,
-      item: (await idAt(a.t, a.orgId, 'REQ-1'))!,
+      item: (await idAt(a.t, a.orgId, 'OWNE-1'))!,
       comment: comment.body['id'] as string,
     };
     const log = await keptLog(a.t.ctx.db, ids.item);
@@ -103,7 +103,7 @@ describe('a workspace exports whole and imports into another hub with its ids (V
     expect(files).toContain('atlas/atlas.vantage.yaml');
     expect(files).toContain('_hub/identity.json');
     expect(files).toContain(`_hub/records/SHOP/${recordKey}.md`);
-    expect(files).toContain('_hub/items/REQ/REQ-1.json');
+    expect(files).toContain('_hub/items/requests/OWNE-1.json');
 
     const b = await hub();
     const imported = await b.t.json(`/api/v1/workspaces/${b.ws}/import`, { method: 'POST', headers: { ...b.headers, 'content-type': 'application/zip' }, body: zip });
@@ -126,14 +126,14 @@ describe('a workspace exports whole and imports into another hub with its ids (V
     expect(await idAt(b.t, b.orgId, `${b.ws}/atlas#comment-${ids.comment}`)).toBe(ids.comment);
 
     // The item keeps its key, its events as they were, and the state they fold to.
-    expect(await idAt(b.t, b.orgId, 'REQ-1')).toBe(ids.item);
+    expect(await idAt(b.t, b.orgId, 'OWNE-1')).toBe(ids.item);
     const after = await keptLog(b.t.ctx.db, ids.item);
     expect(after.map((e) => [e.id, e.at, e.data.type])).toEqual(log.map((e) => [e.id, e.at, e.data.type]));
     const { folded, stored } = await rebuild(b.t.ctx.db, ids.item);
-    expect(stored).toMatchObject({ key: 'REQ-1', state: 'doing', notes: 1, holders: [b.me.userId] });
+    expect(stored).toMatchObject({ key: 'OWNE-1', state: 'doing', notes: 1, holders: [b.me.userId] });
     expect(folded).toEqual(stored!);
     const next = await put(b.t.ctx, b.me, { kind: 'REQ', title: 'Another' }, undefined);
-    expect(next.key).toBe('REQ-2');
+    expect(next.key).toBe('OWNE-2');
 
     await a.t.ctx.db.close();
     await b.t.ctx.db.close();

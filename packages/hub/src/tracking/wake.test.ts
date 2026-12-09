@@ -51,17 +51,17 @@ async function world() {
   await beat(t.ctx, a, undefined, SEAT);
   await beat(t.ctx, b, undefined, { machine: 'laptop-2', app: 'claude', session: 'session-2' });
   // The session asks for the apply, links the run it waits on, and lets go (ORC-1019 point 7).
-  await claim(t.ctx, a, 'SW-1', undefined, 'c1');
-  await link(t.ctx, a, 'SW-1', { rel: 'waits-on', target: 'run:orrery#r1' }, 'l1');
-  await release(t.ctx, a, 'SW-1', undefined, 'r1');
-  const item = async () => (await findItem(t.ctx, ada.principal, 'SW-1')).item;
+  await claim(t.ctx, a, 'ADA-1', undefined, 'c1');
+  await link(t.ctx, a, 'ADA-1', { rel: 'waits-on', target: 'run:orrery#r1' }, 'l1');
+  await release(t.ctx, a, 'ADA-1', undefined, 'r1');
+  const item = async () => (await findItem(t.ctx, ada.principal, 'ADA-1')).item;
   /** The apply is approved and ends well, and the hub hears it. */
   const approved = async () => {
     net.run.state = 'succeeded';
     return readRun(t.ctx, ada.principal.orgId, 'r1', 'event');
   };
   const quiet = (id: string) => t.ctx.db.query("update runs set seen_at = now() - interval '1 hour', last_at = now() - interval '1 hour' where id = $1", [id]);
-  const holdRanOut = () => t.ctx.db.query("update item_rows set resume_until = now() - interval '1 minute' where key = 'SW-1'");
+  const holdRanOut = () => t.ctx.db.query("update item_rows set resume_until = now() - interval '1 minute' where key = 'ADA-1'");
   return { t, ada, one, two, run, a, b, item, approved, quiet, holdRanOut };
 }
 
@@ -77,7 +77,7 @@ describe('a wake names the session that waited', () => {
     expect(s.resume).toMatchObject({ run: 'run-a', woke: true });
     const woke = await w.t.ctx.db.query<{ data: Record<string, unknown> }>("select data from event_outbox where type = 'vantage.item.woke'");
     expect(woke).toHaveLength(1);
-    expect(woke[0]!.data).toMatchObject({ item: 'SW-1', run: 'run-a', session: 'session-1', seat: SEAT });
+    expect(woke[0]!.data).toMatchObject({ item: 'ADA-1', run: 'run-a', session: 'session-1', seat: SEAT });
     // A second pass wakes nothing again.
     expect(await wakePass(w.t.ctx)).toBe(0);
   });
@@ -85,14 +85,14 @@ describe('a wake names the session that waited', () => {
   test('a second session is refused while the waiting one may still resume, and the waiting one resumes it', async () => {
     const w = await world();
     await w.approved();
-    const refused = await refusal(claim(w.t.ctx, w.b, 'SW-1', undefined, 'c2'));
+    const refused = await refusal(claim(w.t.ctx, w.b, 'ADA-1', undefined, 'c2'));
     expect(refused.status).toBe(409);
     expect(refused.message).toContain('is held for the session of vantage on laptop-1 that waited on it to resume');
     // The same conversation, resumed in a new process with a new run, is the same session by its thread.
     const again = w.run(w.one, 'run-a2');
     await beat(w.t.ctx, again, undefined, { ...SEAT, session: 'session-1b' });
-    await claim(w.t.ctx, again, 'SW-1', undefined, 'c3');
-    const lines = (await history(w.t.ctx, await findItem(w.t.ctx, w.ada.principal, 'SW-1'))).lines.join('\n');
+    await claim(w.t.ctx, again, 'ADA-1', undefined, 'c3');
+    const lines = (await history(w.t.ctx, await findItem(w.t.ctx, w.ada.principal, 'ADA-1'))).lines.join('\n');
     expect(lines).toContain('woke the session that waited on it on laptop-1');
     expect(lines).toContain('as the session that waited on it');
   });
@@ -102,32 +102,32 @@ describe('a wake names the session that waited', () => {
     await w.approved();
     // Gone, but the hold has not run out.
     await w.quiet('run-a');
-    expect((await refusal(claim(w.t.ctx, w.b, 'SW-1', undefined, 'c2'))).status).toBe(409);
+    expect((await refusal(claim(w.t.ctx, w.b, 'ADA-1', undefined, 'c2'))).status).toBe(409);
     await w.holdRanOut();
-    await claim(w.t.ctx, w.b, 'SW-1', undefined, 'c3');
-    const claimed = await w.t.ctx.db.query<{ data: Record<string, unknown> }>("select e.data from item_events e join items i on i.id = e.item_id where i.key = 'SW-1' and e.type = 'claimed' order by e.position desc limit 1");
+    await claim(w.t.ctx, w.b, 'ADA-1', undefined, 'c3');
+    const claimed = await w.t.ctx.db.query<{ data: Record<string, unknown> }>("select e.data from item_events e join items i on i.id = e.item_id where i.key = 'ADA-1' and e.type = 'claimed' order by e.position desc limit 1");
     expect(claimed[0]!.data).toMatchObject({ run: 'run-b', after: { run: 'run-a', how: 'taken' } });
-    expect((await history(w.t.ctx, await findItem(w.t.ctx, w.ada.principal, 'SW-1'))).lines.join('\n')).toContain('as a new session: the one that waited on it was gone');
+    expect((await history(w.t.ctx, await findItem(w.t.ctx, w.ada.principal, 'ADA-1'))).lines.join('\n')).toContain('as a new session: the one that waited on it was gone');
   });
 
   test('a run that still beats holds the item past the set time', async () => {
     const w = await world();
     await w.approved();
     await w.holdRanOut();
-    expect((await refusal(claim(w.t.ctx, w.b, 'SW-1', undefined, 'c2'))).status).toBe(409);
+    expect((await refusal(claim(w.t.ctx, w.b, 'ADA-1', undefined, 'c2'))).status).toBe(409);
   });
 
   test('a question the session asked wakes it when the person answers', async () => {
     const w = await world();
     await put(w.t.ctx, w.ada.principal, { kind: 'SW', title: 'Pick the cache size', owner: 'me', delegate: true }, 'p2');
-    await claim(w.t.ctx, w.a, 'SW-2', undefined, 'c4');
-    await ask(w.t.ctx, w.a, 'SW-2', '**How large is the cache?**', 'a1', { choices: [{ label: 'Small', line: 'Fits the shop today.' }, { label: 'Large', line: 'Room for the sale.' }] });
-    await release(w.t.ctx, w.a, 'SW-2', undefined, 'r2');
-    expect((await findItem(w.t.ctx, w.ada.principal, 'SW-2')).item.waiter).toMatchObject({ run: 'run-a' });
+    await claim(w.t.ctx, w.a, 'ADA-2', undefined, 'c4');
+    await ask(w.t.ctx, w.a, 'ADA-2', '**How large is the cache?**', 'a1', { choices: [{ label: 'Small', line: 'Fits the shop today.' }, { label: 'Large', line: 'Room for the sale.' }] });
+    await release(w.t.ctx, w.a, 'ADA-2', undefined, 'r2');
+    expect((await findItem(w.t.ctx, w.ada.principal, 'ADA-2')).item.waiter).toMatchObject({ run: 'run-a' });
     expect(await wakePass(w.t.ctx)).toBe(0);
-    await answerQuestion(w.t.ctx, w.ada.principal, 'SW-2', { option: 'Large' }, 'q1');
+    await answerQuestion(w.t.ctx, w.ada.principal, 'ADA-2', { option: 'Large' }, 'q1');
     expect(await wakePass(w.t.ctx)).toBe(1);
-    expect((await findItem(w.t.ctx, w.ada.principal, 'SW-2')).item.resume).toMatchObject({ run: 'run-a', woke: true });
+    expect((await findItem(w.t.ctx, w.ada.principal, 'ADA-2')).item.resume).toMatchObject({ run: 'run-a', woke: true });
   });
 });
 
@@ -137,7 +137,7 @@ describe('a listener on a person machine', () => {
     await w.approved();
     const p = w.ada.principal;
     expect(await listenerBeat(w.t.ctx.db, { orgId: p.orgId, userId: p.userId, machine: 'laptop-2', apps: ['claude'] })).toEqual([]);
-    expect(await listenerBeat(w.t.ctx.db, { orgId: p.orgId, userId: p.userId, machine: 'laptop-1', apps: ['t3'] })).toMatchObject([{ item: 'SW-1', run: 'run-a', seat: SEAT }]);
+    expect(await listenerBeat(w.t.ctx.db, { orgId: p.orgId, userId: p.userId, machine: 'laptop-1', apps: ['t3'] })).toMatchObject([{ item: 'ADA-1', run: 'run-a', seat: SEAT }]);
   });
 
   test('while its machine sleeps, the item waits for that session; once it wakes, it has a hold to resume it', async () => {
@@ -149,12 +149,12 @@ describe('a listener on a person machine', () => {
     await w.t.ctx.db.query("update listeners set seen_at = now() - interval '3 hours'");
     await w.approved();
     await w.holdRanOut();
-    expect((await refusal(claim(w.t.ctx, w.b, 'SW-1', undefined, 'c2'))).status).toBe(409);
+    expect((await refusal(claim(w.t.ctx, w.b, 'ADA-1', undefined, 'c2'))).status).toBe(409);
     // It wakes: its listener hears the wake, and the hold lasts a while longer from now.
-    expect(await listenerBeat(w.t.ctx.db, { orgId: p.orgId, userId: p.userId, machine: 'laptop-1', apps: ['t3'] })).toMatchObject([{ item: 'SW-1' }]);
-    expect((await refusal(claim(w.t.ctx, w.b, 'SW-1', undefined, 'c3'))).status).toBe(409);
+    expect(await listenerBeat(w.t.ctx.db, { orgId: p.orgId, userId: p.userId, machine: 'laptop-1', apps: ['t3'] })).toMatchObject([{ item: 'ADA-1' }]);
+    expect((await refusal(claim(w.t.ctx, w.b, 'ADA-1', undefined, 'c3'))).status).toBe(409);
     // Awake past the hold and nothing resumed it: a new session may take it.
     await w.t.ctx.db.query("update listeners set awake_since = now() - interval '1 hour'");
-    await claim(w.t.ctx, w.b, 'SW-1', undefined, 'c4');
+    await claim(w.t.ctx, w.b, 'ADA-1', undefined, 'c4');
   });
 });

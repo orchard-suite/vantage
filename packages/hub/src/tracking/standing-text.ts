@@ -25,8 +25,8 @@ const labels = async (db: Db, ids: readonly string[]): Promise<Map<string, strin
 /** What a delegation covers, in words: a scope and those under it, or a kind by prefix. */
 async function overText(db: Db, s: Standing): Promise<string> {
   if ('scope' in s.over) return `scope: ${s.over.scope}`;
-  const k = (await db.query<{ prefix: string }>('select prefix from item_kinds where id = $1', [s.over.kindId]))[0];
-  return `kind: ${k?.prefix ?? 'a deleted kind'}`;
+  const k = (await db.query<{ address: string }>('select address from item_kinds where id = $1', [s.over.kindId]))[0];
+  return `kind: ${k?.address ?? 'a deleted kind'}`;
 }
 
 /** Each delegation in one line, for a list. */

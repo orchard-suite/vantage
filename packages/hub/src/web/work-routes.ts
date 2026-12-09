@@ -35,7 +35,7 @@ import { flowHref } from './flow-page.ts';
 import { bodyOf, cardOf, filesOf, find, people } from '../tracking/read.ts';
 import { relatedOf } from '../tracking/related.ts';
 import { CHART_NOTE, planModel } from './item-tree.ts';
-import { classOf, jobKindOf, kindByPrefix, type KindRow } from '../tracking/kinds.ts';
+import { classOf, jobKindOf, kindNamed, kindSlug, type KindRow } from '../tracking/kinds.ts';
 import { startersOf } from '../tracking/stamp.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { requireFiles } from '../filers.ts';
@@ -68,11 +68,11 @@ import { isInsight } from '../insights/insight.ts';
 import { scopeNamed, scopeText } from '../scopes/repo.ts';
 
 /** An item's scope as a person says it, from the tree; undefined for none, or one the tree does not hold. */
-/** The space's unknown kind as the item page offers it: its prefix, and the choices of its by label. */
+/** The space's unknown kind as the item page offers it: its address, and the choices of its by label. */
 const unknownOffer = (k: KindRow | undefined): UnknownKind | undefined => {
   if (!k) return undefined;
   const answer = k.definition.moves.find((m) => m.from === k.definition.states[0]?.id && m.label === 'answer');
-  return { prefix: k.prefix, by: k.definition.labels.find((l) => l.name === 'by')?.choices ?? [], ...(answer ? { answer: { from: answer.from, to: answer.to } } : {}) };
+  return { address: k.address, by: k.definition.labels.find((l) => l.name === 'by')?.choices ?? [], ...(answer ? { answer: { from: answer.from, to: answer.to } } : {}) };
 };
 
 const scopeWords = async (ctx: AppContext, orgId: string, id: string | null): Promise<string | undefined> => {
@@ -84,10 +84,10 @@ const scopeWords = async (ctx: AppContext, orgId: string, id: string | null): Pr
 export async function kindSetup(ctx: AppContext, p: Principal, workspace: string, kinds: readonly KindRow[]): Promise<KindSetup[]> {
   const docs = await ctx.dbRead.query<{ id: string; slug: string }>('select id, slug from documents where id = any($1::text[])', [kinds.map((k) => k.document_id).filter((x): x is string => !!x)]);
   const slugOf = new Map(docs.map((d) => [d.id, d.slug]));
-  const counts = (await find(ctx, p, { kinds: kinds.map((k) => k.prefix), countBy: 'kind' })).counts ?? {};
+  const counts = (await find(ctx, p, { kinds: kinds.map((k) => k.address), countBy: 'kind' })).counts ?? {};
   return kinds.map((k) => {
     const doc = k.document_id ? slugOf.get(k.document_id) : undefined;
-    return { prefix: k.prefix, name: k.name, flow: flowHref(workspace, k.prefix), ...(doc ? { document: `/w/${encodeURIComponent(workspace)}/${encodeURIComponent(doc)}` } : {}), items: counts[k.prefix] ?? 0, ...(isRequest(k.definition) ? { door: true as const } : {}), ...(isGoal(k.definition) ? { goal: true as const } : {}) };
+    return { address: k.address, name: k.name, flow: flowHref(workspace, k.address), ...(doc ? { document: `/w/${encodeURIComponent(workspace)}/${encodeURIComponent(doc)}` } : {}), items: counts[k.address] ?? 0, ...(isRequest(k.definition) ? { door: true as const } : {}), ...(isGoal(k.definition) ? { goal: true as const } : {}) };
   });
 }
 
@@ -123,9 +123,9 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const a = await runQuery(ctx, p, `saved: ${slug}`, { page: pageNo });
     // A query of one kind opens on that kind's Work tab too, where it shows as a list or a roadmap.
     const named = parseQuery(q.text).clauses.filter((x) => x.field === 'kind' && !x.not).flatMap((x) => x.value.split(','));
-    const kind = named.length === 1 ? await kindByPrefix(ctx.db, p.orgId, named[0]!.toUpperCase()) : undefined;
+    const kind = named.length === 1 ? await kindNamed(ctx.db, p.orgId, named[0]!.toUpperCase()) : undefined;
     const at = kind ? (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === kind.workspace_id) : undefined;
-    const board = kind && at ? `/w/${encodeURIComponent(at.slug)}?tab=work&kind=${encodeURIComponent(kind.prefix)}&query=${encodeURIComponent(`saved: ${slug}`)}` : undefined;
+    const board = kind && at ? `/w/${encodeURIComponent(at.slug)}?tab=work&kind=${encodeURIComponent(kindSlug(kind))}&query=${encodeURIComponent(`saved: ${slug}`)}` : undefined;
     return sendPage(ctx, c, { title: q.name, place: { kind: 'work' }, crumbs: [{ label: q.name }], view: { kind: 'query', ...queryModel(q, a, slug, board, look) } });
   });
 
@@ -135,13 +135,13 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const named = c.req.param('at');
-    const kind = (await kindByPrefix(ctx.db, p.orgId, named)) ?? (await jobKindOf(ctx.db, p.orgId, { slug: named }, 'request'));
+    const kind = (await kindNamed(ctx.db, p.orgId, named)) ?? (await jobKindOf(ctx.db, p.orgId, { slug: named }, 'request'));
     if (!kind || !isRequest(kind.definition)) throw new HttpError(404, `no space or kind of request ${named}`);
     // Its members and the filers it names file here (VAN-2027); anyone else is told whom to ask.
     if (!(await accessibleWorkspaces(ctx.db, p)).some((w) => w.id === kind.workspace_id)) await requireFiles(ctx.db, p, kind.workspace_id);
     const at = await maybe<{ slug: string; scope: string | null }>(ctx.db, 'select slug, scope from workspaces where id = $1', [kind.workspace_id]);
     const scope = at?.scope ? ((await scopeNamed(ctx.db, p.orgId, at.scope))?.name ?? at.scope) : null;
-    return sendPage(ctx, c, { title: kind.name, place: { kind: 'work' }, crumbs: [{ label: kind.name }], view: { kind: 'request', asks: { prefix: kind.prefix, name: kind.name }, workspace: at?.slug ?? '', scope } });
+    return sendPage(ctx, c, { title: kind.name, place: { kind: 'work' }, crumbs: [{ label: kind.name }], view: { kind: 'request', asks: { address: kind.address, name: kind.name }, workspace: at?.slug ?? '', scope } });
   });
 
   // A scope's status update (VAN-3031), as the text space answers it.
@@ -201,8 +201,8 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     if (!p) throw unauthorized();
     const f = await findItem(ctx, p, c.req.param('key'));
     const ws = await maybe<{ slug: string; settings: Record<string, unknown> }>(ctx.db, 'select slug, settings from workspaces where id = $1', [f.item.workspaceId]);
-    // An item is read from the workspace that holds its kind; an old or hand-made link is sent there.
-    if (ws && ws.slug !== c.req.param('workspace')) return c.redirect(itemUrl(ws.slug, f.item.key));
+    // An item is read from the workspace that holds its kind, under the key it has now; an old or hand-made link is sent there (VAN-3144).
+    if (ws && (ws.slug !== c.req.param('workspace') || f.item.key !== c.req.param('key'))) return c.redirect(itemUrl(ws.slug, f.item.key));
     // The page lists every part the reader may see, up to the most one page draws.
     const card = await cardOf(ctx, p, f, ITEM_PAGE_PARTS);
     // Plan this is for its owner, on an open item whose kind takes parts; once handed off to be charted, the page says it waits (VAN-0007).
@@ -212,7 +212,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const [tl, files, body, working] = await Promise.all([timelineOf(ctx, f, p), filesOf(ctx, f), bodyOf(ctx, f.item), itemAgents(ctx, p, f, f.caller.role === 'author')]);
     // The lifecycle is drawn in the kind's own file, or in the file of the kind it builds on.
     const drawn = f.kind.definition.drawnIn;
-    const drawer = drawn.kind ? await maybe<{ document_id: string }>(ctx.db, 'select document_id from item_kinds where org_id = $1 and prefix = $2', [p.orgId, drawn.kind]) : undefined;
+    const drawer = drawn.kind ? await kindNamed(ctx.db, p.orgId, drawn.kind, f.kind.address.slice(0, f.kind.address.indexOf('/'))) : undefined;
     const lifecycleDoc = await maybe<{ slug: string; ws: string }>(ctx.db, 'select d.slug, w.slug as ws from documents d join workspaces w on w.id = d.workspace_id where d.id = $1', [drawer?.document_id ?? f.kind.document_id]);
     const workspace = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === f.item.workspaceId);
     const lifecycleUrl = drawn.shipped || !lifecycleDoc ? undefined : `/w/${encodeURIComponent(lifecycleDoc.ws)}/${encodeURIComponent(lifecycleDoc.slug)}#${encodeURIComponent(drawn.view)}`;
@@ -238,9 +238,9 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       accepts: openMoves(f.kind.definition, f.item, f.caller, members).some((o) => classOf(f.kind.definition, o.to) === 'done'),
       evidence: evidenceRows(f.item.links),
       barred: barredApprovals(f.kind.definition, f.item, f.caller, members),
-      flowUrl: ws ? flowHref(ws.slug, f.kind.prefix) : undefined,
+      flowUrl: ws ? flowHref(ws.slug, f.kind.address) : undefined,
       // A goal takes a goal of any kind as a part (VAN-3085); its own kind is the one to offer.
-      partKinds: card.goal ? [f.kind.prefix, ...f.kind.definition.parts] : f.kind.definition.parts,
+      partKinds: card.goal ? [f.kind.address, ...f.kind.definition.parts] : f.kind.definition.parts,
       // An outcome being charted waits on its unknowns before it has parts; its frontier starts with them.
       frontier: (card.related.partsTotal || f.item.links.some((l) => l.rel === 'waits-on')) && !card.goal ? await frontierOf(ctx, p, f) : undefined,
       chart: chartable && !charting ? f.item.events : undefined,
@@ -267,8 +267,8 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
           }
         : {}),
     };
-    const crumbs = workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${f.kind.prefix} ${f.kind.name}`, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(f.kind.prefix)}` }, { label: card.key }] : [{ label: card.key }];
-    return sendPage(ctx, c, { title: `${card.key} ${card.title}`, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${f.kind.prefix}`, crumbs, ...(f.item.showcase?.verdict === 'made' ? { actions: [{ label: 'Open its showcase', icon: 'book', href: showcaseHref(f.item.key, f.item.showcase.fileId) }] } : {}), view: { kind: 'item', item: itemModel(workspace, page) } });
+    const crumbs = workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: f.kind.name, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(kindSlug(f.kind))}` }, { label: card.key }] : [{ label: card.key }];
+    return sendPage(ctx, c, { title: `${card.key} ${card.title}`, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${f.kind.address}`, crumbs, ...(f.item.showcase?.verdict === 'made' ? { actions: [{ label: 'Open its showcase', icon: 'book', href: showcaseHref(f.item.key, f.item.showcase.fileId) }] } : {}), view: { kind: 'item', item: itemModel(workspace, page) } });
   });
 
   // A workspace's goals for one year (VAN-3085); a personal workspace's are its owner's, in every workspace (VAN-3108).
@@ -300,12 +300,12 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const plan = planModel(workspace, f.item.key, f.item.title, related, look);
     const crumbs = [
       { label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` },
-      { label: `${f.kind.prefix} ${f.kind.name}`, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(f.kind.prefix)}` },
+      { label: f.kind.name, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(kindSlug(f.kind))}` },
       ...related.chain.map((x) => ({ label: x.key, href: x.url })),
       { label: f.item.key, href: plan.self },
       { label: 'Plan' },
     ];
-    return sendPage(ctx, c, { title: `${f.item.key} plan`, place: { kind: 'workspace', slug: workspace.slug }, node: `work:${f.kind.prefix}`, crumbs, view: { kind: 'plan', ...plan } });
+    return sendPage(ctx, c, { title: `${f.item.key} plan`, place: { kind: 'workspace', slug: workspace.slug }, node: `work:${f.kind.address}`, crumbs, view: { kind: 'plan', ...plan } });
   });
 
   return app;

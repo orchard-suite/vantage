@@ -119,7 +119,7 @@ export async function access(db: Db, orgId: string): Promise<Access> {
   });
   const delegations = (
     await db.query<{ number: number; agent: string | null; agent_user: string; granted_by: string; scope: string | null; kind: string | null; policy: PolicyAct[]; ends: string }>(
-      `select s.number, a.name || coalesce(' on ' || a.host, '') as agent, s.agent_user, s.granted_by, s.scope, k.prefix as kind, s.policy, to_char(s.ends, 'YYYY-MM-DD') as ends
+      `select s.number, a.name || coalesce(' on ' || a.host, '') as agent, s.agent_user, s.granted_by, s.scope, k.address as kind, s.policy, to_char(s.ends, 'YYYY-MM-DD') as ends
          from standing_delegations s left join agents a on a.id = s.agent_id left join item_kinds k on k.id = s.kind_id
         where s.org_id = $1 and s.revoked_at is null and s.ends >= $2::date order by s.number`,
       [orgId, dayOf()],

@@ -114,8 +114,8 @@ describe('discarding a record', () => {
     expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: KIND }) })).status).toBe(201);
     const write = async (path: string, method: string, body: unknown, key: string) => (await t.json(path, { method, headers: { ...me.headers, 'idempotency-key': key }, body: JSON.stringify(body) })).status;
     expect(await write('/api/v1/items', 'PUT', { kind: 'REQ', title: 'Build the orders API' }, 'k1')).toBeLessThan(300);
-    expect(await write('/api/v1/items/REQ-1/links', 'POST', { rel: 'decision', target: 'SHOP-2001' }, 'k2')).toBeLessThan(300);
-    expect(await refused('SHOP-2001')).toEqual(['item REQ-1: links it']);
+    expect(await write('/api/v1/items/AUTH-1/links', 'POST', { rel: 'decision', target: 'SHOP-2001' }, 'k2')).toBeLessThan(300);
+    expect(await refused('SHOP-2001')).toEqual(['item AUTH-1: links it']);
   });
 
   test('an old citation that still resolves to it refuses', async () => {

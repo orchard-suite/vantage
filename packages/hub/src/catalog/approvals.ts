@@ -146,7 +146,7 @@ export async function decideApproval(ctx: AppContext, p: Principal, key: string,
   if (k.kind === 'vantage review') {
     if (d.decision === 'decline') throw badRequest(`a review is declined on ${k.ref} itself, by the move its lifecycle gives; open it on the hub`);
     const to = (await ctx.db.query<{ to: string }>(
-      "select m ->> 'to' as to from items i join item_kinds k on k.id = i.kind_id, jsonb_array_elements(k.definition -> 'moves') m where i.org_id = $1 and i.key = $2 and m ->> 'from' = i.state and coalesce((m ->> 'approval')::boolean, false) limit 1",
+      "select m ->> 'to' as to from item_keys x join items i on i.id = x.item_id join item_kinds k on k.id = i.kind_id, jsonb_array_elements(k.definition -> 'moves') m where x.org_id = $1 and x.key = $2 and m ->> 'from' = i.state and coalesce((m ->> 'approval')::boolean, false) limit 1",
       [p.orgId, k.ref],
     ))[0]?.to;
     if (!to) throw badRequest(`${k.ref} no longer waits on a review`);

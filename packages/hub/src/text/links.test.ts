@@ -25,11 +25,11 @@ deciders: [maintainers@example.com]
 
 ## Context
 
-SW-1 asks for it, and UTF-8 is not a key.
+ADA-1 asks for it, and UTF-8 is not a key.
 
 ## Decision
 
-Cache the prices. \`SW-1\` in code stays code.
+Cache the prices. \`ADA-1\` in code stays code.
 
 ## Consequences
 
@@ -49,77 +49,77 @@ describe('keys link to their things', () => {
     otherP = (await t.bearer('other')).principal;
     ada = await agent(t, me.headers);
     const space = /saved (\S+)\/shop-work/.exec(await ada.call('vantage_write', { writes: [{ address: '~/shop-work', text: KIND }] }))![1]!;
-    await ada.call('vantage_write', { writes: [{ address: 'SW', text: ITEM('Cache the price list', 'Done when SW-2 ships too.') }] });
-    await ada.call('vantage_write', { writes: [{ address: 'SW', text: ITEM('Warm the cache', 'After SW-1.') }] });
+    await ada.call('vantage_write', { writes: [{ address: 'SW', text: ITEM('Cache the price list', 'Done when ADA-2 ships too.') }] });
+    await ada.call('vantage_write', { writes: [{ address: 'SW', text: ITEM('Warm the cache', 'After ADA-1.') }] });
     await ada.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: space, prefix: 'SHOP', name: 'Shop decisions' } });
     await ada.call('vantage_write', { writes: [{ address: 'SHOP', text: RECORD }] });
-    url = /url: (\S+)/.exec(await ada.call('vantage_read', { addresses: ['SW-1'] }))![1]!;
+    url = /url: (\S+)/.exec(await ada.call('vantage_read', { addresses: ['ADA-1'] }))![1]!;
   });
   afterAll(async () => {
     await t.ctx.db.close();
   });
 
   test('the resolver answers a key the reader may open, and leaves a key they may not, and a look-alike, out', async () => {
-    const mine = await linksFor(t.ctx, adaP, ['SW-1', 'SHOP-3001', 'UTF-8', 'SW-99', 'NOPE-1']);
-    expect(mine.get('SW-1')).toEqual({ kind: 'item', url, title: 'Cache the price list' });
+    const mine = await linksFor(t.ctx, adaP, ['ADA-1', 'SHOP-3001', 'UTF-8', 'SW-99', 'NOPE-1']);
+    expect(mine.get('ADA-1')).toEqual({ kind: 'item', url, title: 'Cache the price list' });
     expect(mine.get('SHOP-3001')?.kind).toBe('record');
     expect(mine.get('SHOP-3001')?.url).toEndWith('/decisions/SHOP-3001');
-    expect([...mine.keys()].sort()).toEqual(['SHOP-3001', 'SW-1']);
-    expect((await linksFor(t.ctx, otherP, ['SW-1', 'SHOP-3001'])).size).toBe(0);
+    expect([...mine.keys()].sort()).toEqual(['ADA-1', 'SHOP-3001']);
+    expect((await linksFor(t.ctx, otherP, ['ADA-1', 'SHOP-3001'])).size).toBe(0);
     // A copy that leaves the hub links what the organization holds; the hub checks each reader at the door.
-    expect((await linksFor(t.ctx, { orgId: adaP.orgId, copy: true }, ['SW-1', 'SHOP-3001'])).size).toBe(2);
+    expect((await linksFor(t.ctx, { orgId: adaP.orgId, copy: true }, ['ADA-1', 'SHOP-3001'])).size).toBe(2);
   });
 
   test('an answer links the first mention of each key with its title, and leaves code, links, and addresses whole', () => {
-    const links = new Map([['SW-1', { kind: 'item' as const, url: 'http://hub.test/w/x/work/SW-1', title: 'Cache the price list' }]]);
-    const out = linkKeys('SW-1 waits on SW-1; `SW-1` and [SW-1](http://a.test) and http://b.test/SW-1 and UTF-8', links);
-    expect(out).toBe('[SW-1 (Cache the price list)](http://hub.test/w/x/work/SW-1) waits on SW-1; `SW-1` and [SW-1](http://a.test) and http://b.test/SW-1 and UTF-8');
-    expect(unlinkKeys(out)).toStartWith('SW-1 waits on SW-1;');
+    const links = new Map([['ADA-1', { kind: 'item' as const, url: 'http://hub.test/w/x/work/ADA-1', title: 'Cache the price list' }]]);
+    const out = linkKeys('ADA-1 waits on ADA-1; `ADA-1` and [ADA-1](http://a.test) and http://b.test/ADA-1 and UTF-8', links);
+    expect(out).toBe('[ADA-1 (Cache the price list)](http://hub.test/w/x/work/ADA-1) waits on ADA-1; `ADA-1` and [ADA-1](http://a.test) and http://b.test/ADA-1 and UTF-8');
+    expect(unlinkKeys(out)).toStartWith('ADA-1 waits on ADA-1;');
   });
 
   test('a title the line already says is not repeated, and one with brackets or parentheses unlinks whole', () => {
     const links = new Map([
-      ['SW-1', { kind: 'item' as const, url: 'http://hub.test/w/x/work/SW-1', title: 'Cache the price list' }],
-      ['SW-2', { kind: 'item' as const, url: 'http://hub.test/w/x/work/SW-2', title: 'Retire [old] feed (v1)' }],
+      ['ADA-1', { kind: 'item' as const, url: 'http://hub.test/w/x/work/ADA-1', title: 'Cache the price list' }],
+      ['ADA-2', { kind: 'item' as const, url: 'http://hub.test/w/x/work/ADA-2', title: 'Retire [old] feed (v1)' }],
     ]);
-    expect(linkKeys('SW-1  doing  Cache the price list\nthen SW-2', links)).toBe('[SW-1](http://hub.test/w/x/work/SW-1)  doing  Cache the price list\nthen [SW-2 (Retire (old) feed (v1))](http://hub.test/w/x/work/SW-2)');
-    expect(unlinkKeys(linkKeys('SW-2 ships.', links))).toBe('SW-2 ships.');
+    expect(linkKeys('ADA-1  doing  Cache the price list\nthen ADA-2', links)).toBe('[ADA-1](http://hub.test/w/x/work/ADA-1)  doing  Cache the price list\nthen [ADA-2 (Retire (old) feed (v1))](http://hub.test/w/x/work/ADA-2)');
+    expect(unlinkKeys(linkKeys('ADA-2 ships.', links))).toBe('ADA-2 ships.');
   });
 
   test('an item and a record read carry their URL once, and a find matches their words, not the URL', async () => {
-    const item = await ada.call('vantage_read', { addresses: ['SW-1'] });
+    const item = await ada.call('vantage_read', { addresses: ['ADA-1'] });
     expect(item.split(url).length).toBe(2);
-    expect(item).toContain(`---\nitem: SW-1\nurl: ${url}\n`);
+    expect(item).toContain(`---\nitem: ADA-1\nurl: ${url}\n`);
     const record = await ada.call('vantage_read', { addresses: ['SHOP-3001'] });
     expect(record).toMatch(/\nurl: http:\/\/hub\.test\/w\/[^/]+\/decisions\/SHOP-3001\n/);
     const part = await ada.call('vantage_read', { addresses: ['SHOP-3001#decision'] });
     expect(part).toMatch(/^=== SHOP-3001#decision {2}version \S+ {2}lines \d+-\d+ of \d+ {2}url http:\/\/hub\.test\/w\/[^/]+\/decisions\/SHOP-3001 ===/);
-    expect(await ada.call('vantage_find', { query: 'hub.test', in: 'SW' })).not.toContain('SW-1:');
+    expect(await ada.call('vantage_find', { query: 'hub.test', in: 'SW' })).not.toContain('ADA-1:');
     // The text reads back and writes as it was: the URL is the hub's.
-    expect(await ada.call('vantage_patch', { edits: [{ address: 'SW-1', old: 'Done when SW-2 ships too.', new: 'Done when SW-2 ships.' }] })).toBe(`saved SW-1 (body) ${url}`);
+    expect(await ada.call('vantage_patch', { edits: [{ address: 'ADA-1', old: 'Done when ADA-2 ships too.', new: 'Done when ADA-2 ships.' }] })).toBe(`saved ADA-1 (body) ${url}`);
   });
 
   test('a move and a write answer name each thing with its URL, once', async () => {
-    const moved = await ada.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'SW-1', move: 'doing' }, { item: 'SW-1', link: { rel: 'waits-on', target: 'SW-2' } }] } });
+    const moved = await ada.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'ADA-1', move: 'doing' }, { item: 'ADA-1', link: { rel: 'waits-on', target: 'ADA-2' } }] } });
     // A line starts with its item's key, as the bridge reads it, and names the item's title after its key and ends with its URL the first time.
-    expect(moved.split('\n')[0]).toBe(`SW-1 (Cache the price list) moved open → doing (start); you hold it while you work it ${url}`);
-    expect(moved.split('\n')[1]).toMatch(/^SW-1 waits-on \[SW-2 \([^)]+\)\]\(http:\/\/hub\.test\/w\/[^/]+\/work\/SW-2\)$/);
-    expect(await ada.call('vantage_write', { writes: [{ address: 'SW', text: ITEM('Retire the old price feed', 'Once SW-1 is done.') }] })).toMatch(/^created SW-3: Retire the old price feed \(Open\) http:\/\/hub\.test\/w\/[^/]+\/work\/SW-3$/);
+    expect(moved.split('\n')[0]).toBe(`ADA-1 (Cache the price list) moved open → doing (start); you hold it while you work it ${url}`);
+    expect(moved.split('\n')[1]).toMatch(/^ADA-1 waits-on \[ADA-2 \([^)]+\)\]\(http:\/\/hub\.test\/w\/[^/]+\/work\/ADA-2\)$/);
+    expect(await ada.call('vantage_write', { writes: [{ address: 'SW', text: ITEM('Retire the old price feed', 'Once ADA-1 is done.') }] })).toMatch(/^created ADA-3: Retire the old price feed \(Open\) http:\/\/hub\.test\/w\/[^/]+\/work\/ADA-3$/);
   });
 
   test('an item page, a record page, and the viewer link the keys the reader may open', async () => {
     const me = await t.bearer('ada');
     const slug = /\/w\/([^/]+)\/work\//.exec(url)![1]!;
-    const item = await itemPage(t, `/w/${slug}/work/SW-2`, me.headers);
-    expect(item.body?.kind === 'work' ? item.body.prose?.html : '').toContain(`<a class="v-key" data-key="SW-1" href="${url}" title="SW-1 Cache the price list">SW-1</a>`);
+    const item = await itemPage(t, `/w/${slug}/work/ADA-2`, me.headers);
+    expect(item.body?.kind === 'work' ? item.body.prose?.html : '').toContain(`<a class="v-key" data-key="ADA-1" href="${url}" title="ADA-1 Cache the price list">ADA-1</a>`);
     const r = (await pageModel(t, `/w/${slug}/decisions/SHOP-3001`, me.headers, 'record')).view;
     const record = [r.lead, r.context, r.decision, r.consequences].map((p) => p?.html ?? '').join('');
     expect(record).toContain(`href="${url}"`);
     expect(record).toContain('UTF-8 is not a key');
-    expect(record).toContain('<code>SW-1</code>');
-    const links = (await (await t.app.request('/api/v1/links?keys=SW-1,UTF-8', { headers: me.headers })).json()) as { links: Record<string, { url: string }> };
-    expect(Object.keys(links.links)).toEqual(['SW-1']);
+    expect(record).toContain('<code>ADA-1</code>');
+    const links = (await (await t.app.request('/api/v1/links?keys=ADA-1,UTF-8', { headers: me.headers })).json()) as { links: Record<string, { url: string }> };
+    expect(Object.keys(links.links)).toEqual(['ADA-1']);
     const other = await t.bearer('other');
-    expect(((await (await t.app.request('/api/v1/links?keys=SW-1', { headers: other.headers })).json()) as { links: object }).links).toEqual({});
+    expect(((await (await t.app.request('/api/v1/links?keys=ADA-1', { headers: other.headers })).json()) as { links: object }).links).toEqual({});
   });
 });

@@ -45,12 +45,12 @@ async function world() {
   await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g-bob', org_id, id, 'user', $1, 'author' from workspaces where slug = $2", [bob.principal.userId, ws.slug]);
   await put(t.ctx, me.principal, { kind: 'SR', title: 'Open the shop', owner: 'me' }, 'r1');
   await put(t.ctx, me.principal, { kind: 'SR', title: 'Lease the store', owner: 'me' }, 'r2');
-  await put(t.ctx, me.principal, { kind: 'SW', title: 'Stock the shelves', owner: 'me', parent: 'SR-1' }, 'w1');
-  await put(t.ctx, me.principal, { kind: 'SW', title: 'Price the stock', owner: 'me', parent: 'SR-1' }, 'w2');
-  await put(t.ctx, me.principal, { kind: 'SW', title: 'Paint the sign', owner: 'bob@example.com', parent: 'SR-1' }, 'w3');
-  await put(t.ctx, me.principal, { kind: 'SW', title: 'Pick the opening day', owner: 'me', parent: 'SR-1' }, 'w4');
-  expect((await send('POST', '/items/SW-2/links', { rel: 'waits-on', target: 'SW-1' })).status).toBe(200);
-  expect((await send('POST', '/items/SR-1/links', { rel: 'waits-on', target: 'SR-2' })).status).toBe(200);
+  await put(t.ctx, me.principal, { kind: 'SW', title: 'Stock the shelves', owner: 'me', parent: 'ADA-1' }, 'w1');
+  await put(t.ctx, me.principal, { kind: 'SW', title: 'Price the stock', owner: 'me', parent: 'ADA-1' }, 'w2');
+  await put(t.ctx, me.principal, { kind: 'SW', title: 'Paint the sign', owner: 'bob@example.com', parent: 'ADA-1' }, 'w3');
+  await put(t.ctx, me.principal, { kind: 'SW', title: 'Pick the opening day', owner: 'me', parent: 'ADA-1' }, 'w4');
+  expect((await send('POST', '/items/ADA-4/links', { rel: 'waits-on', target: 'ADA-3' })).status).toBe(200);
+  expect((await send('POST', '/items/ADA-1/links', { rel: 'waits-on', target: 'ADA-2' })).status).toBe(200);
   const agent = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
   const session = (run: string): Principal => ({ ...me.principal, agent: { id: agent.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run });
   return { t, me, bob, a: session('run-aaaa1111'), b: session('run-bbbb2222') };
@@ -61,28 +61,28 @@ const keys = (xs: readonly { key: string }[]): string[] => xs.map((x) => x.key);
 describe("what is left of a run's hand-out", () => {
   test('an outcome handed out brings its parts and the work it waits on; each piece stands as next, after, or a person’s', async () => {
     const { t, me, a } = await world();
-    await claim(t.ctx, a, 'SW-1', undefined, 'c1', { name: 'Open the shop', words: 'go: build all of SR-1', items: ['SR-1'] });
-    await claim(t.ctx, me.principal, 'SW-4', undefined, 'c4');
-    await move(t.ctx, me.principal, 'SW-4', { to: 'doing' }, 'm4');
-    await ask(t.ctx, me.principal, 'SW-4', 'Which day do we open?', 'q4');
+    await claim(t.ctx, a, 'ADA-3', undefined, 'c1', { name: 'Open the shop', words: 'go: build all of ADA-1', items: ['ADA-1'] });
+    await claim(t.ctx, me.principal, 'ADA-6', undefined, 'c4');
+    await move(t.ctx, me.principal, 'ADA-6', { to: 'doing' }, 'm4');
+    await ask(t.ctx, me.principal, 'ADA-6', 'Which day do we open?', 'q4');
     const left = await leftOf(t.ctx, me.principal, 'run-aaaa1111');
     expect(left.handout).toBe('Open the shop');
-    // SR-1 is carried by its parts; SW-3 is Bob's and stays out.
-    expect(keys(left.next)).toEqual(['SW-1', 'SR-2']);
-    expect(keys(left.after)).toEqual(['SW-2']);
-    expect(keys(left.person)).toEqual(['SW-4']);
+    // ADA-1 is carried by its parts; ADA-5 is Bob's and stays out.
+    expect(keys(left.next)).toEqual(['ADA-2', 'ADA-3']);
+    expect(keys(left.after)).toEqual(['ADA-4']);
+    expect(keys(left.person)).toEqual(['ADA-6']);
     expect(left.person[0]!.why).toContain('to answer its question');
-    expect(left.next[0]!.url).toContain('/work/SW-1');
+    expect(left.next[0]!.url).toContain('/work/ADA-2');
   });
 
   test('a piece another run holds is not this run’s; a run with no hand-out, or another person’s, has nothing left', async () => {
     const { t, me, bob, a, b } = await world();
-    await claim(t.ctx, a, 'SW-1', undefined, 'c1', { words: 'all of SR-1', items: ['SR-1'] });
-    await claim(t.ctx, b, 'SR-2', undefined, 'c2', { words: 'SR-2 alone', items: ['SR-2'] });
+    await claim(t.ctx, a, 'ADA-3', undefined, 'c1', { words: 'all of ADA-1', items: ['ADA-1'] });
+    await claim(t.ctx, b, 'ADA-2', undefined, 'c2', { words: 'ADA-2 alone', items: ['ADA-2'] });
     const left = await leftOf(t.ctx, me.principal, 'run-aaaa1111');
-    expect(keys(left.person)).toContain('SR-2');
-    expect(left.person.find((x) => x.key === 'SR-2')!.why).toBe('another run holds it');
-    expect(keys((await leftOf(t.ctx, me.principal, 'run-bbbb2222')).next)).toEqual(['SR-2']);
+    expect(keys(left.person)).toContain('ADA-2');
+    expect(left.person.find((x) => x.key === 'ADA-2')!.why).toBe('another run holds it');
+    expect(keys((await leftOf(t.ctx, me.principal, 'run-bbbb2222')).next)).toEqual(['ADA-2']);
     expect(await leftOf(t.ctx, me.principal, 'run-none')).toEqual({ next: [], after: [], person: [], more: 0 });
     expect((await leftOf(t.ctx, bob.principal, 'run-aaaa1111')).next).toEqual([]);
   });
@@ -92,21 +92,21 @@ describe("what is left of a run's hand-out", () => {
     const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
     expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID(), ...me.headers }, body: JSON.stringify({ yaml: SHIPPED }) })).status).toBe(201);
     await put(t.ctx, me.principal, { kind: 'SP', title: 'Cache the prices', owner: 'me' }, 's1');
-    await claim(t.ctx, a, 'SP-1', undefined, 'c1', { words: 'build SP-1', items: ['SP-1'] });
-    await move(t.ctx, me.principal, 'SP-1', { to: 'building' }, 'm1');
-    expect(keys((await leftOf(t.ctx, me.principal, 'run-aaaa1111')).next)).toEqual(['SP-1']);
-    await move(t.ctx, me.principal, 'SP-1', { to: 'shipping' }, 'm2');
+    await claim(t.ctx, a, 'ADA-7', undefined, 'c1', { words: 'build ADA-7', items: ['ADA-7'] });
+    await move(t.ctx, me.principal, 'ADA-7', { to: 'building' }, 'm1');
+    expect(keys((await leftOf(t.ctx, me.principal, 'run-aaaa1111')).next)).toEqual(['ADA-7']);
+    await move(t.ctx, me.principal, 'ADA-7', { to: 'shipping' }, 'm2');
     const left = await leftOf(t.ctx, me.principal, 'run-aaaa1111');
     expect(left.next).toEqual([]);
-    expect(keys(left.person)).toEqual(['SP-1']);
+    expect(keys(left.person)).toEqual(['ADA-7']);
     expect(left.person[0]!.why).toContain('its proof');
   });
 
   test('GET /runs/<run>/left answers the same', async () => {
     const { t, me, a } = await world();
-    await claim(t.ctx, a, 'SW-1', undefined, 'c1', { words: 'all of SR-1', items: ['SR-1'] });
+    await claim(t.ctx, a, 'ADA-3', undefined, 'c1', { words: 'all of ADA-1', items: ['ADA-1'] });
     const r = await t.json('/api/v1/runs/run-aaaa1111/left', { headers: me.headers });
     expect(r.status).toBe(200);
-    expect(keys(r.body['next'] as { key: string }[])).toEqual(['SW-1', 'SR-2', 'SW-4']);
+    expect(keys(r.body['next'] as { key: string }[])).toEqual(['ADA-2', 'ADA-3', 'ADA-6']);
   });
 });

@@ -15,14 +15,15 @@ import type { IconName } from './icons.ts';
 
 /** The kind a head is of; absent for all of a space's work. */
 export interface HeadKind {
-  readonly prefix: string;
+  readonly address: string;
   readonly name: string;
 }
 
 /** Where a space's work opens in a view. */
 export function viewHref(ws: Pick<AccessibleWorkspace, 'slug'>, kind: string | undefined, view?: ViewId | 'lineup', keep: Readonly<Record<string, string | undefined>> = {}): string {
   const p = new URLSearchParams({ tab: 'work' });
-  if (kind) p.set('kind', kind);
+  // A list in a space is named by its kind's slug there.
+  if (kind) p.set('kind', kind.slice(kind.indexOf('/') + 1));
   for (const [k, v] of Object.entries(keep)) if (v) p.set(k, v);
   if (view === 'lineup') p.set('look', 'lineup');
   else if (view) p.set('view', view);
@@ -37,12 +38,12 @@ export type HeadPlace = ViewId | 'lineup' | 'analytics' | 'lifecycle';
 /** The tabs, as a row and as the phone's menu: each view the list draws, the lineup for a department, then Analytics and, for a kind, Lifecycle. */
 export function workTabList(ws: Pick<AccessibleWorkspace, 'slug'>, kind: HeadKind | undefined, views: readonly ViewId[], on: HeadPlace, opts: { readonly lineup?: boolean; readonly keep?: Readonly<Record<string, string | undefined>> } = {}): { readonly label: string; readonly tabs: readonly ViewTab[] } {
   const tabs: ViewTab[] = [
-    ...views.map((v) => ({ label: VIEW_TEXT[v], href: viewHref(ws, kind?.prefix, v, opts.keep), icon: VIEW_ICON[v], current: on === v, view: v })),
-    ...(opts.lineup ? [{ label: 'Lineup', href: viewHref(ws, kind?.prefix, 'lineup', opts.keep), icon: 'rows' as const, current: on === 'lineup' }] : []),
-    { label: 'Analytics', href: `/w/${encodeURIComponent(ws.slug)}?tab=analytics${kind ? `&kind=${encodeURIComponent(kind.prefix)}` : ''}`, icon: 'chart', current: on === 'analytics', sep: true },
-    ...(kind ? [{ label: 'Lifecycle', href: `/w/${encodeURIComponent(ws.slug)}/flow/${encodeURIComponent(kind.prefix)}`, icon: 'flow' as const, current: on === 'lifecycle' }] : []),
+    ...views.map((v) => ({ label: VIEW_TEXT[v], href: viewHref(ws, kind?.address, v, opts.keep), icon: VIEW_ICON[v], current: on === v, view: v })),
+    ...(opts.lineup ? [{ label: 'Lineup', href: viewHref(ws, kind?.address, 'lineup', opts.keep), icon: 'rows' as const, current: on === 'lineup' }] : []),
+    { label: 'Analytics', href: `/w/${encodeURIComponent(ws.slug)}?tab=analytics${kind ? `&kind=${encodeURIComponent(kind.address.slice(kind.address.indexOf('/') + 1))}` : ''}`, icon: 'chart', current: on === 'analytics', sep: true },
+    ...(kind ? [{ label: 'Lifecycle', href: `/w/${encodeURIComponent(ws.slug)}/flow/${encodeURIComponent(kind.address.slice(kind.address.indexOf('/') + 1))}`, icon: 'flow' as const, current: on === 'lifecycle' }] : []),
   ];
-  return { label: kind ? `Views of ${kind.prefix}` : 'Views of the work', tabs };
+  return { label: kind ? `Views of ${kind.name}` : 'Views of the work', tabs };
 }
 
 /** The head as the app draws it: the title, the subtitle's words, and the tabs. */
@@ -58,7 +59,7 @@ export const workHeadModel = (o: { readonly kind?: HeadKind; readonly spaceName:
 
 /** The steps after the space in the top bar: the kind, as a key and its name, then the place. */
 export function workCrumbs(ws: Pick<AccessibleWorkspace, 'slug'>, kind: HeadKind | undefined, here: string): { readonly label: string; readonly href?: string }[] {
-  return [{ label: kind ? `${kind.prefix} ${kind.name}` : 'Work', href: viewHref(ws, kind?.prefix) }, { label: here }];
+  return [{ label: kind ? kind.name : 'Work', href: viewHref(ws, kind?.address) }, { label: here }];
 }
 
 /** The views a roadmap kind draws (VAN-3125): its timeline of outcomes, which the tab names Roadmap, and its items as a list and a table. */

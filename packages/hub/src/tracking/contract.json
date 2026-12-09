@@ -94,18 +94,18 @@
   },
   {
     "method": "get",
-    "path": "/kinds/:prefix",
+    "path": "/kinds/:kind",
     "params": [
-      "prefix"
+      "kind"
     ],
     "query": [],
     "body": []
   },
   {
     "method": "get",
-    "path": "/kinds/:prefix/roadmap",
+    "path": "/kinds/:kind/roadmap",
     "params": [
-      "prefix"
+      "kind"
     ],
     "query": [
       "toward",
@@ -634,9 +634,9 @@
   },
   {
     "method": "put",
-    "path": "/kinds/:prefix",
+    "path": "/kinds/:kind",
     "params": [
-      "prefix"
+      "kind"
     ],
     "query": [],
     "body": [

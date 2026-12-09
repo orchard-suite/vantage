@@ -49,24 +49,24 @@ describe('org reader', () => {
   test('a reader opens every workspace as a viewer, and their own as before', async () => {
     const { t, admin, ada, adaId, mine, theirs } = await estate();
     expect((await all(t, ada)).map((w) => w.slug)).not.toContain(theirs);
-    expect((await t.json('/api/v1/items/BW-1', { headers: ada })).status).toBe(404);
+    expect((await t.json('/api/v1/items/BOB-1', { headers: ada })).status).toBe(404);
     await makeReader(t, admin, adaId, true);
     const spaces = await all(t, ada);
     expect(spaces.find((w) => w.slug === theirs)?.role).toBe('viewer');
     expect(spaces.find((w) => w.slug === mine)?.role).toBe('author');
     // Their library stays what they own or were shared; the estate is a zoom, not their sidebar.
     expect(((await t.json('/api/v1/workspaces', { headers: ada })).body['workspaces'] as { slug: string }[]).map((w) => w.slug)).toEqual([mine]);
-    expect((await t.json('/api/v1/items/BW-1', { headers: ada })).status).toBe(200);
+    expect((await t.json('/api/v1/items/BOB-1', { headers: ada })).status).toBe(200);
     expect((await t.json(`/api/v1/workspaces/${theirs}/documents/bw-work`, { headers: ada })).status).toBe(200);
     await makeReader(t, admin, adaId, false);
-    expect((await t.json('/api/v1/items/BW-1', { headers: ada })).status).toBe(404);
+    expect((await t.json('/api/v1/items/BOB-1', { headers: ada })).status).toBe(404);
   });
 
   test("a reader's every write is refused where only the role lets them in", async () => {
     const { t, admin, ada, adaId, theirs } = await estate();
     await makeReader(t, admin, adaId, true);
     const writes: [string, string, unknown][] = [
-      ['POST', '/api/v1/items/BW-1/notes', { text: 'Mine.' }],
+      ['POST', '/api/v1/items/BOB-1/notes', { text: 'Mine.' }],
       ['POST', `/api/v1/workspaces/${theirs}/documents`, { yaml: SAMPLE_YAML }],
       ['PUT', `/api/v1/workspaces/${theirs}/documents/bw-work`, { yaml: SAMPLE_YAML }],
       ['DELETE', `/api/v1/workspaces/${theirs}/documents/bw-work`, undefined],
@@ -75,9 +75,9 @@ describe('org reader', () => {
       const res = await t.json(path, { method, headers: { ...ada, 'idempotency-key': `${method}${path}` }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       expect([path, res.status]).toEqual([path, 403]);
     }
-    const out = await (await agent(t, ada)).attempt('vantage_item', { actions: [{ item: 'BW-1', claim: true }] });
-    expect(out.text).toContain("403: you view BW-1's workspace");
-    expect(await t.ctx.db.query("select 1 from item_events e join items i on i.id = e.item_id where i.key = 'BW-1' and e.type in ('noted', 'claimed')")).toHaveLength(0);
+    const out = await (await agent(t, ada)).attempt('vantage_item', { actions: [{ item: 'BOB-1', claim: true }] });
+    expect(out.text).toContain("403: you view BOB-1's workspace");
+    expect(await t.ctx.db.query("select 1 from item_events e join items i on i.id = e.item_id where i.key = 'BOB-1' and e.type in ('noted', 'claimed')")).toHaveLength(0);
   });
 
   test("a reader's tokens never reach past viewer where only the role lets them in", async () => {
@@ -92,12 +92,12 @@ describe('org reader', () => {
     const spaces = await all(t, headers);
     expect(spaces.find((w) => w.slug === theirs)?.role).toBe('viewer');
     expect(spaces.find((w) => w.slug === mine)?.role).toBe('author');
-    expect((await t.json('/api/v1/items/BW-1', { headers })).status).toBe(200);
-    expect((await t.json('/api/v1/items/BW-1/notes', { method: 'POST', headers: { ...headers, 'idempotency-key': 'x' }, body: JSON.stringify({ text: 'No.' }) })).status).toBe(403);
+    expect((await t.json('/api/v1/items/BOB-1', { headers })).status).toBe(200);
+    expect((await t.json('/api/v1/items/BOB-1/notes', { method: 'POST', headers: { ...headers, 'idempotency-key': 'x' }, body: JSON.stringify({ text: 'No.' }) })).status).toBe(403);
     // A personal token carries the role too, and changes nothing with it either.
     const personal = (await t.json('/api/v1/tokens', { method: 'POST', headers: ada, body: JSON.stringify({ name: 'cli' }) })).body['token'] as string;
     const p = { authorization: `Bearer ${personal}` };
-    expect((await t.json('/api/v1/items/BW-1', { headers: p })).status).toBe(200);
-    expect((await t.json('/api/v1/items/BW-1/notes', { method: 'POST', headers: { ...p, 'idempotency-key': 'y' }, body: JSON.stringify({ text: 'No.' }) })).status).toBe(403);
+    expect((await t.json('/api/v1/items/BOB-1', { headers: p })).status).toBe(200);
+    expect((await t.json('/api/v1/items/BOB-1/notes', { method: 'POST', headers: { ...p, 'idempotency-key': 'y' }, body: JSON.stringify({ text: 'No.' }) })).status).toBe(403);
   });
 });

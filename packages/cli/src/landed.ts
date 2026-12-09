@@ -88,7 +88,6 @@ export interface LandedFlags {
   readonly transcript: string;
   readonly hub: string;
   readonly workspace: string;
-  readonly kinds: readonly string[];
 }
 
 /** The hook's JSON answer, or nothing. */
@@ -96,7 +95,7 @@ export async function landedCommand(link: HubLink, f: LandedFlags): Promise<stri
   if (!existsSync(f.transcript)) return '';
   const file = askedFile(f.transcript);
   const asked = readAsked(file);
-  const landed = unasked(landedIn(landedCommits(f.root, readFileSync(f.transcript, 'utf8')), f.kinds), asked);
+  const landed = unasked(landedIn(landedCommits(f.root, readFileSync(f.transcript, 'utf8'))), asked);
   if (!landed.length) return '';
   const rest = restOf(link, (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(4_000) }));
   const stop = await landedCheck(rest, f.hub, f.workspace, landed);

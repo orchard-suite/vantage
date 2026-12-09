@@ -126,7 +126,7 @@ export function DelegationView({ view: m }: { readonly view: Delegation }) {
                     </>
                   ) : (
                     <>
-                      Every item of the kind <b>{m.fixed.over.prefix}</b> {m.fixed.over.name}
+                      Every item of the kind <b>{m.fixed.over.address}</b> {m.fixed.over.name}
                     </>
                   )}
                 </p>

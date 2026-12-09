@@ -18,7 +18,7 @@ import { ulid } from '../decisions/ulid.ts';
 import { dayOf } from '../day.ts';
 import { actsFor } from '../standards/steward.ts';
 import { checkScope } from './owner.ts';
-import { kindById, kindByPrefix } from './kinds.ts';
+import { kindById, kindNamed } from './kinds.ts';
 import { appendStanding, DELEGATIONS, POLICY_ACTS, QUIET_DAYS, standingByNumber, standingById, type Over, type PolicyAct, type Standing } from './standing.ts';
 
 export interface GrantInput {
@@ -106,7 +106,7 @@ export async function grantStanding(ctx: AppContext, p: Principal, input: GrantI
   let over: Over;
   if (input.scope !== undefined) over = { scope: await checkScope(ctx.db, p.orgId, input.scope) };
   else {
-    const kind = await kindByPrefix(ctx.db, p.orgId, input.kind!);
+    const kind = await kindNamed(ctx.db, p.orgId, input.kind!);
     if (!kind) throw new HttpError(404, `no kind ${input.kind}`);
     over = { kindId: kind.id };
   }

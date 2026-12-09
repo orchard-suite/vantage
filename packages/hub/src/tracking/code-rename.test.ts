@@ -1,0 +1,118 @@
+/** A space's key code is renamed, and every key an item held still finds it (VAN-3144). */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { testApp, type TestApp } from '../testing.ts';
+import { agent } from '../mcp/testing.ts';
+import { linksFor } from '../text/links.ts';
+import { findItem } from './access.ts';
+import { find } from './read.ts';
+import { compileQuery } from './query-compile.ts';
+import { reachOf } from './access.ts';
+import { put } from './write.ts';
+
+const opened: TestApp[] = [];
+afterEach(async () => {
+  for (const t of opened.splice(0)) await t.ctx.db.close();
+});
+
+const KIND = 'title: Shop work\nkind: { name: Shop work, base: work-item }\nviews: []\n';
+
+async function world() {
+  const t = await testApp();
+  opened.push(t);
+  const ada = await t.bearer('ada');
+  const bob = await t.bearer('bob');
+  const send = (who: typeof ada, method: string, path: string, body: unknown) => t.json(path, { method, headers: who.headers, body: JSON.stringify(body) });
+  expect((await send(ada, 'POST', '/api/v1/workspaces', { name: 'Shop' })).status).toBe(201);
+  expect((await send(ada, 'POST', '/api/v1/workspaces/shop/documents', { yaml: KIND })).status).toBe(201);
+  const first = await put(t.ctx, ada.principal, { kind: 'shop/shop-work', title: 'Stock the shelves' }, 'p1');
+  const second = await put(t.ctx, ada.principal, { kind: 'shop/shop-work', title: 'Price the stock' }, 'p2');
+  const rename = (who: typeof ada, space: string, code: string) => send(who, 'PUT', `/api/v1/workspaces/${space}/code`, { code });
+  return { t, ada, bob, send, rename, first: first.key, second: second.key };
+}
+
+describe("a space's key code", () => {
+  test('its owner renames it: every key follows, and an old key still opens the same item', async () => {
+    const { t, ada, rename, first, second } = await world();
+    expect([first, second]).toEqual(['SHOP-1', 'SHOP-2']);
+    const done = await rename(ada, 'shop', 'store');
+    expect(done.status).toBe(200);
+    expect(done.body).toEqual({ slug: 'shop', code: 'STORE', from: 'SHOP', changed: true });
+    expect((await t.ctx.db.query<{ key: string }>("select i.key from item_rows i join workspaces w on w.id = i.workspace_id where w.slug = 'shop' order by i.number")).map((r) => r.key)).toEqual(['STORE-1', 'STORE-2']);
+    // The old key opens the item on its page, in the API, and through the agent verbs.
+    expect((await findItem(t.ctx, ada.principal, 'SHOP-2')).item.key).toBe('STORE-2');
+    expect(((await t.json('/api/v1/items/SHOP-2', { headers: ada.headers })).body['card'] as { key: string }).key).toBe('STORE-2');
+    const page = await t.app.request('/w/shop/work/SHOP-2', { headers: ada.headers, redirect: 'manual' });
+    expect([page.status, page.headers.get('location')]).toEqual([302, '/w/shop/work/STORE-2']);
+    expect(await (await agent(t, ada.headers)).call('vantage_read', { addresses: ['SHOP-1'] })).toContain('item: STORE-1');
+    // The next item takes the new code and the next number.
+    expect((await put(t.ctx, ada.principal, { kind: 'shop/shop-work', title: 'Paint the sign' }, 'p3')).key).toBe('STORE-3');
+    // The same code again changes nothing; the one it gave up comes back, since its keys named the same items.
+    expect((await rename(ada, 'shop', 'STORE')).body['changed']).toBe(false);
+    expect((await rename(ada, 'shop', 'SHOP')).body).toMatchObject({ code: 'SHOP', from: 'STORE', changed: true });
+    expect((await findItem(t.ctx, ada.principal, 'STORE-3')).item.key).toBe('SHOP-3');
+  });
+
+  test('the hub refuses a code other work, a registry, or a retired code holds, and a code that is not one', async () => {
+    const { t, ada, bob, send, rename } = await world();
+    expect((await send(ada, 'POST', '/api/v1/workspaces', { name: 'Depot' })).status).toBe(201);
+    expect((await send(ada, 'POST', '/api/v1/workspaces/depot/documents', { yaml: KIND.replace(/Shop work/g, 'Depot work') })).status).toBe(201);
+    expect((await put(t.ctx, ada.principal, { kind: 'depot/depot-work', title: 'Sweep the floor' }, 'd1')).key).toBe('DEPO-1');
+    expect((await send(ada, 'POST', '/api/v1/workspaces/shop/registries', { prefix: 'RULE', name: 'Rules' })).status).toBe(201);
+    // Depot gives DEPO up: it stays retired, and no other space may take it.
+    expect((await rename(ada, 'depot', 'YARD')).status).toBe(200);
+    const refused = async (code: string) => {
+      const r = await rename(ada, 'shop', code);
+      return [r.status, String(r.body['error'])];
+    };
+    expect(await refused('YARD')).toEqual([409, 'YARD is the code of other work in this organization; pick another code']);
+    expect(await refused('RULE')).toEqual([409, 'RULE is the prefix of a registry of records; pick another code']);
+    expect(await refused('DEPO')).toEqual([409, 'DEPO named items once, and their old keys still open them; pick another code']);
+    expect((await refused('9X'))[0]).toBe(400);
+    // Only its owner and org admins rename it; a person's own space keeps the code grown from their sign-in name.
+    await send(ada, 'POST', '/api/v1/workspaces/shop/grants', { role: 'author', subjectKind: 'user', subjectId: bob.principal.userId });
+    expect((await rename(bob, 'shop', 'STORE')).status).toBe(403);
+    const own = await rename(bob, 'bob', 'MINE');
+    expect([own.status, String(own.body['error'])]).toEqual([400, "A personal space's code comes from its person's sign-in name."]);
+    expect((await t.ctx.db.query<{ what: string; details: unknown }>("select what, details from audit where what = 'workspace.code'")).map((r) => r.details)).toEqual([{ from: 'DEPO', to: 'YARD' }]);
+  });
+
+  test('an item becomes another kind of its space and keeps its key', async () => {
+    const { t, ada, send, first } = await world();
+    const plan = 'title: Shop plan\nkind: { name: Shop plan, base: roadmap-item, parts: [shop/shop-work] }\nviews: []\n';
+    expect((await send(ada, 'POST', '/api/v1/workspaces/shop/documents', { yaml: plan })).status).toBe(201);
+    const hub = await agent(t, ada.headers);
+    const said = await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: first, kind: 'shop/work/shop-plan' }] } });
+    expect(said).toContain('is now Shop plan (shop/work/shop-plan), in planned; its key stands');
+    const f = await findItem(t.ctx, ada.principal, 'SHOP-1');
+    expect([f.item.key, f.kind.address, f.item.state]).toEqual(['SHOP-1', 'shop/shop-plan', 'planned']);
+    expect(await hub.call('vantage_read', { addresses: ['SHOP-1#history'] })).toContain('became another kind of work');
+    // The next item of either kind takes the next number of the space.
+    expect((await put(t.ctx, ada.principal, { kind: 'shop/shop-plan', title: 'Open the shop' }, 'k1')).key).toBe('SHOP-3');
+    // Another space's kind is refused, and so are other fields in the same change.
+    const write = (body: unknown) => t.json('/api/v1/items', { method: 'PUT', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(body) });
+    expect((await send(ada, 'POST', '/api/v1/workspaces/ada/documents', { yaml: KIND.replace(/Shop work/g, 'Chores') })).status).toBe(201);
+    const other = await write({ item: 'SHOP-2', kind: 'ada/chores' });
+    expect([other.status, String(other.body['error'])]).toEqual([400, "SHOP-2 becomes another kind of its own space, so its key stands; ada/work/chores is another space's"]);
+    expect((await write({ item: 'SHOP-2', kind: 'shop/shop-plan', title: 'New' })).status).toBe(400);
+  });
+
+  test('a saved query, a link in text, and a search that name an old key still find its item', async () => {
+    const { t, ada, rename } = await world();
+    const hub = await agent(t, ada.headers);
+    await hub.call('vantage_write', { writes: [{ address: 'shop/notes', text: 'title: Notes on SHOP-2\nviews:\n  - { id: n, kind: doc, title: Notes, file: pages/notes.md }\n' }, { address: 'shop/notes/pages/notes.md', text: '# Notes\n\nSee SHOP-2 before the doors open.\n' }] });
+    expect((await rename(ada, 'shop', 'STORE')).status).toBe(200);
+    const p = ada.principal;
+    // A query that names the old key reads the item.
+    const reach = await reachOf(t.ctx, p);
+    const q = await compileQuery(t.ctx, p, reach, 'key: SHOP-2');
+    expect((await find(t.ctx, p, { ...q.find, limit: 5 }, reach)).rows.map((r) => r.key)).toEqual(['STORE-2']);
+    // The old key in text links to the item, and its hover names the key now and the title.
+    const link = (await linksFor(t.ctx, p, ['SHOP-2', 'STORE-2'])).get('SHOP-2');
+    expect(link).toMatchObject({ kind: 'item', title: 'STORE-2 Price the stock' });
+    expect(link?.url).toContain('/w/shop/work/STORE-2');
+    // A search for the key it has now finds the line that names the one it held.
+    expect(await hub.call('vantage_find', { query: 'STORE-2', in: 'shop/notes' })).toContain('See SHOP-2 before the doors open.');
+    const found = await t.json('/api/v1/search?q=STORE-2', { headers: ada.headers });
+    expect((found.body['hits'] as { name: string }[]).map((h) => h.name)).toContain('Notes on SHOP-2');
+  });
+});

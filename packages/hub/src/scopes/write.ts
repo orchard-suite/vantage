@@ -16,7 +16,7 @@ import { fillFromCatalog } from './catalog.ts';
 import { adoptScopes, listScopes, replaceScopes, setWorkspaceLevel, setWorkspaceProgram, setWorkspaceScope, setWorkspaceWorkKind, type Scope } from './repo.ts';
 import { syncAccess } from './access.ts';
 import { answerText, changeGovernance, governanceChanges } from './governance-write.ts';
-import { kindsIn } from '../tracking/kinds.ts';
+import { kindAmong, kindsIn } from '../tracking/kinds.ts';
 import { setScopeSetting } from './setting.ts';
 import { checkTree, parseScopesText, scopesState, scopesText, scopesVersion, SCOPES } from './text.ts';
 import { rebuildNow } from '../standards/publish.ts';
@@ -117,7 +117,7 @@ export async function writeScopes(ctx: AppContext, p: Principal, text: string, s
     if (!isWorkspaceOwner(p, ws)) throw forbidden(`only the owner of ${slug} or an admin names its work kind`);
     if (want !== null) {
       const kinds = await kindsIn(ctx.db, p.orgId, [ws.id]);
-      if (!kinds.some((k) => k.prefix === want)) throw badRequest(`workspace ${slug} names work kind ${want}, which is not a kind in it (${kinds.map((k) => k.prefix).join(', ') || 'it has none'}); a work kind is a kind the workspace defines`);
+      if (!(await kindAmong(ctx.db, p.orgId, kinds, want, slug))) throw badRequest(`workspace ${slug} names work kind ${want}, which is not a kind in it (${kinds.map((k) => k.address).join(', ') || 'it has none'}); a work kind is a kind the workspace defines`);
     }
     await setWorkspaceWorkKind(ctx.db, p.orgId, ws.id, want);
     said.push(want === null ? `${slug} names no work kind` : `${slug} keeps its work in ${want}`);

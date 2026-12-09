@@ -24,9 +24,9 @@ async function seeded() {
   const hub = await agent(t, me.headers);
   expect(await hub.call('vantage_write', { writes: [{ address: '~/shop-work', text: KIND }] })).toContain('saved');
   await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Cache the price list', '  area: api\n  size: M') }] });
-  await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Draw the basket', '  area: web', 'parent: SW-1\n') }] });
+  await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Draw the basket', '  area: web', 'parent: AUTH-1\n') }] });
   await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Price the basket', '  area: api') }] });
-  await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'SW-3', link: { rel: 'waits-on', target: 'SW-1' } }, { item: 'SW-1', move: 'doing' }] } });
+  await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-3', link: { rel: 'waits-on', target: 'AUTH-1' } }, { item: 'AUTH-1', move: 'doing' }] } });
   const ask = async (q: string, headers = me.headers) => t.json(`/api/v1/items?query=${encodeURIComponent(q)}`, { headers });
   const keys = async (q: string, headers = me.headers): Promise<string[]> => ((await ask(q, headers)).body['rows'] as { key: string }[]).map((r) => r.key).sort();
   return { t, me, hub, ask, keys };
@@ -56,9 +56,9 @@ describe('the item query', () => {
     expect(q.clauses).toEqual([{ field: 'kind', value: 'SW', not: false }]);
     expect(q.any).toEqual([[{ clauses: [{ field: 'label', value: 'area=api', not: false }], words: [] }, { clauses: [{ field: 'state', value: 'done', not: false }], words: [] }]]);
     expect(queryText(q)).toBe('kind: SW (label: area=api or state: done) sort: age');
-    const top = parseQuery('label: area=api label: size=M or parent: SW-1');
+    const top = parseQuery('label: area=api label: size=M or parent: AUTH-1');
     expect(top.clauses).toEqual([]);
-    expect(queryText(top)).toBe('(label: area=api label: size=M or parent: SW-1)');
+    expect(queryText(top)).toBe('(label: area=api label: size=M or parent: AUTH-1)');
     expect(parseQuery('(owner: me)').clauses).toEqual([{ field: 'owner', value: 'me', not: false }]);
     expect(parseQuery('"or" basket').words).toEqual(['or', 'basket']);
     expect(() => parseQuery('or state: open')).toThrow('or stands between two sets of clauses');
@@ -75,35 +75,35 @@ describe('the item query', () => {
 
   test('alternatives find what any one of them finds, within what the rest finds', async () => {
     const { keys } = await seeded();
-    expect(await keys('kind: SW (label: area=web or state: doing)')).toEqual(['SW-1', 'SW-2']);
-    expect(await keys('kind: SW label: area=api parent: none or label: area=web')).toEqual(['SW-1', 'SW-2', 'SW-3']);
-    expect(await keys('kind: SW -state: doing (label: area=web or link: waits-on)')).toEqual(['SW-2', 'SW-3']);
-    expect(await keys('kind: SW (label: area=web or label: size=M) (state: doing or parent: SW-1)')).toEqual(['SW-1', 'SW-2']);
-    expect(await keys('kind: SW (label: area=web or basket)')).toEqual(['SW-2', 'SW-3']);
+    expect(await keys('kind: SW (label: area=web or state: doing)')).toEqual(['AUTH-1', 'AUTH-2']);
+    expect(await keys('kind: SW label: area=api parent: none or label: area=web')).toEqual(['AUTH-1', 'AUTH-2', 'AUTH-3']);
+    expect(await keys('kind: SW -state: doing (label: area=web or link: waits-on)')).toEqual(['AUTH-2', 'AUTH-3']);
+    expect(await keys('kind: SW (label: area=web or label: size=M) (state: doing or parent: AUTH-1)')).toEqual(['AUTH-1', 'AUTH-2']);
+    expect(await keys('kind: SW (label: area=web or basket)')).toEqual(['AUTH-2', 'AUTH-3']);
   });
 
   test('compiles every clause to the one filter: state and class, label, parent, link, owner none, words, and not', async () => {
     const { t, me, keys } = await seeded();
-    expect(await keys('kind: SW')).toEqual(['SW-1', 'SW-2', 'SW-3']);
-    expect(await keys('kind: SW state: open')).toEqual(['SW-1', 'SW-2', 'SW-3']);
-    expect(await keys('kind: SW state: doing')).toEqual(['SW-1']);
-    expect(await keys('kind: SW state: not-started')).toEqual(['SW-2', 'SW-3']);
-    expect(await keys('kind: SW -state: doing')).toEqual(['SW-2', 'SW-3']);
-    expect(await keys('kind: SW state: doing,not-started')).toEqual(['SW-1', 'SW-2', 'SW-3']);
-    expect(await keys('label: area=api')).toEqual(['SW-1', 'SW-3']);
-    expect(await keys('label: size=*')).toEqual(['SW-1']);
-    expect(await keys('kind: SW label: size=')).toEqual(['SW-2', 'SW-3']);
-    expect(await keys('-label: size=M kind: SW')).toEqual(['SW-2', 'SW-3']);
-    expect(await keys('parent: SW-1')).toEqual(['SW-2']);
-    expect(await keys('kind: SW parent: none')).toEqual(['SW-1', 'SW-3']);
-    expect(await keys('link: waits-on=SW-1')).toEqual(['SW-3']);
-    expect(await keys('kind: SW proof: yes')).toEqual(['SW-1']);
-    expect(await keys('kind: SW owner: none')).toEqual(['SW-1', 'SW-2', 'SW-3']);
-    await t.json('/api/v1/items', { method: 'PUT', headers: { ...me.headers, 'idempotency-key': 'own' }, body: JSON.stringify({ item: 'SW-1', owner: 'me' }) });
-    expect(await keys('kind: SW owner: none')).toEqual(['SW-2', 'SW-3']);
-    expect(await keys('kind: SW owner: me')).toEqual(['SW-1']);
-    expect(await keys('basket')).toEqual(['SW-2', 'SW-3']);
-    expect(await keys('kind: SW created: -7d')).toEqual(['SW-1', 'SW-2', 'SW-3']);
+    expect(await keys('kind: SW')).toEqual(['AUTH-1', 'AUTH-2', 'AUTH-3']);
+    expect(await keys('kind: SW state: open')).toEqual(['AUTH-1', 'AUTH-2', 'AUTH-3']);
+    expect(await keys('kind: SW state: doing')).toEqual(['AUTH-1']);
+    expect(await keys('kind: SW state: not-started')).toEqual(['AUTH-2', 'AUTH-3']);
+    expect(await keys('kind: SW -state: doing')).toEqual(['AUTH-2', 'AUTH-3']);
+    expect(await keys('kind: SW state: doing,not-started')).toEqual(['AUTH-1', 'AUTH-2', 'AUTH-3']);
+    expect(await keys('label: area=api')).toEqual(['AUTH-1', 'AUTH-3']);
+    expect(await keys('label: size=*')).toEqual(['AUTH-1']);
+    expect(await keys('kind: SW label: size=')).toEqual(['AUTH-2', 'AUTH-3']);
+    expect(await keys('-label: size=M kind: SW')).toEqual(['AUTH-2', 'AUTH-3']);
+    expect(await keys('parent: AUTH-1')).toEqual(['AUTH-2']);
+    expect(await keys('kind: SW parent: none')).toEqual(['AUTH-1', 'AUTH-3']);
+    expect(await keys('link: waits-on=AUTH-1')).toEqual(['AUTH-3']);
+    expect(await keys('kind: SW proof: yes')).toEqual(['AUTH-1']);
+    expect(await keys('kind: SW owner: none')).toEqual(['AUTH-1', 'AUTH-2', 'AUTH-3']);
+    await t.json('/api/v1/items', { method: 'PUT', headers: { ...me.headers, 'idempotency-key': 'own' }, body: JSON.stringify({ item: 'AUTH-1', owner: 'me' }) });
+    expect(await keys('kind: SW owner: none')).toEqual(['AUTH-2', 'AUTH-3']);
+    expect(await keys('kind: SW owner: me')).toEqual(['AUTH-1']);
+    expect(await keys('basket')).toEqual(['AUTH-2', 'AUTH-3']);
+    expect(await keys('kind: SW created: -7d')).toEqual(['AUTH-1', 'AUTH-2', 'AUTH-3']);
     expect(await keys('kind: SW created: <2000-01-01')).toEqual([]);
   });
 
@@ -114,11 +114,11 @@ describe('the item query', () => {
     expect(first['pages']).toBe(2);
     expect(first['next']).toBe('kind: SW sort: key columns: parent,waits-on,parts limit: 2 page: 2');
     expect((first['rows'] as { key: string; columns: Record<string, string> }[]).map((r) => [r.key, r.columns])).toEqual([
-      ['SW-1', { parent: 'none', 'waits-on': 'none', parts: '0/1 done' }],
-      ['SW-2', { parent: 'SW-1', 'waits-on': 'none', parts: 'none' }],
+      ['AUTH-1', { parent: 'none', 'waits-on': 'none', parts: '0/1 done' }],
+      ['AUTH-2', { parent: 'AUTH-1', 'waits-on': 'none', parts: 'none' }],
     ]);
     const second = (await ask(first['next'] as string)).body;
-    expect((second['rows'] as { key: string }[]).map((r) => r.key)).toEqual(['SW-3']);
+    expect((second['rows'] as { key: string }[]).map((r) => r.key)).toEqual(['AUTH-3']);
     expect(second['next']).toBeUndefined();
   });
 
@@ -134,8 +134,8 @@ describe('the item query', () => {
     const saved = await t.json('/api/v1/queries/api-work', { method: 'PUT', headers: me.headers, body: JSON.stringify({ name: 'API work', query: 'kind: SW label: area=api' }) });
     expect(saved.status).toBe(201);
     expect(saved.body['url']).toBe('http://hub.test/queries/api-work');
-    expect(await keys('saved: api-work')).toEqual(['SW-1', 'SW-3']);
-    expect(await keys('saved: api-work state: doing')).toEqual(['SW-1']);
+    expect(await keys('saved: api-work')).toEqual(['AUTH-1', 'AUTH-3']);
+    expect(await keys('saved: api-work state: doing')).toEqual(['AUTH-1']);
     const other = await t.bearer('other');
     expect(await keys('saved: api-work', other.headers)).toEqual([]);
     expect((await t.json('/api/v1/queries/api-work', { headers: other.headers })).body['query']).toMatchObject({ name: 'API work', mine: false });
@@ -147,7 +147,7 @@ describe('the item query', () => {
   test('a roadmap view of a kind is narrowed by a query', async () => {
     const { t, me } = await seeded();
     const r = await t.json(`/api/v1/kinds/SW/roadmap?query=${encodeURIComponent('label: area=api')}`, { headers: me.headers });
-    expect((r.body['items'] as { key: string }[]).map((i) => i.key).sort()).toEqual(['SW-1', 'SW-3']);
+    expect((r.body['items'] as { key: string }[]).map((i) => i.key).sort()).toEqual(['AUTH-1', 'AUTH-3']);
   });
 });
 
@@ -158,21 +158,21 @@ describe('the command form', () => {
     const { t, me, keys } = await seeded();
     const r = (await command(t, me.headers, 'kind: SW label: area=api | label: size=L')).body;
     expect(r).toMatchObject({ total: 2, changed: 2, refused: 0 });
-    expect(await keys('label: size=L')).toEqual(['SW-1', 'SW-3']);
+    expect(await keys('label: size=L')).toEqual(['AUTH-1', 'AUTH-3']);
     const started = (await command(t, me.headers, 'kind: SW | move: doing')).body;
     expect(started).toMatchObject({ changed: 2, unchanged: 1, refused: 0 });
     // Starting took each one; let go, they go back to Open, where only a holder, or the owner with a note, finishes (VAN-3136).
     expect((await command(t, me.headers, 'kind: SW | release: me')).body).toMatchObject({ refused: 0 });
     const moved = (await command(t, me.headers, 'kind: SW | move: done')).body;
     expect(moved['refused']).toBe(3);
-    expect((moved['lines'] as string[])[0]).toStartWith('SW-1 refused: SW-1 did not move');
+    expect((moved['lines'] as string[])[0]).toStartWith('AUTH-1 refused: AUTH-1 did not move');
   });
 
   test('sent twice with one key, makes each change once', async () => {
     const { t, me, hub } = await seeded();
-    await command(t, me.headers, 'key: SW-2 | note: "seen twice"', 'k1');
-    await command(t, me.headers, 'key: SW-2 | note: "seen twice"', 'k1');
-    expect((await hub.call('vantage_read', { addresses: ['SW-2#notes'] })).match(/seen twice/g)?.length).toBe(1);
+    await command(t, me.headers, 'key: AUTH-2 | note: "seen twice"', 'k1');
+    await command(t, me.headers, 'key: AUTH-2 | note: "seen twice"', 'k1');
+    expect((await hub.call('vantage_read', { addresses: ['AUTH-2#notes'] })).match(/seen twice/g)?.length).toBe(1);
   });
 
   test('a command past its page names the command that changes the next', async () => {
@@ -180,7 +180,7 @@ describe('the command form', () => {
     for (let i = 0; i < 50; i++) await t.json('/api/v1/items', { method: 'PUT', headers: { ...me.headers, 'idempotency-key': `n${i}` }, body: JSON.stringify({ kind: 'SW', title: `More ${i}` }) });
     const r = (await command(t, me.headers, 'kind: SW | label: area=web')).body;
     expect(r['total']).toBe(53);
-    expect(r['next']).toBe('kind: SW after: SW-50 | label: area=web');
+    expect(r['next']).toBe('kind: SW after: AUTH-50 | label: area=web');
     const rest = (await command(t, me.headers, r['next'] as string)).body;
     expect(rest).toMatchObject({ total: 3 });
     expect(rest['next']).toBeUndefined();
@@ -192,7 +192,7 @@ describe('the command form', () => {
     const hub = await agent(t, me.headers);
     await hub.call('vantage_write', { writes: [{ address: '~/plan', text: 'title: Plan\nkind:\n  prefix: PL\n  name: Plan\n  base: roadmap-item\nviews: []\n' }] });
     await hub.call('vantage_write', { writes: [{ address: 'PL', text: '---\ntitle: An outcome\n---\n\nBody.\n' }] });
-    const card = await hub.call('vantage_read', { addresses: ['PL-1'] });
+    const card = await hub.call('vantage_read', { addresses: ['AUTH-1'] });
     const report = /report done → (\S+)/.exec(card)?.[1];
     expect(report).toBeDefined();
     const r = (await command(t, me.headers, `kind: PL | move: ${report} note: "done"`)).body;
@@ -207,7 +207,7 @@ describe('queries in the text space', () => {
     const r = await hub.attempt('vantage_outline', { query: '?kind: SW limit: 3' });
     expect(r.isError).toBe(true);
     expect(r.text).toBe('vantage_outline takes address, not query: vantage_outline {"address":"?kind: SW limit: 3"}');
-    const through = await hub.attempt('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'SW-1', note: 'x' }], where: 'SW' } });
+    const through = await hub.attempt('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-1', note: 'x' }], where: 'SW' } });
     expect(through.isError).toBe(true);
     expect(through.text).toContain('where is not one of them');
     expect(await hub.call('vantage_outline', { address: '?kind: SW limit: 3' })).toContain('3 items');
@@ -217,19 +217,19 @@ describe('queries in the text space', () => {
     const { hub } = await seeded();
     const first = await hub.call('vantage_outline', { address: '?kind: SW sort: key limit: 2 columns: parent' });
     expect(first).toContain('3 items, page 1 of 2');
-    expect(first).toContain('SW-2  open  Draw the basket');
-    expect(first).toContain('parent: SW-1');
+    expect(first).toContain('AUTH-2  open  Draw the basket');
+    expect(first).toContain('parent: AUTH-1');
     expect(first).toContain('more: vantage_outline "?kind: SW sort: key columns: parent limit: 2 page: 2"');
-    expect(await hub.call('vantage_outline', { address: '?kind: SW sort: key columns: parent limit: 2 page: 2' })).toContain('SW-3  open  Price the basket');
+    expect(await hub.call('vantage_outline', { address: '?kind: SW sort: key columns: parent limit: 2 page: 2' })).toContain('AUTH-3  open  Price the basket');
   });
 
   test('a saved query is written, read, patched, outlined as its items, and listed', async () => {
     const { hub } = await seeded();
     expect(await hub.call('vantage_write', { writes: [{ address: 'queries/web-work', text: '---\nname: Web work\n---\n\nkind: SW label: area=web\n' }] })).toContain('saved queries/web-work');
     expect(await hub.call('vantage_read', { addresses: ['queries/web-work'] })).toContain('kind: SW label: area=web');
-    expect(await hub.call('vantage_outline', { address: 'queries/web-work' })).toContain('SW-2  open  Draw the basket');
+    expect(await hub.call('vantage_outline', { address: 'queries/web-work' })).toContain('AUTH-2  open  Draw the basket');
     expect(await hub.call('vantage_patch', { edits: [{ address: 'queries/web-work', old: 'area=web', new: 'area=api' }] })).toContain('saved queries/web-work');
-    expect(await hub.call('vantage_outline', { address: 'queries/web-work' })).toContain('SW-3  open  Price the basket');
+    expect(await hub.call('vantage_outline', { address: 'queries/web-work' })).toContain('AUTH-3  open  Price the basket');
     expect(await hub.call('vantage_outline', { address: 'queries' })).toContain('queries/web-work  Web work  yours');
   });
 
@@ -243,15 +243,15 @@ describe('queries in the text space', () => {
     const { t, me, hub } = await seeded();
     for (let i = 0; i < 60; i++) await t.json('/api/v1/items', { method: 'PUT', headers: { ...me.headers, 'idempotency-key': `f${i}` }, body: JSON.stringify({ kind: 'SW', title: `Filler ${i}` }) });
     const words = await hub.call('vantage_find', { query: 'basket', in: 'SW' });
-    expect(words).toContain('SW-2:');
-    expect(words).toContain('SW-3:');
+    expect(words).toContain('AUTH-2:');
+    expect(words).toContain('AUTH-3:');
     expect(words).not.toContain('more items not looked through');
     const first = await hub.call('vantage_find', { query: 'bas+ket', regex: true, in: 'SW' });
     expect(first).toContain("items 1-60 of 63 in SW's order");
     expect(first).toContain('3 more items not looked through. more: vantage_find in: SW#page-2');
     const second = await hub.call('vantage_find', { query: 'bas+ket', regex: true, in: 'SW#page-2' });
     expect(second).toContain("items 61-63 of 63 in SW's order");
-    expect(second).toContain('SW-2:');
+    expect(second).toContain('AUTH-2:');
   });
 });
 
@@ -277,6 +277,6 @@ describe('queries on the pages', () => {
     const saved = (await pageModel(t, '/queries/web-work?look=list', me.headers, 'query')).view;
     expect(saved.rows.map((r) => r.title)).toContain('Draw the basket');
     expect(saved.rows.map((r) => r.title)).not.toContain('Price the basket');
-    expect(saved.board).toContain('tab=work&kind=SW');
+    expect(saved.board).toContain('tab=work&kind=shop-work');
   });
 });

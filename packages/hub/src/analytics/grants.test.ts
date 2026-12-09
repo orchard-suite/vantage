@@ -41,9 +41,9 @@ async function seeded() {
   const ag = await createAgent(t.ctx.db, { orgId: org, userId: ada.principal.userId, name: 'ada-agent', client: 'claude-code', host: 'laptop-1' });
   const agent: Principal = { ...ada.principal, agent: { id: ag.id, label: 'ada-agent on laptop-1' }, surface: 'mcp', run: 'run-ada' };
   await put(t.ctx, ada.principal, { kind: 'SW', title: 'Retire the reports', owner: 'me' }, 'p3');
-  await claim(t.ctx, agent, 'SW-2', undefined, 'c');
-  await move(t.ctx, agent, 'SW-2', { to: 'doing' }, 'd');
-  await finish(t.ctx, agent, 'SW-2', { move: 'done', run: { summary: 'Done.', proof: ['commit abc1234'] } }, 'f');
+  await claim(t.ctx, agent, 'ADA-2', undefined, 'c');
+  await move(t.ctx, agent, 'ADA-2', { to: 'doing' }, 'd');
+  await finish(t.ctx, agent, 'ADA-2', { move: 'done', run: { summary: 'Done.', proof: ['commit abc1234'] } }, 'f');
   const grants = (p: Principal, text: string) => write(t.ctx, p, [{ address: 'analytics-grants', text }], undefined, { surface: 'mcp' });
   const read = async (p: Principal, zoom: string) => analyticsOf(t.ctx, p, await zoomOf(t.ctx, p, zoom), lensOf(undefined));
   return { t, ada, bob, carol, a, b, grants, read };

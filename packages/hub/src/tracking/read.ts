@@ -13,7 +13,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { badRequest } from '../http.ts';
-import { kindByPrefix, kindsIn, rootOf, stateOf, type KindRow } from './kinds.ts';
+import { kindIsNamed, kindNamed, kindNames, kindsIn, rootOf, stateOf, type KindRow } from './kinds.ts';
 import { membersOf, moveText, openMoves } from './gate.ts';
 import { findItem, reachOf, visibleWhere, type Found, type Reach } from './access.ts';
 import { linkText } from './links.ts';
@@ -198,7 +198,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
   const showcased = item.class === 'done' || item.showcase ? await showcaseLine(ctx.db, ctx.config.PUBLIC_URL, item) : undefined;
   return {
     key: item.key,
-    kind: kind.prefix,
+    kind: kind.address,
     kindName: kind.name,
     title: item.title,
     state: item.state,
@@ -272,6 +272,9 @@ export async function get(ctx: AppContext, p: Principal, refs: readonly string[]
 
 export interface Row {
   readonly key: string;
+  /** Its kind (VAN-3144): the kind's address, and its name as a person reads it. */
+  readonly kind: string;
+  readonly kindName: string;
   readonly title: string;
   readonly state: string;
   readonly class: ItemState['class'];
@@ -317,7 +320,7 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
   const from = `from ${table} i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')}`;
   const total = Number((await ctx.dbRead.query<{ n: number }>(`select count(*)::int as n ${from}`, params))[0]?.n ?? 0);
   if (q.countBy) {
-    const col = { state: 'i.state', class: 'i.class', kind: 'k.prefix', holder: "coalesce(i.holders ->> 0, 'nobody')" }[q.countBy];
+    const col = { state: 'i.state', class: 'i.class', kind: 'k.address', holder: "coalesce(i.holders ->> 0, 'nobody')" }[q.countBy];
     // A count answers its largest groups, never more than a page of them; the rest are counted as one.
     const grouped = await ctx.dbRead.query<{ v: string; n: number }>(`select ${col} as v, count(*)::int as n ${from} group by 1 order by 2 desc, 1 limit ${FIND_LIMIT + 1}`, params);
     const rows = grouped.slice(0, FIND_LIMIT);
@@ -328,8 +331,8 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
   }
   const limit = Math.min(Math.max(1, q.limit ?? 20), FIND_LIMIT);
   const order = await orderOf(ctx, p, q, params);
-  const rows = await ctx.dbRead.query<{ key: string; title: string; state: string; class: ItemState['class']; holders: string[]; owner_kind: 'user' | 'team' | null; owner_id: string | null; claim_user: string | null; claim_agent: string | null; claim_until: Date | null; claim_beats: boolean | null; resume_agent: string | null; resume_until: Date | null; labels: Record<string, LabelValue>; updated_at: Date; proof_at: Date | null; attested: string | null; grade: Grade | null; span: Span | null; root: string | null; workspace: string }>(
-    `select i.key, i.title, i.state, i.class, i.holders, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, i.owner_kind, i.owner_id, i.labels, i.updated_at, to_char(i.attested, 'YYYY-MM-DD') as attested, i.grade, coalesce(k.definition ->> 'root', k.definition ->> 'base') as root,
+  const rows = await ctx.dbRead.query<{ key: string; kind: string; kind_name: string; title: string; state: string; class: ItemState['class']; holders: string[]; owner_kind: 'user' | 'team' | null; owner_id: string | null; claim_user: string | null; claim_agent: string | null; claim_until: Date | null; claim_beats: boolean | null; resume_agent: string | null; resume_until: Date | null; labels: Record<string, LabelValue>; updated_at: Date; proof_at: Date | null; attested: string | null; grade: Grade | null; span: Span | null; root: string | null; workspace: string }>(
+    `select i.key, k.address as kind, k.name as kind_name, i.title, i.state, i.class, i.holders, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, i.owner_kind, i.owner_id, i.labels, i.updated_at, to_char(i.attested, 'YYYY-MM-DD') as attested, i.grade, coalesce(k.definition ->> 'root', k.definition ->> 'base') as root,
             case when i.claim_until > now() and not coalesce(gone.gone, false) then i.claim_user end as claim_user, case when i.claim_until > now() and not coalesce(gone.gone, false) then i.claim_agent end as claim_agent, i.claim_until, gone.beats as claim_beats,
             case when i.resume_until > now() and i.claim_user is null then i.resume_agent end as resume_agent, i.resume_until,
             ${proofAtSql('i.id', true)} as proof_at,
@@ -346,7 +349,7 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
       const owner = x.owner_kind && x.owner_id ? owners.get(`${x.owner_kind}:${x.owner_id}`) : undefined;
       const run = x.claim_user && x.claim_until ? `${actingText(who.get(x.claim_user) ?? 'a person', x.claim_agent ? agents.get(x.claim_agent) : undefined)} ${x.claim_beats ? 'working now' : `until ${clockOf(x.claim_until)}`}` : undefined;
       const resume = x.resume_agent && x.resume_until ? `held for ${agents.get(x.resume_agent) ?? 'its agent'} to resume until ${clockOf(x.resume_until)}` : undefined;
-      return { key: x.key, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), ...(run && x.claim_beats ? { beats: true as const } : {}), ...(resume ? { resume } : {}), ...(x.claim_agent && run ? { agent: agents.get(x.claim_agent) ?? 'an agent', agentFor: who.get(x.claim_user!) ?? 'a person' } : x.resume_agent && resume ? { agent: agents.get(x.resume_agent) ?? 'an agent' } : {}), labels: x.labels, updated: dayOf(x.updated_at), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(x.attested ? { attested: x.attested } : {}), ...(x.grade ? { grade: x.grade } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)), ...(x.root === 'risk' && exposureOf(x.labels) !== undefined ? { exposure: exposureOf(x.labels)! } : {}) };
+      return { key: x.key, kind: x.kind, kindName: x.kind_name, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), ...(run && x.claim_beats ? { beats: true as const } : {}), ...(resume ? { resume } : {}), ...(x.claim_agent && run ? { agent: agents.get(x.claim_agent) ?? 'an agent', agentFor: who.get(x.claim_user!) ?? 'a person' } : x.resume_agent && resume ? { agent: agents.get(x.resume_agent) ?? 'an agent' } : {}), labels: x.labels, updated: dayOf(x.updated_at), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(x.attested ? { attested: x.attested } : {}), ...(x.grade ? { grade: x.grade } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)), ...(x.root === 'risk' && exposureOf(x.labels) !== undefined ? { exposure: exposureOf(x.labels)! } : {}) };
     }),
     total,
   };
@@ -370,7 +373,7 @@ async function orderOf(ctx: AppContext, p: Principal, q: FindQuery, params: unkn
     case 'age':
       return `${turn('i.state_since', 'asc')}, i.key`;
     case 'key':
-      return `${turn('k.prefix', 'asc')}, ${turn('i.number', 'asc')}`;
+      return `${turn("split_part(i.key, '-', 1)", 'asc')}, ${turn('i.number', 'asc')}`;
     case 'forecast': {
       const fc = await forecastOf(ctx.db, p.orgId);
       params.push(Object.entries(fc.items).sort((a, b) => a[1].p85.localeCompare(b[1].p85) || a[1].p50.localeCompare(b[1].p50)).map(([id]) => id));
@@ -385,7 +388,7 @@ async function orderOf(ctx: AppContext, p: Principal, q: FindQuery, params: unkn
     }
     case 'rank': {
       if (q.kinds?.length !== 1) return 'i.updated_at desc, i.key';
-      const kind = await kindByPrefix(ctx.db, p.orgId, q.kinds[0]!);
+      const kind = await kindNamed(ctx.db, p.orgId, q.kinds[0]!);
       const choices = kind ? horizonOf(kind.definition) : undefined;
       if (!choices) return orderSql(undefined);
       params.push([...choices]);
@@ -422,8 +425,8 @@ export async function changes(ctx: AppContext, p: Principal, opts: { after?: num
   const params: unknown[] = [p.orgId, Math.max(0, opts.after ?? 0)];
   let kinds = '';
   if (opts.kinds?.length) {
-    params.push(opts.kinds.map((k) => k.toUpperCase()));
-    kinds = ` and k.prefix = any($${params.length}::text[])`;
+    params.push(kindNames(opts.kinds));
+    kinds = ` and ${kindIsNamed('k', params.length)}`;
   }
   params.push(await timeSeenBy(ctx.db, readerOf(p)));
   const seen = TIME_SEEN('e', params.length);
@@ -434,14 +437,14 @@ export async function changes(ctx: AppContext, p: Principal, opts: { after?: num
   params.push(await feedBound(ctx.db));
   const upTo = `e.position <= $${params.length}`;
   // The feed reads the primary: a reader that saw a position must never miss an event a replica has not caught up to.
-  const rows = await ctx.db.query<{ position: string; key: string; prefix: string; type: EventData['type']; at: Date; actor_id: string | null; agent_id: string | null; under_delegation: string | null; proposal: string | null; actor_kind: string; token_id: string | null; surface: string; data: EventData }>(
-    `select e.position, i.key, k.prefix, e.type, e.at, e.actor_id, e.agent_id, e.under_delegation, (select key from items p where p.id = e.proposal) as proposal, e.actor_kind, e.token_id, e.surface, e.data from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id where e.org_id = $1 and e.position > $2 and ${upTo}${kinds} and ${seen} and ${vis.sql} order by e.position limit ${limit}`,
+  const rows = await ctx.db.query<{ position: string; key: string; address: string; type: EventData['type']; at: Date; actor_id: string | null; agent_id: string | null; under_delegation: string | null; proposal: string | null; actor_kind: string; token_id: string | null; surface: string; data: EventData }>(
+    `select e.position, i.key, k.address, e.type, e.at, e.actor_id, e.agent_id, e.under_delegation, (select key from items p where p.id = e.proposal) as proposal, e.actor_kind, e.token_id, e.surface, e.data from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id where e.org_id = $1 and e.position > $2 and ${upTo}${kinds} and ${seen} and ${vis.sql} order by e.position limit ${limit}`,
     params,
   );
   const who = await people(ctx, rows.map((x) => x.actor_id));
   const agents = await agentLabels(ctx.db, rows.map((x) => x.agent_id));
   const under = await underLabels(ctx.db, rows.map((x) => x.under_delegation));
-  const out = rows.map((x) => ({ position: Number(x.position), item: x.key, kind: x.prefix, type: x.type, at: new Date(x.at).toISOString(), actor: x.actor_id ? (who.get(x.actor_id) ?? 'a person') : null, ...(x.agent_id ? { agent: agents.get(x.agent_id) ?? 'an agent' } : {}), ...(x.under_delegation ? { under: under.get(x.under_delegation) ?? 'a delegation' } : {}), ...(x.proposal ? { proposal: x.proposal } : {}), actorKind: x.actor_kind, ...(x.token_id ? { token: x.token_id } : {}), surface: x.surface, data: x.data }));
+  const out = rows.map((x) => ({ position: Number(x.position), item: x.key, kind: x.address, type: x.type, at: new Date(x.at).toISOString(), actor: x.actor_id ? (who.get(x.actor_id) ?? 'a person') : null, ...(x.agent_id ? { agent: agents.get(x.agent_id) ?? 'an agent' } : {}), ...(x.under_delegation ? { under: under.get(x.under_delegation) ?? 'a delegation' } : {}), ...(x.proposal ? { proposal: x.proposal } : {}), actorKind: x.actor_kind, ...(x.token_id ? { token: x.token_id } : {}), surface: x.surface, data: x.data }));
   return { changes: out, next: out.length ? out[out.length - 1]!.position : Math.max(0, opts.after ?? 0) };
 }
 
@@ -511,10 +514,10 @@ export async function filesOf(ctx: AppContext, f: Found): Promise<{ id: string; 
 
 /** A kind's states and labels, with a live count of items in each state the caller may see. */
 export async function describeKind(ctx: AppContext, p: Principal, prefix: string): Promise<{ kind: KindRow; counts: Record<string, number> }> {
-  const kind = await kindByPrefix(ctx.db, p.orgId, prefix);
+  const kind = await kindNamed(ctx.db, p.orgId, prefix);
   const reach = await reachOf(ctx, p);
   if (!kind) throw badRequest(`no kind ${prefix}`);
-  const counts = (await find(ctx, p, { kinds: [kind.prefix], countBy: 'state' }, reach)).counts ?? {};
+  const counts = (await find(ctx, p, { kinds: [kind.address], countBy: 'state' }, reach)).counts ?? {};
   if (!reach.roles.has(kind.workspace_id) && !Object.keys(counts).length) throw badRequest(`no kind ${prefix}`);
   return { kind, counts };
 }
@@ -541,7 +544,7 @@ export interface PlanEntry {
 export async function planOf(ctx: AppContext, p: Principal, documentId: string): Promise<PlanEntry[]> {
   const reach = await reachOf(ctx, p);
   const vis = visibleWhere(reach, 3);
-  const rows = await ctx.dbRead.query<{ key: string; title: string; state: string; class: ItemState['class']; labels: Record<string, LabelValue>; kind_id: string; slug: string; rel: 'adds' | 'changes' | 'retires'; target: string }>(
+  const rows = await ctx.dbRead.query<{ key: string; kind: string; kind_name: string; title: string; state: string; class: ItemState['class']; labels: Record<string, LabelValue>; kind_id: string; slug: string; rel: 'adds' | 'changes' | 'retires'; target: string }>(
     `select i.key, i.title, i.state, i.class, i.labels, i.kind_id, w.slug, l.rel, l.target
        from item_links l join items i on i.id = l.item_id join workspaces w on w.id = i.workspace_id
       where i.org_id = $1 and l.rel in ('adds', 'changes', 'retires') and l.target like $2 and ${vis.sql}

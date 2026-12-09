@@ -97,8 +97,8 @@ function PlaceRows({ slug, p }: { readonly slug: string; readonly p: Place }) {
           <select className="field" id="sp-work" name="workKind" defaultValue={p.workKind ?? ''}>
             <option value="">None</option>
             {p.kinds.map((k) => (
-              <option key={k.prefix} value={k.prefix}>
-                {k.prefix} {k.name}
+              <option key={k.address} value={k.address}>
+                {k.address} {k.name}
               </option>
             ))}
           </select>
@@ -115,7 +115,7 @@ function PlaceRows({ slug, p }: { readonly slug: string; readonly p: Place }) {
 function KeepingRows({ slug, k }: { readonly slug: string; readonly k: Space['general']['keeping'] }) {
   const { call } = useCall();
   const kept = k.keep ? `The last ${k.keep} versions of each diagram.` : 'As many as the hub keeps.';
-  const pinned = k.boards.find((b) => b.prefix === k.board)?.name;
+  const pinned = k.boards.find((b) => b.address === k.board)?.name;
   const opens = `${pinned ? `${pinned}.` : 'The list of boards.'} What Boards opens in the side panel.`;
   if (!k.edit)
     return (
@@ -136,7 +136,7 @@ function KeepingRows({ slug, k }: { readonly slug: string; readonly k: Space['ge
           <select className="field" id="sp-board" name="board" defaultValue={k.board ?? ''}>
             <option value="">The list of boards</option>
             {k.boards.map((b) => (
-              <option key={b.prefix} value={b.prefix}>
+              <option key={b.address} value={b.address}>
                 {b.name}
               </option>
             ))}
@@ -192,6 +192,18 @@ function General({ m }: { readonly m: Space }) {
           <b>{g.name}</b>
         </Row>
       )}
+      {g.code?.edit ? (
+        <FormRow label="Key code" small={`Every item here is ${g.code.code} and a number. A new code renames them all at once, and each old key still opens its item.`} method="PUT" url={`${api}/code`} button="Rename" confirm={`Rename every ${g.code.code} key in ${g.name}?`} body={(f) => ({ code: f.get('code') })}>
+          <label className="sr-only" htmlFor="sp-code">
+            Key code
+          </label>
+          <input className="field" id="sp-code" name="code" maxLength={12} pattern="[A-Za-z][A-Za-z0-9]{1,11}" defaultValue={g.code.code} autoComplete="off" required />
+        </FormRow>
+      ) : g.code ? (
+        <Row label="Key code" small={g.code.fixed ?? 'Its owner and org admins rename it.'}>
+          <b>{g.code.code}</b>
+        </Row>
+      ) : null}
       {g.owner.handOver ? (
         <FormRow label="Owner" small={`${g.owner.who}. Hand it to someone who has signed in here; you keep it as an editor.`} method="PUT" url={`${api}/owner`} button="Hand over" confirm={`Hand ${g.name} to someone else? Only they and org admins can set its rules after this.`} body={(f) => ({ owner: f.get('owner') })}>
           <label className="sr-only" htmlFor="sp-owner">

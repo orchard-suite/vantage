@@ -27,14 +27,14 @@ async function seeded(): Promise<{ t: TestApp; me: Principal }> {
   for (const [i, title] of ['Cache the prices', 'Read through the cache', 'Warm the cache'].entries()) await put(t.ctx, me, { kind: 'SW', title, owner: 'me' }, `p${i}`);
   const agent = await createAgent(t.ctx.db, { orgId: me.orgId, userId: me.userId, name: 'shop', client: 'claude-code', host: 'laptop-1' });
   const run = (id: string): Principal => ({ ...me, agent: { id: agent.id, label: 'shop on laptop-1' }, surface: 'mcp', run: id });
-  await claim(t.ctx, run('run-a'), 'SW-1', undefined, 'c1');
-  await finish(t.ctx, run('run-a'), 'SW-1', { run: { summary: 'Prices come from the cache.', proof: ['commit 4242abc'], cost: { amount: 1.5, currency: 'USD', tokens: 900 } } }, 'f1');
-  await claim(t.ctx, run('run-b'), 'SW-2', undefined, 'c2');
-  await finish(t.ctx, run('run-b'), 'SW-2', { run: { summary: 'Reads go through the cache.', proof: ['commit 5151bcd'] } }, 'f2');
-  await hold(t.ctx, me, 'SW-3', undefined, 'h3');
-  await logTime(t.ctx, me, [{ day: '2026-11-16', hours: 2, item: 'SW-3' }]);
-  await move(t.ctx, me, 'SW-3', { to: 'doing' }, 'g3');
-  await move(t.ctx, me, 'SW-3', { to: 'done' }, 'd3');
+  await claim(t.ctx, run('run-a'), 'AUTH-1', undefined, 'c1');
+  await finish(t.ctx, run('run-a'), 'AUTH-1', { run: { summary: 'Prices come from the cache.', proof: ['commit 4242abc'], cost: { amount: 1.5, currency: 'USD', tokens: 900 } } }, 'f1');
+  await claim(t.ctx, run('run-b'), 'AUTH-2', undefined, 'c2');
+  await finish(t.ctx, run('run-b'), 'AUTH-2', { run: { summary: 'Reads go through the cache.', proof: ['commit 5151bcd'] } }, 'f2');
+  await hold(t.ctx, me, 'AUTH-3', undefined, 'h3');
+  await logTime(t.ctx, me, [{ day: '2026-11-16', hours: 2, item: 'AUTH-3' }]);
+  await move(t.ctx, me, 'AUTH-3', { to: 'doing' }, 'g3');
+  await move(t.ctx, me, 'AUTH-3', { to: 'done' }, 'd3');
   return { t, me };
 }
 

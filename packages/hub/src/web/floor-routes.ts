@@ -100,13 +100,13 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
       for (const s of tree) depth.set(s.id, s.parent && depth.has(s.parent) ? depth.get(s.parent)! + 1 : 0);
       const scopes: Reach[] = await Promise.all(tree.map(async (s) => ({ value: s.id, name: s.name, note: `${s.kind}${s.steward ? `, lead ${s.steward}` : ''}`, depth: depth.get(s.id) ?? 0, ruleLocked: rule(await scopeChain(ctx, p.orgId, s.id)) !== null })));
       const authored = (await accessibleWorkspaces(ctx.db, p)).filter((x) => x.role === 'author');
-      const kindRows = authored.length ? await ctx.dbRead.query<{ prefix: string; name: string; workspace_id: string }>('select prefix, name, workspace_id from item_kinds where org_id = $1 and workspace_id = any($2::text[]) order by prefix limit 40', [p.orgId, authored.map((x) => x.id)]) : [];
-      const kinds: Reach[] = await Promise.all(kindRows.map(async (k) => ({ value: k.prefix, name: `${k.prefix} ${k.name}`, note: authored.find((x) => x.id === k.workspace_id)?.name ?? '', depth: 0, ruleLocked: rule(await chainOf(ctx.dbRead, p.orgId, k.workspace_id)) !== null })));
+      const kindRows = authored.length ? await ctx.dbRead.query<{ address: string; name: string; workspace_id: string }>('select address, name, workspace_id from item_kinds where org_id = $1 and workspace_id = any($2::text[]) order by address limit 40', [p.orgId, authored.map((x) => x.id)]) : [];
+      const kinds: Reach[] = await Promise.all(kindRows.map(async (k) => ({ value: k.address, name: `${k.name} (${k.address})`, note: authored.find((x) => x.id === k.workspace_id)?.name ?? '', depth: 0, ruleLocked: rule(await chainOf(ctx.dbRead, p.orgId, k.workspace_id)) !== null })));
       input = { agent: w.card, scopes, kinds, today: dayOf() };
     } else {
       const d = w.delegations.find((x) => String(x.number) === n);
       if (!d) throw new HttpError(404, `no delegation ${n} for this agent`);
-      const ws = d.over.kind === 'kind' ? await maybe<{ workspace_id: string }>(ctx.dbRead, 'select workspace_id from item_kinds where org_id = $1 and prefix = $2', [p.orgId, d.over.prefix]) : undefined;
+      const ws = d.over.kind === 'kind' ? await maybe<{ workspace_id: string }>(ctx.dbRead, 'select workspace_id from item_kinds where org_id = $1 and address = $2', [p.orgId, d.over.address]) : undefined;
       const chain = d.over.kind === 'scope' ? await scopeChain(ctx, p.orgId, d.over.id) : ws ? await chainOf(ctx.dbRead, p.orgId, ws.workspace_id) : ['estate' as Layer];
       input = { agent: w.card, existing: d, scopes: [], kinds: [], ruleLock: rule(chain), today: dayOf() };
     }

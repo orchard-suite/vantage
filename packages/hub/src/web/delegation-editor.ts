@@ -79,7 +79,7 @@ export function delegationView(v: EditorInput): DelegationView {
     title: d ? 'Delegation' : 'A new delegation',
     sub: d ? `Granted ${whenText(d.grantedAt).split(', ')[0]!} by ${d.grantedBy}` : `For ${name}, acting for ${v.agent.person.name}`,
     number: d?.number ?? null,
-    fixed: d ? { where: d.over.kind === 'scope' ? d.over.name : `the kind ${d.over.prefix}`, over: d.over } : null,
+    fixed: d ? { where: d.over.kind === 'scope' ? d.over.name : `the kind ${d.over.address}`, over: d.over } : null,
     scopes: v.scopes,
     kinds: v.kinds,
     acts: POLICY_ACTS.map((act) => ({ act, words: actWords(act) })),

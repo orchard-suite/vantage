@@ -25,7 +25,7 @@ async function seeded() {
   };
   const ship = async (p: Principal, owner: Principal, prefix: string, n: number): Promise<void> => {
     await put(t.ctx, owner, { kind: prefix, title: `Item ${n}` }, `p-${prefix}${n}`);
-    const key = `${prefix}-${n}`;
+    const key = `${owner.subject.toUpperCase()}-${n}`;
     await claim(t.ctx, p, key, undefined, `c-${key}`);
     await move(t.ctx, p, key, { to: 'doing' }, `d-${key}`);
     await finish(t.ctx, p, key, { move: 'done', run: { summary: 'Done.', proof: ['commit abc1234'] } }, `f-${key}`);
@@ -75,7 +75,7 @@ describe('analytics tables', () => {
     const readers = await token(carol, 'estate');
     expect(await shipped(readers)).toBe(3);
     // It writes nothing, and it stops reaching the estate once its maker no longer reads it.
-    expect((await t.json('/api/v1/items/SW-1/notes', { method: 'POST', headers: readers, body: JSON.stringify({ text: 'x' }) })).status).toBeGreaterThanOrEqual(400);
+    expect((await t.json('/api/v1/items/ADA-1/notes', { method: 'POST', headers: readers, body: JSON.stringify({ text: 'x' }) })).status).toBeGreaterThanOrEqual(400);
     await t.ctx.db.query('update users set is_reader = false where id = $1', [carol.principal.userId]);
     expect(await shipped(readers)).toBe(0);
     // A member cannot ask for the estate.

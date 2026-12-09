@@ -51,7 +51,7 @@ export async function boardViewsFor(ctx: AppContext, ws: AccessibleWorkspace, pl
   // The day a view was last opened, kept once a day, so an author sees which views people use.
   if (active && active.opened !== today) await keepBoardViews(ctx.db, ws.id, place, kept.map((v) => (v.id === active.id ? { ...v, opened: today } : v)));
   const author = ws.granted === 'author';
-  return { views, ...(active ? { active } : {}), mine: q['mine'] === '1', ...(author ? { api: `/api/v1/workspaces/${encodeURIComponent(ws.slug)}/boards/${encodeURIComponent(kind?.prefix ?? 'all')}` } : {}), ...(remember ? { remember } : {}) };
+  return { views, ...(active ? { active } : {}), mine: q['mine'] === '1', ...(author ? { api: `/api/v1/workspaces/${encodeURIComponent(ws.slug)}/boards/${encodeURIComponent(kind?.address ?? 'all')}` } : {}), ...(remember ? { remember } : {}) };
 }
 
 /** The display with the open view's choices over it, each one the list can draw; the reader's density stays theirs. */

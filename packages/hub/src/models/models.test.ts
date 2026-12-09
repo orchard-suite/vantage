@@ -23,8 +23,8 @@ async function shop(t: TestApp) {
 }
 
 const counted = async (t: TestApp): Promise<{ kept: number; real: number }> => {
-  const kept = await t.ctx.db.query<{ n: number }>("select coalesce(sum(n), 0)::int as n from kind_counts c join item_kinds k on k.id = c.kind_id where k.prefix = 'SW'");
-  const real = await t.ctx.db.query<{ n: number }>("select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where k.prefix = 'SW'");
+  const kept = await t.ctx.db.query<{ n: number }>("select coalesce(sum(n), 0)::int as n from kind_counts c join item_kinds k on k.id = c.kind_id where k.id = (select kind_id from key_codes where code = 'SW')");
+  const real = await t.ctx.db.query<{ n: number }>("select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where k.id = (select kind_id from key_codes where code = 'SW')");
   return { kept: kept[0]!.n, real: real[0]!.n };
 };
 

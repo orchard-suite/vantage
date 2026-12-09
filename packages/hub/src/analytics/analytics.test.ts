@@ -53,40 +53,40 @@ describe('analytics', () => {
     const { t, ada, bob, adaAgent } = await seeded();
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g1', org_id, id, 'user', $1, 'author' from workspaces where slug like 'ada%'", [bob.principal.userId]);
     for (const [i, title] of ['Cache the prices', 'Read the cache', 'Retire the reports'].entries()) await put(t.ctx, ada.principal, { kind: 'SW', title, labels: { size: 'small' } }, `p${i}`);
-    await ship(t, adaAgent, 'SW-1', '1');
-    await move(t.ctx, ada.principal, 'SW-1', { to: 'doing', note: 'The cache misses.' }, 'r1');
-    await claim(t.ctx, adaAgent, 'SW-2', undefined, 'c2');
-    await move(t.ctx, adaAgent, 'SW-2', { to: 'doing' }, 'd2');
-    await ask(t.ctx, adaAgent, 'SW-2', 'Which region?', 'q2');
-    await answerQuestion(t.ctx, ada.principal, 'SW-2', { text: 'East.' }, 'a2');
-    await claim(t.ctx, adaAgent, 'SW-3', undefined, 'c3');
-    await move(t.ctx, adaAgent, 'SW-3', { to: 'doing' }, 'd3');
-    await move(t.ctx, adaAgent, 'SW-3', { to: 'review', note: 'Ready for a look.' }, 'f3');
-    await move(t.ctx, bob.principal, 'SW-3', { to: 'done' }, 'ok3');
+    await ship(t, adaAgent, 'ADA-1', '1');
+    await move(t.ctx, ada.principal, 'ADA-1', { to: 'doing', note: 'The cache misses.' }, 'r1');
+    await claim(t.ctx, adaAgent, 'ADA-2', undefined, 'c2');
+    await move(t.ctx, adaAgent, 'ADA-2', { to: 'doing' }, 'd2');
+    await ask(t.ctx, adaAgent, 'ADA-2', 'Which region?', 'q2');
+    await answerQuestion(t.ctx, ada.principal, 'ADA-2', { text: 'East.' }, 'a2');
+    await claim(t.ctx, adaAgent, 'ADA-3', undefined, 'c3');
+    await move(t.ctx, adaAgent, 'ADA-3', { to: 'doing' }, 'd3');
+    await move(t.ctx, adaAgent, 'ADA-3', { to: 'review', note: 'Ready for a look.' }, 'f3');
+    await move(t.ctx, bob.principal, 'ADA-3', { to: 'done' }, 'ok3');
     await refreshFacts(t.ctx.db, ada.principal.orgId);
     const facts = async (): Promise<string[]> => (await t.ctx.db.query<{ fact: string; ref: string; ms: boolean }>("select fact, coalesce(i.key, f.ref) as ref, f.value is not null as ms from work_facts f left join items i on i.id = f.item_id order by fact, ref")).map((r) => `${r.fact} ${r.ref}${r.ms ? ' timed' : ''}`);
     const first = await facts();
-    expect(first).toEqual(['approval SW-3 timed', 'ask SW-2 timed', 'came-back SW-1', 'run run-ada-1', 'shipped SW-1 timed', 'shipped SW-3 timed', 'spend SW-1 timed', 'worked SW-1', 'worked SW-2', 'worked SW-3']);
+    expect(first).toEqual(['approval ADA-3 timed', 'ask ADA-2 timed', 'came-back ADA-1', 'run run-ada-1', 'shipped ADA-1 timed', 'shipped ADA-3 timed', 'spend ADA-1 timed', 'worked ADA-1', 'worked ADA-2', 'worked ADA-3']);
     // The nightly net recounts the same days and finds the same facts.
     await refreshFacts(t.ctx.db, ada.principal.orgId, { net: true });
     expect(await facts()).toEqual(first);
     const a = await analyticsOf(t.ctx, ada.principal, await zoomOf(t.ctx, ada.principal, '~'), lensOf(undefined));
     expect(a.totals).toMatchObject({ runs: 1, worked: 3, shipped: 2, cameBack: 1, asks: 1, approvals: 1 });
     expect(a.agents.map((r) => [r.name, r.machine, r.runs, r.shipped])).toEqual([['ada-agent', 'laptop-1', 1, 2]]);
-    expect(a.bySize.map((k) => [k.prefix, k.sizes.map((s) => [s.size, s.n])])).toEqual([['SW', [['small', 2]]]]);
+    expect(a.bySize.map((k) => [k.address, k.sizes.map((s) => [s.size, s.n])])).toEqual([['ada/sw-work', [['small', 2]]]]);
     // The detectors read the same facts: the item that came back, and what its run cost.
     const f = await gatherFacts(t.ctx.db, ada.principal.orgId);
-    expect(f.cameBack.map((x) => [x.item, x.times, x.agent])).toEqual([['SW-1', 1, 'ada-agent on laptop-1']]);
-    expect(f.spend.map((x) => [x.currency, x.amounts[x.amounts.length - 1], x.top[0]?.key])).toEqual([['USD', 1.5, 'SW-1']]);
+    expect(f.cameBack.map((x) => [x.item, x.times, x.agent])).toEqual([['ADA-1', 1, 'ada-agent on laptop-1']]);
+    expect(f.spend.map((x) => [x.currency, x.amounts[x.amounts.length - 1], x.top[0]?.key])).toEqual([['USD', 1.5, 'ADA-1']]);
   });
 
   test("a member's counts never include a workspace they cannot open, at any zoom; the estate is for org admins and org readers", async () => {
     const { t, ada, bob, boss, b, adaAgent, bobAgent } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices' }, 'p1');
     for (const [i, title] of ['Bill the order', 'Send the receipt'].entries()) await put(t.ctx, bob.principal, { kind: 'BW', title }, `b${i}`);
-    await ship(t, adaAgent, 'SW-1', 'a1');
-    await ship(t, bobAgent, 'BW-1', 'b1');
-    await ship(t, bobAgent, 'BW-2', 'b2');
+    await ship(t, adaAgent, 'ADA-1', 'a1');
+    await ship(t, bobAgent, 'BOB-1', 'b1');
+    await ship(t, bobAgent, 'BOB-2', 'b2');
     const read = async (p: Principal, zoom: string, part?: string) => analyticsOf(t.ctx, p, await zoomOf(t.ctx, p, zoom), lensOf(part));
     // Both workspaces serve the scope payments; ada reads only her own.
     for (const zoom of ['~', 'payments']) expect((await read(ada.principal, zoom)).totals).toMatchObject({ runs: 1, shipped: 1 });
@@ -112,7 +112,7 @@ describe('analytics', () => {
   test('analytics/<zoom> answers as text with the calls that read on, and a breakdown read whole', async () => {
     const { t, ada, adaAgent } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', labels: { size: 'medium' } }, 'p1');
-    await ship(t, adaAgent, 'SW-1', '1');
+    await ship(t, adaAgent, 'ADA-1', '1');
     const week = weekStart(dayOf());
     const text = await analyticsThing(t.ctx, ada.principal, '~', undefined);
     const lines = text.split('\n');
@@ -131,12 +131,12 @@ describe('analytics', () => {
   test('the Analytics tab draws the same answer, with a zoom picker that offers the estate only to org admins', async () => {
     const { t, ada, boss, a, adaAgent } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', labels: { size: 'large' } }, 'p1');
-    await ship(t, adaAgent, 'SW-1', '1');
+    await ship(t, adaAgent, 'ADA-1', '1');
     const week = weekStart(dayOf());
     const page = await pageModel(t, `/w/${a.slug}?tab=analytics`, ada.headers, 'analytics');
     const v = page.view.analytics!;
     expect(page.view.work?.tabs.find((x) => x.current)?.label).toBe('Analytics');
-    expect(v.sizes.map((k) => k.kind)).toEqual(['SW SW work']);
+    expect(v.sizes.map((k) => k.kind)).toEqual(['SW work']);
     expect(v.tables[0]!.rows.map((r) => r.name).join()).toContain('ada-agent');
     expect(v.whose.find((x) => x.text === 'Mine')?.href).toBe(`/w/${a.slug}?tab=analytics&p=mine%2Cweek%3A${week}`);
     expect(v.zooms.map((z) => z.href)).toEqual([`/w/${a.slug}?tab=analytics&p=week%3A${week}`, `/analytics/~?p=week%3A${week}`]);
@@ -154,15 +154,15 @@ describe('analytics', () => {
     const yaml = 'title: SR work\nkind: { prefix: SR, name: Shop roadmap, base: work-item, labels: [{ name: size, type: choice, choices: [XS, S, M, L] }] }\nviews: []\n';
     expect((await t.json(`/api/v1/workspaces/${a.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
     for (const [i, [kind, size]] of ([['SW', 'large'], ['SW', 'small'], ['SR', 'L'], ['SR', 'S'], ['SR', 'L']] as const).entries()) await put(t.ctx, ada.principal, { kind, title: `Item ${i}`, labels: { size } }, `p${i}`);
-    for (const [i, key] of ['SW-1', 'SW-2', 'SR-1', 'SR-2', 'SR-3'].entries()) await ship(t, adaAgent, key, String(i));
+    for (const [i, key] of ['ADA-1', 'ADA-2', 'ADA-3', 'ADA-4', 'ADA-5'].entries()) await ship(t, adaAgent, key, String(i));
     const answer = await analyticsOf(t.ctx, ada.principal, await zoomOf(t.ctx, ada.principal, '~'), lensOf(undefined));
-    expect(answer.bySize.map((k) => [k.prefix, k.sizes.map((s) => [s.size, s.n])])).toEqual([
-      ['SR', [['S', 1], ['L', 2]]],
-      ['SW', [['small', 1], ['large', 1]]],
+    expect(answer.bySize.map((k) => [k.address, k.sizes.map((s) => [s.size, s.n])])).toEqual([
+      ['ada/sr-work', [['S', 1], ['L', 2]]],
+      ['ada/sw-work', [['small', 1], ['large', 1]]],
     ]);
     const text = await analyticsThing(t.ctx, ada.principal, '~', undefined);
-    expect(text).toContain('- SR Shop roadmap\n  - S: 1 item, median');
-    expect(text).toContain('- SW SW work\n  - small: 1 item, median');
+    expect(text).toContain('- Shop roadmap (ada/sr-work)\n  - S: 1 item, median');
+    expect(text).toContain('- SW work (ada/sw-work)\n  - small: 1 item, median');
     expect(text).toContain('1 run, 5 shipped');
     expect(text).toContain('no waits');
     expect(text).not.toContain('0 waits');

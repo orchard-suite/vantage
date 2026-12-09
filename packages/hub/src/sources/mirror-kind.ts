@@ -20,7 +20,7 @@ import type { Principal } from '../auth/principal.ts';
 import { HttpError } from '../http.ts';
 import { documentById, headVersion } from '../documents/repo.ts';
 import { saveDocument } from '../documents/save.ts';
-import { kindByPrefix, type KindRow } from '../tracking/kinds.ts';
+import { kindNamed, type KindRow } from '../tracking/kinds.ts';
 import type { Mapping } from '../tracking/import-map.ts';
 
 /** What each field holds, by the name the mapping knows it by. */
@@ -60,23 +60,23 @@ export function mappedLabels(m: Mapping, seen: FieldShapes = {}): KindLabel[] {
 
 /** The kinds of the mirror's workspace the mapping places tickets into: its own kind and each its type field names there. */
 export async function placedKinds(ctx: AppContext, workspaceId: string, home: KindRow, m: Mapping): Promise<KindRow[]> {
-  const out = new Map([[home.prefix, home]]);
-  for (const prefix of new Set(Object.values(m.kinds).map((x) => x.toUpperCase()))) {
-    if (out.has(prefix)) continue;
-    const k = await kindByPrefix(ctx.db, home.org_id, prefix);
-    if (k && k.workspace_id === workspaceId) out.set(prefix, k);
+  const out = new Map([[home.address, home]]);
+  for (const name of new Set(Object.values(m.kinds))) {
+    if (out.has(name)) continue;
+    const k = await kindNamed(ctx.db, home.org_id, name, home.address.split('/')[0]);
+    if (k && k.workspace_id === workspaceId) out.set(k.address, k);
   }
   return [...out.values()];
 }
 
 /** Adds the labels to the kind's own document, keeping the rest of its text as it was. */
 async function declare(ctx: AppContext, p: Principal, kind: KindRow, labels: readonly KindLabel[]): Promise<void> {
-  const doc = await documentById(ctx.db, kind.document_id);
+  const doc = kind.document_id ? await documentById(ctx.db, kind.document_id) : undefined;
   const head = doc ? await headVersion(ctx.db, doc) : undefined;
-  if (!doc || !head) throw new HttpError(409, `kind ${kind.prefix}'s document is gone`);
+  if (!doc || !head) throw new HttpError(409, `kind ${kind.address}'s document is gone`);
   const text = parseDocument(head.yaml);
   const block = text.get('kind');
-  if (!isMap(block)) throw new HttpError(409, `kind ${kind.prefix}'s document has no kind block`);
+  if (!isMap(block)) throw new HttpError(409, `kind ${kind.address}'s document has no kind block`);
   const have = block.get('labels');
   if (!isSeq(have)) block.set('labels', text.createNode([]));
   for (const l of labels) text.addIn(['kind', 'labels'], text.createNode(l, { flow: true }));
@@ -92,7 +92,7 @@ async function declare(ctx: AppContext, p: Principal, kind: KindRow, labels: rea
     who: p.userId,
     surface: p.surface,
   });
-  if (r.status === 'conflict') throw new HttpError(409, `kind ${kind.prefix} changed while the mirror declared its labels; put the mirror again`);
+  if (r.status === 'conflict') throw new HttpError(409, `kind ${kind.address} changed while the mirror declared its labels; put the mirror again`);
 }
 
 /**
@@ -107,7 +107,7 @@ export async function declareMirrorLabels(ctx: AppContext, p: Principal, workspa
     const missing = wanted.filter((l) => !kind.definition.labels.some((x) => x.name === l.name));
     if (!missing.length) continue;
     await declare(ctx, p, kind, missing);
-    lines.push(`${kind.prefix}: ${missing.map((l) => `${l.name} (${l.type})`).join(', ')}`);
+    lines.push(`${kind.address}: ${missing.map((l) => `${l.name} (${l.type})`).join(', ')}`);
   }
   return lines;
 }

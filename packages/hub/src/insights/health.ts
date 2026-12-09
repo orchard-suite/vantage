@@ -47,7 +47,9 @@ export interface RoadItem {
 
 /** One kind whose items sit in horizons, with its open items. */
 export interface Roadmap {
+  /** The kind's address, and its name as a person reads it. */
   readonly kind: string;
+  readonly name: string;
   readonly scope: string | null;
   /** The horizon's choices, nearest first: the first is now. */
   readonly horizons: readonly string[];
@@ -98,9 +100,9 @@ const OPEN = "i.class in ('not-started', 'in-progress')";
 
 /** Every kind in service with a horizon, and its open items. */
 export async function roadmaps(db: Db, orgId: string): Promise<Roadmap[]> {
-  const kinds = await db.query<{ id: string; prefix: string; definition: KindDef; scope: string | null; outcomes: boolean }>(
-    `select k.id, k.prefix, k.definition, w.scope, exists (select 1 from items c where c.kind_id = k.id and c.parent_id is not null) as outcomes
-       from item_kinds k join workspaces w on w.id = k.workspace_id where k.org_id = $1 and ${WORK} and ${inService('w.id')} order by k.prefix`,
+  const kinds = await db.query<{ id: string; address: string; definition: KindDef; scope: string | null; outcomes: boolean }>(
+    `select k.id, k.address, k.definition, w.scope, exists (select 1 from items c where c.kind_id = k.id and c.parent_id is not null) as outcomes
+       from item_kinds k join workspaces w on w.id = k.workspace_id where k.org_id = $1 and ${WORK} and ${inService('w.id')} order by k.address`,
     [orgId],
   );
   const out: Roadmap[] = [];
@@ -121,7 +123,8 @@ export async function roadmaps(db: Db, orgId: string): Promise<Roadmap[]> {
       : [];
     const label = (labels: Record<string, unknown>, name: string): string | null => (typeof labels[name] === 'string' ? (labels[name] as string) : null);
     out.push({
-      kind: k.prefix,
+      kind: k.address,
+      name: k.definition.name,
       scope: k.scope,
       horizons,
       sized: k.definition.labels.some((l) => l.name === 'size'),

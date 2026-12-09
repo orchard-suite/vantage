@@ -63,7 +63,7 @@ async function reach(s: Awaited<ReturnType<typeof seeded>>) {
     search: (await searchDocuments(t.ctx.db, owner.principal, 'Legacy')).length,
     mcpRead: !(await ownerHub.attempt('vantage_read', { addresses: [`${ws.slug}/legacy-map#title`] })).isError,
     mcpFind: (await ownerHub.call('vantage_find', { query: 'Legacy' })).includes(ws.slug),
-    adminOutline: (await adminHub.call('vantage_outline', {})).includes(ws.slug),
+    adminOutline: (await adminHub.call('vantage_outline', {})).includes(`\n  ${ws.slug}  `),
     mcpOutline: (await ownerHub.call('vantage_outline', {})).includes(ws.slug),
     namedItem: !(await namedHub.attempt('vantage_read', { addresses: ['CW-1'] })).isError,
     kindItems: !(await ownerHub.attempt('vantage_outline', { address: 'CW' })).isError,

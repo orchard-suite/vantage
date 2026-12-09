@@ -25,7 +25,7 @@ async function seeded() {
   const forms = await t.connector('forms-client', { roles: [TEST_MODULE_ROLE] });
   const send = (headers: Record<string, string>, event: unknown) => t.json('/api/v1/events', { method: 'POST', headers: { ...headers, 'content-type': 'application/cloudevents+json' }, body: JSON.stringify(event) });
   const event = (over: Record<string, unknown> = {}, data: Record<string, unknown> = {}) => ({ specversion: '1.0', id: 'evt-1', source: 'app:forms-client', type: 'vantage.request.filed', time: '2026-12-01T10:00:00Z', datacontenttype: 'application/json', ...over, data: { title: 'A refund page for card payments', body: 'Shoppers ask for refunds by email today.', scope: 'shop', asker: 'bob@example.com', ...data } });
-  const filed = async () => (await t.ctx.db.query<{ n: number }>("select count(*)::int as n from items where key like 'ASK-%'"))[0]!.n;
+  const filed = async () => (await t.ctx.db.query<{ n: number }>("select count(*)::int as n from items where key like 'ADMI-%'"))[0]!.n;
   return { t, admin, bob, forms, send, event, filed };
 }
 
@@ -34,12 +34,12 @@ describe('the event door', () => {
     const { t, admin, bob, forms, send, event, filed } = await seeded();
     const first = await send(forms, event());
     expect(first.status).toBe(201);
-    expect(first.body['key']).toBe('ASK-1');
-    const f = await findItem(t.ctx, admin.principal, 'ASK-1');
+    expect(first.body['key']).toBe('ADMI-1');
+    const f = await findItem(t.ctx, admin.principal, 'ADMI-1');
     expect(f.item).toMatchObject({ title: 'A refund page for card payments', state: 'new', scope: 'shop', askerId: bob.principal.userId });
     const again = await send(forms, event());
     expect(again.status).toBe(200);
-    expect(again.body).toMatchObject({ status: 'repeat', key: 'ASK-1' });
+    expect(again.body).toMatchObject({ status: 'repeat', key: 'ADMI-1' });
     expect(await filed()).toBe(1);
   });
 

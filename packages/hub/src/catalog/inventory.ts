@@ -138,12 +138,12 @@ export async function inventoryOf(db: Db, orgId: string, hub: string): Promise<E
     });
   }
 
-  const kinds = await db.query<{ id: string; ws: string; wslug: string; prefix: string; name: string; root: string | null; states: LifecycleState[] | null; moves: LifecycleMove[] | null }>(
-    `select ik.id, ik.workspace_id as ws, w.slug as wslug, ik.prefix, ik.name, coalesce(ik.definition ->> 'root', ik.definition ->> 'base') as root, ik.definition -> 'states' as states, ik.definition -> 'moves' as moves from item_kinds ik join workspaces w on w.id = ik.workspace_id where ik.org_id = $1 and ${TEAM} order by ik.prefix`,
+  const kinds = await db.query<{ id: string; ws: string; wslug: string; address: string; name: string; root: string | null; states: LifecycleState[] | null; moves: LifecycleMove[] | null }>(
+    `select ik.id, ik.workspace_id as ws, w.slug as wslug, ik.address, ik.name, coalesce(ik.definition ->> 'root', ik.definition ->> 'base') as root, ik.definition -> 'states' as states, ik.definition -> 'moves' as moves from item_kinds ik join workspaces w on w.id = ik.workspace_id where ik.org_id = $1 and ${TEAM} order by ik.address`,
     [orgId],
   );
-  const kindKey = new Map(kinds.map((x) => [x.id, k('kind', x.prefix)]));
-  for (const x of kinds) out.push({ blueprint: `${PREFIX}kind`, key: k('kind', x.prefix), title: x.name, fields: kept({ prefix: x.prefix, base: x.root, ...kindFlow(x.states ?? [], x.moves ?? []), url: at(`/w/${encodeURIComponent(x.wslug)}?tab=work&kind=${encodeURIComponent(x.prefix)}`) }), relations: { workspace: wsKey.get(x.ws) ?? null } });
+  const kindKey = new Map(kinds.map((x) => [x.id, k('kind', x.id)]));
+  for (const x of kinds) out.push({ blueprint: `${PREFIX}kind`, key: k('kind', x.id), title: x.name, fields: kept({ address: x.address, base: x.root, ...kindFlow(x.states ?? [], x.moves ?? []), url: at(`/w/${encodeURIComponent(x.wslug)}?tab=work&kind=${encodeURIComponent(x.address.slice(x.address.indexOf('/') + 1))}`) }), relations: { workspace: wsKey.get(x.ws) ?? null } });
 
   const items = await db.query<{ id: string; key: string; title: string; state: string; class: string; scope: string | null; kind_id: string; wslug: string; parent: string | null; labels: Record<string, unknown>; holders: string[]; owner: string | null; boxes: string[]; records: string[]; since: Date; evidence: string[] }>(
     `select i.id, i.key, i.title, i.state, i.class, i.scope, i.kind_id, w.slug as wslug, p.key as parent, i.labels, i.state_since as since,

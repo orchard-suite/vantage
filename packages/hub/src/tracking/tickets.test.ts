@@ -49,10 +49,10 @@ describe('an item that waits on another item', () => {
   test('leaves the queue until the item it waits on is done or parked', async () => {
     const s = await seeded();
     for (const [i, title] of ['Store cards in the vault', 'Charge stored cards'].entries()) await put(s.t.ctx, s.p, { kind: 'SW', title, owner: 'me', delegate: true }, `p${i}`);
-    await link(s.t.ctx, s.p, 'SW-2', { rel: 'waits-on', target: 'SW-1' }, 'l1');
-    expect(await s.queued()).toEqual(['SW-1']);
-    await move(s.t.ctx, s.p, 'SW-1', { to: 'dropped', note: 'Not needed.' }, 'm1');
-    expect(await s.queued()).toEqual(['SW-2']);
+    await link(s.t.ctx, s.p, 'ADA-2', { rel: 'waits-on', target: 'ADA-1' }, 'l1');
+    expect(await s.queued()).toEqual(['ADA-1']);
+    await move(s.t.ctx, s.p, 'ADA-1', { to: 'dropped', note: 'Not needed.' }, 'm1');
+    expect(await s.queued()).toEqual(['ADA-2']);
   });
 });
 
@@ -60,54 +60,54 @@ describe('a ticket in another tracker can hold an item or prove it', () => {
   test('an item that waits on a ticket leaves the queue until a read since the link says the ticket closed', async () => {
     const s = await seeded();
     await put(s.t.ctx, s.p, { kind: 'SW', title: 'Store cards in the vault', owner: 'me', delegate: true }, 'p1');
-    expect(await s.queued()).toEqual(['SW-1']);
-    await link(s.t.ctx, s.p, 'SW-1', { rel: 'waits-on', target: 'ticket:youtrack#CMT-7' }, 'l1');
+    expect(await s.queued()).toEqual(['ADA-1']);
+    await link(s.t.ctx, s.p, 'ADA-1', { rel: 'waits-on', target: 'ticket:youtrack#CMT-7' }, 'l1');
     // Named and not read yet: the hub does not know it closed, so the item still waits.
     expect(await s.queued()).toEqual([]);
-    expect((await ticketState(s.t.ctx.db, (await findItem(s.t.ctx, s.p, 'SW-1')).item.id, 'waits-on', 'ticket:yt1:CMT-7')).state).toBe('unread');
+    expect((await ticketState(s.t.ctx.db, (await findItem(s.t.ctx, s.p, 'ADA-1')).item.id, 'waits-on', 'ticket:yt1:CMT-7')).state).toBe('unread');
     await s.read({ 'CMT-7': 'In Progress' });
     expect(await s.queued()).toEqual([]);
     await s.read({});
-    expect(await s.queued()).toEqual(['SW-1']);
-    expect(await linksOf(s.t.ctx, await findItem(s.t.ctx, s.p, 'SW-1'))).toEqual([`waits-on: ticket:${s.ws.slug}/youtrack#CMT-7`]);
+    expect(await s.queued()).toEqual(['ADA-1']);
+    expect(await linksOf(s.t.ctx, await findItem(s.t.ctx, s.p, 'ADA-1'))).toEqual([`waits-on: ticket:${s.ws.slug}/youtrack#CMT-7`]);
   });
 
   test('a ticket the connector cannot read holds its wait, is named on the card and in the program, and a resolved one still reads closed', async () => {
     const s = await seeded();
     await replaceScopes(s.t.ctx.db, s.p.orgId, 'hub', [{ id: 'payments', name: 'Payments', kind: 'program', steward: 'ada@example.com', facets: [], profile: {}, topics: {} }]);
     await put(s.t.ctx, s.p, { kind: 'SW', title: 'Store cards in the vault', owner: 'me', delegate: true, scope: 'payments' }, 'p1');
-    await link(s.t.ctx, s.p, 'SW-1', { rel: 'waits-on', target: 'ticket:youtrack#CMT-7' }, 'l1');
-    const id = (await findItem(s.t.ctx, s.p, 'SW-1')).item.id;
+    await link(s.t.ctx, s.p, 'ADA-1', { rel: 'waits-on', target: 'ticket:youtrack#CMT-7' }, 'l1');
+    const id = (await findItem(s.t.ctx, s.p, 'ADA-1')).item.id;
     await s.read({}, ['CMT-7']);
     expect((await ticketState(s.t.ctx.db, id, 'waits-on', 'ticket:yt1:CMT-7')).state).toBe('unreadable');
     expect(await s.queued()).toEqual([]);
-    expect((await readText(s.t.ctx, s.p, ['SW-1'])).text).toContain('unreadable:\n  - waits on CMT-7, which the connector cannot read');
+    expect((await readText(s.t.ctx, s.p, ['ADA-1'])).text).toContain('unreadable:\n  - waits on CMT-7, which the connector cannot read');
     expect((await readText(s.t.ctx, s.p, ['program/payments#waits'])).text).toContain('waits on CMT-7, which the connector cannot read');
     // Resolved in the tracker, the connector leaves it out: the wait is met.
     await s.read({});
     expect((await ticketState(s.t.ctx.db, id, 'waits-on', 'ticket:yt1:CMT-7')).state).toBe('closed');
-    expect(await s.queued()).toEqual(['SW-1']);
-    expect((await readText(s.t.ctx, s.p, ['SW-1'])).text).not.toContain('cannot read');
+    expect(await s.queued()).toEqual(['ADA-1']);
+    expect((await readText(s.t.ctx, s.p, ['ADA-1'])).text).not.toContain('cannot read');
   });
 
   test('a proof ticket puts a roadmap item under way while it is open and ships it once it closes', async () => {
     const s = await seeded();
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Cards live in the vault' }, 'p1');
-    await link(s.t.ctx, s.p, 'PLAN-1', { rel: 'proof', target: 'ticket:youtrack#CMT-7' }, 'l1');
-    expect((await findItem(s.t.ctx, s.p, 'PLAN-1')).item.state).toBe('planned');
-    expect(await s.read({ 'CMT-7': 'New' })).toEqual(['PLAN-1']);
-    expect((await findItem(s.t.ctx, s.p, 'PLAN-1')).item.state).toBe('building');
-    expect(await s.read({})).toEqual(['PLAN-1']);
-    expect((await findItem(s.t.ctx, s.p, 'PLAN-1')).item.state).toBe('shipped');
+    await link(s.t.ctx, s.p, 'ADA-1', { rel: 'proof', target: 'ticket:youtrack#CMT-7' }, 'l1');
+    expect((await findItem(s.t.ctx, s.p, 'ADA-1')).item.state).toBe('planned');
+    expect(await s.read({ 'CMT-7': 'New' })).toEqual(['ADA-1']);
+    expect((await findItem(s.t.ctx, s.p, 'ADA-1')).item.state).toBe('building');
+    expect(await s.read({})).toEqual(['ADA-1']);
+    expect((await findItem(s.t.ctx, s.p, 'ADA-1')).item.state).toBe('shipped');
   });
 
   test('the connector is handed only the tickets items wait on or are proven by', async () => {
     const s = await seeded();
     await put(s.t.ctx, s.p, { kind: 'SW', title: 'One' }, 'p1');
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Two' }, 'p2');
-    await link(s.t.ctx, s.p, 'SW-1', { rel: 'waits-on', target: 'ticket:youtrack#CMT-7' }, 'l1');
-    await link(s.t.ctx, s.p, 'SW-1', { rel: 'relates', target: 'ticket:youtrack#CMT-8' }, 'l2');
-    await link(s.t.ctx, s.p, 'PLAN-1', { rel: 'proof', target: `ticket:${s.ws.slug}/youtrack#CMT-9` }, 'l3');
+    await link(s.t.ctx, s.p, 'ADA-1', { rel: 'waits-on', target: 'ticket:youtrack#CMT-7' }, 'l1');
+    await link(s.t.ctx, s.p, 'ADA-1', { rel: 'relates', target: 'ticket:youtrack#CMT-8' }, 'l2');
+    await link(s.t.ctx, s.p, 'ADA-1', { rel: 'proof', target: `ticket:${s.ws.slug}/youtrack#CMT-9` }, 'l3');
     expect(await namedTickets(s.t.ctx.db, 'yt1')).toEqual(['CMT-7', 'CMT-9']);
     expect(await servedConfig(s.t.ctx, (await sourceById(s.t.ctx.db, 'yt1'))!)).toEqual({ url: 'https://tracker.example.com', token: 'YT_TOKEN', tickets: ['CMT-7', 'CMT-9'] });
   });
@@ -115,8 +115,8 @@ describe('a ticket in another tracker can hold an item or prove it', () => {
   test('a ticket names a connector the workspace has, and is never a parent or a milestone', async () => {
     const s = await seeded();
     await put(s.t.ctx, s.p, { kind: 'SW', title: 'One' }, 'p1');
-    expect(await link(s.t.ctx, s.p, 'SW-1', { rel: 'waits-on', target: 'ticket:jira#OPS-1' }, 'l1').catch((e: Error) => e.message)).toContain('has no connector jira');
-    expect(await link(s.t.ctx, s.p, 'SW-1', { rel: 'part-of', target: 'ticket:youtrack#CMT-1' }, 'l2').catch((e: Error) => e.message)).toContain('a part-of link names an item of the hub');
-    expect(await link(s.t.ctx, s.p, 'SW-1', { rel: 'waits-on', target: 'ticket:CMT-1' }, 'l3').catch((e: Error) => e.message)).toContain('a ticket is ticket:<connector>#<key>');
+    expect(await link(s.t.ctx, s.p, 'ADA-1', { rel: 'waits-on', target: 'ticket:jira#OPS-1' }, 'l1').catch((e: Error) => e.message)).toContain('has no connector jira');
+    expect(await link(s.t.ctx, s.p, 'ADA-1', { rel: 'part-of', target: 'ticket:youtrack#CMT-1' }, 'l2').catch((e: Error) => e.message)).toContain('a part-of link names an item of the hub');
+    expect(await link(s.t.ctx, s.p, 'ADA-1', { rel: 'waits-on', target: 'ticket:CMT-1' }, 'l3').catch((e: Error) => e.message)).toContain('a ticket is ticket:<connector>#<key>');
   });
 });

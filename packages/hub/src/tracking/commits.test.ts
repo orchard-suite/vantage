@@ -29,34 +29,46 @@ async function seeded() {
     expect(res.status).toBe(202);
     await createWorker(t.ctx).drain();
   };
-  return { t, p: me.principal, push, sourceId };
+  return { t, me, p: me.principal, push, sourceId };
 }
 
 describe('a commit names its item, and the hub links it as proof', () => {
+  test('a commit that names a key the item held before its space renamed its code links to the item (VAN-3144)', async () => {
+    const { t, me, p, push } = await seeded();
+    const send = (method: string, path: string, body: unknown) => t.json(path, { method, headers: me.headers, body: JSON.stringify(body) });
+    expect((await send('POST', '/api/v1/workspaces', { name: 'Shop' })).status).toBe(201);
+    expect((await send('POST', '/api/v1/workspaces/shop/documents', { yaml: 'title: Stock\nkind: { name: Stock, base: work-item }\nviews: []\n' })).status).toBe(201);
+    expect((await put(t.ctx, p, { kind: 'shop/stock', title: 'Count the stock' }, 's1')).key).toBe('SHOP-1');
+    expect((await send('PUT', '/api/v1/workspaces/shop/code', { code: 'STORE' })).status).toBe(200);
+    await push([commit('c', '2026-11-03T10:00:00Z', ['SHOP-1'])]);
+    const item = (await findItem(t.ctx, p, 'STORE-1')).item;
+    expect(item.links.filter((l) => l.rel === 'proof').map((l) => l.target)).toEqual([`commit:gitlab.example.com/acme/platform/shop@${sha('c')}@2026-11-03T10:00:00Z`]);
+  });
+
   test('a Work trailer links the commit once, with its repository, hash, and time, as progress that starts nothing (VAN-3136)', async () => {
     const { t, p, push } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache' }, 'r1');
-    const first = commit('a', '2026-11-01T10:00:00Z', ['PLAN-1']);
+    const first = commit('a', '2026-11-01T10:00:00Z', ['AUTH-1']);
     await push([first]);
-    let plan = (await findItem(t.ctx, p, 'PLAN-1')).item;
+    let plan = (await findItem(t.ctx, p, 'AUTH-1')).item;
     expect(plan.state).toBe('planned');
     expect(plan.links.filter((l) => l.rel === 'proof').map((l) => l.target)).toEqual([`commit:gitlab.example.com/acme/platform/shop@${sha('a')}@2026-11-01T10:00:00Z`]);
-    const [card] = await get(t.ctx, p, ['PLAN-1']);
+    const [card] = await get(t.ctx, p, ['AUTH-1']);
     if (!card || !('card' in card)) throw new Error('no card');
     expect(card.card.proof).toBe('1 commit landed; newest 2026-11-01');
 
     // The connector reads the same commit again on its next run, beside a new one: only the new one is linked.
-    await push([first, commit('b', '2026-11-02T10:00:00Z', ['PLAN-1'])]);
-    plan = (await findItem(t.ctx, p, 'PLAN-1')).item;
+    await push([first, commit('b', '2026-11-02T10:00:00Z', ['AUTH-1'])]);
+    plan = (await findItem(t.ctx, p, 'AUTH-1')).item;
     expect(plan.links.filter((l) => l.rel === 'proof')).toHaveLength(2);
-    const linked = await t.ctx.db.query<{ actor_kind: string }>("select e.actor_kind from item_events e join items i on i.id = e.item_id where i.key = 'PLAN-1' and e.type = 'linked'");
+    const linked = await t.ctx.db.query<{ actor_kind: string }>("select e.actor_kind from item_events e join items i on i.id = e.item_id where i.key = 'AUTH-1' and e.type = 'linked'");
     expect(linked.map((e) => e.actor_kind)).toEqual(['system', 'system']);
 
     // Someone on it puts it under way; when they let go it goes back to where it starts, keeping its commits.
-    await hold(t.ctx, p, 'PLAN-1', 'me', 'h1');
-    expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('building');
-    await release(t.ctx, p, 'PLAN-1', 'me', 'x1');
-    plan = (await findItem(t.ctx, p, 'PLAN-1')).item;
+    await hold(t.ctx, p, 'AUTH-1', 'me', 'h1');
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('building');
+    await release(t.ctx, p, 'AUTH-1', 'me', 'x1');
+    plan = (await findItem(t.ctx, p, 'AUTH-1')).item;
     expect(plan.state).toBe('planned');
     expect(plan.began).not.toBeNull();
     expect(plan.links.filter((l) => l.rel === 'proof')).toHaveLength(2);
@@ -75,16 +87,16 @@ describe('a commit names its item, and the hub links it as proof', () => {
   test('a parent reads its parts: a part someone works puts it under way, a commit alone does not, and commits never hold back a finished roadmap item', async () => {
     const { t, p, push } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache' }, 'r1');
-    await put(t.ctx, p, { kind: 'SW', title: 'Cache the price list', parent: 'PLAN-1' }, 'w1');
-    await push([commit('d', '2026-11-04T10:00:00Z', ['SW-1'])]);
-    expect((await findItem(t.ctx, p, 'SW-1')).item.state).toBe('open');
-    expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('planned');
+    await put(t.ctx, p, { kind: 'SW', title: 'Cache the price list', parent: 'AUTH-1' }, 'w1');
+    await push([commit('d', '2026-11-04T10:00:00Z', ['AUTH-2'])]);
+    expect((await findItem(t.ctx, p, 'AUTH-2')).item.state).toBe('open');
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('planned');
 
-    await move(t.ctx, p, 'SW-1', { to: 'doing' }, 'm1');
-    expect((await findItem(t.ctx, p, 'SW-1')).item.holders).toHaveLength(1);
-    expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('building');
-    await move(t.ctx, p, 'SW-1', { to: 'done' }, 'm2');
-    expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('shipped');
+    await move(t.ctx, p, 'AUTH-2', { to: 'doing' }, 'm1');
+    expect((await findItem(t.ctx, p, 'AUTH-2')).item.holders).toHaveLength(1);
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('building');
+    await move(t.ctx, p, 'AUTH-2', { to: 'done' }, 'm2');
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('shipped');
     await t.ctx.db.close();
   });
 });

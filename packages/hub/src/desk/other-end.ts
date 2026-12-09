@@ -98,9 +98,9 @@ export async function otherEndOf(ctx: AppContext, f: Found, asker: Asker | null,
 }
 
 /** Whether a routine's trigger names the event this act makes, on this item. */
-function names(r: Routine, def: KindDef, e: ActEffect): boolean {
+function names(r: Routine, kind: string, e: ActEffect): boolean {
   const t = r.trigger;
-  if (t.on === 'moved') return e.type === 'moved' && t.kind === def.prefix && t.to === e.to;
+  if (t.on === 'moved') return e.type === 'moved' && t.kind === kind && t.to === e.to;
   if (t.on === 'event') return t.events.includes(e.type);
   return t.on === 'delegated' && e.type === 'delegated';
 }
@@ -109,7 +109,7 @@ function names(r: Routine, def: KindDef, e: ActEffect): boolean {
 async function routineFor(ctx: AppContext, f: Found, e: ActEffect): Promise<{ readonly r: Routine; readonly agent: string } | undefined> {
   const s = f.item;
   for (const r of await liveRoutines(ctx.dbRead, s.orgId)) {
-    if (r.stamp || !names(r, f.kind.definition, e)) continue;
+    if (r.stamp || !names(r, f.kind.address, e)) continue;
     const st = await standingById(ctx.dbRead, r.delegationId);
     if (!st || !inForce(st)) continue;
     // A new item's hand-off is read only against routines that fire on a hand-off to their own agent; a query cannot be read on an item not made yet.

@@ -47,10 +47,10 @@ async function countsNow(ctx: AppContext, spaces: readonly string[]): Promise<Ma
   return new Map(rows.map((r) => [r.id, Number(r.n)]));
 }
 
-export async function spaceCounts(ctx: AppContext, p: Principal, kinds: readonly { readonly id: string; readonly prefix: string; readonly workspace_id: string }[], registryIds: readonly string[]): Promise<SpaceCounts> {
+export async function spaceCounts(ctx: AppContext, p: Principal, kinds: readonly { readonly id: string; readonly address: string; readonly workspace_id: string }[], registryIds: readonly string[]): Promise<SpaceCounts> {
   // A kind's items live in its space, and the reader reads every item of a space they are a member of, so each kind's
   // count is every item of it there, as the worker keeps it (VAN-3123); after the reader's own write, once it reaches it.
-  const prefixOf = new Map(kinds.map((k) => [k.id, k.prefix]));
+  const prefixOf = new Map(kinds.map((k) => [k.id, k.address]));
   const spaces = [...new Set(kinds.map((k) => k.workspace_id))];
   // A wait that runs out counts the reader's spaces from the items once, so they still see their write.
   const kept = await reached(ctx.db, kindCounts.name, await ownWrite(ctx, p));
@@ -76,8 +76,8 @@ export interface ShellSpace {
   /** The scope it belongs to and the program it serves; either may be absent. */
   readonly scope?: string;
   readonly program?: string;
-  /** Its kinds, by prefix and name, with how many items of each the reader may see, the job a kind does when the space keeps one kind for it (VAN-3103), and `goal` for a kind built on the shipped goal (VAN-3085), which the panel shows as Goals, not as a board. */
-  readonly kinds: readonly { readonly prefix: string; readonly name: string; readonly count: number; readonly job?: BaseKind; readonly goal: boolean; /** Built on the shipped roadmap item: its outcomes draw on the space's Map (VAN-3126), not as a board. */ readonly roadmap?: true; /** Built on the shipped task: a task list (VAN-0007), which create offers first. */ readonly task?: true }[];
+  /** Its kinds, by address and name, with how many items of each the reader may see, the job a kind does when the space keeps one kind for it (VAN-3103), and `goal` for a kind built on the shipped goal (VAN-3085), which the panel shows as Goals, not as a board. */
+  readonly kinds: readonly { readonly address: string; readonly name: string; readonly count: number; readonly job?: BaseKind; readonly goal: boolean; /** Built on the shipped roadmap item: its outcomes draw on the space's Map (VAN-3126), not as a board. */ readonly roadmap?: true; /** Built on the shipped task: a task list (VAN-0007), which create offers first. */ readonly task?: true }[];
   /** Its decision registries, by prefix and name, with how many records each holds and the categories a record is filed under. */
   readonly registries: readonly { readonly prefix: string; readonly name: string; readonly count: number; readonly categories: readonly { readonly digit: number; readonly name: string }[] }[];
   /** The newest published edition of the standard that binds it, by number; absent while none is published. */
@@ -100,7 +100,7 @@ export interface ShellSpace {
   readonly held: boolean;
   /** The plans it marks as starters (VAN-0007), which create lists where people add work. */
   readonly starters?: readonly { readonly key: string; readonly title: string }[];
-  /** The board its Boards line opens, by prefix, when an author pinned one (VAN-5034). */
+  /** The board its Boards line opens, by its kind's address, when an author pinned one (VAN-5034). */
   readonly board?: string;
 }
 
@@ -186,7 +186,7 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: number): Pr
         p.userId,
         kinds.filter((k) => k.workspace_id === w.id).map((k) => {
           const job = jobOf(k.definition);
-          return { prefix: k.prefix, name: k.name, count: counts.items[k.prefix] ?? 0, goal: isGoal(k.definition), ...(job ? { job } : {}), ...(rootOf(k.definition) === 'task' ? { task: true as const } : {}), ...(rootOf(k.definition) === 'roadmap-item' ? { roadmap: true as const } : {}) };
+          return { address: k.address, name: k.name, count: counts.items[k.address] ?? 0, goal: isGoal(k.definition), ...(job ? { job } : {}), ...(rootOf(k.definition) === 'task' ? { task: true as const } : {}), ...(rootOf(k.definition) === 'roadmap-item' ? { roadmap: true as const } : {}) };
         }),
         registries.filter((r) => r.workspaceId === w.id).map((r) => ({ prefix: r.prefix, name: r.name, count: counts.records.get(r.id) ?? 0, categories: r.categories.map((c) => ({ digit: c.digit, name: c.name })) })),
         counts.editions.get(bindingKey(w.scope !== null && ids.has(w.scope) ? w.scope : '', w.program !== null && ids.has(w.program) ? w.program : null)),

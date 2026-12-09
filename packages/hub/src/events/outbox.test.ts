@@ -45,7 +45,7 @@ describe('events on the broker', () => {
   test('an item event is kept in the transaction that writes it, and delivered in the CloudEvents envelope with the suite attributes', async () => {
     const { t, ada, net, kept, sent } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
-    await move(t.ctx, ada.principal, 'SW-1', { to: 'doing' }, 'm1');
+    await move(t.ctx, ada.principal, 'ADA-1', { to: 'doing' }, 'm1');
     // A person who starts an item holds it while they work it (VAN-3136).
     expect((await kept()).map((r) => r.type)).toEqual(['vantage.item.created', 'vantage.item.moved', 'vantage.item.held']);
     // Each commit queued one delivery for the organization, once.
@@ -56,8 +56,8 @@ describe('events on the broker', () => {
     expect(net.calls[0]!.headers['content-type']).toBe('application/cloudevents+json; charset=utf-8');
     expect(net.calls[0]!.headers['authorization']).toBe('Bearer tok-123');
     const moved = sent()[1]!;
-    expect(moved).toMatchObject({ specversion: '1.0', type: 'vantage.item.moved', subject: 'SW-1', source: `${t.ctx.config.PUBLIC_URL}/orgs/${ada.principal.orgId}`, datacontenttype: 'application/json', actor: `person:${ada.principal.userId}`, authority: `person:${ada.principal.userId}`, cause: 'request:m1', effects: 'SW-1' });
-    expect(moved.data).toMatchObject({ item: 'SW-1', kind: 'SW', state: 'doing', class: 'in-progress', from: 'open', to: 'doing', owner: `user:${ada.principal.userId}`, suite: { actor: `person:${ada.principal.userId}`, effects: ['SW-1'] } });
+    expect(moved).toMatchObject({ specversion: '1.0', type: 'vantage.item.moved', subject: 'ADA-1', source: `${t.ctx.config.PUBLIC_URL}/orgs/${ada.principal.orgId}`, datacontenttype: 'application/json', actor: `person:${ada.principal.userId}`, authority: `person:${ada.principal.userId}`, cause: 'request:m1', effects: 'ADA-1' });
+    expect(moved.data).toMatchObject({ item: 'ADA-1', kind: 'ada/shop-work', state: 'doing', class: 'in-progress', from: 'open', to: 'doing', owner: `user:${ada.principal.userId}`, suite: { actor: `person:${ada.principal.userId}`, effects: ['ADA-1'] } });
     expect(Object.keys(moved).filter((k) => !['specversion', 'id', 'source', 'type', 'subject', 'time', 'datacontenttype', 'data'].includes(k)).sort()).toEqual(['actor', 'authority', 'cause', 'effects']);
     // The event's id is the feed's own, so a receiver that also reads the change feed stores it once.
     const feed = await changes(t.ctx, ada.principal, { after: 0, limit: 10 });

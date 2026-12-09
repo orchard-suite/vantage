@@ -86,11 +86,11 @@ type Kind = ShellSpace['kinds'][number];
  * fold the reader opens.
  */
 function Boards({ kinds, pin, node, label, href, all }: { readonly kinds: readonly Kind[]; readonly pin: Kind | undefined; readonly node: FrameNode | undefined; readonly label: (k: Kind) => string; readonly href: (k: Kind) => string; readonly all: string }) {
-  const here = node === 'work' || kinds.some((k) => node === `work:${k.prefix}`);
+  const here = node === 'work' || kinds.some((k) => node === `work:${k.address}`);
   const lines = (
     <>
       {kinds.map((k) => (
-        <Line key={k.prefix} label={label(k)} hint={k.prefix} href={href(k)} on={node === `work:${k.prefix}`} ct={k.count} />
+        <Line key={k.address} label={label(k)} href={href(k)} on={node === `work:${k.address}`} ct={k.count} />
       ))}
       <Line label="All boards" href={all} on={node === 'work'} />
     </>
@@ -113,9 +113,9 @@ function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: Fram
   const base = `/w/${encodeURIComponent(w.slug)}`;
   const tab = (t: string, more = ''): string => `${base}?tab=${t}${more}`;
   const n = c.node;
-  // Inside the space, a kind reads by its job when the space keeps one kind for it (VAN-3103), else by its name without the space's own; its prefix shows on hover (VAN-5034).
+  // Inside the space, a kind reads by its job when the space keeps one kind for it (VAN-3103), else by its name without the space's own (VAN-5034).
   const kindLabel = (k: ShellSpace['kinds'][number]): string => (k.job && ONE_PER_SPACE[k.job]) ?? shortKind(k.name, w.name);
-  const board = (k: ShellSpace['kinds'][number]): string => tab('work', `&kind=${encodeURIComponent(k.prefix)}`);
+  const board = (k: ShellSpace['kinds'][number]): string => tab('work', `&kind=${encodeURIComponent(k.address.slice(k.address.indexOf('/') + 1))}`);
   // Goals are not work (VAN-3085): their kinds leave the Boards for one Goals line. A roadmap's outcomes draw on the space's Map (VAN-3126): its kinds leave for one Roadmap line.
   const kinds = (s?.kinds ?? []).filter((k) => !k.goal && !k.roadmap);
   const roadmaps = (s?.kinds ?? []).filter((k) => k.roadmap);
@@ -128,15 +128,15 @@ function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: Fram
     <div className="tree">
       <Line lead={<Icon name="layers" size={14} />} label="Room" href={base} on={n === 'room'} />
       {/* Every space has a Map, read from the work that serves it wherever it lives (VAN-3068, VAN-3133). */}
-      <Line lead={<Icon name="road" size={14} />} label="Roadmap" href={`${base}/map`} on={n === 'map' || roadmaps.some((k) => n === `work:${k.prefix}`)} ct={s?.personal ? undefined : roadmaps.reduce((t, k) => t + k.count, 0)} />
+      <Line lead={<Icon name="road" size={14} />} label="Roadmap" href={`${base}/map`} on={n === 'map' || roadmaps.some((k) => n === `work:${k.address}`)} ct={s?.personal ? undefined : roadmaps.reduce((t, k) => t + k.count, 0)} />
       {s?.journal ? <Line lead={<Icon name="clock" size={14} />} label="Journal" href={tab('journal')} on={n === 'part:journal'} /> : null}
       {kinds.length === 1 ? (
-        <Line lead={<Icon name="board" size={14} />} label={kindLabel(kinds[0]!)} hint={kinds[0]!.prefix} href={board(kinds[0]!)} on={n === 'work' || n === `work:${kinds[0]!.prefix}`} ct={kinds[0]!.count} />
+        <Line lead={<Icon name="board" size={14} />} label={kindLabel(kinds[0]!)} href={board(kinds[0]!)} on={n === 'work' || n === `work:${kinds[0]!.address}`} ct={kinds[0]!.count} />
       ) : kinds.length > 1 ? (
-        <Boards kinds={kinds} pin={kinds.find((k) => k.prefix === s?.board)} node={n} label={kindLabel} href={board} all={tab('work')} />
+        <Boards kinds={kinds} pin={kinds.find((k) => k.address === s?.board)} node={n} label={kindLabel} href={board} all={tab('work')} />
       ) : null}
       {/* A personal space's Goals line is its owner's goals in every workspace (VAN-3108), so it shows with no goal kind of its own and counts none. */}
-      {goals.length || s?.personal ? <Line lead={<Icon name="target" size={14} />} label="Goals" href={`${base}/goals`} on={n === 'goals' || goals.some((k) => n === `work:${k.prefix}`)} ct={s?.personal ? undefined : goals.reduce((t, k) => t + k.count, 0)} /> : null}
+      {goals.length || s?.personal ? <Line lead={<Icon name="target" size={14} />} label="Goals" href={`${base}/goals`} on={n === 'goals' || goals.some((k) => n === `work:${k.address}`)} ct={s?.personal ? undefined : goals.reduce((t, k) => t + k.count, 0)} /> : null}
       {regs.length === 1 ? (
         <Line
           lead={<Seal />}

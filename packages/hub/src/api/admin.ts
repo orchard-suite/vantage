@@ -30,6 +30,7 @@ import { loadSignals } from '../load/signals.ts';
 import { oneForm } from '../documents/one-form.ts';
 import { NoticesSettingSchema, noticesSetting, setNoticesSetting } from '../notify/reach.ts';
 import { inSession, setArea } from '../areas/area.ts';
+import { rekeyCheck, rekeyDryRun, rekeyPending } from '../tracking/rekey.ts';
 
 export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -246,6 +247,20 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     const input = await body(c, z.object({ dryRun: z.boolean().default(true), workspace: z.string().min(1).optional() }));
     return c.json(await oneForm(ctx, { orgId: p.orgId, userId: p.userId, who: who(p), surface: p.surface, inSession: inSession(p), principal: p }, input));
   });
+
+  reg.add({ method: 'post', path: '/admin/rekey', summary: "Move every item to its space's key code (VAN-3144): a kind that kept numbers of its own gives its items to its space's series, each old key still finds its item, and a space that mirrors a tracker is left alone; a dry run (the default) lists, per space, the code it takes and each old key beside its new one, and moves nothing; a real run queues one job per space", tag: 'admin', body: { dryRun: 'true (default) to list what would move' }, auth: 'admin' });
+  app.post('/admin/rekey', async (c) => {
+    const p = principal(c);
+    const input = await body(c, z.object({ dryRun: z.boolean().default(true) }));
+    if (input.dryRun) return c.json({ dryRun: true, ...(await rekeyDryRun(ctx.db, p.orgId)) });
+    const spaces = await rekeyPending(ctx.db, p.orgId);
+    for (const workspace of spaces) await enqueue(ctx.db, { orgId: p.orgId, kind: 'rekey', payload: { workspace }, dedupeKey: `rekey:${workspace}` });
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'items.rekey', surface: p.surface, target: `org:${p.orgId}`, details: { spaces: spaces.length } });
+    return c.json({ dryRun: false, queued: spaces.length }, 202);
+  });
+
+  reg.add({ method: 'get', path: '/admin/rekey', summary: "Check the move to space key codes (VAN-3144): how many items there are, how many keys items gave up, each old key that no longer finds its item (wrong), keys two items share (twice), and the spaces still to move (pending)", tag: 'admin', auth: 'admin' });
+  app.get('/admin/rekey', async (c) => c.json(await rekeyCheck(ctx.db, principal(c).orgId)));
 
   reg.add({ method: 'get', path: '/admin/restores', summary: 'Every restore this hub has been through, newest first: the backup, its tables and rows, and whether the database held the same rows once loaded', tag: 'admin', auth: 'admin' });
   app.get('/admin/restores', async (c) => c.json(await listRestores(ctx.dbRead)));

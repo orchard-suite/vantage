@@ -8,6 +8,7 @@
  * personal workspace; other people's personal workspaces are left out, and
  * naming one in "in" looks there (VAN-5008).
  */
+import { heldKeys, KEY_SHAPE } from '../tracking/keys.ts';
 import { asReadThrough, workspaceForDocument } from '../bundles/door.ts';
 import { narrowPage, narrowYaml, shownPages } from '../access/narrow.ts';
 import { readerNarrowing } from '../access/narrowing.ts';
@@ -192,7 +193,7 @@ interface Matcher {
   readonly words: readonly string[];
 }
 
-function matcher(query: string, regex: boolean): Matcher {
+function matcher(query: string, regex: boolean, held: ReadonlyMap<string, readonly string[]> = new Map()): Matcher {
   if (regex) {
     let re: RegExp;
     try {
@@ -203,7 +204,9 @@ function matcher(query: string, regex: boolean): Matcher {
     return { all: (l) => re.test(l), words: [] };
   }
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return { all: (l) => words.every((w) => l.toLowerCase().includes(w)), words: [...new Set(words.filter((w) => w.length > 2))] };
+  // A word that is a key stands for every key its item held (VAN-3144).
+  const any = words.map((w) => held.get(w) ?? [w]);
+  return { all: (l) => any.every((ws) => ws.some((w) => l.toLowerCase().includes(w))), words: [...new Set(words.filter((w) => w.length > 2))] };
 }
 
 function scan(hays: readonly Hay[], test: (line: string) => boolean): Match[] {
@@ -256,7 +259,9 @@ async function findLines(ctx: AppContext, p: Principal, input: FindInput): Promi
   const regex = input.regex ?? false;
   const { hays, picked, rest } = await haystack(ctx, p, a, input.query, regex);
   const tail = rest ? [rest] : [];
-  const m = matcher(input.query, regex);
+  const keys = regex ? [] : input.query.split(/\s+/).filter((w) => KEY_SHAPE.test(w));
+  const alt = new Map([...(await heldKeys(ctx.dbRead, p.orgId, keys))].map(([k, all]) => [k.toLowerCase(), all.map((x) => x.toLowerCase())]));
+  const m = matcher(input.query, regex, alt);
   const scope = `${plural(hays.length, 'thing')}${picked ? ` (${picked})` : ''}`;
   const matches = scan(hays, m.all);
   if (!matches.length) {

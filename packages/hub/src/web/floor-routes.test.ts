@@ -30,9 +30,9 @@ async function seeded() {
   const agent = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'shop', client: 'claude-code', host: 'laptop-1' });
   const run = (id: string): Principal => ({ ...me.principal, agent: { id: agent.id, label: 'shop on laptop-1' }, surface: 'mcp', run: id });
   await beat(t.ctx, run('run-a'), { repository: 'github.com/example/shop', branch: 'cache' });
-  await claim(t.ctx, run('run-a'), 'SW-1', undefined, 'c1');
-  await claim(t.ctx, run('run-b'), 'SW-2', undefined, 'c2');
-  await finish(t.ctx, run('run-b'), 'SW-2', { run: { summary: 'Reads go through the cache.', proof: ['commit 4242abc'], cost: { amount: 2.4, currency: 'USD' } } }, 'f1');
+  await claim(t.ctx, run('run-a'), 'ADA-1', undefined, 'c1');
+  await claim(t.ctx, run('run-b'), 'ADA-2', undefined, 'c2');
+  await finish(t.ctx, run('run-b'), 'ADA-2', { run: { summary: 'Reads go through the cache.', proof: ['commit 4242abc'], cost: { amount: 2.4, currency: 'USD' } } }, 'f1');
   await grantStanding(t.ctx, me.principal, { agent: agent.id, scope: 'shop', policy: ['file', 'link'], never: ['close'], ends: nextYear });
   const get = async (path: string, who = me) => {
     const r = await t.app.request(path, { headers: who.headers });
@@ -97,14 +97,14 @@ describe("the Floor's pages", () => {
     expect(edit.ruleLock).toBe('Rules here keep decisions for people (by default)');
     const fresh = (await page(`/agents/${agent.id}/delegations/new`, 'delegation')).view;
     expect(fresh.scopes.map((r) => r.value)).toContain('shop');
-    expect(fresh.kinds.map((r) => r.value)).toEqual(['SW']);
+    expect(fresh.kinds.map((r) => r.value)).toEqual(['ada/shop-work']);
     expect((await get(`/agents/${agent.id}/delegations/9`)).status).toBe(404);
   });
 
   test('a run page: its steps folded, what it changed, and its proof', async () => {
     const { page } = await seeded();
     const done = (await page('/runs/run-b', 'run')).view;
-    expect(done.items.map((i) => i.key.k)).toEqual(['SW-2']);
+    expect(done.items.map((i) => i.key.k)).toEqual(['ADA-2']);
     expect(done.steps.length).toBeGreaterThan(0);
     expect(done.proofs.map((x) => x.proof)).toEqual(['commit 4242abc']);
     expect(done.floor).toBeNull();

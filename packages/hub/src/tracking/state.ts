@@ -24,7 +24,10 @@ export interface ItemState {
   readonly orgId: string;
   readonly kindId: string;
   readonly workspaceId: string;
+  /** The series it numbers in (VAN-3144): its space's, or its kind's own while the kind keeps one. */
+  readonly series: string;
   readonly number: number;
+  /** The series' code and the number, as the row last read it: a code that is renamed moves it with no event here. */
   readonly key: string;
   readonly ref: string | null;
   readonly title: string;
@@ -192,7 +195,7 @@ export interface Submitted extends Submitter {
 
 /** What each kind of event sets. An event holds the values it set and never a body's text. */
 export type EventData =
-  | { readonly type: 'created'; readonly key: string; readonly number: number; readonly kindId: string; readonly workspaceId: string; readonly ref: string | null; readonly title: string; readonly state: string; readonly class: StateClass; readonly askerId: string | null; readonly labels: Readonly<Record<string, LabelValue>>; readonly revision: string | null; readonly bodyId: string | null; readonly owner?: Owner | null; readonly scope?: string | null; readonly imported?: Imported; readonly askerAgent?: string | null }
+  | { readonly type: 'created'; readonly key: string; readonly number: number; /** The series it numbers in (VAN-3144); absent on an item made while each kind kept its own, whose series carries the kind's id. */ readonly series?: string; readonly kindId: string; readonly workspaceId: string; readonly ref: string | null; readonly title: string; readonly state: string; readonly class: StateClass; readonly askerId: string | null; readonly labels: Readonly<Record<string, LabelValue>>; readonly revision: string | null; readonly bodyId: string | null; readonly owner?: Owner | null; readonly scope?: string | null; readonly imported?: Imported; readonly askerAgent?: string | null }
   /** A tracker mirror read a change to the ticket (VAN-3076): what it now says, set whole, at the tracker's time of the change. Only the mirror's connector writes one. */
   | { readonly type: 'mirrored'; readonly at: string; readonly title?: string; readonly state?: string; readonly class?: StateClass; readonly labels?: Readonly<Record<string, LabelValue>>; readonly owner?: Owner | null; readonly askerId?: string | null; readonly bodyId?: string }
   /** One entry of the tracker's own history (VAN-3090): who changed which fields there, and when. It reports; the item's state comes from `mirrored`. */
@@ -210,6 +213,10 @@ export type EventData =
   | { readonly type: 'ticked'; readonly text: string; readonly evidence: TickEvidence; readonly run?: string }
   | { readonly type: 'unticked'; readonly text: string; readonly note?: string }
   /** Its kind moved onto another lifecycle (VAN-3071): the state it stood in is no longer drawn, and the kind's restate map put it here; or the state it stands in changed class, and `from` and `to` are the same (VAN-3079). No gate is passed; the save of the kind is the act. */
+  /** The item took another number (VAN-3144): it moved to its space's series, or to another space's. `from` is the key it held. */
+  | { readonly type: 'renumbered'; readonly series: string; readonly number: number; readonly key: string; readonly from: string }
+  /** The item became another kind and kept its key (VAN-3144): it stands in a state of the new kind's lifecycle. */
+  | { readonly type: 'rekinded'; readonly kindId: string; readonly from: string; readonly state: string; readonly class: StateClass; readonly workspaceId?: string }
   | { readonly type: 'restated'; readonly from: string; readonly to: string; readonly class: StateClass; readonly version: string }
   /** Its kind no longer has a label it held (VAN-3085): the kind's relabel map moved the value to another label, or took it off (null). No gate is passed; the save of the kind is the act. */
   | { readonly type: 'relabeled'; readonly labels: Readonly<Record<string, LabelValue | null>>; readonly version: string }
@@ -363,6 +370,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       orgId,
       kindId: d.kindId,
       workspaceId: d.workspaceId,
+      series: d.series ?? d.kindId,
       number: d.number,
       key: d.key,
       ref: d.ref,
@@ -441,6 +449,10 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
         ...(moved ? { state: d.state!, class: d.class ?? before.class, stateSince: d.at, enteredFrom: before.state, began: before.began ?? (d.class === 'in-progress' ? d.at : null), grade: (d.class ?? before.class) === 'done' ? 'attested' : null } : {}),
       };
     }
+    case 'renumbered':
+      return { ...s, series: d.series, number: d.number, key: d.key };
+    case 'rekinded':
+      return { ...s, kindId: d.kindId, ...(d.workspaceId ? { workspaceId: d.workspaceId } : {}), state: d.state, class: d.class, ...(d.state !== before.state ? { stateSince: e.at, enteredFrom: before.state } : {}) };
     case 'restated': {
       const grade = d.class === 'done' ? (before.grade ?? 'attested') : null;
       // Its state only changed class: it reached the state when it did, from where it came.

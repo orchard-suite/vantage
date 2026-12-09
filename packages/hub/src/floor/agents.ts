@@ -106,7 +106,7 @@ export async function agentCards(ctx: AppContext, p: Principal, only?: string): 
 export interface AgentDelegation {
   readonly number: number;
   readonly state: ReturnType<typeof standingState>;
-  readonly over: { readonly kind: 'scope'; readonly id: string; readonly name: string } | { readonly kind: 'kind'; readonly prefix: string; readonly name: string };
+  readonly over: { readonly kind: 'scope'; readonly id: string; readonly name: string } | { readonly kind: 'kind'; readonly address: string; readonly name: string };
   readonly policy: readonly PolicyAct[];
   readonly never: readonly PolicyAct[];
   readonly ends: string;
@@ -126,8 +126,8 @@ export interface AgentWhole {
 
 /** An agent's delegations, newest first, with what each covers in words. */
 export async function delegationsOf(ctx: AppContext, orgId: string, agentId: string): Promise<AgentDelegation[]> {
-  const rows = await ctx.dbRead.query<{ number: number; scope: string | null; kind_id: string | null; policy: PolicyAct[]; never: PolicyAct[] | null; ends: string | Date; quiet_days: number; granted_by: string; granted_at: Date; revoked_at: Date | null; scope_name: string | null; prefix: string | null; kind_name: string | null; grantor: string | null }>(
-    `select d.number, d.scope, d.kind_id, d.policy, d.never, d.ends, d.quiet_days, d.granted_by, d.granted_at, d.revoked_at, s.name as scope_name, k.prefix, k.name as kind_name, coalesce(u.display_name, u.email, u.subject) as grantor
+  const rows = await ctx.dbRead.query<{ number: number; scope: string | null; kind_id: string | null; policy: PolicyAct[]; never: PolicyAct[] | null; ends: string | Date; quiet_days: number; granted_by: string; granted_at: Date; revoked_at: Date | null; scope_name: string | null; address: string | null; kind_name: string | null; grantor: string | null }>(
+    `select d.number, d.scope, d.kind_id, d.policy, d.never, d.ends, d.quiet_days, d.granted_by, d.granted_at, d.revoked_at, s.name as scope_name, k.address, k.name as kind_name, coalesce(u.display_name, u.email, u.subject) as grantor
        from standing_delegations d left join scopes s on s.org_id = d.org_id and s.id = d.scope left join item_kinds k on k.id = d.kind_id left join users u on u.id = d.granted_by
       where d.org_id = $1 and d.agent_id = $2 order by d.number desc limit 50`,
     [orgId, agentId],
@@ -137,7 +137,7 @@ export async function delegationsOf(ctx: AppContext, orgId: string, agentId: str
     return {
       number: Number(r.number),
       state: standingState({ revokedAt: r.revoked_at ? 'yes' : null, ends } satisfies Pick<Standing, 'revokedAt' | 'ends'>),
-      over: r.scope !== null ? { kind: 'scope', id: r.scope, name: r.scope_name ?? r.scope } : { kind: 'kind', prefix: r.prefix ?? 'a deleted kind', name: r.kind_name ?? '' },
+      over: r.scope !== null ? { kind: 'scope', id: r.scope, name: r.scope_name ?? r.scope } : { kind: 'kind', address: r.address ?? 'a deleted kind', name: r.kind_name ?? '' },
       policy: r.policy,
       never: r.never ?? [],
       ends,

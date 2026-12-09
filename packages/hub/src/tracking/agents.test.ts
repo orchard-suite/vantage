@@ -30,7 +30,7 @@ async function seeded() {
   // The other agent's person owns the work and hands it to agents, so it is in their queue (VAN-3024).
   for (const [i, title] of ['Cache the prices', 'Read through the cache', 'Retire the old reports'].entries()) {
     await put(t.ctx, me.principal, { kind: 'SW', title, owner: 'other-agent@example.com' }, `p${i}`);
-    await put(t.ctx, other.principal, { item: `SW-${i + 1}`, delegate: true }, `d${i}`);
+    await put(t.ctx, other.principal, { item: `AUTH-${i + 1}`, delegate: true }, `d${i}`);
   }
   return { t, me, other, ws };
 }
@@ -61,14 +61,14 @@ const lapse = (t: Awaited<ReturnType<typeof seeded>>['t'], key: string) => t.ctx
 describe('agents on items', () => {
   test('one claim holds an item; the queue passes it over, and offers it again when the claim runs out', async () => {
     const { t, me, other } = await seeded();
-    expect((await queue(t.ctx, other.principal)).cards.map((c) => c.key)).toEqual(['SW-1', 'SW-2', 'SW-3']);
-    expect((await claim(t.ctx, me.principal, 'SW-1', undefined, 'c1')).line).toBe('SW-1 is claimed by you for 20 minutes; any call you make on it renews the claim; note only what a teammate needs (guide#notes-on-an-item)');
-    expect((await refusal(claim(t.ctx, other.principal, 'SW-1', undefined, 'c2'))).message).toContain('is claimed by another person; vantage_queue offers it again when the claim runs out at');
-    expect((await queue(t.ctx, other.principal)).cards.map((c) => c.key)).toEqual(['SW-2', 'SW-3']);
-    await lapse(t, 'SW-1');
-    expect((await queue(t.ctx, other.principal)).cards.map((c) => c.key)).toContain('SW-1');
-    await claim(t.ctx, other.principal, 'SW-1', undefined, 'c3');
-    const item = (await findItem(t.ctx, other.principal, 'SW-1')).item;
+    expect((await queue(t.ctx, other.principal)).cards.map((c) => c.key)).toEqual(['AUTH-1', 'AUTH-2', 'AUTH-3']);
+    expect((await claim(t.ctx, me.principal, 'AUTH-1', undefined, 'c1')).line).toBe('AUTH-1 is claimed by you for 20 minutes; any call you make on it renews the claim; note only what a teammate needs (guide#notes-on-an-item)');
+    expect((await refusal(claim(t.ctx, other.principal, 'AUTH-1', undefined, 'c2'))).message).toContain('is claimed by another person; vantage_queue offers it again when the claim runs out at');
+    expect((await queue(t.ctx, other.principal)).cards.map((c) => c.key)).toEqual(['AUTH-2', 'AUTH-3']);
+    await lapse(t, 'AUTH-1');
+    expect((await queue(t.ctx, other.principal)).cards.map((c) => c.key)).toContain('AUTH-1');
+    await claim(t.ctx, other.principal, 'AUTH-1', undefined, 'c3');
+    const item = (await findItem(t.ctx, other.principal, 'AUTH-1')).item;
     expect(item.holders).toEqual([other.principal.userId]);
     expect(item.claim?.userId).toBe(other.principal.userId);
   });
@@ -77,23 +77,23 @@ describe('agents on items', () => {
     const { t, me, other } = await seeded();
     const first = { ...other.principal, run: 'run-1' };
     const second = { ...other.principal, run: 'run-2' };
-    await claim(t.ctx, first, 'SW-1', undefined, 'c1');
-    expect((await refusal(claim(t.ctx, second, 'SW-1', undefined, 'c2'))).message).toContain('is claimed by another run of yours; vantage_queue offers it again when the claim runs out at');
-    expect((await queue(t.ctx, second)).cards.map((c) => c.key)).not.toContain('SW-1');
-    expect((await queue(t.ctx, first)).cards.map((c) => c.key)).toContain('SW-1');
-    expect((await refusal(renew(t.ctx, second, 'SW-1', 'r2'))).message).toContain('you hold no claim on SW-1');
-    expect((await refusal(finish(t.ctx, second, 'SW-1', { run: { summary: 'Not mine.', proof: [] } }, 'f2'))).message).toContain('the run that holds it finishes it');
-    expect((await claim(t.ctx, first, 'SW-1', undefined, 'c3')).line).toContain('is claimed by you');
-    expect((await renew(t.ctx, first, 'SW-1', 'r1')).line).toContain('more minutes');
-    const held = (await findItem(t.ctx, me.principal, 'SW-1')).item.claim!;
+    await claim(t.ctx, first, 'AUTH-1', undefined, 'c1');
+    expect((await refusal(claim(t.ctx, second, 'AUTH-1', undefined, 'c2'))).message).toContain('is claimed by another run of yours; vantage_queue offers it again when the claim runs out at');
+    expect((await queue(t.ctx, second)).cards.map((c) => c.key)).not.toContain('AUTH-1');
+    expect((await queue(t.ctx, first)).cards.map((c) => c.key)).toContain('AUTH-1');
+    expect((await refusal(renew(t.ctx, second, 'AUTH-1', 'r2'))).message).toContain('you hold no claim on AUTH-1');
+    expect((await refusal(finish(t.ctx, second, 'AUTH-1', { run: { summary: 'Not mine.', proof: [] } }, 'f2'))).message).toContain('the run that holds it finishes it');
+    expect((await claim(t.ctx, first, 'AUTH-1', undefined, 'c3')).line).toContain('is claimed by you');
+    expect((await renew(t.ctx, first, 'AUTH-1', 'r1')).line).toContain('more minutes');
+    const held = (await findItem(t.ctx, me.principal, 'AUTH-1')).item.claim!;
     expect(held).toMatchObject({ userId: other.principal.userId, run: 'run-1', agentId: null });
     // With no run named, an agent is its own run, and a person with no agent is theirs.
     const row = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
     const asAgent = { ...me.principal, agent: { id: row.id, label: 'vantage on laptop-1' } };
-    await claim(t.ctx, asAgent, 'SW-2', undefined, 'c4');
-    expect((await findItem(t.ctx, me.principal, 'SW-2')).item.claim).toMatchObject({ run: `agent:${row.id}`, agentId: row.id });
-    expect((await refusal(claim(t.ctx, me.principal, 'SW-2', undefined, 'c5'))).message).toContain('another run of yours (vantage on laptop-1)');
-    const [card] = await get(t.ctx, me.principal, ['SW-2']);
+    await claim(t.ctx, asAgent, 'AUTH-2', undefined, 'c4');
+    expect((await findItem(t.ctx, me.principal, 'AUTH-2')).item.claim).toMatchObject({ run: `agent:${row.id}`, agentId: row.id });
+    expect((await refusal(claim(t.ctx, me.principal, 'AUTH-2', undefined, 'c5'))).message).toContain('another run of yours (vantage on laptop-1)');
+    const [card] = await get(t.ctx, me.principal, ['AUTH-2']);
     expect(card && 'card' in card && card.card.claim).toMatch(/^vantage on laptop-1 for author@example.com until .* UTC, run agt_/);
   });
 
@@ -101,83 +101,83 @@ describe('agents on items', () => {
     const { t, me } = await seeded();
     const one = await laptop(t, { url: 'http://hub.test', token: me.token });
     const two = await laptop(t, { url: 'http://hub.test', token: me.token });
-    expect(await one.call('vantage_item', { actions: [{ item: 'SW-3', claim: true }] })).toContain('is claimed by you');
-    expect(await two.call('vantage_item', { actions: [{ item: 'SW-3', claim: true }] })).toContain('is claimed by another run of yours');
-    expect(await one.call('vantage_item', { actions: [{ item: 'SW-3', renew: true }] })).toContain('more minutes');
+    expect(await one.call('vantage_item', { actions: [{ item: 'AUTH-3', claim: true }] })).toContain('is claimed by you');
+    expect(await two.call('vantage_item', { actions: [{ item: 'AUTH-3', claim: true }] })).toContain('is claimed by another run of yours');
+    expect(await one.call('vantage_item', { actions: [{ item: 'AUTH-3', renew: true }] })).toContain('more minutes');
   });
 
   test("a laptop's run is its runtime's session, and a finish with no cost carries the estate's meter's", async () => {
     const { t, me } = await seeded();
     const asked: string[] = [];
     const lap = await laptop(t, { url: 'http://hub.test', token: me.token }, { run: 'session-7', costOf: async (run) => (asked.push(run), { amount: 1.5, currency: 'USD', tokens: 9000 }) });
-    expect(await lap.call('vantage_item', { actions: [{ item: 'SW-3', claim: true }] })).toContain('is claimed by you');
-    expect((await findItem(t.ctx, me.principal, 'SW-3')).item.claim).toMatchObject({ run: 'session-7' });
-    expect(await lap.call('vantage_item', { actions: [{ item: 'SW-3', finish: { summary: 'Priced it.' } }] })).toContain('run recorded');
+    expect(await lap.call('vantage_item', { actions: [{ item: 'AUTH-3', claim: true }] })).toContain('is claimed by you');
+    expect((await findItem(t.ctx, me.principal, 'AUTH-3')).item.claim).toMatchObject({ run: 'session-7' });
+    expect(await lap.call('vantage_item', { actions: [{ item: 'AUTH-3', finish: { summary: 'Priced it.' } }] })).toContain('run recorded');
     expect(asked).toEqual(['session-7']);
-    await lap.call('vantage_item', { actions: [{ item: 'SW-2', claim: true }] });
-    await lap.call('vantage_item', { actions: [{ item: 'SW-2', finish: { summary: 'Mine.', cost: { amount: 0.2, currency: 'USD' } } }] });
+    await lap.call('vantage_item', { actions: [{ item: 'AUTH-2', claim: true }] });
+    await lap.call('vantage_item', { actions: [{ item: 'AUTH-2', finish: { summary: 'Mine.', cost: { amount: 0.2, currency: 'USD' } } }] });
     expect(asked).toEqual(['session-7']);
-    const costs = await t.ctx.db.query<{ key: string; cost: unknown }>("select i.key, e.data -> 'run' -> 'cost' as cost from item_events e join items i on i.id = e.item_id where e.type = 'ran' and i.key in ('SW-2', 'SW-3') order by i.key");
+    const costs = await t.ctx.db.query<{ key: string; cost: unknown }>("select i.key, e.data -> 'run' -> 'cost' as cost from item_events e join items i on i.id = e.item_id where e.type = 'ran' and i.key in ('AUTH-2', 'AUTH-3') order by i.key");
     expect(costs).toEqual([
-      { key: 'SW-2', cost: { amount: 0.2, currency: 'USD' } },
-      { key: 'SW-3', cost: { amount: 1.5, currency: 'USD', tokens: 9000 } },
+      { key: 'AUTH-2', cost: { amount: 0.2, currency: 'USD' } },
+      { key: 'AUTH-3', cost: { amount: 1.5, currency: 'USD', tokens: 9000 } },
     ]);
   });
 
   test('a claimant\'s own call renews a claim past its half, with no heartbeat from the model', async () => {
     const { t, me } = await seeded();
-    await claim(t.ctx, me.principal, 'SW-1', undefined, 'c1');
-    await t.ctx.db.query("update items set claim_until = now() + interval '5 minutes' where key = 'SW-1'");
-    expect((await note(t.ctx, me.principal, 'SW-1', 'halfway', 'n1')).line).toBe('noted on SW-1');
-    const after = (await findItem(t.ctx, me.principal, 'SW-1')).item.claim!;
+    await claim(t.ctx, me.principal, 'AUTH-1', undefined, 'c1');
+    await t.ctx.db.query("update items set claim_until = now() + interval '5 minutes' where key = 'AUTH-1'");
+    expect((await note(t.ctx, me.principal, 'AUTH-1', 'halfway', 'n1')).line).toBe('noted on AUTH-1');
+    const after = (await findItem(t.ctx, me.principal, 'AUTH-1')).item.claim!;
     expect(Date.parse(after.until) - Date.now()).toBeGreaterThan(15 * 60_000);
-    const types = await t.ctx.db.query<{ type: string }>("select e.type from item_events e join items i on i.id = e.item_id where i.key = 'SW-1' order by e.position");
+    const types = await t.ctx.db.query<{ type: string }>("select e.type from item_events e join items i on i.id = e.item_id where i.key = 'AUTH-1' order by e.position");
     // The renewal moved the claim's end in its row and appended nothing (VAN-3121).
     expect(types.map((r) => r.type)).toEqual(['created', 'delegated', 'claimed', 'noted']);
-    await t.ctx.db.query("update items set claim_until = now() + interval '5 minutes' where key = 'SW-1'");
-    expect((await renew(t.ctx, me.principal, 'SW-1', 'r1')).line).toContain('more minutes');
-    expect(Date.parse((await findItem(t.ctx, me.principal, 'SW-1')).item.claim!.until) - Date.now()).toBeGreaterThan(15 * 60_000);
-    expect((await t.ctx.db.query("select 1 from item_events e join items i on i.id = e.item_id where i.key = 'SW-1'")).length).toBe(4);
+    await t.ctx.db.query("update items set claim_until = now() + interval '5 minutes' where key = 'AUTH-1'");
+    expect((await renew(t.ctx, me.principal, 'AUTH-1', 'r1')).line).toContain('more minutes');
+    expect(Date.parse((await findItem(t.ctx, me.principal, 'AUTH-1')).item.claim!.until) - Date.now()).toBeGreaterThan(15 * 60_000);
+    expect((await t.ctx.db.query("select 1 from item_events e join items i on i.id = e.item_id where i.key = 'AUTH-1'")).length).toBe(4);
   });
 
   test('finishing is one call: a run record, a move, and the release, and the next run reads the handoff in the queue', async () => {
     const { t, me, other } = await seeded();
-    await claim(t.ctx, me.principal, 'SW-1', undefined, 'c1');
-    await move(t.ctx, me.principal, 'SW-1', { to: 'doing' }, 'm1');
-    const done = await finish(t.ctx, me.principal, 'SW-1', { move: 'review', run: { summary: 'Cached the price list behind the API.', proof: ['commit abc1234'], handoff: 'The cache warms on deploy; check the miss rate.', seconds: 640, cost: { amount: 0.42, currency: 'USD', tokens: 81000 } } }, 'f1');
-    expect(done.line).toBe('SW-1 run recorded, moved doing → review, and released');
-    const item = (await findItem(t.ctx, me.principal, 'SW-1')).item;
+    await claim(t.ctx, me.principal, 'AUTH-1', undefined, 'c1');
+    await move(t.ctx, me.principal, 'AUTH-1', { to: 'doing' }, 'm1');
+    const done = await finish(t.ctx, me.principal, 'AUTH-1', { move: 'review', run: { summary: 'Cached the price list behind the API.', proof: ['commit abc1234'], handoff: 'The cache warms on deploy; check the miss rate.', seconds: 640, cost: { amount: 0.42, currency: 'USD', tokens: 81000 } } }, 'f1');
+    expect(done.line).toBe('AUTH-1 run recorded, moved doing → review, and released');
+    const item = (await findItem(t.ctx, me.principal, 'AUTH-1')).item;
     expect(item.state).toBe('review');
     expect(item.holders).toEqual([]);
     expect(item.claim).toBeNull();
-    const [card] = await get(t.ctx, me.principal, ['SW-1']);
+    const [card] = await get(t.ctx, me.principal, ['AUTH-1']);
     expect(card && 'card' in card && card.card.runs).toBe(1);
-    const next = (await queue(t.ctx, other.principal)).cards.find((c) => c.key === 'SW-1');
+    const next = (await queue(t.ctx, other.principal)).cards.find((c) => c.key === 'AUTH-1');
     expect(next?.handoff).toBe('The cache warms on deploy; check the miss rate.');
   });
 
   test('a question keeps the item where it is and waits on a person, out of the queue, until the answer clears it', async () => {
     const { t, me, other } = await seeded();
-    await claim(t.ctx, other.principal, 'SW-2', undefined, 'c1');
-    await move(t.ctx, other.principal, 'SW-2', { to: 'doing' }, 'm1');
-    expect((await ask(t.ctx, other.principal, 'SW-2', 'Which region holds the cache?', 'a1')).line).toBe('SW-2 asks a person; it stays in doing and waits on their answer');
-    expect((await queue(t.ctx, me.principal)).cards.map((c) => c.key)).not.toContain('SW-2');
-    expect((await queue(t.ctx, other.principal)).cards.map((c) => c.key)).not.toContain('SW-2');
-    expect((await answerQuestion(t.ctx, me.principal, 'SW-2', { text: 'Central US.' }, 'a2')).line).toBe('SW-2 answered; it stays in doing');
+    await claim(t.ctx, other.principal, 'AUTH-2', undefined, 'c1');
+    await move(t.ctx, other.principal, 'AUTH-2', { to: 'doing' }, 'm1');
+    expect((await ask(t.ctx, other.principal, 'AUTH-2', 'Which region holds the cache?', 'a1')).line).toBe('AUTH-2 asks a person; it stays in doing and waits on their answer');
+    expect((await queue(t.ctx, me.principal)).cards.map((c) => c.key)).not.toContain('AUTH-2');
+    expect((await queue(t.ctx, other.principal)).cards.map((c) => c.key)).not.toContain('AUTH-2');
+    expect((await answerQuestion(t.ctx, me.principal, 'AUTH-2', { text: 'Central US.' }, 'a2')).line).toBe('AUTH-2 answered; it stays in doing');
     // Answered, it is back with the run that asked, which still holds its claim.
-    expect((await queue(t.ctx, other.principal)).cards.map((c) => c.key)).toContain('SW-2');
-    expect((await queue(t.ctx, me.principal)).cards.map((c) => c.key)).not.toContain('SW-2');
+    expect((await queue(t.ctx, other.principal)).cards.map((c) => c.key)).toContain('AUTH-2');
+    expect((await queue(t.ctx, me.principal)).cards.map((c) => c.key)).not.toContain('AUTH-2');
   });
 
   test('an agent takes an item, reads it, and finishes it in a fixed number of calls through the door', async () => {
     const { t, other } = await seeded();
     const hub = await agent(t, other.headers);
     const q = await hub.call('vantage_tool', { tool: 'vantage_queue', arguments: { limit: 1 } });
-    expect(q).toContain('[SW-1](http://hub.test/w/author/work/SW-1)  open  Cache the prices');
-    await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'SW-1', claim: true }, { item: 'SW-1', move: 'doing' }] } });
-    await hub.call('vantage_read', { addresses: ['SW-1'] });
-    const end = await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'SW-1', finish: { move: 'done', summary: 'Cached it.', proof: ['commit abc1234'] } }] } });
-    expect(end).toBe('SW-1 (Cache the prices) run recorded, moved doing → done, and released http://hub.test/w/author/work/SW-1');
+    expect(q).toContain('[AUTH-1](http://hub.test/w/author/work/AUTH-1)  open  Cache the prices');
+    await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-1', claim: true }, { item: 'AUTH-1', move: 'doing' }] } });
+    await hub.call('vantage_read', { addresses: ['AUTH-1'] });
+    const end = await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-1', finish: { move: 'done', summary: 'Cached it.', proof: ['commit abc1234'] } }] } });
+    expect(end).toBe('AUTH-1 (Cache the prices) run recorded, moved doing → done, and released http://hub.test/w/author/work/AUTH-1');
     expect(hub.cost.calls).toBe(4);
   });
 
@@ -186,10 +186,10 @@ describe('agents on items', () => {
     expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: BUILDS }) })).status).toBe(201);
     const builder = await t.bearer('builder');
     await put(t.ctx, me.principal, { kind: 'BLD', title: 'Build the price cache' }, 'b1');
-    expect((await queue(t.ctx, builder.principal)).cards.map((c) => c.key)).toEqual(['BLD-1']);
-    expect((await claim(t.ctx, builder.principal, 'BLD-1', undefined, 'c1')).line).toContain('BLD-1 is claimed by you');
-    await move(t.ctx, builder.principal, 'BLD-1', { to: 'doing' }, 'm1');
-    expect((await finish(t.ctx, builder.principal, 'BLD-1', { move: 'done', run: { summary: 'Built it.', proof: [] } }, 'f1')).line).toBe('BLD-1 run recorded, moved doing → done, and released');
+    expect((await queue(t.ctx, builder.principal)).cards.map((c) => c.key)).toEqual(['AUTH-4']);
+    expect((await claim(t.ctx, builder.principal, 'AUTH-4', undefined, 'c1')).line).toContain('AUTH-4 is claimed by you');
+    await move(t.ctx, builder.principal, 'AUTH-4', { to: 'doing' }, 'm1');
+    expect((await finish(t.ctx, builder.principal, 'AUTH-4', { move: 'done', run: { summary: 'Built it.', proof: [] } }, 'f1')).line).toBe('AUTH-4 run recorded, moved doing → done, and released');
   });
 
   test('a person a role names who first signs in after the item was made is offered it, and so is a team made later', async () => {
@@ -198,9 +198,9 @@ describe('agents on items', () => {
     expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
     await put(t.ctx, me.principal, { kind: 'BLD', title: 'Build the price cache' }, 'b1');
     const builder = await t.bearer('builder');
-    expect((await queue(t.ctx, builder.principal)).cards.map((c) => c.key)).toEqual(['BLD-1']);
+    expect((await queue(t.ctx, builder.principal)).cards.map((c) => c.key)).toEqual(['AUTH-4']);
     const night = await t.bearer('night-owl', { groups: ['night-shift'] });
-    expect((await queue(t.ctx, night.principal)).cards.map((c) => c.key)).toEqual(['BLD-1']);
+    expect((await queue(t.ctx, night.principal)).cards.map((c) => c.key)).toEqual(['AUTH-4']);
   });
 
   test('a kind saved with another roster names its open items again', async () => {
@@ -212,31 +212,33 @@ describe('agents on items', () => {
     expect((await queue(t.ctx, second.principal)).cards).toEqual([]);
     const hub = await agent(t, me.headers);
     expect(await hub.call('vantage_patch', { edits: [{ address: `${ws.slug}/builds`, old: 'builder: [builder@example.com]', new: 'builder: [second-builder@example.com]' }] })).toContain('saved');
-    expect((await queue(t.ctx, second.principal)).cards.map((c) => c.key)).toEqual(['BLD-1']);
+    expect((await queue(t.ctx, second.principal)).cards.map((c) => c.key)).toEqual(['AUTH-4']);
     expect((await queue(t.ctx, builder.principal)).cards).toEqual([]);
   });
 
   test('a person named only as a holder makes their moves, but neither claims the item nor writes its runs', async () => {
     const { t, me } = await seeded();
     const helper = await t.bearer('helper');
-    await hold(t.ctx, me.principal, 'SW-1', 'helper@example.com', 'h1');
-    expect((await refusal(finish(t.ctx, helper.principal, 'SW-1', { run: { summary: 'I did it.', proof: [] } }, 'f1'))).status).toBe(403);
-    expect((await refusal(claim(t.ctx, helper.principal, 'SW-1', undefined, 'c1'))).status).toBe(403);
-    expect(Number((await t.ctx.db.query<{ n: number }>("select count(*)::int as n from item_events e join items i on i.id = e.item_id where i.key = 'SW-1' and e.type = 'ran'"))[0]!.n)).toBe(0);
+    await hold(t.ctx, me.principal, 'AUTH-1', 'helper@example.com', 'h1');
+    expect((await refusal(finish(t.ctx, helper.principal, 'AUTH-1', { run: { summary: 'I did it.', proof: [] } }, 'f1'))).status).toBe(403);
+    expect((await refusal(claim(t.ctx, helper.principal, 'AUTH-1', undefined, 'c1'))).status).toBe(403);
+    expect(Number((await t.ctx.db.query<{ n: number }>("select count(*)::int as n from item_events e join items i on i.id = e.item_id where i.key = 'AUTH-1' and e.type = 'ran'"))[0]!.n)).toBe(0);
   });
 
   test('an agent with a disk checks a kind out as files, edits one, makes one, and syncs both', async () => {
-    const { t, me } = await seeded();
+    const { t, me, ws } = await seeded();
     const lap = await laptop(t, { url: 'http://hub.test', token: me.token });
     const dir = mkdtempSync(join(tmpdir(), 'vantage-work-'));
     expect(await lap.call('vantage_checkout', { address: 'SW', dir })).toContain('3');
-    const file = readdirSync(join(dir, 'work', 'SW')).find((f) => f.startsWith('SW-1-'))!;
-    const path = join(dir, 'work', 'SW', file);
+    // The items sit under the kind's address, so a new file there is made in that kind.
+    const folder = join(dir, 'work', ws.slug, 'shop-work');
+    const file = readdirSync(folder).find((f) => f.startsWith('AUTH-1-'))!;
+    const path = join(folder, file);
     writeFileSync(path, `${readFileSync(path, 'utf8').trimEnd()}\n\n## Done when\n\nPrices answer from the cache.\n`);
-    writeFileSync(join(dir, 'work', 'SW', 'new.md'), '---\ntitle: Watch the cache\n---\n\nAlert on the miss rate.\n');
+    writeFileSync(join(folder, 'new.md'), '---\ntitle: Watch the cache\n---\n\nAlert on the miss rate.\n');
     const synced = await lap.call('vantage_sync', { dir });
-    expect(synced).toContain('saved SW-1 (body)');
-    expect(synced).toContain('created SW-4: Watch the cache');
-    expect(readdirSync(join(dir, 'work', 'SW')).some((f) => f.startsWith('SW-4-'))).toBe(true);
+    expect(synced).toContain('saved AUTH-1 (body)');
+    expect(synced).toContain('created AUTH-4: Watch the cache');
+    expect(readdirSync(folder).some((f) => f.startsWith('AUTH-4-'))).toBe(true);
   });
 });

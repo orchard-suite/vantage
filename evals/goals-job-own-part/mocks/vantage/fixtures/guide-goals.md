@@ -4,7 +4,7 @@ A team keeps its goals for a year in a kind built on the shipped `goal`
 (VAN-3085), and so does a person, in their personal workspace:
 
 ```yaml
-kind: { prefix: GOAL, name: Platform goals, base: goal }
+kind: { name: Platform goals, base: goal }
 views: []
 ```
 
@@ -128,7 +128,7 @@ and files stay with the child's own readers.
 - `vantage_outline GOAL#2027` lists one kind's goals for a year: those
   whose `year` is 2027 or whose period reaches into it.
   `vantage_outline <workspace>#goals:2027` reads every goal of the
-  workspace for that year, whatever its prefix, nested under their
+  workspace for that year, whatever its kind, nested under their
   first parents, each with its state, weight, owner, the goals it is
   part of with their shares, and its progress (`<workspace>#goals` is this year).
   It names the other years to read: each year the workspace holds goals
@@ -153,7 +153,6 @@ and files stay with the child's own readers.
 
   ```yaml
   kind:
-    prefix: DEPT
     name: Department goals
     base: goal
     goals:
@@ -173,7 +172,7 @@ and files stay with the child's own readers.
   the rollups, and the counts show it once. A copy that children still
   link `part-of` is refused until they link the new goal.
 - `base: goal` in a query finds every goal you may read, whatever its
-  kind's prefix: `vantage_outline {"address": "?base: goal owner: me
+  kind: `vantage_outline {"address": "?base: goal owner: me
   label: year=2026"}` for a person's, `?base: goal workspace: <slug>
   label: year=2026` for a workspace's (guide#queries). Every view draws a
   goal as one bar in two shades, attributed then attested: its page, the
@@ -210,7 +209,7 @@ alone, as the person it acts for. Each `vantage_item` call goes through
 | Link work to it | `{"item": "PLAN-12", "link": {"rel": "toward", "target": "GOAL-3"}}` |
 | Write the review | `vantage_read {"addresses": ["GOAL-3#measure", "GOAL-3#notes", "GOAL-3#toward", "GOAL-3#files"]}`, then save the review as a note on the goal |
 | Close the year | `{"item": "GOAL-3", "move": "achieved", "note": "..."}`, or `missed` or `dropped`, each with its note; a draft only drops |
-| Start next year | `vantage_write` to the kind's prefix, a draft under its parent: |
+| Start next year | `vantage_write` to the kind's list, a draft under its parent: |
 
 ```markdown
 ---

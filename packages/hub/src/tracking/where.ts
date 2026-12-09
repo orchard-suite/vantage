@@ -4,6 +4,7 @@
  * a query, and a command narrow the same way, so a filter means the same
  * everywhere; the query language compiles to this and nothing else.
  */
+import { kindIsNamed, kindNames } from './kinds.ts';
 import type { BaseKind } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -126,7 +127,7 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     params.push(v);
     where.push(sql(params.length));
   };
-  if (q.kinds?.length) add((n) => `k.prefix = any($${n}::text[])`, q.kinds.map((k) => k.toUpperCase()));
+  if (q.kinds?.length) add((n) => kindIsNamed('k', n), kindNames(q.kinds));
   // A definition saved before chains carried their root names its shipped base itself.
   if (q.bases?.length) add((n) => `coalesce(k.definition ->> 'root', k.definition ->> 'base') = any($${n}::text[])`, [...q.bases]);
   if (q.state) add((n) => `i.state = $${n}`, q.state);
@@ -151,7 +152,8 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
   if (q.open) where.push("i.class not in ('done', 'parked')");
   if (q.discarded) where.push('i.discarded is not null');
   if (q.held !== undefined) where.push(q.held ? "i.holders <> '[]'::jsonb" : "i.holders = '[]'::jsonb");
-  if (q.keys) add((n) => `i.key = any($${n}::text[])`, [...q.keys]);
+  // By any key the item holds or held (VAN-3144).
+  if (q.keys) add((n) => `i.id in (select x.item_id from item_keys x where x.org_id = i.org_id and x.key = any($${n}::text[]))`, [...q.keys]);
   if (q.ids) add((n) => `i.id = any($${n}::text[])`, [...q.ids]);
   if (q.workspaces) add((n) => `i.workspace_id = any($${n}::text[])`, [...q.workspaces]);
   if (q.owner === 'none') where.push('i.owner_id is null');
@@ -206,7 +208,7 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     const m = /^([A-Z][A-Z0-9]{1,11})-(\d{1,9})$/.exec(q.after);
     if (!m) throw badRequest('after names an item by its key, SW-12');
     params.push(m[1]);
-    add((n) => `(k.prefix > $${n - 1} or (k.prefix = $${n - 1} and i.number > $${n}::int))`, Number(m[2]));
+    add((n) => `(split_part(i.key, '-', 1) > $${n - 1} or (split_part(i.key, '-', 1) = $${n - 1} and i.number > $${n}::int))`, Number(m[2]));
   }
   if (q.q?.trim()) add((n) => `i.search @@ plainto_tsquery('english', $${n})`, q.q.trim());
   if (q.typed?.trim()) add((n) => `(i.key ilike $${n} || '%' or i.title ilike '%' || $${n} || '%')`, likeText(q.typed.trim()));

@@ -11,7 +11,7 @@ import type { AppContext } from '../context.ts';
 import { runOf, type Principal } from '../auth/principal.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { NEXT_ROUND, RUN_TEXT_MAX } from './state.ts';
-import type { KindDef } from './kinds.ts';
+import { kindIsNamed, kindNames, type KindDef } from './kinds.ts';
 import { climb, climbReach } from './climb.ts';
 import { ASKED, STARTED, WAITS } from './facts.ts';
 import { STALE } from './sql-rules.ts';
@@ -113,8 +113,8 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
   const params: unknown[] = [p.orgId, p.agent?.id ?? '', p.userId, [...p.teamIds], runOf(p), dayOf()];
   let kinds = '';
   if (opts.kinds?.length) {
-    params.push(opts.kinds.map((k) => k.toUpperCase()));
-    kinds = ` and k.prefix = any($${params.length}::text[])`;
+    params.push(kindNames(opts.kinds));
+    kinds = ` and ${kindIsNamed('k', params.length)}`;
   }
   const within = withinWhere(await reachOf(ctx, p), params.length + 1);
   params.push(...within.params);
@@ -140,8 +140,8 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
   const waiting = full.length ? Number((await ctx.db.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where ${open} and ${limited}`, params))[0]?.n ?? 0) : 0;
   const limit = Math.min(Math.max(1, opts.limit ?? 5), 20);
   const steers = await anySteering(ctx.db, p.orgId);
-  const found = await ctx.db.query<{ id: string; key: string; title: string; state: string; class: string; began: Date | null; prefix: string; files: number; definition: KindDef; document_id: string; parent_id: string | null; workspace_id: string; scope: string | null; serves: string | null; resume_until: Date | null; open_work: number | null }>(
-    `select i.open_work, i.began, i.id, i.key, i.title, i.state, i.class, k.prefix, i.files, k.definition, k.document_id, i.parent_id, i.workspace_id, i.scope, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as serves, case when i.resume_agent = $2 and i.resume_until > now() then i.resume_until end as resume_until
+  const found = await ctx.db.query<{ id: string; key: string; title: string; state: string; class: string; began: Date | null; address: string; files: number; definition: KindDef; document_id: string; parent_id: string | null; workspace_id: string; scope: string | null; serves: string | null; resume_until: Date | null; open_work: number | null }>(
+    `select i.open_work, i.began, i.id, i.key, i.title, i.state, i.class, k.address, i.files, k.definition, k.document_id, i.parent_id, i.workspace_id, i.scope, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as serves, case when i.resume_agent = $2 and i.resume_until > now() then i.resume_until end as resume_until
        from items i join item_kinds k on k.id = i.kind_id where ${where} order by (i.resume_agent = $2 and i.resume_until > now()) desc nulls last, i.updated_at asc, i.key limit ${steers ? CANDIDATES : limit}`,
     params,
   );
@@ -163,7 +163,7 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
     const last = await lastWord(ctx.db, r.id);
     const handoff = last.handoff;
     const next = last.next ? (last.next.length > RUN_TEXT_MAX ? `${last.next.slice(0, RUN_TEXT_MAX - 1)}… (${r.key}#notes)` : last.next) : undefined;
-    cards.push({ key: r.key, title: r.title, state: r.state, kind: r.prefix, read, ...(handoff ? { handoff } : {}), ...(next ? { next } : {}), ...(r.resume_until ? { resume: clockOf(r.resume_until) } : {}), ...(r.began && r.open_work ? { open: r.open_work } : {}) });
+    cards.push({ key: r.key, title: r.title, state: r.state, kind: r.address, read, ...(handoff ? { handoff } : {}), ...(next ? { next } : {}), ...(r.resume_until ? { resume: clockOf(r.resume_until) } : {}), ...(r.began && r.open_work ? { open: r.open_work } : {}) });
   }
   return { cards, total: total - (steer?.held ?? 0), ...(steer ? { steered: true, held: steer.held } : {}), ...(waiting ? { limited: waiting } : {}) };
 }

@@ -64,7 +64,7 @@ describe('the bridge imports a tracker from a laptop', () => {
     expect(first.text).toContain('wrote a starter mapping to');
     const starter = readFileSync(s.args.mapping, 'utf8');
     expect(starter).toContain('type: "Type"');
-    expect(starter).toContain('"Epic": SW');
+    expect(starter).toContain('"Epic": ada/shop-work');
     expect(starter).toContain('"In Progress": ""');
     expect(starter).toContain('"Done": ~  # resolved in the tracker');
     expect(starter).toContain('"Priority": ~');
@@ -81,7 +81,7 @@ labels: { Priority: ~, Estimation: ~, Spent time: ~, Due Date: { label: due }, D
 `);
     const dry = await importFromTracker(s.hub, s.args, { fetch: tracker });
     expect(dry.text).toContain('dry run, nothing written from YouTrack https://tracker.example.com project BCN: 3 tickets, 3 to create, 0 already here');
-    expect(dry.text).toContain('by kind: SW 2, PLAN 1');
+    expect(dry.text).toContain('by kind: ada/shop-work 2, ada/beacon-roadmap 1');
     expect(s.calls.every((c) => c === 'items dry')).toBe(true);
     const real = await importFromTracker(s.hub, { ...s.args, dryRun: false }, { fetch: tracker });
     expect(real.isError).toBeUndefined();
@@ -113,7 +113,7 @@ labels: { Priority: ~, Estimation: ~, Spent time: ~, Due Date: { label: due }, D
 `);
     const dry = await importFromTracker(s.hub, s.args, { fetch: tracker, batch: 1 });
     expect(dry.text).toContain('3 tickets, 2 to create, 0 already here (matched by ref), 1 left out');
-    expect(dry.text).toContain('left out by state: SW Done 1');
+    expect(dry.text).toContain('left out by state: ada/shop-work Done 1');
     const real = await importFromTracker(s.hub, { ...s.args, dryRun: false }, { fetch: tracker, batch: 1 });
     expect(real.text).toContain('2 created');
     await expect(findItem(s.t.ctx, s.p, 'SW:BCN-2')).rejects.toThrow();

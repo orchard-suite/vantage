@@ -15,7 +15,7 @@ import { maybe } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { badRequest, HttpError } from '../http.ts';
 import { findItem, type Found } from './access.ts';
-import { kindByPrefix, rootOf, stateOf, type KindDef, type KindRow } from './kinds.ts';
+import { kindNamed, rootOf, stateOf, type KindDef, type KindRow } from './kinds.ts';
 import { heldLink, linkTarget } from './links.ts';
 import { namedCommit } from './commit-check.ts';
 import { parseCommitTarget } from './commit-target.ts';
@@ -137,7 +137,7 @@ export async function resolveProposal(ctx: AppContext, p: Principal, block: Bloc
       throw badRequest(`change ${c.id}: ${why}`);
     };
     if (c.do === 'create') {
-      const kind = (await kindByPrefix(ctx.db, p.orgId, c.kind)) ?? fail(`no kind ${c.kind}`);
+      const kind = (await kindNamed(ctx.db, p.orgId, c.kind)) ?? fail(`no kind ${c.kind}`);
       checkLabels(kind.definition, c.labels ?? {});
       if (c.parent) await findItem(ctx, p, c.parent);
       out.push({ change: c, kind });

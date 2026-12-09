@@ -143,11 +143,11 @@ describe('detectors', () => {
   test('a space with two kinds of one job raises one finding for its scope, saying which hold nothing', () => {
     const found = doubleKind.detect({
       ...NONE,
-      doubles: [{ workspace: 'web', name: 'Web', scope: 'platform', job: 'request', kinds: [{ prefix: 'WEBQ', name: 'Web requests', items: 3, document: 'web/requests' }, { prefix: 'WEBR', name: 'Web asks', items: 0, document: 'web/asks' }] }],
+      doubles: [{ workspace: 'web', name: 'Web', scope: 'platform', job: 'request', kinds: [{ address: 'web/requests', name: 'Web requests', items: 3, document: 'web/requests' }, { address: 'web/asks', name: 'Web asks', items: 0, document: 'web/asks' }] }],
     });
     expect(found).toHaveLength(1);
-    expect(found[0]).toMatchObject({ subject: 'web#request', scope: 'platform', title: 'Web has 2 request lists where it should have one: WEBQ, WEBR' });
-    expect(found[0]!.lead).toContain('WEBR holds no items.');
+    expect(found[0]).toMatchObject({ subject: 'web#request', scope: 'platform', title: 'Web has 2 request lists where it should have one: web/requests, web/asks' });
+    expect(found[0]!.lead).toContain('web/asks holds no items.');
     expect(found[0]!.evidence.map((e) => e.address)).toEqual(['web/requests', 'web/asks']);
     expect(doubleKind.endsWhenGone).toBe('reason');
   });

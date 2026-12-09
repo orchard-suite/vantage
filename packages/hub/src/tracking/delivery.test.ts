@@ -44,9 +44,9 @@ describe('a commit names its item in any style', () => {
   test('only a key of a kind the hub has counts, and a closing word submits the item to the state that waits on proof', async () => {
     const { t, me, push } = await seeded([EXPEDITED]);
     await put(t.ctx, me.principal, { kind: 'SHOP', title: 'Prices answer from a cache' }, 'r1');
-    const warnings = await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['SHOP-1', 'SHA-256', 'UTF-8', 'SHOP-99'], ['SHOP-1'])]);
+    const warnings = await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['AUTH-1', 'SHA-256', 'UTF-8', 'SHOP-99'], ['AUTH-1'])]);
     expect(warnings.filter((w) => w.includes('which no item has'))).toEqual([`commit ${SHOP}@aaaaaaaa names SHOP-99, which no item has`]);
-    const item = (await findItem(t.ctx, me.principal, 'SHOP-1')).item;
+    const item = (await findItem(t.ctx, me.principal, 'AUTH-1')).item;
     expect(item.state).toBe('delivery');
     expect(item.stateSince).toBe('2026-11-01T10:00:00.000Z');
     expect(item.submitted).toEqual({ userId: null, agentId: null, at: '2026-11-01T10:00:00.000Z' });
@@ -59,14 +59,14 @@ describe('an expedited path ships on a production deployment, or a release where
     const { t, me, push, batch } = await seeded([EXPEDITED]);
     await put(t.ctx, me.principal, { kind: 'SHOP', title: 'Prices answer from a cache' }, 'r1');
     await batch({ deployments: [{ id: 'd1', repository: SHOP, environment: 'Production', sha: sha('a'), at: '2026-11-02T09:00:00Z' }] });
-    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['SHOP-1']), commit('b', '2026-11-01T11:00:00Z', ['SHOP-1'], ['SHOP-1'])]);
-    expect((await findItem(t.ctx, me.principal, 'SHOP-1')).item.state).toBe('delivery');
+    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['AUTH-1']), commit('b', '2026-11-01T11:00:00Z', ['AUTH-1'], ['AUTH-1'])]);
+    expect((await findItem(t.ctx, me.principal, 'AUTH-1')).item.state).toBe('delivery');
     // A release carries both, but this repository deploys, so a release is not enough.
     const v1 = { tag: 'v1.0.0', at: '2026-11-01T12:00:00Z' };
-    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['SHOP-1'], [], { release: v1, deployed: [{ environment: 'production', at: '2026-11-02T09:00:00Z', revision: sha('a') }] }), commit('b', '2026-11-01T11:00:00Z', ['SHOP-1'], ['SHOP-1'], { release: v1 })]);
-    expect((await findItem(t.ctx, me.principal, 'SHOP-1')).item.state).toBe('delivery');
-    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['SHOP-1'], [], { release: v1, deployed: [{ environment: 'production', at: '2026-11-02T09:00:00Z', revision: sha('a') }] }), commit('b', '2026-11-01T11:00:00Z', ['SHOP-1'], ['SHOP-1'], { release: v1, deployed: [{ environment: 'production', at: '2026-11-03T09:00:00Z', revision: sha('b') }] })]);
-    const item = (await findItem(t.ctx, me.principal, 'SHOP-1')).item;
+    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'], [], { release: v1, deployed: [{ environment: 'production', at: '2026-11-02T09:00:00Z', revision: sha('a') }] }), commit('b', '2026-11-01T11:00:00Z', ['AUTH-1'], ['AUTH-1'], { release: v1 })]);
+    expect((await findItem(t.ctx, me.principal, 'AUTH-1')).item.state).toBe('delivery');
+    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'], [], { release: v1, deployed: [{ environment: 'production', at: '2026-11-02T09:00:00Z', revision: sha('a') }] }), commit('b', '2026-11-01T11:00:00Z', ['AUTH-1'], ['AUTH-1'], { release: v1, deployed: [{ environment: 'production', at: '2026-11-03T09:00:00Z', revision: sha('b') }] })]);
+    const item = (await findItem(t.ctx, me.principal, 'AUTH-1')).item;
     expect(item.state).toBe('shipped');
     expect(item.stateSince).toBe('2026-11-03T09:00:00.000Z');
     await t.ctx.db.close();
@@ -75,17 +75,17 @@ describe('an expedited path ships on a production deployment, or a release where
   test('a library with no deployments ships on its release tag', async () => {
     const { t, me, push } = await seeded([EXPEDITED]);
     await put(t.ctx, me.principal, { kind: 'SHOP', title: 'Money rounds to the cent' }, 'r1');
-    await push(LIB, [commit('c', '2026-11-01T10:00:00Z', ['SHOP-1'], ['SHOP-1'], { release: { tag: 'v2.0.0', at: '2026-11-01T15:00:00Z' } })]);
-    const item = (await findItem(t.ctx, me.principal, 'SHOP-1')).item;
+    await push(LIB, [commit('c', '2026-11-01T10:00:00Z', ['AUTH-1'], ['AUTH-1'], { release: { tag: 'v2.0.0', at: '2026-11-01T15:00:00Z' } })]);
+    const item = (await findItem(t.ctx, me.principal, 'AUTH-1')).item;
     expect(item.state).toBe('shipped');
     expect(item.stateSince).toBe('2026-11-01T15:00:00.000Z');
     // Worked out again, twice, with no new commit, as the nightly review does: it stays shipped.
     await reworkWorkspace(t.ctx, me.principal.orgId, item.workspaceId);
     await reworkWorkspace(t.ctx, me.principal.orgId, item.workspaceId);
-    expect((await findItem(t.ctx, me.principal, 'SHOP-1')).item).toMatchObject({ state: 'shipped', stateSince: '2026-11-01T15:00:00.000Z' });
+    expect((await findItem(t.ctx, me.principal, 'AUTH-1')).item).toMatchObject({ state: 'shipped', stateSince: '2026-11-01T15:00:00.000Z' });
     // A new commit its release does not carry is follow-up proof, and never reopens it (VAN-3130).
-    await push(LIB, [commit('c', '2026-11-01T10:00:00Z', ['SHOP-1'], ['SHOP-1'], { release: { tag: 'v2.0.0', at: '2026-11-01T15:00:00Z' } }), commit('d', '2026-11-02T10:00:00Z', ['SHOP-1'])]);
-    expect((await findItem(t.ctx, me.principal, 'SHOP-1')).item.state).toBe('shipped');
+    await push(LIB, [commit('c', '2026-11-01T10:00:00Z', ['AUTH-1'], ['AUTH-1'], { release: { tag: 'v2.0.0', at: '2026-11-01T15:00:00Z' } }), commit('d', '2026-11-02T10:00:00Z', ['AUTH-1'])]);
+    expect((await findItem(t.ctx, me.principal, 'AUTH-1')).item.state).toBe('shipped');
     await t.ctx.db.close();
   });
 });
@@ -95,40 +95,40 @@ describe('a gated path stops at its gate, and a send back is undone by new evide
     const { t, me, push } = await seeded([gated('bea@example.com')]);
     const bea = await t.bearer('bea');
     await put(t.ctx, me.principal, { kind: 'CHK', title: 'Checkout takes a gift card' }, 'r1');
-    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['CHK-1'])]);
+    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'])]);
     // A commit alone starts nothing; the person on it does (VAN-3136).
-    expect((await findItem(t.ctx, me.principal, 'CHK-1')).item.state).toBe('planned');
-    await hold(t.ctx, me.principal, 'CHK-1', 'me', 'h1');
-    expect((await findItem(t.ctx, me.principal, 'CHK-1')).item.state).toBe('building');
-    await move(t.ctx, me.principal, 'CHK-1', { to: 'delivery', note: 'gift cards work' }, 'm1');
-    expect((await findItem(t.ctx, me.principal, 'CHK-1')).item.submitted?.userId).toBe(me.principal.userId);
+    expect((await findItem(t.ctx, me.principal, 'AUTH-1')).item.state).toBe('planned');
+    await hold(t.ctx, me.principal, 'AUTH-1', 'me', 'h1');
+    expect((await findItem(t.ctx, me.principal, 'AUTH-1')).item.state).toBe('building');
+    await move(t.ctx, me.principal, 'AUTH-1', { to: 'delivery', note: 'gift cards work' }, 'm1');
+    expect((await findItem(t.ctx, me.principal, 'AUTH-1')).item.submitted?.userId).toBe(me.principal.userId);
 
     const inTest = { environment: 'test', at: '2026-11-02T09:00:00Z', revision: sha('a') };
-    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['CHK-1'], [], { deployed: [inTest] })]);
-    let item = (await findItem(t.ctx, me.principal, 'CHK-1')).item;
+    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'], [], { deployed: [inTest] })]);
+    let item = (await findItem(t.ctx, me.principal, 'AUTH-1')).item;
     expect(item.state).toBe('test');
     expect(item.stateSince).toBe('2026-11-02T09:00:00.000Z');
     // A production deployment does not skip the gate.
-    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['CHK-1'], [], { deployed: [inTest, { environment: 'production', at: '2026-11-02T10:00:00Z', revision: sha('a') }] })]);
-    expect((await findItem(t.ctx, me.principal, 'CHK-1')).item.state).toBe('test');
+    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'], [], { deployed: [inTest, { environment: 'production', at: '2026-11-02T10:00:00Z', revision: sha('a') }] })]);
+    expect((await findItem(t.ctx, me.principal, 'AUTH-1')).item.state).toBe('test');
 
     // The approver sends it back; it stays in building until rework lands and reaches test.
-    await move(t.ctx, bea.principal, 'CHK-1', { to: 'building', note: 'the balance does not show' }, 'm2');
-    expect((await findItem(t.ctx, me.principal, 'CHK-1')).item.state).toBe('building');
+    await move(t.ctx, bea.principal, 'AUTH-1', { to: 'building', note: 'the balance does not show' }, 'm2');
+    expect((await findItem(t.ctx, me.principal, 'AUTH-1')).item.state).toBe('building');
     // Rework lands after the send back: a time just after now, which the fold never places later than the move itself.
     const later = (s: number): string => new Date(Date.now() + s * 1000).toISOString();
     const reworked = later(1);
-    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['CHK-1'], [], { deployed: [inTest] }), commit('b', reworked, ['CHK-1'])]);
-    expect((await findItem(t.ctx, me.principal, 'CHK-1')).item.state).toBe('building');
-    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['CHK-1'], [], { deployed: [inTest] }), commit('b', reworked, ['CHK-1'], [], { deployed: [{ environment: 'test', at: later(2), revision: sha('b') }] })]);
-    item = (await findItem(t.ctx, me.principal, 'CHK-1')).item;
+    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'], [], { deployed: [inTest] }), commit('b', reworked, ['AUTH-1'])]);
+    expect((await findItem(t.ctx, me.principal, 'AUTH-1')).item.state).toBe('building');
+    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'], [], { deployed: [inTest] }), commit('b', reworked, ['AUTH-1'], [], { deployed: [{ environment: 'test', at: later(2), revision: sha('b') }] })]);
+    item = (await findItem(t.ctx, me.principal, 'AUTH-1')).item;
     expect(item.state).toBe('test');
 
     // The approver passes it; a release branch carrying every commit ships it.
-    await move(t.ctx, bea.principal, 'CHK-1', { to: 'validated' }, 'm3');
+    await move(t.ctx, bea.principal, 'AUTH-1', { to: 'validated' }, 'm3');
     const branch = { name: 'release/1.0', at: later(3) };
-    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['CHK-1'], [], { branches: [branch] }), commit('b', reworked, ['CHK-1'], [], { branches: [branch] })]);
-    item = (await findItem(t.ctx, me.principal, 'CHK-1')).item;
+    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'], [], { branches: [branch] }), commit('b', reworked, ['AUTH-1'], [], { branches: [branch] })]);
+    item = (await findItem(t.ctx, me.principal, 'AUTH-1')).item;
     expect(item.state).toBe('shipped');
     expect(item.links.filter((l) => l.target.startsWith('branch:')).length).toBe(2);
     await t.ctx.db.close();
@@ -137,14 +137,14 @@ describe('a gated path stops at its gate, and a send back is undone by new evide
   test('an approver approves their own submission unless the workspace turns self approval off', async () => {
     const { t, me, push } = await seeded([gated('author@example.com')]);
     await put(t.ctx, me.principal, { kind: 'CHK', title: 'Checkout takes a gift card' }, 'r1');
-    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['CHK-1'])]);
-    await move(t.ctx, me.principal, 'CHK-1', { to: 'delivery', note: 'done' }, 'm1');
-    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['CHK-1'], [], { deployed: [{ environment: 'test', at: '2026-11-02T09:00:00Z', revision: sha('a') }] })]);
-    const wsId = (await findItem(t.ctx, me.principal, 'CHK-1')).item.workspaceId;
+    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'])]);
+    await move(t.ctx, me.principal, 'AUTH-1', { to: 'delivery', note: 'done' }, 'm1');
+    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'], [], { deployed: [{ environment: 'test', at: '2026-11-02T09:00:00Z', revision: sha('a') }] })]);
+    const wsId = (await findItem(t.ctx, me.principal, 'AUTH-1')).item.workspaceId;
     await t.ctx.db.query(`update workspaces set settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{approvals}', '{"self_approve": false}'::jsonb) where id = $1`, [wsId]);
-    await expect(move(t.ctx, me.principal, 'CHK-1', { to: 'validated' }, 'm2')).rejects.toThrow('the workspace turns self approval off');
+    await expect(move(t.ctx, me.principal, 'AUTH-1', { to: 'validated' }, 'm2')).rejects.toThrow('the workspace turns self approval off');
     await t.ctx.db.query(`update workspaces set settings = settings - 'approvals' where id = $1`, [wsId]);
-    expect((await move(t.ctx, me.principal, 'CHK-1', { to: 'validated' }, 'm3')).line).toContain('validated');
+    expect((await move(t.ctx, me.principal, 'AUTH-1', { to: 'validated' }, 'm3')).line).toContain('validated');
     await t.ctx.db.close();
   });
 
@@ -172,17 +172,17 @@ views:
     const { t, me, push } = await seeded([PROVEN]);
     const agent = { ...me.principal, agent: { id: 'agent-1', label: 'builder' } };
     await put(t.ctx, me.principal, { kind: 'CHK', title: 'Checkout takes a gift card' }, 'r1');
-    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['CHK-1'])]);
-    await runAction(t.ctx, agent, { item: 'CHK-1', move: 'delivery', note: 'gift cards work' });
-    expect((await findItem(t.ctx, me.principal, 'CHK-1')).item.submitted).toMatchObject({ userId: me.principal.userId, agentId: 'agent-1' });
-    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['CHK-1'], [], { deployed: [{ environment: 'test', at: '2026-11-02T09:00:00Z', revision: sha('a') }] })]);
-    expect((await findItem(t.ctx, me.principal, 'CHK-1')).item.state).toBe('test');
+    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'])]);
+    await runAction(t.ctx, agent, { item: 'AUTH-1', move: 'delivery', note: 'gift cards work' });
+    expect((await findItem(t.ctx, me.principal, 'AUTH-1')).item.submitted).toMatchObject({ userId: me.principal.userId, agentId: 'agent-1' });
+    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'], [], { deployed: [{ environment: 'test', at: '2026-11-02T09:00:00Z', revision: sha('a') }] })]);
+    expect((await findItem(t.ctx, me.principal, 'AUTH-1')).item.state).toBe('test');
     // The agent never approves its own submission; the person who asked does, with the proof the move needs linked first: the item verb runs a call's actions in order.
-    await expect(runAction(t.ctx, agent, { item: 'CHK-1', move: 'validated' })).rejects.toThrow('did not move');
+    await expect(runAction(t.ctx, agent, { item: 'AUTH-1', move: 'validated' })).rejects.toThrow('did not move');
     await put(t.ctx, me.principal, { kind: 'CHK', title: 'Test run of the gift card cases' }, 'r2');
-    await runAction(t.ctx, me.principal, { item: 'CHK-1', link: { rel: 'proof', target: 'CHK-2' } });
-    await runAction(t.ctx, me.principal, { item: 'CHK-1', move: 'validated' });
-    expect((await findItem(t.ctx, me.principal, 'CHK-1')).item.state).toBe('validated');
+    await runAction(t.ctx, me.principal, { item: 'AUTH-1', link: { rel: 'proof', target: 'AUTH-2' } });
+    await runAction(t.ctx, me.principal, { item: 'AUTH-1', move: 'validated' });
+    expect((await findItem(t.ctx, me.principal, 'AUTH-1')).item.state).toBe('validated');
     await t.ctx.db.close();
   });
 });

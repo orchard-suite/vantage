@@ -19,7 +19,7 @@ import { lockItems } from './feed.ts';
 const NAMED_MAX = 5;
 
 /** Each label a kind's items hold that `def` no longer has and its relabel map does not place, and each value a rename would carry into a label that refuses it, as a line naming the items. */
-export async function strandedLabels(tx: Db, kind: Pick<KindRow, 'id' | 'prefix'>, def: KindDef, relabel: Readonly<Record<string, string>> = {}): Promise<string[]> {
+export async function strandedLabels(tx: Db, kind: Pick<KindRow, 'id' | 'address'>, def: KindDef, relabel: Readonly<Record<string, string>> = {}): Promise<string[]> {
   const have = def.labels.map((l) => l.name);
   const rows = await tx.query<{ label: string; n: number; keys: string[] }>(
     `select l.label, count(*)::int as n, (array_agg(i.key order by i.number))[1:$3] as keys
@@ -32,7 +32,7 @@ export async function strandedLabels(tx: Db, kind: Pick<KindRow, 'id' | 'prefix'
   for (const r of rows) {
     const to = relabel[r.label];
     if (to === undefined) {
-      out.push(`kind ${kind.prefix} has ${r.n} item(s) holding label ${r.label} (${named(r)}), which it would no longer have; name it under kind.relabel (${r.label}: <label> or ${DROP})`);
+      out.push(`kind ${kind.address} has ${r.n} item(s) holding label ${r.label} (${named(r)}), which it would no longer have; name it under kind.relabel (${r.label}: <label> or ${DROP})`);
       continue;
     }
     if (to === DROP) continue;
@@ -45,7 +45,7 @@ export async function strandedLabels(tx: Db, kind: Pick<KindRow, 'id' | 'prefix'
         return true;
       }
     });
-    if (bad.length) out.push(`kind ${kind.prefix} relabels ${r.label} to ${to}, and ${bad.length} item(s) hold a value ${to} refuses (${bad.slice(0, NAMED_MAX).map((b) => `${b.key}: ${String(b.value)}`).join(', ')}); relabel it to another label, or ${DROP}`);
+    if (bad.length) out.push(`kind ${kind.address} relabels ${r.label} to ${to}, and ${bad.length} item(s) hold a value ${to} refuses (${bad.slice(0, NAMED_MAX).map((b) => `${b.key}: ${String(b.value)}`).join(', ')}); relabel it to another label, or ${DROP}`);
   }
   return out;
 }

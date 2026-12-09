@@ -123,7 +123,7 @@ export interface DoubleKind {
   readonly name: string;
   readonly scope: string | null;
   readonly job: string;
-  readonly kinds: readonly { readonly prefix: string; readonly name: string; readonly items: number; readonly document: string }[];
+  readonly kinds: readonly { readonly address: string; readonly name: string; readonly items: number; readonly document: string }[];
 }
 
 /** A scope that serves a workspace or open work whose steward names nobody on the hub, so what it serves gets no owner (VAN-3024). */

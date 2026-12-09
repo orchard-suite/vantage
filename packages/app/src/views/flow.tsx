@@ -18,7 +18,7 @@ function Origin({ o }: { readonly o: Flow['origin'] }) {
   if ('follows' in o)
     return (
       <span>
-        Uses the built-in <b>{o.follows}</b> steps. If you change them, {o.prefix} gets its own copy.
+        Uses the built-in <b>{o.follows}</b> steps. If you change them, this kind gets its own copy.
       </span>
     );
   if ('shipped' in o) return <span>Uses the built-in {o.shipped} steps.</span>;
@@ -91,7 +91,7 @@ export function NewKindView({ view: m }: { readonly view: ViewOf<'new-kind'> }) 
       .split(',')
       .map((x) => x.trim())
       .filter(Boolean);
-    void w.run<{ prefix: string }>('POST', `/api/v1/workspaces/${encodeURIComponent(m.workspace)}/kinds`, { name: text('name'), prefix: text('prefix').toUpperCase(), template, approvers }, (j) => navigate(`/w/${encodeURIComponent(m.workspace)}/flow/${encodeURIComponent(j.prefix)}`));
+    void w.run<{ document: string }>('POST', `/api/v1/workspaces/${encodeURIComponent(m.workspace)}/kinds`, { name: text('name'), template, approvers }, (j) => navigate(`/w/${encodeURIComponent(m.workspace)}/flow/${encodeURIComponent(j.document)}`));
   };
   return (
     <div className="fl-page">
@@ -114,10 +114,6 @@ export function NewKindView({ view: m }: { readonly view: ViewOf<'new-kind'> }) 
         <label className="fl-field">
           <span className="caps">Name</span>
           <input className="field" name="name" maxLength={80} required placeholder="Shop roadmap" />
-        </label>
-        <label className="fl-field">
-          <span className="caps">Key prefix</span>
-          <input className="field" name="prefix" maxLength={12} required pattern="[A-Z][A-Z0-9]{1,11}" placeholder="SHOP" />
         </label>
         {template === 'gated' ? (
           <label className="fl-field">

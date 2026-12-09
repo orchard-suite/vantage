@@ -64,70 +64,70 @@ describe('commits meet lines, and the hub finishes', () => {
   test('a Meets line ticks its code line with the commit; a live line stays open and holds the item until a check meets it, then it ships', async () => {
     const { t, p, push } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', body: BODY }, 'r1');
-    await push([commit('a', ['PLAN-1'], ['PLAN-1#1'])]);
-    let list = await lines(t, p, 'PLAN-1');
+    await push([commit('a', ['AUTH-1'], ['AUTH-1#1'])]);
+    let list = await lines(t, p, 'AUTH-1');
     expect(list.map((c) => c.tick?.evidence)).toEqual([{ commit: `${REPO}@${sha('a').slice(0, 8)}` }, undefined, undefined]);
     // A met line is progress; nobody holds the item, so it stays where it starts (VAN-3136).
-    expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('planned');
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('planned');
 
     // A release carries both commits; the live line is still open, so the item is not finished.
-    await push([commit('a', ['PLAN-1'], ['PLAN-1#1'], V1), commit('b', ['PLAN-1'], ['PLAN-1#2'], V1)]);
-    list = await lines(t, p, 'PLAN-1');
+    await push([commit('a', ['AUTH-1'], ['AUTH-1#1'], V1), commit('b', ['AUTH-1'], ['AUTH-1#2'], V1)]);
+    list = await lines(t, p, 'AUTH-1');
     expect(list.map((c) => !!c.tick)).toEqual([true, true, false]);
-    expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('planned');
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('planned');
 
     // The check meets the last line: the hub reports it done, and the release it already has ships it.
-    await tick(t.ctx, p, 'PLAN-1', { criterion: 3, check: 'https://shop.example.com/health' }, 't1');
-    const item = (await findItem(t.ctx, p, 'PLAN-1')).item;
+    await tick(t.ctx, p, 'AUTH-1', { criterion: 3, check: 'https://shop.example.com/health' }, 't1');
+    const item = (await findItem(t.ctx, p, 'AUTH-1')).item;
     expect(item.state).toBe('shipped');
   });
 
   test('every line met before the release waits for it, and the release finishes it', async () => {
     const { t, p, push } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', body: '## Done when\n\n- Prices answer from the cache.\n' }, 'r1');
-    await push([commit('a', ['PLAN-1'], ['PLAN-1#1'])]);
-    expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('planned');
-    await push([commit('a', ['PLAN-1'], ['PLAN-1#1'], V1)]);
-    expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('shipped');
+    await push([commit('a', ['AUTH-1'], ['AUTH-1#1'])]);
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('planned');
+    await push([commit('a', ['AUTH-1'], ['AUTH-1#1'], V1)]);
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('shipped');
   });
 
   test('a planned item whose first commits arrive released, meeting every line, ships in one pass, held or not', async () => {
     const { t, p, push } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', body: '## Done when\n\n- Prices answer from the cache.\n- The cache empties on a price change.\n' }, 'r1');
-    expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('planned');
-    await push([commit('a', ['PLAN-1'], ['PLAN-1#1', 'PLAN-1#2'], V1)]);
-    expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('shipped');
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('planned');
+    await push([commit('a', ['AUTH-1'], ['AUTH-1#1', 'AUTH-1#2'], V1)]);
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('shipped');
   });
 
   test('an item with no Done when is never finished by the hub', async () => {
     const { t, p, push } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', body: 'The shop reads prices from a cache.' }, 'r1');
-    await push([commit('a', ['PLAN-1'], [], V1)]);
-    expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('planned');
+    await push([commit('a', ['AUTH-1'], [], V1)]);
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('planned');
   });
 
   test('agentic work whose lines are met and released passes its check by proof and ships (VAN-3135)', async () => {
     const { t, p, checker, push } = await seeded();
     await put(t.ctx, p, { kind: 'TW', title: 'Cache the prices', owner: 'me', labels: { size: 'small' }, body: '## Done when\n\n- A price shows in a second.\n' }, 'p1');
-    await move(t.ctx, p, 'TW-1', { to: 'shaping' }, 'm1');
-    await move(t.ctx, p, 'TW-1', { to: 'ready' }, 'm2');
-    await move(t.ctx, checker, 'TW-1', { to: 'building' }, 'm3');
-    await push([commit('a', ['TW-1'], ['TW-1#1'], V1)]);
-    const moves = (await t.ctx.db.query<{ m: string }>("select (data->>'from') || ' > ' || (data->>'to') || ': ' || coalesce(data->>'note', '') as m from item_events where type = 'moved' and item_id = (select id from items where key = 'TW-1') order by position")).map((r) => r.m);
+    await move(t.ctx, p, 'AUTH-1', { to: 'shaping' }, 'm1');
+    await move(t.ctx, p, 'AUTH-1', { to: 'ready' }, 'm2');
+    await move(t.ctx, checker, 'AUTH-1', { to: 'building' }, 'm3');
+    await push([commit('a', ['AUTH-1'], ['AUTH-1#1'], V1)]);
+    const moves = (await t.ctx.db.query<{ m: string }>("select (data->>'from') || ' > ' || (data->>'to') || ': ' || coalesce(data->>'note', '') as m from item_events where type = 'moved' and item_id = (select id from items where key = 'AUTH-1') order by position")).map((r) => r.m);
     expect(moves).toContain('building > verifying: every line of its Done when is met');
     expect(moves.some((m) => m.startsWith('verifying > shipping: its proof passed the check'))).toBe(true);
-    expect((await findItem(t.ctx, p, 'TW-1')).item.state).toBe('done');
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('done');
   });
 
   test('a line the commit cannot meet is a warning for the run: a place the list lacks, a live line', async () => {
     const { t, p } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', body: BODY }, 'r1');
-    const out = await linkCommits(t.ctx, p.orgId, [{ repository: REPO, branch: 'main', head: sha('a'), commits: [commit('a', ['PLAN-1'], ['PLAN-1#9', 'PLAN-1#3'])] }], '2026-11-02T10:00:00Z');
+    const out = await linkCommits(t.ctx, p.orgId, [{ repository: REPO, branch: 'main', head: sha('a'), commits: [commit('a', ['AUTH-1'], ['AUTH-1#9', 'AUTH-1#3'])] }], '2026-11-02T10:00:00Z');
     expect(out.unknown).toEqual([
-      `commit ${REPO}@${sha('a').slice(0, 8)} says it meets PLAN-1#9, and PLAN-1 has 3 lines in its Done when`,
-      `commit ${REPO}@${sha('a').slice(0, 8)} says it meets PLAN-1#3, a live line: a check against a running system meets it`,
+      `commit ${REPO}@${sha('a').slice(0, 8)} says it meets AUTH-1#9, and AUTH-1 has 3 lines in its Done when`,
+      `commit ${REPO}@${sha('a').slice(0, 8)} says it meets AUTH-1#3, a live line: a check against a running system meets it`,
     ]);
-    expect((await lines(t, p, 'PLAN-1')).every((c) => !c.tick)).toBe(true);
+    expect((await lines(t, p, 'AUTH-1')).every((c) => !c.tick)).toBe(true);
   });
 });
 
@@ -138,12 +138,12 @@ describe('a commit claims for its session', () => {
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices empty on a change', body: BODY }, 'r2');
     const other = { ...agent, run: 'run-b' };
     await beat(t.ctx, other, { repository: REPO, commit: sha('c') });
-    await claim(t.ctx, other, 'PLAN-2', undefined, 'c1');
+    await claim(t.ctx, other, 'AUTH-2', undefined, 'c1');
     const session = { ...agent, run: 'run-a' };
     await beat(t.ctx, session, { repository: REPO, branch: 'main', commit: sha('b') });
-    await push([commit('a', ['PLAN-1', 'PLAN-2'], []), commit('b', ['PLAN-1', 'PLAN-2'], [])]);
-    expect((await findItem(t.ctx, p, 'PLAN-2')).item.claim?.run).toBe('run-b');
-    const claimed = (await findItem(t.ctx, p, 'PLAN-1')).item;
+    await push([commit('a', ['AUTH-1', 'AUTH-2'], []), commit('b', ['AUTH-1', 'AUTH-2'], [])]);
+    expect((await findItem(t.ctx, p, 'AUTH-2')).item.claim?.run).toBe('run-b');
+    const claimed = (await findItem(t.ctx, p, 'AUTH-1')).item;
     expect(claimed.claim?.run).toBe('run-a');
     expect(claimed.claim?.agentId).toBe(agent.agent.id);
   });
@@ -152,8 +152,8 @@ describe('a commit claims for its session', () => {
     const { t, p, agent, push } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', body: BODY }, 'r1');
     await beat(t.ctx, { ...agent, run: 'run-a' }, { repository: REPO, commit: sha('f') });
-    await push([commit('a', ['PLAN-1'], [])]);
-    expect((await findItem(t.ctx, p, 'PLAN-1')).item.claim).toBeNull();
+    await push([commit('a', ['AUTH-1'], [])]);
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.claim).toBeNull();
   });
 });
 
@@ -164,9 +164,9 @@ describe('a person line retires (VAN-3138)', () => {
     expect(made.message).toContain('never by a person\'s tick');
     for (const way of ['(ask)', 'waits-on run:', 'check level']) expect(made.message).toContain(way);
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', owner: 'me', body: '## Done when\n\n- Prices answer from the cache.\n' }, 'r2');
-    expect((await refusal(put(t.ctx, p, { item: 'PLAN-1', edits: [{ old: '- Prices', new: '- (person: checker@example.com) The prices look right.\n- Prices' }] }, 'r3'))).status).toBe(400);
-    await tick(t.ctx, agent, 'PLAN-1', { criterion: 1, note: 'the owner said so in the session' }, 't1');
-    expect((await lines(t, p, 'PLAN-1'))[0]!.tick).toBeTruthy();
+    expect((await refusal(put(t.ctx, p, { item: 'AUTH-1', edits: [{ old: '- Prices', new: '- (person: checker@example.com) The prices look right.\n- Prices' }] }, 'r3'))).status).toBe(400);
+    await tick(t.ctx, agent, 'AUTH-1', { criterion: 1, note: 'the owner said so in the session' }, 't1');
+    expect((await lines(t, p, 'AUTH-1'))[0]!.tick).toBeTruthy();
   });
 
   test('the pass asks each open one of the person it names, or the owner, in its words, takes it out of the Done when, and runs once', async () => {
@@ -174,15 +174,15 @@ describe('a person line retires (VAN-3138)', () => {
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', owner: 'me', body: '## Done when\n\n- Prices answer from the cache.\n' }, 'r1');
     // As an item stood before VAN-3138, written when the mark was allowed.
     const legacy = '## Done when\n\n- (person) The shop owner likes the speed.\n- Prices answer from the cache.\n- (person: checker@example.com) The prices look right.\n';
-    await t.ctx.db.query("insert into item_bodies (id, item_id, text) select 'legacy', id, $1 from item_rows where key = 'PLAN-1'", [legacy]);
-    await t.ctx.db.query("update item_rows set body_id = 'legacy' where key = 'PLAN-1'");
+    await t.ctx.db.query("insert into item_bodies (id, item_id, text) select 'legacy', id, $1 from item_rows where key = 'AUTH-1'", [legacy]);
+    await t.ctx.db.query("update item_rows set body_id = 'legacy' where key = 'AUTH-1'");
     expect(await retirePersonLines(t.ctx.db)).toBe(2);
-    const { item } = await findItem(t.ctx, p, 'PLAN-1');
+    const { item } = await findItem(t.ctx, p, 'AUTH-1');
     expect(item.questions.map((q) => [q.text, q.to])).toEqual([
       ['The shop owner likes the speed.', [{ kind: 'user', id: p.userId }]],
       ['The prices look right.', [{ kind: 'user', id: checker.userId }]],
     ]);
-    expect((await lines(t, p, 'PLAN-1')).map((c) => c.text)).toEqual(['Prices answer from the cache.']);
+    expect((await lines(t, p, 'AUTH-1')).map((c) => c.text)).toEqual(['Prices answer from the cache.']);
     expect(await retirePersonLines(t.ctx.db)).toBe(0);
   });
 });

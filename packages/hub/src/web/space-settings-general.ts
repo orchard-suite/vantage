@@ -40,7 +40,7 @@ export type PlaceModel =
       readonly workKind: string | null;
       /** The owner's pickers: every scope, and the kinds a work kind may be. */
       readonly scopes: readonly ScopeChoice[];
-      readonly kinds: readonly { readonly prefix: string; readonly name: string }[];
+      readonly kinds: readonly { readonly address: string; readonly name: string }[];
     };
 
 /** How the space keeps diagrams, and whether it lets guests in. */
@@ -53,7 +53,7 @@ export interface KeepingModel {
   readonly hubGuest: boolean;
   readonly area: boolean;
   /** The boards an author may pin, and the one the space's Boards line opens (VAN-5034); absent when none is pinned. */
-  readonly boards: readonly { readonly prefix: string; readonly name: string }[];
+  readonly boards: readonly { readonly address: string; readonly name: string }[];
   readonly board?: string;
 }
 
@@ -63,14 +63,16 @@ export interface GeneralModel {
   readonly rename?: string;
   /** Its owner in words, and whether the reader may hand it over. */
   readonly owner: { readonly who: string; readonly team: boolean; readonly handOver: boolean };
+  /** The code its work's keys carry (VAN-3144), once it has one; `edit` when the reader may rename it, else `fixed` says why nobody does. */
+  readonly code?: { readonly code: string; readonly edit: boolean; readonly fixed?: string };
   readonly place: PlaceModel;
   readonly keeping: KeepingModel;
 }
 
 /** The board a space's settings pin (VAN-5034), while it is still one of its boards. */
-export function pinnedBoard(settings: Readonly<Record<string, unknown>>, boards: readonly { readonly prefix: string }[]): string | undefined {
+export function pinnedBoard(settings: Readonly<Record<string, unknown>>, boards: readonly { readonly address: string }[]): string | undefined {
   const b = settings['board'];
-  return typeof b === 'string' && boards.some((k) => k.prefix === b) ? b : undefined;
+  return typeof b === 'string' ? boards.find((k) => k.address === b || k.address.slice(k.address.indexOf('/') + 1) === b)?.address : undefined;
 }
 
 function where(s: WorkspaceScope): string {
@@ -87,6 +89,8 @@ export function generalModel(m: {
   readonly scopes: readonly ScopeChoice[];
   readonly setup: readonly KindSetup[];
   readonly guestLinks: boolean;
+  /** The space's key code, and why it is not set by hand when it is not. */
+  readonly code?: { readonly code: string; readonly fixed?: string };
 }): GeneralModel {
   const ws = m.workspace;
   const s = ws.settings;
@@ -94,11 +98,12 @@ export function generalModel(m: {
   const p = m.ownerPerson;
   const keep = typeof s['retentionVersions'] === 'number' ? s['retentionVersions'] : undefined;
   const fresh = typeof s['freshnessDays'] === 'number' ? s['freshnessDays'] : undefined;
-  const boards = m.setup.filter((k) => !k.goal).map((k) => ({ prefix: k.prefix, name: k.name }));
+  const boards = m.setup.filter((k) => !k.goal).map((k) => ({ address: k.address, name: k.name }));
   const board = pinnedBoard(s, boards);
   return {
     name: m.name,
     ...(ws.role === 'author' && ws.kind === 'team' ? { rename: ws.name } : {}),
+    ...(m.code ? { code: { code: m.code.code, edit: m.owner && !m.code.fixed, ...(m.code.fixed ? { fixed: m.code.fixed } : {}) } } : {}),
     owner: { who: p ? `${p.name}${p.email && p.email !== p.name ? ` (${p.email})` : ''}` : 'Nobody', team: ws.kind === 'team', handOver: ws.kind === 'team' && m.owner },
     place:
       ws.kind === 'area'
@@ -115,7 +120,7 @@ export function generalModel(m: {
             levels: LEVELS,
             workKind: ws.work_kind,
             scopes: m.owner ? m.scopes : [],
-            kinds: m.owner ? m.setup.map((k) => ({ prefix: k.prefix, name: k.name })) : [],
+            kinds: m.owner ? m.setup.map((k) => ({ address: k.address, name: k.name })) : [],
           },
     keeping: { edit: ws.role === 'author', ...(keep !== undefined ? { keep } : {}), ...(fresh !== undefined ? { fresh } : {}), guest: s['guestLinks'] !== false, hubGuest: m.guestLinks, area: ws.kind === 'area', boards, ...(board ? { board } : {}) },
   };

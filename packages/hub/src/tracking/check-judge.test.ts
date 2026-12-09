@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { testApp, type TestApp } from '../testing.ts';
 import { findItem } from './access.ts';
 import { judgeChecks, lacking } from './check-judge.ts';
-import { kindByPrefix } from './kinds.ts';
+import { kindNamed } from './kinds.ts';
 import { relayShipped } from './register.ts';
 import { cardOf } from './read.ts';
 import { laySteps, levelsOf, spaceSteps, stepsText, stricter } from './steps.ts';
@@ -27,7 +27,7 @@ async function seeded() {
 
 /** The kind as a release before this one laid it: the check a review by someone other than the worker, and no tick asked for before it. */
 async function asBefore(t: TestApp, orgId: string): Promise<void> {
-  const k = (await kindByPrefix(t.ctx.db, orgId, 'TW'))!;
+  const k = (await kindNamed(t.ctx.db, orgId, 'TW'))!;
   const moves = k.definition.moves.map((m) => {
     if (m.from === 'verifying' && m.to === 'shipping') return { from: m.from, to: m.to, label: m.label, who: m.who, independent: true, needs: m.needs };
     if (m.from === 'building' && m.to === 'verifying') return { ...m, needs: ['note'] };
@@ -56,24 +56,24 @@ describe('a release that changes the base', () => {
     await asBefore(t, p.orgId);
     for (const [n, title] of ['Cache the prices', 'Cache the stock', 'Cache the baskets'].entries()) {
       await put(t.ctx, p, { kind: 'TW', title, owner: 'me', labels: { size: 'small' }, body: `${SHAPED}- It is fast.\n` }, `p${n}`);
-      for (const to of ['shaping', 'ready', 'building']) await move(t.ctx, p, `TW-${n + 1}`, { to }, `${to}${n}`);
+      for (const to of ['shaping', 'ready', 'building']) await move(t.ctx, p, `AUTH-${n + 1}`, { to }, `${to}${n}`);
     }
     // Under the old lifecycle both reach the check; one with every line ticked, one with a line short.
-    for (const c of [1, 2]) await tick(t.ctx, p, 'TW-1', { criterion: c, check: 'bun test: 4 pass' }, `t${c}`);
-    await tick(t.ctx, p, 'TW-2', { criterion: 1, check: 'bun test: 2 pass' }, 't3');
-    for (const key of ['TW-1', 'TW-2', 'TW-3']) await move(t.ctx, p, key, { to: 'verifying', note: 'Built.' }, `v${key}`);
+    for (const c of [1, 2]) await tick(t.ctx, p, 'AUTH-1', { criterion: c, check: 'bun test: 4 pass' }, `t${c}`);
+    await tick(t.ctx, p, 'AUTH-2', { criterion: 1, check: 'bun test: 2 pass' }, 't3');
+    for (const key of ['AUTH-1', 'AUTH-2', 'AUTH-3']) await move(t.ctx, p, key, { to: 'verifying', note: 'Built.' }, `v${key}`);
     // One whose body lost its Done when while it waited: proof can never pass it.
-    await t.ctx.db.query('update item_bodies set text = $2 where id = $1', [(await findItem(t.ctx, p, 'TW-3')).item.bodyId, 'Cache the baskets.']);
-    expect((await findItem(t.ctx, p, 'TW-1')).item.state).toBe('verifying');
+    await t.ctx.db.query('update item_bodies set text = $2 where id = $1', [(await findItem(t.ctx, p, 'AUTH-3')).item.bodyId, 'Cache the baskets.']);
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('verifying');
 
     expect(await relayShipped(t.ctx.db, t.ctx.log)).toBe(1);
-    expect((await kindByPrefix(t.ctx.db, p.orgId, 'TW'))!.definition.moves.find((m) => m.from === 'verifying' && m.to === 'shipping')?.step).toBe('check');
+    expect((await kindNamed(t.ctx.db, p.orgId, 'TW'))!.definition.moves.find((m) => m.from === 'verifying' && m.to === 'shipping')?.step).toBe('check');
     expect(await relayShipped(t.ctx.db, t.ctx.log)).toBe(0);
 
     expect(await judgeChecks(t.ctx)).toEqual({ passed: 1, back: 2 });
-    expect((await findItem(t.ctx, p, 'TW-3')).item.state).toBe('building');
-    expect((await findItem(t.ctx, p, 'TW-1')).item.state).toBe('shipping');
-    const back = await findItem(t.ctx, p, 'TW-2');
+    expect((await findItem(t.ctx, p, 'AUTH-3')).item.state).toBe('building');
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('shipping');
+    const back = await findItem(t.ctx, p, 'AUTH-2');
     expect(back.item.state).toBe('building');
     const note = (await t.ctx.db.query<{ note: string }>("select data->>'note' as note from item_events where item_id = $1 and type = 'moved' order by position desc limit 1", [back.item.id]))[0]!.note;
     expect(note).toContain('this line lacks evidence: 2. It is fast.');
@@ -87,8 +87,8 @@ describe('a plan that waits on its approval', () => {
     const { t, ws, owner } = await seeded();
     const p = owner.principal;
     await put(t.ctx, p, { kind: 'TW', title: 'Cache the prices', owner: 'me', labels: { size: 'small' }, body: SHAPED }, 'p1');
-    await move(t.ctx, p, 'TW-1', { to: 'shaping' }, 'm1');
-    const turn = async (): Promise<string | undefined> => (await cardOf(t.ctx, p, await findItem(t.ctx, p, 'TW-1'))).turn;
+    await move(t.ctx, p, 'AUTH-1', { to: 'shaping' }, 'm1');
+    const turn = async (): Promise<string | undefined> => (await cardOf(t.ctx, p, await findItem(t.ctx, p, 'AUTH-1'))).turn;
     expect(await turn()).toContain('or their agent in a session they start, to approve its plan: no standing delegation lets an agent approve it alone');
     expect((await t.json(`/api/v1/workspaces/${ws}`, { method: 'PATCH', headers: owner.headers, body: JSON.stringify({ settings: { steps: { plan: 'person' } } }) })).status).toBe(200);
     expect(await turn()).toContain('to approve its plan: this space has a person approve plans');

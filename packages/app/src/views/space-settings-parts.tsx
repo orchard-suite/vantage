@@ -135,12 +135,12 @@ export function KindsSec({ slug, k }: { readonly slug: string; readonly k: NonNu
       {k.list.length ? (
         <div className="st-cards">
           {k.list.map((x) => (
-            <div key={x.prefix} className="st-card">
+            <div key={x.address} className="st-card">
               <div className="hd">
                 <span className="ring" aria-hidden="true" />
                 <div>
                   <b>
-                    <KeyChip k={x.prefix} href={`/w/${encodeURIComponent(slug)}?tab=work&kind=${encodeURIComponent(x.prefix)}`} /> {x.name}
+                    <KeyChip k={x.address} href={`/w/${encodeURIComponent(slug)}?tab=work&kind=${encodeURIComponent(x.address.slice(x.address.indexOf('/') + 1))}`} /> {x.name}
                   </b>
                   <small>{plural(x.items, 'item')}</small>
                 </div>

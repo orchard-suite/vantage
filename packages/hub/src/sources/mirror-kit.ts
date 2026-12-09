@@ -9,10 +9,9 @@ import { sourceById } from './repo.ts';
 
 export const SHOP = `title: Shop
 kind:
-  prefix: SHOP
   name: Shop
   base: work-item
-  parts: [SHOP]
+  parts: [shop]
   labels:
     - { name: priority, type: choice, choices: [high, medium, low] }
 views: []
@@ -22,7 +21,7 @@ export const MAPPING = `
 type: Issue Type
 state: Status
 states:
-  SHOP: { To Do: open, In Progress: doing, Done: done }
+  shop: { To Do: open, In Progress: doing, Done: done }
 owner: Assignee
 people: { acct-ada: ada@example.com, acct-bob: bob@example.com }
 labels:
@@ -52,7 +51,7 @@ export async function seeded(opts: { env?: Record<string, string>; indexTargets?
   const w = (await t.ctx.db.query<{ id: string; org_id: string }>('select id, org_id from workspaces where slug = $1', [mirror]))[0]!;
   await t.ctx.db.query("insert into sources (id, org_id, name, connector, workspace_id, slug, client_id, config) values ('jm1', $1, 'Jira SHOP', 'jira-mirror', $2, 'jira', 'jm-client', $3)", [w.org_id, w.id, JSON.stringify({ url: 'https://example.atlassian.net', project: 'SHOP', email: 'bot@example.com', token: 'https://vault.example.com/secrets/jira' })]);
   await t.ctx.blob.put(connectorFileKey(w.org_id, 'jm1', SHA), new TextEncoder().encode('a picture'), 'image/png');
-  const on = await t.json(`/api/v1/workspaces/${mirror}/mirror`, { method: 'PUT', headers: ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'SHOP', mapping: MAPPING, sister: native }) });
+  const on = await t.json(`/api/v1/workspaces/${mirror}/mirror`, { method: 'PUT', headers: ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'shop', mapping: MAPPING, sister: native }) });
   expect(on.status).toBe(200);
   const source = (await sourceById(t.ctx.db, 'jm1'))!;
   const push = (tickets: Ticket[], observed?: string) => mirrorTickets(t.ctx, source, tickets, observed);

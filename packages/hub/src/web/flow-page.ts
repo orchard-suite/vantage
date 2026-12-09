@@ -33,7 +33,8 @@ export interface FlowPageModel {
   readonly documentUrl?: string | undefined;
 }
 
-const flowHref = (ws: string, prefix: string): string => `/w/${encodeURIComponent(ws)}/flow/${encodeURIComponent(prefix)}`;
+/** A kind's flow page: its space and its slug there. */
+const flowHref = (ws: string, address: string): string => `/w/${encodeURIComponent(ws)}/flow/${encodeURIComponent(address.slice(address.indexOf('/') + 1))}`;
 export { flowHref };
 
 const join = (xs: readonly string[]): string => (xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`);
@@ -73,7 +74,7 @@ export interface FlowView {
   readonly head: WorkHeadModel;
   readonly summary: { readonly text: string; readonly nobody: boolean };
   /** Where its steps come from: a built-in path it follows until it changes them, a built-in path it uses, or its own document. */
-  readonly origin: { readonly follows: string; readonly prefix: string } | { readonly shipped: string } | { readonly document?: string };
+  readonly origin: { readonly follows: string; readonly address: string } | { readonly shipped: string } | { readonly document?: string };
   readonly self: string;
   /** The path, drawn on the server from the states and moves the gate reads. */
   readonly picture: string;
@@ -84,7 +85,7 @@ export interface FlowView {
 
 /** What the editor starts from: the path as it holds it (null when the lifecycle is one it does not write), the templates, the known environments, and the version a save starts from. */
 export interface FlowEditorModel {
-  readonly prefix: string;
+  readonly address: string;
   readonly version: string | null;
   readonly spec: FlowSpec | null;
   readonly templates: Readonly<Record<Template, FlowSpec>>;
@@ -96,8 +97,8 @@ export interface FlowEditorModel {
 export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageModel): FlowView {
   const k = m.kind;
   const def = k.definition;
-  const kind = { prefix: k.prefix, name: k.name };
-  const origin: FlowView['origin'] = m.follows ? { follows: m.follows.replace('delivery-', ''), prefix: k.prefix } : def.drawnIn.shipped ? { shipped: def.drawnIn.shipped.replace('-', ' ') } : m.documentUrl ? { document: m.documentUrl } : {};
+  const kind = { address: k.address, name: k.name };
+  const origin: FlowView['origin'] = m.follows ? { follows: m.follows.replace('delivery-', ''), address: k.address } : def.drawnIn.shipped ? { shipped: def.drawnIn.shipped.replace('-', ' ') } : m.documentUrl ? { document: m.documentUrl } : {};
   return {
     // The lifecycle wears the head every view of the kind wears (VAN-5017).
     head: workHeadModel({ kind, spaceName: wsName, words: `The steps for ${k.name}`, tabs: workTabList(ws, kind, viewsOf(k), 'lifecycle') }),
@@ -109,7 +110,7 @@ export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageMod
     ...(m.author
       ? {
           editor: {
-            prefix: k.prefix,
+            address: k.address,
             version: m.version ?? null,
             spec: m.spec ?? null,
             templates: { expedited: templateSpec('expedited'), gated: templateSpec('gated') },

@@ -105,7 +105,7 @@ labels:
 
   test('writes a starter from what a dry run could not place, with each kind\'s states beside it and ~ for a state the tracker marks resolved', () => {
     const text = starterMapping({ state: 'State', type: 'Type', owner: 'Assignee' }, 'SW', { 'Type (went to SW)': { Epic: 2 }, 'state SW': { New: 3, Fixed: 5, Reopened: 2 }, people: { ada: 1 }, 'fields with no mapping': { Priority: 4 } }, { SW: ['open', 'doing', 'done'] }, undefined, { SW: { Fixed: 5, Reopened: 1 } });
-    expect(text).toContain('kinds:  # each value to a kind prefix');
+    expect(text).toContain('kinds:  # each value to a kind, by its address');
     expect(text).toContain('  "Epic": SW');
     expect(text).toContain('  SW:  # open, doing, done; ~ leaves a state\'s tickets out\n    "New": ""\n    "Fixed": ~  # resolved');
     expect(text).toContain('    "Reopened": ""');
@@ -135,7 +135,7 @@ labels:
   });
 
   test('keeps every label that fits, cuts a long text with a mark, and leaves out a refused value, never the ticket', () => {
-    const def = { prefix: 'SW', labels: [{ name: 'notes', type: 'text' }, { name: 'tier', type: 'choice', choices: ['gold'] }, { name: 'points', type: 'number' }] } as unknown as KindDef;
+    const def = { name: 'SW', labels: [{ name: 'notes', type: 'text' }, { name: 'tier', type: 'choice', choices: ['gold'] }, { name: 'points', type: 'number' }] } as unknown as KindDef;
     const u: Unmapped = {};
     const kept = keepLabels(def, { notes: 'x'.repeat(LABEL_TEXT_MAX + 500), tier: 'platinum', points: 3, gone: 'a' }, 'BCN-2', u);
     expect(kept['points']).toBe(3);

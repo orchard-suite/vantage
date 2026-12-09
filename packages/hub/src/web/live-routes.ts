@@ -18,7 +18,7 @@ import { body } from '../api/common.ts';
 import { BeatSchema, forReader, nameCache, PRESENCE_CHANNEL_PREFIX, publishBeat, stamp, type Reader, type Speaker } from '../presence.ts';
 import { GUEST_LIMIT } from './pages.ts';
 import { reachOf } from '../tracking/access.ts';
-import { kindByPrefix } from '../tracking/kinds.ts';
+import { kindNamed } from '../tracking/kinds.ts';
 import { PERSON_EVENTS_PATH } from './app-paths.ts';
 
 /** Beats per session per minute: a presenter sends at most five a second, with room for bursts. */
@@ -182,11 +182,11 @@ async function kindsToWatch(ctx: AppContext, c: Context<HubEnv>, list: string | 
   const reach = await reachOf(ctx, p);
   const out = new Set<string>();
   for (const prefix of list.split(',').slice(0, KINDS_WATCHED)) {
-    const kind = await kindByPrefix(ctx.dbRead, p.orgId, prefix.trim());
+    const kind = await kindNamed(ctx.dbRead, p.orgId, prefix.trim());
     if (!kind || !reach.roles.has(kind.workspace_id)) continue;
     out.add(kind.id);
     for (const part of kind.definition.parts.slice(0, KINDS_WATCHED)) {
-      const k = await kindByPrefix(ctx.dbRead, p.orgId, part);
+      const k = await kindNamed(ctx.dbRead, p.orgId, part);
       if (k && reach.roles.has(k.workspace_id)) out.add(k.id);
     }
   }

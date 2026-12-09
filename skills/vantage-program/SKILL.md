@@ -50,7 +50,7 @@ a clock (`guide#events-on-the-broker`).
    `vantage_tool` with tool `vantage_item`, several in one call. A label,
    an owner, a scope, or a body is text: `vantage_patch`. A new item (work,
    a risk, a proposal, an insight) is a `vantage_write` to its kind's
-   prefix, such as `PROP`; link it in the next call.
+   list, such as `shop/work/proposals`; link it in the next call.
 5. **End the run** with a note on what you did and what waits on people.
 
 ## The jobs

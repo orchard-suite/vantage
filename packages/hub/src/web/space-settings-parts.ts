@@ -14,9 +14,9 @@ import { connectorBlocked } from '../sources/repo.ts';
 import { BACKGROUND_WRITERS, MEMBER_WRITERS, TOKEN_WRITERS, backgroundWritersOn } from '../journal/writers.ts';
 import { plural, when } from './library.ts';
 
-/** A kind of work the space defines (VAN-3068): its prefix and name, its lifecycle in the flow editor, and the file that keeps it. */
+/** A kind of work the space defines (VAN-3068): its address and name, its lifecycle in the flow editor, and the file that keeps it. */
 export interface KindSetup {
-  readonly prefix: string;
+  readonly address: string;
   readonly name: string;
   /** The kind's lifecycle in the flow editor. */
   readonly flow: string;

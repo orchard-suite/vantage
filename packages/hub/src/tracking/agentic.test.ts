@@ -118,20 +118,20 @@ describe('an item on the base, end to end', () => {
   test('the owner\'s agent in their session approves the plan, a builder asks for the check only with every line ticked, and proof passes it (VAN-3135)', async () => {
     const { t, owner, builder, checker, ownersAgent } = await seeded();
     await put(t.ctx, owner.principal, { kind: 'TW', title: 'Cache the prices', owner: 'me', labels: { size: 'small' }, body: `${SHAPED}- The cache empties on a price change.\n` }, 'p1');
-    await move(t.ctx, ownersAgent, 'TW-1', { to: 'shaping' }, 'm1');
+    await move(t.ctx, ownersAgent, 'AUTH-1', { to: 'shaping' }, 'm1');
     // A background run with no standing delegation never approves; the agent in its person's session does.
-    expect((await refusal(move(t.ctx, { ...ownersAgent, background: { kind: 'routine', ref: 'r1' } }, 'TW-1', { to: 'ready' }, 'm2'))).message).toContain('a background run never approves TW-1');
-    expect((await move(t.ctx, ownersAgent, 'TW-1', { to: 'ready' }, 'm3')).line).toContain('ready');
-    await move(t.ctx, builder.principal, 'TW-1', { to: 'building' }, 'm4');
-    await claim(t.ctx, builder.principal, 'TW-1', undefined, 'c1');
+    expect((await refusal(move(t.ctx, { ...ownersAgent, background: { kind: 'routine', ref: 'r1' } }, 'AUTH-1', { to: 'ready' }, 'm2'))).message).toContain('a background run never approves AUTH-1');
+    expect((await move(t.ctx, ownersAgent, 'AUTH-1', { to: 'ready' }, 'm3')).line).toContain('ready');
+    await move(t.ctx, builder.principal, 'AUTH-1', { to: 'building' }, 'm4');
+    await claim(t.ctx, builder.principal, 'AUTH-1', undefined, 'c1');
     // The check waits on every line ticked with evidence; the refusal names the lines.
-    await tick(t.ctx, builder.principal, 'TW-1', { criterion: 1, check: 'bun test prices: 4 pass' }, 't1');
-    const short = await refusal(move(t.ctx, builder.principal, 'TW-1', { to: 'verifying', note: 'Built.' }, 'm5'));
+    await tick(t.ctx, builder.principal, 'AUTH-1', { criterion: 1, check: 'bun test prices: 4 pass' }, 't1');
+    const short = await refusal(move(t.ctx, builder.principal, 'AUTH-1', { to: 'verifying', note: 'Built.' }, 'm5'));
     expect(short.message).toContain('every line of its Done when ticked with its evidence first (VAN-3135); not yet: 2. The cache empties on a price change.');
     // Nobody presses the check: a person is refused, and proof passes it once every line is met.
-    expect((await refusal(move(t.ctx, checker.principal, 'TW-1', { to: 'shipping', note: 'Looks good.' }, 'm7'))).message).toContain('TW-1');
-    await tick(t.ctx, builder.principal, 'TW-1', { criterion: 2, check: 'bun test cache: 2 pass' }, 't2');
-    expect((await findItem(t.ctx, owner.principal, 'TW-1')).item.state).toBe('shipping');
+    expect((await refusal(move(t.ctx, checker.principal, 'AUTH-1', { to: 'shipping', note: 'Looks good.' }, 'm7'))).message).toContain('AUTH-1');
+    await tick(t.ctx, builder.principal, 'AUTH-1', { criterion: 2, check: 'bun test cache: 2 pass' }, 't2');
+    expect((await findItem(t.ctx, owner.principal, 'AUTH-1')).item.state).toBe('shipping');
   });
 
   test('where a space has a second agent check, an agent that never held the item passes it, even for the same person; at person, a person does', async () => {
@@ -139,54 +139,54 @@ describe('an item on the base, end to end', () => {
     expect((await t.json(`/api/v1/workspaces/${ws}`, { method: 'PATCH', headers: owner.headers, body: JSON.stringify({ settings: { steps: { check: 'agent' } } }) })).status).toBe(200);
     expect((await t.json(`/api/v1/workspaces/${ws}`, { method: 'PATCH', headers: builder.headers, body: JSON.stringify({ settings: { steps: { check: 'proof' } } }) })).status).toBe(403);
     await put(t.ctx, owner.principal, { kind: 'TW', title: 'Cache the prices', owner: 'me', labels: { size: 'small' }, body: SHAPED }, 'p1');
-    for (const [i, to] of ['shaping', 'ready'].entries()) await move(t.ctx, owner.principal, 'TW-1', { to }, `m${i}`);
+    for (const [i, to] of ['shaping', 'ready'].entries()) await move(t.ctx, owner.principal, 'AUTH-1', { to }, `m${i}`);
     const agentOf = async (p: typeof builder.principal, host: string) => ({ ...p, agent: { id: (await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'vantage', client: 'vantage', host })).id, label: `vantage on ${host}` } });
     const building = await agentOf(builder.principal, 'laptop-2');
-    await move(t.ctx, building, 'TW-1', { to: 'building' }, 'm2');
-    await claim(t.ctx, building, 'TW-1', undefined, 'c1');
-    await tick(t.ctx, building, 'TW-1', { criterion: 1, check: 'bun test prices: 4 pass' }, 't1');
-    await move(t.ctx, building, 'TW-1', { to: 'verifying', note: 'Built; tests pass.' }, 'm3');
-    expect((await findItem(t.ctx, owner.principal, 'TW-1')).item.state).toBe('verifying');
-    await release(t.ctx, building, 'TW-1', undefined, 'x1');
-    expect((await refusal(move(t.ctx, building, 'TW-1', { to: 'shipping', note: 'Mine looks good.' }, 'm4'))).message).toContain('an agent that held TW-1 never checks it');
-    expect((await refusal(move(t.ctx, checker.principal, 'TW-1', { to: 'shipping', note: 'Checked.' }, 'm5'))).message).toContain('never a person');
+    await move(t.ctx, building, 'AUTH-1', { to: 'building' }, 'm2');
+    await claim(t.ctx, building, 'AUTH-1', undefined, 'c1');
+    await tick(t.ctx, building, 'AUTH-1', { criterion: 1, check: 'bun test prices: 4 pass' }, 't1');
+    await move(t.ctx, building, 'AUTH-1', { to: 'verifying', note: 'Built; tests pass.' }, 'm3');
+    expect((await findItem(t.ctx, owner.principal, 'AUTH-1')).item.state).toBe('verifying');
+    await release(t.ctx, building, 'AUTH-1', undefined, 'x1');
+    expect((await refusal(move(t.ctx, building, 'AUTH-1', { to: 'shipping', note: 'Mine looks good.' }, 'm4'))).message).toContain('an agent that held AUTH-1 never checks it');
+    expect((await refusal(move(t.ctx, checker.principal, 'AUTH-1', { to: 'shipping', note: 'Checked.' }, 'm5'))).message).toContain('never a person');
     // A second agent of the same person, that never held it, checks it.
     const second = await agentOf(builder.principal, 'laptop-3');
-    expect((await move(t.ctx, second, 'TW-1', { to: 'shipping', note: 'Read the diff and ran the tests.' }, 'm6')).line).toContain('shipping');
+    expect((await move(t.ctx, second, 'AUTH-1', { to: 'shipping', note: 'Read the diff and ran the tests.' }, 'm6')).line).toContain('shipping');
     // At person, an agent is refused, and a person who did not work it passes it.
     expect((await t.json(`/api/v1/workspaces/${ws}`, { method: 'PATCH', headers: owner.headers, body: JSON.stringify({ settings: { steps: { check: 'person' } } }) })).status).toBe(200);
     await put(t.ctx, owner.principal, { kind: 'TW', title: 'Cache the stock', owner: 'me', labels: { size: 'small' }, body: SHAPED }, 'p2');
-    for (const [i, to] of ['shaping', 'ready', 'building'].entries()) await move(t.ctx, owner.principal, 'TW-2', { to }, `n${i}`);
-    await tick(t.ctx, owner.principal, 'TW-2', { criterion: 1, check: 'bun test stock: 2 pass' }, 't2');
-    await move(t.ctx, owner.principal, 'TW-2', { to: 'verifying', note: 'Built.' }, 'n3');
+    for (const [i, to] of ['shaping', 'ready', 'building'].entries()) await move(t.ctx, owner.principal, 'AUTH-2', { to }, `n${i}`);
+    await tick(t.ctx, owner.principal, 'AUTH-2', { criterion: 1, check: 'bun test stock: 2 pass' }, 't2');
+    await move(t.ctx, owner.principal, 'AUTH-2', { to: 'verifying', note: 'Built.' }, 'n3');
     const third = await agentOf(checker.principal, 'laptop-4');
-    expect((await refusal(move(t.ctx, third, 'TW-2', { to: 'shipping', note: 'Fine.' }, 'n4'))).message).toContain('for people only');
-    expect((await move(t.ctx, checker.principal, 'TW-2', { to: 'shipping', note: 'Checked against the spec.' }, 'n5')).line).toContain('shipping');
+    expect((await refusal(move(t.ctx, third, 'AUTH-2', { to: 'shipping', note: 'Fine.' }, 'n4'))).message).toContain('for people only');
+    expect((await move(t.ctx, checker.principal, 'AUTH-2', { to: 'shipping', note: 'Checked against the spec.' }, 'n5')).line).toContain('shipping');
   });
 
   test('backlog, stale, and blocked are worked out, as filters and outline parts', async () => {
     const { t, ws, owner } = await seeded();
     for (const [i, title] of ['Approved, no horizon', 'Approved, for now', 'Waits on the first', 'Quiet for weeks'].entries()) await put(t.ctx, owner.principal, { kind: 'TW', title, owner: 'me', labels: { size: 'small' }, body: SHAPED }, `p${i}`);
-    for (const key of ['TW-1', 'TW-2']) {
+    for (const key of ['AUTH-1', 'AUTH-2']) {
       await move(t.ctx, owner.principal, key, { to: 'shaping' }, `s${key}`);
       await move(t.ctx, owner.principal, key, { to: 'ready' }, `r${key}`);
     }
-    await put(t.ctx, owner.principal, { item: 'TW-2', labels: { horizon: 'now' } }, 'h2');
-    await link(t.ctx, owner.principal, 'TW-3', { rel: 'waits-on', target: 'TW-1' }, 'l3');
-    await t.ctx.db.query("update items set updated_at = now() - interval '20 days' where key = 'TW-4'");
+    await put(t.ctx, owner.principal, { item: 'AUTH-2', labels: { horizon: 'now' } }, 'h2');
+    await link(t.ctx, owner.principal, 'AUTH-3', { rel: 'waits-on', target: 'AUTH-1' }, 'l3');
+    await t.ctx.db.query("update items set updated_at = now() - interval '20 days' where key = 'AUTH-4'");
     const keys = async (fact: 'backlog' | 'quiet' | 'blocked') => (await find(t.ctx, owner.principal, { kinds: ['TW'], fact })).rows.map((r) => r.key);
-    expect(await keys('backlog')).toEqual(['TW-1']);
-    expect(await keys('blocked')).toEqual(['TW-3']);
-    expect(await keys('quiet')).toEqual(['TW-4']);
+    expect(await keys('backlog')).toEqual(['AUTH-1']);
+    expect(await keys('blocked')).toEqual(['AUTH-3']);
+    expect(await keys('quiet')).toEqual(['AUTH-4']);
     const outline = await kindOutline(t.ctx, owner.principal, 'TW', undefined);
-    expect(outline).toContain('1 backlog (TW#backlog: in ready with no horizon and no milestone)');
-    expect(outline).toContain('1 quiet (TW#quiet: open with no event for 14 days)');
-    expect(await kindOutline(t.ctx, owner.principal, 'TW', 'blocked')).toContain('TW-3');
+    expect(outline).toContain('1 backlog (author/work/team-work#backlog: in ready with no horizon and no milestone)');
+    expect(outline).toContain('1 quiet (author/work/team-work#quiet: open with no event for 14 days)');
+    expect(await kindOutline(t.ctx, owner.principal, 'TW', 'blocked')).toContain('AUTH-3');
     const tab = await workPage(t, `/w/${ws}?tab=work&kind=TW&look=list&fact=backlog`, owner.headers);
     expect(tab.facts.find((f) => f.text === '1 backlog')?.on).toBe(true);
-    expect(tab.list?.source.rows.map((r) => r.key)).toEqual(['TW-1']);
-    expect((await runQuery(t.ctx, owner.principal, 'kind: TW is: blocked')).rows.map((r) => r.key)).toEqual(['TW-3']);
-    expect((await runQuery(t.ctx, owner.principal, 'kind: TW -is: quiet -is: blocked')).rows.map((r) => r.key).sort()).toEqual(['TW-1', 'TW-2']);
+    expect(tab.list?.source.rows.map((r) => r.key)).toEqual(['AUTH-1']);
+    expect((await runQuery(t.ctx, owner.principal, 'kind: TW is: blocked')).rows.map((r) => r.key)).toEqual(['AUTH-3']);
+    expect((await runQuery(t.ctx, owner.principal, 'kind: TW -is: quiet -is: blocked')).rows.map((r) => r.key).sort()).toEqual(['AUTH-1', 'AUTH-2']);
     const api = await t.json('/api/v1/items?kind=TW&fact=blocked', { headers: owner.headers });
     expect(api.body['total']).toBe(1);
     expect((await t.json('/api/v1/items?fact=late', { headers: owner.headers })).status).toBe(400);
@@ -202,22 +202,22 @@ describe('moving a kind in use onto the base', () => {
   test('one save with a restate map moves every item, keeps its history, and a save without one is refused', async () => {
     const { t, ws, owner } = await seeded(OLD);
     for (const [i, title] of ['Open', 'Doing', 'In review', 'Dropped'].entries()) await put(t.ctx, owner.principal, { kind: 'TW', title }, `p${i}`);
-    await move(t.ctx, owner.principal, 'TW-2', { to: 'doing' }, 'm2');
-    await move(t.ctx, owner.principal, 'TW-3', { to: 'doing' }, 'm3a');
-    await hold(t.ctx, owner.principal, 'TW-3', undefined, 'h3');
-    await move(t.ctx, owner.principal, 'TW-3', { to: 'review', note: 'Ready for a look.' }, 'm3b');
-    await move(t.ctx, owner.principal, 'TW-4', { to: 'dropped', note: 'Not needed.' }, 'm4');
-    const slug = (await t.ctx.db.query<{ slug: string }>("select d.slug from documents d join item_kinds k on k.document_id = d.id where k.prefix = 'TW'"))[0]!.slug;
+    await move(t.ctx, owner.principal, 'AUTH-2', { to: 'doing' }, 'm2');
+    await move(t.ctx, owner.principal, 'AUTH-3', { to: 'doing' }, 'm3a');
+    await hold(t.ctx, owner.principal, 'AUTH-3', undefined, 'h3');
+    await move(t.ctx, owner.principal, 'AUTH-3', { to: 'review', note: 'Ready for a look.' }, 'm3b');
+    await move(t.ctx, owner.principal, 'AUTH-4', { to: 'dropped', note: 'Not needed.' }, 'm4');
+    const slug = (await t.ctx.db.query<{ slug: string }>("select d.slug from documents d join item_kinds k on k.document_id = d.id where k.id = (select kind_id from key_codes where code = 'TW')"))[0]!.slug;
     const save = async (yaml: string) => t.json(`/api/v1/workspaces/${ws}/documents/${slug}`, { method: 'PUT', headers: owner.headers, body: JSON.stringify({ yaml, expectedVersion: await headVersionOf(t, ws, slug) }) });
     const stranded = await save(OLD.replace('base: work-item', 'base: agentic-work'));
     expect(stranded.status).toBe(400);
     expect(JSON.stringify(stranded.body)).toContain('name the state each takes under kind.restate');
-    const before = (await findItem(t.ctx, owner.principal, 'TW-3')).item.events;
+    const before = (await findItem(t.ctx, owner.principal, 'AUTH-3')).item.events;
     const moved = await save(OLD.replace('base: work-item }', 'base: agentic-work, restate: { open: triage, doing: building, review: verifying, waiting: building, dropped: declined } }'));
     expect(moved.status).toBe(200);
     const states = (await find(t.ctx, owner.principal, { kinds: ['TW'] })).rows.map((r) => `${r.key}:${r.state}`).sort();
-    expect(states).toEqual(['TW-1:triage', 'TW-2:building', 'TW-3:verifying', 'TW-4:declined']);
-    const f = await findItem(t.ctx, owner.principal, 'TW-3');
+    expect(states).toEqual(['AUTH-1:triage', 'AUTH-2:building', 'AUTH-3:verifying', 'AUTH-4:declined']);
+    const f = await findItem(t.ctx, owner.principal, 'AUTH-3');
     expect(f.item.events).toBe(before + 1);
     const lines = (await history(t.ctx, f)).lines.join('\n');
     expect(lines).toContain('updated it after its steps changed, now verifying');

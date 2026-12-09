@@ -129,14 +129,14 @@ describe('the record page', () => {
     expect((await s.t.json(`/api/v1/workspaces/${s.ws.slug}/documents`, { method: 'POST', headers: s.me.headers, body: JSON.stringify({ yaml: KIND }) })).status).toBe(201);
     const write = async (path: string, method: string, body: unknown, key: string) => (await s.t.json(path, { method, headers: { ...s.me.headers, 'idempotency-key': key }, body: JSON.stringify(body) })).status;
     expect(await write('/api/v1/items', 'PUT', { kind: 'REQ', title: 'Build the orders API' }, 'k1')).toBeLessThan(300);
-    expect(await write('/api/v1/items/REQ-1/links', 'POST', { rel: 'decision', target: proposed.ref }, 'k2')).toBeLessThan(300);
+    expect(await write('/api/v1/items/AEXA-1/links', 'POST', { rel: 'decision', target: proposed.ref }, 'k2')).toBeLessThan(300);
     const page = (await pageModel(s.t, `/w/${s.ws.slug}/decisions/${proposed.ref}`, s.me.headers, 'record')).view;
     const accepted = page.props.find(([label]) => label === 'Accepted by')?.[1];
     expect(accepted).toMatchObject({ accepted: { by: 'Bob Example' } });
     expect(accepted && 'accepted' in accepted ? accepted.accepted.title : '').toStartWith('Bob Example, ');
     expect(page.props.map(([label]) => label)).not.toContain('Accepted on');
     expect(page.history.map((h) => `${h.who}: ${h.what}`)).toEqual(expect.arrayContaining(['Bob Example: accepted', 'Avery Example: created']));
-    expect(page.changes?.work).toEqual([{ href: `/w/${s.ws.slug}/work/REQ-1`, mark: { ring: 'not-started' }, key: 'REQ-1', title: 'Build the orders API', note: 'Asked' }]);
+    expect(page.changes?.work).toEqual([{ href: `/w/${s.ws.slug}/work/AEXA-1`, mark: { ring: 'not-started' }, key: 'AEXA-1', title: 'Build the orders API', note: 'Asked' }]);
   });
 
   test('names its writer by the name they go by, while the record keeps their address', async () => {

@@ -41,51 +41,51 @@ async function seeded() {
 describe('stale-reference cards for a person', () => {
   test('one Desk row per workspace opens them one by one; the page reads in plain words with the two acts; each act ends its card', async () => {
     const { t, ada, ws, desk, settle, record } = await seeded();
-    expect((await runDetectors(t.ctx, ada.principal.orgId, 'event')).raised).toEqual(['INS-1', 'INS-2']);
+    expect((await runDetectors(t.ctx, ada.principal.orgId, 'event')).raised).toEqual(['ADA-1', 'ADA-2']);
 
     const home = await desk();
-    expect(home.desk.rows.find((r) => r.id === 'stale:INS-1')?.title).toBe('2 records link to things that changed since they were written.');
+    expect(home.desk.rows.find((r) => r.id === 'stale:ADA-1')?.title).toBe('2 records link to things that changed since they were written.');
     expect(JSON.stringify(home)).not.toContain('your turn: dismiss');
 
-    const card = await itemPage(t, `/w/${ws}/work/INS-1`, ada.headers);
+    const card = await itemPage(t, `/w/${ws}/work/ADA-1`, ada.headers);
     const body = card.body?.kind === 'insight' ? card.body : undefined;
     expect(JSON.stringify(card)).toContain('ARC-3002 still points to ARC-3001, which ARC-3004 replaced');
     expect(body?.lead?.html).toContain('Point it to <a');
     expect(body?.lead?.html).toContain('or keep it if the mention is history.');
     const acts = body?.acts?.kind === 'stale' ? body.acts : undefined;
-    expect([acts?.subject, acts?.next?.href, acts?.next?.at, acts?.next?.of]).toEqual(['ARC-3002 cites ARC-3001', `/w/${ws}/work/INS-2`, 1, 2]);
+    expect([acts?.subject, acts?.next?.href, acts?.next?.at, acts?.next?.of]).toEqual(['ARC-3002 cites ARC-3001', `/w/${ws}/work/ADA-2`, 1, 2]);
     expect(JSON.stringify(card.side.whence)).toContain('Payments, a team');
     const shown = JSON.stringify({ body, side: card.side });
     for (const hidden of ['stale-reference', 'Fingerprint', 'fingerprint', '"edits"', 'Facts', 'vantage_patch', 'Detector']) expect(shown).not.toContain(hidden);
 
     // An agent reads the same card as text: its facts and both acts, through the verbs it has.
     const bot = await agent(t, ada.headers);
-    const text = await bot.call('vantage_read', { addresses: ['INS-1'] });
+    const text = await bot.call('vantage_read', { addresses: ['ADA-1'] });
     expect(text).toContain('- why: superseded');
     expect(text).toContain('{"edits":[{"address":"ARC-3002","old":"ARC-3001","new":"ARC-3004","all":true}],"minor":true}');
-    expect(text).toContain('"item":"INS-1","move":"dismissed"');
+    expect(text).toContain('"item":"ADA-1","move":"dismissed"');
 
     // Update the link: the one edit, as a wording fix, and the card ends.
     const before = await record('ARC-3002');
-    expect((await settle('INS-1', { update: true })).body['line']).toBe('ARC-3002 updated; INS-1 ended');
+    expect((await settle('ADA-1', { update: true })).body['line']).toBe('ARC-3002 updated; ADA-1 ended');
     const after = await record('ARC-3002');
     expect(after.decision).toBe('A claim follows the queue of ARC-3004.');
     expect(after.updatedOn).toBe(before.updatedOn);
-    expect((await findItem(t.ctx, ada.principal, 'INS-1')).item.state).toBe('acted');
+    expect((await findItem(t.ctx, ada.principal, 'ADA-1')).item.state).toBe('acted');
 
     // The one card left shows on its own row, with its acts.
     const one = JSON.stringify(await desk());
     expect(one).not.toContain('old links in records');
     expect(one).toContain('ARC-3003 still points to ARC-3001, which ARC-3004 replaced');
-    expect(one).toContain('/api/v1/insights/INS-2/settle');
+    expect(one).toContain('/api/v1/insights/ADA-2/settle');
 
     // Keep as is, with no reason: dismissed, and not raised again while the record says the same.
-    expect((await settle('INS-2', { keep: '' })).status).toBe(200);
-    const kept = await findItem(t.ctx, ada.principal, 'INS-2');
+    expect((await settle('ADA-2', { keep: '' })).status).toBe(200);
+    const kept = await findItem(t.ctx, ada.principal, 'ADA-2');
     expect(kept.item.state).toBe('dismissed');
     expect((await t.ctx.db.query<{ note: string }>("select data ->> 'note' as note from item_events where item_id = $1 and type = 'moved'", [kept.item.id]))[0]!.note).toBe(KEPT);
     expect((await runDetectors(t.ctx, ada.principal.orgId, 'event')).raised).toEqual([]);
-    expect((await settle('INS-2', { update: true })).status).toBe(409);
+    expect((await settle('ADA-2', { update: true })).status).toBe(409);
     await t.ctx.db.close();
   }, 30_000);
 

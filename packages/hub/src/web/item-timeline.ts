@@ -188,6 +188,13 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
       case 'withdrawn':
         push('withdrew its question', [], { text: d.note });
         break;
+      case 'renumbered':
+        push('gave it a new key', change('Key', d.from, d.key));
+        break;
+      case 'rekinded':
+        push('changed what kind of work it is', change('State', state ?? d.state, d.state));
+        state = d.state;
+        break;
       case 'restated':
         push('updated it after its steps changed', change('State', state ?? d.from, d.to));
         state = d.to;

@@ -34,7 +34,7 @@ async function world() {
 
 describe('roadmap health facts', () => {
   test('a roadmap reads each open item with its horizon, size, outcome, parts, and waits, and the detectors raise what is wrong', async () => {
-    const { t, p } = await world();
+    const { t, p, ws } = await world();
     let n = 0;
     const item = async (title: string, labels: Record<string, string>, parent?: string): Promise<string> => (await put(t.ctx, p, { kind: 'RM', title, owner: 'me', labels, ...(parent ? { parent } : {}) }, `p${n++}`)).key;
     const outcome = await item('Shoppers pay in one step', { horizon: 'now', size: 'L' });
@@ -47,7 +47,7 @@ describe('roadmap health facts', () => {
     await move(t.ctx, p, old, { to: 'dropped', note: 'Not needed.' }, 'm1');
 
     const h = await healthFacts(t.ctx.db, p.orgId);
-    const rm = h.roadmaps.find((r) => r.kind === 'RM')!;
+    const rm = h.roadmaps.find((r) => r.kind === `${ws}/roadmap`)!;
     expect(rm).toMatchObject({ horizons: ['now', 'next', 'later'], sized: true, outcomes: true });
     expect(rm.items.map((x) => x.key)).toEqual([outcome, form, cache, loose]);
     expect(rm.items.find((x) => x.key === outcome)).toMatchObject({ parts: 2, parent: null });
@@ -60,7 +60,7 @@ describe('roadmap health facts', () => {
     expect(titles).toContain(`${loose} waits on ${old}, which is dropped`);
     expect(titles).toContain(`${loose} serves no outcome`);
     expect(titles).toContain(`${loose} is planned for now but has no size`);
-    expect(titles).toContain('RM has 3 items in now and no order');
+    expect(titles).toContain('Roadmap has 3 items in now and no order');
   });
 
   test('a record owes work when it says what it means for the code and no item links it, from the day its registry first tracked a record', async () => {

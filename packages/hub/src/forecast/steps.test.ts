@@ -25,8 +25,8 @@ async function world() {
   for (const yaml of KINDS) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const p = ada.principal;
   await put(t.ctx, p, { kind: 'CLOSE', title: 'Close the month', owner: 'me' }, 'c1');
-  await put(t.ctx, p, { kind: 'STEP', title: 'Reconcile the bank', owner: 'me', parent: 'CLOSE-1' }, 's1');
-  await put(t.ctx, p, { kind: 'STEP', title: 'Send the statements', owner: 'me', parent: 'CLOSE-1' }, 's2');
+  await put(t.ctx, p, { kind: 'STEP', title: 'Reconcile the bank', owner: 'me', parent: 'ADA-1' }, 's1');
+  await put(t.ctx, p, { kind: 'STEP', title: 'Send the statements', owner: 'me', parent: 'ADA-1' }, 's2');
   /** Works a step from start to finish, taking `days`, ending `ago` days back. */
   const work = async (key: string, days: number, ago: number) => {
     await move(t.ctx, p, key, { to: 'doing' }, `${key}-doing`);
@@ -39,46 +39,46 @@ async function world() {
     const id = (await t.ctx.db.query<{ id: string }>('select id from items where key = $1', [key]))[0]!.id;
     return (await computeForecast(t.ctx.db, p.orgId)).items[id]?.basis;
   };
-  return { t, p, work, basis, copy: (n: number) => stamp(t.ctx, p, 'CLOSE-1', {}, `copy-${n}`) };
+  return { t, p, work, basis, copy: (n: number) => stamp(t.ctx, p, 'ADA-1', {}, `copy-${n}`) };
 }
 
 describe('a stamped plan forecasts each step from its own past', () => {
   test('with three finished runs of a step, a new copy of it draws from them; with fewer, it forecasts as it does today', async () => {
     const { t, p, work, basis, copy } = await world();
     // Two closes ran: reconciling took 2 and 3 days, the statements 10 and 11.
-    expect((await copy(1)).key).toBe('CLOSE-2');
-    await work('STEP-3', 2, 60);
-    await work('STEP-4', 10, 58);
-    expect((await copy(2)).key).toBe('CLOSE-3');
-    await work('STEP-5', 3, 30);
-    await work('STEP-6', 11, 28);
-    expect((await copy(3)).key).toBe('CLOSE-4');
+    expect((await copy(1)).key).toBe('ADA-4');
+    await work('ADA-5', 2, 60);
+    await work('ADA-6', 10, 58);
+    expect((await copy(2)).key).toBe('ADA-7');
+    await work('ADA-8', 3, 30);
+    await work('ADA-9', 11, 28);
+    expect((await copy(3)).key).toBe('ADA-10');
     // Two runs are too few: the third copy forecasts from its owner, kind, or all work.
-    expect((await basis('STEP-8'))?.group).not.toBe('step');
-    await work('STEP-7', 4, 5);
-    await work('STEP-8', 12, 3);
-    expect((await copy(4)).key).toBe('CLOSE-5');
-    expect(await basis('STEP-9')).toEqual({ group: 'step', name: 'STEP-1', n: 3 });
-    expect(await basis('STEP-10')).toEqual({ group: 'step', name: 'STEP-2', n: 3 });
-    const fc = (await read(t.ctx, p, ['STEP-10#forecast'])).text;
-    expect(fc).toContain('3 earlier runs of this step, from STEP-2');
+    expect((await basis('ADA-12'))?.group).not.toBe('step');
+    await work('ADA-11', 4, 5);
+    await work('ADA-12', 12, 3);
+    expect((await copy(4)).key).toBe('ADA-13');
+    expect(await basis('ADA-14')).toEqual({ group: 'step', name: 'ADA-2', n: 3 });
+    expect(await basis('ADA-15')).toEqual({ group: 'step', name: 'ADA-3', n: 3 });
+    const fc = (await read(t.ctx, p, ['ADA-15#forecast'])).text;
+    expect(fc).toContain('3 earlier runs of this step, from ADA-3');
   });
 
   test("the starter's page and its #steps read show how long each step took across its copies", async () => {
     const { t, p, work, copy } = await world();
     for (let n = 1; n <= 2; n++) await copy(n);
-    await work('STEP-3', 2, 20);
-    await work('STEP-5', 4, 10);
-    const text = (await read(t.ctx, p, ['CLOSE-1#steps'])).text;
-    expect(text).toContain('CLOSE-1 steps, across 2 copies of this plan');
-    expect(text).toContain('STEP-1 Reconcile the bank: 2 runs, 50% 2, 85% 4');
-    expect(text).toContain('STEP-2 Send the statements: 0 runs');
+    await work('ADA-5', 2, 20);
+    await work('ADA-8', 4, 10);
+    const text = (await read(t.ctx, p, ['ADA-1#steps'])).text;
+    expect(text).toContain('ADA-1 steps, across 2 copies of this plan');
+    expect(text).toContain('ADA-2 Reconcile the bank: 2 runs, 50% 2, 85% 4');
+    expect(text).toContain('ADA-3 Send the statements: 0 runs');
     const ws = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' limit 1"))[0]!.slug;
-    const page = await itemPage(t, `/w/${ws}/work/CLOSE-1`, (await t.bearer('ada')).headers);
+    const page = await itemPage(t, `/w/${ws}/work/ADA-1`, (await t.bearer('ada')).headers);
     expect(page.steps?.copies).toBe(2);
     expect(page.steps?.rows.map((r) => r.words)).toContain('2 runs, half within 2 days, most within 4 days');
     // An item on no line has no steps.
     await put(t.ctx, p, { kind: 'CLOSE', title: 'A one-off', owner: 'me' }, 'one');
-    expect((await read(t.ctx, p, ['CLOSE-4#steps'])).text).toContain('on no line of copies');
+    expect((await read(t.ctx, p, ['ADA-10#steps'])).text).toContain('on no line of copies');
   });
 });

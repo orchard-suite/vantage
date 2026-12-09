@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { jiraMirrorConnector, type Connector } from '@vantage/connectors';
-import { kindByPrefix } from '../tracking/kinds.ts';
+import { kindNamed } from '../tracking/kinds.ts';
 import { servedConfig } from '../scopes/catalog.ts';
 import { ingestBatch } from './ingest.ts';
 import { sourceById } from './repo.ts';
@@ -29,9 +29,9 @@ const FIELDS = {
   'Client Tier': f('Gold'),
 };
 
-const put = (s: Mirrored, mapping: string) => s.t.json(`/api/v1/workspaces/${s.mirror}/mirror`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'SHOP', mapping }) });
+const put = (s: Mirrored, mapping: string) => s.t.json(`/api/v1/workspaces/${s.mirror}/mirror`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'shop', mapping }) });
 const orgOf = async (s: Mirrored): Promise<string> => (await s.t.ctx.db.query<{ org_id: string }>('select org_id from workspaces where id = $1', [s.workspaceId]))[0]!.org_id;
-const labelTypes = async (s: Mirrored) => Object.fromEntries((await kindByPrefix(s.t.ctx.db, await orgOf(s), 'SHOP'))!.definition.labels.map((l) => [l.name, l.type]));
+const labelTypes = async (s: Mirrored) => Object.fromEntries((await kindNamed(s.t.ctx.db, await orgOf(s), 'shop-jira/shop'))!.definition.labels.map((l) => [l.name, l.type]));
 const labelsOf = async (s: Mirrored, key: string) => (await s.t.ctx.db.query<{ labels: Record<string, unknown> }>('select labels from items where key = $1', [key]))[0]!.labels;
 
 describe('a mirror carries the custom fields its mapping names', () => {
@@ -40,7 +40,7 @@ describe('a mirror carries the custom fields its mapping names', () => {
     const r = await put(s, MAPPED);
     expect(r.status).toBe(200);
     expect(r.body['readAll']).toBe(true);
-    expect(r.body['declared']).toEqual(['SHOP: tier (choice)']);
+    expect(r.body['declared']).toEqual(['shop-jira/shop: tier (choice)']);
     const config = (await servedConfig(s.t.ctx, (await sourceById(s.t.ctx.db, 'jm1'))!)) as Record<string, unknown>;
     expect(config).toMatchObject({ project: 'SHOP', readAll: true });
     expect(config['fields']).toEqual(['Issue Type', 'Status', 'Assignee', 'Priority', 'Project Number', 'Client Program', 'Regions', 'Story Points', 'Launch', 'Reviewer', 'Client Tier']);

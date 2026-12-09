@@ -109,7 +109,7 @@ describe('the Desk badge', () => {
       await call(bob.headers, 'POST', `/items/${key}/move`, { to: 'doing' });
       await call(bob.headers, 'POST', `/items/${key}/move`, { ask: `Is ${title} done?` });
     };
-    await ask('Cache the prices', 'SW-1');
+    await ask('Cache the prices', 'ADA-1');
     await call(ada.headers, 'POST', `/workspaces/${ws.slug}/registries`, { prefix: 'SHOP', name: 'Shop decisions' });
     await call(bob.headers, 'POST', '/registries/SHOP/decisions', { title: 'Prices are cached', status: 'proposed', category: 3, decidedOn: '2026-11-20', context: 'Why.', decision: 'Prices are cached for a day.', consequences: 'What follows.' });
     const browser = { 'x-forwarded-user': 'ada', 'x-forwarded-email': 'ada@example.com' };
@@ -124,7 +124,7 @@ describe('the Desk badge', () => {
     expect(badge).toBe(desk);
     await settleModels(t.ctx);
     expect(await both()).toEqual([desk, desk]);
-    await ask('Warm the cache', 'SW-2');
+    await ask('Warm the cache', 'ADA-2');
     await settleModels(t.ctx);
     const [after, badgeAfter] = await both();
     expect(after).toBe(desk + 1);
@@ -132,7 +132,7 @@ describe('the Desk badge', () => {
     // Another page reads the same row; another person's change shows once the worker folds it.
     const railOn = async (path: string): Promise<number> => bootOf(await html(t, path, browser)).frame.shell.badges.desk;
     expect(await railOn('/library')).toBe(after);
-    await ask('Warm the plates', 'SW-3');
+    await ask('Warm the plates', 'ADA-3');
     expect(await railOn('/library')).toBe(after);
     await settleModels(t.ctx);
     expect(await railOn('/library')).toBe(after + 1);

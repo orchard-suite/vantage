@@ -4,6 +4,7 @@
  * search, history, and what a document's boxes are governed by. A record
  * in a registry the reader cannot open shows as its citation alone.
  */
+import { keySearch } from '../tracking/keys.ts';
 import { closedAnswer, goneAnswer } from '../identity/reach.ts';
 import { resolve } from '../identity/resolve.ts';
 import { reachesOf } from '../standards/reach.ts';
@@ -223,6 +224,7 @@ export interface DecisionHit {
 export async function searchDecisions(ctx: AppContext, p: Principal, query: string, limit = 20, scope: SearchScope = {}): Promise<DecisionHit[]> {
   const ids = await searchWorkspaceIds(ctx.dbRead, p, scope);
   if (!ids.length || !query.trim()) return [];
+  const words = await keySearch(ctx.dbRead, p.orgId, query);
   const rows = await ctx.dbRead.query<{ prefix: string; number: number; title: string; status: string; wslug: string; headline: string; rank: number }>(
     `select r.prefix, d.number, d.title, d.status, w.slug as wslug,
             ts_headline('english', d.title || '. ' || d.context || ' ' || d.decision, websearch_to_tsquery('english', $1), 'MaxFragments=1, MaxWords=14, MinWords=4') as headline,
@@ -233,7 +235,7 @@ export async function searchDecisions(ctx: AppContext, p: Principal, query: stri
       where r.workspace_id = any($2::text[]) and d.search @@ websearch_to_tsquery('english', $1)
       order by rank desc, r.prefix, d.number
       limit $3`,
-    [query, ids, Math.min(limit, 100)],
+    [words, ids, Math.min(limit, 100)],
   );
   return rows.map((x) => ({ ref: refOf(x), title: x.title, status: x.status, workspaceSlug: x.wslug, headline: x.headline, rank: Number(x.rank) }));
 }

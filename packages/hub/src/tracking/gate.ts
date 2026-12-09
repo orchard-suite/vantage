@@ -317,7 +317,7 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
   const open = openMoves(def, item, caller, members);
   const refuse = (why: string, say: string): GateAnswer => ({ ok: false, why: `${why}. ${open.length ? `Open to you from ${item.state}: ${open.map(moveText).join('; ')}` : `No move from ${item.state} is open to you`}`, open, say, reason: why });
   const target = stateOf(def, to);
-  if (!target) return refuse(`${def.prefix} has no state ${to}`, `There is no step called ${to}.`);
+  if (!target) return refuse(`${def.name} has no state ${to}`, `There is no step called ${to}.`);
   const move = shapedMoves(def, caller).find((m) => m.from === item.state && m.to === to);
   if (!move) return refuse(`the lifecycle draws no move from ${item.state} to ${to}`, `It can't go from ${stateOf(def, item.state)?.text ?? item.state} to ${target.text}.`);
   if (!jobHere(move, caller)) return refuse(`the lifecycle draws no move from ${item.state} to ${to} in this space: it is for a ${move.job} agent installed here, and none is (VAN-3134)`, `It can't go from ${stateOf(def, item.state)?.text ?? item.state} to ${target.text}.`);

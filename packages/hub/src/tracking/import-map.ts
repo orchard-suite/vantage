@@ -189,8 +189,8 @@ function labelValue(m: Mapping, map: z.output<typeof LabelMap>, v: TicketValue, 
  */
 export function placeTicket(m: Mapping, t: Ticket, kind: string, u: Unmapped, resolved: Unmapped = {}): Placed {
   const type = m.type ? first(t.fields[m.type]) : undefined;
-  const k = type !== undefined && m.kinds[type] !== undefined ? m.kinds[type]!.toUpperCase() : kind.toUpperCase();
-  if (m.type && type !== undefined && m.kinds[type] === undefined) addUnmapped(u, `${m.type} (went to ${kind.toUpperCase()})`, type);
+  const k = type !== undefined && m.kinds[type] !== undefined ? m.kinds[type]! : kind;
+  if (m.type && type !== undefined && m.kinds[type] === undefined) addUnmapped(u, `${m.type} (went to ${kind})`, type);
   const from = first(t.fields[m.state]);
   const mapped = from !== undefined ? m.states[k]?.[from] : undefined;
   // A starter leaves "" where a state is still to choose: it places nothing yet.
@@ -258,7 +258,7 @@ const shown = (v: LabelValue): string => {
  */
 export function keepLabels(def: KindDef, labels: Readonly<Record<string, LabelValue>>, ticket: string, u: Unmapped): Record<string, LabelValue> {
   const fit = fitLabels(def, labels);
-  for (const name of fit.cut) addUnmapped(u, `${def.prefix} label ${name} (cut to ${LABEL_TEXT_MAX} characters; map the field as a section to keep it whole)`, ticket);
-  for (const r of fit.refused) addUnmapped(u, `${def.prefix} label ${r.name}`, shown(r.value));
+  for (const name of fit.cut) addUnmapped(u, `${def.name} label ${name} (cut to ${LABEL_TEXT_MAX} characters; map the field as a section to keep it whole)`, ticket);
+  for (const r of fit.refused) addUnmapped(u, `${def.name} label ${r.name}`, shown(r.value));
   return fit.labels;
 }

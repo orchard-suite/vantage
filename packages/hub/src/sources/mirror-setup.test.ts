@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { TrackerSetup } from '@vantage/connectors';
 import { boardViewsAt, keepBoardViews } from '../prefs/board-views.ts';
-import { kindByPrefix } from '../tracking/kinds.ts';
+import { kindNamed } from '../tracking/kinds.ts';
 import { parseMapping } from '../tracking/import-map.ts';
 import { f, MAPPING, seeded, ticket } from './mirror-kit.ts';
 import { mirrorOfWorkspace } from './mirror.ts';
@@ -29,7 +29,7 @@ async function mirrored() {
   await m.push([ticket('SHOP-1'), ticket('SHOP-2', { fields: { ...ticket('SHOP-2').fields, Status: f('In Progress') } }), ticket('SHOP-3', { fields: { ...ticket('SHOP-3').fields, Status: f('Done') } })]);
   const source = (await sourceById(m.t.ctx.db, 'jm1'))!;
   const states = async () => Object.fromEntries((await m.t.ctx.db.query<{ key: string; state: string }>('select key, state from items where workspace_id = $1 order by key', [m.workspaceId])).map((r) => [r.key, r.state]));
-  const views = async () => boardViewsAt((await m.t.ctx.db.query<{ settings: Record<string, unknown> }>('select settings from workspaces where id = $1', [m.workspaceId]))[0]!.settings, `${m.mirror}/SHOP`);
+  const views = async () => boardViewsAt((await m.t.ctx.db.query<{ settings: Record<string, unknown> }>('select settings from workspaces where id = $1', [m.workspaceId]))[0]!.settings, `${m.mirror}/shop`);
   return { ...m, source, states, views };
 }
 
@@ -38,8 +38,8 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
     const m = await mirrored();
     expect(await m.states()).toEqual({ 'SHOP-1': 'open', 'SHOP-2': 'doing', 'SHOP-3': 'done' });
     const r = await applyTrackerSetup(m.t.ctx, m.source, SETUP);
-    expect(r).toMatchObject({ drawn: ['SHOP'], remapped: true });
-    const kind = (await kindByPrefix(m.t.ctx.db, m.source.org_id, 'SHOP'))!;
+    expect(r).toMatchObject({ drawn: ['shop-jira/shop'], remapped: true });
+    const kind = (await kindNamed(m.t.ctx.db, m.source.org_id, 'shop-jira/shop'))!;
     expect(kind.definition.drawnIn.view).toBe(WORKFLOW_VIEW);
     // Board order first, then the rest by class; the classes the mapping chose stand, the rest are Jira's.
     expect(kind.definition.states.map((s) => [s.id, s.text, s.class])).toEqual([
@@ -55,7 +55,7 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
     expect(kind.definition.labels.some((l) => l.name === 'due')).toBe(true);
     expect(await m.states()).toEqual({ 'SHOP-1': 'to-do', 'SHOP-2': 'in-progress', 'SHOP-3': 'done' });
     const mirror = (await mirrorOfWorkspace(m.t.ctx.db, m.workspaceId))!;
-    expect(parseMapping(mirror.mapping).states['SHOP']).toEqual({ Backlog: 'backlog', 'To Do': 'to-do', 'In Progress': 'in-progress', QA: 'qa', 'Waiting for Client': 'waiting-for-client', Done: 'done', Canceled: 'canceled' });
+    expect(parseMapping(mirror.mapping).states['shop']).toEqual({ Backlog: 'backlog', 'To Do': 'to-do', 'In Progress': 'in-progress', QA: 'qa', 'Waiting for Client': 'waiting-for-client', Done: 'done', Canceled: 'canceled' });
     expect(parseMapping(mirror.mapping).people).toEqual({ 'acct-ada': 'ada@example.com', 'acct-bob': 'bob@example.com' });
     expect(mirror.read_all).toBe(true);
     // A ticket now lands in its exact status.
@@ -87,7 +87,7 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
       "board Bob's SHOP board: its filter could not be read: Jira answered 403; its view shows every item",
       'board Client view: its filter does not come across, as it filters on labels, which the mirror does not map (labels = client); its view shows every item',
     ]);
-    const page = await (await m.t.app.request(`/w/${m.mirror}?tab=work&kind=SHOP&view=board&bv=shop-board`, { headers: m.ada.headers })).text();
+    const page = await (await m.t.app.request(`/w/${m.mirror}?tab=work&kind=shop&view=board&bv=shop-board`, { headers: m.ada.headers })).text();
     expect(page).toContain('View: SHOP board');
     expect(page).toContain('Holds In Progress, QA');
   });
@@ -96,10 +96,10 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
     const m = await mirrored();
     await applyTrackerSetup(m.t.ctx, m.source, SETUP);
     const mine = { id: 'my-slice', name: 'My slice', query: 'state: qa', by: m.ada.principal.userId, made: '2026-12-01' };
-    await keepBoardViews(m.t.ctx.db, m.workspaceId, `${m.mirror}/SHOP`, [...(await m.views()), mine]);
-    const version = (await kindByPrefix(m.t.ctx.db, m.source.org_id, 'SHOP'))!.version_id;
+    await keepBoardViews(m.t.ctx.db, m.workspaceId, `${m.mirror}/shop`, [...(await m.views()), mine]);
+    const version = (await kindNamed(m.t.ctx.db, m.source.org_id, 'shop-jira/shop'))!.version_id;
     expect(await applyTrackerSetup(m.t.ctx, m.source, SETUP)).toMatchObject({ drawn: [], remapped: false, views: 3 });
-    expect((await kindByPrefix(m.t.ctx.db, m.source.org_id, 'SHOP'))!.version_id).toBe(version);
+    expect((await kindNamed(m.t.ctx.db, m.source.org_id, 'shop-jira/shop'))!.version_id).toBe(version);
     expect((await m.views()).map((v) => v.id)).toEqual(['my-slice', 'shop-board', 'bob-s-shop-board', 'client-view']);
     // A board gone from Jira takes its view with it; the person's stays.
     await applyTrackerSetup(m.t.ctx, m.source, { ...SETUP, boards: SETUP.boards.slice(0, 1) });
@@ -111,7 +111,7 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
     await m.push([ticket('SHOP-4', { fields: { ...ticket('SHOP-4').fields, Priority: f('Medium') } })]);
     // The owner mapped Canceled to dropped, so its state is parked, as on a real mirror.
     const parked = MAPPING.replace('Done: done }', 'Done: done, Canceled: dropped }');
-    expect((await m.t.json(`/api/v1/workspaces/${m.mirror}/mirror`, { method: 'PUT', headers: m.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'SHOP', mapping: parked }) })).status).toBe(200);
+    expect((await m.t.json(`/api/v1/workspaces/${m.mirror}/mirror`, { method: 'PUT', headers: m.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'shop', mapping: parked }) })).status).toBe(200);
     const board = { ...SETUP.boards[0]!, name: 'High or QA', filter: 'project in (SHOP, BCN) AND (Priority = High OR status = QA) AND statusCategory != Done ORDER BY Rank ASC' };
     await applyTrackerSetup(m.t.ctx, m.source, { ...SETUP, boards: [board] });
     const [view] = await m.views();
@@ -121,18 +121,18 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
     const answer = await m.t.json(`/api/v1/workspaces/${m.mirror}/mirror`, { headers: m.ada.headers });
     expect((answer.body['setup'] as { notCarried: string[] }).notCarried).toContain("board High or QA: its view shows SHOP's part; its filter also shows BCN, which this mirror does not hold");
     // The view's query narrows the board to what Jira's board shows: the High tickets, not SHOP-4.
-    const page = await (await m.t.app.request(`/w/${m.mirror}?tab=work&kind=SHOP&view=board&bv=high-or-qa`, { headers: m.ada.headers })).text();
+    const page = await (await m.t.app.request(`/w/${m.mirror}?tab=work&kind=shop&view=board&bv=high-or-qa`, { headers: m.ada.headers })).text();
     expect(page).toContain('SHOP-1');
     expect(page).not.toContain('SHOP-4');
     expect(page).not.toContain('SHOP-5');
     expect(page).not.toContain('SHOP-3');
-    expect(await (await m.t.app.request(`/w/${m.mirror}?tab=work&kind=SHOP&view=board&bv=all`, { headers: m.ada.headers })).text()).toContain('SHOP-4');
+    expect(await (await m.t.app.request(`/w/${m.mirror}?tab=work&kind=shop&view=board&bv=all`, { headers: m.ada.headers })).text()).toContain('SHOP-4');
   });
 
   test('a custom field the mapping names by its id comes across when a filter names it by its name, or as cf[id]', async () => {
     const m = await mirrored();
     const mapping = `${MAPPING}  customfield_10050: { label: program }\n`;
-    expect((await m.t.json(`/api/v1/workspaces/${m.mirror}/mirror`, { method: 'PUT', headers: m.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'SHOP', mapping }) })).status).toBe(200);
+    expect((await m.t.json(`/api/v1/workspaces/${m.mirror}/mirror`, { method: 'PUT', headers: m.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'shop', mapping }) })).status).toBe(200);
     const board = { ...SETUP.boards[0]!, name: 'Programs', filter: 'project = SHOP AND ("Client Program" = Internal OR cf[10050] = "Beacon Retail")' };
     await applyTrackerSetup(m.t.ctx, m.source, { ...SETUP, boards: [board], fields: [{ id: 'customfield_10050', name: 'Client Program' }] });
     expect((await m.views())[0]!.query).toBe('(label: program=Internal or label: "program=Beacon Retail")');

@@ -35,9 +35,9 @@ describe('the days an item shows', () => {
     expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: KIND }) })).status).toBe(201);
     await put(t.ctx, me.principal, { kind: 'REQ', title: 'A new api key' }, 'k1');
     // 7 PM on November 27 in Chicago is already November 28 in UTC.
-    await t.ctx.db.query("update items set state_since = '2026-11-28T01:00:00Z' where key = 'REQ-1'");
+    await t.ctx.db.query("update items set state_since = '2026-11-28T01:00:00Z' where key = 'AUTH-1'");
     const since = async (): Promise<string | undefined> => {
-      const [x] = await get(t.ctx, me.principal, ['REQ-1']);
+      const [x] = await get(t.ctx, me.principal, ['AUTH-1']);
       return x && 'card' in x ? x.card.since : undefined;
     };
     expect(await since()).toBe('2026-11-28');
@@ -54,12 +54,12 @@ describe('the days an item shows', () => {
     // 7 PM on November 27 in Chicago; the claim runs to 7:20 PM, both already November 28 in UTC.
     setSystemTime(new Date('2026-11-28T01:00:00Z'));
     setTimeZone('America/Chicago');
-    await claim(t.ctx, me.principal, 'REQ-1', undefined, 'k2');
-    await note(t.ctx, me.principal, 'REQ-1', 'Started on the key.', 'k3');
+    await claim(t.ctx, me.principal, 'AUTH-1', undefined, 'k2');
+    await note(t.ctx, me.principal, 'AUTH-1', 'Started on the key.', 'k3');
     await t.ctx.db.query("update item_events set at = '2026-11-28T01:00:00Z'");
-    const [x] = await get(t.ctx, me.principal, ['REQ-1']);
+    const [x] = await get(t.ctx, me.principal, ['AUTH-1']);
     expect(x && 'card' in x ? x.card.claim : undefined).toMatch(/^author@example.com until 2026-11-27 19:20 CST, run /);
-    const f = await findItem(t.ctx, me.principal, 'REQ-1');
+    const f = await findItem(t.ctx, me.principal, 'AUTH-1');
     expect((await history(t.ctx, f)).lines).toContain('2026-11-27 19:00 CST author@example.com: started working on it, until 2026-11-27 19:20 CST');
     expect((await notes(t.ctx, f)).lines[0]).toMatch(/^### 2026-11-27 19:00 CST author@example\.com \(note \d+\)\n\nStarted on the key\.$/);
     expect(eventLine({ type: 'renewed', data: { type: 'renewed', until: '2026-07-04T04:30:00.000Z' }, actor: null, at: '2026-07-04T04:10:00.000Z' })).toBe('2026-07-03 23:10 CDT the hub: kept working on it, until 2026-07-03 23:30 CDT');

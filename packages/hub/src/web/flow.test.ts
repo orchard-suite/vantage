@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { parse } from 'yaml';
 import { agent } from '../mcp/testing.ts';
 import { itemPage, pageModel, testApp } from '../testing.ts';
-import { kindByPrefix } from '../tracking/kinds.ts';
+import { kindNamed } from '../tracking/kinds.ts';
 import { lifecycleOf, specOf, specProblems, templateSpec } from '../flow/shape.ts';
 import { withFlow } from '../flow/write.ts';
 import { append, HUB, stateById } from '../tracking/store.ts';
@@ -18,7 +18,7 @@ async function seeded() {
 const make = (t: Awaited<ReturnType<typeof testApp>>, headers: Record<string, string>, ws: string, body: Record<string, unknown>) => t.json(`/api/v1/workspaces/${ws}/kinds`, { method: 'POST', headers, body: JSON.stringify(body) });
 
 async function headOf(t: Awaited<ReturnType<typeof testApp>>, prefix: string, orgId: string): Promise<{ version: string; yaml: string; message: string | null }> {
-  const k = (await kindByPrefix(t.ctx.db, orgId, prefix))!;
+  const k = (await kindNamed(t.ctx.db, orgId, prefix))!;
   const [row] = await t.ctx.db.query<{ version: string; yaml: string; message: string | null }>('select v.id as version, v.yaml, v.message from documents d join versions v on v.id = d.head_version_id where d.id = $1', [k.document_id]);
   return row!;
 }
@@ -64,40 +64,40 @@ describe('a path read from a lifecycle and written back', () => {
 describe('the flow pages', () => {
   test('a gated kind made from its template draws its path, its gate, and who approves, and its authors may edit it', async () => {
     const { t, me, ws } = await seeded();
-    const made = await make(t, me.headers, ws, { name: 'Shop roadmap', prefix: 'SHOP', template: 'gated', approvers: ['ada@example.com'] });
+    const made = await make(t, me.headers, ws, { name: 'Shop roadmap', template: 'gated', approvers: ['ada@example.com'] });
     expect(made.status).toBe(201);
-    const page = await pageModel(t, `/w/${ws}/flow/SHOP`, me.headers, 'flow');
+    const page = await pageModel(t, `/w/${ws}/flow/shop-roadmap`, me.headers, 'flow');
     expect(page.title).toBe('How Shop roadmap flows');
     const v = page.view;
     expect(v.picture).toContain('deployed to test');
     expect(v.rules.map((r) => r.html).join(' ')).toContain('approver: ada@example.com');
     expect(v.rules.map((r) => r.html).join(' ')).toContain('the person who submitted it may approve it');
-    expect(v.origin).toEqual({ follows: 'gated', prefix: 'SHOP' });
+    expect(v.origin).toMatchObject({ follows: 'gated' });
     expect(v.editor?.spec?.stages.map((s) => s.id)).toContain('validated');
     expect(v.head.tabs.find((x) => x.current)?.label).toBe('Lifecycle');
     // The Work tab links to it.
-    expect(await (await t.app.request(`/w/${ws}?tab=work&kind=SHOP`, { headers: me.headers })).text()).toContain(`/w/${ws}/flow/SHOP`);
+    expect(await (await t.app.request(`/w/${ws}?tab=work&kind=shop-roadmap`, { headers: me.headers })).text()).toContain(`/w/${ws}/flow/shop-roadmap`);
     // A reader who does not write the workspace sees the picture and no editor.
     const stranger = await t.bearer('stranger');
-    expect((await t.app.request(`/w/${ws}/flow/SHOP`, { headers: stranger.headers })).status).toBe(403);
+    expect((await t.app.request(`/w/${ws}/flow/shop-roadmap`, { headers: stranger.headers })).status).toBe(403);
   });
 
   test('a save from the editor writes the kind document, and the kind follows the new path', async () => {
     const { t, me, ws } = await seeded();
-    await make(t, me.headers, ws, { name: 'Shop roadmap', prefix: 'SHOP', template: 'gated', approvers: [] });
-    const head = await headOf(t, 'SHOP', me.principal.orgId);
+    await make(t, me.headers, ws, { name: 'Shop roadmap', template: 'gated', approvers: [] });
+    const head = await headOf(t, `${ws}/shop-roadmap`, me.principal.orgId);
     const spec = templateSpec('gated');
     const stages = [...spec.stages.slice(0, 2).map((s) => (s.entry.by === 'approval' ? { ...s, entry: { ...s.entry, approvers: ['team:qa'], selfApprove: true } } : s)), { id: 'shipped', text: 'Shipped', entry: { by: 'evidence', evidence: [{ deployment: 'production' }] } }];
-    const preview = await t.json('/api/v1/kinds/SHOP/flow/preview', { method: 'POST', headers: me.headers, body: JSON.stringify({ stages }) });
+    const preview = await t.json(`/api/v1/kinds/${ws}:shop-roadmap/flow/preview`, { method: 'POST', headers: me.headers, body: JSON.stringify({ stages }) });
     expect(preview.status).toBe(200);
     expect(String(preview.body['svg'])).toContain('team:qa');
-    const saved = await t.json('/api/v1/kinds/SHOP/flow', { method: 'POST', headers: me.headers, body: JSON.stringify({ stages, expectedVersion: head.version }) });
+    const saved = await t.json(`/api/v1/kinds/${ws}:shop-roadmap/flow`, { method: 'POST', headers: me.headers, body: JSON.stringify({ stages, expectedVersion: head.version }) });
     expect(saved.status).toBe(200);
-    const kind = (await kindByPrefix(t.ctx.db, me.principal.orgId, 'SHOP'))!;
+    const kind = (await kindNamed(t.ctx.db, me.principal.orgId, `${ws}/shop-roadmap`))!;
     expect(kind.definition.roles['approver']).toEqual(['team:qa']);
     expect(kind.definition.moves).toContainEqual({ from: 'test', to: 'validated', label: 'approve', who: ['approver'], approval: true });
     expect(kind.definition.states.find((s) => s.id === 'shipped')!.evidence).toEqual([{ deployment: 'production' }]);
-    expect((await headOf(t, 'SHOP', me.principal.orgId)).message).toContain('set how its work flows');
+    expect((await headOf(t, `${ws}/shop-roadmap`, me.principal.orgId)).message).toContain('set how its work flows');
   });
 
   test('a save the path or the kind would refuse comes back with why, and nothing is saved', async () => {
@@ -120,15 +120,15 @@ describe('the flow pages', () => {
 
   test("an item page shows the evidence that carried its commits, and the link to how its kind flows", async () => {
     const { t, me, ws } = await seeded();
-    await make(t, me.headers, ws, { name: 'Shop roadmap', prefix: 'SHOP', template: 'expedited', approvers: [] });
+    await make(t, me.headers, ws, { name: 'Shop roadmap', template: 'expedited', approvers: [] });
     const hub = await agent(t, me.headers);
-    await hub.call('vantage_write', { writes: [{ address: 'SHOP', text: '---\ntitle: Ship the cart\n---\n\nThe cart ships.\n' }] });
-    const [row] = await t.ctx.db.query<{ id: string }>("select id from items where key = 'SHOP-1'");
+    await hub.call('vantage_write', { writes: [{ address: `${ws}/work/shop-roadmap`, text: '---\ntitle: Ship the cart\n---\n\nThe cart ships.\n' }] });
+    const [row] = await t.ctx.db.query<{ id: string }>("select id from items where key = 'AUTH-1'");
     const before = (await stateById(t.ctx.db, row!.id, false))!;
     const target = carrierTarget('deployed', { repository: 'github.com/acme/shop', name: 'production', at: '2026-03-02T10:00:00.000Z', sha: 'a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0' });
     await t.ctx.db.transaction((tx) => append(tx, { orgId: me.principal.orgId, itemId: row!.id, before, data: { type: 'linked', rel: 'proof', target }, actor: HUB, key: undefined, answer: 'linked', named: () => [] }));
-    const page = await itemPage(t, `/w/${ws}/work/SHOP-1`, me.headers);
+    const page = await itemPage(t, `/w/${ws}/work/AUTH-1`, me.headers);
     expect(page.standing?.rows).toEqual([{ text: 'Deployed to production', repo: 'acme/shop', full: `github.com/acme/shop@${target.split('@').pop()?.slice(0, 40) ?? ''}`.replace(/@.*$/, '@a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0'), sha: 'a1b2c3d4', at: '2026-03-02T10:00:00.000Z' }]);
-    expect(page.flow).toEqual({ href: `/w/${ws}/flow/SHOP`, text: 'How Shop roadmap flows' });
+    expect(page.flow).toEqual({ href: `/w/${ws}/flow/shop-roadmap`, text: 'How Shop roadmap flows' });
   });
 });

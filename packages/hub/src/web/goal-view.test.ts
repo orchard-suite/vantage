@@ -24,7 +24,7 @@ describe("a workspace's goals for a year", () => {
     const v: GoalsView = {
       workspace: 'team',
       year: 2027,
-      kinds: [{ prefix: 'TEAM', name: 'Team goals' }],
+      kinds: [{ address: 'team/team-goals', name: 'Team goals' }],
       total: 2,
       years: [2026],
       goals: [{ key: 'TEAM-1', title: 'Deploy daily', state: 'active', class: 'in-progress', weight: 60, above: 'DEPT-1', goal: GOAL, children: [{ key: 'TEAM-2', title: 'Fast tests', state: 'draft', class: 'not-started', goal: { basis: 'none', attested: 0, attestations: { count: 0, points: 0 }, measure: { how: 'manual', readings: 0 }, children: { total: 0, closed: 0, rows: [] }, parents: [], toward: { total: 0, done: 0, counts: { 'not-started': 0, 'in-progress': 0, done: 0, parked: 0 } } }, children: [] }] }],
@@ -32,7 +32,7 @@ describe("a workspace's goals for a year", () => {
     const m = goalsModel(v, 'Team');
     expect(m.title).toBe('Goals for 2027');
     expect(m.years).toEqual([{ year: 2026, href: '/w/team/goals?year=2026' }]);
-    expect(m.boards).toEqual([{ text: 'TEAM Team goals as a board', href: '/w/team?tab=work&kind=TEAM' }]);
+    expect(m.boards).toEqual([{ text: 'Team goals as a board', href: '/w/team?tab=work&kind=team-goals' }]);
     if (m.body.kind !== 'space') throw new Error(m.body.kind);
     expect(m.body.rows.map((r) => [r.key, r.depth, r.under ?? null, r.parts])).toEqual([
       ['TEAM-1', 0, 'ORG-1 (25%)', { attributed: 0.6, attested: 0.15 }],

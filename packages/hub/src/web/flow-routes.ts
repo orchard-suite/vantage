@@ -1,5 +1,5 @@
 /**
- * The flow pages (VAN-3062): /w/:workspace/flow/:prefix draws how a kind's
+ * The flow pages (VAN-3062): /w/:workspace/flow/:address draws how a kind's
  * work flows and, for the workspace's authors, edits it; /w/:workspace/flow/new
  * makes a new kind from a template. Both read the kind as the gate does.
  */
@@ -12,7 +12,7 @@ import { maybe } from '../db/db.ts';
 import { workCrumbs } from './work-head.ts';
 import { HttpError, unauthorized } from '../http.ts';
 import { spaceName } from './library.ts';
-import { kindByPrefix, kindsIn, type KindRow } from '../tracking/kinds.ts';
+import { kindNamed, kindsIn, type KindRow } from '../tracking/kinds.ts';
 import { find } from '../tracking/read.ts';
 import { specOf } from '../flow/shape.ts';
 import { selfOf } from '../api/flow.ts';
@@ -36,14 +36,14 @@ export function flowRoutes(ctx: AppContext): Hono<HubEnv> {
     return sendPage(ctx, c, { title: 'A new kind of work', place: { kind: 'workspace', slug: ws.slug }, node: 'part:settings', crumbs: [{ label: spaceName(ws, p.userId), href: `/w/${encodeURIComponent(ws.slug)}` }, { label: 'New kind of work' }], view: { kind: 'new-kind', workspace: ws.slug } });
   });
 
-  app.get('/w/:workspace/flow/:prefix', async (c) => {
+  app.get('/w/:workspace/flow/:address', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'viewer');
-    const kind = await kindByPrefix(ctx.db, p.orgId, c.req.param('prefix'));
-    if (!kind || kind.workspace_id !== ws.id) throw new HttpError(404, `${ws.slug} has no kind ${c.req.param('prefix')}`);
+    const kind = await kindNamed(ctx.db, p.orgId, c.req.param('address'), ws.slug);
+    if (!kind || kind.workspace_id !== ws.id) throw new HttpError(404, `${ws.slug} has no kind ${c.req.param('address')}`);
     const def = kind.definition;
-    const counts = (await find(ctx, p, { kinds: [kind.prefix], countBy: 'state' })).counts ?? {};
+    const counts = (await find(ctx, p, { kinds: [kind.address], countBy: 'state' })).counts ?? {};
     const doc = await maybe<{ slug: string; head: string | null }>(ctx.db, 'select slug, head_version_id as head from documents where id = $1', [kind.document_id]);
     const author = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === ws.id)?.role === 'author';
     const follows = def.drawnIn.shipped?.startsWith('delivery-') ? def.drawnIn.shipped : undefined;
@@ -58,7 +58,7 @@ export function flowRoutes(ctx: AppContext): Hono<HubEnv> {
       version: doc?.head ?? undefined,
       documentUrl: doc ? `/w/${encodeURIComponent(ws.slug)}/${encodeURIComponent(doc.slug)}` : undefined,
     });
-    return sendPage(ctx, c, { title: `How ${kind.name} flows`, place: { kind: 'workspace', slug: ws.slug }, node: `work:${kind.prefix}`, crumbs: [{ label: spaceName(ws, p.userId), href: `/w/${encodeURIComponent(ws.slug)}` }, ...workCrumbs(ws, { prefix: kind.prefix, name: kind.name }, 'Lifecycle')], view: { kind: 'flow', ...view } });
+    return sendPage(ctx, c, { title: `How ${kind.name} flows`, place: { kind: 'workspace', slug: ws.slug }, node: `work:${kind.address}`, crumbs: [{ label: spaceName(ws, p.userId), href: `/w/${encodeURIComponent(ws.slug)}` }, ...workCrumbs(ws, { address: kind.address, name: kind.name }, 'Lifecycle')], view: { kind: 'flow', ...view } });
   });
 
   return app;

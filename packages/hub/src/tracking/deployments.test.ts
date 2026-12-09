@@ -46,8 +46,8 @@ describe('deployments as delivery evidence', () => {
         { repository: 'github.com/acme/shop', environment: 'production', sha: sha('a'), at: '2026-11-03T09:00:00.000Z' },
         { repository: 'github.com/acme/shop', environment: 'test', sha: sha('a'), at: '2026-11-02T09:00:00.000Z' },
       ],
-      // The work list the hub gave the person's space reads delivery too (VAN-3135).
-      kinds: ['AUTHW', 'SHOP'],
+      // Every code a key may carry: the space's own, and the name an older kind file gave its kind (VAN-3144).
+      kinds: ['AUTH', 'SHOP'],
     });
     await t.ctx.db.close();
   });

@@ -19,7 +19,7 @@ async function seeded() {
   const shop = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'shop', client: 'vantage', host: 'laptop-1' });
   const run: Principal = { ...me.principal, agent: { id: shop.id, label: 'shop on laptop-1' }, surface: 'mcp', run: 'run-a' };
   await beat(t.ctx, run, {});
-  await claim(t.ctx, run, 'SW-1', undefined, 'c1');
+  await claim(t.ctx, run, 'AUTH-1', undefined, 'c1');
   return { t, me, ws, shop };
 }
 
@@ -28,10 +28,10 @@ const keys = async (s: Awaited<ReturnType<typeof seeded>>, q: string): Promise<s
 describe('agents in the item filters', () => {
   test('agent: names the items an agent works now, by its name or id, any agent, or none', async () => {
     const s = await seeded();
-    expect(await keys(s, 'kind: SW agent: shop')).toEqual(['SW-1']);
-    expect(await keys(s, `kind: SW agent: ${s.shop.id}`)).toEqual(['SW-1']);
-    expect(await keys(s, 'kind: SW agent: any')).toEqual(['SW-1']);
-    expect(await keys(s, 'kind: SW agent: none')).toEqual(['SW-2']);
+    expect(await keys(s, 'kind: SW agent: shop')).toEqual(['AUTH-1']);
+    expect(await keys(s, `kind: SW agent: ${s.shop.id}`)).toEqual(['AUTH-1']);
+    expect(await keys(s, 'kind: SW agent: any')).toEqual(['AUTH-1']);
+    expect(await keys(s, 'kind: SW agent: none')).toEqual(['AUTH-2']);
     expect(await keys(s, 'kind: SW agent: nobody-here')).toEqual([]);
   });
 

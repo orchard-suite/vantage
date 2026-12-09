@@ -73,7 +73,7 @@ that were made for the operator to confirm or overturn.
 - **Item**: one piece of tracked work: a kind, a state, holders, dates,
   notes, links, and a history. A work item, a roadmap item, and a module's
   request are all items.
-- **Kind**: a file that declares a sort of item: its key prefix, its
+- **Kind**: a file that declares a sort of item: its name, its
   labels, its roles, its parts, and its lifecycle. Data, not code.
 - **Lifecycle**: a view whose boxes are states and whose arrows are moves.
   The hub refuses a move it does not draw.
@@ -902,7 +902,7 @@ export interface IndexTarget {
   any space from the panel (`spaces.hidden`); a mirror they hold no item
   in starts hidden; hidden spaces wait under Show hidden at the foot,
   and search, the palette, and links still find them. The open space shows its Room; its Boards, one per kind,
-  named without the space's own name or its prefix (which shows on hover),
+  named without the space's own name,
   and folded unless the page is one of them; a space whose author pinned
   a board (`settings.board`, VAN-5034) makes Boards a link to that board,
   with the boards under it while one is open; a starred document names
@@ -2494,8 +2494,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   a query with or without a kind. A kind's definition is setup: listed under the workspace's
   Settings with its flow, never as a roadmap among its documents (the form
   `kind`).
-- **Item.** An immutable id (a ULID) and a key people say: the kind's
-  prefix and a number (`ER-31`), unique in the organization. A kind, a
+- **Item.** An immutable id (a ULID) and a key people say: its space's
+  code and a number (`ER-31`), unique in the organization (VAN-3144).
+  A space holds one code and one counter for all its work, whatever the
+  kind; its owner or an admin renames the code, every key follows, and
+  every key an item ever held still finds it. The kind is a field of the
+  item, and changes without changing the key. A kind, a
   workspace, a state, who asked, who holds it, dates, notes, files about
   the work, links (came from, part of, a box, a view, a decision), and a
   history. For an item another system owns: that system's own key, the
@@ -2654,10 +2658,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   follows a move reads the feed from its own bookmark
   (VAN-3007).
 - **Kinds and lifecycles.** A kind is a file: a Vantage document with a
-  `kind` block (prefix, labels of text, number, money, date, or choice,
+  `kind` block (name, labels of text, number, money, date, or choice,
   roles, parts, the lifecycle view, and an optional base), and saving the
-  document registers it. A base is a shipped kind or another kind's
-  prefix in any workspace the writer can read; a chain of bases ends at a
+  document registers it. A kind is named by its address, its space's and
+  its document's slugs (`shop/bugs`); a code that was once a kind's prefix
+  still names it. A base is a shipped kind or another kind's
+  address in any workspace the writer can read; a chain of bases ends at a
   shipped kind, and a loop is refused. A kind takes its base's labels,
   roles, parts, and lifecycle, unless it draws its own lifecycle. A change
   to a base reaches every kind built on it in the same save, and is
@@ -2884,8 +2890,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `agentic-work`, named Work (VAN-3135): making the space queues a
   `space-lists` job that writes each kind's file, and the worker, as it
   starts, writes each list for every personal and team space that keeps
-  none, so a worker of the release before never decides which. A person's prefix grows from their space's slug, a team's
-  from its name. A restricted area keeps none of its own, and a project
+  none, so a worker of the release before never decides which. A person's
+  space code grows from their sign-in name, a team's from its name. A restricted area keeps none of its own, and a project
   started in a new space writes its own kinds and queues none. Every
   space's panel shows its Roadmap line, since every space has a Map. New project (the Desk,
   the empty Desk, the Welcome, a space's Room and pages, and create's
@@ -2895,8 +2901,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the person writes: `POST /api/v1/projects`. A new space is offered,
   and made, only for a person the hub lets make team workspaces
   (`TEAM_WORKSPACES`); anyone else starts one in a space they write,
-  their own first. Prefixes grow from the
-  name and take the next free number. Kind files stay out of every list
+  their own first. Its items take the space's code. Kind files stay out of every list
   of documents, and the one the hub gave a space does not end a first
   run. Create offers a space's task lists first, so one line adds a
   task from any page. Done tasks are no shipped facts.
@@ -3450,7 +3455,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the space's members and the filers it names (VAN-2027: a filer
   files and opens nothing else; the organization's filer row, which a
   space gets with its first request kind, is the open door), with its title and body, from
-  `/request/<space>` (or `/request/<PREFIX>`), the verbs, or a module; triage names its scope,
+  `/request/<space>`, the verbs, or a module; triage names its scope,
   owner, and size (a move may need `owner` and `scope`), or what it
   duplicates, asks the asker when it is unclear, and the work it became
   links `came-from` it. Its lifecycle is new, triaging, waiting, triaged,
@@ -3498,7 +3503,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   notes each goal it names with a link back. The hub shows a workspace's
   goals by year, to people and to agents at `<workspace>#goals:<year>`,
   and the item query's `base: goal` finds every goal a reader may see,
-  whatever its kind's prefix (VAN-3085). An agent keeps a person's goals
+  whatever its kind (VAN-3085). An agent keeps a person's goals
   through MCP alone: find, measure, note, attach, review, close the year,
   and draft the next; only the owner attests, in the goal's page or over
   HTTP. A goal has three shapes (VAN-3108): a department goal in a team
@@ -3713,7 +3718,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and density; a board's columns are not a choice. A row an agent works now shows its last step, how long it
   has run, and its spend, as the Floor reads them. A person's display is
   theirs, kept per place and view in their preferences (`display.view`
-  and one `display.<view>` per view, keyed `<space>/<prefix>`); an author
+  and one `display.<view>` per view, keyed `<space>/<kind>`); an author
   sets the default for everyone (`PUT /workspaces/:ws/displays/:list`),
   and the reader's own wins over it; Reset drops theirs. A row opens in
   the peek beside the list. A drag puts a row in its place in the hand
@@ -4310,7 +4315,7 @@ Known gaps are listed under each phase.
 13. **Modules through a port.** App roles scoped to kinds (`POST
     /api/v1/apps`, the `Vantage.Module` role), a person's act recorded
     with the module's client it came through, kinds files loaded from a
-    pipeline (`PUT /api/v1/kinds/:prefix`), tickets in an outside tracker
+    pipeline (`PUT /api/v1/kinds/:kind`), tickets in an outside tracker
     read as proof through a connector, and a hard delete as an event.
     Landed; the pusher to the catalog offers its own kinds (VAN-3021). A module in production
     moves only after the six gates in VAN-0001.

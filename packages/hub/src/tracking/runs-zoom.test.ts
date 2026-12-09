@@ -26,8 +26,8 @@ const personal = async (t: TestApp, who: Person): Promise<string> => ((await t.j
 
 /**
  * Ada owns her own workspace (SW) and a team workspace (SX) she shares with Bob.
- * Bob owns his own (BW), which Ada cannot open. Ada's run works SW-1 and SX-1;
- * Bob's shared run works SX-2 and BW-1; Bob's solo run works BW-2 alone.
+ * Bob owns his own (BW), which Ada cannot open. Ada's run works ADA-1 and SX-1;
+ * Bob's shared run works SX-2 and BOB-1; Bob's solo run works BOB-2 alone.
  */
 async function estate() {
   const t = await testApp();
@@ -45,11 +45,11 @@ async function estate() {
   const adaRun = await session(t, ada, 'run-ada11111');
   const bobRun = await session(t, bob, 'run-bob22222');
   const bobSolo = await session(t, bob, 'run-solo3333');
-  await claim(t.ctx, adaRun, 'SW-1', undefined, 'a1');
+  await claim(t.ctx, adaRun, 'ADA-1', undefined, 'a1');
   await claim(t.ctx, adaRun, 'SX-1', undefined, 'a2');
   await claim(t.ctx, bobRun, 'SX-2', undefined, 'b1');
-  await claim(t.ctx, bobRun, 'BW-1', undefined, 'b2');
-  await claim(t.ctx, bobSolo, 'BW-2', undefined, 'b3');
+  await claim(t.ctx, bobRun, 'BOB-1', undefined, 'b2');
+  await claim(t.ctx, bobSolo, 'BOB-2', undefined, 'b3');
   // Cy is an org reader: no workspace of anyone else's is shared with them.
   expect((await t.json(`/api/v1/admin/users/${cy.principal.userId}`, { method: 'PATCH', headers: root.headers, body: JSON.stringify({ reader: true }) })).status).toBe(200);
   return { t, ada, bob, root, cy: { ...cy, principal: { ...cy.principal, reader: true as const } }, mine, theirs, team };
@@ -69,7 +69,7 @@ describe('runs at every zoom', () => {
     const { t, ada } = await estate();
     const text = await runsThing(t.ctx, ada.principal, '~', undefined);
     expect(text.split('\n')[0]).toContain('in your workspaces');
-    expect(lanes(text)).toEqual({ 'run-bob22222': 'SX-2', 'run-ada11111': 'SW-1, SX-1' });
+    expect(lanes(text)).toEqual({ 'run-bob22222': 'SX-2', 'run-ada11111': 'ADA-1, SX-1' });
     expect(text).not.toContain('BW-');
     expect(text).not.toContain('run-solo3333');
   });
@@ -78,7 +78,7 @@ describe('runs at every zoom', () => {
     const { t, ada, cy, team } = await estate();
     const text = await runsThing(t.ctx, ada.principal, '~', 'mine');
     expect(text.split('\n')[0]).toStartWith('runs/~#mine,day:');
-    expect(lanes(text)).toEqual({ 'run-ada11111': 'SW-1, SX-1' });
+    expect(lanes(text)).toEqual({ 'run-ada11111': 'ADA-1, SX-1' });
     expect(text).toContain('vantage_read runs/~#mine,day:');
     expect(lanes(await runsThing(t.ctx, ada.principal, team, 'mine'))).toEqual({ 'run-ada11111': 'SX-1' });
     expect(lanes(await runsThing(t.ctx, ada.principal, team, undefined))).toEqual({ 'run-bob22222': 'SX-2', 'run-ada11111': 'SX-1' });
@@ -99,7 +99,7 @@ describe('runs at every zoom', () => {
     for (const who of [root.principal, cy.principal]) {
       const text = await runsThing(t.ctx, who, 'estate', undefined);
       expect(text.split('\n')[0]).toContain('in the estate');
-      expect(lanes(text)).toEqual({ 'run-solo3333': 'BW-2', 'run-bob22222': 'SX-2, BW-1', 'run-ada11111': 'SW-1, SX-1' });
+      expect(lanes(text)).toEqual({ 'run-solo3333': 'BOB-2', 'run-bob22222': 'SX-2, BOB-1', 'run-ada11111': 'ADA-1, SX-1' });
     }
     // The reader's own library is still empty of others' workspaces: runs/~ is theirs, the estate is the zoom.
     expect(lanes(await runsThing(t.ctx, cy.principal, '~', undefined))).toEqual({});

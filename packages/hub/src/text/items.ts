@@ -5,6 +5,7 @@
  * kind's prefix; patch and write change its title, labels, parent, owner, scope, and body
  * through the same put every other door calls.
  */
+import { codeRow } from '../tracking/codes.ts';
 import { stepsOf, stepsText } from '../forecast/steps.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { movedUnder } from '../tracking/footing-read.ts';
@@ -16,7 +17,7 @@ import type { Principal } from '../auth/principal.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { headingOutline } from '@vantage/mcp';
-import { kindByPrefix, type KindDef } from '../tracking/kinds.ts';
+import { kindNamed, takesPart, type KindDef } from '../tracking/kinds.ts';
 import { horizonOf } from '../tracking/rank.ts';
 import { partDaysText, spanText } from '../tracking/dates.ts';
 import { dueText, type DueFilter } from '../tracking/due.ts';
@@ -30,7 +31,7 @@ import { proofShotText, shotText } from '../tracking/showcase-shape.ts';
 import { attestedText, bodyOf, cardOf, describeKind, filesOf, kindsFor, find as findItems, history, notes, type Row } from '../tracking/read.ts';
 import { runsPart } from '../tracking/item-runs.ts';
 import { put } from '../tracking/write.ts';
-import type { Address } from './address.ts';
+import { listAddress, type Address } from './address.ts';
 import { permanentAddress } from '../identity/permanent.ts';
 import { COMPUTED, itemTemplate, itemText, parseItemText, refuseFixed } from './item-text.ts';
 import type { TextThing } from './things.ts';
@@ -51,10 +52,10 @@ const n = (x: number): string => x.toLocaleString('en-US');
 /** Turns a prefix or a key the hub knows as a kind's into a kind or an item address. */
 export async function placeAddress(ctx: AppContext, p: Principal, a: Address): Promise<Address> {
   if (a.kind === 'permanent') return placeAddress(ctx, p, await permanentAddress(ctx, p, a.id, a.part));
-  if (a.kind === 'registry' && (await kindByPrefix(ctx.db, p.orgId, a.prefix))) return { kind: 'kind', prefix: a.prefix, ...(a.part !== undefined ? { part: a.part } : {}) };
+  if (a.kind === 'registry' && (await kindNamed(ctx.db, p.orgId, a.prefix))) return { kind: 'kind', prefix: a.prefix, ...(a.part !== undefined ? { part: a.part } : {}) };
   if (a.kind === 'record' && !a.ref.startsWith('adr:')) {
     const prefix = a.ref.slice(0, a.ref.lastIndexOf('-'));
-    if (await kindByPrefix(ctx.db, p.orgId, prefix)) return { kind: 'item', key: a.ref, ...(a.part !== undefined ? { part: a.part } : {}) };
+    if (await codeRow(ctx.db, p.orgId, prefix)) return { kind: 'item', key: a.ref, ...(a.part !== undefined ? { part: a.part } : {}) };
   }
   return a;
 }
@@ -156,8 +157,10 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
   const def = kind.definition;
   if (part === 'flow') return kindFlow(ctx, kind);
   if (part === 'critical-path') return kindCriticalPath(ctx, p, kind);
-  if (part === 'sizes') return sizesText(kind.prefix, def, await sizesOf(ctx, p, kind));
-  const within = (await kindsFor(ctx, p)).filter((k) => k.prefix !== kind.prefix && k.definition.parts.includes(kind.prefix)).map((k) => k.prefix);
+  // What an agent names the list by: `<space>/work/<kind>`.
+  const at = listAddress(kind.address);
+  if (part === 'sizes') return sizesText(at, def, await sizesOf(ctx, p, kind));
+  const within = (await kindsFor(ctx, p)).filter((k) => k.id !== kind.id && takesPart(k, kind)).map((k) => listAddress(k.address));
   const filter: { state?: string; class?: (typeof def.states)[number]['class']; labels?: Record<string, string>; due?: DueFilter; fact?: Fact; year?: number } = {};
   const goal = isGoal(def);
   const facts = factsOf(def);
@@ -171,12 +174,12 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
     else if (named && facts.includes(named)) filter.fact = named;
     else if (choice) filter.labels = { [choice.name]: part };
     else if (DUE_PARTS[part]) filter.due = DUE_PARTS[part];
-    else throw badRequest(`${kind.prefix} has no state, class, fact, or label choice ${part}${goal ? ', and it is not a year' : ''}, and it is not overdue or due-soon; its states: ${def.states.map((s) => s.id).join(', ')}; its facts: ${facts.join(', ')}${def.labels.some((l) => l.choices) ? `; its choices: ${def.labels.flatMap((l) => l.choices ?? []).join(', ')}` : ''}`);
+    else throw badRequest(`${at} has no state, class, fact, or label choice ${part}${goal ? ', and it is not a year' : ''}, and it is not overdue or due-soon; its states: ${def.states.map((s) => s.id).join(', ')}; its facts: ${facts.join(', ')}${def.labels.some((l) => l.choices) ? `; its choices: ${def.labels.flatMap((l) => l.choices ?? []).join(', ')}` : ''}`);
   }
   const total = Object.values(counts).reduce((s, x) => s + x, 0);
   const mirror = await mirrorOfWorkspace(ctx.db, kind.workspace_id);
   const lines = [
-    `${kind.prefix}: ${kind.name}  ${n(total)} item${total === 1 ? '' : 's'}${def.owner ? `, kept by ${def.owner}` : ''}`,
+    `${at}: ${kind.name}  ${n(total)} item${total === 1 ? '' : 's'}${def.owner ? `, kept by ${def.owner}` : ''}`,
     // A live mirror's items change only in their tracker (VAN-3076); each item's read gives its edit at link.
     ...(mirror?.live ? [`mirrored from ${trackerName(mirror.tracker)} project ${mirror.project} (${mirror.site}): read only in Vantage; each item's read gives its source and edit at link`] : []),
     `states: ${def.states.map((s) => `${s.id} (${s.class}) ${counts[s.id] ?? 0}`).join(', ')}`,
@@ -185,18 +188,18 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
     ...(Object.keys(def.roles).length ? [`roles: ${Object.entries(def.roles).map(([r, w]) => `${r} = ${w.join(', ')}`).join('; ')}`] : []),
     ...(def.parts.length ? [`parts may be: ${def.parts.join(', ')}`] : []),
     ...(within.length ? [`part of: ${within.join(', ')}`] : []),
-    `due: ${n((await findItems(ctx, p, { kinds: [kind.prefix], due: 'overdue', limit: 1 })).total)} overdue (${kind.prefix}#overdue), ${n((await findItems(ctx, p, { kinds: [kind.prefix], due: 'soon', limit: 1 })).total)} due within ${ctx.config.DUE_SOON_DAYS} days (${kind.prefix}#due-soon)`,
-    factsLine(kind.prefix, def, await Promise.all(facts.map(async (f) => [f, (await findItems(ctx, p, { kinds: [kind.prefix], fact: f, limit: 1 })).total] as const))),
-    `board: ${boardLink(ctx, await workspaceSlug(ctx, kind.workspace_id), kind.prefix)}`,
-    `query: vantage_outline "?kind: ${kind.prefix} owner: me state: open" names any set of its items; guide#queries`,
-    ...(goal ? [`years: ${kind.prefix}#${new Date().getUTCFullYear()} lists one year's goals (a year label, or a period that reaches into it); <key>#measure its measures, <key>#toward what works toward it, <key>#parts its children`] : []),
-    `flow and forecast: ${kind.prefix}#flow (cycle time and throughput, by owner and agent), ${kind.prefix}#critical-path (to each milestone, with slack), <key>#forecast (one item)`,
-    ...(def.labels.some((l) => l.name === 'size') ? [`sizes: ${kind.prefix}#sizes (what each size took in runs, and open items past one run)`] : []),
+    `due: ${n((await findItems(ctx, p, { kinds: [kind.address], due: 'overdue', limit: 1 })).total)} overdue (${at}#overdue), ${n((await findItems(ctx, p, { kinds: [kind.address], due: 'soon', limit: 1 })).total)} due within ${ctx.config.DUE_SOON_DAYS} days (${at}#due-soon)`,
+    factsLine(at, def, await Promise.all(facts.map(async (f) => [f, (await findItems(ctx, p, { kinds: [kind.address], fact: f, limit: 1 })).total] as const))),
+    `board: ${boardLink(ctx, await workspaceSlug(ctx, kind.workspace_id), kind.address)}`,
+    `query: vantage_outline "?kind: ${kind.address} owner: me state: open" names any set of its items; guide#queries`,
+    ...(goal ? [`years: ${at}#${new Date().getUTCFullYear()} lists one year's goals (a year label, or a period that reaches into it); <key>#measure its measures, <key>#toward what works toward it, <key>#parts its children`] : []),
+    `flow and forecast: ${at}#flow (cycle time and throughput, by owner and agent), ${at}#critical-path (to each milestone, with slack), <key>#forecast (one item)`,
+    ...(def.labels.some((l) => l.name === 'size') ? [`sizes: ${at}#sizes (what each size took in runs, and open items past one run)`] : []),
   ];
-  const page = await findItems(ctx, p, { kinds: [kind.prefix], ...filter, limit: 40 });
+  const page = await findItems(ctx, p, { kinds: [kind.address], ...filter, limit: 40 });
   lines.push('', `items${part ? ` in ${part}` : ''}, ${orderWords(def)} (${n(page.total)}):`, ...page.rows.map(rowLine));
-  if (page.total > page.rows.length) lines.push(`  ${n(page.total - page.rows.length)} more. more: vantage_outline ${kind.prefix}#<state>, or vantage_find with in: ${kind.prefix}`);
-  if (!part) lines.push('', `A new item: vantage_write to ${kind.prefix} with this text, filled in:`, itemTemplate(def.labels, !def.owner));
+  if (page.total > page.rows.length) lines.push(`  ${n(page.total - page.rows.length)} more. more: vantage_outline ${at}#<state>, or vantage_find with in: ${at}`);
+  if (!part) lines.push('', `A new item: vantage_write to ${at} with this text, filled in:`, itemTemplate(def.labels, !def.owner));
   return lines.join('\n');
 }
 
@@ -291,9 +294,9 @@ export async function commitItem(ctx: AppContext, p: Principal, target: { create
   const touches = next.touches;
   if (target.create) {
     if (touches) throw badRequest('a new item makes no approved work stale; touches goes on a change to an item that work rests on');
-    const kind = await kindByPrefix(ctx.db, p.orgId, target.prefix);
+    const kind = await kindNamed(ctx.db, p.orgId, target.prefix);
     if (!kind) throw new HttpError(404, `no kind ${target.prefix}`);
-    const r = await put(ctx, p, { kind: kind.prefix, ...(next.title !== undefined ? { title: next.title } : {}), labels: next.labels, ...(next.parent ? { parent: next.parent } : {}), ...(next.owner && next.owner !== 'none' ? { owner: next.owner } : {}), ...(next.scope ? { scope: next.scope } : {}), ...(kind.definition.owner ? {} : { body: next.body }) }, key);
+    const r = await put(ctx, p, { kind: kind.address, ...(next.title !== undefined ? { title: next.title } : {}), labels: next.labels, ...(next.parent ? { parent: next.parent } : {}), ...(next.owner && next.owner !== 'none' ? { owner: next.owner } : {}), ...(next.scope ? { scope: next.scope } : {}), ...(kind.definition.owner ? {} : { body: next.body }) }, key);
     const v = await itemThing(ctx, p, r.key);
     return { address: r.key, status: 'created', version: v.version, message: r.line, ...(v.link ? { link: v.link } : {}) };
   }

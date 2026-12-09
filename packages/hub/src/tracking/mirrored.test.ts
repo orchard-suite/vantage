@@ -28,7 +28,7 @@ describe('a mirrored item says it is mirrored (VAN-3076)', () => {
     const mcp = await agent(s.t, s.ada.headers);
     const text = await mcp.call('vantage_read', { addresses: ['SHOP-1'] });
     expect(text).toContain('\nsource: jira SHOP-1\nread only in Vantage: true\nedit at: https://example.atlassian.net/browse/SHOP-1\n');
-    expect(await mcp.call('vantage_outline', { address: 'SHOP' })).toContain('mirrored from Jira project SHOP (https://example.atlassian.net): read only in Vantage');
+    expect(await mcp.call('vantage_outline', { address: `${s.mirror}/work/shop` })).toContain('mirrored from Jira project SHOP (https://example.atlassian.net): read only in Vantage');
 
     const whence = (await itemPage(s.t, `/w/${s.mirror}/work/SHOP-1`, s.ada.headers)).side.whence;
     expect(whence).toContainEqual({ label: 'Source', value: { kind: 'code', before: 'Jira', text: 'SHOP-1' } });

@@ -17,6 +17,7 @@ import { boardViewsAt, keepBoardViews } from '../prefs/board-views.ts';
 import { placeOf } from '../prefs/display.ts';
 import { kindById, type KindRow } from '../tracking/kinds.ts';
 import { parseMapping, type Mapping } from '../tracking/import-map.ts';
+import { inKindTerms } from '../tracking/import-kinds.ts';
 import { placedKinds } from './mirror-kind.ts';
 import { liveMirrorBySource, writerOf } from './mirror.ts';
 import { boardViews, mergedViews } from './mirror-boards.ts';
@@ -60,7 +61,7 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
   const home = await kindById(ctx.db, m.kind_id);
   if (!home || !setup.statuses.length) return undefined;
   const p = writerOf(source, m);
-  const mapping = parseMapping(m.mapping);
+  const { mapping, written } = await inKindTerms(ctx.db, m.org_id, parseMapping(m.mapping), home.address.split('/')[0]);
   const lines: string[] = [MOVES_LINE];
   const drawn: string[] = [];
   const flows = new Map<string, { kind: KindRow; w: Workflow }>();
@@ -71,11 +72,11 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
     if (!w.states.length) continue;
     if (!drawsWorkflow(kind, w)) {
       await drawWorkflow(ctx, p, kind, w, mapping);
-      drawn.push(kind.prefix);
+      drawn.push(kind.address);
     }
-    flows.set(kind.prefix, { kind: (await kindById(ctx.db, kind.id)) ?? kind, w });
+    flows.set(kind.address, { kind: (await kindById(ctx.db, kind.id)) ?? kind, w });
   }
-  const text = remapped(m.mapping, mapping, new Map([...flows].map(([k, v]) => [k, v.w])));
+  const text = remapped(m.mapping, mapping, new Map([...flows].map(([k, v]) => [k, v.w])), written);
   // A new mapping owes a full read, and starts the list of what it could not place again.
   if (text !== undefined) await ctx.db.query("update workspace_mirrors set mapping = $2, read_all = true, unmapped = '{}'::jsonb where workspace_id = $1", [m.workspace_id, text]);
   const ws = await maybe<{ slug: string; settings: Record<string, unknown> }>(ctx.db, 'select slug, settings from workspaces where id = $1', [m.workspace_id]);
@@ -83,7 +84,7 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
   let views = 0;
   for (const { kind, w } of flows.values()) {
     if (!ws) break;
-    const place = placeOf(ws.slug, kind.prefix);
+    const place = placeOf(ws.slug, kind.address);
     const before = boardViewsAt(ws.settings ?? {}, place);
     const states = new Map(setup.statuses.flatMap((s) => (w.stateOf.has(s.id) ? [[s.name.toLowerCase(), w.stateOf.get(s.id)!] as const] : [])));
     const categories = new Map<string, string[]>();
