@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.69.1](https://github.com/orchard-suite/vantage/compare/v5.69.0...v5.69.1) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** the re-key check counts ended keys ([cef7315](https://github.com/orchard-suite/vantage/commit/cef73153380c0026d2d5bf6ad7fbd8a7443662b3))
+
 ## [5.69.0](https://github.com/orchard-suite/vantage/compare/v5.68.0...v5.69.0) (2026-12-09)
 
 ### Features
